@@ -31,7 +31,7 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false }: {
         ))}
       </div>
       <p className="mt-1 flex flex-wrap gap-x-3 type-caption text-text-muted" aria-live="polite">
-        {result.map((part, i) => <span key={i} className="max-w-full truncate">{part}</span>)}
+        {result.map((part) => <span key={part} className="max-w-full truncate">{part}</span>)}
       </p>
     </div>
     </Tooltip>

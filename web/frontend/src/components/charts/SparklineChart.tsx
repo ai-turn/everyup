@@ -1,4 +1,6 @@
 import { useId } from 'react';
+// 이 파일 자체가 Sparkline이 lazy()로 부르는 본체다.
+// react-doctor-disable-next-line prefer-dynamic-import
 import { Area, ComposedChart, Line, ResponsiveContainer, YAxis } from 'recharts';
 import { CHART_INITIAL_DIMENSION, areaProps, lineProps, useChartTheme } from './chartTheme';
 import { areaGradient } from './chartMarks';

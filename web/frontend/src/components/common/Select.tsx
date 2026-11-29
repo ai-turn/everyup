@@ -170,7 +170,7 @@ export function Select({
       </button></Tooltip>
       {open && createPortal(
         <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={{ top: position.top, left: position.left, width: position.width }} className="fixed z-[60] max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
-          {sectionsOf(options).map((section, index) => {
+          {sectionsOf(options).map((section) => {
             const items = section.options.map((option) => {
               const isSelected = option.value === selectedValue;
               // 모바일에서 누르는 높이 44px. 데스크톱은 36px 그대로다.
@@ -184,7 +184,7 @@ export function Select({
             if (section.group === undefined) return items;
             // 네이티브 <optgroup>과 같이 묶음 제목은 고를 수 없다. 이름은 group의 aria-label이 말한다.
             return (
-              <div key={`group-${index}`} role="group" aria-label={section.group}>
+              <div key={section.options[0].value} role="group" aria-label={section.group}>
                 <div aria-hidden="true" className="px-3 pb-1 pt-2 type-label-sm text-text-muted">{section.group}</div>
                 {items}
               </div>

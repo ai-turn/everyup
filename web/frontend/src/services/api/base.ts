@@ -10,7 +10,11 @@ export interface ApiResponse<T> {
   };
 }
 
-export async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
+/**
+ * @param redirectOnUnauthorized 401이면 세션이 끝난 것으로 보고 /login으로 보낸다.
+ *   로그인 화면처럼 401이 "자격 증명이 틀림"인 호출은 false로 두고 ApiError를 받는다.
+ */
+export async function request<T>(endpoint: string, options?: RequestInit, { redirectOnUnauthorized = true } = {}): Promise<T> {
   if (env.useMock) {
     const { mockRouter } = await import('../mockRouter');
     return mockRouter<T>(endpoint, options?.method, options?.body);
@@ -25,7 +29,7 @@ export async function request<T>(endpoint: string, options?: RequestInit): Promi
     ...options,
   });
 
-  if (response.status === 401) {
+  if (response.status === 401 && redirectOnUnauthorized) {
     localStorage.removeItem('everyup_user');
     window.location.href = '/login';
     throw new ApiError('Unauthorized', 'UNAUTHORIZED', 401);
