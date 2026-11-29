@@ -6,7 +6,7 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// checkService performs a health check for a service and orchestrates the result:
+// checkService performs an uptime check for a service and orchestrates the result:
 // saves the metric, evaluates alert rules, updates incident state, and broadcasts.
 func (s *Scheduler) checkService(svc *models.Service) {
 	// Re-fetch from DB to ensure we have latest IsActive status

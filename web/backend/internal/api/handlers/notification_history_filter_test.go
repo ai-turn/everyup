@@ -10,7 +10,7 @@ import (
 )
 
 // The history type filter takes a comma list, so one UI category can cover
-// several stored alert types (업타임 = endpoint + healthcheck).
+// several stored alert types (업타임 = endpoint + uptime). An old browser tab still sends "healthcheck".
 func TestNotificationHistory_AlertTypeList(t *testing.T) {
 	ts := setupTestServer(t)
 	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
@@ -21,7 +21,7 @@ func TestNotificationHistory_AlertTypeList(t *testing.T) {
 		t.Fatalf("channel: %v", err)
 	}
 	repo := database.NewNotificationHistoryRepository()
-	for _, alertType := range []string{"endpoint", "healthcheck", "otel_metric", "log"} {
+	for _, alertType := range []string{"endpoint", "uptime", "otel_metric", "log"} {
 		if err := repo.Create(&models.NotificationHistory{
 			ChannelID: "c1", ChannelName: "ops", ChannelType: "slack", AlertType: alertType,
 			Message: alertType, Status: "sent", CreatedAt: time.Now(),
@@ -34,6 +34,7 @@ func TestNotificationHistory_AlertTypeList(t *testing.T) {
 		query string
 		want  int
 	}{
+		{"endpoint,uptime", 2},
 		{"endpoint,healthcheck", 2},
 		{"otel_metric", 1},
 		{"", 4},

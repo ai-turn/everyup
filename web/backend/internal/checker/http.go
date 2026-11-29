@@ -9,7 +9,7 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// HTTPChecker performs HTTP health checks
+// HTTPChecker performs HTTP uptime checks
 type HTTPChecker struct {
 	client *http.Client
 }
@@ -36,7 +36,7 @@ func NewHTTPChecker() *HTTPChecker {
 	}
 }
 
-// Check performs an HTTP health check
+// Check performs an HTTP uptime check
 func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 	result := &CheckResult{
 		CheckedAt: time.Now(),
@@ -96,7 +96,7 @@ func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 	return result
 }
 
-// CheckResult represents the result of a health check
+// CheckResult represents the result of an uptime check
 type CheckResult struct {
 	Status       models.CheckStatus
 	ResponseTime int // milliseconds

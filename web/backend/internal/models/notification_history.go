@@ -5,11 +5,11 @@ import "time"
 // NotificationHistory represents a record of sent notifications
 type NotificationHistory struct {
 	ID            int       `json:"id"`
-	RuleID        *string   `json:"ruleId,omitempty"`        // null for non-rule alerts (health checks, logs)
+	RuleID        *string   `json:"ruleId,omitempty"`        // null for non-rule alerts (uptime checks, logs)
 	ChannelID     string    `json:"channelId"`
 	ChannelName   string    `json:"channelName"`
 	ChannelType   string    `json:"channelType"`             // "discord" | "telegram" | "slack"
-	AlertType     string    `json:"alertType"`               // "resource" | "healthcheck" | "log" | "scheduled"
+	AlertType     string    `json:"alertType"`               // "resource" | "uptime" | "endpoint" | "log" | "api_request" | "otel_metric" | "system"
 	Severity      string    `json:"severity,omitempty"`      // "critical" | "warning" | "info"
 	HostID        *string   `json:"hostId,omitempty"`
 	HostName      *string   `json:"hostName,omitempty"`

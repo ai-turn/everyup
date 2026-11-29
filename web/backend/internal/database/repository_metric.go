@@ -346,9 +346,9 @@ func (r *MetricRepository) GetRecentResponseTimesBatch(limit int) (map[string][]
 	return result, nil
 }
 
-// GetKpiSummary returns aggregate KPI statistics for healthcheck services (non-log type).
-func (r *MetricRepository) GetKpiSummary() (*models.HealthCheckKpiSummary, error) {
-	var kpi models.HealthCheckKpiSummary
+// GetKpiSummary returns aggregate KPI statistics for uptime monitors (non-log type).
+func (r *MetricRepository) GetKpiSummary() (*models.UptimeKpiSummary, error) {
+	var kpi models.UptimeKpiSummary
 
 	// 1. Count services by latest metric status
 	row := DB.QueryRow(`
@@ -368,7 +368,7 @@ func (r *MetricRepository) GetKpiSummary() (*models.HealthCheckKpiSummary, error
 		return nil, err
 	}
 
-	// 2. Avg uptime and avg latency over last 24h across all healthcheck services
+	// 2. Avg uptime and avg latency over last 24h across all uptime monitors
 	row2 := DB.QueryRow(`
 		SELECT
 			COALESCE(AVG(CAST(succ AS REAL) / NULLIF(cnt, 0) * 100), 100.0) AS avg_uptime,

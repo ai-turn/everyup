@@ -36,7 +36,7 @@ func (p *SlackProvider) Send(notification Notification) error {
 	case AlertTypeSystem:
 		payload = p.buildSystemPayload(notification)
 	default:
-		payload = p.buildHealthCheckPayload(notification)
+		payload = p.buildUptimePayload(notification)
 	}
 
 	payloadBytes, err := json.Marshal(payload)
@@ -57,8 +57,8 @@ func (p *SlackProvider) Send(notification Notification) error {
 	return nil
 }
 
-// buildHealthCheckPayload creates a health check Slack Block Kit payload
-func (p *SlackProvider) buildHealthCheckPayload(n Notification) map[string]interface{} {
+// buildUptimePayload creates an uptime Slack Block Kit payload
+func (p *SlackProvider) buildUptimePayload(n Notification) map[string]interface{} {
 	color := "#ef4444" // Red for DOWN
 	statusEmoji := ":rotating_light:"
 	if n.Status == models.StatusHealthy {

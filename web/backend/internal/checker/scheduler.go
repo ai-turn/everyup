@@ -12,7 +12,7 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-// Scheduler manages periodic health checks.
+// Scheduler manages periodic uptime checks.
 // Check execution logic lives in runner.go.
 // Metric/incident DB writes live in recorder.go.
 type Scheduler struct {
