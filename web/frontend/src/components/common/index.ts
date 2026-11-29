@@ -10,6 +10,7 @@ export { ListToolbar } from './ListToolbar';
 export { FilterChips, type FilterChipOption } from './FilterChips';
 export { ListViewToggle, type ListView } from './ListViewToggle';
 export { ResourceTable, type ResourceColumn } from './ResourceTable';
+export { FOLD_ABOVE, HIDE_BELOW, type HideBelow } from './tableColumns';
 export { ResourceCardHeader } from './ResourceCardHeader';
 export { Section } from './Section';
 export { List, ListGroup, ListMore, ListRow, SUBGROUP_LABEL } from './ListRow';

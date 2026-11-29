@@ -274,7 +274,7 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
           {/* The same fields again plus anything nested — closed, since the lists above already read it. */}
           <details>
             <summary className="cursor-pointer py-1 type-caption text-text-faint max-sm:py-3">원본 JSON</summary>
-            <pre className="mt-intra text-xs font-mono text-text-muted bg-surface-hover rounded-md px-3 cell overflow-x-auto whitespace-pre-wrap break-all">
+            <pre className="mt-intra text-xs font-mono text-text-muted bg-surface-hover rounded-md px-3 cell whitespace-pre-wrap break-all">
               {JSON.stringify(log.metadata, null, 2)}
             </pre>
           </details>

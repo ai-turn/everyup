@@ -239,7 +239,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
             {/* 시리즈는 최대 6개라 범례를 줄바꿈으로 모두 보인다(높이를 제한하면 키보드로 스크롤할 수 없다). */}
             {!expanded && legend}
             {expanded && !single && (
-              <div className="overflow-x-auto">
+              <div data-scroll-x className="overflow-x-auto">
                 <ChartStatsLegend
                   currentLabel={mode === 'rate' ? '최근 계산값' : undefined}
                   series={series.map((item, index) => ({

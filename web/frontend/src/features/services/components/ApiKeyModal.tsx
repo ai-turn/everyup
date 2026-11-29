@@ -89,7 +89,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
               </div>
               <div className="space-y-label">
                 <p className="type-caption text-text-muted">Docker Collector 설정</p>
-                <pre className="px-3 cell rounded-md bg-surface-hover text-xs font-mono text-text overflow-x-auto">{`EVERYUP_AGENT_API_KEY=${apiKey}`}</pre>
+                <pre data-scroll-x className="px-3 cell rounded-md bg-surface-hover text-xs font-mono text-text overflow-x-auto">{`EVERYUP_AGENT_API_KEY=${apiKey}`}</pre>
               </div>
             </>
           ) : (

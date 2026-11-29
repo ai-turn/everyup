@@ -75,7 +75,7 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
       </button>
 
       {/* 스크롤 영역은 포커스 링도 자른다. p-1에 첫·마지막 항목의 링이 들어가고, -m-1이 그만큼 당겨 블록 사이 간격은 heading 그대로다. */}
-      <nav className="-m-1 flex min-h-0 flex-1 flex-col gap-nav overflow-y-auto p-1" aria-label="주 메뉴">
+      <nav data-scroll-y className="-m-1 flex min-h-0 flex-1 flex-col gap-nav overflow-y-auto p-1" aria-label="주 메뉴">
         {NAV_SECTIONS.map((section) => (
           <NavItem
             key={section.to}

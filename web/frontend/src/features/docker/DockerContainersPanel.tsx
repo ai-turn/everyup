@@ -98,13 +98,13 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
             { key: 'name', label: '컨테이너', render: (row) => <>
               <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block truncate font-medium text-text">{row.name}</Link>
               <p className="mt-1 type-caption text-text-muted">{row.runtime || row.checkType}</p>
-              <p className="mt-2 truncate font-mono text-xs text-text-muted md:hidden">{row.endpoint}</p>
-              <p className="mt-1 type-caption text-text-muted md:hidden">응답 {row.lastLatency ?? '-'} · 상태 {row.lastStatus ?? '-'}</p>
+              <p className="mt-2 truncate font-mono text-xs text-text-muted @3xl:hidden">{row.endpoint}</p>
+              <p className="mt-1 type-caption text-text-muted @2xl:hidden">응답 {row.lastLatency ?? '-'} · 상태 {row.lastStatus ?? '-'}</p>
             </> },
-            { key: 'endpoint', label: '체크 주소', className: 'hidden lg:table-cell', render: (row) => <Tooltip content={row.endpoint} focusable><p className="truncate font-mono text-xs text-text-muted">{row.endpoint}</p></Tooltip> },
-            { key: 'latency', label: '응답 시간', className: 'hidden w-28 md:table-cell', align: 'right', render: (row) => row.lastLatency ?? '-' },
-            { key: 'status', label: '상태 코드', className: 'hidden w-24 md:table-cell', align: 'right', render: (row) => row.lastStatus ?? '-' },
-            { key: 'metric', label: '메트릭', className: 'hidden w-40 xl:table-cell', render: (row) => metrics[row.name]
+            { key: 'endpoint', label: '체크 주소', hideBelow: '@3xl', render: (row) => <Tooltip content={row.endpoint} focusable><p className="truncate font-mono text-xs text-text-muted">{row.endpoint}</p></Tooltip> },
+            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => row.lastLatency ?? '-' },
+            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => row.lastStatus ?? '-' },
+            { key: 'metric', label: '메트릭', className: 'w-40', hideBelow: '@4xl', render: (row) => metrics[row.name]
               ? <div className="space-y-intra"><Tooltip content={metrics[row.name].metricName} focusable><p className="truncate font-mono text-xs text-text-muted">{metricLabel(metrics[row.name].metricName)}</p></Tooltip><p>{formatMetricValue(metrics[row.name].value, metrics[row.name].unit)}</p></div>
               : '-' },
           ]} />

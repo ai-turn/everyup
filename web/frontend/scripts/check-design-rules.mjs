@@ -40,6 +40,10 @@ const RULES = [
   // 크기·굵기는 역할 유틸리티로 고른다(§2.2). 같은 모양의 조합을 손으로 쓰면 역할 표에서 빠진다.
   { name: '§2.2 text-sm/xs + font-medium (type-label/-sm)', re: /\btext-(?:sm|xs) font-medium\b|\bfont-medium text-(?:sm|xs)\b/g },
   { name: '§2.2 역할 유틸리티 위에 굵기 덧씌움', re: /\btype-[a-z-]+\b[^"'`]*\bfont-(?:normal|medium|semibold|bold)\b/g },
+  // 넘침(§3.9): 스크롤바는 기본으로 생기지 않는다. 가로 스크롤은 넓은 기계 문자열(설정 블록·키·통계 표)만, 같은 줄의 data-scroll-x로 표시한다.
+  // 표는 고정 최소 폭 + 가로 스크롤 대신 열 역할·우선순위(§4.5)로 목록 폭에 맞춘다. e2e no-overflow가 화면에서 같은 것을 잰다.
+  { name: '§3.9 data-scroll-x 없는 가로 스크롤', re: /^(?!.*data-scroll-x).*(?<![\w-])overflow-(?:x-)?auto(?![\w-])/g },
+  { name: '§3.9 표의 고정 최소 폭', re: /<table[^>]*(?<![\w-])min-w-/g },
   // 부채 — 현재 건수가 상한 (§10)
   // 18px 이상 원시 크기: 모바일 헤더 로고 워드마크·로그인 워드마크·모바일 설정 h1·404 숫자만. 숫자는 type-kpi/stat(§2.2)
   { name: '§2.2 text-lg 이상 원시 크기', re: /\btext-(?:lg|xl|[2-6]xl)\b/g, max: 4 },

@@ -79,7 +79,7 @@ function CommandRow({
           className={ICON_ACTION_SM}
         />
       </div>
-      <code className="block overflow-x-auto whitespace-nowrap font-mono text-xs text-text">
+      <code data-scroll-x className="block overflow-x-auto whitespace-nowrap font-mono text-xs text-text">
         {command}
       </code>
     </div>
@@ -282,7 +282,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     <span>복사</span>
                   </CopyButton>
                 </div>
-                <pre className="max-h-44 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
+                <pre className="max-h-44 overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
                   {applyCommand}
                 </pre>
               </div>}

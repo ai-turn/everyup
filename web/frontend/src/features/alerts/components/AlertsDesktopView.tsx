@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Stat, Toggle } from '../../../components/common';
+import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Stat, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { useListView } from '../../../hooks/useListView';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
@@ -304,16 +304,17 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
   </article>)}</div>;
 
   return (
-    <div className="table-bleed overflow-x-auto">
-      <table aria-label="알림 채널 그리드" className="w-full min-w-[1000px] table-fixed">
+    // 열 역할(DESIGN.md §4.5): 채널·최근 발송은 글자 열, 나머지는 고정 열. 좁아지면 7일 발송·연결 규칙(@3xl)이 숨고 채널 아래 줄로 접힌다.
+    <div className="@container table-bleed">
+      <table aria-label="알림 채널 그리드" className="w-full table-fixed">
         <thead>
           <tr className="border-b border-border">
-            <th className="w-[280px] px-4 py-3 text-left type-label-sm text-text-muted">채널</th>
-            <th className="w-[90px] px-4 py-3 text-left type-label-sm text-text-muted">상태</th>
-            <th className="w-[150px] px-4 py-3 text-left type-label-sm text-text-muted">7일 발송 / 실패</th>
-            <th className="w-[110px] px-4 py-3 text-left type-label-sm text-text-muted">연결 규칙</th>
-            <th className="w-[200px] px-4 py-3 text-left type-label-sm text-text-muted">최근 발송</th>
-            <th className="sticky right-0 w-[180px] bg-bg px-4 py-3 text-right type-label-sm text-text-muted">작업</th>
+            <th className="px-4 py-3 text-left type-label-sm text-text-muted">채널</th>
+            <th className="w-20 px-4 py-3 text-left type-label-sm text-text-muted">상태</th>
+            <th className={`${HIDE_BELOW['@3xl']} w-32 px-4 py-3 text-left type-label-sm text-text-muted`}>7일 발송 / 실패</th>
+            <th className={`${HIDE_BELOW['@3xl']} w-24 px-4 py-3 text-left type-label-sm text-text-muted`}>연결 규칙</th>
+            <th className="px-4 py-3 text-left type-label-sm text-text-muted">최근 발송</th>
+            <th className="w-48 px-4 py-3 text-right type-label-sm text-text-muted">작업</th>
           </tr>
         </thead>
         <tbody>
@@ -328,7 +329,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
             return (
               <tr
                 key={channel.id}
-                className={`group transition-colors hover:bg-surface-hover ${!channel.isEnabled ? 'opacity-70' : ''}`}
+                className={`transition-colors hover:bg-surface-hover ${!channel.isEnabled ? 'opacity-70' : ''}`}
               >
                 <td className="px-4 cell">
                   <div className="flex min-w-0 items-center gap-3">
@@ -339,6 +340,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                       <p className="truncate type-body text-text">{channel.name}</p>
                       <p className="truncate type-caption text-text-faint">
                         {getChannelSubtitle(channel.type)}
+                        <span className={FOLD_ABOVE['@3xl']}>{` · 7일 ${total > 0 ? `${sent}건${failed > 0 ? `, 실패 ${failed}` : ''}` : '이력 없음'} · 규칙 ${health?.ruleCount ?? 0}개`}</span>
                       </p>
                     </div>
                   </div>
@@ -352,7 +354,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                     ariaLabel={channel.name}
                   />
                 </td>
-                <td className="px-4 cell type-control tabular-nums">
+                <td className={`${HIDE_BELOW['@3xl']} px-4 cell type-control tabular-nums`}>
                   {total > 0 ? (
                     <span className="text-text">
                       {sent}
@@ -364,7 +366,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                     <span className="text-text-faint">이력 없음</span>
                   )}
                 </td>
-                <td className="px-4 cell type-control text-text">
+                <td className={`${HIDE_BELOW['@3xl']} px-4 cell type-control text-text`}>
                   {`규칙 ${health?.ruleCount ?? 0}개`}
                 </td>
                 <td className="px-4 cell type-control text-text-muted">
@@ -373,7 +375,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                     : !testResults[channel.id] && <span className="text-text-faint">테스트로 확인</span>}
                   <ChannelTestResult result={testResults[channel.id]} />
                 </td>
-                <td className="sticky right-0 bg-bg px-4 cell transition-colors group-hover:bg-surface-hover">
+                <td className="px-4 cell">
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} disabled={!channel.isEnabled} loading={testingIds.has(channel.id)} className="whitespace-nowrap">
                       <Send />

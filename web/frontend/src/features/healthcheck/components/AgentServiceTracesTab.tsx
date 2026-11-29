@@ -117,16 +117,16 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
           </p>
         </div>
       ) : (
-        <div className="table-bleed">
+        <div className="@container table-bleed">
           {/* 좁은 화면에서는 이름 열만 두고 소요·Span·시작을 이름 아래로 내린다(요청 표와 같은 방식). 537px 표가 잘렸다. */}
           <table aria-label="트레이스 목록" className="w-full table-fixed type-control">
             <thead>
               <tr className="border-b border-border text-left type-label-sm text-text-muted">
                 <th scope="col" className="px-4 py-3 font-medium">트레이스</th>
-                <th scope="col" className="hidden w-28 px-4 py-3 font-medium sm:table-cell">종류</th>
-                <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium sm:table-cell">소요</th>
-                <th scope="col" className="hidden w-16 px-4 py-3 text-right font-medium sm:table-cell">Span</th>
-                <th scope="col" className="hidden w-44 px-4 py-3 text-right font-medium lg:table-cell">시작</th>
+                <th scope="col" className="hidden w-28 px-4 py-3 font-medium @xl:table-cell">종류</th>
+                <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @xl:table-cell">소요</th>
+                <th scope="col" className="hidden w-16 px-4 py-3 text-right font-medium @xl:table-cell">Span</th>
+                <th scope="col" className="hidden w-44 px-4 py-3 text-right font-medium @3xl:table-cell">시작</th>
               </tr>
             </thead>
             <tbody>
@@ -151,19 +151,19 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                         <span className="shrink-0 type-caption text-crit-text">오류 {trace.errorCount}</span>
                       )}
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 type-caption tabular-nums text-text-muted lg:hidden">
-                      <span className="sm:hidden">{trace.kind}</span>
-                      <span className="sm:hidden">{formatDuration(trace.durationMs)}</span>
-                      <span className="sm:hidden">Span {trace.spanCount}</span>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 type-caption tabular-nums text-text-muted @3xl:hidden">
+                      <span className="@xl:hidden">{trace.kind}</span>
+                      <span className="@xl:hidden">{formatDuration(trace.durationMs)}</span>
+                      <span className="@xl:hidden">Span {trace.spanCount}</span>
                       <span>{formatDateTime(trace.startTime)}</span>
                     </div>
                   </td>
-                  <td className="hidden px-4 cell sm:table-cell">
+                  <td className="hidden px-4 cell @xl:table-cell">
                     <span className={`badge ${spanKindBadge(trace.kind)}`}>{trace.kind}</span>
                   </td>
-                  <td className="hidden px-4 cell text-right type-caption tabular-nums text-text sm:table-cell">{formatDuration(trace.durationMs)}</td>
-                  <td className="hidden px-4 cell text-right type-caption tabular-nums text-text-muted sm:table-cell">{trace.spanCount}</td>
-                  <td className="hidden whitespace-nowrap px-4 cell text-right type-caption tabular-nums text-text-faint lg:table-cell">{formatDateTime(trace.startTime)}</td>
+                  <td className="hidden px-4 cell text-right type-caption tabular-nums text-text @xl:table-cell">{formatDuration(trace.durationMs)}</td>
+                  <td className="hidden px-4 cell text-right type-caption tabular-nums text-text-muted @xl:table-cell">{trace.spanCount}</td>
+                  <td className="hidden whitespace-nowrap px-4 cell text-right type-caption tabular-nums text-text-faint @3xl:table-cell">{formatDateTime(trace.startTime)}</td>
                 </tr>
               ))}
             </tbody>

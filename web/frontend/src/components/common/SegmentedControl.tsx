@@ -45,7 +45,7 @@ const TRACK = {
 } as const;
 
 export function SegmentedControl<T extends string>({
-  options, value, onChange, size, ariaLabel, scroll = false, fill = false,
+  options, value, onChange, size, ariaLabel, fill = false,
 }: {
   options: readonly SegmentedOption<T>[];
   value: T;
@@ -53,8 +53,6 @@ export function SegmentedControl<T extends string>({
   /** 정하지 않으면 자리가 정한다: `AppHeader` 안(ControlDefaultsContext)은 sm, 본문은 md. */
   size?: keyof typeof SIZES;
   ariaLabel?: string;
-  /** 줄바꿈하지 않는다. 넘치면 호출자가 감싼 영역(overflow-x-auto) 안에서 가로로 스크롤한다. */
-  scroll?: boolean;
   /** 너비를 채우고 선택지를 같은 폭으로 나눈다(사이드바 테마 선택). */
   fill?: boolean;
 }) {
@@ -64,25 +62,23 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`${fill ? 'grid w-full grid-flow-col auto-cols-fr' : `inline-flex ${scroll ? 'flex-nowrap' : 'max-w-full flex-wrap'}`} items-center gap-0.5 rounded-lg ${TRACK[resolved]}`}
+      className={`${fill ? 'grid w-full grid-flow-col auto-cols-fr' : 'inline-flex max-w-full flex-wrap'} items-center gap-0.5 rounded-lg ${TRACK[resolved]}`}
     >
       {options.map((o) => {
         const active = o.value === value;
         return (
-          // scroll이면 긴 이름이 잘리므로(max-w-36) 전체 이름도 툴팁에 보인다.
-          <Tooltip key={o.value} content={o.icon ? o.label
-            : [scroll ? o.label : undefined, o.tone === 'healthy' ? o.toneLabel : undefined].filter(Boolean).join(', ') || undefined}><button
+          <Tooltip key={o.value} content={o.icon ? o.label : o.tone === 'healthy' ? o.toneLabel : undefined}><button
             aria-label={o.icon ? o.label : undefined}
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`inline-flex ${scroll ? 'shrink-0' : 'min-w-0 max-w-full'} items-center justify-center gap-1.5 ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} font-medium rounded-md transition-colors ${
+            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} font-medium rounded-md transition-colors ${
             active
             ? 'bg-surface-hover text-text forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]'
             : 'text-text-muted hover:text-text'
             }`}
           >
-            {o.icon ? <o.icon /> : <span className={`truncate ${scroll ? 'max-w-36' : ''}`}>{o.label}</span>}
+            {o.icon ? <o.icon /> : <span className="truncate">{o.label}</span>}
             {o.tone && <span role="img" aria-label={o.toneLabel} className="inline-flex shrink-0"><StatusShape tone={o.tone} size={8} /></span>}
             {o.tone && o.tone !== 'healthy' && <span aria-hidden="true" className="shrink-0 type-caption text-text-muted">{o.toneLabel}</span>}
           </button></Tooltip>

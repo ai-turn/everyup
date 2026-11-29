@@ -48,14 +48,14 @@ export function ChannelFormPage() {
     : '채널 추가';
 
   return (
-    // lg에서는 화면 높이에 고정하고 본문만 스크롤한다(AppHeader 4rem 등을 뺀 값).
-    // 모바일은 높이를 계산하지 않는다 — 데모 배너처럼 위에 붙는 크롬이 늘면 계산이 틀려
-    // 제출 바가 BottomNavMobile 뒤로 숨었다. 대신 제출 바를 하단 내비 위에 sticky로 붙인다.
+    // 높이를 계산하지 않고 자연 높이로 둔다. 제출 바는 본문 스크롤 영역의 바닥에 sticky로 붙는다(모바일은 하단 내비 위).
+    // 예전 데스크톱은 lg:h-[calc(100dvh-7.25rem)]에 고정하고 폼만 따로 스크롤해서, 본문 스크롤바 안에 둘째 세로 스크롤바가 생겼다(DESIGN.md §3.9).
+    // 모바일은 데모 배너처럼 위에 붙는 크롬이 늘면 같은 계산이 틀려 제출 바가 BottomNavMobile 뒤로 숨었다.
     // 자체 breadcrumb은 AppHeader로 옮겼다 — `채널` 크럼은 `알림`과 목적지가 같아 뺐다.
     // 음수 마진은 본문 래퍼(`p-4 sm:px-6 sm:py-5`)의 패딩을 **정확히** 되돌리는 값이어야
     // 한다. 이전 `md:-m-8`은 존재하지 않는 32px 패딩을 가정해 8px 더 당겼고, 그만큼
     // AppHeader breadcrumb보다 왼쪽으로 튀어나가 있었다.
-    <div className="-m-4 sm:-mx-6 sm:-my-6 lg:-mx-8 lg:-mt-7 lg:-mb-10 flex flex-col bg-bg lg:h-[calc(100dvh-7.25rem)]">
+    <div className="-m-4 sm:-mx-6 sm:-my-6 lg:-mx-8 lg:-mt-7 lg:-mb-10 flex flex-col bg-bg">
       {/* Page header */}
       <header className="flex-none px-6 py-3 bg-surface">
         {/* G안: 제목만 둔다. 수정 중이면 채널 이름을 흐린 글자로 붙인다. */}
@@ -64,7 +64,7 @@ export function ChannelFormPage() {
 
       {/* Form body */}
       {/* 단계 카드를 걷어 내 본문이 화면 끝에 붙지 않도록 헤더와 같은 좌우 여백을 준다(DESIGN.md §3.1). */}
-      <div className="px-6 py-5 lg:flex-1 lg:overflow-y-auto">
+      <div className="px-6 py-5">
         {loading ? (
           <div className="flex items-center justify-center h-full py-16 text-text-muted">
             <div className="w-8 h-8 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
@@ -81,8 +81,7 @@ export function ChannelFormPage() {
 
       {/* 제출 바는 데스크톱 사이드 패널(FormSidePanel)과 같은 자리 — 하단 우측 (DESIGN.md §7) */}
       <footer
-        className="sticky z-10 flex-none flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 lg:static"
-        style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px))' }}
+        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-10 flex-none flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 lg:bottom-0"
       >
         <FormActions formId="channel-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={goBack} />
       </footer>
