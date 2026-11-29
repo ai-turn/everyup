@@ -159,7 +159,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
       <div ref={panelRef} className="flex h-full max-h-full w-full max-w-2xl flex-col bg-surface shadow-lg sm:h-auto sm:max-h-[90vh] sm:rounded-xl">
         <div className="flex items-center gap-3 border-b border-border px-6 py-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-bg text-text">
-            <CodeXml />
+            <CodeXml size={20} />
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="type-card-title text-text">상세 수집 설정</h3>
