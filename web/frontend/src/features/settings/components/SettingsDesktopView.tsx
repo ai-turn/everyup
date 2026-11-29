@@ -1,6 +1,6 @@
 import type { Theme } from '../../../contexts/themes';
 import { ThemePicker } from './ThemePicker';
-import { Button, ConfirmDialog, MaterialIcon, PageHeader, SegmentedControl } from '../../../components/common';
+import { Button, ConfirmDialog, PageHeader, SegmentedControl } from '../../../components/common';
 import { useAuth } from '../../../contexts/AuthContext';
 import { SectionCard } from './SectionCard';
 import { SettingRow } from './SettingRow';
@@ -9,6 +9,7 @@ import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
+import { RefreshCwOff } from 'lucide-react';
 
 const METRICS_RETENTION_OPTIONS = ['7d', '30d', '90d', '1y'];
 const LOGS_RETENTION_OPTIONS = ['1d', '3d', '7d', '30d'];
@@ -65,7 +66,7 @@ export function SettingsDesktopView({
       <PageHeader menu title="환경 설정" />
       {settingsError && (
         <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 type-body text-text">
-          <MaterialIcon name="sync_problem" className="text-attn-text" />
+          <RefreshCwOff className="text-attn-text" />
           <span className="min-w-0 flex-1">일부 설정을 불러오지 못했습니다. {settingsError}</span>
           <Button size="sm" variant="secondary" onClick={onRetryLoad}>다시 시도</Button>
         </div>

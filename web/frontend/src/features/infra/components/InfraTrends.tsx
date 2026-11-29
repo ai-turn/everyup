@@ -21,6 +21,7 @@ import type { AlertRule } from '../../../services/api';
 import { Skeleton } from '../../../components/skeleton';
 import type { ChartData } from '../../../types/infra';
 import { usageLevel } from '../usage';
+import { ChartLine, CircleAlert } from 'lucide-react';
 
 interface InfraTrendsProps {
   /** For the alert rules drawn as threshold lines. */
@@ -80,9 +81,9 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
           ))}
         </div>
       ) : error ? (
-        <EmptyState icon="error_outline" title="메트릭을 불러오지 못했습니다" description={error} action={onRetry && { label: '다시 시도', onClick: onRetry }} />
+        <EmptyState icon={CircleAlert} title="메트릭을 불러오지 못했습니다" description={error} action={onRetry && { label: '다시 시도', onClick: onRetry }} />
       ) : !charts?.length ? (
-        empty ?? <EmptyState icon="monitoring" title="아직 수집된 메트릭이 없습니다" description="호스트 메트릭이 들어오면 여기에 사용률 추이가 표시됩니다." />
+        empty ?? <EmptyState icon={ChartLine} title="아직 수집된 메트릭이 없습니다" description="호스트 메트릭이 들어오면 여기에 사용률 추이가 표시됩니다." />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {(charts || []).map((chart) => (

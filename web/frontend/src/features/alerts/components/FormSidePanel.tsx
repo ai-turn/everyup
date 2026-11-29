@@ -1,10 +1,10 @@
 import { ReactNode, useRef } from 'react';
-import { IconButton, MaterialIcon } from '../../../components/common';
+import { IconButton } from '../../../components/common';
 import { useOverlay, SCRIM_PANEL } from '../../../hooks/useOverlay';
+import { X } from 'lucide-react';
 
 interface FormSidePanelProps {
     open: boolean;
-    icon: string;
     title: string;
     onClose: () => void;
     /** Bottom action bar (cancel/submit) — submit targets the form via form="…". */
@@ -13,7 +13,7 @@ interface FormSidePanelProps {
 }
 
 // 로그/API의 TracePanel과 같은 우측 슬라이드 오버레이 — 폼 전용으로 하단 액션 바가 고정된다.
-export function FormSidePanel({ open, icon, title, onClose, footer, children }: FormSidePanelProps) {
+export function FormSidePanel({ open, title, onClose, footer, children }: FormSidePanelProps) {
     const panelRef = useRef<HTMLDivElement>(null);
     useOverlay(open, onClose, panelRef);
 
@@ -35,9 +35,8 @@ export function FormSidePanel({ open, icon, title, onClose, footer, children }: 
                 className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
             >
                 <div className="flex-none flex items-center gap-3 px-5 h-16 border-b border-border">
-                    <MaterialIcon size={16} name={icon} className="shrink-0 text-text-muted" />
                     <h2 className="flex-1 min-w-0 truncate type-card-title text-text">{title}</h2>
-                    <IconButton icon="close" label="닫기" tone="quiet" onClick={onClose} />
+                    <IconButton icon={X} label="닫기" tone="quiet" onClick={onClose} />
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>

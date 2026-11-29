@@ -10,6 +10,7 @@ import { ApplyScope } from '../../connections/ApplyScope';
 import { DockerHostNote } from '../../connections/DockerHostNote';
 import { APPLY_SCOPE, connectAction, connectReady } from '../../connections/connectCopy';
 import { InfrastructureCollectorSetupResult } from './InfrastructureCollectorSetupResult';
+import { X } from 'lucide-react';
 
 export function InfrastructureCollectorSetupDialog({
   onClose,
@@ -72,7 +73,7 @@ export function InfrastructureCollectorSetupDialog({
           <h2 id="infrastructure-collector-dialog-title" className="type-card-title text-text">{connectAction('infrastructure')}</h2>
           <p className="mt-intra type-body text-text-muted">서버에서 실행하는 OpenTelemetry Collector의 hostmetrics receiver로 CPU, 메모리, 디스크, 네트워크를 수집합니다.</p>
         </div>
-        <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={submitting} />
+        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={submitting} />
       </div>
       {setup ? (
         <InfrastructureCollectorSetupResult setup={setup} title={connectReady('infrastructure')} onDone={done} />

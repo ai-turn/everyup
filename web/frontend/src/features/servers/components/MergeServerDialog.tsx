@@ -8,6 +8,7 @@ import { ApiError, getErrorMessage } from '../../../utils/errors';
 import { capabilityUnverified, countTargets, dockerCollects, hasTargets, targetCountLabels, type ServerRow } from '../serverStatus';
 import { InfraSourceChoice } from './InfraSourceChoice';
 import { TargetCountList } from './TargetCountList';
+import { X } from 'lucide-react';
 
 const INFRA_TAKEN = '인프라 리소스가 이미 있습니다';
 const DOCKER_TAKEN = 'Docker Collector가 이미 있습니다';
@@ -146,7 +147,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
             <h2 id="merge-server-title" className="type-card-title text-text">다른 서버 합치기</h2>
             <p className="mt-intra type-body text-text-muted">선택한 서버의 대상을 모두 이 서버로 옮기고, 선택한 서버는 삭제합니다.</p>
           </div>
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={merging} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={merging} />
         </div>
         <fieldset disabled={merging} className="space-y-heading p-6">
           {candidates.length === 0 ? (

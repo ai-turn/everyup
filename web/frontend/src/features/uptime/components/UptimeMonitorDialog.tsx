@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, Input, MaterialIcon, OptionText, Select, IconButton } from '../../../components/common';
+import { Button, Input, OptionText, Select, IconButton } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorType } from '../../../services/api';
@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { Field } from '../../alerts/components/FormLayout';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, connectAction } from '../../connections/connectCopy';
+import { Plus, X } from 'lucide-react';
 
 type MonitorDraft = {
   name: string;
@@ -137,7 +138,7 @@ export function UptimeMonitorDialog({
             </h2>
             <p className="mt-intra type-body text-text-muted">HTTP 또는 TCP 상태를 직접 확인합니다.</p>
           </div>
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
         <fieldset disabled={saving} className="space-y-heading p-6">
           {!monitor && <ApplyScope>{APPLY_SCOPE.uptime}</ApplyScope>}
@@ -181,7 +182,7 @@ export function UptimeMonitorDialog({
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>취소</Button>
           <Button type="submit" loading={saving}>
-            {!monitor && <MaterialIcon name="add" />}
+            {!monitor && <Plus />}
             {monitor ? '저장' : '추가'}
           </Button>
         </div>

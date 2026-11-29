@@ -1,18 +1,18 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MaterialIcon } from '../common';
 import { SCRIM_PANEL, useOverlay } from '../../hooks/useOverlay';
 import { api, type AgentServiceFlat, type ConnectedAgent, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 import { NAV_SECTIONS } from './navSections';
 import { ALL_LOGS_PATH, appPath, monitorPath, serverPath } from '../../features/servers/serverPaths';
 import { containerPath } from '../../features/docker/dockerPaths';
+import { Activity, AppWindow, ScrollText, Search, ServerIcon, type LucideIcon } from 'lucide-react';
 
 // Fired by the sidebar search button; ⌘K/Ctrl+K toggles directly.
 export const OPEN_PALETTE_EVENT = 'everyup:command-palette';
 
 interface PaletteItem {
   id: string;
-  icon: string; // must be registered in MaterialIcon's iconMap
+  icon?: LucideIcon;
   label: string;
   meta?: string;
   to: string;
@@ -99,21 +99,21 @@ export function CommandPalette() {
       ...(section.to === '/' ? { meta: '홈' } : {}),
     })),
     // 사이드바에 없는 서버 섹션의 화면(설계 6.6)
-    { id: 'page-logs', icon: 'article', label: '전체 로그', meta: '서버', to: ALL_LOGS_PATH },
+    { id: 'page-logs', icon: ScrollText, label: '전체 로그', meta: '서버', to: ALL_LOGS_PATH },
     ...servers.map((server) => ({
-      id: `server-${server.id}`, icon: 'dns', label: server.name, meta: '서버', to: serverPath(server.id),
+      id: `server-${server.id}`, icon: ServerIcon, label: server.name, meta: '서버', to: serverPath(server.id),
     })),
     ...monitors.flatMap((monitor) => monitor.serverId ? [{
-      id: `monitor-${monitor.id}`, icon: 'monitor_heart', label: monitor.name, meta: ownerOf(monitor.serverId, '모니터'),
+      id: `monitor-${monitor.id}`, icon: Activity, label: monitor.name, meta: ownerOf(monitor.serverId, '모니터'),
       to: monitorPath(monitor.serverId, monitor.id),
     }] : []),
     ...apps.flatMap((app) => app.serverId ? [{
-      id: `app-${app.id}`, icon: 'hub', label: app.name, meta: ownerOf(app.serverId, '앱'), to: appPath(app.serverId, app.id),
+      id: `app-${app.id}`, icon: AppWindow, label: app.name, meta: ownerOf(app.serverId, '앱'), to: appPath(app.serverId, app.id),
     }] : []),
     ...services.map((s) => {
       // 컨테이너도 서버의 대상이다(모니터, 앱과 같은 `<서버>의 …`).
       const serverId = serverOfCollector(s.agentId);
-      return { id: `svc-${s.agentId}-${s.key}`, icon: '', label: s.name, meta: ownerOf(serverId, '컨테이너'), to: containerPath(serverId, s.key), healthy: s.healthy };
+      return { id: `svc-${s.agentId}-${s.key}`, label: s.name, meta: ownerOf(serverId, '컨테이너'), to: containerPath(serverId, s.key), healthy: s.healthy };
     }),
     ];
   }, [agents, apps, monitors, servers, services]);
@@ -168,7 +168,7 @@ export function CommandPalette() {
       >
         {/* Search input */}
         <div className="flex items-center gap-2 px-4 border-b border-border focus-within:outline-2 focus-within:outline-focus focus-within:-outline-offset-2">
-          <MaterialIcon size={20} name="search" className="text-text-faint shrink-0" />
+          <Search className="text-text-faint" />
           <input
             ref={inputRef}
             value={query}
@@ -205,7 +205,7 @@ export function CommandPalette() {
                 }`}
               >
                 {item.icon ? (
-                  <MaterialIcon size={20} name={item.icon} className="shrink-0 text-text-faint" />
+                  <item.icon className="text-text-faint" />
                 ) : (
                   <span
                     role="img"

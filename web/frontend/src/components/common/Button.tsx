@@ -6,9 +6,9 @@
 
 import { Children, useContext, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
-import { MaterialIcon } from './MaterialIcon';
 import { Tooltip } from './Tooltip';
 import { ControlDefaultsContext } from './controlSize';
+import { LoaderCircle } from 'lucide-react';
 
 // 액션에는 색을 싣는다 (§5.3). 채움도 보더도 없는 버튼이 본문과 같은 회색이면
 // 눈에 들어오지 않아 hover 전까지 버튼인지 읽히지 않았다. `action`은 표면·hover
@@ -44,9 +44,8 @@ const BASE =
   // aria-disabled에는 hover·누름 반응을 걸지 않는다(variant의 not-aria-disabled:). 예전처럼 투명으로
   // 덮어쓰면 primary는 hover 때 채움이 사라져 흰 글자만 남았다.
   'aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ' +
-  // loading 중엔 스피너만 남기고 호출부의 아이콘은 숨긴다. MaterialIcon은 svg를 span으로 감싸므로 svg를 가진 span을 고른다
-  // (예전의 `&>svg`는 아무것도 고르지 못해 아이콘이 두 개 보였다). 라벨 span에는 svg가 없다.
-  'aria-busy:[&>span:has(>svg):not(:first-child)]:hidden';
+  // loading 중엔 스피너(첫 svg)만 남기고 호출부의 아이콘은 숨긴다. 아이콘은 감싸개 없는 svg다(lucide-react).
+  'aria-busy:[&>svg:not(:first-child)]:hidden';
 
 type Variant = keyof typeof VARIANTS;
 type Size = keyof typeof SIZES;
@@ -99,7 +98,7 @@ export function Button({
       aria-busy={loading || undefined}
       {...props}
     >
-      {loading && <MaterialIcon name="sync" className="animate-spin" />}
+      {loading && <LoaderCircle className="animate-spin" />}
       {c ? c.content : children}
     </button></Tooltip>
   );

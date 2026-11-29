@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, MaterialIcon, SearchInput, type GlobalTimeRange } from '../../../components/common';
+import { Button, SearchInput, type GlobalTimeRange } from '../../../components/common';
 import { api, type ApiRequest } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel, type TraceTarget } from '../../traces/components/TracePanel';
@@ -10,6 +10,7 @@ import { ApiEndpointTable } from '../../api-requests/ApiEndpointTable';
 import { TelemetrySetupGuidance } from '../../telemetry/components/TelemetrySetupGuidance';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
 import { runtimeLabel } from '../runtimeLabels';
+import { CircleAlert } from 'lucide-react';
 
 interface SharedProps { refreshKey: number; range: GlobalTimeRange; traceId?: string; window?: RequestWindow }
 interface AgentProps extends SharedProps { agentId: string; serviceKey: string; runtime?: string }
@@ -76,7 +77,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     <div className="flex flex-wrap items-center gap-3">
       <Button variant={errorsOnly ? 'destructive' : 'secondary'} aria-pressed={errorsOnly}
         title="5xx 또는 OpenTelemetry에서 오류로 기록한 요청" onClick={() => update({ errorsOnly: errorsOnly ? null : 'true', page: null })}>
-        <MaterialIcon name="error_outline" />에러만
+        <CircleAlert />에러만
       </Button>
       <form className="flex min-w-0 flex-1 gap-2 max-sm:basis-full" onSubmit={event => {
         event.preventDefault();

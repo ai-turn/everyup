@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useSearchParams } from 'react-router-dom';
-import { ButtonLink, ConfirmDialog, EmptyState, MaterialIcon, OverflowMenu, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
+import { ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup } from '../../../services/api';
@@ -11,6 +11,7 @@ import { InfrastructureCollectorKeyDialog } from '../../infrastructure/component
 import type { PanelStatus } from '../../servers/serverStatus';
 import { DirectConnectionMeta } from '../../telemetry/components/DirectConnectionMeta';
 import { InfraTrends } from './InfraTrends';
+import { Bell, Clock, Trash2 } from 'lucide-react';
 
 type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
 
@@ -88,8 +89,8 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
   const selectedConfirm = confirmAction ? CONFIRM_COPY[confirmAction] : null;
   // 이동, 편집, 파괴 순서(DESIGN.md §4.1)
   const actions = <>
-    <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'infrastructure', resourceId: resource.id })}><MaterialIcon name="notifications" />알림 규칙</ButtonLink>
-    <OverflowMenu items={[...menuItems, { label: '삭제', icon: 'delete_outline', danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
+    <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'infrastructure', resourceId: resource.id })}><Bell />알림 규칙</ButtonLink>
+    <OverflowMenu items={[...menuItems, { label: '삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
   </>;
   const rangePicker = <TimeRangePicker value={range} onChange={setRange} />;
   return (
@@ -124,7 +125,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
         showHeading={false}
         empty={resource.lastSeenAt ? undefined : (
           <EmptyState
-            icon="schedule"
+            icon={Clock}
             title="OpenTelemetry Collector 수신 대기"
             description="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 설정 파일이 없다면 API Key를 재발급해 새 설정을 받으세요."
             action={{ label: '설정 다시 받기', onClick: () => setConfirmAction('rotate') }}

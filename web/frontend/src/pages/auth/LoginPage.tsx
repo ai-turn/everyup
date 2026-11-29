@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { env } from '../../config/env'
-import { Button, MaterialIcon, Input } from '../../components/common'
-import { IconHealthCheck } from '../../components/icons/SidebarIcons'
+import { Button, Input } from '../../components/common'
 import { Field } from '../../features/alerts/components/FormLayout'
 import { ApiError, getErrorMessage } from '../../utils/errors'
+import { Activity, CircleAlert, ExternalLink, Info, LoaderCircle } from 'lucide-react';
 
 export function LoginPage() {
   const { login, isAuthenticated } = useAuth()
@@ -82,7 +82,7 @@ export function LoginPage() {
   if (needsSetup === null && !error) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
-        <MaterialIcon size={36} name="progress_activity" className="text-text animate-spin" />
+        <LoaderCircle size={20} className="text-text animate-spin" />
       </div>
     )
   }
@@ -95,7 +95,7 @@ export function LoginPage() {
         {/* Logo / Title */}
         <div className="text-center mb-8 w-[26rem] max-w-full">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-accent-bg mb-4">
-            <IconHealthCheck size={24} className="text-accent" />
+            <Activity size={24} className="text-accent" />
           </div>
           <div className="text-2xl font-bold text-accent tracking-tight mb-1">EveryUp</div>
           <h1 className="type-section-title text-text">
@@ -114,7 +114,7 @@ export function LoginPage() {
               {error && (
                 <div role="alert" className="flex items-start gap-2 text-text type-body bg-surface-hover rounded-md px-3 py-2.5">
                   <span className="w-4 h-5 shrink-0 inline-flex items-center justify-center">
-                    <MaterialIcon size={20} name="error_outline" className="text-crit-text" />
+                    <CircleAlert className="text-crit-text" />
                   </span>
                   <span>{error}</span>
                 </div>
@@ -123,7 +123,7 @@ export function LoginPage() {
               {isSetup && (
                 <div className="flex items-start gap-2 text-text type-body bg-surface-hover rounded-md px-3 py-2.5">
                   <span className="w-4 h-5 shrink-0 inline-flex items-center justify-center">
-                    <MaterialIcon size={20} name="info" className="text-text" />
+                    <Info className="text-text" />
                   </span>
                   <span>처음 실행되었습니다. 관리자 계정을 설정하세요.</span>
                 </div>
@@ -226,7 +226,7 @@ docker compose up -d`}
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 type-body text-text-faint hover:text-text transition-colors"
                 >
-                  <MaterialIcon size={20} name="open_in_new" />
+                  <ExternalLink />
                   EveryUp 문서
                 </a>
               </div>

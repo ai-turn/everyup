@@ -1,7 +1,8 @@
-import { Button, DetailMeta, MaterialIcon, StatusLight, type DetailMetaField } from '../../../components/common';
+import { Button, DetailMeta, StatusLight, type DetailMetaField } from '../../../components/common';
 import type { ReactNode } from 'react';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import type { PanelStatus } from '../../servers/serverStatus';
+import { Ban, KeyRound } from 'lucide-react';
 
 // 서버 탭의 직접 연결(Logs·Metrics·API·Collector) 상세의 연결 메타데이터. 수집 키·마지막 수집은
 // 대상의 속성이지 본문이 아니라서 카드가 아니라 제목 아래 DetailMeta로 둔다.
@@ -56,7 +57,7 @@ export function DirectConnectionMeta({
           {statusDetail}
           {!status.stale && <span>마지막 수집 {lastSeenAt ? formatDateTime(lastSeenAt) : '아직 없음'}</span>}
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다 — 수집 키 옆 키 재발급과 같은 원리 */}
-          {isActive && <Button variant="ghost" onClick={onRevoke}><MaterialIcon name="block" />연결 중지</Button>}
+          {isActive && <Button variant="ghost" onClick={onRevoke}><Ban />연결 중지</Button>}
           {statusAside && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{statusAside}</div>}
         </>
       }
@@ -66,7 +67,7 @@ export function DirectConnectionMeta({
           value: (
             <>
               <span className="truncate font-mono">{apiKeyMasked || '마스킹된 키 없음'}</span>
-              <Button variant="ghost" className="ml-auto" onClick={onRotateKey}><MaterialIcon name="key" />키 재발급</Button>
+              <Button variant="ghost" className="ml-auto" onClick={onRotateKey}><KeyRound />키 재발급</Button>
             </>
           ),
         },

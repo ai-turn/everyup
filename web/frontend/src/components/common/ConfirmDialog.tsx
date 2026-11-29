@@ -1,5 +1,5 @@
 import { ReactNode, useRef } from 'react';
-import { MaterialIcon } from './MaterialIcon';
+import { CircleHelp, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { SCRIM_MODAL_DIALOG } from '../../hooks/useOverlay';
 import { Button } from './Button';
 import { useModalDialog } from '../../hooks/useModalDialog';
@@ -16,20 +16,20 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: Variant;
-  icon?: string;
+  icon?: LucideIcon;
   isProcessing?: boolean;
 }
 
-const variantStyles: Record<Variant, { iconBg: string; iconText: string; defaultIcon: string }> = {
+const variantStyles: Record<Variant, { iconBg: string; iconText: string; defaultIcon: LucideIcon }> = {
   danger: {
     iconBg: 'bg-crit-bg',
     iconText: 'text-crit-text',
-    defaultIcon: 'warning',
+    defaultIcon: TriangleAlert,
   },
   primary: {
     iconBg: 'bg-accent-bg',
     iconText: 'text-text',
-    defaultIcon: 'help',
+    defaultIcon: CircleHelp,
   },
 };
 
@@ -50,6 +50,7 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const styles = variantStyles[variant];
+  const Icon = icon ?? styles.defaultIcon;
 
   useModalDialog(isOpen, dialogRef, cancelRef);
 
@@ -71,7 +72,7 @@ export function ConfirmDialog({
     >
       <div className="px-6 py-4 border-b border-border flex items-center gap-3">
         <div className={`flex items-center justify-center w-10 h-10 rounded-full ${styles.iconBg}`}>
-          <MaterialIcon size={20} name={icon ?? styles.defaultIcon} className={`${styles.iconText}`} />
+          <Icon size={20} className={styles.iconText} />
         </div>
         <h2 id="confirm-dialog-title" className="type-section-title text-text">
           {title}

@@ -1,8 +1,8 @@
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FIELD_HEIGHT, FIELD_SHELL } from './Input';
-import { MaterialIcon } from './MaterialIcon';
 import { Tooltip } from './Tooltip';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface SelectOption {
   value: string;
@@ -166,7 +166,7 @@ export function Select({
         className={`${TRIGGER_SIZE[size]} inline-flex items-center justify-between gap-2 border-control text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
         <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
-        <MaterialIcon size={20} name={open ? 'expand_less' : 'expand_more'} className="shrink-0 text-text-muted" />
+        {open ? <ChevronUp className="text-text-muted" /> : <ChevronDown className="text-text-muted" />}
       </button></Tooltip>
       {open && createPortal(
         <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={{ top: position.top, left: position.left, width: position.width }} className="fixed z-[60] max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
@@ -177,7 +177,7 @@ export function Select({
               return (
                 <button key={option.value} type="button" role="option" aria-selected={isSelected} disabled={option.disabled} onClick={() => selectValue(option.value)} className={`flex min-h-11 w-full items-center rounded-md px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 ${isSelected ? 'bg-accent-bg font-medium text-text' : 'text-text hover:bg-surface-hover'}`}>
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  {isSelected && <MaterialIcon size={20} name="check" className="ml-2 shrink-0" />}
+                  {isSelected && <Check className="ml-2 shrink-0" />}
                 </button>
               );
             });

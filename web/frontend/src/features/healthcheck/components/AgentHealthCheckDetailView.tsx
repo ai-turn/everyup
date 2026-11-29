@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { Button, ButtonLink, MaterialIcon, type DetailMetaField, type GlobalTimeRange } from '../../../components/common';
+import { Button, ButtonLink, type DetailMetaField, type GlobalTimeRange } from '../../../components/common';
 import { TargetHeader } from '../../targets/TargetHeader';
 import { LogIngestLevels } from '../../logs/components/LogIngestLevels';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
@@ -11,6 +11,7 @@ import { alertRulesPath } from '../../alerts/alertTarget';
 import { runtimeLabel } from '../runtimeLabels';
 import { serverPath } from '../../servers/serverPaths';
 import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
+import { Bell } from 'lucide-react';
 
 export interface AgentHealthCheckDetailViewProps {
   service: AgentServiceFlat;
@@ -114,7 +115,7 @@ export function AgentHealthCheckDetailView(props: AgentHealthCheckDetailViewProp
         // 주 조작은 제목 줄의 알림 규칙이다. 장애일 때만 에러 로그로 가는 조작을 더한다(이전에는 정상일 때 이유 없이 비활성이었다).
         actions={<>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'agent', agentId, serviceKey })}>
-            <MaterialIcon name="notifications" />알림 규칙
+            <Bell />알림 규칙
           </ButtonLink>
           {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>에러 확인</Button>}
         </>}

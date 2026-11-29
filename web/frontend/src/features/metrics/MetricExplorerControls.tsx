@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
-import { Button, Input, MaterialIcon, SearchInput, Select, SegmentedControl } from '../../components/common';
+import { Button, Input, SearchInput, Select, SegmentedControl } from '../../components/common';
 import { Tooltip } from '../../components/common/Tooltip';
 import type { MetricQueryResult } from '../../services/api';
 import { metricSeriesLabel } from './metricSeries';
 import { useMetricQuery } from './useMetricQuery';
+import { Check, ChevronRight, Info, Plus, X } from 'lucide-react';
 
 function readFilters(raw: string): Record<string, unknown> {
   try {
@@ -39,12 +40,12 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
       {sum && <>
         <SegmentedControl size="md" ariaLabel="메트릭 값 표시" value={mode} options={[{ value: 'raw', label: '원값' }, { value: 'rate', label: '초당 증가량' }]} onChange={next => query.update({ metricMode: next })} />
         {mode === 'rate' && <Tooltip content="단조 증가하는 sum만 계산합니다. 누적 시작 정보가 없거나 수집이 재시작된 지점은 비워 둡니다. 알림 임계값은 원값 기준입니다." focusable>
-          <span role="img" aria-label="초당 증가량 계산 기준" className="inline-flex h-11 w-8 items-center justify-center rounded-md text-text-muted sm:h-9"><MaterialIcon name="info" /></span>
+          <span role="img" aria-label="초당 증가량 계산 기준" className="inline-flex h-11 w-8 items-center justify-center rounded-md text-text-muted sm:h-9"><Info /></span>
         </Tooltip>}
       </>}
-      <Button size="md" {...toggle('filter')}><MaterialIcon name="chevron_right" className={open === 'filter' ? 'rotate-90' : undefined} />Attribute 필터{filterCount ? ` (${filterCount})` : ''}</Button>
-      <Button size="md" {...toggle('series')}><MaterialIcon name="chevron_right" className={open === 'series' ? 'rotate-90' : undefined} />시리즈 선택 ({selected.length}/{data?.series.length ?? 0}{data?.seriesTruncated ? '+' : ''})</Button>
-      {Object.entries(filters).map(([name, val]) => <Button key={name} variant="secondary" size="md" className="max-w-full" aria-label={`${name} 필터 제거`} onClick={() => { const next = { ...filters }; delete next[name]; setFilters(next); }}><span className="min-w-0 truncate font-mono">{name}={JSON.stringify(val)}</span><MaterialIcon name="close" className="shrink-0" /></Button>)}
+      <Button size="md" {...toggle('filter')}><ChevronRight className={open === 'filter' ? 'rotate-90' : undefined} />Attribute 필터{filterCount ? ` (${filterCount})` : ''}</Button>
+      <Button size="md" {...toggle('series')}><ChevronRight className={open === 'series' ? 'rotate-90' : undefined} />시리즈 선택 ({selected.length}/{data?.series.length ?? 0}{data?.seriesTruncated ? '+' : ''})</Button>
+      {Object.entries(filters).map(([name, val]) => <Button key={name} variant="secondary" size="md" className="max-w-full" aria-label={`${name} 필터 제거`} onClick={() => { const next = { ...filters }; delete next[name]; setFilters(next); }}><span className="min-w-0 truncate font-mono">{name}={JSON.stringify(val)}</span><X className="shrink-0" /></Button>)}
       {(query.attributes || query.series || query.mode !== null) && <Button variant="ghost" size="md" onClick={() => query.update({ metricAttributes: null, metricSeries: null, metricMode: null })}>메트릭 조회 초기화</Button>}
     </div>
     {open === 'filter' && <div id={panelId} className="space-y-label rounded-md bg-surface-hover p-4">
@@ -81,7 +82,7 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
           {visible.map(item => <Button key={item.id} variant={selected.includes(item.id) ? 'secondary' : 'quiet'} size="md" className="w-full justify-start" title={metricSeriesLabel(item.attributes, item.streamKey, item.streamLabel)} aria-pressed={selected.includes(item.id)} disabled={pending || (!selected.includes(item.id) && selected.length >= 6)} onClick={() => {
             const next = selected.includes(item.id) ? selected.filter(id => id !== item.id) : [...selected, item.id];
             query.update({ metricSeries: JSON.stringify(next) });
-          }}><MaterialIcon name={selected.includes(item.id) ? 'check' : 'add'} className="shrink-0" /><span className="min-w-0 truncate text-left font-mono">{metricSeriesLabel(item.attributes, item.streamKey, item.streamLabel)}</span></Button>)}
+          }}>{selected.includes(item.id) ? <Check /> : <Plus />}<span className="min-w-0 truncate text-left font-mono">{metricSeriesLabel(item.attributes, item.streamKey, item.streamLabel)}</span></Button>)}
           {visible.length === 0 && <p className="type-body text-text-muted">일치하는 시리즈가 없습니다.</p>}
         </div>
         {selected.some(id => !data?.series.some(item => item.id === id)) && <p className="type-body text-text-muted">선택한 시리즈 일부가 현재 목록에 없습니다. 기본 선택으로 돌아가거나 Attribute 필터를 좁혀 주세요.</p>}

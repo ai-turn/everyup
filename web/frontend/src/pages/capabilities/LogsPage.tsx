@@ -8,6 +8,7 @@ import { logScopeKey, withLogSummaries, type LogPatternRow, type LogServiceRow }
 import { appPath, DOCKER_SERVERS_PATH, SERVERS_PATH } from '../../features/servers/serverPaths';
 import { api } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
+import { CircleAlert, ScrollText } from 'lucide-react';
 
 /**
  * 전체 로그: 여러 서버를 가로지르는 로그 요약과 반복 패턴(설계 6.6). 장애가 어느 서버에서 났는지 모를 때 본다.
@@ -67,9 +68,9 @@ export function LogsPage() {
           {[0, 1, 2].map(item => <div key={item} className="h-48 animate-pulse rounded-xl bg-surface-hover" />)}
         </div>
       ) : error ? (
-        <EmptyState icon="error_outline" title="로그를 불러오지 못했습니다" description={error} headingLevel="h2" action={{ label: '다시 시도', onClick: reload }} />
+        <EmptyState icon={CircleAlert} title="로그를 불러오지 못했습니다" description={error} headingLevel="h2" action={{ label: '다시 시도', onClick: reload }} />
       ) : rows.length === 0 ? (
-        <EmptyState icon="article" title="로그를 보내는 앱이 없습니다" description="서버 화면의 로그 탭에서 앱을 OpenTelemetry로 연결하면 여기에 모입니다." headingLevel="h2"
+        <EmptyState icon={ScrollText} title="로그를 보내는 앱이 없습니다" description="서버 화면의 로그 탭에서 앱을 OpenTelemetry로 연결하면 여기에 모입니다." headingLevel="h2"
           action={{ label: '서버 목록', to: SERVERS_PATH }} />
       ) : (
         <>

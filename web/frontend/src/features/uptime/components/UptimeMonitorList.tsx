@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
 import { useLocation } from 'react-router-dom';
 import {
-  Button, ConfirmDialog, EmptyState, FilterChips, ListToolbar, ListViewToggle, MaterialIcon, SearchInput,
+  Button, ConfirmDialog, EmptyState, FilterChips, ListToolbar, ListViewToggle, SearchInput,
 } from '../../../components/common';
 import { useListSearch } from '../../../hooks/useListSearch';
 import { useListView } from '../../../hooks/useListView';
@@ -13,6 +13,7 @@ import { readLatest } from '../../../utils/readLatest';
 import { monitorInput } from '../monitorInput';
 import { UPTIME_STATE_LIGHT, uptimeState, type UptimeState } from '../uptimeState';
 import { UptimeTargets } from './UptimeTargets';
+import { Activity, Pause, Play, Trash2 } from 'lucide-react';
 
 const STATUS_FILTERS: UptimeState[] = ['down', 'up', 'waiting', 'paused'];
 const INSPECT = ['inspect'] as const;
@@ -143,14 +144,14 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged
           <p className="mr-auto type-body text-text"><span className="font-medium tabular-nums">{selectedMonitors.length}</span>개 선택</p>
           <Button size="sm" variant="secondary" disabled={bulkDisabled || toPause.length === 0} loading={bulkWorking}
             onClick={() => void runBulk(toPause, (monitor) => updateActive(monitor, false), '일시정지')}>
-            <MaterialIcon name="pause" />일시정지
+            <Pause />일시정지
           </Button>
           <Button size="sm" variant="secondary" disabled={bulkDisabled || toResume.length === 0}
             onClick={() => void runBulk(toResume, (monitor) => updateActive(monitor, true), '재개')}>
-            <MaterialIcon name="play_arrow" />재개
+            <Play />재개
           </Button>
           <Button size="sm" variant="destructive" disabled={bulkDisabled} onClick={() => setConfirmingDelete(true)}>
-            <MaterialIcon name="delete_outline" />삭제
+            <Trash2 />삭제
           </Button>
           <Button size="sm" variant="ghost" disabled={bulkWorking} onClick={() => setSelected(new Set())}>선택 해제</Button>
         </div>
@@ -161,10 +162,10 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged
         <section aria-label="업타임 대상">
           <h2 className="sr-only">모니터링 대상</h2>
           {empty ? (!stale && (status
-            ? <EmptyState icon="monitor_heart" title={`${UPTIME_STATE_LIGHT[status][1]} 상태인 대상이 없습니다`} description="다른 상태를 고르거나 필터를 해제해 보세요.">
+            ? <EmptyState icon={Activity} title={`${UPTIME_STATE_LIGHT[status][1]} 상태인 대상이 없습니다`} description="다른 상태를 고르거나 필터를 해제해 보세요.">
               <Button variant="secondary" onClick={() => setStatus(null)}>필터 해제</Button>
             </EmptyState>
-            : <EmptyState icon="monitor_heart" title="검색 결과가 없습니다" description="검색어를 바꿔 다시 시도해 보세요." />)
+            : <EmptyState icon={Activity} title="검색 결과가 없습니다" description="검색어를 바꿔 다시 시도해 보세요." />)
           ) : <UptimeTargets view={view} monitors={filteredMonitors} error={stale} hrefFor={hrefFor}
             returnTo={returnTo} loading={bulkWorking} changingMonitor={changingMonitor} onSetActive={(monitor) => void setActive(monitor)}
             selected={visibleSelection} onSelect={select} />}

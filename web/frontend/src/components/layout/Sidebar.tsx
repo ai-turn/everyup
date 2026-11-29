@@ -1,23 +1,23 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { MaterialIcon } from '../common';
 import { env } from '../../config/env';
 import logo from '../../assets/logo.webp';
 import { DemoScenarioSwitcher } from './DemoScenarioSwitcher';
 import { DemoHelpLinks } from './DemoHelpLinks';
 import { OPEN_PALETTE_EVENT } from './CommandPalette';
 import { NAV_SECTIONS, sectionFor } from './navSections';
+import { type LucideIcon, Search } from 'lucide-react';
 
 interface NavItemProps {
   to: string;
-  icon: string;
+  icon: LucideIcon;
   label: string;
   active: boolean;
   badge?: number;
 }
 
-// G안 사이드바 항목: 34px 줄, 16px 아이콘, 현재 위치는 강조색 글자 + 옅은 강조 바탕.
-function NavItem({ to, icon, label, active, badge }: NavItemProps) {
+// G안 사이드바 항목: 34px 줄, 20px 아이콘(내비게이션 단계, DESIGN.md §4.1 아이콘), 현재 위치는 강조색 글자 + 옅은 강조 바탕.
+function NavItem({ to, icon: Icon, label, active, badge }: NavItemProps) {
   return (
     <Link
       to={to}
@@ -26,7 +26,7 @@ function NavItem({ to, icon, label, active, badge }: NavItemProps) {
         active ? 'bg-accent-bg text-accent' : 'text-text-muted hover:bg-surface-hover hover:text-text'
       }`}
     >
-      <MaterialIcon size={16} name={icon} className="shrink-0" />
+      <Icon size={20} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {/* 링크 이름은 "개요 장애 1건". */}
       {badge != null && badge > 0 && (
@@ -69,7 +69,7 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
         aria-label={`검색 또는 이동 (${mac ? '⌘K' : 'Ctrl K'})`}
         className="mb-3 flex h-8 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-text-faint transition-colors hover:border-border-strong hover:text-text-muted"
       >
-        <MaterialIcon size={16} name="search" className="shrink-0" />
+        <Search />
         <span className="flex-1 text-left type-caption">검색 또는 이동</span>
         <kbd className="rounded border border-border-strong px-1 font-sans type-caption">{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>

@@ -6,7 +6,8 @@
 // alerts 밖에서 쓰는 곳이 생기면 그때 components/common으로 올린다.
 
 import { cloneElement, isValidElement, type ReactNode } from 'react';
-import { Button, MaterialIcon } from '../../../components/common';
+import { Button } from '../../../components/common';
+import { Plus } from 'lucide-react';
 
 /** 번호가 붙은 폼 단계. 카드 없이 제목 + 간격으로 나눈다(DESIGN.md §3.1). */
 export function FormStep({ n, title, subtitle, children }: {
@@ -80,7 +81,7 @@ export function FormActions({ formId, isEdit, isSubmitting, disabled, onCancel }
                 취소
             </Button>
             <Button type="submit" form={formId} disabled={disabled} loading={isSubmitting}>
-                {!isEdit && <MaterialIcon name="add" />}
+                {!isEdit && <Plus />}
                 {isEdit ? '저장' : '추가'}
             </Button>
         </div>

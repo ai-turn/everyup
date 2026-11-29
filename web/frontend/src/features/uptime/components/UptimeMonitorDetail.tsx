@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, MaterialIcon, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -19,6 +19,7 @@ import { UptimeMonitorDialog } from './UptimeMonitorDialog';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeOverview, UptimeStats } from './UptimeOverview';
 import { uptimeKpis } from '../uptimeKpis';
+import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
 
 type ResponseRange = GlobalTimeRange;
 const RESPONSE_WINDOW = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 } as const;
@@ -79,7 +80,7 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
         <h3 className="type-card-title text-text">장애 이력</h3>
         {selectedDate && (
           <Button size="sm" variant="ghost" aria-label={`${selectedDate} 선택 해제`} onClick={onClearDate}>
-            {selectedDate}<MaterialIcon name="close" />
+            {selectedDate}<X />
           </Button>
         )}
         <div className="ml-auto"><SegmentedControl options={HISTORY_FILTERS} value={filter} onChange={setFilter} ariaLabel="장애 이력 구분" /></div>
@@ -137,7 +138,7 @@ function metaFields(monitor: UptimeMonitor) {
 function ActiveToggleButton({ active, disabled, loading, onClick }: { active: boolean; disabled: boolean; loading: boolean; onClick: () => void }) {
   return (
     <Button variant="ghost" disabled={disabled} loading={loading} onClick={onClick}>
-      <MaterialIcon name={active ? 'pause' : 'play_arrow'} />
+      {active ? <Pause /> : <Play />}
       {active ? '일시정지' : '재개'}
     </Button>
   );
@@ -245,12 +246,12 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   };
 
   if (loading) {
-    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><MaterialIcon size={24} name="sync" className="animate-spin" />불러오는 중</div>;
+    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin" />불러오는 중</div>;
   }
 
   if (!monitor) {
     return (
-      <EmptyState icon="error_outline" title={notFound ? '업타임 모니터를 찾을 수 없습니다' : '업타임 모니터를 불러오지 못했습니다'} description={errors.monitor ?? undefined} headingLevel="h1">
+      <EmptyState icon={CircleAlert} title={notFound ? '업타임 모니터를 찾을 수 없습니다' : '업타임 모니터를 불러오지 못했습니다'} description={errors.monitor ?? undefined} headingLevel="h1">
         <div className="flex flex-wrap justify-center gap-2">
           <Button variant="secondary" loading={refreshing} onClick={() => void load()}>다시 시도</Button>
           <ButtonLink variant="secondary" to={crumbs[crumbs.length - 1].to}>{`${crumbs[crumbs.length - 1].label} 서버로`}</ButtonLink>
@@ -287,11 +288,11 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         // 주 조작은 다른 대상과 같은 알림 규칙이다. 옮기기와 삭제는 더보기다(DESIGN.md §4.1 상세 헤더).
         actions={<>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
-            <MaterialIcon name="notifications" />알림 규칙
+            <Bell />알림 규칙
           </ButtonLink>
           <OverflowMenu items={[
             ...menuItems,
-            { label: '삭제', icon: 'delete_outline', danger: true, disabled: actionsDisabled, onSelect: () => setDeleting(true) },
+            { label: '삭제', icon: Trash2, danger: true, disabled: actionsDisabled, onSelect: () => setDeleting(true) },
           ]} />
         </>}
         range={range}

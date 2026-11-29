@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, MaterialIcon, OptionText, PageHeader } from '../../components/common';
+import { Button, OptionText, PageHeader } from '../../components/common';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { ServerFields } from '../../features/servers/components/ServerFields';
 import { INSTALL_DOCKER_STATE, SERVERS_PATH, serverPath } from '../../features/servers/serverPaths';
 import { useServerForm } from '../../features/servers/useServerForm';
 import { api } from '../../services/api';
 import { DOCKER_INSTALL } from '../../features/connections/connectCopy';
+import { Plus } from 'lucide-react';
 
 type Connection = 'later' | 'docker';
 
@@ -56,7 +57,7 @@ export function ServerFormPage() {
         </fieldset>
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => navigate(SERVERS_PATH, { replace: true })} disabled={saving}>취소</Button>
-          <Button type="submit" loading={saving}><MaterialIcon name="add" />서버 추가</Button>
+          <Button type="submit" loading={saving}><Plus />서버 추가</Button>
         </div>
       </form>
     </div>

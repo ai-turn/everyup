@@ -1,17 +1,11 @@
 import { Link } from 'react-router-dom';
-import { MaterialIcon } from '../components/common';
+import { House } from 'lucide-react';
 
 export function NotFoundPage() {
 
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8">
-      {/* 404 아이콘 */}
-      <MaterialIcon
-        name="sentiment_dissatisfied"
-        className="text-8xl text-text-faint mb-4"
-      />
-
       {/* 404 텍스트 */}
       <h1 className="text-6xl font-bold text-text mb-2">
         404
@@ -27,7 +21,7 @@ export function NotFoundPage() {
         to="/"
         className="inline-flex items-center gap-2 px-6 py-3 bg-text text-bg font-medium rounded-lg hover:bg-text/85 transition-colors"
       >
-        <MaterialIcon size={20} name="home" />
+        <House />
         대시보드로 돌아가기
       </Link>
     </div>

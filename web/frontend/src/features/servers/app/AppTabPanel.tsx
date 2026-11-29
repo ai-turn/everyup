@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, EmptyState, MaterialIcon, type CollectionStatus, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, type CollectionStatus, type GlobalTimeRange } from '../../../components/common';
 import type { ObservedService } from '../../../services/api';
 import { ApiExclusionsSettings } from '../../api-requests/ApiExclusionsSettings';
 import { useRequestWindow } from '../../api-requests/useRequestQuery';
@@ -13,6 +13,7 @@ import { api } from '../../../services/api';
 import { receiptCollection } from '../../telemetry/signals';
 import { ConnectPrompt } from '../components/ConnectPrompt';
 import type { AppTabItem } from './appTabs';
+import { Clock, Plus } from 'lucide-react';
 
 interface PanelProps { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onRotateKey: () => void; onChanged: () => Promise<void> }
 
@@ -22,7 +23,7 @@ export function AppTabBody({ tab, connected, onConnect, ...panel }: PanelProps &
     const target = SIGNAL_TARGET[tab.signal];
     return (
       <ConnectPrompt title={`이 앱의 ${connectObject(target)} 연결하세요`} description={`${tab.connect} 연결을 누르면 이 앱의 API Key에 권한을 더하고 설정 예시를 받습니다.`}>
-        <Button onClick={onConnect}><MaterialIcon name="add" />{connectAction(target)}</Button>
+        <Button onClick={onConnect}><Plus />{connectAction(target)}</Button>
       </ConnectPrompt>
     );
   }
@@ -69,7 +70,7 @@ function AppMetrics({ app, range, token, onRotateKey }: { app: ObservedService; 
   return (
     <DirectServiceMetricsTab observedServiceId={app.id} state={metricHealth} refreshKey={token} range={range} active={app.isActive} noun="앱"
       empty={app.isActive ? (
-        <EmptyState icon="schedule" title="메트릭 수신 대기"
+        <EmptyState icon={Clock} title="메트릭 수신 대기"
           description="앱을 다시 시작하면 1분 안에 첫 메트릭이 들어옵니다(내보내기 주기 기본 60초). 연결 설정이 없다면 API Key를 재발급해 새 설정을 받으세요."
           action={{ label: '설정 다시 받기', onClick: onRotateKey }} />
       ) : undefined} />

@@ -9,6 +9,7 @@ import { hasTargets, type ServerRow } from '../serverStatus';
 import { useServerForm } from '../useServerForm';
 import { ServerFields } from './ServerFields';
 import { TargetCountList } from './TargetCountList';
+import { X } from 'lucide-react';
 
 export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete }: {
   row: ServerRow;
@@ -45,7 +46,7 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
       <form onSubmit={submit} noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <h2 id="server-settings-title" className="type-card-title text-text">서버 설정</h2>
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
         <fieldset disabled={saving} className="space-y-heading p-6">
           <ServerFields form={form} idPrefix="server-settings" />

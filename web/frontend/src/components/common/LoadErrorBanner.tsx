@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from './Button';
-import { MaterialIcon } from './MaterialIcon';
+import { RefreshCwOff } from 'lucide-react';
 
 /**
  * 화면 일부의 조회 실패 — 경고 아이콘 + 중립 글자 + `다시 시도`(DESIGN §4.1).
@@ -25,7 +25,7 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
     return (
       <div role={role} className="space-y-label">
         <p className="flex items-start gap-1.5 type-label text-text">
-          <MaterialIcon size={20} name="sync_problem" className="shrink-0 text-attn-text" />{title}
+          <RefreshCwOff className="shrink-0 text-attn-text" />{title}
         </p>
         {message && <p className="break-words type-body text-text-muted">{message}</p>}
         {retry}{children}
@@ -34,7 +34,7 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
   }
   return (
     <div role={role} className="flex items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-      <MaterialIcon size={20} name="sync_problem" className="icon-lead shrink-0 text-attn-text" />
+      <RefreshCwOff className="icon-lead shrink-0 text-attn-text" />
       <div className="min-w-0 flex-1">
         <p className="type-label text-text">{title}</p>
         {message && <p className="mt-0.5 break-words type-body text-text-muted">{message}</p>}

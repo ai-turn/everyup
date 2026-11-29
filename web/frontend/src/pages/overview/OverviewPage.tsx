@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, ListMore, MaterialIcon, PageHeader, RefreshStatus, Section } from '../../components/common';
+import { Button, ButtonLink, EmptyState, ListMore, PageHeader, RefreshStatus, Section } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import type { StatusTone } from '../../components/common/statusTone';
 import { api, type LogServiceSummary, type TimelineIncident, type UptimeMonitor } from '../../services/api';
@@ -16,6 +16,7 @@ import { combineBuckets, mergeBuckets } from '../../features/uptime/uptimeBucket
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
 import { environmentState } from '../../features/services/environmentState';
+import { ChevronRight, CircleCheck, Radar, RefreshCwOff } from 'lucide-react';
 
 /** 업타임 모니터 목록에 먼저 보이는 수. 나머지는 그 자리에서 펼친다. */
 const MONITOR_PREVIEW = 6;
@@ -130,7 +131,7 @@ export function OverviewPage() {
         // 갱신 상태는 상세 화면과 같은 RefreshStatus다. 메뉴 화면이라 데스크톱은 AppHeader로 간다.
         meta={<RefreshStatus updatedAt={updatedAt} onRefresh={handleRefresh} refreshing={spinning} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />}
       >
-        <ButtonLink to={SERVERS_PATH} variant="quiet">서버 전체 보기<MaterialIcon size={16} name="chevron_right" /></ButtonLink>
+        <ButtonLink to={SERVERS_PATH} variant="quiet">서버 전체 보기<ChevronRight /></ButtonLink>
       </PageHeader>
       {/* 주의 필요 수가 바뀔 때만 읽힌다(텍스트가 같으면 다시 알리지 않는다). */}
       <p className="sr-only" aria-live="polite">
@@ -140,7 +141,7 @@ export function OverviewPage() {
       {failedLabels.length > 0 && (
         <section className="flex flex-col gap-lead rounded-lg border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
           <div className="flex items-start gap-3">
-            <MaterialIcon size={20} name="sync_problem" className="icon-lead text-attn-text" />
+            <RefreshCwOff className="icon-lead text-attn-text" />
             <div>
               <p className="type-label text-text">일부 모니터링 정보를 불러오지 못했습니다</p>
               <p className="mt-intra type-body text-text-muted">불러오지 못한 영역: {failedLabels.join(', ')}</p>
@@ -153,7 +154,7 @@ export function OverviewPage() {
       {/* 조회 실패로 0건이 된 것을 "대상 없음"으로 오인해 온보딩을 띄우지 않는다. */}
       {total === 0 && !statusUnknown ? (
         <section>
-          <EmptyState icon="sensors" headingLevel="h2" title="아직 모니터링 대상이 없습니다"
+          <EmptyState icon={Radar} headingLevel="h2" title="아직 모니터링 대상이 없습니다"
             description="서버를 추가해 업타임, 로그, 인프라 같은 기능을 연결하세요.">
             <ButtonLink to={NEW_SERVER_PATH}>서버 추가</ButtonLink>
           </EmptyState>
@@ -167,7 +168,7 @@ export function OverviewPage() {
             {/* 장애·확인 필요가 없으면 먼저 그것을 말한다. 대기(연결 대기 같은 할 일)는 그 아래 표에 남는다. */}
             {!attention.some((row) => row.state !== 'idle') && (
               <div className="flex items-center gap-3 py-3">
-                <MaterialIcon name={statusUnknown ? 'sync_problem' : 'check_circle'} className={statusUnknown ? 'text-attn-text' : 'text-ok-text'} />
+                {statusUnknown ? <RefreshCwOff className="text-attn-text" /> : <CircleCheck className="text-ok-text" />}
                 <p className="type-body text-text-muted">{statusUnknown ? '불러온 영역에서는 장애·확인 필요 없음' : '장애·확인 필요 없음'}</p>
               </div>
             )}
@@ -183,7 +184,7 @@ export function OverviewPage() {
               {timelineFailed && (
                 <div role="status" className="flex flex-col gap-label cell sm:flex-row sm:items-center sm:justify-between">
                   <p className="flex items-start gap-2 type-body text-text-muted">
-                    <MaterialIcon name="sync_problem" className="icon-lead shrink-0 text-attn-text" />
+                    <RefreshCwOff className="icon-lead shrink-0 text-attn-text" />
                     <span><span className="type-label text-text">장애 이력을 불러오지 못했습니다</span>{' '}
                       {timeline.length > 0 ? '이전에 불러온 기록입니다. 최신 기록은 확인할 수 없습니다.' : '최근 7일간의 장애 기록을 확인할 수 없습니다.'}</span>
                   </p>
@@ -268,7 +269,7 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
 
   return (
     <section aria-label="요약" className="grid divide-y divide-border rounded-lg border border-border bg-surface sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
-      <Tile icon="dns" label="정상 서버"
+      <Tile label="정상 서버"
         value={<>{statusUnknown ? '-' : count('healthy')}<span className="type-stat text-text-faint"> / {rows.length}</span></>}
         foot={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <ToneCount tone="error" n={count('error')} />
@@ -276,16 +277,16 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
           <ToneCount tone="idle" n={count('idle')} />
         </span>}
       />
-      <Tile icon="monitor_heart" label="평균 업타임"
+      <Tile label="평균 업타임"
         value={avgUptime === undefined ? '-' : <>{avgUptime.toFixed(2)}<span className="type-stat text-text-faint">%</span></>}
         chart={uptimeSlots.length > 1 && <Sparkline values={uptimeSlots.map((slot) => slot.pct)} />}
         foot={`24시간 · 모니터 ${monitors.length}개`}
       />
-      <Tile icon="warning" label="활성 장애"
+      <Tile label="활성 장애"
         value={<span className={outageCount > 0 ? 'text-crit-text' : undefined}>{statusUnknown ? '-' : outageCount}<span className="type-stat text-text-faint">건</span></span>}
         foot={longest > 0 ? `최장 ${formatDuration(longest)} 경과` : '진행 중 장애 없음'}
       />
-      <Tile icon="article" label={<Link to={ALL_LOGS_PATH} className="inline-flex min-h-11 items-center link-underline sm:min-h-0">에러 로그</Link>}
+      <Tile label={<Link to={ALL_LOGS_PATH} className="inline-flex min-h-11 items-center link-underline sm:min-h-0">에러 로그</Link>}
         value={errorTotal === undefined ? '-' : <>{errorTotal}<span className="type-stat text-text-faint">건</span></>}
         chart={hourly.some((n) => n > 0) && <Bars values={hourly} />}
         foot={errorTotal === undefined ? '불러오지 못함' : `24시간 · 최근 1시간 ${hourly[hourly.length - 1] ?? 0}건`}
@@ -294,10 +295,10 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
   );
 }
 
-function Tile({ icon, label, value, chart, foot }: { icon: string; label: ReactNode; value: ReactNode; chart?: ReactNode; foot: ReactNode }) {
+function Tile({ label, value, chart, foot }: { label: ReactNode; value: ReactNode; chart?: ReactNode; foot: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-label px-5 py-4">
-      <p className="flex items-center gap-2 type-body text-text-muted"><MaterialIcon size={16} name={icon} className="shrink-0" />{label}</p>
+      <p className="type-body text-text-muted">{label}</p>
       <div className="flex items-end justify-between gap-3">
         <p className="type-kpi text-text">{value}</p>
         {chart}

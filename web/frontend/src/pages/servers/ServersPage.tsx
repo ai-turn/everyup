@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Button, ButtonLink, EmptyState, FilterChips, LoadErrorBanner, MaterialIcon, PageHeader, RefreshStatus, SearchInput, Select,
+  Button, ButtonLink, EmptyState, FilterChips, LoadErrorBanner, PageHeader, RefreshStatus, SearchInput, Select,
 } from '../../components/common';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { ServerTable } from '../../features/servers/components/ServerTable';
@@ -14,6 +14,7 @@ import { useListSearch } from '../../hooks/useListSearch';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import type { ObservedServiceMetricName } from '../../services/api';
 import { metricTitle } from '../../features/metrics/metricPresentation';
+import { Plus, RefreshCwOff, Search, Server } from 'lucide-react';
 
 // 서버 이름이 아니라 소속 대상이 일치하면 그 대상의 이름을 돌려준다. 서버 이름이 일치하면 빈 배열.
 // 옛 메트릭 목록처럼 지표 이름으로도 찾는다. 일치한 지표는 "앱 이름 지표 이름"으로 보인다.
@@ -98,7 +99,7 @@ export function ServersPage() {
           </div>
         }>
         {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다. */}
-        <ButtonLink to={NEW_SERVER_PATH}><MaterialIcon size={16} name="add" />서버 추가</ButtonLink>
+        <ButtonLink to={NEW_SERVER_PATH}><Plus />서버 추가</ButtonLink>
       </PageHeader>
 
       {/* G안: 상태 탭(밑줄) 한 줄, 오른쪽에 검색과 연결 방식. 탭 줄 아래 선이 목록의 시작이다. */}
@@ -134,12 +135,12 @@ export function ServersPage() {
       {/* 한 번도 불러오지 못했으면 서버가 없는 것이 아니라 아직 모르는 것이다(매달린 첫 요청을 버린 뒤에도). */}
       {!loaded && !error ? <ServerListSkeleton />
         : error && !hasRows ? (
-          <EmptyState icon="sync_problem" title="서버 목록을 불러오지 못했습니다" description={error}>
+          <EmptyState icon={RefreshCwOff} title="서버 목록을 불러오지 못했습니다" description={error}>
             <Button onClick={() => void reload()}>다시 시도</Button>
           </EmptyState>
         )
           : !hasRows ? (
-            <EmptyState icon="dns" headingLevel="h2" title="아직 서버가 없습니다"
+            <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
               description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트는 서버를 추가할 때 Docker Collector 설치를 고릅니다.">
               <ButtonLink to={NEW_SERVER_PATH}>서버 추가</ButtonLink>
             </EmptyState>
@@ -147,7 +148,7 @@ export function ServersPage() {
             <section aria-label="서버" aria-busy={loading || undefined}>
               <h2 className="sr-only">서버 목록</h2>
               {visible.length > 0 ? <ServerTable rows={visible} matches={matches} buckets={buckets} />
-                : <EmptyState icon="search" title="검색 결과가 없습니다" description="검색어를 바꾸거나 필터를 해제해 보세요." action={{ label: '필터 해제', onClick: () => clearFilters(['status', 'connection']) }} />}
+                : <EmptyState icon={Search} title="검색 결과가 없습니다" description="검색어를 바꾸거나 필터를 해제해 보세요." action={{ label: '필터 해제', onClick: () => clearFilters(['status', 'connection']) }} />}
             </section>
           )}
       </div>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../../components/common/Button';
 import { IconButton } from '../../../components/common/IconButton';
 import { CopyButton } from '../../../components/common/CopyButton';
-import { MaterialIcon } from '../../../components/common/MaterialIcon';
 import { SegmentedControl } from '../../../components/common/SegmentedControl';
 import { Toggle } from '../../../components/common/Toggle';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
@@ -30,6 +29,7 @@ import { QUICKSTART_URL } from '../../../components/layout/DemoHelpLinks';
 import { formatClock } from '../../../utils/incidentFormat';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, DOCKER_CAPABILITY_NAME, DOCKER_INSTALL } from '../../connections/connectCopy';
+import { Check, ChevronDown, CircleCheck, Plus, Terminal, Timer, X } from 'lucide-react';
 
 interface Props {
   onClose: () => void;
@@ -64,7 +64,7 @@ function SetupProgress({ step, connected, diagnosed }: { step: Step; connected: 
                 ? 'bg-ok text-surface'
                 : item.active ? 'bg-accent text-accent-text' : 'bg-surface-hover text-text-muted'
             }`}>
-              {item.complete ? <MaterialIcon size={20} name="check" /> : index + 1}
+              {item.complete ? <Check /> : index + 1}
             </span>
             <span className={`truncate type-label-sm ${item.active ? 'text-text' : item.complete ? 'text-text' : 'text-text-faint'}`}>
               {item.label}
@@ -205,7 +205,7 @@ function AgentForm({
           취소
         </Button>
         <Button type="submit" disabled={blocked || (profileKind === 'custom' && customCapabilities.length === 0)} loading={submitting}>
-          <MaterialIcon name="add" />
+          <Plus />
           추가
         </Button>
       </div>
@@ -237,16 +237,16 @@ function AgentInstallCommand({
   return (
     <details open={expanded} className="group">
       <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-control text-text transition-colors hover:bg-surface-hover">
-        <MaterialIcon size={20} name="terminal" className="text-text" />
+        <Terminal className="text-text" />
         {title}
         <span className="ml-auto type-caption text-text-faint">
           {env.isDemoMode ? '실행할 수 없는 예시 명령' : connected ? '재설치할 때 사용' : 'Linux Docker 서버에서 실행'}
         </span>
-        <MaterialIcon size={20} name="expand_more" className="text-text-faint transition-transform group-open:rotate-180" />
+        <ChevronDown className="text-text-faint transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-heading pt-2">
         <div className="flex items-start gap-3 rounded-md bg-surface-hover p-3">
-          <MaterialIcon size={20} name="timer" className="icon-lead shrink-0 text-attn-text" />
+          <Timer className="icon-lead shrink-0 text-attn-text" />
           <div className="min-w-0 flex-1">
             <p className="type-label text-text">일회용 연결 코드</p>
             <p className="mt-intra type-body text-text-muted">
@@ -280,13 +280,12 @@ function AgentInstallCommand({
 
         <div className="grid gap-2 type-caption text-text-muted sm:grid-cols-3">
           {[
-            ['rule', '환경 검사', 'Docker와 Compose 조건을 먼저 확인'],
-            ['backup', '안전한 설치', '기존 설정을 백업하고 새 설정 저장'],
-            ['sensors', '자동 발견', 'Docker Collector와 eBPF Observer를 함께 시작'],
-          ].map(([icon, title, description]) => (
+            ['환경 검사', 'Docker와 Compose 조건을 먼저 확인'],
+            ['안전한 설치', '기존 설정을 백업하고 새 설정 저장'],
+            ['자동 발견', 'Docker Collector와 eBPF Observer를 함께 시작'],
+          ].map(([title, description]) => (
             <div key={title} className="rounded-md bg-surface-hover p-2.5">
-              <MaterialIcon size={20} name={icon} className="text-text" />
-              <p className="mt-1 font-medium text-text">{title}</p>
+              <p className="font-medium text-text">{title}</p>
               <p className="mt-intra type-body text-text-muted">{description}</p>
             </div>
           ))}
@@ -468,7 +467,7 @@ export function AddServiceModal({
           <h2 className="type-card-title text-text">
             {title}
           </h2>
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
         <SetupProgress step={step} connected={connected} diagnosed={diagnosed} />
@@ -504,7 +503,7 @@ export function AddServiceModal({
             {codeExpired && !connected && <p role="alert" className="type-body text-attn-text">설치 명령이 만료됐습니다. 아래에서 새 코드를 발급해 주세요.</p>}
             {connected ? (
               <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
-                <MaterialIcon size={20} name="check_circle" className="icon-lead shrink-0 text-ok-text" />
+                <CircleCheck className="icon-lead shrink-0 text-ok-text" />
                 <div>
                   <p className="type-body text-text">Docker Collector 연결을 확인했습니다</p>
                   <p className="mt-1 type-body text-text-muted">

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Button, MaterialIcon, StatusLight, Tooltip } from '../../../components/common';
+import { Button, StatusLight, Tooltip } from '../../../components/common';
 import type { UptimeMonitor } from '../../../services/api';
 import { formatDuration, formatFullDateTime } from '../../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
@@ -7,6 +7,7 @@ import { uptimeState } from '../uptimeState';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeTargetCard } from './UptimeTargetCard';
+import { Pause, Play } from 'lucide-react';
 
 interface Props {
   view: 'grid' | 'card';
@@ -60,7 +61,7 @@ export function UptimeTargets(props: Props) {
       disabled={props.loading || error || props.changingMonitor !== null}
       aria-label={`${monitor.name} ${monitor.isActive ? '일시정지' : '재개'}`}
       onClick={() => props.onSetActive(monitor)}>
-      <MaterialIcon name={monitor.isActive ? 'pause' : 'play_arrow'} size={20} />
+      {monitor.isActive ? <Pause /> : <Play />}
       <span className="hidden @5xl:inline">{monitor.isActive ? '일시정지' : '재개'}</span>
     </Button>
   );

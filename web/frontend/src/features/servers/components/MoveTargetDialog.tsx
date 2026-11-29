@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, ButtonLink, IconButton, MaterialIcon, OptionText } from '../../../components/common';
+import { Button, ButtonLink, IconButton, OptionText } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type Server } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
 import { signalList } from '../../telemetry/signals';
 import { NEW_SERVER_PATH } from '../serverPaths';
+import { Plus, RefreshCwOff, X } from 'lucide-react';
 
 const KIND_NOUN = { monitor: '업타임 모니터', app: '앱', infrastructure: '인프라 리소스' } as const;
 
@@ -76,7 +77,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
   const body = loadError ? (
     <div className="space-y-label">
       <p role="alert" className="flex items-start gap-2 type-body text-text">
-        <MaterialIcon name="sync_problem" className="icon-lead shrink-0 text-attn-text" />서버 목록을 불러오지 못했습니다. {loadError}
+        <RefreshCwOff className="icon-lead shrink-0 text-attn-text" />서버 목록을 불러오지 못했습니다. {loadError}
       </p>
       <Button type="button" variant="secondary" size="sm" onClick={retry}>다시 시도</Button>
     </div>
@@ -85,7 +86,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
   ) : choices.servers.length === 0 ? (
     <div className="space-y-label">
       <p className="type-body text-text-muted">옮길 수 있는 다른 서버가 없습니다.</p>
-      <ButtonLink variant="secondary" to={NEW_SERVER_PATH}><MaterialIcon name="add" />서버 추가</ButtonLink>
+      <ButtonLink variant="secondary" to={NEW_SERVER_PATH}><Plus />서버 추가</ButtonLink>
     </div>
   ) : (
     <fieldset disabled={moving}>
@@ -125,7 +126,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
             {/* 이름 뒤에 조사를 붙이지 않는다(받침에 따라 을/를이 갈린다). */}
             <p className="mt-intra break-words type-body text-text-muted">옮길 {KIND_NOUN[kind]}: <strong className="font-medium text-text">{targetName}</strong></p>
           </div>
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={moving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={moving} />
         </div>
         <div className="space-y-heading p-6">
           {kind === 'app' && signals.length > 1 && (

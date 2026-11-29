@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
-import { MaterialIcon } from '../common';
 import { useSetHeaderActionSlot } from '../../contexts/BreadcrumbContext';
 import { useLocationCrumbs } from './useLocationCrumbs';
+import { Bell } from 'lucide-react';
 
 // 데스크톱 전용 상단 줄(G안): 왼쪽은 경로, 오른쪽은 화면이 넣는 자리(갱신 상태·기간 선택)와 알림 링크.
 // 페이지 제목은 본문의 h1이 맡고 여기서는 13px 경로만 그린다. 메뉴 첫 화면은 크럼이 하나라 앞에 EveryUp을 붙인다.
@@ -42,7 +42,7 @@ export function AppHeader() {
       {/* 화면이 PageHeader에서 포털로 넣는 자리: 메뉴 첫 화면의 갱신 상태, 상세의 기간 선택(DESIGN.md §3.4). */}
       <div ref={setActionSlot} className="flex shrink-0 items-center gap-3" />
       <Link to="/alerts" aria-label="알림" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-text">
-        <MaterialIcon size={16} name="notifications" />
+        <Bell />
       </Link>
     </header>
   );

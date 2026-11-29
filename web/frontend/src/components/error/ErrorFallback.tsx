@@ -1,4 +1,5 @@
-import { Button, MaterialIcon } from '../common';
+import { Button } from '../common';
+import { CircleAlert } from 'lucide-react';
 
 interface ErrorFallbackProps {
   error: Error | null;
@@ -14,10 +15,7 @@ export function ErrorFallback({ error, onReset }: ErrorFallbackProps) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg p-8">
       <div className="text-center max-w-md">
-        <MaterialIcon
-          name="error_outline"
-          className="text-8xl text-crit mb-4"
-        />
+        <CircleAlert size={24} className="mx-auto mb-4 text-crit-text" />
 
         <h1 className="type-page-title text-text mb-2">
           문제가 발생했습니다

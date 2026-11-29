@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MaterialIcon, ResourceTable, Tooltip } from '../../../components/common';
+import { ResourceTable, Tooltip } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { ServiceHistoryPoint } from '../../../services/api';
 import { CRITICAL_PCT, WARNING_PCT } from '../../infra/usage';
@@ -9,6 +9,7 @@ import { combineBuckets } from '../../uptime/uptimeBuckets';
 import { serverPath, type ServerCapability } from '../serverPaths';
 import { collectedText, connectionText } from '../serverText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
+import { RefreshCwOff } from 'lucide-react';
 
 const percent = (value: number, digits: number) => `${value.toFixed(digits)}%`;
 
@@ -32,7 +33,7 @@ function Value({ row, metric, render }: { row: ServerRow; metric: ServerMetric; 
   const value = row[metric];
   if (value !== undefined) return render(value);
   if (row.unavailable.includes(metric)) {
-    return <><Tooltip content="불러오지 못함"><span aria-hidden="true" className="inline-flex align-middle text-text-muted"><MaterialIcon name="sync_problem" size={16} /></span></Tooltip><span className="sr-only">불러오지 못함</span></>;
+    return <><Tooltip content="불러오지 못함"><span aria-hidden="true" className="inline-flex align-middle text-text-muted"><RefreshCwOff /></span></Tooltip><span className="sr-only">불러오지 못함</span></>;
   }
   if (row.capabilities[METRIC_SOURCE[metric]] === null) return <NotConnected />;
   return <><Tooltip content="데이터 없음"><span aria-hidden="true" className="text-text-faint">-</span></Tooltip><span className="sr-only">데이터 없음</span></>;

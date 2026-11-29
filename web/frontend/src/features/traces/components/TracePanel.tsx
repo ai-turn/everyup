@@ -1,7 +1,7 @@
 import { Tooltip } from '../../../components/common/Tooltip';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, CopyButton, ICON_ACTION_SM, IconButton, MaterialIcon } from '../../../components/common';
+import { Button, CopyButton, ICON_ACTION_SM, IconButton } from '../../../components/common';
 import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
@@ -12,6 +12,7 @@ import { spanKindBadge } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';
 import { formatClock } from '../../../utils/incidentFormat';
 import { containerPath } from '../../docker/dockerPaths';
+import { ChevronDown, ChevronRight, CircleAlert, Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
 
 interface TracePanelProps {
   traceId: string;
@@ -284,7 +285,6 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
         className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[720px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
       >
         <div className="flex-none flex items-center gap-3 px-5 h-16 border-b border-border">
-          <MaterialIcon size={16} name="timeline" className="shrink-0 text-text-muted" />
           <h3 className="type-card-title text-text shrink-0">트레이스</h3>
           <Tooltip content={traceId} focusable><code
             className="flex-1 min-w-0 truncate text-xs font-mono text-text-faint"
@@ -296,20 +296,20 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
             className={ICON_ACTION_SM}
             title="트레이스 ID 복사"
           />
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-item">
           {loading && (
             <div className="flex items-center justify-center py-10 type-control text-text-muted">
-              <MaterialIcon size={20} name="sync" className="mr-2 animate-spin" />
+              <LoaderCircle className="mr-2 animate-spin" />
               트레이스 불러오는 중…
             </div>
           )}
 
           {error && (
             <div className="flex items-start gap-3 px-3 py-2 bg-surface-hover rounded-md">
-              <MaterialIcon size={20} name="error" className="text-crit-text shrink-0 icon-lead" />
+              <CircleAlert className="text-crit-text shrink-0 icon-lead" />
               <p className="type-body text-text">{error}</p>
             </div>
           )}
@@ -327,13 +327,13 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
               </span>
               {logs.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={() => jumpTo('logs')}>
-                  <MaterialIcon name="article" />
+                  <ScrollText />
                   {`로그 (${logs.length})`}
                 </Button>
               )}
               {apiRequests.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={() => jumpTo('requests')}>
-                  <MaterialIcon name="http" />
+                  <Globe />
                   {`API 요청 (${apiRequests.length})`}
                 </Button>
               )}
@@ -365,19 +365,18 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
 }
 
 // 패널 안의 절. 머리 → 내용 8px(label)은 절이 갖는다(DESIGN.md §3.7 부모가 간격을 정한다).
-function PanelSection({ icon, title, count, children }: { icon: string; title: string; count: number; children: ReactNode }) {
+function PanelSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
     <section className="space-y-label">
-      <PanelSectionHeader icon={icon} title={title} count={count} />
+      <PanelSectionHeader title={title} count={count} />
       {children}
     </section>
   );
 }
 
-function PanelSectionHeader({ icon, title, count }: { icon: string; title: string; count: number }) {
+function PanelSectionHeader({ title, count }: { title: string; count: number }) {
   return (
     <div className="flex items-center gap-2">
-      <MaterialIcon size={20} name={icon} className="text-text" />
       <h4 className="type-label text-text">{title}</h4>
       <span className="type-label-sm text-text bg-border px-2 py-0.5 rounded-md">
         {count}
@@ -489,7 +488,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
   const total = Math.max(traceEnd - traceStart, 1);
 
   return (
-    <PanelSection icon="account_tree" title="Span" count={spans.length}>
+    <PanelSection title="Span" count={spans.length}>
       <ul className="space-y-label">
         {spanTree(spans).map(({ span, depth }) => {
           const leftPct = Math.min(Math.max(((span.startUnixNano - traceStart) / total) * 100, 0), 100);
@@ -506,7 +505,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
               {/* 들여쓰기는 깊이 8까지만(더 깊으면 이름 자리가 남지 않는다). 막대는 들여쓰지 않아 시간축이 맞는다. */}
               <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap" style={{ paddingLeft: `${Math.min(depth, 8) * 12}px` }}>
                 {hasDetail(span)
-                  ? <IconButton icon={expanded ? 'expand_more' : 'chevron_right'} label={expanded ? 'Span 상세 접기' : 'Span 상세 펼치기'} tone="quiet" size="sm" aria-expanded={expanded} onClick={() => toggle(span.spanId)} className="-ml-2" />
+                  ? <IconButton icon={expanded ? ChevronDown : ChevronRight} label={expanded ? 'Span 상세 접기' : 'Span 상세 펼치기'} tone="quiet" size="sm" aria-expanded={expanded} onClick={() => toggle(span.spanId)} className="-ml-2" />
                   : <span className="-ml-2 w-8 shrink-0" aria-hidden="true" />}
                 <span className={`inline-flex items-center px-1.5 py-0.5 rounded type-caption shrink-0 ${spanKindBadge(span.kind)}`}>
                   {span.kind}
@@ -569,7 +568,7 @@ function HeaderRows({ label, headers }: { label: string; headers: HeaderEntry[] 
 function CapturedHeadersList({ items, onCopy }: { items: CapturedHeaders[]; onCopy: CopyFn }) {
 
   return (
-    <PanelSection icon="list_alt" title="헤더" count={items.length}>
+    <PanelSection title="헤더" count={items.length}>
       <ul className="space-y-label">
         {items.map((item) => (
           <li
@@ -601,9 +600,9 @@ function CapturedHeadersList({ items, onCopy }: { items: CapturedHeaders[]; onCo
 function RestrictedBodyNotice({ count }: { count: number }) {
 
   return (
-    <PanelSection icon="data_object" title="캡처된 바디" count={count}>
+    <PanelSection title="캡처된 바디" count={count}>
       <div className="flex items-center gap-3 rounded-md bg-surface-hover px-4 py-3 type-control">
-        <MaterialIcon size={20} name="lock" className="text-attn shrink-0" />
+        <Lock className="text-attn-text" />
         <div>
           <p className="font-medium text-text">관리자 전용</p>
           <p className="text-text-muted">
@@ -618,9 +617,9 @@ function RestrictedBodyNotice({ count }: { count: number }) {
 function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: CopyFn }) {
 
   return (
-    <PanelSection icon="data_object" title="캡처된 바디" count={items.length}>
+    <PanelSection title="캡처된 바디" count={items.length}>
       <p className="mb-2 flex items-center gap-1.5 type-caption text-text-faint">
-        <MaterialIcon size={20} name="policy" />
+        <ShieldCheck />
         관리자 전용 · 모든 열람은 감사 로그에 기록됩니다
       </p>
       <ul className="space-y-label">
@@ -664,7 +663,7 @@ function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: Co
 function ApiRequestList({ items, onCopy }: { items: ApiRequest[]; onCopy: CopyFn }) {
 
   return (
-    <PanelSection icon="api" title="API 요청" count={items.length}>
+    <PanelSection title="API 요청" count={items.length}>
       <ul className="space-y-label">
         {items.map((req) => (
           <li
@@ -698,7 +697,7 @@ function ApiRequestList({ items, onCopy }: { items: ApiRequest[]; onCopy: CopyFn
 function LogList({ logs, onCopy }: { logs: LogEntry[]; onCopy: CopyFn }) {
 
   return (
-    <PanelSection icon="article" title="로그" count={logs.length}>
+    <PanelSection title="로그" count={logs.length}>
       <ul className="space-y-label">
         {logs.map((log) => (
           <li

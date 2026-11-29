@@ -1,4 +1,4 @@
-import { Button, ButtonLink, MaterialIcon, OverflowMenu, StatusLight, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
+import { Button, ButtonLink, OverflowMenu, StatusLight, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
 import type { ObservedService } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { alertRulesPath } from '../../alerts/alertTarget';
@@ -10,6 +10,7 @@ import type { useDirectServicePanel } from '../../telemetry/useDirectServicePane
 import { serverPath } from '../serverPaths';
 import type { ServerRow } from '../serverStatus';
 import type { AppTabItem, appSummary } from './appTabs';
+import { ArrowRight, Ban, Bell, KeyRound } from 'lucide-react';
 
 type HeaderProps = Parameters<typeof TargetHeader>[0];
 
@@ -41,23 +42,23 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
         {status.detail && <span>{status.detail}</span>}
         {!status.stale && <span>마지막 수집 {app.lastSeenAt ? formatDateTime(app.lastSeenAt) : '아직 없음'}</span>}
         {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
-        {connection.isActive && <Button variant="ghost" onClick={connection.onRevoke}><MaterialIcon name="block" />연결 중지</Button>}
+        {connection.isActive && <Button variant="ghost" onClick={connection.onRevoke}><Ban />연결 중지</Button>}
       </>}
       connection={{ kind: 'otel', detail: <>{signalList(app.signals)} 수신</>, action: connectionAction(missing, onStartSetup, connection.onRotateKey) }}
       fieldsLabel="연결 정보"
       fields={[
         { label: 'API Key', value: <>
           <span className="truncate font-mono">{connection.apiKeyMasked || '마스킹된 키 없음'}</span>
-          <Button variant="ghost" className="ml-auto" onClick={connection.onRotateKey}><MaterialIcon name="key" />키 재발급</Button>
+          <Button variant="ghost" className="ml-auto" onClick={connection.onRotateKey}><KeyRound />키 재발급</Button>
         </> },
         { label: '수집 데이터', value: signalList(app.signals) },
         ...(app.signals.includes('logs') ? [{ label: '수집 레벨', value: <LogIngestLevels observedServiceId={app.id} /> }] : []),
       ]}
       actions={<>
         <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: app.id })}>
-          <MaterialIcon name="notifications" />알림 규칙
+          <Bell />알림 규칙
         </ButtonLink>
-        <OverflowMenu items={[{ label: '다른 서버로 옮기기', icon: 'arrow_forward', onSelect: onStartMove }, removalItem]} />
+        <OverflowMenu items={[{ label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: onStartMove }, removalItem]} />
       </>}
       range={range}
       onRangeChange={onRangeChange}

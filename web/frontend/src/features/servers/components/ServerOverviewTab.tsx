@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, EmptyState, MaterialIcon, ResourceTable, Section, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, ResourceTable, Section, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { StatusTone } from '../../../components/common/statusTone';
 import { useHeaderActionSlot } from '../../../contexts/BreadcrumbContext';
@@ -16,6 +16,7 @@ import { InfraTrends } from '../../infra/components/InfraTrends';
 import { WARNING_PCT } from '../../infra/usage';
 import { CONNECT_STATE, SERVER_CAPABILITIES, serverPath, type ServerCapability } from '../serverPaths';
 import { capabilityUnverified, type ServerRow, type TargetIssue } from '../serverStatus';
+import { ChevronRight, Server } from 'lucide-react';
 
 const ISSUE_LINK: Record<TargetIssue['kind'], string> = { monitor: '모니터 보기', container: '컨테이너 보기', app: '앱 보기', infrastructure: '인프라 보기', docker: 'Docker Collector 보기' };
 
@@ -29,7 +30,7 @@ function IncidentBanners({ issues }: { issues: TargetIssue[] }) {
           className="flex min-h-11.5 items-center gap-lead rounded-lg border border-crit-border bg-crit-bg px-3.5 text-text transition-colors hover:bg-crit/15">
           <StatusShape tone="error" />
           <span className="min-w-0 truncate type-label">{issue.text}</span>
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 type-label-sm text-crit-text">{ISSUE_LINK[issue.kind]}<MaterialIcon size={16} name="chevron_right" /></span>
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 type-label-sm text-crit-text">{ISSUE_LINK[issue.kind]}<ChevronRight /></span>
         </Link>
       ))}
     </section>
@@ -194,7 +195,7 @@ export function ServerOverviewTab({ row, onInstallDocker, refreshToken = 0 }: { 
 
   if (connected.length === 0 && row.containers === null) {
     return (
-      <EmptyState icon="dns" headingLevel="h2" title="아직 연결한 기능이 없습니다" description="업타임 모니터는 설치 없이 바로 추가할 수 있습니다. 다른 기능은 연결하면 API Key와 설정 예시를 받습니다.">
+      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description="업타임 모니터는 설치 없이 바로 추가할 수 있습니다. 다른 기능은 연결하면 API Key와 설정 예시를 받습니다.">
         <div className="flex flex-wrap justify-center gap-2">
           <Button onClick={() => startConnect('uptime')}>{connectAction('uptime')}</Button>
           {SERVER_CAPABILITIES.filter(({ key }) => key !== 'uptime').map(({ key }) => (

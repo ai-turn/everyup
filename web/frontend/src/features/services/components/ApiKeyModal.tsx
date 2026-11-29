@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Button, ConfirmDialog, COPY_ACTION_SUBTLE, CopyButton, IconButton, MaterialIcon } from '../../../components/common';
+import { Button, ConfirmDialog, COPY_ACTION_SUBTLE, CopyButton, IconButton } from '../../../components/common';
 import { api } from '../../../services/api';
 import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { useOverlay, SCRIM_MODAL } from '../../../hooks/useOverlay';
+import { Info, RefreshCw, X } from 'lucide-react';
 
 interface Props {
   agentId: string;
@@ -69,7 +70,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
           <h2 className="type-card-title text-text truncate">
             {agentName} · API Key
           </h2>
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
         <div className="p-6 space-y-item">
@@ -93,7 +94,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
             </>
           ) : (
             <div className="flex items-start gap-3 p-4 rounded-md bg-surface-hover">
-              <MaterialIcon size={20} name="info" className="text-attn shrink-0 icon-lead" />
+              <Info className="text-attn-text icon-lead" />
               <p className="type-body text-text-muted">
                 이 Docker Collector는 키 저장 기능 이전에 생성되어 기존 키를 조회할 수 없습니다. 재발급하면 새 키가 발급됩니다.
               </p>
@@ -102,7 +103,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
 
           {!loading && (
             <Button variant="secondary" onClick={() => setConfirmRotate(true)} loading={rotating} className="w-full">
-              <MaterialIcon name="autorenew" />
+              <RefreshCw />
               API Key 재발급
             </Button>
           )}

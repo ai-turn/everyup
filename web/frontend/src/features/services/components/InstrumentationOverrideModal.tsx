@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CopyButton, COPY_ACTION_PRIMARY } from '../../../components/common/CopyButton';
 import { ICON_ACTION_SM, IconButton } from '../../../components/common/IconButton';
-import { MaterialIcon } from '../../../components/common/MaterialIcon';
 import { OptionText } from '../../../components/common/OptionText';
 import { Field } from '../../alerts/components/FormLayout';
 import { Input } from '../../../components/common/Input';
@@ -17,6 +16,7 @@ import { createInstrumentationRun, type InstrumentationRun } from '../instrument
 import { InstrumentationRunStatus } from './InstrumentationRunStatus';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
+import { ChevronDown, CodeXml, Info, ShieldCheck, X } from 'lucide-react';
 
 interface Props {
   agentId: string;
@@ -159,7 +159,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
       <div ref={panelRef} className="flex h-full max-h-full w-full max-w-2xl flex-col bg-surface shadow-lg sm:h-auto sm:max-h-[90vh] sm:rounded-xl">
         <div className="flex items-center gap-3 border-b border-border px-6 py-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-bg text-text">
-            <MaterialIcon size={20} name="integration_instructions" />
+            <CodeXml size={20} />
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="type-card-title text-text">상세 수집 설정</h3>
@@ -167,7 +167,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               감지된 Java·Node.js 컨테이너에 OpenTelemetry를 안전하게 적용합니다.
             </p>
           </div>
-          <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
         <div className="flex-1 space-y-item overflow-y-auto p-6">
@@ -175,7 +175,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
             <div className="h-40 animate-pulse rounded-xl bg-surface-hover" />
           ) : candidates.length === 0 ? (
             <div className="space-y-label py-10 text-center">
-              <MaterialIcon size={32} name="info" className="text-text-faint" />
+              <Info size={24} className="text-text-faint" />
               <p className="type-body text-text-muted">자동 적용할 수 있는 컨테이너가 없습니다.</p>
               <p className="mx-auto max-w-sm type-body text-text-muted">
                 Compose로 실행 중인 Java 또는 Node.js 컨테이너가 대상입니다. 나머지 컨테이너는 eBPF 기본 모니터링을 계속 사용할 수 있습니다.
@@ -185,7 +185,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
             <>
               <div className="rounded-md bg-surface-hover p-4">
                 <div className="flex items-start gap-3">
-                  <MaterialIcon size={20} name="verified_user" className="icon-lead shrink-0 text-ok-text" />
+                  <ShieldCheck className="icon-lead shrink-0 text-ok-text" />
                   <div>
                     <p className="type-label text-text">원본 Compose는 수정하지 않습니다</p>
                     <p className="mt-intra type-body text-text-muted">
@@ -292,7 +292,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               <details>
                 <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 type-label text-text transition-colors hover:bg-surface-hover">
                   적용 후 관리 명령
-                  <MaterialIcon size={20} name="expand_more" className="ml-auto text-text-faint" />
+                  <ChevronDown className="ml-auto text-text-faint" />
                 </summary>
                 <div className="space-y-label pt-2">
                   <CommandRow label="상태 확인" command={statusCommand} onCopy={copy} />

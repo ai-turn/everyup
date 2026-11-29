@@ -3,12 +3,13 @@
 //
 // 예전에는 다섯 곳이 각자 목록을 갖고 있어서 라벨이 갈렸다(`환경설정`·`설정`·`환경 설정`).
 // 화면마다 다른 표현(사이드바의 개요 배지와 `/#attention` 링크, 팔레트의 "홈" 표시)은 각 컴포넌트가 가진다.
+import { Bell, Ellipsis, LayoutDashboard, Server, Settings, type LucideIcon } from 'lucide-react';
 
 export interface NavTarget {
   /** 목록 경로이자 섹션 prefix */
   to: string;
   label: string;
-  icon: string;
+  icon: LucideIcon;
 }
 
 export interface NavSection extends NavTarget {
@@ -23,15 +24,15 @@ export interface NavSection extends NavTarget {
 }
 
 export const NAV_SECTIONS: NavSection[] = [
-  { to: '/', label: '개요', icon: 'dashboard', mobile: 'bottom' },
+  { to: '/', label: '개요', icon: LayoutDashboard, mobile: 'bottom' },
   // 전체 로그(/logs)는 사이드바에 없는 서버 섹션의 화면이다(설계 6.6). Docker 환경은 서버다(ADR 0012).
-  { to: '/servers', label: '서버', icon: 'dns', group: '모니터링 대상', mobile: 'bottom', aliases: ['/logs'] },
-  { to: '/alerts', label: '알림', icon: 'notifications', group: '관리', mobile: 'bottom' },
-  { to: '/settings', label: '환경 설정', icon: 'settings', group: '관리', mobile: 'more', description: 'EveryUp 환경을 설정합니다.' },
+  { to: '/servers', label: '서버', icon: Server, group: '모니터링 대상', mobile: 'bottom', aliases: ['/logs'] },
+  { to: '/alerts', label: '알림', icon: Bell, group: '관리', mobile: 'bottom' },
+  { to: '/settings', label: '환경 설정', icon: Settings, group: '관리', mobile: 'more', description: 'EveryUp 환경을 설정합니다.' },
 ];
 
 /** 모바일 하단 내비의 마지막 칸. 사이드바에는 없다 */
-export const MORE_TARGET: NavTarget = { to: '/more', label: '더보기', icon: 'apps' };
+export const MORE_TARGET: NavTarget = { to: '/more', label: '더보기', icon: Ellipsis };
 
 const PREFIXES: { prefix: string; target: NavTarget }[] = [
   ...NAV_SECTIONS.flatMap((section) => [section.to, ...(section.aliases ?? [])].map((prefix) => ({ prefix, target: section }))),

@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, MaterialIcon, parseTimeRange } from '../../components/common';
+import { Button, ButtonLink, parseTimeRange } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { api, type AgentServiceFlat, type ConnectedAgent } from '../../services/api';
 import { AgentHealthCheckDetailView } from '../../features/healthcheck/components/AgentHealthCheckDetailView';
@@ -9,6 +9,7 @@ import { listBack } from '../../features/targets/listBack';
 import { SERVERS_PATH, serverPath } from '../../features/servers/serverPaths';
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
 import { getErrorMessage } from '../../utils/errors';
+import { CircleAlert, LoaderCircle, RefreshCwOff } from 'lucide-react';
 
 function serviceKeyFromPath(pathname: string): string | null {
   // Read the raw segment once: router params normalize encoded slashes, which
@@ -99,7 +100,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64 gap-3 text-text-muted">
-        <MaterialIcon size={24} name="sync" className="animate-spin" />
+        <LoaderCircle size={20} className="animate-spin" />
         <span>로딩 중…</span>
       </div>
     );
@@ -108,7 +109,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   if (loadError && !found) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-heading">
-        <MaterialIcon size={32} name="sync_problem" className="text-attn-text" />
+        <RefreshCwOff size={24} className="text-attn-text" />
         <div className="text-center"><p className="type-label text-text">컨테이너를 불러오지 못했습니다</p><p className="mt-1 type-body text-text-muted">{loadError}</p></div>
         <div className="flex gap-2"><ButtonLink variant="secondary" to={SERVERS_PATH}>서버 목록</ButtonLink><Button loading={refreshing} onClick={() => void fetchService()}>다시 시도</Button></div>
       </div>
@@ -118,7 +119,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   if (!found) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-heading">
-        <MaterialIcon size={32} name="error_outline" className="text-crit" />
+        <CircleAlert size={24} className="text-crit-text" />
         <p className="text-text-muted">
           컨테이너를 찾을 수 없습니다
         </p>

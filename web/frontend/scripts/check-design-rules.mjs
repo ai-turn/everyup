@@ -58,7 +58,7 @@ const RULES = [
   // 크기 표(Button sm/md 등)는 컴포넌트 안쪽 값이고, 접두사가 붙은 크기(max-sm:text-base 입력의 iOS 확대 방지, focus:)는 컨트롤
   // 조정이다. 채널 미리보기는 외부 서비스 흉내라 뺀다.
   { name: '§2.2 S6 역할 없는 text-xs/sm/base', strings: true, re: /(?<![\w:-])text-(?:xs|sm|base)(?![\w-])/g, unless: /(?<![\w-])(?:type-[a-z-]+|font-mono)(?![\w-])/, skip: /components[\\/]common[\\/]|ChannelPreview\.tsx$/ },
-  // S7 행간 직접 지정. 행간은 type-* 역할이 정한다. 프리미티브 안쪽(MaterialIcon의 leading-none, 툴팁)과 로고 워드마크(Header)는 뺀다.
+  // S7 행간 직접 지정. 행간은 type-* 역할이 정한다. 프리미티브 안쪽(툴팁)과 로고 워드마크(Header)는 뺀다.
   { name: '§2.2 S7 leading-* 직접 지정', re: /(?<![\w-])leading-[\w.[\]]+/g, skip: /components[\\/]common[\\/]|components[\\/]layout[\\/]Header\.tsx$|ChannelPreview\.tsx$/ },
   // S8 숫자 세로 간격. 쌓기(space-y, flex-col의 gap)는 관계 토큰(gap-heading 등)으로 쓴다.
   { name: '§3.7 S8 숫자 세로 간격', strings: true, re: /(?<![\w-])space-y-\d+(?:\.5)?(?![\w.])/g, also: { when: /(?<![\w-])flex-col(?![\w-])/, re: /(?<![\w-])gap-\d+(?:\.5)?(?![\w.])/g }, skip: /ChannelPreview\.tsx$/ },

@@ -1,7 +1,7 @@
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { useState } from 'react';
-import { Button, FilterChips, IconButton, ListViewToggle, MaterialIcon, PageHeader, ResourceTable, Stat, StatusLight, Toggle } from '../../../components/common';
+import { Button, FilterChips, IconButton, ListViewToggle, PageHeader, ResourceTable, Stat, StatusLight, Toggle } from '../../../components/common';
 import { useListView } from '../../../hooks/useListView';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { getChannelStyle } from '../utils/channelMeta';
@@ -13,6 +13,7 @@ import { RuleTargetName } from './RuleTargetName';
 import { ChannelAvatars } from './ChannelAvatars';
 import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
+import { BellOff, CircleAlert, CircleCheck, Clock, Funnel, History, ListChecks, type LucideIcon, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 
 type MobileTab = 'channels' | 'rules' | 'history';
 
@@ -45,10 +46,10 @@ interface AlertsMobileViewProps {
   onRetry: { channels: () => void; rules: () => void; history: () => void };
 }
 
-const historyStatusConfig: Record<string, { icon: string; color: string }> = {
-  sent: { icon: 'check_circle', color: 'text-ok-text' },
-  failed: { icon: 'error', color: 'text-crit-text' },
-  pending: { icon: 'schedule', color: 'text-attn-text' },
+const historyStatusConfig: Record<string, { icon: LucideIcon; color: string }> = {
+  sent: { icon: CircleCheck, color: 'text-ok-text' },
+  failed: { icon: CircleAlert, color: 'text-crit-text' },
+  pending: { icon: Clock, color: 'text-attn-text' },
 };
 
 export function AlertsMobileView({
@@ -91,14 +92,14 @@ export function AlertsMobileView({
   const targetDescription = alertTarget ? alertTargetName(alertTarget, names) : undefined;
   const ruleMeta = (rule: AlertRule) => <>{rule.isSystem ? '시스템 규칙' : categoryLabel(ruleCategory(rule))} · <RuleTargetName rule={rule} names={names} /></>;
   const ruleActions = (rule: AlertRule) => <>
-    <IconButton icon="edit" tone="quiet" label="규칙 수정" onClick={() => onEditRule(rule)} />
-    <IconButton icon="delete_outline" label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '규칙 삭제'} tone="danger" aria-disabled={rule.isSystem || undefined} onClick={() => { if (!rule.isSystem) onDeleteRule(rule.id); }} />
+    <IconButton icon={Pencil} tone="quiet" label="규칙 수정" onClick={() => onEditRule(rule)} />
+    <IconButton icon={Trash2} label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '규칙 삭제'} tone="danger" aria-disabled={rule.isSystem || undefined} onClick={() => { if (!rule.isSystem) onDeleteRule(rule.id); }} />
   </>;
 
-  const tabs: { key: MobileTab; label: string; icon: string; count?: number }[] = [
-    { key: 'rules', label: '알림 규칙', icon: 'rule', count: targetRules.length },
-    { key: 'history', label: '발송 이력', icon: 'history' },
-    { key: 'channels', label: '알림 채널', icon: 'notifications', count: channels.length },
+  const tabs: { key: MobileTab; label: string; count?: number }[] = [
+    { key: 'rules', label: '알림 규칙', count: targetRules.length },
+    { key: 'history', label: '발송 이력' },
+    { key: 'channels', label: '알림 채널', count: channels.length },
   ];
 
   return (
@@ -107,7 +108,7 @@ export function AlertsMobileView({
       <PageHeader menu title="알림">
         {activeTab !== 'history' && (
           <Button onClick={activeTab === 'rules' ? onAddRule : onAddChannel}>
-            <MaterialIcon size={20} name="add" />
+            <Plus />
             {activeTab === 'rules' ? '규칙 추가' : '채널 추가'}
           </Button>
         )}
@@ -129,8 +130,6 @@ export function AlertsMobileView({
                   : 'text-text-muted'
               }`}
             >
-              {/* 좁은 화면은 보기 전환에 폭을 내주고 장식 아이콘을 뺀다 — 라벨·개수는 그대로. */}
-              <MaterialIcon size={20} name={tab.icon} className="max-sm:hidden" />
               {tab.label}
               {tab.count !== undefined && (
                 <span className="type-caption tabular-nums text-text">{tab.count}</span>
@@ -167,7 +166,7 @@ export function AlertsMobileView({
             ))
           ) : channels.length === 0 ? errors.channels ? null : (
             <div className="py-8 text-center">
-              <MaterialIcon size={36} name="notifications_off" className="text-text-faint" />
+              <BellOff size={24} className="text-text-faint" />
               <div className="mt-2 space-y-label">
                 <p className="type-body text-text-muted">
                   구성된 알림 채널이 없습니다
@@ -177,7 +176,7 @@ export function AlertsMobileView({
             </div>
           ) : (
             view === 'grid' ? <ResourceTable rows={channels} rowKey={row => row.id} ariaLabel="알림 채널 그리드" columns={[
-              { key: 'name', label: '채널', render: channel => <><p className="truncate font-medium">{channel.name}</p><p className="mt-1 type-caption text-text-muted">{channel.type}</p><div className="mt-3 space-y-label"><ChannelHealthMeta health={channelHealth[channel.id]} compact />{testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}</div><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" size="sm" onClick={() => onTestChannel(channel.id)} disabled={!channel.isEnabled || testingIds.has(channel.id)}><MaterialIcon name="send" size={20} />{testingIds.has(channel.id) ? '전송 중' : '테스트'}</Button><IconButton icon="edit" tone="quiet" label="채널 편집" onClick={() => onEditChannel(channel)} /><IconButton icon="delete_outline" label="채널 삭제" tone="danger" onClick={() => onDeleteChannel(channel.id)} /></div></> },
+              { key: 'name', label: '채널', render: channel => <><p className="truncate font-medium">{channel.name}</p><p className="mt-1 type-caption text-text-muted">{channel.type}</p><div className="mt-3 space-y-label"><ChannelHealthMeta health={channelHealth[channel.id]} compact />{testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}</div><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" size="sm" onClick={() => onTestChannel(channel.id)} disabled={!channel.isEnabled || testingIds.has(channel.id)}><Send />{testingIds.has(channel.id) ? '전송 중' : '테스트'}</Button><IconButton icon={Pencil} tone="quiet" label="채널 편집" onClick={() => onEditChannel(channel)} /><IconButton icon={Trash2} label="채널 삭제" tone="danger" onClick={() => onDeleteChannel(channel.id)} /></div></> },
               { key: 'enabled', label: '상태', className: 'w-16', render: channel => <Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} disabled={togglingIds.has(channel.id)} ariaLabel={channel.name} /> },
             ]} /> : channels.map(channel => {
               const meta = getChannelStyle(channel.type);
@@ -209,11 +208,11 @@ export function AlertsMobileView({
                   </div>
                   <div className="flex gap-2">
                     <Button variant="secondary" size="sm" onClick={() => onTestChannel(channel.id)} disabled={!channel.isEnabled || testingIds.has(channel.id)} className="flex-1">
-                      <MaterialIcon size={20} name="send" />
+                      <Send />
                       {testingIds.has(channel.id) ? '전송 중' : '테스트'}
                     </Button>
-                    <IconButton icon="edit" tone="quiet" label="채널 편집" onClick={() => onEditChannel(channel)} />
-                    <IconButton icon="delete_outline" label="채널 삭제" tone="danger" onClick={() => onDeleteChannel(channel.id)} />
+                    <IconButton icon={Pencil} tone="quiet" label="채널 편집" onClick={() => onEditChannel(channel)} />
+                    <IconButton icon={Trash2} label="채널 삭제" tone="danger" onClick={() => onDeleteChannel(channel.id)} />
                   </div>
                 </div>
               );
@@ -225,7 +224,7 @@ export function AlertsMobileView({
       {/* Rules Tab */}
       {activeTab === 'rules' && (
         <div id="alerts-mobile-panel-rules" role="tabpanel" className="page-stack">
-          {targetDescription && <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 type-control text-text" role="status"><MaterialIcon size={20} name="filter_alt" className="text-text" /><span className="min-w-0 flex-1 truncate">대상: {targetDescription}</span><Button variant="ghost" size="sm" onClick={onClearTarget}>대상 해제</Button></div>}
+          {targetDescription && <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 type-control text-text" role="status"><Funnel className="text-text" /><span className="min-w-0 flex-1 truncate">대상: {targetDescription}</span><Button variant="ghost" size="sm" onClick={onClearTarget}>대상 해제</Button></div>}
           {errors.rules && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={errors.rules} onRetry={onRetry.rules} />}
           {!rulesLoading && targetRules.length > 0 && <FilterChips ariaLabel="유형으로 거르기" value={category} onChange={setCategory} options={categoryChipOptions(targetRules)} />}
           {rulesLoading ? (
@@ -241,7 +240,7 @@ export function AlertsMobileView({
             </div>
           ) : visibleRules.length === 0 ? errors.rules ? null : (
             <div className="py-8 text-center">
-              <MaterialIcon size={36} name="rule" className="text-text-faint" />
+              <ListChecks size={24} className="text-text-faint" />
               <div className="mt-2 space-y-label">
                 <p className="type-body text-text-muted">
                   등록된 알림 규칙이 없습니다
@@ -291,7 +290,7 @@ export function AlertsMobileView({
             ))
           ) : history.length === 0 ? errors.history ? null : (
             <div className="py-8 text-center">
-              <MaterialIcon size={36} name="history" className="text-text-faint" />
+              <History size={24} className="text-text-faint" />
               <p className="type-body text-text-muted mt-2">
                 알림 히스토리가 없습니다
               </p>
@@ -308,7 +307,7 @@ export function AlertsMobileView({
                   className="bg-surface border border-border rounded-xl p-4"
                 >
                   <div className="flex items-start gap-3">
-                    <MaterialIcon size={20} name={statusConf.icon} className={`icon-lead shrink-0 ${statusConf.color}`} />
+                    <statusConf.icon className={`icon-lead ${statusConf.color}`} />
                     <span className="sr-only">{historyStatus(item.status).label}</span>
                     <div className="flex-1 min-w-0">
                       <p className="type-label text-text truncate">

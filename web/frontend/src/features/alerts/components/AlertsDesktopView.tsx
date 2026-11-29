@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, IconButton, ListViewToggle, MaterialIcon, PageHeader, EmptyState, Stat, Toggle } from '../../../components/common';
+import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Stat, Toggle } from '../../../components/common';
 import { useListView } from '../../../hooks/useListView';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
@@ -20,6 +20,7 @@ import type {
 } from '../../../services/api';
 import { getChannelStyle, getChannelSubtitle } from '../utils/channelMeta';
 import type { AlertTarget } from '../alertTarget';
+import { BellOff, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 
 type TabType = 'channels' | 'rules' | 'history';
 
@@ -130,7 +131,7 @@ export function AlertsDesktopView({
       >
         {activeTab !== 'history' && (
           <Button onClick={activeTab === 'rules' ? onAddRule : () => openChannelForm()}>
-            <MaterialIcon size={20} name="add" />
+            <Plus />
             {activeTab === 'rules' ? '규칙 추가' : '채널 추가'}
           </Button>
         )}
@@ -199,7 +200,6 @@ export function AlertsDesktopView({
         <>
           <FormSidePanel
             open={channelFormOpen}
-            icon="notifications"
             title={channelFormTarget
               ? '채널 편집'
               : '채널 추가'}
@@ -288,7 +288,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
     if (failed) return null;
     return (
       <EmptyState
-        icon="notifications_off"
+        icon={BellOff}
         title="구성된 알림 채널이 없습니다"
         description="Slack, Discord, Telegram 채널을 추가해 알림을 받아보세요."
         action={{ label: '추가', onClick: onAdd }}
@@ -300,7 +300,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate type-card-title">{channel.name}</h2><p className="mt-1 type-caption text-text-muted">{getChannelSubtitle(channel.type)}</p></div><Toggle checked={channel.isEnabled} onChange={() => onToggle(channel.id)} disabled={togglingIds.has(channel.id)} ariaLabel={channel.name} /></div>
     <div className="mt-4 space-y-label"><ChannelHealthMeta health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}</div>
-    <div className="mt-4 flex items-center justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} disabled={!channel.isEnabled} loading={testingIds.has(channel.id)}><MaterialIcon name="send" size={20} />테스트</Button><IconButton icon="edit" label="수정" tone="quiet" onClick={() => onEdit(channel)} /><IconButton icon="delete_outline" label="삭제" tone="danger" onClick={() => onDelete(channel.id)} /></div>
+    <div className="mt-4 flex items-center justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} disabled={!channel.isEnabled} loading={testingIds.has(channel.id)}><Send />테스트</Button><IconButton icon={Pencil} label="수정" tone="quiet" onClick={() => onEdit(channel)} /><IconButton icon={Trash2} label="삭제" tone="danger" onClick={() => onDelete(channel.id)} /></div>
   </article>)}</div>;
 
   return (
@@ -333,7 +333,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                 <td className="px-4 cell">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${style.bg}`}>
-                      <ChannelIcon type={channel.type} size={18} className={style.text} />
+                      <ChannelIcon type={channel.type} size={20} className={style.text} />
                     </div>
                     <div className="min-w-0">
                       <p className="truncate type-body text-text">{channel.name}</p>
@@ -376,11 +376,11 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                 <td className="sticky right-0 bg-bg px-4 cell transition-colors group-hover:bg-surface-hover">
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} disabled={!channel.isEnabled} loading={testingIds.has(channel.id)} className="whitespace-nowrap">
-                      <MaterialIcon size={20} name="send" />
+                      <Send />
                       테스트
                     </Button>
-                    <IconButton icon="edit" label="수정" tone="quiet" size="sm" onClick={() => onEdit(channel)} />
-                    <IconButton icon="delete_outline" label="삭제" size="sm" tone="danger" onClick={() => onDelete(channel.id)} />
+                    <IconButton icon={Pencil} label="수정" tone="quiet" size="sm" onClick={() => onEdit(channel)} />
+                    <IconButton icon={Trash2} label="삭제" size="sm" tone="danger" onClick={() => onDelete(channel.id)} />
                   </div>
                 </td>
               </tr>

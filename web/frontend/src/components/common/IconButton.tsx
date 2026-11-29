@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef } from 'react';
-import { MaterialIcon } from './MaterialIcon';
 import { Tooltip } from './Tooltip';
+import { type LucideIcon, RefreshCw } from 'lucide-react';
 
 // 라벨 없는 아이콘 액션. Button은 라벨 있는 버튼 전용이라 정사각 형태는 여기서
 // 관리한다 — 색·크기 규칙은 Button과 같다(§4.1). 화면마다 손으로 쓰던
@@ -29,7 +29,7 @@ export const ICON_ACTION = `${BASE} ${TONES.action} ${SIZES.md}`;
 export const ICON_ACTION_SM = `${BASE} ${TONES.action} ${SIZES.sm}`;
 
 interface IconButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'children'> {
-  icon: string;
+  icon: LucideIcon;
   /** 접근 가능한 이름과 공통 툴팁 — 아이콘만 있으므로 필수다 */
   label: string;
   tone?: keyof typeof TONES;
@@ -38,7 +38,7 @@ interface IconButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'childre
 }
 
 export function IconButton({
-  icon,
+  icon: Icon,
   label,
   tone = 'action',
   size = 'md',
@@ -54,7 +54,7 @@ export function IconButton({
       className={`${BASE} ${TONES[tone]} ${SIZES[size]} ${className}`}
       {...props}
     >
-      <MaterialIcon name={icon} size={20} className={iconClassName} />
+      <Icon className={iconClassName} />
     </button></Tooltip>
   );
 }
@@ -65,7 +65,7 @@ export function IconButton({
  */
 export function RefreshIconButton({ onClick, refreshing = false }: { onClick: () => void; refreshing?: boolean }) {
   return (
-    <IconButton icon="refresh" label="새로고침" tone="quiet" onClick={onClick}
+    <IconButton icon={RefreshCw} label="새로고침" tone="quiet" onClick={onClick}
       disabled={refreshing} aria-busy={refreshing || undefined} iconClassName={refreshing ? 'animate-spin' : undefined} />
   );
 }

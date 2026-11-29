@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, MaterialIcon, SearchInput, StatusLight, SUBGROUP_LABEL, type GlobalTimeRange } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, LoadErrorBanner, SearchInput, StatusLight, SUBGROUP_LABEL, type GlobalTimeRange } from '../../../components/common';
 import { alertRuleNewPath, type AlertTarget } from '../../alerts/alertTarget';
 import { Skeleton } from '../../../components/skeleton';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
@@ -9,6 +9,7 @@ import { useMetricQuery, useMetricWindow } from '../../metrics/useMetricQuery';
 import { metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricTitle } from '../../metrics/metricPresentation';
 import { useMetricHealth, type MetricHealthState } from '../../metrics/useMetricHealth';
 import { formatClock, formatDateTime } from '../../../utils/incidentFormat';
+import { ArrowLeft, Bell, ChartLine, CircleAlert, Search } from 'lucide-react';
 
 interface CommonProps {
   refreshKey?: number; range: GlobalTimeRange; active?: boolean;
@@ -53,7 +54,7 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
   const closeMetric = () => query.update({ metric: null, metricType: null, metricUnit: null, metricAttributes: null, metricSeries: null, metricMode: null }, true);
   if (!health) return loading
     ? <div aria-label="메트릭 상태 조회 중" className="grid grid-cols-1 gap-4 lg:grid-cols-2">{[1, 2, 3, 4].map(item => <Skeleton key={item} className="h-80 w-full rounded-xl" />)}</div>
-    : <EmptyState icon="error_outline" title="메트릭 목록을 불러오지 못했습니다" description={error ?? undefined} action={{ label: '다시 시도', onClick: retry }} />;
+    : <EmptyState icon={CircleAlert} title="메트릭 목록을 불러오지 못했습니다" description={error ?? undefined} action={{ label: '다시 시도', onClick: retry }} />;
 
   // 섹션 순서 → 이름순으로 정렬한 뒤 12개로 자른다. 이름순으로 먼저 자르면 앞 섹션이 뒤 섹션 이름에 밀려 빠진다.
   const names = [...health.metrics].sort((a, b) => GROUPS.indexOf(metricGroup(a)) - GROUPS.indexOf(metricGroup(b)) || a.metricName.localeCompare(b.metricName) || metricIdentity(a).localeCompare(metricIdentity(b)));
@@ -84,12 +85,12 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
     {error && <LoadErrorBanner title="메트릭 상태를 새로고침하지 못했습니다" message="이전 상태를 표시합니다." onRetry={retry} retryLabel="목록 다시 시도" />}
     {query.metric !== null ? <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={closeMetric}><MaterialIcon name="arrow_back" />전체 메트릭</Button>
+        <Button variant="ghost" size="sm" onClick={closeMetric}><ArrowLeft />전체 메트릭</Button>
         {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
-        {opened && <ButtonLink variant="secondary" size="sm" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><MaterialIcon name="notifications" />알림 추가</ButtonLink>}
+        {opened && <ButtonLink variant="secondary" size="sm" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 추가</ButtonLink>}
       </div>
       {opened ? chart(opened, true) : matches.length > 1 ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택해 주세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => openMetric(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{meta.metricType}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
-        : <EmptyState icon="search" title="메트릭을 찾을 수 없습니다" description={`선택한 메트릭이 이 ${noun}의 저장된 목록에 없습니다.`} action={{ label: '전체 메트릭', onClick: closeMetric }} />}
+        : <EmptyState icon={Search} title="메트릭을 찾을 수 없습니다" description={`선택한 메트릭이 이 ${noun}의 저장된 목록에 없습니다.`} action={{ label: '전체 메트릭', onClick: closeMetric }} />}
     </> : <>
       {flagged.length > 0 && <details className="rounded-xl border border-border bg-surface p-4" open>
         <summary className="cursor-pointer type-label text-text">확인 필요 · {flagged.length}개 지표</summary>
@@ -110,8 +111,8 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
         const items = displayed.filter(meta => groupFor(meta) === group);
         return items.length > 0 && <section key={group} aria-label={group} className="space-y-label"><h2 className={SUBGROUP_LABEL}>{group}<span className="ml-2 type-caption text-text-muted">{items.length}</span></h2><div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">{items.map(meta => chart(meta))}</div></section>;
       })}
-      {names.length === 0 ? empty ?? <EmptyState icon="monitoring" title="수신한 메트릭이 없습니다" description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
-        : visible.length === 0 && <EmptyState icon="search" title="일치하는 메트릭이 없습니다" description={`'${query.search.trim()}'와 일치하는 메트릭이 없습니다.`} action={{ label: '검색 초기화', onClick: () => query.update({ metricSearch: null }, true) }} />}
+      {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title="수신한 메트릭이 없습니다" description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
+        : visible.length === 0 && <EmptyState icon={Search} title="일치하는 메트릭이 없습니다" description={`'${query.search.trim()}'와 일치하는 메트릭이 없습니다.`} action={{ label: '검색 초기화', onClick: () => query.update({ metricSearch: null }, true) }} />}
       {visible.length > visibleLimit && <div className="flex flex-wrap items-center gap-3"><span className="type-caption text-text-muted">{visible.length}개 중 {displayed.length}개 표시</span><Button variant="secondary" onClick={() => setVisibleLimit(value => value + 12)}>메트릭 12개 더 보기</Button></div>}
     </>}
   </div>;

@@ -4,12 +4,12 @@ import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift,
   useClick, useDismiss, useFloating, useInteractions, useListNavigation, useRole,
 } from '@floating-ui/react';
-import { MaterialIcon } from './MaterialIcon';
 import { Tooltip } from './Tooltip';
+import { EllipsisVertical, type LucideIcon } from 'lucide-react';
 
 export interface OverflowMenuItem {
   label: string;
-  icon?: string;
+  icon?: LucideIcon;
   /** 누르면 실행한다. `to`와 둘 중 하나. */
   onSelect?: () => void;
   /** 다른 화면으로 가는 항목. */
@@ -55,7 +55,7 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
           <button ref={setReference} type="button" aria-label={label}
             className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover sm:h-10 sm:w-10"
             {...getReferenceProps()}>
-            <MaterialIcon name="more_vert" />
+            <EllipsisVertical />
           </button>
         </Tooltip>}
       {open && (
@@ -72,7 +72,7 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
                   'aria-disabled': item.disabled || undefined,
                   onClick: (event) => { if (item.disabled) { event.preventDefault(); return; } choose(item); },
                 });
-                const body = <>{item.icon && <MaterialIcon size={20} name={item.icon} className="shrink-0" />}<span className="min-w-0 flex-1 truncate">{item.label}</span></>;
+                const body = <>{item.icon && <item.icon />}<span className="min-w-0 flex-1 truncate">{item.label}</span></>;
                 const node = item.to && !item.disabled
                   ? <Link key={item.label} ref={setItem} to={item.to} className={itemClass(item)} {...props}>{body}</Link>
                   : <button key={item.label} ref={setItem} type="button" className={itemClass(item)} {...props}>{body}</button>;
