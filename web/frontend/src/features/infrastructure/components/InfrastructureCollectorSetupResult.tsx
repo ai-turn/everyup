@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, COPY_ACTION_SUBTLE, CopyButton, ICON_ACTION, MaterialIcon, SegmentedControl } from '../../../components/common';
+import { Button, COPY_ACTION_SUBTLE, CopyButton, ICON_ACTION, SegmentedControl } from '../../../components/common';
 import { connectView } from '../../connections/connectCopy';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
 import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import type { InfrastructureResourceSetup } from '../../../services/api';
+import { Check } from 'lucide-react';
 
 function copy(value: string) {
   return copyTextToClipboard(value).then(() => true).catch(() => {
@@ -79,7 +80,7 @@ export function InfrastructureCollectorSetupResult({
   return (
     <div className="space-y-item p-6">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok-text"><MaterialIcon name="check" /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok-text"><Check /></span>
         <div>
           <h3 className="type-card-title text-text">{title}</h3>
           <p className="mt-intra type-body text-text-muted">API Key는 지금 한 번만 표시됩니다. 안전한 곳에 저장해 주세요.</p>

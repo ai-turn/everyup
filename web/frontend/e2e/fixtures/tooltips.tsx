@@ -2,6 +2,7 @@ import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, CopyButton, IconButton, Input, Tooltip, TooltipProvider } from '../../src/components/common';
 import { COPY_ACTION_SUBTLE } from '../../src/components/common/CopyButton';
+import { CircleHelp } from 'lucide-react';
 import '../../src/index.css';
 
 export function TooltipChecks() {
@@ -21,7 +22,7 @@ export function TooltipChecks() {
       <Tooltip content={longHint} focusable><span className="block w-28 truncate">긴 경로 정보</span></Tooltip>
     </div>
     <div className="fixed bottom-2 right-2">
-      <IconButton icon="help_outline" label="화면 가장자리 도움말" />
+      <IconButton icon={CircleHelp} label="화면 가장자리 도움말" />
     </div>
     <dialog ref={dialog} aria-label="설정 대화상자" className="m-auto overflow-hidden rounded-xl border border-border bg-surface p-4 text-text animate-zoom-in">
       <Input aria-label="대화상자 값" title="대화상자 안 도움말" />

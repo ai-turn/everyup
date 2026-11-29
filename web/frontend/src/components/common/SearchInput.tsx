@@ -4,8 +4,8 @@
 // (예전엔 호출부마다 `pr-10` + absolute 버튼을 얹었다).
 
 import { useEffect, useRef, type ComponentPropsWithRef } from 'react';
-import { MaterialIcon } from './MaterialIcon';
 import { IconButton } from './IconButton';
+import { Search, X } from 'lucide-react';
 
 interface SearchInputProps extends Omit<ComponentPropsWithRef<'input'>, 'type' | 'size'> {
   /** 래퍼에 붙일 클래스 — 폭(`w-64`, `flex-1`)은 여기로 준다. */
@@ -59,7 +59,7 @@ export function SearchInput({ wrapperClassName = '', className = '', onClear, re
         wrapperClassName
       }
     >
-      <MaterialIcon name="search" className="pointer-events-none shrink-0 text-text-faint" />
+      <Search className="pointer-events-none shrink-0 text-text-faint" />
       <input
         ref={setRefs}
         type="text"
@@ -76,7 +76,7 @@ export function SearchInput({ wrapperClassName = '', className = '', onClear, re
         </span>
       )}
       {onClear && hasValue ? (
-        <IconButton icon="close" label="검색어 지우기" tone="quiet" size="sm" onClick={() => { onClear(); inputRef.current?.focus(); }} />
+        <IconButton icon={X} label="검색어 지우기" tone="quiet" size="sm" onClick={() => { onClear(); inputRef.current?.focus(); }} />
       ) : shortcut && !hasValue && (
         <kbd aria-hidden="true" className="mr-1.5 hidden shrink-0 rounded border border-border px-1.5 font-sans type-label-sm text-text-muted sm:block sm:peer-focus:hidden">/</kbd>
       )}

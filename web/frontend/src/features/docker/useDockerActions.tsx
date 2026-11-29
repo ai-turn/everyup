@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, MaterialIcon, type OverflowMenuItem } from '../../components/common';
+import { Button, type OverflowMenuItem } from '../../components/common';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { api, type AgentCollectionCapability, type ConnectedAgent } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
@@ -9,6 +9,7 @@ import { ApiKeyModal } from '../services/components/ApiKeyModal';
 import { CollectorCapabilityDialog } from '../services/components/CollectorCapabilityDialog';
 import { InstrumentationOverrideModal } from '../services/components/InstrumentationOverrideModal';
 import { environmentState } from '../services/environmentState';
+import { CodeXml, Download, KeyRound, Trash2 } from 'lucide-react';
 
 /**
  * Docker Collector가 있는 서버의 조작과 그 대화 상자(ADR 0012: Docker 환경은 서버다). 옛 Docker 환경 화면의 머리말 조작과 같다.
@@ -29,13 +30,13 @@ export function useDockerActions(agent: ConnectedAgent | undefined, { onChanged,
 
   const installing = agent ? environmentState(agent) === 'install' : false;
   const primary = agent && installing
-    ? <Button collapseLabel variant="secondary" onClick={() => setShowInstall('install')}><MaterialIcon name="download" />설치 명령</Button>
+    ? <Button collapseLabel variant="secondary" onClick={() => setShowInstall('install')}><Download />설치 명령</Button>
     : null;
   const menuItems: OverflowMenuItem[] = agent ? [
-    ...(installing ? [] : [{ label: '다시 설치', icon: 'download', onSelect: () => setShowInstall('install') }]),
-    { label: 'API Key', icon: 'key', onSelect: () => setShowKey(true) },
-    { label: '상세 수집 설정', icon: 'integration_instructions', onSelect: () => setShowInstrumentation(true) },
-    { label: 'Docker Collector 비활성화', icon: 'delete_outline', danger: true, onSelect: () => setDeactivating(true) },
+    ...(installing ? [] : [{ label: '다시 설치', icon: Download, onSelect: () => setShowInstall('install') }]),
+    { label: 'API Key', icon: KeyRound, onSelect: () => setShowKey(true) },
+    { label: '상세 수집 설정', icon: CodeXml, onSelect: () => setShowInstrumentation(true) },
+    { label: 'Docker Collector 비활성화', icon: Trash2, danger: true, onSelect: () => setDeactivating(true) },
   ] : [];
 
   const deactivate = async () => {

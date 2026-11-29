@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { Button, LoadErrorBanner, MaterialIcon } from '../../../components/common';
+import { Button, LoadErrorBanner } from '../../../components/common';
 import { api } from '../../../services/api';
 import { DockerHostGauges } from '../../docker/DockerDataSections';
 import { InfrastructurePanel } from '../../infra/components/InfrastructurePanel';
@@ -14,6 +14,7 @@ import { ConnectPrompt, PanelPlaceholder } from './ConnectPrompt';
 import { MOVE_TARGET_UNCERTAIN, useLeavingTarget, useMoveTarget } from '../useMoveTarget';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { MoveTargetDialog } from './MoveTargetDialog';
+import { ArrowRight, Plus } from 'lucide-react';
 
 /** 인프라 탭: 서버마다 리소스가 하나뿐이라 없으면 연결 안내, 있으면 그 상세다. 추가할 것이 없어 탭 줄의 조작 자리는 비어 있다. */
 export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetry, refreshToken, forgetTarget }: ServerCapabilityTabProps) {
@@ -86,7 +87,7 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
       return (
         <ConnectPrompt title="이 서버의 인프라를 연결하세요"
           description="CPU, 메모리, 디스크를 수집합니다. 서버에 OpenTelemetry Collector를 설치해야 합니다. 연결을 누르면 API Key와 그 Collector의 설정 파일을 받습니다. 키는 한 번만 표시됩니다.">
-          <Button onClick={openSetup}><MaterialIcon name="add" />{connectAction('infrastructure')}</Button>
+          <Button onClick={openSetup}><Plus />{connectAction('infrastructure')}</Button>
         </ConnectPrompt>
       );
     }
@@ -95,7 +96,7 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
     return (
       <InfrastructurePanel key={resource.id} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} serverName={row.server.name} refreshToken={refreshToken}
         onChanged={onChanged} onDeleted={() => void removed(resource.id)}
-        menuItems={[{ label: '다른 서버로 옮기기', icon: 'arrow_forward', onSelect: () => startMove(resource.id) }]} />
+        menuItems={[{ label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(resource.id) }]} />
     );
   };
 

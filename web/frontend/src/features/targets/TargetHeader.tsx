@@ -2,17 +2,18 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
-  DetailMeta, MaterialIcon, OverflowMenu, PageHeader, RefreshStatus, TimeRangePicker, type DetailMetaField, type GlobalTimeRange, type OverflowMenuItem,
+  DetailMeta, OverflowMenu, PageHeader, RefreshStatus, TimeRangePicker, type DetailMetaField, type GlobalTimeRange, type OverflowMenuItem,
 } from '../../components/common';
 import { useBreadcrumb, useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { Activity, AppWindow, ArrowLeft, Container, type LucideIcon } from 'lucide-react';
 
 export type TargetConnectionKind = 'docker' | 'otel' | 'uptime';
 
-const KIND: Record<TargetConnectionKind, { label: string; icon: string }> = {
-  docker: { label: 'Docker Collector', icon: 'deployed_code' },
-  otel: { label: '직접 OpenTelemetry', icon: 'hub' },
-  uptime: { label: '업타임 모니터', icon: 'monitor_heart' },
+const KIND: Record<TargetConnectionKind, { label: string; icon: LucideIcon }> = {
+  docker: { label: 'Docker Collector', icon: Container },
+  otel: { label: '직접 OpenTelemetry', icon: AppWindow },
+  uptime: { label: '업타임 모니터', icon: Activity },
 };
 
 export interface TargetConnection {
@@ -66,13 +67,13 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
       {desktop && slot && createPortal(refreshStatus, slot)}
       {range && onRangeChange && desktop && slot && createPortal(<TimeRangePicker size="sm" value={range} onChange={onRangeChange} />, slot)}
       {backLink && desktop && slot && createPortal(
-        <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><MaterialIcon size={20} name="arrow_back" />{backLink.label}</Link>, slot)}
+        <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><ArrowLeft />{backLink.label}</Link>, slot)}
       {/* 좁은 화면(lg 미만)의 첫 줄: 복귀 링크와, 그 오른쪽 끝에 연결 방식(아이콘 + 방식 + 조작)을 한 줄로 둔다. 연결 줄을 따로 두면
           탭 줄이 52px 더 내려갔다(2026-11-21). 세부(환경 이름, 받는 신호)는 넓은 화면의 연결 줄에만 있다. 갱신 상태는 기간 선택과
           같은 줄이고, 기간 선택이 없는 대상은 연결 방식 대신 이 줄에 둔다. */}
       <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
         <Link to={back.to} className={`${linkClass} min-w-0`}>
-          <MaterialIcon size={20} name="arrow_back" /><span className="truncate">{back.label}</span>
+          <ArrowLeft /><span className="truncate">{back.label}</span>
         </Link>
         {range ? <ConnectionLine connection={connection} compact /> : refreshStatus}
       </div>
@@ -107,7 +108,7 @@ function ConnectionLine({ connection, compact = false }: { connection: TargetCon
   return (
     <p data-connection={connection.kind} className={`flex min-w-0 items-center gap-x-3 gap-y-1 type-caption text-text-muted ${compact ? 'justify-end' : 'flex-wrap'}`}>
       <span className="inline-flex min-w-0 items-center gap-1.5">
-        <MaterialIcon size={16} name={kind.icon} className="shrink-0" />
+        <kind.icon />
         {/* 좁은 화면에서는 "연결"을 화면 낭독기에만 읽힌다: 아이콘과 방식 이름이 같은 말을 한다. */}
         <span className={compact ? 'sr-only' : ''}>연결 </span><span className="truncate text-text">{kind.label}</span>
       </span>

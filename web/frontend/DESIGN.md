@@ -378,9 +378,9 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 환경 설정
 ```
 
-G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 34px 줄, 16px 아이콘, 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰색, 다크는 한 단 어둡다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 테마 4칸 선택(§1.1)과 로그인한 계정(이름 + `관리자`)이다. 장애 수 배지는 개요 항목의 옅은 빨강 알약(`bg-crit-bg text-crit-text`)이다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
+G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 34px 줄, 20px 아이콘(내비게이션 단계, §4.1 아이콘), 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰색, 다크는 한 단 어둡다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 테마 4칸 선택(§1.1)과 로그인한 계정(이름 + `관리자`)이다. 장애 수 배지는 개요 항목의 옅은 빨강 알약(`bg-crit-bg text-crit-text`)이다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
 
-**서버와 컨테이너의 아이콘은 다르다.** 서버 `dns`, Docker 컨테이너·Docker Collector `deployed_code`. 같은 아이콘이면 사이드바, 개요의 범위 줄, 명령 팔레트에서 구분되지 않는다. 세 곳이 같은 아이콘을 쓴다.
+**서버와 컨테이너의 아이콘은 다르다.** 서버 `Server`, Docker 컨테이너·Docker Collector `Container`, 직접 연결한 앱 `AppWindow`, 업타임 모니터 `Activity`. 같은 아이콘이면 사이드바, 개요의 범위 줄, 명령 팔레트에서 구분되지 않는다. 세 곳이 같은 아이콘을 쓴다.
 
 #### 브라우저 탭 제목 (2026-11-20)
 
@@ -555,7 +555,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | **`Section`** | `title` `meta?` `description?` `actions?` `id?` `label?` `className?` `children` | 본문 1단계 섹션(§2.2). 20px 제목 + 기준선을 맞춘 메타 + 제목 줄과 가운데를 맞춘 조작 + 둘째 줄 설명, 그리고 본문. 제목 → 본문 16px(`heading`)은 머리와 본문 두 자식의 `gap`이다(2026-11-21, 이전 `SectionHeader`는 루트의 `mb-4`로 간격을 가졌다). `<section>`의 이름은 제목이고 `label`을 주면 그것이다. 2026-11-20에 `DetailActionToolbar`를 없애고 그 조작은 `PageHeader actions`로 옮겼다 |
 | **`List` · `ListRow` · `ListGroup` · `ListMore`** | `ListRow`: `to` `marker` `title` `detail?` `detailSize?` `trailing?` `trailingDetail?` | 두 줄 목록(§3.7 세로 위계). 개요의 현재 확인 필요·최근 장애 이력, Docker 환경의 장애 이력, 로그의 반복 패턴이 쓴다. `List`는 `list-bleed`로 행 패딩만큼 펼치고 글자 폭 720px(`max-w-186`, 펼친 24px 포함)까지만 써서 오른쪽 값(시각, 개수)이 이름에서 멀어지지 않게 한다. `ListGroup`은 하위 그룹(라벨 `type-label` `text-text`, 라벨 → 항목 8px), `ListMore`는 목록 끝의 펼치기 조작으로 아이콘은 표지 열, 글자는 항목 제목 열에 선다. 2026-11-21 이전에는 세 화면이 각자 만들었다 |
 | **`Pagination`** | `page` `totalPages` `onChange` … | 목록 페이지 이동 |
-| **`MaterialIcon`** | `name` `size` `className` `style` | 로컬 정적 SVG |
+| 아이콘 | `lucide-react` 컴포넌트를 직접 import | 감싸는 컴포넌트가 없다. 기본값(16px, 선 1.75)은 `main.tsx`의 `LucideProvider` 한 곳이다(아래 "아이콘") |
 | **`Tooltip`** | `content` `focusable?` + 단일 자식 | hover·포커스 힌트. DOM 래퍼 없이 기존 요소에 연결 |
 | **`IconButton`** | `icon` `label` `tone?` `size?` `iconClassName?` | 라벨 없는 아이콘 액션. `tone`은 `action`(기본)·`danger`·`quiet`. `danger`는 쉴 때 `text-muted`이고 hover·포커스에서만 붉다(2026-11-21) — 행마다 반복되는 붉은 휴지통이 목록 오른쪽 끝에 색 기둥을 만들어 시선이 규칙 이름보다 거기서 먼저 멈췄다. 표·카드 행의 편집 아이콘은 `quiet`다. className을 받는 자리(CopyButton)는 같은 파일의 `ICON_ACTION`/`ICON_ACTION_SM` |
 | **`CopyButton`** | `onCopy` `title` `className` … | 3초 완료 피드백. 클래스는 같은 파일이 export하는 `COPY_ACTION_PRIMARY`/`COPY_ACTION_SUBTLE`을 쓴다 |
@@ -574,7 +574,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | `quiet` | 정보만 보여주는 다이얼로그의 `닫기` — 눈에 띄지 않아야 하는 이탈 | `text-text-muted hover:bg-surface-hover` |
 | `danger` | 확인 다이얼로그의 파괴 확정 | `bg-crit text-white hover:bg-crit` (§1.4) |
 
-**액션은 색이 아니라 형태로 드러낸다 (2026-11-15, 무채색 전환).** `action`이 제목 글자색과 같아졌으므로 `ghost` 버튼은 색으로 본문과 갈리지 않는다. 그래서 **`ghost`는 아이콘을 함께 둔다** — 아이콘 없는 글자만의 `ghost`는 라벨로 읽힌다(예: 개요의 `전체 N건 보기`에 `expand_more`). 아이콘을 둘 수 없으면 `secondary`(보더가 버튼임을 말한다)나 텍스트 링크(`link-underline`)를 쓴다. **예외는 이탈 액션뿐이다** — 닫기를 색으로 강조하면 정작 그 화면의 주 액션보다 먼저 눈에 들어온다. `quiet`가 그 자리다. 폼 푸터의 `취소`는 주 액션과 짝을 이루므로 `secondary`다(§7 푸터 규칙).
+**액션은 색이 아니라 형태로 드러낸다 (2026-11-15, 무채색 전환).** `action`이 제목 글자색과 같아졌으므로 `ghost` 버튼은 색으로 본문과 갈리지 않는다. 그래서 **`ghost`는 아이콘을 함께 둔다** — 아이콘 없는 글자만의 `ghost`는 라벨로 읽힌다(예: 개요의 `전체 N건 보기`에 `ChevronDown`). 아이콘을 둘 수 없으면 `secondary`(보더가 버튼임을 말한다)나 텍스트 링크(`link-underline`)를 쓴다. **예외는 이탈 액션뿐이다** — 닫기를 색으로 강조하면 정작 그 화면의 주 액션보다 먼저 눈에 들어온다. `quiet`가 그 자리다. 폼 푸터의 `취소`는 주 액션과 짝을 이루므로 `secondary`다(§7 푸터 규칙).
 
 **버튼 색을 `className`으로 덮어쓰지 않는다.** `variant="ghost" className="text-crit-text"`로 쓰던 삭제 버튼 5곳이 전부 회색으로 렌더되고 있었다 — Tailwind가 같은 속성의 유틸리티를 **알파벳 순**으로 내보내기 때문에 `text-crit-text`가 `text-text-muted`보다 앞서 나가 매번 졌다. 색은 variant로 고른다.
 
@@ -587,7 +587,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 
 `SegmentedControl`은 트랙을 포함해 `sm` 32px, `md` 40px(모바일 44)로 같은 크기의 `Button`과 높이가 같다. 같은 행의 조작은 한 높이다. `md`의 선택 버튼은 모바일 44px(터치 영역), `sm` 이상 36px다. 모바일 `md` 트랙은 패딩·테두리 대신 높이를 차지하지 않는 안쪽 1px 선(`shadow-[inset_…]`)을 써서 바깥 높이가 버튼과 같은 44px다(2026-11-20 — 이전에는 트랙의 패딩·테두리가 4px를 더해 48px로 옆 버튼보다 컸다). `TimeRangePicker`도 `md`를 써 모바일 터치 영역을 확보한다.
 
-아이콘 전용 `md`도 모바일에서 **버튼 자체를 44×44px**로 둔다(트랙 포함 48px). `sm` 이상은 36×36px(트랙 포함 40px)다. 아이콘은 20px이고, `label`을 `aria-label`과 공통 툴팁으로 제공한다. `aria-pressed` 선택 표현과 전역 포커스 링은 텍스트형과 같다.
+아이콘 전용 `md`도 모바일에서 **버튼 자체를 44×44px**로 둔다(트랙 포함 48px). `sm` 이상은 36×36px(트랙 포함 40px)다. 아이콘은 16px이고, `label`을 `aria-label`과 공통 툴팁으로 제공한다. `aria-pressed` 선택 표현과 전역 포커스 링은 텍스트형과 같다.
 
 **상태**
 - **진행 중** — `loading` prop. 라벨은 그대로 두고 스피너가 앞에 붙는다(호출부의 아이콘은 숨김), `aria-busy`, 클릭 불가. `저장 중…`처럼 라벨을 바꾸지 않는다 — 버튼 폭이 흔들리고 화면마다 문구가 갈렸다.
@@ -602,7 +602,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 **액션 앵커**
 
 - 페이지의 주 액션은 `PageHeader`의 `children`에 둔다. 메뉴 첫 화면(`menu`)은 **h1 + 흐린 개수·요약 + 오른쪽 주 액션이 한 줄**이다(G안 `서버 13 … 서버 추가`). 전체 로그·서버 상세(`compactActions`)와 대상 상세(`actions`)도 조작이 제목 줄 오른쪽이다. 제목이 길면 제목이 줄고 버튼은 줄지 않는다. 넓은 화면에서 제목 줄의 조작은 32px다.
-- 액션은 **보조 → 주 액션** 순서로 전달해 주 액션을 우측 끝에 둔다. 헤더 내부에 별도 flex 래퍼를 만들지 않는다. 40px 버튼의 중심을 설명 행의 중심에 맞춘다(`md:items-center`). `sm` 미만에서는 버튼을 전체 폭으로 쌓고, 그 이상에서는 같은 순서로 줄바꿈한다. 메뉴 첫 화면(`PageHeader menu`)은 쌓지 않고 한 줄에 두며 마지막(주 액션)이 남은 폭을 채운다 — 아이콘 새로고침 + 주 액션(2026-11-15). 버튼 아이콘은 20px, 버튼 간격은 8px, 헤더 아래 간격은 24px다.
+- 액션은 **보조 → 주 액션** 순서로 전달해 주 액션을 우측 끝에 둔다. 헤더 내부에 별도 flex 래퍼를 만들지 않는다. 40px 버튼의 중심을 설명 행의 중심에 맞춘다(`md:items-center`). `sm` 미만에서는 버튼을 전체 폭으로 쌓고, 그 이상에서는 같은 순서로 줄바꿈한다. 메뉴 첫 화면(`PageHeader menu`)은 쌓지 않고 한 줄에 두며 마지막(주 액션)이 남은 폭을 채운다 — 아이콘 새로고침 + 주 액션(2026-11-15). 버튼 아이콘은 16px, 버튼 간격은 8px, 헤더 아래 간격은 24px다.
 - **버튼 라벨은 명사형이다** — `추가`·`저장`·`삭제`·`수정`·`취소`·`닫기`. 대상을 새로 만드는 액션의 라벨은 **`추가` 하나다.** 편집 제출은 `저장`. `생성`·`규칙 생성`처럼 동사를 바꾸지 않고, `추가하기`처럼 어미를 붙이지 않는다(2026-09-24 — 같은 푸터에 `[취소][추가하기]`와 `[취소][저장]`이 섞여 있었다). 진행 중에도 라벨은 바꾸지 않는다(`loading`). 페이지 헤더 CTA, 빈 상태의 액션, 다이얼로그 제출 버튼 전부 같은 문구를 쓴다. `업타임 추가`·`Logs 직접 추가`·`Collector 추가`처럼 대상을 앞에 붙이지 않는다 — 대상은 페이지 제목이나 모달 제목이 이미 말하고, 명사를 각자 고르게 두면 한글·영어가 섞이고 화면마다 어긋난다. 라벨에 영어 리소스명(`Logs`·`Metrics`·`Collector`)을 넣지 않는다.
 - **제목은 이 규칙 밖이다** — 다이얼로그·페이지 제목은 `업타임 모니터 추가`·`채널 추가`처럼 대상을 밝힌다. 라벨에서 명사를 뺄 수 있는 근거가 제목이므로, 제목까지 비우면 맥락이 사라진다.
 - Docker·로그·API 요청·메트릭·인프라의 연결 진입점은 `Docker Collector 설치`(2026-11-22, 이전 `Docker 연결`)·`로그 연결`·`API 요청 연결`·`메트릭 연결`·`인프라 연결`이다(§9.17). 기존 대상 재사용과 새 대상 등록을 모두 포함하므로 위의 생성 전용 `추가` 규칙과 구분한다. 키나 명령을 받는 연결 대화 상자의 제출 버튼은 `추가`가 아니라 `연결`이다.
@@ -629,9 +629,15 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 - **행·카드 액션은 우측 끝**, 순서는 상태 토글 → 보조(`테스트` 등) → 수정 → 삭제다. 표 행은 `IconButton size="sm"`, 카드는 `ResourceCardHeader`의 `status` 슬롯(우측 상단)에 둔다.
 - **다시 시도**: 화면 일부가 실패하면 [`LoadErrorBanner`](src/components/common/LoadErrorBanner.tsx)를 쓴다. 중립 배너(`bg-surface border-border`)에 `attn-text` 아이콘, 제목은 `type-label text-text`, 원인은 `type-body text-text-muted`, `Button variant="secondary" size="sm"` `다시 시도`다. 표 칸·카드·차트 카드 안처럼 상자를 하나 더 두면 카드 속 카드가 되는 자리는 `inline`(상자 없이 아이콘 + 글자 + 버튼)이다. 화면 전체가 실패하면 `EmptyState`의 `action`. **실패 문장을 경고색으로 칠하지 않는다** — 2026-11-14까지 10곳이 `text-attn-text` 문장이었다. 색은 아이콘 하나에 싣는다(§5.3). 일회성 주의문(`API Key는 지금 한 번만 표시됩니다`)도 같다: 경고 아이콘 + 기본 글자색.
 
-**아이콘 크기** — `MaterialIcon`은 `size`로 SVG 크기를 정한다. 기본이자 본문 크기는 20px다 — 인라인·버튼·내비게이션·섹션이 전부 같은 20px를 쓴다(2026-09-22, 16px 층 폐지). 24px는 주요 상태용이다. 스피너·빈 상태에는 32/36/48px를 허용한다. `text-*`는 색에만 사용하고 폰트 크기를 아이콘 크기로 사용하지 않는다. 아이콘 획은 SVG 도형이 결정하므로 `font-*`로 두께를 조절하지 않는다. 같은 영역에서는 같은 아이콘 계열을 사용한다. 삭제는 `delete_outline` 하나다(`delete` 채움형과 섞지 않는다). 제출 버튼 아이콘은 생성(`add`)에만 붙인다.
-
-**MaterialIcon 함정** — `iconMarkup` 맵에 없는 `name`은 `help_outline`(`?`)로 폴백한다. 신규 아이콘은 반드시 [`materialIconPaths.ts`](src/components/common/materialIconPaths.ts)에 path를 추가한다.
+**아이콘 (2026-11-29, Lucide)** — 아이콘은 [`lucide-react`](https://lucide.dev)의 선 아이콘이다. Material 채움 아이콘 116개를 문자열 이름(`<MaterialIcon name="..." />`)으로 그리던 것을 바꿨다: 이름을 틀려도 빌드가 통과하고 화면에 `?`가 나왔다(`help_outline` 폴백).
+- **컴포넌트를 직접 import한다** — `import { Server } from 'lucide-react'`, `<Server />`. 이름을 틀리면 타입 검사가 막고, 쓰는 아이콘만 번들에 들어간다. 문자열 이름으로 아이콘을 고르는 감싸개를 다시 만들지 않는다. 아이콘을 prop으로 받는 컴포넌트(`IconButton`·`EmptyState`·`OverflowMenu` 항목·`SegmentedControl` 선택지·`ConfirmDialog`)는 `LucideIcon` 타입(컴포넌트)을 받는다.
+- **기본값은 한 곳이다** — `main.tsx`의 `LucideProvider`가 16px, 선 1.75, `shrink-0`을 준다. 호출부에서 `strokeWidth`를 바꾸지 않는다. 선 1.5도 비교했지만 16px·1배율 화면에서 1px 선이 번져 흐린 색(`text-text-muted`) 아이콘이 다크 테마에서 잘 보이지 않았다.
+- **크기는 두 단계다** — **16px**(기본): 표, 버튼(`IconButton` 포함), 글자와 한 줄에 놓이는 자리, 메뉴·명령 팔레트 행. **20px**(`size={20}`): 사이드바·모바일 하단 내비·더보기의 내비게이션 아이콘, 채널 타일처럼 머리에 서는 아이콘, 화면 가운데의 스피너. 더 큰 것은 빈 상태(`EmptyState` 24px)와 로그인 로고(24px)뿐이다. `text-*`는 색에만 쓰고 글자 크기로 아이콘 크기를 정하지 않는다.
+- **정렬** — 아이콘은 감싸는 `span` 없는 `svg`라 flex 줄에서는 `items-center`로 가운데에 선다. `items-start` 줄(배너·안내 문구)에서는 `icon-lead`(2px)가 16px 아이콘을 20px 첫 줄 가운데에 맞춘다.
+- **색은 `currentColor`다** — 글자색 토큰(`text-text`·`text-text-muted`·`text-text-faint`·`text-*-text`)만 쓴다. 채움 토큰(`text-crit`·`text-attn`)을 아이콘에 쓰지 않는다(대비 4.5:1은 `*-text`가 맞춘다, §1.4).
+- **뜻이 같으면 아이콘도 같다** — 삭제 `Trash2`, 수정 `Pencil`, 닫기 `X`, 추가 `Plus`(제출 버튼에는 생성에만 붙인다), 알림 `Bell`, 채널 없음 `BellOff`, 오류 `CircleAlert`(동그라미 !), 경고 `TriangleAlert`(세모 !), 불러오지 못함 `RefreshCwOff`(동기화 화살표에 사선), 진행 중 `LoaderCircle`(회전), 서버 `Server`, 컨테이너 `Container`, 앱 `AppWindow`, 업타임 `Activity`, 로그 `ScrollText`, API 요청 `Globe`, 메트릭 `ChartLine`, 인프라 `Cpu`, 트레이스 `ChartGantt`.
+- **장식 아이콘은 두지 않는다** — 제목·숫자 옆에서 글자가 이미 말하는 것을 반복하는 아이콘(개요 요약 띠의 칸 제목, 패널·절 제목, 모바일 알림 탭)은 뺐다. 내비게이션과 조작, 상태를 말하는 아이콘만 남긴다. 아이콘만 있는 버튼은 `IconButton`의 `label`(접근 이름 + 툴팁)이 필수다(§8).
+- **브랜드 로고는 직접 그린다** — Lucide에는 브랜드 로고가 없어 Telegram·Discord·Slack은 [`ChannelIcons.tsx`](src/components/icons/ChannelIcons.tsx)의 채움 글리프다. 크기 단계는 Lucide와 같고(기본 16px), 24px 채널 아바타 안에서만 13px다(16px이면 겹친 아바타끼리 닿는다). 알림 미리보기(`ChannelPreview`)는 각 앱의 화면을 흉내 내는 자리라 그 앱의 크기를 따른다.
 
 **(2026-11-21 `SummaryCard` 삭제로 기록만 남는다.) KPI 카드(`SummaryCard`)는 2행이었다** — 라벨(좌)과 숫자(우)가 베이스라인을 맞춘 한 행, 그 아래 설명 한 행. 이전에는 라벨/숫자/설명이 3행으로 쌓이고 아이콘만 우측 상단에 혼자 떠 있어서, 카드 폭 ~300px 중 오른쪽 절반이 비고 내용은 좌측에 쏠렸다. 숫자를 오른쪽 끝으로 보내 그 여백을 쓴다. 숫자는 `tabular-nums`(Spoqa는 숫자가 원래 고정폭)라 카드마다 우측 정렬 위치가 같다.
 
@@ -639,7 +645,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 
 **대상 목록의 카드 헤더** — 카드 보기의 대상 카드(업타임 모니터 `UptimeTargetCard`, 로그 앱 `LogServiceOverview`)는 `ResourceCardHeader`를 쓴다(2026-11-22 기준 목록 — Docker 환경 목록 `ServiceGridPage`·`PendingServiceCard`와 상세 `ProjectDetailPage`는 Docker 호스트가 서버가 되면서, 그룹 목록·상세는 그룹이 없어지면서(2026-11-24) 없어졌다). 출처는 이름 옆, 상태 또는 대상별 작업은 우측이다.
 
-**대상 카드에 종류 아이콘을 달지 않는다** (2026-09-20). 한 목록의 카드가 전부 같은 아이콘을 달고 있어서(업타임=`monitor_heart`, API=`api`, 로그=`article`, …) 카드끼리 구분되는 정보가 **0**이었다. 대상의 종류는 페이지 제목과 사이드바의 활성 항목(서버 화면에서는 탭)이 이미 말한다. 직접 연결/Docker 연결 여부로 아이콘을 달리하는 것도 마찬가지다 — 그건 출처 라벨이 말한다.
+**대상 카드에 종류 아이콘을 달지 않는다** (2026-09-20). 한 목록의 카드가 전부 같은 아이콘을 달고 있어서(당시 Material 이름으로 업타임=`monitor_heart`, API=`api`, 로그=`article`, …) 카드끼리 구분되는 정보가 **0**이었다. 대상의 종류는 페이지 제목과 사이드바의 활성 항목(서버 화면에서는 탭)이 이미 말한다. 직접 연결/Docker 연결 여부로 아이콘을 달리하는 것도 마찬가지다 — 그건 출처 라벨이 말한다.
 
 아이콘이 의미를 지니는 자리는 남는다: 사이드바 내비, 알림 채널의 브랜드 아이콘, 상태 아이콘, `EmptyState`의 안내 아이콘. 이들은 **선택지마다 아이콘이 다르거나 하나뿐이라** 반복 장식이 아니다.
 
@@ -801,7 +807,7 @@ const { rows, gaps } = splitGaps(data);              // 행마다 t(epoch ms)
 
 ### 4.4 기타
 
-`components/error/`(ErrorBoundary·ErrorFallback) · `components/feedback/NetworkStatusBanner` · `components/skeleton/Skeleton` · `components/icons/`(ChannelIcons·SidebarIcons)
+`components/error/`(ErrorBoundary·ErrorFallback) · `components/feedback/NetworkStatusBanner` · `components/skeleton/Skeleton` · `components/icons/`(ChannelIcons — 브랜드 로고)
 
 ### 4.5 표 (2026-10-09)
 
@@ -831,7 +837,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 **서버 목록** (2026-11-18, G안 2026-11-29, `ServersPage`·`ServerTable`) — 서버를 나란히 비교하는 그리드다.
 - **Docker 호스트도 서버다** (ADR 0012): `useServers({ includeDocker: true })`라 Docker Collector로 연결한 호스트가 같은 행으로 있다. 검색은 컨테이너 이름도 찾는다. Docker 서버가 있으면 `연결 방식으로 거르기`(`모든 연결 방식`·`Docker Collector`·`직접 연결`, `?connection=`)가 검색 옆에 선다. 옛 `?connect=docker`는 서버 추가의 `Docker Collector 설치`로 간다.
 - **열**(G안): `서버 | 상태 | CPU | 메모리 | 디스크 | 업타임 · 24시간 | 에러 로그 | 수집`. 이름 칸은 상태 모양(`StatusShape`) + 이름 + 아래 줄의 연결 방식(`Docker Collector · 컨테이너 3개`, `직접 연결 · 업타임 모니터 2개`, `Docker Collector 설치 대기`, `연결한 대상 없음`). 상태 칸은 상태 단어(장애 빨강, 확인 필요 노랑, 정상 `text-muted`, 대기 `text-faint`)와 아래 흐린 한 줄의 원인이다(전체는 툴팁). CPU·메모리·디스크는 수치 + 얇은 막대(84px, 4px, 트랙 `border-strong`, 채움 70% 미만 `ok`, 70% 이상 `attn`, 85% 이상 `crit`). 업타임은 서버 모니터들의 24시간 체크 띠(§4.8) + 가장 낮은 가용률. 수집은 연결된 기능(`컨테이너, 업타임, 인프라, 로그 …`), 넓은 화면(`@6xl`)에서만 보인다.
-- **값이 없는 까닭은 셋이고 모양이 다르다**: 그 수치를 내는 기능에 연결한 대상이 없으면 점선 상자 `연결 전`(G안), 연결했지만 값이 아직 없으면 `-`(`데이터 없음`), 불러오지 못했으면 `sync_problem` 아이콘(`불러오지 못함`). 까닭은 툴팁과 `sr-only` 글자가 말하고, 칸마다 Tab 지점을 늘리지 않는다.
+- **값이 없는 까닭은 셋이고 모양이 다르다**: 그 수치를 내는 기능에 연결한 대상이 없으면 점선 상자 `연결 전`(G안), 연결했지만 값이 아직 없으면 `-`(`데이터 없음`), 불러오지 못했으면 `RefreshCwOff` 아이콘(`불러오지 못함`). 까닭은 툴팁과 `sr-only` 글자가 말하고, 칸마다 Tab 지점을 늘리지 않는다.
 - **행을 채우지 않는다**(G안, 2026-11-20의 장애 행 채움을 대체): 상태는 행 앞의 모양과 상태 단어가 말한다. 모든 목록(`ResourceTable`)이 같다: 흐린 12px 열 이름, 행마다 위 헤어라인, 표 맨 아래 선 하나.
 - **수치의 색**: 70% 이상은 `attn-text` 글자이고, 화면 낭독기에는 `, 주의 기준 초과`를 붙인다(색만으로 전달하지 않는다).
 - **정렬**: 상태가 나쁜 순서(장애, 확인 필요, 대기, 정상), 같은 상태 안에서는 이름순.
@@ -1204,7 +1210,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 - **강제 색상 모드(Windows 고대비)** — 브라우저가 배경색을 지워 상태 점·게이지·체크 띠가 사라진다. `index.css`가 `bg-status-*-fill`을 쓰는 요소에만 `forced-color-adjust: none`을 걸어 색을 남긴다. 라벨 없는 점(§5.2)은 그 색이 유일한 시각 정보다. 새 상태 채움이 이 이름을 벗어나면 고대비 모드에서 사라진다
 - **문장 안의 링크는 밑줄을 긋는다** — `action`과 본문 글자의 대비는 라이트 1.91, 다크 1.27로 3:1에 못 미친다. 색만으로는 링크와 주변 글자를 구분하지 못한다(WCAG 1.4.1). 표 셀 제목, 내비, 아이콘이 붙은 독립 링크처럼 자리가 링크임을 말하는 곳은 예외다. 2026-11-13 기준 문장 안 링크(`DockerEnvironmentHint` — 2026-11-15 삭제, 연결 다이얼로그의 안내문 등)는 이미 `underline underline-offset-2`를 쓰고 있었고, 이 규칙은 그 관례를 명문화한 것이다
 - **Skip link** `MainLayout`의 `#main-content` 스킵 링크
-- **아이콘 전용 버튼**은 `aria-label` 필수 — `MaterialIcon`이 `aria-hidden="true"`라 아이콘만으로는 스크린리더에 아무것도 읽히지 않는다. 공통 툴팁은 이름을 대체하지 않는다. `IconButton`은 `label`로 접근 가능한 이름과 힌트를 함께 제공한다. `<span className="sr-only">`로 라벨을 넣는 것도 동등하게 유효하다
+- **아이콘 전용 버튼**은 `aria-label` 필수 — Lucide 아이콘은 `aria-hidden="true"`라 아이콘만으로는 스크린리더에 아무것도 읽히지 않는다. 공통 툴팁은 이름을 대체하지 않는다. `IconButton`은 `label`로 접근 가능한 이름과 힌트를 함께 제공한다. `<span className="sr-only">`로 라벨을 넣는 것도 동등하게 유효하다
 - **색만으로 정보를 전달하지 않는다** (WCAG 1.4.1) — 상태 점은 §5.2, 4개 초과 차트 시리즈는 §1.6 참조
 - **클릭되는 것은 키보드로도 되어야 한다** — `<div onClick>`은 탭으로 도달할 수 없다. 네이티브 `<button>`/`<a>`로 바꿀 수 없는 자리(카드 안에 버튼이 중첩)는 [`activatable()`](src/utils/a11y.ts). **`<tr>`·`<th>`에는 쓰지 말 것** — `role="button"`이 테이블 시맨틱을 덮어써 행·열 관계를 잃는다. 정렬 헤더는 `<th>` 안에 `<button>` + `aria-sort`, 선택 가능한 행은 `tabIndex` + 키핸들러만.
 - **폼 컨트롤에는 접근 가능한 이름을 준다** — 라벨이 붙는 자리는 `<label htmlFor>`, 툴바 필터 셀렉트처럼 시각 라벨이 없는 자리는 `aria-label`. `Field`는 `htmlFor`를 줄 때만 `<label>`로 렌더한다(§6) — 자식이 버튼 그리드면 `<label>`이 첫 버튼을 눌러버리므로 `<span>` 캡션 + 그룹에 `role="group"`이 맞다.

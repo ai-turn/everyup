@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ButtonLink, EmptyState, MaterialIcon } from '../../components/common';
+import { ButtonLink, EmptyState } from '../../components/common';
 import { legacyAppPath, monitorPath, serverPath, SERVERS_PATH, type ServerCapability } from '../../features/servers/serverPaths';
 import { api } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
+import { CircleAlert, LoaderCircle, SearchX } from 'lucide-react';
 
 // 찾지 못한 대상의 종류. 옛 주소가 무엇을 가리켰는지 말한다.
 const MISSING_TITLE: Record<ServerCapability, string> = {
@@ -62,7 +63,7 @@ export function LegacyTargetRedirect({ kind }: { kind: ServerCapability }) {
   if (result === 'missing') {
     return (
       // 알림 링크로 왔다면 대상은 없어도 장애는 개요에 있을 수 있다.
-      <EmptyState icon="search_off" title={MISSING_TITLE[kind]} description="삭제되었거나 주소가 잘못되었습니다. 서버 목록에서 찾아보세요." headingLevel="h1">
+      <EmptyState icon={SearchX} title={MISSING_TITLE[kind]} description="삭제되었거나 주소가 잘못되었습니다. 서버 목록에서 찾아보세요." headingLevel="h1">
         <div className="flex flex-wrap justify-center gap-2">
           <ButtonLink to={SERVERS_PATH}>서버 목록</ButtonLink>
           <ButtonLink variant="secondary" to="/#attention">개요에서 현재 장애 보기</ButtonLink>
@@ -72,13 +73,13 @@ export function LegacyTargetRedirect({ kind }: { kind: ServerCapability }) {
   }
   if (result) {
     return (
-      <EmptyState icon="error_outline" title="대상을 불러오지 못했습니다" description={result.error} headingLevel="h1"
+      <EmptyState icon={CircleAlert} title="대상을 불러오지 못했습니다" description={result.error} headingLevel="h1"
         action={{ label: '다시 시도', onClick: () => { setResult(null); setAttempt((value) => value + 1); } }} />
     );
   }
   return (
     <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted">
-      <MaterialIcon size={24} name="sync" className="animate-spin" />이동하는 중…
+      <LoaderCircle size={20} className="animate-spin" />이동하는 중…
     </div>
   );
 }
@@ -162,7 +163,7 @@ export function LegacyGroupRedirect() {
 
   return (
     <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted">
-      <MaterialIcon size={24} name="sync" className="animate-spin" />이동하는 중…
+      <LoaderCircle size={20} className="animate-spin" />이동하는 중…
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { api } from '../../services/api';
 import { readLatest, TargetGoneError } from '../../utils/readLatest';
+import { ArrowRight } from 'lucide-react';
 
 const MISSING = {
   failed: '모니터 정보를 불러오지 못했습니다', failedDescription: '모니터 목록을 불러오지 못해 이 모니터를 확인할 수 없습니다.',
@@ -118,7 +119,7 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
       <UptimeMonitorDetail monitorId={monitorId} crumbs={[{ label: row.server.name, to: serverPath(serverId) }]} back={back}
         refresh={refresh} range={range} onRangeChange={setRange} notice={banner} onDeleted={deleted} onChanged={onChanged}
         refreshToken={refreshToken} autoRefresh={autoRefresh}
-        menuItems={[{ label: '다른 서버로 옮기기', icon: 'arrow_forward', onSelect: () => startMove(monitorId) }]} />
+        menuItems={[{ label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(monitorId) }]} />
       {moving && <MoveTargetDialog kind="monitor" targetName={moving.name} currentServerId={serverId} onClose={closeMove} onMove={move} />}
     </div>
   );

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
 import { FormStep, Field } from './FormLayout';
-import { Button, MaterialIcon, Input, Select } from '../../../components/common';
+import { Button, Input, Select } from '../../../components/common';
 import { FIELD_SHELL } from '../../../components/common/Input';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { getChannelName, getChannelStyle } from '../utils/channelMeta';
@@ -24,6 +24,7 @@ import {
     type TelemetrySignal,
 } from '../../../services/api';
 import { containerLabel, directTargetLabel } from '../ruleDisplay';
+import { Activity, ChartLine, Cpu, Globe, Lock, ScrollText, SlidersHorizontal } from 'lucide-react';
 
 const ruleSchema = z.object({
     name: z.string().trim().min(1, '규칙 이름을 입력하세요'),
@@ -198,7 +199,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                             ) : channels.map(ch => (
                                 <button key={ch.id} type="button" onClick={() => handleToggleChannel(ch.id)} aria-pressed={selectedChannels.includes(ch.id)}
                                     className={`w-full flex items-center gap-3 px-3 py-2.5 border-2 rounded-xl transition-colors ${selectedChannels.includes(ch.id) ? 'border-accent bg-accent/5 text-text' : 'border-border text-text-muted'}`}>
-                                    <ChannelIcon type={ch.type} size={20} className={getChannelStyle(ch.type).text} />
+                                    <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
                                     <span className="type-control flex-1 text-left">{ch.name}</span>
                                 </button>
                             ))}
@@ -214,7 +215,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                     <div className="sticky top-0 space-y-heading">
                         <div>
                             <div className="flex items-center gap-3 mb-4">
-                                <MaterialIcon size={20} name="lock" className="text-text-faint" />
+                                <Lock className="text-text-faint" />
                                 <div>
                                     <p className="type-label text-text">
                                         시스템 규칙
@@ -519,11 +520,11 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                         <Field label="카테고리">
                             <div role="group" aria-label="카테고리" className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
                                 {([
-                                    { value: 'endpoint' as const, label: '업타임', icon: 'monitor_heart' },
-                                    { value: 'request'  as const, label: 'API 요청', icon: 'speed' },
-                                    { value: 'log'      as const, label: '로그',        icon: 'article' },
-                                    { value: 'metric'   as const, label: '메트릭', icon: 'monitoring' },
-                                    { value: 'resource' as const, label: '인프라', icon: 'memory' },
+                                    { value: 'endpoint' as const, label: '업타임', icon: Activity },
+                                    { value: 'request'  as const, label: 'API 요청', icon: Globe },
+                                    { value: 'log'      as const, label: '로그',        icon: ScrollText },
+                                    { value: 'metric'   as const, label: '메트릭', icon: ChartLine },
+                                    { value: 'resource' as const, label: '인프라', icon: Cpu },
                                 ]).map(cat => (
                                     <button
                                         key={cat.value}
@@ -536,7 +537,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                                                 : 'border-border text-text-muted hover:border-border'
                                         }`}
                                     >
-                                        <MaterialIcon size={20} name={cat.icon} />
+                                        <cat.icon />
                                         <span className="type-control whitespace-nowrap">{cat.label}</span>
                                     </button>
                                 ))}
@@ -719,7 +720,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                         ) : (
                             <div>
                                 <Button type="button" variant="ghost" size="sm" className="min-h-11 sm:min-h-0" onClick={() => applyRecommended(watchedMetric)}>
-                                    <MaterialIcon name="tune" />
+                                    <SlidersHorizontal />
                                     권장값 채우기
                                 </Button>
                             </div>
@@ -785,7 +786,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                                                 : 'border-border text-text-muted hover:border-border'
                                         }`}
                                     >
-                                        <ChannelIcon type={ch.type} size={20} className={getChannelStyle(ch.type).text} />
+                                        <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
                                         <span className="type-control flex-1 text-left">{ch.name}</span>
                                         <span className="type-control text-text-faint">{getChannelName(ch.type)}</span>
                                     </button>
@@ -865,7 +866,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                                             <p className="type-body text-text-muted">등록된 알림 채널이 없습니다</p>
                                         ) : previewChannels.slice(0, 5).map(ch => (
                                             <div key={ch.id} className="flex items-center gap-2 px-3 py-1.5 bg-surface-hover/50 rounded-lg">
-                                                <ChannelIcon type={ch.type} size={14} className={getChannelStyle(ch.type).text} />
+                                                <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
                                                 <span className="type-label text-text flex-1 truncate">{ch.name}</span>
                                                 <span className="type-caption text-text-faint">{getChannelName(ch.type)}</span>
                                             </div>

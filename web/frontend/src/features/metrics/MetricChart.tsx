@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
-import { Button, MaterialIcon, StatusLight } from '../../components/common';
+import { Button, StatusLight } from '../../components/common';
 import { Tooltip as HintTooltip } from '../../components/common/Tooltip';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary, ChartTooltip,
@@ -15,6 +15,7 @@ import { useMetricRead, type MetricSource } from './useMetricRead';
 import { metricFlags, metricIdentity, metricTitle } from './metricPresentation';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { formatDateTime } from '../../utils/incidentFormat';
+import { ChartGantt, Pin } from 'lucide-react';
 export type { MetricSource } from './useMetricRead';
 
 const NO_POINTS: OtelMetricPoint[] = [];
@@ -109,7 +110,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         // 격자를 훑을 때 어느 패널이 확인 필요인지 보이게 상태를 제목 줄에 둔다(단독 보기는 아래 줄).
         right={<div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
           {!expanded && flags.map(flag => <StatusLight key={flag.label} {...flag} />)}
-          <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} disabled={pinDisabled} onClick={onPin}><MaterialIcon name="push_pin" /></Button>
+          <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} disabled={pinDisabled} onClick={onPin}><Pin /></Button>
         </div>}
       >
         {/* 카드 본문: 차트 위아래의 줄은 8px(label), 맨 아래 수집 정보는 24px(group)이다. 간격은 이 두 묶음이 갖는다. */}
@@ -170,7 +171,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
                     onClick={() => setActiveTraceId(exemplar.traceId)}
                     title={`${exemplar.traceId} 트레이스 열기`}
                   >
-                    <MaterialIcon name="timeline" />
+                    <ChartGantt />
                     {formatValue(exemplar.value * factor)}{unit}
                   </Button>
                 ))}

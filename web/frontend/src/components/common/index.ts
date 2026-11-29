@@ -15,7 +15,6 @@ export { Section } from './Section';
 export { List, ListGroup, ListMore, ListRow, SUBGROUP_LABEL } from './ListRow';
 export { OptionText } from './OptionText';
 export { Stat } from './Stat';
-export { MaterialIcon } from './MaterialIcon';
 export { CopyButton, COPY_ACTION_PRIMARY, COPY_ACTION_SUBTLE } from './CopyButton';
 export { StatusLight, type StatusTone } from './StatusLight';
 export { StatusBadge } from './StatusBadge';

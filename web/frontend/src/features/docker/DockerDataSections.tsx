@@ -8,6 +8,7 @@ import { InfraGauges } from '../infra/components/InfraGauges';
 import { LogServiceOverview } from '../logs/components/LogServiceOverview';
 import { logScopeKey, withLogSummaries } from '../logs/logServiceRows';
 import { containerPath } from './dockerPaths';
+import { ChartLine, LoaderCircle } from 'lucide-react';
 
 // 서버 탭 안에서 Docker Collector가 수집한 데이터를 그리는 구역들(ADR 0012). 옛 Docker 환경 화면의 인프라·로그·API 요청 탭과 같다.
 
@@ -37,7 +38,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
     data.summaries,
     data.patterns,
   ), [data, containers, agentId, serverId]);
-  if (!overview) return <EmptyState icon="sync" title="로그 요약을 불러오는 중입니다" headingLevel="h2" />;
+  if (!overview) return <EmptyState icon={LoaderCircle} title="로그 요약을 불러오는 중입니다" headingLevel="h2" />;
   return <LogServiceOverview rows={overview.rows} patterns={overview.patterns} span={overview.span} view={view} returnTo={returnTo}
     title="컨테이너 로그" noun="컨테이너" viewToggle={<ListViewToggle view={view} onChange={setView} />} />;
 }
@@ -45,5 +46,5 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
 /** 모든 컨테이너의 요청을 합친 추이(eBPF Observer). */
 export function DockerRequestsSection({ agentId, refreshKey }: { agentId: string; refreshKey: number }) {
   return <AgentServiceRequestTrends agentId={agentId} refreshKey={refreshKey}
-    empty={<EmptyState icon="show_chart" title="최근 요청이 없습니다" description="컨테이너가 요청을 받으면 여기에 추이가 나타납니다." headingLevel="h2" />} />;
+    empty={<EmptyState icon={ChartLine} title="최근 요청이 없습니다" description="컨테이너가 요청을 받으면 여기에 추이가 나타납니다." headingLevel="h2" />} />;
 }

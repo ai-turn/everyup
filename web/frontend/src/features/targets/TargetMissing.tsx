@@ -1,6 +1,7 @@
 import { ButtonLink, EmptyState } from '../../components/common';
 import { SERVERS_PATH, serverPath } from '../servers/serverPaths';
 import type { ServerRow } from '../servers/serverStatus';
+import { RefreshCwOff, SearchX } from 'lucide-react';
 
 /** 대상마다 조사가 달라(앱이/모니터가) 문구를 통째로 받는다. */
 export interface TargetMissingCopy {
@@ -29,17 +30,17 @@ export function TargetMissing({ row, loading, error, unverified, onRetry, copy }
     );
   }
   if (unverified || (!row && error)) {
-    return <EmptyState icon="sync_problem" title={copy.failed} description={error ?? copy.failedDescription} action={{ label: '다시 시도', onClick: onRetry }} headingLevel="h1" />;
+    return <EmptyState icon={RefreshCwOff} title={copy.failed} description={error ?? copy.failedDescription} action={{ label: '다시 시도', onClick: onRetry }} headingLevel="h1" />;
   }
   if (!row) {
     return (
-      <EmptyState icon="search_off" title="서버를 찾을 수 없습니다" description="삭제되었거나 주소가 잘못되었습니다." headingLevel="h1">
+      <EmptyState icon={SearchX} title="서버를 찾을 수 없습니다" description="삭제되었거나 주소가 잘못되었습니다." headingLevel="h1">
         <ButtonLink to={SERVERS_PATH}>서버 목록</ButtonLink>
       </EmptyState>
     );
   }
   return (
-    <EmptyState icon="search_off" title={copy.notHere} description={copy.gone} headingLevel="h1">
+    <EmptyState icon={SearchX} title={copy.notHere} description={copy.gone} headingLevel="h1">
       <ButtonLink to={serverPath(row.server.id)}>{`${row.server.name} 서버로`}</ButtonLink>
     </EmptyState>
   );

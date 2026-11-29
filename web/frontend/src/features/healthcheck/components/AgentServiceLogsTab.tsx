@@ -4,7 +4,7 @@ import {
   ResponsiveContainer, BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, LoadErrorBanner, MaterialIcon, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
+import { Button, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, fillBuckets, formatTimeTick, gridProps,
   niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
@@ -14,6 +14,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import { formatDateTime } from '../../../utils/incidentFormat';
+import { ChartGantt, ChevronDown, ChevronUp, CircleAlert, ScrollText, X } from 'lucide-react';
 
 interface BaseProps {
   refreshKey: number;
@@ -219,7 +220,7 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
             // 펼침 버튼처럼 행 높이를 키우지 않는다 — 트레이스가 있는 행만 높아져 목록이 들쭉날쭉했다.
             className="-my-1.5"
           >
-            <MaterialIcon name="timeline" />
+            <ChartGantt />
             트레이스
           </Button>
         )}
@@ -231,7 +232,7 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
             onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }}
             className="-my-1.5 -mr-1.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-faint hover:bg-surface-hover max-sm:h-11 max-sm:w-11"
           >
-            <MaterialIcon size={20} name={expanded ? 'expand_less' : 'expand_more'} />
+            {expanded ? <ChevronUp /> : <ChevronDown />}
           </button>
         )}
       </div>
@@ -443,7 +444,7 @@ function ServiceLogsPanel(props: Props) {
             className="font-mono"
           >
             <span>{attrFilter.key}={attrFilter.value}</span>
-            <MaterialIcon size={20} name="close" />
+            <X />
           </Button>
         )}
 
@@ -451,7 +452,7 @@ function ServiceLogsPanel(props: Props) {
         {pattern && (
           <Button variant="ghost" size="sm" onClick={() => clearParam('pattern')} title="패턴 필터 해제">
             <span>같은 패턴만</span>
-            <MaterialIcon size={20} name="close" />
+            <X />
           </Button>
         )}
 
@@ -459,7 +460,7 @@ function ServiceLogsPanel(props: Props) {
         {traceId && (
           <Button variant="ghost" size="sm" onClick={() => clearParam('traceId')} title="트레이스 필터 해제">
             <span>트레이스 <span className="font-mono">{traceId.slice(0, 8)}</span>의 로그만</span>
-            <MaterialIcon size={20} name="close" />
+            <X />
           </Button>
         )}
 
@@ -472,7 +473,7 @@ function ServiceLogsPanel(props: Props) {
             title="구간 필터 해제"
           >
             <span className="tabular-nums">{formatTimeTick(activeBucket)} ~ {formatTimeTick(activeBucket + bucketMs)}</span>
-            <MaterialIcon size={20} name="close" />
+            <X />
           </Button>
         )}
 
@@ -521,7 +522,7 @@ function ServiceLogsPanel(props: Props) {
         </div>
       ) : logs.length === 0 && loadError ? (
         <div role="alert" className="py-16 text-center">
-          <MaterialIcon size={36} name="error" className="text-crit-text mb-2" />
+          <CircleAlert size={24} className="text-crit-text mb-2" />
           <p className="type-label text-text">로그를 불러오지 못했습니다</p>
           <div className="space-y-heading">
             <p className="mt-1 type-body text-text-muted">{loadError.message}</p>
@@ -530,7 +531,7 @@ function ServiceLogsPanel(props: Props) {
         </div>
       ) : logs.length === 0 ? (
         <div className="py-16 text-center">
-          <MaterialIcon size={36} name="article" className="text-text-faint mb-2" />
+          <ScrollText size={24} className="text-text-faint mb-2" />
           <div className="space-y-heading">
             <p className="type-body text-text-muted">
               {hasConditions ? '조건에 맞는 로그가 없습니다' : '이 기간에 수집된 로그가 없습니다'}

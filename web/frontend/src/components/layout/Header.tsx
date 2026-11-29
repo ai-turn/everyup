@@ -1,8 +1,8 @@
 import { Link, useLocation } from 'react-router-dom';
 import logo from '../../assets/logo.webp';
 import { useIsMobile } from '../../hooks/useMediaQuery';
-import { MaterialIcon } from '../common';
 import { OPEN_PALETTE_EVENT } from './CommandPalette';
+import { Bell, Search, Settings } from 'lucide-react';
 
 export function Header() {
     const isMobile = useIsMobile();
@@ -39,17 +39,17 @@ export function Header() {
                     aria-label="검색"
                     className="flex h-11 w-11 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
                 >
-                    <MaterialIcon size={20} name="search" />
+                    <Search />
                 </button>
                 {/* Icon buttons */}
                 <div className="flex items-center gap-1">
                     {!isMobile && (
                         <>
                             <Link to="/alerts" aria-label="알림" className={iconLinkCls(isAlertsActive)}>
-                                <MaterialIcon size={20} name="notifications" />
+                                <Bell />
                             </Link>
                             <Link to="/settings" aria-label="환경 설정" className={iconLinkCls(isSettingsActive)}>
-                                <MaterialIcon size={20} name="settings" />
+                                <Settings />
                             </Link>
                         </>
                     )}

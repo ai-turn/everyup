@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
 import { FormStep, Field } from './FormLayout';
-import { Button, MaterialIcon, Input } from '../../../components/common';
+import { Button, Input } from '../../../components/common';
 import { IconTelegram, IconDiscord, IconSlack } from '../../../components/icons/ChannelIcons';
 import {
     api,
@@ -17,6 +17,7 @@ import {
 } from '../../../services/api';
 import { SetupGuide } from './SetupGuide';
 import { TelegramPreview, DiscordPreview, SlackPreview } from './ChannelPreview';
+import { CircleAlert, CircleCheck, Send } from 'lucide-react';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -250,7 +251,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
                                             }`}
                                         >
                                             <input {...register('type')} type="radio" value={type} className="sr-only" />
-                                            <m.Icon size={26} className={active ? m.color : 'text-text-faint'} />
+                                            <m.Icon size={20} className={active ? m.color : 'text-text-faint'} />
                                             {/* 선택지 카드의 제목 → 설명 4px(DESIGN.md §6) */}
                                             <span className="flex flex-col items-center">
                                                 <span className={`type-control ${active ? 'text-text' : 'text-text-muted'}`}>{m.label}</span>
@@ -396,7 +397,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
                         {/* Test send card */}
                         <div>
                             <div className="flex items-center gap-3 mb-4">
-                                <MaterialIcon size={20} name="send" className="text-text-faint" />
+                                <Send className="text-text-faint" />
                                 <div>
                                     <p className="type-label text-text">테스트 전송</p>
                                     <p className="mt-1 type-body text-text-muted">실제 채널로 테스트 메시지 발송</p>
@@ -414,13 +415,13 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
                                     loading={testState === 'loading'}
                                     className="w-full"
                                 >
-                                    <MaterialIcon name="send" />
+                                    <Send />
                                     테스트 전송
                                 </Button>
 
                                 {testState === 'success' && (
                                     <div className="flex items-start gap-2 px-3 py-2.5 bg-surface-hover rounded-md">
-                                        <MaterialIcon size={20} name="check_circle" className="text-ok-text icon-lead shrink-0" />
+                                        <CircleCheck className="text-ok-text icon-lead shrink-0" />
                                         <div>
                                             <p className="type-body text-text">발송 성공</p>
                                             <p className="mt-1 type-body text-text-muted">{`${testTime}에 전송되었습니다`}</p>
@@ -430,7 +431,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
 
                                 {testState === 'error' && (
                                     <div className="flex items-start gap-2 px-3 py-2.5 bg-surface-hover rounded-md">
-                                        <MaterialIcon size={20} name="error" className="text-crit-text icon-lead shrink-0" />
+                                        <CircleAlert className="text-crit-text icon-lead shrink-0" />
                                         <div>
                                             <p className="type-body text-text">발송 실패</p>
                                             <p className="mt-1 type-body text-text-muted">{testError}</p>

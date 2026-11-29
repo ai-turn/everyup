@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Button, LoadErrorBanner, MaterialIcon, ResourceTable, StatusLight, Tooltip, type StatusTone } from '../../../components/common';
+import { Button, LoadErrorBanner, ResourceTable, StatusLight, Tooltip, type StatusTone } from '../../../components/common';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTelemetrySetupDialog';
 import { connectAction, connectDone, connectName } from '../../connections/connectCopy';
@@ -10,6 +10,7 @@ import { appPath } from '../serverPaths';
 import { useConnectRequested } from '../useConnectRequested';
 import { appPanelStatus, capabilityTargets, dockerCollects, type ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
+import { Plus } from 'lucide-react';
 
 const COPY = {
   api: {
@@ -75,7 +76,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     if (apps.length === 0) {
       return (
         <ConnectPrompt title={copy.connectTitle} description={copy.connectDescription}>
-          <Button onClick={openSetup}><MaterialIcon name="add" />{label}</Button>
+          <Button onClick={openSetup}><Plus />{label}</Button>
         </ConnectPrompt>
       );
     }
@@ -98,7 +99,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     <>
       {content()}
       {!unknown && (apps.length > 0 || docker) && (
-        <TabAction slot={actionSlot}><Button variant="secondary" onClick={openSetup}><MaterialIcon name="add" />{label}</Button></TabAction>
+        <TabAction slot={actionSlot}><Button variant="secondary" onClick={openSetup}><Plus />{label}</Button></TabAction>
       )}
       {adding && <DirectTelemetrySetupDialog signal={copy.signal} serverName={row.server.name} description="앱의 OpenTelemetry 데이터를 EveryUp에 연결합니다."
         serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }} onCreated={(service) => void finishCreate(service.id)} />}

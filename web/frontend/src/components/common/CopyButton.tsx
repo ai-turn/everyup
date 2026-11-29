@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MaterialIcon } from './MaterialIcon';
+import { Check, Copy } from 'lucide-react';
 import { Tooltip } from './Tooltip';
 
 // Copy actions are buttons that the Button component does not cover (§4.1), so
@@ -54,10 +54,7 @@ export function CopyButton({
       className={className}
       aria-label={title}
     >
-      <MaterialIcon
-        name={copied ? 'check' : 'content_copy'}
-        className={copied ? 'text-ok-text' : ''}
-      />
+      {copied ? <Check className="text-ok-text" /> : <Copy />}
       {children}
     </button></Tooltip>
   );

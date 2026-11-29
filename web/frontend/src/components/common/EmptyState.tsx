@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { MaterialIcon } from './MaterialIcon';
+import type { LucideIcon } from 'lucide-react';
 import { Button, ButtonLink } from './Button';
 
 interface EmptyStateProps {
-  icon: string;
+  icon: LucideIcon;
   title: string;
   description?: string;
   /** `to`면 링크(ButtonLink) — 다른 화면으로 가는 액션은 `<a href>`여야 한다. */
@@ -14,11 +14,11 @@ interface EmptyStateProps {
   headingLevel?: 'h1' | 'h2' | 'h3';
 }
 
-export function EmptyState({ icon, title, description, action, children, headingLevel: Heading = 'h3' }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, action, children, headingLevel: Heading = 'h3' }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4">
       <div className="w-20 h-20 rounded-full bg-surface-hover flex items-center justify-center mb-6">
-        <MaterialIcon size={36} name={icon} className="text-text-faint" />
+        <Icon size={24} className="text-text-faint" />
       </div>
       <Heading className="type-section-title text-text mb-2 text-center">
         {title}

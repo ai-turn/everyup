@@ -4,6 +4,22 @@
 
 ---
 
+## [2026-11-29] 아이콘을 Lucide로 교체
+
+웹 화면의 아이콘을 Material 채움 아이콘에서 [Lucide](https://lucide.dev) 선 아이콘(`lucide-react`)으로 바꿨다. G안 디자인의 후속 작업이다.
+
+### 주요 변경
+- `MaterialIcon`(문자열 이름 → `materialIconPaths.ts`의 SVG 116개를 `dangerouslySetInnerHTML`로 주입)을 삭제했다. 이름을 틀리면 빌드는 통과하고 화면에 `?`가 나왔다. 이제 아이콘은 컴포넌트를 직접 import하므로 타입 검사가 막고, 쓰는 아이콘만 번들에 들어간다.
+- 기본값은 `main.tsx`의 `LucideProvider` 한 곳이다: 16px, 선 1.75. 크기는 16px(표·버튼·글자 옆)과 20px(내비게이션·머리) 두 단계이고, 빈 상태만 24px다.
+- 제목·숫자 옆의 장식 아이콘(개요 요약 띠, 트레이스 패널 절 제목, 폼 패널 제목, 모바일 알림 탭, Docker 설치 안내 카드, 404)을 뺐다.
+- 로그인 로고를 `IconHealthCheck`(옛 `헬스체크` 이름)에서 Lucide `Activity`로 바꾸고 `SidebarIcons.tsx`를 지웠다. 쓰이지 않던 `src/assets/react.svg`도 지웠다.
+- 아이콘에 채움 토큰(`text-attn`·`text-crit`)을 쓰던 네 곳을 글자색 토큰(`*-text`)으로 고쳤다.
+- 번들(일반 빌드 JS 합계): 1,445 KB → 1,435 KB, gzip 446 KB → 444 KB. 진입 청크 399 KB → 377 KB.
+
+규칙은 `web/frontend/DESIGN.md` §4.1 "아이콘"에 있다.
+
+---
+
 ## [2026-11-29] UI 폰트를 Pretendard Variable로 교체 (G안 후속)
 
 앱과 docs의 본문 폰트를 Geist Variable(라틴·숫자) + Spoqa Han Sans Neo(한글)에서 **Pretendard Variable 한 벌**로 바꿨다.

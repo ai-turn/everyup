@@ -6,6 +6,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { readLatest, TargetGoneError } from '../../utils/readLatest';
 import { RotatedTelemetryKeyDialog } from './components/RotatedTelemetryKeyDialog';
 import { serviceRemoval, signalLabel } from './signals';
+import { Trash2 } from 'lucide-react';
 
 type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
 
@@ -132,7 +133,7 @@ export function useDirectServicePanel(service: ObservedService, signal: Telemetr
       onRotateKey: () => setConfirmAction('rotate'),
       onRevoke: () => setConfirmAction('revoke'),
     },
-    removalItem: { label: removal.button, icon: 'delete_outline', danger: true, disabled: processing || checkingRemoval, onSelect: () => void openRemoval() },
+    removalItem: { label: removal.button, icon: Trash2, danger: true, disabled: processing || checkingRemoval, onSelect: () => void openRemoval() },
     dialogs: (
       <>
         <ConfirmDialog

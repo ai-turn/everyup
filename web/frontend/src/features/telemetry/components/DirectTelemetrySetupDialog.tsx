@@ -5,6 +5,7 @@ import type { ObservedService, TelemetrySignal } from '../../../services/api';
 import { SIGNAL_TARGET, connectAction, connectAttached, connectReady, connectView } from '../../connections/connectCopy';
 import { DirectTelemetrySetupForm } from './DirectTelemetrySetupForm';
 import { DirectTelemetrySetupResult, type TelemetryConnectionResult } from './DirectTelemetrySetupResult';
+import { X } from 'lucide-react';
 
 interface DirectTelemetrySetupDialogProps {
   signal: TelemetrySignal;
@@ -65,7 +66,7 @@ export function DirectTelemetrySetupDialog({
           <h2 id={`direct-${signal}-dialog-title`} className="type-card-title text-text">{connectAction(target)}</h2>
           <p className="mt-intra type-body text-text-muted">{description}</p>
         </div>
-        <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={submitting} />
+        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={submitting} />
       </div>
 
       {result ? (

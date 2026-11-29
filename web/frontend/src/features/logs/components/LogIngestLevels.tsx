@@ -1,9 +1,10 @@
 import { Tooltip } from '../../../components/common/Tooltip';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, MaterialIcon } from '../../../components/common';
+import { Button } from '../../../components/common';
 import { api, type LogLevel } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
+import { SlidersHorizontal } from 'lucide-react';
 
 type Source = { observedServiceId: string } | { agentId: string; serviceKey: string };
 
@@ -68,7 +69,7 @@ export function LogIngestLevels(source: Source) {
           {saved === null ? '확인 중…' : saved.length === 0 ? '전체' : shown}
         </span></Tooltip>
         <Button collapseLabel variant="ghost" className="ml-auto" disabled={saved === null} onClick={() => setDraft(saved ?? [])}>
-          <MaterialIcon name="tune" />변경
+          <SlidersHorizontal />변경
         </Button>
       </div>
     );

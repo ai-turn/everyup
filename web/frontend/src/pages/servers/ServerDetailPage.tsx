@@ -20,6 +20,7 @@ import { capabilityLabel, capabilityTargets, capabilityUnverified, type ServerCa
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
+import { RefreshCwOff, SearchX } from 'lucide-react';
 
 // 컨테이너 탭은 Docker Collector가 있는 서버에만 있다(ADR 0012).
 type ServerTab = 'overview' | 'containers' | ServerCapability;
@@ -134,11 +135,11 @@ export function ServerDetailPage() {
     }
     // 서버 목록을 불러오지 못한 동안에는 이전 행에 없다고 해서 없는 서버라고 단정하지 않는다.
     if (error) {
-      return <EmptyState icon="sync_problem" title="서버를 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: reload }} />;
+      return <EmptyState icon={RefreshCwOff} title="서버를 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: reload }} />;
     }
     return (
       // 화면 전체가 이 안내라 제목이 h1이다.
-      <EmptyState icon="search_off" title="서버를 찾을 수 없습니다" description="삭제되었거나 주소가 잘못되었습니다." headingLevel="h1">
+      <EmptyState icon={SearchX} title="서버를 찾을 수 없습니다" description="삭제되었거나 주소가 잘못되었습니다." headingLevel="h1">
         <ButtonLink to={SERVERS_PATH}>서버 목록</ButtonLink>
       </EmptyState>
     );

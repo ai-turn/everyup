@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MaterialIcon } from './MaterialIcon';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 // 두 줄 목록 — 개요의 현재 확인 필요·최근 장애 이력, Docker 환경의 장애 이력, 로그의 반복 패턴이 같이 쓴다.
 // 세로 위계(DESIGN.md §3.7): 항목 안 4 < 라벨 → 항목 8 < 제목 → 내용 16 < 항목 사이 20 ≤ 그룹 사이 24.
@@ -55,7 +55,7 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
 export function ListMore({ expanded, label, onToggle }: { expanded: boolean; label: string; onToggle: () => void }) {
   return (
     <button type="button" aria-expanded={expanded} onClick={onToggle} className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2.5 text-left type-label-sm text-text transition-colors hover:bg-surface-hover sm:min-h-0">
-      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center"><MaterialIcon name={expanded ? 'expand_less' : 'expand_more'} /></span>
+      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center">{expanded ? <ChevronUp /> : <ChevronDown />}</span>
       {label}
     </button>
   );

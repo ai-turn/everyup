@@ -1,8 +1,8 @@
 import { Tooltip } from '../../../components/common/Tooltip';
-import { MaterialIcon } from '../../../components/common';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import type { AlertRule, NotificationChannel } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
+import { BellOff } from 'lucide-react';
 
 const MAX_CHANNEL_AVATARS = 4;
 
@@ -18,7 +18,7 @@ export function ChannelAvatars({ rule, channels }: { rule: AlertRule; channels: 
   if (ruleChannels.length === 0) {
     return (
       <span className="inline-flex max-w-full items-center gap-1.5 type-control text-text-faint">
-        <MaterialIcon size={20} name="notifications_off" className="shrink-0" />
+        <BellOff className="shrink-0" />
         <span className="truncate">등록된 알림 채널이 없습니다</span>
       </span>
     );
@@ -28,7 +28,7 @@ export function ChannelAvatars({ rule, channels }: { rule: AlertRule; channels: 
   if (!ruleChannels.some(c => c.isEnabled)) {
     return (
       <span className="inline-flex max-w-full items-center gap-1.5 type-control text-attn-text">
-        <MaterialIcon size={20} name="notifications_off" className="shrink-0" />
+        <BellOff className="shrink-0" />
         <span className="truncate">보낼 채널 없음</span>
       </span>
     );

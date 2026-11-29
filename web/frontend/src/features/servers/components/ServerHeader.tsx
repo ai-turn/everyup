@@ -4,9 +4,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { useHeaderActionSlot } from '../../../contexts/BreadcrumbContext';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { collectedText, connectionText } from '../serverText';
-import { DetailMeta, IconButton, MaterialIcon, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
+import { DetailMeta, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
 import { SERVERS_PATH } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
+import { ArrowLeft, Settings } from 'lucide-react';
 
 export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt, autoRefresh, onAutoRefreshChange, docker }: {
   row: ServerRow;
@@ -38,7 +39,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
           둔다 — 상태 줄 아래로 흘러 한 줄을 더 쓰던 것을 줄였다(2026-11-20 점검 B1). 넓은 화면은 상태 줄의 오른쪽 끝이다. */}
       <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
         <Link to={SERVERS_PATH} className="inline-flex min-h-11 items-center gap-1.5 type-control text-text-muted transition-colors hover:text-text">
-          <MaterialIcon size={20} name="arrow_back" />서버 목록
+          <ArrowLeft />서버 목록
         </Link>
         {refreshStatus}
       </div>
@@ -68,7 +69,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
       >
         {/* 누구나 아는 아이콘이라 라벨 없이 둔다. 이름은 툴팁과 aria-label이 맡는다. 새로고침은 상태 줄의 갱신 시각 옆에 있다. */}
         {docker?.primary}
-        <IconButton icon="settings" label="서버 설정" tone="quiet" onClick={onSettings} />
+        <IconButton icon={Settings} label="서버 설정" tone="quiet" onClick={onSettings} />
         {docker && docker.menuItems.length > 0 && <OverflowMenu items={docker.menuItems} />}
       </PageHeader>
     </header>

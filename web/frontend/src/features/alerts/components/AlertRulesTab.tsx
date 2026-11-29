@@ -2,7 +2,7 @@ import { Tooltip } from '../../../components/common/Tooltip';
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
-import { Button, IconButton, MaterialIcon, EmptyState, ConfirmDialog, Toggle, FilterChips, SearchInput, ListToolbar, Select } from '../../../components/common';
+import { Button, IconButton, EmptyState, ConfirmDialog, Toggle, FilterChips, SearchInput, ListToolbar, Select } from '../../../components/common';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
 import { alertTargetName, categoryChipOptions, categoryLabel, compactTrigger, evaluationSummary, ruleCategory, SEVERITY_ORDER, targetLabel, useTargetNames, type CategoryKey } from '../ruleDisplay';
 import { RuleTargetName } from './RuleTargetName';
@@ -16,6 +16,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { alertTargetInitial, matchesAlertTarget, type AlertTarget } from '../alertTarget';
 import { useListView } from '../../../hooks/useListView';
+import { Funnel, ListChecks, LoaderCircle, Lock, Pencil, Trash2 } from 'lucide-react';
 
 type SortKey = 'severity' | 'name' | 'target' | 'category';
 type SortDir = 'asc' | 'desc';
@@ -138,7 +139,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   const selectedTargetLabel = target ? alertTargetName(target, names) : null;
   const targetNotice = selectedTargetLabel && (
     <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 type-control text-text" role="status">
-      <MaterialIcon size={20} name="filter_alt" className="text-text" />
+      <Funnel className="text-text" />
       <span className="min-w-0 flex-1 truncate">대상: {selectedTargetLabel}</span>
       {onClearTarget && <Button variant="ghost" size="sm" onClick={onClearTarget}>대상 해제</Button>}
     </div>
@@ -165,7 +166,6 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   const formPanel = (
     <FormSidePanel
       open={formOpen}
-      icon="rule"
       title={formRule
         ? '알림 규칙 수정'
         : '새 알림 규칙'}
@@ -174,7 +174,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
     >
       {formLoading ? (
         <div className="flex min-h-40 items-center justify-center">
-          <MaterialIcon size={32} name="sync" className="text-text animate-spin" />
+          <LoaderCircle size={20} className="text-text animate-spin" />
         </div>
       ) : (
         <AlertRuleForm
@@ -192,7 +192,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   if (rulesLoading) {
     return (
       <div className="p-8 text-center text-text-muted">
-        <MaterialIcon size={32} name="sync" className="text-text animate-spin mx-auto mb-2 block" />
+        <LoaderCircle size={20} className="text-text animate-spin mx-auto mb-2 block" />
         로딩 중…
       </div>
     );
@@ -208,7 +208,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
         {targetNotice}
         {errorBanner}
         {!rulesError && <EmptyState
-          icon="rule"
+          icon={ListChecks}
           title="구성된 알림 규칙이 없습니다"
           action={{ label: '추가', onClick: () => handleAddRule() }}
         />}
@@ -267,7 +267,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate type-card-title">{rule.name}</h2><p className="mt-1 type-caption text-text-muted">{rule.isSystem ? '시스템 기본 규칙 · 삭제 불가' : categoryLabel(ruleCategory(rule))}</p></div><SeverityBadge severity={rule.severity} /></div>
             <p className="mt-4 break-words type-body text-text"><RuleTargetName rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 break-words type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>
             <div className="mt-3 space-y-label"><ChannelAvatars rule={rule} channels={channels} /><p className="type-caption text-text-muted">최근 발동 {rule.lastTriggeredAt ? formatDistanceToNow(new Date(rule.lastTriggeredAt), { addSuffix: true, locale: ko }) : '없음'}</p></div>
-            <div className="mt-4 flex items-center justify-end gap-2"><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} disabled={togglingIds.has(rule.id)} ariaLabel={rule.name} /><IconButton icon="edit" label="수정" tone="quiet" onClick={() => handleEdit(rule)} /><IconButton icon="delete_outline" label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '삭제'} tone="danger" aria-disabled={rule.isSystem || undefined} disabled={isDeleting} onClick={() => { if (!rule.isSystem) setDeleteTargetId(rule.id); }} /></div>
+            <div className="mt-4 flex items-center justify-end gap-2"><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} disabled={togglingIds.has(rule.id)} ariaLabel={rule.name} /><IconButton icon={Pencil} label="수정" tone="quiet" onClick={() => handleEdit(rule)} /><IconButton icon={Trash2} label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '삭제'} tone="danger" aria-disabled={rule.isSystem || undefined} disabled={isDeleting} onClick={() => { if (!rule.isSystem) setDeleteTargetId(rule.id); }} /></div>
           </article>)}</div>}
       </div> : (
         <div className="table-bleed overflow-x-auto">
@@ -314,7 +314,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
                             {rule.name}
                           </span>
                           {rule.isSystem && (
-                            <MaterialIcon size={20} name="lock" className="shrink-0 text-text-faint" />
+                            <Lock className="shrink-0 text-text-faint" />
                           )}
                         </div>
                         <p className="truncate type-caption text-text-faint">
@@ -357,9 +357,9 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
                             title={rule.isEnabled ? '비활성화' : '활성화'}
                             ariaLabel={rule.name}
                           />
-                          <IconButton icon="edit" label="수정" tone="quiet" size="sm" onClick={() => handleEdit(rule)} />
+                          <IconButton icon={Pencil} label="수정" tone="quiet" size="sm" onClick={() => handleEdit(rule)} />
                           <IconButton
-                            icon="delete_outline"
+                            icon={Trash2}
                             label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '삭제'}
                             size="sm"
                             tone="danger"

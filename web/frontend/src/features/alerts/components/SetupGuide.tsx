@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MaterialIcon } from '../../../components/common';
+import { ChevronDown, ChevronUp, CircleHelp, ExternalLink, Lightbulb } from 'lucide-react';
 
 interface SetupGuideProps {
     type: 'telegram' | 'discord' | 'slack';
@@ -44,17 +44,11 @@ export function SetupGuide({ type }: SetupGuideProps) {
                 onClick={() => setIsOpen(!isOpen)}
                 className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-left hover:bg-surface-hover transition-colors"
             >
-                <MaterialIcon size={20}
-                    name="help_outline"
-                    className="text-text shrink-0"
-                />
+                <CircleHelp className="text-text" />
                 <span className="type-label text-text flex-1">
                     API Key는 어떻게 발급받나요?
                 </span>
-                <MaterialIcon size={20}
-                    name={isOpen ? 'expand_less' : 'expand_more'}
-                    className="text-text-faint shrink-0"
-                />
+                {isOpen ? <ChevronUp className="text-text-faint" /> : <ChevronDown className="text-text-faint" />}
             </button>
 
             {isOpen && (
@@ -72,7 +66,7 @@ export function SetupGuide({ type }: SetupGuideProps) {
 
                     {tip && (
                         <div className="flex gap-2 px-2.5 py-2 rounded-md bg-surface-hover">
-                            <MaterialIcon size={20} name="lightbulb" className="text-attn shrink-0 icon-lead" />
+                            <Lightbulb className="text-attn-text icon-lead" />
                             <p className="type-body text-text">{tip}</p>
                         </div>
                     )}
@@ -83,7 +77,7 @@ export function SetupGuide({ type }: SetupGuideProps) {
                         rel="noopener noreferrer"
                         className="flex items-center gap-1.5 type-label text-text hover:underline"
                     >
-                        <MaterialIcon size={20} name="open_in_new" />
+                        <ExternalLink />
                         상세 가이드 보기
                     </a>
                 </div>

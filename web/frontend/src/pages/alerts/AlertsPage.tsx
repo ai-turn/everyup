@@ -330,7 +330,6 @@ export function AlertsPage() {
         />
         <FormSidePanel
           open={mobileRuleFormOpen}
-          icon="rule"
           title={mobileEditRule ? '알림 규칙 수정' : '새 알림 규칙'}
           onClose={closeMobileRuleForm}
           footer={<FormActions formId="alert-rule-form" isEdit={!!mobileEditRule} isSubmitting={mobileRuleSubmitting} onCancel={closeMobileRuleForm} />}

@@ -1,4 +1,3 @@
-import { MaterialIcon } from '../../../components/common/MaterialIcon';
 import { Button } from '../../../components/common/Button';
 import type { CollectorSetupStatus } from '../../../services/api/agents';
 import { useSetupStatus } from '../useSetupStatus';
@@ -15,6 +14,7 @@ import type {
   ConnectedAgent,
 } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
+import { Check, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 
 const PROFILE_CAPABILITIES: { capability: AgentCollectionCapability; label: string }[] = (
   ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] as const
@@ -104,7 +104,7 @@ function SetupStep({
 }: SetupStepProps) {
   const appearance = {
     ready: {
-      icon: 'check',
+      icon: <Check size={14} />,
       circle: 'bg-ok text-surface',
       badge: 'bg-ok-bg text-ok-text',
     },
@@ -114,7 +114,7 @@ function SetupStep({
       badge: 'bg-wait/10 text-text-muted',
     },
     issue: {
-      icon: 'priority_high',
+      icon: '!',
       circle: 'bg-attn/15 text-attn-text',
       badge: 'bg-attn-bg text-attn-text',
     },
@@ -130,9 +130,7 @@ function SetupStep({
     <div className="flex min-w-0 flex-col rounded-md bg-surface-hover p-3">
       <div className="flex items-start gap-3">
         <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full type-caption ${appearance.circle}`}>
-          {state === 'ready' || state === 'issue' ? (
-            <MaterialIcon size={20} name={appearance.icon} />
-          ) : appearance.icon}
+          {appearance.icon}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-1.5">
@@ -258,7 +256,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
             <div className="mt-2 flex flex-wrap gap-2">
               {unavailableCapabilities.map((item) => (
                 <Button key={item.capability} variant="secondary" size="sm" onClick={() => onAddCapability(item.capability)}>
-                  <MaterialIcon name="add" />{item.label} 연결
+                  <Plus />{item.label} 연결
                 </Button>
               ))}
             </div>
@@ -278,7 +276,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
         <div className="flex flex-wrap items-center gap-3">
           <span className="type-body text-text-muted">{`데이터 수신 ${receiving}/${expectedSignals.length}`}</span>
           <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpandedByUser(!expanded)}>
-            <MaterialIcon name={expanded ? 'expand_less' : 'expand_more'} />{expanded ? '설정 단계 접기' : '설정 단계 보기'}
+            {expanded ? <ChevronUp /> : <ChevronDown />}{expanded ? '설정 단계 접기' : '설정 단계 보기'}
           </Button>
         </div>
       )}

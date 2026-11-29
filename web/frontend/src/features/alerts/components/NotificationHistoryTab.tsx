@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { ButtonLink, FilterChips, MaterialIcon, Pagination, SearchInput, ListToolbar, Select, StatusLight } from '../../../components/common';
+import { ButtonLink, FilterChips, Pagination, SearchInput, ListToolbar, Select, StatusLight } from '../../../components/common';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { api, type AlertRule, type NotificationChannel, type NotificationHistory } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
@@ -10,6 +10,7 @@ import { ko } from 'date-fns/locale';
 import { useListView } from '../../../hooks/useListView';
 import { getErrorMessage } from '../../../utils/errors';
 import { LoadErrorBanner } from '../../../components/common';
+import { Inbox, LoaderCircle } from 'lucide-react';
 
 // 유형 이름은 규칙 탭의 카테고리와 같은 말을 쓴다(A-11). 업타임은 저장값 두 개(endpoint·healthcheck)를 묶는다.
 const HISTORY_TYPE_LABELS: Record<string, string> = {
@@ -264,14 +265,14 @@ export function NotificationHistoryTab({ channels, rules, initialStatus }: Notif
               {loading ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-text-muted">
-                    <MaterialIcon size={36} name="sync" className="animate-spin mx-auto mb-2" />
+                    <LoaderCircle size={20} className="animate-spin mx-auto mb-2" />
                     <p>로딩 중…</p>
                   </td>
                 </tr>
               ) : history.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-text-faint">
-                    <MaterialIcon size={36} name="inbox" className="mx-auto mb-2" />
+                    <Inbox size={24} className="mx-auto mb-2" />
                     <p className="type-body">알림 히스토리가 없습니다</p>
                   </td>
                 </tr>

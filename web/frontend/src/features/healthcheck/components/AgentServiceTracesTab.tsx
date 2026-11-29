@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, MaterialIcon, SegmentedControl, type GlobalTimeRange } from '../../../components/common';
+import { Button, SegmentedControl, type GlobalTimeRange } from '../../../components/common';
 import { api, type TraceSummary } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
@@ -7,6 +7,7 @@ import { spanKindBadge } from '../../traces/spanKind';
 import { LEVEL_CHIP } from '../logLevelStyle';
 import { useRequestQuery, useRequestWindow, type RequestWindow } from '../../api-requests/useRequestQuery';
 import { formatDateTime } from '../../../utils/incidentFormat';
+import { CircleAlert, RefreshCwOff } from 'lucide-react';
 
 interface SharedProps {
   refreshKey: number;
@@ -90,7 +91,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
             errorsOnly ? LEVEL_CHIP.error : 'bg-surface-hover text-text-muted hover:bg-border'
           }`}
         >
-          <MaterialIcon size={20} name="error_outline" />
+          <CircleAlert />
           에러만
         </button>
         <span className="type-caption text-text-muted">최대 {LIMIT}개 표시</span>
@@ -101,7 +102,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
       ) : error ? (
         <section role="alert" className="flex flex-col gap-lead rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <MaterialIcon size={20} name="sync_problem" className="icon-lead shrink-0 text-attn-text" />
+            <RefreshCwOff className="icon-lead shrink-0 text-attn-text" />
             <div>
               <p className="type-label text-text">트레이스를 불러오지 못했습니다</p>
               <p className="mt-intra type-body text-text-muted">{error}</p>

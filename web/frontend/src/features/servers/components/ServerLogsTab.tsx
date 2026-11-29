@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ListViewToggle, LoadErrorBanner, MaterialIcon } from '../../../components/common';
+import { Button, ListViewToggle, LoadErrorBanner } from '../../../components/common';
 import { useListView } from '../../../hooks/useListView';
 import { api, type LogPattern, type LogServiceSummary, type ObservedService } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
@@ -14,6 +14,7 @@ import { ALL_LOGS_PATH, appPath } from '../serverPaths';
 import { useConnectRequested } from '../useConnectRequested';
 import { capabilityTargets, dockerCollects, type ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
+import { Plus } from 'lucide-react';
 
 /** 로그 탭: 로그 앱이 없으면 연결 안내, 있으면 서버 범위의 요약과 패턴, 앱 목록. 앱을 누르면 그 앱의 페이지(로그 탭)로 간다. */
 export function ServerLogsTab({ row, onChanged, unknown, stale, onRetry, refreshToken, actionSlot }: ServerCapabilityTabProps) {
@@ -57,7 +58,7 @@ export function ServerLogsTab({ row, onChanged, unknown, stale, onRetry, refresh
     if (apps.length === 0) {
       return (
         <ConnectPrompt title="이 서버의 로그를 연결하세요" description="앱의 OpenTelemetry 설정에 EveryUp 주소와 API Key를 넣으면 로그가 들어옵니다. 연결을 누르면 앱 이름을 정하고 키와 설정 예시를 받습니다.">
-          <Button onClick={openSetup}><MaterialIcon name="add" />{label}</Button>
+          <Button onClick={openSetup}><Plus />{label}</Button>
         </ConnectPrompt>
       );
     }
@@ -69,7 +70,7 @@ export function ServerLogsTab({ row, onChanged, unknown, stale, onRetry, refresh
     <>
       {content()}
       {!unknown && (apps.length > 0 || docker) && (
-        <TabAction slot={actionSlot}><Button variant="secondary" onClick={openSetup}><MaterialIcon name="add" />{label}</Button></TabAction>
+        <TabAction slot={actionSlot}><Button variant="secondary" onClick={openSetup}><Plus />{label}</Button></TabAction>
       )}
       {adding && <DirectTelemetrySetupDialog signal="logs" serverName={row.server.name} description="앱의 OpenTelemetry 데이터를 EveryUp에 연결합니다."
         serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }} onCreated={(service) => void finishCreate(service.id)} />}

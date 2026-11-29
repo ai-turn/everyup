@@ -3,6 +3,7 @@ import { IconButton } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
 import type { InfrastructureResourceSetup } from '../../../services/api';
 import { InfrastructureCollectorSetupResult } from './InfrastructureCollectorSetupResult';
+import { X } from 'lucide-react';
 
 export function InfrastructureCollectorKeyDialog({
   setup,
@@ -23,7 +24,7 @@ export function InfrastructureCollectorKeyDialog({
     >
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
         <h2 id="collector-key-dialog-title" className="type-card-title text-text">API Key 재발급</h2>
-        <IconButton icon="close" label="닫기" tone="quiet" size="sm" onClick={onClose} />
+        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
       </div>
       <InfrastructureCollectorSetupResult setup={setup} title="새 API Key가 발급되었습니다" onDone={onClose} />
     </dialog>

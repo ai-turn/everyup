@@ -1,8 +1,9 @@
 import { Tooltip } from '../../../components/common/Tooltip';
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { MaterialIcon, StatusLight } from '../../../components/common';
+import { StatusLight } from '../../../components/common';
 import type { NotificationChannelHealth } from '../../../services/api';
+import { CircleCheck, Clock, ListChecks } from 'lucide-react';
 
 /** 저장된 채널의 `테스트` 결과. 테스트는 이력에 남지 않으므로 이 화면에 있는 동안 채널 행에 남긴다(A-12). */
 export interface ChannelTestOutcome { ok: boolean; at: string; message?: string }
@@ -49,7 +50,7 @@ export function ChannelHealthMeta({ health, compact = false }: Props) {
   return (
     <div className={`flex items-center flex-wrap ${gap} ${text} text-text-muted`}>
       <Tooltip content="마지막 발송" focusable><span className="inline-flex items-center gap-1.5">
-        <MaterialIcon size={20} name="schedule" />
+        <Clock />
         {lastSentAt
           ? formatDistanceToNow(lastSentAt, { addSuffix: true, locale: ko })
           : '발송 이력 없음'}
@@ -57,18 +58,18 @@ export function ChannelHealthMeta({ health, compact = false }: Props) {
 
       {total > 0 ? (
         <Tooltip content="7일 성공률" focusable><span className={`inline-flex items-center gap-1.5 ${rateColor}`}>
-          <MaterialIcon size={20} name="check_circle" />
+          <CircleCheck />
           {successRate}% <span className="font-normal text-text-faint">({sent}/{total})</span>
         </span></Tooltip>
       ) : (
         <Tooltip content="최근 7일 활동 없음" focusable><span className="inline-flex items-center gap-1.5">
-          <MaterialIcon size={20} name="check_circle" className="text-text-faint" />
+          <CircleCheck className="text-text-faint" />
           활동 없음
         </span></Tooltip>
       )}
 
       <Tooltip content="연결된 활성 규칙" focusable><span className="inline-flex items-center gap-1.5">
-        <MaterialIcon size={20} name="rule" />
+        <ListChecks />
         {`규칙 ${ruleCount}개`}
       </span></Tooltip>
     </div>

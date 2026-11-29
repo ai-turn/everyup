@@ -1,9 +1,9 @@
 import { useContext } from 'react';
 import { ControlDefaultsContext } from './controlSize';
-import { MaterialIcon } from './MaterialIcon';
 import { StatusShape } from './StatusShape';
 import type { StatusTone } from './statusTone';
 import { Tooltip } from './Tooltip';
+import { type LucideIcon } from 'lucide-react';
 
 // Single-track segmented control for mutually-exclusive pick-one selectors
 // (time ranges, date presets, category filters). It deliberately uses a
@@ -19,7 +19,7 @@ interface SegmentedOption<T extends string> {
   label: string;
   value: T;
   /** 아이콘을 쓰면 label은 접근성 이름과 툴팁으로 유지한다. */
-  icon?: string;
+  icon?: LucideIcon;
   /** 선택지 대상의 상태 점. 점의 접근 가능한 이름은 toneLabel이다(§5.2).
    *  정상이 아니면 toneLabel을 글자로도 보인다(터치 화면에는 툴팁이 없다). 정상은 점과 툴팁만 둔다(§5.1, 색을 덜 쓴다). */
   tone?: StatusTone;
@@ -82,7 +82,7 @@ export function SegmentedControl<T extends string>({
             : 'text-text-muted hover:text-text'
             }`}
           >
-            {o.icon ? <MaterialIcon name={o.icon} /> : <span className={`truncate ${scroll ? 'max-w-36' : ''}`}>{o.label}</span>}
+            {o.icon ? <o.icon /> : <span className={`truncate ${scroll ? 'max-w-36' : ''}`}>{o.label}</span>}
             {o.tone && <span role="img" aria-label={o.toneLabel} className="inline-flex shrink-0"><StatusShape tone={o.tone} size={8} /></span>}
             {o.tone && o.tone !== 'healthy' && <span aria-hidden="true" className="shrink-0 type-caption text-text-muted">{o.toneLabel}</span>}
           </button></Tooltip>

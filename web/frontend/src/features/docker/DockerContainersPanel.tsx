@@ -7,6 +7,7 @@ import { formatClock, formatDuration, formatIncidentTime } from '../../utils/inc
 import { AgentCheckHistoryBar } from '../healthcheck/components/AgentCheckHistoryBar';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import { containerPath } from './dockerPaths';
+import { Container } from 'lucide-react';
 
 // Formats a representative metric value; OTel bytes ("By") as KB/MB/GB, else a rounded number with its unit appended.
 function formatMetricValue(v: number, unit?: string): string {
@@ -90,7 +91,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
 
       <Section title="컨테이너" meta={`${containers.length}개`} actions={<ListViewToggle view={view} onChange={setView} />}>
         {containers.length === 0 ? (
-          <EmptyState icon="inventory_2" title="발견된 컨테이너가 없습니다" />
+          <EmptyState icon={Container} title="발견된 컨테이너가 없습니다" />
         ) : view === 'grid' ? (
           <ResourceTable rows={containers} rowKey={(row) => row.key} ariaLabel="컨테이너 그리드" columns={[
             { key: 'state', label: '상태', className: 'w-24 sm:w-28', render: (row) => <DockerUptimeStatus service={row} /> },
