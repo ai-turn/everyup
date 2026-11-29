@@ -17,7 +17,7 @@ import type { ResponseFailure } from './ResponseTimeCard';
 import { UptimeLatestCheck } from './UptimeLatestCheck';
 import { UptimeMonitorDialog } from './UptimeMonitorDialog';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
-import { UptimeOverview, UptimeStats } from './UptimeOverview';
+import { UptimeOverview } from './UptimeOverview';
 import { uptimeKpis } from '../uptimeKpis';
 
 type ResponseRange = GlobalTimeRange;
@@ -307,19 +307,13 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         </div>
       )}
 
-      {/* 현재 실패 → 기간별 수치 → 응답 추이 → 장기 이력 순서. */}
+      {/* 현재 실패 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다. */}
       <div className="space-y-section">
-        <section>
-          {/* 모니터 이름이 h1이고, 구역 제목은 그 아래 h2다(Docker 서비스 상세와 같다). */}
-          <h2 className="sr-only">주요 지표</h2>
-          <UptimeStats stats={uptimeKpis({
-            uptime24h: monitor.uptime, uptime30d: summary && summary.totalChecks > 0 ? summary.uptime : undefined,
-            avgResponse24h: monitor.responseTime, certExpiresAt: monitor.certExpiresAt,
-          })} />
-        </section>
-        <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} refreshKey={refreshKey + token} />
         <UptimeOverview
-          stats={[]}
+          stats={uptimeKpis({
+            uptime24h: monitor.uptime, uptime30d: summary && summary.totalChecks > 0 ? summary.uptime : undefined,
+            certExpiresAt: monitor.certExpiresAt,
+          })}
           historyUptime={history && history.days.length > 0 ? history.percentage : undefined}
           days={(history?.days ?? []).map((day) => ({ date: day.date, uptime: day.uptime }))}
           error={!history ? errors.history : undefined}
@@ -331,6 +325,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             <OutageHistory rows={historyRows(incidents, failures)} selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} />
           )}
         </UptimeOverview>
+        <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} refreshKey={refreshKey + token} />
       </div>
 
       {editing && <UptimeMonitorDialog monitor={monitor} onClose={() => setEditing(false)} onSave={updateMonitor} />}

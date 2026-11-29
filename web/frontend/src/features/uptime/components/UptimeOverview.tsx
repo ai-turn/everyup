@@ -32,10 +32,10 @@ interface UptimeOverviewProps {
   headingLevel?: 'h2' | 'h3';
 }
 
-/** 큰 수치 한 줄. 모니터 상세는 이것만 따로 맨 위 카드에 두고, 띠는 아래로 내린다. */
-export function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
+/** 큰 수치 한 줄. 업타임 현황의 머리로, 바로 아래 90일 띠와 한 묶음이다(DESIGN.md §4.7). */
+function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-y-4 sm:flex">
+    <dl className="grid grid-cols-2 gap-y-heading sm:flex">
       {stats.map((stat, index) => (
         <div key={stat.label} className={`pr-7 ${index > 0 ? 'sm:pl-7' : ''}`}>
           <dt className="type-caption text-text-muted">{stat.label}</dt>
@@ -90,7 +90,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
       <Heading className="sr-only">업타임 현황</Heading>
       {stats.length > 0 && <UptimeStats stats={stats} />}
 
-      <div className={`${stats.length > 0 ? 'mt-6' : ''} mb-2 flex flex-wrap justify-between gap-3 type-caption text-text-muted`}>
+      <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap justify-between gap-3 type-caption text-text-muted`}>
         <span>지난 90일{historyUptime !== undefined && !loading && !error && <> · <span className="font-medium tabular-nums text-text">{historyUptime.toFixed(2)}%</span></>}</span>
         {!loading && !error && <><span>기록 {recordedDays}/90일</span><span>일부 실패 {partialDays}일, 전체 실패 {downDays}일</span></>}
       </div>

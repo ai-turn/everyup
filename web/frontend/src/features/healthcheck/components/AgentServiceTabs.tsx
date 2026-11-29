@@ -24,7 +24,7 @@ export interface ServiceTabsProps {
 export type DetailTab = 'uptime' | 'logs' | 'requests' | 'traces' | 'metrics' | 'infra';
 
 const TABS: TabItem<DetailTab>[] = [
-  // 첫 탭은 컨테이너의 개요다(G안): 장애 수치 → 업타임 수치·응답 시간·90일 → 최근 로그 | 이벤트.
+  // 첫 탭은 컨테이너의 개요다(G안): 장애 수치 → 업타임(수치 + 90일 띠) → 응답 시간 → 최근 로그 | 이벤트.
   { key: 'uptime',   label: '개요' },
   { key: 'logs',     label: '로그' },
   { key: 'requests', label: 'API 요청' },
@@ -34,13 +34,12 @@ const TABS: TabItem<DetailTab>[] = [
 ];
 
 function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenLogs }: ServiceTabsProps & { onOpenLogs: () => void }) {
-  // 장애 수치(응답하지 않을 때만) → 모니터 상세와 같은 순서(수치 → 응답 추이 → 90일 띠) → 최근 로그 | 이벤트. 구역 간격은 section(§3.1).
+  // 장애 수치(응답하지 않을 때만) → 모니터 상세와 같은 순서(업타임 수치 + 90일 띠 → 응답 시간) → 최근 로그 | 이벤트. 구역 간격은 section(§3.1).
   return (
     <div className="flex flex-col gap-section">
       <IncidentFigures service={service} refreshKey={refreshKey} />
-      <AgentUptimeOverview agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey}>
-        <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />
-      </AgentUptimeOverview>
+      <AgentUptimeOverview agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />
+      <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />
       <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpenLogs={onOpenLogs} />
         <AgentFailureHistory agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />

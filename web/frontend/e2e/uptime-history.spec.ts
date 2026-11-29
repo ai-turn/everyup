@@ -46,7 +46,6 @@ test('[13] zero history is explicitly unknown rather than zero uptime', async ({
   const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) });
   await expect(page.locator('dl > div').filter({ hasText: '30일 업타임' }).locator('dd')).toHaveText('-');
   await expect(page.locator('dl > div').filter({ hasText: '24시간 업타임' }).locator('dd')).toHaveText('-');
-  await expect(page.locator('dl > div').filter({ hasText: '평균 응답' }).locator('dd')).toHaveText('-');
   const strip = overview.getByRole('group', { name: /최근 90일/ }); await strip.focus();
   await expect(overview.locator('[aria-live="polite"]')).toContainText('기록 없음');
   await expect(overview.getByText('기록 0/90일', { exact: true })).toBeVisible();

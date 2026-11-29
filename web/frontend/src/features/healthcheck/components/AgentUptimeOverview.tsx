@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { UptimeOverview, UptimeStats } from '../../uptime/components/UptimeOverview';
+import { useEffect, useState } from 'react';
+import { UptimeOverview } from '../../uptime/components/UptimeOverview';
 import { uptimeKpis } from '../../uptime/uptimeKpis';
 import { api, type ServiceHistoryPoint, type ServiceUptimeDay } from '../../../services/api';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
@@ -8,13 +8,11 @@ interface AgentUptimeOverviewProps {
   agentId: string;
   serviceKey: string;
   refreshKey?: number;
-  /** 수치와 90일 띠 사이(응답 시간 차트). 모니터 상세와 같은 순서다: 수치 → 응답 추이 → 장기 이력. */
-  children?: ReactNode;
 }
 
 const HISTORY_DAYS = 90;
 
-export function AgentUptimeOverview({ agentId, serviceKey, refreshKey, children }: AgentUptimeOverviewProps) {
+export function AgentUptimeOverview({ agentId, serviceKey, refreshKey }: AgentUptimeOverviewProps) {
   const [points, setPoints] = useState<ServiceHistoryPoint[] | null>(null);
   const [days, setDays] = useState<ServiceUptimeDay[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -41,10 +39,6 @@ export function AgentUptimeOverview({ agentId, serviceKey, refreshKey, children 
   const uptime24h = totalChecks > 0
     ? (points ?? []).reduce((sum, point) => sum + point.total * point.uptimePct, 0) / totalChecks
     : null;
-  // 버킷의 지연은 성공한 체크의 평균이라, 성공한 체크 수로 가중한다.
-  const healthy = (point: ServiceHistoryPoint) => point.total * point.uptimePct / 100;
-  const healthy24h = (points ?? []).reduce((sum, point) => sum + healthy(point), 0);
-  const avgResponse24h = healthy24h > 0 ? (points ?? []).reduce((sum, point) => sum + point.latencyMs * healthy(point), 0) / healthy24h : null;
   const share = (list: ServiceUptimeDay[]) => {
     const checks = list.reduce((sum, day) => sum + day.totalChecks, 0);
     return checks > 0 ? list.reduce((sum, day) => sum + day.healthyChecks, 0) / checks * 100 : null;
@@ -55,19 +49,14 @@ export function AgentUptimeOverview({ agentId, serviceKey, refreshKey, children 
   const uptime30d = share((days ?? []).filter((day) => day.date >= monthStart));
   const uptime90d = share(days ?? []);
 
+  // 수치와 90일 띠는 한 묶음이다(모니터 상세와 같다). 응답 시간 차트는 이 아래에 따로 둔다.
   return (
-    // 모니터 상세와 같은 구역 간격(section)이다.
-    <div className="space-y-section">
-      <section className="space-y-heading">
-        {errors.length > 0 && <UptimeFetchNotice source={errors.join(', ')} onRetry={() => setAttempt((value) => value + 1)} />}
-        <h2 className="sr-only">주요 지표</h2>
-        <UptimeStats stats={loading ? uptimeKpis({}) : uptimeKpis({ uptime24h, uptime30d, avgResponse24h })} />
-      </section>
-      {children}
+    <div className="space-y-heading">
+      {errors.length > 0 && <UptimeFetchNotice source={errors.join(', ')} onRetry={() => setAttempt((value) => value + 1)} />}
       <UptimeOverview
         loading={loading}
         error={!days && errors.includes('90일 이력') ? '조회 실패' : undefined}
-        stats={[]}
+        stats={loading ? uptimeKpis({}) : uptimeKpis({ uptime24h, uptime30d })}
         historyUptime={uptime90d ?? undefined}
         days={(days ?? []).filter((day) => day.totalChecks > 0).map((day) => ({
           date: day.date,
