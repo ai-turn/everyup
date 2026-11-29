@@ -55,7 +55,7 @@ export function SetupGuide({ type }: SetupGuideProps) {
                 <div className="px-3 pb-3 space-y-label">
                     <ol className="mt-3 space-y-label">
                         {steps.map((step, i) => (
-                            <li key={i} className="flex gap-2 type-body text-text">
+                            <li key={step} className="flex gap-2 type-body text-text">
                                 <span className="shrink-0 w-5 h-5 rounded-full bg-accent-bg text-text type-caption flex items-center justify-center">
                                     {i + 1}
                                 </span>

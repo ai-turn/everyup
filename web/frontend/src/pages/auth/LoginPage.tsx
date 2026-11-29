@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { env } from '../../config/env'
 import { Button, Input } from '../../components/common'
 import { Field } from '../../features/alerts/components/FormLayout'
 import { ApiError, getErrorMessage } from '../../utils/errors'
+import { request } from '../../services/api/base'
+import { useDataFetch } from '../../hooks/useDataFetch'
 import { Activity, CircleAlert, ExternalLink, Info, LoaderCircle } from 'lucide-react';
+
+// 로그인 화면에서 401은 세션 만료가 아니라 "비밀번호가 틀림"이라 /login으로 다시 보내지 않는다.
+const authRequest = <T,>(endpoint: string, init?: RequestInit) => request<T>(endpoint, init, { redirectOnUnauthorized: false })
+
+const CONNECT_ERROR = '서버에 연결할 수 없습니다. 백엔드가 실행 중인지 확인하세요.'
+// 데모(mock) 모드는 인증을 건너뛰므로 로그인 화면으로 보면 된다.
+const SETUP_STATUS_MOCK = { needs_setup: false }
 
 export function LoginPage() {
   const { login, isAuthenticated } = useAuth()
@@ -15,23 +23,15 @@ export function LoginPage() {
   const rawFrom = (location.state as { from?: string })?.from
   const from = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/'
 
-  const [needsSetup, setNeedsSetup] = useState<boolean | null>(null)
+  // Check if first-run setup is needed
+  const setupStatus = useDataFetch(SETUP_STATUS_MOCK, () => authRequest<{ needs_setup: boolean }>('/auth/setup/status'))
+  const needsSetup = setupStatus.data?.needs_setup ?? null
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showForgot, setShowForgot] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({})
-
-  // Check if first-run setup is needed
-  useEffect(() => {
-    fetch(`${env.apiBaseUrl}/auth/setup/status`)
-      .then(r => r.json())
-      .then(json => {
-        if (json.success) setNeedsSetup(json.data.needs_setup)
-      })
-      .catch(() => setError('서버에 연결할 수 없습니다. 백엔드가 실행 중인지 확인하세요.'))
-  }, [])
 
   // 렌더 중에 navigate()를 부르면 렌더 단계 부작용이라 내비게이션 루프를 만들 수 있다.
   // 리다이렉트를 렌더 결과로 표현하는 것이 react-router가 의도한 방식이다.
@@ -57,29 +57,22 @@ export function LoginPage() {
     const endpoint = needsSetup ? '/auth/setup' : '/auth/login'
 
     try {
-      const res = await fetch(`${env.apiBaseUrl}${endpoint}`, {
+      const user = await authRequest<Parameters<typeof login>[0]>(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ username, password }),
       })
-      const json = await res.json()
-      if (json.success) {
-        login(json.data)
-        navigate(from, { replace: true })
-      } else {
-        // 서버 원문이 아니라 코드에 맞는 사용자 문구를 보인다(utils/errors.ts).
-        setError(getErrorMessage(new ApiError(json.error?.message ?? '', json.error?.code ?? 'UNKNOWN_ERROR', res.status)))
-        setLoading(false)
-      }
-    } catch {
-      setError('서버에 연결할 수 없습니다. 백엔드가 실행 중인지 확인하세요.')
+      login(user)
+      navigate(from, { replace: true })
+    } catch (err) {
+      // 서버 원문이 아니라 코드에 맞는 사용자 문구를 보인다(utils/errors.ts).
+      setError(err instanceof ApiError ? getErrorMessage(err) : CONNECT_ERROR)
+    } finally {
       setLoading(false)
     }
   }
 
   // Still loading setup status
-  if (needsSetup === null && !error) {
+  if (setupStatus.loading) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
         <LoaderCircle size={20} className="text-text animate-spin" />
@@ -88,6 +81,7 @@ export function LoginPage() {
   }
 
   const isSetup = needsSetup === true
+  const bannerError = error || (setupStatus.error ? CONNECT_ERROR : '')
 
   return (
     <div className="min-h-screen bg-bg flex items-center justify-center p-4">
@@ -111,12 +105,12 @@ export function LoginPage() {
           {/* relative wrapper — height equals card only, anchor for recovery panel */}
           <div className="relative">
             <div className="bg-surface border border-border rounded-xl shadow-sm p-6 space-y-heading">
-              {error && (
+              {bannerError && (
                 <div role="alert" className="flex items-start gap-2 text-text type-body bg-surface-hover rounded-md px-3 py-2.5">
                   <span className="w-4 h-5 shrink-0 inline-flex items-center justify-center">
                     <CircleAlert className="text-crit-text" />
                   </span>
-                  <span>{error}</span>
+                  <span>{bannerError}</span>
                 </div>
               )}
 

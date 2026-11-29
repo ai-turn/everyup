@@ -1,4 +1,7 @@
 import { useState, useEffect, useId, useMemo, type ReactNode } from 'react';
+// recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
+// 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
+// react-doctor-disable-next-line prefer-dynamic-import
 import {
   ResponsiveContainer, ComposedChart, Area, Line, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,

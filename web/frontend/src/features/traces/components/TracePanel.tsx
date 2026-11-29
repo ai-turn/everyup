@@ -456,6 +456,8 @@ function SpanDetail({ span }: { span: TraceSpan }) {
           <p className="mb-1 type-label-sm text-text-faint">Event</p>
           <ul className="space-y-label">
             {events.map((event, index) => (
+              // span event에는 id가 없고 이름·시각이 겹칠 수 있다. 목록은 span에 고정돼 순서가 바뀌거나 걸러지지 않는다.
+              // react-doctor-disable-next-line no-array-index-as-key
               <li key={`${event.name}-${event.timeUnixNano ?? index}`} className="space-y-intra">
                 <p className="font-mono text-xs text-text">
                   {event.name}
