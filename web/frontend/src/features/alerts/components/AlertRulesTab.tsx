@@ -2,7 +2,7 @@ import { Tooltip } from '../../../components/common/Tooltip';
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
-import { Button, IconButton, EmptyState, ConfirmDialog, Toggle, FilterChips, SearchInput, ListToolbar, Select } from '../../../components/common';
+import { Button, IconButton, EmptyState, ConfirmDialog, Toggle, FilterChips, SearchInput, ListToolbar, Select, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
 import { alertTargetName, categoryChipOptions, categoryLabel, compactTrigger, evaluationSummary, ruleCategory, SEVERITY_ORDER, targetLabel, useTargetNames, type CategoryKey } from '../ruleDisplay';
 import { RuleTargetName } from './RuleTargetName';
@@ -270,24 +270,26 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
             <div className="mt-4 flex items-center justify-end gap-2"><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} disabled={togglingIds.has(rule.id)} ariaLabel={rule.name} /><IconButton icon={Pencil} label="수정" tone="quiet" onClick={() => handleEdit(rule)} /><IconButton icon={Trash2} label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '삭제'} tone="danger" aria-disabled={rule.isSystem || undefined} disabled={isDeleting} onClick={() => { if (!rule.isSystem) setDeleteTargetId(rule.id); }} /></div>
           </article>)}</div>}
       </div> : (
-        <div className="table-bleed overflow-x-auto">
-          <table aria-label="알림 규칙 그리드" className="w-full min-w-[1180px] table-fixed type-control">
+        // 열 역할(DESIGN.md §4.5): 규칙·대상·발생 조건은 남는 폭을 나누는 글자 열, 나머지는 고정 열이다. 가로 스크롤 없이 목록 폭에 맞고,
+        // 좁아지면 최근 발동(@5xl) → 채널(@4xl) → 발생 조건(@3xl) 순서로 숨는다. 숨긴 최근 발동·발생 조건은 규칙·대상 아래 줄로 접는다.
+        // 예전에는 min-w-[1180px] + 가로 스크롤이라 1280px 화면에서도 작업 열이 잘렸다.
+        <div className="@container table-bleed">
+          <table aria-label="알림 규칙 그리드" className="w-full table-fixed type-control">
             <thead>
               <tr className="border-b border-border">
-                <SortableTH className="w-[260px]" label="규칙" active={sortKey === 'name'} dir={sortDir} onClick={() => onSort('name')} />
-                <SortableTH className="w-[110px]" label="심각도" active={sortKey === 'severity'} dir={sortDir} onClick={() => onSort('severity')} />
-                <SortableTH className="w-[200px]" label="대상" active={sortKey === 'target'} dir={sortDir} onClick={() => onSort('target')} />
-                <th className="w-[250px] px-4 py-3 text-left type-label-sm text-text-muted">
+                <SortableTH label="규칙" active={sortKey === 'name'} dir={sortDir} onClick={() => onSort('name')} />
+                <SortableTH className="w-20" label="심각도" active={sortKey === 'severity'} dir={sortDir} onClick={() => onSort('severity')} />
+                <SortableTH label="대상" active={sortKey === 'target'} dir={sortDir} onClick={() => onSort('target')} />
+                <th className={`${HIDE_BELOW['@3xl']} px-4 py-3 text-left type-label-sm text-text-muted`}>
                   발생 조건
                 </th>
-                <th className="w-[120px] px-4 py-3 text-left type-label-sm text-text-muted">
+                <th className={`${HIDE_BELOW['@4xl']} w-28 px-4 py-3 text-left type-label-sm text-text-muted`}>
                   채널
                 </th>
-                <th className="w-[120px] px-4 py-3 text-left type-label-sm text-text-muted">
+                <th className={`${HIDE_BELOW['@5xl']} w-28 px-4 py-3 text-left type-label-sm text-text-muted`}>
                   최근 발동
                 </th>
-                {/* 1180px 테이블이 노트북 폭에서 가로 스크롤될 때도 작업 열은 보이게 오른쪽에 고정한다. */}
-                <th className="sticky right-0 w-[120px] bg-bg px-4 py-3 text-right type-label-sm text-text-muted">
+                <th className="w-36 px-4 py-3 text-right type-label-sm text-text-muted">
                   작업
                 </th>
               </tr>
@@ -306,7 +308,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
                   return (
                     <tr
                       key={rule.id}
-                      className={`group transition-colors hover:bg-surface-hover ${!rule.isEnabled ? 'bg-surface-hover' : ''}`}
+                      className={`transition-colors hover:bg-surface-hover ${!rule.isEnabled ? 'bg-surface-hover' : ''}`}
                     >
                       <td className="px-4 cell align-middle">
                         <div className="flex min-w-0 items-center gap-2">
@@ -317,11 +319,12 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
                             <Lock className="text-text-faint" />
                           )}
                         </div>
-                        <p className="truncate type-caption text-text-faint">
+                        <Tooltip content={rule.isSystem ? '시스템 기본 규칙 · 삭제 불가, 채널만 변경 가능' : undefined}><p className="truncate type-caption text-text-faint">
                           {rule.isSystem
                             ? '시스템 기본 규칙 · 삭제 불가, 채널만 변경 가능'
                             : categoryLabel(cat)}
-                        </p>
+                          {rule.lastTriggeredAt && <span className={FOLD_ABOVE['@5xl']}>{` · ${formatDistanceToNow(new Date(rule.lastTriggeredAt), { addSuffix: true, locale: ko })} 발동`}</span>}
+                        </p></Tooltip>
                       </td>
                       <td className="px-4 cell align-middle">
                         <SeverityBadge severity={rule.severity} />
@@ -334,21 +337,22 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
                         >
                           <RuleTargetName rule={rule} names={names} stacked />
                         </span></Tooltip>
+                        <p className={`${FOLD_ABOVE['@3xl']} truncate type-caption text-text-muted`}>{compactTrigger(rule)}</p>
                       </td>
-                      <td className="px-4 cell align-middle type-control">
+                      <td className={`${HIDE_BELOW['@3xl']} px-4 cell align-middle type-control`}>
                         <Tooltip content={evaluationSummary(rule)} focusable><p className="truncate text-text">
                           {compactTrigger(rule)}
                         </p></Tooltip>
                       </td>
-                      <td className="px-4 cell align-middle">
+                      <td className={`${HIDE_BELOW['@4xl']} px-4 cell align-middle`}>
                         <ChannelAvatars rule={rule} channels={channels} />
                       </td>
-                      <td className="px-4 cell align-middle type-control text-text-muted whitespace-nowrap">
+                      <td className={`${HIDE_BELOW['@5xl']} px-4 cell align-middle type-control text-text-muted whitespace-nowrap`}>
                         {rule.lastTriggeredAt
                           ? formatDistanceToNow(new Date(rule.lastTriggeredAt), { addSuffix: true, locale: ko })
                           : <span className="text-text-faint">-</span>}
                       </td>
-                      <td className={`sticky right-0 px-4 py-2 text-right align-middle whitespace-nowrap transition-colors group-hover:bg-surface-hover ${rule.isEnabled ? 'bg-bg' : 'bg-surface-hover'}`}>
+                      <td className="px-4 py-2 text-right align-middle whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1">
                           <Toggle
                             checked={rule.isEnabled}

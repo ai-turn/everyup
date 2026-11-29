@@ -66,14 +66,14 @@ export function ApiEndpointTable({ source, window, refreshKey, selected, onSelec
       <h2 className="type-card-title text-text">Endpoint</h2>
       <p className="type-caption tabular-nums text-text-muted">{`${rows.length}개 · 에러 많은 순`}</p>
     </div>
-    <div className="table-bleed">
+    <div className="@container table-bleed">
       <table aria-label="Endpoint 목록" className="w-full table-fixed type-caption">
         <thead className="border-b border-border text-text-muted"><tr>
           <th scope="col" className="px-4 py-3 text-left font-medium">Endpoint</th>
           <th scope="col" className="w-16 px-4 py-3 text-right font-medium sm:w-20">요청</th>
           <th scope="col" className="w-20 px-4 py-3 text-right font-medium">에러율</th>
-          <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium sm:table-cell">p95</th>
-          <th scope="col" className="hidden w-32 px-4 py-3 text-right font-medium md:table-cell">마지막 오류</th>
+          <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">p95</th>
+          <th scope="col" className="hidden w-32 px-4 py-3 text-right font-medium @2xl:table-cell">마지막 오류</th>
         </tr></thead>
         <tbody>{shown.map(row => {
           const active = isSelected(row);
@@ -87,12 +87,12 @@ export function ApiEndpointTable({ source, window, refreshKey, selected, onSelec
                 <span className="shrink-0 font-mono text-text-muted">{row.method}</span>
                 <span className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{row.path}</span>
               </Button>
-              <p className="tabular-nums text-text-muted sm:hidden">p95 {p95(row)}</p>
+              <p className="tabular-nums text-text-muted @xl:hidden">p95 {p95(row)}</p>
             </td>
             <td className="px-4 cell text-right tabular-nums text-text">{row.count.toLocaleString()}</td>
             <td className={`px-4 cell text-right tabular-nums ${row.errorCount ? 'text-crit-text' : 'text-text'}`}>{rate(row).toFixed(1)}%</td>
-            <td className="hidden px-4 cell text-right tabular-nums text-text sm:table-cell">{p95(row)}</td>
-            <td className="hidden whitespace-nowrap px-4 cell text-right tabular-nums text-text-muted md:table-cell">{lastError}</td>
+            <td className="hidden px-4 cell text-right tabular-nums text-text @xl:table-cell">{p95(row)}</td>
+            <td className="hidden whitespace-nowrap px-4 cell text-right tabular-nums text-text-muted @2xl:table-cell">{lastError}</td>
           </tr>;
         })}</tbody>
       </table>

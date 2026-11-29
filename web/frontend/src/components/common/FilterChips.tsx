@@ -21,11 +21,12 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
   total?: number;
 }) {
   if (variant === 'tabs') {
-    const tab = (selected: boolean) => `-mb-px inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 type-label transition-colors sm:h-9.5 ${selected
+    const tab = (selected: boolean) => `inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 type-label transition-colors sm:h-9.5 ${selected
       ? 'border-accent text-text forced-colors:border-[Highlight]'
       : 'border-transparent text-text-muted hover:text-text'}`;
     return (
-      <div role="group" aria-label={ariaLabel} className="flex min-w-0 items-center gap-5 overflow-x-auto">
+      // 탭 줄의 넘침은 공용 Tabs와 같다(scroll-strip, DESIGN.md §3.9). overflow-x-auto만 두었을 때 밑줄의 -mb-px 1px이 세로 스크롤바가 되었다.
+      <div role="group" aria-label={ariaLabel} data-scroll-x className="scroll-strip flex min-w-0 items-center gap-5">
         <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={tab(value === null)}>
           <span>전체</span>
           {total !== undefined && <span className="rounded-full bg-surface-hover px-1.5 type-caption tabular-nums text-text-muted">{total}</span>}

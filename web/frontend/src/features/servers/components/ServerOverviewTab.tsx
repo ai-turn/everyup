@@ -73,13 +73,13 @@ function ContainersSection({ row }: { row: ServerRow }) {
       actions={<Link to={serverPath(row.server.id, 'containers')} className="inline-flex min-h-11 items-center type-caption text-text-muted link-underline sm:min-h-0">전체 보기</Link>}>
       {all.length === 0 ? <p className="py-3 type-body text-text-muted">발견한 컨테이너 없음</p> : (
         <ResourceTable rows={all.slice(0, CONTAINER_PREVIEW)} rowKey={(container) => container.key} ariaLabel="컨테이너 요약" columns={[
-          { key: 'name', label: '컨테이너', className: 'w-48', render: (container) => (
+          { key: 'name', label: '컨테이너', className: '@2xl:w-48', render: (container) => (
             <span className="flex min-w-0 items-center gap-lead">
               <StatusShape tone={containerTone(container)} />
               <Link data-row-link to={containerPath(row.server.id, container.key)} className="truncate type-label text-text">{container.name}</Link>
             </span>
           ) },
-          { key: 'image', label: '이미지', className: 'hidden md:table-cell', render: (container) => <span className="block truncate font-mono type-caption text-text-faint">{container.image ?? '-'}</span> },
+          { key: 'image', label: '이미지', hideBelow: '@2xl', render: (container) => <span className="block truncate font-mono type-caption text-text-faint">{container.image ?? '-'}</span> },
           { key: 'restarts', label: '재시작', className: 'w-20', align: 'right', render: (container) => (
             <span className={(container.restartCount ?? 0) > 0 ? 'text-attn-text' : 'text-text-muted'}>{container.restartCount ?? 0}</span>
           ) },

@@ -64,7 +64,7 @@ export function MainLayout() {
             {/* full-bleed content on the bg-main canvas, 24px padding (16px mobile) */}
             <main id="main-content" className="flex-1 flex flex-col overflow-hidden relative min-w-0 bg-bg">
               {/* 하단 내비·safe area는 pb-safe-bottom과 맞추고, 역방향 탐색의 상단 포커스 링도 보호한다. */}
-              <div className="flex-1 overflow-y-auto scroll-pt-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:scroll-p-1 motion-safe:scroll-smooth [scrollbar-gutter:stable]">
+              <div data-scroll-y className="flex-1 overflow-y-auto scroll-pt-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:scroll-p-1 motion-safe:scroll-smooth [scrollbar-gutter:stable]">
                 <div className="flex flex-col min-h-full pb-safe-bottom lg:pb-0">
                   <div className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack flex-1 w-full max-w-290 mx-auto">
                     <Outlet />

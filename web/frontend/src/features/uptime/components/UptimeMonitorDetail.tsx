@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -90,13 +90,14 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
       ) : visible.length === 0 ? (
         <div className="py-6 text-center type-control text-text-faint">조건에 맞는 이력이 없습니다</div>
       ) : (
-        <div className="-mx-2 overflow-x-auto">
-          <table className="w-full min-w-2xl table-fixed type-control">
+        // 가로 스크롤 대신 좁으면 지속 시간을 시각 아래로 접는다(DESIGN.md §4.5). 예전에는 min-w-2xl이라 휴대폰에서 표가 밀렸다.
+        <div className="@container -mx-2">
+          <table className="w-full table-fixed type-control">
             <thead>
               <tr className="border-b border-border text-left type-caption text-text-muted">
-                <th className="w-32 px-2 py-2 font-normal">상태</th>
+                <th className="w-24 px-2 py-2 font-normal @lg:w-32">상태</th>
                 <th className="w-32 px-2 py-2 font-normal">시각</th>
-                <th className="w-32 px-2 py-2 font-normal">지속 시간</th>
+                <th className={`${HIDE_BELOW['@lg']} w-32 px-2 py-2 font-normal`}>지속 시간</th>
                 <th className="px-2 py-2 font-normal">메시지</th>
               </tr>
             </thead>
@@ -106,8 +107,11 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
                 return (
                   <tr key={row.key} className="transition-colors hover:bg-surface-hover">
                     <td className="px-2 cell"><StatusLight tone={tone} label={label} /></td>
-                    <Tooltip content={formatFullDateTime(row.at)} focusable><td className="whitespace-nowrap px-2 cell tabular-nums text-text">{formatIncidentTime(row.at)}</td></Tooltip>
-                    <td className="px-2 cell tabular-nums text-text">{row.durationSec === undefined ? '-' : formatDuration(row.durationSec)}</td>
+                    <Tooltip content={formatFullDateTime(row.at)} focusable><td className="whitespace-nowrap px-2 cell tabular-nums text-text">
+                      {formatIncidentTime(row.at)}
+                      {row.durationSec !== undefined && <p className={`${FOLD_ABOVE['@lg']} type-caption text-text-muted`}>{formatDuration(row.durationSec)}</p>}
+                    </td></Tooltip>
+                    <td className={`${HIDE_BELOW['@lg']} px-2 cell tabular-nums text-text`}>{row.durationSec === undefined ? '-' : formatDuration(row.durationSec)}</td>
                     <Tooltip content={row.message} focusable><td className="truncate px-2 cell font-mono text-xs text-text-muted">{row.message || '-'}</td></Tooltip>
                   </tr>
                 );

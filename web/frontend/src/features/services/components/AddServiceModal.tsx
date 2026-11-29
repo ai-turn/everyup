@@ -273,7 +273,7 @@ function AgentInstallCommand({
               <span>복사</span>
             </CopyButton>
           </div>
-          <pre className="overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
+          <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
             {codeUnavailable ? '사용 가능한 연결 코드가 필요합니다. 새 코드를 발급해 주세요.' : installCommand}
           </pre>
         </div>

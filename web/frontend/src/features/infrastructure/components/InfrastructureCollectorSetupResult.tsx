@@ -108,14 +108,14 @@ export function InfrastructureCollectorSetupResult({
           <p className="type-label text-text">otelcol-contrib.yaml</p>
           <CopyButton disabled={!address.valid} onCopy={() => copy(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
-        <pre className="max-h-80 overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{config}</pre>
+        <pre data-scroll-x data-scroll-y className="max-h-80 overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{config}</pre>
       </div>
       <div className="space-y-label">
         <div className="flex items-center justify-between gap-2">
           <p className="type-label text-text">실행 명령</p>
           <CopyButton onCopy={() => copy(RUN_COMMAND[mode])} title="실행 명령 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
-        <pre className="overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{RUN_COMMAND[mode]}</pre>
+        <pre data-scroll-x className="overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{RUN_COMMAND[mode]}</pre>
       </div>
       <TelemetryReceiptStatus
         path={`/infrastructure-resources/${setup.id}/setup-status`}

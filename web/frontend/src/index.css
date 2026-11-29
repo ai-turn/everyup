@@ -153,6 +153,44 @@
   margin-inline: -1rem;
 }
 
+/* 한 줄 조작 줄(탭·상태 탭·스크롤 선택지)의 가로 넘침(DESIGN.md §3.9). 좁은 화면에서만 넘치고, 넘치면 그 줄만 가로로 민다.
+   - 세로는 자른다. overflow-x만 auto로 두면 세로도 auto로 계산되어, 밑줄 탭의 1px(-mb-px)이 세로 스크롤바가 되었다(서버 상태 탭).
+   - 스크롤바는 숨기고, 넘친 쪽 가장자리를 흐려 더 있음을 알린다(스크롤 타임라인을 아는 브라우저만. 모르면 흐림 없이 민다).
+   - 포커스 링(2px + 간격 2px)과 밑줄이 잘리지 않게 안쪽 4px을 두고 같은 만큼 끌어당긴다(자리는 그대로다).
+   이 줄은 넘치도록 설계된 영역이므로 요소에 data-scroll-x를 함께 단다(e2e no-overflow가 이 표시만 허용한다). */
+@utility scroll-strip {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem;
+  margin: -0.25rem;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to right, transparent, black var(--strip-fade-start), black calc(100% - var(--strip-fade-end)), transparent);
+    animation: scroll-strip-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@property --strip-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --strip-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+/* 맨 앞에서는 오른쪽만, 맨 끝에서는 왼쪽만 흐린다. 넘치지 않으면 타임라인이 없어 둘 다 0이다. */
+@keyframes scroll-strip-fade {
+  0% { --strip-fade-start: 0px; --strip-fade-end: 1.5rem; }
+  10% { --strip-fade-start: 1.5rem; }
+  90% { --strip-fade-end: 1.5rem; }
+  100% { --strip-fade-start: 1.5rem; --strip-fade-end: 0px; }
+}
+
 /* 두 줄 목록(ListRow)의 행은 hover 채움 때문에 px-3 py-2.5 패딩을 가진다. 목록을 그만큼 사방으로 펼쳐
    글자가 본문 정렬선에 서고, 앞뒤의 간격 토큰(제목 → 내용 16, 라벨 → 항목 8)이 보이는 간격 그대로가 되게 한다
    (DESIGN.md §3.7 세로 위계). 패딩이 간격에 더해지면 같은 mb-3이 목록 앞에서는 14px, 표 앞에서는 29px로 보였다. */

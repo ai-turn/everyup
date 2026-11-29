@@ -188,7 +188,7 @@ export function LoginPage() {
                   </p>
                   <div className="space-y-intra">
                     <p className="type-body text-text-muted">① 환경 변수 설정 후 재시작</p>
-                    <pre className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
+                    <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
 {`# docker-compose.yml
 environment:
   EVERYUP_ADMIN_USERNAME: admin
@@ -209,7 +209,7 @@ docker compose restart`}
                   <p className="type-body text-text-muted">
                     데이터 볼륨을 제거하고 재시작하면 초기 설정 화면으로 돌아갑니다. 모니터링 데이터는 유지됩니다.
                   </p>
-                  <pre className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
+                  <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
 {`# 컨테이너 중지 후 데이터 볼륨 삭제
 docker compose down
 docker volume rm everyup-data

@@ -77,8 +77,7 @@ export function ServerTable({ rows, matches, buckets }: {
   const errorLogs = (row: ServerRow) => <Value row={row} metric="errorLogs" render={(value) => value.toLocaleString()} />;
 
   // 열은 뷰포트가 아니라 목록 폭에 맞춘다(DESIGN.md §4.5). 좁아지면 수치를 이름 아래 줄로 모은다.
-  return <div className="@container">
-    <ResourceTable rows={rows} rowKey={(row) => row.server.id} ariaLabel="서버 그리드" columns={[
+  return <ResourceTable rows={rows} rowKey={(row) => row.server.id} ariaLabel="서버 그리드" columns={[
       { key: 'server', label: '서버', className: '@3xl:w-56', render: (row) => {
         const matched = matches.get(row.server.id) ?? [];
         return <div className="flex min-w-0 items-center gap-lead">
@@ -100,12 +99,11 @@ export function ServerTable({ rows, matches, buckets }: {
         <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
         {row.cause && <Tooltip content={row.cause.text}><p className="truncate type-caption text-text-faint">{row.cause.text}</p></Tooltip>}
       </> },
-      { key: 'cpu', label: 'CPU', className: 'hidden w-32 @3xl:table-cell', render: usage('cpu') },
-      { key: 'memory', label: '메모리', className: 'hidden w-32 @3xl:table-cell', render: usage('memory') },
-      { key: 'disk', label: '디스크', className: 'hidden w-32 @4xl:table-cell', render: usage('disk') },
-      { key: 'uptime', label: '업타임 · 24시간', className: 'hidden w-52 @5xl:table-cell', render: uptime },
+      { key: 'cpu', label: 'CPU', className: 'w-32', hideBelow: '@3xl', render: usage('cpu') },
+      { key: 'memory', label: '메모리', className: 'w-32', hideBelow: '@3xl', render: usage('memory') },
+      { key: 'disk', label: '디스크', className: 'w-32', hideBelow: '@4xl', render: usage('disk') },
+      { key: 'uptime', label: '업타임 · 24시간', className: 'w-52', hideBelow: '@5xl', render: uptime },
       { key: 'errorLogs', label: '에러 로그', className: 'w-20', align: 'right', render: errorLogs },
-      { key: 'collected', label: '수집', className: 'hidden @6xl:table-cell', render: (row) => <span className="block truncate type-caption text-text-faint">{collectedText(row) || '연결 전'}</span> },
-    ]} />
-  </div>;
+      { key: 'collected', label: '수집', hideBelow: '@6xl', render: (row) => <span className="block truncate type-caption text-text-faint">{collectedText(row) || '연결 전'}</span> },
+    ]} />;
 }

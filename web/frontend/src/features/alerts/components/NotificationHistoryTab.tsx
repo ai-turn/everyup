@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { ButtonLink, FilterChips, Pagination, SearchInput, ListToolbar, Select, StatusLight } from '../../../components/common';
+import { ButtonLink, FilterChips, Pagination, SearchInput, ListToolbar, Select, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { api, type AlertRule, type NotificationChannel, type NotificationHistory } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
@@ -249,16 +249,17 @@ export function NotificationHistoryTab({ channels, rules, initialStatus }: Notif
       {/* History Table */}
       {!error && <div>
         {view === 'card' ? <HistoryCards rows={groupedRows} loading={loading} rules={rules} /> : (
-        <div className="table-bleed overflow-x-auto">
-          <table aria-label="발송 이력 그리드" className="w-full min-w-[960px] table-fixed">
+        // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
+        <div className="@container table-bleed">
+          <table aria-label="발송 이력 그리드" className="w-full table-fixed">
             <thead>
               <tr className="border-b border-border">
-                <th className={`${thClass} w-[110px]`}>상태</th>
-                <th className={`${thClass} w-[160px]`}>규칙</th>
-                <th className={`${thClass} w-[190px]`}>채널</th>
+                <th className={`${thClass} w-24`}>상태</th>
+                <th className={thClass}>규칙</th>
+                <th className={`${thClass} ${HIDE_BELOW['@4xl']} w-40`}>채널</th>
                 <th className={thClass}>메시지</th>
-                <th className={`${thClass} w-[110px]`}>심각도</th>
-                <th className={`${thClass} w-[170px] text-right`}>시간</th>
+                <th className={`${thClass} ${HIDE_BELOW['@3xl']} w-20`}>심각도</th>
+                <th className={`${thClass} w-40 text-right`}>시간</th>
               </tr>
             </thead>
             <tbody>
@@ -299,12 +300,16 @@ export function NotificationHistoryTab({ channels, rules, initialStatus }: Notif
                     >
                       <td className="px-4 cell">
                         <StatusLight {...historyStatus(item.status)} />
+                        {item.severity && <div className={`${FOLD_ABOVE['@3xl']} mt-intra`}><SeverityBadge severity={item.severity} /></div>}
                       </td>
                       <td className="px-4 cell">
                         <p className="truncate type-body text-text">{rule ?? typeLabel(item.alertType)}</p>
-                        {rule && <p className="truncate type-caption text-text-muted">{typeLabel(item.alertType)}</p>}
+                        <p className="truncate type-caption text-text-muted">
+                          {rule && typeLabel(item.alertType)}
+                          <span className={FOLD_ABOVE['@4xl']}>{`${rule ? ' · ' : ''}${item.channelName}`}</span>
+                        </p>
                       </td>
-                      <td className="px-4 cell">
+                      <td className={`${HIDE_BELOW['@4xl']} px-4 cell`}>
                         <div className="flex min-w-0 items-center gap-2">
                           <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${channelStyle.bg}`}>
                             <ChannelIcon type={item.channelType} size={13} className={channelStyle.text} />
@@ -316,7 +321,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus }: Notif
                         <p className="truncate type-body text-text">{item.message}</p>
                         <FailureReason item={item} />
                       </td>
-                      <td className="px-4 cell">
+                      <td className={`${HIDE_BELOW['@3xl']} px-4 cell`}>
                         {item.severity && (
                           <SeverityBadge severity={item.severity} />
                         )}

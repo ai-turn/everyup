@@ -26,15 +26,15 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
       </div>
       {/* 실패 원인(span status message). 저장만 되고 어디에도 보이지 않았다. */}
       {req.error && <p className="mt-1 line-clamp-2 break-all font-mono text-text">{req.error}</p>}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-text-muted lg:hidden">
-        <span className={`sm:hidden ${statusClass(req.statusCode)}`}>{req.statusCode}</span>
-        <span className="sm:hidden">{duration ?? '소요 미측정'}</span>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-text-muted @3xl:hidden">
+        <span className={`@xl:hidden ${statusClass(req.statusCode)}`}>{req.statusCode}</span>
+        <span className="@xl:hidden">{duration ?? '소요 미측정'}</span>
         <span>{time}</span>
       </div>
     </td>
-    <td className={`hidden px-4 py-2 text-right tabular-nums sm:table-cell ${statusClass(req.statusCode)}`}>{req.statusCode}</td>
-    <td className="hidden px-4 py-2 text-right tabular-nums text-text sm:table-cell">{duration ?? '-'}</td>
-    <td className="hidden whitespace-nowrap px-4 py-2 text-right tabular-nums text-text-muted lg:table-cell">{time}</td>
+    <td className={`hidden px-4 py-2 text-right tabular-nums @xl:table-cell ${statusClass(req.statusCode)}`}>{req.statusCode}</td>
+    <td className="hidden px-4 py-2 text-right tabular-nums text-text @xl:table-cell">{duration ?? '-'}</td>
+    <td className="hidden whitespace-nowrap px-4 py-2 text-right tabular-nums text-text-muted @3xl:table-cell">{time}</td>
   </tr>;
 }
 
@@ -59,13 +59,13 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
           action={filtered ? { label: '필터 해제', onClick: onClear } : undefined}
         />;
   } else {
-    content = <div className="table-bleed">
+    content = <div className="@container table-bleed">
           <table aria-label="API 요청 목록" className="w-full table-fixed type-caption">
             <thead className="border-b border-border text-text-muted"><tr>
               <th scope="col" className="px-4 py-3 text-left font-medium">요청</th>
-              <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium sm:table-cell">상태</th>
-              <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium sm:table-cell">소요</th>
-              <th scope="col" className="hidden w-44 px-4 py-3 text-right font-medium lg:table-cell">시작</th>
+              <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @xl:table-cell">상태</th>
+              <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">소요</th>
+              <th scope="col" className="hidden w-44 px-4 py-3 text-right font-medium @3xl:table-cell">시작</th>
             </tr></thead>
             <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} onSelect={onSelect} />)}</tbody>
           </table>
