@@ -23,7 +23,15 @@ export function ThemePicker({ value, onChange }: { value: Theme; onChange: (them
               className="flex h-12 items-end gap-1.5 rounded-md border border-border bg-bg p-1.5"
             >
               <span className="h-full flex-1 rounded-sm bg-surface-hover" />
-              <span className="h-2.5 w-5 rounded-sm bg-accent" />
+              {/* 어두운 테마끼리는 바탕만으로 구분이 어려워 상태색 셋을 함께 보인다. */}
+              <span className="flex h-full flex-col items-end justify-between">
+                <span className="flex gap-1">
+                  <span className="size-1.5 rounded-full bg-crit" />
+                  <span className="size-1.5 rounded-full bg-attn" />
+                  <span className="size-1.5 rounded-full bg-ok" />
+                </span>
+                <span className="h-2.5 w-5 rounded-sm bg-accent" />
+              </span>
             </span>
             <span className="type-label-sm text-text">{t.label}</span>
           </span>

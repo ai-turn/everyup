@@ -5,7 +5,7 @@ var theme = null;
 try {
   theme = localStorage.getItem('theme');
 } catch { /* storage 차단 시 OS 설정을 따른다 */ }
-if (['dark', 'light', 'latte', 'mocha'].indexOf(theme) < 0) {
+if (['dark', 'light', 'latte', 'mocha', 'dracula', 'tokyo-night', 'gruvbox-dark', 'solarized-light'].indexOf(theme) < 0) {
   theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 document.documentElement.dataset.theme = theme;

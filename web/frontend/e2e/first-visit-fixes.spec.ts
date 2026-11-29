@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { mockRouter } from '../src/services/mockRouter';
+import { THEMES } from '../src/contexts/themes';
 import type { ApiRequest, LogEntry, ServiceHistoryPoint, TraceDetail } from '../src/services/api';
 
 const payment = './servers/agent_demo_01/containers/shop%3Apayment-worker';
@@ -119,7 +120,7 @@ async function contrast(locator: Locator, border = false) {
   }, border);
 }
 
-for (const theme of ['light', 'dark', 'latte', 'mocha'] as const) {
+for (const { value: theme } of THEMES) {
   test(`${theme} demo and form colors preserve legibility`, async ({ page }) => {
     await page.addInitScript(value => localStorage.setItem('theme', value), theme);
     await page.setViewportSize({ width: 390, height: 844 });

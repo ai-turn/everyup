@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: EveryUp
-description: 개발자용 모니터링 대시보드. 테마 4종(다크·라이트·Catppuccin Latte·Catppuccin Mocha)이 같은 의미 토큰을 쓰고, 유채색은 강조 하나와 상태·데이터에만 싣는다.
+description: 개발자용 모니터링 대시보드. 테마 8종(다크·라이트·Catppuccin Latte·Catppuccin Mocha·Dracula·Tokyo Night·Gruvbox Dark·Solarized Light)이 같은 의미 토큰을 쓰고, 유채색은 강조 하나와 상태·데이터에만 싣는다.
 colors:
   bg: "#ffffff"
   bg-subtle: "#ffffff"
@@ -134,7 +134,7 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 ### 1.1 토큰 규약 — 테마는 토큰이 바꾼다
 
-색 값은 [`src/tokens.css`](src/tokens.css) 한 파일에만 있다(2026-11-28, G안). 테마는 네 개이고 `<html data-theme="dark|light|latte|mocha">`가 고른다. 토큰 이름 34개는 테마와 무관하고, 테마는 그 이름에 값을 연결하는 표의 열 하나다. 새 테마는 `tokens.css`에 `[data-theme]` 블록 하나, `contexts/themes.ts`의 `THEMES`와 `public/theme-init.js`의 목록에 한 줄씩 더한다.
+색 값은 [`src/tokens.css`](src/tokens.css) 한 파일에만 있다(2026-11-28, G안). 테마는 여덟 개(어두운 테마 다섯, 밝은 테마 셋)이고 `<html data-theme="…">`가 고른다: `dark`, `light`, `latte`, `mocha`, `dracula`, `tokyo-night`, `gruvbox-dark`, `solarized-light`. 토큰 이름 34개는 테마와 무관하고, 테마는 그 이름에 값을 연결하는 표의 열 하나다. 새 테마는 `tokens.css`에 `[data-theme]` 블록 하나, `contexts/themes.ts`의 `THEMES`와 `public/theme-init.js`의 목록에 한 줄씩 더하고, 어두운 테마(`color-scheme: dark`)면 `index.css`의 `@variant dark` 목록에도 더한다. 네 목록이 어긋나거나 대비 규칙(§1.3)을 어기면 `pnpm lint`(`scripts/check-theme-contrast.mjs`)가 실패한다.
 
 `index.css`는 Tailwind 기본 팔레트를 지우고(`--color-*: initial`) 색 유틸리티를 토큰에만 연결한다(`@theme inline`). 그래서 `bg-sky-500`·`text-white` 같은 클래스는 아무것도 만들지 않고, `pnpm lint`가 막는다. `dark:` 변형도 쓰지 않는다(외부 서비스를 흉내 내는 채널 미리보기만 예외).
 
@@ -148,11 +148,11 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 인라인 스타일·SVG 속성은 `var(--토큰)`을 쓴다(`stroke="var(--chart-1)"`). `var()`는 그 자리에서 풀리므로 테마가 바뀌어도 다시 그릴 필요가 없다.
 
-**선택과 저장.** 테마는 환경 설정의 "화면" 섹션(라디오 그룹, 견본은 각 테마의 토큰을 그대로 읽는다)에서만 고른다. 고르면 `localStorage.theme`에 남고, 고른 적이 없으면 OS의 라이트/다크를 따라간다(OS 설정이 바뀌면 같이 바뀐다). 첫 페인트 전에 `public/theme-init.js`가 `data-theme`를 붙인다.
+**선택과 저장.** 테마는 환경 설정의 "화면" 섹션(라디오 그룹, 데스크톱 4열·모바일 2열)에서만 고른다. 견본은 `data-theme`를 단 요소 안에서 그 테마의 토큰을 그대로 읽어 바탕·표면·강조와 상태색 점 셋(장애·확인 필요·정상)을 보인다. 어두운 테마끼리는 바탕만으로 구분이 어려워 점을 더했다. 고르면 `localStorage.theme`에 남고, 고른 적이 없으면 OS의 라이트/다크를 따라간다(OS 설정이 바뀌면 같이 바뀐다). 첫 페인트 전에 `public/theme-init.js`가 `data-theme`를 붙인다.
 
 ### 1.2 토큰 표
 
-라이트·다크 값만 적는다. Latte·Mocha는 Catppuccin 공식 값이고 `tokens.css`에 있다.
+라이트·다크 값만 적는다. 나머지 여섯 테마는 각 프로젝트의 공식 팔레트(Catppuccin, Dracula 스펙, folke/tokyonight.nvim night, morhetz/gruvbox medium, altercation/solarized)이고, 공식 색을 어느 토큰에 대응시켰는지는 `tokens.css`의 블록 주석에 있다.
 
 | 토큰 | 클래스 | 역할 | 라이트 | 다크 |
 |---|---|---|---|---|
@@ -170,8 +170,8 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | accent-text | `text-accent-text` | accent 채움 위 글자 | `#ffffff` | `#0a0a0b` |
 | focus | `outline-focus` | 포커스 링 | `#5b4fd1` | `#8f8ff5` |
 | crit · crit-text · crit-bg · crit-border | | 장애: 채움·글자·옅은 바탕·경계 | `#cf3a3a` | `#ef6461` |
-| attn · attn-text · attn-bg | | 확인 필요 | `#a06e14` | `#d6a243` |
-| ok · ok-text · ok-bg | | 정상 | `#1f8f5a` | `#3fb57a` |
+| attn · attn-text · attn-bg | | 확인 필요 | `#a06e14` (글자 `#9c6b14`) | `#d6a243` |
+| ok · ok-text · ok-bg | | 정상 | `#1f8f5a` (글자 `#1d8554`) | `#3fb57a` |
 | wait | `bg-wait` | 대기·일시 중지·모름 채움 | `#70707a` | `#80808a` |
 | chart-1 ~ chart-5 | `var(--chart-N)` | 차트 시리즈(§1.6) | | |
 | deploy-marker | `var(--deploy-marker)` | 차트의 배포 표시선 | accent | accent |
@@ -184,7 +184,22 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 ### 1.3 글자 3단 위계
 
-`text` > `text-muted` > `text-faint`. 모든 테마에서 bg·surface 위 4.5:1 이상이다. Latte만 공식 값이 모자라 `text-faint`(`#63667d`), `attn-text`(`#8f5a0e`), `ok-text`(`#2d7a1f`)를 어둡게 보정했다. 읽는 문장에는 `text-faint`를 쓰지 않는다. `text-faint`는 시각·개수·축처럼 훑는 값 전용이다.
+`text` > `text-muted` > `text-faint`. 모든 테마에서 bg·surface 위 4.5:1 이상이다.
+
+**대비 규칙** (`scripts/check-theme-contrast.mjs`, `pnpm lint`): 글자 역할(`text`·`text-muted`·`text-faint`·`crit-text`·`attn-text`·`ok-text`·`accent`)은 `bg`·`surface` 위 4.5:1, `accent-text`는 `accent` 위 4.5:1, 파괴 버튼의 `bg`는 `crit` 위 4.5:1, `control-border`는 `surface`와 입력 바탕 `surface-hover` 위 3:1이다. 상태 채움 `crit`·`attn`·`ok`와 `accent`는 서로 OKLab 거리 0.1 이상 떨어져야 한다(StatusShape가 모양으로도 구분하지만 색만 보는 자리도 있다).
+
+공식 값이 모자라면 채움은 두고 글자 역할만 보정한다. 보정한 값:
+
+| 테마 | 보정 |
+|---|---|
+| 라이트 | `attn-text` `#9c6b14`(시안 `#a06e14` 4.4:1), `ok-text` `#1d8554`(시안 `#1f8f5a` 4.1:1) |
+| Latte | `text-faint` `#63667d`, `attn-text` `#8f5a0e`, `ok-text` `#2d7a1f` |
+| Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#8592b8`(Comment를 밝힘), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 입력 바탕 위 2.5:1) |
+| Tokyo Night | `text-faint` `#7c83a8`(dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
+| Gruvbox Dark | bright red `#fb4934`가 4.3:1이라 `crit`·`crit-text` `#fb5844`(파괴 버튼이 채움과 글자를 같은 쌍으로 쓴다) |
+| Solarized Light | `text`는 base01 대신 base02 `#073642`(base01·base00이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다). `text-faint` `#5e737a`(base00 4.1:1), `accent` `#2074af`(blue 3.4:1), `attn-text` `#8c6a00`(yellow 3.0:1), `ok-text` `#207c75`, `crit`·`crit-text` `#d3302d`(red 4.3:1). 정상은 green 대신 **cyan**이다: green `#859900`은 올리브색이라 yellow와 OKLab 거리 0.08로 구분되지 않는다 |
+
+Dracula는 선명한 공식 색을 상태·차트에만 싣고, 표면은 공식 배경 단계 중 어두운 쪽(BGDark·BGDarker)을 쓴다. 읽는 문장에는 `text-faint`를 쓰지 않는다. `text-faint`는 시각·개수·축처럼 훑는 값 전용이다.
 
 ### 1.4 강조 · 상태
 
@@ -199,7 +214,7 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | 옅은 바탕 | `bg-crit-bg` | `bg-attn-bg` | `bg-ok-bg` | `bg-surface-hover` |
 | 경계 | `border-crit-border` | | | |
 
-글자 토큰을 채움에 쓰는 것(`bg-crit-text`)은 `pnpm lint`가 막는다. 파괴 확정 버튼은 `bg-crit text-bg`다(네 테마 모두 4.5:1).
+글자 토큰을 채움에 쓰는 것(`bg-crit-text`)은 `pnpm lint`가 막는다. 파괴 확정 버튼은 `bg-crit text-bg`다(모든 테마 4.5:1, §1.3).
 
 ### 1.5 로그 레벨
 
@@ -378,7 +393,7 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 환경 설정
 ```
 
-G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 34px 줄, 20px 아이콘(내비게이션 단계, §4.1 아이콘), 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰색, 다크는 한 단 어둡다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 테마 4칸 선택(§1.1)과 로그인한 계정(이름 + `관리자`)이다. 장애 수 배지는 개요 항목의 옅은 빨강 알약(`bg-crit-bg text-crit-text`)이다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
+G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 34px 줄, 20px 아이콘(내비게이션 단계, §4.1 아이콘), 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰색, 다크는 한 단 어둡다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 로그인한 계정(이름 + `관리자`)이다(테마는 환경 설정에서만 고른다, §1.1). 장애 수 배지는 개요 항목의 옅은 빨강 알약(`bg-crit-bg text-crit-text`)이다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
 
 **서버와 컨테이너의 아이콘은 다르다.** 서버 `Server`, Docker 컨테이너·Docker Collector `Container`, 직접 연결한 앱 `AppWindow`, 업타임 모니터 `Activity`. 같은 아이콘이면 사이드바, 개요의 범위 줄, 명령 팔레트에서 구분되지 않는다. 세 곳이 같은 아이콘을 쓴다.
 
@@ -719,7 +734,7 @@ const { rows, gaps } = splitGaps(data);              // 행마다 t(epoch ms)
 
 | export | 역할 |
 |--------|------|
-| `useChartTheme()` | CSS var를 읽어 `{gridColor, tickColor, surfaceColor, primaryColor, errorColor, warnColor}`(`surfaceColor`는 누적 막대 사이 헤어라인과 활성 점 테두리, `errorColor`·`warnColor`는 상태 채움 §1.4). `<html>.dark` 변경을 구독한다 — 렌더 시점에 한 번 읽는 방식은 테마를 바꿔도 라이트 색이 남았다 |
+| `useChartTheme()` | CSS var를 읽어 `{gridColor, tickColor, surfaceColor, primaryColor, errorColor, warnColor}`(`surfaceColor`는 누적 막대 사이 헤어라인과 활성 점 테두리, `errorColor`·`warnColor`는 상태 채움 §1.4). 값이 `var(--토큰)`이라 테마를 바꿔도 다시 그릴 필요가 없다(구독하지 않는다) |
 | `gridProps` `xAxisProps` `yAxisProps` `tooltipCursor` | 축·그리드 |
 | `timeXAxisProps` `timeTicks` `formatTimeTick` `formatTimeLabel` | 숫자 시간축 — 정시 눈금, 24시간제, 툴팁 제목에 날짜 |
 | `niceYAxis` `niceTicks` | Y축 눈금 1·2·2.5·5×10ⁿ (0·25·50·75·100) |
@@ -1206,7 +1221,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 - **전역 포커스 링** `:focus-visible` 2px `focus` + 2px offset. 개별 컴포넌트에서 재정의 금지. 2026-11-13까지 primary였는데, 다크 배경에서 3.38~3.62로 3:1 하한에 붙어 있었고 `surface` 위에서는 2.51로 미달이었다. `action`은 라이트 5.27~6.00, 다크 6.34~9.15다
 - **잘라 내는 컨테이너 안의 포커스 링에는 여백을 둔다** (2026-11-19). 링은 요소 바깥 4px(2px + offset 2px)에 그려지므로 `overflow`가 걸린 스크롤 영역이나 화면 가장자리에 붙은 항목은 링이 잘린다. 그 안쪽에 링이 들어갈 여백을 둔다: 사이드바 nav의 `py-1`, 로고 링크를 블록 가장자리에서 띄운 `px-3` 블록 + 링크의 `px-1`, 모바일 하단 내비의 `px-1 pt-1`, 탭 목록과 앱 선택 영역의 `p-1` + `-m-1`(§4.6). 자리를 바꾸지 않으려면 같은 값의 음수 마진으로 끌어당긴다
-- **네이티브 컨트롤도 테마를 따른다** — `:root`는 `color-scheme: light`, `.dark`는 `color-scheme: dark`다. 선언이 없던 때는 다크 모드에서도 체크박스(`accent-accent`)의 빈 칸, 자동완성 배경, 기본 스크롤바가 라이트로 그려졌다
+- **네이티브 컨트롤도 테마를 따른다** — 테마 블록마다 `color-scheme`을 선언한다(밝은 테마 `light`, 어두운 테마 `dark`). 선언이 없던 때는 다크 모드에서도 체크박스(`accent-accent`)의 빈 칸, 자동완성 배경, 기본 스크롤바가 라이트로 그려졌다
 - **강제 색상 모드(Windows 고대비)** — 브라우저가 배경색을 지워 상태 점·게이지·체크 띠가 사라진다. `index.css`가 `bg-status-*-fill`을 쓰는 요소에만 `forced-color-adjust: none`을 걸어 색을 남긴다. 라벨 없는 점(§5.2)은 그 색이 유일한 시각 정보다. 새 상태 채움이 이 이름을 벗어나면 고대비 모드에서 사라진다
 - **문장 안의 링크는 밑줄을 긋는다** — `action`과 본문 글자의 대비는 라이트 1.91, 다크 1.27로 3:1에 못 미친다. 색만으로는 링크와 주변 글자를 구분하지 못한다(WCAG 1.4.1). 표 셀 제목, 내비, 아이콘이 붙은 독립 링크처럼 자리가 링크임을 말하는 곳은 예외다. 2026-11-13 기준 문장 안 링크(`DockerEnvironmentHint` — 2026-11-15 삭제, 연결 다이얼로그의 안내문 등)는 이미 `underline underline-offset-2`를 쓰고 있었고, 이 규칙은 그 관례를 명문화한 것이다
 - **Skip link** `MainLayout`의 `#main-content` 스킵 링크
