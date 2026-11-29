@@ -37,12 +37,18 @@ membership. A Server is the only unit a user organizes targets into.
 
 ## Consequences
 
-- Upgrading renames Servers whose names collided across Groups instead of
-  merging them: the oldest keeps its name, the others get their old Group's
-  name appended (`api (Staging)`), then ` (2)` if that is taken too.
-- The `projects` table and the `project_id` columns stay in storage, unread
-  and empty of membership, so an older binary still starts after a rollback.
-  Dropping them needs a table rebuild because of their foreign keys.
+- Upgrading to v1.0.0 renames Servers whose names collided across Groups
+  instead of merging them: the oldest keeps its name, the others get their old
+  Group's name appended (`api (Staging)`), then ` (2)` if that is taken too.
+- Through v1.0.0 the `projects` table and the `project_id` columns stayed in
+  storage, unread and empty of membership, so an older binary still started
+  after a rollback. The next release drops them (migrateV62, rebuilding
+  `servers` and `observed_services`, whose `project_id` had a foreign key),
+  together with the code that read Groups during the upgrade. From then on:
+  - a database is upgraded from v0.9.0-legacy-ui or later. An older database
+    that still has Groups stops at startup until v1.0.0 has converted it;
+  - a release before it no longer starts on an upgraded database. Going back
+    means restoring a backup taken before the upgrade.
 - Collection keys, ingest, and enrollment do not change.
 - ADR 0003 (membership inherited from Agents) and ADR 0008 (the Group name)
   no longer apply. ADR 0011 and ADR 0012 still decide what a Server owns;

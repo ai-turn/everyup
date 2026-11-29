@@ -19,9 +19,7 @@ func TestMigrateV46AddsDirectTelemetryTablesWithoutChangingExistingIdentities(t 
 
 	for _, statement := range []string{
 		`PRAGMA foreign_keys = ON`,
-		`CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL)`,
 		`CREATE TABLE agents (id TEXT PRIMARY KEY, api_key_hash TEXT NOT NULL)`,
-		`INSERT INTO projects (id, name) VALUES ('project-1', 'Existing project')`,
 		`INSERT INTO agents (id, api_key_hash) VALUES ('agent-1', 'agent-hash')`,
 	} {
 		if _, err := DB.Exec(statement); err != nil {
@@ -46,8 +44,8 @@ func TestMigrateV46AddsDirectTelemetryTablesWithoutChangingExistingIdentities(t 
 	}
 
 	if _, err := DB.Exec(`
-		INSERT INTO observed_services (id, name, project_id, created_at, updated_at)
-		VALUES ('service-1', 'Checkout API', 'project-1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		INSERT INTO observed_services (id, name, created_at, updated_at)
+		VALUES ('service-1', 'Checkout API', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 	`); err != nil {
 		t.Fatalf("insert observed service: %v", err)
 	}

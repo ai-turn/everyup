@@ -81,7 +81,7 @@ VALUES (?, ?, '', ?, ?, 'active', ?, ?, ?, ?, ?)`,
 			return err
 		}
 		// Every Docker environment is a server (migrateV59).
-		return attachAgentServerTx(tx, agent.ID, agent.Name, nil, now)
+		return attachAgentServerTx(tx, agent.ID, agent.Name, now)
 	})
 }
 
@@ -143,7 +143,7 @@ VALUES (?, ?, '', ?, ?, 'active', ?, ?, ?, ?, ?)`,
 			if _, err := tx.Exec(`UPDATE agents SET server_id = ? WHERE id = ?`, serverID, agent.ID); err != nil {
 				return err
 			}
-		} else if err := attachAgentServerTx(tx, agent.ID, agent.Name, nil, now); err != nil {
+		} else if err := attachAgentServerTx(tx, agent.ID, agent.Name, now); err != nil {
 			// Every Docker environment is a server (migrateV59).
 			return err
 		}

@@ -21,6 +21,17 @@ docker compose up -d
 Data lives in the `everyup-data` volume, so it survives the container being recreated. For an
 important production deployment, take a [backup](./backup-restore) first.
 
+::: warning Versions you can upgrade from
+You can upgrade directly from `v0.9.0-legacy-ui` or later. A database from an older build that used
+groups must first be started once with `aiturn/everyup:1.0.0`, which converts the groups; then
+upgrade to the latest version. If you skip that step, Web does not start and logs
+`this database still has groups`.
+
+The release after v1.0.0 removes the leftover group data from the database. After upgrading to it,
+you cannot go back to v1.0.0 or earlier; to go back, restore a [backup](./backup-restore) taken
+before the upgrade.
+:::
+
 ::: tip Upgrading turns Docker environments into servers
 Hosts connected as **Docker 환경** (Docker environments) in earlier versions become servers with the same
 name after the upgrade, and their containers move to the server's **컨테이너** (Containers) tab. Old
