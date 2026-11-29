@@ -4,6 +4,22 @@
 
 ---
 
+## [2026-11-29] 테마 4종 추가: Dracula · Tokyo Night · Gruvbox Dark · Solarized Light
+
+환경 설정의 테마를 4종에서 8종(어두운 테마 5, 밝은 테마 3)으로 늘렸다. 값은 각 프로젝트의 공식 팔레트이고, 공식 색을 어느 토큰에 대응시켰는지는 `tokens.css`의 블록 주석에 적었다.
+
+### 주요 변경
+- `tokens.css`에 `dracula`·`tokyo-night`·`gruvbox-dark`·`solarized-light` 블록을 더했다. 컴포넌트는 바뀌지 않았다(의미 토큰만 쓴다).
+- 대비 검사 `scripts/check-theme-contrast.mjs`를 `pnpm lint`에 붙였다. 모든 테마에서 글자 역할 4.5:1, 입력 경계 3:1, 상태 채움·강조색끼리 OKLab 거리를 보고, 테마 목록 네 곳(`tokens.css`·`themes.ts`·`theme-init.js`·`index.css`의 `@variant dark`)이 같은지도 본다.
+- 공식 값이 4.5:1에 못 미치는 글자 역할은 보정했다(테마별 값은 `DESIGN.md` §1.3). Solarized Light의 정상 색은 green이 yellow와 구분되지 않아 cyan을 쓴다.
+- 검사가 기존 라이트 테마의 `attn-text`(4.4:1)·`ok-text`(4.1:1) 미달을 찾아 `#9c6b14`·`#1d8554`로 어둡게 고쳤다. 채움 색은 그대로다.
+- 테마 선택 견본에 상태색 점 셋을 더했다. 어두운 테마끼리 바탕만으로는 구분이 어려웠다.
+- e2e 테마 테스트는 `THEMES` 목록을 그대로 돈다(테마를 더해도 테스트를 고칠 필요가 없다).
+
+스크린샷: `plans/themes-four/screenshots/`.
+
+---
+
 ## [2026-11-29] 아이콘을 Lucide로 교체
 
 웹 화면의 아이콘을 Material 채움 아이콘에서 [Lucide](https://lucide.dev) 선 아이콘(`lucide-react`)으로 바꿨다. G안 디자인의 후속 작업이다.

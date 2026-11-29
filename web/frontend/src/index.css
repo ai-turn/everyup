@@ -7,8 +7,9 @@
 
 @import "tailwindcss";
 
-/* dark: 변형은 쓰지 않는다 — 테마 전환은 토큰이 한다. 외부 서비스를 흉내 내는 채널 미리보기만 어두운 테마 두 개를 묶어 쓴다. */
-@variant dark (:where([data-theme='dark'], [data-theme='mocha']) &);
+/* dark: 변형은 쓰지 않는다 — 테마 전환은 토큰이 한다. 외부 서비스를 흉내 내는 채널 미리보기만 어두운 테마를 묶어 쓴다.
+   목록은 tokens.css에서 color-scheme: dark인 테마와 같아야 한다(scripts/check-theme-contrast.mjs가 대조한다). */
+@variant dark (:where([data-theme='dark'], [data-theme='mocha'], [data-theme='dracula'], [data-theme='tokyo-night'], [data-theme='gruvbox-dark']) &);
 
 /* ─────────────────────────────────────────────────────────────
    색 규약(DESIGN.md §1): Tailwind 기본 팔레트를 지우고, 색 유틸리티는 tokens.css의 의미 토큰만 가리킨다.
