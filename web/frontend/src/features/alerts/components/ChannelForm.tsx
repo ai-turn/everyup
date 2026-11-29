@@ -421,7 +421,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
 
                                 {testState === 'success' && (
                                     <div className="flex items-start gap-2 px-3 py-2.5 bg-surface-hover rounded-md">
-                                        <CircleCheck className="text-ok-text icon-lead shrink-0" />
+                                        <CircleCheck className="text-ok-text icon-lead" />
                                         <div>
                                             <p className="type-body text-text">발송 성공</p>
                                             <p className="mt-1 type-body text-text-muted">{`${testTime}에 전송되었습니다`}</p>
@@ -431,7 +431,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
 
                                 {testState === 'error' && (
                                     <div className="flex items-start gap-2 px-3 py-2.5 bg-surface-hover rounded-md">
-                                        <CircleAlert className="text-crit-text icon-lead shrink-0" />
+                                        <CircleAlert className="text-crit-text icon-lead" />
                                         <div>
                                             <p className="type-body text-text">발송 실패</p>
                                             <p className="mt-1 type-body text-text-muted">{testError}</p>

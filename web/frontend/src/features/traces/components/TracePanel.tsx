@@ -309,7 +309,7 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
 
           {error && (
             <div className="flex items-start gap-3 px-3 py-2 bg-surface-hover rounded-md">
-              <CircleAlert className="text-crit-text shrink-0 icon-lead" />
+              <CircleAlert className="text-crit-text icon-lead" />
               <p className="type-body text-text">{error}</p>
             </div>
           )}

@@ -102,7 +102,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
       ) : error ? (
         <section role="alert" className="flex flex-col gap-lead rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <RefreshCwOff className="icon-lead shrink-0 text-attn-text" />
+            <RefreshCwOff className="icon-lead text-attn-text" />
             <div>
               <p className="type-label text-text">트레이스를 불러오지 못했습니다</p>
               <p className="mt-intra type-body text-text-muted">{error}</p>

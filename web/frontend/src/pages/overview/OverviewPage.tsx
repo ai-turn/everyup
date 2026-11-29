@@ -184,7 +184,7 @@ export function OverviewPage() {
               {timelineFailed && (
                 <div role="status" className="flex flex-col gap-label cell sm:flex-row sm:items-center sm:justify-between">
                   <p className="flex items-start gap-2 type-body text-text-muted">
-                    <RefreshCwOff className="icon-lead shrink-0 text-attn-text" />
+                    <RefreshCwOff className="icon-lead text-attn-text" />
                     <span><span className="type-label text-text">장애 이력을 불러오지 못했습니다</span>{' '}
                       {timeline.length > 0 ? '이전에 불러온 기록입니다. 최신 기록은 확인할 수 없습니다.' : '최근 7일간의 장애 기록을 확인할 수 없습니다.'}</span>
                   </p>

@@ -314,7 +314,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
                             {rule.name}
                           </span>
                           {rule.isSystem && (
-                            <Lock className="shrink-0 text-text-faint" />
+                            <Lock className="text-text-faint" />
                           )}
                         </div>
                         <p className="truncate type-caption text-text-faint">

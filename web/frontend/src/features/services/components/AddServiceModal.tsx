@@ -246,7 +246,7 @@ function AgentInstallCommand({
       </summary>
       <div className="space-y-heading pt-2">
         <div className="flex items-start gap-3 rounded-md bg-surface-hover p-3">
-          <Timer className="icon-lead shrink-0 text-attn-text" />
+          <Timer className="icon-lead text-attn-text" />
           <div className="min-w-0 flex-1">
             <p className="type-label text-text">일회용 연결 코드</p>
             <p className="mt-intra type-body text-text-muted">
@@ -503,7 +503,7 @@ export function AddServiceModal({
             {codeExpired && !connected && <p role="alert" className="type-body text-attn-text">설치 명령이 만료됐습니다. 아래에서 새 코드를 발급해 주세요.</p>}
             {connected ? (
               <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
-                <CircleCheck className="icon-lead shrink-0 text-ok-text" />
+                <CircleCheck className="icon-lead text-ok-text" />
                 <div>
                   <p className="type-body text-text">Docker Collector 연결을 확인했습니다</p>
                   <p className="mt-1 type-body text-text-muted">

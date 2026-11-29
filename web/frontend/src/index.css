@@ -169,7 +169,8 @@
   padding-block: 0.625rem;
 }
 
-/* 20px 아이콘을 옆 글의 첫 줄에 맞추는 2px(items-start 행의 배너·안내 문구). 간격이 아니라 정렬이다(DESIGN.md §3.7). */
+/* 16px 아이콘(LucideProvider 기본값)·16px 체크박스를 옆 글의 20px 첫 줄 가운데에 맞추는 2px(items-start 행의 배너·안내 문구).
+   간격이 아니라 정렬이다(DESIGN.md §3.7, §4.1 아이콘). */
 @utility icon-lead {
   margin-top: 0.125rem;
 }
