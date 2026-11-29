@@ -113,6 +113,22 @@ image tag and does not touch the public demo.
 Release publishes the images, and when the tag is the newest stable version, Deploy demo also moves
 the demo to it. To retry a failed release, run Actions → Release → **Run workflow** with the tag name.
 
+**Choosing the version number**: we follow [SemVer](https://semver.org/) (Release accepts only
+`vMAJOR.MINOR.PATCH[-prerelease]`). Do not bump per PR; batch merged work into one release.
+
+| Bump | When | Example |
+| --- | --- | --- |
+| **MAJOR** | Upgrading needs manual action by the operator (incompatible config, DB, API, or agent protocol). | A release that renames an env var so the compose file must change |
+| **MINOR** | It bundles several notable user-facing features. | v1.2.0: eight themes, Lucide icons, Pretendard font, uptime view rework |
+| **PATCH** | Bug fixes and UI polish with no new capability (spacing, colors, wording, icons). | v1.0.1: startup failure on restart. v1.1.0's "theme picker moved + group data cleanup" would also be a PATCH under this rule. |
+
+A DB migration that finishes on its own at startup is not a MAJOR change. If it cannot be rolled
+back, say so under "upgrade notes" in the release notes.
+
+**Hotfixing an older line**: when a newer MINOR is already out, branch `release/X.Y` from that line's
+last tag, commit the fix, and tag a PATCH (`vX.Y.Z+1`). The same fix must also land on main (v1.0.1's
+fix was already on main via #189). Tags on an older line do not move `latest`.
+
 **Image tags**: every published commit gets `sha-<commit>`. Every release tag gets `X.Y.Z`; `X.Y`
 and `latest` move only for a stable version (no suffix such as `-rc.1`) newer than every existing
 stable version. So `latest` is the newest stable release, and re-publishing an old version or cutting
