@@ -62,12 +62,13 @@ for (const [name, t] of Object.entries(themes)) {
 const names = Object.keys(themes).sort().join(',');
 const lists = {
   'contexts/themes.ts': [...read('src/contexts/themes.ts').matchAll(/value: '([\w-]+)'/g)].map((m) => m[1]),
-  'public/theme-init.js': [.../\[([^\]]*)\]\.indexOf\(theme\)/.exec(read('public/theme-init.js'))[1].matchAll(/'([\w-]+)'/g)].map((m) => m[1]),
+  'public/theme-init.js': [...(/\[([^\]]*)\]\.indexOf\(theme\)/.exec(read('public/theme-init.js'))?.[1] ?? '').matchAll(/'([\w-]+)'/g)].map((m) => m[1]),
 };
 for (const [file, list] of Object.entries(lists)) {
   if ([...list].sort().join(',') !== names) errors.push(`${file}의 테마 목록 [${list}]이 tokens.css [${names}]와 다르다`);
 }
-const darkVariant = /@variant dark \(:where\(([^)]*)\)/.exec(read('src/index.css'))[1];
+// 형식이 바뀌어 못 찾으면 빈 목록이 되어 아래 비교가 실패로 알린다.
+const darkVariant = /@variant dark \(:where\(([^)]*)\)/.exec(read('src/index.css'))?.[1] ?? '';
 const darkList = [...darkVariant.matchAll(/data-theme='([\w-]+)'/g)].map((m) => m[1]).sort().join(',');
 const darkThemes = Object.keys(themes).filter((n) => themes[n]['color-scheme'] === 'dark').sort().join(',');
 if (darkList !== darkThemes) errors.push(`index.css @variant dark [${darkList}]가 color-scheme: dark 테마 [${darkThemes}]와 다르다`);
