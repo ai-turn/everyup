@@ -4,11 +4,11 @@ name: EveryUp
 description: 개발자용 모니터링 대시보드. 테마 8종(다크·라이트·Catppuccin Latte·Catppuccin Mocha·Dracula·Tokyo Night·Gruvbox Dark·Solarized Light)이 같은 의미 토큰을 쓰고, 유채색은 강조 하나와 상태·데이터에만 싣는다.
 colors:
   bg: "#ffffff"
-  bg-subtle: "#ffffff"
+  bg-subtle: "#f7f7f8"
   surface: "#ffffff"
-  surface-hover: "#f4f4f6"
-  border: "#e8e8eb"
-  border-strong: "#d6d6dc"
+  surface-hover: "#f1f1f3"
+  border: "#e4e4e7"
+  border-strong: "#d4d4d8"
   text: "#18181b"
   text-muted: "#4f4f58"
   text-faint: "#6a6a74"
@@ -16,11 +16,11 @@ colors:
   accent-text: "#ffffff"
   focus: "#5b4fd1"
   crit: "#cf3a3a"
-  crit-text: "#cf3a3a"
+  crit-text: "#c43333"
   attn: "#a06e14"
-  attn-text: "#a06e14"
+  attn-text: "#8f6210"
   ok: "#1f8f5a"
-  ok-text: "#1f8f5a"
+  ok-text: "#197a4b"
   wait: "#70707a"
   chart-1: "#5b4fd1"
   chart-2: "#1f8f5a"
@@ -30,7 +30,7 @@ colors:
   deploy-marker: "#5b4fd1"
   uptime-ok: "#1f8f5a"
   uptime-fail: "#cf3a3a"
-  uptime-no-data: "#d6d6dc"
+  uptime-no-data: "#d4d4d8"
 typography:
   page-title:
     fontFamily: "Pretendard Variable"
@@ -157,11 +157,11 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | 토큰 | 클래스 | 역할 | 라이트 | 다크 |
 |---|---|---|---|---|
 | bg | `bg-bg` | 페이지 바탕 | `#ffffff` | `#0a0a0b` |
-| bg-subtle | `bg-bg-subtle` | 사이드바처럼 한 단 물러난 바탕 | `#ffffff` | `#0d0d0f` |
-| surface | `bg-surface` | 카드·입력·메뉴 표면 | `#ffffff` | `#111113` |
-| surface-hover | `bg-surface-hover` | hover 채움, 옅은 안쪽 채움, 선택된 세그먼트 | `#f4f4f6` | `#18181b` |
-| border | `border-border` | 헤어라인, 행 구분선, 눌린 채움(`bg-border`) | `#e8e8eb` | `#1f1f23` |
-| border-strong | `border-border-strong` | 알약, 짧은 막대의 트랙 | `#d6d6dc` | `#2b2b31` |
+| bg-subtle | `bg-bg-subtle` | 사이드바처럼 한 단 물러난 바탕 | `#f7f7f8` | `#0f0f11` |
+| surface | `bg-surface` | 카드·입력·메뉴 표면 | `#ffffff` | `#141416` |
+| surface-hover | `bg-surface-hover` | hover 채움, 옅은 안쪽 채움, 선택된 세그먼트 | `#f1f1f3` | `#1c1c20` |
+| border | `border-border` | 헤어라인, 행 구분선, 눌린 채움(`bg-border`) | `#e4e4e7` | `#27272a` |
+| border-strong | `border-border-strong` | 알약, 짧은 막대의 트랙 | `#d4d4d8` | `#34343a` |
 | text | `text-text` | 제목·본문 | `#18181b` | `#ededef` |
 | text-muted | `text-text-muted` | 보조 글, 읽는 설명문 | `#4f4f58` | `#a3a3ab` |
 | text-faint | `text-text-faint` | 메타·축·placeholder | `#6a6a74` | `#8a8a93` |
@@ -169,18 +169,20 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | accent-bg | `bg-accent-bg` | 현재 위치·선택의 옅은 바탕 | accent 10% | accent 12% |
 | accent-text | `text-accent-text` | accent 채움 위 글자 | `#ffffff` | `#0a0a0b` |
 | focus | `outline-focus` | 포커스 링 | `#5b4fd1` | `#8f8ff5` |
-| crit · crit-text · crit-bg · crit-border | | 장애: 채움·글자·옅은 바탕·경계 | `#cf3a3a` | `#ef6461` |
-| attn · attn-text · attn-bg | | 확인 필요 | `#a06e14` (글자 `#9c6b14`) | `#d6a243` |
-| ok · ok-text · ok-bg | | 정상 | `#1f8f5a` (글자 `#1d8554`) | `#3fb57a` |
+| crit · crit-text · crit-bg · crit-border | | 장애: 채움·글자·옅은 바탕·경계 | `#cf3a3a` · 글자 `#c43333` | `#ef6461` |
+| attn · attn-text · attn-bg | | 확인 필요 | `#a06e14` · 글자 `#8f6210` | `#d6a243` |
+| ok · ok-text · ok-bg | | 정상 | `#1f8f5a` · 글자 `#197a4b` | `#3fb57a` |
 | wait | `bg-wait` | 대기·일시 중지·모름 채움 | `#70707a` | `#80808a` |
 | chart-1 ~ chart-5 | `var(--chart-N)` | 차트 시리즈(§1.6) | | |
 | deploy-marker | `var(--deploy-marker)` | 차트의 배포 표시선 | accent | accent |
 | incident-band | `bg-incident-band` | 차트의 장애 구간 띠 | crit 8% | crit 10% |
-| uptime-ok · uptime-fail · uptime-no-data | | 업타임 체크 막대 | ok · crit · `#d6d6dc` | ok · crit · `#2b2b31` |
+| uptime-ok · uptime-fail · uptime-no-data | | 업타임 체크 막대 | ok · crit · `#d4d4d8` | ok · crit · `#34343a` |
 
-시안 밖의 보조 토큰은 둘이다. `control-border`(`border-control`)는 입력·선택 상자의 경계로, 표면 위 3:1(WCAG 1.4.11)이 필요해서 `border-strong`(1.3:1)과 따로 둔다(라이트 `#8a8a94`, 다크 `#66666f`). `scrim`은 모달 뒤를 어둡게 하는 막이다(`useOverlay`).
+시안 밖의 보조 토큰은 둘이다. `control-border`(`border-control`)는 입력·선택 상자의 경계로, 표면 위 3:1(WCAG 1.4.11)이 필요해서 `border-strong`(1.3:1)과 따로 둔다(라이트 `#8a8a94`, 다크 `#6a6a73`). `scrim`은 모달 뒤를 어둡게 하는 막이다(`useOverlay`).
 
-라이트는 페이지·카드·사이드바가 같은 흰색 한 톤이다. 구분은 간격·헤어라인·hover 채움으로 한다(§3.1). 다크는 bg → surface → surface-hover 세 단이다.
+라이트는 페이지와 카드가 같은 흰색이고, 사이드바(`bg-subtle`)만 한 단 회색으로 물러난다. 카드를 회색 바탕 위에 띄우지 않는 것은 의도다. 모든 블록이 카드처럼 보이지 않도록 영역 구분은 사이드바 바탕과 헤어라인이 맡고, 나머지는 간격·hover 채움으로 한다(§3.1). 다크는 bg → bg-subtle → surface → surface-hover 네 단이다. 두 테마 모두 무채색(zinc 계열)이다.
+
+2026-11-29에 경계를 한 단 진하게 했다. 그 전에는 라이트의 페이지·카드·사이드바가 모두 `#ffffff`, 다크의 `border`가 `#1f1f23`이어서 영역이 거의 갈리지 않았다. 라이트의 상태 글자색과 다크의 `control-border`는 새 바탕에 맞춰 함께 보정했다(§1.3 보정 표). 채움 토큰(`ok`·`attn`·`crit`)은 그대로다.
 
 ### 1.3 글자 3단 위계
 
@@ -192,7 +194,8 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 | 테마 | 보정 |
 |---|---|
-| 라이트 | `attn-text` `#9c6b14`(시안 `#a06e14` 4.4:1), `ok-text` `#1d8554`(시안 `#1f8f5a` 4.1:1) |
+| 라이트 | `attn-text` `#8f6210`(시안 `#a06e14` 4.4:1), `ok-text` `#197a4b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c43333`. 흰 바탕만 맞춘 값(`#9c6b14`·`#1d8554`)은 회색 사이드바(`bg-subtle`)와 hover 바탕에서 다시 모자라, 그 위에서도 4.7:1 이상이 되도록 한 단 더 어둡게 했다 |
+| 다크 | `control-border` `#6a6a73`(`#66666f`는 입력 바탕 `surface-hover` `#1c1c20` 위 2.99:1) |
 | Latte | `text-faint` `#63667d`, `attn-text` `#8f5a0e`, `ok-text` `#2d7a1f` |
 | Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#8592b8`(Comment를 밝힘), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 입력 바탕 위 2.5:1) |
 | Tokyo Night | `text-faint` `#7c83a8`(dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
@@ -347,7 +350,7 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 
 ### 3.1 테두리와 상자 (G안)
 
-**구분은 간격과 헤어라인으로 하고, 상자는 쓸 자리에만 쓴다.** 라이트는 페이지·카드·사이드바가 흰색 한 톤이고(§1.2), 섹션은 제목과 간격으로 나눈다.
+**구분은 간격과 헤어라인으로 하고, 상자는 쓸 자리에만 쓴다.** 라이트는 페이지와 카드가 같은 흰색이고 사이드바만 한 단 회색이며(§1.2), 섹션은 제목과 간격으로 나눈다.
 
 | 대상 | 규칙 |
 |---|---|
@@ -393,7 +396,7 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 환경 설정
 ```
 
-G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 34px 줄, 20px 아이콘(내비게이션 단계, §4.1 아이콘), 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰색, 다크는 한 단 어둡다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 로그인한 계정(이름 + `관리자`)이다(테마는 환경 설정에서만 고른다, §1.1). 장애 수 배지는 개요 항목의 옅은 빨강 알약(`bg-crit-bg text-crit-text`)이다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
+G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 34px 줄, 20px 아이콘(내비게이션 단계, §4.1 아이콘), 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰 페이지보다 한 단 회색, 다크는 페이지보다 한 단 밝다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 로그인한 계정(이름 + `관리자`)이다. 테마는 사이드바가 아니라 환경 설정에서 고른다(§1.1). 장애 수 배지는 개요 항목의 옅은 빨강 알약(`bg-crit-bg text-crit-text`)이다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
 
 **서버와 컨테이너의 아이콘은 다르다.** 서버 `Server`, Docker 컨테이너·Docker Collector `Container`, 직접 연결한 앱 `AppWindow`, 업타임 모니터 `Activity`. 같은 아이콘이면 사이드바, 개요의 범위 줄, 명령 팔레트에서 구분되지 않는다. 세 곳이 같은 아이콘을 쓴다.
 
@@ -1185,7 +1188,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 **Material Design 3(32%)이나 shadcn(80%)과 다른 이유는 blur를 같이 걸기 때문이다.** scrim만 쓰는 시스템은 배경 판독을 막으려 60~80%가 필요하지만, `backdrop-blur`가 이미 판독을 막으므로 scrim은 명도만 낮추면 된다 — 그 구간이 30~40%다.
 
-`bg-black`이 아니라 `slate-900`인 것도 의도다. 다크 배경(`#111113`) 위에서 순수 검정은 대비가 생기지 않아 구멍처럼 보이고, 앱 팔레트가 slate 계열이라 정합도 맞다.
+`bg-black`이 아니라 `slate-900`인 것도 의도다. 다크 표면(`#141416`) 위에서 순수 검정은 대비가 생기지 않아 구멍처럼 보이고, 앱 팔레트가 slate 계열이라 정합도 맞다.
 
 `SCRIM_MODAL_DIALOG`가 따로 있는 이유는 `backdrop:` 접두가 유틸리티마다 필요한데 Tailwind JIT가 런타임 조합을 못 읽기 때문이다. **값을 바꿀 때 둘을 함께 고칠 것.**
 
