@@ -16,13 +16,13 @@ const ProductName = "EVERYUP"
 
 // Alert types
 const (
-	AlertTypeHealthCheck = "healthcheck"
-	AlertTypeLog         = "log"
-	AlertTypeResource    = "resource"
-	AlertTypeEndpoint    = "endpoint"
-	AlertTypeSystem      = "system"
-	AlertTypeApiRequest  = "api_request"
-	AlertTypeOtelMetric  = "otel_metric"
+	AlertTypeUptime     = "uptime" // "healthcheck" before v1.2.0; providers fall back to the uptime message for it
+	AlertTypeLog        = "log"
+	AlertTypeResource   = "resource"
+	AlertTypeEndpoint   = "endpoint"
+	AlertTypeSystem     = "system"
+	AlertTypeApiRequest = "api_request"
+	AlertTypeOtelMetric = "otel_metric"
 )
 
 // Channel types — mirror the notification_channels.type column in the database.
@@ -47,7 +47,7 @@ type Notification struct {
 	Time        time.Time
 
 	// Log alert fields
-	AlertType string // "healthcheck" | "log" | "resource" | "endpoint"
+	AlertType string // "uptime" | "log" | "resource" | "endpoint" | ...
 	LogLevel  string // "error" | "warn" (info/debug/trace are not currently dispatched)
 	Metadata  map[string]interface{}
 

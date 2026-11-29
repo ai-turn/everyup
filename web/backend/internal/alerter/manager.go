@@ -85,7 +85,7 @@ func (m *Manager) DispatchBootNotification() {
 // Dispatch sends a notification to all enabled channels
 func (m *Manager) Dispatch(notification Notification) {
 	if notification.AlertType == "" {
-		notification.AlertType = AlertTypeHealthCheck
+		notification.AlertType = AlertTypeUptime
 	}
 
 	channels, err := m.repo.GetEnabled()

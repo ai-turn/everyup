@@ -160,7 +160,7 @@ func (h *MetricHandler) GetAllFailures(c *fiber.Ctx) error {
 	})
 }
 
-// GetKpiSummary returns aggregate KPI for the healthcheck list page hero
+// GetKpiSummary returns aggregate KPI for the uptime list page hero
 func (h *MetricHandler) GetKpiSummary(c *fiber.Ctx) error {
 	kpi, err := h.repo.GetKpiSummary()
 	if err != nil {

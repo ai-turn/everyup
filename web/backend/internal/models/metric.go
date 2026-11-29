@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-// CheckStatus represents the result of a health check
+// CheckStatus represents the result of an uptime check
 type CheckStatus string
 
 const (
@@ -10,7 +10,7 @@ const (
 	CheckStatusFailure CheckStatus = "failure"
 )
 
-// Metric represents a single health check result
+// Metric represents a single uptime check result
 type Metric struct {
 	ID           int64       `json:"id"`
 	ServiceID    string      `json:"serviceId"`
@@ -74,8 +74,8 @@ type FailureWithService struct {
 	CheckedAt    time.Time   `json:"checkedAt"`
 }
 
-// HealthCheckKpiSummary aggregates overall healthcheck status for the list page KPI hero
-type HealthCheckKpiSummary struct {
+// UptimeKpiSummary aggregates overall uptime status for the list page KPI hero
+type UptimeKpiSummary struct {
 	Total           int       `json:"total"`
 	Healthy         int       `json:"healthy"`
 	Unhealthy       int       `json:"unhealthy"`

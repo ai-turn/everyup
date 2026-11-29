@@ -462,7 +462,7 @@ func (a *Agent) runChecks(ctx context.Context) {
 		return
 	}
 
-	for _, target := range healthCheckTargets(targets) {
+	for _, target := range uptimeTargets(targets) {
 		a.runCheck(ctx, target)
 	}
 	a.runHostResourceCheck(ctx)
@@ -494,7 +494,7 @@ func (a *Agent) startDockerLogCollector(ctx context.Context) {
 
 // Keep stable service health while collecting every replica's logs. Any stopped
 // replica makes the group unhealthy, independent of Docker's listing order.
-func healthCheckTargets(targets []discovery.Target) []discovery.Target {
+func uptimeTargets(targets []discovery.Target) []discovery.Target {
 	checks := make([]discovery.Target, 0, len(targets))
 	indexes := make(map[string]int)
 	for _, target := range targets {
@@ -639,7 +639,7 @@ func (a *Agent) runCheck(ctx context.Context, target discovery.Target) {
 		return
 	}
 	result := a.httpCheck.Check(ctx, target.HealthURL)
-	log.Printf("health check: service=%s url=%s healthy=%t status=%d latency=%s error=%s",
+	log.Printf("uptime check: service=%s url=%s healthy=%t status=%d latency=%s error=%s",
 		target.ServiceName, result.URL, result.Healthy, result.StatusCode, result.Latency, result.Error)
 
 	now := time.Now()

@@ -32,7 +32,7 @@ func (r *NotificationHistoryRepository) Create(history *models.NotificationHisto
 		history.ChannelID,
 		history.ChannelName,
 		history.ChannelType,
-		history.AlertType,
+		canonicalAlertType(history.AlertType),
 		history.Severity,
 		history.HostID,
 		history.HostName,
@@ -121,6 +121,7 @@ func (r *NotificationHistoryRepository) GetByID(id int) (*models.NotificationHis
 		}
 		return nil, err
 	}
+	history.AlertType = canonicalAlertType(history.AlertType)
 
 	// Convert nullable fields
 	if ruleID.Valid {
@@ -240,6 +241,7 @@ func (r *NotificationHistoryRepository) GetAll(filter *models.NotificationHistor
 		if err != nil {
 			return nil, err
 		}
+		history.AlertType = canonicalAlertType(history.AlertType)
 
 		// Convert nullable fields
 		if ruleID.Valid {
@@ -376,7 +378,7 @@ func (r *NotificationHistoryRepository) GetStats(days int) (map[string]interface
 		if err := rows2.Scan(&alertType, &count); err != nil {
 			return nil, err
 		}
-		byAlertType[alertType] = count
+		byAlertType[canonicalAlertType(alertType)] += count
 	}
 
 	return map[string]interface{}{
@@ -400,12 +402,27 @@ func (r *NotificationHistoryRepository) DeleteOlderThan(days int) (int64, error)
 	return result.RowsAffected()
 }
 
+// legacyUptimeAlertType is what servers before v1.2.0 stored for uptime alerts. migrateV63
+// rewrites it, but a server rolled back to v1.1 writes it again until the next upgrade start.
+const legacyUptimeAlertType = "healthcheck"
+
+// canonicalAlertType reads the pre-v1.2.0 uptime value as "uptime".
+func canonicalAlertType(alertType string) string {
+	if alertType == legacyUptimeAlertType {
+		return "uptime"
+	}
+	return alertType
+}
+
 // alertTypeClause matches one stored alert type or a comma list of them, so a
-// UI category can span several types (업타임 = endpoint + healthcheck).
+// UI category can span several types (업타임 = endpoint + uptime). "uptime" and the
+// old "healthcheck" match each other, so an old browser tab's filter still works.
 func alertTypeClause(value string) (string, []interface{}) {
 	var args []interface{}
 	for _, t := range strings.Split(value, ",") {
-		if t = strings.TrimSpace(t); t != "" {
+		if t = canonicalAlertType(strings.TrimSpace(t)); t == "uptime" {
+			args = append(args, t, legacyUptimeAlertType)
+		} else if t != "" {
 			args = append(args, t)
 		}
 	}

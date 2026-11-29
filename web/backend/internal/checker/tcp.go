@@ -9,7 +9,7 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// TCPChecker performs TCP port health checks
+// TCPChecker performs TCP port uptime checks
 type TCPChecker struct{}
 
 // NewTCPChecker creates a new TCP checker

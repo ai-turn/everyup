@@ -36,7 +36,7 @@ func (p *DiscordProvider) Send(notification Notification) error {
 	case AlertTypeSystem:
 		embed = p.buildSystemEmbed(notification)
 	default:
-		embed = p.buildHealthCheckEmbed(notification)
+		embed = p.buildUptimeEmbed(notification)
 	}
 
 	payload, err := json.Marshal(embed)
@@ -57,8 +57,8 @@ func (p *DiscordProvider) Send(notification Notification) error {
 	return nil
 }
 
-// buildHealthCheckEmbed creates a health check Discord embed
-func (p *DiscordProvider) buildHealthCheckEmbed(n Notification) map[string]interface{} {
+// buildUptimeEmbed creates an uptime Discord embed
+func (p *DiscordProvider) buildUptimeEmbed(n Notification) map[string]interface{} {
 	color := 15158332 // Red for DOWN
 	statusEmoji := "🚨"
 	if n.Status == models.StatusHealthy {

@@ -39,7 +39,7 @@ func (p *TelegramProvider) Send(notification Notification) error {
 	case AlertTypeSystem:
 		message = p.buildSystemMessage(notification)
 	default:
-		message = p.buildHealthCheckMessage(notification)
+		message = p.buildUptimeMessage(notification)
 	}
 
 	if err := p.sendMessage(message, true); err != nil {
@@ -86,8 +86,8 @@ func (p *TelegramProvider) sendMessage(message string, markdown bool) error {
 	return nil
 }
 
-// buildHealthCheckMessage creates a health check alert message
-func (p *TelegramProvider) buildHealthCheckMessage(n Notification) string {
+// buildUptimeMessage creates an uptime alert message
+func (p *TelegramProvider) buildUptimeMessage(n Notification) string {
 	statusEmoji := "🚨"
 	statusText := "Service Down"
 	if n.Status == models.StatusHealthy {

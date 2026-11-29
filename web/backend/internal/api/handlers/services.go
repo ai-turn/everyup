@@ -268,7 +268,7 @@ func deleteMonitor(repo *database.ServiceRepository, scheduler *checker.Schedule
 		scheduler.RemoveService(id)
 	}
 	// The monitor is gone either way; a failed cleanup only leaves orphaned rules.
-	if err := database.NewAlertRuleRepository().DeleteHealthRulesForMonitor(id); err != nil {
+	if err := database.NewAlertRuleRepository().DeleteUptimeRulesForMonitor(id); err != nil {
 		log.Printf("[Services] delete rules for monitor %s: %v", id, err)
 	}
 	return nil

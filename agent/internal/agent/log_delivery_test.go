@@ -198,7 +198,7 @@ func TestDiscoveryFailurePreservesCursors(t *testing.T) {
 func TestReplicaHealthUsesUnhealthyMember(t *testing.T) {
 	targets := []discovery.Target{{ID: "one", Key: "api", HealthType: "docker", State: "exited"}, {ID: "two", Key: "api", HealthType: "docker", State: "running"}}
 	for i := 0; i < 2; i++ {
-		checks := healthCheckTargets(targets)
+		checks := uptimeTargets(targets)
 		if len(checks) != 1 || checks[0].State != "exited" {
 			t.Fatalf("unexpected replica health: %+v", checks)
 		}
