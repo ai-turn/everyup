@@ -1,8 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { useTheme } from '../../contexts/ThemeContext';
-import { THEMES } from '../../contexts/themes';
-import { MaterialIcon, SegmentedControl } from '../common';
+import { MaterialIcon } from '../common';
 import { env } from '../../config/env';
 import logo from '../../assets/logo.webp';
 import { DemoScenarioSwitcher } from './DemoScenarioSwitcher';
@@ -42,7 +40,6 @@ function NavItem({ to, icon, label, active, badge }: NavItemProps) {
 
 /** failureCount: 개요 항목의 장애 배지. MainLayout이 탭 제목과 같은 값을 넘긴다(useFailureCount). */
 export function Sidebar({ failureCount }: { failureCount: number }) {
-  const { theme, setTheme } = useTheme();
   const { user } = useAuth();
 
   // 활성 항목 = 첫 크럼과 같은 섹션(담김 관계, DESIGN.md §3.4) — 컨테이너·앱 상세는 서버다.
@@ -92,20 +89,17 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
         ))}
       </nav>
 
-      <div className="flex shrink-0 flex-col gap-label pt-2">
-        <SegmentedControl ariaLabel="테마" size="sm" fill options={THEMES} value={theme} onChange={setTheme} />
-        {user && (
-          <div className="flex h-10 items-center gap-2 border-t border-border px-2.5 pt-2">
-            <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-bg type-label-sm text-accent">
-              {user.username.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate type-label-sm text-text">{user.username}</span>
-              <span className="block type-caption text-text-faint">관리자</span>
-            </span>
-          </div>
-        )}
-      </div>
+      {user && (
+        <div className="flex h-10 shrink-0 items-center gap-2 border-t border-border px-2.5 pt-2">
+          <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-bg type-label-sm text-accent">
+            {user.username.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate type-label-sm text-text">{user.username}</span>
+            <span className="block type-caption text-text-faint">관리자</span>
+          </span>
+        </div>
+      )}
     </aside>
   );
 }

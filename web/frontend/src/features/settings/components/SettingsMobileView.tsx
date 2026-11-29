@@ -1,4 +1,5 @@
-import { THEMES, type Theme } from '../../../contexts/themes';
+import type { Theme } from '../../../contexts/themes';
+import { ThemePicker } from './ThemePicker';
 import { Button, ConfirmDialog, MaterialIcon, SegmentedControl } from '../../../components/common';
 import { SectionCard } from './SectionCard';
 import { AccountSection } from './AccountSection';
@@ -72,18 +73,9 @@ export function SettingsMobileView({
       {/* Account (ver2: 계정 · 인증) */}
       <AccountSection />
 
-      {/* Interface */}
-      <SectionCard title="인터페이스">
-        {/* Theme */}
-        <SettingRow label="테마">
-          <SegmentedControl
-            size="md"
-            ariaLabel="테마"
-            options={THEMES}
-            value={theme}
-            onChange={onThemeChange}
-          />
-        </SettingRow>
+      {/* 화면 */}
+      <SectionCard title="화면">
+        <ThemePicker value={theme} onChange={onThemeChange} />
       </SectionCard>
 
       {/* Data Retention */}
