@@ -25,7 +25,8 @@ test('settings switches every theme by radio and the choice survives a reload', 
   await page.goto('./settings');
   const picker = page.getByRole('radiogroup', { name: '테마', exact: true });
   await expect(picker.getByRole('radio')).toHaveCount(THEMES.length);
-  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  // body는 background-color를 0.3s 전환하므로 중간값이 잡힌다. 전환되지 않는 토큰 값을 읽는다.
+  const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   const seen = new Set<string>();
   for (const { label, value: theme } of THEMES) {
     // 라디오는 시각적으로 숨겨져 있어 라벨을 누른다.
