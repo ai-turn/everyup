@@ -69,11 +69,12 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
   const flagged = names.filter(item => metricFlags(item, now).length > 0);
   const search = query.search.trim().toLowerCase();
   const visible = names.filter(item => `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search));
-  const groupFor = (meta: OtelMetricName) => pins.includes(metricIdentity(meta)) ? '고정한 지표' : metricGroup(meta);
-  const displayed = [...visible.filter(item => pins.includes(metricIdentity(item))), ...visible.slice(0, visibleLimit).filter(item => !pins.includes(metricIdentity(item)))];
+  const pinned = new Set(pins);
+  const groupFor = (meta: OtelMetricName) => pinned.has(metricIdentity(meta)) ? '고정한 지표' : metricGroup(meta);
+  const displayed = [...visible.filter(item => pinned.has(metricIdentity(item))), ...visible.slice(0, visibleLimit).filter(item => !pinned.has(metricIdentity(item)))];
   const chart = (meta: OtelMetricName, expanded = false) => <MetricChart key={metricIdentity(meta)} source={source} meta={meta} window={window} refreshKey={refreshKey}
     rules={meta.conflicting ? [] : rules.filter(rule => rule.metricName === meta.metricName)} expanded={expanded} onExpand={() => openMetric(meta)} showTooltip={expanded || hovered === metricIdentity(meta)} onHover={setHovered}
-    pinned={pins.includes(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pins.includes(metricIdentity(meta)) && pins.length >= 4} />;
+    pinned={pinned.has(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pinned.has(metricIdentity(meta)) && pins.length >= 4} />;
 
   return <div className="page-stack">
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 type-caption text-text-muted" aria-label="메트릭 수집 현황">

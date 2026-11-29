@@ -168,8 +168,9 @@ export function infrastructurePanelStatus(resource: InfrastructureResource, stal
 
 /** 기능 전체의 상태 문구(탭의 상태 점, 개요의 기능 행). 메트릭의 확인 필요는 임계값 초과인 앱이 있으면 그 까닭을 쓴다. */
 export function capabilityLabel(row: ServerRow, capability: ServerCapability, state: StatusTone): string {
-  if (capability === 'metrics' && state === 'warn' && capabilityTargets(row.targets, 'metrics').some((app) => row.breachedApps.includes(app.id))) return BREACHED_LABEL;
-  return capabilityStateLabel(capability, state);
+  if (capability !== 'metrics' || state !== 'warn') return capabilityStateLabel(capability, state);
+  const breached = new Set(row.breachedApps);
+  return capabilityTargets(row.targets, 'metrics').some((app) => breached.has(app.id)) ? BREACHED_LABEL : capabilityStateLabel(capability, state);
 }
 
 export type ServerMetric = 'cpu' | 'memory' | 'disk' | 'uptime' | 'errorLogs';
