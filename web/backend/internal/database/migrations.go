@@ -14,7 +14,11 @@ import (
 // migrate runs all database migrations in order.
 // Each migrateVN() is idempotent — safe to re-run on existing databases.
 // v11 was removed (API metric tables deprecated; existing tables left in place).
+// v45 (groups) was removed with groups (ADR 0013); migrateV62 drops what it created.
 func migrate() error {
+	if err := requireGroupsRemoved(); err != nil {
+		return err
+	}
 	migrations := []string{
 		// Services table (v2: flattened schema)
 		`CREATE TABLE IF NOT EXISTS services (
@@ -260,9 +264,6 @@ func migrate() error {
 	if err := migrateV44(); err != nil {
 		return fmt.Errorf("v44 migration failed: %w", err)
 	}
-	if err := migrateV45(); err != nil {
-		return fmt.Errorf("v45 migration failed: %w", err)
-	}
 	if err := migrateV46(); err != nil {
 		return fmt.Errorf("v46 migration failed: %w", err)
 	}
@@ -311,6 +312,9 @@ func migrate() error {
 	}
 	if err := migrateV61(); err != nil {
 		return fmt.Errorf("v61 migration failed: %w", err)
+	}
+	if err := migrateV62(); err != nil {
+		return fmt.Errorf("v62 migration failed: %w", err)
 	}
 
 	return nil
@@ -1432,42 +1436,6 @@ func migrateV44() error {
 	return nil
 }
 
-// migrateV45 adds optional Project grouping. Existing Agents and configured
-// monitors remain unassigned so the migration does not silently redefine the
-// user's current topology.
-// Added: 2026-08-08
-func migrateV45() error {
-	return Transaction(func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS projects (
-				id TEXT PRIMARY KEY,
-				name TEXT NOT NULL,
-				description TEXT NOT NULL DEFAULT '',
-				created_at DATETIME NOT NULL,
-				updated_at DATETIME NOT NULL
-			)`); err != nil {
-			return err
-		}
-		for _, statement := range []string{
-			`ALTER TABLE agents ADD COLUMN project_id TEXT`,
-			`ALTER TABLE services ADD COLUMN project_id TEXT`,
-		} {
-			if _, err := tx.Exec(statement); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
-				return err
-			}
-		}
-		for _, statement := range []string{
-			`CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_name ON projects(name)`,
-			`CREATE INDEX IF NOT EXISTS idx_agents_project_id ON agents(project_id)`,
-			`CREATE INDEX IF NOT EXISTS idx_services_project_id ON services(project_id)`,
-		} {
-			if _, err := tx.Exec(statement); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
 // migrateV46 adds directly created Observed Services and their one-to-one,
 // signal-scoped OTLP connections. Existing Agent and legacy service identities
 // remain untouched and continue through compatibility adapters.
@@ -1478,10 +1446,8 @@ func migrateV46() error {
 			`CREATE TABLE IF NOT EXISTS observed_services (
 				id         TEXT PRIMARY KEY,
 				name       TEXT NOT NULL,
-				project_id TEXT,
 				created_at DATETIME NOT NULL,
-				updated_at DATETIME NOT NULL,
-				FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE SET NULL
+				updated_at DATETIME NOT NULL
 			)`,
 			`CREATE TABLE IF NOT EXISTS direct_telemetry_connections (
 				observed_service_id TEXT PRIMARY KEY,
@@ -1494,7 +1460,6 @@ func migrateV46() error {
 				updated_at          DATETIME NOT NULL,
 				FOREIGN KEY(observed_service_id) REFERENCES observed_services(id) ON DELETE CASCADE
 			)`,
-			`CREATE INDEX IF NOT EXISTS idx_observed_services_project ON observed_services(project_id)`,
 			`CREATE UNIQUE INDEX IF NOT EXISTS idx_direct_telemetry_key_hash ON direct_telemetry_connections(api_key_hash)`,
 		}
 		for _, statement := range statements {
@@ -1538,7 +1503,6 @@ func migrateV48() error {
 // Added: 2026-08-11
 func migrateV49() error {
 	columns := []string{
-		`ALTER TABLE hosts ADD COLUMN project_id TEXT`,
 		`ALTER TABLE hosts ADD COLUMN collector_type TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE hosts ADD COLUMN api_key_hash TEXT`,
 		`ALTER TABLE hosts ADD COLUMN api_key_masked TEXT NOT NULL DEFAULT ''`,
@@ -1550,7 +1514,6 @@ func migrateV49() error {
 		}
 	}
 	for _, statement := range []string{
-		`CREATE INDEX IF NOT EXISTS idx_hosts_project ON hosts(project_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_hosts_collector_type ON hosts(collector_type)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_hosts_api_key_hash ON hosts(api_key_hash) WHERE api_key_hash IS NOT NULL`,
 	} {
@@ -1585,18 +1548,11 @@ func ensureAPIRequestIndexesTx(tx *sql.Tx) error {
 	return nil
 }
 
-// isDuplicateColumnError checks if the error is a duplicate column error (migrateV2)
+// isDuplicateColumnError reports an ADD COLUMN of a column that exists (a rerun). The driver
+// prefixes the SQLite message ("SQL logic error: duplicate column name: x (1)"), so an exact
+// comparison never matched and migrateV55 failed every start after the first.
 func isDuplicateColumnError(err error) bool {
-	return err != nil && (err.Error() == "duplicate column name: is_active" ||
-		err.Error() == "duplicate column name: url" ||
-		err.Error() == "duplicate column name: port" ||
-		err.Error() == "duplicate column name: method" ||
-		err.Error() == "duplicate column name: headers" ||
-		err.Error() == "duplicate column name: body" ||
-		err.Error() == "duplicate column name: expected_status" ||
-		err.Error() == "duplicate column name: interval" ||
-		err.Error() == "duplicate column name: timeout" ||
-		err.Error() == "duplicate column name: tags")
+	return err != nil && strings.Contains(err.Error(), "duplicate column name")
 }
 
 // extractColumnName extracts the column name from an ALTER TABLE ADD COLUMN statement

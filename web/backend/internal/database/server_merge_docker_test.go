@@ -12,8 +12,8 @@ import (
 func mergeFixture(t *testing.T, profile string) *ServerRepository {
 	t.Helper()
 	setupV59(t,
-		v59Server("direct", "prod-server", "NULL"),
-		v59Agent("agent_a", "prod-server", "NULL", "active", "2026-01-01 00:00:00"),
+		v59Server("direct", "prod-server"),
+		v59Agent("agent_a", "prod-server", "active", "2026-01-01 00:00:00"),
 		`INSERT INTO services (id, name, type, server_id) VALUES ('m1', 'Storefront', 'http', 'direct')`,
 	)
 	if _, err := DB.Exec(`UPDATE agents SET profile_kind = 'custom', profile_capabilities = ? WHERE id = 'agent_a'`, profile); err != nil {
@@ -40,7 +40,7 @@ func TestMergeMovesTheDockerCollectorIntoTheTargetServer(t *testing.T) {
 	if got := v59AgentServer(t, "agent_a"); got.String != "direct" {
 		t.Fatalf("agents.server_id = %v, want direct", got)
 	}
-	if _, ok := v59ServerRow(t, "agent_a"); ok {
+	if _, ok := v59ServerName(t, "agent_a"); ok {
 		t.Fatal("the merged Docker server still exists")
 	}
 	if has, err := repo.HasDocker("direct"); err != nil || !has {
@@ -66,7 +66,7 @@ func TestMergeIntoADockerServerKeepsItsCollector(t *testing.T) {
 
 func TestMergeRefusesTwoDockerCollectors(t *testing.T) {
 	repo := mergeFixture(t, `["uptime"]`)
-	if _, err := DB.Exec(v59Agent("agent_b", "prod-server", "NULL", "active", "2026-01-02 00:00:00")); err != nil {
+	if _, err := DB.Exec(v59Agent("agent_b", "prod-server", "active", "2026-01-02 00:00:00")); err != nil {
 		t.Fatal(err)
 	}
 	if err := migrateV59(); err != nil {

@@ -124,7 +124,7 @@ func (r *ServerRepository) ResolveForTarget(kind ServerTargetKind, serverID, nam
 			return checkTargetServerTx(tx, kind, serverID)
 		}
 		var err error
-		serverID, err = resolveServerTx(tx, strings.TrimSpace(name), nil, kind == ServerTargetInfra, true, time.Now())
+		serverID, err = resolveServerTx(tx, strings.TrimSpace(name), kind == ServerTargetInfra, true, time.Now())
 		return err
 	})
 	if err != nil {
@@ -430,7 +430,6 @@ func migrateV58() error {
 			id          TEXT PRIMARY KEY,
 			name        TEXT NOT NULL,
 			description TEXT NOT NULL DEFAULT '',
-			project_id  TEXT REFERENCES projects(id) ON DELETE SET NULL,
 			created_at  DATETIME NOT NULL,
 			updated_at  DATETIME NOT NULL
 		)`,
@@ -443,19 +442,6 @@ func migrateV58() error {
 			return err
 		}
 	}
-	// Before migrateV61 names were unique within a group. A database that already has the global
-	// index (migrateV61 ran) does not get the group index back.
-	var global bool
-	if err := DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_servers_name')`).Scan(&global); err != nil {
-		return err
-	}
-	if !global {
-		if _, err := DB.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_servers_name_group
-			ON servers(lower(trim(name)), COALESCE(project_id, ''))`); err != nil {
-			return err
-		}
-	}
-
 	// Infrastructure first: a host name is the best server name.
 	kinds := []struct {
 		table, filter string
@@ -468,19 +454,16 @@ func migrateV58() error {
 	now := time.Now()
 	return Transaction(func(tx *sql.Tx) error {
 		for _, kind := range kinds {
-			// project_id may point at a deleted group: services and hosts have no foreign key on it,
-			// and observed_services rows may have been written while foreign keys were off.
-			rows, err := tx.Query(`SELECT t.id, t.name, COALESCE(p.id, '')
-				FROM ` + kind.table + ` t LEFT JOIN projects p ON p.id = t.project_id
+			rows, err := tx.Query(`SELECT t.id, t.name FROM ` + kind.table + ` t
 				WHERE t.server_id IS NULL AND ` + kind.filter + `
 				ORDER BY t.created_at, t.id`)
 			if err != nil {
 				return err
 			}
-			var targets [][3]string
+			var targets [][2]string
 			for rows.Next() {
-				var target [3]string
-				if err := rows.Scan(&target[0], &target[1], &target[2]); err != nil {
+				var target [2]string
+				if err := rows.Scan(&target[0], &target[1]); err != nil {
 					rows.Close()
 					return err
 				}
@@ -492,8 +475,7 @@ func migrateV58() error {
 			}
 			for _, target := range targets {
 				// No Docker server exists before migrateV59, and agents.server_id does not either.
-				group := target[2]
-				serverID, err := resolveServerTx(tx, strings.TrimSpace(target[1]), &group, kind.forInfra, false, now)
+				serverID, err := resolveServerTx(tx, strings.TrimSpace(target[1]), kind.forInfra, false, now)
 				if err != nil {
 					return fmt.Errorf("%s %s: %w", kind.table, target[0], err)
 				}
@@ -506,36 +488,17 @@ func migrateV58() error {
 	})
 }
 
-// legacyGroup is the group a name lookup is limited to. Server names are unique overall since
-// migrateV61 (ADR 0013), so every caller passes nil, except migrateV58 and migrateV59: on an
-// older database they run before migrateV61 and must not join same-name targets of two groups.
-func legacyGroup(group *string) (string, []any) {
-	if group == nil {
-		return "", nil
-	}
-	return ` AND COALESCE(project_id, '') = ?`, []any{*group}
-}
-
-// legacyGroupValue is the project_id a new server gets: NULL, or the group in migrateV58/V59.
-func legacyGroupValue(group *string) any {
-	if group == nil || *group == "" {
-		return nil
-	}
-	return *group
-}
-
 // resolveServerTx applies the find-or-create rule (spec 5.4) and returns the server id.
 // forInfra makes a matching server that already owns an otel-collector host ineligible,
 // so a suffixed server is created instead. excludeDocker skips servers that own a Docker
 // Collector: a name only suggests the same host.
-func resolveServerTx(tx *sql.Tx, name string, group *string, forInfra, excludeDocker bool, now time.Time) (string, error) {
-	scope, args := legacyGroup(group)
-	query := `SELECT id FROM servers WHERE lower(trim(name)) = lower(trim(?))` + scope
+func resolveServerTx(tx *sql.Tx, name string, forInfra, excludeDocker bool, now time.Time) (string, error) {
+	query := `SELECT id FROM servers WHERE lower(trim(name)) = lower(trim(?))`
 	if excludeDocker {
 		query += ` AND id NOT IN (` + dockerServerIDs + `)`
 	}
 	var id string
-	err := tx.QueryRow(query, append([]any{name}, args...)...).Scan(&id)
+	err := tx.QueryRow(query, name).Scan(&id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
@@ -553,13 +516,13 @@ func resolveServerTx(tx *sql.Tx, name string, group *string, forInfra, excludeDo
 		}
 	}
 
-	freeName, err := nextFreeServerNameTx(tx, name, group)
+	freeName, err := nextFreeServerNameTx(tx, name)
 	if err != nil {
 		return "", err
 	}
 	id = uuid.NewString()
-	if _, err := tx.Exec(`INSERT INTO servers (id, name, project_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?)`, id, freeName, legacyGroupValue(group), now, now); err != nil {
+	if _, err := tx.Exec(`INSERT INTO servers (id, name, created_at, updated_at)
+		VALUES (?, ?, ?, ?)`, id, freeName, now, now); err != nil {
 		return "", err
 	}
 	return id, nil
@@ -567,13 +530,12 @@ func resolveServerTx(tx *sql.Tx, name string, group *string, forInfra, excludeDo
 
 // nextFreeServerNameTx returns name, or name + " (2)", " (3)", ... — the first
 // candidate not taken (case-insensitively, trimmed).
-func nextFreeServerNameTx(tx *sql.Tx, name string, group *string) (string, error) {
-	scope, args := legacyGroup(group)
+func nextFreeServerNameTx(tx *sql.Tx, name string) (string, error) {
 	candidate := name
 	for n := 2; ; n++ {
 		var taken bool
 		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM servers
-			WHERE lower(trim(name)) = lower(trim(?))`+scope+`)`, append([]any{candidate}, args...)...).Scan(&taken); err != nil {
+			WHERE lower(trim(name)) = lower(trim(?)))`, candidate).Scan(&taken); err != nil {
 			return "", err
 		}
 		if !taken {
@@ -585,7 +547,7 @@ func nextFreeServerNameTx(tx *sql.Tx, name string, group *string) (string, error
 
 // migrateV59 makes every active Docker environment a server (stage 1 of the server and Docker
 // unification, plans/server-docker-unify-2026-11-22.md). Each agent gets a server with the
-// agent's id, name and group; agents.server_id records the ownership, one Docker Collector per
+// agent's id and name; agents.server_id records the ownership, one Docker Collector per
 // server. Same-name servers are never merged: the new server takes a suffix (" (2)") and a merge
 // is suggested later. Collection keys (agent ids) do not change. Safe to rerun: only agents
 // without a server are touched.
@@ -599,18 +561,16 @@ func migrateV59() error {
 		}
 	}
 	return Transaction(func(tx *sql.Tx) error {
-		// project_id may point at a deleted group: agents.project_id has no foreign key.
-		rows, err := tx.Query(`SELECT a.id, a.name, COALESCE(p.id, '')
-			FROM agents a LEFT JOIN projects p ON p.id = a.project_id
-			WHERE a.server_id IS NULL AND COALESCE(a.status, 'active') = 'active'
-			ORDER BY a.created_at, a.id`)
+		rows, err := tx.Query(`SELECT id, name FROM agents
+			WHERE server_id IS NULL AND COALESCE(status, 'active') = 'active'
+			ORDER BY created_at, id`)
 		if err != nil {
 			return err
 		}
-		var agents [][3]string
+		var agents [][2]string
 		for rows.Next() {
-			var agent [3]string
-			if err := rows.Scan(&agent[0], &agent[1], &agent[2]); err != nil {
+			var agent [2]string
+			if err := rows.Scan(&agent[0], &agent[1]); err != nil {
 				rows.Close()
 				return err
 			}
@@ -622,8 +582,7 @@ func migrateV59() error {
 		}
 		now := time.Now()
 		for _, agent := range agents {
-			group := agent[2]
-			if err := attachAgentServerTx(tx, agent[0], agent[1], &group, now); err != nil {
+			if err := attachAgentServerTx(tx, agent[0], agent[1], now); err != nil {
 				return fmt.Errorf("agent %s: %w", agent[0], err)
 			}
 		}
@@ -633,23 +592,23 @@ func migrateV59() error {
 
 // attachAgentServerTx creates the server of a Docker environment (id = agent id) unless it
 // exists, and records the ownership. The name is the environment's, suffixed when a server
-// already has that name. group is nil except in migrateV59 (legacyGroup).
-func attachAgentServerTx(tx *sql.Tx, agentID, name string, group *string, now time.Time) error {
+// already has that name.
+func attachAgentServerTx(tx *sql.Tx, agentID, name string, now time.Time) error {
 	var exists bool
 	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM servers WHERE id = ?)`, agentID).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {
-		freeName, err := nextFreeServerNameTx(tx, strings.TrimSpace(name), group)
+		freeName, err := nextFreeServerNameTx(tx, strings.TrimSpace(name))
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO servers (id, name, project_id, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?)`, agentID, freeName, legacyGroupValue(group), now, now); err != nil {
+		if _, err := tx.Exec(`INSERT INTO servers (id, name, created_at, updated_at)
+			VALUES (?, ?, ?, ?)`, agentID, freeName, now, now); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(`UPDATE agents SET server_id = ?, project_id = ? WHERE id = ?`, agentID, legacyGroupValue(group), agentID)
+	_, err := tx.Exec(`UPDATE agents SET server_id = ? WHERE id = ?`, agentID, agentID)
 	return err
 }
 
@@ -708,29 +667,22 @@ func (r *ServerRepository) DismissSameHost(pair SameHostDismissal) error {
 	return nil
 }
 
-// migrateV61 removes groups (ADR 0013). Server names become unique overall, case-insensitive and
-// trimmed (idx_servers_name). Same-name servers from different groups are never merged: the oldest
-// keeps its name and the others get their old group's name appended, "api (Staging)", then " (2)",
-// " (3)" when that is taken too (an ungrouped duplicate gets " (2)" directly). Group membership is
-// cleared on servers, Docker Collectors and targets.
-//
-// The projects table and the project_id columns stay, unread: dropping a column that a foreign key
-// uses means rebuilding the table, and an older binary still starts on this database after a
-// rollback (with empty groups). Safe to rerun: with unique names and no membership nothing changes.
+// migrateV61 makes server names unique overall, case-insensitive and trimmed (idx_servers_name,
+// ADR 0013). Same-name servers are never merged: the oldest keeps its name and the others get
+// " (2)", " (3)". A database that still has groups never gets here (requireGroupsRemoved); in
+// v1.0.0 this migration also appended the old group's name. Safe to rerun: with unique names
+// nothing changes.
 func migrateV61() error {
 	return Transaction(func(tx *sql.Tx) error {
-		// A group may have been deleted while rows still pointed at it (no foreign key on most tables).
-		rows, err := tx.Query(`SELECT s.id, s.name, COALESCE(p.name, '')
-			FROM servers s LEFT JOIN projects p ON p.id = s.project_id
-			ORDER BY s.created_at, s.id`)
+		rows, err := tx.Query(`SELECT id, name FROM servers ORDER BY created_at, id`)
 		if err != nil {
 			return err
 		}
-		type row struct{ id, name, group string }
+		type row struct{ id, name string }
 		var servers []row
 		for rows.Next() {
 			var server row
-			if err := rows.Scan(&server.id, &server.name, &server.group); err != nil {
+			if err := rows.Scan(&server.id, &server.name); err != nil {
 				rows.Close()
 				return err
 			}
@@ -743,7 +695,7 @@ func migrateV61() error {
 
 		key := func(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 		// A new name never equals any current name, so no rename takes a name that a later
-		// (newer) server keeps, and no intermediate state breaks the old per-group index.
+		// (newer) server keeps.
 		taken := make(map[string]bool, len(servers))
 		for _, server := range servers {
 			taken[key(server.name)] = true
@@ -756,9 +708,6 @@ func migrateV61() error {
 				continue
 			}
 			base := strings.TrimSpace(server.name)
-			if server.group != "" {
-				base = fmt.Sprintf("%s (%s)", base, strings.TrimSpace(server.group))
-			}
 			name := base
 			for n := 2; taken[key(name)]; n++ {
 				name = fmt.Sprintf("%s (%d)", base, n)
@@ -770,11 +719,6 @@ func migrateV61() error {
 		}
 
 		for _, statement := range []string{
-			`UPDATE servers SET project_id = NULL WHERE project_id IS NOT NULL`,
-			`UPDATE agents SET project_id = NULL WHERE project_id IS NOT NULL`,
-			`UPDATE services SET project_id = NULL WHERE project_id IS NOT NULL`,
-			`UPDATE observed_services SET project_id = NULL WHERE project_id IS NOT NULL`,
-			`UPDATE hosts SET project_id = NULL WHERE project_id IS NOT NULL`,
 			`DROP INDEX IF EXISTS idx_servers_name_group`,
 			`CREATE UNIQUE INDEX IF NOT EXISTS idx_servers_name ON servers(lower(trim(name)))`,
 		} {
