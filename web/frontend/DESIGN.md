@@ -631,7 +631,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 
 **아이콘 (2026-11-29, Lucide)** — 아이콘은 [`lucide-react`](https://lucide.dev)의 선 아이콘이다. Material 채움 아이콘 116개를 문자열 이름(`<MaterialIcon name="..." />`)으로 그리던 것을 바꿨다: 이름을 틀려도 빌드가 통과하고 화면에 `?`가 나왔다(`help_outline` 폴백).
 - **컴포넌트를 직접 import한다** — `import { Server } from 'lucide-react'`, `<Server />`. 이름을 틀리면 타입 검사가 막고, 쓰는 아이콘만 번들에 들어간다. 문자열 이름으로 아이콘을 고르는 감싸개를 다시 만들지 않는다. 아이콘을 prop으로 받는 컴포넌트(`IconButton`·`EmptyState`·`OverflowMenu` 항목·`SegmentedControl` 선택지·`ConfirmDialog`)는 `LucideIcon` 타입(컴포넌트)을 받는다.
-- **기본값은 한 곳이다** — `main.tsx`의 `LucideProvider`가 16px, 선 1.75, `shrink-0`을 준다. 호출부에서 `strokeWidth`를 바꾸지 않는다. 선 1.5도 비교했지만 16px·1배율 화면에서 1px 선이 번져 흐린 색(`text-text-muted`) 아이콘이 다크 테마에서 잘 보이지 않았다.
+- **기본값은 한 곳이다** — `main.tsx`의 `LucideProvider`가 16px, 선 1.75, `shrink-0`을 준다. 호출부에서 `strokeWidth`를 바꾸지 않고, `shrink-0`도 다시 적지 않는다(`className`을 주어도 기본 클래스와 합쳐진다). 선 1.5도 비교했지만 16px·1배율 화면에서 1px 선이 번져 흐린 색(`text-text-muted`) 아이콘이 다크 테마에서 잘 보이지 않았다.
 - **크기는 두 단계다** — **16px**(기본): 표, 버튼(`IconButton` 포함), 글자와 한 줄에 놓이는 자리, 메뉴·명령 팔레트 행. **20px**(`size={20}`): 사이드바·모바일 하단 내비·더보기의 내비게이션 아이콘, 채널 타일처럼 머리에 서는 아이콘, 화면 가운데의 스피너. 더 큰 것은 빈 상태(`EmptyState` 24px)와 로그인 로고(24px)뿐이다. `text-*`는 색에만 쓰고 글자 크기로 아이콘 크기를 정하지 않는다.
 - **정렬** — 아이콘은 감싸는 `span` 없는 `svg`라 flex 줄에서는 `items-center`로 가운데에 선다. `items-start` 줄(배너·안내 문구)에서는 `icon-lead`(2px)가 16px 아이콘을 20px 첫 줄 가운데에 맞춘다.
 - **색은 `currentColor`다** — 글자색 토큰(`text-text`·`text-text-muted`·`text-text-faint`·`text-*-text`)만 쓴다. 채움 토큰(`text-crit`·`text-attn`)을 아이콘에 쓰지 않는다(대비 4.5:1은 `*-text`가 맞춘다, §1.4).

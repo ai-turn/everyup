@@ -77,7 +77,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
   const body = loadError ? (
     <div className="space-y-label">
       <p role="alert" className="flex items-start gap-2 type-body text-text">
-        <RefreshCwOff className="icon-lead shrink-0 text-attn-text" />서버 목록을 불러오지 못했습니다. {loadError}
+        <RefreshCwOff className="icon-lead text-attn-text" />서버 목록을 불러오지 못했습니다. {loadError}
       </p>
       <Button type="button" variant="secondary" size="sm" onClick={retry}>다시 시도</Button>
     </div>

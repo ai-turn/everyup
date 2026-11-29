@@ -59,7 +59,7 @@ export function SearchInput({ wrapperClassName = '', className = '', onClear, re
         wrapperClassName
       }
     >
-      <Search className="pointer-events-none shrink-0 text-text-faint" />
+      <Search className="pointer-events-none text-text-faint" />
       <input
         ref={setRefs}
         type="text"

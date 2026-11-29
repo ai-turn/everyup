@@ -185,7 +185,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
             <>
               <div className="rounded-md bg-surface-hover p-4">
                 <div className="flex items-start gap-3">
-                  <ShieldCheck className="icon-lead shrink-0 text-ok-text" />
+                  <ShieldCheck className="icon-lead text-ok-text" />
                   <div>
                     <p className="type-label text-text">원본 Compose는 수정하지 않습니다</p>
                     <p className="mt-intra type-body text-text-muted">
