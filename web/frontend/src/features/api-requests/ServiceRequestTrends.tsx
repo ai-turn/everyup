@@ -10,13 +10,13 @@ import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartLegend, ChartSkeleton, ChartTooltip, SERIES, areaGradient, areaProps, fillBuckets,
   formatAxisValue, formatTimeLabel, gridProps, lineProps, niceYAxis, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme, type TooltipPayloadItem,
-} from '../../../components/charts';
-import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStatusSummary } from '../../../services/api';
-import { TimeRangePicker } from '../../../components/common/TimeRangePicker';
-import { LoadErrorBanner, Stat } from '../../../components/common';
-import { getErrorMessage } from '../../../utils/errors';
-import { useRequestWindow, type RequestWindow, type StatusClass } from '../../api-requests/useRequestQuery';
-import { formatClock } from '../../../utils/incidentFormat';
+} from '../../components/charts';
+import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStatusSummary } from '../../services/api';
+import { TimeRangePicker } from '../../components/common/TimeRangePicker';
+import { LoadErrorBanner, Stat } from '../../components/common';
+import { getErrorMessage } from '../../utils/errors';
+import { useRequestWindow, type RequestWindow, type StatusClass } from './useRequestQuery';
+import { formatClock } from '../../utils/incidentFormat';
 
 type TimeRange = '1h' | '6h' | '24h';
 // Bucket width per range keeps ~30-60 points on the chart.

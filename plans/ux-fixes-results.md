@@ -14,13 +14,13 @@
 | UX-04 / C-02 | 부모 행의 키 처리 대상이 부모 자신일 때만 활성화한다. 내부 버튼의 기본 Enter·Space 동작을 보존한다. | [a11y.ts](../web/frontend/src/utils/a11y.ts). 트레이스 열기·닫기·원래 버튼 포커스 복귀 통과 |
 | UX-05 | 사이드바와 모바일 배너에 예시 데이터·연결/발송 제약을 알리고 `실제 사용 시작하기`, `서비스 소개` 링크를 제공한다. | [DemoHelpLinks.tsx](../web/frontend/src/components/layout/DemoHelpLinks.tsx), Sidebar, DemoBanner. Quick Start 목적지·화면 확인 |
 | UX-06 | 로그·API·인프라·메트릭 메뉴의 직접 연결 범위를 설명한다. Docker 환경이 있으면 데이터 위치와 이동 링크를 목록이 채워진 상태에서도 보여 준다. | [capabilities](../web/frontend/src/pages/capabilities), DockerEnvironmentHint. 기존 직접 연결 대상 구분 테스트 통과 |
-| UX-07 | 모바일 Docker 서비스 상세의 속성을 `서비스 정보`로 접는다. 장애·지연 시간·마지막 체크·반복 재시작 상태는 계속 노출한다. | [DetailMeta.tsx](../web/frontend/src/components/common/DetailMeta.tsx), AgentHealthCheckDetailView. 업타임 수치가 첫 화면에 표시되고 속성 펼침 동작 확인 |
+| UX-07 | 모바일 Docker 서비스 상세의 속성을 `서비스 정보`로 접는다. 장애·지연 시간·마지막 체크·반복 재시작 상태는 계속 노출한다. | [DetailMeta.tsx](../web/frontend/src/components/common/DetailMeta.tsx), ContainerDetailView. 업타임 수치가 첫 화면에 표시되고 속성 펼침 동작 확인 |
 | UX-08 / C-03 | 모바일 데모 배너에 테마별 시맨틱 표면·글자 색을 사용한다. | [DemoBanner.tsx](../web/frontend/src/components/layout/DemoBanner.tsx). Live Demo 대비 라이트 **5.22:1**, 다크 **7.84:1** |
 | UX-09 | 전체 수집 프로필이 OTLP 메트릭 수신을 지원하며 앱 메트릭은 별도 전송 설정이 필요하다고 설명한다. | AddServiceModal. 실제 수집 프로필과 기존 Quick Start의 제약을 대조 |
 | C-01 | EveryUp 자체 UI의 Telegram 라벨을 보조 텍스트 토큰으로 바꾼다. 메시지 미리보기의 브랜드 색은 유지한다. | [ChannelForm.tsx](../web/frontend/src/features/alerts/components/ChannelForm.tsx). 대비 라이트 **5.79:1**, 다크 **8.06:1** |
 | C-04 | 입력·검색·선택 컨트롤의 경계를 별도 시맨틱 토큰으로 보강한다. | Input, SearchInput, Select, [index.css](../web/frontend/src/index.css), [DESIGN.md](../web/frontend/DESIGN.md). 실제 입력 경계 **3.60/3.16:1**, 검색 경계 **3.78/3.49:1**(라이트/다크) |
 | C-05 | 기간 선택 버튼 자체를 모바일 44px로 늘렸다. 재점검에서 확인한 24px 메트릭 제목 버튼도 모바일 44px·데스크톱 40px로 맞췄다. | TimeRangePicker, SegmentedControl, [MetricChart.tsx](../web/frontend/src/features/metrics/MetricChart.tsx). DOM 실측·메트릭 회귀 테스트 통과 |
-| C-06 | 메트릭 경고의 출처·조건·확인 시각을 각각 배치하고, 동명 지표 선택의 이름·타입·단위를 구분된 요소로 표시한다. 중간점 연쇄를 제거했다. | [AgentServiceMetricsTab.tsx](../web/frontend/src/features/healthcheck/components/AgentServiceMetricsTab.tsx). 동명 지표 선택·URL 복원 테스트 유지, 변경된 접근성 이름을 기존 테스트에 반영 |
+| C-06 | 메트릭 경고의 출처·조건·확인 시각을 각각 배치하고, 동명 지표 선택의 이름·타입·단위를 구분된 요소로 표시한다. 중간점 연쇄를 제거했다. | [ServiceMetricsTab.tsx](../web/frontend/src/features/metrics/ServiceMetricsTab.tsx). 동명 지표 선택·URL 복원 테스트 유지, 변경된 접근성 이름을 기존 테스트에 반영 |
 | C-07 | 소개 캐러셀의 색·그림자 리터럴 10곳을 역할별 CSS 변수로 옮겼다. 기존 시각적 값과 양 테마 동작은 유지한다. | [custom.css](../docs/.vitepress/theme/custom.css). 문서 빌드·데스크톱/모바일 라이트·다크 화면 확인 |
 
 디자인 토큰과 실제 터치 높이를 DESIGN.md에 동기화했다. 제거된 기존 slate 클래스에 맞춰 디자인 규칙 검사 상한도 76→69로 낮췄다.

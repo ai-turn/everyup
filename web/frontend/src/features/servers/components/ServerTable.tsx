@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ResourceTable, Tooltip } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { ServiceHistoryPoint } from '../../../services/api';
-import { CRITICAL_PCT, WARNING_PCT } from '../../infra/usage';
+import { CRITICAL_PCT, WARNING_PCT } from '../../infrastructure/usage';
 import { UptimeStrip } from '../../uptime/components/UptimeStrip';
 import { combineBuckets } from '../../uptime/uptimeBuckets';
 import { serverPath, type ServerCapability } from '../serverPaths';

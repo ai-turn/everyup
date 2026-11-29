@@ -5,7 +5,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { Button, CollectionStatusBadge, ResourceCardHeader, List, ListRow, ResourceTable, Section, StatusLight, type CollectionStatus } from '../../../components/common';
 import { fillBuckets, formatTimeTick } from '../../../components/charts';
-import { LEVEL_BASE, LEVEL_FILL, LEVEL_TEXT } from '../../healthcheck/logLevelStyle';
+import { LEVEL_BASE, LEVEL_FILL, LEVEL_TEXT } from '../logLevelStyle';
 import type { LogHistogramBucket, LogPattern, LogServiceSummary } from '../../../services/api';
 import type { LogPatternRow, LogServiceRow } from '../logServiceRows';
 

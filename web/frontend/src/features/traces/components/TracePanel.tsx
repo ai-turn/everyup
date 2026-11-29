@@ -6,7 +6,7 @@ import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
 import { api, TraceDetail, TraceSpan, LogEntry, ApiRequest } from '../../../services/api';
-import { LEVEL_BASE, LEVEL_TEXT } from '../../healthcheck/logLevelStyle';
+import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
 import { statusClass } from '../../api-requests/useRequestQuery';
 import { spanKindBadge } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';

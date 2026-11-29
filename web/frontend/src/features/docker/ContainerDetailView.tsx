@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { Button, ButtonLink, type DetailMetaField, type GlobalTimeRange } from '../../../components/common';
-import { TargetHeader } from '../../targets/TargetHeader';
-import { LogIngestLevels } from '../../logs/components/LogIngestLevels';
-import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
-import type { AgentServiceFlat, ConnectedAgent } from '../../../services/api';
-import { AgentServiceTabs, type DetailTab } from './AgentServiceTabs';
-import { alertRulesPath } from '../../alerts/alertTarget';
-import { runtimeLabel } from '../runtimeLabels';
-import { serverPath } from '../../servers/serverPaths';
-import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
+import { Button, ButtonLink, type DetailMetaField, type GlobalTimeRange } from '../../components/common';
+import { TargetHeader } from '../targets/TargetHeader';
+import { LogIngestLevels } from '../logs/components/LogIngestLevels';
+import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
+import type { AgentServiceFlat, ConnectedAgent } from '../../services/api';
+import { ContainerTabs, type DetailTab } from './ContainerTabs';
+import { alertRulesPath } from '../alerts/alertTarget';
+import { runtimeLabel } from '../services/runtimeLabels';
+import { serverPath } from '../servers/serverPaths';
+import { DOCKER_CAPABILITY_NAME } from '../connections/connectCopy';
 import { Bell } from 'lucide-react';
 
-export interface AgentHealthCheckDetailViewProps {
+export interface ContainerDetailViewProps {
   service: AgentServiceFlat;
   /** 이 컨테이너를 발견한 Docker Collector. 데이터는 이 ID로 조회한다. */
   agent: ConnectedAgent;
@@ -83,7 +83,7 @@ function collected(agent: ConnectedAgent): string {
     .map((capability) => DOCKER_CAPABILITY_NAME[capability]).join('·');
 }
 
-export function AgentHealthCheckDetailView(props: AgentHealthCheckDetailViewProps) {
+export function ContainerDetailView(props: ContainerDetailViewProps) {
   const { service, agent, serverId, serviceKey } = props;
   const agentId = agent.id;
   // Shared chart range for all tabs; survives service switches (Tabs remount on key).
@@ -123,7 +123,7 @@ export function AgentHealthCheckDetailView(props: AgentHealthCheckDetailViewProp
         onRangeChange={setRange}
         refresh={refresh}
       />
-      <AgentServiceTabs
+      <ContainerTabs
         key={`${agentId}/${serviceKey}`}
         service={service}
         agentId={agentId}

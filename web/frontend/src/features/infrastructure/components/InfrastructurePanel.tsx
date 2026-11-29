@@ -7,7 +7,7 @@ import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { alertRulesPath } from '../../alerts/alertTarget';
-import { InfrastructureCollectorKeyDialog } from '../../infrastructure/components/InfrastructureCollectorKeyDialog';
+import { InfrastructureCollectorKeyDialog } from './InfrastructureCollectorKeyDialog';
 import type { PanelStatus } from '../../servers/serverStatus';
 import { DirectConnectionMeta } from '../../telemetry/components/DirectConnectionMeta';
 import { InfraTrends } from './InfraTrends';

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, LoadErrorBanner } from '../../../components/common';
 import { api } from '../../../services/api';
 import { DockerHostGauges } from '../../docker/DockerDataSections';
-import { InfrastructurePanel } from '../../infra/components/InfrastructurePanel';
+import { InfrastructurePanel } from '../../infrastructure/components/InfrastructurePanel';
 import { InfrastructureCollectorSetupDialog } from '../../infrastructure/components/InfrastructureCollectorSetupDialog';
 import { connectAction, connectDone } from '../../connections/connectCopy';
 import { serverPath } from '../serverPaths';

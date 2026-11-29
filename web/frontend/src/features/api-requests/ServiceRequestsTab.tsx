@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Button, SearchInput, type GlobalTimeRange } from '../../../components/common';
-import { api, type ApiRequest } from '../../../services/api';
-import { getErrorMessage } from '../../../utils/errors';
-import { TracePanel, type TraceTarget } from '../../traces/components/TracePanel';
-import { AgentServiceRequestTrends, DirectServiceRequestTrends } from './AgentServiceRequestTrends';
-import { ApiRequestResults } from '../../api-requests/ApiRequestResults';
-import { statusRange, useRequestQuery, useRequestWindow, type RequestWindow, type StatusClass } from '../../api-requests/useRequestQuery';
-import { ApiEndpointTable } from '../../api-requests/ApiEndpointTable';
-import { TelemetrySetupGuidance } from '../../telemetry/components/TelemetrySetupGuidance';
-import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
-import { runtimeLabel } from '../runtimeLabels';
+import { Button, SearchInput, type GlobalTimeRange } from '../../components/common';
+import { api, type ApiRequest } from '../../services/api';
+import { getErrorMessage } from '../../utils/errors';
+import { TracePanel, type TraceTarget } from '../traces/components/TracePanel';
+import { AgentServiceRequestTrends, DirectServiceRequestTrends } from './ServiceRequestTrends';
+import { ApiRequestResults } from './ApiRequestResults';
+import { statusRange, useRequestQuery, useRequestWindow, type RequestWindow, type StatusClass } from './useRequestQuery';
+import { ApiEndpointTable } from './ApiEndpointTable';
+import { TelemetrySetupGuidance } from '../telemetry/components/TelemetrySetupGuidance';
+import { TelemetryReceiptStatus } from '../services/components/TelemetryReceiptStatus';
+import { runtimeLabel } from '../services/runtimeLabels';
 import { CircleAlert } from 'lucide-react';
 
 interface SharedProps { refreshKey: number; range: GlobalTimeRange; traceId?: string; window?: RequestWindow }

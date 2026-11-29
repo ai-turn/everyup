@@ -3,7 +3,7 @@ import type { StatusTone } from '../../components/common/statusTone';
 import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
 import { formatDateTime, formatDuration } from '../../utils/incidentFormat';
 import { isCollectorFresh } from '../../utils/operationalStatus';
-import { infraCollection, peakUsage, WARNING_PCT } from '../infra/usage';
+import { infraCollection, peakUsage, WARNING_PCT } from '../infrastructure/usage';
 import { metricTitle } from '../metrics/metricPresentation';
 import { environmentState } from '../services/environmentState';
 import { containerPath } from '../docker/dockerPaths';

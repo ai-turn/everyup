@@ -55,7 +55,7 @@
 
 ### [P1] C-02. 로그의 트레이스 버튼이 Enter로 실행되지 않음
 
-- **위치·영역:** [AgentServiceLogsTab.tsx:180](../web/frontend/src/features/healthcheck/components/AgentServiceLogsTab.tsx), [a11y.ts:27](../web/frontend/src/utils/a11y.ts), 키보드 조작성.
+- **위치·영역:** [ServiceLogsTab.tsx:180](../web/frontend/src/features/logs/components/ServiceLogsTab.tsx), [a11y.ts:27](../web/frontend/src/utils/a11y.ts), 키보드 조작성.
 - **재현:** payment-worker 로그 → 로그 행 안의 트레이스 버튼에 포커스 → Enter.
 - **관찰:** `dialogOpened: false`, `rowExpanded: "true"`, `focused: true`. 패널 대신 부모 로그 행이 펼쳐진다. 트레이스 **탭**이 아닌 로그 안의 버튼으로 확인했다.
 - **영향:** 키보드 사용자가 현재 로그에서 관련 트레이스로 들어가는 주 경로를 끝내지 못한다. 다른 경로가 있는지에 따라 전체 WCAG 판정은 달라지므로 이 결과를 앱 전체의 적합성 판정으로 확대하지 않는다. [W3C 키보드 접근 지침](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html)
@@ -96,7 +96,7 @@
 
 ### [P2] C-06. 메트릭 설명에 가운뎃점 구분이 반복됨
 
-- **위치·영역:** [AgentServiceMetricsTab.tsx:93](../web/frontend/src/features/healthcheck/components/AgentServiceMetricsTab.tsx), 구현 일관성·문구.
+- **위치·영역:** [ServiceMetricsTab.tsx:93](../web/frontend/src/features/metrics/ServiceMetricsTab.tsx), 구현 일관성·문구.
 - **소스 확인:** `전체 지표 기준 · 최근 5분 측정값의 원값 임계값과 수신 상태 · … 확인`은 세 사실을 한 줄의 구분자로 연결한다. Hallmark gate 63의 기존 예외 목록 밖에서 검출된 1건이다. 확인 필요 지표가 있는 조건에서 노출되는 문구이며, 기본 정상 데이터의 캡처에서 노출됐다고 보고하지 않는다.
 - **영향:** 범위·판정 기준·확인 시각이 하나의 긴 메타 문장으로 묶이고 프로젝트 §2.5와 어긋난다.
 - **개선:** 세 항목을 별도 span으로 나눠 `flex-wrap`과 gap으로 구분한다. 같은 파일 88행의 `지표명 · 타입 · 단위` 버튼도 같은 기준으로 검토한다.

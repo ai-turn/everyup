@@ -7,7 +7,7 @@ import { Input } from '../../../components/common/Input';
 import { Select } from '../../../components/common/Select';
 import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
 import { api, type AgentServiceSnapshot } from '../../../services/api';
-import { runtimeLabel } from '../../healthcheck/runtimeLabels';
+import { runtimeLabel } from '../runtimeLabels';
 import { useOverlay, SCRIM_MODAL } from '../../../hooks/useOverlay';
 import { useConnectionAddress } from '../useConnectionAddress';
 import { ConnectionAddressField } from './ConnectionAddressField';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { UptimeOverview } from '../../uptime/components/UptimeOverview';
-import { uptimeKpis } from '../../uptime/uptimeKpis';
+import { UptimeOverview } from './UptimeOverview';
+import { uptimeKpis } from '../uptimeKpis';
 import { api, type ServiceHistoryPoint, type ServiceUptimeDay } from '../../../services/api';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 

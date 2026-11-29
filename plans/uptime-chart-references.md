@@ -109,7 +109,7 @@
 | Uptime Kuma | 응답시간 선과 장애 상태를 같은 시간축에서 표현하는 방식 참고 | 실패를 0ms로 오해하게 하는 현재 X 표시를 대체할 수 있음 |
 | uPlot / ECharts | 현재 단계에서는 대안으로 남김 | 대량 시계열·차트 간 커서 동기화·구간 확대 요구와 실제 측정 결과에 따라 재평가 |
 
-우리 코드의 [`AgentServiceRequestTrends.tsx`](../web/frontend/src/features/healthcheck/components/AgentServiceRequestTrends.tsx)는 이미 `ResponsiveContainer`, `ComposedChart`, 시간축, `Tooltip`, `ReferenceLine`을 함께 사용한다. 새 엔진을 추가하기 전에 이 공통 경로에 업타임 차트를 맞추는 것이 비용과 화면 일관성 측면에서 적합하다는 판단이다.
+우리 코드의 [`ServiceRequestTrends.tsx`](../web/frontend/src/features/api-requests/ServiceRequestTrends.tsx)는 이미 `ResponsiveContainer`, `ComposedChart`, 시간축, `Tooltip`, `ReferenceLine`을 함께 사용한다. 새 엔진을 추가하기 전에 이 공통 경로에 업타임 차트를 맞추는 것이 비용과 화면 일관성 측면에서 적합하다는 판단이다.
 
 첫 화면안은 다음을 제안한다.
 

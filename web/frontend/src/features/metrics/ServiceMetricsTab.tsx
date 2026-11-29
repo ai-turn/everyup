@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, SearchInput, StatusLight, SUBGROUP_LABEL, type GlobalTimeRange } from '../../../components/common';
-import { alertRuleNewPath, type AlertTarget } from '../../alerts/alertTarget';
-import { Skeleton } from '../../../components/skeleton';
-import { useAlertThresholds } from '../../alerts/useAlertThresholds';
-import type { OtelMetricName } from '../../../services/api';
-import { MetricChart, type MetricSource } from '../../metrics/MetricChart';
-import { useMetricQuery, useMetricWindow } from '../../metrics/useMetricQuery';
-import { metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricTitle } from '../../metrics/metricPresentation';
-import { useMetricHealth, type MetricHealthState } from '../../metrics/useMetricHealth';
-import { formatClock, formatDateTime } from '../../../utils/incidentFormat';
+import { Button, ButtonLink, EmptyState, LoadErrorBanner, SearchInput, StatusLight, SUBGROUP_LABEL, type GlobalTimeRange } from '../../components/common';
+import { alertRuleNewPath, type AlertTarget } from '../alerts/alertTarget';
+import { Skeleton } from '../../components/skeleton';
+import { useAlertThresholds } from '../alerts/useAlertThresholds';
+import type { OtelMetricName } from '../../services/api';
+import { MetricChart, type MetricSource } from './MetricChart';
+import { useMetricQuery, useMetricWindow } from './useMetricQuery';
+import { metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricTitle } from './metricPresentation';
+import { useMetricHealth, type MetricHealthState } from './useMetricHealth';
+import { formatClock, formatDateTime } from '../../utils/incidentFormat';
 import { ArrowLeft, Bell, ChartLine, CircleAlert, Search } from 'lucide-react';
 
 interface CommonProps {

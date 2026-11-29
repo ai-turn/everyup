@@ -69,7 +69,7 @@
 | I-04 | 차트 값을 소수 한 자리로 유지(`Math.round` 제거), 게이지도 한 자리. |
 | I-05 | sparkline `accessibilityLayer={false}`(axe 위반 0건). 추이 차트는 직접 키보드 처리 — Tab 진입, 좌우·Home·End로 시점 선택, 점선 + 차트 아래 값 읽기(`aria-live`). |
 | I-06 | `DirectConnectionMeta`에 선택 prop `collection`. 인프라 상세는 목록과 같은 `수집 중·수집 지연·수신 대기`. 로그·API는 수집 상태 기준이 달라 그대로 둔다. |
-| I-07 | 대안 B: 사용률 높은 순 정렬, 숫자 + 막대, 주의 70%·위험 85%(`features/infra/usage.ts`), 표에 `마지막 수집` 열. |
+| I-07 | 대안 B: 사용률 높은 순 정렬, 숫자 + 막대, 주의 70%·위험 85%(`features/infrastructure/usage.ts`), 표에 `마지막 수집` 열. |
 | I-08 | 인프라 상세에 `collapseOnMobile`, 접힘 이름 `서버 정보`(`DetailMeta`의 `collapseLabel`). 390px에서 첫 차트가 첫 화면 안에 들어온다. |
 | I-09·I-10 | 대안 A로 해소: 인프라 상세·Docker 인프라 탭에서 게이지 줄 제거. 용량·코어 수는 차트 제목 아래 보조 줄(모르면 줄째 생략), 주의·위험은 차트 머리. `InfraGauges`는 그룹 상세에만 남는다. |
 | I-11 | `서버 N개 · 사용률 높은 순` (로그·메트릭 목록과 같은 꼴). |

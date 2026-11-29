@@ -113,7 +113,7 @@ Quick Start에서는 **대시보드 서버에 Docker·Compose 준비 → Compose
 - **관찰:** 버튼에는 보이는 포커스 링이 생긴다. Enter·Space는 트레이스 패널 대신 바깥 로그 행의 메타데이터를 펼치거나 접는다. 같은 버튼을 클릭하면 패널이 열린다.
 - **화면 근거:** [실행 전 포커스](first-visit-ux-audit-evidence/captures/keyboard-trace-trigger.png), [Enter 후 펼쳐진 로그](first-visit-ux-audit-evidence/captures/keyboard-trace-after-enter.png), [클릭으로 연 패널](first-visit-ux-audit-evidence/captures/keyboard-trace-open.png), [행동 확인값](first-visit-ux-audit-evidence/interaction.json)의 `keyboard-trace-enter`·`keyboard-trace-space`는 모두 `false`.
 - **영향:** 링크·버튼의 모양은 갖추었지만 키보드 사용자는 이 조사 경로를 끝내지 못한다.
-- **코드 근거:** [AgentServiceLogsTab.tsx:180·195](../web/frontend/src/features/healthcheck/components/AgentServiceLogsTab.tsx)의 부모 행은 `activatable`을 사용한다. 자식 버튼은 click만 전파를 막는다. [a11y.ts:27](../web/frontend/src/utils/a11y.ts)의 keydown은 자식에서 올라온 Enter·Space도 `preventDefault`한 뒤 행을 토글한다.
+- **코드 근거:** [ServiceLogsTab.tsx:180·195](../web/frontend/src/features/logs/components/ServiceLogsTab.tsx)의 부모 행은 `activatable`을 사용한다. 자식 버튼은 click만 전파를 막는다. [a11y.ts:27](../web/frontend/src/utils/a11y.ts)의 keydown은 자식에서 올라온 Enter·Space도 `preventDefault`한 뒤 행을 토글한다.
 - **개선안 / S:** 부모의 키보드 활성화는 `event.target === event.currentTarget`일 때만 처리하거나 자식 컨트롤을 제외한다. 로그 요약과 독립 버튼의 상호작용 경계를 분명하게 한다.
 - **수정 후 확인:** Tab으로 부모 행과 자식 버튼을 각각 선택 → 부모 Enter는 펼침, 자식 Enter·Space는 트레이스 열기 → Escape 닫기·버튼으로 포커스 복귀 확인. 이 helper를 사용하는 다른 중첩 컨트롤도 같은 방식으로 검토한다.
 
@@ -146,7 +146,7 @@ Quick Start에서는 **대시보드 서버에 Docker·Compose 준비 → Compose
 - **관찰:** 390px에서 데모 안내·헤더 아래에 Protocol, Runtime, Image, Uptime, Restarts, 수집 레벨이 한 줄씩 놓인다. 데이터 탭의 위쪽 위치는 y=735px, 높이는 42px이며 하단 내비는 y≈780px부터다. 업타임과 로그 모두 본문 데이터는 스크롤해야 나온다. 탭 선택은 정상 동작하며 본문이 영구히 가려진 것은 아니다.
 - **화면 근거:** [업타임 첫 화면](first-visit-ux-audit-evidence/captures/mobile-light-payment-uptime.png), [로그 첫 화면](first-visit-ux-audit-evidence/captures/mobile-light-payment-logs.png), [위치 수치](first-visit-ux-audit-evidence/captures/mobile-light-payment-uptime.json), [320px 상세](first-visit-ux-audit-evidence/captures/narrow-light-payment.png).
 - **영향·확실성:** 본문이 첫 화면 밖이라는 점은 확인했다. 어떤 메타정보를 먼저 보길 원하는지는 사용자 검증이 필요하다.
-- **코드 근거:** [AgentHealthCheckDetailView.tsx:90](../web/frontend/src/features/healthcheck/components/AgentHealthCheckDetailView.tsx), [DetailMeta.tsx:23](../web/frontend/src/components/common/DetailMeta.tsx). 모바일에서 모든 속성이 1열로 배치된다.
+- **코드 근거:** [ContainerDetailView.tsx:90](../web/frontend/src/features/docker/ContainerDetailView.tsx), [DetailMeta.tsx:23](../web/frontend/src/components/common/DetailMeta.tsx). 모바일에서 모든 속성이 1열로 배치된다.
 - **개선안 / M:** 모바일에서는 상태·마지막 체크·재시작 이상과 조사 액션을 먼저 두고 이미지·런타임·수집 설정은 **서비스 정보** 접기로 묶는다. 접기를 닫았을 때 탭과 첫 데이터 요약이 보이도록 한다.
 - **배치 제안:** 현재 `제목 → 상태 → 6개 속성 → 액션 → 탭 → 데이터`를 `제목 → 상태·이상 → 액션 → 탭 → 데이터 → 서비스 정보 펼치기`로 바꾼다. 데모 안내의 가독성을 줄여 공간을 확보하지 않는다.
 - **수정 후 확인:** 390px·320px에서 본문 요약과 탭이 첫 화면에 보이는지, 속성을 펼쳤을 때 긴 이미지명과 키보드 포커스가 잘리지 않는지 확인한다.

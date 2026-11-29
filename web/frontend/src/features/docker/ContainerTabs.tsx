@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { Tabs, tabId, tabPanelId, type GlobalTimeRange, type TabItem } from '../../../components/common';
-import type { AgentServiceFlat } from '../../../services/api';
-import { AgentUptimeOverview } from './AgentUptimeOverview';
-import { AgentResponseTimeChart } from './AgentResponseTimeChart';
-import { AgentFailureHistory } from './AgentFailureHistory';
-import { AgentServiceLogsTab } from './AgentServiceLogsTab';
-import { AgentServiceRequestsTab } from './AgentServiceRequestsTab';
-import { AgentServiceTracesTab } from './AgentServiceTracesTab';
-import { AgentServiceMetricsTab } from './AgentServiceMetricsTab';
-import { AgentServiceInfraTab } from './AgentServiceInfraTab';
+import { Tabs, tabId, tabPanelId, type GlobalTimeRange, type TabItem } from '../../components/common';
+import type { AgentServiceFlat } from '../../services/api';
+import { AgentUptimeOverview } from '../uptime/components/AgentUptimeOverview';
+import { AgentResponseTimeChart } from '../uptime/components/AgentResponseTimeChart';
+import { AgentFailureHistory } from '../uptime/components/AgentFailureHistory';
+import { AgentServiceLogsTab } from '../logs/components/ServiceLogsTab';
+import { AgentServiceRequestsTab } from '../api-requests/ServiceRequestsTab';
+import { AgentServiceTracesTab } from '../traces/components/ServiceTracesTab';
+import { AgentServiceMetricsTab } from '../metrics/ServiceMetricsTab';
+import { ContainerInfraTab } from './ContainerInfraTab';
 import { IncidentFigures, RecentContainerLogs } from './ContainerOverview';
 
-export interface ServiceTabsProps {
+export interface ContainerTabsProps {
   service: AgentServiceFlat;
   agentId: string;
   serviceKey: string;
@@ -33,7 +33,7 @@ const TABS: TabItem<DetailTab>[] = [
   { key: 'infra',    label: '인프라' },
 ];
 
-function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenLogs }: ServiceTabsProps & { onOpenLogs: () => void }) {
+function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenLogs }: ContainerTabsProps & { onOpenLogs: () => void }) {
   // 장애 수치(응답하지 않을 때만) → 모니터 상세와 같은 순서(업타임 수치 + 90일 띠 → 응답 시간) → 최근 로그 | 이벤트. 구역 간격은 section(§3.1).
   return (
     <div className="flex flex-col gap-section">
@@ -48,18 +48,18 @@ function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpen
   );
 }
 
-function TabContent({ tab, service, agentId, serviceKey, refreshKey, range, traceId, onOpenLogs }: { tab: DetailTab; onOpenLogs: () => void } & ServiceTabsProps) {
+function TabContent({ tab, service, agentId, serviceKey, refreshKey, range, traceId, onOpenLogs }: { tab: DetailTab; onOpenLogs: () => void } & ContainerTabsProps) {
   if (tab === 'logs')     return <AgentServiceLogsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} />;
   if (tab === 'requests') return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} />;
   if (tab === 'traces')   return <AgentServiceTracesTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
-  if (tab === 'infra')    return <AgentServiceInfraTab agentId={agentId} refreshKey={refreshKey} range={range} />;
+  if (tab === 'infra')    return <ContainerInfraTab agentId={agentId} refreshKey={refreshKey} range={range} />;
   return <UptimeContent service={service} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} onOpenLogs={onOpenLogs} />;
 }
 
 // Tab bar + content for a single agent service. Resets to the uptime tab when
 // the selected service changes (key={serviceKey} at the call site).
-export function AgentServiceTabs({ initialTab = 'uptime', tab, onTabChange, ...props }: ServiceTabsProps & {
+export function ContainerTabs({ initialTab = 'uptime', tab, onTabChange, ...props }: ContainerTabsProps & {
   initialTab?: DetailTab;
   tab?: DetailTab;
   /** source는 키보드(화살표, Home, End)로 바꾼 경우에만 'keyboard'다. */

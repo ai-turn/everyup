@@ -219,7 +219,7 @@ export const agentsApi = {
     if (params.key) p.set('key', params.key);
     return request<AgentEvent[]>(`/agents/${agentId}/deploys?${p}`);
   },
-  // Healthcheck page — Agent-based
+  // Docker container detail (uptime overview, logs, …)
   getAllAgentServicesFlat: () => request<AgentServiceFlat[]>('/agents/services/all'),
   getAgentServiceHistory: (agentId: string, key: string, range = '24h') =>
     request<ServiceHistoryPoint[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/history?range=${range}`),
