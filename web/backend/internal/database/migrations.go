@@ -1585,18 +1585,11 @@ func ensureAPIRequestIndexesTx(tx *sql.Tx) error {
 	return nil
 }
 
-// isDuplicateColumnError checks if the error is a duplicate column error (migrateV2)
+// isDuplicateColumnError reports an ADD COLUMN of a column that exists (a rerun). The driver
+// prefixes the SQLite message ("SQL logic error: duplicate column name: x (1)"), so an exact
+// comparison never matched and migrateV55 failed every start after the first.
 func isDuplicateColumnError(err error) bool {
-	return err != nil && (err.Error() == "duplicate column name: is_active" ||
-		err.Error() == "duplicate column name: url" ||
-		err.Error() == "duplicate column name: port" ||
-		err.Error() == "duplicate column name: method" ||
-		err.Error() == "duplicate column name: headers" ||
-		err.Error() == "duplicate column name: body" ||
-		err.Error() == "duplicate column name: expected_status" ||
-		err.Error() == "duplicate column name: interval" ||
-		err.Error() == "duplicate column name: timeout" ||
-		err.Error() == "duplicate column name: tags")
+	return err != nil && strings.Contains(err.Error(), "duplicate column name")
 }
 
 // extractColumnName extracts the column name from an ALTER TABLE ADD COLUMN statement
