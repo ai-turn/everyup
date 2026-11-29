@@ -1,27 +1,7 @@
-/* Spoqa Han Sans Neo — self-hosted, CSP-safe. 가변폰트가 아니라 정적 굵기 5종(100/300/400/500/700).
-   패키지 CSS를 통째로 import하면 안 쓰는 Thin·Light까지 번들에 실려 328KB가 죽는다.
-   굵기 3단(400/500/700, §9)에 해당하는 셋만 싣는다 — 굵기를 늘리면 여기에 @font-face를 더할 것. */
-@font-face {
-  font-family: 'Spoqa Han Sans Neo';
-  font-weight: 400;
-  font-display: swap;
-  src: url('spoqa-han-sans/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Regular.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Spoqa Han Sans Neo';
-  font-weight: 500;
-  font-display: swap;
-  src: url('spoqa-han-sans/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Medium.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Spoqa Han Sans Neo';
-  font-weight: 700;
-  font-display: swap;
-  src: url('spoqa-han-sans/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Bold.woff2') format('woff2');
-}
-/* Geist(라틴·숫자)와 Geist Mono — self-hosted, CSP-safe(font-src 'self'). 가변폰트라 굵기마다 파일을 따로 싣지 않는다.
-   한글 글리프가 없어 한글은 다음 순위인 Spoqa로 떨어진다(--font-sans). Mono는 font-mono로 그린 글자가 화면에 있을 때만 받는다. */
-@import '@fontsource-variable/geist';
+/* Pretendard Variable(한글·라틴·숫자 한 벌)과 Geist Mono — self-hosted, CSP-safe(font-src 'self'), 둘 다 가변폰트다.
+   Pretendard는 동적 서브셋이다: unicode-range로 92조각을 나눠, 화면에 나온 글자가 든 조각만 받는다(오프라인 설치본도 외부 CDN 없이 동작).
+   Mono는 font-mono로 그린 글자가 화면에 있을 때만 받는다. */
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @import '@fontsource-variable/geist-mono';
 @import './tokens.css';
 
@@ -78,12 +58,13 @@
 }
 
 @theme {
-  /* Sans: Geist + 한글 Spoqa. body와 font-sans 유틸리티가 같은 값을 보게 한다. */
-  --font-sans: 'Geist Variable', 'Spoqa Han Sans Neo', system-ui, sans-serif;
+  /* Sans: Pretendard 한 벌이 한글·라틴·숫자를 모두 그린다. body와 font-sans 유틸리티가 같은 값을 보게 한다.
+     'Pretendard'는 로컬에 정적판이 설치된 경우, 나머지는 웹폰트를 받기 전·실패 시의 OS 폴백이다. */
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 
   /* Mono: 기계 문자열(코드·설정 블록·로그 본문·키·ID·URL·경로·메트릭명) 전용. 한글 글리프가 없어
-     '17회' 같은 값이 굴림으로 떨어지지 않게 Spoqa를 2순위에 둔다. 숫자는 본문 폰트 + tabular-nums로 쓴다. */
-  --font-mono: 'Geist Mono Variable', 'Spoqa Han Sans Neo', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+     '17회' 같은 값이 굴림으로 떨어지지 않게 Pretendard를 2순위에 둔다. 숫자는 본문 폰트 + tabular-nums로 쓴다. */
+  --font-mono: 'Geist Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* 모서리(G안): 패널·카드도 8px이다. rounded-xl(원래 12px)을 8px로 낮춰 카드와 버튼의 모서리가 같은 계열이 되게 한다. */
   --radius-xl: 0.5rem;
@@ -92,7 +73,7 @@
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
 
-  /* 굵기는 normal 400 / medium 500 / bold 700만 쓴다. Spoqa에 600이 없어 한글이 합성 굵기로 떨어진다. */
+  /* 굵기는 normal 400 / medium 500 / bold 700, 그리고 제목 역할 유틸리티 안의 600이다(DESIGN.md §2.4). 400 아래는 쓰지 않는다. */
 
   /* 9. 간격 관계 토큰(DESIGN.md §3.7). 숫자 스케일(gap-4 등)은 그대로 두고 관계 이름을 덧붙인다 — 숫자 스케일은
      w-*·h-*·inset-*도 쓰므로 지우면 크기 클래스가 깨진다. gap-heading, space-y-label, mt-intra처럼 쓴다.
@@ -111,7 +92,7 @@
 }
 
 /* 크기·행간·굵기를 역할별로 묶는다. 색·여백·정렬은 컨테이너에서 정한다. */
-/* G안 제목은 600이다. Geist는 가변이라 600을 그리고, 한글(Spoqa, 500/700만 싣는다)은 700으로 떨어진다. */
+/* G안 제목은 600이다. Pretendard는 가변이라 한글·라틴 모두 600을 그대로 그린다. */
 @utility type-page-title {
   font-size: var(--text-2xl);
   line-height: 2rem;

@@ -33,47 +33,47 @@ colors:
   uptime-no-data: "#d6d6dc"
 typography:
   page-title:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 24px
     fontWeight: 600
     lineHeight: 32px
   section-title:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 14px
     fontWeight: 600
     lineHeight: 20px
   card-title:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 16px
     fontWeight: 500
     lineHeight: 24px
   body:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 13px
     fontWeight: 400
     lineHeight: 20px
   label:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 13px
     fontWeight: 500
     lineHeight: 20px
   label-sm:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px
   caption:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 12px
     fontWeight: 400
     lineHeight: 16px
   kpi:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 24px
     fontWeight: 500
     lineHeight: 32px
   stat:
-    fontFamily: "Geist Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: 18px
     fontWeight: 500
     lineHeight: 28px
@@ -235,10 +235,10 @@ chart-1 → chart-2 → chart-3 → chart-5 → chart-4(회색) → crit
 
 ### 2.1 폰트
 
-- **본문** Geist Variable(라틴·숫자) + Spoqa Han Sans Neo(한글) → `--font-sans` (2026-11-28, G안). 둘 다 self-hosted다(`@fontsource-variable/geist`, `spoqa-han-sans`; CSP `font-src 'self'`). Geist에는 한글 글리프가 없어 한글은 폴백 2순위인 Spoqa로 그린다
-- **굵기는 400/500/700만 쓴다.** Geist는 가변이지만 Spoqa가 정적 폰트(400/500/700만 싣는다)라 600을 쓰면 한글이 합성 굵기로 떨어진다
-- **숫자는 본문 폰트 + `tabular-nums`다.** KPI·표·시간처럼 자리 이동이 없어야 하는 곳은 `tabular-nums`(또는 `type-kpi`·`type-stat`)를 건다
-- **`font-mono`는 기계 문자열에만** — 코드·설정 블록(`<pre>`, YAML·명령어), 로그 메시지 본문·스택 트레이스, API Key·trace ID·span 이름, URL·경로·HTTP method+path, 이미지명·메트릭명, `key=value` 속성 칩, 로그 레벨 토큰(§1.5). 기준은 **"들여쓰기·줄 맞춤이 의미이거나, `l`/`I`/`1`·`O`/`0`을 가려 읽어야 하는가"**다. 폰트는 Geist Mono Variable(self-hosted)이다 — 로그·트레이스처럼 오래 읽는 화면이 OS와 무관하게 같은 모양이어야 해서 OS 고정폭 대신 웹폰트를 쓴다. 브라우저는 `font-mono` 글자가 화면에 있을 때만 파일을 받으므로 숫자를 뺀 뒤로는 개요·목록에서 내려받지 않는다. `<kbd>`·`<code>`·`<pre>`는 브라우저 기본값이 mono라는 점에 주의 — 단축키 표시(`Ctrl K`)는 UI 라벨이므로 `font-sans`를 건다(사이드바 `<kbd>` 하나 때문에 모든 페이지가 이 폰트를 받고 있었다). 한글 글리프가 없어 폴백 2순위가 Spoqa다 — 한글이 섞인 줄은 폭이 정확히 맞지 않는다(한글 줄 맞춤이 필요해지면 D2Coding 서브셋을 검토)
+- **본문** Pretendard Variable → `--font-sans` (2026-11-29, 이전 Geist Variable + Spoqa Han Sans Neo). 한 벌이 한글·라틴·숫자를 모두 그린다. self-hosted다(`pretendard` 패키지의 동적 서브셋 CSS; CSP `font-src 'self'`, 외부 CDN 없음). 동적 서브셋은 글자 범위를 92조각(`unicode-range`, 조각당 8~45KB)으로 나눠 화면에 나온 글자가 든 조각만 받는다 — 개요 화면은 8조각 약 200KB다(이전 Spoqa 정적 3벌 545KB + Geist). 폴백은 `Pretendard`(로컬 정적판) → `-apple-system`·`system-ui` → `Apple SD Gothic Neo`·`Malgun Gothic` 순이다
+- **굵기는 400/500/700, 제목 역할 안의 600이다.** 가변 폰트라 600을 한글·라틴 모두 그대로 그린다(Spoqa 시절에는 한글 600이 700으로 떨어졌다). 400 아래(Light·Thin)는 쓰지 않는다. Pretendard 한글은 같은 굵기에서 Spoqa보다 가늘고 글자폭이 좁다 — 굵기 토큰은 그대로 두었다
+- **숫자는 본문 폰트 + `tabular-nums`다.** Pretendard 숫자는 기본이 비례폭이다(24px에서 `1111` 42px, `8888` 58px). KPI·표·시간·매초 바뀌는 값(`마지막 확인 N초 전`)처럼 자리 이동이 없어야 하는 곳은 `tabular-nums`(또는 `type-kpi`·`type-stat`)를 건다. 문장 안의 숫자(`모니터 8개`)는 비례폭 그대로 둔다
+- **`font-mono`는 기계 문자열에만** — 코드·설정 블록(`<pre>`, YAML·명령어), 로그 메시지 본문·스택 트레이스, API Key·trace ID·span 이름, URL·경로·HTTP method+path, 이미지명·메트릭명, `key=value` 속성 칩, 로그 레벨 토큰(§1.5). 기준은 **"들여쓰기·줄 맞춤이 의미이거나, `l`/`I`/`1`·`O`/`0`을 가려 읽어야 하는가"**다. 폰트는 Geist Mono Variable(self-hosted)이다 — 로그·트레이스처럼 오래 읽는 화면이 OS와 무관하게 같은 모양이어야 해서 OS 고정폭 대신 웹폰트를 쓴다. 브라우저는 `font-mono` 글자가 화면에 있을 때만 파일을 받으므로 숫자를 뺀 뒤로는 개요·목록에서 내려받지 않는다. `<kbd>`·`<code>`·`<pre>`는 브라우저 기본값이 mono라는 점에 주의 — 단축키 표시(`Ctrl K`)는 UI 라벨이므로 `font-sans`를 건다(사이드바 `<kbd>` 하나 때문에 모든 페이지가 이 폰트를 받고 있었다). 한글 글리프가 없어 폴백 2순위가 Pretendard다 — 한글이 섞인 줄은 폭이 정확히 맞지 않는다(한글 줄 맞춤이 필요해지면 D2Coding 서브셋을 검토)
 - **mono는 값에만 건다 — 라벨·분류명·제품명은 본문 폰트다.** `Docker Collector`·`Collector`·`OpenTelemetry Collector`·`Bot Token`·`Telegram`처럼 우리가 UI에 써 넣은 말은 mono가 아니다. 컨테이너(`<table>`, 메타 줄)에 `font-mono`를 걸면 라벨까지 같이 딸려오니, 해당 값 셀에 직접 건다. 값 하나를 여러 성격이 공유하는 prop(`detail={{label, value}}`)은 특히 주의 — 한쪽이 코드면 다른 쪽은 아닐 확률이 높다
 
 ### 2.2 역할별 타이포그래피
@@ -286,7 +286,7 @@ chart-1 → chart-2 → chart-3 → chart-5 → chart-4(회색) → crit
 | `font-bold` | 700 | 특별히 중요한 짧은 강조 |
 | `type-page-title`·`type-section-title` 안 | 600 | 페이지·섹션 제목(G안) |
 
-Geist는 가변 폰트라 600을 그리고, 한글은 Spoqa(400/500/700만 싣는다)에서 700으로 떨어진다. 600은 역할 유틸리티 안에만 있다. 클래스로 `font-semibold`·`font-extrabold`·Light를 쓰지 않는다(`pnpm lint`).
+Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다. 600은 역할 유틸리티 안에만 있다(제목 위계를 역할이 정하게 하려는 규칙이다). 클래스로 `font-semibold`·`font-extrabold`·Light를 쓰지 않는다(`pnpm lint`).
 
 ### 2.5 대문자와 문장부호 (2026-10-27)
 

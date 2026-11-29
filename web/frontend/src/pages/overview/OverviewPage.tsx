@@ -203,8 +203,8 @@ export function OverviewPage() {
                           <span className="block truncate type-caption text-text-faint">{withParent(episode.targetName, episode.targetPath)} · {formatIncidentTime(episode.startedAt)}</span>
                         </span>
                         {episode.active
-                          ? <span className="whitespace-nowrap type-label-sm text-crit-text">진행 중 · {formatDuration(episode.durationSec)}</span>
-                          : <span className="whitespace-nowrap rounded-full border border-border-strong px-2 type-caption text-text-muted">해결 · {formatDuration(episode.durationSec)}</span>}
+                          ? <span className="whitespace-nowrap type-label-sm tabular-nums text-crit-text">진행 중 · {formatDuration(episode.durationSec)}</span>
+                          : <span className="whitespace-nowrap rounded-full border border-border-strong px-2 type-caption tabular-nums text-text-muted">해결 · {formatDuration(episode.durationSec)}</span>}
                       </Link>
                     </li>
                   ))}

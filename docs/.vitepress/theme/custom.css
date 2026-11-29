@@ -1,29 +1,11 @@
 /* 제품(web/frontend)과 같은 폰트·브랜드 색. 값의 출처는 web/frontend/DESIGN.md §1. */
 
-@font-face {
-  font-family: 'Spoqa Han Sans Neo';
-  font-weight: 400;
-  font-display: swap;
-  src: url('spoqa-han-sans/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Regular.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Spoqa Han Sans Neo';
-  font-weight: 500;
-  font-display: swap;
-  src: url('spoqa-han-sans/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Medium.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Spoqa Han Sans Neo';
-  font-weight: 600 700;
-  font-display: swap;
-  src: url('spoqa-han-sans/Subset/SpoqaHanSansNeo/SpoqaHanSansNeo-Bold.woff2') format('woff2');
-}
-
 :root {
-  --vp-font-family-base: 'Spoqa Han Sans Neo', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  /* 제품 font-mono와 같은 스택. Spoqa가 둘째인 이유: JetBrains Mono에는 한글이 없어,
+  /* 제품 --font-sans와 같은 스택. Pretendard(index.ts에서 동적 서브셋을 싣는다)가 한글·라틴·숫자를 모두 그린다. */
+  --vp-font-family-base: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  /* Pretendard가 둘째인 이유: JetBrains Mono에는 한글이 없어,
      빠지면 `<Web 주소>`·명령 주석의 한글이 Windows에서 굴림체로 그려졌다. */
-  --vp-font-family-mono: 'JetBrains Mono Variable', 'Spoqa Han Sans Neo', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --vp-font-family-mono: 'JetBrains Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* 회색은 VitePress 기본(따뜻한 회색) 대신 제품의 slate 토큰. bg-alt = 사이드바, bg-soft = 카드·캐러셀 바탕 */
   --vp-c-bg: #ffffff; /* bg-surface */
@@ -618,7 +600,6 @@ html:not(.dark) .only-dark {
 }
 
 /* 히어로 버튼: 터치 대상 44px (기본 40px). 굵기는 제품 Button(font-medium)과 같은 500.
-   VitePress 기본 600은 Spoqa에 없어 Bold(700)로 그려지고, 흰 글자가 뭉개져 보였다.
    모서리도 제품 Button(rounded-lg)과 같은 8px. 기본은 알약 모양(20px)이다.
    홈 마무리 섹션(HomeClosing.vue)의 시작하기 버튼도 같은 모양이다. */
 :is(.VPHero, .home-closing) .VPButton.medium {
