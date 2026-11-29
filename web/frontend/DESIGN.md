@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: EveryUp
-description: 개발자용 모니터링 대시보드. 테마 4종(다크·라이트·Latte·Mocha)이 같은 의미 토큰을 쓰고, 유채색은 강조 하나와 상태·데이터에만 싣는다.
+description: 개발자용 모니터링 대시보드. 테마 4종(다크·라이트·Catppuccin Latte·Catppuccin Mocha)이 같은 의미 토큰을 쓰고, 유채색은 강조 하나와 상태·데이터에만 싣는다.
 colors:
   bg: "#ffffff"
   bg-subtle: "#ffffff"
@@ -148,7 +148,7 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 인라인 스타일·SVG 속성은 `var(--토큰)`을 쓴다(`stroke="var(--chart-1)"`). `var()`는 그 자리에서 풀리므로 테마가 바뀌어도 다시 그릴 필요가 없다.
 
-**선택과 저장.** 테마는 사이드바 아래와 환경 설정에서 고른다. 고르면 `localStorage.theme`에 남고, 고른 적이 없으면 OS의 라이트/다크를 따라간다(OS 설정이 바뀌면 같이 바뀐다). 첫 페인트 전에 `public/theme-init.js`가 `data-theme`를 붙인다.
+**선택과 저장.** 테마는 환경 설정의 "화면" 섹션(라디오 그룹, 견본은 각 테마의 토큰을 그대로 읽는다)에서만 고른다. 고르면 `localStorage.theme`에 남고, 고른 적이 없으면 OS의 라이트/다크를 따라간다(OS 설정이 바뀌면 같이 바뀐다). 첫 페인트 전에 `public/theme-init.js`가 `data-theme`를 붙인다.
 
 ### 1.2 토큰 표
 

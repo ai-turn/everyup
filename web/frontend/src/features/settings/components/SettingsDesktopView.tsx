@@ -1,4 +1,5 @@
-import { THEMES, type Theme } from '../../../contexts/themes';
+import type { Theme } from '../../../contexts/themes';
+import { ThemePicker } from './ThemePicker';
 import { Button, ConfirmDialog, MaterialIcon, PageHeader, SegmentedControl } from '../../../components/common';
 import { useAuth } from '../../../contexts/AuthContext';
 import { SectionCard } from './SectionCard';
@@ -79,16 +80,8 @@ export function SettingsDesktopView({
           )}
 
           <section id="sec-ui" className="scroll-mt-4">
-            <SectionCard title="인터페이스">
-              <SettingRow label="테마">
-                <SegmentedControl
-                  size="md"
-                  ariaLabel="테마"
-                  options={THEMES}
-                  value={theme}
-                  onChange={onThemeChange}
-                />
-              </SettingRow>
+            <SectionCard title="화면">
+              <ThemePicker value={theme} onChange={onThemeChange} />
             </SectionCard>
           </section>
 

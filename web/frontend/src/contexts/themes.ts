@@ -2,8 +2,8 @@
 export const THEMES = [
   { value: 'dark', label: '다크' },
   { value: 'light', label: '라이트' },
-  { value: 'latte', label: 'Latte' },
-  { value: 'mocha', label: 'Mocha' },
+  { value: 'latte', label: 'Catppuccin Latte' },
+  { value: 'mocha', label: 'Catppuccin Mocha' },
 ] as const;
 
 export type Theme = (typeof THEMES)[number]['value'];
