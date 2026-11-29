@@ -38,7 +38,7 @@ export function RefreshStatus({ updatedAt, autoRefresh, onAutoRefreshChange, onR
   return (
     // 넓은 화면에서는 새로고침 버튼(40px)이 상태 줄(24px)을 키우지 않게 위아래로 8px씩 펼친다(sm:-my-2, bleed). 터치 화면은 44px 그대로다.
     <div className="flex flex-wrap items-center gap-2 sm:-my-2" role="group" aria-label="데이터 갱신">
-      <p className="flex items-center gap-1.5 type-caption text-text-faint">
+      <p className="flex items-center gap-1.5 type-caption tabular-nums text-text-faint">
         <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${updatedAt && live ? 'bg-ok' : 'bg-wait'}`} />
         {updatedAt ? (
           <Tooltip content={`마지막 갱신 ${formatFullDateTime(updatedAt)}`} focusable>

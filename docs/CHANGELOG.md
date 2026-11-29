@@ -4,6 +4,20 @@
 
 ---
 
+## [2026-11-29] UI 폰트를 Pretendard Variable로 교체 (G안 후속)
+
+앱과 docs의 본문 폰트를 Geist Variable(라틴·숫자) + Spoqa Han Sans Neo(한글)에서 **Pretendard Variable 한 벌**로 바꿨다.
+
+### 주요 변경
+- `--font-sans`(앱)·`--vp-font-family-base`(docs): `'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`
+- 자체 호스팅 유지(외부 CDN 없음): `pretendard` 패키지의 동적 서브셋 CSS(woff2 92조각, `unicode-range`)라 화면에 나온 글자가 든 조각만 받는다. 개요 화면 기준 폰트 전송량 약 574KB(Spoqa 3벌 + Geist 라틴) → 약 203KB
+- 가변 폰트라 제목 600을 한글도 그대로 그린다(이전에는 Spoqa에 600이 없어 700으로 떨어졌다)
+- mono는 그대로(앱 Geist Mono, docs JetBrains Mono), 한글 폴백만 Pretendard로 바꿨다
+- Pretendard 숫자는 비례폭이 기본이라, 매초 바뀌는 `마지막 확인 N초 전`과 개요 최근 장애의 경과 시간에 `tabular-nums`를 걸었다
+- 의존성 제거: `spoqa-han-sans`(앱·docs), `@fontsource-variable/geist`(앱)
+
+---
+
 ## [2026-04-17~18] API 요청 모니터링
 
 로그 서비스 상세 페이지에 **"Requests" 탭** 추가. 개별 API 요청/응답을 수집·조회하는 인스펙터.

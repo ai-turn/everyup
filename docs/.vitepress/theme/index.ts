@@ -1,5 +1,5 @@
 import { h } from 'vue'
-// 폰트는 custom.css의 Spoqa만 쓴다. 기본 테마의 Inter는 받기만 하고 화면에 쓰이지 않았다.
+// 본문 폰트는 아래에서 싣는 Pretendard만 쓴다. 기본 테마의 Inter는 받기만 하고 화면에 쓰이지 않았다.
 import DefaultTheme from 'vitepress/theme-without-fonts'
 // 공개 API가 아니라 내부 컴포넌트다(vitepress가 ./dist/*를 export). 버전을 올릴 때 경로를 확인할 것.
 import VPNavBarMenu from 'vitepress/dist/client/theme-default/components/VPNavBarMenu.vue'
@@ -8,6 +8,8 @@ import HomeClosing from './HomeClosing.vue'
 import Topology from './Topology.vue'
 // 코드 글꼴(custom.css의 --vp-font-family-mono). 제품과 같은 패키지이고, unicode-range라 화면에 있는 글자의 subset만 받는다.
 import '@fontsource-variable/jetbrains-mono'
+// 본문 글꼴(--vp-font-family-base). 제품과 같은 Pretendard 동적 서브셋: 화면에 나온 글자가 든 조각만 받는다.
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './custom.css'
 
 export default {
