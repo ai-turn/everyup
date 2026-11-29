@@ -3,8 +3,8 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Button, ButtonLink, parseTimeRange } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { api, type AgentServiceFlat, type ConnectedAgent } from '../../services/api';
-import { AgentHealthCheckDetailView } from '../../features/healthcheck/components/AgentHealthCheckDetailView';
-import type { DetailTab } from '../../features/healthcheck/components/AgentServiceTabs';
+import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
+import type { DetailTab } from '../../features/docker/ContainerTabs';
 import { listBack } from '../../features/targets/listBack';
 import { SERVERS_PATH, serverPath } from '../../features/servers/serverPaths';
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
@@ -133,7 +133,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   return (
     <>
     {loadError && <div role="alert" className="mb-4 rounded-xl border border-border px-4 py-3 type-control text-text">컨테이너 조회에 실패했습니다. 이전에 불러온 상태입니다. <Button size="sm" variant="secondary" loading={refreshing} onClick={handleRefresh}>다시 시도</Button></div>}
-    <AgentHealthCheckDetailView
+    <ContainerDetailView
       service={found.service}
       agent={found.agent}
       serverId={serverId}

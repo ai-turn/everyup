@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { GlobalTimeRange } from '../../../components/common';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
-import { BucketedResponseTimeChart } from '../../uptime/components/BucketedResponseTimeChart';
+import { BucketedResponseTimeChart } from './BucketedResponseTimeChart';
 import { api } from '../../../services/api';
 
 interface AgentResponseTimeChartProps {

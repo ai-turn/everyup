@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AlertRule, ServiceHistoryPoint, TimelineIncident } from '../../../services/api';
-import { UptimeFetchNotice } from '../../healthcheck/components/UptimeFetchNotice';
+import { UptimeFetchNotice } from './UptimeFetchNotice';
 import { ResponseTimeCard, type ResponseFailure, type ResponseSlot } from './ResponseTimeCard';
 
 interface BucketedResponseTimeChartProps {

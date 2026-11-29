@@ -7,7 +7,7 @@ import { Input } from '../../../components/common/Input';
 import { Select } from '../../../components/common/Select';
 import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
 import { api, type AgentServiceSnapshot } from '../../../services/api';
-import { runtimeLabel } from '../../healthcheck/runtimeLabels';
+import { runtimeLabel } from '../runtimeLabels';
 import { useOverlay, SCRIM_MODAL } from '../../../hooks/useOverlay';
 import { useConnectionAddress } from '../useConnectionAddress';
 import { ConnectionAddressField } from './ConnectionAddressField';
@@ -126,7 +126,8 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
   const composeProjects = Array.from(targetsByProject.keys()).sort();
   const selectedProject = composeProjects.includes(composeProject) ? composeProject : (composeProjects[0] ?? '');
   const candidates = Array.from(targetsByProject.get(selectedProject)?.values() ?? []);
-  const targets = candidates.filter(target => selectedKeys.includes(`${selectedProject}:${target.composeService}`));
+  const selectedSet = new Set(selectedKeys);
+  const targets = candidates.filter(target => selectedSet.has(`${selectedProject}:${target.composeService}`));
   const skipped = services.filter(
     (service) => service.runtime && INJECTABLE.has(service.runtime) && !composeTargetOf(service.key),
   );
@@ -200,7 +201,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                 <div className="flex flex-wrap gap-1.5">
                   {candidates.map((target) => {
                     const key = `${selectedProject}:${target.composeService}`;
-                    const checked = selectedKeys.includes(key);
+                    const checked = selectedSet.has(key);
                     return (
                       <label
                         key={target.composeService}

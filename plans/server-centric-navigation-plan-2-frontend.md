@@ -52,7 +52,7 @@
 3. **옛 주소의 쿼리 보존.** `/logs/:id?range=6h&pattern=…`으로 들어오면 새 주소에서도 같은 쿼리가 유지되어야 한다. 존재하지 않는 ID는 무한 로딩이 아니라 안내 화면이어야 한다. (Task 13)
 4. **대상이 하나도 없는 서버와 앱이 여러 개인 서버.** 탭마다 0개, 1개, 2개 이상의 경우가 설계 문서 6.4절의 표대로 동작해야 한다. (Task 5, 7, 9, 10)
 5. **수정 요청의 `serverId` 누락.** 앱과 인프라 리소스의 수정 요청에서 `serverId`를 빼면 백엔드가 기존 화면의 요청으로 보고 서버 전체의 그룹을 해제한다. 새 화면의 모든 수정 요청은 `serverId`를 보내야 한다. (Task 14에서 타입으로 강제)
-6. **공용 함수의 모든 호출자.** 시그니처를 바꾸는 공용 함수(`getLogPatterns`, `UptimeTargets`, `MonitoringConnection`, `LogServiceOverview` 등)는 저장소 전체에서 호출자를 찾아서 고친다. Docker 환경 화면(`pages/services/`, `features/healthcheck/`)도 이 함수들을 쓴다.
+6. **공용 함수의 모든 호출자.** 시그니처를 바꾸는 공용 함수(`getLogPatterns`, `UptimeTargets`, `MonitoringConnection`, `LogServiceOverview` 등)는 저장소 전체에서 호출자를 찾아서 고친다. Docker 환경 화면(`pages/services/`, `features/docker/`)도 이 함수들을 쓴다.
 
 ## File Structure
 
@@ -67,7 +67,7 @@
 | `src/components/common/Tabs.tsx` (신규) | 공용 밑줄 탭 |
 | `src/features/uptime/components/UptimeMonitorPanel.tsx`, `UptimeMonitorList.tsx` (신규) | 업타임 상세 본문과 목록 본문 |
 | `src/features/telemetry/` | 앱 패널 세 개(로그, API, 메트릭)와 공용 훅 |
-| `src/features/infra/components/InfrastructurePanel.tsx` (신규) | 인프라 상세 본문 |
+| `src/features/infrastructure/components/InfrastructurePanel.tsx` (신규) | 인프라 상세 본문 |
 | `src/services/mockRouter.ts`, `src/mocks/demoTargets.ts` | 서버 mock과 `serverId` |
 | `e2e/` | 새 spec과 옛 spec의 이식 |
 
@@ -157,7 +157,7 @@ export const serversApi = {
 
 **Files:**
 - Create: `src/components/common/Tabs.tsx`, 그리고 `components/common`의 배럴에 export 추가
-- Modify: `src/features/healthcheck/components/AgentServiceTabs.tsx`(자체 `TabBar` 제거), `src/pages/capabilities/DirectApiDetailPage.tsx`(205~219행의 직접 만든 탭)
+- Modify: `src/features/docker/ContainerTabs.tsx`(자체 `TabBar` 제거), `src/pages/capabilities/DirectApiDetailPage.tsx`(205~219행의 직접 만든 탭)
 - Test: `web/frontend/e2e/tabs.spec.ts` (신규)
 
 **Interfaces:**
@@ -275,7 +275,7 @@ export function useServers(): {
 | 인프라 | 활성·수신 중이고 `peakUsage(resource) >= WARNING_PCT` | warn | 가장 높은 항목과 값(예: `메모리 88%`) |
 | 인프라 | 그 밖 | healthy | `데이터 유입 중` |
 
-`WARNING_PCT`와 `peakUsage`는 `features/infra/usage.ts`의 것을 쓴다(70%). 사용률만으로는 error가 되지 않는다.
+`WARNING_PCT`와 `peakUsage`는 `features/infrastructure/usage.ts`의 것을 쓴다(70%). 사용률만으로는 error가 되지 않는다.
 
 - 서버의 상태는 소속 대상의 상태 가운데 가장 나쁜 값이다. 순서는 error, warn, idle, healthy이다(`projectMembers.ts`의 `STATE_ORDER`). 대상이 하나도 없는 서버는 idle이다.
 - 서버 행의 `cause`는 error 또는 warn 상태인 대상 가운데 가장 나쁜 것의 원인이다. 모니터 장애의 문구는 `응답 없음`이고 `activeIncident`가 있으면 지속 시간을 쉼표 뒤에 붙인다(예: `응답 없음, 3분째`. 지속 시간의 표기는 `UptimeTargets`가 진행 중인 장애에 쓰는 표기를 재사용한다). 그 밖의 대상은 `detail`을 쓴다. `to`는 그 대상의 `serverPath`이다.
@@ -485,7 +485,7 @@ export function ConnectPrompt(props: { title: string; description: string; child
 ### Task 8: 인프라 탭
 
 **Files:**
-- Create: `src/features/infra/components/InfrastructurePanel.tsx` (`pages/capabilities/DirectInfrastructureDetailPage.tsx`의 본체를 옮긴다)
+- Create: `src/features/infrastructure/components/InfrastructurePanel.tsx` (`pages/capabilities/DirectInfrastructureDetailPage.tsx`의 본체를 옮긴다)
 - Create: `src/features/servers/components/ServerInfrastructureTab.tsx`
 - Modify: `src/features/infrastructure/components/InfrastructureCollectorSetupDialog.tsx`, `src/features/telemetry/components/DirectConnectionMeta.tsx`, `pages/capabilities/DirectInfrastructureDetailPage.tsx`(얇은 껍데기), `src/pages/servers/ServerDetailPage.tsx`
 - Test: `web/frontend/e2e/servers-infrastructure.spec.ts` (신규)

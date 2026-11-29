@@ -4,7 +4,7 @@ import { EmptyState, List, ListRow, ListViewToggle, ResourceCardHeader, Resource
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
 import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
-import { AgentCheckHistoryBar } from '../healthcheck/components/AgentCheckHistoryBar';
+import { AgentCheckHistoryBar } from '../uptime/components/AgentCheckHistoryBar';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import { containerPath } from './dockerPaths';
 import { Container } from 'lucide-react';

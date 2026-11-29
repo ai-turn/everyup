@@ -1,6 +1,6 @@
-import type { GlobalTimeRange } from '../../../components/common';
-import { InfraTrends } from '../../infra/components/InfraTrends';
-import { useInfraMetrics } from '../../../hooks/useInfra';
+import type { GlobalTimeRange } from '../../components/common';
+import { InfraTrends } from '../infrastructure/components/InfraTrends';
+import { useInfraMetrics } from '../../hooks/useInfra';
 
 interface Props {
   agentId: string;
@@ -9,7 +9,7 @@ interface Props {
   range: GlobalTimeRange;
 }
 
-export function AgentServiceInfraTab({ agentId, refreshKey, range }: Props) {
+export function ContainerInfraTab({ agentId, refreshKey, range }: Props) {
   const { data, loading, error } = useInfraMetrics(agentId, range, refreshKey);
   // 현재 값은 차트 머리에 있다 — 인프라 상세와 같은 구성.
   return <InfraTrends hostId={agentId} charts={data?.charts} loading={loading} range={range} error={error} />;

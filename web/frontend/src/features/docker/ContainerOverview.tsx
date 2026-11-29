@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Section } from '../../../components/common';
-import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../../services/api';
-import { formatClock, formatDuration, formatIncidentTime } from '../../../utils/incidentFormat';
-import { LEVEL_TEXT } from '../logLevelStyle';
+import { Section } from '../../components/common';
+import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../services/api';
+import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
+import { LEVEL_TEXT } from '../logs/logLevelStyle';
 
 /**
  * 장애 수치 상자(G안, Better Stack): 컨테이너가 응답하지 않는 동안만 개요 맨 위에 둔다.

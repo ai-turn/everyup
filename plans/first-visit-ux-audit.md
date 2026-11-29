@@ -130,7 +130,7 @@ npx skills add https://github.com/anthropics/skills --skill webapp-testing
 
 - 소개와 행동 유도: [docs/index.md](../docs/index.md), `docs/.vitepress/theme/`
 - 메뉴와 데모 안내: [navSections.ts](../web/frontend/src/components/layout/navSections.ts), [Sidebar.tsx](../web/frontend/src/components/layout/Sidebar.tsx), [DemoBanner.tsx](../web/frontend/src/components/layout/DemoBanner.tsx)
-- 첫 화면과 상세: `web/frontend/src/pages/overview/`, `web/frontend/src/pages/capabilities/`, `web/frontend/src/features/healthcheck/`
+- 첫 화면과 상세: `web/frontend/src/pages/overview/`, `web/frontend/src/pages/capabilities/`, `web/frontend/src/features/docker/`
 - 사용 시작: [quickstart.md](../docs/guide/quickstart.md)
 
 기존 [Playwright 설정](../web/frontend/playwright.config.ts)과 `web/frontend/e2e/`는 반복 동작 확인에 활용한다. 자동 테스트의 성공을 가독성이나 첫 방문 이해도 검증으로 대체하지 않는다.

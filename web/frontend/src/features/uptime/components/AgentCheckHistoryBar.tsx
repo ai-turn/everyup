@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UptimeOverview } from '../../uptime/components/UptimeOverview';
+import { UptimeOverview } from './UptimeOverview';
 import { api, type ServiceUptimeDay } from '../../../services/api';
 
 interface AgentCheckHistoryBarProps {
