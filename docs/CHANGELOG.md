@@ -4,6 +4,24 @@
 
 ---
 
+## [2026-11-29] 글자 대비를 사이드바·입력 바탕·배지 위에서도 검사
+
+테마 대비 검사(`scripts/check-theme-contrast.mjs`)는 글자를 `bg`·`surface` 위에서만 쟀다. 그래서 사이드바(`bg-subtle`), 입력 바탕과 hover 행(`surface-hover`), 옅은 바탕 배지(`crit-bg` 등) 위의 글자가 4.5:1에 못 미쳐도 통과했다. 검사를 이 면들까지 넓히자 8개 테마 중 6개에서 52건이 걸렸고, 글자 역할 토큰만 최소로 보정해 모두 맞췄다.
+
+### 주요 변경
+- 검사 대상: 글자 역할은 `bg`·`bg-subtle`·`surface`·`surface-hover` 위, `accent`는 `bg`·`bg-subtle`·`surface` 위, 배지는 반투명 바탕을 `bg`·`bg-subtle`·`surface`에 합성해 잰다.
+- 라이트: `crit-text` `#c43333` → `#c13232`, `attn-text` `#8f6210` → `#8d6110`, `ok-text` `#197a4b` → `#19794b`(사이드바 장애 수 배지).
+- Latte: `text-faint` `#63667d` → `#606279`, `crit-text` `#d20f39` → `#c00e34`, `attn-text` `#8f5a0e` → `#8b580e`, `ok-text` `#2d7a1f` → `#2a711d`, `accent` `#8839ef` → `#7b34d8`.
+- Dracula: `text-faint` `#8592b8` → `#94a0c1`, `crit-text` `#ff5555` → `#ff7575`.
+- Tokyo Night: `text-faint` `#7c83a8` → `#8e94b4`.
+- Gruvbox Dark: `text-faint` `#a89984` → `#aea08c`, `crit-text` `#fb5844` → `#fc7b6b`, `accent`·`focus` `#83a598` → `#88a99c`.
+- Solarized Light: `text-muted` `#586e75` → `#4f646b`, `text-faint` `#5e737a` → `#566a71`, `crit-text` `#d3302d` → `#b82a27`, `attn-text` `#8c6a00` → `#7b5d00`, `ok-text` `#207c75` → `#1c6c66`, `accent`·`focus` `#2074af` → `#1c669a`.
+- 다크·Mocha는 바뀐 값이 없다. 채움 토큰(`crit`·`attn`·`ok`)과 차트 색은 그대로다. `accent`는 사이드바 현재 위치의 글자라 보정 대상에 넣었다.
+
+규칙은 `web/frontend/DESIGN.md` §1.3에 있다.
+
+---
+
 ## [2026-11-29] 라이트·다크 테마의 면·경계 구분을 한 단 강화
 
 기본 테마 두 개는 영역이 거의 갈리지 않았다. 라이트는 페이지·카드·사이드바가 모두 `#ffffff`였고, 다크는 `border`(`#1f1f23`)가 바탕과 거의 같았다. 무채색(zinc) 성격은 그대로 두고 한 단만 진하게 했다.

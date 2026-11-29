@@ -3,11 +3,13 @@
    새 테마는 [data-theme="이름"] 블록 하나와 contexts/themes.ts의 THEMES, theme-init.js의 목록 한 줄씩으로 더한다.
    새 테마는 :root 블록의 토큰을 빠짐없이 채우고, color-scheme: dark면 index.css의 @variant dark에도 이름을 더한다.
    값의 출처: 라이트·다크는 승인된 G안 시안의 PAL, 나머지는 각 프로젝트의 공식 팔레트(블록마다 역할 대응을 적었다).
-   공식 값이 글자로 4.5:1이 안 되면 글자 역할(*-text·text-faint)만 보정하고 블록 주석에 적는다.
+   공식 값이 글자로 4.5:1이 안 되면 글자 역할(*-text·text-faint·text-muted)만 보정하고 블록 주석에 적는다.
+   4.5:1은 bg·surface만이 아니라 글자가 놓이는 모든 면에서 잰다: bg-subtle(사이드바), surface-hover(입력 바탕·hover 행),
+   옅은 상태 바탕(crit-bg 등)을 합성한 배지. accent는 사이드바 현재 위치(accent-bg 위)의 글자이기도 해서 함께 보정한다.
    대비 규칙은 scripts/check-theme-contrast.mjs가 pnpm lint에서 검사한다(DESIGN.md §1.3). */
 
 /* 테마 이름이 붙기 전(theme-init.js가 돌기 전)에도 무언가는 그려야 하므로 :root가 라이트를 겸한다.
-   보정: 시안의 attn-text(#a06e14 4.4:1)·ok-text(#1f8f5a 4.1:1)가 흰 바탕에서 4.5:1이 안 돼 어둡게 했다. 채움은 시안 그대로다. */
+   보정: 시안의 attn-text(#a06e14 4.4:1)·ok-text(#1f8f5a 4.1:1)·crit-text가 사이드바 배지·hover 바탕에서 4.5:1이 안 돼 어둡게 했다. 채움은 시안 그대로다. */
 :root,
 [data-theme='light'] {
   --bg: #ffffff;
@@ -24,14 +26,14 @@
   --accent-text: #ffffff;
   --focus: #5b4fd1;
   --crit: #cf3a3a;
-  --crit-text: #c43333;
+  --crit-text: #c13232;
   --crit-bg: rgba(207, 58, 58, 0.1);
   --crit-border: rgba(207, 58, 58, 0.35);
   --attn: #a06e14;
-  --attn-text: #8f6210;
+  --attn-text: #8d6110;
   --attn-bg: rgba(160, 110, 20, 0.1);
   --ok: #1f8f5a;
-  --ok-text: #197a4b;
+  --ok-text: #19794b;
   --ok-bg: rgba(31, 143, 90, 0.1);
   --wait: #70707a;
   --chart-1: #5b4fd1;
@@ -91,7 +93,9 @@
   color-scheme: dark;
 }
 
-/* Catppuccin Latte: base/mantle/crust 배경, surface0-1 선, mauve 강조. */
+/* Catppuccin Latte: base/mantle/crust 배경, surface0-1 선, mauve 강조.
+   보정: mantle(사이드바)·crust(hover) 위에서 모자란 text-faint·crit/attn/ok-text와 accent(mauve #8839ef, 사이드바 현재 위치 4.1:1)를
+   어둡게 했다. 차트의 mauve(chart-1)와 crit 채움은 공식 값 그대로다. */
 [data-theme='latte'] {
   --bg: #eff1f5;
   --bg-subtle: #e6e9ef;
@@ -101,20 +105,20 @@
   --border-strong: #bcc0cc;
   --text: #4c4f69;
   --text-muted: #5c5f77;
-  --text-faint: #63667d;
-  --accent: #8839ef;
+  --text-faint: #606279;
+  --accent: #7b34d8;
   --accent-bg: rgba(136, 57, 239, 0.1);
   --accent-text: #ffffff;
   --focus: #1e66f5;
   --crit: #d20f39;
-  --crit-text: #d20f39;
+  --crit-text: #c00e34;
   --crit-bg: rgba(210, 15, 57, 0.08);
   --crit-border: rgba(210, 15, 57, 0.35);
   --attn: #df8e1d;
-  --attn-text: #8f5a0e;
+  --attn-text: #8b580e;
   --attn-bg: rgba(223, 142, 29, 0.12);
   --ok: #40a02b;
-  --ok-text: #2d7a1f;
+  --ok-text: #2a711d;
   --ok-bg: rgba(64, 160, 43, 0.1);
   --wait: #9ca0b0;
   --chart-1: #8839ef;
@@ -178,8 +182,9 @@
    border-strong=Current Line #44475a, text=Foreground, wait=Comment, accent=Purple,
    crit=Red, attn=Orange, ok=Green, chart-5·deploy-marker=Cyan. Pink·Yellow는 쓰지 않는다.
    표면은 어두운 공식 배경 단계만 쓰고, 선명한 색은 상태·차트에만 둔다.
-   보정: Comment(#6272a4)는 글자로 3.0:1이라 text-faint는 Comment를 밝힌 #8592b8, text-muted는 Comment와 Foreground의 중간 #b1b9d2.
-   control-border도 입력 바탕(surface-hover) 위 2.5:1이라 Comment를 밝힌 #7382ae. */
+   보정: Comment(#6272a4)는 글자로 3.0:1이라 text-faint는 Comment를 밝힌 #94a0c1(입력 바탕 BGLight 위 4.5:1), text-muted는 Comment와 Foreground의 중간 #b1b9d2.
+   control-border도 입력 바탕(surface-hover) 위 2.5:1이라 Comment를 밝힌 #7382ae.
+   crit-text는 Red #ff5555가 입력 바탕·배지 위 3.8:1이라 밝힌 #ff7575(crit 채움은 Red 그대로). */
 [data-theme='dracula'] {
   --bg: #21222c;
   --bg-subtle: #191a21;
@@ -189,13 +194,13 @@
   --border-strong: #44475a;
   --text: #f8f8f2;
   --text-muted: #b1b9d2;
-  --text-faint: #8592b8;
+  --text-faint: #94a0c1;
   --accent: #bd93f9;
   --accent-bg: rgba(189, 147, 249, 0.12);
   --accent-text: #21222c;
   --focus: #bd93f9;
   --crit: #ff5555;
-  --crit-text: #ff5555;
+  --crit-text: #ff7575;
   --crit-bg: rgba(255, 85, 85, 0.12);
   --crit-border: rgba(255, 85, 85, 0.4);
   --attn: #ffb86c;
@@ -224,7 +229,7 @@
    surface-hover·border=bg_highlight #292e42, border-strong=fg_gutter #3b4261, text=fg, text-muted=fg_dark,
    wait=comment, control-border·chart-4=dark5 #737aa2, accent·focus=blue, crit=red, attn=yellow, ok=green,
    chart-3=orange, chart-5=magenta, deploy-marker=cyan.
-   보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 조금 밝힌 #7c83a8. */
+   보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 밝힌 #8e94b4(입력 바탕 bg_highlight 위 4.5:1). */
 [data-theme='tokyo-night'] {
   --bg: #1a1b26;
   --bg-subtle: #16161e;
@@ -234,7 +239,7 @@
   --border-strong: #3b4261;
   --text: #c0caf5;
   --text-muted: #a9b1d6;
-  --text-faint: #7c83a8;
+  --text-faint: #8e94b4;
   --accent: #7aa2f7;
   --accent-bg: rgba(122, 162, 247, 0.12);
   --accent-text: #1a1b26;
@@ -266,10 +271,11 @@
 }
 
 /* Gruvbox Dark(medium, morhetz/gruvbox): bg=bg0 #282828, bg-subtle·surface=bg0_h #1d2021, surface-hover·border=bg1 #3c3836,
-   border-strong=bg2 #504945, text=fg1 #ebdbb2, text-muted=fg3 #bdae93, text-faint=fg4 #a89984,
-   wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 입력 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598,
+   border-strong=bg2 #504945, text=fg1 #ebdbb2, text-muted=fg3 #bdae93, text-faint=fg4 #a89984를 밝힌 #aea08c,
+   wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 입력 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598를 밝힌 #88a99c,
    crit=bright red, attn=bright yellow, ok=bright green, chart-3=orange, chart-5=purple, deploy-marker=aqua.
-   보정: bright red(#fb4934)는 바탕 위 4.3:1이고 파괴 버튼(bg-crit text-bg)도 같은 쌍이라 crit·crit-text 둘 다 #fb5844로 밝혔다. */
+   보정: bright red(#fb4934)는 바탕 위 4.3:1이고 파괴 버튼(bg-crit text-bg)도 같은 쌍이라 crit·crit-text 둘 다 #fb5844로 밝혔다.
+   fg4·bright blue·crit-text는 입력 바탕 bg1과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #fc7b6b). */
 [data-theme='gruvbox-dark'] {
   --bg: #282828;
   --bg-subtle: #1d2021;
@@ -279,13 +285,13 @@
   --border-strong: #504945;
   --text: #ebdbb2;
   --text-muted: #bdae93;
-  --text-faint: #a89984;
-  --accent: #83a598;
+  --text-faint: #aea08c;
+  --accent: #88a99c;
   --accent-bg: rgba(131, 165, 152, 0.14);
   --accent-text: #1d2021;
-  --focus: #83a598;
+  --focus: #88a99c;
   --crit: #fb5844;
-  --crit-text: #fb5844;
+  --crit-text: #fc7b6b;
   --crit-bg: rgba(251, 73, 52, 0.12);
   --crit-border: rgba(251, 73, 52, 0.4);
   --attn: #fabd2f;
@@ -311,13 +317,14 @@
 }
 
 /* Solarized Light(altercation/solarized): bg·surface=base3 #fdf6e3, bg-subtle·surface-hover=base2 #eee8d5,
-   text=base02 #073642, text-muted=base01 #586e75, wait=base1, control-border=base00 #657b83,
+   text=base02 #073642, text-muted=base01 #586e75를 어둡게 한 #4f646b, wait=base1, control-border=base00 #657b83,
    crit=red, attn=yellow, ok=cyan, chart-1=blue, chart-2=green, chart-3=orange, chart-5=cyan, deploy-marker=violet.
    ok가 green이 아닌 cyan인 이유: Solarized green(#859900)은 올리브색이라 yellow(#b58900)와 OKLab 거리 0.08로 상태 구분이 안 된다.
    보정(공식 강조·상태색이 base3 위 3~4.3:1이라 글자 역할만 어둡게 했다):
    text는 base01 대신 base02 — base01·base00·base1이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다.
-   text-faint #5e737a(base00 4.1:1), accent·focus #2074af(blue 3.4:1), attn-text #8c6a00(yellow 3.0:1),
-   ok-text #207c75(cyan 2.9:1), crit·crit-text #d3302d(red 4.3:1, 파괴 버튼의 bg-crit text-bg 쌍 때문에 채움도).
+   text-faint #566a71(base00 4.1:1), accent·focus #1c669a(blue 3.4:1), attn-text #7b5d00(yellow 3.0:1),
+   ok-text #1c6c66(cyan 2.9:1), crit #d3302d(red 4.3:1, 파괴 버튼의 bg-crit text-bg 쌍), crit-text #b82a27.
+   글자 값은 base2(사이드바·입력 바탕)와 옅은 배지 위에서도 4.5:1이 되는 값이다.
    base2와 base1 사이 단계가 없어 border(#d7d6c8)·border-strong(#c5c8be)은 둘을 섞었다. */
 [data-theme='solarized-light'] {
   --bg: #fdf6e3;
@@ -327,21 +334,21 @@
   --border: #d7d6c8;
   --border-strong: #c5c8be;
   --text: #073642;
-  --text-muted: #586e75;
-  --text-faint: #5e737a;
-  --accent: #2074af;
+  --text-muted: #4f646b;
+  --text-faint: #566a71;
+  --accent: #1c669a;
   --accent-bg: rgba(38, 139, 210, 0.1);
   --accent-text: #fdf6e3;
-  --focus: #2074af;
+  --focus: #1c669a;
   --crit: #d3302d;
-  --crit-text: #d3302d;
+  --crit-text: #b82a27;
   --crit-bg: rgba(220, 50, 47, 0.08);
   --crit-border: rgba(220, 50, 47, 0.35);
   --attn: #b58900;
-  --attn-text: #8c6a00;
+  --attn-text: #7b5d00;
   --attn-bg: rgba(181, 137, 0, 0.12);
   --ok: #2aa198;
-  --ok-text: #207c75;
+  --ok-text: #1c6c66;
   --ok-bg: rgba(42, 161, 152, 0.12);
   --wait: #93a1a1;
   --chart-1: #268bd2;
