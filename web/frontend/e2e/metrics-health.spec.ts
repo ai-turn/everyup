@@ -9,7 +9,10 @@ test('all-metric health includes an unrendered metric and pins survive reload', 
   const state = await metricsFixture(page);
   for (let i = 0; i < 20; i++) state.names.push({ metricName: `custom.${String(i).padStart(2, '0')}`, metricType: 'gauge', lastAt: state.service.createdAt, lastReceivedAt: state.service.createdAt, breached: i === 19 });
   await page.goto(detail);
-  await expect(page.locator('.recharts-wrapper')).toHaveCount(12);
+  // 표시한 패널(고정 버튼)로 센다. 차트 SVG 12개를 기다리면 dev 서버 번들과 StrictMode 렌더가 CI 부하에서 5초를 넘긴다:
+  // 조회 응답은 다 왔는데 SVG가 1~5개만 그려진 채로 실패했다(PR #194, 2026-11-29). custom.19는 12개 밖이라 패널이 없다.
+  await expect(page.getByRole('button', { name: / 고정$/ })).toHaveCount(12);
+  await expect(page.getByRole('button', { name: 'custom.19 고정', exact: true })).toHaveCount(0);
   const attention = page.getByLabel('확인이 필요한 메트릭');
   await attention.getByRole('button').filter({ hasText: 'custom.19' }).click();
   await expect(page.getByRole('heading', { name: 'custom.19', exact: true })).toBeVisible();
