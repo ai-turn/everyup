@@ -16,11 +16,11 @@ colors:
   accent-text: "#ffffff"
   focus: "#5b4fd1"
   crit: "#cf3a3a"
-  crit-text: "#c43333"
+  crit-text: "#c13232"
   attn: "#a06e14"
-  attn-text: "#8f6210"
+  attn-text: "#8d6110"
   ok: "#1f8f5a"
-  ok-text: "#197a4b"
+  ok-text: "#19794b"
   wait: "#70707a"
   chart-1: "#5b4fd1"
   chart-2: "#1f8f5a"
@@ -169,9 +169,9 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | accent-bg | `bg-accent-bg` | 현재 위치·선택의 옅은 바탕 | accent 10% | accent 12% |
 | accent-text | `text-accent-text` | accent 채움 위 글자 | `#ffffff` | `#0a0a0b` |
 | focus | `outline-focus` | 포커스 링 | `#5b4fd1` | `#8f8ff5` |
-| crit · crit-text · crit-bg · crit-border | | 장애: 채움·글자·옅은 바탕·경계 | `#cf3a3a` · 글자 `#c43333` | `#ef6461` |
-| attn · attn-text · attn-bg | | 확인 필요 | `#a06e14` · 글자 `#8f6210` | `#d6a243` |
-| ok · ok-text · ok-bg | | 정상 | `#1f8f5a` · 글자 `#197a4b` | `#3fb57a` |
+| crit · crit-text · crit-bg · crit-border | | 장애: 채움·글자·옅은 바탕·경계 | `#cf3a3a` · 글자 `#c13232` | `#ef6461` |
+| attn · attn-text · attn-bg | | 확인 필요 | `#a06e14` · 글자 `#8d6110` | `#d6a243` |
+| ok · ok-text · ok-bg | | 정상 | `#1f8f5a` · 글자 `#19794b` | `#3fb57a` |
 | wait | `bg-wait` | 대기·일시 중지·모름 채움 | `#70707a` | `#80808a` |
 | chart-1 ~ chart-5 | `var(--chart-N)` | 차트 시리즈(§1.6) | | |
 | deploy-marker | `var(--deploy-marker)` | 차트의 배포 표시선 | accent | accent |
@@ -186,21 +186,21 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 ### 1.3 글자 3단 위계
 
-`text` > `text-muted` > `text-faint`. 모든 테마에서 bg·surface 위 4.5:1 이상이다.
+`text` > `text-muted` > `text-faint`. 모든 테마에서 글자가 놓이는 모든 면(아래 대비 규칙) 위 4.5:1 이상이다.
 
-**대비 규칙** (`scripts/check-theme-contrast.mjs`, `pnpm lint`): 글자 역할(`text`·`text-muted`·`text-faint`·`crit-text`·`attn-text`·`ok-text`·`accent`)은 `bg`·`surface` 위 4.5:1, `accent-text`는 `accent` 위 4.5:1, 파괴 버튼의 `bg`는 `crit` 위 4.5:1, `control-border`는 `surface`와 입력 바탕 `surface-hover` 위 3:1이다. 상태 채움 `crit`·`attn`·`ok`와 `accent`는 서로 OKLab 거리 0.1 이상 떨어져야 한다(StatusShape가 모양으로도 구분하지만 색만 보는 자리도 있다).
+**대비 규칙** (`scripts/check-theme-contrast.mjs`, `pnpm lint`): 글자 역할은 글자가 실제로 놓이는 면 위에서 4.5:1이다. `text`·`text-muted`·`text-faint`·`crit-text`·`attn-text`·`ok-text`는 `bg`·`bg-subtle`(사이드바)·`surface`·`surface-hover`(입력 바탕·hover 행) 위, `accent`는 `bg`·`bg-subtle`·`surface` 위에서 잰다. 옅은 바탕 배지(`bg-crit-bg text-crit-text`, 사이드바 현재 위치 `bg-accent-bg text-accent` 등)는 반투명 바탕을 `bg`·`bg-subtle`·`surface` 위에 합성해서 잰다. 그 밖에 `accent-text`는 `accent` 위 4.5:1, 파괴 버튼의 `bg`는 `crit` 위 4.5:1, `control-border`는 `surface`와 입력 바탕 `surface-hover` 위 3:1이다. 상태 채움 `crit`·`attn`·`ok`와 `accent`는 서로 OKLab 거리 0.1 이상 떨어져야 한다(StatusShape가 모양으로도 구분하지만 색만 보는 자리도 있다).
 
-공식 값이 모자라면 채움은 두고 글자 역할만 보정한다. 보정한 값:
+공식 값이 모자라면 채움은 두고 글자 역할만 보정한다. `accent`는 사이드바 현재 위치의 글자이기도 해서 보정 대상이고, 이때 차트 색(`chart-1`)은 공식 값으로 둔다. 보정한 값:
 
 | 테마 | 보정 |
 |---|---|
-| 라이트 | `attn-text` `#8f6210`(시안 `#a06e14` 4.4:1), `ok-text` `#197a4b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c43333`. 흰 바탕만 맞춘 값(`#9c6b14`·`#1d8554`)은 회색 사이드바(`bg-subtle`)와 hover 바탕에서 다시 모자라, 그 위에서도 4.7:1 이상이 되도록 한 단 더 어둡게 했다 |
+| 라이트 | `attn-text` `#8d6110`(시안 `#a06e14` 4.4:1), `ok-text` `#19794b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c13232`(시안 `#cf3a3a`). 사이드바의 장애 수 배지(`crit-bg` 위)와 hover 바탕에서도 4.5:1이 되는 값이다 |
 | 다크 | `control-border` `#6a6a73`(`#66666f`는 입력 바탕 `surface-hover` `#1c1c20` 위 2.99:1) |
-| Latte | `text-faint` `#63667d`, `attn-text` `#8f5a0e`, `ok-text` `#2d7a1f` |
-| Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#8592b8`(Comment를 밝힘), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 입력 바탕 위 2.5:1) |
-| Tokyo Night | `text-faint` `#7c83a8`(dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
-| Gruvbox Dark | bright red `#fb4934`가 4.3:1이라 `crit`·`crit-text` `#fb5844`(파괴 버튼이 채움과 글자를 같은 쌍으로 쓴다) |
-| Solarized Light | `text`는 base01 대신 base02 `#073642`(base01·base00이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다). `text-faint` `#5e737a`(base00 4.1:1), `accent` `#2074af`(blue 3.4:1), `attn-text` `#8c6a00`(yellow 3.0:1), `ok-text` `#207c75`, `crit`·`crit-text` `#d3302d`(red 4.3:1). 정상은 green 대신 **cyan**이다: green `#859900`은 올리브색이라 yellow와 OKLab 거리 0.08로 구분되지 않는다 |
+| Latte | `text-faint` `#606279`, `attn-text` `#8b580e`, `ok-text` `#2a711d`, `crit-text` `#c00e34`(red `#d20f39`), `accent` `#7b34d8`(mauve `#8839ef`가 사이드바 현재 위치에서 3.9:1). mantle(사이드바)·crust(hover) 위에서 잰 값이다. `chart-1`은 mauve 그대로다 |
+| Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#94a0c1`(Comment를 밝힘, 입력 바탕 위 4.5:1), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 입력 바탕 위 2.5:1), `crit-text` `#ff7575`(Red `#ff5555`가 입력 바탕·배지 위 3.8:1, 채움은 Red) |
+| Tokyo Night | `text-faint` `#8e94b4`(입력 바탕 bg_highlight 위 4.5:1, dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
+| Gruvbox Dark | bright red `#fb4934`가 4.3:1이라 `crit`·`crit-text` `#fb5844`(파괴 버튼이 채움과 글자를 같은 쌍으로 쓴다). 입력 바탕 bg1과 배지 위에서는 더 모자라 `crit-text` `#fc7b6b`, `text-faint` `#aea08c`(fg4 `#a89984`), `accent`·`focus` `#88a99c`(bright blue `#83a598`) |
+| Solarized Light | `text`는 base01 대신 base02 `#073642`(base01·base00이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다). `text-muted` `#4f646b`(base01 `#586e75`가 base2 위 4.4:1), `text-faint` `#566a71`(base00 4.1:1), `accent`·`focus` `#1c669a`(blue 3.4:1), `attn-text` `#7b5d00`(yellow 3.0:1), `ok-text` `#1c6c66`, `crit` `#d3302d`(red 4.3:1), `crit-text` `#b82a27`. 글자 값은 base2(사이드바·입력 바탕)와 옅은 배지 위에서 잰 값이다. 정상은 green 대신 **cyan**이다: green `#859900`은 올리브색이라 yellow와 OKLab 거리 0.08로 구분되지 않는다 |
 
 Dracula는 선명한 공식 색을 상태·차트에만 싣고, 표면은 공식 배경 단계 중 어두운 쪽(BGDark·BGDarker)을 쓴다. 읽는 문장에는 `text-faint`를 쓰지 않는다. `text-faint`는 시각·개수·축처럼 훑는 값 전용이다.
 

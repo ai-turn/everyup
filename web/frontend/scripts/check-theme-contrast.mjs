@@ -33,9 +33,16 @@ const oklab = (hex) => {
 };
 const distance = (a, b) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));
 
-const TEXT = ['text', 'text-muted', 'text-faint', 'crit-text', 'attn-text', 'ok-text', 'accent'];
+// 글자가 실제로 놓이는 면. bg-subtle은 사이드바, surface-hover는 입력 바탕(FIELD_SHELL, placeholder는 text-faint)과
+// hover된 행이다. accent 글자는 hover 면에 쓰지 않는다.
+const TEXT = ['text', 'text-muted', 'text-faint', 'crit-text', 'attn-text', 'ok-text'];
+const PLAIN = ['bg', 'bg-subtle', 'surface', 'surface-hover'];
+// 옅은 바탕 배지(bg-crit-bg text-crit-text 등, 사이드바의 장애 수·현재 위치 포함). 반투명 바탕을 놓이는 면 위에 합성해 잰다.
+const TINTED = [['crit-text', 'crit-bg'], ['attn-text', 'attn-bg'], ['ok-text', 'ok-bg'], ['accent', 'accent-bg']];
 const CHECKS = [
-  ...TEXT.flatMap((fg) => ['bg', 'surface'].map((bg) => [fg, bg, 4.5])),
+  ...TEXT.flatMap((fg) => PLAIN.map((bg) => [fg, bg, 4.5])),
+  ...['bg', 'bg-subtle', 'surface'].map((bg) => ['accent', bg, 4.5]),
+  ...TINTED.flatMap(([fg, tint]) => ['bg', 'bg-subtle', 'surface'].map((bg) => [fg, `${tint}/${bg}`, 4.5])),
   ['accent-text', 'accent', 4.5], // 강조 채움 위 글자
   ['bg', 'crit', 4.5], // 파괴 확정 버튼(bg-crit text-bg)
   // 입력 경계(WCAG 1.4.11). 입력 상자 바탕은 surface-hover(FIELD_SHELL)이고 상자는 surface 위에 놓인다.
@@ -46,11 +53,21 @@ const CHECKS = [
 const MIN_DISTANCE = 0.1;
 const DISTINCT = ['crit', 'attn', 'ok', 'accent'];
 
+// 'crit-bg/surface' → crit-bg(rgba)를 surface 위에 합성한 hex. 그 밖의 이름은 토큰 값 그대로.
+const color = (t, name) => {
+  const [tint, base] = name.split('/');
+  if (!base) return t[name];
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(t[tint]);
+  if (!m) throw new Error(`rgba가 아니다: ${tint} ${t[tint]}`);
+  const a = Number(m[4]);
+  return '#' + rgb(t[base]).map((c, i) => Math.round(Number(m[i + 1]) * a + c * 255 * (1 - a)).toString(16).padStart(2, '0')).join('');
+};
+
 const errors = [];
 for (const [name, t] of Object.entries(themes)) {
   for (const [fg, bg, min] of CHECKS) {
-    const ratio = contrast(t[fg], t[bg]);
-    if (ratio < min) errors.push(`${name}: ${fg} ${t[fg]} / ${bg} ${t[bg]} = ${ratio.toFixed(2)} < ${min}`);
+    const ratio = contrast(t[fg], color(t, bg));
+    if (ratio < min) errors.push(`${name}: ${fg} ${t[fg]} / ${bg} ${color(t, bg)} = ${ratio.toFixed(2)} < ${min}`);
   }
   DISTINCT.forEach((a, i) => DISTINCT.slice(i + 1).forEach((b) => {
     const d = distance(t[a], t[b]);
@@ -75,7 +92,7 @@ if (darkList !== darkThemes) errors.push(`index.css @variant dark [${darkList}]�
 
 if (process.argv.includes('--report')) {
   for (const [name, t] of Object.entries(themes)) {
-    console.log(`${name}: ${CHECKS.map(([fg, bg]) => `${fg}/${bg} ${contrast(t[fg], t[bg]).toFixed(2)}`).join(' · ')}`);
+    console.log(`${name}: ${CHECKS.map(([fg, bg]) => `${fg}/${bg} ${contrast(t[fg], color(t, bg)).toFixed(2)}`).join(' · ')}`);
   }
 }
 if (errors.length) {
