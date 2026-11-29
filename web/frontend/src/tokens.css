@@ -11,11 +11,11 @@
 :root,
 [data-theme='light'] {
   --bg: #ffffff;
-  --bg-subtle: #ffffff;
+  --bg-subtle: #f7f7f8;
   --surface: #ffffff;
-  --surface-hover: #f4f4f6;
-  --border: #e8e8eb;
-  --border-strong: #d6d6dc;
+  --surface-hover: #f1f1f3;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
   --text: #18181b;
   --text-muted: #4f4f58;
   --text-faint: #6a6a74;
@@ -24,14 +24,14 @@
   --accent-text: #ffffff;
   --focus: #5b4fd1;
   --crit: #cf3a3a;
-  --crit-text: #cf3a3a;
+  --crit-text: #c43333;
   --crit-bg: rgba(207, 58, 58, 0.1);
   --crit-border: rgba(207, 58, 58, 0.35);
   --attn: #a06e14;
-  --attn-text: #9c6b14;
+  --attn-text: #8f6210;
   --attn-bg: rgba(160, 110, 20, 0.1);
   --ok: #1f8f5a;
-  --ok-text: #1d8554;
+  --ok-text: #197a4b;
   --ok-bg: rgba(31, 143, 90, 0.1);
   --wait: #70707a;
   --chart-1: #5b4fd1;
@@ -43,7 +43,7 @@
   --incident-band: rgba(207, 58, 58, 0.08);
   --uptime-ok: #1f8f5a;
   --uptime-fail: #cf3a3a;
-  --uptime-no-data: #d6d6dc;
+  --uptime-no-data: #d4d4d8;
   /* 시안 밖의 보조 토큰 둘. control-border: 입력·선택 상자의 경계. 표면 위 3:1(WCAG 1.4.11)이어야 해서
      border-strong(1.3:1)과 따로 둔다. scrim: 모달 뒤를 어둡게 하는 막(useOverlay), blur와 함께 쓰므로 옅다. */
   --control-border: #8a8a94;
@@ -53,11 +53,11 @@
 
 [data-theme='dark'] {
   --bg: #0a0a0b;
-  --bg-subtle: #0d0d0f;
-  --surface: #111113;
-  --surface-hover: #18181b;
-  --border: #1f1f23;
-  --border-strong: #2b2b31;
+  --bg-subtle: #0f0f11;
+  --surface: #141416;
+  --surface-hover: #1c1c20;
+  --border: #27272a;
+  --border-strong: #34343a;
   --text: #ededef;
   --text-muted: #a3a3ab;
   --text-faint: #8a8a93;
@@ -85,8 +85,8 @@
   --incident-band: rgba(239, 100, 97, 0.1);
   --uptime-ok: #3fb57a;
   --uptime-fail: #ef6461;
-  --uptime-no-data: #2b2b31;
-  --control-border: #66666f;
+  --uptime-no-data: #34343a;
+  --control-border: #6a6a73;
   --scrim: rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
