@@ -66,6 +66,7 @@ export function LoginPage() {
     } catch (err) {
       // 서버 원문이 아니라 코드에 맞는 사용자 문구를 보인다(utils/errors.ts).
       setError(err instanceof ApiError ? getErrorMessage(err) : CONNECT_ERROR)
+    } finally {
       setLoading(false)
     }
   }
