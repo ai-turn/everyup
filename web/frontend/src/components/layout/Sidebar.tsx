@@ -16,13 +16,13 @@ interface NavItemProps {
   badge?: number;
 }
 
-// G안 사이드바 항목: 34px 줄, 20px 아이콘(내비게이션 단계, DESIGN.md §4.1 아이콘), 현재 위치는 강조색 글자 + 옅은 강조 바탕.
+// G안 사이드바 항목: 36px 줄(항목 사이 gap-nav 4px, DESIGN.md §3.4), 20px 아이콘(내비게이션 단계, DESIGN.md §4.1 아이콘), 현재 위치는 강조색 글자 + 옅은 강조 바탕.
 function NavItem({ to, icon: Icon, label, active, badge }: NavItemProps) {
   return (
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-8.5 items-center gap-2 rounded-md px-2.5 type-label transition-colors ${
+      className={`flex h-9 items-center gap-2 rounded-md px-2.5 type-label transition-colors ${
         active ? 'bg-accent-bg text-accent' : 'text-text-muted hover:bg-surface-hover hover:text-text'
       }`}
     >
@@ -47,14 +47,14 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
   const mac = navigator.platform.toLowerCase().includes('mac');
 
   return (
-    <aside className="hidden w-58 shrink-0 flex-col border-r border-border bg-bg-subtle px-3 pt-3.5 pb-4 lg:flex">
-      <Link to="/" className="mb-3 flex h-9 items-center gap-2 rounded-md px-2.5 text-text">
+    <aside className="hidden w-58 shrink-0 flex-col gap-heading border-r border-border bg-bg-subtle px-3 pt-3.5 pb-4 lg:flex">
+      <Link to="/" className="flex h-9 items-center gap-2 rounded-md px-2.5 text-text">
         <img src={logo} alt="" className="h-6 w-6 rounded object-contain" />
         <span className="type-card-title">EveryUp</span>
       </Link>
 
       {env.isDemoMode && (
-        <div data-demo-chrome className="mb-3 space-y-intra rounded-md border border-border bg-surface p-3">
+        <div data-demo-chrome className="space-y-intra rounded-md border border-border bg-surface p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="type-label-sm text-text">Live Demo</p>
             <DemoHelpLinks compact />
@@ -67,15 +67,15 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
         type="button"
         onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
         aria-label={`검색 또는 이동 (${mac ? '⌘K' : 'Ctrl K'})`}
-        className="mb-3 flex h-8 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-text-faint transition-colors hover:border-border-strong hover:text-text-muted"
+        className="flex h-8 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-text-faint transition-colors hover:border-border-strong hover:text-text-muted"
       >
         <Search />
         <span className="flex-1 text-left type-caption">검색 또는 이동</span>
         <kbd className="rounded border border-border-strong px-1 font-sans type-caption">{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
 
-      {/* 스크롤 영역은 포커스 링도 자른다. 위아래 여백에 첫·마지막 항목의 링이 들어간다. */}
-      <nav className="-mx-1 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto p-1" aria-label="주 메뉴">
+      {/* 스크롤 영역은 포커스 링도 자른다. p-1에 첫·마지막 항목의 링이 들어가고, -m-1이 그만큼 당겨 블록 사이 간격은 heading 그대로다. */}
+      <nav className="-m-1 flex min-h-0 flex-1 flex-col gap-nav overflow-y-auto p-1" aria-label="주 메뉴">
         {NAV_SECTIONS.map((section) => (
           <NavItem
             key={section.to}
