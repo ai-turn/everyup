@@ -19,6 +19,7 @@ import type {
   NotificationStats,
 } from '../../../services/api';
 import { getChannelStyle, getChannelSubtitle } from '../utils/channelMeta';
+import { summarize } from '../ruleDisplay';
 import type { AlertTarget } from '../alertTarget';
 import { BellOff, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 
@@ -202,18 +203,6 @@ export function AlertsDesktopView({
       )}
     </>
   );
-}
-
-// 7일 발송 요약 수치. 성공률 막대는 성공률이 있을 때만 그린다.
-function summarize(stats: NotificationStats | null) {
-  const totalSent = stats?.totalSent ?? 0;
-  const totalFailed = stats?.totalFailed ?? 0;
-  const successRate = stats ? Math.round(stats.successRate) : null;
-  const rateBarColor = successRate == null ? ''
-    : successRate >= 95 ? 'bg-ok'
-    : successRate >= 80 ? 'bg-attn'
-    : 'bg-crit';
-  return { totalSent, totalFailed, successRate, rateBarColor };
 }
 
 // 채널 추가·편집 슬라이드 패널(규칙 탭과 같은 틀). 여는 함수와 패널 요소를 함께 돌려준다.

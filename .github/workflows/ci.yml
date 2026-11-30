@@ -111,6 +111,9 @@ jobs:
           pnpm --dir web/frontend lint
           pnpm --dir web/frontend typecheck
           pnpm --dir web/frontend build
+      # Pure-logic unit tests (Vitest, node environment). Screens are covered by e2e below.
+      - name: Unit test frontend
+        run: pnpm --dir web/frontend test
       - name: Read the Playwright version
         if: steps.reuse.outputs.reuse != 'true'
         id: playwright

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { AlertTarget } from './alertTarget';
 import type { StatusTone } from '../../components/common';
-import { api, type AlertRule, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
+import { api, type AlertRule, type NotificationStats, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 
 /** 규칙 대상의 이름을 찾는 목록들. 업타임 규칙의 serviceId는 업타임 모니터일 수 있다. */
 export interface TargetNames {
@@ -290,4 +290,16 @@ const HISTORY_STATUS: Record<string, { tone: StatusTone; label: string }> = {
 
 export function historyStatus(status: string): { tone: StatusTone; label: string } {
   return HISTORY_STATUS[status] ?? { tone: 'idle', label: status };
+}
+
+// 7일 발송 요약 수치. 성공률 막대는 성공률이 있을 때만 그린다.
+export function summarize(stats: NotificationStats | null) {
+  const totalSent = stats?.totalSent ?? 0;
+  const totalFailed = stats?.totalFailed ?? 0;
+  const successRate = stats ? Math.round(stats.successRate) : null;
+  const rateBarColor = successRate == null ? ''
+    : successRate >= 95 ? 'bg-ok'
+    : successRate >= 80 ? 'bg-attn'
+    : 'bg-crit';
+  return { totalSent, totalFailed, successRate, rateBarColor };
 }
