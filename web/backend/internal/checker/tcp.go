@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/netguard"
 )
 
 // TCPChecker performs TCP port uptime checks
@@ -26,7 +27,7 @@ func (c *TCPChecker) Check(config *models.TCPConfig) *CheckResult {
 	address := net.JoinHostPort(config.Host, fmt.Sprintf("%d", config.Port))
 	timeout := time.Duration(config.Timeout) * time.Millisecond
 
-	if err := ValidateHostForSSRF(config.Host); err != nil {
+	if err := netguard.ValidateHost(config.Host); err != nil {
 		result.Status = models.CheckStatusFailure
 		result.ErrorMessage = fmt.Sprintf("TCP target blocked: %v", err)
 		return result
@@ -37,7 +38,7 @@ func (c *TCPChecker) Check(config *models.TCPConfig) *CheckResult {
 	startTime := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	conn, err := safeDialContext()(ctx, "tcp", address)
+	conn, err := netguard.DialContext()(ctx, "tcp", address)
 	result.ResponseTime = int(time.Since(startTime).Milliseconds())
 
 	if err != nil {

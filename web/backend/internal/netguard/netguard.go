@@ -1,11 +1,18 @@
-package checker
+// Package netguard keeps outbound connections the server makes on a user's
+// behalf (uptime checks, notification channels) away from loopback, private,
+// link-local and cloud-metadata addresses (SSRF). It is a leaf package so both
+// checker and alerter can use it; checker imports alerter, so the guard cannot
+// live in checker.
+package netguard
 
 import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // privateIPRanges contains CIDR ranges that should be blocked to prevent SSRF.
@@ -37,8 +44,8 @@ func init() {
 	}
 }
 
-// isPrivateIP checks if an IP address falls within any blocked range.
-func isPrivateIP(ip net.IP) bool {
+// IsPrivateIP checks if an IP address falls within any blocked range.
+func IsPrivateIP(ip net.IP) bool {
 	for _, network := range privateIPRanges {
 		if network.Contains(ip) {
 			return true
@@ -47,9 +54,9 @@ func isPrivateIP(ip net.IP) bool {
 	return false
 }
 
-// ValidateURLForSSRF checks that a URL is safe from SSRF attacks.
+// ValidateURL checks that a URL is safe from SSRF attacks.
 // It validates the scheme and resolves the hostname to check for private IPs.
-func ValidateURLForSSRF(rawURL string) error {
+func ValidateURL(rawURL string) error {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		return fmt.Errorf("invalid URL: %w", err)
@@ -66,12 +73,12 @@ func ValidateURLForSSRF(rawURL string) error {
 		return fmt.Errorf("URL must have a hostname")
 	}
 
-	return ValidateHostForSSRF(hostname)
+	return ValidateHost(hostname)
 }
 
-// ValidateHostForSSRF resolves a network target and rejects addresses that
+// ValidateHost resolves a network target and rejects addresses that
 // point to loopback, private, link-local, or cloud metadata ranges.
-func ValidateHostForSSRF(hostname string) error {
+func ValidateHost(hostname string) error {
 	hostname = strings.TrimSpace(hostname)
 	if hostname == "" {
 		return fmt.Errorf("host is required")
@@ -83,7 +90,7 @@ func ValidateHostForSSRF(hostname string) error {
 
 	// Check all resolved IPs against private ranges
 	for _, ipAddr := range ips {
-		if isPrivateIP(ipAddr.IP) {
+		if IsPrivateIP(ipAddr.IP) {
 			return fmt.Errorf("URL resolves to private/internal IP address (%s) — request blocked for security", ipAddr.IP.String())
 		}
 	}
@@ -91,9 +98,9 @@ func ValidateHostForSSRF(hostname string) error {
 	return nil
 }
 
-// safeDialContext returns a DialContext function that blocks connections to private IPs.
+// DialContext returns a DialContext function that blocks connections to private IPs.
 // This protects against DNS rebinding attacks by checking the resolved IP at dial time.
-func safeDialContext() func(ctx context.Context, network, addr string) (net.Conn, error) {
+func DialContext() func(ctx context.Context, network, addr string) (net.Conn, error) {
 	dialer := &net.Dialer{}
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)
@@ -109,7 +116,7 @@ func safeDialContext() func(ctx context.Context, network, addr string) (net.Conn
 
 		// Check all resolved IPs
 		for _, ip := range ips {
-			if isPrivateIP(ip.IP) {
+			if IsPrivateIP(ip.IP) {
 				return nil, fmt.Errorf("connection to private IP %s blocked (SSRF protection)", ip.IP.String())
 			}
 		}
@@ -120,5 +127,15 @@ func safeDialContext() func(ctx context.Context, network, addr string) (net.Conn
 		}
 		safeAddr := net.JoinHostPort(ips[0].IP.String(), port)
 		return dialer.DialContext(ctx, network, safeAddr)
+	}
+}
+
+// HTTPClient returns a client whose every connection, redirects included, goes
+// through DialContext. No proxy: a proxy would make the guarded dial target the
+// proxy instead of the real host.
+func HTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: &http.Transport{DialContext: DialContext()},
 	}
 }

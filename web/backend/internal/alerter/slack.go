@@ -44,9 +44,9 @@ func (p *SlackProvider) Send(notification Notification) error {
 		return fmt.Errorf("failed to marshal Slack payload: %w", err)
 	}
 
-	resp, err := http.Post(p.WebhookURL, "application/json", bytes.NewBuffer(payloadBytes))
+	resp, err := httpClient.Post(p.WebhookURL, "application/json", bytes.NewBuffer(payloadBytes))
 	if err != nil {
-		return fmt.Errorf("failed to send Slack webhook: %w", err)
+		return fmt.Errorf("failed to send Slack webhook: %w", redactURL(err))
 	}
 	defer resp.Body.Close()
 

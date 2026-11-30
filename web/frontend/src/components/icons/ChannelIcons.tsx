@@ -1,4 +1,5 @@
 import { SVGProps } from 'react';
+import { Bell, Mail, Webhook } from 'lucide-react';
 
 // lucide-react에는 브랜드 로고가 없어 직접 그린다. 크기 단계는 lucide와 같다(기본 16, 머리·타일 20 — DESIGN.md §4.1 아이콘).
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
@@ -71,7 +72,7 @@ export function IconSlack({ size = 16, className = '', ...props }: IconProps) {
 }
 
 /**
- * 채널 타입에 맞는 아이콘 컴포넌트를 반환하는 헬퍼.
+ * 채널 타입에 맞는 아이콘 컴포넌트를 반환하는 헬퍼. 브랜드가 아닌 유형(Webhook·이메일·ntfy)은 Lucide 아이콘이다.
  */
 export function ChannelIcon({ type, size = 16, className }: { type: string; size?: number; className?: string }) {
   switch (type) {
@@ -81,7 +82,11 @@ export function ChannelIcon({ type, size = 16, className }: { type: string; size
       return <IconDiscord size={size} className={className} />;
     case 'slack':
       return <IconSlack size={size} className={className} />;
+    case 'email':
+      return <Mail size={size} className={className} aria-hidden="true" />;
+    case 'ntfy':
+      return <Bell size={size} className={className} aria-hidden="true" />;
     default:
-      return <IconDiscord size={size} className={className} />;
+      return <Webhook size={size} className={className} aria-hidden="true" />;
   }
 }

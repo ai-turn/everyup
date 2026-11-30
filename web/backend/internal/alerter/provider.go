@@ -1,8 +1,15 @@
 package alerter
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
+	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/models"
 )
 
@@ -23,19 +30,116 @@ const (
 	AlertTypeSystem     = "system"
 	AlertTypeApiRequest = "api_request"
 	AlertTypeOtelMetric = "otel_metric"
+	AlertTypeTest       = "test" // the channel form's test send; never stored in history
 )
 
 // Channel types — mirror the notification_channels.type column in the database.
-// Manager.sendToChannel() (manager.go) switches on these to pick the AlertProvider:
-//
-//	ChannelTypeDiscord  → NewDiscordProvider  (discord.go)
-//	ChannelTypeTelegram → NewTelegramProvider (telegram.go)
-//	ChannelTypeSlack    → NewSlackProvider    (slack.go)
+// NewProvider switches on these to pick the AlertProvider.
 const (
 	ChannelTypeDiscord  = "discord"
 	ChannelTypeTelegram = "telegram"
 	ChannelTypeSlack    = "slack"
+	ChannelTypeWebhook  = "webhook"
+	ChannelTypeEmail    = "email"
+	ChannelTypeNtfy     = "ntfy"
 )
+
+// sendTimeout bounds one delivery attempt. The manager retries on top of it.
+const sendTimeout = 10 * time.Second
+
+// httpClient serves the fixed-host providers (Telegram, Discord, Slack). Their
+// hosts are pinned (api.telegram.org, ValidateWebhookURL), so no SSRF dialer.
+// Providers that call a user-chosen host use netguard.HTTPClient instead.
+var httpClient = &http.Client{Timeout: sendTimeout}
+
+// redactURL drops the request URL net/http puts in its errors. Channel URLs carry
+// secrets (bot token, webhook token) and send errors are logged and stored in
+// notification history.
+func redactURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}
+
+// NewProvider builds the provider for a channel from its stored JSON config.
+// The manager and the channel test endpoints share it, so a channel that tests
+// fine is sent the same way.
+func NewProvider(channelType, configJSON string) (AlertProvider, error) {
+	parse := func(v interface{}) error {
+		if err := json.Unmarshal([]byte(configJSON), v); err != nil {
+			return fmt.Errorf("invalid %s configuration", channelType)
+		}
+		return nil
+	}
+	switch channelType {
+	case ChannelTypeTelegram:
+		var c models.TelegramConfig
+		if err := parse(&c); err != nil {
+			return nil, err
+		}
+		if c.BotToken == "" || c.ChatID == "" {
+			return nil, fmt.Errorf("Telegram bot token and chat ID are required")
+		}
+		return NewTelegramProvider(c.BotToken, c.ChatID), nil
+	case ChannelTypeDiscord, ChannelTypeSlack:
+		var c models.DiscordConfig // Slack has the same single field
+		if err := parse(&c); err != nil {
+			return nil, err
+		}
+		if err := ValidateWebhookURL(channelType, c.WebhookURL); err != nil {
+			return nil, err
+		}
+		if channelType == ChannelTypeSlack {
+			return NewSlackProvider(c.WebhookURL), nil
+		}
+		return NewDiscordProvider(c.WebhookURL), nil
+	case ChannelTypeWebhook:
+		var c models.WebhookConfig
+		if err := parse(&c); err != nil {
+			return nil, err
+		}
+		return NewWebhookProvider(c)
+	case ChannelTypeEmail:
+		var c models.EmailConfig
+		if err := parse(&c); err != nil {
+			return nil, err
+		}
+		return NewEmailProvider(c)
+	case ChannelTypeNtfy:
+		var c models.NtfyConfig
+		if err := parse(&c); err != nil {
+			return nil, err
+		}
+		return NewNtfyProvider(c)
+	}
+	return nil, fmt.Errorf("unsupported channel type: %s", channelType)
+}
+
+// targetLink is the EveryUp page for the notification's target, or "" when
+// EVERYUP_PUBLIC_URL is not set (the server cannot know its own address).
+// Paths are the legacy per-target routes; the frontend looks up the server and
+// redirects (LegacyTargetRedirect, LegacyContainerRedirect).
+func targetLink(n Notification) string {
+	cfg := config.Get()
+	if cfg == nil || cfg.Server.PublicURL == "" {
+		return ""
+	}
+	path := "/alerts?tab=history"
+	switch {
+	case n.AlertType == AlertTypeResource && n.HostID != "":
+		path = "/infrastructure/" + url.PathEscape(n.HostID)
+	case n.AlertType == AlertTypeEndpoint && n.ServiceID != "":
+		// Docker Collector services are "agentID/serviceKey" (ServiceRuleEvaluator.EvaluateAgent).
+		if agentID, key, ok := strings.Cut(n.ServiceID, "/"); ok {
+			path = "/services/" + url.PathEscape(agentID) + "/" + url.PathEscape(key)
+		} else {
+			path = "/uptime/" + url.PathEscape(n.ServiceID)
+		}
+	}
+	return strings.TrimRight(cfg.Server.PublicURL, "/") + path
+}
 
 // Notification represents an alert notification
 type Notification struct {
@@ -61,4 +165,8 @@ type Notification struct {
 
 	// Endpoint alert fields
 	StatusCode int // HTTP status code (endpoint rules)
+
+	// Recovered marks the "back to normal" notification a rule sends after it
+	// stops breaching (Severity is "info" then).
+	Recovered bool
 }

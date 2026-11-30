@@ -29,6 +29,7 @@ func NewNotificationHandler() *NotificationHandler {
 
 func testNotificationPayload() alerter.Notification {
 	return alerter.Notification{
+		AlertType:   alerter.AlertTypeTest,
 		ServiceID:   "test",
 		ServiceName: "Notification Test",
 		Status:      models.StatusHealthy,
@@ -37,77 +38,18 @@ func testNotificationPayload() alerter.Notification {
 	}
 }
 
-func validateNotificationChannelRequest(req models.NotificationChannelCreateRequest) error {
+// validateNotificationChannelRequest checks the name and builds the provider;
+// every type's required fields, URL guards and SSRF checks live in
+// alerter.NewProvider so sending and validation cannot drift apart.
+func validateNotificationChannelRequest(req models.NotificationChannelCreateRequest) (alerter.AlertProvider, error) {
 	if req.Name == "" {
-		return fmt.Errorf("channel name is required")
+		return nil, fmt.Errorf("channel name is required")
 	}
-	if req.Type != "telegram" && req.Type != "discord" && req.Type != "slack" {
-		return fmt.Errorf("type must be 'telegram', 'discord', or 'slack'")
-	}
-
 	configJSON, err := json.Marshal(req.Config)
 	if err != nil {
-		return fmt.Errorf("invalid configuration")
+		return nil, fmt.Errorf("invalid configuration")
 	}
-
-	switch req.Type {
-	case "telegram":
-		var cfg models.TelegramConfig
-		if err := json.Unmarshal(configJSON, &cfg); err != nil {
-			return fmt.Errorf("invalid Telegram configuration")
-		}
-		if cfg.BotToken == "" {
-			return fmt.Errorf("Telegram bot token is required")
-		}
-		if cfg.ChatID == "" {
-			return fmt.Errorf("Telegram chat ID is required")
-		}
-	case "discord":
-		var cfg models.DiscordConfig
-		if err := json.Unmarshal(configJSON, &cfg); err != nil {
-			return fmt.Errorf("invalid Discord configuration")
-		}
-		if cfg.WebhookURL == "" {
-			return fmt.Errorf("Discord webhook URL is required")
-		}
-	case "slack":
-		var cfg models.SlackConfig
-		if err := json.Unmarshal(configJSON, &cfg); err != nil {
-			return fmt.Errorf("invalid Slack configuration")
-		}
-		if cfg.WebhookURL == "" {
-			return fmt.Errorf("Slack webhook URL is required")
-		}
-	}
-
-	return validateChannelWebhookURL(req.Type, configJSON)
-}
-
-func providerFromChannel(channelType string, configJSON []byte) (alerter.AlertProvider, error) {
-	switch channelType {
-	case "discord":
-		var config models.DiscordConfig
-		if err := json.Unmarshal(configJSON, &config); err != nil {
-			return nil, fmt.Errorf("invalid Discord configuration")
-		}
-		return alerter.NewDiscordProvider(config.WebhookURL), nil
-
-	case "telegram":
-		var config models.TelegramConfig
-		if err := json.Unmarshal(configJSON, &config); err != nil {
-			return nil, fmt.Errorf("invalid Telegram configuration")
-		}
-		return alerter.NewTelegramProvider(config.BotToken, config.ChatID), nil
-
-	case "slack":
-		var config models.SlackConfig
-		if err := json.Unmarshal(configJSON, &config); err != nil {
-			return nil, fmt.Errorf("invalid Slack configuration")
-		}
-		return alerter.NewSlackProvider(config.WebhookURL), nil
-	}
-
-	return nil, fmt.Errorf("unsupported channel type: %s", channelType)
+	return alerter.NewProvider(req.Type, string(configJSON))
 }
 
 func sendTestNotification(c *fiber.Ctx, provider alerter.AlertProvider) error {
@@ -192,7 +134,7 @@ func (h *NotificationHandler) Create(c *fiber.Ctx) error {
 		})
 	}
 
-	if err := validateNotificationChannelRequest(req); err != nil {
+	if _, err := validateNotificationChannelRequest(req); err != nil {
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
@@ -264,7 +206,7 @@ func (h *NotificationHandler) Test(c *fiber.Ctx) error {
 		})
 	}
 
-	provider, err := providerFromChannel(channel.Type, []byte(channel.Config))
+	provider, err := alerter.NewProvider(channel.Type, channel.Config)
 	if err != nil {
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
@@ -299,33 +241,12 @@ func (h *NotificationHandler) TestConfig(c *fiber.Ctx) error {
 		}
 	}
 
-	if err := validateNotificationChannelRequest(req); err != nil {
+	provider, err := validateNotificationChannelRequest(req)
+	if err != nil {
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
 				"code":    "VALIDATION_ERROR",
-				"message": err.Error(),
-			},
-		})
-	}
-
-	configJSON, err := json.Marshal(req.Config)
-	if err != nil {
-		return c.Status(400).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    "INVALID_CONFIG",
-				"message": "Invalid configuration",
-			},
-		})
-	}
-
-	provider, err := providerFromChannel(req.Type, configJSON)
-	if err != nil {
-		return c.Status(400).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    "INVALID_CONFIG",
 				"message": err.Error(),
 			},
 		})
@@ -372,7 +293,7 @@ func (h *NotificationHandler) Update(c *fiber.Ctx) error {
 
 	channel.KeepStoredSecret(&req)
 
-	if err := validateNotificationChannelRequest(req); err != nil {
+	if _, err := validateNotificationChannelRequest(req); err != nil {
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
@@ -477,25 +398,4 @@ func (h *NotificationHandler) Delete(c *fiber.Ctx) error {
 		"success": true,
 		"message": "Notification channel deleted successfully",
 	})
-}
-
-// validateChannelWebhookURL extracts and validates webhook URLs from channel config JSON.
-func validateChannelWebhookURL(channelType string, configJSON []byte) error {
-	switch channelType {
-	case "discord":
-		var cfg models.DiscordConfig
-		if err := json.Unmarshal(configJSON, &cfg); err != nil {
-			return nil // config parse errors are handled elsewhere
-		}
-		return alerter.ValidateWebhookURL("discord", cfg.WebhookURL)
-	case "slack":
-		var cfg models.SlackConfig
-		if err := json.Unmarshal(configJSON, &cfg); err != nil {
-			return nil
-		}
-		if cfg.WebhookURL != "" {
-			return alerter.ValidateWebhookURL("slack", cfg.WebhookURL)
-		}
-	}
-	return nil
 }
