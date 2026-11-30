@@ -26,6 +26,8 @@ func (s *Scheduler) checkService(svc *models.Service) {
 		result = s.httpChecker.Check(service.GetHTTPConfig())
 	case models.ServiceTypeTCP:
 		result = s.tcpChecker.Check(service.GetTCPConfig())
+	case models.ServiceTypeICMP:
+		result = s.icmpChecker.Check(service.GetTCPConfig())
 	case models.ServiceTypeLog:
 		// Log services receive data via ingest API — no polling needed
 		return
@@ -49,7 +51,7 @@ func (s *Scheduler) checkService(svc *models.Service) {
 
 	// Evaluate endpoint alert rules
 	if s.serviceEvaluator != nil {
-		s.serviceEvaluator.Evaluate(service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess)
+		s.serviceEvaluator.Evaluate(service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
 	}
 
 	// Determine status for incident handling and broadcast
@@ -75,4 +77,3 @@ func (s *Scheduler) checkService(svc *models.Service) {
 		})
 	}
 }
-

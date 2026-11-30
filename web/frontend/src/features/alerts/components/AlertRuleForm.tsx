@@ -227,6 +227,8 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
     const handleMetricChange = (m: RuleMetric) => {
         setValue('metric', m);
         applyRecommended(m);
+        // 인증서는 HTTP 업타임 모니터만 본다. 고른 컨테이너는 대상이 될 수 없다.
+        if (m === 'cert_days_left' && values.agentId) { setValue('agentId', ''); setValue('serviceKey', ''); }
     };
 
     const onSubmit = async (data: RuleFormValues) => {

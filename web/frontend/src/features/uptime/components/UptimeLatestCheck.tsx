@@ -19,7 +19,7 @@ export function UptimeLatestCheck({ monitor, metrics, incidents, incidentsError 
   const active = monitor.isActive && monitor.status === 'unhealthy' && !incidentsError
     ? incidents?.find((incident) => incident.active) : undefined;
   const result = latest && [
-    latest.statusCode ? `HTTP ${latest.statusCode}` : monitor.type === 'tcp' ? 'TCP' : 'HTTP',
+    latest.statusCode ? `HTTP ${latest.statusCode}` : monitor.type === 'icmp' ? 'Ping' : monitor.type.toUpperCase(),
     // 실패한 체크의 대기 시간은 응답 시간이 아니다 — 원인을 보인다.
     latest.status === 'success' ? `${latest.responseTime.toLocaleString()}ms` : latest.errorMessage || '체크 실패',
   ].join(', ');

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/aiturn/everyup/internal/netguard"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"golang.org/x/net/http/httpguts"
 )
 
 // ServiceHandler handles service-related requests
@@ -71,7 +73,7 @@ func (h *ServiceHandler) GetAll(c *fiber.Ctx) error {
 	for i := range services {
 		service := &services[i]
 		var checks []models.Metric
-		if includeChecks && (service.Type == models.ServiceTypeHTTP || service.Type == models.ServiceTypeTCP) {
+		if includeChecks && service.Type.IsUptimeMonitor() {
 			checks = recentChecks[service.ID]
 			if checks == nil {
 				checks = []models.Metric{}
@@ -163,7 +165,7 @@ func (h *ServiceHandler) enrichService(service *models.Service, history []int, m
 func (h *ServiceHandler) Create(c *fiber.Ctx) error {
 	service, err := h.parseUptimeService(c, "")
 	if err != nil {
-		return agentBadRequest(c, "VALIDATION_ERROR", err.Error())
+		return uptimeValidationError(c, err)
 	}
 	var opts struct {
 		AlertOnDown bool `json:"alertOnDown"`
@@ -227,8 +229,9 @@ func (h *ServiceHandler) Update(c *fiber.Ctx) error {
 	}
 	service, err := h.parseUptimeService(c, id)
 	if err != nil {
-		return agentBadRequest(c, "VALIDATION_ERROR", err.Error())
+		return uptimeValidationError(c, err)
 	}
+	service.KeepStoredHeaders(existing.Headers)
 	if service.ServerID != "" && service.ServerID != existing.ServerID {
 		if err := h.servers.MoveTarget(database.ServerTargetMonitor, id, service.ServerID); err != nil {
 			return serverWriteError(c, err)
@@ -285,8 +288,8 @@ func (h *ServiceHandler) parseUptimeService(c *fiber.Ctx, id string) (*models.Se
 	if req.Name == "" {
 		return nil, fmt.Errorf("name is required")
 	}
-	if req.Type != models.ServiceTypeHTTP && req.Type != models.ServiceTypeTCP {
-		return nil, fmt.Errorf("type must be http or tcp")
+	if !req.Type.IsUptimeMonitor() {
+		return nil, fmt.Errorf("type must be http, tcp or icmp")
 	}
 	service := req.ToService()
 	if service.ID == "" {
@@ -295,17 +298,56 @@ func (h *ServiceHandler) parseUptimeService(c *fiber.Ctx, id string) (*models.Se
 	if service.Interval < 5 {
 		return nil, fmt.Errorf("interval must be at least 5 seconds")
 	}
-	if service.Type == models.ServiceTypeHTTP {
+	switch service.Type {
+	case models.ServiceTypeHTTP:
 		if err := netguard.ValidateURL(service.URL); err != nil {
 			return nil, err
 		}
-	} else {
+		service.Method = strings.ToUpper(service.Method)
+		switch service.Method {
+		case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS":
+		default:
+			return nil, fmt.Errorf("method must be GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS")
+		}
+		for name, value := range service.Headers {
+			if !httpguts.ValidHeaderFieldName(name) || !httpguts.ValidHeaderFieldValue(value) {
+				return nil, fmt.Errorf("invalid header %q", name)
+			}
+		}
+	case models.ServiceTypeTCP:
 		if service.Port < 1 || service.Port > 65535 {
 			return nil, fmt.Errorf("port must be between 1 and 65535")
 		}
 		if err := netguard.ValidateHost(service.URL); err != nil {
 			return nil, err
 		}
+	case models.ServiceTypeICMP:
+		service.Port = 0
+		if err := netguard.ValidateHost(service.URL); err != nil {
+			return nil, err
+		}
+	}
+	if service.Type != models.ServiceTypeHTTP {
+		// Only HTTP sends a request; drop what an edit from HTTP might carry over.
+		service.Method, service.Headers, service.Body = "", nil, ""
+		service.Keyword, service.KeywordMode, service.KeywordCaseSensitive = "", "", false
 	}
 	return service, nil
+}
+
+// uptimeValidationError tells a private target apart, so the form can say how to allow it.
+func uptimeValidationError(c *fiber.Ctx, err error) error {
+	return agentBadRequest(c, validationErrorCode(err), err.Error())
+}
+
+// validationErrorCode names a target netguard refused, so a form can say why (and, for a
+// private address, how to allow it); anything else is VALIDATION_ERROR.
+func validationErrorCode(err error) string {
+	switch {
+	case errors.Is(err, netguard.ErrPrivateTarget):
+		return ErrCodePrivateTargetBlocked
+	case errors.Is(err, netguard.ErrMetadataTarget):
+		return ErrCodeMetadataTargetBlocked
+	}
+	return ErrCodeValidation
 }

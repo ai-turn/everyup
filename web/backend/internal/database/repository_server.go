@@ -96,7 +96,7 @@ func (r *ServerRepository) Update(server *models.Server) error {
 type ServerTargetKind string
 
 const (
-	ServerTargetMonitor ServerTargetKind = "monitor" // services, type http/tcp
+	ServerTargetMonitor ServerTargetKind = "monitor" // services, uptime monitor types
 	ServerTargetApp     ServerTargetKind = "app"     // observed_services
 	ServerTargetInfra   ServerTargetKind = "infra"   // hosts, collector_type otel-collector
 )
@@ -105,7 +105,7 @@ const (
 func (kind ServerTargetKind) table() (string, string) {
 	switch kind {
 	case ServerTargetMonitor:
-		return "services", "type IN ('http','tcp')"
+		return "services", "type IN (" + models.UptimeMonitorTypesSQL + ")"
 	case ServerTargetApp:
 		return "observed_services", "1 = 1"
 	case ServerTargetInfra:
@@ -449,7 +449,7 @@ func migrateV58() error {
 	}{
 		{"hosts", "t.collector_type = 'otel-collector'", true},
 		{"observed_services", "1 = 1", false},
-		{"services", "t.type IN ('http','tcp')", false},
+		{"services", "t.type IN ('http','tcp')", false}, // frozen: what migrateV58 moved
 	}
 	now := time.Now()
 	return Transaction(func(tx *sql.Tx) error {

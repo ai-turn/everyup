@@ -15,6 +15,14 @@ const (
 	ServiceTypeLog  ServiceType = "log"
 )
 
+// IsUptimeMonitor reports whether the scheduler polls this type (HTTP, TCP, ping).
+func (t ServiceType) IsUptimeMonitor() bool {
+	return t == ServiceTypeHTTP || t == ServiceTypeTCP || t == ServiceTypeICMP
+}
+
+// UptimeMonitorTypesSQL is IsUptimeMonitor as an SQL list for `type IN (...)`.
+const UptimeMonitorTypesSQL = `'http','tcp','icmp'`
+
 // ServiceStatus represents the current status of a service
 type ServiceStatus string
 
@@ -33,6 +41,12 @@ const (
 	ScheduleTypeCron     ScheduleType = "cron"
 )
 
+// KeywordMode says whether an HTTP check's keyword must appear in the response or must not.
+const (
+	KeywordModeContains = "contains"
+	KeywordModeAbsent   = "absent"
+)
+
 // Service represents a monitored service
 type Service struct {
 	ID             string            `json:"id"`
@@ -46,11 +60,15 @@ type Service struct {
 	Headers        map[string]string `json:"headers,omitempty"`
 	Body           string            `json:"body,omitempty"`
 	ExpectedStatus int               `json:"expectedStatus,omitempty"`
-	Interval       int               `json:"interval"`
-	Timeout        int               `json:"timeout"`
-	Tags           []string          `json:"tags,omitempty"`
-	CreatedAt      time.Time         `json:"createdAt"`
-	UpdatedAt      time.Time         `json:"updatedAt"`
+	// HTTP keyword check on the first 64 KB of the body. Empty Keyword = no check.
+	Keyword              string    `json:"keyword,omitempty"`
+	KeywordMode          string    `json:"keywordMode,omitempty"` // contains (default) | absent
+	KeywordCaseSensitive bool      `json:"keywordCaseSensitive,omitempty"`
+	Interval             int       `json:"interval"`
+	Timeout              int       `json:"timeout"`
+	Tags                 []string  `json:"tags,omitempty"`
+	CreatedAt            time.Time `json:"createdAt"`
+	UpdatedAt            time.Time `json:"updatedAt"`
 
 	// Schedule configuration
 	ScheduleType   ScheduleType `json:"scheduleType"`             // "interval" or "cron"
@@ -87,9 +105,14 @@ type HTTPConfig struct {
 	URL            string            `json:"url"`
 	Method         string            `json:"method"`
 	Headers        map[string]string `json:"headers,omitempty"`
+	Body           string            `json:"body,omitempty"`
 	ExpectedStatus int               `json:"expectedStatus"`
 	Timeout        int               `json:"timeout"`
 	Interval       int               `json:"interval"`
+
+	Keyword              string `json:"keyword,omitempty"`
+	KeywordMode          string `json:"keywordMode,omitempty"`
+	KeywordCaseSensitive bool   `json:"keywordCaseSensitive,omitempty"`
 }
 
 // TCPConfig holds TCP check configuration
@@ -102,23 +125,26 @@ type TCPConfig struct {
 
 // ServiceCreateRequest represents a request to create a service
 type ServiceCreateRequest struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name"`
-	ServerID       string            `json:"serverId,omitempty"`
-	Type           ServiceType       `json:"type"`
-	IsActive       *bool             `json:"isActive,omitempty"`
-	URL            string            `json:"url,omitempty"`
-	Method         string            `json:"method,omitempty"`
-	Host           string            `json:"host,omitempty"`
-	Port           int               `json:"port,omitempty"`
-	Headers        map[string]string `json:"headers,omitempty"`
-	Body           string            `json:"body,omitempty"`
-	ExpectedStatus int               `json:"expectedStatus,omitempty"`
-	Timeout        int               `json:"timeout,omitempty"`
-	Interval       int               `json:"interval,omitempty"`
-	Tags           []string          `json:"tags,omitempty"`
-	ScheduleType   string            `json:"scheduleType,omitempty"`
-	CronExpression string            `json:"cronExpression,omitempty"`
+	ID                   string            `json:"id"`
+	Name                 string            `json:"name"`
+	ServerID             string            `json:"serverId,omitempty"`
+	Type                 ServiceType       `json:"type"`
+	IsActive             *bool             `json:"isActive,omitempty"`
+	URL                  string            `json:"url,omitempty"`
+	Method               string            `json:"method,omitempty"`
+	Host                 string            `json:"host,omitempty"`
+	Port                 int               `json:"port,omitempty"`
+	Headers              map[string]string `json:"headers,omitempty"`
+	Body                 string            `json:"body,omitempty"`
+	ExpectedStatus       int               `json:"expectedStatus,omitempty"`
+	Keyword              string            `json:"keyword,omitempty"`
+	KeywordMode          string            `json:"keywordMode,omitempty"`
+	KeywordCaseSensitive bool              `json:"keywordCaseSensitive,omitempty"`
+	Timeout              int               `json:"timeout,omitempty"`
+	Interval             int               `json:"interval,omitempty"`
+	Tags                 []string          `json:"tags,omitempty"`
+	ScheduleType         string            `json:"scheduleType,omitempty"`
+	CronExpression       string            `json:"cronExpression,omitempty"`
 	// Log level filter (log-type services only). nil = don't update; []string{} = accept all; ["error"] = only error.
 	LogLevelFilter []string `json:"logLevelFilter,omitempty"`
 	// API request path exclusions. nil = don't update; []string{} = clear list.
@@ -145,7 +171,7 @@ func (r *ServiceCreateRequest) ToService() *Service {
 
 	timeout := r.Timeout
 	if timeout == 0 {
-		if r.Type == ServiceTypeTCP {
+		if r.Type == ServiceTypeTCP || r.Type == ServiceTypeICMP {
 			timeout = 3000
 		} else {
 			timeout = 5000
@@ -154,7 +180,7 @@ func (r *ServiceCreateRequest) ToService() *Service {
 
 	interval := r.Interval
 	if interval == 0 {
-		if r.Type == ServiceTypeTCP {
+		if r.Type == ServiceTypeTCP || r.Type == ServiceTypeICMP {
 			interval = 60
 		} else {
 			interval = 30
@@ -167,9 +193,9 @@ func (r *ServiceCreateRequest) ToService() *Service {
 		scheduleType = ScheduleTypeInterval
 	}
 
-	// For TCP, use Host as URL if URL is not provided
+	// TCP and ping store the host in URL.
 	url := r.URL
-	if r.Type == ServiceTypeTCP && url == "" && r.Host != "" {
+	if (r.Type == ServiceTypeTCP || r.Type == ServiceTypeICMP) && url == "" && r.Host != "" {
 		url = r.Host
 	}
 
@@ -186,29 +212,42 @@ func (r *ServiceCreateRequest) ToService() *Service {
 		logLevelFilter = []LogLevel{LogLevelError, LogLevelWarn, LogLevelInfo}
 	}
 
+	keyword := strings.TrimSpace(r.Keyword)
+	keywordMode := ""
+	if keyword != "" {
+		keywordMode = KeywordModeContains
+		if r.KeywordMode == KeywordModeAbsent {
+			keywordMode = KeywordModeAbsent
+		}
+	}
+
 	now := time.Now()
 	return &Service{
-		ID:              r.ID,
-		Name:            r.Name,
-		ServerID:        r.ServerID,
-		Type:            r.Type,
-		IsActive:        isActive,
-		URL:             url,
-		Port:            r.Port,
-		Method:          method,
-		Headers:         r.Headers,
-		Body:            r.Body,
-		ExpectedStatus:  expectedStatus,
-		Timeout:         timeout,
-		Interval:        interval,
-		Tags:            r.Tags,
-		ScheduleType:    scheduleType,
-		CronExpression:  r.CronExpression,
-		LogLevelFilter:  logLevelFilter,
-		ApiExcludePaths: r.ApiExcludePaths,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-		Status:          StatusUnknown,
+		ID:             r.ID,
+		Name:           r.Name,
+		ServerID:       r.ServerID,
+		Type:           r.Type,
+		IsActive:       isActive,
+		URL:            url,
+		Port:           r.Port,
+		Method:         method,
+		Headers:        r.Headers,
+		Body:           r.Body,
+		ExpectedStatus: expectedStatus,
+		Keyword:        keyword,
+		KeywordMode:    keywordMode,
+		// Case sensitivity means nothing without a keyword; keep stored rows canonical.
+		KeywordCaseSensitive: keyword != "" && r.KeywordCaseSensitive,
+		Timeout:              timeout,
+		Interval:             interval,
+		Tags:                 r.Tags,
+		ScheduleType:         scheduleType,
+		CronExpression:       r.CronExpression,
+		LogLevelFilter:       logLevelFilter,
+		ApiExcludePaths:      r.ApiExcludePaths,
+		CreatedAt:            now,
+		UpdatedAt:            now,
+		Status:               StatusUnknown,
 	}
 }
 
@@ -218,9 +257,14 @@ func (s *Service) GetHTTPConfig() *HTTPConfig {
 		URL:            s.URL,
 		Method:         s.Method,
 		Headers:        s.Headers,
+		Body:           s.Body,
 		ExpectedStatus: s.ExpectedStatus,
 		Timeout:        s.Timeout,
 		Interval:       s.Interval,
+
+		Keyword:              s.Keyword,
+		KeywordMode:          s.KeywordMode,
+		KeywordCaseSensitive: s.KeywordCaseSensitive,
 	}
 }
 

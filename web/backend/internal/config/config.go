@@ -18,6 +18,10 @@ type Config struct {
 	System    SystemConfig    `json:"system"`
 	Alerts    AlertsConfig    `json:"alerts"`
 	Retention RetentionConfig `json:"retention"`
+
+	// AllowPrivateNetworks lets uptime checks and notification channels (webhook, email,
+	// ntfy) reach loopback and private networks. Link-local and cloud metadata stay blocked.
+	AllowPrivateNetworks bool `json:"allowPrivateNetworks"` // env: EVERYUP_ALLOW_PRIVATE_NETWORKS
 }
 
 // SystemConfig holds system resource monitoring configuration
@@ -175,6 +179,7 @@ func Load(configPath string) (*Config, error) {
 	envInt("EVERYUP_RETENTION_SPANSDAYS", &c.Retention.SpansDays)
 	envInt("EVERYUP_RETENTION_BODYCAPTUREDAYS", &c.Retention.BodyCaptureDays)
 	envInt("EVERYUP_RETENTION_OTELMETRICSDAYS", &c.Retention.OtelMetricsDays)
+	envBool("EVERYUP_ALLOW_PRIVATE_NETWORKS", &c.AllowPrivateNetworks)
 
 	// Set default values for services
 	for i := range c.Services {

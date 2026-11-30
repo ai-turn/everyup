@@ -83,7 +83,7 @@ func (r *MetricRepository) GetRecentChecksBatch(limit int) (map[string][]models.
 		JOIN metrics m ON m.id IN (
 			SELECT id FROM metrics WHERE service_id = s.id ORDER BY checked_at DESC, id DESC LIMIT ?
 		)
-		WHERE s.type IN ('http', 'tcp')
+		WHERE s.type IN (` + models.UptimeMonitorTypesSQL + `)
 		ORDER BY m.service_id, m.checked_at DESC, m.id DESC
 	`, limit)
 	if err != nil {

@@ -32,6 +32,8 @@ export async function uptimeFixture(page: Page) {
     summary: { serviceId: 'http-monitor', totalChecks: 2, successfulChecks: 1, failedChecks: 1, uptime: 50, avgResponseTime: 120, minResponseTime: 120, maxResponseTime: 120 } as UptimeMonitorSummary | null,
     history: { percentage: 99.5, days: [{ date: new Date(now).toLocaleDateString('sv-SE'), status: 'up', uptime: 100 }, { date: new Date(now - 86_400_000).toLocaleDateString('sv-SE'), status: 'partial', uptime: 99 }] } satisfies UptimeMonitorHistory,
     failures: new Map<string, number>(),
+    /** failures에 넣은 요청이 돌려줄 오류 코드. 없으면 404는 SERVICE_NOT_FOUND, 나머지는 DATABASE_ERROR다. */
+    errorCodes: new Map<string, string>(),
     holds: new Map<string, Promise<void>>(),
     responses: new Map<string, unknown>(),
     requests: [] as { method: string; path: string; query: string; body: UptimeMonitorInput | null }[],
@@ -51,7 +53,7 @@ export async function uptimeFixture(page: Page) {
     await state.holds.get(key);
     const status = state.failures.get(key);
     if (status) {
-      await route.fulfill({ status, json: { success: false, error: { code: status === 404 ? 'SERVICE_NOT_FOUND' : 'DATABASE_ERROR', message: 'Fixture request failed' } } });
+      await route.fulfill({ status, json: { success: false, error: { code: state.errorCodes.get(key) ?? (status === 404 ? 'SERVICE_NOT_FOUND' : 'DATABASE_ERROR'), message: 'Fixture request failed' } } });
       return;
     }
     if (state.responses.has(key)) {

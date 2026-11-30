@@ -3,6 +3,7 @@ package database
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"strings"
 	"time"
 
@@ -69,7 +70,7 @@ const serviceServerColumn = `COALESCE(server_id, '')`
 func (r *ServiceRepository) GetAll(typeFilter ...string) ([]models.Service, error) {
 	query := `SELECT id, name, ` + serviceServerColumn + `, type, is_active, url, port, method, headers, body,
 		       expected_status, interval, timeout, tags, schedule_type, cron_expression,
-		       api_key_masked, log_level_filter, api_exclude_paths, created_at, updated_at
+		       api_key_masked, log_level_filter, api_exclude_paths, ` + keywordColumns + `, created_at, updated_at
 		FROM services`
 
 	var args []interface{}
@@ -98,7 +99,8 @@ func (r *ServiceRepository) GetAll(typeFilter ...string) ([]models.Service, erro
 		var apiKeyMasked, logLevelFilter, apiExcludePaths sql.NullString
 		if err := rows.Scan(&s.ID, &s.Name, &s.ServerID, &s.Type, &isActive, &url, &port, &method, &headers, &body,
 			&expectedStatus, &interval, &timeout, &tags, &scheduleType, &cronExpression,
-			&apiKeyMasked, &logLevelFilter, &apiExcludePaths, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			&apiKeyMasked, &logLevelFilter, &apiExcludePaths, &s.Keyword, &s.KeywordMode, &s.KeywordCaseSensitive,
+			&s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, err
 		}
 		s.IsActive = isActive == 1
@@ -111,9 +113,7 @@ func (r *ServiceRepository) GetAll(typeFilter ...string) ([]models.Service, erro
 		if method.Valid {
 			s.Method = method.String
 		}
-		if headers.Valid && headers.String != "" {
-			json.Unmarshal([]byte(headers.String), &s.Headers)
-		}
+		s.Headers = decodeHeaders(headers)
 		if body.Valid {
 			s.Body = body.String
 		}
@@ -160,11 +160,13 @@ func (r *ServiceRepository) GetByID(id string) (*models.Service, error) {
 	err := DB.QueryRow(`
 		SELECT id, name, `+serviceServerColumn+`, type, is_active, url, port, method, headers, body,
 		       expected_status, interval, timeout, tags, schedule_type, cron_expression,
-		       api_key, api_key_masked, log_level_filter, api_exclude_paths, cert_expires_at, created_at, updated_at
+		       api_key, api_key_masked, log_level_filter, api_exclude_paths, cert_expires_at,
+		       `+keywordColumns+`, created_at, updated_at
 		FROM services WHERE id = ?
 	`, id).Scan(&s.ID, &s.Name, &s.ServerID, &s.Type, &isActive, &url, &port, &method, &headers, &body,
 		&expectedStatus, &interval, &timeout, &tags, &scheduleType, &cronExpression,
-		&apiKeyHash, &apiKeyMasked, &logLevelFilter, &apiExcludePaths, &certExpiresAt, &s.CreatedAt, &s.UpdatedAt)
+		&apiKeyHash, &apiKeyMasked, &logLevelFilter, &apiExcludePaths, &certExpiresAt,
+		&s.Keyword, &s.KeywordMode, &s.KeywordCaseSensitive, &s.CreatedAt, &s.UpdatedAt)
 
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -183,9 +185,7 @@ func (r *ServiceRepository) GetByID(id string) (*models.Service, error) {
 	if method.Valid {
 		s.Method = method.String
 	}
-	if headers.Valid && headers.String != "" {
-		json.Unmarshal([]byte(headers.String), &s.Headers)
-	}
+	s.Headers = decodeHeaders(headers)
 	if body.Valid {
 		s.Body = body.String
 	}
@@ -231,6 +231,37 @@ func (r *ServiceRepository) SetCertExpiry(id string, expiresAt time.Time) error 
 	return err
 }
 
+// encodeHeaders stores request headers encrypted: they often carry an API token.
+func encodeHeaders(headers map[string]string) ([]byte, error) {
+	if len(headers) == 0 {
+		return nil, nil
+	}
+	plain, err := json.Marshal(headers)
+	if err != nil {
+		return nil, err
+	}
+	enc, err := crypto.Encrypt(string(plain))
+	return []byte(enc), err
+}
+
+// decodeHeaders reads encrypted headers and the plain JSON stored before encryption.
+func decodeHeaders(stored sql.NullString) map[string]string {
+	if !stored.Valid || stored.String == "" {
+		return nil
+	}
+	plain, err := crypto.Decrypt(stored.String)
+	if err != nil {
+		log.Printf("[ServiceRepository] cannot decrypt monitor headers: %v", err)
+		return nil
+	}
+	var headers map[string]string
+	_ = json.Unmarshal([]byte(plain), &headers)
+	return headers
+}
+
+// keywordColumns reads the HTTP keyword check (migrateV64); NULL-safe for rows written before it.
+const keywordColumns = `COALESCE(keyword, ''), COALESCE(keyword_mode, ''), COALESCE(keyword_case_sensitive, 0)`
+
 // migrateV55 adds the TLS certificate expiry an HTTPS uptime check observed.
 func migrateV55() error {
 	if _, err := DB.Exec(`ALTER TABLE services ADD COLUMN cert_expires_at DATETIME`); err != nil && !isDuplicateColumnError(err) {
@@ -244,11 +275,8 @@ func (r *ServiceRepository) Create(s *models.Service) error {
 	var headersJSON, tagsJSON []byte
 	var err error
 
-	if s.Headers != nil {
-		headersJSON, err = json.Marshal(s.Headers)
-		if err != nil {
-			return err
-		}
+	if headersJSON, err = encodeHeaders(s.Headers); err != nil {
+		return err
 	}
 	if s.Tags != nil {
 		tagsJSON, err = json.Marshal(s.Tags)
@@ -269,7 +297,7 @@ func (r *ServiceRepository) Create(s *models.Service) error {
 	}
 
 	// Callers that bypass the API (config-file monitors) still need a server.
-	if s.ServerID == "" && (s.Type == models.ServiceTypeHTTP || s.Type == models.ServiceTypeTCP) {
+	if s.ServerID == "" && s.Type.IsUptimeMonitor() {
 		if s.ServerID, err = NewServerRepository().ResolveForTarget(ServerTargetMonitor, "", s.Name); err != nil {
 			return err
 		}
@@ -278,12 +306,13 @@ func (r *ServiceRepository) Create(s *models.Service) error {
 	_, err = DB.Exec(`
 		INSERT INTO services (id, name, server_id, type, is_active, url, port, method, headers, body,
 		                      expected_status, interval, timeout, tags, schedule_type, cron_expression,
-		                      api_key, api_key_masked, log_level_filter, api_exclude_paths, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		                      api_key, api_key_masked, log_level_filter, api_exclude_paths,
+		                      keyword, keyword_mode, keyword_case_sensitive, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, s.ID, s.Name, nullableID(s.ServerID), s.Type, isActive, s.URL, s.Port, s.Method, string(headersJSON), s.Body,
 		s.ExpectedStatus, s.Interval, s.Timeout, string(tagsJSON), scheduleType, s.CronExpression,
 		crypto.HashApiKey(s.ApiKey), s.ApiKeyMasked, marshalLogLevelFilter(s.LogLevelFilter),
-		marshalStringList(s.ApiExcludePaths), s.CreatedAt, s.UpdatedAt)
+		marshalStringList(s.ApiExcludePaths), s.Keyword, s.KeywordMode, s.KeywordCaseSensitive, s.CreatedAt, s.UpdatedAt)
 	return err
 }
 
@@ -292,11 +321,8 @@ func (r *ServiceRepository) Update(s *models.Service) error {
 	var headersJSON, tagsJSON []byte
 	var err error
 
-	if s.Headers != nil {
-		headersJSON, err = json.Marshal(s.Headers)
-		if err != nil {
-			return err
-		}
+	if headersJSON, err = encodeHeaders(s.Headers); err != nil {
+		return err
 	}
 	if s.Tags != nil {
 		tagsJSON, err = json.Marshal(s.Tags)
@@ -322,12 +348,14 @@ func (r *ServiceRepository) Update(s *models.Service) error {
 		                    headers = ?, body = ?, expected_status = ?, interval = ?, timeout = ?,
 		                    tags = ?, schedule_type = ?, cron_expression = ?,
 		                    log_level_filter = ?, api_exclude_paths = ?, updated_at = ?,
+		                    keyword = ?, keyword_mode = ?, keyword_case_sensitive = ?,
 		                    -- RHS sees the old url: a certificate seen at another address no longer applies.
 		                    cert_expires_at = CASE WHEN url = ? THEN cert_expires_at ELSE NULL END
 		WHERE id = ?
 	`, s.Name, s.Type, isActive, s.URL, s.Port, s.Method, string(headersJSON), s.Body,
 		s.ExpectedStatus, s.Interval, s.Timeout, string(tagsJSON), scheduleType, s.CronExpression,
-		marshalLogLevelFilter(s.LogLevelFilter), marshalStringList(s.ApiExcludePaths), s.UpdatedAt, s.URL, s.ID)
+		marshalLogLevelFilter(s.LogLevelFilter), marshalStringList(s.ApiExcludePaths), s.UpdatedAt,
+		s.Keyword, s.KeywordMode, s.KeywordCaseSensitive, s.URL, s.ID)
 	return err
 }
 
@@ -384,9 +412,7 @@ func (r *ServiceRepository) GetActive() ([]models.Service, error) {
 		if method.Valid {
 			s.Method = method.String
 		}
-		if headers.Valid && headers.String != "" {
-			json.Unmarshal([]byte(headers.String), &s.Headers)
-		}
+		s.Headers = decodeHeaders(headers)
 		if body.Valid {
 			s.Body = body.String
 		}

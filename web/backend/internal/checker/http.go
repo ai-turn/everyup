@@ -1,14 +1,21 @@
 package checker
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
+	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
 	"github.com/aiturn/everyup/internal/netguard"
 )
+
+// keywordReadLimit is how much of the body a keyword check reads. Health pages are small;
+// reading a whole download every 30 seconds is not worth it.
+const keywordReadLimit = 64 << 10
 
 // HTTPChecker performs HTTP uptime checks
 type HTTPChecker struct {
@@ -16,7 +23,7 @@ type HTTPChecker struct {
 }
 
 // NewHTTPChecker creates a new HTTP checker with SSRF protection.
-// The transport uses a safe dialer that blocks connections to private/internal IP addresses.
+// The dialer applies netguard (and its private-network opt-in) on every connection.
 func NewHTTPChecker() *HTTPChecker {
 	return &HTTPChecker{
 		client: &http.Client{
@@ -43,28 +50,28 @@ func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 		CheckedAt: time.Now(),
 	}
 
-	// Set timeout
-	c.client.Timeout = time.Duration(config.Timeout) * time.Millisecond
+	// Per-request timeout: the client is shared by concurrent checks.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(config.Timeout)*time.Millisecond)
+	defer cancel()
 
-	// Create request
-	req, err := http.NewRequest(config.Method, config.URL, nil)
+	var body io.Reader
+	if config.Body != "" {
+		body = strings.NewReader(config.Body)
+	}
+	req, err := http.NewRequestWithContext(ctx, config.Method, config.URL, body)
 	if err != nil {
 		result.Status = models.CheckStatusFailure
 		result.ErrorMessage = fmt.Sprintf("Failed to create request: %v", err)
 		return result
 	}
 
-	// Add headers
 	for key, value := range config.Headers {
 		req.Header.Set(key, value)
 	}
-
-	// Set default User-Agent
 	if req.Header.Get("User-Agent") == "" {
 		req.Header.Set("User-Agent", "EveryUp/1.0")
 	}
 
-	// Perform request
 	startTime := time.Now()
 	resp, err := c.client.Do(req)
 	result.ResponseTime = int(time.Since(startTime).Milliseconds())
@@ -79,22 +86,52 @@ func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 	result.StatusCode = resp.StatusCode
 	result.CertExpiresAt = leafCertExpiry(resp)
 
-	// Check expected status
 	if config.ExpectedStatus > 0 && resp.StatusCode != config.ExpectedStatus {
 		result.Status = models.CheckStatusFailure
 		result.ErrorMessage = fmt.Sprintf("Expected status %d, got %d", config.ExpectedStatus, resp.StatusCode)
 		return result
 	}
-
-	// Default: 2xx is success
 	if config.ExpectedStatus == 0 && (resp.StatusCode < 200 || resp.StatusCode >= 300) {
 		result.Status = models.CheckStatusFailure
 		result.ErrorMessage = fmt.Sprintf("Non-2xx status: %d", resp.StatusCode)
 		return result
 	}
 
+	if config.Keyword != "" {
+		data, err := io.ReadAll(io.LimitReader(resp.Body, keywordReadLimit))
+		if err != nil {
+			result.Status = models.CheckStatusFailure
+			result.ErrorMessage = fmt.Sprintf("Failed to read response body: %v", err)
+			return result
+		}
+		if msg := keywordFailure(string(data), config); msg != "" {
+			result.Status = models.CheckStatusFailure
+			result.ErrorMessage = msg
+			return result
+		}
+	}
+
 	result.Status = models.CheckStatusSuccess
 	return result
+}
+
+// keywordFailure returns the outage reason when the body breaks the keyword rule, else "".
+func keywordFailure(body string, config *models.HTTPConfig) string {
+	haystack, needle := body, config.Keyword
+	if !config.KeywordCaseSensitive {
+		haystack, needle = strings.ToLower(haystack), strings.ToLower(needle)
+	}
+	found := strings.Contains(haystack, needle)
+	if config.KeywordMode == models.KeywordModeAbsent {
+		if found {
+			return fmt.Sprintf("응답에 금지 키워드 있음: %q", config.Keyword)
+		}
+		return ""
+	}
+	if !found {
+		return fmt.Sprintf("응답에 키워드 없음: %q", config.Keyword)
+	}
+	return ""
 }
 
 // CheckResult represents the result of an uptime check

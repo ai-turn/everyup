@@ -29,7 +29,7 @@ func (c *TCPChecker) Check(config *models.TCPConfig) *CheckResult {
 
 	if err := netguard.ValidateHost(config.Host); err != nil {
 		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf("TCP target blocked: %v", err)
+		result.ErrorMessage = fmt.Sprintf("TCP connection failed: %v", err)
 		return result
 	}
 

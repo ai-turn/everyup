@@ -3,6 +3,7 @@ package alerter
 import (
 	"fmt"
 	"log"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -49,7 +50,8 @@ func NewServiceRuleEvaluator(manager *Manager) *ServiceRuleEvaluator {
 // 301 can fail a monitor that expects 200, a 404 can pass one that expects it).
 // The rule sees 999 for a failed check and 200 for a passing one; the notification
 // keeps the real code.
-func (e *ServiceRuleEvaluator) Evaluate(serviceID, serviceName string, statusCode, responseTimeMs int, checkOK bool) {
+// certExpiresAt is the certificate the check saw; certificate rules skip checks without one.
+func (e *ServiceRuleEvaluator) Evaluate(serviceID, serviceName string, statusCode, responseTimeMs int, checkOK bool, certExpiresAt *time.Time) {
 	rules, err := e.repo.GetEnabledByServiceID(serviceID)
 	if err != nil {
 		log.Printf("[ServiceEvaluator] Failed to get rules for service %s: %v", serviceID, err)
@@ -61,8 +63,21 @@ func (e *ServiceRuleEvaluator) Evaluate(serviceID, serviceName string, statusCod
 		ruleStatus = 999
 	}
 	for _, rule := range rules {
+		if rule.Metric == models.AlertMetricCertDaysLeft {
+			// No certificate (plain HTTP, TCP, failed request): nothing to judge, keep the state.
+			if certExpiresAt != nil {
+				e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, CertDaysLeft(*certExpiresAt, time.Now()))
+			}
+			continue
+		}
 		e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, responseTimeMs)
 	}
+}
+
+// CertDaysLeft is whole days until expiry, rounded down; negative once expired.
+// The detail page shows the same number.
+func CertDaysLeft(expiresAt, now time.Time) int {
+	return int(math.Floor(expiresAt.Sub(now).Hours() / 24))
 }
 
 // evaluateRule evaluates a single rule against the service check result.
@@ -165,6 +180,9 @@ func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName st
 		return
 	}
 	for _, rule := range rules {
+		if rule.Metric == models.AlertMetricCertDaysLeft {
+			continue // container checks report no certificate
+		}
 		// Agent syncs report only an HTTP status; the rule compares it as is (0 = no response).
 		e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, statusCode, responseTimeMs)
 	}
@@ -209,7 +227,8 @@ func extractServiceMetricValue(metric models.AlertMetric, statusCode, responseTi
 			return 999
 		}
 		return float64(statusCode)
-	case models.AlertMetricResponseTime:
+	case models.AlertMetricResponseTime, models.AlertMetricCertDaysLeft:
+		// Certificate rules pass days left in the response-time slot (see Evaluate).
 		return float64(responseTimeMs)
 	default:
 		return 0
@@ -235,6 +254,12 @@ func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value 
 	case models.AlertMetricResponseTime:
 		return fmt.Sprintf("Response time %.0fms on %s exceeds threshold %s %.0fms",
 			value, serviceName, operatorLabel(rule.Operator), rule.Threshold)
+	case models.AlertMetricCertDaysLeft:
+		if value < 0 {
+			return fmt.Sprintf("TLS certificate for %s has expired", serviceName)
+		}
+		return fmt.Sprintf("TLS certificate for %s expires in %.0f days (threshold %s %.0f days)",
+			serviceName, value, operatorLabel(rule.Operator), rule.Threshold)
 	default:
 		return fmt.Sprintf("Endpoint alert on %s: %.0f %s %.0f",
 			serviceName, value, operatorLabel(rule.Operator), rule.Threshold)
@@ -248,8 +273,23 @@ func buildEndpointRecoveryMessage(rule models.AlertRule, serviceName string, val
 		return fmt.Sprintf("HTTP response recovered to %d on %s", int(value), serviceName)
 	case models.AlertMetricResponseTime:
 		return fmt.Sprintf("Response time recovered to %.0fms on %s", value, serviceName)
+	case models.AlertMetricCertDaysLeft:
+		return fmt.Sprintf("TLS certificate for %s renewed: %.0f days left", serviceName, value)
 	default:
 		return fmt.Sprintf("Endpoint metric recovered on %s: %.0f", serviceName, value)
+	}
+}
+
+// endpointMetricDisplay is the metric name, value and threshold every channel shows for an
+// uptime rule alert.
+func endpointMetricDisplay(n Notification) (label, value, threshold string) {
+	switch n.Metric {
+	case string(models.AlertMetricResponseTime):
+		return "Response Time", fmt.Sprintf("%.0fms", n.Value), fmt.Sprintf("%.0fms", n.Threshold)
+	case string(models.AlertMetricCertDaysLeft):
+		return "Certificate Days Left", fmt.Sprintf("%.0f days", n.Value), fmt.Sprintf("%.0f days", n.Threshold)
+	default:
+		return "HTTP Status", fmt.Sprintf("%.0f", n.Value), fmt.Sprintf("%.0f", n.Threshold)
 	}
 }
 

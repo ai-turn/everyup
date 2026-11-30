@@ -136,10 +136,23 @@ export interface AuditEvent {
   createdAt: string;
 }
 
-export type UptimeMonitorType = 'http' | 'tcp';
+export type UptimeMonitorType = 'http' | 'tcp' | 'icmp';
+/** HTTP 키워드 조건. contains = 응답에 있어야 성공, absent = 없어야 성공. */
+export type UptimeKeywordMode = 'contains' | 'absent';
+
+/** HTTP만 쓰는 요청·응답 검사 설정. 비어 있으면 GET에 키워드 검사 없음이다. */
+export interface UptimeHttpOptions {
+  method?: string;
+  /** 인증류 헤더 값은 서버가 `***`로 가린다. 그대로 돌려보내면 저장된 값이 유지된다. */
+  headers?: Record<string, string>;
+  body?: string;
+  keyword?: string;
+  keywordMode?: UptimeKeywordMode;
+  keywordCaseSensitive?: boolean;
+}
 export type UptimeMonitorStatus = 'healthy' | 'unhealthy' | 'unknown';
 
-export interface UptimeMonitor {
+export interface UptimeMonitor extends UptimeHttpOptions {
   id: string;
   name: string;
   serverId: string;
@@ -166,14 +179,13 @@ export interface UptimeMonitor {
   activeIncident?: TimelineIncident;
 }
 
-export interface UptimeMonitorInput {
+export interface UptimeMonitorInput extends UptimeHttpOptions {
   name: string;
   serverId?: string;
   type: UptimeMonitorType;
   url?: string;
   host?: string;
   port?: number;
-  method?: string;
   expectedStatus?: number;
   timeout?: number;
   interval?: number;

@@ -35,6 +35,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   SERVER_NAME_TAKEN: '같은 이름의 서버가 이미 있습니다. 서버 이름은 겹칠 수 없습니다.',
   SERVER_HAS_INFRASTRUCTURE: '이 서버에는 이미 인프라 리소스가 있습니다.',
   SSRF_BLOCKED: '보안상 허용되지 않는 주소입니다.',
+  // 업타임 모니터와 알림 채널(웹훅·이메일·ntfy)이 같은 스위치를 쓴다(netguard).
+  PRIVATE_TARGET_BLOCKED: '내부 주소입니다. 서버에 EVERYUP_ALLOW_PRIVATE_NETWORKS=true를 설정하면 쓸 수 있습니다.',
+  METADATA_TARGET_BLOCKED: '링크 로컬·클라우드 메타데이터 주소는 쓸 수 없습니다.',
   NO_COLLECTOR: 'Collector가 등록되지 않았습니다.',
   COLLECT_FAILED: '시스템 정보 수집에 실패했습니다.',
   UNKNOWN_ERROR: '알 수 없는 오류가 발생했습니다.',

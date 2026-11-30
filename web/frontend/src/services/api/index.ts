@@ -38,6 +38,8 @@ export type {
   UptimeMonitor,
   UptimeMonitorInput,
   UptimeMonitorType,
+  UptimeKeywordMode,
+  UptimeHttpOptions,
   UptimeMonitorStatus,
   UptimeMonitorMetric,
   UptimeMonitorSummary,

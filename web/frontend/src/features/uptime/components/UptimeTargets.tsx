@@ -47,8 +47,10 @@ function CheckHistory({ monitor, error }: { monitor: UptimeMonitor; error: boole
 }
 
 function CheckMethod({ monitor }: { monitor: UptimeMonitor }) {
-  return <Tooltip content={monitor.type === 'http' ? `HTTP · 기대 상태 코드 ${monitor.expectedStatus}` : 'TCP 연결 확인'} focusable>
-    <span className="type-caption text-text-muted">{monitor.type.toUpperCase()}</span>
+  const tooltip = monitor.type === 'http' ? `HTTP · 기대 상태 코드 ${monitor.expectedStatus}${monitor.keyword ? ` · 키워드 ${monitor.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}` : ''}`
+    : monitor.type === 'icmp' ? 'Ping 응답 확인' : 'TCP 연결 확인';
+  return <Tooltip content={tooltip} focusable>
+    <span className="type-caption text-text-muted">{monitor.type === 'icmp' ? 'PING' : monitor.type.toUpperCase()}</span>
   </Tooltip>;
 }
 
