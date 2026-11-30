@@ -31,7 +31,13 @@ const (
 	AlertMetricErrorRate    AlertMetric = "error_rate"      // % of API requests failing over the last Duration minutes
 	AlertMetricLatencyP95   AlertMetric = "latency_p95"     // API request p95 in ms over the last Duration minutes
 	AlertMetricLatencyP99   AlertMetric = "latency_p99"     // API request p99 in ms over the last Duration minutes
+	AlertMetricCertDaysLeft AlertMetric = "cert_days_left"  // whole days until an HTTPS monitor's certificate expires
 )
+
+// IsUptime reports whether the metric is judged per uptime check (service_id = monitor).
+func (m AlertMetric) IsUptime() bool {
+	return m == AlertMetricHTTPStatus || m == AlertMetricResponseTime || m == AlertMetricCertDaysLeft
+}
 
 // AlertOperator defines comparison operators
 type AlertOperator string

@@ -1,6 +1,6 @@
 # Uptime monitors
 
-Use uptime monitors to check responses from public URLs and TCP ports on a schedule. Web performs
+Use uptime monitors to check responses from public URLs, TCP ports, and host pings on a schedule. Web performs
 the checks, so the target does not need a Collector. Container response checks come from the
 [Docker Collector](./quickstart#docker) and appear in the server's **컨테이너** (Containers) tab; you do not need
 to add them again as uptime monitors.
@@ -13,19 +13,61 @@ On a server with nothing connected yet, the same button is on its **개요** (Ov
 | Field | Description |
 | --- | --- |
 | **이름** (Name) | Shown on screen and in alerts |
-| **체크 방식** (Check type) | **HTTP** or **TCP**. It cannot be changed later |
+| **체크 방식** (Check type) | **HTTP**, **TCP**, or **Ping (ICMP)**. It cannot be changed later |
 | **URL** | For HTTP, the full address to check (e.g. `https://api.example.com/health`) |
-| **호스트** (Host), **포트** (Port) | For TCP, the host and port to connect to (default 443) |
+| **호스트** (Host), **포트** (Port) | For TCP, the host and port to connect to (default 443). Ping takes only a host |
 | **주기 (초)** (Interval, seconds) | How often to check. Default 30, minimum 5 |
 | **기대 상태 코드** (Expected status code) | An HTTP response passes when its code matches this value. Default 200 |
 | **타임아웃 (초)** (Timeout, seconds) | A check fails if there is no response in this time. Default 5 seconds |
 
 An HTTP check passes when its response code matches the configured expected status code; a TCP check passes when the connection succeeds.
+A ping check passes when one echo request gets a reply within the timeout.
 
-::: warning Internal addresses can't be checked
-For security, `localhost`, private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), and
-link-local addresses (`169.254.0.0/16`, including cloud metadata) are rejected. Monitor internal
-services with the [Docker Collector](./quickstart#docker) instead.
+### HTTP advanced settings {#http-advanced}
+
+Expand **고급** (Advanced) on an HTTP monitor to change the fields below. While it is folded, any
+setting that differs from the default is summarized next to **고급**.
+
+| Field | Description |
+| --- | --- |
+| **응답 키워드** (Response keyword) | The response body **있어야 함** (must contain) or **없어야 함** (must not contain) this text. Only the first 64 KB is read; matching ignores case unless you tick **대소문자 구분** (Case sensitive) |
+| **메서드** (Method) | `GET` (default), `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
+| **헤더** (Headers) | One `Name: value` per line (e.g. `Authorization: Bearer …`) |
+| **본문** (Body) | Request body sent with `POST`, `PUT`, `PATCH`, or `DELETE` |
+
+A keyword mismatch records the check as failed, and the outage history shows the reason, such as
+`응답에 키워드 없음: "ok"` (keyword not found). If the status code check fails first, the keyword is not checked.
+
+Values of headers whose name contains `auth`, `token`, `secret`, `key`, `cookie`, or `password` are
+stored encrypted and shown as `***` on screen and in API responses. Leaving `***` unchanged when
+editing keeps the stored value.
+
+### Checking internal addresses {#private-addresses}
+
+By default, `localhost` and private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) are
+rejected for security. To check internal services directly, for example in a home lab or an office
+network, set `EVERYUP_ALLOW_PRIVATE_NETWORKS=true` on the Web container and restart it.
+
+```yaml
+services:
+  everyup:
+    environment:
+      EVERYUP_ALLOW_PRIVATE_NETWORKS: "true"
+```
+
+The setting applies to uptime monitors (HTTP, TCP, and ping) and to the webhook, email (SMTP), and
+ntfy addresses of [notification channels](./notifications), so an office SMTP relay or a LAN ntfy
+server works too. Link-local addresses
+(`169.254.0.0/16`, `fe80::/10`) and cloud metadata addresses (`169.254.169.254`, `fd00:ec2::254`,
+`100.100.100.200`) are always rejected. Without the setting, entering an internal address makes the
+add form explain how to enable it. Monitor internal services that the Web container cannot reach
+with the [Docker Collector](./quickstart#docker).
+
+::: tip Ping permission
+Ping uses an unprivileged ICMP socket, so it needs no root. Docker 20.10 and later allow this socket
+in containers, so it works in the shipped image without extra setup. If another runtime such as
+Kubernetes reports **Ping is not permitted**, include the container's group (GID 1000 in the
+default image) in the kernel setting `net.ipv4.ping_group_range`.
 :::
 
 ## Status and management
@@ -66,3 +108,15 @@ is not represented as an outage or a 0ms response.
 An uptime monitor that goes down sends nothing unless an [alert rule](./notifications#rules)
 matches it. A rule with the **업타임** (Uptime) category and an empty **대상** (Target)
 applies to every uptime monitor and container.
+
+## Certificate expiry alerts {#cert-expiry}
+
+HTTPS monitors record the server certificate's expiry date on every check. The monitor page shows the
+days left under **인증서 만료** (Certificate expiry), in the warning color at or below the alert
+threshold (14 days by default) and in the error color once expired.
+
+To be alerted before expiry, turn on the **인증서 만료 14일 이내** (Certificate expires within 14 days)
+rule in the alert rule list. It ships disabled and applies to every HTTPS monitor once enabled. To change
+the number of days or limit it to one monitor, edit the rule, or create one under category **업타임**
+(Uptime) with metric **인증서 남은 기간** (Certificate days left). The rule alerts once when the days left
+reach the threshold and sends a recovery when a renewed certificate moves back above it.

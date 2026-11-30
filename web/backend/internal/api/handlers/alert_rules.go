@@ -45,12 +45,12 @@ func (h *AlertRuleHandler) validateDirectTarget(serviceID *string, metric models
 	}
 	// Health-check metrics target an uptime monitor (services table), which the
 	// scheduler evaluates by service_id. Every other metric targets an observed service.
-	if metric == models.AlertMetricHTTPStatus || metric == models.AlertMetricResponseTime {
+	if metric.IsUptime() {
 		monitor, err := h.services.GetByID(*serviceID)
 		if err != nil {
 			return err
 		}
-		if monitor == nil || (monitor.Type != models.ServiceTypeHTTP && monitor.Type != models.ServiceTypeTCP) {
+		if monitor == nil || !monitor.Type.IsUptimeMonitor() {
 			return errUptimeMonitorNotFound
 		}
 		return nil

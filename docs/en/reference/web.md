@@ -107,6 +107,15 @@ value is read as days.
 - **`EVERYUP_ALERTS_LOGALERTCOOLDOWN`** · default `5`\
   Minimum minutes before the same log alert is sent again
 
+### Internal addresses
+
+- **`EVERYUP_ALLOW_PRIVATE_NETWORKS`** · default `false`\
+  When `true`, the two places where the server connects on a user's behalf accept `localhost` and
+  private network addresses: uptime monitors (HTTP, TCP, ping) and the webhook, email (SMTP), and
+  ntfy addresses of notification channels. Link-local and cloud metadata addresses are always
+  rejected. Telegram, Discord, and Slack accept only their official addresses regardless
+  ([Checking internal addresses](../guide/uptime-monitors#private-addresses))
+
 ### Web host metrics
 
 These settings cover the host Web itself runs on. Collect other servers' resources through a Docker

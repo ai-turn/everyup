@@ -153,16 +153,7 @@ func (p *TelegramProvider) buildEndpointMessage(n Notification) string {
 		severityText = "Warning"
 	}
 
-	var currentValue, thresholdValue, metricLabel string
-	if n.Metric == string(models.AlertMetricResponseTime) {
-		currentValue = fmt.Sprintf("%.0fms", n.Value)
-		thresholdValue = fmt.Sprintf("%.0fms", n.Threshold)
-		metricLabel = "Response Time"
-	} else {
-		currentValue = fmt.Sprintf("%.0f", n.Value)
-		thresholdValue = fmt.Sprintf("%.0f", n.Threshold)
-		metricLabel = "HTTP Status"
-	}
+	metricLabel, currentValue, thresholdValue := endpointMetricDisplay(n)
 
 	return fmt.Sprintf(
 		"%s *Endpoint Alert \\[%s\\]*\n\n"+

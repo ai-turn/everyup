@@ -103,6 +103,14 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 - **`EVERYUP_ALERTS_LOGALERTCOOLDOWN`** · 기본값 `5`\
   같은 로그 알림을 다시 보내기까지의 최소 간격(분)
 
+### 내부 주소
+
+- **`EVERYUP_ALLOW_PRIVATE_NETWORKS`** · 기본값 `false`\
+  `true`면 서버가 사용자 대신 연결하는 두 곳에서 `localhost`와 사설망 주소를 허용합니다:
+  업타임 모니터(HTTP·TCP·Ping)와 알림 채널의 Webhook·이메일(SMTP)·ntfy 주소. 링크 로컬과 클라우드
+  메타데이터 주소는 켜도 항상 거부합니다. Telegram·Discord·Slack은 이 설정과 관계없이 공식 주소만 받습니다
+  ([내부 주소 확인하기](../guide/uptime-monitors#private-addresses))
+
 ### Web 호스트 메트릭
 
 Web이 실행 중인 호스트 자체의 메트릭 수집 설정입니다. 다른 서버의 자원은 Docker Collector나

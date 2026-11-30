@@ -7,7 +7,7 @@ import { containerLabel, directTargetLabel, type TargetNames } from './ruleDispl
 export const ruleSchema = z.object({
     name: z.string().trim().min(1, '규칙 이름을 입력하세요'),
     ruleCategory: z.enum(['resource', 'endpoint', 'request', 'log', 'metric']),
-    metric: z.enum(['cpu', 'memory', 'disk', 'http_status', 'response_time', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99']),
+    metric: z.enum(['cpu', 'memory', 'disk', 'http_status', 'response_time', 'cert_days_left', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99']),
     metricName: z.string().optional(),
     agentId: z.string().optional(),
     serviceKey: z.string().optional(),
@@ -40,12 +40,12 @@ export const CATEGORY_METRIC: Record<RuleCategory, RuleMetric> = {
 export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, readonly RuleMetric[]> = {
     log: ['log_level', 'api_status_code'],
     request: ['error_rate', 'latency_p95', 'latency_p99'],
-    endpoint: ['http_status', 'response_time'],
+    endpoint: ['http_status', 'response_time', 'cert_days_left'],
     resource: ['cpu', 'memory', 'disk'],
 };
 
 export const METRIC_LABELS: Record<RuleMetric, string> = {
-    cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', log_level: '로그 레벨',
+    cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
     api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '에러율', latency_p95: 'p95 지연', latency_p99: 'p99 지연',
 };
 
@@ -74,6 +74,7 @@ export function categoryForSignals(signals: readonly TelemetrySignal[]): RuleCat
 export function recommendedValues(metric: RuleMetric): { operator: RuleFormValues['operator']; threshold: number; duration?: number } {
     if (metric === 'http_status') return { operator: 'gte', threshold: 400 };
     if (metric === 'response_time') return { operator: 'gt', threshold: 3000 };
+    if (metric === 'cert_days_left') return { operator: 'lte', threshold: 14 };
     if (metric === 'log_level') return { operator: 'gte', threshold: 3 };
     if (metric === 'api_status_code') return { operator: 'gte', threshold: 500 };
     // 메트릭은 공통 기본값이 없다. 임계값을 비워 두고 사용자가 정하게 한다(빈 칸이면 NaN이라 검증에 걸린다).
@@ -159,6 +160,7 @@ export function buildDefaultMessage(metric: RuleMetric, operator: RuleFormValues
     const opSym = OPERATOR_SYMBOLS[operator] ?? operator;
     if (metric === 'http_status') return `HTTP Status ${opSym} ${threshold} detected`;
     if (metric === 'response_time') return `Response Time ${opSym} ${threshold}ms detected`;
+    if (metric === 'cert_days_left') return `TLS certificate for {service_name} expires in {value} days`;
     if (metric === 'log_level') return `Log {level}: {message}`;
     if (metric === 'api_status_code') return `{method} {path} → {status} ({duration}ms)`;
     if (metric === 'otel_metric') return `{service_name} {metric} = {value} (threshold ${opSym} {threshold})`;
@@ -181,6 +183,7 @@ export function messageVariables(category: RuleCategory, metric: RuleMetric): st
 
 export function thresholdUnit(category: RuleCategory, metric: RuleMetric): string {
     if (metric === 'response_time' || metric === 'latency_p95' || metric === 'latency_p99') return 'ms';
+    if (metric === 'cert_days_left') return '일';
     if (metric === 'http_status' || metric === 'log_level' || metric === 'api_status_code' || category === 'metric') return '';
     return '%';
 }

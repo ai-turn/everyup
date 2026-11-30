@@ -135,7 +135,7 @@ export function alertTargetName(target: AlertTarget, names: TargetNames): string
 
 export const SEVERITY_ORDER: Record<string, number> = { critical: 0, warning: 1, info: 2 };
 
-const ENDPOINT_METRICS = new Set(['http_status', 'response_time']);
+const ENDPOINT_METRICS = new Set(['http_status', 'response_time', 'cert_days_left']);
 
 const OPERATOR_SYMBOLS: Record<string, string> = {
   gt: '>',
@@ -173,6 +173,7 @@ const METRIC_LABELS: Record<string, string> = {
   status_change: '상태 변경',
   http_status: 'HTTP 상태',
   response_time: '응답 시간',
+  cert_days_left: '인증서 남은 기간',
   log_level: '로그 레벨',
   api_status_code: 'API 상태',
   error_rate: '에러율',
@@ -204,7 +205,7 @@ function metricLabel(metric: string): string {
 }
 
 function thresholdValue(rule: AlertRule): string {
-  const unit = rule.metric === 'response_time' || rule.metric === 'latency_p95' || rule.metric === 'latency_p99' ? 'ms' : ENDPOINT_METRICS.has(rule.metric) || rule.metric === 'log_level' || rule.metric === 'api_status_code' ? '' : '%';
+  const unit = rule.metric === 'cert_days_left' ? '일' : rule.metric === 'response_time' || rule.metric === 'latency_p95' || rule.metric === 'latency_p99' ? 'ms' : ENDPOINT_METRICS.has(rule.metric) || rule.metric === 'log_level' || rule.metric === 'api_status_code' ? '' : '%';
   return `${rule.threshold}${unit}`;
 }
 

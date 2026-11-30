@@ -36,6 +36,6 @@ export const additionalMonitors: UptimeMonitor[] = ([
   { id: 'uptime_mock_payments', name: 'Payment endpoint', serverId: 'server_mock_payments_api', type: 'http', url: 'https://payments.example.com/health', responseTime: 320, uptime: 99.72 },
   { id: 'uptime_mock_docs', name: 'Documentation', serverId: 'server_mock_staging_host_01', type: 'http', url: 'https://docs.example.com', responseTime: 86, uptime: 100 },
   { id: 'uptime_mock_database', name: 'Orders PostgreSQL', serverId: 'server_mock_batch_host_01', type: 'tcp', url: 'orders-db.example.com', port: 5432, responseTime: 8, uptime: 99.99 },
-  { id: 'uptime_mock_status', name: 'Public status', serverId: 'server_mock_public_status', type: 'http', url: 'https://status.example.com', responseTime: 54, uptime: 100 },
-] satisfies Pick<UptimeMonitor, 'id' | 'name' | 'serverId' | 'type' | 'url' | 'port' | 'responseTime' | 'uptime'>[])
+  { id: 'uptime_mock_status', name: 'Public status', serverId: 'server_mock_public_status', type: 'http', url: 'https://status.example.com', responseTime: 54, uptime: 100, keyword: 'All systems operational', keywordMode: 'contains' },
+] satisfies Pick<UptimeMonitor, 'id' | 'name' | 'serverId' | 'type' | 'url' | 'port' | 'responseTime' | 'uptime' | 'keyword' | 'keywordMode'>[])
   .map((monitor, index) => ({ ...monitor, isActive: true, method: 'GET', expectedStatus: 200, timeout: 5000, interval: 30, status: 'healthy', lastCheckAt: ago(0.2), latencyHistory: Array.from({ length: 24 }, (_, i) => Math.round(monitor.responseTime! * (1 + Math.sin((i + index) / 4) * 0.2))), certExpiresAt: monitor.type === 'http' ? new Date(now + (45 + index * 12) * 86_400_000).toISOString() : undefined }));

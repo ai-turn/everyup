@@ -32,15 +32,15 @@ func TestServiceRuleEvaluator_TCPUsesCheckResult(t *testing.T) {
 	e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
 
 	// TCP results carry no status code; only the check outcome differs.
-	e.Evaluate(serviceID, "db", 0, 12, true)
+	e.Evaluate(serviceID, "db", 0, 12, true, nil)
 	if len(sent) != 0 {
 		t.Fatalf("healthy TCP check alerted: %+v", sent)
 	}
-	e.Evaluate(serviceID, "db", 0, 50, false)
+	e.Evaluate(serviceID, "db", 0, 50, false, nil)
 	if len(sent) != 1 || sent[0].Severity != "critical" {
 		t.Fatalf("want one critical alert for the failed connection, got %+v", sent)
 	}
-	e.Evaluate(serviceID, "db", 0, 9, true)
+	e.Evaluate(serviceID, "db", 0, 9, true, nil)
 	if len(sent) != 2 || sent[1].Severity != "info" {
 		t.Fatalf("want a recovery after the port answers again, got %+v", sent)
 	}
@@ -71,26 +71,26 @@ func newDownRuleEvaluator(t *testing.T, serviceID string, consecutive int) (*Ser
 func TestServiceRuleEvaluator_AlertsOnStateChangeAfterConsecutiveFailures(t *testing.T) {
 	e, sent := newDownRuleEvaluator(t, "web", 3)
 
-	e.Evaluate("web", "web", 503, 40, false)
-	e.Evaluate("web", "web", 503, 40, false)
+	e.Evaluate("web", "web", 503, 40, false, nil)
+	e.Evaluate("web", "web", 503, 40, false, nil)
 	if len(*sent) != 0 {
 		t.Fatalf("alerted before 3 consecutive failures: %+v", *sent)
 	}
-	e.Evaluate("web", "web", 503, 40, false)
-	e.Evaluate("web", "web", 503, 40, false)
-	e.Evaluate("web", "web", 503, 40, false)
+	e.Evaluate("web", "web", 503, 40, false, nil)
+	e.Evaluate("web", "web", 503, 40, false, nil)
+	e.Evaluate("web", "web", 503, 40, false, nil)
 	if len(*sent) != 1 || (*sent)[0].Severity != "critical" {
 		t.Fatalf("want exactly one alert while down, got %+v", *sent)
 	}
-	e.Evaluate("web", "web", 200, 30, true)
-	e.Evaluate("web", "web", 200, 30, true)
+	e.Evaluate("web", "web", 200, 30, true, nil)
+	e.Evaluate("web", "web", 200, 30, true, nil)
 	if len(*sent) != 2 || (*sent)[1].Severity != "info" {
 		t.Fatalf("want one recovery, got %+v", *sent)
 	}
 
 	// A single blip below the count neither alerts nor recovers.
-	e.Evaluate("web", "web", 503, 40, false)
-	e.Evaluate("web", "web", 200, 30, true)
+	e.Evaluate("web", "web", 503, 40, false, nil)
+	e.Evaluate("web", "web", 200, 30, true, nil)
 	if len(*sent) != 2 {
 		t.Fatalf("blip below the consecutive count sent %+v", (*sent)[2:])
 	}
@@ -101,12 +101,62 @@ func TestServiceRuleEvaluator_AlertsOnStateChangeAfterConsecutiveFailures(t *tes
 func TestServiceRuleEvaluator_FollowsCheckVerdictForUnexpectedStatus(t *testing.T) {
 	e, sent := newDownRuleEvaluator(t, "api", 1)
 
-	e.Evaluate("api", "api", 301, 20, false)
+	e.Evaluate("api", "api", 301, 20, false, nil)
 	if len(*sent) != 1 || (*sent)[0].StatusCode != 301 {
 		t.Fatalf("failed check with 301 should alert and report the real code, got %+v", *sent)
 	}
-	e.Evaluate("api", "api", 404, 20, true) // a monitor that expects 404 is up
+	e.Evaluate("api", "api", 404, 20, true, nil) // a monitor that expects 404 is up
 	if len(*sent) != 2 || (*sent)[1].Severity != "info" {
 		t.Fatalf("passing check should recover even with a 4xx code, got %+v", *sent)
+	}
+}
+
+// A global certificate rule fires once when days left drop to the threshold, ignores checks
+// that saw no certificate, and recovers after renewal.
+func TestServiceRuleEvaluator_CertDaysLeft(t *testing.T) {
+	if err := database.Connect(":memory:"); err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { database.Close() })
+	if err := database.NewAlertRuleRepository().Create(&models.AlertRule{
+		ID: "r-cert", Name: "cert", Type: models.AlertRuleTypeService,
+		Metric: models.AlertMetricCertDaysLeft, Operator: models.AlertOperatorLTE, Threshold: 14, Duration: 1,
+		Severity: models.AlertSeverityWarning, IsEnabled: true, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}); err != nil {
+		t.Fatalf("rule: %v", err)
+	}
+	var sent []Notification
+	e := NewServiceRuleEvaluator(NewManager())
+	e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
+	in := func(days float64) *time.Time {
+		t := time.Now().Add(time.Duration(days * 24 * float64(time.Hour)))
+		return &t
+	}
+
+	e.Evaluate("web", "web", 200, 30, true, in(40.5))
+	e.Evaluate("web", "web", 0, 30, false, nil)
+	if len(sent) != 0 {
+		t.Fatalf("alerted with 40 days left or without a certificate: %+v", sent)
+	}
+	e.Evaluate("web", "web", 200, 30, true, in(13.5))
+	e.Evaluate("web", "web", 200, 30, true, in(13.4))
+	if len(sent) != 1 || sent[0].Value != 13 || sent[0].Metric != "cert_days_left" {
+		t.Fatalf("want one alert at 13 days, got %+v", sent)
+	}
+	e.Evaluate("web", "web", 200, 30, true, in(89.5))
+	if len(sent) != 2 || sent[1].Severity != "info" {
+		t.Fatalf("want a recovery after renewal, got %+v", sent)
+	}
+}
+
+func TestCertDaysLeft(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		in   time.Duration
+		want int
+	}{{14*24*time.Hour + time.Minute, 14}, {14*24*time.Hour - time.Minute, 13}, {time.Hour, 0}, {-time.Hour, -1}} {
+		if got := CertDaysLeft(now.Add(c.in), now); got != c.want {
+			t.Errorf("CertDaysLeft(+%v) = %d, want %d", c.in, got, c.want)
+		}
 	}
 }

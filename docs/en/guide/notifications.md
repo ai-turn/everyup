@@ -137,9 +137,11 @@ such as n8n or Zapier, or to your own service.
 The URL and the header value are stored as secrets and masked in the list and the edit form. Any `2xx` response is
 a success. Each request must finish within 10 seconds, and a failed alert is tried up to three times in total.
 
-::: warning Internal addresses are refused
+::: warning Internal addresses are refused by default
 URLs that point at `localhost`, private networks (`10.x`, `192.168.x`, …), link-local, or cloud metadata addresses are
-refused both when saving and when sending, the same protection uptime monitors use.
+refused both when saving and when sending, the same protection uptime monitors use. To use a webhook, SMTP relay, or
+ntfy server on an internal network, set `EVERYUP_ALLOW_PRIVATE_NETWORKS=true` on Web
+([Checking internal addresses](./uptime-monitors#private-addresses)). Link-local and cloud metadata addresses stay refused.
 :::
 
 ### Payload {#webhook-payload}
@@ -194,7 +196,7 @@ carries plain text and a simple HTML version.
 | 암호화 안 함 (No encryption) | 587 | A password is not allowed. Only for relays that accept mail without authentication |
 
 The password is stored as a secret and masked. One SMTP conversation must finish within 20 seconds, and a slow mail
-server never delays alerts to other channels. SMTP relays on internal addresses are refused for the same reason as webhooks.
+server never delays alerts to other channels. Like webhooks, SMTP relays on internal addresses are accepted only with `EVERYUP_ALLOW_PRIVATE_NETWORKS=true`.
 
 ## ntfy
 
@@ -230,14 +232,16 @@ three steps:
 
 | Category | Metrics | Example |
 | --- | --- | --- |
-| **업타임** (Uptime) | HTTP STATUS, RESPONSE TIME | A container or [uptime monitor](./uptime-monitors) stops responding |
+| **업타임** (Uptime) | HTTP STATUS, RESPONSE TIME, 인증서 남은 기간 (Certificate days left) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire |
 | **API 요청** (API requests) | 에러율 (error rate), p95 지연, p99 지연 (p95/p99 latency) | A service's error rate crosses a threshold |
 | **로그** (Logs) | 로그 레벨 (log level), API 요청 (API status) | An ERROR log arrives |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold |
 | **인프라** (Infrastructure) | CPU, MEMORY, DISK | Disk usage goes above 90% |
 
-Three infrastructure rules (High CPU Usage, High Memory Usage, Disk Almost Full) exist from the
-start but are turned off. Turn them on with their toggles in the rule list if you want them.
+Three infrastructure rules (High CPU Usage, High Memory Usage, Disk Almost Full) and the uptime rule
+**인증서 만료 14일 이내** (Certificate expires within 14 days) exist from the start but are turned off.
+Turn them on with their toggles in the rule list if you want them. For the certificate rule, see
+[Certificate expiry alerts](./uptime-monitors#cert-expiry).
 
 ### API request rule evaluation
 

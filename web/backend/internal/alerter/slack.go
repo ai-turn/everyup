@@ -203,17 +203,7 @@ func (p *SlackProvider) buildEndpointPayload(n Notification) map[string]interfac
 		severityEmoji = ":large_yellow_circle:"
 	}
 
-	metricLabel := strings.ToUpper(n.Metric)
-	currentValue := fmt.Sprintf("%.0f", n.Value)
-	thresholdValue := fmt.Sprintf("%.0f", n.Threshold)
-
-	if n.Metric == string(models.AlertMetricResponseTime) {
-		currentValue = fmt.Sprintf("%.0fms", n.Value)
-		thresholdValue = fmt.Sprintf("%.0fms", n.Threshold)
-		metricLabel = "Response Time"
-	} else if n.Metric == string(models.AlertMetricHTTPStatus) {
-		metricLabel = "HTTP Status"
-	}
+	metricLabel, currentValue, thresholdValue := endpointMetricDisplay(n)
 
 	return map[string]interface{}{
 		"username": ProductName,

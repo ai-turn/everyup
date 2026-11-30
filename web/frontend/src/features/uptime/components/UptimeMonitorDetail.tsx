@@ -132,7 +132,7 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
 // 확인 대상은 제목 아래에 따로 보이므로 접힌 속성에는 넣지 않는다.
 function metaFields(monitor: UptimeMonitor) {
   return [
-    { label: 'Protocol', value: monitor.type.toUpperCase() },
+    { label: 'Protocol', value: monitor.type === 'icmp' ? 'Ping (ICMP)' : monitor.type.toUpperCase() },
     { label: 'Interval', value: `${monitor.interval}초` },
     ...(monitor.type === 'http' ? [{ label: '기대 상태 코드', value: <span className="tabular-nums">{monitor.expectedStatus}</span> }] : []),
   ];
@@ -173,6 +173,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   autoRefresh?: boolean;
 }) {
   const { monitor, metrics, summary, history, incidents, failures, loading, refreshing, errors, notFound, load } = useUptimeMonitorDetail(monitorId);
+  // 이 모니터에 걸리는 켜진 인증서 규칙(전체 대상 포함). 남은 날이 그 기준 이하면 주의 색이다.
+  const certRules = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'cert_days_left', undefined, true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   // 버킷 차트는 자기 데이터를 따로 불러오므로 새로고침 신호만 받는다.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -318,6 +320,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           stats={uptimeKpis({
             uptime24h: monitor.uptime, uptime30d: summary && summary.totalChecks > 0 ? summary.uptime : undefined,
             certExpiresAt: monitor.certExpiresAt,
+            certWarnDays: certRules.length > 0 ? Math.max(...certRules.map(rule => rule.threshold)) : undefined,
           })}
           historyUptime={history && history.days.length > 0 ? history.percentage : undefined}
           days={(history?.days ?? []).map((day) => ({ date: day.date, uptime: day.uptime }))}

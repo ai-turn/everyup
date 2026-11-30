@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, Input, OptionText, Select, IconButton } from '../../../components/common';
+import { Button, Input, OptionText, Select, IconButton, Textarea } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
-import { api, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorType } from '../../../services/api';
-import { getErrorMessage } from '../../../utils/errors';
+import { api, type UptimeKeywordMode, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorType } from '../../../services/api';
+import { ApiError, getErrorMessage } from '../../../utils/errors';
 import { Field } from '../../alerts/components/FormLayout';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, connectAction } from '../../connections/connectCopy';
-import { Plus, X } from 'lucide-react';
+import { ChevronDown, Plus, X } from 'lucide-react';
 
 type MonitorDraft = {
   name: string;
@@ -20,11 +20,52 @@ type MonitorDraft = {
   interval: string;
   /** 초. API는 ms라 저장할 때 바꾼다 — 주기와 같은 단위로 보여 주려고. */
   timeout: string;
+  // 아래는 HTTP의 "고급" 영역이다.
+  method: string;
+  /** 한 줄에 `이름: 값` 하나. */
+  headers: string;
+  body: string;
+  keyword: string;
+  keywordMode: UptimeKeywordMode;
+  keywordCaseSensitive: boolean;
 };
 
 const EMPTY_DRAFT: MonitorDraft = {
   name: '', type: 'http', target: '', port: '443', expectedStatus: '200', interval: '30', timeout: '5',
+  method: 'GET', headers: '', body: '', keyword: '', keywordMode: 'contains', keywordCaseSensitive: false,
 };
+
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/** 서버가 인증류 헤더 값을 가리는 표시. 그대로 저장하면 원래 값이 유지된다. */
+const MASKED = '***';
+
+/** 서버가 주소를 거부한 오류. 문구(내부 주소는 켜는 방법까지)는 공용 오류 매핑에 있고, 여기서는 주소 칸 아래에 둔다. */
+const TARGET_ERROR_CODES = new Set(['PRIVATE_TARGET_BLOCKED', 'METADATA_TARGET_BLOCKED']);
+
+const formatHeaders = (headers?: Record<string, string>) => Object.entries(headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n');
+
+/** `이름: 값` 줄을 헤더로. 형식이 틀린 줄이 있으면 null. */
+function parseHeaders(text: string): Record<string, string> | null {
+  const headers: Record<string, string> = {};
+  for (const line of text.split('\n').map(row => row.trim()).filter(Boolean)) {
+    const colon = line.indexOf(':');
+    const name = line.slice(0, colon).trim();
+    if (colon < 1 || !/^[!#$%&'*+.^_`|~\w-]+$/.test(name)) return null;
+    headers[name] = line.slice(colon + 1).trim();
+  }
+  return headers;
+}
+
+/** 접힌 "고급" 옆에 기본값과 다른 설정만 보여 준다. */
+function advancedSummary(draft: MonitorDraft): string {
+  const headerCount = Object.keys(parseHeaders(draft.headers) ?? {}).length;
+  return [
+    draft.keyword.trim() && `키워드 ${draft.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}`,
+    draft.method !== 'GET' && draft.method,
+    headerCount > 0 && `헤더 ${headerCount}개`,
+  ].filter(Boolean).join(' · ');
+}
 
 type DraftErrors = Partial<Record<keyof MonitorDraft, string>>;
 
@@ -37,16 +78,17 @@ function validate(draft: MonitorDraft): DraftErrors {
   if (draft.type === 'http') {
     if (!/^https?:\/\/\S+$/i.test(draft.target.trim())) errors.target = 'http:// 또는 https://로 시작하는 주소를 입력하세요';
     if (!isInteger(draft.expectedStatus, 100, 599)) errors.expectedStatus = '100~599 사이의 상태 코드를 입력하세요';
+    if (!parseHeaders(draft.headers)) errors.headers = '한 줄에 하나씩 "이름: 값" 형식으로 입력하세요';
   } else {
     if (!draft.target.trim()) errors.target = '호스트를 입력하세요';
-    if (!isInteger(draft.port, 1, 65535)) errors.port = '1~65535 사이의 포트를 입력하세요';
+    if (draft.type === 'tcp' && !isInteger(draft.port, 1, 65535)) errors.port = '1~65535 사이의 포트를 입력하세요';
   }
   if (!isInteger(draft.interval, 5)) errors.interval = '5초 이상의 정수를 입력하세요';
   if (!(Number(draft.timeout) >= 0.1)) errors.timeout = '0.1초 이상으로 입력하세요';
   return errors;
 }
 
-const FIELD_ORDER: (keyof MonitorDraft)[] = ['name', 'target', 'port', 'expectedStatus', 'interval', 'timeout'];
+const FIELD_ORDER: (keyof MonitorDraft)[] = ['name', 'target', 'port', 'expectedStatus', 'interval', 'timeout', 'headers'];
 
 export function UptimeMonitorDialog({
   monitor,
@@ -67,7 +109,14 @@ export function UptimeMonitorDialog({
     expectedStatus: String(monitor.expectedStatus || 200),
     interval: String(monitor.interval),
     timeout: String(monitor.timeout / 1000),
+    method: monitor.method || 'GET',
+    headers: formatHeaders(monitor.headers),
+    body: monitor.body ?? '',
+    keyword: monitor.keyword ?? '',
+    keywordMode: monitor.keywordMode ?? 'contains',
+    keywordCaseSensitive: monitor.keywordCaseSensitive ?? false,
   } : EMPTY_DRAFT);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<DraftErrors>({});
   const id = useId();
@@ -97,24 +146,42 @@ export function UptimeMonitorDialog({
     setErrors(found);
     const first = FIELD_ORDER.find((key) => found[key]);
     if (first) {
-      document.getElementById(fieldId(first))?.focus();
+      // 닫힌 접힘 영역 안의 칸은 포커스할 수 없어 먼저 연다.
+      if (first === 'headers') setAdvancedOpen(true);
+      requestAnimationFrame(() => document.getElementById(fieldId(first))?.focus());
       return;
     }
     setSaving(true);
     try {
+      const keyword = draft.keyword.trim();
       await onSave({
         name: draft.name.trim(),
         type: draft.type,
-        ...(draft.type === 'http'
-          ? { url: draft.target.trim(), expectedStatus: Number(draft.expectedStatus) }
-          : { host: draft.target.trim(), port: Number(draft.port) }),
+        ...(draft.type === 'http' ? {
+          url: draft.target.trim(),
+          expectedStatus: Number(draft.expectedStatus),
+          method: draft.method,
+          headers: parseHeaders(draft.headers) ?? {},
+          body: BODY_METHODS.has(draft.method) ? draft.body : '',
+          keyword,
+          keywordMode: draft.keywordMode,
+          keywordCaseSensitive: Boolean(keyword) && draft.keywordCaseSensitive,
+        } : draft.type === 'tcp'
+          ? { host: draft.target.trim(), port: Number(draft.port) }
+          : { host: draft.target.trim() }),
         interval: Number(draft.interval),
         timeout: Math.round(Number(draft.timeout) * 1000),
         ...(!monitor && alertOnDown ? { alertOnDown: true } : {}),
       });
       onClose();
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      if (error instanceof ApiError && TARGET_ERROR_CODES.has(error.code)) {
+        setErrors({ target: getErrorMessage(error) });
+        // 저장 중에는 fieldset이 꺼져 있다. 다시 켜진 뒤에 포커스한다.
+        requestAnimationFrame(() => document.getElementById(fieldId('target'))?.focus());
+      } else {
+        toast.error(getErrorMessage(error));
+      }
     } finally {
       setSaving(false);
     }
@@ -136,7 +203,7 @@ export function UptimeMonitorDialog({
             <h2 id="uptime-monitor-dialog-title" className="type-card-title text-text">
               {monitor ? '업타임 모니터 수정' : connectAction('uptime')}
             </h2>
-            <p className="mt-intra type-body text-text-muted">HTTP 또는 TCP 상태를 직접 확인합니다.</p>
+            <p className="mt-intra type-body text-text-muted">HTTP·TCP·Ping으로 상태를 직접 확인합니다.</p>
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
@@ -149,16 +216,18 @@ export function UptimeMonitorDialog({
             <Select id={fieldId('type')} aria-label="체크 방식" value={draft.type} onChange={(event) => update('type', event.target.value as UptimeMonitorType)} disabled={Boolean(monitor)}>
               <option value="http">HTTP</option>
               <option value="tcp">TCP</option>
+              <option value="icmp">Ping (ICMP)</option>
             </Select>
           </Field>
           <Field label={draft.type === 'http' ? 'URL' : '호스트'} htmlFor={fieldId('target')} required error={errors.target}>
             <Input id={fieldId('target')} mono type={draft.type === 'http' ? 'url' : 'text'} invalid={Boolean(errors.target)} value={draft.target} onChange={(event) => update('target', event.target.value)} placeholder={draft.type === 'http' ? 'https://api.example.com/health' : 'db.example.com'} />
           </Field>
-          {draft.type === 'tcp' ? (
+          {draft.type === 'tcp' && (
             <Field label="포트" htmlFor={fieldId('port')} required error={errors.port}>
               <Input id={fieldId('port')} type="number" inputMode="numeric" invalid={Boolean(errors.port)} value={draft.port} onChange={(event) => update('port', event.target.value)} />
             </Field>
-          ) : (
+          )}
+          {draft.type === 'http' && (
             <Field label="기대 상태 코드" htmlFor={fieldId('expectedStatus')} required error={errors.expectedStatus} hint="응답 코드가 이 값과 다르면 실패로 기록합니다.">
               <Input id={fieldId('expectedStatus')} type="number" inputMode="numeric" invalid={Boolean(errors.expectedStatus)} value={draft.expectedStatus} onChange={(event) => update('expectedStatus', event.target.value)} />
             </Field>
@@ -172,6 +241,9 @@ export function UptimeMonitorDialog({
               <Input id={fieldId('timeout')} type="number" inputMode="decimal" step="any" invalid={Boolean(errors.timeout)} value={draft.timeout} onChange={(event) => update('timeout', event.target.value)} />
             </Field>
           </div>
+          {draft.type === 'http' && (
+            <HttpAdvanced draft={draft} errors={errors} fieldId={fieldId} update={update} open={advancedOpen} onOpenChange={setAdvancedOpen} />
+          )}
           {!monitor && (
             <label className="flex items-start gap-3">
               <input type="checkbox" checked={alertOnDown} onChange={(event) => setAlertOnDown(event.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
@@ -188,5 +260,57 @@ export function UptimeMonitorDialog({
         </div>
       </form>
     </dialog>
+  );
+}
+
+/** HTTP 요청·응답 검사. 대부분 기본값으로 충분하므로 접어 두고, 바꾼 설정만 요약해 보여 준다. */
+function HttpAdvanced({ draft, errors, fieldId, update, open, onOpenChange }: {
+  draft: MonitorDraft;
+  errors: DraftErrors;
+  fieldId: (key: keyof MonitorDraft) => string;
+  update: <K extends keyof MonitorDraft>(key: K, value: MonitorDraft[K]) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const summary = advancedSummary(draft);
+  return (
+    <details open={open} onToggle={(event) => onOpenChange(event.currentTarget.open)} className="group">
+      <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 type-control text-text transition-colors hover:bg-surface-hover sm:min-h-9">
+        고급
+        {summary && <span className="min-w-0 truncate type-caption text-text-muted">{summary}</span>}
+        <ChevronDown className="ml-auto shrink-0 text-text-faint transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-heading pt-2">
+        <Field label="응답 키워드" htmlFor={fieldId('keyword')} hint="응답 앞 64KB에서 찾고, 조건에 맞지 않으면 실패로 기록합니다.">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+            <Select aria-label="키워드 조건" value={draft.keywordMode} onChange={(event) => update('keywordMode', event.target.value as UptimeKeywordMode)}>
+              <option value="contains">있어야 함</option>
+              <option value="absent">없어야 함</option>
+            </Select>
+            <Input id={fieldId('keyword')} value={draft.keyword} onChange={(event) => update('keyword', event.target.value)} placeholder="예: ok" />
+          </div>
+        </Field>
+        {draft.keyword.trim() && (
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={draft.keywordCaseSensitive} onChange={(event) => update('keywordCaseSensitive', event.target.checked)} className="h-4 w-4 shrink-0 cursor-pointer accent-accent" />
+            <span className="type-body text-text-secondary">대소문자 구분</span>
+          </label>
+        )}
+        <Field label="메서드" htmlFor={fieldId('method')}>
+          <Select id={fieldId('method')} value={draft.method} onChange={(event) => update('method', event.target.value)}>
+            {METHODS.map(method => <option key={method} value={method}>{method}</option>)}
+          </Select>
+        </Field>
+        <Field label="헤더" htmlFor={fieldId('headers')} error={errors.headers}
+          hint={draft.headers.includes(MASKED) ? `${MASKED}로 가린 값은 그대로 두면 저장된 값을 유지합니다.` : null}>
+          <Textarea id={fieldId('headers')} mono rows={3} className="resize-y" invalid={Boolean(errors.headers)} value={draft.headers} onChange={(event) => update('headers', event.target.value)} placeholder="Authorization: Bearer …" />
+        </Field>
+        {BODY_METHODS.has(draft.method) && (
+          <Field label="본문" htmlFor={fieldId('body')}>
+            <Textarea id={fieldId('body')} mono rows={3} className="resize-y" value={draft.body} onChange={(event) => update('body', event.target.value)} placeholder={'{"ping": true}'} />
+          </Field>
+        )}
+      </div>
+    </details>
   );
 }

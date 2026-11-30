@@ -550,8 +550,8 @@ func (r *AlertRuleRepository) Delete(id string) error {
 // monitor. alert_rules.service_id has no foreign key, so deleting a monitor would
 // otherwise leave rules pointing at nothing.
 func (r *AlertRuleRepository) DeleteUptimeRulesForMonitor(monitorID string) error {
-	_, err := DB.Exec(`DELETE FROM alert_rules WHERE service_id = ? AND metric IN (?, ?)`,
-		monitorID, models.AlertMetricHTTPStatus, models.AlertMetricResponseTime)
+	_, err := DB.Exec(`DELETE FROM alert_rules WHERE service_id = ? AND metric IN (?, ?, ?)`,
+		monitorID, models.AlertMetricHTTPStatus, models.AlertMetricResponseTime, models.AlertMetricCertDaysLeft)
 	return err
 }
 

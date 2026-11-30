@@ -89,7 +89,7 @@ func TestIndependentMonitorRejectsPrivateTarget(t *testing.T) {
 		"host": "127.0.0.1",
 		"port": 8080,
 	}, authHeader(token)...)
-	if result.Success || result.Error == nil || result.Error.Code != "VALIDATION_ERROR" {
+	if result.Success || result.Error == nil || result.Error.Code != "PRIVATE_TARGET_BLOCKED" {
 		t.Fatalf("private target must be rejected, got %+v", result)
 	}
 }

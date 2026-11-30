@@ -861,6 +861,14 @@ const dockerAgentOfServer = (serverId: string) => mockAgents.find(agent => serve
 // 서버당 호스트 지표 출처는 하나다(백엔드와 같다, ADR 0012).
 const collectsHostMetrics = (agent: ConnectedAgent) => !agent.profile?.capabilities.length || agent.profile.capabilities.includes('infrastructure');
 const activeOtelOn = (serverId: string) => mockInfrastructureResources.filter(row => row.serverId === serverId && row.isActive);
+// 서버의 업타임 주소 정책(checker/ssrf.go)을 데모에서도 보여 준다. 데모 서버는 내부 주소를 허용하지 않는다.
+function guardMockUptimeTarget(input: Partial<UptimeMonitorInput>) {
+  let host = String(input.host ?? '');
+  try { if (input.url) host = new URL(input.url).hostname; } catch { /* 형식 오류는 폼이 먼저 잡는다 */ }
+  if (/^(169\.254\.|\[?fe80:|\[?fd00:ec2::254)/i.test(host)) throw new ApiError(`${host} is a link-local or cloud metadata address and is always blocked`, 'METADATA_TARGET_BLOCKED', 400);
+  if (/^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)/i.test(host)) throw new ApiError(`${host} is a private address (set EVERYUP_ALLOW_PRIVATE_NETWORKS=true to allow)`, 'PRIVATE_TARGET_BLOCKED', 400);
+}
+
 const infrastructureSourceRequired = (): never => { throw new ApiError('choose the infrastructure source: docker or otel', 'INFRASTRUCTURE_SOURCE_REQUIRED', 409); };
 const withoutHostMetrics = (agent: ConnectedAgent): AgentProfile => ({ kind: 'custom', capabilities: (agent.profile?.capabilities.length ? agent.profile.capabilities : ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] as AgentCollectionCapability[]).filter(item => item !== 'infrastructure') });
 // `아님`으로 답한 같은 호스트 쌍(ADR 0012).
@@ -1528,16 +1536,19 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const uptimeMatch = endpoint.match(/^\/services\/([^/]+)$/);
     if (method === 'POST' && endpoint === '/services') {
       const parsed = JSON.parse(typeof body === 'string' ? body : '{}') as Partial<UptimeMonitorInput>;
+      guardMockUptimeTarget(parsed);
       const name = String(parsed.name ?? '새 업타임');
       const monitor: UptimeMonitor = {
         id: mockId('uptime_mock'),
         name,
         serverId: resolveTargetServer(parsed.serverId, name, false),
-        type: parsed.type === 'tcp' ? 'tcp' : 'http',
+        type: parsed.type === 'tcp' || parsed.type === 'icmp' ? parsed.type : 'http',
         isActive: parsed.isActive ?? true,
         url: String(parsed.url ?? parsed.host ?? ''),
         port: parsed.port,
         method: String(parsed.method ?? 'GET'),
+        headers: parsed.headers, body: parsed.body,
+        keyword: parsed.keyword, keywordMode: parsed.keyword ? parsed.keywordMode ?? 'contains' : undefined, keywordCaseSensitive: parsed.keywordCaseSensitive,
         expectedStatus: Number(parsed.expectedStatus ?? 200),
         timeout: Number(parsed.timeout ?? 5000),
         interval: Number(parsed.interval ?? 30),
@@ -1555,6 +1566,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       const monitor = mockUptimeMonitors.find(({ id }) => id === uptimeMatch[1]);
       const parsed = JSON.parse(typeof body === 'string' ? body : '{}') as Partial<UptimeMonitorInput>;
       if (!monitor) return null as T;
+      guardMockUptimeTarget(parsed);
       if (parsed.serverId) updateTargetServer(monitor, parsed, false);
       Object.assign(monitor, { ...parsed, serverId: monitor.serverId });
       return snapshot(monitor) as T;

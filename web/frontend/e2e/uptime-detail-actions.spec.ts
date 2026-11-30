@@ -111,6 +111,7 @@ test('pause and edit are built from the monitor as it is now, not as the panel l
   // 사용자가 입력한 값(이름, 주기, 대화 상자의 타임아웃)이 다시 읽은 값 위에 덮인다. 서버는 다시 읽은 값이다.
   expect(puts()[0].body).toEqual({
     name: 'Renamed', serverId: 'server-2', type: 'http', url: 'https://api.example.com/health', method: 'GET', expectedStatus: 200, timeout: 5000, interval: 60, isActive: true,
+    headers: {}, body: '', keyword: '', keywordMode: 'contains', keywordCaseSensitive: false,
   });
 
   state.monitors = state.monitors.map((item) => item.id === 'http-monitor' ? monitor('http-monitor') : item);

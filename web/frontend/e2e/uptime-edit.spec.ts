@@ -44,7 +44,10 @@ for (const type of ['http', 'tcp'] as const) {
       expect(writes).toHaveLength(2);
       expect(writes[1].body).toEqual({
         name: 'Renamed', serverId: 'server-1', type, interval: 45, timeout: 3200, method: 'HEAD', expectedStatus: 204, isActive: false,
-        ...(type === 'http' ? { url: 'https://custom.example.com' } : { host: 'custom.example.com', port: 6443 }),
+        // HTTP는 고급 설정 전체를 보낸다. PUT은 설정을 통째로 바꾸므로 빈 값이 곧 "없음"이다.
+        ...(type === 'http'
+          ? { url: 'https://custom.example.com', headers: {}, body: '', keyword: '', keywordMode: 'contains', keywordCaseSensitive: false }
+          : { host: 'custom.example.com', port: 6443 }),
       });
     } finally { gate.resolve(); }
   });

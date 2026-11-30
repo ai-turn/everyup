@@ -79,9 +79,12 @@ function ServiceTargetSelect({ form, values, revalidate, names }: StepProps & { 
     const { ruleCategory: category, metric, agentId, serviceKey, serviceId } = values;
     const signal = directSignalFor(category, metric);
     const isEndpoint = category === 'endpoint';
+    // 인증서는 HTTP 모니터만 확인한다. 컨테이너·TCP·Ping에는 인증서가 없다.
+    const certOnly = metric === 'cert_days_left';
     // Docker 호스트도 서버라(ADR 0012) 컨테이너 앞의 이름도 서버 이름이다.
-    const docker = names.agentServices.map(svc => ({ value: `${svc.agentId}:::${svc.key}`, label: containerLabel(svc, names.agents, names.servers) })).sort(byLabel);
-    const direct = [...(signal ? names.directServices.filter(service => service.signals.includes(signal)) : []), ...(isEndpoint ? names.uptimeMonitors : [])]
+    const docker = certOnly ? [] : names.agentServices.map(svc => ({ value: `${svc.agentId}:::${svc.key}`, label: containerLabel(svc, names.agents, names.servers) })).sort(byLabel);
+    const monitors = isEndpoint ? names.uptimeMonitors.filter(monitor => !certOnly || monitor.type === 'http') : [];
+    const direct = [...(signal ? names.directServices.filter(service => service.signals.includes(signal)) : []), ...monitors]
         .map(target => ({ value: `direct:::${target.id}`, label: directTargetLabel(target, names.servers) })).sort(byLabel);
 
     const select = (val: string) => {

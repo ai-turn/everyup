@@ -1157,7 +1157,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 **쉴 때 경계는 3:1(WCAG 1.4.11)이 안 된다 — 의도한 예외다.** `border-strong`은 `surface` 위 라이트 1.48:1, 다크 1.49:1, Tokyo Night 1.83:1이다. 입력은 라벨·placeholder·자리(폼 열, 툴바)로도 입력임을 알리고, 진한 경계가 화면마다 반복되면 표·카드의 헤어라인보다 무거워진다(GitHub·Vercel도 같은 선택이다). 소유자가 이 비용을 받아들였다(2026-11-30). 대신 지키는 선: hover 경계 `control-border`와 포커스 경계 `focus`는 `bg`·`surface` 위 3:1이고, 이는 `check-theme-contrast.mjs`가 잰다. 2026-11-15에 같은 방향을 시도했다가 hallmark gate 39a/40(쉴 때 대비·후광 대비)에 걸려 되돌린 적이 있다. 이번에는 포커스가 후광만이 아니라 3:1 이상의 `focus` 경계로도 바뀌므로 포커스 표시는 경계가 맡고, 후광은 덧붙는 신호다. hallmark·impeccable 점검이 쉴 때 경계를 지적하면 이 절을 근거로 넘긴다.
 
-셸은 `Input.tsx`가 `FIELD_SHELL`(`field` + 폭·모서리·안쪽 여백·글자)·`FIELD_HEIGHT`로 export한다 — `Select`와 텍스트영역이 같은 상수를 쓴다. **높이는 `h-11 sm:h-10`(터치 44 / 그 외 40)으로 고정**한다(Button과 같은 이유, `px/py` 조합 금지). `Select`는 보이는 trigger + portal listbox를 렌더하고, 네이티브 `<select>`는 폼 값과 기존 `onChange` 계약을 유지하는 숨김 요소다. 따라서 브라우저의 기본 option 메뉴가 노출되지 않는다. 높이가 자유로워야 하는 텍스트영역만 `FIELD_SHELL`에 자기 `py`를 덧붙인다.
+셸은 `Input.tsx`가 `FIELD_SHELL`(`field` + 폭·모서리·안쪽 여백·글자)·`FIELD_HEIGHT`로 export한다 — `Select`와 텍스트영역이 같은 상수를 쓴다. **높이는 `h-11 sm:h-10`(터치 44 / 그 외 40)으로 고정**한다(Button과 같은 이유, `px/py` 조합 금지). `Select`는 보이는 trigger + portal listbox를 렌더하고, 네이티브 `<select>`는 폼 값과 기존 `onChange` 계약을 유지하는 숨김 요소다. 따라서 브라우저의 기본 option 메뉴가 노출되지 않는다. 목록은 트리거 아래에 열되, 아래 공간이 256px보다 좁고 위가 더 넓으면 위로 열고 높이를 남은 공간에 맞춘다(2026-11-30, 모달 아래쪽의 선택 상자 목록이 화면 밖으로 나갔다). 높이가 자유로워야 하는 텍스트영역만 `FIELD_SHELL`에 자기 `py`를 덧붙인다.
 
 **상태 표현**
 - `invalid` — 검증 실패. `aria-invalid`를 세우면 `field`가 `crit` 경계로 바꾼다(`Select`도 `aria-invalid`를 받으면 같다). 메시지는 필드 아래 `type-body text-crit-text` — 경고문이므로 14px(§2.2)이고, `red-500`은 흰 배경 3.8:1로 AA 미달이다
@@ -1188,6 +1188,8 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 **포커스 링** — 버튼·링크·탭 등은 `index.css`의 전역 `:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }`가 처리한다. 텍스트 필드만 예외로, `field`가 외곽선을 투명하게 두고 `focus` 경계 + `ring` 후광으로 대신한다(위 필드 모양). 투명 외곽선은 강제 색상 모드에서 시스템 색으로 그려져 그림자가 지워지는 고대비 모드에서도 포커스가 보인다. 그 밖의 자리에서 `focus:outline-none` + 개별 `focus:ring-*`으로 덮어쓰지 않는다.
 
 > 대비를 스크립트로 잴 때 주의: Tailwind v4의 `transition-colors`는 **`outline-color`를 포함**한다. `.focus()` 직후 `getComputedStyle`을 읽으면 트랜지션 첫 프레임(`currentColor`)이 잡혀 링이 검게 보인다. `transitionProperty='none'`으로 끄고 재야 실제 값이 나온다.
+
+**폼의 접힘 영역(`고급`)** (2026-11-30, 업타임 모니터 폼) — 대부분 기본값으로 충분한 칸은 `<details className="group">`에 접어 둔다. `summary`는 `-mx-3 flex min-h-11 sm:min-h-9 … rounded-md px-3 type-control hover:bg-surface-hover`에 오른쪽 `ChevronDown`(`group-open:rotate-180`)이고(`AddServiceModal`의 설치 명령과 같은 모양), 라벨 바로 옆에 **기본값과 다른 설정만** `type-caption text-text-muted`로 요약한다(`키워드 있어야 함 · POST · 헤더 2개`). 접힌 채로도 무엇이 바뀌었는지 보이므로 열지 않고 확인할 수 있다. 검증 오류가 접힌 칸에 있으면 영역을 열고 그 칸에 포커스한다. 카드로 감싸지 않는다.
 
 **목록 툴바 필터도 `Select`를 사용한다.** `ListToolbar`의 검색창·버튼과 같은 40px 높이로 맞추며, 시각 라벨이 없으면 `aria-label`을 지정한다. 필터 폭은 `wrapperClassName`으로 바깥 래퍼에 지정한다. 조회 제어의 위치와 폭은 §4.1을 따른다.
 

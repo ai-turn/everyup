@@ -20,6 +20,7 @@ type Scheduler struct {
 	entries      map[string]cron.EntryID
 	httpChecker  *HTTPChecker
 	tcpChecker   *TCPChecker
+	icmpChecker  *ICMPChecker
 	serviceRepo  *database.ServiceRepository
 	metricRepo   *database.MetricRepository
 	incidentRepo *database.IncidentRepository
@@ -43,6 +44,7 @@ func NewScheduler() *Scheduler {
 		entries:       make(map[string]cron.EntryID),
 		httpChecker:   NewHTTPChecker(),
 		tcpChecker:    NewTCPChecker(),
+		icmpChecker:   NewICMPChecker(),
 		serviceRepo:   database.NewServiceRepository(),
 		metricRepo:    database.NewMetricRepository(),
 		incidentRepo:  database.NewIncidentRepository(),

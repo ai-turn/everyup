@@ -138,7 +138,7 @@ func (h *NotificationHandler) Create(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
-				"code":    "VALIDATION_ERROR",
+				"code":    validationErrorCode(err),
 				"message": err.Error(),
 			},
 		})
@@ -246,7 +246,7 @@ func (h *NotificationHandler) TestConfig(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
-				"code":    "VALIDATION_ERROR",
+				"code":    validationErrorCode(err),
 				"message": err.Error(),
 			},
 		})
@@ -297,7 +297,7 @@ func (h *NotificationHandler) Update(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
-				"code":    "VALIDATION_ERROR",
+				"code":    validationErrorCode(err),
 				"message": err.Error(),
 			},
 		})

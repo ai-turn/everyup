@@ -20,6 +20,7 @@ import (
 	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/netguard"
 	"github.com/gofiber/fiber/v2"
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
@@ -45,6 +46,10 @@ func main() {
 	}
 
 	log.Printf("Starting EveryUp API Server...")
+	netguard.AllowPrivate = cfg.AllowPrivateNetworks
+	if cfg.AllowPrivateNetworks {
+		log.Printf("Uptime checks and notification channels may reach private and loopback addresses (%s); link-local and cloud metadata stay blocked", netguard.AllowPrivateEnv)
+	}
 	log.Printf("Mode: %s", cfg.Server.Mode)
 
 	// Connect to database

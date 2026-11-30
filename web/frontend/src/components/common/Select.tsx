@@ -51,6 +51,10 @@ const TRIGGER_SIZE = {
 } as const;
 
 /** App-styled listbox that preserves native option and change-event semantics. */
+/** 목록 최대 높이(px, max-h-64)와 트리거와의 간격. */
+const MENU_MAX_HEIGHT = 256;
+const MENU_GAP = 4;
+
 export function Select({
   children,
   className = '',
@@ -76,7 +80,7 @@ export function Select({
   const [localValue, setLocalValue] = useState(() => String(defaultValue ?? options[0]?.value ?? ''));
   const [open, setOpen] = useState(false);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-  const [position, setPosition] = useState({ top: 0, left: 0, width: 0 });
+  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>({ top: 0, left: 0, width: 0, maxHeight: MENU_MAX_HEIGHT });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const nativeRef = useRef<HTMLSelectElement>(null);
@@ -88,7 +92,14 @@ export function Select({
     if (!open) return;
     const updatePosition = () => {
       const rect = buttonRef.current?.getBoundingClientRect();
-      if (rect) setPosition({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+      if (!rect) return;
+      // 아래 공간이 모자라고 위가 더 넓으면 위로 연다. 모달 아래쪽의 선택 상자는 목록이 화면 밖으로 나갔다.
+      const below = window.innerHeight - rect.bottom - MENU_GAP * 2;
+      const above = rect.top - MENU_GAP * 2;
+      const up = below < MENU_MAX_HEIGHT && above > below;
+      setPosition(up
+        ? { bottom: window.innerHeight - rect.top + MENU_GAP, left: rect.left, width: rect.width, maxHeight: Math.min(MENU_MAX_HEIGHT, above) }
+        : { top: rect.bottom + MENU_GAP, left: rect.left, width: rect.width, maxHeight: Math.min(MENU_MAX_HEIGHT, below) });
     };
     const closeOnOutside = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -169,7 +180,7 @@ export function Select({
         {open ? <ChevronUp className="text-text-muted" /> : <ChevronDown className="text-text-muted" />}
       </button></Tooltip>
       {open && createPortal(
-        <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={{ top: position.top, left: position.left, width: position.width }} className="fixed z-[60] max-h-64 overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
+        <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={position} className="fixed z-[60] overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
           {sectionsOf(options).map((section) => {
             const items = section.options.map((option) => {
               const isSelected = option.value === selectedValue;
