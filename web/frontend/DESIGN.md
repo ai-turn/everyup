@@ -696,7 +696,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 - **색은 `currentColor`다** — 글자색 토큰(`text-text`·`text-text-muted`·`text-text-faint`·`text-*-text`)만 쓴다. 채움 토큰(`text-crit`·`text-attn`)을 아이콘에 쓰지 않는다(대비 4.5:1은 `*-text`가 맞춘다, §1.4).
 - **뜻이 같으면 아이콘도 같다** — 삭제 `Trash2`, 수정 `Pencil`, 닫기 `X`, 추가 `Plus`(제출 버튼에는 생성에만 붙인다), 알림 `Bell`, 채널 없음 `BellOff`, 오류 `CircleAlert`(동그라미 !), 경고 `TriangleAlert`(세모 !), 불러오지 못함 `RefreshCwOff`(동기화 화살표에 사선), 진행 중 `LoaderCircle`(회전), 서버 `Server`, 컨테이너 `Container`, 앱 `AppWindow`, 업타임 `Activity`, 로그 `ScrollText`, API 요청 `Globe`, 메트릭 `ChartLine`, 인프라 `Cpu`, 트레이스 `ChartGantt`.
 - **장식 아이콘은 두지 않는다** — 제목·숫자 옆에서 글자가 이미 말하는 것을 반복하는 아이콘(개요 요약 띠의 칸 제목, 패널·절 제목, 모바일 알림 탭)은 뺐다. 내비게이션과 조작, 상태를 말하는 아이콘만 남긴다. 아이콘만 있는 버튼은 `IconButton`의 `label`(접근 이름 + 툴팁)이 필수다(§8).
-- **브랜드 로고는 직접 그린다** — Lucide에는 브랜드 로고가 없어 Telegram·Discord·Slack은 [`ChannelIcons.tsx`](src/components/icons/ChannelIcons.tsx)의 채움 글리프다. 크기 단계는 Lucide와 같고(기본 16px), 24px 채널 아바타 안에서만 13px다(16px이면 겹친 아바타끼리 닿는다). 알림 미리보기(`ChannelPreview`)는 각 앱의 화면을 흉내 내는 자리라 그 앱의 크기를 따른다.
+- **브랜드 로고는 직접 그린다** — Lucide에는 브랜드 로고가 없어 Telegram·Discord·Slack은 [`ChannelIcons.tsx`](src/components/icons/ChannelIcons.tsx)의 채움 글리프다. 브랜드가 아닌 채널은 Lucide다: Webhook `Webhook`, 이메일 `Mail`, ntfy `Bell`(`ChannelIcon`이 유형으로 고른다). 채널 폼의 유형 카드는 브랜드 채널만 브랜드 색이고 나머지는 `accent`다. 크기 단계는 Lucide와 같고(기본 16px), 24px 채널 아바타 안에서만 13px다(16px이면 겹친 아바타끼리 닿는다). 알림 미리보기(`ChannelPreview`)는 각 앱의 화면을 흉내 내는 자리라 그 앱의 크기를 따른다.
 
 **(2026-11-21 `SummaryCard` 삭제로 기록만 남는다.) KPI 카드(`SummaryCard`)는 2행이었다** — 라벨(좌)과 숫자(우)가 베이스라인을 맞춘 한 행, 그 아래 설명 한 행. 이전에는 라벨/숫자/설명이 3행으로 쌓이고 아이콘만 우측 상단에 혼자 떠 있어서, 카드 폭 ~300px 중 오른쪽 절반이 비고 내용은 좌측에 쏠렸다. 숫자를 오른쪽 끝으로 보내 그 여백을 쓴다. 숫자는 `tabular-nums`(Spoqa는 숫자가 원래 고정폭)라 카드마다 우측 정렬 위치가 같다.
 
@@ -1194,6 +1194,8 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 **텍스트영역**은 `Textarea`(`components/common/Textarea.tsx`)다. `FIELD_SHELL`에 자기 `py`와 `block`(inline-block이면 기준선 아래 여백이 붙어 입력 → 도움말이 10px이 된다)을 덧붙인다. 손으로 `<textarea>` 클래스를 조립하지 않는다(알림 규칙 폼의 두 곳이 그랬다).
 
 **`Field`** (`features/alerts/components/FormLayout.tsx`) — 라벨 + 입력 + 에러/힌트 한 묶음. 도움말(`hint`)은 읽는 문장이라 `type-body text-text-muted`다 — `dim`은 메타·placeholder 전용(§1.3)이고, 2026-11-14까지 모든 폼의 도움말이 `dim`이었다. `htmlFor`를 줄 때만 `<label>`로, 없으면 `<span>` 캡션으로 렌더한다(자식이 버튼 그리드면 `<label>`이 첫 버튼을 눌러버린다). 한글 라벨·힌트에 `uppercase`·`italic`을 걸지 않는다 — 한글에는 대문자가 없어 자간만 벌어지고, 기울임 글리프가 없어 브라우저가 가짜 기울임을 만든다.
+
+**자주 바꾸지 않는 설정은 접는다** (2026-11-30, 알림 채널 폼). 대부분이 기본값으로 쓰는 칸(Webhook의 `비밀 헤더`, 이메일의 `연결 보안`·포트)은 `<details>`로 접고, 요약 줄에 제목(`type-label`)과 지금 값(`type-caption text-text-muted`, 예: `STARTTLS · 포트 587`, `없음`)을 둔다. 펼치지 않아도 무엇이 정해져 있는지 읽힌다. 안의 칸에 검증 오류가 있으면 펼친다(접힌 칸의 오류는 보이지 않는다). 필수 칸은 접지 않는다. 구현은 `ChannelForm.tsx`의 `Advanced`이고, 다른 폼에 생기면 `FormLayout.tsx`로 올린다.
 
 ---
 

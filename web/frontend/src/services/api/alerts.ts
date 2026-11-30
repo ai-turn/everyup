@@ -67,10 +67,12 @@ export interface UpdateAlertRuleData {
 
 // --- Notification Channel Types ---
 
+export type NotificationChannelType = 'telegram' | 'discord' | 'slack' | 'webhook' | 'email' | 'ntfy';
+
 export interface NotificationChannel {
   id: string;
   name: string;
-  type: 'telegram' | 'discord' | 'slack';
+  type: NotificationChannelType;
   config: string; // JSON string
   isEnabled: boolean;
   createdAt: string;
@@ -89,10 +91,37 @@ export interface SlackConfig {
   webhookUrl: string;
 }
 
+/** 범용 Webhook. 비밀 헤더(headerName/headerValue)는 선택이다. url·headerValue는 서버가 `***`로 가린다. */
+export interface WebhookConfig {
+  url: string;
+  headerName?: string;
+  headerValue?: string;
+}
+
+export type SmtpSecurity = 'starttls' | 'tls' | 'none';
+
+/** SMTP 메일. port를 비우면 보안 방식의 기본 포트(587, TLS는 465)다. password는 서버가 가린다. */
+export interface EmailConfig {
+  host: string;
+  port?: number;
+  security: SmtpSecurity;
+  username?: string;
+  password?: string;
+  from: string;
+  to: string[];
+}
+
+/** ntfy. serverUrl을 비우면 https://ntfy.sh다. token은 서버가 가린다. */
+export interface NtfyConfig {
+  serverUrl?: string;
+  topic: string;
+  token?: string;
+}
+
 export interface CreateNotificationChannelData {
   name: string;
-  type: 'telegram' | 'discord' | 'slack';
-  config: TelegramConfig | DiscordConfig | SlackConfig;
+  type: NotificationChannelType;
+  config: TelegramConfig | DiscordConfig | SlackConfig | WebhookConfig | EmailConfig | NtfyConfig;
 }
 
 // --- Notification History Types ---

@@ -7,7 +7,9 @@ export function getChannelStyle(_type: string): ChannelStyle {
   return channelStyle;
 }
 
-const channelNames: Record<string, string> = { telegram: 'Telegram', discord: 'Discord', slack: 'Slack' };
+const channelNames: Record<string, string> = {
+  telegram: 'Telegram', discord: 'Discord', slack: 'Slack', webhook: 'Webhook', email: '이메일', ntfy: 'ntfy',
+};
 
 export function getChannelName(type: string): string {
   return channelNames[type] ?? type;
@@ -18,6 +20,9 @@ const channelSubtitles: Record<string, string> = {
   telegram: 'Telegram · Bot API',
   discord: 'Discord · Webhook',
   slack: 'Slack · Webhook',
+  webhook: 'Webhook · JSON POST',
+  email: '이메일 · SMTP',
+  ntfy: 'ntfy · 푸시 알림',
 };
 
 export function getChannelSubtitle(type: string): string {

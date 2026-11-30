@@ -1,6 +1,7 @@
 // 채널 폼의 미리보기: 각 서비스(Telegram, Discord, Slack)의 실제 메시지 모양을 흉내 낸다. 크기·색·간격이 우리 체계가 아니라
 // 그 서비스의 화면을 따르므로 pnpm lint의 글자 역할(S6)과 간격 규칙(S2·S3·S8)에서 뺀다(DESIGN.md §1.7, §3.7).
 import { IconTelegram, IconDiscord, IconSlack } from '../../../components/icons/ChannelIcons';
+import { Bell } from 'lucide-react';
 // ─── Accurate preview components (matching real backend output) ───────────────
 
 // Telegram: plain-text Markdown message rendered in a chat bubble
@@ -131,6 +132,57 @@ export function SlackPreview({ name }: { name: string }) {
                         EVERYUP • {new Date().toISOString().slice(0, 10).replace(/-/g, '-')} {new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </p>
                 </div>
+            </div>
+        </div>
+    );
+}
+
+// ─── Webhook · 이메일 · ntfy ──────────────────────────────────────────────────
+// 앱 화면을 흉내 낼 대상이 없어 우리 토큰으로 그린다. 문구는 서버(alerter/plain.go, webhook.go)의 테스트 전송과 같다.
+
+const TEST_TITLE = '[EveryUp] 테스트 알림';
+const TEST_MESSAGE = 'This is a test notification. Your EVERYUP notification channel is connected correctly.';
+
+/** 실제로 POST하는 JSON(WebhookPayload v1)의 테스트 전송 모양. */
+export function WebhookPreview(_props: { name: string }) {
+    const payload = {
+        version: 1,
+        event: 'test',
+        status: 'firing',
+        alertType: 'test',
+        title: TEST_TITLE,
+        message: TEST_MESSAGE,
+        target: { type: 'service', id: 'test', name: 'Notification Test' },
+        time: new Date().toISOString().slice(0, 19) + 'Z',
+    };
+    return (
+        <pre className="rounded-xl border border-border bg-surface-hover/50 p-3 font-mono text-xs leading-relaxed text-text-muted whitespace-pre-wrap break-all">
+            {JSON.stringify(payload, null, 2)}
+        </pre>
+    );
+}
+
+export function EmailPreview(_props: { name: string }) {
+    return (
+        <div className="rounded-xl border border-border bg-surface text-xs">
+            <p className="border-b border-border px-3 py-2.5 text-text">{TEST_TITLE}</p>
+            <div className="space-y-2 px-3 py-2.5 leading-relaxed">
+                <p className="text-text-muted">{TEST_MESSAGE}</p>
+                <p className="text-text-faint">대상: Notification Test<br />시각: {new Date().toISOString().slice(0, 19).replace('T', ' ')}</p>
+            </div>
+        </div>
+    );
+}
+
+export function NtfyPreview(_props: { name: string }) {
+    return (
+        <div className="flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-xs">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-bg">
+                <Bell size={14} className="text-accent" />
+            </div>
+            <div className="min-w-0 space-y-0.5 leading-relaxed">
+                <p className="text-text">🔔 {TEST_TITLE}</p>
+                <p className="text-text-muted">{TEST_MESSAGE}</p>
             </div>
         </div>
     );

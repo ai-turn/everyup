@@ -5,7 +5,7 @@ import { Button, FilterChips, IconButton, ListViewToggle, PageHeader, ResourceTa
 import { useListView } from '../../../hooks/useListView';
 import type { ListView } from '../../../components/common/ListViewToggle';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
-import { getChannelStyle } from '../utils/channelMeta';
+import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
 import type { NotificationChannel, NotificationChannelHealth, AlertRule, NotificationHistory, NotificationStats } from '../../../services/api';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
@@ -316,7 +316,7 @@ function MobileHistoryPanel({ history, historyLoading, errors, onRetry, view }: 
     </div>
   );
   else if (view === 'grid') body = <ResourceTable rows={history} rowKey={row => row.id} ariaLabel="발송 이력 그리드" columns={[
-    { key: 'message', label: '메시지', render: item => <><p className="break-words type-body">{item.message}</p><p className="mt-2 type-caption text-text-muted">{item.channelName} · {item.channelType}</p>{item.errorMessage && <p className="mt-1 break-words type-caption text-crit-text">{item.errorMessage}</p>}<p className="mt-1 type-caption text-text-muted">{ago(item.createdAt)}</p></> },
+    { key: 'message', label: '메시지', render: item => <><p className="break-words type-body">{item.message}</p><p className="mt-2 type-caption text-text-muted">{item.channelName} · {getChannelName(item.channelType)}</p>{item.errorMessage && <p className="mt-1 break-words type-caption text-crit-text">{item.errorMessage}</p>}<p className="mt-1 type-caption text-text-muted">{ago(item.createdAt)}</p></> },
     { key: 'status', label: '상태', className: 'w-24', render: item => <StatusLight {...historyStatus(item.status)} /> },
   ]} />;
   else body = history.map(item => <MobileHistoryCard key={item.id} item={item} />);
@@ -350,7 +350,7 @@ function MobileHistoryCard({ item }: { item: NotificationHistory }) {
               {ago(item.createdAt)}
             </span>
             <span className="type-control capitalize text-text-faint">
-              {item.channelType}
+              {getChannelName(item.channelType)}
             </span>
           </div>
         </div>
