@@ -3,7 +3,8 @@ import type { UptimeMonitorMetric } from '../../../services/api';
 import { Tooltip } from '../../../components/common';
 import { formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
 
-export function RecentUptimeChecks({ metrics, paused = false, stale = false }: { metrics: UptimeMonitorMetric[]; paused?: boolean; stale?: boolean }) {
+/** `signal`: 하트비트. 응답 시간이 없으므로 성공한 신호에는 작업이 남긴 메시지를 보인다. */
+export function RecentUptimeChecks({ metrics, paused = false, stale = false, signal = false }: { metrics: UptimeMonitorMetric[]; paused?: boolean; stale?: boolean; signal?: boolean }) {
   const [selected, setSelected] = useState<number | null>(null);
   const checks = [...metrics].sort((a, b) => Date.parse(a.checkedAt) - Date.parse(b.checkedAt)).slice(-10);
   if (checks.length === 0) return null;
@@ -12,7 +13,7 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false }: {
   const checkedAt = new Date(check.checkedAt);
   const time = formatIncidentTime(check.checkedAt);
   const result = [paused ? '정지 전 기록' : '', time, check.status === 'failure' ? '실패' : check.statusCode ? '' : '정상',
-    check.statusCode ? `HTTP ${check.statusCode}` : '', check.status === 'success' ? `${Math.round(check.responseTime).toLocaleString()}ms` : check.errorMessage].filter(Boolean);
+    check.statusCode ? `HTTP ${check.statusCode}` : '', check.status === 'success' && !signal ? `${Math.round(check.responseTime).toLocaleString()}ms` : check.errorMessage].filter(Boolean);
   const detail = `${stale ? '이전에 불러온 기록입니다. ' : ''}최근 체크 ${checks.length}회. ${formatFullDateTime(checkedAt)} ${check.status === 'success' ? '정상' : '실패'}, ${result.join(', ')}`;
   const move = (event: KeyboardEvent) => {
     const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: checks.length - 1 }[event.key];

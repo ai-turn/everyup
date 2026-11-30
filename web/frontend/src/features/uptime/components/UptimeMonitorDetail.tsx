@@ -19,6 +19,8 @@ import { UptimeMonitorDialog } from './UptimeMonitorDialog';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeOverview } from './UptimeOverview';
 import { uptimeKpis } from '../uptimeKpis';
+import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
+import { PushSignalSection } from './PushSignalSection';
 import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
 
 type ResponseRange = GlobalTimeRange;
@@ -131,6 +133,13 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
 
 // 확인 대상은 제목 아래에 따로 보이므로 접힌 속성에는 넣지 않는다.
 function metaFields(monitor: UptimeMonitor) {
+  if (monitor.type === 'push') {
+    return [
+      { label: '방식', value: MONITOR_TYPE_LABEL.push },
+      { label: '작업 주기', value: formatSeconds(monitor.interval) },
+      { label: '유예 시간', value: monitor.gracePeriod ? formatSeconds(monitor.gracePeriod) : '없음' },
+    ];
+  }
   return [
     { label: 'Protocol', value: monitor.type === 'icmp' ? 'Ping (ICMP)' : monitor.type.toUpperCase() },
     { label: 'Interval', value: `${monitor.interval}초` },
@@ -266,9 +275,12 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     );
   }
 
-  const target = monitor.type === 'tcp' ? `${monitor.url}:${monitor.port}` : monitor.url;
   const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', (errors.incidents || errors.failures) && '장애 이력'].filter(Boolean);
   const actionsDisabled = processing || refreshing || Boolean(errors.monitor);
+  const push = monitor.type === 'push';
+  const pushSection = push && <PushSignalSection monitor={monitor} disabled={actionsDisabled} onChanged={load} />;
+  // 하트비트는 첫 신호 전에 주소가 가장 먼저 필요하다. 신호가 오기 시작하면 업타임 아래로 내린다.
+  const pushFirst = push && !monitor.lastPushAt;
 
   return (
     <div className="page-stack">
@@ -286,7 +298,9 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         // 업타임 모니터는 EveryUp이 직접 확인한다: 연결 방식은 확인 대상과 간격이고, 그것을 바꾸는 곳은 수정이다.
         connection={{
           kind: 'uptime',
-          detail: <><span className="font-mono">{target}</span> {monitor.interval}초마다</>,
+          detail: push
+            ? <>{monitorAddress(monitor)}{monitor.gracePeriod ? `, 유예 ${formatSeconds(monitor.gracePeriod)}` : ''}</>
+            : <><span className="font-mono">{monitorAddress(monitor)}</span> {monitor.interval}초마다</>,
           action: { label: '수정', onClick: () => setEditing(true), disabled: actionsDisabled },
         }}
         fieldsLabel="모니터 정보"
@@ -301,7 +315,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             { label: '삭제', icon: Trash2, danger: true, disabled: actionsDisabled, onSelect: () => setDeleting(true) },
           ]} />
         </>}
-        range={range}
+        // 하트비트는 응답 시간 그래프가 없어 기간을 고를 것이 없다.
+        range={push ? undefined : range}
         onRangeChange={onRangeChange}
         refresh={pageRefresh}
       />
@@ -316,6 +331,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
 
       {/* 현재 실패 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다. */}
       <div className="space-y-section">
+        {pushFirst && pushSection}
         <UptimeOverview
           stats={uptimeKpis({
             uptime24h: monitor.uptime, uptime30d: summary && summary.totalChecks > 0 ? summary.uptime : undefined,
@@ -333,7 +349,9 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             <OutageHistory rows={historyRows(incidents, failures)} selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} />
           )}
         </UptimeOverview>
-        <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} refreshKey={refreshKey + token} />
+        {push
+          ? !pushFirst && pushSection
+          : <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} refreshKey={refreshKey + token} />}
       </div>
 
       {editing && <UptimeMonitorDialog monitor={monitor} onClose={() => setEditing(false)} onSave={updateMonitor} />}

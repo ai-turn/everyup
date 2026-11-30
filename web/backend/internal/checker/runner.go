@@ -2,6 +2,7 @@ package checker
 
 import (
 	"log"
+	"time"
 
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -28,18 +29,16 @@ func (s *Scheduler) checkService(svc *models.Service) {
 		result = s.tcpChecker.Check(service.GetTCPConfig())
 	case models.ServiceTypeICMP:
 		result = s.icmpChecker.Check(service.GetTCPConfig())
+	case models.ServiceTypePush:
+		if result = s.missedPush(service, time.Now()); result == nil {
+			return
+		}
 	case models.ServiceTypeLog:
 		// Log services receive data via ingest API — no polling needed
 		return
 	default:
 		log.Printf("Unknown service type: %s", service.Type)
 		return
-	}
-
-	// Save metric
-	metric := result.ToMetric(service.ID)
-	if err := s.metricRepo.Create(metric); err != nil {
-		log.Printf("Failed to save metric for %s: %v", service.ID, err)
 	}
 
 	// The service was just re-read from the DB, so this writes only on change.
@@ -49,19 +48,31 @@ func (s *Scheduler) checkService(svc *models.Service) {
 		}
 	}
 
+	s.record(service, result)
+}
+
+// record saves a check result and runs everything that follows it: alert rules, incident state and
+// the live update.
+func (s *Scheduler) record(service *models.Service, result *CheckResult) {
+	metric := result.ToMetric(service.ID)
+	if err := s.metricRepo.Create(metric); err != nil {
+		log.Printf("Failed to save metric for %s: %v", service.ID, err)
+	}
+
 	// Evaluate endpoint alert rules
 	if s.serviceEvaluator != nil {
 		s.serviceEvaluator.Evaluate(service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
 	}
 
+	threshold := FailureThreshold(service)
 	// Determine status for incident handling and broadcast
 	var status models.ServiceStatus
 	if result.Status == models.CheckStatusSuccess {
 		status = models.StatusHealthy
-		s.handleRecovery(service.ID)
+		s.handleRecovery(service.ID, threshold)
 	} else {
 		status = models.StatusUnhealthy
-		s.handleFailure(service.ID, result.ErrorMessage)
+		s.handleFailure(service.ID, result.ErrorMessage, threshold)
 	}
 
 	// Broadcast update

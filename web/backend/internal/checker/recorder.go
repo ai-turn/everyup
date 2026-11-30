@@ -10,19 +10,25 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
+// FailureThreshold is how many failures in a row open an incident. A push monitor's miss already
+// waited out its grace period, and its interval can be a day, so one is enough.
+func FailureThreshold(service *models.Service) int {
+	if service.Type == models.ServiceTypePush {
+		return 1
+	}
+	if cfg := config.Get(); cfg != nil && cfg.Alerts.ConsecutiveFailures > 0 {
+		return cfg.Alerts.ConsecutiveFailures
+	}
+	return 3
+}
+
 // handleFailure increments the failure counter and creates an incident + log entry
 // once the consecutive-failure threshold is reached.
-func (s *Scheduler) handleFailure(serviceID, errorMessage string) {
+func (s *Scheduler) handleFailure(serviceID, errorMessage string, threshold int) {
 	s.mu.Lock()
 	s.failureCounts[serviceID]++
 	count := s.failureCounts[serviceID]
 	s.mu.Unlock()
-
-	cfg := config.Get()
-	threshold := 3
-	if cfg != nil && cfg.Alerts.ConsecutiveFailures > 0 {
-		threshold = cfg.Alerts.ConsecutiveFailures
-	}
 
 	// Create incident after consecutive failures
 	if count == threshold {
@@ -58,17 +64,11 @@ func (s *Scheduler) handleFailure(serviceID, errorMessage string) {
 }
 
 // handleRecovery resets the failure counter and resolves any open incident.
-func (s *Scheduler) handleRecovery(serviceID string) {
+func (s *Scheduler) handleRecovery(serviceID string, threshold int) {
 	s.mu.Lock()
 	previousCount := s.failureCounts[serviceID]
 	s.failureCounts[serviceID] = 0
 	s.mu.Unlock()
-
-	cfg := config.Get()
-	threshold := 3
-	if cfg != nil && cfg.Alerts.ConsecutiveFailures > 0 {
-		threshold = cfg.Alerts.ConsecutiveFailures
-	}
 
 	// Resolve incident if there was one
 	if previousCount >= threshold {

@@ -60,4 +60,5 @@ export const APPLY_SCOPE = {
   docker: '이 Docker 호스트 전체에 적용됩니다. 서버에서 설치 명령을 한 번 실행하면 되고, 앱은 수정하지 않습니다.',
   dockerCapability: '이 서버의 Docker Collector 전체에 적용됩니다. 서버에서 적용 명령을 한 번 실행하면 되고, 앱은 다시 시작하지 않아도 됩니다.',
   uptime: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없습니다. EveryUp이 주소를 직접 확인합니다.',
+  uptimePush: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없습니다. 작업이 끝날 때 EveryUp 주소를 호출하게 합니다.',
 } as const;

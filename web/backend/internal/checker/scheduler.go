@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"sync"
+	"time"
 
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/config"
@@ -25,6 +26,9 @@ type Scheduler struct {
 	metricRepo   *database.MetricRepository
 	incidentRepo *database.IncidentRepository
 	logRepo      *database.LogRepository
+
+	// When this process started; push monitors wait a full interval from here (see pushDue).
+	startedAt time.Time
 
 	// Track consecutive failures
 	failureCounts map[string]int
@@ -50,6 +54,7 @@ func NewScheduler() *Scheduler {
 		incidentRepo:  database.NewIncidentRepository(),
 		logRepo:       database.NewLogRepository(),
 		failureCounts: make(map[string]int),
+		startedAt:     time.Now(),
 	}
 }
 
@@ -116,7 +121,11 @@ func (s *Scheduler) AddService(svc *models.Service) {
 	var scheduleDesc string
 
 	// Determine schedule specification based on type
-	if svc.ScheduleType == models.ScheduleTypeCron && svc.CronExpression != "" {
+	if svc.Type == models.ServiceTypePush {
+		// Signals arrive on their own; the schedule only looks for a missed one.
+		spec = fmt.Sprintf("@every %s", pushTick)
+		scheduleDesc = "push"
+	} else if svc.ScheduleType == models.ScheduleTypeCron && svc.CronExpression != "" {
 		// Use cron expression
 		spec = svc.CronExpression
 		scheduleDesc = fmt.Sprintf("cron: %s", svc.CronExpression)

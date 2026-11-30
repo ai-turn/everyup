@@ -70,7 +70,7 @@ const serviceServerColumn = `COALESCE(server_id, '')`
 func (r *ServiceRepository) GetAll(typeFilter ...string) ([]models.Service, error) {
 	query := `SELECT id, name, ` + serviceServerColumn + `, type, is_active, url, port, method, headers, body,
 		       expected_status, interval, timeout, tags, schedule_type, cron_expression,
-		       api_key_masked, log_level_filter, api_exclude_paths, ` + keywordColumns + `, created_at, updated_at
+		       api_key_masked, log_level_filter, api_exclude_paths, ` + keywordColumns + `, push_token, grace_period, last_push_at, created_at, updated_at
 		FROM services`
 
 	var args []interface{}
@@ -97,12 +97,14 @@ func (r *ServiceRepository) GetAll(typeFilter ...string) ([]models.Service, erro
 		var url, method, headers, body, tags, scheduleType, cronExpression sql.NullString
 		var port, expectedStatus, interval, timeout sql.NullInt64
 		var apiKeyMasked, logLevelFilter, apiExcludePaths sql.NullString
+		var push pushColumns
 		if err := rows.Scan(&s.ID, &s.Name, &s.ServerID, &s.Type, &isActive, &url, &port, &method, &headers, &body,
 			&expectedStatus, &interval, &timeout, &tags, &scheduleType, &cronExpression,
 			&apiKeyMasked, &logLevelFilter, &apiExcludePaths, &s.Keyword, &s.KeywordMode, &s.KeywordCaseSensitive,
-			&s.CreatedAt, &s.UpdatedAt); err != nil {
+			&push.token, &push.grace, &push.last, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, err
 		}
+		push.apply(&s)
 		s.IsActive = isActive == 1
 		if url.Valid {
 			s.URL = url.String
@@ -156,17 +158,18 @@ func (r *ServiceRepository) GetByID(id string) (*models.Service, error) {
 	var port, expectedStatus, interval, timeout sql.NullInt64
 	var apiKeyHash, apiKeyMasked, logLevelFilter, apiExcludePaths sql.NullString
 	var certExpiresAt sql.NullTime
+	var push pushColumns
 
 	err := DB.QueryRow(`
 		SELECT id, name, `+serviceServerColumn+`, type, is_active, url, port, method, headers, body,
 		       expected_status, interval, timeout, tags, schedule_type, cron_expression,
 		       api_key, api_key_masked, log_level_filter, api_exclude_paths, cert_expires_at,
-		       `+keywordColumns+`, created_at, updated_at
+		       `+keywordColumns+`, push_token, grace_period, last_push_at, created_at, updated_at
 		FROM services WHERE id = ?
 	`, id).Scan(&s.ID, &s.Name, &s.ServerID, &s.Type, &isActive, &url, &port, &method, &headers, &body,
 		&expectedStatus, &interval, &timeout, &tags, &scheduleType, &cronExpression,
 		&apiKeyHash, &apiKeyMasked, &logLevelFilter, &apiExcludePaths, &certExpiresAt,
-		&s.Keyword, &s.KeywordMode, &s.KeywordCaseSensitive, &s.CreatedAt, &s.UpdatedAt)
+		&s.Keyword, &s.KeywordMode, &s.KeywordCaseSensitive, &push.token, &push.grace, &push.last, &s.CreatedAt, &s.UpdatedAt)
 
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -220,6 +223,7 @@ func (r *ServiceRepository) GetByID(id string) (*models.Service, error) {
 	if certExpiresAt.Valid {
 		s.CertExpiresAt = &certExpiresAt.Time
 	}
+	push.apply(&s)
 	s.Status = models.StatusUnknown
 
 	return &s, nil
@@ -307,12 +311,13 @@ func (r *ServiceRepository) Create(s *models.Service) error {
 		INSERT INTO services (id, name, server_id, type, is_active, url, port, method, headers, body,
 		                      expected_status, interval, timeout, tags, schedule_type, cron_expression,
 		                      api_key, api_key_masked, log_level_filter, api_exclude_paths,
-		                      keyword, keyword_mode, keyword_case_sensitive, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		                      keyword, keyword_mode, keyword_case_sensitive, push_token, grace_period, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, s.ID, s.Name, nullableID(s.ServerID), s.Type, isActive, s.URL, s.Port, s.Method, string(headersJSON), s.Body,
 		s.ExpectedStatus, s.Interval, s.Timeout, string(tagsJSON), scheduleType, s.CronExpression,
 		crypto.HashApiKey(s.ApiKey), s.ApiKeyMasked, marshalLogLevelFilter(s.LogLevelFilter),
-		marshalStringList(s.ApiExcludePaths), s.Keyword, s.KeywordMode, s.KeywordCaseSensitive, s.CreatedAt, s.UpdatedAt)
+		marshalStringList(s.ApiExcludePaths), s.Keyword, s.KeywordMode, s.KeywordCaseSensitive,
+		nullableID(s.PushToken), s.GracePeriod, s.CreatedAt, s.UpdatedAt)
 	return err
 }
 
@@ -347,14 +352,14 @@ func (r *ServiceRepository) Update(s *models.Service) error {
 		UPDATE services SET name = ?, type = ?, is_active = ?, url = ?, port = ?, method = ?,
 		                    headers = ?, body = ?, expected_status = ?, interval = ?, timeout = ?,
 		                    tags = ?, schedule_type = ?, cron_expression = ?,
-		                    log_level_filter = ?, api_exclude_paths = ?, updated_at = ?,
+		                    log_level_filter = ?, api_exclude_paths = ?, grace_period = ?, updated_at = ?,
 		                    keyword = ?, keyword_mode = ?, keyword_case_sensitive = ?,
 		                    -- RHS sees the old url: a certificate seen at another address no longer applies.
 		                    cert_expires_at = CASE WHEN url = ? THEN cert_expires_at ELSE NULL END
 		WHERE id = ?
 	`, s.Name, s.Type, isActive, s.URL, s.Port, s.Method, string(headersJSON), s.Body,
 		s.ExpectedStatus, s.Interval, s.Timeout, string(tagsJSON), scheduleType, s.CronExpression,
-		marshalLogLevelFilter(s.LogLevelFilter), marshalStringList(s.ApiExcludePaths), s.UpdatedAt,
+		marshalLogLevelFilter(s.LogLevelFilter), marshalStringList(s.ApiExcludePaths), s.GracePeriod, s.UpdatedAt,
 		s.Keyword, s.KeywordMode, s.KeywordCaseSensitive, s.URL, s.ID)
 	return err
 }
@@ -501,6 +506,55 @@ func (r *ServiceRepository) GetByApiKeyHash(apiKeyHash string) (*models.Service,
 	s.ApiExcludePaths = unmarshalStringList(apiExcludePaths)
 
 	return &s, nil
+}
+
+// pushColumns reads the push (heartbeat) monitor columns, NULL for other types.
+type pushColumns struct {
+	token sql.NullString
+	grace sql.NullInt64
+	last  sql.NullTime
+}
+
+func (p pushColumns) apply(s *models.Service) {
+	s.PushToken = p.token.String
+	s.GracePeriod = int(p.grace.Int64)
+	if p.last.Valid {
+		s.LastPushAt = &p.last.Time
+	}
+}
+
+// GetByPushToken returns the push monitor whose signal URL carries token, or nil.
+func (r *ServiceRepository) GetByPushToken(token string) (*models.Service, error) {
+	if token == "" {
+		return nil, nil
+	}
+	var id string
+	err := DB.QueryRow(`SELECT id FROM services WHERE push_token = ? AND type = ?`, token, models.ServiceTypePush).Scan(&id)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.GetByID(id)
+}
+
+// SetLastPush records when a push monitor last received a signal.
+func (r *ServiceRepository) SetLastPush(id string, at time.Time) error {
+	_, err := DB.Exec(`UPDATE services SET last_push_at = ? WHERE id = ?`, at.UTC(), id)
+	return err
+}
+
+// SetPushToken replaces a push monitor's token; the old signal URL stops working.
+func (r *ServiceRepository) SetPushToken(id, token string) error {
+	result, err := DB.Exec(`UPDATE services SET push_token = ? WHERE id = ? AND type = ?`, token, id, models.ServiceTypePush)
+	if err != nil {
+		return err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 // nullableID stores "" as NULL.

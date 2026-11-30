@@ -9,7 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/aiturn/everyup/internal/config"
+	"github.com/aiturn/everyup/internal/checker"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -179,12 +179,14 @@ func (h *IncidentHandler) GetIsolatedFailures(c *fiber.Ctx) error {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 
-	threshold := 3
-	if cfg := config.Get(); cfg != nil && cfg.Alerts.ConsecutiveFailures > 0 {
-		threshold = cfg.Alerts.ConsecutiveFailures
+	threshold := checker.FailureThreshold(service)
+	// Half an interval of slack: checks drift a little from their schedule. A heartbeat monitor opens
+	// the outage on the failure itself, and its interval can be a day, so a minute is enough there.
+	slack := time.Duration(service.Interval) * time.Second / 2
+	if service.Type == models.ServiceTypePush {
+		slack = time.Minute
 	}
-	// Half an interval of slack: checks drift a little from their schedule.
-	lookback := time.Duration(threshold-1)*time.Duration(service.Interval)*time.Second + time.Duration(service.Interval)*time.Second/2
+	lookback := time.Duration(threshold-1)*time.Duration(service.Interval)*time.Second + slack
 	now := time.Now()
 	out := make([]models.Metric, 0, limit)
 	for _, f := range failures {

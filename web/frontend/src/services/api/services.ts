@@ -136,7 +136,8 @@ export interface AuditEvent {
   createdAt: string;
 }
 
-export type UptimeMonitorType = 'http' | 'tcp' | 'icmp';
+/** push는 하트비트다. EveryUp이 확인하지 않고, 정기 작업이 보내는 신호를 기다린다. */
+export type UptimeMonitorType = 'http' | 'tcp' | 'icmp' | 'push';
 /** HTTP 키워드 조건. contains = 응답에 있어야 성공, absent = 없어야 성공. */
 export type UptimeKeywordMode = 'contains' | 'absent';
 
@@ -177,6 +178,12 @@ export interface UptimeMonitor extends UptimeHttpOptions {
   /** 목록에서 요청한 최근 10회 체크. []는 기록 없음, 생략은 상세 확인 불가. */
   recentChecks?: UptimeMonitorMetric[];
   activeIncident?: TimelineIncident;
+  /** 하트비트만. 신호 주소의 비밀 부분(`/api/v1/push/{pushToken}`). */
+  pushToken?: string;
+  /** 하트비트만. 신호가 늦어도 되는 시간(초). */
+  gracePeriod?: number;
+  /** 하트비트만. 마지막으로 신호를 받은 시각. */
+  lastPushAt?: string;
 }
 
 export interface UptimeMonitorInput extends UptimeHttpOptions {
@@ -190,6 +197,8 @@ export interface UptimeMonitorInput extends UptimeHttpOptions {
   timeout?: number;
   interval?: number;
   isActive?: boolean;
+  /** 하트비트만(초). */
+  gracePeriod?: number;
   /** 추가할 때만. true면 서버가 이 모니터의 다운 알림 규칙을 함께 만든다. */
   alertOnDown?: boolean;
 }
@@ -229,7 +238,7 @@ export interface UptimeMonitorHistory {
 // --- API ---
 
 export const servicesApi = {
-  getUptimeMonitors: (includeChecks = false) => request<UptimeMonitor[]>(`/services?type=http,tcp${includeChecks ? '&include=checks' : ''}`),
+  getUptimeMonitors: (includeChecks = false) => request<UptimeMonitor[]>(`/services?type=http,tcp,push${includeChecks ? '&include=checks' : ''}`),
 
   getUptimeMonitor: (id: string) =>
     request<UptimeMonitor>(`/services/${id}`),
@@ -262,6 +271,10 @@ export const servicesApi = {
 
   deleteUptimeMonitor: (id: string) =>
     request<void>(`/services/${id}`, { method: 'DELETE' }),
+
+  /** 하트비트의 신호 주소를 새로 만든다. 이전 주소는 바로 멈춘다. */
+  regeneratePushToken: (id: string) =>
+    request<{ pushToken: string }>(`/services/${id}/push-token`, { method: 'POST' }),
 
   // Logs page: both cover the last 24 hours.
   getLogSummary: (serverId?: string) =>

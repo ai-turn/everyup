@@ -1193,6 +1193,8 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 **목록 툴바 필터도 `Select`를 사용한다.** `ListToolbar`의 검색창·버튼과 같은 40px 높이로 맞추며, 시각 라벨이 없으면 `aria-label`을 지정한다. 필터 폭은 `wrapperClassName`으로 바깥 래퍼에 지정한다. 조회 제어의 위치와 폭은 §4.1을 따른다.
 
+**시간 길이는 숫자 + 단위 한 쌍이다** (2026-11-30, 하트비트). 하루·한 시간 단위가 흔한 값(작업 주기, 유예 시간)은 초로 받지 않고 숫자 `Input` 옆에 폭 `w-24`의 단위 `Select`(초·분·시간·일)를 둔다(`UptimeMonitorDialog`의 `DurationInput`). 라벨과 `Field`의 오류·도움말 연결은 숫자 입력이 받고, 단위 선택은 `aria-label="{라벨} 단위"`로 따로 이름을 갖는다. 저장할 때 초로 바꾸고, 열 때와 표시할 때는 나누어떨어지는 가장 큰 단위로 되돌린다(`monitorKind.ts`의 `splitSeconds`·`formatSeconds`, 5400 → `90분`). 5초 단위의 HTTP·TCP 주기처럼 초가 자연스러운 값은 그대로 `주기 (초)`다.
+
 **텍스트영역**은 `Textarea`(`components/common/Textarea.tsx`)다. `FIELD_SHELL`에 자기 `py`와 `block`(inline-block이면 기준선 아래 여백이 붙어 입력 → 도움말이 10px이 된다)을 덧붙인다. 손으로 `<textarea>` 클래스를 조립하지 않는다(알림 규칙 폼의 두 곳이 그랬다).
 
 **`Field`** (`features/alerts/components/FormLayout.tsx`) — 라벨 + 입력 + 에러/힌트 한 묶음. 도움말(`hint`)은 읽는 문장이라 `type-body text-text-muted`다 — `dim`은 메타·placeholder 전용(§1.3)이고, 2026-11-14까지 모든 폼의 도움말이 `dim`이었다. `htmlFor`를 줄 때만 `<label>`로, 없으면 `<span>` 캡션으로 렌더한다(자식이 버튼 그리드면 `<label>`이 첫 버튼을 눌러버린다). 한글 라벨·힌트에 `uppercase`·`italic`을 걸지 않는다 — 한글에는 대문자가 없어 자간만 벌어지고, 기울임 글리프가 없어 브라우저가 가짜 기울임을 만든다.

@@ -62,9 +62,13 @@ export async function uptimeFixture(page: Page) {
     }
     let data: unknown = [];
     if (method === 'POST' && path === '/services' && body) {
-      const created = monitor(`created-${state.monitors.length}`, { ...body, url: body.url ?? body.host ?? '', status: 'unknown' });
+      const created = monitor(`created-${state.monitors.length}`, { ...body, url: body.url ?? body.host ?? '', status: 'unknown', ...(body.type === 'push' ? { pushToken: 'tok-first' } : {}) });
       state.monitors.push(created);
       data = created;
+    } else if (method === 'POST' && /^\/services\/[^/]+\/push-token$/.test(path)) {
+      // 백엔드처럼 새 주소를 만들고 이전 주소는 버린다.
+      state.monitors = state.monitors.map((item) => path === `/services/${item.id}/push-token` ? { ...item, pushToken: 'tok-second' } : item);
+      data = { pushToken: 'tok-second' };
     } else if (method === 'PUT' && body) {
       state.monitors = state.monitors.map((item) => path === `/services/${item.id}` ? { ...item, ...body, url: body.url ?? body.host ?? item.url, status: body.isActive === false ? 'unknown' : item.status } : item);
       data = state.monitors.find((item) => path === `/services/${item.id}`);

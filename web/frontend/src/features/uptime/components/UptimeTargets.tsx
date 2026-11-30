@@ -4,6 +4,7 @@ import type { UptimeMonitor } from '../../../services/api';
 import { formatDuration, formatFullDateTime } from '../../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { uptimeState } from '../uptimeState';
+import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress as address } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeTargetCard } from './UptimeTargetCard';
@@ -24,7 +25,6 @@ interface Props {
 }
 
 const stateOrder = { down: 0, waiting: 1, up: 2, paused: 3 } as const;
-const address = (monitor: UptimeMonitor) => monitor.type === 'tcp' ? `${monitor.url}:${monitor.port}` : monitor.url;
 const uptimeText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`;
 const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : `${Math.round(monitor.responseTime).toLocaleString()}ms`;
 
@@ -42,15 +42,17 @@ function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: bool
 
 function CheckHistory({ monitor, error }: { monitor: UptimeMonitor; error: boolean }) {
   if (!monitor.recentChecks) return <p className="type-caption text-text-muted">체크 기록 확인 불가</p>;
-  if (monitor.recentChecks.length === 0) return <p className="type-caption text-text-muted">{monitor.isActive ? '첫 체크 대기' : '체크 기록 없음'}</p>;
-  return <RecentUptimeChecks metrics={monitor.recentChecks} paused={!monitor.isActive} stale={error} />;
+  if (monitor.recentChecks.length === 0) return <p className="type-caption text-text-muted">{monitor.isActive ? (monitor.type === 'push' ? '첫 신호 대기' : '첫 체크 대기') : '체크 기록 없음'}</p>;
+  return <RecentUptimeChecks metrics={monitor.recentChecks} paused={!monitor.isActive} stale={error} signal={monitor.type === 'push'} />;
 }
 
 function CheckMethod({ monitor }: { monitor: UptimeMonitor }) {
-  const tooltip = monitor.type === 'http' ? `HTTP · 기대 상태 코드 ${monitor.expectedStatus}${monitor.keyword ? ` · 키워드 ${monitor.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}` : ''}`
-    : monitor.type === 'icmp' ? 'Ping 응답 확인' : 'TCP 연결 확인';
-  return <Tooltip content={tooltip} focusable>
-    <span className="type-caption text-text-muted">{monitor.type === 'icmp' ? 'PING' : monitor.type.toUpperCase()}</span>
+  const tip = {
+    http: `HTTP · 기대 상태 코드 ${monitor.expectedStatus}${monitor.keyword ? ` · 키워드 ${monitor.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}` : ''}`,
+    tcp: 'TCP 연결 확인', icmp: 'Ping 응답 확인', push: '정기 작업이 보내는 신호를 기다립니다',
+  }[monitor.type];
+  return <Tooltip content={tip} focusable>
+    <span className="type-caption text-text-muted">{MONITOR_TYPE_LABEL[monitor.type]}</span>
   </Tooltip>;
 }
 
@@ -77,7 +79,7 @@ export function UptimeTargets(props: Props) {
             <div className="space-y-intra"><dt>24h 업타임</dt><dd className="tabular-nums text-text">{uptimeText(monitor)}</dd></div>
             <div className="space-y-intra"><dt>평균 응답</dt><dd className="tabular-nums text-text">{latencyText(monitor)}</dd></div>
             <div className="space-y-intra"><dt>체크 방식</dt><dd><CheckMethod monitor={monitor} /></dd></div>
-            <div className="space-y-intra"><dt>수집 간격</dt><dd className="tabular-nums text-text">{monitor.interval}초</dd></div>
+            <div className="space-y-intra"><dt>수집 간격</dt><dd className="tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
           </dl>
           <div className="space-y-label">
             <p className="type-caption text-text-muted">최근 체크{monitor.recentChecks?.length ? ` ${Math.min(monitor.recentChecks.length, 10)}회` : ''}</p>
@@ -100,7 +102,7 @@ export function UptimeTargets(props: Props) {
       <thead className="border-b border-border type-caption text-text-muted"><tr>
         <th scope="col" className="w-24 px-4 py-3 font-medium @3xl:w-28">상태</th>
         <th scope="col" className="px-4 py-3 font-medium">대상 · 체크 주소</th>
-        <th scope="col" className="hidden w-16 px-4 py-3 font-medium @3xl:table-cell">방식</th>
+        <th scope="col" className="hidden w-20 px-4 py-3 font-medium @3xl:table-cell">방식</th>
         <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @3xl:table-cell">수집 간격</th>
         <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">24h 업타임</th>
         <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @3xl:table-cell">평균 응답</th>
@@ -112,18 +114,18 @@ export function UptimeTargets(props: Props) {
           <td className="px-4 py-3"><MonitorStatus monitor={monitor} error={error} /></td>
           <td className="min-w-0 px-4 py-3">
             <Tooltip content={monitor.name}><Link data-row-link to={hrefFor(monitor)} state={{ returnTo }} className="block truncate font-medium text-text">{monitor.name}</Link></Tooltip>
-            <Tooltip content={address(monitor)} focusable><p className="mt-1 truncate font-mono text-xs text-text-muted">{address(monitor)}</p></Tooltip>
+            <Tooltip content={address(monitor)} focusable><p className={`mt-1 truncate text-xs text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
             <div className="mt-2 space-y-label @3xl:hidden">
               <p className="flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted">
-                <span className="whitespace-nowrap">{monitor.type.toUpperCase()} · {monitor.interval}초</span>
+                <span className="whitespace-nowrap">{MONITOR_TYPE_LABEL[monitor.type]} · {formatSeconds(monitor.interval)}</span>
                 <span className="whitespace-nowrap @xl:hidden">업타임 {uptimeText(monitor)}</span>
-                <span className="whitespace-nowrap">응답 {latencyText(monitor)}</span>
+                {monitor.type !== 'push' && <span className="whitespace-nowrap">응답 {latencyText(monitor)}</span>}
               </p>
               <CheckHistory monitor={monitor} error={error} />
             </div>
           </td>
           <td className="hidden px-4 py-3 @3xl:table-cell"><CheckMethod monitor={monitor} /></td>
-          <td className="hidden px-4 py-3 text-right tabular-nums text-text-muted @3xl:table-cell">{monitor.interval}초</td>
+          <td className="hidden px-4 py-3 text-right tabular-nums text-text-muted @3xl:table-cell">{formatSeconds(monitor.interval)}</td>
           <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell">{uptimeText(monitor)}</td>
           <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-text @3xl:table-cell">{latencyText(monitor)}</td>
           <td className="hidden px-4 py-3 @3xl:table-cell"><CheckHistory monitor={monitor} error={error} /></td>

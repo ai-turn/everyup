@@ -49,6 +49,20 @@ func AgentJoinRateLimiter() fiber.Handler {
 	})
 }
 
+// PushRateLimiter caps heartbeat signals per URL token, so a runaway loop cannot fill the check history.
+func PushRateLimiter() fiber.Handler {
+	return limiter.New(limiter.Config{
+		Max:        30,
+		Expiration: time.Minute,
+		KeyGenerator: func(c *fiber.Ctx) string {
+			return "push:" + c.Params("token")
+		},
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"ok": false, "error": "too many signals"})
+		},
+	})
+}
+
 // IngestRateLimiter returns a rate limiter for log/metric ingestion endpoints.
 // Limits to maxRequests per window per API key (via IP fallback).
 func IngestRateLimiter() fiber.Handler {

@@ -726,6 +726,12 @@ const mockUptimeMonitors: UptimeMonitor[] = [
     url: 'cache.example.com', port: 6379, method: 'GET', expectedStatus: 200,
     timeout: 3000, interval: 60, status: 'unknown',
   },
+  // 하트비트: 매일 밤 백업 작업이 끝나면 신호를 보낸다. 마지막 신호는 5시간 전이다.
+  {
+    id: 'uptime_mock_backup', name: 'Nightly backup', serverId: 'server_mock_batch_host_01', type: 'push', isActive: true,
+    url: '', method: 'GET', expectedStatus: 200, timeout: 5000, interval: 86_400, gracePeriod: 1800,
+    pushToken: 'dEmO-nIgHtLy-bAcKuP-0001', lastPushAt: new Date(nowAgent - 5 * 3_600_000).toISOString(), status: 'healthy',
+  },
   ...additionalMonitors,
 ];
 
@@ -733,6 +739,7 @@ const mockUptimeMonitors: UptimeMonitor[] = [
 // an eight-minute outage, and a separate ten-minute collection gap.
 function demoMonitorMetrics(monitor: UptimeMonitor, seed = 0): UptimeMonitorMetric[] {
   if (!monitor.isActive) return [];
+  if (monitor.type === 'push') return monitor.lastPushAt ? [{ id: 30_000 + seed, serviceId: monitor.id, status: 'success', responseTime: 0, errorMessage: 'backup 2.3GB', checkedAt: monitor.lastPushAt }] : [];
   const step = monitor.interval * 1000;
   const store = monitor.id === 'uptime_mock_store';
   return Array.from({ length: Math.ceil(86_400_000 / step) }, (_, index): UptimeMonitorMetric | null => {
@@ -1135,7 +1142,9 @@ function monitorStats(checks: UptimeMonitorMetric[]): Pick<UptimeMonitor, 'uptim
   };
 }
 
-mockUptimeMonitors.forEach(monitor => Object.assign(monitor, monitorStats(monitorData.get(monitor.id)?.metrics ?? [])));
+// 하트비트는 응답 시간이 없다(백엔드도 비운다).
+mockUptimeMonitors.forEach(monitor => Object.assign(monitor, monitorStats(monitorData.get(monitor.id)?.metrics ?? []),
+  monitor.type === 'push' ? { responseTime: undefined, latencyHistory: undefined } : {}));
 
 function scopedTraceList(endpoint: string): TraceSummary[] {
   const data = endpointTelemetry(endpoint);
@@ -1542,7 +1551,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         id: mockId('uptime_mock'),
         name,
         serverId: resolveTargetServer(parsed.serverId, name, false),
-        type: parsed.type === 'tcp' || parsed.type === 'icmp' ? parsed.type : 'http',
+        type: parsed.type === 'tcp' || parsed.type === 'icmp' || parsed.type === 'push' ? parsed.type : 'http',
         isActive: parsed.isActive ?? true,
         url: String(parsed.url ?? parsed.host ?? ''),
         port: parsed.port,
@@ -1553,6 +1562,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         timeout: Number(parsed.timeout ?? 5000),
         interval: Number(parsed.interval ?? 30),
         status: 'unknown',
+        ...(parsed.type === 'push' ? { url: '', gracePeriod: Number(parsed.gracePeriod ?? 0), pushToken: randomHex(12) } : {}),
       };
       mockUptimeMonitors.push(monitor);
       // 서버의 createMonitorDownRule과 같은 규칙을 만든다(다운되면 알림).
@@ -1561,6 +1571,13 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         mockAlertRules.push({ id: `rule_${monitor.id}`, name: `${monitor.name} 다운`, type: 'service', serviceId: monitor.id, metric: 'http_status', operator: 'gte', threshold: 400, duration: mockAppSettings.alerts.consecutiveFailures, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: now, updatedAt: now });
       }
       return snapshot(monitor) as T;
+    }
+    const pushTokenMatch = endpoint.match(/^\/services\/([^/]+)\/push-token$/);
+    if (method === 'POST' && pushTokenMatch) {
+      const monitor = mockUptimeMonitors.find(({ id }) => id === pushTokenMatch[1]);
+      if (!monitor) return null as T;
+      monitor.pushToken = randomHex(12);
+      return { pushToken: monitor.pushToken } as T;
     }
     if (method === 'PUT' && uptimeMatch) {
       const monitor = mockUptimeMonitors.find(({ id }) => id === uptimeMatch[1]);
@@ -1790,8 +1807,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const signal = new URLSearchParams(endpoint.split('?')[1] ?? '').get('signal');
     return scenarioObservedServices(scenario).filter(service => !signal || service.signals.includes(signal as 'logs' | 'metrics' | 'traces')) as T;
   }
-  if (endpoint === '/services?type=http,tcp') return scenarioMonitors(scenario) as T;
-  if (endpoint === '/services?type=http,tcp&include=checks') return scenarioMonitors(scenario).map(monitor => {
+  if (endpoint === '/services?type=http,tcp,push') return scenarioMonitors(scenario) as T;
+  if (endpoint === '/services?type=http,tcp,push&include=checks') return scenarioMonitors(scenario).map(monitor => {
     const activeIncident = monitor.isActive && monitor.status === 'unhealthy' ? monitorIncidents(monitor).find(incident => incident.active) : undefined;
     return { ...monitor, recentChecks: monitorChecks(monitor.id, scenario).slice(0, 10), activeIncident };
   }) as T;

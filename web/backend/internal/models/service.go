@@ -13,15 +13,18 @@ const (
 	ServiceTypeTCP  ServiceType = "tcp"
 	ServiceTypeICMP ServiceType = "icmp"
 	ServiceTypeLog  ServiceType = "log"
+	// ServiceTypePush receives heartbeat signals instead of checking a target.
+	ServiceTypePush ServiceType = "push"
 )
 
-// IsUptimeMonitor reports whether the scheduler polls this type (HTTP, TCP, ping).
+// IsUptimeMonitor reports whether the scheduler runs this type: it polls HTTP, TCP and ping, and
+// watches push (heartbeat) monitors for a missed signal.
 func (t ServiceType) IsUptimeMonitor() bool {
-	return t == ServiceTypeHTTP || t == ServiceTypeTCP || t == ServiceTypeICMP
+	return t == ServiceTypeHTTP || t == ServiceTypeTCP || t == ServiceTypeICMP || t == ServiceTypePush
 }
 
 // UptimeMonitorTypesSQL is IsUptimeMonitor as an SQL list for `type IN (...)`.
-const UptimeMonitorTypesSQL = `'http','tcp','icmp'`
+const UptimeMonitorTypesSQL = `'http','tcp','icmp','push'`
 
 // ServiceStatus represents the current status of a service
 type ServiceStatus string
@@ -89,6 +92,11 @@ type Service struct {
 	// TLS certificate expiry seen by the last HTTPS check. Cleared when the URL changes.
 	CertExpiresAt *time.Time `json:"certExpiresAt,omitempty"`
 
+	// Push (heartbeat) monitors only. The token is the secret part of the signal URL.
+	PushToken   string     `json:"pushToken,omitempty"`
+	GracePeriod int        `json:"gracePeriod,omitempty"` // seconds a signal may be late
+	LastPushAt  *time.Time `json:"lastPushAt,omitempty"`
+
 	// Computed fields (not stored in DB, populated from metrics)
 	Status         ServiceStatus `json:"status,omitempty"`
 	LastCheckAt    *time.Time    `json:"lastCheckAt,omitempty"`
@@ -145,6 +153,7 @@ type ServiceCreateRequest struct {
 	Tags                 []string          `json:"tags,omitempty"`
 	ScheduleType         string            `json:"scheduleType,omitempty"`
 	CronExpression       string            `json:"cronExpression,omitempty"`
+	GracePeriod          int               `json:"gracePeriod,omitempty"`
 	// Log level filter (log-type services only). nil = don't update; []string{} = accept all; ["error"] = only error.
 	LogLevelFilter []string `json:"logLevelFilter,omitempty"`
 	// API request path exclusions. nil = don't update; []string{} = clear list.
@@ -243,6 +252,7 @@ func (r *ServiceCreateRequest) ToService() *Service {
 		Tags:                 r.Tags,
 		ScheduleType:         scheduleType,
 		CronExpression:       r.CronExpression,
+		GracePeriod:          r.GracePeriod,
 		LogLevelFilter:       logLevelFilter,
 		ApiExcludePaths:      r.ApiExcludePaths,
 		CreatedAt:            now,
