@@ -8,6 +8,7 @@
     "dev": "vite",
     "dev:ui-prototype": "vite --mode demo --host 127.0.0.1 --port 5186 --strictPort --base /",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run --dir src",
     "build": "vite build",
     "build:demo": "vite build --mode demo",
     "lint": "eslint . && node scripts/check-design-rules.mjs && node scripts/check-theme-contrast.mjs",
@@ -47,6 +48,7 @@
     "tailwindcss": "^4.1.18",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.57.0",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vitest": "^5.1.0"
   }
 }

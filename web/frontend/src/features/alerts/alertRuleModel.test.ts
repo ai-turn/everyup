@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+import type { AlertRule, NotificationChannel } from '../../services/api';
+import {
+    categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues,
+    previewSentence, ruleSchema, ruleToFormValues, thresholdUnit, toRulePayload, type RuleFormValues,
+} from './alertRuleModel';
+import type { TargetNames } from './ruleDisplay';
+
+const values = (patch: Partial<RuleFormValues> = {}): RuleFormValues => ({ ...initialFormValues(), name: 'r', ...patch });
+
+const channel = (id: string, isEnabled = true): NotificationChannel =>
+    ({ id, name: `ch-${id}`, type: 'slack', config: '{}', isEnabled, createdAt: '' });
+
+const noNames: TargetNames = { agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], servers: [], complete: true };
+
+const issuesOf = (input: RuleFormValues) => {
+    const result = ruleSchema.safeParse(input);
+    return result.success ? {} : Object.fromEntries(result.error.issues.map(i => [i.path.join('.'), i.message]));
+};
+
+describe('ruleSchema', () => {
+    it('accepts the default form once it has a name', () => {
+        expect(issuesOf(values())).toEqual({});
+    });
+
+    it('reports cross-field errors together with field errors on the first submit', () => {
+        const issues = issuesOf(values({ name: ' ', ruleCategory: 'metric', metric: 'otel_metric', metricName: '  ' }));
+        expect(issues).toMatchObject({ name: '규칙 이름을 입력하세요', metricName: '메트릭 이름을 입력하세요' });
+    });
+
+    it('requires a target for request rules, but either key or id is enough', () => {
+        const request = { ruleCategory: 'request' as const, metric: 'error_rate' as const };
+        expect(issuesOf(values(request))).toEqual({ serviceKey: '대상을 선택하세요' });
+        expect(issuesOf(values({ ...request, serviceId: 'svc' }))).toEqual({});
+        expect(issuesOf(values({ ...request, serviceKey: 'web' }))).toEqual({});
+    });
+
+    it('treats an empty number input (NaN) as missing', () => {
+        expect(issuesOf(values({ threshold: NaN }))).toEqual({ threshold: '임계값을 입력하세요' });
+    });
+
+    it('bounds duration and cooldown', () => {
+        expect(Object.keys(issuesOf(values({ duration: 0, cooldown: 86401 })))).toEqual(['duration', 'cooldown']);
+        expect(issuesOf(values({ duration: 60, cooldown: 0 }))).toEqual({});
+    });
+});
+
+describe('initialFormValues', () => {
+    it('starts as an uptime rule with the recommended condition', () => {
+        expect(initialFormValues()).toMatchObject({ ruleCategory: 'endpoint', metric: 'http_status', operator: 'gte', threshold: 400, duration: 1, cooldown: 300 });
+    });
+
+    it('leaves the metric threshold empty so the user has to choose one', () => {
+        const form = initialFormValues({ ruleCategory: 'metric', metricName: 'queue_depth' });
+        expect(form.metric).toBe('otel_metric');
+        expect(form.threshold).toBeNaN();
+        expect(form.metricName).toBe('queue_depth');
+    });
+
+    it('uses the windowed defaults for request rules', () => {
+        expect(initialFormValues({ ruleCategory: 'request' })).toMatchObject({ metric: 'error_rate', threshold: 5, duration: 5 });
+    });
+});
+
+describe('toRulePayload', () => {
+    it('stores metric rules as service rules and keeps the metric name', () => {
+        const payload = toRulePayload(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q' }), '');
+        expect(payload).toMatchObject({ type: 'service', metricName: 'q', cooldown: 0 });
+    });
+
+    it('drops service scope and metric name from infrastructure rules', () => {
+        const payload = toRulePayload(values({ ruleCategory: 'resource', metric: 'cpu', agentId: 'res-1', serviceKey: 'stale', serviceId: 'stale', metricName: 'stale', cooldown: 600 }), '');
+        expect(payload).toMatchObject({ type: 'resource', agentId: 'res-1', serviceKey: null, serviceId: null, metricName: '', cooldown: 600 });
+    });
+
+    it('zeroes the cooldown only for ingest-time rules', () => {
+        const cooldown = (patch: Partial<RuleFormValues>) => toRulePayload(values({ cooldown: 900, serviceId: 's', ...patch }), '').cooldown;
+        expect(cooldown({ ruleCategory: 'endpoint' })).toBe(0);
+        expect(cooldown({ ruleCategory: 'log', metric: 'log_level' })).toBe(0);
+        expect(cooldown({ ruleCategory: 'request', metric: 'error_rate' })).toBe(900);
+        expect(cooldown({ ruleCategory: 'resource', metric: 'cpu' })).toBe(900);
+    });
+
+    it('sends empty ids as null and trims the custom message', () => {
+        expect(toRulePayload(values(), '  hi  ')).toMatchObject({ agentId: null, serviceKey: null, serviceId: null, message: 'hi' });
+    });
+
+    it('round-trips every category through the saved form', () => {
+        const cases: Partial<RuleFormValues>[] = [
+            { ruleCategory: 'endpoint', metric: 'response_time' },
+            { ruleCategory: 'request', metric: 'latency_p95', serviceId: 's' },
+            { ruleCategory: 'log', metric: 'api_status_code' },
+            { ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q' },
+            { ruleCategory: 'resource', metric: 'disk' },
+        ];
+        for (const patch of cases) {
+            const saved = { ...toRulePayload(values(patch), ''), id: '1', isEnabled: true, isSystem: false, createdAt: '', updatedAt: '' } as AlertRule;
+            expect(ruleToFormValues(saved)).toMatchObject({ ruleCategory: patch.ruleCategory, metric: patch.metric });
+        }
+    });
+});
+
+describe('signals', () => {
+    it('picks the signal a direct service must send for the rule', () => {
+        expect(directSignalFor('log', 'log_level')).toBe('logs');
+        expect(directSignalFor('log', 'api_status_code')).toBe('traces');
+        expect(directSignalFor('endpoint', 'http_status')).toBeNull();
+    });
+
+    it('prefers metrics, then traces, then logs for a new rule on a service', () => {
+        expect(categoryForSignals(['logs', 'traces', 'metrics'])).toBe('metric');
+        expect(categoryForSignals(['logs', 'traces'])).toBe('request');
+        expect(categoryForSignals([])).toBe('log');
+    });
+});
+
+describe('deliveredChannels', () => {
+    const channels = [channel('a'), channel('b', false), channel('c')];
+
+    it('sends to every enabled channel when none is selected', () => {
+        expect(deliveredChannels(channels, []).map(c => c.id)).toEqual(['a', 'c']);
+    });
+
+    it('skips selected channels that are turned off', () => {
+        expect(deliveredChannels(channels, ['b', 'c']).map(c => c.id)).toEqual(['c']);
+    });
+});
+
+describe('previewSentence', () => {
+    it('shows a missing threshold as ? and log levels by name', () => {
+        expect(previewSentence(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q', threshold: NaN }), 'T', [channel('a')]))
+            .toBe('T에서 q ? 이상이면 수신 즉시 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(previewSentence(values({ ruleCategory: 'log', metric: 'log_level', threshold: 3 }), 'T', []))
+            .toBe('T에서 로그 레벨 WARN 이상이면 수신 즉시 등록된 채널이 없어 보내지 않습니다.');
+    });
+
+    it('says nothing is sent when every channel is off', () => {
+        expect(previewSentence(values(), 'T', [channel('a', false)])).toContain('켜진 채널이 없어 보내지 않습니다');
+    });
+
+    it('names a single selected channel', () => {
+        expect(previewSentence(values({ channelIds: ['a'] }), 'T', [channel('a'), channel('b')]))
+            .toBe('T에서 HTTP 상태 400 이상인 체크가 1회 연속이면 ch-a로 경고 알림을 보냅니다.');
+    });
+});
+
+describe('thresholdUnit', () => {
+    it('uses ms for latency, % for resources, nothing for codes and custom metrics', () => {
+        expect(thresholdUnit('request', 'latency_p99')).toBe('ms');
+        expect(thresholdUnit('resource', 'memory')).toBe('%');
+        expect(thresholdUnit('request', 'error_rate')).toBe('%');
+        expect(thresholdUnit('metric', 'otel_metric')).toBe('');
+        expect(thresholdUnit('endpoint', 'http_status')).toBe('');
+    });
+});
+
+describe('formTargetLabel', () => {
+    it('falls back to the whole-scope label, except for request rules which need a target', () => {
+        expect(formTargetLabel(values({ ruleCategory: 'resource' }), noNames)).toBe('전체 인프라');
+        expect(formTargetLabel(values({ ruleCategory: 'request' }), noNames)).toBe('대상 선택 필요');
+    });
+
+    it('shows the raw service key when the container is not in the list', () => {
+        expect(formTargetLabel(values({ ruleCategory: 'log', agentId: 'a1', serviceKey: 'web' }), noNames)).toBe('web');
+    });
+});

@@ -81,7 +81,7 @@ docs/                      # 문서 사이트 (VitePress) — ai-turn.github.io/
 
 ```bash
 cd web/backend && go test ./...                               # 백엔드 테스트
-cd web/frontend && pnpm lint && pnpm typecheck && pnpm build  # 프론트엔드 (CI와 같은 순서)
+cd web/frontend && pnpm lint && pnpm typecheck && pnpm build && pnpm test  # 프론트엔드 (CI와 같은 순서)
 cd agent && go test ./...                                     # Docker Collector 테스트
 pnpm docs:dev                                                 # 문서 사이트 로컬 실행
 ```
@@ -89,6 +89,10 @@ pnpm docs:dev                                                 # 문서 사이트
 `pnpm build`는 타입을 검사하지 않으므로 `typecheck`를 따로 돌립니다. UI를 바꿨다면 머지 전에
 `web/frontend`에서 `pnpm test:e2e`를 실행하세요. 화면 모습이 바뀌었다면 `pnpm screenshot`으로
 문서와 README의 스크린샷을 다시 만듭니다.
+
+프론트엔드 테스트는 두 가지입니다. 화면 없이 입력과 출력만으로 확인되는 규칙(검증 스키마, 저장 형태 변환,
+표시 문구, 수치 계산)은 그 모듈 옆에 `*.test.ts`로 단위 테스트를 두고 `pnpm test`(Vitest, node 환경)로
+실행합니다. 렌더링, 클릭, 라우팅, 레이아웃처럼 브라우저가 필요한 동작은 `e2e/`의 Playwright 테스트로 확인합니다.
 
 ### CI·릴리스·데모 배포
 

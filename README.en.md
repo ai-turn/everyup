@@ -85,7 +85,7 @@ Prerequisites for source development: Docker, pnpm, Go 1.24 for Web, and Go
 
 ```bash
 cd web/backend && go test ./...                               # backend tests
-cd web/frontend && pnpm lint && pnpm typecheck && pnpm build  # frontend, in CI order
+cd web/frontend && pnpm lint && pnpm typecheck && pnpm build && pnpm test  # frontend, in CI order
 cd agent && go test ./...                                     # Docker Collector tests
 pnpm docs:dev                                                 # run the docs site locally
 ```
@@ -93,6 +93,11 @@ pnpm docs:dev                                                 # run the docs sit
 `pnpm build` does not type-check, so run `typecheck` separately. If you changed the UI, run
 `pnpm test:e2e` in `web/frontend` before merging. If screens look different, regenerate the docs
 and README screenshots with `pnpm screenshot`.
+
+The frontend has two kinds of tests. Rules you can check from input and output alone (validation
+schemas, payload conversion, display text, numeric calculations) get a unit test in a `*.test.ts` next
+to the module, run with `pnpm test` (Vitest, node environment). Anything that needs a browser (rendering,
+clicks, routing, layout) belongs in the Playwright tests under `e2e/`.
 
 ### CI, releases, and the demo
 
