@@ -68,9 +68,9 @@ func (p *TelegramProvider) sendMessage(message string, markdown bool) error {
 	}
 
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", p.BotToken)
-	resp, err := http.Post(url, "application/json", bytes.NewBuffer(payloadBytes))
+	resp, err := httpClient.Post(url, "application/json", bytes.NewBuffer(payloadBytes))
 	if err != nil {
-		return fmt.Errorf("failed to send Telegram message: %w", err)
+		return fmt.Errorf("failed to send Telegram message: %w", redactURL(err))
 	}
 	defer resp.Body.Close()
 

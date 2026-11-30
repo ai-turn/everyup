@@ -2,7 +2,6 @@ package alerter
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
@@ -272,43 +271,11 @@ func (m *Manager) DispatchToChannels(notification Notification, channelIDs []str
 // sendToChannel sends notification to a specific channel with retry.
 // Uses the manager's context so retries are cancelled on application shutdown.
 func (m *Manager) sendToChannel(ch models.NotificationChannel, notification Notification) {
-	var provider AlertProvider
-
-	switch ch.Type {
-	case ChannelTypeDiscord:
-		var config models.DiscordConfig
-		if err := json.Unmarshal([]byte(ch.Config), &config); err != nil {
-			log.Printf("Failed to parse Discord config for channel %s: %v", ch.Name, err)
-			return
-		}
-		if err := ValidateWebhookURL(ChannelTypeDiscord, config.WebhookURL); err != nil {
-			log.Printf("[SECURITY] Blocked Discord webhook for channel %s: %v", ch.Name, err)
-			return
-		}
-		provider = NewDiscordProvider(config.WebhookURL)
-
-	case ChannelTypeTelegram:
-		var config models.TelegramConfig
-		if err := json.Unmarshal([]byte(ch.Config), &config); err != nil {
-			log.Printf("Failed to parse Telegram config for channel %s: %v", ch.Name, err)
-			return
-		}
-		provider = NewTelegramProvider(config.BotToken, config.ChatID)
-
-	case ChannelTypeSlack:
-		var config models.SlackConfig
-		if err := json.Unmarshal([]byte(ch.Config), &config); err != nil {
-			log.Printf("Failed to parse Slack config for channel %s: %v", ch.Name, err)
-			return
-		}
-		if err := ValidateWebhookURL(ChannelTypeSlack, config.WebhookURL); err != nil {
-			log.Printf("[SECURITY] Blocked Slack webhook for channel %s: %v", ch.Name, err)
-			return
-		}
-		provider = NewSlackProvider(config.WebhookURL)
-
-	default:
-		log.Printf("Unknown channel type: %s", ch.Type)
+	provider, err := NewProvider(ch.Type, ch.Config)
+	if err != nil {
+		// Covers the SSRF/domain checks too: a stored URL that now resolves to a
+		// private address is refused here, before anything is sent.
+		log.Printf("[Manager] Channel %s (%s) not sendable: %v", ch.Name, ch.Type, err)
 		return
 	}
 

@@ -11,6 +11,7 @@ import (
 	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/netguard"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
@@ -295,14 +296,14 @@ func (h *ServiceHandler) parseUptimeService(c *fiber.Ctx, id string) (*models.Se
 		return nil, fmt.Errorf("interval must be at least 5 seconds")
 	}
 	if service.Type == models.ServiceTypeHTTP {
-		if err := checker.ValidateURLForSSRF(service.URL); err != nil {
+		if err := netguard.ValidateURL(service.URL); err != nil {
 			return nil, err
 		}
 	} else {
 		if service.Port < 1 || service.Port > 65535 {
 			return nil, fmt.Errorf("port must be between 1 and 65535")
 		}
-		if err := checker.ValidateHostForSSRF(service.URL); err != nil {
+		if err := netguard.ValidateHost(service.URL); err != nil {
 			return nil, err
 		}
 	}

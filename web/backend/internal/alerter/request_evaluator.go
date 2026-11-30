@@ -103,8 +103,9 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 	case !breached && wasAlerting:
 		delete(e.alerting, rule.ID)
 		n = &Notification{
-			Severity: "info",
-			Message:  fmt.Sprintf("%s: %s recovered to %s", target, requestMetricLabel(rule.Metric), formatRequestValue(rule.Metric, value)),
+			Severity:  "info",
+			Recovered: true,
+			Message:   fmt.Sprintf("%s: %s recovered to %s", target, requestMetricLabel(rule.Metric), formatRequestValue(rule.Metric, value)),
 		}
 	}
 	e.mu.Unlock()

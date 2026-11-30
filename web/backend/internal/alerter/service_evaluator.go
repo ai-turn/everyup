@@ -130,6 +130,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 				Value:       reported,
 				Threshold:   rule.Threshold,
 				Severity:    "info",
+				Recovered:   true,
 				StatusCode:  statusCode,
 				Message:     buildEndpointRecoveryMessage(rule, serviceName, reported),
 				Time:        time.Now(),

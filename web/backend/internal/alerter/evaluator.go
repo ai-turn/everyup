@@ -136,6 +136,7 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 				Value:     value,
 				Threshold: rule.Threshold,
 				Severity:  "info",
+				Recovered: true,
 				Message: fmt.Sprintf("%s usage recovered to %.1f%% (threshold: %.1f%%) on %s",
 					strings.ToUpper(string(rule.Metric)), value, rule.Threshold, hostName),
 				Time: time.Now(),

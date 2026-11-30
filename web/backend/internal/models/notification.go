@@ -9,7 +9,7 @@ import (
 type NotificationChannel struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
-	Type      string    `json:"type"`   // "telegram" | "discord" | "slack"
+	Type      string    `json:"type"`   // "telegram" | "discord" | "slack" | "webhook" | "email" | "ntfy"
 	Config    string    `json:"config"` // JSON string
 	IsEnabled bool      `json:"isEnabled"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -40,6 +40,39 @@ type SlackConfig struct {
 	WebhookURL string `json:"webhookUrl"`
 }
 
+// WebhookConfig is a generic JSON POST target. HeaderName/HeaderValue are an
+// optional secret header (e.g. "Authorization" / "Bearer …").
+type WebhookConfig struct {
+	URL         string `json:"url"`
+	HeaderName  string `json:"headerName,omitempty"`
+	HeaderValue string `json:"headerValue,omitempty"`
+}
+
+// SMTP security modes for EmailConfig.Security.
+const (
+	SMTPSecurityStartTLS = "starttls"
+	SMTPSecurityTLS      = "tls"
+	SMTPSecurityNone     = "none"
+)
+
+// EmailConfig is an SMTP account that sends alert mail to one or more addresses.
+type EmailConfig struct {
+	Host     string   `json:"host"`
+	Port     int      `json:"port"`
+	Security string   `json:"security"` // SMTPSecurity*; empty means starttls
+	Username string   `json:"username,omitempty"`
+	Password string   `json:"password,omitempty"`
+	From     string   `json:"from"`
+	To       []string `json:"to"`
+}
+
+// NtfyConfig publishes to a ntfy topic (https://ntfy.sh or a self-hosted server).
+type NtfyConfig struct {
+	ServerURL string `json:"serverUrl,omitempty"` // empty means https://ntfy.sh
+	Topic     string `json:"topic"`
+	Token     string `json:"token,omitempty"`
+}
+
 // NotificationChannelCreateRequest represents the request to create a channel
 type NotificationChannelCreateRequest struct {
 	Name   string                 `json:"name"`
@@ -47,12 +80,16 @@ type NotificationChannelCreateRequest struct {
 	Config map[string]interface{} `json:"config"`
 }
 
-// secretConfigKey is the config field that holds each channel type's secret.
-// MaskConfig redacts it and KeepStoredSecret restores it, so they share one list.
-var secretConfigKey = map[string]string{
-	"telegram": "botToken",
-	"discord":  "webhookUrl",
-	"slack":    "webhookUrl",
+// secretConfigKeys are the config fields that hold each channel type's secrets.
+// MaskConfig redacts them and KeepStoredSecret restores them, so they share one list.
+// A webhook URL often carries its own token (n8n, Teams), so it is a secret too.
+var secretConfigKeys = map[string][]string{
+	"telegram": {"botToken"},
+	"discord":  {"webhookUrl"},
+	"slack":    {"webhookUrl"},
+	"webhook":  {"url", "headerValue"},
+	"email":    {"password"},
+	"ntfy":     {"token"},
 }
 
 const maskedSecret = "***"
@@ -61,13 +98,15 @@ const maskedSecret = "***"
 // Use this before returning channels in API responses.
 func (ch *NotificationChannel) MaskConfig() NotificationChannel {
 	masked := *ch
-	key := secretConfigKey[ch.Type]
+	keys := secretConfigKeys[ch.Type]
 	var cfg map[string]interface{}
-	if key == "" || json.Unmarshal([]byte(ch.Config), &cfg) != nil {
+	if len(keys) == 0 || json.Unmarshal([]byte(ch.Config), &cfg) != nil {
 		return masked
 	}
-	if v, _ := cfg[key].(string); v != "" {
-		cfg[key] = maskedSecret
+	for _, key := range keys {
+		if v, _ := cfg[key].(string); v != "" {
+			cfg[key] = maskedSecret
+		}
 	}
 	if b, err := json.Marshal(cfg); err == nil {
 		masked.Config = string(b)
@@ -75,16 +114,15 @@ func (ch *NotificationChannel) MaskConfig() NotificationChannel {
 	return masked
 }
 
-// KeepStoredSecret fills the request's secret from the stored channel when the
-// client sent it back empty or masked. The edit form never sees the real secret,
-// so saving without retyping it must not overwrite it. A type change has nothing
-// to fall back on and is left for validation to reject.
+// KeepStoredSecret fills the request's secrets from the stored channel when the
+// client sent them back empty or masked. The edit form never sees the real
+// secrets, so saving without retyping them must not overwrite them. A type change
+// has nothing to fall back on and is left for validation to reject.
+// ponytail: an optional secret (ntfy token, webhook header value) cannot be
+// cleared by sending it empty; clear the header name or recreate the channel.
 func (ch *NotificationChannel) KeepStoredSecret(req *NotificationChannelCreateRequest) {
-	key := secretConfigKey[req.Type]
-	if key == "" || req.Type != ch.Type {
-		return
-	}
-	if v, _ := req.Config[key].(string); v != "" && v != maskedSecret {
+	keys := secretConfigKeys[req.Type]
+	if len(keys) == 0 || req.Type != ch.Type {
 		return
 	}
 	var stored map[string]interface{}
@@ -94,5 +132,14 @@ func (ch *NotificationChannel) KeepStoredSecret(req *NotificationChannelCreateRe
 	if req.Config == nil {
 		req.Config = map[string]interface{}{}
 	}
-	req.Config[key] = stored[key]
+	for _, key := range keys {
+		if v, _ := req.Config[key].(string); v != "" && v != maskedSecret {
+			continue
+		}
+		if v, ok := stored[key]; ok {
+			req.Config[key] = v
+		} else {
+			delete(req.Config, key)
+		}
+	}
 }

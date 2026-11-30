@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/netguard"
 )
 
 // HTTPChecker performs HTTP uptime checks
@@ -24,7 +25,7 @@ func NewHTTPChecker() *HTTPChecker {
 					InsecureSkipVerify: true, // Allow self-signed certs
 				},
 				DisableKeepAlives: true,
-				DialContext:       safeDialContext(),
+				DialContext:       netguard.DialContext(),
 			},
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 10 {

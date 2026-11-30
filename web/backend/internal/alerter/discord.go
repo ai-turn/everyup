@@ -44,9 +44,9 @@ func (p *DiscordProvider) Send(notification Notification) error {
 		return fmt.Errorf("failed to marshal Discord payload: %w", err)
 	}
 
-	resp, err := http.Post(p.WebhookURL, "application/json", bytes.NewBuffer(payload))
+	resp, err := httpClient.Post(p.WebhookURL, "application/json", bytes.NewBuffer(payload))
 	if err != nil {
-		return fmt.Errorf("failed to send Discord webhook: %w", err)
+		return fmt.Errorf("failed to send Discord webhook: %w", redactURL(err))
 	}
 	defer resp.Body.Close()
 
