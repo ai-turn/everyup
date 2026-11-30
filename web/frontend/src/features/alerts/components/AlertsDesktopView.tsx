@@ -81,20 +81,7 @@ export function AlertsDesktopView({
   onAddRule,
 }: AlertsDesktopViewProps) {
   const { view, setView } = useListView();
-
-  // Channel form — right slide-over panel (same pattern as the rules tab)
-  const [channelFormOpen, setChannelFormOpen] = useState(false);
-  const [channelFormTarget, setChannelFormTarget] = useState<NotificationChannel | undefined>(undefined);
-  const [channelSubmitting, setChannelSubmitting] = useState(false);
-
-  const openChannelForm = (channel?: NotificationChannel) => {
-    setChannelFormTarget(channel);
-    setChannelFormOpen(true);
-  };
-  const closeChannelForm = () => {
-    setChannelFormOpen(false);
-    setChannelFormTarget(undefined);
-  };
+  const channelForm = useChannelFormPanel(onChannelsChanged);
 
   // 'failed' only for the history-tab mount triggered by the failed-logs link;
   // any normal tab click clears it (the key remounts the tab either way).
@@ -108,15 +95,8 @@ export function AlertsDesktopView({
     setActiveTab('history');
   };
 
-  const totalSent = stats?.totalSent ?? 0;
-  const totalFailed = stats?.totalFailed ?? 0;
-  const successRate = stats ? Math.round(stats.successRate) : null;
+  const { totalSent, totalFailed, successRate, rateBarColor } = summarize(stats);
   const totalNotifications = totalSent + totalFailed;
-  // 막대는 성공률이 있을 때만 그린다.
-  const rateBarColor = successRate == null ? ''
-    : successRate >= 95 ? 'bg-ok'
-    : successRate >= 80 ? 'bg-attn'
-    : 'bg-crit';
 
   const tabs: { key: TabType; label: string; count?: number }[] = [
     { key: 'rules',    label: '알림 규칙', count: rules.length },
@@ -130,7 +110,7 @@ export function AlertsDesktopView({
         title="알림"
       >
         {activeTab !== 'history' && (
-          <Button onClick={activeTab === 'rules' ? onAddRule : () => openChannelForm()}>
+          <Button onClick={activeTab === 'rules' ? onAddRule : () => channelForm.open()}>
             <Plus />
             {activeTab === 'rules' ? '규칙 추가' : '채널 추가'}
           </Button>
@@ -198,23 +178,7 @@ export function AlertsDesktopView({
         <NotificationHistoryTab key={historyStatus ?? 'default'} channels={channels} rules={rules} initialStatus={historyStatus} />
       ) : activeTab === 'channels' ? (
         <>
-          <FormSidePanel
-            open={channelFormOpen}
-            title={channelFormTarget
-              ? '채널 편집'
-              : '채널 추가'}
-            onClose={closeChannelForm}
-            footer={
-              <FormActions formId="channel-form" isEdit={!!channelFormTarget} isSubmitting={channelSubmitting} onCancel={closeChannelForm} />
-            }
-          >
-            <ChannelForm
-              channel={channelFormTarget}
-              onSuccess={onChannelsChanged}
-              onCancel={closeChannelForm}
-              onSubmittingChange={setChannelSubmitting}
-            />
-          </FormSidePanel>
+          {channelForm.panel}
           <div className="space-y-heading">
           {channelsError && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channelsError} onRetry={onRetryChannels} />}
           <ChannelsTable
@@ -225,8 +189,8 @@ export function AlertsDesktopView({
             togglingIds={togglingIds}
             testingIds={testingIds}
             testResults={testResults}
-            onAdd={() => openChannelForm()}
-            onEdit={openChannelForm}
+            onAdd={() => channelForm.open()}
+            onEdit={channelForm.open}
             onDelete={onDeleteChannel}
             onToggle={onToggleChannel}
             onTest={onTestChannel}
@@ -238,6 +202,56 @@ export function AlertsDesktopView({
       )}
     </>
   );
+}
+
+// 7일 발송 요약 수치. 성공률 막대는 성공률이 있을 때만 그린다.
+function summarize(stats: NotificationStats | null) {
+  const totalSent = stats?.totalSent ?? 0;
+  const totalFailed = stats?.totalFailed ?? 0;
+  const successRate = stats ? Math.round(stats.successRate) : null;
+  const rateBarColor = successRate == null ? ''
+    : successRate >= 95 ? 'bg-ok'
+    : successRate >= 80 ? 'bg-attn'
+    : 'bg-crit';
+  return { totalSent, totalFailed, successRate, rateBarColor };
+}
+
+// 채널 추가·편집 슬라이드 패널(규칙 탭과 같은 틀). 여는 함수와 패널 요소를 함께 돌려준다.
+function useChannelFormPanel(onSaved: () => void) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [target, setTarget] = useState<NotificationChannel | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+
+  const open = (channel?: NotificationChannel) => {
+    setTarget(channel);
+    setIsOpen(true);
+  };
+  const close = () => {
+    setIsOpen(false);
+    setTarget(undefined);
+  };
+
+  const panel = (
+    <FormSidePanel
+      open={isOpen}
+      title={target
+        ? '채널 편집'
+        : '채널 추가'}
+      onClose={close}
+      footer={
+        <FormActions formId="channel-form" isEdit={!!target} isSubmitting={submitting} onCancel={close} />
+      }
+    >
+      <ChannelForm
+        channel={target}
+        onSuccess={onSaved}
+        onCancel={close}
+        onSubmittingChange={setSubmitting}
+      />
+    </FormSidePanel>
+  );
+
+  return { open, panel };
 }
 
 // ─── Channels grid ─────────────────────────────────────────────────
