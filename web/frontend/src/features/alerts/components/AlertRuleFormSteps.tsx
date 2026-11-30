@@ -361,7 +361,7 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                 >
                     <Input
                         id="rule-cooldown"
-                        type="number" min={0} max={86400}
+                        type="number" min={1} max={86400}
                         invalid={!!errors.cooldown}
                         {...form.register('cooldown', { valueAsNumber: true })}
                     />

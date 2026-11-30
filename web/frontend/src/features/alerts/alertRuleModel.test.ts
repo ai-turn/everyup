@@ -41,7 +41,12 @@ describe('ruleSchema', () => {
 
     it('bounds duration and cooldown', () => {
         expect(Object.keys(issuesOf(values({ duration: 0, cooldown: 86401 })))).toEqual(['duration', 'cooldown']);
-        expect(issuesOf(values({ duration: 60, cooldown: 0 }))).toEqual({});
+        expect(issuesOf(values({ duration: 60, cooldown: 1 }))).toEqual({});
+    });
+
+    // 0 looks like "no cooldown", but the server turns it into 300s on create and re-alerts every evaluation on update.
+    it('rejects a zero cooldown', () => {
+        expect(issuesOf(values({ cooldown: 0 }))).toEqual({ cooldown: '1~86400 사이로 입력하세요' });
     });
 });
 
@@ -83,6 +88,14 @@ describe('toRulePayload', () => {
 
     it('sends empty ids as null and trims the custom message', () => {
         expect(toRulePayload(values(), '  hi  ')).toMatchObject({ agentId: null, serviceKey: null, serviceId: null, message: 'hi' });
+    });
+
+    it('reopens an ingest-time rule (stored cooldown 0) with a cooldown the form accepts', () => {
+        const saved = { ...toRulePayload(values({ ruleCategory: 'endpoint' }), ''), id: '1', isEnabled: true, isSystem: false, createdAt: '', updatedAt: '' } as AlertRule;
+        expect(saved.cooldown).toBe(0);
+        const form = ruleToFormValues(saved);
+        expect(form.cooldown).toBe(300);
+        expect(issuesOf({ ...form, ruleCategory: 'resource', metric: 'cpu' })).toEqual({});
     });
 
     it('round-trips every category through the saved form', () => {

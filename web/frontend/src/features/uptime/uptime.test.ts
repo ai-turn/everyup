@@ -45,11 +45,16 @@ describe('uptimeKpis', () => {
   });
 
   it('warns 14 days before the certificate expires and errors after', () => {
-    expect(cert('2026-12-15T00:00:00Z')).toMatchObject({ value: 'D-15', tone: undefined });
-    expect(cert('2026-12-14T00:00:00Z')).toMatchObject({ value: 'D-14', tone: 'warn' });
-    // Expiring later today still counts as a day left.
-    expect(cert('2026-11-30T12:00:00Z')).toMatchObject({ value: 'D-1', tone: 'warn' });
+    expect(cert('2026-12-15T00:00:00Z')).toMatchObject({ value: '15일 남음', tone: undefined });
+    expect(cert('2026-12-14T00:00:00Z')).toMatchObject({ value: '14일 남음', tone: 'warn' });
+    // Days are rounded down, like the server's CertDaysLeft, so later today is 0 days.
+    expect(cert('2026-11-30T12:00:00Z')).toMatchObject({ value: '오늘 만료', tone: 'warn' });
     expect(cert('2026-11-29T00:00:00Z')).toMatchObject({ value: '만료됨', tone: 'error' });
+  });
+
+  it('warns at the enabled certificate rule threshold instead of 14 days', () => {
+    expect(uptimeKpis({ certExpiresAt: '2026-12-15T00:00:00Z', certWarnDays: 30 })[2].tone).toBe('warn');
+    expect(uptimeKpis({ certExpiresAt: '2026-12-10T00:00:00Z', certWarnDays: 7 })[2].tone).toBeUndefined();
   });
 
   it('has no certificate stat without a certificate', () => {
