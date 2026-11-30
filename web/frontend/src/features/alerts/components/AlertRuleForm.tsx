@@ -1,117 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
-import { FormStep, Field } from './FormLayout';
-import { Button, Input, Select, Textarea } from '../../../components/common';
-import { ChannelIcon } from '../../../components/icons/ChannelIcons';
-import { getChannelName, getChannelStyle } from '../utils/channelMeta';
-import { SEVERITY_LABELS, severityTone } from '../utils/severityLabel';
-import { SeverityBadge } from './SeverityBadge';
+import { FormStep } from './FormLayout';
+import { Textarea } from '../../../components/common';
+import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
+import { useTargetNames } from '../ruleDisplay';
 import {
-    api,
-    type AlertRule,
-    type NotificationChannel,
-    type AgentServiceFlat,
-    type ConnectedAgent,
-    type ObservedService,
-    type InfrastructureResource,
-    type Server,
-    type UptimeMonitor,
-    type TelemetrySignal,
-} from '../../../services/api';
-import { containerLabel, directTargetLabel } from '../ruleDisplay';
-import { Activity, ChartLine, Cpu, Globe, Lock, ScrollText, SlidersHorizontal } from 'lucide-react';
+    CATEGORY_METRIC, categoryForSignals, directSignalFor, formTargetLabel, initialFormValues, previewSentence, recommendedValues,
+    ruleSchema, ruleToFormValues, toRulePayload, type AlertRuleFormInitial, type RuleCategory, type RuleFormValues, type RuleMetric,
+} from '../alertRuleModel';
+import { ChannelToggleList, ConditionStep, NotifyStep, RulePreview, TargetStep } from './AlertRuleFormSteps';
+import { Lock } from 'lucide-react';
 
-const ruleSchema = z.object({
-    name: z.string().trim().min(1, '규칙 이름을 입력하세요'),
-    ruleCategory: z.enum(['resource', 'endpoint', 'request', 'log', 'metric']),
-    metric: z.enum(['cpu', 'memory', 'disk', 'http_status', 'response_time', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99']),
-    metricName: z.string().optional(),
-    agentId: z.string().optional(),
-    serviceKey: z.string().optional(),
-    serviceId: z.string().optional(),
-    operator: z.enum(['gt', 'gte', 'lt', 'lte', 'eq']),
-    // 빈 칸은 valueAsNumber가 NaN으로 넘긴다. 숫자가 아니면 이 메시지가 나온다.
-    threshold: z.number({ error: '임계값을 입력하세요' }).min(0, '0 이상으로 입력하세요'),
-    duration: z.number({ error: '1~60 사이로 입력하세요' }).min(1, '1~60 사이로 입력하세요').max(60, '1~60 사이로 입력하세요'),
-    severity: z.enum(['critical', 'warning', 'info']),
-    cooldown: z.number({ error: '0~86400 사이로 입력하세요' }).min(0, '0~86400 사이로 입력하세요').max(86400, '0~86400 사이로 입력하세요'),
-    channelIds: z.array(z.string()),
-})
-    // 교차 필드 검사는 다른 칸이 틀려도 함께 돌린다(when). 그래야 첫 제출에서 모든 인라인 오류가 한 번에 보인다.
-    .refine(data => data.ruleCategory !== 'metric' || !!data.metricName?.trim(), { path: ['metricName'], message: '메트릭 이름을 입력하세요', when: () => true })
-    // A window over every service at once would let one noisy service hide another.
-    .refine(data => data.ruleCategory !== 'request' || !!data.serviceKey || !!data.serviceId, { path: ['serviceKey'], message: '대상을 선택하세요', when: () => true });
+export type { AlertRuleFormInitial };
 
-type RuleFormValues = z.infer<typeof ruleSchema>;
-type RuleCategory = RuleFormValues['ruleCategory'];
-
-/** 새 규칙 폼의 초기값. 대상 필터 목록의 `추가`와 메트릭 단독 보기의 `알림 추가`가 같은 통로로 넘긴다. */
-export type AlertRuleFormInitial = Partial<Pick<RuleFormValues, 'ruleCategory' | 'metricName' | 'agentId' | 'serviceKey' | 'serviceId'>>;
-
-const CATEGORY_METRIC: Record<RuleCategory, RuleFormValues['metric']> = {
-    endpoint: 'http_status', request: 'error_rate', log: 'log_level', metric: 'otel_metric', resource: 'cpu',
-};
-
-// 직접 연결 서비스는 그 신호를 받는 경우에만 대상 목록에 나온다.
-function directSignalFor(category: RuleCategory, metric: RuleFormValues['metric']): TelemetrySignal | null {
-    if (category === 'metric') return 'metrics';
-    if (category === 'log') return metric === 'api_status_code' ? 'traces' : 'logs';
-    if (category === 'request') return 'traces';
-    return null;
-}
-
-function initialFormValues(initial?: AlertRuleFormInitial): RuleFormValues {
-    const ruleCategory = initial?.ruleCategory ?? 'endpoint';
-    const metric = CATEGORY_METRIC[ruleCategory];
-    const preset = recommendedValues(metric);
-    return {
-        name: '', ruleCategory, metric, metricName: '', agentId: '', serviceKey: '', serviceId: '',
-        operator: preset.operator, threshold: preset.threshold, duration: preset.duration ?? 1,
-        severity: 'warning', cooldown: 300, channelIds: [],
-        ...initial,
-    };
-}
-
-const OPERATOR_SYMBOLS: Record<string, string> = {
-    gt: '>',
-    gte: '>=',
-    lt: '<',
-    lte: '<=',
-    eq: '=',
-};
-
-// 지표별 권장 조건. 문제가 생겼을 때 참이 되는 조건만 둔다. 평소에 참인 "정상" 조건은 늘 발동하므로 두지 않는다(A-08).
-function recommendedValues(metric: RuleFormValues['metric']): { operator: RuleFormValues['operator']; threshold: number; duration?: number } {
-    if (metric === 'http_status') return { operator: 'gte', threshold: 400 };
-    if (metric === 'response_time') return { operator: 'gt', threshold: 3000 };
-    if (metric === 'log_level') return { operator: 'gte', threshold: 3 };
-    if (metric === 'api_status_code') return { operator: 'gte', threshold: 500 };
-    // 메트릭은 공통 기본값이 없다. 임계값을 비워 두고 사용자가 정하게 한다(빈 칸이면 NaN이라 검증에 걸린다).
-    if (metric === 'otel_metric') return { operator: 'gt', threshold: NaN };
-    if (metric === 'error_rate') return { operator: 'gt', threshold: 5, duration: 5 };
-    if (metric === 'latency_p95') return { operator: 'gt', threshold: 1000, duration: 5 };
-    if (metric === 'latency_p99') return { operator: 'gt', threshold: 2000, duration: 5 };
-    return { operator: 'gt', threshold: 80, duration: 3 };
-}
-
-function buildDefaultMessage(metric: RuleFormValues['metric'], operator: RuleFormValues['operator'], threshold: number, duration: number): string {
-    const opSym = OPERATOR_SYMBOLS[operator] ?? operator;
-    if (metric === 'http_status') return `HTTP Status ${opSym} ${threshold} detected`;
-    if (metric === 'response_time') return `Response Time ${opSym} ${threshold}ms detected`;
-    if (metric === 'log_level') return `Log {level}: {message}`;
-    if (metric === 'api_status_code') return `{method} {path} → {status} ({duration}ms)`;
-    if (metric === 'otel_metric') return `{service_name} {metric} = {value} (threshold ${opSym} {threshold})`;
-    if (metric === 'error_rate' || metric === 'latency_p95' || metric === 'latency_p99') {
-        const label = { error_rate: 'error rate', latency_p95: 'p95 latency', latency_p99: 'p99 latency' }[metric];
-        return `{service_name}: ${label} {value} over the last ${duration}min (threshold ${opSym} {threshold})`;
-    }
-    const metricLabel = { cpu: 'CPU', memory: 'Memory', disk: 'Disk' }[metric] ?? metric.toUpperCase();
-    return `${metricLabel} usage ${opSym} ${threshold}%, sustained for ${duration}min on {host_name}`;
-}
+const toggleId = (ids: string[], id: string) => ids.includes(id) ? ids.filter(c => c !== id) : [...ids, id];
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -144,9 +49,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
     // 시드되는 시스템 규칙은 서버 시작 알림 하나다(migrations.go system-boot).
     const systemTrigger = rule.id === 'system-boot' ? '서버가 시작될 때' : '시스템이 정한 조건';
 
-    const handleToggleChannel = (id: string) => {
-        setSelectedChannels(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]);
-    };
+    const handleToggleChannel = (id: string) => setSelectedChannels(prev => toggleId(prev, id));
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -187,15 +90,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
 
                     <FormStep n={3} title="알림 채널" subtitle="발송할 채널 선택">
                         <div role="group" aria-label="알림 채널" className="space-y-label">
-                            {channels.length === 0 ? (
-                                <p className="type-body text-text-muted">등록된 알림 채널이 없습니다</p>
-                            ) : channels.map(ch => (
-                                <button key={ch.id} type="button" onClick={() => handleToggleChannel(ch.id)} aria-pressed={selectedChannels.includes(ch.id)}
-                                    className={`w-full flex items-center gap-3 px-3 py-2.5 border-2 rounded-xl transition-colors ${selectedChannels.includes(ch.id) ? 'border-accent bg-accent/5 text-text' : 'border-border text-text-muted'}`}>
-                                    <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
-                                    <span className="type-control flex-1 text-left">{ch.name}</span>
-                                </button>
-                            ))}
+                            <ChannelToggleList channels={channels} selectedIds={selectedChannels} onToggle={handleToggleChannel} />
                             {selectedChannels.length === 0 && channels.length > 0 && (
                                 <p className="type-body text-text-muted">비우면 전체 채널</p>
                             )}
@@ -248,44 +143,34 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
 
 // ─── Full rule form ───────────────────────────────────────────────────────────
 
+// 검증 실패 시 포커스를 옮길 순서(필드, 입력 id).
+const INVALID_FOCUS_ORDER: [keyof RuleFormValues, string][] = [['serviceKey', 'rule-target'], ['metricName', 'rule-metric'], ['name', 'rule-name'], ['threshold', 'rule-threshold'], ['duration', 'rule-duration'], ['cooldown', 'rule-cooldown']];
+
 function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmittingChange }: AlertRuleFormProps) {
 
     const isEdit = !!rule;
-    const [agentServices, setAgentServices] = useState<AgentServiceFlat[]>([]);
-    const [agents, setAgents] = useState<ConnectedAgent[]>([]);
-    const [directServices, setDirectServices] = useState<ObservedService[]>([]);
-    const [infrastructureResources, setInfrastructureResources] = useState<InfrastructureResource[]>([]);
-    const [uptimeMonitors, setUptimeMonitors] = useState<UptimeMonitor[]>([]);
-    const [servers, setServers] = useState<Server[]>([]);
+    // 대상 선택지와 미리보기의 이름. 직접 대상의 이름 앞에는 서버 이름을 붙이고, 못 불러온 목록은 비어 있을 뿐이다.
+    const names = useTargetNames();
     const [customMessage, setCustomMessage] = useState('');
 
-    const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitted } } = useForm<RuleFormValues>({
+    const form = useForm<RuleFormValues>({
         resolver: zodResolver(ruleSchema),
         mode: 'onBlur',
         defaultValues: initialFormValues(initial),
     });
+    const { handleSubmit, reset, setValue, watch, formState: { isSubmitted } } = form;
+    const values = watch();
 
-    const watchedCategory  = watch('ruleCategory');
-    const watchedMetric    = watch('metric');
-    const watchedOperator  = watch('operator');
-    const watchedThreshold = watch('threshold');
-    const watchedDuration  = watch('duration');
-    const watchedAgentId   = watch('agentId') ?? '';
-    const watchedServiceKey = watch('serviceKey') ?? '';
-    const watchedServiceId = watch('serviceId') ?? '';
-    const watchedChannelIds = watch('channelIds');
-    const watchedSeverity  = watch('severity');
-    const watchedName      = watch('name');
-
+    // 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 카테고리를 고른다. 직접 연결 서비스가 아니면(업타임 모니터) 업타임 그대로다.
+    // ponytail: 대상 이름 목록과 따로 한 번 더 받는다. 이 경우(대상만 넘어온 새 규칙)에만 요청한다.
     useEffect(() => {
-        api.getAllAgentServicesFlat().then(svcs => setAgentServices(svcs ?? [])).catch(() => { });
-        api.getAgents().then(agts => setAgents(agts ?? [])).catch(() => { });
+        const serviceId = initial?.serviceId;
+        if (isEdit || initial?.ruleCategory || !serviceId) return;
+        let active = true;
         api.getObservedServices().then(rows => {
-            setDirectServices(rows ?? []);
-            // 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 카테고리를 고른다. 직접 연결 서비스가 아니면(업타임 모니터) 업타임 그대로다.
-            const signals = (rows ?? []).find(service => service.id === initial?.serviceId)?.signals;
-            if (isEdit || initial?.ruleCategory || !signals) return;
-            const category: RuleCategory = signals.includes('metrics') ? 'metric' : signals.includes('traces') ? 'request' : 'log';
+            const signals = (rows ?? []).find(service => service.id === serviceId)?.signals;
+            if (!active || !signals) return;
+            const category = categoryForSignals(signals);
             const metric = CATEGORY_METRIC[category];
             setValue('ruleCategory', category);
             setValue('metric', metric);
@@ -294,34 +179,12 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
             setValue('threshold', preset.threshold);
             if (preset.duration != null) setValue('duration', preset.duration);
         }).catch(() => { });
-        api.getInfrastructureResources().then(rows => setInfrastructureResources(rows ?? [])).catch(() => { });
-        // 업타임 규칙은 업타임 모니터 하나를 대상으로 할 수 있다(서버는 service_id로 평가한다).
-        api.getUptimeMonitors().then(rows => setUptimeMonitors(rows ?? [])).catch(() => { });
-        // 직접 대상의 이름 앞에 서버 이름을 붙인다. 못 불러오면 대상 이름만 보인다.
-        api.getServers({ includeDocker: true }).then(rows => setServers(rows ?? [])).catch(() => { });
+        return () => { active = false; };
     }, [isEdit, initial?.ruleCategory, initial?.serviceId, setValue]);
 
     useEffect(() => {
         if (rule) {
-            const metric = rule.metric as RuleFormValues['metric'];
-            const ruleCategory: RuleCategory = metric === 'otel_metric' ? 'metric'
-                : rule.type === 'request' ? 'request'
-                : rule.type === 'service' ? 'endpoint' : rule.type === 'log' ? 'log' : 'resource';
-            reset({
-                name: rule.name,
-                ruleCategory,
-                metric,
-                metricName: rule.metricName ?? '',
-                agentId: rule.agentId ?? '',
-                serviceKey: rule.serviceKey ?? '',
-                serviceId: rule.serviceId ?? '',
-                operator: rule.operator,
-                threshold: rule.threshold,
-                duration: rule.duration,
-                severity: rule.severity,
-                cooldown: rule.cooldown || 300,
-                channelIds: rule.channelIds || [],
-            });
+            reset(ruleToFormValues(rule));
             setCustomMessage(rule.message ?? '');
         }
     }, [rule, reset]);
@@ -329,22 +192,26 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
     // 제출한 뒤에는 고칠 때마다 다시 검증해 인라인 오류를 바로 지운다.
     const revalidate = { shouldValidate: isSubmitted };
 
-    const applyRecommended = (metric: RuleFormValues['metric']) => {
+    const applyRecommended = (metric: RuleMetric) => {
         const vals = recommendedValues(metric);
         setValue('operator', vals.operator);
         setValue('threshold', vals.threshold, revalidate);
         if (vals.duration != null) setValue('duration', vals.duration);
     };
 
+    // 대상 필터에서 넘어온 대상은 새 카테고리도 그 대상을 고를 수 있으면 유지한다.
+    const canKeepTarget = (cat: RuleCategory) => {
+        if (cat === 'resource' || values.ruleCategory === 'resource') return false;
+        const serviceId = values.serviceId;
+        if (!serviceId) return true;
+        if (cat === 'endpoint') return names.uptimeMonitors.some(monitor => monitor.id === serviceId);
+        const signal = directSignalFor(cat, CATEGORY_METRIC[cat]);
+        return !!signal && !!names.directServices.find(service => service.id === serviceId)?.signals.includes(signal);
+    };
+
     const handleCategoryChange = (cat: RuleCategory) => {
         const newMetric = CATEGORY_METRIC[cat];
-        // 대상 필터에서 넘어온 대상은 새 카테고리도 그 대상을 고를 수 있으면 유지한다.
-        const signal = directSignalFor(cat, newMetric);
-        const keepTarget = cat !== 'resource' && watchedCategory !== 'resource' && (watchedServiceId
-            ? (cat === 'endpoint'
-                ? uptimeMonitors.some(monitor => monitor.id === watchedServiceId)
-                : !!signal && !!directServices.find(service => service.id === watchedServiceId)?.signals.includes(signal))
-            : true);
+        const keepTarget = canKeepTarget(cat);
         setValue('ruleCategory', cat);
         if (!keepTarget) {
             setValue('agentId', '');
@@ -357,45 +224,15 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
         applyRecommended(newMetric);
     };
 
-    const handleMetricChange = (m: RuleFormValues['metric']) => {
+    const handleMetricChange = (m: RuleMetric) => {
         setValue('metric', m);
         applyRecommended(m);
-    };
-
-    const handleToggleChannel = (channelId: string) => {
-        const current = watchedChannelIds || [];
-        setValue('channelIds', current.includes(channelId)
-            ? current.filter(id => id !== channelId)
-            : [...current, channelId]);
     };
 
     const onSubmit = async (data: RuleFormValues) => {
         onSubmittingChange?.(true);
         try {
-            const isEndpoint = data.ruleCategory === 'endpoint';
-            const isLog = data.ruleCategory === 'log';
-            const isMetric = data.ruleCategory === 'metric';
-            const isRequest = data.ruleCategory === 'request';
-            const scoped = isEndpoint || isLog || isMetric || isRequest;
-            const payload = {
-                name: data.name,
-                // metric rules share the connected-agent (service) rule type.
-                type: isRequest ? 'request' as const : isLog ? 'log' as const : (isEndpoint || isMetric) ? 'service' as const : 'resource' as const,
-                metric: data.metric,
-                metricName: isMetric ? (data.metricName || '') : '',
-                agentId: data.agentId || null,
-                serviceKey: scoped ? (data.serviceKey || null) : null,
-                serviceId: scoped ? (data.serviceId || null) : null,
-                operator: data.operator,
-                threshold: data.threshold,
-                duration: data.duration,
-                severity: data.severity,
-                // ingest-time evals (log/endpoint/metric) are dedup-driven, cooldown 0;
-                // windowed request rules re-check every minute and need the cooldown.
-                cooldown: scoped && !isRequest ? 0 : data.cooldown,
-                message: customMessage.trim() || '',
-                channelIds: data.channelIds,
-            };
+            const payload = toRulePayload(data, customMessage);
             if (isEdit && rule) {
                 await api.updateAlertRule(rule.id, payload);
                 toast.success('규칙이 수정되었습니다');
@@ -412,94 +249,14 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
         }
     };
 
-    const isEndpoint = watchedCategory === 'endpoint';
-    const isLog = watchedCategory === 'log';
-    const isMetric = watchedCategory === 'metric';
-    const isRequest = watchedCategory === 'request';
-    const isApiStatus = watchedMetric === 'api_status_code';
-    const watchedMetricName = watch('metricName') ?? '';
-    const metricLabel = isMetric ? (watchedMetricName || '메트릭') : ({ cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', log_level: '로그 레벨', api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '에러율', latency_p95: 'p95 지연', latency_p99: 'p99 지연' }[watchedMetric] ?? watchedMetric);
-    const thresholdUnit = watchedMetric === 'response_time' || watchedMetric === 'latency_p95' || watchedMetric === 'latency_p99' ? 'ms' : (watchedMetric === 'http_status' || watchedMetric === 'log_level' || isApiStatus || isMetric) ? '' : '%';
-
-    // Metric-name suggestions for the datalist: the selected service's exported
-    // OTLP metrics. Free text still allowed when no service is selected.
-    const [metricNameOptions, setMetricNameOptions] = useState<string[]>([]);
-    useEffect(() => {
-        const request = !isMetric ? null
-            : watchedServiceId ? api.getObservedServiceOtelMetricNames(watchedServiceId)
-            : watchedAgentId && watchedServiceKey ? api.getAgentServiceOtelMetricNames(watchedAgentId, watchedServiceKey)
-            : null;
-        if (!request) { setMetricNameOptions([]); return; }
-        let active = true;
-        request
-            .then(names => { if (active) setMetricNameOptions([...new Set((names ?? []).map(n => n.metricName))]); })
-            .catch(() => { if (active) setMetricNameOptions([]); });
-        return () => { active = false; };
-    }, [isMetric, watchedAgentId, watchedServiceKey, watchedServiceId]);
-    const selectedAgentService = agentServices.find(s => s.agentId === watchedAgentId && s.key === watchedServiceKey);
-    const selectedAgent = agents.find(a => a.id === watchedAgentId);
-    const selectedInfrastructureResource = infrastructureResources.find(resource => resource.id === watchedAgentId);
-    const directSignal = directSignalFor(watchedCategory, watchedMetric);
-    const availableDirectServices = directSignal
-        ? directServices.filter(service => service.signals.includes(directSignal))
-        : [];
-    const selectedDirectService = isEndpoint
-        ? uptimeMonitors.find(monitor => monitor.id === watchedServiceId)
-        : directServices.find(service => service.id === watchedServiceId);
-    // 대상 선택지는 종류(컨테이너, 서버의 직접 대상)로 묶고 묶음 안에서 라벨순이다. 문구는 그대로 "서버 / 대상"이다.
-    // Docker 호스트도 서버라(ADR 0012) 컨테이너 앞의 이름도 서버 이름이다.
-    const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, 'ko');
-    const dockerTargets = agentServices.map(svc => ({ value: `${svc.agentId}:::${svc.key}`, label: containerLabel(svc, agents, servers) })).sort(byLabel);
-    const serverTargets = [...availableDirectServices, ...(isEndpoint ? uptimeMonitors : [])]
-        .map(target => ({ value: `direct:::${target.id}`, label: directTargetLabel(target, servers) })).sort(byLabel);
-    const dockerResources = infrastructureResources.filter(resource => resource.adapter !== 'otel-collector')
-        .map(resource => ({ value: resource.id, label: directTargetLabel(resource, servers) })).sort(byLabel);
-    const serverResources = infrastructureResources.filter(resource => resource.adapter === 'otel-collector')
-        .map(resource => ({ value: resource.id, label: directTargetLabel(resource, servers) })).sort(byLabel);
-    const targetGroups = (docker: { value: string; label: string }[], direct: { value: string; label: string }[]) =>
-        ([['Docker Collector', docker], ['직접 연결', direct]] as const).filter(([, items]) => items.length > 0).map(([label, items]) => (
-            <optgroup key={label} label={label}>
-                {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-            </optgroup>
-        ));
-
-    const targetLabel = isEndpoint || isLog || isRequest || isMetric
-        ? (selectedDirectService
-            ? directTargetLabel(selectedDirectService, servers)
-            : watchedAgentId && watchedServiceKey
-            ? (selectedAgentService ? containerLabel(selectedAgentService, agents, servers) : watchedServiceKey)
-            : (isRequest ? '대상 선택 필요' : isLog ? '로그를 보내는 모든 대상' : isMetric ? '모든 대상' : '전체 업타임 대상'))
-        : watchedCategory === 'resource' && watchedAgentId
-            ? (selectedInfrastructureResource ? directTargetLabel(selectedInfrastructureResource, servers) : selectedAgent?.name ?? watchedAgentId)
-            : (watchedAgentId ? (selectedAgent?.name ?? watchedAgentId) : '전체 인프라');
-
-    // 서버는 채널을 고르지 않으면 켜진 채널 전부로, 고른 채널도 켜진 것에만 보낸다.
-    const previewChannels = (watchedChannelIds.length === 0
-        ? channels
-        : channels.filter(c => watchedChannelIds.includes(c.id))).filter(c => c.isEnabled);
-
-    // 미리보기 문장(§3 대안 B). 평가 방식은 카테고리의 서버 평가기를 따른다.
-    const operatorWord = { gt: '초과', gte: '이상', lt: '미만', lte: '이하', eq: '' }[watchedOperator];
-    const thresholdText = Number.isNaN(watchedThreshold) ? '?'
-        : watchedMetric === 'log_level' ? (['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'][watchedThreshold] ?? String(watchedThreshold))
-        : `${watchedThreshold}${thresholdUnit}`;
-    const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
-    const evaluationText = isEndpoint ? `${conditionText}인 체크가 ${watchedDuration}회 연속이면`
-        : isRequest ? `최근 ${watchedDuration}분 ${conditionText}이면`
-        : watchedCategory === 'resource' ? `${conditionText} 상태로 ${watchedDuration}분 지속되면`
-        : `${conditionText}이면 수신 즉시`;
-    const channelText = channels.length === 0 ? '등록된 채널이 없어 보내지 않습니다'
-        : previewChannels.length === 0 ? '켜진 채널이 없어 보내지 않습니다'
-        : `${watchedChannelIds.length === 0 ? '켜진 채널 전체' : previewChannels.length === 1 ? previewChannels[0].name : `채널 ${previewChannels.length}개`}로 ${SEVERITY_LABELS[watchedSeverity]} 알림을 보냅니다`;
-    const previewSentence = `${targetLabel}에서 ${evaluationText} ${channelText}.`;
+    const stepProps = { form, values, revalidate };
 
     return (
         <form
             id="alert-rule-form"
             // 검증 실패는 필드 아래 인라인 메시지가 정본이다(DESIGN §7). 첫 오류 필드로 포커스를 옮겨 화면에 보이게 한다.
             onSubmit={handleSubmit(onSubmit, invalid => {
-                const order: [keyof RuleFormValues, string][] = [['serviceKey', 'rule-target'], ['metricName', 'rule-metric'], ['name', 'rule-name'], ['threshold', 'rule-threshold'], ['duration', 'rule-duration'], ['cooldown', 'rule-cooldown']];
-                const first = order.find(([field]) => invalid[field]);
+                const first = INVALID_FOCUS_ORDER.find(([field]) => invalid[field]);
                 if (first) document.getElementById(first[1])?.focus();
             })}
         >
@@ -507,372 +264,28 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
 
                 {/* ── Left: form steps ─────────────────────────────────── */}
                 <div className="section-stack min-w-0">
-
-                    {/* Step 1: Target */}
-                    <FormStep n={1} title="대상">
-                        <Field label="카테고리">
-                            <div role="group" aria-label="카테고리" className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
-                                {([
-                                    { value: 'endpoint' as const, label: '업타임', icon: Activity },
-                                    { value: 'request'  as const, label: 'API 요청', icon: Globe },
-                                    { value: 'log'      as const, label: '로그',        icon: ScrollText },
-                                    { value: 'metric'   as const, label: '메트릭', icon: ChartLine },
-                                    { value: 'resource' as const, label: '인프라', icon: Cpu },
-                                ]).map(cat => (
-                                    <button
-                                        key={cat.value}
-                                        type="button"
-                                        onClick={() => handleCategoryChange(cat.value)}
-                                        aria-pressed={watchedCategory === cat.value}
-                                        className={`flex items-center gap-2 px-3 py-3 border-2 rounded-xl transition-colors text-left ${
-                                            watchedCategory === cat.value
-                                                ? 'border-accent bg-accent-bg text-text'
-                                                : 'border-border text-text-muted hover:border-border'
-                                        }`}
-                                    >
-                                        <cat.icon />
-                                        <span className="type-control whitespace-nowrap">{cat.label}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        </Field>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <Field
-                                htmlFor="rule-target"
-                                label="대상"
-                                required={isRequest}
-                                error={errors.serviceKey?.message}
-                                hint={isRequest ? null : !watchedAgentId && !watchedServiceId ? '미선택 시 모든 대상에 적용됩니다' : null}
-                            >
-                                {isEndpoint || isLog || isMetric || isRequest ? (
-                                    <Select
-                                        id="rule-target"
-                                        value={watchedServiceId ? `direct:::${watchedServiceId}` : watchedAgentId && watchedServiceKey ? `${watchedAgentId}:::${watchedServiceKey}` : ''}
-                                        onChange={e => {
-                                            const val = e.target.value;
-                                            if (!val) { setValue('agentId', ''); setValue('serviceId', ''); setValue('serviceKey', '', revalidate); }
-                                            else {
-                                                const [scope, key] = val.split(':::');
-                                                if (scope === 'direct') { setValue('serviceId', key); setValue('agentId', ''); setValue('serviceKey', '', revalidate); }
-                                                else { setValue('agentId', scope); setValue('serviceId', ''); setValue('serviceKey', key, revalidate); }
-                                            }
-                                        }}
-
-                                    >
-                                        <option value="">{isRequest ? '대상 선택' : isLog ? '로그를 보내는 모든 대상' : isMetric ? '모든 대상' : '전체 업타임 대상'}</option>
-                                        {targetGroups(dockerTargets, serverTargets)}
-                                    </Select>
-                                ) : (
-                                    <Select
-                                        id="rule-target"
-                                        value={watchedAgentId}
-                                        onChange={e => { setValue('agentId', e.target.value); setValue('serviceKey', ''); }}
-
-                                    >
-                                        <option value="">전체 인프라</option>
-                                        {targetGroups(dockerResources, serverResources)}
-                                    </Select>
-                                )}
-                            </Field>
-
-                            <Field htmlFor={isMetric ? 'rule-metric' : undefined} label="지표" required={isMetric} error={isMetric ? errors.metricName?.message : undefined} hint={isMetric && !watchedServiceKey && !watchedServiceId ? '대상을 선택하면 수집된 메트릭이 제안됩니다' : null}>
-                                {isMetric ? (
-                                    <>
-                                        <Input
-                                            id="rule-metric"
-                                            list="otel-metric-names"
-                                            value={watchedMetricName}
-                                            onChange={e => setValue('metricName', e.target.value, revalidate)}
-                                            invalid={!!errors.metricName}
-                                            placeholder="예: jvm.memory.used"
-
-                                        />
-                                        <datalist id="otel-metric-names">
-                                            {metricNameOptions.map(n => <option key={n} value={n} />)}
-                                        </datalist>
-                                    </>
-                                ) : (
-                                    <div role="group" aria-label="지표" className="flex flex-wrap gap-2">
-                                        {(isLog
-                                            ? ['log_level', 'api_status_code'] as const
-                                            : isRequest
-                                            ? ['error_rate', 'latency_p95', 'latency_p99'] as const
-                                            : isEndpoint
-                                            ? ['http_status', 'response_time'] as const
-                                            : ['cpu', 'memory', 'disk'] as const
-                                        ).map(m => (
-                                            <button
-                                                key={m}
-                                                type="button"
-                                                onClick={() => handleMetricChange(m)}
-                                                aria-pressed={watchedMetric === m}
-                                                className={`min-h-11 px-3 py-2 rounded-lg text-sm border-2 transition-colors sm:min-h-0 ${
-                                                    watchedMetric === m
-                                                        ? 'border-accent bg-accent-bg text-text'
-                                                        : 'border-border text-text-muted hover:border-border'
-                                                }`}
-                                            >
-                                                {m === 'log_level' ? '로그 레벨' : m === 'api_status_code' ? 'API 요청'
-                                                    : m === 'error_rate' ? '에러율' : m === 'latency_p95' ? 'p95 지연' : m === 'latency_p99' ? 'p99 지연'
-                                                    : m === 'cpu' ? 'CPU' : m === 'memory' ? '메모리' : m === 'disk' ? '디스크' : m === 'http_status' ? 'HTTP 상태' : '응답 시간'}
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-                            </Field>
-                        </div>
-
-                        <Field htmlFor="rule-name" label="규칙 이름" required error={errors.name?.message}>
-                            <Input
-                                id="rule-name"
-                                invalid={!!errors.name}
-                                {...register('name')}
-                                placeholder="예: 결제 API 응답 지연"
-
-                            />
-                        </Field>
-                    </FormStep>
-
-                    {/* Step 2: Condition. 연산자·임계값은 늘 보인다. 평가 방식 칸은 카테고리의 서버 평가기를 따른다. */}
-                    <FormStep n={2} title="조건">
-                        <div className="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_1fr] gap-3 items-start">
-                            <Field htmlFor="rule-operator" label="연산자">
-                                {/* 공용 Select는 register의 ref를 받지 못해 표시가 첫 옵션에 머문다. 값을 직접 묶는다. */}
-                                <Select
-                                    id="rule-operator"
-                                    value={watchedOperator}
-                                    onChange={e => setValue('operator', e.target.value as RuleFormValues['operator'])}
-                                    className="w-20"
-                                >
-                                    <option value="gt">&gt;</option>
-                                    <option value="gte">&ge;</option>
-                                    <option value="lt">&lt;</option>
-                                    <option value="lte">&le;</option>
-                                    <option value="eq">=</option>
-                                </Select>
-                            </Field>
-                            <Field htmlFor="rule-threshold" label="임계값" required error={errors.threshold?.message}>
-                                {watchedMetric === 'log_level' ? (
-                                    // 로그 레벨은 숫자로 저장된다. 이름으로 고르게 한다.
-                                    <Select
-                                        id="rule-threshold"
-                                        value={watchedThreshold}
-                                        onChange={e => setValue('threshold', Number(e.target.value), revalidate)}
-                                    >
-                                        <option value={4}>ERROR</option>
-                                        <option value={3}>WARN</option>
-                                        <option value={2}>INFO</option>
-                                        <option value={1}>DEBUG</option>
-                                        <option value={0}>TRACE</option>
-                                    </Select>
-                                ) : (
-                                    <div className="flex">
-                                        <Input
-                                            id="rule-threshold"
-                                            type="number"
-                                            step="any"
-                                            invalid={!!errors.threshold}
-                                            aria-describedby={errors.threshold ? 'rule-threshold-error' : undefined}
-                                            {...register('threshold', { valueAsNumber: true })}
-                                            className={thresholdUnit ? 'rounded-r-none' : ''}
-                                        />
-                                        {thresholdUnit && (
-                                            <span className="px-3 py-2.5 bg-surface-hover border border-l-0 border-border rounded-r-lg type-label text-text-muted">
-                                                {thresholdUnit}
-                                            </span>
-                                        )}
-                                    </div>
-                                )}
-                            </Field>
-                            {isEndpoint || isRequest || watchedCategory === 'resource' ? (
-                                <Field
-                                    htmlFor="rule-duration"
-                                    label={isEndpoint ? '연속 체크 횟수' : isRequest ? '평가 구간 (분)' : '지속 시간 (분)'}
-                                    error={errors.duration?.message}
-                                    hint={isEndpoint ? '이 횟수만큼 연속으로 맞으면 한 번 보내고, 복구되면 한 번 더 보냅니다' : undefined}
-                                >
-                                    <Input
-                                        id="rule-duration"
-                                        type="number" min={1} max={isEndpoint ? 20 : 60}
-                                        invalid={!!errors.duration}
-                                        {...register('duration', { valueAsNumber: true })}
-                                    />
-                                </Field>
-                            ) : (
-                                <Field label="평가 방식">
-                                    <p className="type-body text-text-muted py-2.5">수신 즉시</p>
-                                </Field>
-                            )}
-                        </div>
-
-                        {/* 메트릭 규칙은 수신 시점에 바로 비교하고 시리즈별 중복 억제로만 거른다(otlp_ingest evaluateOtelMetricAlerts).
-                            지속 시간·쿨다운은 서버가 쓰지 않으므로 받지 않는다. */}
-                        {isMetric ? (
-                            <p className="type-body text-text-muted">수신할 때마다 평가합니다. 같은 시리즈는 일정 시간(기본 5분)에 한 번만 보냅니다.</p>
-                        ) : (
-                            <div>
-                                <Button type="button" variant="ghost" size="sm" className="min-h-11 sm:min-h-0" onClick={() => applyRecommended(watchedMetric)}>
-                                    <SlidersHorizontal />
-                                    권장값 채우기
-                                </Button>
-                            </div>
-                        )}
-
-                        {!isEndpoint && !isLog && !isMetric && (
-                            <Field
-                                htmlFor="rule-cooldown"
-                                label="쿨다운 (초)"
-                                hint="동일 규칙은 이 시간 내 재발송하지 않음"
-                                error={errors.cooldown?.message}
-                            >
-                                <Input
-                                    id="rule-cooldown"
-                                    type="number" min={0} max={86400}
-                                    invalid={!!errors.cooldown}
-                                    {...register('cooldown', { valueAsNumber: true })}
-                                />
-                            </Field>
-                        )}
-
-                    </FormStep>
-
-                    {/* Step 3: Notify */}
-                    <FormStep n={3} title="알림">
-                        <Field label="심각도">
-                            <div role="group" aria-label="심각도" className="grid grid-cols-3 gap-2">
-                                {(['critical', 'warning', 'info'] as const).map(value => ({ value, ...severityTone(value) })).map(s => (
-                                    <button
-                                        key={s.value}
-                                        type="button"
-                                        onClick={() => setValue('severity', s.value)}
-                                        aria-pressed={watchedSeverity === s.value}
-                                        className={`py-2.5 text-sm rounded-xl border-2 transition-colors flex items-center justify-center gap-2 ${
-                                            watchedSeverity === s.value
-                                                ? `border-accent ${s.badge}`
-                                                : 'border-border text-text-muted hover:border-border'
-                                        }`}
-                                    >
-                                        <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
-                                        {SEVERITY_LABELS[s.value]}
-                                    </button>
-                                ))}
-                            </div>
-                        </Field>
-
-                        <Field
-                            label="알림 채널"
-                            hint={watchedChannelIds.length === 0 && channels.length > 0 ? '미선택 시 모든 활성 채널로 발송됩니다' : null}
-                        >
-                            <div role="group" aria-label="알림 채널" className="space-y-label">
-                                {channels.length === 0 ? (
-                                    <p className="type-body text-text-muted">등록된 알림 채널이 없습니다</p>
-                                ) : channels.map(ch => (
-                                    <button
-                                        key={ch.id}
-                                        type="button"
-                                        onClick={() => handleToggleChannel(ch.id)}
-                                        aria-pressed={watchedChannelIds.includes(ch.id)}
-                                        className={`w-full flex items-center gap-3 px-3 py-2.5 border-2 rounded-xl transition-colors ${
-                                            watchedChannelIds.includes(ch.id)
-                                                ? 'border-accent bg-accent/5 text-text'
-                                                : 'border-border text-text-muted hover:border-border'
-                                        }`}
-                                    >
-                                        <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
-                                        <span className="type-control flex-1 text-left">{ch.name}</span>
-                                        <span className="type-control text-text-faint">{getChannelName(ch.type)}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        </Field>
-
-                        <Field
-                            htmlFor="rule-message"
-                            label="알림 메시지"
-                            hint={'선택 사항입니다. 입력하면 자동 생성 메시지 대신 보냅니다. ' + `사용 가능한 변수: ${(isRequest
-                                    ? ['{service_name}', '{value}', '{threshold}', '{duration}']
-                                    : isApiStatus
-                                    ? ['{service_name}', '{method}', '{path}', '{status}', '{duration}']
-                                    : isLog
-                                    ? ['{service_name}', '{level}', '{message}']
-                                    : isEndpoint
-                                    ? ['{service_name}', '{value}', '{threshold}', '{metric}']
-                                    : ['{host_name}', '{value}', '{threshold}', '{metric}', '{duration}']
-                                ).join(' ')}`}
-                        >
-                            <Textarea
-                                id="rule-message"
-                                value={customMessage}
-                                onChange={e => setCustomMessage(e.target.value)}
-                                rows={2}
-                                placeholder={buildDefaultMessage(watchedMetric, watchedOperator, watchedThreshold, watchedDuration)}
-                                className="resize-none"
-                            />
-                        </Field>
-                    </FormStep>
+                    <TargetStep {...stepProps} names={names} onCategoryChange={handleCategoryChange} onMetricChange={handleMetricChange} />
+                    <ConditionStep {...stepProps} onApplyRecommended={() => applyRecommended(values.metric)} />
+                    <NotifyStep
+                        form={form}
+                        values={values}
+                        channels={channels}
+                        customMessage={customMessage}
+                        onCustomMessageChange={setCustomMessage}
+                        onToggleChannel={id => setValue('channelIds', toggleId(values.channelIds || [], id))}
+                    />
                 </div>
 
                 {/* ── Right: 미리보기. lg에서는 옆에 고정, 좁으면 폼 아래(모든 폭) ── */}
                 <div>
                     {/* top-0: 패널 스크롤 영역 기준이라 0이어야 좌측 카드 시작선과 정렬 (실측 검증) */}
                     <div className="lg:sticky lg:top-0 space-y-heading">
-
-                        {/* Preview card */}
-                        <div>
-                            <div className="flex items-center gap-3 mb-4">
-                                <div>
-                                    <p className="type-label text-text">미리보기</p>
-                                    <p className="mt-1 type-body text-text-muted">저장하면 이렇게 동작합니다</p>
-                                </div>
-                            </div>
-                            <div className="space-y-item">
-
-                                <div>
-                                    <p className="type-label-sm text-text-muted mb-2">조건</p>
-                                    <p className="type-body text-text">{previewSentence}</p>
-                                </div>
-
-                                {/* THEN block */}
-                                <div>
-                                    <p className="type-label-sm text-text-muted mb-2">메시지</p>
-                                    <div className="rounded-xl bg-surface-hover/50 px-3 py-3">
-                                        <div className="flex items-center gap-2 mb-label">
-                                            <SeverityBadge severity={watchedSeverity} />
-                                            <span className="type-control text-text-muted truncate">{watchedName || '<규칙 이름>'}</span>
-                                        </div>
-                                        <p className="type-body text-text">
-                                            {customMessage || buildDefaultMessage(watchedMetric, watchedOperator, watchedThreshold, watchedDuration)}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Channels */}
-                                <div>
-                                    <p className="type-label-sm text-text-muted mb-2">
-                                        {watchedChannelIds.length === 0
-                                            ? `받는 채널 · 켜진 채널 전체 ${previewChannels.length}개`
-                                            : `받는 채널 · ${previewChannels.length}개`}
-                                    </p>
-                                    <div className="space-y-label">
-                                        {channels.length === 0 ? (
-                                            <p className="type-body text-text-muted">등록된 알림 채널이 없습니다</p>
-                                        ) : previewChannels.slice(0, 5).map(ch => (
-                                            <div key={ch.id} className="flex items-center gap-2 px-3 py-1.5 bg-surface-hover/50 rounded-lg">
-                                                <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
-                                                <span className="type-label text-text flex-1 truncate">{ch.name}</span>
-                                                <span className="type-caption text-text-faint">{getChannelName(ch.type)}</span>
-                                            </div>
-                                        ))}
-                                        {previewChannels.length > 5 && (
-                                            <p className="type-body text-text-muted pl-1">{`+${previewChannels.length - 5}개 더`}</p>
-                                        )}
-                                    </div>
-                                </div>
-
-                            </div>
-                        </div>
-
+                        <RulePreview
+                            values={values}
+                            channels={channels}
+                            customMessage={customMessage}
+                            sentence={previewSentence(values, formTargetLabel(values, names), channels)}
+                        />
                     </div>
                 </div>
             </div>
