@@ -44,6 +44,10 @@ func TestServiceRuleEvaluator_TCPUsesCheckResult(t *testing.T) {
 	if len(sent) != 2 || sent[1].Severity != "info" {
 		t.Fatalf("want a recovery after the port answers again, got %+v", sent)
 	}
+	// No HTTP status was seen, so the messages must not name the normalized 999 or 200.
+	if sent[0].Message != "db is down: the check failed without an HTTP response" || sent[1].Message != "db is up again" {
+		t.Fatalf("messages: %q / %q", sent[0].Message, sent[1].Message)
+	}
 }
 
 func newDownRuleEvaluator(t *testing.T, serviceID string, consecutive int) (*ServiceRuleEvaluator, *[]Notification) {

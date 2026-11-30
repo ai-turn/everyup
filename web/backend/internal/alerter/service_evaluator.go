@@ -127,7 +127,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 			Threshold:   rule.Threshold,
 			Severity:    string(rule.Severity),
 			StatusCode:  statusCode,
-			Message:     buildEndpointAlertMessage(rule, serviceName, reported),
+			Message:     buildEndpointAlertMessage(rule, serviceName, reported, statusCode),
 			Time:        time.Now(),
 		}
 		toDispatch = &n
@@ -147,7 +147,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 				Severity:    "info",
 				Recovered:   true,
 				StatusCode:  statusCode,
-				Message:     buildEndpointRecoveryMessage(rule, serviceName, reported),
+				Message:     buildEndpointRecoveryMessage(rule, serviceName, reported, statusCode),
 				Time:        time.Now(),
 			}
 			toDispatch = &n
@@ -238,7 +238,9 @@ func extractServiceMetricValue(metric models.AlertMetric, statusCode, responseTi
 // buildEndpointAlertMessage creates a human-readable alert message.
 // If rule.Message is set, it is used as a template with variable substitution.
 // Supported variables: {service_name}, {value}, {threshold}, {metric}
-func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value float64) string {
+// statusCode 0 means the check got no HTTP response (TCP, a missed heartbeat, a timeout): the value
+// is then the normalized 999, which is not a status to show.
+func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value float64, statusCode int) string {
 	if rule.Message != "" {
 		return strings.NewReplacer(
 			"{service_name}", serviceName,
@@ -249,6 +251,9 @@ func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value 
 	}
 	switch rule.Metric {
 	case models.AlertMetricHTTPStatus:
+		if statusCode == 0 {
+			return fmt.Sprintf("%s is down: the check failed without an HTTP response", serviceName)
+		}
 		return fmt.Sprintf("HTTP %d response on %s (threshold: %s %.0f)",
 			int(value), serviceName, operatorLabel(rule.Operator), rule.Threshold)
 	case models.AlertMetricResponseTime:
@@ -267,9 +272,12 @@ func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value 
 }
 
 // buildEndpointRecoveryMessage creates a human-readable recovery message.
-func buildEndpointRecoveryMessage(rule models.AlertRule, serviceName string, value float64) string {
+func buildEndpointRecoveryMessage(rule models.AlertRule, serviceName string, value float64, statusCode int) string {
 	switch rule.Metric {
 	case models.AlertMetricHTTPStatus:
+		if statusCode == 0 {
+			return fmt.Sprintf("%s is up again", serviceName)
+		}
 		return fmt.Sprintf("HTTP response recovered to %d on %s", int(value), serviceName)
 	case models.AlertMetricResponseTime:
 		return fmt.Sprintf("Response time recovered to %.0fms on %s", value, serviceName)
