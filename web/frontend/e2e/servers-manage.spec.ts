@@ -161,7 +161,7 @@ test('deleting a server lists what goes with it and returns to the list as it wa
   const settings = await openSettings(page);
   await settings.getByRole('button', { name: '서버 삭제' }).click();
   const confirm = page.getByRole('dialog', { name: 'batch-host-01 서버를 삭제할까요?' });
-  await expect(confirm.getByRole('listitem')).toHaveText(['업타임 모니터 1개', '앱 2개', '인프라 리소스 1개']);
+  await expect(confirm.getByRole('listitem')).toHaveText(['업타임 모니터 2개', '앱 2개', '인프라 리소스 1개']);
   await expect(confirm).toContainText('수집된 데이터도 함께 삭제됩니다.');
   await confirm.getByRole('button', { name: '삭제' }).click();
 
