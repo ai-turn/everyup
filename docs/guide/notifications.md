@@ -137,9 +137,11 @@ Chat ID는 EveryUp이 메시지를 어디로 보낼지 지정하는 값입니다
 URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 가려집니다. 응답이 `2xx`이면 성공입니다. 한 번의 요청은
 10초 안에 끝나야 하고, 실패하면 모두 세 번까지 보냅니다.
 
-::: warning 내부 주소는 받지 않습니다
+::: warning 내부 주소는 기본으로 받지 않습니다
 `localhost`·사설망(`10.x`, `192.168.x` 등)·링크 로컬·클라우드 메타데이터 주소로 향하는 URL은 저장할 때와 보낼 때 모두
-거부합니다. 업타임 모니터와 같은 보호입니다.
+거부합니다. 업타임 모니터와 같은 보호입니다. 사내망의 Webhook·SMTP 릴레이·ntfy 서버를 써야 한다면 Web에
+`EVERYUP_ALLOW_PRIVATE_NETWORKS=true`를 설정하세요([내부 주소 확인하기](./uptime-monitors#private-addresses)).
+링크 로컬과 클라우드 메타데이터 주소는 이 설정을 켜도 받지 않습니다.
 :::
 
 ### 보내는 JSON {#webhook-payload}
@@ -194,7 +196,7 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 | 암호화 안 함 | 587 | 비밀번호를 넣을 수 없습니다. 인증 없이 받는 릴레이에만 씁니다 |
 
 비밀번호는 비밀값으로 저장되어 가려집니다. SMTP 대화 한 번은 20초 안에 끝나야 하며, 느린 메일 서버 때문에 다른
-채널의 알림이 늦어지지는 않습니다. 사내망 주소의 SMTP 릴레이는 Webhook과 같은 이유로 지금은 받지 않습니다.
+채널의 알림이 늦어지지는 않습니다. 사내망 주소의 SMTP 릴레이는 Webhook과 같이 `EVERYUP_ALLOW_PRIVATE_NETWORKS=true`일 때만 받습니다.
 
 ## ntfy
 
@@ -227,14 +229,15 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 
 | 카테고리 | 지표 | 쓰는 예 |
 | --- | --- | --- |
-| **업타임** | HTTP STATUS, RESPONSE TIME | 컨테이너나 [업타임 모니터](./uptime-monitors)가 응답하지 않을 때 |
+| **업타임** | HTTP STATUS, RESPONSE TIME, 인증서 남은 기간 | 컨테이너나 [업타임 모니터](./uptime-monitors)가 응답하지 않을 때, HTTPS 인증서가 곧 만료될 때 |
 | **API 요청** | 에러율, p95 지연, p99 지연 | 특정 서비스의 에러율이 기준을 넘을 때 |
 | **로그** | 로그 레벨, API 요청 | ERROR 로그가 들어올 때 |
 | **메트릭** | 앱이 보낸 OpenTelemetry 메트릭 이름 | `jvm.memory.used`가 기준을 넘을 때 |
 | **인프라** | CPU, MEMORY, DISK | 디스크 사용률이 90%를 넘을 때 |
 
-인프라 규칙 세 개(High CPU Usage, High Memory Usage, Disk Almost Full)가 처음부터 들어 있지만 꺼져
-있습니다. 필요하면 규칙 목록의 토글로 켜세요.
+인프라 규칙 세 개(High CPU Usage, High Memory Usage, Disk Almost Full)와 업타임 규칙
+**인증서 만료 14일 이내**가 처음부터 들어 있지만 꺼져 있습니다. 필요하면 규칙 목록의 토글로 켜세요.
+인증서 규칙은 [인증서 만료 알림](./uptime-monitors#cert-expiry)을 참고하세요.
 
 ### API 요청 규칙의 평가 조건
 

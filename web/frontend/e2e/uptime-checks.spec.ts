@@ -103,3 +103,14 @@ test('a masked credential header is sent back as is, so the server keeps it', as
   const put = state.requests.find((request) => request.method === 'PUT');
   expect(put?.body).toMatchObject({ headers: { Authorization: '***' }, keyword: 'ok' });
 });
+
+test('certificate days left turn to the warning color at the enabled rule threshold, global rules included', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  state.monitors = [monitor('http-monitor', { certExpiresAt: new Date(Date.now() + 20.5 * 86_400_000).toISOString() })];
+  const now = new Date().toISOString();
+  state.responses.set('GET /alert-rules', [{ id: 'cert', name: '인증서 만료 30일 이내', type: 'service', metric: 'cert_days_left', operator: 'lte', threshold: 30, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: now, updatedAt: now }]);
+  await page.goto('./servers/server-1/monitors/http-monitor');
+  const cert = page.locator('dl > div').filter({ hasText: '인증서 만료' }).locator('dd');
+  await expect(cert).toHaveText('20일 남음');
+  await expect(cert).toHaveClass(/text-attn-text/);
+});
