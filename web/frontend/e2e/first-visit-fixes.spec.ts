@@ -132,6 +132,13 @@ for (const { value: theme } of THEMES) {
     await page.goto('./alerts/channels/new');
     const label = page.locator('p').filter({ hasText: /^Telegram$/ });
     expect(await contrast(label)).toBeGreaterThanOrEqual(4.5);
-    expect(await contrast(page.getByLabel('표시 이름', { exact: false }), true)).toBeGreaterThanOrEqual(3);
+    // 쉴 때 입력 경계(border-strong)는 3:1이 안 되는 의도한 예외다(DESIGN.md §6 필드 모양). hover·포커스 경계가 3:1이다.
+    // 경계 색 트랜지션(150ms)의 중간값을 재지 않도록 트랜지션을 끈다.
+    await page.addStyleTag({ content: '* { transition: none !important; }' });
+    const field = page.getByLabel('표시 이름', { exact: false });
+    await field.hover();
+    expect(await contrast(field, true)).toBeGreaterThanOrEqual(3);
+    await field.focus();
+    expect(await contrast(field, true)).toBeGreaterThanOrEqual(3);
   });
 }

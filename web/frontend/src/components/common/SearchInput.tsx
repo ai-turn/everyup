@@ -50,12 +50,11 @@ export function SearchInput({ wrapperClassName = '', className = '', onClear, re
   };
 
   return (
-    // 경계는 다른 입력과 같은 ui-control-border(3:1, DESIGN.md §1.2). 포커스는 전역 :focus-visible과 같은
-    // 2px action 외곽선을 래퍼에 그린다 — 입력 자신의 외곽선은 래퍼 안에 갇혀 이중 링이 되므로 끈다.
+    // 바탕·경계·포커스는 다른 입력과 같은 `field`(index.css)다. 포커스는 래퍼의 :focus-within이 경계 + 후광으로 그린다.
+    // 입력 자신의 외곽선은 래퍼 안에 갇혀 이중 링이 되므로 끈다.
     <div
       className={
-        `flex h-11 ${size === 'sm' ? 'sm:h-8' : 'sm:h-10'} w-full min-w-0 items-center gap-2 rounded-lg border border-control bg-surface pl-3 pr-1 ` +
-        'hover:border-text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus ' +
+        `flex h-11 ${size === 'sm' ? 'sm:h-8' : 'sm:h-10'} w-full min-w-0 items-center gap-2 rounded-lg field pl-3 pr-1 ` +
         wrapperClassName
       }
     >

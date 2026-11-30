@@ -4,7 +4,7 @@
    새 테마는 :root 블록의 토큰을 빠짐없이 채우고, color-scheme: dark면 index.css의 @variant dark에도 이름을 더한다.
    값의 출처: 라이트·다크는 승인된 G안 시안의 PAL, 나머지는 각 프로젝트의 공식 팔레트(블록마다 역할 대응을 적었다).
    공식 값이 글자로 4.5:1이 안 되면 글자 역할(*-text·text-faint·text-muted)만 보정하고 블록 주석에 적는다.
-   4.5:1은 bg·surface만이 아니라 글자가 놓이는 모든 면에서 잰다: bg-subtle(사이드바), surface-hover(입력 바탕·hover 행),
+   4.5:1은 bg·surface만이 아니라 글자가 놓이는 모든 면에서 잰다: bg-subtle(사이드바), surface-hover(hover 행·선택 목록),
    옅은 상태 바탕(crit-bg 등)을 합성한 배지. accent는 사이드바 현재 위치(accent-bg 위)의 글자이기도 해서 함께 보정한다.
    대비 규칙은 scripts/check-theme-contrast.mjs가 pnpm lint에서 검사한다(DESIGN.md §1.3). */
 
@@ -25,6 +25,7 @@
   --accent-bg: rgba(91, 79, 209, 0.1);
   --accent-text: #ffffff;
   --focus: #5b4fd1;
+  --ring: rgba(91, 79, 209, 0.2);
   --crit: #cf3a3a;
   --crit-text: #c13232;
   --crit-bg: rgba(207, 58, 58, 0.1);
@@ -46,8 +47,9 @@
   --uptime-ok: #1f8f5a;
   --uptime-fail: #cf3a3a;
   --uptime-no-data: #d4d4d8;
-  /* 시안 밖의 보조 토큰 둘. control-border: 입력·선택 상자의 경계. 표면 위 3:1(WCAG 1.4.11)이어야 해서
-     border-strong(1.3:1)과 따로 둔다. scrim: 모달 뒤를 어둡게 하는 막(useOverlay), blur와 함께 쓰므로 옅다. */
+  /* 시안 밖의 보조 토큰. control-border: 입력·선택 상자에 마우스를 올렸을 때의 경계(쉴 때는 border-strong, index.css
+     field). 표면 위 3:1(WCAG 1.4.11)로 둔다. ring(테마마다 --focus 바로 아래): 포커스된 입력의 3px 후광, focus 색을
+     밝은 테마 20%·어두운 테마 24%로 깐다. scrim: 모달 뒤를 어둡게 하는 막(useOverlay), blur와 함께 쓰므로 옅다. */
   --control-border: #8a8a94;
   --scrim: rgba(24, 24, 27, 0.4);
   color-scheme: light;
@@ -67,6 +69,7 @@
   --accent-bg: rgba(143, 143, 245, 0.12);
   --accent-text: #0a0a0b;
   --focus: #8f8ff5;
+  --ring: rgba(143, 143, 245, 0.24);
   --crit: #ef6461;
   --crit-text: #ef6461;
   --crit-bg: rgba(239, 100, 97, 0.12);
@@ -110,6 +113,7 @@
   --accent-bg: rgba(136, 57, 239, 0.1);
   --accent-text: #ffffff;
   --focus: #1e66f5;
+  --ring: rgba(30, 102, 245, 0.2);
   --crit: #d20f39;
   --crit-text: #c00e34;
   --crit-bg: rgba(210, 15, 57, 0.08);
@@ -151,6 +155,7 @@
   --accent-bg: rgba(203, 166, 247, 0.12);
   --accent-text: #1e1e2e;
   --focus: #89b4fa;
+  --ring: rgba(137, 180, 250, 0.24);
   --crit: #f38ba8;
   --crit-text: #f38ba8;
   --crit-bg: rgba(243, 139, 168, 0.12);
@@ -182,9 +187,9 @@
    border-strong=Current Line #44475a, text=Foreground, wait=Comment, accent=Purple,
    crit=Red, attn=Orange, ok=Green, chart-5·deploy-marker=Cyan. Pink·Yellow는 쓰지 않는다.
    표면은 어두운 공식 배경 단계만 쓰고, 선명한 색은 상태·차트에만 둔다.
-   보정: Comment(#6272a4)는 글자로 3.0:1이라 text-faint는 Comment를 밝힌 #94a0c1(입력 바탕 BGLight 위 4.5:1), text-muted는 Comment와 Foreground의 중간 #b1b9d2.
-   control-border도 입력 바탕(surface-hover) 위 2.5:1이라 Comment를 밝힌 #7382ae.
-   crit-text는 Red #ff5555가 입력 바탕·배지 위 3.8:1이라 밝힌 #ff7575(crit 채움은 Red 그대로). */
+   보정: Comment(#6272a4)는 글자로 3.0:1이라 text-faint는 Comment를 밝힌 #94a0c1(hover 바탕 BGLight 위 4.5:1), text-muted는 Comment와 Foreground의 중간 #b1b9d2.
+   control-border도 hover 바탕(surface-hover) 위 2.5:1이라 Comment를 밝힌 #7382ae.
+   crit-text는 Red #ff5555가 hover 바탕·배지 위 3.8:1이라 밝힌 #ff7575(crit 채움은 Red 그대로). */
 [data-theme='dracula'] {
   --bg: #21222c;
   --bg-subtle: #191a21;
@@ -199,6 +204,7 @@
   --accent-bg: rgba(189, 147, 249, 0.12);
   --accent-text: #21222c;
   --focus: #bd93f9;
+  --ring: rgba(189, 147, 249, 0.24);
   --crit: #ff5555;
   --crit-text: #ff7575;
   --crit-bg: rgba(255, 85, 85, 0.12);
@@ -229,7 +235,7 @@
    surface-hover·border=bg_highlight #292e42, border-strong=fg_gutter #3b4261, text=fg, text-muted=fg_dark,
    wait=comment, control-border·chart-4=dark5 #737aa2, accent·focus=blue, crit=red, attn=yellow, ok=green,
    chart-3=orange, chart-5=magenta, deploy-marker=cyan.
-   보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 밝힌 #8e94b4(입력 바탕 bg_highlight 위 4.5:1). */
+   보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 밝힌 #8e94b4(hover 바탕 bg_highlight 위 4.5:1). */
 [data-theme='tokyo-night'] {
   --bg: #1a1b26;
   --bg-subtle: #16161e;
@@ -244,6 +250,7 @@
   --accent-bg: rgba(122, 162, 247, 0.12);
   --accent-text: #1a1b26;
   --focus: #7aa2f7;
+  --ring: rgba(122, 162, 247, 0.24);
   --crit: #f7768e;
   --crit-text: #f7768e;
   --crit-bg: rgba(247, 118, 142, 0.12);
@@ -272,10 +279,10 @@
 
 /* Gruvbox Dark(medium, morhetz/gruvbox): bg=bg0 #282828, bg-subtle·surface=bg0_h #1d2021, surface-hover·border=bg1 #3c3836,
    border-strong=bg2 #504945, text=fg1 #ebdbb2, text-muted=fg3 #bdae93, text-faint=fg4 #a89984를 밝힌 #aea08c,
-   wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 입력 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598를 밝힌 #88a99c,
+   wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 hover 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598를 밝힌 #88a99c,
    crit=bright red, attn=bright yellow, ok=bright green, chart-3=orange, chart-5=purple, deploy-marker=aqua.
    보정: bright red(#fb4934)는 바탕 위 4.3:1이고 파괴 버튼(bg-crit text-bg)도 같은 쌍이라 crit·crit-text 둘 다 #fb5844로 밝혔다.
-   fg4·bright blue·crit-text는 입력 바탕 bg1과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #fc7b6b). */
+   fg4·bright blue·crit-text는 hover 바탕 bg1과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #fc7b6b). */
 [data-theme='gruvbox-dark'] {
   --bg: #282828;
   --bg-subtle: #1d2021;
@@ -290,6 +297,7 @@
   --accent-bg: rgba(131, 165, 152, 0.14);
   --accent-text: #1d2021;
   --focus: #88a99c;
+  --ring: rgba(136, 169, 156, 0.24);
   --crit: #fb5844;
   --crit-text: #fc7b6b;
   --crit-bg: rgba(251, 73, 52, 0.12);
@@ -324,7 +332,7 @@
    text는 base01 대신 base02 — base01·base00·base1이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다.
    text-faint #566a71(base00 4.1:1), accent·focus #1c669a(blue 3.4:1), attn-text #7b5d00(yellow 3.0:1),
    ok-text #1c6c66(cyan 2.9:1), crit #d3302d(red 4.3:1, 파괴 버튼의 bg-crit text-bg 쌍), crit-text #b82a27.
-   글자 값은 base2(사이드바·입력 바탕)와 옅은 배지 위에서도 4.5:1이 되는 값이다.
+   글자 값은 base2(사이드바·hover 바탕)와 옅은 배지 위에서도 4.5:1이 되는 값이다.
    base2와 base1 사이 단계가 없어 border(#d7d6c8)·border-strong(#c5c8be)은 둘을 섞었다. */
 [data-theme='solarized-light'] {
   --bg: #fdf6e3;
@@ -340,6 +348,7 @@
   --accent-bg: rgba(38, 139, 210, 0.1);
   --accent-text: #fdf6e3;
   --focus: #1c669a;
+  --ring: rgba(28, 102, 154, 0.2);
   --crit: #d3302d;
   --crit-text: #b82a27;
   --crit-bg: rgba(220, 50, 47, 0.08);

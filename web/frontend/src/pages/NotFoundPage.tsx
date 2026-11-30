@@ -1,9 +1,7 @@
-import { Link } from 'react-router-dom';
 import { House } from 'lucide-react';
+import { ButtonLink } from '../components/common/Button';
 
 export function NotFoundPage() {
-
-
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8">
       {/* 404 텍스트 */}
@@ -16,14 +14,10 @@ export function NotFoundPage() {
         페이지를 찾을 수 없습니다.
       </p>
 
-      {/* 홈으로 돌아가기 버튼 */}
-      <Link
-        to="/"
-        className="inline-flex items-center gap-2 px-6 py-3 bg-text text-bg font-medium rounded-lg hover:bg-text/85 transition-colors"
-      >
+      <ButtonLink to="/" variant="primary">
         <House />
         대시보드로 돌아가기
-      </Link>
+      </ButtonLink>
     </div>
   );
 }

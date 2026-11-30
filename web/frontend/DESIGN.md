@@ -125,7 +125,7 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 - **업타임은 늘 보인다.** 서버 목록과 서버 개요에 24시간 체크 띠와 가용률이 있다(§4.5, §4.7, §4.8).
 - **설명 문장을 두지 않는다.** 제목은 명사(`주의 필요`, `최근 장애`), 메타는 짧은 값(`24시간 · 11개`)이다. 질문형 제목·부제·캡션 문장을 쓰지 않는다. 안내 문장은 빈 상태, 연결 안내, 파괴 확인처럼 다음 행동이나 결과를 말해야 하는 자리에만 남긴다.
 - **모든 것을 상자에 담지 않는다.** 섹션은 제목과 간격으로 나누고, 상자는 요약 띠·차트·배너·떠 있는 표면에만 쓴다(§3.1).
-- **색은 상태와 위치에만.** 유채색은 상태(장애·확인 필요·정상·대기)와 강조색 하나(현재 위치, 선택 탭, info)뿐이다. 주 버튼은 무채색이다. 거래소처럼 빨강·초록을 가득 칠하지 않는다(§1.4, §5.3).
+- **색은 상태와 위치에만.** 유채색은 상태(장애·확인 필요·정상·대기)와 강조색 하나(현재 위치, 선택 탭, 포커스, info, 주 버튼)뿐이다. 거래소처럼 빨강·초록을 가득 칠하지 않는다(§1.4, §5.3).
 - **상태는 색과 모양 둘로.** 장애 네모, 확인 필요 세모, 정상 동그라미, 대기 점선 동그라미(§5.1).
 - **데이터를 정직하게 그린다** (§4.2). 수집 공백은 공백으로, 모름은 `-`로, 연결하지 않은 것은 `연결 전`으로 보여 준다.
 - **한 역할에 컴포넌트 하나.** 버튼은 `Button`, 상태는 `StatusLight`·`StatusShape`, 목록은 `ResourceTable`, 차트 틀은 `ChartCard`, 체크 띠는 `UptimeStrip`이다.
@@ -182,7 +182,9 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | incident-band | `bg-incident-band` | 차트의 장애 구간 띠 | crit 8% | crit 10% |
 | uptime-ok · uptime-fail · uptime-no-data | | 업타임 체크 막대 | ok · crit · `#d4d4d8` | ok · crit · `#34343a` |
 
-시안 밖의 보조 토큰은 둘이다. `control-border`(`border-control`)는 입력·선택 상자의 경계로, 표면 위 3:1(WCAG 1.4.11)이 필요해서 `border-strong`(1.3:1)과 따로 둔다(라이트 `#8a8a94`, 다크 `#6a6a73`). `scrim`은 모달 뒤를 어둡게 하는 막이다(`useOverlay`).
+시안 밖의 보조 토큰은 셋이다. `control-border`는 입력·선택 상자에 마우스를 올렸을 때의 경계로, 표면 위 3:1(WCAG 1.4.11)을 지킨다(라이트 `#8a8a94`, 다크 `#6a6a73`). 쉴 때 경계는 `border-strong`이다(§6 필드 모양). `ring`은 포커스된 입력의 3px 후광으로, 테마의 `focus` 색을 밝은 테마 20%·어두운 테마 24%로 깐다. `scrim`은 모달 뒤를 어둡게 하는 막이다(`useOverlay`).
+
+주 버튼의 hover·누름 색 `accent-hover`·`accent-active`는 테마 표에 없고 `index.css` `@theme`이 `accent`를 `text` 쪽으로 12%·22% 섞어 만든다(`color-mix(in srgb, …)`). 라이트에서는 어두워지고 다크에서는 밝아져서, 어느 테마에서나 `accent-text`와의 대비가 쉴 때보다 커진다.
 
 라이트는 페이지와 카드가 같은 흰색이고, 사이드바(`bg-subtle`)만 한 단 회색으로 물러난다. 카드를 회색 바탕 위에 띄우지 않는 것은 의도다. 모든 블록이 카드처럼 보이지 않도록 영역 구분은 사이드바 바탕과 헤어라인이 맡고, 나머지는 간격·hover 채움으로 한다(§3.1). 다크는 bg → bg-subtle → surface → surface-hover 네 단이다. 두 테마 모두 무채색(zinc 계열)이다.
 
@@ -192,25 +194,27 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 `text` > `text-muted` > `text-faint`. 모든 테마에서 글자가 놓이는 모든 면(아래 대비 규칙) 위 4.5:1 이상이다.
 
-**대비 규칙** (`scripts/check-theme-contrast.mjs`, `pnpm lint`): 글자 역할은 글자가 실제로 놓이는 면 위에서 4.5:1이다. `text`·`text-muted`·`text-faint`·`crit-text`·`attn-text`·`ok-text`는 `bg`·`bg-subtle`(사이드바)·`surface`·`surface-hover`(입력 바탕·hover 행) 위, `accent`는 `bg`·`bg-subtle`·`surface` 위에서 잰다. 옅은 바탕 배지(`bg-crit-bg text-crit-text`, 사이드바 현재 위치 `bg-accent-bg text-accent` 등)는 반투명 바탕을 `bg`·`bg-subtle`·`surface` 위에 합성해서 잰다. 그 밖에 `accent-text`는 `accent` 위 4.5:1, 파괴 버튼의 `bg`는 `crit` 위 4.5:1, `control-border`는 `surface`와 입력 바탕 `surface-hover` 위 3:1이다. 상태 채움 `crit`·`attn`·`ok`와 `accent`는 서로 OKLab 거리 0.1 이상 떨어져야 한다(StatusShape가 모양으로도 구분하지만 색만 보는 자리도 있다).
+**대비 규칙** (`scripts/check-theme-contrast.mjs`, `pnpm lint`): 글자 역할은 글자가 실제로 놓이는 면 위에서 4.5:1이다. `text`·`text-muted`·`text-faint`·`crit-text`·`attn-text`·`ok-text`는 `bg`·`bg-subtle`(사이드바)·`surface`·`surface-hover`(hover 행·선택 목록) 위, `accent`는 `bg`·`bg-subtle`·`surface` 위에서 잰다. 옅은 바탕 배지(`bg-crit-bg text-crit-text`, 사이드바 현재 위치 `bg-accent-bg text-accent` 등)는 반투명 바탕을 `bg`·`bg-subtle`·`surface` 위에 합성해서 잰다. 그 밖에 `accent-text`는 주 버튼의 세 상태 `accent`·`accent-hover`·`accent-active` 위 4.5:1, 파괴 버튼의 `bg`는 `crit` 위 4.5:1, 입력의 hover 경계 `control-border`와 포커스 경계 `focus`는 `bg`·`surface` 위 3:1이다. 입력이 쉴 때의 경계 `border-strong`은 재지 않는다(§6 필드 모양의 예외). 라이트 블록에 있는 토큰이 다른 테마에 빠지면 실패한다. 상태 채움 `crit`·`attn`·`ok`와 `accent`는 서로 OKLab 거리 0.1 이상 떨어져야 한다(StatusShape가 모양으로도 구분하지만 색만 보는 자리도 있다).
 
 공식 값이 모자라면 채움은 두고 글자 역할만 보정한다. `accent`는 사이드바 현재 위치의 글자이기도 해서 보정 대상이고, 이때 차트 색(`chart-1`)은 공식 값으로 둔다. 보정한 값:
 
 | 테마 | 보정 |
 |---|---|
 | 라이트 | `attn-text` `#8d6110`(시안 `#a06e14` 4.4:1), `ok-text` `#19794b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c13232`(시안 `#cf3a3a`). 사이드바의 장애 수 배지(`crit-bg` 위)와 hover 바탕에서도 4.5:1이 되는 값이다 |
-| 다크 | `control-border` `#6a6a73`(`#66666f`는 입력 바탕 `surface-hover` `#1c1c20` 위 2.99:1) |
+| 다크 | `control-border` `#6a6a73`(`#66666f`는 hover 바탕 `surface-hover` `#1c1c20` 위 2.99:1) |
 | Latte | `text-faint` `#606279`, `attn-text` `#8b580e`, `ok-text` `#2a711d`, `crit-text` `#c00e34`(red `#d20f39`), `accent` `#7b34d8`(mauve `#8839ef`가 사이드바 현재 위치에서 3.9:1). mantle(사이드바)·crust(hover) 위에서 잰 값이다. `chart-1`은 mauve 그대로다 |
-| Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#94a0c1`(Comment를 밝힘, 입력 바탕 위 4.5:1), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 입력 바탕 위 2.5:1), `crit-text` `#ff7575`(Red `#ff5555`가 입력 바탕·배지 위 3.8:1, 채움은 Red) |
-| Tokyo Night | `text-faint` `#8e94b4`(입력 바탕 bg_highlight 위 4.5:1, dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
-| Gruvbox Dark | bright red `#fb4934`가 4.3:1이라 `crit`·`crit-text` `#fb5844`(파괴 버튼이 채움과 글자를 같은 쌍으로 쓴다). 입력 바탕 bg1과 배지 위에서는 더 모자라 `crit-text` `#fc7b6b`, `text-faint` `#aea08c`(fg4 `#a89984`), `accent`·`focus` `#88a99c`(bright blue `#83a598`) |
-| Solarized Light | `text`는 base01 대신 base02 `#073642`(base01·base00이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다). `text-muted` `#4f646b`(base01 `#586e75`가 base2 위 4.4:1), `text-faint` `#566a71`(base00 4.1:1), `accent`·`focus` `#1c669a`(blue 3.4:1), `attn-text` `#7b5d00`(yellow 3.0:1), `ok-text` `#1c6c66`, `crit` `#d3302d`(red 4.3:1), `crit-text` `#b82a27`. 글자 값은 base2(사이드바·입력 바탕)와 옅은 배지 위에서 잰 값이다. 정상은 green 대신 **cyan**이다: green `#859900`은 올리브색이라 yellow와 OKLab 거리 0.08로 구분되지 않는다 |
+| Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#94a0c1`(Comment를 밝힘, hover 바탕 위 4.5:1), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 hover 바탕 위 2.5:1), `crit-text` `#ff7575`(Red `#ff5555`가 hover 바탕·배지 위 3.8:1, 채움은 Red) |
+| Tokyo Night | `text-faint` `#8e94b4`(hover 바탕 bg_highlight 위 4.5:1, dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
+| Gruvbox Dark | bright red `#fb4934`가 4.3:1이라 `crit`·`crit-text` `#fb5844`(파괴 버튼이 채움과 글자를 같은 쌍으로 쓴다). hover 바탕 bg1과 배지 위에서는 더 모자라 `crit-text` `#fc7b6b`, `text-faint` `#aea08c`(fg4 `#a89984`), `accent`·`focus` `#88a99c`(bright blue `#83a598`) |
+| Solarized Light | `text`는 base01 대신 base02 `#073642`(base01·base00이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다). `text-muted` `#4f646b`(base01 `#586e75`가 base2 위 4.4:1), `text-faint` `#566a71`(base00 4.1:1), `accent`·`focus` `#1c669a`(blue 3.4:1), `attn-text` `#7b5d00`(yellow 3.0:1), `ok-text` `#1c6c66`, `crit` `#d3302d`(red 4.3:1), `crit-text` `#b82a27`. 글자 값은 base2(사이드바·hover 바탕)와 옅은 배지 위에서 잰 값이다. 정상은 green 대신 **cyan**이다: green `#859900`은 올리브색이라 yellow와 OKLab 거리 0.08로 구분되지 않는다 |
 
 Dracula는 선명한 공식 색을 상태·차트에만 싣고, 표면은 공식 배경 단계 중 어두운 쪽(BGDark·BGDarker)을 쓴다. 읽는 문장에는 `text-faint`를 쓰지 않는다. `text-faint`는 시각·개수·축처럼 훑는 값 전용이다.
 
 ### 1.4 강조 · 상태
 
-**강조색은 하나(accent)다.** 사이드바 현재 위치(`bg-accent-bg text-accent`), 선택된 탭 밑줄, 체크박스·라디오(`accent-accent`), info 표시에만 쓴다. **주 버튼은 무채색이다**(`bg-text text-bg`, G안 `서버 추가`): 유채색은 상태와 위치에 남긴다. 텍스트 링크는 색이 아니라 밑줄(`link-underline`)로 드러낸다.
+**강조색은 하나(accent)다.** 사이드바 현재 위치(`bg-accent-bg text-accent`), 선택된 탭 밑줄, 체크박스·라디오(`accent-accent`), 포커스, info 표시, 그리고 **주 버튼의 채움**(`bg-accent text-accent-text`, hover `accent-hover`·누름 `accent-active`)에 쓴다. 텍스트 링크는 색이 아니라 밑줄(`link-underline`)로 드러낸다.
+
+주 버튼은 2026-11-29 G안에서 무채색(`bg-text text-bg`)이었다가 2026-11-30에 강조색으로 바꿨다(소유자 선택, 입력·버튼 시안 B). 보라 탭 밑줄·포커스 옆에 검은(다크에서는 흰) 덩어리 버튼이 있으면 강조가 두 갈래로 갈렸고, 다크 테마에서는 흰 버튼이 화면에서 가장 밝은 면이 되었다. 강조색은 테마마다 바뀐다(Tokyo Night는 파랑, Gruvbox는 청록). 무채색 채움 버튼을 손으로 만들면 `pnpm lint`가 잡는다.
 
 **상태색은 글자와 채움이 다른 토큰이다**([ADR 0010](../../docs/adr/0010-status-color-roles-and-floating-surfaces.md)).
 
@@ -364,7 +368,7 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 | 요약 띠 | 테두리 하나에 칸을 세로선으로 나눈다(개요 요약, 서버 주요 지표). 카드 넷이 아니다 |
 | 남기는 상자 | 요약 띠, 차트 카드(`ChartCard`), 장애 배너(`crit-bg` + `crit-border`), 컨테이너 장애 수치 상자, 카드 보기의 항목, 떠 있는 표면 |
 | 정의 목록(`DetailMeta`) | 행마다 선을 긋지 않는다. 대상 상세에서는 접혀 있다(§4.7) |
-| 입력 컨트롤 | `border-control`(3:1, §1.2) |
+| 입력 컨트롤 | `field` 유틸리티: 쉴 때 `border-strong`, hover `control-border`, 포커스 `focus` + 후광(§6 필드 모양) |
 | 코드·명령 블록 | 테두리 없이 `bg-surface-hover rounded-md` |
 
 상자 안 서브블록이 필요하면 `bg-surface-hover rounded-md`(테두리 없음)다.
@@ -621,13 +625,13 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 
 | variant | 용도 | 클래스 |
 |---------|------|--------|
-| `primary` | 주 액션 (화면당 1개) | `bg-accent text-accent-text hover:bg-accent/90` |
+| `primary` | 주 액션 (화면당 1개) | `bg-accent text-accent-text hover:bg-accent-hover active:bg-accent-active` + 투명 테두리(강제 색상 모드에서 윤곽이 남는다). `ButtonLink`·`COPY_ACTION_PRIMARY`도 같은 색이다 |
 | `secondary` | 보더 있는 보조 액션 | `border border-border text-text` + 아이콘 `action` |
 | `ghost` | 배경 없는 3순위 | `text-text hover:bg-text/10` |
 | `text` | 경로처럼 본문 안에 놓는 액션. hover 채움 없음 | `text-text` |
 | `destructive` | 삭제·비활성화 — secondary와 **같은 모양**에 글자만 빨강 | `border border-border text-crit-text hover:bg-crit-bg` |
 | `quiet` | 정보만 보여주는 다이얼로그의 `닫기` — 눈에 띄지 않아야 하는 이탈 | `text-text-muted hover:bg-surface-hover` |
-| `danger` | 확인 다이얼로그의 파괴 확정 | `bg-crit text-white hover:bg-crit` (§1.4) |
+| `danger` | 확인 다이얼로그의 파괴 확정 | `bg-crit text-bg hover:bg-crit/90` (§1.4) |
 
 **액션은 색이 아니라 형태로 드러낸다 (2026-11-15, 무채색 전환).** `action`이 제목 글자색과 같아졌으므로 `ghost` 버튼은 색으로 본문과 갈리지 않는다. 그래서 **`ghost`는 아이콘을 함께 둔다** — 아이콘 없는 글자만의 `ghost`는 라벨로 읽힌다(예: 개요의 `전체 N건 보기`에 `ChevronDown`). 아이콘을 둘 수 없으면 `secondary`(보더가 버튼임을 말한다)나 텍스트 링크(`link-underline`)를 쓴다. **예외는 이탈 액션뿐이다** — 닫기를 색으로 강조하면 정작 그 화면의 주 액션보다 먼저 눈에 들어온다. `quiet`가 그 자리다. 폼 푸터의 `취소`는 주 액션과 짝을 이루므로 `secondary`다(§7 푸터 규칙).
 
@@ -910,7 +914,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 - **수치의 색**: 70% 이상은 `attn-text` 글자이고, 화면 낭독기에는 `, 주의 기준 초과`를 붙인다(색만으로 전달하지 않는다).
 - **정렬**: 상태가 나쁜 순서(장애, 확인 필요, 대기, 정상), 같은 상태 안에서는 이름순.
 - **좁은 폭**: 열은 목록 컨테이너의 폭에 맞춘다. 이름·상태·에러 로그는 항상 보이고, CPU·메모리는 `@3xl`, 디스크 `@4xl`, 업타임 `@5xl`, 수집 `@6xl`부터다. 숨긴 수치는 이름 아래 줄에 모은다.
-- **머리말**: 제목 `서버 13`(본문 h1), 오른쪽 주 액션 `서버 추가`(primary, 무채색 채움). 갱신 상태와 `전체 로그`(quiet)는 데스크톱에서 상단 줄 오른쪽, 모바일에서 제목 아래다.
+- **머리말**: 제목 `서버 13`(본문 h1), 오른쪽 주 액션 `서버 추가`(primary, 강조색 채움). 갱신 상태와 `전체 로그`(quiet)는 데스크톱에서 상단 줄 오른쪽, 모바일에서 제목 아래다.
 - **상태 탭**(G안): 목록 위 한 줄의 밑줄 탭 `전체 13 | ■ 장애 2 | ▲ 확인 필요 3 | ◌ 대기 2 | ● 정상 6`(`FilterChips variant="tabs"`). 누르면 그 상태만(`?status=`, `aria-pressed`), 다시 누르거나 `전체`를 누르면 해제한다. 장애·확인 필요가 0이면 모양을 중립(대기)으로 둔다. 개수는 검색어와 연결 방식을 따른다(상태 선택은 따르지 않는다). 탭 줄 오른쪽에 검색(32px)과 연결 방식이 선다. 검색은 서버 이름, 소속 대상(모니터·앱·인프라)의 이름, 모니터 주소, 앱의 지표 이름을 찾고, 서버 이름이 아니라 소속 대상이 맞으면 이름 아래에 맞은 것을 쉼표로 잇는다. 검색어·상태·연결 방식은 주소에 남는다(`q`, `status`, `connection`).
 - 시안의 `24시간` 기간 선택은 두지 않는다: 목록의 수치(업타임·에러 로그)는 서버가 24시간으로만 준다.
 - **빈 상태**: 서버가 없으면 `서버 추가` 하나를 안내한다(Docker 호스트는 서버를 추가할 때 Docker Collector 설치를 고른다). 개요의 빈 상태도 같다. 한 번도 불러오지 못했으면 서버가 없는 것이 아니라 모르는 것이므로 빈 상태가 아니라 조회 실패(`다시 시도`)다. `전체 로그`는 머리말에 있으므로 두 화면에도 그대로 있다(2026-11-20, 그전에는 버튼 옆에 따로 두었다).
@@ -1090,7 +1094,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 ### 5.3 색을 싣는 곳
 
-**데이터(상태)와 위치에만 색을 싣는다.** 모양 · 상태 단어 · 원인 글자 · 막대 채움 · 체크 띠 · 차트 시리즈 = 색. 상자 바탕 · 상자 보더 · 섹션 제목 · 주 버튼 = 중립. 장애 배너만 옅은 빨강 바탕이다.
+**데이터(상태)와 위치에만 색을 싣는다.** 모양 · 상태 단어 · 원인 글자 · 막대 채움 · 체크 띠 · 차트 시리즈 = 색. 상자 바탕 · 상자 보더 · 섹션 제목 = 중립. 주 버튼은 강조색 하나로 칠한다(§1.4) — 상태색으로 칠하지 않는다. 장애 배너만 옅은 빨강 바탕이다.
 
 **칩은 상태 전용이다.** 분류·출처 같은 라벨은 배경 없는 글자(`type-caption text-text-muted`)다. 분류에 강조색을 쓰지 않는다(선택됨으로 읽힌다).
 
@@ -1135,15 +1139,29 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 |----------|-------|------|
 | **`Input`** | `invalid?` `warn?` `mono?` + 네이티브 | 폼 입력 전부 |
 | **`Select`** | 네이티브 `option` children + 기존 select props | 폼 셀렉트 (Input과 같은 셸) |
-| **`SearchInput`** | `wrapperClassName?` `onClear?` `resultCount?` `shortcut?` + 네이티브 | 아이콘 붙은 검색창. Astryx PowerSearch(meta/astryx) 참고: 경계는 래퍼가 갖고 돋보기·입력·결과 수·지우기(`IconButton sm`)가 한 줄로 흐른다. 경계는 다른 입력과 같은 `control-border`(3:1), 포커스는 전역 `:focus-visible`과 같은 2px `focus` 외곽선을 래퍼에 그린다(입력 자신의 외곽선은 끈다). 쉴 때 옅은 경계·테두리색 포커스를 시도했다가 대비 1.40:1·후광 1.2:1로 hallmark gate 39a/40에 걸려 되돌렸다(2026-11-15). 결과 수는 검색어가 있을 때만 보이고(`number`면 `N개`, 무엇을 셌는지 모호하면 문자열) `aria-live=polite`로 알린다. `shortcut`은 `/` 포커스 + `aria-keyshortcuts`. **URL(`?q=`)에 입력값을 직접 묶지 않는다**: react-router가 transition으로 반영해 한글 조합이 깨진다(`결제`→`ㄱ겨결결ㅈ제제`). 입력은 로컬 상태, URL은 사본이다 |
+| **`SearchInput`** | `wrapperClassName?` `onClear?` `resultCount?` `shortcut?` + 네이티브 | 아이콘 붙은 검색창. Astryx PowerSearch(meta/astryx) 참고: 경계는 래퍼가 갖고 돋보기·입력·결과 수·지우기(`IconButton sm`)가 한 줄로 흐른다. 바탕·경계·포커스는 다른 입력과 같은 `field`(아래 필드 모양)이고, 포커스는 래퍼의 `:focus-within`이 경계 + 후광으로 그린다(입력 자신의 외곽선은 끈다). 결과 수는 검색어가 있을 때만 보이고(`number`면 `N개`, 무엇을 셌는지 모호하면 문자열) `aria-live=polite`로 알린다. `shortcut`은 `/` 포커스 + `aria-keyshortcuts`. **URL(`?q=`)에 입력값을 직접 묶지 않는다**: react-router가 transition으로 반영해 한글 조합이 깨진다(`결제`→`ㄱ겨결결ㅈ제제`). 입력은 로컬 상태, URL은 사본이다 |
 
 **클래스를 직접 쓰지 않는다.** Button과 같은 규칙이다.
 
-셸은 `Input.tsx`가 `FIELD_SHELL`·`FIELD_HEIGHT`로 export한다 — `Select`와 텍스트영역이 같은 상수를 쓴다. **높이는 `h-11 sm:h-10`(터치 44 / 그 외 40)으로 고정**한다(Button과 같은 이유, `px/py` 조합 금지). `Select`는 보이는 trigger + portal listbox를 렌더하고, 네이티브 `<select>`는 폼 값과 기존 `onChange` 계약을 유지하는 숨김 요소다. 따라서 브라우저의 기본 option 메뉴가 노출되지 않는다. 높이가 자유로워야 하는 텍스트영역만 `FIELD_SHELL`에 자기 `py`를 덧붙인다.
+**필드 모양** (2026-11-30, 소유자 선택: 입력·버튼 시안 B) — `Input`·`Textarea`·`SearchInput`·`Select` 트리거는 `index.css`의 `field` 유틸리티 하나로 바탕·경계·포커스를 그린다. `FIELD_SHELL`이 `field`를 품고 있으므로 새 입력도 `FIELD_SHELL`이나 위 컴포넌트를 쓰면 같은 모양이 된다. 경계 색을 손으로 쓰면(`border-control`) `pnpm lint`가 잡는다.
+
+| 상태 | 바탕 | 경계 | 그 밖 |
+|---|---|---|---|
+| 쉼 | `surface` | `border-strong` | |
+| hover | `surface` | `control-border` | 마우스가 있는 기기만(`hover: hover`) |
+| 포커스 | `surface` | `focus` | `box-shadow: 0 0 0 3px var(--ring)`, 외곽선은 투명 |
+| 검증 실패(`aria-invalid`) | `surface` | `crit` | 포커스 때 `crit` 22% 후광 |
+| 주의(`warn` → `data-warn`) | `surface` | `attn` | 포커스 때 `attn` 22% 후광 |
+
+이전에는 검색창만 `surface`, 입력·선택 상자는 `surface-hover` 바탕이라 재질이 달라 보였고, 경계 `control-border`(3:1)에서 2px 띄운 포커스 외곽선이 이중 테두리처럼 읽혔다.
+
+**쉴 때 경계는 3:1(WCAG 1.4.11)이 안 된다 — 의도한 예외다.** `border-strong`은 `surface` 위 라이트 1.48:1, 다크 1.49:1, Tokyo Night 1.83:1이다. 입력은 라벨·placeholder·자리(폼 열, 툴바)로도 입력임을 알리고, 진한 경계가 화면마다 반복되면 표·카드의 헤어라인보다 무거워진다(GitHub·Vercel도 같은 선택이다). 소유자가 이 비용을 받아들였다(2026-11-30). 대신 지키는 선: hover 경계 `control-border`와 포커스 경계 `focus`는 `bg`·`surface` 위 3:1이고, 이는 `check-theme-contrast.mjs`가 잰다. 2026-11-15에 같은 방향을 시도했다가 hallmark gate 39a/40(쉴 때 대비·후광 대비)에 걸려 되돌린 적이 있다. 이번에는 포커스가 후광만이 아니라 3:1 이상의 `focus` 경계로도 바뀌므로 포커스 표시는 경계가 맡고, 후광은 덧붙는 신호다. hallmark·impeccable 점검이 쉴 때 경계를 지적하면 이 절을 근거로 넘긴다.
+
+셸은 `Input.tsx`가 `FIELD_SHELL`(`field` + 폭·모서리·안쪽 여백·글자)·`FIELD_HEIGHT`로 export한다 — `Select`와 텍스트영역이 같은 상수를 쓴다. **높이는 `h-11 sm:h-10`(터치 44 / 그 외 40)으로 고정**한다(Button과 같은 이유, `px/py` 조합 금지). `Select`는 보이는 trigger + portal listbox를 렌더하고, 네이티브 `<select>`는 폼 값과 기존 `onChange` 계약을 유지하는 숨김 요소다. 따라서 브라우저의 기본 option 메뉴가 노출되지 않는다. 높이가 자유로워야 하는 텍스트영역만 `FIELD_SHELL`에 자기 `py`를 덧붙인다.
 
 **상태 표현**
-- `invalid` — 검증 실패. `border-crit` 보더 + `aria-invalid`. 메시지는 필드 아래 `type-body text-crit-text` — 경고문이므로 14px(§2.2)이고, `red-500`은 흰 배경 3.8:1로 AA 미달이다
-- `warn` — 제출은 막지 않는 주의(예: 원격에서 안 통할 주소). `border-attn` 보더
+- `invalid` — 검증 실패. `aria-invalid`를 세우면 `field`가 `crit` 경계로 바꾼다(`Select`도 `aria-invalid`를 받으면 같다). 메시지는 필드 아래 `type-body text-crit-text` — 경고문이므로 14px(§2.2)이고, `red-500`은 흰 배경 3.8:1로 AA 미달이다
+- `warn` — 제출은 막지 않는 주의(예: 원격에서 안 통할 주소). `data-warn`으로 `attn` 경계. `invalid`와 함께면 `invalid`가 이긴다
 
 **폼 리듬** (2026-11-21, 전체 간격 점검) — #137의 세로 위계 6단을 폼에 그대로 쓴다. 이전에는 라벨 → 컨트롤 6, 컨트롤 → 도움말 6 / 오류 4로 오류가 뜨면 아래 글이 움직였고, 필드 사이가 대화 상자 16 / 드로어·채널 폼 20으로 갈렸으며, 체크박스·선택지의 제목과 설명이 0~2px로 붙어 있었다.
 
@@ -1165,15 +1183,15 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 **입력의 글자는 `sm` 미만에서 16px다** (`Input`·`Textarea`·`SearchInput`·명령 팔레트, `max-sm:text-base`). 버튼인 `Select` 트리거는 확대와 무관해서 `FIELD_SHELL`에는 넣지 않는다. iOS Safari는 글자가 16px 미만인 입력에 포커스하면 화면을 확대하고, 입력을 마쳐도 원래 배율로 돌아오지 않는다. 뷰포트에 `maximum-scale=1`을 거는 우회는 사용자의 확대 자체를 막으므로 쓰지 않는다(WCAG 1.4.4).
 
-보더 색은 컴포넌트 내부에서 결정한다. `className`으로 넘기면 base의 `border-border-strong`와 **특이도가 같아** 생성된 CSS 순서로 승패가 갈린다 — 호출부가 이길 거라 가정하면 안 된다.
+보더 색은 `className`으로 넘기지 않는다. 상태는 `aria-invalid`·`data-warn`으로 알리고 색은 `field`가 고른다. `className`의 경계 유틸리티는 `field`보다 뒤에 생성될지 앞에 생성될지에 따라 이기기도 지기도 한다.
 
-**포커스 링** — `index.css`의 전역 `:focus-visible { outline: 2px solid var(--color-action) }`가 처리한다. `focus:outline-none` + 개별 `focus:ring-*`으로 덮어쓰지 않는다.
+**포커스 링** — 버튼·링크·탭 등은 `index.css`의 전역 `:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }`가 처리한다. 텍스트 필드만 예외로, `field`가 외곽선을 투명하게 두고 `focus` 경계 + `ring` 후광으로 대신한다(위 필드 모양). 투명 외곽선은 강제 색상 모드에서 시스템 색으로 그려져 그림자가 지워지는 고대비 모드에서도 포커스가 보인다. 그 밖의 자리에서 `focus:outline-none` + 개별 `focus:ring-*`으로 덮어쓰지 않는다.
 
 > 대비를 스크립트로 잴 때 주의: Tailwind v4의 `transition-colors`는 **`outline-color`를 포함**한다. `.focus()` 직후 `getComputedStyle`을 읽으면 트랜지션 첫 프레임(`currentColor`)이 잡혀 링이 검게 보인다. `transitionProperty='none'`으로 끄고 재야 실제 값이 나온다.
 
 **목록 툴바 필터도 `Select`를 사용한다.** `ListToolbar`의 검색창·버튼과 같은 40px 높이로 맞추며, 시각 라벨이 없으면 `aria-label`을 지정한다. 필터 폭은 `wrapperClassName`으로 바깥 래퍼에 지정한다. 조회 제어의 위치와 폭은 §4.1을 따른다.
 
-**텍스트영역**은 `Textarea`(`components/common/Textarea.tsx`)다. `FIELD_SHELL`에 자기 `py`만 덧붙인다.
+**텍스트영역**은 `Textarea`(`components/common/Textarea.tsx`)다. `FIELD_SHELL`에 자기 `py`와 `block`(inline-block이면 기준선 아래 여백이 붙어 입력 → 도움말이 10px이 된다)을 덧붙인다. 손으로 `<textarea>` 클래스를 조립하지 않는다(알림 규칙 폼의 두 곳이 그랬다).
 
 **`Field`** (`features/alerts/components/FormLayout.tsx`) — 라벨 + 입력 + 에러/힌트 한 묶음. 도움말(`hint`)은 읽는 문장이라 `type-body text-text-muted`다 — `dim`은 메타·placeholder 전용(§1.3)이고, 2026-11-14까지 모든 폼의 도움말이 `dim`이었다. `htmlFor`를 줄 때만 `<label>`로, 없으면 `<span>` 캡션으로 렌더한다(자식이 버튼 그리드면 `<label>`이 첫 버튼을 눌러버린다). 한글 라벨·힌트에 `uppercase`·`italic`을 걸지 않는다 — 한글에는 대문자가 없어 자간만 벌어지고, 기울임 글리프가 없어 브라우저가 가짜 기울임을 만든다.
 
@@ -1272,7 +1290,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 ## 8. 접근성
 
-- **전역 포커스 링** `:focus-visible` 2px `focus` + 2px offset. 개별 컴포넌트에서 재정의 금지. 2026-11-13까지 primary였는데, 다크 배경에서 3.38~3.62로 3:1 하한에 붙어 있었고 `surface` 위에서는 2.51로 미달이었다. `action`은 라이트 5.27~6.00, 다크 6.34~9.15다
+- **전역 포커스 링** `:focus-visible` 2px `focus` + 2px offset. 개별 컴포넌트에서 재정의 금지. 예외는 텍스트 필드 하나다: `focus` 경계 + `ring` 후광이 링을 대신한다(§6 필드 모양). 2026-11-13까지 primary였는데, 다크 배경에서 3.38~3.62로 3:1 하한에 붙어 있었고 `surface` 위에서는 2.51로 미달이었다. `action`은 라이트 5.27~6.00, 다크 6.34~9.15다
 - **잘라 내는 컨테이너 안의 포커스 링에는 여백을 둔다** (2026-11-19). 링은 요소 바깥 4px(2px + offset 2px)에 그려지므로 `overflow`가 걸린 스크롤 영역이나 화면 가장자리에 붙은 항목은 링이 잘린다. 그 안쪽에 링이 들어갈 여백을 둔다: 사이드바 nav의 `p-1` + `-m-1`, 로고 링크를 블록 가장자리에서 띄운 `px-3` 블록 + 링크의 `px-1`, 모바일 하단 내비의 `px-1 pt-1`, 탭 줄의 `scroll-strip`(안쪽 4px + 같은 음수 마진, §3.9·§4.6). 자리를 바꾸지 않으려면 같은 값의 음수 마진으로 끌어당긴다
 - **네이티브 컨트롤도 테마를 따른다** — 테마 블록마다 `color-scheme`을 선언한다(밝은 테마 `light`, 어두운 테마 `dark`). 선언이 없던 때는 다크 모드에서도 체크박스(`accent-accent`)의 빈 칸, 자동완성 배경, 기본 스크롤바가 라이트로 그려졌다
 - **강제 색상 모드(Windows 고대비)** — 브라우저가 배경색을 지워 상태 점·게이지·체크 띠가 사라진다. `index.css`가 `bg-status-*-fill`을 쓰는 요소에만 `forced-color-adjust: none`을 걸어 색을 남긴다. 라벨 없는 점(§5.2)은 그 색이 유일한 시각 정보다. 새 상태 채움이 이 이름을 벗어나면 고대비 모드에서 사라진다

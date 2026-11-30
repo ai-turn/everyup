@@ -47,7 +47,7 @@ type SelectProps = Omit<ComponentPropsWithoutRef<'select'>, 'size'> & {
 // FIELD_SHELL의 text-sm·sm:h-10은 className으로 덮이지 않는다(같은 속성은 CSS 순서로 승패가 갈린다) — 크기는 여기서 고른다.
 const TRIGGER_SIZE = {
   md: `${FIELD_SHELL} ${FIELD_HEIGHT}`,
-  sm: 'w-full rounded-lg border bg-surface-hover px-2.5 h-8 text-xs text-text transition-colors',
+  sm: 'field w-full rounded-lg px-2.5 h-8 text-xs text-text',
 } as const;
 
 /** App-styled listbox that preserves native option and change-event semantics. */
@@ -163,7 +163,7 @@ export function Select({
         aria-controls={open ? menuId : undefined}
         onClick={toggle}
         onKeyDown={onKeyDown}
-        className={`${TRIGGER_SIZE[size]} inline-flex items-center justify-between gap-2 border-control text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`${TRIGGER_SIZE[size]} inline-flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
         <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
         {open ? <ChevronUp className="text-text-muted" /> : <ChevronDown className="text-text-muted" />}
