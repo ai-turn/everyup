@@ -18,7 +18,9 @@ import { LoaderCircle } from 'lucide-react';
 // 파괴적 액션은 variant로 고른다.
 const VARIANTS = {
   // 투명 테두리: 강제 색상 모드는 채움을 지우고 테두리만 그린다 — 없으면 글자만 남아 버튼으로 안 보인다.
-  primary: 'border border-transparent bg-text text-bg not-aria-disabled:hover:bg-text/85 not-aria-disabled:active:bg-text/75',
+  // 채움은 테마 강조색 — 탭 밑줄·포커스·현재 위치와 같은 색이라 강조가 한 갈래로 모인다(DESIGN.md §1.4).
+  // hover·누름은 강조색을 글자색 쪽으로 섞은 accent-hover·accent-active(index.css)다. 대비는 check-theme-contrast가 잰다.
+  primary: 'border border-transparent bg-accent text-accent-text not-aria-disabled:hover:bg-accent-hover not-aria-disabled:active:bg-accent-active',
   secondary: 'bg-surface border border-border text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-border [&_svg]:text-text',
   ghost: 'text-text not-aria-disabled:hover:bg-text/10 not-aria-disabled:active:bg-text/15',
   text: 'text-text',

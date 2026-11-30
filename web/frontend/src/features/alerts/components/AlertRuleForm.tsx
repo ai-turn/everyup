@@ -5,8 +5,7 @@ import { z } from 'zod';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
 import { FormStep, Field } from './FormLayout';
-import { Button, Input, Select } from '../../../components/common';
-import { FIELD_SHELL } from '../../../components/common/Input';
+import { Button, Input, Select, Textarea } from '../../../components/common';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { SEVERITY_LABELS, severityTone } from '../utils/severityLabel';
@@ -114,12 +113,6 @@ function buildDefaultMessage(metric: RuleFormValues['metric'], operator: RuleFor
     return `${metricLabel} usage ${opSym} ${threshold}%, sustained for ${duration}min on {host_name}`;
 }
 
-// ─── Layout primitives ────────────────────────────────────────────────────────
-
-// 텍스트영역 전용 셸 — Input과 같은 규격을 공유한다 (포커스 링은 전역 :focus-visible).
-// block: inline-block이면 글자 기준선 아래 여백이 붙어 입력 → 도움말이 4px이 아니라 10px이었다(DESIGN.md §6 폼 리듬).
-const textareaCls = `${FIELD_SHELL} block py-2.5 max-sm:text-base border-control placeholder:text-text-faint`;
-
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface AlertRuleFormProps {
@@ -182,13 +175,13 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                     </FormStep>
 
                     <FormStep n={2} title="알림 메시지" subtitle="알림 발송 시 사용될 메시지">
-                        <textarea
+                        <Textarea
                             aria-label="알림 메시지"
                             value={message}
                             onChange={e => setMessage(e.target.value)}
                             rows={3}
                             placeholder="Server has been started"
-                            className={textareaCls + " resize-none"}
+                            className="resize-none"
                         />
                     </FormStep>
 
@@ -808,13 +801,13 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                                     : ['{host_name}', '{value}', '{threshold}', '{metric}', '{duration}']
                                 ).join(' ')}`}
                         >
-                            <textarea
+                            <Textarea
                                 id="rule-message"
                                 value={customMessage}
                                 onChange={e => setCustomMessage(e.target.value)}
                                 rows={2}
                                 placeholder={buildDefaultMessage(watchedMetric, watchedOperator, watchedThreshold, watchedDuration)}
-                                className={textareaCls + " resize-none"}
+                                className="resize-none"
                             />
                         </Field>
                     </FormStep>

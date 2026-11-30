@@ -33,8 +33,17 @@ const oklab = (hex) => {
 };
 const distance = (a, b) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));
 
-// 글자가 실제로 놓이는 면. bg-subtle은 사이드바, surface-hover는 입력 바탕(FIELD_SHELL, placeholder는 text-faint)과
-// hover된 행이다. accent 글자는 hover 면에 쓰지 않는다.
+// index.css @theme의 color-mix 토큰(주 버튼 hover·누름 accent-hover·accent-active)을 테마마다 섞어 더한다.
+// srgb 섞기는 감마 값을 그대로 선형 보간한다. 형식이 바뀌어 못 찾으면 아래 CHECKS가 undefined로 실패한다.
+for (const [, token, a, pct, b] of read('src/index.css').matchAll(/--color-([\w-]+):\s*color-mix\(in srgb, var\(--([\w-]+)\) (\d+)%, var\(--([\w-]+)\)\);/g)) {
+  const p = Number(pct) / 100;
+  for (const t of Object.values(themes)) {
+    t[token] = '#' + rgb(t[a]).map((c, i) => Math.round((c * p + rgb(t[b])[i] * (1 - p)) * 255).toString(16).padStart(2, '0')).join('');
+  }
+}
+
+// 글자가 실제로 놓이는 면. bg-subtle은 사이드바, surface-hover는 hover된 행·선택 목록이다(입력 바탕은 2026-11-30부터 surface,
+// placeholder는 text-faint). accent 글자는 hover 면에 쓰지 않는다.
 const TEXT = ['text', 'text-muted', 'text-faint', 'crit-text', 'attn-text', 'ok-text'];
 const PLAIN = ['bg', 'bg-subtle', 'surface', 'surface-hover'];
 // 옅은 바탕 배지(bg-crit-bg text-crit-text 등, 사이드바의 장애 수·현재 위치 포함). 반투명 바탕을 놓이는 면 위에 합성해 잰다.
@@ -43,11 +52,15 @@ const CHECKS = [
   ...TEXT.flatMap((fg) => PLAIN.map((bg) => [fg, bg, 4.5])),
   ...['bg', 'bg-subtle', 'surface'].map((bg) => ['accent', bg, 4.5]),
   ...TINTED.flatMap(([fg, tint]) => ['bg', 'bg-subtle', 'surface'].map((bg) => [fg, `${tint}/${bg}`, 4.5])),
-  ['accent-text', 'accent', 4.5], // 강조 채움 위 글자
+  // 강조 채움 위 글자: 주 버튼(Button primary)의 쉼·hover·누름
+  ['accent-text', 'accent', 4.5],
+  ['accent-text', 'accent-hover', 4.5],
+  ['accent-text', 'accent-active', 4.5],
   ['bg', 'crit', 4.5], // 파괴 확정 버튼(bg-crit text-bg)
-  // 입력 경계(WCAG 1.4.11). 입력 상자 바탕은 surface-hover(FIELD_SHELL)이고 상자는 surface 위에 놓인다.
-  ['control-border', 'surface', 3],
-  ['control-border', 'surface-hover', 3],
+  // 입력 필드(index.css field). 바탕은 surface이고 필드는 bg·surface 위에 놓인다. hover 경계 control-border와
+  // 포커스 경계 focus는 3:1(WCAG 1.4.11). 쉴 때 경계 border-strong은 일부러 재지 않는다: 3:1이 안 되는 옅은 경계를
+  // 소유자가 받아들였다(2026-11-30, DESIGN.md §6 "필드 모양"). 포커스는 focus 경계 + ring 후광이 알린다.
+  ...['bg', 'surface'].flatMap((bg) => [['control-border', bg, 3], ['focus', bg, 3]]),
 ];
 // ponytail: 0.1은 기존 네 테마 최솟값 아래로 잡은 경험값이다. 사람 눈 실험을 대신하지 않는다.
 const MIN_DISTANCE = 0.1;
@@ -65,6 +78,9 @@ const color = (t, name) => {
 
 const errors = [];
 for (const [name, t] of Object.entries(themes)) {
+  // 라이트에 있는 토큰은 모든 테마에 있어야 한다. ring처럼 새 토큰을 한 테마에서 빠뜨리면 그 테마에서만 조용히 사라진다.
+  const missing = Object.keys(themes.light).filter((k) => !(k in t));
+  if (missing.length) errors.push(`${name}: 토큰 없음 ${missing.join(', ')}`);
   for (const [fg, bg, min] of CHECKS) {
     const ratio = contrast(t[fg], color(t, bg));
     if (ratio < min) errors.push(`${name}: ${fg} ${t[fg]} / ${bg} ${color(t, bg)} = ${ratio.toFixed(2)} < ${min}`);

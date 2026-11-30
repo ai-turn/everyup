@@ -32,6 +32,10 @@
   --color-accent: var(--accent);
   --color-accent-bg: var(--accent-bg);
   --color-accent-text: var(--accent-text);
+  /* 주 버튼(bg-accent)의 hover·누름. 강조색을 글자색 쪽으로 섞어 라이트는 어둡게, 다크는 밝게 — accent-text와의
+     대비가 쉴 때보다 커진다. scripts/check-theme-contrast.mjs가 이 두 줄을 읽어 섞은 색으로 대비를 잰다. */
+  --color-accent-hover: color-mix(in srgb, var(--accent) 88%, var(--text));
+  --color-accent-active: color-mix(in srgb, var(--accent) 78%, var(--text));
   --color-focus: var(--focus);
   --color-crit: var(--crit);
   --color-crit-text: var(--crit-text);
@@ -302,6 +306,41 @@
   line-height: 1rem;
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
+}
+
+/* 텍스트 필드(Input·Textarea·SearchInput 래퍼·Select 트리거)의 바탕·경계·포커스. 크기·글자는 FIELD_SHELL(Input.tsx)이 정한다.
+   DESIGN.md §6 "필드 모양". 쉴 때 경계는 옅은 border-strong이고 hover에 control-border, 포커스에 focus 경계 + 3px 후광(ring)이다.
+   쉴 때 경계는 표면 위 3:1(WCAG 1.4.11)이 안 된다 — 소유자가 받아들인 예외다(2026-11-30). 포커스는 전역 2px 외곽선 대신
+   경계+후광이 맡는다. 외곽선은 투명하게 남긴다: 강제 색상 모드는 그림자를 지우고 투명 외곽선을 시스템 색으로 그린다.
+   aria-invalid(검증 실패)·data-warn(주의)은 경계와 후광을 crit·attn으로 바꾼다. 호출부는 경계 색을 className으로 주지 않는다. */
+@utility field {
+  background-color: var(--surface);
+  border: 1px solid var(--field-border, var(--border-strong));
+  transition-property: color, background-color, border-color, box-shadow;
+  transition-duration: 150ms;
+  &[aria-invalid='true'] {
+    --field-border: var(--crit);
+    --field-focus: var(--crit);
+    --field-ring: color-mix(in srgb, var(--crit) 22%, transparent);
+  }
+  &[data-warn] {
+    --field-border: var(--attn);
+    --field-focus: var(--attn);
+    --field-ring: color-mix(in srgb, var(--attn) 22%, transparent);
+  }
+  /* :where — 포커스 규칙보다 명시도가 낮아야 포커스된 칸 위에 마우스가 있어도 focus 경계가 남는다. */
+  @media (hover: hover) {
+    &:where(:hover:not(:disabled)) {
+      border-color: var(--field-border, var(--control-border));
+    }
+  }
+  &:focus-visible,
+  &:focus-within {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-color: var(--field-focus, var(--focus));
+    box-shadow: 0 0 0 3px var(--field-ring, var(--ring));
+  }
 }
 
 /* Reset & Base Styles */

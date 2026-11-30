@@ -36,7 +36,7 @@ interface PageHeaderProps {
     titleNote?: string;
 }
 
-// 제목 줄의 주 액션은 primary(G안 `서버 추가`, 무채색 채움)다. 넓은 화면에서는 32px.
+// 제목 줄의 주 액션은 primary(`서버 추가`, 강조색 채움)다. 넓은 화면에서는 32px.
 const DESKTOP_HEADER = { size: 'sm' } as const;
 const MOBILE_MENU = {} as const;
 

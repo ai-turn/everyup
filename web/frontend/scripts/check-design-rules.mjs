@@ -30,6 +30,10 @@ const RULES = [
   { name: '§9.9 recharts <Legend>', re: /<Legend[\s/>]/g },
   { name: '§4.1 active:scale', re: /active:scale-/g },
   { name: '§6 focus:outline-none', re: /focus:outline-none/g },
+  // 필드의 바탕·경계·포커스는 index.css `field` 유틸리티 하나다(§6 필드 모양). 손으로 쓴 경계(border-control)는 쉴 때
+  // 경계·후광 포커스·상태 색에서 어긋난다. 주 버튼은 강조색이다(§1.4) — 무채색 채움을 손으로 만들지 않는다.
+  { name: '§6 필드 경계를 손으로 (field 사용)', re: /(?<![\w-])(?:[\w-]+:)*border-control(?![\w-])/g },
+  { name: '§1.4 무채색 주 버튼 (Button primary 사용)', re: /(?<![\w-])bg-text(?:\/\d+)?(?![\w-])(?=.*(?<![\w-])text-bg(?![\w-]))/g },
   { name: '§3.7 스케일 밖 간격 gap-2.5·3.5', re: /\bgap-(?:2|3)\.5\b/g },
   { name: '§2.5 uppercase (채널 미리보기만 허용)', re: /\buppercase\b/g, skip: /ChannelPreview\.tsx$/ },
   { name: '§2.5 tracking-wide 이상', re: /\btracking-(?:wide|wider|widest)\b/g },
