@@ -8,6 +8,7 @@ import { ApiError, getErrorMessage } from '../../../utils/errors';
 import { Field } from '../../alerts/components/FormLayout';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, connectAction } from '../../connections/connectCopy';
+import { splitSeconds, UNIT_LABEL, UNIT_SECONDS, type TimeUnit } from '../monitorKind';
 import { ChevronDown, Plus, X } from 'lucide-react';
 
 type MonitorDraft = {
@@ -28,11 +29,24 @@ type MonitorDraft = {
   keyword: string;
   keywordMode: UptimeKeywordMode;
   keywordCaseSensitive: boolean;
+  /** 하트비트만. 작업 주기는 하루·한 시간 단위가 흔해 단위를 고른다. */
+  every: string;
+  everyUnit: TimeUnit;
+  grace: string;
+  graceUnit: TimeUnit;
 };
 
 const EMPTY_DRAFT: MonitorDraft = {
   name: '', type: 'http', target: '', port: '443', expectedStatus: '200', interval: '30', timeout: '5',
   method: 'GET', headers: '', body: '', keyword: '', keywordMode: 'contains', keywordCaseSensitive: false,
+  every: '1', everyUnit: 'day', grace: '30', graceUnit: 'min',
+};
+
+const MAX_PUSH_WAIT = 31 * 86_400;
+const toSeconds = (amount: string, unit: TimeUnit) => Number(amount) * UNIT_SECONDS[unit];
+const ALERT_ON_DOWN = {
+  check: '연속으로 실패하면 한 번, 복구되면 한 번 켜진 모든 채널로 보냅니다. 알림 규칙에서 바꿀 수 있습니다.',
+  push: '신호가 늦거나 작업이 실패를 알리면 한 번, 다시 신호가 오면 한 번 켜진 모든 채널로 보냅니다. 알림 규칙에서 바꿀 수 있습니다.',
 };
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
@@ -75,6 +89,12 @@ const isInteger = (value: string, min: number, max = Infinity) => /^\d+$/.test(v
 function validate(draft: MonitorDraft): DraftErrors {
   const errors: DraftErrors = {};
   if (!draft.name.trim()) errors.name = '이름을 입력하세요';
+  if (draft.type === 'push') {
+    const every = toSeconds(draft.every, draft.everyUnit);
+    if (!isInteger(draft.every, 1) || every < 30 || every > MAX_PUSH_WAIT) errors.every = '30초에서 31일 사이로 입력하세요';
+    if (!isInteger(draft.grace, 0) || toSeconds(draft.grace, draft.graceUnit) > MAX_PUSH_WAIT) errors.grace = '0에서 31일 사이로 입력하세요';
+    return errors;
+  }
   if (draft.type === 'http') {
     if (!/^https?:\/\/\S+$/i.test(draft.target.trim())) errors.target = 'http:// 또는 https://로 시작하는 주소를 입력하세요';
     if (!isInteger(draft.expectedStatus, 100, 599)) errors.expectedStatus = '100~599 사이의 상태 코드를 입력하세요';
@@ -88,20 +108,12 @@ function validate(draft: MonitorDraft): DraftErrors {
   return errors;
 }
 
-const FIELD_ORDER: (keyof MonitorDraft)[] = ['name', 'target', 'port', 'expectedStatus', 'interval', 'timeout', 'headers'];
+const FIELD_ORDER: (keyof MonitorDraft)[] = ['name', 'target', 'port', 'expectedStatus', 'interval', 'timeout', 'headers', 'every', 'grace'];
 
-export function UptimeMonitorDialog({
-  monitor,
-  onClose,
-  onSave,
-}: {
-  monitor: UptimeMonitor | null;
-  onClose: () => void;
-  onSave: (input: UptimeMonitorInput) => Promise<void>;
-}) {
-
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [draft, setDraft] = useState<MonitorDraft>(() => monitor ? {
+function draftOf(monitor: UptimeMonitor): MonitorDraft {
+  const every = splitSeconds(monitor.interval);
+  const grace = monitor.gracePeriod ? splitSeconds(monitor.gracePeriod) : { amount: 0, unit: 'min' as const };
+  return {
     name: monitor.name,
     type: monitor.type,
     target: monitor.url,
@@ -115,7 +127,116 @@ export function UptimeMonitorDialog({
     keyword: monitor.keyword ?? '',
     keywordMode: monitor.keywordMode ?? 'contains',
     keywordCaseSensitive: monitor.keywordCaseSensitive ?? false,
-  } : EMPTY_DRAFT);
+    every: String(every.amount), everyUnit: every.unit,
+    grace: String(grace.amount), graceUnit: grace.unit,
+  };
+}
+
+/** 저장할 값. 하트비트는 주소·타임아웃이 없고 주기·유예를 초로 보낸다. */
+function inputOf(draft: MonitorDraft): UptimeMonitorInput {
+  const base = { name: draft.name.trim(), type: draft.type };
+  if (draft.type === 'push') return { ...base, interval: toSeconds(draft.every, draft.everyUnit), gracePeriod: toSeconds(draft.grace, draft.graceUnit) };
+  const keyword = draft.keyword.trim();
+  return {
+    ...base,
+    ...(draft.type === 'http' ? {
+      url: draft.target.trim(),
+      expectedStatus: Number(draft.expectedStatus),
+      method: draft.method,
+      headers: parseHeaders(draft.headers) ?? {},
+      body: BODY_METHODS.has(draft.method) ? draft.body : '',
+      keyword,
+      keywordMode: draft.keywordMode,
+      keywordCaseSensitive: Boolean(keyword) && draft.keywordCaseSensitive,
+    } : draft.type === 'tcp'
+      ? { host: draft.target.trim(), port: Number(draft.port) }
+      : { host: draft.target.trim() }),
+    interval: Number(draft.interval),
+    timeout: Math.round(Number(draft.timeout) * 1000),
+  };
+}
+
+type FieldsProps = {
+  draft: MonitorDraft; errors: DraftErrors; fieldId: (key: keyof MonitorDraft) => string;
+  update: <K extends keyof MonitorDraft>(key: K, value: MonitorDraft[K]) => void;
+};
+
+/**
+ * 숫자와 단위(초·분·시간·일) 한 쌍. 라벨은 숫자 입력에 붙고 단위 선택은 따로 이름을 갖는다.
+ * Field가 id로 알아보고 넘기는 오류·도움말 연결(aria-describedby)은 숫자 입력이 받는다.
+ */
+function DurationInput({ id, label, amount, unit, invalid, onAmount, onUnit, ...aria }: {
+  id: string; label: string; amount: string; unit: TimeUnit; invalid: boolean;
+  onAmount: (value: string) => void; onUnit: (value: TimeUnit) => void;
+  'aria-describedby'?: string; 'aria-required'?: boolean;
+}) {
+  return (
+    <div className="flex gap-2">
+      <Input id={id} type="number" inputMode="numeric" min={0} invalid={invalid} value={amount} onChange={(event) => onAmount(event.target.value)} className="min-w-0 flex-1" {...aria} />
+      <Select aria-label={`${label} 단위`} value={unit} onChange={(event) => onUnit(event.target.value as TimeUnit)} wrapperClassName="w-24 shrink-0">
+        {(Object.keys(UNIT_LABEL) as TimeUnit[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
+      </Select>
+    </div>
+  );
+}
+
+/** 하트비트의 작업 주기·유예 시간. */
+function PushFields({ draft, errors, fieldId, update }: FieldsProps) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Field label="작업 주기" htmlFor={fieldId('every')} required error={errors.every}>
+        <DurationInput id={fieldId('every')} label="작업 주기" amount={draft.every} unit={draft.everyUnit} invalid={Boolean(errors.every)}
+          onAmount={(value) => update('every', value)} onUnit={(value) => update('everyUnit', value)} />
+      </Field>
+      <Field label="유예 시간" htmlFor={fieldId('grace')} error={errors.grace} hint="주기가 지나도 이만큼 더 기다립니다.">
+        <DurationInput id={fieldId('grace')} label="유예 시간" amount={draft.grace} unit={draft.graceUnit} invalid={Boolean(errors.grace)}
+          onAmount={(value) => update('grace', value)} onUnit={(value) => update('graceUnit', value)} />
+      </Field>
+    </div>
+  );
+}
+
+/** HTTP·TCP·Ping의 대상·주기·타임아웃. */
+function CheckFields({ draft, errors, fieldId, update }: FieldsProps) {
+  return <>
+    <Field label={draft.type === 'http' ? 'URL' : '호스트'} htmlFor={fieldId('target')} required error={errors.target}>
+      <Input id={fieldId('target')} mono type={draft.type === 'http' ? 'url' : 'text'} invalid={Boolean(errors.target)} value={draft.target} onChange={(event) => update('target', event.target.value)} placeholder={draft.type === 'http' ? 'https://api.example.com/health' : 'db.example.com'} />
+    </Field>
+    {draft.type === 'tcp' && (
+      <Field label="포트" htmlFor={fieldId('port')} required error={errors.port}>
+        <Input id={fieldId('port')} type="number" inputMode="numeric" invalid={Boolean(errors.port)} value={draft.port} onChange={(event) => update('port', event.target.value)} />
+      </Field>
+    )}
+    {draft.type === 'http' && (
+      <Field label="기대 상태 코드" htmlFor={fieldId('expectedStatus')} required error={errors.expectedStatus} hint="응답 코드가 이 값과 다르면 실패로 기록합니다.">
+        <Input id={fieldId('expectedStatus')} type="number" inputMode="numeric" invalid={Boolean(errors.expectedStatus)} value={draft.expectedStatus} onChange={(event) => update('expectedStatus', event.target.value)} />
+      </Field>
+    )}
+    <div className="grid grid-cols-2 gap-3">
+      <Field label="주기 (초)" htmlFor={fieldId('interval')} required error={errors.interval}>
+        <Input id={fieldId('interval')} type="number" inputMode="numeric" invalid={Boolean(errors.interval)} value={draft.interval} onChange={(event) => update('interval', event.target.value)} />
+      </Field>
+      <Field label="타임아웃 (초)" htmlFor={fieldId('timeout')} required error={errors.timeout}>
+        {/* ms로 저장된 기존 값(예: 2550 → 2.55)을 그대로 열고 저장할 수 있어야 한다. */}
+        <Input id={fieldId('timeout')} type="number" inputMode="decimal" step="any" invalid={Boolean(errors.timeout)} value={draft.timeout} onChange={(event) => update('timeout', event.target.value)} />
+      </Field>
+    </div>
+  </>;
+}
+
+export function UptimeMonitorDialog({
+  monitor,
+  onClose,
+  onSave,
+}: {
+  monitor: UptimeMonitor | null;
+  onClose: () => void;
+  onSave: (input: UptimeMonitorInput) => Promise<void>;
+}) {
+
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState<MonitorDraft>(() => monitor ? draftOf(monitor) : EMPTY_DRAFT);
+  const push = draft.type === 'push';
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<DraftErrors>({});
@@ -153,26 +274,7 @@ export function UptimeMonitorDialog({
     }
     setSaving(true);
     try {
-      const keyword = draft.keyword.trim();
-      await onSave({
-        name: draft.name.trim(),
-        type: draft.type,
-        ...(draft.type === 'http' ? {
-          url: draft.target.trim(),
-          expectedStatus: Number(draft.expectedStatus),
-          method: draft.method,
-          headers: parseHeaders(draft.headers) ?? {},
-          body: BODY_METHODS.has(draft.method) ? draft.body : '',
-          keyword,
-          keywordMode: draft.keywordMode,
-          keywordCaseSensitive: Boolean(keyword) && draft.keywordCaseSensitive,
-        } : draft.type === 'tcp'
-          ? { host: draft.target.trim(), port: Number(draft.port) }
-          : { host: draft.target.trim() }),
-        interval: Number(draft.interval),
-        timeout: Math.round(Number(draft.timeout) * 1000),
-        ...(!monitor && alertOnDown ? { alertOnDown: true } : {}),
-      });
+      await onSave({ ...inputOf(draft), ...(!monitor && alertOnDown ? { alertOnDown: true } : {}) });
       onClose();
     } catch (error) {
       if (error instanceof ApiError && TARGET_ERROR_CODES.has(error.code)) {
@@ -203,51 +305,33 @@ export function UptimeMonitorDialog({
             <h2 id="uptime-monitor-dialog-title" className="type-card-title text-text">
               {monitor ? '업타임 모니터 수정' : connectAction('uptime')}
             </h2>
-            <p className="mt-intra type-body text-text-muted">HTTP·TCP·Ping으로 상태를 직접 확인합니다.</p>
+            <p className="mt-intra type-body text-text-muted">주소를 직접 확인하거나, 정기 작업이 보내는 신호를 받습니다.</p>
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
         <fieldset disabled={saving} className="space-y-heading p-6">
-          {!monitor && <ApplyScope>{APPLY_SCOPE.uptime}</ApplyScope>}
+          {!monitor && <ApplyScope>{push ? APPLY_SCOPE.uptimePush : APPLY_SCOPE.uptime}</ApplyScope>}
           <Field label="이름" htmlFor={fieldId('name')} required error={errors.name}>
             <Input id={fieldId('name')} invalid={Boolean(errors.name)} value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="예: 공개 API" />
           </Field>
-          <Field label="체크 방식" htmlFor={fieldId('type')}>
+          <Field label="체크 방식" htmlFor={fieldId('type')} hint={push ? '백업 같은 정기 작업이 끝날 때마다 EveryUp 주소를 호출합니다. 신호가 끊기면 장애로 기록합니다.' : undefined}>
             <Select id={fieldId('type')} aria-label="체크 방식" value={draft.type} onChange={(event) => update('type', event.target.value as UptimeMonitorType)} disabled={Boolean(monitor)}>
               <option value="http">HTTP</option>
               <option value="tcp">TCP</option>
               <option value="icmp">Ping (ICMP)</option>
+              <option value="push">하트비트 (작업이 신호를 보냄)</option>
             </Select>
           </Field>
-          <Field label={draft.type === 'http' ? 'URL' : '호스트'} htmlFor={fieldId('target')} required error={errors.target}>
-            <Input id={fieldId('target')} mono type={draft.type === 'http' ? 'url' : 'text'} invalid={Boolean(errors.target)} value={draft.target} onChange={(event) => update('target', event.target.value)} placeholder={draft.type === 'http' ? 'https://api.example.com/health' : 'db.example.com'} />
-          </Field>
-          {draft.type === 'tcp' && (
-            <Field label="포트" htmlFor={fieldId('port')} required error={errors.port}>
-              <Input id={fieldId('port')} type="number" inputMode="numeric" invalid={Boolean(errors.port)} value={draft.port} onChange={(event) => update('port', event.target.value)} />
-            </Field>
-          )}
-          {draft.type === 'http' && (
-            <Field label="기대 상태 코드" htmlFor={fieldId('expectedStatus')} required error={errors.expectedStatus} hint="응답 코드가 이 값과 다르면 실패로 기록합니다.">
-              <Input id={fieldId('expectedStatus')} type="number" inputMode="numeric" invalid={Boolean(errors.expectedStatus)} value={draft.expectedStatus} onChange={(event) => update('expectedStatus', event.target.value)} />
-            </Field>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="주기 (초)" htmlFor={fieldId('interval')} required error={errors.interval}>
-              <Input id={fieldId('interval')} type="number" inputMode="numeric" invalid={Boolean(errors.interval)} value={draft.interval} onChange={(event) => update('interval', event.target.value)} />
-            </Field>
-            <Field label="타임아웃 (초)" htmlFor={fieldId('timeout')} required error={errors.timeout}>
-              {/* ms로 저장된 기존 값(예: 2550 → 2.55)을 그대로 열고 저장할 수 있어야 한다. */}
-              <Input id={fieldId('timeout')} type="number" inputMode="decimal" step="any" invalid={Boolean(errors.timeout)} value={draft.timeout} onChange={(event) => update('timeout', event.target.value)} />
-            </Field>
-          </div>
+          {push
+            ? <PushFields draft={draft} errors={errors} fieldId={fieldId} update={update} />
+            : <CheckFields draft={draft} errors={errors} fieldId={fieldId} update={update} />}
           {draft.type === 'http' && (
             <HttpAdvanced draft={draft} errors={errors} fieldId={fieldId} update={update} open={advancedOpen} onOpenChange={setAdvancedOpen} />
           )}
           {!monitor && (
             <label className="flex items-start gap-3">
               <input type="checkbox" checked={alertOnDown} onChange={(event) => setAlertOnDown(event.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-              <OptionText tone="secondary" title="다운되면 알림" description="연속으로 실패하면 한 번, 복구되면 한 번 켜진 모든 채널로 보냅니다. 알림 규칙에서 바꿀 수 있습니다." />
+              <OptionText tone="secondary" title="다운되면 알림" description={push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
             </label>
           )}
         </fieldset>

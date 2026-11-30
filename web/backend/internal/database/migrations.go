@@ -322,6 +322,9 @@ func migrate() error {
 	if err := migrateV64(); err != nil {
 		return fmt.Errorf("v64 migration failed: %w", err)
 	}
+	if err := migrateV65(); err != nil {
+		return fmt.Errorf("v65 migration failed: %w", err)
+	}
 
 	return nil
 }

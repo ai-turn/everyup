@@ -40,6 +40,14 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	// Ingest routes are registered before the JWT group and isolated by prefix.
 	apiroutes.RegisterIngestRoutes(api, ruleEvaluator)
 
+	// Heartbeat signals from cron jobs and scripts: the secret token in the path is the credential.
+	pushHandler := handlers.NewPushHandler(scheduler)
+	pushLimiter := middleware.PushRateLimiter()
+	for _, path := range []string{"/push/:token", "/push/:token/fail"} {
+		api.Get(path, pushLimiter, pushHandler.Receive)
+		api.Post(path, pushLimiter, pushHandler.Receive)
+	}
+
 	// Agent connected-mode sync routes use their own bearer token and stay
 	// outside the JWT browser session group.
 	agentHandler := handlers.NewAgentHandler()
@@ -71,6 +79,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Get("/services/:id", serviceHandler.GetByID)
 	local.Put("/services/:id", serviceHandler.Update)
 	local.Delete("/services/:id", serviceHandler.Delete)
+	local.Post("/services/:id/push-token", serviceHandler.RegeneratePushToken)
 	serverHandler := handlers.NewServerHandler(scheduler)
 	// Same-host suggestion dismissals (ADR 0012). Registered before /servers/:id.
 	local.Get("/same-host-dismissals", serverHandler.SameHostDismissals)

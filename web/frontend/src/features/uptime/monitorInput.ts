@@ -9,5 +9,6 @@ export const monitorInput = (monitor: UptimeMonitor, changes: Partial<UptimeMoni
   headers: monitor.headers, body: monitor.body,
   keyword: monitor.keyword, keywordMode: monitor.keywordMode, keywordCaseSensitive: monitor.keywordCaseSensitive,
   expectedStatus: monitor.expectedStatus, timeout: monitor.timeout, interval: monitor.interval, isActive: monitor.isActive,
+  gracePeriod: monitor.gracePeriod,
   ...changes,
 });

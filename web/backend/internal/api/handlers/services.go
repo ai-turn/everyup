@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/aiturn/everyup/internal/checker"
-	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 	"github.com/aiturn/everyup/internal/netguard"
@@ -138,7 +137,9 @@ func (h *ServiceHandler) enrichService(service *models.Service, history []int, m
 	if !service.IsActive || service.Type == models.ServiceTypeLog {
 		return
 	}
-	service.LatencyHistory = history
+	if service.Type != models.ServiceTypePush {
+		service.LatencyHistory = history
+	}
 	if metrics == nil {
 		metrics, _ = h.metricRepo.GetByServiceID(service.ID, 1)
 	}
@@ -154,7 +155,8 @@ func (h *ServiceHandler) enrichService(service *models.Service, history []int, m
 	if summary != nil && summary.TotalChecks > 0 {
 		service.Uptime = &summary.Uptime
 	}
-	if summary != nil && summary.SuccessfulChecks > 0 {
+	// A heartbeat has no response time; its checks record 0.
+	if summary != nil && summary.SuccessfulChecks > 0 && service.Type != models.ServiceTypePush {
 		avg := int(summary.AvgResponseTime)
 		service.ResponseTime = &avg
 	}
@@ -174,6 +176,9 @@ func (h *ServiceHandler) Create(c *fiber.Ctx) error {
 	if service.ServerID, err = h.servers.ResolveForTarget(database.ServerTargetMonitor, service.ServerID, service.Name); err != nil {
 		return serverWriteError(c, err)
 	}
+	if service.Type == models.ServiceTypePush {
+		service.PushToken = newPushToken()
+	}
 	// A server created just above stays behind, empty, if this insert fails.
 	if err := h.repo.Create(service); err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
@@ -191,14 +196,11 @@ func (h *ServiceHandler) Create(c *fiber.Ctx) error {
 }
 
 // createMonitorDownRule adds the health-check rule behind the add dialog's
-// "다운되면 알림" box: any failed check (HTTP status >= 400, or a TCP port that
-// does not answer) alerts every enabled channel. The consecutive count starts at
-// the incident threshold so the rule and the incident agree on "down".
+// "다운되면 알림" box: any failed check (HTTP status >= 400, a TCP port that
+// does not answer, or a missed or failed heartbeat) alerts every enabled channel.
+// The consecutive count is the incident threshold so the rule and the incident agree on "down".
 func createMonitorDownRule(service *models.Service) error {
-	consecutive := 3
-	if cfg := config.Get(); cfg != nil && cfg.Alerts.ConsecutiveFailures > 0 {
-		consecutive = cfg.Alerts.ConsecutiveFailures
-	}
+	consecutive := checker.FailureThreshold(service)
 	now := time.Now()
 	serviceID := service.ID
 	return database.NewAlertRuleRepository().Create(&models.AlertRule{
@@ -232,6 +234,9 @@ func (h *ServiceHandler) Update(c *fiber.Ctx) error {
 		return uptimeValidationError(c, err)
 	}
 	service.KeepStoredHeaders(existing.Headers)
+	if (existing.Type == models.ServiceTypePush) != (service.Type == models.ServiceTypePush) {
+		return agentBadRequest(c, "VALIDATION_ERROR", "a heartbeat monitor cannot change to or from another type")
+	}
 	if service.ServerID != "" && service.ServerID != existing.ServerID {
 		if err := h.servers.MoveTarget(database.ServerTargetMonitor, id, service.ServerID); err != nil {
 			return serverWriteError(c, err)
@@ -245,6 +250,7 @@ func (h *ServiceHandler) Update(c *fiber.Ctx) error {
 		return internalError(c, "DATABASE_ERROR", fmt.Errorf("reload service %s: %v", id, err))
 	}
 	service.ServerID = stored.ServerID
+	service.PushToken, service.LastPushAt = stored.PushToken, stored.LastPushAt
 	if h.scheduler != nil {
 		h.scheduler.AddService(service)
 	}
@@ -289,12 +295,26 @@ func (h *ServiceHandler) parseUptimeService(c *fiber.Ctx, id string) (*models.Se
 		return nil, fmt.Errorf("name is required")
 	}
 	if !req.Type.IsUptimeMonitor() {
-		return nil, fmt.Errorf("type must be http, tcp or icmp")
+		return nil, fmt.Errorf("type must be http, tcp, icmp or push")
 	}
 	service := req.ToService()
 	if service.ID == "" {
 		service.ID = uuid.NewString()
 	}
+	if service.Type == models.ServiceTypePush {
+		// Nothing is checked, so there is no target; the interval is how often the job runs.
+		service.URL, service.Port, service.GracePeriod = "", 0, req.GracePeriod
+		service.Method, service.Headers, service.Body = "", nil, ""
+		service.Keyword, service.KeywordMode, service.KeywordCaseSensitive = "", "", false
+		if service.Interval < minPushInterval || service.Interval > maxPushWait {
+			return nil, fmt.Errorf("interval must be between %d seconds and %d days", minPushInterval, maxPushWait/86400)
+		}
+		if service.GracePeriod < 0 || service.GracePeriod > maxPushWait {
+			return nil, fmt.Errorf("grace period must be between 0 and %d days", maxPushWait/86400)
+		}
+		return service, nil
+	}
+	service.GracePeriod = 0
 	if service.Interval < 5 {
 		return nil, fmt.Errorf("interval must be at least 5 seconds")
 	}

@@ -1,6 +1,24 @@
 import { Tooltip } from '../../../components/common';
 import type { TimelineIncident, UptimeMonitor, UptimeMonitorMetric } from '../../../services/api';
-import { formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
+import { formatClock, formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
+import { nextPush } from '../monitorKind';
+
+// 다음 신호는 내일일 때가 많아 날짜만으로는 부족하다. 오늘이면 시각만, 아니면 날짜와 시각.
+const formatWhen = (ms: number) => {
+  const at = new Date(ms);
+  const clock = formatClock(at);
+  return at.toDateString() === new Date().toDateString() ? clock : `${at.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} ${clock}`;
+};
+
+function resultText(monitor: UptimeMonitor, latest: UptimeMonitorMetric): string {
+  // 하트비트는 응답 시간이 없다. 성공이면 작업이 남긴 메시지를, 실패면 원인을 보인다.
+  if (monitor.type === 'push') return [latest.status === 'success' ? '정상' : '실패', latest.errorMessage].filter(Boolean).join(', ');
+  return [
+    latest.statusCode ? `HTTP ${latest.statusCode}` : monitor.type === 'icmp' ? 'Ping' : monitor.type.toUpperCase(),
+    // 실패한 체크의 대기 시간은 응답 시간이 아니다 — 원인을 보인다.
+    latest.status === 'success' ? `${latest.responseTime.toLocaleString()}ms` : latest.errorMessage || '체크 실패',
+  ].join(', ');
+}
 
 interface Props {
   monitor: UptimeMonitor;
@@ -18,11 +36,9 @@ export function UptimeLatestCheck({ monitor, metrics, incidents, incidentsError 
   const latest = metrics?.reduce<UptimeMonitorMetric | undefined>((last, item) => !last || item.checkedAt > last.checkedAt ? item : last, undefined);
   const active = monitor.isActive && monitor.status === 'unhealthy' && !incidentsError
     ? incidents?.find((incident) => incident.active) : undefined;
-  const result = latest && [
-    latest.statusCode ? `HTTP ${latest.statusCode}` : monitor.type === 'icmp' ? 'Ping' : monitor.type.toUpperCase(),
-    // 실패한 체크의 대기 시간은 응답 시간이 아니다 — 원인을 보인다.
-    latest.status === 'success' ? `${latest.responseTime.toLocaleString()}ms` : latest.errorMessage || '체크 실패',
-  ].join(', ');
+  const push = monitor.type === 'push';
+  const result = latest && resultText(monitor, latest);
+  const next = monitor.isActive ? nextPush(monitor) : undefined;
   return (
     <>
       {active && (
@@ -32,12 +48,18 @@ export function UptimeLatestCheck({ monitor, metrics, incidents, incidentsError 
         </Tooltip>
       )}
       {latest && (
-        <span role="group" aria-label="최근 체크" className="break-all">
-          최근 체크 {result}{' '}
+        <span role="group" aria-label={push ? '최근 신호' : '최근 체크'} className="break-all">
+          {push ? '최근 신호' : '최근 체크'} {result}{' '}
           <Tooltip content={formatFullDateTime(latest.checkedAt)} focusable>
             <span className="tabular-nums text-text-muted">({formatIncidentTime(latest.checkedAt)})</span>
           </Tooltip>
         </span>
+      )}
+      {next && (
+        <Tooltip content={`${formatFullDateTime(next.deadline)}까지 오지 않으면 장애로 기록합니다`} focusable>
+          {/* 늦어지면 지난 시각이 그대로 보인다. 유예 시간이 지나면 상태가 장애로 바뀐다. */}
+          <span className="tabular-nums">다음 신호 {formatWhen(next.expected)}</span>
+        </Tooltip>
       )}
     </>
   );

@@ -13,7 +13,7 @@ On a server with nothing connected yet, the same button is on its **개요** (Ov
 | Field | Description |
 | --- | --- |
 | **이름** (Name) | Shown on screen and in alerts |
-| **체크 방식** (Check type) | **HTTP**, **TCP**, or **Ping (ICMP)**. It cannot be changed later |
+| **체크 방식** (Check type) | **HTTP**, **TCP**, **Ping (ICMP)**, or **하트비트** (Heartbeat, [below](#heartbeat)). It cannot be changed later |
 | **URL** | For HTTP, the full address to check (e.g. `https://api.example.com/health`) |
 | **호스트** (Host), **포트** (Port) | For TCP, the host and port to connect to (default 443). Ping takes only a host |
 | **주기 (초)** (Interval, seconds) | How often to check. Default 30, minimum 5 |
@@ -102,6 +102,36 @@ Hover over the chart, or focus it and use the left and right arrow keys, to insp
 average and check/failure counts. Confirmed outages have a shaded background. Missing collection
 data breaks the line and the tooltip shows **수집 데이터 없음** (No collection data). Missing data
 is not represented as an outage or a 0ms response.
+
+## Heartbeat: watch scheduled jobs {#heartbeat}
+
+Work that EveryUp cannot check from outside, such as backups and cron jobs, can report in instead: the
+job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp records an outage.
+
+1. In **업타임 모니터 추가** (Add uptime monitor), set **체크 방식** (Check type) to **하트비트 (작업이 신호를 보냄)** (Heartbeat).
+2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).
+3. Copy the **신호 주소** (Signal URL) from the monitor page and call it at the end of the job. **명령 예시** (Command examples) has ready-to-copy curl and crontab lines.
+
+```sh
+# Send a signal when the 03:00 backup succeeds
+0 3 * * * /backup.sh && curl -fsS -m 10 --retry 3 https://monitor.example.com/api/v1/push/<token>
+```
+
+| Call | Meaning |
+| --- | --- |
+| `…/push/<token>` | The job finished normally |
+| `…/push/<token>/fail` or `?status=fail` | The job failed. An outage is recorded at once |
+| `?msg=backup%202GB` | Attach a short message (up to 200 characters), shown with the latest signal and in the outage history |
+
+Both GET and POST work. The token in the URL is the only credential, so keep it private. If it
+leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops working at once. Each URL accepts up to 30 calls a minute.
+
+- **When it is down**: if no signal arrives within last signal + job interval + grace period, EveryUp records one failure and opens an outage.
+  While the job stays silent, another failure is recorded every job interval. The next signal recovers it.
+- After EveryUp restarts, the wait starts again from that moment, so signals sent while EveryUp was down do not count as missed.
+- Results are stored like any other uptime monitor's, so 24-hour and 30-day uptime, the 90-day bar, outage history, and uptime alert rules all work.
+  A heartbeat has no response time, so the response time chart is not shown.
+- Signals sent while the monitor is **일시정지** (Paused) get `200` and are not recorded, so the job does not fail.
 
 ## Getting outage alerts
 
