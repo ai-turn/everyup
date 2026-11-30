@@ -42,16 +42,7 @@ export function Field({ label, hint, required, children, error, htmlFor }: {
     children: ReactNode; htmlFor?: string;
 }) {
     const LabelTag = htmlFor ? 'label' : 'span';
-    const errorId = htmlFor && error ? `${htmlFor}-error` : undefined;
-    const hintId = htmlFor && hint && !error ? `${htmlFor}-hint` : undefined;
-    // 에러·힌트·필수 여부를 입력에 연결한다 — 자식이 htmlFor와 같은 id의 단일 컨트롤일 때만.
-    const control = htmlFor && isValidElement<Record<string, unknown>>(children) && children.props.id === htmlFor
-        ? cloneElement(children, {
-            'aria-describedby': errorId ?? hintId,
-            'aria-invalid': error ? true : undefined,
-            'aria-required': required || undefined,
-        })
-        : children;
+    const { control, errorId, hintId } = describeControl(children, htmlFor, error, hint, required);
     return (
         <div>
             {/* 라벨 → 컨트롤 8px, 컨트롤 → 도움말·오류 4px(같은 자리라 오류가 떠도 아래 글이 움직이지 않는다). DESIGN.md §6 */}
@@ -69,6 +60,20 @@ export function Field({ label, hint, required, children, error, htmlFor }: {
             {hint && !error && <p id={hintId} data-gap="intra" className="mt-intra type-body text-text-muted">{hint}</p>}
         </div>
     );
+}
+
+/** 에러·힌트·필수 여부를 입력에 연결한다 — 자식이 htmlFor와 같은 id의 단일 컨트롤일 때만. */
+function describeControl(children: ReactNode, htmlFor?: string, error?: string, hint?: string | null, required?: boolean) {
+    const errorId = htmlFor && error ? `${htmlFor}-error` : undefined;
+    const hintId = htmlFor && hint && !error ? `${htmlFor}-hint` : undefined;
+    const control = htmlFor && isValidElement<Record<string, unknown>>(children) && children.props.id === htmlFor
+        ? cloneElement(children, {
+            'aria-describedby': errorId ?? hintId,
+            'aria-invalid': error ? true : undefined,
+            'aria-required': required || undefined,
+        })
+        : children;
+    return { control, errorId, hintId };
 }
 
 /** 폼 제출 바. 순서·라벨은 DESIGN.md §7 — [취소][주 액션], 생성=추가 / 편집=저장. */

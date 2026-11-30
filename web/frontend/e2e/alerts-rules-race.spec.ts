@@ -37,5 +37,10 @@ for (const outcome of ['success', 'failure'] as const) {
     await page.waitForTimeout(200);
     await expect(panel).toBeVisible();
     await expect(page.locator('#rule-name')).toHaveValue('규칙 b');
+
+    // 패널 바깥(스크림)을 누르면 닫히고, 연 버튼으로 포커스가 돌아온다.
+    await page.mouse.click(20, 300);
+    await expect(panel).toBeHidden();
+    await expect(grid.getByRole('row', { name: /규칙 b/ }).getByRole('button', { name: '수정' })).toBeFocused();
   });
 }
