@@ -17,7 +17,8 @@ export const ruleSchema = z.object({
     threshold: z.number({ error: '임계값을 입력하세요' }).min(0, '0 이상으로 입력하세요'),
     duration: z.number({ error: '1~60 사이로 입력하세요' }).min(1, '1~60 사이로 입력하세요').max(60, '1~60 사이로 입력하세요'),
     severity: z.enum(['critical', 'warning', 'info']),
-    cooldown: z.number({ error: '0~86400 사이로 입력하세요' }).min(0, '0~86400 사이로 입력하세요').max(86400, '0~86400 사이로 입력하세요'),
+    // 0은 '쿨다운 없음'이 아니다: 서버는 새 규칙의 0 이하를 기본값 300초로 바꾸고(models.ToAlertRule), 평가기는 0이면 매 평가마다 다시 보낸다.
+    cooldown: z.number({ error: '1~86400 사이로 입력하세요' }).min(1, '1~86400 사이로 입력하세요').max(86400, '1~86400 사이로 입력하세요'),
     channelIds: z.array(z.string()),
 })
     // 교차 필드 검사는 다른 칸이 틀려도 함께 돌린다(when). 그래야 첫 제출에서 모든 인라인 오류가 한 번에 보인다.
@@ -115,6 +116,7 @@ export function ruleToFormValues(rule: AlertRule): RuleFormValues {
         threshold: rule.threshold,
         duration: rule.duration,
         severity: rule.severity,
+        // 수신 즉시 평가하는 규칙(업타임·로그·메트릭)은 쿨다운을 0으로 저장한다. 0은 값이 없다는 뜻이라 ??가 아니라 ||로 기본값을 채운다.
         cooldown: rule.cooldown || 300,
         channelIds: rule.channelIds || [],
     };
