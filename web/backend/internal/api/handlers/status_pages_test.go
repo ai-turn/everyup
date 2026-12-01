@@ -351,8 +351,10 @@ func TestStatusPageMaintenance(t *testing.T) {
 	}
 	metrics := database.NewMetricRepository()
 	for _, m := range []models.Metric{
-		{ServiceID: "pay", Status: models.CheckStatusSuccess, CheckedAt: now.Add(-20 * time.Minute)},
-		{ServiceID: "pay", Status: models.CheckStatusFailure, CheckedAt: now.Add(-time.Minute), MaintenanceID: window.ID},
+		// Both of today's checks at the same instant: 20 minutes apart, they fell on different Seoul days
+		// between 00:00 and 00:20, and today then had no counted check (uptime null).
+		{ServiceID: "pay", Status: models.CheckStatusSuccess, CheckedAt: now},
+		{ServiceID: "pay", Status: models.CheckStatusFailure, CheckedAt: now, MaintenanceID: window.ID},
 		{ServiceID: "pay", Status: models.CheckStatusFailure, CheckedAt: now.AddDate(0, 0, -2), MaintenanceID: window.ID},
 		{ServiceID: "site", Status: models.CheckStatusSuccess, CheckedAt: now},
 	} {
