@@ -17,7 +17,7 @@ function inScenario<T>(scenario: MockScenario, read: () => T): T {
 
 function snapshot() {
   const servers = mockRouter<Server[]>('/servers');
-  const monitors = mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push');
+  const monitors = mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push');
   const apps = mockRouter<ObservedService[]>('/observed-services');
   const infrastructure = mockRouter<InfrastructureResource[]>('/infrastructure-resources').filter(row => row.adapter === 'otel-collector');
   return servers.map(server => ({
@@ -32,7 +32,7 @@ const json = (value: unknown) => JSON.stringify(value);
 
 test('demo servers cover every layout the server screens need', () => {
   const rows = snapshot();
-  const monitors = mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push');
+  const monitors = mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push');
   const apps = mockRouter<ObservedService[]>('/observed-services');
   const infrastructure = mockRouter<InfrastructureResource[]>('/infrastructure-resources');
   const ids = new Set(rows.map(row => row.server.id));
@@ -81,7 +81,7 @@ test('log summary and patterns narrow to one server', () => {
 });
 
 test('the demo outage stays one consistent episode', () => {
-  const read = () => mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push&include=checks').find(row => row.id === 'uptime_mock_checkout')!;
+  const read = () => mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push&include=checks').find(row => row.id === 'uptime_mock_checkout')!;
   const first = read();
   expect(first.status).toBe('unhealthy');
   expect(first.recentChecks![0].status).toBe('failure');
@@ -90,7 +90,7 @@ test('the demo outage stays one consistent episode', () => {
   const metrics = mockRouter<UptimeMonitorMetric[]>('/services/uptime_mock_checkout/metrics');
   expect(metrics.filter(row => Date.parse(row.checkedAt) >= since).every(row => row.status === 'failure')).toBe(true);
   expect(mockRouter<UptimeMonitorSummary>('/services/uptime_mock_checkout/metrics/summary').failedChecks).toBeGreaterThan(0);
-  const normal = inScenario('normal', () => mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push&include=checks').find(row => row.id === 'uptime_mock_checkout')!);
+  const normal = inScenario('normal', () => mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push&include=checks').find(row => row.id === 'uptime_mock_checkout')!);
   expect(normal.status).toBe('healthy');
   expect(normal.activeIncident).toBeUndefined();
   expect(normal.recentChecks!.every(row => row.status === 'success')).toBe(true);
@@ -100,7 +100,7 @@ test('the demo outage stays one consistent episode', () => {
 // 점검 A6: 같은 모니터의 24시간·30일·90일 수치가 목록, 상세 KPI, 막대 이력에서 서로 맞아야 한다.
 test('uptime figures agree across the list, the detail KPIs and the daily bars', () => {
   for (const scenario of ['attention', 'normal'] as const) inScenario(scenario, () => {
-    for (const monitor of mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push').filter(row => row.isActive)) {
+    for (const monitor of mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push').filter(row => row.isActive)) {
       const checks = mockRouter<UptimeMonitorMetric[]>(`/services/${monitor.id}/metrics?limit=100000`);
       const day = checks.filter(row => Date.parse(row.checkedAt) >= Date.now() - 86_400_000);
       const failed = day.filter(row => row.status === 'failure').length;
@@ -171,7 +171,7 @@ test('server writes follow the backend rules', () => {
   expect(() => mockRouter(`/servers/${other.id}`)).toThrow('server not found');
   mockRouter(`/servers/${created.id}`, 'DELETE');
   mockRouter(`/servers/${second.serverId}`, 'DELETE');
-  expect(mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push').some(row => row.id === monitor.id)).toBe(false);
+  expect(mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push').some(row => row.id === monitor.id)).toBe(false);
   expect(mockRouter<ObservedService[]>('/observed-services').some(row => row.id === app.id)).toBe(false);
   expect(mockRouter<InfrastructureResource[]>('/infrastructure-resources').some(row => row.id === infra.id || row.id === second.id)).toBe(false);
   expect(mockRouter<Server[]>('/servers').some(row => row.name.startsWith('e2e-host'))).toBe(false);
@@ -180,7 +180,7 @@ test('server writes follow the backend rules', () => {
 test('the attention scenario flags the metric over its threshold on its server', () => {
   const rows = () => buildServerRows({
     servers: mockRouter<Server[]>('/servers'),
-    monitors: mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push'),
+    monitors: mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push'),
     apps: mockRouter<ObservedService[]>('/observed-services'),
     infrastructure: mockRouter<InfrastructureResource[]>('/infrastructure-resources'),
     logSummaries: mockRouter<LogServiceSummary[]>('/logs/summary'),
@@ -201,7 +201,7 @@ test('the attention scenario flags the metric over its threshold on its server',
 test('the normal scenario has no server in trouble, and its host charts stay below the warning line', () => {
   const rows = inScenario('normal', () => buildServerRows({
     servers: mockRouter<Server[]>('/servers'),
-    monitors: mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push'),
+    monitors: mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push'),
     apps: mockRouter<ObservedService[]>('/observed-services'),
     infrastructure: mockRouter<InfrastructureResource[]>('/infrastructure-resources'),
     logSummaries: mockRouter<LogServiceSummary[]>('/logs/summary'),

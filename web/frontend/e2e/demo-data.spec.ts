@@ -63,7 +63,7 @@ test('demo telemetry stays inside its service and summaries match the rows', () 
 });
 
 test('demo monitor details and infrastructure values agree', () => {
-  const monitors = mockRouter<UptimeMonitor[]>('/services?type=http,tcp,push');
+  const monitors = mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push');
   const services = mockRouter<ObservedService[]>('/observed-services');
   const infrastructure = mockRouter<InfrastructureResource[]>('/infrastructure-resources').filter(row => row.adapter === 'otel-collector');
   expect(services.length).toBeGreaterThan(0);

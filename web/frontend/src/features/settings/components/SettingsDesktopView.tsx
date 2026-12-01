@@ -8,6 +8,7 @@ import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
 import { MaintenanceSection } from './MaintenanceSection';
+import { StatusPagesSection } from './StatusPagesSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
 import { RefreshCwOff } from 'lucide-react';
@@ -142,6 +143,7 @@ export function SettingsDesktopView({
           <section id="sec-maintenance" className="scroll-mt-4">
             <MaintenanceSection />
           </section>
+          <StatusPagesSection />
 
           {/* Body access audit log — 컴포넌트가 admin 아닐 때 스스로 숨는다 */}
           <AuditLogSection />
