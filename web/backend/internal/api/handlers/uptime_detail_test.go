@@ -264,3 +264,45 @@ func TestUptimeMonitorFailuresExcludeOutageChecks(t *testing.T) {
 		t.Fatalf("want the two isolated failures newest first (10, 200 min ago), got %v", ago)
 	}
 }
+
+// The 90-day bar read DATE(checked_at), which is NULL for the stored time text, so it never had a day.
+func TestUptimeHistoryGroupsChecksByDay(t *testing.T) {
+	ts := setupTestServer(t)
+	token := ts.setupAdmin(t, "admin", "uptime-history-days-1")
+	seedMonitors(t, "web")
+	repo := database.NewMetricRepository()
+	now := time.Now()
+	for _, check := range []struct {
+		at     time.Time
+		status models.CheckStatus
+	}{
+		{now, models.CheckStatusSuccess},
+		{now, models.CheckStatusFailure},
+		{now.AddDate(0, 0, -3), models.CheckStatusSuccess},
+		{now.AddDate(0, 0, -120), models.CheckStatusFailure},
+	} {
+		if err := repo.Create(&models.Metric{ServiceID: "web", Status: check.status, CheckedAt: check.at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, response := ts.doRequest(t, "GET", "/api/v1/services/web/uptime?days=90", nil, authHeader(token)...)
+	if !response.Success {
+		t.Fatalf("uptime: %+v", response.Error)
+	}
+	history := decodeData[struct {
+		Percentage float64 `json:"percentage"`
+		Days       []struct {
+			Date   string  `json:"date"`
+			Uptime float64 `json:"uptime"`
+		} `json:"days"`
+	}](t, response.Data)
+	if len(history.Days) != 2 {
+		t.Fatalf("want today and 3 days ago, got %+v", history.Days)
+	}
+	if history.Days[0].Date != now.Format("2006-01-02") || history.Days[0].Uptime != 50 {
+		t.Fatalf("today should be first at 50%%: %+v", history.Days[0])
+	}
+	if history.Days[1].Date != now.AddDate(0, 0, -3).Format("2006-01-02") || history.Days[1].Uptime != 100 {
+		t.Fatalf("3 days ago should be 100%%: %+v", history.Days[1])
+	}
+}
