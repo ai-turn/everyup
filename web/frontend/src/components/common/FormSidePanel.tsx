@@ -79,7 +79,7 @@ function PushPanel({ open, title, onClose, footer, children }: Omit<FormSidePane
             }`}
         >
             {/* 안쪽은 폭을 고정한다. 바깥 폭이 바뀌는 동안 글자가 다시 접히지 않는다. */}
-            <div className="flex min-h-0 flex-1 flex-col lg:w-140 lg:flex-none">
+            <div className="flex min-h-0 flex-1 flex-col lg:w-140">
                 <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer}>{children}</PanelChrome>
             </div>
         </div>,

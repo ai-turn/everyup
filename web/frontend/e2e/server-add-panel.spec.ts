@@ -20,6 +20,9 @@ test('the add panel pushes the list aside, keeps it usable and closes back to th
   await expect.poll(async () => before - (await main.boundingBox())!.width).toBe(560);
   await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true');
   await expect(panel(page).getByRole('textbox', { name: '이름' })).toBeFocused();
+  // 바닥 버튼은 내용이 짧아도 패널 바닥에 붙는다(하단 고정 바).
+  const cancel = (await panel(page).getByRole('button', { name: '취소' }).boundingBox())!;
+  expect(cancel.y + cancel.height).toBeGreaterThan(900 - 24);
 
   // 열린 동안에도 목록을 거를 수 있다. 필터는 주소에 남고 패널은 그대로다.
   await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('edge');
