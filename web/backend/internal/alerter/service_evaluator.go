@@ -43,6 +43,10 @@ func NewServiceRuleEvaluator(manager *Manager) *ServiceRuleEvaluator {
 	return evaluator
 }
 
+// SetDispatch replaces how notifications are sent. Tests outside this package use it to see what
+// would go out.
+func (e *ServiceRuleEvaluator) SetDispatch(fn func(Notification, []string)) { e.dispatch = fn }
+
 // Evaluate checks all enabled service rules for a service against the given check result.
 // This is called by Scheduler after each service check. checkOK is the check's own
 // verdict, and HTTP status rules follow it: the uptime screen's "down" and the alert

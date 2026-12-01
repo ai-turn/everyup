@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/gofiber/fiber/v2"
 )
 
 // MetricHandler handles metric-related requests
@@ -209,12 +209,24 @@ func (h *MetricHandler) GetUptime(c *fiber.Ctx) error {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
 
-	// Transform to frontend expected format
+	// Transform to frontend expected format. A day spent wholly in maintenance has no uptime and
+	// stays out of the overall percentage; its checks never counted.
 	var totalUptime float64
+	counted := 0
 	uptimeDays := make([]fiber.Map, 0, len(data))
 
 	for _, d := range data {
+		day := fiber.Map{
+			"date": d.Date, "checks": d.Checks, "success": d.Success,
+			"maintenance": d.Maintenance, "maintenanceFailures": d.MaintenanceFailures,
+		}
+		if d.Checks == 0 {
+			day["status"] = "maintenance"
+			uptimeDays = append(uptimeDays, day)
+			continue
+		}
 		totalUptime += d.Uptime
+		counted++
 
 		// Determine status based on uptime percentage
 		status := "up"
@@ -223,18 +235,14 @@ func (h *MetricHandler) GetUptime(c *fiber.Ctx) error {
 		} else if d.Uptime < 100 {
 			status = "partial"
 		}
-
-		uptimeDays = append(uptimeDays, fiber.Map{
-			"date":   d.Date,
-			"status": status,
-			"uptime": d.Uptime,
-		})
+		day["status"], day["uptime"] = status, d.Uptime
+		uptimeDays = append(uptimeDays, day)
 	}
 
 	// Calculate overall percentage
 	percentage := 100.0
-	if len(data) > 0 {
-		percentage = totalUptime / float64(len(data))
+	if counted > 0 {
+		percentage = totalUptime / float64(counted)
 	}
 
 	return c.JSON(fiber.Map{

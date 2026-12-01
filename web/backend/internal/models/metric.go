@@ -19,6 +19,8 @@ type Metric struct {
 	StatusCode   int         `json:"statusCode,omitempty"`
 	ErrorMessage string      `json:"errorMessage,omitempty"`
 	CheckedAt    time.Time   `json:"checkedAt"`
+	// The maintenance window the check was taken in. Such checks do not count toward uptime.
+	MaintenanceID string `json:"maintenanceId,omitempty"`
 }
 
 // MetricSummary represents aggregated metrics for a service
@@ -35,11 +37,14 @@ type MetricSummary struct {
 
 // UptimeData represents uptime data for calendar view
 type UptimeData struct {
-	Date    string  `json:"date"`    // YYYY-MM-DD
-	Uptime  float64 `json:"uptime"`  // 0-100
+	Date    string  `json:"date"`   // YYYY-MM-DD
+	Uptime  float64 `json:"uptime"` // 0-100
 	Checks  int     `json:"checks"`
 	Success int     `json:"success"`
 	Failure int     `json:"failure"`
+	// Checks taken during maintenance that day, and how many failed. Checks/Success leave them out.
+	Maintenance         int `json:"maintenance"`
+	MaintenanceFailures int `json:"maintenanceFailures"`
 }
 
 // TimeSeriesPoint represents a single point in time series data
@@ -90,7 +95,7 @@ type UptimeKpiSummary struct {
 type ServiceUptimeSummary struct {
 	ServiceID   string  `json:"serviceId"`
 	ServiceName string  `json:"serviceName"`
-	Uptime      float64 `json:"uptime"`   // 0–100
+	Uptime      float64 `json:"uptime"` // 0–100
 	TotalChecks int     `json:"totalChecks"`
 	Failures    int     `json:"failures"`
 }

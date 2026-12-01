@@ -106,6 +106,8 @@ type Service struct {
 	// Included only when the list requests check details. An empty slice means no checks.
 	RecentChecks   *[]Metric         `json:"recentChecks,omitempty"`
 	ActiveIncident *TimelineIncident `json:"activeIncident,omitempty"`
+	// Maintenance is the window the monitor is in right now (점검 중), if any.
+	Maintenance *ActiveMaintenance `json:"maintenance,omitempty"`
 }
 
 // HTTPConfig holds HTTP check configuration

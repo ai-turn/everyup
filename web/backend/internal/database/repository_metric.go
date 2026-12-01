@@ -20,9 +20,9 @@ func NewMetricRepository() *MetricRepository {
 // Create creates a new metric
 func (r *MetricRepository) Create(m *models.Metric) error {
 	result, err := DB.Exec(`
-		INSERT INTO metrics (service_id, status, response_time, status_code, error_message, checked_at)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`, m.ServiceID, m.Status, m.ResponseTime, m.StatusCode, m.ErrorMessage, m.CheckedAt)
+		INSERT INTO metrics (service_id, status, response_time, status_code, error_message, checked_at, maintenance_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, m.ServiceID, m.Status, m.ResponseTime, m.StatusCode, m.ErrorMessage, m.CheckedAt, nullableID(m.MaintenanceID))
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ func (r *MetricRepository) GetRecentChecksBatch(limit int) (map[string][]models.
 		JOIN metrics m ON m.id IN (
 			SELECT id FROM metrics WHERE service_id = s.id ORDER BY checked_at DESC, id DESC LIMIT ?
 		)
-		WHERE s.type IN (` + models.UptimeMonitorTypesSQL + `)
+		WHERE s.type IN (`+models.UptimeMonitorTypesSQL+`)
 		ORDER BY m.service_id, m.checked_at DESC, m.id DESC
 	`, limit)
 	if err != nil {
@@ -107,7 +107,7 @@ func (r *MetricRepository) GetRecentChecksBatch(limit int) (map[string][]models.
 	return result, rows.Err()
 }
 
-// GetSummary returns metric summary for a service
+// GetSummary returns metric summary for a service. Checks taken during maintenance are left out.
 func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) (*models.MetricSummary, error) {
 	since := time.Now().Add(-duration)
 
@@ -123,7 +123,7 @@ func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) 
 			COALESCE(MIN(CASE WHEN status = 'success' AND response_time > 0 THEN response_time END), 0) as min_rt,
 			COALESCE(MAX(CASE WHEN status = 'success' THEN response_time END), 0) as max_rt
 		FROM metrics
-		WHERE service_id = ? AND checked_at >= ?
+		WHERE service_id = ? AND checked_at >= ? AND maintenance_id IS NULL
 	`, serviceID, since).Scan(
 		&summary.TotalChecks,
 		&summary.SuccessfulChecks,
@@ -149,10 +149,16 @@ func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) 
 // cannot parse: it returned NULL and this query used to return no day at all, so every 90-day bar was empty.
 // Grouping by the stored hour text keeps the scan in SQL; Go folds the hours into days. The checker writes
 // time.Now(), so the hour text is read back in the server's zone.
+// Checks/Success leave out checks taken during maintenance; Maintenance counts them, so a day spent in
+// maintenance has Checks 0.
 // ponytail: hour granularity, so a zone with a half-hour offset shifts by 30 minutes at the day edge.
 func (r *MetricRepository) GetUptimeData(serviceID string, days int, loc *time.Location) ([]models.UptimeData, error) {
 	rows, err := DB.Query(`
-		SELECT substr(checked_at, 1, 13), COUNT(*), SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END)
+		SELECT substr(checked_at, 1, 13),
+			SUM(CASE WHEN maintenance_id IS NULL THEN 1 ELSE 0 END),
+			SUM(CASE WHEN maintenance_id IS NULL AND status = 'success' THEN 1 ELSE 0 END),
+			SUM(CASE WHEN maintenance_id IS NOT NULL THEN 1 ELSE 0 END),
+			SUM(CASE WHEN maintenance_id IS NOT NULL AND status != 'success' THEN 1 ELSE 0 END)
 		FROM metrics
 		WHERE service_id = ? AND checked_at >= ?
 		GROUP BY 1
@@ -165,8 +171,8 @@ func (r *MetricRepository) GetUptimeData(serviceID string, days int, loc *time.L
 	byDay := make(map[string]*models.UptimeData)
 	for rows.Next() {
 		var hour string
-		var checks, success int
-		if err := rows.Scan(&hour, &checks, &success); err != nil {
+		var checks, success, maintenance, maintenanceFailures int
+		if err := rows.Scan(&hour, &checks, &success, &maintenance, &maintenanceFailures); err != nil {
 			return nil, err
 		}
 		at, err := time.ParseInLocation("2006-01-02 15", hour, time.Local)
@@ -181,6 +187,8 @@ func (r *MetricRepository) GetUptimeData(serviceID string, days int, loc *time.L
 		}
 		d.Checks += checks
 		d.Success += success
+		d.Maintenance += maintenance
+		d.MaintenanceFailures += maintenanceFailures
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -298,7 +306,7 @@ func (r *MetricRepository) GetUptimeSummaryAll(days int) ([]models.ServiceUptime
 		FROM metrics m
 		LEFT JOIN services s ON s.id = m.service_id
 		WHERE m.checked_at >= DATE('now', ?)
-		  AND s.type != 'log'
+		  AND s.type != 'log' AND m.maintenance_id IS NULL
 		GROUP BY m.service_id
 		ORDER BY COALESCE(s.name, m.service_id) ASC
 	`, fmt.Sprintf("-%d days", days))
@@ -398,7 +406,7 @@ func (r *MetricRepository) GetKpiSummary() (*models.UptimeKpiSummary, error) {
 				SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS succ,
 				AVG(CASE WHEN response_time > 0 THEN response_time END) AS avg_rt
 			FROM metrics
-			WHERE checked_at >= datetime('now', '-24 hours')
+			WHERE checked_at >= datetime('now', '-24 hours') AND maintenance_id IS NULL
 			GROUP BY service_id
 		) t
 		JOIN services s ON s.id = t.service_id
@@ -461,10 +469,11 @@ func (r *MetricRepository) DeleteOld(retention time.Duration) (int64, error) {
 
 // GetHistoryBuckets groups a monitor's checks since `since` into bucketMins-minute
 // buckets, oldest first. The latency average covers successful checks only — a
-// failed check's time is its timeout.
+// failed check's time is its timeout. Checks taken during maintenance are counted
+// apart (Maintenance) and left out of Total and UptimePct.
 func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, bucketMins int) ([]models.ServiceHistoryPoint, error) {
 	rows, err := DB.Query(`
-		SELECT status, response_time, checked_at
+		SELECT status, response_time, checked_at, maintenance_id IS NOT NULL
 		FROM metrics
 		WHERE service_id = ? AND checked_at >= ?
 		ORDER BY checked_at`, serviceID, since)
@@ -474,15 +483,16 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 	defer rows.Close()
 
 	type bucket struct {
-		t                     time.Time
-		total, success, sumMs int
+		t                                  time.Time
+		total, success, sumMs, maintenance int
 	}
 	var buckets []*bucket
 	for rows.Next() {
 		var status string
 		var ms int
 		var at time.Time
-		if err := rows.Scan(&status, &ms, &at); err != nil {
+		var inMaintenance bool
+		if err := rows.Scan(&status, &ms, &at, &inMaintenance); err != nil {
 			return nil, err
 		}
 		t := at.Truncate(time.Duration(bucketMins) * time.Minute)
@@ -491,6 +501,10 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 			buckets = append(buckets, &bucket{t: t})
 		}
 		b := buckets[len(buckets)-1]
+		if inMaintenance {
+			b.maintenance++
+			continue
+		}
 		b.total++
 		if status == string(models.CheckStatusSuccess) {
 			b.success++
@@ -503,10 +517,9 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 
 	points := make([]models.ServiceHistoryPoint, 0, len(buckets))
 	for _, b := range buckets {
-		p := models.ServiceHistoryPoint{
-			Time:      b.t.UTC().Format(time.RFC3339),
-			UptimePct: float64(b.success) * 100 / float64(b.total),
-			Total:     b.total,
+		p := models.ServiceHistoryPoint{Time: b.t.UTC().Format(time.RFC3339), Total: b.total, Maintenance: b.maintenance}
+		if b.total > 0 {
+			p.UptimePct = float64(b.success) * 100 / float64(b.total)
 		}
 		if b.success > 0 {
 			p.LatencyMs = float64(b.sumMs) / float64(b.success)
@@ -516,12 +529,13 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 	return points, nil
 }
 
-// GetFailuresSince returns a monitor's failed checks since `since`, newest first.
+// GetFailuresSince returns a monitor's failed checks since `since`, newest first. Failures during
+// maintenance are left out: the outage history shows them on the maintenance row.
 func (r *MetricRepository) GetFailuresSince(serviceID string, since time.Time, limit int) ([]models.Metric, error) {
 	rows, err := DB.Query(`
 		SELECT id, service_id, status, response_time, COALESCE(status_code, 0), COALESCE(error_message, ''), checked_at
 		FROM metrics
-		WHERE service_id = ? AND status = 'failure' AND checked_at >= ?
+		WHERE service_id = ? AND status = 'failure' AND checked_at >= ? AND maintenance_id IS NULL
 		ORDER BY checked_at DESC
 		LIMIT ?`, serviceID, since, limit)
 	if err != nil {

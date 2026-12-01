@@ -55,6 +55,8 @@ type ServiceHistoryPoint struct {
 	LatencyMs float64 `json:"latencyMs"` // average over healthy checks; 0 when none were healthy
 	UptimePct float64 `json:"uptimePct"`
 	Total     int     `json:"total"`
+	// Checks taken during maintenance in the bucket. Total and UptimePct leave them out.
+	Maintenance int `json:"maintenance,omitempty"`
 }
 
 // ServiceUptimeDay holds daily uptime stats for the 90-day calendar view.

@@ -53,14 +53,27 @@ func (s *Scheduler) checkService(svc *models.Service) {
 
 // record saves a check result and runs everything that follows it: alert rules, incident state and
 // the live update.
+//
+// A check taken during maintenance is tagged so uptime leaves it out. It opens no incident, and when
+// the window silences alerts the rules do not see it at all: their state stays as it was before the
+// window, so a failure during maintenance is never alerted and no "recovered" follows for it, while an
+// outage already alerted before the window still gets its recovery once the window ends.
 func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 	metric := result.ToMetric(service.ID)
+	maintenance, err := s.maintenanceRepo.ActiveFor(service.ID, service.ServerID, result.CheckedAt)
+	if err != nil {
+		log.Printf("Failed to read maintenance windows for %s: %v", service.ID, err)
+	}
+	if maintenance != nil {
+		metric.MaintenanceID = maintenance.ID
+	}
 	if err := s.metricRepo.Create(metric); err != nil {
 		log.Printf("Failed to save metric for %s: %v", service.ID, err)
 	}
 
-	// Evaluate endpoint alert rules
-	if s.serviceEvaluator != nil {
+	// Evaluate endpoint alert rules. The maintenance check sits right before it so a window that
+	// starts between checks applies to the very next one.
+	if s.serviceEvaluator != nil && (maintenance == nil || !maintenance.SuppressAlerts) {
 		s.serviceEvaluator.Evaluate(service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
 	}
 
@@ -72,7 +85,9 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 		s.handleRecovery(service.ID, threshold)
 	} else {
 		status = models.StatusUnhealthy
-		s.handleFailure(service.ID, result.ErrorMessage, threshold)
+		if maintenance == nil {
+			s.handleFailure(service.ID, result.ErrorMessage, threshold)
+		}
 	}
 
 	// Broadcast update
