@@ -131,9 +131,10 @@ the demo to it. To retry a failed release, run Actions → Release → **Run wor
 A DB migration that finishes on its own at startup is not a MAJOR change. If it cannot be rolled
 back, say so under "upgrade notes" in the release notes.
 
-**Hotfixing an older line**: when a newer MINOR is already out, branch `release/X.Y` from that line's
-last tag, commit the fix, and tag a PATCH (`vX.Y.Z+1`). The same fix must also land on main (v1.0.1's
-fix was already on main via #189). Tags on an older line do not move `latest`.
+**Hotfixes**: when a newer MINOR is already out, or main already holds unreleased features so a
+PATCH cannot be cut from main, branch `release/X.Y` from that line's last tag, commit the fix, and tag
+a PATCH (`vX.Y.Z+1`). The same fix must also land on main (v1.0.1's fix was already on main via #189,
+v1.3.1's via #216). The tag moves `latest` only if that line is the newest stable version.
 
 **Image tags**: every published commit gets `sha-<commit>`. Every release tag gets `X.Y.Z`; `X.Y`
 and `latest` move only for a stable version (no suffix such as `-rc.1`) newer than every existing
