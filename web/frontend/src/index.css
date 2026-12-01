@@ -157,6 +157,11 @@
   margin-inline: -1rem;
 }
 
+/* 업타임 띠의 점검 칸(DESIGN.md §4.9). 회색 빗금이라 상태색 셋과 겹치지 않고, 흑백에서도 무늬로 갈린다. */
+@utility bg-maintenance {
+  background: repeating-linear-gradient(135deg, var(--uptime-no-data) 0 2px, transparent 2px 4px) var(--surface-hover);
+}
+
 /* 한 줄 조작 줄(탭·상태 탭·스크롤 선택지)의 가로 넘침(DESIGN.md §3.9). 좁은 화면에서만 넘치고, 넘치면 그 줄만 가로로 민다.
    - 세로는 자른다. overflow-x만 auto로 두면 세로도 auto로 계산되어, 밑줄 탭의 1px(-mb-px)이 세로 스크롤바가 되었다(서버 상태 탭).
    - 스크롤바는 숨기고, 넘친 쪽 가장자리를 흐려 더 있음을 알린다(스크롤 타임라인을 아는 브라우저만. 모르면 흐림 없이 민다).

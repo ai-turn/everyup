@@ -24,7 +24,7 @@ interface Props {
   onSelect: (ids: string[], checked: boolean) => void;
 }
 
-const stateOrder = { down: 0, waiting: 1, up: 2, paused: 3 } as const;
+const stateOrder = { down: 0, waiting: 1, maintenance: 2, up: 3, paused: 4 } as const;
 const uptimeText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`;
 const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : `${Math.round(monitor.responseTime).toLocaleString()}ms`;
 

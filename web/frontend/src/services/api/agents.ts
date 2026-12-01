@@ -140,7 +140,10 @@ export interface ServiceHistoryPoint {
   time: string;
   latencyMs: number;
   uptimePct: number;
+  /** 점검 중 체크를 뺀 수. */
   total: number;
+  /** 업타임 모니터만. 그 구간의 점검 중 체크 수(업타임에 세지 않는다). */
+  maintenance?: number;
 }
 
 // Per-day uptime for the 90-day calendar.

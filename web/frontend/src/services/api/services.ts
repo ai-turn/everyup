@@ -1,5 +1,6 @@
 import { request } from './base';
 import type { ServiceHistoryPoint, TimelineIncident } from './agents';
+import type { ActiveMaintenance } from './maintenance';
 
 // --- Types ---
 
@@ -178,6 +179,8 @@ export interface UptimeMonitor extends UptimeHttpOptions {
   /** 목록에서 요청한 최근 10회 체크. []는 기록 없음, 생략은 상세 확인 불가. */
   recentChecks?: UptimeMonitorMetric[];
   activeIncident?: TimelineIncident;
+  /** 지금 들어 있는 점검(점검 중). 없으면 점검 중이 아니다. */
+  maintenance?: ActiveMaintenance;
   /** 하트비트만. 신호 주소의 비밀 부분(`/api/v1/push/{pushToken}`). */
   pushToken?: string;
   /** 하트비트만. 신호가 늦어도 되는 시간(초). */
@@ -226,8 +229,16 @@ export interface UptimeMonitorSummary {
 
 export interface UptimeMonitorDay {
   date: string;
-  status: 'up' | 'partial' | 'down';
-  uptime: number;
+  /** maintenance = 그날 체크가 모두 점검 중이었다(업타임 없음). */
+  status: 'up' | 'partial' | 'down' | 'maintenance';
+  /** 점검 중 체크를 뺀 업타임. 그날 체크가 모두 점검 중이면 없다. */
+  uptime?: number;
+  /** 점검 중 체크를 뺀 체크 수와 성공 수. */
+  checks?: number;
+  success?: number;
+  /** 점검 중 체크 수와 그 가운데 실패 수. 업타임에 세지 않는다. */
+  maintenance?: number;
+  maintenanceFailures?: number;
 }
 
 export interface UptimeMonitorHistory {

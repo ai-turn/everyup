@@ -11,8 +11,19 @@ export interface UptimeOverviewStat {
 
 export interface UptimeOverviewDay {
   date: string;
-  uptime: number;
+  /** 점검 중 체크를 뺀 업타임. 그날 체크가 모두 점검 중이었으면 없다. */
+  uptime?: number;
   detail?: string;
+  /** 그날 점검이 걸렸으면 툴팁 줄(maintenanceDayLines). 남은 체크에 실패가 없으면 칸이 점검 빗금이다. */
+  maintenance?: string[];
+}
+
+/** 칸의 색. 실패가 점검보다 먼저다: 점검 밖에서 실패했으면 그 색이다(목업 §2.3). */
+function dayClass(day: UptimeOverviewDay | null): string {
+  if (day === null) return 'bg-surface-hover';
+  if (day.uptime !== undefined && day.uptime < 50) return 'bg-crit';
+  if (day.uptime !== undefined && day.uptime < 99.5) return 'bg-attn';
+  return day.maintenance ? 'bg-maintenance' : 'bg-ok';
 }
 
 interface UptimeOverviewProps {
@@ -80,8 +91,10 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
   };
 
   // Same cut-offs as the bar colours below.
-  const partialDays = slots.filter(({ day }) => day !== null && day.uptime < 99.5 && day.uptime >= 50).length;
-  const downDays = slots.filter(({ day }) => day !== null && day.uptime < 50).length;
+  const classes = slots.map(({ day }) => dayClass(day));
+  const partialDays = classes.filter((name) => name === 'bg-attn').length;
+  const downDays = classes.filter((name) => name === 'bg-crit').length;
+  const maintenanceDays = classes.filter((name) => name === 'bg-maintenance').length;
   const recordedDays = slots.filter(({ day }) => day !== null).length;
 
   // Datadog-style header: the numbers read first, large, with no title above them.
@@ -92,7 +105,10 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
 
       <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap justify-between gap-3 type-caption text-text-muted`}>
         <span>지난 90일{historyUptime !== undefined && !loading && !error && <> · <span className="font-medium tabular-nums text-text">{historyUptime.toFixed(2)}%</span></>}</span>
-        {!loading && !error && <><span>기록 {recordedDays}/90일</span><span>일부 실패 {partialDays}일, 전체 실패 {downDays}일</span></>}
+        {!loading && !error && <><span>기록 {recordedDays}/90일</span><span>
+          일부 실패 {partialDays}일, 전체 실패 {downDays}일
+          {maintenanceDays > 0 && <>, <span aria-hidden="true" className="mr-1 inline-block h-2.5 w-2.5 rounded-xs bg-maintenance align-[-1px]" />점검 {maintenanceDays}일</>}
+        </span></>}
       </div>
       {error ? <p className="py-3 type-body text-text-muted">90일 이력을 불러오지 못했습니다. {error}</p> : loading ? (
         <div className="h-7 animate-pulse rounded bg-surface-hover" />
@@ -106,22 +122,14 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
           onFocus={() => setHoveredIndex((index) => index ?? HISTORY_DAYS - 1)}
           onBlur={() => setHoveredIndex(null)}
         >
-          {slots.map(({ date, day }, index) => (
+          {slots.map(({ date }, index) => (
             <div
               key={date}
               aria-current={date === selectedDate ? 'date' : undefined}
               onClick={onSelectDate ? () => select(index) : undefined}
               className={`h-7 flex-1 rounded-sm transition-opacity hover:opacity-75 ${onSelectDate ? 'cursor-pointer' : 'cursor-default'} ${
                 index === hoveredIndex ? 'opacity-75' : ''
-              } ${date === selectedDate ? 'ring-2 ring-text ring-offset-1 ring-offset-bg' : ''} ${
-                day === null
-                  ? 'bg-surface-hover'
-                  : day.uptime >= 99.5
-                    ? 'bg-ok'
-                    : day.uptime >= 50
-                      ? 'bg-attn'
-                      : 'bg-crit'
-              }`}
+              } ${date === selectedDate ? 'ring-2 ring-text ring-offset-1 ring-offset-bg' : ''} ${classes[index]}`}
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
             />
@@ -135,7 +143,9 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
           <span className="order-last basis-full break-words text-center text-text sm:order-none sm:min-w-0 sm:flex-1 sm:basis-auto">
             <span className="font-medium">{hovered.date}</span>
             {' '}
-            {hovered.day === null ? '기록 없음' : <>{hovered.day.uptime.toFixed(1)}% {'업타임'}</>}
+            {hovered.day === null ? '기록 없음'
+              : hovered.day.maintenance ? hovered.day.maintenance.join('. ')
+                : <>{(hovered.day.uptime ?? 0).toFixed(1)}% {'업타임'}</>}
             {hovered.day?.detail && <> ({hovered.day.detail})</>}
           </span>
         )}

@@ -1,0 +1,117 @@
+import type { MaintenanceInput, MaintenanceWindow, MonitorMaintenance } from '../../services/api';
+import { formatClock } from '../../utils/incidentFormat';
+
+// 점검 시간의 문구(DESIGN.md §4.9). 목록·추가 창·띠 툴팁·모니터 상세가 같은 표기를 쓴다.
+// 시각은 브라우저 시간대다. 매주 반복은 저장한 시간대의 HH:MM을 그대로 쓰고, 브라우저와 다르면 시간대를 덧붙인다.
+
+export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
+/** 추가 창의 요일 버튼 순서(월요일부터). 값은 0 = 일요일. */
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+export const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const monthDay = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
+
+/** 길이: `2시간`, `30분`, `1시간 30분`, `2일 3시간`. */
+export function spanLabel(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${minutes}분`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 ? `${hours}시간 ${minutes % 60}분` : `${hours}시간`;
+  return hours % 24 ? `${Math.floor(hours / 24)}일 ${hours % 24}시간` : `${Math.floor(hours / 24)}일`;
+}
+
+/** 회차의 시각: 같은 날이면 `02:00 ~ 04:00`, 날을 넘기면 끝에 날짜를 붙인다. withDate면 앞에도 날짜를 붙인다. */
+export function rangeLabel(startsAt: string, endsAt: string, withDate = false): string {
+  const start = new Date(startsAt);
+  const end = new Date(endsAt);
+  const head = `${withDate ? `${monthDay(start)} ` : ''}${formatClock(start)}`;
+  return `${head} ~ ${sameDay(start, end) ? '' : `${monthDay(end)} `}${formatClock(end)}`;
+}
+
+/** 요일 묶음: `일요일`, `월·수`, `매일`. */
+function weekdayLabel(days: number[]): string {
+  if (days.length === 7) return '매일';
+  const ordered = WEEKDAY_ORDER.filter((day) => days.includes(day));
+  return ordered.length === 1 ? `매주 ${WEEKDAYS[ordered[0]]}요일` : `매주 ${ordered.map((day) => WEEKDAYS[day]).join('·')}`;
+}
+
+/** 목록의 일정 칸 첫 줄. */
+export function scheduleLabel(window: Pick<MaintenanceInput, 'repeat' | 'startsAt' | 'endsAt' | 'weekdays' | 'startTime' | 'endTime' | 'timezone'>): string {
+  if (window.repeat === 'once') return window.startsAt && window.endsAt ? rangeLabel(window.startsAt, window.endsAt, true) : '';
+  const zone = window.timezone && window.timezone !== browserTimezone() ? ` (${window.timezone})` : '';
+  return `${weekdayLabel(window.weekdays)} ${window.startTime} ~ ${window.endTime}${zone}`;
+}
+
+/** 목록의 점검 칸 둘째 줄: 진행 중이면 남은 시간, 예정이면 다음 시각, 지났으면 끝난 날. */
+export function stateLine(window: Pick<MaintenanceWindow, 'state' | 'occurrence'>, now = Date.now()): string {
+  const o = window.occurrence;
+  if (!o) return '';
+  if (window.state === 'active') return `진행 중, ${formatClock(o.startsAt)}부터 (남은 시간 ${spanLabel(Date.parse(o.endsAt) - now)})`;
+  if (window.state === 'upcoming') return `다음 ${monthDay(new Date(o.startsAt))} ${formatClock(o.startsAt)}`;
+  return `${monthDay(new Date(o.endsAt))} 끝남`;
+}
+
+/** 목록의 대상 칸: 이름들(서버는 `(서버)`를 붙인다)과 둘째 줄의 모니터 수. */
+export function targetLines(window: Pick<MaintenanceWindow, 'targets' | 'monitorCount'>): [string, string] {
+  if (window.targets.length === 0) return ['대상 없음', '대상이 모두 삭제되었습니다'];
+  const names = window.targets.map((target) => target.kind === 'server' ? `${target.name} (서버)` : target.name).join(', ');
+  const onlyServers = window.targets.every((target) => target.kind === 'server');
+  return [names, `${onlyServers ? '서버의 ' : ''}모니터 ${window.monitorCount}개`];
+}
+
+/** 추가 창의 시간 도움말: `Asia/Seoul, 2시간` 또는 매주면 `…, 30분. 다음 점검 12월 7일 03:00`. */
+export function durationHelp(draft: Pick<MaintenanceInput, 'repeat' | 'startsAt' | 'endsAt' | 'weekdays' | 'startTime' | 'endTime' | 'timezone'>, now = new Date()): string {
+  if (draft.repeat === 'once') {
+    if (!draft.startsAt || !draft.endsAt) return draft.timezone;
+    const ms = Date.parse(draft.endsAt) - Date.parse(draft.startsAt);
+    return ms > 0 ? `${draft.timezone}, ${spanLabel(ms)}` : draft.timezone;
+  }
+  const [sh, sm] = (draft.startTime ?? '').split(':').map(Number);
+  const [eh, em] = (draft.endTime ?? '').split(':').map(Number);
+  if ([sh, sm, eh, em].some(Number.isNaN)) return draft.timezone;
+  let minutes = eh * 60 + em - (sh * 60 + sm);
+  if (minutes <= 0) minutes += 24 * 60;
+  const parts = [`${draft.timezone}, ${spanLabel(minutes * 60_000)}`];
+  // 다음 시각은 브라우저 시간대일 때만 센다(다른 시간대의 달력 계산은 서버가 한다).
+  if (draft.timezone === browserTimezone() && draft.weekdays.length > 0) {
+    for (let offset = 0; offset <= 7; offset++) {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, sh, sm);
+      if (draft.weekdays.includes(day.getDay()) && day.getTime() + minutes * 60_000 > now.getTime()) {
+        parts.push(`다음 점검 ${monthDay(day)} ${formatClock(day)}`);
+        break;
+      }
+    }
+  }
+  return parts.join('. ');
+}
+
+/** `<input type="datetime-local">` 값(브라우저 시간대)과 ISO 사이. */
+export function toLocalInput(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export const fromLocalInput = (value: string) => value ? new Date(value).toISOString() : undefined;
+
+/** 그날(브라우저 날짜 `YYYY-MM-DD`)에 걸린 점검 회차. 자정을 넘는 회차는 두 날에 모두 걸린다. */
+export function runsOnDate(runs: MonitorMaintenance[], date: string): MonitorMaintenance[] {
+  const start = new Date(`${date}T00:00:00`).getTime();
+  const end = start + 86_400_000;
+  return runs.filter((run) => Date.parse(run.startsAt) < end && Date.parse(run.endsAt) > start);
+}
+
+/**
+ * 90일 띠의 점검일 툴팁(목업 §2.3). `점검 02:00 ~ 04:00, DB 엔진 업그레이드` 줄마다 회차 하나, 그 뒤에
+ * 점검 밖의 체크(모두 성공이면 `그 밖의 시간 정상 288/288`)와 점검 중 실패(`점검 중 실패 4회는 업타임에 세지 않음`).
+ */
+export function maintenanceDayLines(runs: MonitorMaintenance[], day?: { checks?: number; success?: number; uptime?: number; maintenanceFailures?: number }): string[] {
+  const lines = runs.map((run) => `점검 ${rangeLabel(run.startsAt, run.endsAt)}, ${run.name}`);
+  if (day?.checks) {
+    lines.push(day.success === day.checks ? `그 밖의 시간 정상 ${day.success}/${day.checks}` : `그 밖의 시간 업타임 ${(day.uptime ?? 0).toFixed(1)}%`);
+  }
+  if (day?.maintenanceFailures) lines.push(`점검 중 실패 ${day.maintenanceFailures}회는 업타임에 세지 않음`);
+  return lines;
+}

@@ -7,6 +7,7 @@ import { SettingRow } from './SettingRow';
 import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
+import { MaintenanceSection } from './MaintenanceSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
 import { RefreshCwOff } from 'lucide-react';
@@ -136,6 +137,10 @@ export function SettingsDesktopView({
           {/* Alert threshold — 선택 즉시 저장 */}
           <section id="sec-alert" className="scroll-mt-4">
             <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
+          </section>
+
+          <section id="sec-maintenance" className="scroll-mt-4">
+            <MaintenanceSection />
           </section>
 
           {/* Body access audit log — 컴포넌트가 admin 아닐 때 스스로 숨는다 */}

@@ -20,7 +20,7 @@ export type { StatusTone };
 interface StatusLightProps {
   tone: StatusTone;
   label: string;
-  /** 진행 중인 장애만. prefers-reduced-motion에서 전역 규칙이 정지시킨다 (§5.2) */
+  /** 진행 중인 장애와 진행 중인 점검만. prefers-reduced-motion에서 전역 규칙이 정지시킨다 (§5.2) */
   pulse?: boolean;
 }
 
