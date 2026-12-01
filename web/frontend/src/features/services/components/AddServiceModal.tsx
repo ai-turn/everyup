@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/common/Button';
 import { IconButton } from '../../../components/common/IconButton';
 import { CopyButton } from '../../../components/common/CopyButton';
@@ -10,8 +10,6 @@ import {
   type AgentCollectionCapability,
   type AgentProfile,
   type AgentProfileKind,
-  type AgentServiceSnapshot,
-  type ConnectedAgent,
   type MergeInfrastructure,
 } from '../../../services/api';
 import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
@@ -21,9 +19,9 @@ import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { MonitoringSetupPanel } from './MonitoringSetupPanel';
-import { useConnectionAddress } from '../useConnectionAddress';
+import type { useConnectionAddress } from '../useConnectionAddress';
+import { useDockerInstall, type DockerInstall } from '../useDockerInstall';
 import { ConnectionAddressField } from './ConnectionAddressField';
-import type { CollectorSetupStatus } from '../../../services/api/agents';
 import { env } from '../../../config/env';
 import { QUICKSTART_URL } from '../../../components/layout/DemoHelpLinks';
 import { formatClock } from '../../../utils/incidentFormat';
@@ -47,7 +45,8 @@ interface Props {
 
 type Step = 'form' | 'install';
 
-function SetupProgress({ step, connected, diagnosed }: { step: Step; connected: boolean; diagnosed: boolean }) {
+/** 설치 진행 표시(수집 범위 → 설치 → 기능 확인 → 상세 수집). 서버 추가 패널은 수집 범위를 서버와 함께 고르므로 설치에서 시작한다. */
+export function SetupProgress({ step, connected, diagnosed }: { step: Step; connected: boolean; diagnosed: boolean }) {
   const steps = [
     { label: '수집 범위', complete: step === 'install', active: step === 'form' },
     { label: 'Docker Collector 설치', complete: connected, active: step === 'install' && !connected },
@@ -55,35 +54,25 @@ function SetupProgress({ step, connected, diagnosed }: { step: Step; connected: 
     { label: '상세 수집', complete: false, active: diagnosed },
   ];
   return (
-    <div className="border-b border-border px-6 py-3">
-      <div className="grid grid-cols-4 gap-1">
-        {steps.map((item, index) => (
-          <div key={item.label} className="flex min-w-0 items-center gap-1.5">
-            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
-              item.complete
-                ? 'bg-ok text-surface'
-                : item.active ? 'bg-accent text-accent-text' : 'bg-surface-hover text-text-muted'
-            }`}>
-              {item.complete ? <Check /> : index + 1}
-            </span>
-            <span className={`truncate type-label-sm ${item.active ? 'text-text' : item.complete ? 'text-text' : 'text-text-faint'}`}>
-              {item.label}
-            </span>
-            {index < steps.length - 1 && <span className="hidden h-px flex-1 bg-border sm:block" />}
-          </div>
-        ))}
-      </div>
-    </div>
+    <ol aria-label="설치 단계" className="grid grid-cols-4 gap-1">
+      {steps.map((item, index) => (
+        <li key={item.label} aria-current={item.active ? 'step' : undefined} className="flex min-w-0 items-center gap-1.5">
+          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
+            item.complete
+              ? 'bg-ok text-surface'
+              : item.active ? 'bg-accent text-accent-text' : 'bg-surface-hover text-text-muted'
+          }`}>
+            {item.complete ? <Check /> : index + 1}
+          </span>
+          {/* 좁은 패널(560px)에서도 단계 이름이 잘리지 않게 줄을 바꾼다. */}
+          <span className={`min-w-0 break-keep type-label-sm ${item.active ? 'text-text' : item.complete ? 'text-text' : 'text-text-faint'}`}>
+            {item.label}
+          </span>
+          {index < steps.length - 1 && <span className="hidden h-px flex-1 bg-border sm:block" />}
+        </li>
+      ))}
+    </ol>
   );
-}
-
-function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'"'"'`)}'`;
-}
-
-function buildInstallCommand(webBaseUrl: string, joinCode: string): string {
-  const baseUrl = webBaseUrl.trim().replace(/\/+$/, '') || 'http://EVERYUP_WEB_SERVER:3001';
-  return `curl -fsSL ${shellQuote(`${baseUrl}/api/v1/agents/install.sh`)} | sudo sh -s -- ${shellQuote(baseUrl)} ${shellQuote(joinCode)}`;
 }
 
 async function copyInstallCommand(text: string): Promise<boolean> {
@@ -112,6 +101,75 @@ const CAPABILITY_OPTIONS: { capability: AgentCollectionCapability; label: string
   { capability: 'metrics', label: DOCKER_CAPABILITY_NAME.metrics, description: 'OTLP 메트릭을 수신할 수 있게 합니다.' },
 ];
 
+/** 수집 범위(전체·기본·사용자 지정). 설치 대화 상자와 서버 추가 패널이 같은 선택을 쓴다. */
+export function DockerProfileFields({
+  profileKind,
+  customCapabilities,
+  onProfileKindChange,
+  onCustomCapabilitiesChange,
+}: {
+  profileKind: AgentProfileKind;
+  customCapabilities: AgentCollectionCapability[];
+  onProfileKindChange: (profile: AgentProfileKind) => void;
+  onCustomCapabilitiesChange: (capabilities: AgentCollectionCapability[]) => void;
+}) {
+  const toggleCapability = (capability: AgentCollectionCapability, enabled: boolean) => {
+    const next = new Set(customCapabilities);
+    if (enabled) next.add(capability);
+    else next.delete(capability);
+    if (capability === 'logs' || capability === 'api') next.add('uptime');
+    onCustomCapabilitiesChange(CAPABILITY_OPTIONS
+      .map((option) => option.capability)
+      .filter((option) => next.has(option)));
+  };
+  const uptimeRequired = customCapabilities.includes('logs') || customCapabilities.includes('api');
+
+  return (
+    <div className="space-y-label">
+      <div>
+        <span className="block type-label text-text-muted">수집 범위</span>
+        <p data-gap="intra" className="mt-intra type-body text-text-muted">필요한 권한과 Docker Collector만 설치합니다.</p>
+      </div>
+      <SegmentedControl
+        options={PROFILE_OPTIONS}
+        value={profileKind}
+        onChange={onProfileKindChange}
+        size="md"
+        ariaLabel="Docker 수집 프로필"
+      />
+      {profileKind === 'all-in-one' && (
+        <p className="type-body text-text-muted">컨테이너 상태·로그·호스트 자원·API 요청을 수집하고 OTLP 메트릭을 받을 수 있습니다. 앱 메트릭은 별도 전송 설정이 필요합니다.</p>
+      )}
+      {profileKind === 'basic' && (
+        <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker socket은 읽기 전용으로 사용합니다.</p>
+      )}
+      {profileKind === 'custom' && (
+        <div role="group" aria-label="사용자 지정 수집 기능" className="-mx-3">
+          {CAPABILITY_OPTIONS.map((option) => {
+            const checked = customCapabilities.includes(option.capability);
+            const disabled = option.capability === 'uptime' && uptimeRequired;
+            return (
+              <div key={option.capability} className="flex items-center gap-3 px-3 py-2.5">
+                <Toggle
+                  checked={checked}
+                  onChange={(enabled) => toggleCapability(option.capability, enabled)}
+                  disabled={disabled}
+                  ariaLabel={`${option.label} 수집`}
+                  title={disabled ? '로그 또는 API 요청 수집에 필요합니다' : undefined}
+                />
+                <div className="min-w-0">
+                  <p className="type-label text-text">{option.label}</p>
+                  <p className="type-body text-text-muted">{option.description}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AgentForm({
   serverName,
   extra,
@@ -138,66 +196,14 @@ function AgentForm({
   onClose: () => void;
   onSubmit: (event: React.FormEvent) => void;
 }) {
-
-  const toggleCapability = (capability: AgentCollectionCapability, enabled: boolean) => {
-    const next = new Set(customCapabilities);
-    if (enabled) next.add(capability);
-    else next.delete(capability);
-    if (capability === 'logs' || capability === 'api') next.add('uptime');
-    onCustomCapabilitiesChange(CAPABILITY_OPTIONS
-      .map((option) => option.capability)
-      .filter((option) => next.has(option)));
-  };
-  const uptimeRequired = customCapabilities.includes('logs') || customCapabilities.includes('api');
-
   return (
     // 본문(p-6)과 바닥 줄(구분선 + px-6 py-4)을 나눈다 — 다른 대화 상자와 같은 골격(DESIGN.md §3.7 패딩, §6).
     <form onSubmit={onSubmit}>
       <div className="space-y-item p-6">
         <ApplyScope>{APPLY_SCOPE.docker}</ApplyScope>
         <p className="type-body text-text">서버 <span className="font-medium">{serverName}</span>에 Docker Collector를 설치합니다.</p>
-        <div className="space-y-label">
-          <div>
-            <span className="block type-label text-text-muted">수집 범위</span>
-            <p data-gap="intra" className="mt-intra type-body text-text-muted">필요한 권한과 Docker Collector만 설치합니다.</p>
-          </div>
-          <SegmentedControl
-            options={PROFILE_OPTIONS}
-            value={profileKind}
-            onChange={onProfileKindChange}
-            size="md"
-            ariaLabel="Docker 수집 프로필"
-          />
-          {profileKind === 'all-in-one' && (
-            <p className="type-body text-text-muted">컨테이너 상태·로그·호스트 자원·API 요청을 수집하고 OTLP 메트릭을 받을 수 있습니다. 앱 메트릭은 별도 전송 설정이 필요합니다.</p>
-          )}
-          {profileKind === 'basic' && (
-            <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker socket은 읽기 전용으로 사용합니다.</p>
-          )}
-          {profileKind === 'custom' && (
-            <div role="group" aria-label="사용자 지정 수집 기능" className="-mx-3">
-              {CAPABILITY_OPTIONS.map((option) => {
-                const checked = customCapabilities.includes(option.capability);
-                const disabled = option.capability === 'uptime' && uptimeRequired;
-                return (
-                  <div key={option.capability} className="flex items-center gap-3 px-3 py-2.5">
-                    <Toggle
-                      checked={checked}
-                      onChange={(enabled) => toggleCapability(option.capability, enabled)}
-                      disabled={disabled}
-                      ariaLabel={`${option.label} 수집`}
-                      title={disabled ? '로그 또는 API 요청 수집에 필요합니다' : undefined}
-                    />
-                    <div className="min-w-0">
-                      <p className="type-label text-text">{option.label}</p>
-                      <p className="type-body text-text-muted">{option.description}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <DockerProfileFields profileKind={profileKind} customCapabilities={customCapabilities}
+          onProfileKindChange={onProfileKindChange} onCustomCapabilitiesChange={onCustomCapabilitiesChange} />
         {extra}
       </div>
       <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
@@ -295,6 +301,81 @@ function AgentInstallCommand({
   );
 }
 
+/**
+ * 설치 단계의 본문: 데모 안내, 연결 상태(5초마다 자동 확인), 연결된 뒤의 수집 확인, 설치 명령.
+ * 바닥의 버튼은 부르는 쪽이 둔다. 대화 상자는 본문 아래 줄에, 서버 추가 패널은 하단 고정 바에 둔다.
+ */
+export function DockerInstallBody({ install, purpose = 'install', onInstrument }: {
+  install: DockerInstall;
+  purpose?: 'install' | 'apply';
+  onInstrument?: () => void;
+}) {
+  const { connected, connectedAgent, detectedServices, setupStatus, setupError, codeExpired } = install;
+  return (
+    <>
+      {env.isDemoMode && (
+        <div className="space-y-label rounded-md bg-surface-hover p-4">
+          <p className="type-body text-text">예시 설치 화면입니다. 이 데모에서는 서버를 연결할 수 없습니다.</p>
+          <p className="type-caption text-text-muted">추가한 예시 환경은 새로고침하면 초기화됩니다.</p>
+          <a href={QUICKSTART_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center type-body text-text hover:underline">실제 설치 방법 보기</a>
+        </div>
+      )}
+      {setupError && <p role="alert" className="type-body text-attn-text">{setupError}</p>}
+      {codeExpired && !connected && <p role="alert" className="type-body text-attn-text">설치 명령이 만료됐습니다. 아래에서 새 코드를 발급해 주세요.</p>}
+      {/* 연결 상태는 바뀔 때 화면 낭독기에도 알린다(자동 확인). */}
+      <div role="status">
+        {connected ? (
+          <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
+            <CircleCheck className="icon-lead text-ok-text" />
+            <div>
+              <p className="type-body text-text">Docker Collector 연결을 확인했습니다</p>
+              <p className="mt-1 type-body text-text-muted">
+                기능 호환성과 발견된 컨테이너를 자동으로 확인했습니다. 이 화면에서 상세 수집까지 이어서 설정할 수 있습니다.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 rounded-md bg-accent/5 p-4">
+            <span className="relative flex h-3 w-3 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-50" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="type-body text-text">Docker Collector 연결을 기다리는 중</p>
+              <p className="mt-intra type-body text-text-muted">명령을 실행하면 최대 5초 간격으로 자동 확인합니다.</p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => void install.check(true)} loading={install.checking}>
+              지금 확인
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {connectedAgent && (
+        <MonitoringSetupPanel
+          agent={connectedAgent}
+          services={detectedServices}
+          setupStatus={setupStatus}
+          compact
+          onInstrument={onInstrument}
+        />
+      )}
+
+      <AgentInstallCommand
+        title={purpose === 'apply' ? '적용 명령' : 'Docker Collector 설치 명령'}
+        connected={connected}
+        expanded={!connected || install.existing}
+        expiryLabel={install.expiresAt ? formatClock(install.expiresAt) : ''}
+        refreshingCode={install.refreshingCode}
+        address={install.address}
+        installCommand={install.installCommand}
+        codeUnavailable={install.codeUnavailable}
+        onRefreshCode={() => void install.refreshCode()}
+      />
+    </>
+  );
+}
+
 export function AddServiceModal({
   onClose,
   onCreated,
@@ -315,31 +396,8 @@ export function AddServiceModal({
   const needsInfraSource = otelInfrastructure && collectsInfrastructure;
   const [infraSource, setInfraSource] = useState<MergeInfrastructure | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [refreshingCode, setRefreshingCode] = useState(Boolean(existingAgent));
-  const [agentId, setAgentId] = useState(existingAgent?.id ?? '');
-  const [joinCode, setJoinCode] = useState('');
-  const [expiresAt, setExpiresAt] = useState('');
-  const address = useConnectionAddress();
-  const webBaseUrl = address.baseUrl;
-  const [setupStatus, setSetupStatus] = useState<CollectorSetupStatus | null>(null);
-  const [setupError, setSetupError] = useState('');
-  const [codeExpired, setCodeExpired] = useState(false);
-  const [connectedAgent, setConnectedAgent] = useState<ConnectedAgent | null>(null);
-  const [detectedServices, setDetectedServices] = useState<AgentServiceSnapshot[]>([]);
-  const [checkingConnection, setCheckingConnection] = useState(false);
-  const existingAgentId = existingAgent?.id;
-  const announcedConnection = useRef(false);
-  const checkedConnectionOnce = useRef(false);
+  const install = useDockerInstall({ existingAgent: existingAgent?.id, onConnected: onCreated });
   const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    setCodeExpired(false);
-    if (!expiresAt) return;
-    const remaining = new Date(expiresAt).getTime() - Date.now();
-    if (remaining <= 0) { setCodeExpired(true); return; }
-    const timer = window.setTimeout(() => setCodeExpired(true), remaining);
-    return () => window.clearTimeout(timer);
-  }, [expiresAt]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -347,62 +405,6 @@ export function AddServiceModal({
     dialog.showModal();
     return () => dialog.close();
   }, []);
-
-  useEffect(() => {
-    if (!existingAgentId) return;
-    let active = true;
-    api.createAgentJoinCode(existingAgentId)
-      .then((res) => {
-        if (!active) return;
-        setJoinCode(res.joinCode);
-        setExpiresAt(res.expiresAt);
-      })
-      .catch((err) => {
-        if (active) toast.error(getErrorMessage(err));
-      })
-      .finally(() => {
-        if (active) setRefreshingCode(false);
-      });
-    return () => { active = false; };
-  }, [existingAgentId]);
-
-  const refreshConnection = useCallback(async (showLoading = false) => {
-    if (!agentId) return;
-    if (showLoading) setCheckingConnection(true);
-    try {
-      const [agents, serviceList, status] = await Promise.all([
-        api.getAgents(),
-        api.getAgentServices(agentId),
-        api.getCollectorSetupStatus(agentId),
-      ]);
-      const current = (agents ?? []).find((candidate) => candidate.id === agentId);
-      setSetupStatus(status);
-      setSetupError('');
-      const firstCheck = !checkedConnectionOnce.current;
-      checkedConnectionOnce.current = true;
-      if (!current) { setConnectedAgent(null); return; }
-      setConnectedAgent(current);
-      setDetectedServices(serviceList ?? []);
-      const installationConfirmed = !existingAgent || Boolean(expiresAt && status.lastEnrolledAt && new Date(status.lastEnrolledAt).getTime() >= new Date(expiresAt).getTime() - 600_000);
-      if (status.connected && status.configApplied && installationConfirmed && !announcedConnection.current) {
-        announcedConnection.current = true;
-        if (!firstCheck) toast.success('Docker Collector 연결을 확인했습니다');
-        onCreated();
-      }
-    } catch (error) {
-      setSetupError(getErrorMessage(error));
-      if (showLoading) toast.error(getErrorMessage(error));
-    } finally {
-      if (showLoading) setCheckingConnection(false);
-    }
-  }, [agentId, existingAgent, expiresAt, onCreated]);
-
-  useEffect(() => {
-    if (step !== 'install' || !agentId) return;
-    void refreshConnection(false);
-    const timer = window.setInterval(() => void refreshConnection(false), 5_000);
-    return () => window.clearInterval(timer);
-  }, [agentId, refreshConnection, step]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -415,9 +417,7 @@ export function AddServiceModal({
         capabilities: profileKind === 'custom' ? customCapabilities : [],
       };
       const res = await api.createAgent(trimmed, profile, { serverId: server.id, ...(needsInfraSource && infraSource ? { infrastructure: infraSource } : {}) });
-      setAgentId(res.id);
-      setJoinCode(res.joinCode);
-      setExpiresAt(res.expiresAt);
+      install.start(res.id, res);
       setStep('install');
       onCreated();
     } catch (err) {
@@ -427,32 +427,11 @@ export function AddServiceModal({
     }
   };
 
-  const handleRefreshCode = async () => {
-    if (!agentId) return;
-    setRefreshingCode(true);
-    try {
-      const res = await api.createAgentJoinCode(agentId);
-      setJoinCode(res.joinCode);
-      setExpiresAt(res.expiresAt);
-      toast.success('새 연결 코드를 발급했습니다');
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setRefreshingCode(false);
-    }
-  };
-
-  const installCommand = buildInstallCommand(webBaseUrl, joinCode);
-  const codeUnavailable = !joinCode || refreshingCode || codeExpired;
-  const expiryLabel = expiresAt
-    ? formatClock(expiresAt)
-    : '';
-  const reinstalled = !existingAgent || Boolean(expiresAt && setupStatus?.lastEnrolledAt && new Date(setupStatus.lastEnrolledAt).getTime() >= new Date(expiresAt).getTime() - 600_000);
-  const connected = !setupError && Boolean(setupStatus?.connected && setupStatus.configApplied && reinstalled);
-  const diagnosed = connected && Boolean(setupStatus?.profile.capabilities.every(capability => setupStatus.signals.some(signal => signal.signal === (capability === 'api' ? 'traces' : capability))));
-  const injectableCount = detectedServices.filter(
+  const { connected } = install;
+  const injectableCount = install.detectedServices.filter(
     (service) => service.runtime === 'java' || service.runtime === 'node',
   ).length;
+  const instrument = injectableCount > 0 && onConfigureInstrumentation ? () => onConfigureInstrumentation(install.agentId) : undefined;
 
   return (
     <dialog
@@ -470,7 +449,9 @@ export function AddServiceModal({
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
-        <SetupProgress step={step} connected={connected} diagnosed={diagnosed} />
+        <div className="border-b border-border px-6 py-3">
+          <SetupProgress step={step} connected={connected} diagnosed={install.diagnosed} />
+        </div>
 
         {step === 'form' ? (
           <AgentForm
@@ -492,73 +473,13 @@ export function AddServiceModal({
           />
         ) : (
           <div className="p-6 space-y-item overflow-y-auto">
-            {env.isDemoMode && (
-              <div className="space-y-label rounded-md bg-surface-hover p-4">
-                <p className="type-body text-text">예시 설치 화면입니다. 이 데모에서는 서버를 연결할 수 없습니다.</p>
-                <p className="type-caption text-text-muted">추가한 예시 환경은 새로고침하면 초기화됩니다.</p>
-                <a href={QUICKSTART_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center type-body text-text hover:underline">실제 설치 방법 보기</a>
-              </div>
-            )}
-            {setupError && <p role="alert" className="type-body text-attn-text">{setupError}</p>}
-            {codeExpired && !connected && <p role="alert" className="type-body text-attn-text">설치 명령이 만료됐습니다. 아래에서 새 코드를 발급해 주세요.</p>}
-            {connected ? (
-              <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
-                <CircleCheck className="icon-lead text-ok-text" />
-                <div>
-                  <p className="type-body text-text">Docker Collector 연결을 확인했습니다</p>
-                  <p className="mt-1 type-body text-text-muted">
-                    기능 호환성과 발견된 컨테이너를 자동으로 확인했습니다. 이 화면에서 상세 수집까지 이어서 설정할 수 있습니다.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center gap-3 rounded-md bg-accent/5 p-4">
-                <span className="relative flex h-3 w-3 shrink-0">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-50" />
-                  <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="type-body text-text">Docker Collector 연결을 기다리는 중</p>
-                  <p className="mt-intra type-body text-text-muted">명령을 실행하면 최대 5초 간격으로 자동 확인합니다.</p>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => void refreshConnection(true)} loading={checkingConnection}>
-                  지금 확인
-                </Button>
-              </div>
-            )}
-
-            {connectedAgent && (
-              <MonitoringSetupPanel
-                agent={connectedAgent}
-                services={detectedServices}
-                setupStatus={setupError ? null : setupStatus}
-                compact
-                onInstrument={injectableCount > 0 && onConfigureInstrumentation
-                  ? () => onConfigureInstrumentation(agentId)
-                  : undefined}
-              />
-            )}
-
-            <AgentInstallCommand
-              title={purpose === 'apply' ? '적용 명령' : 'Docker Collector 설치 명령'}
-              connected={connected}
-              expanded={!connected || Boolean(existingAgent)}
-              expiryLabel={expiryLabel}
-              refreshingCode={refreshingCode}
-              address={address}
-              installCommand={installCommand}
-              codeUnavailable={codeUnavailable}
-              onRefreshCode={handleRefreshCode}
-            />
+            <DockerInstallBody install={install} purpose={purpose} onInstrument={instrument} />
 
             <div className="flex justify-end gap-2">
               {connected ? (
                 <>
-                  {injectableCount > 0 && onConfigureInstrumentation && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => onConfigureInstrumentation(agentId)}
-                    >
+                  {instrument && (
+                    <Button variant="secondary" onClick={instrument}>
                       상세 수집 설정
                     </Button>
                   )}
@@ -570,8 +491,8 @@ export function AddServiceModal({
                     나중에 확인
                   </Button>
                   <Button
-                    onClick={() => void refreshConnection(true)}
-                    loading={checkingConnection}
+                    onClick={() => void install.check(true)}
+                    loading={install.checking}
                   >
                     연결 확인
                   </Button>

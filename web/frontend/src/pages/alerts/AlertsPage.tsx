@@ -8,7 +8,7 @@ import { AlertsMobileView } from '../../features/alerts/components/AlertsMobileV
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { ConfirmDialog } from '../../components/common';
 import { alertTargetInitial, parseAlertTarget } from '../../features/alerts/alertTarget';
-import { FormSidePanel } from '../../features/alerts/components/FormSidePanel';
+import { FormSidePanel } from '../../components/common/FormSidePanel';
 import type { ChannelTestOutcome } from '../../features/alerts/components/ChannelHealthMeta';
 import { FormActions } from '../../features/alerts/components/FormLayout';
 import { AlertRuleForm, type AlertRuleFormInitial } from '../../features/alerts/components/AlertRuleForm';

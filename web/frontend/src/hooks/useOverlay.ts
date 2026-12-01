@@ -35,6 +35,11 @@ export function useOverlay(
   open: boolean,
   onClose: () => void,
   overlayRef?: RefObject<HTMLElement | null>,
+  /**
+   * false면 비모달이다(밀기 패널, DESIGN.md §7): 옆 본문을 계속 쓰므로 Tab을 가두지 않고,
+   * Escape는 포커스가 이 층 안에 있을 때만 닫는다. 포커스 진입과 복귀는 같다.
+   */
+  { modal = true }: { modal?: boolean } = {},
 ) {
   useEffect(() => {
     if (!open) return;
@@ -45,7 +50,8 @@ export function useOverlay(
     const focusFirst = () => {
       const overlay = overlayRef?.current;
       if (!overlay) return;
-      const first = overlay.querySelector<HTMLElement>(
+      // 폼은 닫기 버튼이 아니라 첫 입력에서 시작하도록 `data-autofocus`로 고를 수 있다.
+      const first = overlay.querySelector<HTMLElement>('[data-autofocus]') ?? overlay.querySelector<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
       );
       (first ?? overlay).focus();
@@ -54,11 +60,12 @@ export function useOverlay(
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (!modal && !(e.target instanceof Node && overlayRef?.current?.contains(e.target))) return;
         e.preventDefault();
         onClose();
         return;
       }
-      if (e.key !== 'Tab' || !overlayRef?.current) return;
+      if (!modal || e.key !== 'Tab' || !overlayRef?.current) return;
 
       const focusable = Array.from(overlayRef.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -84,5 +91,5 @@ export function useOverlay(
       window.removeEventListener('keydown', onKey);
       if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
-  }, [open, onClose, overlayRef]);
+  }, [open, onClose, overlayRef, modal]);
 }

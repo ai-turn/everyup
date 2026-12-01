@@ -5,7 +5,7 @@ import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from '.
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { AlertRulesTab, type RuleAddRequest } from './AlertRulesTab';
 import { ChannelForm } from './ChannelForm';
-import { FormSidePanel } from './FormSidePanel';
+import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
 import { NotificationHistoryTab } from './NotificationHistoryTab';
 import { LoadErrorBanner } from '../../../components/common';

@@ -18,55 +18,7 @@ async function openMerge(page: Page) {
   return page.getByRole('dialog', { name: '다른 서버 합치기' });
 }
 
-test('creating a server opens its overview and lists it', async ({ page }) => {
-  await page.goto('./servers');
-  // 목록 머리말의 생성 버튼은 `추가`다(DESIGN.md §4.1 액션 앵커).
-  await page.getByRole('link', { name: '서버 추가', exact: true }).click();
-  await expect(page).toHaveURL(/\/servers\/new$/);
-  await expect(page.getByRole('heading', { level: 1, name: '서버 추가' })).toBeVisible();
-
-  const name = page.getByRole('textbox', { name: '이름' });
-  const submit = page.getByRole('button', { name: '서버 추가', exact: true });
-  // 비어 있거나 공백뿐인 이름은 입력 아래의 오류로 막는다(브라우저 말풍선이 아니다, UI/UX 점검 A5).
-  await submit.click();
-  await expect(name).toHaveAccessibleDescription('서버 이름을 입력하세요');
-  await expect(name).toHaveAttribute('aria-invalid', 'true');
-  await expect(name).toBeFocused();
-  await name.fill('   ');
-  await expect(name).not.toHaveAttribute('aria-invalid', 'true');
-  await submit.click();
-  await expect(name).toHaveAccessibleDescription('서버 이름을 입력하세요');
-  await expect(page).toHaveURL(/\/servers\/new$/);
-  await expect(page.locator('form')).toHaveAttribute('novalidate', '');
-
-  await name.fill('new-box');
-  await submit.click();
-  await expect(page).toHaveURL(/\/servers\/server_mock_[^/]+$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'new-box' })).toBeVisible();
-  await expect(page.getByText('아직 연결한 기능이 없습니다')).toBeVisible();
-  await expect(page.getByText('서버를 만들었습니다')).toBeVisible();
-  await expect(page.getByRole('tabpanel')).toBeFocused();
-
-  // 추가 화면은 기록에서 바뀌었으므로 뒤로 가기 한 번이면 목록이다.
-  await page.goBack();
-  await expect(page).toHaveURL(/\/servers$/);
-  await expect(serverLink(page, 'new-box')).toBeVisible();
-});
-
-test('a taken name is shown under the name field', async ({ page }) => {
-  await page.goto('./servers/new');
-  // 서버 이름은 전체에서 하나다. 대소문자와 앞뒤 공백은 따지지 않는다.
-  await expect(page.getByRole('combobox', { name: '그룹' })).toHaveCount(0);
-  const name = page.getByRole('textbox', { name: '이름' });
-  await name.fill(' Edge-Host-01 ');
-  await page.getByRole('button', { name: '서버 추가', exact: true }).click();
-  await expect(page.getByText('같은 이름의 서버가 있습니다', { exact: true })).toBeVisible();
-  await expect(name).toHaveValue(' Edge-Host-01 ');
-  await expect(name).toHaveAttribute('aria-invalid', 'true');
-  await expect(name).toHaveAccessibleDescription(/같은 이름의 서버가 있습니다/);
-  await expect(name).toBeFocused();
-  await expect(page).toHaveURL(/\/servers\/new$/);
-});
+// 서버 추가는 server-add-panel.spec.ts에 있다.
 
 test('server settings rename the server, keeping the description', async ({ page }) => {
   // Public status에는 설명이 있다. 수정은 전체 교체이므로 설명을 빠뜨리면 지워진다.

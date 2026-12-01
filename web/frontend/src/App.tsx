@@ -20,7 +20,6 @@ const LogsPage              = lazy(() => import('./pages/capabilities/LogsPage')
 const MorePage              = lazy(() => import('./pages/capabilities/MorePage').then(m => ({ default: m.MorePage })));
 const ServersPage           = lazy(() => import('./pages/servers/ServersPage').then(m => ({ default: m.ServersPage })));
 const ServerDetailPage      = lazy(() => import('./pages/servers/ServerDetailPage').then(m => ({ default: m.ServerDetailPage })));
-const ServerFormPage        = lazy(() => import('./pages/servers/ServerFormPage').then(m => ({ default: m.ServerFormPage })));
 const LegacyTargetRedirect  = lazy(() => import('./pages/servers/LegacyTargetRedirect').then(m => ({ default: m.LegacyTargetRedirect })));
 const LegacyServerAppRedirect = lazy(() => import('./pages/servers/LegacyTargetRedirect').then(m => ({ default: m.LegacyServerAppRedirect })));
 const ServerAppPage = lazy(() => import('./pages/servers/ServerAppPage').then(m => ({ default: m.ServerAppPage })));
@@ -69,8 +68,10 @@ function App() {
                 <Route index element={<OverviewPage />} />
                 {/* Docker 환경은 서버다(ADR 0012). 옛 주소는 서버로 간다. */}
                 <Route path="/environments" element={<LegacyEnvironmentsRedirect />} />
-                <Route path="/servers" element={<ServersPage />} />
-                <Route path="/servers/new" element={<ServerFormPage />} />
+                {/* `/servers/new`는 서버 추가 패널이 열린 목록이다. 같은 ServersPage가 남아 목록의 상태가 이어진다. */}
+                <Route path="/servers" element={<ServersPage />}>
+                  <Route path="new" element={null} />
+                </Route>
                 <Route path="/servers/:serverId" element={<ServerDetailPage />} />
                 <Route path="/servers/:serverId/:capability" element={<ServerDetailPage />} />
                 {/* 인프라 리소스는 서버마다 하나라 대상 주소가 없다(옛 /servers/:s/infrastructure/:id). 쿼리를 두고 탭으로 보낸다. */}
