@@ -62,6 +62,28 @@ function overflowing(page: Page) {
   });
 }
 
+// 서버 추가 패널(밀기)이 열리면 목록이 560px 줄어든다. 표는 목록 폭에 맞춰 열을 접는다(§4.5). `./servers/new`(폼)는 ROUTES에 있고,
+// 여기서는 더 긴 Docker Collector 설치 단계를 연다.
+const PANEL_VIEWPORTS = VIEWPORTS.filter((viewport) => viewport.width >= 1280);
+
+for (const viewport of PANEL_VIEWPORTS) {
+  test.describe(`${viewport.width}px server add panel`, () => {
+    test.use({ viewport, colorScheme: 'light' });
+
+    test('the Docker Collector install step has no unplanned scrollbar', async ({ page }) => {
+      await page.goto('./servers/new');
+      const panel = page.getByRole('dialog', { name: '서버 추가' });
+      await panel.getByRole('textbox', { name: '이름' }).fill('cache-01');
+      await panel.getByRole('radio', { name: /^Docker Collector 설치/ }).check();
+      await panel.getByRole('button', { name: '서버 추가', exact: true }).click();
+      await expect(panel.getByRole('button', { name: '설치 명령 복사' })).toBeVisible();
+      await expect(page.getByRole('table', { name: '서버 그리드' }).getByRole('link', { name: 'cache-01', exact: true })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => overflowing(page), { timeout: 3000 }).toEqual([]);
+    });
+  });
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.width}px`, () => {
     test.use({ viewport, colorScheme: 'light' });

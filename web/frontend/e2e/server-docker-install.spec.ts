@@ -38,14 +38,7 @@ test('installing on a server with an OpenTelemetry Collector asks which host met
   await expect(dialog.getByRole('button', { name: '설치 명령 복사' })).toBeVisible();
 });
 
-test('server adding with Docker Collector chosen continues to the install on the new server', async ({ page }) => {
-  await page.goto('./servers/new');
-  await page.getByRole('textbox', { name: '이름' }).fill('cache-01');
-  await page.getByRole('radio', { name: /^Docker Collector 설치/ }).check();
-  await page.getByRole('button', { name: '서버 추가', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'cache-01' })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Docker Collector 설치' })).toContainText('서버 cache-01에 Docker Collector를 설치합니다.');
-});
+// 새 서버의 설치는 서버 추가 패널 안에서 한다(server-add-panel.spec.ts).
 
 test.describe('against the API', () => {
   test.use({ baseURL: API_URL });

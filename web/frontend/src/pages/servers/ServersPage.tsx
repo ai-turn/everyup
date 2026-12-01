@@ -1,11 +1,12 @@
-import { useEffect, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   Button, ButtonLink, EmptyState, FilterChips, LoadErrorBanner, PageHeader, RefreshStatus, SearchInput, Select,
 } from '../../components/common';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { ServerTable } from '../../features/servers/components/ServerTable';
-import { ALL_LOGS_PATH, NEW_SERVER_PATH, rememberServersSearch } from '../../features/servers/serverPaths';
+import { ALL_LOGS_PATH, NEW_SERVER_PATH, SERVERS_PATH, rememberServersSearch, serverPath } from '../../features/servers/serverPaths';
+import { ServerAddPanel } from '../../features/servers/components/ServerAddPanel';
 import { parseStateFilter, stateChipOptions, type ServerRow } from '../../features/servers/serverStatus';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 
@@ -55,11 +56,26 @@ export function ServersPage() {
   // Docker Collector로 연결한 호스트도 서버다(ADR 0012). 목록 하나에 모두 보인다.
   const { rows, loading, loaded, error, failed, metricCatalog, updatedAt, reload, poll, refresh: joinRefresh } = useServers({ includeDocker: true });
   const navigate = useNavigate();
-  // 옛 `Docker 연결`(`?connect=docker`, `/environments?connect=docker`)은 서버 추가에서 Docker Collector 설치를 고른 화면으로 간다.
+  // 서버 추가는 목록 옆의 밀기 패널이다(DESIGN.md §7). `/servers/new`가 패널이 열린 목록이라 북마크와 새로 고침에도 열린다.
+  // 목록의 검색어와 필터는 주소에 두고 패널을 여닫아도 그대로 간다.
+  const adding = useMatch(NEW_SERVER_PATH) !== null;
+  // 옛 `Docker 연결`(`?connect=docker`, `/environments?connect=docker`)은 Docker Collector 설치를 고른 패널(`?connection=docker`)로 연다.
+  // Docker 서버만 거른 목록에서 열어도 Docker Collector 설치가 골라져 있다.
   const connectDocker = params.get('connect') === 'docker';
   useEffect(() => {
-    if (connectDocker) navigate(`${NEW_SERVER_PATH}?connection=docker`, { replace: true });
-  }, [connectDocker, navigate]);
+    if (connectDocker && !adding) navigate(`${NEW_SERVER_PATH}?connection=docker`, { replace: true });
+  }, [connectDocker, adding, navigate]);
+  const addPath = { pathname: NEW_SERVER_PATH, search: location.search };
+  // 목록에서 열었으면 기록 하나를 되돌린다(뒤로 가기가 다시 패널을 열지 않게). 열린 동안 필터를 바꿨거나 주소로 왔으면 목록으로 바꾼다.
+  const openedFromList = (location.state as { fromList?: boolean } | null)?.fromList === true;
+  const closeAdd = useCallback(() => {
+    if (openedFromList) navigate(-1);
+    else navigate(`${SERVERS_PATH}${location.search}`, { replace: true });
+  }, [openedFromList, navigate, location.search]);
+  // 패널에서 만든 서버는 필터와 관계없이 목록에 보이고, 한 번 그 행까지 스크롤한다.
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const scrolledTo = useRef<string | null>(null);
+  const onCreated = useCallback((id: string) => { setCreatedId(id); void reload(); }, [reload]);
   // 업타임 띠(모니터별 24시간 버킷). 서버 데이터와 같은 30초 주기로 다시 불러온다.
   const { buckets, reload: reloadBuckets } = useMonitorBuckets(rows.flatMap((row) => row.targets.monitors.map((monitor) => monitor.id)));
   useAutoRefresh(() => { poll(); void reloadBuckets(); }, 30_000);
@@ -82,7 +98,16 @@ export function ServersPage() {
     });
     return { scoped: list, matches: found };
   }, [rows, connection, search, metricCatalog]);
-  const visible = status ? scoped.filter((row) => row.state === status) : scoped;
+  const filtered = status ? scoped.filter((row) => row.state === status) : scoped;
+  const created = createdId && !filtered.some((row) => row.server.id === createdId) ? rows.find((row) => row.server.id === createdId) : undefined;
+  const visible = created ? [created, ...filtered] : filtered;
+  useEffect(() => {
+    if (!createdId || scrolledTo.current === createdId) return;
+    const row = document.querySelector(`[data-row-link][href$="${serverPath(createdId)}"]`)?.closest('tr');
+    if (!row) return;
+    scrolledTo.current = createdId;
+    row.scrollIntoView({ block: 'nearest' });
+  }, [createdId, rows]);
   const hasRows = rows.length > 0;
 
   return (
@@ -99,7 +124,7 @@ export function ServersPage() {
           </div>
         }>
         {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다. */}
-        <ButtonLink to={NEW_SERVER_PATH}><Plus />서버 추가</ButtonLink>
+        <ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding}><Plus />서버 추가</ButtonLink>
       </PageHeader>
 
       {/* G안: 상태 탭(밑줄) 한 줄, 오른쪽에 검색과 연결 방식. 탭 줄 아래 선이 목록의 시작이다. */}
@@ -142,7 +167,7 @@ export function ServersPage() {
           : !hasRows ? (
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
               description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트는 서버를 추가할 때 Docker Collector 설치를 고릅니다.">
-              <ButtonLink to={NEW_SERVER_PATH}>서버 추가</ButtonLink>
+              <ButtonLink to={addPath} state={{ fromList: true }}>서버 추가</ButtonLink>
             </EmptyState>
           ) : (
             <section aria-label="서버" aria-busy={loading || undefined}>
@@ -152,6 +177,9 @@ export function ServersPage() {
             </section>
           )}
       </div>
+
+      <ServerAddPanel open={adding} initialConnection={params.get('connection') === 'docker' ? 'docker' : 'later'}
+        onClose={closeAdd} onCreated={onCreated} onConnected={reload} />
     </div>
   );
 }

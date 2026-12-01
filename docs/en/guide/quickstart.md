@@ -120,14 +120,16 @@ The monitored server needs:
 
 ### Create the installation command (browser)
 
-**In the browser**, open the installation dialog:
+**In the browser**, open the installation command:
 
-- **New server**: on the **서버** (Servers) screen, click **추가** (Add), enter a name, pick
-  **Docker Collector 설치** (Install Docker Collector) as the **연결 방식** (Connection method), and click
-  **서버 추가** (Add server). Once the server is created, its page opens the installation dialog.
-- **Existing server**: on the server's **개요** (Overview) tab, click **Docker Collector 설치**.
+- **New server**: on the **서버** (Servers) screen, click **서버 추가** (Add server). A panel opens beside the
+  list. Enter a name, pick **Docker Collector 설치** (Install Docker Collector) as the **연결 방식** (Connection
+  method), choose the collection scope, and click **서버 추가**. The installation command follows in the same
+  panel, and the new server appears in the list as waiting until it connects.
+- **Existing server**: on the server's **개요** (Overview) tab, click **Docker Collector 설치**, then choose
+  the collection scope in the installation dialog.
 
-Then choose the collection scope:
+The collection scope is one of:
 
 | Scope | Collection and reception | Installs |
 |---|---|---|

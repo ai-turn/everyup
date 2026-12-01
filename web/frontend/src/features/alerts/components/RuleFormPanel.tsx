@@ -5,7 +5,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
 import { alertTargetInitial, type AlertTarget } from '../alertTarget';
 import { AlertRuleForm, type AlertRuleFormInitial } from './AlertRuleForm';
-import { FormSidePanel } from './FormSidePanel';
+import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
 
 /**

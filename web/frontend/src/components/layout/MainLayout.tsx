@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Header } from './Header';
 import { AppHeader } from './AppHeader';
@@ -8,6 +8,7 @@ import { Footer } from './Footer';
 import { DemoBanner } from './DemoBanner';
 import { BottomNavMobile } from './BottomNav.mobile';
 import { BreadcrumbProvider } from '../../contexts/BreadcrumbContext';
+import { PanelSlotContext } from '../../contexts/PanelSlotContext';
 import { useFailureCount } from '../../hooks/useFailureCount';
 import { useLocationCrumbs } from './useLocationCrumbs';
 
@@ -26,10 +27,12 @@ function DocumentTitle({ failureCount }: { failureCount: number }) {
 
 export function MainLayout() {
   const failureCount = useFailureCount();
+  const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
   // AppHeader와 Outlet이 같은 트리에 있으므로 Provider도 여기서 닫는다 — 상세 페이지가
   // useBreadcrumb으로 올린 trail을 헤더가 읽는다.
   return (
     <BreadcrumbProvider>
+    <PanelSlotContext.Provider value={panelSlot}>
     <DocumentTitle failureCount={failureCount} />
     <div className="flex flex-col h-dvh overflow-hidden bg-bg">
       {/* 본문 바로가기 (accessibility) */}
@@ -75,11 +78,15 @@ export function MainLayout() {
             </main>
           </div>
         </div>
+
+        {/* 밀기 패널 자리(서버 추가). display: contents라 portal된 패널이 이 줄의 flex 항목으로 본문 오른쪽에 서서 본문을 줄인다. */}
+        <div ref={setPanelSlot} className="contents" />
       </div>
 
       {/* Bottom Navigation: 모바일 전용 (lg 미만) */}
       <BottomNavMobile />
     </div>
+    </PanelSlotContext.Provider>
     </BreadcrumbProvider>
   );
 }

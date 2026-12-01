@@ -15,7 +15,7 @@ import { ServerLogsTab } from '../../features/servers/components/ServerLogsTab';
 import { ServerOverviewTab } from '../../features/servers/components/ServerOverviewTab';
 import { ServerUptimeTab } from '../../features/servers/components/ServerUptimeTab';
 import { DeleteServerDialog, ServerSettingsDialog } from '../../features/servers/components/ServerSettingsDialog';
-import { INSTALL_DOCKER_STATE, SERVER_CAPABILITIES, SERVERS_PATH, serverPath, serversListPath, type ServerCapability } from '../../features/servers/serverPaths';
+import { SERVER_CAPABILITIES, SERVERS_PATH, serverPath, serversListPath, type ServerCapability } from '../../features/servers/serverPaths';
 import { capabilityLabel, capabilityTargets, capabilityUnverified, type ServerCapabilityTabProps } from '../../features/servers/serverStatus';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
@@ -82,13 +82,9 @@ export function ServerDetailPage() {
     if (mergeFrom) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   };
   const [dialog, setDialog] = useState<'settings' | 'merge' | 'delete' | null>(mergeFrom ? 'merge' : null);
-  // Docker Collector 설치(ADR 0012): 서버 추가에서 Docker를 고르고 오거나(state.installDocker), 개요의 `연결할 수 있는 기능`에서 연다.
-  const installRequested = (location.state as Record<string, unknown> | null)?.[INSTALL_DOCKER_STATE] === true;
-  const [installingDocker, setInstallingDocker] = useState(installRequested);
-  const closeInstall = () => {
-    setInstallingDocker(false);
-    if (installRequested) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-  };
+  // Docker Collector 설치(ADR 0012): 개요의 `연결할 수 있는 기능`에서 연다. 새 서버는 서버 추가 패널 안에서 설치한다.
+  const [installingDocker, setInstallingDocker] = useState(false);
+  const closeInstall = () => setInstallingDocker(false);
   // OpenTelemetry Collector를 호스트 지표 출처로 남기고 합쳤으면, Docker Collector의 수집에서 인프라를 뺀 것을 서버에 적용하는
   // 명령을 연다. 합친 Docker Collector는 다시 불러온 뒤에야 이 행에 붙으므로 그때 연다.
   // 그리기와 무관한 표시라 ref다. dockerActions는 그릴 때마다 새로 만들어지므로 다시 불러온 뒤의 그리기에서 이 효과가 돈다.

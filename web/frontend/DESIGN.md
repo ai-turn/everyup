@@ -602,6 +602,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | **`ResourceTable<T>`** | `rows` `columns` `rowKey` `ariaLabel` `renderDetails?` | 대상 비교 표. 숫자 우측 정렬·반응형 열·행 아래 구성 관리 (§4.5). G안: 흐린 12px 열 이름, 행마다 위 헤어라인, 맨 아래 선, 행 채움 없음 |
 | **`TimeRangePicker`** | `value: GlobalTimeRange` `onChange` | `1h`\|`6h`\|`24h`. SegmentedControl 래퍼 |
 | **`ConfirmDialog`** | `isOpen` `title` `message` `variant` `icon` … | `window.confirm()` 금지 — 항상 이것 |
+| **`FormSidePanel`** | `open` `title` `onClose` `footer` `mode?` | 사이드 패널 폼(헤더·스크롤 본문·하단 고정 바). `mode="push"`면 본문 옆에 서서 본문을 미는 비모달 패널, 기본은 스크림 위 모달 패널. 고르는 기준은 §7 "밀기 패널과 오버레이 패널" |
 | **`EmptyState`** | `icon` `title` `description?` `action?` `children?` `headingLevel?` | 빈 목록의 정본. 라벨+핸들러면 `action`, 자체 상태를 가진 트리거(연결 다이얼로그 등)는 children. 제목은 기본 h3, 페이지의 h1 바로 아래면 `h2`, 화면 전체가 이 안내면 `h1` |
 | **`PageHeader`** | `title` `subtitle?` `meta?` `aside?` `actions?` `children` `menu?` `compactActions?` `truncateTitle?` `count?` | h1 등급 고정. `count`는 제목 뒤의 개수다: 데스크톱은 `AppHeader` 제목에, 모바일은 h1에 붙는다(§3.4, 서버). `actions`는 상세의 대상 조작으로 제목 줄 오른쪽, 제목과 세로 가운데다(§4.1 상세 헤더). `meta`는 대상 메타데이터 — 상세는 `DetailMeta`. `aside`는 서비스 상세의 우측 조회 제어·바로가기. `menu`는 메뉴 첫 화면(§3.4): 모바일에서 조작이 제목 줄 오른쪽이다. `compactActions`는 메뉴가 아닌 화면에서 조작을 제목과 같은 줄에 둔다(전체 로그, 서버 상세, §4.1 액션 앵커의 예외). `truncateTitle`은 긴 제목을 말줄임한다(서버 상세) |
 | **`OverflowMenu`** | `items` `label?` | 상세 머리말의 `더보기` 메뉴(2026-11-21). 항목은 `label` `icon?` `onSelect` 또는 `to`, `danger?`(메뉴 끝, 붉은 글자), `disabled?` `disabledReason?`. 40px(터치 44px) 아이콘 버튼과 `role="menu"` 목록. 주 조작 하나 외의 조작을 여기에 둔다(§4.1 상세 헤더) |
@@ -1240,8 +1241,23 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 | **ConfirmDialog** | 파괴적 확인 | `components/common/ConfirmDialog` |
 | **모달** | 짧은 단일 작업 (API Key, 서비스 추가) | `features/services/*Modal` |
 | **사이드 패널** | 긴 폼·상세 (알림 규칙, 트레이스) | `FormSidePanel` / `TracePanel` |
+| **밀기 패널** | 목록이 반응하는 것을 보면서 채우는 폼 (서버 추가) | `FormSidePanel mode="push"` |
 
-**공통 규약** — z-index `z-50`, 배경 클릭 닫기. 표면 색은 §3.5(스크림 위 = `bg-surface`).
+**공통 규약** — z-index `z-50`, 배경 클릭 닫기. 표면 색은 §3.5(스크림 위 = `bg-surface`). 밀기 패널은 본문과 같은 층이라 이 규약 밖이다(아래).
+
+**밀기 패널과 오버레이 패널 (2026-12-01)** — 사이드 패널 폼은 둘 중 하나로 연다.
+
+| | 밀기(`mode="push"`) | 오버레이(기본) |
+|---|---|---|
+| 언제 | 폼을 채우는 동안 **옆 목록이 반응하는 것을 봐야 할 때**. 서버 추가: 만든 서버가 목록에 대기로 나타나고, 설치 명령을 실행하면 연결로 바뀐다 | **집중해서 채우는 여러 단계 폼**. 알림 규칙: 3단계 폼과 미리보기가 나란히 서려면 넓어야 하고(820·980px), 입력하는 동안 목록을 볼 까닭이 적다 |
+| 자리 | `MainLayout`의 본문 옆 자리(`PanelSlotContext`, `display: contents`)에 portal. 사이드바 오른쪽, 위치 표시줄을 포함한 본문 기둥 옆에 위아래 끝까지 선다 | `fixed` 오른쪽, 스크림(`SCRIM_PANEL`) 위 |
+| 폭 | 560px. 0 → 560px을 220ms(`cubic-bezier(.25,.46,.45,.94)`)로 바꾸며 본문이 flex로 줄어든다. 닫을 때도 줄어든 뒤 사라진다. 안쪽은 560px 고정이라 전환 중에 글자가 다시 접히지 않는다. `prefers-reduced-motion`이면 바로 바뀐다 | `sm` 560 · `lg` 820 · `xl` 980px |
+| 본문 | 계속 쓴다: 스크롤, 검색·필터, 행 읽기와 이동. 표는 목록 폭 기준 열 우선순위(§4.5)로 접힌다. 1280px에서 본문 488px, 1440px에서 648px이고 가로 스크롤이 없다(e2e `no-overflow`) | 스크림 뒤라 쓰지 못한다. 스크림을 누르면 닫힌다 |
+| 키보드 | 비모달(`useOverlay(…, { modal: false })`): 열면 첫 입력(`data-autofocus`)으로, 닫으면 연 버튼으로 포커스가 간다. Tab을 가두지 않는다. Escape는 포커스가 패널 안에 있을 때만 닫는다 | 모달: Tab을 가두고 Escape는 어디서든 닫는다 |
+| 주소 | 패널이 열린 상태에 주소가 있다(`/servers/new` = 패널이 열린 서버 목록, 목록의 `?q=`·`?status=`는 그대로 간다). 북마크·새로 고침·옛 링크가 패널을 연다. 입력이 남은 채 그 화면 밖으로 가면 `ConfirmDialog`로 묻는다 | 화면 안의 상태 |
+| lg 미만 | 전면 시트(`fixed inset-0`, 모달). 밀지 않는다 | 전면 폭 |
+
+새 폼을 밀기로 열지는 "입력하는 동안 목록에서 무엇을 확인하는가"로 정한다. 답이 없으면 오버레이다. 밀기 패널을 열 화면은 표가 목록 폭을 따르는지(`ResourceTable`) 먼저 본다.
 
 **z-index 단계** (2026-11-13 기록). 새 값을 만들지 않고 이 중에서 고른다. 위 단계일수록 아래 단계를 덮어야 하는 이유가 있다.
 
@@ -1269,7 +1285,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 알림 규칙·채널 폼의 제출 바는 `FormActions`(`FormLayout.tsx`)가 이 규칙을 담고 있다. 같은 폼이 데스크톱에서는 사이드 패널, 모바일에서는 전용 페이지(`ChannelFormPage`)로 열려도 제출 바는 둘 다 하단 우측이다.
 
-**비네이티브 오버레이는 [`useOverlay(open, onClose, overlayRef)`](src/hooks/useOverlay.ts)를 쓴다.** 직접 `keydown` 리스너를 달지 않는다. `overlayRef`를 넘겨 Escape, 최초 포커스, Tab 순환, 트리거 포커스 복귀를 함께 보장한다. 네이티브 `ConfirmDialog`는 `<dialog>`의 동작을 쓴다.
+**비네이티브 오버레이는 [`useOverlay(open, onClose, overlayRef)`](src/hooks/useOverlay.ts)를 쓴다.** 직접 `keydown` 리스너를 달지 않는다. `overlayRef`를 넘겨 Escape, 최초 포커스, Tab 순환, 트리거 포커스 복귀를 함께 보장한다. 밀기 패널처럼 옆 본문을 계속 쓰는 층은 `{ modal: false }`로 Tab 가두기를 끄고 Escape를 층 안의 포커스로 한정한다. 처음 포커스할 입력은 `data-autofocus`로 고른다. 네이티브 `ConfirmDialog`는 `<dialog>`의 동작을 쓴다.
 
 **배경(scrim)은 상수를 쓴다.** 같은 파일이 export한다.
 
