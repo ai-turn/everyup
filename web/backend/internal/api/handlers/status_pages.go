@@ -25,6 +25,8 @@ const (
 	statusPageLogoMax    = 256 << 10
 	statusPageHistory    = 90
 	statusPageIncidents  = 30
+	// How far ahead "예정된 점검" looks.
+	statusPageMaintenanceHorizon = 30 * 24 * time.Hour
 )
 
 var statusPageSlugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`)
@@ -33,18 +35,20 @@ var statusPageLogoTypes = map[string]bool{"image/png": true, "image/svg+xml": tr
 
 // StatusPageHandler serves the status page editor (JWT) and the public page, logo and badges.
 type StatusPageHandler struct {
-	repo      *database.StatusPageRepository
-	services  *database.ServiceRepository
-	metrics   *database.MetricRepository
-	incidents *database.IncidentRepository
+	repo        *database.StatusPageRepository
+	services    *database.ServiceRepository
+	metrics     *database.MetricRepository
+	incidents   *database.IncidentRepository
+	maintenance *database.MaintenanceRepository
 }
 
 func NewStatusPageHandler() *StatusPageHandler {
 	return &StatusPageHandler{
-		repo:      database.NewStatusPageRepository(),
-		services:  database.NewServiceRepository(),
-		metrics:   database.NewMetricRepository(),
-		incidents: database.NewIncidentRepository(),
+		repo:        database.NewStatusPageRepository(),
+		services:    database.NewServiceRepository(),
+		metrics:     database.NewMetricRepository(),
+		incidents:   database.NewIncidentRepository(),
+		maintenance: database.NewMaintenanceRepository(),
 	}
 }
 
@@ -296,9 +300,12 @@ func fillBadgeSlugs(entries []models.StatusPageEntry) {
 // Public payload. Only display names and computed numbers leave the server: no monitor IDs, names,
 // URLs, hosts or check errors.
 
+// publicDay is one cell of the 90-day bar. Uptime leaves out checks taken during maintenance and is
+// absent when every check that day was; Maintenance marks a day a window covered (grey stripes).
 type publicDay struct {
-	Date   string  `json:"date"`
-	Uptime float64 `json:"uptime"`
+	Date        string   `json:"date"`
+	Uptime      *float64 `json:"uptime,omitempty"`
+	Maintenance bool     `json:"maintenance,omitempty"`
 }
 
 type publicLatency struct {
@@ -308,7 +315,7 @@ type publicLatency struct {
 
 type publicMonitor struct {
 	Name string `json:"name"`
-	// up | down | pending (no check yet) | paused
+	// up | down | maintenance | pending (no check yet) | paused
 	Status string `json:"status"`
 	// Uptime is the 90-day figure, the same average of daily uptime the app shows; null with no record.
 	Uptime        *float64        `json:"uptime"`
@@ -339,25 +346,49 @@ type publicStatusPage struct {
 	ShowResponseTime bool             `json:"showResponseTime"`
 	Items            []publicItem     `json:"items"`
 	Incidents        []publicIncident `json:"incidents"`
-	LastCheckAt      *time.Time       `json:"lastCheckAt,omitempty"`
-	GeneratedAt      time.Time        `json:"generatedAt"`
+	// Ongoing and upcoming maintenance for published monitors; only while ShowMaintenance.
+	Maintenances []models.PublicMaintenance `json:"maintenances"`
+	LastCheckAt  *time.Time                 `json:"lastCheckAt,omitempty"`
+	GeneratedAt  time.Time                  `json:"generatedAt"`
 }
 
-// averageDailyUptime is the app's 90-day figure: the mean of the recorded days.
+// averageDailyUptime is the app's 90-day figure: the mean of the days with checks outside maintenance.
 func averageDailyUptime(days []models.UptimeData) (float64, bool) {
-	if len(days) == 0 {
+	var sum float64
+	counted := 0
+	for _, d := range days {
+		if d.Checks > 0 {
+			sum += d.Uptime
+			counted++
+		}
+	}
+	if counted == 0 {
 		return 0, false
 	}
-	var sum float64
-	for _, d := range days {
-		sum += d.Uptime
-	}
-	return sum / float64(len(days)), true
+	return sum / float64(counted), true
 }
 
 // buildPublic computes what a visitor sees.
 // ponytail: computed per request (a few grouped queries per monitor); the public limiter bounds the
 // load. Cache per slug if pages with many monitors get heavy traffic.
+// nextRuns keeps the ongoing run and the next one of each window: a weekly window would otherwise
+// fill "예정된 점검" with four copies of itself. Runs arrive soonest first.
+func nextRuns(runs []models.PublicMaintenance) []models.PublicMaintenance {
+	out := make([]models.PublicMaintenance, 0, len(runs))
+	seen := map[string]bool{}
+	for _, run := range runs {
+		key := run.Name + "|" + strings.Join(run.Monitors, "|")
+		if !run.Ongoing && seen[key] {
+			continue
+		}
+		if !run.Ongoing {
+			seen[key] = true
+		}
+		out = append(out, run)
+	}
+	return out
+}
+
 func (h *StatusPageHandler) buildPublic(page *models.StatusPage) (*publicStatusPage, error) {
 	loc, err := loadPageLocation(page.Timezone)
 	if err != nil {
@@ -377,12 +408,18 @@ func (h *StatusPageHandler) buildPublic(page *models.StatusPage) (*publicStatusP
 	if err != nil {
 		return nil, err
 	}
+	windows, err := h.maintenance.List()
+	if err != nil {
+		return nil, err
+	}
+	displayNames := map[string]string{}
 	now := time.Now()
 	out := &publicStatusPage{
 		Name: page.Name, Theme: page.Theme, Timezone: page.Timezone,
 		ShowUptime: page.ShowUptime, ShowIncidents: page.ShowIncidents,
 		ShowMaintenance: page.ShowMaintenance, ShowResponseTime: page.ShowResponseTime,
-		Items: make([]publicItem, 0, len(page.Entries)), Incidents: make([]publicIncident, 0), GeneratedAt: now,
+		Items: make([]publicItem, 0, len(page.Entries)), Incidents: make([]publicIncident, 0),
+		Maintenances: make([]models.PublicMaintenance, 0), GeneratedAt: now,
 	}
 	if page.HasLogo {
 		out.LogoURL = fmt.Sprintf("/api/v1/public/status/%s/logo?v=%d", page.Slug, page.UpdatedAt.Unix())
@@ -409,13 +446,21 @@ func (h *StatusPageHandler) buildPublic(page *models.StatusPage) (*publicStatusP
 		}
 		if !svc.IsActive {
 			m.Status = "paused"
+		} else if models.ActiveMaintenanceFor(windows, svc.ID, svc.ServerID, now) != nil {
+			m.Status = "maintenance" // 점검 중, not 장애, whatever the last check said
 		}
+		displayNames[svc.ID] = entry.Name
 		days, err := h.metrics.GetUptimeData(svc.ID, statusPageHistory, loc)
 		if err != nil {
 			return nil, err
 		}
 		for _, d := range days {
-			m.Days = append(m.Days, publicDay{Date: d.Date, Uptime: d.Uptime})
+			day := publicDay{Date: d.Date, Maintenance: d.Maintenance > 0}
+			if d.Checks > 0 {
+				uptime := d.Uptime
+				day.Uptime = &uptime
+			}
+			m.Days = append(m.Days, day)
 		}
 		if avg, ok := averageDailyUptime(days); ok {
 			m.Uptime = &avg
@@ -450,6 +495,13 @@ func (h *StatusPageHandler) buildPublic(page *models.StatusPage) (*publicStatusP
 			out.Incidents = append(out.Incidents, publicIncident{Monitor: entry.Name, StartedAt: ep.StartedAt, EndedAt: ep.ResolvedAt})
 		}
 		out.Items = append(out.Items, publicItem{Monitor: m})
+	}
+	if page.ShowMaintenance {
+		windows, err := h.maintenance.PublicForMonitors(displayNames, now, statusPageMaintenanceHorizon)
+		if err != nil {
+			return nil, err
+		}
+		out.Maintenances = nextRuns(windows)
 	}
 	sort.SliceStable(out.Incidents, func(i, j int) bool { return out.Incidents[i].StartedAt.After(out.Incidents[j].StartedAt) })
 	return out, nil

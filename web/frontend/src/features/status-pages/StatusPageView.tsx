@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 // 공개 페이지는 앱과 다른 작은 번들이다. 공용 컴포넌트는 배럴(index.ts) 대신 파일을 직접 읽어 Tooltip·floating-ui를 끌어오지 않는다.
 import { StatusShape } from '../../components/common/StatusShape';
-import type { PublicIncident, PublicMonitor, PublicStatusItem, PublicStatusPage } from '../../services/api/statusPages';
+import type { PublicIncident, PublicMaintenance, PublicMonitor, PublicStatusItem, PublicStatusPage } from '../../services/api/statusPages';
 import {
-  BAR_DAYS, BAR_DAYS_NARROW, dateIn, daySlots, dayTone, formatClock, formatDay, formatDuration, formatPercent,
+  BAR_DAYS, BAR_DAYS_NARROW, dateIn, daySlots, dayTone, formatClock, formatDay, formatDuration, formatPercent, formatWindow,
   monitorStatus, monitorsOf, pageSummary, splitIncidents,
 } from './publicStatus';
 
@@ -13,6 +13,7 @@ const CELL: Record<ReturnType<typeof dayTone>, string> = {
   ok: 'bg-ok',
   partial: 'bg-attn',
   down: 'bg-crit',
+  maintenance: 'bg-maintenance',
 };
 
 const BAND: Record<'ok' | 'incident' | 'idle', string> = {
@@ -26,9 +27,11 @@ function UptimeBar({ monitor, today }: { monitor: PublicMonitor; today: string }
   const [hovered, setHovered] = useState<number | null>(null);
   const slots = daySlots(monitor.days, today);
   const hoveredSlot = hovered === null ? null : slots[hovered];
-  const partial = slots.filter((s) => dayTone(s.uptime) === 'partial').length;
-  const down = slots.filter((s) => dayTone(s.uptime) === 'down').length;
-  const label = partial + down === 0 ? '최근 90일 일별 업타임, 장애 없음' : `최근 90일 일별 업타임, 일부 실패 ${partial}일, 전체 실패 ${down}일`;
+  const tones = slots.map(dayTone);
+  const partial = tones.filter((t) => t === 'partial').length;
+  const down = tones.filter((t) => t === 'down').length;
+  const maintenance = tones.filter((t) => t === 'maintenance').length;
+  const label = `최근 90일 일별 업타임, ${partial + down === 0 ? '장애 없음' : `일부 실패 ${partial}일, 전체 실패 ${down}일`}${maintenance ? `, 점검 ${maintenance}일` : ''}`;
   return (
     <div className="space-y-intra">
       <div role="img" aria-label={label} className="flex h-5 gap-0.5 @max-xl:h-4 @max-xl:gap-px">
@@ -37,7 +40,7 @@ function UptimeBar({ monitor, today }: { monitor: PublicMonitor; today: string }
             key={slot.date}
             onMouseEnter={() => setHovered(index)}
             onMouseLeave={() => setHovered(null)}
-            className={`min-w-0 flex-1 rounded-xs ${CELL[dayTone(slot.uptime)]} ${index < BAR_DAYS - BAR_DAYS_NARROW ? '@max-xl:hidden' : ''}`}
+            className={`min-w-0 flex-1 rounded-xs ${CELL[tones[index]]} ${index < BAR_DAYS - BAR_DAYS_NARROW ? '@max-xl:hidden' : ''}`}
           />
         ))}
       </div>
@@ -45,7 +48,7 @@ function UptimeBar({ monitor, today }: { monitor: PublicMonitor; today: string }
         <span className="@max-xl:hidden">{BAR_DAYS}일 전</span>
         <span className="hidden @max-xl:inline">{BAR_DAYS_NARROW}일 전</span>
         {/* 칸에 마우스를 올리면 그날의 값을 가운데에 보인다(앱의 90일 띠와 같다). */}
-        {hoveredSlot && <span className="tabular-nums text-text">{hoveredSlot.date} {hoveredSlot.uptime === null ? '기록 없음' : `${hoveredSlot.uptime.toFixed(2)}%`}</span>}
+        {hoveredSlot && <span className="tabular-nums text-text">{hoveredSlot.date} {hoveredSlot.uptime === null ? (hoveredSlot.maintenance ? '점검' : '기록 없음') : `${hoveredSlot.uptime.toFixed(2)}%${hoveredSlot.maintenance ? ', 점검' : ''}`}</span>}
         <span>오늘</span>
       </div>
     </div>
@@ -118,6 +121,20 @@ function itemKeys(items: PublicStatusItem[]) {
   });
 }
 
+/** 예정된 점검 한 줄(목업 A안): 왼쪽 시각, 오른쪽 이름(진행 중이면 흐린 "진행 중")과 영향받는 표시 이름. */
+function MaintenanceRow({ window, timeZone, now }: { window: PublicMaintenance; timeZone: string; now: Date }) {
+  return (
+    <li className="flex gap-lead border-t border-border py-3 last:border-b @max-xl:flex-col @max-xl:gap-intra">
+      <span className="min-w-38 tabular-nums text-text">{formatWindow(window.startsAt, window.endsAt, timeZone, now)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="type-label text-text">{window.name}</span>
+        {window.ongoing && <span className="text-text-faint"> 진행 중</span>}
+        <span className="mt-intra block wrap-anywhere text-text-muted">{window.monitors.join(', ')}</span>
+      </span>
+    </li>
+  );
+}
+
 function PageSection({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-lead">
@@ -176,6 +193,12 @@ export function StatusPageView({ page, now, logoUrl, preview = false }: { page: 
                 ? <li key={key} className="mt-item mb-2 type-label-sm text-text-muted first:mt-0">{item.section}</li>
                 : item.monitor && <MonitorRow key={key} monitor={item.monitor} today={today} showUptime={page.showUptime} showResponseTime={page.showResponseTime} />)}
             </ul>
+          </PageSection>
+        )}
+
+        {page.showMaintenance && page.maintenances.length > 0 && (
+          <PageSection title="예정된 점검">
+            <ul>{page.maintenances.map((window) => <MaintenanceRow key={window.name + window.startsAt} window={window} timeZone={page.timezone} now={now} />)}</ul>
           </PageSection>
         )}
 

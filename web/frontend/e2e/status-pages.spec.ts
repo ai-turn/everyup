@@ -63,6 +63,9 @@ test('the public page shows the summary, 90 days on a wide screen and 45 on a ph
   await expect(page.getByRole('heading', { name: '업타임' })).toBeVisible();
   await expect(page.getByText('90일 전').first()).toBeVisible();
   await expect(page.getByText('Powered by')).toBeVisible();
+  // 데모의 주간 점검(상태 페이지 표시)은 다음 회차 한 번만 나온다.
+  await expect(page.getByRole('heading', { name: '예정된 점검' })).toBeVisible();
+  await expect(page.getByText('주간 재시작', { exact: true })).toHaveCount(1);
   await expect(page).toHaveTitle('Acme 커머스 상태');
 
   await page.setViewportSize({ width: 390, height: 844 });

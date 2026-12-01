@@ -1,4 +1,5 @@
 import type { TimelineIncident } from '../services/api/agents';
+import type { MaintenanceWindow } from '../services/api/maintenance';
 import type { UptimeMonitor, UptimeMonitorHistory } from '../services/api/services';
 import type { PublicIncident, PublicMonitorStatus, PublicStatusItem, PublicStatusPage, StatusPage, StatusPageEntry, StatusPageInput, StatusPageSummary } from '../services/api/statusPages';
 import { ApiError } from '../utils/errors';
@@ -9,9 +10,12 @@ type Route = <T>(endpoint: string, method?: string, body?: BodyInit | null) => T
 const pages = new Map<number, StatusPage & { logo?: string }>();
 let nextId = 2;
 
-function seed(monitors: UptimeMonitor[]) {
+// 데모 페이지는 앞의 활성 모니터 셋에, 상태 페이지에 보이는 데모 점검이 걸린 모니터 하나를 더해 "예정된 점검"이 보이게 한다.
+function seed(monitors: UptimeMonitor[], windows: MaintenanceWindow[]) {
   if (pages.size > 0) return;
-  const pick = monitors.filter((m) => m.isActive).slice(0, 3);
+  const active = monitors.filter((m) => m.isActive);
+  const maintained = active.find((m) => windows.some((w) => w.showOnStatusPage && covers(w, m)));
+  const pick = [...new Set([...active.slice(0, 3), ...(maintained ? [maintained] : [])])];
   pages.set(1, {
     id: 1, slug: 'demo', name: 'Acme 커머스', hasLogo: false, theme: 'visitor', timezone: 'Asia/Seoul', published: true,
     showUptime: true, showIncidents: true, showMaintenance: true, showResponseTime: false, updatedAt: new Date().toISOString(),
@@ -39,10 +43,13 @@ function withSlugs(page: StatusPage): StatusPage {
   return { ...rest, hasLogo: Boolean(logo), entries };
 }
 
+const covers = (w: MaintenanceWindow, m: UptimeMonitor) => w.targets.some((t) => (t.kind === 'monitor' ? t.id === m.id : t.id === m.serverId));
+
 const STATUS: Partial<Record<UptimeMonitor['status'], PublicMonitorStatus>> = { healthy: 'up', unhealthy: 'down' };
 
 function publicPayload(page: StatusPage & { logo?: string }, route: Route): PublicStatusPage {
   const monitors = new Map(route<UptimeMonitor[]>('/services?type=http,tcp,icmp,push').map((m) => [m.id, m]));
+  const published = new Map<string, string>();
   const incidents: PublicIncident[] = [];
   let lastCheckAt: string | undefined;
   const items = page.entries.flatMap((entry): PublicStatusItem[] => {
@@ -51,7 +58,8 @@ function publicPayload(page: StatusPage & { logo?: string }, route: Route): Publ
     if (!monitor) return [];
     const history = route<UptimeMonitorHistory>(`/services/${monitor.id}/uptime?days=90`);
     const episodes = route<TimelineIncident[]>(`/services/${monitor.id}/incidents?days=30&limit=50`);
-    const status: PublicMonitorStatus = monitor.isActive ? STATUS[monitor.status] ?? 'pending' : 'paused';
+    const status: PublicMonitorStatus = !monitor.isActive ? 'paused' : monitor.maintenance ? 'maintenance' : STATUS[monitor.status] ?? 'pending';
+    published.set(monitor.id, entry.name);
     for (const episode of episodes) {
       if (!episode.active || status === 'down') incidents.push({ monitor: entry.name, startedAt: episode.startedAt, endedAt: episode.active ? undefined : episode.endedAt });
     }
@@ -59,7 +67,7 @@ function publicPayload(page: StatusPage & { logo?: string }, route: Route): Publ
     return [{
       monitor: {
         name: entry.name, status, uptime: history.days.length ? history.percentage : null,
-        days: history.days.map(({ date, uptime }) => ({ date, uptime })),
+        days: history.days.map(({ date, uptime, maintenance }) => ({ date, uptime, maintenance: Boolean(maintenance) })),
         downSince: status === 'down' ? episodes.find((e) => e.active)?.startedAt : undefined,
         responseTimes: page.showResponseTime && monitor.latencyHistory
           ? monitor.latencyHistory.map((ms, i, all) => ({ time: new Date(Date.now() - (all.length - 1 - i) * 3_600_000).toISOString(), ms }))
@@ -71,6 +79,12 @@ function publicPayload(page: StatusPage & { logo?: string }, route: Route): Publ
     name: page.name, logoUrl: page.logo, theme: page.theme, timezone: page.timezone,
     showUptime: page.showUptime, showIncidents: page.showIncidents, showMaintenance: page.showMaintenance, showResponseTime: page.showResponseTime,
     items, incidents: incidents.filter((i) => page.showIncidents || !i.endedAt).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+    maintenances: page.showMaintenance ? route<MaintenanceWindow[]>('/maintenance-windows')
+      .filter((w) => w.showOnStatusPage && w.state !== 'past' && w.occurrence)
+      .map((w) => ({ name: w.name, startsAt: w.occurrence!.startsAt, endsAt: w.occurrence!.endsAt, ongoing: w.state === 'active',
+        monitors: [...published].filter(([id]) => covers(w, monitors.get(id)!)).map(([, name]) => name) }))
+      .filter((w) => w.monitors.length > 0)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt)) : [],
     lastCheckAt, generatedAt: new Date().toISOString(),
   };
 }
@@ -78,7 +92,7 @@ function publicPayload(page: StatusPage & { logo?: string }, route: Route): Publ
 /** 상태 페이지 경로면 응답을, 아니면 undefined를 돌려준다. */
 export function statusPagesMock(endpoint: string, method: string, body: BodyInit | null | undefined, route: Route): unknown {
   if (!endpoint.startsWith('/status-pages') && !endpoint.startsWith('/public/status/')) return undefined;
-  seed(route<UptimeMonitor[]>('/services?type=http,tcp,icmp,push'));
+  seed(route<UptimeMonitor[]>('/services?type=http,tcp,icmp,push'), route<MaintenanceWindow[]>('/maintenance-windows'));
   const input = typeof body === 'string' ? JSON.parse(body) : {};
 
   const publicMatch = endpoint.match(/^\/public\/status\/([^/?]+)$/);

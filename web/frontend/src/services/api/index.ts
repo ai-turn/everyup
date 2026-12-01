@@ -136,6 +136,7 @@ export type {
 export type { MergeInfrastructure, SameHostDismissal, Server, ServerInput, ServerUpdate } from './servers';
 export type {
   PublicIncident,
+  PublicMaintenance,
   PublicMonitor,
   PublicMonitorStatus,
   PublicStatusItem,

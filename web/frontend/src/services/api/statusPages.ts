@@ -37,14 +37,15 @@ export interface StatusPageSummary {
   monitorCount: number;
 }
 
-export type PublicMonitorStatus = 'up' | 'down' | 'pending' | 'paused';
+export type PublicMonitorStatus = 'up' | 'down' | 'maintenance' | 'pending' | 'paused';
 
 export interface PublicMonitor {
   name: string;
   status: PublicMonitorStatus;
   /** 90일 업타임(일별 업타임의 평균, 앱과 같은 값). 기록이 없으면 null. */
   uptime: number | null;
-  days: { date: string; uptime: number }[];
+  /** 90일 띠의 날. uptime은 점검 중 체크를 뺀 값이고 그날 체크가 모두 점검 중이면 없다. maintenance는 점검이 걸린 날(빗금). */
+  days: { date: string; uptime?: number; maintenance?: boolean }[];
   downSince?: string;
   responseTimes?: { time: string; ms: number }[];
 }
@@ -52,6 +53,15 @@ export interface PublicMonitor {
 export interface PublicStatusItem {
   section?: string;
   monitor?: PublicMonitor;
+}
+
+/** 공개 페이지의 "예정된 점검". 이름·시각·영향받는 표시 이름뿐이다. */
+export interface PublicMaintenance {
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  ongoing: boolean;
+  monitors: string[];
 }
 
 export interface PublicIncident {
@@ -72,6 +82,8 @@ export interface PublicStatusPage {
   showResponseTime: boolean;
   items: PublicStatusItem[];
   incidents: PublicIncident[];
+  /** 진행 중·예정 점검(표시 옵션이 켜져 있을 때만). */
+  maintenances: PublicMaintenance[];
   lastCheckAt?: string;
   generatedAt: string;
 }

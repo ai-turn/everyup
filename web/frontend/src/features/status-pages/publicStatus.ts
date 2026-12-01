@@ -8,6 +8,8 @@ export const BAR_DAYS_NARROW = 45;
 const STATUS: Record<PublicMonitorStatus, { tone: StatusTone; word: string }> = {
   up: { tone: 'healthy', word: '정상' },
   down: { tone: 'error', word: '장애' },
+  // 점검 중은 장애가 아니라 대기다(점검 시간 §2.4).
+  maintenance: { tone: 'idle', word: '점검 중' },
   pending: { tone: 'idle', word: '대기' },
   paused: { tone: 'idle', word: '대기' },
 };
@@ -22,25 +24,31 @@ export function dateIn(timeZone: string, at: Date): string {
   return at.toLocaleDateString('sv-SE', { timeZone });
 }
 
-/** 띠의 칸: 오래된 날부터 오늘까지 `count`칸. 기록 없는 날은 uptime null. */
-export function daySlots(days: PublicMonitor['days'], today: string, count = BAR_DAYS): { date: string; uptime: number | null }[] {
-  const byDate = new Map(days.map((day) => [day.date, day.uptime]));
+export interface DaySlot { date: string; uptime: number | null; maintenance: boolean }
+
+/** 띠의 칸: 오래된 날부터 오늘까지 `count`칸. 기록 없는 날(또는 체크가 모두 점검 중인 날)은 uptime null. */
+export function daySlots(days: PublicMonitor['days'], today: string, count = BAR_DAYS): DaySlot[] {
+  const byDate = new Map(days.map((day) => [day.date, day]));
   // Walk calendar dates at UTC noon so DST never skips or repeats a date.
   const end = new Date(`${today}T12:00:00Z`);
   return Array.from({ length: count }, (_, index) => {
     const at = new Date(end);
     at.setUTCDate(end.getUTCDate() - (count - 1 - index));
     const date = at.toISOString().slice(0, 10);
-    return { date, uptime: byDate.get(date) ?? null };
+    const day = byDate.get(date);
+    return { date, uptime: day?.uptime ?? null, maintenance: Boolean(day?.maintenance) };
   });
 }
 
-/** 앱의 90일 띠와 같은 기준(UptimeOverview): 99.5% 이상 초록, 50% 이상 노랑, 그 밑 빨강. */
-export function dayTone(uptime: number | null): 'none' | 'ok' | 'partial' | 'down' {
-  if (uptime === null) return 'none';
-  if (uptime >= 99.5) return 'ok';
-  if (uptime >= 50) return 'partial';
-  return 'down';
+/**
+ * 앱의 90일 띠와 같은 기준(UptimeOverview dayClass): 99.5% 이상 초록, 50% 이상 노랑, 그 밑 빨강.
+ * 점검이 걸린 날은 점검 밖에서 실패하지 않았으면 빗금이다(실패가 점검보다 먼저).
+ */
+export function dayTone({ uptime, maintenance }: Pick<DaySlot, 'uptime' | 'maintenance'>): 'none' | 'ok' | 'partial' | 'down' | 'maintenance' {
+  if (uptime !== null && uptime < 50) return 'down';
+  if (uptime !== null && uptime < 99.5) return 'partial';
+  if (maintenance) return 'maintenance';
+  return uptime === null ? 'none' : 'ok';
 }
 
 /** 23분, 1시간 5분, 2일 3시간. 1분 미만은 1분이다. */
@@ -82,7 +90,14 @@ export interface PageSummary {
   band: 'ok' | 'incident' | 'idle';
 }
 
-/** 요약 띠 한 줄(목업 A안). 장애가 하나라도 있으면 장애, 정상 모니터가 하나라도 있으면 정상, 그 밖은 대기다. */
+/** 점검 시각: 오늘이면 "오늘 02:00 ~ 04:00", 아니면 "12월 7일 03:00 ~ 03:30". 날을 넘기면 끝에도 날짜를 붙인다. */
+export function formatWindow(startsAt: string, endsAt: string, timeZone: string, now: Date): string {
+  const sameDay = dateIn(timeZone, new Date(startsAt)) === dateIn(timeZone, new Date(endsAt));
+  const end = sameDay ? formatClock(endsAt, timeZone) : `${formatDay(endsAt, timeZone, now)} ${formatClock(endsAt, timeZone)}`;
+  return `${formatDay(startsAt, timeZone, now)} ${formatClock(startsAt, timeZone)} ~ ${end}`;
+}
+
+/** 요약 띠 한 줄(목업 A안). 장애가 하나라도 있으면 장애, 그다음 점검 중, 정상 모니터가 하나라도 있으면 정상, 그 밖은 대기다. */
 export function pageSummary(page: PublicStatusPage, now: Date): PageSummary {
   const monitors = monitorsOf(page);
   const down = monitors.filter((m) => m.status === 'down');
@@ -91,6 +106,12 @@ export function pageSummary(page: PublicStatusPage, now: Date): PageSummary {
     const since = first.downSince ? `, ${formatDuration(now.getTime() - new Date(first.downSince).getTime())}째` : '';
     const names = down.length === 1 ? `${first.name} 응답 없음${since}` : `${down.map((m) => m.name).join(', ')} 응답 없음`;
     return { tone: 'error', title: down.length === monitors.length ? '모든 시스템 장애' : '일부 시스템 장애', sub: names, band: 'incident' };
+  }
+  if (monitors.some((m) => m.status === 'maintenance')) {
+    const names = monitors.filter((m) => m.status === 'maintenance').map((m) => m.name).join(', ');
+    const window = page.maintenances.find((w) => w.ongoing);
+    const when = window ? ` · ${formatClock(window.startsAt, page.timezone)} ~ ${formatClock(window.endsAt, page.timezone)} ${window.name}` : '';
+    return { tone: 'idle', title: '점검 중', sub: `${names}${when}`, band: 'idle' };
   }
   if (monitors.length === 0) return { tone: 'idle', title: '공개한 모니터가 없습니다', sub: '관리자가 모니터를 고르면 여기에 보입니다.', band: 'idle' };
   const checked = page.lastCheckAt ? `, 마지막 확인 ${formatAgo(now.getTime() - new Date(page.lastCheckAt).getTime())}` : '';

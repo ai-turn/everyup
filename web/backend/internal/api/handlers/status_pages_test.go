@@ -75,13 +75,15 @@ func TestStatusPageCreateAndValidate(t *testing.T) {
 	}
 
 	for name, mutate := range map[string]func(p *statusPageBody){
-		"bad slug":       func(p *statusPageBody) { p.Slug = "Acme!" },
-		"taken slug":     func(p *statusPageBody) { p.Slug = "status-2" },
-		"bad theme":      func(p *statusPageBody) { p.Theme = "neon" },
-		"bad zone":       func(p *statusPageBody) { p.Timezone = "Mars/Base" },
-		"log service":    func(p *statusPageBody) { p.Entries = []models.StatusPageEntry{{ServiceID: "applog", Name: "Logs"}} },
-		"unknown":        func(p *statusPageBody) { p.Entries = []models.StatusPageEntry{{ServiceID: "nope", Name: "X"}} },
-		"duplicate":      func(p *statusPageBody) { p.Entries = []models.StatusPageEntry{{ServiceID: "web", Name: "A"}, {ServiceID: "web", Name: "B"}} },
+		"bad slug":    func(p *statusPageBody) { p.Slug = "Acme!" },
+		"taken slug":  func(p *statusPageBody) { p.Slug = "status-2" },
+		"bad theme":   func(p *statusPageBody) { p.Theme = "neon" },
+		"bad zone":    func(p *statusPageBody) { p.Timezone = "Mars/Base" },
+		"log service": func(p *statusPageBody) { p.Entries = []models.StatusPageEntry{{ServiceID: "applog", Name: "Logs"}} },
+		"unknown":     func(p *statusPageBody) { p.Entries = []models.StatusPageEntry{{ServiceID: "nope", Name: "X"}} },
+		"duplicate": func(p *statusPageBody) {
+			p.Entries = []models.StatusPageEntry{{ServiceID: "web", Name: "A"}, {ServiceID: "web", Name: "B"}}
+		},
 		"blank row name": func(p *statusPageBody) { p.Entries = []models.StatusPageEntry{{Name: "  "}} },
 	} {
 		page := first
@@ -311,5 +313,114 @@ func TestStatusPagesRequireLogin(t *testing.T) {
 		if resp, _ := ts.doRequest(t, "GET", path, nil); resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("%s: want 401, got %d", path, resp.StatusCode)
 		}
+	}
+}
+
+// A monitor under maintenance reads 점검 중 (not 장애) on the page and its badge, the window's checks
+// stay out of its uptime, its day is striped, and the window is listed with display names only.
+func TestStatusPageMaintenance(t *testing.T) {
+	ts := setupTestServer(t)
+	token := ts.setupAdmin(t, "admin", "status-page-maint-1")
+	auth := authHeader(token)
+	now := time.Now()
+	seedMonitors(t, "pay", "site")
+	resp, created := ts.doRequest(t, "POST", "/api/v1/maintenance-windows", map[string]any{
+		"name": "DB 엔진 업그레이드", "monitorIds": []string{"pay"}, "repeat": "once",
+		"startsAt": now.Add(-10 * time.Minute), "endsAt": now.Add(time.Hour), "timezone": "Asia/Seoul",
+		"suppressAlerts": true, "showOnStatusPage": true,
+	}, auth...)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create window: %d %+v", resp.StatusCode, created.Error)
+	}
+	var window struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(created.Data, &window)
+	// A weekly window is listed once, at its next run, not once per week of the horizon.
+	if resp, _ := ts.doRequest(t, "POST", "/api/v1/maintenance-windows", map[string]any{
+		"name": "주간 재시작", "monitorIds": []string{"site"}, "repeat": "weekly", "weekdays": []int{0, 1, 2, 3, 4, 5, 6},
+		"startTime": "03:00", "endTime": "03:30", "timezone": "Asia/Seoul", "showOnStatusPage": true,
+	}, auth...); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create weekly window: %d", resp.StatusCode)
+	}
+	if resp, _ := ts.doRequest(t, "POST", "/api/v1/maintenance-windows", map[string]any{
+		"name": "숨긴 점검", "monitorIds": []string{"pay"}, "repeat": "once",
+		"startsAt": now.Add(24 * time.Hour), "endsAt": now.Add(25 * time.Hour), "timezone": "Asia/Seoul",
+	}, auth...); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create hidden window: %d", resp.StatusCode)
+	}
+	metrics := database.NewMetricRepository()
+	for _, m := range []models.Metric{
+		{ServiceID: "pay", Status: models.CheckStatusSuccess, CheckedAt: now.Add(-20 * time.Minute)},
+		{ServiceID: "pay", Status: models.CheckStatusFailure, CheckedAt: now.Add(-time.Minute), MaintenanceID: window.ID},
+		{ServiceID: "pay", Status: models.CheckStatusFailure, CheckedAt: now.AddDate(0, 0, -2), MaintenanceID: window.ID},
+		{ServiceID: "site", Status: models.CheckStatusSuccess, CheckedAt: now},
+	} {
+		if err := metrics.Create(&m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page := createStatusPage(t, ts, token)
+	page.Slug, page.Published, page.ShowMaintenance = "acme", true, true
+	page.Entries = []models.StatusPageEntry{{ServiceID: "pay", Name: "결제 API"}, {ServiceID: "site", Name: "웹사이트"}}
+	if code, body := saveStatusPage(t, ts, token, page); code != http.StatusOK {
+		t.Fatalf("save: %d %+v", code, body.Error)
+	}
+
+	_, body := ts.doRequest(t, "GET", "/api/v1/public/status/acme", nil)
+	var payload struct {
+		Items []struct {
+			Monitor struct {
+				Status string   `json:"status"`
+				Uptime *float64 `json:"uptime"`
+				Days   []struct {
+					Date        string   `json:"date"`
+					Uptime      *float64 `json:"uptime"`
+					Maintenance bool     `json:"maintenance"`
+				} `json:"days"`
+			} `json:"monitor"`
+		} `json:"items"`
+		Maintenances []models.PublicMaintenance `json:"maintenances"`
+	}
+	if err := json.Unmarshal(body.Data, &payload); err != nil {
+		t.Fatal(err)
+	}
+	pay := payload.Items[0].Monitor
+	if pay.Status != "maintenance" || pay.Uptime == nil || *pay.Uptime != 100 {
+		t.Fatalf("monitor under maintenance: %s", body.Data)
+	}
+	// Days are cut in the page's zone (createStatusPage sets Asia/Seoul), not the test host's.
+	seoul, _ := time.LoadLocation("Asia/Seoul")
+	var today, twoDaysAgo bool
+	for _, d := range pay.Days {
+		if d.Date == now.In(seoul).Format("2006-01-02") {
+			today = d.Maintenance && d.Uptime != nil && *d.Uptime == 100
+		}
+		if d.Date == now.AddDate(0, 0, -2).In(seoul).Format("2006-01-02") {
+			twoDaysAgo = d.Maintenance && d.Uptime == nil
+		}
+	}
+	if !today || !twoDaysAgo {
+		t.Fatalf("maintenance days: %s", body.Data)
+	}
+	if len(payload.Maintenances) != 2 || payload.Maintenances[1].Name != "주간 재시작" || payload.Maintenances[1].Monitors[0] != "웹사이트" ||
+		payload.Maintenances[0].Name != "DB 엔진 업그레이드" || !payload.Maintenances[0].Ongoing ||
+		len(payload.Maintenances[0].Monitors) != 1 || payload.Maintenances[0].Monitors[0] != "결제 API" {
+		t.Fatalf("maintenances: %s", body.Data)
+	}
+	if strings.Contains(string(body.Data), window.ID) || strings.Contains(string(body.Data), `"pay"`) {
+		t.Fatalf("public payload leaks maintenance or monitor IDs: %s", body.Data)
+	}
+	if _, svg := rawGet(t, ts, "/status/acme/badge/"+url.PathEscape("결제-api")+"/status.svg"); !strings.Contains(svg, ">점검 중<") {
+		t.Fatalf("badge under maintenance: %s", svg)
+	}
+
+	// With the option off the page lists no maintenance.
+	page.ShowMaintenance = false
+	saveStatusPage(t, ts, token, page)
+	_, body = ts.doRequest(t, "GET", "/api/v1/public/status/acme", nil)
+	_ = json.Unmarshal(body.Data, &payload)
+	if len(payload.Maintenances) != 0 {
+		t.Fatalf("maintenance listed with the option off: %s", body.Data)
 	}
 }

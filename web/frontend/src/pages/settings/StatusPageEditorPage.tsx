@@ -144,6 +144,7 @@ function DisplayBlock({ settings, change }: { settings: Settings; change: Change
     <Block title="표시">
       <Check checked={settings.showUptime} onChange={(v) => change('showUptime', v)} title="업타임 % 표시" />
       <Check checked={settings.showIncidents} onChange={(v) => change('showIncidents', v)} title="최근 장애 이력 (30일)" />
+      <Check checked={settings.showMaintenance} onChange={(v) => change('showMaintenance', v)} title="예정된 점검" description="상태 페이지에 표시하기로 한 점검 가운데 공개 모니터에 걸린 것을 30일 앞까지 보입니다." />
       <Check checked={settings.showResponseTime} onChange={(v) => change('showResponseTime', v)} title="응답 시간 그래프" description="모니터마다 24시간 응답 시간을 띠 아래에 그립니다." />
       <div className="max-w-65">
         <Field label="시간대" htmlFor="sp-tz">

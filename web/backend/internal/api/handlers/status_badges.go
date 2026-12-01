@@ -130,9 +130,15 @@ func (h *StatusPageHandler) Badge(c *fiber.Ctx) error {
 			label = word("상태", "status")
 		}
 		value, fill, glyph := word("대기", "pending"), badgeWait, "dashed"
+		windows, err := h.maintenance.List()
+		if err != nil {
+			return internalError(c, ErrCodeDatabase, err)
+		}
 		switch {
 		case !svc.IsActive:
 			value = word("대기", "paused")
+		case models.ActiveMaintenanceFor(windows, svc.ID, svc.ServerID, time.Now()) != nil:
+			value = word("점검 중", "maintenance")
 		default:
 			checks, err := h.metrics.GetByServiceID(svc.ID, 1)
 			if err != nil {
