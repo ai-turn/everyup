@@ -85,6 +85,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+// 미리보기 서버는 /status/*를 되쓰지만 GitHub Pages는 정적이다. 빌드에 들어간 정적 사본을 직접 요청해, 되쓰기 없이도
+// /status/demo가 상태 번들로 열리는지 본다(사본이 없으면 미리보기는 앱의 index.html을 돌려준다).
+test('the demo build ships /status/demo as a static page for GitHub Pages', async ({ request }) => {
+  const res = await request.get('./status/demo/index.html');
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toMatch(/\/everyup\/demo\/assets\/status-[^"]+\.js/);
+});
+
 test('an unknown or unpublished page says it cannot be found', async ({ page }) => {
   await page.goto('./status/nope');
   await expect(page.getByRole('heading', { name: '상태 페이지를 찾을 수 없습니다' })).toBeVisible();

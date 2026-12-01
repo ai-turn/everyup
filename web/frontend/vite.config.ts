@@ -17,6 +17,21 @@ function statusPageRoute(base: string): Plugin {
   }
 }
 
+// GitHub Pages 데모는 정적 호스팅이라 위의 되쓰기가 없다. 데모에 심어 둔 페이지(src/mocks/statusPages.ts의 slug 'demo')만
+// status/demo/index.html로 복사해 두면 /status/demo가 디렉터리 주소로 열린다(Pages가 끝 슬래시로 보낸다).
+// ponytail: 심은 slug 하나만 복사한다. 데모에서 새로 만든 페이지는 새 탭에서 어차피 사라지므로 열 필요가 없다.
+function demoStatusPageCopy(): Plugin {
+  return {
+    name: 'demo-status-page-copy',
+    enforce: 'post',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const page = bundle['status.html'];
+      if (page?.type === 'asset') this.emitFile({ type: 'asset', fileName: 'status/demo/index.html', source: page.source });
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // 현재 모드(development)에 맞는 .env 파일을 로드
@@ -31,6 +46,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       statusPageRoute(base),
+      mode === 'demo' && demoStatusPageCopy(),
     ],
     build: {
       rollupOptions: {
