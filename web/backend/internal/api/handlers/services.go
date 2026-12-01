@@ -68,6 +68,11 @@ func (h *ServiceHandler) GetAll(c *fiber.Ctx) error {
 		}
 	}
 
+	windows, err := database.NewMaintenanceRepository().List()
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	now := time.Now()
 	// Enrich services with their latest check status and uptime/latency.
 	for i := range services {
 		service := &services[i]
@@ -80,6 +85,9 @@ func (h *ServiceHandler) GetAll(c *fiber.Ctx) error {
 			service.RecentChecks = &checks
 		}
 		h.enrichService(service, sparklines[service.ID], checks)
+		if service.IsActive && service.Type.IsUptimeMonitor() {
+			service.Maintenance = models.ActiveMaintenanceFor(windows, service.ID, service.ServerID, now)
+		}
 		if service.IsActive && service.Status == models.StatusUnhealthy {
 			if incident, exists := activeIncidents[service.ID]; exists {
 				episode := uptimeEpisode(database.UptimeIncident{
@@ -122,6 +130,11 @@ func (h *ServiceHandler) GetByID(c *fiber.Ctx) error {
 	}
 
 	h.enrichService(service, nil, nil)
+	if service.IsActive && service.Type.IsUptimeMonitor() {
+		if service.Maintenance, err = database.NewMaintenanceRepository().ActiveFor(service.ID, service.ServerID, time.Now()); err != nil {
+			return internalError(c, "DATABASE_ERROR", err)
+		}
+	}
 
 	// Clear hash from response — frontend uses apiKeyMasked instead
 	service.ApiKey = ""

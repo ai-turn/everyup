@@ -123,9 +123,9 @@ function RecentErrorLogs({ serverId }: { serverId: string }) {
   );
 }
 
-const DAY_CLASS: Record<UptimeMonitorDay['status'] | 'none', string> = { up: 'bg-uptime-ok', partial: 'bg-attn', down: 'bg-uptime-fail', none: 'bg-uptime-no-data' };
+const DAY_CLASS: Record<UptimeMonitorDay['status'] | 'none', string> = { up: 'bg-uptime-ok', maintenance: 'bg-maintenance', partial: 'bg-attn', down: 'bg-uptime-fail', none: 'bg-uptime-no-data' };
 
-/** 90일 업타임: 서버의 모니터들의 일별 상태를 합친다(하루에 하나라도 전체 실패면 장애, 일부 실패면 확인 필요). */
+/** 90일 업타임: 서버의 모니터들의 일별 상태를 합친다(하루에 하나라도 전체 실패면 장애, 일부 실패면 확인 필요, 그 밖에 점검이 있었으면 점검). */
 function Uptime90({ monitorIds }: { monitorIds: string[] }) {
   const [days, setDays] = useState<Map<string, UptimeMonitorDay['status']> | null | undefined>(undefined);
   const [pct, setPct] = useState<number | undefined>();
@@ -135,11 +135,13 @@ function Uptime90({ monitorIds }: { monitorIds: string[] }) {
     const ids = key.split(',');
     Promise.all(ids.map((id) => api.getUptimeMonitorHistory(id, 90))).then((histories) => {
       if (!alive) return;
-      const rank = { up: 0, partial: 1, down: 2 } as const;
+      const rank = { up: 0, maintenance: 1, partial: 2, down: 3 } as const;
       const merged = new Map<string, UptimeMonitorDay['status']>();
       for (const history of histories) for (const day of history?.days ?? []) {
         const prev = merged.get(day.date);
-        if (!prev || rank[day.status] > rank[prev]) merged.set(day.date, day.status);
+        // 점검이 걸린 날은 남은 체크가 모두 성공이어도 점검이다(모니터 90일 띠와 같다).
+        const status = day.status === 'up' && day.maintenance ? 'maintenance' : day.status;
+        if (!prev || rank[status] > rank[prev]) merged.set(day.date, status);
       }
       setDays(merged);
       const values = histories.map((history) => history?.percentage).filter((value): value is number => value !== undefined);
@@ -155,6 +157,7 @@ function Uptime90({ monitorIds }: { monitorIds: string[] }) {
   const statuses = dates.map((date) => days?.get(date) ?? 'none');
   const down = statuses.filter((s) => s === 'down').length;
   const partial = statuses.filter((s) => s === 'partial').length;
+  const maintenance = statuses.filter((s) => s === 'maintenance').length;
   return (
     <Section label="업타임 90일" title="업타임" meta="90일"
       actions={pct !== undefined && <span className="type-label tabular-nums text-text">{pct.toFixed(2)}%</span>}>
@@ -168,6 +171,7 @@ function Uptime90({ monitorIds }: { monitorIds: string[] }) {
             <p className="mt-label flex flex-wrap gap-x-4 type-caption text-text-muted">
               <span className="inline-flex items-center gap-1.5"><StatusShape tone="error" size={8} />장애 {down}일</span>
               <span className="inline-flex items-center gap-1.5"><StatusShape tone="warn" size={8} />일부 실패 {partial}일</span>
+              {maintenance > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2 w-2 rounded-xs bg-maintenance" />점검 {maintenance}일</span>}
             </p>
           </div>
         )}

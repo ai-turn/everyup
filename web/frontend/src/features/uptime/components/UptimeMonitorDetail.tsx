@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
-import { api, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
+import { api, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
@@ -21,6 +22,8 @@ import { UptimeOverview } from './UptimeOverview';
 import { uptimeKpis } from '../uptimeKpis';
 import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
 import { PushSignalSection } from './PushSignalSection';
+import { maintenanceDayLines, rangeLabel, runsOnDate } from '../../maintenance/maintenanceText';
+import { maintenanceEditPath } from '../../maintenance/maintenancePaths';
 import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
 
 type ResponseRange = GlobalTimeRange;
@@ -45,15 +48,23 @@ const HISTORY_FILTERS = [{ label: '전체', value: 'all' }, { label: '장애', v
 interface HistoryRow {
   key: string;
   at: string;
-  kind: 'outage' | 'failure';
+  kind: 'outage' | 'failure' | 'maintenance';
   active: boolean;
   durationSec?: number;
   message: string;
+  /** 점검만. 점검 중 실패 수(업타임에 세지 않음). */
+  note?: string;
 }
 
-// 장애(연속 실패가 기준을 넘은 구간)와 장애로 이어지지 않은 실패 체크를 한 목록에 시간순으로.
-function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetric[]): HistoryRow[] {
+// 장애(연속 실패가 기준을 넘은 구간), 장애로 이어지지 않은 실패 체크, 점검을 한 목록에 시간순으로.
+// 점검이 같은 표에 있어 "그때 왜 응답이 없었나"를 한 표에서 답한다(목업 §2.4).
+function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetric[], maintenance: MonitorMaintenance[] = []): HistoryRow[] {
   return [
+    ...maintenance.map((run): HistoryRow => ({
+      key: `maintenance-${run.windowId}-${run.startsAt}`, at: run.startsAt, kind: 'maintenance', active: run.active,
+      durationSec: run.active ? undefined : Math.round((Date.parse(run.endsAt) - Date.parse(run.startsAt)) / 1000), message: run.name,
+      note: run.failures > 0 ? `점검 중 실패 ${run.failures}회, 업타임에 세지 않음` : undefined,
+    })),
     ...incidents.map((incident): HistoryRow => ({
       key: `outage-${incident.startedAt}`, at: incident.startedAt, kind: 'outage', active: incident.active,
       durationSec: incident.durationSec, message: incident.message ?? '',
@@ -66,7 +77,9 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
 }
 
 const ROW_LIGHT = (row: HistoryRow): [StatusTone, string] =>
-  row.kind === 'failure' ? ['warn', '실패'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
+  row.kind === 'maintenance' ? ['idle', row.active ? '점검 중' : '점검']
+    : row.kind === 'failure' ? ['warn', '실패'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
+const durationText = (row: HistoryRow) => row.durationSec !== undefined ? formatDuration(row.durationSec) : row.kind === 'maintenance' && row.active ? '진행 중' : '-';
 
 // 90일 띠 아래, 같은 카드에 붙는다. 띠에서 날짜를 고르면 그날 이력만 남는다.
 function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]; selectedDate: string | null; onClearDate: () => void }) {
@@ -111,10 +124,18 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
                     <td className="px-2 cell"><StatusLight tone={tone} label={label} /></td>
                     <Tooltip content={formatFullDateTime(row.at)} focusable><td className="whitespace-nowrap px-2 cell tabular-nums text-text">
                       {formatIncidentTime(row.at)}
-                      {row.durationSec !== undefined && <p className={`${FOLD_ABOVE['@lg']} type-caption text-text-muted`}>{formatDuration(row.durationSec)}</p>}
+                      {durationText(row) !== '-' && <p className={`${FOLD_ABOVE['@lg']} type-caption text-text-muted`}>{durationText(row)}</p>}
                     </td></Tooltip>
-                    <td className={`${HIDE_BELOW['@lg']} px-2 cell tabular-nums text-text`}>{row.durationSec === undefined ? '-' : formatDuration(row.durationSec)}</td>
-                    <Tooltip content={row.message} focusable><td className="truncate px-2 cell font-mono text-xs text-text-muted">{row.message || '-'}</td></Tooltip>
+                    <td className={`${HIDE_BELOW['@lg']} px-2 cell tabular-nums text-text`}>{durationText(row)}</td>
+                    {row.kind === 'maintenance' ? (
+                      // 점검 이름은 사람이 쓴 문장이라 오류 메시지처럼 고정폭으로 쓰지 않는다.
+                      <Tooltip content={[row.message, row.note].filter(Boolean).join(', ')} focusable><td className="px-2 cell">
+                        <span className="block truncate text-text">{row.message}</span>
+                        {row.note && <span className="block truncate type-caption text-text-muted">{row.note}</span>}
+                      </td></Tooltip>
+                    ) : (
+                      <Tooltip content={row.message} focusable><td className="truncate px-2 cell font-mono text-xs text-text-muted">{row.message || '-'}</td></Tooltip>
+                    )}
                   </tr>
                 );
               })}
@@ -129,6 +150,16 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
       )}
     </div>
   );
+}
+
+/** 머리말 상태 줄의 점검: 지금 회차와 이름, 수정 링크, 알림을 끄는 점검이면 `알림 꺼짐`(목업 §2.4). */
+function MaintenanceNote({ maintenance }: { maintenance: ActiveMaintenance }) {
+  return <>
+    <span>{rangeLabel(maintenance.startsAt, maintenance.endsAt)}, {maintenance.name}{' '}
+      <Link to={maintenanceEditPath(maintenance.id)} className="text-text-muted link-underline">수정</Link>
+    </span>
+    {maintenance.suppressAlerts && <span className="text-text-faint">알림 꺼짐</span>}
+  </>;
 }
 
 // 확인 대상은 제목 아래에 따로 보이므로 접힌 속성에는 넣지 않는다.
@@ -181,7 +212,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   /** 머리말의 자동 갱신 스위치. 체크 이력 갱신도 이 값을 따른다. */
   autoRefresh?: boolean;
 }) {
-  const { monitor, metrics, summary, history, incidents, failures, loading, refreshing, errors, notFound, load } = useUptimeMonitorDetail(monitorId);
+  const { monitor, metrics, summary, history, incidents, failures, maintenance, loading, refreshing, errors, notFound, load } = useUptimeMonitorDetail(monitorId);
   // 이 모니터에 걸리는 켜진 인증서 규칙(전체 대상 포함). 남은 날이 그 기준 이하면 주의 색이다.
   const certRules = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'cert_days_left', undefined, true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -275,7 +306,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     );
   }
 
-  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', (errors.incidents || errors.failures) && '장애 이력'].filter(Boolean);
+  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter(Boolean);
   const actionsDisabled = processing || refreshing || Boolean(errors.monitor);
   const push = monitor.type === 'push';
   const pushSection = push && <PushSignalSection monitor={monitor} disabled={actionsDisabled} onChanged={load} />;
@@ -290,6 +321,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         back={back}
         status={<>
           {errors.monitor ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} />}
+          {monitor.isActive && monitor.maintenance && <MaintenanceNote maintenance={monitor.maintenance} />}
           <UptimeLatestCheck monitor={monitor} metrics={metrics} incidents={incidents}
             incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
@@ -339,14 +371,17 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             certWarnDays: certRules.length > 0 ? Math.max(...certRules.map(rule => rule.threshold)) : undefined,
           })}
           historyUptime={history && history.days.length > 0 ? history.percentage : undefined}
-          days={(history?.days ?? []).map((day) => ({ date: day.date, uptime: day.uptime }))}
+          days={(history?.days ?? []).map((day) => {
+            const runs = runsOnDate(maintenance ?? [], day.date);
+            return { date: day.date, uptime: day.uptime, maintenance: runs.length > 0 || day.maintenance ? maintenanceDayLines(runs, day) : undefined };
+          })}
           error={!history ? errors.history : undefined}
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           headingLevel="h2"
         >
           {incidents && failures && (
-            <OutageHistory rows={historyRows(incidents, failures)} selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} />
+            <OutageHistory rows={historyRows(incidents, failures, maintenance ?? [])} selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} />
           )}
         </UptimeOverview>
         {push

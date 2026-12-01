@@ -16,7 +16,7 @@ import { UPTIME_STATE_LIGHT, uptimeState, type UptimeState } from '../uptimeStat
 import { UptimeTargets } from './UptimeTargets';
 import { Activity, Pause, Play, Trash2 } from 'lucide-react';
 
-const STATUS_FILTERS: UptimeState[] = ['down', 'up', 'waiting', 'paused'];
+const STATUS_FILTERS: UptimeState[] = ['down', 'up', 'maintenance', 'waiting', 'paused'];
 const INSPECT = ['inspect'] as const;
 const parseStatus = (value: string | null): UptimeState | null =>
   STATUS_FILTERS.includes(value as UptimeState) ? value as UptimeState : null;
@@ -133,7 +133,8 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged
         {/* 칩을 누르면 그 상태만 본다(다시 누르면 해제). 0건인 장애는 점을 중립색으로 둔다(DESIGN.md §5.4). */}
         {!stale && hasTargets && (
           <FilterChips ariaLabel="상태로 거르기" value={status} onChange={setStatus}
-            options={STATUS_FILTERS.map((key) => {
+            // 점검 중은 그런 모니터가 있을 때만 칩으로 둔다(평소에는 늘 0이다).
+            options={STATUS_FILTERS.filter((key) => key !== 'maintenance' || counts.maintenance > 0 || status === key).map((key) => {
               const [tone, label] = UPTIME_STATE_LIGHT[key];
               return { value: key, label, count: counts[key], tone: key === 'down' && counts.down === 0 ? 'idle' : tone };
             })} />

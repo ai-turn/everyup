@@ -5,6 +5,7 @@ import { SectionCard } from './SectionCard';
 import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
+import { MaintenanceSection } from './MaintenanceSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
 import { SettingRow } from './SettingRow';
@@ -133,6 +134,8 @@ export function SettingsMobileView({
 
       {/* Alert threshold — 선택 즉시 저장 */}
       <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
+
+      <MaintenanceSection />
 
       {/* Body access audit log (admin-only) */}
       <AuditLogSection />

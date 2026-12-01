@@ -10,6 +10,7 @@ const OverviewPage          = lazy(() => import('./pages/overview/OverviewPage')
 const ServerContainerPage = lazy(() => import('./pages/servers/ServerContainerPage').then(m => ({ default: m.ServerContainerPage })));
 const AlertsPage            = lazy(() => import('./pages/alerts/AlertsPage').then(m => ({ default: m.AlertsPage })));
 const SettingsPage          = lazy(() => import('./pages/settings/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const MaintenancePage       = lazy(() => import('./features/maintenance/MaintenancePage').then(m => ({ default: m.MaintenancePage })));
 const NotFoundPage          = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const LoginPage             = lazy(() => import('./pages/auth/LoginPage').then(m => ({ default: m.LoginPage })));
 const ChannelFormPage       = lazy(() => import('./pages/alerts/ChannelFormPage').then(m => ({ default: m.ChannelFormPage })));
@@ -97,6 +98,7 @@ function App() {
                 <Route path="/alerts/channels/new" element={<ChannelFormPage />} />
                 <Route path="/alerts/channels/:id/edit" element={<ChannelFormPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/settings/maintenance" element={<MaintenancePage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

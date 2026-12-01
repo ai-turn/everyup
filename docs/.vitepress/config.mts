@@ -116,6 +116,7 @@ export default defineConfig({
             text: '기능 가이드',
             items: [
               { text: '업타임 모니터', link: '/guide/uptime-monitors' },
+              { text: '점검 시간', link: '/guide/maintenance-windows' },
               { text: '자동 eBPF Observer', link: '/guide/ebpf-observer' },
               { text: '헤더·바디 상세 수집', link: '/guide/otel-instrumentation' },
               { text: '알림', link: '/guide/notifications' },
@@ -182,6 +183,7 @@ export default defineConfig({
             text: 'Feature Guides',
             items: [
               { text: 'Uptime monitors', link: '/en/guide/uptime-monitors' },
+              { text: 'Maintenance windows', link: '/en/guide/maintenance-windows' },
               { text: 'Automatic eBPF Observer', link: '/en/guide/ebpf-observer' },
               { text: 'Header & body capture', link: '/en/guide/otel-instrumentation' },
               { text: 'Notifications', link: '/en/guide/notifications' },

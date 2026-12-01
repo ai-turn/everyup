@@ -10,6 +10,7 @@ import { mockSystemInfo, mockSystemMetrics } from '../mocks/infra/resources.mock
 import { ApiError } from '../utils/errors';
 import { mockChannels } from '../mocks/alerts/channels.mock';
 import { getDemoScenario, type MockScenario } from '../mocks/demoScenario';
+import { mockActiveMaintenance, mockMaintenanceRoute } from '../mocks/maintenance';
 import { additionalAgents, additionalDockerServices, additionalObservedServices, additionalInfrastructure, additionalMonitors } from '../mocks/demoTargets';
 import { createServiceTelemetry, telemetryTraces, telemetryQuantiles, type DemoTelemetry } from '../mocks/serviceTelemetry';
 
@@ -793,7 +794,7 @@ const mockUptimeFailures: UptimeMonitorMetric[] = [
 
 // 기간 업타임은 날마다의 값을 평균한 것이다. 막대와 숫자가 어긋나지 않게 고정값을 두지 않는다.
 const historyOf = (days: UptimeMonitorHistory['days']): UptimeMonitorHistory =>
-  ({ percentage: days.length ? days.reduce((sum, day) => sum + day.uptime, 0) / days.length : 100, days });
+  ({ percentage: days.length ? days.reduce((sum, day) => sum + (day.uptime ?? 100), 0) / days.length : 100, days });
 
 // 오늘 막대는 오늘 체크(mockUptimeMetrics)에서 나온다.
 const mockStoreToday = summarizeChecks('uptime_mock_store', mockUptimeMetrics);
@@ -807,7 +808,7 @@ const mockUptimeHistory = historyOf(Array.from({ length: 90 }, (_, index) => {
 function monthSummary(today: UptimeMonitorSummary, history: UptimeMonitorHistory): UptimeMonitorSummary {
   const past = history.days.slice(1, 30);
   const totalChecks = today.totalChecks * (1 + past.length);
-  const failedChecks = today.failedChecks + past.reduce((sum, day) => sum + Math.round((100 - day.uptime) / 100 * today.totalChecks), 0);
+  const failedChecks = today.failedChecks + past.reduce((sum, day) => sum + Math.round((100 - (day.uptime ?? 100)) / 100 * today.totalChecks), 0);
   return { ...today, totalChecks, failedChecks, successfulChecks: totalChecks - failedChecks, uptime: (totalChecks - failedChecks) / totalChecks * 100 };
 }
 
@@ -1251,8 +1252,12 @@ function scenarioServices(scenario: MockScenario): AgentServiceFlat[] {
 
 function scenarioMonitors(scenario: MockScenario): UptimeMonitor[] {
   if (scenario === 'empty') return mockUptimeMonitors.filter(monitor => !initialMonitorIds.has(monitor.id)).map(snapshot);
-  return mockUptimeMonitors.map(monitor => snapshot(outageApplies(monitor.id, scenario)
-    ? { ...monitor, status: 'unhealthy', ...monitorStats(monitorChecks(monitor.id, scenario)) } : monitor));
+  return mockUptimeMonitors.map(monitor => {
+    const current = snapshot(outageApplies(monitor.id, scenario)
+      ? { ...monitor, status: 'unhealthy' as const, ...monitorStats(monitorChecks(monitor.id, scenario)) } : monitor);
+    const maintenance = current.isActive ? mockActiveMaintenance(current) : undefined;
+    return maintenance ? { ...current, maintenance } : current;
+  });
 }
 
 // 장애 중인 모니터의 진행 중인 장애를 이력 앞에 붙인다. 경로는 지금 소속된 서버를 따른다.
@@ -1403,6 +1408,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     agent.profile = profile;
     pendingCollectorProfiles.add(agent.id);
     return agent.profile as T;
+  }
+  // 점검 시간(환경 설정 › 점검 시간)과 모니터의 점검 회차.
+  if (endpoint.startsWith('/maintenance-windows') || /^\/services\/[^/]+\/maintenance(?:\?|$)/.test(endpoint)) {
+    return mockMaintenanceRoute(endpoint, method, body, [...scenarioServers(scenario), ...scenarioDockerServers(scenario)], scenarioMonitors(scenario)) as T;
   }
   // 같은 호스트 제안의 `아님`(ADR 0012). 백엔드처럼 모든 사용자에게 같다(데모에서는 이 창 안에서만).
   if (endpoint === '/same-host-dismissals') {

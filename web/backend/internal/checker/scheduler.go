@@ -26,6 +26,8 @@ type Scheduler struct {
 	metricRepo   *database.MetricRepository
 	incidentRepo *database.IncidentRepository
 	logRepo      *database.LogRepository
+	// maintenanceRepo says whether a check falls in a maintenance window (점검 시간).
+	maintenanceRepo *database.MaintenanceRepository
 
 	// When this process started; push monitors wait a full interval from here (see pushDue).
 	startedAt time.Time
@@ -44,17 +46,18 @@ type Scheduler struct {
 // NewScheduler creates a new scheduler
 func NewScheduler() *Scheduler {
 	return &Scheduler{
-		cron:          cron.New(cron.WithSeconds()),
-		entries:       make(map[string]cron.EntryID),
-		httpChecker:   NewHTTPChecker(),
-		tcpChecker:    NewTCPChecker(),
-		icmpChecker:   NewICMPChecker(),
-		serviceRepo:   database.NewServiceRepository(),
-		metricRepo:    database.NewMetricRepository(),
-		incidentRepo:  database.NewIncidentRepository(),
-		logRepo:       database.NewLogRepository(),
-		failureCounts: make(map[string]int),
-		startedAt:     time.Now(),
+		cron:            cron.New(cron.WithSeconds()),
+		entries:         make(map[string]cron.EntryID),
+		httpChecker:     NewHTTPChecker(),
+		tcpChecker:      NewTCPChecker(),
+		icmpChecker:     NewICMPChecker(),
+		serviceRepo:     database.NewServiceRepository(),
+		metricRepo:      database.NewMetricRepository(),
+		incidentRepo:    database.NewIncidentRepository(),
+		logRepo:         database.NewLogRepository(),
+		maintenanceRepo: database.NewMaintenanceRepository(),
+		failureCounts:   make(map[string]int),
+		startedAt:       time.Now(),
 	}
 }
 

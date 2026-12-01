@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// 점검 시간(목업 §2): 환경 설정의 요약 줄 → 하위 페이지 → 추가 → 모니터 상세의 "점검 중"과 장애 이력의 점검 행.
+// 데모(mock)의 점검은 예정된 매주 재시작 하나와 지난 메일 릴레이 점검 하나다(src/mocks/maintenance.ts).
+
+// 앱 안에서 주소를 바꾼다. mock의 변경(추가한 점검)이 남는다.
+async function goWithinApp(page: Page, path: string) {
+  await page.evaluate((to) => {
+    window.history.pushState(null, '', `${window.location.pathname.replace(/\/settings.*$/, '')}${to}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+}
+
+const localInput = (date: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+test('a maintenance window added in settings shows on the monitor as 점검 중', async ({ page }) => {
+  await page.goto('./settings');
+  await page.getByRole('link', { name: /점검 시간 관리/ }).click();
+  await expect(page.getByRole('heading', { name: '점검 시간', level: 1 })).toBeVisible();
+  const tabs = page.getByRole('group', { name: '점검 구분' });
+  await expect(tabs.getByRole('button', { name: '예정 1' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('주간 재시작');
+  await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('매주 일요일 03:00 ~ 03:30');
+
+  await page.getByRole('button', { name: '점검 추가' }).click();
+  const dialog = page.getByRole('dialog', { name: '점검 추가' });
+  // 비운 채 추가하면 이름과 대상을 묻는다.
+  await dialog.getByRole('button', { name: '추가' }).click();
+  await expect(dialog.getByText('이름을 입력하세요.')).toBeVisible();
+  await expect(dialog.getByText('대상을 하나 이상 고르세요.')).toBeVisible();
+
+  await dialog.getByLabel('이름').fill('DB 엔진 업그레이드');
+  await dialog.getByRole('checkbox', { name: /Storefront/ }).check();
+  const now = new Date();
+  await dialog.getByLabel('시작').fill(localInput(new Date(now.getTime() - 20 * 60_000)));
+  await dialog.getByLabel('종료').fill(localInput(new Date(now.getTime() + 100 * 60_000)));
+  await expect(dialog.getByText(/, 2시간/)).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: /점검 중 알림 끄기/ })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: /상태 페이지에 표시/ })).toBeChecked();
+  await dialog.getByRole('button', { name: '추가' }).click();
+  await expect(dialog).toBeHidden();
+
+  await tabs.getByRole('button', { name: '진행 중 1' }).click();
+  const table = page.getByRole('table', { name: '점검 시간' });
+  await expect(table).toContainText('DB 엔진 업그레이드');
+  await expect(table).toContainText(/진행 중, \d\d:\d\d부터 \(남은 시간/);
+  await expect(table).toContainText('Storefront');
+
+  // 모니터 상세: 상태는 대기의 점선 동그라미에 "점검 중", 그 옆에 회차·이름과 알림 꺼짐.
+  await goWithinApp(page, '/servers/server_mock_edge_host_01/monitors/uptime_mock_store');
+  await expect(page.getByRole('heading', { name: 'Storefront', level: 1 })).toBeVisible();
+  await expect(page.getByText('점검 중', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/\d\d:\d\d ~ (\d+월 \d+일 )?\d\d:\d\d, DB 엔진 업그레이드/).first()).toBeVisible();
+  await expect(page.getByText('알림 꺼짐', { exact: true })).toBeVisible();
+  const history = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
+  await expect(history.locator('tbody tr').filter({ hasText: 'DB 엔진 업그레이드' })).toContainText('진행 중');
+
+  // 머리말의 `수정`은 그 점검의 수정 창을 연다.
+  await page.getByRole('link', { name: '수정', exact: true }).first().click();
+  const edit = page.getByRole('dialog', { name: '점검 수정' });
+  await expect(edit.getByLabel('이름')).toHaveValue('DB 엔진 업그레이드');
+  await edit.getByRole('button', { name: '취소' }).click();
+});
+
+test('past windows are read-only and can be made again; weekly windows show the next run', async ({ page }) => {
+  await page.goto('./settings/maintenance');
+  const tabs = page.getByRole('group', { name: '점검 구분' });
+  await tabs.getByRole('button', { name: /지난 30일/ }).click();
+  const row = page.getByRole('row').filter({ hasText: '메일 릴레이 인증서 교체' });
+  await row.getByRole('button', { name: /더보기/ }).click();
+  await expect(page.getByRole('menuitem', { name: '수정' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: '다시 만들기' }).click();
+  const dialog = page.getByRole('dialog', { name: '점검 추가' });
+  await expect(dialog.getByLabel('이름')).toHaveValue('메일 릴레이 인증서 교체');
+  await expect(dialog.getByRole('checkbox', { name: /Mail relay smtp/ })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: /Mail relay 모니터/ })).not.toBeChecked();
+  await expect(dialog.getByText(/, 30분$/)).toBeVisible();
+
+  await dialog.getByRole('group', { name: '반복' }).getByRole('button', { name: '매주' }).click();
+  await dialog.getByRole('group', { name: '요일' }).getByRole('button', { name: '일' }).click();
+  await expect(dialog.getByText(/다음 점검 \d+월 \d+일 03:00/)).toBeVisible();
+  await dialog.getByRole('button', { name: '추가' }).click();
+  await expect(dialog).toBeHidden();
+  await tabs.getByRole('button', { name: /예정/ }).click();
+  await expect(page.getByRole('table', { name: '점검 시간' }).getByRole('row').filter({ hasText: '메일 릴레이 인증서 교체' })).toContainText('매주 일요일 03:00 ~ 04:00');
+});

@@ -158,6 +158,14 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Get("/services/:id/incidents", incidentHandler.GetByService)
 	local.Get("/services/:id/failures", incidentHandler.GetIsolatedFailures)
 
+	// Maintenance windows (환경 설정 › 점검 시간)
+	maintenanceHandler := handlers.NewMaintenanceHandler()
+	local.Get("/maintenance-windows", maintenanceHandler.List)
+	local.Post("/maintenance-windows", maintenanceHandler.Create)
+	local.Put("/maintenance-windows/:id", maintenanceHandler.Update)
+	local.Delete("/maintenance-windows/:id", maintenanceHandler.Delete)
+	local.Get("/services/:id/maintenance", maintenanceHandler.ForMonitor)
+
 	// Host endpoints (read-only — write paths removed in agent-only architecture)
 	hostHandler := handlers.NewHostHandler()
 	local.Get("/hosts/summary", hostHandler.GetSummary)
