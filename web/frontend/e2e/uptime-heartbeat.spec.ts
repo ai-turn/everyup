@@ -58,7 +58,8 @@ test('heartbeat: detail shows the last and next signal and folds the examples on
   state.metrics = [{ id: 9, serviceId: 'push-1', status: 'success', responseTime: 0, errorMessage: 'synced 12 rows', checkedAt: lastPushAt }];
   await page.goto('./servers/server-1/monitors/push-1');
   await expect(page.getByRole('group', { name: '최근 신호' })).toContainText('정상, synced 12 rows');
-  await expect(page.getByText(/^다음 신호 \d{2}:\d{2}$/)).toBeVisible();
+  // 다음 신호(1시간 뒤)가 내일이면 날짜가 앞에 붙는다: 브라우저 시간대로 23시 이후에 돌리면 그렇다.
+  await expect(page.getByText(/^다음 신호 (\d+월 \d+일 )?\d{2}:\d{2}$/)).toBeVisible();
   const section = page.getByRole('region', { name: '신호 주소' });
   await expect(section.getByText('명령 예시')).toBeVisible();
   await expect(section.locator('pre')).toBeHidden();

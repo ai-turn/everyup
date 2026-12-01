@@ -6,11 +6,15 @@ const demoUrl = `http://127.0.0.1:${DEMO_PORT}/everyup/demo/`;
 
 export default defineConfig({
   testDir: './e2e',
+  // Shards and workers split by test, not by file: no-overflow alone (~100 tests) ran ~3.7 min
+  // serially on one worker and would set the floor for the whole run.
+  fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   // ubuntu-latest has 4 vCPUs for public repositories.
   workers: process.env.CI ? 4 : undefined,
-  reporter: 'list',
+  // CI shards write blob reports that the e2e-report job merges into one report.
+  reporter: process.env.CI ? [['list'], ['blob']] : 'list',
   use: {
     baseURL: demoUrl,
     screenshot: 'only-on-failure',
@@ -23,15 +27,11 @@ export default defineConfig({
     url: demoUrl,
     reuseExistingServer: !process.env.CI,
   }, {
-    // Exercise real HTTP failure/recovery without changing the demo fixtures.
-    command: `pnpm exec vite --host 127.0.0.1 --port ${API_PORT} --strictPort`,
+    // Exercise real HTTP failure/recovery without changing the demo fixtures. This is a production
+    // build (.env.e2e-api, built by pretest:e2e), not the vite dev server: the dev server's
+    // lazy-module waterfall and StrictMode double render made these specs several times slower.
+    command: `pnpm exec vite preview --mode e2e-api --outDir dist-e2e-api --host 127.0.0.1 --port ${API_PORT} --strictPort`,
     url: API_URL,
-    env: {
-      VITE_USE_MOCK: 'false',
-      VITE_DEMO_MODE: 'true',
-      VITE_API_BASE_URL: '/api/v1',
-      VITE_BASE_PATH: '/',
-    },
     reuseExistingServer: !process.env.CI,
   }],
 });

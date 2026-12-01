@@ -28,8 +28,13 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # find the pull_request run that already passed e2e on this tree
     outputs:
       images: ${{ steps.changes.outputs.images }}
+      e2e-reuse: ${{ steps.reuse.outputs.reuse }}
+      tree: ${{ steps.reuse.outputs.tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +44,18 @@ jobs:
         run: node .github/scripts/changes.mjs
       - name: Test deployment policies
         run: node --test .github/scripts/policies.test.mjs
+      # A main push skips e2e only when a successful pull_request run of this workflow passed it
+      # on the identical git tree (same code, workflow, and specs); see reuse-e2e.mjs. Anything
+      # else runs e2e: new trees from stale branches, failed lookups, release runs, and manual runs
+      # (Actions > Verify > Run workflow on main forces it). Setting the FORCE_E2E repository
+      # variable to true turns reuse off everywhere. PR runs only report what main would do.
+      # It runs here rather than in the frontend job so the e2e shards start without waiting on it.
+      - name: Decide whether to reuse a pull request's e2e result
+        id: reuse
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE_E2E: ${{ vars.FORCE_E2E }}
+        run: node .github/scripts/reuse-e2e.mjs
 
   backend:
     runs-on: ubuntu-latest
@@ -78,25 +95,11 @@ jobs:
   frontend:
     needs: changes
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-      actions: read # find the pull_request run that already passed e2e on this tree
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      # A main push skips e2e only when a successful pull_request run of this workflow passed it
-      # on the identical git tree (same code, workflow, and specs); see reuse-e2e.mjs. Anything
-      # else runs e2e: new trees from stale branches, failed lookups, release runs, and manual runs
-      # (Actions > Verify > Run workflow on main forces it). Setting the FORCE_E2E repository
-      # variable to true turns reuse off everywhere. PR runs only report what main would do.
-      - name: Decide whether to reuse a pull request's e2e result
-        id: reuse
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          FORCE_E2E: ${{ vars.FORCE_E2E }}
-        run: node .github/scripts/reuse-e2e.mjs
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.27.0
@@ -111,15 +114,42 @@ jobs:
           pnpm --dir web/frontend lint
           pnpm --dir web/frontend typecheck
           pnpm --dir web/frontend build
-      # Pure-logic unit tests (Vitest, node environment). Screens are covered by e2e below.
+      # Pure-logic unit tests (Vitest, node environment). Screens are covered by the e2e job.
       - name: Unit test frontend
         run: pnpm --dir web/frontend test
+      - name: Build the demo whose tree already passed e2e
+        if: needs.changes.outputs.e2e-reuse == 'true'
+        run: pnpm --dir web/frontend build:demo
+
+  # Playwright split across parallel runners (one runner took ~13 min for ~630 tests). Runs beside
+  # the frontend job, not after it; e2e-report merges the shards' results.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e-reuse != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # one failing shard still reports every other shard's results
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.27.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: pnpm --dir web/frontend install --frozen-lockfile
       - name: Read the Playwright version
-        if: steps.reuse.outputs.reuse != 'true'
         id: playwright
         run: echo "version=$(pnpm --dir web/frontend exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - name: Restore Playwright browsers
-        if: steps.reuse.outputs.reuse != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -127,34 +157,81 @@ jobs:
       # The runner image already has Chromium's system libraries; --with-deps only added apt
       # updates that occasionally stalled for minutes.
       - name: Install Playwright Chromium
-        if: steps.reuse.outputs.reuse != 'true'
         run: pnpm --dir web/frontend exec playwright install chromium
-      - name: Build and test demo
-        if: steps.reuse.outputs.reuse != 'true'
-        run: pnpm --dir web/frontend test:e2e
-      - name: Build the demo whose tree already passed e2e
-        if: steps.reuse.outputs.reuse == 'true'
-        run: pnpm --dir web/frontend build:demo
-      # Only PR runs record a pass; main only ever reuses results from pull_request runs.
-      - name: Record the tree that passed e2e
-        if: github.event_name == 'pull_request'
-        run: git rev-parse 'HEAD^{tree}' > e2e-tree.txt
-      - name: Upload the e2e pass record
-        if: github.event_name == 'pull_request'
+      # ponytail: each shard builds its own copy (~10 s). Sharing one build as an artifact would
+      # put a build job in front of every shard for about the same transfer time.
+      - name: Build the demo and the API test app
+        run: |
+          pnpm --dir web/frontend build:demo
+          pnpm --dir web/frontend build:e2e-api
+      - name: Test demo (shard ${{ matrix.shard }}/4)
+        working-directory: web/frontend
+        run: pnpm exec playwright test --shard=${{ matrix.shard }}/4
+      - name: Upload the shard's blob report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-passed-tree-${{ steps.reuse.outputs.tree }}
-          path: e2e-tree.txt
-          retention-days: 30
-          overwrite: true # a re-run attempt records the same tree again
+          name: blob-report-${{ matrix.shard }}
+          path: web/frontend/blob-report/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Preserve Playwright failure evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: web/frontend/test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+  # One report for all shards (the combined list with flaky tests, and an HTML artifact), and the
+  # pass record a later main push reuses. The record is written only when every shard passed.
+  e2e-report:
+    needs: [changes, e2e]
+    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.27.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: pnpm --dir web/frontend install --frozen-lockfile
+      - name: Download the shards' blob reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: web/frontend/all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+      - name: Merge the shards' reports
+        working-directory: web/frontend
+        run: pnpm exec playwright merge-reports --reporter list,html ./all-blob-reports
+      - name: Upload the merged HTML report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: web/frontend/playwright-report/
+          retention-days: 14
+      # Only PR runs record a pass; main only ever reuses results from pull_request runs.
+      - name: Record the tree that passed e2e
+        if: github.event_name == 'pull_request' && needs.e2e.result == 'success'
+        run: git rev-parse 'HEAD^{tree}' > e2e-tree.txt
+      - name: Upload the e2e pass record
+        if: github.event_name == 'pull_request' && needs.e2e.result == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-passed-tree-${{ needs.changes.outputs.tree }}
+          path: e2e-tree.txt
+          retention-days: 30
+          overwrite: true # a re-run attempt records the same tree again
 
   docs:
     runs-on: ubuntu-latest

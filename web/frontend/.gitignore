@@ -15,6 +15,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-e2e-api
 playwright-report
 test-results
 *.local
