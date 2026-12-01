@@ -53,7 +53,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await goWithinApp(page, '/servers/server_mock_edge_host_01/monitors/uptime_mock_store');
   await expect(page.getByRole('heading', { name: 'Storefront', level: 1 })).toBeVisible();
   await expect(page.getByText('점검 중', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/\d\d:\d\d ~ \d\d:\d\d, DB 엔진 업그레이드/).first()).toBeVisible();
+  await expect(page.getByText(/\d\d:\d\d ~ (\d+월 \d+일 )?\d\d:\d\d, DB 엔진 업그레이드/).first()).toBeVisible();
   await expect(page.getByText('알림 꺼짐', { exact: true })).toBeVisible();
   const history = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
   await expect(history.locator('tbody tr').filter({ hasText: 'DB 엔진 업그레이드' })).toContainText('진행 중');

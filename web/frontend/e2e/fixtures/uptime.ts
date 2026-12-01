@@ -105,7 +105,7 @@ export async function uptimeFixture(page: Page) {
     }
     else if (/^\/services\/[^/]+\/metrics$/.test(path)) data = state.metrics;
     else if (/^\/services\/[^/]+\/uptime$/.test(path)) data = state.history;
-    else if (/^\/services\/[^/]+\/(incidents|failures)$/.test(path) || path === '/alert-rules') data = [];
+    else if (/^\/services\/[^/]+\/(incidents|failures|maintenance)$/.test(path) || path === '/alert-rules') data = [];
     else if (/^\/services\/[^/]+$/.test(path)) {
       data = state.monitors.find((item) => path === `/services/${item.id}`);
       if (!data) {

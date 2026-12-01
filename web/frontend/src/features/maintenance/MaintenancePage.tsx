@@ -114,7 +114,7 @@ export function MaintenancePage() {
     { key: 'alerts', label: '알림', className: 'w-16', hideBelow: '@3xl', render: (w) => <span className="text-text-muted">{w.suppressAlerts ? '끔' : '보냄'}</span> },
     { key: 'status', label: '상태 페이지', className: 'w-24', hideBelow: '@3xl', render: (w) => <span className={w.showOnStatusPage ? 'text-text-muted' : 'text-text-faint'}>{w.showOnStatusPage ? '표시' : '숨김'}</span> },
     {
-      key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-14', align: 'right', render: (w) => (
+      key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-20', align: 'right', render: (w) => (
         <OverflowMenu label={`${w.name} 더보기`} items={[
           w.state === 'past'
             ? { label: '다시 만들기', icon: Copy, onSelect: () => setDialog({ initial: draftOf(w, true) }) }
