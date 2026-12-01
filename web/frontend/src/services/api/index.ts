@@ -5,6 +5,7 @@ import { agentsApi } from './agents';
 import { observedServicesApi } from './observedServices';
 import { serversApi } from './servers';
 import { maintenanceApi } from './maintenance';
+import { statusPagesApi } from './statusPages';
 
 /**
  * 중앙 API 클라이언트 싱글톤.
@@ -21,6 +22,7 @@ export const api = {
   ...observedServicesApi,
   ...serversApi,
   ...maintenanceApi,
+  ...statusPagesApi,
 };
 
 // Re-export all types — 기존 import 경로 유지
@@ -132,6 +134,19 @@ export type {
   MonitorMaintenance,
 } from './maintenance';
 export type { MergeInfrastructure, SameHostDismissal, Server, ServerInput, ServerUpdate } from './servers';
+export type {
+  PublicIncident,
+  PublicMaintenance,
+  PublicMonitor,
+  PublicMonitorStatus,
+  PublicStatusItem,
+  PublicStatusPage,
+  StatusPage,
+  StatusPageEntry,
+  StatusPageInput,
+  StatusPageSummary,
+  StatusPageTheme,
+} from './statusPages';
 export type {
   TelemetrySignal,
   ObservedService,

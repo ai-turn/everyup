@@ -6,6 +6,7 @@ import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
 import { MaintenanceSection } from './MaintenanceSection';
+import { StatusPagesSection } from './StatusPagesSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
 import { SettingRow } from './SettingRow';
@@ -136,6 +137,7 @@ export function SettingsMobileView({
       <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
 
       <MaintenanceSection />
+      <StatusPagesSection />
 
       {/* Body access audit log (admin-only) */}
       <AuditLogSection />

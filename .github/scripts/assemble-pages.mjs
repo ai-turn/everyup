@@ -1,4 +1,4 @@
-import { access, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
 const site = resolve(process.argv[2] ?? '_site');
@@ -11,8 +11,11 @@ if (!demo.includes('<head>') || !demo.includes('/everyup/demo/assets/')) {
 }
 // GitHub Pages serves this shell for SPA deep links and redirects missing docs.
 await writeFile(resolve(site, '404.html'), demo.replace('<head>', '<head><script>if(!location.pathname.startsWith("/everyup/demo/"))location.replace("/everyup/")</script>'));
+// The demo's public status page (/everyup/demo/status/demo) is its own small bundle, not the app shell.
+await mkdir(resolve(site, 'demo/status/demo'), { recursive: true });
+await writeFile(resolve(site, 'demo/status/demo/index.html'), await readFile(resolve(site, 'demo/status.html'), 'utf8'));
 // Check the assembled site's assets rather than only the Vite build output.
-for (const path of ['index.html', 'en/index.html', 'demo/index.html', '404.html']) {
+for (const path of ['index.html', 'en/index.html', 'demo/index.html', '404.html', 'demo/status/demo/index.html']) {
   const html = await readFile(resolve(site, path), 'utf8');
   for (const match of html.matchAll(/(?:src|href)="(\/everyup\/[^"?#]+\.(?:js|css))(?:[?#][^"]*)?"/g)) {
     const asset = resolve(site, match[1].slice('/everyup/'.length));

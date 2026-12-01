@@ -48,6 +48,14 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 		api.Post(path, pushLimiter, pushHandler.Receive)
 	}
 
+	// Public status pages: no login. Only display names and computed status leave the server.
+	statusPageHandler := handlers.NewStatusPageHandler()
+	statusLimiter := middleware.PublicStatusRateLimiter()
+	api.Get("/public/status/:slug", statusLimiter, statusPageHandler.Public)
+	api.Get("/public/status/:slug/logo", statusLimiter, statusPageHandler.Logo)
+	app.Get("/status/:slug/badge/:monitor/:kind", statusLimiter, statusPageHandler.Badge)
+	app.Get("/status/:slug", statusLimiter, statusPageHandler.Page)
+
 	// Agent connected-mode sync routes use their own bearer token and stay
 	// outside the JWT browser session group.
 	agentHandler := handlers.NewAgentHandler()
@@ -253,6 +261,15 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Get("/agents/:agentId/services/:key/otel-metrics/query", agentHandler.QueryServiceOtelMetric)
 	local.Get("/agents/:agentId/services/:key/otel-metrics/quantiles", agentHandler.GetServiceOtelMetricQuantiles)
 	local.Get("/agents/:agentId/services/:key/traces", agentHandler.GetServiceTraces)
+
+	// Status page editor
+	local.Get("/status-pages", statusPageHandler.List)
+	local.Post("/status-pages", statusPageHandler.Create)
+	local.Get("/status-pages/:id", statusPageHandler.Get)
+	local.Put("/status-pages/:id", statusPageHandler.Update)
+	local.Delete("/status-pages/:id", statusPageHandler.Delete)
+	local.Get("/status-pages/:id/preview", statusPageHandler.Preview)
+	local.Get("/status-pages/:id/logo", statusPageHandler.EditorLogo)
 
 	// Notification History
 	notificationHistoryHandler := handlers.NewNotificationHistoryHandler()

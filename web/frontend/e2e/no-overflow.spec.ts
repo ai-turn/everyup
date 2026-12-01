@@ -28,6 +28,8 @@ const ROUTES = [
   './settings',
   './settings/maintenance',
   `./servers/server_mock_mail_relay/monitors/uptime_mock_smtp`,
+  './settings/status-pages/1',
+  './status/demo',
 ];
 const VIEWPORTS = [
   { width: 1280, height: 800 },

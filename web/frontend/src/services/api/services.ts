@@ -249,7 +249,7 @@ export interface UptimeMonitorHistory {
 // --- API ---
 
 export const servicesApi = {
-  getUptimeMonitors: (includeChecks = false) => request<UptimeMonitor[]>(`/services?type=http,tcp,push${includeChecks ? '&include=checks' : ''}`),
+  getUptimeMonitors: (includeChecks = false) => request<UptimeMonitor[]>(`/services?type=http,tcp,icmp,push${includeChecks ? '&include=checks' : ''}`),
 
   getUptimeMonitor: (id: string) =>
     request<UptimeMonitor>(`/services/${id}`),

@@ -1,4 +1,5 @@
 import { mockMetricQuery } from '../mocks/metricQuery';
+import { statusPagesMock } from '../mocks/statusPages';
 /**
  * Mock router for demo mode.
  * Maps API endpoint patterns to mock data so ALL api.* calls (including direct
@@ -1355,6 +1356,8 @@ const instrumentationRuns = new Map<string, import('../features/services/instrum
 
 export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit | null): T {
   const scenario = getDemoScenario();
+  const statusPage = statusPagesMock(endpoint, method, body, mockRouter);
+  if (statusPage !== undefined || endpoint.startsWith('/status-pages/')) return statusPage as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
   if (method === 'POST' && instrumentationCreate) {
     const input = JSON.parse(typeof body === 'string' ? body : '{}') as { project: string; keys: string[]; captureBodies: boolean };
@@ -1816,8 +1819,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const signal = new URLSearchParams(endpoint.split('?')[1] ?? '').get('signal');
     return scenarioObservedServices(scenario).filter(service => !signal || service.signals.includes(signal as 'logs' | 'metrics' | 'traces')) as T;
   }
-  if (endpoint === '/services?type=http,tcp,push') return scenarioMonitors(scenario) as T;
-  if (endpoint === '/services?type=http,tcp,push&include=checks') return scenarioMonitors(scenario).map(monitor => {
+  if (endpoint === '/services?type=http,tcp,icmp,push') return scenarioMonitors(scenario) as T;
+  if (endpoint === '/services?type=http,tcp,icmp,push&include=checks') return scenarioMonitors(scenario).map(monitor => {
     const activeIncident = monitor.isActive && monitor.status === 'unhealthy' ? monitorIncidents(monitor).find(incident => incident.active) : undefined;
     return { ...monitor, recentChecks: monitorChecks(monitor.id, scenario).slice(0, 10), activeIncident };
   }) as T;
