@@ -3,6 +3,7 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
@@ -142,40 +143,58 @@ func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) 
 	return &summary, nil
 }
 
-// GetUptimeData returns daily uptime data for calendar view
-func (r *MetricRepository) GetUptimeData(serviceID string, days int) ([]models.UptimeData, error) {
+// GetUptimeData returns daily uptime for the last `days` days, newest first, with days cut in loc.
+//
+// checked_at is stored as Go's time.String() ("2026-12-01 22:00:12.27 +0900 KST"), which SQLite's DATE()
+// cannot parse: it returned NULL and this query used to return no day at all, so every 90-day bar was empty.
+// Grouping by the stored hour text keeps the scan in SQL; Go folds the hours into days. The checker writes
+// time.Now(), so the hour text is read back in the server's zone.
+// ponytail: hour granularity, so a zone with a half-hour offset shifts by 30 minutes at the day edge.
+func (r *MetricRepository) GetUptimeData(serviceID string, days int, loc *time.Location) ([]models.UptimeData, error) {
 	rows, err := DB.Query(`
-		SELECT
-			COALESCE(DATE(checked_at), '') as date,
-			COUNT(*) as total,
-			SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) as success
+		SELECT substr(checked_at, 1, 13), COUNT(*), SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END)
 		FROM metrics
-		WHERE service_id = ? AND checked_at >= DATE('now', ?)
-		GROUP BY DATE(checked_at)
-		HAVING date != ''
-		ORDER BY date DESC
-	`, serviceID, fmt.Sprintf("-%d days", days))
+		WHERE service_id = ? AND checked_at >= ?
+		GROUP BY 1
+	`, serviceID, time.Now().AddDate(0, 0, -days))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var data []models.UptimeData
+	byDay := make(map[string]*models.UptimeData)
 	for rows.Next() {
-		var d models.UptimeData
-		var date sql.NullString
-		if err := rows.Scan(&date, &d.Checks, &d.Success); err != nil {
+		var hour string
+		var checks, success int
+		if err := rows.Scan(&hour, &checks, &success); err != nil {
 			return nil, err
 		}
-		if date.Valid {
-			d.Date = date.String
+		at, err := time.ParseInLocation("2006-01-02 15", hour, time.Local)
+		if err != nil {
+			continue
 		}
+		date := at.In(loc).Format("2006-01-02")
+		d, ok := byDay[date]
+		if !ok {
+			d = &models.UptimeData{Date: date}
+			byDay[date] = d
+		}
+		d.Checks += checks
+		d.Success += success
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	data := make([]models.UptimeData, 0, len(byDay))
+	for _, d := range byDay {
 		d.Failure = d.Checks - d.Success
 		if d.Checks > 0 {
 			d.Uptime = float64(d.Success) / float64(d.Checks) * 100
 		}
-		data = append(data, d)
+		data = append(data, *d)
 	}
+	sort.Slice(data, func(i, j int) bool { return data[i].Date > data[j].Date })
 	return data, nil
 }
 
