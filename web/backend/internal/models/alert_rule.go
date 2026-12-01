@@ -15,6 +15,31 @@ const (
 	AlertRuleTypeRequest AlertRuleType = "request"
 )
 
+// MaxAlertCooldown is the longest cooldown a rule may set: one day, in seconds.
+const MaxAlertCooldown = 86400
+
+// UsesCooldown reports whether the rule's evaluator reads Cooldown. Resource and request rules
+// re-check on a timer and need it to stay quiet; ingest-time rules (uptime, log, metric) dedup per
+// series instead and store 0.
+func (t AlertRuleType) UsesCooldown() bool {
+	return t == AlertRuleTypeResource || t == AlertRuleTypeRequest
+}
+
+// CooldownError explains why cooldown is out of range for the rule type, or returns "".
+// 0 is not "no cooldown": the resource and request evaluators would re-alert on every check.
+func CooldownError(t AlertRuleType, cooldown int) string {
+	if cooldown > MaxAlertCooldown {
+		return "cooldown must be at most 86400 seconds"
+	}
+	if t.UsesCooldown() && cooldown < 1 {
+		return "cooldown must be between 1 and 86400 seconds"
+	}
+	if cooldown < 0 {
+		return "cooldown must not be negative"
+	}
+	return ""
+}
+
 // AlertMetric is the metric being evaluated
 type AlertMetric string
 

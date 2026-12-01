@@ -17,6 +17,7 @@ const (
 	ErrCodeInvalidRequest          = "INVALID_REQUEST"
 	ErrCodeInvalidInput            = "INVALID_INPUT"
 	ErrCodeValidation              = "VALIDATION_ERROR"
+	ErrCodeInvalidCooldown         = "INVALID_COOLDOWN"
 	ErrCodeNotFound                = "NOT_FOUND"
 	ErrCodeForbidden               = "FORBIDDEN"
 	ErrCodeObservedServiceNotFound = "OBSERVED_SERVICE_NOT_FOUND"

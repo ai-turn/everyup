@@ -218,6 +218,12 @@ func (h *AlertRuleHandler) Create(c *fiber.Ctx) error {
 	if err := h.validateDirectTarget(req.ServiceID, req.Metric); err != nil {
 		return directAlertTargetError(c, err)
 	}
+	// An omitted (0) cooldown takes the 300s default in ToAlertRule; anything else must be in range.
+	if req.Cooldown != 0 {
+		if msg := models.CooldownError(req.Type, req.Cooldown); msg != "" {
+			return agentBadRequest(c, ErrCodeInvalidCooldown, msg)
+		}
+	}
 
 	rule := req.ToAlertRule(uuid.New().String())
 
@@ -296,6 +302,12 @@ func (h *AlertRuleHandler) Update(c *fiber.Ctx) error {
 	}
 	if err := h.validateDirectTarget(req.ServiceID, metric); err != nil {
 		return directAlertTargetError(c, err)
+	}
+	// The type never changes on update, so the existing type decides whether 0 is allowed.
+	if req.Cooldown != nil {
+		if msg := models.CooldownError(existing.Type, *req.Cooldown); msg != "" {
+			return agentBadRequest(c, ErrCodeInvalidCooldown, msg)
+		}
 	}
 
 	if err := h.repo.Update(id, &req); err != nil {
