@@ -2,10 +2,13 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -173,12 +176,8 @@ func TestStatusPagePublicPayloadShowsOnlyDisplayData(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("public: %d %+v", resp.StatusCode, body.Error)
 	}
-	raw := string(body.Data)
-	for _, secret := range []string{"internal-api", "internal-web", "hidden-monitor", "example.com", "10.0.0.7", "connection refused", "secret-error-text", "old outage", "503", `"id"`, "serviceId"} {
-		if strings.Contains(raw, secret) {
-			t.Errorf("public payload leaks %q: %s", secret, raw)
-		}
-	}
+	assertNoPublicLeak(t, body.Data, []string{"id", "serviceId", "url", "host", "statusCode", "errorMessage", "message"},
+		[]string{"internal-api", "internal-web", "hidden-monitor", "example.com", "10.0.0.7", "connection refused", "secret-error-text", "old outage", "503"})
 	var payload struct {
 		Name  string `json:"name"`
 		Items []struct {
@@ -200,17 +199,17 @@ func TestStatusPagePublicPayloadShowsOnlyDisplayData(t *testing.T) {
 		t.Fatal(err)
 	}
 	if payload.Name != "Acme" || len(payload.Items) != 3 || payload.Items[0].Section != "API" {
-		t.Fatalf("items: %s", raw)
+		t.Fatalf("items: %s", body.Data)
 	}
 	api, web := payload.Items[1].Monitor, payload.Items[2].Monitor
 	if api.Name != "결제 API" || api.Status != "down" || api.DownSince == nil || len(api.Days) != 2 || api.Uptime == nil || *api.Uptime != 50 {
-		t.Fatalf("down monitor: %s", raw)
+		t.Fatalf("down monitor: %s", body.Data)
 	}
 	if web.Status != "up" || *web.Uptime != 100 {
-		t.Fatalf("up monitor: %s", raw)
+		t.Fatalf("up monitor: %s", body.Data)
 	}
 	if len(payload.Incidents) != 2 || payload.Incidents[0].Monitor != "결제 API" || payload.Incidents[0].EndedAt != nil || payload.Incidents[1].EndedAt == nil {
-		t.Fatalf("incidents newest first, ongoing open: %s", raw)
+		t.Fatalf("incidents newest first, ongoing open: %s", body.Data)
 	}
 
 	// Without the history option only the ongoing outage stays.
@@ -427,9 +426,7 @@ func TestStatusPageMaintenance(t *testing.T) {
 		len(payload.Maintenances[0].Monitors) != 1 || payload.Maintenances[0].Monitors[0] != "결제 API" {
 		t.Fatalf("maintenances: %s", body.Data)
 	}
-	if strings.Contains(string(body.Data), window.ID) || strings.Contains(string(body.Data), `"pay"`) {
-		t.Fatalf("public payload leaks maintenance or monitor IDs: %s", body.Data)
-	}
+	assertNoPublicLeak(t, body.Data, []string{"id", "serviceId", "monitorIds"}, []string{window.ID, "pay"})
 	if _, svg := rawGet(t, ts, "/status/acme/badge/"+url.PathEscape("결제-api")+"/status.svg"); !strings.Contains(svg, ">점검 중<") {
 		t.Fatalf("badge under maintenance: %s", svg)
 	}
@@ -442,4 +439,51 @@ func TestStatusPageMaintenance(t *testing.T) {
 	if len(payload.Maintenances) != 0 {
 		t.Fatalf("maintenance listed with the option off: %s", body.Data)
 	}
+}
+
+// assertNoPublicLeak walks a public JSON payload: no key may be in forbiddenKeys, and no value may contain
+// forbiddenText. Timestamps and dates are skipped, so a digit string like "503" cannot match by chance
+// inside generatedAt's nanoseconds (that made the old whole-body strings.Contains check flaky).
+// Numbers must not equal a forbidden text (a leaked status code 503 is a number).
+func assertNoPublicLeak(t *testing.T, data []byte, forbiddenKeys, forbiddenText []string) {
+	t.Helper()
+	var root any
+	if err := json.Unmarshal(data, &root); err != nil {
+		t.Fatal(err)
+	}
+	var walk func(path string, v any)
+	walk = func(path string, v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, child := range v {
+				if slices.Contains(forbiddenKeys, k) {
+					t.Errorf("public payload has key %s.%s: %s", path, k, data)
+				}
+				walk(path+"."+k, child)
+			}
+		case []any:
+			for i, child := range v {
+				walk(fmt.Sprintf("%s[%d]", path, i), child)
+			}
+		case string:
+			if _, err := time.Parse(time.RFC3339Nano, v); err == nil {
+				return
+			}
+			if _, err := time.Parse(time.DateOnly, v); err == nil {
+				return
+			}
+			for _, text := range forbiddenText {
+				if strings.Contains(v, text) {
+					t.Errorf("public payload leaks %q at %s: %s", text, path, data)
+				}
+			}
+		case float64:
+			for _, text := range forbiddenText {
+				if strconv.FormatFloat(v, 'f', -1, 64) == text {
+					t.Errorf("public payload leaks %q at %s: %s", text, path, data)
+				}
+			}
+		}
+	}
+	walk("$", root)
 }
