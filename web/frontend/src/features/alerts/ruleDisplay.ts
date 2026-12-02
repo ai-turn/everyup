@@ -176,9 +176,9 @@ const METRIC_LABELS: Record<string, string> = {
   cert_days_left: '인증서 남은 기간',
   log_level: '로그 레벨',
   api_status_code: 'API 상태',
-  error_rate: '에러율',
-  latency_p95: 'p95 지연',
-  latency_p99: 'p99 지연',
+  error_rate: '오류율',
+  latency_p95: 'p95 응답 시간',
+  latency_p99: 'p99 응답 시간',
 };
 
 // 연산자별 서술어. 없는 연산자는 기호 표기로 폴백한다.

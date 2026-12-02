@@ -192,7 +192,7 @@ for (const width of [1024, 1280, 1440]) for (const theme of ['light', 'dark']) {
     expect(await table.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     if (width >= 1280) {
       expect((await row.boundingBox())!.height).toBeLessThanOrEqual(76);
-      await expect(table.getByRole('columnheader', { name: '수집 간격', exact: true })).toBeVisible();
+      await expect(table.getByRole('columnheader', { name: '확인 주기', exact: true })).toBeVisible();
       expect((await table.getByRole('columnheader', { name: '대상 · 체크 주소' }).boundingBox())!.width).toBeGreaterThan(140);
     }
     await page.screenshot({ path: testInfo.outputPath('inline-' + theme + '-' + width + '.png') });

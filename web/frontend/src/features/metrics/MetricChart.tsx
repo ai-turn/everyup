@@ -15,7 +15,7 @@ import { TracePanel } from '../traces/components/TracePanel';
 import { buildMetricSeries, MAX_METRIC_SERIES, pointIdentity } from './metricSeries';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
 import { useMetricRead, type MetricSource } from './useMetricRead';
-import { metricFlags, metricIdentity, metricTitle } from './metricPresentation';
+import { metricFlags, metricIdentity, metricKind, metricTitle } from './metricPresentation';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { formatDateTime } from '../../utils/incidentFormat';
 import { ChartGantt, Pin } from 'lucide-react';
@@ -126,7 +126,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
           <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
               {!expanded && <p id={nameId} className="truncate font-mono text-xs text-text-muted"><HintTooltip content={name}><span>{name}</span></HintTooltip></p>}
-              <p className="type-caption text-text-muted">{[meta.metricType, histogram && '수신 평균', mode === 'rate' && '초당 증가량', unit].filter(Boolean).join(', ')}</p>
+              <p className="type-caption text-text-muted">{[histogram ? '평균' : mode === 'rate' ? '초당 증가량' : metricKind(meta.metricType), unit].filter(Boolean).join(', ')}</p>
             </div>
             {summary}
           </div>

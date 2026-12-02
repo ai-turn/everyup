@@ -53,7 +53,7 @@ test('sum rate mode survives reload, shows gaps for resets and explains legacy m
   await page.goto(`${detail}?metric=${counter}`);
   await page.getByRole('button', { name: '초당 증가량', exact: true }).click();
   await expect(page).toHaveURL(/metricMode=rate/);
-  await expect(page.getByText('sum, 초당 증가량, /s', { exact: true })).toBeVisible();
+  await expect(page.getByText('초당 증가량, /s', { exact: true })).toBeVisible();
   await expect(page.getByText(/2개 포인트는 증가량을 계산하지 않았습니다/)).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: '초당 증가량', exact: true })).toHaveAttribute('aria-pressed', 'true');

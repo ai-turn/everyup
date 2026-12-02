@@ -77,7 +77,7 @@ export function UptimeTargets(props: Props) {
             <div className="space-y-intra"><dt>24h 업타임</dt><dd className="tabular-nums text-text">{uptimeText(monitor)}</dd></div>
             <div className="space-y-intra"><dt>평균 응답</dt><dd className="tabular-nums text-text">{latencyText(monitor)}</dd></div>
             <div className="space-y-intra"><dt>체크 방식</dt><dd><CheckMethod monitor={monitor} /></dd></div>
-            <div className="space-y-intra"><dt>수집 간격</dt><dd className="tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
+            <div className="space-y-intra"><dt>확인 주기</dt><dd className="tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
           </dl>
           <div className="space-y-label">
             <p className="type-caption text-text-muted">최근 체크{monitor.recentChecks?.length ? ` ${Math.min(monitor.recentChecks.length, 10)}회` : ''}</p>
@@ -101,7 +101,7 @@ export function UptimeTargets(props: Props) {
         <th scope="col" className="w-24 px-4 py-3 font-medium @3xl:w-28">상태</th>
         <th scope="col" className="px-4 py-3 font-medium">대상 · 체크 주소</th>
         <th scope="col" className="hidden w-20 px-4 py-3 font-medium @3xl:table-cell">방식</th>
-        <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @3xl:table-cell">수집 간격</th>
+        <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @3xl:table-cell">확인 주기</th>
         <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">24h 업타임</th>
         <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @3xl:table-cell">평균 응답</th>
         <th scope="col" className="hidden w-52 px-4 py-3 font-medium @3xl:table-cell @5xl:w-56">최근 체크</th>

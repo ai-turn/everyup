@@ -77,7 +77,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     <div className="flex flex-wrap items-center gap-3">
       <Button variant={errorsOnly ? 'destructive' : 'secondary'} aria-pressed={errorsOnly}
         title="5xx 또는 OpenTelemetry에서 오류로 기록한 요청" onClick={() => update({ errorsOnly: errorsOnly ? null : 'true', page: null })}>
-        <CircleAlert />에러만
+        <CircleAlert />오류만
       </Button>
       <form className="flex min-w-0 flex-1 gap-2 max-sm:basis-full" onSubmit={event => {
         event.preventDefault();

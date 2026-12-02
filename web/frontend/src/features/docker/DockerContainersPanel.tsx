@@ -7,6 +7,7 @@ import { formatClock, formatDuration, formatIncidentTime } from '../../utils/inc
 import { AgentCheckHistoryBar } from '../uptime/components/AgentCheckHistoryBar';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import { containerPath } from './dockerPaths';
+import { metricTitle } from '../metrics/metricPresentation';
 import { Container } from 'lucide-react';
 
 // Formats a representative metric value; OTel bytes ("By") as KB/MB/GB, else a rounded number with its unit appended.
@@ -22,8 +23,14 @@ function formatMetricValue(v: number, unit?: string): string {
   return unit && unit !== '1' ? `${r}${unit}` : String(r);
 }
 
-// Compact label from a dotted metric name, e.g. "jvm.memory.used" → "memory.used".
-const metricLabel = (name: string) => name.split('.').slice(-2).join('.');
+// 아는 지표는 표시 이름(메트릭 탭과 같다), 모르는 지표는 점 이름의 끝 두 마디("jvm.memory.used" → "memory.used"). 원래 이름은 툴팁에 있다.
+const metricLabel = (name: string) => {
+  const title = metricTitle({ metricName: name });
+  return title !== name ? title : name.split('.').slice(-2).join('.');
+};
+
+// 상태 코드는 HTTP 체크에만 있다. TCP 체크는 0을 보내므로 값이 없는 것으로 쓴다.
+const statusCode = (service: AgentServiceFlat) => service.lastStatus || '-';
 
 /** 컨테이너 하나의 카드. 상태·응답 시간·상태 코드는 목록 응답 그대로이고, 대표 지표는 그 컨테이너가 보낸 OTel 지표다. */
 function ContainerCard({ serverId, service, metric, returnTo }: { serverId: string; service: AgentServiceFlat; metric?: OtelServiceMetric; returnTo: string }) {
@@ -41,8 +48,8 @@ function ContainerCard({ serverId, service, metric, returnTo }: { serverId: stri
           <div className="font-medium text-text truncate">{service.lastLatency ?? '-'}</div>
         </div>
         <div className="min-w-0">
-          <div className="type-caption text-text-faint">상태</div>
-          <div className={`${service.healthy ? 'text-ok-text' : 'text-crit-text'}`}>{service.lastStatus ?? '-'}</div>
+          <div className="type-caption text-text-faint">상태 코드</div>
+          <div className={`${service.healthy ? 'text-ok-text' : 'text-crit-text'}`}>{statusCode(service)}</div>
         </div>
         {metric && (
           <div className="min-w-0">
@@ -99,13 +106,13 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
               <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block truncate font-medium text-text">{row.name}</Link>
               <p className="mt-1 type-caption text-text-muted">{row.runtime || row.checkType}</p>
               <p className="mt-2 truncate font-mono text-xs text-text-muted @3xl:hidden">{row.endpoint}</p>
-              <p className="mt-1 type-caption text-text-muted @2xl:hidden">응답 {row.lastLatency ?? '-'} · 상태 {row.lastStatus ?? '-'}</p>
+              <p className="mt-1 type-caption text-text-muted @2xl:hidden">응답 {row.lastLatency ?? '-'} · 상태 코드 {statusCode(row)}</p>
             </> },
             { key: 'endpoint', label: '체크 주소', hideBelow: '@3xl', render: (row) => <Tooltip content={row.endpoint} focusable><p className="truncate font-mono text-xs text-text-muted">{row.endpoint}</p></Tooltip> },
             { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => row.lastLatency ?? '-' },
-            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => row.lastStatus ?? '-' },
+            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => statusCode(row) },
             { key: 'metric', label: '메트릭', className: 'w-40', hideBelow: '@4xl', render: (row) => metrics[row.name]
-              ? <div className="space-y-intra"><Tooltip content={metrics[row.name].metricName} focusable><p className="truncate font-mono text-xs text-text-muted">{metricLabel(metrics[row.name].metricName)}</p></Tooltip><p>{formatMetricValue(metrics[row.name].value, metrics[row.name].unit)}</p></div>
+              ? <div className="space-y-intra"><Tooltip content={metrics[row.name].metricName} focusable><p className="truncate type-caption text-text-muted">{metricLabel(metrics[row.name].metricName)}</p></Tooltip><p>{formatMetricValue(metrics[row.name].value, metrics[row.name].unit)}</p></div>
               : '-' },
           ]} />
         ) : (

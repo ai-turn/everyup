@@ -30,7 +30,8 @@ export function areaGradient(id: string, color: string) {
 
 export const OPERATOR_LABEL: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=' };
 
-/** 알림 규칙 임계값 — 점선. 점선은 그리드(실선)와 구분돼 "선을 넘으면 알림"으로 읽힌다. */
+/** 알림 규칙 임계값 — 점선. 점선은 그리드(실선)와 구분돼 "선을 넘으면 알림"으로 읽힌다.
+ * 라벨은 `알림 규칙`이다: 화면의 상태 기준(예: 사용률 확인 필요 70%)과 다른 선임을 이름이 말한다. */
 export function thresholdLines(rules: { id: string; operator: string; threshold: number }[], color: string, unit = '') {
   return rules.map((rule) => (
     <ReferenceLine
@@ -38,7 +39,7 @@ export function thresholdLines(rules: { id: string; operator: string; threshold:
       y={rule.threshold}
       stroke={color}
       strokeDasharray="5 4"
-      label={{ value: `알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${rule.threshold}${unit}`, position: 'insideTopRight', fill: color, fontSize: 12 }}
+      label={{ value: `알림 규칙 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${rule.threshold}${unit}`, position: 'insideTopRight', fill: color, fontSize: 12 }}
     />
   ));
 }

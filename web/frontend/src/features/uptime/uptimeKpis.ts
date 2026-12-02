@@ -16,11 +16,12 @@ export const certWarnDaysOf = (rules: AlertRule[]) => rules.length > 0 ? Math.ma
  * 평균 응답은 응답 시간 차트의 `선택 기간 평균` 하나만 둔다 — 여기 24시간 값을 또 두면 기간이 다른 같은 모양의 숫자가 둘이 된다.
  */
 export function uptimeKpis({ uptime24h, uptime30d, certExpiresAt, certWarnDays = CERT_WARN_DAYS }: {
-  uptime24h?: number | null; uptime30d?: number | null; certExpiresAt?: string;
+  /** 'failed' = 조회 실패. `-`(아직 체크 없음)와 구분해 `확인 불가`로 쓴다. */
+  uptime24h?: number | null; uptime30d?: number | null | 'failed'; certExpiresAt?: string;
   /** 켜진 인증서 알림 규칙의 기준(일). 없으면 14일. */
   certWarnDays?: number;
 }): UptimeOverviewStat[] {
-  const percent = (value?: number | null) => value == null ? '-' : `${value.toFixed(2)}%`;
+  const percent = (value?: number | null | 'failed') => value === 'failed' ? '확인 불가' : value == null ? '-' : `${value.toFixed(2)}%`;
   const certDays = certExpiresAt ? certDaysLeft(certExpiresAt) : null;
   return [
     { label: '24시간 업타임', value: percent(uptime24h) },

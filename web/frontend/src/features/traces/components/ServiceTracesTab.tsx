@@ -92,7 +92,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
           }`}
         >
           <CircleAlert />
-          에러만
+          오류만
         </button>
         <span className="type-caption text-text-muted">최대 {LIMIT}개 표시</span>
       </div>

@@ -23,7 +23,7 @@ import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import type { AlertRule } from '../../../services/api';
 import { Skeleton } from '../../../components/skeleton';
 import type { ChartData } from '../../../types/infra';
-import { usageLevel } from '../usage';
+import { WARNING_PCT } from '../usage';
 import { ChartLine, CircleAlert } from 'lucide-react';
 
 interface InfraTrendsProps {
@@ -134,13 +134,16 @@ function TrendCard({
   const kbdPoint = kbd.index === null ? undefined : chart.data[kbd.index];
 
   // One series: its numbers sit in the title row. Several: their names do, as chips.
-  // 상세의 게이지 줄을 없앤 대신, 주의·위험은 차트 머리에서 읽는다(사용률 차트만, 목록과 같은 선).
+  // 사용률 차트는 서버 상태와 같은 말을 쓴다: 기준(WARNING_PCT) 이상이면 확인 필요다. 사용률만으로는 장애가 되지 않는다(serverStatus).
+  const usage = chart.unit === '%';
   const current = single ? Number(chart.data[chart.data.length - 1]?.[single.key]) : NaN;
-  const level = chart.unit === '%' && Number.isFinite(current) ? usageLevel(current) : 'normal';
+  const overBase = usage && current >= WARNING_PCT;
+  // 같은 값의 알림 규칙이 있으면 그 선이 기준선을 겸한다(라벨이 겹치지 않게).
+  const baseLine = usage && !thresholds.some((rule) => rule.threshold === WARNING_PCT);
   const right = isEmpty
     ? null
     : single
-      ? <div className="flex items-center gap-3">{level !== 'normal' && <StatusLight tone={level === 'critical' ? 'error' : 'warn'} label={level === 'critical' ? '위험' : '주의'} />}<ChartSummary values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} /></div>
+      ? <div className="flex items-center gap-3">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartSummary values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} /></div>
       : <ChartLegend items={chart.series.map((s) => ({ label: s.label, color: s.color }))} />;
 
   return (
@@ -164,11 +167,14 @@ function TrendCard({
               <XAxis {...timeXAxisProps(theme, domain)} />
               <YAxis
                 {...yAxisProps(theme, 42)}
-                {...niceYAxis(Math.max(chart.yMax ?? maxVal, ...thresholds.map((r) => r.threshold)))}
+                {...niceYAxis(Math.max(chart.yMax ?? maxVal, ...thresholds.map((r) => r.threshold), baseLine ? WARNING_PCT : 0))}
                 tickFormatter={(value) => formatAxisValue(Number(value), chart.unit)}
               />
               {single && areaGradient(gradientId, single.color)}
               {rangeAreas(gaps, theme.tickColor, 0.06)}
+              {/* 확인 필요 기준(서버 상태 판정)은 옅은 실선, 알림 규칙은 점선이다. 둘은 다른 기준이라 함께 보인다. */}
+              {baseLine && <ReferenceLine y={WARNING_PCT} stroke={theme.warnColor} strokeOpacity={0.6}
+                label={{ value: `확인 필요 ${WARNING_PCT}%`, position: 'insideBottomLeft', fill: 'var(--attn-text)', fontSize: 12 }} />}
               {thresholdLines(thresholds, theme.errorColor, chart.unit)}
               <Tooltip
                 cursor={tooltipCursor(theme)}

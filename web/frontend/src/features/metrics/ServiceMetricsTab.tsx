@@ -6,7 +6,7 @@ import { useAlertThresholds } from '../alerts/useAlertThresholds';
 import type { OtelMetricName } from '../../services/api';
 import { MetricChart, type MetricSource } from './MetricChart';
 import { useMetricQuery, useMetricWindow } from './useMetricQuery';
-import { metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricTitle } from './metricPresentation';
+import { metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricKind, metricTitle } from './metricPresentation';
 import { useMetricHealth, type MetricHealthState } from './useMetricHealth';
 import { formatClock, formatDateTime } from '../../utils/incidentFormat';
 import { ArrowLeft, Bell, ChartLine, CircleAlert, Search } from 'lucide-react';
@@ -90,7 +90,7 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
         {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
         {opened && <ButtonLink variant="secondary" size="sm" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 추가</ButtonLink>}
       </div>
-      {opened ? chart(opened, true) : matches.length > 1 ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택해 주세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => openMetric(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{meta.metricType}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
+      {opened ? chart(opened, true) : matches.length > 1 ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택해 주세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => openMetric(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
         : <EmptyState icon={Search} title="메트릭을 찾을 수 없습니다" description={`선택한 메트릭이 이 ${noun}의 저장된 목록에 없습니다.`} action={{ label: '전체 메트릭', onClick: closeMetric }} />}
     </> : <>
       {flagged.length > 0 && <details className="rounded-xl border border-border bg-surface p-4" open>
@@ -102,7 +102,7 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
         </div>
         <div className="mt-3 max-h-48 overflow-y-auto" aria-label="확인이 필요한 메트릭">
           {flagged.map(meta => <button key={metricIdentity(meta)} type="button" onClick={() => openMetric(meta)} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-left hover:text-text">
-            <span className="min-w-0 break-all type-body">{metricTitle(meta)}<span className="ml-2 type-caption text-text-muted">{meta.metricType} · {meta.unit || '단위 없음'}</span></span>
+            <span className="min-w-0 break-all type-body">{metricTitle(meta)}<span className="ml-2 type-caption text-text-muted">{metricKind(meta.metricType)} · {meta.unit || '단위 없음'}</span></span>
             <span className="flex flex-wrap gap-3">{metricFlags(meta, now).map(flag => <StatusLight key={flag.label} {...flag} />)}</span>
           </button>)}
         </div>
