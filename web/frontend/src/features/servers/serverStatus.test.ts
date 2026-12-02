@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
-import type { ConnectedAgent, Server } from '../src/services/api';
-import { buildServerRows, hasTargets } from '../src/features/servers/serverStatus';
+import { expect, test } from 'vitest';
+import type { ConnectedAgent, Server } from '../../services/api';
+import { buildServerRows, hasTargets } from './serverStatus';
 
 // 서버·Docker 통합 1단계(ADR 0012): Docker 환경은 같은 ID의 서버다. 화면은 2단계에서 바뀌고, 여기서는 데이터를 묶는 규칙만 본다.
 const at = '2026-11-22T00:00:00Z';

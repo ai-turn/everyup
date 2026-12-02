@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
-import { buildMetricSeries, metricRates } from '../src/features/metrics/metricSeries';
-import type { OtelMetricPoint } from '../src/services/api';
+import { expect, test } from 'vitest';
+import { buildMetricSeries, metricRates } from './metricSeries';
+import type { OtelMetricPoint } from '../../services/api';
 
 function point(value: number, attributes: Record<string, unknown>, second = 0): OtelMetricPoint {
   return { id: second + 1, metricName: 'test.metric', metricType: 'gauge', value, attributes, createdAt: new Date(1_700_000_000_000 + second * 1000).toISOString() };

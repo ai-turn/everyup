@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
-import { mockRouter } from '../src/services/mockRouter';
-import { buildServerRows, capabilityLabel } from '../src/features/servers/serverStatus';
-import type { MockScenario } from '../src/mocks/demoScenario';
+import { expect, test } from 'vitest';
+import { mockRouter } from '../services/mockRouter';
+import { buildServerRows, capabilityLabel } from '../features/servers/serverStatus';
+import type { MockScenario } from './demoScenario';
 import type {
   InfrastructureResource, LogPattern, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, TimelineIncident, UptimeMonitor,
   UptimeMonitorMetric, UptimeMonitorSummary, UptimeMonitorHistory, AgentServiceFlat, ServiceHistoryPoint,
-} from '../src/services/api';
+} from '../services/api';
 
 // mockRouter는 window가 없으면 attention 시나리오이다. 다른 시나리오는 sessionStorage를 흉내 내서 고른다.
 function inScenario<T>(scenario: MockScenario, read: () => T): T {
@@ -107,8 +107,8 @@ test('uptime figures agree across the list, the detail KPIs and the daily bars',
       expect(monitor.uptime, `${scenario} ${monitor.name} 24h`).toBeCloseTo((day.length - failed) / day.length * 100, 2);
       const history = mockRouter<UptimeMonitorHistory>(`/services/${monitor.id}/uptime`);
       expect(history.days[0].uptime, `${scenario} ${monitor.name} today bar`).toBeCloseTo(monitor.uptime!, 2);
-      expect(history.percentage, `${scenario} ${monitor.name} 90d`).toBeCloseTo(history.days.reduce((sum, row) => sum + row.uptime, 0) / history.days.length, 4);
-      const month = history.days.slice(0, 30).reduce((sum, row) => sum + row.uptime, 0) / 30;
+      expect(history.percentage, `${scenario} ${monitor.name} 90d`).toBeCloseTo(history.days.reduce((sum, row) => sum + row.uptime!, 0) / history.days.length, 4);
+      const month = history.days.slice(0, 30).reduce((sum, row) => sum + row.uptime!, 0) / 30;
       expect(mockRouter<UptimeMonitorSummary>(`/services/${monitor.id}/metrics/summary`).uptime, `${scenario} ${monitor.name} 30d`).toBeCloseTo(month, 1);
     }
   });

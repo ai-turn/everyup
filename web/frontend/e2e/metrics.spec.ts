@@ -1,20 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
-import { metricDisplayUnit, niceTicks } from '../src/components/charts/chartTheme';
 import { metricsFixture } from './fixtures/metrics';
-
-test('metric values are scaled to a readable unit before ticks are picked', () => {
-  expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
-  expect(metricDisplayUnit('s', 2.5)).toEqual({ unit: 's', factor: 1 });
-  expect(metricDisplayUnit('ms', 4200)).toEqual({ unit: 's', factor: 0.001 });
-  // Decimal nice ticks drawn in binary units read 95.4MB · 190.7MB — scale first.
-  const bytes = metricDisplayUnit('By', 340_000_000);
-  expect(bytes.unit).toBe('MB');
-  expect(niceTicks(340_000_000 * bytes.factor)).toEqual([0, 100, 200, 300, 400]);
-  expect(metricDisplayUnit('By', 0).unit).toBe('B');
-  expect(metricDisplayUnit('1', 0.12).unit).toBe('');
-  expect(metricDisplayUnit('{request}', 3).unit).toBe('');
-});
 
 // 데모: catalog-worker는 db-primary-01의 하나뿐인 메트릭 앱이다(SCENARIOS.md). 서버의 메트릭 탭은 앱 목록이다.
 test('the metrics tab of an app shows every metric at once and a panel title opens that metric alone', async ({ page }) => {
