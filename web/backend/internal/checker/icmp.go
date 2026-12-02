@@ -25,16 +25,8 @@ const (
 
 // pingUnsupported reports a socket error meaning the OS offers no unprivileged ICMP socket at all.
 func pingUnsupported(err error) bool {
-	var errno syscall.Errno
-	if !errors.As(err, &errno) {
-		return false
-	}
-	switch errno {
-	case syscall.EPROTONOSUPPORT, syscall.ESOCKTNOSUPPORT, syscall.EAFNOSUPPORT,
-		10043, 10044, 10047: // Windows WSAEPROTONOSUPPORT, WSAESOCKTNOSUPPORT, WSAEAFNOSUPPORT
-		return true
-	}
-	return false
+	return errnoIn(err, syscall.EPROTONOSUPPORT, syscall.ESOCKTNOSUPPORT, syscall.EAFNOSUPPORT,
+		10043, 10044, 10047) // Windows WSAEPROTONOSUPPORT, WSAESOCKTNOSUPPORT, WSAEAFNOSUPPORT
 }
 
 // ICMPChecker sends one echo request per check over an unprivileged ICMP socket
@@ -48,18 +40,12 @@ func NewICMPChecker() *ICMPChecker { return &ICMPChecker{} }
 // Check pings config.Host once and fails on timeout or an unreachable reply.
 func (c *ICMPChecker) Check(config *models.TCPConfig) *CheckResult {
 	result := &CheckResult{CheckedAt: time.Now()}
-	fail := func(format string, args ...any) *CheckResult {
-		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf(format, args...)
-		return result
-	}
-
 	timeout := time.Duration(config.Timeout) * time.Millisecond
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	ips, err := netguard.Resolve(ctx, config.Host)
 	if err != nil {
-		return fail("%v", err)
+		return result.failWith(describeError(err, timeout), err)
 	}
 	ip := ips[0].IP
 
@@ -72,11 +58,11 @@ func (c *ICMPChecker) Check(config *models.TCPConfig) *CheckResult {
 	if err != nil {
 		switch {
 		case errors.Is(err, os.ErrPermission):
-			return fail("%s", PingNotPermittedMessage)
+			return result.failWith(PingNotPermittedMessage, err)
 		case pingUnsupported(err):
-			return fail("%s", PingUnsupportedMessage)
+			return result.failWith(PingUnsupportedMessage, err)
 		}
-		return fail("Ping 소켓을 열지 못했습니다: %v", err)
+		return result.failWith("Ping 소켓을 열지 못했습니다", err)
 	}
 	defer conn.Close()
 
@@ -89,7 +75,7 @@ func (c *ICMPChecker) Check(config *models.TCPConfig) *CheckResult {
 	_ = conn.SetDeadline(deadline)
 	start := time.Now()
 	if _, err := conn.WriteTo(msg, &net.UDPAddr{IP: ip}); err != nil {
-		return fail("Ping을 보내지 못했습니다: %v", err)
+		return result.failWith("Ping을 보내지 못했습니다. "+describeError(err, timeout), err)
 	}
 
 	buf := make([]byte, 1500)
@@ -99,9 +85,9 @@ func (c *ICMPChecker) Check(config *models.TCPConfig) *CheckResult {
 			result.ResponseTime = int(time.Since(start).Milliseconds())
 			var netErr net.Error
 			if errors.As(err, &netErr) && netErr.Timeout() {
-				return fail("%dms 안에 %s의 Ping 응답이 없습니다", config.Timeout, ip)
+				return result.failWith(fmt.Sprintf("시간 초과: %dms 안에 %s의 Ping 응답이 없습니다", config.Timeout, ip), nil)
 			}
-			return fail("Ping 실패: %v", err)
+			return result.failWith("Ping에 실패했습니다. "+describeError(err, timeout), err)
 		}
 		reply, err := icmp.ParseMessage(proto, buf[:n])
 		if err != nil {

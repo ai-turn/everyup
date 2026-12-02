@@ -3,7 +3,7 @@ import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import { combineBuckets, mergeBuckets } from './uptimeBuckets';
 import { latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
 import { certWarnDaysOf, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
-import { checkHistoryNote, ongoingOutage, uptimeState } from './uptimeState';
+import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
 
 const bucket = (time: string, uptimePct: number, total: number): ServiceHistoryPoint => ({ time, uptimePct, total, latencyMs: 0 });
 
@@ -143,5 +143,24 @@ describe('certWarnDaysOf', () => {
     const rule = (threshold: number) => ({ threshold }) as Parameters<typeof certWarnDaysOf>[0][number];
     expect(certWarnDaysOf([rule(7), rule(30)])).toBe(30);
     expect(certWarnDaysOf([])).toBeUndefined();
+  });
+});
+
+describe('checkFailureText', () => {
+  it('does not repeat the status code a readable message already leads with', () => {
+    expect(checkFailureText({ statusCode: 503, errorMessage: 'HTTP 503: 서버 오류 응답입니다' })).toBe('HTTP 503: 서버 오류 응답입니다');
+  });
+
+  it('keeps the code in front of older raw messages and connection errors', () => {
+    expect(checkFailureText({ statusCode: 503, errorMessage: 'Non-2xx status: 503' })).toBe('HTTP 503, Non-2xx status: 503');
+    expect(checkFailureText({ errorMessage: '연결이 거부되었습니다' })).toBe('연결이 거부되었습니다');
+  });
+});
+
+describe('withRawError', () => {
+  it('adds the raw error only when there is one that says something else', () => {
+    expect(withRawError('연결이 거부되었습니다', 'dial tcp: connection refused')).toBe('연결이 거부되었습니다 · 원문: dial tcp: connection refused');
+    expect(withRawError('upstream timeout')).toBe('upstream timeout');
+    expect(withRawError('same', 'same')).toBe('same');
   });
 });

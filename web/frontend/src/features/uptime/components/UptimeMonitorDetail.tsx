@@ -20,6 +20,7 @@ import { UptimeMonitorDialog } from './UptimeMonitorDialog';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeOverview } from './UptimeOverview';
 import { certWarnDaysOf, uptimeKpis } from '../uptimeKpis';
+import { checkFailureText, withRawError } from '../uptimeState';
 import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
 import { PushSignalSection } from './PushSignalSection';
 import { maintenanceDayLines, rangeLabel, runsOnDate } from '../../maintenance/maintenanceText';
@@ -38,8 +39,7 @@ function ResponseTimeChart({ monitorId, incidents, failures, range, refreshKey }
     caption={`${RESPONSE_BUCKET[range] / 60_000}분 평균`} incidents={incidents} failures={failures} thresholds={thresholds} refreshKey={refreshKey} headingLevel="h2" />;
 }
 
-const failureMessage = (failure: UptimeMonitorMetric) => [failure.statusCode && `HTTP ${failure.statusCode}`, failure.errorMessage].filter(Boolean).join(', ');
-const failureEvent = (failure: UptimeMonitorMetric): ResponseFailure => ({ at: Date.parse(failure.checkedAt), message: failureMessage(failure) });
+const failureEvent = (failure: UptimeMonitorMetric): ResponseFailure => ({ at: Date.parse(failure.checkedAt), message: checkFailureText(failure) });
 
 const HISTORY_ROWS = 10;
 type HistoryFilter = 'all' | 'outage' | 'failure';
@@ -52,6 +52,8 @@ interface HistoryRow {
   active: boolean;
   durationSec?: number;
   message: string;
+  /** 실패만. 문구 뒤의 원문 오류, 툴팁에서만 보인다. */
+  detail?: string;
   /** 점검만. 점검 중 실패 수(업타임에 세지 않음). */
   note?: string;
 }
@@ -71,7 +73,7 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
     })),
     ...failures.map((failure): HistoryRow => ({
       key: `failure-${failure.id}`, at: failure.checkedAt, kind: 'failure', active: false,
-      message: failureMessage(failure),
+      message: checkFailureText(failure), detail: failure.errorDetail,
     })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 }
@@ -134,7 +136,7 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
                         {row.note && <span className="block truncate type-caption text-text-muted">{row.note}</span>}
                       </td></Tooltip>
                     ) : (
-                      <Tooltip content={row.message} focusable><td className="truncate px-2 cell font-mono text-xs text-text-muted">{row.message || '-'}</td></Tooltip>
+                      <Tooltip content={withRawError(row.message, row.detail)} focusable><td className="truncate px-2 cell font-mono text-xs text-text-muted">{row.message || '-'}</td></Tooltip>
                     )}
                   </tr>
                 );

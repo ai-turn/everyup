@@ -213,6 +213,8 @@ export interface UptimeMonitorMetric {
   responseTime: number;
   statusCode?: number;
   errorMessage?: string;
+  /** errorMessage 뒤의 원문 오류. 상세 툴팁에서만 보인다. 이전 기록에는 없다. */
+  errorDetail?: string;
   checkedAt: string;
 }
 

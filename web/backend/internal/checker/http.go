@@ -36,7 +36,7 @@ func NewHTTPChecker() *HTTPChecker {
 			},
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 10 {
-					return fmt.Errorf("too many redirects")
+					return errTooManyRedirects
 				}
 				return nil
 			},
@@ -51,7 +51,8 @@ func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 	}
 
 	// Per-request timeout: the client is shared by concurrent checks.
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(config.Timeout)*time.Millisecond)
+	timeout := time.Duration(config.Timeout) * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	var body io.Reader
@@ -60,9 +61,7 @@ func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 	}
 	req, err := http.NewRequestWithContext(ctx, config.Method, config.URL, body)
 	if err != nil {
-		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf("Failed to create request: %v", err)
-		return result
+		return result.failWith("주소나 메서드 형식이 올바르지 않습니다", err)
 	}
 
 	for key, value := range config.Headers {
@@ -77,37 +76,25 @@ func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 	result.ResponseTime = int(time.Since(startTime).Milliseconds())
 
 	if err != nil {
-		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf("Request failed: %v", err)
-		return result
+		return result.failWith(describeError(err, timeout), err)
 	}
 	defer resp.Body.Close()
 
 	result.StatusCode = resp.StatusCode
 	result.CertExpiresAt = leafCertExpiry(resp)
 
-	if config.ExpectedStatus > 0 && resp.StatusCode != config.ExpectedStatus {
-		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf("Expected status %d, got %d", config.ExpectedStatus, resp.StatusCode)
-		return result
-	}
-	if config.ExpectedStatus == 0 && (resp.StatusCode < 200 || resp.StatusCode >= 300) {
-		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf("Non-2xx status: %d", resp.StatusCode)
-		return result
+	if (config.ExpectedStatus > 0 && resp.StatusCode != config.ExpectedStatus) ||
+		(config.ExpectedStatus == 0 && (resp.StatusCode < 200 || resp.StatusCode >= 300)) {
+		return result.failWith(describeStatus(resp.StatusCode, config.ExpectedStatus), nil)
 	}
 
 	if config.Keyword != "" {
 		data, err := io.ReadAll(io.LimitReader(resp.Body, keywordReadLimit))
 		if err != nil {
-			result.Status = models.CheckStatusFailure
-			result.ErrorMessage = fmt.Sprintf("Failed to read response body: %v", err)
-			return result
+			return result.failWith("응답 본문을 읽지 못했습니다. "+describeError(err, timeout), err)
 		}
 		if msg := keywordFailure(string(data), config); msg != "" {
-			result.Status = models.CheckStatusFailure
-			result.ErrorMessage = msg
-			return result
+			return result.failWith(msg, nil)
 		}
 	}
 
@@ -124,12 +111,12 @@ func keywordFailure(body string, config *models.HTTPConfig) string {
 	found := strings.Contains(haystack, needle)
 	if config.KeywordMode == models.KeywordModeAbsent {
 		if found {
-			return fmt.Sprintf("응답에 금지 키워드 있음: %q", config.Keyword)
+			return fmt.Sprintf("응답 본문에 금지 키워드 %q가 있습니다", config.Keyword)
 		}
 		return ""
 	}
 	if !found {
-		return fmt.Sprintf("응답에 키워드 없음: %q", config.Keyword)
+		return fmt.Sprintf("응답 본문에 키워드 %q가 없습니다", config.Keyword)
 	}
 	return ""
 }
@@ -140,7 +127,9 @@ type CheckResult struct {
 	ResponseTime int // milliseconds
 	StatusCode   int // HTTP status code
 	ErrorMessage string
-	CheckedAt    time.Time
+	// ErrorDetail is the raw error behind ErrorMessage, for the detail view only.
+	ErrorDetail string
+	CheckedAt   time.Time
 	// CertExpiresAt is the served leaf certificate's NotAfter; nil for plain HTTP.
 	CertExpiresAt *time.Time
 }
@@ -163,6 +152,7 @@ func (r *CheckResult) ToMetric(serviceID string) *models.Metric {
 		ResponseTime: r.ResponseTime,
 		StatusCode:   r.StatusCode,
 		ErrorMessage: r.ErrorMessage,
+		ErrorDetail:  r.ErrorDetail,
 		CheckedAt:    r.CheckedAt,
 	}
 }
