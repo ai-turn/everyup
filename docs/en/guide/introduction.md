@@ -51,6 +51,10 @@ Compare API request trends with last week when historical data exists. Container
 show deployment and restart events. **p95 response time** means 95% of measured requests finished within
 that time. A **span** records one operation in a request's trace.
 
+Pick one of eight themes under **화면** (Appearance) in **환경 설정** (Settings).
+
+![The theme choice in 환경 설정 (Settings): eight swatch cards, 다크 (Dark), 라이트 (Light, selected), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){width=745 height=224}
+
 ## What Gets Collected
 
 ### Direct connections

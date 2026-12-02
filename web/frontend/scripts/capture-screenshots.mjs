@@ -10,6 +10,7 @@
 // - home/slide-<name>-<light|dark>.webp (+ -720) — docs 홈 캐러셀, 1440×900
 // - quickstart-docker-servers-<light|dark>.webp — Quick Start, Docker Collector로 거른 서버 목록 표 @2x
 // - monitoring-setup-connect-<light|dark>.webp — 모니터링 설정, 직접 연결 대화 상자(적용 범위) @2x
+// - guide/<name>-light.webp — 가이드 본문 화면(GUIDE_SHOTS), 라이트, 1024px @2x
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -173,6 +174,66 @@ async function captureConnectDialog(browser, converter, scheme) {
   await page.close();
 }
 
+// 가이드 본문 화면(docs/guide, docs/en/guide). 라이트 하나만, Quick Start 표와 같은 1024px @2x로 찍는다.
+// `clip`은 잘라 낼 요소('content'는 본문 내용, 'shell'은 사이드바 오른쪽 전체), `maxHeight`는 긴 목록을 자르는 높이,
+// `width`는 1024px에서 한 칸으로 접히는 화면의 뷰포트 폭이다. 알트 텍스트가 화면 내용을
+// 설명하므로 데모 데이터나 문구가 바뀌면 함께 고친다.
+const GUIDE_SHOTS = [
+  // 소개: 환경 설정의 화면 테마 8종
+  { name: 'settings-theme', url: '/settings', clip: '[role="radiogroup"][aria-label="테마"]' },
+  // Quick Start: 서버 추가 밀기 패널(목록 옆에 열린다)
+  { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
+  // 상태 페이지: 편집기와 오른쪽 미리보기(xl부터 두 칸). 위의 공개 주소 줄은 미리보기 서버 주소라 빼고 본문 격자부터 자른다.
+  // 배지 블록은 데모에 배지 SVG가 없어 그림이 비므로 찍지 않는다.
+  { name: 'status-page-editor', url: '/settings/status-pages/1', clip: '#main-content .grid', width: 1280, maxHeight: 640 },
+  { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
+  { name: 'users-roles', url: '/settings/users', clip: 'content' },
+  { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 520 },
+  { name: 'audit-log', url: '/settings/audit', clip: 'content', maxHeight: 620 },
+  // 알림: 채널 목록, 그리고 장애 중인 Checkout API의 확인 버튼·반복 알림·이번 장애의 기록
+  { name: 'notification-channels', url: '/alerts?tab=channels', clip: 'content', width: 1280 },
+  { name: 'incident-ack', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout', clip: 'content', maxHeight: 820 },
+  // 업타임 모니터: 하트비트(Nightly backup)
+  { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: 'content', maxHeight: 900 },
+];
+
+async function captureGuides(browser, converter) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 1000 }, deviceScaleFactor: 2, colorScheme: 'light' });
+  for (const shot of GUIDE_SHOTS) {
+    await page.setViewportSize({ width: shot.width ?? 1024, height: 1000 });
+    await open(page, shot.url);
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(900);
+    // 'content'는 본문 영역(머리 띠·바닥글 제외)의 실제 내용 높이까지다.
+    // 본문 칸은 flex-1이라 늘어나므로 자식들의 범위를 잰다.
+    const content = shot.clip === 'content';
+    const shell = shot.clip === 'shell';
+    const el = page.locator(content ? '#main-content .p-4' : shell ? 'aside' : shot.clip).first();
+    await el.scrollIntoViewIfNeeded();
+    const r = await el.evaluate((node, { content, shell }) => {
+      if (shell) {
+        const left = node.getBoundingClientRect().right;
+        return { x: left, y: 0, width: innerWidth - left, height: innerHeight, left, right: innerWidth, bottom: innerHeight };
+      }
+      const rects = content ? [...node.children].map((c) => c.getBoundingClientRect()) : [node.getBoundingClientRect()];
+      const x = Math.min(...rects.map((b) => b.left)), y = Math.min(...rects.map((b) => b.top));
+      const width = Math.max(...rects.map((b) => b.right)) - x, height = Math.max(...rects.map((b) => b.bottom)) - y;
+      const main = node.closest('main')?.getBoundingClientRect() ?? { left: 0, right: innerWidth };
+      return { x, y, width, height, left: main.left + 1, right: main.right - 1, bottom: innerHeight };
+    }, { content, shell });
+    const pad = shell ? 0 : 16;
+    const left = Math.max(r.x - pad, r.left);
+    const right = Math.min(r.x + r.width + pad, r.right);
+    const top = Math.max(r.y - pad, 0);
+    const height = Math.min(r.height + pad * 2, shot.maxHeight ?? Infinity, r.bottom - top);
+    const box = { x: left, y: top, width: Math.round(right - left), height: Math.round(height) };
+    const png = await page.screenshot({ clip: box });
+    await writeWebp(converter, png, `guide/${shot.name}-light.webp`, box.width * 2, 0.88);
+    console.log(`  ${shot.name}: width=${box.width} height=${box.height}`);
+  }
+  await page.close();
+}
+
 let browser;
 try {
   browser = await chromium.launch();
@@ -191,12 +252,16 @@ try {
   if (!up) throw new Error(`preview server did not come up at ${BASE}/`);
   await probe.goto('about:blank'); // 이후 WebP 인코딩 전용
 
-  await captureHero(browser);
-  for (const scheme of ['light', 'dark']) {
-    await captureSlides(browser, probe, scheme);
-    await captureQuickstart(browser, probe, scheme);
-    await captureConnectDialog(browser, probe, scheme);
+  // `node scripts/capture-screenshots.mjs --guides`는 가이드 화면만 다시 찍는다.
+  if (!process.argv.includes('--guides')) {
+    await captureHero(browser);
+    for (const scheme of ['light', 'dark']) {
+      await captureSlides(browser, probe, scheme);
+      await captureQuickstart(browser, probe, scheme);
+      await captureConnectDialog(browser, probe, scheme);
+    }
   }
+  await captureGuides(browser, probe);
 } finally {
   await browser?.close();
   // shell: true라 Windows에서는 kill()이 셸만 끝내고 vite는 남는다.

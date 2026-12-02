@@ -13,6 +13,8 @@ Click the **상태 페이지** (Status pages) row in **환경 설정** (Settings
 (Create a status page); with exactly one page the editor opens directly. The editor has settings on the left and a live
 preview on the right, and saves as you type (the header shows **저장됨 21:38**, Saved 21:38).
 
+![The status page editor. On the left are the page name (Acme 커머스), the address (/status/demo), the logo, the theme (visitor device, light, dark) and the list of public monitors; the preview on the right shows a partial outage banner, the ongoing Checkout API outage, and 90-day uptime bars for each monitor.](/images/guide/status-page-editor-light.webp){width=1001 height=640}
+
 | Field | Description |
 | --- | --- |
 | **페이지 이름** (Page name) | The product or service name visitors see |

@@ -129,6 +129,8 @@ The monitored server needs:
 - **Existing server**: on the server's **개요** (Overview) tab, click **Docker Collector 설치**, then choose
   the collection scope in the installation dialog.
 
+![The 서버 추가 (Add server) panel open beside the server list. It has name and description fields and the 연결 방식 (Connection method) choice, 직접 연결 (Direct connection) or Docker Collector 설치 (Install Docker Collector); the list on the left still shows the failing servers and those that need a check.](/images/guide/server-add-panel-light.webp){width=1048 height=620}
+
 The collection scope is one of:
 
 | Scope | Collection and reception | Installs |

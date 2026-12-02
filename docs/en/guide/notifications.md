@@ -215,6 +215,8 @@ With [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) set, tapping the notificati
 
 ## Managing channels
 
+![The alert channel list. Four channels, Ops Telegram, #alerts Discord, #incidents Slack and #backoffice Slack, are on, each with its 7-day sent and failed counts, linked rules, last delivery time and 테스트 (Test) button.](/images/guide/notification-channels-light.webp){width=1001 height=425}
+
 - Send a test notification with **테스트 전송** (Send test) before adding a channel, or with the **테스트** (Test) button in the channel list afterwards.
 - To pause a channel without deleting it, turn it off with its toggle in the channel list.
 
@@ -289,6 +291,8 @@ once acknowledged they **stay quiet until it recovers**. Log and metric rules ha
 When someone acknowledges, the channels that got the alert receive `박지호가 확인했습니다` ("Park Jiho acknowledged")
 once. Turn it off with **확인 알림** under **환경 설정 › 장애 판정과 확인** (Settings, global, on by default).
 Repeats stop either way.
+
+![The Checkout API uptime monitor during an outage. The header status line shows 장애 6분째 (down for 6 minutes), 확인 안 됨 (not acknowledged), the 확인 (Acknowledge) button and 반복 알림: 10분마다, 0/6회 보냄 (repeat alerts every 10 minutes, 0 of 6 sent); the open outage in 장애 이력 (Outage history) has its own 확인 button. Below, 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){width=745 height=820}
 
 ## Repeat alerts {#repeat}
 
