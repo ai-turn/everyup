@@ -70,4 +70,5 @@ curl -H "Authorization: Bearer eu_…" https://everyup.example.com/api/v1/server
 - 범위 검사는 화면이 아니라 서버의 역할 미들웨어(`RoleGuard`)가 합니다. 읽기 전용 계정은 이 페이지와
   `/api-tokens` API를 쓸 수 없습니다.
 - 토큰은 `Authorization: Bearer` 헤더로만 받습니다. 쿠키나 주소의 쿼리로는 받지 않습니다.
-- 만들기·이름 바꾸기·폐기는 감사 기록(`api_token.create`·`api_token.rename`·`api_token.revoke`)에 남습니다.
+- 만들기·이름 바꾸기·폐기·만료와 폐기·만료된 토큰으로 온 요청은 [감사 로그](./audit-log.md)에 남습니다. 토큰으로
+  바꾼 것은 `누가`에 `토큰 <이름>`으로 보입니다.

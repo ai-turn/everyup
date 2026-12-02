@@ -19,6 +19,7 @@ export function SettingsPage() {
 
   const [metricsRetention, setMetricsRetention] = useState('7d');
   const [logsRetention, setLogsRetention] = useState('3d');
+  const [auditDays, setAuditDays] = useState(90);
   const [collectInterval, setCollectInterval] = useState(30);
   const [consecutiveFailures, setConsecutiveFailures] = useState(3);
   const [backendLoading, setBackendLoading] = useState(true);
@@ -33,6 +34,7 @@ export function SettingsPage() {
         const settings = await api.getSettings();
         setMetricsRetention(settings.retention.metrics);
         setLogsRetention(settings.retention.logs);
+        setAuditDays(settings.retention.auditDays ?? 90);
         setCollectInterval(settings.system.collectInterval);
         setConsecutiveFailures(settings.alerts.consecutiveFailures);
       } catch (error) {
@@ -73,6 +75,12 @@ export function SettingsPage() {
     saveSetting({ retention: { metrics: metricsRetention, logs: value } }, () => setLogsRetention(prev));
   };
 
+  const handleAuditDaysChange = (days: number) => {
+    const prev = auditDays;
+    setAuditDays(days);
+    saveSetting({ retention: { metrics: metricsRetention, logs: logsRetention, auditDays: days } }, () => setAuditDays(prev));
+  };
+
   const handleCollectIntervalChange = (seconds: number) => {
     const prev = collectInterval;
     setCollectInterval(seconds);
@@ -96,6 +104,7 @@ export function SettingsPage() {
     theme,
     metricsRetention,
     logsRetention,
+    auditDays,
     collectInterval,
     consecutiveFailures,
     backendLoading,
@@ -105,6 +114,7 @@ export function SettingsPage() {
     onThemeChange: setTheme,
     onMetricsRetentionChange: handleMetricsRetentionChange,
     onLogsRetentionChange: handleLogsRetentionChange,
+    onAuditDaysChange: handleAuditDaysChange,
     onCollectIntervalChange: handleCollectIntervalChange,
     onConsecutiveFailuresChange: handleConsecutiveFailuresChange,
     onResetClick: () => !env.useMock && setShowResetConfirm(true),
@@ -116,6 +126,8 @@ export function SettingsPage() {
         .then((settings) => {
           setMetricsRetention(settings.retention.metrics);
           setLogsRetention(settings.retention.logs);
+          setAuditDays(settings.retention.auditDays ?? 90);
+        setAuditDays(settings.retention.auditDays ?? 90);
           setCollectInterval(settings.system.collectInterval);
           setConsecutiveFailures(settings.alerts.consecutiveFailures);
           setSettingsError(null);

@@ -104,6 +104,7 @@ func (h *ObservedServiceHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return observedServiceError(c, err)
 	}
+	recordAudit(c, models.AuditMonitor, "app.create", input.Name, "", nil)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": setup})
 }
 
@@ -112,9 +113,13 @@ func (h *ObservedServiceHandler) Update(c *fiber.Ctx) error {
 	if err := c.BodyParser(&input); err != nil {
 		return agentBadRequest(c, ErrCodeInvalidRequest, "invalid request body")
 	}
+	before, _ := h.manager.GetByID(c.Params("id"))
 	service, err := h.manager.Update(c.Params("id"), input)
 	if err != nil {
 		return observedServiceError(c, err)
+	}
+	if before != nil && service != nil {
+		recordAuditUpdate(c, models.AuditMonitor, "app.update", service.Name, service.ID, before, service)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": service})
 }
@@ -403,8 +408,12 @@ func (h *ObservedServiceHandler) SetApiExclusions(c *fiber.Ctx) error {
 }
 
 func (h *ObservedServiceHandler) Delete(c *fiber.Ctx) error {
+	before, _ := h.manager.GetByID(c.Params("id"))
 	if err := h.manager.Delete(c.Params("id")); err != nil {
 		return observedServiceError(c, err)
+	}
+	if before != nil {
+		recordAudit(c, models.AuditMonitor, "app.delete", before.Name, before.ID, nil)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }

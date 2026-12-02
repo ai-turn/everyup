@@ -195,6 +195,8 @@ export interface AppSettings {
   retention: {
     metrics: string;
     logs: string;
+    /** 감사 로그 보존 기간(일): 30·90·180·365, 기본 90 */
+    auditDays?: number;
   };
   system: {
     collectInterval: number; // seconds

@@ -1,4 +1,6 @@
 import { request } from './base';
+import { env } from '../../config/env';
+import { ApiError } from '../../utils/errors';
 import type { ServiceHistoryPoint, TimelineIncident } from './agents';
 import type { ActiveMaintenance } from './maintenance';
 
@@ -127,14 +129,62 @@ export interface TraceDetail {
   apiRequests: ApiRequest[];
 }
 
+/** 감사 로그 한 줄(환경 설정 › 감사 로그). username은 주체 이름이다: 사용자 이름, 토큰 이름, 또는 로그인 실패에서 입력한 아이디. */
 export interface AuditEvent {
   id: number;
+  actorKind: 'user' | 'token' | 'system' | 'anonymous';
   userId: number;
   username: string;
+  /** 토큰이면 그 토큰을 만든 사람 */
+  ownerName?: string;
+  kind: AuditKind;
   action: string;
+  target?: string;
+  targetId?: string;
+  /** 바뀐 칸만. 비밀값은 after가 `(바뀜)`이고 before는 없다. */
+  changes?: AuditChange[];
+  ip?: string;
   traceId?: string;
   metadata?: string;
   createdAt: string;
+}
+
+export type AuditKind = 'auth' | 'user' | 'token' | 'alert' | 'monitor' | 'settings' | 'body' | 'incident';
+
+export interface AuditChange {
+  field: string;
+  before?: unknown;
+  after?: unknown;
+}
+
+export interface AuditActorOption {
+  /** `user:<id>`, `token:<이름>`, `system` */
+  value: string;
+  kind: AuditEvent['actorKind'];
+  name: string;
+}
+
+export interface AuditQuery {
+  period: '24h' | '7d' | '30d' | '90d';
+  kind?: string;
+  actor?: string;
+  q?: string;
+  limit?: number;
+}
+
+export interface AuditPage {
+  events: AuditEvent[];
+  total: number;
+  actors?: AuditActorOption[];
+}
+
+export function auditQueryString(params: AuditQuery): string {
+  const query = new URLSearchParams({ period: params.period });
+  if (params.kind) query.set('kind', params.kind);
+  if (params.actor) query.set('actor', params.actor);
+  if (params.q?.trim()) query.set('q', params.q.trim());
+  if (params.limit) query.set('limit', String(params.limit));
+  return query.toString();
 }
 
 /** push는 하트비트다. EveryUp이 확인하지 않고, 정기 작업이 보내는 신호를 기다린다. */
@@ -299,11 +349,16 @@ export const servicesApi = {
   getTrace: (traceId: string) =>
     request<TraceDetail>(`/traces/${traceId}`),
 
-  getAuditEvents: (params?: { action?: string; limit?: number }) => {
-    const query = new URLSearchParams();
-    if (params?.action) query.set('action', params.action);
-    if (params?.limit) query.set('limit', String(params.limit));
-    const qs = query.toString();
-    return request<AuditEvent[]>(`/audit${qs ? `?${qs}` : ''}`);
+  /** 관리자 로그인만 읽는다(읽기 전용·API 토큰은 403). actors는 `누가` 거르기의 선택지다. */
+  getAuditLog: (params: AuditQuery) =>
+    request<AuditPage>(`/audit?${auditQueryString(params)}&with=actors`),
+
+  /** 지금 거르기 그대로 CSV(최대 10,000행). 내보내기 자체도 감사 로그에 남는다. */
+  exportAuditCsv: async (params: AuditQuery): Promise<Blob> => {
+    const path = `/audit/export?${auditQueryString(params)}`;
+    if (env.useMock) return new Blob([await request<string>(path)], { type: 'text/csv' });
+    const response = await fetch(`${env.apiBaseUrl}${path}`, { credentials: 'include' });
+    if (!response.ok) throw new ApiError(`HTTP Error: ${response.status}`, response.status === 403 ? 'FORBIDDEN' : 'UNKNOWN_ERROR', response.status);
+    return response.blob();
   },
 };

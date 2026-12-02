@@ -395,9 +395,12 @@ func TestLoginLockout(t *testing.T) {
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("wrong after unlock = %d", resp.StatusCode)
 	}
+	// One row for the refused login while locked, one for the wrong password; the actor is whoever
+	// typed the ID (not proven to be the user), the account is the target.
 	var failed int
-	_ = database.DB.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE action = 'auth.login.failed' AND user_id = ?`, id).Scan(&failed)
-	if failed != 1 {
-		t.Fatalf("login failure audit rows = %d, want 1", failed)
+	_ = database.DB.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE action = 'auth.login.failed' AND actor_kind = 'anonymous'
+		AND username = 'lock@example.com' AND target_id = ?`, strconv.FormatInt(id, 10)).Scan(&failed)
+	if failed != 2 {
+		t.Fatalf("login failure audit rows = %d, want 2", failed)
 	}
 }

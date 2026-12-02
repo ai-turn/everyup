@@ -66,11 +66,11 @@ func (h *APITokensHandler) Create(c *fiber.Ctx) error {
 		expires = &at
 	}
 	me := c.Locals("user").(*models.User)
-	tok, raw, err := h.repo.Create(name, body.Scope, me.ID, expires, now)
+	tok, raw, err := h.repo.Create(name, body.Scope, me.ID, expires, now, actorOf(c))
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	audit(me.ID, me.Username, "api_token.create", map[string]any{"token": tok.Name, "scope": tok.Scope, "expiresAt": tok.ExpiresAt})
+	c.Locals(auditedLocal, true)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": fiber.Map{"token": tok, "secret": raw}})
 }
 
@@ -94,11 +94,10 @@ func (h *APITokensHandler) Rename(c *fiber.Ctx) error {
 	if err != nil || old.RevokedAt != nil {
 		return fail(c, fiber.StatusNotFound, ErrCodeNotFound, "API token not found")
 	}
-	if err := h.repo.Rename(old.ID, name); err != nil {
+	if err := h.repo.Rename(old.ID, name, actorOf(c)); err != nil {
 		return h.writeError(c, err)
 	}
-	me := c.Locals("user").(*models.User)
-	audit(me.ID, me.Username, "api_token.rename", map[string]any{"from": old.Name, "to": name})
+	c.Locals(auditedLocal, true)
 	return c.JSON(fiber.Map{"success": true})
 }
 
@@ -113,11 +112,10 @@ func (h *APITokensHandler) Revoke(c *fiber.Ctx) error {
 	if err != nil || tok.RevokedAt != nil {
 		return fail(c, fiber.StatusNotFound, ErrCodeNotFound, "API token not found")
 	}
-	if err := h.repo.Revoke(tok.ID, time.Now()); err != nil {
+	if err := h.repo.Revoke(tok.ID, time.Now(), actorOf(c)); err != nil {
 		return h.writeError(c, err)
 	}
-	me := c.Locals("user").(*models.User)
-	audit(me.ID, me.Username, "api_token.revoke", map[string]any{"token": tok.Name})
+	c.Locals(auditedLocal, true)
 	return c.JSON(fiber.Map{"success": true})
 }
 

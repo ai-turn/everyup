@@ -7,6 +7,12 @@ function followRowLink(event: ReactMouseEvent<HTMLTableRowElement>) {
   if ((event.type === 'click' && event.button !== 0) || (event.type === 'auxclick' && event.button !== 1)) return;
   const selection = window.getSelection();
   if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode)) return;
+  // 펼침 행(감사 로그)은 링크 대신 버튼을 행 동작으로 둔다.
+  const toggle = event.currentTarget.querySelector<HTMLButtonElement>('button[data-row-link]');
+  if (toggle) {
+    if (event.type === 'click') toggle.click();
+    return;
+  }
   const link = event.currentTarget.querySelector<HTMLAnchorElement>('a[data-row-link]');
   if (!link) return;
 

@@ -77,7 +77,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 
 	// JWT-protected management routes. RoleGuard is the only place roles are enforced:
 	// viewers get reads only, minus the short exception list in middleware/jwtauth.go.
-	local := api.Group("", middleware.JWTAuth(), middleware.RoleGuard("/api/v1"))
+	local := api.Group("", middleware.JWTAuth(), middleware.RoleGuard("/api/v1"), handlers.AuditWrites())
 	local.Post("/agents/:agentId/instrumentation-runs", agentHandler.CreateInstrumentationRun)
 	local.Get("/agents/:agentId/instrumentation-runs/:runId", agentHandler.GetInstrumentationRun)
 
@@ -176,9 +176,10 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	tracesHandler := handlers.NewTracesHandler()
 	local.Get("/traces/:traceId", tracesHandler.GetByTraceID)
 
-	// Audit trail (admin-only — captured-body access log)
+	// Audit log (admin sign-in only, never an API token)
 	auditHandler := handlers.NewAuditHandler()
 	local.Get("/audit", auditHandler.GetAll)
+	local.Get("/audit/export", auditHandler.Export)
 
 	// Dashboard endpoints
 	dashboardHandler := handlers.NewDashboardHandler()

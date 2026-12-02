@@ -175,6 +175,7 @@ func (h *NotificationHandler) Create(c *fiber.Ctx) error {
 		})
 	}
 
+	recordAudit(c, models.AuditAlert, "channel.create", channel.Name, channel.ID, nil)
 	return c.Status(201).JSON(fiber.Map{
 		"success": true,
 		"data":    channel.MaskConfig(),
@@ -217,6 +218,7 @@ func (h *NotificationHandler) Test(c *fiber.Ctx) error {
 		})
 	}
 
+	recordAudit(c, models.AuditAlert, "channel.test", channel.Name, channel.ID, nil)
 	return sendTestNotification(c, provider)
 }
 
@@ -252,6 +254,7 @@ func (h *NotificationHandler) TestConfig(c *fiber.Ctx) error {
 		})
 	}
 
+	recordAudit(c, models.AuditAlert, "channel.test", req.Name, c.Query("channelId"), nil)
 	return sendTestNotification(c, provider)
 }
 
@@ -315,6 +318,7 @@ func (h *NotificationHandler) Update(c *fiber.Ctx) error {
 		})
 	}
 
+	before := *channel
 	channel.Name = req.Name
 	channel.Type = req.Type
 	channel.Config = string(configJSON)
@@ -329,6 +333,7 @@ func (h *NotificationHandler) Update(c *fiber.Ctx) error {
 		})
 	}
 
+	recordAuditUpdate(c, models.AuditAlert, "channel.update", channel.Name, id, before, channel)
 	return c.JSON(fiber.Map{
 		"success": true,
 		"data":    channel.MaskConfig(),
@@ -370,6 +375,7 @@ func (h *NotificationHandler) Toggle(c *fiber.Ctx) error {
 			},
 		})
 	}
+	recordAudit(c, models.AuditAlert, map[bool]string{true: "channel.enable", false: "channel.disable"}[newState], channel.Name, id, nil)
 
 	return c.JSON(fiber.Map{
 		"success": true,
@@ -384,6 +390,7 @@ func (h *NotificationHandler) Toggle(c *fiber.Ctx) error {
 func (h *NotificationHandler) Delete(c *fiber.Ctx) error {
 	id := c.Params("id")
 
+	channel, _ := h.repo.GetByID(id)
 	if err := h.repo.Delete(id); err != nil {
 		return c.Status(500).JSON(fiber.Map{
 			"success": false,
@@ -394,6 +401,9 @@ func (h *NotificationHandler) Delete(c *fiber.Ctx) error {
 		})
 	}
 
+	if channel != nil {
+		recordAudit(c, models.AuditAlert, "channel.delete", channel.Name, id, nil)
+	}
 	return c.JSON(fiber.Map{
 		"success": true,
 		"message": "Notification channel deleted successfully",

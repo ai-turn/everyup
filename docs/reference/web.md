@@ -93,7 +93,9 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 - **`EVERYUP_RETENTION_SPANSDAYS`** · 기본값 `7`\
   트레이스(일)
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · 기본값 `7`\
-  캡처한 요청/응답 바디와 바디 열람 audit 기록(일). 기간이 지나면 바디만 지우고 트레이스는 남깁니다
+  캡처한 요청/응답 바디(일). 기간이 지나면 바디만 지우고 트레이스는 남깁니다
+- **`EVERYUP_RETENTION_AUDITDAYS`** · 기본값 `90`\
+  감사 로그(일). 환경 설정에서 30·90·180·365일 중에 고릅니다
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · 기본값 `7`\
   OTLP 메트릭(일)
 

@@ -19,6 +19,7 @@ const AccountLinkPage       = lazy(() => import('./pages/auth/AccountLinkPage').
 const ForcedPasswordPage    = lazy(() => import('./pages/auth/AccountLinkPage').then(m => ({ default: m.ForcedPasswordPage })));
 const UsersPage             = lazy(() => import('./pages/settings/UsersPage').then(m => ({ default: m.UsersPage })));
 const ApiTokensPage         = lazy(() => import('./pages/settings/ApiTokensPage').then(m => ({ default: m.ApiTokensPage })));
+const AuditLogPage          = lazy(() => import('./pages/settings/AuditLogPage').then(m => ({ default: m.AuditLogPage })));
 const ChannelFormPage       = lazy(() => import('./pages/alerts/ChannelFormPage').then(m => ({ default: m.ChannelFormPage })));
 const LogsPage              = lazy(() => import('./pages/capabilities/LogsPage').then(m => ({ default: m.LogsPage })));
 const MorePage              = lazy(() => import('./pages/capabilities/MorePage').then(m => ({ default: m.MorePage })));
@@ -132,6 +133,7 @@ const router = createBrowserRouter(createRoutesFromElements(
           <Route path="new" element={null} />
         </Route>
         <Route path="/settings/api-tokens" element={<ApiTokensPage />} />
+        <Route path="/settings/audit" element={<AuditLogPage />} />
         <Route path="/settings/status-pages" element={<StatusPagesPage />} />
         <Route path="/settings/status-pages/:id" element={<StatusPageEditorPage />} />
         <Route path="*" element={<NotFoundPage />} />

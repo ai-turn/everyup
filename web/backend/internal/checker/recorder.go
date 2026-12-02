@@ -156,10 +156,19 @@ func (s *Scheduler) cleanup() {
 		log.Printf("Failed to strip captured bodies: %v", err)
 	}
 
-	// Delete old audit events (shares the body-capture retention window).
+	// Tokens that expired since the last run get their one "expired" row.
+	if err := database.NewAPITokenRepository().RecordExpired(time.Now()); err != nil {
+		log.Printf("Failed to record expired API tokens: %v", err)
+	}
+
+	// Delete old audit events (default: 90 days). Nothing else deletes them.
+	auditDays := cfg.Retention.AuditDays
+	if auditDays <= 0 {
+		auditDays = 90
+	}
 	auditRepo := database.NewAuditRepository()
-	if deleted, err := auditRepo.DeleteOlderThan(bodyCutoff); err == nil {
-		log.Printf("Cleaned up %d old audit events (cutoff: %d days)", deleted, bodyDays)
+	if deleted, err := auditRepo.DeleteOlderThan(time.Now().Add(-time.Duration(auditDays) * 24 * time.Hour)); err == nil {
+		log.Printf("Cleaned up %d old audit events (cutoff: %d days)", deleted, auditDays)
 	} else {
 		log.Printf("Failed to clean up audit events: %v", err)
 	}

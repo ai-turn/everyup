@@ -97,7 +97,9 @@ value is read as days.
 - **`EVERYUP_RETENTION_SPANSDAYS`** · default `7`\
   Traces (days)
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · default `7`\
-  Captured request/response bodies and body-view audit records (days). Expiry strips the bodies and keeps the traces
+  Captured request/response bodies (days). Expiry strips the bodies and keeps the traces
+- **`EVERYUP_RETENTION_AUDITDAYS`** · default `90`\
+  Audit log (days). Settings offers 30, 90, 180 or 365
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · default `7`\
   OTLP metrics (days)
 

@@ -33,13 +33,16 @@ func TestAudit_GetAllReturnsBodyViewEventsForAdmin(t *testing.T) {
 		t.Fatalf("audit read status=%d success=%v error=%+v", resp.StatusCode, result.Success, result.Error)
 	}
 
-	var events []struct {
-		Action  string `json:"action"`
-		TraceID string `json:"traceId"`
+	var data struct {
+		Events []struct {
+			Action  string `json:"action"`
+			TraceID string `json:"traceId"`
+		}
 	}
-	if err := json.Unmarshal(result.Data, &events); err != nil {
+	if err := json.Unmarshal(result.Data, &data); err != nil {
 		t.Fatalf("decode audit events: %v", err)
 	}
+	events := data.Events
 	if len(events) != 1 || events[0].Action != "trace.body.view" || events[0].TraceID != "trace-audit-read" {
 		t.Fatalf("unexpected audit events: %+v", events)
 	}

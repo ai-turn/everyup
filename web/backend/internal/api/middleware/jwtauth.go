@@ -76,6 +76,14 @@ func apiTokenAuth(c *fiber.Ctx, raw string) error {
 	now := time.Now()
 	repo := database.NewAPITokenRepository()
 	tok, err := repo.FindByToken(raw)
+	if err == nil && (tok.RevokedAt != nil || tok.Expired(now)) {
+		// A known but dead token is worth a line in the audit log (a script still using it, or a
+		// leaked one being tried). Unknown values are not: nothing ties them to a name.
+		if tok.RevokedAt == nil {
+			_ = repo.RecordExpired(now)
+		}
+		repo.RecordRejected(tok, c.IP(), now)
+	}
 	if err != nil || tok.RevokedAt != nil || tok.Expired(now) {
 		return deny(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "API token is unknown, expired or revoked")
 	}

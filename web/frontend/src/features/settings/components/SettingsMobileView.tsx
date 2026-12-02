@@ -11,6 +11,7 @@ import { UsersSection } from '../../users/UsersSection';
 import { ApiTokensSection } from '../../api-tokens/ApiTokensSection';
 import { useAuth } from '../../../contexts/AuthContext';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
+import { AUDIT_RETENTION_DAYS } from '../../audit/auditDisplay';
 import { env } from '../../../config/env';
 import { SettingRow } from './SettingRow';
 import { RefreshCwOff } from 'lucide-react';
@@ -23,6 +24,7 @@ interface SettingsMobileViewProps {
   theme: Theme;
   metricsRetention: string;
   logsRetention: string;
+  auditDays: number;
   collectInterval: number;
   consecutiveFailures: number;
   backendLoading: boolean;
@@ -32,6 +34,7 @@ interface SettingsMobileViewProps {
   onThemeChange: (theme: Theme) => void;
   onMetricsRetentionChange: (value: string) => void;
   onLogsRetentionChange: (value: string) => void;
+  onAuditDaysChange: (days: number) => void;
   onCollectIntervalChange: (seconds: number) => void;
   onConsecutiveFailuresChange: (n: number) => void;
   onResetClick: () => void;
@@ -44,6 +47,7 @@ export function SettingsMobileView({
   theme,
   metricsRetention,
   logsRetention,
+  auditDays,
   collectInterval,
   consecutiveFailures,
   backendLoading,
@@ -53,6 +57,7 @@ export function SettingsMobileView({
   onThemeChange,
   onMetricsRetentionChange,
   onLogsRetentionChange,
+  onAuditDaysChange,
   onCollectIntervalChange,
   onConsecutiveFailuresChange,
   onResetClick,
@@ -81,6 +86,7 @@ export function SettingsMobileView({
       <AccountSection />
       <UsersSection />
       <ApiTokensSection />
+      <AuditLogSection />
 
       {/* 화면 */}
       <SectionCard title="화면">
@@ -133,6 +139,17 @@ export function SettingsMobileView({
               />
             </SettingRow>
 
+            {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
+            <SettingRow label="감사 로그 보존 기간">
+              <SegmentedControl
+                size="md"
+                ariaLabel="감사 로그 보존 기간"
+                options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: `${days}일` }))}
+                value={String(auditDays)}
+                onChange={(v) => onAuditDaysChange(Number(v))}
+              />
+            </SettingRow>
+
             <p className="type-body text-text-muted">
               보존 기간을 줄이면 기간을 초과한 기존 데이터는 다음 정리 주기에 삭제됩니다.
             </p>
@@ -148,9 +165,6 @@ export function SettingsMobileView({
 
       <MaintenanceSection />
       <StatusPagesSection />
-
-      {/* Body access audit log (admin-only) */}
-      <AuditLogSection />
 
       {/* Account Reset — ver2 프로토타입 오마주: 중립 카드 + 붉은 텍스트 액션 */}
       {isAdmin && <SectionCard title="계정 초기화" subtitle="관리자 계정을 삭제하고 최초 설정 상태로 초기화합니다">

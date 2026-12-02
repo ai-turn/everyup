@@ -60,6 +60,7 @@ func (h *InfrastructureResourceHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return infrastructureError(c, err)
 	}
+	recordAudit(c, models.AuditMonitor, "otel.create", input.Name, "", nil)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": setup})
 }
 
@@ -68,9 +69,13 @@ func (h *InfrastructureResourceHandler) Update(c *fiber.Ctx) error {
 	if err := c.BodyParser(&input); err != nil {
 		return agentBadRequest(c, ErrCodeInvalidRequest, "invalid request body")
 	}
+	before, _ := h.manager.GetDirectByID(c.Params("id"))
 	resource, err := h.manager.Update(c.Params("id"), input)
 	if err != nil {
 		return infrastructureError(c, err)
+	}
+	if before != nil && resource != nil {
+		recordAuditUpdate(c, models.AuditMonitor, "otel.update", resource.Name, resource.ID, before, resource)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": resource})
 }
@@ -92,8 +97,12 @@ func (h *InfrastructureResourceHandler) RevokeKey(c *fiber.Ctx) error {
 }
 
 func (h *InfrastructureResourceHandler) Delete(c *fiber.Ctx) error {
+	before, _ := h.manager.GetDirectByID(c.Params("id"))
 	if err := h.manager.Delete(c.Params("id")); err != nil {
 		return infrastructureError(c, err)
+	}
+	if before != nil {
+		recordAudit(c, models.AuditMonitor, "otel.delete", before.Name, before.ID, nil)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }

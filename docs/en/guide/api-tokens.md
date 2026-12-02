@@ -75,5 +75,5 @@ At startup, migrateV72 creates the `api_tokens` table. Operators have nothing to
 - Scopes are enforced by the server's role middleware (`RoleGuard`), not the UI. Read-only accounts cannot
   use this page or the `/api-tokens` API.
 - Tokens are accepted only in the `Authorization: Bearer` header, never from a cookie or query string.
-- Creating, renaming and revoking are recorded in the audit trail (`api_token.create`, `api_token.rename`,
-  `api_token.revoke`).
+- Creating, renaming, revoking and expiry, and requests made with a revoked or expired token, are
+  recorded in the [audit log](./audit-log.md). Changes made with a token show `토큰 <name>` as *who*.
