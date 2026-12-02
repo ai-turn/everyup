@@ -1,85 +1,39 @@
-import { Tooltip } from '../../../components/common/Tooltip';
-import { LoadErrorBanner } from '../../../components/common';
 import { useEffect, useState } from 'react';
-import { api, type AuditEvent } from '../../../services/api';
+import { List, ListRow, LoadErrorBanner } from '../../../components/common';
 import { useAuth } from '../../../contexts/AuthContext';
-import { env } from '../../../config/env';
+import { api } from '../../../services/api';
 import { SectionCard } from './SectionCard';
-import { formatFullDateTime } from '../../../utils/incidentFormat';
+import { AUDIT_PATH, auditSummary } from '../../audit/auditDisplay';
+import { ChevronRight, ScrollText } from 'lucide-react';
 
-const BODY_VIEW_ACTION = 'trace.body.view';
-// Audit rows are human actions kept for the body-capture retention window, so
-// this covers the whole trail in practice. The heading says "최근 N건" rather
-// than a total, because the endpoint reports no unpaged count.
-const AUDIT_LIMIT = 200;
-
-function bodyCountOf(metadata?: string): number | undefined {
-  if (!metadata) return undefined;
-  try {
-    const parsed = JSON.parse(metadata) as { capturedBodyEvents?: number };
-    return parsed.capturedBodyEvents;
-  } catch {
-    return undefined;
-  }
-}
-
-// Admin-only audit trail of captured-body views. Renders nothing for
-// non-admins (mock mode has no audit endpoint and shows the empty trail), so it
-// can be dropped into the settings views unconditionally.
+/**
+ * 환경 설정 홈의 감사 로그 자리(목업 홈): 요약 줄 하나와 하위 페이지(/settings/audit). 관리자에게만 보인다.
+ * 예전의 "요청·응답 본문 열람 기록" 섹션은 그 페이지의 종류 `바디 열람`으로 들어갔다.
+ */
 export function AuditLogSection() {
-
-  const { user } = useAuth();
-  const [events, setEvents] = useState<AuditEvent[] | null>(env.useMock ? [] : null);
+  const { isAdmin } = useAuth();
+  const [summary, setSummary] = useState('');
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-
-  const isAdmin = user?.role === 'admin';
-
   useEffect(() => {
-    if (!isAdmin || env.useMock) return;
+    if (!isAdmin) return;
     let alive = true;
-    // 조회 실패를 `열람 기록이 없습니다`로 보이지 않는다(DESIGN.md §2.8).
-    api
-      .getAuditEvents({ action: BODY_VIEW_ACTION, limit: AUDIT_LIMIT })
-      .then((rows) => { if (alive) setEvents(rows); })
+    // ponytail: 로그인 실패 수는 지난 24시간의 최근 500건에서 센다. 하루 500건을 넘는 설치가 생기면 서버 집계로 바꾼다.
+    api.getAuditLog({ period: '24h', limit: 500 })
+      .then((page) => { if (alive) setSummary(auditSummary(page.events, page.total)); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [isAdmin, reloadKey]);
 
   if (!isAdmin) return null;
-
   return (
-    <SectionCard title="요청·응답 본문 열람 기록">
-      {failed ? (
-        <LoadErrorBanner inline title="열람 기록을 불러오지 못했습니다" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} />
-      ) : !events ? (
-        <p className="type-body text-text-muted">불러오는 중…</p>
-      ) : events.length === 0 ? (
-        <p className="type-body text-text-muted">열람 기록이 없습니다</p>
-      ) : (
-        <>
-        <p className="mb-2 type-caption text-text-faint">{`최근 ${events.length}건`}</p>
-        <ul>
-          {events.map((event) => {
-            const count = bodyCountOf(event.metadata);
-            return (
-              <li key={event.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 type-body">
-                <span className="font-medium text-text">{event.username}</span>
-                <Tooltip content={event.traceId} focusable><span className="min-w-0 flex-1 truncate text-text-muted">
-                  {`Trace ${(event.traceId ?? '').slice(0, 12)} 본문 열람`}
-                </span></Tooltip>
-                {typeof count === 'number' && (
-                  <span className="type-caption text-text-muted">{`본문 ${count}건`}</span>
-                )}
-                <span className="type-caption text-text-faint">
-                  {formatFullDateTime(event.createdAt)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        </>
-      )}
+    <SectionCard title="감사 로그" subtitle="누가 무엇을 바꿨는지">
+      {/* 조회 실패를 `0건`으로 보이지 않는다(DESIGN.md §2.8). */}
+      {failed && <LoadErrorBanner inline title="감사 로그를 불러오지 못했습니다" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} />}
+      <List label="감사 로그">
+        <ListRow to={AUDIT_PATH} marker={<ScrollText className="text-text-muted" />} title="감사 로그 보기" detail={failed ? ' ' : summary || ' '} detailSize="caption"
+          trailing={<ChevronRight className="text-text-faint" />} />
+      </List>
     </SectionCard>
   );
 }

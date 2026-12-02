@@ -49,7 +49,7 @@ func TestLoadFileAndEnvOverride(t *testing.T) {
 	}
 
 	// UpdateSettings persists to the same file
-	if err := UpdateSettings(7, "30d", "5d", 10); err != nil {
+	if err := UpdateSettings(7, "30d", "5d", 10, 90); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 	data, err := os.ReadFile(path)

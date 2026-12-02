@@ -163,6 +163,7 @@ func (h *MaintenanceHandler) Create(c *fiber.Ctx) error {
 	if err := h.repo.Create(w); err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	recordAudit(c, models.AuditSettings, "maintenance.create", w.Name, w.ID, nil)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": maintenanceView(*w, serverNames, monitors, now)})
 }
 
@@ -189,14 +190,19 @@ func (h *MaintenanceHandler) Update(c *fiber.Ctx) error {
 	} else if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	recordAuditUpdate(c, models.AuditSettings, "maintenance.update", w.Name, w.ID, existing, w)
 	return c.JSON(fiber.Map{"success": true, "data": maintenanceView(*w, serverNames, monitors, now)})
 }
 
 func (h *MaintenanceHandler) Delete(c *fiber.Ctx) error {
+	existing, _ := h.repo.Get(c.Params("id"))
 	if err := h.repo.Delete(c.Params("id")); err == sql.ErrNoRows {
 		return maintenanceError(c, fiber.StatusNotFound, ErrCodeNotFound, "maintenance window not found")
 	} else if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
+	}
+	if existing != nil {
+		recordAudit(c, models.AuditSettings, "maintenance.delete", existing.Name, existing.ID, nil)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }

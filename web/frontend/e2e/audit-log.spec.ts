@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test';
+
+// 감사 로그(팀 기능 3). 데모의 기록은 고정 목록이다(src/mocks/audit.ts).
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test('an admin finds who changed what, expands the change, filters, and exports the filter as CSV', async ({ page }) => {
+  await page.goto('./settings');
+  // 예전 `요청·응답 본문 열람 기록` 섹션은 이 페이지의 종류 필터가 됐다.
+  await expect(page.getByText('요청·응답 본문 열람 기록')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: '감사 로그 보존 기간' }).getByRole('button', { name: '90일' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: /감사 로그 보기/ }).click();
+  await expect(page).toHaveURL(/\/settings\/audit$/);
+
+  const table = page.getByRole('table', { name: '감사 로그' });
+  await expect(table.getByRole('row', { name: /DB 엔진 업그레이드/ })).toContainText('토큰 ci-deploy');
+  await expect(table.getByRole('row', { name: /DB 엔진 업그레이드/ })).toContainText('만든 사람 데모 관리자');
+  await expect(table.getByRole('row', { name: /없는 계정/ })).toContainText('root');
+  // 7일 밖(12일 전)의 채널 삭제는 기본 기간에 없다.
+  await expect(table.getByText('Slack #old-alerts')).toHaveCount(0);
+
+  // 바뀐 칸이 있는 행은 눌러서 펼친다: 바뀐 칸만, 이전·이후.
+  const ruleRow = table.getByRole('row', { name: /결제 API p95/ });
+  await ruleRow.getByText('결제 API p95').click();
+  const changes = page.getByRole('table', { name: '바뀐 항목' });
+  await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('800');
+  await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('500');
+  await expect(changes.getByRole('row')).toHaveCount(3);
+  await ruleRow.getByRole('button', { name: '바뀐 항목 접기' }).click();
+  await expect(changes).toHaveCount(0);
+
+  // 비밀값은 값 대신 (바뀜).
+  await table.getByRole('row', { name: /Slack #ops/ }).getByRole('button', { name: '바뀐 항목 보기' }).click();
+  await expect(page.getByRole('table', { name: '바뀐 항목' }).getByRole('row', { name: /채널 설정/ })).toContainText('(바뀜)');
+
+  // 종류: 바디 열람(예전 섹션이 보여 주던 것).
+  await page.getByRole('combobox', { name: '종류' }).click();
+  await page.getByRole('option', { name: '바디 열람' }).click();
+  await expect(page).toHaveURL(/kind=body/);
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table).toContainText('4f2a9c1e7b3d');
+
+  // 검색과 기간.
+  await page.getByRole('combobox', { name: '종류' }).click();
+  await page.getByRole('option', { name: '모든 종류' }).click();
+  await page.getByRole('group', { name: '기간' }).getByRole('button', { name: '30일' }).click();
+  await expect(table.getByText('Slack #old-alerts')).toBeVisible();
+  await page.getByLabel('감사 로그 검색').fill('Storefront');
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(page.getByText('지난 30일 1건')).toBeVisible();
+
+  // CSV는 지금 거르기 그대로.
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV 내보내기' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^everyup-audit-.*\.csv$/);
+  const csv = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString('utf8'));
+  expect(csv.startsWith('﻿시각,')).toBe(true);
+  expect(csv).toContain('monitor.pause');
+  expect(csv).not.toContain('alert_rule.update');
+});

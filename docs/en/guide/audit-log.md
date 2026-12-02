@@ -1,0 +1,89 @@
+# Audit log
+
+A line for every change: who did what, and when. Sign-ins, users and API tokens, alert rules and
+channels, monitors and servers, settings, captured body views and incident acknowledgements all land
+here. **Admins only**, and nothing in the UI deletes it.
+
+Open it from **환경 설정** (Settings) › **감사 로그 보기** (View audit log), at `/settings/audit`. The
+summary row on the settings page shows the last 24 hours and the number of failed sign-ins.
+
+## The list
+
+| Column | Content |
+| --- | --- |
+| **시각** (Time) | Time only for today, date and time before that. Hover for the full timestamp |
+| **누가** (Who) | A user's name, `토큰 <name>` (an API token, with its creator below), or `시스템` (system) |
+| **무엇을** (What) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
+| **출처** (Source) | The IP the request came from |
+
+Rows with changed fields expand on click and show **only the changed fields** as field, before and after.
+
+- **Secrets** (passwords, tokens, notification channel settings, monitor headers and request bodies) are
+  stored as `(바뀜)` (changed), never their values.
+- For a **failed sign-in** the *who* is the identifier that was typed, shown faint: it proves nothing
+  about who typed it. Attempts on IDs that do not exist are kept too, so guessing shows up.
+- A save that changed nothing leaves no row.
+- A row ending in `변경 상세 없음` (no change details), shown as the raw request such as
+  `POST /same-host-dismissals`, is a change EveryUp does not describe yet. It is recorded by path so
+  that nothing is missed.
+
+## Filters
+
+- **Search**: user, target, changed values, IP and trace ID.
+- **Who**: users, tokens and the system that appear in the period.
+- **Kind**: sign-in, users, API tokens, alert rules and channels, monitors and servers, settings, body
+  views, incident acknowledgements.
+- **Period**: 24 hours, 7 days (default), 30 days, 90 days.
+
+Filters live in the address (`?kind=body&period=30d`), so you can bookmark or share them. The latest 200
+rows show at once; **더 보기** (More) shows up to 500. Beyond that, export CSV.
+
+## What is recorded
+
+| Kind | Actions |
+| --- | --- |
+| Sign-in | Success, failure (reason and attempt), lockout, password change, sign out other devices, invite accepted, reset link used, first setup, account reset |
+| Users | Invite and cancel, new link, role change, disable and enable, delete |
+| API tokens | Create, rename, revoke (including the automatic revoke when the creator is disabled), expiry, requests with a revoked or expired token |
+| Alert rules and channels | Add, edit, delete, enable or disable, test send |
+| Monitors and servers | Add, edit, delete, pause, move to another server, merge servers, Docker Collector add, join and disconnect, app and OTel infrastructure connections |
+| Settings | Retention, collect interval, consecutive failures, maintenance windows, status pages (publish and unpublish included), audit log exports |
+| Body views | Who opened captured request and response bodies, and which trace |
+| Incident acknowledgements | Acknowledge, withdraw |
+
+Not recorded: opening screens, automatic rule evaluation (the notification history covers alerts), and
+data collection.
+
+When a revoked or expired token keeps calling (a forgotten cron job), requests from the same token and IP
+within an hour fold into one row with a count, such as `1시간 안에 12회` (12 times within an hour). Token
+expiry is written by the daily cleanup or when the expired token is used, dated at the expiry.
+
+## CSV export
+
+**CSV 내보내기** follows the current filters (period, who, kind, search), up to 10,000 rows. Columns:
+time (ISO), actor type, who, kind, action, target, target ID, changes (JSON), IP, trace ID. A UTF-8 BOM
+keeps Korean readable in Excel. The export itself is recorded.
+
+## Retention
+
+Pick 30, **90** (default), 180 or 365 days under **환경 설정 › 데이터 수집 및 보존** › **감사 로그 보존
+기간**. Older rows are deleted by the nightly cleanup. Shortening the period is itself recorded. The
+environment variable `EVERYUP_RETENTION_AUDITDAYS` sets it too.
+
+## Upgrade
+
+On start, migrateV73 adds columns to the earlier body-view audit table. Existing body-view and sign-in
+rows show up here. The old **요청·응답 본문 열람 기록** (body view log) section in settings moved to this
+page as the kind **바디 열람** (body views).
+
+## Security notes
+
+- Only an admin's **signed-in** session reads it. Viewers and API tokens (even an admin's read-write
+  token) get 403 from `/api/v1/audit`.
+- Nothing in the UI or API deletes audit rows. Retention can only be shortened, and that is recorded.
+- Passwords are never recorded. A failed sign-in keeps the typed identifier (up to 100 characters) and
+  the IP.
+- CSV cells starting with `=`, `+`, `-` or `@` get a leading `'`. Anyone can type a sign-in ID, so this
+  keeps spreadsheet formulas from running.
+- The source IP is the address of the connection EveryUp received. Behind a reverse proxy it is the
+  proxy's address.

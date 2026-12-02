@@ -205,6 +205,7 @@ func (h *ServiceHandler) Create(c *fiber.Ctx) error {
 	if h.scheduler != nil {
 		h.scheduler.AddService(service)
 	}
+	recordAudit(c, models.AuditMonitor, "monitor.create", service.Name, service.ID, nil)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": service})
 }
 
@@ -267,18 +268,56 @@ func (h *ServiceHandler) Update(c *fiber.Ctx) error {
 	if h.scheduler != nil {
 		h.scheduler.AddService(service)
 	}
+	recordMonitorUpdate(c, existing, stored)
 	return c.JSON(fiber.Map{"success": true, "data": service})
 }
 
 // Delete removes an independent monitor and cancels its scheduled checks.
 func (h *ServiceHandler) Delete(c *fiber.Ctx) error {
+	existing, _ := h.repo.GetByID(c.Params("id"))
 	if err := deleteMonitor(h.repo, h.scheduler, c.Params("id")); err != nil {
 		if err == sql.ErrNoRows {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "error": fiber.Map{"code": "SERVICE_NOT_FOUND"}})
 		}
 		return internalError(c, "DATABASE_ERROR", err)
 	}
+	if existing != nil {
+		recordAudit(c, models.AuditMonitor, "monitor.delete", existing.Name, existing.ID, nil)
+	}
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// recordMonitorUpdate names the common one-field edits (pause, resume, move to another server) and
+// shows server names instead of IDs.
+func recordMonitorUpdate(c *fiber.Ctx, before, after *models.Service) {
+	changes := auditDiff(before, after)
+	c.Locals(auditedLocal, true)
+	if len(changes) == 0 {
+		return
+	}
+	action := "monitor.update"
+	if len(changes) == 1 {
+		switch changes[0].Field {
+		case "isActive":
+			action = map[bool]string{true: "monitor.resume", false: "monitor.pause"}[after.IsActive]
+		case "serverId":
+			action = "monitor.move"
+		}
+	}
+	servers := database.NewServerRepository()
+	for i, ch := range changes {
+		if ch.Field != "serverId" {
+			continue
+		}
+		for _, v := range []*any{&changes[i].Before, &changes[i].After} {
+			if id, ok := (*v).(string); ok {
+				if srv, err := servers.GetByID(id); err == nil && srv != nil {
+					*v = srv.Name
+				}
+			}
+		}
+	}
+	recordAudit(c, models.AuditMonitor, action, after.Name, after.ID, changes)
 }
 
 // deleteMonitor removes the monitor row, its schedule and its health rules.

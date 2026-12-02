@@ -1,9 +1,29 @@
 package handlers
 
 import (
-	"github.com/gofiber/fiber/v2"
 	"github.com/aiturn/everyup/internal/config"
+	"github.com/aiturn/everyup/internal/models"
+	"github.com/gofiber/fiber/v2"
 )
+
+// auditDayOptions are the audit log retention choices (환경 설정 › 데이터 수집 및 보존).
+var auditDayOptions = map[int]bool{30: true, 90: true, 180: true, 365: true}
+
+func auditDaysOf(cfg *config.Config) int {
+	if cfg.Retention.AuditDays <= 0 {
+		return 90
+	}
+	return cfg.Retention.AuditDays
+}
+
+// settingsData is the GET/PUT /settings payload.
+func settingsData(consecutiveFailures int, metrics, logs string, auditDays, collectInterval int) fiber.Map {
+	return fiber.Map{
+		"alerts":    fiber.Map{"consecutiveFailures": consecutiveFailures},
+		"retention": fiber.Map{"metrics": metrics, "logs": logs, "auditDays": auditDays},
+		"system":    fiber.Map{"collectInterval": collectInterval},
+	}
+}
 
 // SettingsHandler handles system settings requests
 type SettingsHandler struct{}
@@ -27,18 +47,7 @@ func (h *SettingsHandler) Get(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data": fiber.Map{
-			"alerts": fiber.Map{
-				"consecutiveFailures": cfg.Alerts.ConsecutiveFailures,
-			},
-			"retention": fiber.Map{
-				"metrics": cfg.Retention.Metrics,
-				"logs":    cfg.Retention.Logs,
-			},
-			"system": fiber.Map{
-				"collectInterval": cfg.System.CollectInterval,
-			},
-		},
+		"data":    settingsData(cfg.Alerts.ConsecutiveFailures, cfg.Retention.Metrics, cfg.Retention.Logs, auditDaysOf(cfg), cfg.System.CollectInterval),
 	})
 }
 
@@ -48,8 +57,9 @@ type UpdateSettingsRequest struct {
 		ConsecutiveFailures int `json:"consecutiveFailures"`
 	} `json:"alerts"`
 	Retention *struct {
-		Metrics string `json:"metrics"`
-		Logs    string `json:"logs"`
+		Metrics   string `json:"metrics"`
+		Logs      string `json:"logs"`
+		AuditDays int    `json:"auditDays"`
 	} `json:"retention"`
 	System *struct {
 		CollectInterval int `json:"collectInterval"`
@@ -85,6 +95,8 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	metricsRetention := cfg.Retention.Metrics
 	logsRetention := cfg.Retention.Logs
 	collectInterval := cfg.System.CollectInterval
+	auditDays := auditDaysOf(cfg)
+	before := settingsData(consecutiveFailures, metricsRetention, logsRetention, auditDays, collectInterval)
 
 	// Apply provided fields
 	if req.Alerts != nil {
@@ -99,6 +111,12 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		if req.Retention.Logs != "" {
 			logsRetention = req.Retention.Logs
 		}
+		if req.Retention.AuditDays != 0 {
+			if !auditDayOptions[req.Retention.AuditDays] {
+				return fail(c, fiber.StatusBadRequest, ErrCodeInvalidInput, "auditDays must be 30, 90, 180 or 365")
+			}
+			auditDays = req.Retention.AuditDays
+		}
 	}
 	if req.System != nil {
 		if req.System.CollectInterval > 0 {
@@ -106,7 +124,7 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
-	if err := config.UpdateSettings(consecutiveFailures, metricsRetention, logsRetention, collectInterval); err != nil {
+	if err := config.UpdateSettings(consecutiveFailures, metricsRetention, logsRetention, collectInterval, auditDays); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
@@ -116,19 +134,19 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(fiber.Map{
-		"success": true,
-		"data": fiber.Map{
-			"alerts": fiber.Map{
-				"consecutiveFailures": consecutiveFailures,
-			},
-			"retention": fiber.Map{
-				"metrics": metricsRetention,
-				"logs":    logsRetention,
-			},
-			"system": fiber.Map{
-				"collectInterval": collectInterval,
-			},
-		},
-	})
+	after := settingsData(consecutiveFailures, metricsRetention, logsRetention, auditDays, collectInterval)
+	// Flatten one level so the log reads "retention.auditDays 90 → 30"; shrinking retention is a change like any other.
+	recordAuditUpdate(c, models.AuditSettings, "settings.update", "환경 설정", "", flatSettings(before), flatSettings(after))
+
+	return c.JSON(fiber.Map{"success": true, "data": after})
+}
+
+func flatSettings(m fiber.Map) map[string]any {
+	out := map[string]any{}
+	for group, v := range m {
+		for k, val := range v.(fiber.Map) {
+			out[group+"."+k] = val
+		}
+	}
+	return out
 }

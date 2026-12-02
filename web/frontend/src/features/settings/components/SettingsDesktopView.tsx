@@ -12,6 +12,7 @@ import { StatusPagesSection } from './StatusPagesSection';
 import { UsersSection } from '../../users/UsersSection';
 import { ApiTokensSection } from '../../api-tokens/ApiTokensSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
+import { AUDIT_RETENTION_DAYS } from '../../audit/auditDisplay';
 import { env } from '../../../config/env';
 import { RefreshCwOff } from 'lucide-react';
 
@@ -23,6 +24,7 @@ interface SettingsDesktopViewProps {
   theme: Theme;
   metricsRetention: string;
   logsRetention: string;
+  auditDays: number;
   collectInterval: number;
   consecutiveFailures: number;
   backendLoading: boolean;
@@ -32,6 +34,7 @@ interface SettingsDesktopViewProps {
   onThemeChange: (theme: Theme) => void;
   onMetricsRetentionChange: (value: string) => void;
   onLogsRetentionChange: (value: string) => void;
+  onAuditDaysChange: (days: number) => void;
   onCollectIntervalChange: (seconds: number) => void;
   onConsecutiveFailuresChange: (n: number) => void;
   onResetClick: () => void;
@@ -44,6 +47,7 @@ export function SettingsDesktopView({
   theme,
   metricsRetention,
   logsRetention,
+  auditDays,
   collectInterval,
   consecutiveFailures,
   backendLoading,
@@ -53,6 +57,7 @@ export function SettingsDesktopView({
   onThemeChange,
   onMetricsRetentionChange,
   onLogsRetentionChange,
+  onAuditDaysChange,
   onCollectIntervalChange,
   onConsecutiveFailuresChange,
   onResetClick,
@@ -85,6 +90,7 @@ export function SettingsDesktopView({
           )}
           <UsersSection />
           <ApiTokensSection />
+          <AuditLogSection />
 
           <section id="sec-ui" className="scroll-mt-4">
             <SectionCard title="화면">
@@ -133,6 +139,17 @@ export function SettingsDesktopView({
                     />
                   </SettingRow>
 
+                  {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
+                  <SettingRow label="감사 로그 보존 기간">
+                    <SegmentedControl
+                      size="md"
+                      ariaLabel="감사 로그 보존 기간"
+                      options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: `${days}일` }))}
+                      value={String(auditDays)}
+                      onChange={(v) => onAuditDaysChange(Number(v))}
+                    />
+                  </SettingRow>
+
                   <p className="pt-3 type-body text-text-muted">
                     보존 기간을 줄이면 기간을 초과한 기존 데이터는 다음 정리 주기에 삭제됩니다.
                   </p>
@@ -153,9 +170,6 @@ export function SettingsDesktopView({
             <MaintenanceSection />
           </section>
           <StatusPagesSection />
-
-          {/* Body access audit log — 컴포넌트가 admin 아닐 때 스스로 숨는다 */}
-          <AuditLogSection />
 
           {/* Account Reset — ver2 프로토타입 오마주: 중립 카드 + 우측 붉은 텍스트 액션 */}
           {isAdmin && <section id="sec-danger" className="scroll-mt-4">

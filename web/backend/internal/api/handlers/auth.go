@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
@@ -86,16 +87,35 @@ func hashPassword(c *fiber.Ctx, password string) (string, error) {
 	return string(hash), nil
 }
 
-// audit records an auth event for the audit log. Best effort: a failed write never blocks login.
-func audit(userID int64, username, action string, meta map[string]any) {
-	m := ""
+// recordAuth records a sign-in event. These routes are public, so the actor is passed in: the user
+// once they are known, otherwise the identifier that was typed (never the password). Best effort:
+// a failed write never blocks login.
+func recordAuth(c *fiber.Ctx, actor models.Actor, action string, target *models.User, meta map[string]any) {
+	e := &models.AuditEvent{
+		ActorKind: actor.Kind, UserID: actor.UserID, Username: actor.Name, IP: c.IP(),
+		Kind: models.AuditAuth, Action: action,
+	}
+	if target != nil {
+		e.Target, e.TargetID = displayName(target), strconv.FormatInt(target.ID, 10)
+	}
 	if meta != nil {
 		b, _ := json.Marshal(meta)
-		m = string(b)
+		e.Metadata = string(b)
 	}
-	_ = database.NewAuditRepository().Create(&models.AuditEvent{
-		UserID: userID, Username: username, Action: action, Metadata: m, CreatedAt: time.Now(),
-	})
+	c.Locals(auditedLocal, true)
+	_ = database.NewAuditRepository().Create(e)
+}
+
+func userActor(u *models.User) models.Actor {
+	return models.Actor{Kind: models.ActorUser, UserID: u.ID, Name: displayName(u)}
+}
+
+// typedActor is whoever typed this login ID; it is not proof of who they are.
+func typedActor(identifier string) models.Actor {
+	if r := []rune(identifier); len(r) > 100 {
+		identifier = string(r[:100])
+	}
+	return models.Actor{Kind: models.ActorAnonymous, Name: identifier}
 }
 
 // AuthHandler handles authentication endpoints.
@@ -146,6 +166,7 @@ func (h *AuthHandler) Setup(c *fiber.Ctx) error {
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	recordAuth(c, userActor(user), "auth.setup", user, nil)
 	return startSession(c, user)
 }
 
@@ -165,6 +186,8 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	repo := database.NewUserRepository()
 	user, err := repo.FindByUsername(body.Username)
 	if err == sql.ErrNoRows {
+		// Kept on purpose (owner's decision): attempts on IDs that do not exist show who is guessing.
+		recordAuth(c, typedActor(body.Username), "auth.login.failed", nil, map[string]any{"reason": "unknown_account"})
 		return fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", "Invalid username or password")
 	}
 	if err != nil {
@@ -173,6 +196,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 
 	now := time.Now()
 	if user.LockedUntil != nil && now.Before(*user.LockedUntil) {
+		recordAuth(c, typedActor(body.Username), "auth.login.failed", user, map[string]any{"reason": "locked"})
 		return fail(c, fiber.StatusTooManyRequests, "ACCOUNT_LOCKED", "Too many failed attempts. Try again in 15 minutes.")
 	}
 
@@ -181,21 +205,23 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		if err != nil {
 			return internalError(c, ErrCodeDatabase, err)
 		}
-		audit(user.ID, user.Username, "auth.login.failed", map[string]any{"ip": c.IP()})
+		recordAuth(c, typedActor(body.Username), "auth.login.failed", user, map[string]any{"reason": "password", "attempt": user.FailedLogins + 1})
 		if locked {
-			audit(user.ID, user.Username, "auth.login.locked", map[string]any{"ip": c.IP(), "minutes": int(database.LockDuration.Minutes())})
+			recordAuth(c, typedActor(body.Username), "auth.login.locked", user, map[string]any{"minutes": int(database.LockDuration.Minutes())})
 		}
 		return fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", "Invalid username or password")
 	}
 
 	// Checked after the password so a wrong guess cannot tell a disabled account from a missing one.
 	if user.DisabledAt != nil {
+		recordAuth(c, typedActor(body.Username), "auth.login.failed", user, map[string]any{"reason": "disabled"})
 		return fail(c, fiber.StatusForbidden, "ACCOUNT_DISABLED", "This account is disabled")
 	}
 
 	if err := repo.RecordLoginSuccess(user.ID, now); err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	recordAuth(c, userActor(user), "auth.login", nil, nil)
 	return startSession(c, user)
 }
 
@@ -256,7 +282,7 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 	if err := repo.SetPassword(user.ID, hash, false, body.LogoutOthers); err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	audit(user.ID, user.Username, "auth.password.change", map[string]any{"logoutOthers": body.LogoutOthers})
+	recordAuth(c, userActor(user), "auth.password.change", nil, map[string]any{"logoutOthers": body.LogoutOthers})
 	fresh, err := repo.FindByID(user.ID)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
@@ -322,7 +348,7 @@ func (h *AuthHandler) AcceptLink(c *fiber.Ctx) error {
 	if err := repo.RecordLoginSuccess(user.ID, now); err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	audit(user.ID, user.Username, "auth."+purpose+".accept", nil)
+	recordAuth(c, userActor(user), "auth."+purpose+".accept", nil, nil)
 	fresh, err := repo.FindByID(user.ID)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
@@ -333,6 +359,8 @@ func (h *AuthHandler) AcceptLink(c *fiber.Ctx) error {
 // Reset deletes all users and rotates the JWT secret, returning the app to first-run state.
 // POST /auth/reset  (protected, admin only through RoleGuard)
 func (h *AuthHandler) Reset(c *fiber.Ctx) error {
+	// Recorded first: the actor's row is about to go. The audit log itself is kept.
+	recordAudit(c, models.AuditSettings, "auth.reset", "", "", nil)
 	repo := database.NewUserRepository()
 	if err := repo.DeleteAll(); err != nil {
 		return internalError(c, ErrCodeDatabase, err)

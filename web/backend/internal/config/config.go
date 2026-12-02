@@ -84,6 +84,7 @@ type RetentionConfig struct {
 	SpansDays       int `json:"spansDays"`
 	BodyCaptureDays int `json:"bodyCaptureDays"`
 	OtelMetricsDays int `json:"otelMetricsDays"`
+	AuditDays       int `json:"auditDays"` // 30, 90, 180 or 365
 }
 
 // Global config instance
@@ -121,6 +122,7 @@ func Load(configPath string) (*Config, error) {
 			ApiRequestsDays: 14,
 			SpansDays:       7,
 			BodyCaptureDays: 7,
+			AuditDays:       90,
 		},
 	}
 
@@ -179,6 +181,7 @@ func Load(configPath string) (*Config, error) {
 	envInt("EVERYUP_RETENTION_SPANSDAYS", &c.Retention.SpansDays)
 	envInt("EVERYUP_RETENTION_BODYCAPTUREDAYS", &c.Retention.BodyCaptureDays)
 	envInt("EVERYUP_RETENTION_OTELMETRICSDAYS", &c.Retention.OtelMetricsDays)
+	envInt("EVERYUP_RETENTION_AUDITDAYS", &c.Retention.AuditDays)
 	envBool("EVERYUP_ALLOW_PRIVATE_NETWORKS", &c.AllowPrivateNetworks)
 
 	// Set default values for services
@@ -230,13 +233,14 @@ func Get() *Config {
 
 // UpdateSettings updates mutable config fields in memory and persists to config.json.
 // collectInterval is applied on next process start (collector/evaluator read it once).
-func UpdateSettings(consecutiveFailures int, metricsRetention, logsRetention string, collectInterval int) error {
+func UpdateSettings(consecutiveFailures int, metricsRetention, logsRetention string, collectInterval, auditDays int) error {
 	if cfg == nil {
 		return fmt.Errorf("config not initialized")
 	}
 	cfg.Alerts.ConsecutiveFailures = consecutiveFailures
 	cfg.Retention.Metrics = metricsRetention
 	cfg.Retention.Logs = logsRetention
+	cfg.Retention.AuditDays = auditDays
 	cfg.System.CollectInterval = collectInterval
 
 	if configFilePath == "" {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -53,6 +54,10 @@ func (h *UsersHandler) target(c *fiber.Ctx) (*models.User, error) {
 		return nil, fail(c, fiber.StatusNotFound, ErrCodeNotFound, "user not found")
 	}
 	return u, nil
+}
+
+func (h *UsersHandler) record(c *fiber.Ctx, action string, u *models.User, changes []models.AuditChange) {
+	recordAudit(c, models.AuditUser, action, displayName(u), strconv.FormatInt(u.ID, 10), changes)
 }
 
 func (h *UsersHandler) writeError(c *fiber.Ctx, err error) error {
@@ -111,6 +116,9 @@ func (h *UsersHandler) Invite(c *fiber.Ctx) error {
 		if err != nil {
 			return internalError(c, ErrCodeDatabase, err)
 		}
+		h.record(c, "user.invite", user, []models.AuditChange{
+			{Field: "username", After: user.Username}, {Field: "role", After: user.Role}, {Field: "inviteMethod", After: "password"},
+		})
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": fiber.Map{
 			"user": user, "temporary_password": temp,
 		}})
@@ -125,6 +133,10 @@ func (h *UsersHandler) Invite(c *fiber.Ctx) error {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 	user, _ = h.repo.FindByID(user.ID)
+	h.record(c, "user.invite", user, []models.AuditChange{
+		{Field: "username", After: user.Username}, {Field: "role", After: user.Role}, {Field: "inviteMethod", After: "link"},
+		{Field: "inviteExpiresAt", After: expires},
+	})
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": fiber.Map{
 		"user": user, "link": linkResponse(database.LinkInvite, token, expires),
 	}})
@@ -145,6 +157,9 @@ func (h *UsersHandler) SetRole(c *fiber.Ctx) error {
 	if err := h.repo.SetRole(u.ID, body.Role); err != nil {
 		return h.writeError(c, err)
 	}
+	if u.Role != body.Role {
+		h.record(c, "user.role", u, []models.AuditChange{{Field: "role", Before: u.Role, After: body.Role}})
+	}
 	return c.JSON(fiber.Map{"success": true})
 }
 
@@ -160,6 +175,11 @@ func (h *UsersHandler) setDisabled(c *fiber.Ctx, disabled bool) error {
 	if err := h.repo.SetDisabled(u.ID, disabled, time.Now()); err != nil {
 		return h.writeError(c, err)
 	}
+	action := "user.enable"
+	if disabled {
+		action = "user.disable"
+	}
+	h.record(c, action, u, nil)
 	return c.JSON(fiber.Map{"success": true})
 }
 
@@ -172,6 +192,11 @@ func (h *UsersHandler) Delete(c *fiber.Ctx) error {
 	if err := h.repo.SoftDelete(u.ID, time.Now()); err != nil {
 		return h.writeError(c, err)
 	}
+	action := "user.delete"
+	if u.Status == models.UserInvited {
+		action = "user.invite.cancel"
+	}
+	h.record(c, action, u, nil)
 	return c.JSON(fiber.Map{"success": true})
 }
 
@@ -193,5 +218,6 @@ func (h *UsersHandler) Link(c *fiber.Ctx) error {
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	h.record(c, "user.link."+purpose, u, nil)
 	return c.JSON(fiber.Map{"success": true, "data": linkResponse(purpose, token, expires)})
 }

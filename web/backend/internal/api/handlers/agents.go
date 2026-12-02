@@ -314,6 +314,7 @@ func (h *AgentHandler) Create(c *fiber.Ctx) error {
 		}
 		return internalError(c, "DATABASE_ERROR", err)
 	}
+	recordAudit(c, models.AuditMonitor, "collector.create", agent.Name, agent.ID, nil)
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"success": true,
@@ -375,6 +376,7 @@ func normalizeAgentProfile(profile models.AgentProfile) (models.AgentProfile, er
 
 // Delete deactivates an agent (service), revoking its API key without deleting data.
 func (h *AgentHandler) Delete(c *fiber.Ctx) error {
+	name := h.agentName(c.Params("agentId"))
 	if err := h.repo.DeactivateAgent(c.Params("agentId")); err != nil {
 		if err == sql.ErrNoRows {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
@@ -384,7 +386,19 @@ func (h *AgentHandler) Delete(c *fiber.Ctx) error {
 		}
 		return internalError(c, "DATABASE_ERROR", err)
 	}
+	recordAudit(c, models.AuditMonitor, "collector.disconnect", name, c.Params("agentId"), nil)
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// agentName is for the audit log; "" when the Docker environment is unknown.
+func (h *AgentHandler) agentName(id string) string {
+	agents, _ := h.repo.GetAllAgents()
+	for _, a := range agents {
+		if a.ID == id {
+			return a.Name
+		}
+	}
+	return ""
 }
 
 func (h *AgentHandler) GetAll(c *fiber.Ctx) error {

@@ -57,7 +57,7 @@ func (h *TracesHandler) GetByTraceID(c *fiber.Ctx) error {
 	bodyCount := countCapturedBodyEvents(spans)
 	if bodyCount > 0 {
 		if canViewCapturedBodies(claims) {
-			h.auditCapturedBodyView(claims, traceID, bodyCount)
+			h.auditCapturedBodyView(c, traceID, bodyCount)
 		} else {
 			spans = redactCapturedBodyEvents(spans)
 		}
@@ -134,16 +134,17 @@ func redactCapturedBodyEvents(spans []models.Span) []models.Span {
 	return redacted
 }
 
-func (h *TracesHandler) auditCapturedBodyView(claims *crypto.UserClaims, traceID string, bodyCount int) {
-	if h.auditRepo == nil || claims == nil {
+func (h *TracesHandler) auditCapturedBodyView(c *fiber.Ctx, traceID string, bodyCount int) {
+	if h.auditRepo == nil {
 		return
 	}
 	metadata, _ := json.Marshal(map[string]interface{}{
 		"capturedBodyEvents": bodyCount,
 	})
+	a := actorOf(c)
 	_ = h.auditRepo.Create(&models.AuditEvent{
-		UserID:    claims.UserID,
-		Username:  claims.Username,
+		ActorKind: a.Kind, UserID: a.UserID, Username: a.Name, IP: a.IP,
+		Kind:      models.AuditBody,
 		Action:    auditActionViewCapturedBody,
 		TraceID:   traceID,
 		Metadata:  string(metadata),

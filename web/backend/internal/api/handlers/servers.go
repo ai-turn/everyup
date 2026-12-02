@@ -65,11 +65,13 @@ func (h *ServerHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return serverWriteError(c, err)
 	}
+	recordAudit(c, models.AuditMonitor, "server.create", server.Name, server.ID, nil)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": server})
 }
 
 // Update replaces the whole server: an omitted description clears it.
 func (h *ServerHandler) Update(c *fiber.Ctx) error {
+	before, _ := h.repo.GetByID(c.Params("id"))
 	server, invalid, err := h.serverFromRequest(c, c.Params("id"))
 	if invalid != "" {
 		return agentBadRequest(c, "VALIDATION_ERROR", invalid)
@@ -79,6 +81,9 @@ func (h *ServerHandler) Update(c *fiber.Ctx) error {
 	}
 	if err != nil {
 		return serverWriteError(c, err)
+	}
+	if after, _ := h.repo.GetByID(server.ID); before != nil && after != nil {
+		recordAuditUpdate(c, models.AuditMonitor, "server.update", after.Name, after.ID, before, after)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": server})
 }
@@ -99,6 +104,7 @@ func (h *ServerHandler) Delete(c *fiber.Ctx) error {
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
+	existing, _ := h.repo.GetByID(id)
 	monitors := database.NewServiceRepository()
 	for _, monitorID := range targets.MonitorIDs {
 		if err := deleteMonitor(monitors, h.scheduler, monitorID); err != nil {
@@ -118,6 +124,9 @@ func (h *ServerHandler) Delete(c *fiber.Ctx) error {
 	}
 	if err := h.repo.DeleteEmpty(id); err != nil {
 		return serverWriteError(c, err)
+	}
+	if existing != nil {
+		recordAudit(c, models.AuditMonitor, "server.delete", existing.Name, id, nil)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
@@ -139,6 +148,7 @@ func (h *ServerHandler) Merge(c *fiber.Ctx) error {
 	if request.Infrastructure != "" && request.Infrastructure != database.MergeInfrastructureDocker && request.Infrastructure != database.MergeInfrastructureOTel {
 		return agentBadRequest(c, "VALIDATION_ERROR", "infrastructure must be docker or otel")
 	}
+	source, _ := h.repo.GetByID(sourceID)
 	if err := h.repo.Merge(sourceID, request.TargetServerID, request.Infrastructure); err != nil {
 		if errors.Is(err, database.ErrServerMissing) {
 			return serverNotFound(c)
@@ -151,6 +161,10 @@ func (h *ServerHandler) Merge(c *fiber.Ctx) error {
 	}
 	if server == nil {
 		return serverNotFound(c)
+	}
+	if source != nil {
+		recordAudit(c, models.AuditMonitor, "server.merge", source.Name, sourceID,
+			[]models.AuditChange{{Field: "mergedInto", Before: source.Name, After: server.Name}})
 	}
 	return c.JSON(fiber.Map{"success": true, "data": server})
 }

@@ -2,6 +2,7 @@ import { mockMetricQuery } from '../mocks/metricQuery';
 import { statusPagesMock } from '../mocks/statusPages';
 import { usersMock } from '../mocks/users';
 import { apiTokensMock } from '../mocks/apiTokens';
+import { auditMock } from '../mocks/audit';
 /**
  * Mock router for demo mode.
  * Maps API endpoint patterns to mock data so ALL api.* calls (including direct
@@ -714,7 +715,7 @@ function mockLogPatterns(scenario: MockScenario, agentId: string, serverId = '')
 
 const mockAppSettings: AppSettings = {
   alerts: { consecutiveFailures: 3 },
-  retention: { metrics: '30d', logs: '90d' },
+  retention: { metrics: '30d', logs: '90d', auditDays: 90 },
   system: { collectInterval: 30 },
 };
 
@@ -1388,6 +1389,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (statusPage !== undefined || endpoint.startsWith('/status-pages/')) return statusPage as T;
   if (endpoint.startsWith('/users') || endpoint.startsWith('/auth/')) return usersMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
+  if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
   if (method === 'POST' && instrumentationCreate) {
     const input = JSON.parse(typeof body === 'string' ? body : '{}') as { project: string; keys: string[]; captureBodies: boolean };

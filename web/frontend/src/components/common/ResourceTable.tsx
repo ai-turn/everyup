@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { HIDE_BELOW, type HideBelow } from './tableColumns';
 
@@ -28,8 +28,20 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   // table-bleed: 셀 패딩만큼 바깥으로 펼쳐 글자를 본문 정렬선에 맞춘다(§4.5).
   // 가로 스크롤 감싸개는 두지 않는다(§3.9): table-fixed + 우선순위로 어느 폭에서나 목록 폭 안에 맞는다.
   const cls = (column: ResourceColumn<T>) => `${column.hideBelow ? HIDE_BELOW[column.hideBelow] : ''} ${column.className ?? ''}`;
+  // 펼침 행은 보이는 열만큼만 걸친다. 숨은 열까지 걸치면 table-fixed가 폭 없는 숨은 열에 남는 폭을 나눠 준다.
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [span, setSpan] = useState(columns.length);
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    if (!renderDetails || !table) return;
+    const count = () => setSpan([...table.tHead!.rows[0].cells].filter((th) => getComputedStyle(th).display !== 'none').length);
+    count();
+    const observer = new ResizeObserver(count);
+    observer.observe(table.parentElement!);
+    return () => observer.disconnect();
+  }, [renderDetails, columns.length]);
   return <div className="@container table-bleed">
-    <table aria-label={ariaLabel} className="w-full table-fixed border-b border-border text-sm">
+    <table ref={tableRef} aria-label={ariaLabel} className="w-full table-fixed border-b border-border text-sm">
       <thead className="type-label-sm text-text-faint"><tr>{columns.map((column) =>
         <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}>{column.label}</th>,
       )}</tr></thead>
@@ -37,7 +49,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
         const details = renderDetails?.(row);
         return <Fragment key={rowKey(row)}><tr {...tableRowLinkHandlers} className="table-row-link border-t border-border align-middle transition-colors hover:bg-surface-hover">{columns.map((column) =>
           <td key={column.key} className={`min-w-0 px-4 py-2 ${column.align ? 'text-right tabular-nums' : 'text-left'} ${cls(column)}`}>{column.render(row)}</td>,
-        )}</tr>{details && <tr><td colSpan={columns.length} className="p-4">{details}</td></tr>}</Fragment>;
+        )}</tr>{details && <tr><td colSpan={span} className="p-4">{details}</td></tr>}</Fragment>;
       })}</tbody>
     </table>
   </div>;

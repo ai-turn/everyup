@@ -242,6 +242,7 @@ func (h *AlertRuleHandler) Create(c *fiber.Ctx) error {
 	if created == nil {
 		created = rule
 	}
+	recordAudit(c, models.AuditAlert, "alert_rule.create", created.Name, created.ID, nil)
 
 	return c.Status(201).JSON(fiber.Map{
 		"success": true,
@@ -321,6 +322,9 @@ func (h *AlertRuleHandler) Update(c *fiber.Ctx) error {
 	}
 
 	updated, _ := h.repo.GetByID(id)
+	if updated != nil {
+		recordAuditUpdate(c, models.AuditAlert, "alert_rule.update", updated.Name, id, existing, updated)
+	}
 	return c.JSON(fiber.Map{
 		"success": true,
 		"data":    updated,
@@ -370,6 +374,7 @@ func (h *AlertRuleHandler) Delete(c *fiber.Ctx) error {
 			},
 		})
 	}
+	recordAudit(c, models.AuditAlert, "alert_rule.delete", existing.Name, id, nil)
 
 	return c.JSON(fiber.Map{
 		"success": true,
@@ -411,6 +416,7 @@ func (h *AlertRuleHandler) Toggle(c *fiber.Ctx) error {
 			},
 		})
 	}
+	recordAudit(c, models.AuditAlert, map[bool]string{true: "alert_rule.enable", false: "alert_rule.disable"}[newEnabled], existing.Name, id, nil)
 
 	return c.JSON(fiber.Map{
 		"success": true,

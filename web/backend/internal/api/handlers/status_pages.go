@@ -119,6 +119,7 @@ func (h *StatusPageHandler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	recordAudit(c, models.AuditSettings, "status_page.create", page.Name, strconv.FormatInt(id, 10), nil)
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": page})
 }
 
@@ -165,6 +166,13 @@ func (h *StatusPageHandler) Update(c *fiber.Ctx) error {
 	if err := h.repo.Save(&page, logo, logoType); err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	if saved, err := h.repo.Get(current.ID); err == nil {
+		action := "status_page.update"
+		if saved.Published != current.Published {
+			action = map[bool]string{true: "status_page.publish", false: "status_page.unpublish"}[saved.Published]
+		}
+		recordAuditUpdate(c, models.AuditSettings, action, saved.Name, strconv.FormatInt(saved.ID, 10), current, saved)
+	}
 	return h.Get(c)
 }
 
@@ -174,10 +182,14 @@ func (h *StatusPageHandler) Delete(c *fiber.Ctx) error {
 	if err != nil {
 		return statusPageNotFound(c)
 	}
+	existing, _ := h.repo.Get(id)
 	if err := h.repo.Delete(id); errors.Is(err, sql.ErrNoRows) {
 		return statusPageNotFound(c)
 	} else if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
+	}
+	if existing != nil {
+		recordAudit(c, models.AuditSettings, "status_page.delete", existing.Name, strconv.FormatInt(id, 10), nil)
 	}
 	return c.JSON(fiber.Map{"success": true})
 }

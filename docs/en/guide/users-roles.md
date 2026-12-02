@@ -83,5 +83,5 @@ sessions keep working, and first-run setup is unchanged. Nothing to do.
 
 - Invite and reset links are 32 random bytes; the server stores only their SHA-256 hash. The raw link is
   shown once, to the admin who created it.
-- Failed logins (`auth.login.failed`), lockouts (`auth.login.locked`), password changes and link use are
-  written to the audit trail.
+- Sign-ins and failed sign-ins, lockouts, password changes, link use, invites, role changes, disabling
+  and deleting are written to the [audit log](./audit-log.md).
