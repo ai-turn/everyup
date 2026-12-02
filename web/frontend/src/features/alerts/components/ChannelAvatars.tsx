@@ -6,7 +6,9 @@ import { BellOff } from 'lucide-react';
 
 const MAX_CHANNEL_AVATARS = 4;
 
-export function ChannelAvatars({ rule, channels }: { rule: AlertRule; channels: NotificationChannel[] }) {
+/** failed: 채널 목록 조회에 실패했다 — 채널이 없다고 말하지 않는다(H5). */
+export function ChannelAvatars({ rule, channels, failed }: { rule: AlertRule; channels: NotificationChannel[]; failed?: boolean }) {
+  if (failed) return <span className="type-control text-text-faint">확인 불가</span>;
 
   // 채널을 고르지 않은 규칙은 켜진 채널 전부로 보낸다. 고른 채널도 꺼져 있으면 서버가 건너뛴다(alerter/manager.go).
   const ruleChannels = !rule.channelIds || rule.channelIds.length === 0
@@ -19,7 +21,7 @@ export function ChannelAvatars({ rule, channels }: { rule: AlertRule; channels: 
     return (
       <span className="inline-flex max-w-full items-center gap-1.5 type-control text-text-faint">
         <BellOff />
-        <span className="truncate">등록된 알림 채널이 없습니다</span>
+        <span className="truncate">채널 없음</span>
       </span>
     );
   }

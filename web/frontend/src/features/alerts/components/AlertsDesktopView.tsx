@@ -9,6 +9,7 @@ import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
 import { NotificationHistoryTab } from './NotificationHistoryTab';
 import { LoadErrorBanner } from '../../../components/common';
+import { Tooltip } from '../../../components/common/Tooltip';
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import type {
@@ -35,6 +36,8 @@ interface AlertsDesktopViewProps {
   rulesLoading: boolean;
   channelsError: string | null;
   rulesError: string | null;
+  statsError: string | null;
+  onRetryStats: () => void;
   onRetryChannels: () => void;
   onReloadRules: () => void;
   onToggleRule: (id: string) => void;
@@ -63,6 +66,8 @@ export function AlertsDesktopView({
   rulesLoading,
   channelsError,
   rulesError,
+  statsError,
+  onRetryStats,
   onRetryChannels,
   onReloadRules,
   onToggleRule,
@@ -99,10 +104,11 @@ export function AlertsDesktopView({
   const { totalSent, totalFailed, successRate, rateBarColor } = summarize(stats);
   const totalNotifications = totalSent + totalFailed;
 
-  const tabs: { key: TabType; label: string; count?: number }[] = [
-    { key: 'rules',    label: '알림 규칙', count: rules.length },
-    { key: 'history',  label: '발송 이력', count: totalNotifications || undefined },
-    { key: 'channels', label: '알림 채널', count: channels.length },
+  // 조회에 실패한 탭은 0이 아니라 `-`다(H5). 읽는 중에는 숫자를 비운다.
+  const tabs: { key: TabType; label: string; count?: TabCount }[] = [
+    { key: 'rules',    label: '알림 규칙', count: rulesError ? 'failed' : rulesLoading ? undefined : rules.length },
+    { key: 'history',  label: '발송 이력', count: statsError ? 'failed' : totalNotifications || undefined },
+    { key: 'channels', label: '알림 채널', count: channelsError ? 'failed' : isLoading ? undefined : channels.length },
   ];
 
   return (
@@ -135,9 +141,7 @@ export function AlertsDesktopView({
             >
               <span className="inline-flex items-center gap-1.5">
                 {tab.label}
-                {tab.count != null && (
-                  <span className="type-caption tabular-nums text-text">{tab.count}</span>
-                )}
+                <TabCountBadge count={tab.count} />
               </span>
             </button>
           ))}
@@ -148,13 +152,14 @@ export function AlertsDesktopView({
 
       {/* 7일 발송 요약은 발송 이력의 머리다 — 탭 위에 있으면 규칙·채널 탭에서도 표보다 먼저, 더 크게 섰다. */}
       {/* 발송 요약: 수치 타일(Stat) 셋. 타일 안쪽 16px, 라벨 → 값 4px(DESIGN.md §3.7 수치 타일). */}
-      {activeTab === 'history' && <div className="mb-6 grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface py-4">
+      {activeTab === 'history' && statsError && <LoadErrorBanner title="7일 발송 요약을 불러오지 못했습니다" message={statsError} onRetry={onRetryStats} retryLabel="요약 다시 시도" />}
+      {activeTab === 'history' && !statsError && <div className="mb-6 grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface py-4">
         <div className="px-4">
-          <Stat label="발송 (7일)" value={totalSent} />
+          <Stat label="발송 (7일)" value={stats ? totalSent : '-'} />
         </div>
         <div className="px-4">
           <Stat label="실패 (7일)" value={<>
-            <span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{totalFailed}</span>
+            <span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{stats ? totalFailed : '-'}</span>
             {totalFailed > 0 && (
               <Button variant="ghost" size="sm" onClick={viewFailedLogs}>
                 실패 로그 보기
@@ -166,20 +171,23 @@ export function AlertsDesktopView({
           <Stat label="성공률" value={<>
             {successRate != null ? `${successRate}%` : '-'}
             {successRate != null && (
-              <span className="h-1 w-12 self-center overflow-hidden rounded-full bg-surface-hover">
-                <span className={`block h-full ${rateBarColor}`} style={{ width: `${successRate}%` }} />
-              </span>
+              <Tooltip content={RATE_BAR_HINT} focusable>
+                <span role="img" aria-label={`성공률 막대 · ${RATE_BAR_HINT}`} className="h-1 w-12 self-center overflow-hidden rounded-full bg-surface-hover">
+                  <span className={`block h-full ${rateBarColor}`} style={{ width: `${successRate}%` }} />
+                </span>
+              </Tooltip>
             )}
           </>} />
         </div>
       </div>}
 
-      {/* Tab Content */}
+      {/* Tab Content. 채널 폼은 규칙·이력 탭의 `채널 추가`도 연다. */}
+      {channelForm.panel}
       {activeTab === 'history' ? (
-        <NotificationHistoryTab key={historyStatus ?? 'default'} channels={channels} rules={rules} initialStatus={historyStatus} />
+        <NotificationHistoryTab key={historyStatus ?? 'default'} channels={channels} rules={rules} initialStatus={historyStatus}
+          noChannels={!isLoading && !channelsError && channels.length === 0} onAddChannel={() => channelForm.open()} />
       ) : activeTab === 'channels' ? (
         <>
-          {channelForm.panel}
           <div className="space-y-heading">
           {channelsError && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channelsError} onRetry={onRetryChannels} />}
           <ChannelsTable
@@ -199,10 +207,29 @@ export function AlertsDesktopView({
           </div>
         </>
       ) : (
-        <AlertRulesTab rules={rules} channels={channels} rulesLoading={rulesLoading} rulesError={rulesError} onReloadRules={onReloadRules} onToggleRule={onToggleRule} togglingIds={togglingIds} addRequest={ruleAddRequest} onAddRequestHandled={onRuleAddRequestHandled} target={alertTarget} onClearTarget={onClearTarget} />
+        <AlertRulesTab rules={rules} channels={channels} rulesLoading={rulesLoading} rulesError={rulesError} onReloadRules={onReloadRules}
+          channelsLoading={isLoading} channelsError={channelsError} onRetryChannels={onRetryChannels} onAddChannel={() => channelForm.open()} onToggleRule={onToggleRule} togglingIds={togglingIds} addRequest={ruleAddRequest} onAddRequestHandled={onRuleAddRequestHandled} target={alertTarget} onClearTarget={onClearTarget} />
       )}
     </>
   );
+}
+
+type TabCount = number | 'failed';
+
+// 성공률 막대 색의 기준(ruleDisplay.summarize와 같은 값).
+const RATE_BAR_HINT = '95% 이상 정상, 80% 이상 확인 필요, 80% 미만 장애 색';
+
+/** 탭 이름 옆 개수. 조회 실패는 `-`로 쓰고 툴팁·낭독으로 이유를 준다. */
+export function TabCountBadge({ count }: { count?: TabCount }) {
+  if (count == null) return null;
+  if (count === 'failed') {
+    return (
+      <Tooltip content="불러오지 못했습니다">
+        <span className="type-caption text-text-faint"><span aria-hidden="true">-</span><span className="sr-only">불러오지 못함</span></span>
+      </Tooltip>
+    );
+  }
+  return <span className="type-caption tabular-nums text-text">{count}</span>;
 }
 
 // 채널 추가·편집 슬라이드 패널(규칙 탭과 같은 틀). 여는 함수와 패널 요소를 함께 돌려준다.
@@ -294,7 +321,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
         icon={BellOff}
         title="구성된 알림 채널이 없습니다"
         description="Slack, Discord, Telegram 채널을 추가해 알림을 받아보세요."
-        action={{ label: '추가', onClick: onAdd }}
+        action={{ label: '채널 추가', onClick: onAdd }}
       />
     );
   }

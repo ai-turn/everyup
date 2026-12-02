@@ -48,6 +48,7 @@ export function AlertsPage() {
   const [channelsError, setChannelsError] = useState<string | null>(null);
   const [rulesError, setRulesError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
   const [ruleAddRequest, setRuleAddRequest] = useState<RuleAddRequest | null>(null);
   const [mobileRuleInitial, setMobileRuleInitial] = useState<AlertRuleFormInitial | undefined>(undefined);
   // 모바일 규칙 카드의 수정·삭제(A-06). 수정은 목록 행에 없는 channelIds까지 받으려고 규칙을 다시 읽는다.
@@ -104,12 +105,15 @@ export function AlertsPage() {
     }
   };
 
+  // 발송 요약을 못 읽으면 0건이라고 말하지 않는다 — 탭 수와 요약 자리에 실패를 보인다(H5).
   const loadStats = async () => {
+    setStatsError(null);
     try {
       const data = await api.getNotificationHistoryStats(7);
       setStats(data);
-    } catch {
-      // stats are non-critical
+    } catch (error) {
+      setStats(null);
+      setStatsError(getErrorMessage(error));
     }
   };
 
@@ -325,8 +329,8 @@ export function AlertsPage() {
           togglingIds={togglingIds}
           testingIds={testingIds}
           testResults={testResults}
-          errors={{ channels: channelsError, rules: rulesError, history: historyError }}
-          onRetry={{ channels: refreshChannels, rules: loadRules, history: loadHistory }}
+          errors={{ channels: channelsError, rules: rulesError, history: historyError, stats: statsError }}
+          onRetry={{ channels: refreshChannels, rules: loadRules, history: loadHistory, stats: loadStats }}
         />
         <FormSidePanel
           open={mobileRuleFormOpen}
@@ -370,6 +374,8 @@ export function AlertsPage() {
         rulesLoading={rulesLoading}
         channelsError={channelsError}
         rulesError={rulesError}
+        statsError={statsError}
+        onRetryStats={() => void loadStats()}
         onRetryChannels={refreshChannels}
         onReloadRules={() => void loadRules()}
         onToggleRule={handleToggleRule}
