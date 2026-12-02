@@ -10,6 +10,8 @@ import { monitorAddress } from '../uptime/monitorKind';
 import { validateDraft, type DraftErrors } from './maintenanceDraft';
 import { durationHelp, fromLocalInput, toLocalInput, WEEKDAY_ORDER, WEEKDAYS } from './maintenanceText';
 import { Plus, X } from 'lucide-react';
+import { useLeaveGuard } from '../../hooks/useLeaveGuard';
+import { hasChanges } from '../../utils/hasChanges';
 
 const REPEAT_OPTIONS = [{ label: '한 번', value: 'once' }, { label: '매주', value: 'weekly' }] as const;
 
@@ -63,6 +65,7 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
   const [saving, setSaving] = useState(false);
   const id = useId();
   useModalDialog(true, dialogRef);
+  const leave = useLeaveGuard(hasChanges(draft, initial));
 
   const update = (patch: Partial<MaintenanceInput>, clear: (keyof DraftErrors)[]) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -178,6 +181,7 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
           </Button>
         </div>
       </form>
+      {leave.dialog}
     </dialog>
   );
 }

@@ -14,6 +14,8 @@ import {
     type SmtpSecurity,
 } from '../../../services/api';
 import { SetupGuide } from './SetupGuide';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
+import { hasChanges } from '../../../utils/hasChanges';
 import { TelegramPreview, DiscordPreview, SlackPreview, WebhookPreview, EmailPreview, NtfyPreview } from './ChannelPreview';
 import { Bell, CircleAlert, CircleCheck, Mail, Send, Webhook } from 'lucide-react';
 
@@ -158,7 +160,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
     const [testError, setTestError] = useState('');
     const [testTime, setTestTime] = useState('');
 
-    const { register, handleSubmit, watch, reset, getValues, setValue, trigger, formState: { errors } } = useForm<ChannelFormValues>({
+    const { register, handleSubmit, watch, reset, getValues, setValue, trigger, formState: { errors, defaultValues } } = useForm<ChannelFormValues>({
         resolver: zodResolver(schema),
         defaultValues: EMPTY_VALUES,
     });
@@ -168,6 +170,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
     }, [channel, storedConfig, reset]);
 
     const values = watch();
+    const leave = useLeaveGuard(hasChanges(values, defaultValues));
     const watchedType = values.type ?? 'telegram';
     const keepsSecret = isEdit && watchedType === storedType;
     /** 선택 비밀값(헤더 값·토큰)이 저장돼 있는지. 없으면 "저장된 값 유지"라고 말하지 않는다. */
@@ -184,6 +187,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
                 await api.createNotificationChannel(buildPayload(data));
                 toast.success('채널이 추가되었습니다');
             }
+            leave.release();
             onSuccess();
             onCancel();
         } catch (error) {
@@ -220,6 +224,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
 
     return (
         <form id="channel-form" onSubmit={handleSubmit(onSubmit)}>
+            {leave.dialog}
             <div className="max-w-350 mx-auto grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
 
                 {/* ── Left: form steps ─────────────────────────────────── */}

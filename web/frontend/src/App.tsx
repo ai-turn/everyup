@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, Route, Navigate, Outlet, RouterProvider, useRouteError } from 'react-router-dom';
 import { MainLayout } from './components/layout';
 import { NetworkStatusBanner } from './components/feedback/NetworkStatusBanner';
 import { useAuth } from './contexts/AuthContext';
@@ -54,64 +54,79 @@ function ProtectedRoute() {
     : <Navigate to="/login" replace state={{ from: location.pathname }} />;
 }
 
-function App() {
+/** 앱의 바깥 틀: 네트워크 배너와 지연 로딩 경계. 경로가 바뀌면 Outlet만 바뀐다. */
+function Root() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <>
       <NetworkStatusBanner />
       <div className="bg-bg text-text transition-colors duration-200">
         <Suspense fallback={<PageLoader />}>
-          <Routes>
-            {/* 데모 모드에서는 /login 접근 시 홈으로 리다이렉트 */}
-            <Route path="/login" element={env.isDemoMode ? <Navigate to="/" replace /> : <LoginPage />} />
-            <Route element={<ProtectedRoute />}>
-              <Route element={<MainLayout />}>
-                <Route index element={<OverviewPage />} />
-                {/* Docker 환경은 서버다(ADR 0012). 옛 주소는 서버로 간다. */}
-                <Route path="/environments" element={<LegacyEnvironmentsRedirect />} />
-                {/* `/servers/new`는 서버 추가 패널이 열린 목록이다. 같은 ServersPage가 남아 목록의 상태가 이어진다. */}
-                <Route path="/servers" element={<ServersPage />}>
-                  <Route path="new" element={null} />
-                </Route>
-                <Route path="/servers/:serverId" element={<ServerDetailPage />} />
-                <Route path="/servers/:serverId/:capability" element={<ServerDetailPage />} />
-                {/* 인프라 리소스는 서버마다 하나라 대상 주소가 없다(옛 /servers/:s/infrastructure/:id). 쿼리를 두고 탭으로 보낸다. */}
-                <Route path="/servers/:serverId/:capability/:targetId" element={<LegacyServerTabRedirect />} />
-                {/* 앱과 업타임 모니터 하나의 페이지(대상 상세, 2026-11-21). 서버 탭 안의 옛 대상 주소는 쿼리를 옮겨 이리로 보낸다. */}
-                <Route path="/servers/:serverId/apps/:appId" element={<ServerAppPage />} />
-                <Route path="/servers/:serverId/monitors/:monitorId" element={<ServerMonitorPage />} />
-                <Route path="/servers/:serverId/containers/:key" element={<ServerContainerPage />} />
-                <Route path="/servers/:serverId/uptime/:monitorId" element={<LegacyServerMonitorRedirect />} />
-                {(['logs', 'api', 'metrics'] as const).map((kind) => <Route key={kind} path={`/servers/:serverId/${kind}/:appId`} element={<LegacyServerAppRedirect kind={kind} />} />)}
-                <Route path="/agents" element={<LegacyEnvironmentsRedirect />} />
-                {/* 옛 기능별 메뉴의 주소(설계 6.2). 목록은 서버 목록으로, 대상은 그 대상의 서버 화면으로 보낸다. */}
-                {['/services', '/uptime', '/infrastructure', '/api', '/metrics'].map((path) => <Route key={path} path={path} element={<Navigate to="/servers" replace />} />)}
-                <Route path="/uptime/:id" element={<LegacyTargetRedirect kind="uptime" />} />
-                <Route path="/logs/:id" element={<LegacyTargetRedirect kind="logs" />} />
-                <Route path="/api/:id" element={<LegacyTargetRedirect kind="api" />} />
-                <Route path="/metrics/:id" element={<LegacyTargetRedirect kind="metrics" />} />
-                <Route path="/infrastructure/:id" element={<LegacyTargetRedirect kind="infrastructure" />} />
-                <Route path="/logs" element={<LogsPage />} />
-                <Route path="/more" element={<MorePage />} />
-                {/* 그룹은 없어졌다(ADR 0013). 옛 그룹 주소는 서버 목록으로 간다. */}
-                <Route path="/projects/*" element={<LegacyGroupRedirect />} />
-                <Route path="/agents/:agentId" element={<LegacyEnvironmentRedirect />} />
-                <Route path="/agents/:agentId/:tab" element={<LegacyEnvironmentRedirect />} />
-                <Route path="/services/:agentId/:key" element={<LegacyContainerRedirect />} />
-                <Route path="/alerts" element={<AlertsPage />} />
-                <Route path="/alerts/channels/new" element={<ChannelFormPage />} />
-                <Route path="/alerts/channels/:id/edit" element={<ChannelFormPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/settings/maintenance" element={<MaintenancePage />} />
-                <Route path="/settings/status-pages" element={<StatusPagesPage />} />
-                <Route path="/settings/status-pages/:id" element={<StatusPageEditorPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Route>
-            </Route>
-          </Routes>
+          <Outlet />
         </Suspense>
       </div>
-    </BrowserRouter>
+    </>
   );
+}
+
+/** 화면을 그리다 난 오류는 라우터의 기본 오류 화면 대신 main.tsx의 ErrorBoundary로 올려 보낸다(BrowserRouter 때와 같다). */
+function RethrowRouteError(): never {
+  throw useRouteError();
+}
+
+// 데이터 라우터다. 입력이 남은 폼이 뒤로 가기(popstate)까지 막는 useBlocker는 데이터 라우터에서만 된다(useLeaveGuard).
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<Root />} errorElement={<RethrowRouteError />}>
+    {/* 데모 모드에서는 /login 접근 시 홈으로 리다이렉트 */}
+    <Route path="/login" element={env.isDemoMode ? <Navigate to="/" replace /> : <LoginPage />} />
+    <Route element={<ProtectedRoute />}>
+      <Route element={<MainLayout />}>
+        <Route index element={<OverviewPage />} />
+        {/* Docker 환경은 서버다(ADR 0012). 옛 주소는 서버로 간다. */}
+        <Route path="/environments" element={<LegacyEnvironmentsRedirect />} />
+        {/* `/servers/new`는 서버 추가 패널이 열린 목록이다. 같은 ServersPage가 남아 목록의 상태가 이어진다. */}
+        <Route path="/servers" element={<ServersPage />}>
+          <Route path="new" element={null} />
+        </Route>
+        <Route path="/servers/:serverId" element={<ServerDetailPage />} />
+        <Route path="/servers/:serverId/:capability" element={<ServerDetailPage />} />
+        {/* 인프라 리소스는 서버마다 하나라 대상 주소가 없다(옛 /servers/:s/infrastructure/:id). 쿼리를 두고 탭으로 보낸다. */}
+        <Route path="/servers/:serverId/:capability/:targetId" element={<LegacyServerTabRedirect />} />
+        {/* 앱과 업타임 모니터 하나의 페이지(대상 상세, 2026-11-21). 서버 탭 안의 옛 대상 주소는 쿼리를 옮겨 이리로 보낸다. */}
+        <Route path="/servers/:serverId/apps/:appId" element={<ServerAppPage />} />
+        <Route path="/servers/:serverId/monitors/:monitorId" element={<ServerMonitorPage />} />
+        <Route path="/servers/:serverId/containers/:key" element={<ServerContainerPage />} />
+        <Route path="/servers/:serverId/uptime/:monitorId" element={<LegacyServerMonitorRedirect />} />
+        {(['logs', 'api', 'metrics'] as const).map((kind) => <Route key={kind} path={`/servers/:serverId/${kind}/:appId`} element={<LegacyServerAppRedirect kind={kind} />} />)}
+        <Route path="/agents" element={<LegacyEnvironmentsRedirect />} />
+        {/* 옛 기능별 메뉴의 주소(설계 6.2). 목록은 서버 목록으로, 대상은 그 대상의 서버 화면으로 보낸다. */}
+        {['/services', '/uptime', '/infrastructure', '/api', '/metrics'].map((path) => <Route key={path} path={path} element={<Navigate to="/servers" replace />} />)}
+        <Route path="/uptime/:id" element={<LegacyTargetRedirect kind="uptime" />} />
+        <Route path="/logs/:id" element={<LegacyTargetRedirect kind="logs" />} />
+        <Route path="/api/:id" element={<LegacyTargetRedirect kind="api" />} />
+        <Route path="/metrics/:id" element={<LegacyTargetRedirect kind="metrics" />} />
+        <Route path="/infrastructure/:id" element={<LegacyTargetRedirect kind="infrastructure" />} />
+        <Route path="/logs" element={<LogsPage />} />
+        <Route path="/more" element={<MorePage />} />
+        {/* 그룹은 없어졌다(ADR 0013). 옛 그룹 주소는 서버 목록으로 간다. */}
+        <Route path="/projects/*" element={<LegacyGroupRedirect />} />
+        <Route path="/agents/:agentId" element={<LegacyEnvironmentRedirect />} />
+        <Route path="/agents/:agentId/:tab" element={<LegacyEnvironmentRedirect />} />
+        <Route path="/services/:agentId/:key" element={<LegacyContainerRedirect />} />
+        <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/alerts/channels/new" element={<ChannelFormPage />} />
+        <Route path="/alerts/channels/:id/edit" element={<ChannelFormPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings/maintenance" element={<MaintenancePage />} />
+        <Route path="/settings/status-pages" element={<StatusPagesPage />} />
+        <Route path="/settings/status-pages/:id" element={<StatusPageEditorPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Route>
+  </Route>,
+), { basename: import.meta.env.BASE_URL });
+
+function App() {
+  return <RouterProvider router={router} />;
 }
 
 export default App;

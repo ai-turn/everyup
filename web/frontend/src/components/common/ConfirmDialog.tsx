@@ -60,10 +60,14 @@ export function ConfirmDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby="confirm-dialog-title"
+      // 맨 위의 모달이 Escape를 가진다. 밑에 깔린 층까지 닫히면 안 된다: 바깥 <dialog>의 onCancel은 React 트리를 따라,
+      // 오버레이 패널(useOverlay)은 window의 keydown으로 같은 Escape를 받는다.
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         if (!isProcessing) onClose();
       }}
+      onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}
       onClick={(e) => {
         // ::backdrop clicks are delivered with the dialog itself as target.
         if (e.target === e.currentTarget && !isProcessing) onClose();

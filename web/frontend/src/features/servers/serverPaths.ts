@@ -5,14 +5,6 @@ export const SERVERS_PATH = '/servers';
 export const DOCKER_SERVERS_PATH = `${SERVERS_PATH}?connection=docker`;
 /** 서버 추가 패널이 열린 서버 목록(밀기 패널, DESIGN.md §7). */
 export const NEW_SERVER_PATH = '/servers/new';
-/**
- * 서버 목록(`/servers`)과 서버 추가 패널이 열린 목록(`/servers/new`)인가. 둘은 같은 화면이라 이 사이의 이동은 패널의 입력을 지우지 않는다.
- * 앱의 base 경로(`/everyup/demo/` 등)가 앞에 붙어도 된다.
- */
-export function isServersListPath(pathname: string): boolean {
-  return /(?:^|\/)servers(?:\/new)?\/?$/.test(pathname);
-}
-
 /** 여러 서버를 가로지르는 로그 요약. 사이드바에서는 서버 섹션에 속한다(설계 6.6). */
 export const ALL_LOGS_PATH = '/logs';
 

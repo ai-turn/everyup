@@ -6,6 +6,7 @@ import { Button, ButtonLink, ConfirmDialog, CopyButton, COPY_ACTION_SUBTLE, Inpu
 import { Field } from '../../features/alerts/components/FormLayout';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { copyTextToClipboard } from '../../hooks/useClipboardCopy';
+import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { api, type PublicStatusPage, type StatusPage, type StatusPageTheme } from '../../services/api';
 import { env } from '../../config/env';
 import { getErrorMessage } from '../../utils/errors';
@@ -161,7 +162,9 @@ function DisplayBlock({ settings, change }: { settings: Settings; change: Change
 export function StatusPageEditorPage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
-  const { page, settings, rows, monitors, logo, preview, loadError, save, blocked, change, changeRows, pickLogo, clearLogo, reload } = useStatusPageEditor(id);
+  const { unsaved, page, settings, rows, monitors, logo, preview, loadError, save, blocked, change, changeRows, pickLogo, clearLogo, reload } = useStatusPageEditor(id);
+  // 바꾸는 즉시 저장하지만, 디바운스 중이거나 저장이 막혀 있으면 떠날 때 묻는다.
+  const leave = useLeaveGuard(unsaved);
   const [confirmDelete, setConfirmDelete] = useState(false);
   useBreadcrumb([{ label: '상태 페이지', to: '/settings/status-pages' }, { label: settings?.name || '…' }]);
 
@@ -169,6 +172,7 @@ export function StatusPageEditorPage() {
     try {
       await api.deleteStatusPage(id);
       toast.success('상태 페이지를 삭제했습니다');
+      leave.release();
       navigate('/settings/status-pages');
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -190,6 +194,7 @@ export function StatusPageEditorPage() {
 
   return (
     <div>
+      {leave.dialog}
       <PageHeader
         title={settings.name || '상태 페이지'}
         truncateTitle
