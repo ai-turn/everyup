@@ -10,6 +10,7 @@ import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRules
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
 import { useListView } from '../../../hooks/useListView';
 import { BellOff, Funnel, ListChecks, LoaderCircle } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 /** 상단 `추가`나 URL(`new=metric`)이 규칙 폼을 열 때 보내는 요청. 탭이 받아 폼을 연 뒤 onAddRequestHandled로 비운다. */
 export interface RuleAddRequest { initial?: AlertRuleFormInitial }
@@ -98,7 +99,7 @@ export function NoChannelsNotice({ onAddChannel }: { onAddChannel: () => void })
         <p className="type-label text-text">알림 채널이 없어 알림을 보내지 않습니다</p>
         <p className="type-body text-text-muted">채널을 추가하면 규칙이 발동할 때 그 채널로 보냅니다.</p>
       </div>
-      <Button size="sm" variant="secondary" onClick={onAddChannel}>채널 추가</Button>
+      <AdminOnly><Button size="sm" variant="secondary" onClick={onAddChannel}>채널 추가</Button></AdminOnly>
     </div>
   );
 }

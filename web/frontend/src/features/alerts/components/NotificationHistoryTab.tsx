@@ -13,6 +13,7 @@ import { LoadErrorBanner } from '../../../components/common';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { describeDeliveryError } from '../deliveryError';
 import { Inbox, LoaderCircle } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 // 유형 이름은 규칙 탭의 카테고리와 같은 말을 쓴다(A-11). 업타임은 저장값 두 개(endpoint·uptime)를 묶는다.
 const HISTORY_TYPE_LABELS: Record<string, string> = {
@@ -75,7 +76,7 @@ export function HistoryEmpty({ title, noChannels, onAddChannel }: { title: strin
           {noChannels ? '알림 채널이 없어 규칙이 발동해도 보내지 않습니다.' : '규칙이 발동해 채널로 보내면 여기에 쌓입니다.'}
         </p>
       </div>
-      {noChannels && onAddChannel && <Button variant="secondary" size="sm" onClick={onAddChannel}>채널 추가</Button>}
+      {noChannels && onAddChannel && <AdminOnly><Button variant="secondary" size="sm" onClick={onAddChannel}>채널 추가</Button></AdminOnly>}
     </div>
   );
 }

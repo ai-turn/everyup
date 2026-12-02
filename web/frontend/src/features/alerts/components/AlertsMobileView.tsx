@@ -176,7 +176,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
         <p className="type-body text-text-muted">
           구성된 알림 채널이 없습니다
         </p>
-        <Button variant="ghost" onClick={onAddChannel}>채널 추가</Button>
+        <AdminOnly><Button variant="ghost" onClick={onAddChannel}>채널 추가</Button></AdminOnly>
       </div>
     </div>
   );
@@ -260,7 +260,7 @@ function MobileRulesPanel({ channels, isLoading, alertTarget, rulesLoading, erro
         <p className="type-body text-text-muted">
           등록된 알림 규칙이 없습니다
         </p>
-        <Button variant="ghost" onClick={onAddRule}>규칙 추가</Button>
+        <AdminOnly><Button variant="ghost" onClick={onAddRule}>규칙 추가</Button></AdminOnly>
       </div>
     </div>
   );
