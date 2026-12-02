@@ -119,7 +119,7 @@ test('demo alert history speaks like the rules tab and matches each rule', () =>
     const rule = rules.find(r => r.id === row.ruleId)!;
     // 내부 표기(`cpu gt 80`) 대신 규칙 탭과 같은 조건 문구다.
     expect(row.message).toBe(compactTrigger(rule));
-    expect(row.message).not.toMatch(/(gt|gte|lt|lte)/);
+    expect(row.message).not.toMatch(/\b(gt|gte|lt|lte)\b/);
     // 켜져 있고 그 채널로 보내는 규칙만 발송 기록을 남긴다.
     expect(rule.isEnabled).toBe(true);
     expect(rule.channelIds).toContain(row.channelId);
