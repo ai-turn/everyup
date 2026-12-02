@@ -235,7 +235,7 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 | **메트릭** | 앱이 보낸 OpenTelemetry 메트릭 이름 | `jvm.memory.used`가 기준을 넘을 때 |
 | **인프라** | CPU, MEMORY, DISK | 디스크 사용률이 90%를 넘을 때 |
 
-인프라 규칙 세 개(High CPU Usage, High Memory Usage, Disk Almost Full)와 업타임 규칙
+인프라 규칙 세 개(**CPU 사용률 높음**, **메모리 사용률 높음**, **디스크 공간 부족**)와 업타임 규칙
 **인증서 만료 14일 이내**가 처음부터 들어 있지만 꺼져 있습니다. 필요하면 규칙 목록의 토글로 켜세요.
 인증서 규칙은 [인증서 만료 알림](./uptime-monitors#cert-expiry)을 참고하세요.
 

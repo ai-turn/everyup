@@ -97,7 +97,7 @@ const mockAlertRules: AlertRule[] = [
   },
   {
     id: '1',
-    name: 'High CPU Usage',
+    name: 'CPU 사용률 높음',
     type: 'resource',
     agentId: 'infra_mock_db_01',
     metric: 'cpu',
@@ -149,7 +149,7 @@ const mockAlertRules: AlertRule[] = [
   },
   { id: 'orders-errors', name: 'Order API error rate', type: 'request', serviceId: 'observed_mock_orders', metric: 'error_rate', operator: 'gt', threshold: 5, duration: 5, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['3'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   { id: 'billing-queue', name: 'Billing queue backlog', type: 'service', serviceId: 'observed_mock_billing', metric: 'otel_metric', metricName: 'queue.messages.pending', operator: 'gt', threshold: 100, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
-  { id: 'system-boot', name: 'Server Boot Notification', type: 'system', metric: 'status_change', operator: 'gt', threshold: 0, duration: 0, severity: 'info', isEnabled: true, isSystem: true, cooldown: 0, message: 'Server has been started', channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
+  { id: 'system-boot', name: 'EveryUp 시작 알림', type: 'system', metric: 'status_change', operator: 'gt', threshold: 0, duration: 0, severity: 'info', isEnabled: true, isSystem: true, cooldown: 0, message: 'EveryUp이 시작되었습니다', channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
   { id: 'search-logs', name: 'Search indexing errors', type: 'log', serviceId: 'observed_mock_search', metric: 'log_level', operator: 'gte', threshold: 1, duration: 5, severity: 'warning', isEnabled: false, isSystem: false, cooldown: 300, channelIds: ['2'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
 ];
 

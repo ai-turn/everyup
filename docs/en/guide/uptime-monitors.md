@@ -66,8 +66,10 @@ with the [Docker Collector](./quickstart#docker).
 ::: tip Ping permission
 Ping uses an unprivileged ICMP socket, so it needs no root. Docker 20.10 and later allow this socket
 in containers, so it works in the shipped image without extra setup. If another runtime such as
-Kubernetes reports **Ping is not permitted**, include the container's group (GID 1000 in the
-default image) in the kernel setting `net.ipv4.ping_group_range`.
+Kubernetes reports **Ping을 보낼 권한이 없습니다** (Not permitted to send pings), include the container's group (GID 1000 in the
+default image) in the kernel setting `net.ipv4.ping_group_range`. Windows offers no such socket, so a
+binary run directly on Windows fails with **이 환경에서는 Ping을 보낼 수 없습니다** (Ping is not available here);
+run ping monitors from the Docker image.
 :::
 
 ## Status and management
@@ -126,6 +128,7 @@ job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp
 Both GET and POST work. The token in the URL is the only credential, so keep it private. If it
 leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops working at once. Each URL accepts up to 30 calls a minute.
 
+- **Before the first signal**: a new monitor stays **확인 대기** (Waiting for check) until its first signal and never counts as down, since the job may not be wired up yet.
 - **When it is down**: if no signal arrives within last signal + job interval + grace period, EveryUp records one failure and opens an outage.
   While the job stays silent, another failure is recorded every job interval. The next signal recovers it.
 - After EveryUp restarts, the wait starts again from that moment, so signals sent while EveryUp was down do not count as missed.

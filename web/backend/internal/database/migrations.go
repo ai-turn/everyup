@@ -334,6 +334,9 @@ func migrate() error {
 	if err := migrateV68(); err != nil {
 		return fmt.Errorf("v68 migration failed: %w", err)
 	}
+	if err := migrateV69(); err != nil {
+		return fmt.Errorf("v69 migration failed: %w", err)
+	}
 
 	return nil
 }
@@ -735,8 +738,8 @@ func migrateV14() error {
 			INSERT INTO alert_rules (id, name, type, metric, operator, threshold, duration,
 			                         severity, is_enabled, cooldown, message, is_system, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		`, "system-boot", "Server Boot Notification", "system", "status_change", "gt", 0, 0,
-			"info", 1, 0, "Server has been started", 1, now, now)
+		`, "system-boot", "EveryUp 시작 알림", "system", "status_change", "gt", 0, 0,
+			"info", 1, 0, bootMessageKorean, 1, now, now)
 		if err != nil {
 			return fmt.Errorf("failed to seed system boot rule: %w", err)
 		}
@@ -1697,9 +1700,9 @@ func seedDefaultAlertRules() {
 		threshold                  float64
 		duration                   int
 	}{
-		{"preset-cpu-critical", "High CPU Usage", "cpu", "critical", 90, 3},
-		{"preset-mem-critical", "High Memory Usage", "memory", "critical", 85, 3},
-		{"preset-disk-critical", "Disk Almost Full", "disk", "critical", 90, 1},
+		{"preset-cpu-critical", "CPU 사용률 높음", "cpu", "critical", 90, 3},
+		{"preset-mem-critical", "메모리 사용률 높음", "memory", "critical", 85, 3},
+		{"preset-disk-critical", "디스크 공간 부족", "disk", "critical", 90, 1},
 	}
 
 	now := time.Now()
