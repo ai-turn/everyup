@@ -96,7 +96,7 @@ export function LoginPage() {
             {isSetup ? '초기 설정' : '로그인'}
           </h1>
           <p className="type-body text-text-muted mt-intra">
-            {isSetup ? '처음 실행되었습니다. EveryUp을 관리할 계정을 만드세요' : '관리자 계정으로 로그인하세요'}
+            {isSetup ? '처음 실행되었습니다. EveryUp을 관리할 계정을 만드세요' : '계정으로 로그인하세요'}
           </p>
         </div>
 

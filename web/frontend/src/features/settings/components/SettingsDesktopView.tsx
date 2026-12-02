@@ -9,6 +9,7 @@ import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
 import { MaintenanceSection } from './MaintenanceSection';
 import { StatusPagesSection } from './StatusPagesSection';
+import { UsersSection } from '../../users/UsersSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
 import { RefreshCwOff } from 'lucide-react';
@@ -58,7 +59,7 @@ export function SettingsDesktopView({
   onResetCancel,
   onRetryLoad,
 }: SettingsDesktopViewProps) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const collectOptions = COLLECT_INTERVAL_OPTIONS.includes(collectInterval)
     ? COLLECT_INTERVAL_OPTIONS
     : [...COLLECT_INTERVAL_OPTIONS, collectInterval].sort((a, b) => a - b);
@@ -81,6 +82,7 @@ export function SettingsDesktopView({
               <AccountSection />
             </div>
           )}
+          <UsersSection />
 
           <section id="sec-ui" className="scroll-mt-4">
             <SectionCard title="화면">
@@ -88,7 +90,9 @@ export function SettingsDesktopView({
             </SectionCard>
           </section>
 
+          {/* 읽기 전용 계정은 설정을 보기만 한다(서버도 막는다). fieldset이 안의 컨트롤을 한 번에 끈다. */}
           <section id="sec-data" className="scroll-mt-4">
+            <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
             <SectionCard title="데이터 수집 및 보존">
               {backendLoading ? (
                 <div className="space-y-label">
@@ -133,11 +137,14 @@ export function SettingsDesktopView({
                 </>
               )}
             </SectionCard>
+            </fieldset>
           </section>
 
           {/* Alert threshold — 선택 즉시 저장 */}
           <section id="sec-alert" className="scroll-mt-4">
-            <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
+            <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
+              <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
+            </fieldset>
           </section>
 
           <section id="sec-maintenance" className="scroll-mt-4">
@@ -149,7 +156,7 @@ export function SettingsDesktopView({
           <AuditLogSection />
 
           {/* Account Reset — ver2 프로토타입 오마주: 중립 카드 + 우측 붉은 텍스트 액션 */}
-          <section id="sec-danger" className="scroll-mt-4">
+          {isAdmin && <section id="sec-danger" className="scroll-mt-4">
             <SectionCard title="계정 초기화" subtitle="관리자 계정을 삭제하고 최초 설정 상태로 초기화합니다">
               <div className="flex items-center justify-between gap-4">
                 <p className="type-body text-text-muted">
@@ -160,7 +167,7 @@ export function SettingsDesktopView({
                 </Button>
               </div>
             </SectionCard>
-          </section>
+          </section>}
 
         </div>
       </div>

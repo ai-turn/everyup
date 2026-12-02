@@ -27,6 +27,8 @@ const ROUTES = [
   './alerts/channels/new',
   './settings',
   './settings/maintenance',
+  './settings/users',
+  './settings/users/new',
   `./servers/server_mock_mail_relay/monitors/uptime_mock_smtp`,
   './settings/status-pages/1',
   './status/demo',

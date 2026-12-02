@@ -14,6 +14,7 @@ import { receiptCollection } from '../../telemetry/signals';
 import { ConnectPrompt } from '../components/ConnectPrompt';
 import type { AppTabItem } from './appTabs';
 import { Clock, Plus } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 interface PanelProps { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onRotateKey: () => void; onChanged: () => Promise<void> }
 
@@ -23,7 +24,7 @@ export function AppTabBody({ tab, connected, onConnect, ...panel }: PanelProps &
     const target = SIGNAL_TARGET[tab.signal];
     return (
       <ConnectPrompt title={`이 앱의 ${connectObject(target)} 연결하세요`} description={`${tab.connect} 연결을 누르면 이 앱의 API Key에 권한을 더하고 설정 예시를 받습니다.`}>
-        <Button onClick={onConnect}><Plus />{connectAction(target)}</Button>
+        <AdminOnly><Button onClick={onConnect}><Plus />{connectAction(target)}</Button></AdminOnly>
       </ConnectPrompt>
     );
   }

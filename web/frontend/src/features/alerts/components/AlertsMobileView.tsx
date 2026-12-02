@@ -19,6 +19,7 @@ import { NoChannelsNotice } from './AlertRulesTab';
 import { HistoryEmpty } from './NotificationHistoryTab';
 import { describeDeliveryError } from '../deliveryError';
 import { BellOff, CircleAlert, CircleCheck, Clock, Funnel, ListChecks, type LucideIcon, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 type MobileTab = 'channels' | 'rules' | 'history';
 
@@ -82,10 +83,10 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
       {/* Header */}
       <PageHeader menu title="알림">
         {activeTab !== 'history' && (
-          <Button onClick={activeTab === 'rules' ? onAddRule : onAddChannel}>
+          <AdminOnly><Button onClick={activeTab === 'rules' ? onAddRule : onAddChannel}>
             <Plus />
             {activeTab === 'rules' ? '규칙 추가' : '채널 추가'}
-          </Button>
+          </Button></AdminOnly>
         )}
       </PageHeader>
 

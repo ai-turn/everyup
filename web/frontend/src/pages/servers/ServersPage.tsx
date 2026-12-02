@@ -14,6 +14,7 @@ import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useListSearch } from '../../hooks/useListSearch';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { Plus, RefreshCwOff, Search, Server } from 'lucide-react';
+import { AdminOnly } from '../../contexts/AuthContext';
 
 function ServerListSkeleton() {
   return <div role="status" className="space-y-label">
@@ -102,7 +103,7 @@ export function ServersPage() {
           </div>
         }>
         {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다. */}
-        <ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding}><Plus />서버 추가</ButtonLink>
+        <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding}><Plus />서버 추가</ButtonLink></AdminOnly>
       </PageHeader>
 
       {/* G안: 상태 탭(밑줄) 한 줄, 오른쪽에 검색과 연결 방식. 탭 줄 아래 선이 목록의 시작이다. */}
@@ -145,7 +146,7 @@ export function ServersPage() {
           : !hasRows ? (
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
               description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트는 서버를 추가할 때 Docker Collector 설치를 고릅니다.">
-              <ButtonLink to={addPath} state={{ fromList: true }}>서버 추가</ButtonLink>
+              <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }}>서버 추가</ButtonLink></AdminOnly>
             </EmptyState>
           ) : (
             <section aria-label="서버" aria-busy={loading || undefined}>

@@ -5,6 +5,7 @@ import {
   useClick, useDismiss, useFloating, useInteractions, useListNavigation, useRole,
 } from '@floating-ui/react';
 import { Tooltip } from './Tooltip';
+import { useIsAdmin } from '../../contexts/AuthContext';
 import { EllipsisVertical, type LucideIcon } from 'lucide-react';
 
 export interface OverflowMenuItem {
@@ -43,7 +44,9 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
     useClick(context), useDismiss(context), useRole(context, { role: 'menu' }),
     useListNavigation(context, { listRef, activeIndex: active, onNavigate: setActive, loop: true }),
   ]);
-  if (items.length === 0) return null;
+  // 더보기의 항목은 모두 바꾸는 조작이다. 읽기 전용 계정에게는 메뉴째 숨긴다(서버도 막는다).
+  const isAdmin = useIsAdmin();
+  if (items.length === 0 || !isAdmin) return null;
   // 고른 항목이 대화 상자를 열면, 닫힐 때 포커스가 사라진 메뉴 항목이 아니라 이 버튼으로 돌아오게 먼저 버튼에 둔다.
   const choose = (item: OverflowMenuItem) => { setOpen(false); (elements.domReference as HTMLElement | null)?.focus(); item.onSelect?.(); };
   const itemClass = (item: OverflowMenuItem) => `flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left type-control transition-colors sm:min-h-9 focus-visible:bg-surface-hover not-aria-disabled:hover:bg-surface-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${item.danger ? 'text-crit-text' : 'text-text'}`;

@@ -11,6 +11,7 @@ import { useConnectRequested } from '../useConnectRequested';
 import { appPanelStatus, capabilityTargets, dockerCollects, type ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 const COPY = {
   api: {
@@ -76,7 +77,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     if (apps.length === 0) {
       return (
         <ConnectPrompt title={copy.connectTitle} description={copy.connectDescription}>
-          <Button onClick={openSetup}><Plus />{label}</Button>
+          <AdminOnly><Button onClick={openSetup}><Plus />{label}</Button></AdminOnly>
         </ConnectPrompt>
       );
     }
@@ -99,7 +100,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     <>
       {content()}
       {!unknown && (apps.length > 0 || docker) && (
-        <TabAction slot={actionSlot}><Button variant="secondary" onClick={openSetup}><Plus />{label}</Button></TabAction>
+        <TabAction slot={actionSlot}><AdminOnly><Button variant="secondary" onClick={openSetup}><Plus />{label}</Button></AdminOnly></TabAction>
       )}
       {adding && <DirectTelemetrySetupDialog signal={copy.signal} serverName={row.server.name} description="앱의 OpenTelemetry 데이터를 EveryUp에 연결합니다."
         serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }} onCreated={(service) => void finishCreate(service.id)} />}

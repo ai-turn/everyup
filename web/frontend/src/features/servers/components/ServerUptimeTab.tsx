@@ -11,6 +11,7 @@ import { useConnectRequested } from '../useConnectRequested';
 import type { ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 /**
  * 업타임 탭: 모니터가 없으면 연결 안내, 있으면 목록(하나여도). 모니터를 누르면 그 모니터의 페이지로 간다(DESIGN.md §4.7 대상 상세).
@@ -33,7 +34,7 @@ export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, actio
   };
 
   const label = connectAction('uptime');
-  const addButton = <Button variant="secondary" onClick={() => setAdding(true)}><Plus />{label}</Button>;
+  const addButton = <AdminOnly><Button variant="secondary" onClick={() => setAdding(true)}><Plus />{label}</Button></AdminOnly>;
 
   const content = () => {
     // 이전 목록에 모니터가 없어도 다시 불러오지 못했으면 연결되지 않았다고 단정하지 않는다.
@@ -41,7 +42,7 @@ export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, actio
     if (monitors.length === 0) {
       return (
         <ConnectPrompt title="이 서버의 업타임 모니터를 추가하세요" description="확인할 URL이나 호스트와 포트만 입력하면 됩니다. 서버에 설치할 것은 없습니다.">
-          <Button onClick={() => setAdding(true)}><Plus />{label}</Button>
+          <AdminOnly><Button onClick={() => setAdding(true)}><Plus />{label}</Button></AdminOnly>
         </ConnectPrompt>
       );
     }

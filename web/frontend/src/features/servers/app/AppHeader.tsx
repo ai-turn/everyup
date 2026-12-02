@@ -11,6 +11,7 @@ import { serverPath } from '../serverPaths';
 import type { ServerRow } from '../serverStatus';
 import type { AppTabItem, appSummary } from './appTabs';
 import { ArrowRight, Ban, Bell, KeyRound } from 'lucide-react';
+import { ViewerLock } from '../../../components/common/ViewerLock';
 
 type HeaderProps = Parameters<typeof TargetHeader>[0];
 
@@ -49,7 +50,7 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
       fields={[
         { label: 'API Key', value: <>
           <span className="truncate font-mono">{connection.apiKeyMasked || '마스킹된 키 없음'}</span>
-          <Button variant="ghost" className="ml-auto" onClick={connection.onRotateKey}><KeyRound />키 재발급</Button>
+          <span className="ml-auto"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />키 재발급</Button></ViewerLock></span>
         </> },
         { label: '수집 데이터', value: signalList(app.signals) },
         ...(app.signals.includes('logs') ? [{ label: '수집 레벨', value: <LogIngestLevels observedServiceId={app.id} /> }] : []),

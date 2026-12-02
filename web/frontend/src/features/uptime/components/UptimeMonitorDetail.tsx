@@ -26,6 +26,7 @@ import { PushSignalSection } from './PushSignalSection';
 import { maintenanceDayLines, rangeLabel, runsOnDate } from '../../maintenance/maintenanceText';
 import { maintenanceEditPath } from '../../maintenance/maintenancePaths';
 import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
+import { ViewerLock } from '../../../components/common/ViewerLock';
 
 type ResponseRange = GlobalTimeRange;
 const RESPONSE_WINDOW = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 } as const;
@@ -335,7 +336,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           <UptimeLatestCheck monitor={monitor} metrics={metrics} incidents={incidents}
             incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
-          <ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} />
+          <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
         </>}
         // 업타임 모니터는 EveryUp이 직접 확인한다: 연결 방식은 확인 대상과 간격이고, 그것을 바꾸는 곳은 수정이다.
         connection={{

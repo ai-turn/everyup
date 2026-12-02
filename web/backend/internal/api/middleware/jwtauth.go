@@ -68,9 +68,9 @@ var viewerWrites = []struct {
 	method string
 	path   *regexp.Regexp
 }{
-	{fiber.MethodPost, regexp.MustCompile(`^/auth/password$`)},            // own password change
-	{fiber.MethodPost, regexp.MustCompile(`^/incidents/[^/]+/ack$`)},      // incident acknowledgement (team feature 4)
-	{fiber.MethodDelete, regexp.MustCompile(`^/incidents/[^/]+/ack$`)},    // withdraw own acknowledgement
+	{fiber.MethodPost, regexp.MustCompile(`^/auth/password$`)},         // own password change
+	{fiber.MethodPost, regexp.MustCompile(`^/incidents/[^/]+/ack$`)},   // incident acknowledgement (team feature 4)
+	{fiber.MethodDelete, regexp.MustCompile(`^/incidents/[^/]+/ack$`)}, // withdraw own acknowledgement
 }
 
 // Admin-only reads: user management, the audit trail, and secrets a viewer must not copy.

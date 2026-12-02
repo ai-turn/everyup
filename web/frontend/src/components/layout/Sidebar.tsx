@@ -6,6 +6,7 @@ import { DemoScenarioSwitcher } from './DemoScenarioSwitcher';
 import { DemoHelpLinks } from './DemoHelpLinks';
 import { OPEN_PALETTE_EVENT } from './CommandPalette';
 import { NAV_SECTIONS, sectionFor } from './navSections';
+import { roleLabel } from '../../features/users/userDisplay';
 import { type LucideIcon, Search } from 'lucide-react';
 
 interface NavItemProps {
@@ -92,11 +93,11 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
       {user && (
         <div className="flex h-10 shrink-0 items-center gap-2 border-t border-border px-2.5 pt-2">
           <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-bg type-label-sm text-accent">
-            {user.username.slice(0, 1).toUpperCase()}
+            {(user.name || user.username).slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate type-label-sm text-text">{user.username}</span>
-            <span className="block type-caption text-text-faint">관리자</span>
+            <span className="block truncate type-label-sm text-text">{user.name || user.username}</span>
+            <span className="block type-caption text-text-faint">{roleLabel(user.role)}</span>
           </span>
         </div>
       )}

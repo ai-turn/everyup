@@ -15,6 +15,9 @@ const StatusPagesPage       = lazy(() => import('./pages/settings/StatusPagesPag
 const StatusPageEditorPage  = lazy(() => import('./pages/settings/StatusPageEditorPage').then(m => ({ default: m.StatusPageEditorPage })));
 const NotFoundPage          = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const LoginPage             = lazy(() => import('./pages/auth/LoginPage').then(m => ({ default: m.LoginPage })));
+const AccountLinkPage       = lazy(() => import('./pages/auth/AccountLinkPage').then(m => ({ default: m.AccountLinkPage })));
+const ForcedPasswordPage    = lazy(() => import('./pages/auth/AccountLinkPage').then(m => ({ default: m.ForcedPasswordPage })));
+const UsersPage             = lazy(() => import('./pages/settings/UsersPage').then(m => ({ default: m.UsersPage })));
 const ChannelFormPage       = lazy(() => import('./pages/alerts/ChannelFormPage').then(m => ({ default: m.ChannelFormPage })));
 const LogsPage              = lazy(() => import('./pages/capabilities/LogsPage').then(m => ({ default: m.LogsPage })));
 const MorePage              = lazy(() => import('./pages/capabilities/MorePage').then(m => ({ default: m.MorePage })));
@@ -46,7 +49,9 @@ function PageLoader() {
 }
 
 function ProtectedRoute() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  // 임시 비밀번호로 들어왔으면 바꾸기 전까지 이 화면뿐이다(서버도 다른 요청을 막는다).
+  if (user?.must_change_password) return <ForcedPasswordPage />;
   // 데모 모드에서는 인증 없이 통과
   if (env.isDemoMode) return <Outlet />;
   return isAuthenticated
@@ -78,6 +83,9 @@ const router = createBrowserRouter(createRoutesFromElements(
   <Route element={<Root />} errorElement={<RethrowRouteError />}>
     {/* 데모 모드에서는 /login 접근 시 홈으로 리다이렉트 */}
     <Route path="/login" element={env.isDemoMode ? <Navigate to="/" replace /> : <LoginPage />} />
+    {/* 초대·비밀번호 재설정 링크. 로그인 전에 여는 공개 화면이다. */}
+    <Route path="/invite/:token" element={<AccountLinkPage kind="invite" />} />
+    <Route path="/reset/:token" element={<AccountLinkPage kind="reset" />} />
     <Route element={<ProtectedRoute />}>
       <Route element={<MainLayout />}>
         <Route index element={<OverviewPage />} />
@@ -117,6 +125,10 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/alerts/channels/:id/edit" element={<ChannelFormPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/settings/maintenance" element={<MaintenancePage />} />
+        {/* `/settings/users/new`는 초대 패널이 열린 사용자 목록이다(서버 추가와 같다). */}
+        <Route path="/settings/users" element={<UsersPage />}>
+          <Route path="new" element={null} />
+        </Route>
         <Route path="/settings/status-pages" element={<StatusPagesPage />} />
         <Route path="/settings/status-pages/:id" element={<StatusPageEditorPage />} />
         <Route path="*" element={<NotFoundPage />} />

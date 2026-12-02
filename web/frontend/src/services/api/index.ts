@@ -6,6 +6,7 @@ import { observedServicesApi } from './observedServices';
 import { serversApi } from './servers';
 import { maintenanceApi } from './maintenance';
 import { statusPagesApi } from './statusPages';
+import { usersApi } from './users';
 
 /**
  * 중앙 API 클라이언트 싱글톤.
@@ -23,6 +24,7 @@ export const api = {
   ...serversApi,
   ...maintenanceApi,
   ...statusPagesApi,
+  ...usersApi,
 };
 
 // Re-export all types — 기존 import 경로 유지
@@ -156,3 +158,13 @@ export type {
   DirectMetricPointQuery,
   DirectApiRequestQuery,
 } from './observedServices';
+export type {
+  InviteInput,
+  InviteResult,
+  LinkInfo,
+  SessionUser,
+  TeamUser,
+  UserLink,
+  UserRole,
+  UserStatus,
+} from './users';

@@ -1,5 +1,6 @@
 import { mockMetricQuery } from '../mocks/metricQuery';
 import { statusPagesMock } from '../mocks/statusPages';
+import { usersMock } from '../mocks/users';
 /**
  * Mock router for demo mode.
  * Maps API endpoint patterns to mock data so ALL api.* calls (including direct
@@ -1374,6 +1375,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   const scenario = getDemoScenario();
   const statusPage = statusPagesMock(endpoint, method, body, mockRouter);
   if (statusPage !== undefined || endpoint.startsWith('/status-pages/')) return statusPage as T;
+  if (endpoint.startsWith('/users') || endpoint.startsWith('/auth/')) return usersMock(endpoint, method, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
   if (method === 'POST' && instrumentationCreate) {
     const input = JSON.parse(typeof body === 'string' ? body : '{}') as { project: string; keys: string[]; captureBodies: boolean };
