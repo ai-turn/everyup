@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aiturn/everyup/internal/api/handlers"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -316,13 +317,29 @@ func TestStatusPagesRequireLogin(t *testing.T) {
 	}
 }
 
+// pinClockToSeoulNoon pins the handlers' clock to noon of real's day in Seoul, so checks a few minutes
+// apart share a day and the 03:00 weekly window is never running, whenever the test runs. The time stays in
+// time.Local because metrics are stored and read back as host-zone text; it stays within a day of real
+// because the uptime query cuts its 90 days from the real clock.
+func pinClockToSeoulNoon(t *testing.T, real time.Time) time.Time {
+	t.Helper()
+	seoul, err := time.LoadLocation("Asia/Seoul")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := real.In(seoul)
+	noon := time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, seoul).In(time.Local)
+	t.Cleanup(handlers.SetClock(func() time.Time { return noon }))
+	return noon
+}
+
 // A monitor under maintenance reads 점검 중 (not 장애) on the page and its badge, the window's checks
 // stay out of its uptime, its day is striped, and the window is listed with display names only.
 func TestStatusPageMaintenance(t *testing.T) {
 	ts := setupTestServer(t)
 	token := ts.setupAdmin(t, "admin", "status-page-maint-1")
 	auth := authHeader(token)
-	now := time.Now()
+	now := pinClockToSeoulNoon(t, time.Now())
 	seedMonitors(t, "pay", "site")
 	resp, created := ts.doRequest(t, "POST", "/api/v1/maintenance-windows", map[string]any{
 		"name": "DB 엔진 업그레이드", "monitorIds": []string{"pay"}, "repeat": "once",

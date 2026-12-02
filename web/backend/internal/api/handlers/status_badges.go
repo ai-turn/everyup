@@ -137,7 +137,7 @@ func (h *StatusPageHandler) Badge(c *fiber.Ctx) error {
 		switch {
 		case !svc.IsActive:
 			value = word("대기", "paused")
-		case models.ActiveMaintenanceFor(windows, svc.ID, svc.ServerID, time.Now()) != nil:
+		case models.ActiveMaintenanceFor(windows, svc.ID, svc.ServerID, clock()) != nil:
 			value = word("점검 중", "maintenance")
 		default:
 			checks, err := h.metrics.GetByServiceID(svc.ID, 1)

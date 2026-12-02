@@ -119,7 +119,7 @@ func (h *MaintenanceHandler) List(c *fiber.Ctx) error {
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	now := time.Now()
+	now := clock()
 	out := make([]MaintenanceView, 0, len(windows))
 	for _, w := range windows {
 		out = append(out, maintenanceView(w, serverNames, monitors, now))
@@ -154,7 +154,7 @@ func (h *MaintenanceHandler) parse(c *fiber.Ctx, now time.Time) (*models.Mainten
 }
 
 func (h *MaintenanceHandler) Create(c *fiber.Ctx) error {
-	now := time.Now()
+	now := clock()
 	w, serverNames, monitors, err := h.parse(c, now)
 	if w == nil {
 		return err
@@ -168,7 +168,7 @@ func (h *MaintenanceHandler) Create(c *fiber.Ctx) error {
 
 // Update replaces a window. A one-time window that has ended is read-only: its runs are history.
 func (h *MaintenanceHandler) Update(c *fiber.Ctx) error {
-	now := time.Now()
+	now := clock()
 	existing, err := h.repo.Get(c.Params("id"))
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
@@ -212,7 +212,7 @@ func (h *MaintenanceHandler) ForMonitor(c *fiber.Ctx) error {
 	if service == nil {
 		return c.JSON(fiber.Map{"success": true, "data": []database.MonitorMaintenance{}})
 	}
-	now := time.Now()
+	now := clock()
 	runs, err := h.repo.ForMonitor(service.ID, service.ServerID, now.AddDate(0, 0, -days), now)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)

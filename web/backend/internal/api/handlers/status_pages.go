@@ -29,6 +29,10 @@ const (
 	statusPageMaintenanceHorizon = 30 * 24 * time.Hour
 )
 
+// clock is the handlers' "now" for maintenance windows and status pages. Tests pin it so a run near
+// midnight in the page's zone cannot move a check onto the previous day.
+var clock = time.Now
+
 var statusPageSlugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`)
 
 var statusPageLogoTypes = map[string]bool{"image/png": true, "image/svg+xml": true, "image/jpeg": true, "image/webp": true}
@@ -413,7 +417,7 @@ func (h *StatusPageHandler) buildPublic(page *models.StatusPage) (*publicStatusP
 		return nil, err
 	}
 	displayNames := map[string]string{}
-	now := time.Now()
+	now := clock()
 	out := &publicStatusPage{
 		Name: page.Name, Theme: page.Theme, Timezone: page.Timezone,
 		ShowUptime: page.ShowUptime, ShowIncidents: page.ShowIncidents,
