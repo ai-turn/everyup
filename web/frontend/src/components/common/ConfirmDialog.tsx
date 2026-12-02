@@ -57,6 +57,8 @@ export function ConfirmDialog({
   if (!isOpen) return null;
 
   return (
+    // 네이티브 <dialog>라 Escape·포커스는 브라우저가 맡는다. 배경 클릭은 마우스용 지름길이고, keydown은 Escape를 이 층에 가두기만 한다.
+    // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog
       ref={dialogRef}
       aria-labelledby="confirm-dialog-title"
