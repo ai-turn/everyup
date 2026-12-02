@@ -3,7 +3,6 @@ package handlers_test
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -167,11 +166,7 @@ func TestMaintenancePastIsReadOnlyAndPublicPayload(t *testing.T) {
 		t.Fatalf("public maintenance: %+v", got)
 	}
 	raw, _ := json.Marshal(got)
-	for _, leak := range []string{"api", "secret", "shown", "UTC\"", "serverIds", "monitorIds"} {
-		if strings.Contains(string(raw), leak) {
-			t.Fatalf("public payload leaks %q: %s", leak, raw)
-		}
-	}
+	assertNoPublicLeak(t, raw, []string{"id", "serverIds", "monitorIds"}, []string{"api", "secret", "shown", "UTC"})
 	if len(got[1].Monitors) != 1 || got[1].Monitors[0] != "결제" {
 		t.Fatalf("affected names: %+v", got[1].Monitors)
 	}
