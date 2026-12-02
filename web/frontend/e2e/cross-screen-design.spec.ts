@@ -185,6 +185,15 @@ test.describe('demo', () => {
     await expectRingVisible(page, page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link').first());
   });
 
+  // 하위 항목은 접히는 상자(overflow-hidden) 안에 있다. 펼치기 버튼과 첫·마지막 하위 항목의 링도 잘리지 않는다.
+  test('focus rings of the sub-menu toggle and the settings sub-items are not clipped', async ({ page }) => {
+    await page.goto('./settings/maintenance');
+    const nav = page.getByRole('navigation', { name: '주 메뉴' });
+    await expectRingVisible(page, nav.getByRole('button', { name: '환경 설정 하위 메뉴' }));
+    await expectRingVisible(page, nav.getByRole('link', { name: '점검 시간', exact: true }));
+    await expectRingVisible(page, nav.getByRole('link', { name: '감사 로그', exact: true }));
+  });
+
   test.describe('390px', () => {
     test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 390, height: 844 }); });
 

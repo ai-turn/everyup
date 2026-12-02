@@ -86,7 +86,7 @@ for (const viewport of PANEL_VIEWPORTS) {
   });
 }
 
-// 사이드바의 환경 설정 하위 항목은 늘 펼쳐 둔다. 낮은 노트북 화면(1280×768, 데모 상자 포함)에서도 nav가 스크롤하지 않아야 그렇게 둘 수 있다(DESIGN.md §3.4).
+// 사이드바의 환경 설정 하위 항목은 하위 페이지에서 저절로 펼쳐진다. 펼친 채로도 낮은 노트북 화면(1280×768, 데모 상자 포함)에서 nav가 스크롤하지 않는다(DESIGN.md §3.4).
 test.describe('1280x768 sidebar', () => {
   test.use({ viewport: { width: 1280, height: 768 }, colorScheme: 'light' });
 

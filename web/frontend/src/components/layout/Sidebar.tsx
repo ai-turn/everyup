@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { env } from '../../config/env';
@@ -8,7 +8,7 @@ import { DemoHelpLinks } from './DemoHelpLinks';
 import { OPEN_PALETTE_EVENT } from './CommandPalette';
 import { NAV_SECTIONS, sectionFor, visibleChildren } from './navSections';
 import { roleLabel } from '../../features/users/userDisplay';
-import { type LucideIcon, Search } from 'lucide-react';
+import { ChevronRight, type LucideIcon, Search } from 'lucide-react';
 
 interface NavItemProps {
   to: string;
@@ -16,17 +16,20 @@ interface NavItemProps {
   label: string;
   active: boolean;
   badge?: number;
+  onClick?: () => void;
+  /** 줄 오른쪽 끝의 버튼(하위 항목 펼치기). 링크 안에 버튼을 넣을 수 없어서 줄이 둘을 나란히 담는다 */
+  trailing?: ReactNode;
 }
 
 // G안 사이드바 항목: 36px 줄(항목 사이 gap-nav 4px, DESIGN.md §3.4), 20px 아이콘(내비게이션 단계, DESIGN.md §4.1 아이콘), 현재 위치는 강조색 글자 + 옅은 강조 바탕.
-function NavItem({ to, icon: Icon, label, active, badge }: NavItemProps) {
-  return (
+function NavItem({ to, icon: Icon, label, active, badge, onClick, trailing }: NavItemProps) {
+  const tone = active ? 'bg-accent-bg text-accent' : 'text-text-muted hover:bg-surface-hover hover:text-text';
+  const link = (
     <Link
       to={to}
+      onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-9 items-center gap-2 rounded-md px-2.5 type-label transition-colors ${
-        active ? 'bg-accent-bg text-accent' : 'text-text-muted hover:bg-surface-hover hover:text-text'
-      }`}
+      className={`flex h-9 items-center gap-2 rounded-md px-2.5 type-label transition-colors ${trailing ? 'min-w-0 flex-1' : tone}`}
     >
       <Icon size={20} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -38,6 +41,9 @@ function NavItem({ to, icon: Icon, label, active, badge }: NavItemProps) {
       )}
     </Link>
   );
+  if (!trailing) return link;
+  // 바탕·글자색은 줄이 갖는다. 링크와 버튼 어느 쪽에 올려도 줄 전체가 함께 밝아진다.
+  return <div className={`flex items-center rounded-md transition-colors ${tone}`}>{link}{trailing}</div>;
 }
 
 // 하위 항목(환경 설정 아래): 32px 줄, 아이콘 없이 400 글자. 왼쪽 헤어라인이 부모 아이콘의 가운데에 서고 글자는 부모 라벨과 맞는다.
@@ -55,6 +61,15 @@ function SubNavItem({ to, label, active }: { to: string; label: string; active: 
   );
 }
 
+// 하위 항목을 펼쳐 둘지: 사용자가 마지막으로 고른 값을 브라우저에 남긴다. 저장소를 못 쓰면 접힌 채로 시작한다.
+const SUBNAV_KEY = 'everyup:sidebar-subnav-open';
+function readSubnavOpen(): boolean {
+  try { return localStorage.getItem(SUBNAV_KEY) === '1'; } catch { return false; }
+}
+function writeSubnavOpen(open: boolean) {
+  try { localStorage.setItem(SUBNAV_KEY, open ? '1' : '0'); } catch { /* 이 탭 안에서는 그대로 동작한다 */ }
+}
+
 /** failureCount: 개요 항목의 장애 배지. MainLayout이 탭 제목과 같은 값을 넘긴다(useFailureCount). */
 export function Sidebar({ failureCount }: { failureCount: number }) {
   const { user, isAdmin } = useAuth();
@@ -64,6 +79,20 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
   const { pathname } = useLocation();
   const current = sectionFor(pathname);
   const mac = navigator.platform.toLowerCase().includes('mac');
+
+  // ponytail: 하위 항목이 있는 섹션은 환경 설정 하나라 펼침 상태도 하나다. 둘이 되면 섹션별로 나눈다.
+  const onSubPage = NAV_SECTIONS.some((section) => section.children?.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`)));
+  const [subnavOpen, setSubnavOpen] = useState(() => onSubPage || readSubnavOpen());
+  // 하위 페이지로 들어오면 현재 위치가 보이게 펼친다. 사용자가 고른 값이 아니라서 저장하지 않고, 거기서 다시 접을 수 있다.
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    if (onSubPage) setSubnavOpen(true);
+  }
+  const chooseSubnav = (open: boolean) => {
+    setSubnavOpen(open);
+    writeSubnavOpen(open);
+  };
 
   return (
     <aside className="hidden w-58 shrink-0 flex-col gap-heading border-r border-border bg-bg-subtle px-3 pt-3.5 pb-4 lg:flex">
@@ -98,6 +127,7 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
         {NAV_SECTIONS.map((section) => {
           const children = visibleChildren(section, isAdmin);
           const child = children.find((c) => pathname === c.to || pathname.startsWith(`${c.to}/`));
+          const subnavId = `subnav-${section.to.slice(1)}`;
           return (
             <Fragment key={section.to}>
               <NavItem
@@ -107,11 +137,36 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
                 label={section.label}
                 active={current?.to === section.to && !child}
                 badge={section.to === '/' ? failureCount : undefined}
+                // 라벨을 누르면 설정 홈으로 가면서 하위 항목도 펼친다.
+                onClick={children.length > 0 ? () => chooseSubnav(true) : undefined}
+                trailing={children.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => chooseSubnav(!subnavOpen)}
+                    aria-expanded={subnavOpen}
+                    aria-controls={subnavId}
+                    aria-label={`${section.label} 하위 메뉴`}
+                    className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-faint transition-colors hover:bg-surface-hover hover:text-text"
+                  >
+                    <ChevronRight size={16} className={`transition-transform duration-150 ${subnavOpen ? 'rotate-90' : ''}`} />
+                  </button>
+                )}
               />
-              {/* ponytail: 늘 펼쳐 둔다. 1280×768에서 데모 상자가 있어도 nav가 스크롤하지 않는다(DESIGN.md §3.4에 잰 값). 항목이 늘어 넘치면 섹션 안에서만 펼친다. */}
+              {/* 기본은 접혀 있다(DESIGN.md §3.4). 높이는 grid 행 0fr↔1fr로 움직이고, 접히면 invisible이 링크를 탭 순서와 접근성 트리에서 뺀다
+                  (접을 때만 visibility도 전환해 접히는 동안 보이고, 펼칠 때는 바로 보여 곧장 Tab으로 들어갈 수 있다). 모션 최소화 설정에서는 index.css의 전역 규칙이 전환을 없앤다.
+                  -mx-1 px-1과 -my-1 py-1은 overflow-hidden 안에서 하위 항목의 포커스 링이 들어갈 자리다. */}
               {children.length > 0 && (
-                <div className="ml-5 flex flex-col gap-nav border-l border-border pl-1.5">
-                  {children.map((c) => <SubNavItem key={c.to} to={c.to} label={c.label} active={c === child} />)}
+                <div
+                  id={subnavId}
+                  className={`-my-1 grid duration-150 ease-out ${subnavOpen ? 'grid-rows-[1fr] transition-[grid-template-rows]' : 'invisible grid-rows-[0fr] transition-[grid-template-rows,visibility]'}`}
+                >
+                  <div className="-mx-1 min-h-0 overflow-hidden px-1">
+                    <div className="py-1">
+                      <div className="ml-5 flex flex-col gap-nav border-l border-border pl-1.5">
+                        {children.map((c) => <SubNavItem key={c.to} to={c.to} label={c.label} active={c === child} />)}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
             </Fragment>
