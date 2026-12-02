@@ -1,6 +1,6 @@
 import { environmentState } from '../services/environmentState';
-import { SERVER_CAPABILITIES } from './serverPaths';
-import type { ServerRow } from './serverStatus';
+import { SERVER_CAPABILITIES, type ServerCapability } from './serverPaths';
+import { capabilityTargets, type ServerMetric, type ServerRow } from './serverStatus';
 
 /** 이름 아래 줄: 연결 방식과 대상 수(G안 `Docker Collector · 컨테이너 6`, `직접 연결 · 업타임 모니터 2`). */
 export function connectionText(row: ServerRow): string {
@@ -18,4 +18,30 @@ export function collectedText(row: ServerRow): string {
     ...SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] !== null).map(({ label }) => label),
   ];
   return labels.join(', ');
+}
+
+/** 표의 수치 열을 내는 기능. */
+const COLUMN_SOURCES = new Set<ServerCapability>(['uptime', 'infrastructure', 'logs']);
+
+/**
+ * 이름 아래의 `인프라·로그 미연결`. 연결하지 않은 기능의 칸은 비워 두고 여기서 한 번만 말한다(칸마다 `연결 전` 상자를 두면 표가 상자로 덮였다).
+ * 아무것도 수집하지 않는 서버와 Docker Collector 설치를 기다리는 서버는 연결 줄(`연결한 대상 없음`, `Docker Collector 설치 대기`)이 이미 말하므로 적지 않는다.
+ * 목록을 불러오지 못해 연결 여부를 모르는 기능은 미연결이라고 하지 않는다.
+ */
+export function missingText(row: ServerRow): string {
+  if (row.targets.docker && environmentState(row.targets.docker) === 'install') return '';
+  // 탭 순서대로 이름을 쓴다.
+  const missing = SERVER_CAPABILITIES.filter(({ key }) => COLUMN_SOURCES.has(key) && row.capabilities[key] === null && !row.unknownCapabilities.includes(key));
+  if (missing.length === 0 || missing.length === COLUMN_SOURCES.size) return '';
+  return `${missing.map(({ label }) => label).join('·')} 미연결`;
+}
+
+/** `-`의 뜻(툴팁): 연결은 했지만 이 열에 셀 값이 아직 없다. */
+export function emptyReason(row: ServerRow, metric: ServerMetric): string {
+  if (metric === 'uptime') return '아직 체크 기록이 없습니다';
+  if (row.targets.docker && environmentState(row.targets.docker) === 'install') return 'Docker Collector 설치 대기';
+  if (metric === 'errorLogs') return capabilityTargets(row.targets, 'logs').length === 0
+    ? 'Docker Collector 로그는 이 열에 세지 않습니다. 로그 탭에서 확인하세요'
+    : '아직 받은 로그가 없습니다';
+  return '아직 수집한 값이 없습니다';
 }

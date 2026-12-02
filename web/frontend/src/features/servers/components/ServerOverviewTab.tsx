@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, EmptyState, ResourceTable, Section, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, LoadErrorBanner, ResourceTable, Section, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { StatusTone } from '../../../components/common/statusTone';
 import { useHeaderActionSlot } from '../../../contexts/BreadcrumbContext';
@@ -93,21 +93,22 @@ function ContainersSection({ row }: { row: ServerRow }) {
   );
 }
 
-/** 최근 에러 로그: 로그를 보내는 앱마다 가장 최근의 오류(없으면 경고) 한 줄, 새것부터 다섯. */
-function RecentErrorLogs({ serverId }: { serverId: string }) {
+/** 최근 오류 로그: 로그를 보내는 앱마다 가장 최근의 오류(없으면 경고) 한 줄, 새것부터 다섯. */
+function RecentErrorLogs({ serverId, refreshToken }: { serverId: string; refreshToken: number }) {
   const [summary, setSummary] = useState<LogServiceSummary[] | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     api.getLogSummary(serverId).then((rows) => { if (alive) setSummary(rows ?? []); }).catch(() => { if (alive) setSummary(null); });
     return () => { alive = false; };
-  }, [serverId]);
+  }, [serverId, refreshToken, attempt]);
   const lines = (summary ?? []).filter((s) => s.latest).sort((a, b) => Date.parse(b.latest!.createdAt) - Date.parse(a.latest!.createdAt)).slice(0, 5);
   const errors = (summary ?? []).reduce((sum, s) => sum + s.error, 0);
   return (
-    <Section label="최근 에러 로그" title="최근 에러 로그" meta={summary ? `24시간 · ${errors}건` : undefined}
+    <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · ${errors}건` : undefined}
       actions={<Link to={serverPath(serverId, 'logs')} className="inline-flex min-h-11 items-center type-caption text-text-muted link-underline sm:min-h-0">로그 열기</Link>}>
       {summary === undefined ? <div className="h-24 animate-pulse rounded-md bg-surface-hover" />
-        : summary === null ? <p className="py-3 type-body text-text-muted">로그를 불러오지 못했습니다</p>
+        : summary === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setSummary(undefined); setAttempt((n) => n + 1); }} /></div>
           : lines.length === 0 ? <p className="py-3 type-body text-text-muted">24시간 오류·경고 없음</p> : (
             <ul className="border-t border-border">
               {lines.map((s) => (
@@ -126,9 +127,10 @@ function RecentErrorLogs({ serverId }: { serverId: string }) {
 const DAY_CLASS: Record<UptimeMonitorDay['status'] | 'none', string> = { up: 'bg-uptime-ok', maintenance: 'bg-maintenance', partial: 'bg-attn', down: 'bg-uptime-fail', none: 'bg-uptime-no-data' };
 
 /** 90일 업타임: 서버의 모니터들의 일별 상태를 합친다(하루에 하나라도 전체 실패면 장애, 일부 실패면 확인 필요, 그 밖에 점검이 있었으면 점검). */
-function Uptime90({ monitorIds }: { monitorIds: string[] }) {
+function Uptime90({ monitorIds, refreshToken }: { monitorIds: string[]; refreshToken: number }) {
   const [days, setDays] = useState<Map<string, UptimeMonitorDay['status']> | null | undefined>(undefined);
   const [pct, setPct] = useState<number | undefined>();
+  const [attempt, setAttempt] = useState(0);
   const key = monitorIds.join(',');
   useEffect(() => {
     let alive = true;
@@ -148,7 +150,7 @@ function Uptime90({ monitorIds }: { monitorIds: string[] }) {
       setPct(values.length ? Math.min(...values) : undefined);
     }).catch(() => { if (alive) setDays(null); });
     return () => { alive = false; };
-  }, [key]);
+  }, [key, refreshToken, attempt]);
   const today = new Date();
   const dates = Array.from({ length: 90 }, (_, i) => {
     const d = new Date(today); d.setDate(today.getDate() - 89 + i);
@@ -162,7 +164,7 @@ function Uptime90({ monitorIds }: { monitorIds: string[] }) {
     <Section label="업타임 90일" title="업타임" meta="90일"
       actions={pct !== undefined && <span className="type-label tabular-nums text-text">{pct.toFixed(2)}%</span>}>
       {days === undefined ? <div className="h-16 animate-pulse rounded-md bg-surface-hover" />
-        : days === null ? <p className="py-3 type-body text-text-muted">90일 이력을 불러오지 못했습니다</p> : (
+        : days === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="90일 이력을 불러오지 못했습니다" onRetry={() => { setDays(undefined); setAttempt((n) => n + 1); }} /></div> : (
           <div className="border-t border-border pt-3">
             <div role="img" aria-label={`최근 90일 중 장애 ${down}일, 일부 실패 ${partial}일`} className="flex h-8 gap-px">
               {statuses.map((status, i) => <span key={dates[i]} className={`min-w-0 flex-1 rounded-xs ${DAY_CLASS[status]}`} />)}
@@ -220,9 +222,12 @@ export function ServerOverviewTab({ row, onInstallDocker, refreshToken = 0 }: { 
     ...(info ? (() => {
       const inbound = formatThroughput(info.network.in);
       const outbound = formatThroughput(info.network.out);
-      return [{ label: '네트워크', value: inbound.value, unit: ` ${inbound.unit}`, note: `↓ 수신 · ↑ ${outbound.value} ${outbound.unit}` }];
+      // 큰 숫자가 수신인지 합계인지 헷갈리지 않게 숫자 앞에 `수신`을, 옆에 `송신`을 쓴다(이전: `3.20 MB/s` 아래 `↓ 수신 · ↑ 1.40 MB/s`).
+      return [{ label: '네트워크', value: <><span className="type-caption text-text-faint">수신 </span>{inbound.value}</>, unit: ` ${inbound.unit}`, note: `송신 ${outbound.value} ${outbound.unit}` }];
     })() : []),
-    ...(row.uptime !== undefined ? [{ label: '업타임 · 24시간', value: row.uptime.toFixed(2), unit: '%', note: `모니터 ${row.targets.monitors.length}개` }] : []),
+    // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
+    ...(row.uptime !== undefined ? [{ label: '업타임 · 24시간', value: row.uptime.toFixed(2), unit: '%',
+      note: row.targets.monitors.length > 1 ? `모니터 ${row.targets.monitors.length}개 중 최저` : '모니터 1개' }] : []),
   ];
   // 이전에 불러온 대상 목록의 장애를 지금의 장애처럼 띄우지 않는다.
   const issues = row.issues.filter((issue) => issue.state === 'error' && !(issue.kind === 'monitor' && unknown('uptime'))).slice(0, 3);
@@ -243,8 +248,8 @@ export function ServerOverviewTab({ row, onInstallDocker, refreshToken = 0 }: { 
       )}
       {(row.capabilities.logs !== null || row.targets.monitors.length > 0) && (
         <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          {row.capabilities.logs !== null && <RecentErrorLogs serverId={row.server.id} />}
-          {row.targets.monitors.length > 0 && <Uptime90 monitorIds={row.targets.monitors.map((monitor) => monitor.id)} />}
+          {row.capabilities.logs !== null && <RecentErrorLogs serverId={row.server.id} refreshToken={refreshToken} />}
+          {row.targets.monitors.length > 0 && <Uptime90 monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />}
         </div>
       )}
       {(connectable.length > 0 || onInstallDocker) && (
