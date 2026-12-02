@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { api, type PublicStatusPage, type StatusPage, type UptimeMonitor } from '../../services/api';
 import { env } from '../../config/env';
@@ -44,7 +44,8 @@ export function useStatusPageEditor(id: number) {
   const [preview, setPreview] = useState<PublicStatusPage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
-  const dirty = useRef(false);
+  // 바뀌었지만 아직 저장을 시작하지 않았다(디바운스 중이거나 저장을 막는 문제가 있다). 떠날 때 묻는 근거다.
+  const [dirty, setDirty] = useState(false);
 
   const refreshPreview = useCallback(() => api.getStatusPagePreview(id).then(setPreview).catch(() => undefined), [id]);
 
@@ -65,18 +66,18 @@ export function useStatusPageEditor(id: number) {
   }, [id, reloadKey, refreshPreview]);
 
   const change: Change = (key, value) => {
-    dirty.current = true;
+    setDirty(true);
     setSettings((s) => (s ? { ...s, [key]: value } : s));
   };
-  const changeRows = (next: EditorRow[]) => { dirty.current = true; setRows(next); };
+  const changeRows = (next: EditorRow[]) => { setDirty(true); setRows(next); };
 
   const problem = saveBlocker(settings, rows);
 
   // Debounced autosave of the whole page: typing keeps pushing the timer back.
   useEffect(() => {
-    if (!dirty.current || !settings || problem) return;
+    if (!dirty || !settings || problem) return;
     const timer = setTimeout(async () => {
-      dirty.current = false;
+      setDirty(false);
       setSave({ kind: 'saving' });
       try {
         const saved = await api.updateStatusPage(id, { ...settings, entries: entriesFrom(rows), ...(logo.upload !== undefined ? { logo: logo.upload } : {}) });
@@ -89,19 +90,20 @@ export function useStatusPageEditor(id: number) {
       }
     }, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [id, settings, rows, logo.upload, problem, refreshPreview]);
+  }, [dirty, id, settings, rows, logo.upload, problem, refreshPreview]);
 
   const pickLogo = (file: File | undefined) => {
     if (!file) return;
     if (file.size > LOGO_MAX_BYTES) { toast.error('256KB 이하 이미지만 올릴 수 있습니다.'); return; }
     const reader = new FileReader();
-    reader.onload = () => { dirty.current = true; setLogo({ upload: String(reader.result), preview: String(reader.result) }); };
+    reader.onload = () => { setDirty(true); setLogo({ upload: String(reader.result), preview: String(reader.result) }); };
     reader.readAsDataURL(file);
   };
-  const clearLogo = () => { dirty.current = true; setLogo({ upload: '' }); };
+  const clearLogo = () => { setDirty(true); setLogo({ upload: '' }); };
 
   const blocked = saveBlocker(settings, rows) ?? (save.kind === 'error' ? save.message : undefined);
   return {
+    unsaved: dirty || save.kind === 'saving' || save.kind === 'error',
     page, settings, rows, monitors, logo, preview, loadError, save, blocked,
     change, changeRows, pickLogo, clearLogo, reload: () => setReloadKey((k) => k + 1),
   };

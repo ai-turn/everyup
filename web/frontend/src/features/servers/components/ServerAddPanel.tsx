@@ -1,7 +1,7 @@
-import { useContext, useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { UNSAFE_NavigationContext, useNavigate, type Navigator } from 'react-router-dom';
-import { Button, ConfirmDialog, OptionText } from '../../../components/common';
+import { useNavigate } from 'react-router-dom';
+import { Button, OptionText } from '../../../components/common';
 import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { api, type AgentCollectionCapability, type AgentProfileKind, type Server } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
@@ -9,7 +9,8 @@ import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { DockerInstallBody, DockerProfileFields, SetupProgress } from '../../services/components/AddServiceModal';
 import { useDockerInstall } from '../../services/useDockerInstall';
-import { isServersListPath, serverPath } from '../serverPaths';
+import { serverPath } from '../serverPaths';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { useServerForm } from '../useServerForm';
 import { ServerFields } from './ServerFields';
 import { CircleCheck, Plus } from 'lucide-react';
@@ -22,41 +23,6 @@ const CONNECTIONS: { value: Connection; title: string; description: string }[] =
   { value: 'later', title: '나중에 연결', description: '업타임 모니터, 앱의 OpenTelemetry, 인프라는 서버 화면의 각 탭에서 연결합니다.' },
   { value: 'docker', title: DOCKER_INSTALL, description: 'Docker를 쓰는 호스트입니다. 컨테이너 상태·로그·인프라·API 요청을 한 번에 수집합니다.' },
 ];
-
-/**
- * 입력이 남은 패널을 두고 서버 화면 밖으로 가려 하면 확인한다. BrowserRouter라 useBlocker(데이터 라우터 전용)를 쓸 수 없어,
- * 링크와 navigate가 모두 지나가는 navigator의 push·replace를 열려 있는 동안만 감싼다. 새로 고침·탭 닫기는 beforeunload다.
- * ponytail: 브라우저 뒤로 가기(popstate)는 막지 못한다. 막아야 하면 createBrowserRouter로 옮기고 useBlocker를 쓴다.
- */
-function LeaveGuard({ active }: { active: boolean }) {
-  const { navigator } = useContext(UNSAFE_NavigationContext);
-  const [pending, setPending] = useState<(() => void) | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    const original: Pick<Navigator, 'push' | 'replace'> = { push: navigator.push, replace: navigator.replace };
-    // 열려 있는 동안만 감싸고 닫으면 되돌린다. navigator 객체 자체는 바뀌지 않아 이 context를 읽는 쪽이 다시 그려질 일이 없다.
-    const swap = (methods: Pick<Navigator, 'push' | 'replace'>) => Object.assign(navigator, methods);
-    const guard = (go: Navigator['push']): Navigator['push'] => (to, ...rest) => {
-      const pathname = typeof to === 'string' ? new URL(to, window.location.href).pathname : to.pathname ?? window.location.pathname;
-      if (isServersListPath(pathname)) go(to, ...rest);
-      else setPending(() => () => go(to, ...rest));
-    };
-    swap({ push: guard(original.push), replace: guard(original.replace) });
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => {
-      swap(original);
-      window.removeEventListener('beforeunload', onBeforeUnload);
-    };
-  }, [active, navigator]);
-
-  return (
-    <ConfirmDialog isOpen={pending !== null} onClose={() => setPending(null)}
-      onConfirm={() => { const go = pending; setPending(null); go?.(); }}
-      title="입력한 내용을 버릴까요?" message="서버를 아직 추가하지 않았습니다. 이 화면을 떠나면 입력한 이름과 설명이 사라집니다."
-      confirmLabel="버리고 이동" cancelLabel="계속 입력" />
-  );
-}
 
 /**
  * 서버 추가(밀기 패널, DESIGN.md §7). 이름·설명·연결 방식 → Docker Collector면 패널 안의 설치 단계(설치 명령, 자동 연결 확인)
@@ -96,6 +62,10 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
   const [server, setServer] = useState<Server | null>(null);
   const install = useDockerInstall({ onConnected, active: open });
   const dirty = step === 'form' && Boolean(form.draft.name.trim() || form.draft.description.trim());
+  // 목록의 검색어·필터는 패널이 열린 채 주소(쿼리)를 바꾼다. 같은 경로 안의 이동은 입력을 지우지 않는다.
+  const leave = useLeaveGuard(open && dirty, ({ currentLocation, nextLocation }) => currentLocation.pathname === nextLocation.pathname);
+  // 닫기·취소·Escape는 사용자가 고른 것이라 묻지 않는다. 닫기는 목록으로 이동(뒤로 가기)이라 가드를 먼저 푼다.
+  const close = () => { leave.release(); onClose(); };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -123,7 +93,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
 
   const footer = step === 'form' ? (
     <>
-      <Button type="button" variant="secondary" onClick={onClose} disabled={form.saving}>취소</Button>
+      <Button type="button" variant="secondary" onClick={close} disabled={form.saving}>취소</Button>
       <Button type="submit" form={formId} loading={form.saving}
         disabled={connection === 'docker' && profileKind === 'custom' && customCapabilities.length === 0}><Plus />서버 추가</Button>
     </>
@@ -140,8 +110,8 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
   );
 
   return (
-    <FormSidePanel mode="push" open={open} title="서버 추가" onClose={onClose} footer={footer}>
-      <LeaveGuard active={open && dirty} />
+    <FormSidePanel mode="push" open={open} title="서버 추가" onClose={close} footer={footer}>
+      {leave.dialog}
       {step === 'form' ? (
         <form id={formId} onSubmit={submit} noValidate>
           <fieldset disabled={form.saving} className="space-y-heading">

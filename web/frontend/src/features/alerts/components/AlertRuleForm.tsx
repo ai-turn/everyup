@@ -13,6 +13,8 @@ import {
 } from '../alertRuleModel';
 import { ChannelToggleList, ConditionStep, NotifyStep, RulePreview, TargetStep } from './AlertRuleFormSteps';
 import { Lock } from 'lucide-react';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
+import { hasChanges } from '../../../utils/hasChanges';
 
 export type { AlertRuleFormInitial };
 
@@ -50,6 +52,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
     const systemTrigger = rule.id === 'system-boot' ? '서버가 시작될 때' : '시스템이 정한 조건';
 
     const handleToggleChannel = (id: string) => setSelectedChannels(prev => toggleId(prev, id));
+    const leave = useLeaveGuard(message !== (rule.message ?? '') || hasChanges(selectedChannels, rule.channelIds || []));
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -68,6 +71,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
 
     return (
         <form id="alert-rule-form" onSubmit={handleSubmit}>
+            {leave.dialog}
             <div className="max-w-350 mx-auto grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
                 <div className="section-stack min-w-0">
                     <FormStep n={1} title="시스템 규칙" subtitle="시스템이 관리하는 규칙입니다. 메시지와 알림 채널만 수정할 수 있습니다.">
@@ -151,15 +155,16 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
     const isEdit = !!rule;
     // 대상 선택지와 미리보기의 이름. 직접 대상의 이름 앞에는 서버 이름을 붙이고, 못 불러온 목록은 비어 있을 뿐이다.
     const names = useTargetNames();
-    const [customMessage, setCustomMessage] = useState('');
+    const [customMessage, setCustomMessage] = useState(rule?.message ?? '');
 
     const form = useForm<RuleFormValues>({
         resolver: zodResolver(ruleSchema),
         mode: 'onBlur',
         defaultValues: initialFormValues(initial),
     });
-    const { handleSubmit, reset, setValue, watch, formState: { isSubmitted } } = form;
+    const { handleSubmit, reset, setValue, watch, getValues, formState: { isSubmitted, defaultValues } } = form;
     const values = watch();
+    const leave = useLeaveGuard(hasChanges(values, defaultValues) || customMessage !== (rule?.message ?? ''));
 
     // 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 카테고리를 고른다. 직접 연결 서비스가 아니면(업타임 모니터) 업타임 그대로다.
     // ponytail: 대상 이름 목록과 따로 한 번 더 받는다. 이 경우(대상만 넘어온 새 규칙)에만 요청한다.
@@ -172,15 +177,15 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
             if (!active || !signals) return;
             const category = categoryForSignals(signals);
             const metric = CATEGORY_METRIC[category];
-            setValue('ruleCategory', category);
-            setValue('metric', metric);
             const preset = recommendedValues(metric);
-            setValue('operator', preset.operator);
-            setValue('threshold', preset.threshold);
-            if (preset.duration != null) setValue('duration', preset.duration);
+            // 처음 값을 고르는 것이라 기본값으로 둔다(reset). 사용자가 바꾼 것이 아니어서 떠날 때 묻지 않는다.
+            reset({
+                ...getValues(), ruleCategory: category, metric, operator: preset.operator, threshold: preset.threshold,
+                ...(preset.duration != null ? { duration: preset.duration } : {}),
+            });
         }).catch(() => { });
         return () => { active = false; };
-    }, [isEdit, initial?.ruleCategory, initial?.serviceId, setValue]);
+    }, [isEdit, initial?.ruleCategory, initial?.serviceId, reset, getValues]);
 
     useEffect(() => {
         if (rule) {
@@ -262,6 +267,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                 if (first) document.getElementById(first[1])?.focus();
             })}
         >
+            {leave.dialog}
             <div className="max-w-350 mx-auto grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
 
                 {/* ── Left: form steps ─────────────────────────────────── */}
