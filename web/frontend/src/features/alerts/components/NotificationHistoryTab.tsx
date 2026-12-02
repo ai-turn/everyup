@@ -12,7 +12,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { LoadErrorBanner } from '../../../components/common';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { describeDeliveryError } from '../deliveryError';
-import { Inbox, LoaderCircle } from 'lucide-react';
+import { Inbox, LoaderCircle, Repeat } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 
 // 유형 이름은 규칙 탭의 카테고리와 같은 말을 쓴다(A-11). 업타임은 저장값 두 개(endpoint·uptime)를 묶는다.
@@ -100,6 +100,17 @@ function FailureReason({ item }: { item: NotificationHistory }) {
   );
 }
 
+/** 반복 알림의 비고: `최초`, `반복 2/6`, `확인 알림`, `확인으로 중지 (반복 1/6 뒤)`. 반복이 꺼진 규칙의 알림은 없다. */
+function DeliveryNote({ item }: { item: NotificationHistory }) {
+  if (!item.note) return null;
+  return (
+    <p className="flex items-center gap-1 type-caption text-text-muted">
+      {item.note.startsWith('반복') && <Repeat aria-hidden />}
+      {item.note}
+    </p>
+  );
+}
+
 function ruleName(item: NotificationHistory, rules: AlertRule[]): string | null {
   if (!item.ruleId) return null;
   return rules.find(rule => rule.id === item.ruleId)?.name ?? '삭제된 규칙';
@@ -118,7 +129,7 @@ function HistoryCard({ item, rules }: { item: NotificationHistory; rules: AlertR
   return <article aria-label={item.message} className="min-w-0 rounded-xl border border-border bg-surface p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><StatusLight {...historyStatus(item.status)} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
     <p className="mt-3 break-words type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && <span>{rule}</span>}<span>{item.channelName}</span><span>{typeLabel(item.alertType)}</span></p>
-    <FailureReason item={item} /></div>
+    <DeliveryNote item={item} /><FailureReason item={item} /></div>
     <p className="mt-3 type-caption text-text-muted">{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: ko })} · {format(new Date(item.createdAt), 'M월 d일 HH:mm')}</p>
   </article>;
 }
@@ -348,6 +359,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
                       </td>
                       <td className="space-y-intra px-4 cell">
                         <p className="truncate type-body text-text">{item.message}</p>
+                        <DeliveryNote item={item} />
                         <FailureReason item={item} />
                       </td>
                       <td className={`${HIDE_BELOW['@3xl']} px-4 cell`}>

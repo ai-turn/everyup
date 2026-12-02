@@ -20,8 +20,9 @@ type ServiceRuleEvaluator struct {
 	stateRepo *database.AlertRuleStateRepository
 
 	mu          sync.Mutex
-	wasAlerting map[string]bool // ruleKey → whether currently alerting (for recovery detection)
-	breachCount map[string]int  // ruleKey → consecutive breaching checks
+	wasAlerting map[string]bool    // ruleKey → whether currently alerting (for recovery detection)
+	breachCount map[string]int     // ruleKey → consecutive breaching checks
+	firings     map[string]*firing // ruleKey → alert sent and not yet recovered (repeat.go)
 
 	dispatch func(Notification, []string) // test seam; defaults to manager.DispatchToChannels
 }
@@ -34,11 +35,13 @@ func NewServiceRuleEvaluator(manager *Manager) *ServiceRuleEvaluator {
 		stateRepo:   database.NewAlertRuleStateRepository(),
 		wasAlerting: make(map[string]bool),
 		breachCount: make(map[string]int),
+		firings:     make(map[string]*firing),
 	}
 	// Sending must not hold up the checker loop on a slow channel (Telegram, Slack).
 	evaluator.dispatch = func(n Notification, channelIDs []string) { go manager.DispatchToChannels(n, channelIDs) }
 
 	evaluator.loadState()
+	go evaluator.runRepeats()
 
 	return evaluator
 }
@@ -137,6 +140,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		toDispatch = &n
 	} else if !breached {
 		e.breachCount[ruleKey] = 0
+		delete(e.firings, ruleKey)
 		if e.wasAlerting[ruleKey] {
 			e.wasAlerting[ruleKey] = false
 
@@ -169,10 +173,31 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 			log.Printf("[ServiceEvaluator] ALERT %s: %s=%.0f > %.0f (service: %s, rule: %s)",
 				rule.Severity, rule.Metric, value, rule.Threshold, serviceName, rule.Name)
 		}
+		if !toDispatch.Recovered {
+			acked := e.linkOutage(toDispatch)
+			if rule.RepeatInterval > 0 {
+				toDispatch.Note = NoteFirst
+			}
+			e.track(ruleKey, *toDispatch, rule.ChannelIDs, rule.RepeatMax, acked)
+		}
 		e.dispatch(*toDispatch, rule.ChannelIDs)
 	}
 
 	go e.saveState(rule.ID, serviceID)
+}
+
+// linkOutage gives an uptime monitor's alert the 확인하기 link of its open outage and reports
+// whether that outage is already acknowledged. Docker services ("agent/key") have no outages.
+func (e *ServiceRuleEvaluator) linkOutage(n *Notification) (acked bool) {
+	if strings.Contains(n.ServiceID, "/") {
+		return false
+	}
+	open, err := database.NewIncidentRepository().OpenForService(n.ServiceID)
+	if err != nil || open == nil {
+		return false
+	}
+	n.AckID = AckLinkID(open)
+	return open.Ack != nil
 }
 
 // EvaluateAgent checks enabled service rules for an agent service after a sync.

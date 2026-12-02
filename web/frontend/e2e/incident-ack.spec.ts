@@ -1,0 +1,58 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// 장애 확인과 반복 알림(팀 기능 4). 데모의 결제 모니터는 attention 시나리오에서 진행 중인 장애가 하나 있고(src/services/mockRouter.ts),
+// 확인 상태는 그 탭의 메모리에만 있다.
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const MONITOR = './servers/server_mock_edge_host_01/monitors/uptime_mock_checkout';
+const header = (page: Page) => page.getByRole('main');
+const history = (page: Page) => page.locator('table').filter({ has: page.getByRole('columnheader', { name: '확인' }) });
+
+test('the monitor header and the outage history acknowledge the open outage and withdraw it', async ({ page }) => {
+  await page.goto(MONITOR);
+  await expect(header(page).getByText('확인 안 됨')).toBeVisible();
+  await expect(header(page).getByText('반복 알림: 10분마다, 0/6회 보냄')).toBeVisible();
+  // 진행 중 장애 행에도 같은 버튼이 있다.
+  await expect(history(page).getByRole('button', { name: '확인' })).toBeVisible();
+
+  await header(page).getByRole('button', { name: '확인' }).first().click();
+  // "데모 관리자"는 받침이 없어 "가"다.
+  await expect(header(page).getByText(/^데모 관리자가 \d{2}:\d{2}에 확인$/)).toBeVisible();
+  await expect(header(page).getByText('확인 안 됨')).toHaveCount(0);
+  await expect(header(page).getByText(/확인으로 중지/)).toBeVisible();
+  const row = history(page).getByRole('row').filter({ hasText: '장애 진행 중' });
+  await expect(row).toContainText('데모 관리자');
+  await expect(row).toContainText('화면에서');
+  await header(page).getByRole('button', { name: '해제' }).click();
+  await expect(header(page).getByText('확인 안 됨')).toBeVisible();
+});
+
+test('the alert link acknowledges and lands on the monitor', async ({ page }) => {
+  // 앱을 한 번 연 뒤 링크 주소로 들어온다(데모의 확인 상태는 새로 불러오면 처음으로 돌아가므로 같은 문서 안에서 이동한다).
+  await page.goto('./incidents/1001?ack=1');
+  await expect(page).toHaveURL(/\/monitors\/uptime_mock_checkout$/);
+  await expect(page.getByText('확인했습니다. 반복 알림을 멈춥니다')).toBeVisible();
+  await expect(header(page).getByText(/^데모 관리자가 \d{2}:\d{2}에 확인$/)).toBeVisible();
+  await expect(history(page).getByRole('row').filter({ hasText: '장애 진행 중' })).toContainText('알림 링크');
+});
+
+test('an unknown incident link says so', async ({ page }) => {
+  await page.goto('./incidents/999?ack=1');
+  await expect(page.getByRole('heading', { name: '장애를 찾을 수 없습니다' })).toBeVisible();
+});
+
+test('the rule form folds repeat alerts under step 3 with a one-line summary', async ({ page }) => {
+  await page.goto('./alerts?tab=rules');
+  await page.getByRole('button', { name: '규칙 추가' }).first().click();
+  const panel = page.getByRole('dialog', { name: '새 알림 규칙' });
+  const fold = panel.locator('details').filter({ hasText: '반복 알림' });
+  await expect(fold.locator('summary')).toContainText('끔');
+  await fold.locator('summary').click();
+  await fold.getByRole('switch', { name: '확인될 때까지 다시 보내기' }).click();
+  await expect(fold.locator('summary')).toContainText('확인할 때까지 10분마다, 최대 6회');
+  await fold.getByLabel('최대 횟수').fill('0');
+  await expect(fold.locator('summary')).toContainText('확인할 때까지 10분마다, 복구될 때까지');
+});
+
+// 로그인 전이나 세션이 끝난 채 연 링크가 로그인 뒤 돌아오는 것은 src/utils/loginReturn.test.ts가 본다. e2e 앱은 데모 모드라 로그인이 없다.

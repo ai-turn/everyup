@@ -28,6 +28,10 @@ export interface AlertRule {
   cooldown: number;
   message?: string;
   channelIds: string[];
+  /** 반복 알림 주기(초). 0이나 없으면 끔. 업타임 규칙만 */
+  repeatInterval?: number;
+  /** 반복 최대 횟수. 0이면 복구될 때까지 */
+  repeatMax?: number;
   lastTriggeredAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +53,8 @@ export interface CreateAlertRuleData {
   cooldown?: number;
   message?: string;
   channelIds?: string[];
+  repeatInterval?: number;
+  repeatMax?: number;
 }
 
 export interface UpdateAlertRuleData {
@@ -66,6 +72,8 @@ export interface UpdateAlertRuleData {
   cooldown?: number;
   message?: string;
   channelIds?: string[];
+  repeatInterval?: number;
+  repeatMax?: number;
 }
 
 // --- Notification Channel Types ---
@@ -158,6 +166,8 @@ export interface NotificationHistory {
   retryCount: number;
   createdAt: string;
   sentAt?: string;
+  /** `최초`, `반복 2/6`, `확인 알림`, `확인으로 중지 (반복 1/6 뒤)`. 반복이 꺼진 규칙의 첫 알림은 없다 */
+  note?: string;
 }
 
 export interface NotificationHistoryFilter {
@@ -191,6 +201,8 @@ export interface NotificationStats {
 export interface AppSettings {
   alerts: {
     consecutiveFailures: number;
+    /** 확인하면 같은 채널에 "<이름>이 확인했습니다"를 한 번 보낸다(전역, 기본 켬) */
+    ackNotify?: boolean;
   };
   retention: {
     metrics: string;

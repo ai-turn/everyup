@@ -55,16 +55,10 @@ func displayName(u *models.User) string {
 	return u.Username
 }
 
-// apiTokenName reads the Name of the *models.APIToken that token auth stores in Locals("apiToken").
-// ponytail: reflection so this builds before or after team feature 2 (API tokens) lands; replace
-// with a type assertion once both are on main.
+// apiTokenName is the name of the token behind the request, or "" for a person.
 func apiTokenName(v any) string {
-	rv := reflect.Indirect(reflect.ValueOf(v))
-	if rv.Kind() != reflect.Struct {
-		return ""
-	}
-	if f := rv.FieldByName("Name"); f.Kind() == reflect.String {
-		return f.String()
+	if tok, ok := v.(*models.APIToken); ok && tok != nil {
+		return tok.Name
 	}
 	return ""
 }

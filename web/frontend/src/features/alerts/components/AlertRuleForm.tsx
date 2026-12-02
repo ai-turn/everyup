@@ -148,7 +148,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
 // ─── Full rule form ───────────────────────────────────────────────────────────
 
 // 검증 실패 시 포커스를 옮길 순서(필드, 입력 id).
-const INVALID_FOCUS_ORDER: [keyof RuleFormValues, string][] = [['serviceKey', 'rule-target'], ['metricName', 'rule-metric'], ['name', 'rule-name'], ['threshold', 'rule-threshold'], ['duration', 'rule-duration'], ['cooldown', 'rule-cooldown']];
+const INVALID_FOCUS_ORDER: [keyof RuleFormValues, string][] = [['serviceKey', 'rule-target'], ['metricName', 'rule-metric'], ['name', 'rule-name'], ['threshold', 'rule-threshold'], ['duration', 'rule-duration'], ['cooldown', 'rule-cooldown'], ['repeatEvery', 'rule-repeat-every'], ['repeatMax', 'rule-repeat-max']];
 
 function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmittingChange }: AlertRuleFormProps) {
 

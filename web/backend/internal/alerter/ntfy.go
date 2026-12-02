@@ -74,6 +74,9 @@ func (p *NtfyProvider) Send(n Notification) error {
 	if link != "" {
 		msg["click"] = link
 	}
+	if ack := ackLink(n); ack != "" {
+		msg["actions"] = []map[string]interface{}{{"action": "view", "label": "확인하기", "url": ack, "clear": true}}
+	}
 	body, err := json.Marshal(msg)
 	if err != nil {
 		return fmt.Errorf("failed to marshal ntfy message: %w", err)

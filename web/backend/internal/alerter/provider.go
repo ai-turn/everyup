@@ -141,6 +141,25 @@ func targetLink(n Notification) string {
 	return strings.TrimRight(cfg.Server.PublicURL, "/") + path
 }
 
+// ackLink is the login-required page that acknowledges the alert's outage or breach, or "" when
+// there is nothing to acknowledge or EVERYUP_PUBLIC_URL is not set. The link carries only the ID:
+// no token or signature, so a forwarded message lets nobody acknowledge without an account.
+func ackLink(n Notification) string {
+	cfg := config.Get()
+	if n.AckID == "" || n.Recovered || cfg == nil || cfg.Server.PublicURL == "" {
+		return ""
+	}
+	return strings.TrimRight(cfg.Server.PublicURL, "/") + "/incidents/" + url.PathEscape(n.AckID) + "?ack=1"
+}
+
+// withAckLink appends the 확인하기 link to the message in the channel's own link markup.
+func withAckLink(n Notification, markup func(link string) string) Notification {
+	if link := ackLink(n); link != "" {
+		n.Message += "\n" + markup(link)
+	}
+	return n
+}
+
 // Notification represents an alert notification
 type Notification struct {
 	RuleID      string // alert rule ID that triggered this notification (empty for non-rule alerts)
@@ -169,4 +188,12 @@ type Notification struct {
 	// Recovered marks the "back to normal" notification a rule sends after it
 	// stops breaching (Severity is "info" then).
 	Recovered bool
+
+	// AckID is the outage ("12") or rule breach ("b-5") the alert belongs to. The message then
+	// carries a 확인하기 link to /incidents/<AckID>?ack=1. Empty: nothing to acknowledge.
+	AckID string
+	// Acknowledged marks the one-time "<name>이 확인했습니다" notice (webhook status "acknowledged").
+	Acknowledged bool
+	// Note is stored in notification_history.note ("반복 2/6", "확인 알림"); empty for a first alert.
+	Note string
 }

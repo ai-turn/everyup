@@ -23,8 +23,8 @@ func (r *NotificationHistoryRepository) Create(history *models.NotificationHisto
 			rule_id, channel_id, channel_name, channel_type,
 			alert_type, severity, host_id, host_name,
 			service_id, service_name, message, status,
-			error_message, retry_count, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			error_message, retry_count, created_at, note
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
 	result, err := DB.Exec(query,
@@ -43,6 +43,7 @@ func (r *NotificationHistoryRepository) Create(history *models.NotificationHisto
 		history.ErrorMessage,
 		history.RetryCount,
 		history.CreatedAt,
+		history.Note,
 	)
 	if err != nil {
 		return err
@@ -86,7 +87,7 @@ func (r *NotificationHistoryRepository) GetByID(id int) (*models.NotificationHis
 		SELECT id, rule_id, channel_id, channel_name, channel_type,
 		       alert_type, severity, host_id, host_name,
 		       service_id, service_name, message, status,
-		       error_message, retry_count, created_at, sent_at
+		       error_message, retry_count, created_at, sent_at, COALESCE(note, '')
 		FROM notification_history
 		WHERE id = ?
 	`
@@ -113,6 +114,7 @@ func (r *NotificationHistoryRepository) GetByID(id int) (*models.NotificationHis
 		&history.RetryCount,
 		&history.CreatedAt,
 		&sentAt,
+		&history.Note,
 	)
 
 	if err != nil {
@@ -158,7 +160,7 @@ func (r *NotificationHistoryRepository) GetAll(filter *models.NotificationHistor
 		SELECT id, rule_id, channel_id, channel_name, channel_type,
 		       alert_type, severity, host_id, host_name,
 		       service_id, service_name, message, status,
-		       error_message, retry_count, created_at, sent_at
+		       error_message, retry_count, created_at, sent_at, COALESCE(note, '')
 		FROM notification_history
 		WHERE 1=1
 	`
@@ -237,6 +239,7 @@ func (r *NotificationHistoryRepository) GetAll(filter *models.NotificationHistor
 			&history.RetryCount,
 			&history.CreatedAt,
 			&sentAt,
+			&history.Note,
 		)
 		if err != nil {
 			return nil, err

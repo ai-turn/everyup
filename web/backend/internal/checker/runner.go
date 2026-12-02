@@ -71,12 +71,6 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 		log.Printf("Failed to save metric for %s: %v", service.ID, err)
 	}
 
-	// Evaluate endpoint alert rules. The maintenance check sits right before it so a window that
-	// starts between checks applies to the very next one.
-	if s.serviceEvaluator != nil && (maintenance == nil || !maintenance.SuppressAlerts) {
-		s.serviceEvaluator.Evaluate(service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
-	}
-
 	threshold := FailureThreshold(service)
 	// Determine status for incident handling and broadcast
 	var status models.ServiceStatus
@@ -88,6 +82,13 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 		if maintenance == nil {
 			s.handleFailure(service.ID, result.ErrorMessage, threshold)
 		}
+	}
+
+	// Evaluate endpoint alert rules after the incident is opened or resolved, so an alert sent on
+	// the check that opens the outage already links to it (확인하기). The maintenance check sits
+	// right before it so a window that starts between checks applies to the very next one.
+	if s.serviceEvaluator != nil && (maintenance == nil || !maintenance.SuppressAlerts) {
+		s.serviceEvaluator.Evaluate(service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
 	}
 
 	// Broadcast update

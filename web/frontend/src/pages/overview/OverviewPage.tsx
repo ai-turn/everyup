@@ -411,8 +411,11 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
           const cause = row.issues.length > 0
             ? row.issues.map((issue) => `${issue.name === row.server.name ? '' : `${issue.name} `}${issue.detail}${issue.threshold !== undefined ? ` · 기준 ${issue.threshold}%` : ''}`).join(' · ')
             : row.cause?.text ?? '';
-          const longest = timeline.filter((episode) => episode.targetPath.startsWith(serverPrefix(row.server.id)))
-            .reduce((max, episode) => Math.max(max, episode.durationSec), 0);
+          const episodes = timeline.filter((episode) => episode.targetPath.startsWith(serverPrefix(row.server.id)));
+          const longest = episodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
+          // 진행 중 업타임 장애를 누가 맡았는지 흐린 글자로만 보인다. 확인 버튼은 상세에만 둔다(목록에서 실수로 누르지 않게).
+          const outages = episodes.filter((episode) => episode.id !== undefined);
+          const ackNote = outages.length === 0 ? '' : outages.every((episode) => episode.ack) ? `${outages[0].ack?.by} 확인` : '확인 안 됨';
           const series = row.targets.monitors.map((monitor) => buckets[monitor.id]).filter(Boolean);
           const seriesFailed = row.targets.monitors.some((monitor) => bucketFailures.has(monitor.id));
           return (
@@ -422,11 +425,11 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
                   <StatusShape tone={row.state} />
                   <span className="min-w-0">
                     <span className="block truncate type-label">{row.server.name}</span>
-                    <span className="block truncate type-caption text-text-muted md:hidden">{cause}</span>
+                    <span className="block truncate type-caption text-text-muted md:hidden">{cause}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
                   </span>
                 </span>
                 <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
-                <span className="hidden truncate type-body text-text-muted md:block">{cause}</span>
+                <span className="hidden truncate type-body text-text-muted md:block">{cause}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
                 <span className="hidden tabular-nums type-body text-text-muted md:block">{longest > 0 ? formatDuration(longest) : '-'}</span>
                 <span className="hidden items-center gap-lead md:flex">
                   {seriesFailed ? <BucketsFailed /> : series.length > 0 && <UptimeStrip buckets={worstBuckets(series)} />}

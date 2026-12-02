@@ -5,6 +5,7 @@ import { Button, Input } from '../../components/common'
 import { Field } from '../../features/alerts/components/FormLayout'
 import { ApiError, getErrorMessage } from '../../utils/errors'
 import { request } from '../../services/api/base'
+import { safeReturnPath } from '../../utils/loginReturn'
 import { useDataFetch } from '../../hooks/useDataFetch'
 import { Activity, CircleAlert, ExternalLink, LoaderCircle } from 'lucide-react';
 
@@ -20,8 +21,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   // Validate redirect path to prevent open redirect attacks
-  const rawFrom = (location.state as { from?: string })?.from
-  const from = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/'
+  // 라우터가 넘긴 state, 또는 세션이 끝나 새로 고침된 뒤의 `?from=`(services/api/base.ts). 앱 안의 경로만 받는다.
+  const from = safeReturnPath((location.state as { from?: string })?.from ?? new URLSearchParams(location.search).get('from'))
 
   // Check if first-run setup is needed
   const setupStatus = useDataFetch(SETUP_STATUS_MOCK, () => authRequest<{ needs_setup: boolean }>('/auth/setup/status'))

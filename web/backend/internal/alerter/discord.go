@@ -24,6 +24,7 @@ func NewDiscordProvider(webhookURL string) *DiscordProvider {
 
 // Send sends a notification to Discord
 func (p *DiscordProvider) Send(notification Notification) error {
+	notification = withAckLink(notification, func(link string) string { return "[확인하기](" + link + ")" })
 	var embed map[string]interface{}
 
 	switch notification.AlertType {

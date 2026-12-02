@@ -226,6 +226,9 @@ func (h *AlertRuleHandler) Create(c *fiber.Ctx) error {
 	}
 
 	rule := req.ToAlertRule(uuid.New().String())
+	if msg := models.RepeatError(rule.Type, rule.RepeatInterval, rule.RepeatMax); msg != "" {
+		return agentBadRequest(c, ErrCodeValidation, msg)
+	}
 
 	if err := h.repo.Create(rule); err != nil {
 		return c.Status(500).JSON(fiber.Map{
@@ -309,6 +312,17 @@ func (h *AlertRuleHandler) Update(c *fiber.Ctx) error {
 		if msg := models.CooldownError(existing.Type, *req.Cooldown); msg != "" {
 			return agentBadRequest(c, ErrCodeInvalidCooldown, msg)
 		}
+	}
+
+	interval, repeatMax := existing.RepeatInterval, existing.RepeatMax
+	if req.RepeatInterval != nil {
+		interval = *req.RepeatInterval
+	}
+	if req.RepeatMax != nil {
+		repeatMax = *req.RepeatMax
+	}
+	if msg := models.RepeatError(existing.Type, interval, repeatMax); msg != "" {
+		return agentBadRequest(c, ErrCodeValidation, msg)
 	}
 
 	if err := h.repo.Update(id, &req); err != nil {

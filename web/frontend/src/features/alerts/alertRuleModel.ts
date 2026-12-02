@@ -20,11 +20,23 @@ export const ruleSchema = z.object({
     // 0은 '쿨다운 없음'이 아니다: 서버는 새 규칙의 0 이하를 기본값 300초로 바꾸고(models.ToAlertRule), 평가기는 0이면 매 평가마다 다시 보낸다.
     cooldown: z.number({ error: '1~86400 사이로 입력하세요' }).min(1, '1~86400 사이로 입력하세요').max(86400, '1~86400 사이로 입력하세요'),
     channelIds: z.array(z.string()),
+    // 반복 알림(업타임 규칙만): 확인될 때까지 repeatEvery분/시간마다, 최대 repeatMax회(0이면 복구될 때까지).
+    repeatOn: z.boolean(),
+    repeatEvery: z.number({ error: '1 이상으로 입력하세요' }).int('정수로 입력하세요').min(1, '1 이상으로 입력하세요'),
+    repeatUnit: z.enum(['min', 'hour']),
+    repeatMax: z.number({ error: '0~100 사이로 입력하세요' }).int('정수로 입력하세요').min(0, '0~100 사이로 입력하세요').max(100, '0~100 사이로 입력하세요'),
 })
     // 교차 필드 검사는 다른 칸이 틀려도 함께 돌린다(when). 그래야 첫 제출에서 모든 인라인 오류가 한 번에 보인다.
     .refine(data => data.ruleCategory !== 'metric' || !!data.metricName?.trim(), { path: ['metricName'], message: '메트릭 이름을 입력하세요', when: () => true })
     // A window over every service at once would let one noisy service hide another.
-    .refine(data => data.ruleCategory !== 'request' || !!data.serviceKey || !!data.serviceId, { path: ['serviceKey'], message: '대상을 선택하세요', when: () => true });
+    .refine(data => data.ruleCategory !== 'request' || !!data.serviceKey || !!data.serviceId, { path: ['serviceKey'], message: '대상을 선택하세요', when: () => true })
+    // 서버와 같은 범위: 1분~24시간(models.RepeatError).
+    .refine(data => !data.repeatOn || data.ruleCategory !== 'endpoint' || repeatIntervalSec(data) <= 86400, { path: ['repeatEvery'], message: '24시간 이하로 입력하세요', when: () => true });
+
+/** 반복 주기(초). 꺼져 있으면 0. */
+export function repeatIntervalSec(data: { repeatOn: boolean; repeatEvery: number; repeatUnit: 'min' | 'hour' }): number {
+    return data.repeatOn ? data.repeatEvery * (data.repeatUnit === 'hour' ? 3600 : 60) : 0;
+}
 
 export type RuleFormValues = z.infer<typeof ruleSchema>;
 export type RuleCategory = RuleFormValues['ruleCategory'];
@@ -94,6 +106,7 @@ export function initialFormValues(initial?: AlertRuleFormInitial): RuleFormValue
         name: '', ruleCategory, metric, metricName: '', agentId: '', serviceKey: '', serviceId: '',
         operator: preset.operator, threshold: preset.threshold, duration: preset.duration ?? 1,
         severity: 'warning', cooldown: 300, channelIds: [],
+        repeatOn: false, repeatEvery: 10, repeatUnit: 'min', repeatMax: 6,
         ...initial,
     };
 }
@@ -119,7 +132,16 @@ export function ruleToFormValues(rule: AlertRule): RuleFormValues {
         // 수신 즉시 평가하는 규칙(업타임·로그·메트릭)은 쿨다운을 0으로 저장한다. 0은 값이 없다는 뜻이라 ??가 아니라 ||로 기본값을 채운다.
         cooldown: rule.cooldown || 300,
         channelIds: rule.channelIds || [],
+        ...repeatFields(rule.repeatInterval ?? 0, rule.repeatMax ?? 6),
     };
+}
+
+/** 저장된 반복 설정을 폼 칸으로. 시간으로 나누어떨어지면 시간 단위로 보인다. */
+function repeatFields(intervalSec: number, repeatMax: number): Pick<RuleFormValues, 'repeatOn' | 'repeatEvery' | 'repeatUnit' | 'repeatMax'> {
+    if (intervalSec <= 0) return { repeatOn: false, repeatEvery: 10, repeatUnit: 'min', repeatMax };
+    return intervalSec % 3600 === 0
+        ? { repeatOn: true, repeatEvery: intervalSec / 3600, repeatUnit: 'hour', repeatMax }
+        : { repeatOn: true, repeatEvery: Math.max(1, Math.round(intervalSec / 60)), repeatUnit: 'min', repeatMax };
 }
 
 /** 폼 값을 API 저장 형태로. */
@@ -147,6 +169,9 @@ export function toRulePayload(data: RuleFormValues, customMessage: string) {
         cooldown: scoped && !isRequest ? 0 : data.cooldown,
         message: customMessage.trim() || '',
         channelIds: data.channelIds,
+        // 반복은 업타임 규칙만 둔다(서버도 다른 종류는 거절한다). 자원·API 요청 규칙은 쿨다운마다 다시 알린다.
+        repeatInterval: isEndpoint ? repeatIntervalSec(data) : 0,
+        repeatMax: data.repeatMax,
     };
 }
 

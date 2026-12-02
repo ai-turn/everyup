@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
-import { api, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
+import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
@@ -27,6 +27,8 @@ import { maintenanceDayLines, rangeLabel, runsOnDate } from '../../maintenance/m
 import { maintenanceEditPath } from '../../maintenance/maintenancePaths';
 import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
 import { ViewerLock } from '../../../components/common/ViewerLock';
+import { AckControl } from '../../incidents/AckControl';
+import { repeatStatus } from '../../incidents/ackText';
 
 type ResponseRange = GlobalTimeRange;
 const RESPONSE_WINDOW = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 } as const;
@@ -58,6 +60,8 @@ interface HistoryRow {
   detail?: string;
   /** 점검만. 점검 중 실패 수(업타임에 세지 않음). */
   note?: string;
+  /** 장애만. 확인 열이 쓴다. */
+  incident?: TimelineIncident;
 }
 
 // 장애(연속 실패가 기준을 넘은 구간), 장애로 이어지지 않은 실패 체크, 점검을 한 목록에 시간순으로.
@@ -71,7 +75,7 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
     })),
     ...incidents.map((incident): HistoryRow => ({
       key: `outage-${incident.startedAt}`, at: incident.startedAt, kind: 'outage', active: incident.active,
-      durationSec: incident.durationSec, message: incident.message ?? '',
+      durationSec: incident.durationSec, message: incident.message ?? '', incident,
     })),
     ...failures.map((failure): HistoryRow => ({
       key: `failure-${failure.id}`, at: failure.checkedAt, kind: 'failure', active: false,
@@ -87,8 +91,9 @@ const durationText = (row: HistoryRow) => row.durationSec !== undefined ? format
 
 // 90일 띠 아래, 같은 카드에 붙는다. 띠에서 날짜를 고르면 그날 이력만 남는다.
 // rows가 null이면 조회에 실패한 것이다. 섹션을 지우면 "장애가 없는 모니터"와 구분되지 않으므로 제목은 남긴다.
-function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying }: {
+function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ackCell }: {
   rows: HistoryRow[] | null; selectedDate: string | null; onClearDate: () => void; onRetry: () => void; retrying: boolean;
+  ackCell: (incident: TimelineIncident) => ReactNode;
 }) {
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [expanded, setExpanded] = useState(false);
@@ -123,6 +128,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying }: {
                 <th className="w-32 px-2 py-2 font-normal">시각</th>
                 <th className={`${HIDE_BELOW['@lg']} w-32 px-2 py-2 font-normal`}>지속 시간</th>
                 <th className="px-2 py-2 font-normal">메시지</th>
+                <th className={`${HIDE_BELOW['@lg']} w-40 px-2 py-2 font-normal`}>확인</th>
               </tr>
             </thead>
             <tbody>
@@ -145,6 +151,10 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying }: {
                     ) : (
                       <Tooltip content={withRawError(row.message, row.detail)} focusable><td className="truncate px-2 cell font-mono text-xs text-text-muted">{row.message || '-'}</td></Tooltip>
                     )}
+                    {/* 진행 중 장애는 확인 버튼, 확인된 장애는 누가·언제·어디서, 확인 없이 끝난 장애는 그렇다고 말한다(목업 §4). */}
+                    <td className={`${HIDE_BELOW['@lg']} px-2 cell`}>
+                      {row.incident ? ackCell(row.incident) : <span className="text-text-faint">-</span>}
+                    </td>
                   </tr>
                 );
               })}
@@ -222,6 +232,16 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   autoRefresh?: boolean;
 }) {
   const { monitor, metrics, summary, history, incidents, failures, maintenance, loading, refreshing, errors, notFound, load } = useUptimeMonitorDetail(monitorId);
+  // 확인·해제 결과는 다시 불러오기 전에 바로 보인다. 다시 불러온 값도 같다.
+  const [acks, setAcks] = useState<Record<number, Acknowledgement | null>>({});
+  const ackOf = (incident: TimelineIncident) => incident.id !== undefined && incident.id in acks ? acks[incident.id] ?? undefined : incident.ack;
+  const ackControl = (incident: TimelineIncident, variant: 'header' | 'row') => incident.id === undefined ? null : (
+    <AckControl incidentId={incident.id} ack={ackOf(incident)} variant={variant}
+      onChange={(ack) => { setAcks((current) => ({ ...current, [incident.id!]: ack ?? null })); void load(); }} />
+  );
+  const ackCell = (incident: TimelineIncident) => incident.active || ackOf(incident)
+    ? ackControl(incident, 'row')
+    : <span className="text-text-faint">확인 없이 복구</span>;
   // 이 모니터에 걸리는 켜진 인증서 규칙(전체 대상 포함). 남은 날이 그 기준 이하면 주의 색이다.
   const certRules = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'cert_days_left', undefined, true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -323,6 +343,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   const pushSection = push && <PushSignalSection monitor={monitor} disabled={actionsDisabled} onChanged={load} />;
   // 하트비트는 첫 신호 전에 주소가 가장 먼저 필요하다. 신호가 오기 시작하면 업타임 아래로 내린다.
   const pushFirst = push && !monitor.lastPushAt;
+  // 머리말의 확인은 지금 진행 중인 장애 하나에만 둔다. 지난 장애는 이력 표에서 본다.
+  const openIncident = monitor.isActive && !errors.incidents ? incidents?.find((incident) => incident.active && incident.id !== undefined) : undefined;
 
   return (
     <div className="page-stack">
@@ -335,6 +357,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           {monitor.isActive && monitor.maintenance && <MaintenanceNote maintenance={monitor.maintenance} />}
           <UptimeLatestCheck monitor={monitor} metrics={metrics} incidents={incidents}
             incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />
+          {openIncident && ackControl(openIncident, 'header')}
+          {openIncident?.repeat && <span className="type-caption text-text-faint">{repeatStatus(openIncident.repeat)}</span>}
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
           <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
         </>}
@@ -392,7 +416,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           headingLevel="h2"
         >
           <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
-            selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} />
+            selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
         </UptimeOverview>
         {push
           ? !pushFirst && pushSection

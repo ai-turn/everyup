@@ -4,23 +4,24 @@ import "time"
 
 // NotificationHistory represents a record of sent notifications
 type NotificationHistory struct {
-	ID            int       `json:"id"`
-	RuleID        *string   `json:"ruleId,omitempty"`        // null for non-rule alerts (uptime checks, logs)
-	ChannelID     string    `json:"channelId"`
-	ChannelName   string    `json:"channelName"`
-	ChannelType   string    `json:"channelType"`             // "discord" | "telegram" | "slack"
-	AlertType     string    `json:"alertType"`               // "resource" | "uptime" | "endpoint" | "log" | "api_request" | "otel_metric" | "system"
-	Severity      string    `json:"severity,omitempty"`      // "critical" | "warning" | "info"
-	HostID        *string   `json:"hostId,omitempty"`
-	HostName      *string   `json:"hostName,omitempty"`
-	ServiceID     *string   `json:"serviceId,omitempty"`
-	ServiceName   *string   `json:"serviceName,omitempty"`
-	Message       string    `json:"message"`
-	Status        string    `json:"status"`                  // "sent" | "failed" | "pending"
-	ErrorMessage  *string   `json:"errorMessage,omitempty"`
-	RetryCount    int       `json:"retryCount"`
-	CreatedAt     time.Time `json:"createdAt"`
-	SentAt        *time.Time `json:"sentAt,omitempty"`
+	ID           int        `json:"id"`
+	RuleID       *string    `json:"ruleId,omitempty"` // null for non-rule alerts (uptime checks, logs)
+	ChannelID    string     `json:"channelId"`
+	ChannelName  string     `json:"channelName"`
+	ChannelType  string     `json:"channelType"`        // "discord" | "telegram" | "slack"
+	AlertType    string     `json:"alertType"`          // "resource" | "uptime" | "endpoint" | "log" | "api_request" | "otel_metric" | "system"
+	Severity     string     `json:"severity,omitempty"` // "critical" | "warning" | "info"
+	HostID       *string    `json:"hostId,omitempty"`
+	HostName     *string    `json:"hostName,omitempty"`
+	ServiceID    *string    `json:"serviceId,omitempty"`
+	ServiceName  *string    `json:"serviceName,omitempty"`
+	Message      string     `json:"message"`
+	Status       string     `json:"status"` // "sent" | "failed" | "pending"
+	ErrorMessage *string    `json:"errorMessage,omitempty"`
+	RetryCount   int        `json:"retryCount"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	SentAt       *time.Time `json:"sentAt,omitempty"`
+	Note         string     `json:"note,omitempty"` // "반복 2/6", "확인 알림"; empty for a first alert
 }
 
 // NotificationHistoryFilter represents query filters

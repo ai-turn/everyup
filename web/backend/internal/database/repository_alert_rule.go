@@ -19,7 +19,7 @@ func NewAlertRuleRepository() *AlertRuleRepository {
 const alertRuleSelectColumns = `id, name, type, agent_id, service_key, service_id, metric,
 	COALESCE(metric_name, '') as metric_name, operator,
 	threshold, duration, severity, is_enabled, cooldown, COALESCE(message, '') as message,
-	COALESCE(is_system, 0) as is_system, created_at, updated_at`
+	COALESCE(is_system, 0) as is_system, created_at, updated_at, repeat_interval, repeat_max`
 
 // scanAlertRuleFields scans alert rule columns into an AlertRule struct from a generic scanner.
 func scanAlertRuleFields(scan func(dest ...interface{}) error) (models.AlertRule, error) {
@@ -30,7 +30,7 @@ func scanAlertRuleFields(scan func(dest ...interface{}) error) (models.AlertRule
 	err := scan(
 		&r.ID, &r.Name, &r.Type, &agentID, &serviceKey, &serviceID, &r.Metric, &r.MetricName, &r.Operator,
 		&r.Threshold, &r.Duration, &r.Severity, &isEnabled, &r.Cooldown, &r.Message,
-		&isSystem, &r.CreatedAt, &r.UpdatedAt,
+		&isSystem, &r.CreatedAt, &r.UpdatedAt, &r.RepeatInterval, &r.RepeatMax,
 	)
 	if err != nil {
 		return r, err
@@ -312,7 +312,7 @@ func (r *AlertRuleRepository) GetEnabledApiRequestRulesByServiceID(serviceID str
 // (error rate, latency percentiles) for the periodic RequestRuleEvaluator.
 func (r *AlertRuleRepository) GetEnabledRequestRules() ([]models.AlertRule, error) {
 	rows, err := DB.Query(`
-		SELECT `+alertRuleSelectColumns+`
+		SELECT ` + alertRuleSelectColumns + `
 		FROM alert_rules
 		WHERE is_enabled = 1 AND type = 'request'
 	`)
@@ -436,11 +436,12 @@ func (r *AlertRuleRepository) Create(rule *models.AlertRule) error {
 		_, err := tx.Exec(`
 			INSERT INTO alert_rules (id, name, type, agent_id, service_key, service_id, metric, metric_name, operator,
 			                         threshold, duration, severity, is_enabled, cooldown,
-			                         message, is_system, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			                         message, is_system, created_at, updated_at, repeat_interval, repeat_max)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		`, rule.ID, rule.Name, rule.Type, rule.AgentID, rule.ServiceKey, rule.ServiceID,
 			rule.Metric, rule.MetricName, rule.Operator, rule.Threshold, rule.Duration,
-			rule.Severity, isEnabled, rule.Cooldown, rule.Message, isSystem, rule.CreatedAt, rule.UpdatedAt)
+			rule.Severity, isEnabled, rule.Cooldown, rule.Message, isSystem, rule.CreatedAt, rule.UpdatedAt,
+			rule.RepeatInterval, rule.RepeatMax)
 		if err != nil {
 			return err
 		}
@@ -511,6 +512,14 @@ func (r *AlertRuleRepository) Update(id string, req *models.AlertRuleUpdateReque
 		if req.Message != nil {
 			setClauses = append(setClauses, "message = ?")
 			args = append(args, *req.Message)
+		}
+		if req.RepeatInterval != nil {
+			setClauses = append(setClauses, "repeat_interval = ?")
+			args = append(args, *req.RepeatInterval)
+		}
+		if req.RepeatMax != nil {
+			setClauses = append(setClauses, "repeat_max = ?")
+			args = append(args, *req.RepeatMax)
 		}
 
 		setClauses = append(setClauses, "updated_at = ?")

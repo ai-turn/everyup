@@ -186,6 +186,11 @@ export interface TimelineIncident {
   durationSec: number;
   active: boolean;
   message?: string; // uptime episodes only
+  /** 업타임 장애만. 확인 버튼과 알림 링크가 쓴다. */
+  id?: number;
+  ack?: import('./incidents').Acknowledgement;
+  /** 진행 중이고 반복 알림이 켜진 규칙이 알렸을 때만 */
+  repeat?: import('./incidents').RepeatState;
 }
 
 export const agentsApi = {

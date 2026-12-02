@@ -165,7 +165,9 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 			log.Printf("[Evaluator] ALERT %s: %s %.1f%% > %.1f%% (host: %s, rule: %s)",
 				rule.Severity, rule.Metric, value, rule.Threshold, hostName, rule.Name)
 		}
-		go e.manager.DispatchToChannels(*toDispatch, rule.ChannelIDs)
+		if gateBreach(toDispatch, hostID) {
+			go e.manager.DispatchToChannels(*toDispatch, rule.ChannelIDs)
+		}
 	}
 
 	go e.SaveState(rule.ID, hostID)

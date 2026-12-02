@@ -1,0 +1,175 @@
+package database
+
+import (
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/aiturn/everyup/internal/models"
+)
+
+// Acknowledgement ("확인") of open uptime outages (incidents) and resource/request rule breaches
+// (alert_breaches). Both tables carry the same four ack columns; ackTable picks one.
+
+// ErrNotOpen is returned when acknowledging something that has already recovered.
+var ErrNotOpen = errors.New("already recovered")
+
+// Acked is the ack target the handler works with, from either table.
+type Acked struct {
+	ID         int64
+	Breach     bool   // alert_breaches row (resource/request rule), else an uptime incident
+	TargetID   string // monitor ID, or the breach's target (host, agent, service)
+	TargetName string
+	RuleID     string // breaches only
+	Message    string
+	StartedAt  time.Time
+	ResolvedAt *time.Time
+	Ack        *models.Acknowledgement
+}
+
+func ackTable(breach bool) string {
+	if breach {
+		return "alert_breaches"
+	}
+	return "incidents"
+}
+
+// scanAck turns the four nullable ack columns into an Acknowledgement (nil when not acknowledged).
+func scanAck(at sql.NullTime, by sql.NullString, userID sql.NullInt64, source sql.NullString) *models.Acknowledgement {
+	if !at.Valid {
+		return nil
+	}
+	a := &models.Acknowledgement{By: by.String, At: at.Time, Source: source.String}
+	if userID.Valid {
+		id := userID.Int64
+		a.ByUserID = &id
+	}
+	return a
+}
+
+// GetAcked loads one outage or breach. Returns nil, nil when it does not exist.
+func (r *IncidentRepository) GetAcked(id int64, breach bool) (*Acked, error) {
+	q := `SELECT i.id, i.service_id, COALESCE(s.name, i.service_id), '', COALESCE(i.message, ''), i.started_at, i.resolved_at,
+		i.acknowledged_at, i.acknowledged_by, i.acknowledged_by_user_id, i.ack_source
+		FROM incidents i LEFT JOIN services s ON s.id = i.service_id WHERE i.id = ?`
+	if breach {
+		q = `SELECT id, target_id, target_name, rule_id, message, started_at, resolved_at,
+		acknowledged_at, acknowledged_by, acknowledged_by_user_id, ack_source
+		FROM alert_breaches WHERE id = ?`
+	}
+	var a Acked
+	var resolved, ackAt sql.NullTime
+	var by, source sql.NullString
+	var userID sql.NullInt64
+	err := DB.QueryRow(q, id).Scan(&a.ID, &a.TargetID, &a.TargetName, &a.RuleID, &a.Message, &a.StartedAt, &resolved, &ackAt, &by, &userID, &source)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.Breach = breach
+	if resolved.Valid {
+		a.ResolvedAt = &resolved.Time
+	}
+	a.Ack = scanAck(ackAt, by, userID, source)
+	return &a, nil
+}
+
+// Acknowledge records an acknowledgement on an open outage or breach. The first one wins: a second
+// acknowledgement leaves the first in place (returns false). An already recovered one is ErrNotOpen.
+func (r *IncidentRepository) Acknowledge(id int64, breach bool, ack models.Acknowledgement) (bool, error) {
+	res, err := DB.Exec(`UPDATE `+ackTable(breach)+`
+		SET acknowledged_at = ?, acknowledged_by = ?, acknowledged_by_user_id = ?, ack_source = ?
+		WHERE id = ? AND resolved_at IS NULL AND acknowledged_at IS NULL`,
+		ack.At, ack.By, ack.ByUserID, ack.Source, id)
+	if err != nil {
+		return false, err
+	}
+	if n, _ := res.RowsAffected(); n == 1 {
+		return true, nil
+	}
+	cur, err := r.GetAcked(id, breach)
+	if err != nil {
+		return false, err
+	}
+	if cur == nil || cur.ResolvedAt != nil {
+		return false, ErrNotOpen
+	}
+	return false, nil
+}
+
+// Unacknowledge withdraws an acknowledgement. Who may do it is the handler's decision.
+func (r *IncidentRepository) Unacknowledge(id int64, breach bool) error {
+	_, err := DB.Exec(`UPDATE `+ackTable(breach)+`
+		SET acknowledged_at = NULL, acknowledged_by = NULL, acknowledged_by_user_id = NULL, ack_source = NULL
+		WHERE id = ?`, id)
+	return err
+}
+
+// OpenForService is the monitor's open outage (nil when it is up). Alerts link to it.
+func (r *IncidentRepository) OpenForService(serviceID string) (*Acked, error) {
+	var id int64
+	err := DB.QueryRow(`SELECT id FROM incidents WHERE service_id = ? AND resolved_at IS NULL ORDER BY started_at DESC LIMIT 1`, serviceID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.GetAcked(id, false)
+}
+
+// OpenBreach returns the open breach of a rule on a target, opening one when there is none.
+// Rule evaluators call it each time they alert.
+func (r *IncidentRepository) OpenBreach(ruleID, targetID, targetName, message string, now time.Time) (*Acked, error) {
+	var id int64
+	err := DB.QueryRow(`SELECT id FROM alert_breaches WHERE rule_id = ? AND target_id = ? AND resolved_at IS NULL ORDER BY id DESC LIMIT 1`, ruleID, targetID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		res, err := DB.Exec(`INSERT INTO alert_breaches (rule_id, target_id, target_name, message, started_at) VALUES (?, ?, ?, ?, ?)`,
+			ruleID, targetID, targetName, message, now)
+		if err != nil {
+			return nil, err
+		}
+		id, _ = res.LastInsertId()
+	} else if err != nil {
+		return nil, err
+	}
+	return r.GetAcked(id, true)
+}
+
+// ResolveBreach closes a rule's open breach on a target when it recovers.
+func (r *IncidentRepository) ResolveBreach(ruleID, targetID string, now time.Time) error {
+	_, err := DB.Exec(`UPDATE alert_breaches SET resolved_at = ? WHERE rule_id = ? AND target_id = ? AND resolved_at IS NULL`, now, ruleID, targetID)
+	return err
+}
+
+// ResolveAllBreaches closes every open breach. Called at startup: the request evaluator keeps its
+// state in memory, so a breach left open across a restart would never close otherwise.
+// ponytail: an acknowledged resource breach still breaching after a restart opens a new, unacknowledged one.
+func (r *IncidentRepository) ResolveAllBreaches(now time.Time) error {
+	_, err := DB.Exec(`UPDATE alert_breaches SET resolved_at = ? WHERE resolved_at IS NULL`, now)
+	return err
+}
+
+// ackNotifyKey is the app_settings row for "tell the channels who acknowledged" (global, default on).
+const ackNotifyKey = "alerts_ack_notify"
+
+// AckNotifyEnabled reports the global setting. A missing row or a read error means on.
+func AckNotifyEnabled() bool {
+	var v string
+	if err := DB.QueryRow(`SELECT value FROM app_settings WHERE key = ?`, ackNotifyKey).Scan(&v); err != nil {
+		return true
+	}
+	return v != "0"
+}
+
+// SetAckNotify stores the global setting.
+func SetAckNotify(on bool) error {
+	v := "0"
+	if on {
+		v = "1"
+	}
+	_, err := DB.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, ackNotifyKey, v)
+	return err
+}
