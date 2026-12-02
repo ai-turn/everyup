@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
-import { combineBuckets, mergeBuckets } from './uptimeBuckets';
+import { combineBuckets, mergeBuckets, worstBuckets } from './uptimeBuckets';
 import { latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
 import { certWarnDaysOf, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
 import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
@@ -32,6 +32,24 @@ describe('combineBuckets', () => {
     const a = [bucket('t', 100, 1)];
     combineBuckets([a, [bucket('t', 0, 1)]]);
     expect(a[0]).toEqual(bucket('t', 100, 1));
+  });
+});
+
+describe('worstBuckets', () => {
+  // 서버의 띠는 숫자(가장 낮은 모니터)와 같은 기준이다: 칸마다 그 시간대에 가장 나빴던 모니터의 결과.
+  it('takes the lowest uptime among monitors with checks at each time, oldest first', () => {
+    const a = [bucket('2026-11-30T01:00:00Z', 100, 5), bucket('2026-11-30T00:00:00Z', 50, 2)];
+    const b = [bucket('2026-11-30T01:00:00Z', 0, 1), bucket('2026-11-30T00:00:00Z', 100, 9)];
+    expect(worstBuckets([a, b]).map(p => [p.time, p.uptimePct, p.total])).toEqual([
+      ['2026-11-30T00:00:00Z', 50, 2],
+      ['2026-11-30T01:00:00Z', 0, 1],
+    ]);
+  });
+
+  it('a monitor without checks does not hide a failing one, and maintenance shows when nothing was checked', () => {
+    expect(worstBuckets([[bucket('t', 0, 0)], [bucket('t', 100, 3)]])[0]).toMatchObject({ uptimePct: 100, total: 3 });
+    const paused = { ...bucket('t', 0, 0), maintenance: 4 };
+    expect(worstBuckets([[bucket('t', 0, 0)], [paused]])[0]).toEqual(paused);
   });
 });
 

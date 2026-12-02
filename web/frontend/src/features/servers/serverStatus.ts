@@ -108,7 +108,7 @@ export interface ServerRow {
   /** 컨테이너 탭의 상태. Docker Collector가 없으면 null(탭이 없다). */
   containers: StatusTone | null;
   cpu?: number; memory?: number; disk?: number;
-  /** 소속 모니터들의 24시간 가용률 가운데 가장 낮은 값 */
+  /** 소속 모니터들의 24시간 업타임 가운데 가장 낮은 값(띠도 같은 기준이다, `worstBuckets`) */
   uptime?: number;
   /** 로그 신호를 가진 앱들의 24시간 오류 로그 합계 */
   errorLogs?: number;

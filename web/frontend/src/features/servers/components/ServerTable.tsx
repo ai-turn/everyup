@@ -5,7 +5,7 @@ import { StatusShape } from '../../../components/common/StatusShape';
 import type { ServiceHistoryPoint } from '../../../services/api';
 import { CRITICAL_PCT, WARNING_PCT } from '../../infrastructure/usage';
 import { UptimeStrip } from '../../uptime/components/UptimeStrip';
-import { combineBuckets } from '../../uptime/uptimeBuckets';
+import { worstBuckets } from '../../uptime/uptimeBuckets';
 import { serverPath, type ServerCapability } from '../serverPaths';
 import { collectedText, connectionText, emptyReason, missingText } from '../serverText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
@@ -66,8 +66,8 @@ export function ServerTable({ rows, matches, buckets }: {
     const count = row.targets.monitors.length;
     return <Value row={row} metric="uptime" render={(value) => (
       <span className="flex items-center gap-lead">
-        {series.length > 0 && <UptimeStrip buckets={combineBuckets(series)} className="w-28" />}
-        {/* 숫자는 가장 낮은 모니터, 띠는 모든 모니터의 체크를 합친 것이다. 모니터가 여럿이면 툴팁이 그 차이를 말한다. */}
+        {series.length > 0 && <UptimeStrip buckets={worstBuckets(series)} className="w-28" />}
+        {/* 숫자와 띠 모두 가장 낮은(나빴던) 모니터 기준이다. 서버 상태가 가장 나쁜 대상을 따르는 것과 같다. */}
         <Tooltip content={count > 1 ? `모니터 ${count}개 가운데 가장 낮은 업타임` : undefined}>
           <span className="whitespace-nowrap tabular-nums type-caption text-text-muted">{percent(value, 2)}</span>
         </Tooltip>
@@ -105,7 +105,7 @@ export function ServerTable({ rows, matches, buckets }: {
       { key: 'memory', label: '메모리', className: 'w-32', hideBelow: '@3xl', render: usage('memory') },
       { key: 'disk', label: '디스크', className: 'w-32', hideBelow: '@4xl', render: usage('disk') },
       { key: 'uptime', className: 'w-52', hideBelow: '@5xl', render: uptime, label: (
-        <Tooltip content="서버의 업타임 모니터 가운데 가장 낮은 24시간 업타임입니다. 띠는 모든 모니터의 체크를 합친 결과입니다." focusable>
+        <Tooltip content="서버의 업타임 모니터 가운데 가장 낮은 24시간 업타임입니다. 띠의 칸마다 그 시간대에 가장 나빴던 모니터의 결과를 보입니다." focusable>
           <span className="cursor-help underline decoration-dotted underline-offset-4">업타임 · 24시간</span>
         </Tooltip>
       ) },
