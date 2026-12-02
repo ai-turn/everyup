@@ -62,8 +62,8 @@ describe('daySlots', () => {
 });
 
 describe('formatting', () => {
-  it('uses the app bar cut-offs', () => {
-    expect([null, 100, 99.5, 99.4, 50, 49.9].map((uptime) => dayTone({ uptime, maintenance: false }))).toEqual(['none', 'ok', 'ok', 'partial', 'partial', 'down']);
+  it('uses the app bar cut-offs: any failed check keeps a day off green', () => {
+    expect([null, 100, 99.99, 99.5, 50, 49.9].map((uptime) => dayTone({ uptime, maintenance: false }))).toEqual(['none', 'ok', 'partial', 'partial', 'partial', 'down']);
   });
 
   it('stripes a maintenance day unless checks outside the window failed', () => {

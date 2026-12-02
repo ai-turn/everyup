@@ -4,7 +4,9 @@ import { Button, ConfirmDialog, COPY_ACTION_SUBTLE, CopyButton, ICON_ACTION, Sec
 import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import { api, type UptimeMonitor } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
+import { env } from '../../../config/env';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
+import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { RefreshCw } from 'lucide-react';
 
 const EXAMPLES = [{ label: 'curl', value: 'curl' }, { label: 'crontab', value: 'cron' }, { label: '실패 알리기', value: 'fail' }] as const;
@@ -31,10 +33,15 @@ function pushExamples(url: string): Record<Example, string> {
  */
 export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: UptimeMonitor; disabled: boolean; onChanged: () => Promise<void> }) {
   const address = useConnectionAddress();
+  // 외부 주소(EVERYUP_PUBLIC_URL)가 없고 localhost로 열었으면 다른 서버에서 닿는 주소를 받는다. 입력하는 동안에는 칸이 사라지지 않는다.
+  const [edited, setEdited] = useState(false);
+  const addressField = { ...address, setBaseUrl: (value: string) => { setEdited(true); address.setBaseUrl(value); } };
   const [example, setExample] = useState<Example>('curl');
   const [confirming, setConfirming] = useState(false);
   const [working, setWorking] = useState(false);
-  const url = `${address.baseUrl.replace(/\/+$/, '')}/api/v1/push/${monitor.pushToken ?? ''}`;
+  // 주소가 비어 있어도 명령은 완성된 모양이다: 이 컴퓨터에서는 지금 API 주소로 닿는다.
+  const base = address.valid ? address.baseUrl : new URL(env.apiBaseUrl, window.location.origin).href.replace(/\/api\/v1\/?$/, '');
+  const url = `${base.replace(/\/+$/, '')}/api/v1/push/${monitor.pushToken ?? ''}`;
   const command = pushExamples(url)[example];
 
   const regenerate = async () => {
@@ -55,6 +62,8 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
     <Section title="신호 주소" meta={monitor.lastPushAt ? undefined : '첫 신호 대기'}
       actions={<Button size="sm" variant="ghost" disabled={disabled || working} onClick={() => setConfirming(true)}><RefreshCw />주소 다시 만들기</Button>}>
       <div className="space-y-heading">
+        {(!address.valid || edited) && <ConnectionAddressField address={addressField}
+          hint="신호를 보낼 서버에서 닿는 주소입니다. EVERYUP_PUBLIC_URL을 설정하면 입력하지 않아도 됩니다." />}
         <div className="flex items-center gap-2 rounded-md bg-surface-hover p-3">
           <code data-push-url className="min-w-0 flex-1 break-all font-mono text-xs text-text">{url}</code>
           <CopyButton onCopy={() => copy(url)} title="신호 주소 복사" className={ICON_ACTION} />

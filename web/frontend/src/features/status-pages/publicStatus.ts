@@ -41,12 +41,12 @@ export function daySlots(days: PublicMonitor['days'], today: string, count = BAR
 }
 
 /**
- * 앱의 90일 띠와 같은 기준(UptimeOverview dayClass): 99.5% 이상 초록, 50% 이상 노랑, 그 밑 빨강.
+ * 앱의 90일 띠와 같은 기준(historyDays dayClass): 실패 없는 날(100%) 초록, 50% 이상 노랑, 그 밑 빨강.
  * 점검이 걸린 날은 점검 밖에서 실패하지 않았으면 빗금이다(실패가 점검보다 먼저).
  */
 export function dayTone({ uptime, maintenance }: Pick<DaySlot, 'uptime' | 'maintenance'>): 'none' | 'ok' | 'partial' | 'down' | 'maintenance' {
   if (uptime !== null && uptime < 50) return 'down';
-  if (uptime !== null && uptime < 99.5) return 'partial';
+  if (uptime !== null && uptime < 100) return 'partial';
   if (maintenance) return 'maintenance';
   return uptime === null ? 'none' : 'ok';
 }

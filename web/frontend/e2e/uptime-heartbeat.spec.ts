@@ -68,3 +68,29 @@ test('heartbeat: detail shows the last and next signal and folds the examples on
   await page.goto('./servers/server-1/uptime');
   await expect(page.getByText('2시간마다 신호')).toBeVisible();
 });
+
+// 감사 H3: localhost로 열고 외부 주소(EVERYUP_PUBLIC_URL)가 없으면 주소가 `/api/v1/push/…`로 호스트 없이 나와, 복사한 명령이 실패했다.
+test('heartbeat: without a public address the signal URL keeps a host and asks for the outside address', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  state.monitors = [{ ...state.monitors[0], id: 'push-1', name: 'Nightly backup', type: 'push', url: '', interval: 86_400, gracePeriod: 1800, pushToken: 'tok' }];
+  state.responses.set('GET /settings/connection', { publicUrl: '' });
+  await page.goto('./servers/server-1/monitors/push-1');
+  const section = page.getByRole('region', { name: '신호 주소' });
+  const pushUrl = section.locator('[data-push-url]');
+  await expect(pushUrl).toHaveText(`${new URL(API_URL).origin}/api/v1/push/tok`);
+  await expect(section.locator('pre')).toHaveText(`curl -fsS -m 10 --retry 3 ${new URL(API_URL).origin}/api/v1/push/tok`);
+
+  // 다른 서버에서 닿는 주소를 넣으면 주소와 명령이 그 주소로 바뀌고, 입력하는 동안 칸은 그대로다.
+  const field = section.getByRole('textbox', { name: 'EveryUp 외부 연결 주소' });
+  await expect(field).toHaveAccessibleDescription(/EVERYUP_PUBLIC_URL/);
+  await field.fill('https://monitor.example.com');
+  await expect(pushUrl).toHaveText('https://monitor.example.com/api/v1/push/tok');
+  await expect(section.locator('pre')).toHaveText('curl -fsS -m 10 --retry 3 https://monitor.example.com/api/v1/push/tok');
+  await expect(field).toBeVisible();
+
+  // 외부 주소가 설정돼 있으면 묻지 않는다.
+  state.responses.set('GET /settings/connection', { publicUrl: 'https://status.example.com' });
+  await page.reload();
+  await expect(pushUrl).toHaveText('https://status.example.com/api/v1/push/tok');
+  await expect(field).toHaveCount(0);
+});

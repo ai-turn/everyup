@@ -19,10 +19,10 @@ describe('historySlots', () => {
       expect(slots[89].date).toBe('2026-05-01');
       expect(new Set(slots.map((slot) => slot.date)).size).toBe(90);
       expect([0, 1, 28, 35, 88, 89].map((index) => dayClass(slots[index].day)))
-        .toEqual(['bg-crit', 'bg-surface-hover', 'bg-attn', 'bg-ok', 'bg-attn', 'bg-ok']);
+        .toEqual(['bg-crit', 'bg-surface-hover', 'bg-attn', 'bg-attn', 'bg-attn', 'bg-ok']);
       // A day with no record keeps its own date, so the caption can say "기록 없음".
       expect(slots[1]).toEqual({ date: '2026-02-02', day: null });
-      expect(historySummary(slots)).toEqual({ partialDays: 2, downDays: 1, maintenanceDays: 0, recordedDays: 5 });
+      expect(historySummary(slots)).toEqual({ partialDays: 3, downDays: 1, maintenanceDays: 0, recordedDays: 5 });
     });
   }
 
@@ -37,5 +37,11 @@ describe('dayClass', () => {
     expect(dayClass({ date: 'd', uptime: 99, maintenance: ['x'] })).toBe('bg-attn');
     expect(dayClass({ date: 'd', maintenance: ['x'] })).toBe('bg-maintenance');
     expect(dayClass({ date: 'd', uptime: 100 })).toBe('bg-ok');
+  });
+
+  // 감사 M8: 체크 721회 중 13회 실패(99.55%)인 오늘이 초록이고 머리글이 `일부 실패 0일`이었다.
+  it('counts a day with any failed check as partial, matching the backend day status', () => {
+    expect(dayClass({ date: 'd', uptime: 99.55 })).toBe('bg-attn');
+    expect(historySummary([{ day: { date: 'd', uptime: 99.99 } }])).toMatchObject({ partialDays: 1 });
   });
 });

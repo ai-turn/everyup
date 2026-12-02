@@ -82,7 +82,7 @@ function MonitorRow({ monitor, today, showUptime, showResponseTime }: { monitor:
         </span>
         <span className={tone === 'error' ? 'text-crit-text' : tone === 'idle' ? 'text-text-faint' : 'text-text-muted'}>{word}</span>
         {showUptime && (
-          <span className="min-w-15 text-right tabular-nums text-text">{monitor.uptime === null ? '–' : formatPercent(monitor.uptime)}</span>
+          <span className="min-w-15 text-right tabular-nums text-text">{monitor.uptime === null ? '-' : formatPercent(monitor.uptime)}</span>
         )}
       </div>
       <UptimeBar monitor={monitor} today={today} />
