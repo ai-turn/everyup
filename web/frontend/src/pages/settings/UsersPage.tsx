@@ -6,7 +6,8 @@ import { StatusShape } from '../../components/common/StatusShape';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
-import { api, type TeamUser, type UserLink } from '../../services/api';
+import { api, type ApiToken, type TeamUser, type UserLink } from '../../services/api';
+import { isExpired } from '../../features/api-tokens/tokenDisplay';
 import { getErrorMessage } from '../../utils/errors';
 import { InvitePanel } from '../../features/users/InvitePanel';
 import { LinkDialog, RoleDialog } from '../../features/users/UserDialogs';
@@ -30,6 +31,8 @@ export function UsersPage() {
   const location = useLocation();
   const inviting = useMatch(NEW_USER_PATH) !== null;
   const [users, setUsers] = useState<TeamUser[] | null>(null);
+  // 비활성화·삭제하면 그 사람이 만든 API 토큰도 폐기된다. 확인 창이 몇 개인지 말한다(못 불러오면 말하지 않는다).
+  const [tokens, setTokens] = useState<ApiToken[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
@@ -42,6 +45,7 @@ export function UsersPage() {
     try {
       setUsers(await api.getUsers());
       setError(null);
+      api.getApiTokens().then(setTokens).catch(() => setTokens([]));
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
@@ -129,6 +133,8 @@ export function UsersPage() {
 
   const target = pending && (pending.kind === 'disable' || pending.kind === 'delete') ? pending : null;
   const cancelInvite = target?.kind === 'delete' && target.user.status === 'invited';
+  const liveTokens = target ? tokens.filter((t) => t.created_by === target.user.id && !isExpired(t)).length : 0;
+  const tokenNote = liveTokens > 0 ? ` 이 사용자가 만든 API 토큰 ${liveTokens}개도 폐기됩니다.` : '';
   return (
     <div>
       <PageHeader title="사용자" count={users?.length ?? null} subtitle="함께 쓰는 계정과 역할. 메일은 보내지 않고 링크나 임시 비밀번호를 직접 전달합니다.">
@@ -143,8 +149,8 @@ export function UsersPage() {
         <section aria-labelledby="roles-heading" className="space-y-label">
           <h2 id="roles-heading" className="type-section text-text">역할</h2>
           <ResourceTable ariaLabel="역할별 권한" rowKey={(r) => r.role} rows={[
-            { role: '관리자', can: '모든 화면과 설정, 사용자 관리', cannot: '-' },
-            { role: '읽기 전용', can: '모든 화면 보기, 장애 확인, 캡처된 바디 열람(기록됨)', cannot: '추가·수정·삭제, 환경 설정 변경, 사용자 관리' },
+            { role: '관리자', can: '모든 화면과 설정, 사용자·API 토큰 관리', cannot: '-' },
+            { role: '읽기 전용', can: '모든 화면 보기, 장애 확인, 캡처된 바디 열람(기록됨)', cannot: '추가·수정·삭제, 환경 설정 변경, 사용자·API 토큰 관리' },
           ]} columns={[
             { key: 'role', label: '역할', className: 'w-24', render: (r) => <span className="text-text">{r.role}</span> },
             { key: 'can', label: '할 수 있는 일', render: (r) => <span className="text-text-muted">{r.can}</span> },
@@ -168,9 +174,9 @@ export function UsersPage() {
         }}
         title={target?.kind === 'disable' ? `${target.user.name} 님을 비활성화할까요?` : cancelInvite ? '초대를 취소할까요?' : `${target?.user.name} 님을 삭제할까요?`}
         message={target?.kind === 'disable'
-          ? '로그인이 바로 막히고, 열려 있는 로그인도 끊깁니다. 나중에 다시 활성화할 수 있습니다.'
+          ? `로그인이 바로 막히고, 열려 있는 로그인도 끊깁니다.${tokenNote} 나중에 다시 활성화할 수 있습니다.`
           : cancelInvite ? '보낸 초대 링크를 더 이상 쓸 수 없습니다.'
-            : '로그인이 바로 막힙니다. 이 사용자가 남긴 기록은 이름과 함께 남습니다. 잠시 막기만 하려면 비활성화를 쓰세요.'}
+            : `로그인이 바로 막힙니다.${tokenNote} 이 사용자가 남긴 기록은 이름과 함께 남습니다. 잠시 막기만 하려면 비활성화를 쓰세요.`}
         confirmLabel={target?.kind === 'disable' ? '비활성화' : cancelInvite ? '초대 취소' : '삭제'}
         isProcessing={processing}
       />

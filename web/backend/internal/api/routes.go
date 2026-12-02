@@ -97,6 +97,13 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Post("/users/:id/link", usersHandler.Link)
 	local.Delete("/users/:id", usersHandler.Delete)
 
+	// API tokens for scripts and CI (admin JWT only through RoleGuard; tokens never reach these)
+	apiTokensHandler := handlers.NewAPITokensHandler()
+	local.Get("/api-tokens", apiTokensHandler.List)
+	local.Post("/api-tokens", apiTokensHandler.Create)
+	local.Put("/api-tokens/:id", apiTokensHandler.Rename)
+	local.Delete("/api-tokens/:id", apiTokensHandler.Revoke)
+
 	// Independent HTTP/TCP uptime monitors are managed locally; Agent-synced
 	// services remain on their separate Agent routes.
 	serviceHandler := handlers.NewServiceHandler(scheduler)

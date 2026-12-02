@@ -12,28 +12,31 @@ import { usePasswordForm } from './usePasswordForm';
 import { Copy, X } from 'lucide-react';
 
 /** 한 칸짜리 결정의 대화 상자 틀(역할 바꾸기, 링크, 비밀번호 변경). 점검 시간 창과 같은 모양이다. */
-export function UserDialog({ title, onClose, busy, footer, children, onSubmit }: {
+export function UserDialog({ title, onClose, busy, footer, children, onSubmit, persistent }: {
   title: string; onClose: () => void; busy?: boolean; footer: ReactNode; children: ReactNode;
   /** 있으면 본문이 form이 되어 Enter로 제출한다. */
   onSubmit?: () => void;
+  /** 한 번만 보이는 값을 담은 창: Escape·바깥 클릭으로 닫히지 않고, 아래의 버튼으로만 닫는다. */
+  persistent?: boolean;
 }) {
+  const dismissable = !busy && !persistent;
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useModalDialog(true, ref);
   const body = <>
     <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
       <h2 id={`${id}-title`} className="type-card-title text-text">{title}</h2>
-      <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={busy} />
+      {!persistent && <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={busy} />}
     </div>
-    <fieldset disabled={busy} className="space-y-heading p-6">{children}</fieldset>
+    <fieldset disabled={busy} className="min-w-0 space-y-heading p-6">{children}</fieldset>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-3">{footer}</div>
   </>;
   return (
     // Backdrop click is supplemental; Escape and the labelled close button are keyboard equivalents.
     // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog ref={ref} aria-labelledby={`${id}-title`}
-      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
+      onCancel={(event) => { event.preventDefault(); if (dismissable) onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget && dismissable) onClose(); }}
       className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
       {onSubmit ? <form noValidate onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>{body}</form> : body}
     </dialog>

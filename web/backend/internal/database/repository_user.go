@@ -212,6 +212,7 @@ func (r *UserRepository) SetRole(id int64, role string) error {
 }
 
 // SetDisabled blocks or restores login. Disabling the last active admin returns ErrLastAdmin.
+// Disabling also revokes the user's API tokens; enabling does not bring them back.
 func (r *UserRepository) SetDisabled(id int64, disabled bool, now time.Time) error {
 	if !disabled {
 		res, err := DB.Exec(`UPDATE users SET disabled_at = NULL WHERE id = ? AND deleted_at IS NULL`, id)
@@ -223,23 +224,31 @@ func (r *UserRepository) SetDisabled(id int64, disabled bool, now time.Time) err
 		}
 		return nil
 	}
-	return guardedUpdate(id, `disabled_at = ?`, now)
+	if err := guardedUpdate(id, `disabled_at = ?`, now); err != nil {
+		return err
+	}
+	return revokeAllBy(id, now)
 }
 
 // SoftDelete hides the user and frees the login ID for a new invite. The row stays, so the audit
-// log and incident acknowledgements keep pointing at a name. Open links die with it.
+// log and incident acknowledgements keep pointing at a name. Open links and API tokens die with it.
 func (r *UserRepository) SoftDelete(id int64, now time.Time) error {
 	if err := guardedUpdate(id, `deleted_at = ?, username = username || '#deleted-' || id`, now); err != nil {
 		return err
 	}
-	_, err := DB.Exec(`DELETE FROM user_links WHERE user_id = ? AND used_at IS NULL`, id)
-	return err
+	if _, err := DB.Exec(`DELETE FROM user_links WHERE user_id = ? AND used_at IS NULL`, id); err != nil {
+		return err
+	}
+	return revokeAllBy(id, now)
 }
 
-// DeleteAll removes all users from the database (used for account reset).
+// DeleteAll removes all users from the database (used for account reset). API tokens go first:
+// none may outlive the account that made it (a new admin can get the same id).
 func (r *UserRepository) DeleteAll() error {
-	if _, err := DB.Exec(`DELETE FROM user_links`); err != nil {
-		return err
+	for _, table := range []string{"api_tokens", "user_links"} {
+		if _, err := DB.Exec(`DELETE FROM ` + table); err != nil {
+			return err
+		}
 	}
 	_, err := DB.Exec(`DELETE FROM users`)
 	return err

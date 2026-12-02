@@ -8,6 +8,7 @@ import { AuditLogSection } from './AuditLogSection';
 import { MaintenanceSection } from './MaintenanceSection';
 import { StatusPagesSection } from './StatusPagesSection';
 import { UsersSection } from '../../users/UsersSection';
+import { ApiTokensSection } from '../../api-tokens/ApiTokensSection';
 import { useAuth } from '../../../contexts/AuthContext';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
@@ -79,6 +80,7 @@ export function SettingsMobileView({
       {/* Account (ver2: 계정 · 인증) */}
       <AccountSection />
       <UsersSection />
+      <ApiTokensSection />
 
       {/* 화면 */}
       <SectionCard title="화면">

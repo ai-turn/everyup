@@ -67,12 +67,15 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await sidebar.getByRole('link', { name: /환경 설정/ }).click();
   await expect(page.getByText(/읽기 전용 계정입니다/)).toBeVisible();
   await expect(page.getByRole('link', { name: /사용자 관리/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /API 토큰 관리/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '계정 초기화' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: '수집 주기' }).getByRole('button').first()).toBeDisabled();
   await expect(page.getByRole('button', { name: '비밀번호 변경' })).toBeVisible();
 
   // 주소로 와도 사용자 화면은 열리지 않는다.
   await openInApp(page, '/settings/users');
+  await expect(page).toHaveURL(/\/settings$/);
+  await openInApp(page, '/settings/api-tokens');
   await expect(page).toHaveURL(/\/settings$/);
 });
 

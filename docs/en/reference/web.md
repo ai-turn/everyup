@@ -136,12 +136,15 @@ Default prefix: `/api/v1`.
 | Area | Examples |
 | --- | --- |
 | Health and auth | `GET /health`, `POST /auth/login`, `GET /auth/me` |
+| API tokens (admin login only) | `GET /api-tokens`, `POST /api-tokens`, `PUT /api-tokens/:id`, `DELETE /api-tokens/:id` |
 | Monitoring | `GET /services`, `GET /hosts`, `GET /dashboard/timeline` |
 | Logs and traces | `GET /logs`, `POST /otlp/v1/logs`, `POST /otlp/v1/traces` |
 | Alerting | `GET /notifications`, `GET /alert-rules` |
 | Docker Collector sync (`/agents` compatibility API) | `POST /agents/enroll`, `POST /agents/:agentId/services`, `POST /agents/:agentId/events`, `POST /agents/:agentId/metrics` |
 | Servers | `GET /servers` (`?include=docker` adds servers with a Docker Collector), `POST /servers/:id/merge`, `GET /same-host-dismissals` |
 | Container detail | `GET /agents/services/all`, `GET /agents/:agentId/services/:key/history`, `GET /agents/:agentId/services/:key/uptime`, `GET /agents/:agentId/services/:key/logs`, `GET /agents/:agentId/services/:key/requests` |
+
+Scripts and CI use the same API with an [API token](../guide/api-tokens) in an `Authorization: Bearer eu_…` header.
 
 Docker Collector sync and OTLP export use a per-Docker-Collector API key. It is issued when you
 create the installation command with **Docker Collector 설치** (Install Docker Collector), and the installer
