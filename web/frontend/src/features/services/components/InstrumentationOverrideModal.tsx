@@ -151,7 +151,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4 ${SCRIM_MODAL}`}
+      className={`fixed inset-0 z-overlay flex items-stretch justify-center sm:items-center sm:p-4 ${SCRIM_MODAL}`}
       role="dialog"
       aria-modal="true"
       aria-label="상세 수집 설정"

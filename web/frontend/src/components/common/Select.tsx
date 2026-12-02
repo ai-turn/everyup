@@ -180,7 +180,7 @@ export function Select({
         {open ? <ChevronUp className="text-text-muted" /> : <ChevronDown className="text-text-muted" />}
       </button></Tooltip>
       {open && createPortal(
-        <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={position} className="fixed z-[60] overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
+        <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={position} className="fixed z-popover overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
           {sectionsOf(options).map((section) => {
             const items = section.options.map((option) => {
               const isSelected = option.value === selectedValue;

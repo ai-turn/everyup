@@ -71,6 +71,17 @@
      '17회' 같은 값이 굴림으로 떨어지지 않게 Pretendard를 2순위에 둔다. 숫자는 본문 폰트 + tabular-nums로 쓴다. */
   --font-mono: 'Geist Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  /* 겹침 순서(DESIGN.md §7 "겹침 순서"). 컴포넌트는 숫자(z-50) 대신 이 이름(z-overlay)을 쓰고, pnpm lint가 숫자를 막는다.
+     네이티브 <dialog>(확인 대화 상자 등)는 이 목록 밖의 맨 위 층(top layer)이고, 토스트는 ToastLayer가 그보다 위로 다시 올린다. */
+  --z-index-raised: 10;
+  --z-index-nav: 30;
+  --z-index-overlay: 50;
+  --z-index-palette: 60;
+  --z-index-popover: 70;
+  --z-index-tooltip: 80;
+  --z-index-skip: 90;
+  --z-index-toast: 100;
+
   /* 모서리(G안): 패널·카드도 8px이다. rounded-xl(원래 12px)을 8px로 낮춰 카드와 버튼의 모서리가 같은 계열이 되게 한다. */
   --radius-xl: 0.5rem;
 

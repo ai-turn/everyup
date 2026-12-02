@@ -272,7 +272,7 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 ${SCRIM_PANEL}`}
+      className={`fixed inset-0 z-overlay ${SCRIM_PANEL}`}
       role="dialog"
       aria-modal="true"
       aria-label="트레이스 상세"

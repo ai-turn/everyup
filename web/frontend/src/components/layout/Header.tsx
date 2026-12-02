@@ -19,10 +19,10 @@ export function Header() {
         }`;
 
     return (
-        <header className="h-14 lg:h-16 border-b border-border bg-surface shrink-0 transition-colors duration-200 z-30 relative">
+        <header className="h-14 lg:h-16 border-b border-border bg-surface shrink-0 transition-colors duration-200 z-nav relative">
           <div className="h-full max-w-320 mx-auto flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             {/* Left: Logo */}
-            <Link to="/" className="flex items-center gap-2 group shrink-0 z-10">
+            <Link to="/" className="flex items-center gap-2 group shrink-0 z-raised">
                 <div className="flex items-center justify-center h-12 w-12 overflow-hidden">
                     <img src={logo} alt="" className="h-full w-full object-contain" />
                 </div>
@@ -32,7 +32,7 @@ export function Header() {
             </Link>
 
             {/* Right: Actions */}
-            <div className="flex items-center gap-2 lg:gap-3 z-10 shrink-0">
+            <div className="flex items-center gap-2 lg:gap-3 z-raised shrink-0">
                 <button
                     type="button"
                     onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}

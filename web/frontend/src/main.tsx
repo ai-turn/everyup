@@ -1,11 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Toaster } from 'react-hot-toast'
 import { LucideProvider } from 'lucide-react'
 import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/error/index.ts'
 import { AppProviders } from './components/AppProviders.tsx'
+import { ToastLayer } from './components/feedback/ToastLayer.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -16,7 +16,7 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <AppProviders>
         <App />
-        <Toaster
+        <ToastLayer
           position="top-right"
           // 넓은 화면에서는 상단 바(h-16) 아래에 띄운다. 상단 바 오른쪽의 목록 복귀 링크와 조작을 덮으면, 누르려고 올린 포인터가
           // 토스트를 멈춰(hover 동안 사라지지 않는다) 링크를 계속 가렸다.
