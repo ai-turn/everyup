@@ -19,7 +19,6 @@ export interface MaintenanceInput {
   endTime?: string;
   timezone: string;
   suppressAlerts: boolean;
-  showOnStatusPage: boolean;
 }
 
 export interface MaintenanceOccurrence { startsAt: string; endsAt: string }

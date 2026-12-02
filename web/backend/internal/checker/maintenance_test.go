@@ -46,7 +46,7 @@ func TestRecordDuringMaintenance(t *testing.T) {
 	start, end := now.Add(-time.Hour), now.Add(time.Hour)
 	window := &models.MaintenanceWindow{ID: "w1", Name: "DB 엔진 업그레이드", ServerIDs: []string{"srv"}, MonitorIDs: []string{},
 		Repeat: models.MaintenanceRepeatOnce, StartsAt: &start, EndsAt: &end, Timezone: "Asia/Seoul",
-		SuppressAlerts: true, ShowOnStatusPage: true, CreatedAt: now, UpdatedAt: now}
+		SuppressAlerts: true, CreatedAt: now, UpdatedAt: now}
 	open := func() {
 		if err := maintenance.Create(window); err != nil {
 			t.Fatal(err)

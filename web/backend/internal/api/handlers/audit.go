@@ -199,7 +199,6 @@ func auditKindForPath(path string) string {
 		{"/incidents", models.AuditIncident},
 		{"/settings", models.AuditSettings},
 		{"/maintenance-windows", models.AuditSettings},
-		{"/status-pages", models.AuditSettings},
 	} {
 		if strings.HasPrefix(path, p.prefix) {
 			return p.kind

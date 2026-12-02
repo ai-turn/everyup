@@ -14,13 +14,13 @@ function nextHour(durationMs = 3_600_000): Pick<MaintenanceInput, 'startsAt' | '
 export function draftOf(window?: MaintenanceWindow, copy = false): MaintenanceInput {
   if (!window) {
     return { name: '', serverIds: [], monitorIds: [], repeat: 'once', ...nextHour(), weekdays: [], startTime: '03:00', endTime: '04:00',
-      timezone: browserTimezone(), suppressAlerts: true, showOnStatusPage: true };
+      timezone: browserTimezone(), suppressAlerts: true };
   }
   const draft: MaintenanceInput = {
     name: window.name, serverIds: window.serverIds, monitorIds: window.monitorIds, repeat: window.repeat,
     startsAt: window.startsAt, endsAt: window.endsAt, weekdays: window.weekdays,
     startTime: window.startTime ?? '03:00', endTime: window.endTime ?? '04:00',
-    timezone: window.timezone, suppressAlerts: window.suppressAlerts, showOnStatusPage: window.showOnStatusPage,
+    timezone: window.timezone, suppressAlerts: window.suppressAlerts,
   };
   if (copy && window.repeat === 'once' && window.startsAt && window.endsAt) {
     Object.assign(draft, nextHour(Date.parse(window.endsAt) - Date.parse(window.startsAt)));

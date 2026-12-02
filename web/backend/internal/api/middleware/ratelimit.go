@@ -83,21 +83,6 @@ func PushRateLimiter() fiber.Handler {
 	})
 }
 
-// PublicStatusRateLimiter caps unauthenticated status page, logo and badge reads per IP. A page
-// refreshes once a minute and badge proxies cache for a minute, so the cap leaves wide room.
-func PublicStatusRateLimiter() fiber.Handler {
-	return limiter.New(limiter.Config{
-		Max:        120,
-		Expiration: time.Minute,
-		KeyGenerator: func(c *fiber.Ctx) string {
-			return "status:" + clientip.Of(c)
-		},
-		LimitReached: func(c *fiber.Ctx) error {
-			return c.SendStatus(fiber.StatusTooManyRequests)
-		},
-	})
-}
-
 // IngestRateLimiter returns a rate limiter for log/metric ingestion endpoints.
 // Limits to maxRequests per window per API key (via IP fallback).
 func IngestRateLimiter() fiber.Handler {

@@ -7,7 +7,7 @@ import { ChevronRight, ScrollText } from 'lucide-react';
 
 // 모바일 셸(Header + BottomNavMobile)에서 사이드바를 대신한다 — 하단 내비에 없는 섹션은 전부 여기 나온다.
 // 전체 로그는 사이드바에 없는 서버 섹션의 화면이라(설계 6.6) 모바일에서는 여기서 들어간다.
-// 섹션의 하위 페이지(환경 설정의 상태 페이지·사용자 등)는 사이드바처럼 카드 아래에 들여 쓴다.
+// 섹션의 하위 페이지(환경 설정의 점검 시간·사용자 등)는 사이드바처럼 카드 아래에 들여 쓴다.
 const LINKS: (NavTarget & Pick<NavSection, 'description' | 'children'>)[] = [
   { to: ALL_LOGS_PATH, label: '전체 로그', icon: ScrollText, description: '모든 서버의 로그 요약과 패턴을 봅니다.' },
   ...NAV_SECTIONS.filter((section) => section.mobile === 'more'),

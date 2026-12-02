@@ -117,7 +117,6 @@ export default defineConfig({
             items: [
               { text: '업타임 모니터', link: '/guide/uptime-monitors' },
               { text: '점검 시간', link: '/guide/maintenance-windows' },
-              { text: '상태 페이지', link: '/guide/status-pages' },
               { text: '사용자와 역할', link: '/guide/users-roles' },
               { text: 'API 토큰', link: '/guide/api-tokens' },
               { text: '감사 로그', link: '/guide/audit-log' },
@@ -189,7 +188,6 @@ export default defineConfig({
             items: [
               { text: 'Uptime monitors', link: '/en/guide/uptime-monitors' },
               { text: 'Maintenance windows', link: '/en/guide/maintenance-windows' },
-              { text: 'Status pages', link: '/en/guide/status-pages' },
               { text: 'Users and roles', link: '/en/guide/users-roles' },
               { text: 'API tokens', link: '/en/guide/api-tokens' },
               { text: 'Audit log', link: '/en/guide/audit-log' },

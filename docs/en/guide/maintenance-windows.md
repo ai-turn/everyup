@@ -11,11 +11,10 @@ In **환경 설정** (Settings), select **점검 시간 관리** (Manage mainten
 
 | Field | Description |
 | --- | --- |
-| **이름** (Name) | Shown in the list and on the monitor page, and as is on status pages |
+| **이름** (Name) | Shown in the list and on the monitor page |
 | **대상** (Targets) | One or more servers or uptime monitors. A server covers all of its uptime monitors, including ones added to it later |
 | **반복** (Repeat) | **한 번** (Once) takes a start and end date and time; **매주** (Weekly) takes weekdays and a start and end time, and repeats until deleted. An end earlier than the start ends the next day (for example 23:30 to 00:30) |
 | **점검 중 알림 끄기** (Silence alerts) | On by default. While on, the targets send no outage or recovery alerts during the window |
-| **상태 페이지에 표시** (Show on status page) | On by default. Published monitors among the targets show the window as upcoming maintenance |
 
 Times are entered in the browser's time zone, which is saved with the window. Weekly windows follow the saved
 zone's weekdays and clock, so they start at the same local time across daylight-saving changes.

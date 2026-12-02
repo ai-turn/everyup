@@ -8,9 +8,8 @@ const EDGE = 'server_mock_edge_host_01'; // edge-host-01, 로그 앱 checkout-ap
 const mainNav = (page: Page) => page.getByRole('navigation', { name: '주 메뉴' });
 const crumbs = (page: Page) => page.getByRole('navigation', { name: '현재 위치', exact: true });
 const OLD_MENUS = ['업타임', '로그', '인프라', 'API 요청', '메트릭'];
-// 환경 설정 아래의 하위 항목(사이드바·더보기). 상태 페이지가 하나면 목록을 건너뛰고 편집기로 간다.
+// 환경 설정 아래의 하위 항목(사이드바·더보기).
 const SETTINGS_PAGES: [string, RegExp][] = [
-  ['상태 페이지', /\/settings\/status-pages\/1$/],
   ['점검 시간', /\/settings\/maintenance$/],
   ['사용자', /\/settings\/users$/],
   ['API 토큰', /\/settings\/api-tokens$/],

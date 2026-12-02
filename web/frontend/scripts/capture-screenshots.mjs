@@ -183,9 +183,6 @@ const GUIDE_SHOTS = [
   { name: 'settings-theme', url: '/settings', clip: '[role="radiogroup"][aria-label="테마"]' },
   // Quick Start: 서버 추가 밀기 패널(목록 옆에 열린다)
   { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
-  // 상태 페이지: 편집기와 오른쪽 미리보기(xl부터 두 칸). 위의 공개 주소 줄은 미리보기 서버 주소라 빼고 본문 격자부터 자른다.
-  // 배지 블록은 데모에 배지 SVG가 없어 그림이 비므로 찍지 않는다.
-  { name: 'status-page-editor', url: '/settings/status-pages/1', clip: '#main-content .grid', width: 1280, maxHeight: 640 },
   { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
   { name: 'users-roles', url: '/settings/users', clip: 'content' },
   { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 520 },

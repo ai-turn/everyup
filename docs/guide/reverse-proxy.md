@@ -67,5 +67,5 @@ Caddy는 `X-Forwarded-For`를 스스로 채웁니다.
 
 ## 공개 주소
 
-프록시 뒤의 주소(`https://everyup.example.com`)를 `EVERYUP_PUBLIC_URL`에 적습니다. 초대 링크, Docker 설치
-명령, OTLP 연결 안내가 이 주소를 씁니다. 자세한 내용은 [Web 환경 변수](../reference/web.md)에 있습니다.
+프록시 뒤의 주소(`https://everyup.example.com`)를 `EVERYUP_PUBLIC_URL`에 적습니다. 초대 링크, 알림의 장애 확인
+링크, Docker 설치 명령, OTLP 연결 안내가 이 주소를 씁니다. 자세한 내용은 [Web 환경 변수](../reference/web.md)에 있습니다.

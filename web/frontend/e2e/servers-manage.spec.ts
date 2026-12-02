@@ -23,23 +23,23 @@ async function openMerge(page: Page) {
 test('server settings rename the server, keeping the description', async ({ page }) => {
   // Public status에는 설명이 있다. 수정은 전체 교체이므로 설명을 빠뜨리면 지워진다.
   await page.goto('./servers/server_mock_public_status');
-  await expect(serverHeader(page)).toContainText('외부 상태 페이지');
+  await expect(serverHeader(page)).toContainText('고객 공지 사이트');
 
   let dialog = await openSettings(page);
   await expect(dialog.getByRole('textbox', { name: '이름' })).toHaveValue('Public status');
-  await dialog.getByRole('textbox', { name: '이름' }).fill('status-page');
+  await dialog.getByRole('textbox', { name: '이름' }).fill('status-site');
   await dialog.getByRole('button', { name: '저장' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { level: 1, name: 'status-page' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'status-site' })).toBeVisible();
   await expect(page.getByText('서버 설정을 저장했습니다')).toBeVisible();
 
   dialog = await openSettings(page);
-  await expect(dialog.getByRole('textbox', { name: '설명' })).toHaveValue('외부 상태 페이지');
+  await expect(dialog.getByRole('textbox', { name: '설명' })).toHaveValue('고객 공지 사이트');
   await expect(dialog.getByRole('combobox', { name: '그룹' })).toHaveCount(0);
   await dialog.getByRole('button', { name: '저장' }).click();
   await expect(dialog).toBeHidden();
-  await expect(serverHeader(page)).toContainText('외부 상태 페이지');
-  await expect(page.getByRole('heading', { level: 1, name: 'status-page' })).toBeVisible();
+  await expect(serverHeader(page)).toContainText('고객 공지 사이트');
+  await expect(page.getByRole('heading', { level: 1, name: 'status-site' })).toBeVisible();
 });
 
 test('settings put server management above the save row', async ({ page }) => {

@@ -67,9 +67,9 @@ describe('maintenance text', () => {
 describe('maintenance draft', () => {
   const base: MaintenanceInput = { ...draftOf(), name: '점검', monitorIds: ['m'] };
 
-  it('starts with alerts off and the status page on, from the next full hour', () => {
+  it('starts with alerts off, from the next full hour', () => {
     const draft = draftOf();
-    expect(draft.suppressAlerts && draft.showOnStatusPage).toBe(true);
+    expect(draft.suppressAlerts).toBe(true);
     expect(new Date(draft.startsAt!).getMinutes()).toBe(0);
     expect(Date.parse(draft.endsAt!) - Date.parse(draft.startsAt!)).toBe(3_600_000);
   });

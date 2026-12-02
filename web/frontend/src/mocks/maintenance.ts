@@ -14,10 +14,10 @@ type Stored = MaintenanceInput & { id: string; createdAt: string; updatedAt: str
 
 const windows: Stored[] = [
   { id: 'maintenance_mock_weekly', name: '주간 재시작', serverIds: ['server_mock_batch_host_01'], monitorIds: [], repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '03:30',
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', suppressAlerts: true, showOnStatusPage: true, createdAt: at(now - 30 * DAY), updatedAt: at(now - 30 * DAY) },
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', suppressAlerts: true, createdAt: at(now - 30 * DAY), updatedAt: at(now - 30 * DAY) },
   { id: 'maintenance_mock_mail', name: '메일 릴레이 인증서 교체', serverIds: [], monitorIds: ['uptime_mock_smtp'], repeat: 'once',
     startsAt: at(pastStart.getTime()), endsAt: at(pastStart.getTime() + 30 * 60_000), weekdays: [],
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', suppressAlerts: true, showOnStatusPage: false, createdAt: at(now - 12 * DAY), updatedAt: at(now - 12 * DAY) },
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', suppressAlerts: true, createdAt: at(now - 12 * DAY), updatedAt: at(now - 12 * DAY) },
 ];
 
 function occurrences(w: Stored, from: number, to: number): MaintenanceOccurrence[] {

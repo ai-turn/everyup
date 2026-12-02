@@ -15,15 +15,15 @@ type MaintenanceRepository struct{}
 func NewMaintenanceRepository() *MaintenanceRepository { return &MaintenanceRepository{} }
 
 const maintenanceColumns = `id, name, server_ids, monitor_ids, repeat, starts_at, ends_at, weekdays, start_time, end_time,
-	timezone, suppress_alerts, show_on_status_page, created_at, updated_at`
+	timezone, suppress_alerts, created_at, updated_at`
 
 func scanMaintenance(scan func(...interface{}) error) (models.MaintenanceWindow, error) {
 	var w models.MaintenanceWindow
 	var servers, monitors, weekdays sql.NullString
 	var startsAt, endsAt sql.NullTime
-	var suppress, show int
+	var suppress int
 	if err := scan(&w.ID, &w.Name, &servers, &monitors, &w.Repeat, &startsAt, &endsAt, &weekdays, &w.StartTime, &w.EndTime,
-		&w.Timezone, &suppress, &show, &w.CreatedAt, &w.UpdatedAt); err != nil {
+		&w.Timezone, &suppress, &w.CreatedAt, &w.UpdatedAt); err != nil {
 		return w, err
 	}
 	w.ServerIDs = unmarshalStringList(servers)
@@ -37,7 +37,7 @@ func scanMaintenance(scan func(...interface{}) error) (models.MaintenanceWindow,
 	if endsAt.Valid {
 		w.EndsAt = &endsAt.Time
 	}
-	w.SuppressAlerts, w.ShowOnStatusPage = suppress == 1, show == 1
+	w.SuppressAlerts = suppress == 1
 	if w.ServerIDs == nil {
 		w.ServerIDs = []string{}
 	}
@@ -94,12 +94,12 @@ func maintenanceArgs(w *models.MaintenanceWindow) []interface{} {
 		endsAt = *w.EndsAt
 	}
 	return []interface{}{w.Name, marshalStringList(w.ServerIDs), marshalStringList(w.MonitorIDs), w.Repeat, startsAt, endsAt,
-		string(weekdays), w.StartTime, w.EndTime, w.Timezone, boolInt(w.SuppressAlerts), boolInt(w.ShowOnStatusPage)}
+		string(weekdays), w.StartTime, w.EndTime, w.Timezone, boolInt(w.SuppressAlerts)}
 }
 
 func (r *MaintenanceRepository) Create(w *models.MaintenanceWindow) error {
 	args := append([]interface{}{w.ID}, maintenanceArgs(w)...)
-	_, err := DB.Exec(`INSERT INTO maintenance_windows (`+maintenanceColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err := DB.Exec(`INSERT INTO maintenance_windows (`+maintenanceColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		append(args, w.CreatedAt, w.UpdatedAt)...)
 	return err
 }
@@ -107,7 +107,7 @@ func (r *MaintenanceRepository) Create(w *models.MaintenanceWindow) error {
 func (r *MaintenanceRepository) Update(w *models.MaintenanceWindow) error {
 	args := append(maintenanceArgs(w), w.UpdatedAt, w.ID)
 	res, err := DB.Exec(`UPDATE maintenance_windows SET name = ?, server_ids = ?, monitor_ids = ?, repeat = ?, starts_at = ?, ends_at = ?,
-		weekdays = ?, start_time = ?, end_time = ?, timezone = ?, suppress_alerts = ?, show_on_status_page = ?, updated_at = ? WHERE id = ?`, args...)
+		weekdays = ?, start_time = ?, end_time = ?, timezone = ?, suppress_alerts = ?, updated_at = ? WHERE id = ?`, args...)
 	if err != nil {
 		return err
 	}
@@ -196,57 +196,4 @@ func (r *MaintenanceRepository) ForMonitor(monitorID, serverID string, since, no
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].StartsAt.After(out[j].StartsAt) })
 	return out, rows.Err()
-}
-
-// PublicForMonitors is the ongoing and upcoming maintenance a status page shows for its published
-// monitors. displayNames maps monitor ID to the name the page shows; only windows marked for the
-// status page that cover one of them and run before now+horizon are listed, soonest first.
-func (r *MaintenanceRepository) PublicForMonitors(displayNames map[string]string, now time.Time, horizon time.Duration) ([]models.PublicMaintenance, error) {
-	out := []models.PublicMaintenance{}
-	if len(displayNames) == 0 {
-		return out, nil
-	}
-	windows, err := r.List()
-	if err != nil {
-		return nil, err
-	}
-	servers := map[string]string{}
-	rows, err := DB.Query(`SELECT id, COALESCE(server_id, '') FROM services WHERE type IN (` + models.UptimeMonitorTypesSQL + `)`)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var id, server string
-		if err := rows.Scan(&id, &server); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		servers[id] = server
-	}
-	rows.Close()
-	ids := make([]string, 0, len(displayNames))
-	for id := range displayNames {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, w := range windows {
-		if !w.ShowOnStatusPage {
-			continue
-		}
-		var names []string
-		for _, id := range ids {
-			if w.Covers(id, servers[id]) {
-				names = append(names, displayNames[id])
-			}
-		}
-		if len(names) == 0 {
-			continue
-		}
-		for _, o := range w.Occurrences(now, now.Add(horizon)) {
-			out = append(out, models.PublicMaintenance{Name: w.Name, StartsAt: o.Start, EndsAt: o.End,
-				Ongoing: !now.Before(o.Start), Monitors: names})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].StartsAt.Before(out[j].StartsAt) })
-	return out, nil
 }

@@ -113,7 +113,6 @@ export function MaintenancePage() {
       ),
     },
     { key: 'alerts', label: '알림', className: 'w-16', hideBelow: '@3xl', render: (w) => <span className="text-text-muted">{w.suppressAlerts ? '끔' : '보냄'}</span> },
-    { key: 'status', label: '상태 페이지', className: 'w-24', hideBelow: '@3xl', render: (w) => <span className={w.showOnStatusPage ? 'text-text-muted' : 'text-text-faint'}>{w.showOnStatusPage ? '표시' : '숨김'}</span> },
     {
       key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-20', align: 'right', render: (w) => (
         <OverflowMenu label={`${w.name} 더보기`} items={[
@@ -129,7 +128,7 @@ export function MaintenancePage() {
   const rows = tabs[current];
   return (
     <div>
-      <PageHeader title="점검 시간" subtitle="점검 중에는 알림을 보내지 않고, 상태 페이지와 업타임 띠에 점검으로 표시합니다.">
+      <PageHeader title="점검 시간" subtitle="점검 중에는 알림을 보내지 않고, 업타임 띠에 점검으로 표시합니다.">
         <AdminOnly><Button onClick={() => setDialog({ initial: draftOf() })} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
       <div className="space-y-heading">
