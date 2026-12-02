@@ -126,9 +126,12 @@ test('the header keeps the last successful refresh time when a refresh fails', a
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(refresh(page)).toBeEnabled();
-  await expect(stamp(page)).toHaveText(previous!);
+  // 실패한 갱신은 방금 확인한 것처럼 보이지 않는다: `갱신 실패`와 마지막으로 성공한 시각이다.
+  await expect(stamp(page)).toHaveText(`갱신 실패, ${previous!.replace(' 갱신', '')}에 마지막으로 확인`);
+  await expect(page.getByRole('group', { name: '데이터 갱신' })).toContainText(/갱신 실패.*마지막 확인 \d+초 전/);
   state.failures.clear();
   await refresh(page).click();
+  await expect(stamp(page)).toHaveText(/^\d{2}:\d{2}:\d{2} 갱신$/);
   await expect(stamp(page)).not.toHaveText(previous!);
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
 });
@@ -156,7 +159,7 @@ test('the automatic refresh switch stops and resumes 30 second polling of server
   await expect.poll(state.serverReads).toBe(initial + 2);
 });
 
-test('a pending refresh disables the refresh button and skips the next poll', async ({ page }) => {
+test('a pending refresh disables the refresh button until the request answers or times out', async ({ page }) => {
   const state = await mockServer(page);
   await page.clock.install();
   await page.goto('./servers/s1');
@@ -168,11 +171,13 @@ test('a pending refresh disables the refresh button and skips the next poll', as
     await refresh(page).click();
     await expect.poll(state.serverReads).toBe(initial + 1);
     await expect(refresh(page)).toBeDisabled();
-    await page.clock.fastForward(29_000);
+    await page.clock.fastForward(14_000);
     expect(state.serverReads()).toBe(initial + 1);
     await expect(refresh(page)).toBeDisabled();
-    // 한 주기(30초)를 넘긴 요청은 버려진 것으로 보고 다음 주기가 새로 보낸다.
-    await page.clock.fastForward(31_000);
+    // 응답 없는 요청은 15초에 끊긴다(REQUEST_TIMEOUT_MS). 버튼이 다시 눌리고, 다음 주기가 새로 보낸다.
+    await page.clock.fastForward(2_000);
+    await expect(refresh(page)).toBeEnabled();
+    await page.clock.fastForward(15_000);
     await expect.poll(state.serverReads).toBe(initial + 2);
   } finally { state.holds.clear(); gate.resolve(); }
   await expect(refresh(page)).toBeEnabled();
@@ -538,7 +543,7 @@ test('the metrics panel of an app over a threshold says so, like its tab', async
 test('only the screens that show error log counts ask for the log summary', async ({ page }) => {
   const state = await mockServer(page);
   const summaries = state.count('/logs/summary');
-  // 개요는 요약 띠의 에러 로그를, 서버 목록은 서버별 오류 로그 수를 보인다.
+  // 개요는 요약 띠의 오류 로그를, 서버 목록은 서버별 오류 로그 수를 보인다.
   expect(summaries()).toBe(0);
   await page.goto('./');
   await expect.poll(summaries).toBe(1);

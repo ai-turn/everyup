@@ -6,13 +6,13 @@ import { uptimeFixture } from './fixtures/uptime';
 // 여러 서버를 가로지르는 화면(설계 6.6): 개요, 알림 규칙, 명령 팔레트.
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표(attention 시나리오)를 따른다.
 const EDGE = 'server_mock_edge_host_01';
-const attention = (page: Page) => page.getByRole('region', { name: '주의 필요' });
+const attention = (page: Page) => page.getByRole('region', { name: '살펴볼 서버' });
 
 test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 900 }); });
 
 test('an outage on the overview leads to its server, and its incident opens the monitor page', async ({ page }) => {
   await page.goto('./');
-  // 주의 필요의 행은 서버다(G안). 원인에 모니터 이름과 경과 시간이 있다.
+  // 살펴볼 서버의 행은 서버다(G안). 원인에 모니터 이름과 경과 시간이 있다.
   const row = attention(page).getByRole('listitem').filter({ hasText: 'edge-host-01' });
   await expect(row).toContainText('Checkout API');
   await expect(row.getByRole('link')).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
@@ -38,7 +38,6 @@ test('the overview and the server list agree on which servers need attention', a
   };
   const flagged = [...await names('error'), ...await names('warn')];
   const healthy = await names('healthy');
-  const idle = await names('idle');
   expect(flagged.length).toBeGreaterThan(0);
   await page.goto('./');
   const rows = attention(page).getByRole('listitem');
@@ -48,13 +47,10 @@ test('the overview and the server list agree on which servers need attention', a
     state: item.querySelector('a > span:nth-child(2)')?.textContent ?? '',
   })));
   const servers = listed.map((item) => item.name);
-  for (const name of flagged) expect(servers).toContain(name);
+  // 장애·확인 필요 서버만 나온다. 대기는 할 일이 있어도 넣지 않는다(상태 칩의 `확인 필요` 수와 어긋나지 않게).
+  expect([...servers].sort()).toEqual([...flagged].sort());
   for (const name of healthy) expect(servers).not.toContain(name);
-  // 대기 서버는 아직 아무것도 연결하지 않은 것만 `대기`로 나온다(일시정지만 있는 서버는 할 일이 아니다).
-  for (const item of listed.filter((entry) => !flagged.includes(entry.name))) {
-    expect(idle).toContain(item.name);
-    expect(item.state).toBe('대기');
-  }
+  for (const item of listed) expect(['장애', '확인 필요']).toContain(item.state);
 });
 
 test('the overview counts servers once, Docker hosts included, and links to the server list and all logs', async ({ page }) => {
@@ -63,7 +59,7 @@ test('the overview counts servers once, Docker hosts included, and links to the 
   await expect(page.getByText('13개 서버 · 24시간', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '요약' })).toContainText('/ 13');
   await expect(page.locator('main').getByRole('link', { name: '서버 전체 보기' })).toHaveAttribute('href', /\/servers$/);
-  await page.getByRole('region', { name: '요약' }).getByRole('link', { name: '에러 로그', exact: true }).click();
+  await page.getByRole('region', { name: '요약' }).getByRole('link', { name: '오류 로그', exact: true }).click();
   await expect(page).toHaveURL(/\/logs$/);
 });
 

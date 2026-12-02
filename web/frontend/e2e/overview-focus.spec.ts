@@ -24,8 +24,8 @@ for (const { width, height, reducedMotion } of [
     await page.emulateMedia({ reducedMotion });
     await page.goto('./');
     const refresh = page.getByRole('button', { name: '새로고침', exact: true });
-    // 요약 띠의 에러 로그 링크. 본문 안의 링크를 앞뒤로 모두 지나는지 본다.
-    const scopeLink = page.getByRole('region', { name: '요약' }).getByRole('link', { name: '에러 로그', exact: true });
+    // 요약 띠의 오류 로그 링크. 본문 안의 링크를 앞뒤로 모두 지나는지 본다.
+    const scopeLink = page.getByRole('region', { name: '요약' }).getByRole('link', { name: '오류 로그', exact: true });
     const lastIncident = page.getByRole('region', { name: '최근 장애' }).getByRole('link').last();
     await expect(lastIncident).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

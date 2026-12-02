@@ -6,9 +6,9 @@ test.describe('live demo', () => {
 
     await expect(page.getByRole('complementary').getByText('Live Demo', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: '개요', exact: true })).toBeVisible();
-    // G안 개요: 요약 띠, 주의 필요(서버 단위), 최근 장애, 업타임 모니터.
+    // G안 개요: 요약 띠, 살펴볼 서버(서버 단위), 최근 장애, 업타임 모니터.
     await expect(page.getByRole('region', { name: '요약' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '주의 필요' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '살펴볼 서버' })).toBeVisible();
     await expect(page.locator('#attention').getByRole('link', { name: /payment-worker/ })).toBeVisible();
     await expect(page.getByRole('region', { name: '업타임 모니터' }).getByRole('listitem').first()).toBeVisible();
   });

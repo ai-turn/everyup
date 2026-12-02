@@ -12,7 +12,7 @@ import { ViewerLock } from '../../../components/common/ViewerLock';
 
 const META_ITEM = 'type-caption text-text-muted max-md:basis-full md:border-l md:border-border-strong md:pl-3';
 
-export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt, autoRefresh, onAutoRefreshChange, docker }: {
+export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt, refreshFailed, autoRefresh, onAutoRefreshChange, docker }: {
   row: ServerRow;
   onRefresh: () => void;
   /** 서버 데이터를 다시 불러오는 중이다. 새로고침이 회전하고 눌리지 않는다. */
@@ -20,6 +20,8 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   onSettings: () => void;
   /** 서버 데이터를 마지막으로 성공해서 불러온 시각 */
   updatedAt: Date | null;
+  /** 가장 최근 갱신에서 일부라도 불러오지 못했다(`갱신 실패`). */
+  refreshFailed?: boolean;
   autoRefresh: boolean;
   onAutoRefreshChange: (enabled: boolean) => void;
   /** Docker Collector가 있는 서버의 조작(ADR 0012): 설치 전의 설치 명령과 더보기(다시 설치, API Key, 상세 수집, 비활성화). */
@@ -28,7 +30,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   const { pathname } = useLocation();
   const slot = useHeaderActionSlot();
   const desktop = useMediaQuery('(min-width: 1024px)');
-  const refreshStatus = <RefreshStatus updatedAt={updatedAt} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
+  const refreshStatus = <RefreshStatus updatedAt={updatedAt} failed={refreshFailed} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
   const collected = collectedText(row);
   const cause = row.cause;
   // 원인 대상을 이미 보고 있으면 같은 화면으로 가는 링크를 두지 않는다.
