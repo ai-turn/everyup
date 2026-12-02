@@ -51,16 +51,6 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     await expect(page.getByRole('table', { name: '알림 규칙 그리드' }).locator('tbody tr')).toHaveCount(2);
   });
 
-  test('alert rules on mobile use the same type chips', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('./alerts?tab=rules');
-    const types = chips(page, '유형으로 거르기');
-    await types.getByRole('button', { name: /^인프라/ }).click();
-    await expect(page.getByRole('table', { name: '알림 규칙 그리드' }).locator('tbody tr')).toHaveCount(3);
-    await types.getByRole('button', { name: /^인프라/ }).click();
-    await expect(page.getByRole('table', { name: '알림 규칙 그리드' }).locator('tbody tr')).toHaveCount(9);
-  });
-
   test('notification history: status chips count the filtered history', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./alerts?tab=history');

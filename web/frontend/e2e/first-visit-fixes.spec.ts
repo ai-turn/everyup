@@ -40,19 +40,19 @@ test('first-start creation stays visible and identifies the simulated installati
   await expect(page.getByRole('row').filter({ hasText: 'first-visit-example' })).toContainText('Docker Collector 설치 대기');
 });
 
-for (const key of ['Enter', 'Space']) {
-  test(`a nested trace button opens with ${key} and restores focus`, async ({ page }) => {
-    await page.goto(`${payment}?tab=logs`);
-    const trace = page.getByRole('button', { name: '트레이스', exact: true }).first();
+test('a nested trace button opens with Enter and Space and restores focus', async ({ page }) => {
+  await page.goto(`${payment}?tab=logs`);
+  const trace = page.getByRole('button', { name: '트레이스', exact: true }).first();
+  const dialog = page.getByRole('dialog', { name: '트레이스 상세' });
+  for (const key of ['Enter', 'Space']) {
     await trace.focus();
     await trace.press(key);
-    const dialog = page.getByRole('dialog', { name: '트레이스 상세' });
-    await expect(dialog).toBeVisible();
+    await expect(dialog, key).toBeVisible();
     await dialog.getByRole('button', { name: '닫기', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(trace).toBeFocused();
-  });
-}
+    await expect(trace, key).toBeFocused();
+  }
+});
 
 test('mobile service details expose data and retain a 44px time-range target', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

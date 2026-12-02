@@ -16,26 +16,30 @@ async function blankCorner(row: Locator) {
   return { x: box.width - 8, y: box.height - 8 };
 }
 
-for (const width of [1440, 375]) for (const [route, label] of menus) {
-  test(`${width}px ${route} opens its detail from row whitespace and keeps native link navigation`, async ({ page }) => {
+// 같은 행 링크 처리(tableRowLinkHandlers)를 쓰는 표들이라 뷰포트마다 한 테스트에서 화면을 돈다.
+for (const width of [1440, 375]) {
+  test(`${width}px list rows open their detail from row whitespace and keep native link navigation`, async ({ page }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto(`./${route}?origin=row-test`);
-    const listUrl = page.url();
-    const table = page.getByRole('table', { name: label, exact: true });
-    const row = table.getByRole('row').filter({ has: page.getByRole('link') }).first();
-    const link = row.getByRole('link').first();
-    const destination = await link.getAttribute('href');
-    await expect(row).toHaveCSS('cursor', 'pointer');
-    await row.click({ position: await blankCorner(row) });
-    await expect(page).toHaveURL(new URL(destination!, listUrl).href);
-    await page.goBack();
-    await expect(page).toHaveURL(listUrl);
-    await expect(table).toBeVisible();
-    await link.focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(new URL(destination!, listUrl).href);
-    await page.goBack();
-    await expect(page).toHaveURL(listUrl);
+    for (const [route, label] of menus) {
+      await page.goto(`./${route}?origin=row-test`);
+      const listUrl = page.url();
+      const table = page.getByRole('table', { name: label, exact: true });
+      const row = table.getByRole('row').filter({ has: page.getByRole('link') }).first();
+      const link = row.getByRole('link').first();
+      const destination = await link.getAttribute('href');
+      await expect(row, route).toHaveCSS('cursor', 'pointer');
+      await row.click({ position: await blankCorner(row) });
+      await expect(page).toHaveURL(new URL(destination!, listUrl).href);
+      await page.goBack();
+      await expect(page).toHaveURL(listUrl);
+      await expect(table).toBeVisible();
+      await link.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new URL(destination!, listUrl).href);
+      await page.goBack();
+      await expect(page).toHaveURL(listUrl);
+    }
   });
 }
 
