@@ -109,8 +109,8 @@ Docker 밖에서 실행되는 앱은 로그·트레이스·메트릭을 OpenTele
 Docker Collector가 있다면, 컨테이너로 도는 앱은 그 Docker Collector로 연결하세요. 대화 상자도 이를 안내합니다.
 같은 호스트의 Docker Collector가 다른 서버에 설치되어 있다면 먼저 [두 서버를 합치세요](#same-host-merge).
 
-![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=507}
-![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=507}
+![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=460}
+![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=460}
 
 <p class="screenshot-caption">연결 대화 상자는 첫 줄에 <strong>적용 범위</strong>를 적습니다. 같은 호스트에 Docker Collector가 있으면 그것으로 연결하라고도 안내합니다.</p>
 

@@ -16,8 +16,8 @@ Collector로 보냅니다. Linux Docker 호스트라면 그 서버에 선택 통
 | **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크를 Web으로 전송 | 모니터링할 각 서버 |
 | **Docker Collector** (선택) | Docker 컨테이너 자동 발견, 컨테이너 상태, 로그, 호스트 메트릭 | 모니터링할 각 Docker 호스트 |
 
-![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.77%, 활성 장애 2건, 에러 로그 178건의 요약 띠, 주의 필요 서버 7대(edge-host-01과 prod-server 장애, 확인 필요 3대, 연결 전 2대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-light.webp){.only-light width=1440 height=900}
-![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.77%, 활성 장애 2건, 에러 로그 178건의 요약 띠, 주의 필요 서버 7대(edge-host-01과 prod-server 장애, 확인 필요 3대, 연결 전 2대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-dark.webp){.only-dark width=1440 height=900}
+![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 178건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-light.webp){.only-light width=1440 height=900}
+![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 178건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-dark.webp){.only-dark width=1440 height=900}
 
 ## 핵심 기능
 
@@ -28,11 +28,11 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 
 | 기능 | 확인할 내용 | 필요한 설정 |
 | --- | --- | --- |
-| 개요 | 요약 띠, 주의 필요 서버와 업타임, 최근 장애, 업타임 모니터 | 모니터링 대상 연결 |
+| 개요 | 요약 띠, 살펴볼 서버와 업타임, 최근 장애, 업타임 모니터 | 모니터링 대상 연결 |
 | 업타임 | 직접 등록한 업타임 모니터의 HTTP·TCP 응답 검사 | [업타임 모니터 추가](./uptime-monitors) |
 | 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
 | 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 직접 OTLP 로그 전송 또는 Docker Collector의 stdout/stderr 수집 |
-| API 응답 시간·트레이스 | 요청 수·에러율·응답 시간 추이와 span | 앱의 [OpenTelemetry 직접 연결](./monitoring-setup#direct-otel) 또는 Docker Collector와 함께 설치되는 [eBPF Observer](./ebpf-observer) |
+| API 응답 시간·트레이스 | 요청 수·오류율·응답 시간 추이와 span | 앱의 [OpenTelemetry 직접 연결](./monitoring-setup#direct-otel) 또는 Docker Collector와 함께 설치되는 [eBPF Observer](./ebpf-observer) |
 | 앱 메트릭 | 앱이 보낸 메트릭별 수치와 추이 | 앱이나 OpenTelemetry Collector의 OTLP 메트릭 전송 설정 |
 | 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 검사 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
 | API 상태 | access log에서 추출한 요청 메서드·경로·상태 코드 | Docker Collector가 있는 서버에서 앱이나 프록시의 access log 출력 |
@@ -40,7 +40,7 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 | 알림 | 규칙·채널·발송 결과 | [알림 채널과 활성 규칙 설정](./notifications) |
 
 API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 있습니다. 컨테이너는 배포·재시작
-이벤트도 함께 표시합니다. **지연 시간 p95**는 측정한 요청의 95%가 이 시간 안에 끝났다는 뜻입니다.
+이벤트도 함께 표시합니다. **응답 시간 p95**는 측정한 요청의 95%가 이 시간 안에 끝났다는 뜻입니다.
 트레이스의 **span**은 요청 처리 과정의 한 작업을 기록한 데이터입니다.
 
 ## 수집되는 데이터

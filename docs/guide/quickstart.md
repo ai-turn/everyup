@@ -189,8 +189,8 @@ Docker Collector가 있는 서버만 보입니다. 약 30초 안에 그 서버�
 바뀌고, 서버 이름 아래에 컨테이너 개수가 나타납니다. 컨테이너 상태 수집을 선택했다면 서버의 **컨테이너** 탭에
 컨테이너가 나타납니다.
 
-![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=361}
-![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=361}
+![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다. 연결된 서버는 이름 아래에 컨테이너 수와 CPU·메모리 사용률이 보인다.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=415}
+![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다. 연결된 서버는 이름 아래에 컨테이너 수와 CPU·메모리 사용률이 보인다.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=415}
 
 <p class="screenshot-caption">컨테이너 개수가 보이면 연결된 것이고, <strong>대기</strong>면 아직 Docker Collector가 연결되지 않은 것입니다.</p>
 
