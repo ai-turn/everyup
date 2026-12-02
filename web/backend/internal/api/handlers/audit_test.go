@@ -4,18 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
-
-	"github.com/aiturn/everyup/internal/crypto"
 )
 
 func TestAudit_GetAllForbiddenForNonAdmin(t *testing.T) {
 	ts := setupTestServer(t)
 	ts.setupAdmin(t, "admin", "testpass123")
 
-	token, err := crypto.SignToken(crypto.UserClaims{UserID: 99, Username: "viewer", Role: "viewer"})
-	if err != nil {
-		t.Fatalf("sign viewer token: %v", err)
-	}
+	_, token := createUser(t, "viewer", "viewer", "viewerpass1")
 
 	resp, result := ts.doRequest(t, "GET", "/api/v1/audit", nil, authHeader(token)...)
 	if resp.StatusCode != http.StatusForbidden || result.Success {

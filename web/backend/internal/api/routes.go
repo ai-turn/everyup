@@ -36,6 +36,12 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	api.Post("/auth/setup", authLimiter, authHandler.Setup)
 	api.Post("/auth/login", authLimiter, authHandler.Login)
 	api.Post("/auth/logout", authHandler.Logout)
+	// Invite and password-reset links: the token in the path is the credential.
+	linkLimiter := middleware.AuthLinkRateLimiter()
+	for _, path := range []string{"/auth/invite/:token", "/auth/reset-link/:token"} {
+		api.Get(path, linkLimiter, authHandler.LinkInfo)
+		api.Post(path, linkLimiter, authHandler.AcceptLink)
+	}
 
 	// Ingest routes are registered before the JWT group and isolated by prefix.
 	apiroutes.RegisterIngestRoutes(api, ruleEvaluator)
@@ -69,8 +75,9 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	api.Post("/agents/:agentId/metrics", agentHandler.SyncMetrics)
 	api.Post("/agents/:agentId/instrumentation-runs/:runId/report", agentHandler.ReportInstrumentationRun)
 
-	// JWT-protected management routes
-	local := api.Group("", middleware.JWTAuth())
+	// JWT-protected management routes. RoleGuard is the only place roles are enforced:
+	// viewers get reads only, minus the short exception list in middleware/jwtauth.go.
+	local := api.Group("", middleware.JWTAuth(), middleware.RoleGuard("/api/v1"))
 	local.Post("/agents/:agentId/instrumentation-runs", agentHandler.CreateInstrumentationRun)
 	local.Get("/agents/:agentId/instrumentation-runs/:runId", agentHandler.GetInstrumentationRun)
 
@@ -78,6 +85,17 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Get("/auth/verify", authHandler.Verify)
 	local.Get("/auth/me", authHandler.Me)
 	local.Post("/auth/reset", authHandler.Reset)
+	local.Post("/auth/password", authHandler.ChangePassword)
+
+	// Team accounts (admin-only through RoleGuard)
+	usersHandler := handlers.NewUsersHandler()
+	local.Get("/users", usersHandler.List)
+	local.Post("/users", usersHandler.Invite)
+	local.Put("/users/:id/role", usersHandler.SetRole)
+	local.Post("/users/:id/disable", usersHandler.Disable)
+	local.Post("/users/:id/enable", usersHandler.Enable)
+	local.Post("/users/:id/link", usersHandler.Link)
+	local.Delete("/users/:id", usersHandler.Delete)
 
 	// Independent HTTP/TCP uptime monitors are managed locally; Agent-synced
 	// services remain on their separate Agent routes.

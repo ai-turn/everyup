@@ -6,32 +6,28 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
 
-func TestTraces_GetByTraceIDRedactsCapturedBodiesForNonAdmin(t *testing.T) {
+// Viewers may read captured bodies too (team roles); the view is recorded like an admin's.
+func TestTraces_GetByTraceIDShowsAndAuditsCapturedBodiesForViewer(t *testing.T) {
 	ts := setupTestServer(t)
 	ts.setupAdmin(t, "admin", "testpass123")
-	seedSpanWithCapturedBody(t, "trace-redact")
+	seedSpanWithCapturedBody(t, "trace-viewer")
+	_, token := createUser(t, "viewer", "viewer", "viewerpass1")
 
-	token, err := crypto.SignToken(crypto.UserClaims{UserID: 99, Username: "viewer", Role: "viewer"})
-	if err != nil {
-		t.Fatalf("sign viewer token: %v", err)
-	}
-
-	resp, result := ts.doRequest(t, "GET", "/api/v1/traces/trace-redact", nil, authHeader(token)...)
+	resp, result := ts.doRequest(t, "GET", "/api/v1/traces/trace-viewer", nil, authHeader(token)...)
 	if resp.StatusCode != http.StatusOK || !result.Success {
 		t.Fatalf("GET trace status=%d success=%v error=%+v", resp.StatusCode, result.Success, result.Error)
 	}
-
-	attrs := firstCapturedBodyAttrs(t, result.Data)
-	if _, ok := attrs["body"]; ok {
-		t.Fatalf("non-admin response leaked captured body: %+v", attrs)
+	if attrs := firstCapturedBodyAttrs(t, result.Data); attrs["body"] != `{"token":"***"}` {
+		t.Fatalf("viewer body = %v", attrs["body"])
 	}
-	if attrs["body_redacted"] != true {
-		t.Fatalf("body_redacted = %v, want true", attrs["body_redacted"])
+	var count int
+	_ = database.DB.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE action = 'trace.body.view' AND username = 'viewer'`).Scan(&count)
+	if count != 1 {
+		t.Fatalf("viewer body view audit rows = %d, want 1", count)
 	}
 }
 

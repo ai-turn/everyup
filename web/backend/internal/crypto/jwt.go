@@ -69,6 +69,9 @@ type UserClaims struct {
 	UserID   int64  `json:"user_id"`
 	Username string `json:"username"`
 	Role     string `json:"role"`
+	// TokenVersion must equal users.token_version; bumping the column ends every older session.
+	// Tokens issued before v71 have no claim and decode as 0, which is the column default.
+	TokenVersion int `json:"tv,omitempty"`
 	jwt.RegisteredClaims
 }
 
