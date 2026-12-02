@@ -53,9 +53,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   NO_COLLECTOR: 'Collector가 등록되지 않았습니다.',
   COLLECT_FAILED: '시스템 정보 수집에 실패했습니다.',
   UNKNOWN_ERROR: '알 수 없는 오류가 발생했습니다.',
-  // 클라이언트 쪽 분류(백엔드 코드가 아니다): 서버에 닿지 못한 요청, 코드 없이 5xx로 끝난 요청.
+  // 클라이언트 쪽 분류(백엔드 코드가 아니다): 서버에 닿지 못한 요청, 코드 없이 5xx로 끝난 요청, 시간 제한에 걸린 요청.
   NETWORK_ERROR: '서버에 연결하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도하세요.',
   SERVER_ERROR: '서버 오류가 발생했습니다. 잠시 후 다시 시도하세요.',
+  // 응답이 REQUEST_TIMEOUT_MS(services/api/base.ts) 안에 오지 않았다.
+  TIMEOUT: '응답이 늦어 불러오지 못했습니다. 잠시 후 다시 시도하세요.',
 };
 
 // 앱이 직접 만든 오류 문구는 한국어다. 그 밖의 원문(서버의 영어 메시지, 브라우저의 `Failed to fetch`)은

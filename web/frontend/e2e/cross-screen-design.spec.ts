@@ -6,7 +6,7 @@ import { uptimeFixture } from './fixtures/uptime';
 
 // 전환 후 화면의 디자인 수정(Task 14b). 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표(attention 시나리오)를 따른다.
 const EDGE = 'server_mock_edge_host_01';
-const attention = (page: Page) => page.getByRole('region', { name: '주의 필요' });
+const attention = (page: Page) => page.getByRole('region', { name: '살펴볼 서버' });
 const summary = (page: Page) => page.getByRole('region', { name: '요약' });
 const panel = (page: Page) => page.getByRole('tabpanel');
 
@@ -62,22 +62,22 @@ test.describe('demo', () => {
     await expect(summary(page)).toContainText(/장애 2확인 필요 3/);
     await expect(page.locator('aside').getByRole('link', { name: /^개요/ })).toHaveAccessibleName(/^개요 장애 2\s*건$/);
 
-    // 주의 필요는 서버 단위다(G안): 장애 → 확인 필요 → 연결 전 대기 순이고, 행은 서버 화면으로 간다.
+    // 살펴볼 서버는 서버 단위다(G안): 장애 → 확인 필요 순이고(대기는 넣지 않는다), 행은 서버 화면으로 간다.
     const rows = attention(page).getByRole('listitem');
     await expect(rows.first()).toContainText('edge-host-01');
     await expect(rows.first()).toContainText('Checkout API');
     await expect(rows.nth(1)).toContainText(payment.agentName);
     await expect(rows.nth(1)).toContainText('payment-worker');
     await expect(rows.first().getByRole('link')).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
-    const order = { 장애: 0, '확인 필요': 1, 대기: 2 } as const;
+    const order = { 장애: 0, '확인 필요': 1 } as const;
     const states = await rows.evaluateAll((items) => items.map((item) => item.querySelector('a > span:nth-child(2)')?.textContent ?? ''));
     const ranks = states.map((state) => order[state as keyof typeof order]);
     expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
     // 원인은 그 서버의 이상을 모두 잇는다. 사용률은 기준과 함께 적는다.
     await expect(rows.filter({ hasText: 'db-primary-01' })).toContainText('메모리 84.6% · 기준 70%');
 
-    // 전체 로그는 요약 띠의 에러 로그 제목에서 간다.
-    await expect(summary(page).getByRole('link', { name: '에러 로그', exact: true })).toHaveAttribute('href', /\/logs$/);
+    // 전체 로그는 요약 띠의 오류 로그 제목에서 간다.
+    await expect(summary(page).getByRole('link', { name: '오류 로그', exact: true })).toHaveAttribute('href', /\/logs$/);
 
     // 최근 장애의 행에도 부모(서버)의 이름이 있다.
     const history = page.getByRole('region', { name: '최근 장애' });
@@ -190,7 +190,7 @@ test.describe('demo', () => {
 
     test('the overview links and the palette results are tall enough to tap', async ({ page }) => {
       await page.goto('./');
-      const links = page.locator('main').getByRole('link', { name: /^(서버 전체 보기|에러 로그)$/ });
+      const links = page.locator('main').getByRole('link', { name: /^(서버 전체 보기|오류 로그)$/ });
       await expect(links).toHaveCount(2);
       for (const box of await links.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
       // 모바일의 새로고침은 테두리 버튼이다(검은 채움이 아니다).
@@ -277,10 +277,10 @@ test.describe('fixtures', () => {
     const rows = attention(page).getByRole('listitem');
     await expect(rows).toHaveCount(5);
     for (const text of await rows.allInnerTexts()) expect(text).toContain('확인 필요');
-    // 인프라를 거둔 서버는 연결한 대상이 없는 대기(`연결 전`)로 남는다.
+    // 인프라를 거둔 서버는 연결한 대상이 없는 대기가 되어 목록에서 빠진다.
     state.count = 2;
     await page.getByRole('button', { name: '새로고침', exact: true }).click();
-    await expect(rows.filter({ hasText: '확인 필요' })).toHaveCount(2);
+    await expect(rows).toHaveCount(2);
   });
 
   test('while some targets cannot be loaded the overview does not state counts', async ({ page }) => {

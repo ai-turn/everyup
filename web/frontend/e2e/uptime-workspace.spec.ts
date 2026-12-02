@@ -42,7 +42,7 @@ test('a failed refresh keeps its last successful timestamp and the previous list
   await page.clock.fastForward(5_000);
   state.failures.set('GET /services', 500);
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
-  await expect(stamp).toHaveText(previous!);
+  await expect(stamp).toHaveText(`갱신 실패, ${previous!.replace(' 갱신', '')}에 마지막으로 확인`);
   await expect(page.getByRole('article').getByText('확인 불가', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Public API 일시정지' })).toBeDisabled();
   state.failures.clear();

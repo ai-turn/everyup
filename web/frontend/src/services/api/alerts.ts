@@ -1,5 +1,8 @@
 import { request } from './base';
 
+/** 테스트 발송은 서버가 채널 응답을 기다린다(SMTP는 최대 20초, backend alerter/email.go smtpTimeout). */
+const TEST_SEND_TIMEOUT_MS = 30_000;
+
 // --- Alert Rule Types ---
 
 export type AlertRuleType = 'resource' | 'service' | 'log' | 'system' | 'request';
@@ -263,14 +266,14 @@ export const alertsApi = {
   testNotificationChannel: (id: string) =>
     request<{ message: string }>(`/notifications/${id}/test`, {
       method: 'POST',
-    }),
+    }, { timeoutMs: TEST_SEND_TIMEOUT_MS }),
 
   /** `channelId`: 편집 중인 채널 — 비워 둔 비밀값을 서버가 저장된 값으로 채운다. */
   testNotificationChannelConfig: (data: CreateNotificationChannelData, channelId?: string) =>
     request<{ message: string }>(`/notifications/test${channelId ? `?channelId=${encodeURIComponent(channelId)}` : ''}`, {
       method: 'POST',
       body: JSON.stringify(data),
-    }),
+    }, { timeoutMs: TEST_SEND_TIMEOUT_MS }),
 
   deleteNotificationChannel: (id: string) =>
     request<void>(`/notifications/${id}`, { method: 'DELETE' }),

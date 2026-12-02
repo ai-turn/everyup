@@ -3,7 +3,7 @@ import { api, type AgentServiceFlat, type ConnectedAgent, type InfrastructureRes
 
 /** 이보다 빨리 끝나는 다시 불러오기는 진행 중으로 보이지 않는다(30초마다 버튼이 깜빡이지 않게). */
 const BUSY_AFTER_MS = 300;
-/** 응답 없이 이보다 오래 걸린 요청은 버려진 것으로 보고 다음 주기와 새로고침을 다시 허용한다(API 클라이언트에 시간 제한이 없다). */
+/** 응답 없이 이보다 오래 걸린 요청은 버려진 것으로 보고 다음 주기와 새로고침을 다시 허용한다. API 클라이언트의 시간 제한(REQUEST_TIMEOUT_MS, 15초)이 먼저 끊으므로 안전장치다. */
 const ABANDON_AFTER_MS = 30_000;
 import { getErrorMessage } from '../../utils/errors';
 import { buildServerRows, type ServerRow } from './serverStatus';
@@ -142,6 +142,11 @@ export function useServers({ logSummary = true, includeDocker = false }: {
       const serverList = servers.status === 'fulfilled' ? servers.value ?? [] : lastBuild.current?.servers;
       if (servers.status === 'rejected') setError(getErrorMessage(servers.reason));
       else { setError(null); setLoaded(true); }
+      // 서버 목록이 처음부터 실패해도 함께 실패한 대상 목록을 알린다(행을 만들지 못해도 "불러오지 못한 영역"에 빠지지 않게).
+      const failures = ([[monitors, '업타임', lists.monitors], [apps, '앱', lists.apps], [infrastructure, '인프라', lists.infrastructure],
+        [logSummaries, '로그 요약', null], [metricCatalog, '메트릭 임계값', null], [agents, 'Docker', null], [services, '컨테이너', null]] as const)
+        .filter(([result]) => result.status === 'rejected').map(([, label, list]) => ({ label, stale: list !== null }));
+      setFailed(failures);
       if (!serverList) return;
       lastBuild.current = {
         servers: serverList, ...lists, logSummaries: logSummary ? settled(logSummaries as PromiseSettledResult<LogServiceSummary[] | null>) : undefined, metricCatalog: settled(metricCatalog),
@@ -153,10 +158,6 @@ export function useServers({ logSummary = true, includeDocker = false }: {
       };
       setRows(buildServerRows(lastBuild.current));
       if (metricCatalog.status === 'fulfilled') setMetricCatalog(metricCatalog.value ?? []);
-      const failures = ([[monitors, '업타임', lists.monitors], [apps, '앱', lists.apps], [infrastructure, '인프라', lists.infrastructure],
-        [logSummaries, '로그 요약', null], [metricCatalog, '메트릭 임계값', null], [agents, 'Docker', null], [services, '컨테이너', null]] as const)
-        .filter(([result]) => result.status === 'rejected').map(([, label, list]) => ({ label, stale: list !== null }));
-      setFailed(failures);
       if ([servers, monitors, apps, infrastructure].every((result) => result.status === 'fulfilled')) setUpdatedAt(new Date());
     // 더 늦게 시작한 요청에 밀렸으면 그 요청이 반영될 때까지 기다린다. 기다리는 쪽(생성 뒤의 이동 등)이 옛 행을 보지 않게.
     }).then(() => (id === latest.current ? undefined : inFlight.current ?? undefined));

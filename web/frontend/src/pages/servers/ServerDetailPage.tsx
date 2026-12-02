@@ -183,7 +183,7 @@ export function ServerDetailPage() {
     // 머리말 → 탭 → 패널은 페이지 블록 24px(page-stack), 알림 배너 → 탭은 16px이다.
     <div className="page-stack">
       <ServerHeader row={row} onRefresh={handleRefresh} refreshing={spinning || busy} onSettings={() => setDialog('settings')}
-        updatedAt={updatedAt} autoRefresh={autoRefresh} onAutoRefreshChange={changeAutoRefresh}
+        updatedAt={updatedAt} refreshFailed={Boolean(error) || failed.length > 0} autoRefresh={autoRefresh} onAutoRefreshChange={changeAutoRefresh}
         docker={row.targets.docker ? { primary: dockerActions.primary, menuItems: dockerActions.menuItems } : undefined} />
       <div className="space-y-heading">
       {error && <LoadErrorBanner title="서버 정보를 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={reload} retrying={loading} />}
