@@ -76,7 +76,7 @@ unlocked admin.
 
 ## Upgrading
 
-On start, migrateV70 adds columns to `users` and creates `user_links`. The existing admin and signed-in
+On start, migrateV71 adds columns to `users` and creates `user_links`. The existing admin and signed-in
 sessions keep working, and first-run setup is unchanged. Nothing to do.
 
 ## Security notes
