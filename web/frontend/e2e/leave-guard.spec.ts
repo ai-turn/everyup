@@ -138,7 +138,7 @@ test('a saved alert rule and an untouched rule panel never ask', async ({ page }
 // 상태 페이지 편집기는 바꾸는 즉시(디바운스) 저장한다. 저장을 막는 문제가 있는 동안만 입력이 남아 있다.
 test('a status page with an unsaved address asks on a link and on browser back; once saved it lets go', async ({ page }) => {
   await page.goto('./settings');
-  await page.getByRole('link', { name: /상태 페이지/ }).click();
+  await page.getByRole('main').getByRole('link', { name: /상태 페이지/ }).click();
   await expect(page).toHaveURL(/\/settings\/status-pages\/1$/);
   const slug = page.getByLabel('주소');
   await slug.fill('Bad slug');

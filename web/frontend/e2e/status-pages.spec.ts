@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 test('settings opens the only status page straight in the editor, and edits reach the preview', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./settings');
-  await page.getByRole('link', { name: /상태 페이지/ }).click();
+  await page.getByRole('main').getByRole('link', { name: /상태 페이지/ }).click();
   // 페이지가 하나면 목록을 건너뛴다.
   await expect(page).toHaveURL(/\/settings\/status-pages\/1$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Acme 커머스' })).toBeVisible();

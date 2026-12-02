@@ -88,6 +88,21 @@ for (const viewport of PANEL_VIEWPORTS) {
   });
 }
 
+// 사이드바의 환경 설정 하위 항목은 늘 펼쳐 둔다. 낮은 노트북 화면(1280×768, 데모 상자 포함)에서도 nav가 스크롤하지 않아야 그렇게 둘 수 있다(DESIGN.md §3.4).
+test.describe('1280x768 sidebar', () => {
+  test.use({ viewport: { width: 1280, height: 768 }, colorScheme: 'light' });
+
+  test('the menu with the settings sub-items fits without scrolling', async ({ page }) => {
+    await page.goto('./settings/audit');
+    const nav = page.getByRole('navigation', { name: '주 메뉴' });
+    await expect(nav.getByRole('link', { name: '감사 로그', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#main-content :is(h1, h2)').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await nav.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+    await expect.poll(() => overflowing(page), { timeout: 3000 }).toEqual([]);
+  });
+});
+
 for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.width}px`, () => {
     test.use({ viewport, colorScheme: 'light' });
