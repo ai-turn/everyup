@@ -155,23 +155,39 @@ const mockAlertRules: AlertRule[] = [
 
 // ?? Notification History ??????????????????????????????????????????????????????
 
+// 보낼 곳이 있는 켜진 규칙만 발송 이력을 남긴다. 메시지는 규칙 탭과 같은 조건 문구다(UX 점검 M16:
+// 이전에는 `cpu gt 80 — 5분 지속` 같은 내부 표기였고, 채널 없는 규칙도 발송한 것처럼 보였다).
+// ruleDisplay를 import하지 않는다: e2e(cross-screen-design)가 Node에서 이 파일을 불러오는데 ruleDisplay는 import.meta.env를 읽는다.
+const historyMessages: Record<string, string> = {
+  'direct-infra-cpu': 'CPU 80% 초과 · 5분 지속',
+  'api-p99': 'p99 응답 시간 800ms 초과 · 최근 5분',
+  '1': 'CPU 85% 초과 · 5분 지속',
+  '2': 'HTTP 상태 400 이상 · 3회 연속',
+  '3': '메모리 90% 초과 · 3분 지속',
+  'orders-errors': '오류율 5% 초과 · 최근 5분',
+  'billing-queue': 'queue.messages.pending > 100 · 수신 즉시',
+};
+const sendingRules = mockAlertRules.filter(rule => rule.isEnabled && rule.channelIds.length > 0);
 const mockNotificationHistory: NotificationHistoryResponse = {
   items: Array.from({ length: 32 }, (_, i) => {
-    const channel = mockChannels[i % mockChannels.length];
-    const rule = mockAlertRules[i % mockAlertRules.length];
+    const rule = sendingRules[i % sendingRules.length];
+    const channelId = rule.channelIds[Math.floor(i / sendingRules.length) % rule.channelIds.length];
+    const channel = mockChannels.find(c => c.id === channelId) ?? mockChannels[0];
     const failed = i % 11 === 0;
     const createdAt = new Date(Date.now() - (i + 1) * 45 * 60_000).toISOString();
     return {
       id: i + 1, ruleId: rule.id, channelId: channel.id, channelName: channel.name, channelType: channel.type,
       alertType: rule.metric === 'otel_metric' ? 'otel_metric' : rule.type === 'request' ? 'api_request' : rule.type === 'resource' ? 'resource' : rule.type === 'log' ? 'log' : rule.type === 'system' ? 'system' : 'endpoint',
       severity: rule.severity, serviceId: rule.serviceId ?? undefined,
-      message: `${rule.name}: ${rule.metric} ${rule.operator} ${rule.threshold} — ${rule.duration}분 지속`,
+      message: historyMessages[rule.id] ?? rule.name,
       status: failed ? 'failed' : 'sent', retryCount: failed ? 3 : 0,
       errorMessage: failed ? 'Webhook delivery timeout' : undefined, createdAt, sentAt: failed ? undefined : createdAt,
     };
   }),
   total: 32, limit: 25, offset: 0,
 };
+// 규칙 탭의 `최근 발동`은 발송 이력의 가장 최근 행과 같다(이력은 최신순).
+for (const rule of mockAlertRules) rule.lastTriggeredAt = mockNotificationHistory.items.find(row => row.ruleId === rule.id)?.createdAt;
 
 const mockNotificationStats: NotificationStats = {
   totalSent: mockNotificationHistory.items.filter(row => row.status === 'sent').length,

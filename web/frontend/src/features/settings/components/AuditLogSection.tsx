@@ -1,4 +1,5 @@
 import { Tooltip } from '../../../components/common/Tooltip';
+import { LoadErrorBanner } from '../../../components/common';
 import { useEffect, useState } from 'react';
 import { api, type AuditEvent } from '../../../services/api';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -23,28 +24,37 @@ function bodyCountOf(metadata?: string): number | undefined {
 }
 
 // Admin-only audit trail of captured-body views. Renders nothing for
-// non-admins or in mock mode, so it can be dropped into the settings views
-// unconditionally.
+// non-admins (mock mode has no audit endpoint and shows the empty trail), so it
+// can be dropped into the settings views unconditionally.
 export function AuditLogSection() {
 
   const { user } = useAuth();
-  const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [events, setEvents] = useState<AuditEvent[] | null>(env.useMock ? [] : null);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const isAdmin = user?.role === 'admin';
 
   useEffect(() => {
     if (!isAdmin || env.useMock) return;
+    let alive = true;
+    // 조회 실패를 `열람 기록이 없습니다`로 보이지 않는다(DESIGN.md §2.8).
     api
       .getAuditEvents({ action: BODY_VIEW_ACTION, limit: AUDIT_LIMIT })
-      .then(setEvents)
-      .catch(() => setEvents([]));
-  }, [isAdmin]);
+      .then((rows) => { if (alive) setEvents(rows); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [isAdmin, reloadKey]);
 
   if (!isAdmin) return null;
 
   return (
-    <SectionCard title="바디 열람 감사 로그" subtitle="관리자가 캡처된 요청/응답 본문을 열람한 기록">
-      {events.length === 0 ? (
+    <SectionCard title="요청·응답 본문 열람 기록">
+      {failed ? (
+        <LoadErrorBanner inline title="열람 기록을 불러오지 못했습니다" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} />
+      ) : !events ? (
+        <p className="type-body text-text-muted">불러오는 중…</p>
+      ) : events.length === 0 ? (
         <p className="type-body text-text-muted">열람 기록이 없습니다</p>
       ) : (
         <>
