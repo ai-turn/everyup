@@ -12,7 +12,6 @@ import (
 // Locals("apiToken"). The log names the token, and a token never reads the log even when its
 // owner is an admin.
 func TestAuditActorAndAdminSession(t *testing.T) {
-	type token struct{ Name string }
 	admin := &models.User{ID: 7, Username: "kim@acme.dev", Name: "김민준", Role: models.RoleAdmin}
 	cases := []struct {
 		name      string
@@ -22,7 +21,7 @@ func TestAuditActorAndAdminSession(t *testing.T) {
 		wantAdmin bool
 	}{
 		{"signed-in admin", admin, nil, models.Actor{Kind: models.ActorUser, UserID: 7, Name: "김민준"}, true},
-		{"admin's token", admin, &token{Name: "ci-deploy"}, models.Actor{Kind: models.ActorToken, UserID: 7, Name: "ci-deploy"}, false},
+		{"admin's token", admin, &models.APIToken{Name: "ci-deploy"}, models.Actor{Kind: models.ActorToken, UserID: 7, Name: "ci-deploy"}, false},
 		{"viewer", &models.User{ID: 8, Username: "park", Role: models.RoleViewer}, nil, models.Actor{Kind: models.ActorUser, UserID: 8, Name: "park"}, false},
 		{"nobody", nil, nil, models.Actor{Kind: models.ActorSystem}, false},
 	}

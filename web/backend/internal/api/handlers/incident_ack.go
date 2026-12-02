@@ -12,37 +12,17 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// AuditRecorder records who did what. The audit-log feature implements it and assigns Audit;
-// until then nothing is recorded.
-type AuditRecorder interface {
-	Record(c *fiber.Ctx, action, target string)
-}
-
-type noAudit struct{}
-
-func (noAudit) Record(*fiber.Ctx, string, string) {}
-
-// Audit is the recorder handlers report to.
-var Audit AuditRecorder = noAudit{}
-
 // requestActor is who made the request, as stored in acknowledgements: the user's name, or
-// "토큰 <name>" for an API token. userID is nil for a token, so only an admin can withdraw a
-// token's acknowledgement. JWTAuth puts the token in c.Locals("apiToken") next to its creator in
-// c.Locals("user").
+// "토큰 <name>" for an API token (the audit log's actor, see actorOf). userID is nil for a token,
+// so only an admin can withdraw a token's acknowledgement.
 func requestActor(c *fiber.Ctx) (name string, userID *int64) {
-	if tok, ok := c.Locals("apiToken").(*models.APIToken); ok {
-		return "토큰 " + tok.Name, nil
+	switch a := actorOf(c); a.Kind {
+	case models.ActorToken:
+		return "토큰 " + a.Name, nil
+	case models.ActorUser:
+		return a.Name, &a.UserID
 	}
-	user, _ := c.Locals("user").(*models.User)
-	if user == nil {
-		return "", nil
-	}
-	name = user.Name
-	if name == "" {
-		name = user.Username
-	}
-	id := user.ID
-	return name, &id
+	return "", nil
 }
 
 // incidentView is one outage or rule breach for the acknowledgement page and the monitor header.
@@ -131,7 +111,7 @@ func (h *IncidentHandler) Ack(c *fiber.Ctx) error {
 	}
 	if took {
 		a.Ack = &ack
-		Audit.Record(c, "incident.ack", a.TargetName)
+		RecordAudit(c, models.AuditIncident, "incident.ack", a.TargetName, alerter.AckLinkID(a), nil)
 		if h.evaluator != nil {
 			go h.evaluator.Acknowledged(a, actor)
 		}
@@ -161,7 +141,7 @@ func (h *IncidentHandler) Unack(c *fiber.Ctx) error {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 	a.Ack = nil
-	Audit.Record(c, "incident.unack", a.TargetName)
+	RecordAudit(c, models.AuditIncident, "incident.unack", a.TargetName, alerter.AckLinkID(a), nil)
 	if h.evaluator != nil {
 		h.evaluator.Unacknowledged(a)
 	}

@@ -86,6 +86,14 @@ func TestIncidentAck_Permissions(t *testing.T) {
 		t.Fatalf("incident list = %s", res.Data)
 	}
 
+	// Every acknowledgement and withdrawal is in the audit log, with who made it.
+	var acks, unacks int
+	database.DB.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE kind = 'incident' AND action = 'incident.ack' AND username = 'kim@example.com'`).Scan(&acks)
+	database.DB.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE kind = 'incident' AND action = 'incident.unack'`).Scan(&unacks)
+	if acks != 2 || unacks != 2 {
+		t.Fatalf("audit: %d acks by kim, %d withdrawals; want 2 and 2", acks, unacks)
+	}
+
 	// A recovered outage cannot be acknowledged.
 	if err := repo.Resolve("mon-1"); err != nil {
 		t.Fatal(err)
