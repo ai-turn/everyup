@@ -34,7 +34,8 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       rollupOptions: {
-        input: { main: 'index.html', status: 'status.html' },
+        // e2e-api(.env.e2e-api)는 e2e의 API 실패·복구 시험용 빌드라 tooltips.spec이 여는 공용 컴포넌트 화면도 함께 만든다.
+        input: { main: 'index.html', status: 'status.html', ...(mode === 'e2e-api' ? { tooltips: 'e2e/fixtures/tooltips.html' } : {}) },
       },
     },
     server: {
