@@ -343,6 +343,9 @@ func migrate() error {
 	if err := migrateV71(); err != nil {
 		return fmt.Errorf("v71 migration failed: %w", err)
 	}
+	if err := migrateV72(); err != nil {
+		return fmt.Errorf("v72 migration failed: %w", err)
+	}
 
 	return nil
 }
