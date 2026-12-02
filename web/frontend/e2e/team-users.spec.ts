@@ -65,6 +65,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
 
   // 사이드바의 환경 설정 하위 항목: 관리자 전용(사용자·API 토큰·감사 로그)은 없다.
   const nav = sidebar.getByRole('navigation', { name: '주 메뉴' });
+  await nav.getByRole('button', { name: '환경 설정 하위 메뉴' }).click();
   await expect(nav.getByRole('link', { name: '점검 시간', exact: true })).toBeVisible();
   for (const label of ['사용자', 'API 토큰', '감사 로그']) await expect(nav.getByRole('link', { name: label, exact: true })).toHaveCount(0);
 
