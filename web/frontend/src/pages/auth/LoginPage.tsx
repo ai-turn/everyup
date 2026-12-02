@@ -20,8 +20,9 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   // Validate redirect path to prevent open redirect attacks
-  const rawFrom = (location.state as { from?: string })?.from
-  const from = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/'
+  // 라우터가 넘긴 state, 또는 세션이 끝나 새로 고침된 뒤의 `?from=`(services/api/base.ts).
+  const rawFrom = (location.state as { from?: string })?.from ?? new URLSearchParams(location.search).get('from')
+  const from = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') && !rawFrom.startsWith('/\\') ? rawFrom : '/'
 
   // Check if first-run setup is needed
   const setupStatus = useDataFetch(SETUP_STATUS_MOCK, () => authRequest<{ needs_setup: boolean }>('/auth/setup/status'))

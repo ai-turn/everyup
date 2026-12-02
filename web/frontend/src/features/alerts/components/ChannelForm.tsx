@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CHANNEL_TYPES, channelSchema, splitRecipients, type ChannelFormValues, type ChannelType } from '../channelSchema';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
-import { FormStep, Field } from './FormLayout';
+import { Advanced, FormStep, Field } from './FormLayout';
 import { Button, Input, SegmentedControl } from '../../../components/common';
 import { IconTelegram, IconDiscord, IconSlack } from '../../../components/icons/ChannelIcons';
 import {
@@ -301,19 +301,6 @@ function ChannelTypeStep({ register, errors, type: watchedType }: StepProps) {
                 />
             </Field>
         </FormStep>
-    );
-}
-
-/** 자주 바꾸지 않는 설정을 접어 둔다. 요약에 지금 값을 보이고, 안에 오류가 있으면 펼친다. */
-function Advanced({ title, summary, hasError, children }: { title: string; summary: string; hasError: boolean; children: ReactNode }) {
-    return (
-        <details open={hasError || undefined}>
-            <summary className="cursor-pointer type-label text-text">
-                {title}
-                {summary && <span className="ml-2 type-caption text-text-muted">{summary}</span>}
-            </summary>
-            <div className="mt-4 space-y-heading">{children}</div>
-        </details>
     );
 }
 

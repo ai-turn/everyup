@@ -22,6 +22,7 @@ export function SettingsPage() {
   const [auditDays, setAuditDays] = useState(90);
   const [collectInterval, setCollectInterval] = useState(30);
   const [consecutiveFailures, setConsecutiveFailures] = useState(3);
+  const [ackNotify, setAckNotify] = useState(true);
   const [backendLoading, setBackendLoading] = useState(true);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -37,6 +38,7 @@ export function SettingsPage() {
         setAuditDays(settings.retention.auditDays ?? 90);
         setCollectInterval(settings.system.collectInterval);
         setConsecutiveFailures(settings.alerts.consecutiveFailures);
+        setAckNotify(settings.alerts.ackNotify ?? true);
       } catch (error) {
         setSettingsError(getErrorMessage(error));
       } finally {
@@ -61,6 +63,11 @@ export function SettingsPage() {
     const prev = consecutiveFailures;
     setConsecutiveFailures(n);
     saveSetting({ alerts: { consecutiveFailures: n } }, () => setConsecutiveFailures(prev));
+  };
+
+  const handleAckNotifyChange = (on: boolean) => {
+    setAckNotify(on);
+    saveSetting({ alerts: { consecutiveFailures, ackNotify: on } }, () => setAckNotify(!on));
   };
 
   const handleMetricsRetentionChange = (value: string) => {
@@ -107,6 +114,7 @@ export function SettingsPage() {
     auditDays,
     collectInterval,
     consecutiveFailures,
+    ackNotify,
     backendLoading,
     settingsError,
     showResetConfirm,
@@ -117,6 +125,7 @@ export function SettingsPage() {
     onAuditDaysChange: handleAuditDaysChange,
     onCollectIntervalChange: handleCollectIntervalChange,
     onConsecutiveFailuresChange: handleConsecutiveFailuresChange,
+    onAckNotifyChange: handleAckNotifyChange,
     onResetClick: () => !env.useMock && setShowResetConfirm(true),
     onResetConfirm: handleReset,
     onResetCancel: () => setShowResetConfirm(false),
@@ -130,6 +139,7 @@ export function SettingsPage() {
         setAuditDays(settings.retention.auditDays ?? 90);
           setCollectInterval(settings.system.collectInterval);
           setConsecutiveFailures(settings.alerts.consecutiveFailures);
+          setAckNotify(settings.alerts.ackNotify ?? true);
           setSettingsError(null);
         })
         .catch((error) => setSettingsError(getErrorMessage(error)))

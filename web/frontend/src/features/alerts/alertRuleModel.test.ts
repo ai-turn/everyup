@@ -177,3 +177,31 @@ describe('formTargetLabel', () => {
         expect(formTargetLabel(values({ ruleCategory: 'log', agentId: 'a1', serviceKey: 'web' }), noNames)).toBe('web');
     });
 });
+
+describe('repeat alerts', () => {
+    const saved = (patch: Partial<AlertRule>): AlertRule => ({
+        id: 'r1', name: 'down', type: 'service', serviceId: 'mon-1', metric: 'http_status', operator: 'gte', threshold: 400, duration: 1,
+        severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: '', updatedAt: '', ...patch,
+    });
+
+    it('is off by default and saves as 0', () => {
+        expect(toRulePayload(values(), '')).toMatchObject({ repeatInterval: 0, repeatMax: 6 });
+    });
+
+    it('saves minutes and hours as seconds, for uptime rules only', () => {
+        expect(toRulePayload(values({ repeatOn: true, repeatEvery: 10 }), '')).toMatchObject({ repeatInterval: 600 });
+        expect(toRulePayload(values({ repeatOn: true, repeatEvery: 2, repeatUnit: 'hour', repeatMax: 0 }), '')).toMatchObject({ repeatInterval: 7200, repeatMax: 0 });
+        expect(toRulePayload(values({ ruleCategory: 'resource', metric: 'cpu', repeatOn: true }), '')).toMatchObject({ repeatInterval: 0 });
+    });
+
+    it('reads a saved rule back into the same fields', () => {
+        expect(ruleToFormValues(saved({ repeatInterval: 3600, repeatMax: 3 }))).toMatchObject({ repeatOn: true, repeatEvery: 1, repeatUnit: 'hour', repeatMax: 3 });
+        expect(ruleToFormValues(saved({ repeatInterval: 900 }))).toMatchObject({ repeatOn: true, repeatEvery: 15, repeatUnit: 'min', repeatMax: 6 });
+        expect(ruleToFormValues(saved({}))).toMatchObject({ repeatOn: false, repeatEvery: 10, repeatMax: 6 });
+    });
+
+    it('keeps the interval within a day and the count within 0-100', () => {
+        expect(issuesOf(values({ repeatOn: true, repeatEvery: 25, repeatUnit: 'hour' }))).toMatchObject({ repeatEvery: '24시간 이하로 입력하세요' });
+        expect(issuesOf(values({ repeatOn: true, repeatMax: 101 }))).toMatchObject({ repeatMax: '0~100 사이로 입력하세요' });
+    });
+});

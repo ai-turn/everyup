@@ -27,6 +27,7 @@ interface SettingsDesktopViewProps {
   auditDays: number;
   collectInterval: number;
   consecutiveFailures: number;
+  ackNotify: boolean;
   backendLoading: boolean;
   settingsError: string | null;
   showResetConfirm: boolean;
@@ -37,6 +38,7 @@ interface SettingsDesktopViewProps {
   onAuditDaysChange: (days: number) => void;
   onCollectIntervalChange: (seconds: number) => void;
   onConsecutiveFailuresChange: (n: number) => void;
+  onAckNotifyChange: (on: boolean) => void;
   onResetClick: () => void;
   onResetConfirm: () => void;
   onResetCancel: () => void;
@@ -50,6 +52,7 @@ export function SettingsDesktopView({
   auditDays,
   collectInterval,
   consecutiveFailures,
+  ackNotify,
   backendLoading,
   settingsError,
   showResetConfirm,
@@ -60,6 +63,7 @@ export function SettingsDesktopView({
   onAuditDaysChange,
   onCollectIntervalChange,
   onConsecutiveFailuresChange,
+  onAckNotifyChange,
   onResetClick,
   onResetConfirm,
   onResetCancel,
@@ -162,7 +166,8 @@ export function SettingsDesktopView({
           {/* Alert threshold — 선택 즉시 저장 */}
           <section id="sec-alert" className="scroll-mt-4">
             <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
-              <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
+              <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange}
+          ackNotify={ackNotify} onAckNotifyChange={onAckNotifyChange} />
             </fieldset>
           </section>
 

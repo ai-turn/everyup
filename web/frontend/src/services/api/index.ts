@@ -8,6 +8,7 @@ import { maintenanceApi } from './maintenance';
 import { statusPagesApi } from './statusPages';
 import { usersApi } from './users';
 import { apiTokensApi } from './apiTokens';
+import { incidentsApi } from './incidents';
 
 /**
  * 중앙 API 클라이언트 싱글톤.
@@ -27,7 +28,9 @@ export const api = {
   ...statusPagesApi,
   ...usersApi,
   ...apiTokensApi,
+  ...incidentsApi,
 };
+export type { Acknowledgement, IncidentView, RepeatState } from './incidents';
 
 // Re-export all types — 기존 import 경로 유지
 export type { ApiResponse } from './base';

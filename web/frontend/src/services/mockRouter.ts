@@ -51,6 +51,9 @@ import type {
   InfrastructureResourceInput,
   InfrastructureResourceSetup,
   TimelineIncident,
+  Acknowledgement,
+  IncidentView,
+  RepeatState,
   OtelMetricName,
 } from './api';
 
@@ -714,7 +717,7 @@ function mockLogPatterns(scenario: MockScenario, agentId: string, serverId = '')
 }
 
 const mockAppSettings: AppSettings = {
-  alerts: { consecutiveFailures: 3 },
+  alerts: { consecutiveFailures: 3, ackNotify: true },
   retention: { metrics: '30d', logs: '90d', auditDays: 90 },
   system: { collectInterval: 30 },
 };
@@ -865,7 +868,12 @@ const mockServers: Server[] = ([
 const outageMonitorId = 'uptime_mock_checkout';
 const outageStart = nowAgent - 6 * 60_000;
 const outageApplies = (monitorId: string, scenario: MockScenario) => monitorId === outageMonitorId && scenario !== 'normal';
+// 데모의 진행 중 장애는 하나라 확인 상태도 하나다. 새로 고치면 처음(확인 안 됨)으로 돌아간다.
+const outageIncidentId = 1001;
+let outageAck: Acknowledgement | undefined;
+const outageRepeat = (): RepeatState => ({ intervalSec: 600, sent: 0, max: 6, stopped: outageAck ? 'acked' : undefined });
 const outageIncident = (monitor: Pick<UptimeMonitor, 'name' | 'serverId' | 'id' | 'timeout'>): TimelineIncident => ({
+  id: outageIncidentId, ack: outageAck, repeat: outageRepeat(),
   source: 'uptime', targetName: monitor.name, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}`,
   startedAt: new Date(outageStart).toISOString(), durationSec: Math.round((Date.now() - outageStart) / 1000), active: true, message: timeoutMessage(monitor),
 });
@@ -1310,6 +1318,16 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
   return incidents.map(incident => ({ ...incident, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}` }));
 }
 
+// 알림의 확인하기 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
+function incidentAckMock(id: string, ack: boolean, method: string, scenario: MockScenario): IncidentView {
+  const monitor = scenarioMonitors(scenario).find(({ id: monitorId }) => monitorId === outageMonitorId);
+  if (id !== String(outageIncidentId) || !monitor || monitor.status !== 'unhealthy') throw new ApiError('incident not found', 'NOT_FOUND', 404);
+  if (ack && method === 'POST') outageAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source: 'screen' };
+  if (ack && method === 'DELETE') outageAck = undefined;
+  const incident = outageIncident(monitor);
+  return { id, kind: 'outage', targetName: monitor.name, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, ack: outageAck };
+}
+
 function scenarioServers(scenario: MockScenario): Server[] {
   return scenario === 'empty' ? mockServers.filter(server => !initialServerIds.has(server.id)) : mockServers;
 }
@@ -1390,6 +1408,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/users') || endpoint.startsWith('/auth/')) return usersMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;
+  const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
+  if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
   if (method === 'POST' && instrumentationCreate) {
     const input = JSON.parse(typeof body === 'string' ? body : '{}') as { project: string; keys: string[]; captureBodies: boolean };

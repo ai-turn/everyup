@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { Activity, ChartLine, Cpu, Globe, ScrollText, SlidersHorizontal } from 'lucide-react';
-import { FormStep, Field } from './FormLayout';
-import { Button, Input, Select, Textarea } from '../../../components/common';
+import { Advanced, FormStep, Field } from './FormLayout';
+import { Button, Input, Select, Textarea, Toggle } from '../../../components/common';
+import { repeatSummary } from '../../incidents/ackText';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { SEVERITY_LABELS, severityTone } from '../utils/severityLabel';
@@ -12,7 +13,7 @@ import { api, type NotificationChannel } from '../../../services/api';
 import { containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
 import {
     ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, buildDefaultMessage, deliveredChannels, directSignalFor,
-    isServiceCategory, messageVariables, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
+    isServiceCategory, messageVariables, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
 } from '../alertRuleModel';
 
 interface StepProps {
@@ -425,7 +426,58 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
                     className="resize-none"
                 />
             </Field>
+
+            <RepeatSection form={form} values={values} />
         </FormStep>
+    );
+}
+
+/**
+ * 업타임 규칙의 반복 알림(목업 "장애 확인·반복 알림"). 기본은 끔이라 접어 두고, 요약 줄이 지금 설정을 말한다.
+ * 자원·API 요청 규칙은 쿨다운마다 다시 알리므로 칸이 없고, 확인하면 그 재발송이 멈춘다는 한 줄만 둔다.
+ */
+function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
+    const { errors } = form.formState;
+    if (values.ruleCategory === 'resource' || values.ruleCategory === 'request') {
+        return <p className="type-caption text-text-muted">장애를 확인하면 복구될 때까지 쿨다운마다 다시 보내지 않습니다.</p>;
+    }
+    if (values.ruleCategory !== 'endpoint') return null;
+    const hasError = Boolean(values.repeatOn && (errors.repeatEvery || errors.repeatMax));
+    // 끄면 숨은 칸의 잘못된 값이 저장을 막지 않게 기본값으로 되돌린다.
+    const setRepeatOn = (on: boolean) => {
+        form.setValue('repeatOn', on, { shouldDirty: true });
+        if (on) return;
+        if (!(values.repeatEvery >= 1)) form.setValue('repeatEvery', 10);
+        if (!(values.repeatMax >= 0 && values.repeatMax <= 100)) form.setValue('repeatMax', 6);
+        form.clearErrors(['repeatEvery', 'repeatMax']);
+    };
+    return (
+        <Advanced title="반복 알림" summary={repeatSummary(repeatIntervalSec(values), values.repeatMax)} hasError={hasError}>
+            <label className="flex items-center gap-3 type-control text-text">
+                <Toggle checked={values.repeatOn} onChange={setRepeatOn} ariaLabel="확인될 때까지 다시 보내기" />
+                확인될 때까지 다시 보내기
+            </label>
+            {values.repeatOn && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                    <Field htmlFor="rule-repeat-every" label="주기" error={errors.repeatEvery?.message}>
+                        <div className="flex gap-2">
+                            <Input id="rule-repeat-every" type="number" min={1} className="w-24" invalid={!!errors.repeatEvery}
+                                {...form.register('repeatEvery', { valueAsNumber: true })} />
+                            <Select aria-label="주기 단위" value={values.repeatUnit} className="w-24"
+                                onChange={e => form.setValue('repeatUnit', e.target.value as RuleFormValues['repeatUnit'], { shouldDirty: true })}>
+                                <option value="min">분</option>
+                                <option value="hour">시간</option>
+                            </Select>
+                        </div>
+                    </Field>
+                    <Field htmlFor="rule-repeat-max" label="최대 횟수" hint="0이면 복구될 때까지" error={errors.repeatMax?.message}>
+                        <Input id="rule-repeat-max" type="number" min={0} max={100} invalid={!!errors.repeatMax}
+                            {...form.register('repeatMax', { valueAsNumber: true })} />
+                    </Field>
+                </div>
+            )}
+            <p className="type-caption text-text-muted">확인하거나 복구되면 멈춥니다. 같은 채널에 보내고, 알림을 끄는 점검 시간이 시작되어도 멈춥니다.</p>
+        </Advanced>
     );
 }
 

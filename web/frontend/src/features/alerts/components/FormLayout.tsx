@@ -92,3 +92,19 @@ export function FormActions({ formId, isEdit, isSubmitting, disabled, onCancel }
         </div>
     );
 }
+
+/**
+ * 자주 바꾸지 않는 설정을 접어 둔다(DESIGN.md "자주 바꾸지 않는 설정은 접는다"). 요약에 지금 값을 보이고, 안에 오류가 있으면 펼친다.
+ * 알림 채널 폼(비밀 헤더·연결 보안)과 알림 규칙 폼(반복 알림)이 쓴다.
+ */
+export function Advanced({ title, summary, hasError, children }: { title: string; summary: string; hasError: boolean; children: ReactNode }) {
+    return (
+        <details open={hasError || undefined}>
+            <summary className="cursor-pointer type-label text-text">
+                {title}
+                {summary && <span className="ml-2 type-caption text-text-muted">{summary}</span>}
+            </summary>
+            <div className="mt-4 space-y-heading">{children}</div>
+        </details>
+    );
+}

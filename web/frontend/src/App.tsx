@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { createBrowserRouter, createRoutesFromElements, Route, Navigate, Outlet, RouterProvider, useRouteError } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, Route, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router-dom';
 import { MainLayout } from './components/layout';
 import { NetworkStatusBanner } from './components/feedback/NetworkStatusBanner';
 import { useAuth } from './contexts/AuthContext';
@@ -34,6 +34,7 @@ const LegacyServerMonitorRedirect = lazy(() => import('./pages/servers/LegacyTar
 const LegacyEnvironmentRedirect = lazy(() => import('./pages/servers/LegacyTargetRedirect').then(m => ({ default: m.LegacyEnvironmentRedirect })));
 const LegacyContainerRedirect = lazy(() => import('./pages/servers/LegacyTargetRedirect').then(m => ({ default: m.LegacyContainerRedirect })));
 const LegacyEnvironmentsRedirect = lazy(() => import('./pages/servers/LegacyTargetRedirect').then(m => ({ default: m.LegacyEnvironmentsRedirect })));
+const IncidentAckPage = lazy(() => import('./pages/incidents/IncidentAckPage').then(m => ({ default: m.IncidentAckPage })));
 const LegacyGroupRedirect = lazy(() => import('./pages/servers/LegacyTargetRedirect').then(m => ({ default: m.LegacyGroupRedirect })));
 
 function PageLoader() {
@@ -52,13 +53,16 @@ function PageLoader() {
 
 function ProtectedRoute() {
   const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
   // 임시 비밀번호로 들어왔으면 바꾸기 전까지 이 화면뿐이다(서버도 다른 요청을 막는다).
   if (user?.must_change_password) return <ForcedPasswordPage />;
   // 데모 모드에서는 인증 없이 통과
   if (env.isDemoMode) return <Outlet />;
   return isAuthenticated
     ? <Outlet />
-    : <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    // 쿼리까지 기억한다: 알림의 확인하기 링크(`/incidents/12?ack=1`)는 로그인 뒤 같은 주소로 돌아와 확인된다.
+    // 라우터의 location이라 basename이 빠진 경로다(예전의 window.location은 basename을 두 번 붙일 수 있었다).
+    : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
 }
 
 /** 앱의 바깥 틀: 네트워크 배너와 지연 로딩 경계. 경로가 바뀌면 Outlet만 바뀐다. */
@@ -123,6 +127,8 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/agents/:agentId" element={<LegacyEnvironmentRedirect />} />
         <Route path="/agents/:agentId/:tab" element={<LegacyEnvironmentRedirect />} />
         <Route path="/services/:agentId/:key" element={<LegacyContainerRedirect />} />
+        {/* 알림 메시지의 확인하기 링크. 로그인이 필요하다. */}
+        <Route path="/incidents/:id" element={<IncidentAckPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/alerts/channels/new" element={<ChannelFormPage />} />
         <Route path="/alerts/channels/:id/edit" element={<ChannelFormPage />} />
