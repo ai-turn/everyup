@@ -43,7 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!signedIn || env.useMock) return
     let alive = true
     usersApi.getMe().then((me) => {
-      if (!alive) return
+      // 사용자 모양이 아닌 응답(가로챈 e2e 응답 등)으로 지금 사용자를 덮어쓰지 않는다.
+      if (!alive || typeof me?.user_id !== 'number') return
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(me))
       setUser(me)
     }).catch(() => {})
