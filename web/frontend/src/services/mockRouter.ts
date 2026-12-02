@@ -1319,10 +1319,11 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
 }
 
 // 알림의 확인하기 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
-function incidentAckMock(id: string, ack: boolean, method: string, scenario: MockScenario): IncidentView {
+function incidentAckMock(id: string, ack: boolean, method: string, scenario: MockScenario, body?: BodyInit | null): IncidentView {
   const monitor = scenarioMonitors(scenario).find(({ id: monitorId }) => monitorId === outageMonitorId);
   if (id !== String(outageIncidentId) || !monitor || monitor.status !== 'unhealthy') throw new ApiError('incident not found', 'NOT_FOUND', 404);
-  if (ack && method === 'POST') outageAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source: 'screen' };
+  const source = typeof body === 'string' && (JSON.parse(body) as { source?: string }).source === 'link' ? 'link' : 'screen';
+  if (ack && method === 'POST') outageAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source };
   if (ack && method === 'DELETE') outageAck = undefined;
   const incident = outageIncident(monitor);
   return { id, kind: 'outage', targetName: monitor.name, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, ack: outageAck };
@@ -1409,7 +1410,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;
   const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
-  if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario) as T;
+  if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
   if (method === 'POST' && instrumentationCreate) {
     const input = JSON.parse(typeof body === 'string' ? body : '{}') as { project: string; keys: string[]; captureBodies: boolean };

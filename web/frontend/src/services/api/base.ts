@@ -1,4 +1,5 @@
 import { env } from '../../config/env';
+import { loginRedirect } from '../../utils/loginReturn';
 import { ApiError } from '../../utils/errors';
 
 /** 이보다 오래 응답이 없으면 요청을 끊고 ApiError('TIMEOUT')로 끝낸다. */
@@ -50,9 +51,8 @@ export async function request<T>(endpoint: string, options?: RequestInit, { redi
 
   if (response.status === 401 && redirectOnUnauthorized) {
     localStorage.removeItem('everyup_user');
-    // 돌아올 주소를 남긴다(세션이 끝난 채 알림의 확인하기 링크를 열어도 로그인 뒤 그 장애로 돌아온다). basename은 뺀다.
-    const here = window.location.pathname.slice(import.meta.env.BASE_URL.length - 1) + window.location.search;
-    window.location.href = here === '/' || here.startsWith('/login') ? '/login' : `/login?from=${encodeURIComponent(here)}`;
+    // 돌아올 주소를 남긴다(세션이 끝난 채 알림의 확인하기 링크를 열어도 로그인 뒤 그 장애로 돌아온다).
+    window.location.href = loginRedirect(window.location.pathname, window.location.search, import.meta.env.BASE_URL);
     throw new ApiError('Unauthorized', 'UNAUTHORIZED', 401);
   }
 

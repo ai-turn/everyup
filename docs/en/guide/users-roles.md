@@ -9,7 +9,7 @@ and hands it over.
 | Role | Can | Cannot |
 | --- | --- | --- |
 | **관리자** (Admin) | Every screen and setting, user management | - |
-| **읽기 전용** (Read-only) | View every screen, acknowledge incidents, read captured request/response bodies (each view is recorded), change their own password | Add, edit or delete anything, change settings, manage users, reveal Docker Collector API keys |
+| **읽기 전용** (Read-only) | View every screen, [acknowledge incidents](./notifications#acknowledge), read captured request/response bodies (each view is recorded), change their own password | Add, edit or delete anything, change settings, manage users, reveal Docker Collector API keys |
 
 The server enforces roles, not the UI. If a read-only account calls the API directly, every changing
 request is refused with `403 READ_ONLY`. Changing a role or disabling an account applies **from that

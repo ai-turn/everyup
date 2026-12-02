@@ -170,13 +170,15 @@ While `version` is `1`, field names and meanings do not change. Fields may be ad
 | Field | Meaning |
 | --- | --- |
 | `event` | `alert`, or `test` for the channel form's test send |
-| `status` | `firing` or `resolved` (recovery) |
+| `status` | `firing`, `resolved` (recovery), or `acknowledged` (the [acknowledgement notice](#acknowledge)) |
 | `alertType` | `endpoint` (uptime), `resource` (infrastructure), `log`, `api_request`, `otel_metric`, `system`, `test` |
 | `severity` | `critical`, `warning`, `info` (recoveries are `info`) |
 | `target` | What the alert is about. `type` is `service`, `host`, or `system` |
 | `metric`, `value`, `threshold` | Metric name, current value, and threshold for metric rules |
 | `logLevel`, `metadata` | Level and extra details for log and API request alerts |
 | `url` | The EveryUp page for the target. Present only when [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set |
+| `ackUrl` | The page that [acknowledges](#acknowledge) this outage (login required). Present only when there is something to acknowledge and `EVERYUP_PUBLIC_URL` is set |
+| `note` | Which send this is in a [repeat](#repeat) series: `최초` (first), `반복 2/6` (repeat 2 of 6), `확인 알림` (acknowledgement notice) |
 
 ## Email (SMTP)
 
@@ -250,3 +252,63 @@ Error-rate rules need at least 20 requests in that window; p95 and p99 rules nee
 requests with measured response times. With fewer requests, these rules do not send an alert
 even if individual requests cross a threshold. This cadence applies only to API request rules;
 uptime, log, and infrastructure rules use different evaluation paths.
+
+## Acknowledging an outage {#acknowledge}
+
+**확인** (Acknowledge) tells the team that someone has taken an open outage. Click **확인** on the status line of an
+uptime monitor's header or in the **확인** column of its **장애 이력** (Outage history): the spot changes to
+`김민준이 12:41에 확인` ("Kim Minjun acknowledged at 12:41") and the outage's [repeat alerts](#repeat) stop.
+The history keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
+without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **주의 필요** (Needs attention)
+list shows `확인 안 됨` (not acknowledged) or `<name> 확인` in faint text only; the button lives on the detail page
+so nobody acknowledges by accident from a list.
+
+- **Read-only accounts can acknowledge.** It is one of the few writes a viewer may make ([Users and roles](./users-roles)).
+  An acknowledgement made with an API token is recorded as `토큰 <name>` (token &lt;name&gt;).
+- **Withdrawing** an acknowledgement (**해제**) is limited to the person who made it and admins. Repeats resume.
+- An outage that has recovered cannot be acknowledged.
+
+### The 확인하기 link in alert messages
+
+When [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set, alerts about something that can be acknowledged carry a
+**확인하기** (Acknowledge) link: in Slack, Telegram, Discord, email, as an ntfy button, and as `ackUrl` in webhooks. The link is
+`<public address>/incidents/<id>?ack=1` and **requires a login**. Signed in, one click acknowledges and opens the monitor;
+signed out or with an expired session, you sign in and land back on the same link, which then acknowledges. The link
+holds only the outage number, no token or signature, so a forwarded message lets nobody acknowledge without an EveryUp account.
+
+Infrastructure and API request rule alerts carry the link too. Those rules re-alert every cooldown while the breach lasts;
+once acknowledged they **stay quiet until it recovers**. Log and metric rules have nothing to acknowledge and get no link.
+
+### Acknowledgement notice
+
+When someone acknowledges, the channels that got the alert receive `박지호가 확인했습니다` ("Park Jiho acknowledged")
+once. Turn it off with **확인 알림** under **환경 설정 › 장애 판정과 확인** (Settings, global, on by default).
+Repeats stop either way.
+
+## Repeat alerts {#repeat}
+
+An uptime rule alerts once when an outage starts and stays quiet until it recovers. To keep alerting until someone
+acknowledges, open the folded **반복 알림** (Repeat alerts) section in step 3 **알림** of the rule and turn on
+**확인될 때까지 다시 보내기** (Resend until acknowledged). It is off by default.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| **주기** (Interval) | 10 minutes | Resend once this long has passed since the last send (1 minute to 24 hours) |
+| **최대 횟수** (Max count) | 6 | How many repeats at most. `0` repeats until recovery |
+
+The folded line reads `확인할 때까지 10분마다, 최대 6회` ("every 10 minutes until acknowledged, at most 6") or `끔` (off).
+A repeat is the first message with `반복 2/6, 확인 안 됨` ("repeat 2/6, not acknowledged") in front, sent to the same channels.
+The monitor's status line shows `반복 알림: 10분마다, 2/6회 보냄` ("repeat alerts: every 10 minutes, 2/6 sent").
+
+Repeats stop when any of these happens:
+
+- someone acknowledges the outage
+- the outage recovers
+- the max count is reached
+- the rule, or its repeat setting, is turned off
+- a [maintenance window](./maintenance-windows) that silences alerts starts
+
+**알림 › 발송 이력** (Delivery history) shows `최초`, `반복 2/6`, `확인 알림`, or `확인으로 중지 (반복 1/6 뒤)`
+(stopped by acknowledgement after repeat 1/6) under each message. Only uptime rules repeat: infrastructure and API
+request rules already re-alert every cooldown, and log and metric rules send the same content at most once per window.
+Restarting EveryUp starts the repeat count over (the next failing check alerts afresh).

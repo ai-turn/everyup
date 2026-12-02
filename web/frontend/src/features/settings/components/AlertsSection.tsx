@@ -18,7 +18,7 @@ export function AlertsSection({ value, loading, onChange, ackNotify, onAckNotify
   const options = OPTIONS.includes(value) ? OPTIONS : [...OPTIONS, value].sort((a, b) => a - b);
 
   return (
-    <SectionCard title="장애 기준">
+    <SectionCard title="장애 판정과 확인">
       {loading ? (
         <div className="h-10 bg-surface-hover rounded-lg animate-pulse" />
       ) : (
