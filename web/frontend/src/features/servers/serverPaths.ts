@@ -32,7 +32,6 @@ export const SERVER_CAPABILITIES: readonly { key: ServerCapability; label: strin
 /** 개요의 연결 버튼이 기능 탭으로 옮기면서 넘기는 router state의 키. 탭이 연결(업타임은 추가) 대화 상자를 한 번 연다(`useConnectRequested`). */
 export const CONNECT_STATE = 'connect';
 
-
 // 삭제 뒤 목록으로 돌아갈 때 사용자가 마지막으로 보던 검색어와 필터를 되살린다. 새로고침하면 사라진다.
 let serversSearch = '';
 export function rememberServersSearch(search: string) { serversSearch = search; }
@@ -62,6 +61,11 @@ export function legacyAppPath(serverId: string, appId: string, kind: 'logs' | 'a
   const next = new URLSearchParams({ tab });
   params.forEach((value, key) => { if (key !== 'tab') next.append(key, value); });
   return `${appPath(serverId, appId)}?${next}`;
+}
+
+/** 옛 Docker 환경 주소(`/agents/:id/:tab`)의 서버 주소. 서버 탭과 같은 키(인프라, 로그, API 요청)는 그 탭, 그 밖은 개요다(ADR 0012). */
+export function legacyAgentPath(agentId: string, tab?: string): string {
+  return serverPath(agentId, tab === 'infrastructure' || tab === 'logs' || tab === 'api' ? tab : undefined);
 }
 
 /** 업타임 모니터 하나의 페이지(대상 상세, 2026-11-21). 옛 주소 `/servers/:s/uptime/:id`는 여기로 넘어간다. */

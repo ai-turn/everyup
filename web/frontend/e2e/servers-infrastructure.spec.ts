@@ -102,12 +102,6 @@ test('the infrastructure tab has no horizontal scroll at 320px', async ({ page }
   expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
 });
 
-test('the status line gives the usage and its threshold as the reason', async ({ page }) => {
-  await page.goto(`./servers/${EDGE}/infrastructure`);
-  await expect(panel(page).getByText('확인 필요', { exact: true })).toBeVisible();
-  await expect(panel(page).getByText('메모리 72.8%, 기준 70%', { exact: true })).toBeVisible();
-});
-
 // 수집이 끊겼거나 아직 수신 전인 리소스는 데모 데이터에 없으므로 API를 가로챈다.
 test.describe('collection states outside the demo data', () => {
   test.use({ baseURL: API_URL });
@@ -125,10 +119,9 @@ test.describe('collection states outside the demo data', () => {
     });
   }
 
+  // 수집 지연·연결 중지와 사용률 기준 문구는 serverStatus.test.ts의 infrastructurePanelStatus가 본다. 여기서는 상태 줄에 연결되는지만 본다.
   for (const [name, changes, label, reason] of [
-    ['stopped collecting', { lastSeenAt: new Date(Date.now() - 3_600_000).toISOString() }, '확인 필요', '수집 지연'],
     ['not received yet', {}, '확인 필요', '수신 대기'],
-    ['deactivated', { isActive: false }, '대기', '연결 중지됨'],
   ] as const) {
     test(`a resource that has ${name} says why without repeating the state`, async ({ page }) => {
       await serve(page, resource(changes));

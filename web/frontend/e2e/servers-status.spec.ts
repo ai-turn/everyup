@@ -40,37 +40,6 @@ async function mockServers(page: Page) {
   });
 }
 
-const statusCell = (page: Page, name: string) => page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr')
-  .filter({ has: page.getByRole('link', { name, exact: true }) }).getByRole('cell').nth(1);
-
-test('a healthy target outweighs a paused one, and idle servers say why', async ({ page }) => {
-  await mockServers(page);
-  await page.goto('./servers');
-  await expect(statusCell(page, 'mixed-01')).toHaveText('정상');
-  await expect(statusCell(page, 'paused-01')).toHaveText(/^대기Nightly job 일시정지$/);
-  await expect(statusCell(page, 'empty-01')).toHaveText(/^대기연결한 대상 없음$/);
-  await expect(statusCell(page, 'apps-01')).toHaveText(/^확인 필요billing-api 데이터 대기 중$/);
-
-  await page.getByRole('link', { name: 'paused-01', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Nightly job 일시정지' })).toHaveAttribute('href', /\/servers\/paused\/monitors\/m-only-paused$/);
-  await page.goBack();
-  await page.getByRole('link', { name: 'empty-01', exact: true }).click();
-  const header = page.locator('header', { has: page.getByRole('heading', { level: 1 }) });
-  await expect(header).toContainText('연결한 대상 없음');
-  await expect(header.getByRole('link', { name: '연결한 대상 없음' })).toHaveCount(0);
-});
-
-test('app-based capabilities say whether data arrives, not that they are healthy', async ({ page }) => {
-  await mockServers(page);
-  // 머리말의 한 줄 메타가 수집 중인 기능을 말한다(G안). 로그는 수신 여부만 판정하므로 "정상"이라고 쓰지 않는다.
-  await page.goto('./servers/logs-ok');
-  await expect(page.locator('header', { has: page.getByRole('heading', { level: 1 }) })).toContainText('로그 수집');
-  await expect(page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^로그/ })).not.toContainText('정상');
-
-  await page.goto('./servers/apps');
-  await expect(page.getByRole('tablist', { name: '서버 기능' }).getByRole('img', { name: '데이터 대기 중' })).toBeVisible();
-});
-
 test('the overview gives every outage its own banner', async ({ page }) => {
   await mockServers(page);
   await page.goto('./servers/two-down');
@@ -129,22 +98,4 @@ test('an app with a metric over its threshold makes its server need attention an
   await expect(tabs.getByRole('tab', { name: /^로그/ }).getByRole('img')).toHaveCount(0);
   await expect(page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).getByRole('link', { name: 'billing-api 임계값 초과 응답 시간' }))
     .toHaveAttribute('href', /\/servers\/metrics\/apps\/m-app\?tab=metrics$/);
-});
-
-test('the server list search also finds metric names and shows the matching metric', async ({ page }) => {
-  const fresh = new Date().toISOString();
-  await page.route('**/api/v1/**', async (route) => {
-    const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
-    const data = path === '/servers' ? [server('metrics', 'metrics-01'), server('quiet', 'quiet-01')]
-      : path === '/observed-services' ? [app('q-app', 'search-api', 'quiet', { signals: ['metrics'] })]
-        : path === '/observed-services/metric-catalog' ? [
-          { serviceId: 'q-app', metricName: 'jvm.memory.used', metricType: 'gauge', unit: 'By', lastAt: fresh, lastReceivedAt: fresh },
-        ] : [];
-    await route.fulfill({ json: { success: true, data } });
-  });
-  await page.goto('./servers?q=jvm.memory');
-  const rows = page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr');
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText('quiet-01');
-  await expect(rows.first()).toContainText('search-api');
 });

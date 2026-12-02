@@ -84,16 +84,6 @@ test('merging brings the chosen servers into this one and removes them', async (
   await expect(serverLink(page, 'Mail relay')).toHaveCount(0);
 });
 
-test('a server with infrastructure cannot take another one', async ({ page }) => {
-  await page.goto('./servers/server_mock_edge_host_01');
-  const merge = await openMerge(page);
-  const db = merge.getByRole('checkbox', { name: /^db-primary-01/ });
-  await expect(db).toBeDisabled();
-  await expect(db).toHaveAccessibleName(/인프라 리소스가 이미 있습니다/);
-  await expect(merge.getByRole('checkbox', { name: /^batch-host-01/ })).toBeDisabled();
-  await expect(merge.getByRole('checkbox', { name: /^staging-empty/ })).toBeEnabled();
-});
-
 test('only one server with infrastructure can be chosen', async ({ page }) => {
   await page.goto('./servers/server_mock_staging_empty');
   const merge = await openMerge(page);

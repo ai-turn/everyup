@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
-import type { ConnectedAgent, Server } from '../../services/api';
-import { buildServerRows, hasTargets } from './serverStatus';
+import { describe, expect, it, test } from 'vitest';
+import type { ConnectedAgent, InfrastructureResource, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
+import { appCapabilityState, buildServerRows, capabilityLabel, hasTargets, infrastructurePanelStatus, matchServerTargets, mergeRules, type ServerRow } from './serverStatus';
 
 // 서버·Docker 통합 1단계(ADR 0012): Docker 환경은 같은 ID의 서버다. 화면은 2단계에서 바뀌고, 여기서는 데이터를 묶는 규칙만 본다.
 const at = '2026-11-22T00:00:00Z';
@@ -25,5 +25,131 @@ test('without the Docker list the rows are the direct servers as before', () => 
   expect(rows).toHaveLength(1);
   expect(rows[0].targets.docker).toBeUndefined();
   expect(hasTargets(rows[0].targets)).toBe(false);
+});
+
+// 아래는 e2e(servers-status·servers-infrastructure·servers-manage)에서 옮긴 판정과 문구다. 화면 배선(원인 링크, 탭의 점)은
+// servers-status의 "metric over its threshold" e2e가 대표로 본다.
+const app = (id: string, name: string, serverId: string, changes: Partial<ObservedService> = {}): ObservedService =>
+  ({ id, name, serverId, signals: ['logs'], isActive: true, lastSeenAt: new Date().toISOString(), createdAt: at, updatedAt: at, ...changes });
+const probe = (id: string, serverId: string, changes: Partial<UptimeMonitor> = {}) =>
+  ({ id, name: id, serverId, type: 'http', url: 'https://x.test', interval: 30, isActive: true, status: 'healthy', ...changes }) as UptimeMonitor;
+const host = (changes: Partial<InfrastructureResource> = {}) =>
+  ({ id: 'r1', name: 'web-01', serverId: 'srv-1', isActive: true, adapter: 'otel-collector', lastSeenAt: new Date().toISOString(), createdAt: at, updatedAt: at, ...changes }) as InfrastructureResource;
+const rowOf = (rows: ServerRow[], id: string) => rows.find((row) => row.server.id === id)!;
+
+describe('server state and cause', () => {
+  const servers = [server('mixed', 'mixed-01'), server('paused', 'paused-01'), server('empty', 'empty-01'), server('apps', 'apps-01'), server('down', 'down-01')];
+  const rows = buildServerRows({
+    servers, infrastructure: [],
+    monitors: [
+      probe('Storefront', 'mixed'), probe('Old cron', 'mixed', { isActive: false, status: 'unhealthy' }),
+      probe('Nightly job', 'paused', { isActive: false }),
+      probe('Search API', 'down', { status: 'unhealthy', activeIncident: { source: 'uptime', targetName: 'Search API', targetPath: '', startedAt: at, durationSec: 300, active: true } }),
+    ],
+    apps: [app('a-ok', 'orders-api', 'apps'), app('a-wait', 'billing-api', 'apps', { lastSeenAt: undefined })],
+  });
+
+  it('lets a healthy target outweigh a paused one', () => {
+    expect(rowOf(rows, 'mixed')).toMatchObject({ state: 'healthy', cause: undefined });
+  });
+
+  it('says why an idle server is idle, linking the target only when there is one', () => {
+    expect(rowOf(rows, 'paused')).toMatchObject({ state: 'idle', cause: { text: 'Nightly job 일시정지', to: '/servers/paused/monitors/Nightly%20job' } });
+    expect(rowOf(rows, 'empty')).toMatchObject({ state: 'idle', cause: { text: '연결한 대상 없음', to: undefined } });
+  });
+
+  it('needs attention for an app still waiting for data, and names an outage with its duration', () => {
+    expect(rowOf(rows, 'apps')).toMatchObject({ state: 'warn', cause: { text: 'billing-api 데이터 대기 중' } });
+    expect(rowOf(rows, 'down')).toMatchObject({ state: 'error', cause: { text: 'Search API 응답 없음, 5분째' } });
+  });
+
+  it('sorts outages first, then attention, idle and healthy', () => {
+    expect(rows.map((row) => row.server.id)).toEqual(['down', 'apps', 'empty', 'paused', 'mixed']);
+  });
+
+  it('does not call a server healthy when the list that holds its outage could not be reloaded', () => {
+    const input = { servers: [direct], apps: [], infrastructure: [host()], monitors: [probe('Checkout', 'srv-1', { status: 'unhealthy' })] };
+    expect(buildServerRows(input)[0].state).toBe('error');
+    expect(buildServerRows({ ...input, stale: { monitors: true } })[0]).toMatchObject({ state: 'idle', cause: { text: '업타임 확인 불가' } });
+  });
+});
+
+describe('metric thresholds', () => {
+  const fresh = new Date().toISOString();
+  const rows = buildServerRows({
+    servers: [server('metrics', 'metrics-01'), server('quiet', 'quiet-01')], monitors: [], infrastructure: [],
+    apps: [app('m-app', 'billing-api', 'metrics', { signals: ['logs', 'metrics'] }), app('q-app', 'search-api', 'quiet', { signals: ['metrics'] })],
+    metricCatalog: [
+      { serviceId: 'm-app', metricName: 'http.server.request.duration', metricType: 'histogram', unit: 's', lastAt: fresh, lastReceivedAt: fresh, breached: true },
+      { serviceId: 'q-app', metricName: 'jvm.memory.used', metricType: 'gauge', unit: 'By', lastAt: fresh, lastReceivedAt: fresh },
+    ] as ObservedServiceMetricName[],
+  });
+  const metrics = rowOf(rows, 'metrics');
+
+  it('makes the server of an app with a breached metric need attention, ahead of healthy servers', () => {
+    expect(rows.map((row) => row.server.id)).toEqual(['metrics', 'quiet']);
+    expect(metrics).toMatchObject({ state: 'warn', cause: { text: 'billing-api 임계값 초과 응답 시간', to: '/servers/metrics/apps/m-app?tab=metrics' } });
+  });
+
+  it('marks only the metrics capability, since logs only say whether data arrives', () => {
+    expect(metrics.capabilities).toMatchObject({ metrics: 'warn', logs: 'healthy' });
+    expect(capabilityLabel(metrics, 'metrics', 'warn')).toBe('임계값 초과');
+    expect(capabilityLabel(metrics, 'logs', 'healthy')).toBe('수집 중');
+    const billing = metrics.targets.apps[0];
+    expect(appCapabilityState(metrics, 'metrics', billing)).toEqual({ state: 'warn', label: '임계값 초과' });
+    expect(appCapabilityState(metrics, 'logs', billing)).toEqual({ state: 'healthy', label: '수집 중' });
+    expect(appCapabilityState(rowOf(rows, 'quiet'), 'metrics', app('w', 'w', 'quiet', { lastSeenAt: undefined }))).toEqual({ state: 'warn', label: '데이터 대기 중' });
+  });
+
+  it('ignores a breached metric of an app whose metrics are not connected', () => {
+    const fresh = new Date().toISOString();
+    const [row] = buildServerRows({
+      servers: [server('logs', 'logs-01')], monitors: [], infrastructure: [], apps: [app('l-app', 'catalog-api', 'logs')],
+      metricCatalog: [{ serviceId: 'l-app', metricName: 'x', metricType: 'gauge', unit: '', lastAt: fresh, lastReceivedAt: fresh, breached: true }] as ObservedServiceMetricName[],
+    });
+    expect(row).toMatchObject({ state: 'healthy', breachedApps: [] });
+  });
+
+  it('finds a server by the metric names of its apps and shows the matching metric', () => {
+    const catalog = [{ serviceId: 'q-app', metricName: 'jvm.memory.used' }] as ObservedServiceMetricName[];
+    const [match] = matchServerTargets(rowOf(rows, 'quiet'), 'jvm.memory', catalog)!;
+    expect(match).toMatch(/^search-api /);
+    expect(matchServerTargets(rowOf(rows, 'metrics'), 'jvm.memory', catalog)).toBeNull();
+    expect(matchServerTargets(rowOf(rows, 'quiet'), 'quiet', catalog)).toEqual([]);
+  });
+});
+
+describe('infrastructurePanelStatus', () => {
+  it('gives the usage and its threshold as the reason', () => {
+    expect(infrastructurePanelStatus(host({ cpuUsage: 10, memoryUsage: 72.8, diskUsage: 30 }), false)).toEqual({ tone: 'warn', label: '확인 필요', detail: '메모리 72.8%, 기준 70%', stale: false });
+  });
+
+  it('says why collection stopped without repeating the state', () => {
+    expect(infrastructurePanelStatus(host({ lastSeenAt: new Date(Date.now() - 3_600_000).toISOString() }), false)).toMatchObject({ label: '확인 필요', detail: '수집 지연' });
+    expect(infrastructurePanelStatus(host({ lastSeenAt: undefined }), false)).toMatchObject({ label: '확인 필요', detail: '수신 대기' });
+    expect(infrastructurePanelStatus(host({ isActive: false }), false)).toMatchObject({ label: '대기', detail: '연결 중지됨' });
+    expect(infrastructurePanelStatus(host(), true)).toMatchObject({ label: '확인 불가', stale: true });
+  });
+});
+
+describe('mergeRules', () => {
+  it('blocks another server with infrastructure once one is in the merge, but not one already checked', () => {
+    const rows = buildServerRows({
+      servers: [server('a', 'a'), server('b', 'b'), server('c', 'c')], monitors: [], apps: [],
+      infrastructure: [host({ id: 'ra', serverId: 'a' }), host({ id: 'rb', serverId: 'b' })],
+    });
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => rowOf(rows, id));
+    const { blockedBy } = mergeRules(a, [], new Set(), false);
+    expect(blockedBy(b)).toBe('인프라 리소스가 이미 있습니다');
+    expect(blockedBy(c)).toBeNull();
+    expect(mergeRules(a, [b], new Set(['b']), false).blockedBy(b)).toBeNull();
+    // 인프라 목록을 모르면 막지 않는다(서버가 최종 판정한다).
+    expect(mergeRules(a, [], new Set(), true).blockedBy(b)).toBeNull();
+  });
+
+  it('allows only one Docker Collector', () => {
+    const rows = buildServerRows({ servers: [direct, dockerServer, server('agent_2', 'other')], monitors: [], apps: [], infrastructure: [], agents: [environment, agent('agent_2', 'other')] });
+    expect(mergeRules(rowOf(rows, 'agent_1'), [], new Set(), false).blockedBy(rowOf(rows, 'agent_2'))).toBe('Docker Collector가 이미 있습니다');
+  });
 });
 
