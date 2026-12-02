@@ -160,7 +160,7 @@ const mockAlertRules: AlertRule[] = [
 // ruleDisplay를 import하지 않는다: e2e(cross-screen-design)가 Node에서 이 파일을 불러오는데 ruleDisplay는 import.meta.env를 읽는다.
 const historyMessages: Record<string, string> = {
   'direct-infra-cpu': 'CPU 80% 초과 · 5분 지속',
-  'api-p99': 'p99 응답 시간 800ms 초과 · 최근 5분',
+  'api-p99': '응답 시간 p99 800ms 초과 · 최근 5분',
   '1': 'CPU 85% 초과 · 5분 지속',
   '2': 'HTTP 상태 400 이상 · 3회 연속',
   '3': '메모리 90% 초과 · 3분 지속',

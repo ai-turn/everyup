@@ -82,6 +82,8 @@ describe('condition text', () => {
 
   it('rounds durations up to hours only when they divide evenly', () => {
     expect(compactTrigger(rule({ type: 'request', metric: 'error_rate', duration: 90 }))).toBe('오류율 80% 초과 · 최근 90분');
+    // 용어는 DESIGN.md §2.7: 오류(에러 아님), 응답 시간 뒤에 백분위.
+    expect(compactTrigger(rule({ type: 'request', metric: 'latency_p99', threshold: 800, duration: 5 }))).toBe('응답 시간 p99 800ms 초과 · 최근 5분');
     expect(evaluationSummary(rule({ type: 'request', metric: 'error_rate', duration: 60, cooldown: 90 })))
       .toBe('최근 1시간 구간을 1분마다 평가 · 90초 쿨다운');
     expect(evaluationSummary(rule({ duration: 5, cooldown: 3600 }))).toBe('5분 동안 지속 · 1시간 쿨다운');

@@ -217,7 +217,7 @@ function ServiceRequestTrends({
   const tiles: { id: Metric; label: string; value: string; unit: string }[] = [
     { id: 'count', label: '요청 수', value: totalCount.toLocaleString(), unit: '건' },
     { id: 'error', label: '오류율', value: (totalCount > 0 ? (totalErrors / totalCount) * 100 : 0).toFixed(1), unit: '%' },
-    ...(anyLatency ? [{ id: 'latency' as const, label: '마지막 측정 구간 p95', value: String(Math.round(latestP95)), unit: 'ms' }] : []),
+    ...(anyLatency ? [{ id: 'latency' as const, label: '응답 시간 p95', value: String(Math.round(latestP95)), unit: 'ms' }] : []),
   ];
   const view = {
     count: {
