@@ -753,6 +753,16 @@ const mockUptimeMonitors: UptimeMonitor[] = [
   ...additionalMonitors,
 ];
 
+// 실패 문구는 실제 체커(PR #242)와 같은 꼴이다. 원인+힌트는 errorMessage, 원문은 상세 툴팁용 errorDetail.
+// 장애 제목(incident message)에는 문구만 들어간다.
+const timeoutMessage = (monitor: Pick<UptimeMonitor, 'timeout'>) => `시간 초과: ${monitor.timeout}ms 안에 응답이 없습니다`;
+const timeoutFailure = (monitor: UptimeMonitor): Pick<UptimeMonitorMetric, 'errorMessage' | 'errorDetail'> => ({
+  errorMessage: timeoutMessage(monitor),
+  errorDetail: monitor.type === 'http'
+    ? `Get "${monitor.url}": context deadline exceeded (Client.Timeout exceeded while awaiting headers)`
+    : `dial tcp ${monitor.url}:${monitor.port}: i/o timeout`,
+});
+
 // One day at the configured cadence: jitter, a short slowdown, a spike,
 // an eight-minute outage, and a separate ten-minute collection gap.
 function demoMonitorMetrics(monitor: UptimeMonitor, seed = 0): UptimeMonitorMetric[] {
@@ -772,7 +782,7 @@ function demoMonitorMetrics(monitor: UptimeMonitor, seed = 0): UptimeMonitorMetr
       id: 10_000 + seed * 10_000 + index, serviceId: monitor.id,
       status: failed ? 'failure' : 'success', responseTime: failed ? monitor.timeout : Math.max(0, Math.round(base + jitter + slowdown + spike)),
       statusCode: monitor.type === 'http' && !failed ? 200 : undefined,
-      errorMessage: failed ? 'upstream timeout' : undefined,
+      ...(failed ? timeoutFailure(monitor) : {}),
       checkedAt: new Date(nowAgent - index * step).toISOString(),
     };
   }).filter((metric): metric is UptimeMonitorMetric => metric !== null);
@@ -800,13 +810,13 @@ function mockUptimeBuckets(range: string, metrics = mockUptimeMetrics): ServiceH
 const mockUptimeIncidents: TimelineIncident[] = [{
   source: 'uptime', targetName: 'Storefront', targetPath: '/servers/server_mock_edge_host_01/monitors/uptime_mock_store',
   startedAt: new Date(nowAgent - 128 * 60_000).toISOString(), endedAt: new Date(nowAgent - 120 * 60_000).toISOString(),
-  durationSec: 480, active: false, message: 'upstream timeout',
+  durationSec: 480, active: false, message: timeoutMessage(mockUptimeMonitors[0]),
 }];
 
 // 장애로 이어지지 않은 실패 — 연속 실패 기준에 못 미쳐 장애 이력에는 없던 신호다.
 const mockUptimeFailures: UptimeMonitorMetric[] = [
-  { id: 20_001, serviceId: 'uptime_mock_store', status: 'failure', responseTime: 5000, errorMessage: 'upstream timeout', checkedAt: new Date(nowAgent - 45 * 60_000).toISOString() },
-  { id: 20_002, serviceId: 'uptime_mock_store', status: 'failure', responseTime: 5000, errorMessage: 'context deadline exceeded', checkedAt: new Date(nowAgent - 37 * 86_400_000).toISOString() },
+  { id: 20_001, serviceId: 'uptime_mock_store', status: 'failure', responseTime: 5000, ...timeoutFailure(mockUptimeMonitors[0]), checkedAt: new Date(nowAgent - 45 * 60_000).toISOString() },
+  { id: 20_002, serviceId: 'uptime_mock_store', status: 'failure', responseTime: 3, errorMessage: '연결이 거부되었습니다. 포트가 열려 있고 서비스가 실행 중인지 확인하세요', errorDetail: 'Get "https://store.example.com/health": dial tcp 203.0.113.10:443: connect: connection refused', checkedAt: new Date(nowAgent - 37 * 86_400_000).toISOString() },
 ];
 
 // 기간 업타임은 날마다의 값을 평균한 것이다. 막대와 숫자가 어긋나지 않게 고정값을 두지 않는다.
@@ -852,9 +862,9 @@ const mockServers: Server[] = ([
 const outageMonitorId = 'uptime_mock_checkout';
 const outageStart = nowAgent - 6 * 60_000;
 const outageApplies = (monitorId: string, scenario: MockScenario) => monitorId === outageMonitorId && scenario !== 'normal';
-const outageIncident = (monitor: Pick<UptimeMonitor, 'name' | 'serverId' | 'id'>): TimelineIncident => ({
+const outageIncident = (monitor: Pick<UptimeMonitor, 'name' | 'serverId' | 'id' | 'timeout'>): TimelineIncident => ({
   source: 'uptime', targetName: monitor.name, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}`,
-  startedAt: new Date(outageStart).toISOString(), durationSec: Math.round((Date.now() - outageStart) / 1000), active: true, message: 'connection timed out',
+  startedAt: new Date(outageStart).toISOString(), durationSec: Math.round((Date.now() - outageStart) / 1000), active: true, message: timeoutMessage(monitor),
 });
 
 function summarizeChecks(serviceId: string, metrics: UptimeMonitorMetric[]): UptimeMonitorSummary {
@@ -1144,7 +1154,7 @@ const monitorData = new Map(mockUptimeMonitors.map((monitor, index) => {
   const today = summarizeChecks(monitor.id, metrics);
   const history = historyOf(!metrics.length ? [] : Array.from({ length: 90 }, (_, i) => ({ date: new Date(nowAgent - i * 86_400_000).toISOString().slice(0, 10), uptime: i === 0 ? today.uptime : 100, status: i === 0 && today.failedChecks ? 'partial' as const : 'up' as const })));
   const summary = monthSummary(today, history);
-  const incidents: TimelineIncident[] = today.failedChecks ? [{ source: 'uptime', targetName: monitor.name, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}`, startedAt: new Date(nowAgent - 128 * 60_000).toISOString(), endedAt: new Date(nowAgent - 120 * 60_000).toISOString(), durationSec: 480, active: false, message: 'upstream deadline exceeded' }] : [];
+  const incidents: TimelineIncident[] = today.failedChecks ? [{ source: 'uptime', targetName: monitor.name, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}`, startedAt: new Date(nowAgent - 128 * 60_000).toISOString(), endedAt: new Date(nowAgent - 120 * 60_000).toISOString(), durationSec: 480, active: false, message: timeoutMessage(monitor) }] : [];
   return [monitor.id, { metrics, summary, history, incidents, failures: [] as UptimeMonitorMetric[] }] as const;
 }));
 
@@ -1284,7 +1294,7 @@ function monitorChecks(monitorId: string, scenario: MockScenario): UptimeMonitor
   if (!outageApplies(monitorId, scenario)) return metrics;
   const monitor = mockUptimeMonitors.find(({ id }) => id === monitorId);
   return metrics.map(check => Date.parse(check.checkedAt) < outageStart ? check
-    : { ...check, status: 'failure' as const, responseTime: monitor?.timeout ?? check.responseTime, statusCode: undefined, errorMessage: 'connection timed out' });
+    : { ...check, status: 'failure' as const, responseTime: monitor?.timeout ?? check.responseTime, statusCode: undefined, ...(monitor ? timeoutFailure(monitor) : { errorMessage: '시간 초과' }) });
 }
 
 // 장애 중인 날(오늘)의 막대와 기간 업타임이 체크 요약과 같은 값을 보이게 한다.

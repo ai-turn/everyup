@@ -111,7 +111,7 @@ test.describe('live demo', () => {
 
     // An ongoing Docker outage and a resolved uptime episode, newest first.
     await expect(timeline.getByRole('link', { name: /payment-worker/ })).toBeVisible();
-    await expect(timeline.getByText('upstream timeout')).toBeVisible();
+    await expect(timeline.getByText('시간 초과: 5000ms 안에 응답이 없습니다').first()).toBeVisible();
 
     // The server builds targetPath; following it must land on the real target.
     await timeline.getByRole('link', { name: /payment-worker/ }).click();
