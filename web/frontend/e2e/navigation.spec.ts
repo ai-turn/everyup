@@ -8,6 +8,14 @@ const EDGE = 'server_mock_edge_host_01'; // edge-host-01, 로그 앱 checkout-ap
 const mainNav = (page: Page) => page.getByRole('navigation', { name: '주 메뉴' });
 const crumbs = (page: Page) => page.getByRole('navigation', { name: '현재 위치', exact: true });
 const OLD_MENUS = ['업타임', '로그', '인프라', 'API 요청', '메트릭'];
+// 환경 설정 아래의 하위 항목(사이드바·더보기). 상태 페이지가 하나면 목록을 건너뛰고 편집기로 간다.
+const SETTINGS_PAGES: [string, RegExp][] = [
+  ['상태 페이지', /\/settings\/status-pages\/1$/],
+  ['점검 시간', /\/settings\/maintenance$/],
+  ['사용자', /\/settings\/users$/],
+  ['API 토큰', /\/settings\/api-tokens$/],
+  ['감사 로그', /\/settings\/audit$/],
+];
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -16,13 +24,29 @@ test.describe('desktop', () => {
     await page.goto('./');
     const links = mainNav(page).getByRole('link');
     // 개요 링크의 이름에는 장애 배지가 붙을 수 있다. Docker 환경은 서버다(ADR 0012).
-    await expect(links).toHaveText([/^개요/, '서버', '알림', '환경 설정']);
+    await expect(links).toHaveText([/^개요/, '서버', '알림', '환경 설정', ...SETTINGS_PAGES.map(([label]) => label)]);
     for (const menu of OLD_MENUS) await expect(mainNav(page).getByRole('link', { name: menu, exact: true })).toHaveCount(0);
     // G안은 그룹 헤더 없이 항목만 늘어놓는다.
     await expect(mainNav(page).getByText('모니터링 대상', { exact: true })).toHaveCount(0);
     await expect(mainNav(page).getByText('관리', { exact: true })).toHaveCount(0);
     await expect(mainNav(page).getByText('메뉴', { exact: true })).toHaveCount(0);
     await expect(mainNav(page).getByText('모아 보기', { exact: true })).toHaveCount(0);
+  });
+
+  test('each settings page opens from the sidebar, which marks only that sub-item as current', async ({ page }) => {
+    await page.goto('./settings');
+    const settings = mainNav(page).getByRole('link', { name: '환경 설정', exact: true });
+    await expect(settings).toHaveAttribute('aria-current', 'page');
+    for (const [label, url] of SETTINGS_PAGES) {
+      await mainNav(page).getByRole('link', { name: label, exact: true }).click();
+      await expect(page).toHaveURL(url);
+      await expect(mainNav(page).locator('a[aria-current="page"]')).toHaveText(label);
+      // 첫 크럼은 여전히 환경 설정이다(담김 관계).
+      await expect(crumbs(page).getByRole('listitem').first()).toHaveText('환경 설정');
+    }
+    await settings.click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(mainNav(page).locator('a[aria-current="page"]')).toHaveText('환경 설정');
   });
 
   test('a Docker service detail is inside the servers section', async ({ page }) => {
@@ -115,6 +139,12 @@ test.describe('mobile', () => {
     await bottom.getByRole('link', { name: '더보기', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: '더보기' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['전체 로그', '환경 설정']);
+    // 환경 설정의 하위 페이지는 사이드바와 같은 순서로 그 아래에 있다.
+    const sub = page.getByRole('list', { name: '환경 설정 하위 메뉴' }).getByRole('link');
+    await expect(sub).toHaveText(SETTINGS_PAGES.map(([label]) => label));
+    await sub.filter({ hasText: '감사 로그' }).click();
+    await expect(page).toHaveURL(/\/settings\/audit$/);
+    await expect(bottom.getByRole('link', { name: '더보기', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 });
 

@@ -63,6 +63,12 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await expect(page.getByRole('heading', { level: 1, name: /서버/ })).toBeVisible();
   await expect(page.getByRole('link', { name: '서버 추가' })).toHaveCount(0);
 
+  // 사이드바의 환경 설정 하위 항목: 관리자 전용(사용자·API 토큰·감사 로그)은 없다.
+  const nav = sidebar.getByRole('navigation', { name: '주 메뉴' });
+  await expect(nav.getByRole('link', { name: '상태 페이지', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: '점검 시간', exact: true })).toBeVisible();
+  for (const label of ['사용자', 'API 토큰', '감사 로그']) await expect(nav.getByRole('link', { name: label, exact: true })).toHaveCount(0);
+
   // 환경 설정: 사용자 관리 대신 권한 안내, 설정 컨트롤은 꺼지고 계정 초기화는 없다.
   await sidebar.getByRole('link', { name: /환경 설정/ }).click();
   await expect(page.getByText(/읽기 전용 계정입니다/)).toBeVisible();
