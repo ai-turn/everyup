@@ -96,7 +96,7 @@ func buildWebhookPayload(n Notification) WebhookPayload {
 	if n.Recovered {
 		p.Status = "resolved"
 	}
-	if n.Note == NoteAcknowledged {
+	if n.Acknowledged {
 		p.Status = "acknowledged"
 	}
 	if n.Metric != "" && n.AlertType != AlertTypeLog {

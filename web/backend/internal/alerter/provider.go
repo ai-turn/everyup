@@ -192,6 +192,8 @@ type Notification struct {
 	// AckID is the outage ("12") or rule breach ("b-5") the alert belongs to. The message then
 	// carries a 확인하기 link to /incidents/<AckID>?ack=1. Empty: nothing to acknowledge.
 	AckID string
+	// Acknowledged marks the one-time "<name>이 확인했습니다" notice (webhook status "acknowledged").
+	Acknowledged bool
 	// Note is stored in notification_history.note ("반복 2/6", "확인 알림"); empty for a first alert.
 	Note string
 }

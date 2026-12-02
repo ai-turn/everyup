@@ -86,7 +86,7 @@ func TestRepeat_StopsOnAck(t *testing.T) {
 		t.Fatalf("sends = %d, want first + repeat + notice", len(*sent))
 	}
 	notice := (*sent)[2]
-	if notice.Message != "박지호가 확인했습니다" || notice.AckID != "" || notice.Note != "확인으로 중지 (반복 1 뒤)" {
+	if notice.Message != "박지호가 확인했습니다" || notice.AckID != "" || notice.Note != "확인으로 중지 (반복 1 뒤)" || buildWebhookPayload(notice).Status != "acknowledged" {
 		t.Fatalf("notice = %q note=%q", notice.Message, notice.Note)
 	}
 	e.repeatDue(start.Add(30 * time.Minute))

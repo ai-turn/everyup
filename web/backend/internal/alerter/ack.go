@@ -102,6 +102,7 @@ func ackNotice(base Notification, actor, note string, at time.Time) Notification
 	n.Message = fmt.Sprintf("%s%s 확인했습니다", actor, SubjectParticle(actor))
 	n.Severity = string(models.AlertSeverityInfo)
 	n.Note = note
+	n.Acknowledged = true
 	n.AckID = ""
 	n.Time = at
 	return n
