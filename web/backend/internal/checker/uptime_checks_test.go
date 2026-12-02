@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"runtime"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -64,7 +65,10 @@ func TestHTTPCheckKeywordAndRequest(t *testing.T) {
 func TestICMPCheckLoopback(t *testing.T) {
 	allowPrivate(t, true)
 	res := NewICMPChecker().Check(&models.TCPConfig{Host: "127.0.0.1", Timeout: 1000})
-	if strings.Contains(res.ErrorMessage, "socket") || strings.Contains(res.ErrorMessage, "not permitted") {
+	if runtime.GOOS == "windows" && res.ErrorMessage != PingUnsupportedMessage {
+		t.Fatalf("windows has no unprivileged ICMP socket; want the readable message, got %q", res.ErrorMessage)
+	}
+	if res.ErrorMessage == PingUnsupportedMessage || res.ErrorMessage == PingNotPermittedMessage {
 		t.Skipf("no unprivileged ICMP here: %s", res.ErrorMessage)
 	}
 	if res.Status != models.CheckStatusSuccess {

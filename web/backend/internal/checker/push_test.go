@@ -32,3 +32,11 @@ func TestPushDue(t *testing.T) {
 		}
 	}
 }
+
+func TestMissedPushWaitsForFirstSignal(t *testing.T) {
+	// Long past interval + grace, yet no signal has ever arrived: stay pending, record nothing.
+	svc := &models.Service{Interval: 60, GracePeriod: 0, UpdatedAt: time.Now().Add(-24 * time.Hour)}
+	if got := (&Scheduler{}).missedPush(svc, time.Now()); got != nil {
+		t.Fatalf("never-signalled monitor recorded %q, want no result", got.ErrorMessage)
+	}
+}

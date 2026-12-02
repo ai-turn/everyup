@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"syscall"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
@@ -14,6 +15,27 @@ import (
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
 )
+
+// Messages for an environment that cannot ping at all, so the cause and the fix read without the
+// raw socket error (docs/guide/uptime-monitors.md "Ping 권한" quotes them).
+const (
+	PingNotPermittedMessage = "Ping을 보낼 권한이 없습니다. 커널 설정 net.ipv4.ping_group_range에 컨테이너 그룹을 허용하세요"
+	PingUnsupportedMessage  = "이 환경에서는 Ping을 보낼 수 없습니다. 운영체제가 권한 없는 ICMP 소켓을 지원하지 않습니다"
+)
+
+// pingUnsupported reports a socket error meaning the OS offers no unprivileged ICMP socket at all.
+func pingUnsupported(err error) bool {
+	var errno syscall.Errno
+	if !errors.As(err, &errno) {
+		return false
+	}
+	switch errno {
+	case syscall.EPROTONOSUPPORT, syscall.ESOCKTNOSUPPORT, syscall.EAFNOSUPPORT,
+		10043, 10044, 10047: // Windows WSAEPROTONOSUPPORT, WSAESOCKTNOSUPPORT, WSAEAFNOSUPPORT
+		return true
+	}
+	return false
+}
 
 // ICMPChecker sends one echo request per check over an unprivileged ICMP socket
 // ("udp4"/"udp6"), which needs no root or CAP_NET_RAW. Linux allows it for groups in
@@ -48,10 +70,13 @@ func (c *ICMPChecker) Check(config *models.TCPConfig) *CheckResult {
 	}
 	conn, err := icmp.ListenPacket(network, listen)
 	if err != nil {
-		if errors.Is(err, os.ErrPermission) {
-			return fail("Ping is not permitted in this environment (allow the group in net.ipv4.ping_group_range): %v", err)
+		switch {
+		case errors.Is(err, os.ErrPermission):
+			return fail("%s", PingNotPermittedMessage)
+		case pingUnsupported(err):
+			return fail("%s", PingUnsupportedMessage)
 		}
-		return fail("Ping socket failed: %v", err)
+		return fail("Ping 소켓을 열지 못했습니다: %v", err)
 	}
 	defer conn.Close()
 
@@ -64,7 +89,7 @@ func (c *ICMPChecker) Check(config *models.TCPConfig) *CheckResult {
 	_ = conn.SetDeadline(deadline)
 	start := time.Now()
 	if _, err := conn.WriteTo(msg, &net.UDPAddr{IP: ip}); err != nil {
-		return fail("Ping send failed: %v", err)
+		return fail("Ping을 보내지 못했습니다: %v", err)
 	}
 
 	buf := make([]byte, 1500)
@@ -74,9 +99,9 @@ func (c *ICMPChecker) Check(config *models.TCPConfig) *CheckResult {
 			result.ResponseTime = int(time.Since(start).Milliseconds())
 			var netErr net.Error
 			if errors.As(err, &netErr) && netErr.Timeout() {
-				return fail("No ping reply from %s within %dms", ip, config.Timeout)
+				return fail("%dms 안에 %s의 Ping 응답이 없습니다", config.Timeout, ip)
 			}
-			return fail("Ping failed: %v", err)
+			return fail("Ping 실패: %v", err)
 		}
 		reply, err := icmp.ParseMessage(proto, buf[:n])
 		if err != nil {

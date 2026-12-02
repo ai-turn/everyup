@@ -53,7 +53,7 @@ test.describe('live demo', () => {
 
     await expect(page.getByRole('status').filter({ hasText: '대상:' })).toContainText('api');
     await expect(page.getByText('Service Down', { exact: true })).toBeVisible();
-    await expect(page.getByText('High CPU Usage', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('CPU 사용률 높음', { exact: true })).toHaveCount(0);
 
     await page.goto('./alerts?tab=rules&target=direct&serviceId=another-api');
     await expect(page.getByText('Service Down', { exact: true })).toHaveCount(0);

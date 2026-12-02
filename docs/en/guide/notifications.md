@@ -238,7 +238,7 @@ three steps:
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold |
 | **인프라** (Infrastructure) | CPU, MEMORY, DISK | Disk usage goes above 90% |
 
-Three infrastructure rules (High CPU Usage, High Memory Usage, Disk Almost Full) and the uptime rule
+Three infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space)) and the uptime rule
 **인증서 만료 14일 이내** (Certificate expires within 14 days) exist from the start but are turned off.
 Turn them on with their toggles in the rule list if you want them. For the certificate rule, see
 [Certificate expiry alerts](./uptime-monitors#cert-expiry).

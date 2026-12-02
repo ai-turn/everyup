@@ -61,7 +61,7 @@ func (m *Manager) DispatchBootNotification() {
 
 	message := rule.Message
 	if message == "" {
-		message = "Server has been started"
+		message = "EveryUp이 시작되었습니다"
 	}
 
 	notification := Notification{

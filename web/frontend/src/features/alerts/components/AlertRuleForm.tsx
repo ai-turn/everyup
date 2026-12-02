@@ -49,7 +49,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
     const [selectedChannels, setSelectedChannels] = useState<string[]>(rule.channelIds || []);
     const effectiveChannelCount = selectedChannels.length === 0 ? channels.length : selectedChannels.length;
     // 시드되는 시스템 규칙은 서버 시작 알림 하나다(migrations.go system-boot).
-    const systemTrigger = rule.id === 'system-boot' ? '서버가 시작될 때' : '시스템이 정한 조건';
+    const systemTrigger = rule.id === 'system-boot' ? 'EveryUp이 시작될 때' : '시스템이 정한 조건';
 
     const handleToggleChannel = (id: string) => setSelectedChannels(prev => toggleId(prev, id));
     const leave = useLeaveGuard(message !== (rule.message ?? '') || hasChanges(selectedChannels, rule.channelIds || []));
@@ -87,7 +87,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                             value={message}
                             onChange={e => setMessage(e.target.value)}
                             rows={3}
-                            placeholder="Server has been started"
+                            placeholder="EveryUp이 시작되었습니다"
                             className="resize-none"
                         />
                     </FormStep>
@@ -133,7 +133,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                                 <div className="rounded-xl bg-surface-hover/50 p-3">
                                     <p className="type-label-sm text-text-muted">알림 메시지</p>
                                     <p className="mt-2 type-body text-text">
-                                        {message || 'Server has been started'}
+                                        {message || 'EveryUp이 시작되었습니다'}
                                     </p>
                                 </div>
                             </div>

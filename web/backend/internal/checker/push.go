@@ -34,7 +34,12 @@ func pushDue(svc *models.Service, lastResult *time.Time, started time.Time) time
 }
 
 // missedPush returns the failure to record when a push monitor's signal is overdue, else nil.
+// A monitor that has never received a signal stays pending: the job may not be wired up yet,
+// so misses only count after the first signal.
 func (s *Scheduler) missedPush(svc *models.Service, now time.Time) *CheckResult {
+	if svc.LastPushAt == nil {
+		return nil
+	}
 	var lastResult *time.Time
 	if latest, err := s.metricRepo.GetByServiceID(svc.ID, 1); err != nil {
 		log.Printf("Failed to read last result for %s: %v", svc.ID, err)
