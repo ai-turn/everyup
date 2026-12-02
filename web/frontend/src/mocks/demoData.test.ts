@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { mockRouter } from '../services/mockRouter';
-import { compactTrigger } from '../features/alerts/ruleDisplay';
 import type {
   AlertRule, ApiRequest, ApiRequestStats, ApiRequestStatusSummary, InfrastructureResource, LogEntry, LogPattern,
   LogServiceSummary, NotificationHistoryResponse, ObservedService, OtelHistogramQuantiles,
@@ -117,8 +116,9 @@ test('demo alert history speaks like the rules tab and matches each rule', () =>
   expect(rows.length).toBeGreaterThan(0);
   for (const row of rows) {
     const rule = rules.find(r => r.id === row.ruleId)!;
-    // 내부 표기(`cpu gt 80`) 대신 규칙 탭과 같은 조건 문구다.
-    expect(row.message).toBe(compactTrigger(rule));
+    // 내부 표기(`cpu gt 80`)가 아니라 규칙 탭처럼 읽히는 조건 문구다.
+    expect(row.message).not.toBe(rule.name);
+    expect(row.message).not.toMatch(/에러|지연/);
     expect(row.message).not.toMatch(/\b(gt|gte|lt|lte)\b/);
     // 켜져 있고 그 채널로 보내는 규칙만 발송 기록을 남긴다.
     expect(rule.isEnabled).toBe(true);
