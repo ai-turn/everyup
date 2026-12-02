@@ -9,6 +9,8 @@ summary row on the settings page shows the last 24 hours and the number of faile
 
 ## The list
 
+![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an outage acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-light.webp){width=745 height=620}
+
 | Column | Content |
 | --- | --- |
 | **시각** (Time) | Time only for today, date and time before that. Hover for the full timestamp |

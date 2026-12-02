@@ -110,6 +110,8 @@ is not represented as an outage or a 0ms response.
 Work that EveryUp cannot check from outside, such as backups and cron jobs, can report in instead: the
 job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp records an outage.
 
+![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 24-hour and 30-day uptime, 90-day bars with 4 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-light.webp){width=745 height=858}
+
 1. In **업타임 모니터 추가** (Add uptime monitor), set **체크 방식** (Check type) to **하트비트 (작업이 신호를 보냄)** (Heartbeat).
 2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).
 3. Copy the **신호 주소** (Signal URL) from the monitor page and call it at the end of the job. **명령 예시** (Command examples) has ready-to-copy curl and crontab lines.

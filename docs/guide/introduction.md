@@ -43,6 +43,10 @@ API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 �
 이벤트도 함께 표시합니다. **응답 시간 p95**는 측정한 요청의 95%가 이 시간 안에 끝났다는 뜻입니다.
 트레이스의 **span**은 요청 처리 과정의 한 작업을 기록한 데이터입니다.
 
+화면 테마는 **환경 설정**의 **화면**에서 8종 가운데 고릅니다.
+
+![환경 설정의 화면 테마 선택. 다크, 라이트(선택됨), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light 8종이 색 견본 카드로 보인다.](/images/guide/settings-theme-light.webp){width=745 height=224}
+
 ## 수집되는 데이터
 
 ### 직접 연결

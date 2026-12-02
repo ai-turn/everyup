@@ -44,6 +44,8 @@ curl -H "Authorization: Bearer eu_…" https://everyup.example.com/api/v1/server
 
 ## 목록
 
+![API 토큰 목록. ci-deploy(읽기·쓰기, 2027년 3월 1일 만료), backup-report(읽기, 5일 남음), grafana-readonly(읽기, 만료 없음), 만료된 terraform-staging이 접두어, 마지막 사용 시각과 IP, 만든 사람과 함께 보인다.](/images/guide/api-tokens-light.webp){width=745 height=496}
+
 목록에는 이름과 접두어(`eu_a1b2…9xyz`), 범위, 만료, 마지막 사용(시각과 IP), 만든 사람이 보입니다.
 
 - **만료**: 7일 안에 만료되면 남은 날이 붙고, 지나면 `만료됨`입니다. 만료된 토큰은 401로 거절되지만 목록에는
