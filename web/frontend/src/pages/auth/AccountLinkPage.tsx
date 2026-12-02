@@ -76,6 +76,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
       navigate('/', { replace: true });
     } catch (error) {
       setErrors({ form: getErrorMessage(error) });
+    } finally {
       setSaving(false);
     }
   };

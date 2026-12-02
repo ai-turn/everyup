@@ -31,6 +31,7 @@ export function usePasswordForm({ id, onDone }: { id: string; onDone: () => void
       onDone();
     } catch (error) {
       setErrors({ current: getErrorMessage(error) });
+    } finally {
       setBusy(false);
     }
   };

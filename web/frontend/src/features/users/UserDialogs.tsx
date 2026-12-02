@@ -96,6 +96,7 @@ export function RoleDialog({ user, onClose, onDone }: { user: TeamUser; onClose:
       onDone();
     } catch (error) {
       toast.error(getErrorMessage(error));
+    } finally {
       setBusy(false);
     }
   };
