@@ -200,8 +200,8 @@ leaves **대기** (Waiting, shown as Docker Collector 설치 대기, awaiting in
 appears under its name. When container state collection is enabled, the containers appear in the
 server's **컨테이너** (Containers) tab.
 
-![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs attention, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=361}
-![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs attention, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=361}
+![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs a check, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet. Connected servers show their container count and CPU and memory usage under the name.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=415}
+![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs a check, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet. Connected servers show their container count and CPU and memory usage under the name.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=415}
 
 <p class="screenshot-caption">A container count means connected; <strong>대기</strong> (Waiting) means the Docker Collector has not connected yet. The dashboard UI is Korean only.</p>
 

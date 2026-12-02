@@ -16,25 +16,25 @@ hero:
 carousel:
   - title: Overview
     image: overview
-    alt: The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.77% average uptime, 2 active outages, 178 error logs), 7 servers needing attention (outages on edge-host-01 and prod-server, 3 needing a look, 2 not connected yet) with 24-hour uptime check bars, recent incidents and uptime monitors.
+    alt: The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 178 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.
   - title: Uptime
     image: uptime
-    alt: The Storefront uptime monitor on the edge-host-01 server. 24h uptime 99.41%, 30-day uptime 99.86%, 130 ms average response, certificate expiry in 83 days, and a 6-hour response-time chart showing a slowdown, a spike and an outage.
+    alt: The Storefront uptime monitor on the edge-host-01 server. 24h uptime 99.41%, 30-day uptime 99.86%, certificate expiry in 82 days, the last 90 days as an uptime strip (99.94%, 3 days with some failures) with the incident history, and a response-time chart averaging 137 ms.
   - title: Logs
     image: logs
-    alt: The all-logs screen. Error and warning counts and trends over the last 24 hours for 7 apps with their latest log, followed by the frequent errors and warnings.
+    alt: The all-logs screen. For each of 7 apps, its collection status, error and warning counts and trends over the last 24 hours, and its latest log, followed by the frequent errors and warnings.
   - title: Infrastructure
     image: infra
-    alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs attention, threshold 70%) and disk 41.2%, plus network In and Out, with an 80% alert threshold line on the CPU chart.
+    alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network In and Out. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.
   - title: API requests
     image: api
-    alt: The API requests tab of the api container on the prod-server server. Status code mix, request count, error rate and p95 tiles, a trend chart with request and error bars per 10 minutes and a deploy marker, and a per-endpoint table of requests, error rate and p95.
+    alt: The API requests tab of the api container on the prod-server server. A status code mix bar, request count, error rate and p95 response time tiles, a trend chart with request and error bars per 10 minutes and a deploy marker, and a per-endpoint table of requests, error rate, p95 and last error.
   - title: Traces
     image: trace
     alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout, certificate validation failed), a masked request JSON and an upstream_timeout response, and links to the related logs and API request.
   - title: Notifications
     image: alerts
-    alt: The alert rules list. 9 rules that can be filtered by uptime, API requests, logs, metrics, infrastructure and system, each with its severity, target, condition and channels.
+    alt: The alert rules tab of the alerts screen. 9 rules that can be filtered by uptime, API requests, logs, metrics, infrastructure and system, each with its severity, target, condition, channels and last trigger.
 
 features:
   - icon: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M20 4H4c-1.1 0-2 .9-2 2v3h2V6h16v3h2V6c0-1.1-.9-2-2-2m0 14H4v-3H2v3c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-3h-2z"/><path d="M14.89 7.55c-.34-.68-1.45-.68-1.79 0L10 13.76l-1.11-2.21A.988.988 0 0 0 8 11H2v2h5.38l1.72 3.45c.18.34.52.55.9.55s.72-.21.89-.55L14 10.24l1.11 2.21c.17.34.51.55.89.55h6v-2h-5.38z"/></svg>'
