@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { infraCollection, peakUsage, usageLevel } from './usage';
-
-describe('usageLevel', () => {
-  it('colors from 70% and 85% inclusive', () => {
-    expect([69.9, 70, 84.9, 85, 100].map(usageLevel)).toEqual(['normal', 'warning', 'warning', 'critical', 'critical']);
-  });
-});
+import { infraCollection, peakUsage } from './usage';
 
 describe('peakUsage', () => {
   it('sorts hosts without any value last, but keeps a real 0%', () => {

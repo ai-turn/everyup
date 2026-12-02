@@ -48,7 +48,8 @@ for (const [path, label] of [['/metrics', '최근 체크'], ['/metrics/summary',
     await page.goto('./servers/server-1/monitors/http-monitor');
     await expect(page.getByRole('heading', { name: 'Public API', exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toContainText(label);
-    if (path !== '/failures') await expect(page.getByRole('heading', { name: '장애 이력', exact: true })).toBeVisible();
+    // 장애 이력이 실패해도 섹션은 남는다(제자리에서 알리고 다시 시도 하나만 둔다).
+    await expect(page.getByRole('heading', { name: '장애 이력', exact: true })).toBeVisible();
     state.failures.clear();
     await page.getByRole('button', { name: '다시 시도', exact: true }).click();
     await expect(page.getByRole('alert')).toHaveCount(0);

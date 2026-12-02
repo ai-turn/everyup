@@ -13,7 +13,7 @@ import {
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStatusSummary } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
-import { LoadErrorBanner, Stat } from '../../components/common';
+import { LoadErrorBanner, Stat, Tooltip as Hint } from '../../components/common';
 import { getErrorMessage } from '../../utils/errors';
 import { useRequestWindow, type RequestWindow, type StatusClass } from './useRequestQuery';
 import { formatClock } from '../../utils/incidentFormat';
@@ -216,13 +216,13 @@ function ServiceRequestTrends({
 
   const tiles: { id: Metric; label: string; value: string; unit: string }[] = [
     { id: 'count', label: '요청 수', value: totalCount.toLocaleString(), unit: '건' },
-    { id: 'error', label: '에러율', value: (totalCount > 0 ? (totalErrors / totalCount) * 100 : 0).toFixed(1), unit: '%' },
-    ...(anyLatency ? [{ id: 'latency' as const, label: '마지막 측정 구간 p95', value: String(Math.round(latestP95)), unit: 'ms' }] : []),
+    { id: 'error', label: '오류율', value: (totalCount > 0 ? (totalErrors / totalCount) * 100 : 0).toFixed(1), unit: '%' },
+    ...(anyLatency ? [{ id: 'latency' as const, label: '응답 시간 p95', value: String(Math.round(latestP95)), unit: 'ms' }] : []),
   ];
   const view = {
     count: {
       caption: `건 / ${bucketMs / 60_000}분`,
-      legend: [{ label: '성공', color: theme.primaryColor }, { label: '에러', color: theme.errorColor }],
+      legend: [{ label: '성공', color: theme.primaryColor }, { label: '오류', color: theme.errorColor }],
       prevKey: 'prevCount' as const,
       prevLabel: '지난주',
       max: Math.max(0, ...values('count')),
@@ -244,7 +244,7 @@ function ServiceRequestTrends({
   const legend = [
     ...view.legend,
     ...(prevValues.length > 0 ? [{ label: view.prevLabel, color: theme.tickColor }] : []),
-    ...(deploys.length > 0 ? [{ label: '배포', color: SERIES.deploy }] : []),
+    ...(deploys.length > 0 ? [{ label: '배포', color: SERIES.deploy, shape: 'line' as const }] : []),
   ];
 
   return (
@@ -304,8 +304,8 @@ function ServiceRequestTrends({
         {tiles.map((tile) => {
           const active = tile.id === shown;
           return (
+            <Hint key={tile.id} content={tile.id === 'latency' ? '이 구간 요청의 95%가 이 시간 안에 끝났습니다' : undefined}>
             <button
-              key={tile.id}
               type="button"
               aria-pressed={active}
               onClick={() => setMetric(tile.id)}
@@ -318,6 +318,7 @@ function ServiceRequestTrends({
                 value={<>{tile.value}<span className="-ml-1.5 type-caption text-text-faint">{tile.unit}</span></>}
                 detail={tile.id === 'latency' && latestPoint && <>{formatClock(latestPoint.t)}~{formatClock(Math.min(latestPoint.t + bucketMs, timeWindow[1]))}</>} />
             </button>
+            </Hint>
           );
         })}
       </div>
@@ -350,11 +351,11 @@ function ServiceRequestTrends({
           {shown === 'count' && [
             // A surface-coloured stroke leaves a hairline between the stacked segments.
             <Bar key="success" dataKey="success" stackId="requests" name="성공" fill={theme.primaryColor} fillOpacity={0.5} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
-            <Bar key="errors" dataKey="errors" stackId="requests" name="에러" fill={theme.errorColor} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
+            <Bar key="errors" dataKey="errors" stackId="requests" name="오류" fill={theme.errorColor} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
           ]}
           {shown === 'error' && [
             <Area key="fill" {...areaProps(gradientId)} dataKey="errorRate" />,
-            <Line key="line" {...lineProps(theme.errorColor, theme)} dataKey="errorRate" name="에러율" />,
+            <Line key="line" {...lineProps(theme.errorColor, theme)} dataKey="errorRate" name="오류율" />,
           ]}
           {shown === 'latency' && [
             <Line key="p50" {...lineProps(theme.primaryColor, theme)} dataKey="p50" name="p50" />,
@@ -399,7 +400,7 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
 /** 키보드로 고른 구간의 값. 가운뎃점 대신 쉼표로 잇는다(ADR 0009). */
 function pointText(p: ChartPoint) {
   const latency = (['p50', 'p95', 'p99'] as const).flatMap((key) => (p[key] === null ? [] : [`${key} ${p[key]}ms`]));
-  return [`${formatTimeLabel(p.t)}: 요청 ${p.count}건`, `에러 ${p.errors}건${p.errorRate === null ? '' : ` (${p.errorRate}%)`}`, ...latency].join(', ');
+  return [`${formatTimeLabel(p.t)}: 요청 ${p.count}건`, `오류 ${p.errors}건${p.errorRate === null ? '' : ` (${p.errorRate}%)`}`, ...latency].join(', ');
 }
 
 function errorRatePct(b: ApiRequestStatBucket): number {
@@ -411,14 +412,14 @@ function bucketRows(row: ChartPoint | undefined, theme: ChartTheme, shown: Metri
   if (!row) return [];
   const rows: TooltipPayloadItem[] = [
     { name: '요청', value: row.count, unit: '건', color: theme.primaryColor },
-    { name: '에러', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${row.errorRate}%`, color: theme.errorColor },
+    { name: '오류', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${row.errorRate}%`, color: theme.errorColor },
   ];
   if (row.p50 !== null) rows.push({ name: 'p50', value: row.p50, unit: 'ms', color: theme.primaryColor });
   if (row.p95 !== null) rows.push({ name: 'p95', value: row.p95, unit: 'ms', color: SERIES.second });
   if (row.p99 !== null) rows.push({ name: 'p99', value: row.p99, unit: 'ms', color: SERIES.third });
   const prev = {
     count: { name: '요청 · 지난주', value: row.prevCount, unit: '건' },
-    error: { name: '에러율 · 지난주', value: row.prevErrorRate, unit: '%' },
+    error: { name: '오류율 · 지난주', value: row.prevErrorRate, unit: '%' },
     latency: { name: 'p99 · 지난주', value: row.prevP99, unit: 'ms' },
   }[shown];
   if (prev.value !== null) rows.push({ ...prev, value: prev.value, color: theme.tickColor });

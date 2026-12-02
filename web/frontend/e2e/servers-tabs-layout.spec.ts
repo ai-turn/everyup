@@ -136,7 +136,8 @@ test.describe('at 1440x1000', () => {
 
   test('infrastructure says why it needs attention and is titled once', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/infrastructure`);
-    await expect(panel(page).getByText('확인 필요', { exact: true })).toBeVisible();
+    // 상태 줄과, 기준을 넘은 차트(메모리)의 머리가 같은 말(확인 필요)을 쓴다.
+    await expect(panel(page).getByText('확인 필요', { exact: true }).first()).toBeVisible();
     await expect(panel(page).getByText(/메모리 72\.8%, 기준 70%/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'edge-host-01' })).toHaveCount(1);
     await expect(panel(page).getByRole('heading', { name: '인프라 추세' })).toHaveCount(0);

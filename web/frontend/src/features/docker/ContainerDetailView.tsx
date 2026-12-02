@@ -36,8 +36,9 @@ export interface ContainerDetailViewProps {
   onTabChange: (tab: DetailTab, source?: 'keyboard') => void;
 }
 
-// Container uptime from an ISO start time; null when absent or the zero stamp.
-function formatUptime(startedAt?: string): string | null {
+// Container run time since an ISO start time; null when absent or the zero stamp.
+// Not "업타임": that word is the product's availability figure.
+function formatRunTime(startedAt?: string): string | null {
   if (!startedAt) return null;
   const d = new Date(startedAt);
   if (Number.isNaN(d.getTime()) || d.getFullYear() < 2000) return null;
@@ -54,7 +55,7 @@ function formatUptime(startedAt?: string): string | null {
 // target attributes live in the header band (DESIGN.md §4.1).
 function checkFields(service: AgentServiceFlat): DetailMetaField[] {
   return [
-    { label: 'Protocol', value: service.checkType.toUpperCase() },
+    { label: '방식', value: service.checkType.toUpperCase() },
     ...(service.runtime ? [{ label: 'Runtime', value: runtimeLabel(service.runtime) }] : []),
   ];
 }
@@ -64,13 +65,13 @@ function checkFields(service: AgentServiceFlat): DetailMetaField[] {
 // possible crash/restart loop.
 function containerFields(service: AgentServiceFlat): DetailMetaField[] {
   if (!service.image) return [];
-  const uptime = formatUptime(service.startedAt);
+  const runTime = formatRunTime(service.startedAt);
   const restarts = service.restartCount ?? 0;
   return [
     { label: 'Image', value: <span className="wrap-anywhere font-mono">{service.image}</span> },
-    ...(uptime ? [{ label: 'Uptime', value: uptime }] : []),
+    ...(runTime ? [{ label: '실행 시간', value: runTime }] : []),
     ...(restarts > 0
-      ? [{ label: 'Restarts', value: <span className={restarts >= 3 ? 'text-attn-text' : ''}>{restarts}회</span> }]
+      ? [{ label: '재시작', value: <span className={restarts >= 3 ? 'text-attn-text' : ''}>{restarts}회</span> }]
       : []),
   ];
 }
@@ -103,7 +104,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         back={props.back}
         status={<>
           <DockerUptimeStatus service={service} />
-          {service.lastLatency && <span>지연 시간 {service.lastLatency}</span>}
+          {service.lastLatency && <span>응답 시간 {service.lastLatency}</span>}
           <span>마지막 체크 {lastChecked}</span>
           {(service.restartCount ?? 0) >= 3 && <span className="text-attn-text sm:hidden">재시작 {service.restartCount}회</span>}
         </>}
@@ -112,12 +113,12 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         connection={{ kind: 'docker', detail: collected(agent), action: { label: '설정 가이드', to: server } }}
         fieldsLabel="컨테이너 정보"
         fields={[...checkFields(service), ...containerFields(service), { label: '수집 레벨', value: <LogIngestLevels agentId={agentId} serviceKey={serviceKey} /> }]}
-        // 주 조작은 제목 줄의 알림 규칙이다. 장애일 때만 에러 로그로 가는 조작을 더한다(이전에는 정상일 때 이유 없이 비활성이었다).
+        // 주 조작은 제목 줄의 알림 규칙이다. 장애일 때만 오류 로그로 가는 조작을 더한다(이전에는 정상일 때 이유 없이 비활성이었다).
         actions={<>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'agent', agentId, serviceKey })}>
             <Bell />알림 규칙
           </ButtonLink>
-          {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>에러 확인</Button>}
+          {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>오류 확인</Button>}
         </>}
         range={range}
         onRangeChange={setRange}

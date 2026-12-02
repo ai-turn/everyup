@@ -53,10 +53,27 @@ test('TCP monitors have no expected status field or header entry', async ({ page
   await page.goto('./servers/server-1/monitors/tcp-monitor');
   // 대상 상세의 속성 목록은 접혀 있다(G안). 펼쳐서 본다.
   await page.locator('#main-content header').first().locator('summary').click();
-  await expect(page.getByText('Protocol', { exact: true })).toBeVisible();
+  await expect(page.getByText('방식', { exact: true })).toBeVisible();
   await expect(page.getByText('기대 상태 코드', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '수정', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '업타임 모니터 수정' }).getByRole('spinbutton', { name: '기대 상태 코드' })).toHaveCount(0);
+});
+
+test('a failed outage history or 30-day summary says so in place instead of looking like a clean record', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  state.failures.set('GET /services/http-monitor/incidents', 500);
+  state.failures.set('GET /services/http-monitor/metrics/summary', 500);
+  await page.goto('./servers/server-1/monitors/http-monitor');
+  // 섹션이 사라지면 "장애가 없는 모니터"와 구분되지 않는다. 제목은 남고 그 자리에서 다시 시도한다.
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
+  await expect(section.getByText('장애 이력을 불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(section.getByText('최근 90일 동안 기록된 장애가 없습니다')).toHaveCount(0);
+  await expect(section.getByText('30일 업타임', { exact: true }).locator('..')).toContainText('확인 불가');
+
+  state.failures.clear();
+  await section.getByRole('button', { name: '다시 시도', exact: true }).click();
+  await expect(section.getByText('최근 90일 동안 기록된 장애가 없습니다')).toBeVisible();
+  await expect(section.getByText('30일 업타임', { exact: true }).locator('..')).toContainText('50.00%');
 });
 
 test('outage history merges outages with failures that never became one, and filters by kind and day', async ({ page }) => {
@@ -77,7 +94,7 @@ test('outage history merges outages with failures that never became one, and fil
   await expect(rows.first()).toContainText('실패');
   await expect(rows.first()).toContainText('HTTP 503, upstream connect error');
   await expect(rows.nth(1)).toContainText('장애 복구');
-  await overview.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name: '장애', exact: true }).click();
+  await overview.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name: '장애 구간', exact: true }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('connection refused');
   await overview.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name: '전체', exact: true }).click();

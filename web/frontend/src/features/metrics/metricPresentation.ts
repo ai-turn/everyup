@@ -15,7 +15,12 @@ const TITLES: Record<string, string> = {
   'billing.jobs.completed': '완료된 작업',
 };
 
-export const metricTitle = (metric: OtelMetricName) => TITLES[metric.metricName] ?? metric.metricName;
+export const metricTitle = (metric: Pick<OtelMetricName, 'metricName'>) => TITLES[metric.metricName] ?? metric.metricName;
+
+// OTel 유형 이름(gauge·sum·histogram)은 화면에 쓰지 않는다. 사용자가 알아야 할 것은 값이 무엇인지다.
+// sum은 누적 카운터와 증감 카운터(처리 중인 요청 등)를 함께 덮으므로 '누적'이라 하지 않는다.
+const KINDS: Record<string, string> = { gauge: '현재 값', sum: '합계', histogram: '분포' };
+export const metricKind = (metricType: string) => KINDS[metricType] ?? metricType;
 
 export function metricGroup(metric: OtelMetricName) {
   if (/^(http|rpc)\./.test(metric.metricName)) return '요청과 응답';

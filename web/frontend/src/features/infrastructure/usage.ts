@@ -3,15 +3,9 @@ import type { InfrastructureResource } from '../../services/api';
 import { isCollectorFresh } from '../../utils/operationalStatus';
 
 // 사용률 표시 기준. 알림 임계값(사용자가 규칙에서 정함)과는 별개인 화면용 선이다.
-// 85% 이상은 위험, 70% 이상은 주의 — 정상까지 칠하면 정작 넘은 값이 묻히므로 70% 미만은 칠하지 않는다.
+// 70% 이상은 확인 필요(서버 상태와 같은 선), 85% 이상은 막대를 더 진하게 칠한다 — 70% 미만은 칠하지 않는다.
 export const CRITICAL_PCT = 85;
 export const WARNING_PCT = 70;
-
-export type UsageLevel = 'critical' | 'warning' | 'normal';
-
-export function usageLevel(value: number): UsageLevel {
-  return value >= CRITICAL_PCT ? 'critical' : value >= WARNING_PCT ? 'warning' : 'normal';
-}
 
 /** 목록 정렬 키 — 가장 높은 사용률. 값이 하나도 없으면 맨 뒤로. */
 export function peakUsage(resource: Pick<InfrastructureResource, 'cpuUsage' | 'memoryUsage' | 'diskUsage'>) {

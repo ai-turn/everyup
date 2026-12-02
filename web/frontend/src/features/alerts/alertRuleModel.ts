@@ -47,7 +47,7 @@ export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, re
 
 export const METRIC_LABELS: Record<RuleMetric, string> = {
     cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
-    api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '에러율', latency_p95: 'p95 지연', latency_p99: 'p99 지연',
+    api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '오류율', latency_p95: '응답 시간 p95', latency_p99: '응답 시간 p99',
 };
 
 /** 대상을 고르지 않았을 때 규칙이 보는 범위. 대상이 필수인 API 요청은 없다. */

@@ -194,12 +194,12 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   await expect(tracesTab).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowLeft');
   await expect(requestsTab).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: '에러만', exact: true }).click();
+  await page.getByRole('button', { name: '오류만', exact: true }).click();
   await expect(results.getByText('검색 결과 2건', { exact: true })).toBeVisible();
   await expect(results.getByText('/orders/0', { exact: true })).toBeVisible();
   await expect(results.getByText('/orders/1', { exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('button', { name: '에러만', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '오류만', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(new URL(page.url()).searchParams.get('keep')).toBe('yes');
   const listQuery = state.queries.find(url => url.pathname.endsWith('/requests'))!;
   const statsQuery = state.queries.find(url => url.pathname.endsWith('/request-stats'))!;

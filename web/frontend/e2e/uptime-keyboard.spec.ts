@@ -92,7 +92,7 @@ test('[16] mobile keyboard focus remains above bottom navigation and charts are 
   const response = page.getByRole('application', { name: /응답 시간 추이/ });
   // Each chart is one stop: the 90-day strip, then the outage history's three filters (same uptime block), then the response chart.
   await tabTo(page, history); await page.keyboard.press('End');
-  for (const name of ['전체', '장애', '실패']) {
+  for (const name of ['전체', '장애 구간', '실패한 체크']) {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name, exact: true })).toBeFocused();
   }

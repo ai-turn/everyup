@@ -9,8 +9,8 @@ test('the metrics tab of an app shows every metric at once and a panel title ope
   await expect(page.getByRole('heading', { level: 1, name: 'catalog-worker', exact: true })).toBeVisible();
   const panels = ['처리 중인 요청', '응답 시간', 'JVM 메모리 사용량'];
   for (const name of panels) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  await expect(page.getByText('gauge, MB', { exact: true })).toBeVisible();
-  await expect(page.getByText('histogram, 수신 평균, ms', { exact: true })).toBeVisible();
+  await expect(page.getByText('현재 값, MB', { exact: true })).toBeVisible();
+  await expect(page.getByText('평균, ms', { exact: true })).toBeVisible();
 
   // A panel's title opens that metric alone, with the histogram distribution.
   await page.getByRole('button', { name: '응답 시간', exact: true }).click();

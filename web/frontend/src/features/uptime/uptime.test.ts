@@ -63,6 +63,10 @@ describe('uptimeKpis', () => {
     expect(uptimeKpis({ uptime24h: null, uptime30d: 0 }).map(s => s.value)).toEqual(['-', '0.00%']);
   });
 
+  it('shows a failed 30-day fetch as 확인 불가, not as - (no checks yet)', () => {
+    expect(uptimeKpis({ uptime24h: 99.5, uptime30d: 'failed' })[1].value).toBe('확인 불가');
+  });
+
   it('warns 14 days before the certificate expires and errors after', () => {
     expect(cert('2026-12-15T00:00:00Z')).toMatchObject({ value: '15일 남음', tone: undefined });
     expect(cert('2026-12-14T00:00:00Z')).toMatchObject({ value: '14일 남음', tone: 'warn' });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -43,7 +43,8 @@ const failureEvent = (failure: UptimeMonitorMetric): ResponseFailure => ({ at: D
 
 const HISTORY_ROWS = 10;
 type HistoryFilter = 'all' | 'outage' | 'failure';
-const HISTORY_FILTERS = [{ label: '전체', value: 'all' }, { label: '장애', value: 'outage' }, { label: '실패', value: 'failure' }] as const;
+// 장애는 연속 실패가 기준을 넘은 구간, 실패는 장애로 이어지지 않은 한 번의 체크다. 이름이 그 차이를 말한다.
+const HISTORY_FILTERS = [{ label: '전체', value: 'all' }, { label: '장애 구간', value: 'outage' }, { label: '실패한 체크', value: 'failure' }] as const;
 
 interface HistoryRow {
   key: string;
@@ -80,14 +81,17 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
 
 const ROW_LIGHT = (row: HistoryRow): [StatusTone, string] =>
   row.kind === 'maintenance' ? ['idle', row.active ? '점검 중' : '점검']
-    : row.kind === 'failure' ? ['warn', '실패'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
+    : row.kind === 'failure' ? ['warn', '체크 실패'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
 const durationText = (row: HistoryRow) => row.durationSec !== undefined ? formatDuration(row.durationSec) : row.kind === 'maintenance' && row.active ? '진행 중' : '-';
 
 // 90일 띠 아래, 같은 카드에 붙는다. 띠에서 날짜를 고르면 그날 이력만 남는다.
-function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]; selectedDate: string | null; onClearDate: () => void }) {
+// rows가 null이면 조회에 실패한 것이다. 섹션을 지우면 "장애가 없는 모니터"와 구분되지 않으므로 제목은 남긴다.
+function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying }: {
+  rows: HistoryRow[] | null; selectedDate: string | null; onClearDate: () => void; onRetry: () => void; retrying: boolean;
+}) {
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [expanded, setExpanded] = useState(false);
-  const visible = rows.filter((row) => (filter === 'all' || row.kind === filter)
+  const visible = (rows ?? []).filter((row) => (filter === 'all' || row.kind === filter)
     && (!selectedDate || new Date(row.at).toLocaleDateString('sv-SE') === selectedDate));
   const shown = expanded ? visible : visible.slice(0, HISTORY_ROWS);
   return (
@@ -100,9 +104,11 @@ function OutageHistory({ rows, selectedDate, onClearDate }: { rows: HistoryRow[]
             {selectedDate}<X />
           </Button>
         )}
-        <div className="ml-auto"><SegmentedControl options={HISTORY_FILTERS} value={filter} onChange={setFilter} ariaLabel="장애 이력 구분" /></div>
+        {rows && <div className="ml-auto"><SegmentedControl options={HISTORY_FILTERS} value={filter} onChange={setFilter} ariaLabel="장애 이력 구분" /></div>}
       </div>
-      {rows.length === 0 ? (
+      {!rows ? (
+        <LoadErrorBanner inline title="장애 이력을 불러오지 못했습니다" onRetry={onRetry} retrying={retrying} />
+      ) : rows.length === 0 ? (
         <div className="py-6 text-center type-control text-text-faint">최근 90일 동안 기록된 장애가 없습니다</div>
       ) : visible.length === 0 ? (
         <div className="py-6 text-center type-control text-text-faint">조건에 맞는 이력이 없습니다</div>
@@ -174,8 +180,8 @@ function metaFields(monitor: UptimeMonitor) {
     ];
   }
   return [
-    { label: 'Protocol', value: monitor.type === 'icmp' ? 'Ping (ICMP)' : monitor.type.toUpperCase() },
-    { label: 'Interval', value: `${monitor.interval}초` },
+    { label: '방식', value: monitor.type === 'icmp' ? 'Ping (ICMP)' : monitor.type.toUpperCase() },
+    { label: '확인 주기', value: formatSeconds(monitor.interval) },
     ...(monitor.type === 'http' ? [{ label: '기대 상태 코드', value: <span className="tabular-nums">{monitor.expectedStatus}</span> }] : []),
   ];
 }
@@ -308,7 +314,9 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     );
   }
 
-  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter(Boolean);
+  // 장애 이력을 한 번도 받지 못했으면 그 섹션이 제자리에서 알리고 다시 시도를 둔다. 배너에 또 쓰면 다시 시도가 둘이 된다.
+  const historyShown = Boolean(incidents && failures);
+  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', historyShown && (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter(Boolean);
   const actionsDisabled = processing || refreshing || Boolean(errors.monitor);
   const push = monitor.type === 'push';
   const pushSection = push && <PushSignalSection monitor={monitor} disabled={actionsDisabled} onChanged={load} />;
@@ -368,7 +376,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         {pushFirst && pushSection}
         <UptimeOverview
           stats={uptimeKpis({
-            uptime24h: monitor.uptime, uptime30d: summary && summary.totalChecks > 0 ? summary.uptime : undefined,
+            uptime24h: monitor.uptime, uptime30d: summary ? (summary.totalChecks > 0 ? summary.uptime : undefined) : errors.summary ? 'failed' : undefined,
             certExpiresAt: monitor.certExpiresAt,
             certWarnDays: certWarnDaysOf(certRules),
           })}
@@ -382,9 +390,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           onSelectDate={setSelectedDate}
           headingLevel="h2"
         >
-          {incidents && failures && (
-            <OutageHistory rows={historyRows(incidents, failures, maintenance ?? [])} selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} />
-          )}
+          <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
+            selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} />
         </UptimeOverview>
         {push
           ? !pushFirst && pushSection

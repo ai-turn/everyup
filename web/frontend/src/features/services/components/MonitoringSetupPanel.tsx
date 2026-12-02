@@ -304,7 +304,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
         <SetupStep
           number={3}
           title="API 요청 자동 수집"
-          description="eBPF Observer로 코드 변경 없이 지연 시간과 트레이스를 수집합니다."
+          description="eBPF Observer로 코드 변경 없이 응답 시간과 트레이스를 수집합니다."
           state={tracingState}
           stateLabel={tracingState === 'optional' ? '미선택' : tracingState === 'waiting' ? '첫 요청 대기' : capabilityLabel(report?.automaticTracing)}
           detail={tracingState === 'optional' ? '현재 프로필에서 수집하지 않습니다.' : traceDetail || propagationDetail}

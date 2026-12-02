@@ -15,7 +15,7 @@ const rate = (row: ApiEndpointStat) => row.count > 0 ? row.errorCount / row.coun
 const p95 = (row: ApiEndpointStat) => row.timed > 0 ? `${row.p95.toLocaleString()}ms` : '-';
 
 /**
- * "어느 API가 문제인가"에 답하는 표. 서버가 에러 수 → p95 순으로 준다.
+ * "어느 API가 문제인가"에 답하는 표. 서버가 오류 수 → p95 순으로 준다.
  * Endpoint 버튼으로 고르면 아래 요청 목록이 그 method + template로 걸러진다(경로 검색 q는 부분 일치라 /orders가 /orders/:id/cancel까지 잡는다).
  */
 export function ApiEndpointTable({ source, window, refreshKey, selected, onSelect }: {
@@ -64,14 +64,14 @@ export function ApiEndpointTable({ source, window, refreshKey, selected, onSelec
   return <section aria-label="Endpoint" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="type-card-title text-text">Endpoint</h2>
-      <p className="type-caption tabular-nums text-text-muted">{`${rows.length}개 · 에러 많은 순`}</p>
+      <p className="type-caption tabular-nums text-text-muted">{`${rows.length}개 · 오류 많은 순`}</p>
     </div>
     <div className="@container table-bleed">
       <table aria-label="Endpoint 목록" className="w-full table-fixed type-caption">
         <thead className="border-b border-border text-text-muted"><tr>
           <th scope="col" className="px-4 py-3 text-left font-medium">Endpoint</th>
           <th scope="col" className="w-16 px-4 py-3 text-right font-medium sm:w-20">요청</th>
-          <th scope="col" className="w-20 px-4 py-3 text-right font-medium">에러율</th>
+          <th scope="col" className="w-20 px-4 py-3 text-right font-medium">오류율</th>
           <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">p95</th>
           <th scope="col" className="hidden w-32 px-4 py-3 text-right font-medium @2xl:table-cell">마지막 오류</th>
         </tr></thead>
