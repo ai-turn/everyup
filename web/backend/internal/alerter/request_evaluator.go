@@ -119,7 +119,9 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 		n.Value = value
 		n.Threshold = rule.Threshold
 		n.Time = now
-		e.dispatch(*n, rule.ChannelIDs)
+		if gateBreach(n, "-") { // one breach per rule: a request rule judges one window
+			e.dispatch(*n, rule.ChannelIDs)
+		}
 	}
 	return nil
 }

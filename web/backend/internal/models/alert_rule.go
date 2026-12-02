@@ -102,8 +102,12 @@ type AlertRule struct {
 	IsSystem   bool          `json:"isSystem"` // system rules cannot be deleted
 	Cooldown   int           `json:"cooldown"` // seconds between re-alerts
 	Message    string        `json:"message"`  // optional custom alert message
-	CreatedAt  time.Time     `json:"createdAt"`
-	UpdatedAt  time.Time     `json:"updatedAt"`
+	// Repeat alerts (service rules only): resend an unacknowledged alert every RepeatInterval
+	// seconds (0 = off), at most RepeatMax times (0 = until recovery).
+	RepeatInterval int       `json:"repeatInterval"`
+	RepeatMax      int       `json:"repeatMax"`
+	CreatedAt      time.Time `json:"createdAt"`
+	UpdatedAt      time.Time `json:"updatedAt"`
 
 	// Populated by JOIN queries, not stored in alert_rules table
 	ChannelIDs      []string   `json:"channelIds,omitempty"`
@@ -112,21 +116,23 @@ type AlertRule struct {
 
 // AlertRuleCreateRequest is the API request to create a rule
 type AlertRuleCreateRequest struct {
-	Name       string        `json:"name"`
-	Type       AlertRuleType `json:"type"`
-	AgentID    *string       `json:"agentId"`
-	ServiceKey *string       `json:"serviceKey"`
-	ServiceID  *string       `json:"serviceId"`
-	Metric     AlertMetric   `json:"metric"`
-	MetricName string        `json:"metricName"`
-	Operator   AlertOperator `json:"operator"`
-	Threshold  float64       `json:"threshold"`
-	Duration   int           `json:"duration"`
-	Severity   AlertSeverity `json:"severity"`
-	IsEnabled  *bool         `json:"isEnabled"`
-	Cooldown   int           `json:"cooldown"`
-	Message    string        `json:"message"`
-	ChannelIDs []string      `json:"channelIds"`
+	Name           string        `json:"name"`
+	Type           AlertRuleType `json:"type"`
+	AgentID        *string       `json:"agentId"`
+	ServiceKey     *string       `json:"serviceKey"`
+	ServiceID      *string       `json:"serviceId"`
+	Metric         AlertMetric   `json:"metric"`
+	MetricName     string        `json:"metricName"`
+	Operator       AlertOperator `json:"operator"`
+	Threshold      float64       `json:"threshold"`
+	Duration       int           `json:"duration"`
+	Severity       AlertSeverity `json:"severity"`
+	IsEnabled      *bool         `json:"isEnabled"`
+	Cooldown       int           `json:"cooldown"`
+	Message        string        `json:"message"`
+	ChannelIDs     []string      `json:"channelIds"`
+	RepeatInterval int           `json:"repeatInterval"`
+	RepeatMax      *int          `json:"repeatMax"`
 }
 
 // ToAlertRule converts request into model with defaults applied
@@ -147,43 +153,70 @@ func (r *AlertRuleCreateRequest) ToAlertRule(id string) *AlertRule {
 	if r.Cooldown <= 0 {
 		r.Cooldown = 300
 	}
+	repeatMax := DefaultRepeatMax
+	if r.RepeatMax != nil {
+		repeatMax = *r.RepeatMax
+	}
 	now := time.Now()
 	return &AlertRule{
-		ID:         id,
-		Name:       r.Name,
-		Type:       r.Type,
-		AgentID:    r.AgentID,
-		ServiceKey: r.ServiceKey,
-		ServiceID:  r.ServiceID,
-		Metric:     r.Metric,
-		MetricName: r.MetricName,
-		Operator:   r.Operator,
-		Threshold:  r.Threshold,
-		Duration:   r.Duration,
-		Severity:   r.Severity,
-		IsEnabled:  isEnabled,
-		Cooldown:   r.Cooldown,
-		Message:    r.Message,
-		ChannelIDs: r.ChannelIDs,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		RepeatInterval: r.RepeatInterval,
+		RepeatMax:      repeatMax,
+		ID:             id,
+		Name:           r.Name,
+		Type:           r.Type,
+		AgentID:        r.AgentID,
+		ServiceKey:     r.ServiceKey,
+		ServiceID:      r.ServiceID,
+		Metric:         r.Metric,
+		MetricName:     r.MetricName,
+		Operator:       r.Operator,
+		Threshold:      r.Threshold,
+		Duration:       r.Duration,
+		Severity:       r.Severity,
+		IsEnabled:      isEnabled,
+		Cooldown:       r.Cooldown,
+		Message:        r.Message,
+		ChannelIDs:     r.ChannelIDs,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 }
 
 // AlertRuleUpdateRequest is the API request to update a rule (partial)
 type AlertRuleUpdateRequest struct {
-	Name       *string        `json:"name"`
-	AgentID    *string        `json:"agentId"`
-	ServiceKey *string        `json:"serviceKey"`
-	ServiceID  *string        `json:"serviceId"`
-	Metric     *AlertMetric   `json:"metric"`
-	MetricName *string        `json:"metricName"`
-	Operator   *AlertOperator `json:"operator"`
-	Threshold  *float64       `json:"threshold"`
-	Duration   *int           `json:"duration"`
-	Severity   *AlertSeverity `json:"severity"`
-	IsEnabled  *bool          `json:"isEnabled"`
-	Cooldown   *int           `json:"cooldown"`
-	Message    *string        `json:"message"`
-	ChannelIDs *[]string      `json:"channelIds"`
+	Name           *string        `json:"name"`
+	AgentID        *string        `json:"agentId"`
+	ServiceKey     *string        `json:"serviceKey"`
+	ServiceID      *string        `json:"serviceId"`
+	Metric         *AlertMetric   `json:"metric"`
+	MetricName     *string        `json:"metricName"`
+	Operator       *AlertOperator `json:"operator"`
+	Threshold      *float64       `json:"threshold"`
+	Duration       *int           `json:"duration"`
+	Severity       *AlertSeverity `json:"severity"`
+	IsEnabled      *bool          `json:"isEnabled"`
+	Cooldown       *int           `json:"cooldown"`
+	Message        *string        `json:"message"`
+	ChannelIDs     *[]string      `json:"channelIds"`
+	RepeatInterval *int           `json:"repeatInterval"`
+	RepeatMax      *int           `json:"repeatMax"`
+}
+
+// DefaultRepeatMax is the repeat count a new rule gets (the form shows it even while repeat is off).
+const DefaultRepeatMax = 6
+
+// RepeatError explains why repeat settings are out of range for the rule type, or returns "".
+// Only service rules repeat: resource and request rules already re-alert every cooldown, and log
+// and metric rules dedup per series with no recovery to stop at.
+func RepeatError(t AlertRuleType, interval, maxCount int) string {
+	if interval != 0 && t != AlertRuleTypeService {
+		return "repeat alerts are only available for uptime rules"
+	}
+	if interval != 0 && (interval < 60 || interval > MaxAlertCooldown) {
+		return "repeatInterval must be 0 or between 60 and 86400 seconds"
+	}
+	if maxCount < 0 || maxCount > 100 {
+		return "repeatMax must be between 0 and 100"
+	}
+	return ""
 }

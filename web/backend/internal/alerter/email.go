@@ -196,6 +196,9 @@ func htmlBody(n Notification, link string) string {
 	if link != "" {
 		fmt.Fprintf(&b, `<p style="margin:16px 0 0"><a href="%s">EveryUp에서 보기</a></p>`, html.EscapeString(link))
 	}
+	if ack := ackLink(n); ack != "" {
+		fmt.Fprintf(&b, `<p style="margin:8px 0 0"><a href="%s">확인하기</a></p>`, html.EscapeString(ack))
+	}
 	b.WriteString(`</div>`)
 	return b.String()
 }

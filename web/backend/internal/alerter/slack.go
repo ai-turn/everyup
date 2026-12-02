@@ -24,6 +24,7 @@ func NewSlackProvider(webhookURL string) *SlackProvider {
 
 // Send sends a notification to Slack
 func (p *SlackProvider) Send(notification Notification) error {
+	notification = withAckLink(notification, func(link string) string { return "<" + link + "|확인하기>" })
 	var payload map[string]interface{}
 
 	switch notification.AlertType {

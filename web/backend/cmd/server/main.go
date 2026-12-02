@@ -150,6 +150,12 @@ func main() {
 	localCollector := collector.NewLocalCollector(localHostID)
 	collectorMgr.Register(localCollector)
 
+	// Rule breaches open before a restart cannot be tracked to recovery (request rules keep their
+	// state in memory): close them, and the next alert opens a fresh one.
+	if err := database.NewIncidentRepository().ResolveAllBreaches(time.Now()); err != nil {
+		log.Printf("Failed to close open alert breaches: %v", err)
+	}
+
 	// Wire up RuleEvaluator for resource alert rules
 	alertMgr := alerter.NewManager()
 	evaluator := alerter.NewRuleEvaluator(alertMgr, cfg.System.CollectInterval)

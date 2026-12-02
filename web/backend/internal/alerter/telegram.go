@@ -27,6 +27,7 @@ func NewTelegramProvider(botToken, chatID string) *TelegramProvider {
 
 // Send sends a notification to Telegram
 func (p *TelegramProvider) Send(notification Notification) error {
+	notification = withAckLink(notification, func(link string) string { return "[확인하기](" + link + ")" })
 	var message string
 
 	switch notification.AlertType {

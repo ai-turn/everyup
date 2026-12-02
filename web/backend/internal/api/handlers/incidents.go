@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/checker"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -20,6 +21,8 @@ type IncidentHandler struct {
 	agentRepo   *database.AgentRepository
 	metricRepo  *database.MetricRepository
 	serviceRepo *database.ServiceRepository
+	ruleRepo    *database.AlertRuleRepository
+	evaluator   *alerter.ServiceRuleEvaluator // stops repeats and sends the 확인 notice; nil in some tests
 }
 
 // NewIncidentHandler creates a new incident handler
@@ -29,8 +32,12 @@ func NewIncidentHandler() *IncidentHandler {
 		agentRepo:   database.NewAgentRepository(),
 		metricRepo:  database.NewMetricRepository(),
 		serviceRepo: database.NewServiceRepository(),
+		ruleRepo:    database.NewAlertRuleRepository(),
 	}
 }
+
+// SetEvaluator wires the uptime rule evaluator that owns repeat alerts.
+func (h *IncidentHandler) SetEvaluator(e *alerter.ServiceRuleEvaluator) { h.evaluator = e }
 
 // GetAll returns all incidents
 func (h *IncidentHandler) GetAll(c *fiber.Ctx) error {
@@ -149,7 +156,11 @@ func (h *IncidentHandler) GetByService(c *fiber.Ctx) error {
 	now := time.Now()
 	out := make([]models.TimelineIncident, 0, len(uptime))
 	for _, in := range uptime {
-		out = append(out, uptimeEpisode(in, now))
+		ep := uptimeEpisode(in, now)
+		if ep.Active && h.evaluator != nil {
+			ep.Repeat = h.evaluator.RepeatStateFor(in.ServiceID)
+		}
+		out = append(out, ep)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": out})
 }
@@ -233,5 +244,7 @@ func uptimeEpisode(in database.UptimeIncident, now time.Time) models.TimelineInc
 		DurationSec: int64(end.Sub(in.StartedAt).Seconds()),
 		Active:      in.ResolvedAt == nil,
 		Message:     in.Message,
+		ID:          in.ID,
+		Ack:         in.Ack,
 	}
 }

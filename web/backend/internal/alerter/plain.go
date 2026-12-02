@@ -75,5 +75,8 @@ func plainText(n Notification, link string) string {
 	if link != "" {
 		fmt.Fprintf(&b, "\nEveryUp에서 보기: %s\n", link)
 	}
+	if ack := ackLink(n); ack != "" {
+		fmt.Fprintf(&b, "확인하기: %s\n", ack)
+	}
 	return b.String()
 }

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"github.com/aiturn/everyup/internal/config"
+	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 	"github.com/gofiber/fiber/v2"
 )
@@ -19,7 +20,8 @@ func auditDaysOf(cfg *config.Config) int {
 // settingsData is the GET/PUT /settings payload.
 func settingsData(consecutiveFailures int, metrics, logs string, auditDays, collectInterval int) fiber.Map {
 	return fiber.Map{
-		"alerts":    fiber.Map{"consecutiveFailures": consecutiveFailures},
+		// ackNotify lives in app_settings, not config.json, so it saves even without a config file.
+		"alerts":    fiber.Map{"consecutiveFailures": consecutiveFailures, "ackNotify": database.AckNotifyEnabled()},
 		"retention": fiber.Map{"metrics": metrics, "logs": logs, "auditDays": auditDays},
 		"system":    fiber.Map{"collectInterval": collectInterval},
 	}
@@ -54,7 +56,8 @@ func (h *SettingsHandler) Get(c *fiber.Ctx) error {
 // UpdateSettingsRequest is the request body for updating settings
 type UpdateSettingsRequest struct {
 	Alerts *struct {
-		ConsecutiveFailures int `json:"consecutiveFailures"`
+		ConsecutiveFailures int   `json:"consecutiveFailures"`
+		AckNotify           *bool `json:"ackNotify"`
 	} `json:"alerts"`
 	Retention *struct {
 		Metrics   string `json:"metrics"`
@@ -97,6 +100,11 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	collectInterval := cfg.System.CollectInterval
 	auditDays := auditDaysOf(cfg)
 	before := settingsData(consecutiveFailures, metricsRetention, logsRetention, auditDays, collectInterval)
+	if req.Alerts != nil && req.Alerts.AckNotify != nil {
+		if err := database.SetAckNotify(*req.Alerts.AckNotify); err != nil {
+			return internalError(c, ErrCodeDatabase, err)
+		}
+	}
 
 	// Apply provided fields
 	if req.Alerts != nil {

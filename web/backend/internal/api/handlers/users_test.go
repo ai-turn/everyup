@@ -52,7 +52,11 @@ func TestRoleGuard_ViewerBlockedOnEveryWriteRoute(t *testing.T) {
 	ts.setupAdmin(t, "admin", "testpass123")
 	_, viewer := createUser(t, "viewer@example.com", models.RoleViewer, "viewerpass1")
 
-	allowed := map[string]bool{"POST /api/v1/auth/password": true}
+	allowed := map[string]bool{
+		"POST /api/v1/auth/password":       true,
+		"POST /api/v1/incidents/:id/ack":   true,
+		"DELETE /api/v1/incidents/:id/ack": true,
+	}
 	checked := 0
 	for _, r := range ts.App.GetRoutes(true) {
 		switch r.Method {

@@ -19,6 +19,8 @@ func NewIncidentRepository() *IncidentRepository {
 // monitor that produced it. Unlike Docker episodes these are stored explicitly
 // by the checker, so start/end and message are recorded rather than derived.
 type UptimeIncident struct {
+	ID          int64
+	Ack         *models.Acknowledgement
 	ServiceID   string
 	ServiceName string
 	ServerID    string // empty when the monitor row is gone or has no server
@@ -47,7 +49,8 @@ func (r *IncidentRepository) uptimeIncidents(serviceID string, days, limit int) 
 	}
 	since := time.Now().AddDate(0, 0, -days)
 	rows, err := DB.Query(`
-SELECT i.service_id, COALESCE(s.name, i.service_id), COALESCE(s.server_id, ''), COALESCE(i.message, ''), i.started_at, i.resolved_at
+SELECT i.id, i.service_id, COALESCE(s.name, i.service_id), COALESCE(s.server_id, ''), COALESCE(i.message, ''), i.started_at, i.resolved_at,
+	i.acknowledged_at, i.acknowledged_by, i.acknowledged_by_user_id, i.ack_source
 FROM incidents i
 LEFT JOIN services s ON s.id = i.service_id
 WHERE (i.started_at >= ? OR i.resolved_at IS NULL) AND (? = '' OR i.service_id = ?)
@@ -61,10 +64,14 @@ LIMIT ?`, since, serviceID, serviceID, limit)
 	out := make([]UptimeIncident, 0)
 	for rows.Next() {
 		var in UptimeIncident
-		var resolved sql.NullTime
-		if err := rows.Scan(&in.ServiceID, &in.ServiceName, &in.ServerID, &in.Message, &in.StartedAt, &resolved); err != nil {
+		var resolved, ackAt sql.NullTime
+		var ackBy, ackSource sql.NullString
+		var ackUser sql.NullInt64
+		if err := rows.Scan(&in.ID, &in.ServiceID, &in.ServiceName, &in.ServerID, &in.Message, &in.StartedAt, &resolved,
+			&ackAt, &ackBy, &ackUser, &ackSource); err != nil {
 			return nil, err
 		}
+		in.Ack = scanAck(ackAt, ackBy, ackUser, ackSource)
 		if resolved.Valid {
 			in.ResolvedAt = &resolved.Time
 		}

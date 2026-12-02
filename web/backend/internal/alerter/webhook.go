@@ -30,8 +30,10 @@ type WebhookPayload struct {
 	Threshold *float64               `json:"threshold,omitempty"`
 	LogLevel  string                 `json:"logLevel,omitempty"`
 	Metadata  map[string]interface{} `json:"metadata,omitempty"`
-	Time      time.Time              `json:"time"`          // RFC 3339
-	URL       string                 `json:"url,omitempty"` // EveryUp page; needs EVERYUP_PUBLIC_URL
+	Time      time.Time              `json:"time"`             // RFC 3339
+	URL       string                 `json:"url,omitempty"`    // EveryUp page; needs EVERYUP_PUBLIC_URL
+	AckURL    string                 `json:"ackUrl,omitempty"` // login-required 확인하기 page; needs EVERYUP_PUBLIC_URL
+	Note      string                 `json:"note,omitempty"`   // "반복 2/6", "확인 알림"
 }
 
 // WebhookTarget is what the alert is about.
@@ -85,12 +87,17 @@ func buildWebhookPayload(n Notification) WebhookPayload {
 		Metadata:  n.Metadata,
 		Time:      n.Time,
 		URL:       targetLink(n),
+		AckURL:    ackLink(n),
+		Note:      n.Note,
 	}
 	if n.AlertType == AlertTypeTest {
 		p.Event = "test"
 	}
 	if n.Recovered {
 		p.Status = "resolved"
+	}
+	if n.Note == NoteAcknowledged {
+		p.Status = "acknowledged"
 	}
 	if n.Metric != "" && n.AlertType != AlertTypeLog {
 		v, t := n.Value, n.Threshold
