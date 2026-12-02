@@ -7,35 +7,13 @@ import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { ServerTable } from '../../features/servers/components/ServerTable';
 import { ALL_LOGS_PATH, NEW_SERVER_PATH, SERVERS_PATH, rememberServersSearch, serverPath } from '../../features/servers/serverPaths';
 import { ServerAddPanel } from '../../features/servers/components/ServerAddPanel';
-import { parseStateFilter, stateChipOptions, type ServerRow } from '../../features/servers/serverStatus';
+import { matchServerTargets, parseStateFilter, stateChipOptions, type ServerRow } from '../../features/servers/serverStatus';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useListSearch } from '../../hooks/useListSearch';
 import { useSpinAction } from '../../hooks/useSpinAction';
-import type { ObservedServiceMetricName } from '../../services/api';
-import { metricTitle } from '../../features/metrics/metricPresentation';
 import { Plus, RefreshCwOff, Search, Server } from 'lucide-react';
-
-// 서버 이름이 아니라 소속 대상이 일치하면 그 대상의 이름을 돌려준다. 서버 이름이 일치하면 빈 배열.
-// 옛 메트릭 목록처럼 지표 이름으로도 찾는다. 일치한 지표는 "앱 이름 지표 이름"으로 보인다.
-function matchTargets(row: ServerRow, query: string, catalog: ObservedServiceMetricName[]): string[] | null {
-  if (!query || row.server.name.toLowerCase().includes(query)) return [];
-  const { monitors, apps, infrastructure, containers } = row.targets;
-  const metrics = catalog.flatMap((metric) => {
-    const app = apps.find((candidate) => candidate.id === metric.serviceId);
-    const title = metricTitle(metric);
-    return app && (metric.metricName.toLowerCase().includes(query) || title.toLowerCase().includes(query)) ? [`${app.name} ${title}`] : [];
-  });
-  const names = [
-    ...monitors.filter((monitor) => monitor.name.toLowerCase().includes(query) || monitor.url.toLowerCase().includes(query)).map((monitor) => monitor.name),
-    ...apps.filter((app) => app.name.toLowerCase().includes(query)).map((app) => app.name),
-    ...(infrastructure?.name.toLowerCase().includes(query) ? [infrastructure.name] : []),
-    ...containers.filter((container) => container.name.toLowerCase().includes(query)).map((container) => container.name),
-    ...new Set(metrics),
-  ];
-  return names.length ? names : null;
-}
 
 function ServerListSkeleton() {
   return <div role="status" className="space-y-label">
@@ -91,7 +69,7 @@ export function ServersPage() {
     const found = new Map<string, string[]>();
     const list = rows.filter((row) => {
       if (connection && (connection === 'docker' ? !row.targets.docker : !hasDirectTargets(row))) return false;
-      const matched = matchTargets(row, search, metricCatalog);
+      const matched = matchServerTargets(row, search, metricCatalog);
       if (matched === null) return false;
       found.set(row.server.id, matched);
       return true;

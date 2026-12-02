@@ -212,7 +212,6 @@ export const targetCountLabels = (counts: TargetCounts): string[] =>
   ([['업타임 모니터', counts.monitors], ['앱', counts.apps], ['인프라 리소스', counts.infrastructure]] as const)
     .filter(([, count]) => count > 0).map(([label, count]) => `${label} ${count}개`);
 
-
 // 앱 페이지의 첫 탭은 로그 > 메트릭 > API 요청 순서로 고른다.
 export const appCapability = (app: ObservedService): 'logs' | 'api' | 'metrics' =>
   app.signals.includes('logs') ? 'logs' : app.signals.includes('metrics') ? 'metrics' : 'api';
@@ -402,3 +401,47 @@ export function buildServerRows(input: {
 /** 이 기능의 상태를 지금 알 수 없다: 목록을 불러오지 못했거나 이전에 불러온 목록이다. */
 export const capabilityUnverified = (row: ServerRow, capability: ServerCapability) =>
   row.unknownCapabilities.includes(capability) || row.staleCapabilities.includes(capability);
+
+// 서버 목록 검색(ServersPage). 서버 이름이 아니라 소속 대상이 일치하면 그 대상의 이름을 돌려준다.
+export function matchServerTargets(row: ServerRow, query: string, catalog: ObservedServiceMetricName[]): string[] | null {
+  if (!query || row.server.name.toLowerCase().includes(query)) return [];
+  const { monitors, apps, infrastructure, containers } = row.targets;
+  const metrics = catalog.flatMap((metric) => {
+    const app = apps.find((candidate) => candidate.id === metric.serviceId);
+    const title = metricTitle(metric);
+    return app && (metric.metricName.toLowerCase().includes(query) || title.toLowerCase().includes(query)) ? [`${app.name} ${title}`] : [];
+  });
+  const names = [
+    ...monitors.filter((monitor) => monitor.name.toLowerCase().includes(query) || monitor.url.toLowerCase().includes(query)).map((monitor) => monitor.name),
+    ...apps.filter((app) => app.name.toLowerCase().includes(query)).map((app) => app.name),
+    ...(infrastructure?.name.toLowerCase().includes(query) ? [infrastructure.name] : []),
+    ...containers.filter((container) => container.name.toLowerCase().includes(query)).map((container) => container.name),
+    ...new Set(metrics),
+  ];
+  return names.length ? names : null;
+}
+
+const INFRA_TAKEN = '인프라 리소스가 이미 있습니다';
+const DOCKER_TAKEN = 'Docker Collector가 이미 있습니다';
+
+// OpenTelemetry Collector로 직접 연결한 인프라 리소스. Docker Collector의 호스트 지표(`everyup-agent`)는 Docker Collector를 따른다.
+export const otelInfrastructure = (row: ServerRow) => row.targets.infrastructure?.adapter === 'otel-collector' ? row.targets.infrastructure : undefined;
+
+/**
+ * 이 서버(row)와 고른 서버들을 합칠 때의 규칙(같은 호스트 합치기, ADR 0012). 고르지 않은 후보를 막는 까닭과, 호스트 지표 출처를
+ * 골라야 하는지를 정한다. 서버 하나에 Docker Collector와 OpenTelemetry 인프라 리소스는 각각 하나다.
+ */
+export function mergeRules(row: ServerRow, selected: ServerRow[], checked: ReadonlySet<string>, infraUnknown: boolean) {
+  const merged = [row, ...selected];
+  const infraTaken = !infraUnknown && merged.some((candidate) => otelInfrastructure(candidate));
+  const dockerTaken = merged.some((candidate) => candidate.targets.docker);
+  const blockedBy = (candidate: ServerRow) => {
+    if (checked.has(candidate.server.id)) return null;
+    if (dockerTaken && candidate.targets.docker) return DOCKER_TAKEN;
+    return infraTaken && otelInfrastructure(candidate) ? INFRA_TAKEN : null;
+  };
+  // 합친 서버의 Docker Collector가 호스트 지표를 모으고 OpenTelemetry Collector 리소스도 있으면 출처를 고른다.
+  const docker = merged.find((candidate) => candidate.targets.docker);
+  const needsInfraSource = Boolean(docker && dockerCollects(docker.targets, 'infrastructure')) && merged.some((candidate) => otelInfrastructure(candidate));
+  return { blockedBy, needsInfraSource };
+}

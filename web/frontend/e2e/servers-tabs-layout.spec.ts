@@ -162,14 +162,6 @@ test.describe('at 1440x1000', () => {
     await expect(dialog).not.toContainText('서비스');
   });
 
-  test('moving an app with several signals says all of its data moves', async ({ page }) => {
-    await page.goto(`./servers/${EDGE}/apps/observed_mock_orders`);
-    await (await menuItem(appHeader(page), '다른 서버로 옮기기')).click();
-    const dialog = page.getByRole('dialog', { name: '다른 서버로 옮기기' });
-    await expect(dialog).toContainText('옮길 앱: orders-api');
-    await expect(dialog).toContainText('이 앱의 로그, API 요청, 메트릭 데이터가 함께 옮겨집니다.');
-  });
-
   test('the cause link opens the monitor page on every server tab', async ({ page }) => {
     for (const path of ['', '/uptime', '/logs']) {
       await page.goto(`./servers/${EDGE}${path}`);

@@ -5,13 +5,13 @@ import { dockerService, uptimeFixture } from './fixtures/uptime';
 // 옛 기능별 메뉴의 주소는 서버 화면으로 바뀐다(설계 6.2). 이미 보낸 알림과 북마크의 링크가 이 경로로 온다.
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다.
 
-for (const path of ['uptime', 'infrastructure', 'api', 'metrics', 'services']) {
-  test(`./${path} goes to the server list`, async ({ page }) => {
+test('the old menu addresses go to the server list', async ({ page }) => {
+  for (const path of ['uptime', 'infrastructure', 'api', 'metrics', 'services']) {
     await page.goto(`./${path}`);
-    await expect(page).toHaveURL(/\/servers$/);
+    await expect(page, path).toHaveURL(/\/servers$/);
     await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
-  });
-}
+  }
+});
 
 test('a monitor address goes to the monitor page under its server', async ({ page }) => {
   await page.goto('./uptime/uptime_mock_docs');
@@ -54,24 +54,19 @@ test('api and metrics addresses go to the app page, with the traces view as the 
 });
 
 // 2026-11-21 이전의 서버 탭 안 앱 주소. 알림·북마크·공유한 링크가 이 경로로 온다.
-for (const [old, tab] of [['logs', 'logs'], ['api', 'requests'], ['metrics', 'metrics']] as const) {
+// 탭과 쿼리의 매핑(api → requests, tab=traces → traces)은 serverPaths.test.ts의 legacyAppPath가 본다. 여기서는 이동과 뒤로 가기를 본다.
+for (const [old, tab] of [['logs', 'logs']] as const) {
   test(`the old server ${old} tab address of an app goes to the app page ${tab} tab with its query and hash`, async ({ page }) => {
     await page.goto('./servers');
     await page.goto(`./servers/server_mock_edge_host_01/${old}/observed_mock_orders?traceId=t1&range=24h#x`);
     await expect(page).toHaveURL(new RegExp(`/servers/server_mock_edge_host_01/apps/observed_mock_orders\\?tab=${tab}&traceId=t1&range=24h#x$`));
     await expect(page.getByRole('heading', { level: 1, name: 'orders-api' })).toBeVisible();
-    await expect(page.getByRole('tab', { selected: true })).toHaveText(tab === 'logs' ? '로그' : tab === 'requests' ? 'API 요청' : '메트릭');
+    await expect(page.getByRole('tab', { selected: true })).toHaveText('로그');
     // 바꾼 주소가 옛 주소를 대신해 뒤로 가기가 옛 주소로 돌아가지 않는다.
     await page.goBack();
     await expect(page).toHaveURL(/\/servers$/);
   });
 }
-
-test('the old api tab address keeps its traces view as the traces tab', async ({ page }) => {
-  await page.goto('./servers/server_mock_edge_host_01/api/observed_mock_orders?tab=traces&range=1h');
-  await expect(page).toHaveURL(/\/apps\/observed_mock_orders\?tab=traces&range=1h$/);
-  await expect(page.getByRole('tab', { name: '트레이스' })).toHaveAttribute('aria-selected', 'true');
-});
 
 test('an infrastructure address goes to the server infrastructure tab', async ({ page }) => {
   await page.goto('./infrastructure/infra_mock_db_01');
@@ -112,7 +107,8 @@ test('the old Docker connect address opens server adding with Docker Collector c
   }
 });
 
-for (const [old, tab] of [['', ''], ['/infrastructure', '/infrastructure'], ['/logs', '/logs'], ['/api', '/api'], ['/services', '']] as const) {
+// 탭 매핑은 serverPaths.test.ts의 legacyAgentPath가 본다. 여기서는 이동, 쿼리·해시, 뒤로 가기를 본다.
+for (const [old, tab] of [['/infrastructure', '/infrastructure']] as const) {
   test(`the old Docker environment address agents/:id${old} goes to the server${tab || ' overview'} with its query and hash`, async ({ page }) => {
     await page.goto('./servers');
     await page.goto(`./agents/agent_demo_01${old}?range=24h#x`);

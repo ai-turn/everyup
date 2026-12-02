@@ -153,7 +153,16 @@ Vitest는 node 환경이며 jsdom이나 testing-library가 없다. 따라서 옮
 - **uptime-checks "a private address refused by the server"**: MOVE → KEEP. 문구는 `errors`가 정하지만 이 테스트가 보는 것은 오류가 URL 칸 아래로 가고 포커스·`aria-describedby`로 연결되는지다.
 - **uptime-docker "daily totals … event timeline"**: MOVE → trim. 가중 계산은 `dockerUptimeFigures` 단위 테스트로 옮기고, e2e에는 이벤트 타임라인 이름만 남긴다(타임라인을 보는 e2e가 이것뿐이다).
 
+서버 영역에서 바꾼 판정:
+
+- **servers-refresh "failing monitor could not be checked"**: MOVE → KEEP. 판정(`stale`이면 대기, `업타임 확인 불가`)은 `buildServerRows` 단위 테스트에 더했지만, e2e가 지키는 것은 다시 불러오기가 실패한 순간 목록과 머리말이 같은 판정을 하는 흐름이다(이전 데이터 표시 가드).
+- **servers-refresh "tab row stays put at 1440px"·"no horizontal scroll at 320px"**: MERGE → KEEP. 감사에서 servers-tabs-layout과 겹친다고 봤지만, 탭 줄 위치 검사는 servers-refresh에만 있고 320px 검사는 데이터(가로챈 API와 데모)가 달라 가로 넘침 가드를 줄이지 않는다.
+- **servers-refresh "choosing the selected tab again"**: MERGE 대상을 바꿨다. 이것은 검색어와 보기까지 지우는지 보므로, 부분 집합인 servers-detail "reselecting a tab"을 지운다.
+- **servers-detail "capabilities without targets"**, **servers-list "connection filter splits Docker"**, **servers-tabs-layout "the server log list calls its targets apps"**: KEEP. 앞의 둘은 연결 버튼 → 탭 이동 → 대화 상자 → 새로고침, 필터 → 주소 → 해제의 흐름이고, 셋째는 연결 해제 대화 상자의 문구를 보는 유일한 테스트다.
+- **infrastructure "a host that has not sent metrics yet"**: servers-infrastructure의 "connecting infrastructure to an empty server"와 같은 연결 흐름이라 지운다(감사의 MERGE 그대로).
+
 | PR | 내용 | e2e | Vitest | 상태 |
 | --- | --- | --- | --- | --- |
-| 1 | 순수 함수 spec 23개를 Vitest로 | 636 → 613 | 105 → 128 | #226 |
-| 2 | 업타임: 함수 추출(`monitorDraft`·`historyDays`·`responseSlots`·`dockerUptimeFigures`·`checkHistoryNote`·`matchesMonitorSearch`·`thresholdRules`)과 e2e 20개 정리 | 613 → 593 | 128 → 166 | 진행 중 |
+| 1 | 순수 함수 spec 23개를 Vitest로 | 636 → 613 | 105 → 128 | #226 머지 |
+| 2 | 업타임: 함수 추출(`monitorDraft`·`historyDays`·`responseSlots`·`dockerUptimeFigures`·`checkHistoryNote`·`matchesMonitorSearch`·`thresholdRules`)과 e2e 20개 정리 | 613 → 593 | 128 → 166 | #227 머지 |
+| 3 | 서버: `buildServerRows` 판정·원인·정렬, `infrastructurePanelStatus`, `matchServerTargets`·`mergeRules`(추출), `legacyAgentPath`(추출)·`legacyAppPath`, `signalList` 단위 테스트와 e2e 23개 정리 | 593 → 570 | 166 → 184 | 진행 중 |

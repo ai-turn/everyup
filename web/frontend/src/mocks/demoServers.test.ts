@@ -114,6 +114,16 @@ test('uptime figures agree across the list, the detail KPIs and the daily bars',
   });
 });
 
+// e2e servers-list에서 옮겼다: Docker Collector의 호스트 지표는 같은 ID의 Docker 서버에 붙는다(ADR 0012).
+test('Docker host metrics belong to the Docker server', () => {
+  const docker = mockRouter<InfrastructureResource[]>('/infrastructure-resources').filter(row => row.adapter === 'everyup-agent');
+  expect(docker.length).toBeGreaterThan(0);
+  for (const resource of docker) expect(resource.serverId).toBe(resource.id);
+  const servers = docker.map(resource => ({ id: resource.id, name: resource.name, createdAt: resource.createdAt, updatedAt: resource.updatedAt }));
+  const rows = buildServerRows({ servers, monitors: [], apps: [], infrastructure: docker });
+  for (const resource of docker) expect(rows.find(row => row.server.id === resource.id)?.targets.infrastructure?.id).toBe(resource.id);
+});
+
 // 실제 API처럼 2·5·20분 버킷이 빈틈없이 이어져야 응답 시간 차트가 떨어진 점이 아니라 선으로 그려진다.
 test('Docker service response buckets match the chart bucket size', () => {
   const service = mockRouter<AgentServiceFlat[]>('/agents/services/all')[0];

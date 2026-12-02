@@ -5,13 +5,10 @@ import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type MergeInfrastructure } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
-import { capabilityUnverified, countTargets, dockerCollects, hasTargets, targetCountLabels, type ServerRow } from '../serverStatus';
+import { capabilityUnverified, countTargets, hasTargets, mergeRules, targetCountLabels, type ServerRow } from '../serverStatus';
 import { InfraSourceChoice } from './InfraSourceChoice';
 import { TargetCountList } from './TargetCountList';
 import { X } from 'lucide-react';
-
-const INFRA_TAKEN = '인프라 리소스가 이미 있습니다';
-const DOCKER_TAKEN = 'Docker Collector가 이미 있습니다';
 
 const ERRORS: Record<string, string> = {
   SERVER_HAS_INFRASTRUCTURE: '두 서버 모두 인프라 리소스가 있어서 합칠 수 없습니다.',
@@ -20,34 +17,10 @@ const ERRORS: Record<string, string> = {
 };
 const errorMessage = (error: unknown) => (error instanceof ApiError && ERRORS[error.code ?? '']) || getErrorMessage(error);
 
-// OpenTelemetry Collector로 직접 연결한 인프라 리소스. Docker Collector의 호스트 지표(`everyup-agent`)는 Docker Collector를 따른다.
-const otelInfrastructure = (row: ServerRow) => row.targets.infrastructure?.adapter === 'otel-collector' ? row.targets.infrastructure : undefined;
-
 const INFRA_SOURCE_EFFECTS: Record<MergeInfrastructure, string> = {
   docker: 'OpenTelemetry Collector 리소스는 연결을 중지합니다. 수집한 기록은 남습니다.',
   otel: 'Docker Collector의 수집에서 인프라를 뺍니다. 합친 뒤 서버에서 적용 명령을 한 번 실행합니다.',
 };
-
-/**
- * 이 서버(row)와 고른 서버들을 합칠 때의 규칙(같은 호스트 합치기, ADR 0012). 고르지 않은 후보를 막는 까닭과, 호스트 지표 출처를
- * 골라야 하는지를 정한다. 서버 하나에 Docker Collector와 OpenTelemetry 인프라 리소스는 각각 하나다.
- */
-function mergeRules(row: ServerRow, selected: ServerRow[], checked: ReadonlySet<string>, infraUnknown: boolean) {
-  const merged = [row, ...selected];
-  const infraTaken = !infraUnknown && merged.some((candidate) => otelInfrastructure(candidate));
-  const dockerTaken = merged.some((candidate) => candidate.targets.docker);
-  const blockedBy = (candidate: ServerRow) => {
-    if (checked.has(candidate.server.id)) return null;
-    if (dockerTaken && candidate.targets.docker) return DOCKER_TAKEN;
-    return infraTaken && otelInfrastructure(candidate) ? INFRA_TAKEN : null;
-  };
-  // 합친 서버의 Docker Collector가 호스트 지표를 모으고 OpenTelemetry Collector 리소스도 있으면 출처를 고른다.
-  const docker = merged.find((candidate) => candidate.targets.docker);
-  const needsInfraSource = Boolean(docker && dockerCollects(docker.targets, 'infrastructure')) && merged.some((candidate) => otelInfrastructure(candidate));
-  return { blockedBy, needsInfraSource };
-}
-
-
 
 /**
  * 다른 서버들을 이 서버로 가져온다. 선택한 서버의 대상은 이 서버로 옮겨지고 선택한 서버는 삭제된다.

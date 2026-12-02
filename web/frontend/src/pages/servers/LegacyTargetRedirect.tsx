@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ButtonLink, EmptyState } from '../../components/common';
-import { legacyAppPath, monitorPath, serverPath, SERVERS_PATH, type ServerCapability } from '../../features/servers/serverPaths';
+import { legacyAgentPath, legacyAppPath, monitorPath, serverPath, SERVERS_PATH, type ServerCapability } from '../../features/servers/serverPaths';
 import { api } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { CircleAlert, LoaderCircle, SearchX } from 'lucide-react';
@@ -115,8 +115,7 @@ export function LegacyServerTabRedirect() {
 export function LegacyEnvironmentRedirect() {
   const { agentId = '', tab } = useParams<{ agentId: string; tab?: string }>();
   const { search, hash, state } = useLocation();
-  const serverTab = tab === 'infrastructure' || tab === 'logs' || tab === 'api' ? tab : undefined;
-  return <Navigate to={`${serverPath(agentId, serverTab)}${search}${hash}`} replace state={state} />;
+  return <Navigate to={`${legacyAgentPath(agentId, tab)}${search}${hash}`} replace state={state} />;
 }
 
 /**

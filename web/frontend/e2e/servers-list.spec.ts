@@ -1,6 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockRouter } from '../src/services/mockRouter';
-import type { InfrastructureResource } from '../src/services/api';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다.
 const table = (page: Page) => page.getByRole('table', { name: '서버 그리드' });
@@ -106,21 +104,6 @@ test('status summary and connection filter narrow the list', async ({ page }) =>
   await expect(chips.getByRole('button', { name: /장애/ })).toHaveText(/장애\s*1$/);
   await expect(chips.getByRole('button', { name: /확인 필요/ })).toHaveText(/확인 필요\s*1$/);
   await expect(chips.getByRole('button', { name: /정상/ })).toHaveText(/정상\s*1$/);
-});
-
-test('server name opens the server address', async ({ page }) => {
-  await page.goto('./servers');
-  await page.getByRole('link', { name: 'payments-api', exact: true }).click();
-  await expect(page).toHaveURL(/\/servers\/server_mock_payments_api$/);
-});
-
-// Docker 환경은 같은 ID의 서버다(ADR 0012). Docker Collector의 호스트 지표는 그 서버의 인프라다.
-test('Docker host metrics belong to the Docker server', async ({ page }) => {
-  const docker = mockRouter<InfrastructureResource[]>('/infrastructure-resources').filter(row => row.adapter === 'everyup-agent');
-  expect(docker.length).toBeGreaterThan(0);
-  for (const resource of docker) expect(resource.serverId).toBe(resource.id);
-  await page.goto('./servers');
-  await expect(rowOf(page, 'worker-cluster').getByRole('cell').nth(2)).toHaveText(/^\d+(\.\d)?%/);
 });
 
 test('the connection filter splits Docker servers from directly connected ones', async ({ page }) => {
