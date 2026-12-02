@@ -20,18 +20,6 @@ test('[04] direct detail and browser back preserve the searched list', async ({ 
   await expect(page.getByRole('region', { name: '업타임 대상' }).getByRole('link')).toHaveText(['Public API']);
 });
 
-// 목록에서 연 상세의 `모니터 목록` 링크는 목록에서 넘겨받은 주소로 돌아가 검색어를 되살린다(옛 화면의 경로 표시 `업타임`과 같은 동작).
-test('[04] returning from a detail to the list keeps the search', async ({ page }) => {
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/uptime');
-  const search = page.getByRole('textbox', { name: '모니터 검색' });
-  await search.fill('Public');
-  await page.getByRole('link', { name: 'Public API', exact: true }).click();
-  await expect(page).toHaveURL(/\/servers\/server-1\/monitors\/http-monitor$/);
-  await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
-  await expect(search).toHaveValue('Public');
-});
-
 for (const key of ['shop:api', 'worker%ready', 'svc%2Fraw', '주문 서비스']) {
   test(`[04] Docker key ${key} survives navigation and a deep reload`, async ({ page }) => {
     const state = await uptimeFixture(page);

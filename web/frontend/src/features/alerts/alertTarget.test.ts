@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule } from '../../services/api';
-import { alertRuleNewPath, alertRulesPath, alertTargetInitial, matchesAlertTarget, parseAlertTarget, type AlertTarget } from './alertTarget';
+import { alertRuleNewPath, alertRulesPath, alertTargetInitial, matchesAlertTarget, parseAlertTarget, thresholdRules, type AlertTarget } from './alertTarget';
 
 const targets: AlertTarget[] = [
   { kind: 'direct', serviceId: 'svc 1' },
@@ -53,5 +53,33 @@ describe('matchesAlertTarget', () => {
     const target = targets[1];
     expect(matchesAlertTarget(rule({ agentId: 'a1', serviceKey: 'web/api' }), target)).toBe(true);
     expect(matchesAlertTarget(rule({ agentId: 'a2', serviceKey: 'web/api' }), target)).toBe(false);
+  });
+});
+
+// e2e uptime-alerts·uptime-checks에서 옮겼다. 규칙 탭으로 넘기는 링크는 e2e(Docker 대상)가 본다.
+describe('thresholdRules', () => {
+  const rule = (id: string, fields: Partial<AlertRule> = {}) => ({ id, isEnabled: true, metric: 'response_time', ...fields }) as AlertRule;
+  const responseTime = new Set(['response_time'] as const);
+
+  for (const [target, fields, other] of [
+    [targets[0], { serviceId: 'svc 1' }, { serviceId: 'other' }],
+    [targets[1], { agentId: 'a1', serviceKey: 'web/api' }, { agentId: 'other', serviceKey: 'web/api' }],
+  ] as const) {
+    it(`keeps only enabled rules for the exact ${target.kind} target and metric`, () => {
+      const rules = [rule('Exact', fields), rule('Disabled', { ...fields, isEnabled: false }), rule('Global'), rule('Other target', other), rule('Other metric', { ...fields, metric: 'cpu' })];
+      expect(thresholdRules(rules, target, responseTime).map((r) => r.id)).toEqual(['Exact']);
+    });
+  }
+
+  it('includes rules for every target only when asked (certificate days left)', () => {
+    const cert = new Set(['cert_days_left'] as const);
+    const rules = [rule('Global', { metric: 'cert_days_left' })];
+    expect(thresholdRules(rules, targets[0], cert)).toEqual([]);
+    expect(thresholdRules(rules, targets[0], cert, undefined, true).map((r) => r.id)).toEqual(['Global']);
+  });
+
+  it('matches the metric name when one is given', () => {
+    const rules = [rule('A', { serviceId: 'svc 1', metricName: 'a' }), rule('B', { serviceId: 'svc 1', metricName: 'b' })];
+    expect(thresholdRules(rules, targets[0], responseTime, 'b').map((r) => r.id)).toEqual(['B']);
   });
 });

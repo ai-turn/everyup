@@ -19,7 +19,7 @@ import { UptimeLatestCheck } from './UptimeLatestCheck';
 import { UptimeMonitorDialog } from './UptimeMonitorDialog';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeOverview } from './UptimeOverview';
-import { uptimeKpis } from '../uptimeKpis';
+import { certWarnDaysOf, uptimeKpis } from '../uptimeKpis';
 import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
 import { PushSignalSection } from './PushSignalSection';
 import { maintenanceDayLines, rangeLabel, runsOnDate } from '../../maintenance/maintenanceText';
@@ -368,7 +368,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           stats={uptimeKpis({
             uptime24h: monitor.uptime, uptime30d: summary && summary.totalChecks > 0 ? summary.uptime : undefined,
             certExpiresAt: monitor.certExpiresAt,
-            certWarnDays: certRules.length > 0 ? Math.max(...certRules.map(rule => rule.threshold)) : undefined,
+            certWarnDays: certWarnDaysOf(certRules),
           })}
           historyUptime={history && history.days.length > 0 ? history.percentage : undefined}
           days={(history?.days ?? []).map((day) => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type AlertMetric, type AlertRule } from '../../services/api';
-import { matchesAlertTarget, type AlertTarget } from './alertTarget';
+import { thresholdRules, type AlertTarget } from './alertTarget';
 
 /**
  * Enabled alert rules aimed at this target for one metric — drawn on its chart
@@ -19,10 +19,5 @@ export function useAlertThresholds(target: AlertTarget, metric: AlertMetric | Al
     return () => { cancelled = true; };
   }, []);
 
-  return rules.filter((rule) =>
-    rule.isEnabled
-    && metrics.has(rule.metric)
-    && (metricName === undefined || rule.metricName === metricName)
-    // includeGlobal: a value judged against "every target" rules too (certificate days left).
-    && (matchesAlertTarget(rule, target) || (includeGlobal && !rule.serviceId && !rule.agentId && !rule.serviceKey)));
+  return thresholdRules(rules, target, metrics, metricName, includeGlobal);
 }

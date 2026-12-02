@@ -163,20 +163,18 @@ test('automatic refresh updates card history while selection and pause actions r
   await expect(page.getByRole('table').getByRole('checkbox')).toHaveCount(0);
 });
 
-for (const mode of ['waiting', 'unavailable', 'paused'] as const) {
-  test('inline history distinguishes ' + mode + ' without inventing a healthy check or an active outage', async ({ page }) => {
-    const state = await uptimeFixture(page);
-    // 모니터가 하나면 서버 탭은 목록 없이 상세를 보인다. 목록의 행을 확인하도록 다른 모니터를 하나 더 둔다.
-    state.monitors = [monitor('http-monitor', { status: mode === 'paused' ? 'unhealthy' : 'unknown', isActive: mode !== 'paused' }), monitor('tcp-monitor', { name: 'Database', type: 'tcp', url: 'db.example.com', port: 5432 })];
-    state.metrics = [];
-    state.monitors[0].activeIncident = { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date().toISOString(), durationSec: 60, active: true };
-    if (mode === 'unavailable') state.responses.set('GET /services', state.monitors);
-    await page.goto('./servers/server-1/uptime');
-    const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Public API', exact: true }) });
-    await expect(row).toContainText(mode === 'unavailable' ? '체크 기록 확인 불가' : mode === 'paused' ? '체크 기록 없음' : '첫 체크 대기');
-    await expect(row.getByText(/지속$/)).toHaveCount(0);
-  });
-}
+// 대기·확인 불가·일시정지의 문구와 진행 중 장애를 지어내지 않는 규칙은 uptime.test.ts의 checkHistoryNote·ongoingOutage가 본다. 여기서는 행에 연결되는지만 본다.
+test('inline history of a paused monitor does not invent a healthy check or an active outage', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  // 모니터가 하나면 서버 탭은 목록 없이 상세를 보인다. 목록의 행을 확인하도록 다른 모니터를 하나 더 둔다.
+  state.monitors = [monitor('http-monitor', { status: 'unhealthy', isActive: false }), monitor('tcp-monitor', { name: 'Database', type: 'tcp', url: 'db.example.com', port: 5432 })];
+  state.metrics = [];
+  state.monitors[0].activeIncident = { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date().toISOString(), durationSec: 60, active: true };
+  await page.goto('./servers/server-1/uptime');
+  const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Public API', exact: true }) });
+  await expect(row).toContainText('체크 기록 없음');
+  await expect(row.getByText(/지속$/)).toHaveCount(0);
+});
 
 for (const width of [1024, 1280, 1440]) for (const theme of ['light', 'dark']) {
   test('inline checks keep compact rows and long content contained at ' + width + 'px in ' + theme, async ({ page }, testInfo) => {

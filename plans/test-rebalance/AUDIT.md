@@ -145,10 +145,15 @@ Vitest는 node 환경이며 jsdom이나 testing-library가 없다. 따라서 옮
 #222 머지 뒤 감사에서 바꾼 판정:
 
 - **uptime-docker "정상이 아닌 상태" 3개**: MOVE → DELETE. 판정 규칙은 이미 `operationalStatus.test.ts`의 `dockerUptimeState`가 검사하고, 다섯 상태의 화면 라벨은 uptime-docker-list가 한 화면에서 본다. 그래서 uptime-docker-list의 상태 라벨 테스트는 MOVE가 아니라 KEEP이다.
-- **uptime-navigation Docker 키 4개**: MOVE 3 → MERGE(4→1). 키는 `encodeURIComponent` 그대로라 단위 테스트로 지킬 규칙이 없고, 실제로 지키는 것은 라우터가 `%25`·`%2F`를 두 번 풀지 않는지와 깊은 새로고침이다. 그것은 브라우저에서만 보이므로 한 테스트 안에서 키 4개를 돈다.
+- **uptime-navigation Docker 키 4개**: MOVE 3 → KEEP. 키는 `encodeURIComponent` 그대로라 단위 테스트로 지킬 규칙이 없고, 실제로 지키는 것은 라우터가 `%25`·`%2F`를 두 번 풀지 않는지와 깊은 새로고침이다. 그것은 브라우저에서만 보인다.
+- **매개변수로 도는 독립 실패 테스트(uptime-detail-data 구역 4개, uptime-docker 데이터 소스 3개)**: MERGE → KEEP. 같은 단언의 반복이 아니라 구역마다 다른 실패 경로이고, 한 테스트로 합치면 어느 구역이 깨졌는지 보이지 않는다. 줄어드는 시간도 브라우저 컨텍스트 몇 개뿐이다.
+- **uptime-list-actions**: 성공·실패 4개 → 실패 2개. 실패 경우가 실패 뒤 다시 보내 성공하는 흐름까지 지나므로 성공 경우를 포함한다.
+- **uptime-history "zero history"**, **uptime-detail-extras "outage history lists the monitor episodes"**: MOVE → KEEP. 30일 업타임 칸의 '-'는 요약의 체크 수를 보고 정하는 화면 배선이고, 진행 중 장애 행은 다른 e2e가 보지 않는다. 지속 시간 형식 자체는 이미 `incidentFormat.test.ts`가 본다.
+- **uptime-workspace "returning from a detail opened from the list keeps the search"**: MERGE → KEEP. 처리되지 않은 요청이 없는지(`state.unhandled`)를 보는 유일한 테스트다. 대신 uptime-navigation의 같은 이름 테스트(이것의 부분 집합)를 지운다.
 - **uptime-checks "a private address refused by the server"**: MOVE → KEEP. 문구는 `errors`가 정하지만 이 테스트가 보는 것은 오류가 URL 칸 아래로 가고 포커스·`aria-describedby`로 연결되는지다.
 - **uptime-docker "daily totals … event timeline"**: MOVE → trim. 가중 계산은 `dockerUptimeFigures` 단위 테스트로 옮기고, e2e에는 이벤트 타임라인 이름만 남긴다(타임라인을 보는 e2e가 이것뿐이다).
 
 | PR | 내용 | e2e | Vitest | 상태 |
 | --- | --- | --- | --- | --- |
-| 1 | 순수 함수 spec 23개를 Vitest로 | 636 → 613 | 105 → 128 | 진행 중 |
+| 1 | 순수 함수 spec 23개를 Vitest로 | 636 → 613 | 105 → 128 | #226 |
+| 2 | 업타임: 함수 추출(`monitorDraft`·`historyDays`·`responseSlots`·`dockerUptimeFigures`·`checkHistoryNote`·`matchesMonitorSearch`·`thresholdRules`)과 e2e 20개 정리 | 613 → 593 | 128 → 166 | 진행 중 |

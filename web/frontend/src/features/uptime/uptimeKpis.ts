@@ -1,3 +1,4 @@
+import type { AlertRule, ServiceHistoryPoint, ServiceUptimeDay } from '../../services/api';
 import type { UptimeOverviewStat } from './components/UptimeOverview';
 
 /** 인증서 알림 규칙이 없을 때 주의 색을 칠하는 기준(기본 규칙 "인증서 만료 14일 이내"와 같다). */
@@ -5,6 +6,9 @@ const CERT_WARN_DAYS = 14;
 
 /** 만료까지 남은 날(내림). 서버 알림의 CertDaysLeft와 같은 계산이라 화면과 알림의 숫자가 같다. */
 export const certDaysLeft = (expiresAt: string, now = Date.now()) => Math.floor((new Date(expiresAt).getTime() - now) / 86_400_000);
+
+/** 켜진 인증서 알림 규칙 가운데 가장 넉넉한 기준(일). 규칙이 없으면 undefined라 기본 14일을 쓴다. */
+export const certWarnDaysOf = (rules: AlertRule[]) => rules.length > 0 ? Math.max(...rules.map(rule => rule.threshold)) : undefined;
 
 /**
  * 대상 상세의 업타임 수치 묶음(DESIGN.md §4.7 대상 상세). 업타임 모니터와 Docker 서비스가 같은 칸을 쓴다:
@@ -24,4 +28,21 @@ export function uptimeKpis({ uptime24h, uptime30d, certExpiresAt, certWarnDays =
     ...(certDays === null ? [] : [{ label: '인증서 만료', value: certDays < 0 ? '만료됨' : certDays === 0 ? '오늘 만료' : `${certDays}일 남음`,
       tone: certDays < 0 ? 'error' as const : certDays <= certWarnDays ? 'warn' as const : undefined }]),
   ];
+}
+
+/**
+ * Docker 서비스의 업타임 수치. 24시간은 체크 이력 버킷을, 30일·90일은 날마다의 정상 체크 수를 체크 수로 가중한다.
+ * 체크가 하나도 없으면 0%가 아니라 null(모름)이다.
+ */
+export function dockerUptimeFigures(points: ServiceHistoryPoint[], days: ServiceUptimeDay[]): { uptime24h: number | null; uptime30d: number | null; uptime90d: number | null } {
+  const totalChecks = points.reduce((sum, point) => sum + point.total, 0);
+  const uptime24h = totalChecks > 0 ? points.reduce((sum, point) => sum + point.total * point.uptimePct, 0) / totalChecks : null;
+  const share = (list: ServiceUptimeDay[]) => {
+    const checks = list.reduce((sum, day) => sum + day.totalChecks, 0);
+    return checks > 0 ? list.reduce((sum, day) => sum + day.healthyChecks, 0) / checks * 100 : null;
+  };
+  // 30일은 가장 최근 날(오늘)부터 거꾸로 30일이다. 날짜는 'YYYY-MM-DD'라 글자 비교가 곧 날짜 비교다.
+  const latest = days.reduce((max, day) => day.date > max ? day.date : max, '');
+  const monthStart = latest && new Date(Date.parse(latest) - 29 * 86_400_000).toISOString().slice(0, 10);
+  return { uptime24h, uptime30d: share(days.filter((day) => day.date >= monthStart)), uptime90d: share(days) };
 }

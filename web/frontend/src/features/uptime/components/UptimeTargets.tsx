@@ -3,8 +3,8 @@ import { Button, StatusLight, Tooltip } from '../../../components/common';
 import type { UptimeMonitor } from '../../../services/api';
 import { formatDuration, formatFullDateTime } from '../../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
-import { uptimeState } from '../uptimeState';
-import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress as address } from '../monitorKind';
+import { checkHistoryNote, ongoingOutage, uptimeState } from '../uptimeState';
+import { formatSeconds, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptimeText } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeTargetCard } from './UptimeTargetCard';
@@ -25,11 +25,9 @@ interface Props {
 }
 
 const stateOrder = { down: 0, waiting: 1, maintenance: 2, up: 3, paused: 4 } as const;
-const uptimeText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`;
-const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : `${Math.round(monitor.responseTime).toLocaleString()}ms`;
 
 function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: boolean }) {
-  const incident = !error && monitor.isActive && monitor.status === 'unhealthy' && monitor.activeIncident?.active ? monitor.activeIncident : undefined;
+  const incident = ongoingOutage(monitor, error);
   return (
     <div className="space-y-intra">
       {error ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} />}
@@ -41,8 +39,8 @@ function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: bool
 }
 
 function CheckHistory({ monitor, error }: { monitor: UptimeMonitor; error: boolean }) {
-  if (!monitor.recentChecks) return <p className="type-caption text-text-muted">체크 기록 확인 불가</p>;
-  if (monitor.recentChecks.length === 0) return <p className="type-caption text-text-muted">{monitor.isActive ? (monitor.type === 'push' ? '첫 신호 대기' : '첫 체크 대기') : '체크 기록 없음'}</p>;
+  const note = checkHistoryNote(monitor);
+  if (note || !monitor.recentChecks) return <p className="type-caption text-text-muted">{note}</p>;
   return <RecentUptimeChecks metrics={monitor.recentChecks} paused={!monitor.isActive} stale={error} signal={monitor.type === 'push'} />;
 }
 

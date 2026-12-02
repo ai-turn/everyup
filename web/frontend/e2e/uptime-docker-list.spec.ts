@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
-import { dockerService, monitor, uptimeFixture } from './fixtures/uptime';
+import { dockerService, uptimeFixture } from './fixtures/uptime';
 
 test.use({ baseURL: API_URL });
 
@@ -44,17 +44,4 @@ test('an empty server uptime tab shows its add prompt and the server list still 
   await expect(page.getByRole('heading', { name: '이 서버의 업타임 모니터를 추가하세요' })).toBeVisible();
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
   await expect(page.getByRole('table', { name: '서버 그리드' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
-});
-
-test('Uptime list shows 24h uptime and average response, and 0% is not "no data"', async ({ page }) => {
-  const state = await uptimeFixture(page);
-  state.monitors = [
-    monitor('http-monitor', { uptime: 99.5, responseTime: 1200, latencyHistory: [1100, 1200, 1300] }),
-    monitor('down-monitor', { name: 'Down API', status: 'unhealthy', uptime: 0 }),
-  ];
-  await page.goto('./servers/server-1/uptime');
-  const rows = page.getByRole('table', { name: '업타임 그리드' }).getByRole('row');
-  await expect(rows.filter({ hasText: 'Public API' })).toContainText('99.50%');
-  await expect(rows.filter({ hasText: 'Public API' })).toContainText('1,200ms');
-  await expect(rows.filter({ hasText: 'Down API' })).toContainText('0.00%');
 });

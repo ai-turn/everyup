@@ -11,7 +11,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { returnToWithQuery } from '../../../utils/listReturnTo';
 import { readLatest } from '../../../utils/readLatest';
 import { monitorInput } from '../monitorInput';
-import { monitorAddress } from '../monitorKind';
+import { matchesMonitorSearch } from '../monitorKind';
 import { UPTIME_STATE_LIGHT, uptimeState, type UptimeState } from '../uptimeState';
 import { UptimeTargets } from './UptimeTargets';
 import { Activity, Pause, Play, Trash2 } from 'lucide-react';
@@ -60,9 +60,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   // 상태 칩의 개수는 검색어를 따르고 상태 선택은 따르지 않는다(서버 목록과 같다).
-  const searchedMonitors = useMemo(() => monitors.filter((monitor) => !normalizedQuery
-    || monitor.name.toLowerCase().includes(normalizedQuery)
-    || monitorAddress(monitor).toLowerCase().includes(normalizedQuery)), [monitors, normalizedQuery]);
+  const searchedMonitors = useMemo(() => monitors.filter((monitor) => matchesMonitorSearch(monitor, normalizedQuery)), [monitors, normalizedQuery]);
   const filteredMonitors = useMemo(() => status ? searchedMonitors.filter((monitor) => uptimeState(monitor) === status) : searchedMonitors, [searchedMonitors, status]);
   // 검색·필터로 가려진 대상은 일괄 작업에서 빠진다 — 보이지 않는 것을 지우지 않게.
   const selectedMonitors = view === 'card' ? filteredMonitors.filter((monitor) => selected.has(monitor.id)) : [];

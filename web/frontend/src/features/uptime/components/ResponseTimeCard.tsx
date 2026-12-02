@@ -11,14 +11,7 @@ import {
 } from '../../../components/charts';
 import { Tooltip as HintTooltip } from '../../../components/common/Tooltip';
 import { formatDateTime, formatDuration } from '../../../utils/incidentFormat';
-
-export interface ResponseSlot {
-  t: number;
-  latencyMs: number | null;
-  state: 'up' | 'partial' | 'down';
-  totalChecks: number;
-  failedChecks: number;
-}
+import { responsePoints, responseSummary, type ResponsePoint, type ResponseSlot } from '../responseSlots';
 
 /** A failed check outside any incident — the incident list already covers the rest. */
 export interface ResponseFailure {
@@ -35,12 +28,6 @@ interface FailureEvent {
   active: boolean;
   checks: number;
   message: string;
-}
-
-interface ResponsePoint extends ResponseSlot {
-  end: number;
-  missing: boolean;
-  isolated: boolean;
 }
 
 interface ResponseTimeCardProps {
@@ -60,22 +47,6 @@ interface ResponseTimeCardProps {
 }
 
 const number = (value: number) => Math.round(value).toLocaleString();
-
-// The server omits empty buckets. Explicit null rows preserve their real time
-// and keep pointer and keyboard tooltips available when every probe fails.
-function responsePoints(slots: ResponseSlot[], [from, to]: [number, number], step: number): ResponsePoint[] {
-  const byTime = new Map(slots.map((slot) => [Math.floor(slot.t / step) * step, slot]));
-  const points: ResponsePoint[] = [];
-  for (let t = from; t <= to; t += step) {
-    const slot = byTime.get(t);
-    points.push({ ...slot, t, end: Math.min(t + step, to), latencyMs: slot?.latencyMs ?? null,
-      state: slot?.state ?? 'up', totalChecks: slot?.totalChecks ?? 0, failedChecks: slot?.failedChecks ?? 0,
-      missing: !slot, isolated: false });
-  }
-  return points.map((point, index) => ({ ...point,
-    isolated: point.latencyMs !== null && points[index - 1]?.latencyMs == null && points[index + 1]?.latencyMs == null,
-  }));
-}
 
 function responseAxis(values: number[]) {
   if (!values.length) return { domain: [0, 100] as [number, number], ticks: [0, 25, 50, 75, 100], interval: 0 };
@@ -123,10 +94,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
   const axis = responseAxis(values);
   const visibleThresholds = thresholds.filter((rule) => rule.threshold >= axis.domain[0] && rule.threshold <= axis.domain[1]);
   const outsideThresholds = thresholds.filter((rule) => !visibleThresholds.includes(rule));
-  const total = slots.reduce((sum, slot) => sum + slot.totalChecks, 0);
-  const failed = slots.reduce((sum, slot) => sum + slot.failedChecks, 0);
-  const successful = total - failed;
-  const average = successful > 0 ? slots.reduce((sum, slot) => sum + (slot.latencyMs ?? 0) * (slot.totalChecks - slot.failedChecks), 0) / successful : null;
+  const { total, failed, average } = responseSummary(slots);
   const overlapping = (from: number, to: number) => points.filter((point) => !point.missing && point.t <= to && point.end > from);
   const outages: FailureEvent[] = incidents.map((incident) => {
     const from = Math.max(domain[0], Date.parse(incident.startedAt));

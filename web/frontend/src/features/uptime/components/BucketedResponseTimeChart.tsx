@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AlertRule, ServiceHistoryPoint, TimelineIncident } from '../../../services/api';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
-import { ResponseTimeCard, type ResponseFailure, type ResponseSlot } from './ResponseTimeCard';
+import { ResponseTimeCard, type ResponseFailure } from './ResponseTimeCard';
+import { responseSlots } from '../responseSlots';
 
 interface BucketedResponseTimeChartProps {
   /** Memoize it: a new function reloads the chart. */
@@ -45,20 +46,8 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
     return () => { active = false; };
   }, [load, refreshKey, attempt]);
 
-  // Each point is a bucket of checks. latencyMs averages the healthy checks only,
-  // so a bucket where every check failed has no latency at all.
   const windowStart = loadedAt - windowMs;
-  const buckets = points
-    .map((point) => ({ point, t: new Date(point.time).getTime(), failed: Math.max(0, Math.min(point.total, Math.round(point.total * (1 - point.uptimePct / 100)))) }))
-    // The card describes the chart's window only.
-    .filter(({ point, t }) => point.total > 0 && t >= Math.floor(windowStart / bucketMs) * bucketMs && t <= loadedAt);
-  const slots: ResponseSlot[] = buckets.map(({ point, t, failed }) => ({
-    t,
-    latencyMs: point.total > failed ? point.latencyMs : null,
-    state: failed === 0 ? 'up' : point.uptimePct > 0 ? 'partial' : 'down',
-    totalChecks: point.total,
-    failedChecks: failed,
-  }));
+  const slots = responseSlots(points, windowStart, loadedAt, bucketMs);
 
   return (
       <ResponseTimeCard

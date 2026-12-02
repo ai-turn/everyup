@@ -1,29 +1,11 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-
-const HISTORY_DAYS = 90;
+import { dayClass, historySlots, historySummary, HISTORY_DAYS, type UptimeOverviewDay } from '../historyDays';
 
 export interface UptimeOverviewStat {
   label: string;
   value: string;
   /** 색은 기준을 넘은 값에만 싣는다(인증서 만료 임박 등). */
   tone?: 'warn' | 'error';
-}
-
-export interface UptimeOverviewDay {
-  date: string;
-  /** 점검 중 체크를 뺀 업타임. 그날 체크가 모두 점검 중이었으면 없다. */
-  uptime?: number;
-  detail?: string;
-  /** 그날 점검이 걸렸으면 툴팁 줄(maintenanceDayLines). 남은 체크에 실패가 없으면 칸이 점검 빗금이다. */
-  maintenance?: string[];
-}
-
-/** 칸의 색. 실패가 점검보다 먼저다: 점검 밖에서 실패했으면 그 색이다(목업 §2.3). */
-function dayClass(day: UptimeOverviewDay | null): string {
-  if (day === null) return 'bg-surface-hover';
-  if (day.uptime !== undefined && day.uptime < 50) return 'bg-crit';
-  if (day.uptime !== undefined && day.uptime < 99.5) return 'bg-attn';
-  return day.maintenance ? 'bg-maintenance' : 'bg-ok';
 }
 
 interface UptimeOverviewProps {
@@ -59,19 +41,7 @@ function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
 
 export function UptimeOverview({ stats, days, historyUptime, loading = false, error, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2' }: UptimeOverviewProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const slots = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const byDate = new Map(days.map((day) => [day.date, day]));
-    // Every slot knows its date, so a day with no record can still say so.
-    const result: { date: string; day: UptimeOverviewDay | null }[] = Array.from({ length: HISTORY_DAYS }, (_, index) => {
-      const date = new Date(today);
-      date.setDate(today.getDate() - (HISTORY_DAYS - 1 - index));
-      const key = date.toLocaleDateString('sv-SE');
-      return { date: key, day: byDate.get(key) ?? null };
-    });
-    return result;
-  }, [days]);
+  const slots = useMemo(() => historySlots(days), [days]);
   const hovered = hoveredIndex === null ? null : slots[hoveredIndex];
 
   // One tab stop for the whole strip; arrow keys walk the days (90 stops would bury the page).
@@ -92,10 +62,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
 
   // Same cut-offs as the bar colours below.
   const classes = slots.map(({ day }) => dayClass(day));
-  const partialDays = classes.filter((name) => name === 'bg-attn').length;
-  const downDays = classes.filter((name) => name === 'bg-crit').length;
-  const maintenanceDays = classes.filter((name) => name === 'bg-maintenance').length;
-  const recordedDays = slots.filter(({ day }) => day !== null).length;
+  const { partialDays, downDays, maintenanceDays, recordedDays } = historySummary(slots);
 
   // Datadog-style header: the numbers read first, large, with no title above them.
   return (

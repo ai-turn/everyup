@@ -3,7 +3,8 @@ import { API_URL } from './fixtures/ports';
 import { uptimeFixture } from './fixtures/uptime';
 
 test.use({ baseURL: API_URL });
-for (const timezoneId of ['Asia/Seoul', 'America/New_York']) {
+// 서머타임을 지나는 시간대(America/New_York)의 날짜 칸은 historyDays.test.ts가 본다. 여기서는 키보드·hover 캡션을 본다.
+for (const timezoneId of ['Asia/Seoul']) {
   test.describe(timezoneId, () => {
     test.use({ timezoneId, viewport: { width: 375, height: 812 } });
     test('[13] calendar days, boundaries, status counts and keyboard/hover match across DST', async ({ page }) => {
