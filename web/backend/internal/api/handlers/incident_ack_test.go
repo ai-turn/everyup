@@ -177,3 +177,40 @@ func TestAlertRule_RepeatValidation(t *testing.T) {
 		t.Fatalf("resource rule with repeat accepted: %d", resp.StatusCode)
 	}
 }
+
+// A write token acknowledges as "토큰 <name>" and its acknowledgement has no user, so only an
+// admin withdraws it; a read token cannot acknowledge.
+func TestIncidentAck_Token(t *testing.T) {
+	ts := setupTestServer(t)
+	admin := ts.setupAdmin(t, "admin", "testpass123")
+	_, viewer := createUser(t, "kim@example.com", models.RoleViewer, "viewerpass1")
+	if err := database.NewServiceRepository().Create(&models.Service{
+		ID: "mon-1", Name: "api", Type: models.ServiceTypeHTTP, IsActive: true, Interval: 60, Timeout: 30,
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	open := &models.Incident{ServiceID: "mon-1", Type: models.IncidentTypeDown, StartedAt: time.Now()}
+	if err := database.NewIncidentRepository().Create(open); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/incidents/" + strconv.FormatInt(open.ID, 10) + "/ack"
+	read := createAPIToken(t, ts, admin, "dashboard", models.TokenScopeRead, 30)
+	write := createAPIToken(t, ts, admin, "ci-deploy", models.TokenScopeWrite, 30)
+
+	if resp, _ := ts.doRequest(t, "POST", path, nil, authHeader(read.Secret)...); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("read token ack = %d, want 403", resp.StatusCode)
+	}
+	resp, res := ts.doRequest(t, "POST", path, nil, authHeader(write.Secret)...)
+	var v incidentView
+	_ = json.Unmarshal(res.Data, &v)
+	if resp.StatusCode != http.StatusOK || v.Ack == nil || v.Ack.By != "토큰 ci-deploy" || v.Ack.ByUserID != nil {
+		t.Fatalf("write token ack = %d %s", resp.StatusCode, res.Data)
+	}
+	if resp, _ := ts.doRequest(t, "DELETE", path, nil, authHeader(viewer)...); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("viewer withdrew a token's acknowledgement: %d", resp.StatusCode)
+	}
+	if resp, _ := ts.doRequest(t, "DELETE", path, nil, authHeader(admin)...); resp.StatusCode != http.StatusOK {
+		t.Fatalf("admin unack = %d", resp.StatusCode)
+	}
+}

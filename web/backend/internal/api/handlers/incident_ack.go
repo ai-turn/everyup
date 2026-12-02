@@ -3,7 +3,6 @@ package handlers
 import (
 	"errors"
 	"net/url"
-	"reflect"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -28,13 +27,11 @@ var Audit AuditRecorder = noAudit{}
 
 // requestActor is who made the request, as stored in acknowledgements: the user's name, or
 // "토큰 <name>" for an API token. userID is nil for a token, so only an admin can withdraw a
-// token's acknowledgement. The API token middleware puts the token in c.Locals("apiToken") (a
-// pointer to a struct with a Name field) next to its creator in c.Locals("user").
+// token's acknowledgement. JWTAuth puts the token in c.Locals("apiToken") next to its creator in
+// c.Locals("user").
 func requestActor(c *fiber.Ctx) (name string, userID *int64) {
-	if v := reflect.ValueOf(c.Locals("apiToken")); v.Kind() == reflect.Pointer && !v.IsNil() {
-		if f := v.Elem().FieldByName("Name"); f.Kind() == reflect.String {
-			return "토큰 " + f.String(), nil
-		}
+	if tok, ok := c.Locals("apiToken").(*models.APIToken); ok {
+		return "토큰 " + tok.Name, nil
 	}
 	user, _ := c.Locals("user").(*models.User)
 	if user == nil {
