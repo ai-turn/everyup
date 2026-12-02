@@ -436,7 +436,7 @@ export function AddServiceModal({
   return (
     <dialog
       ref={dialogRef}
-      className={`fixed inset-0 z-50 m-auto h-full max-h-none w-full max-w-none items-center justify-center bg-transparent p-4 open:flex ${SCRIM_MODAL_DIALOG}`}
+      className={`fixed inset-0 z-overlay m-auto h-full max-h-none w-full max-w-none items-center justify-center bg-transparent p-4 open:flex ${SCRIM_MODAL_DIALOG}`}
       aria-label={title}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
     >

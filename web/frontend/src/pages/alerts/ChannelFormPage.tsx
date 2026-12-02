@@ -81,7 +81,7 @@ export function ChannelFormPage() {
 
       {/* 제출 바는 데스크톱 사이드 패널(FormSidePanel)과 같은 자리 — 하단 우측 (DESIGN.md §7) */}
       <footer
-        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-10 flex-none flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 lg:bottom-0"
+        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-raised flex-none flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 lg:bottom-0"
       >
         <FormActions formId="channel-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={goBack} />
       </footer>

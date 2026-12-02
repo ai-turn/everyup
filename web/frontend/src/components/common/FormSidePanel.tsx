@@ -74,7 +74,7 @@ function PushPanel({ open, title, onClose, footer, children }: Omit<FormSidePane
             aria-labelledby={titleId}
             tabIndex={-1}
             inert={!open || undefined}
-            className={`fixed inset-0 z-50 flex flex-col bg-surface max-lg:animate-slide-in-right lg:static lg:z-auto lg:flex-none lg:overflow-hidden lg:transition-[width] lg:duration-220 lg:ease-[cubic-bezier(.25,.46,.45,.94)] motion-reduce:transition-none ${
+            className={`fixed inset-0 z-overlay flex flex-col bg-surface max-lg:animate-slide-in-right lg:static lg:z-auto lg:flex-none lg:overflow-hidden lg:transition-[width] lg:duration-220 lg:ease-[cubic-bezier(.25,.46,.45,.94)] motion-reduce:transition-none ${
                 open ? 'lg:w-140 lg:border-l lg:border-border lg:starting:w-0' : 'lg:w-0'
             }`}
         >
@@ -98,7 +98,7 @@ function OverlayPanel({ open, title, onClose, footer, children }: Omit<FormSideP
     if (!open) return null;
 
     return (
-        <div className="fixed inset-0 z-50">
+        <div className="fixed inset-0 z-overlay">
             <div className={`absolute inset-0 ${SCRIM_PANEL}`} aria-hidden="true" onClick={onClose} />
             <div
                 ref={panelRef}
