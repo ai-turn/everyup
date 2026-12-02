@@ -165,4 +165,20 @@ Vitest는 node 환경이며 jsdom이나 testing-library가 없다. 따라서 옮
 | --- | --- | --- | --- | --- |
 | 1 | 순수 함수 spec 23개를 Vitest로 | 636 → 613 | 105 → 128 | #226 머지 |
 | 2 | 업타임: 함수 추출(`monitorDraft`·`historyDays`·`responseSlots`·`dockerUptimeFigures`·`checkHistoryNote`·`matchesMonitorSearch`·`thresholdRules`)과 e2e 20개 정리 | 613 → 593 | 128 → 166 | #227 머지 |
-| 3 | 서버: `buildServerRows` 판정·원인·정렬, `infrastructurePanelStatus`, `matchServerTargets`·`mergeRules`(추출), `legacyAgentPath`(추출)·`legacyAppPath`, `signalList` 단위 테스트와 e2e 23개 정리 | 593 → 570 | 166 → 184 | 진행 중 |
+| 3 | 서버: `buildServerRows` 판정·원인·정렬, `infrastructurePanelStatus`, `matchServerTargets`·`mergeRules`(추출), `legacyAgentPath`(추출)·`legacyAppPath`, `signalList` 단위 테스트와 e2e 23개 정리 | 593 → 570 | 166 → 184 | #229 머지 |
+| 4 | 목록·공통: grid-navigation(8→2)·list-views(10→2) 표를 뷰포트마다 한 테스트로, list-screens 모바일 중복, 트레이스 버튼 Enter·Space 합치기. README(ko/en) 안내 갱신 | 570 → 554 | 184 | 진행 중 |
+
+목록·공통 영역에서 바꾼 판정: 팔레트 테스트 3개(서버, 모니터·앱, 옛 메뉴)는 서로 다른 검색 출처를 보므로 합치지 않았다. 알림 대상 선택기의 묶음, 탭 제목, 잘린 통계 안내, 메트릭 계열별 통계, 메트릭 상태의 "측정 지연"은 감사에서 MOVE로 봤지만, 남은 로직이 한 줄(정렬 비교, `join`)이거나 화면 배선(공용 Select의 optgroup, 응답 플래그 → 안내, recharts 선 개수)이라 e2e에 남겼다.
+
+## 결과
+
+| 항목 | 이전(#222 뒤) | 이후 |
+| --- | --- | --- |
+| e2e | 636 | **554**(−82) |
+| Vitest | 105 | **184**(+79) |
+| Go | 330 | 330(e2e가 백엔드를 부르지 않아 옮길 단언이 없었다) |
+| CI e2e 샤드 테스트 스텝 | 98~133초(합계 446초, main run 46788991175) | 106~131초(합계 472초, #229 run 46792023204, e2e 570개) |
+
+감사에서 예상한 520개보다 34개 많이 남았다. 위 "진행"에 적은 대로 독립 실패 경로, 라우터 디코딩, 다시 불러오기 실패 흐름, 가로 넘침 가드, 연결 흐름은 겉보기에 로직이어도 브라우저에서만 깨지는 것이라 남겼다.
+
+CI 시간은 측정 가능하게 줄지 않았다. 같은 코드에서도 샤드 시간이 82~160초로 흔들리고(#226·#227 run), 줄인 테스트는 대부분 1초 안팎의 짧은 테스트이며, 합친 표 테스트는 하나가 길어졌기 때문이다. 감사에서 적은 대로 이번 작업으로 얻은 것은 시간이 아니라 실패 위치다: 계산·문구·매핑이 깨지면 이제 브라우저 타임아웃이 아니라 Vitest가 1초 안에 그 함수 이름으로 실패한다.

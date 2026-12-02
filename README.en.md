@@ -100,6 +100,22 @@ schemas, payload conversion, display text, numeric calculations) get a unit test
 to the module, run with `pnpm test` (Vitest, node environment). Anything that needs a browser (rendering,
 clicks, routing, layout) belongs in the Playwright tests under `e2e/`.
 
+The question is whether the assertion can only break in a browser.
+
+- **Keep in e2e**: the flows a user actually goes through (adding a server and installing, alert rules and
+  channels with a test send, uptime monitors, maintenance windows, status pages, theme, login) and whole-screen
+  checks that only show up when parts interact (horizontal overflow, request races, stale data, layout and focus
+  order, contrast, accessibility basics).
+- **Move to a unit test**: calculations, formatting, validation, mapping, sort and filter rules, copy variants,
+  and API payload shape. If the logic sits inside a component, extract it into a `.ts` module first. Check each
+  moved test by breaking the function on purpose and watching the test fail.
+- The unit test covers every case of a rule; e2e keeps one representative that shows the rule is wired to the
+  screen. Two e2e tests that make the same assertion on the same screen become one.
+
+For example, uptime monitor validation lives in `validate` in `features/uptime/monitorDraft.ts`, and
+`monitorDraft.test.ts` covers bad URLs, port ranges and heartbeat periods. The e2e test (`uptime-create.spec.ts`)
+uses one empty name to check that the error appears under the field and that focus and `aria-invalid` land on it.
+
 ### CI, releases, and the demo
 
 There are three GitHub Actions workflows, and none waits on another.

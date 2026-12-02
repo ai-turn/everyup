@@ -14,42 +14,46 @@ const menus = [
 const hrefs = (scope: Locator) => scope.getByRole('link').evaluateAll(elements => [...new Set(elements.map(element => element.getAttribute('href') ?? ''))]);
 const switches = (scope: Locator) => scope.getByRole('switch').evaluateAll(elements => elements.map(element => ({ name: element.getAttribute('aria-label') ?? '', checked: element.getAttribute('aria-checked') })).sort((a, b) => a.name.localeCompare(b.name)));
 
-for (const width of [1440, 375]) for (const [route, title, label] of menus) {
-  test(`${width}px ${route} defaults to grid and retains its targets, URL and actions in cards`, async ({ page }, testInfo) => {
+// 같은 보기 전환(useListView)을 쓰는 목록들이라 뷰포트마다 한 테스트에서 화면을 돈다. 가로 넘침 검사는 화면마다 그대로 한다.
+for (const width of [1440, 375]) {
+  test(`${width}px list screens default to grid and retain their targets, URL and actions in cards`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 1000 });
     await page.addInitScript(theme => localStorage.setItem('theme', theme), width === 375 ? 'dark' : 'light');
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`./${route}${route.includes('?') ? '&' : '?'}view=unexpected`);
-    // 목록 메뉴의 제목은 개수를 단다(`서버 13`, DESIGN.md §3.4).
-    await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${title}( \\d+)?$`) })).toBeVisible();
-    const toggle = page.getByRole('group', { name: '대상 보기 방식', exact: true });
-    const table = page.getByRole('table', { name: label, exact: true });
-    const main = page.locator('main');
-    await expect(table).toBeVisible();
-    await expect(page.getByText('로딩 중…', { exact: true })).toHaveCount(0);
-    await expect(toggle.getByRole('button', { name: '그리드', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const originalHrefs = await hrefs(table);
-    const originalSwitches = await switches(main);
-    const messages = route === 'alerts?tab=history' ? await table.locator(`tbody tr td:nth-child(${width === 375 ? 1 : 4}) > p:first-child`).allTextContents() : [];
-    const tab = new URL(page.url()).searchParams.get('tab');
-    expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: testInfo.outputPath('grid.png') });
-    await toggle.getByRole('button', { name: '카드', exact: true }).click();
-    await expect(table).toHaveCount(0);
-    await expect(toggle.getByRole('button', { name: '카드', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    expect(new URL(page.url()).searchParams.get('view')).toBe('card');
-    expect(new URL(page.url()).searchParams.get('tab')).toBe(tab);
-    await page.reload();
-    await expect(toggle.getByRole('button', { name: '카드', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    if (originalHrefs.length) await expect.poll(async () => (await hrefs(main)).filter(href => originalHrefs.includes(href)).sort()).toEqual([...originalHrefs].sort());
-    if (originalSwitches.length) await expect.poll(() => switches(main)).toEqual(originalSwitches);
-    for (const message of new Set(messages)) await expect(main.getByText(message, { exact: true })).toHaveCount(messages.filter(item => item === message).length);
-    expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: testInfo.outputPath('card.png') });
-    await toggle.getByRole('button', { name: '그리드', exact: true }).click();
-    await expect(table).toBeVisible();
-    expect(new URL(page.url()).searchParams.has('view')).toBe(false);
+    for (const [route, title, label] of menus) {
+      await page.goto(`./${route}${route.includes('?') ? '&' : '?'}view=unexpected`);
+      // 목록 메뉴의 제목은 개수를 단다(`서버 13`, DESIGN.md §3.4).
+      await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${title}( \\d+)?$`) })).toBeVisible();
+      const toggle = page.getByRole('group', { name: '대상 보기 방식', exact: true });
+      const table = page.getByRole('table', { name: label, exact: true });
+      const main = page.locator('main');
+      await expect(table).toBeVisible();
+      await expect(page.getByText('로딩 중…', { exact: true })).toHaveCount(0);
+      await expect(toggle.getByRole('button', { name: '그리드', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      const originalHrefs = await hrefs(table);
+      const originalSwitches = await switches(main);
+      const messages = route === 'alerts?tab=history' ? await table.locator(`tbody tr td:nth-child(${width === 375 ? 1 : 4}) > p:first-child`).allTextContents() : [];
+      const tab = new URL(page.url()).searchParams.get('tab');
+      expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath(`${label}-grid.png`) });
+      await toggle.getByRole('button', { name: '카드', exact: true }).click();
+      await expect(table).toHaveCount(0);
+      await expect(toggle.getByRole('button', { name: '카드', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      expect(new URL(page.url()).searchParams.get('view')).toBe('card');
+      expect(new URL(page.url()).searchParams.get('tab')).toBe(tab);
+      await page.reload();
+      await expect(toggle.getByRole('button', { name: '카드', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      if (originalHrefs.length) await expect.poll(async () => (await hrefs(main)).filter(href => originalHrefs.includes(href)).sort()).toEqual([...originalHrefs].sort());
+      if (originalSwitches.length) await expect.poll(() => switches(main)).toEqual(originalSwitches);
+      for (const message of new Set(messages)) await expect(main.getByText(message, { exact: true })).toHaveCount(messages.filter(item => item === message).length);
+      expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath(`${label}-card.png`) });
+      await toggle.getByRole('button', { name: '그리드', exact: true }).click();
+      await expect(table).toBeVisible();
+      expect(new URL(page.url()).searchParams.has('view')).toBe(false);
+    }
     expect(errors).toEqual([]);
   });
 }
