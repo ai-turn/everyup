@@ -30,7 +30,21 @@ export function mergeBuckets(buckets: ServiceHistoryPoint[], perSlot = PER_SLOT)
   return slots;
 }
 
-/** 여러 모니터의 같은 시각 버킷을 하나로 합친다(서버의 업타임 띠). 체크 수로 가중한다. */
+/**
+ * 서버의 업타임 띠: 같은 시각 버킷마다 가장 나빴던 모니터의 결과를 쓴다(서버 업타임 숫자가 가장 낮은 모니터의 값인 것과 같다).
+ * 체크가 있는 버킷 가운데 업타임이 가장 낮은 것을 고르고, 체크가 없는 시각은 점검 중인 버킷이 있으면 그것을 쓴다.
+ */
+export function worstBuckets(series: ServiceHistoryPoint[][]): ServiceHistoryPoint[] {
+  const byTime = new Map<string, ServiceHistoryPoint>();
+  const rank = (b: ServiceHistoryPoint) => b.total > 0 ? b.uptimePct : b.maintenance ? 101 : 102;
+  for (const buckets of series) for (const b of buckets) {
+    const prev = byTime.get(b.time);
+    if (!prev || rank(b) < rank(prev)) byTime.set(b.time, b);
+  }
+  return [...byTime.values()].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+}
+
+/** 여러 모니터의 같은 시각 버킷을 하나로 합친다(전체 업타임 추이). 체크 수로 가중한다. */
 export function combineBuckets(series: ServiceHistoryPoint[][]): ServiceHistoryPoint[] {
   const byTime = new Map<string, ServiceHistoryPoint>();
   for (const buckets of series) for (const b of buckets) {

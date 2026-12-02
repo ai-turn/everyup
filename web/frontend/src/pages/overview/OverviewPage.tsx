@@ -12,7 +12,7 @@ import { STATE_LABEL, type ServerRow } from '../../features/servers/serverStatus
 import { useServers } from '../../features/servers/useServers';
 import { SameHostSuggestions } from '../../features/servers/components/SameHostSuggestions';
 import { UptimeStrip } from '../../features/uptime/components/UptimeStrip';
-import { combineBuckets, mergeBuckets } from '../../features/uptime/uptimeBuckets';
+import { combineBuckets, mergeBuckets, worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
 import { environmentState } from '../../features/services/environmentState';
@@ -385,7 +385,7 @@ function AttentionTable({ rows, timeline, buckets }: {
                 <span className="hidden truncate type-body text-text-muted md:block">{cause}</span>
                 <span className="hidden tabular-nums type-body text-text-muted md:block">{longest > 0 ? formatDuration(longest) : '—'}</span>
                 <span className="hidden items-center gap-lead md:flex">
-                  {series.length > 0 ? <UptimeStrip buckets={combineBuckets(series)} /> : !hasTargets(row) && (
+                  {series.length > 0 ? <UptimeStrip buckets={worstBuckets(series)} /> : !hasTargets(row) && (
                     <span className="inline-flex h-4.5 items-center rounded-sm border border-dashed border-uptime-no-data px-2 type-caption text-text-faint">연결 전</span>
                   )}
                   {row.uptime !== undefined && <span className="tabular-nums type-caption text-text-muted">{row.uptime.toFixed(2)}%</span>}
