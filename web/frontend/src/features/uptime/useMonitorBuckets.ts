@@ -8,7 +8,7 @@ import { api, type ServiceHistoryPoint } from '../../services/api';
  */
 export function useMonitorBuckets(ids: string[]) {
   const [buckets, setBuckets] = useState<Record<string, ServiceHistoryPoint[]>>({});
-  const [failed, setFailed] = useState<string[]>([]);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   // 모든 모니터의 기록을 마지막으로 불러온 시각(개요 머리글의 갱신 표시). 실패하면 바뀌지 않는다.
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const key = [...ids].sort().join(',');
@@ -22,9 +22,9 @@ export function useMonitorBuckets(ids: string[]) {
     const next: Record<string, ServiceHistoryPoint[]> = {};
     results.forEach((result, i) => { if (result.status === 'fulfilled' && result.value) next[list[i]] = result.value; });
     setBuckets(next);
-    const failures = list.filter((_, i) => results[i].status === 'rejected');
+    const failures = new Set(list.filter((_, i) => results[i].status === 'rejected'));
     setFailed(failures);
-    if (failures.length === 0) setUpdatedAt(new Date());
+    if (failures.size === 0) setUpdatedAt(new Date());
   }, [key]);
 
   useEffect(() => {

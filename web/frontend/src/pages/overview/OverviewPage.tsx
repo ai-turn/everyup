@@ -84,7 +84,7 @@ export function OverviewPage() {
   // 서버 목록 자체나 대상 목록(업타임, 앱, 인프라, 메트릭 임계값)을 불러오지 못했다.
   const serverFailures = [...(servers.error ? ['서버'] : []), ...servers.failed.map((item) => item.label)];
   const failedLabels = [...failedSources.map((source) => SOURCE_LABELS[source] ?? source), ...serverFailures,
-    ...(bucketFailures.length > 0 ? ['업타임 기록'] : [])];
+    ...(bucketFailures.size > 0 ? ['업타임 기록'] : [])];
   // 상태 소스가 하나라도 실패하면 "이상 없음"을 단정할 수 없다. 이력·로그만 실패한 경우는 현재 상태 판단과 무관하다.
   const statusUnknown = serverFailures.length > 0;
   // 서버 목록을 한 번도 불러오지 못했다: 행이 없는 것은 "서버 없음"이 아니라 "모름"이다(모니터 목록도 서버 행에서 나온다).
@@ -230,7 +230,7 @@ export function OverviewPage() {
                 <div>
                   <ul className="border-b border-border">
                     {shownMonitors.map(({ monitor, row }) => (
-                      <li key={monitor.id}><MonitorRow monitor={monitor} row={row} buckets={buckets[monitor.id]} bucketsFailed={bucketFailures.includes(monitor.id)} /></li>
+                      <li key={monitor.id}><MonitorRow monitor={monitor} row={row} buckets={buckets[monitor.id]} bucketsFailed={bucketFailures.has(monitor.id)} /></li>
                     ))}
                   </ul>
                   {sortedMonitors.length > MONITOR_PREVIEW && (
@@ -283,7 +283,6 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
   monitorsUnknown: boolean;
   timelineFailed: boolean;
 }) {
-  const count = (tone: StatusTone) => rows.filter((row) => row.state === tone).length;
   const measured = monitors.filter((monitor) => monitor.uptime !== undefined);
   const avgUptime = measured.length ? measured.reduce((sum, m) => sum + (m.uptime ?? 0), 0) / measured.length : undefined;
   const uptimeSlots = mergeBuckets(combineBuckets(monitors.map((m) => buckets[m.id] ?? [])), 4).filter((slot) => slot.total > 0);
@@ -294,13 +293,7 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
   return (
     <section aria-label="요약" className="grid divide-y divide-border rounded-lg border border-border bg-surface sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
       {/* 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 일부만 실패하면 확인된 수만 보인다. */}
-      <Tile label="정상 서버"
-        value={<>{statusUnknown ? '-' : count('healthy')}{!noServerList && <span className="type-stat text-text-faint"> / {rows.length}</span>}</>}
-        foot={noServerList ? '확인 불가' : <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {(['error', 'warn', 'idle'] as const).filter((tone) => !statusUnknown || count(tone) > 0).map((tone) => <ToneCount key={tone} tone={tone} n={count(tone)} />)}
-          {statusUnknown && <span>일부 확인 불가</span>}
-        </span>}
-      />
+      <ServersTile rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />
       <Tile label="평균 업타임"
         value={monitorsUnknown || avgUptime === undefined ? '-' : <>{avgUptime.toFixed(2)}<span className="type-stat text-text-faint">%</span></>}
         chart={!monitorsUnknown && uptimeSlots.length > 1 && <Sparkline values={uptimeSlots.map((slot) => slot.pct)} />}
@@ -308,7 +301,7 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
       />
       <Tile label="활성 장애"
         value={statusUnknown ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}<span className="type-stat text-text-faint">건</span></span>}
-        foot={statusUnknown ? '확인 불가' : outageCount === 0 ? '진행 중 장애 없음' : longest > 0 ? `최장 ${formatDuration(longest)} 경과` : timelineFailed ? '경과 시간 확인 불가' : ''}
+        foot={outageFoot(statusUnknown, outageCount, longest, timelineFailed)}
       />
       <Tile label={<Link to={ALL_LOGS_PATH} className="inline-flex min-h-11 items-center link-underline sm:min-h-0">오류 로그</Link>}
         value={errorTotal === undefined ? '-' : <>{errorTotal}<span className="type-stat text-text-faint">건</span></>}
@@ -317,6 +310,29 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
       />
     </section>
   );
+}
+
+/** 정상 서버 칸. 일부를 모르면 정상 수는 `-`이고 확인된 장애·확인 필요·대기 수만 남긴다. 서버 목록을 모르면 전부 확인 불가다. */
+function ServersTile({ rows, statusUnknown, noServerList }: { rows: ServerRow[]; statusUnknown: boolean; noServerList: boolean }) {
+  const count = (tone: StatusTone) => rows.filter((row) => row.state === tone).length;
+  if (noServerList) return <Tile label="정상 서버" value="-" foot="확인 불가" />;
+  return (
+    <Tile label="정상 서버"
+      value={<>{statusUnknown ? '-' : count('healthy')}<span className="type-stat text-text-faint"> / {rows.length}</span></>}
+      foot={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {(['error', 'warn', 'idle'] as const).filter((tone) => !statusUnknown || count(tone) > 0).map((tone) => <ToneCount key={tone} tone={tone} n={count(tone)} />)}
+        {statusUnknown && <span>일부 확인 불가</span>}
+      </span>}
+    />
+  );
+}
+
+/** 활성 장애 칸의 아래 줄. 상태를 모르면 "없음"이라 하지 않고, 장애가 있는데 경과를 모르면 그렇다고 쓴다. */
+function outageFoot(statusUnknown: boolean, outageCount: number, longest: number, timelineFailed: boolean): string {
+  if (statusUnknown) return '확인 불가';
+  if (outageCount === 0) return '진행 중 장애 없음';
+  if (longest > 0) return `최장 ${formatDuration(longest)} 경과`;
+  return timelineFailed ? '경과 시간 확인 불가' : '';
 }
 
 function Tile({ label, value, chart, foot }: { label: ReactNode; value: ReactNode; chart?: ReactNode; foot: ReactNode }) {
@@ -380,7 +396,7 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
   rows: ServerRow[];
   timeline: TimelineIncident[];
   buckets: Record<string, import('../../services/api').ServiceHistoryPoint[]>;
-  bucketFailures: string[];
+  bucketFailures: ReadonlySet<string>;
 }) {
   const cols = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,12rem)_6rem_minmax(0,1fr)_4.5rem_15.5rem]';
   return (
@@ -398,7 +414,7 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
           const longest = timeline.filter((episode) => episode.targetPath.startsWith(serverPrefix(row.server.id)))
             .reduce((max, episode) => Math.max(max, episode.durationSec), 0);
           const series = row.targets.monitors.map((monitor) => buckets[monitor.id]).filter(Boolean);
-          const seriesFailed = row.targets.monitors.some((monitor) => bucketFailures.includes(monitor.id));
+          const seriesFailed = row.targets.monitors.some((monitor) => bucketFailures.has(monitor.id));
           return (
             <li key={row.server.id}>
               <Link to={serverPath(row.server.id)} className={`${ROW} gap-4 py-2 md:py-0 ${cols}`}>
