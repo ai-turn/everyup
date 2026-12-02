@@ -15,6 +15,7 @@ import (
 	"github.com/aiturn/everyup/internal/api"
 	"github.com/aiturn/everyup/internal/api/websocket"
 	"github.com/aiturn/everyup/internal/checker"
+	"github.com/aiturn/everyup/internal/clientip"
 	"github.com/aiturn/everyup/internal/collector"
 	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/crypto"
@@ -51,6 +52,12 @@ func main() {
 		log.Printf("Uptime checks and notification channels may reach private and loopback addresses (%s); link-local and cloud metadata stay blocked", netguard.AllowPrivateEnv)
 	}
 	log.Printf("Mode: %s", cfg.Server.Mode)
+	if err := clientip.Configure(cfg.Server.TrustedProxies, cfg.Server.ProxyHeader); err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
+	if cfg.Server.TrustedProxies != "" {
+		log.Printf("Trusting forwarded client IPs from reverse proxies %s", cfg.Server.TrustedProxies)
+	}
 
 	// Connect to database
 	if err := database.Connect(cfg.Database.Path); err != nil {

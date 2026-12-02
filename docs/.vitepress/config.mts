@@ -130,6 +130,7 @@ export default defineConfig({
             text: '운영',
             items: [
               { text: '업그레이드·제거', link: '/guide/upgrade-uninstall' },
+              { text: '리버스 프록시', link: '/guide/reverse-proxy' },
               { text: '백업·복원', link: '/guide/backup-restore' },
               { text: '트러블슈팅', link: '/guide/troubleshooting' },
             ],
@@ -201,6 +202,7 @@ export default defineConfig({
             text: 'Operations',
             items: [
               { text: 'Upgrade and uninstall', link: '/en/guide/upgrade-uninstall' },
+              { text: 'Reverse proxy', link: '/en/guide/reverse-proxy' },
               { text: 'Backup and restore', link: '/en/guide/backup-restore' },
               { text: 'Troubleshooting', link: '/en/guide/troubleshooting' },
             ],

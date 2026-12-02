@@ -85,5 +85,6 @@ page as the kind **바디 열람** (body views).
   the IP.
 - CSV cells starting with `=`, `+`, `-` or `@` get a leading `'`. Anyone can type a sign-in ID, so this
   keeps spreadsheet formulas from running.
-- The source IP is the address of the connection EveryUp received. Behind a reverse proxy it is the
-  proxy's address.
+- The source IP is the address of the connection EveryUp received. Behind a reverse proxy, set
+  `EVERYUP_TRUSTED_PROXIES` to see client IPs ([Reverse proxy](./reverse-proxy.md)); otherwise the
+  proxy's address shows, and `X-Forwarded-For` from untrusted sources is ignored.

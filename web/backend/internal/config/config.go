@@ -44,6 +44,10 @@ type ServerConfig struct {
 	Port         int    `json:"port"`
 	Mode         string `json:"mode"`
 	AllowOrigins string `json:"allowOrigins"` // env: EVERYUP_SERVER_ALLOWORIGINS
+	// TrustedProxies: reverse proxies (IPs or CIDRs, comma-separated) whose ProxyHeader is believed
+	// for the client IP. Empty: the TCP peer is the client. See internal/clientip.
+	TrustedProxies string `json:"trustedProxies"` // env: EVERYUP_TRUSTED_PROXIES
+	ProxyHeader    string `json:"proxyHeader"`    // env: EVERYUP_PROXY_HEADER (X-Forwarded-For or X-Real-IP)
 }
 
 // DatabaseConfig holds database configuration
@@ -158,6 +162,8 @@ func Load(configPath string) (*Config, error) {
 	envStr("EVERYUP_SERVER_MODE", &c.Server.Mode)
 	envStr("EVERYUP_SERVER_ALLOWORIGINS", &c.Server.AllowOrigins)
 	envStr("EVERYUP_PUBLIC_URL", &c.Server.PublicURL)
+	envStr("EVERYUP_TRUSTED_PROXIES", &c.Server.TrustedProxies)
+	envStr("EVERYUP_PROXY_HEADER", &c.Server.ProxyHeader)
 	c.Server.PublicURL = strings.TrimRight(strings.TrimSpace(c.Server.PublicURL), "/")
 	if c.Server.PublicURL != "" {
 		u, err := url.Parse(c.Server.PublicURL)

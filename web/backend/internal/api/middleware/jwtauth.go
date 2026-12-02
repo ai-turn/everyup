@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aiturn/everyup/internal/clientip"
 	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -82,7 +83,7 @@ func apiTokenAuth(c *fiber.Ctx, raw string) error {
 		if tok.RevokedAt == nil {
 			_ = repo.RecordExpired(now)
 		}
-		repo.RecordRejected(tok, c.IP(), now)
+		repo.RecordRejected(tok, clientip.Of(c), now)
 	}
 	if err != nil || tok.RevokedAt != nil || tok.Expired(now) {
 		return deny(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "API token is unknown, expired or revoked")
@@ -91,7 +92,7 @@ func apiTokenAuth(c *fiber.Ctx, raw string) error {
 	if err != nil || user.DeletedAt != nil || user.DisabledAt != nil {
 		return deny(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "API token is unknown, expired or revoked")
 	}
-	_ = repo.Touch(tok, c.IP(), now) // a failed stamp must not fail the request
+	_ = repo.Touch(tok, clientip.Of(c), now) // a failed stamp must not fail the request
 
 	role := models.RoleViewer
 	if tok.Scope == models.TokenScopeWrite && user.Role == models.RoleAdmin {
