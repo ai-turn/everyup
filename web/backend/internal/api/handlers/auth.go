@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aiturn/everyup/internal/clientip"
 	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -92,7 +93,7 @@ func hashPassword(c *fiber.Ctx, password string) (string, error) {
 // a failed write never blocks login.
 func recordAuth(c *fiber.Ctx, actor models.Actor, action string, target *models.User, meta map[string]any) {
 	e := &models.AuditEvent{
-		ActorKind: actor.Kind, UserID: actor.UserID, Username: actor.Name, IP: c.IP(),
+		ActorKind: actor.Kind, UserID: actor.UserID, Username: actor.Name, IP: clientip.Of(c),
 		Kind: models.AuditAuth, Action: action,
 	}
 	if target != nil {

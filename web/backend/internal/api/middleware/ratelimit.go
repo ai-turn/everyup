@@ -5,6 +5,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
+
+	"github.com/aiturn/everyup/internal/clientip"
 )
 
 // AuthRateLimiter returns a rate limiter for authentication endpoints.
@@ -14,7 +16,7 @@ func AuthRateLimiter() fiber.Handler {
 		Max:        5,
 		Expiration: 15 * time.Minute,
 		KeyGenerator: func(c *fiber.Ctx) string {
-			return c.IP()
+			return clientip.Of(c)
 		},
 		LimitReached: func(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
@@ -35,7 +37,7 @@ func AgentJoinRateLimiter() fiber.Handler {
 		Max:        10,
 		Expiration: time.Minute,
 		KeyGenerator: func(c *fiber.Ctx) string {
-			return c.IP()
+			return clientip.Of(c)
 		},
 		LimitReached: func(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
@@ -56,7 +58,7 @@ func AuthLinkRateLimiter() fiber.Handler {
 		Max:        20,
 		Expiration: 15 * time.Minute,
 		KeyGenerator: func(c *fiber.Ctx) string {
-			return "link:" + c.IP()
+			return "link:" + clientip.Of(c)
 		},
 		LimitReached: func(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
@@ -88,7 +90,7 @@ func PublicStatusRateLimiter() fiber.Handler {
 		Max:        120,
 		Expiration: time.Minute,
 		KeyGenerator: func(c *fiber.Ctx) string {
-			return "status:" + c.IP()
+			return "status:" + clientip.Of(c)
 		},
 		LimitReached: func(c *fiber.Ctx) error {
 			return c.SendStatus(fiber.StatusTooManyRequests)
@@ -110,7 +112,7 @@ func IngestRateLimiter() fiber.Handler {
 			if apiKey := c.Get("X-API-Key"); apiKey != "" {
 				return "apikey:" + apiKey
 			}
-			return c.IP()
+			return clientip.Of(c)
 		},
 		LimitReached: func(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{

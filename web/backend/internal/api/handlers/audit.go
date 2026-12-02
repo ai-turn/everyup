@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/aiturn/everyup/internal/clientip"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -38,7 +39,7 @@ const secretValue = "(바뀜)"
 // actorOf reads who is making this request: an API token (named after the token; its owner is in
 // Locals("user")), a signed-in user, or nobody (system).
 func actorOf(c *fiber.Ctx) models.Actor {
-	a := models.Actor{Kind: models.ActorSystem, IP: c.IP()}
+	a := models.Actor{Kind: models.ActorSystem, IP: clientip.Of(c)}
 	if u, ok := c.Locals("user").(*models.User); ok && u != nil {
 		a.Kind, a.UserID, a.Name = models.ActorUser, u.ID, displayName(u)
 	}

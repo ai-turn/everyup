@@ -336,3 +336,24 @@ func TestAudit_TokenLifecycleAndRejectedUse(t *testing.T) {
 		t.Fatalf("expire rows = %d, want 1", expired)
 	}
 }
+
+// With no trusted proxy configured, a forged X-Forwarded-For neither dodges the sign-in rate limit
+// nor lands in the audit log.
+func TestClientIP_ForgedForwardedForIsIgnored(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123")) // setup + login use 2 of the 5 attempts
+	last := 0
+	for i := 0; i < 4; i++ {
+		resp, _ := ts.doRequest(t, "POST", "/api/v1/auth/login", map[string]string{"username": "admin", "password": "wrong-pass"},
+			"X-Forwarded-For", "198.51.100."+strconv.Itoa(i), "X-Real-IP", "198.51.100."+strconv.Itoa(i))
+		last = resp.StatusCode
+	}
+	if last != http.StatusTooManyRequests {
+		t.Fatalf("rotating X-Forwarded-For got past the limiter: last status %d", last)
+	}
+	for _, r := range auditRows(t, ts, auth, "kind=auth&period=24h") {
+		if strings.HasPrefix(r.IP, "198.51.100.") {
+			t.Fatalf("forged IP recorded: %+v", r)
+		}
+	}
+}

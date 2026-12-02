@@ -62,6 +62,8 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
   `development`로 설정하면 상세 에러와 스택 트레이스를 반환합니다
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
   CORS 허용 origin. 프론트엔드를 다른 도메인에서 제공할 때 지정합니다(예: `https://app.example.com`)
+- **`EVERYUP_TRUSTED_PROXIES`**  접속자 IP 헤더를 믿을 리버스 프록시의 IP·CIDR(쉼표로 여러 개). 비어 있으면 헤더를 믿지 않습니다. [리버스 프록시](../guide/reverse-proxy.md)
+- **`EVERYUP_PROXY_HEADER`** · 기본값 `X-Forwarded-For`  신뢰 프록시가 접속자 IP를 넣는 헤더(`X-Forwarded-For` 또는 `X-Real-IP`)
 - **`EVERYUP_DATABASE_PATH`** · 기본값 `./data/monitoring.db`\
   SQLite 파일 경로. Docker 이미지는 `/app/data`를 보존합니다
 

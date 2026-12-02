@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aiturn/everyup/internal/clientip"
 	appcrypto "github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -90,7 +91,7 @@ func (h *AgentHandler) Join(c *fiber.Ctx) error {
 
 	// The join code is the credential, not a person: recorded as 시스템 with the source IP.
 	actor := models.SystemActor
-	actor.IP = c.IP()
+	actor.IP = clientip.Of(c)
 	database.NewAuditRepository().Record(actor, models.AuditMonitor, "collector.join", credential.AgentName, credential.AgentID, nil)
 
 	c.Set(fiber.HeaderContentType, "application/yaml; charset=utf-8")
