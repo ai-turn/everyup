@@ -7,6 +7,7 @@ import {
 import { useBreadcrumb, useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { Activity, AppWindow, ArrowLeft, Container, type LucideIcon } from 'lucide-react';
+import { ViewerLock } from '../../components/common/ViewerLock';
 
 export type TargetConnectionKind = 'docker' | 'otel' | 'uptime';
 
@@ -117,7 +118,7 @@ function ConnectionLine({ connection, compact = false }: { connection: TargetCon
         ? <OverflowMenu items={action.menu} label={action.label} textTrigger={actionClass} />
         : action.to
         ? <Link to={action.to} className={actionClass}>{action.label}</Link>
-        : <button type="button" onClick={action.onClick} disabled={action.disabled} className={`${actionClass} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}>{action.label}</button>)}
+        : <ViewerLock><button type="button" onClick={action.onClick} disabled={action.disabled} className={`${actionClass} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}>{action.label}</button></ViewerLock>)}
     </p>
   );
 }

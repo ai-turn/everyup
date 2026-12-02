@@ -23,6 +23,7 @@ import { getChannelStyle, getChannelSubtitle } from '../utils/channelMeta';
 import { summarize } from '../ruleDisplay';
 import type { AlertTarget } from '../alertTarget';
 import { BellOff, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 type TabType = 'channels' | 'rules' | 'history';
 
@@ -117,10 +118,10 @@ export function AlertsDesktopView({
         title="알림"
       >
         {activeTab !== 'history' && (
-          <Button onClick={activeTab === 'rules' ? onAddRule : () => channelForm.open()}>
+          <AdminOnly><Button onClick={activeTab === 'rules' ? onAddRule : () => channelForm.open()}>
             <Plus />
             {activeTab === 'rules' ? '규칙 추가' : '채널 추가'}
-          </Button>
+          </Button></AdminOnly>
         )}
       </PageHeader>
 

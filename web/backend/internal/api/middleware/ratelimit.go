@@ -49,6 +49,24 @@ func AgentJoinRateLimiter() fiber.Handler {
 	})
 }
 
+// AuthLinkRateLimiter caps invite / reset link lookups per IP. A 32-byte token cannot be guessed;
+// this only keeps a script from hammering bcrypt through the accept endpoint.
+func AuthLinkRateLimiter() fiber.Handler {
+	return limiter.New(limiter.Config{
+		Max:        20,
+		Expiration: 15 * time.Minute,
+		KeyGenerator: func(c *fiber.Ctx) string {
+			return "link:" + c.IP()
+		},
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"success": false,
+				"error":   fiber.Map{"code": "RATE_LIMITED", "message": "Too many attempts. Please try again later."},
+			})
+		},
+	})
+}
+
 // PushRateLimiter caps heartbeat signals per URL token, so a runaway loop cannot fill the check history.
 func PushRateLimiter() fiber.Handler {
 	return limiter.New(limiter.Config{

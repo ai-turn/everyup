@@ -74,7 +74,8 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
   64-char hex (32 bytes) AES key for secrets (Docker Collector API keys, notification channels). **Set this in production**; otherwise a key is generated into the data directory and a database restore alone cannot decrypt secrets ([Backup and restore](../guide/backup-restore))
 - **`EVERYUP_ADMIN_USERNAME`**\
   Create an admin account with this name on startup without the setup UI (headless provisioning).
-  If the account already exists, its password is reset to `EVERYUP_ADMIN_PASSWORD` on every startup
+  If the account already exists, its password is reset to `EVERYUP_ADMIN_PASSWORD` on every startup, and it
+  becomes an active, unlocked admin again (admin recovery, [Users and roles](../guide/users-roles))
 - **`EVERYUP_ADMIN_PASSWORD`**\
   Required with `EVERYUP_ADMIN_USERNAME`. In `production` mode (the default), Web refuses to start
   if it is shorter than 8 characters or is `admin`, `password`, or `changeme`

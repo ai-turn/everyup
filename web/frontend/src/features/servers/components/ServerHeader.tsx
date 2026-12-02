@@ -8,6 +8,7 @@ import { DetailMeta, IconButton, OverflowMenu, PageHeader, RefreshStatus, Status
 import { SERVERS_PATH } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
 import { ArrowLeft, Settings } from 'lucide-react';
+import { ViewerLock } from '../../../components/common/ViewerLock';
 
 const META_ITEM = 'type-caption text-text-muted max-md:basis-full md:border-l md:border-border-strong md:pl-3';
 
@@ -72,7 +73,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
       >
         {/* 누구나 아는 아이콘이라 라벨 없이 둔다. 이름은 툴팁과 aria-label이 맡는다. 새로고침은 상태 줄의 갱신 시각 옆에 있다. */}
         {docker?.primary}
-        <IconButton icon={Settings} label="서버 설정" tone="quiet" onClick={onSettings} />
+        <ViewerLock><IconButton icon={Settings} label="서버 설정" tone="quiet" onClick={onSettings} /></ViewerLock>
         {docker && docker.menuItems.length > 0 && <OverflowMenu items={docker.menuItems} />}
       </PageHeader>
     </header>

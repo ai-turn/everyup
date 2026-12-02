@@ -7,12 +7,14 @@ import { StatusShape } from '../../components/common/StatusShape';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type StatusPageSummary } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
+import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 
 /** 새 페이지는 방문자에게 보이는 시간대를 관리자 브라우저의 시간대로 시작한다. */
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** 환경 설정 › 상태 페이지. 페이지가 하나면 목록을 건너뛰고 바로 편집기를 연다(목업 §3.2). */
 export function StatusPagesPage() {
+  const isAdmin = useIsAdmin();
   const navigate = useNavigate();
   const [pages, setPages] = useState<StatusPageSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,14 +46,14 @@ export function StatusPagesPage() {
   return (
     <div>
       <PageHeader title="상태 페이지" subtitle="모니터 상태와 90일 업타임을 로그인 없이 보는 공개 페이지입니다.">
-        {pages.length > 0 && <Button onClick={create} loading={creating}><Plus />새 상태 페이지</Button>}
+        {pages.length > 0 && <AdminOnly><Button onClick={create} loading={creating}><Plus />새 상태 페이지</Button></AdminOnly>}
       </PageHeader>
       {pages.length === 0 ? (
         <EmptyState
           icon={Globe}
           title="상태 페이지가 없습니다"
           description="고객이나 동료에게 서비스 상태를 알리는 공개 페이지를 만듭니다. 어떤 모니터를 어떤 이름으로 보일지는 만든 뒤에 고릅니다."
-          action={{ label: creating ? '만드는 중…' : '상태 페이지 만들기', onClick: create }}
+          action={isAdmin ? { label: creating ? '만드는 중…' : '상태 페이지 만들기', onClick: create } : undefined}
         />
       ) : (
         <List label="상태 페이지">

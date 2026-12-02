@@ -1,0 +1,87 @@
+# Users and roles
+
+Give each person who shares an EveryUp instance an account. There are two roles, **관리자** (Admin) and
+**읽기 전용** (Read-only). EveryUp sends no email: the admin copies an invite link or a temporary password
+and hands it over.
+
+## Roles
+
+| Role | Can | Cannot |
+| --- | --- | --- |
+| **관리자** (Admin) | Every screen and setting, user management | - |
+| **읽기 전용** (Read-only) | View every screen, acknowledge incidents, read captured request/response bodies (each view is recorded), change their own password | Add, edit or delete anything, change settings, manage users, reveal Docker Collector API keys |
+
+The server enforces roles, not the UI. If a read-only account calls the API directly, every changing
+request is refused with `403 READ_ONLY`. Changing a role or disabling an account applies **from that
+user's next request** (no new login needed).
+
+A read-only account does not see add buttons or row **More** menus, and **환경 설정** (Settings) shows a
+**권한** (Permissions) note instead of the users entry. Primary actions in detail headers (for example
+**일시 중지** (Pause) on a monitor, **서버 설정** (Server settings)) stay in place but are disabled, with the
+reason on hover. The account line at the bottom of the sidebar shows the current role.
+
+## Inviting a user
+
+In **환경 설정** (Settings), open **사용자 관리** (Manage users). **사용자 초대** (Invite user) opens a panel
+next to the list.
+
+| Field | Description |
+| --- | --- |
+| **이름** (Name) | Shown to other users. The invitee can change it when accepting |
+| **이메일** (Email) | Used as the login ID. No email is sent |
+| **역할** (Role) | Defaults to **읽기 전용** (Read-only) |
+| **초대 방식** (Invite method) | **초대 링크** (Invite link, recommended) or **임시 비밀번호** (Temporary password) |
+
+- **Invite link**: the invitee opens the link, sets a name and password, and is signed in. The link works
+  **once, within 72 hours**. The list shows `초대됨` (Invited) and the time left; **초대 링크 다시 만들기**
+  (Recreate invite link) in the row menu issues a new link and voids the old one.
+- **Temporary password**: the panel shows the password once. The user must choose a new password at the first
+  login and cannot use any other screen until then.
+
+::: warning Public address
+The start of the invite link (`https://…`) comes from `EVERYUP_PUBLIC_URL` (the same setting alert messages
+use for links). Without it only the path (`/invite/…`) is shown, with a warning; prepend your EveryUp address
+before sending it.
+:::
+
+## Managing users
+
+From a row's **More** menu:
+
+- **역할 바꾸기** (Change role)
+- **비밀번호 재설정 링크** (Password reset link): a link that works **once, within 24 hours**. When the user
+  resets their password with it, all of their existing sessions end.
+- **비활성화** (Disable) / **다시 활성화** (Enable again): disabling blocks login at once and ends open sessions.
+- **삭제** (Delete): the user leaves the list and cannot log in. The account row is kept so names in records
+  stay readable, and the same email can be invited again. A pending invite shows **초대 취소** (Cancel invite).
+
+Rules that always hold:
+
+- At least one active admin remains. Demoting, disabling or deleting the last one is refused.
+- You cannot change your own role, disable or delete yourself; another admin has to.
+
+## Changing your password
+
+In **환경 설정** (Settings) › **계정 · 인증** (Account), click **비밀번호 변경** (Change password). Enter the
+current password and a new one (8+ characters). **다른 기기에서 로그아웃** (Sign out other devices) ends every
+session except this browser. Read-only accounts can change their own password.
+
+## Failed login lockout
+
+**Ten wrong passwords in a row** lock that account for **15 minutes**; even the right password is refused
+meanwhile. Separately, login attempts from one IP are limited to 5 per 15 minutes. If an admin account is
+locked or the password is lost, restart Web with `EVERYUP_ADMIN_USERNAME` and `EVERYUP_ADMIN_PASSWORD` (see
+[Web configuration](../reference/web.md)): that account gets the new password and comes back as an active,
+unlocked admin.
+
+## Upgrading
+
+On start, migrateV71 adds columns to `users` and creates `user_links`. The existing admin and signed-in
+sessions keep working, and first-run setup is unchanged. Nothing to do.
+
+## Security notes
+
+- Invite and reset links are 32 random bytes; the server stores only their SHA-256 hash. The raw link is
+  shown once, to the admin who created it.
+- Failed logins (`auth.login.failed`), lockouts (`auth.login.locked`), password changes and link use are
+  written to the audit trail.

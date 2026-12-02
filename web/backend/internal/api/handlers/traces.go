@@ -83,8 +83,10 @@ func (h *TracesHandler) GetByTraceID(c *fiber.Ctx) error {
 	})
 }
 
+// Every signed-in role may read captured bodies (viewers too, per the role table); each view is
+// recorded. The redaction path stays for callers without a user session.
 func canViewCapturedBodies(claims *crypto.UserClaims) bool {
-	return claims != nil && claims.Role == "admin"
+	return claims != nil
 }
 
 func countCapturedBodyEvents(spans []models.Span) int {

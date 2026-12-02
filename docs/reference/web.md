@@ -71,7 +71,8 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
   secret(Docker Collector API Key, 알림 채널)을 암호화하는 64자 hex(32바이트) AES 키. **운영 환경에서는 지정하세요.** 지정하지 않으면 키를 생성해 데이터 디렉터리에 저장하므로, DB만 복원하면 secret을 풀 수 없습니다 ([백업·복원](../guide/backup-restore))
 - **`EVERYUP_ADMIN_USERNAME`**\
   시작할 때 설정 화면 없이 이 이름으로 관리자 계정을 만듭니다(headless 프로비저닝). 이미 있는 계정이면
-  시작할 때마다 비밀번호를 `EVERYUP_ADMIN_PASSWORD` 값으로 다시 설정합니다
+  시작할 때마다 비밀번호를 `EVERYUP_ADMIN_PASSWORD` 값으로 다시 설정하고, 관리자 역할·활성 상태로 되돌리며 로그인 잠금을 풉니다
+  (관리자 계정 복구, [사용자와 역할](../guide/users-roles))
 - **`EVERYUP_ADMIN_PASSWORD`**\
   `EVERYUP_ADMIN_USERNAME`과 함께 필요합니다. `production` 모드(기본값)에서는 8자 미만이거나
   `admin`·`password`·`changeme`이면 Web이 시작되지 않습니다

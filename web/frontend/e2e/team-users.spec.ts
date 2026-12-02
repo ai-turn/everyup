@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// 사용자·역할(팀 기능 1). 데모의 사용자 목록은 메모리에만 있어(src/mocks/users.ts) 새로 불러오면 초대가 사라진다.
+// 그래서 초대 링크는 페이지를 다시 불러오지 않고 앱 안에서 연다(history + popstate, 라우터가 그대로 받는다).
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const panel = (page: Page) => page.getByRole('dialog', { name: '사용자 초대' });
+
+async function openInApp(page: Page, path: string) {
+  // 데모 앱은 /everyup/demo/ 아래에 있다. 링크의 경로(`/invite/…`)를 그 아래로 붙인다.
+  const url = new URL(`.${path}`, page.url().replace(/(\/everyup\/demo\/).*$/, '$1'));
+  await page.evaluate((target) => {
+    window.history.pushState({}, '', target);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, url.pathname);
+}
+
+test('an admin invites a viewer, the invitee accepts, and the app turns read-only for them', async ({ page }) => {
+  await page.goto('./settings');
+  await page.getByRole('link', { name: /사용자 관리/ }).click();
+  await expect(page).toHaveURL(/\/settings\/users$/);
+  const table = page.getByRole('table', { name: '사용자 목록' });
+  await expect(table.getByText('데모 관리자')).toBeVisible();
+
+  // 초대는 밀기 패널(`/settings/users/new`). 링크는 한 번 보이고, 목록에 `초대됨` 행이 바로 생긴다.
+  await page.getByRole('link', { name: '사용자 초대' }).click();
+  await expect(page).toHaveURL(/\/settings\/users\/new$/);
+  await panel(page).getByLabel('이름').fill('정도윤');
+  await panel(page).getByLabel('이메일').fill('doyun@example.com');
+  await expect(panel(page).getByRole('radio', { name: /읽기 전용/ })).toBeChecked();
+  await panel(page).getByRole('button', { name: '초대' }).click();
+  const link = panel(page).getByLabel('초대 링크', { exact: true });
+  await expect(link).toHaveText(/^\/invite\/demo-invite-/);
+  // 데모에는 공개 주소가 없다: 경로만 보이고 경고한다.
+  await expect(panel(page).getByText(/EVERYUP_PUBLIC_URL/)).toBeVisible();
+  const row = table.getByRole('row', { name: /정도윤/ });
+  await expect(row).toContainText('초대됨');
+  await expect(row).toContainText('3일 남음');
+  const path = (await link.textContent())!;
+  await panel(page).getByRole('button', { name: '닫기' }).last().click();
+  await expect(panel(page)).toHaveCount(0);
+
+  // 초대받은 사람: 이름을 고치고 비밀번호를 정하면 그 계정으로 들어간다.
+  await openInApp(page, path);
+  await expect(page.getByRole('heading', { name: '초대 수락' })).toBeVisible();
+  await expect(page.getByText('doyun@example.com')).toBeVisible();
+  await page.getByLabel('비밀번호', { exact: true }).fill('short');
+  await page.getByLabel('비밀번호 확인').fill('short');
+  await page.getByRole('button', { name: '가입하고 시작' }).click();
+  await expect(page.getByText('8자 이상 입력하세요')).toBeVisible();
+  await page.getByLabel('비밀번호', { exact: true }).fill('doyun-password');
+  await page.getByLabel('비밀번호 확인').fill('doyun-password');
+  await page.getByRole('button', { name: '가입하고 시작' }).click();
+
+  // 읽기 전용 계정: 사이드바 계정 줄이 역할을 말한다.
+  const sidebar = page.getByRole('complementary');
+  await expect(sidebar.getByText('정도윤')).toBeVisible();
+  await expect(sidebar.getByText('읽기 전용')).toBeVisible();
+
+  // 목록의 추가 버튼과 행 메뉴는 없다.
+  await sidebar.getByRole('link', { name: /^서버/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /서버/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: '서버 추가' })).toHaveCount(0);
+
+  // 환경 설정: 사용자 관리 대신 권한 안내, 설정 컨트롤은 꺼지고 계정 초기화는 없다.
+  await sidebar.getByRole('link', { name: /환경 설정/ }).click();
+  await expect(page.getByText(/읽기 전용 계정입니다/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /사용자 관리/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '계정 초기화' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: '수집 주기' }).getByRole('button').first()).toBeDisabled();
+  await expect(page.getByRole('button', { name: '비밀번호 변경' })).toBeVisible();
+
+  // 주소로 와도 사용자 화면은 열리지 않는다.
+  await openInApp(page, '/settings/users');
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+test('row menus follow the account state, and the admin cannot lock themself out', async ({ page }) => {
+  await page.goto('./settings/users');
+  const table = page.getByRole('table', { name: '사용자 목록' });
+
+  // 내 행: 역할·비활성화·삭제는 꺼져 있고 이유가 붙는다.
+  await table.getByRole('button', { name: '데모 관리자 더보기' }).click();
+  await expect(page.getByRole('menuitem', { name: /비활성화/ })).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
+
+  // 역할 바꾸기는 대화 상자다.
+  await table.getByRole('button', { name: '박지호 더보기' }).click();
+  await page.getByRole('menuitem', { name: '역할 바꾸기' }).click();
+  const dialog = page.getByRole('dialog', { name: '박지호 님의 역할' });
+  await dialog.getByRole('radio', { name: /관리자/ }).check();
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(table.getByRole('row', { name: /박지호/ })).toContainText('관리자');
+
+  // 재설정 링크는 24시간짜리 경로로 나온다.
+  await table.getByRole('button', { name: '박지호 더보기' }).click();
+  await page.getByRole('menuitem', { name: '비밀번호 재설정 링크' }).click();
+  await expect(page.getByLabel('재설정 링크', { exact: true })).toHaveText(/^\/reset\//);
+  await page.getByRole('dialog', { name: '비밀번호 재설정 링크' }).getByRole('button', { name: '닫기' }).last().click();
+
+  // 비활성 행은 다시 활성화와 삭제만 있다.
+  await table.getByRole('button', { name: '한예린 더보기' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['다시 활성화', '삭제']);
+});

@@ -7,6 +7,8 @@ import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
 import { MaintenanceSection } from './MaintenanceSection';
 import { StatusPagesSection } from './StatusPagesSection';
+import { UsersSection } from '../../users/UsersSection';
+import { useAuth } from '../../../contexts/AuthContext';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
 import { SettingRow } from './SettingRow';
@@ -57,6 +59,7 @@ export function SettingsMobileView({
   onResetCancel,
   onRetryLoad,
 }: SettingsMobileViewProps) {
+  const { isAdmin } = useAuth();
 
   return (
     <div className="section-stack">
@@ -75,13 +78,15 @@ export function SettingsMobileView({
 
       {/* Account (ver2: 계정 · 인증) */}
       <AccountSection />
+      <UsersSection />
 
       {/* 화면 */}
       <SectionCard title="화면">
         <ThemePicker value={theme} onChange={onThemeChange} />
       </SectionCard>
 
-      {/* Data Retention */}
+      {/* Data Retention. 읽기 전용 계정은 보기만 한다(fieldset이 안의 컨트롤을 끈다). */}
+      <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
       <SectionCard title="데이터 수집 및 보존">
         {backendLoading ? (
           <div className="space-y-label">
@@ -132,9 +137,12 @@ export function SettingsMobileView({
           </div>
         )}
       </SectionCard>
+      </fieldset>
 
       {/* Alert threshold — 선택 즉시 저장 */}
-      <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
+      <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
+        <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange} />
+      </fieldset>
 
       <MaintenanceSection />
       <StatusPagesSection />
@@ -143,7 +151,7 @@ export function SettingsMobileView({
       <AuditLogSection />
 
       {/* Account Reset — ver2 프로토타입 오마주: 중립 카드 + 붉은 텍스트 액션 */}
-      <SectionCard title="계정 초기화" subtitle="관리자 계정을 삭제하고 최초 설정 상태로 초기화합니다">
+      {isAdmin && <SectionCard title="계정 초기화" subtitle="관리자 계정을 삭제하고 최초 설정 상태로 초기화합니다">
         <div className="flex items-center justify-between gap-4">
           <p className="type-body text-text-muted">
             {env.useMock ? '데모 환경에서는 계정 초기화를 사용할 수 없습니다.' : '모든 계정 정보가 삭제되며, 다시 계정을 생성해야 합니다. 이 작업은 되돌릴 수 없습니다.'}
@@ -152,7 +160,7 @@ export function SettingsMobileView({
                   계정 초기화
                 </Button>
         </div>
-      </SectionCard>
+      </SectionCard>}
 
       <ConfirmDialog
         isOpen={showResetConfirm}

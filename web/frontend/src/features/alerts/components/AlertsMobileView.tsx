@@ -19,6 +19,7 @@ import { NoChannelsNotice } from './AlertRulesTab';
 import { HistoryEmpty } from './NotificationHistoryTab';
 import { describeDeliveryError } from '../deliveryError';
 import { BellOff, CircleAlert, CircleCheck, Clock, Funnel, ListChecks, type LucideIcon, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 
 type MobileTab = 'channels' | 'rules' | 'history';
 
@@ -82,10 +83,10 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
       {/* Header */}
       <PageHeader menu title="알림">
         {activeTab !== 'history' && (
-          <Button onClick={activeTab === 'rules' ? onAddRule : onAddChannel}>
+          <AdminOnly><Button onClick={activeTab === 'rules' ? onAddRule : onAddChannel}>
             <Plus />
             {activeTab === 'rules' ? '규칙 추가' : '채널 추가'}
-          </Button>
+          </Button></AdminOnly>
         )}
       </PageHeader>
 
@@ -175,7 +176,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
         <p className="type-body text-text-muted">
           구성된 알림 채널이 없습니다
         </p>
-        <Button variant="ghost" onClick={onAddChannel}>채널 추가</Button>
+        <AdminOnly><Button variant="ghost" onClick={onAddChannel}>채널 추가</Button></AdminOnly>
       </div>
     </div>
   );
@@ -259,7 +260,7 @@ function MobileRulesPanel({ channels, isLoading, alertTarget, rulesLoading, erro
         <p className="type-body text-text-muted">
           등록된 알림 규칙이 없습니다
         </p>
-        <Button variant="ghost" onClick={onAddRule}>규칙 추가</Button>
+        <AdminOnly><Button variant="ghost" onClick={onAddRule}>규칙 추가</Button></AdminOnly>
       </div>
     </div>
   );

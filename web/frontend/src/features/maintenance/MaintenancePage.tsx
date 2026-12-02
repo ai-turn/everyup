@@ -10,6 +10,7 @@ import { MaintenanceDialog } from './MaintenanceDialog';
 import { draftOf, maintenanceTabs, PAST_DAYS, type MaintenanceTab as Tab } from './maintenanceDraft';
 import { scheduleLabel, stateLine, targetLines } from './maintenanceText';
 import { CalendarClock, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AdminOnly } from '../../contexts/AuthContext';
 
 const EMPTY: Record<Tab, string> = {
   upcoming: '예정된 점검이 없습니다',
@@ -129,7 +130,7 @@ export function MaintenancePage() {
   return (
     <div>
       <PageHeader title="점검 시간" subtitle="점검 중에는 알림을 보내지 않고, 상태 페이지와 업타임 띠에 점검으로 표시합니다.">
-        <Button onClick={() => setDialog({ initial: draftOf() })} disabled={!windows}><Plus />점검 추가</Button>
+        <AdminOnly><Button onClick={() => setDialog({ initial: draftOf() })} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
       <div className="space-y-heading">
         {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
