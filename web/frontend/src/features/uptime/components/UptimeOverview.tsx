@@ -1,4 +1,5 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Button } from '../../../components/common';
 import { dayClass, historySlots, historySummary, HISTORY_DAYS, type UptimeOverviewDay } from '../historyDays';
 
 export interface UptimeOverviewStat {
@@ -15,6 +16,8 @@ interface UptimeOverviewProps {
   historyUptime?: number;
   loading?: boolean;
   error?: string;
+  /** 주면 이력을 불러오지 못했을 때 `다시 시도`를 붙인다. */
+  onRetry?: () => void;
   className?: string;
   /** 주면 띠의 날짜를 눌러(Enter) 고를 수 있다. 같은 날을 다시 누르면 해제. */
   selectedDate?: string | null;
@@ -39,7 +42,7 @@ function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
   );
 }
 
-export function UptimeOverview({ stats, days, historyUptime, loading = false, error, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2' }: UptimeOverviewProps) {
+export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2' }: UptimeOverviewProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const slots = useMemo(() => historySlots(days), [days]);
   const hovered = hoveredIndex === null ? null : slots[hoveredIndex];
@@ -77,7 +80,12 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
           {maintenanceDays > 0 && <>, <span aria-hidden="true" className="mr-1 inline-block h-2.5 w-2.5 rounded-xs bg-maintenance align-[-1px]" />점검 {maintenanceDays}일</>}
         </span></>}
       </div>
-      {error ? <p className="py-3 type-body text-text-muted">90일 이력을 불러오지 못했습니다. {error}</p> : loading ? (
+      {error ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 type-body text-text-muted">
+          <span>90일 이력을 불러오지 못했습니다. {error}</span>
+          {onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>다시 시도</Button>}
+        </p>
+      ) : loading ? (
         <div className="h-7 animate-pulse rounded bg-surface-hover" />
       ) : (
         <div

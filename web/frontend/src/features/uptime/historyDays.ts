@@ -11,11 +11,14 @@ export interface UptimeOverviewDay {
   maintenance?: string[];
 }
 
-/** 칸의 색. 실패가 점검보다 먼저다: 점검 밖에서 실패했으면 그 색이다(목업 §2.3). */
+/**
+ * 칸의 색. 점검 밖에서 한 번이라도 실패한 날은 초록이 아니다: 백엔드 일별 status(`partial` = 100% 미만)와
+ * 서버 개요의 띠가 같은 기준이고, 머리글의 `일부 실패 N일`도 이 개수다. 실패가 점검보다 먼저다(목업 §2.3).
+ */
 export function dayClass(day: UptimeOverviewDay | null): string {
   if (day === null) return 'bg-surface-hover';
   if (day.uptime !== undefined && day.uptime < 50) return 'bg-crit';
-  if (day.uptime !== undefined && day.uptime < 99.5) return 'bg-attn';
+  if (day.uptime !== undefined && day.uptime < 100) return 'bg-attn';
   return day.maintenance ? 'bg-maintenance' : 'bg-ok';
 }
 

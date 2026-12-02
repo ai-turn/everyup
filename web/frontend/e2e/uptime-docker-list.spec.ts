@@ -45,3 +45,21 @@ test('an empty server uptime tab shows its add prompt and the server list still 
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
   await expect(page.getByRole('table', { name: '서버 그리드' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
 });
+
+// 90일 이력을 불러오지 못하면 `90일 장애 0일`이 아니라 확인 불가와 다시 시도를 보인다.
+test('Docker 90-day history failure reads as unknown, not zero outage days', async ({ page }) => {
+  const state = await uptimeFixture(page); state.monitors = [];
+  state.services = [dockerService()];
+  state.responses.set('GET /agents/docker-host/setup-status', { connected: true, configApplied: true, profile: { kind: 'basic', capabilities: ['uptime'] }, signals: [] });
+  state.failures.set('GET /agents/docker-host/uptime', 500);
+  await page.goto('./servers/docker-host/containers');
+  const outage = page.locator('dl > div').filter({ hasText: '90일 장애' }).locator('dd');
+  await expect(outage).toHaveText('확인 불가');
+  await expect(page.getByText(/^90일 이력을 불러오지 못했습니다/)).toBeVisible();
+
+  state.failures.clear();
+  state.responses.set('GET /agents/docker-host/uptime', [{ date: new Date().toLocaleDateString('sv-SE'), uptimePct: 99.9, healthyChecks: 999, totalChecks: 1000 }]);
+  await page.getByRole('button', { name: '다시 시도', exact: true }).click();
+  // 실패가 한 번이라도 있는 날은 장애 일수에 든다(띠의 칸 색과 같은 기준).
+  await expect(outage).toHaveText('1일');
+});
