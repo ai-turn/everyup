@@ -9,7 +9,8 @@ test.use({ baseURL: API_URL });
 
 async function openChannelForm(page: Page, type: 'webhook' | 'email' | 'ntfy') {
   await page.goto('./alerts?tab=channels');
-  await page.getByRole('button', { name: '채널 추가' }).click();
+  // 빈 목록이면 머리말과 빈 상태 두 곳에 같은 버튼이 있다(L4). 머리말 것을 쓴다.
+  await page.getByRole('button', { name: '채널 추가' }).first().click();
   const panel = page.getByRole('dialog', { name: '채널 추가' });
   await panel.locator('label', { has: page.locator(`input[type="radio"][value="${type}"]`) }).click();
   return panel;

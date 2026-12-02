@@ -24,6 +24,8 @@ export interface RuleRowActions {
 interface RulesListProps {
   rules: AlertRule[];
   channels: NotificationChannel[];
+  /** 채널 조회 실패 — 채널 칸에 `확인 불가`를 쓴다. */
+  channelsFailed?: boolean;
   names: TargetNames;
   sortKey: SortKey;
   sortDir: SortDir;
@@ -62,14 +64,14 @@ function RuleActions({ rule, actions, compact }: { rule: AlertRule; actions: Rul
 
 const CARD_SORTS = [{ key: 'name', label: '이름' }, { key: 'severity', label: '심각도' }, { key: 'target', label: '대상' }] as const;
 
-export function RulesCards({ rules, channels, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
+export function RulesCards({ rules, channels, channelsFailed, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
   return <div className="space-y-label">
     <div className="flex flex-wrap gap-2" role="group" aria-label="규칙 정렬">{CARD_SORTS.map(({ key, label }) => <Button key={key} variant={sortKey === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={sortKey === key} onClick={() => onSort(key)}>{label}{sortKey === key ? sortDir === 'asc' ? ' ↑' : ' ↓' : ''}</Button>)}</div>
     {rules.length === 0 ? <p className="p-5 type-body text-text-muted">조건에 맞는 규칙이 없습니다 <Button variant="ghost" size="sm" onClick={onClearFilters}>필터 초기화</Button></p> :
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} aria-label={rule.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate type-card-title">{rule.name}</h2><p className="mt-1 type-caption text-text-muted">{rule.isSystem ? '시스템 기본 규칙 · 삭제 불가' : categoryLabel(ruleCategory(rule))}</p></div><SeverityBadge severity={rule.severity} /></div>
         <p className="mt-4 break-words type-body text-text"><RuleTargetName rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 break-words type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>
-        <div className="mt-3 space-y-label"><ChannelAvatars rule={rule} channels={channels} /><p className="type-caption text-text-muted">최근 발동 {rule.lastTriggeredAt ? lastTriggered(rule.lastTriggeredAt) : '없음'}</p></div>
+        <div className="mt-3 space-y-label"><ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} /><p className="type-caption text-text-muted">최근 발동 {rule.lastTriggeredAt ? lastTriggered(rule.lastTriggeredAt) : '없음'}</p></div>
         <div className="mt-4 flex items-center justify-end gap-2"><RuleActions rule={rule} actions={actions} /></div>
       </article>)}</div>}
   </div>;
@@ -78,7 +80,7 @@ export function RulesCards({ rules, channels, names, sortKey, sortDir, onSort, o
 // 열 역할(DESIGN.md §4.5): 규칙·대상·발생 조건은 남는 폭을 나누는 글자 열, 나머지는 고정 열이다. 가로 스크롤 없이 목록 폭에 맞고,
 // 좁아지면 최근 발동(@5xl) → 채널(@4xl) → 발생 조건(@3xl) 순서로 숨는다. 숨긴 최근 발동·발생 조건은 규칙·대상 아래 줄로 접는다.
 // 예전에는 min-w-[1180px] + 가로 스크롤이라 1280px 화면에서도 작업 열이 잘렸다.
-export function RulesTable({ rules, channels, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
+export function RulesTable({ rules, channels, channelsFailed, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
   return (
     <div className="@container table-bleed">
       <table aria-label="알림 규칙 그리드" className="w-full table-fixed type-control">
@@ -109,14 +111,14 @@ export function RulesTable({ rules, channels, names, sortKey, sortDir, onSort, o
                 <Button variant="ghost" size="sm" onClick={onClearFilters}>필터 초기화</Button>
               </td>
             </tr>
-          ) : rules.map(rule => <RuleRow key={rule.id} rule={rule} channels={channels} names={names} actions={actions} />)}
+          ) : rules.map(rule => <RuleRow key={rule.id} rule={rule} channels={channels} channelsFailed={channelsFailed} names={names} actions={actions} />)}
         </tbody>
       </table>
     </div>
   );
 }
 
-function RuleRow({ rule, channels, names, actions }: { rule: AlertRule; channels: NotificationChannel[]; names: TargetNames; actions: RuleRowActions }) {
+function RuleRow({ rule, channels, channelsFailed, names, actions }: { rule: AlertRule; channels: NotificationChannel[]; channelsFailed?: boolean; names: TargetNames; actions: RuleRowActions }) {
   return (
     <tr className={`transition-colors hover:bg-surface-hover ${!rule.isEnabled ? 'bg-surface-hover' : ''}`}>
       <td className="px-4 cell align-middle">
@@ -154,7 +156,7 @@ function RuleRow({ rule, channels, names, actions }: { rule: AlertRule; channels
         </p></Tooltip>
       </td>
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell align-middle`}>
-        <ChannelAvatars rule={rule} channels={channels} />
+        <ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} />
       </td>
       <td className={`${HIDE_BELOW['@5xl']} px-4 cell align-middle type-control text-text-muted whitespace-nowrap`}>
         {rule.lastTriggeredAt

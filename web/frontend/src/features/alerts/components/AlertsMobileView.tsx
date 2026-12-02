@@ -14,7 +14,11 @@ import { RuleTargetName } from './RuleTargetName';
 import { ChannelAvatars } from './ChannelAvatars';
 import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
-import { BellOff, CircleAlert, CircleCheck, Clock, Funnel, History, ListChecks, type LucideIcon, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { TabCountBadge } from './AlertsDesktopView';
+import { NoChannelsNotice } from './AlertRulesTab';
+import { HistoryEmpty } from './NotificationHistoryTab';
+import { describeDeliveryError } from '../deliveryError';
+import { BellOff, CircleAlert, CircleCheck, Clock, Funnel, ListChecks, type LucideIcon, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 
 type MobileTab = 'channels' | 'rules' | 'history';
 
@@ -43,8 +47,8 @@ interface AlertsMobileViewProps {
   togglingIds: Set<string>;
   testingIds: Set<string>;
   testResults: Record<string, ChannelTestOutcome>;
-  errors: { channels: string | null; rules: string | null; history: string | null };
-  onRetry: { channels: () => void; rules: () => void; history: () => void };
+  errors: { channels: string | null; rules: string | null; history: string | null; stats: string | null };
+  onRetry: { channels: () => void; rules: () => void; history: () => void; stats: () => void };
 }
 
 const historyStatusConfig: Record<string, { icon: LucideIcon; color: string }> = {
@@ -56,7 +60,7 @@ const historyStatusConfig: Record<string, { icon: LucideIcon; color: string }> =
 const ago = (at: string) => formatDistanceToNow(new Date(at), { addSuffix: true, locale: ko });
 
 export function AlertsMobileView(props: AlertsMobileViewProps) {
-  const { channels, rules, alertTarget, stats, activeTab, setActiveTab, onAddChannel, onAddRule } = props;
+  const { channels, rules, alertTarget, stats, activeTab, setActiveTab, onAddChannel, onAddRule, errors, onRetry, isLoading, rulesLoading } = props;
   const { view, setView } = useListView();
 
   // 데스크톱 표의 기본 정렬과 같게 심각도 순으로 둔다.
@@ -66,10 +70,11 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
   // 선택은 탭을 오가도 남도록 여기서 갖는다.
   const [category, setCategory] = useState<Exclude<CategoryKey, 'all'> | null>(null);
 
-  const tabs: { key: MobileTab; label: string; count?: number }[] = [
-    { key: 'rules', label: '알림 규칙', count: targetRules.length },
+  // 조회에 실패한 탭은 0이 아니라 `-`다(H5).
+  const tabs: { key: MobileTab; label: string; count?: number | 'failed' }[] = [
+    { key: 'rules', label: '알림 규칙', count: errors.rules ? 'failed' : rulesLoading ? undefined : targetRules.length },
     { key: 'history', label: '발송 이력' },
-    { key: 'channels', label: '알림 채널', count: channels.length },
+    { key: 'channels', label: '알림 채널', count: errors.channels ? 'failed' : isLoading ? undefined : channels.length },
   ];
 
   return (
@@ -101,9 +106,7 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
               }`}
             >
               {tab.label}
-              {tab.count !== undefined && (
-                <span className="type-caption tabular-nums text-text">{tab.count}</span>
-              )}
+              <TabCountBadge count={tab.count} />
             </button>
           ))}
         </div>
@@ -111,6 +114,7 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
       </div>
 
       {/* 7일 발송 요약 — 발송 이력 탭의 머리다(데스크톱과 같음). */}
+      {activeTab === 'history' && errors.stats && <LoadErrorBanner title="7일 발송 요약을 불러오지 못했습니다" message={errors.stats} onRetry={onRetry.stats} retryLabel="요약 다시 시도" />}
       {stats && activeTab === 'history' && <MobileStats stats={stats} />}
 
       {activeTab === 'channels' && <MobileChannelsPanel {...props} view={view} />}
@@ -171,7 +175,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
         <p className="type-body text-text-muted">
           구성된 알림 채널이 없습니다
         </p>
-        <Button variant="ghost" onClick={onAddChannel}>추가</Button>
+        <Button variant="ghost" onClick={onAddChannel}>채널 추가</Button>
       </div>
     </div>
   );
@@ -224,7 +228,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
 
 // ─── Rules ────────────────────────────────────────────────────────
 
-function MobileRulesPanel({ channels, alertTarget, rulesLoading, errors, onRetry, view, togglingIds, onAddRule, onToggleRule, onEditRule, onDeleteRule, onClearTarget, targetRules, category, setCategory }: PanelProps & {
+function MobileRulesPanel({ channels, isLoading, alertTarget, rulesLoading, errors, onRetry, view, togglingIds, onAddRule, onAddChannel, onToggleRule, onEditRule, onDeleteRule, onClearTarget, targetRules, category, setCategory }: PanelProps & {
   targetRules: AlertRule[];
   category: Exclude<CategoryKey, 'all'> | null;
   setCategory: (category: Exclude<CategoryKey, 'all'> | null) => void;
@@ -255,12 +259,12 @@ function MobileRulesPanel({ channels, alertTarget, rulesLoading, errors, onRetry
         <p className="type-body text-text-muted">
           등록된 알림 규칙이 없습니다
         </p>
-        <Button variant="ghost" onClick={onAddRule}>추가</Button>
+        <Button variant="ghost" onClick={onAddRule}>규칙 추가</Button>
       </div>
     </div>
   );
   else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 그리드" columns={[
-    { key: 'name', label: '규칙', render: rule => <><p className="truncate font-medium">{rule.name}</p><p className="mt-1 break-words type-caption text-text-muted"><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} /></div><div className="mt-2 flex gap-1">{actions(rule)}</div></> },
+    { key: 'name', label: '규칙', render: rule => <><p className="truncate font-medium">{rule.name}</p><p className="mt-1 break-words type-caption text-text-muted"><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /></div><div className="mt-2 flex gap-1">{actions(rule)}</div></> },
     { key: 'enabled', label: '상태', className: 'w-16', render: toggle },
   ]} />;
   else body = visibleRules.map(rule => (
@@ -278,7 +282,7 @@ function MobileRulesPanel({ channels, alertTarget, rulesLoading, errors, onRetry
       </div>
       <p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <ChannelAvatars rule={rule} channels={channels} />
+        <ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} />
         <span className="type-caption text-text-muted">최근 발동 {rule.lastTriggeredAt ? ago(rule.lastTriggeredAt) : '없음'}</span>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
@@ -292,6 +296,8 @@ function MobileRulesPanel({ channels, alertTarget, rulesLoading, errors, onRetry
     <div id="alerts-mobile-panel-rules" role="tabpanel" className="page-stack">
       {targetDescription && <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 type-control text-text" role="status"><Funnel className="text-text" /><span className="min-w-0 flex-1 truncate">대상: {targetDescription}</span><Button variant="ghost" size="sm" onClick={onClearTarget}>대상 해제</Button></div>}
       {errors.rules && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={errors.rules} onRetry={onRetry.rules} />}
+      {errors.channels && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={errors.channels} onRetry={onRetry.channels} retryLabel="채널 다시 시도" />}
+      {!isLoading && !errors.channels && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
       {!rulesLoading && targetRules.length > 0 && <FilterChips ariaLabel="유형으로 거르기" value={category} onChange={setCategory} options={categoryChipOptions(targetRules)} />}
       {body}
     </div>
@@ -304,19 +310,15 @@ function RuleMeta({ rule, names }: { rule: AlertRule; names: TargetNames }) {
 
 // ─── History ──────────────────────────────────────────────────────
 
-function MobileHistoryPanel({ history, historyLoading, errors, onRetry, view }: PanelProps) {
+function MobileHistoryPanel({ history, historyLoading, errors, onRetry, view, channels, isLoading, onAddChannel }: PanelProps) {
   let body;
   if (historyLoading) body = skeletons(3, 'h-16');
+  // 모바일 이력은 기간 없이 최근 30건이라 "아직"이 맞다.
   else if (history.length === 0) body = errors.history ? null : (
-    <div className="py-8 text-center">
-      <History size={24} className="text-text-faint" />
-      <p className="type-body text-text-muted mt-2">
-        알림 히스토리가 없습니다
-      </p>
-    </div>
+    <HistoryEmpty title="아직 보낸 알림이 없습니다" noChannels={!isLoading && !errors.channels && channels.length === 0} onAddChannel={onAddChannel} />
   );
   else if (view === 'grid') body = <ResourceTable rows={history} rowKey={row => row.id} ariaLabel="발송 이력 그리드" columns={[
-    { key: 'message', label: '메시지', render: item => <><p className="break-words type-body">{item.message}</p><p className="mt-2 type-caption text-text-muted">{item.channelName} · {getChannelName(item.channelType)}</p>{item.errorMessage && <p className="mt-1 break-words type-caption text-crit-text">{item.errorMessage}</p>}<p className="mt-1 type-caption text-text-muted">{ago(item.createdAt)}</p></> },
+    { key: 'message', label: '메시지', render: item => <><p className="break-words type-body">{item.message}</p><p className="mt-2 type-caption text-text-muted">{item.channelName} · {getChannelName(item.channelType)}</p>{item.errorMessage && <p className="mt-1 break-words type-caption text-crit-text">{describeDeliveryError(item.errorMessage)}</p>}<p className="mt-1 type-caption text-text-muted">{ago(item.createdAt)}</p></> },
     { key: 'status', label: '상태', className: 'w-24', render: item => <StatusLight {...historyStatus(item.status)} /> },
   ]} />;
   else body = history.map(item => <MobileHistoryCard key={item.id} item={item} />);
@@ -344,7 +346,7 @@ function MobileHistoryCard({ item }: { item: NotificationHistory }) {
             {item.message}
           </p>
           {/* 실패 사유는 모바일에서도 보인다(A-10). */}
-          {item.errorMessage && <p className="mt-1 break-words type-caption text-crit-text">{item.errorMessage}</p>}
+          {item.errorMessage && <p className="mt-1 break-words type-caption text-crit-text">{describeDeliveryError(item.errorMessage)}</p>}
           <div className="flex items-center gap-2 mt-1">
             <span className="type-control text-text-faint">
               {ago(item.createdAt)}

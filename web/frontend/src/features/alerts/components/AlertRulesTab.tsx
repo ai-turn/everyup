@@ -9,7 +9,7 @@ import { useRuleFormPanel } from './RuleFormPanel';
 import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRulesList';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
 import { useListView } from '../../../hooks/useListView';
-import { Funnel, ListChecks, LoaderCircle } from 'lucide-react';
+import { BellOff, Funnel, ListChecks, LoaderCircle } from 'lucide-react';
 
 /** 상단 `추가`나 URL(`new=metric`)이 규칙 폼을 열 때 보내는 요청. 탭이 받아 폼을 연 뒤 onAddRequestHandled로 비운다. */
 export interface RuleAddRequest { initial?: AlertRuleFormInitial }
@@ -21,6 +21,11 @@ interface AlertRulesTabProps {
   rulesLoading: boolean;
   rulesError: string | null;
   onReloadRules: () => void;
+  /** 채널 조회 상태. 규칙의 채널 칸과 `채널 없음` 안내가 이 값을 본다. */
+  channelsLoading: boolean;
+  channelsError: string | null;
+  onRetryChannels: () => void;
+  onAddChannel: () => void;
   onToggleRule: (id: string) => void;
   togglingIds: Set<string>;
   addRequest?: RuleAddRequest | null;
@@ -84,49 +89,64 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
   };
 }
 
-// 검색 → 심각도·활성 선택 → 유형 칩. 칩이 가장 넓어 줄이 넘치면 칩 묶음이 통째로 다음 줄로 간다(선택 하나만 떨어지지 않게).
-function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> }) {
+/** 채널이 0개면 규칙이 발동해도 아무 데도 보내지 않는다 — 규칙 목록 위에서 먼저 말한다(H4). 경고색은 아이콘에만 싣는다. */
+export function NoChannelsNotice({ onAddChannel }: { onAddChannel: () => void }) {
   return (
-    <ListToolbar search={
-      <SearchInput
-        value={filters.searchQuery}
-        onChange={e => filters.setSearchQuery(e.target.value)}
-        onClear={() => filters.setSearchQuery('')}
-        resultCount={filters.filteredRules.length}
-        shortcut
-        aria-label="규칙 이름 또는 대상 검색"
-        placeholder="규칙 이름 · 대상 검색"
-      />
-    }>
-      <Select
-        aria-label="전체 심각도"
-        value={filters.severityFilter}
-        onChange={e => filters.setSeverityFilter(e.target.value as SeverityFilter)}
-        wrapperClassName="w-36"
-      >
-        <option value="all">전체 심각도</option>
-        <option value="critical">심각</option>
-        <option value="warning">경고</option>
-        <option value="info">정보</option>
-      </Select>
-
-      <Select
-        aria-label="전체 상태"
-        value={filters.enabledFilter}
-        onChange={e => filters.setEnabledFilter(e.target.value as EnabledFilter)}
-        wrapperClassName="w-36"
-      >
-        <option value="all">전체 상태</option>
-        <option value="on">활성</option>
-        <option value="off">비활성</option>
-      </Select>
-
-      <FilterChips ariaLabel="유형으로 거르기" value={filters.categoryFilter} onChange={filters.setCategoryFilter} options={categoryChipOptions(filters.scopedRules)} />
-    </ListToolbar>
+    <div role="status" className="flex flex-wrap items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+      <BellOff className="icon-lead text-attn-text" />
+      <div className="min-w-0 flex-1 space-y-intra">
+        <p className="type-label text-text">알림 채널이 없어 알림을 보내지 않습니다</p>
+        <p className="type-body text-text-muted">채널을 추가하면 규칙이 발동할 때 그 채널로 보냅니다.</p>
+      </div>
+      <Button size="sm" variant="secondary" onClick={onAddChannel}>채널 추가</Button>
+    </div>
   );
 }
 
-export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onReloadRules, onToggleRule, togglingIds, addRequest, onAddRequestHandled, target, onClearTarget }: AlertRulesTabProps) {
+// 검색 → 심각도·활성 선택, 그 아래 줄에 유형 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
+function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> }) {
+  return (
+    <div className="space-y-lead">
+      <ListToolbar search={
+        <SearchInput
+          value={filters.searchQuery}
+          onChange={e => filters.setSearchQuery(e.target.value)}
+          onClear={() => filters.setSearchQuery('')}
+          resultCount={filters.filteredRules.length}
+          shortcut
+          aria-label="규칙 이름 또는 대상 검색"
+          placeholder="규칙 이름 · 대상 검색"
+        />
+      }>
+        <Select
+          aria-label="전체 심각도"
+          value={filters.severityFilter}
+          onChange={e => filters.setSeverityFilter(e.target.value as SeverityFilter)}
+          wrapperClassName="w-36"
+        >
+          <option value="all">전체 심각도</option>
+          <option value="critical">심각</option>
+          <option value="warning">경고</option>
+          <option value="info">정보</option>
+        </Select>
+  
+        <Select
+          aria-label="전체 상태"
+          value={filters.enabledFilter}
+          onChange={e => filters.setEnabledFilter(e.target.value as EnabledFilter)}
+          wrapperClassName="w-36"
+        >
+          <option value="all">전체 상태</option>
+          <option value="on">활성</option>
+          <option value="off">비활성</option>
+        </Select>
+      </ListToolbar>
+      <FilterChips ariaLabel="유형으로 거르기" value={filters.categoryFilter} onChange={filters.setCategoryFilter} options={categoryChipOptions(filters.scopedRules)} />
+    </div>
+  );
+}
+
+export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onReloadRules, channelsLoading, channelsError, onRetryChannels, onAddChannel, onToggleRule, togglingIds, addRequest, onAddRequestHandled, target, onClearTarget }: AlertRulesTabProps) {
   const { view } = useListView();
   const names = useTargetNames();
   const filters = useRuleFilters(rules, names, target);
@@ -175,7 +195,12 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
     );
   }
 
-  const errorBanner = rulesError && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={rulesError} onRetry={onReloadRules} />;
+  // 채널 조회 실패도 이 탭에서 알린다 — 채널 칸이 비어 보이는 이유다(H5).
+  const errorBanner = <>
+    {rulesError && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={rulesError} onRetry={onReloadRules} />}
+    {channelsError && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channelsError} onRetry={onRetryChannels} retryLabel="채널 다시 시도" />}
+    {!channelsLoading && !channelsError && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
+  </>;
 
   // 조회에 실패했으면 빈 상태 대신 배너만 보인다 — "규칙이 없다"고 말하지 않는다.
   if (rules.length === 0) {
@@ -187,14 +212,14 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
         {!rulesError && <EmptyState
           icon={ListChecks}
           title="구성된 알림 규칙이 없습니다"
-          action={{ label: '추가', onClick: () => form.openAdd() }}
+          action={{ label: '규칙 추가', onClick: () => form.openAdd() }}
         />}
       </>
     );
   }
 
   const listProps = {
-    rules: filters.filteredRules, channels, names,
+    rules: filters.filteredRules, channels, channelsFailed: !!channelsError, names,
     sortKey: filters.sortKey, sortDir: filters.sortDir, onSort: filters.onSort, onClearFilters: filters.clearFilters,
     actions: { onToggle: onToggleRule, togglingIds, onEdit: (rule: AlertRule) => void form.openEdit(rule), onDelete: setDeleteTargetId, isDeleting },
   };

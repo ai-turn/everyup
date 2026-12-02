@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { ButtonLink, FilterChips, Pagination, SearchInput, ListToolbar, Select, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
+import { Button, ButtonLink, FilterChips, Pagination, SearchInput, ListToolbar, Select, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { api, type AlertRule, type NotificationChannel, type NotificationHistory } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
@@ -10,6 +10,8 @@ import { ko } from 'date-fns/locale';
 import { useListView } from '../../../hooks/useListView';
 import { getErrorMessage } from '../../../utils/errors';
 import { LoadErrorBanner } from '../../../components/common';
+import { Tooltip } from '../../../components/common/Tooltip';
+import { describeDeliveryError } from '../deliveryError';
 import { Inbox, LoaderCircle } from 'lucide-react';
 
 // 유형 이름은 규칙 탭의 카테고리와 같은 말을 쓴다(A-11). 업타임은 저장값 두 개(endpoint·uptime)를 묶는다.
@@ -55,6 +57,27 @@ interface NotificationHistoryTabProps {
   /** 이력의 ruleId를 규칙 이름으로 보인다. */
   rules: AlertRule[];
   initialStatus?: StatusFilter;
+  /** 채널 조회에 성공했고 0개다. 조회 실패는 여기 들지 않는다 — 채널이 없다고 말하지 않는다. */
+  noChannels?: boolean;
+  onAddChannel?: () => void;
+}
+
+const PERIOD_LABELS: Record<PeriodDays, string> = { 1: '최근 24시간', 7: '최근 7일', 30: '최근 30일' };
+
+/** 빈 발송 이력(M12). 무엇이 언제 쌓이는지 말하고, 채널이 없으면 쌓이지 않는 이유와 첫 동작을 준다. */
+export function HistoryEmpty({ title, noChannels, onAddChannel }: { title: string; noChannels?: boolean; onAddChannel?: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-heading px-6 py-12 text-center">
+      <div className="flex flex-col items-center gap-intra">
+        <Inbox size={24} className="mb-1 text-text-faint" />
+        <p className="type-body text-text">{title}</p>
+        <p className="type-caption text-text-muted">
+          {noChannels ? '알림 채널이 없어 규칙이 발동해도 보내지 않습니다.' : '규칙이 발동해 채널로 보내면 여기에 쌓입니다.'}
+        </p>
+      </div>
+      {noChannels && onAddChannel && <Button variant="secondary" size="sm" onClick={onAddChannel}>채널 추가</Button>}
+    </div>
+  );
 }
 
 /** 실패한 발송의 사유와 채널 수정 링크. 사유는 줄바꿈해 끝까지 보인다(A-10). */
@@ -62,10 +85,13 @@ function FailureReason({ item }: { item: NotificationHistory }) {
   if (!item.errorMessage) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="min-w-0 break-words type-caption text-crit-text">
-        {item.errorMessage}
-        {item.retryCount > 0 && ` · ${item.retryCount}회 재시도`}
-      </p>
+      {/* 원문(영어)은 툴팁으로 남긴다 — 채널 쪽에 문의할 때 쓴다(L14). */}
+      <Tooltip content={describeDeliveryError(item.errorMessage) === item.errorMessage ? undefined : item.errorMessage} focusable>
+        <p className="min-w-0 break-words type-caption text-crit-text">
+          {describeDeliveryError(item.errorMessage)}
+          {item.retryCount > 0 && ` · ${item.retryCount}회 재시도`}
+        </p>
+      </Tooltip>
       {item.status === 'failed' && (
         <ButtonLink variant="ghost" size="sm" to={`/alerts/channels/${item.channelId}/edit`}>채널 수정</ButtonLink>
       )}
@@ -80,9 +106,9 @@ function ruleName(item: NotificationHistory, rules: AlertRule[]): string | null 
 
 type HistoryRow = { kind: 'group'; label: string; key: string } | { kind: 'item'; item: NotificationHistory };
 
-function HistoryCards({ rows, loading, rules }: { rows: HistoryRow[]; loading: boolean; rules: AlertRule[] }) {
+function HistoryCards({ rows, loading, rules, empty }: { rows: HistoryRow[]; loading: boolean; rules: AlertRule[]; empty: ReactNode }) {
   if (loading) return <p className="p-6 type-body text-text-muted">로딩 중…</p>;
-  if (rows.length === 0) return <p className="p-6 type-body text-text-muted">알림 히스토리가 없습니다</p>;
+  if (rows.length === 0) return empty;
   return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rows.map(row => row.kind === 'group' ? <h2 key={`g-${row.key}`} className="col-span-full type-label text-text-muted">{row.label}</h2> : <HistoryCard key={row.item.id} item={row.item} rules={rules} />)}</div>;
 }
 
@@ -96,7 +122,7 @@ function HistoryCard({ item, rules }: { item: NotificationHistory; rules: AlertR
   </article>;
 }
 
-export function NotificationHistoryTab({ channels, rules, initialStatus }: NotificationHistoryTabProps) {
+export function NotificationHistoryTab({ channels, rules, initialStatus, noChannels, onAddChannel }: NotificationHistoryTabProps) {
   const { view } = useListView();
 
   const [history, setHistory] = useState<NotificationHistory[]>([]);
@@ -190,6 +216,11 @@ export function NotificationHistoryTab({ channels, rules, initialStatus }: Notif
   }, [history]);
 
   const thClass = 'px-4 py-3 text-left type-label-sm text-text-muted';
+  // 필터를 건 빈 결과는 "보낸 적이 없다"가 아니다. 기간만 걸렸으면 그 기간 동안 없다고 말한다.
+  const filtered = statusFilter !== null || typeFilter !== 'all' || channelFilter !== 'all' || debouncedSearch !== '';
+  const empty = filtered
+    ? <HistoryEmpty title="조건에 맞는 발송 이력이 없습니다" />
+    : <HistoryEmpty title={`${PERIOD_LABELS[periodDays]} 동안 보낸 알림이 없습니다`} noChannels={noChannels} onAddChannel={onAddChannel} />;
 
   return (
     // 툴바 → 이력(또는 오류) 24px(group). 이력과 오류는 하나만 보인다.
@@ -248,7 +279,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus }: Notif
       {error && <LoadErrorBanner title="발송 이력을 불러오지 못했습니다" message={error} onRetry={() => setReloadKey(key => key + 1)} />}
       {/* History Table */}
       {!error && <div>
-        {view === 'card' ? <HistoryCards rows={groupedRows} loading={loading} rules={rules} /> : (
+        {view === 'card' ? <HistoryCards rows={groupedRows} loading={loading} rules={rules} empty={empty} /> : (
         // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
         <div className="@container table-bleed">
           <table aria-label="발송 이력 그리드" className="w-full table-fixed">
@@ -272,10 +303,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus }: Notif
                 </tr>
               ) : history.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-text-faint">
-                    <Inbox size={24} className="mx-auto mb-2" />
-                    <p className="type-body">알림 히스토리가 없습니다</p>
-                  </td>
+                  <td colSpan={6}>{empty}</td>
                 </tr>
               ) : (
                 groupedRows.map(row => {
