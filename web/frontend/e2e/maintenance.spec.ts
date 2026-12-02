@@ -39,7 +39,6 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await dialog.getByLabel('종료').fill(localInput(new Date(now.getTime() + 100 * 60_000)));
   await expect(dialog.getByText(/, 2시간/)).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: /점검 중 알림 끄기/ })).toBeChecked();
-  await expect(dialog.getByRole('checkbox', { name: /상태 페이지에 표시/ })).toBeChecked();
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog).toBeHidden();
 

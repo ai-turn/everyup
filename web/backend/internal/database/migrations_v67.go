@@ -16,7 +16,6 @@ func migrateV67() error {
 		end_time TEXT NOT NULL DEFAULT '',
 		timezone TEXT NOT NULL DEFAULT 'UTC',
 		suppress_alerts INTEGER NOT NULL DEFAULT 1,
-		show_on_status_page INTEGER NOT NULL DEFAULT 1,
 		created_at DATETIME NOT NULL,
 		updated_at DATETIME NOT NULL
 	)`); err != nil {

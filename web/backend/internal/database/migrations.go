@@ -15,6 +15,7 @@ import (
 // Each migrateVN() is idempotent — safe to re-run on existing databases.
 // v11 was removed (API metric tables deprecated; existing tables left in place).
 // v45 (groups) was removed with groups (ADR 0013); migrateV62 drops what it created.
+// v68 (public status pages) was removed with status pages; migrateV76 drops what it created.
 func migrate() error {
 	if err := requireGroupsRemoved(); err != nil {
 		return err
@@ -331,9 +332,6 @@ func migrate() error {
 	if err := migrateV67(); err != nil {
 		return fmt.Errorf("v67 migration failed: %w", err)
 	}
-	if err := migrateV68(); err != nil {
-		return fmt.Errorf("v68 migration failed: %w", err)
-	}
 	if err := migrateV69(); err != nil {
 		return fmt.Errorf("v69 migration failed: %w", err)
 	}
@@ -354,6 +352,9 @@ func migrate() error {
 	}
 	if err := migrateV75(); err != nil {
 		return fmt.Errorf("v75 migration failed: %w", err)
+	}
+	if err := migrateV76(); err != nil {
+		return fmt.Errorf("v76 migration failed: %w", err)
 	}
 
 	return nil

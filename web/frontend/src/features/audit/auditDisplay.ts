@@ -101,6 +101,7 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'maintenance.create': ['점검 시간', '추가'],
   'maintenance.update': ['점검 시간', '수정'],
   'maintenance.delete': ['점검 시간', '삭제'],
+  // 공개 상태 페이지(v1.5.0)는 삭제했다(migrateV76). 그때 남은 감사 기록을 읽을 수 있게 이름만 둔다.
   'status_page.create': ['상태 페이지', '만듦'],
   'status_page.update': ['상태 페이지', '수정'],
   'status_page.delete': ['상태 페이지', '삭제'],
@@ -172,10 +173,12 @@ const FIELD_LABEL: Record<string, string> = {
   expectedStatus: '기대 상태 코드', keyword: '키워드', keywordMode: '키워드 조건', isActive: '확인 중', serverId: '서버',
   tags: '태그', gracePeriod: '유예 시간', scheduleType: '일정 방식', cronExpression: 'Cron 식', config: '채널 설정',
   username: '이메일', role: '역할', inviteMethod: '초대 방식', inviteExpiresAt: '초대 만료', mergedInto: '합친 서버',
-  published: '공개', slug: '주소', theme: '테마', timezone: '시간대', entries: '모니터', hasLogo: '로고',
+  timezone: '시간대', repeat: '반복', startsAt: '시작', endsAt: '끝', weekdays: '요일', startTime: '시작 시각', endTime: '끝 시각',
+  suppressAlerts: '알림 멈춤', serverIds: '서버', monitorIds: '모니터', signals: '신호',
+  // v1.5.0의 상태 페이지 감사 기록(위 status_page.*)과 점검 시간의 옛 `showOnStatusPage` 변경을 읽기 위한 이름이다.
+  published: '공개', slug: '주소', theme: '테마', entries: '모니터', hasLogo: '로고',
   showUptime: '업타임 표시', showIncidents: '장애 표시', showMaintenance: '점검 시간 표시', showResponseTime: '응답 시간 표시',
-  repeat: '반복', startsAt: '시작', endsAt: '끝', weekdays: '요일', startTime: '시작 시각', endTime: '끝 시각',
-  suppressAlerts: '알림 멈춤', showOnStatusPage: '상태 페이지에 표시', serverIds: '서버', monitorIds: '모니터', signals: '신호',
+  showOnStatusPage: '상태 페이지에 표시',
   'retention.metrics': '메트릭 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
   'system.collectInterval': '수집 주기', 'alerts.consecutiveFailures': '연속 실패 횟수',
   period: '기간', kind: '종류', actor: '누가', q: '검색', scope: '범위', expiresAt: '만료', reason: '까닭',

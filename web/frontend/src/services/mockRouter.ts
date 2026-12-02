@@ -1,5 +1,4 @@
 import { mockMetricQuery } from '../mocks/metricQuery';
-import { statusPagesMock } from '../mocks/statusPages';
 import { usersMock } from '../mocks/users';
 import { apiTokensMock } from '../mocks/apiTokens';
 import { auditMock } from '../mocks/audit';
@@ -854,7 +853,7 @@ const mockServers: Server[] = ([
   ['db_primary_01', 'db-primary-01'],
   ['payments_api', 'payments-api'],
   ['inventory_api', 'inventory-api'],
-  ['public_status', 'Public status', '외부 상태 페이지'],
+  ['public_status', 'Public status', '고객 공지 사이트'],
   ['batch_host_01', 'batch-host-01'],
   ['mail_relay', 'Mail relay'],
   ['staging_host_01', 'staging-host-01'],
@@ -1420,8 +1419,6 @@ const instrumentationRuns = new Map<string, import('../features/services/instrum
 
 export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit | null): T {
   const scenario = getDemoScenario();
-  const statusPage = statusPagesMock(endpoint, method, body, mockRouter);
-  if (statusPage !== undefined || endpoint.startsWith('/status-pages/')) return statusPage as T;
   if (endpoint.startsWith('/users') || endpoint.startsWith('/auth/')) return usersMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;

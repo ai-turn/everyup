@@ -39,7 +39,7 @@ func TestMaintenanceExcludedFromUptime(t *testing.T) {
 	resp, created := ts.doRequest(t, "POST", "/api/v1/maintenance-windows", map[string]any{
 		"name": "DB 엔진 업그레이드", "serverIds": []string{"srv"}, "repeat": "once",
 		"startsAt": now.Add(-time.Hour), "endsAt": now.Add(time.Hour), "timezone": "Asia/Seoul",
-		"suppressAlerts": true, "showOnStatusPage": true,
+		"suppressAlerts": true,
 	}, auth...)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create: %d %+v", resp.StatusCode, created.Error)
@@ -125,16 +125,16 @@ func TestMaintenanceExcludedFromUptime(t *testing.T) {
 	}
 }
 
-func TestMaintenancePastIsReadOnlyAndPublicPayload(t *testing.T) {
+func TestMaintenancePastIsReadOnly(t *testing.T) {
 	ts := setupTestServer(t)
-	token := ts.setupAdmin(t, "admin", "maintenance-public-1")
+	token := ts.setupAdmin(t, "admin", "maintenance-past-1")
 	auth := authHeader(token)
 	now := time.Now()
-	seedMonitors(t, "api", "secret")
+	seedMonitors(t, "api")
 	repo := database.NewMaintenanceRepository()
 	start, end := now.Add(-3*time.Hour), now.Add(-2*time.Hour)
 	past := &models.MaintenanceWindow{ID: "past", Name: "지난 점검", MonitorIDs: []string{"api"}, Repeat: "once", StartsAt: &start, EndsAt: &end,
-		Timezone: "UTC", SuppressAlerts: true, ShowOnStatusPage: true, CreatedAt: start, UpdatedAt: start}
+		Timezone: "UTC", SuppressAlerts: true, CreatedAt: start, UpdatedAt: start}
 	if err := repo.Create(past); err != nil {
 		t.Fatal(err)
 	}
@@ -143,31 +143,5 @@ func TestMaintenancePastIsReadOnlyAndPublicPayload(t *testing.T) {
 	}, auth...)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("past window edited: %d", resp.StatusCode)
-	}
-
-	soon, soonEnd := now.Add(2*time.Hour), now.Add(3*time.Hour)
-	for _, w := range []*models.MaintenanceWindow{
-		{ID: "shown", Name: "CDN 인증서 교체", MonitorIDs: []string{"api", "secret"}, Repeat: "once", StartsAt: &soon, EndsAt: &soonEnd, Timezone: "UTC", ShowOnStatusPage: true},
-		{ID: "hidden", Name: "내부 작업", MonitorIDs: []string{"api"}, Repeat: "once", StartsAt: &soon, EndsAt: &soonEnd, Timezone: "UTC"},
-		{ID: "weekly", Name: "주간 재시작", MonitorIDs: []string{"api"}, Repeat: "weekly", Weekdays: []int{0, 1, 2, 3, 4, 5, 6},
-			StartTime: now.Add(time.Hour).UTC().Format("15:04"), EndTime: now.Add(90 * time.Minute).UTC().Format("15:04"), Timezone: "UTC", ShowOnStatusPage: true},
-	} {
-		w.CreatedAt, w.UpdatedAt = now, now
-		if err := repo.Create(w); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// The page publishes only "api", under its own display name.
-	got, err := repo.PublicForMonitors(map[string]string{"api": "결제"}, now, 24*time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 || got[0].Name != "주간 재시작" || got[1].Name != "CDN 인증서 교체" || got[0].Ongoing {
-		t.Fatalf("public maintenance: %+v", got)
-	}
-	raw, _ := json.Marshal(got)
-	assertNoPublicLeak(t, raw, []string{"id", "serverIds", "monitorIds"}, []string{"api", "secret", "shown", "UTC"})
-	if len(got[1].Monitors) != 1 || got[1].Monitors[0] != "결제" {
-		t.Fatalf("affected names: %+v", got[1].Monitors)
 	}
 }

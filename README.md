@@ -61,7 +61,6 @@ docker compose up -d
 | [Quick Start](https://ai-turn.github.io/everyup/guide/quickstart) | Web 실행, 업타임 모니터 추가, Docker Collector 설치 |
 | [모니터링 설정](https://ai-turn.github.io/everyup/guide/monitoring-setup) | 수집 상태 진단, 기능 추가, 호스트 지표 출처, 같은 호스트 합치기, OpenTelemetry 직접 연결 |
 | [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors) | 공개 URL·TCP 포트 응답 확인 |
-| [상태 페이지](https://ai-turn.github.io/everyup/guide/status-pages) | 로그인 없이 보는 공개 상태 페이지, 90일 업타임, README 배지 |
 | [자동 eBPF Observer](https://ai-turn.github.io/everyup/guide/ebpf-observer) | 앱 수정 없이 API 응답 시간·트레이스 수집, 지원 조건 확인 |
 | [헤더·바디 상세 수집](https://ai-turn.github.io/everyup/guide/otel-instrumentation) | OpenTelemetry로 요청/응답 헤더·바디 수집 |
 | [알림](https://ai-turn.github.io/everyup/guide/notifications) | Telegram / Discord / Slack / Webhook / 이메일 / ntfy 채널과 알림 규칙 |
@@ -98,7 +97,7 @@ pnpm docs:dev                                                 # 문서 사이트
 나누는 기준은 "이 단언이 깨지는 까닭이 브라우저에만 있는가"입니다.
 
 - **e2e에 둡니다**: 사용자가 실제로 거치는 흐름(서버 추가와 설치, 알림 규칙·채널과 테스트 전송, 업타임 모니터,
-  점검 시간, 상태 페이지, 테마, 로그인)과 여러 부분이 맞물려야 드러나는 화면 전체 검사(가로 넘침, 요청 경합,
+  점검 시간, 테마, 로그인)과 여러 부분이 맞물려야 드러나는 화면 전체 검사(가로 넘침, 요청 경합,
   이전 데이터 표시, 레이아웃·포커스 순서, 대비, 접근성 기본)입니다.
 - **단위 테스트로 내립니다**: 계산, 형식, 검증, 매핑, 정렬·거르기 규칙, 문구 변형, API payload 모양입니다.
   컴포넌트 안에 묻혀 있으면 `.ts` 모듈로 빼낸 뒤 테스트합니다. 옮긴 테스트는 그 함수를 일부러 망가뜨려 실패하는지

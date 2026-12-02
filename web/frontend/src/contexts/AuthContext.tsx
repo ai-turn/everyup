@@ -78,7 +78,7 @@ export function useAuth(): AuthContextType {
 }
 
 /**
- * 읽기 전용 계정이 아니면 true. 공용 컴포넌트(OverflowMenu, AdminOnly)가 쓰며 AuthProvider 밖(공개 상태 페이지 번들)에서도
+ * 읽기 전용 계정이 아니면 true. 공용 컴포넌트(OverflowMenu, AdminOnly)가 쓰며 AuthProvider 밖에서도
  * 던지지 않는다. 화면의 숨김은 안내일 뿐이고 권한은 서버의 RoleGuard다.
  */
 // eslint-disable-next-line react-refresh/only-export-components

@@ -19,21 +19,20 @@ const (
 // A one-time window runs StartsAt..EndsAt. A weekly window runs StartTime..EndTime (HH:MM in Timezone)
 // on each of Weekdays (0 = Sunday) until deleted; an end at or before the start ends the next day.
 type MaintenanceWindow struct {
-	ID               string     `json:"id"`
-	Name             string     `json:"name"`
-	ServerIDs        []string   `json:"serverIds"`
-	MonitorIDs       []string   `json:"monitorIds"`
-	Repeat           string     `json:"repeat"`
-	StartsAt         *time.Time `json:"startsAt,omitempty"`
-	EndsAt           *time.Time `json:"endsAt,omitempty"`
-	Weekdays         []int      `json:"weekdays"`
-	StartTime        string     `json:"startTime,omitempty"`
-	EndTime          string     `json:"endTime,omitempty"`
-	Timezone         string     `json:"timezone"`
-	SuppressAlerts   bool       `json:"suppressAlerts"`
-	ShowOnStatusPage bool       `json:"showOnStatusPage"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	UpdatedAt        time.Time  `json:"updatedAt"`
+	ID             string     `json:"id"`
+	Name           string     `json:"name"`
+	ServerIDs      []string   `json:"serverIds"`
+	MonitorIDs     []string   `json:"monitorIds"`
+	Repeat         string     `json:"repeat"`
+	StartsAt       *time.Time `json:"startsAt,omitempty"`
+	EndsAt         *time.Time `json:"endsAt,omitempty"`
+	Weekdays       []int      `json:"weekdays"`
+	StartTime      string     `json:"startTime,omitempty"`
+	EndTime        string     `json:"endTime,omitempty"`
+	Timezone       string     `json:"timezone"`
+	SuppressAlerts bool       `json:"suppressAlerts"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
 }
 
 // MaintenanceOccurrence is one run of a window.
@@ -49,16 +48,6 @@ type ActiveMaintenance struct {
 	StartsAt       time.Time `json:"startsAt"`
 	EndsAt         time.Time `json:"endsAt"`
 	SuppressAlerts bool      `json:"suppressAlerts"`
-}
-
-// PublicMaintenance is what a public status page may show: the name, the time and the display names
-// it affects. No IDs, hosts or internal names.
-type PublicMaintenance struct {
-	Name     string    `json:"name"`
-	StartsAt time.Time `json:"startsAt"`
-	EndsAt   time.Time `json:"endsAt"`
-	Ongoing  bool      `json:"ongoing"`
-	Monitors []string  `json:"monitors"`
 }
 
 func parseClock(s string) (h, m int, err error) {

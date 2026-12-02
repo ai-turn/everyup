@@ -39,7 +39,6 @@ export const NAV_SECTIONS: NavSection[] = [
   { to: '/alerts', label: '알림', icon: Bell, group: '관리', mobile: 'bottom' },
   { to: '/settings', label: '환경 설정', icon: Settings, group: '관리', mobile: 'more', description: 'EveryUp 환경을 설정합니다.',
     children: [
-      { to: '/settings/status-pages', label: '상태 페이지' },
       { to: '/settings/maintenance', label: '점검 시간' },
       { to: '/settings/users', label: '사용자', adminOnly: true },
       { to: '/settings/api-tokens', label: 'API 토큰', adminOnly: true },

@@ -11,8 +11,6 @@ const ServerContainerPage = lazy(() => import('./pages/servers/ServerContainerPa
 const AlertsPage            = lazy(() => import('./pages/alerts/AlertsPage').then(m => ({ default: m.AlertsPage })));
 const SettingsPage          = lazy(() => import('./pages/settings/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const MaintenancePage       = lazy(() => import('./features/maintenance/MaintenancePage').then(m => ({ default: m.MaintenancePage })));
-const StatusPagesPage       = lazy(() => import('./pages/settings/StatusPagesPage').then(m => ({ default: m.StatusPagesPage })));
-const StatusPageEditorPage  = lazy(() => import('./pages/settings/StatusPageEditorPage').then(m => ({ default: m.StatusPageEditorPage })));
 const NotFoundPage          = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const LoginPage             = lazy(() => import('./pages/auth/LoginPage').then(m => ({ default: m.LoginPage })));
 const AccountLinkPage       = lazy(() => import('./pages/auth/AccountLinkPage').then(m => ({ default: m.AccountLinkPage })));
@@ -140,8 +138,6 @@ const router = createBrowserRouter(createRoutesFromElements(
         </Route>
         <Route path="/settings/api-tokens" element={<ApiTokensPage />} />
         <Route path="/settings/audit" element={<AuditLogPage />} />
-        <Route path="/settings/status-pages" element={<StatusPagesPage />} />
-        <Route path="/settings/status-pages/:id" element={<StatusPageEditorPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Route>

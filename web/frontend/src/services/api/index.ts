@@ -5,7 +5,6 @@ import { agentsApi } from './agents';
 import { observedServicesApi } from './observedServices';
 import { serversApi } from './servers';
 import { maintenanceApi } from './maintenance';
-import { statusPagesApi } from './statusPages';
 import { usersApi } from './users';
 import { apiTokensApi } from './apiTokens';
 import { incidentsApi } from './incidents';
@@ -25,7 +24,6 @@ export const api = {
   ...observedServicesApi,
   ...serversApi,
   ...maintenanceApi,
-  ...statusPagesApi,
   ...usersApi,
   ...apiTokensApi,
   ...incidentsApi,
@@ -146,19 +144,6 @@ export type {
   MonitorMaintenance,
 } from './maintenance';
 export type { MergeInfrastructure, SameHostDismissal, Server, ServerInput, ServerUpdate } from './servers';
-export type {
-  PublicIncident,
-  PublicMaintenance,
-  PublicMonitor,
-  PublicMonitorStatus,
-  PublicStatusItem,
-  PublicStatusPage,
-  StatusPage,
-  StatusPageEntry,
-  StatusPageInput,
-  StatusPageSummary,
-  StatusPageTheme,
-} from './statusPages';
 export type {
   TelemetrySignal,
   ObservedService,

@@ -67,4 +67,4 @@ Caddy fills in `X-Forwarded-For` itself.
 ## Public URL
 
 Put the address behind the proxy (`https://everyup.example.com`) in `EVERYUP_PUBLIC_URL`. Invite links,
-the Docker install command and the OTLP setup use it. See [Web environment variables](../reference/web.md).
+the acknowledge links in alerts, the Docker install command and the OTLP setup use it. See [Web environment variables](../reference/web.md).

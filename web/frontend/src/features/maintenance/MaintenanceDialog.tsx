@@ -112,7 +112,7 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
         <fieldset disabled={saving} className="space-y-heading p-6">
-          <Field label="이름" htmlFor={`${id}-name`} required error={errors.name} hint="상태 페이지에 그대로 보입니다.">
+          <Field label="이름" htmlFor={`${id}-name`} required error={errors.name}>
             <Input id={`${id}-name`} maxLength={100} invalid={Boolean(errors.name)} value={draft.name} placeholder="예: DB 엔진 업그레이드"
               onChange={(event) => update({ name: event.target.value }, ['name'])} />
           </Field>
@@ -167,10 +167,6 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
           <label className="flex items-start gap-3 pt-1">
             <input type="checkbox" checked={draft.suppressAlerts} onChange={(event) => update({ suppressAlerts: event.target.checked }, [])} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
             <OptionText tone="secondary" title="점검 중 알림 끄기" description="대상의 장애·복구 알림을 보내지 않습니다." />
-          </label>
-          <label className="flex items-start gap-3">
-            <input type="checkbox" checked={draft.showOnStatusPage} onChange={(event) => update({ showOnStatusPage: event.target.checked }, [])} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-            <OptionText tone="secondary" title="상태 페이지에 표시" description="공개한 모니터가 대상이면 예정 점검으로 미리 보입니다." />
           </label>
         </fieldset>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">

@@ -53,7 +53,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 ### 서버
 
 - **`EVERYUP_PUBLIC_URL`**\
-  사용자와 모니터링 대상 서버가 Web에 접속하는 외부 주소. Docker 설치 명령, 직접 OTLP 연결, 인프라 Collector 설정에 사용합니다. 자격증명·쿼리·fragment가 없는 절대 http(s) 주소여야 합니다
+  사용자와 모니터링 대상 서버가 Web에 접속하는 외부 주소. 초대·비밀번호 재설정 링크, 알림 메시지의 대상 링크와 장애 확인 링크, Docker 설치 명령, 직접 OTLP 연결, 인프라 Collector 설정에 사용합니다. 로그인 없이 여는 공개 화면을 만드는 설정은 아닙니다(공개 상태 페이지는 삭제했습니다). 자격증명·쿼리·fragment가 없는 절대 http(s) 주소여야 합니다
 - **`EVERYUP_SERVER_HOST`** · 기본값 `0.0.0.0`\
   바인딩 주소
 - **`EVERYUP_SERVER_PORT`** · 기본값 `3001`\

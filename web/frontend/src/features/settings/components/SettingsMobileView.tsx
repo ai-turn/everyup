@@ -6,7 +6,6 @@ import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogSection } from './AuditLogSection';
 import { MaintenanceSection } from './MaintenanceSection';
-import { StatusPagesSection } from './StatusPagesSection';
 import { UsersSection } from '../../users/UsersSection';
 import { ApiTokensSection } from '../../api-tokens/ApiTokensSection';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -169,7 +168,6 @@ export function SettingsMobileView({
       </fieldset>
 
       <MaintenanceSection />
-      <StatusPagesSection />
 
       {/* Account Reset — ver2 프로토타입 오마주: 중립 카드 + 붉은 텍스트 액션 */}
       {isAdmin && <SectionCard title="계정 초기화" subtitle="관리자 계정을 삭제하고 최초 설정 상태로 초기화합니다">

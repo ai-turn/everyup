@@ -49,7 +49,7 @@ rows show at once; **더 보기** (More) shows up to 500. Beyond that, export CS
 | API tokens | Create, rename, revoke (including the automatic revoke when the creator is disabled), expiry, requests with a revoked or expired token |
 | Alert rules and channels | Add, edit, delete, enable or disable, test send |
 | Monitors and servers | Add, edit, delete, pause, move to another server, merge servers, Docker Collector add, join and disconnect, app and OTel infrastructure connections |
-| Settings | Retention, collect interval, consecutive failures, maintenance windows, status pages (publish and unpublish included), audit log exports |
+| Settings | Retention, collect interval, consecutive failures, maintenance windows, audit log exports |
 | Body views | Who opened captured request and response bodies, and which trace |
 | Incident acknowledgements | Acknowledge, withdraw |
 
