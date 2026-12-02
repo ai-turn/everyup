@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UptimeOverview } from './UptimeOverview';
-import { uptimeKpis } from '../uptimeKpis';
+import { dockerUptimeFigures, uptimeKpis } from '../uptimeKpis';
 import { api, type ServiceHistoryPoint, type ServiceUptimeDay } from '../../../services/api';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 
@@ -35,19 +35,7 @@ export function AgentUptimeOverview({ agentId, serviceKey, refreshKey }: AgentUp
     return () => { active = false; };
   }, [agentId, serviceKey, refreshKey, attempt]);
 
-  const totalChecks = (points ?? []).reduce((sum, point) => sum + point.total, 0);
-  const uptime24h = totalChecks > 0
-    ? (points ?? []).reduce((sum, point) => sum + point.total * point.uptimePct, 0) / totalChecks
-    : null;
-  const share = (list: ServiceUptimeDay[]) => {
-    const checks = list.reduce((sum, day) => sum + day.totalChecks, 0);
-    return checks > 0 ? list.reduce((sum, day) => sum + day.healthyChecks, 0) / checks * 100 : null;
-  };
-  // 30일은 가장 최근 날(오늘)부터 거꾸로 30일이다. 날짜는 'YYYY-MM-DD'라 글자 비교가 곧 날짜 비교다.
-  const latest = (days ?? []).reduce((max, day) => day.date > max ? day.date : max, '');
-  const monthStart = latest && new Date(Date.parse(latest) - 29 * 86_400_000).toISOString().slice(0, 10);
-  const uptime30d = share((days ?? []).filter((day) => day.date >= monthStart));
-  const uptime90d = share(days ?? []);
+  const { uptime24h, uptime30d, uptime90d } = dockerUptimeFigures(points ?? [], days ?? []);
 
   // 수치와 90일 띠는 한 묶음이다(모니터 상세와 같다). 응답 시간 차트는 이 아래에 따로 둔다.
   return (

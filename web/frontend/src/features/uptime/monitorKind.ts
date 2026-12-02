@@ -24,6 +24,17 @@ export function monitorAddress(monitor: UptimeMonitor): string {
   return monitor.type === 'tcp' ? `${monitor.url}:${monitor.port}` : monitor.url;
 }
 
+/** 목록의 24시간 업타임. 값이 없으면 '-'이고, 0%는 데이터 없음이 아니라 실제 값이다. */
+export const uptimeText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`;
+/** 목록의 평균 응답(천 단위 구분). */
+export const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : `${Math.round(monitor.responseTime).toLocaleString()}ms`;
+
+/** 목록 검색: 이름이나 보이는 확인 대상(TCP는 `호스트:포트`)에 검색어가 들어 있는가. 대소문자와 앞뒤 공백은 따지지 않는다. */
+export function matchesMonitorSearch(monitor: UptimeMonitor, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return !q || monitor.name.toLowerCase().includes(q) || monitorAddress(monitor).toLowerCase().includes(q);
+}
+
 /** 다음 신호 예정 시각과, 그때까지 오지 않으면 장애로 기록하는 시각. 아직 신호가 없으면 없다. */
 export function nextPush(monitor: UptimeMonitor): { expected: number; deadline: number } | undefined {
   if (monitor.type !== 'push' || !monitor.lastPushAt) return undefined;

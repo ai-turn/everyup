@@ -1,4 +1,4 @@
-import type { AlertRule } from '../../services/api';
+import type { AlertMetric, AlertRule } from '../../services/api';
 import type { AlertRuleFormInitial } from './components/AlertRuleForm';
 
 export type AlertTarget =
@@ -51,4 +51,16 @@ export function matchesAlertTarget(rule: AlertRule, target: AlertTarget): boolea
   if (target.kind === 'direct') return rule.serviceId === target.serviceId;
   if (target.kind === 'infrastructure') return rule.agentId === target.resourceId && !rule.serviceKey;
   return rule.agentId === target.agentId && rule.serviceKey === target.serviceKey;
+}
+
+/**
+ * 대상의 차트에 기준선으로 그릴 켜진 규칙. 이 대상과 이 지표(메트릭 이름까지)를 겨눈 규칙만 고른다.
+ * 대상이 없는 전체 규칙은 모든 차트에 출처 없이 같은 선을 그리므로 뺀다. includeGlobal은 전체 규칙으로도 판정하는 값(인증서 남은 날)에 쓴다.
+ */
+export function thresholdRules(rules: AlertRule[], target: AlertTarget, metrics: ReadonlySet<AlertMetric>, metricName?: string, includeGlobal = false): AlertRule[] {
+  return rules.filter((rule) =>
+    rule.isEnabled
+    && metrics.has(rule.metric)
+    && (metricName === undefined || rule.metricName === metricName)
+    && (matchesAlertTarget(rule, target) || (includeGlobal && !rule.serviceId && !rule.agentId && !rule.serviceKey)));
 }

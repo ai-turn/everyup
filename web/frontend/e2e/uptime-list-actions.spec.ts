@@ -4,12 +4,13 @@ import { deferred, uptimeFixture } from './fixtures/uptime';
 
 test.use({ baseURL: API_URL });
 
-for (const view of ['grid', 'card'] as const) for (const fail of [false, true]) {
-  test(`[05] ${view} pause/resume locks a delayed request and recovers after ${fail ? 'failure' : 'success'}`, async ({ page }) => {
+// 실패한 요청을 다시 보내 성공하는 흐름이 성공만 하는 흐름을 포함하므로 실패 경우만 돈다.
+for (const view of ['grid', 'card'] as const) {
+  test(`[05] ${view} pause/resume locks a delayed request and recovers after failure`, async ({ page }) => {
     const state = await uptimeFixture(page);
     const gate = deferred();
     state.holds.set('PUT /services/http-monitor', gate.promise);
-    if (fail) state.failures.set('PUT /services/http-monitor', 500);
+    state.failures.set('PUT /services/http-monitor', 500);
     await page.goto(`./servers/server-1/uptime${view === 'card' ? '?view=card' : ''}`);
     const pause = page.getByRole('button', { name: 'Public API 일시정지', exact: true });
     const card = page.getByRole('row').or(page.getByRole('article')).filter({ has: page.getByRole('link', { name: 'Public API', exact: true }) });
@@ -22,12 +23,10 @@ for (const view of ['grid', 'card'] as const) for (const fail of [false, true]) 
       expect(state.requests.filter((item) => item.method === 'PUT')).toHaveLength(1);
       gate.resolve();
       state.holds.clear();
-      if (fail) {
-        await expect(pause).toBeEnabled();
-        await expect(card.getByText('정상', { exact: true })).toBeVisible();
-        state.failures.clear();
-        await pause.click();
-      }
+      await expect(pause).toBeEnabled();
+      await expect(card.getByText('정상', { exact: true })).toBeVisible();
+      state.failures.clear();
+      await pause.click();
       await expect(card.getByText('일시정지', { exact: true })).toBeVisible();
       const resume = page.getByRole('button', { name: 'Public API 재개', exact: true });
       await expect(resume).toBeEnabled();

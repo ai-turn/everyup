@@ -7,48 +7,15 @@ import { dockerService, uptimeFixture } from './fixtures/uptime';
 test.use({ baseURL: API_URL });
 const panel = (page: Page) => page.getByRole('tabpanel');
 
-test('[02] names match without case or outer whitespace sensitivity', async ({ page }) => {
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/uptime');
-  const search = page.getByRole('textbox', { name: '모니터 검색' });
-  const targets = page.getByRole('region', { name: '업타임 대상' });
-  for (const [query, names] of [
-    [' public aPI ', ['Public API']],
-    ['api', ['Public API']],
-    ['DaTaBaSe', ['Database']],
-    ['', ['Public API', 'Database']],
-  ] as const) {
-    await search.fill(query);
-    await expect(targets.getByRole('link')).toHaveText([...names]);
-    // 개수는 검색창 안에서만 보인다(목록 개수 줄은 헤더 정리로 없앴다).
-    if (query) await expect(page.getByText(`${names.length}개`, { exact: true })).toBeVisible();
-  }
-});
-
-test('[03] HTTP displayed endpoints match and Docker endpoints do not', async ({ page }) => {
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/uptime');
-  const search = page.getByRole('textbox', { name: '모니터 검색' });
-  await search.fill('HTTPS://API.EXAMPLE.COM/HEALTH');
-  await expect(page.getByRole('region', { name: '업타임 대상' }).getByRole('link')).toHaveText(['Public API']);
-  await search.fill('docker-api:8080');
-  await expect(page.getByText('검색 결과가 없습니다', { exact: true })).toBeVisible();
-});
-
-test('[03] TCP displayed host and port are searchable together and by port', async ({ page }) => {
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/uptime');
-  const search = page.getByRole('textbox', { name: '모니터 검색' });
-  for (const query of ['db.example.com:5432', '5432']) {
-    await search.fill(query);
-    await expect(page.getByRole('region', { name: '업타임 대상' }).getByRole('link')).toHaveText(['Database']);
-  }
-});
-
+// 무엇이 검색되는지(이름·주소·대소문자)는 monitorKind의 matchesMonitorSearch 단위 테스트가 본다. 여기서는 화면 연결만 본다.
 test('[03] missing search results recover after clearing and do not conceal a load failure', async ({ page }) => {
   const state = await uptimeFixture(page);
   await page.goto('./servers/server-1/uptime');
   const search = page.getByRole('textbox', { name: '모니터 검색' });
+  await search.fill(' public aPI ');
+  await expect(page.getByRole('region', { name: '업타임 대상' }).getByRole('link')).toHaveText(['Public API']);
+  // 개수는 검색창 안에서만 보인다(목록 개수 줄은 헤더 정리로 없앴다).
+  await expect(page.getByText('1개', { exact: true })).toBeVisible();
   await search.fill('absent-target');
   await expect(page.getByText('검색 결과가 없습니다', { exact: true })).toBeVisible();
   await search.clear();

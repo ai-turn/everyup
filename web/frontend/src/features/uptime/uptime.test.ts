@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import { combineBuckets, mergeBuckets } from './uptimeBuckets';
-import { uptimeKpis } from './uptimeKpis';
-import { uptimeState } from './uptimeState';
+import { latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
+import { certWarnDaysOf, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
+import { checkHistoryNote, ongoingOutage, uptimeState } from './uptimeState';
 
 const bucket = (time: string, uptimePct: number, total: number): ServiceHistoryPoint => ({ time, uptimePct, total, latencyMs: 0 });
 
@@ -69,5 +70,78 @@ describe('uptimeState', () => {
     expect(uptimeState(monitor({ isActive: false, status: 'unhealthy' }))).toBe('paused');
     expect(uptimeState(monitor({ status: 'unhealthy' }))).toBe('down');
     expect(uptimeState(monitor({ status: 'unknown' as UptimeMonitor['status'] }))).toBe('waiting');
+  });
+});
+
+// 아래는 e2e(uptime-search·uptime-docker·uptime-docker-list·uptime-workspace·uptime-checks)에서 옮긴 규칙이다.
+const probe = (patch: Partial<UptimeMonitor>) => ({ id: 'm', name: 'Public API', type: 'http', url: 'https://api.example.com/health', interval: 30, isActive: true, status: 'healthy', ...patch }) as UptimeMonitor;
+
+describe('matchesMonitorSearch', () => {
+  const tcp = probe({ name: 'Database', type: 'tcp', url: 'db.example.com', port: 5432 });
+
+  it('matches names without case or outer whitespace sensitivity', () => {
+    for (const query of [' public aPI ', 'api', '']) expect(matchesMonitorSearch(probe({}), query), query).toBe(true);
+    expect(matchesMonitorSearch(tcp, 'DaTaBaSe')).toBe(true);
+    expect(matchesMonitorSearch(tcp, 'api')).toBe(false);
+  });
+
+  it('matches the displayed HTTP address and the TCP host with its port', () => {
+    expect(matchesMonitorSearch(probe({}), 'HTTPS://API.EXAMPLE.COM/HEALTH')).toBe(true);
+    for (const query of ['db.example.com:5432', '5432']) expect(matchesMonitorSearch(tcp, query), query).toBe(true);
+    expect(matchesMonitorSearch(probe({}), 'docker-api:8080')).toBe(false);
+  });
+});
+
+describe('list figures', () => {
+  it('shows 24h uptime and average response, and 0% is a value, not "no data"', () => {
+    expect(uptimeText(probe({ uptime: 99.5 }))).toBe('99.50%');
+    expect(uptimeText(probe({ uptime: 0 }))).toBe('0.00%');
+    expect(uptimeText(probe({}))).toBe('-');
+    expect(latencyText(probe({ responseTime: 1200 }))).toBe('1,200ms');
+    expect(latencyText(probe({}))).toBe('-');
+  });
+});
+
+describe('inline check history', () => {
+  const incident = { source: 'uptime', targetName: 'Public API', targetPath: '/x', startedAt: '2026-11-30T00:00:00Z', durationSec: 60, active: true } as UptimeMonitor['activeIncident'];
+  const check = {} as NonNullable<UptimeMonitor['recentChecks']>[number];
+
+  it('tells waiting, unavailable and paused apart instead of showing a check', () => {
+    expect(checkHistoryNote(probe({ status: 'unknown' as UptimeMonitor['status'], recentChecks: [] }))).toBe('첫 체크 대기');
+    expect(checkHistoryNote(probe({ type: 'push', recentChecks: [] }))).toBe('첫 신호 대기');
+    expect(checkHistoryNote(probe({}))).toBe('체크 기록 확인 불가');
+    expect(checkHistoryNote(probe({ isActive: false, status: 'unhealthy', recentChecks: [] }))).toBe('체크 기록 없음');
+    expect(checkHistoryNote(probe({ recentChecks: [check] }))).toBeNull();
+  });
+
+  it('does not invent an ongoing outage for a paused, waiting or unverified monitor', () => {
+    expect(ongoingOutage(probe({ status: 'unhealthy', activeIncident: incident }))).toBe(incident);
+    expect(ongoingOutage(probe({ status: 'unhealthy', activeIncident: incident }), true)).toBeUndefined();
+    expect(ongoingOutage(probe({ isActive: false, status: 'unhealthy', activeIncident: incident }))).toBeUndefined();
+    expect(ongoingOutage(probe({ status: 'unknown' as UptimeMonitor['status'], activeIncident: incident }))).toBeUndefined();
+  });
+});
+
+describe('dockerUptimeFigures', () => {
+  const day = (daysAgo: number, healthyChecks: number, totalChecks: number) =>
+    ({ date: new Date(Date.parse('2026-11-30T00:00:00Z') - daysAgo * 86_400_000).toISOString().slice(0, 10), uptimePct: 0, healthyChecks, totalChecks });
+
+  it('weights 24h by checks per bucket and 30/90 days by checks per day', () => {
+    const figures = dockerUptimeFigures([bucket('a', 100, 9), bucket('b', 0, 1)], [day(0, 9, 10), day(1, 90, 90), day(40, 0, 100)]);
+    expect(figures).toEqual({ uptime24h: 90, uptime30d: 99, uptime90d: 49.5 });
+  });
+
+  it('reads no checks as unknown, not 0%', () => {
+    const unknown = { uptime24h: null, uptime30d: null, uptime90d: null };
+    expect(dockerUptimeFigures([], [])).toEqual(unknown);
+    expect(dockerUptimeFigures([bucket('a', 100, 0)], [day(0, 0, 0)])).toEqual(unknown);
+  });
+});
+
+describe('certWarnDaysOf', () => {
+  it('warns at the most generous enabled certificate rule, or the default without one', () => {
+    const rule = (threshold: number) => ({ threshold }) as Parameters<typeof certWarnDaysOf>[0][number];
+    expect(certWarnDaysOf([rule(7), rule(30)])).toBe(30);
+    expect(certWarnDaysOf([])).toBeUndefined();
   });
 });

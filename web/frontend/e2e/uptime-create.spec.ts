@@ -4,7 +4,8 @@ import { deferred, uptimeFixture } from './fixtures/uptime';
 
 test.use({ baseURL: API_URL });
 
-for (const [name, url] of [['   ', 'https://example.com'], ['Probe', 'not-a-url'], ['Probe', 'ftp://files.example.com']]) {
+// 어떤 값이 거부되는지(URL 형식, 포트 범위 등)는 monitorDraft.test.ts의 validate가 본다. 여기서는 오류가 칸에 연결되는지만 본다.
+for (const [name, url] of [['   ', 'https://example.com']]) {
   test(`[06] HTTP rejects invalid name/URL ${name}:${url} before submission`, async ({ page }) => {
     const state = await uptimeFixture(page);
     await page.goto('./servers/server-1/uptime');
