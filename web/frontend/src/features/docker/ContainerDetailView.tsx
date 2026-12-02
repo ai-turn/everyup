@@ -27,6 +27,8 @@ export interface ContainerDetailViewProps {
   onRefresh: () => void;
   refreshing?: boolean;
   updatedAt: Date | null;
+  /** 가장 최근 조회가 실패했다(이전에 불러온 상태를 보이는 중). */
+  refreshFailed?: boolean;
   autoRefresh: boolean;
   onAutoRefreshChange: (enabled: boolean) => void;
   tab: DetailTab;
@@ -94,7 +96,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
     : '없음';
   // 탭(health/logs/metrics/…)은 위치가 아니라 하위 뷰이므로 크럼에 넣지 않는다. 담김 관계는 서버 › 컨테이너다(앱 페이지와 같다).
   const server = serverPath(serverId);
-  const refresh = { updatedAt: props.updatedAt, onRefresh: props.onRefresh, refreshing: props.refreshing, autoRefresh: props.autoRefresh, onAutoRefreshChange: props.onAutoRefreshChange };
+  const refresh = { updatedAt: props.updatedAt, failed: props.refreshFailed, onRefresh: props.onRefresh, refreshing: props.refreshing, autoRefresh: props.autoRefresh, onAutoRefreshChange: props.onAutoRefreshChange };
 
   return (
     <>

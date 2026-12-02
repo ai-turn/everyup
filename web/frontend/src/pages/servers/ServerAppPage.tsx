@@ -60,7 +60,7 @@ export function ServerAppPage() {
   const { spinning, trigger: handleRefresh } = useSpinAction(() => { void joinRefresh(); setRefreshToken((token) => token + 1); });
   // 데이터 유형을 연결 해제한 뒤에는 앱 화면을 새로 그린다(확인 창과 열린 탭의 상태를 남기지 않는다).
   const [generation, setGeneration] = useState(0);
-  const refresh = { updatedAt, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
+  const refresh = { updatedAt, failed: Boolean(error) || failed.length > 0, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
 
   if (!row || !app) return <TargetMissing row={row} loading={!loaded && !error} error={error} unverified={unverified} onRetry={() => void reload()} copy={MISSING} />;
 
