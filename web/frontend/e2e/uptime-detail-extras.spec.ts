@@ -89,3 +89,20 @@ test('outage history merges outages with failures that never became one, and fil
   await overview.getByRole('button', { name: `${day(now - 2 * 86_400_000)} 선택 해제` }).click();
   await expect(rows).toHaveCount(2);
 });
+
+test('a failure shows the readable reason once and keeps the raw error in its tooltip', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  state.responses.set('GET /services/http-monitor/incidents', []);
+  state.responses.set('GET /services/http-monitor/failures', [
+    { id: 9, serviceId: 'http-monitor', status: 'failure', responseTime: 12, statusCode: 503, errorMessage: 'HTTP 503: 서버 오류 응답입니다', checkedAt: new Date(Date.now() - 600_000).toISOString() },
+    { id: 8, serviceId: 'http-monitor', status: 'failure', responseTime: 3, errorMessage: '연결이 거부되었습니다. 포트가 열려 있고 서비스가 실행 중인지 확인하세요', errorDetail: 'dial tcp 203.0.113.7:443: connect: connection refused', checkedAt: new Date(Date.now() - 1_200_000).toISOString() },
+  ]);
+  await page.goto('./servers/server-1/monitors/http-monitor');
+  const rows = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) }).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('HTTP 503: 서버 오류 응답입니다');
+  await expect(rows.first()).not.toContainText('HTTP 503, HTTP 503');
+  await expect(rows.nth(1)).not.toContainText('dial tcp');
+  await rows.nth(1).getByText(/^연결이 거부되었습니다/).hover();
+  await expect(page.getByRole('tooltip')).toContainText('원문: dial tcp 203.0.113.7:443: connect: connection refused');
+});

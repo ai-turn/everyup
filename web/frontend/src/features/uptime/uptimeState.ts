@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../components/common';
-import type { UptimeMonitor } from '../../services/api';
+import type { UptimeMonitor, UptimeMonitorMetric } from '../../services/api';
 
 export type UptimeState = 'up' | 'down' | 'maintenance' | 'waiting' | 'paused';
 
@@ -32,4 +32,17 @@ export function checkHistoryNote(monitor: UptimeMonitor): string | null {
 /** 목록에 `N분 지속`으로 보일 진행 중 장애. 일시정지, 확인 대기, 확인 불가(error)인 모니터는 장애를 지어내지 않는다. */
 export function ongoingOutage(monitor: UptimeMonitor, error = false) {
   return !error && monitor.isActive && monitor.status === 'unhealthy' && monitor.activeIncident?.active ? monitor.activeIncident : undefined;
+}
+
+/** 실패한 체크를 한 줄로. 새 기록은 문구가 `HTTP 503: …`로 시작하므로 상태 코드를 다시 붙이지 않는다. */
+export function checkFailureText(check: Pick<UptimeMonitorMetric, 'statusCode' | 'errorMessage'>): string {
+  const code = check.statusCode ? `HTTP ${check.statusCode}` : '';
+  const message = check.errorMessage ?? '';
+  if (code && message.startsWith(code)) return message;
+  return [code, message].filter(Boolean).join(', ');
+}
+
+/** 툴팁에 보일 원문. 문구와 같거나 없으면 붙이지 않는다. */
+export function withRawError(text: string, detail?: string): string {
+  return detail && detail !== text ? `${text} · 원문: ${detail}` : text;
 }

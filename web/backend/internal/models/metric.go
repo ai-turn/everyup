@@ -18,7 +18,9 @@ type Metric struct {
 	ResponseTime int         `json:"responseTime"` // milliseconds
 	StatusCode   int         `json:"statusCode,omitempty"`
 	ErrorMessage string      `json:"errorMessage,omitempty"`
-	CheckedAt    time.Time   `json:"checkedAt"`
+	// ErrorDetail is the raw error behind ErrorMessage, shown only on demand in the detail view.
+	ErrorDetail string    `json:"errorDetail,omitempty"`
+	CheckedAt   time.Time `json:"checkedAt"`
 	// The maintenance window the check was taken in. Such checks do not count toward uptime.
 	MaintenanceID string `json:"maintenanceId,omitempty"`
 }

@@ -1,10 +1,10 @@
 package checker
 
 import (
-	"runtime"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 

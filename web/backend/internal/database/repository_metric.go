@@ -20,9 +20,9 @@ func NewMetricRepository() *MetricRepository {
 // Create creates a new metric
 func (r *MetricRepository) Create(m *models.Metric) error {
 	result, err := DB.Exec(`
-		INSERT INTO metrics (service_id, status, response_time, status_code, error_message, checked_at, maintenance_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, m.ServiceID, m.Status, m.ResponseTime, m.StatusCode, m.ErrorMessage, m.CheckedAt, nullableID(m.MaintenanceID))
+		INSERT INTO metrics (service_id, status, response_time, status_code, error_message, error_detail, checked_at, maintenance_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, m.ServiceID, m.Status, m.ResponseTime, m.StatusCode, m.ErrorMessage, nullableID(m.ErrorDetail), m.CheckedAt, nullableID(m.MaintenanceID))
 	if err != nil {
 		return err
 	}
@@ -79,7 +79,7 @@ func (r *MetricRepository) GetRecentChecksBatch(limit int) (map[string][]models.
 		limit = 10
 	}
 	rows, err := DB.Query(`
-		SELECT m.id, m.service_id, m.status, m.response_time, m.status_code, m.error_message, m.checked_at
+		SELECT m.id, m.service_id, m.status, m.response_time, m.status_code, m.error_message, COALESCE(m.error_detail, ''), m.checked_at
 		FROM services s
 		JOIN metrics m ON m.id IN (
 			SELECT id FROM metrics WHERE service_id = s.id ORDER BY checked_at DESC, id DESC LIMIT ?
@@ -96,7 +96,7 @@ func (r *MetricRepository) GetRecentChecksBatch(limit int) (map[string][]models.
 		var metric models.Metric
 		var responseTime, statusCode sql.NullInt64
 		var message sql.NullString
-		if err := rows.Scan(&metric.ID, &metric.ServiceID, &metric.Status, &responseTime, &statusCode, &message, &metric.CheckedAt); err != nil {
+		if err := rows.Scan(&metric.ID, &metric.ServiceID, &metric.Status, &responseTime, &statusCode, &message, &metric.ErrorDetail, &metric.CheckedAt); err != nil {
 			return nil, err
 		}
 		metric.ResponseTime = int(responseTime.Int64)
@@ -533,7 +533,7 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 // maintenance are left out: the outage history shows them on the maintenance row.
 func (r *MetricRepository) GetFailuresSince(serviceID string, since time.Time, limit int) ([]models.Metric, error) {
 	rows, err := DB.Query(`
-		SELECT id, service_id, status, response_time, COALESCE(status_code, 0), COALESCE(error_message, ''), checked_at
+		SELECT id, service_id, status, response_time, COALESCE(status_code, 0), COALESCE(error_message, ''), COALESCE(error_detail, ''), checked_at
 		FROM metrics
 		WHERE service_id = ? AND status = 'failure' AND checked_at >= ? AND maintenance_id IS NULL
 		ORDER BY checked_at DESC
@@ -545,7 +545,7 @@ func (r *MetricRepository) GetFailuresSince(serviceID string, since time.Time, l
 	out := make([]models.Metric, 0)
 	for rows.Next() {
 		var m models.Metric
-		if err := rows.Scan(&m.ID, &m.ServiceID, &m.Status, &m.ResponseTime, &m.StatusCode, &m.ErrorMessage, &m.CheckedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.ServiceID, &m.Status, &m.ResponseTime, &m.StatusCode, &m.ErrorMessage, &m.ErrorDetail, &m.CheckedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

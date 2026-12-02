@@ -28,9 +28,7 @@ func (c *TCPChecker) Check(config *models.TCPConfig) *CheckResult {
 	timeout := time.Duration(config.Timeout) * time.Millisecond
 
 	if err := netguard.ValidateHost(config.Host); err != nil {
-		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf("TCP connection failed: %v", err)
-		return result
+		return result.failWith(describeError(err, timeout), err)
 	}
 
 	// Attempt connection through the SSRF-safe dialer, which resolves again at
@@ -42,9 +40,7 @@ func (c *TCPChecker) Check(config *models.TCPConfig) *CheckResult {
 	result.ResponseTime = int(time.Since(startTime).Milliseconds())
 
 	if err != nil {
-		result.Status = models.CheckStatusFailure
-		result.ErrorMessage = fmt.Sprintf("TCP connection failed: %v", err)
-		return result
+		return result.failWith(describeError(err, timeout), err)
 	}
 
 	conn.Close()

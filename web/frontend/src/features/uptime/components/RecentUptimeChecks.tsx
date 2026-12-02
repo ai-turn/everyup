@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import type { UptimeMonitorMetric } from '../../../services/api';
 import { Tooltip } from '../../../components/common';
 import { formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
+import { checkFailureText, withRawError } from '../uptimeState';
 
 /** `signal`: 하트비트. 응답 시간이 없으므로 성공한 신호에는 작업이 남긴 메시지를 보인다. */
 export function RecentUptimeChecks({ metrics, paused = false, stale = false, signal = false }: { metrics: UptimeMonitorMetric[]; paused?: boolean; stale?: boolean; signal?: boolean }) {
@@ -12,9 +13,11 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
   const check = checks[index];
   const checkedAt = new Date(check.checkedAt);
   const time = formatIncidentTime(check.checkedAt);
-  const result = [paused ? '정지 전 기록' : '', time, check.status === 'failure' ? '실패' : check.statusCode ? '' : '정상',
-    check.statusCode ? `HTTP ${check.statusCode}` : '', check.status === 'success' && !signal ? `${Math.round(check.responseTime).toLocaleString()}ms` : check.errorMessage].filter(Boolean);
-  const detail = `${stale ? '이전에 불러온 기록입니다. ' : ''}최근 체크 ${checks.length}회. ${formatFullDateTime(checkedAt)} ${check.status === 'success' ? '정상' : '실패'}, ${result.join(', ')}`;
+  const outcome = check.status === 'success' && !signal ? [check.statusCode ? `HTTP ${check.statusCode}` : '', `${Math.round(check.responseTime).toLocaleString()}ms`]
+    : check.status === 'failure' ? [checkFailureText(check)] : [check.statusCode ? `HTTP ${check.statusCode}` : '', check.errorMessage ?? ''];
+  const result = [paused ? '정지 전 기록' : '', time, check.status === 'failure' ? '실패' : check.statusCode ? '' : '정상', ...outcome].filter(Boolean);
+  const summary = `${stale ? '이전에 불러온 기록입니다. ' : ''}최근 체크 ${checks.length}회. ${formatFullDateTime(checkedAt)} ${check.status === 'success' ? '정상' : '실패'}, ${result.join(', ')}`;
+  const detail = check.status === 'failure' ? withRawError(summary, check.errorDetail) : summary;
   const move = (event: KeyboardEvent) => {
     const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: checks.length - 1 }[event.key];
     if (next === undefined) return;
