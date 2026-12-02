@@ -47,7 +47,7 @@ export function ServerMonitorPage() {
     if (enabled) { poll(); setRefreshToken((token) => token + 1); }
   };
   const { spinning, trigger: handleRefresh } = useSpinAction(() => { void joinRefresh(); setRefreshToken((token) => token + 1); });
-  const refresh = { updatedAt, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
+  const refresh = { updatedAt, failed: Boolean(error) || failed.length > 0, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
 
   if (!row || !found) return <TargetMissing row={row} loading={!loaded && !error} error={error} unverified={unverified} onRetry={() => void reload()} copy={MISSING} />;
 

@@ -144,6 +144,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
       onRefresh={refresh}
       refreshing={refreshing}
       updatedAt={updatedAt}
+      refreshFailed={Boolean(loadError)}
       autoRefresh={autoRefresh}
       onAutoRefreshChange={setAutoRefresh}
       tab={tab}
