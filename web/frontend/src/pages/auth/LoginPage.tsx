@@ -6,7 +6,7 @@ import { Field } from '../../features/alerts/components/FormLayout'
 import { ApiError, getErrorMessage } from '../../utils/errors'
 import { request } from '../../services/api/base'
 import { useDataFetch } from '../../hooks/useDataFetch'
-import { Activity, CircleAlert, ExternalLink, Info, LoaderCircle } from 'lucide-react';
+import { Activity, CircleAlert, ExternalLink, LoaderCircle } from 'lucide-react';
 
 // 로그인 화면에서 401은 세션 만료가 아니라 "비밀번호가 틀림"이라 /login으로 다시 보내지 않는다.
 const authRequest = <T,>(endpoint: string, init?: RequestInit) => request<T>(endpoint, init, { redirectOnUnauthorized: false })
@@ -96,7 +96,7 @@ export function LoginPage() {
             {isSetup ? '초기 설정' : '로그인'}
           </h1>
           <p className="type-body text-text-muted mt-intra">
-            {isSetup ? '관리자 계정을 생성하세요' : '관리자 계정으로 로그인하세요'}
+            {isSetup ? '처음 실행되었습니다. EveryUp을 관리할 계정을 만드세요' : '관리자 계정으로 로그인하세요'}
           </p>
         </div>
 
@@ -114,15 +114,6 @@ export function LoginPage() {
                 </div>
               )}
 
-              {isSetup && (
-                <div className="flex items-start gap-2 text-text type-body bg-surface-hover rounded-md px-3 py-2.5">
-                  <span className="w-4 h-5 shrink-0 inline-flex items-center justify-center">
-                    <Info className="text-text" />
-                  </span>
-                  <span>처음 실행되었습니다. 관리자 계정을 설정하세요.</span>
-                </div>
-              )}
-
               <form onSubmit={handleSubmit} noValidate className="space-y-heading">
                 <Field label="사용자 이름" htmlFor="login-username" required error={fieldErrors.username}>
                   <Input
@@ -132,17 +123,16 @@ export function LoginPage() {
                     onChange={e => { setUsername(e.target.value); setError(''); setFieldErrors(current => ({ ...current, username: undefined })); }}
                     autoFocus
                     invalid={!!error || !!fieldErrors.username}
-                    placeholder="admin"
+                    placeholder="예: admin"
                   />
                 </Field>
-                <Field label={isSetup ? '비밀번호 (최소 8자 이상)' : '비밀번호'} htmlFor="login-password" required error={fieldErrors.password}>
+                <Field label="비밀번호" htmlFor="login-password" required hint={isSetup ? '8자 이상' : null} error={fieldErrors.password}>
                   <Input
                     id="login-password"
                     type="password"
                     value={password}
                     onChange={e => { setPassword(e.target.value); setError(''); setFieldErrors(current => ({ ...current, password: undefined })); }}
                     invalid={!!error || !!fieldErrors.password}
-                    placeholder={isSetup ? '최소 8자 이상' : '비밀번호'}
                   />
                 </Field>
                 {!isSetup && (

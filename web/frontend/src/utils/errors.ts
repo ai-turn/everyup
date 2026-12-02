@@ -24,7 +24,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   CONFIG_UNAVAILABLE: '서버 설정을 불러올 수 없습니다.',
   UPDATE_FAILED: '설정 저장에 실패했습니다.',
   UNAUTHORIZED: '인증이 필요합니다.',
-  INVALID_CREDENTIALS: '사용자명 또는 비밀번호가 올바르지 않습니다.',
+  INVALID_CREDENTIALS: '사용자 이름 또는 비밀번호가 올바르지 않습니다.',
   ALREADY_SETUP: '이미 초기 설정이 완료되었습니다.',
   HOST_NOT_FOUND: '호스트를 찾을 수 없습니다.',
   SERVICE_NOT_FOUND: '대상을 찾을 수 없습니다.',

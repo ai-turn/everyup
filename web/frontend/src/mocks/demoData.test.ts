@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { mockRouter } from '../services/mockRouter';
+import { compactTrigger } from '../features/alerts/ruleDisplay';
 import type {
-  ApiRequest, ApiRequestStats, ApiRequestStatusSummary, InfrastructureResource, LogEntry, LogPattern,
+  AlertRule, ApiRequest, ApiRequestStats, ApiRequestStatusSummary, InfrastructureResource, LogEntry, LogPattern,
   LogServiceSummary, NotificationHistoryResponse, ObservedService, OtelHistogramQuantiles,
   OtelMetricName, ServiceHistoryPoint, TraceDetail, TraceSummary, UptimeMonitor, UptimeMonitorMetric,
 } from '../services/api';
@@ -108,4 +109,23 @@ test('the first traced timeout log links to a failed operation', () => {
   const trace = mockRouter<TraceDetail>(`/traces/${error.traceId}`);
   expect(trace.spans.some(span => span.statusCode === 'ERROR')).toBe(true);
   expect(trace.logs.some(log => log.id === error.id)).toBe(true);
+});
+
+test('demo alert history speaks like the rules tab and matches each rule', () => {
+  const rules = mockRouter<AlertRule[]>('/alert-rules');
+  const rows = mockRouter<NotificationHistoryResponse>('/notification-history?limit=100').items;
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    const rule = rules.find(r => r.id === row.ruleId)!;
+    // 내부 표기(`cpu gt 80`) 대신 규칙 탭과 같은 조건 문구다.
+    expect(row.message).toBe(compactTrigger(rule));
+    expect(row.message).not.toMatch(/(gt|gte|lt|lte)/);
+    // 켜져 있고 그 채널로 보내는 규칙만 발송 기록을 남긴다.
+    expect(rule.isEnabled).toBe(true);
+    expect(rule.channelIds).toContain(row.channelId);
+  }
+  for (const rule of rules) {
+    const latest = rows.find(row => row.ruleId === rule.id);
+    expect(rule.lastTriggeredAt).toBe(latest?.createdAt);
+  }
 });

@@ -45,7 +45,7 @@ export function Header() {
                 <div className="flex items-center gap-1">
                     {!isMobile && (
                         <>
-                            <Link to="/alerts" aria-label="알림" className={iconLinkCls(isAlertsActive)}>
+                            <Link to="/alerts?tab=history" aria-label="알림 발송 이력" className={iconLinkCls(isAlertsActive)}>
                                 <Bell />
                             </Link>
                             <Link to="/settings" aria-label="환경 설정" className={iconLinkCls(isSettingsActive)}>

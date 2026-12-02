@@ -97,7 +97,7 @@ export function SettingsDesktopView({
                 </div>
               ) : (
                 <>
-                  <SettingRow label="수집 주기" description="다음 시작 시 적용">
+                  <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
                     <SegmentedControl
                       size="md"
                       ariaLabel="수집 주기"

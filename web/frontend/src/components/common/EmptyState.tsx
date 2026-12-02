@@ -24,7 +24,7 @@ export function EmptyState({ icon: Icon, title, description, action, children, h
         {title}
       </Heading>
       {description && (
-        <p className="text-text-muted text-center max-w-md mb-6">
+        <p className="type-body text-text-muted text-center max-w-md mb-6">
           {description}
         </p>
       )}
