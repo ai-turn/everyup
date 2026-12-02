@@ -20,7 +20,8 @@ export type Connection = 'later' | 'docker';
 // 연결 방식(ADR 0012). Docker를 쓰는 호스트는 Docker Collector 하나로 컨테이너·로그·인프라·API 요청을 한 번에 연결한다.
 // 그 밖의 기능(업타임 모니터, 직접 OpenTelemetry, OpenTelemetry Collector 인프라)은 서버 화면의 각 탭에서 연결한다.
 const CONNECTIONS: { value: Connection; title: string; description: string }[] = [
-  { value: 'later', title: '나중에 연결', description: '업타임 모니터, 앱의 OpenTelemetry, 인프라는 서버 화면의 각 탭에서 연결합니다.' },
+  // 목록의 연결 방식 필터와 같은 이름(`직접 연결`)을 쓴다. 지금은 서버만 만들고 연결은 각 탭에서 한다.
+  { value: 'later', title: '직접 연결', description: '서버를 먼저 만들고, 업타임 모니터·앱의 OpenTelemetry·인프라는 서버 화면의 각 탭에서 하나씩 연결합니다.' },
   { value: 'docker', title: DOCKER_INSTALL, description: 'Docker를 쓰는 호스트입니다. 컨테이너 상태·로그·인프라·API 요청을 한 번에 수집합니다.' },
 ];
 

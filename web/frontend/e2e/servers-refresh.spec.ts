@@ -608,3 +608,23 @@ test('the header refresh reloads the open infrastructure trends and app logs', a
     await expect.poll(state.count(panelRequest)).toBe(before + 1);
   }
 });
+
+test('the overview tab says which section failed to load and retries it in place', async ({ page }) => {
+  const state = await mockServer(page, { monitors: [monitor('m1', { serverId: 's1' })] });
+  state.failures.add('/logs/summary');
+  state.failures.add('/services/m1/uptime');
+  await page.goto('./servers/s1');
+  // 조회 실패를 `오류·경고 없음`이나 빈 띠로 보이지 않는다. 섹션은 남고 그 자리에서 다시 시도한다.
+  const logs = page.getByRole('region', { name: '최근 오류 로그' });
+  const uptime = page.getByRole('region', { name: '업타임 90일' });
+  await expect(logs.getByRole('alert')).toHaveText(/로그를 불러오지 못했습니다/);
+  await expect(logs).not.toContainText('오류·경고 없음');
+  await expect(uptime.getByRole('alert')).toHaveText(/90일 이력을 불러오지 못했습니다/);
+  await expect(uptime.getByText(/장애 \d+일/)).toHaveCount(0);
+
+  state.failures.clear();
+  await logs.getByRole('button', { name: '다시 시도' }).click();
+  await expect(logs).toContainText('24시간 오류·경고 없음');
+  await uptime.getByRole('button', { name: '다시 시도' }).click();
+  await expect(uptime.getByText('장애 0일')).toBeVisible();
+});

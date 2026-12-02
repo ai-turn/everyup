@@ -22,16 +22,27 @@ test('server list puts the failing server first with its cause', async ({ page }
   await expect(rowOf(page, 'db-primary-01').getByRole('cell').nth(1)).toContainText('확인 필요');
   await expect(rowOf(page, 'db-primary-01').getByRole('cell').nth(1)).toContainText('메모리 84.6%');
 
-  // 대상이 없는 서버는 대기이고, 수치는 0이 아니라 `연결 전`이다(G안 점선 상자). 보이는 열만 센다 — 이 폭에서는 업타임 열이 접힌다.
+  // 대상이 없는 서버는 대기이고, 수치는 0이 아니라 빈 칸이다. 연결 줄(`연결한 대상 없음`)이 까닭을 말하고, 칸에는 화면 낭독기용 글자만 있다.
   const empty = rowOf(page, 'staging-empty');
   await expect(empty.getByRole('cell').nth(1)).toContainText('대기');
-  await expect(empty.getByText('연결 전', { exact: true }).filter({ visible: true })).toHaveCount(4);
-  await expect(empty.getByRole('cell').nth(2)).toHaveText('연결 전');
+  const blank = (cell: ReturnType<Page['locator']>) => cell.locator(':scope > :not(.sr-only)');
+  await expect(empty.getByRole('cell').nth(2)).toHaveText('미연결');
+  await expect(blank(empty.getByRole('cell').nth(2))).toHaveCount(0);
+  await expect(empty.getByText('연결 전')).toHaveCount(0);
 
-  // 원인은 한 줄이다. 행을 채우지 않는다(G안: 상태는 앞의 모양과 단어가 말한다). 그룹은 없다(ADR 0013).
+  // 업타임만 쓰는 서버는 인프라·로그 칸을 비우고 이름 아래에 한 번만 적는다(칸마다 `연결 전` 상자를 두지 않는다).
+  const mail = rowOf(page, 'Mail relay');
+  await expect(mail.getByRole('cell').first()).toContainText('인프라·로그 미연결');
+  await expect(blank(mail.getByRole('cell').nth(2))).toHaveCount(0);
+
+  // `-`는 연결했지만 이 열에 셀 값이 없다는 뜻이고 툴팁이 까닭을 말한다(Docker 서버의 오류 로그).
+  await rowOf(page, 'prod-server').getByText('-', { exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('Docker Collector 로그는 이 열에 세지 않습니다');
+
+  // 원인은 두 줄까지 보인다. 행을 채우지 않는다(G안: 상태는 앞의 모양과 단어가 말한다). 그룹은 없다(ADR 0013).
   await expect(first.getByRole('cell').first()).not.toContainText('Production');
   const cause = first.getByRole('cell').nth(1).locator('p');
-  expect(await cause.evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('nowrap');
+  expect(await cause.evaluate((node) => getComputedStyle(node).webkitLineClamp)).toBe('2');
   const tint = (row: ReturnType<typeof rowOf>) => row.evaluate((node) => getComputedStyle(node).backgroundColor);
   expect(await tint(first)).toBe('rgba(0, 0, 0, 0)');
   expect(await tint(rowOf(page, 'db-primary-01'))).toBe('rgba(0, 0, 0, 0)');

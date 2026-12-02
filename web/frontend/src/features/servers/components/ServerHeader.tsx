@@ -9,6 +9,8 @@ import { SERVERS_PATH } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
 import { ArrowLeft, Settings } from 'lucide-react';
 
+const META_ITEM = 'type-caption text-text-muted max-md:basis-full md:border-l md:border-border-strong md:pl-3';
+
 export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt, autoRefresh, onAutoRefreshChange, docker }: {
   row: ServerRow;
   onRefresh: () => void;
@@ -60,9 +62,10 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
                 ? <Link to={causeLink} className="inline-flex min-h-11 items-center text-text link-underline sm:min-h-6">{cause.text}</Link>
                 // 링크와 같은 높이: 원인 대상을 보는 중이라 글자로 바뀌어도 탭 줄이 움직이지 않는다.
                 : <span className="inline-flex min-h-11 items-center type-caption text-text-muted sm:min-h-6">{cause.text}</span>)}
-              {/* G안 한 줄 메타: 연결 방식과 대상 수, 수집 중인 기능. 세로선으로 나눈다. */}
-              <span className="border-l border-border-strong pl-3 type-caption text-text-muted">{connectionText(row)}</span>
-              {collected && <span className="border-l border-border-strong pl-3 type-caption text-text-muted">{collected} 수집</span>}
+              {/* G안 한 줄 메타: 연결 방식과 대상 수, 수집 중인 기능. 넓은 화면은 세로선으로 나눈다. 좁은 화면은 줄을 바꾼다:
+                  줄이 넘치면 세로선이 다음 줄 맨 앞에 남았다(`│ 직접 연결 …`). */}
+              <span className={META_ITEM}>{connectionText(row)}</span>
+              {collected && <span className={META_ITEM}>{collected} 수집</span>}
             </>}
           />
         </>}
