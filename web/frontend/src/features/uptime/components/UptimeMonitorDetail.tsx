@@ -28,6 +28,7 @@ import { maintenanceEditPath } from '../../maintenance/maintenancePaths';
 import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
 import { ViewerLock } from '../../../components/common/ViewerLock';
 import { AckControl } from '../../incidents/AckControl';
+import { IncidentTimeline } from '../../incidents/IncidentTimeline';
 import { repeatStatus } from '../../incidents/ackText';
 
 type ResponseRange = GlobalTimeRange;
@@ -418,6 +419,10 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
             selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
         </UptimeOverview>
+        {/* 진행 중 장애의 기록. 확인·해제와 새로 고침마다 다시 불러온다. */}
+        {openIncident?.id !== undefined && (
+          <IncidentTimeline incidentId={openIncident.id} reloadKey={`${refreshKey}-${token}-${ackOf(openIncident)?.at ?? ''}`} />
+        )}
         {push
           ? !pushFirst && pushSection
           : <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} refreshKey={refreshKey + token} />}

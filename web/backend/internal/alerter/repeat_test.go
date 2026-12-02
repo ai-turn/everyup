@@ -57,7 +57,7 @@ func TestRepeat_UntilMax(t *testing.T) {
 		t.Fatalf("sends = %d, want first + 2 repeats", len(*sent))
 	}
 	r := (*sent)[2]
-	if !strings.HasPrefix(r.Message, "반복 2/2, 확인 안 됨\n") || r.Note != "반복 2/2" || r.AckID != (*sent)[0].AckID {
+	if !strings.HasPrefix(r.Message, "반복 2/2, 확인 안 됨\n") || r.Note != "반복 2/2, 최대 횟수 도달" || r.AckID != (*sent)[0].AckID {
 		t.Fatalf("repeat = %q note=%q", r.Message, r.Note)
 	}
 	if st := e.RepeatStateFor("mon-1"); st == nil || st.Sent != 2 || st.Stopped != stopMax || st.IntervalSec != 600 {
@@ -86,7 +86,7 @@ func TestRepeat_StopsOnAck(t *testing.T) {
 		t.Fatalf("sends = %d, want first + repeat + notice", len(*sent))
 	}
 	notice := (*sent)[2]
-	if notice.Message != "박지호가 확인했습니다" || notice.AckID != "" || notice.Note != "확인으로 중지 (반복 1 뒤)" || buildWebhookPayload(notice).Status != "acknowledged" {
+	if notice.Message != "박지호가 확인했습니다" || notice.AckID != "" || notice.Note != "박지호 확인으로 중지 (반복 1 뒤)" || buildWebhookPayload(notice).Status != "acknowledged" {
 		t.Fatalf("notice = %q note=%q", notice.Message, notice.Note)
 	}
 	e.repeatDue(start.Add(30 * time.Minute))
@@ -187,5 +187,70 @@ func TestGateBreach(t *testing.T) {
 	fresh := Notification{RuleID: "r-cpu", HostName: "web-01", Time: time.Now()}
 	if !gateBreach(&fresh, "host-1") || fresh.AckID == n.AckID {
 		t.Fatalf("breach after recovery: %+v", fresh)
+	}
+}
+
+// sentRow stands in for the history row the manager writes for a send at the given time.
+func sentRow(t *testing.T, at time.Time) int {
+	t.Helper()
+	if _, err := database.DB.Exec(`INSERT OR IGNORE INTO notification_channels (id, name, type, config, is_enabled) VALUES ('ch-1', 'Slack #ops', 'slack', '{}', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	rule, svc := "r-down", "mon-1"
+	h := &models.NotificationHistory{RuleID: &rule, ServiceID: &svc, ChannelID: "ch-1", ChannelName: "Slack #ops", ChannelType: "slack",
+		AlertType: AlertTypeEndpoint, Message: "down", Status: "sent", Note: NoteFirst, CreatedAt: at}
+	if err := database.NewNotificationHistoryRepository().Create(h); err != nil {
+		t.Fatal(err)
+	}
+	return h.ID
+}
+
+func noteOf(t *testing.T, id int) string {
+	t.Helper()
+	h, err := database.NewNotificationHistoryRepository().GetByID(id)
+	if err != nil || h == nil {
+		t.Fatalf("history %d: %v", id, err)
+	}
+	return h.Note
+}
+
+// Each way a repeating alert stops leaves its reason in the delivery history: the recovery and
+// the acknowledgement notice carry it, and a stop that sends nothing (maintenance, an
+// acknowledgement with the notice off) is appended to the last send.
+func TestRepeat_StopReasonsInHistory(t *testing.T) {
+	e, sent := setupRepeat(t, 600, 6)
+	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.repeatDue(time.Now().Add(11 * time.Minute))
+	e.Evaluate("mon-1", "결제 API", 200, 10, true, nil)
+	if last := (*sent)[len(*sent)-1]; !last.Recovered || last.Note != "복구로 중지 (반복 1/6 뒤)" {
+		t.Fatalf("recovery note = %q", last.Note)
+	}
+
+	e, _ = setupRepeat(t, 600, 6)
+	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	row := sentRow(t, time.Now().Add(time.Second))
+	now := time.Now()
+	start, end := now.Add(-time.Minute), now.Add(time.Hour)
+	if err := database.NewMaintenanceRepository().Create(&models.MaintenanceWindow{
+		ID: "mw-1", Name: "DB 업그레이드", Repeat: models.MaintenanceRepeatOnce, StartsAt: &start, EndsAt: &end, Timezone: "Asia/Seoul",
+		MonitorIDs: []string{"mon-1"}, SuppressAlerts: true, CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.repeatDue(now.Add(11 * time.Minute))
+	if got := noteOf(t, row); got != "최초, 점검으로 중지" {
+		t.Fatalf("maintenance note = %q", got)
+	}
+
+	e, _ = setupRepeat(t, 600, 6)
+	if err := database.SetAckNotify(false); err != nil {
+		t.Fatal(err)
+	}
+	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	row = sentRow(t, time.Now().Add(time.Second))
+	open, _ := database.NewIncidentRepository().OpenForService("mon-1")
+	e.Acknowledged(open, "박지호")
+	if got := noteOf(t, row); got != "최초, 박지호 확인으로 중지" {
+		t.Fatalf("silent ack note = %q", got)
 	}
 }

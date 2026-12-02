@@ -30,7 +30,7 @@ export const api = {
   ...apiTokensApi,
   ...incidentsApi,
 };
-export type { Acknowledgement, IncidentView, RepeatState } from './incidents';
+export type { Acknowledgement, IncidentEvent, IncidentView, RepeatState } from './incidents';
 
 // Re-export all types — 기존 import 경로 유지
 export type { ApiResponse } from './base';

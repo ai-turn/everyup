@@ -136,19 +136,26 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 		channels []string
 	}
 	var out []notice
+	var silent []*firing // repeating firings whose stop no notice will record
 	for _, f := range e.firings {
 		if f.n.ServiceID != a.TargetID || f.stopped != "" {
 			continue
 		}
 		f.stopped = stopAcked
 		note := NoteAcknowledged
-		if f.repeats > 0 {
-			note = fmt.Sprintf("확인으로 중지 (%s 뒤)", repeatNote(f.repeats, f.max))
+		if f.repeat {
+			note = stopNote(actor+" 확인으로 중지", f)
+			if !notify {
+				silent = append(silent, f)
+			}
 		}
 		out = append(out, notice{ackNotice(f.n, actor, note, now), f.channels})
 	}
 	e.mu.Unlock()
 	if !notify {
+		for _, f := range silent {
+			noteLastSend(f, stopNote(actor+" 확인으로 중지", f))
+		}
 		return
 	}
 	for _, o := range out {

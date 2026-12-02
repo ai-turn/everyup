@@ -30,7 +30,23 @@ export interface IncidentView {
   ack?: Acknowledgement;
 }
 
+/** 모니터 화면 "이번 장애의 기록"의 한 줄. 문구는 화면이 만든다(features/incidents/ackText.ts의 timelineText). */
+export interface IncidentEvent {
+  at: string;
+  kind: 'start' | 'alert' | 'repeat' | 'recovery' | 'notice' | 'ack' | 'recovered';
+  /** start: 장애 원인 */
+  message?: string;
+  rule?: string;
+  channels?: string[];
+  /** 보내지 못한 채널 */
+  failed?: string[];
+  /** 발송 이력의 비고(`반복 2/6`, `박지호 확인으로 중지 (반복 1/6 뒤)`) */
+  note?: string;
+  ack?: Acknowledgement;
+}
+
 export const incidentsApi = {
+  getIncidentEvents: (id: string) => request<IncidentEvent[]>(`/incidents/${encodeURIComponent(id)}/timeline`),
   getIncident: (id: string) => request<IncidentView>(`/incidents/${encodeURIComponent(id)}`),
   ackIncident: (id: string, source: Acknowledgement['source'] = 'screen') =>
     request<IncidentView>(`/incidents/${encodeURIComponent(id)}/ack`, { method: 'POST', body: JSON.stringify({ source }) }),

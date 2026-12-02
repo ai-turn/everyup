@@ -1,0 +1,99 @@
+package handlers
+
+import (
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+
+	"github.com/aiturn/everyup/internal/checker"
+	"github.com/aiturn/everyup/internal/database"
+	"github.com/aiturn/everyup/internal/models"
+)
+
+// timelineEvent is one line of the monitor page's "이번 장애의 기록". The client words it.
+type timelineEvent struct {
+	At       time.Time               `json:"at"`
+	Kind     string                  `json:"kind"` // start | alert | repeat | recovery | notice | ack | recovered
+	Message  string                  `json:"message,omitempty"`
+	Rule     string                  `json:"rule,omitempty"`
+	Channels []string                `json:"channels,omitempty"`
+	Failed   []string                `json:"failed,omitempty"` // channels whose send failed
+	Note     string                  `json:"note,omitempty"`
+	Ack      *models.Acknowledgement `json:"ack,omitempty"`
+}
+
+// sendGap is how far apart the rows of one send can be: each channel writes its own row.
+const sendGap = 10 * time.Second
+
+// deliveryKind tells a first alert, a repeat, the recovery alert and the acknowledgement notice
+// apart. Recoveries and notices are sent as info; a notice's note names the acknowledgement.
+func deliveryKind(d database.Delivery) string {
+	switch {
+	case d.Severity == string(models.AlertSeverityInfo) && strings.Contains(d.Note, "확인"):
+		return "notice"
+	case d.Severity == string(models.AlertSeverityInfo):
+		return "recovery"
+	case strings.HasPrefix(d.Note, "반복"):
+		return "repeat"
+	}
+	return "alert"
+}
+
+// groupDeliveries folds the per-channel rows of one send into one event.
+func groupDeliveries(rows []database.Delivery) []timelineEvent {
+	var out []timelineEvent
+	for _, d := range rows {
+		last := len(out) - 1
+		if last < 0 || out[last].Rule != d.RuleName || out[last].Note != d.Note || d.CreatedAt.Sub(out[last].At) > sendGap {
+			out = append(out, timelineEvent{At: d.CreatedAt, Kind: deliveryKind(d), Rule: d.RuleName, Note: d.Note})
+			last++
+		}
+		if d.Status == "failed" {
+			out[last].Failed = append(out[last].Failed, d.ChannelName)
+		} else {
+			out[last].Channels = append(out[last].Channels, d.ChannelName)
+		}
+	}
+	return out
+}
+
+// Timeline is the record of one uptime outage (GET /incidents/:id/timeline): start, the alerts
+// and repeats sent about it, the acknowledgement and the recovery, oldest first. Built from
+// incidents and notification_history; a rule breach has no page to show it and gets 400.
+func (h *IncidentHandler) Timeline(c *fiber.Ctx) error {
+	a, err := h.load(c)
+	if a == nil {
+		return err
+	}
+	if a.Breach {
+		return fail(c, fiber.StatusBadRequest, ErrCodeInvalidRequest, "only uptime outages have a timeline")
+	}
+	// A rule can alert before the outage opens: it counts its own failures, the outage opens at
+	// the failure threshold. Reach back that many intervals, like GetIsolatedFailures.
+	from := a.StartedAt.Add(-time.Minute)
+	if svc, err := h.serviceRepo.GetByID(a.TargetID); err == nil && svc != nil {
+		from = a.StartedAt.Add(-time.Duration(checker.FailureThreshold(svc))*time.Duration(svc.Interval)*time.Second - time.Minute)
+	}
+	to := time.Now().Add(time.Minute)
+	if a.ResolvedAt != nil {
+		to = a.ResolvedAt.Add(2 * time.Minute) // the recovery alert follows the resolving check
+	}
+	// ponytail: 200 rows is ~a day of 10-minute repeats over several channels; page it if outages run longer.
+	rows, err := database.NewNotificationHistoryRepository().ForTarget(a.TargetID, from, to, 200)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+
+	events := append([]timelineEvent{{At: a.StartedAt, Kind: "start", Message: a.Message}}, groupDeliveries(rows)...)
+	if a.Ack != nil {
+		events = append(events, timelineEvent{At: a.Ack.At, Kind: "ack", Ack: a.Ack})
+	}
+	if a.ResolvedAt != nil {
+		events = append(events, timelineEvent{At: *a.ResolvedAt, Kind: "recovered"})
+	}
+	// By time: an alert sent before the outage opened (see from) comes before the start.
+	sort.SliceStable(events, func(i, j int) bool { return events[i].At.Before(events[j].At) })
+	return c.JSON(fiber.Map{"success": true, "data": events})
+}

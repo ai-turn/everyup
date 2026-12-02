@@ -140,6 +140,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		toDispatch = &n
 	} else if !breached {
 		e.breachCount[ruleKey] = 0
+		recoveredFiring := e.firings[ruleKey]
 		delete(e.firings, ruleKey)
 		if e.wasAlerting[ruleKey] {
 			e.wasAlerting[ruleKey] = false
@@ -157,6 +158,10 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 				StatusCode:  statusCode,
 				Message:     buildEndpointRecoveryMessage(rule, serviceName, reported, statusCode),
 				Time:        time.Now(),
+			}
+			// A rule still repeating says in the history that the recovery stopped it.
+			if f := recoveredFiring; f != nil && f.repeat && f.stopped == "" {
+				n.Note = stopNote("복구로 중지", f)
 			}
 			toDispatch = &n
 		}
@@ -178,7 +183,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 			if rule.RepeatInterval > 0 {
 				toDispatch.Note = NoteFirst
 			}
-			e.track(ruleKey, *toDispatch, rule.ChannelIDs, rule.RepeatMax, acked)
+			e.track(ruleKey, *toDispatch, rule.ChannelIDs, rule.RepeatMax, rule.RepeatInterval > 0, acked)
 		}
 		e.dispatch(*toDispatch, rule.ChannelIDs)
 	}

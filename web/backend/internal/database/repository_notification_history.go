@@ -434,3 +434,46 @@ func alertTypeClause(value string) (string, []interface{}) {
 	}
 	return " AND alert_type IN (?" + strings.Repeat(", ?", len(args)-1) + ")", args
 }
+
+// AppendNote adds a remark to the rows a rule last sent for a target (every channel of that send,
+// created at or after since). Repeat alerts use it to say why they stopped when nothing else is
+// sent then (점검으로 중지, a 확인 with the notice turned off).
+func (r *NotificationHistoryRepository) AppendNote(ruleID, serviceID string, since time.Time, note string) error {
+	_, err := DB.Exec(`
+		UPDATE notification_history
+		SET note = CASE WHEN note IS NULL OR note = '' THEN ? ELSE note || ', ' || ? END
+		WHERE rule_id = ? AND service_id = ? AND created_at >= ?`, note, note, ruleID, serviceID, since)
+	return err
+}
+
+// Delivery is one history row for the outage timeline, with its rule's name.
+type Delivery struct {
+	RuleName    string
+	ChannelName string
+	Status      string
+	Severity    string
+	Note        string
+	CreatedAt   time.Time
+}
+
+// ForTarget returns the sends about one target between from and to, oldest first.
+func (r *NotificationHistoryRepository) ForTarget(serviceID string, from, to time.Time, limit int) ([]Delivery, error) {
+	rows, err := DB.Query(`
+		SELECT COALESCE(ar.name, ''), h.channel_name, h.status, COALESCE(h.severity, ''), COALESCE(h.note, ''), h.created_at
+		FROM notification_history h LEFT JOIN alert_rules ar ON ar.id = h.rule_id
+		WHERE h.service_id = ? AND h.created_at >= ? AND h.created_at <= ?
+		ORDER BY h.created_at ASC LIMIT ?`, serviceID, from, to, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]Delivery, 0)
+	for rows.Next() {
+		var d Delivery
+		if err := rows.Scan(&d.RuleName, &d.ChannelName, &d.Status, &d.Severity, &d.Note, &d.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
