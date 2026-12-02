@@ -10,6 +10,7 @@ import { AuditLogSection } from './AuditLogSection';
 import { MaintenanceSection } from './MaintenanceSection';
 import { StatusPagesSection } from './StatusPagesSection';
 import { UsersSection } from '../../users/UsersSection';
+import { ApiTokensSection } from '../../api-tokens/ApiTokensSection';
 import { retentionLabel, intervalLabel } from '../retentionLabel';
 import { env } from '../../../config/env';
 import { RefreshCwOff } from 'lucide-react';
@@ -83,6 +84,7 @@ export function SettingsDesktopView({
             </div>
           )}
           <UsersSection />
+          <ApiTokensSection />
 
           <section id="sec-ui" className="scroll-mt-4">
             <SectionCard title="화면">

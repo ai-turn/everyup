@@ -1121,6 +1121,9 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 - **한 번만 보이는 값**(`SecretBox`): `border-strong` 테두리의 `surface-hover` 상자에 `font-mono type-caption` 값과 복사 IconButton. 공개 주소가 없어 경로만 보이면 그 아래 `text-attn-text` 캡션 한 줄로 알린다.
 - **읽기 전용 화면의 규칙**: 목록의 추가 버튼·행 더보기·관리 섹션은 **숨긴다**(`AdminOnly`, `OverflowMenu`는 읽기 전용에게 스스로 null). 상세 머리말의 주 조작처럼 없으면 고장으로 보이는 자리만 **꺼진 채 두고 이유 툴팁**을 단다(`ViewerLock`: `읽기 전용 계정은 바꿀 수 없습니다`). 줄지어 꺼진 버튼은 "내가 뭘 잘못했나"로 읽히므로 ViewerLock을 목록에 쓰지 않는다. 환경 설정의 즉시 저장 컨트롤은 `fieldset disabled`로 한 번에 끄고, 사용자 자리에는 `권한` 한 줄(누구에게 요청할지)이 보인다. 역할은 사이드바 계정 줄이 늘 말한다.
 - **공개 링크 화면**(`/invite/:token`, `/reset/:token`)과 임시 비밀번호의 첫 로그인 화면은 로그인 화면과 같은 가운데 카드(26rem)다.
+- **API 토큰**(`/settings/api-tokens`, 관리자만): 같은 `ResourceTable`. 열은 이름(이름 · `font-mono` 접두어 `eu_a1b2…9xyz`) · 범위(`@lg` 미만은 접두어 뒤로 접힘) · 만료(날짜, 7일 안이면 아래 `text-attn-text` `5일 남음`, 지나면 `text-crit-text` `만료됨`이고 이름·날짜가 흐려짐) · 마지막 사용(시각 + 흐린 IP) · 만든 사람(둘 다 `@2xl` 미만은 이름 아래로 접힘) · 더보기. 목록 아래 접힌 `사용 예`(자리 표시자 `$EVERYUP_TOKEN`). 만들기는 칸이 셋이라 대화 상자(`UserDialog`)이고, 결과 창은 같은 흐름의 둘째 장이다.
+- **닫으면 다시 볼 수 없는 값의 창**(`UserDialog persistent`): 토큰처럼 서버가 해시만 남기는 값을 보이는 창은 ✕가 없고 Escape·바깥 클릭으로 닫히지 않는다. 아래의 `닫기`만 닫는다. 결과 창에는 실제 값이 든 `curl` 한 줄을 함께 둔다(`SecretBox` 둘). 대화 상자 본문의 `fieldset`은 `min-w-0`이다: 기본값(`min-width: min-content`)이면 줄바꿈 없는 긴 값이 창 전체를 가로로 밀었다.
+- **용어**: 수집용 키(Docker Collector·OTLP 앱이 데이터를 보낼 때)는 `API Key`, 사람·스크립트가 EveryUp API를 부르는 키는 `API 토큰`이다. 한 화면에 둘을 섞지 않는다.
 
 ---
 

@@ -18,6 +18,7 @@ const LoginPage             = lazy(() => import('./pages/auth/LoginPage').then(m
 const AccountLinkPage       = lazy(() => import('./pages/auth/AccountLinkPage').then(m => ({ default: m.AccountLinkPage })));
 const ForcedPasswordPage    = lazy(() => import('./pages/auth/AccountLinkPage').then(m => ({ default: m.ForcedPasswordPage })));
 const UsersPage             = lazy(() => import('./pages/settings/UsersPage').then(m => ({ default: m.UsersPage })));
+const ApiTokensPage         = lazy(() => import('./pages/settings/ApiTokensPage').then(m => ({ default: m.ApiTokensPage })));
 const ChannelFormPage       = lazy(() => import('./pages/alerts/ChannelFormPage').then(m => ({ default: m.ChannelFormPage })));
 const LogsPage              = lazy(() => import('./pages/capabilities/LogsPage').then(m => ({ default: m.LogsPage })));
 const MorePage              = lazy(() => import('./pages/capabilities/MorePage').then(m => ({ default: m.MorePage })));
@@ -95,6 +96,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/servers" element={<ServersPage />}>
           <Route path="new" element={null} />
         </Route>
+        <Route path="/settings/api-tokens" element={<ApiTokensPage />} />
         <Route path="/servers/:serverId" element={<ServerDetailPage />} />
         <Route path="/servers/:serverId/:capability" element={<ServerDetailPage />} />
         {/* 인프라 리소스는 서버마다 하나라 대상 주소가 없다(옛 /servers/:s/infrastructure/:id). 쿼리를 두고 탭으로 보낸다. */}
@@ -129,6 +131,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/settings/users" element={<UsersPage />}>
           <Route path="new" element={null} />
         </Route>
+        <Route path="/settings/api-tokens" element={<ApiTokensPage />} />
         <Route path="/settings/status-pages" element={<StatusPagesPage />} />
         <Route path="/settings/status-pages/:id" element={<StatusPageEditorPage />} />
         <Route path="*" element={<NotFoundPage />} />

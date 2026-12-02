@@ -7,6 +7,7 @@ import { serversApi } from './servers';
 import { maintenanceApi } from './maintenance';
 import { statusPagesApi } from './statusPages';
 import { usersApi } from './users';
+import { apiTokensApi } from './apiTokens';
 
 /**
  * 중앙 API 클라이언트 싱글톤.
@@ -25,6 +26,7 @@ export const api = {
   ...maintenanceApi,
   ...statusPagesApi,
   ...usersApi,
+  ...apiTokensApi,
 };
 
 // Re-export all types — 기존 import 경로 유지
@@ -168,3 +170,4 @@ export type {
   UserRole,
   UserStatus,
 } from './users';
+export type { ApiToken, ApiTokenInput, ApiTokenScope, CreatedApiToken } from './apiTokens';

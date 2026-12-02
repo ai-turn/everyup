@@ -1,5 +1,6 @@
 import type { InviteInput, SessionUser, TeamUser, UserLink } from '../services/api/users';
 import { ApiError } from '../utils/errors';
+import { revokeDemoTokensOf } from './apiTokens';
 
 // 데모의 사용자 목록. 데모에는 로그인이 없어 보는 사람은 늘 첫 줄의 관리자다. 초대 링크(`/invite/demo-…`)는 이 탭 안에서만
 // 열리고, 수락하면 그 계정(대개 읽기 전용)으로 들어가 화면이 어떻게 달라지는지 볼 수 있다. 새로 고치면 처음으로 돌아간다.
@@ -87,6 +88,7 @@ export function usersMock(endpoint: string, method: string, body: BodyInit | nul
     case 'disable':
       guardLastAdmin(user);
       user.status = 'disabled';
+      revokeDemoTokensOf(user.id);
       return undefined;
     case 'enable':
       user.status = user.last_login_at ? 'active' : 'invited';
@@ -96,6 +98,7 @@ export function usersMock(endpoint: string, method: string, body: BodyInit | nul
     default:
       guardLastAdmin(user);
       users = users.filter((u) => u.id !== user.id);
+      revokeDemoTokensOf(user.id);
       return undefined;
   }
 }
