@@ -105,7 +105,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying }: {
         {rows && <div className="ml-auto"><SegmentedControl options={HISTORY_FILTERS} value={filter} onChange={setFilter} ariaLabel="장애 이력 구분" /></div>}
       </div>
       {!rows ? (
-        <LoadErrorBanner inline role="status" title="장애 이력을 불러오지 못했습니다" onRetry={onRetry} retrying={retrying} />
+        <LoadErrorBanner inline title="장애 이력을 불러오지 못했습니다" onRetry={onRetry} retrying={retrying} />
       ) : rows.length === 0 ? (
         <div className="py-6 text-center type-control text-text-faint">최근 90일 동안 기록된 장애가 없습니다</div>
       ) : visible.length === 0 ? (
@@ -312,7 +312,9 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     );
   }
 
-  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter(Boolean);
+  // 장애 이력을 한 번도 받지 못했으면 그 섹션이 제자리에서 알리고 다시 시도를 둔다. 배너에 또 쓰면 다시 시도가 둘이 된다.
+  const historyShown = Boolean(incidents && failures);
+  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', historyShown && (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter(Boolean);
   const actionsDisabled = processing || refreshing || Boolean(errors.monitor);
   const push = monitor.type === 'push';
   const pushSection = push && <PushSignalSection monitor={monitor} disabled={actionsDisabled} onChanged={load} />;
