@@ -28,6 +28,18 @@ test('the monitor header and the outage history acknowledge the open outage and 
   await expect(header(page).getByText('확인 안 됨')).toBeVisible();
 });
 
+test('the open outage shows its record: start, the alert sent, then who acknowledged it', async ({ page }) => {
+  await page.goto(MONITOR);
+  const record = page.getByRole('region', { name: '이번 장애의 기록' });
+  await expect(record.getByText('장애 시작')).toBeVisible();
+  await expect(record.getByText('알림 보냄')).toBeVisible();
+  await expect(record.getByText(/Ops Telegram, #incidents Slack · 규칙/)).toBeVisible();
+  await header(page).getByRole('button', { name: '확인' }).first().click();
+  await expect(record.getByText('데모 관리자가 확인')).toBeVisible();
+  await expect(record.getByText('화면에서, 반복 알림 중지')).toBeVisible();
+  await expect(record.getByText('확인 알림 보냄')).toBeVisible();
+});
+
 test('the alert link acknowledges and lands on the monitor', async ({ page }) => {
   // 앱을 한 번 연 뒤 링크 주소로 들어온다(데모의 확인 상태는 새로 불러오면 처음으로 돌아가므로 같은 문서 안에서 이동한다).
   await page.goto('./incidents/1001?ack=1');

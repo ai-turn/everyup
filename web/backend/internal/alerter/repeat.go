@@ -32,12 +32,28 @@ type firing struct {
 	sent     time.Time // last send
 	repeats  int
 	max      int
+	repeat   bool // the rule repeats; only then do stops leave a reason in the history
 	stopped  string
 }
 
+// stopNote is the history remark for a stop: "복구로 중지", or "… (반복 2/6 뒤)" after repeats.
+func stopNote(reason string, f *firing) string {
+	if f.repeats == 0 {
+		return reason
+	}
+	return reason + " (" + repeatNote(f.repeats, f.max) + " 뒤)"
+}
+
+// noteLastSend appends a stop reason to the rows of the firing's last send.
+func noteLastSend(f *firing, note string) {
+	if err := database.NewNotificationHistoryRepository().AppendNote(f.n.RuleID, f.n.ServiceID, f.sent, note); err != nil {
+		log.Printf("[ServiceEvaluator] note %q on history: %v", note, err)
+	}
+}
+
 // track records a first alert. acked says the outage was acknowledged before the rule alerted.
-func (e *ServiceRuleEvaluator) track(ruleKey string, n Notification, channels []string, max int, acked bool) {
-	f := &firing{n: n, channels: channels, sent: n.Time, max: max}
+func (e *ServiceRuleEvaluator) track(ruleKey string, n Notification, channels []string, max int, repeat, acked bool) {
+	f := &firing{n: n, channels: channels, sent: n.Time, max: max, repeat: repeat}
 	if acked {
 		f.stopped = stopAcked
 	}
@@ -108,11 +124,16 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 		}
 		if stop != "" {
 			f.stopped = stop
+			f.repeat = stop != stopOff
 			e.mu.Unlock()
+			if stop == stopMaintenance && f.repeat {
+				noteLastSend(f, stopNote("점검으로 중지", f))
+			}
 			continue
 		}
 		f.repeats++
 		f.max = rule.RepeatMax
+		f.repeat = true
 		f.sent = now
 		f.n.AckID = ackID
 		n := f.n
@@ -120,6 +141,9 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 
 		note := repeatNote(f.repeats, rule.RepeatMax)
 		prefix := note
+		if rule.RepeatMax > 0 && f.repeats >= rule.RepeatMax {
+			note += ", 최대 횟수 도달" // the last one: the next minute stops on max
+		}
 		if n.AckID != "" {
 			prefix += ", 확인 안 됨"
 		}

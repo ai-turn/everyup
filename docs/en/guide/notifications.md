@@ -263,6 +263,11 @@ without one reads `확인 없이 복구` (recovered without acknowledgement). Th
 list shows `확인 안 됨` (not acknowledged) or `<name> 확인` in faint text only; the button lives on the detail page
 so nobody acknowledges by accident from a list.
 
+While an outage is open, the monitor page shows **이번 장애의 기록** (This outage's record) under the outage history:
+the start (with its cause), each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
+from where, the acknowledgement notice, and the recovery, one line each in time order. It is built from the delivery
+history and the outage itself, so there is nothing to set up.
+
 - **Read-only accounts can acknowledge.** It is one of the few writes a viewer may make ([Users and roles](./users-roles)).
   An acknowledgement made with an API token is recorded as `토큰 <name>` (token &lt;name&gt;).
 - **Withdrawing** an acknowledgement (**해제**) is limited to the person who made it and admins. Repeats resume.
@@ -308,7 +313,17 @@ Repeats stop when any of these happens:
 - the rule, or its repeat setting, is turned off
 - a [maintenance window](./maintenance-windows) that silences alerts starts
 
-**알림 › 발송 이력** (Delivery history) shows `최초`, `반복 2/6`, `확인 알림`, or `확인으로 중지 (반복 1/6 뒤)`
-(stopped by acknowledgement after repeat 1/6) under each message. Only uptime rules repeat: infrastructure and API
+**알림 › 발송 이력** (Delivery history) shows under each message which send it was and why repeats stopped:
+
+| Note | Meaning |
+| --- | --- |
+| `최초` | First alert of a rule that repeats |
+| `반복 2/6` | Repeat 2 (of at most 6). The last one adds `, 최대 횟수 도달` (max count reached) |
+| `박지호 확인으로 중지 (반복 1/6 뒤)` | Acknowledgement notice: stopped by Park Jiho's acknowledgement after repeat 1/6. With the notice turned off, this is added to the last send's note |
+| `복구로 중지 (반복 2/6 뒤)` | The recovery alert: stopped by recovery |
+| `점검으로 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
+| `확인 알림` | Acknowledgement notice for a rule that does not repeat |
+
+Only uptime rules repeat: infrastructure and API
 request rules already re-alert every cooldown, and log and metric rules send the same content at most once per window.
 Restarting EveryUp starts the repeat count over (the next failing check alerts afresh).

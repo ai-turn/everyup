@@ -53,6 +53,7 @@ import type {
   TimelineIncident,
   Acknowledgement,
   IncidentView,
+  IncidentEvent,
   RepeatState,
   OtelMetricName,
 } from './api';
@@ -1319,6 +1320,21 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
 }
 
 // 알림의 확인하기 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
+// 데모 장애의 기록: 시작, 첫 알림(두 채널), 확인했으면 확인과 확인 알림. 반복은 10분 뒤라 6분째인 데모에는 아직 없다.
+function incidentEventsMock(scenario: MockScenario): IncidentEvent[] {
+  const view = incidentAckMock(String(outageIncidentId), false, 'GET', scenario);
+  const at = (ms: number) => new Date(ms).toISOString();
+  const rule = `${view.targetName} 다운`;
+  return [
+    { at: view.startedAt, kind: 'start', message: view.message },
+    { at: at(outageStart + 1000), kind: 'alert', rule, channels: ['Ops Telegram', '#incidents Slack'], note: '최초' },
+    ...(outageAck ? [
+      { at: outageAck.at, kind: 'ack' as const, ack: outageAck },
+      { at: at(Date.parse(outageAck.at) + 1000), kind: 'notice' as const, rule, channels: ['Ops Telegram', '#incidents Slack'], note: `${outageAck.by} 확인으로 중지` },
+    ] : []),
+  ];
+}
+
 function incidentAckMock(id: string, ack: boolean, method: string, scenario: MockScenario, body?: BodyInit | null): IncidentView {
   const monitor = scenarioMonitors(scenario).find(({ id: monitorId }) => monitorId === outageMonitorId);
   if (id !== String(outageIncidentId) || !monitor || monitor.status !== 'unhealthy') throw new ApiError('incident not found', 'NOT_FOUND', 404);
@@ -1409,6 +1425,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/users') || endpoint.startsWith('/auth/')) return usersMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;
+  if (endpoint === `/incidents/${outageIncidentId}/timeline`) return incidentEventsMock(scenario) as T;
   const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
   if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);

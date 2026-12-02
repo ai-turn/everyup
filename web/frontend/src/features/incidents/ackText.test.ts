@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ackDetail, ackLabel, repeatStatus, repeatSummary, subjectParticle } from './ackText';
+import { ackDetail, ackLabel, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
 
 describe('subjectParticle', () => {
   it.each([
@@ -31,5 +31,21 @@ describe('repeat text', () => {
   it('reports what was sent and why it stopped', () => {
     expect(repeatStatus({ intervalSec: 600, sent: 2, max: 6 })).toBe('반복 알림: 10분마다, 2/6회 보냄');
     expect(repeatStatus({ intervalSec: 600, sent: 1, max: 0, stopped: 'acked' })).toBe('반복 알림: 10분마다, 1회 보냄, 확인으로 중지');
+  });
+});
+
+describe('timelineText', () => {
+  const at = new Date().toISOString();
+  it('words each kind of event', () => {
+    expect(timelineText({ at, kind: 'start', message: 'HTTP 503' })).toEqual({ title: '장애 시작', detail: 'HTTP 503', tone: 'error' });
+    expect(timelineText({ at, kind: 'alert', rule: '결제 API 다운', channels: ['Slack #ops', 'Telegram 운영방'] }).detail)
+      .toBe("Slack #ops, Telegram 운영방 · 규칙 '결제 API 다운'");
+    expect(timelineText({ at, kind: 'repeat', note: '반복 2/6', channels: ['Slack #ops'], failed: ['Telegram 운영방'] }))
+      .toEqual({ title: '반복 알림 2회째', detail: 'Slack #ops · 실패: Telegram 운영방', tone: 'idle' });
+    expect(timelineText({ at, kind: 'ack', ack: { by: '박지호', at, source: 'link' } }))
+      .toEqual({ title: '박지호가 확인', detail: '알림 링크, 반복 알림 중지', tone: 'healthy' });
+    expect(timelineText({ at, kind: 'recovered' }).title).toBe('복구');
+    expect(timelineText({ at, kind: 'notice' }).title).toBe('확인 알림 보냄');
+    expect(timelineText({ at, kind: 'recovery' }).title).toBe('복구 알림 보냄');
   });
 });

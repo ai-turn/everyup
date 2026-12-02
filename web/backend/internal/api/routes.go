@@ -192,6 +192,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	// Acknowledgement: viewers may do it too (RoleGuard's viewer write exceptions).
 	incidentHandler.SetEvaluator(serviceEvaluator)
 	local.Get("/incidents/:id", incidentHandler.Get)
+	local.Get("/incidents/:id/timeline", incidentHandler.Timeline)
 	local.Post("/incidents/:id/ack", incidentHandler.Ack)
 	local.Delete("/incidents/:id/ack", incidentHandler.Unack)
 	local.Get("/services/:id/incidents", incidentHandler.GetByService)

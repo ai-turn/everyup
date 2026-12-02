@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import { Tooltip } from '../../components/common';
+import { StatusShape } from '../../components/common/StatusShape';
+import { api, type IncidentEvent } from '../../services/api';
+import { getErrorMessage } from '../../utils/errors';
+import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
+import { timelineText } from './ackText';
+
+/**
+ * 진행 중인 장애 하나의 기록(목업 "이번 장애의 기록"): 장애 시작, 보낸 알림과 채널, 반복 n회째, 누가·어디서 확인, 복구.
+ * 발송 이력(notification_history)과 장애(incidents)에서 서버가 만든다. reloadKey가 바뀌면(새로 고침, 확인·해제) 다시 불러온다.
+ */
+export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number; reloadKey: string }) {
+  const [events, setEvents] = useState<IncidentEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.getIncidentEvents(String(incidentId))
+      .then((rows) => { if (alive) { setEvents(rows); setError(null); } })
+      .catch((cause) => { if (alive) setError(getErrorMessage(cause)); });
+    return () => { alive = false; };
+  }, [incidentId, reloadKey]);
+
+  return (
+    <section aria-labelledby="incident-timeline-title">
+      <div className="mb-3 flex items-baseline gap-2">
+        <h2 id="incident-timeline-title" className="type-section-title text-text">이번 장애의 기록</h2>
+        {events?.[0] && <span className="type-caption text-text-muted tabular-nums">{formatClock(events[0].at)}부터</span>}
+      </div>
+      {error && !events ? (
+        <p className="type-body text-text-muted">기록을 불러오지 못했습니다. {error}</p>
+      ) : !events ? (
+        <div className="h-24 animate-pulse rounded-lg bg-surface-hover" />
+      ) : (
+        <ol className="space-y-item">
+          {events.map((event, index) => {
+            const { title, detail, tone } = timelineText(event);
+            return (
+              <li key={`${event.kind}-${event.at}-${index}`} className="grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] items-start gap-x-2">
+                <Tooltip content={formatFullDateTime(event.at)} focusable>
+                  <span className="type-caption tabular-nums text-text-muted">{formatClock(event.at, true)}</span>
+                </Tooltip>
+                <span className="flex h-5 items-center justify-center"><StatusShape tone={tone} size={8} /></span>
+                <span className="min-w-0">
+                  <span className="block type-control text-text">{title}</span>
+                  {detail && <span className="block break-words type-caption text-text-muted">{detail}</span>}
+                </span>
+              </li>
+            );
+          })}
+          <li className="grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] gap-x-2 type-caption text-text-faint">
+            <span>진행 중</span><span /><span>복구되면 복구 알림을 보냅니다</span>
+          </li>
+        </ol>
+      )}
+    </section>
+  );
+}

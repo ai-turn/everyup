@@ -1,4 +1,5 @@
-import type { Acknowledgement, RepeatState } from '../../services/api';
+import type { StatusTone } from '../../components/common';
+import type { Acknowledgement, IncidentEvent, RepeatState } from '../../services/api';
 import { formatClock, formatIncidentTime } from '../../utils/incidentFormat';
 import { formatSeconds } from '../uptime/monitorKind';
 
@@ -46,4 +47,35 @@ export function repeatStatus(state: RepeatState): string {
   const sent = state.max > 0 ? `${state.sent}/${state.max}회 보냄` : `${state.sent}회 보냄`;
   const text = `반복 알림: ${formatSeconds(state.intervalSec)}마다, ${sent}`;
   return state.stopped ? `${text}, ${STOPPED[state.stopped]}` : text;
+}
+
+const channelText = (event: IncidentEvent) => [
+  (event.channels ?? []).join(', '),
+  event.failed?.length ? `실패: ${event.failed.join(', ')}` : '',
+  event.rule ? `규칙 '${event.rule}'` : '',
+].filter(Boolean).join(' · ');
+
+/** "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 상태 모양(시작은 장애, 확인·복구는 정상, 발송은 대기). */
+export function timelineText(event: IncidentEvent): { title: string; detail: string; tone: StatusTone } {
+  switch (event.kind) {
+    case 'start':
+      return { title: '장애 시작', detail: event.message ?? '', tone: 'error' };
+    case 'ack':
+      return {
+        title: event.ack ? `${event.ack.by}${subjectParticle(event.ack.by)} 확인` : '확인',
+        detail: `${event.ack?.source === 'link' ? '알림 링크' : '화면에서'}, 반복 알림 중지`, tone: 'healthy',
+      };
+    case 'recovered':
+      return { title: '복구', detail: '', tone: 'healthy' };
+    case 'repeat': {
+      const n = /^반복 (\d+)/.exec(event.note ?? '')?.[1];
+      return { title: n ? `반복 알림 ${n}회째` : '반복 알림', detail: channelText(event), tone: 'idle' };
+    }
+    case 'notice':
+      return { title: '확인 알림 보냄', detail: channelText(event), tone: 'idle' };
+    case 'recovery':
+      return { title: '복구 알림 보냄', detail: channelText(event), tone: 'idle' };
+    default:
+      return { title: '알림 보냄', detail: channelText(event), tone: 'idle' };
+  }
 }
