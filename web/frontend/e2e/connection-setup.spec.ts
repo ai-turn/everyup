@@ -1,15 +1,5 @@
 import { expect, test } from '@playwright/test';
 import { menuItem } from './fixtures/menu';
-import { connectionBaseUrl, validConnectionUrl } from '../src/features/services/connectionAddress';
-
-test('connection URLs resolve relative API paths and respect the configured external origin', () => {
-  expect(connectionBaseUrl('', '/api/v1', 'https://monitor.example.org')).toBe('https://monitor.example.org');
-  expect(connectionBaseUrl('https://external.example.org/everyup/', '/api/v1', 'https://internal.example.org')).toBe('https://external.example.org/everyup');
-  expect(connectionBaseUrl('', 'https://api.example.org/api/v1', 'https://ui.example.org')).toBe('https://api.example.org');
-  for (const url of ['/api/v1', 'http://localhost:3001', 'http://127.0.0.1', 'http://[::1]', 'https://user:secret@host.test', 'https://host.test/?key=secret', 'javascript:alert(1)']) {
-    expect(validConnectionUrl(url), url).toBe(false);
-  }
-});
 
 test('existing collector gains metrics from its Docker server', async ({ page }) => {
   // 수집 프로필은 Docker Collector가 있는 서버의 설정 가이드에서 바꾼다(ADR 0007, 0012).

@@ -1,29 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { mockRouter } from '../src/services/mockRouter';
 import { THEMES } from '../src/contexts/themes';
-import type { ApiRequest, LogEntry, ServiceHistoryPoint, TraceDetail } from '../src/services/api';
 
 const payment = './servers/agent_demo_01/containers/shop%3Apayment-worker';
-const endpoint = '/agents/agent_demo_01/services/shop%3Apayment-worker';
-
-test('the ongoing demo outage has failed checks and linked HTTP evidence', () => {
-  const points = mockRouter<ServiceHistoryPoint[]>(`${endpoint}/history?range=6h`);
-  expect(points.some(point => Date.parse(point.time) >= Date.now() - 6 * 3_600_000 && point.uptimePct < 100)).toBe(true);
-  const rows = mockRouter<{ data: ApiRequest[] }>(`${endpoint}/requests?limit=100`).data;
-  const request = rows.find(row => row.path === '/api/v1/payments');
-  expect(request).toBeDefined();
-  expect(request!.isError).toBe(true);
-  const trace = mockRouter<TraceDetail>(`/traces/${request!.traceId}`);
-  expect(trace.apiRequests.some(row => row.id === request!.id)).toBe(true);
-});
-
-test('the first traced timeout log links to a failed operation', () => {
-  const rows = mockRouter<{ data: LogEntry[] }>(`${endpoint}/logs?limit=100`).data;
-  const error = rows.find(log => log.level === 'error' && log.traceId)!;
-  const trace = mockRouter<TraceDetail>(`/traces/${error.traceId}`);
-  expect(trace.spans.some(span => span.statusCode === 'ERROR')).toBe(true);
-  expect(trace.logs.some(log => log.id === error.id)).toBe(true);
-});
 
 for (const scenario of ['정상 운영', '확인 필요']) {
   test(`${scenario} demo collection preserves its intended status after three minutes`, async ({ page }) => {

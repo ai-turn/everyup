@@ -1,15 +1,15 @@
 # 테스트 피라미드 재조정: 1단계 감사
 
-작성 2026-12-02, 기준 커밋 `70b13897`(main). 이 문서는 감사 결과일 뿐이며, 아직 아무 파일도 옮기거나 지우지 않았다.
+작성 2026-12-02, 기준 커밋 `70b13897`(main). 러너 나누기 PR #222가 머지된 뒤(`37b1d1a5`) 기준 수치와 CI 시간을 다시 쟀다. 2단계 진행은 맨 아래 "진행"에 적는다.
 
 ## 현재 상태
 
 | 계층 | 개수 | 측정 |
 | --- | --- | --- |
-| Playwright e2e | **635개** / 72개 spec | `pnpm exec playwright test --list` |
+| Playwright e2e | **636개** / 72개 spec(#222 뒤, status-pages에 1개 추가) | `pnpm exec playwright test --list` |
 | Vitest | **105개** / 12개 파일 | `pnpm test` |
 | Go | **330개** `func Test*` / web+agent | `grep` |
-| CI e2e 시간 | **약 10분**(러너 1대, workers 4) | PR run 46669169862의 "Build and test demo" 스텝 14:36:42→14:46:46 |
+| CI e2e 시간 | #222 전: **약 10분**(러너 1대). #222 뒤: 러너 4대, 샤드별 테스트 스텝 **1분 38초~2분 13초**(합계 약 7분 26초), e2e 잡 벽시계 약 2분 41초 | #222 전 run 46669169862, #222 뒤 main run 46788991175 |
 
 e2e는 Go 백엔드를 한 번도 호출하지 않는다. 데모 빌드는 `mockRouter`가 응답하고, 그 밖의 spec은 `page.route`로 API를 가로챈다.
 그래서 e2e에서 Go로 내려갈 단언은 사실상 없다. `demo-servers`의 "server writes follow the backend rules"가 검사하는 규칙(이름 중복, 인프라 하나, 합치기)은
@@ -124,10 +124,10 @@ Vitest는 node 환경이며 jsdom이나 testing-library가 없다. 따라서 옮
 
 | 항목 | 이전 | 이후(예상) |
 | --- | --- | --- |
-| e2e | 635 | **520**(−115, 그중 브라우저 테스트는 −92) |
+| e2e | 636 | **약 520**(−115, 그중 브라우저 테스트는 −92) |
 | Vitest | 105 | **약 180**(순수 함수 23개는 1:1로 옮기고, 브라우저 51개에서 함수를 추출해 약 50개를 새로 만든다) |
 | Go | 330 | 330(e2e가 백엔드를 호출하지 않으므로 변화 없음) |
-| CI e2e 시간 | 약 10분(러너 1대) | 러너 1대 기준 약 8.5분. 줄어드는 92개가 브라우저 테스트 약 612개 중 15%이기 때문이다. 샤딩 PR #222(4개 러너)의 측정값은 샤드당 2분 41초~3분 27초이고, 이후에는 샤드당 약 2분 20초~2분 55초로 예상한다 |
+| CI e2e 시간 | 러너 4대, 샤드 테스트 스텝 합계 약 7분 26초 | 합계 약 6분 20초(−15%). 줄어드는 92개가 브라우저 테스트 약 613개 중 15%이기 때문이다. 벽시계는 샤드당 약 1분 25초~1분 55초로 예상한다 |
 
 시간 절감은 크지 않다. e2e 시간의 대부분은 KEEP 가드(no-overflow 102, spacing-rhythm 28 등)가 차지하고, 이 가드는 줄이지 않기 때문이다. 이번 작업으로 얻는 것은 주로 **실패 위치**다. 계산이 깨지면 브라우저 타임아웃이 아니라 단위 테스트가 0.5초 안에 실패한다.
 
@@ -139,3 +139,16 @@ Vitest는 node 환경이며 jsdom이나 testing-library가 없다. 따라서 옮
 4. **목록·공통**: grid-navigation·list-views 표 합치기, list-screens, 팔레트 합치기, cross-screen, metrics-health·detail, api-requests, feedback-states 탭 제목. README의 "단위 테스트 vs e2e" 안내를 갱신한다.
 
 옮기는 단언마다 원래 함수를 일부러 망가뜨려 새 테스트가 실패하는지 확인한다. e2e는 대체 테스트가 머지된 PR 안에서만 지운다.
+
+## 진행(2단계)
+
+#222 머지 뒤 감사에서 바꾼 판정:
+
+- **uptime-docker "정상이 아닌 상태" 3개**: MOVE → DELETE. 판정 규칙은 이미 `operationalStatus.test.ts`의 `dockerUptimeState`가 검사하고, 다섯 상태의 화면 라벨은 uptime-docker-list가 한 화면에서 본다. 그래서 uptime-docker-list의 상태 라벨 테스트는 MOVE가 아니라 KEEP이다.
+- **uptime-navigation Docker 키 4개**: MOVE 3 → MERGE(4→1). 키는 `encodeURIComponent` 그대로라 단위 테스트로 지킬 규칙이 없고, 실제로 지키는 것은 라우터가 `%25`·`%2F`를 두 번 풀지 않는지와 깊은 새로고침이다. 그것은 브라우저에서만 보이므로 한 테스트 안에서 키 4개를 돈다.
+- **uptime-checks "a private address refused by the server"**: MOVE → KEEP. 문구는 `errors`가 정하지만 이 테스트가 보는 것은 오류가 URL 칸 아래로 가고 포커스·`aria-describedby`로 연결되는지다.
+- **uptime-docker "daily totals … event timeline"**: MOVE → trim. 가중 계산은 `dockerUptimeFigures` 단위 테스트로 옮기고, e2e에는 이벤트 타임라인 이름만 남긴다(타임라인을 보는 e2e가 이것뿐이다).
+
+| PR | 내용 | e2e | Vitest | 상태 |
+| --- | --- | --- | --- | --- |
+| 1 | 순수 함수 spec 23개를 Vitest로 | 636 → 613 | 105 → 128 | 진행 중 |
