@@ -6,8 +6,8 @@ import { useData, withBase } from 'vitepress'
 // 이미지는 /images/home/slide-<image>-light.webp 와 -dark.webp 짝 (데모 빌드 1440x900 캡처)이고,
 // 좁은 화면용 -720.webp 사본이 함께 있다.
 // 자동 넘김은 넣지 않는다 (읽는 중에 화면이 바뀌면 안 된다).
-// 조작부(화살표·화면 이름 탭)는 스크린샷 아래 한 줄에 둔다. 이미지 위에 겹치면 화면 내용을 가린다.
-// 이미지 아래 설명문은 두지 않는다: 탭의 화면 이름이 지금 보는 화면을 알려 준다.
+// 화면 이름 탭은 스크린샷 위에 둔다: 첫 화면에서 다른 화면이 있다는 것이 보이고, 이름 → 화면 순서로 읽힌다.
+// 키보드는 WAI-ARIA 탭 패턴(좌우·Home·End로 이동하며 바로 선택), 휴대폰은 스크린샷을 밀어서 넘긴다.
 interface Slide {
   title: string
   image: string
@@ -18,7 +18,11 @@ const { frontmatter, lang } = useData()
 const slides = computed<Slide[]>(() => frontmatter.value.carousel ?? [])
 const ko = computed(() => lang.value === 'ko')
 const track = ref<HTMLElement | null>(null)
+const tablist = ref<HTMLElement | null>(null)
 const index = ref(0)
+// 이미지를 받은 슬라이드의 끝. 지금 화면과 바로 다음 화면만 받는다:
+// lazy만으로는 가로 스크롤 안의 근처 슬라이드를 첫 화면에서 여러 장 받았다.
+const loadedUpTo = ref(1)
 
 const shot = (image: string, theme: 'light' | 'dark', suffix = '') => withBase(`/images/home/slide-${image}-${theme}${suffix}.webp`)
 const shotSet = (image: string, theme: 'light' | 'dark') => `${shot(image, theme, '-720')} 720w, ${shot(image, theme)} 1440w`
@@ -28,17 +32,30 @@ const shotSet = (image: string, theme: 'light' | 'dark') => `${shot(image, theme
 let pending: number | null = null
 let pendingTimer: ReturnType<typeof setTimeout> | undefined
 
-function go(i: number) {
+function select(i: number) {
+  index.value = i
+  loadedUpTo.value = Math.max(loadedUpTo.value, i + 1)
+  // 휴대폰에서 탭 줄이 가로로 밀리므로 선택한 탭이 보이게 한다 (페이지 세로 스크롤은 건드리지 않는다)
+  const list = tablist.value
+  const tab = list?.children[i] as HTMLElement | undefined
+  if (list && tab) {
+    if (tab.offsetLeft < list.scrollLeft) list.scrollLeft = tab.offsetLeft
+    else if (tab.offsetLeft + tab.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = tab.offsetLeft + tab.offsetWidth - list.clientWidth
+  }
+}
+
+function go(i: number, focus = false) {
   const el = track.value
   if (!el) return
   const n = slides.value.length
   const target = ((i % n) + n) % n
   pending = target
-  index.value = target
+  select(target)
   clearTimeout(pendingTimer)
   pendingTimer = setTimeout(() => { pending = null }, 1000) // 스크롤이 중간에 끊겨도 풀리게
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   el.scrollTo({ left: target * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' })
+  if (focus) (tablist.value?.children[target] as HTMLElement | undefined)?.focus()
 }
 
 function onScroll() {
@@ -49,17 +66,14 @@ function onScroll() {
     if (at === pending) pending = null
     return
   }
-  index.value = at // 터치로 밀어서 넘긴 경우
+  if (at !== index.value) select(at) // 터치로 밀어서 넘긴 경우
 }
 
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'ArrowRight') {
-    e.preventDefault()
-    go(index.value + 1)
-  } else if (e.key === 'ArrowLeft') {
-    e.preventDefault()
-    go(index.value - 1)
-  }
+  const to = { ArrowRight: index.value + 1, ArrowLeft: index.value - 1, Home: 0, End: slides.value.length - 1 }[e.key]
+  if (to === undefined) return
+  e.preventDefault()
+  go(to, true)
 }
 </script>
 
@@ -67,73 +81,63 @@ function onKey(e: KeyboardEvent) {
   <section
     v-if="slides.length"
     class="home-carousel"
-    aria-roledescription="carousel"
     :aria-label="ko ? '제품 화면' : 'Product screens'"
   >
+    <div ref="tablist" class="home-carousel-tabs" role="tablist" :aria-label="ko ? '제품 화면' : 'Product screens'" @keydown="onKey">
+      <button
+        v-for="(s, i) in slides"
+        :id="`home-tab-${s.image}`"
+        :key="s.image"
+        type="button"
+        role="tab"
+        class="home-carousel-tab"
+        :aria-selected="i === index"
+        :aria-controls="`home-slide-${s.image}`"
+        :tabindex="i === index ? 0 : -1"
+        @click="go(i)"
+      >{{ s.title }}</button>
+    </div>
     <div class="home-carousel-stage">
-      <div
-        ref="track"
-        class="home-carousel-track"
-        role="region"
-        tabindex="0"
-        :aria-label="ko ? '제품 화면 (좌우 화살표 키로 넘기기)' : 'Product screens (use the arrow keys)'"
-        @scroll.passive="onScroll"
-        @keydown="onKey"
-      >
+      <div ref="track" class="home-carousel-track" @scroll.passive="onScroll">
         <div
           v-for="(s, i) in slides"
+          :id="`home-slide-${s.image}`"
           :key="s.image"
           class="home-carousel-slide"
-          role="group"
-          aria-roledescription="slide"
-          :aria-label="`${i + 1} / ${slides.length}: ${s.title}`"
+          role="tabpanel"
+          :aria-labelledby="`home-tab-${s.image}`"
+          :aria-hidden="i === index ? undefined : 'true'"
         >
-          <!-- 전부 lazy: 첫 장은 화면 안이라 바로 받고, display:none인 반대 테마 사본은 받지 않는다 -->
-          <img
-            class="only-light"
-            :src="shot(s.image, 'light')"
-            :srcset="shotSet(s.image, 'light')"
-            sizes="(max-width: 1152px) 100vw, 1152px"
-            width="1440"
-            height="900"
-            :alt="s.alt"
-            loading="lazy"
-            :fetchpriority="i === 0 ? 'high' : undefined"
-            decoding="async"
-          />
-          <img
-            class="only-dark"
-            :src="shot(s.image, 'dark')"
-            :srcset="shotSet(s.image, 'dark')"
-            sizes="(max-width: 1152px) 100vw, 1152px"
-            width="1440"
-            height="900"
-            :alt="s.alt"
-            loading="lazy"
-            :fetchpriority="i === 0 ? 'high' : undefined"
-            decoding="async"
-          />
+          <!-- 첫 장도 lazy로 둔다: eager면 display:none인 반대 테마 사본까지 받는다(테마는 SSR에서 알 수 없다).
+               화면 안의 lazy 이미지는 레이아웃 직후 받고 fetchpriority가 순서를 앞당긴다. -->
+          <template v-if="i <= loadedUpTo">
+            <img
+              class="only-light"
+              :src="shot(s.image, 'light')"
+              :srcset="shotSet(s.image, 'light')"
+              sizes="(max-width: 1152px) 100vw, 1152px"
+              width="1440"
+              height="900"
+              :alt="s.alt"
+              loading="lazy"
+              :fetchpriority="i === 0 ? 'high' : undefined"
+              decoding="async"
+            />
+            <img
+              class="only-dark"
+              :src="shot(s.image, 'dark')"
+              :srcset="shotSet(s.image, 'dark')"
+              sizes="(max-width: 1152px) 100vw, 1152px"
+              width="1440"
+              height="900"
+              :alt="s.alt"
+              loading="lazy"
+              :fetchpriority="i === 0 ? 'high' : undefined"
+              decoding="async"
+            />
+          </template>
         </div>
       </div>
-    </div>
-
-    <div class="home-carousel-nav">
-      <button type="button" class="home-carousel-arrow" :aria-label="ko ? '이전 화면' : 'Previous screen'" @click="go(index - 1)">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
-      </button>
-      <div class="home-carousel-tabs">
-        <button
-          v-for="(s, i) in slides"
-          :key="s.image"
-          type="button"
-          class="home-carousel-tab"
-          :aria-current="i === index ? 'true' : undefined"
-          @click="go(i)"
-        >{{ s.title }}</button>
-      </div>
-      <button type="button" class="home-carousel-arrow" :aria-label="ko ? '다음 화면' : 'Next screen'" @click="go(index + 1)">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
-      </button>
     </div>
   </section>
 </template>
