@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
-import { VPButton } from 'vitepress/theme'
+// vitepress/theme에서 가져오면 기본 테마의 Inter 글꼴(@font-face·preload 68KB)이 함께 실린다
+import { VPButton } from 'vitepress/theme-without-fonts'
 
 // 홈 마지막 섹션: 히어로의 주 행동(시작하기)을 같은 문구·같은 버튼으로 한 번 더 두고,
 // Docker가 아닌 대상으로 시작하는 사람을 위한 링크를 함께 둔다 (히어로 행동은 두 개까지).

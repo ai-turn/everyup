@@ -6,15 +6,17 @@
 // docs 캐러셀도 화면 점검 한 주 만에 전부 낡았다). UI를 바꾸면 다시 돌린다.
 //
 // 만드는 파일 (docs/public/images/):
-// - everyup-main-ko.png — README 히어로이자 docs og:image. 라이트, 내용 높이에 맞춤
+// - everyup-main-ko.png — README 히어로. 라이트, 내용 높이에 맞춤
 // - home/slide-<name>-<light|dark>.webp (+ -720) — docs 홈 캐러셀, 1440×900
+// - home/slide-<name>-<light|dark>-m.webp — 같은 캐러셀의 휴대폰 사본, 앱 휴대폰 화면 390×520 @2x
+// - og-<ko|en>.png — docs 링크 미리보기 카드 1200×630
 // - quickstart-docker-servers-<light|dark>.webp — Quick Start, Docker Collector로 거른 서버 목록 표 @2x
 // - monitoring-setup-connect-<light|dark>.webp — 모니터링 설정, 직접 연결 대화 상자(적용 범위) @2x
 // - guide/<name>-light.webp — 가이드 본문 화면(GUIDE_SHOTS), 라이트, 1024px @2x
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -137,6 +139,62 @@ async function captureSlides(browser, converter, scheme) {
   await page.close();
 }
 
+// 휴대폰용 캐러셀 사본. 1440 캡처를 휴대폰 폭(약 340px)으로 줄이면 글자가 5px 남짓이라 읽을 수 없었다.
+// 앱은 반응형이므로 휴대폰 화면 그대로(390×520 @2x) 찍는다. docs 홈은 640px 미만에서 이 사본을 쓴다.
+async function captureSlidesMobile(browser, converter, scheme) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 520 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme });
+  for (const slide of SLIDES) {
+    await open(page, slide.url);
+    if (slide.scrollTo) {
+      await page.locator(slide.scrollTo).first().evaluate((el) => {
+        const scroller = el.closest('.overflow-y-auto');
+        const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+        scroller.scrollTo({ top: top - 16 /* py-4 */, behavior: 'instant' });
+      });
+    }
+    if (slide.click) await page.getByText(slide.click, { exact: true }).first().click();
+    await page.waitForTimeout(900); // 차트 애니메이션
+    await writeWebp(converter, await page.screenshot(), `home/slide-${slide.name}-${scheme}-m.webp`, 780, 0.85);
+  }
+  await page.close();
+}
+
+// 링크 미리보기 카드(og:image) 1200×630, 한국어·영어 두 벌. 문구는 docs 홈 히어로(docs/index.md, docs/en/index.md)와 같다.
+// 예전에는 1440×900 화면 캡처를 그대로 써서 1.91:1 카드에서 위아래가 잘리고 제품 이름도 없었다.
+const OG = {
+  ko: { name: '팀을 위한 셀프호스팅 모니터링', text: '장애를 먼저 알아차리고,<br>원인까지 한 화면에서' },
+  en: { name: 'Self-hosted monitoring for your team', text: 'Catch outages first,<br>and see why' },
+};
+async function captureOgCards(browser) {
+  const shot = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  await open(shot, '/');
+  await shot.waitForTimeout(900);
+  const screen = (await shot.screenshot()).toString('base64');
+  await shot.close();
+  const logo = (await readFile(path.join(IMAGES, 'logo.webp'))).toString('base64');
+  const font = (await readFile(path.resolve(here, '../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2'))).toString('base64');
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  for (const [lang, t] of Object.entries(OG)) {
+    // 색은 tokens.css 라이트 테마(text·text-muted·accent·border)
+    await page.setContent(`<!doctype html><html lang="${lang}"><style>
+      @font-face { font-family: P; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 100 900; }
+      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #fff; font-family: P, sans-serif; color: #18181b; word-break: keep-all; }
+      .text { position: absolute; left: 64px; top: 72px; width: 520px; }
+      .brand { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 700; }
+      .brand img { width: 52px; height: 52px; }
+      .name { margin-top: 36px; font-size: 24px; font-weight: 600; color: #5b4fd1; }
+      h1 { margin: 14px 0 0; font-size: 50px; line-height: 1.2; letter-spacing: -1px; font-weight: 700; }
+      .shot { position: absolute; left: 620px; top: 72px; width: 900px; border: 1px solid #e4e4e7; border-radius: 12px; box-shadow: 0 12px 40px rgba(24, 24, 27, 0.12); }
+    </style><div class="text"><div class="brand"><img src="data:image/webp;base64,${logo}" alt="">EveryUp</div>
+      <div class="name">${t.name}</div><h1>${t.text}</h1></div>
+      <img class="shot" src="data:image/png;base64,${screen}" alt="">`);
+    await page.evaluate(() => document.fonts.ready);
+    await writeFile(path.join(IMAGES, `og-${lang}.png`), await page.screenshot());
+    console.log(`wrote og-${lang}.png`);
+  }
+  await page.close();
+}
+
 async function captureQuickstart(browser, converter, scheme) {
   // 1024px에서는 목록 표가 문서 본문 폭(약 690px)과 비슷해져, 줄이지 않아도 상태 배지가 읽힌다.
   const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, colorScheme: scheme });
@@ -252,8 +310,10 @@ try {
   // `node scripts/capture-screenshots.mjs --guides`는 가이드 화면만 다시 찍는다.
   if (!process.argv.includes('--guides')) {
     await captureHero(browser);
+    await captureOgCards(browser);
     for (const scheme of ['light', 'dark']) {
       await captureSlides(browser, probe, scheme);
+      await captureSlidesMobile(browser, probe, scheme);
       await captureQuickstart(browser, probe, scheme);
       await captureConnectDialog(browser, probe, scheme);
     }

@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vitepress'
 
 const GH = 'https://github.com/ai-turn/everyup'
@@ -5,6 +6,18 @@ const GH = 'https://github.com/ai-turn/everyup'
 // 메뉴·히어로 버튼은 VitePress가 외부 링크에 target="_blank"를 붙여 라우터를 건너뛴다. 직접 쓰는 <a>에도 target이 필요하다.
 const DEMO = 'https://ai-turn.github.io/everyup/demo/'
 const SITE = 'https://ai-turn.github.io/everyup/'
+// 상단 메뉴·푸터의 버전 = 빌드한 커밋에서 가장 가까운 태그. 배포 워크플로는 전체 이력(fetch-depth: 0)을 받는다.
+// 태그가 없는 얕은 checkout(CI의 docs 빌드)에서는 버전 없이 전체 변경 내역 링크만 둔다.
+let VERSION = ''
+try {
+  VERSION = execSync('git describe --tags --abbrev=0', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+} catch {}
+const RELEASES = `${GH}/releases`
+const versionNav = (notes: string, all: string) =>
+  VERSION
+    ? { text: VERSION, items: [{ text: `${VERSION} ${notes}`, link: `${RELEASES}/tag/${VERSION}` }, { text: all, link: RELEASES }] }
+    : { text: all, link: RELEASES }
+const versionFooter = (label: string) => `<a href="${VERSION ? `${RELEASES}/tag/${VERSION}` : RELEASES}">${VERSION ? `${VERSION} ` : ''}${label}</a>`
 
 export default defineConfig({
   base: '/everyup/',
@@ -44,6 +57,10 @@ export default defineConfig({
       ['meta', { property: 'og:description', content: description }],
       ['meta', { property: 'og:url', content: SITE + path }],
       ['meta', { property: 'og:locale', content: isEn ? 'en_US' : 'ko_KR' }],
+      // 1200×630 카드, 언어별 (web/frontend/scripts/capture-screenshots.mjs가 만든다). 링크 미리보기는 절대 URL만 받는다
+      ['meta', { property: 'og:image', content: `${SITE}images/og-${isEn ? 'en' : 'ko'}.png` }],
+      ['meta', { property: 'og:image:width', content: '1200' }],
+      ['meta', { property: 'og:image:height', content: '630' }],
       ['link', { rel: 'alternate', hreflang: 'ko', href: SITE + ko }],
       ['link', { rel: 'alternate', hreflang: 'en', href: SITE + 'en/' + ko }],
       ['link', { rel: 'alternate', hreflang: 'x-default', href: SITE + ko }],
@@ -51,12 +68,10 @@ export default defineConfig({
   },
   head: [
     ['link', { rel: 'icon', href: '/everyup/images/logo.webp' }],
-    // 링크 미리보기는 절대 URL만 받는다
-    ['meta', { property: 'og:image', content: 'https://ai-turn.github.io/everyup/images/everyup-main-ko.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     // 모바일 브라우저 주소창 색 = 페이지 바탕(custom.css --vp-c-bg)
     ['meta', { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' }],
-    ['meta', { name: 'theme-color', content: '#0d1117', media: '(prefers-color-scheme: dark)' }],
+    ['meta', { name: 'theme-color', content: '#0a0a0b', media: '(prefers-color-scheme: dark)' }],
     // 한국어는 어절 단위로 줄바꿈 ("모니터/링" 방지)
     ['style', {}, 'html:lang(ko) { word-break: keep-all; }'],
   ],
@@ -102,6 +117,7 @@ export default defineConfig({
           { text: '가이드', link: '/guide/introduction' },
           { text: '레퍼런스', link: '/reference/web' },
           { text: '데모', link: DEMO },
+          versionNav('릴리스 노트', '전체 변경 내역'),
         ],
         sidebar: [
           {
@@ -160,7 +176,7 @@ export default defineConfig({
         langMenuLabel: '언어',
         notFound: { title: '페이지를 찾을 수 없습니다', quote: '', linkText: '홈으로' },
         // 사이드바가 없는 페이지(홈)에만 보인다
-        footer: { message: `<a href="${GH}/blob/main/LICENSE">MIT 라이선스</a>로 배포합니다.`, copyright: 'Copyright © 2026 catcode' },
+        footer: { message: `<a href="${GH}/blob/main/LICENSE">MIT 라이선스</a>로 배포합니다. · ${versionFooter('변경 내역')}`, copyright: 'Copyright © 2026 catcode' },
       },
     },
     en: {
@@ -173,6 +189,7 @@ export default defineConfig({
           { text: 'Guide', link: '/en/guide/introduction' },
           { text: 'Reference', link: '/en/reference/web' },
           { text: 'Demo', link: DEMO },
+          versionNav('release notes', 'All releases'),
         ],
         sidebar: [
           {
@@ -218,7 +235,7 @@ export default defineConfig({
         editLink: { pattern: `${GH}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
         lastUpdated: { formatOptions: { dateStyle: 'long' } },
         socialLinks: [{ icon: 'github', link: GH, ariaLabel: 'GitHub repository' }],
-        footer: { message: `Released under the <a href="${GH}/blob/main/LICENSE">MIT License</a>.`, copyright: 'Copyright © 2026 catcode' },
+        footer: { message: `Released under the <a href="${GH}/blob/main/LICENSE">MIT License</a>. · ${versionFooter('release notes')}`, copyright: 'Copyright © 2026 catcode' },
       },
     },
   },

@@ -1,4 +1,4 @@
-/* 제품(web/frontend)과 같은 폰트·브랜드 색. 값의 출처는 web/frontend/DESIGN.md §1. */
+/* 제품(web/frontend)과 같은 폰트·색. 값의 출처는 web/frontend/src/tokens.css(기본 라이트·다크 테마), 규칙은 DESIGN.md. */
 
 :root {
   /* 제품 --font-sans와 같은 스택. Pretendard(index.ts에서 동적 서브셋을 싣는다)가 한글·라틴·숫자를 모두 그린다. */
@@ -7,23 +7,27 @@
      빠지면 `<Web 주소>`·명령 주석의 한글이 Windows에서 굴림체로 그려졌다. */
   --vp-font-family-mono: 'JetBrains Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* 회색은 VitePress 기본(따뜻한 회색) 대신 제품의 slate 토큰. bg-alt = 사이드바, bg-soft = 카드·캐러셀 바탕 */
-  --vp-c-bg: #ffffff; /* bg-surface */
-  --vp-c-bg-alt: #f8fafc; /* ui-hover-soft */
-  --vp-c-bg-soft: #f1f5f9; /* ui-hover */
-  --vp-c-text-1: #0f172a; /* text-base */
-  --vp-c-text-2: #475569; /* text-muted */
-  --vp-c-text-3: #64748b; /* text-dim */
-  --vp-c-divider: #e2e8f0; /* ui-border */
-  --vp-c-gutter: #f1f5f9; /* ui-border-soft */
-  --vp-c-warning-1: #92400e; /* status-warn */
-  --vp-c-danger-1: #b91c1c; /* status-error */
+  /* 색은 제품 기본 라이트 테마(web/frontend/src/tokens.css [data-theme='light'])와 같다. 앱 테마를 바꾸면 함께 고친다.
+     bg-alt = 사이드바·카드, bg-soft = hover·캐러셀 바탕 */
+  --vp-c-bg: #ffffff; /* bg */
+  --vp-c-bg-alt: #f7f7f8; /* bg-subtle */
+  --vp-c-bg-soft: #f1f1f3; /* surface-hover */
+  --vp-c-text-1: #18181b; /* text */
+  --vp-c-text-2: #4f4f58; /* text-muted */
+  --vp-c-text-3: #6a6a74; /* text-faint, 흰 바탕 5.4:1 */
+  --vp-c-divider: #e4e4e7; /* border */
+  --vp-c-gutter: #f1f1f3; /* surface-hover */
+  --vp-c-warning-1: #8d6110; /* attn-text */
+  --vp-c-danger-1: #c13232; /* crit-text */
 
-  /* brand-1 = 텍스트·링크(action), brand-3 = 채움(primary), brand-2 = 채움 hover */
-  --vp-c-brand-1: #1e5fb3;
-  --vp-c-brand-2: #3268b3;
-  --vp-c-brand-3: #3b76c9;
-  --vp-c-brand-soft: rgba(59, 118, 201, 0.14);
+  /* 강조색 하나(accent). brand-1 = 링크 글자(흰 바탕 6.0:1), brand-3 = 주 버튼 채움(흰 글자 6.0:1),
+     brand-2 = 링크 hover(accent-active), 버튼 hover = accent-hover. hover 값은 index.css의 color-mix(accent 88%·78% + text)를 계산한 것 */
+  --vp-c-brand-1: #5b4fd1;
+  --vp-c-brand-2: #4c43a9;
+  --vp-c-brand-3: #5b4fd1;
+  --vp-c-brand-soft: rgba(91, 79, 209, 0.1); /* accent-bg */
+  --vp-button-brand-hover-bg: #5348bb;
+  --vp-button-brand-active-bg: #4c43a9;
 
   /* 인라인 코드가 링크와 같은 파랑이면 누를 수 있어 보인다. 링크 안의 코드만 파랑(--vp-code-link-color). */
   --vp-code-color: var(--vp-c-text-1);
@@ -54,24 +58,29 @@
 }
 
 .dark {
-  /* 제품 다크 토큰. 다크 스크린샷 바탕(#0d1117)과 페이지 바탕이 같아져 경계가 생기지 않는다 */
-  --vp-c-bg: #0d1117; /* bg-main-dark */
-  --vp-c-bg-alt: #161b22; /* bg-surface-dark */
-  --vp-c-bg-soft: #1f2937; /* ui-hover-dark */
-  --vp-c-bg-elv: #161b22; /* 메뉴·드롭다운 */
-  --vp-c-text-1: #ffffff; /* text-base-dark */
-  --vp-c-text-2: #94a3b8; /* text-muted-dark */
-  --vp-c-text-3: #8795a9; /* text-dim-dark */
-  --vp-c-divider: #30363d; /* ui-border-dark */
-  --vp-c-warning-1: #fbbf24; /* status-warn-dark */
-  --vp-c-danger-1: #f87171; /* status-error-dark */
+  /* 제품 기본 다크 테마(tokens.css [data-theme='dark']). 다크 스크린샷 바탕(#0a0a0b)과 페이지 바탕이 같아져 경계가 생기지 않는다 */
+  --vp-c-bg: #0a0a0b; /* bg */
+  --vp-c-bg-alt: #141416; /* surface */
+  --vp-c-bg-soft: #1c1c20; /* surface-hover */
+  --vp-c-bg-elv: #141416; /* 메뉴·드롭다운 */
+  --vp-c-text-1: #ededef; /* text */
+  --vp-c-text-2: #a3a3ab; /* text-muted */
+  --vp-c-text-3: #8a8a93; /* text-faint */
+  --vp-c-divider: #27272a; /* border */
+  --vp-c-gutter: #1c1c20;
+  --vp-c-warning-1: #d6a243; /* attn-text */
+  --vp-c-danger-1: #ef6461; /* crit-text */
   --vp-code-block-bg: var(--vp-c-bg-alt);
-  --vp-c-brand-1: #7aa2f7;
-  /* 링크 hover. brand-1과 같으면 다크에서 hover가 티 나지 않는다 — 한 단계 밝게 */
-  --vp-c-brand-2: #a4c0fb;
-  --vp-c-brand-3: #3f6fdb;
-  --vp-c-brand-soft: rgba(63, 111, 219, 0.16);
-  --vp-button-brand-hover-bg: #355fc0;
+  /* 다크의 accent는 밝은 보라라 채움 위 글자가 검정(accent-text)이다. hover는 text 쪽으로 섞어 더 밝아진다 */
+  --vp-c-brand-1: #8f8ff5;
+  --vp-c-brand-2: #a4a4f4;
+  --vp-c-brand-3: #8f8ff5;
+  --vp-c-brand-soft: rgba(143, 143, 245, 0.12);
+  --vp-button-brand-text: #0a0a0b;
+  --vp-button-brand-hover-text: #0a0a0b;
+  --vp-button-brand-active-text: #0a0a0b;
+  --vp-button-brand-hover-bg: #9a9af4;
+  --vp-button-brand-active-bg: #a4a4f4;
 }
 
 /* 라이트 테마 스크린샷이 다크 배경에서 경계 없이 뜨지 않게 */
@@ -90,8 +99,8 @@ html:not(.dark) .only-dark {
   display: none !important;
 }
 
-/* 기능 카드 표면은 구성도 노드와 같은 bg-alt + 헤어라인. 기본 bg-soft의 다크값(#1f2937)은 제품에서 hover 채움이라
-   GitHub 다크 바탕(#0d1117·#161b22) 위에서 혼자 다른 계열로 떠 보였다. hover 때 brand 테두리는 기본 그대로 둔다. */
+/* 기능 카드 표면은 구성도 노드와 같은 bg-alt + 헤어라인. 기본 bg-soft의 다크값은 제품에서 hover 채움이라
+   다크 바탕(#0a0a0b·#141416) 위에서 혼자 다른 계열로 떠 보였다. hover 때 brand 테두리는 기본 그대로 둔다. */
 .VPHome .VPFeatures .VPFeature {
   border-color: var(--vp-c-divider);
   background-color: var(--vp-c-bg-alt);
@@ -204,6 +213,9 @@ html:not(.dark) .only-dark {
 .home-carousel-slide {
   flex: 0 0 100%;
   scroll-snap-align: start;
+}
+.home-carousel-slide picture {
+  display: block;
 }
 .home-carousel-slide img {
   display: block;
@@ -756,14 +768,14 @@ html:not(.dark) .only-dark {
 .VPHero .VPButton[href*='/demo/']::after {
   content: '';
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   background-color: currentColor;
   mask: var(--hero-icon) center / contain no-repeat;
   transition: transform 0.2s;
 }
 :is(.VPHero, .home-closing) .VPButton.brand::after {
-  --hero-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z'/%3E%3C/svg%3E");
+  --hero-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E");
 }
 :is(.VPHero, .home-closing) .VPButton.brand:hover::after {
   transform: translateX(3px);
@@ -772,7 +784,7 @@ html:not(.dark) .only-dark {
   background-color: var(--vp-c-brand-1);
 }
 .VPHero .VPButton[href*='/demo/']::after {
-  --hero-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6v2h8.59L5 17.59 6.41 19 16 9.41V18h2V6z'/%3E%3C/svg%3E");
+  --hero-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
 }
 .VPHero .VPButton[href*='/demo/']:hover::after {
   transform: translate(2px, -2px);

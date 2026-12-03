@@ -4,7 +4,7 @@ import { useData, withBase } from 'vitepress'
 
 // 홈 히어로 아래의 제품 화면 캐러셀. 슬라이드는 홈 frontmatter의 carousel 항목이고,
 // 이미지는 /images/home/slide-<image>-light.webp 와 -dark.webp 짝 (데모 빌드 1440x900 캡처)이고,
-// 좁은 화면용 -720.webp 사본이 함께 있다.
+// 좁은 화면용 -720.webp 사본과, 휴대폰(640px 미만)용 앱 휴대폰 화면 -m.webp(780×1040)가 함께 있다.
 // 자동 넘김은 넣지 않는다 (읽는 중에 화면이 바뀌면 안 된다).
 // 화면 이름 탭은 스크린샷 위에 둔다: 첫 화면에서 다른 화면이 있다는 것이 보이고, 이름 → 화면 순서로 읽힌다.
 // 키보드는 WAI-ARIA 탭 패턴(좌우·Home·End로 이동하며 바로 선택), 휴대폰은 스크린샷을 밀어서 넘긴다.
@@ -111,30 +111,34 @@ function onKey(e: KeyboardEvent) {
           <!-- 첫 장도 lazy로 둔다: eager면 display:none인 반대 테마 사본까지 받는다(테마는 SSR에서 알 수 없다).
                화면 안의 lazy 이미지는 레이아웃 직후 받고 fetchpriority가 순서를 앞당긴다. -->
           <template v-if="i <= loadedUpTo">
-            <img
-              class="only-light"
-              :src="shot(s.image, 'light')"
-              :srcset="shotSet(s.image, 'light')"
-              sizes="(max-width: 1152px) 100vw, 1152px"
-              width="1440"
-              height="900"
-              :alt="s.alt"
-              loading="lazy"
-              :fetchpriority="i === 0 ? 'high' : undefined"
-              decoding="async"
-            />
-            <img
-              class="only-dark"
-              :src="shot(s.image, 'dark')"
-              :srcset="shotSet(s.image, 'dark')"
-              sizes="(max-width: 1152px) 100vw, 1152px"
-              width="1440"
-              height="900"
-              :alt="s.alt"
-              loading="lazy"
-              :fetchpriority="i === 0 ? 'high' : undefined"
-              decoding="async"
-            />
+            <picture class="only-light">
+              <source media="(max-width: 639px)" :srcset="shot(s.image, 'light', '-m')" width="780" height="1040" />
+              <img
+                :src="shot(s.image, 'light')"
+                :srcset="shotSet(s.image, 'light')"
+                sizes="(max-width: 1152px) 100vw, 1152px"
+                width="1440"
+                height="900"
+                :alt="s.alt"
+                loading="lazy"
+                :fetchpriority="i === 0 ? 'high' : undefined"
+                decoding="async"
+              />
+            </picture>
+            <picture class="only-dark">
+              <source media="(max-width: 639px)" :srcset="shot(s.image, 'dark', '-m')" width="780" height="1040" />
+              <img
+                :src="shot(s.image, 'dark')"
+                :srcset="shotSet(s.image, 'dark')"
+                sizes="(max-width: 1152px) 100vw, 1152px"
+                width="1440"
+                height="900"
+                :alt="s.alt"
+                loading="lazy"
+                :fetchpriority="i === 0 ? 'high' : undefined"
+                decoding="async"
+              />
+            </picture>
           </template>
         </div>
       </div>
