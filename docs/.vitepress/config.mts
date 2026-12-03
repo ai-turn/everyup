@@ -6,18 +6,16 @@ const GH = 'https://github.com/ai-turn/everyup'
 // 메뉴·히어로 버튼은 VitePress가 외부 링크에 target="_blank"를 붙여 라우터를 건너뛴다. 직접 쓰는 <a>에도 target이 필요하다.
 const DEMO = 'https://ai-turn.github.io/everyup/demo/'
 const SITE = 'https://ai-turn.github.io/everyup/'
-// 상단 메뉴·푸터의 버전 = 빌드한 커밋에서 가장 가까운 태그. 배포 워크플로는 전체 이력(fetch-depth: 0)을 받는다.
-// 태그가 없는 얕은 checkout(CI의 docs 빌드)에서는 버전 없이 전체 변경 내역 링크만 둔다.
+// 상단 메뉴 끝의 버전 = 빌드한 커밋에서 가장 가까운 태그라 손으로 고칠 일이 없다. 배포 워크플로는 전체 이력(fetch-depth: 0)을 받는다.
+// 태그가 없는 얕은 checkout(CI의 docs 빌드)에서는 버전 없이 릴리스 목록 링크만 둔다. 작게 보이는 스타일은 custom.css.
 let VERSION = ''
 try {
   VERSION = execSync('git describe --tags --abbrev=0', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
 } catch {}
 const RELEASES = `${GH}/releases`
-const versionNav = (notes: string, all: string) =>
-  VERSION
-    ? { text: VERSION, items: [{ text: `${VERSION} ${notes}`, link: `${RELEASES}/tag/${VERSION}` }, { text: all, link: RELEASES }] }
-    : { text: all, link: RELEASES }
-const versionFooter = (label: string) => `<a href="${VERSION ? `${RELEASES}/tag/${VERSION}` : RELEASES}">${VERSION ? `${VERSION} ` : ''}${label}</a>`
+const versionNav = (all: string) =>
+  VERSION ? { text: VERSION, link: `${RELEASES}/tag/${VERSION}`, noIcon: true } : { text: all, link: RELEASES, noIcon: true }
+const LICENSE = `${GH}/blob/main/LICENSE`
 
 export default defineConfig({
   base: '/everyup/',
@@ -111,13 +109,13 @@ export default defineConfig({
     root: {
       label: '한국어',
       lang: 'ko',
-      description: '업타임·로그·API 응답 시간·서버 자원을 함께 확인하고, 설정한 규칙에 따라 알림을 받는 셀프호스팅 모니터링',
+      description: '업타임·로그·API 응답 시간·서버 자원을 한 화면에서 보고, 정해 둔 규칙대로 알림을 받는 팀용 셀프호스팅 모니터링입니다.',
       themeConfig: {
         nav: [
           { text: '가이드', link: '/guide/introduction' },
           { text: '레퍼런스', link: '/reference/web' },
           { text: '데모', link: DEMO },
-          versionNav('릴리스 노트', '전체 변경 내역'),
+          versionNav('릴리스'),
         ],
         sidebar: [
           {
@@ -176,7 +174,7 @@ export default defineConfig({
         langMenuLabel: '언어',
         notFound: { title: '페이지를 찾을 수 없습니다', quote: '', linkText: '홈으로' },
         // 사이드바가 없는 페이지(홈)에만 보인다
-        footer: { message: `<a href="${GH}/blob/main/LICENSE">MIT 라이선스</a>로 배포합니다. · ${versionFooter('변경 내역')}`, copyright: 'Copyright © 2026 ai-turn' },
+        footer: { message: `<a href="${LICENSE}">MIT 라이선스</a> · © 2026 ai-turn` },
       },
     },
     en: {
@@ -189,7 +187,7 @@ export default defineConfig({
           { text: 'Guide', link: '/en/guide/introduction' },
           { text: 'Reference', link: '/en/reference/web' },
           { text: 'Demo', link: DEMO },
-          versionNav('release notes', 'All releases'),
+          versionNav('Releases'),
         ],
         sidebar: [
           {
@@ -235,7 +233,7 @@ export default defineConfig({
         editLink: { pattern: `${GH}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
         lastUpdated: { formatOptions: { dateStyle: 'long' } },
         socialLinks: [{ icon: 'github', link: GH, ariaLabel: 'GitHub repository' }],
-        footer: { message: `Released under the <a href="${GH}/blob/main/LICENSE">MIT License</a>. · ${versionFooter('release notes')}`, copyright: 'Copyright © 2026 ai-turn' },
+        footer: { message: `<a href="${LICENSE}">MIT License</a> · © 2026 ai-turn` },
       },
     },
   },
