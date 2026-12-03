@@ -37,24 +37,34 @@ carousel:
     alt: 알림 화면의 알림 규칙 탭. 규칙 9개를 업타임·API 요청·로그·메트릭·인프라·시스템으로 거를 수 있고, 규칙마다 심각도·대상·발생 조건·채널·최근 발동을 보여 준다.
 
 features:
-  - icon: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M20 4H4c-1.1 0-2 .9-2 2v3h2V6h16v3h2V6c0-1.1-.9-2-2-2m0 14H4v-3H2v3c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-3h-2z"/><path d="M14.89 7.55c-.34-.68-1.45-.68-1.79 0L10 13.76l-1.11-2.21A.988.988 0 0 0 8 11H2v2h5.38l1.72 3.45c.18.34.52.55.9.55s.72-.21.89-.55L14 10.24l1.11 2.21c.17.34.51.55.89.55h6v-2h-5.38z"/></svg>'
-    title: 멈춘 서비스, 꽉 찬 디스크
-    details: Docker Collector가 컨테이너 상태·로그·호스트 자원을 수집합니다.
+  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'
+    title: 응답하지 않는 사이트
+    details: HTTP·TCP·Ping으로 검사하고, 정기 작업은 하트비트로 지켜봅니다. 응답 키워드와 인증서 만료일도 확인합니다.
+    link: /guide/uptime-monitors
+    linkText: 업타임 모니터 추가하기
+  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/></svg>'
+    title: 멈춘 컨테이너, 꽉 찬 디스크
+    details: Docker Collector가 컨테이너 상태와 호스트의 CPU·메모리·디스크를 수집합니다.
     link: /guide/introduction#docker-collector
     linkText: 수집 데이터 보기
-  - icon: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="m20.38 8.57-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44z"/><path d="M10.59 15.41a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83"/></svg>'
-    title: 느려진 API
-    details: eBPF Observer가 앱 수정 없이 API 응답 시간과 트레이스를 수집합니다.
+  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>'
+    title: 느려진 API, 실패한 요청
+    details: eBPF Observer가 앱 수정 없이 응답 시간과 트레이스를 수집합니다. OpenTelemetry를 연결하면 요청·응답의 헤더와 바디도 봅니다.
     link: /guide/ebpf-observer
     linkText: API 자동 수집 조건 보기
-  - icon: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M4 7v2c0 .55-.45 1-1 1H2v4h1c.55 0 1 .45 1 1v2c0 1.65 1.35 3 3 3h3v-2H7c-.55 0-1-.45-1-1v-2c0-1.3-.84-2.42-2-2.83v-.34C5.16 11.42 6 10.3 6 9V7c0-.55.45-1 1-1h3V4H7C5.35 4 4 5.35 4 7m17 3c-.55 0-1-.45-1-1V7c0-1.65-1.35-3-3-3h-3v2h3c.55 0 1 .45 1 1v2c0 1.3.84 2.42 2 2.83v.34c-1.16.41-2 1.52-2 2.83v2c0 .55-.45 1-1 1h-3v2h3c1.65 0 3-1.35 3-3v-2c0-.55.45-1 1-1h1v-4z"/></svg>'
-    title: 실패한 요청의 원인
-    details: OpenTelemetry로 요청·응답 헤더와 바디를 수집해 실패 원인을 찾습니다.
-    link: /guide/otel-instrumentation
-    linkText: 헤더·바디 수집 설정하기
-  - icon: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2m6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5z"/></svg>'
-    title: 장애 알림
-    details: 규칙의 조건을 만족하면 Telegram·Discord·Slack·이메일·ntfy·Webhook으로 알림을 보냅니다.
+  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>'
+    title: 반복되는 오류 로그
+    details: 컨테이너와 앱의 로그를 모아 오류·경고 추이를 보여 주고, 같은 메시지는 패턴으로 묶습니다.
+    link: /guide/introduction#핵심-기능
+    linkText: 로그 기능 보기
+  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>'
+    title: 장애 알림과 대응
+    details: Telegram·Discord·Slack·이메일·ntfy·Webhook으로 알립니다. 누군가 장애를 확인하면 반복 알림이 멈추고, 점검 시간에는 알림을 보내지 않습니다.
     link: /guide/notifications
     linkText: 알림 설정하기
+  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>'
+    title: 팀이 함께 쓰는 대시보드
+    details: 관리자와 읽기 전용 계정으로 권한을 나눕니다. 자동화에는 API 토큰을 쓰고, 누가 무엇을 바꿨는지는 감사 로그에 남습니다.
+    link: /guide/users-roles
+    linkText: 사용자와 역할 보기
 ---

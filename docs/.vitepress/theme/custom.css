@@ -105,14 +105,27 @@ html:not(.dark) .only-dark {
   margin-bottom: 14px;
   background-color: transparent;
   width: auto;
-  height: 28px;
+  height: 24px;
   color: var(--vp-c-brand-1);
 }
 
 /* 홈: 히어로 바로 아래 제품 화면 캐러셀 (HomeCarousel.vue).
    폭과 여백은 히어로(.VPHero)·기능 카드와 같은 1152px · 24/48/64px */
+/* 홈 섹션 사이 간격은 한 값: 휴대폰 64px, 넓은 화면 96px (캐러셀 → 기능 카드 → 구성도 → 마무리 → 푸터) */
+:root {
+  --home-gap: 64px;
+}
+@media (min-width: 960px) {
+  :root {
+    --home-gap: 96px;
+  }
+}
+/* VitePress 기본은 홈 아래에 96~128px 여백을 더해 마무리 섹션 아래가 비어 보였다 */
+.VPHome {
+  margin-bottom: 0 !important;
+}
 .home-carousel {
-  padding: 0 24px 48px;
+  padding: 0 24px var(--home-gap);
 }
 .home-carousel > * {
   margin-inline: auto;
@@ -199,19 +212,19 @@ html:not(.dark) .only-dark {
 }
 @media (min-width: 640px) {
   .home-carousel {
-    padding: 0 48px 64px;
+    padding: 0 48px var(--home-gap);
   }
 }
 @media (min-width: 960px) {
   .home-carousel {
-    padding: 0 64px 72px;
+    padding: 0 64px var(--home-gap);
   }
 }
 
 /* 구성도 (Topology.vue). 홈에서는 히어로와 캐러셀 사이, 소개 페이지에서는 구성 표 위.
    문서 본문(.vp-doc)의 목록·문단·링크 스타일을 덮어써야 해서 선택자를 .topology 아래로 둔다. */
 .home-topology {
-  padding: 40px 24px 0;
+  padding: var(--home-gap) 24px 0;
 }
 .home-topology > * {
   margin-inline: auto;
@@ -219,12 +232,12 @@ html:not(.dark) .only-dark {
 }
 @media (min-width: 640px) {
   .home-topology {
-    padding: 48px 48px 0;
+    padding: var(--home-gap) 48px 0;
   }
 }
 @media (min-width: 960px) {
   .home-topology {
-    padding: 56px 64px 0;
+    padding: var(--home-gap) 64px 0;
   }
 }
 .topology {
@@ -285,7 +298,7 @@ html:not(.dark) .only-dark {
   height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -322,7 +335,7 @@ html:not(.dark) .only-dark {
   height: 24px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -438,7 +451,7 @@ html:not(.dark) .only-dark {
   transform: rotate(90deg);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -460,8 +473,8 @@ html:not(.dark) .only-dark {
 }
 /* 알림 채널: 채널마다 한 줄. 한 칩에 이어 쓰면 좁은 영역에서 구분점이 줄 끝에 걸린다 */
 .topology .topology-channels {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -489,8 +502,40 @@ html:not(.dark) .only-dark {
   line-height: 22px;
   color: var(--vp-c-text-2);
 }
+/* 홈 구성도의 섹션 제목·설명 (Topology heading) */
+.topology .topology-heading {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+@media (min-width: 640px) {
+  .topology .topology-heading {
+    font-size: 28px;
+    line-height: 36px;
+  }
+}
+.topology .topology-intro {
+  margin: 8px 0 24px;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--vp-c-text-2);
+}
+/* 휴대폰 홈: 칩의 보조 설명을 숨겨 구성도 높이를 줄인다. 이름·링크·연결 방향은 남는다 */
+@media (max-width: 639px) {
+  .home-topology .topology-sub {
+    display: none;
+  }
+}
 /* 가로 배치는 홈처럼 넓을 때만. 문서 본문(약 690px)에서는 세로로 쌓아 칩 글이 덜 꺾이게 한다 */
 @container (min-width: 860px) {
+  /* 가로 배치에서는 채널 영역이 좁아 한 줄에 하나 */
+  .topology .topology-channels {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .topology-flow {
     flex-direction: row;
     align-items: center;

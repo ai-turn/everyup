@@ -21,11 +21,11 @@ export default {
       // 메뉴를 검색 앞에 다시 그리고 원래 메뉴는 custom.css에서 숨긴다.
       'nav-bar-content-before': () => h(VPNavBarMenu, { class: 'menu-lead' }),
       // 홈: 히어로 바로 아래에 제품 화면 캐러셀, 기능 카드 아래에 구성도와 마무리 섹션 (기본 레이아웃에는 이 자리가 없다)
-      // 홈 구성도는 설명문 없이 둔다: 핵심 사실(인바운드 포트 불필요)은 히어로 부제가 말한다
+      // 홈 구성도는 섹션 제목과 한 줄 설명만 두고, 아래 설명문(caption)은 뺀다: 핵심 사실(인바운드 포트 불필요)은 히어로 부제가 말한다
       // 히어로 버튼 바로 아래에 설치 명령 한 줄
       'home-hero-actions-after': () => h(HomeInstall),
       'home-hero-after': () => h(HomeCarousel),
-      'home-features-after': () => [h('div', { class: 'home-topology' }, [h(Topology, { noCaption: true })]), h(HomeClosing)],
+      'home-features-after': () => [h('div', { class: 'home-topology' }, [h(Topology, { noCaption: true, heading: true })]), h(HomeClosing)],
     }),
   // 소개 페이지 마크다운에서 <Topology />로 쓴다
   enhanceApp({ app }) {

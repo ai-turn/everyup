@@ -6,17 +6,18 @@ import { useData, withBase } from 'vitepress'
 // 이미지가 아니라 텍스트라서 스크린 리더가 그대로 읽고, 폭이 좁으면(컨테이너 860px 미만, 문서 본문 포함) 세로로 쌓인다.
 // 문법은 diagram-design skill의 deployment 유형을 따른다: 서버 = 점선 영역, 설치되는 것 = 칩, 연결 = 프로토콜·포트.
 // 근거: 설치기 Compose(agent_installer.go)는 호스트 포트를 열지 않는다. eBPF Observer는 API 요청 수집을 고를 때만 설치된다.
-// 아이콘: Tabler Icons(MIT) 24px · 1.5 stroke. bell을 뺀 나머지는 diagram-design의 primitive-icons.md에서 가져왔다.
+// 아이콘: 앱과 같은 Lucide(ISC, lucide-static 1.71.0) 24px · 선 1.75(custom.css .topology-icon). rect·circle은 path로 옮겼다.
 const icons = {
-  server: ['M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3', 'M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -2', 'M7 8l0 .01', 'M7 16l0 .01'],
-  container: ['M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5', 'M12 12l8 -4.5', 'M12 12l0 9', 'M12 12l-8 -4.5', 'M16 5.25l-8 4.5'],
-  docker: ['M22 12.54c-1.804 -.345 -2.701 -1.08 -3.523 -2.94c-.487 .696 -1.102 1.568 -.92 2.4c.028 .238 -.32 1 -.557 1h-14c0 5.208 3.164 7 6.196 7c4.124 .022 7.828 -1.376 9.854 -5c1.146 -.101 2.296 -1.505 2.95 -2.46', 'M5 10h3v3h-3l0 -3', 'M8 10h3v3h-3l0 -3', 'M11 10h3v3h-3l0 -3', 'M8 7h3v3h-3l0 -3', 'M11 7h3v3h-3l0 -3', 'M11 4h3v3h-3l0 -3', 'M4.571 18c1.5 0 2.047 -.074 2.958 -.78', 'M10 16l0 .01'],
-  search: ['M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M21 21l-6 -6'],
-  monitoring: ['M4 19l16 0', 'M4 15l4 -6l4 2l4 -5l4 4'],
-  bell: ['M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6', 'M9 17v1a3 3 0 0 0 6 0v-1'],
+  server: ['M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z', 'M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z', 'M6 6h.01', 'M6 18h.01'],
+  box: ['M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z', 'm3.3 7 8.7 5 8.7-5', 'M12 22V12'],
+  container: ['M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z', 'M10 21.9V14L2.1 9.1', 'm10 14 11.9-6.9', 'M14 19.8v-8.1', 'M18 17.5V9.4'],
+  scan: ['M3 7V5a2 2 0 0 1 2-2h2', 'M17 3h2a2 2 0 0 1 2 2v2', 'M21 17v2a2 2 0 0 1-2 2h-2', 'M7 21H5a2 2 0 0 1-2-2v-2', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'm16 16-1.9-1.9'],
+  chart: ['M3 3v16a2 2 0 0 0 2 2h16', 'm19 9-5 5-4-4-3 3'],
+  bell: ['M10.268 21a2 2 0 0 0 3.464 0', 'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'],
 }
 
-defineProps<{ noCaption?: boolean }>()
+// heading: 홈에서는 구성도 위에 섹션 제목과 한 줄 설명을 둔다 (소개 페이지는 문서 제목 아래라 두지 않는다)
+defineProps<{ noCaption?: boolean; heading?: boolean }>()
 
 const { lang } = useData()
 const ko = computed(() => lang.value === 'ko')
@@ -40,11 +41,14 @@ const t = computed(() =>
         dash: '대시보드 서버',
         webDesc: 'UI · REST API · SQLite · 알림 규칙 평가',
         uptime: '업타임 모니터',
-        uptimeDesc: '공개 HTTP·TCP 엔드포인트 응답 검사',
+        uptimeDesc: 'HTTP·TCP·Ping 응답 검사, 정기 작업 하트비트',
         otel: 'OTLP 엔드포인트',
         otelDesc: 'Docker 밖 서비스용',
         alert: '알림 발송',
         channels: '알림 채널',
+        email: '이메일',
+        heading: '어떻게 연결되나요',
+        intro: '모니터링할 서버에서는 대시보드 서버로 나가는 연결만 생깁니다.',
         caption:
           '모니터링할 서버마다 설치한 Collector가 선택한 데이터를 Web으로 전송합니다. Web은 활성 규칙의 조건을 만족하면 연결한 채널로 알림을 보냅니다. 모니터링할 서버에는 인바운드 포트를 열 필요가 없습니다.',
       }
@@ -64,11 +68,14 @@ const t = computed(() =>
         dash: 'Dashboard server',
         webDesc: 'UI · REST API · SQLite · alert rule evaluation',
         uptime: 'Uptime monitors',
-        uptimeDesc: 'Response checks on public HTTP/TCP endpoints',
+        uptimeDesc: 'HTTP/TCP/Ping checks, heartbeats for scheduled jobs',
         otel: 'OTLP endpoint',
         otelDesc: 'for services outside Docker',
         alert: 'notifications',
         channels: 'Alert channels',
+        email: 'Email',
+        heading: 'How it connects',
+        intro: 'Monitored servers only open outbound connections to the dashboard server.',
         caption:
           'The Collector on each monitored server sends the selected data to Web. Web notifies your connected channels when enabled rule conditions are met. Monitored servers need no inbound ports.',
       },
@@ -77,11 +84,15 @@ const t = computed(() =>
 
 <template>
   <figure class="topology">
+    <template v-if="heading">
+      <h2 class="topology-heading">{{ t.heading }}</h2>
+      <p class="topology-intro">{{ t.intro }}</p>
+    </template>
     <div class="topology-flow">
       <div class="topology-zone">
         <p class="topology-place"><svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.server" :key="d" :d="d" /></svg>{{ t.host }}</p>
         <div class="topology-chip is-existing">
-          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.container" :key="d" :d="d" /></svg>
+          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.box" :key="d" :d="d" /></svg>
           <span class="topology-tag">{{ t.existing }}</span>
           <strong>{{ t.app }}</strong>
           <span class="topology-sub">{{ t.appDesc }}</span>
@@ -91,7 +102,7 @@ const t = computed(() =>
           <code>docker.sock:ro</code><span>{{ t.sockDesc }}</span>
         </div>
         <div class="topology-chip">
-          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.docker" :key="d" :d="d" /></svg>
+          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.container" :key="d" :d="d" /></svg>
           <span class="topology-tag">{{ t.install }}</span>
           <a :href="link('/reference/collector')">Docker Collector</a>
           <span class="topology-sub">{{ t.collectorDesc }}</span>
@@ -101,7 +112,7 @@ const t = computed(() =>
           <code>OTLP/HTTP :4318</code><span>{{ t.otlpDesc }}</span>
         </div>
         <div class="topology-chip is-optional">
-          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.search" :key="d" :d="d" /></svg>
+          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.scan" :key="d" :d="d" /></svg>
           <span class="topology-tag">{{ t.optional }}</span>
           <a :href="link('/guide/ebpf-observer')">eBPF Observer</a>
           <span class="topology-sub">{{ t.ebpfDesc }}</span>
@@ -116,7 +127,7 @@ const t = computed(() =>
       <div class="topology-zone">
         <p class="topology-place"><svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.server" :key="d" :d="d" /></svg>{{ t.dash }}</p>
         <div class="topology-chip is-focal">
-          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.monitoring" :key="d" :d="d" /></svg>
+          <svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.chart" :key="d" :d="d" /></svg>
           <span class="topology-tag">{{ t.install }}</span>
           <strong>EveryUp Web</strong>
           <span class="topology-sub">{{ t.webDesc }}</span>
@@ -139,6 +150,9 @@ const t = computed(() =>
           <li>Telegram</li>
           <li>Discord</li>
           <li>Slack</li>
+          <li>{{ t.email }}</li>
+          <li>ntfy</li>
+          <li>Webhook</li>
         </ul>
       </div>
     </div>
