@@ -182,7 +182,7 @@ async function captureOgCards(browser) {
       .text { position: absolute; left: 64px; top: 72px; width: 520px; }
       .brand { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 700; }
       .brand img { width: 52px; height: 52px; }
-      .name { margin-top: 36px; font-size: 24px; font-weight: 600; color: #5b4fd1; }
+      .name { margin-top: 36px; font-size: 24px; font-weight: 600; color: #1f5ce4; }
       h1 { margin: 14px 0 0; font-size: 50px; line-height: 1.2; letter-spacing: -1px; font-weight: 700; }
       .shot { position: absolute; left: 620px; top: 72px; width: 900px; border: 1px solid #e4e4e7; border-radius: 12px; box-shadow: 0 12px 40px rgba(24, 24, 27, 0.12); }
     </style><div class="text"><div class="brand"><img src="data:image/webp;base64,${logo}" alt="">EveryUp</div>
