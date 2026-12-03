@@ -36,7 +36,7 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
   flex-direction: column;
   align-items: center;
   margin: 0 auto;
-  padding: 96px 24px 64px;
+  padding: var(--home-gap) 24px; /* custom.css의 홈 섹션 간격 */
   max-width: 1152px;
   text-align: center;
 }
