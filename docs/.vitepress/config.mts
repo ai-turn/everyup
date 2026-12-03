@@ -176,7 +176,7 @@ export default defineConfig({
         langMenuLabel: '언어',
         notFound: { title: '페이지를 찾을 수 없습니다', quote: '', linkText: '홈으로' },
         // 사이드바가 없는 페이지(홈)에만 보인다
-        footer: { message: `<a href="${GH}/blob/main/LICENSE">MIT 라이선스</a>로 배포합니다. · ${versionFooter('변경 내역')}`, copyright: 'Copyright © 2026 catcode' },
+        footer: { message: `<a href="${GH}/blob/main/LICENSE">MIT 라이선스</a>로 배포합니다. · ${versionFooter('변경 내역')}`, copyright: 'Copyright © 2026 ai-turn' },
       },
     },
     en: {
@@ -235,7 +235,7 @@ export default defineConfig({
         editLink: { pattern: `${GH}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
         lastUpdated: { formatOptions: { dateStyle: 'long' } },
         socialLinks: [{ icon: 'github', link: GH, ariaLabel: 'GitHub repository' }],
-        footer: { message: `Released under the <a href="${GH}/blob/main/LICENSE">MIT License</a>. · ${versionFooter('release notes')}`, copyright: 'Copyright © 2026 catcode' },
+        footer: { message: `Released under the <a href="${GH}/blob/main/LICENSE">MIT License</a>. · ${versionFooter('release notes')}`, copyright: 'Copyright © 2026 ai-turn' },
       },
     },
   },
