@@ -9,7 +9,8 @@
    대비 규칙은 scripts/check-theme-contrast.mjs가 pnpm lint에서 검사한다(DESIGN.md §1.3). */
 
 /* 테마 이름이 붙기 전(theme-init.js가 돌기 전)에도 무언가는 그려야 하므로 :root가 라이트를 겸한다.
-   보정: 시안의 attn-text(#a06e14 4.4:1)·ok-text(#1f8f5a 4.1:1)·crit-text가 사이드바 배지·hover 바탕에서 4.5:1이 안 돼 어둡게 했다. 채움은 시안 그대로다. */
+   보정: 시안의 attn-text(#a06e14 4.4:1)·ok-text(#1f8f5a 4.1:1)·crit-text가 사이드바 배지·hover 바탕에서 4.5:1이 안 돼 어둡게 했다. 채움은 시안 그대로다.
+   accent는 승인된 파랑 #2563eb가 사이드바 현재 위치(accent-bg/bg-subtle)에서 4.21:1이라 OKLCH 명도만 0.02 낮췄다(4.60:1). */
 :root,
 [data-theme='light'] {
   --bg: #ffffff;
@@ -21,11 +22,11 @@
   --text: #18181b;
   --text-muted: #4f4f58;
   --text-faint: #6a6a74;
-  --accent: #5b4fd1;
-  --accent-bg: rgba(91, 79, 209, 0.1);
+  --accent: #1f5ce4;
+  --accent-bg: rgba(31, 92, 228, 0.1);
   --accent-text: #ffffff;
-  --focus: #5b4fd1;
-  --ring: rgba(91, 79, 209, 0.2);
+  --focus: #1f5ce4;
+  --ring: rgba(31, 92, 228, 0.2);
   --crit: #cf3a3a;
   --crit-text: #c13232;
   --crit-bg: rgba(207, 58, 58, 0.1);
@@ -37,12 +38,12 @@
   --ok-text: #19794b;
   --ok-bg: rgba(31, 143, 90, 0.1);
   --wait: #70707a;
-  --chart-1: #5b4fd1;
+  --chart-1: #1f5ce4;
   --chart-2: #1f8f5a;
   --chart-3: #a06e14;
   --chart-4: #6a6a74;
   --chart-5: #1d7fa3;
-  --deploy-marker: #5b4fd1;
+  --deploy-marker: #1f5ce4;
   --incident-band: rgba(207, 58, 58, 0.08);
   --uptime-ok: #1f8f5a;
   --uptime-fail: #cf3a3a;
@@ -55,6 +56,7 @@
   color-scheme: light;
 }
 
+/* chart-5는 시안의 #4fb3d9가 파랑 accent(chart-1)와 OKLab 거리 0.090이라 청록 쪽으로 돌렸다(chart-1·chart-2와 각각 0.117·0.118). */
 [data-theme='dark'] {
   --bg: #0a0a0b;
   --bg-subtle: #0f0f11;
@@ -65,11 +67,11 @@
   --text: #ededef;
   --text-muted: #a3a3ab;
   --text-faint: #8a8a93;
-  --accent: #8f8ff5;
-  --accent-bg: rgba(143, 143, 245, 0.12);
+  --accent: #6b9dfb;
+  --accent-bg: rgba(107, 157, 251, 0.12);
   --accent-text: #0a0a0b;
-  --focus: #8f8ff5;
-  --ring: rgba(143, 143, 245, 0.24);
+  --focus: #6b9dfb;
+  --ring: rgba(107, 157, 251, 0.24);
   --crit: #ef6461;
   --crit-text: #ef6461;
   --crit-bg: rgba(239, 100, 97, 0.12);
@@ -81,12 +83,12 @@
   --ok-text: #3fb57a;
   --ok-bg: rgba(63, 181, 122, 0.12);
   --wait: #80808a;
-  --chart-1: #8f8ff5;
+  --chart-1: #6b9dfb;
   --chart-2: #3fb57a;
   --chart-3: #d6a243;
   --chart-4: #8a8a93;
-  --chart-5: #4fb3d9;
-  --deploy-marker: #8f8ff5;
+  --chart-5: #40b7cc;
+  --deploy-marker: #6b9dfb;
   --incident-band: rgba(239, 100, 97, 0.1);
   --uptime-ok: #3fb57a;
   --uptime-fail: #ef6461;

@@ -20,14 +20,14 @@
   --vp-c-warning-1: #8d6110; /* attn-text */
   --vp-c-danger-1: #c13232; /* crit-text */
 
-  /* 강조색 하나(accent). brand-1 = 링크 글자(흰 바탕 6.0:1), brand-3 = 주 버튼 채움(흰 글자 6.0:1),
+  /* 강조색 하나(accent). brand-1 = 링크 글자(흰 바탕 5.7:1), brand-3 = 주 버튼 채움(흰 글자 5.7:1),
      brand-2 = 링크 hover(accent-active), 버튼 hover = accent-hover. hover 값은 index.css의 color-mix(accent 88%·78% + text)를 계산한 것 */
-  --vp-c-brand-1: #5b4fd1;
-  --vp-c-brand-2: #4c43a9;
-  --vp-c-brand-3: #5b4fd1;
-  --vp-c-brand-soft: rgba(91, 79, 209, 0.1); /* accent-bg */
-  --vp-button-brand-hover-bg: #5348bb;
-  --vp-button-brand-active-bg: #4c43a9;
+  --vp-c-brand-1: #1f5ce4;
+  --vp-c-brand-2: #1d4db8;
+  --vp-c-brand-3: #1f5ce4;
+  --vp-c-brand-soft: rgba(31, 92, 228, 0.1); /* accent-bg */
+  --vp-button-brand-hover-bg: #1e54cc;
+  --vp-button-brand-active-bg: #1d4db8;
 
   /* 인라인 코드가 링크와 같은 파랑이면 누를 수 있어 보인다. 링크 안의 코드만 파랑(--vp-code-link-color). */
   --vp-code-color: var(--vp-c-text-1);
@@ -71,16 +71,16 @@
   --vp-c-warning-1: #d6a243; /* attn-text */
   --vp-c-danger-1: #ef6461; /* crit-text */
   --vp-code-block-bg: var(--vp-c-bg-alt);
-  /* 다크의 accent는 밝은 보라라 채움 위 글자가 검정(accent-text)이다. hover는 text 쪽으로 섞어 더 밝아진다 */
-  --vp-c-brand-1: #8f8ff5;
-  --vp-c-brand-2: #a4a4f4;
-  --vp-c-brand-3: #8f8ff5;
-  --vp-c-brand-soft: rgba(143, 143, 245, 0.12);
+  /* 다크의 accent는 밝은 파랑이라 채움 위 글자가 검정(accent-text)이다. hover는 text 쪽으로 섞어 더 밝아진다 */
+  --vp-c-brand-1: #6b9dfb;
+  --vp-c-brand-2: #88aff8;
+  --vp-c-brand-3: #6b9dfb;
+  --vp-c-brand-soft: rgba(107, 157, 251, 0.12);
   --vp-button-brand-text: #0a0a0b;
   --vp-button-brand-hover-text: #0a0a0b;
   --vp-button-brand-active-text: #0a0a0b;
-  --vp-button-brand-hover-bg: #9a9af4;
-  --vp-button-brand-active-bg: #a4a4f4;
+  --vp-button-brand-hover-bg: #7ba7fa;
+  --vp-button-brand-active-bg: #88aff8;
 }
 
 /* 라이트 테마 스크린샷이 다크 배경에서 경계 없이 뜨지 않게 */

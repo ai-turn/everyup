@@ -12,9 +12,9 @@ colors:
   text: "#18181b"
   text-muted: "#4f4f58"
   text-faint: "#6a6a74"
-  accent: "#5b4fd1"
+  accent: "#1f5ce4"
   accent-text: "#ffffff"
-  focus: "#5b4fd1"
+  focus: "#1f5ce4"
   crit: "#cf3a3a"
   crit-text: "#c13232"
   attn: "#a06e14"
@@ -22,12 +22,12 @@ colors:
   ok: "#1f8f5a"
   ok-text: "#19794b"
   wait: "#70707a"
-  chart-1: "#5b4fd1"
+  chart-1: "#1f5ce4"
   chart-2: "#1f8f5a"
   chart-3: "#a06e14"
   chart-4: "#6a6a74"
   chart-5: "#1d7fa3"
-  deploy-marker: "#5b4fd1"
+  deploy-marker: "#1f5ce4"
   uptime-ok: "#1f8f5a"
   uptime-fail: "#cf3a3a"
   uptime-no-data: "#d4d4d8"
@@ -169,10 +169,10 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | text | `text-text` | 제목·본문 | `#18181b` | `#ededef` |
 | text-muted | `text-text-muted` | 보조 글, 읽는 설명문 | `#4f4f58` | `#a3a3ab` |
 | text-faint | `text-text-faint` | 메타·축·placeholder | `#6a6a74` | `#8a8a93` |
-| accent | `bg-accent` · `text-accent` | 현재 위치, 선택된 탭 밑줄, info | `#5b4fd1` | `#8f8ff5` |
+| accent | `bg-accent` · `text-accent` | 현재 위치, 선택된 탭 밑줄, info | `#1f5ce4` | `#6b9dfb` |
 | accent-bg | `bg-accent-bg` | 현재 위치·선택의 옅은 바탕 | accent 10% | accent 12% |
 | accent-text | `text-accent-text` | accent 채움 위 글자 | `#ffffff` | `#0a0a0b` |
-| focus | `outline-focus` | 포커스 링 | `#5b4fd1` | `#8f8ff5` |
+| focus | `outline-focus` | 포커스 링 | `#1f5ce4` | `#6b9dfb` |
 | crit · crit-text · crit-bg · crit-border | | 장애: 채움·글자·옅은 바탕·경계 | `#cf3a3a` · 글자 `#c13232` | `#ef6461` |
 | attn · attn-text · attn-bg | | 확인 필요 | `#a06e14` · 글자 `#8d6110` | `#d6a243` |
 | ok · ok-text · ok-bg | | 정상 | `#1f8f5a` · 글자 `#19794b` | `#3fb57a` |
@@ -200,8 +200,8 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 | 테마 | 보정 |
 |---|---|
-| 라이트 | `attn-text` `#8d6110`(시안 `#a06e14` 4.4:1), `ok-text` `#19794b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c13232`(시안 `#cf3a3a`). 사이드바의 장애 수 배지(`crit-bg` 위)와 hover 바탕에서도 4.5:1이 되는 값이다 |
-| 다크 | `control-border` `#6a6a73`(`#66666f`는 hover 바탕 `surface-hover` `#1c1c20` 위 2.99:1) |
+| 라이트 | `attn-text` `#8d6110`(시안 `#a06e14` 4.4:1), `ok-text` `#19794b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c13232`(시안 `#cf3a3a`). 사이드바의 장애 수 배지(`crit-bg` 위)와 hover 바탕에서도 4.5:1이 되는 값이다. `accent` `#1f5ce4`(2026-12-03 보라에서 파랑으로 바꿀 때 승인 시안 `#2563eb`가 사이드바 현재 위치 `accent-bg`/`bg-subtle` 위 4.21:1이라 OKLCH 명도만 0.02 낮췄다. 4.60:1) |
+| 다크 | `control-border` `#6a6a73`(`#66666f`는 hover 바탕 `surface-hover` `#1c1c20` 위 2.99:1). `chart-5` `#40b7cc`(원래 `#4fb3d9`가 파랑 `chart-1` `#6b9dfb`와 OKLab 거리 0.090이라 청록 쪽으로 15° 돌렸다. chart-1과 0.117, chart-2와 0.118) |
 | Latte | `text-faint` `#606279`, `attn-text` `#8b580e`, `ok-text` `#2a711d`, `crit-text` `#c00e34`(red `#d20f39`), `accent` `#7b34d8`(mauve `#8839ef`가 사이드바 현재 위치에서 3.9:1). mantle(사이드바)·crust(hover) 위에서 잰 값이다. `chart-1`은 mauve 그대로다 |
 | Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#94a0c1`(Comment를 밝힘, hover 바탕 위 4.5:1), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 hover 바탕 위 2.5:1), `crit-text` `#ff7575`(Red `#ff5555`가 hover 바탕·배지 위 3.8:1, 채움은 Red) |
 | Tokyo Night | `text-faint` `#8e94b4`(hover 바탕 bg_highlight 위 4.5:1, dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
@@ -214,7 +214,7 @@ Dracula는 선명한 공식 색을 상태·차트에만 싣고, 표면은 공식
 
 **강조색은 하나(accent)다.** 사이드바 현재 위치(`bg-accent-bg text-accent`), 선택된 탭 밑줄, 체크박스·라디오(`accent-accent`), 포커스, info 표시, 그리고 **주 버튼의 채움**(`bg-accent text-accent-text`, hover `accent-hover`·누름 `accent-active`)에 쓴다. 텍스트 링크는 색이 아니라 밑줄(`link-underline`)로 드러낸다.
 
-주 버튼은 2026-11-29 G안에서 무채색(`bg-text text-bg`)이었다가 2026-11-30에 강조색으로 바꿨다(소유자 선택, 입력·버튼 시안 B). 보라 탭 밑줄·포커스 옆에 검은(다크에서는 흰) 덩어리 버튼이 있으면 강조가 두 갈래로 갈렸고, 다크 테마에서는 흰 버튼이 화면에서 가장 밝은 면이 되었다. 강조색은 테마마다 바뀐다(Tokyo Night는 파랑, Gruvbox는 청록). 무채색 채움 버튼을 손으로 만들면 `pnpm lint`가 잡는다.
+주 버튼은 2026-11-29 G안에서 무채색(`bg-text text-bg`)이었다가 2026-11-30에 강조색으로 바꿨다(소유자 선택, 입력·버튼 시안 B). 강조색 탭 밑줄·포커스 옆에 검은(다크에서는 흰) 덩어리 버튼이 있으면 강조가 두 갈래로 갈렸고, 다크 테마에서는 흰 버튼이 화면에서 가장 밝은 면이 되었다. 강조색은 테마마다 바뀐다(Tokyo Night는 파랑, Gruvbox는 청록). 무채색 채움 버튼을 손으로 만들면 `pnpm lint`가 잡는다.
 
 **상태색은 글자와 채움이 다른 토큰이다**([ADR 0010](../../docs/adr/0010-status-color-roles-and-floating-surfaces.md)).
 
