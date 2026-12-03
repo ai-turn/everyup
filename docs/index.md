@@ -2,9 +2,9 @@
 layout: home
 
 hero:
-  name: EveryUp · 셀프호스팅 모니터링
-  text: 서비스 상태와 오류를 한곳에서
-  tagline: '업타임·로그·API 응답 시간·서버 자원을 확인하고 알림을 받으세요.<br>모니터링할 서버에는 인바운드 포트를 열지 않아도 됩니다.'
+  name: EveryUp · 팀을 위한 셀프호스팅 모니터링
+  text: 장애를 먼저 알아차리고, 원인까지 한 화면에서
+  tagline: 컨테이너 하나로 설치하고, 모니터링할 서버에는 포트를 열지 않습니다.
   actions:
     - theme: brand
       text: 시작하기

@@ -2,15 +2,15 @@
 layout: home
 
 hero:
-  name: EveryUp · Self-hosted monitoring
-  text: Service health and errors in one place
-  tagline: 'Monitor uptime, logs, API response times, and server resources.<br>Alerts follow your rules. Monitored servers need no inbound ports.<br>The dashboard UI is in Korean.'
+  name: EveryUp · Self-hosted monitoring for your team
+  text: Catch outages first, and see why
+  tagline: One container to install. No inbound ports on monitored servers.
   actions:
     - theme: brand
       text: Get started
       link: /en/guide/quickstart
     - theme: alt
-      text: Live Demo
+      text: Live demo
       link: https://ai-turn.github.io/everyup/demo/
 
 carousel:

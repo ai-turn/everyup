@@ -118,7 +118,61 @@ html:not(.dark) .only-dark {
   margin-inline: auto;
   max-width: 1152px;
 }
-/* 무대: 스크린샷만 담는다. 조작부(.home-carousel-nav)는 그 아래 줄이다 */
+/* 화면 이름 탭: 스크린샷 바로 위, 왼쪽 끝을 스크린샷과 맞춘다. 선택 탭은 앱 탭처럼 강조색 밑줄.
+   한 줄로 두고 넘치면 가로로 민다(휴대폰). 누르는 영역은 44px (WCAG 2.5.8) */
+.home-carousel-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+}
+.home-carousel-tabs::-webkit-scrollbar {
+  display: none;
+}
+.home-carousel-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--vp-c-text-2);
+  transition: color 0.2s;
+}
+.home-carousel-tab:first-child {
+  padding-left: 0;
+}
+.home-carousel-tab:hover {
+  color: var(--vp-c-text-1);
+}
+.home-carousel-tab[aria-selected='true'] {
+  color: var(--vp-c-text-1);
+}
+/* 굵기는 바꾸지 않는다: 굵어지면 글자 폭이 늘어 옆 탭이 밀린다. 밑줄은 글자 폭만큼 (첫 탭은 왼쪽 여백이 없다) */
+.home-carousel-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 0;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--vp-c-brand-1);
+}
+.home-carousel-tab:first-child::after {
+  left: 0;
+}
+.home-carousel-tab:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-carousel-tab {
+    transition: none;
+  }
+}
+/* 무대: 스크린샷만 담는다 */
 .home-carousel-stage {
   overflow: hidden;
   border: 1px solid var(--vp-c-divider);
@@ -134,10 +188,6 @@ html:not(.dark) .only-dark {
 .home-carousel-track::-webkit-scrollbar {
   display: none;
 }
-.home-carousel-track:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
-}
 .home-carousel-slide {
   flex: 0 0 100%;
   scroll-snap-align: start;
@@ -146,59 +196,6 @@ html:not(.dark) .only-dark {
   display: block;
   width: 100%;
   height: auto;
-}
-.home-carousel-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-.home-carousel-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-/* 화면 이름 탭. 누르는 영역은 44px (WCAG 2.5.8, 휴대폰) */
-.home-carousel-tab,
-.home-carousel-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  border-radius: 8px;
-  color: var(--vp-c-text-2);
-  transition: color 0.2s, background-color 0.2s;
-}
-.home-carousel-tab {
-  padding: 0 12px;
-  font-size: 14px;
-  font-weight: 500;
-}
-.home-carousel-arrow {
-  flex: none;
-  width: 44px;
-}
-.home-carousel-tab:hover,
-.home-carousel-arrow:hover {
-  color: var(--vp-c-text-1);
-  background-color: var(--vp-c-bg-soft);
-}
-.home-carousel-tab[aria-current='true'] {
-  color: var(--vp-c-text-1);
-  font-weight: 700;
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-carousel-tab,
-  .home-carousel-arrow {
-    transition: none;
-  }
-}
-/* 휴대폰은 밀어서 넘기고, 탭이 두 줄로 접힌다. 화살표까지 두면 탭이 세 줄이 된다 */
-@media (max-width: 639px) {
-  .home-carousel-arrow {
-    display: none;
-  }
 }
 @media (min-width: 640px) {
   .home-carousel {
@@ -538,6 +535,7 @@ html:not(.dark) .only-dark {
 }
 .VPHero .name,
 .VPHero .text {
+  text-wrap: balance;
   max-width: none;
   margin-inline: auto;
 }
@@ -556,7 +554,7 @@ html:not(.dark) .only-dark {
 .VPHero .tagline {
   max-width: 600px;
   margin-inline: auto;
-  padding-top: 20px;
+  padding-top: 16px;
   font-size: 17px;
   line-height: 1.7;
   font-weight: 400;
@@ -597,6 +595,91 @@ html:not(.dark) .only-dark {
   .VPHero .actions .action:nth-child(3) {
     display: none;
   }
+}
+
+/* 히어로 높이: 기본(위 80px·아래 64px)이면 1280×800에서 스크린샷이 300px 남짓만 보이고 탭은 접힌 선 아래였다.
+   위아래 여백을 줄여 첫 화면에 화면 이름 탭과 스크린샷 윗부분이 들어오게 한다. */
+.VPHome .VPHero {
+  padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 24px);
+  padding-bottom: 24px;
+}
+@media (min-width: 640px) {
+  .VPHome .VPHero {
+    padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 32px);
+    padding-bottom: 28px;
+  }
+}
+
+/* 히어로 버튼 아래 설치 명령 한 줄 (HomeInstall.vue). 넘치면 명령만 가로로 민다(휴대폰) */
+/* 기본 버튼 줄 위 여백(32px)을 줄여 설치 줄까지 한 덩어리로 보이게 */
+.VPHome .VPHero .actions {
+  padding-top: 24px;
+}
+.home-install {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 16px;
+}
+.home-install-line {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background-color: var(--vp-c-bg-alt);
+}
+.home-install-line code {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 10px 4px 10px 14px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  font-variant-ligatures: none; /* -- 가 긴 줄표처럼 붙어 보이지 않게 */
+  color: var(--vp-c-text-1);
+}
+.home-install-line code::-webkit-scrollbar {
+  display: none;
+}
+.home-install-copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  color: var(--vp-c-text-2);
+}
+.home-install-copy:hover {
+  color: var(--vp-c-text-1);
+}
+.home-install-copy:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -4px;
+  border-radius: 6px;
+}
+.home-install-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.home-install-note {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vp-c-text-2);
+}
+.home-install-note a {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.home-install-note a:hover {
+  color: var(--vp-c-brand-2);
 }
 
 /* 히어로 버튼: 터치 대상 44px (기본 40px). 굵기는 제품 Button(font-medium)과 같은 500.
