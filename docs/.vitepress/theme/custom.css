@@ -819,6 +819,13 @@ html:not(.dark) .only-dark {
 .VPNav .VPNavBar .menu-lead {
   margin-left: 24px;
 }
+/* 메뉴 끝의 버전(config.mts versionNav)은 메뉴 항목이 아니라 작은 꼬리표로 보이게 한다 */
+.VPNav .VPNavBarMenuLink[href*="/releases"] {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--vp-c-text-2);
+  font-variant-numeric: tabular-nums;
+}
 
 /* 상단 바: 왼쪽 로고·메뉴, 오른쪽 도구. 문서 페이지도 홈과 같은 흰 바로 그린다.
    VitePress 기본은 검색이 로고 옆(홈)이나 본문 시작선(문서)에 붙어 페이지마다 위치가 달랐다.

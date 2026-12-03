@@ -13,20 +13,20 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
 
 <template>
   <section class="home-closing">
-    <h2>{{ ko ? '서버 한 대에서 시작합니다' : 'Start with one server' }}</h2>
+    <h2>{{ ko ? '서버 한 대로 시작해 보세요' : 'Start with one server' }}</h2>
     <p>
       {{
         ko
-          ? 'Web만 실행하면 업타임 모니터를 바로 추가할 수 있고, Docker 환경은 나중에 연결해도 됩니다.'
+          ? 'Web만 실행해도 업타임 모니터는 바로 추가할 수 있습니다. Docker 환경은 나중에 연결해도 됩니다.'
           : 'Run Web and add uptime monitors right away. Connect Docker environments later.'
       }}
     </p>
     <!-- VPButton은 href에 base를 직접 붙인다: withBase를 거친 link()를 넘기면 /everyup/everyup/이 된다 -->
     <VPButton tag="a" size="medium" theme="brand" :text="ko ? '시작하기' : 'Get started'" :href="(ko ? '' : '/en') + '/guide/quickstart'" />
-    <nav class="home-closing-links" :aria-label="ko ? '다른 대상 연결' : 'Connect other targets'">
-      <span>{{ ko ? '다른 대상 연결:' : 'Connect other targets:' }}</span>
-      <a :href="link('/guide/uptime-monitors')">{{ ko ? '공개 URL·TCP 포트' : 'Public URLs and TCP ports' }}</a>
-      <a :href="link('/guide/monitoring-setup') + '#direct-otel'">{{ ko ? 'Docker 밖의 앱' : 'Apps outside Docker' }}</a>
+    <nav class="home-closing-links" :aria-label="ko ? 'Docker 없이 시작하기' : 'Connect other targets'">
+      <span>{{ ko ? 'Docker가 없다면:' : 'Connect other targets:' }}</span>
+      <a :href="link('/guide/uptime-monitors')">{{ ko ? '공개 URL·TCP 포트 검사' : 'Public URLs and TCP ports' }}</a>
+      <a :href="link('/guide/monitoring-setup') + '#direct-otel'">{{ ko ? 'Docker 밖의 앱 연결' : 'Apps outside Docker' }}</a>
     </nav>
   </section>
 </template>
