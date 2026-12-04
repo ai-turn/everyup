@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useData, withBase } from 'vitepress'
+import { SHOW_SCREEN } from './HomeFeatures.vue'
 
 // 홈 히어로 아래의 제품 화면 캐러셀. 슬라이드는 홈 frontmatter의 carousel 항목이고,
 // 이미지는 /images/home/slide-<image>-light.webp 와 -dark.webp 짝 (데모 빌드 1440x900 캡처)이고,
@@ -69,6 +70,20 @@ function onScroll() {
   if (at !== index.value) select(at) // 터치로 밀어서 넘긴 경우
 }
 
+// 기능 카드의 "화면 보기"(HomeFeatures.vue)가 보내는 요청: 그 화면 탭을 고르고 캐러셀로 스크롤한 뒤 탭에 초점을 둔다.
+// 초점이 탭으로 오므로 스크린 리더는 고른 탭 이름을 읽고, 키보드 사용자는 바로 좌우 키로 다른 화면을 볼 수 있다.
+const section = ref<HTMLElement | null>(null)
+function onShowScreen(e: Event) {
+  const i = slides.value.findIndex((s) => s.image === (e as CustomEvent<string>).detail)
+  if (i < 0) return
+  go(i)
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  section.value?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  ;(tablist.value?.children[i] as HTMLElement | undefined)?.focus({ preventScroll: true })
+}
+onMounted(() => window.addEventListener(SHOW_SCREEN, onShowScreen))
+onBeforeUnmount(() => window.removeEventListener(SHOW_SCREEN, onShowScreen))
+
 function onKey(e: KeyboardEvent) {
   const to = { ArrowRight: index.value + 1, ArrowLeft: index.value - 1, Home: 0, End: slides.value.length - 1 }[e.key]
   if (to === undefined) return
@@ -80,6 +95,7 @@ function onKey(e: KeyboardEvent) {
 <template>
   <section
     v-if="slides.length"
+    ref="section"
     class="home-carousel"
     :aria-label="ko ? '제품 화면' : 'Product screens'"
   >

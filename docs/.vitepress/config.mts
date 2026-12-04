@@ -16,6 +16,10 @@ const RELEASES = `${GH}/releases`
 const versionNav = (all: string) =>
   VERSION ? { text: VERSION, link: `${RELEASES}/tag/${VERSION}`, noIcon: true } : { text: all, link: RELEASES, noIcon: true }
 const LICENSE = `${GH}/blob/main/LICENSE`
+// 홈 등 사이드바 없는 페이지의 푸터 한 줄. message는 HTML 그대로 들어가 base를 붙이지 않으므로 가이드 경로에 /everyup/을 직접 쓴다.
+// 변경 내역은 릴리스 목록이다(docs/CHANGELOG.md는 사이트에 올리지 않는다).
+const footer = (guide: string, guideText: string, changes: string, issues: string, license: string) =>
+  [`<a href="${guide}">${guideText}</a>`, `<a href="${RELEASES}">${changes}</a>`, `<a href="${GH}/issues">${issues}</a>`, `<a href="${LICENSE}">${license}</a>`, '© 2026 ai-turn'].join(' · ')
 
 export default defineConfig({
   base: '/everyup/',
@@ -174,7 +178,7 @@ export default defineConfig({
         langMenuLabel: '언어',
         notFound: { title: '페이지를 찾을 수 없습니다', quote: '', linkText: '홈으로' },
         // 사이드바가 없는 페이지(홈)에만 보인다
-        footer: { message: `<a href="${LICENSE}">MIT 라이선스</a> · © 2026 ai-turn` },
+        footer: { message: footer('/everyup/guide/introduction', '가이드', '변경 내역', 'GitHub 이슈', 'MIT 라이선스') },
       },
     },
     en: {
@@ -233,7 +237,7 @@ export default defineConfig({
         editLink: { pattern: `${GH}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
         lastUpdated: { formatOptions: { dateStyle: 'long' } },
         socialLinks: [{ icon: 'github', link: GH, ariaLabel: 'GitHub repository' }],
-        footer: { message: `<a href="${LICENSE}">MIT License</a> · © 2026 ai-turn` },
+        footer: { message: footer('/everyup/en/guide/introduction', 'Guide', 'Changelog', 'GitHub Issues', 'MIT License') },
       },
     },
   },

@@ -5,7 +5,10 @@ import DefaultTheme from 'vitepress/theme-without-fonts'
 import VPNavBarMenu from 'vitepress/dist/client/theme-default/components/VPNavBarMenu.vue'
 import HomeCarousel from './HomeCarousel.vue'
 import HomeClosing from './HomeClosing.vue'
+import HomeFaq from './HomeFaq.vue'
+import HomeFeatures from './HomeFeatures.vue'
 import HomeInstall from './HomeInstall.vue'
+import HomeNews from './HomeNews.vue'
 import Topology from './Topology.vue'
 // 코드 글꼴(custom.css의 --vp-font-family-mono). 제품과 같은 패키지이고, unicode-range라 화면에 있는 글자의 subset만 받는다.
 import '@fontsource-variable/jetbrains-mono'
@@ -23,9 +26,17 @@ export default {
       // 홈: 히어로 바로 아래에 제품 화면 캐러셀, 기능 카드 아래에 구성도와 마무리 섹션 (기본 레이아웃에는 이 자리가 없다)
       // 홈 구성도는 섹션 제목과 한 줄 설명만 두고, 아래 설명문(caption)은 뺀다: 핵심 사실(인바운드 포트 불필요)은 히어로 부제가 말한다
       // 히어로 버튼 바로 아래에 설치 명령 한 줄
+      // 히어로 제목 위의 릴리스 소식 한 줄 (frontmatter news)
+      'home-hero-info-before': () => h(HomeNews),
       'home-hero-actions-after': () => h(HomeInstall),
       'home-hero-after': () => h(HomeCarousel),
-      'home-features-after': () => [h('div', { class: 'home-topology' }, [h(Topology, { noCaption: true, heading: true })]), h(HomeClosing)],
+      // 기능 카드는 frontmatter cards를 HomeFeatures가 그린다: 기본 features 카드는 카드 전체가 링크라 "화면 보기" 버튼을 넣을 수 없다
+      'home-features-before': () => h(HomeFeatures),
+      'home-features-after': () => [
+        h('div', { class: 'home-topology' }, [h(Topology, { noCaption: true, heading: true })]),
+        h(HomeFaq),
+        h(HomeClosing),
+      ],
     }),
   // 소개 페이지 마크다운에서 <Topology />로 쓴다
   enhanceApp({ app }) {
