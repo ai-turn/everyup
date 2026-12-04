@@ -12,9 +12,9 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
 </script>
 
 <template>
-  <section class="home-closing">
-    <h2>{{ ko ? '서버 한 대로 시작해 보세요' : 'Start with one server' }}</h2>
-    <p>
+  <section class="home-section home-closing">
+    <h2 class="home-h2">{{ ko ? '서버 한 대로 시작해 보세요' : 'Start with one server' }}</h2>
+    <p class="home-lede">
       {{
         ko
           ? 'Web만 실행해도 업타임 모니터는 바로 추가할 수 있습니다. Docker 환경은 나중에 연결해도 됩니다.'
@@ -32,34 +32,18 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
 </template>
 
 <style scoped>
+/* 폭·좌우 여백·위 간격은 .home-section, 제목·설명은 .home-h2·.home-lede (custom.css).
+   마지막 섹션이라 푸터 앞에도 섹션 간격 하나를 둔다. 제목 → 설명 → 버튼 → 링크 간격은 xs → md → xs */
 .home-closing {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 0 auto;
-  padding: var(--home-gap) 24px; /* custom.css의 홈 섹션 간격 */
-  max-width: 1152px;
+  padding-bottom: var(--home-gap);
   text-align: center;
 }
-/* 휴대폰에서 히어로 h1이 28px이라 그보다 한 단계 작게 */
-.home-closing h2 {
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 700;
-  color: var(--vp-c-text-1);
-}
-@media (min-width: 640px) {
-  .home-closing h2 {
-    font-size: 28px;
-    line-height: 36px;
-  }
-}
-.home-closing p {
-  margin: 12px 0 28px;
+.home-closing .home-lede {
   max-width: 560px;
-  font-size: 16px;
-  line-height: 26px;
-  color: var(--vp-c-text-2);
+  margin-bottom: var(--home-gap-md);
 }
 .home-closing-links {
   display: flex;
@@ -67,10 +51,16 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
   align-items: center;
   justify-content: center;
   gap: 0 16px;
-  margin-top: 16px;
+  margin-top: var(--home-gap-xs);
   font-size: 14px;
   line-height: 22px;
   color: var(--vp-c-text-2);
+}
+/* 휴대폰에서는 "Docker가 없다면:"을 한 줄로 두고 링크 둘을 그 아래 한 줄에 둔다 (링크 하나만 홀로 다음 줄로 떨어졌다) */
+@media (max-width: 639px) {
+  .home-closing-links > span {
+    flex-basis: 100%;
+  }
 }
 .home-closing-links a {
   display: inline-flex;

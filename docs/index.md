@@ -16,7 +16,7 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.6.0 · 설정 하위 메뉴를 사이드바에 넣었습니다
+  text: v1.6.0 · 사이드바에서 사용자·API 토큰·감사 로그로 바로 갑니다
   link: https://github.com/ai-turn/everyup/releases/tag/v1.6.0
 
 carousel:

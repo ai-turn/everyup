@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
+import { glue } from './glue'
 
 // 무엇이 어느 서버에 설치되고 연결이 어느 방향으로 생기는지 보여 주는 배치 구성도. 홈(히어로 아래)과 소개 페이지에서 쓴다.
 // 이미지가 아니라 텍스트라서 스크린 리더가 그대로 읽고, 폭이 좁으면(컨테이너 860px 미만, 문서 본문 포함) 세로로 쌓인다.
@@ -23,8 +24,9 @@ const { lang } = useData()
 const ko = computed(() => lang.value === 'ko')
 const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
 
-const t = computed(() =>
-  ko.value
+// 문구의 가운뎃점이 줄 맨 앞에 오지 않게 glue를 건다 (glue.ts)
+const t = computed(() => {
+  const s = ko.value
     ? {
         host: '모니터링할 서버',
         existing: '운영 중',
@@ -78,16 +80,17 @@ const t = computed(() =>
         intro: 'Monitored servers only open outbound connections to the dashboard server.',
         caption:
           'The Collector on each monitored server sends the selected data to Web. Web notifies your connected channels when enabled rule conditions are met. Monitored servers need no inbound ports.',
-      },
-)
+      }
+  return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, glue(v)])) as typeof s
+})
 </script>
 
 <template>
   <figure class="topology">
-    <template v-if="heading">
-      <h2 class="topology-heading">{{ t.heading }}</h2>
-      <p class="topology-intro">{{ t.intro }}</p>
-    </template>
+    <div v-if="heading" class="home-head">
+      <h2 class="home-h2">{{ t.heading }}</h2>
+      <p class="home-lede">{{ t.intro }}</p>
+    </div>
     <div class="topology-flow">
       <div class="topology-zone">
         <p class="topology-place"><svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.server" :key="d" :d="d" /></svg>{{ t.host }}</p>
@@ -120,7 +123,7 @@ const t = computed(() =>
       </div>
 
       <div class="topology-edge is-primary">
-        <svg class="topology-arrow" viewBox="0 0 56 12" aria-hidden="true"><path d="M0 6h52M46 1l6 5-6 5" /></svg>
+        <svg class="topology-arrow" aria-hidden="true"><line x1="0" y1="6" x2="100%" y2="6" /><svg x="100%" overflow="visible"><path d="M-6 1l6 5-6 5" /></svg></svg>
         <p><code>HTTP(S) :3001</code><strong>{{ t.outbound }}</strong></p>
       </div>
 
@@ -140,7 +143,7 @@ const t = computed(() =>
       </div>
 
       <div class="topology-edge">
-        <svg class="topology-arrow" viewBox="0 0 56 12" aria-hidden="true"><path d="M0 6h52M46 1l6 5-6 5" /></svg>
+        <svg class="topology-arrow" aria-hidden="true"><line x1="0" y1="6" x2="100%" y2="6" /><svg x="100%" overflow="visible"><path d="M-6 1l6 5-6 5" /></svg></svg>
         <p><code>HTTPS</code>{{ t.alert }}</p>
       </div>
 

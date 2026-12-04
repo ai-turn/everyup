@@ -30,10 +30,11 @@ export default {
       'home-hero-info-before': () => h(HomeNews),
       'home-hero-actions-after': () => h(HomeInstall),
       'home-hero-after': () => h(HomeCarousel),
-      // 기능 카드는 frontmatter cards를 HomeFeatures가 그린다: 기본 features 카드는 카드 전체가 링크라 "화면 보기" 버튼을 넣을 수 없다
+      // 기능 카드는 frontmatter cards를 HomeFeatures가 그린다: 기본 features 카드는 카드 전체가 링크라 제목에 화면 전환 버튼을 넣을 수 없다
+      // 홈 섹션은 모두 .home-section(custom.css의 홈 레이아웃 체계)으로 폭·여백·간격을 맞춘다
       'home-features-before': () => h(HomeFeatures),
       'home-features-after': () => [
-        h('div', { class: 'home-topology' }, [h(Topology, { noCaption: true, heading: true })]),
+        h('div', { class: 'home-section home-topology' }, [h(Topology, { noCaption: true, heading: true })]),
         h(HomeFaq),
         h(HomeClosing),
       ],

@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
 import { defineConfig } from 'vitepress'
+import { glueDeep } from './theme/glue'
 
 const GH = 'https://github.com/ai-turn/everyup'
 // 데모는 같은 Pages 사이트의 /demo/에 따로 배포된다. 같은 origin이라 절대 URL이어도 문서 라우터가 가로챌 수 있다.
@@ -17,9 +18,9 @@ const versionNav = (all: string) =>
   VERSION ? { text: VERSION, link: `${RELEASES}/tag/${VERSION}`, noIcon: true } : { text: all, link: RELEASES, noIcon: true }
 const LICENSE = `${GH}/blob/main/LICENSE`
 // 홈 등 사이드바 없는 페이지의 푸터 한 줄. message는 HTML 그대로 들어가 base를 붙이지 않으므로 가이드 경로에 /everyup/을 직접 쓴다.
-// 변경 내역은 릴리스 목록이다(docs/CHANGELOG.md는 사이트에 올리지 않는다).
+// 변경 내역은 릴리스 목록이다(docs/CHANGELOG.md는 사이트에 올리지 않는다). 구분점 앞은 &nbsp;라 줄 맨 앞에 ·가 오지 않는다.
 const footer = (guide: string, guideText: string, changes: string, issues: string, license: string) =>
-  [`<a href="${guide}">${guideText}</a>`, `<a href="${RELEASES}">${changes}</a>`, `<a href="${GH}/issues">${issues}</a>`, `<a href="${LICENSE}">${license}</a>`, '© 2026 ai-turn'].join(' · ')
+  [`<a href="${guide}">${guideText}</a>`, `<a href="${RELEASES}">${changes}</a>`, `<a href="${GH}/issues">${issues}</a>`, `<a href="${LICENSE}">${license}</a>`, '©&nbsp;2026&nbsp;ai-turn'].join('&nbsp;· ')
 
 export default defineConfig({
   base: '/everyup/',
@@ -48,6 +49,12 @@ export default defineConfig({
     },
   },
   sitemap: { hostname: SITE },
+  // 홈 frontmatter의 문구에서 가운뎃점이 줄 맨 앞에 오지 않게 한다 (theme/glue.ts)
+  transformPageData(pageData) {
+    const fm = pageData.frontmatter
+    if (fm.layout !== 'home') return
+    for (const key of ['hero', 'news', 'cards'] as const) if (fm[key]) fm[key] = glueDeep(fm[key])
+  },
   // 링크 미리보기와 검색엔진용: 페이지별 og 태그, ko/en 짝 페이지(hreflang). 두 언어의 페이지 구성은 1:1이다.
   transformHead({ pageData, title, description }) {
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')

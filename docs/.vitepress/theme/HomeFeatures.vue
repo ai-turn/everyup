@@ -8,15 +8,17 @@ import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
 
 // 홈 기능 카드. 홈 frontmatter의 cards 항목이다.
-// VitePress 기본 기능 카드는 카드 전체가 링크라 그 안에 다른 버튼을 둘 수 없다. 그래서 가이드 링크와
-// "화면 보기" 버튼을 나란히 두는 카드를 직접 그린다. 격자와 크기는 기본 VPFeatures(1·2·3열)와 같다.
+// 카드마다 행동은 둘로 나눠 섞이지 않게 한다: 제목(모니터 아이콘)은 위쪽 캐러셀에서 그 화면을 열고,
+// 아래 파란 글자 링크 하나가 가이드로 간다. 예전에는 바닥에 링크와 "↑ 화면 보기"가 나란히 있어
+// 둘이 경쟁했고 위 화살표는 "맨 위로"처럼 읽혔다.
+// VitePress 기본 기능 카드는 카드 전체가 링크라 그 안에 버튼을 둘 수 없어 직접 그린다. 격자는 기본 VPFeatures(1·2·3열)와 같다.
 interface Card {
   icon: string
   title: string
   details: string
   link: string
   linkText: string
-  screen?: string // carousel 항목의 image. 있으면 그 화면을 여는 버튼을 둔다
+  screen?: string // carousel 항목의 image. 있으면 제목이 그 화면을 여는 버튼이 된다
 }
 
 const { frontmatter, lang } = useData()
@@ -25,52 +27,51 @@ const ko = computed(() => lang.value === 'ko')
 const screenTitle = (image: string) =>
   (frontmatter.value.carousel ?? []).find((s: { image: string }) => s.image === image)?.title ?? ''
 
+// 링크 글의 마지막 낱말과 화살표를 한 덩어리(nowrap)로 묶는다: 링크가 두 줄이 되면 화살표만 홀로 다음 줄로 떨어졌다
+const lastWord = (text: string) => {
+  const i = text.lastIndexOf(' ')
+  return i < 0 ? ['', text] : [text.slice(0, i + 1), text.slice(i + 1)]
+}
+
 const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN, { detail: image }))
 </script>
 
 <template>
-  <div v-if="cards.length" class="home-features">
+  <div v-if="cards.length" class="home-section home-features">
     <ul class="home-features-grid">
       <li v-for="c in cards" :key="c.title" class="home-feature">
         <div class="home-feature-icon" v-html="c.icon" />
-        <h2 class="home-feature-title">{{ c.title }}</h2>
-        <p class="home-feature-details">{{ c.details }}</p>
-        <div class="home-feature-actions">
-          <a :href="withBase(c.link)" class="home-feature-link">{{ c.linkText }}<span class="vpi-arrow-right" aria-hidden="true" /></a>
-          <!-- 보이는 글자는 "화면 보기"뿐이라, 스크린 리더가 버튼 목록에서 구분하도록 화면 이름을 붙인다 (보이는 글자를 포함: WCAG 2.5.3) -->
+        <h2 class="home-feature-title">
+          <!-- 보이는 글자(제목)로 시작하는 이름에 무엇을 하는지 덧붙인다 (WCAG 2.5.3) -->
           <button
             v-if="c.screen"
             type="button"
-            class="home-feature-screen"
-            :aria-label="ko ? `${screenTitle(c.screen)} 화면 보기` : `See the ${screenTitle(c.screen)} screen`"
+            class="home-feature-show"
+            :aria-label="ko ? `${c.title}, ${screenTitle(c.screen)} 화면 보기` : `${c.title}, see the ${screenTitle(c.screen)} screen`"
             @click="show(c.screen)"
           >
-            <!-- lucide arrow-up: 화면은 위쪽 캐러셀에 있다 -->
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
-            {{ ko ? '화면 보기' : 'See screen' }}
+            {{ c.title }}
+            <!-- lucide monitor: 화면 보기 -->
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" /></svg>
           </button>
-        </div>
+          <template v-else>{{ c.title }}</template>
+        </h2>
+        <p class="home-feature-details">{{ c.details }}</p>
+        <a :href="withBase(c.link)" class="home-feature-link">{{ lastWord(c.linkText)[0] }}<span class="home-feature-link-end">{{ lastWord(c.linkText)[1] }}<span class="vpi-arrow-right" aria-hidden="true" /></span></a>
       </li>
     </ul>
   </div>
 </template>
 
 <style scoped>
-.home-features {
-  padding: 0 24px;
-}
+/* 폭·좌우 여백·위 간격은 .home-section (custom.css) */
 .home-features-grid {
   display: grid;
   gap: 16px;
-  margin: 0 auto;
   padding: 0;
-  max-width: 1152px;
   list-style: none;
 }
 @media (min-width: 640px) {
-  .home-features {
-    padding: 0 48px;
-  }
   .home-features-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -80,15 +81,11 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (min-width: 960px) {
-  .home-features {
-    padding: 0 64px;
-  }
-}
-/* 표면은 구성도 노드와 같은 bg-alt + 헤어라인 */
+/* 표면은 구성도 노드와 같은 bg-alt + 헤어라인. 아래 여백 12px + 링크 높이 44px */
 .home-feature {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   padding: 24px 24px 12px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 12px;
@@ -106,6 +103,26 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
   font-weight: 600;
   color: var(--vp-c-text-1);
 }
+/* 제목 버튼: 글자는 제목 그대로, 모니터 아이콘이 "화면이 열린다"를 알린다. hover하면 강조색 */
+.home-feature-show {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.home-feature-show svg {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: -2px;
+  color: var(--vp-c-text-3);
+  transition: color 0.2s;
+}
+.home-feature-show:hover,
+.home-feature-show:hover svg {
+  color: var(--vp-c-brand-1);
+}
 .home-feature-details {
   flex-grow: 1;
   padding-top: 8px;
@@ -114,40 +131,37 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
   font-weight: 500;
   color: var(--vp-c-text-2);
 }
-.home-feature-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 16px;
-  margin-top: 4px;
-}
-.home-feature-link,
-.home-feature-screen {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 500;
-}
 .home-feature-link {
-  gap: 6px;
+  /* 글줄(inline-block)로 두어 링크가 두 줄로 꺾여도 화살표가 마지막 낱말 뒤에 붙는다.
+     inline-flex였을 때는 글이 꺾이면 화살표가 카드 오른쪽 끝으로 떨어졌다. 한 줄일 때 높이 44px (10 + 24 + 10) */
+  display: inline-block;
+  margin-top: 4px;
+  padding: 10px 0;
+  font-size: 14px;
+  line-height: 24px;
+  font-weight: 500;
   color: var(--vp-c-brand-1);
+}
+.home-feature-link-end {
+  white-space: nowrap;
+}
+.home-feature-link .vpi-arrow-right {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: -2px;
 }
 .home-feature-link:hover {
   color: var(--vp-c-brand-2);
 }
-.home-feature-screen {
-  gap: 4px;
-  color: var(--vp-c-text-2);
-}
-.home-feature-screen:hover {
-  color: var(--vp-c-text-1);
-}
 .home-feature-link:focus-visible,
-.home-feature-screen:focus-visible {
+.home-feature-show:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;
   border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-feature-show svg {
+    transition: none;
+  }
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
+import { glue } from './glue'
 
 // 홈 마무리 섹션 바로 앞의 자주 묻는 질문. 답은 저장소의 코드·가이드로 확인한 사실만 쓴다.
 // 근거: Web 이미지만 배포(릴리스에 바이너리 없음), agent_installer.go의 docker.sock:ro 마운트,
@@ -8,6 +9,8 @@ import { useData, withBase } from 'vitepress'
 // config.go의 보존 기본값, guide/backup-restore.md.
 // CPU·메모리 최소 사양은 정해 두거나 측정한 값이 없어서 넣지 않았다.
 // 답의 문자열은 v-html로 그린다(<code>만 쓴다). 링크는 base와 언어 경로를 붙이도록 따로 둔다.
+// 배치: 넓은 화면에서는 왼쪽 1/3에 제목, 오른쪽 2/3에 질문 목록. 위 섹션들과 같은 1152px 폭·왼쪽 정렬을 지키면서
+// 답의 한 줄 길이(약 750px)는 읽기 좋은 폭으로 둔다. 예전에는 768px 목록만 왼쪽에 붙어 오른쪽 1/3이 비었다.
 interface Item {
   q: string
   a: string[]
@@ -109,56 +112,41 @@ const items = computed<Item[]>(() =>
 </script>
 
 <template>
-  <section class="home-faq" aria-labelledby="home-faq-heading">
+  <section class="home-section home-faq" aria-labelledby="home-faq-heading">
     <div class="home-faq-inner">
-      <h2 id="home-faq-heading" class="home-faq-heading">{{ ko ? '자주 묻는 질문' : 'FAQ' }}</h2>
-      <details v-for="item in items" :key="item.q" class="home-faq-item">
-        <summary>{{ item.q }}</summary>
-        <div class="home-faq-answer">
-          <p v-for="(p, i) in item.a" :key="i" v-html="p" />
-          <p class="home-faq-links">
-            <a v-for="l in item.links" :key="l.href" :href="link(l.href)">{{ l.text }}</a>
-          </p>
-        </div>
-      </details>
+      <div class="home-head">
+        <h2 id="home-faq-heading" class="home-h2">{{ ko ? '자주 묻는 질문' : 'FAQ' }}</h2>
+        <p class="home-lede">{{ ko ? '설치하기 전에 많이 확인하는 내용을 모았습니다.' : 'What people usually check before installing.' }}</p>
+      </div>
+      <div>
+        <details v-for="item in items" :key="item.q" class="home-faq-item">
+          <summary>{{ item.q }}</summary>
+          <div class="home-faq-answer">
+            <p v-for="(p, i) in item.a" :key="i" v-html="glue(p)" />
+            <p class="home-faq-links">
+              <a v-for="l in item.links" :key="l.href" :href="link(l.href)">{{ l.text }}</a>
+            </p>
+          </div>
+        </details>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.home-faq {
-  padding: var(--home-gap) 24px 0; /* custom.css의 홈 섹션 간격·여백 */
-}
-.home-faq-inner {
-  margin: 0 auto;
-  max-width: 1152px;
-}
-@media (min-width: 640px) {
-  .home-faq {
-    padding: var(--home-gap) 48px 0;
-  }
-}
+/* 폭·좌우 여백·위 간격은 .home-section, 제목은 .home-h2·.home-lede (custom.css) */
 @media (min-width: 960px) {
-  .home-faq {
-    padding: var(--home-gap) 64px 0;
+  .home-faq-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-gap: var(--home-gap-md);
+    align-items: start;
   }
-}
-/* 구성도 섹션 제목(.topology-heading)과 같은 크기 */
-.home-faq-heading {
-  margin-bottom: 16px;
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 700;
-  color: var(--vp-c-text-1);
-}
-@media (min-width: 640px) {
-  .home-faq-heading {
-    font-size: 28px;
-    line-height: 36px;
+  .home-faq-inner > .home-head {
+    margin-bottom: 0;
   }
 }
 .home-faq-item {
-  max-width: 768px;
   border-bottom: 1px solid var(--vp-c-divider);
 }
 .home-faq-item:first-of-type {
