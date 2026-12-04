@@ -70,7 +70,7 @@ function onScroll() {
   if (at !== index.value) select(at) // 터치로 밀어서 넘긴 경우
 }
 
-// 기능 카드의 "화면 보기"(HomeFeatures.vue)가 보내는 요청: 그 화면 탭을 고르고 캐러셀로 스크롤한 뒤 탭에 초점을 둔다.
+// 기능 카드의 제목 버튼(HomeFeatures.vue)이 보내는 요청: 그 화면 탭을 고르고 캐러셀로 스크롤한 뒤 탭에 초점을 둔다.
 // 초점이 탭으로 오므로 스크린 리더는 고른 탭 이름을 읽고, 키보드 사용자는 바로 좌우 키로 다른 화면을 볼 수 있다.
 const section = ref<HTMLElement | null>(null)
 function onShowScreen(e: Event) {
@@ -96,7 +96,7 @@ function onKey(e: KeyboardEvent) {
   <section
     v-if="slides.length"
     ref="section"
-    class="home-carousel"
+    class="home-section home-carousel"
     :aria-label="ko ? '제품 화면' : 'Product screens'"
   >
     <div ref="tablist" class="home-carousel-tabs" role="tablist" :aria-label="ko ? '제품 화면' : 'Product screens'" @keydown="onKey">

@@ -17,12 +17,15 @@ const news = computed<{ label: string; text: string; link: string } | undefined>
 </template>
 
 <style scoped>
+/* 히어로 .main 안의 글줄(inline)로 두면 줄 높이만큼 아래 간격이 4px 늘었다. 블록으로 두고 가운데에 놓는다 */
 .home-news {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
   align-items: center;
   gap: 8px;
   max-width: 100%;
-  margin-bottom: 16px;
+  margin-bottom: var(--home-gap-sm); /* 홈 간격 체계 (custom.css) */
   padding: 4px 12px 4px 4px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 16px;
