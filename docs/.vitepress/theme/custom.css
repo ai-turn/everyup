@@ -99,25 +99,6 @@ html:not(.dark) .only-dark {
   display: none !important;
 }
 
-/* 기능 카드 표면은 구성도 노드와 같은 bg-alt + 헤어라인. 기본 bg-soft의 다크값은 제품에서 hover 채움이라
-   다크 바탕(#0a0a0b·#141416) 위에서 혼자 다른 계열로 떠 보였다. hover 때 brand 테두리는 기본 그대로 둔다. */
-.VPHome .VPFeatures .VPFeature {
-  border-color: var(--vp-c-divider);
-  background-color: var(--vp-c-bg-alt);
-}
-.VPHome .VPFeatures .VPFeature.link:hover {
-  border-color: var(--vp-c-brand-1);
-}
-/* 기능 카드: 아이콘 뒤 회색 타일을 걷어 카드가 캐러셀보다 앞서지 않게 한다 */
-.VPFeature .icon {
-  justify-content: flex-start;
-  margin-bottom: 14px;
-  background-color: transparent;
-  width: auto;
-  height: 24px;
-  color: var(--vp-c-brand-1);
-}
-
 /* 홈: 히어로 바로 아래 제품 화면 캐러셀 (HomeCarousel.vue).
    폭과 여백은 히어로(.VPHero)·기능 카드와 같은 1152px · 24/48/64px */
 /* 홈 섹션 사이 간격은 한 값: 휴대폰 64px, 넓은 화면 96px (캐러셀 → 기능 카드 → 구성도 → 마무리 → 푸터) */
@@ -135,6 +116,7 @@ html:not(.dark) .only-dark {
 }
 .home-carousel {
   padding: 0 24px var(--home-gap);
+  scroll-margin-top: calc(var(--vp-nav-height) + 16px); /* 기능 카드의 "화면 보기"로 스크롤할 때 탭이 상단 바에 가리지 않게 */
 }
 .home-carousel > * {
   margin-inline: auto;
