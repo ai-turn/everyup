@@ -232,13 +232,18 @@ html:not(.dark) .only-dark {
   background-color: var(--vp-c-bg-soft);
 }
 /* 넓은 화면 스크린샷(1440×900)은 앱 화면을 창 높이로 자른 것이라 맨 아래 표 줄이 반쯤 잘려 있다.
-   아래쪽을 페이지 바탕으로 흐리게 지워, 잘린 줄 대신 화면이 아래로 이어진다는 느낌으로 끝낸다(테두리도 함께 사라진다).
-   흐림 구간은 높이의 비율이라 1440px·720px 사본 모두 마지막 한 줄 남짓을 덮는다.
+   아래 --home-fade(72px)를 페이지 바탕으로 흐리게 지워, 잘린 줄(1152px 폭에서 30px 안팎) 대신 화면이 아래로 이어진다는 느낌으로 끝낸다.
+   흐린 띠는 눈에는 빈 곳이라, 띠의 절반만큼 다음 섹션을 끌어올려 "흐림 가운데 → 기능 카드"가 다른 섹션 간격(--home-gap)과 같게 한다.
+   (예전 높이 비율 16% 흐림은 108px 띠라, 보이는 마지막 줄 → 카드가 157px로 다른 간격보다 61px 컸다.)
    휴대폰 사본(-m.webp)은 앱 하단 탭바에서 끝나 잘린 줄이 없으므로 흐리지 않는다. */
 @media (min-width: 640px) {
+  .home-section.home-carousel {
+    --home-fade: 72px;
+    margin-bottom: calc(var(--home-fade) / -2);
+  }
   .home-carousel-stage {
-    -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 99%);
-    mask-image: linear-gradient(to bottom, #000 84%, transparent 99%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--home-fade)), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--home-fade)), transparent);
   }
 }
 .home-carousel-track {
@@ -540,11 +545,12 @@ html:not(.dark) .only-dark {
   .topology .topology-channels {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* 세 영역은 같은 높이로 늘이고, 화살표는 그 높이의 가운데 한 줄에 둔다.
-     예전에는 영역마다 높이가 달라 가운데 정렬된 화살표가 빈 곳에 떠 있었다. */
+  /* 영역은 내용만큼의 높이로 두고 모두 가운데 줄(가장 높은 영역의 가운데)에 맞춘다.
+     연결 열만 전체 높이로 늘여 화살표를 그 가운데 줄에 두므로, 화살표는 양쪽 영역의 세로 가운데에 닿는다.
+     같은 높이로 늘였을 때는 낮은 영역 아래에 150~170px의 빈 점선 상자가 남았다. */
   .topology-flow {
     flex-direction: row;
-    align-items: stretch;
+    align-items: center;
   }
   .topology-zone {
     flex: 1 1 0;
@@ -553,10 +559,11 @@ html:not(.dark) .only-dark {
   .topology-zone:last-child {
     flex-grow: 0.6;
   }
-  /* 연결 열: 위·아래 빈 칸이 같은 높이라 화살표(가운데 줄)가 영역 높이의 정확히 가운데에 온다.
+  /* 연결 열: 위·아래 빈 칸이 같은 높이라 화살표(가운데 줄)가 가장 높은 영역의 정확히 가운데에 온다.
      화살표는 열 폭을 꽉 채워 양쪽 영역의 테두리에 닿는다. 설명은 화살표 아래 */
   .topology-edge {
     flex: none;
+    align-self: stretch;
     display: grid;
     grid-template-rows: 1fr auto 1fr;
     width: 88px;
