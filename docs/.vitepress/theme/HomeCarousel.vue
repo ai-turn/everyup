@@ -92,7 +92,7 @@ function onKey(e: KeyboardEvent) {
     class="home-section home-carousel"
     :aria-label="ko ? '제품 화면' : 'Product screens'"
   >
-    <div ref="tablist" class="home-carousel-tabs" role="tablist" :aria-label="ko ? '제품 화면' : 'Product screens'" @keydown="onKey">
+    <div ref="tablist" class="home-carousel-tabs" :style="{ '--tab-cols': Math.ceil(slides.length / 2) }" role="tablist" :aria-label="ko ? '제품 화면' : 'Product screens'" @keydown="onKey">
       <button
         v-for="(s, i) in slides"
         :id="`home-tab-${s.image}`"
