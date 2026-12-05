@@ -63,6 +63,7 @@ describe('stripLabel', () => {
 
   it('names failed and partly failed slots', () => {
     expect(stripLabel(kinds('fail', 'partial', 'ok', 'none'))).toBe('24시간 중 실패 구간 1, 일부 실패 구간 1, 체크 없는 구간 1');
+    expect(stripLabel(kinds('partial', 'maintenance', 'ok'))).toBe('24시간 중 일부 실패 구간 1, 점검 구간 1');
   });
 });
 

@@ -47,12 +47,14 @@ export function stripSlots(buckets: ServiceHistoryPoint[], now = Date.now()): Sl
   return parts.map(mergeSlot);
 }
 
-/** 띠의 접근 이름. 체크한 칸이 하나도 없으면 "모두 성공"이 아니라 "체크 없음"이다. */
+/** 띠의 접근 이름. 체크한 칸이 하나도 없으면 "모두 성공"이 아니라 "체크 없음"이다. 0인 구간 수는 읽지 않는다. */
 export function stripLabel(kinds: SlotKind[]): string {
   const count = (kind: SlotKind) => kinds.filter((k) => k === kind).length;
   const [ok, failed, partial, maintenance, none] = (['ok', 'fail', 'partial', 'maintenance', 'none'] as const).map(count);
-  const head = failed + partial > 0 ? `24시간 중 실패 구간 ${failed}, 일부 실패 구간 ${partial}` : ok > 0 ? '24시간 체크 모두 성공' : '24시간 체크 없음';
-  return `${head}${maintenance ? `, 점검 구간 ${maintenance}` : ''}${none && ok + failed + partial ? `, 체크 없는 구간 ${none}` : ''}`;
+  const checked = ok + failed + partial > 0;
+  const failures = [failed && `실패 구간 ${failed}`, partial && `일부 실패 구간 ${partial}`].filter(Boolean).join(', ');
+  const head = failures ? `24시간 중 ${failures}` : checked ? '24시간 체크 모두 성공' : '24시간 체크 없음';
+  return [head, maintenance && `점검 구간 ${maintenance}`, checked && none && `체크 없는 구간 ${none}`].filter(Boolean).join(', ');
 }
 
 /**
