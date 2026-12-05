@@ -30,7 +30,7 @@ colors:
   deploy-marker: "#1f5ce4"
   uptime-ok: "#1f8f5a"
   uptime-fail: "#cf3a3a"
-  uptime-no-data: "#d4d4d8"
+  uptime-no-data: "#dfdfe3"
 typography:
   page-title:
     fontFamily: "Pretendard Variable"
@@ -180,9 +180,9 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | chart-1 ~ chart-5 | `var(--chart-N)` | 차트 시리즈(§1.6) | | |
 | deploy-marker | `var(--deploy-marker)` | 차트의 배포 표시선 | accent | accent |
 | incident-band | `bg-incident-band` | 차트의 장애 구간 띠 | crit 8% | crit 10% |
-| uptime-ok · uptime-fail · uptime-no-data | | 업타임 체크 막대 | ok · crit · `#d4d4d8` | ok · crit · `#34343a` |
+| uptime-ok · uptime-fail · uptime-no-data | | 업타임 체크 막대 | ok · crit · `#dfdfe3` | ok · crit · `#34343a` |
 
-시안 밖의 보조 토큰은 셋이다. `control-border`는 입력·선택 상자에 마우스를 올렸을 때의 경계로, 표면 위 3:1(WCAG 1.4.11)을 지킨다(라이트 `#8a8a94`, 다크 `#6a6a73`). 쉴 때 경계는 `border-strong`이다(§6 필드 모양). `ring`은 포커스된 입력의 3px 후광으로, 테마의 `focus` 색을 밝은 테마 20%·어두운 테마 24%로 깐다. `scrim`은 모달 뒤를 어둡게 하는 막이다(`useOverlay`).
+시안 밖의 보조 토큰은 셋이다. `control-border`는 입력·선택 상자에 마우스를 올렸을 때의 경계로, 표면 위 3:1(WCAG 1.4.11)을 지킨다(라이트 `#8a8a94`, 다크 `#6a6a73`). `SegmentedControl` 선택 칸의 안쪽 1px 선도 이 토큰이다(§4.1). 쉴 때 경계는 `border-strong`이다(§6 필드 모양). `ring`은 포커스된 입력의 3px 후광으로, 테마의 `focus` 색을 밝은 테마 20%·어두운 테마 24%로 깐다. `scrim`은 모달 뒤를 어둡게 하는 막이다(`useOverlay`).
 
 주 버튼의 hover·누름 색 `accent-hover`·`accent-active`는 테마 표에 없고 `index.css` `@theme`이 `accent`를 `text` 쪽으로 12%·22% 섞어 만든다(`color-mix(in srgb, …)`). 라이트에서는 어두워지고 다크에서는 밝아져서, 어느 테마에서나 `accent-text`와의 대비가 쉴 때보다 커진다.
 
@@ -194,19 +194,19 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 `text` > `text-muted` > `text-faint`. 모든 테마에서 글자가 놓이는 모든 면(아래 대비 규칙) 위 4.5:1 이상이다.
 
-**대비 규칙** (`scripts/check-theme-contrast.mjs`, `pnpm lint`): 글자 역할은 글자가 실제로 놓이는 면 위에서 4.5:1이다. `text`·`text-muted`·`text-faint`·`crit-text`·`attn-text`·`ok-text`는 `bg`·`bg-subtle`(사이드바)·`surface`·`surface-hover`(hover 행·선택 목록) 위, `accent`는 `bg`·`bg-subtle`·`surface` 위에서 잰다. 옅은 바탕 배지(`bg-crit-bg text-crit-text`, 사이드바 현재 위치 `bg-accent-bg text-accent` 등)는 반투명 바탕을 `bg`·`bg-subtle`·`surface` 위에 합성해서 잰다. 그 밖에 `accent-text`는 주 버튼의 세 상태 `accent`·`accent-hover`·`accent-active` 위 4.5:1, 파괴 버튼의 `bg`는 `crit` 위 4.5:1, 입력의 hover 경계 `control-border`와 포커스 경계 `focus`는 `bg`·`surface` 위 3:1이다. 입력이 쉴 때의 경계 `border-strong`은 재지 않는다(§6 필드 모양의 예외). 라이트 블록에 있는 토큰이 다른 테마에 빠지면 실패한다. 상태 채움 `crit`·`attn`·`ok`와 `accent`는 서로 OKLab 거리 0.1 이상 떨어져야 한다(StatusShape가 모양으로도 구분하지만 색만 보는 자리도 있다).
+**대비 규칙** (`scripts/check-theme-contrast.mjs`, `pnpm lint`): 글자 역할은 글자가 실제로 놓이는 면 위에서 4.5:1이다. `text`·`text-muted`·`text-faint`·`crit-text`·`attn-text`·`ok-text`는 `bg`·`bg-subtle`(사이드바)·`surface`·`surface-hover`(hover 행·선택 목록) 위, `accent`는 `bg`·`bg-subtle`·`surface` 위에서 잰다. 옅은 바탕 배지(`bg-crit-bg text-crit-text`, 사이드바 현재 위치 `bg-accent-bg text-accent` 등)는 반투명 바탕을 `bg`·`bg-subtle`·`surface` 위에 합성해서 잰다. 그 밖에 `accent-text`는 주 버튼의 세 상태 `accent`·`accent-hover`·`accent-active` 위 4.5:1, 파괴 버튼의 `bg`는 `crit` 위 4.5:1, 입력의 hover 경계 `control-border`와 포커스 경계 `focus`는 `bg`·`surface` 위 3:1이다. 입력이 쉴 때의 경계 `border-strong`은 재지 않는다(§6 필드 모양의 예외). `control-border`는 `SegmentedControl` 트랙이 놓이는 `bg-subtle`(사이드바) 위에서도 3:1이다. **상태 채움** `crit`·`attn`·`ok`·`wait`·`uptime-ok`·`uptime-fail`은 글자 없이 혼자 상태를 말하는 그래픽(`StatusShape`, 업타임 띠)이라 `bg`·`bg-subtle`·`surface` 위 3:1이고, 업타임 띠의 정상·실패 칸은 `uptime-no-data` 칸과도 3:1이다(2026-12-05 — 전에는 채움끼리의 거리만 재서 Latte·Solarized Light·Tokyo Night의 상태 모양과 모든 테마의 데이터 없음 칸이 3:1에 못 미쳤다). hover 바탕(`surface-hover`)은 잠깐이고 그때도 모양이 남아 재지 않는다. **틴트 위 틴트**는 실제로 겹치는 쌍만 여러 겹 합성해 잰다: 사이드바 현재 위치 줄(`accent-bg`/`bg-subtle`) 위 장애 수 `crit-text`, 명령 팔레트 선택 줄(`accent-bg`/`surface`) 위 `text-faint`. 옅은 틴트를 다른 틴트 위에 겹치는 새 조합은 피하고, 꼭 필요하면 이 목록에 더한다. 라이트 블록에 있는 토큰이 다른 테마에 빠지면 실패한다. 상태 채움 `crit`·`attn`·`ok`와 `accent`는 서로 OKLab 거리 0.1 이상 떨어져야 한다(StatusShape가 모양으로도 구분하지만 색만 보는 자리도 있다).
 
-공식 값이 모자라면 채움은 두고 글자 역할만 보정한다. `accent`는 사이드바 현재 위치의 글자이기도 해서 보정 대상이고, 이때 차트 색(`chart-1`)은 공식 값으로 둔다. 보정한 값:
+공식 값이 모자라면 글자는 4.5:1, 상태 채움은 3:1이 되게 그 역할만 보정한다. 색상(hue)은 두고 OKLCH 명도만 옮겨 테마의 성격을 지킨다. `accent`는 사이드바 현재 위치의 글자이기도 해서 보정 대상이고, 이때 차트 색(`chart-1`)은 공식 값으로 둔다. 보정한 값:
 
 | 테마 | 보정 |
 |---|---|
-| 라이트 | `attn-text` `#8d6110`(시안 `#a06e14` 4.4:1), `ok-text` `#19794b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c13232`(시안 `#cf3a3a`). 사이드바의 장애 수 배지(`crit-bg` 위)와 hover 바탕에서도 4.5:1이 되는 값이다. `accent` `#1f5ce4`(2026-12-03 보라에서 파랑으로 바꿀 때 승인 시안 `#2563eb`가 사이드바 현재 위치 `accent-bg`/`bg-subtle` 위 4.21:1이라 OKLCH 명도만 0.02 낮췄다. 4.60:1) |
+| 라이트 | `attn-text` `#8d6110`(시안 `#a06e14` 4.4:1), `ok-text` `#19794b`(시안 `#1f8f5a` 4.1:1), `crit-text` `#c13232`(시안 `#cf3a3a`). 옅은 배지(`crit-bg` 위)와 hover 바탕에서도 4.5:1이 되는 값이다. `uptime-no-data` `#dfdfe3`(시안 `#d4d4d8`이 정상 칸과 2.8:1) `accent` `#1f5ce4`(2026-12-03 보라에서 파랑으로 바꿀 때 승인 시안 `#2563eb`가 사이드바 현재 위치 `accent-bg`/`bg-subtle` 위 4.21:1이라 OKLCH 명도만 0.02 낮췄다. 4.60:1) |
 | 다크 | `control-border` `#6a6a73`(`#66666f`는 hover 바탕 `surface-hover` `#1c1c20` 위 2.99:1). `chart-5` `#40b7cc`(원래 `#4fb3d9`가 파랑 `chart-1` `#6b9dfb`와 OKLab 거리 0.090이라 청록 쪽으로 15° 돌렸다. chart-1과 0.117, chart-2와 0.118) |
-| Latte | `text-faint` `#606279`, `attn-text` `#8b580e`, `ok-text` `#2a711d`, `crit-text` `#c00e34`(red `#d20f39`), `accent` `#7b34d8`(mauve `#8839ef`가 사이드바 현재 위치에서 3.9:1). mantle(사이드바)·crust(hover) 위에서 잰 값이다. `chart-1`은 mauve 그대로다 |
-| Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#94a0c1`(Comment를 밝힘, hover 바탕 위 4.5:1), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 hover 바탕 위 2.5:1), `crit-text` `#ff7575`(Red `#ff5555`가 hover 바탕·배지 위 3.8:1, 채움은 Red) |
-| Tokyo Night | `text-faint` `#8e94b4`(hover 바탕 bg_highlight 위 4.5:1, dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1) |
-| Gruvbox Dark | bright red `#fb4934`가 4.3:1이라 `crit`·`crit-text` `#fb5844`(파괴 버튼이 채움과 글자를 같은 쌍으로 쓴다). hover 바탕 bg1과 배지 위에서는 더 모자라 `crit-text` `#fc7b6b`, `text-faint` `#aea08c`(fg4 `#a89984`), `accent`·`focus` `#88a99c`(bright blue `#83a598`) |
-| Solarized Light | `text`는 base01 대신 base02 `#073642`(base01·base00이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다). `text-muted` `#4f646b`(base01 `#586e75`가 base2 위 4.4:1), `text-faint` `#566a71`(base00 4.1:1), `accent`·`focus` `#1c669a`(blue 3.4:1), `attn-text` `#7b5d00`(yellow 3.0:1), `ok-text` `#1c6c66`, `crit` `#d3302d`(red 4.3:1), `crit-text` `#b82a27`. 글자 값은 base2(사이드바·hover 바탕)와 옅은 배지 위에서 잰 값이다. 정상은 green 대신 **cyan**이다: green `#859900`은 올리브색이라 yellow와 OKLab 거리 0.08로 구분되지 않는다 |
+| Latte | `text-faint` `#606279`, `attn-text` `#8b580e`, `ok-text` `#2a711d`, `crit-text` `#be0832`(red `#d20f39`, 사이드바 현재 위치 줄 위 장애 수 4.6:1), `accent` `#7b34d8`(mauve `#8839ef`가 사이드바 현재 위치에서 3.9:1). mantle(사이드바)·crust(hover) 위에서 잰 값이다. `chart-1`은 mauve 그대로다. 상태 채움은 mantle 위 3:1로 명도만 낮췄다: `ok`·`uptime-ok` `#208500`(green `#40a02b` 2.8:1, 데이터 없음 칸 surface0 `#ccd0da`와도 3:1), `attn` `#c07100`(yellow `#df8e1d` 2.2:1), `wait`은 overlay0 대신 overlay2 `#7c7f93` |
+| Dracula | Comment `#6272a4`가 3.0:1이라 `text-faint` `#94a0c1`(Comment를 밝힘, hover 바탕 위 4.5:1), `text-muted` `#b1b9d2`(Comment와 Foreground 사이), `control-border` `#7382ae`(Comment가 hover 바탕 위 2.5:1), `crit-text` `#ff7575`(Red `#ff5555`가 hover 바탕·배지 위 3.8:1, 채움은 Red). `text-faint`는 명령 팔레트 선택 줄 위 4.5:1을 위해 `#97a3c4`, `uptime-no-data` `#414457`(Current Line `#44475a`가 실패 칸과 2.9:1) |
+| Tokyo Night | `text-faint` `#8e94b4`(hover 바탕 bg_highlight 위 4.5:1, dark5 `#737aa2` 4.1:1, comment `#565f89` 2.8:1). `wait` `#5d6690`(comment가 바탕 위 2.8:1이라 명도만 올림) |
+| Gruvbox Dark | bright red `#fb4934`가 4.3:1이라 `crit`·`crit-text` `#fb5844`(파괴 버튼이 채움과 글자를 같은 쌍으로 쓴다). hover 바탕 bg1과 배지 위에서는 더 모자라 `crit-text` `#fc7b6b`, `text-faint` `#aea08c`(fg4 `#a89984`), `accent`·`focus` `#88a99c`(bright blue `#83a598`). `uptime-no-data` `#49423e`(bg2 `#504945`가 실패 칸과 2.8:1) |
+| Solarized Light | `text`는 base01 대신 base02 `#073642`(base01·base00이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다). `text-muted` `#4f646b`(base01 `#586e75`가 base2 위 4.4:1), `text-faint` `#566a71`(base00 4.1:1), `accent`·`focus` `#1c669a`(blue 3.4:1), `attn-text` `#7b5d00`(yellow 3.0:1), `ok-text` `#1c6c66`, `crit` `#d3302d`(red 4.3:1), `crit-text` `#b82a27`. 글자 값은 base2(사이드바·hover 바탕)와 옅은 배지 위에서 잰 값이다. 정상은 green 대신 **cyan**이다: green `#859900`은 올리브색이라 yellow와 OKLab 거리 0.08로 구분되지 않는다. 상태 채움은 base2 위 3:1로 명도만 낮췄다: `ok`·`uptime-ok` `#00857d`(cyan `#2aa198` 2.6:1), `attn` `#a87d00`(yellow 2.6:1), `wait`·`chart-4` `#798686`(base1 `#93a1a1` 2.2:1). `uptime-no-data`는 border와 같은 `#d7d6c8` |
 
 Dracula는 선명한 공식 색을 상태·차트에만 싣고, 표면은 공식 배경 단계 중 어두운 쪽(BGDark·BGDarker)을 쓴다. 읽는 문장에는 `text-faint`를 쓰지 않는다. `text-faint`는 시각·개수·축처럼 훑는 값 전용이다.
 
@@ -409,7 +409,7 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 | `rounded-xl`·`rounded-lg` | 8px(G안에서 `--radius-xl`을 8px로 낮췄다). 상자, 패널, 모달, 버튼, 입력 |
 | `rounded-md` | 6px. 목록 행의 hover, 조밀한 칩, 인라인 코드, 상자 안 서브블록 |
 | `rounded-sm`·`rounded-xs` | 배지(4px), 체크 띠의 칸(2px) |
-| `rounded-full` | 알약(탭 개수, 장애 배지), 아바타 |
+| `rounded-full` | 알약(탭 개수), 아바타 |
 
 `rounded-2xl` 이상은 쓰지 않는다(`pnpm lint`).
 
@@ -437,7 +437,7 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
   │ 감사 로그   (관리자만)
 ```
 
-G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 20px 아이콘(내비게이션 단계, §4.1 아이콘), 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰 페이지보다 한 단 회색, 다크는 페이지보다 한 단 밝다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 로그인한 계정(이름 + `관리자`)이다. 테마는 사이드바가 아니라 환경 설정에서 고른다(§1.1). 장애 수 배지는 개요 항목의 옅은 빨강 알약(`bg-crit-bg text-crit-text`)이다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`(아래에 하위 항목)이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
+G안(2026-11-29)부터 그룹 헤더(`모니터링 대상`, `관리`)를 그리지 않는다. 항목은 20px 아이콘(내비게이션 단계, §4.1 아이콘), 13px 500 글자이고 현재 위치는 `bg-accent-bg text-accent`다. 사이드바 바탕은 `bg-bg-subtle`(라이트는 흰 페이지보다 한 단 회색, 다크는 페이지보다 한 단 밝다) + 오른쪽 헤어라인, 폭 232px(`w-58`). 맨 아래는 로그인한 계정(이름 + `관리자`)이다. 테마는 사이드바가 아니라 환경 설정에서 고른다(§1.1). 장애 수 배지는 개요 항목 오른쪽의 바탕 없는 빨간 숫자(`text-crit-text`)다. 2026-12-05 전에는 옅은 빨강 알약(`bg-crit-bg`)이었는데, 개요가 현재 위치일 때 `accent-bg` 위에 틴트가 겹쳐 라이트 3.9:1로 4.5:1에 못 미쳤다. 시안은 배지를 `알림`에 두고 `서버`에 개수를 달았지만, 알림 화면에는 진행 중 장애 목록이 없어(규칙·발송 이력·채널) 배지가 가리키는 곳은 개요의 확인 필요 목록이다. 서버 개수는 서버 목록의 행 수와 같은 값을 사이드바가 따로 셀 방법이 없어 달지 않는다. `navSections.ts`의 `group` 값은 모바일 더보기 구성에만 남는다. 모바일 하단 내비는 `mobile: 'bottom'`인 `개요, 서버, 알림`에 `더보기`를 더한 네 칸이고, 더보기 화면(`MorePage`)은 `전체 로그`, `환경 설정`(아래에 하위 항목)이다. `전체 로그`는 `navSections.ts`의 항목이 아니라 `MorePage`가 앞에 붙인다(아래 "전체 로그").
 
 **환경 설정의 하위 항목** (2026-12-02, 소유자 요청 "설정 하위 페이지를 사이드바에서 바로 열고 싶다", "사이드바가 위아래로 비어 보인다"). 환경 설정 홈의 요약 줄로만 들어가던 하위 페이지를 섹션 항목 아래에 둔다. 목록은 `navSections.ts`의 `children`이고(`adminOnly`는 읽기 전용 계정에게 숨긴다, `visibleChildren()`), 사이드바와 모바일 더보기가 같은 목록을 읽는다. 순서는 모두가 보는 것(점검 시간) 다음에 관리자 전용(사용자, API 토큰, 감사 로그)이라 읽기 전용 계정에서는 꼬리만 빠진다. 서버의 하위(서버 하나하나)는 데이터라 사이드바에 두지 않는다.
 
@@ -641,14 +641,14 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | **`StatusBadge`** | `healthy: boolean` | 정상/장애 `StatusLight` 래퍼 (§5.1) |
 | **`CollectionStatusBadge`** | `collecting` \| `partial` \| `delayed` \| `waiting` \| `not-configured` | 수집 신선도·설정 상태. 서비스 상태와 별도 축 (§5.1) |
 | **`Toggle`** | `checked` `onChange` `disabled` `title` | w-9 h-5, `role="switch"`. 켜짐 트랙은 `ok`이다. 무채색 채움이면 토글 열이 화면에서 가장 진했다 |
-| **`SegmentedControl<T>`** | `options` `value` `onChange` `size?` `ariaLabel` `fill?` | 2~4지 배타 선택. `size`를 주지 않으면 자리가 정한다: `AppHeader` 안(`ControlDefaultsContext`)은 `sm`, 본문은 `md`(2026-11-20). 선택지에 `icon`을 주면 label을 접근성 이름·툴팁으로 유지. 선택지에 `tone`·`toneLabel`을 주면 이름 있는 상태 점을 붙이고, 정상이 아니면 문구도 보인다(서버의 앱 선택, 2026-11-18). 넘치면 줄바꿈한다. 가로 스크롤하던 `scroll`은 쓰는 곳이 없어 2026-11-29에 지웠다(§3.9) |
+| **`SegmentedControl<T>`** | `options` `value` `onChange` `size?` `ariaLabel` `fill?` | 2~4지 배타 선택. `size`를 주지 않으면 자리가 정한다: `AppHeader` 안(`ControlDefaultsContext`)은 `sm`, 본문은 `md`(2026-11-20). 선택지에 `icon`을 주면 label을 접근성 이름·툴팁으로 유지. 선택 칸은 `surface-hover` 채움 + 안쪽 1px `control-border` 선이다. 채움만으로는 트랙과 1.1~1.3:1이라 색 차이만으로 선택을 알리게 되므로, 3:1 선이 선택을 말한다(2026-12-05). 선택지에 `tone`·`toneLabel`을 주면 이름 있는 상태 점을 붙이고, 정상이 아니면 문구도 보인다(서버의 앱 선택, 2026-11-18). 넘치면 줄바꿈한다. 가로 스크롤하던 `scroll`은 쓰는 곳이 없어 2026-11-29에 지웠다(§3.9) |
 | **`Tabs<T>`** | `items` `active` `onChange(key, source?)` `ariaLabel` `idPrefix` | 패널을 바꾸는 밑줄 탭(§4.6, 2026-11-18). 항목은 `label` `tone?` `toneLabel?` `caption?` `srDetail?` `muted?`. 패널의 id는 `tabIds.ts`의 `tabId`·`tabPanelId`로 맞춘다. 상태 점이 있는 탭은 툴팁으로 `toneLabel`을 보인다(2026-11-19) |
 | **`ListViewToggle`** | `view` `onChange` | 대상 목록의 그리드·카드 전환. `SegmentedControl` 래퍼라 크기도 자리를 따른다 — 헤더 32px, 본문 40px(§4.5). 크기를 화면마다 넘기지 않는다 |
 | **`ResourceTable<T>`** | `rows` `columns` `rowKey` `ariaLabel` `renderDetails?` | 대상 비교 표. 숫자 우측 정렬·반응형 열·행 아래 구성 관리 (§4.5). G안: 흐린 12px 열 이름, 행마다 위 헤어라인, 맨 아래 선, 행 채움 없음 |
 | **`TimeRangePicker`** | `value: GlobalTimeRange` `onChange` | `1h`\|`6h`\|`24h`. SegmentedControl 래퍼 |
 | **`ConfirmDialog`** | `isOpen` `title` `message` `variant` `icon` … | `window.confirm()` 금지 — 항상 이것 |
 | **`FormSidePanel`** | `open` `title` `onClose` `footer` `mode?` | 사이드 패널 폼(헤더·스크롤 본문·하단 고정 바). `mode="push"`면 본문 옆에 서서 본문을 미는 비모달 패널, 기본은 스크림 위 모달 패널. 고르는 기준은 §7 "밀기 패널과 오버레이 패널" |
-| **`EmptyState`** | `icon` `title` `description?` `action?` `children?` `headingLevel?` | 빈 목록의 정본. 라벨+핸들러면 `action`, 자체 상태를 가진 트리거(연결 다이얼로그 등)는 children. 제목은 기본 h3, 페이지의 h1 바로 아래면 `h2`, 화면 전체가 이 안내면 `h1`. 제목은 `type-section-title`(14px), 설명은 `type-body`(13px)라 설명이 제목보다 크지 않다(2026-12-02 전에는 설명이 본문 기본 크기 16px로 제목보다 컸다) |
+| **`EmptyState`** | `icon` `title` `description?` `action?` `children?` `headingLevel?` | 빈 목록의 정본. 라벨+핸들러면 `action`, 자체 상태를 가진 트리거(연결 다이얼로그 등)는 children. 제목은 기본 h3, 페이지의 h1 바로 아래면 `h2`, 화면 전체가 이 안내면 `h1`. `action` 버튼은 `secondary`다: 빈 상태의 버튼은 다시 시도·필터 해제 같은 복구이거나 머리말 주 버튼과 같은 동작이라, 한 화면에 채운 버튼이 둘이 되지 않게 한다. 빈 상태가 화면의 유일한 진행 동작이면(개요의 첫 `서버 추가`) children으로 주 버튼을 넘긴다(2026-12-05). 제목은 `type-section-title`(14px), 설명은 `type-body`(13px)라 설명이 제목보다 크지 않다(2026-12-02 전에는 설명이 본문 기본 크기 16px로 제목보다 컸다) |
 | **`PageHeader`** | `title` `subtitle?` `meta?` `aside?` `actions?` `children` `menu?` `compactActions?` `truncateTitle?` `count?` | h1 등급 고정. `count`는 제목 뒤의 개수다: 데스크톱은 `AppHeader` 제목에, 모바일은 h1에 붙는다(§3.4, 서버). `actions`는 상세의 대상 조작으로 제목 줄 오른쪽, 제목과 세로 가운데다(§4.1 상세 헤더). `meta`는 대상 메타데이터 — 상세는 `DetailMeta`. `aside`는 서비스 상세의 우측 조회 제어·바로가기. `menu`는 메뉴 첫 화면(§3.4): 모바일에서 조작이 제목 줄 오른쪽이다. `compactActions`는 메뉴가 아닌 화면에서 조작을 제목과 같은 줄에 둔다(전체 로그, 서버 상세, §4.1 액션 앵커의 예외). `truncateTitle`은 긴 제목을 말줄임한다(서버 상세) |
 | **`OverflowMenu`** | `items` `label?` | 상세 머리말의 `더보기` 메뉴(2026-11-21). 항목은 `label` `icon?` `onSelect` 또는 `to`, `danger?`(메뉴 끝, 붉은 글자), `disabled?` `disabledReason?`. 40px(터치 44px) 아이콘 버튼과 `role="menu"` 목록. 주 조작 하나 외의 조작을 여기에 둔다(§4.1 상세 헤더) |
 | **`RefreshStatus`** | `updatedAt` `failed?` `onRefresh?` `refreshing?` `autoRefresh?` `onAutoRefreshChange?` | 갱신 상태 한 묶음: 마지막으로 성공한 시각(툴팁에 전체 시각), 새로고침, `자동 갱신` 글자가 붙은 스위치(이름은 `30초마다 자동 갱신`, 글자를 눌러도 켜고 끈다). 갱신에 실패했거나(`failed`) 성공한 적이 없으면(`updatedAt` 없음) 점이 `attn`이고 `갱신 실패 · 마지막 확인 2분 전`이다. 상세 헤더 상태 줄의 오른쪽 끝, 개요·서버 목록의 머리 |

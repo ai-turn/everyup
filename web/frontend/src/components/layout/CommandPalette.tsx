@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SCRIM_PANEL, useOverlay } from '../../hooks/useOverlay';
 import { api, type AgentServiceFlat, type ConnectedAgent, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
+import { StatusShape } from '../common/StatusShape';
 import { NAV_SECTIONS } from './navSections';
 import { ALL_LOGS_PATH, appPath, monitorPath, serverPath } from '../../features/servers/serverPaths';
 import { containerPath } from '../../features/docker/dockerPaths';
@@ -207,11 +208,9 @@ export function CommandPalette() {
                 {item.icon ? (
                   <item.icon className="text-text-faint" />
                 ) : (
-                  <span
-                    role="img"
-                    aria-label={item.healthy ? '정상' : '장애'}
-                    className={`ml-1 mr-1 h-1.5 w-1.5 rounded-full shrink-0 ${item.healthy ? 'bg-ok' : 'bg-crit'}`}
-                  />
+                  <span className="inline-flex w-4 shrink-0 justify-center">
+                    <StatusShape tone={item.healthy ? 'healthy' : 'error'} label={item.healthy ? '정상' : '장애'} size={8} />
+                  </span>
                 )}
                 <span className="type-control truncate">{item.label}</span>
                 {item.meta && (

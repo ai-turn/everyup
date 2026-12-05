@@ -33,9 +33,9 @@ function NavItem({ to, icon: Icon, label, active, badge, onClick, trailing }: Na
     >
       <Icon size={20} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {/* 링크 이름은 "개요 장애 1건". */}
+      {/* 링크 이름은 "개요 장애 1건". 바탕 없이 숫자만 둔다: 옅은 틴트를 현재 위치(accent-bg)·hover 바탕 위에 겹치면 4.5:1이 안 된다. */}
       {badge != null && badge > 0 && (
-        <span className="shrink-0 rounded-full bg-crit-bg px-1.5 type-label-sm tabular-nums text-crit-text">
+        <span className="shrink-0 px-1 type-label-sm tabular-nums text-crit-text">
           <span className="sr-only">장애 </span>{badge}<span className="sr-only">건</span>
         </span>
       )}

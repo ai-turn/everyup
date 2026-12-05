@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
-  Button, ButtonLink, EmptyState, FilterChips, LoadErrorBanner, PageHeader, RefreshStatus, SearchInput, Select,
+  ButtonLink, EmptyState, FilterChips, LoadErrorBanner, PageHeader, RefreshStatus, SearchInput, Select,
 } from '../../components/common';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { ServerTable } from '../../features/servers/components/ServerTable';
@@ -139,15 +139,12 @@ export function ServersPage() {
       {/* 한 번도 불러오지 못했으면 서버가 없는 것이 아니라 아직 모르는 것이다(매달린 첫 요청을 버린 뒤에도). */}
       {!loaded && !error ? <ServerListSkeleton />
         : error && !hasRows ? (
-          <EmptyState icon={RefreshCwOff} title="서버 목록을 불러오지 못했습니다" description={error}>
-            <Button onClick={() => void reload()}>다시 시도</Button>
-          </EmptyState>
+          <EmptyState icon={RefreshCwOff} title="서버 목록을 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: () => void reload() }} />
         )
           : !hasRows ? (
+            /* 추가 버튼은 머리말에 하나만 둔다(한 화면에 채운 버튼 하나). */
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
-              description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트는 서버를 추가할 때 Docker Collector 설치를 고릅니다.">
-              <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }}>서버 추가</ButtonLink></AdminOnly>
-            </EmptyState>
+              description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트는 서버를 추가할 때 Docker Collector 설치를 고릅니다." />
           ) : (
             <section aria-label="서버" aria-busy={loading || undefined}>
               <h2 className="sr-only">서버 목록</h2>

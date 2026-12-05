@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState, List, ListRow, ListViewToggle, ResourceCardHeader, ResourceTable, Section, Tooltip } from '../../components/common';
+import { StatusShape } from '../../components/common/StatusShape';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
 import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
@@ -138,7 +139,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
                   <ListRow
                     key={`${incident.key}-${incident.startedAt}`}
                     to={to(incident.key)}
-                    marker={<span className={`h-1.5 w-1.5 rounded-full ${incident.active ? 'bg-crit' : 'bg-ok'}`} />}
+                    marker={<StatusShape tone={incident.active ? 'error' : 'healthy'} size={8} />}
                     title={incident.serviceName}
                     detail={`${formatIncidentTime(incident.startedAt)} 시작 · ${formatDuration(incident.durationSec)}`}
                     detailSize="caption"
@@ -157,9 +158,6 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
                 {events.map((event) => (
                   <div key={event.id} className="flex items-baseline gap-2 py-1.5">
                     <span className="type-caption text-text-faint w-10 shrink-0">{formatClock(event.time)}</span>
-                    <span className={`h-1.5 w-1.5 rounded-full shrink-0 translate-y-px ${
-                      event.type === 'alert_sent' ? 'bg-crit' : event.type === 'status_change' ? 'bg-attn' : 'bg-wait'
-                    }`} />
                     <Tooltip content={event.message} focusable><span className="type-caption text-text-muted min-w-0 truncate">{event.message || event.type}</span></Tooltip>
                   </div>
                 ))}
