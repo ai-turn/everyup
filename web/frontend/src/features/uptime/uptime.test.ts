@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
-import { combineBuckets, mergeBuckets, worstBuckets } from './uptimeBuckets';
+import { combineBuckets, mergeBuckets, slotKind, STRIP_SLOTS, stripLabel, stripSlots, worstBuckets, type SlotKind } from './uptimeBuckets';
 import { latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
 import { certWarnDaysOf, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
 import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
@@ -15,6 +15,54 @@ describe('mergeBuckets', () => {
 
   it('treats a slot without checks as 0% with no checks, not as NaN', () => {
     expect(mergeBuckets([bucket('a', 100, 0), bucket('b', 100, 0)])).toEqual([{ total: 0, pct: 0 }]);
+  });
+});
+
+describe('stripSlots', () => {
+  // 지금(12:05)이 든 20분 버킷이 12:00~12:20이라 창은 어제 12:20~오늘 12:20, 칸은 40분씩 36개다.
+  const now = Date.parse('2026-11-30T12:05:00Z');
+  const at = (iso: string, uptimePct: number, total: number) => bucket(iso, uptimePct, total);
+
+  it('always draws 36 slots of no data when there are no checks', () => {
+    const slots = stripSlots([], now);
+    expect(slots).toHaveLength(STRIP_SLOTS);
+    expect(slots.every((slot) => slotKind(slot) === 'none')).toBe(true);
+  });
+
+  it('places a single bucket at its time instead of filling the strip', () => {
+    const kinds = stripSlots([at('2026-11-30T12:00:00Z', 100, 3)], now).map(slotKind);
+    expect(kinds[STRIP_SLOTS - 1]).toBe('ok');
+    expect(kinds.filter((kind) => kind === 'none')).toHaveLength(STRIP_SLOTS - 1);
+  });
+
+  it('merges the two 20-minute buckets of a slot by check count and drops buckets older than the window', () => {
+    const slots = stripSlots([
+      at('2026-11-29T12:00:00Z', 0, 5), // 창 밖(창은 12:20부터)
+      at('2026-11-29T12:20:00Z', 100, 3),
+      at('2026-11-29T12:40:00Z', 0, 1),
+      at('2026-11-30T00:20:00Z', 50, 2),
+    ], now);
+    expect(slots[0]).toEqual({ total: 4, pct: 75 });
+    expect(slots[18]).toEqual({ total: 2, pct: 50 });
+    expect(slots.reduce((sum, slot) => sum + slot.total, 0)).toBe(6);
+  });
+});
+
+describe('stripLabel', () => {
+  const kinds = (...list: SlotKind[]) => list;
+
+  it('does not call a strip without checks all successful', () => {
+    expect(stripLabel(kinds('none', 'none'))).toBe('24시간 체크 없음');
+    expect(stripLabel(kinds('none', 'maintenance'))).toBe('24시간 체크 없음, 점검 구간 1');
+  });
+
+  it('counts slots without checks next to a clean result', () => {
+    expect(stripLabel(kinds('ok', 'ok'))).toBe('24시간 체크 모두 성공');
+    expect(stripLabel(kinds('none', 'ok'))).toBe('24시간 체크 모두 성공, 체크 없는 구간 1');
+  });
+
+  it('names failed and partly failed slots', () => {
+    expect(stripLabel(kinds('fail', 'partial', 'ok', 'none'))).toBe('24시간 중 실패 구간 1, 일부 실패 구간 1, 체크 없는 구간 1');
   });
 });
 
