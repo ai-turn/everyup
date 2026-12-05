@@ -16,7 +16,7 @@ import {
 import { EmptyState, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, formatMetricValue, formatTimeLabel, ChartEmpty, ChartLegend, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
-  gridProps, lineProps, niceYAxis, rangeAreas, splitGaps, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
+  gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, splitGaps, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme,
 } from '../../../components/charts';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
@@ -140,6 +140,11 @@ function TrendCard({
   const overBase = usage && current >= WARNING_PCT;
   // 같은 값의 알림 규칙이 있으면 그 선이 기준선을 겸한다(라벨이 겹치지 않게).
   const baseLine = usage && !thresholds.some((rule) => rule.threshold === WARNING_PCT);
+  // 기준선의 이름은 머리 둘째 줄(설명 자리)에 선 모양 견본과 함께 둔다. 선 위 라벨은 곡선에 덮였고 두 라벨이 한 줄에 겹쳤다(chartMarks).
+  const marks = [
+    ...(baseLine ? [{ label: `확인 필요 ${WARNING_PCT}%`, color: theme.warnColor }] : []),
+    ...ruleMarks(thresholds, theme.errorColor, chart.unit),
+  ];
   const right = isEmpty
     ? null
     : single
@@ -147,7 +152,8 @@ function TrendCard({
       : <ChartLegend items={chart.series.map((s) => ({ label: s.label, color: s.color }))} />;
 
   return (
-    <ChartCard title={chart.title} unit={chart.unit} description={chart.caption} right={right}>
+    <ChartCard title={chart.title} unit={chart.unit} right={right}
+      description={thresholdKey(isEmpty ? [] : marks, chart.caption)}>
       {isEmpty ? (
         <ChartEmpty />
       ) : (
@@ -172,10 +178,9 @@ function TrendCard({
               />
               {single && areaGradient(gradientId, single.color)}
               {rangeAreas(gaps, theme.tickColor, 0.06)}
-              {/* 확인 필요 기준(서버 상태 판정)은 옅은 실선, 알림 규칙은 점선이다. 둘은 다른 기준이라 함께 보인다. */}
-              {baseLine && <ReferenceLine y={WARNING_PCT} stroke={theme.warnColor} strokeOpacity={0.6}
-                label={{ value: `확인 필요 ${WARNING_PCT}%`, position: 'insideBottomLeft', fill: 'var(--attn-text)', fontSize: 12 }} />}
-              {thresholdLines(thresholds, theme.errorColor, chart.unit)}
+              {/* 확인 필요 기준(서버 상태 판정)은 실선, 알림 규칙은 점선이다. 머리의 이름표 견본과 같은 색이다(옅게 두면 회색 그리드처럼 보였다). 둘은 다른 기준이라 함께 보인다. */}
+              {baseLine && <ReferenceLine y={WARNING_PCT} stroke={theme.warnColor} />}
+              {thresholdLines(thresholds, theme.errorColor)}
               <Tooltip
                 cursor={tooltipCursor(theme)}
                 content={({ active, label, payload }) => showTooltip && (

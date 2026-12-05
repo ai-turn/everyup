@@ -73,6 +73,30 @@ test.describe('shared tooltip interactions', () => {
     }
   });
 
+  test('overflow hints appear only for truncated text and open by keyboard and touch', async ({ page }) => {
+    const hint = page.getByRole('tooltip');
+    const cut = page.getByText('payments-gateway-production-ap-northeast-2-primary-01', { exact: true });
+    const whole = page.getByText('edge-01', { exact: true });
+    const link = page.getByRole('link', { name: 'orders-api-production-01' });
+    await expect(cut).toHaveAttribute('tabindex', '0');
+    await expect(whole).not.toHaveAttribute('tabindex');
+    await expect(link).not.toHaveAttribute('tabindex');
+    await whole.hover();
+    await page.waitForTimeout(600);
+    await expect(hint).toHaveCount(0);
+    await cut.focus();
+    await expect(hint).toHaveText('payments-gateway-production-ap-northeast-2-primary-01');
+    await page.keyboard.press('Escape');
+    await link.focus();
+    await expect(hint).toHaveText('orders-api-production-01');
+    await page.keyboard.press('Escape');
+    await link.blur();
+    // 터치: hover가 없으므로 탭이 힌트를 열고, 다시 탭하면 닫는다.
+    await cut.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+    await cut.dispatchEvent('click', { pointerType: 'touch' });
+    await expect(hint).toHaveText('payments-gateway-production-ap-northeast-2-primary-01');
+  });
+
   test('a native modal keeps its tooltip in the top layer and Escape closes the hint first', async ({ page }, testInfo) => {
     await page.getByRole('button', { name: '대화상자 열기', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '설정 대화상자', exact: true });

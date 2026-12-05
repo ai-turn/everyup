@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
 import { ControlDefaultsContext } from './controlSize';
-import { Tooltip } from './Tooltip';
 
 interface PageHeaderProps {
     title: string;
@@ -20,8 +19,6 @@ interface PageHeaderProps {
     children?: React.ReactNode;
     /** 조작을 제목과 같은 줄에 둔다(상세·전체 로그). 메뉴 첫 화면(`menu`)은 늘 그렇다. */
     compactActions?: boolean;
-    /** 긴 제목을 한 줄로 말줄임한다(compactActions와 함께: 버튼이 줄어들지 않고 제목이 줄어든다). 기본은 줄바꿈. */
-    truncateTitle?: boolean;
     /**
      * 메뉴 첫 화면(DESIGN.md §3.4, G안). 제목 줄은 h1 + 개수 + 오른쪽 주 액션(children) 한 줄이다. 갱신 상태(meta)는
      * 데스크톱에서 `AppHeader` 오른쪽으로 옮긴다. 모바일은 `AppHeader`가 없어 제목 아래에 그린다.
@@ -40,7 +37,7 @@ interface PageHeaderProps {
 const DESKTOP_HEADER = { size: 'sm' } as const;
 const MOBILE_MENU = {} as const;
 
-export function PageHeader({ title, subtitle, meta, aside, actions, children, compactActions = false, truncateTitle = false, menu = false, count, titleNote }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, meta, aside, actions, children, compactActions = false, menu = false, count, titleNote }: PageHeaderProps) {
     const desktop = useMediaQuery('(min-width: 1024px)');
     const slot = useHeaderActionSlot();
     const headerSlot = menu && desktop ? slot : null;
@@ -51,7 +48,8 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
         : menu ? <ControlDefaultsContext.Provider value={MOBILE_MENU}>{meta}</ControlDefaultsContext.Provider> : meta;
 
     const inlineRow = compactActions || menu;
-    const titleClass = `${truncateTitle ? 'min-w-0 truncate' : 'wrap-anywhere'} type-page-title text-text`;
+    // 제목은 말줄임하지 않는다: 긴 서버 이름이 320px에서 `staging-…`로 잘려 키보드·터치로는 되찾을 길이 없었다(2026-12-05 점검).
+    const titleClass = 'min-w-0 wrap-anywhere type-page-title text-text';
     // 개수는 제목 옆의 흐린 숫자다(G안 `서버 13개`). 접근성 이름은 `서버 13`.
     const heading = count === undefined || count === null ? title
         : <>{title} <span className="type-body tabular-nums text-text-faint">{count}</span></>;
@@ -70,8 +68,7 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
                         : compactActions ? 'flex items-center justify-between gap-3'
                         : actions ? 'flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2'
                         : aside ? 'xl:flex xl:min-h-10 xl:items-center' : ''}>
-                        {/* 말줄임한 제목은 서버 설명처럼 공통 툴팁으로 전체를 보인다. */}
-                        {truncateTitle ? <Tooltip content={title}><h1 className={titleClass}>{heading}</h1></Tooltip> : <h1 className={titleClass}>{heading}</h1>}
+                        <h1 className={titleClass}>{heading}</h1>
                         {titleNote && <span className={`type-body tabular-nums text-text-faint ${inlineRow ? 'mr-auto' : ''}`}>{titleNote}</span>}
                         {inlineRow && inlineChildren && <div className="ml-auto flex shrink-0 items-center gap-2">{inlineChildren}</div>}
                         {/* 상세의 조작은 넓은 화면에서 32px(G안 테두리 버튼). */}

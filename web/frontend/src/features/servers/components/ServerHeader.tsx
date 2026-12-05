@@ -32,7 +32,8 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   const desktop = useMediaQuery('(min-width: 1024px)');
   const refreshStatus = <RefreshStatus updatedAt={updatedAt} failed={refreshFailed} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
   const collected = collectedText(row);
-  const cause = row.cause;
+  // 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`, `연결한 대상 없음`) 한 번만 쓴다.
+  const cause = row.cause && row.cause.text !== connectionText(row) ? row.cause : undefined;
   // 원인 대상을 이미 보고 있으면 같은 화면으로 가는 링크를 두지 않는다.
   // 대상(모니터, 앱)은 자기 페이지가 있어 서버 화면에서 원인 대상을 보는 경우는 인프라 탭뿐이다. 그 탭에서는 링크를 두지 않는다.
   const causeLink = cause?.to && cause.to !== pathname ? cause.to : undefined;
@@ -42,21 +43,22 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
       {desktop && slot && createPortal(refreshStatus, slot)}
       {/* 데스크톱은 AppHeader 크럼이 이 역할을 한다 (DESIGN.md §3.4). 좁은 화면에서는 복귀 링크와 같은 줄의 오른쪽 끝에 갱신 상태를
           둔다 — 상태 줄 아래로 흘러 한 줄을 더 쓰던 것을 줄였다(2026-11-20 점검 B1). 넓은 화면은 상태 줄의 오른쪽 끝이다. */}
-      <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
-        <Link to={SERVERS_PATH} className="inline-flex min-h-11 items-center gap-1.5 type-control text-text-muted transition-colors hover:text-text">
+      {/* 자리가 모자라면(320px) 갱신 상태가 통째로 다음 줄로 간다. 한 줄에 우겨 넣으면 복귀 링크가 두 줄로, 갱신 상태가 세 줄로 쪼개졌다. */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 lg:hidden">
+        <Link to={SERVERS_PATH} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap type-control text-text-muted transition-colors hover:text-text">
           <ArrowLeft />서버 목록
         </Link>
         {refreshStatus}
       </div>
-      {/* 조작은 모든 폭에서 서버 이름과 같은 줄의 오른쪽이다. 이름이 길면 이름이 말줄임되고 버튼은 줄지 않는다.
-          버튼만 있는 줄이 탭과 본문을 밀어냈다(모바일에서는 상태 줄 아래 한 줄을 따로 썼다). */}
+      {/* 조작은 모든 폭에서 서버 이름과 같은 줄의 오른쪽이다. 이름이 길면 이름이 줄을 바꾸고 버튼은 줄지 않는다.
+          버튼만 있는 줄이 탭과 본문을 밀어냈다(모바일에서는 상태 줄 아래 한 줄을 따로 썼다). 이름을 말줄임하던 때는
+          320px에서 `staging-…`만 남았고, 툴팁은 키보드·터치로 열리지 않았다(2026-12-05 점검). */}
       <PageHeader
         title={row.server.name}
         compactActions
-        truncateTitle
         meta={<>
           {row.server.description && (
-            <Tooltip content={row.server.description}><p className="mb-2 truncate type-body text-text-muted">{row.server.description}</p></Tooltip>
+            <Tooltip content={row.server.description} overflow><p className="mb-2 line-clamp-2 wrap-anywhere type-body text-text-muted">{row.server.description}</p></Tooltip>
           )}
           <DetailMeta
             status={<>

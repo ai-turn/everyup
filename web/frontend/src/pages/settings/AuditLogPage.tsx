@@ -19,7 +19,7 @@ type Period = AuditQuery['period'];
 function Sentence({ event }: { event: AuditEvent }) {
   const s = describeAudit(event);
   return (
-    <span className="block truncate text-text">
+    <span className="block wrap-anywhere text-text">
       {s.subject && <>{s.subject} </>}
       {s.target && <b className={`font-medium ${s.mono ? 'font-mono text-[0.92em]' : ''}`}>{s.target}</b>}
       {s.verb && <> <span className={s.tone === 'crit' ? 'text-crit-text' : undefined}>{s.verb}</span></>}
@@ -138,8 +138,8 @@ export function AuditLogPage() {
         const a = auditActor(e);
         return (
           <div className="min-w-0">
-            <p className={`truncate ${a.faint ? 'text-text-faint' : 'text-text'}`}>{a.name}</p>
-            {a.sub && <p className="truncate type-caption text-text-faint">{a.sub}</p>}
+            <Tooltip content={a.name} overflow><p className={`truncate ${a.faint ? 'text-text-faint' : 'text-text'}`}>{a.name}</p></Tooltip>
+            {a.sub && <Tooltip content={a.sub} overflow><p className="truncate type-caption text-text-faint">{a.sub}</p></Tooltip>}
           </div>
         );
       },
@@ -151,14 +151,14 @@ export function AuditLogPage() {
           <div className="min-w-0">
             <Sentence event={e} />
             {/* 좁으면 시각·누가 열이 숨으므로 문장 아래로 접는다(DESIGN.md §4.5). */}
-            <p className={`${FOLD_ABOVE['@2xl']} truncate type-caption text-text-faint`}>
+            <p className={`${FOLD_ABOVE['@2xl']} wrap-anywhere type-caption text-text-faint`}>
               <span className="tabular-nums">{formatDateTime(e.createdAt)}</span> · {a.name}{e.ip && ` · ${e.ip}`}
             </p>
           </div>
         );
       },
     },
-    { key: 'ip', label: '출처', className: 'w-32', hideBelow: '@3xl', render: (e) => <span className="truncate tabular-nums text-text-muted">{e.ip || '-'}</span> },
+    { key: 'ip', label: '출처', className: 'w-32', hideBelow: '@3xl', render: (e) => <Tooltip content={e.ip} overflow><span className="block truncate tabular-nums text-text-muted">{e.ip || '-'}</span></Tooltip> },
     {
       key: 'open', label: <span className="sr-only">펼치기</span>, className: 'w-12', align: 'right', render: (e) => hasAuditDetails(e) && (
         <button type="button" data-row-link aria-expanded={open.has(e.id)} aria-label={open.has(e.id) ? '바뀐 항목 접기' : '바뀐 항목 보기'} onClick={() => toggle(e.id)}

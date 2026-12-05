@@ -1,12 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, EmptyState, LoadErrorBanner, ResourceTable, Section, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, LoadErrorBanner, ResourceTable, Section, StatusLight, TimeRangePicker, Tooltip, type GlobalTimeRange } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { StatusTone } from '../../../components/common/statusTone';
-import { useHeaderActionSlot } from '../../../contexts/BreadcrumbContext';
 import { useInfraMetrics } from '../../../hooks/useInfra';
-import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { api, type AgentServiceFlat, type LogServiceSummary, type UptimeMonitorDay } from '../../../services/api';
 import { formatClock } from '../../../utils/incidentFormat';
 import { formatThroughput } from '../../../utils/systemTransform';
@@ -14,23 +11,28 @@ import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { containerPath } from '../../docker/dockerPaths';
 import { InfraTrends } from '../../infrastructure/components/InfraTrends';
 import { WARNING_PCT } from '../../infrastructure/usage';
-import { CONNECT_STATE, SERVER_CAPABILITIES, serverPath, type ServerCapability } from '../serverPaths';
+import { LEVEL_TEXT } from '../../logs/logLevelStyle';
+import { environmentState } from '../../services/environmentState';
+import { appPath, CONNECT_STATE, SERVER_CAPABILITIES, serverPath, type ServerCapability } from '../serverPaths';
 import { capabilityUnverified, type ServerRow, type TargetIssue } from '../serverStatus';
 import { ChevronRight, Server } from 'lucide-react';
 
 const ISSUE_LINK: Record<TargetIssue['kind'], string> = { monitor: '모니터 보기', container: '컨테이너 보기', app: '앱 보기', infrastructure: '인프라 보기', docker: 'Docker Collector 보기' };
 
-/** 장애 배너(G안, Better Stack): 지금 장애인 대상마다 한 줄. 누르면 그 대상으로 간다. */
+/**
+ * 장애 배너(G안, Better Stack): 지금 장애인 대상마다 한 줄. 누르면 그 대상으로 간다. 이름은 말줄임하지 않고 줄을 바꾼다.
+ * hover는 채움이 아니라 `모니터 보기`의 밑줄이다. 채움(`crit/15`)을 겹치면 12px `crit-text`가 라이트 4.47:1, Latte 4.31:1로 떨어졌다.
+ */
 function IncidentBanners({ issues }: { issues: TargetIssue[] }) {
   if (issues.length === 0) return null;
   return (
     <section aria-label="진행 중 장애" className="flex flex-col gap-label">
       {issues.map((issue) => (
         <Link key={`${issue.kind}-${issue.id}`} to={issue.to}
-          className="flex min-h-11.5 items-center gap-lead rounded-lg border border-crit-border bg-crit-bg px-3.5 text-text transition-colors hover:bg-crit/15">
+          className="group flex min-h-11.5 items-center gap-lead rounded-lg border border-crit-border bg-crit-bg px-3.5 py-2.5 text-text">
           <StatusShape tone="error" />
-          <span className="min-w-0 truncate type-label">{issue.text}</span>
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 type-label-sm text-crit-text">{ISSUE_LINK[issue.kind]}<ChevronRight /></span>
+          <span className="min-w-0 wrap-anywhere type-label">{issue.text}</span>
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap type-label-sm text-crit-text underline-offset-3 group-hover:underline">{ISSUE_LINK[issue.kind]}<ChevronRight /></span>
         </Link>
       ))}
     </section>
@@ -39,18 +41,20 @@ function IncidentBanners({ issues }: { issues: TargetIssue[] }) {
 
 interface Kpi { label: string; value: ReactNode; unit?: string; note?: string; warn?: boolean }
 
-/** 주요 지표 띠: 테두리 하나에 칸을 세로선으로 나눈다(개요의 요약 띠와 같은 틀). */
+/**
+ * 주요 지표 띠: 테두리 하나에 칸을 세로선으로 나눈다(개요의 요약 띠와 같은 틀).
+ * 기준을 넘은 칸은 색만이 아니라 라벨 옆 `▲ 확인 필요`로도 말한다(인프라 차트 머리와 같은 표시). 값과 단위는 한 덩어리로 줄을 바꾼다.
+ */
 function KpiStrip({ cells }: { cells: Kpi[] }) {
   if (cells.length === 0) return null;
   return (
     <section aria-label="주요 지표" className="grid grid-cols-2 divide-border rounded-lg border border-border bg-surface sm:flex sm:divide-x">
       {cells.map((cell) => (
         <div key={cell.label} className="min-w-0 flex-1 px-4.5 py-3.5">
-          <p className="type-caption text-text-faint">{cell.label}</p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-intra type-caption text-text-faint">{cell.label}{cell.warn && <StatusLight tone="warn" label="확인 필요" />}</p>
           <p className="mt-label flex flex-wrap items-baseline gap-x-2">
-            <span className={`type-kpi ${cell.warn ? 'text-attn-text' : 'text-text'}`}>{cell.value}<span className="type-caption text-text-faint">{cell.unit}</span></span>
+            <span className={`whitespace-nowrap type-kpi ${cell.warn ? 'text-attn-text' : 'text-text'}`}>{cell.value}<span className="type-caption text-text-faint">{cell.unit}</span></span>
             {cell.note && <span className="type-caption tabular-nums text-text-faint">{cell.note}</span>}
-            {cell.warn && <span className="sr-only">, 주의 기준 초과</span>}
           </p>
         </div>
       ))}
@@ -59,6 +63,8 @@ function KpiStrip({ cells }: { cells: Kpi[] }) {
 }
 
 const CONTAINER_PREVIEW = 6;
+/** 밑줄 글자 버튼: 같은 화면의 `로그 열기`·`전체 보기`와 같은 모양이다. 밑줄 없는 본문 글자(`Button variant="text"`)는 조작으로 읽히지 않았다. */
+const CONNECT_LINK = 'inline-flex min-h-11 cursor-pointer items-center type-body text-text link-underline sm:min-h-8';
 const containerTone = (container: AgentServiceFlat): StatusTone => !container.seen ? 'idle' : container.healthy ? 'healthy' : 'error';
 const CONTAINER_STATE: Record<StatusTone, [string, string]> = {
   error: ['응답 없음', 'text-crit-text'], warn: ['확인 필요', 'text-attn-text'], healthy: ['실행 중', 'text-text-muted'], idle: ['대기', 'text-text-faint'],
@@ -68,18 +74,20 @@ function ContainersSection({ row }: { row: ServerRow }) {
   const order: Record<StatusTone, number> = { error: 0, warn: 1, idle: 2, healthy: 3 };
   const all = [...row.targets.containers].sort((a, b) => order[containerTone(a)] - order[containerTone(b)] || a.name.localeCompare(b.name));
   const running = all.filter((container) => containerTone(container) === 'healthy').length;
+  // 설치 전에는 컨테이너가 없는지 아직 모른다(§4.7 모르는 것을 단정하지 않는다).
+  const installing = row.targets.docker && environmentState(row.targets.docker) === 'install';
   return (
     <Section label="컨테이너" title="컨테이너" meta={`${all.length} · 실행 중 ${running}`}
       actions={<Link to={serverPath(row.server.id, 'containers')} className="inline-flex min-h-11 items-center type-caption text-text-muted link-underline sm:min-h-0">전체 보기</Link>}>
-      {all.length === 0 ? <p className="py-3 type-body text-text-muted">발견한 컨테이너 없음</p> : (
+      {all.length === 0 ? <p className="py-3 type-body text-text-muted">{installing ? '아직 받은 데이터 없음' : '발견한 컨테이너 없음'}</p> : (
         <ResourceTable rows={all.slice(0, CONTAINER_PREVIEW)} rowKey={(container) => container.key} ariaLabel="컨테이너 요약" columns={[
           { key: 'name', label: '컨테이너', className: '@2xl:w-48', render: (container) => (
             <span className="flex min-w-0 items-center gap-lead">
               <StatusShape tone={containerTone(container)} />
-              <Link data-row-link to={containerPath(row.server.id, container.key)} className="truncate type-label text-text">{container.name}</Link>
+              <Tooltip content={container.name} overflow><Link data-row-link to={containerPath(row.server.id, container.key)} className="truncate type-label text-text">{container.name}</Link></Tooltip>
             </span>
           ) },
-          { key: 'image', label: '이미지', hideBelow: '@2xl', render: (container) => <span className="block truncate font-mono type-caption text-text-faint">{container.image ?? '-'}</span> },
+          { key: 'image', label: '이미지', hideBelow: '@2xl', render: (container) => <Tooltip content={container.image} overflow><span className="block truncate font-mono type-caption text-text-faint">{container.image ?? '-'}</span></Tooltip> },
           { key: 'restarts', label: '재시작', className: 'w-20', align: 'right', render: (container) => (
             <span className={(container.restartCount ?? 0) > 0 ? 'text-attn-text' : 'text-text-muted'}>{container.restartCount ?? 0}</span>
           ) },
@@ -93,7 +101,10 @@ function ContainersSection({ row }: { row: ServerRow }) {
   );
 }
 
-/** 최근 오류 로그: 로그를 보내는 앱마다 가장 최근의 오류(없으면 경고) 한 줄, 새것부터 다섯. */
+/**
+ * 최근 오류 로그: 로그를 보내는 앱마다 가장 최근의 오류(없으면 경고) 한 줄, 새것부터 다섯.
+ * 레벨은 글자로 쓴다(색만으로 오류와 경고를 가르지 않는다). 줄 전체가 그 앱의 로그로 가고, 메시지는 두 줄까지 보인다.
+ */
 function RecentErrorLogs({ serverId, refreshToken }: { serverId: string; refreshToken: number }) {
   const [summary, setSummary] = useState<LogServiceSummary[] | null | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
@@ -109,13 +120,18 @@ function RecentErrorLogs({ serverId, refreshToken }: { serverId: string; refresh
       actions={<Link to={serverPath(serverId, 'logs')} className="inline-flex min-h-11 items-center type-caption text-text-muted link-underline sm:min-h-0">로그 열기</Link>}>
       {summary === undefined ? <div className="h-24 animate-pulse rounded-md bg-surface-hover" />
         : summary === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setSummary(undefined); setAttempt((n) => n + 1); }} /></div>
-          : lines.length === 0 ? <p className="py-3 type-body text-text-muted">24시간 오류·경고 없음</p> : (
-            <ul className="border-t border-border">
+          // 한 번도 로그를 받지 않았으면 오류가 없는지 아직 모른다.
+          : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{summary.some((s) => s.lastReceivedAt) ? '24시간 오류·경고 없음' : '아직 받은 로그 없음'}</p> : (
+            <ul className="@container border-t border-border">
               {lines.map((s) => (
-                <li key={`${s.serviceId ?? s.agentId}-${s.serviceName}`} className="grid grid-cols-[4rem_minmax(0,7rem)_minmax(0,1fr)] gap-3 border-b border-border px-3 cell font-mono type-caption">
-                  <span className="tabular-nums text-text-faint">{formatClock(s.latest!.createdAt, true)}</span>
-                  <span className={`truncate ${s.latest!.level === 'error' ? 'text-crit-text' : 'text-attn-text'}`}>{s.serviceName}</span>
-                  <span className="truncate text-text">{s.latest!.message}</span>
+                <li key={`${s.serviceId ?? s.agentId}-${s.serviceName}`} className="border-b border-border">
+                  <Link to={s.serviceId ? appPath(serverId, s.serviceId, 'logs') : serverPath(serverId, 'logs')}
+                    className="grid grid-cols-[4rem_3rem_minmax(0,1fr)] gap-x-3 gap-y-intra px-3 cell font-mono type-caption-stack transition-[background-color] hover:bg-surface-hover @xl:grid-cols-[4rem_3rem_minmax(0,8rem)_minmax(0,1fr)]">
+                    <span className="tabular-nums text-text-faint">{formatClock(s.latest!.createdAt, true)}</span>
+                    <span className={LEVEL_TEXT[s.latest!.level] ?? 'text-text-muted'}>{s.latest!.level}</span>
+                    <span className="min-w-0 wrap-anywhere text-text-muted">{s.serviceName}</span>
+                    <span className="col-span-full line-clamp-2 wrap-anywhere text-text @xl:col-span-1">{s.latest!.message}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -184,8 +200,6 @@ function Uptime90({ monitorIds, refreshToken }: { monitorIds: string[]; refreshT
 /** onInstallDocker: Docker Collector가 없는 서버에 설치 창을 연다(ADR 0012). 연결할 수 있는 기능의 끝에 둔다. */
 export function ServerOverviewTab({ row, onInstallDocker, refreshToken = 0 }: { row: ServerRow; onInstallDocker?: () => void; refreshToken?: number }) {
   const navigate = useNavigate();
-  const slot = useHeaderActionSlot();
-  const desktop = useMediaQuery('(min-width: 1024px)');
   const [range, setRange] = useState<GlobalTimeRange>('6h');
   const infra = row.targets.infrastructure;
   const { data: metrics, loading: metricsLoading, error: metricsError } = useInfraMetrics(infra?.id ?? '', range, refreshToken);
@@ -234,20 +248,20 @@ export function ServerOverviewTab({ row, onInstallDocker, refreshToken = 0 }: { 
 
   return (
     <div className="flex flex-col gap-section">
-      {/* 차트의 기간은 넓은 화면에서 상단 줄 오른쪽이다(G안). 좁은 화면은 차트 위에 둔다. */}
-      {infra && desktop && slot && createPortal(<TimeRangePicker size="sm" value={range} onChange={setRange} />, slot)}
       <div className="flex flex-col gap-group">
         <IncidentBanners issues={issues} />
         <KpiStrip cells={cells} />
       </div>
       {row.containers !== null && <ContainersSection row={row} />}
+      {/* 기간은 그것이 거는 차트 묶음의 머리에 둔다(인프라 탭과 같은 자리). 상단 줄에 두면 탭을 바꿀 때 같은 조작이 자리를 옮겼다. */}
       {infra && (
-        <Section label="인프라 추세" title="인프라" actions={!desktop && <TimeRangePicker value={range} onChange={setRange} />}>
+        <Section label="인프라 추세" title="인프라" actions={<TimeRangePicker value={range} onChange={setRange} />}>
           <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} range={range} showHeading={false} />
         </Section>
       )}
       {(row.capabilities.logs !== null || row.targets.monitors.length > 0) && (
-        <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        // 3:2는 두 섹션이 다 있을 때만이다. 하나뿐이면 전체 폭을 쓴다(`로그 열기`가 화면 가운데에 떠 있었다).
+        <div className={`grid gap-x-10 gap-y-section ${row.capabilities.logs !== null && row.targets.monitors.length > 0 ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
           {row.capabilities.logs !== null && <RecentErrorLogs serverId={row.server.id} refreshToken={refreshToken} />}
           {row.targets.monitors.length > 0 && <Uptime90 monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />}
         </div>
@@ -255,9 +269,9 @@ export function ServerOverviewTab({ row, onInstallDocker, refreshToken = 0 }: { 
       {(connectable.length > 0 || onInstallDocker) && (
         <section aria-labelledby="server-connectable" className="space-y-label">
           <h2 id="server-connectable" className="type-section-title text-text">연결할 수 있는 기능</h2>
-          <div className="-mx-2 flex flex-wrap gap-x-2">
-            {connectable.map(({ key }) => <Button key={key} variant="text" className="px-2" onClick={() => startConnect(key)}>{connectAction(key)}</Button>)}
-            {onInstallDocker && <Button variant="text" className="px-2" onClick={onInstallDocker}>{DOCKER_INSTALL}</Button>}
+          <div className="flex flex-wrap gap-x-4">
+            {connectable.map(({ key }) => <button key={key} type="button" className={CONNECT_LINK} onClick={() => startConnect(key)}>{connectAction(key)}</button>)}
+            {onInstallDocker && <button type="button" className={CONNECT_LINK} onClick={onInstallDocker}>{DOCKER_INSTALL}</button>}
           </div>
         </section>
       )}
