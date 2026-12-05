@@ -236,10 +236,11 @@
   margin-top: 0.125rem;
 }
 
-/* 본문 섹션 제목(G안 h2): 14px 600. 위계는 크기보다 굵기와 간격으로 준다. */
+/* 본문 섹션 제목(h2): 16px 600. 그 안의 카드·차트 제목(h3, type-card-title 16px 500)과 크기가 같고 굵기가 한 단계 위다.
+   2026-12-05까지 14px라 h2가 그 아래 h3보다 작아 위계가 뒤집혀 있었다(서버 개요의 인프라 → CPU). */
 @utility type-section-title {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--text-base);
+  line-height: 1.5rem;
   font-weight: 600;
 }
 
@@ -370,7 +371,6 @@ body {
      공백 없는 긴 토큰(URL·ID)은 anywhere로 넘치지 않게 한다. 코드 블록은 각자 break-all을 건다. */
   word-break: keep-all;
   overflow-wrap: anywhere;
-  transition: background-color 0.3s ease, color 0.3s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -383,12 +383,27 @@ body {
     outline-offset: 2px;
   }
 
+  /* 링 색을 처음부터 focus로 둔다. 기본값(currentColor)이면 transition-colors(outline-color 포함)가 포커스 순간 링을
+     글자색·바탕색에서 파랑으로 150ms 동안 바꿔, 빠르게 Tab을 누르면 링이 흐리게만 보였다. */
+  * {
+    outline-color: var(--focus);
+  }
+
   /* Recharts 3 accessibilityLayer가 svg를 포커스 가능하게 만들어 클릭 시
      브라우저 기본 링(Windows Chrome=검정)이 뜬다. 마우스 클릭만 숨기고
      키보드 포커스(:focus-visible)는 위 primary 링을 유지한다.
      막대를 누를 때는 svg 안의 <g tabindex="-1">가 포커스를 받으므로 래퍼 전체에 건다. */
   .recharts-wrapper :focus:not(:focus-visible) {
     outline: none;
+  }
+}
+
+/* 모달 <dialog>는 어느 폭에서도 양옆에 16px을 남긴다(DESIGN.md §7). 창마다 w-full이라 390px에서 화면 양끝에 붙었다.
+   폭의 상한(max-w-*)은 창이 정한다. 화면 전체를 덮는 투명 틀(max-w-none, AddServiceModal)은 안쪽 p-4가 여백이다.
+   창의 w-full을 이겨야 하므로 base가 아니라 utilities 층이다. */
+@layer utilities {
+  dialog:modal:not(.max-w-none) {
+    width: calc(100% - 2rem);
   }
 }
 
@@ -467,16 +482,6 @@ body {
 
 .animate-slide-in-right {
   animation: slide-in-from-right 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
-}
-
-/* Dialog enter: ConfirmDialog 줌 */
-@keyframes zoom-in-95 {
-  from { transform: scale(0.95); }
-  to { transform: scale(1); }
-}
-
-.animate-zoom-in {
-  animation: zoom-in-95 0.2s ease-out both;
 }
 
 /* Custom Scrollbar: 사이드패널 등 스크롤 영역 */

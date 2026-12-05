@@ -2,7 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { env } from '../../config/env';
-import logo from '../../assets/logo.webp';
+import { BrandMark } from './BrandMark';
 import { DemoScenarioSwitcher } from './DemoScenarioSwitcher';
 import { DemoHelpLinks } from './DemoHelpLinks';
 import { OPEN_PALETTE_EVENT } from './CommandPalette';
@@ -96,9 +96,8 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
 
   return (
     <aside className="hidden w-58 shrink-0 flex-col gap-heading border-r border-border bg-bg-subtle px-3 pt-3.5 pb-4 lg:flex">
-      <Link to="/" className="flex h-9 items-center gap-2 rounded-md px-2.5 text-text">
-        <img src={logo} alt="" className="h-6 w-6 rounded object-contain" />
-        <span className="type-card-title">EveryUp</span>
+      <Link to="/" className="flex h-9 items-center rounded-md px-2.5">
+        <BrandMark />
       </Link>
 
       {env.isDemoMode && (

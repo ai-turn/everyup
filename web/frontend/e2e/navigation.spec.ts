@@ -54,6 +54,28 @@ test.describe('desktop', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('moving to another screen from the sidebar puts focus on the body, but a focused tab keeps it', async ({ page }) => {
+    await page.goto('./');
+    const body = page.locator('main [data-scroll-y]');
+    await expect(mainNav(page)).toBeVisible();
+    // 첫 화면은 포커스를 옮기지 않는다: 첫 Tab은 본문 바로가기다.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: '본문 바로가기' })).toBeFocused();
+
+    await mainNav(page).getByRole('link', { name: '서버', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/servers$/);
+    await expect(body).toBeFocused();
+
+    // 서버 상세의 탭은 경로로 바뀌지만 포커스는 누른 탭에 남는다.
+    await page.goto(`./servers/${EDGE}`);
+    const tab = page.getByRole('tab', { name: /^업타임/ });
+    await tab.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/uptime$`));
+    await expect(tab).toBeFocused();
+  });
+
   test('the chevron works from the keyboard, and collapsed sub-items are not in the tab order', async ({ page }) => {
     await page.goto('./servers');
     const settings = mainNav(page).getByRole('link', { name: '환경 설정', exact: true });

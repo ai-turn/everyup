@@ -2,8 +2,12 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { THEMES, type Theme } from './themes';
 
 interface ThemeContextType {
+  /** 지금 화면에 걸린 테마. 시스템을 따를 때는 OS에 맞춘 light/dark다. */
   theme: Theme;
-  setTheme: (theme: Theme) => void;
+  /** 고른 테마가 없어 OS 설정을 따르는 중인지. */
+  followsSystem: boolean;
+  /** 'system'은 저장한 선택을 지우고 다시 OS 설정을 따른다. */
+  setTheme: (theme: Theme | 'system') => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -22,6 +26,7 @@ function storedTheme(): Theme | null {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => storedTheme() ?? systemTheme());
+  const [followsSystem, setFollowsSystem] = useState(() => storedTheme() === null);
 
   // 첫 페인트 전 적용은 public/theme-init.js가 한다. 여기서는 이후 변경만 반영한다.
   useEffect(() => {
@@ -39,15 +44,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // 저장은 명시적 선택일 때만 — 시스템 기본값까지 저장하면 OS 테마를 바꿔도 따라가지 않는다.
-  const setTheme = (next: Theme) => {
+  const setTheme = (next: Theme | 'system') => {
     try {
-      localStorage.setItem('theme', next);
+      if (next === 'system') localStorage.removeItem('theme');
+      else localStorage.setItem('theme', next);
     } catch { /* 저장 못 해도 이번 세션에는 적용한다 */ }
-    setThemeState(next);
+    setFollowsSystem(next === 'system');
+    setThemeState(next === 'system' ? systemTheme() : next);
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, followsSystem, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

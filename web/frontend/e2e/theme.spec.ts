@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { THEMES } from '../src/contexts/themes';
 
-// 테마 8종(tokens.css)과 선택 저장. 기본값은 OS의 라이트/다크를 따르고, 고른 테마는 localStorage에 남는다.
+// 테마 8종(tokens.css)과 선택 저장, 그리고 OS로 돌아가는 `시스템`. 기본값은 OS의 라이트/다크를 따르고, 고른 테마는 localStorage에 남는다.
 // 선택은 환경 설정의 "화면" 섹션에서만 한다.
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`without a saved choice the theme follows the OS ${colorScheme} preference`, async ({ page }) => {
@@ -24,8 +24,9 @@ test('settings switches every theme by radio and the choice survives a reload', 
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('./settings');
   const picker = page.getByRole('radiogroup', { name: '테마', exact: true });
-  await expect(picker.getByRole('radio')).toHaveCount(THEMES.length);
-  // body는 background-color를 0.3s 전환하므로 중간값이 잡힌다. 전환되지 않는 토큰 값을 읽는다.
+  // 첫 선택지는 `시스템`(OS를 따른다)이고, 고른 적이 없으니 그것이 선택되어 있다.
+  await expect(picker.getByRole('radio')).toHaveCount(THEMES.length + 1);
+  await expect(picker.getByRole('radio', { name: '시스템', exact: true })).toBeChecked();
   const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   const seen = new Set<string>();
   for (const { label, value: theme } of THEMES) {
@@ -47,4 +48,12 @@ test('settings switches every theme by radio and the choice survives a reload', 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'mocha');
   await expect(picker.getByRole('radio', { name: 'Catppuccin Mocha', exact: true })).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('mocha');
+
+  // `시스템`은 저장한 선택을 지우고 OS로 돌아간다. OS 설정이 바뀌면 다시 따라간다.
+  await picker.getByText('시스템', { exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(picker.getByRole('radio', { name: '시스템', exact: true })).toBeChecked();
 });
