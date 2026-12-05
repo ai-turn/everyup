@@ -16,7 +16,7 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New
-  text: v1.6.1 · Uptime bars you can read by height, a theme that follows your system
+  text: v1.6.1 · Failed checks stand out in uptime bars, and the theme can follow your system
   link: https://github.com/ai-turn/everyup/releases/tag/v1.6.1
 
 carousel:
@@ -31,7 +31,7 @@ carousel:
     alt: The all-logs screen. For each of 7 apps, its collection status, error and warning counts and trends over the last 24 hours, and its latest log, followed by the frequent errors and warnings.
   - title: Infrastructure
     image: infra
-    alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network In and Out. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.
+    alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network received and sent. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.
   - title: API requests
     image: api
     alt: The API requests tab of the api container on the prod-server server. A status code mix bar, request count, error rate and p95 response time tiles, a trend chart with request and error bars per 10 minutes and a deploy marker, and a per-endpoint table of requests, error rate, p95 and last error.
