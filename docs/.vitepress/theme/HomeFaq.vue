@@ -29,7 +29,7 @@ const items = computed<Item[]>(() =>
           q: 'Docker 없이도 쓸 수 있나요?',
           a: [
             '대시보드 서버에는 Docker가 필요합니다. Web을 컨테이너로 실행하기 때문입니다. 모니터링할 서버에는 Docker가 없어도 됩니다.',
-            '웹사이트와 포트는 Web만으로 HTTP·TCP·Ping으로 검사하고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector로 보냅니다.',
+            '웹사이트와 포트는 Web만 있으면 HTTP·TCP·Ping으로 검사할 수 있고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector로 보냅니다.',
           ],
           links: [
             { text: '업타임 모니터 추가하기', href: '/guide/uptime-monitors' },
@@ -116,7 +116,6 @@ const items = computed<Item[]>(() =>
     <div class="home-faq-inner">
       <div class="home-head">
         <h2 id="home-faq-heading" class="home-h2">{{ ko ? '자주 묻는 질문' : 'FAQ' }}</h2>
-        <p class="home-lede">{{ ko ? '설치하기 전에 많이 확인하는 내용을 모았습니다.' : 'What people usually check before installing.' }}</p>
       </div>
       <div>
         <details v-for="item in items" :key="item.q" class="home-faq-item">
@@ -134,7 +133,7 @@ const items = computed<Item[]>(() =>
 </template>
 
 <style scoped>
-/* 폭·좌우 여백·위 간격은 .home-section, 제목은 .home-h2·.home-lede (custom.css) */
+/* 폭·좌우 여백·위 간격은 .home-section, 제목은 .home-h2 (custom.css) */
 @media (min-width: 960px) {
   .home-faq-inner {
     display: grid;
@@ -159,8 +158,8 @@ const items = computed<Item[]>(() =>
   gap: 16px;
   min-height: 56px;
   padding: 12px 0;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 1rem;
+  line-height: 1.5;
   font-weight: 600;
   color: var(--vp-c-text-1);
   cursor: pointer;
@@ -189,8 +188,10 @@ const items = computed<Item[]>(() =>
     transition: none;
   }
 }
-.home-faq-item summary:hover {
-  color: var(--vp-c-brand-1);
+@media (hover: hover) {
+  .home-faq-item summary:hover {
+    color: var(--vp-c-brand-1);
+  }
 }
 .home-faq-item summary:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
@@ -202,8 +203,8 @@ const items = computed<Item[]>(() =>
 }
 .home-faq-answer p {
   margin: 0 0 8px;
-  font-size: 15px;
-  line-height: 26px;
+  font-size: 0.9375rem; /* 15px */
+  line-height: 1.75;
   color: var(--vp-c-text-2);
   text-wrap: pretty;
 }
@@ -230,7 +231,9 @@ const items = computed<Item[]>(() =>
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.home-faq-links a:hover {
-  color: var(--vp-c-brand-2);
+@media (hover: hover) {
+  .home-faq-links a:hover {
+    color: var(--vp-c-brand-2);
+  }
 }
 </style>

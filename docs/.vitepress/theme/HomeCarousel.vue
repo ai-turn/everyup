@@ -36,13 +36,6 @@ let pendingTimer: ReturnType<typeof setTimeout> | undefined
 function select(i: number) {
   index.value = i
   loadedUpTo.value = Math.max(loadedUpTo.value, i + 1)
-  // 휴대폰에서 탭 줄이 가로로 밀리므로 선택한 탭이 보이게 한다 (페이지 세로 스크롤은 건드리지 않는다)
-  const list = tablist.value
-  const tab = list?.children[i] as HTMLElement | undefined
-  if (list && tab) {
-    if (tab.offsetLeft < list.scrollLeft) list.scrollLeft = tab.offsetLeft
-    else if (tab.offsetLeft + tab.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = tab.offsetLeft + tab.offsetWidth - list.clientWidth
-  }
 }
 
 function go(i: number, focus = false) {

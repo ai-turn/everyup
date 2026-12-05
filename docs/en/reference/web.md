@@ -56,7 +56,7 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
 ### Server
 
 - **`EVERYUP_PUBLIC_URL`**\
-  External address users and monitored servers use to reach Web. Used in invite and password reset links, the target and acknowledge links in alert messages, Docker installation commands, direct OTLP setup, and infrastructure Collector configuration. It does not publish any page without sign-in (public status pages were removed). Must be an absolute http(s) URL without credentials, query, or fragment
+  External address users and monitored servers use to reach Web. Used in invite and password reset links, the target and acknowledge links in alert messages, Docker installation commands, direct OTLP setup, and infrastructure Collector configuration. It does not publish any page without sign-in. Must be an absolute http(s) URL without credentials, query, or fragment
 - **`EVERYUP_SERVER_HOST`** · default `0.0.0.0`\
   Bind address
 - **`EVERYUP_SERVER_PORT`** · default `3001`\

@@ -29,8 +29,12 @@
   --vp-button-brand-hover-bg: #1e54cc;
   --vp-button-brand-active-bg: #1d4db8;
 
-  /* 인라인 코드가 링크와 같은 파랑이면 누를 수 있어 보인다. 링크 안의 코드만 파랑(--vp-code-link-color). */
+  /* 인라인 코드가 링크와 같은 파랑이면 누를 수 있어 보인다. 링크 안의 코드만 파랑(--vp-code-link-color).
+     링크 안의 코드는 회색 코드 바탕 위라 brand-1이 4.44:1이다. 한 단계 진한 brand-2(5.88:1)를 쓴다. 다크는 기본값이 통과한다 */
   --vp-code-color: var(--vp-c-text-1);
+  --vp-code-link-color: var(--vp-c-brand-2);
+  /* 기본 hover도 brand-2라 바뀌지 않는다. hover는 글자색으로 */
+  --vp-code-link-hover-color: var(--vp-c-text-1);
   /* 코드 블록 언어 라벨: 기본 text-3은 2.9:1 */
   --vp-code-lang-color: var(--vp-c-text-2);
   /* 흰 바탕이어야 github-light-default 토큰이 전부 4.5:1을 넘는다(주석 #6e7781 = 4.55). 경계는 아래 보더가 맡는다. */
@@ -59,6 +63,7 @@
 
 .dark {
   /* 제품 기본 다크 테마(tokens.css [data-theme='dark']). 다크 스크린샷 바탕(#0a0a0b)과 페이지 바탕이 같아져 경계가 생기지 않는다 */
+  --vp-code-link-color: var(--vp-c-brand-1);
   --vp-c-bg: #0a0a0b; /* bg */
   --vp-c-bg-alt: #141416; /* surface */
   --vp-c-bg-soft: #1c1c20; /* surface-hover */
@@ -137,27 +142,27 @@ html:not(.dark) .only-dark {
   max-width: var(--home-width);
   margin-inline: auto;
 }
-/* 섹션 제목 + 한 줄 설명. 구성도·질문·마무리가 같은 크기를 쓴다 (휴대폰 히어로 h1 28px보다 한 단계 작게) */
+/* 섹션 제목 + 한 줄 설명. 구성도·질문·마무리가 같은 크기를 쓴다 (휴대폰 히어로 h1 28px보다 한 단계 작게).
+   홈의 글자 크기는 rem, 행간은 단위 없는 값이다: 브라우저 기본 글꼴 크기를 키우면 함께 커진다 (16px 기준 값은 주석) */
 .home-h2 {
   margin: 0;
   border: 0;
   padding: 0;
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 1.5rem; /* 24px */
+  line-height: 1.3;
   font-weight: 700;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.007em;
   color: var(--vp-c-text-1);
 }
 @media (min-width: 640px) {
   .home-h2 {
-    font-size: 28px;
-    line-height: 36px;
+    font-size: 1.75rem; /* 28px */
   }
 }
 .home-lede {
   margin: var(--home-gap-xs) 0 0;
-  font-size: 16px;
-  line-height: 26px;
+  font-size: 1rem;
+  line-height: 1.625;
   color: var(--vp-c-text-2);
   text-wrap: pretty;
 }
@@ -171,52 +176,45 @@ html:not(.dark) .only-dark {
   scroll-margin-top: calc(var(--vp-nav-height) + 16px); /* 기능 카드 제목으로 스크롤할 때 탭이 상단 바에 가리지 않게 */
 }
 /* 화면 이름 탭: 스크린샷 바로 위, 왼쪽 끝을 스크린샷과 맞춘다. 선택 탭은 앱 탭처럼 강조색 밑줄.
-   한 줄로 두고 넘치면 가로로 민다(휴대폰). 누르는 영역은 44px (WCAG 2.5.8) */
+   넘치면 줄을 바꾼다: 가로로 밀면 휴대폰에서 끝 탭이 보이는 단서 없이 화면 밖에 숨었다. 누르는 영역은 44px (WCAG 2.5.8) */
 .home-carousel-tabs {
   display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  column-gap: 24px;
   margin-bottom: var(--home-gap-xs);
 }
-.home-carousel-tabs::-webkit-scrollbar {
-  display: none;
-}
 .home-carousel-tab {
-  flex: none;
   display: inline-flex;
   align-items: center;
   position: relative;
   min-height: 44px;
-  padding: 0 12px;
-  font-size: 14px;
+  padding: 0;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--vp-c-text-2);
   transition: color 0.2s;
 }
-.home-carousel-tab:first-child {
-  padding-left: 0;
-}
-.home-carousel-tab:hover {
-  color: var(--vp-c-text-1);
+@media (hover: hover) {
+  .home-carousel-tab:hover {
+    color: var(--vp-c-text-1);
+  }
 }
 .home-carousel-tab[aria-selected='true'] {
   color: var(--vp-c-text-1);
 }
-/* 굵기는 바꾸지 않는다: 굵어지면 글자 폭이 늘어 옆 탭이 밀린다. 밑줄은 글자 폭만큼 (첫 탭은 왼쪽 여백이 없다) */
+/* 굵기는 바꾸지 않는다: 굵어지면 글자 폭이 늘어 옆 탭이 밀린다. 밑줄은 글자 폭만큼 */
 .home-carousel-tab[aria-selected='true']::after {
   content: '';
   position: absolute;
-  inset: auto 12px 0;
+  inset: auto 0 0;
   height: 2px;
   border-radius: 1px;
   background-color: var(--vp-c-brand-1);
 }
-.home-carousel-tab:first-child::after {
-  left: 0;
-}
+/* 탭에 좌우 여백이 없어 링은 바깥에 둔다 (안쪽이면 첫·끝 글자를 덮는다) */
 .home-carousel-tab:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
+  outline-offset: 2px;
   border-radius: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -284,6 +282,8 @@ html:not(.dark) .only-dark {
   display: flex;
   flex-direction: column;
 }
+/* 영역 모서리(10px)는 "칩 6px + 안쪽 여백 16px"보다 작다. 영역과 칩은 겹친 면이 아니라 서버와 그 안의 설치물이라는
+   별개 면으로 보고 그대로 둔다: 맞추면 22px이 되어 모서리 상한(제품 rounded-xl 12px)을 넘는다 */
 .topology-zone {
   display: flex;
   flex-direction: column;
@@ -447,8 +447,11 @@ html:not(.dark) .only-dark {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.topology a:hover {
-  color: var(--vp-c-brand-2);
+/* hover는 마우스처럼 hover가 있는 포인터에서만: 터치에서는 누른 뒤에도 hover 색이 남는다. 홈 CSS(Home*.vue 포함) 전체가 같다 */
+@media (hover: hover) {
+  .topology a:hover {
+    color: var(--vp-c-brand-2);
+  }
 }
 /* 터치 기기: 링크 글자(18~22px 높이)는 그대로 두고 누르는 영역만 위아래로 8px씩 넓힌다.
    ponytail: 34~38px로 WCAG 2.5.8(24px)은 넘지만 44px은 아니다. 44px은 칩 간격을 늘려야 한다. */
@@ -502,30 +505,28 @@ html:not(.dark) .only-dark {
   white-space: nowrap;
   color: var(--vp-c-text-1);
 }
-/* 알림 채널: 채널마다 한 줄. 한 칩에 이어 쓰면 좁은 영역에서 구분점이 줄 끝에 걸린다 */
+/* 알림 채널: 채널마다 한 줄. 한 칩에 이어 쓰면 좁은 영역에서 구분점이 줄 끝에 걸린다.
+   눌리지 않는 이름이라 테두리 칸이 아니라 글자 목록이다 (칸이면 버튼처럼 보였다) */
 .topology .topology-channels {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .topology .topology-channels li {
   margin: 0;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 6px;
-  padding: 8px 14px;
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
   color: var(--vp-c-text-1);
 }
-/* 이 구성의 핵심: 모니터링할 서버는 밖으로만 연결한다 */
+/* 이 구성의 핵심: 모니터링할 서버는 밖으로만 연결한다. 굵기로 강조하고 색은 글자색이다 (파랑이면 옆 링크와 같아 눌릴 것처럼 보였다) */
 .topology-edge p > strong {
   display: block;
   font-weight: 600;
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
 }
 .topology figcaption {
   margin-top: 32px;
@@ -605,23 +606,27 @@ html:not(.dark) .only-dark {
   max-width: none;
   margin-inline: auto;
 }
+/* 브랜드 줄은 누를 수 없으므로 강조색(파랑)이 아니라 글자색이다. 위계는 크기가 맡는다 */
+.VPHero {
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+}
 .VPHero .name {
-  font-size: 17px;
+  font-size: 1.0625rem; /* 17px */
   line-height: 1.3;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.01em;
 }
 .VPHero .text {
   margin-top: var(--home-gap-sm);
-  font-size: 34px;
+  font-size: 2.125rem; /* 34px */
   line-height: 1.25;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.012em;
   color: var(--vp-c-text-1);
 }
 .VPHero .tagline {
   max-width: 600px;
   margin-inline: auto;
   padding-top: var(--home-gap-sm);
-  font-size: 17px;
+  font-size: 1.0625rem; /* 17px */
   line-height: 1.7;
   font-weight: 400;
   color: var(--vp-c-text-2);
@@ -632,31 +637,31 @@ html:not(.dark) .only-dark {
 }
 @media (min-width: 640px) {
   .VPHero .name {
-    font-size: 26px;
+    font-size: 1.625rem; /* 26px */
   }
   .VPHero .text {
-    font-size: 46px;
+    font-size: 2.875rem; /* 46px */
   }
   .VPHero .tagline {
-    font-size: 19px;
+    font-size: 1.1875rem; /* 19px */
   }
 }
 @media (min-width: 960px) {
   .VPHero .name {
-    font-size: 28px;
+    font-size: 1.75rem; /* 28px */
   }
   .VPHero .text {
-    font-size: 56px;
+    font-size: 3.5rem; /* 56px */
   }
   .VPHero .tagline {
     max-width: 640px;
-    font-size: 20px;
+    font-size: 1.25rem; /* 20px */
   }
 }
 /* 모바일: 히어로가 첫 화면을 다 차지하지 않게 문장을 줄이고, GitHub(세 번째 버튼)은 메뉴의 아이콘이 대신한다 */
 @media (max-width: 639px) {
   .VPHero .text {
-    font-size: 28px;
+    font-size: 1.75rem; /* 28px */
   }
   .VPHero .actions .action:nth-child(3) {
     display: none;
@@ -713,8 +718,13 @@ html:not(.dark) .only-dark {
   height: 40px;
   color: var(--vp-c-text-2);
 }
-.home-install-copy:hover {
-  color: var(--vp-c-text-1);
+@media (hover: hover) {
+  .home-install-copy:hover {
+    color: var(--vp-c-text-1);
+  }
+  .home-install-note a:hover {
+    color: var(--vp-c-brand-2);
+  }
 }
 .home-install-copy:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
@@ -738,9 +748,6 @@ html:not(.dark) .only-dark {
   color: var(--vp-c-brand-1);
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-.home-install-note a:hover {
-  color: var(--vp-c-brand-2);
 }
 
 /* 히어로 버튼: 터치 대상 44px (기본 40px). 굵기는 제품 Button(font-medium)과 같은 500.
@@ -776,13 +783,9 @@ html:not(.dark) .only-dark {
   height: 16px;
   background-color: currentColor;
   mask: var(--hero-icon) center / contain no-repeat;
-  transition: transform 0.2s;
 }
 :is(.VPHero, .home-closing) .VPButton.brand::after {
   --hero-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E");
-}
-:is(.VPHero, .home-closing) .VPButton.brand:hover::after {
-  transform: translateX(3px);
 }
 .VPHero .VPButton.alt::after {
   background-color: var(--vp-c-brand-1);
@@ -790,13 +793,13 @@ html:not(.dark) .only-dark {
 .VPHero .VPButton[href*='/demo/']::after {
   --hero-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
 }
-.VPHero .VPButton[href*='/demo/']:hover::after {
-  transform: translate(2px, -2px);
-}
-@media (prefers-reduced-motion: reduce) {
-  :is(.VPHero, .home-closing) .VPButton::after {
-    transition: none;
-  }
+
+/* 홈 푸터 한 줄(config.mts footer): 링크 사이를 가운뎃점 대신 간격으로 나누고, 좁으면 항목 단위로 줄을 바꾼다 */
+.VPFooter .message {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 16px;
 }
 
 .screenshot-caption {
@@ -811,8 +814,10 @@ html:not(.dark) .only-dark {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.screenshot-caption a:hover {
-  color: var(--vp-c-brand-2);
+@media (hover: hover) {
+  .screenshot-caption a:hover {
+    color: var(--vp-c-brand-2);
+  }
 }
 
 /* 상단 바 메뉴는 theme/index.ts가 검색 앞(nav-bar-content-before)에 다시 그린다.

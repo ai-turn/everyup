@@ -65,16 +65,16 @@ cards:
     title: Recurring error logs
     details: Logs from containers and apps in one place, with error and warning trends. Repeated messages are grouped into patterns.
     link: /en/guide/introduction#features
-    linkText: See the log features
+    linkText: See the feature table
     screen: logs
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>'
-    title: Outage alerts and response
+    title: Missed outages
     details: Alerts go to Telegram, Discord, Slack, email, ntfy, or a webhook. Repeat alerts stop once someone acknowledges the outage, and maintenance windows stay quiet.
     link: /en/guide/notifications
     linkText: Set up notifications
     screen: alerts
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>'
-    title: One dashboard for the team
+    title: Changes no one can trace
     details: Admin and read-only accounts split permissions. Automation uses API tokens, and the audit log records who changed what.
     link: /en/guide/users-roles
     linkText: See users and roles

@@ -5,7 +5,7 @@ pageClass: reference-page
 
 # Docker Collector 설정
 
-EveryUp Docker Collector는 모니터링할 Docker 호스트에서 실행하는 수집기입니다.
+EveryUp Docker Collector는 모니터링할 Docker 호스트에서 실행합니다.
 선택한 수집 범위에 따라 컨테이너 상태, stdout/stderr 로그, 호스트 메트릭을 수집해 Web으로 보냅니다.
 앱이나 프록시가 access log를 stdout/stderr로 남기면 요청 메서드·경로·상태 코드도 추출합니다.
 

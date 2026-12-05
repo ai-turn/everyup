@@ -65,16 +65,16 @@ cards:
     title: 반복되는 오류 로그
     details: 컨테이너와 앱 로그를 한곳에 모읍니다. 오류·경고가 언제 늘었는지 추이로 보여 주고, 같은 메시지는 패턴 하나로 묶습니다.
     link: /guide/introduction#핵심-기능
-    linkText: 로그 기능 보기
+    linkText: 핵심 기능 표 보기
     screen: logs
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>'
-    title: 장애 알림과 대응
+    title: 놓친 장애
     details: 알림은 Telegram·Discord·Slack·이메일·ntfy·Webhook으로 보냅니다. 팀원 한 명이 장애를 확인하면 반복 알림이 멈추고, 점검 시간에는 알림을 보내지 않습니다.
     link: /guide/notifications
     linkText: 알림 설정하기
     screen: alerts
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>'
-    title: 팀이 함께 쓰는 대시보드
+    title: 누가 바꿨는지 모르는 설정
     details: 계정 권한은 관리자와 읽기 전용 두 가지입니다. 자동화에는 API 토큰을 쓰고, 누가 무엇을 바꿨는지는 감사 로그에 남습니다.
     link: /guide/users-roles
     linkText: 사용자와 역할 보기
