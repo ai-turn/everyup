@@ -134,8 +134,9 @@ test('a usage over the warning line is marked in the key figures, not only by co
   // batch-host-01: 인프라 확인 필요(CPU 76.1%).
   await page.goto('./servers/server_mock_batch_host_01');
   const figures = page.getByRole('tabpanel').getByRole('region', { name: '주요 지표' });
-  await expect(figures).toContainText('CPU76%');
-  await expect(figures.getByText('주의 기준 초과', { exact: false }).first()).toBeAttached();
+  await expect(figures).toContainText('76%');
+  // 색만이 아니라 라벨 옆의 보이는 `▲ 확인 필요`가 말한다(화면 낭독기도 같은 글자를 읽는다).
+  await expect(figures.getByText('확인 필요', { exact: true })).toBeVisible();
 });
 
 test('arrow keys move through tabs without piling up history', async ({ page }) => {

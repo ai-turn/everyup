@@ -629,7 +629,8 @@ test('the overview tab says which section failed to load and retries it in place
 
   state.failures.clear();
   await logs.getByRole('button', { name: '다시 시도' }).click();
-  await expect(logs).toContainText('24시간 오류·경고 없음');
+  // 이 서버는 로그를 한 번도 받지 않았다. 받기 전에는 오류가 없다고 단정하지 않는다.
+  await expect(logs).toContainText('아직 받은 로그 없음');
   await uptime.getByRole('button', { name: '다시 시도' }).click();
   await expect(uptime.getByText('장애 0일')).toBeVisible();
 });
