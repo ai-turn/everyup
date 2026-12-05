@@ -135,7 +135,7 @@ export function OverviewPage() {
     <div className="page-stack">
       <PageHeader menu
         title="개요"
-        titleNote={total > 0 ? `${total}개 서버 · 24시간` : undefined}
+        titleNote={total > 0 ? `${total}개 서버` : undefined}
         // 갱신 상태는 상세 화면과 같은 RefreshStatus다. 메뉴 화면이라 데스크톱은 AppHeader로 간다.
         meta={<RefreshStatus updatedAt={refreshedAt} failed={failedLabels.length > 0} onRefresh={handleRefresh} refreshing={spinning}
           autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />}
@@ -408,14 +408,16 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
       </div>
       <ul className="border-b border-border">
         {rows.map((row) => {
-          const cause = row.issues.length > 0
-            ? row.issues.map((issue) => `${issue.name === row.server.name ? '' : `${issue.name} `}${issue.detail}${issue.threshold !== undefined ? ` · 기준 ${issue.threshold}%` : ''}`).join(' · ')
+          // 표는 경과 열이 지속 시간을 말하므로 원인에 `, 6분째`를 붙이지 않는다. 경과 열이 없는 좁은 화면의 둘째 줄만 붙인다.
+          const causeOf = (withElapsed: boolean) => row.issues.length > 0
+            ? row.issues.map((issue) => `${issue.name === row.server.name ? '' : `${issue.name} `}${issue.detail}${withElapsed && issue.elapsed ? `, ${issue.elapsed}째` : ''}${issue.threshold !== undefined ? ` · 기준 ${issue.threshold}%` : ''}`).join(' · ')
             : row.cause?.text ?? '';
           const episodes = timeline.filter((episode) => episode.targetPath.startsWith(serverPrefix(row.server.id)));
           const longest = episodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
           // 진행 중 업타임 장애를 누가 맡았는지 흐린 글자로만 보인다. 확인 버튼은 상세에만 둔다(목록에서 실수로 누르지 않게).
+          // 맡지 않은 장애는 `확인 안 됨`이 아니라 `맡은 사람 없음`이다: 바로 옆 상태 열의 `확인 필요`와 같은 상태로 읽혔다(DESIGN.md §4.13).
           const outages = episodes.filter((episode) => episode.id !== undefined);
-          const ackNote = outages.length === 0 ? '' : outages.every((episode) => episode.ack) ? `${outages[0].ack?.by} 확인` : '확인 안 됨';
+          const ackNote = outages.length === 0 ? '' : outages.every((episode) => episode.ack) ? `${outages[0].ack?.by} 확인` : '맡은 사람 없음';
           const series = row.targets.monitors.map((monitor) => buckets[monitor.id]).filter(Boolean);
           const seriesFailed = row.targets.monitors.some((monitor) => bucketFailures.has(monitor.id));
           return (
@@ -425,11 +427,11 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
                   <StatusShape tone={row.state} />
                   <span className="min-w-0">
                     <span className="block truncate type-label">{row.server.name}</span>
-                    <span className="block truncate type-caption text-text-muted md:hidden">{cause}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
+                    <span className="block truncate type-caption text-text-muted md:hidden">{causeOf(true)}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
                   </span>
                 </span>
                 <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
-                <span className="hidden truncate type-body text-text-muted md:block">{cause}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
+                <span className="hidden truncate type-body text-text-muted md:block">{causeOf(false)}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
                 <span className="hidden tabular-nums type-body text-text-muted md:block">{longest > 0 ? formatDuration(longest) : '-'}</span>
                 <span className="hidden items-center gap-lead md:flex">
                   {seriesFailed ? <BucketsFailed /> : series.length > 0 && <UptimeStrip buckets={worstBuckets(series)} />}

@@ -144,12 +144,13 @@ export function ServersPage() {
           : !hasRows ? (
             /* 추가 버튼은 머리말에 하나만 둔다(한 화면에 채운 버튼 하나). */
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
-              description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트는 서버를 추가할 때 Docker Collector 설치를 고릅니다." />
+              description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트라면 서버를 추가할 때 Docker Collector 설치를 고르세요." />
           ) : (
             <section aria-label="서버" aria-busy={loading || undefined}>
               <h2 className="sr-only">서버 목록</h2>
               {visible.length > 0 ? <ServerTable rows={visible} matches={matches} buckets={buckets} />
-                : <EmptyState icon={Search} title="검색 결과가 없습니다" description="검색어를 바꾸거나 필터를 해제해 보세요." action={{ label: '필터 해제', onClick: () => clearFilters(['status', 'connection']) }} />}
+                : <EmptyState icon={Search} title={query.trim() ? `검색어 '${query.trim()}'에 맞는 서버가 없습니다` : '조건에 맞는 서버가 없습니다'}
+                  action={{ label: '필터 해제', onClick: () => clearFilters(['status', 'connection']) }} />}
             </section>
           )}
       </div>

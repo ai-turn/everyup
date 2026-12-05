@@ -56,7 +56,7 @@ export function ApiTokensPage() {
     setProcessing(true);
     try {
       await api.revokeApiToken(token.id);
-      toast.success(isExpired(token) ? `${token.name}을(를) 목록에서 지웠습니다` : `${token.name}을(를) 폐기했습니다`);
+      toast.success(isExpired(token) ? `${token.name} 토큰을 목록에서 지웠습니다` : `${token.name} 토큰을 폐기했습니다`);
       setDialog(null);
       await load();
     } catch (cause) {
@@ -118,7 +118,7 @@ export function ApiTokensPage() {
   const exampleUrl = new URL(`${env.apiBaseUrl}/servers`, window.location.origin).href;
   return (
     <div>
-      <PageHeader title="API 토큰" count={tokens?.length ?? null} subtitle="스크립트·CI가 EveryUp API를 읽고 쓸 때 씁니다. 수집용 API Key와는 다릅니다.">
+      <PageHeader title="API 토큰" count={tokens?.length ?? null}>
         <Button onClick={() => create()}><Plus />토큰 만들기</Button>
       </PageHeader>
       <div className="section-stack">
@@ -127,7 +127,7 @@ export function ApiTokensPage() {
           {tokens === null ? !error && <div className="h-40 animate-pulse rounded-lg bg-surface-hover" />
             : tokens.length === 0 ? (
               <EmptyState icon={KeyRound} headingLevel="h2" title="아직 토큰이 없습니다"
-                description="대시보드나 CI가 EveryUp API를 부를 때 쓰는 토큰을 만듭니다. 토큰 값은 만들 때 한 번만 보입니다."
+                description="스크립트·CI가 EveryUp API를 읽고 쓸 때 쓰는 토큰입니다. 수집용 API Key와는 다르고, 토큰 값은 만들 때 한 번만 보입니다."
                 action={{ label: '토큰 만들기', onClick: () => create() }} />
             ) : <ResourceTable ariaLabel="API 토큰 목록" rows={tokens} rowKey={(t) => String(t.id)} columns={columns} />}
         </div>
@@ -158,9 +158,9 @@ export function ApiTokensPage() {
         isOpen={revoking !== null}
         onClose={() => setDialog(null)}
         onConfirm={() => { if (revoking) void revoke(revoking); }}
-        title={`${revoking?.name}을(를) 폐기할까요?`}
+        title={`${revoking?.name} 토큰을 폐기할까요?`}
         message={`이 토큰을 쓰는 요청이 바로 401로 거부됩니다.${revoking?.last_used_at ? ` ${lastUsed(revoking)}${revoking.last_used_ip ? `에 ${revoking.last_used_ip}에서` : '에'} 썼습니다.` : ' 아직 쓴 적이 없습니다.'} 되돌릴 수 없고, 필요하면 새 토큰을 만듭니다.`}
-        confirmLabel="폐기"
+        confirmLabel="토큰 폐기"
         isProcessing={processing}
       />
     </div>

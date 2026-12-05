@@ -84,8 +84,10 @@ export interface TargetIssue {
   id: string;
   name: string;
   state: 'error' | 'warn';
-  /** 대상 이름을 뺀 원인("응답 없음, 3분째", "CPU 88.0%", "데이터 대기 중") */
+  /** 대상 이름을 뺀 원인("응답 없음", "CPU 88.0%", "데이터 대기 중"). 지속 시간은 `elapsed`에 따로 둔다. */
   detail: string;
+  /** 진행 중 장애의 지속 시간("3분"). 개요 표는 경과 열이 따로 말하므로 원인에 붙이지 않는다. */
+  elapsed?: string;
   /** 서버 목록의 원인 문구. 모니터와 앱은 이름을 앞에 붙인다. */
   text: string;
   to: string;
@@ -298,8 +300,10 @@ export function buildServerRows(input: {
       ...current.monitors.map((monitor) => {
         const result = monitorState(monitor);
         const incident = monitor.activeIncident?.active ? monitor.activeIncident : undefined;
-        const detail = result.state === 'error' ? `응답 없음${incident ? `, ${formatDuration(incident.durationSec)}째` : ''}` : result.detail;
-        return { kind: 'monitor' as const, id: monitor.id, name: monitor.name, state: result.state, detail, text: `${monitor.name} ${detail}`, to: monitorPath(server.id, monitor.id), observedAt: monitor.lastCheckAt };
+        const detail = result.state === 'error' ? '응답 없음' : result.detail;
+        const elapsed = result.state === 'error' && incident ? formatDuration(incident.durationSec) : undefined;
+        return { kind: 'monitor' as const, id: monitor.id, name: monitor.name, state: result.state, detail, elapsed,
+          text: `${monitor.name} ${detail}${elapsed ? `, ${elapsed}째` : ''}`, to: monitorPath(server.id, monitor.id), observedAt: monitor.lastCheckAt };
       }),
       ...(current.infrastructure ? [current.infrastructure].map((resource) => {
         const result = infrastructureState(resource);
@@ -345,11 +349,13 @@ export function buildServerRows(input: {
     // 장애 중인 모니터의 목록만 불러오지 못한 서버가 남은 인프라로 정상이 되면 안 된다.
     const unsure = unverified.length > 0 && (checked === 'healthy' || checked === 'idle');
     const state: StatusTone = unsure ? 'idle' : checked;
-    // 대기도 까닭을 적는다. 대상이 없으면 링크 없는 문구다. 확인할 수 없는 기능이 있으면 대상이 없다고 단정하지 않고 그 기능을 적는다.
-    const culprit = unsure ? { text: `${unverified.join(', ')} 확인 불가`, to: undefined }
+    // 대기도 까닭을 적는다. 확인할 수 없는 기능이 있으면 대상이 없다고 단정하지 않고 그 기능을 적는다.
+    // 대상이 없는 서버와 Docker Collector 설치를 기다리는 서버는 이름 아래 연결 줄(serverText `connectionText`)이
+    // `연결한 대상 없음`·`Docker Collector 설치 대기`로 이미 말하므로 원인을 두지 않는다(같은 문장이 한 행에 두 번 나왔다).
+    const found = unsure ? { text: `${unverified.join(', ')} 확인 불가`, to: undefined }
       : state === 'healthy' ? undefined
-        : candidates.find((candidate) => candidate.state === state)
-          ?? (known.monitors && known.apps && known.infrastructure ? { text: '연결한 대상 없음', to: undefined } : undefined);
+        : candidates.find((candidate) => candidate.state === state);
+    const culprit = found && 'kind' in found && found.kind === 'docker' && dockerState === 'install' ? undefined : found;
 
     const appsWith = (capability: 'logs' | 'api' | 'metrics') => current.apps.filter((app) => app.signals.includes(SIGNAL_OF[capability]));
     const logApps = appsWith('logs');

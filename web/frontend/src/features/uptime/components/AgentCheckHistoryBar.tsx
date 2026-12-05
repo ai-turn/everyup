@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { UptimeOverview } from './UptimeOverview';
-import { historySlots, historySummary } from '../historyDays';
 import { api, type ServiceUptimeDay } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 
@@ -30,8 +29,6 @@ export function AgentCheckHistoryBar({ agentId, refreshKey, className }: AgentCh
     ? days.reduce((sum, day) => sum + day.uptimePct, 0) / days.length
     : null;
   const overviewDays = days.map((day) => ({ date: day.date, uptime: day.uptimePct, detail: `${day.healthyChecks}/${day.totalChecks} 정상` }));
-  // 띠의 칸 색과 같은 기준(실패가 있는 날)으로 센다.
-  const { partialDays, downDays } = historySummary(historySlots(overviewDays));
 
   return (
     <UptimeOverview
@@ -39,10 +36,9 @@ export function AgentCheckHistoryBar({ agentId, refreshKey, className }: AgentCh
       loading={loading}
       error={error}
       onRetry={() => setAttempt((value) => value + 1)}
-      stats={[
-        { label: '90일 업타임', value: error ? '확인 불가' : uptime90d === null ? '-' : `${uptime90d.toFixed(2)}%` },
-        { label: '90일 장애', value: error ? '확인 불가' : loading ? '-' : `${partialDays + downDays}일` },
-      ]}
+      // 90일 업타임은 띠 머리글이고, 장애 일수는 머리글의 `일부 실패 N일, 전체 실패 N일`이 말한다(DESIGN.md §4.7).
+      stats={[]}
+      historyUptime={uptime90d ?? undefined}
       days={overviewDays}
     />
   );

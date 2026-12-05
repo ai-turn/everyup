@@ -59,7 +59,7 @@ test('search finds servers by their targets and keeps the query in the address',
   await expect(page).toHaveURL(/[?&]q=orders-db/);
 
   await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('no-such-target');
-  await expect(page.getByText('검색 결과가 없습니다')).toBeVisible();
+  await expect(page.getByText("검색어 'no-such-target'에 맞는 서버가 없습니다")).toBeVisible();
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
   await expect(dataRows(page)).toHaveCount(13);
 });

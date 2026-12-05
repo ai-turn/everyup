@@ -14,7 +14,7 @@ test('a request with no answer ends as a timeout the screens can explain', async
   const error = await request('/servers', undefined, { timeoutMs: 20 }).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(ApiError);
   expect((error as ApiError).code).toBe('TIMEOUT');
-  expect(getErrorMessage(error)).toBe('응답이 늦어 불러오지 못했습니다. 잠시 후 다시 시도하세요.');
+  expect(getErrorMessage(error)).toBe('EveryUp 서버의 응답이 늦어 불러오지 못했습니다. 잠시 후 다시 시도하세요.');
 });
 
 test('a caller that cancels still sees its own abort, not a timeout', async () => {

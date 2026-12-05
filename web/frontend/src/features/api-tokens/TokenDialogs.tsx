@@ -43,7 +43,7 @@ export function CreateTokenDialog({ initial, onClose, onCreated }: {
       footer={<><Button type="button" variant="quiet" onClick={close}>취소</Button><Button type="submit" loading={busy}>만들기</Button></>}>
       {leave.dialog}
       <Field label="이름" htmlFor={`${id}-name`} required error={error} hint="감사 로그와 마지막 사용에 이 이름이 보입니다.">
-        <Input id={`${id}-name`} maxLength={NAME_MAX} value={draft.name} invalid={Boolean(error)} placeholder="어디서 쓰는지 (예: ci-deploy)"
+        <Input id={`${id}-name`} maxLength={NAME_MAX} value={draft.name} invalid={Boolean(error)} placeholder="ci-deploy"
           onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setError(undefined); }} />
       </Field>
       <fieldset>
@@ -83,7 +83,7 @@ export function CreatedTokenDialog({ created, onClose }: { created: CreatedApiTo
         <SecretBox value={curlLine(secret, window.location.origin, env.apiBaseUrl)} label="curl 명령" toastMessage="명령을 복사했습니다" />
       </div>
       <p className="type-caption text-text-muted">
-        {SCOPE_LABEL[token.scope]} 범위, {expiry.state === 'never' ? '만료 없음' : `${expiry.label} 만료`}. 잃어버리면 폐기하고 새로 만듭니다.
+        {SCOPE_LABEL[token.scope]} 범위, {expiry.state === 'never' ? '만료 없음' : `${expiry.label} 만료`}. 잃어버리면 폐기하고 새로 만드세요.
       </p>
     </UserDialog>
   );
@@ -98,7 +98,7 @@ export function RenameTokenDialog({ token, onClose, onDone }: { token: ApiToken;
   const close = () => { leave.release(); onClose(); };
   const save = async () => {
     const next = name.trim();
-    if (!next) { setError('이름을 입력하세요'); return; }
+    if (!next) { setError('이름을 입력하세요'); document.getElementById(`${id}-name`)?.focus(); return; }
     if (next === token.name) { close(); return; }
     setBusy(true);
     try {

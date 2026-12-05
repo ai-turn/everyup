@@ -195,9 +195,9 @@ export function SettingsDesktopView({
         isOpen={showResetConfirm}
         onClose={onResetCancel}
         onConfirm={onResetConfirm}
-        title="정말 초기화하시겠습니까?"
+        title="모든 계정을 삭제하고 초기 설정 화면으로 돌아갈까요?"
         message="모든 계정 정보가 삭제되며, 다시 계정을 생성해야 합니다. 이 작업은 되돌릴 수 없습니다."
-        confirmLabel="초기화"
+        confirmLabel="모든 계정 삭제"
         cancelLabel="취소"
         isProcessing={resetting}
       />

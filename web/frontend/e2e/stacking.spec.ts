@@ -66,7 +66,7 @@ test.describe('toasts', () => {
     await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('https://probe.example.com/health');
     state.failures.set('POST /services', 500);
     await dialog.getByRole('button', { name: '추가', exact: true }).click();
-    const toast = page.getByRole('status').filter({ hasText: '서버 오류가 발생했습니다.' });
+    const toast = page.getByRole('status').filter({ hasText: 'EveryUp 데이터베이스 오류로 처리하지 못했습니다.' });
     await expect(toast).toBeVisible();
     await expect(dialog).toBeVisible();
     // 모달이 열려 있으면 밖의 요소는 inert라 elementFromPoint로 잴 수 없다. 화면의 픽셀이 토스트 바탕색인지 본다:

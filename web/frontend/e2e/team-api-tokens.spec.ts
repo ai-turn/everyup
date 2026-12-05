@@ -49,9 +49,9 @@ test('an admin creates a token, sees it once with a curl line, renames and revok
 
   await renamed.getByRole('button', { name: 'ci-release 더보기' }).click();
   await page.getByRole('menuitem', { name: '폐기' }).click();
-  const confirm = page.getByRole('dialog', { name: 'ci-release을(를) 폐기할까요?' });
+  const confirm = page.getByRole('dialog', { name: 'ci-release 토큰을 폐기할까요?' });
   await expect(confirm).toContainText('아직 쓴 적이 없습니다');
-  await confirm.getByRole('button', { name: '폐기' }).click();
+  await confirm.getByRole('button', { name: '토큰 폐기' }).click();
   await expect(table.getByRole('row', { name: /ci-release/ })).toHaveCount(0);
 
   // 만료된 토큰은 같은 설정으로 다시 만들 수 있다.
