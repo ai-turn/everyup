@@ -7,22 +7,26 @@ import { getErrorMessage } from '../../utils/errors';
 import { Field } from '../../features/alerts/components/FormLayout';
 import { usePasswordForm } from '../../features/users/usePasswordForm';
 import { ROLE_LABEL } from '../../features/users/userDisplay';
-import { Activity, CircleAlert, LoaderCircle } from 'lucide-react';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
+import logo from '../../assets/logo.webp';
 
-/** 로그인 화면과 같은 가운데 카드. 초대 수락, 비밀번호 재설정, 임시 비밀번호 변경이 쓴다. */
-function AuthCard({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
+/** 로그인 화면과 같은 가운데 카드. 로그인, 초대 수락, 비밀번호 재설정, 임시 비밀번호 변경이 쓴다. after는 카드 아래 흐름에 놓인다. */
+export function AuthCard({ title, subtitle, children, after }: { title: string; subtitle?: ReactNode; children: ReactNode; after?: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg p-4">
-      <div className="w-[26rem] max-w-full">
+      <div className="w-full max-w-[26rem]">
         <div className="mb-8 text-center">
-          <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent-bg">
-            <Activity size={24} className="text-accent" />
+          <div className="mb-heading inline-flex items-center gap-2 text-text">
+            <img src={logo} alt="" className="h-6 w-6 rounded object-contain" />
+            <span className="type-card-title">EveryUp</span>
           </div>
-          <div className="mb-1 type-page-title text-accent">EveryUp</div>
-          <h1 className="type-section-title text-text">{title}</h1>
+          <h1 className="type-page-title text-text">{title}</h1>
           {subtitle && <p className="mt-intra type-body text-text-muted">{subtitle}</p>}
         </div>
-        <div className="space-y-heading rounded-xl border border-border bg-surface p-6 shadow-sm">{children}</div>
+        <div className="flex flex-col gap-heading">
+          <div className="space-y-heading rounded-xl border border-border bg-surface p-6 shadow-sm">{children}</div>
+          {after}
+        </div>
       </div>
     </div>
   );

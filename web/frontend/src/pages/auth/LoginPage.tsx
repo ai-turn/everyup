@@ -7,7 +7,8 @@ import { ApiError, getErrorMessage } from '../../utils/errors'
 import { request } from '../../services/api/base'
 import { safeReturnPath } from '../../utils/loginReturn'
 import { useDataFetch } from '../../hooks/useDataFetch'
-import { Activity, CircleAlert, ExternalLink, LoaderCircle } from 'lucide-react';
+import { CircleAlert, ExternalLink, LoaderCircle } from 'lucide-react';
+import { AuthCard } from './AccountLinkPage'
 
 // 로그인 화면에서 401은 세션 만료가 아니라 "비밀번호가 틀림"이라 /login으로 다시 보내지 않는다.
 const authRequest = <T,>(endpoint: string, init?: RequestInit) => request<T>(endpoint, init, { redirectOnUnauthorized: false })
@@ -72,11 +73,11 @@ export function LoginPage() {
     }
   }
 
-  // Still loading setup status
   if (setupStatus.loading) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
         <LoaderCircle size={20} className="text-text animate-spin" />
+        <span role="status" className="sr-only">불러오는 중</span>
       </div>
     )
   }
@@ -85,144 +86,124 @@ export function LoginPage() {
   const bannerError = error || (setupStatus.error ? CONNECT_ERROR : '')
 
   return (
-    <div className="min-h-screen bg-bg flex items-center justify-center p-4">
-      <div>
-        {/* Logo / Title */}
-        <div className="text-center mb-8 w-[26rem] max-w-full">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-accent-bg mb-4">
-            <Activity size={24} className="text-accent" />
-          </div>
-          <div className="text-2xl font-bold text-accent tracking-tight mb-1">EveryUp</div>
-          <h1 className="type-section-title text-text">
-            {isSetup ? '초기 설정' : '로그인'}
-          </h1>
-          <p className="type-body text-text-muted mt-intra">
-            {isSetup ? '처음 실행되었습니다. EveryUp을 관리할 계정을 만드세요' : '계정으로 로그인하세요'}
-          </p>
+    <AuthCard
+      title={isSetup ? '초기 설정' : '로그인'}
+      subtitle={isSetup ? '처음 시작했습니다. 관리자 계정을 만드세요.' : undefined}
+      after={!isSetup && <RecoveryHelp open={showForgot} />}
+    >
+      {bannerError && (
+        <div role="alert" className="flex items-start gap-2 text-text type-body bg-surface-hover rounded-md px-3 py-2.5">
+          <span className="w-4 h-5 shrink-0 inline-flex items-center justify-center">
+            <CircleAlert className="text-crit-text" />
+          </span>
+          <span>{bannerError}</span>
         </div>
+      )}
 
-        {/* Login card */}
-        <div className="w-[26rem] max-w-full">
-          {/* relative wrapper — height equals card only, anchor for recovery panel */}
-          <div className="relative">
-            <div className="bg-surface border border-border rounded-xl shadow-sm p-6 space-y-heading">
-              {bannerError && (
-                <div role="alert" className="flex items-start gap-2 text-text type-body bg-surface-hover rounded-md px-3 py-2.5">
-                  <span className="w-4 h-5 shrink-0 inline-flex items-center justify-center">
-                    <CircleAlert className="text-crit-text" />
-                  </span>
-                  <span>{bannerError}</span>
-                </div>
-              )}
+      <form onSubmit={handleSubmit} noValidate className="space-y-heading">
+        <Field label="사용자 이름" htmlFor="login-username" required error={fieldErrors.username}>
+          <Input
+            id="login-username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={e => { setUsername(e.target.value); setError(''); setFieldErrors(current => ({ ...current, username: undefined })); }}
+            autoFocus
+            invalid={!!error || !!fieldErrors.username}
+            placeholder="예: admin"
+          />
+        </Field>
+        <Field label="비밀번호" htmlFor="login-password" required hint={isSetup ? '8자 이상' : null} error={fieldErrors.password}>
+          <Input
+            id="login-password"
+            name="password"
+            type="password"
+            autoComplete={isSetup ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={e => { setPassword(e.target.value); setError(''); setFieldErrors(current => ({ ...current, password: undefined })); }}
+            invalid={!!error || !!fieldErrors.password}
+          />
+        </Field>
+        {!isSetup && (
+          <div className="flex justify-end -mt-1">
+            <button
+              type="button"
+              onClick={() => setShowForgot(!showForgot)}
+              aria-expanded={showForgot}
+              aria-controls={RECOVERY_ID}
+              className="type-body text-text underline underline-offset-2"
+            >
+              계정 정보를 잊으셨나요?
+            </button>
+          </div>
+        )}
+        <Button type="submit" loading={loading} className="w-full mt-2">
+          {isSetup ? '계정 생성' : '로그인'}
+        </Button>
+      </form>
+    </AuthCard>
+  )
+}
 
-              <form onSubmit={handleSubmit} noValidate className="space-y-heading">
-                <Field label="사용자 이름" htmlFor="login-username" required error={fieldErrors.username}>
-                  <Input
-                    id="login-username"
-                    type="text"
-                    value={username}
-                    onChange={e => { setUsername(e.target.value); setError(''); setFieldErrors(current => ({ ...current, username: undefined })); }}
-                    autoFocus
-                    invalid={!!error || !!fieldErrors.username}
-                    placeholder="예: admin"
-                  />
-                </Field>
-                <Field label="비밀번호" htmlFor="login-password" required hint={isSetup ? '8자 이상' : null} error={fieldErrors.password}>
-                  <Input
-                    id="login-password"
-                    type="password"
-                    value={password}
-                    onChange={e => { setPassword(e.target.value); setError(''); setFieldErrors(current => ({ ...current, password: undefined })); }}
-                    invalid={!!error || !!fieldErrors.password}
-                  />
-                </Field>
-                {!isSetup && (
-                  <div className="flex justify-end -mt-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowForgot(!showForgot)}
-                      className="type-body text-text hover:text-text underline underline-offset-2 transition-colors"
-                    >
-                      계정 정보를 잊으셨나요?
-                    </button>
-                  </div>
-                )}
-                <Button type="submit" loading={loading} className="w-full mt-2">
-                  {isSetup ? '계정 생성' : '로그인'}
-                </Button>
-              </form>
-            </div>
+const RECOVERY_ID = 'login-recovery'
 
-            {/* Recovery panel — outside card div, bottom-aligned with card border */}
-            {!isSetup && showForgot && (
-              <div className="animate-slide-in-right absolute bottom-0 left-full ml-4 w-[26rem] bg-surface border border-border rounded-xl shadow-sm p-6 space-y-heading">
-                <p className="type-label text-text">
-                  계정 정보를 잊으셨나요?
-                </p>
-                <p className="type-body text-text-muted">
-                  셀프 호스팅 환경에서는 아래 방법으로 계정을 재설정할 수 있습니다.
-                </p>
+/**
+ * 비밀번호를 잊었을 때의 안내. 단계는 백엔드와 맞춰 둔다: EVERYUP_ADMIN_* 계정은 시작할 때마다 Upsert된다
+ * (cmd/server/main.go initAdminAccount), 환경 변수는 컨테이너를 다시 만들어야(`up -d`) 반영된다,
+ * DB는 everyup-data 볼륨(/app/data/monitoring.db)에 있어 볼륨을 지우면 모든 데이터가 사라진다.
+ */
+function RecoveryHelp({ open }: { open: boolean }) {
+  return (
+    <section id={RECOVERY_ID} hidden={!open} aria-labelledby={`${RECOVERY_ID}-title`} className="bg-surface border border-border rounded-xl shadow-sm p-6 space-y-heading">
+      <h2 id={`${RECOVERY_ID}-title`} className="type-label text-text">계정 복구</h2>
+      <p className="type-body text-text-muted">
+        다른 관리자가 있다면 비밀번호 재설정 링크를 요청하세요. 관리자 계정에 들어갈 수 없다면 서버에서 아래 방법을 쓰세요.
+      </p>
 
-                {/* Method 1: Env var */}
-                <div className="space-y-label">
-                  <p className="type-label text-text">
-                    방법 1: 환경 변수로 임시 접근 후 초기화 (권장)
-                  </p>
-                  <p className="type-body text-text-muted">
-                    환경 변수로 임시 계정을 만들어 로그인한 뒤, 설정 → 계정 초기화에서 계정을 새로 생성하세요.
-                  </p>
-                  <div className="space-y-intra">
-                    <p className="type-body text-text-muted">① 환경 변수 설정 후 재시작</p>
-                    <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
-{`# docker-compose.yml
+      <div className="space-y-label">
+        <h3 className="type-label text-text">방법 1: 환경 변수로 비밀번호 재설정</h3>
+        <p className="type-body text-text-muted">
+          관리자 이름과 새 비밀번호를 넣고 컨테이너를 다시 만들면 그 계정의 비밀번호가 바뀌고 잠금이 풀립니다.
+          없는 이름을 넣으면 관리자 계정이 새로 생깁니다.
+        </p>
+        <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
+{`# docker-compose.yml의 everyup 서비스
 environment:
   EVERYUP_ADMIN_USERNAME: admin
-  EVERYUP_ADMIN_PASSWORD: newpassword
+  EVERYUP_ADMIN_PASSWORD: <8자 이상>
 
-docker compose restart`}
-                    </pre>
-                  </div>
-                  <p className="type-body text-text-muted">② 위 계정 정보로 로그인</p>
-                  <p className="type-body text-text-muted">③ 설정 → 계정 초기화 → 새 계정 생성</p>
-                </div>
-
-                {/* Method 2: Remove data volume */}
-                <div className="space-y-label">
-                  <p className="type-label text-text">
-                    방법 2: 계정 데이터 삭제 후 초기화
-                  </p>
-                  <p className="type-body text-text-muted">
-                    데이터 볼륨을 제거하고 재시작하면 초기 설정 화면으로 돌아갑니다. 모니터링 데이터는 유지됩니다.
-                  </p>
-                  <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
-{`# 컨테이너 중지 후 데이터 볼륨 삭제
-docker compose down
-docker volume rm everyup-data
-
-# 재시작하면 초기 설정 화면으로 돌아옴
+# restart로는 바뀐 환경 변수가 반영되지 않는다
 docker compose up -d`}
-                  </pre>
-                </div>
-
-                {/* 문서 사이트 link */}
-                <a
-                  href="https://ai-turn.github.io/everyup/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 type-body text-text-faint hover:text-text transition-colors"
-                >
-                  <ExternalLink />
-                  EveryUp 문서
-                </a>
-              </div>
-            )}
-          </div>{/* end relative wrapper */}
-
-          <p className="text-center type-body text-text-muted mt-4">
-            이 계정으로 모니터링 시스템에 접근합니다
-          </p>
-        </div>
+        </pre>
+        <p className="type-body text-text-muted">
+          password, changeme는 비밀번호로 쓸 수 없습니다. 로그인한 뒤에는 두 변수를 지우고 다시{' '}
+          <code className="font-mono">docker compose up -d</code>를 실행하세요. 남겨 두면 시작할 때마다 비밀번호가 이 값으로 돌아갑니다.
+        </p>
       </div>
-    </div>
+
+      <div className="space-y-label">
+        <h3 className="type-label text-text">방법 2: 모든 데이터 삭제 후 처음부터 시작</h3>
+        <p className="type-body text-text-muted">
+          방법 1을 쓸 수 없을 때만 사용하세요. 데이터 볼륨을 지우면 계정과 함께 모든 모니터링 기록과 설정이 삭제되며
+          되돌릴 수 없습니다. 다시 시작하면 초기 설정 화면이 나옵니다.
+        </p>
+        <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
+{`# 컨테이너와 데이터 볼륨(everyup-data)을 함께 삭제
+docker compose down -v
+docker compose up -d`}
+        </pre>
+      </div>
+
+      <a
+        href="https://ai-turn.github.io/everyup/guide/users-roles"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-1.5 type-body text-text-faint hover:text-text transition-colors"
+      >
+        <ExternalLink />
+        사용자와 역할 문서
+      </a>
+    </section>
   )
 }
