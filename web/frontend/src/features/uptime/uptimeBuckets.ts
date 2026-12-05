@@ -2,6 +2,8 @@ import type { ServiceHistoryPoint } from '../../services/api';
 
 /** 24시간 20분 버킷(72개)을 둘씩 묶어 36칸으로 그린다 — 180px 폭에서 칸이 4px쯤 된다. */
 const PER_SLOT = 2;
+const BUCKET_MS = 20 * 60_000;
+export const STRIP_SLOTS = 72 / PER_SLOT;
 
 /** total·pct는 점검 중 체크를 뺀 값이고, maintenance는 점검 중 체크 수다. */
 export interface Slot { total: number; pct: number; maintenance?: number }
@@ -18,16 +20,41 @@ export function slotKind(slot: Slot): SlotKind {
   return slot.total > 0 ? 'ok' : 'none';
 }
 
+/** 받은 버킷을 perSlot개씩 묶는다. 시각은 보지 않는다(체크가 있는 칸만 쓰는 개요 스파크라인용). 띠는 stripSlots를 쓴다. */
 export function mergeBuckets(buckets: ServiceHistoryPoint[], perSlot = PER_SLOT): Slot[] {
   const slots: Slot[] = [];
-  for (let i = 0; i < buckets.length; i += perSlot) {
-    const part = buckets.slice(i, i + perSlot);
-    const total = part.reduce((sum, b) => sum + b.total, 0);
-    const pct = total > 0 ? part.reduce((sum, b) => sum + b.uptimePct * b.total, 0) / total : 0;
-    const maintenance = part.reduce((sum, b) => sum + (b.maintenance ?? 0), 0);
-    slots.push(maintenance ? { total, pct, maintenance } : { total, pct });
-  }
+  for (let i = 0; i < buckets.length; i += perSlot) slots.push(mergeSlot(buckets.slice(i, i + perSlot)));
   return slots;
+}
+
+function mergeSlot(part: ServiceHistoryPoint[]): Slot {
+  const total = part.reduce((sum, b) => sum + b.total, 0);
+  const pct = total > 0 ? part.reduce((sum, b) => sum + b.uptimePct * b.total, 0) / total : 0;
+  const maintenance = part.reduce((sum, b) => sum + (b.maintenance ?? 0), 0);
+  return maintenance ? { total, pct, maintenance } : { total, pct };
+}
+
+/**
+ * 업타임 띠의 칸. 24시간 창을 칸 36개로 먼저 나누고 버킷을 시각으로 끼워 넣는다. 버킷이 없는 시간은 체크 없음이다
+ * (받은 버킷 수만큼 칸을 만들면 버킷 하나가 띠 전체를 초록으로 채운다). 창은 지금이 든 20분 버킷이 끝나는 시각까지이고,
+ * 그보다 24시간 넘게 지난 버킷은 버린다.
+ */
+export function stripSlots(buckets: ServiceHistoryPoint[], now = Date.now()): Slot[] {
+  const slotMs = PER_SLOT * BUCKET_MS;
+  const start = (Math.floor(now / BUCKET_MS) + 1) * BUCKET_MS - STRIP_SLOTS * slotMs;
+  const parts: ServiceHistoryPoint[][] = Array.from({ length: STRIP_SLOTS }, () => []);
+  for (const b of buckets) parts[Math.floor((Date.parse(b.time) - start) / slotMs)]?.push(b);
+  return parts.map(mergeSlot);
+}
+
+/** 띠의 접근 이름. 체크한 칸이 하나도 없으면 "모두 성공"이 아니라 "체크 없음"이다. 0인 구간 수는 읽지 않는다. */
+export function stripLabel(kinds: SlotKind[]): string {
+  const count = (kind: SlotKind) => kinds.filter((k) => k === kind).length;
+  const [ok, failed, partial, maintenance, none] = (['ok', 'fail', 'partial', 'maintenance', 'none'] as const).map(count);
+  const checked = ok + failed + partial > 0;
+  const failures = [failed && `실패 구간 ${failed}`, partial && `일부 실패 구간 ${partial}`].filter(Boolean).join(', ');
+  const head = failures ? `24시간 중 ${failures}` : checked ? '24시간 체크 모두 성공' : '24시간 체크 없음';
+  return [head, maintenance && `점검 구간 ${maintenance}`, checked && none && `체크 없는 구간 ${none}`].filter(Boolean).join(', ');
 }
 
 /**
