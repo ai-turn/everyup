@@ -8,20 +8,19 @@ import { Field } from '../../features/alerts/components/FormLayout';
 import { usePasswordForm } from '../../features/users/usePasswordForm';
 import { ROLE_LABEL } from '../../features/users/userDisplay';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
-import logo from '../../assets/logo.webp';
+import { BrandMark } from '../../components/layout/BrandMark';
 
 /** 로그인 화면과 같은 가운데 카드. 로그인, 초대 수락, 비밀번호 재설정, 임시 비밀번호 변경이 쓴다. after는 카드 아래 흐름에 놓인다. */
 export function AuthCard({ title, subtitle, children, after }: { title: string; subtitle?: ReactNode; children: ReactNode; after?: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg p-4">
       <div className="w-full max-w-[26rem]">
-        <div className="mb-8 text-center">
-          <div className="mb-heading inline-flex items-center gap-2 text-text">
-            <img src={logo} alt="" className="h-6 w-6 rounded object-contain" />
-            <span className="type-card-title">EveryUp</span>
+        <div className="mb-8 flex flex-col items-center gap-heading text-center">
+          <BrandMark />
+          <div>
+            <h1 className="type-page-title text-text">{title}</h1>
+            {subtitle && <p className="mt-intra type-body text-text-muted">{subtitle}</p>}
           </div>
-          <h1 className="type-page-title text-text">{title}</h1>
-          {subtitle && <p className="mt-intra type-body text-text-muted">{subtitle}</p>}
         </div>
         <div className="flex flex-col gap-heading">
           <div className="space-y-heading rounded-xl border border-border bg-surface p-6 shadow-sm">{children}</div>

@@ -17,7 +17,7 @@ interface SectionProps {
   children: ReactNode;
 }
 
-// 본문 1단계 섹션(DESIGN.md §2.2, §3.7). 제목은 type-section-title(20px) 하나이고, 제목 → 내용 16px(heading)은 이 컴포넌트가
+// 본문 1단계 섹션(DESIGN.md §2.2, §3.7). 제목은 type-section-title(16px 600) 하나이고, 제목 → 내용 16px(heading)은 이 컴포넌트가
 // 갖는다: 머리와 본문 두 자식의 flex gap이다. 이전에는 머리(SectionHeader)가 루트에 mb-4를 가져, 놓이는 자리마다 앞뒤 간격을
 // 자식이 정했다(부모가 간격을 정한다는 §3.7 원칙의 예외였다).
 // 제목·메타는 items-baseline으로 한 기준선에, 조작은 제목 줄과 같은 grid 행에서 items-center로 가운데를 맞춘다.

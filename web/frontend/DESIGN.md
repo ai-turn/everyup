@@ -39,9 +39,9 @@ typography:
     lineHeight: 32px
   section-title:
     fontFamily: "Pretendard Variable"
-    fontSize: 14px
+    fontSize: 16px
     fontWeight: 600
-    lineHeight: 20px
+    lineHeight: 24px
   card-title:
     fontFamily: "Pretendard Variable"
     fontSize: 16px
@@ -152,7 +152,7 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 
 인라인 스타일·SVG 속성은 `var(--토큰)`을 쓴다(`stroke="var(--chart-1)"`). `var()`는 그 자리에서 풀리므로 테마가 바뀌어도 다시 그릴 필요가 없다.
 
-**선택과 저장.** 테마는 환경 설정의 "화면" 섹션(라디오 그룹, 데스크톱 4열·모바일 2열)에서만 고른다. 견본은 `data-theme`를 단 요소 안에서 그 테마의 토큰을 그대로 읽어 바탕·표면·강조와 상태색 점 셋(장애·확인 필요·정상)을 보인다. 어두운 테마끼리는 바탕만으로 구분이 어려워 점을 더했다. 고르면 `localStorage.theme`에 남고, 고른 적이 없으면 OS의 라이트/다크를 따라간다(OS 설정이 바뀌면 같이 바뀐다). 첫 페인트 전에 `public/theme-init.js`가 `data-theme`를 붙인다.
+**선택과 저장.** 테마는 환경 설정의 "화면" 섹션(라디오 그룹, 데스크톱 3열·모바일 2열)에서만 고른다. 견본은 `data-theme`를 단 요소 안에서 그 테마의 토큰을 그대로 읽어 바탕·표면·강조와 상태색 점 셋(장애·확인 필요·정상)을 보인다. 어두운 테마끼리는 바탕만으로 구분이 어려워 점을 더했다. 고르면 `localStorage.theme`에 남고, 고른 적이 없으면 OS의 라이트/다크를 따라간다(OS 설정이 바뀌면 같이 바뀐다). 첫 선택지 `시스템`(견본은 라이트·다크 반반)이 저장한 값을 지워 이 처음 상태로 돌린다(2026-12-05, 그전에는 한 번 고르면 돌아갈 길이 없었다). 테마를 바꿀 때 `body`의 0.3초 색 전환은 두지 않는다: 요소마다 따로 물들어 번져 보였다. 첫 페인트 전에 `public/theme-init.js`가 `data-theme`를 붙인다.
 
 ### 1.2 토큰 표
 
@@ -276,7 +276,7 @@ chart-1 → chart-2 → chart-3 → chart-5 → chart-4(회색) → crit
 | 역할 | 클래스 | 크기 / 행간 | 굵기 |
 |---|---|---|---|
 | 페이지 제목 | `type-page-title` | 24 / 32px | 600, 자간 -0.02em (G안) |
-| 카드 밖 섹션 제목 | `type-section-title` | 14 / 20px | 600 (G안) |
+| 카드 밖 섹션 제목 | `type-section-title` | 16 / 24px | 600 |
 | 카드·차트·모달 제목 | `type-card-title` | 16 / 24px | 500 |
 | 본문·설명·도움말 | `type-body` | 14 / 21px | 400 |
 | 버튼·폼 라벨·조밀한 항목 제목 | `type-label` | 14 / 20px | 500 |
@@ -287,7 +287,7 @@ chart-1 → chart-2 → chart-3 → chart-5 → chart-4(회색) → crit
 | KPI 카드·요약 줄의 대표 수치 | `type-kpi` | 24 / 32px | 500, 고정폭 숫자 |
 | 목록 카드 안의 작은 통계 | `type-stat` | 18 / 28px | 500, 고정폭 숫자 |
 
-페이지 헤더는 [PageHeader](src/components/common/PageHeader.tsx)를 쓴다. **본문 1단계 섹션은 [Section](src/components/common/Section.tsx) 하나다** (2026-11-20 `SectionHeader`, 2026-11-21 `Section`으로 바뀜 — 제목 → 내용 16px을 머리의 아래 여백이 아니라 섹션이 갖는다): 제목은 언제나 `type-section-title`(14px 600, G안)이고, 개수·기간 같은 메타는 제목과 같은 기준선(`items-baseline`)에, 보기 전환·버튼은 제목 줄과 세로 가운데에 둔다. 설명은 둘째 줄이라 조작의 위치를 끌어내리지 않는다. 이전에는 h2 29곳이 16px, 10곳이 20px이라 같은 화면 안에서도 섞였고(로그, Docker 환경 상세), 메타가 제목 기준선에서 2~5px, 조작이 제목 중심에서 6~12px 어긋났다. 카드·차트·다이얼로그 제목과 섹션 안의 하위 제목(차트, 이력, API 요청 패널의 `Endpoint`)은 `type-card-title`(16px) 그대로다. 모바일 전용 화면의 h1은 기존 `text-xl font-bold`(20px)을 허용한다. 404 같은 디스플레이 숫자와 로고 워드마크는 별도 크기를 허용한다. 그 밖에 18px 이상 원시 크기(`text-lg`~)는 `pnpm lint`가 센다.
+페이지 헤더는 [PageHeader](src/components/common/PageHeader.tsx)를 쓴다. **본문 1단계 섹션은 [Section](src/components/common/Section.tsx) 하나다** (2026-11-20 `SectionHeader`, 2026-11-21 `Section`으로 바뀜 — 제목 → 내용 16px을 머리의 아래 여백이 아니라 섹션이 갖는다): 제목은 언제나 `type-section-title`(16px 600)이고, 개수·기간 같은 메타는 제목과 같은 기준선(`items-baseline`)에, 보기 전환·버튼은 제목 줄과 세로 가운데에 둔다. 설명은 둘째 줄이라 조작의 위치를 끌어내리지 않는다. 이전에는 h2 29곳이 16px, 10곳이 20px이라 같은 화면 안에서도 섞였고(로그, Docker 환경 상세), 메타가 제목 기준선에서 2~5px, 조작이 제목 중심에서 6~12px 어긋났다. 카드·차트·다이얼로그 제목과 섹션 안의 하위 제목(차트, 이력, API 요청 패널의 `Endpoint`)은 `type-card-title`(16px 500)이다. **섹션 제목은 그 안의 제목보다 작지 않다** — 같은 16px에서 굵기(600 > 500)로 위계를 준다. 2026-12-05까지 섹션 제목이 14px라 h2 `인프라`가 그 아래 h3 `CPU`(16px)보다 작아 무엇이 무엇을 담는지 거꾸로 읽혔다. 화면마다 고치지 않고 두 역할의 관계로 정한다. 확인 대화 상자(`ConfirmDialog`)의 제목도 다른 대화 상자와 같은 `type-card-title`이다. 모바일 전용 화면의 h1은 기존 `text-xl font-bold`(20px)을 허용한다. 404 같은 디스플레이 숫자와 로고 워드마크는 별도 크기를 허용한다. 그 밖에 18px 이상 원시 크기(`text-lg`~)는 `pnpm lint`가 센다.
 
 **숫자는 두 역할뿐이다** (2026-11-14). 대표 수치(KPI 카드, 업타임 상태 요약, 요청 추이 타일, 알림 발송 요약, 인프라 게이지, 응답 시간)는 `type-kpi`, 목록 카드 안에 나란히 놓인 작은 통계(API·로그·메트릭·인프라 카드)는 `type-stat`이다. 둘 다 500이고 고정폭 숫자를 역할이 건다. 이전에는 숫자가 11곳에서 16·18·20·24·30px, 400·500·700의 일곱 조합으로 갈려 있었다(같은 업타임 상세 안에서 24px/500과 30px/700). 400은 24px에서 가늘게 보이고 700은 페이지 제목과 겨룬다. 숫자 색은 상태가 있을 때만 싣는다(§4.1 KPI 설명문과 같은 규칙).
 
@@ -396,7 +396,7 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 
 | 대상 | 규칙 |
 |---|---|
-| 페이지 섹션 | 상자로 감싸지 않는다. `Section`(14px 600 제목 + 흐린 메타 + 오른쪽 조작) 사이는 `gap-section`(32px). 선은 긋지 않는다 |
+| 페이지 섹션 | 상자로 감싸지 않는다. `Section`(16px 600 제목 + 흐린 메타 + 오른쪽 조작) 사이는 `gap-section`(32px). 선은 긋지 않는다 |
 | 머리말 | 제목 줄 아래 선이 없다. 탭 줄은 아래 헤어라인 하나에 선택 탭만 강조색 밑줄 |
 | 목록·표 | `ResourceTable`: 흐린 12px 열 이름, 행마다 위 헤어라인, 표 맨 아래 선 하나, 행 채움 없음, hover는 `surface-hover`. 두 줄 목록(`ListRow`, 개요의 행)도 같은 헤어라인 리듬이다 |
 | 요약 띠 | 테두리 하나에 칸을 세로선으로 나눈다(개요 요약, 서버 주요 지표). 카드 넷이 아니다 |
@@ -420,12 +420,14 @@ Pretendard는 가변 폰트라 600을 한글·라틴 모두 그대로 그린다.
 
 ### 3.3 본문 그리드
 
-`MainLayout` 본문 래퍼: `p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack max-w-290 mx-auto` — 최대 폭 **1160px**(G안) 가운데 정렬. 상단 줄(`AppHeader`)은 폭 제한 없이 `px-8`이다. 설정 화면은 `max-w-4xl` 단일 컬럼이고, 라벨 왼쪽 · 컨트롤 오른쪽, 모바일에서는 컨트롤이 아래로 내려간다.
+`MainLayout` 본문 래퍼: `p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack max-w-290 mx-auto` — 최대 폭 **1160px**(G안) 가운데 정렬. 상단 줄(`AppHeader`)도 선만 전체 폭이고 내용은 같은 틀(`mx-auto max-w-290 px-8`)이라 경로가 본문 h1과, 오른쪽 끝이 머리말 주 버튼과 같은 세로선에 선다. 본문 스크롤 영역의 `[scrollbar-gutter:stable]`도 똑같이 걸어 스크롤 막대 폭만큼 어긋나지 않게 한다(2026-12-05, 그전에는 폭 제한이 없어 1920px에서 경로와 h1이 257px 떨어졌다). 설정 화면은 `max-w-4xl` 단일 컬럼이고, 라벨 왼쪽 · 컨트롤 오른쪽, 모바일에서는 컨트롤이 아래로 내려간다.
 
 ### 3.4 내비게이션 셸
 
 - `lg` 이상: 좌측 `Sidebar`(로고 → 검색 → nav → 테마 선택·계정) + 상단 `AppHeader`(경로 + 오른쪽 자리 + 알림). `Header`는 `lg:hidden`으로 모바일 전용 (2026-11-29, G안)
-- `lg` 미만: `Header` + `BottomNavMobile`. 하단바 겹침은 `pb-safe-bottom` 유틸리티가 처리
+- `lg` 미만: `Header`(로고 + 검색만) + `BottomNavMobile`. 알림·환경 설정은 하단 내비(`알림`, `더보기`)가 맡는다 — 768~1023px의 `Header`에 종·톱니가 더 있어 같은 목적지가 위아래 두 번 나왔다(2026-12-05 삭제).
+- **제품 표기는 [`BrandMark`](src/components/layout/BrandMark.tsx) 하나다**(24px 로고 + `type-card-title` 상호, 색은 `text`). 사이드바, 모바일 `Header`, 로그인 카드(`AuthCard`)가 같은 것을 쓴다. 상호는 누를 수 있는 것이 아니라 강조색을 칠하지 않는다(§1.4). 2026-12-05 전에는 모바일 헤더가 48px 로고 + 18px 700 상호로 따로 그렸다.
+- **화면이 바뀌면 포커스는 본문 스크롤 영역**(`tabIndex={-1}`, 링 없음)으로 간다(`MainLayout`). 사이드바 링크에 남으면 낭독기는 화면이 바뀐 것을 모르고 키보드는 본문까지 다시 Tab을 눌러야 했다. 화면이 이미 포커스를 둔 곳(본문 안의 탭, 밀기 패널의 첫 칸, 대화 상자)은 건드리지 않는다. 하단바 겹침은 `pb-safe-bottom` 유틸리티가 처리
 - 뒤로가기 버튼은 **데스크톱에 두지 않는다** — 사이드바가 상시 내비이고, `AppHeader`의 첫 크럼이 목록 링크다(예외는 아래 "목록으로" 버튼 규칙)
 - **사이드바 활성 항목은 브레드크럼의 첫 크럼과 같다** — 담김 관계를 따른다. 서버 상세(`/servers/…`)는 어떤 탭을 보고 있든 `서버`가, 컨테이너 페이지(`/servers/…/containers/…`)도 서버 안이라 `서버`가 활성이다(2026-11-22, Docker 환경은 서버다 — [ADR 0012](../../docs/adr/0012-servers-include-docker-hosts.md)). 탭은 위치가 아니다(아래 "탭은 크럼이 아니다")
 
@@ -481,7 +483,7 @@ EveryUp / 서버                      ← 메뉴 첫 화면(크럼 하나)은 �
 서버 / prod-server / payment-worker
 ```
 
-높이 **`h-13`(52px)**, 바탕 없이 아래 `border-border` 한 줄, 좌우 `px-8`. 경로는 13px(`type-control`)이고 조상은 `text-text-faint`, 현재 위치는 `text-text` 500, 구분자는 `/`다. 오른쪽은 화면이 포털로 넣는 자리(`actionSlot`: 메뉴 첫 화면의 갱신 상태, 대상 상세의 기간 선택과 목록 복귀 링크)와 알림 링크(종 아이콘)다. 본문 래퍼는 `max-w-290`(1160px) 가운데 정렬, `lg:px-8 lg:pt-7 lg:pb-10`이다.
+높이 **`h-13`(52px)**, 바탕 없이 아래 `border-border` 한 줄(전체 폭), 내용은 본문과 같은 `max-w-290 px-8` 틀(§3.3). 경로는 13px(`type-control`)이고 조상은 `text-text-faint`, 현재 위치는 `text-text` 500, 구분자는 `/`다. 오른쪽은 화면이 포털로 넣는 자리(`actionSlot`: 메뉴 첫 화면의 갱신 상태, 대상 상세의 기간 선택과 목록 복귀 링크)와 알림 링크(종 아이콘)다. 본문 래퍼는 `max-w-290`(1160px) 가운데 정렬, `lg:px-8 lg:pt-7 lg:pb-10`이다.
 
 **첫 크럼(섹션)은 경로에서 자동으로 나온다** — [`navSections.ts`](src/components/layout/navSections.ts)의 prefix 표, 가장 긴 것이 이긴다. 목록 페이지는 아무 코드도 추가하지 않아도 된다.
 
@@ -653,7 +655,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | **`TimeRangePicker`** | `value: GlobalTimeRange` `onChange` | `1h`\|`6h`\|`24h`. SegmentedControl 래퍼 |
 | **`ConfirmDialog`** | `isOpen` `title` `message` `variant` `icon` … | `window.confirm()` 금지 — 항상 이것 |
 | **`FormSidePanel`** | `open` `title` `onClose` `footer` `mode?` | 사이드 패널 폼(헤더·스크롤 본문·하단 고정 바). `mode="push"`면 본문 옆에 서서 본문을 미는 비모달 패널, 기본은 스크림 위 모달 패널. 고르는 기준은 §7 "밀기 패널과 오버레이 패널" |
-| **`EmptyState`** | `icon` `title` `description?` `action?` `children?` `headingLevel?` | 빈 목록의 정본. 라벨+핸들러면 `action`, 자체 상태를 가진 트리거(연결 다이얼로그 등)는 children. 제목은 기본 h3, 페이지의 h1 바로 아래면 `h2`, 화면 전체가 이 안내면 `h1`. `action` 버튼은 `secondary`다: 빈 상태의 버튼은 다시 시도·필터 해제 같은 복구이거나 머리말 주 버튼과 같은 동작이라, 한 화면에 채운 버튼이 둘이 되지 않게 한다. 빈 상태가 화면의 유일한 진행 동작이면(개요의 첫 `서버 추가`) children으로 주 버튼을 넘긴다(2026-12-05). 제목은 `type-section-title`(14px), 설명은 `type-body`(13px)라 설명이 제목보다 크지 않다(2026-12-02 전에는 설명이 본문 기본 크기 16px로 제목보다 컸다) |
+| **`EmptyState`** | `icon` `title` `description?` `action?` `children?` `headingLevel?` | 빈 목록의 정본. 라벨+핸들러면 `action`, 자체 상태를 가진 트리거(연결 다이얼로그 등)는 children. 제목은 기본 h3, 페이지의 h1 바로 아래면 `h2`, 화면 전체가 이 안내면 `h1`. `action` 버튼은 `secondary`다: 빈 상태의 버튼은 다시 시도·필터 해제 같은 복구이거나 머리말 주 버튼과 같은 동작이라, 한 화면에 채운 버튼이 둘이 되지 않게 한다. 빈 상태가 화면의 유일한 진행 동작이면(개요의 첫 `서버 추가`) children으로 주 버튼을 넘긴다(2026-12-05). 제목은 `type-section-title`(16px 600), 설명은 `type-body`(13px)라 설명이 제목보다 크지 않다(2026-12-02 전에는 설명이 본문 기본 크기 16px로 제목보다 컸다) |
 | **`PageHeader`** | `title` `subtitle?` `meta?` `aside?` `actions?` `children` `menu?` `compactActions?` `count?` | h1 등급 고정. `count`는 제목 뒤의 개수다: 데스크톱은 `AppHeader` 제목에, 모바일은 h1에 붙는다(§3.4, 서버). `actions`는 상세의 대상 조작으로 제목 줄 오른쪽, 제목과 세로 가운데다(§4.1 상세 헤더). `meta`는 대상 메타데이터 — 상세는 `DetailMeta`. `aside`는 서비스 상세의 우측 조회 제어·바로가기. `menu`는 메뉴 첫 화면(§3.4): 모바일에서 조작이 제목 줄 오른쪽이다. `compactActions`는 메뉴가 아닌 화면에서 조작을 제목과 같은 줄에 둔다(전체 로그, 서버 상세, §4.1 액션 앵커의 예외). 제목은 말줄임하지 않고 줄을 바꾼다(2026-12-05: `truncateTitle`을 지웠다. 서버 이름이 320px에서 `staging-…`만 남았고 툴팁은 키보드·터치로 열리지 않았다) |
 | **`OverflowMenu`** | `items` `label?` | 상세 머리말의 `더보기` 메뉴(2026-11-21). 항목은 `label` `icon?` `onSelect` 또는 `to`, `danger?`(메뉴 끝, 붉은 글자), `disabled?` `disabledReason?`. 40px(터치 44px) 아이콘 버튼과 `role="menu"` 목록. 주 조작 하나 외의 조작을 여기에 둔다(§4.1 상세 헤더) |
 | **`RefreshStatus`** | `updatedAt` `failed?` `onRefresh?` `refreshing?` `autoRefresh?` `onAutoRefreshChange?` | 갱신 상태 한 묶음: 마지막으로 성공한 시각(툴팁에 전체 시각), 새로고침, `자동 갱신` 글자가 붙은 스위치(이름은 `30초마다 자동 갱신`, 글자를 눌러도 켜고 끈다). 갱신에 실패했거나(`failed`) 성공한 적이 없으면(`updatedAt` 없음) 점이 `attn`이고 `갱신 실패 · 마지막 확인 2분 전`이다. 상세 헤더 상태 줄의 오른쪽 끝, 개요·서버 목록의 머리 |
@@ -662,7 +664,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | **`FilterChips<T>`** | `ariaLabel` `options` `value` `onChange` | 목록을 한 값으로 거르는 토글 칩(2026-11-20). 선택지는 `label` `count` `tone?`. 라벨과 개수는 같은 `type-body` 크기이고 개수만 500·고정폭 숫자다. 둥근 테두리 칩(`rounded-full`, 높이는 버튼과 같은 40px, 모바일 44px), 칩 사이 `gap-2`, 칩 안 `gap-1.5`(모바일은 둘 다 한 단계 좁혀 390px에서 네 칩이 한 줄이다). 선택은 `aria-pressed` + 진한 테두리(`border-accent`)와 `ui-hover` 채움이고, 다시 누르면 해제한다. 키보드는 버튼 그대로다(Tab, Enter, Space). `tone`은 상태 점이다: 상태 필터 전용이고(§5.3 칩은 상태 전용), 0건인 장애·확인 필요는 호출부가 `idle`로 넘긴다(§5.4). 개수는 다른 필터(검색·연결 방식·심각도 등)를 따르고 자기 선택은 따르지 않는다(고른 칩 옆의 다른 칩이 0이 되지 않는다). 쓰는 곳(2026-11-21): 서버 목록의 상태(`stateChipOptions`, 장애·확인 필요·대기·정상), Docker 환경의 서비스 상태(장애·정상), 업타임 탭의 상태(장애·정상·확인 대기·일시정지), 알림 규칙의 유형(`categoryChipOptions`, 데스크톱·모바일 같음, 0건인 유형도 자리를 지킨다), 데스크톱 발송 이력의 상태(발송·실패, 라벨은 행의 `historyStatus`). 툴바에 선택(`Select`)과 함께 놓이면 선택이 먼저이고 칩 묶음이 마지막이다: 줄이 넘치면 칩 묶음이 통째로 다음 줄로 간다. 검색어와 칩 선택은 `useListSearch`가 주소(`q`, `status`)에 둔다(알림 탭 안의 필터는 화면 상태다) |
 | **`ResourceCardHeader`** | `title` `badge?` `subtitle?` `status?` | 대상 이름·출처·상태의 고정 배치 (종류 아이콘 없음) |
 | ~~`SummaryCard`~~ | — | 2026-11-21 삭제(사용 0회). 수치는 `Stat`(라벨 → 값 4px, `type-kpi`)으로 쓴다 |
-| **`Section`** | `title` `meta?` `description?` `actions?` `id?` `label?` `className?` `children` | 본문 1단계 섹션(§2.2). 20px 제목 + 기준선을 맞춘 메타 + 제목 줄과 가운데를 맞춘 조작 + 둘째 줄 설명, 그리고 본문. 제목 → 본문 16px(`heading`)은 머리와 본문 두 자식의 `gap`이다(2026-11-21, 이전 `SectionHeader`는 루트의 `mb-4`로 간격을 가졌다). `<section>`의 이름은 제목이고 `label`을 주면 그것이다. 2026-11-20에 `DetailActionToolbar`를 없애고 그 조작은 `PageHeader actions`로 옮겼다 |
+| **`Section`** | `title` `meta?` `description?` `actions?` `id?` `label?` `className?` `children` | 본문 1단계 섹션(§2.2). 16px 600 제목 + 기준선을 맞춘 메타 + 제목 줄과 가운데를 맞춘 조작 + 둘째 줄 설명, 그리고 본문. 제목 → 본문 16px(`heading`)은 머리와 본문 두 자식의 `gap`이다(2026-11-21, 이전 `SectionHeader`는 루트의 `mb-4`로 간격을 가졌다). `<section>`의 이름은 제목이고 `label`을 주면 그것이다. 2026-11-20에 `DetailActionToolbar`를 없애고 그 조작은 `PageHeader actions`로 옮겼다 |
 | **`List` · `ListRow` · `ListGroup` · `ListMore`** | `ListRow`: `to` `marker` `title` `detail?` `detailSize?` `trailing?` `trailingDetail?` | 두 줄 목록(§3.7 세로 위계). 개요의 현재 확인 필요·최근 장애 이력, Docker 환경의 장애 이력, 로그의 반복 패턴이 쓴다. `List`는 `list-bleed`로 행 패딩만큼 펼치고 글자 폭 720px(`max-w-186`, 펼친 24px 포함)까지만 써서 오른쪽 값(시각, 개수)이 이름에서 멀어지지 않게 한다. `ListGroup`은 하위 그룹(라벨 `type-label` `text-text`, 라벨 → 항목 8px), `ListMore`는 목록 끝의 펼치기 조작으로 아이콘은 표지 열, 글자는 항목 제목 열에 선다. 2026-11-21 이전에는 세 화면이 각자 만들었다 |
 | **`Pagination`** | `page` `totalPages` `onChange` … | 목록 페이지 이동 |
 | 아이콘 | `lucide-react` 컴포넌트를 직접 import | 감싸는 컴포넌트가 없다. 기본값(16px, 선 1.75)은 `main.tsx`의 `LucideProvider` 한 곳이다(아래 "아이콘") |
@@ -1288,7 +1290,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 **포커스 링** — 버튼·링크·탭 등은 `index.css`의 전역 `:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }`가 처리한다. 텍스트 필드만 예외로, `field`가 외곽선을 투명하게 두고 `focus` 경계 + `ring` 후광으로 대신한다(위 필드 모양). 투명 외곽선은 강제 색상 모드에서 시스템 색으로 그려져 그림자가 지워지는 고대비 모드에서도 포커스가 보인다. 그 밖의 자리에서 `focus:outline-none` + 개별 `focus:ring-*`으로 덮어쓰지 않는다.
 
-> 대비를 스크립트로 잴 때 주의: Tailwind v4의 `transition-colors`는 **`outline-color`를 포함**한다. `.focus()` 직후 `getComputedStyle`을 읽으면 트랜지션 첫 프레임(`currentColor`)이 잡혀 링이 검게 보인다. `transitionProperty='none'`으로 끄고 재야 실제 값이 나온다.
+> Tailwind v4의 `transition-colors`는 **`outline-color`를 포함**한다. 그래서 `index.css`가 모든 요소의 `outline-color`를 처음부터 `focus`로 둔다(2026-12-05): 기본값 `currentColor`에서 출발하면 포커스 순간 링이 글자색·바탕색에서 파랑으로 150ms 동안 바뀌었고, 스크립트로 `.focus()` 직후 재면 링이 검게 잡혔다.
 
 **폼의 접힘 영역(`고급`)** (2026-11-30, 업타임 모니터 폼) — 대부분 기본값으로 충분한 칸은 `<details className="group">`에 접어 둔다. `summary`는 `-mx-3 flex min-h-11 sm:min-h-9 … rounded-md px-3 type-control hover:bg-surface-hover`에 오른쪽 `ChevronDown`(`group-open:rotate-180`)이고(`AddServiceModal`의 설치 명령과 같은 모양), 라벨 바로 옆에 **기본값과 다른 설정만** `type-caption text-text-muted`로 요약한다(`키워드 있어야 함 · POST · 헤더 2개`). 접힌 채로도 무엇이 바뀌었는지 보이므로 열지 않고 확인할 수 있다. 검증 오류가 접힌 칸에 있으면 영역을 열고 그 칸에 포커스한다. 카드로 감싸지 않는다.
 
@@ -1326,7 +1328,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 | **사이드 패널** | 긴 폼·상세 (알림 규칙, 트레이스) | `FormSidePanel` / `TracePanel` |
 | **밀기 패널** | 목록이 반응하는 것을 보면서 채우는 폼 (서버 추가) | `FormSidePanel mode="push"` |
 
-**공통 규약** — 겹침 `z-overlay`(아래 겹침 순서), 배경 클릭 닫기. 표면 색은 §3.5(스크림 위 = `bg-surface`). 밀기 패널은 본문과 같은 층이라 이 규약 밖이다(아래).
+**공통 규약** — 겹침 `z-overlay`(아래 겹침 순서), 배경 클릭 닫기. 표면 색은 §3.5(스크림 위 = `bg-surface`). 모달 `<dialog>`는 어느 폭에서도 양옆에 16px을 남긴다: `index.css`의 `dialog:modal` 규칙이 창마다의 `w-full`을 `calc(100% - 2rem)`으로 줄이고, 폭의 상한(`max-w-md` 등)은 창이 정한다(2026-12-05, 그전에는 390px에서 토큰 폐기 확인 창이 화면 양끝에 붙었다). 등장 애니메이션은 없다 — 확인 대화 상자만 확대되며 떴다. 밀기 패널은 본문과 같은 층이라 이 규약 밖이다(아래).
 
 **밀기 패널과 오버레이 패널 (2026-12-01)** — 사이드 패널 폼은 둘 중 하나로 연다.
 
@@ -1408,7 +1410,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 | 항목 | 규칙 |
 |---|---|
-| 위치 | 우측 상단. 넓은 화면(lg)에서는 상단 줄 아래(`top-20`)에 띄운다: 상단 바 오른쪽의 목록 복귀 링크를 덮지 않게(2026-11-22, 포인터가 올라가면 토스트가 멈춰 링크를 계속 가렸다) |
+| 위치 | **주 조작이 없는 자리**다(`ToastLayer`). 넓은 화면(lg)은 본문 왼쪽 아래(사이드바 다음), 하단 내비가 있는 lg 미만은 위 가운데. 주 액션은 언제나 오른쪽 끝(머리말, 대화 상자·패널의 바닥, 고정 제출 바, §7 푸터 규칙)이라 왼쪽 아래는 덮을 것이 없다. 2026-11-22에는 상단 바 아래 오른쪽(`top-20`)으로 옮겼는데 이번에는 머리말의 주 버튼을 덮었다(2026-12-05). 포인터가 올라가면 토스트가 멈춰서 덮은 버튼을 계속 가린다 |
 | 표면 | `surface`, 보더 `border`(§3.5, 스크림 없이 뜨는 표면) |
 | 아이콘 | 성공 `ok`, 실패 `crit`. 아이콘 안 체크는 표면색으로 뚫는다 |
 | 시간 | 성공 3초, 실패 5초. 마우스를 올리면 멈춘다(라이브러리 기본) |

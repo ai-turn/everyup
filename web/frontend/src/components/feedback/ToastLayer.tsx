@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentProps } from 'react';
 import { Toaster, useToasterStore } from 'react-hot-toast';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 // popover의 기본 모양(가운데, 테두리, 바탕)을 지운다. 크기 0이고 넘침을 보이게 두어 안의 fixed 토스트가 화면 기준으로 선다.
 const POPOVER_RESET = { inset: 0, margin: 0, width: 0, height: 0, overflow: 'visible', border: 0, padding: 0, background: 'transparent' } as const;
@@ -12,6 +13,9 @@ const POPOVER_RESET = { inset: 0, margin: 0, width: 0, height: 0, overflow: 'vis
  */
 export function ToastLayer(props: ComponentProps<typeof Toaster>) {
   const layer = useRef<HTMLDivElement>(null);
+  // 자리는 주 조작이 없는 곳이다(DESIGN.md §7 토스트). 주 액션은 언제나 오른쪽 끝(머리말, 대화 상자·패널 바닥, 고정 제출 바)이라
+  // 넓은 화면은 본문 왼쪽 아래(사이드바 w-58 다음), 하단 내비가 있는 lg 미만은 위 가운데다. 오른쪽 위는 머리말의 주 버튼을 덮었다.
+  const wide = useMediaQuery('(min-width: 1024px)');
   const { toasts } = useToasterStore();
   const shown = toasts.filter((toast) => toast.visible).map((toast) => toast.id).join();
   // 늘 열어 둔다. 닫힌 popover(display: none) 안에서 뜬 토스트는 높이를 0으로 재서 보이지 않는다(react-hot-toast는 잰 높이가 있어야 그린다).
@@ -24,7 +28,7 @@ export function ToastLayer(props: ComponentProps<typeof Toaster>) {
 
   return (
     <div ref={layer} popover="manual" className="z-toast" style={POPOVER_RESET}>
-      <Toaster {...props} />
+      <Toaster position={wide ? 'bottom-left' : 'top-center'} containerClassName="lg:!left-[calc(14.5rem+1rem)]" {...props} />
     </div>
   );
 }
