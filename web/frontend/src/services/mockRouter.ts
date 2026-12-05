@@ -718,7 +718,7 @@ function mockLogPatterns(scenario: MockScenario, agentId: string, serverId = '')
 
 const mockAppSettings: AppSettings = {
   alerts: { consecutiveFailures: 3, ackNotify: true },
-  retention: { metrics: '30d', logs: '90d', auditDays: 90 },
+  retention: { metrics: '30d', logs: '3d', auditDays: 90 },
   system: { collectInterval: 30 },
 };
 

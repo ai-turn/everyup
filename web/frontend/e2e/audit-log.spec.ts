@@ -9,6 +9,8 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   // 예전 `요청·응답 본문 열람 기록` 섹션은 이 페이지의 종류 필터가 됐다.
   await expect(page.getByText('요청·응답 본문 열람 기록')).toHaveCount(0);
   await expect(page.getByRole('group', { name: '감사 로그 보존 기간' }).getByRole('button', { name: '90일' })).toHaveAttribute('aria-pressed', 'true');
+  // 데모 설정 값이 선택지 밖이면 아무것도 선택되지 않는다(예전 목 데이터의 로그 90d).
+  await expect(page.getByRole('group', { name: '로그 보존 기간' }).getByRole('button', { name: '3일' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('link', { name: /감사 로그 보기/ }).click();
   await expect(page).toHaveURL(/\/settings\/audit$/);
 

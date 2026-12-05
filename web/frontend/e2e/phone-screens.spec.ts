@@ -24,6 +24,12 @@ test('a phone server row puts the state word on the name line', async ({ page })
   await expect(row.getByRole('img', { name: /24시간/ }).locator('visible=true')).toHaveCount(1);
 });
 
+test('a phone server row does not repeat a usage cause the metrics line already shows', async ({ page }) => {
+  await page.goto('./servers');
+  const row = page.getByRole('table', { name: '서버 목록' }).getByRole('row').filter({ hasText: 'batch-host-01' });
+  await expect(row.getByText('CPU 76.1%').locator('visible=true')).toHaveCount(1);
+});
+
 test('overview rows stay inside the screen', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('list', { name: '업타임 모니터' })).toBeVisible();

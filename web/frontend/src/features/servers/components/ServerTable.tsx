@@ -83,6 +83,9 @@ export function ServerTable({ rows, matches, buckets }: {
     <span className={`whitespace-nowrap ${hiddenFrom}`}>{label} <span className={`tabular-nums ${value >= WARNING_PCT ? 'text-attn-text' : 'text-text-muted'}`}>{percent(value, 1)}<OverWarning value={value} /></span></span>
   );
   const cause = (row: ServerRow) => row.cause && row.cause.text !== connectionText(row) ? row.cause.text : undefined;
+  // 휴대폰에서 사용률 원인(`CPU 76.1%`)은 바로 아래 접은 수치 줄이 같은 글을 주의 색으로 다시 쓴다. 그때는 원인 줄을 두지 않는다.
+  const foldedCause = (row: ServerRow, why: string) =>
+    ([['CPU', row.cpu], ['메모리', row.memory], ['디스크', row.disk]] as const).some(([label, value]) => value !== undefined && `${label} ${percent(value, 1)}` === why);
 
   // 열은 뷰포트가 아니라 목록 폭에 맞춘다(DESIGN.md §4.5). 좁아지면 수치를 이름 아래 줄로 모은다.
   // 숨는 차례는 수집 → 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다. 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
@@ -104,9 +107,10 @@ export function ServerTable({ rows, matches, buckets }: {
               </div>
               <span className={`shrink-0 type-label @lg:hidden ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
             </div>
-            {why && <div className="@lg:hidden"><Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip></div>}
+            {why && !foldedCause(row, why) && <div className="@lg:hidden"><Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip></div>}
             {matched.length > 0 && <Tooltip content={matched.join(', ')} overflow><p className="truncate type-caption text-text">{matched.join(', ')}</p></Tooltip>}
-            <p className="mt-intra flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint">
+            {/* div다: 업타임 띠(div)가 들어가므로 p면 중첩이 잘못된다. */}
+            <div className="mt-intra flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint">
               <span className="min-w-0 basis-full wrap-anywhere">{connectionText(row)}</span>
               {missing && <span className="basis-full wrap-anywhere">{missing}</span>}
               {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. */}
@@ -118,7 +122,7 @@ export function ServerTable({ rows, matches, buckets }: {
               {folded('메모리', row.memory, '@3xl:hidden')}
               {folded('디스크', row.disk, '@5xl:hidden')}
               {row.errorLogs !== undefined && <span className="whitespace-nowrap @lg:hidden">오류 로그 <span className="tabular-nums text-text-muted">{row.errorLogs.toLocaleString()}</span></span>}
-            </p>
+            </div>
           </div>
         </div>;
       } },
