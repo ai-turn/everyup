@@ -33,6 +33,8 @@
      링크 안의 코드는 회색 코드 바탕 위라 brand-1이 4.44:1이다. 한 단계 진한 brand-2(5.88:1)를 쓴다. 다크는 기본값이 통과한다 */
   --vp-code-color: var(--vp-c-text-1);
   --vp-code-link-color: var(--vp-c-brand-2);
+  /* 기본 hover도 brand-2라 바뀌지 않는다. hover는 글자색으로 */
+  --vp-code-link-hover-color: var(--vp-c-text-1);
   /* 코드 블록 언어 라벨: 기본 text-3은 2.9:1 */
   --vp-code-lang-color: var(--vp-c-text-2);
   /* 흰 바탕이어야 github-light-default 토큰이 전부 4.5:1을 넘는다(주석 #6e7781 = 4.55). 경계는 아래 보더가 맡는다. */
@@ -209,9 +211,10 @@ html:not(.dark) .only-dark {
   border-radius: 1px;
   background-color: var(--vp-c-brand-1);
 }
+/* 탭에 좌우 여백이 없어 링은 바깥에 둔다 (안쪽이면 첫·끝 글자를 덮는다) */
 .home-carousel-tab:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
+  outline-offset: 2px;
   border-radius: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
