@@ -70,7 +70,9 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.home-closing-links a:hover {
-  color: var(--vp-c-brand-2);
+@media (hover: hover) {
+  .home-closing-links a:hover {
+    color: var(--vp-c-brand-2);
+  }
 }
 </style>

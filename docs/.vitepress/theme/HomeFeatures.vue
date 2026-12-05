@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
 
 // 홈 기능 카드. 홈 frontmatter의 cards 항목이다.
-// 카드마다 행동은 둘로 나눠 섞이지 않게 한다: 제목(모니터 아이콘)은 위쪽 캐러셀에서 그 화면을 열고,
+// 카드마다 행동은 둘로 나눠 섞이지 않게 한다: 제목(점선 밑줄 + 모니터 아이콘)은 위쪽 캐러셀에서 그 화면을 열고,
 // 아래 파란 글자 링크 하나가 가이드로 간다. 예전에는 바닥에 링크와 "↑ 화면 보기"가 나란히 있어
 // 둘이 경쟁했고 위 화살표는 "맨 위로"처럼 읽혔다.
 // VitePress 기본 기능 카드는 카드 전체가 링크라 그 안에 버튼을 둘 수 없어 직접 그린다. 격자는 기본 VPFeatures(1·2·3열)와 같다.
@@ -37,11 +37,13 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
 </script>
 
 <template>
-  <div v-if="cards.length" class="home-section home-features">
+  <section v-if="cards.length" class="home-section home-features" aria-labelledby="home-features-heading">
+    <!-- 섹션 제목은 화면에 보이지 않는다(카드가 바로 말한다). 제목 목록에서 카드 제목(h3)이 다른 섹션(h2)과 대등하게 나열되지 않게 둔다 -->
+    <h2 id="home-features-heading" class="visually-hidden">{{ ko ? '주요 기능' : 'Features' }}</h2>
     <ul class="home-features-grid">
       <li v-for="c in cards" :key="c.title" class="home-feature">
         <div class="home-feature-icon" v-html="c.icon" />
-        <h2 class="home-feature-title">
+        <h3 class="home-feature-title">
           <!-- 보이는 글자(제목)로 시작하는 이름에 무엇을 하는지 덧붙인다 (WCAG 2.5.3) -->
           <button
             v-if="c.screen"
@@ -55,12 +57,12 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" /></svg>
           </button>
           <template v-else>{{ c.title }}</template>
-        </h2>
+        </h3>
         <p class="home-feature-details">{{ c.details }}</p>
         <a :href="withBase(c.link)" class="home-feature-link">{{ lastWord(c.linkText)[0] }}<span class="home-feature-link-end">{{ lastWord(c.linkText)[1] }}<span class="vpi-arrow-right" aria-hidden="true" /></span></a>
       </li>
     </ul>
-  </div>
+  </section>
 </template>
 
 <style scoped>
@@ -95,39 +97,51 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
   display: flex;
   height: 24px;
   margin-bottom: 14px;
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-2); /* 장식이라 강조색(파랑)을 쓰지 않는다: 파랑은 누를 수 있는 것 */
 }
 .home-feature-title {
-  font-size: 16px;
-  line-height: 24px;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
   font-weight: 600;
   color: var(--vp-c-text-1);
 }
-/* 제목 버튼: 글자는 제목 그대로, 모니터 아이콘이 "화면이 열린다"를 알린다. hover하면 강조색 */
+/* 제목 버튼: 점선 밑줄이 쉴 때도 누를 수 있다는 것을 보이고(터치에는 hover가 없다), 모니터 아이콘이 "화면이 열린다"를 알린다.
+   실선 밑줄(아래 가이드 링크)과 모양을 달리해 페이지 이동이 아니라는 것을 구분한다. hover하면 강조색 */
 .home-feature-show {
   display: inline;
   padding: 0;
   font: inherit;
   text-align: left;
   color: inherit;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--vp-c-text-3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 .home-feature-show svg {
   display: inline-block;
   margin-left: 6px;
   vertical-align: -2px;
-  color: var(--vp-c-text-3);
+  color: var(--vp-c-text-2);
   transition: color 0.2s;
 }
-.home-feature-show:hover,
-.home-feature-show:hover svg {
-  color: var(--vp-c-brand-1);
+@media (hover: hover) {
+  .home-feature-show:hover,
+  .home-feature-show:hover svg {
+    color: var(--vp-c-brand-1);
+    text-decoration-color: currentColor;
+  }
+  .home-feature-link:hover {
+    color: var(--vp-c-brand-2);
+  }
 }
 .home-feature-details {
   flex-grow: 1;
   padding-top: 8px;
-  font-size: 14px;
-  line-height: 24px;
+  font-size: 0.875rem; /* 14px */
+  line-height: 1.7;
   font-weight: 500;
   color: var(--vp-c-text-2);
 }
@@ -141,6 +155,8 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
   line-height: 24px;
   font-weight: 500;
   color: var(--vp-c-brand-1);
+  text-decoration: underline; /* 다른 홈 링크와 같다: 링크는 밑줄로 드러낸다 */
+  text-underline-offset: 2px;
 }
 .home-feature-link-end {
   white-space: nowrap;
@@ -149,9 +165,6 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
   display: inline-block;
   margin-left: 6px;
   vertical-align: -2px;
-}
-.home-feature-link:hover {
-  color: var(--vp-c-brand-2);
 }
 .home-feature-link:focus-visible,
 .home-feature-show:focus-visible {

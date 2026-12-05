@@ -18,9 +18,10 @@ const versionNav = (all: string) =>
   VERSION ? { text: VERSION, link: `${RELEASES}/tag/${VERSION}`, noIcon: true } : { text: all, link: RELEASES, noIcon: true }
 const LICENSE = `${GH}/blob/main/LICENSE`
 // 홈 등 사이드바 없는 페이지의 푸터 한 줄. message는 HTML 그대로 들어가 base를 붙이지 않으므로 가이드 경로에 /everyup/을 직접 쓴다.
-// 변경 내역은 릴리스 목록이다(docs/CHANGELOG.md는 사이트에 올리지 않는다). 구분점 앞은 &nbsp;라 줄 맨 앞에 ·가 오지 않는다.
+// 변경 내역은 릴리스 목록이다(docs/CHANGELOG.md는 사이트에 올리지 않는다).
+// 항목 사이는 가운뎃점이 아니라 간격이다(custom.css .VPFooter .message): 한 줄에 띄어 쓴 가운뎃점은 하나까지다(DESIGN.md).
 const footer = (guide: string, guideText: string, changes: string, issues: string, license: string) =>
-  [`<a href="${guide}">${guideText}</a>`, `<a href="${RELEASES}">${changes}</a>`, `<a href="${GH}/issues">${issues}</a>`, `<a href="${LICENSE}">${license}</a>`, '©&nbsp;2026&nbsp;ai-turn'].join('&nbsp;· ')
+  [`<a href="${guide}">${guideText}</a>`, `<a href="${RELEASES}">${changes}</a>`, `<a href="${GH}/issues">${issues}</a>`, `<a href="${LICENSE}">${license}</a>`, '<span>©&nbsp;2026&nbsp;ai-turn</span>'].join('')
 
 export default defineConfig({
   base: '/everyup/',

@@ -3,8 +3,8 @@
 The Docker Collector's access-log parser reads method, path, and status without extracting response
 times. When you select API collection, the bundled Compose file starts `everyup-ebpf` to collect
 real response times and traces.
-It discovers processes running in Docker/OCI containers, so there is no
-`BEYLA_OPEN_PORT` or application port configuration.
+It discovers processes running in Docker/OCI containers, so you do not
+need to configure application ports.
 
 This does not change your app code, Dockerfile, or app containers. On a native
 Linux host, eBPF observes host processes to build traces and the Docker Collector
