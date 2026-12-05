@@ -57,6 +57,7 @@ test.describe('desktop', () => {
   test('moving to another screen from the sidebar puts focus on the body, but a focused tab keeps it', async ({ page }) => {
     await page.goto('./');
     const body = page.locator('main [data-scroll-y]');
+    await expect(mainNav(page)).toBeVisible();
     // 첫 화면은 포커스를 옮기지 않는다: 첫 Tab은 본문 바로가기다.
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: '본문 바로가기' })).toBeFocused();
