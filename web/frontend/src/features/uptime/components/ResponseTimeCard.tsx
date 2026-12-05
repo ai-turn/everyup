@@ -7,7 +7,7 @@ import type { TimelineIncident } from '../../../services/api';
 import {
   CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartCard, ChartEmpty, ChartSkeleton,
   OPERATOR_LABEL, formatAxisValue, formatTimeLabel, formatTimeTick, gridProps, lineProps,
-  niceTicks, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
+  niceTicks, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
 import { Tooltip as HintTooltip } from '../../../components/common/Tooltip';
 import { formatDateTime, formatDuration } from '../../../utils/incidentFormat';
@@ -124,7 +124,8 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
   const at = (t: number) => new Date(t).toDateString() === new Date(window[1]).toDateString() ? formatTimeTick(t) : formatDateTime(t);
 
   return (
-    <ChartCard as={headingLevel} title="응답 시간" unit={caption} right={controls}>
+    <ChartCard as={headingLevel} title="응답 시간" unit={caption} right={controls}
+      description={thresholdKey(ruleMarks(visibleThresholds, theme.errorColor, 'ms'))}>
       {/* 조회 실패 안내 → 차트 16px */}
       <div className="space-y-heading">
       {notice}
@@ -148,7 +149,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                 <XAxis {...timeXAxisProps(theme, domain)} minTickGap={40} interval="preserveStartEnd" />
                 <YAxis {...yAxisProps(theme)} {...axis} allowDataOverflow tickFormatter={(value) => formatAxisValue(value, 'ms')} />
                 {outages.map((outage) => <ReferenceArea key={outage.key} className="response-outage" x1={outage.from} x2={outage.to} fill={focused === outage.key ? theme.errorColor : 'var(--incident-band)'} fillOpacity={focused === outage.key ? 0.2 : 1} strokeOpacity={0} />)}
-                {thresholdLines(visibleThresholds, theme.errorColor, 'ms')}
+                {thresholdLines(visibleThresholds, theme.errorColor)}
                 <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false}
                   content={({ active, label }) => {
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;

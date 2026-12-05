@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { Button, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, Tooltip, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
@@ -82,10 +82,10 @@ export function ApiTokensPage() {
         const expired = isExpired(t);
         return (
           <div className="min-w-0">
-            <p className={`truncate type-label ${expired ? 'text-text-muted' : 'text-text'}`}>{t.name}</p>
+            <p className={`wrap-anywhere type-label ${expired ? 'text-text-muted' : 'text-text'}`}>{t.name}</p>
             {/* 좁으면 범위(@lg), 마지막 사용·만든 사람(@2xl) 열이 숨으므로 아래로 접는다(DESIGN.md §4.5). */}
-            <p className="truncate type-caption text-text-muted"><span className="font-mono">{t.prefix}</span><span className={FOLD_ABOVE['@lg']}> · {SCOPE_LABEL[t.scope]}</span></p>
-            <p className={`${FOLD_ABOVE['@2xl']} truncate type-caption text-text-faint`}>마지막 사용 {lastUsed(t)} · {t.creator_name || '-'}</p>
+            <p className="wrap-anywhere type-caption text-text-muted"><span className="font-mono">{t.prefix}</span><span className={FOLD_ABOVE['@lg']}> · {SCOPE_LABEL[t.scope]}</span></p>
+            <p className={`${FOLD_ABOVE['@2xl']} wrap-anywhere type-caption text-text-faint`}>마지막 사용 {lastUsed(t)} · {t.creator_name || '-'}</p>
           </div>
         );
       },
@@ -97,7 +97,7 @@ export function ApiTokensPage() {
         return (
           <div className="min-w-0">
             <p className={`truncate ${e.state === 'expired' ? 'text-text-muted' : 'text-text'}`}>{e.label}</p>
-            {e.detail && <p className={`truncate type-caption ${e.state === 'expired' ? 'text-crit-text' : 'text-attn-text'}`}>{e.detail}</p>}
+            {e.detail && <p className={`wrap-anywhere type-caption ${e.state === 'expired' ? 'text-crit-text' : 'text-attn-text'}`}>{e.detail}</p>}
           </div>
         );
       },
@@ -106,11 +106,11 @@ export function ApiTokensPage() {
       key: 'used', label: '마지막 사용', className: 'w-36', align: 'right', hideBelow: '@2xl', render: (t) => (
         <div className="min-w-0">
           <p className="truncate text-text-muted">{lastUsed(t)}</p>
-          {t.last_used_ip && <p className="truncate type-caption tabular-nums text-text-faint">{t.last_used_ip}</p>}
+          {t.last_used_ip && <Tooltip content={t.last_used_ip} overflow><p className="truncate type-caption tabular-nums text-text-faint">{t.last_used_ip}</p></Tooltip>}
         </div>
       ),
     },
-    { key: 'creator', label: '만든 사람', className: 'w-28', hideBelow: '@2xl', render: (t) => <span className="block truncate text-text-muted">{t.creator_name || '-'}</span> },
+    { key: 'creator', label: '만든 사람', className: 'w-28', hideBelow: '@2xl', render: (t) => <Tooltip content={t.creator_name} overflow><span className="block truncate text-text-muted">{t.creator_name || '-'}</span></Tooltip> },
     { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16', align: 'right', render: (t) => <OverflowMenu label={`${t.name} 더보기`} items={menuFor(t)} /> },
   ];
 

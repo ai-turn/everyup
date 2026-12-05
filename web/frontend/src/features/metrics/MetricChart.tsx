@@ -8,7 +8,7 @@ import { Tooltip as HintTooltip } from '../../components/common/Tooltip';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary, ChartTooltip,
   areaGradient, areaProps, formatAxisValue, formatTimeLabel, getSeriesPalette,
-  getSeriesDash, gridProps, lineProps, niceYAxis, rangeAreas, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
+  getSeriesDash, gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
 } from '../../components/charts';
 import type { AlertRule, OtelMetricName, OtelMetricPoint } from '../../services/api';
 import { TracePanel } from '../traces/components/TracePanel';
@@ -99,7 +99,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
       <ChartCard
         // 격자와 단독 보기 모두 표시 이름이 제목이고 원본 이름은 아래 줄이다 — 패널을 눌러도 제목이 바뀌지 않는다.
         // 단독 보기의 원본 이름은 머리의 설명 줄이다(제목 → 4px).
-        description={expanded && title !== name ? <span className="break-all font-mono">{name}</span> : undefined}
+        // 알림 규칙 기준선의 이름표도 이 줄이다(선 위 라벨은 곡선에 덮였다, chartMarks).
+        description={thresholdKey(ruleMarks(thresholds, theme.errorColor, unit), expanded && title !== name ? <span className="break-all font-mono">{name}</span> : undefined)}
         title={expanded ? title : (
           <HintTooltip content="크게 보기"><button type="button" onClick={onExpand} aria-describedby={nameId} className="block h-11 max-w-full truncate text-left underline-offset-4 hover:text-text hover:underline sm:h-10">
             {title}
@@ -213,7 +214,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
                   <XAxis {...timeXAxisProps(theme, [Date.parse(displayedWindow.from), Date.parse(displayedWindow.to)])} />
                   <YAxis {...yAxisProps(theme)} {...niceYAxis(maxValue)} tickFormatter={value => formatAxisValue(value, unit)} />
                   {rangeAreas(gaps, theme.tickColor, 0.06)}
-                  {thresholdLines(thresholds, theme.errorColor, unit)}
+                  {thresholdLines(thresholds, theme.errorColor)}
                   <Tooltip
                     cursor={tooltipCursor(theme)}
                     content={({ active, label, payload }) => showTooltip && (
