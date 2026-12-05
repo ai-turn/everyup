@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { List, ListRow } from '../../components/common';
+import { List, ListRow, LoadErrorBanner } from '../../components/common';
 import { useAuth } from '../../contexts/AuthContext';
 import { api } from '../../services/api';
 import { SectionCard } from '../settings/components/SectionCard';
@@ -13,17 +13,20 @@ import { ChevronRight, Users } from 'lucide-react';
 export function UsersSection() {
   const { user, isAdmin } = useAuth();
   const [summary, setSummary] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     if (!isAdmin) return;
     let alive = true;
+    // 조회 실패는 API 토큰·감사 로그 줄과 같이 배너와 다시 시도로 보인다(DESIGN.md §2.8).
     api.getUsers().then((users) => {
       if (!alive) return;
       const active = users.filter((u) => u.status === 'active').length;
       const waiting = users.filter((u) => u.status === 'invited' || u.status === 'pending').length;
       setSummary([`활성 ${active}명`, waiting > 0 && `초대 대기 ${waiting}명`].filter(Boolean).join(', '));
-    }).catch(() => { if (alive) setSummary('불러오지 못했습니다'); });
+    }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [isAdmin]);
+  }, [isAdmin, reloadKey]);
 
   if (!isAdmin) {
     const admins = user?.admins?.length ? `관리자(${user.admins.join(', ')})` : '관리자';
@@ -35,10 +38,14 @@ export function UsersSection() {
   }
   return (
     <SectionCard title="사용자" subtitle="함께 쓰는 계정과 역할">
-      <List label="사용자">
-        <ListRow to={USERS_PATH} marker={<Users className="text-text-muted" />} title="사용자 관리" detail={summary || ' '} detailSize="caption"
-          trailing={<ChevronRight className="text-text-faint" />} />
-      </List>
+      {failed ? (
+        <LoadErrorBanner inline title="사용자를 불러오지 못했습니다" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} />
+      ) : (
+        <List label="사용자">
+          <ListRow to={USERS_PATH} marker={<Users className="text-text-muted" />} title="사용자 관리" detail={summary || '불러오는 중…'} detailSize="caption"
+            trailing={<ChevronRight className="text-text-faint" />} />
+        </List>
+      )}
     </SectionCard>
   );
 }

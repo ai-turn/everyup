@@ -140,8 +140,8 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       unit: 'MB/s',
       data,
       series: [
-        { key: 'netIn', label: 'In', color: SERIES.primary },
-        { key: 'netOut', label: 'Out', color: SERIES.second },
+        { key: 'netIn', label: '수신', color: SERIES.primary },
+        { key: 'netOut', label: '송신', color: SERIES.second },
       ],
     },
   ];

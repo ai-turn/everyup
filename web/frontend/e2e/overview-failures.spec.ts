@@ -36,7 +36,7 @@ test('a request with no answer ends in a retryable failure instead of an endless
   // 서버 목록이 끝내 응답하지 않는다. 클라이언트가 15초에 끊는다.
   state.holds.set('GET /servers', new Promise(() => {}));
   await page.goto('./servers');
-  await expect(page.getByText('응답이 늦어 불러오지 못했습니다. 잠시 후 다시 시도하세요.')).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText('EveryUp 서버의 응답이 늦어 불러오지 못했습니다. 잠시 후 다시 시도하세요.')).toBeVisible({ timeout: 25_000 });
   await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
   // 다시 시도하면 응답한 서버로 정상 화면이 된다.
   state.holds.delete('GET /servers');

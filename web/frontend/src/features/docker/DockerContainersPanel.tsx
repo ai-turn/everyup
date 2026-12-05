@@ -143,7 +143,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
                     title={incident.serviceName}
                     detail={`${formatIncidentTime(incident.startedAt)} 시작 · ${formatDuration(incident.durationSec)}`}
                     detailSize="caption"
-                    trailing={<span className={incident.active ? 'text-crit-text' : 'text-ok-text'}>{incident.active ? '진행중' : '해소'}</span>}
+                    trailing={<span className={incident.active ? 'text-crit-text' : 'text-ok-text'}>{incident.active ? '진행 중' : '해결'}</span>}
                   />
                 ))}
               </List>

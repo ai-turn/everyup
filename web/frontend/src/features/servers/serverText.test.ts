@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { ConnectedAgent, InfrastructureResource, ObservedService, Server, UptimeMonitor } from '../../services/api';
 import { buildServerRows, type ServerRow } from './serverStatus';
-import { emptyReason, missingText } from './serverText';
+import { connectionText, emptyReason, missingText } from './serverText';
 
 // 서버 목록은 연결하지 않은 기능의 칸을 비우고 이름 아래에 한 번만 적는다. `-`는 연결했지만 값이 아직 없다는 뜻이고 툴팁이 까닭을 말한다.
 const at = '2026-12-02T00:00:00Z';
@@ -29,6 +29,11 @@ test('names the features a server has not connected, once per row', () => {
   // Docker Collector 설치를 기다리는 서버도 연결 줄(`Docker Collector 설치 대기`)이 말한다.
   expect(missingText(rowOf('installing'))).toBe('');
   expect(emptyReason(rowOf('installing'), 'errorLogs')).toBe('Docker Collector 설치 대기');
+  // 상태 칸의 원인도 연결 줄과 같은 말을 되풀이하지 않는다.
+  expect(connectionText(rowOf('installing'))).toBe('Docker Collector 설치 대기');
+  expect(rowOf('installing').cause).toBeUndefined();
+  expect(connectionText(rowOf('empty'))).toBe('연결한 대상 없음');
+  expect(rowOf('empty').cause).toBeUndefined();
 });
 
 test('does not call a feature unconnected when its list failed to load', () => {

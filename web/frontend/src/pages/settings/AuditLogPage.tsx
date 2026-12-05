@@ -172,6 +172,16 @@ export function AuditLogPage() {
   const events = page?.events ?? null;
   const periodLabel = AUDIT_PERIODS.find((p) => p.value === period)?.label ?? '7일';
   const shown = events?.length ?? 0;
+  const filtered = Boolean(q || actor || kind);
+  // 검색어·누가·종류를 한 번에 지운다. setParams를 여러 번 부르면 마지막 호출만 남는다.
+  const clearFilters = () => {
+    setQuery('');
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      ['q', 'actor', 'kind'].forEach((key) => next.delete(key));
+      return next;
+    }, { replace: true });
+  };
   return (
     <div>
       <PageHeader title="감사 로그" subtitle="누가 무엇을 바꿨는지 한 줄씩 남습니다. 관리자만 볼 수 있고, 화면에서 지울 수 없습니다.">
@@ -200,7 +210,10 @@ export function AuditLogPage() {
           {error && <LoadErrorBanner title="감사 로그를 불러오지 못했습니다" message={error} onRetry={() => void load({ ...filter, limit })} retrying={loading} />}
           {events ? (
             events.length === 0
-              ? <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 맞는 기록이 없습니다`} description="기간을 늘리거나 거르기를 풀어 보세요." />
+              ? filtered
+                ? <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 맞는 기록이 없습니다`} description="검색어나 필터를 지우거나 기간을 늘려 보세요."
+                  action={{ label: '필터 해제', onClick: clearFilters }} />
+                : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`} description={period === '90d' ? undefined : '기간을 늘려 보세요.'} />
               : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns}
                 renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} /> : null} />
           ) : !error && <div className="h-40 animate-pulse rounded-lg bg-surface-hover" />}

@@ -74,7 +74,7 @@ export function UptimeTargets(props: Props) {
         title={monitor.name} status={<MonitorStatus monitor={monitor} error={error} />} endpoint={address(monitor)}
         meta={<div className="relative w-full space-y-heading">
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">
-            <div className="space-y-intra"><dt>24h 업타임</dt><dd className="tabular-nums text-text">{uptimeText(monitor)}</dd></div>
+            <div className="space-y-intra"><dt>업타임 · 24시간</dt><dd className="tabular-nums text-text">{uptimeText(monitor)}</dd></div>
             <div className="space-y-intra"><dt>평균 응답</dt><dd className="tabular-nums text-text">{latencyText(monitor)}</dd></div>
             <div className="space-y-intra"><dt>체크 방식</dt><dd><CheckMethod monitor={monitor} /></dd></div>
             <div className="space-y-intra"><dt>확인 주기</dt><dd className="tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
@@ -102,7 +102,7 @@ export function UptimeTargets(props: Props) {
         <th scope="col" className="px-4 py-3 font-medium">대상 · 체크 주소</th>
         <th scope="col" className="hidden w-20 px-4 py-3 font-medium @3xl:table-cell">방식</th>
         <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @3xl:table-cell">확인 주기</th>
-        <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">24h 업타임</th>
+        <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">업타임 · 24시간</th>
         <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @3xl:table-cell">평균 응답</th>
         <th scope="col" className="hidden w-52 px-4 py-3 font-medium @3xl:table-cell @5xl:w-56">최근 체크</th>
         <th scope="col" className="w-14 px-1 py-3 font-medium @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>

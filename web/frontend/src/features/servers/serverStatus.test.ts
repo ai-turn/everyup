@@ -55,7 +55,8 @@ describe('server state and cause', () => {
 
   it('says why an idle server is idle, linking the target only when there is one', () => {
     expect(rowOf(rows, 'paused')).toMatchObject({ state: 'idle', cause: { text: 'Nightly job 일시정지', to: '/servers/paused/monitors/Nightly%20job' } });
-    expect(rowOf(rows, 'empty')).toMatchObject({ state: 'idle', cause: { text: '연결한 대상 없음', to: undefined } });
+    // 대상이 없는 서버는 연결 줄(`연결한 대상 없음`)이 까닭을 말하므로 원인을 겹쳐 두지 않는다.
+    expect(rowOf(rows, 'empty')).toMatchObject({ state: 'idle', cause: undefined });
   });
 
   it('needs attention for an app still waiting for data, and names an outage with its duration', () => {

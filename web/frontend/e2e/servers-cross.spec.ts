@@ -56,7 +56,7 @@ test('the overview and the server list agree on which servers need attention', a
 test('the overview counts servers once, Docker hosts included, and links to the server list and all logs', async ({ page }) => {
   await page.goto('./');
   // Docker 환경은 같은 ID의 서버다(ADR 0012). 서버 수에 들어 있고 따로 세지 않는다. 데모는 서버 9개와 Docker 서버 4개다.
-  await expect(page.getByText('13개 서버 · 24시간', { exact: true })).toBeVisible();
+  await expect(page.getByText('13개 서버', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '요약' })).toContainText('/ 13');
   await expect(page.locator('main').getByRole('link', { name: '서버 전체 보기' })).toHaveAttribute('href', /\/servers$/);
   await page.getByRole('region', { name: '요약' }).getByRole('link', { name: '오류 로그', exact: true }).click();

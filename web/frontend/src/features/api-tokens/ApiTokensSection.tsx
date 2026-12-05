@@ -10,7 +10,7 @@ import { ChevronRight, KeyRound } from 'lucide-react';
 function summaryOf(tokens: ApiToken[] | null): string {
   if (!tokens) return '불러오는 중…';
   const live = tokens.filter((t) => !isExpired(t));
-  if (live.length === 0) return '활성 토큰이 없습니다. 스크립트·CI가 API를 부를 때 쓰는 토큰을 만듭니다.';
+  if (live.length === 0) return '활성 토큰 없음';
   const used = live.reduce<string | null>((latest, t) =>
     t.last_used_at && (!latest || new Date(t.last_used_at) > new Date(latest)) ? t.last_used_at : latest, null);
   return `활성 ${live.length}개${used ? `, 마지막 사용 ${lastLoginLabel(used)}` : ''}`;
