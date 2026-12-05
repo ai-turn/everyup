@@ -20,7 +20,8 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
   role?: 'alert' | 'status';
   children?: ReactNode;
 }) {
-  const retry = onRetry && <Button size="sm" variant="secondary" loading={retrying} onClick={onRetry}>{retryLabel}</Button>;
+  // min-w-28: 진행 중 스피너가 붙어도 버튼 폭이 그대로다(같은 화면의 다시 시도들이 함께 잠길 때 줄이 흔들리지 않게).
+  const retry = onRetry && <Button size="sm" variant="secondary" className="min-w-28" loading={retrying} onClick={onRetry}>{retryLabel}</Button>;
   if (inline) {
     return (
       <div role={role} className="space-y-label">

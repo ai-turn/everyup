@@ -159,7 +159,8 @@ export function ApiTokensPage() {
         onClose={() => setDialog(null)}
         onConfirm={() => { if (revoking) void revoke(revoking); }}
         title={`${revoking?.name} 토큰을 폐기할까요?`}
-        message={`이 토큰을 쓰는 요청이 바로 401로 거부됩니다.${revoking?.last_used_at ? ` ${lastUsed(revoking)}${revoking.last_used_ip ? `에 ${revoking.last_used_ip}에서` : '에'} 썼습니다.` : ' 아직 쓴 적이 없습니다.'} 되돌릴 수 없고, 필요하면 새 토큰을 만듭니다.`}
+        message="이 토큰을 쓰는 요청은 바로 401로 거부되고, 되돌릴 수 없습니다. 필요하면 새 토큰을 만드세요."
+        description={revoking?.last_used_at ? `마지막 사용: ${[lastUsed(revoking), revoking.last_used_ip].filter(Boolean).join(', ')}` : '아직 쓴 적 없음'}
         confirmLabel="토큰 폐기"
         isProcessing={processing}
       />

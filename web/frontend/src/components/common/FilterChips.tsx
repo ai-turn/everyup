@@ -25,8 +25,8 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
       ? 'border-accent text-text forced-colors:border-[Highlight]'
       : 'border-transparent text-text-muted hover:text-text'}`;
     return (
-      // 탭 줄의 넘침은 공용 Tabs와 같다(scroll-strip, DESIGN.md §3.9). overflow-x-auto만 두었을 때 밑줄의 -mb-px 1px이 세로 스크롤바가 되었다.
-      <div role="group" aria-label={ariaLabel} data-scroll-x className="scroll-strip flex min-w-0 items-center gap-5">
+      // 상태 탭은 줄을 바꾼다(DESIGN.md §3.9). 320px에서 가로로 밀었더니 `대기`·`정상`이 흐린 가장자리 너머에 숨어, 개수를 한눈에 볼 수 없었다.
+      <div role="group" aria-label={ariaLabel} className="flex min-w-0 flex-wrap items-center gap-x-4 sm:gap-x-5">
         <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={tab(value === null)}>
           <span>전체</span>
           {total !== undefined && <span className="rounded-full bg-surface-hover px-1.5 type-caption tabular-nums text-text-muted">{total}</span>}

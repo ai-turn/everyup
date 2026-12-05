@@ -130,7 +130,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged
       }>
         {/* 칩을 누르면 그 상태만 본다(다시 누르면 해제). 0건인 장애는 점을 중립색으로 둔다(DESIGN.md §5.4). */}
         {!stale && hasTargets && (
-          <FilterChips ariaLabel="상태로 거르기" value={status} onChange={setStatus}
+          <FilterChips ariaLabel="상태 필터" value={status} onChange={setStatus}
             // 점검 중은 그런 모니터가 있을 때만 칩으로 둔다(평소에는 늘 0이다).
             options={STATUS_FILTERS.filter((key) => key !== 'maintenance' || counts.maintenance > 0 || status === key).map((key) => {
               const [tone, label] = UPTIME_STATE_LIGHT[key];

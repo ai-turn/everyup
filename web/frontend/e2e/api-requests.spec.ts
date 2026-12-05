@@ -308,7 +308,7 @@ test('a status distribution failure keeps the app and its requests visible and r
   const requestReads = state.queries.filter(url => url.pathname.endsWith('/requests')).length;
   state.failSummary = false;
   await failure.getByRole('button', { name: '다시 시도', exact: true }).click();
-  const distribution = page.getByRole('group', { name: '상태코드로 요청 목록 거르기' });
+  const distribution = page.getByRole('group', { name: '상태코드 필터' });
   await expect(distribution.getByRole('button', { name: /^2xx/ })).toBeVisible();
   await expect(panel.getByText('상태코드 분포를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
   expect(state.queries.filter(url => url.pathname.endsWith('/requests')).length).toBe(requestReads);
@@ -328,7 +328,7 @@ test('endpoint rows and status classes filter the request list', async ({ page }
   await page.getByRole('button', { name: 'GET /orders/:id 요청만 보기', exact: true }).click();
   await expect(results).toContainText('검색 결과 35건');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
-  await page.getByRole('group', { name: '상태코드로 요청 목록 거르기' }).getByRole('button', { name: /^5xx/ }).click();
+  await page.getByRole('group', { name: '상태코드 필터' }).getByRole('button', { name: /^5xx/ }).click();
   expect(new URL(page.url()).searchParams.get('status')).toBe('5xx');
   await expect(results).toContainText('검색 결과 1건');
 });

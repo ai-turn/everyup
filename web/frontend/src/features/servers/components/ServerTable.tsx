@@ -78,31 +78,41 @@ export function ServerTable({ rows, matches, buckets }: {
     )} />;
   };
   const errorLogs = (row: ServerRow) => <Value row={row} metric="errorLogs" render={(value) => value.toLocaleString()} />;
-  // 접은 수치: 그 열이 숨은 폭에서만 이름 아래 줄에 보인다. 줄바꿈하지 않는 한 덩어리라 320px 이름 칸(약 110px)보다 짧아야 한다.
+  // 접은 수치: 그 열이 숨은 폭에서만 이름 아래 줄에 보인다. 줄바꿈하지 않는 한 덩어리라 320px 이름 칸(약 260px)보다 짧아야 한다.
   const folded = (label: string, value: number | undefined, hiddenFrom: string) => value !== undefined && (
     <span className={`whitespace-nowrap ${hiddenFrom}`}>{label} <span className={`tabular-nums ${value >= WARNING_PCT ? 'text-attn-text' : 'text-text-muted'}`}>{percent(value, 1)}<OverWarning value={value} /></span></span>
   );
+  const cause = (row: ServerRow) => row.cause && row.cause.text !== connectionText(row) ? row.cause.text : undefined;
 
   // 열은 뷰포트가 아니라 목록 폭에 맞춘다(DESIGN.md §4.5). 좁아지면 수치를 이름 아래 줄로 모은다.
-  // 숨는 차례는 수집 → 디스크 → CPU·메모리 → 업타임 → 오류 로그다(오류 로그는 휴대폰에서 이름 칸에 자리를 내준다). 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
+  // 숨는 차례는 수집 → 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다. 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
+  // 휴대폰(@lg 미만)은 한 칸이다: 이름 줄 오른쪽에 상태 단어, 그 아래 원인, 연결 줄, 수치가 이어 흐른다.
+  // 상태 칸을 옆에 두었을 때는 이름 칸이 좁아 수치가 한 줄에 하나씩 쌓여 행 하나가 화면 높이의 절반을 넘었다.
   // 행의 칸은 위에 맞춘다(align-top): 원인이 두 줄인 행에서 이름·상태·수치의 첫 줄이 한 높이에 선다.
-  return <ResourceTable rows={rows} rowKey={(row) => row.server.id} ariaLabel="서버 그리드" columns={[
+  return <ResourceTable rows={rows} rowKey={(row) => row.server.id} ariaLabel="서버 목록" columns={[
       { key: 'server', label: '서버', className: 'align-top', render: (row) => {
         const matched = matches.get(row.server.id) ?? [];
         const missing = missingText(row);
+        const why = cause(row);
         return <div className="flex min-w-0 gap-lead">
           {/* 모양은 이름 첫 줄의 가운데에 선다(20px 줄). */}
           <span className="flex h-5 shrink-0 items-center"><StatusShape tone={row.state} /></span>
           <div className="min-w-0 flex-1">
-            <Tooltip content={row.server.name} overflow><Link data-row-link to={serverPath(row.server.id)} className="block truncate type-label text-text">{row.server.name}</Link></Tooltip>
+            <div className="flex items-baseline gap-3">
+              <div className="min-w-0 flex-1">
+                <Tooltip content={row.server.name} overflow><Link data-row-link to={serverPath(row.server.id)} className="block truncate type-label text-text">{row.server.name}</Link></Tooltip>
+              </div>
+              <span className={`shrink-0 type-label @lg:hidden ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
+            </div>
+            {why && <div className="@lg:hidden"><Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip></div>}
             {matched.length > 0 && <Tooltip content={matched.join(', ')} overflow><p className="truncate type-caption text-text">{matched.join(', ')}</p></Tooltip>}
-            <p className="mt-intra flex flex-wrap gap-x-3 gap-y-1 type-caption-stack text-text-faint">
-              <span className="min-w-0 wrap-anywhere">{connectionText(row)}</span>
+            <p className="mt-intra flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint">
+              <span className="min-w-0 basis-full wrap-anywhere">{connectionText(row)}</span>
               {missing && <span className="basis-full wrap-anywhere">{missing}</span>}
-              {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. 옆에 자리가 없으면 수치가 띠 아래 줄로 내려간다. */}
-              {row.uptime !== undefined && <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 @4xl:hidden">
-                {strip(row, 'min-w-18 max-w-28 flex-1')}
-                <span className="shrink-0 whitespace-nowrap tabular-nums text-text-muted">업타임 {percent(row.uptime, 2)}</span>
+              {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. */}
+              {row.uptime !== undefined && <span className="flex items-center gap-2 @4xl:hidden">
+                {strip(row, 'w-24 shrink-0')}
+                <span className="whitespace-nowrap tabular-nums text-text-muted">업타임 {percent(row.uptime, 2)}</span>
               </span>}
               {folded('CPU', row.cpu, '@3xl:hidden')}
               {folded('메모리', row.memory, '@3xl:hidden')}
@@ -113,12 +123,14 @@ export function ServerTable({ rows, matches, buckets }: {
         </div>;
       } },
       // 상태 단어 아래 흐린 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄까지 보이고, 더 길면 툴팁이 전체를 보인다.
-      // 고정 폭은 목록이 넓을 때만 준다(@sm). 320px에서 w-36이 먼저 자리를 잡아 이름 칸이 81px만 남고 접은 수치가 이 칸과 겹쳤다.
-      // 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
-      { key: 'status', label: '상태', className: 'align-top @sm:w-36 @6xl:w-48', render: (row) => <>
-        <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
-        {row.cause && row.cause.text !== connectionText(row) && <Tooltip content={row.cause.text} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-faint">{row.cause.text}</p></Tooltip>}
-      </> },
+      // @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
+      { key: 'status', label: '상태', className: 'align-top w-36 @6xl:w-48', hideBelow: '@lg', render: (row) => {
+        const why = cause(row);
+        return <>
+          <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
+          {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-faint">{why}</p></Tooltip>}
+        </>;
+      } },
       { key: 'cpu', label: 'CPU', className: 'align-top w-32', hideBelow: '@3xl', render: usage('cpu') },
       { key: 'memory', label: '메모리', className: 'align-top w-32', hideBelow: '@3xl', render: usage('memory') },
       { key: 'disk', label: '디스크', className: 'align-top w-32', hideBelow: '@5xl', render: usage('disk') },

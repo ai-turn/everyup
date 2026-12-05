@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다.
-const table = (page: Page) => page.getByRole('table', { name: '서버 그리드' });
+const table = (page: Page) => page.getByRole('table', { name: '서버 목록' });
 const dataRows = (page: Page) => table(page).locator('tbody tr');
 const rowOf = (page: Page, name: string) => dataRows(page).filter({ has: page.getByRole('link', { name, exact: true }) });
 
@@ -87,7 +87,7 @@ test('an old group filter in the address does not hide servers', async ({ page }
 
 test('status summary and connection filter narrow the list', async ({ page }) => {
   await page.goto('./servers');
-  const chips = page.getByRole('group', { name: '상태로 거르기' });
+  const chips = page.getByRole('group', { name: '상태 필터' });
   const down = chips.getByRole('button', { name: /장애/ });
   // 칩은 키보드로도 고른다.
   await down.focus();
@@ -107,7 +107,7 @@ test('status summary and connection filter narrow the list', async ({ page }) =>
   await expect(page).not.toHaveURL(/status=/);
   await expect(dataRows(page)).toHaveCount(13);
 
-  await page.getByRole('combobox', { name: '연결 방식으로 거르기' }).click();
+  await page.getByRole('combobox', { name: '연결 방식 필터' }).click();
   await page.getByRole('option', { name: 'Docker Collector', exact: true }).click();
   await expect(page).toHaveURL(/[?&]connection=docker/);
   await expect(dataRows(page)).toHaveCount(4);
@@ -119,7 +119,7 @@ test('status summary and connection filter narrow the list', async ({ page }) =>
 
 test('the connection filter splits Docker servers from directly connected ones', async ({ page }) => {
   await page.goto('./servers');
-  const connection = page.getByRole('combobox', { name: '연결 방식으로 거르기' });
+  const connection = page.getByRole('combobox', { name: '연결 방식 필터' });
   await connection.click();
   await page.getByRole('option', { name: 'Docker Collector', exact: true }).click();
   await expect(page).toHaveURL(/[?&]connection=docker/);

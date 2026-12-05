@@ -5,7 +5,7 @@ const menus = [
   ['servers/server_mock_edge_host_01/uptime', '업타임 그리드'],
   ['logs', '앱 그리드'],
   // 옛 인프라, API 요청, 메트릭 목록은 서버 목록이 대신한다.
-  ['servers', '서버 그리드'],
+  ['servers', '서버 목록'],
   // 옛 Docker 환경 목록과 상세의 서비스 표는 서버 목록과 Docker 서버의 컨테이너 탭이 대신한다(ADR 0012).
   ['servers/agent_demo_01/containers', '컨테이너 그리드'],
 ] as const;
@@ -49,7 +49,7 @@ for (const mode of ['modifier', 'middle'] as const) {
     await page.setViewportSize({ width: 1440, height: 2000 });
     await page.goto('./servers');
     const listUrl = page.url();
-    const table = page.getByRole('table', { name: '서버 그리드', exact: true });
+    const table = page.getByRole('table', { name: '서버 목록', exact: true });
     const row = table.getByRole('row').filter({ has: page.getByRole('link') }).first();
     const link = row.getByRole('link').first();
     const destination = new URL((await link.getAttribute('href'))!, listUrl).href;

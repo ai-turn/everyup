@@ -12,7 +12,7 @@ const panel = (page: Page) => page.getByRole('tabpanel');
 const header = (page: Page) => page.locator('#main-content header').first();
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 const rowNames = (page: Page) => page.getByRole('table', { name: '업타임 그리드' }).locator('tbody a[data-row-link]');
-const serverRows = (page: Page) => page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr');
+const serverRows = (page: Page) => page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');
 
 test('a server with several monitors lists only its own and opens one on its page', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/uptime`);
@@ -117,7 +117,7 @@ test('a monitor of another server is not shown in this server', async ({ page })
 
 test('status filter and bulk pause stay inside the server', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/uptime`);
-  const down = panel(page).getByRole('group', { name: '상태로 거르기' }).getByRole('button', { name: /장애/ });
+  const down = panel(page).getByRole('group', { name: '상태 필터' }).getByRole('button', { name: /장애/ });
   await down.click();
   await expect(page).toHaveURL(/status=down/);
   await expect(rowNames(page)).toHaveText(['Checkout API']);

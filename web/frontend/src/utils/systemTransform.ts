@@ -63,7 +63,7 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
     label: '네트워크',
     percentage: Math.max(0, Math.min(100, Math.round((total / NETWORK_FULL_SCALE_MBPS) * 100))),
     color: SERIES.fourth,
-    subtitle: `In ${formatThroughput(netIn).value} ${formatThroughput(netIn).unit} · Out ${formatThroughput(netOut).value} ${formatThroughput(netOut).unit}`,
+    subtitle: `수신 ${formatThroughput(netIn).value} ${formatThroughput(netIn).unit} · 송신 ${formatThroughput(netOut).value} ${formatThroughput(netOut).unit}`,
     displayValue: value,
     displayUnit: unit,
     spark: pts.map((p) => (p.netIn ?? 0) + (p.netOut ?? 0)),

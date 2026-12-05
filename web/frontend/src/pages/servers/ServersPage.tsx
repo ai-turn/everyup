@@ -12,14 +12,24 @@ import { partialFailureMessage, useServers } from '../../features/servers/useSer
 
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useListSearch } from '../../hooks/useListSearch';
+import { Skeleton } from '../../components/skeleton';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { Plus, RefreshCwOff, Search, Server } from 'lucide-react';
 import { AdminOnly } from '../../contexts/AuthContext';
 
+/** 불러오는 동안의 자리. 실제 모양(상태 탭 줄 → 표 머리 → 헤어라인 사이의 두 줄 행)을 따라, 불러온 뒤 목록이 밀려 내려가지 않는다. */
 function ServerListSkeleton() {
-  return <div role="status" className="space-y-label">
-    <span className="sr-only">로딩 중…</span>
-    {[0, 1, 2, 3].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg bg-surface-hover" />)}
+  return <div role="status" className="page-stack">
+    <span className="sr-only">서버 목록을 불러오는 중</span>
+    <div className="flex h-11 items-center gap-5 border-b border-border sm:h-9.5">
+      {['w-16', 'w-12', 'w-20', 'w-10'].map((w) => <Skeleton key={w} className={`h-3.5 ${w}`} />)}
+    </div>
+    <div className="pt-8">
+      {[0, 1, 2, 3].map((item) => <div key={item} className="space-y-label border-t border-border py-3 last:border-b">
+        <Skeleton className="h-3.5 w-32" />
+        <Skeleton className="h-3 w-48 max-w-full" />
+      </div>)}
+    </div>
   </div>;
 }
 
@@ -110,15 +120,16 @@ export function ServersPage() {
       {hasRows && (
         <div className="flex flex-col gap-label border-border sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:border-b">
           <div className="min-w-0 border-b border-border sm:mr-auto sm:border-b-0">
-            <FilterChips variant="tabs" ariaLabel="상태로 거르기" value={status} onChange={(next) => setParam('status', next)}
+            <FilterChips variant="tabs" ariaLabel="상태 필터" value={status} onChange={(next) => setParam('status', next)}
               total={scoped.length} options={stateChipOptions(scoped.map((row) => row.state))} />
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:pb-1.5">
-            <div className="w-full sm:w-56">
-              <SearchInput size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} shortcut placeholder="서버 또는 대상 검색" aria-label="서버 또는 대상 검색" />
+          {/* 휴대폰에서도 검색과 연결 방식은 한 줄이다. 검색이 남는 폭을 갖는다. */}
+          <div className="flex items-center gap-2 sm:pb-1.5">
+            <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+              <SearchInput size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} shortcut placeholder="검색" aria-label="서버 또는 대상 검색" />
             </div>
             {hasDocker && (
-              <Select size="sm" className="max-sm:h-11" aria-label="연결 방식으로 거르기" wrapperClassName="w-44" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>
+              <Select size="sm" className="max-sm:h-11" aria-label="연결 방식 필터" wrapperClassName="w-32 shrink-0 sm:w-44" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>
                 <option value="">모든 연결 방식</option>
                 <option value="docker">Docker Collector</option>
                 <option value="direct">직접 연결</option>
@@ -139,15 +150,15 @@ export function ServersPage() {
       {/* 한 번도 불러오지 못했으면 서버가 없는 것이 아니라 아직 모르는 것이다(매달린 첫 요청을 버린 뒤에도). */}
       {!loaded && !error ? <ServerListSkeleton />
         : error && !hasRows ? (
-          <EmptyState icon={RefreshCwOff} title="서버 목록을 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: () => void reload() }} />
+          <EmptyState icon={RefreshCwOff} headingLevel="h2" title="서버 목록을 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: () => void reload() }} />
         )
           : !hasRows ? (
             /* 추가 버튼은 머리말에 하나만 둔다(한 화면에 채운 버튼 하나). */
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
               description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트라면 서버를 추가할 때 Docker Collector 설치를 고르세요." />
           ) : (
-            <section aria-label="서버" aria-busy={loading || undefined}>
-              <h2 className="sr-only">서버 목록</h2>
+            <section aria-labelledby="servers-list-title" aria-busy={loading || undefined}>
+              <h2 id="servers-list-title" className="sr-only">서버 목록</h2>
               {visible.length > 0 ? <ServerTable rows={visible} matches={matches} buckets={buckets} />
                 : <EmptyState icon={Search} title={query.trim() ? `검색어 '${query.trim()}'에 맞는 서버가 없습니다` : '조건에 맞는 서버가 없습니다'}
                   action={{ label: '필터 해제', onClick: () => clearFilters(['status', 'connection']) }} />}

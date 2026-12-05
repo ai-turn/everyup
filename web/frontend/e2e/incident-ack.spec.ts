@@ -11,7 +11,7 @@ const history = (page: Page) => page.locator('table').filter({ has: page.getByRo
 
 test('the monitor header and the outage history acknowledge the open outage and withdraw it', async ({ page }) => {
   await page.goto(MONITOR);
-  await expect(header(page).getByText('확인 안 됨')).toBeVisible();
+  await expect(header(page).getByText('맡은 사람 없음')).toBeVisible();
   await expect(header(page).getByText('반복 알림: 10분마다, 0/6회 보냄')).toBeVisible();
   // 진행 중 장애 행에도 같은 버튼이 있다.
   await expect(history(page).getByRole('button', { name: '확인' })).toBeVisible();
@@ -19,13 +19,13 @@ test('the monitor header and the outage history acknowledge the open outage and 
   await header(page).getByRole('button', { name: '확인' }).first().click();
   // "데모 관리자"는 받침이 없어 "가"다.
   await expect(header(page).getByText(/^데모 관리자가 \d{2}:\d{2}에 확인$/)).toBeVisible();
-  await expect(header(page).getByText('확인 안 됨')).toHaveCount(0);
+  await expect(header(page).getByText('맡은 사람 없음')).toHaveCount(0);
   await expect(header(page).getByText(/확인으로 중지/)).toBeVisible();
   const row = history(page).getByRole('row').filter({ hasText: '장애 진행 중' });
   await expect(row).toContainText('데모 관리자');
   await expect(row).toContainText('화면에서');
   await header(page).getByRole('button', { name: '해제' }).click();
-  await expect(header(page).getByText('확인 안 됨')).toBeVisible();
+  await expect(header(page).getByText('맡은 사람 없음')).toBeVisible();
 });
 
 test('the open outage shows its record: start, the alert sent, then who acknowledged it', async ({ page }) => {

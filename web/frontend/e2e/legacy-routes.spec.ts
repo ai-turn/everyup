@@ -9,7 +9,7 @@ test('the old menu addresses go to the server list', async ({ page }) => {
   for (const path of ['uptime', 'infrastructure', 'api', 'metrics', 'services']) {
     await page.goto(`./${path}`);
     await expect(page, path).toHaveURL(/\/servers$/);
-    await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   }
 });
 
@@ -86,9 +86,9 @@ test('the old Docker environment list goes to the Docker servers in the server l
   await page.goto('./servers/server_mock_edge_host_01');
   await page.goto('./environments?q=prod#top');
   await expect(page).toHaveURL(/\/servers\?q=prod&connection=docker#top$/);
-  const grid = page.getByRole('table', { name: '서버 그리드' });
+  const grid = page.getByRole('table', { name: '서버 목록' });
   await expect(grid.getByRole('link', { name: 'prod-server', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '연결 방식으로 거르기' })).toContainText('Docker Collector');
+  await expect(page.getByRole('combobox', { name: '연결 방식 필터' })).toContainText('Docker Collector');
   await page.goBack();
   await expect(page).toHaveURL(/\/servers\/server_mock_edge_host_01$/);
   await page.goto('./agents');
@@ -188,7 +188,7 @@ test.describe('against the API', () => {
 test('the old group list goes to the server list with its query and hash', async ({ page }) => {
   await page.goto('./projects?q=edge#top');
   await expect(page).toHaveURL(/\/servers\?q=edge#top$/);
-  await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: '서버 또는 대상 검색' })).toHaveValue('edge');
 });
 
@@ -196,7 +196,7 @@ test('an old group address goes to the server list without hiding servers', asyn
   for (const path of ['./projects/project_mock_production?status=error', './projects/project_mock_staging/members']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/servers(\?status=error)?$/);
-    await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   }
   await page.goBack();
   await expect(page).toHaveURL(/\/servers\?status=error$/);

@@ -142,7 +142,7 @@ function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> 
           <option value="off">비활성</option>
         </Select>
       </ListToolbar>
-      <FilterChips ariaLabel="유형으로 거르기" value={filters.categoryFilter} onChange={filters.setCategoryFilter} options={categoryChipOptions(filters.scopedRules)} />
+      <FilterChips ariaLabel="유형 필터" value={filters.categoryFilter} onChange={filters.setCategoryFilter} options={categoryChipOptions(filters.scopedRules)} />
     </div>
   );
 }

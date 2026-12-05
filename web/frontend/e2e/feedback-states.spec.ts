@@ -14,7 +14,7 @@ test.describe('A1·A2 load failures', () => {
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('컨테이너');
     await expect(banner).not.toContainText('Demo scenario');
-    await expect(page.getByRole('table', { name: '서버 그리드' }).getByRole('link', { name: 'prod-server', exact: true })).toBeVisible();
+    await expect(page.getByRole('table', { name: '서버 목록' }).getByRole('link', { name: 'prod-server', exact: true })).toBeVisible();
     await expect(page.getByText('검색 결과가 없습니다')).toHaveCount(0);
     await expect(page.getByText('아직 서버가 없습니다')).toHaveCount(0);
   });
