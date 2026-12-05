@@ -196,7 +196,7 @@ export function OverviewPage() {
           {/* 같은 호스트 제안(ADR 0012). 지금의 이상보다 덜 급한 정리 일이라 살펴볼 서버 다음이다. */}
           <SameHostSuggestions rows={servers.rows} />
 
-          <div className="grid gap-x-10 gap-y-section xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-10 gap-y-section xl:grid-cols-2">
             <Section label="최근 장애" title="최근 장애"
               meta={<><span aria-hidden="true">7일</span><span className="sr-only">{timelineFailed ? '최근 장애 확인 불가' : `최근 장애 ${timeline.length}건`}</span></>}>
               <div className="space-y-heading">
@@ -448,17 +448,23 @@ function MonitorRow({ monitor, row, buckets, bucketsFailed }: {
 }) {
   const state = uptimeState(monitor);
   const [tone, label] = UPTIME_STATE_LIGHT[state];
+  // 띠는 넓으면 업타임 옆, 휴대폰은 둘째 줄이다(첫 줄에 두면 320px에서 이름이 여섯 글자만 남았다). 한쪽만 보인다.
+  const strip = (show: string, width: string) => (bucketsFailed || buckets) &&
+    <span className={show}>{bucketsFailed ? <BucketsFailed /> : buckets && <UptimeStrip buckets={buckets} className={width} />}</span>;
   return (
     <ListRow to={monitorPath(row.server.id, monitor.id)} marker={<StatusShape tone={tone} label={label} />}
       title={monitor.name}
       trailing={<span className="flex items-center gap-3">
-        {bucketsFailed ? <BucketsFailed /> : buckets && <UptimeStrip buckets={buckets} className="w-24 sm:w-36" />}
+        {strip('hidden sm:flex', 'w-36')}
         <span className="w-14 text-right">{monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`}</span>
       </span>}
       detail={row.server.name} detailSize="caption"
       // 상태는 앞의 모양이 말한다. 정상 응답이 없으면(실패·일시정지·대기) `-`다.
-      trailingDetail={state === 'up' && monitor.responseTime !== undefined
-        ? `${Math.round(monitor.responseTime)} ms`
-        : <><span aria-hidden="true">-</span><span className="sr-only">응답 시간 없음</span></>} />
+      trailingDetail={<span className="flex items-center gap-3">
+        {strip('flex sm:hidden', 'w-24')}
+        <span className="w-14 text-right">{state === 'up' && monitor.responseTime !== undefined
+          ? `${Math.round(monitor.responseTime)} ms`
+          : <><span aria-hidden="true">-</span><span className="sr-only">응답 시간 없음</span></>}</span>
+      </span>} />
   );
 }

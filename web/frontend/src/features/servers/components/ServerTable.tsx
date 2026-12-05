@@ -104,7 +104,7 @@ export function ServerTable({ rows, matches, buckets }: {
               </div>
               <span className={`shrink-0 type-label @lg:hidden ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
             </div>
-            {why && <p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted @lg:hidden">{why}</p>}
+            {why && <div className="@lg:hidden"><Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip></div>}
             {matched.length > 0 && <Tooltip content={matched.join(', ')} overflow><p className="truncate type-caption text-text">{matched.join(', ')}</p></Tooltip>}
             <p className="mt-intra flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint">
               <span className="min-w-0 basis-full wrap-anywhere">{connectionText(row)}</span>

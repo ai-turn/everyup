@@ -78,10 +78,11 @@ test.describe('1280px', () => {
   });
 });
 
-test.describe('320px touch', () => {
-  test.use({ viewport: { width: 320, height: 800 }, colorScheme: 'light', hasTouch: true, isMobile: true });
+test.describe('768px touch', () => {
+  test.use({ viewport: { width: 768, height: 900 }, colorScheme: 'light', hasTouch: true, isMobile: true });
 
   // 터치에는 hover가 없다. 잘린 원인을 탭하면 힌트가 열리고, 같은 탭이 행 링크로 넘어가 서버 화면을 열지 않는다.
+  // 태블릿 폭이다: 휴대폰에서는 원인이 이름 칸의 전체 폭을 써서 두 줄 안에 들어가고(잘리지 않으면 힌트도 없다), 좁은 상태 칸은 태블릿부터 있다.
   test('tapping a clamped cause opens its hint instead of the row', async ({ page }) => {
     await settle(page, './servers');
     const cause = page.getByRole('table', { name: '서버 목록' }).locator('p[tabindex="0"]').first();

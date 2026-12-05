@@ -22,7 +22,7 @@ function ServerListSkeleton() {
   return <div role="status" className="page-stack">
     <span className="sr-only">서버 목록을 불러오는 중</span>
     <div className="flex h-11 items-center gap-5 border-b border-border sm:h-9.5">
-      {['w-16', 'w-12', 'w-20', 'w-12'].map((w, i) => <Skeleton key={i} className={`h-3.5 ${w}`} />)}
+      {['w-16', 'w-12', 'w-20', 'w-10'].map((w) => <Skeleton key={w} className={`h-3.5 ${w}`} />)}
     </div>
     <div className="pt-8">
       {[0, 1, 2, 3].map((item) => <div key={item} className="space-y-label border-t border-border py-3 last:border-b">

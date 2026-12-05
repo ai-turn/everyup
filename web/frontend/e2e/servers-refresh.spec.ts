@@ -225,11 +225,11 @@ test('a server list whose first load hangs past 30 seconds keeps the placeholder
   await page.clock.install();
   try {
     await page.goto('./servers');
-    await expect(page.getByRole('status').filter({ hasText: '로딩 중' })).toBeAttached();
+    await expect(page.getByRole('status').filter({ hasText: '불러오는 중' })).toBeAttached();
     await page.clock.fastForward(31_000);
     await expect(page.getByText('아직 서버가 없습니다')).toHaveCount(0);
     await expect(page.getByText(/^서버를 추가하고 업타임/)).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: '로딩 중' })).toBeAttached();
+    await expect(page.getByRole('status').filter({ hasText: '불러오는 중' })).toBeAttached();
   } finally { state.holds.clear(); gate.resolve(); }
   await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
 });

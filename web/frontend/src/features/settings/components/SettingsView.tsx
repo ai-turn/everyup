@@ -192,7 +192,7 @@ function ResetAccountDialog({ busy, onClose, onConfirm }: { busy: boolean; onClo
         <Button type="submit" variant="danger" disabled={!confirmed} loading={busy}>모든 계정 삭제</Button>
       </>}>
       <p className="type-body text-text-muted">관리자를 포함한 모든 계정과 API 토큰이 삭제되고, 처음 설정부터 다시 해야 합니다. 되돌릴 수 없습니다.</p>
-      <Field label={`확인하려면 ${RESET_WORD}를 입력하세요`} htmlFor={`${id}-word`}>
+      <Field label={`확인하려면 "${RESET_WORD}"를 입력하세요`} htmlFor={`${id}-word`}>
         <Input id={`${id}-word`} autoComplete="off" spellCheck={false} value={typed} placeholder={RESET_WORD} onChange={(event) => setTyped(event.target.value)} />
       </Field>
     </UserDialog>
