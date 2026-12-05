@@ -160,7 +160,8 @@ test('empty scenario guides adding a server', async ({ page }) => {
   await chooseScenario(page, '첫 시작');
   const empty = page.getByRole('heading', { name: '아직 서버가 없습니다' });
   await expect(empty).toBeVisible();
-  await expect(empty.locator('..').getByRole('link', { name: '서버 추가', exact: true })).toHaveAttribute('href', /\/servers\/new$/);
+  // 추가 버튼은 머리말의 하나뿐이다(한 화면에 채운 버튼 하나).
+  await expect(page.getByRole('link', { name: '서버 추가', exact: true })).toHaveAttribute('href', /\/servers\/new$/);
 });
 
 test('narrow screens do not scroll sideways', async ({ page }) => {

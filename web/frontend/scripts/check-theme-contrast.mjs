@@ -46,12 +46,22 @@ for (const [, token, a, pct, b] of read('src/index.css').matchAll(/--color-([\w-
 // placeholder는 text-faint). accent 글자는 hover 면에 쓰지 않는다.
 const TEXT = ['text', 'text-muted', 'text-faint', 'crit-text', 'attn-text', 'ok-text'];
 const PLAIN = ['bg', 'bg-subtle', 'surface', 'surface-hover'];
-// 옅은 바탕 배지(bg-crit-bg text-crit-text 등, 사이드바의 장애 수·현재 위치 포함). 반투명 바탕을 놓이는 면 위에 합성해 잰다.
+// 옅은 바탕 배지(bg-crit-bg text-crit-text 등, 사이드바 현재 위치 포함). 반투명 바탕을 놓이는 면 위에 합성해 잰다.
 const TINTED = [['crit-text', 'crit-bg'], ['attn-text', 'attn-bg'], ['ok-text', 'ok-bg'], ['accent', 'accent-bg']];
+// 상태 채움(StatusShape·업타임 띠·차트 상태색)은 글자 없이 혼자 상태를 말하는 그래픽이라 놓이는 면 위 3:1(WCAG 1.4.11).
+// surface-hover는 재지 않는다: hover는 잠깐이고 그때도 모양(네모·세모·동그라미)이 남는다.
+const FILLS = ['crit', 'attn', 'ok', 'wait', 'uptime-ok', 'uptime-fail'];
 const CHECKS = [
   ...TEXT.flatMap((fg) => PLAIN.map((bg) => [fg, bg, 4.5])),
   ...['bg', 'bg-subtle', 'surface'].map((bg) => ['accent', bg, 4.5]),
   ...TINTED.flatMap(([fg, tint]) => ['bg', 'bg-subtle', 'surface'].map((bg) => [fg, `${tint}/${bg}`, 4.5])),
+  // 틴트 위에 겹친 글자: 사이드바 현재 위치 줄(accent-bg) 안의 장애 수(crit-text), 명령 팔레트 선택 줄의 보조 글자.
+  ['crit-text', 'accent-bg/bg-subtle', 4.5],
+  ['text-faint', 'accent-bg/surface', 4.5],
+  ...FILLS.flatMap((fg) => ['bg', 'bg-subtle', 'surface'].map((bg) => [fg, bg, 3])),
+  // 업타임 띠의 빈 칸(데이터 없음)이 정상 칸과 갈려야 한다. 빈 칸끼리 이어진 구간은 바탕과 비슷해도 된다(없음이므로).
+  ['uptime-ok', 'uptime-no-data', 3],
+  ['uptime-fail', 'uptime-no-data', 3],
   // 강조 채움 위 글자: 주 버튼(Button primary)의 쉼·hover·누름
   ['accent-text', 'accent', 4.5],
   ['accent-text', 'accent-hover', 4.5],
@@ -60,20 +70,26 @@ const CHECKS = [
   // 입력 필드(index.css field). 바탕은 surface이고 필드는 bg·surface 위에 놓인다. hover 경계 control-border와
   // 포커스 경계 focus는 3:1(WCAG 1.4.11). 쉴 때 경계 border-strong은 일부러 재지 않는다: 3:1이 안 되는 옅은 경계를
   // 소유자가 받아들였다(2026-11-30, DESIGN.md §6 "필드 모양"). 포커스는 focus 경계 + ring 후광이 알린다.
-  ...['bg', 'surface'].flatMap((bg) => [['control-border', bg, 3], ['focus', bg, 3]]),
+  // control-border는 SegmentedControl 선택 칸의 안쪽 선이기도 하다. 선택 칸 채움(surface-hover)은 트랙과 1.1~1.3:1이라
+  // 선택은 이 선이 알린다: 트랙이 놓이는 bg·bg-subtle(사이드바)·surface 위 3:1.
+  ...['bg', 'bg-subtle', 'surface'].map((bg) => ['control-border', bg, 3]),
+  ...['bg', 'surface'].map((bg) => ['focus', bg, 3]),
 ];
 // ponytail: 0.1은 기존 네 테마 최솟값 아래로 잡은 경험값이다. 사람 눈 실험을 대신하지 않는다.
 const MIN_DISTANCE = 0.1;
 const DISTINCT = ['crit', 'attn', 'ok', 'accent'];
 
-// 'crit-bg/surface' → crit-bg(rgba)를 surface 위에 합성한 hex. 그 밖의 이름은 토큰 값 그대로.
+// 'crit-bg/surface' → crit-bg(rgba)를 surface 위에 합성한 hex. 'a/b/c'처럼 여러 겹이면 오른쪽(불투명한 면)부터 쌓는다.
 const color = (t, name) => {
-  const [tint, base] = name.split('/');
-  if (!base) return t[name];
-  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(t[tint]);
-  if (!m) throw new Error(`rgba가 아니다: ${tint} ${t[tint]}`);
-  const a = Number(m[4]);
-  return '#' + rgb(t[base]).map((c, i) => Math.round(Number(m[i + 1]) * a + c * 255 * (1 - a)).toString(16).padStart(2, '0')).join('');
+  const layers = name.split('/');
+  let out = rgb(t[layers.pop()]).map((c) => c * 255);
+  for (const tint of layers.reverse()) {
+    const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(t[tint]);
+    if (!m) throw new Error(`rgba가 아니다: ${tint} ${t[tint]}`);
+    const a = Number(m[4]);
+    out = out.map((c, i) => Number(m[i + 1]) * a + c * (1 - a));
+  }
+  return '#' + out.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('');
 };
 
 const errors = [];
@@ -82,8 +98,8 @@ for (const [name, t] of Object.entries(themes)) {
   const missing = Object.keys(themes.light).filter((k) => !(k in t));
   if (missing.length) errors.push(`${name}: 토큰 없음 ${missing.join(', ')}`);
   for (const [fg, bg, min] of CHECKS) {
-    const ratio = contrast(t[fg], color(t, bg));
-    if (ratio < min) errors.push(`${name}: ${fg} ${t[fg]} / ${bg} ${color(t, bg)} = ${ratio.toFixed(2)} < ${min}`);
+    const ratio = contrast(color(t, fg), color(t, bg));
+    if (ratio < min) errors.push(`${name}: ${fg} ${color(t, fg)} / ${bg} ${color(t, bg)} = ${ratio.toFixed(2)} < ${min}`);
   }
   DISTINCT.forEach((a, i) => DISTINCT.slice(i + 1).forEach((b) => {
     const d = distance(t[a], t[b]);
@@ -108,7 +124,7 @@ if (darkList !== darkThemes) errors.push(`index.css @variant dark [${darkList}]�
 
 if (process.argv.includes('--report')) {
   for (const [name, t] of Object.entries(themes)) {
-    console.log(`${name}: ${CHECKS.map(([fg, bg]) => `${fg}/${bg} ${contrast(t[fg], color(t, bg)).toFixed(2)}`).join(' · ')}`);
+    console.log(`${name}: ${CHECKS.map(([fg, bg]) => `${fg}/${bg} ${contrast(color(t, fg), color(t, bg)).toFixed(2)}`).join(' · ')}`);
   }
 }
 if (errors.length) {

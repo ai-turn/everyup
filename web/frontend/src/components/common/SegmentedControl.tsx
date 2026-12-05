@@ -11,9 +11,10 @@ import { type LucideIcon } from 'lucide-react';
 // necessarily reveal a separate tabpanel, and callers should not inherit the
 // keyboard contract of a document-tab interface by accident.
 //
-// Track = hairline border without a fill, active segment = surface-hover (G안 tseg).
-// Neither depends on the surface underneath, so the control reads the same on a
-// card or on the bare page in every theme.
+// Track = hairline border without a fill, active segment = surface-hover (G안 tseg)
+// plus an inset control-border line. The fill alone is 1.1~1.3:1 against the track,
+// so the line (3:1 on bg·bg-subtle·surface, checked by check-theme-contrast.mjs)
+// is what tells the selected segment apart without relying on a color shift.
 
 interface SegmentedOption<T extends string> {
   label: string;
@@ -74,7 +75,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(o.value)}
             className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} font-medium rounded-md transition-colors ${
             active
-            ? 'bg-surface-hover text-text forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]'
+            ? 'bg-surface-hover text-text shadow-[inset_0_0_0_1px_var(--control-border)] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]'
             : 'text-text-muted hover:text-text'
             }`}
           >

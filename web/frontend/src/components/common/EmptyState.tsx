@@ -28,10 +28,12 @@ export function EmptyState({ icon: Icon, title, description, action, children, h
           {description}
         </p>
       )}
+      {/* 빈 상태의 버튼은 다시 시도·필터 해제 같은 복구이거나 머리말 주 버튼과 같은 동작이라 보조 버튼이다(한 화면에 채운 버튼 하나).
+          빈 상태가 화면의 유일한 진행 동작이면 children으로 주 버튼을 넘긴다. */}
       {action ? (
         'to' in action
-          ? <ButtonLink to={action.to}>{action.label}</ButtonLink>
-          : <Button onClick={action.onClick}>{action.label}</Button>
+          ? <ButtonLink to={action.to} variant="secondary">{action.label}</ButtonLink>
+          : <Button onClick={action.onClick} variant="secondary">{action.label}</Button>
       ) : children}
     </div>
   );
