@@ -9,7 +9,7 @@ test('failed settings lookups say so instead of looking empty, and recover on re
   await page.addInitScript(() => localStorage.setItem('everyup_user', JSON.stringify({ user_id: 1, username: 'admin', role: 'admin' })));
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
-    const watched = path === '/maintenance-windows' || path === '/audit';
+    const watched = path === '/maintenance-windows' || path === '/audit' || path === '/users';
     if (watched && fail) {
       await route.fulfill({ status: 500, json: { success: false, error: { code: 'INTERNAL_ERROR' } } });
       return;
@@ -21,17 +21,18 @@ test('failed settings lookups say so instead of looking empty, and recover on re
   });
   await page.goto('./settings');
 
-  for (const title of ['점검 시간을 불러오지 못했습니다', '감사 로그를 불러오지 못했습니다']) {
+  for (const title of ['점검 시간을 불러오지 못했습니다', '감사 로그를 불러오지 못했습니다', '사용자를 불러오지 못했습니다']) {
     await expect(page.getByRole('alert').filter({ hasText: title })).toBeVisible();
   }
   await expect(page.getByText('지난 24시간 0건', { exact: true })).toHaveCount(0);
   await expect(page.getByText('예정된 점검 없음', { exact: true })).toHaveCount(0);
 
   fail = false;
-  for (const title of ['점검 시간을', '감사 로그를']) {
+  for (const title of ['점검 시간을', '감사 로그를', '사용자를']) {
     await page.getByRole('alert').filter({ hasText: title }).getByRole('button', { name: '다시 시도' }).click();
   }
   await expect(page.getByText('예정된 점검 없음', { exact: true })).toBeVisible();
   await expect(page.getByText('지난 24시간 0건', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /사용자 관리/ })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
