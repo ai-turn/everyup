@@ -183,6 +183,21 @@ html:not(.dark) .only-dark {
   column-gap: 24px;
   margin-bottom: var(--home-gap-xs);
 }
+/* 휴대폰: 넘친 탭이 둘째 줄에 하나만 남지 않게 두 줄로 고르게 나눈다(7개면 4 + 3). 열 수 --tab-cols = ceil(탭 수 / 2)는 HomeCarousel.vue가 넣는다.
+   열은 같은 폭이고 탭은 열의 왼쪽에 글자 폭만큼만 선다(밑줄이 글자 폭). 넓은 화면은 위 flex 한 줄 그대로다.
+   열은 글자보다 좁아지지 않는다(min-content): 좁으면 탭끼리 겹치는 대신 줄 단위로 넘친다. 그래서 4열이 들어가는 폭(약 250px, 확대한 휴대폰)
+   아래에서는 위의 flex 줄바꿈으로 돌아간다.
+   ponytail: 두 줄 전제다. 탭이 늘어 320px에서 두 줄에 다 들어가지 않으면 열 수를 다시 정한다 */
+@media (min-width: 280px) and (max-width: 639px) {
+  .home-carousel-tabs {
+    display: grid;
+    grid-template-columns: repeat(var(--tab-cols, 4), minmax(min-content, 1fr));
+    column-gap: 16px;
+  }
+  .home-carousel-tab {
+    justify-self: start;
+  }
+}
 .home-carousel-tab {
   display: inline-flex;
   align-items: center;
