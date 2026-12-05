@@ -102,7 +102,7 @@ export function UptimeTargets(props: Props) {
         <th scope="col" className="px-4 py-3 font-medium">대상 · 체크 주소</th>
         <th scope="col" className="hidden w-20 px-4 py-3 font-medium @3xl:table-cell">방식</th>
         <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @3xl:table-cell">확인 주기</th>
-        <th scope="col" className="hidden w-32 px-4 py-3 text-right font-medium @xl:table-cell">업타임 · 24시간</th>
+        <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell @5xl:w-32">업타임 · 24시간</th>
         <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @3xl:table-cell">평균 응답</th>
         <th scope="col" className="hidden w-52 px-4 py-3 font-medium @3xl:table-cell @5xl:w-56">최근 체크</th>
         <th scope="col" className="w-14 px-1 py-3 font-medium @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>
