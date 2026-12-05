@@ -4,7 +4,7 @@ import { API_URL } from './fixtures/ports';
 // 서버 추가는 서버 목록 옆의 밀기 패널이다(DESIGN.md §7). 목록은 옆에 남아 계속 쓸 수 있고, 새 서버는 만들자마자 목록에 나타난다.
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다.
 const panel = (page: Page) => page.getByRole('dialog', { name: '서버 추가' });
-const serverRow = (page: Page, name: string) => page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr', { has: page.getByRole('link', { name, exact: true }) });
+const serverRow = (page: Page, name: string) => page.getByRole('table', { name: '서버 목록' }).locator('tbody tr', { has: page.getByRole('link', { name, exact: true }) });
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -85,7 +85,7 @@ test('a taken name is shown under the name field', async ({ page }) => {
 test('Docker Collector is installed inside the panel while the new row waits in the list', async ({ page }) => {
   // `/servers/new`는 패널이 열린 목록이다(북마크, 옛 링크).
   await page.goto('./servers/new');
-  await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   await panel(page).getByRole('textbox', { name: '이름' }).fill('cache-01');
   await panel(page).getByRole('radio', { name: /^Docker Collector 설치/ }).check();
   // 수집 범위도 같은 폼에서 고른다(설치 대화 상자의 첫 단계).

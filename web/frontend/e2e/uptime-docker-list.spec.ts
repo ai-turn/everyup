@@ -34,7 +34,7 @@ test('Uptime lists independent monitors only (ADR 0007)', async ({ page }) => {
   await expect(rows.filter({ hasText: 'Public API' }).getByRole('cell', { name: '30초', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Docker API', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Liveness worker', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: '상태로 거르기' }).getByRole('button')).toHaveText([/장애\s*0/, /정상\s*2/, /확인 대기\s*0/, /일시정지\s*0/]);
+  await expect(page.getByRole('group', { name: '상태 필터' }).getByRole('button')).toHaveText([/장애\s*0/, /정상\s*2/, /확인 대기\s*0/, /일시정지\s*0/]);
   await expect(page.getByRole('combobox', { name: '검사 출처' })).toHaveCount(0);
 });
 
@@ -43,7 +43,7 @@ test('an empty server uptime tab shows its add prompt and the server list still 
   await page.goto('./servers/server-1/uptime');
   await expect(page.getByRole('heading', { name: '이 서버의 업타임 모니터를 추가하세요' })).toBeVisible();
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
-  await expect(page.getByRole('table', { name: '서버 그리드' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
+  await expect(page.getByRole('table', { name: '서버 목록' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
 });
 
 // 90일 이력을 불러오지 못하면 `전체 실패 0일`이 아니라 실패 문구와 다시 시도를 보인다.

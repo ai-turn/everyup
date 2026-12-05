@@ -1,0 +1,200 @@
+import { useId, useState } from 'react';
+import type { Theme } from '../../../contexts/themes';
+import { ThemePicker } from './ThemePicker';
+import { Button, Input, List, LoadErrorBanner, PageHeader, SegmentedControl } from '../../../components/common';
+import { useAuth } from '../../../contexts/AuthContext';
+import { SectionCard } from './SectionCard';
+import { SettingRow } from './SettingRow';
+import { AccountSection } from './AccountSection';
+import { AlertsSection } from './AlertsSection';
+import { AuditLogRow } from './AuditLogSection';
+import { MaintenanceRow } from './MaintenanceSection';
+import { UsersRow, ViewerNotice } from '../../users/UsersSection';
+import { ApiTokensRow } from '../../api-tokens/ApiTokensSection';
+import { UserDialog } from '../../users/UserDialogs';
+import { Field } from '../../alerts/components/FormLayout';
+import { retentionLabel, intervalLabel } from '../retentionLabel';
+import { AUDIT_RETENTION_DAYS } from '../../audit/auditDisplay';
+import { env } from '../../../config/env';
+
+const METRICS_RETENTION_OPTIONS = ['7d', '30d', '90d', '1y'];
+const LOGS_RETENTION_OPTIONS = ['1d', '3d', '7d', '30d'];
+const COLLECT_INTERVAL_OPTIONS = [15, 30, 60, 300];
+/** 계정 초기화 확인 창에 직접 입력해야 하는 낱말. 모든 계정을 지우는 일이라 버튼 한 번으로 끝나지 않게 한다. */
+const RESET_WORD = '초기화';
+
+interface SettingsViewProps {
+  theme: Theme;
+  metricsRetention: string;
+  logsRetention: string;
+  auditDays: number;
+  collectInterval: number;
+  consecutiveFailures: number;
+  ackNotify: boolean;
+  backendLoading: boolean;
+  settingsError: string | null;
+  showResetConfirm: boolean;
+  resetting: boolean;
+  onThemeChange: (theme: Theme) => void;
+  onMetricsRetentionChange: (value: string) => void;
+  onLogsRetentionChange: (value: string) => void;
+  onAuditDaysChange: (days: number) => void;
+  onCollectIntervalChange: (seconds: number) => void;
+  onConsecutiveFailuresChange: (n: number) => void;
+  onAckNotifyChange: (on: boolean) => void;
+  onResetClick: () => void;
+  onResetConfirm: () => void;
+  onResetCancel: () => void;
+  onRetryLoad: () => void;
+}
+
+/**
+ * 환경 설정 홈. 휴대폰과 데스크톱이 같은 뷰다: SettingRow가 좁으면 라벨 아래로 조작을 내린다.
+ * 2026-12-05 전에는 휴대폰 뷰를 따로 그려 설명 캡션·오류 문구·간격이 폭마다 달랐다.
+ * 기둥은 720px(max-w-180)이다: 공용 List는 행 패딩만큼 양옆으로 12px씩 펼쳐(list-bleed) 744px(max-w-186)이 되므로, 링크 줄의 꺾쇠와 세그먼트의 오른쪽 끝이 한 정렬선에 선다.
+ */
+export function SettingsView({
+  theme,
+  metricsRetention,
+  logsRetention,
+  auditDays,
+  collectInterval,
+  consecutiveFailures,
+  ackNotify,
+  backendLoading,
+  settingsError,
+  showResetConfirm,
+  resetting,
+  onThemeChange,
+  onMetricsRetentionChange,
+  onLogsRetentionChange,
+  onAuditDaysChange,
+  onCollectIntervalChange,
+  onConsecutiveFailuresChange,
+  onAckNotifyChange,
+  onResetClick,
+  onResetConfirm,
+  onResetCancel,
+  onRetryLoad,
+}: SettingsViewProps) {
+  const { user, isAdmin } = useAuth();
+  const collectOptions = COLLECT_INTERVAL_OPTIONS.includes(collectInterval)
+    ? COLLECT_INTERVAL_OPTIONS
+    : [...COLLECT_INTERVAL_OPTIONS, collectInterval].sort((a, b) => a - b);
+
+  return (
+    <div className="page-stack">
+      <PageHeader menu title="환경 설정" />
+      {settingsError && <LoadErrorBanner title="일부 설정을 불러오지 못했습니다" message={settingsError} onRetry={onRetryLoad} retrying={backendLoading} />}
+
+      <div className="min-w-0 w-full max-w-180 section-stack">
+        {user && (
+          <div id="sec-account" className="scroll-mt-4">
+            <AccountSection />
+          </div>
+        )}
+
+        {/* 하위 화면으로 가는 줄은 한 목록이다. 줄마다 제목·설명을 단 섹션을 따로 두었을 때는 같은 이름을 세 번 읽었다. */}
+        {!isAdmin && <ViewerNotice />}
+        <section id="sec-manage" className="scroll-mt-4">
+          <SectionCard title="관리">
+            <List label="관리">
+              {isAdmin && <UsersRow />}
+              {isAdmin && <ApiTokensRow />}
+              {isAdmin && <AuditLogRow />}
+              <MaintenanceRow />
+            </List>
+          </SectionCard>
+        </section>
+
+        <section id="sec-ui" className="scroll-mt-4">
+          <SectionCard title="화면">
+            <ThemePicker value={theme} onChange={onThemeChange} />
+          </SectionCard>
+        </section>
+
+        {/* 읽기 전용 계정은 설정을 보기만 한다(서버도 막는다). fieldset이 안의 컨트롤을 한 번에 끈다. */}
+        <section id="sec-data" className="scroll-mt-4">
+          <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
+            <SectionCard title="데이터 수집 및 보존">
+              {backendLoading ? (
+                <div className="space-y-label">
+                  <div className="h-10 bg-surface-hover rounded-lg animate-pulse" />
+                  <div className="h-10 bg-surface-hover rounded-lg animate-pulse" />
+                </div>
+              ) : (
+                <>
+                  <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
+                    <SegmentedControl size="md" ariaLabel="수집 주기"
+                      options={collectOptions.map((sec) => ({ value: String(sec), label: intervalLabel(sec) }))}
+                      value={String(collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />
+                  </SettingRow>
+                  <SettingRow label="메트릭 보존 기간">
+                    <SegmentedControl size="md" ariaLabel="메트릭 보존 기간"
+                      options={METRICS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
+                      value={metricsRetention} onChange={onMetricsRetentionChange} />
+                  </SettingRow>
+                  <SettingRow label="로그 보존 기간">
+                    <SegmentedControl size="md" ariaLabel="로그 보존 기간"
+                      options={LOGS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
+                      value={logsRetention} onChange={onLogsRetentionChange} />
+                  </SettingRow>
+                  {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
+                  <SettingRow label="감사 로그 보존 기간">
+                    <SegmentedControl size="md" ariaLabel="감사 로그 보존 기간"
+                      options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: `${days}일` }))}
+                      value={String(auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />
+                  </SettingRow>
+                  <p className="pt-3 type-body text-text-muted">
+                    보존 기간을 줄이면 기간을 초과한 기존 데이터는 다음 정리 주기에 삭제됩니다.
+                  </p>
+                </>
+              )}
+            </SectionCard>
+          </fieldset>
+        </section>
+
+        {/* Alert threshold — 선택 즉시 저장 */}
+        <section id="sec-alert" className="scroll-mt-4">
+          <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
+            <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange}
+              ackNotify={ackNotify} onAckNotifyChange={onAckNotifyChange} />
+          </fieldset>
+        </section>
+
+        {/* 계정 초기화: 중립 섹션 + 붉은 글자 버튼(DESIGN.md §9 위험 구역 스타일 금지) */}
+        {isAdmin && <section id="sec-danger" className="scroll-mt-4">
+          <SectionCard title="계정 초기화">
+            <div className="flex flex-col gap-label sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
+              <p className="type-body text-text-muted">
+                {env.useMock ? '데모 환경에서는 계정 초기화를 사용할 수 없습니다.' : '모든 계정과 API 토큰을 지우고 처음 설정 화면으로 돌아갑니다.'}
+              </p>
+              <Button variant="destructive" className="self-start sm:self-auto" onClick={onResetClick} disabled={env.useMock}>계정 초기화</Button>
+            </div>
+          </SectionCard>
+        </section>}
+      </div>
+
+      {showResetConfirm && <ResetAccountDialog busy={resetting} onClose={onResetCancel} onConfirm={onResetConfirm} />}
+    </div>
+  );
+}
+
+/** 계정 초기화 확인. 되돌릴 수 없고 모든 계정을 지우므로 `초기화`를 직접 입력해야 버튼이 켜진다. */
+function ResetAccountDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: () => void; onConfirm: () => void }) {
+  const id = useId();
+  const [typed, setTyped] = useState('');
+  const confirmed = typed.trim() === RESET_WORD;
+  return (
+    <UserDialog title="모든 계정을 삭제할까요?" onClose={onClose} busy={busy} onSubmit={() => { if (confirmed) onConfirm(); }}
+      footer={<>
+        <Button type="button" variant="quiet" onClick={onClose}>취소</Button>
+        <Button type="submit" variant="danger" disabled={!confirmed} loading={busy}>모든 계정 삭제</Button>
+      </>}>
+      <p className="type-body text-text-muted">관리자를 포함한 모든 계정과 API 토큰이 삭제되고, 처음 설정부터 다시 해야 합니다. 되돌릴 수 없습니다.</p>
+      <Field label={`확인하려면 ${RESET_WORD}를 입력하세요`} htmlFor={`${id}-word`}>
+        <Input id={`${id}-word`} autoComplete="off" spellCheck={false} value={typed} placeholder={RESET_WORD} onChange={(event) => setTyped(event.target.value)} />
+      </Field>
+    </UserDialog>
+  );
+}

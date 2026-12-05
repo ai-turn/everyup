@@ -231,7 +231,7 @@ test('a server list whose first load hangs past 30 seconds keeps the placeholder
     await expect(page.getByText(/^서버를 추가하고 업타임/)).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: '로딩 중' })).toBeAttached();
   } finally { state.holds.clear(); gate.resolve(); }
-  await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
 });
 
 test('a deleted monitor is gone from the list even when the server list fails right after', async ({ page }) => {
@@ -271,7 +271,7 @@ test('detaching API requests while the server list fails closes the dialog and l
 test('the server list shows when its data was last refreshed', async ({ page }) => {
   await mockServer(page);
   await page.goto('./servers');
-  await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   await expect(stamp(page)).toContainText(/\d{2}:\d{2}:\d{2}.* 갱신$/);
   // 목록에는 자동 갱신 스위치를 두지 않는다(지시서 D는 서버 상세의 머리말이다).
   await expect(page.getByRole('switch', { name: '30초마다 자동 갱신' })).toHaveCount(0);
@@ -350,7 +350,7 @@ test('a server whose only monitors could not be refreshed says uptime is unverif
   const state = await uptimeFixture(page);
   state.monitors[0].uptime = 99.5;
   await page.goto('./servers');
-  const row = page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr').filter({ hasText: 'web-01' });
+  const row = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr').filter({ hasText: 'web-01' });
   await expect(row).toContainText('99.50%');
   state.failures.set('GET /services', 500);
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
@@ -443,7 +443,7 @@ test('a header refresh during a connection stop does not reload the infrastructu
 test('a server whose failing monitor could not be checked is not called healthy by its other targets', async ({ page }) => {
   const down = monitor('m1', { name: 'Checkout', serverId: 's1', status: 'unhealthy' });
   const state = await mockServer(page, { infrastructure: true, monitors: [down] });
-  const row = page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr').filter({ hasText: 'web-01' });
+  const row = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr').filter({ hasText: 'web-01' });
   const statusCell = row.getByRole('cell').nth(1);
   await page.goto('./servers');
   await expect(statusCell).toContainText('장애');
@@ -453,7 +453,7 @@ test('a server whose failing monitor could not be checked is not called healthy 
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(statusCell).toHaveText('대기업타임 확인 불가');
-  await expect(page.getByRole('group', { name: '상태로 거르기' }).getByRole('button', { name: /정상/ })).toContainText('0');
+  await expect(page.getByRole('group', { name: '상태 필터' }).getByRole('button', { name: /정상/ })).toContainText('0');
 
   // 서버 상세는 처음부터 실패한다. 머리말도 같은 판정이다.
   await row.getByRole('link', { name: 'web-01' }).click();
@@ -548,7 +548,7 @@ test('only the screens that show error log counts ask for the log summary', asyn
   await page.goto('./');
   await expect.poll(summaries).toBe(1);
   await page.goto('./servers');
-  await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   await expect.poll(summaries).toBe(2);
 });
 

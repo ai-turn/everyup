@@ -43,7 +43,7 @@ export function AckControl({ incidentId, ack, variant = 'header', onChange }: {
   if (!ack) {
     return (
       <span className="inline-flex items-center gap-2">
-        {variant === 'header' && <span className="text-text-faint">확인 안 됨</span>}
+        {variant === 'header' && <span className="text-text-faint">맡은 사람 없음</span>}
         <Button size="sm" variant="secondary" loading={busy} onClick={() => void acknowledge()}><Check />확인</Button>
       </span>
     );

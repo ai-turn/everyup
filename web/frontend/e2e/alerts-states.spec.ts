@@ -38,7 +38,7 @@ test('the type chips start at the left edge under the search box (L11)', async (
   await page.goto('./alerts?tab=rules');
   const title = await page.getByRole('heading', { level: 1, name: '알림' }).boundingBox();
   const search = await page.getByRole('textbox', { name: '규칙 이름 또는 대상 검색' }).boundingBox();
-  const chips = await page.getByRole('group', { name: '유형으로 거르기' }).boundingBox();
+  const chips = await page.getByRole('group', { name: '유형 필터' }).boundingBox();
   expect(Math.abs(chips!.x - title!.x)).toBeLessThan(2);
   expect(chips!.y).toBeGreaterThan(search!.y + search!.height);
 });

@@ -20,7 +20,7 @@ const rowNames = (page: import('@playwright/test').Page) =>
 test('summary counts filter the list by state and keep it in the URL', async ({ page }) => {
   await threeMonitors(page);
   await page.goto('./servers/server-1/uptime');
-  const down = page.getByRole('group', { name: '상태로 거르기' }).getByRole('button', { name: /장애/ });
+  const down = page.getByRole('group', { name: '상태 필터' }).getByRole('button', { name: /장애/ });
   await down.click();
   await expect(down).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/status=down/);
@@ -50,7 +50,7 @@ test('card bulk delete confirms and only deletes selected monitors visible in th
   await page.goto('./servers/server-1/uptime?view=card');
   await page.getByRole('checkbox', { name: 'Paused API 선택' }).check();
   // Filtered out of view → dropped from the bulk selection.
-  await page.getByRole('group', { name: '상태로 거르기' }).getByRole('button', { name: /장애/ }).click();
+  await page.getByRole('group', { name: '상태 필터' }).getByRole('button', { name: /장애/ }).click();
   await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Down API 선택' }).check();
   await page.getByRole('region', { name: '선택한 대상 작업' }).getByRole('button', { name: '삭제' }).click();

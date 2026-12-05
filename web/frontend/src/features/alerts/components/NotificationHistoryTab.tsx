@@ -247,7 +247,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
           placeholder="메시지 검색" aria-label="알림 메시지 검색"
         />
       }>
-        {counts && <FilterChips ariaLabel="상태로 거르기" value={statusFilter} onChange={setStatusFilter}
+        {counts && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
           options={[
             // 라벨과 점은 행의 상태(historyStatus)와 같다. 0건인 실패는 점을 중립색으로 둔다(§5.4).
             { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },

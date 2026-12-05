@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, ListMore, PageHeader, RefreshStatus, Section, Tooltip } from '../../components/common';
+import { ButtonLink, EmptyState, List, ListMore, ListRow, LoadErrorBanner, PageHeader, RefreshStatus, Section, Stat } from '../../components/common';
+import { Skeleton } from '../../components/skeleton';
 import { StatusShape } from '../../components/common/StatusShape';
 import type { StatusTone } from '../../components/common/statusTone';
-import { api, type LogServiceSummary, type TimelineIncident, type UptimeMonitor } from '../../services/api';
+import { api, type LogServiceSummary, type ServiceHistoryPoint, type TimelineIncident, type UptimeMonitor } from '../../services/api';
 import { formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
@@ -12,10 +13,12 @@ import { STATE_LABEL, type ServerRow } from '../../features/servers/serverStatus
 import { useServers } from '../../features/servers/useServers';
 import { SameHostSuggestions } from '../../features/servers/components/SameHostSuggestions';
 import { UptimeStrip } from '../../features/uptime/components/UptimeStrip';
-import { combineBuckets, mergeBuckets, worstBuckets } from '../../features/uptime/uptimeBuckets';
+import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
 import { ChevronRight, CircleCheck, Radar, RefreshCwOff } from 'lucide-react';
+
+type Buckets = Record<string, ServiceHistoryPoint[]>;
 
 /** 업타임 모니터 목록에 먼저 보이는 수. 나머지는 그 자리에서 펼친다. */
 const MONITOR_PREVIEW = 6;
@@ -117,12 +120,23 @@ export function OverviewPage() {
   const shownMonitors = showAllMonitors ? sortedMonitors : sortedMonitors.slice(0, MONITOR_PREVIEW);
 
   // 첫 로드에만 스켈레톤을 보인다 — 대상이 0개인 상태에서 30초마다 다시 깜빡이지 않게.
+  // 모양은 실제 화면을 따른다: 요약 띠 한 상자, 그 아래 제목 줄과 헤어라인 행(섹션은 상자가 없다). 불러온 뒤 배치가 크게 바뀌지 않는다.
   if (!loadedAt || (!servers.loaded && !servers.error)) {
     return (
       <div className="page-stack" aria-busy="true">
         <PageHeader menu title="개요" />
-        <div className="h-28 animate-pulse rounded-lg bg-surface-hover" />
-        <div className="h-80 animate-pulse rounded-lg bg-surface-hover" />
+        <p className="sr-only" role="status">개요를 불러오는 중</p>
+        <div className="flex flex-col gap-section">
+          <div className="h-28 animate-pulse rounded-lg border border-border bg-surface" />
+          {['w-24', 'w-20'].map((width) => (
+            <div key={width}>
+              <Skeleton className={`h-4 ${width}`} />
+              <div className="mt-heading border-b border-border">
+                {[0, 1, 2].map((i) => <div key={i} className="flex h-12 items-center border-t border-border px-3"><Skeleton className="h-3.5 w-40 max-w-full" /></div>)}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -145,19 +159,13 @@ export function OverviewPage() {
       {/* 살펴볼 서버 수가 바뀔 때만 읽힌다(텍스트가 같으면 다시 알리지 않는다). */}
       <p className="sr-only" aria-live="polite">
         {noServerList ? '서버 상태 확인 불가' : `장애 ${outageCount}건, 살펴볼 서버 ${attention.length}대${statusUnknown ? ', 일부 상태 확인 불가' : ''}`}
+        {failedLabels.length > 0 && ', 일부 정보 불러오지 못함'}
       </p>
 
+      {/* 실패 문구를 담은 채 새로 생기는 role=status는 낭독기가 놓치기 쉽다. 알림은 위의 늘 있는 aria-live 문장이 맡는다. */}
       {failedLabels.length > 0 && (
-        <section className="flex flex-col gap-lead rounded-lg border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
-          <div className="flex items-start gap-3">
-            <RefreshCwOff className="icon-lead text-attn-text" />
-            <div>
-              <p className="type-label text-text">일부 모니터링 정보를 불러오지 못했습니다</p>
-              <p className="mt-intra type-body text-text-muted">불러오지 못한 영역: {failedLabels.join(', ')}</p>
-            </div>
-          </div>
-          <Button variant="secondary" size="sm" className="min-w-28" loading={retrying} onClick={() => void retry()}>다시 시도</Button>
-        </section>
+        <LoadErrorBanner role="status" title="일부 모니터링 정보를 불러오지 못했습니다" message={`불러오지 못한 영역: ${failedLabels.join(', ')}`}
+          onRetry={() => void retry()} retrying={retrying} />
       )}
 
       {empty ? (
@@ -169,7 +177,7 @@ export function OverviewPage() {
         </section>
       ) : (
         <div className="flex flex-col gap-section">
-          <SummaryStrip rows={servers.rows} monitors={monitors.map(({ monitor }) => monitor)} buckets={buckets}
+          <SummaryStrip rows={servers.rows} monitors={monitors.map(({ monitor }) => monitor)}
             outageCount={outageCount} activeEpisodes={activeEpisodes} logSummary={logSummary} statusUnknown={statusUnknown}
             noServerList={noServerList} monitorsUnknown={monitorsUnknown} timelineFailed={timelineFailed} />
 
@@ -191,36 +199,30 @@ export function OverviewPage() {
           <div className="grid gap-x-10 gap-y-section xl:grid-cols-2">
             <Section label="최근 장애" title="최근 장애"
               meta={<><span aria-hidden="true">7일</span><span className="sr-only">{timelineFailed ? '최근 장애 확인 불가' : `최근 장애 ${timeline.length}건`}</span></>}>
+              <div className="space-y-heading">
               {timelineFailed && (
-                <div role="status" className="flex flex-col gap-label cell sm:flex-row sm:items-center sm:justify-between">
-                  <p className="flex items-start gap-2 type-body text-text-muted">
-                    <RefreshCwOff className="icon-lead text-attn-text" />
-                    <span><span className="type-label text-text">장애 이력을 불러오지 못했습니다</span>{' '}
-                      {timeline.length > 0 ? '이전에 불러온 기록입니다. 최신 기록은 확인할 수 없습니다.' : '최근 7일간의 장애 기록을 확인할 수 없습니다.'}</span>
-                  </p>
-                  <Button variant="secondary" size="sm" className="min-w-28" loading={retrying} onClick={() => void retry()}>다시 시도</Button>
-                </div>
+                <LoadErrorBanner inline role="status" title="장애 이력을 불러오지 못했습니다"
+                  message={timeline.length > 0 ? '이전에 불러온 기록입니다. 최신 기록은 확인할 수 없습니다.' : '최근 7일간의 장애 기록을 확인할 수 없습니다.'}
+                  onRetry={() => void retry()} retrying={retrying} />
               )}
               {timeline.length === 0 ? (
                 !timelineFailed && <p className="py-3 type-body text-text-muted">최근 7일 장애 없음</p>
               ) : (
-                <ul className="border-b border-border">
+                // 시각은 둘째 줄 오른쪽에 고정한다. 줄 끝에 이어 붙였을 때는 좁은 화면의 말줄임이 시각부터 지웠다.
+                <List label="최근 장애">
                   {timeline.map((episode) => (
-                    <li key={`${episode.source}-${episode.targetPath}-${episode.startedAt}`}>
-                      <Link to={episode.targetPath} className={`${ROW} grid-cols-[0.625rem_minmax(0,1fr)_auto] py-2`}>
-                        {episode.active ? <StatusShape tone="error" /> : <ResolvedMark />}
-                        <span className="min-w-0">
-                          <span className={`block truncate type-label ${episode.active ? 'text-text' : 'text-text-muted'}`}>{episodeTitle(episode)}</span>
-                          <span className="block truncate type-caption text-text-faint">{withParent(episode.targetName, episode.targetPath)} · {formatIncidentTime(episode.startedAt)}</span>
-                        </span>
-                        {episode.active
-                          ? <span className="whitespace-nowrap type-label-sm tabular-nums text-crit-text">진행 중 · {formatDuration(episode.durationSec)}</span>
-                          : <span className="whitespace-nowrap rounded-full border border-border-strong px-2 type-caption tabular-nums text-text-muted">해결 · {formatDuration(episode.durationSec)}</span>}
-                      </Link>
-                    </li>
+                    <ListRow key={`${episode.source}-${episode.targetPath}-${episode.startedAt}`} to={episode.targetPath}
+                      marker={episode.active ? <StatusShape tone="error" /> : <ResolvedMark />}
+                      title={episode.active ? episodeTitle(episode) : <span className="text-text-muted">{episodeTitle(episode)}</span>}
+                      trailing={episode.active
+                        ? <span className="type-label-sm text-crit-text">진행 중 · {formatDuration(episode.durationSec)}</span>
+                        : `해결 · ${formatDuration(episode.durationSec)}`}
+                      detail={withParent(episode.targetName, episode.targetPath)} detailSize="caption"
+                      trailingDetail={formatIncidentTime(episode.startedAt)} />
                   ))}
-                </ul>
+                </List>
               )}
+              </div>
             </Section>
 
             <Section label="업타임 모니터" title="업타임 모니터" meta={monitorsUnknown ? '24시간' : `24시간 · ${monitors.length}개`}>
@@ -228,13 +230,13 @@ export function OverviewPage() {
                 <p className="py-3 type-body text-text-muted">업타임 모니터 없음</p>
               ) : (
                 <div>
-                  <ul className="border-b border-border">
+                  <List label="업타임 모니터">
                     {shownMonitors.map(({ monitor, row }) => (
-                      <li key={monitor.id}><MonitorRow monitor={monitor} row={row} buckets={buckets[monitor.id]} bucketsFailed={bucketFailures.has(monitor.id)} /></li>
+                      <MonitorRow key={monitor.id} monitor={monitor} row={row} buckets={buckets[monitor.id]} bucketsFailed={bucketFailures.has(monitor.id)} />
                     ))}
-                  </ul>
+                  </List>
                   {sortedMonitors.length > MONITOR_PREVIEW && (
-                    <div className="list-more">
+                    <div className="list-more max-w-186">
                       <ListMore expanded={showAllMonitors} onToggle={() => setShowAllMonitors((value) => !value)}
                         label={showAllMonitors ? '앞의 6개만 보기' : `모니터 ${sortedMonitors.length}개 모두 보기`} />
                     </div>
@@ -270,10 +272,9 @@ function ResolvedMark() {
   );
 }
 
-function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, logSummary, statusUnknown, noServerList, monitorsUnknown, timelineFailed }: {
+function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary, statusUnknown, noServerList, monitorsUnknown, timelineFailed }: {
   rows: ServerRow[];
   monitors: UptimeMonitor[];
-  buckets: Record<string, import('../../services/api').ServiceHistoryPoint[]>;
   outageCount: number;
   activeEpisodes: TimelineIncident[];
   logSummary: LogServiceSummary[] | null;
@@ -285,7 +286,6 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
 }) {
   const measured = monitors.filter((monitor) => monitor.uptime !== undefined);
   const avgUptime = measured.length ? measured.reduce((sum, m) => sum + (m.uptime ?? 0), 0) / measured.length : undefined;
-  const uptimeSlots = mergeBuckets(combineBuckets(monitors.map((m) => buckets[m.id] ?? [])), 4).filter((slot) => slot.total > 0);
   const longest = activeEpisodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
   const errorTotal = logSummary?.reduce((sum, s) => sum + s.error, 0);
   const hourly = hourlyErrors(logSummary ?? []);
@@ -294,9 +294,9 @@ function SummaryStrip({ rows, monitors, buckets, outageCount, activeEpisodes, lo
     <section aria-label="요약" className="grid divide-y divide-border rounded-lg border border-border bg-surface sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
       {/* 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 일부만 실패하면 확인된 수만 보인다. */}
       <ServersTile rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />
+      {/* 선 그래프를 두지 않는다: 축 표시 없이 하한을 99%로 잡아 0.1%p 차이가 급락으로 그려졌다. 시간별 결과는 아래 업타임 모니터의 띠가 보인다. */}
       <Tile label="평균 업타임"
         value={monitorsUnknown || avgUptime === undefined ? '-' : <>{avgUptime.toFixed(2)}<span className="type-stat text-text-faint">%</span></>}
-        chart={!monitorsUnknown && uptimeSlots.length > 1 && <Sparkline values={uptimeSlots.map((slot) => slot.pct)} />}
         foot={monitorsUnknown ? '확인 불가' : `24시간 · 모니터 ${monitors.length}개`}
       />
       <Tile label="활성 장애"
@@ -335,17 +335,10 @@ function outageFoot(statusUnknown: boolean, outageCount: number, longest: number
   return timelineFailed ? '경과 시간 확인 불가' : '';
 }
 
-function Tile({ label, value, chart, foot }: { label: ReactNode; value: ReactNode; chart?: ReactNode; foot: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-label px-5 py-4">
-      <p className="type-body text-text-muted">{label}</p>
-      <div className="flex items-end justify-between gap-3">
-        <p className="type-kpi text-text">{value}</p>
-        {chart}
-      </div>
-      <div className="type-caption text-text-faint">{foot}</div>
-    </div>
-  );
+/** 요약 띠의 칸. 글자는 공용 Stat이다(라벨 → 값 4px, 보조 줄은 고정폭 숫자). */
+function Tile({ value, foot, ...stat }: Omit<Parameters<typeof Stat>[0], 'detail'> & { foot: Parameters<typeof Stat>[0]['detail'] }) {
+  // 값과 단위(`99.80%`, `6 / 13`)는 한 덩어리다. Stat의 값 줄은 값과 옆 조작 사이를 띄우므로 하나로 감싼다.
+  return <div className="min-w-0 px-5 py-4"><Stat {...stat} value={<span className="tabular-nums">{value}</span>} detail={foot} /></div>;
 }
 
 function ToneCount({ tone, n }: { tone: StatusTone; n: number }) {
@@ -368,17 +361,6 @@ function hourlyErrors(summaries: LogServiceSummary[]): number[] {
   return counts;
 }
 
-function Sparkline({ values }: { values: number[] }) {
-  const min = Math.min(...values, 99);
-  const range = Math.max(100 - min, 0.01);
-  const points = values.map((v, i) => `${(i / (values.length - 1)) * 90},${2 + (1 - (v - min) / range) * 20}`).join(' ');
-  return (
-    <svg width="90" height="24" viewBox="0 0 90 24" aria-hidden="true" className="shrink-0">
-      <polyline points={points} fill="none" stroke="var(--chart-2)" strokeWidth="1.5" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function Bars({ values }: { values: number[] }) {
   const max = Math.max(...values, 1);
   const w = 90 / values.length;
@@ -395,7 +377,7 @@ function Bars({ values }: { values: number[] }) {
 function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
   rows: ServerRow[];
   timeline: TimelineIncident[];
-  buckets: Record<string, import('../../services/api').ServiceHistoryPoint[]>;
+  buckets: Buckets;
   bucketFailures: ReadonlySet<string>;
 }) {
   const cols = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,12rem)_6rem_minmax(0,1fr)_4.5rem_15.5rem]';
@@ -403,8 +385,9 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
     <div>
       <div aria-hidden="true" className={`hidden gap-4 px-3 pb-2 type-label-sm text-text-faint md:grid ${cols}`}>
         <span>서버</span><span>상태</span><span>원인</span><span>경과</span>
-        {/* 숫자와 띠 모두 가장 나쁜 모니터 기준이다(서버 상태와 같은 최악 기준). 무엇의 업타임인지 열 머리에서 말한다. */}
-        <Tooltip content={UPTIME_HELP}><span className="justify-self-start">업타임 · 24시간</span></Tooltip>
+        {/* 숫자와 띠 모두 가장 나쁜 모니터 기준이다(서버 상태와 같은 최악 기준). 무엇의 업타임인지 열 머리 글자가 말한다.
+            예전의 설명 툴팁은 aria-hidden 머리 줄 안이라 키보드·터치로 열 수 없었다. */}
+        <span>최저 업타임 · 24시간</span>
       </div>
       <ul className="border-b border-border">
         {rows.map((row) => {
@@ -420,6 +403,11 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
           const ackNote = outages.length === 0 ? '' : outages.every((episode) => episode.ack) ? `${outages[0].ack?.by} 확인` : '맡은 사람 없음';
           const series = row.targets.monitors.map((monitor) => buckets[monitor.id]).filter(Boolean);
           const seriesFailed = row.targets.monitors.some((monitor) => bucketFailures.has(monitor.id));
+          const hasUptime = seriesFailed || series.length > 0 || row.uptime !== undefined;
+          const uptime = <>
+            {seriesFailed ? <BucketsFailed /> : series.length > 0 && <UptimeStrip buckets={worstBuckets(series)} className="w-24 md:w-45" />}
+            {row.uptime !== undefined && <span className="tabular-nums type-caption text-text-muted"><span className="sr-only">가장 낮은 모니터 업타임 </span>{row.uptime.toFixed(2)}%</span>}
+          </>;
           return (
             <li key={row.server.id}>
               <Link to={serverPath(row.server.id)} className={`${ROW} gap-4 py-2 md:py-0 ${cols}`}>
@@ -427,16 +415,16 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
                   <StatusShape tone={row.state} />
                   <span className="min-w-0">
                     <span className="block truncate type-label">{row.server.name}</span>
-                    <span className="block truncate type-caption text-text-muted md:hidden">{causeOf(true)}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
+                    {/* 둘째 줄은 이름 아래 4px, 12/18이다(§3.7 항목 안 간격). */}
+                    <span className="mt-intra block truncate type-caption-stack text-text-muted md:hidden">{causeOf(true)}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
+                    {/* 좁은 화면에서도 업타임은 띠와 함께 보인다(§0). 열 대신 셋째 줄이다. */}
+                    {hasUptime && <span className="mt-intra flex items-center gap-lead md:hidden">{uptime}</span>}
                   </span>
                 </span>
                 <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
                 <span className="hidden truncate type-body text-text-muted md:block">{causeOf(false)}{ackNote && <span className="text-text-faint"> · {ackNote}</span>}</span>
                 <span className="hidden tabular-nums type-body text-text-muted md:block">{longest > 0 ? formatDuration(longest) : '-'}</span>
-                <span className="hidden items-center gap-lead md:flex">
-                  {seriesFailed ? <BucketsFailed /> : series.length > 0 && <UptimeStrip buckets={worstBuckets(series)} />}
-                  {row.uptime !== undefined && <span className="tabular-nums type-caption text-text-muted"><span className="sr-only">가장 낮은 모니터 업타임 </span>{row.uptime.toFixed(2)}%</span>}
-                </span>
+                <span className="hidden items-center gap-lead md:flex">{uptime}</span>
               </Link>
             </li>
           );
@@ -446,31 +434,31 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
   );
 }
 
-const UPTIME_HELP = '서버에 연결한 업타임 모니터 가운데 가장 낮은 24시간 업타임입니다. 띠도 시간마다 가장 나쁜 모니터를 그립니다.';
-
 /** 업타임 기록(띠) 조회가 실패한 자리. 띠가 조용히 사라지면 기록이 없는 모니터와 구분되지 않는다. */
 function BucketsFailed() {
   return <span className="type-caption text-attn-text">기록 불러오지 못함</span>;
 }
 
+/**
+ * 업타임 모니터 한 줄(공용 ListRow): 첫 줄은 이름과 띠·업타임, 둘째 줄은 서버와 응답 시간이다.
+ * 띠는 어느 폭에서나 업타임 숫자 옆에 있다(예전에는 640px 미만에서 띠를 숨겼다).
+ */
 function MonitorRow({ monitor, row, buckets, bucketsFailed }: {
-  monitor: UptimeMonitor; row: ServerRow; buckets?: import('../../services/api').ServiceHistoryPoint[]; bucketsFailed: boolean;
+  monitor: UptimeMonitor; row: ServerRow; buckets?: ServiceHistoryPoint[]; bucketsFailed: boolean;
 }) {
   const state = uptimeState(monitor);
   const [tone, label] = UPTIME_STATE_LIGHT[state];
   return (
-    <Link to={monitorPath(row.server.id, monitor.id)} className={`${ROW} grid-cols-[0.625rem_minmax(0,1fr)_3.75rem] py-2 sm:grid-cols-[0.625rem_minmax(0,9rem)_minmax(0,1fr)_3.75rem_3.5rem]`}>
-      <StatusShape tone={tone} label={label} />
-      <span className="min-w-0">
-        <span className="block truncate type-label">{monitor.name}</span>
-        <span className="block truncate type-caption text-text-faint">{row.server.name}</span>
-      </span>
-      <span className="hidden sm:block">{bucketsFailed ? <BucketsFailed /> : buckets && <UptimeStrip buckets={buckets} className="w-full" />}</span>
-      <span className="text-right tabular-nums type-caption text-text-muted">{monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`}</span>
-      {/* 마지막 열은 응답 시간 하나다. 상태는 앞의 모양이 말한다. 정상 응답이 없으면(실패·일시정지·대기) `-`다. */}
-      <span className="hidden text-right tabular-nums type-caption text-text-muted sm:block">
-        {state === 'up' && monitor.responseTime !== undefined ? `${Math.round(monitor.responseTime)} ms` : <><span aria-hidden="true">-</span><span className="sr-only">응답 시간 없음</span></>}
-      </span>
-    </Link>
+    <ListRow to={monitorPath(row.server.id, monitor.id)} marker={<StatusShape tone={tone} label={label} />}
+      title={monitor.name}
+      trailing={<span className="flex items-center gap-3">
+        {bucketsFailed ? <BucketsFailed /> : buckets && <UptimeStrip buckets={buckets} className="w-24 sm:w-36" />}
+        <span className="w-14 text-right">{monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`}</span>
+      </span>}
+      detail={row.server.name} detailSize="caption"
+      // 상태는 앞의 모양이 말한다. 정상 응답이 없으면(실패·일시정지·대기) `-`다.
+      trailingDetail={state === 'up' && monitor.responseTime !== undefined
+        ? `${Math.round(monitor.responseTime)} ms`
+        : <><span aria-hidden="true">-</span><span className="sr-only">응답 시간 없음</span></>} />
   );
 }

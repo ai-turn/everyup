@@ -98,7 +98,7 @@ test.describe('live demo', () => {
     await expect(page.getByText('장애·확인 필요 없음', { exact: true })).toBeVisible();
     // 서버 목록도 같은 판정이다. 장애나 확인 필요인 서버가 없다.
     await page.getByRole('link', { name: '서버', exact: true }).first().click();
-    const rows = page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr');
+    const rows = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');
     await expect(rows.first()).toBeVisible();
     await expect(rows.filter({ hasText: /장애|확인 필요/ })).toHaveCount(0);
   });

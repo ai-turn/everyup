@@ -32,7 +32,7 @@ test('the overview and the server list agree on which servers need attention', a
   // 서버 목록의 상태 필터로 서버 이름을 모은다(앱 안에서 이동해 같은 데이터를 본다).
   const names = async (status: string) => {
     await page.goto(`./servers?status=${status}`);
-    const links = page.getByRole('table', { name: '서버 그리드' }).locator('tbody a[data-row-link]');
+    const links = page.getByRole('table', { name: '서버 목록' }).locator('tbody a[data-row-link]');
     await expect(links.first()).toBeVisible();
     return links.allInnerTexts();
   };

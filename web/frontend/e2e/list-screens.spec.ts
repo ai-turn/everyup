@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // 목록 화면의 공통 규칙(DESIGN.md §3.4 메뉴 첫 화면의 제목, §4.5 목록 필터의 공통 규칙). 데모 데이터는 src/mocks/SCENARIOS.md.
 const crumbs = (page: Page) => page.getByRole('navigation', { name: '현재 위치' });
-const chips = (page: Page, name = '상태로 거르기') => page.getByRole('group', { name });
+const chips = (page: Page, name = '상태 필터') => page.getByRole('group', { name });
 const titleSize = (page: Page) => crumbs(page).locator('[aria-current="page"]').evaluate((node) => getComputedStyle(node).fontSize);
 
 test.describe('the title of a menu screen is said once', () => {
@@ -42,7 +42,7 @@ test.describe('summaries are filter chips whose counts follow the other filters'
   test('alert rules: type chips follow the severity filter', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./alerts?tab=rules');
-    const types = chips(page, '유형으로 거르기');
+    const types = chips(page, '유형 필터');
     await expect(types.getByRole('button', { name: /^인프라/ })).toHaveText(/인프라\s*3$/);
     await page.getByRole('combobox', { name: '전체 심각도' }).click();
     await page.getByRole('option', { name: '심각', exact: true }).click();

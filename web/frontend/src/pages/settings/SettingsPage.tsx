@@ -1,21 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../utils/errors';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { useIsMobile } from '../../hooks/useMediaQuery';
 import { api } from '../../services/api';
 import { env } from '../../config/env';
-import { SettingsDesktopView } from '../../features/settings/components/SettingsDesktopView';
-import { SettingsMobileView } from '../../features/settings/components/SettingsMobileView';
+import { SettingsView } from '../../features/settings/components/SettingsView';
 
 export function SettingsPage() {
 
   const { theme, setTheme } = useTheme();
   const { logout } = useAuth();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
 
   const [metricsRetention, setMetricsRetention] = useState('7d');
   const [logsRetention, setLogsRetention] = useState('3d');
@@ -28,25 +25,25 @@ export function SettingsPage() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  useEffect(() => {
-    const load = async () => {
+  // 첫 조회와 `다시 시도`가 같은 함수다(예전에는 두 벌이라 한쪽에 같은 줄이 두 번 들어가 있었다).
+  const load = useCallback(async () => {
+    setBackendLoading(true);
+    try {
+      const settings = await api.getSettings();
+      setMetricsRetention(settings.retention.metrics);
+      setLogsRetention(settings.retention.logs);
+      setAuditDays(settings.retention.auditDays ?? 90);
+      setCollectInterval(settings.system.collectInterval);
+      setConsecutiveFailures(settings.alerts.consecutiveFailures);
+      setAckNotify(settings.alerts.ackNotify ?? true);
       setSettingsError(null);
-      try {
-        const settings = await api.getSettings();
-        setMetricsRetention(settings.retention.metrics);
-        setLogsRetention(settings.retention.logs);
-        setAuditDays(settings.retention.auditDays ?? 90);
-        setCollectInterval(settings.system.collectInterval);
-        setConsecutiveFailures(settings.alerts.consecutiveFailures);
-        setAckNotify(settings.alerts.ackNotify ?? true);
-      } catch (error) {
-        setSettingsError(getErrorMessage(error));
-      } finally {
-        setBackendLoading(false);
-      }
-    };
-    load();
+    } catch (error) {
+      setSettingsError(getErrorMessage(error));
+    } finally {
+      setBackendLoading(false);
+    }
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
   // 모든 설정은 선택 즉시 저장 (백엔드 PUT은 부분 업데이트 지원). 실패 시 롤백.
   const saveSetting = async (patch: Parameters<typeof api.updateSettings>[0], rollback: () => void) => {
@@ -129,25 +126,8 @@ export function SettingsPage() {
     onResetClick: () => !env.useMock && setShowResetConfirm(true),
     onResetConfirm: handleReset,
     onResetCancel: () => setShowResetConfirm(false),
-    onRetryLoad: () => {
-      setBackendLoading(true);
-      void api.getSettings()
-        .then((settings) => {
-          setMetricsRetention(settings.retention.metrics);
-          setLogsRetention(settings.retention.logs);
-          setAuditDays(settings.retention.auditDays ?? 90);
-        setAuditDays(settings.retention.auditDays ?? 90);
-          setCollectInterval(settings.system.collectInterval);
-          setConsecutiveFailures(settings.alerts.consecutiveFailures);
-          setAckNotify(settings.alerts.ackNotify ?? true);
-          setSettingsError(null);
-        })
-        .catch((error) => setSettingsError(getErrorMessage(error)))
-        .finally(() => setBackendLoading(false));
-    },
+    onRetryLoad: () => void load(),
   } as const;
 
-  if (isMobile) return <SettingsMobileView {...sharedProps} />;
-
-  return <SettingsDesktopView {...sharedProps} />;
+  return <SettingsView {...sharedProps} />;
 }

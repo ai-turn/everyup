@@ -262,7 +262,7 @@ uptime monitor's header or in the **확인** column of its **장애 이력** (Ou
 `김민준이 12:41에 확인` ("Kim Minjun acknowledged at 12:41") and the outage's [repeat alerts](#repeat) stop.
 The history keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
 without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **주의 필요** (Needs attention)
-list shows `확인 안 됨` (not acknowledged) or `<name> 확인` in faint text only; the button lives on the detail page
+list shows `맡은 사람 없음` (no one on it) or `<name> 확인` in faint text only; the button lives on the detail page
 so nobody acknowledges by accident from a list.
 
 While an outage is open, the monitor page shows **이번 장애의 기록** (This outage's record) under the outage history:
@@ -292,7 +292,7 @@ When someone acknowledges, the channels that got the alert receive `박지호가
 once. Turn it off with **확인 알림** under **환경 설정 › 장애 판정과 확인** (Settings, global, on by default).
 Repeats stop either way.
 
-![The Checkout API uptime monitor during an outage. The header status line shows 장애 6분째 (down for 6 minutes), 확인 안 됨 (not acknowledged), the 확인 (Acknowledge) button and 반복 알림: 10분마다, 0/6회 보냄 (repeat alerts every 10 minutes, 0 of 6 sent); the open outage in 장애 이력 (Outage history) has its own 확인 button. Below, 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){width=745 height=820}
+![The Checkout API uptime monitor during an outage. The header status line shows 장애 6분째 (down for 6 minutes), 맡은 사람 없음 (no one on it), the 확인 (Acknowledge) button and 반복 알림: 10분마다, 0/6회 보냄 (repeat alerts every 10 minutes, 0 of 6 sent); the open outage in 장애 이력 (Outage history) has its own 확인 button. Below, 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){width=745 height=820}
 
 ## Repeat alerts {#repeat}
 

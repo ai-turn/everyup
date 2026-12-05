@@ -67,7 +67,7 @@ const CARD_SORTS = [{ key: 'name', label: '이름' }, { key: 'severity', label: 
 export function RulesCards({ rules, channels, channelsFailed, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
   return <div className="space-y-label">
     <div className="flex flex-wrap gap-2" role="group" aria-label="규칙 정렬">{CARD_SORTS.map(({ key, label }) => <Button key={key} variant={sortKey === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={sortKey === key} onClick={() => onSort(key)}>{label}{sortKey === key ? sortDir === 'asc' ? ' ↑' : ' ↓' : ''}</Button>)}</div>
-    {rules.length === 0 ? <p className="p-5 type-body text-text-muted">조건에 맞는 규칙이 없습니다 <Button variant="ghost" size="sm" onClick={onClearFilters}>필터 초기화</Button></p> :
+    {rules.length === 0 ? <p className="p-5 type-body text-text-muted">조건에 맞는 규칙이 없습니다 <Button variant="ghost" size="sm" onClick={onClearFilters}>필터 해제</Button></p> :
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} aria-label={rule.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate type-card-title">{rule.name}</h2><p className="mt-1 type-caption text-text-muted">{rule.isSystem ? '시스템 기본 규칙 · 삭제 불가' : categoryLabel(ruleCategory(rule))}</p></div><SeverityBadge severity={rule.severity} /></div>
         <p className="mt-4 break-words type-body text-text"><RuleTargetName rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 break-words type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>
@@ -108,7 +108,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
             <tr>
               <td colSpan={7} className="p-10 text-center type-control text-text-muted">
                 조건에 맞는 규칙이 없습니다{' · '}
-                <Button variant="ghost" size="sm" onClick={onClearFilters}>필터 초기화</Button>
+                <Button variant="ghost" size="sm" onClick={onClearFilters}>필터 해제</Button>
               </td>
             </tr>
           ) : rules.map(rule => <RuleRow key={rule.id} rule={rule} channels={channels} channelsFailed={channelsFailed} names={names} actions={actions} />)}

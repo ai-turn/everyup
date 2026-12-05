@@ -11,7 +11,7 @@ import { formatDateTime, formatFullDateTime } from '../../utils/incidentFormat';
 import {
   AUDIT_KIND_LABEL, AUDIT_PERIODS, auditActor, auditFieldLabel, describeAudit, formatAuditValue, hasAuditDetails,
 } from '../../features/audit/auditDisplay';
-import { ChevronDown, Download, ScrollText } from 'lucide-react';
+import { ChevronDown, Download, ListFilter, ScrollText } from 'lucide-react';
 
 const PAGE = 200;
 type Period = AuditQuery['period'];
@@ -69,6 +69,8 @@ export function AuditLogPage() {
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [retentionDays, setRetentionDays] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
+  // 휴대폰에서 누가·종류·기간을 접어 두는지. 넓은 화면에서는 늘 펼쳐 있다.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const setParam = (key: string, value: string) => setParams((prev) => {
     const next = new URLSearchParams(prev);
@@ -173,6 +175,7 @@ export function AuditLogPage() {
   const periodLabel = AUDIT_PERIODS.find((p) => p.value === period)?.label ?? '7일';
   const shown = events?.length ?? 0;
   const filtered = Boolean(q || actor || kind);
+  const activeFilters = [actor, kind, period !== '7d'].filter(Boolean).length;
   // 검색어·누가·종류를 한 번에 지운다. setParams를 여러 번 부르면 마지막 호출만 남는다.
   const clearFilters = () => {
     setQuery('');
@@ -188,11 +191,19 @@ export function AuditLogPage() {
         <Button variant="secondary" onClick={() => void exportCsv()} disabled={exporting || !page || page.total === 0}><Download />CSV 내보내기</Button>
       </PageHeader>
       <div className="page-stack">
+        {/* 휴대폰에서는 검색과 `필터` 버튼 한 줄이고, 누가·종류·기간은 버튼 아래로 접힌다. 다 펼쳐 두면 첫 화면의 60%가 필터였다.
+            버튼의 숫자는 기본값이 아닌 필터 수다(접혀 있어도 걸러진 목록임을 안다). */}
         <div className="flex flex-col gap-label sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
-          <div className="w-full sm:w-64">
-            <SearchInput size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')}
-              placeholder="사용자, 대상, 내용" aria-label="감사 로그 검색" />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
+              <SearchInput size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')}
+                placeholder="사용자, 대상, 내용" aria-label="감사 로그 검색" />
+            </div>
+            <Button variant="secondary" className="h-11 shrink-0 sm:hidden" aria-expanded={filtersOpen} aria-controls="audit-filters" onClick={() => setFiltersOpen((v) => !v)}>
+              <ListFilter />필터{activeFilters > 0 && <span className="tabular-nums text-text-muted">{activeFilters}</span>}
+            </Button>
           </div>
+          <div id="audit-filters" className={`${filtersOpen ? 'grid' : 'hidden'} grid-cols-2 gap-2 sm:contents`}>
           <Select size="sm" className="max-sm:h-11" aria-label="누가" wrapperClassName="w-full sm:w-40" value={actor} onChange={(event) => setParam('actor', event.target.value)}>
             <option value="">모든 사용자</option>
             {(page?.actors ?? []).map((a) => <option key={a.value} value={a.value}>{a.kind === 'token' ? `토큰 ${a.name}` : a.kind === 'system' ? '시스템' : a.name}</option>)}
@@ -201,8 +212,9 @@ export function AuditLogPage() {
             <option value="">모든 종류</option>
             {Object.entries(AUDIT_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
-          <div className="sm:ml-auto">
+          <div className="col-span-2 sm:ml-auto">
             <SegmentedControl size="sm" ariaLabel="기간" options={AUDIT_PERIODS} value={period} onChange={(next) => setParam('period', next === '7d' ? '' : next)} />
+          </div>
           </div>
         </div>
 

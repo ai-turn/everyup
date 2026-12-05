@@ -4,7 +4,7 @@ import { API_URL } from './fixtures/ports';
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
 // page.goto는 앱을 새로 띄워 그 메모리를 버린다. 변경 뒤에는 앱 안에서(뒤로 가기, 링크) 이동한다.
 const serverHeader = (page: Page) => page.locator('header', { has: page.getByRole('heading', { level: 1 }) });
-const serverRows = (page: Page) => page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr');
+const serverRows = (page: Page) => page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');
 const serverLink = (page: Page, name: string) => serverRows(page).getByRole('link', { name, exact: true });
 
 async function openSettings(page: Page) {

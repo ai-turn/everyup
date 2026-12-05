@@ -57,7 +57,7 @@ test('status filters stay on one line each at 320px', async ({ page }) => {
   await mockServers(page);
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('./servers');
-  const filters = page.getByRole('group', { name: '상태로 거르기' }).getByRole('button');
+  const filters = page.getByRole('group', { name: '상태 필터' }).getByRole('button');
   // `전체` 탭 + 상태 넷(G안 상태 탭).
   await expect(filters).toHaveCount(5);
   for (const button of await filters.all()) {
@@ -84,7 +84,7 @@ test('an app with a metric over its threshold makes its server need attention an
     await route.fulfill({ json: { success: true, data } });
   });
   await page.goto('./servers');
-  const rows = page.getByRole('table', { name: '서버 그리드' }).locator('tbody tr');
+  const rows = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');
   // 확인 필요가 정상보다 앞이다.
   await expect(rows.first()).toContainText('metrics-01');
   await expect(rows.first().getByRole('cell').nth(1)).toContainText('확인 필요');

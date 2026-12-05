@@ -79,7 +79,7 @@ for (const viewport of PANEL_VIEWPORTS) {
       await panel.getByRole('radio', { name: /^Docker Collector 설치/ }).check();
       await panel.getByRole('button', { name: '서버 추가', exact: true }).click();
       await expect(panel.getByRole('button', { name: '설치 명령 복사' })).toBeVisible();
-      await expect(page.getByRole('table', { name: '서버 그리드' }).getByRole('link', { name: 'cache-01', exact: true })).toBeVisible();
+      await expect(page.getByRole('table', { name: '서버 목록' }).getByRole('link', { name: 'cache-01', exact: true })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await expect.poll(() => overflowing(page), { timeout: 3000 }).toEqual([]);
     });

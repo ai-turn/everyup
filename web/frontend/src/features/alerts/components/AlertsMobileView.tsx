@@ -299,7 +299,7 @@ function MobileRulesPanel({ channels, isLoading, alertTarget, rulesLoading, erro
       {errors.rules && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={errors.rules} onRetry={onRetry.rules} />}
       {errors.channels && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={errors.channels} onRetry={onRetry.channels} retryLabel="채널 다시 시도" />}
       {!isLoading && !errors.channels && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
-      {!rulesLoading && targetRules.length > 0 && <FilterChips ariaLabel="유형으로 거르기" value={category} onChange={setCategory} options={categoryChipOptions(targetRules)} />}
+      {!rulesLoading && targetRules.length > 0 && <FilterChips ariaLabel="유형 필터" value={category} onChange={setCategory} options={categoryChipOptions(targetRules)} />}
       {body}
     </div>
   );

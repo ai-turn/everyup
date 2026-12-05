@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 test.describe('docker server', () => {
   test('the server list holds the Docker host and finds it by a container name', async ({ page }) => {
     await page.goto('./servers');
-    const grid = page.getByRole('table', { name: '서버 그리드' });
+    const grid = page.getByRole('table', { name: '서버 목록' });
     const row = grid.getByRole('row').filter({ has: page.getByRole('link', { name: 'prod-server', exact: true }) });
     await expect(row.getByText(/^Docker Collector · 컨테이너 \d+개$/)).toBeVisible();
     await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('payment-worker');

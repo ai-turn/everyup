@@ -204,7 +204,7 @@ test.describe('desktop', () => {
     await input.fill('서버');
     await palette.getByRole('option', { name: '서버', exact: true }).click();
     await expect(page).toHaveURL(/\/servers$/);
-    await expect(page.getByRole('table', { name: '서버 그리드' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   });
 });
 
