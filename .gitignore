@@ -14,13 +14,44 @@ _tmp_*
 /frontend/
 
 # Claude Code / agent instructions
-.claude/
+# Shared UI skills from jakubkrehel/skills (MIT) are tracked; everything else stays local.
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/better-interface/
+!/.claude/skills/better-accessibility/
+!/.claude/skills/better-layout/
+!/.claude/skills/better-writing/
+!/.claude/skills/better-typography/
+!/.claude/skills/better-colors/
+!/.claude/skills/better-ui/
+!/.claude/skills/better-motion/
+!/.claude/skills/interface-review/
+!/.claude/skills/break/
+!/.claude/skills/state-machine/
+!/.claude/skills/variant/
+!/.claude/skills/LICENSE-jakubkrehel-skills
 CLAUDE.md
 AGENTS.md
 
 # Agent skills (installed trees + their lock — maintainer tooling, not build deps)
 .agent/
-.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/better-interface/
+!/.agents/skills/better-accessibility/
+!/.agents/skills/better-layout/
+!/.agents/skills/better-writing/
+!/.agents/skills/better-typography/
+!/.agents/skills/better-colors/
+!/.agents/skills/better-ui/
+!/.agents/skills/better-motion/
+!/.agents/skills/interface-review/
+!/.agents/skills/break/
+!/.agents/skills/state-machine/
+!/.agents/skills/variant/
+!/.agents/skills/LICENSE-jakubkrehel-skills
 skills-lock.json
 
 # Agent-local workspace: markdown issue tracker and the conventions describing it
