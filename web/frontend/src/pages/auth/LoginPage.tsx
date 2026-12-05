@@ -156,7 +156,7 @@ const RECOVERY_ID = 'login-recovery'
 function RecoveryHelp({ open }: { open: boolean }) {
   return (
     <section id={RECOVERY_ID} hidden={!open} aria-labelledby={`${RECOVERY_ID}-title`} className="bg-surface border border-border rounded-xl shadow-sm p-6 space-y-heading">
-      <h2 id={`${RECOVERY_ID}-title`} className="type-label text-text">계정 복구</h2>
+      <h2 id={`${RECOVERY_ID}-title`} className="type-card-title text-text">계정 복구</h2>
       <p className="type-body text-text-muted">
         다른 관리자가 있다면 비밀번호 재설정 링크를 요청하세요. 관리자 계정에 들어갈 수 없다면 서버에서 아래 방법을 쓰세요.
       </p>
@@ -164,21 +164,20 @@ function RecoveryHelp({ open }: { open: boolean }) {
       <div className="space-y-label">
         <h3 className="type-label text-text">방법 1: 환경 변수로 비밀번호 재설정</h3>
         <p className="type-body text-text-muted">
-          관리자 이름과 새 비밀번호를 넣고 컨테이너를 다시 만들면 그 계정의 비밀번호가 바뀌고 잠금이 풀립니다.
-          없는 이름을 넣으면 관리자 계정이 새로 생깁니다.
+          <code className="font-mono">docker-compose.yml</code>에 관리자 이름과 새 비밀번호를 넣고 컨테이너를 다시 만들면 그 계정의
+          비밀번호가 바뀌고 잠금이 풀립니다. 없는 이름을 넣으면 관리자 계정이 새로 생깁니다.
         </p>
         <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
-{`# docker-compose.yml의 everyup 서비스
-environment:
+{`environment:
   EVERYUP_ADMIN_USERNAME: admin
-  EVERYUP_ADMIN_PASSWORD: <8자 이상>
+  EVERYUP_ADMIN_PASSWORD: <새 비밀번호>
 
-# restart로는 바뀐 환경 변수가 반영되지 않는다
 docker compose up -d`}
         </pre>
         <p className="type-body text-text-muted">
-          password, changeme는 비밀번호로 쓸 수 없습니다. 로그인한 뒤에는 두 변수를 지우고 다시{' '}
-          <code className="font-mono">docker compose up -d</code>를 실행하세요. 남겨 두면 시작할 때마다 비밀번호가 이 값으로 돌아갑니다.
+          <code className="font-mono">restart</code>로는 바뀐 환경 변수가 반영되지 않으니 <code className="font-mono">up -d</code>를 쓰세요.
+          비밀번호는 8자 이상이어야 하며 password, changeme는 쓸 수 없습니다. 로그인한 뒤에는 두 변수를 지우고 다시{' '}
+          <code className="font-mono">up -d</code>를 실행하세요. 남겨 두면 시작할 때마다 비밀번호가 이 값으로 돌아갑니다.
         </p>
       </div>
 
@@ -189,7 +188,7 @@ docker compose up -d`}
           되돌릴 수 없습니다. 다시 시작하면 초기 설정 화면이 나옵니다.
         </p>
         <pre data-scroll-x className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 overflow-x-auto text-text">
-{`# 컨테이너와 데이터 볼륨(everyup-data)을 함께 삭제
+{`# everyup-data 볼륨까지 삭제
 docker compose down -v
 docker compose up -d`}
         </pre>
