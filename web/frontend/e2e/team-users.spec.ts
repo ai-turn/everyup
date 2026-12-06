@@ -85,6 +85,10 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await openInApp(page, '/settings/api-tokens');
   await openInApp(page, '/settings/audit');
   await expect(page).toHaveURL(/\/settings$/);
+  // 서버 추가도 폼을 채우기 전에 목록으로 돌려보낸다(관리자 전용 화면과 같다).
+  await openInApp(page, '/servers/new');
+  await expect(page).toHaveURL(/\/servers$/);
+  await expect(page.getByRole('dialog', { name: '서버 추가' })).toHaveCount(0);
 });
 
 test('row menus follow the account state, and the admin cannot lock themself out', async ({ page }) => {

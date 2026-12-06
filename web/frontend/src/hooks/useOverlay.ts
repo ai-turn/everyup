@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 /* 오버레이 배경(scrim) — 역할별 2단.
  *
@@ -41,6 +41,13 @@ export function useOverlay(
    */
   { modal = true }: { modal?: boolean } = {},
 ) {
+  // 부르는 쪽은 그릴 때마다 새 onClose를 넘기고, 밀기 패널은 폭에 따라 modal이 바뀐다. 둘을 deps에 두면
+  // 입력할 때마다 effect가 다시 돌며 포커스를 첫 칸으로 끌어갔다(설명 칸에 친 글자가 이름 칸에 들어감). ref로 읽는다.
+  const onCloseRef = useRef(onClose);
+  const modalRef = useRef(modal);
+  useEffect(() => { onCloseRef.current = onClose; modalRef.current = modal; });
+
+  // 포커스 진입은 열 때 한 번, 복귀는 닫을 때 한 번이다.
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement instanceof HTMLElement
@@ -60,12 +67,12 @@ export function useOverlay(
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (!modal && !(e.target instanceof Node && overlayRef?.current?.contains(e.target))) return;
+        if (!modalRef.current && !(e.target instanceof Node && overlayRef?.current?.contains(e.target))) return;
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
-      if (!modal || e.key !== 'Tab' || !overlayRef?.current) return;
+      if (!modalRef.current || e.key !== 'Tab' || !overlayRef?.current) return;
 
       const focusable = Array.from(overlayRef.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -91,5 +98,5 @@ export function useOverlay(
       window.removeEventListener('keydown', onKey);
       if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
-  }, [open, onClose, overlayRef, modal]);
+  }, [open, overlayRef]);
 }
