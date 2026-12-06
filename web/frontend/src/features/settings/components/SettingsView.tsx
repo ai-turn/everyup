@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import type { Theme } from '../../../contexts/themes';
+import type { AppSettings } from '../../../services/api';
 import { ThemePicker } from './ThemePicker';
 import { Button, Input, List, LoadErrorBanner, PageHeader, SegmentedControl } from '../../../components/common';
 import { useAuth } from '../../../contexts/AuthContext';
 import { SectionCard } from './SectionCard';
-import { SettingRow } from './SettingRow';
+import { SettingRow, SettingsUnavailable } from './SettingRow';
 import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogRow } from './AuditLogSection';
@@ -25,12 +26,8 @@ const RESET_WORD = '초기화';
 
 interface SettingsViewProps {
   theme: Theme;
-  metricsRetention: string;
-  logsRetention: string;
-  auditDays: number;
-  collectInterval: number;
-  consecutiveFailures: number;
-  ackNotify: boolean;
+  /** null = 서버 값을 받지 못했다(불러오는 중이거나 실패). 이때는 조작부를 그리지 않는다. */
+  settings: AppSettings | null;
   backendLoading: boolean;
   settingsError: string | null;
   showResetConfirm: boolean;
@@ -55,12 +52,7 @@ interface SettingsViewProps {
  */
 export function SettingsView({
   theme,
-  metricsRetention,
-  logsRetention,
-  auditDays,
-  collectInterval,
-  consecutiveFailures,
-  ackNotify,
+  settings,
   backendLoading,
   settingsError,
   showResetConfirm,
@@ -78,7 +70,8 @@ export function SettingsView({
   onRetryLoad,
 }: SettingsViewProps) {
   const { user, isAdmin } = useAuth();
-  const collectOptions = COLLECT_INTERVAL_OPTIONS.includes(collectInterval)
+  const collectInterval = settings?.system.collectInterval;
+  const collectOptions = collectInterval === undefined || COLLECT_INTERVAL_OPTIONS.includes(collectInterval)
     ? COLLECT_INTERVAL_OPTIONS
     : [...COLLECT_INTERVAL_OPTIONS, collectInterval].sort((a, b) => a - b);
 
@@ -122,28 +115,30 @@ export function SettingsView({
                   <div className="h-10 bg-surface-hover rounded-lg animate-pulse" />
                   <div className="h-10 bg-surface-hover rounded-lg animate-pulse" />
                 </div>
+              ) : !settings ? (
+                <SettingsUnavailable />
               ) : (
                 <>
                   <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
                     <SegmentedControl size="md" ariaLabel="수집 주기"
                       options={collectOptions.map((sec) => ({ value: String(sec), label: intervalLabel(sec) }))}
-                      value={String(collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />
+                      value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />
                   </SettingRow>
                   <SettingRow label="메트릭 보존 기간">
                     <SegmentedControl size="md" ariaLabel="메트릭 보존 기간"
                       options={METRICS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-                      value={metricsRetention} onChange={onMetricsRetentionChange} />
+                      value={settings.retention.metrics} onChange={onMetricsRetentionChange} />
                   </SettingRow>
                   <SettingRow label="로그 보존 기간">
                     <SegmentedControl size="md" ariaLabel="로그 보존 기간"
                       options={LOGS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-                      value={logsRetention} onChange={onLogsRetentionChange} />
+                      value={settings.retention.logs} onChange={onLogsRetentionChange} />
                   </SettingRow>
                   {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
                   <SettingRow label="감사 로그 보존 기간">
                     <SegmentedControl size="md" ariaLabel="감사 로그 보존 기간"
                       options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: `${days}일` }))}
-                      value={String(auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />
+                      value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />
                   </SettingRow>
                   <p className="pt-3 type-body text-text-muted">
                     보존 기간을 줄이면 기간을 초과한 기존 데이터는 다음 정리 주기에 삭제됩니다.
@@ -157,8 +152,8 @@ export function SettingsView({
         {/* Alert threshold — 선택 즉시 저장 */}
         <section id="sec-alert" className="scroll-mt-4">
           <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
-            <AlertsSection value={consecutiveFailures} loading={backendLoading} onChange={onConsecutiveFailuresChange}
-              ackNotify={ackNotify} onAckNotifyChange={onAckNotifyChange} />
+            <AlertsSection alerts={settings?.alerts ?? null} loading={backendLoading} onChange={onConsecutiveFailuresChange}
+              onAckNotifyChange={onAckNotifyChange} />
           </fieldset>
         </section>
 

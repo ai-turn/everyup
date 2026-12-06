@@ -18,3 +18,8 @@ export function SettingRow({
     </div>
   );
 }
+
+/** 서버 값을 받지 못한 섹션. 기본값으로 조작부를 그리면 그 값이 저장돼 실제 설정을 덮어쓰므로 조작부 대신 이 줄을 둔다. */
+export function SettingsUnavailable() {
+  return <p className="type-body text-text-muted">지금 값을 불러오지 못해 바꿀 수 없습니다. 위에서 다시 시도하세요.</p>;
+}
