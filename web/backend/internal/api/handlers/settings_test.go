@@ -32,9 +32,22 @@ func TestSettings_PartialUpdateKeepsOtherFields(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{}`), 0644); err != nil {
 		t.Fatal(err)
 	}
+	var prev *config.Config
+	if cur := config.Get(); cur != nil {
+		saved := *cur
+		prev = &saved
+	}
 	if _, err := config.Load(path); err != nil {
 		t.Fatal(err)
 	}
+	// config is process-global; put the values back so later tests see the defaults they expect.
+	t.Cleanup(func() {
+		if prev != nil {
+			*config.Get() = *prev
+		} else if err := os.WriteFile(path, []byte(`{}`), 0644); err == nil {
+			_, _ = config.Load(path)
+		}
+	})
 	ts := setupTestServer(t)
 	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
 
