@@ -5,6 +5,7 @@ import type { ObservedService, TelemetrySignal } from '../../../services/api';
 import { SIGNAL_TARGET, connectAction, connectAttached, connectReady, connectView } from '../../connections/connectCopy';
 import { DirectTelemetrySetupForm } from './DirectTelemetrySetupForm';
 import { DirectTelemetrySetupResult, type TelemetryConnectionResult } from './DirectTelemetrySetupResult';
+import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
 import { X } from 'lucide-react';
 
 interface DirectTelemetrySetupDialogProps {
@@ -51,22 +52,25 @@ export function DirectTelemetrySetupDialog({
     if (service) onCreated(service);
     onClose();
   };
+  // 새 키를 받은 뒤에는 닫기·완료 모두, 키를 복사하기 전이면 먼저 묻는다.
+  const key = useUncopiedKeyGuard(result?.kind === 'issued');
+  const close = key.guard(onClose);
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={`direct-${signal}-dialog-title`}
-      onCancel={(event) => { event.preventDefault(); if (!submitting) onClose(); }}
+      onCancel={(event) => { event.preventDefault(); if (!submitting) close(); }}
       // The new key is shown once — a stray click outside must not close it away.
       onClick={(event) => { if (event.target === event.currentTarget && !submitting && result?.kind !== 'issued') onClose(); }}
-      className={`m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
-      <div className="sticky top-0 z-raised flex items-center justify-between gap-3 border-b border-border bg-surface px-6 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
         <div>
           <h2 id={`direct-${signal}-dialog-title`} className="type-card-title text-text">{connectAction(target)}</h2>
           <p className="mt-intra type-body text-text-muted">{description}</p>
         </div>
-        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={submitting} />
+        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} disabled={submitting} />
       </div>
 
       {result ? (
@@ -74,13 +78,15 @@ export function DirectTelemetrySetupDialog({
           connection={result}
           title={result.kind === 'issued' ? connectReady(target) : connectAttached(target, result.service.name)}
           doneLabel={connectView(target)}
-          onDone={done}
+          onDone={key.guard(done)}
+          onKeyCopied={key.markCopied}
         />
       ) : (
         <DirectTelemetrySetupForm signal={signal} serverId={serverId} serverName={serverName} attachToId={attachToId}
           submitting={submitting} onSubmittingChange={setSubmitting} onCancel={onClose}
           onResult={(next) => { setResult(next); onIssued?.(); }} />
       )}
+      {key.confirm}
     </dialog>
   );
 }

@@ -157,7 +157,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
       aria-label="상세 수집 설정"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div ref={panelRef} className="flex h-full max-h-full w-full max-w-2xl flex-col bg-surface shadow-lg sm:h-auto sm:max-h-[90vh] sm:rounded-xl">
+      <div ref={panelRef} className="flex h-full max-h-full w-full max-w-2xl flex-col bg-surface shadow-lg sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl">
         <div className="flex items-center gap-3 border-b border-border px-6 py-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-bg text-text">
             <CodeXml size={20} />
@@ -171,7 +171,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
-        <div className="flex-1 space-y-item overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 space-y-item overflow-y-auto overscroll-contain p-6">
           {loading ? (
             <div className="h-40 animate-pulse rounded-xl bg-surface-hover" />
           ) : candidates.length === 0 ? (

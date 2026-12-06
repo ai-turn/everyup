@@ -33,7 +33,7 @@ function PanelChrome({ titleId, title, onClose, footer, children }: Omit<FormSid
                 <IconButton icon={X} label="닫기" tone="quiet" onClick={onClose} />
             </div>
 
-            <div data-scroll-y className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+            <div data-scroll-y className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
 
             <div className="flex-none flex items-center justify-end gap-2 px-5 py-3 border-t border-border">
                 {footer}

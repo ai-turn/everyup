@@ -96,7 +96,8 @@ export function DirectTelemetrySetupForm({ signal, serverId, serverName, attachT
 
   const clearError = () => setFieldError(null);
   return (
-    <form onSubmit={submit} noValidate className="space-y-item p-6">
+    <form onSubmit={submit} noValidate>
+      <div className="modal-body space-y-item p-6">
       {candidates.loading && <p role="status" className="type-body text-text-muted">연결 정보를 확인하고 있습니다…</p>}
       {candidates.error && <LoadErrorBanner inline title="연결 정보를 불러오지 못했습니다" message={candidates.error} onRetry={candidates.retry} />}
       <ApplyScope>{mode === 'existing' ? APPLY_SCOPE.directAttach : APPLY_SCOPE.directNew}</ApplyScope>
@@ -111,7 +112,8 @@ export function DirectTelemetrySetupForm({ signal, serverId, serverName, attachT
         : <ExistingAppField signal={signal} services={candidates.services} value={existingId} error={fieldError} noCandidates={noCandidates}
           onChange={(next) => { setExistingId(next); clearError(); }} />}
 
-      <div className="flex justify-end gap-2 border-t border-border pt-4">
+      </div>
+      <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>취소</Button>
         <Button type="submit" disabled={candidates.loading || Boolean(candidates.error) || noCandidates} loading={submitting}>
           연결

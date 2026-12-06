@@ -74,7 +74,7 @@ export function ConfirmDialog({
         // ::backdrop clicks are delivered with the dialog itself as target.
         if (e.target === e.currentTarget && !isProcessing) onClose();
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] bg-surface border border-border rounded-xl w-full max-w-md shadow-lg overflow-y-auto ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto bg-surface border border-border rounded-xl w-full max-w-md shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="px-6 py-4 border-b border-border flex items-center gap-3">
         <div className={`flex items-center justify-center w-10 h-10 rounded-full ${styles.iconBg}`}>
@@ -85,7 +85,7 @@ export function ConfirmDialog({
         </h2>
       </div>
 
-      <div className="p-6">
+      <div className="modal-body p-6">
         <div className="text-text-muted mb-2">{message}</div>
         {description && (
           <p className="type-body text-text-muted">{description}</p>

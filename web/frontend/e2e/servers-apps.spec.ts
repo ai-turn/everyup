@@ -102,6 +102,7 @@ test('connecting API requests to an empty server keeps the key guidance and land
   await expect(rowNames(page, 'API 요청 앱')).toHaveText(['staging-api']);
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
 
+  await dialog.getByRole('button', { name: 'API Key 복사' }).click();
   await dialog.getByRole('button', { name: 'API 요청 보기' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/apps/observed_mock_[^/?]+\\?tab=requests$`));

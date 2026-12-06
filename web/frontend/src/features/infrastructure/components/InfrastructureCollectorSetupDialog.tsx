@@ -10,6 +10,7 @@ import { ApplyScope } from '../../connections/ApplyScope';
 import { DockerHostNote } from '../../connections/DockerHostNote';
 import { APPLY_SCOPE, connectAction, connectReady } from '../../connections/connectCopy';
 import { InfrastructureCollectorSetupResult } from './InfrastructureCollectorSetupResult';
+import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
 import { X } from 'lucide-react';
 
 export function InfrastructureCollectorSetupDialog({
@@ -56,6 +57,9 @@ export function InfrastructureCollectorSetupDialog({
     if (setup) onCreated(setup);
     onClose();
   };
+  // 키를 받은 뒤에는 닫기·완료 모두, 키를 복사하기 전이면 먼저 묻는다.
+  const key = useUncopiedKeyGuard(Boolean(setup));
+  const close = key.guard(onClose);
 
   return (
     // Backdrop click is supplemental; Escape and the labelled close/cancel buttons are keyboard equivalents.
@@ -63,22 +67,23 @@ export function InfrastructureCollectorSetupDialog({
     <dialog
       ref={ref}
       aria-labelledby="infrastructure-collector-dialog-title"
-      onCancel={event => { event.preventDefault(); if (!submitting) onClose(); }}
+      onCancel={event => { event.preventDefault(); if (!submitting) close(); }}
       // The API Key is shown once — a stray backdrop click must not throw it away.
       onClick={event => { if (event.target === event.currentTarget && !submitting && !setup) onClose(); }}
-      className={`m-auto w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
         <div>
           <h2 id="infrastructure-collector-dialog-title" className="type-card-title text-text">{connectAction('infrastructure')}</h2>
           <p className="mt-intra type-body text-text-muted">서버에서 실행하는 OpenTelemetry Collector의 hostmetrics receiver로 CPU, 메모리, 디스크, 네트워크를 수집합니다.</p>
         </div>
-        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={submitting} />
+        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} disabled={submitting} />
       </div>
       {setup ? (
-        <InfrastructureCollectorSetupResult setup={setup} title={connectReady('infrastructure')} onDone={done} />
+        <InfrastructureCollectorSetupResult setup={setup} title={connectReady('infrastructure')} onDone={key.guard(done)} onKeyCopied={key.markCopied} />
       ) : (
-        <form onSubmit={submit} className="space-y-item p-6">
+        <form onSubmit={submit}>
+          <div className="modal-body space-y-item p-6">
           <ApplyScope>{APPLY_SCOPE.infrastructure}</ApplyScope>
           {conflict ? (
             <InfraSourceChoice value={source} onChange={setSource} descriptions={{
@@ -89,12 +94,14 @@ export function InfrastructureCollectorSetupDialog({
           <div className="rounded-md bg-surface-hover p-4 type-control text-text-muted">
             연결하면 OpenTelemetry Collector 설정 파일과 한 번만 표시되는 API Key를 발급합니다.
           </div>
-          <div className="flex justify-end gap-2 border-t border-border pt-4">
+          </div>
+          <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
             <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>취소</Button>
             <Button type="submit" loading={submitting} disabled={conflict && !source}>{keepDocker ? 'Docker Collector 유지' : '연결'}</Button>
           </div>
         </form>
       )}
+      {key.confirm}
     </dialog>
   );
 }

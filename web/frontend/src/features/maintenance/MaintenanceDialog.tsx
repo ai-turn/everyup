@@ -101,7 +101,7 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
       aria-labelledby={`${id}-title`}
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
@@ -111,7 +111,8 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
-        <fieldset disabled={saving} className="space-y-heading p-6">
+        <div className="modal-body">
+        <fieldset disabled={saving} className="min-w-0 space-y-heading p-6">
           <Field label="이름" htmlFor={`${id}-name`} required error={errors.name}>
             <Input id={`${id}-name`} maxLength={100} invalid={Boolean(errors.name)} value={draft.name} placeholder="예: DB 엔진 업그레이드"
               onChange={(event) => update({ name: event.target.value }, ['name'])} />
@@ -169,6 +170,7 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
             <OptionText tone="secondary" title="점검 중 알림 끄기" description="대상의 장애·복구 알림을 보내지 않습니다." />
           </label>
         </fieldset>
+        </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>취소</Button>
           <Button type="submit" loading={saving}>

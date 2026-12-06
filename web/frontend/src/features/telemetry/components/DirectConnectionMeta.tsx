@@ -1,5 +1,6 @@
 import { Button, DetailMeta, StatusLight, type DetailMetaField } from '../../../components/common';
 import type { ReactNode } from 'react';
+import { AdminOnly } from '../../../contexts/AuthContext';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import type { PanelStatus } from '../../servers/serverStatus';
 import { Ban, KeyRound } from 'lucide-react';
@@ -56,8 +57,8 @@ export function DirectConnectionMeta({
           {status.detail && <span>{status.detail}</span>}
           {statusDetail}
           {!status.stale && <span>마지막 수집 {lastSeenAt ? formatDateTime(lastSeenAt) : '아직 없음'}</span>}
-          {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다 — 수집 키 옆 키 재발급과 같은 원리 */}
-          {isActive && <Button variant="ghost" onClick={onRevoke}><Ban />연결 중지</Button>}
+          {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다 — 수집 키 옆 키 재발급과 같은 원리. 읽기 전용 계정에게는 자리째 없다(DESIGN.md §4.11). */}
+          {isActive && <AdminOnly><Button variant="ghost" onClick={onRevoke}><Ban />연결 중지</Button></AdminOnly>}
           {statusAside && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{statusAside}</div>}
         </>
       }
@@ -67,7 +68,7 @@ export function DirectConnectionMeta({
           value: (
             <>
               <span className="truncate font-mono">{apiKeyMasked || '마스킹된 키 없음'}</span>
-              <Button variant="ghost" className="ml-auto" onClick={onRotateKey}><KeyRound />키 재발급</Button>
+              <AdminOnly><Button variant="ghost" className="ml-auto" onClick={onRotateKey}><KeyRound />키 재발급</Button></AdminOnly>
             </>
           ),
         },

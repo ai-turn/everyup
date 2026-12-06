@@ -6,6 +6,7 @@ import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
+import { useIsAdmin } from '../../../contexts/AuthContext';
 import { alertRulesPath } from '../../alerts/alertTarget';
 import { InfrastructureCollectorKeyDialog } from './InfrastructureCollectorKeyDialog';
 import type { PanelStatus } from '../../servers/serverStatus';
@@ -93,6 +94,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
     <OverflowMenu items={[...menuItems, { label: '삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
   </>;
   const rangePicker = <TimeRangePicker value={range} onChange={setRange} />;
+  const isAdmin = useIsAdmin();
   return (
     <div className="page-stack">
       {/* 리소스는 서버마다 하나이고 이름이 서버 이름과 같은 경우가 많다. 제목은 스크린리더에만 두고 조작은 상태 줄 오른쪽이다. */}
@@ -128,7 +130,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
             icon={Clock}
             title="OpenTelemetry Collector 수신 대기"
             description="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 설정 파일이 없다면 API Key를 재발급해 새 설정을 받으세요."
-            action={{ label: '설정 다시 받기', onClick: () => setConfirmAction('rotate') }}
+            action={isAdmin ? { label: '설정 다시 받기', onClick: () => setConfirmAction('rotate') } : undefined}
           />
         )}
       />

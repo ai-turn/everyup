@@ -299,7 +299,7 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-item">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-item">
           {loading && (
             <div className="flex items-center justify-center py-10 type-control text-text-muted">
               <LoaderCircle className="mr-2 animate-spin" />

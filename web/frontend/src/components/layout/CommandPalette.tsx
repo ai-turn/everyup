@@ -187,7 +187,7 @@ export function CommandPalette() {
         </div>
 
         {/* Results */}
-        <div id="command-palette-results" ref={listRef} role="listbox" className="max-h-80 overflow-y-auto py-1.5">
+        <div id="command-palette-results" ref={listRef} role="listbox" className="max-h-[min(20rem,calc(82dvh-7rem))] overflow-y-auto overscroll-contain py-1.5">
           {filtered.length === 0 ? (
             <p className="py-8 text-center type-body text-text-muted">검색 결과가 없습니다</p>
           ) : (

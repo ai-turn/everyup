@@ -95,6 +95,7 @@ test('metrics connection creates setup instructions and waits for actual metric 
   await expect(dialog.locator('pre')).toContainText('OTEL_LOGS_EXPORTER=none');
   await expect(dialog.locator('pre')).not.toContainText('OTEL_METRICS_EXPORTER=none');
   await expect(dialog.getByRole('region', { name: '데이터 수신 확인' })).toContainText('수신 대기');
+  await dialog.getByRole('button', { name: 'API Key 복사' }).click();
   await dialog.getByRole('button', { name: '메트릭 보기', exact: true }).click();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/apps\/[^/?]+\?tab=metrics$/);
   await expect(page.getByRole('heading', { level: 1, name: 'new-metrics-service' })).toBeVisible();

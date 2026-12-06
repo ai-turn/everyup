@@ -41,14 +41,15 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
       aria-labelledby="server-settings-title"
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <h2 id="server-settings-title" className="type-card-title text-text">서버 설정</h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
-        <fieldset disabled={saving} className="space-y-heading p-6">
+        <div className="modal-body">
+        <fieldset disabled={saving} className="min-w-0 space-y-heading p-6">
           <ServerFields form={form} idPrefix="server-settings" />
         </fieldset>
         {/* 서버 자체를 바꾸는 조작은 입력란 아래에 떼어 두고, 저장 줄은 맨 아래에 둔다.
@@ -68,6 +69,7 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
             </div>
           )}
         </section>
+        </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>취소</Button>
           <Button type="submit" loading={saving}>저장</Button>

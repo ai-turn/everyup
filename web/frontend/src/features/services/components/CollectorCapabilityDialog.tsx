@@ -37,10 +37,12 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
     } catch (error) { toast.error(getErrorMessage(error)); }
     finally { setSaving(false); }
   };
-  return <dialog ref={ref} aria-labelledby="collector-capability-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} className={`m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-border bg-surface p-6 ${SCRIM_MODAL_DIALOG}`}>
-    <h2 id="collector-capability-title" className="type-card-title text-text">{labels[capability]} 연결</h2>
-    <p className="mt-2 type-body text-text-muted">{agent.name}의 Docker Collector에 기능을 더합니다. ID·키·수집 이력이 유지됩니다.</p>
-    <div className="mt-4 space-y-label">
+  return <dialog ref={ref} aria-labelledby="collector-capability-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
+    <div className="border-b border-border px-6 py-4">
+      <h2 id="collector-capability-title" className="type-card-title text-text">{labels[capability]} 연결</h2>
+      <p className="mt-intra type-body text-text-muted">{agent.name}의 Docker Collector에 기능을 더합니다. ID·키·수집 이력이 유지됩니다.</p>
+    </div>
+    <div className="modal-body space-y-label p-6">
       <ApplyScope>{APPLY_SCOPE.dockerCapability}</ApplyScope>
       {otelInfrastructure && (
         <p className="type-body text-text">이 서버는 OpenTelemetry Collector로 호스트 지표를 받고 있습니다. 서버의 호스트 지표 출처는 하나라, Docker Collector에 인프라를 더하면 OpenTelemetry Collector 연결을 중지합니다(수집한 기록은 남습니다). 그대로 두려면 닫으세요.</p>
@@ -48,7 +50,7 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
       <CapabilityStatus status={status} statusError={statusError} capability={capability} saving={saving} onApply={() => void apply()}
         applyLabel={otelInfrastructure ? 'Docker Collector로 바꾸고 적용 명령 받기' : undefined} />
     </div>
-    <div className="mt-5 flex justify-end border-t border-border pt-4">
+    <div className="flex justify-end border-t border-border px-6 py-4">
       <Button variant="quiet" onClick={onClose} disabled={saving}>닫기</Button>
     </div>
   </dialog>;
