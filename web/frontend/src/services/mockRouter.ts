@@ -22,6 +22,10 @@ import type {
   LogPattern,
   LogServiceSummary,
   AlertRule,
+  CreateAlertRuleData,
+  UpdateAlertRuleData,
+  NotificationChannel,
+  CreateNotificationChannelData,
   NotificationHistoryResponse,
   NotificationStats,
   AppSettings,
@@ -1414,6 +1418,92 @@ function normalizeMockAgentProfile(profile?: Partial<AgentProfile>): AgentProfil
   };
 }
 
+/** 데모에 경로가 없는 호출. null을 돌려주면 화면이 응답을 읽다 렌더 중에 죽으므로 API 오류로 끝낸다. */
+export const MOCK_ROUTE_MISSING = 'MOCK_ROUTE_MISSING';
+function missingRoute(method: string, endpoint: string): never {
+  // 한국어 문구라 getErrorMessage가 그대로 보인다(코드는 사전에 없다).
+  console.warn(`demo has no mock route for ${method} ${endpoint}`);
+  throw new ApiError('이 데모에서는 할 수 없는 작업입니다. 직접 설치한 EveryUp에서 해 보세요.', MOCK_ROUTE_MISSING, 501);
+}
+
+const NO_ROUTE = Symbol('no route');
+// 첫 시작(empty) 시나리오에서도 이 창에서 만든 규칙·채널은 목록에 보인다.
+const createdInSession = new Set<string>();
+const parseBody = <B,>(body?: BodyInit | null) => JSON.parse(typeof body === 'string' && body ? body : '{}') as B;
+const ruleNotFound = (): never => { throw new ApiError('alert rule not found', 'NOT_FOUND', 404); };
+const channelNotFound = (): never => { throw new ApiError('notification channel not found', 'NOT_FOUND', 404); };
+
+// 알림 규칙·채널·환경 설정의 변경. 백엔드 핸들러(alert_rules.go, notifications.go, settings.go)와 같은 응답 모양이다.
+function alertMock(endpoint: string, method: string, body?: BodyInit | null): unknown {
+  const now = new Date().toISOString();
+  const ruleMatch = endpoint.match(/^\/alert-rules\/([^/?]+)(\/toggle)?$/);
+  const channelMatch = endpoint.match(/^\/notifications\/([^/?]+)(\/toggle|\/test)?$/);
+  if (method === 'POST' && endpoint === '/alert-rules') {
+    const input = parseBody<CreateAlertRuleData>(body);
+    // ToAlertRule의 기본값
+    const rule: AlertRule = {
+      operator: 'gt', duration: 1, severity: 'warning', cooldown: 300, channelIds: [], ...input,
+      id: mockId('rule_mock'), isEnabled: input.isEnabled ?? true, isSystem: false, createdAt: now, updatedAt: now,
+    };
+    mockAlertRules.push(rule);
+    createdInSession.add(rule.id);
+    return { ...rule };
+  }
+  if (ruleMatch) {
+    const rule = mockAlertRules.find(row => row.id === decodeURIComponent(ruleMatch[1])) ?? ruleNotFound();
+    if (method === 'POST' && ruleMatch[2]) {
+      rule.isEnabled = !rule.isEnabled;
+      return { id: rule.id, isEnabled: rule.isEnabled };
+    }
+    if (method === 'PUT' && !ruleMatch[2]) {
+      Object.assign(rule, parseBody<UpdateAlertRuleData>(body), { updatedAt: now });
+      return { ...rule };
+    }
+    if (method === 'DELETE' && !ruleMatch[2]) {
+      if (rule.isSystem) throw new ApiError('System rules cannot be deleted', 'FORBIDDEN', 403);
+      mockAlertRules.splice(mockAlertRules.indexOf(rule), 1);
+      return null;
+    }
+  }
+  // 데모는 바깥으로 아무것도 보내지 않는다. 성공으로 꾸미지 않고 그 사실을 말한다.
+  if (method === 'POST' && (/^\/notifications\/test(\?|$)/.test(endpoint) || channelMatch?.[2] === '/test')) {
+    throw new ApiError('이 데모에서는 테스트 알림을 보내지 않습니다. 직접 설치한 EveryUp에서 보내 보세요.', 'DEMO_NO_SEND', 400);
+  }
+  if (method === 'POST' && endpoint === '/notifications') {
+    const input = parseBody<CreateNotificationChannelData>(body);
+    const channel: NotificationChannel = { id: mockId('channel_mock'), name: input.name, type: input.type, config: JSON.stringify(input.config ?? {}), isEnabled: true, createdAt: now };
+    mockChannels.push(channel);
+    createdInSession.add(channel.id);
+    return { ...channel };
+  }
+  if (channelMatch) {
+    const channel = mockChannels.find(row => row.id === decodeURIComponent(channelMatch[1])) ?? channelNotFound();
+    if (method === 'POST' && channelMatch[2] === '/toggle') {
+      channel.isEnabled = !channel.isEnabled;
+      return { id: channel.id, isEnabled: channel.isEnabled };
+    }
+    if (method === 'PUT' && !channelMatch[2]) {
+      const input = parseBody<CreateNotificationChannelData>(body);
+      Object.assign(channel, { name: input.name, type: input.type, config: JSON.stringify(input.config ?? {}) });
+      return { ...channel };
+    }
+    if (method === 'DELETE' && !channelMatch[2]) {
+      mockChannels.splice(mockChannels.indexOf(channel), 1);
+      // alert_rule_channels ON DELETE CASCADE
+      for (const rule of mockAlertRules) rule.channelIds = rule.channelIds.filter(id => id !== channel.id);
+      return null;
+    }
+  }
+  if (method === 'PUT' && endpoint === '/settings') {
+    const input = parseBody<Partial<AppSettings>>(body);
+    Object.assign(mockAppSettings.alerts, input.alerts);
+    Object.assign(mockAppSettings.retention, input.retention);
+    Object.assign(mockAppSettings.system, input.system);
+    return mockAppSettings;
+  }
+  return NO_ROUTE;
+}
+
 const pendingCollectorProfiles = new Set<string>();
 const instrumentationRuns = new Map<string, import('../features/services/instrumentationApi').InstrumentationRun>();
 
@@ -1422,7 +1512,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/users') || endpoint.startsWith('/auth/')) return usersMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;
-  if (endpoint === `/incidents/${outageIncidentId}/timeline`) return incidentEventsMock(scenario) as T;
+  const timelineRoute = endpoint.match(/^\/incidents\/([^/?]+)\/timeline$/);
+  if (timelineRoute) return (timelineRoute[1] === String(outageIncidentId) ? incidentEventsMock(scenario) : []) as T;
   const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
   if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
@@ -1504,6 +1595,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
 
   // Mutations in mock mode: mutate the in-memory fixtures so flows feel real.
   if (method !== 'GET') {
+    const alertMutation = alertMock(endpoint, method, body);
+    if (alertMutation !== NO_ROUTE) return alertMutation as T;
     const observedMatch = endpoint.match(/^\/observed-services\/([^/]+)$/);
     const observedLogFilterMatch = endpoint.match(/^\/observed-services\/([^/]+)\/log-filter$/);
     const observedApiExclusionsMatch = endpoint.match(/^\/observed-services\/([^/]+)\/api-exclusions$/);
@@ -1804,7 +1897,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       } catch { /* keep empty */ }
       return { levels } as T;
     }
-    return null as T;
+    missingRoute(method, endpoint);
   }
 
   // /traces/:traceId
@@ -2005,7 +2098,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
 
   // 첫 시작(empty)은 채널·이력이 없고 규칙은 시드되는 시스템 규칙 하나다(A-20).
   if (endpoint.startsWith('/notifications/health')) return (scenario === 'empty' ? [] : mockChannelHealth()) as T;
-  if (endpoint.startsWith('/notifications')) return (scenario === 'empty' ? [] : mockChannels) as T;
+  if (endpoint.startsWith('/notifications')) return (scenario === 'empty' ? mockChannels.filter(channel => createdInSession.has(channel.id)) : mockChannels).map(channel => ({ ...channel })) as T;
 
   // /hosts/:id/system/info
   if (/^\/hosts\/[^/]+\/system\/info$/.test(endpoint)) return mockHostInfo(endpoint.split('/')[2]) as T;
@@ -2015,9 +2108,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   const alertRuleMatch = endpoint.match(/^\/alert-rules\/([^/?]+)$/);
   if (alertRuleMatch) {
     const id = decodeURIComponent(alertRuleMatch[1]);
-    return (mockAlertRules.find(rule => rule.id === id) ?? null) as T;
+    const rule = mockAlertRules.find(row => row.id === id);
+    return (rule ? { ...rule } : null) as T;
   }
-  if (endpoint === '/alert-rules') return (scenario === 'empty' ? mockAlertRules.filter(rule => rule.isSystem) : mockAlertRules) as T;
+  if (endpoint === '/alert-rules') return (scenario === 'empty' ? mockAlertRules.filter(rule => rule.isSystem || createdInSession.has(rule.id)) : mockAlertRules).map(rule => ({ ...rule })) as T;
 
   if (endpoint.startsWith('/notification-history/stats')) return (scenario === 'empty' ? { totalSent: 0, totalFailed: 0, successRate: 0, byChannel: {}, byAlertType: {} } : mockNotificationStats) as T;
   if (endpoint.startsWith('/notification-history') && scenario === 'empty') return { items: [], total: 0, limit: 25, offset: 0 } as T;
@@ -2036,5 +2130,5 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
 
   if (endpoint.startsWith('/settings')) return mockAppSettings as T;
 
-  return null as T;
+  missingRoute(method, endpoint);
 }
