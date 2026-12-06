@@ -36,3 +36,37 @@ test('failed settings lookups say so instead of looking empty, and recover on re
   await expect(page.getByRole('link', { name: /사용자 관리/ })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+// 설정 조회가 실패한 채 기본값 조작부를 그리면, 클릭 한 번이 옆 설정까지 기본값으로 덮어썼다(로그 보존 30일 → 3일).
+test('settings that failed to load cannot be changed, and a change sends only that field', async ({ page }) => {
+  let fail = true;
+  const puts: unknown[] = [];
+  await page.addInitScript(() => localStorage.setItem('everyup_user', JSON.stringify({ user_id: 1, username: 'admin', role: 'admin' })));
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+    if (path === '/settings' && route.request().method() === 'PUT') puts.push(route.request().postDataJSON());
+    if (path === '/settings' && fail) {
+      await route.fulfill({ status: 500, json: { success: false, error: { code: 'INTERNAL_ERROR' } } });
+      return;
+    }
+    const data = path === '/settings'
+      ? { alerts: { consecutiveFailures: 5, ackNotify: false }, retention: { metrics: '30d', logs: '30d', auditDays: 365 }, system: { collectInterval: 60 } }
+      : path === '/audit' ? { events: [], total: 0, actors: [] } : [];
+    await route.fulfill({ json: { success: true, data } });
+  });
+  await page.goto('./settings');
+
+  await expect(page.getByRole('alert').filter({ hasText: '일부 설정을 불러오지 못했습니다' })).toBeVisible();
+  await expect(page.getByText('지금 값을 불러오지 못해 바꿀 수 없습니다', { exact: false })).toHaveCount(2);
+  for (const name of ['메트릭 보존 기간', '로그 보존 기간', '연속 실패 횟수']) await expect(page.getByRole('group', { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: '확인 알림' })).toHaveCount(0);
+
+  fail = false;
+  await page.getByRole('alert').filter({ hasText: '일부 설정을' }).getByRole('button', { name: '다시 시도' }).click();
+  const metrics = page.getByRole('group', { name: '메트릭 보존 기간' });
+  await expect(metrics.getByRole('button', { name: '30일' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: '로그 보존 기간', exact: true }).getByRole('button', { name: '30일' })).toHaveAttribute('aria-pressed', 'true');
+
+  await metrics.getByRole('button', { name: '90일' }).click();
+  await expect.poll(() => puts).toEqual([{ retention: { metrics: '90d' } }]);
+});
