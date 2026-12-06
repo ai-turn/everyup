@@ -4,9 +4,10 @@ import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../utils/errors';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { api } from '../../services/api';
+import { api, type AppSettings } from '../../services/api';
 import { env } from '../../config/env';
 import { SettingsView } from '../../features/settings/components/SettingsView';
+import { planSettingSave, readSetting, type SettingKey, type SettingValues } from '../../features/settings/settingsSave';
 
 export function SettingsPage() {
 
@@ -14,12 +15,8 @@ export function SettingsPage() {
   const { logout } = useAuth();
   const navigate = useNavigate();
 
-  const [metricsRetention, setMetricsRetention] = useState('7d');
-  const [logsRetention, setLogsRetention] = useState('3d');
-  const [auditDays, setAuditDays] = useState(90);
-  const [collectInterval, setCollectInterval] = useState(30);
-  const [consecutiveFailures, setConsecutiveFailures] = useState(3);
-  const [ackNotify, setAckNotify] = useState(true);
+  // null = 서버 값을 아직 받지 못했다. 기본값을 두지 않는다: 조회가 실패한 채 기본값을 그리면 그 값이 저장돼 실제 설정을 덮어썼다.
+  const [settings, setSettings] = useState<AppSettings | null>(null);
   const [backendLoading, setBackendLoading] = useState(true);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -29,13 +26,12 @@ export function SettingsPage() {
   const load = useCallback(async () => {
     setBackendLoading(true);
     try {
-      const settings = await api.getSettings();
-      setMetricsRetention(settings.retention.metrics);
-      setLogsRetention(settings.retention.logs);
-      setAuditDays(settings.retention.auditDays ?? 90);
-      setCollectInterval(settings.system.collectInterval);
-      setConsecutiveFailures(settings.alerts.consecutiveFailures);
-      setAckNotify(settings.alerts.ackNotify ?? true);
+      const s = await api.getSettings();
+      setSettings({
+        ...s,
+        alerts: { ...s.alerts, ackNotify: s.alerts.ackNotify ?? true },
+        retention: { ...s.retention, auditDays: s.retention.auditDays ?? 90 },
+      });
       setSettingsError(null);
     } catch (error) {
       setSettingsError(getErrorMessage(error));
@@ -45,50 +41,19 @@ export function SettingsPage() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  // 모든 설정은 선택 즉시 저장 (백엔드 PUT은 부분 업데이트 지원). 실패 시 롤백.
-  const saveSetting = async (patch: Parameters<typeof api.updateSettings>[0], rollback: () => void) => {
-    try {
-      await api.updateSettings(patch);
-      toast.success('저장되었습니다');
-    } catch (error) {
-      rollback();
-      toast.error(getErrorMessage(error));
-    }
-  };
-
-  const handleConsecutiveFailuresChange = (n: number) => {
-    const prev = consecutiveFailures;
-    setConsecutiveFailures(n);
-    saveSetting({ alerts: { consecutiveFailures: n } }, () => setConsecutiveFailures(prev));
-  };
-
-  const handleAckNotifyChange = (on: boolean) => {
-    setAckNotify(on);
-    saveSetting({ alerts: { consecutiveFailures, ackNotify: on } }, () => setAckNotify(!on));
-  };
-
-  const handleMetricsRetentionChange = (value: string) => {
-    const prev = metricsRetention;
-    setMetricsRetention(value);
-    saveSetting({ retention: { metrics: value, logs: logsRetention } }, () => setMetricsRetention(prev));
-  };
-
-  const handleLogsRetentionChange = (value: string) => {
-    const prev = logsRetention;
-    setLogsRetention(value);
-    saveSetting({ retention: { metrics: metricsRetention, logs: value } }, () => setLogsRetention(prev));
-  };
-
-  const handleAuditDaysChange = (days: number) => {
-    const prev = auditDays;
-    setAuditDays(days);
-    saveSetting({ retention: { metrics: metricsRetention, logs: logsRetention, auditDays: days } }, () => setAuditDays(prev));
-  };
-
-  const handleCollectIntervalChange = (seconds: number) => {
-    const prev = collectInterval;
-    setCollectInterval(seconds);
-    saveSetting({ system: { collectInterval: seconds } }, () => setCollectInterval(prev));
+  // 모든 설정은 선택 즉시 저장한다. 바꾼 필드만 보내고(서버가 나머지를 그대로 둔다), 실패하면 그 필드만 되돌린다.
+  const save = <K extends SettingKey>(key: K) => (value: SettingValues[K]) => {
+    const plan = planSettingSave(settings, key, value);
+    if (!settings || !plan) return;
+    const prev = readSetting(settings, key);
+    setSettings(plan.next);
+    api.updateSettings(plan.patch).then(
+      () => { toast.success('저장되었습니다'); },
+      (error: unknown) => {
+        setSettings((s) => planSettingSave(s, key, prev)?.next ?? s);
+        toast.error(getErrorMessage(error));
+      },
+    );
   };
 
   const handleReset = async () => {
@@ -106,23 +71,18 @@ export function SettingsPage() {
 
   const sharedProps = {
     theme,
-    metricsRetention,
-    logsRetention,
-    auditDays,
-    collectInterval,
-    consecutiveFailures,
-    ackNotify,
+    settings,
     backendLoading,
     settingsError,
     showResetConfirm,
     resetting,
     onThemeChange: setTheme,
-    onMetricsRetentionChange: handleMetricsRetentionChange,
-    onLogsRetentionChange: handleLogsRetentionChange,
-    onAuditDaysChange: handleAuditDaysChange,
-    onCollectIntervalChange: handleCollectIntervalChange,
-    onConsecutiveFailuresChange: handleConsecutiveFailuresChange,
-    onAckNotifyChange: handleAckNotifyChange,
+    onMetricsRetentionChange: save('metrics'),
+    onLogsRetentionChange: save('logs'),
+    onAuditDaysChange: save('auditDays'),
+    onCollectIntervalChange: save('collectInterval'),
+    onConsecutiveFailuresChange: save('consecutiveFailures'),
+    onAckNotifyChange: save('ackNotify'),
     onResetClick: () => !env.useMock && setShowResetConfirm(true),
     onResetConfirm: handleReset,
     onResetCancel: () => setShowResetConfirm(false),

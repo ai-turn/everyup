@@ -215,6 +215,9 @@ export interface AppSettings {
   };
 }
 
+/** PUT /settings 본문. 서버는 보낸 필드만 바꾸므로 바꾼 필드만 담는다. */
+export type SettingsPatch = { [G in keyof AppSettings]?: Partial<AppSettings[G]> };
+
 // --- API ---
 
 export const alertsApi = {
@@ -317,7 +320,7 @@ export const alertsApi = {
   // Settings
   getSettings: () => request<AppSettings>('/settings'),
 
-  updateSettings: (settings: Partial<AppSettings>) =>
+  updateSettings: (settings: SettingsPatch) =>
     request<AppSettings>('/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),

@@ -132,6 +132,7 @@ export type {
   NotificationHistoryResponse,
   NotificationStats,
   AppSettings,
+  SettingsPatch,
 } from './alerts';
 export type {
   ActiveMaintenance,
