@@ -1,7 +1,7 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { Button, OptionText } from '../../../components/common';
+import { Button, LoadErrorBanner, OptionText } from '../../../components/common';
 import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { api, type AgentCollectionCapability, type AgentProfileKind, type Server } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
@@ -50,7 +50,7 @@ interface ServerAddProps {
   onConnected: () => void;
 }
 
-type Step = 'form' | 'install' | 'done';
+type Step = 'form' | 'install' | 'collector-failed' | 'done';
 
 function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnected }: ServerAddProps) {
   const navigate = useNavigate();
@@ -61,6 +61,8 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
   const [customCapabilities, setCustomCapabilities] = useState<AgentCollectionCapability[]>(['uptime']);
   const [step, setStep] = useState<Step>('form');
   const [server, setServer] = useState<Server | null>(null);
+  const [collectorError, setCollectorError] = useState('');
+  const [retrying, setRetrying] = useState(false);
   const install = useDockerInstall({ onConnected, active: open });
   const dirty = step === 'form' && Boolean(form.draft.name.trim() || form.draft.description.trim());
   // 목록의 검색어·필터는 패널이 열린 채 주소(쿼리)를 바꾼다. 같은 경로 안의 이동은 입력을 지우지 않는다.
@@ -68,26 +70,48 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
   // 닫기·취소·Escape는 사용자가 고른 것이라 묻지 않는다. 닫기는 목록으로 이동(뒤로 가기)이라 가드를 먼저 푼다.
   const close = () => { leave.release(); onClose(); };
 
+  // 서버는 이미 만들었다. Docker Collector를 만들지 못하면 같은 이름으로 다시 제출하지 않게 패널 안에 실패를 두고
+  // 고른 수집 범위 그대로 Collector만 다시 만든다. 성공 안내는 API가 둘 다 만든 뒤에만 보인다.
+  const createCollector = async (target: Server) => {
+    try {
+      const agent = await api.createAgent(target.name, { kind: profileKind, capabilities: profileKind === 'custom' ? customCapabilities : [] }, { serverId: target.id });
+      install.start(agent.id, agent);
+      onCreated(target.id);
+      toast.success('서버를 만들었습니다');
+      setStep('install');
+    } catch (error) {
+      setCollectorError(getErrorMessage(error));
+      setStep('collector-failed');
+    }
+  };
+
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     void form.submit(async (input) => {
       const created = await api.createServer(input);
       setServer(created);
       onCreated(created.id);
+      if (connection === 'docker') { await createCollector(created); return; }
       toast.success('서버를 만들었습니다');
-      if (connection !== 'docker') { setStep('done'); return; }
-      // 서버는 이미 만들었다. Docker Collector를 만들지 못하면 같은 이름으로 다시 제출하지 않게 끝 단계로 가고 서버 화면에서 설치하게 한다.
-      try {
-        const agent = await api.createAgent(created.name, { kind: profileKind, capabilities: profileKind === 'custom' ? customCapabilities : [] }, { serverId: created.id });
-        install.start(agent.id, agent);
-        onCreated(created.id);
-        setStep('install');
-      } catch (error) {
-        toast.error(getErrorMessage(error));
-        setStep('done');
-      }
+      setStep('done');
     });
   };
+
+  const retryCollector = async () => {
+    if (!server) return;
+    setRetrying(true);
+    await createCollector(server);
+    setRetrying(false);
+  };
+
+  // 저장하는 동안 입력과 버튼이 꺼지고 단계가 바뀌면 그 칸이 사라져 포커스가 body로 떨어진다.
+  // 끝나면 지금 단계의 본문(폼이면 이름 칸)으로 옮긴다. 키보드 사용자가 결과를 듣고 Escape·Tab을 계속 쓴다.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const { nameRef } = form;
+  useEffect(() => {
+    if (!open || form.saving || retrying || document.activeElement !== document.body) return;
+    (step === 'form' ? nameRef.current : bodyRef.current)?.focus();
+  }, [open, step, form.saving, retrying, nameRef]);
 
   const viewServer = () => { if (server) navigate(serverPath(server.id), { state: { focusPanel: true } }); };
   const finished = step === 'done' || (step === 'install' && install.connected);
@@ -97,6 +121,11 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
       <Button type="button" variant="secondary" onClick={close} disabled={form.saving}>취소</Button>
       <Button type="submit" form={formId} loading={form.saving}
         disabled={connection === 'docker' && profileKind === 'custom' && customCapabilities.length === 0}><Plus />서버 추가</Button>
+    </>
+  ) : step === 'collector-failed' ? (
+    <>
+      <Button variant="secondary" onClick={onClose}>닫기</Button>
+      <Button onClick={() => void retryCollector()} loading={retrying}>다시 시도</Button>
     </>
   ) : finished ? (
     <>
@@ -137,21 +166,22 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
           </fieldset>
         </form>
       ) : step === 'install' ? (
-        <div className="space-y-item">
+        <div ref={bodyRef} tabIndex={-1} className="space-y-item outline-none">
           <SetupProgress step="install" connected={install.connected} diagnosed={install.diagnosed} />
           <p className="type-body text-text">서버 <span className="font-medium">{server?.name}</span>에 Docker Collector를 설치합니다. 목록의 이 서버는 연결되면 상태가 바뀝니다.</p>
           <DockerInstallBody install={install} />
         </div>
+      ) : step === 'collector-failed' ? (
+        <div ref={bodyRef} tabIndex={-1} className="outline-none">
+          <LoadErrorBanner title="Docker Collector를 만들지 못했습니다"
+            message={<><span className="font-medium">{server?.name}</span> 서버는 추가했습니다. {collectorError} 닫으면 서버 화면의 개요에서 설치할 수 있습니다.</>} />
+        </div>
       ) : (
-        <div role="status" className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
+        <div ref={bodyRef} tabIndex={-1} role="status" className="outline-none flex items-start gap-3 rounded-md bg-surface-hover p-4">
           <CircleCheck className="icon-lead text-ok-text" />
           <div className="space-y-label">
             <p className="type-body text-text"><span className="font-medium">{server?.name}</span> 서버를 추가했습니다</p>
-            <p className="type-body text-text-muted">
-              {connection === 'docker'
-                ? 'Docker Collector는 서버 화면의 개요에서 설치할 수 있습니다.'
-                : '업타임 모니터, 앱의 OpenTelemetry, 인프라는 서버 화면의 각 탭에서 연결합니다.'}
-            </p>
+            <p className="type-body text-text-muted">업타임 모니터, 앱의 OpenTelemetry, 인프라는 서버 화면의 각 탭에서 연결합니다.</p>
           </div>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   ButtonLink, EmptyState, FilterChips, LoadErrorBanner, PageHeader, RefreshStatus, SearchInput, Select,
 } from '../../components/common';
@@ -15,7 +15,7 @@ import { useListSearch } from '../../hooks/useListSearch';
 import { Skeleton } from '../../components/skeleton';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { Plus, RefreshCwOff, Search, Server } from 'lucide-react';
-import { AdminOnly } from '../../contexts/AuthContext';
+import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 
 /** 불러오는 동안의 자리. 실제 모양(상태 탭 줄 → 표 머리 → 헤어라인 사이의 두 줄 행)을 따라, 불러온 뒤 목록이 밀려 내려가지 않는다. */
 function ServerListSkeleton() {
@@ -47,7 +47,10 @@ export function ServersPage() {
   const navigate = useNavigate();
   // 서버 추가는 목록 옆의 밀기 패널이다(DESIGN.md §7). `/servers/new`가 패널이 열린 목록이라 북마크와 새로 고침에도 열린다.
   // 목록의 검색어와 필터는 주소에 두고 패널을 여닫아도 그대로 간다.
-  const adding = useMatch(NEW_SERVER_PATH) !== null;
+  const addRequested = useMatch(NEW_SERVER_PATH) !== null;
+  // 읽기 전용 계정은 서버를 추가할 수 없다. 폼을 다 채운 뒤 거절하지 않게, 관리자 전용 화면(사용자·API 토큰)처럼 목록으로 돌려보낸다.
+  const isAdmin = useIsAdmin();
+  const adding = addRequested && isAdmin;
   // 옛 `Docker 연결`(`?connect=docker`, `/environments?connect=docker`)은 Docker Collector 설치를 고른 패널(`?connection=docker`)로 연다.
   // Docker 서버만 거른 목록에서 열어도 Docker Collector 설치가 골라져 있다.
   const connectDocker = params.get('connect') === 'docker';
@@ -98,6 +101,8 @@ export function ServersPage() {
     row.scrollIntoView({ block: 'nearest' });
   }, [createdId, rows]);
   const hasRows = rows.length > 0;
+
+  if (addRequested && !isAdmin) return <Navigate to={`${SERVERS_PATH}${location.search}`} replace />;
 
   return (
     // 머리말 → 툴바 → 목록은 페이지 블록 24px(page-stack), 알림 배너 → 목록은 16px이다.

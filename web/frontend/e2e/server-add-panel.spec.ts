@@ -67,6 +67,27 @@ test('a new server appears in the list and the panel ends with a link to it', as
   await expect(page.getByRole('tabpanel')).toBeFocused();
 });
 
+test('typing in a second field or in the list keeps focus where it is', async ({ page }) => {
+  // 예전에는 다시 그릴 때마다 useOverlay가 포커스를 이름 칸으로 끌어가, 설명에 친 `abc`가 설명=`a`, 이름=`bc`로 나뉘었다.
+  await page.goto('./servers/new');
+  const name = panel(page).getByRole('textbox', { name: '이름' });
+  const description = panel(page).getByRole('textbox', { name: /^설명/ });
+  await expect(name).toBeFocused();
+  await description.click();
+  await description.pressSequentially('abc');
+  await expect(description).toHaveValue('abc');
+  await expect(description).toBeFocused();
+  await expect(name).toHaveValue('');
+
+  // 비모달이라 옆 목록의 검색도 그대로 쓴다.
+  const search = page.getByRole('textbox', { name: '서버 또는 대상 검색' });
+  await search.click();
+  await search.pressSequentially('edge');
+  await expect(search).toHaveValue('edge');
+  await expect(search).toBeFocused();
+  await expect(name).toHaveValue('');
+});
+
 test('a taken name is shown under the name field', async ({ page }) => {
   await page.goto('./servers/new');
   // 서버 이름은 전체에서 하나다. 대소문자와 앞뒤 공백은 따지지 않는다.
@@ -187,5 +208,53 @@ test.describe('against the API', () => {
     await expect(serverRow(page, 'cache-02')).not.toContainText('설치 대기');
     await panel(page).getByRole('button', { name: '서버 보기' }).click();
     await expect(page).toHaveURL(/\/servers\/s-new$/);
+  });
+
+  test('a failed Docker Collector is shown in the panel and can be retried without making the server again', async ({ page }) => {
+    const at = new Date().toISOString();
+    const servers: { id: string; name: string; createdAt: string; updatedAt: string }[] = [];
+    let agentAttempts = 0;
+    await page.route('**/api/v1/**', async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.replace('/api/v1', '');
+      const method = request.method();
+      const ok = (data: unknown) => route.fulfill({ json: { success: true, data } });
+      if (method === 'POST' && path === '/servers') {
+        const server = { id: 's-new', name: (request.postDataJSON() as { name: string }).name, createdAt: at, updatedAt: at };
+        servers.push(server);
+        return ok(server);
+      }
+      if (method === 'POST' && path === '/agents') {
+        agentAttempts += 1;
+        if (agentAttempts === 1) return route.fulfill({ status: 500, json: { success: false, error: { code: 'INTERNAL', message: 'boom' } } });
+        const body = request.postDataJSON() as { name: string; profile: unknown };
+        return ok({ id: 's-new', name: body.name, profile: body.profile, joinCode: 'evup_join_fixture', expiresAt: new Date(Date.now() + 600_000).toISOString() });
+      }
+      if (path === '/servers') return ok(servers);
+      if (path === '/agents/s-new/setup-status') return ok({ connected: false, configApplied: false, signals: [] });
+      if (path === '/settings/connection') return ok({ publicUrl: 'https://monitor.example.com' });
+      return ok([]);
+    });
+
+    await page.goto('./servers/new');
+    await panel(page).getByRole('textbox', { name: '이름' }).fill('cache-03');
+    await panel(page).getByRole('radio', { name: /^Docker Collector 설치/ }).check();
+    await panel(page).getByRole('button', { name: '서버 추가', exact: true }).click();
+
+    // 실패는 패널 안에 남고(사라지는 토스트가 아니다) 성공 안내는 보이지 않는다.
+    const failure = panel(page).getByRole('alert').filter({ hasText: 'Docker Collector를 만들지 못했습니다' });
+    await expect(failure).toBeVisible();
+    await expect(failure).toContainText('cache-03 서버는 추가했습니다');
+    await expect(panel(page).getByText('서버를 추가했습니다')).toHaveCount(0);
+    await expect(page.getByText('서버를 만들었습니다')).toHaveCount(0);
+    // 포커스는 결과로 옮겨 와 Escape가 계속 패널을 닫을 수 있다.
+    await expect(panel(page).locator(':focus')).toHaveCount(1);
+
+    // 다시 시도는 서버를 또 만들지 않고 Collector만 만든다.
+    await panel(page).getByRole('button', { name: '다시 시도' }).click();
+    await expect(panel(page).getByRole('button', { name: '설치 명령 복사' })).toBeVisible();
+    await expect(failure).toHaveCount(0);
+    expect(agentAttempts).toBe(2);
+    expect(servers).toHaveLength(1);
   });
 });
