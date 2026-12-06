@@ -404,6 +404,8 @@ body {
      2026-12-06까지 인프라 연결 창은 overflow-hidden이라 한 번만 보이는 실행 명령에 닿을 수 없었고, 업타임 창은 저장 버튼이
      창과 함께 스크롤되어 390·200% 확대에서 화면 밖에 있었다.
    - 스크롤은 창 안에서 끝난다(overscroll-behavior). modal-body가 없는 창은 창 전체가 스크롤한다(대비책).
+   - 본문은 4.5rem(확인 창 본문 한 줄) 아래로 줄지 않는다. 글자를 200%로 키운 짧은 화면에서는 머리와 바닥 줄만으로 창이
+     차서 본문이 0px이 되었다. 그때는 창 전체가 스크롤한다.
    창의 w-full·max-h를 이겨야 하므로 base가 아니라 utilities 층이다. */
 @layer utilities {
   dialog:modal {
@@ -420,7 +422,7 @@ body {
     min-height: 0;
   }
   .modal-body {
-    min-height: 0;
+    min-height: 4.5rem;
     overflow-y: auto;
     overscroll-behavior: contain;
   }

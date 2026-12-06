@@ -242,7 +242,7 @@ test('API connection recovers options and distinguishes registration from data r
   await expect(dialog.locator('pre')).toContainText('OTEL_METRICS_EXPORTER=none');
   await expect(dialog.locator('pre')).not.toContainText('OTEL_TRACES_EXPORTER=none');
   await page.mouse.click(5, 5);
-  await expect(dialog.getByText('API Key는 지금 한 번만 표시됩니다.', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('이 창을 닫으면 API Key를 다시 볼 수 없습니다.', { exact: false })).toBeVisible();
   state.received = true;
   await page.clock.fastForward(5000);
   await expect(receipt).toContainText('수집 중');
