@@ -92,6 +92,7 @@ test('connecting logs to an empty server keeps the key guidance open and the app
   await expect(appLinks(page).filter({ hasText: 'staging-logs' })).toBeAttached();
   await expect(dialog.getByText('로그를 연결할 준비가 되었습니다')).toBeVisible();
 
+  await dialog.getByRole('button', { name: 'API Key 복사' }).click();
   await dialog.getByRole('button', { name: '로그 보기' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/apps/observed_mock_[^/?]+\\?tab=logs$`));

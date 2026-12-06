@@ -163,7 +163,7 @@ export function UptimeMonitorDialog({
       aria-labelledby="uptime-monitor-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
@@ -175,7 +175,8 @@ export function UptimeMonitorDialog({
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
-        <fieldset disabled={saving} className="space-y-heading p-6">
+        <div className="modal-body">
+        <fieldset disabled={saving} className="min-w-0 space-y-heading p-6">
           {!monitor && <ApplyScope>{push ? APPLY_SCOPE.uptimePush : APPLY_SCOPE.uptime}</ApplyScope>}
           <Field label="이름" htmlFor={fieldId('name')} required error={errors.name}>
             <Input id={fieldId('name')} invalid={Boolean(errors.name)} value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="예: 공개 API" />
@@ -201,6 +202,7 @@ export function UptimeMonitorDialog({
             </label>
           )}
         </fieldset>
+        </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>취소</Button>
           <Button type="submit" loading={saving}>

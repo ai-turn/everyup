@@ -398,12 +398,31 @@ body {
   }
 }
 
-/* 모달 <dialog>는 어느 폭에서도 양옆에 16px을 남긴다(DESIGN.md §7). 창마다 w-full이라 390px에서 화면 양끝에 붙었다.
-   폭의 상한(max-w-*)은 창이 정한다. 화면 전체를 덮는 투명 틀(max-w-none, AddServiceModal)은 안쪽 p-4가 여백이다.
-   창의 w-full을 이겨야 하므로 base가 아니라 utilities 층이다. */
+/* 모달 <dialog>의 틀(DESIGN.md §7). 창이 각자 높이·스크롤을 정하지 않는다.
+   - 폭: 어느 폭에서도 양옆에 16px을 남긴다. 창마다 w-full이라 390px에서 화면 양끝에 붙었다. 상한(max-w-*)은 창이 정한다.
+   - 높이: 화면(dvh)을 넘지 않는다. 머리와 바닥 줄은 제자리이고 본문(.modal-body)만 스크롤한다. 본문을 감싼 form도 같은 기둥이다.
+     2026-12-06까지 인프라 연결 창은 overflow-hidden이라 한 번만 보이는 실행 명령에 닿을 수 없었고, 업타임 창은 저장 버튼이
+     창과 함께 스크롤되어 390·200% 확대에서 화면 밖에 있었다.
+   - 스크롤은 창 안에서 끝난다(overscroll-behavior). modal-body가 없는 창은 창 전체가 스크롤한다(대비책).
+   창의 w-full·max-h를 이겨야 하므로 base가 아니라 utilities 층이다. */
 @layer utilities {
-  dialog:modal:not(.max-w-none) {
+  dialog:modal {
     width: calc(100% - 2rem);
+    max-height: calc(100dvh - 2rem);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  dialog:modal > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

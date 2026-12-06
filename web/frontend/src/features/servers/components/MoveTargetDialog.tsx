@@ -91,7 +91,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
   ) : (
     <fieldset disabled={moving}>
       <legend className="mb-label type-label text-text-muted">옮길 서버</legend>
-      <ul className="-mx-2 max-h-72 overflow-y-auto">
+      <ul className="-mx-2">
         {choices.servers.map((server) => {
           const disabled = choices.taken.has(server.id);
           return (
@@ -117,7 +117,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
       aria-labelledby="move-target-title"
       onCancel={(event) => { event.preventDefault(); if (!moving) onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget && !moving) onClose(); }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
@@ -128,7 +128,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={moving} />
         </div>
-        <div className="space-y-heading p-6">
+        <div className="modal-body space-y-heading p-6">
           {kind === 'app' && signals.length > 1 && (
             <p className="type-body text-text-muted">이 앱의 {signalList(signals)} 데이터가 함께 옮겨집니다.</p>
           )}

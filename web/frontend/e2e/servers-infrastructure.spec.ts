@@ -49,6 +49,12 @@ test('connecting infrastructure to an empty server shows the setup once and then
   await expect(infraHeading(page)).toBeAttached();
   await expect(dialog.getByText('인프라를 연결할 준비가 되었습니다')).toBeVisible();
 
+  // 키를 복사하기 전에 닫으려 하면 한 번 묻는다. 돌아가면 키가 그대로 있다.
+  await dialog.getByRole('button', { name: '인프라 보기' }).click();
+  const unsaved = page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' });
+  await unsaved.getByRole('button', { name: '돌아가기' }).click();
+  await expect(unsaved).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'API Key 복사' }).click();
   await dialog.getByRole('button', { name: '인프라 보기' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/infrastructure$`));

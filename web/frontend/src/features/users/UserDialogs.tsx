@@ -28,7 +28,9 @@ export function UserDialog({ title, onClose, busy, footer, children, onSubmit, p
       <h2 id={`${id}-title`} className="type-card-title text-text">{title}</h2>
       {!persistent && <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={busy} />}
     </div>
+    <div className="modal-body">
     <fieldset disabled={busy} className="min-w-0 space-y-heading p-6">{children}</fieldset>
+    </div>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-3">{footer}</div>
   </>;
   return (
@@ -37,7 +39,7 @@ export function UserDialog({ title, onClose, busy, footer, children, onSubmit, p
     <dialog ref={ref} aria-labelledby={`${id}-title`}
       onCancel={(event) => { event.preventDefault(); if (dismissable) onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget && dismissable) onClose(); }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
+      className={`m-auto w-full max-w-md rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
       {onSubmit ? <form noValidate onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>{body}</form> : body}
     </dialog>
   );

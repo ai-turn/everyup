@@ -199,7 +199,7 @@ function AgentForm({
   return (
     // 본문(p-6)과 바닥 줄(구분선 + px-6 py-4)을 나눈다 — 다른 대화 상자와 같은 골격(DESIGN.md §3.7 패딩, §6).
     <form onSubmit={onSubmit}>
-      <div className="space-y-item p-6">
+      <div className="modal-body space-y-item p-6">
         <ApplyScope>{APPLY_SCOPE.docker}</ApplyScope>
         <p className="type-body text-text">서버 <span className="font-medium">{serverName}</span>에 Docker Collector를 설치합니다.</p>
         <DockerProfileFields profileKind={profileKind} customCapabilities={customCapabilities}
@@ -436,72 +436,72 @@ export function AddServiceModal({
   return (
     <dialog
       ref={dialogRef}
-      className={`fixed inset-0 z-overlay m-auto h-full max-h-none w-full max-w-none items-center justify-center bg-transparent p-4 open:flex ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full ${step === 'install' ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
       aria-label={title}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
     >
-      <div className={`w-full ${step === 'install' ? 'max-w-2xl' : 'max-w-md'} max-h-[92vh] bg-surface rounded-xl shadow-lg border border-border overflow-hidden flex flex-col`}>
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="type-card-title text-text">
-            {title}
-          </h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
-        </div>
-
-        <div className="border-b border-border px-6 py-3">
-          <SetupProgress step={step} connected={connected} diagnosed={install.diagnosed} />
-        </div>
-
-        {step === 'form' ? (
-          <AgentForm
-            serverName={name}
-            blocked={needsInfraSource && !infraSource}
-            extra={needsInfraSource && (
-              <InfraSourceChoice value={infraSource} onChange={setInfraSource} descriptions={{
-                docker: 'Docker Collector가 호스트 지표를 모읍니다. 이 서버의 OpenTelemetry Collector 리소스는 연결을 중지합니다. 수집한 기록은 남습니다.',
-                otel: '지금처럼 OpenTelemetry Collector가 호스트 지표를 모읍니다. Docker Collector의 수집에서 인프라를 뺍니다.',
-              }} />
-            )}
-            submitting={submitting}
-            profileKind={profileKind}
-            customCapabilities={customCapabilities}
-            onProfileKindChange={setProfileKind}
-            onCustomCapabilitiesChange={setCustomCapabilities}
-            onClose={onClose}
-            onSubmit={handleCreate}
-          />
-        ) : (
-          <div className="p-6 space-y-item overflow-y-auto">
-            <DockerInstallBody install={install} purpose={purpose} onInstrument={instrument} />
-
-            <div className="flex justify-end gap-2">
-              {connected ? (
-                <>
-                  {instrument && (
-                    <Button variant="secondary" onClick={instrument}>
-                      상세 수집 설정
-                    </Button>
-                  )}
-                  <Button onClick={onClose}>완료</Button>
-                </>
-              ) : (
-                <>
-                  <Button variant="secondary" onClick={onClose}>
-                    나중에 확인
-                  </Button>
-                  <Button
-                    onClick={() => void install.check(true)}
-                    loading={install.checking}
-                  >
-                    연결 확인
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-        )}
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+        <h2 className="type-card-title text-text">
+          {title}
+        </h2>
+        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
       </div>
+
+      <div className="border-b border-border px-6 py-3">
+        <SetupProgress step={step} connected={connected} diagnosed={install.diagnosed} />
+      </div>
+
+      {step === 'form' ? (
+        <AgentForm
+          serverName={name}
+          blocked={needsInfraSource && !infraSource}
+          extra={needsInfraSource && (
+            <InfraSourceChoice value={infraSource} onChange={setInfraSource} descriptions={{
+              docker: 'Docker Collector가 호스트 지표를 모읍니다. 이 서버의 OpenTelemetry Collector 리소스는 연결을 중지합니다. 수집한 기록은 남습니다.',
+              otel: '지금처럼 OpenTelemetry Collector가 호스트 지표를 모읍니다. Docker Collector의 수집에서 인프라를 뺍니다.',
+            }} />
+          )}
+          submitting={submitting}
+          profileKind={profileKind}
+          customCapabilities={customCapabilities}
+          onProfileKindChange={setProfileKind}
+          onCustomCapabilitiesChange={setCustomCapabilities}
+          onClose={onClose}
+          onSubmit={handleCreate}
+        />
+      ) : (
+        <>
+          <div className="modal-body p-6 space-y-item">
+            <DockerInstallBody install={install} purpose={purpose} onInstrument={instrument} />
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+            {connected ? (
+              <>
+                {instrument && (
+                  <Button variant="secondary" onClick={instrument}>
+                    상세 수집 설정
+                  </Button>
+                )}
+                <Button onClick={onClose}>완료</Button>
+              </>
+            ) : (
+              <>
+                <Button variant="secondary" onClick={onClose}>
+                  나중에 확인
+                </Button>
+                <Button
+                  onClick={() => void install.check(true)}
+                  loading={install.checking}
+                >
+                  연결 확인
+                </Button>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </dialog>
   );
 }

@@ -112,7 +112,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
       aria-labelledby="merge-server-title"
       onCancel={(event) => { event.preventDefault(); if (!merging) onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget && !merging) onClose(); }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
@@ -122,7 +122,8 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={merging} />
         </div>
-        <fieldset disabled={merging} className="space-y-heading p-6">
+        <div className="modal-body">
+        <fieldset disabled={merging} className="min-w-0 space-y-heading p-6">
           {candidates.length === 0 ? (
             <p className="type-body text-text-muted">합칠 다른 서버가 없습니다.</p>
           ) : (
@@ -163,6 +164,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           )}
           {error && <p role="alert" className="type-body text-crit-text">{error}</p>}
         </fieldset>
+        </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={merging}>취소</Button>
           {/* 선택한 서버가 삭제되는 동작이다(DESIGN.md §7 삭제 확인). */}

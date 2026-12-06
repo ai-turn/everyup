@@ -69,29 +69,34 @@ export function InfrastructureCollectorSetupResult({
   setup,
   title,
   onDone,
+  onKeyCopied,
 }: {
   setup: InfrastructureResourceSetup;
   title: string;
   onDone: () => void;
+  /** API Key나 키가 든 설정을 복사했다(버튼 또는 직접 선택). 닫기 확인(`useUncopiedKeyGuard`)이 쓴다. */
+  onKeyCopied: () => void;
 }) {
   const address = useConnectionAddress();
   const [mode, setMode] = useState<RunMode>('docker');
   const config = address.valid ? collectorConfig(setup, address.endpoint, mode) : '접근 가능한 서버 주소를 입력하세요.';
+  const copyKey = (value: string) => copy(value).then(ok => { if (ok) onKeyCopied(); return ok; });
   return (
-    <div className="space-y-item p-6">
+    <>
+    <div className="modal-body space-y-item p-6">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok-text"><Check /></span>
         <div>
           <h3 className="type-card-title text-text">{title}</h3>
-          <p className="mt-intra type-body text-text-muted">API Key는 지금 한 번만 표시됩니다. 안전한 곳에 저장해 주세요.</p>
+          <p className="mt-intra type-body text-text-muted">지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
         </div>
       </div>
       <ConnectionAddressField address={address} />
       <div className="space-y-label">
         <p className="type-label text-text">API Key</p>
         <div className="flex items-center gap-2 rounded-md bg-surface-hover p-3">
-          <code className="min-w-0 flex-1 break-all font-mono text-xs text-text">{setup.apiKey}</code>
-          <CopyButton onCopy={() => copy(setup.apiKey)} title="API Key 복사" className={ICON_ACTION} />
+          <code onCopy={onKeyCopied} className="min-w-0 flex-1 break-all font-mono text-xs text-text">{setup.apiKey}</code>
+          <CopyButton onCopy={() => copyKey(setup.apiKey)} title="API Key 복사" className={ICON_ACTION} />
         </div>
       </div>
       <div className="space-y-label">
@@ -106,9 +111,9 @@ export function InfrastructureCollectorSetupResult({
       <div className="space-y-label">
         <div className="flex items-center justify-between gap-2">
           <p className="type-label text-text">otelcol-contrib.yaml</p>
-          <CopyButton disabled={!address.valid} onCopy={() => copy(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
+          <CopyButton disabled={!address.valid} onCopy={() => copyKey(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
-        <pre data-scroll-x data-scroll-y className="max-h-80 overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{config}</pre>
+        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{config}</pre>
       </div>
       <div className="space-y-label">
         <div className="flex items-center justify-between gap-2">
@@ -122,7 +127,8 @@ export function InfrastructureCollectorSetupResult({
         expected={['infrastructure']}
         note="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다."
       />
-      <div className="sticky bottom-0 -mx-6 -mb-6 flex justify-end border-t border-border bg-surface px-6 py-4"><Button onClick={onDone}>{connectView('infrastructure')}</Button></div>
     </div>
+    <div className="flex justify-end border-t border-border px-6 py-4"><Button onClick={onDone}>{connectView('infrastructure')}</Button></div>
+    </>
   );
 }
