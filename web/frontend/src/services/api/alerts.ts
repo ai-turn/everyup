@@ -314,14 +314,6 @@ export const alertsApi = {
   getNotificationHistoryStats: (days: number = 7) =>
     request<NotificationStats>(`/notification-history/stats?days=${days}`),
 
-  getNotificationHistoryById: (id: number) =>
-    request<NotificationHistory>(`/notification-history/${id}`),
-
-  cleanupNotificationHistory: (days: number = 30) =>
-    request<{ deleted: number }>(`/notification-history/cleanup?days=${days}`, {
-      method: 'DELETE',
-    }),
-
   // Settings
   getSettings: () => request<AppSettings>('/settings'),
 
