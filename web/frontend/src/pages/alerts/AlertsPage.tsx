@@ -12,9 +12,25 @@ import { FormSidePanel } from '../../components/common/FormSidePanel';
 import type { ChannelTestOutcome } from '../../features/alerts/components/ChannelHealthMeta';
 import { FormActions } from '../../features/alerts/components/FormLayout';
 import { AlertRuleForm, type AlertRuleFormInitial } from '../../features/alerts/components/AlertRuleForm';
-import type { RuleAddRequest } from '../../features/alerts/components/AlertRulesTab';
+import { DeleteRuleDialog, type RuleAddRequest } from '../../features/alerts/components/AlertRulesTab';
 
 type TabType = 'channels' | 'rules' | 'history';
+
+/**
+ * 채널 삭제의 결과. 서버는 규칙과 채널의 연결을 함께 지우고(ON DELETE CASCADE), 채널이 하나도 남지 않은 규칙은 켜진 채널 전체로 보낸다
+ * (alerter/manager.go). 그래서 이 채널만 쓰던 규칙은 삭제 뒤 모든 채널로 알린다: 확인 창이 그 수를 말한다(alerts#18).
+ * 규칙 목록을 못 읽었으면(null) 수 없이 같은 결과만 말한다.
+ */
+function channelDeleteConsequence(channelId: string | null, rules: AlertRule[] | null): string {
+  const irreversible = '되돌릴 수 없습니다.';
+  if (!channelId) return irreversible;
+  if (!rules) return `이 채널을 고른 규칙에서 빠지고, 이 채널만 쓰던 규칙은 켜진 채널 전체로 보내게 됩니다. ${irreversible}`;
+  const linked = rules.filter(rule => rule.channelIds?.includes(channelId));
+  if (linked.length === 0) return `이 채널을 고른 규칙은 없습니다. ${irreversible}`;
+  const only = linked.filter(rule => rule.channelIds.length === 1).length;
+  const fanOut = only > 0 ? ` 이 채널만 쓰던 규칙 ${only}개는 켜진 채널 전체로 보내게 됩니다.` : '';
+  return `규칙 ${linked.length}개에서 빠집니다.${fanOut} ${irreversible}`;
+}
 
 function parseTabParam(value: string | null): TabType {
   // 메뉴에 들어온 이유(무엇을 감시하고 무엇이 발동했는가)가 첫 화면에 오도록 규칙이 기본이다(A-18).
@@ -164,7 +180,7 @@ export function AlertsPage() {
       setChannels(prev =>
         prev.map(ch => ch.id === id ? { ...ch, isEnabled: result.isEnabled } : ch)
       );
-      toast.success(result.isEnabled ? '채널이 활성화되었습니다' : '채널이 비활성화되었습니다');
+      toast.success(result.isEnabled ? '채널을 켰습니다' : '채널을 껐습니다');
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -185,7 +201,7 @@ export function AlertsPage() {
     setIsDeleting(true);
     try {
       await api.deleteNotificationChannel(pendingDeleteId);
-      toast.success('채널이 삭제되었습니다');
+      toast.success('채널을 삭제했습니다');
       setPendingDeleteId(null);
       refreshChannels();
     } catch (error) {
@@ -223,7 +239,7 @@ export function AlertsPage() {
     try {
       const result = await api.toggleAlertRule(id);
       setRules(prev => prev.map(rule => rule.id === id ? { ...rule, isEnabled: result.isEnabled } : rule));
-      toast.success(result.isEnabled ? '규칙이 활성화되었습니다' : '규칙이 비활성화되었습니다');
+      toast.success(result.isEnabled ? '규칙을 켰습니다' : '규칙을 껐습니다');
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -271,7 +287,7 @@ export function AlertsPage() {
     setIsDeleting(true);
     try {
       await api.deleteAlertRule(pendingDeleteRuleId);
-      toast.success('규칙이 삭제되었습니다');
+      toast.success('규칙을 삭제했습니다');
       setPendingDeleteRuleId(null);
       void loadRules();
     } catch (error) {
@@ -286,16 +302,9 @@ export function AlertsPage() {
       isOpen={pendingDeleteChannel !== null}
       onClose={() => setPendingDeleteId(null)}
       onConfirm={confirmDeleteChannel}
-      title="채널 삭제"
-      message={
-        <span>
-          {''}
-          <span className="text-text">{pendingDeleteChannel?.name}</span>
-          {' 채널을 삭제하시겠습니까?'}
-        </span>
-      }
-      description="이 작업은 되돌릴 수 없으며, 연결된 알림 규칙에서도 제거됩니다."
-      confirmLabel="삭제"
+      title={`${pendingDeleteChannel?.name ?? ''} 채널을 삭제할까요?`}
+      message={channelDeleteConsequence(pendingDeleteId, rulesError ? null : rules)}
+      confirmLabel="채널 삭제"
       variant="danger"
       isProcessing={isDeleting}
     />
@@ -334,7 +343,7 @@ export function AlertsPage() {
         />
         <FormSidePanel
           open={mobileRuleFormOpen}
-          title={mobileEditRule ? '알림 규칙 수정' : '새 알림 규칙'}
+          title={mobileEditRule ? '알림 규칙 수정' : '알림 규칙 추가'}
           onClose={closeMobileRuleForm}
           footer={<FormActions formId="alert-rule-form" isEdit={!!mobileEditRule} isSubmitting={mobileRuleSubmitting} onCancel={closeMobileRuleForm} />}
         >
@@ -347,14 +356,10 @@ export function AlertsPage() {
             onSubmittingChange={setMobileRuleSubmitting}
           />
         </FormSidePanel>
-        <ConfirmDialog
-          isOpen={pendingDeleteRuleId !== null}
+        <DeleteRuleDialog
+          rule={pendingDeleteRuleId === null ? null : rules.find(rule => rule.id === pendingDeleteRuleId) ?? { name: pendingDeleteRuleId }}
           onClose={() => setPendingDeleteRuleId(null)}
           onConfirm={confirmDeleteRule}
-          title="알림 규칙 삭제"
-          message={`"${rules.find(rule => rule.id === pendingDeleteRuleId)?.name ?? pendingDeleteRuleId}" 규칙을 삭제하시겠습니까?`}
-          description="이 작업은 되돌릴 수 없습니다."
-          variant="danger"
           isProcessing={isDeleting}
         />
         {deleteDialog}

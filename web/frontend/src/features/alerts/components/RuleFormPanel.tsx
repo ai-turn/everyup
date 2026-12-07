@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { LoaderCircle } from 'lucide-react';
 import { getErrorMessage } from '../../../utils/errors';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
 import { alertTargetInitial, type AlertTarget } from '../alertTarget';
 import { AlertRuleForm, type AlertRuleFormInitial } from './AlertRuleForm';
 import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
+import { LoadingState } from './LoadingState';
 
 /**
  * 규칙 탭의 추가·수정 슬라이드 패널. 여는 함수와 패널 요소를 함께 돌려준다.
@@ -65,15 +65,13 @@ export function useRuleFormPanel({ channels, target, onSaved }: {
   const panel = (
     <FormSidePanel
       open={open}
-      title={isEdit ? '알림 규칙 수정' : '새 알림 규칙'}
+      title={isEdit ? '알림 규칙 수정' : '알림 규칙 추가'}
       onClose={close}
       // 제출 버튼은 form="alert-rule-form"으로 폼을 가리킨다.
       footer={<FormActions formId="alert-rule-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={close} />}
     >
       {loading ? (
-        <div className="flex min-h-40 items-center justify-center">
-          <LoaderCircle size={20} className="text-text animate-spin" />
-        </div>
+        <LoadingState label="알림 규칙" />
       ) : (
         <AlertRuleForm
           rule={rule}

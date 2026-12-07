@@ -14,7 +14,7 @@ test('error messages never show raw server or browser text', () => {
 
 test('a failed send says the channel reason when it is known, the generic advice otherwise', () => {
   expect(getErrorMessage(new ApiError('webhook returned status 401', 'SEND_ERROR', 502)))
-    .toBe('알림을 보내지 못했습니다. 채널이 인증을 거절했습니다(HTTP 401). 토큰이나 주소를 확인하세요.');
+    .toBe('알림을 보내지 못했습니다. 채널이 인증을 거절했습니다(HTTP 401). 채널 설정의 토큰이나 주소를 확인하세요.');
   expect(getErrorMessage(new ApiError('something odd', 'SEND_ERROR', 502)))
     .toBe('알림을 보내지 못했습니다. 채널 설정을 확인한 뒤 다시 시도하세요.');
 });

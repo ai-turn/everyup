@@ -12,7 +12,6 @@ import {
     ruleSchema, ruleToFormValues, toRulePayload, type AlertRuleFormInitial, type RuleCategory, type RuleFormValues, type RuleMetric,
 } from '../alertRuleModel';
 import { ChannelToggleList, ConditionStep, NotifyStep, RulePreview, TargetStep } from './AlertRuleFormSteps';
-import { Lock } from 'lucide-react';
 import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { hasChanges } from '../../../utils/hasChanges';
 
@@ -59,7 +58,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
         onSubmittingChange?.(true);
         try {
             await api.updateAlertRule(rule.id, { message, channelIds: selectedChannels });
-            toast.success('규칙이 수정되었습니다');
+            toast.success('규칙을 저장했습니다');
             onSuccess();
             onCancel();
         } catch (error) {
@@ -70,18 +69,21 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
     };
 
     return (
-        <form id="alert-rule-form" onSubmit={handleSubmit}>
+        <form id="alert-rule-form" noValidate onSubmit={handleSubmit} className="@container">
             {leave.dialog}
-            <div className="max-w-350 mx-auto grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
+            <div className="max-w-350 mx-auto grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_340px] gap-5">
                 <div className="section-stack min-w-0">
-                    <FormStep n={1} title="시스템 규칙" subtitle="시스템이 관리하는 규칙입니다. 메시지와 알림 채널만 수정할 수 있습니다.">
-                        <div className="p-4 bg-surface-hover/50 rounded-xl">
-                            <h3 className="type-card-title text-text">{rule.name}</h3>
-                            <p className="mt-1 type-body text-text-muted">발동: {systemTrigger}</p>
-                        </div>
+                    {/* 규칙 이름과 발동 조건은 상자 없이 둔다. 상자는 미리보기의 메시지 하나다(alerts#56). */}
+                    <FormStep n={1} title="시스템 규칙" subtitle="EveryUp이 관리하는 규칙입니다. 메시지와 알림 채널만 수정할 수 있습니다.">
+                        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-label type-body">
+                            <dt className="text-text-muted">규칙 이름</dt>
+                            <dd className="wrap-anywhere text-text">{rule.name}</dd>
+                            <dt className="text-text-muted">발동</dt>
+                            <dd className="text-text">{systemTrigger}</dd>
+                        </dl>
                     </FormStep>
 
-                    <FormStep n={2} title="알림 메시지" subtitle="알림 발송 시 사용될 메시지">
+                    <FormStep n={2} title="알림 메시지" subtitle="알림에 담아 보낼 문장입니다">
                         <Textarea
                             aria-label="알림 메시지"
                             value={message}
@@ -92,52 +94,40 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                         />
                     </FormStep>
 
-                    <FormStep n={3} title="알림 채널" subtitle="발송할 채널 선택">
+                    <FormStep n={3} title="알림 채널" subtitle="보낼 채널을 선택하세요">
                         <div role="group" aria-label="알림 채널" className="space-y-label">
                             <ChannelToggleList channels={channels} selectedIds={selectedChannels} onToggle={handleToggleChannel} />
                             {selectedChannels.length === 0 && channels.length > 0 && (
-                                <p className="type-body text-text-muted">비우면 전체 채널</p>
+                                <p className="type-body text-text-muted">비우면 켜진 채널 전체로 보냅니다</p>
                             )}
                         </div>
                     </FormStep>
                 </div>
 
-                <div className="hidden lg:block">
+                <div className="hidden @4xl:block">
                     {/* top-0: 패널 스크롤 영역 기준이라 0이어야 좌측 카드 시작선과 정렬 (실측 검증) */}
                     <div className="sticky top-0 space-y-heading">
+                        {/* 규칙 이름·채널·메시지를 상자 셋에 나눠 담지 않고 한 목록으로 둔다(alerts#56). */}
                         <div>
-                            <div className="flex items-center gap-3 mb-4">
-                                <Lock className="text-text-faint" />
-                                <div>
-                                    <p className="type-label text-text">
-                                        시스템 규칙
-                                    </p>
-                                    <p className="mt-1 type-body text-text-muted">
-                                        발동: {systemTrigger}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="space-y-heading">
-                                <div className="rounded-xl bg-surface-hover/50 p-3">
-                                    <p className="type-label-sm text-text-muted">규칙 이름</p>
-                                    <p className="mt-1 truncate type-body text-text">{rule.name}</p>
-                                </div>
-                                <div className="rounded-xl bg-surface-hover/50 p-3">
-                                    <p className="type-label-sm text-text-muted">알림 채널</p>
-                                    <p className="mt-1 type-body text-text">
-                                        {selectedChannels.length === 0
-                                            ? `전체 ${effectiveChannelCount}개`
-                                            : `${effectiveChannelCount}개 선택`}
-                                    </p>
-                                </div>
-                                <div className="rounded-xl bg-surface-hover/50 p-3">
-                                    <p className="type-label-sm text-text-muted">알림 메시지</p>
-                                    <p className="mt-2 type-body text-text">
-                                        {message || 'EveryUp이 시작되었습니다'}
-                                    </p>
-                                </div>
-                            </div>
+                            <p className="type-label text-text">미리보기</p>
+                            <p className="mt-intra type-body text-text-muted">발동: {systemTrigger}</p>
                         </div>
+                        <dl className="space-y-heading type-body">
+                            <div>
+                                <dt className="type-label-sm text-text-muted">알림 채널</dt>
+                                <dd className="mt-intra text-text">
+                                    {selectedChannels.length === 0
+                                        ? `켜진 채널 전체 ${effectiveChannelCount}개`
+                                        : `${effectiveChannelCount}개 선택`}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="type-label-sm text-text-muted">알림 메시지</dt>
+                                <dd className="mt-label rounded-xl bg-surface-hover px-3 py-3 wrap-anywhere text-text">
+                                    {message || 'EveryUp이 시작되었습니다'}
+                                </dd>
+                            </div>
+                        </dl>
                     </div>
                 </div>
             </div>
@@ -159,7 +149,8 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
 
     const form = useForm<RuleFormValues>({
         resolver: zodResolver(ruleSchema),
-        mode: 'onBlur',
+        // 첫 오류 칸은 아래 onInvalid가 칸 순서대로 고른다. RHF가 따로 포커스를 옮기면 register한 칸(규칙 이름)이 먼저 잡혔다(alerts#30).
+        shouldFocusError: false,
         defaultValues: initialFormValues(initial),
     });
     const { handleSubmit, reset, setValue, watch, getValues, formState: { isSubmitted, defaultValues } } = form;
@@ -242,10 +233,10 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
             const payload = toRulePayload(data, customMessage);
             if (isEdit && rule) {
                 await api.updateAlertRule(rule.id, payload);
-                toast.success('규칙이 수정되었습니다');
+                toast.success('규칙을 저장했습니다');
             } else {
                 await api.createAlertRule(payload);
-                toast.success('규칙이 생성되었습니다');
+                toast.success('규칙을 추가했습니다');
             }
             onSuccess();
             onCancel();
@@ -261,6 +252,9 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
     return (
         <form
             id="alert-rule-form"
+            noValidate
+            // 단계 안의 나란한 칸과 미리보기 분할은 폼이 놓인 폭(@container)을 따른다(밀기 패널·전면 시트).
+            className="@container"
             // 검증 실패는 필드 아래 인라인 메시지가 정본이다(DESIGN §7). 첫 오류 필드로 포커스를 옮겨 화면에 보이게 한다.
             onSubmit={handleSubmit(onSubmit, invalid => {
                 const first = INVALID_FOCUS_ORDER.find(([field]) => invalid[field]);
@@ -268,7 +262,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
             })}
         >
             {leave.dialog}
-            <div className="max-w-350 mx-auto grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
+            <div className="max-w-350 mx-auto grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_340px] gap-5">
 
                 {/* ── Left: form steps ─────────────────────────────────── */}
                 <div className="section-stack min-w-0">
@@ -284,10 +278,10 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
                     />
                 </div>
 
-                {/* ── Right: 미리보기. lg에서는 옆에 고정, 좁으면 폼 아래(모든 폭) ── */}
-                <div>
+                {/* ── Right: 미리보기. 넓으면 옆에 고정, 좁으면 폼 아래(모든 폭) ── */}
+                <div className="min-w-0">
                     {/* top-0: 패널 스크롤 영역 기준이라 0이어야 좌측 카드 시작선과 정렬 (실측 검증) */}
-                    <div className="lg:sticky lg:top-0 space-y-heading">
+                    <div className="@4xl:sticky @4xl:top-0 space-y-heading">
                         <RulePreview
                             values={values}
                             channels={channels}

@@ -1,7 +1,8 @@
 export type ChannelStyle = { bg: string; text: string };
 
 // 채널 아바타는 브랜드 색을 쓰지 않는다 — 테마 토큰 밖의 색이고, 아이콘이 이미 채널을 구분한다.
-const channelStyle: ChannelStyle = { bg: 'bg-surface-hover', text: 'text-text-muted' };
+// 바탕은 surface + 테두리다. surface-hover 채움은 hover된 행 바탕과 같아 행 위에서 아바타가 사라졌다(alerts#55).
+const channelStyle: ChannelStyle = { bg: 'bg-surface border border-border', text: 'text-text-muted' };
 
 export function getChannelStyle(_type: string): ChannelStyle {
   return channelStyle;

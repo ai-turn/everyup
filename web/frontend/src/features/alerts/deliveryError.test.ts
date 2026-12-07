@@ -3,14 +3,14 @@ import { describeDeliveryError } from './deliveryError';
 
 describe('describeDeliveryError', () => {
   it.each([
-    ['Webhook delivery timeout', '채널이 제때 응답하지 않았습니다'],
-    ['failed to send Slack webhook: context deadline exceeded', '채널이 제때 응답하지 않았습니다'],
-    ['Discord webhook returned status 401', '채널이 인증을 거절했습니다(HTTP 401). 토큰이나 주소를 확인하세요'],
-    ['Slack webhook returned status 404', '채널 주소를 찾을 수 없습니다(HTTP 404)'],
-    ['Telegram API returned status 500: Internal', '채널이 HTTP 500 오류로 거절했습니다'],
-    ['failed to connect to SMTP server: dial tcp: lookup smtp.x: no such host', '채널 서버에 연결하지 못했습니다'],
-    ['10.0.0.5 is a private address (set EVERYUP_ALLOW_PRIVATE_NETWORKS=true to allow)', '내부 주소라 보내지 않았습니다(EVERYUP_ALLOW_PRIVATE_NETWORKS)'],
-    ['SMTP authentication failed: 535', '메일 서버 로그인에 실패했습니다'],
+    ['Webhook delivery timeout', '채널이 제때 응답하지 않았습니다. 채널 주소와 네트워크를 확인하세요'],
+    ['failed to send Slack webhook: context deadline exceeded', '채널이 제때 응답하지 않았습니다. 채널 주소와 네트워크를 확인하세요'],
+    ['Discord webhook returned status 401', '채널이 인증을 거절했습니다(HTTP 401). 채널 설정의 토큰이나 주소를 확인하세요'],
+    ['Slack webhook returned status 404', '채널 주소를 찾을 수 없습니다(HTTP 404). 채널 설정의 주소를 확인하세요'],
+    ['Telegram API returned status 500: Internal', '채널이 HTTP 500 오류로 거절했습니다. 채널 쪽 상태를 확인하세요'],
+    ['failed to connect to SMTP server: dial tcp: lookup smtp.x: no such host', '채널 서버에 연결하지 못했습니다. 주소와 EveryUp 서버의 네트워크를 확인하세요'],
+    ['10.0.0.5 is a private address (set EVERYUP_ALLOW_PRIVATE_NETWORKS=true to allow)', '내부 주소라 보내지 않았습니다. EveryUp 서버에 EVERYUP_ALLOW_PRIVATE_NETWORKS=true를 설정하면 쓸 수 있습니다'],
+    ['SMTP authentication failed: 535', '메일 서버 로그인에 실패했습니다. 채널 설정의 사용자 이름과 비밀번호를 확인하세요'],
   ])('%s', (raw, expected) => {
     expect(describeDeliveryError(raw)).toBe(expected);
   });

@@ -13,10 +13,10 @@ const WEBHOOK_HOSTS: Record<'discord' | 'slack', string[]> = {
 
 export function webhookUrlError(type: 'discord' | 'slack', value: string): string | null {
     let url: URL;
-    try { url = new URL(value); } catch { return 'URL 형식이 아닙니다'; }
-    if (url.protocol !== 'https:') return 'Webhook URL은 https://로 시작해야 합니다';
+    try { url = new URL(value); } catch { return 'https://로 시작하는 Webhook URL을 입력하세요'; }
+    if (url.protocol !== 'https:') return 'https://로 시작하는 Webhook URL을 입력하세요';
     if (!WEBHOOK_HOSTS[type].includes(url.hostname)) {
-        return type === 'slack' ? 'Slack Webhook은 hooks.slack.com 주소입니다' : 'Discord Webhook은 discord.com 주소입니다';
+        return type === 'slack' ? 'hooks.slack.com으로 시작하는 Slack Webhook URL을 입력하세요' : 'discord.com으로 시작하는 Discord Webhook URL을 입력하세요';
     }
     return null;
 }
@@ -24,8 +24,8 @@ export function webhookUrlError(type: 'discord' | 'slack', value: string): strin
 /** 사용자가 고른 주소(Webhook·ntfy 서버). 내부 주소 차단은 서버가 한다(netguard). */
 export function httpUrlError(value: string): string | null {
     let url: URL;
-    try { url = new URL(value); } catch { return 'URL 형식이 아닙니다'; }
-    return url.protocol === 'https:' || url.protocol === 'http:' ? null : 'http:// 또는 https://로 시작해야 합니다';
+    try { url = new URL(value); } catch { return 'http:// 또는 https://로 시작하는 주소를 입력하세요'; }
+    return url.protocol === 'https:' || url.protocol === 'http:' ? null : 'http:// 또는 https://로 시작하는 주소를 입력하세요';
 }
 
 const EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+$/;
@@ -36,7 +36,7 @@ const NTFY_TOPIC_PATTERN = /^[-_A-Za-z0-9]{1,64}$/;
 
 /** 편집 중인 채널과 같은 유형이면 비밀값 칸을 비워 둬도 된다 — 서버가 저장된 값을 유지한다. */
 export const channelSchema = (storedType?: ChannelType) => z.object({
-    name: z.string().trim().min(2, '이름이 너무 짧습니다 (2자 이상)'),
+    name: z.string().trim().min(2, '이름을 2자 이상 입력하세요'),
     type: z.enum(CHANNEL_TYPES),
     botToken: z.string().optional(),
     chatId: z.string().optional(),
@@ -82,7 +82,7 @@ export const channelSchema = (storedType?: ChannelType) => z.object({
             if (message) issue('url', message);
         }
         const header = data.headerName?.trim();
-        if (header && !HEADER_NAME_PATTERN.test(header)) issue('headerName', '헤더 이름에는 공백이나 :를 쓸 수 없습니다');
+        if (header && !HEADER_NAME_PATTERN.test(header)) issue('headerName', '헤더 이름을 공백과 : 없이 입력하세요');
         if (!header && data.headerValue?.trim()) issue('headerName', '헤더 이름을 입력하세요');
     }
 
@@ -93,8 +93,8 @@ export const channelSchema = (storedType?: ChannelType) => z.object({
         if (!EMAIL_PATTERN.test(data.from?.trim() ?? '')) issue('from', '보내는 주소를 입력하세요 (예: alerts@example.com)');
         const to = splitRecipients(data.to);
         if (to.length === 0) issue('to', '받는 주소를 하나 이상 입력하세요');
-        else if (to.some(a => !EMAIL_PATTERN.test(a))) issue('to', '메일 주소 형식이 아닌 값이 있습니다');
-        if (data.password && data.security === 'none') issue('password', '비밀번호는 STARTTLS나 TLS 연결에서만 보낼 수 있습니다');
+        else if (to.some(a => !EMAIL_PATTERN.test(a))) issue('to', '받는 주소를 name@example.com 형식으로 입력하세요');
+        if (data.password && data.security === 'none') issue('password', '비밀번호를 쓰려면 연결 보안을 STARTTLS나 TLS로 고르세요');
     }
 
     if (data.type === 'ntfy') {

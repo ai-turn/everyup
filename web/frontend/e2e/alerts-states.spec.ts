@@ -43,23 +43,22 @@ test('the type chips start at the left edge under the search box (L11)', async (
   expect(chips!.y).toBeGreaterThan(search!.y + search!.height);
 });
 
-test('failed loads show "-" in the tab counts and a retry instead of zeros (H5)', async ({ page }) => {
+test('failed loads say 확인 불가 in the tab names and a retry instead of zeros (H5)', async ({ page }) => {
   const state = await alerts(page, { channels: [channel] });
   state.failures.set('GET /alert-rules', 500);
   state.failures.set('GET /notification-history/stats', 500);
   await page.goto('./alerts?tab=channels');
-  // 채널 탭에 있어도 규칙 탭 머리가 실패를 말한다.
-  await expect(tab(page, '알림 규칙')).toHaveText('알림 규칙-불러오지 못함');
-  await expect(tab(page, '알림 채널')).toHaveText('알림 채널1');
+  // 채널 탭에 있어도 규칙 탭 이름이 실패를 말한다. 개수는 화면에 그리지 않고 탭 이름에만 담는다(DESIGN §4.6).
+  await expect(tab(page, '알림 규칙')).toHaveText('알림 규칙, 확인 불가');
+  await expect(tab(page, '알림 채널')).toHaveText('알림 채널, 1개');
 
   await tab(page, '발송 이력').click();
-  await expect(tab(page, '발송 이력')).toContainText('불러오지 못함');
   await expect(page.getByRole('alert').filter({ hasText: '7일 발송 요약을 불러오지 못했습니다' })).toBeVisible();
-  await expect(page.getByText('발송 (7일)')).toHaveCount(0);
+  await expect(page.getByText('성공 (7일)')).toHaveCount(0);
 
   state.failures.delete('GET /notification-history/stats');
   await page.getByRole('button', { name: '요약 다시 시도' }).click();
-  await expect(page.getByText('발송 (7일)')).toBeVisible();
+  await expect(page.getByText('성공 (7일)')).toBeVisible();
 });
 
 test('a failed channel list is reported on the rules tab, not shown as "no channels" (H5)', async ({ page }) => {
@@ -69,7 +68,7 @@ test('a failed channel list is reported on the rules tab, not shown as "no chann
   await expect(page.getByRole('alert').filter({ hasText: '알림 채널을 불러오지 못했습니다' })).toBeVisible();
   await expect(page.getByRole('table', { name: '알림 규칙 그리드' }).getByText('확인 불가')).toBeVisible();
   await expect(page.getByText('알림 채널이 없어 알림을 보내지 않습니다')).toHaveCount(0);
-  await expect(tab(page, '알림 채널')).toContainText('불러오지 못함');
+  await expect(tab(page, '알림 채널')).toContainText('확인 불가');
 });
 
 test('empty history says what collects there and why nothing does without channels (M12)', async ({ page }) => {
@@ -94,19 +93,48 @@ test('a failed delivery explains the cause in Korean (L14)', async ({ page }) =>
   const failed: NotificationHistory = { id: 1, channelId: 'c1', channelName: '운영 Slack', channelType: 'slack', alertType: 'resource', message: 'CPU 92%', status: 'failed', errorMessage: 'Webhook delivery timeout', retryCount: 3, createdAt: at };
   await alerts(page, { channels: [channel], history: [failed] });
   await page.goto('./alerts?tab=history');
-  await expect(page.getByText('채널이 제때 응답하지 않았습니다 · 3회 재시도')).toBeVisible();
+  await expect(page.getByText('채널이 제때 응답하지 않았습니다. 채널 주소와 네트워크를 확인하세요 · 3회 재시도')).toBeVisible();
   await expect(page.getByText('Webhook delivery timeout')).toHaveCount(0);
 });
 
 test.describe('mobile', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('a failed rule list shows "-" in the tab and no "no rules" state (H5)', async ({ page }) => {
+  test('a failed rule list says 확인 불가 in the tab and no "no rules" state (H5)', async ({ page }) => {
     const state = await alerts(page);
     state.failures.set('GET /alert-rules', 500);
     await page.goto('./alerts?tab=rules');
-    await expect(tab(page, '알림 규칙')).toContainText('불러오지 못함');
-    await expect(page.getByText('등록된 알림 규칙이 없습니다')).toHaveCount(0);
+    await expect(tab(page, '알림 규칙')).toContainText('확인 불가');
+    await expect(page.getByText('알림 규칙이 없습니다')).toHaveCount(0);
     await expect(page.getByText('알림 채널이 없어 알림을 보내지 않습니다')).toBeVisible();
   });
+});
+
+test('deleting a channel says which rules lose it and which then go to every channel (alerts#18)', async ({ page }) => {
+  const backup: NotificationChannel = { ...channel, id: 'c2', name: '백업 Telegram', type: 'telegram' };
+  const only = { ...rule, id: 'r2', name: 'Slack 전용', channelIds: ['c1'] };
+  const both = { ...rule, id: 'r3', name: '둘 다', channelIds: ['c1', 'c2'] };
+  await alerts(page, { channels: [channel, backup], rules: [rule, only, both] });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./alerts?tab=channels');
+  await page.getByRole('button', { name: '운영 Slack 삭제' }).click();
+  const dialog = page.getByRole('dialog', { name: '운영 Slack 채널을 삭제할까요?' });
+  await expect(dialog).toContainText('규칙 2개에서 빠집니다. 이 채널만 쓰던 규칙 1개는 켜진 채널 전체로 보내게 됩니다.');
+  await expect(dialog.getByRole('button', { name: '채널 삭제' })).toBeVisible();
+});
+
+test('a rule saved without its required target ties the error to the target box (alerts#30)', async ({ page }) => {
+  await alerts(page, { channels: [channel] });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./alerts?tab=rules');
+  await page.getByRole('button', { name: '규칙 추가', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: '알림 규칙 추가' });
+  await panel.getByRole('button', { name: 'API 요청', exact: true }).click();
+  await panel.getByLabel('규칙 이름').fill('결제 오류');
+  await page.locator('button[type="submit"][form="alert-rule-form"]').click();
+  const target = panel.getByRole('combobox', { name: '대상' });
+  // 첫 오류 칸(대상)으로 포커스가 가고, 오류 문장이 그 칸의 설명이다.
+  await expect(target).toBeFocused();
+  await expect(target).toHaveAttribute('aria-invalid', 'true');
+  await expect(target).toHaveAccessibleDescription('대상을 선택하세요');
 });

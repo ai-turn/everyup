@@ -105,6 +105,8 @@ export function targetLabel(rule: AlertRule, names: TargetNames): string {
 
 export function targetParts(rule: AlertRule, names: TargetNames): TargetParts {
   const { agentServices, agents } = names;
+  // 시스템 규칙(EveryUp 시작 알림)은 인프라가 아니라 EveryUp 자신을 본다.
+  if (rule.isSystem) return { label: 'EveryUp' };
   if (rule.type === 'service' || rule.type === 'log' || rule.type === 'request') {
     if (rule.serviceId) return found(directName(rule.serviceId, names)) ?? missingTarget(rule.serviceId, names);
     if (rule.agentId && rule.serviceKey) {
@@ -190,6 +192,9 @@ const OPERATOR_WORDS: Record<string, string> = {
   eq: '같음',
 };
 
+/** 시스템 규칙의 보조 줄. 데스크톱 표·카드와 모바일이 같은 말을 쓴다(alerts#50). */
+export const SYSTEM_RULE_CAPTION = '시스템 규칙: 메시지와 채널만 수정';
+
 export function categoryLabel(category: Exclude<CategoryKey, 'all'>): string {
   return CATEGORY_LABELS[category];
 }
@@ -246,10 +251,10 @@ export function evaluationSummary(rule: AlertRule): string {
     return '메트릭을 수신할 때마다 평가 · 같은 시리즈는 일정 시간에 한 번만 발송';
   }
   if (rule.type === 'service') {
-    return '업타임 체크 결과가 조건에 맞을 때마다 평가';
+    return '체크할 때마다 평가';
   }
   if (rule.type === 'log') {
-    return '로그/API 이벤트마다 평가';
+    return '로그·API 요청을 수신할 때마다 평가';
   }
   if (rule.type === 'request') {
     return `최근 ${formatMinutes(rule.duration)} 구간을 1분마다 평가 · ${formatSeconds(rule.cooldown)} 쿨다운`;
@@ -269,7 +274,7 @@ export function compactTrigger(rule: AlertRule): string {
     return `${rule.metricName || '메트릭'} ${OPERATOR_SYMBOLS[rule.operator] ?? rule.operator} ${rule.threshold} · 수신 즉시`;
   }
   if (rule.type === 'log') {
-    return `${conditionExpr(rule)} · 즉시`;
+    return `${conditionExpr(rule)} · 수신 즉시`;
   }
   if (rule.type === 'request') {
     return `${conditionExpr(rule)} · 최근 ${formatMinutes(rule.duration)}`;
@@ -280,13 +285,23 @@ export function compactTrigger(rule: AlertRule): string {
   return `${conditionExpr(rule)} · ${formatMinutes(rule.duration)} 지속`;
 }
 
+/**
+ * 탭의 개수는 화면에 숫자로 그리지 않고 접근 가능한 이름에만 담는다(DESIGN.md §4.6): 탭 옆 숫자가 오류 건수로 읽힌다.
+ * 조회에 실패한 탭은 0개가 아니라 확인 불가다(H5). 읽는 중에는 아무것도 붙이지 않는다.
+ */
+export function tabCountDetail(count: number | undefined, failed: boolean): string | undefined {
+  if (failed) return ', 확인 불가';
+  return count === undefined ? undefined : `, ${count.toLocaleString('ko-KR')}개`;
+}
+
 // ─── 발송 이력 ──────────────────────────────────────────────────────────────
 
 // 발송 상태는 StatusLight로 보인다. 라벨은 상태색으로 칠하지 않는다(DESIGN §5.1).
+// 대기는 아직 보내지 않은 것이지 문제가 아니라 확인 필요(warn)가 아니라 대기 모양이다(§5.1, alerts#10).
 const HISTORY_STATUS: Record<string, { tone: StatusTone; label: string }> = {
   sent: { tone: 'healthy', label: '발송' },
   failed: { tone: 'error', label: '실패' },
-  pending: { tone: 'warn', label: '대기' },
+  pending: { tone: 'idle', label: '대기' },
 };
 
 export function historyStatus(status: string): { tone: StatusTone; label: string } {
@@ -294,10 +309,11 @@ export function historyStatus(status: string): { tone: StatusTone; label: string
 }
 
 // 7일 발송 요약 수치. 성공률 막대는 성공률이 있을 때만 그린다.
+// 보낸 것이 없으면 성공률은 없다(null): 0%는 "모두 실패"로 읽힌다(alerts#20).
 export function summarize(stats: NotificationStats | null) {
   const totalSent = stats?.totalSent ?? 0;
   const totalFailed = stats?.totalFailed ?? 0;
-  const successRate = stats ? Math.round(stats.successRate) : null;
+  const successRate = stats && totalSent + totalFailed > 0 ? Math.round(stats.successRate) : null;
   const rateBarColor = successRate == null ? ''
     : successRate >= 95 ? 'bg-ok'
     : successRate >= 80 ? 'bg-attn'

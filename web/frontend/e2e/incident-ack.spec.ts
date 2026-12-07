@@ -57,7 +57,7 @@ test('an unknown incident link says so', async ({ page }) => {
 test('the rule form folds repeat alerts under step 3 with a one-line summary', async ({ page }) => {
   await page.goto('./alerts?tab=rules');
   await page.getByRole('button', { name: '규칙 추가' }).first().click();
-  const panel = page.getByRole('dialog', { name: '새 알림 규칙' });
+  const panel = page.getByRole('dialog', { name: '알림 규칙 추가' });
   const fold = panel.locator('details').filter({ hasText: '반복 알림' });
   await expect(fold.locator('summary')).toContainText('끔');
   await fold.locator('summary').click();

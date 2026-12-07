@@ -57,7 +57,10 @@ test.describe('live demo', () => {
 
     await page.goto('./alerts?tab=rules&target=direct&serviceId=another-api');
     await expect(page.getByText('Service Down', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('조건에 맞는 규칙이 없습니다', { exact: false })).toBeVisible();
+    // 대상에 걸린 규칙이 없으면 그 대상의 빈 상태다. `필터 해제`는 대상을 풀지 않아 아무 일도 하지 않았다(alerts#19).
+    await expect(page.getByRole('heading', { name: '이 대상에 걸린 알림 규칙이 없습니다' })).toBeVisible();
+    await page.getByRole('button', { name: '대상 해제' }).last().click();
+    await expect(page.getByText('Service Down', { exact: true })).toBeVisible();
   });
 
   test('mobile keeps the primary destinations in the bottom navigation', async ({ page }) => {
