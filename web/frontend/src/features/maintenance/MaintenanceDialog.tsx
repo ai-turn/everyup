@@ -113,7 +113,7 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
         <div className="modal-body">
-        <fieldset disabled={saving} className="min-w-0 space-y-heading p-6">
+        <fieldset className="min-w-0 space-y-heading p-6">
           <Field label="이름" htmlFor={`${id}-name`} required error={errors.name}>
             <Input id={`${id}-name`} maxLength={100} invalid={Boolean(errors.name)} value={draft.name} placeholder="예: DB 엔진 업그레이드"
               onChange={(event) => update({ name: event.target.value }, ['name'])} />

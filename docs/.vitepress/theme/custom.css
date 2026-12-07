@@ -775,6 +775,8 @@ html:not(.dark) .only-dark {
   line-height: 42px;
   font-weight: 500;
   border-radius: 8px;
+  /* 세 버튼 모두 뒤에 ::after 아이콘이 있다. 아이콘 쪽을 2px 좁혀야 앞뒤 여백이 같아 보인다(제품 Button과 같은 규칙). */
+  padding-inline-end: 18px;
 }
 /* 보조 버튼은 제품 Button secondary와 같은 모양: 회색 채움 대신 보더, 라벨은 text-1, 아이콘만 brand(DESIGN.md §4.1) */
 .VPHero {

@@ -71,7 +71,7 @@ export function LogsPage() {
         <EmptyState icon={CircleAlert} title="로그를 불러오지 못했습니다" description={error} headingLevel="h2" action={{ label: '다시 시도', onClick: reload }} />
       ) : rows.length === 0 ? (
         <EmptyState icon={ScrollText} title="로그를 보내는 앱이 없습니다" description="서버 화면의 로그 탭에서 앱을 OpenTelemetry로 연결하면 여기에 모입니다." headingLevel="h2"
-          action={{ label: '서버 목록', to: SERVERS_PATH }} />
+          action={{ label: '서버 목록 보기', to: SERVERS_PATH }} />
       ) : (
         <>
           <LogServiceOverview rows={rows} patterns={patterns} span={span} view={view} returnTo={returnTo} title="앱" noun="앱" onRetryPatterns={reload}

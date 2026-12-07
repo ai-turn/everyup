@@ -145,7 +145,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
       {leave.dialog}
       {step === 'form' ? (
         <form id={formId} onSubmit={submit} noValidate>
-          <fieldset disabled={form.saving} className="space-y-heading">
+          <fieldset className="space-y-heading">
             <ServerFields form={form} idPrefix="new-server" autoFocus />
             <fieldset className="space-y-label">
               <legend className="mb-label type-label text-text">연결 방식</legend>

@@ -89,7 +89,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
     return (
       <AuthCard title={title}>
         <Alert>{linkError}</Alert>
-        <Link to="/login" className="inline-block type-body text-text underline underline-offset-2">로그인 화면으로</Link>
+        <Link to="/login" className="inline-flex items-center type-body text-text underline underline-offset-2 max-sm:min-h-11">로그인 화면으로</Link>
       </AuthCard>
     );
   }
@@ -100,7 +100,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
     <AuthCard title={title} subtitle={<><span className="font-medium text-text">{info.username}</span> · {ROLE_LABEL[info.role]}</>}>
       {errors.form && <Alert>{errors.form}</Alert>}
       <form noValidate onSubmit={(event) => void submit(event)}>
-        <fieldset disabled={saving} className="space-y-heading">
+        <fieldset className="space-y-heading">
           {kind === 'invite' && (
             <Field label="이름" htmlFor={`${id}-name`} hint="다른 사용자에게 보이는 이름입니다.">
               <Input id={`${id}-name`} autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
@@ -131,11 +131,11 @@ export function ForcedPasswordPage() {
   return (
     <AuthCard title="새 비밀번호 정하기" subtitle={<>임시 비밀번호로 로그인했습니다. 계속하려면 비밀번호를 바꾸세요.</>}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); form.submit(); }}>
-        <fieldset disabled={form.busy} className="space-y-heading">
+        <fieldset className="space-y-heading">
           <input type="text" name="username" autoComplete="username" value={user?.username ?? ''} readOnly hidden />
           {form.fields}
           <Button type="submit" loading={form.busy} className="mt-2 w-full">비밀번호 바꾸기</Button>
-          <button type="button" onClick={logout} className="w-full type-body text-text-muted underline underline-offset-2 hover:text-text">로그아웃</button>
+          <button type="button" onClick={logout} className="w-full type-body text-text-muted underline underline-offset-2 hover:text-text max-sm:min-h-11">로그아웃</button>
         </fieldset>
       </form>
     </AuthCard>

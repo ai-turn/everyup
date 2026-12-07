@@ -31,7 +31,7 @@ export function InfrastructureCollectorKeyDialog({
         <h2 id="collector-key-dialog-title" className="type-card-title text-text">API Key 재발급</h2>
         <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />
       </div>
-      <InfrastructureCollectorSetupResult setup={setup} title="새 API Key가 발급되었습니다" onDone={close} onKeyCopied={key.markCopied} />
+      <InfrastructureCollectorSetupResult setup={setup} title="새 API Key를 발급했습니다" doneLabel="닫기" onDone={close} onKeyCopied={key.markCopied} />
       {key.confirm}
     </dialog>
   );

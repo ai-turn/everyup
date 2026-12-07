@@ -80,7 +80,7 @@ test('keyboard picks a histogram slice; rows expand without nested buttons', asy
   await expect(page.getByRole('button', { name: /\d{2}:\d{2} ~ \d{2}:\d{2}/ })).toBeVisible();
 
   await expect(page.locator('main div[role="button"]')).toHaveCount(0);
-  const toggle = page.getByRole('button', { name: '로그 상세 펼치기' });
+  const toggle = page.getByRole('button', { name: '로그 상세 보기', expanded: false });
   await toggle.click();
-  await expect(page.getByRole('button', { name: '로그 상세 접기' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: '로그 상세 보기' })).toHaveAttribute('aria-expanded', 'true');
 });

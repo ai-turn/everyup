@@ -54,9 +54,9 @@ function RuleActions({ rule, actions, compact }: { rule: AlertRule; actions: Rul
         size={compact ? 'sm' : undefined}
         tone="danger"
         // 시스템 규칙은 aria-disabled — 키보드로도 삭제 불가 이유를 확인한다.
-        aria-disabled={rule.isSystem || undefined}
-        disabled={actions.isDeleting}
-        onClick={() => { if (!rule.isSystem) actions.onDelete(rule.id); }}
+        // 삭제 중에도 aria-disabled라 확인 창이 닫히며 돌아온 포커스가 이 버튼에 남는다. IconButton이 클릭을 무시한다.
+        aria-disabled={rule.isSystem || actions.isDeleting || undefined}
+        onClick={() => actions.onDelete(rule.id)}
       />
     </>
   );

@@ -91,7 +91,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_WEB_BASE_URL`** · **필수**\
   Docker 호스트에서 접근 가능한 EveryUp Web 주소
 - **`EVERYUP_AGENT_API_KEY`** · **필수**\
-  Docker Collector의 API Key. Web에서 그 서버를 열고 머리말의 더보기(⋮) 메뉴에서 **API Key**를 누르면 확인하거나 재발급할 수 있습니다 (이전 이름: `EVERYUP_WEB_ENROLLMENT_TOKEN`)
+  Docker Collector의 API Key. Web에서 그 서버를 열고 머리말의 더보기(⋮) 메뉴에서 **API Key 보기**를 누르면 확인하거나 재발급할 수 있습니다 (이전 이름: `EVERYUP_WEB_ENROLLMENT_TOKEN`)
 - **`EVERYUP_WEB_AGENT_ID`**\
   Web 쪽 agent id. 등록할 때 자동으로 설정됩니다
 - **`EVERYUP_WEB_SYNC_INTERVAL_SECONDS`** · 기본값 `30`\

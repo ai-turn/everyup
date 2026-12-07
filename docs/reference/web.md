@@ -147,7 +147,7 @@ Web이 실행 중인 호스트 자체의 메트릭 수집 설정입니다. 다�
 
 Docker Collector의 동기화와 OTLP 전송에는 Docker Collector마다 발급되는 API Key를 사용합니다. 키는
 **Docker Collector 설치**로 설치 명령을 만들 때 발급되고, 설치기가 대상 호스트에 직접 전달합니다. 수동으로 설치할 때는
-그 서버를 열고 머리말의 더보기(⋮) 메뉴에서 **API Key**를 눌러 확인하세요. 서버를 합쳐도 키는 바뀌지 않습니다. 이 키는 Collector가 보관하며, 모니터링 대상
+그 서버를 열고 머리말의 더보기(⋮) 메뉴에서 **API Key 보기**를 눌러 확인하세요. 서버를 합쳐도 키는 바뀌지 않습니다. 이 키는 Collector가 보관하며, 모니터링 대상
 앱에 이 Collector 키를 설정하지 마세요.
 
 [직접 연결한 앱](../guide/monitoring-setup#direct-otel)은 그 앱의 API Key를 사용합니다.

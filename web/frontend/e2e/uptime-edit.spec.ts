@@ -31,7 +31,8 @@ for (const type of ['http', 'tcp'] as const) {
     try {
       await save.click();
       await expect(save).toHaveAttribute('aria-busy', 'true');
-      await expect(name).toBeDisabled();
+      // 저장 중에도 칸을 끄지 않는다(포커스가 body로 떨어졌다). 대신 진행 중인 저장 버튼이 포커스를 지킨다.
+      await expect(save).toBeFocused();
       gate.resolve(); state.holds.clear();
       await expect(save).toBeEnabled();
       await expect(name).toHaveValue('Renamed');

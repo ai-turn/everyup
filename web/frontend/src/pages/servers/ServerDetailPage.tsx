@@ -136,7 +136,7 @@ export function ServerDetailPage() {
     return (
       // 화면 전체가 이 안내라 제목이 h1이다.
       <EmptyState icon={SearchX} title="서버를 찾을 수 없습니다" description="삭제되었거나 주소가 잘못되었습니다." headingLevel="h1">
-        <ButtonLink to={SERVERS_PATH}>서버 목록</ButtonLink>
+        <ButtonLink to={SERVERS_PATH}>서버 목록 보기</ButtonLink>
       </EmptyState>
     );
   }

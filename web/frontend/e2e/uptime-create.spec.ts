@@ -24,7 +24,7 @@ for (const [name, url] of [['   ', 'https://example.com']]) {
   });
 }
 
-test('[06] HTTP fields retain drafts through a failed save and block edits while saving', async ({ page }) => {
+test('[06] HTTP fields retain drafts through a failed save and keep focus on the busy save button', async ({ page }) => {
   const state = await uptimeFixture(page);
   await page.goto('./servers/server-1/uptime');
   await page.getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
@@ -58,7 +58,12 @@ test('[06] HTTP fields retain drafts through a failed save and block edits while
     await save.click();
     await expect(save).toBeDisabled();
     await expect(save).toHaveAttribute('aria-busy', 'true');
-    await expect(name).toBeDisabled();
+    // 진행 중인 버튼은 aria-disabled라 포커스가 남고(body로 떨어지지 않는다), 다시 눌러도 요청이 한 번 더 가지 않는다.
+    await expect(save).toBeFocused();
+    await page.keyboard.press('Enter');
+    await name.press('Enter');
+    expect(state.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
+    await save.focus();
     await expect(dialog.getByRole('button', { name: '취소' })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();

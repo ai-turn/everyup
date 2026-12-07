@@ -39,6 +39,8 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
   const [selected, setSelected] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 고르지 않고 제출하면 이유를 목록 위에 적는다. 제출 버튼을 미리 꺼 두면 왜 안 눌리는지 알 수 없었다.
+  const [needsPick, setNeedsPick] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -62,7 +64,11 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected) {
+      setNeedsPick(true);
+      dialogRef.current?.querySelector<HTMLInputElement>('input[name="move-target-server"]:not(:disabled)')?.focus();
+      return;
+    }
     setMoving(true);
     setError(null);
     try {
@@ -89,8 +95,9 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
       <ButtonLink variant="secondary" to={NEW_SERVER_PATH}><Plus />서버 추가</ButtonLink>
     </div>
   ) : (
-    <fieldset disabled={moving}>
+    <fieldset aria-describedby={needsPick && !selected ? 'move-target-pick' : undefined}>
       <legend className="mb-label type-label text-text-muted">옮길 서버</legend>
+      {needsPick && !selected && <p id="move-target-pick" className="mb-label type-body text-crit-text">옮길 서버를 선택하세요.</p>}
       <ul className="-mx-2">
         {choices.servers.map((server) => {
           const disabled = choices.taken.has(server.id);
@@ -137,7 +144,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
         </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={moving}>취소</Button>
-          <Button type="submit" loading={moving} disabled={!selected}>옮기기</Button>
+          <Button type="submit" loading={moving} disabled={!choices?.servers.length}>옮기기</Button>
         </div>
       </form>
     </dialog>

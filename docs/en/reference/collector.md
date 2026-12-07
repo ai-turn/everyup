@@ -97,7 +97,7 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_WEB_BASE_URL`** · **required**\
   EveryUp Web base URL reachable from the Docker host
 - **`EVERYUP_AGENT_API_KEY`** · **required**\
-  The Docker Collector's API key. In Web, open its server and click **API Key** in the header's more (⋮)
+  The Docker Collector's API key. In Web, open its server and click **API Key 보기** (View API Key) in the header's more (⋮)
   menu to view or reissue it (deprecated alias: `EVERYUP_WEB_ENROLLMENT_TOKEN`)
 - **`EVERYUP_WEB_AGENT_ID`**\
   Web-side agent id; set automatically on enrollment

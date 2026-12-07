@@ -46,7 +46,7 @@ command. The Docker Collector keeps its ID, key, and collection history. Run the
 command on the host to enable the capability across that server's Docker Collector; apps do not need
 a restart.
 
-The **설치 명령** (Install command) button in the server's header shows only before the Docker Collector
+The **설치 명령 보기** (View install command) button in the server's header shows only before the Docker Collector
 is installed. To reinstall later, use **다시 설치** (Reinstall) in the header's more (⋮) menu.
 
 The connect buttons on a server's **로그** (Logs), **API 요청** (API requests), **메트릭** (Metrics), and

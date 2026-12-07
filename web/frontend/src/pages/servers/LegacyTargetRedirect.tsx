@@ -65,7 +65,7 @@ export function LegacyTargetRedirect({ kind }: { kind: ServerCapability }) {
       // 알림 링크로 왔다면 대상은 없어도 장애는 개요에 있을 수 있다.
       <EmptyState icon={SearchX} title={MISSING_TITLE[kind]} description="삭제되었거나 주소가 잘못되었습니다. 서버 목록에서 찾아보세요." headingLevel="h1">
         <div className="flex flex-wrap justify-center gap-2">
-          <ButtonLink to={SERVERS_PATH}>서버 목록</ButtonLink>
+          <ButtonLink to={SERVERS_PATH}>서버 목록 보기</ButtonLink>
           <ButtonLink variant="secondary" to="/#attention">개요에서 현재 장애 보기</ButtonLink>
         </div>
       </EmptyState>

@@ -28,7 +28,7 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('800');
   await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('500');
   await expect(changes.getByRole('row')).toHaveCount(3);
-  await ruleRow.getByRole('button', { name: '바뀐 항목 접기' }).click();
+  await ruleRow.getByRole('button', { name: '바뀐 항목 보기', expanded: true }).click();
   await expect(changes).toHaveCount(0);
 
   // 비밀값은 값 대신 (바뀜).

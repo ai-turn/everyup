@@ -251,7 +251,7 @@ test.describe('Docker-only setup', () => {
     await page.getByRole('dialog', { name: '검색' }).getByRole('option', { name: /^전체 로그/ }).click();
     await expect(page.getByRole('heading', { name: '로그를 보내는 앱이 없습니다' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Docker API', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: '서버 목록', exact: true })).toHaveAttribute('href', /\/servers$/);
+    await expect(page.getByRole('link', { name: '서버 목록 보기', exact: true })).toHaveAttribute('href', /\/servers$/);
   });
 });
 

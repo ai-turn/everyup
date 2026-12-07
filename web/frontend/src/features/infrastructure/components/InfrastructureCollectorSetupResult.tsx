@@ -69,11 +69,14 @@ export function InfrastructureCollectorSetupResult({
   setup,
   title,
   onDone,
+  doneLabel,
   onKeyCopied,
 }: {
   setup: InfrastructureResourceSetup;
   title: string;
   onDone: () => void;
+  /** 끝 버튼 이름. 기본은 인프라 보기이고, 키만 다시 받는 창은 닫기다. */
+  doneLabel?: string;
   /** API Key나 키가 든 설정을 복사했다(버튼 또는 직접 선택). 닫기 확인(`useUncopiedKeyGuard`)이 쓴다. */
   onKeyCopied: () => void;
 }) {
@@ -128,7 +131,7 @@ export function InfrastructureCollectorSetupResult({
         note="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다."
       />
     </div>
-    <div className="flex justify-end border-t border-border px-6 py-4"><Button onClick={onDone}>{connectView('infrastructure')}</Button></div>
+    <div className="flex justify-end border-t border-border px-6 py-4"><Button onClick={onDone}>{doneLabel ?? connectView('infrastructure')}</Button></div>
     </>
   );
 }

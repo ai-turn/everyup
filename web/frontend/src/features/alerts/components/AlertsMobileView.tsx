@@ -154,9 +154,9 @@ type PanelProps = AlertsMobileViewProps & { view: ListView };
 
 function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRetry, view, togglingIds, testingIds, testResults, onAddChannel, onEditChannel, onDeleteChannel, onToggleChannel, onTestChannel }: PanelProps) {
   const testButton = (channel: NotificationChannel, className?: string) => (
-    <Button variant="secondary" size="sm" onClick={() => onTestChannel(channel.id)} disabled={!channel.isEnabled || testingIds.has(channel.id)} className={className}>
+    <Button variant="secondary" size="sm" onClick={() => onTestChannel(channel.id)} aria-disabled={!channel.isEnabled || undefined} title={channel.isEnabled ? undefined : '채널을 켜야 테스트할 수 있습니다'} loading={testingIds.has(channel.id)} className={className}>
       <Send />
-      {testingIds.has(channel.id) ? '전송 중' : '테스트'}
+      테스트
     </Button>
   );
   const editDelete = (channel: NotificationChannel) => <>

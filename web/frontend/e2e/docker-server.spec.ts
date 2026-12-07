@@ -61,7 +61,7 @@ test.describe('docker server', () => {
   test('the header carries the Docker Collector actions', async ({ page }) => {
     await page.goto('./servers/agent_demo_01');
     await page.getByRole('button', { name: '더보기' }).click();
-    await expect(page.getByRole('menuitem', { name: 'API Key' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'API Key 보기' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Docker Collector 비활성화' })).toBeVisible();
   });
 

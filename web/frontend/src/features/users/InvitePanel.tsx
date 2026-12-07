@@ -81,7 +81,7 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
         </div>
       ) : (
         <form id={formId} onSubmit={(event) => void submit(event)} noValidate>
-          <fieldset disabled={saving} className="space-y-heading">
+          <fieldset className="space-y-heading">
             {errors.form && <p role="alert" className="type-body text-crit-text">{errors.form}</p>}
             <Field label="이름" htmlFor={`${formId}-name`}>
               {/* 패널은 비모달이라 열릴 때 첫 컨트롤로 포커스가 온다(FormSidePanel). */}

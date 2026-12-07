@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, EmptyState, FOLD_ABOVE, LoadErrorBanner, PageHeader, ResourceTable, SearchInput, SegmentedControl, Select, type ResourceColumn } from '../../components/common';
+import { Button, EmptyState, ExpandToggle, FOLD_ABOVE, LoadErrorBanner, PageHeader, ResourceTable, SearchInput, SegmentedControl, Select, type ResourceColumn } from '../../components/common';
 import { Tooltip } from '../../components/common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
@@ -11,7 +11,7 @@ import { formatDateTime, formatFullDateTime } from '../../utils/incidentFormat';
 import {
   AUDIT_KIND_LABEL, AUDIT_PERIODS, auditActor, auditFieldLabel, describeAudit, formatAuditValue, hasAuditDetails,
 } from '../../features/audit/auditDisplay';
-import { ChevronDown, Download, ListFilter, ScrollText } from 'lucide-react';
+import { Download, ListFilter, ScrollText } from 'lucide-react';
 
 const PAGE = 200;
 type Period = AuditQuery['period'];
@@ -163,10 +163,7 @@ export function AuditLogPage() {
     { key: 'ip', label: '출처', className: 'w-32', hideBelow: '@3xl', render: (e) => <Tooltip content={e.ip} overflow><span className="block truncate tabular-nums text-text-muted">{e.ip || '-'}</span></Tooltip> },
     {
       key: 'open', label: <span className="sr-only">펼치기</span>, className: 'w-12', align: 'right', render: (e) => hasAuditDetails(e) && (
-        <button type="button" data-row-link aria-expanded={open.has(e.id)} aria-label={open.has(e.id) ? '바뀐 항목 접기' : '바뀐 항목 보기'} onClick={() => toggle(e.id)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-faint hover:bg-surface-hover hover:text-text">
-          <ChevronDown className={`transition-transform ${open.has(e.id) ? 'rotate-180' : ''}`} />
-        </button>
+        <ExpandToggle data-row-link expanded={open.has(e.id)} label="바뀐 항목 보기" onClick={() => toggle(e.id)} className="-my-1.5" />
       ),
     },
   ];
@@ -188,7 +185,7 @@ export function AuditLogPage() {
   return (
     <div>
       <PageHeader title="감사 로그" subtitle="누가 무엇을 바꿨는지 한 줄씩 남습니다. 관리자만 볼 수 있고, 화면에서 지울 수 없습니다.">
-        <Button variant="secondary" onClick={() => void exportCsv()} disabled={exporting || !page || page.total === 0}><Download />CSV 내보내기</Button>
+        <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} disabled={!page || page.total === 0}><Download />CSV 내보내기</Button>
       </PageHeader>
       <div className="page-stack">
         {/* 휴대폰에서는 검색과 `필터` 버튼 한 줄이고, 누가·종류·기간은 버튼 아래로 접힌다. 다 펼쳐 두면 첫 화면의 60%가 필터였다.
