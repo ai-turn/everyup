@@ -48,14 +48,18 @@ export function scheduleLabel(window: Pick<MaintenanceInput, 'repeat' | 'startsA
 export function stateLine(window: Pick<MaintenanceWindow, 'state' | 'occurrence'>, now = Date.now()): string {
   const o = window.occurrence;
   if (!o) return '';
-  if (window.state === 'active') return `진행 중, ${formatClock(o.startsAt)}부터 (남은 시간 ${spanLabel(Date.parse(o.endsAt) - now)})`;
+  if (window.state === 'active') {
+    // 1분이 안 남았을 때 `남은 시간 0분`은 이미 끝난 것으로 읽혔다.
+    const left = Date.parse(o.endsAt) - now;
+    return `진행 중, ${formatClock(o.startsAt)}부터 (${left < 60_000 ? '곧 끝남' : `남은 시간 ${spanLabel(left)}`})`;
+  }
   if (window.state === 'upcoming') return `다음 ${monthDay(new Date(o.startsAt))} ${formatClock(o.startsAt)}`;
   return `${monthDay(new Date(o.endsAt))} 끝남`;
 }
 
 /** 목록의 대상 칸: 이름들(서버는 `(서버)`를 붙인다)과 둘째 줄의 모니터 수. */
 export function targetLines(window: Pick<MaintenanceWindow, 'targets' | 'monitorCount'>): [string, string] {
-  if (window.targets.length === 0) return ['대상 없음', '대상이 모두 삭제되었습니다'];
+  if (window.targets.length === 0) return ['삭제된 대상', '대상을 다시 선택하거나 점검을 삭제하세요'];
   const names = window.targets.map((target) => target.kind === 'server' ? `${target.name} (서버)` : target.name).join(', ');
   const onlyServers = window.targets.every((target) => target.kind === 'server');
   return [names, `${onlyServers ? '서버의 ' : ''}모니터 ${window.monitorCount}개`];
@@ -68,18 +72,23 @@ export function durationHelp(draft: Pick<MaintenanceInput, 'repeat' | 'startsAt'
     const ms = Date.parse(draft.endsAt) - Date.parse(draft.startsAt);
     return ms > 0 ? `${draft.timezone}, ${spanLabel(ms)}` : draft.timezone;
   }
-  const [sh, sm] = (draft.startTime ?? '').split(':').map(Number);
-  const [eh, em] = (draft.endTime ?? '').split(':').map(Number);
+  // 한쪽이 비면 `''.split(':')`의 undefined가 NaN 검사를 지나 `NaN일`이 보였다.
+  if (!draft.startTime || !draft.endTime) return draft.timezone;
+  const [sh, sm] = draft.startTime.split(':').map(Number);
+  const [eh, em] = draft.endTime.split(':').map(Number);
   if ([sh, sm, eh, em].some(Number.isNaN)) return draft.timezone;
   let minutes = eh * 60 + em - (sh * 60 + sm);
-  if (minutes <= 0) minutes += 24 * 60;
+  // 시작과 종료가 같으면 저장할 수 없다(검증 오류). 그 전에 `1일`이라고 알리지 않는다.
+  if (minutes === 0) return draft.timezone;
+  if (minutes < 0) minutes += 24 * 60;
   const parts = [`${draft.timezone}, ${spanLabel(minutes * 60_000)}`];
   // 다음 시각은 브라우저 시간대일 때만 센다(다른 시간대의 달력 계산은 서버가 한다).
   if (draft.timezone === browserTimezone() && draft.weekdays.length > 0) {
     for (let offset = 0; offset <= 7; offset++) {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, sh, sm);
       if (draft.weekdays.includes(day.getDay()) && day.getTime() + minutes * 60_000 > now.getTime()) {
-        parts.push(`다음 점검 ${monthDay(day)} ${formatClock(day)}`);
+        // 날짜와 시각 사이는 줄바꿈 없는 공백이다(320px에서 `12월 9일 / 03:00`으로 갈렸다).
+        parts.push(`다음 점검 ${monthDay(day)}\u00a0${formatClock(day)}`);
         break;
       }
     }

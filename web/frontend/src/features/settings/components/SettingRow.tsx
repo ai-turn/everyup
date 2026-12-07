@@ -1,3 +1,10 @@
+import { useId } from 'react';
+import { Skeleton } from '../../../components/skeleton/SkeletonBase';
+
+/**
+ * 설정 한 줄. 줄이 라벨과 설명을 이름·설명으로 갖는 묶음이라, 안의 조작(세그먼트)에 다시 이름을 주지 않는다.
+ * 포커스 모드 낭독기도 `수집 주기, EveryUp을 다시 시작하면 적용됩니다`를 함께 듣는다.
+ */
 export function SettingRow({
   label,
   description,
@@ -7,16 +14,26 @@ export function SettingRow({
   description?: string;
   children: React.ReactNode;
 }) {
+  const id = useId();
   return (
-    <div className="flex flex-col gap-label py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-group">
+    <div role="group" aria-labelledby={`${id}-label`} aria-describedby={description ? `${id}-description` : undefined}
+      className="flex flex-col gap-label py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-group">
       <div className="min-w-0 flex-1">
-        <p className="type-label text-text">{label}</p>
+        <p id={`${id}-label`} className="type-label text-text">{label}</p>
         {/* 라벨 → 설명 4px, 모바일에서 설명 → 조작 8px(DESIGN.md §6 폼 리듬) */}
-        {description && <p data-gap="intra" className="mt-intra type-body text-text-muted">{description}</p>}
+        {description && <p id={`${id}-description`} data-gap="intra" className="mt-intra type-body text-text-muted">{description}</p>}
       </div>
-      <div className="max-w-full shrink-0 self-start sm:self-center">{children}</div>
+      {/* flex: 토글이 줄 상자 기준선에 앉아 세그먼트보다 3.5px 떠 있었다. */}
+      <div className="flex max-w-full shrink-0 self-start sm:self-center">{children}</div>
     </div>
   );
+}
+
+/** 값을 불러오는 동안 조작이 놓일 자리. 다 불러와도 줄 높이가 같아 아래 섹션이 밀리지 않는다. */
+export function ControlSkeleton({ kind = 'segments' }: { kind?: 'segments' | 'toggle' }) {
+  return kind === 'toggle'
+    ? <Skeleton className="h-5 w-9 rounded-full" />
+    : <Skeleton className="h-11 w-56 rounded-lg sm:h-10" />;
 }
 
 /** 서버 값을 받지 못한 섹션. 기본값으로 조작부를 그리면 그 값이 저장돼 실제 설정을 덮어쓰므로 조작부 대신 이 줄을 둔다. */

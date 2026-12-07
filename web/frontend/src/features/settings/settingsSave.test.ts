@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppSettings } from '../../services/api';
-import { planSettingSave, readSetting } from './settingsSave';
+import { planSettingSave, readSetting, settingValueLabel, shortensRetention } from './settingsSave';
 
 const loaded: AppSettings = {
   alerts: { consecutiveFailures: 5, ackNotify: false },
@@ -28,5 +28,23 @@ describe('planSettingSave', () => {
     expect(next).toEqual({ ...loaded, retention: { ...loaded.retention, metrics: '90d' } });
     expect(readSetting(next, 'logs')).toBe('30d');
     expect(loaded.retention.metrics).toBe('30d');
+  });
+});
+
+describe('shortensRetention', () => {
+  it('asks only when a retention period gets shorter', () => {
+    expect(shortensRetention('metrics', '1y', '90d')).toBe(true);
+    expect(shortensRetention('metrics', '30d', '1y')).toBe(false);
+    expect(shortensRetention('logs', '7d', '1d')).toBe(true);
+    expect(shortensRetention('auditDays', 365, 180)).toBe(true);
+    expect(shortensRetention('auditDays', 90, 90)).toBe(false);
+    expect(shortensRetention('collectInterval', 60, 15)).toBe(false);
+  });
+
+  it('labels values the way the controls do', () => {
+    expect(settingValueLabel('metrics', '1y')).toBe('1년');
+    expect(settingValueLabel('auditDays', 365)).toBe('1년');
+    expect(settingValueLabel('collectInterval', 300)).toBe('5분');
+    expect(settingValueLabel('ackNotify', false)).toBe('꺼짐');
   });
 });

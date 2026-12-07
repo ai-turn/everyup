@@ -71,3 +71,38 @@ test('settings that failed to load cannot be changed, and a change sends only th
   await metrics.getByRole('button', { name: '90일' }).click();
   await expect.poll(() => puts).toEqual([{ retention: { metrics: '90d' } }]);
 });
+
+// 보존 기간을 줄이면 그보다 오래된 데이터가 그날 자정에 지워진다. 줄일 때만 저장 전에 묻고, 늘리면 바로 저장한다(DESIGN.md §6).
+test('shortening a retention period asks first; lengthening saves right away', async ({ page }) => {
+  const puts: unknown[] = [];
+  await page.addInitScript(() => localStorage.setItem('everyup_user', JSON.stringify({ user_id: 1, username: 'admin', role: 'admin' })));
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+    if (path === '/settings' && route.request().method() === 'PUT') puts.push(route.request().postDataJSON());
+    const data = path === '/settings'
+      ? { alerts: { consecutiveFailures: 3, ackNotify: true }, retention: { metrics: '30d', logs: '7d', auditDays: 365 }, system: { collectInterval: 15 } }
+      : path === '/audit' ? { events: [], total: 0, actors: [] } : [];
+    await route.fulfill({ json: { success: true, data } });
+  });
+  await page.goto('./settings');
+
+  const audit = page.getByRole('group', { name: '감사 로그 보존 기간' });
+  // 이웃한 메트릭 줄과 같은 표기다(365일이 아니라 1년).
+  await expect(audit.getByRole('button', { name: '1년' })).toHaveAttribute('aria-pressed', 'true');
+  await audit.getByRole('button', { name: '90일' }).click();
+  const confirm = page.getByRole('dialog', { name: '감사 로그 보존 기간을 90일로 줄일까요?' });
+  await expect(confirm).toContainText('90일보다 오래된 데이터는 오늘 자정에 삭제되고 되돌릴 수 없습니다.');
+  await confirm.getByRole('button', { name: '취소' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(audit.getByRole('button', { name: '1년' })).toHaveAttribute('aria-pressed', 'true');
+  expect(puts).toEqual([]);
+
+  await audit.getByRole('button', { name: '90일' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '90일로 줄이기' }).click();
+  await expect.poll(() => puts).toEqual([{ retention: { auditDays: 90 } }]);
+  await expect(audit.getByRole('button', { name: '90일' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('group', { name: '로그 보존 기간', exact: true }).getByRole('button', { name: '30일' }).click();
+  await expect.poll(() => puts).toEqual([{ retention: { auditDays: 90 } }, { retention: { logs: '30d' } }]);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

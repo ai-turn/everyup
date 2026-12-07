@@ -1,4 +1,5 @@
 import type { AppSettings, SettingsPatch } from '../../services/api';
+import { intervalLabel, retentionDays, retentionLabel } from './retentionLabel';
 
 /** 환경 설정 홈에서 바로 저장하는 값 하나하나와 그 값이 든 묶음. */
 const GROUP = {
@@ -35,4 +36,30 @@ export function planSettingSave<K extends SettingKey>(base: AppSettings | null, 
   const patch = { [group]: { [key]: value } } as SettingsPatch;
   const next = { ...base, [group]: { ...base[group], [key]: value } } as AppSettings;
   return { patch, next };
+}
+
+/** 화면의 라벨과 그 뒤에 붙는 목적격 조사. 저장 토스트·확인 창이 이 이름으로 무엇을 바꿨는지 말한다. */
+export const SETTING_LABEL: Record<SettingKey, [label: string, object: string]> = {
+  collectInterval: ['수집 주기', '를'],
+  metrics: ['메트릭 보존 기간', '을'],
+  logs: ['로그 보존 기간', '을'],
+  auditDays: ['감사 로그 보존 기간', '을'],
+  consecutiveFailures: ['연속 실패 횟수', '를'],
+  ackNotify: ['확인 알림', '을'],
+};
+
+/** 값의 화면 표기(`90일`, `1년`, `30초`, `3회`, `켜짐`). */
+export function settingValueLabel<K extends SettingKey>(key: K, value: SettingValues[K]): string {
+  switch (key) {
+    case 'metrics': case 'logs': case 'auditDays': return retentionLabel(value as string | number);
+    case 'collectInterval': return intervalLabel(value as number);
+    case 'consecutiveFailures': return `${value as number}회`;
+    default: return value ? '켜짐' : '꺼짐';
+  }
+}
+
+/** 보존 기간을 줄이는가. 줄이면 그보다 오래된 데이터가 자정 정리에서 지워져 되돌릴 수 없으므로 저장 전에 묻는다(DESIGN.md §6). */
+export function shortensRetention<K extends SettingKey>(key: K, from: SettingValues[K], to: SettingValues[K]): boolean {
+  if (key !== 'metrics' && key !== 'logs' && key !== 'auditDays') return false;
+  return retentionDays(to as string | number) < retentionDays(from as string | number);
 }

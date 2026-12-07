@@ -36,6 +36,7 @@ describe('maintenance text', () => {
     const now = Date.parse(local(2026, 12, 2, 2, 48));
     const occurrence = { startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4) };
     expect(stateLine({ state: 'active', occurrence }, now)).toBe('진행 중, 02:00부터 (남은 시간 1시간 12분)');
+    expect(stateLine({ state: 'active', occurrence }, Date.parse(occurrence.endsAt) - 30_000)).toBe('진행 중, 02:00부터 (곧 끝남)');
     expect(stateLine({ state: 'upcoming', occurrence: { startsAt: local(2026, 12, 7, 3), endsAt: local(2026, 12, 7, 3, 30) } }, now)).toBe('다음 12월 7일 03:00');
   });
 
@@ -49,7 +50,10 @@ describe('maintenance text', () => {
     const tz = browserTimezone();
     // 2026-12-01 is a Tuesday; the next Sunday is 12-06.
     const help = durationHelp({ repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '03:30', timezone: tz }, new Date(2026, 11, 1, 12));
-    expect(help).toBe(`${tz}, 30분. 다음 점검 12월 6일 03:00`);
+    expect(help).toBe(`${tz}, 30분. 다음 점검 12월 6일\u00a003:00`);
+    // 시작=종료는 저장할 수 없으니 `1일`이라 하지 않고, 빈 시각은 `NaN`을 만들지 않는다.
+    expect(durationHelp({ repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '03:00', timezone: tz })).toBe(tz);
+    expect(durationHelp({ repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '', timezone: tz })).toBe(tz);
     expect(durationHelp({ repeat: 'once', startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4), weekdays: [], timezone: tz })).toBe(`${tz}, 2시간`);
   });
 
@@ -81,6 +85,18 @@ describe('maintenance draft', () => {
     expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4) }, now).time).toMatch(/이미 끝난/);
     expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [], startTime: '03:00', endTime: '03:00' }, now)).toEqual({ weekdays: expect.any(String), time: expect.any(String) });
     expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '23:00', endTime: '01:00' }, now)).toEqual({});
+    // 빈 칸만 짚고, 마침표 없이 할 일을 말한다.
+    expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '' }, now).time).toBe('종료를 입력하세요');
+    expect(validateDraft({ ...base, startsAt: undefined }, now).time).toBe('시작을 입력하세요');
+  });
+
+  it('drops targets deleted since the window was saved', () => {
+    const saved = { ...base, id: 'w', createdAt: '', updatedAt: '', state: 'upcoming', targets: [], monitorCount: 0,
+      serverIds: ['gone-s', 's'], monitorIds: ['gone-m'] } as MaintenanceWindow;
+    const draft = draftOf(saved, false, { serverIds: new Set(['s']), monitorIds: new Set() });
+    expect([draft.serverIds, draft.monitorIds]).toEqual([['s'], []]);
+    // 목록을 받지 못했으면 거르지 않는다(지우면 저장할 때 대상이 빠진다).
+    expect(draftOf(saved).serverIds).toEqual(['gone-s', 's']);
   });
 
   it('re-creates a past window with the same length from the next hour', () => {
