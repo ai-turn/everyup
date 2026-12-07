@@ -68,7 +68,7 @@ function AwaitingData({ noun, arrival, onRotateKey }: { noun: string; arrival: s
   return (
     <EmptyState icon={Clock} title={`${noun} 수신 대기`}
       description={`${arrival} 연결 설정이 없다면 API Key를 재발급해 새 설정을 받으세요.`}
-      action={admin ? { label: 'API Key 재발급', onClick: onRotateKey } : undefined} />
+      action={admin ? { label: '설정 다시 받기', onClick: onRotateKey } : undefined} />
   );
 }
 

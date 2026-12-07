@@ -273,8 +273,8 @@ test('the server list shows when its data was last refreshed', async ({ page }) 
   await page.goto('./servers');
   await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   await expect(stamp(page)).toContainText(/\d{2}:\d{2}:\d{2}.* 갱신$/);
-  // 목록에는 자동 갱신 스위치를 두지 않는다(지시서 D는 서버 상세의 머리말이다).
-  await expect(page.getByRole('switch', { name: '자동 갱신(30초마다)' })).toHaveCount(0);
+  // 목록도 30초 자동 갱신을 멈출 수 있다(WCAG 2.2.2, DESIGN §4.5).
+  await expect(page.getByRole('switch', { name: '자동 갱신(30초마다)' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('the delete dialog says the counts come from previously loaded targets', async ({ page }) => {
@@ -356,7 +356,7 @@ test('a server whose only monitors could not be refreshed says uptime is unverif
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   // 이전 목록의 수치를 지금의 값처럼 보이지 않는다.
-  await expect(row.getByText('불러오지 못함', { exact: true })).toHaveCount(1);
+  await expect(row.getByText('확인 불가', { exact: true })).toHaveCount(1);
   await expect(row).toContainText('대기');
   await expect(row).toContainText('업타임 확인 불가');
   await row.getByRole('link', { name: 'web-01' }).click();

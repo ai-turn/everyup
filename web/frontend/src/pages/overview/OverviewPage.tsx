@@ -357,8 +357,8 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
         value={statusUnknown ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}<span className="type-stat text-text-faint">건</span></span>}
         foot={outageFoot(statusUnknown, outageCount, longest, timelineFailed)}
       />
-      {/* 링크의 누르는 자리는 위아래로 넓히되(44px) 칸의 줄 간격은 바꾸지 않는다(Toggle과 같은 ::before). */}
-      <Tile label={<Link to={ALL_LOGS_PATH} className="relative link-underline before:absolute before:-inset-x-1 before:-inset-y-3 before:content-['']">오류 로그</Link>}
+      {/* 링크의 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(서버 머리말의 원인 링크와 같은 ::before). */}
+      <Tile label={<Link to={ALL_LOGS_PATH} className="relative inline-block link-underline before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그</Link>}
         value={errorTotal === undefined ? '-' : <>{errorTotal}<span className="type-stat text-text-faint">건</span></>}
         chart={hourly.some((n) => n > 0) && <Bars values={hourly} lastHour={lastHour} />}
         foot={errorTotal === undefined ? '확인 불가' : `24시간 · 최근 1시간 ${hourly[hourly.length - 1] ?? 0}건`}

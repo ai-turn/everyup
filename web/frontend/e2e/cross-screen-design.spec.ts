@@ -200,9 +200,13 @@ test.describe('demo', () => {
 
     test('the overview links and the palette results are tall enough to tap', async ({ page }) => {
       await page.goto('./');
-      const links = page.locator('main').getByRole('link', { name: /^(서버 전체 보기|오류 로그)$/ });
-      await expect(links).toHaveCount(2);
-      for (const box of await links.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
+      const all = page.locator('main').getByRole('link', { name: '서버 전체 보기', exact: true });
+      expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // 요약 띠의 `오류 로그`는 줄 상자가 글자 높이 그대로이고(칸의 줄 간격이 고르다), 누르는 자리는 의사 요소가 위아래 44px까지 넓힌다.
+      const logs = page.locator('main').getByRole('link', { name: '오류 로그', exact: true });
+      const box = (await logs.boundingBox())!;
+      const hits = await logs.evaluate((link, { x, y }) => [-21, 21].map((dy) => document.elementFromPoint(x, y + dy)?.closest('a') === link), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      expect(hits).toEqual([true, true]);
       // 모바일의 새로고침은 테두리 버튼이다(검은 채움이 아니다).
       await expect(page.getByRole('button', { name: '새로고침' })).not.toHaveClass(/bg-accent\b/);
 
