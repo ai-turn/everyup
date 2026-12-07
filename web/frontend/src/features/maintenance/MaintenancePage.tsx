@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, SegmentedControl, Tooltip, type ResourceColumn } from '../../components/common';
+import {
+  Button, CELL_SECONDARY, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton,
+  SegmentedControl, Truncate, type ResourceColumn,
+} from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type MaintenanceInput, type MaintenanceWindow, type Server, type UptimeMonitor } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
-import { MaintenanceDialog } from './MaintenanceDialog';
-import { draftOf, maintenanceTabs, PAST_DAYS, type MaintenanceTab as Tab } from './maintenanceDraft';
+import { MaintenanceDialog, type DialogMode } from './MaintenanceDialog';
+import { draftOf, maintenanceTabs, PAST_DAYS, type KnownTargets, type MaintenanceTab as Tab } from './maintenanceDraft';
 import { scheduleLabel, stateLine, targetLines } from './maintenanceText';
 import { CalendarClock, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
-import { AdminOnly } from '../../contexts/AuthContext';
+import { AdminOnly, useAuth } from '../../contexts/AuthContext';
 
 const EMPTY: Record<Tab, string> = {
   upcoming: '예정된 점검이 없습니다',
@@ -18,15 +21,24 @@ const EMPTY: Record<Tab, string> = {
   past: `지난 ${PAST_DAYS}일 동안 끝난 점검이 없습니다`,
 };
 
-type DialogState = { initial: MaintenanceInput; editing?: MaintenanceWindow } | null;
+/** 삭제 확인 본문의 첫 문장: 무엇이 지금 없어지는가. */
+const DELETE_LEAD: Record<MaintenanceWindow['state'], string> = {
+  active: '진행 중인 점검이 지금 끝납니다. ',
+  upcoming: '앞으로 예정된 점검이 모두 없어집니다. ',
+  past: '',
+};
+
+type DialogState = { initial: MaintenanceInput; mode: DialogMode; editing?: MaintenanceWindow } | null;
+/** 추가 창의 대상 목록. undefined = 불러오는 중, null = 실패. 점검 목록과 따로 받는다: 대상 목록이 실패해도 점검 목록은 보인다. */
+type Targets = { servers: Server[]; monitors: UptimeMonitor[] } | null | undefined;
 
 /** 환경 설정 › 점검 시간(목업 §2.1). 예정·진행 중·지난 30일 탭과 표, 추가·수정 창. 지난 점검은 수정 대신 `다시 만들기`다. */
 export function MaintenancePage() {
   useBreadcrumb([{ label: '점검 시간' }]);
+  const { isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const [windows, setWindows] = useState<MaintenanceWindow[] | null>(null);
-  const [servers, setServers] = useState<Server[]>([]);
-  const [monitors, setMonitors] = useState<UptimeMonitor[]>([]);
+  const [targets, setTargets] = useState<Targets>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -37,10 +49,7 @@ export function MaintenancePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, serverList, monitorList] = await Promise.all([api.getMaintenanceWindows(), api.getServers({ includeDocker: true }), api.getUptimeMonitors()]);
-      setWindows(list ?? []);
-      setServers(serverList ?? []);
-      setMonitors(monitorList ?? []);
+      setWindows((await api.getMaintenanceWindows()) ?? []);
       setError(null);
     } catch (cause) {
       setError(getErrorMessage(cause));
@@ -48,20 +57,37 @@ export function MaintenancePage() {
       setLoading(false);
     }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  const loadTargets = useCallback(async () => {
+    setTargets(undefined);
+    try {
+      const [servers, monitors] = await Promise.all([api.getServers({ includeDocker: true }), api.getUptimeMonitors()]);
+      setTargets({ servers: servers ?? [], monitors: monitors ?? [] });
+    } catch {
+      setTargets(null);
+    }
+  }, []);
+  useEffect(() => { void load(); void loadTargets(); }, [load, loadTargets]);
 
   const tabs = useMemo(() => maintenanceTabs(windows ?? []), [windows]);
   // 처음에는 진행 중인 점검이 있으면 그 탭, 없으면 예정이다.
   const current: Tab = tab ?? (tabs.active.length > 0 ? 'active' : 'upcoming');
+  // 저장한 점검에 남은 삭제된 대상은 창을 열 때 뺀다(maintenanceDraft.draftOf).
+  const known: KnownTargets = useMemo(() => targets ? {
+    serverIds: new Set(targets.servers.map((server) => server.id)),
+    monitorIds: new Set(targets.monitors.map((monitor) => monitor.id)),
+  } : null, [targets]);
+  const openEdit = useCallback((w: MaintenanceWindow) => setDialog({ initial: draftOf(w, false, known), mode: 'edit', editing: w }), [known]);
 
-  // 모니터 상세의 `수정`이 `?edit=<id>`로 연다. 지난 점검이면 수정할 수 없어 목록만 보인다.
+  // 모니터 상세의 `수정`이 `?edit=<id>`로 연다. 열 수 없으면 까닭을 알린다(말없이 목록만 보이면 링크가 고장 난 것으로 읽혔다).
   const editId = params.get('edit');
   useEffect(() => {
-    if (!editId || !windows) return;
+    if (!editId || !windows || targets === undefined) return;
     const target = windows.find((w) => w.id === editId);
-    if (target && target.state !== 'past') setDialog({ initial: draftOf(target), editing: target });
+    if (!target) toast.error('점검을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
+    else if (target.state === 'past') toast.error('이미 끝난 점검이라 수정할 수 없습니다. 지난 탭의 더보기에서 다시 만드세요.');
+    else openEdit(target);
     setParams((next) => { next.delete('edit'); return next; }, { replace: true });
-  }, [editId, windows, setParams]);
+  }, [editId, windows, targets, openEdit, setParams]);
 
   const save = async (input: MaintenanceInput) => {
     if (dialog?.editing) await api.updateMaintenanceWindow(dialog.editing.id, input);
@@ -85,18 +111,24 @@ export function MaintenancePage() {
     }
   };
 
+  const openAdd = () => setDialog({ initial: draftOf(), mode: 'add' });
+
   const columns: ResourceColumn<MaintenanceWindow>[] = [
     {
       key: 'name', label: '점검', render: (w) => (
-        <div className="flex min-w-0 items-start gap-2">
-          <span className="mt-1 inline-flex shrink-0">
+        <div className="flex min-w-0 items-start gap-3">
+          {/* 상태 모양은 첫 줄(20px)의 가운데에 선다(DESIGN.md §3.7). */}
+          <span className="flex h-5 shrink-0 items-center">
             <StatusShape tone="idle" label={w.state === 'active' ? '점검 중' : w.state === 'upcoming' ? '예정' : '지남'} />
           </span>
           <div className="min-w-0">
-            <Tooltip content={w.name}><p className="truncate type-label text-text">{w.name}</p></Tooltip>
-            <p className="truncate type-caption tabular-nums text-text-muted">{stateLine(w)}</p>
-            {/* 좁으면 대상 열이 숨으므로 이름 아래로 접는다(DESIGN.md §4.5). */}
-            <p className={`${FOLD_ABOVE['@2xl']} truncate type-caption text-text-faint`}>{targetLines(w)[0]}</p>
+            {/* 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다. */}
+            <p className="wrap-anywhere type-label text-text">{w.name}</p>
+            <p className={`${CELL_SECONDARY} tabular-nums text-text-muted`}>{stateLine(w)}</p>
+            {/* 좁으면 숨는 열의 값은 이름 아래로 접는다(DESIGN.md §4.5). */}
+            <Truncate as="p" text={targetLines(w)[0]} className={`${FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} text-text-muted`} />
+            <p className={`${FOLD_ABOVE['@lg']} ${CELL_SECONDARY} tabular-nums text-text-muted`}>{scheduleLabel(w)}</p>
+            {w.suppressAlerts && <p className={`${FOLD_ABOVE['@3xl']} ${CELL_SECONDARY} text-text-muted`}>알림 끔</p>}
           </div>
         </div>
       ),
@@ -104,57 +136,59 @@ export function MaintenancePage() {
     {
       key: 'targets', label: '대상', hideBelow: '@2xl', render: (w) => {
         const [names, count] = targetLines(w);
-        return <div className="min-w-0"><Tooltip content={names}><p className="truncate text-text">{names}</p></Tooltip><p className="truncate type-caption text-text-muted">{count}</p></div>;
+        return <div className="min-w-0"><Truncate as="p" text={names} className="text-text" /><p className={`${CELL_SECONDARY} text-text-muted`}>{count}</p></div>;
       },
     },
     {
       key: 'schedule', label: '일정', hideBelow: '@lg', render: (w) => (
-        <div className="min-w-0"><p className="truncate tabular-nums text-text">{scheduleLabel(w)}</p><p className="type-caption text-text-muted">{w.repeat === 'once' ? '한 번' : '반복'}</p></div>
+        <div className="min-w-0"><p className="tabular-nums text-text">{scheduleLabel(w)}</p><p className={`${CELL_SECONDARY} text-text-muted`}>{w.repeat === 'once' ? '한 번' : '반복'}</p></div>
       ),
     },
     { key: 'alerts', label: '알림', className: 'w-16', hideBelow: '@3xl', render: (w) => <span className="text-text-muted">{w.suppressAlerts ? '끔' : '보냄'}</span> },
-    {
-      key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-20', align: 'right', render: (w) => (
+    // 읽기 전용 계정에게는 더보기가 없으므로 열도 두지 않는다(빈 열과 `작업` 머리글만 남았다).
+    ...(isAdmin ? [{
+      key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16', align: 'right' as const, render: (w: MaintenanceWindow) => (
         <OverflowMenu label={`${w.name} 더보기`} items={[
           w.state === 'past'
-            ? { label: '다시 만들기', icon: Copy, onSelect: () => setDialog({ initial: draftOf(w, true) }) }
-            : { label: '수정', icon: Pencil, onSelect: () => setDialog({ initial: draftOf(w), editing: w }) },
+            ? { label: '다시 만들기', icon: Copy, onSelect: () => setDialog({ initial: draftOf(w, true, known), mode: 'recreate' }) }
+            : { label: '수정', icon: Pencil, onSelect: () => openEdit(w) },
           { label: '삭제', icon: Trash2, danger: true, onSelect: () => setDeleting(w) },
         ]} />
       ),
-    },
+    }] : []),
   ];
 
   const rows = tabs[current];
   return (
-    <div>
-      <PageHeader title="점검 시간" subtitle="점검 중에는 알림을 보내지 않고, 업타임 띠에 점검으로 표시합니다.">
-        <AdminOnly><Button onClick={() => setDialog({ initial: draftOf() })} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
+    <div className="page-stack">
+      <PageHeader title="점검 시간" subtitle="점검 중 실패는 업타임에 세지 않습니다. 알림은 점검마다 끌 수 있습니다.">
+        <AdminOnly><Button onClick={openAdd} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
-      <div className="space-y-heading">
-        {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
-        {windows && <>
+      {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
+      {windows && (
+        <div className="space-y-heading">
           <SegmentedControl ariaLabel="점검 구분" value={current} onChange={setTab} options={[
             { value: 'upcoming', label: `예정 ${tabs.upcoming.length}` },
             { value: 'active', label: `진행 중 ${tabs.active.length}` },
             { value: 'past', label: `지난 ${PAST_DAYS}일 ${tabs.past.length}` },
           ]} />
           {rows.length === 0
-            ? <EmptyState icon={CalendarClock} title={EMPTY[current]} description={current === 'past' ? undefined : '점검을 추가하면 그 시간에는 알림을 보내지 않고 업타임에 장애로 세지 않습니다.'} />
+            ? <EmptyState icon={CalendarClock} title={EMPTY[current]} headingLevel="h2"
+                action={isAdmin && current !== 'past' ? { label: '점검 추가', icon: Plus, onClick: openAdd } : undefined} />
             : <ResourceTable ariaLabel="점검 시간" rows={rows} rowKey={(w) => w.id} columns={columns} />}
-        </>}
-        {!windows && !error && <ResourceTableSkeleton label="점검 시간" />}
-      </div>
+        </div>
+      )}
+      {!windows && !error && <ResourceTableSkeleton label="점검 시간" />}
 
-      {dialog && <MaintenanceDialog initial={dialog.initial} editing={Boolean(dialog.editing)} servers={servers} monitors={monitors}
+      {dialog && <MaintenanceDialog initial={dialog.initial} mode={dialog.mode} targets={targets} onRetryTargets={() => void loadTargets()}
         onClose={() => setDialog(null)} onSave={save} />}
       <ConfirmDialog
         isOpen={deleting !== null}
         onClose={() => setDeleting(null)}
         onConfirm={() => void remove()}
-        title="점검을 삭제할까요?"
-        message={<><strong className="break-all font-medium text-text">{deleting?.name}</strong>을 삭제합니다. 이미 지난 점검 시간의 체크는 계속 업타임에 세지 않습니다.</>}
-        confirmLabel="삭제"
+        title={`${deleting?.name ?? ''} 점검을 삭제할까요?`}
+        message={`${deleting ? DELETE_LEAD[deleting.state] : ''}되돌릴 수 없습니다. 지난 점검 시간의 체크는 계속 업타임에 세지 않습니다.`}
+        confirmLabel="점검 삭제"
         isProcessing={processing}
       />
     </div>

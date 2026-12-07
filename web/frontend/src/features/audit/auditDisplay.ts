@@ -52,7 +52,7 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'auth.password.change': ['', '비밀번호 변경'],
   'auth.invite.accept': ['', '초대 수락'],
   'auth.reset.accept': ['', '재설정 링크로 비밀번호 설정'],
-  'auth.setup': ['', '최초 설정 (관리자 계정 만듦)'],
+  'auth.setup': ['', '초기 설정 (관리자 계정 만듦)'],
   'auth.reset': ['', '계정 초기화'],
   'user.invite': ['사용자', '초대'],
   'user.invite.cancel': ['사용자', '초대 취소'],
@@ -221,8 +221,8 @@ export function formatAuditValue(field: string, value: unknown): string {
 /** 펼침이 있는 행: 바뀐 칸이 있을 때만. */
 export const hasAuditDetails = (e: AuditEvent): e is AuditEvent & { changes: AuditChange[] } => (e.changes?.length ?? 0) > 0;
 
-/** 환경 설정 홈의 요약 줄: `지난 24시간 17건, 로그인 실패 2건`. */
+/** 환경 설정 홈의 요약 줄: `지난 24시간 17건, 로그인 실패 2건`. 받은 건이 전체보다 적으면 센 실패 수는 최소값이라 `이상`을 붙인다. */
 export function auditSummary(events: AuditEvent[], total: number): string {
   const failed = events.filter((e) => e.action === 'auth.login.failed').length;
-  return [`지난 24시간 ${total}건`, failed > 0 && `로그인 실패 ${failed}건`].filter(Boolean).join(', ');
+  return [`지난 24시간 ${total}건`, failed > 0 && `로그인 실패 ${failed}건${total > events.length ? ' 이상' : ''}`].filter(Boolean).join(', ');
 }

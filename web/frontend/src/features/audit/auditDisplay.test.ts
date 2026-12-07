@@ -70,7 +70,9 @@ describe('formatAuditValue', () => {
 describe('summary and details', () => {
   it('counts failed logins', () => {
     const failed = { ...base, action: 'auth.login.failed' };
-    expect(auditSummary([base, failed, failed], 17)).toBe('지난 24시간 17건, 로그인 실패 2건');
+    expect(auditSummary([base, failed, failed], 3)).toBe('지난 24시간 3건, 로그인 실패 2건');
+    // 받은 건(3)이 전체(17)보다 적으면 센 실패 수는 최소값이다.
+    expect(auditSummary([base, failed, failed], 17)).toBe('지난 24시간 17건, 로그인 실패 2건 이상');
     expect(auditSummary([base], 1)).toBe('지난 24시간 1건');
   });
   it('expands only rows with changes', () => {

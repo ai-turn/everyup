@@ -5,7 +5,7 @@ import { ThemePicker } from './ThemePicker';
 import { Button, Input, List, LoadErrorBanner, PageHeader, SegmentedControl } from '../../../components/common';
 import { useAuth } from '../../../contexts/AuthContext';
 import { SectionCard } from './SectionCard';
-import { SettingRow, SettingsUnavailable } from './SettingRow';
+import { ControlSkeleton, SettingRow, SettingsUnavailable } from './SettingRow';
 import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogRow } from './AuditLogSection';
@@ -75,12 +75,16 @@ export function SettingsView({
     ? COLLECT_INTERVAL_OPTIONS
     : [...COLLECT_INTERVAL_OPTIONS, collectInterval].sort((a, b) => a - b);
 
+  // 처음 불러오는 동안은 줄의 라벨을 그리고 조작 자리만 비운다. 다시 시도하는 동안에는 받아 둔 값이 있으면 조작을 그대로 둔다.
+  const loadingRows = backendLoading && !settings;
+  const control = (node: React.ReactNode) => settings ? node : <ControlSkeleton />;
+
   return (
     <div className="page-stack">
       <PageHeader menu title="환경 설정" />
-      {settingsError && <LoadErrorBanner title="일부 설정을 불러오지 못했습니다" message={settingsError} onRetry={onRetryLoad} retrying={backendLoading} />}
 
       <div className="min-w-0 w-full max-w-180 section-stack">
+        {settingsError && <LoadErrorBanner title="일부 설정을 불러오지 못했습니다" message={settingsError} onRetry={onRetryLoad} retrying={backendLoading} />}
         {user && (
           <div id="sec-account" className="scroll-mt-4">
             <AccountSection />
@@ -100,71 +104,67 @@ export function SettingsView({
           </SectionCard>
         </section>
 
-        <section id="sec-ui" className="scroll-mt-4">
-          <SectionCard title="화면">
-            <ThemePicker value={theme} onChange={onThemeChange} />
-          </SectionCard>
-        </section>
-
         {/* 읽기 전용 계정은 설정을 보기만 한다(서버도 막는다). fieldset이 안의 컨트롤을 한 번에 끈다. */}
         <section id="sec-data" className="scroll-mt-4">
-          <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
-            <SectionCard title="데이터 수집 및 보존">
-              {backendLoading ? (
-                <div className="space-y-label">
-                  <div className="h-10 bg-surface-hover rounded-lg" />
-                  <div className="h-10 bg-surface-hover rounded-lg" />
-                </div>
-              ) : !settings ? (
+          <fieldset disabled={!isAdmin} aria-busy={loadingRows} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
+            <SectionCard title="수집과 보존">
+              {!settings && !loadingRows ? (
                 <SettingsUnavailable />
               ) : (
                 <>
                   <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
-                    <SegmentedControl size="md" ariaLabel="수집 주기"
+                    {control(settings && <SegmentedControl size="md"
                       options={collectOptions.map((sec) => ({ value: String(sec), label: intervalLabel(sec) }))}
-                      value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />
+                      value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />)}
                   </SettingRow>
                   <SettingRow label="메트릭 보존 기간">
-                    <SegmentedControl size="md" ariaLabel="메트릭 보존 기간"
+                    {control(settings && <SegmentedControl size="md"
                       options={METRICS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-                      value={settings.retention.metrics} onChange={onMetricsRetentionChange} />
+                      value={settings.retention.metrics} onChange={onMetricsRetentionChange} />)}
                   </SettingRow>
                   <SettingRow label="로그 보존 기간">
-                    <SegmentedControl size="md" ariaLabel="로그 보존 기간"
+                    {control(settings && <SegmentedControl size="md"
                       options={LOGS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-                      value={settings.retention.logs} onChange={onLogsRetentionChange} />
+                      value={settings.retention.logs} onChange={onLogsRetentionChange} />)}
                   </SettingRow>
                   {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
                   <SettingRow label="감사 로그 보존 기간">
-                    <SegmentedControl size="md" ariaLabel="감사 로그 보존 기간"
-                      options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: `${days}일` }))}
-                      value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />
+                    {control(settings && <SegmentedControl size="md"
+                      options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: retentionLabel(days) }))}
+                      value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />)}
                   </SettingRow>
-                  <p className="pt-3 type-body text-text-muted">
-                    보존 기간을 줄이면 기간을 초과한 기존 데이터는 다음 정리 주기에 삭제됩니다.
-                  </p>
+                  {/* 정리는 매일 자정에 돈다(checker/scheduler.go). 줄일 때는 저장 전에 한 번 묻는다(SettingsPage). */}
+                  <p className="type-body text-text-muted">보존 기간을 줄이면 그보다 오래된 데이터는 자정에 삭제됩니다</p>
                 </>
               )}
             </SectionCard>
+            {loadingRows && <span className="sr-only">불러오는 중…</span>}
           </fieldset>
         </section>
 
         {/* Alert threshold — 선택 즉시 저장 */}
         <section id="sec-alert" className="scroll-mt-4">
-          <fieldset disabled={!isAdmin} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
-            <AlertsSection alerts={settings?.alerts ?? null} loading={backendLoading} onChange={onConsecutiveFailuresChange}
+          <fieldset disabled={!isAdmin} aria-busy={loadingRows} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
+            <AlertsSection alerts={settings?.alerts ?? null} loading={loadingRows} onChange={onConsecutiveFailuresChange}
               onAckNotifyChange={onAckNotifyChange} />
           </fieldset>
+        </section>
+
+        {/* 개인 취향 설정이라 조직 설정(수집·장애 판정) 뒤에 둔다. 페이지에서 가장 큰 블록이 첫 화면을 차지했다. */}
+        <section id="sec-ui" className="scroll-mt-4">
+          <SectionCard title="테마">
+            <ThemePicker value={theme} onChange={onThemeChange} />
+          </SectionCard>
         </section>
 
         {/* 계정 초기화: 중립 섹션 + 붉은 글자 버튼(DESIGN.md §9 위험 구역 스타일 금지) */}
         {isAdmin && <section id="sec-danger" className="scroll-mt-4">
           <SectionCard title="계정 초기화">
-            <div className="flex flex-col gap-label sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
+            <div className="flex flex-col gap-label sm:flex-row sm:items-center sm:justify-between sm:gap-group">
               <p className="type-body text-text-muted">
-                {env.useMock ? '데모 환경에서는 계정 초기화를 사용할 수 없습니다.' : '모든 계정과 API 토큰을 지우고 처음 설정 화면으로 돌아갑니다.'}
+                {env.useMock ? '모든 계정과 API 토큰을 지우고 초기 설정 화면으로 돌아갑니다. 데모에서는 쓸 수 없습니다.' : '모든 계정과 API 토큰을 지우고 초기 설정 화면으로 돌아갑니다'}
               </p>
-              <Button variant="destructive" className="self-start sm:self-auto" onClick={onResetClick} disabled={env.useMock}>계정 초기화</Button>
+              <Button variant="destructive" className="self-start sm:self-auto" onClick={onResetClick} disabled={env.useMock}>모든 계정 삭제</Button>
             </div>
           </SectionCard>
         </section>}
@@ -183,10 +183,10 @@ function ResetAccountDialog({ busy, onClose, onConfirm }: { busy: boolean; onClo
   return (
     <UserDialog title="모든 계정을 삭제할까요?" onClose={onClose} busy={busy} onSubmit={() => { if (confirmed) onConfirm(); }}
       footer={<>
-        <Button type="button" variant="quiet" onClick={onClose}>취소</Button>
+        <Button type="button" variant="secondary" onClick={onClose}>취소</Button>
         <Button type="submit" variant="danger" disabled={!confirmed} loading={busy}>모든 계정 삭제</Button>
       </>}>
-      <p className="type-body text-text-muted">관리자를 포함한 모든 계정과 API 토큰이 삭제되고, 처음 설정부터 다시 해야 합니다. 되돌릴 수 없습니다.</p>
+      <p className="type-body text-text-muted">내 계정을 포함한 모든 계정과 API 토큰을 삭제하고, 접속한 사람은 모두 로그아웃됩니다. 모니터와 수집한 데이터는 남습니다. 되돌릴 수 없습니다.</p>
       <Field label={`확인하려면 "${RESET_WORD}"를 입력하세요`} htmlFor={`${id}-word`}>
         <Input id={`${id}-word`} autoComplete="off" spellCheck={false} value={typed} placeholder={RESET_WORD} onChange={(event) => setTyped(event.target.value)} />
       </Field>

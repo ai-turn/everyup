@@ -29,8 +29,8 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   const dialog = page.getByRole('dialog', { name: '점검 추가' });
   // 비운 채 추가하면 이름과 대상을 묻는다.
   await dialog.getByRole('button', { name: '추가' }).click();
-  await expect(dialog.getByText('이름을 입력하세요.')).toBeVisible();
-  await expect(dialog.getByText('대상을 하나 이상 고르세요.')).toBeVisible();
+  await expect(dialog.getByText('이름을 입력하세요', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('대상을 하나 이상 선택하세요', { exact: true })).toBeVisible();
 
   await dialog.getByLabel('이름').fill('DB 엔진 업그레이드');
   await dialog.getByRole('checkbox', { name: /Storefront/ }).check();
@@ -72,7 +72,7 @@ test('past windows are read-only and can be made again; weekly windows show the 
   await row.getByRole('button', { name: /더보기/ }).click();
   await expect(page.getByRole('menuitem', { name: '수정' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: '다시 만들기' }).click();
-  const dialog = page.getByRole('dialog', { name: '점검 추가' });
+  const dialog = page.getByRole('dialog', { name: '점검 다시 만들기' });
   await expect(dialog.getByLabel('이름')).toHaveValue('메일 릴레이 인증서 교체');
   await expect(dialog.getByRole('checkbox', { name: /Mail relay smtp/ })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: /Mail relay 모니터/ })).not.toBeChecked();
@@ -80,7 +80,14 @@ test('past windows are read-only and can be made again; weekly windows show the 
 
   await dialog.getByRole('group', { name: '반복' }).getByRole('button', { name: '매주' }).click();
   await dialog.getByRole('group', { name: '요일' }).getByRole('button', { name: '일' }).click();
-  await expect(dialog.getByText(/다음 점검 \d+월 \d+일 03:00/)).toBeVisible();
+  await expect(dialog.getByText(/다음 점검 \d+월 \d+일\s03:00/)).toBeVisible();
+  // 시작과 종료가 같으면 도움말이 `1일`이라 하지 않고, 저장하려 하면 고칠 일을 말한 뒤 종료 칸으로 간다.
+  await dialog.getByLabel('종료').fill('03:00');
+  await expect(dialog.getByText(/, 1일/)).toHaveCount(0);
+  await dialog.getByRole('button', { name: '추가' }).click();
+  await expect(dialog.getByRole('alert').filter({ hasText: '종료를 시작과 다른 시각으로 정하세요' })).toBeVisible();
+  await expect(dialog.getByLabel('종료')).toBeFocused();
+  await dialog.getByLabel('종료').fill('04:00');
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog).toBeHidden();
   await tabs.getByRole('button', { name: /예정/ }).click();
