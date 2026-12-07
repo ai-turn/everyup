@@ -51,9 +51,9 @@ Compare API request trends with last week when historical data exists. Container
 show deployment and restart events. **p95 response time** means 95% of measured requests finished within
 that time. A **span** records one operation in a request's trace.
 
-Pick one of eight themes under **화면** (Appearance) in **환경 설정** (Settings).
+Pick a theme under **화면** (Appearance) in **환경 설정** (Settings). **시스템** (System) follows your OS light or dark setting, and eight more themes are available.
 
-![The theme choice in 환경 설정 (Settings): eight swatch cards, 다크 (Dark), 라이트 (Light, selected), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){width=745 height=224}
+![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 (System, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){width=745 height=224}
 
 ## What Gets Collected
 
@@ -62,7 +62,7 @@ Pick one of eight themes under **화면** (Appearance) in **환경 설정** (Set
 | Data | Source |
 | --- | --- |
 | HTTP and TCP check results and response times | Uptime monitor checks run by Web |
-| App logs, traces, metrics | App OpenTelemetry SDK -> Web OTLP endpoint |
+| App logs, traces, metrics | App OpenTelemetry SDK → Web OTLP Endpoint |
 | Host CPU, memory, disk, network | Standard OpenTelemetry Collector |
 
 Direct connections install no EveryUp component on the target server. Web connects to uptime monitor
@@ -113,7 +113,7 @@ See the [eBPF guide](./ebpf-observer) for supported hosts, runtimes, and cross-s
 | --- | --- |
 | Request/response headers | `http.*.header.*` span attributes |
 | Request/response bodies | `*_body_masked` span events |
-| App metrics (JVM memory, GC, custom counters) | App OTel -> Web OTLP endpoint or Docker Collector `:4318` |
+| App metrics (JVM memory, GC, custom counters) | App OTel → Web OTLP Endpoint or Docker Collector `:4318` |
 
 OpenTelemetry (OTel) provides tools for collecting and exporting logs, traces, and metrics. These
 signals are sent using the OTLP protocol. Enabling metric reception does not generate app metrics.

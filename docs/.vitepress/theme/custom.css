@@ -19,6 +19,19 @@
   --vp-c-gutter: #f1f1f3; /* surface-hover */
   --vp-c-warning-1: #8d6110; /* attn-text */
   --vp-c-danger-1: #c13232; /* crit-text */
+  /* VitePress가 쓰는 나머지 역할도 앱 값으로 맞춘다. 비워 두면 VitePress의 푸른 회색이 섞였다.
+     border = 입력·스위치 테두리(control-border, 3:1), default-soft = 인라인 코드·info 바탕(surface-hover) */
+  --vp-c-border: #8a8a94; /* control-border */
+  --vp-c-default-soft: #f1f1f3; /* surface-hover */
+  --vp-c-warning-soft: rgba(160, 110, 20, 0.1); /* attn-bg */
+  --vp-c-danger-soft: rgba(207, 58, 58, 0.1); /* crit-bg */
+  /* tip 바탕이 강조색 틴트면 사이드바의 현재 위치 표시와 같은 색이다 */
+  --vp-c-tip-soft: var(--vp-c-default-soft);
+  --vp-local-search-bg: var(--vp-c-bg);
+  /* 포커스 링(앱 --focus). 홈과 문서의 모든 조작이 같은 2px 링을 쓴다 */
+  --docs-focus: #1f5ce4;
+  /* 스크린샷·화면 무대의 테두리: 회색 틴트가 아니라 검정 10%라 어느 바탕 위에서도 같은 무게다 */
+  --image-outline: rgba(0, 0, 0, 0.1);
 
   /* 강조색 하나(accent). brand-1 = 링크 글자(흰 바탕 5.7:1), brand-3 = 주 버튼 채움(흰 글자 5.7:1),
      brand-2 = 링크 hover(accent-active), 버튼 hover = accent-hover. hover 값은 index.css의 color-mix(accent 88%·78% + text)를 계산한 것 */
@@ -44,9 +57,18 @@
 .vp-doc div[class*='language-'] {
   border: 1px solid var(--vp-c-divider);
 }
-/* 모바일에서 코드 블록은 화면 끝까지 붙는다. 좌우 보더는 화면 가장자리에 선으로만 남는다(목록 안은 왼쪽이 들여써져 그대로). */
+/* 코드 블록은 overflow로 잘려 바깥 포커스 링이 보이지 않았다. 안쪽에 그린다 */
+.vp-doc div[class*='language-'] > pre:focus-visible {
+  outline-offset: -3px;
+}
+/* 펼침(details) 같은 상자 안의 코드 블록은 바깥 상자(8px)보다 작은 모서리 */
+.vp-doc .custom-block div[class*='language-'] {
+  border-radius: 4px;
+}
+/* 모바일에서 코드 블록은 화면 끝까지 붙는다. 좌우 보더는 화면 가장자리에 선으로만 남는다
+   (목록·안내 상자 안은 들여써져 있어 그대로 둔다). */
 @media (max-width: 639px) {
-  .vp-doc div[class*='language-']:not(li div) {
+  .vp-doc div[class*='language-']:not(li div, .custom-block div) {
     border-left: 0;
     border-right: 0;
   }
@@ -75,6 +97,12 @@
   --vp-c-gutter: #1c1c20;
   --vp-c-warning-1: #d6a243; /* attn-text */
   --vp-c-danger-1: #ef6461; /* crit-text */
+  --vp-c-border: #6a6a73; /* control-border */
+  --vp-c-default-soft: #1c1c20; /* surface-hover */
+  --vp-c-warning-soft: rgba(214, 162, 67, 0.12);
+  --vp-c-danger-soft: rgba(239, 100, 97, 0.12);
+  --docs-focus: #6b9dfb;
+  --image-outline: rgba(255, 255, 255, 0.1);
   --vp-code-block-bg: var(--vp-c-bg-alt);
   /* 다크의 accent는 밝은 파랑이라 채움 위 글자가 검정(accent-text)이다. hover는 text 쪽으로 섞어 더 밝아진다 */
   --vp-c-brand-1: #6b9dfb;
@@ -88,9 +116,10 @@
   --vp-button-brand-active-bg: #88aff8;
 }
 
-/* 라이트 테마 스크린샷이 다크 배경에서 경계 없이 뜨지 않게 */
+/* 라이트 테마 스크린샷이 다크 배경에서 경계 없이 뜨지 않게. 테두리 대신 안쪽 outline이라 이미지 크기가 늘지 않는다 */
 .vp-doc img {
-  border: 1px solid var(--vp-c-divider);
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
   border-radius: 8px;
 }
 /* 다크판이 따로 있는 스크린샷(.only-dark)은 그대로, 라이트판만 있는 이미지만 살짝 어둡게 */
@@ -118,6 +147,14 @@ html:not(.dark) .only-dark {
   --home-gap-md: 24px;
   --home-gap-sm: 16px;
   --home-gap-xs: 8px;
+  /* 홈 글자 크기는 이 다섯 단계만 쓴다(16px 기준: 16 · 15 · 14 · 13 · 12). rem이라 브라우저 기본 글꼴 크기를 따른다.
+     lede = 섹션 한 줄 설명, body = 카드·질문의 본문, ui = 링크·탭·버튼 옆 글, caption = 구성도 보조 설명, micro = 태그·포트 */
+  --home-text-lede: 1rem;
+  --home-text-body: 0.9375rem;
+  --home-text-ui: 0.875rem;
+  --home-text-caption: 0.8125rem;
+  --home-text-micro: 0.75rem;
+  --home-leading-body: 1.7;
 }
 @media (min-width: 640px) {
   :root {
@@ -151,7 +188,7 @@ html:not(.dark) .only-dark {
   font-size: 1.5rem; /* 24px */
   line-height: 1.3;
   font-weight: 700;
-  letter-spacing: -0.007em;
+  letter-spacing: -0.01em;
   color: var(--vp-c-text-1);
 }
 @media (min-width: 640px) {
@@ -161,7 +198,7 @@ html:not(.dark) .only-dark {
 }
 .home-lede {
   margin: var(--home-gap-xs) 0 0;
-  font-size: 1rem;
+  font-size: var(--home-text-lede);
   line-height: 1.625;
   color: var(--vp-c-text-2);
   text-wrap: pretty;
@@ -173,7 +210,6 @@ html:not(.dark) .only-dark {
 /* 홈: 히어로 바로 아래 제품 화면 캐러셀 (HomeCarousel.vue). 히어로의 일부라 위 간격은 섹션 간격이 아니라 md */
 .home-section.home-carousel {
   padding-top: var(--home-gap-md);
-  scroll-margin-top: calc(var(--vp-nav-height) + 16px); /* 기능 카드 제목으로 스크롤할 때 탭이 상단 바에 가리지 않게 */
 }
 /* 화면 이름 탭: 스크린샷 바로 위, 왼쪽 끝을 스크린샷과 맞춘다. 선택 탭은 앱 탭처럼 강조색 밑줄.
    넘치면 줄을 바꾼다: 가로로 밀면 휴대폰에서 끝 탭이 보이는 단서 없이 화면 밖에 숨었다. 누르는 영역은 44px (WCAG 2.5.8) */
@@ -187,9 +223,10 @@ html:not(.dark) .only-dark {
    열은 같은 폭이고 탭은 열의 왼쪽에 글자 폭만큼만 선다(밑줄이 글자 폭). 넓은 화면은 위 flex 한 줄 그대로다.
    열은 글자보다 좁아지지 않는다(min-content): 좁으면 탭끼리 겹치는 대신 줄 단위로 넘친다. 그래서 4열이 들어가는 폭(약 250px, 확대한 휴대폰)
    아래에서는 위의 flex 줄바꿈으로 돌아간다.
+   한국어 탭 이름에 맞춘 열이라 영어 페이지는 flex 줄바꿈 그대로 둔다: 영어 이름이 길어 320px에서 4열이 넘쳤다.
    ponytail: 두 줄 전제다. 탭이 늘어 320px에서 두 줄에 다 들어가지 않으면 열 수를 다시 정한다 */
 @media (min-width: 280px) and (max-width: 639px) {
-  .home-carousel-tabs {
+  html:lang(ko) .home-carousel-tabs {
     display: grid;
     grid-template-columns: repeat(var(--tab-cols, 4), minmax(min-content, 1fr));
     column-gap: 16px;
@@ -204,10 +241,10 @@ html:not(.dark) .only-dark {
   position: relative;
   min-height: 44px;
   padding: 0;
-  font-size: 0.875rem;
+  font-size: var(--home-text-ui);
   font-weight: 500;
+  white-space: nowrap;
   color: var(--vp-c-text-2);
-  transition: color 0.2s;
 }
 @media (hover: hover) {
   .home-carousel-tab:hover {
@@ -226,22 +263,23 @@ html:not(.dark) .only-dark {
   border-radius: 1px;
   background-color: var(--vp-c-brand-1);
 }
-/* 탭에 좌우 여백이 없어 링은 바깥에 둔다 (안쪽이면 첫·끝 글자를 덮는다) */
-.home-carousel-tab:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-carousel-tab {
-    transition: none;
+/* 강제 색상 모드는 배경색을 지워 밑줄이 사라졌다 */
+@media (forced-colors: active) {
+  .home-carousel-tab[aria-selected='true']::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
   }
 }
-/* 무대: 스크린샷만 담는다 */
+/* 탭에 좌우 여백이 없어 링은 바깥에 둔다 (안쪽이면 첫·끝 글자를 덮는다). 링 자체는 아래 공통 포커스 규칙 */
+.home-carousel-tab:focus-visible {
+  border-radius: 4px;
+}
+/* 무대: 스크린샷만 담는다. 모서리는 제품 상자와 같은 8px(DESIGN.md §3.2) */
 .home-carousel-stage {
   overflow: hidden;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 12px; /* 제품 rounded-xl이 상한 */
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+  border-radius: 8px;
   background-color: var(--vp-c-bg-soft);
 }
 /* 넓은 화면 스크린샷(1440×900)은 앱 화면을 창 높이로 자른 것이라 맨 아래 표 줄이 반쯤 잘려 있다.
@@ -272,6 +310,11 @@ html:not(.dark) .only-dark {
   flex: 0 0 100%;
   scroll-snap-align: start;
 }
+/* 고른 화면(tabpanel)이 탭 다음의 초점 자리다. 무대가 overflow로 잘라 링은 안쪽에 그린다 */
+.home-carousel-slide:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
 .home-carousel-slide picture {
   display: block;
 }
@@ -291,28 +334,28 @@ html:not(.dark) .only-dark {
   margin: 24px 0 48px;
 }
 /* 배치 구성도(deployment) 문법: 서버 = 점선 영역(zone), 그 안에 설치되는 것 = 칩(chip).
-   칩 종류는 테두리로 구분한다. 기존 앱은 옅은 실선, 선택 설치는 점선, 초점(Web)은 brand.
-   brand(초점)는 Web 칩과 바깥으로 나가는 연결, 두 곳에만 쓴다. */
+   칩 종류는 테두리로 구분한다. 기존 앱은 옅은 실선, 선택 설치는 점선, 초점(Web)은 두꺼운 실선.
+   강조색(파랑)은 누를 수 있는 것(링크)에만 쓴다: 초점 칩과 바깥 연결이 파랑이면 눌리는 것처럼 보였다. */
 .topology-flow {
   display: flex;
   flex-direction: column;
 }
-/* 영역 모서리(10px)는 "칩 6px + 안쪽 여백 16px"보다 작다. 영역과 칩은 겹친 면이 아니라 서버와 그 안의 설치물이라는
-   별개 면으로 보고 그대로 둔다: 맞추면 22px이 되어 모서리 상한(제품 rounded-xl 12px)을 넘는다 */
+/* 영역 모서리는 제품 상자와 같은 8px(DESIGN.md §3.2), 칩은 그 안의 서브블록이라 6px.
+   영역과 칩은 겹친 면이 아니라 서버와 그 안의 설치물이라는 별개 면이라 "칩 + 여백" 공식을 따르지 않는다 */
 .topology-zone {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px dashed var(--vp-c-text-3);
-  border-radius: 10px;
+  border: 1px dashed var(--vp-c-border);
+  border-radius: 8px;
   padding: 16px;
   background-color: var(--vp-c-bg-alt);
 }
 .topology .topology-place {
   margin: 0 0 4px;
-  font-size: 13px;
+  font-size: var(--home-text-caption);
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.5;
   color: var(--vp-c-text-2);
 }
 /* 칩: 왼쪽 아이콘 열 + 오른쪽 글 열 */
@@ -321,16 +364,16 @@ html:not(.dark) .only-dark {
   grid-template-columns: 20px minmax(0, 1fr);
   column-gap: 10px;
   row-gap: 4px;
-  border: 1px solid var(--vp-c-text-3);
+  border: 1px solid var(--vp-c-border);
   border-radius: 6px;
   padding: 12px 14px;
   background-color: var(--vp-c-bg);
 }
 .topology-chip > strong,
 .topology-chip > a {
-  font-size: 15px;
+  font-size: var(--home-text-body);
   font-weight: 600;
-  line-height: 22px;
+  line-height: 1.45;
 }
 .topology-chip > strong {
   color: var(--vp-c-text-1);
@@ -354,7 +397,7 @@ html:not(.dark) .only-dark {
   color: var(--vp-c-text-2);
 }
 .topology-chip.is-focal > .topology-icon {
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
 }
 /* VitePress 기본 스타일이 svg를 block으로 두어, 영역 이름 앞에서는 inline으로 되돌린다 */
 .topology-place .topology-icon {
@@ -364,14 +407,14 @@ html:not(.dark) .only-dark {
   margin-right: 6px;
   vertical-align: -3px;
 }
-/* 같은 서버 안의 칩 사이 연결: 화살표 + 프로토콜·포트 */
+/* 같은 서버 안의 칩 사이 연결: 화살표 + 프로토콜·포트. 화살표(12px)의 가운데가 칩 아이콘 열의 가운데(칩 테두리 1 + 여백 14 + 10)에 온다 */
 .topology-hop {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 0 4px 16px;
-  font-size: 12px;
-  line-height: 16px;
+  padding: 4px 0 4px 19px;
+  font-size: var(--home-text-micro);
+  line-height: 1.35;
   color: var(--vp-c-text-3);
 }
 .topology-hop-arrow {
@@ -392,13 +435,14 @@ html:not(.dark) .only-dark {
   padding: 0;
   background: none;
   font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-size: var(--home-text-micro);
   color: var(--vp-c-text-1);
 }
 .topology-sub {
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--home-text-caption);
+  line-height: 1.5;
   color: var(--vp-c-text-2);
+  text-wrap: balance;
 }
 /* 원래 있던 앱: EveryUp이 설치하거나 바꾸지 않는다 */
 .topology-chip.is-existing {
@@ -411,9 +455,10 @@ html:not(.dark) .only-dark {
 .topology-chip.is-optional {
   border-style: dashed;
 }
+/* 초점(Web): 두 배 굵기의 글자색 테두리. 크기가 다른 칩과 같도록 여백을 1px 줄인다 */
 .topology-chip.is-focal {
-  border-color: var(--vp-c-brand-1);
-  background-color: var(--vp-c-brand-soft);
+  border: 2px solid var(--vp-c-text-1);
+  padding: 11px 13px;
 }
 /* 칩 종류 표시. 알약이 아니라 각진 태그 */
 .topology-tag {
@@ -422,19 +467,17 @@ html:not(.dark) .only-dark {
   border: 1px solid currentColor;
   border-radius: 2px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--home-text-micro);
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   color: var(--vp-c-text-2);
 }
-/* Web 안의 다른 수집 경로: 업타임 모니터·OTLP 엔드포인트 */
+/* Web 안의 다른 수집 경로: 업타임 모니터·OTLP Endpoint. 위 간격이 이미 나누므로 구분선은 두지 않는다 */
 .topology .topology-subhead {
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--vp-c-divider);
-  font-size: 12px;
+  margin: 16px 0 0;
+  font-size: var(--home-text-micro);
   font-weight: 500;
-  line-height: 16px;
+  line-height: 1.35;
   color: var(--vp-c-text-2);
 }
 .topology .topology-chip ul {
@@ -452,9 +495,9 @@ html:not(.dark) .only-dark {
   margin-top: 8px;
 }
 .topology-chip li > a {
-  font-size: 14px;
+  font-size: var(--home-text-ui);
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.45;
 }
 .topology a {
   color: var(--vp-c-brand-1);
@@ -480,16 +523,16 @@ html:not(.dark) .only-dark {
     inset: -8px 0;
   }
 }
-/* 영역 사이 연결. 세로로 쌓일 때는 아래를 향한다 */
+/* 영역 사이 연결. 세로로 쌓일 때는 아래를 향하고, 화살표 가운데가 칩 아이콘 열(영역 1 + 16 + 칩 1 + 14 + 10 = 42px)에 온다 */
 .topology-edge {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 0 12px 28px;
+  padding: 12px 0 12px 36px;
   color: var(--vp-c-text-3);
 }
 .topology-edge.is-primary {
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
 }
 .topology-arrow {
   flex: none;
@@ -506,8 +549,8 @@ html:not(.dark) .only-dark {
 }
 .topology .topology-edge p {
   margin: 0;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--home-text-caption);
+  line-height: 1.5;
   color: var(--vp-c-text-2);
 }
 /* 프로토콜·포트는 기술 정보라 mono. 본문 인라인 코드의 바탕은 걷어 낸다 */
@@ -516,7 +559,7 @@ html:not(.dark) .only-dark {
   padding: 0;
   background: none;
   font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-size: var(--home-text-micro);
   white-space: nowrap;
   color: var(--vp-c-text-1);
 }
@@ -532,9 +575,9 @@ html:not(.dark) .only-dark {
 }
 .topology .topology-channels li {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--home-text-ui);
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.45;
   color: var(--vp-c-text-1);
 }
 /* 이 구성의 핵심: 모니터링할 서버는 밖으로만 연결한다. 굵기로 강조하고 색은 글자색이다 (파랑이면 옆 링크와 같아 눌릴 것처럼 보였다) */
@@ -545,8 +588,8 @@ html:not(.dark) .only-dark {
 }
 .topology figcaption {
   margin-top: 32px;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--home-text-ui);
+  line-height: 1.6;
   color: var(--vp-c-text-2);
 }
 /* 휴대폰 홈: 칩의 보조 설명을 숨겨 구성도 높이를 줄인다. 이름·링크·연결 방향은 남는다 */
@@ -581,10 +624,15 @@ html:not(.dark) .only-dark {
     flex: none;
     align-self: stretch;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr auto 1fr;
     width: 88px;
     padding: 0 4px;
     text-align: center;
+  }
+  /* 88px 열에서 포트 글자(HTTP(S) :3001)가 넘쳐 옆 영역을 덮었다. 좁은 열에서는 줄을 바꾼다 */
+  .topology .topology-edge code {
+    white-space: normal;
   }
   .topology-arrow {
     grid-row: 2;
@@ -691,7 +739,8 @@ html:not(.dark) .only-dark {
   padding-bottom: 0;
 }
 
-/* 히어로 버튼 아래 설치 명령 한 줄 (HomeInstall.vue). 넘치면 명령만 가로로 민다(휴대폰) */
+/* 히어로 버튼 아래 설치 명령 (HomeInstall.vue). 좁으면 낱말 사이에서 줄을 바꾼다:
+   가로로 밀게 두면 스크롤바도 흐림도 없어 명령이 잘린 줄 알 수 없었다 */
 /* 기본 버튼 줄 위 여백(32px)을 줄여 설치 줄까지 한 덩어리로 보이게 */
 .VPHome .VPHero .actions {
   padding-top: var(--home-gap-md);
@@ -711,27 +760,46 @@ html:not(.dark) .only-dark {
   background-color: var(--vp-c-bg-alt);
 }
 .home-install-line code {
-  overflow-x: auto;
-  scrollbar-width: none;
+  min-width: 0;
   padding: 10px 4px 10px 14px;
   font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-  line-height: 20px;
-  white-space: nowrap;
+  font-size: var(--home-text-caption);
+  line-height: 1.55;
+  text-align: start;
+  overflow-wrap: anywhere;
   font-variant-ligatures: none; /* -- 가 긴 줄표처럼 붙어 보이지 않게 */
   color: var(--vp-c-text-1);
-}
-.home-install-line code::-webkit-scrollbar {
-  display: none;
 }
 .home-install-copy {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  align-self: stretch;
   width: 44px;
-  height: 40px;
+  min-height: 40px;
   color: var(--vp-c-text-2);
+}
+.home-install-arg {
+  white-space: nowrap;
+}
+/* 복사 → 완료 아이콘은 겹쳐 두고 200ms 동안 엇갈려 바꾼다(앱 CopyButton과 같은 값) */
+.home-install-icons {
+  display: grid;
+}
+.home-install-icons > svg {
+  grid-area: 1 / 1;
+  transition: opacity 0.2s ease-out, scale 0.2s ease-out;
+}
+.home-install-icons > svg.is-hidden {
+  opacity: 0;
+  scale: 0.5;
+}
+/* 복사하지 못했을 때 명령을 선택해 두고 직접 복사하라고 알린다 */
+.home-install-fail {
+  margin-top: var(--home-gap-xs);
+  font-size: var(--home-text-ui);
+  color: var(--vp-c-danger-1);
 }
 @media (hover: hover) {
   .home-install-copy:hover {
@@ -742,21 +810,13 @@ html:not(.dark) .only-dark {
   }
 }
 .home-install-copy:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -4px;
   border-radius: 6px;
 }
-.home-install-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 .home-install-note {
   margin-top: var(--home-gap-xs);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--home-text-ui);
+  line-height: 1.6;
   color: var(--vp-c-text-2);
 }
 .home-install-note a {
@@ -784,10 +844,10 @@ html:not(.dark) .only-dark {
   --vp-button-alt-border: var(--vp-c-divider);
   --vp-button-alt-text: var(--vp-c-text-1);
   --vp-button-alt-hover-bg: var(--vp-c-bg-alt);
-  --vp-button-alt-hover-border: var(--vp-c-text-3);
+  --vp-button-alt-hover-border: var(--vp-c-border);
   --vp-button-alt-hover-text: var(--vp-c-text-1);
   --vp-button-alt-active-bg: var(--vp-c-bg-soft);
-  --vp-button-alt-active-border: var(--vp-c-text-3);
+  --vp-button-alt-active-border: var(--vp-c-border);
   --vp-button-alt-active-text: var(--vp-c-text-1);
 }
 /* 아이콘은 mask라 글자색(currentColor)이나 brand를 그대로 받는다. 언어별 페이지가 같은 링크를 쓰므로 href로 고른다.
@@ -819,10 +879,12 @@ html:not(.dark) .only-dark {
   column-gap: 16px;
 }
 
-.screenshot-caption {
-  margin-top: 8px;
-  text-align: center;
-  font-size: 14px;
+/* 스크린샷 아래 캡션: 이미지에 붙고 다음 문단과는 떨어진다. .vp-doc p의 위아래 16px보다 우선해야 한다 */
+.vp-doc .screenshot-caption {
+  margin: -8px 0 24px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: start;
   color: var(--vp-c-text-2);
 }
 /* 캡션 속 링크 */
@@ -847,7 +909,7 @@ html:not(.dark) .only-dark {
 }
 /* 메뉴 끝의 버전(config.mts versionNav)은 메뉴 항목이 아니라 작은 꼬리표로 보이게 한다 */
 .VPNav .VPNavBarMenuLink[href*="/releases"] {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 400;
   color: var(--vp-c-text-2);
   font-variant-numeric: tabular-nums;
@@ -929,4 +991,326 @@ html:not(.dark) .only-dark {
   padding: 6px 0;
   line-height: 20px;
   white-space: normal;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   VitePress 기본 테마 보정. 컴포넌트의 scoped 규칙([data-v-…])보다 우선하도록 상위 클래스를 붙인다.
+   DOM 속성(이름, 펼침 상태, inert, 현재 위치)은 theme/a11y.ts가 고친다.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* 포커스 링 하나: 홈과 문서의 모든 조작이 같은 2px 링이다. :where라 컴포넌트의 링 규칙이 있으면 그쪽이 이긴다.
+   button은 VitePress base.css의 button:focus-visible(브라우저 기본 auto 링)과 같은 우선순위로 적어 뒤에 오는 이쪽이 이긴다 */
+:where(a, summary, input, select, textarea, [tabindex]):focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--docs-focus);
+  outline-offset: 2px;
+}
+
+/* 해시 이동과 키보드 초점이 고정 상단 바(+ 960px 미만은 문서 상단의 메뉴 줄 48px) 밑에 가리지 않게 */
+html {
+  scroll-padding-top: calc(var(--vp-nav-height) + 48px + 16px);
+}
+@media (min-width: 960px) {
+  html {
+    scroll-padding-top: calc(var(--vp-nav-height) + 24px);
+  }
+}
+
+/* 감속 모드: 테마 스위치의 원이 !important 전환이라 VitePress의 감속 재설정을 이겼다 */
+@media (prefers-reduced-motion: reduce) {
+  .VPSwitch .check.check {
+    transition-duration: 0s !important;
+  }
+}
+
+/* 상단 바의 … · 언어 메뉴(VPFlyout): hover만으로 펼치지 않는다. 터치에서 탭한 뒤 :hover가 남아 메뉴가 보이는데
+   aria-expanded는 false였다. 마우스는 VitePress가 mouseenter로 연다(터치에서 온 mouseenter는 a11y.ts가 막는다) */
+.VPNavBar .VPFlyout:hover .button[aria-expanded='false'] + .menu {
+  opacity: 0;
+  visibility: hidden;
+}
+/* 상단 바 아이콘 버튼은 쉴 때 text-2, hover하면 text-1 하나로(… 메뉴만 파랑으로 바뀌었다) */
+.VPNavBar .VPFlyout .button .text,
+.VPNavBar .VPFlyout .button .icon {
+  color: var(--vp-c-text-2);
+}
+@media (hover: hover) {
+  .VPNavBar .VPFlyout:hover .button .text,
+  .VPNavBar .VPFlyout:hover .button .icon {
+    color: var(--vp-c-text-1);
+  }
+}
+
+/* 터치: hover 색이 누른 뒤에도 남는다. hover가 없는 기기에서는 hover 값을 쉴 때 값으로 되돌린다 */
+.VPButton {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none) {
+  :root,
+  .VPHero {
+    --vp-button-brand-hover-bg: var(--vp-button-brand-bg);
+    --vp-button-brand-hover-text: var(--vp-button-brand-text);
+    --vp-button-brand-hover-border: var(--vp-button-brand-border);
+    --vp-button-alt-hover-bg: var(--vp-button-alt-bg);
+    --vp-button-alt-hover-text: var(--vp-button-alt-text);
+    --vp-button-alt-hover-border: var(--vp-button-alt-border);
+  }
+  .VPNav .VPSwitch:hover {
+    border-color: var(--vp-input-border-color);
+  }
+}
+
+/* 햄버거: 막대가 hover에 미끄러지고 X로 바뀔 때 top(레이아웃 속성)을 움직였다. 막대는 가지런히 두고 색만 전환한다 */
+.VPNav .VPNavBarHamburger:not(.active) .container > span {
+  transform: none;
+}
+.VPNav .VPNavBarHamburger .container > span {
+  border-radius: 1px;
+  transition: background-color 0.15s ease-out !important;
+}
+
+/* 강제 색상 모드: mask 아이콘과 햄버거 막대는 배경색으로 그려져 지워졌다 */
+@media (forced-colors: active) {
+  [class^='vpi-'],
+  [class*=' vpi-'],
+  .vp-icon,
+  .VPNav .VPNavBarHamburger .container > span,
+  :is(.VPHero, .home-closing) .VPButton::after,
+  :is(.vp-external-link-icon, .vp-doc a[href*='://'], .vp-doc a[target='_blank'])::after {
+    forced-color-adjust: none;
+    /* !important: 히어로 버튼 아이콘 규칙(currentColor·brand)이 더 구체적이다 */
+    background-color: CanvasText !important;
+  }
+}
+
+/* 바깥 링크 표시: 앱과 같은 Lucide arrow-up-right(선 1.75), 글자 크기를 따른다 */
+:is(.vp-external-link-icon, .vp-doc a[href*='://'], .vp-doc a[target='_blank']):not(:is(.no-icon, svg a, :has(img, svg)))::after {
+  width: 0.8em;
+  height: 0.8em;
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E");
+}
+
+/* 떠 있는 목록이 끝까지 스크롤되면 뒤의 페이지가 이어서 밀렸다 */
+.VPLocalNavOutlineDropdown .items,
+.VPMenu {
+  overscroll-behavior: contain;
+}
+
+/* 모서리: 떠 있는 면·검색·코드 복사 버튼은 제품 상자와 같은 8px, 인라인 코드는 6px(DESIGN.md §3.2) */
+.VPNav .VPMenu,
+.VPLocalSearchBox .shell,
+.VPLocalSearchBox .search-bar,
+.VPNav .DocSearch-Button,
+.vp-doc [class*='language-'] > button.copy {
+  border-radius: 8px;
+}
+.vp-doc :not(pre) > code {
+  border-radius: 6px;
+}
+/* 검색 창은 떠 있는 면이다: 다크에서 배경막과 1.04:1이라 가장자리가 보이지 않았다 */
+.VPLocalSearchBox .shell {
+  border: 1px solid var(--vp-c-divider);
+  box-shadow: var(--vp-shadow-3);
+}
+.dark {
+  --vp-local-search-bg: var(--vp-c-bg-elv);
+}
+@media (max-width: 767px) {
+  .VPLocalSearchBox .shell {
+    border-radius: 0;
+  }
+}
+/* 상단 바 검색 상자: 바탕이 바와 같아 경계가 보이지 않았다. 768px 미만은 아이콘 버튼이라 테두리를 두지 않는다 */
+@media (min-width: 768px) {
+  .VPNav .DocSearch-Button {
+    border: 1px solid var(--vp-c-border);
+  }
+}
+
+/* 색 변화는 앱처럼 짧게(0.1s ease-out). VitePress는 0.25~0.5s였다. 목차 표시 막대의 이동은 그대로 둔다 */
+.VPSidebarItem .text,
+.VPDocOutlineItem .outline-link,
+.VPNavBarMenuLink,
+.VPLocalNav .menu,
+.VPLocalNav .menu-text,
+.vp-doc a,
+.VPDocFooter .pager-link,
+.VPDocFooter .title {
+  transition-duration: 0.1s !important;
+  transition-timing-function: ease-out !important;
+}
+/* 오버레이는 닫힘이 열림보다 빠르다(열림 0.3s, 닫힘 0.2s 이하) */
+.VPSidebar {
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+}
+.VPSidebar.open {
+  transition-duration: 0.3s;
+}
+.VPBackdrop.VPBackdrop {
+  transition-duration: 0.3s;
+}
+.VPBackdrop.fade-leave-active {
+  transition-duration: 0.2s;
+}
+.VPNavScreen.fade-leave-active {
+  transition-duration: 0.15s;
+}
+.VPNavScreen.fade-leave-active .container {
+  transition-duration: 0.15s;
+}
+.VPNavBar .VPFlyout .button[aria-expanded='false'] + .menu {
+  transition-duration: 0.15s;
+}
+.VPLocalNavOutlineDropdown .flyout-enter-active,
+.VPLocalNavOutlineDropdown .flyout-leave-active {
+  transition-property: opacity, transform;
+  transition-timing-function: ease-out;
+}
+/* 첫 그림에서 상단 바 구분선이 0.5s 동안 나타났다 */
+.VPNavBar .divider-line {
+  transition: none;
+}
+
+/* 검색 결과: 선택하지 않은 결과의 발췌가 50% 투명이라 대비가 모자랐다 */
+.VPLocalSearchBox .result .excerpt,
+.VPLocalSearchBox .result .title-icon,
+.VPLocalSearchBox .result .title svg {
+  opacity: 1;
+}
+.VPLocalSearchBox .result .excerpt {
+  color: var(--vp-c-text-2);
+}
+
+/* 안내 상자 안의 인라인 코드: 상자 글자색(경고 갈색 등)을 겹친 틴트 위에 써서 대비가 모자랐다 */
+.vp-doc .custom-block :not(a) > code {
+  color: var(--vp-code-color);
+}
+
+/* 현재 페이지: 글자색만으로는 hover와 구분되지 않았다. 옅은 강조색 채움을 더한다(세로 막대는 쓰지 않는다, DESIGN.md §9) */
+.VPSidebar .VPSidebarItem.level-1.is-active > .item {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  background-color: var(--vp-c-brand-soft);
+}
+@media (hover: hover) {
+  .VPSidebar .VPSidebarItem.level-1.is-link:not(.is-active) > .item > .link:hover .text {
+    color: var(--vp-c-text-1);
+  }
+}
+.VPNav .VPNavBarMenuLink.active {
+  text-decoration: underline 2px;
+  text-underline-offset: 8px;
+}
+
+/* 휴대폰 문서 상단의 메뉴·목차 버튼이 12px였다 */
+.VPLocalNav .menu,
+.VPLocalNavOutlineDropdown > button {
+  font-size: 0.875rem;
+}
+
+/* 상단 바 좌우 여백: 넓은 화면(1440px+)에서는 사이드바와 같은 공식으로 가운데 맞춘다. 32px 고정이면 로고가 사이드바 글과 어긋났다 */
+@media (min-width: 1440px) {
+  .VPNav .VPNavBar .wrapper,
+  .VPNav .VPNavBar.has-sidebar .wrapper {
+    padding: 0 max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2));
+  }
+}
+
+/* 960~1279px: 문서 상단의 "이 페이지에서" 버튼과 본문 제목의 왼쪽 끝을 맞춘다(본문이 가운데로 34~128px 밀려 있었다) */
+@media (min-width: 960px) and (max-width: 1279px) {
+  .VPDoc.has-sidebar .content-container {
+    margin-left: 0;
+  }
+  /* 본문 제목은 사이드바 끝에서 64px(문서 여백 32 + 본문 여백 32)이다. 버튼 글자도 같은 자리에서 시작한다(기본 36px) */
+  .VPLocalNav .VPLocalNavOutlineDropdown {
+    padding-left: 64px;
+  }
+}
+/* 1280px+: 사이드바 첫 묶음 제목을 본문 h1·목차 제목과 같은 높이에서 시작한다 */
+@media (min-width: 1280px) {
+  .VPSidebar .nav {
+    padding-top: 30px;
+  }
+}
+
+/* 문서 본문 글자: rem과 단위 없는 행간이라 브라우저 기본 글꼴 크기를 따른다(VitePress는 html 16px 고정과 px였다) */
+html {
+  font-size: 100%;
+}
+body {
+  font-size: 1rem;
+}
+:root {
+  --vp-custom-block-font-size: 0.875rem;
+  --vp-custom-block-code-font-size: 0.8125rem;
+}
+.vp-doc h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+@media (min-width: 768px) {
+  .vp-doc h1 {
+    font-size: 2rem;
+  }
+}
+/* h2 위 구분선은 이미 넓은 위 간격(48px)에 덧붙은 장식이었다 */
+.vp-doc h2 {
+  border-top: 0;
+  padding-top: 0;
+  font-size: 1.5rem;
+  line-height: 1.35;
+}
+.vp-doc h2 .header-anchor {
+  top: 0;
+}
+.vp-doc h3 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+/* h4는 위가 아래의 1.5배뿐이라 앞 문단에 붙어 보였다 */
+.vp-doc h4 {
+  margin-top: 32px;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.vp-doc :is(h1, h2, h3, h4) {
+  text-wrap: balance;
+}
+/* 문단(1.75)과 목록(1.5) 행간이 달랐다 */
+.vp-doc :is(p, li) {
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+.vp-doc blockquote > p {
+  font-size: 1rem;
+}
+.vp-doc .custom-block p {
+  line-height: 1.7;
+}
+.vp-doc :is(th, td) {
+  font-size: 0.875rem;
+}
+/* 코드 블록을 소개하는 문단은 위 블록보다 아래 블록에 가깝게 */
+.vp-doc p:has(+ div[class*='language-']) {
+  margin-bottom: 8px;
+}
+/* 인라인 코드 여백을 글자 크기에 맞춰 값이 앞뒤 글과 떨어져 보이지 않게 */
+.vp-doc :not(pre) > code {
+  padding: 0.15em 0.3em;
+}
+/* 영어는 한 줄이 75자를 넘었다 */
+html:lang(en) .vp-doc :is(p, ul, ol, blockquote) {
+  max-width: 33rem;
+}
+/* 표: 좁은 화면에서 긴 값(환경 변수 이름, 경로)이 열을 밀어 표가 잘렸다. 어디서든 줄을 바꾸고 숫자는 같은 폭 */
+.vp-doc td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 639px) {
+  .vp-doc :is(th, td) {
+    padding: 8px 12px;
+  }
 }

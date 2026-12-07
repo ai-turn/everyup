@@ -40,8 +40,8 @@ Java 바디 수집이나 다른 언어의 수동 설정은 아래의 헤더·바
 앱에 요청을 보낸 뒤 **상세 수집 적용 결과**를 확인하세요.
 Web은 **설정 적용 검증 완료**와 **실행 시작 이후 새 트레이스 수신**을 따로 표시합니다.
 새 트레이스에는 eBPF 같은 다른 경로로 들어온 것도 섞여 있으므로, 수신만으로 헤더·바디 수집이
-성공했다고 판단하지 않습니다. 트레이스에서 헤더를 확인하고, 바디 수집을 켰다면 관리자 권한으로
-캡처된 바디도 확인하세요. 트래픽이 없어 트레이스가 들어오지 않더라도 자동 복구는 하지 않습니다.
+성공했다고 판단하지 않습니다. 트레이스에서 헤더를 확인하고, 바디 수집을 켰다면 캡처된 바디도
+확인하세요. 트래픽이 없어 트레이스가 들어오지 않더라도 자동 복구는 하지 않습니다.
 
 애플리케이션 Compose가 있는 서버에서 상태를 확인하거나 직전 설정으로 되돌릴 수 있습니다.
 아래 `status`·`verify` 명령은 로컬 상태를 확인합니다.
@@ -96,13 +96,13 @@ Collector를 `everyup-monitoring` 네트워크에 연결하므로 OTLP 포트를
 
 ## EveryUp이 span에서 읽는 것
 
-서비스의 **API 요청** 탭에 요청이 표시되려면, 요청마다 **SERVER** 종류의 span에 아래 attribute를
+앱의 **API 요청** 탭에 요청이 표시되려면, 요청마다 **SERVER** 종류의 span에 아래 attribute를
 담아 보내야 합니다.
 
 | Attribute | 타입 | 용도 |
 | --- | --- | --- |
 | `http.request.method` (또는 `http.method`) | string | 필수. 요청 메서드 |
-| `http.response.status_code` (또는 `http.status_code`) | int | 필수. 상태코드 |
+| `http.response.status_code` (또는 `http.status_code`) | int | 필수. 상태 코드 |
 | `url.path` (또는 `http.target`) | string | 요청 경로 |
 | `http.route` | string | 선택. 경로 템플릿 (예: `/users/:id`) |
 | `client.address` (또는 `net.peer.ip`) | string | 선택. 클라이언트 IP |
@@ -113,7 +113,7 @@ duration을 그대로 쓰며, 1ms 미만은 1ms로 올립니다.
 ## 헤더
 
 헤더는 표준 OTel span attribute인 `http.request.header.<이름>`과
-`http.response.header.<이름>`에 담겨 Trace 패널의 **Headers** 섹션에 표시됩니다. 캡처할
+`http.response.header.<이름>`에 담겨 트레이스 패널의 **헤더** 섹션에 표시됩니다. 캡처할
 헤더는 언어마다 다음과 같이 allowlist로 지정합니다.
 
 | 언어 | 방법 |
@@ -121,7 +121,7 @@ duration을 그대로 쓰며, 1ms 미만은 1ms로 올립니다.
 | Java (agent jar) | `OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS=content-type,user-agent` (응답 헤더는 `..._CAPTURE_RESPONSE_HEADERS`) |
 | Node (EveryUp 번들) | `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST=content-type,user-agent` (응답 헤더는 `..._SERVER_RESPONSE`) |
 | Python (`opentelemetry-instrument`) | `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST=content-type,user-agent` |
-| 기타 / 수동 SDK | SERVER span에 attribute를 직접 설정 |
+| 기타, 수동 SDK | SERVER span에 attribute를 직접 설정 |
 
 민감한 헤더(`authorization`, `cookie`, `set-cookie`, `x-api-key` 등)는 **어떤 설정으로
 캡처하든** 수집 단계에서 마스킹합니다. 하이픈(`-`)과 언더스코어(`_`) 표기를 모두 인식합니다.
@@ -130,14 +130,14 @@ duration을 그대로 쓰며, 1ms 미만은 1ms로 올립니다.
 
 바디에 해당하는 표준 span attribute가 없으므로, 요청 span에 **이벤트**로 담습니다.
 
-- 이벤트 이름은 **`request_body_masked`**와 **`response_body_masked`**입니다. 둘 중 하나만 보내도 됩니다.
+- 이벤트 이름은 `request_body_masked`와 `response_body_masked`입니다. 둘 중 하나만 보내도 됩니다.
 - 각 이벤트의 `body` attribute에는 **이미 마스킹한** 본문을 담습니다. 시크릿, 토큰, 개인정보는
   export하기 전에 앱에서 제거하세요. 선택 attribute로 `body_size`(int)와 `body_truncated`(bool)를 쓸 수 있습니다.
 - 바디는 작게 유지하세요(번들 기본값 8KiB). Web은 64KiB까지만 저장하고, 넘는 부분은 잘라서
   truncated로 표시합니다.
 
-수집된 바디는 **admin만** 볼 수 있습니다. Web은 admin이 아닌 사용자에게 `body` attribute를
-가리고, admin이 바디를 열람할 때마다 `audit_events`에 기록합니다. 바디는
+수집된 바디는 로그인한 사용자라면 역할과 관계없이 볼 수 있고, API 토큰으로도 읽을 수 있습니다.
+바디를 열 때마다 [감사 로그](./audit-log)에 **바디 열람**으로 남습니다. 바디는
 `EVERYUP_RETENTION_BODYCAPTUREDAYS`일(기본 7일)이 지나면 지우고, 트레이스는 남깁니다.
 
 ### Node.js
@@ -209,7 +209,7 @@ Starlette에서 스트리밍 응답의 바디를 캡처하는 것은 더 복잡�
 
 ## 로그를 요청에 연결하기
 
-Trace 패널은 같은 **trace ID**를 가진 로그·span·API 요청을 한 요청으로 묶어 보여줍니다.
+트레이스 패널은 같은 **trace ID**를 가진 로그·span·API 요청을 한 요청으로 묶어 보여줍니다.
 애플리케이션 로그를 이 패널에 표시하려면 다음과 같이 합니다.
 
 - **OTLP 로그를 쓰는 경우**: SDK의 로그 exporter와 로깅 연동을 설정하세요. 요청 안에서 남긴 로그에

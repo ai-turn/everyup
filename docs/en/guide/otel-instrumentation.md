@@ -47,7 +47,7 @@ Send requests to the app, then check **상세 수집 적용 결과** (apply resu
 Web shows **설정 적용 검증 완료** (configuration verified) separately from **실행 시작 이후 새 트레이스 수신**
 (new traces since the run started). Traces may arrive through other paths such as eBPF, so receipt
 alone does not prove header and body capture works. Inspect headers in the trace and, if you enabled
-body capture, inspect the captured bodies as an admin. A lack of traces due to no traffic does not trigger a rollback.
+body capture, inspect the captured bodies too. A lack of traces due to no traffic does not trigger a rollback.
 
 Run the following on the server with the application's Compose file to check status or restore the
 previous settings. The `status` and `verify` commands below check local state.
@@ -123,14 +123,14 @@ Span duration becomes the request latency (sub-millisecond rounds up to 1ms).
 
 Headers ride on the standard OTel span attributes
 `http.request.header.<name>` / `http.response.header.<name>` and show up in the
-Trace panel's **Headers** section. Capture is allowlist-based per language:
+trace panel’s **헤더** (Headers) section. Capture is allowlist-based per language:
 
 | Language | How |
 | --- | --- |
 | Java (agent jar) | `OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS=content-type,user-agent` (and `..._CAPTURE_RESPONSE_HEADERS`) |
 | Node (EveryUp bundle) | `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST=content-type,user-agent` (and `..._SERVER_RESPONSE`) |
 | Python (`opentelemetry-instrument`) | `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST=content-type,user-agent` |
-| Other / manual SDK | set the attributes yourself on the SERVER span |
+| Other or manual SDK | set the attributes yourself on the SERVER span |
 
 Sensitive headers (`authorization`, `cookie`, `set-cookie`, `x-api-key`, ...)
 are masked at ingest **regardless of what you capture** — both dash and
@@ -148,8 +148,8 @@ request span:
 - Keep bodies small (the bundle default is 8KiB). Web enforces a 64KiB
   server-side cap and flags anything above it as truncated.
 
-Captured bodies are **admin-only**: Web redacts the `body` attribute for
-non-admin users, records every admin view in `audit_events`, and strips the
+Any signed-in user can read captured bodies, whatever their role, and so can API tokens.
+Every view is recorded in the [audit log](./audit-log) as a body view. Web strips the
 bodies after `EVERYUP_RETENTION_BODYCAPTUREDAYS` days (default 7); the traces stay.
 
 ### Node.js
@@ -222,7 +222,7 @@ start with request bodies.
 
 ## Correlating logs with a request
 
-The Trace panel combines spans, API requests, and logs with the same **trace ID**.
+The trace panel combines spans, API requests, and logs with the same **trace ID**.
 To associate your application logs with a request:
 
 - **Using OTLP logs**: configure the SDK log exporter and logging integration. Logs emitted inside

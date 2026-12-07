@@ -17,7 +17,7 @@ user's next request** (no new login needed).
 
 A read-only account does not see add buttons or row **More** menus, and **환경 설정** (Settings) shows a
 **권한** (Permissions) note instead of the users entry. Primary actions in detail headers (for example
-**일시 중지** (Pause) on a monitor, **서버 설정** (Server settings)) stay in place but are disabled, with the
+**일시정지** (Pause) on a monitor, **서버 설정** (Server settings)) stay in place but are disabled, with the
 reason on hover. The account line at the bottom of the sidebar shows the current role.
 
 ## Inviting a user
@@ -38,7 +38,7 @@ next to the list.
 - **Temporary password**: the panel shows the password once. The user must choose a new password at the first
   login and cannot use any other screen until then.
 
-::: warning Public address
+::: warning Without EVERYUP_PUBLIC_URL, invite links lack the address
 The start of the invite link (`https://…`) comes from `EVERYUP_PUBLIC_URL` (the same setting alert messages
 use for links). Without it only the path (`/invite/…`) is shown, with a warning; prepend your EveryUp address
 before sending it.
@@ -78,7 +78,7 @@ unlocked admin.
 
 ## Upgrading
 
-On start, migrateV71 adds columns to `users` and creates `user_links`. The existing admin and signed-in
+The upgraded Web updates its tables automatically on start. The existing admin and signed-in
 sessions keep working, and first-run setup is unchanged. Nothing to do.
 
 ## Security notes

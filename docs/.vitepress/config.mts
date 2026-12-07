@@ -42,8 +42,10 @@ export default defineConfig({
       const render = md.render.bind(md)
       md.render = (src, env) => {
         const html = render(src, env)
-        if (env?.relativePath?.startsWith('en/')) return html
-        return html
+        // 제목 뒤의 사용자 지정 앵커({#notes})가 앵커 이름에 그대로 들어가 "참고 {#notes}"로 읽혔다
+        const named = html.replace(/(aria-label="Permalink to &quot;.*?)\s*\{#[^}]*\}(&quot;")/g, '$1$2')
+        if (env?.relativePath?.startsWith('en/')) return named
+        return named
           .replaceAll('title="Copy Code"', 'title="코드 복사"')
           .replace(/aria-label="Permalink to &quot;(.*?)&quot;"/g, 'aria-label="&quot;$1&quot; 섹션 링크"')
       }
@@ -79,9 +81,8 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', href: '/everyup/images/logo.webp' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    // 모바일 브라우저 주소창 색 = 페이지 바탕(custom.css --vp-c-bg)
-    ['meta', { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' }],
-    ['meta', { name: 'theme-color', content: '#0a0a0b', media: '(prefers-color-scheme: dark)' }],
+    // 모바일 브라우저 주소창 색 = 페이지 바탕(custom.css --vp-c-bg). 사이트의 테마 전환을 따르도록 theme/index.ts가 바꾼다
+    ['meta', { name: 'theme-color', content: '#ffffff' }],
     // 한국어는 어절 단위로 줄바꿈 ("모니터/링" 방지)
     ['style', {}, 'html:lang(ko) { word-break: keep-all; }'],
   ],
@@ -124,8 +125,9 @@ export default defineConfig({
       description: '업타임·로그·API 응답 시간·서버 자원을 한 화면에서 보고, 정해 둔 규칙대로 알림을 받는 팀용 셀프호스팅 모니터링입니다.',
       themeConfig: {
         nav: [
-          { text: '가이드', link: '/guide/introduction' },
-          { text: '레퍼런스', link: '/reference/web' },
+          // activeMatch: 가이드·레퍼런스의 어느 쪽에서든 상단 메뉴가 현재 위치를 표시한다(기본은 링크한 첫 쪽에서만)
+          { text: '가이드', link: '/guide/introduction', activeMatch: '^/guide/' },
+          { text: '레퍼런스', link: '/reference/web', activeMatch: '^/reference/' },
           { text: '데모', link: DEMO },
           versionNav('릴리스'),
         ],
@@ -157,7 +159,7 @@ export default defineConfig({
               { text: '업그레이드·제거', link: '/guide/upgrade-uninstall' },
               { text: '리버스 프록시', link: '/guide/reverse-proxy' },
               { text: '백업·복원', link: '/guide/backup-restore' },
-              { text: '트러블슈팅', link: '/guide/troubleshooting' },
+              { text: '문제 해결', link: '/guide/troubleshooting' },
             ],
           },
           {
@@ -174,8 +176,9 @@ export default defineConfig({
         outline: { label: '이 페이지에서' },
         docFooter: { prev: '이전', next: '다음' },
         darkModeSwitchLabel: '테마',
-        darkModeSwitchTitle: '다크 테마로 전환',
-        lightModeSwitchTitle: '라이트 테마로 전환',
+        // 스위치(role=switch)의 이름은 상태와 함께 바뀌면 안 된다: "다크 테마, 켜짐/꺼짐"으로 읽힌다
+        darkModeSwitchTitle: '다크 테마',
+        lightModeSwitchTitle: '다크 테마',
         skipToContentLabel: '본문으로 건너뛰기',
         // 기본 형식은 '26. 10. 4. 오후 8:09'처럼 연도가 두 자리라 모호하다
         lastUpdated: { text: '마지막 수정', formatOptions: { dateStyle: 'long' } },
@@ -184,7 +187,7 @@ export default defineConfig({
         sidebarMenuLabel: '메뉴',
         returnToTopLabel: '맨 위로',
         langMenuLabel: '언어',
-        notFound: { title: '페이지를 찾을 수 없습니다', quote: '', linkText: '홈으로' },
+        notFound: { title: '페이지를 찾을 수 없습니다', quote: '', linkText: '홈으로', linkLabel: '홈으로' },
         // 사이드바가 없는 페이지(홈)에만 보인다
         footer: { message: footer('/everyup/guide/introduction', '가이드', '변경 내역', 'GitHub 이슈', 'MIT 라이선스') },
       },
@@ -196,8 +199,8 @@ export default defineConfig({
       description: 'Self-hosted monitoring for uptime, logs, API response times, and server resources, with alerts based on the rules you configure',
       themeConfig: {
         nav: [
-          { text: 'Guide', link: '/en/guide/introduction' },
-          { text: 'Reference', link: '/en/reference/web' },
+          { text: 'Guide', link: '/en/guide/introduction', activeMatch: '^/en/guide/' },
+          { text: 'Reference', link: '/en/reference/web', activeMatch: '^/en/reference/' },
           { text: 'Demo', link: DEMO },
           versionNav('Releases'),
         ],
@@ -243,6 +246,8 @@ export default defineConfig({
           },
         ],
         editLink: { pattern: `${GH}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
+        darkModeSwitchTitle: 'Dark theme',
+        lightModeSwitchTitle: 'Dark theme',
         lastUpdated: { formatOptions: { dateStyle: 'long' } },
         socialLinks: [{ icon: 'github', link: GH, ariaLabel: 'GitHub repository' }],
         footer: { message: footer('/everyup/en/guide/introduction', 'Guide', 'Changelog', 'GitHub Issues', 'MIT License') },

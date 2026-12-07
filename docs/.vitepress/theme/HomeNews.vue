@@ -12,7 +12,7 @@ const news = computed<{ label: string; text: string; link: string } | undefined>
   <a v-if="news" class="home-news" :href="news.link" target="_blank" rel="noopener">
     <span class="home-news-label">{{ news.label }}</span>
     <span class="home-news-text">{{ news.text }}</span>
-    <!-- lucide arrow-up-right: 새 탭으로 연다 (히어로 데모 보기 버튼과 같은 표시, custom.css) -->
+    <!-- lucide arrow-up-right: 새 탭으로 연다 (히어로 데모 보기 버튼과 같은 표시, custom.css). 낭독기에는 a11y.ts가 "새 탭에서 열림"을 붙인다 -->
     <svg class="home-news-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></svg>
   </a>
 </template>
@@ -30,20 +30,15 @@ const news = computed<{ label: string; text: string; link: string } | undefined>
   padding: 4px 12px 4px 4px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 16px;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--home-text-caption);
+  line-height: 1.55;
   color: var(--vp-c-text-2);
-  transition: border-color 0.2s, color 0.2s;
 }
 @media (hover: hover) {
   .home-news:hover {
     border-color: var(--vp-c-brand-1);
     color: var(--vp-c-text-1);
   }
-}
-.home-news:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
 }
 .home-news-label {
   flex: none;
@@ -61,12 +56,7 @@ const news = computed<{ label: string; text: string; link: string } | undefined>
 }
 .home-news-arrow {
   flex: none;
-  width: 14px;
-  height: 14px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-news {
-    transition: none;
-  }
+  width: 16px;
+  height: 16px;
 }
 </style>

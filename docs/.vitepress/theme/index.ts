@@ -1,4 +1,6 @@
-import { h } from 'vue'
+import { h, onMounted, watch } from 'vue'
+import { useData } from 'vitepress'
+import { setupA11y } from './a11y'
 // 본문 폰트는 아래에서 싣는 Pretendard만 쓴다. 기본 테마의 Inter는 받기만 하고 화면에 쓰이지 않았다.
 import DefaultTheme from 'vitepress/theme-without-fonts'
 // 공개 API가 아니라 내부 컴포넌트다(vitepress가 ./dist/*를 export). 버전을 올릴 때 경로를 확인할 것.
@@ -42,5 +44,21 @@ export default {
   // 소개 페이지 마크다운에서 <Topology />로 쓴다
   enhanceApp({ app }) {
     app.component('Topology', Topology)
+    if (typeof window === 'undefined') return
+    // 감속 모드: 라우터·목차의 window.scrollTo({ behavior: 'smooth' })는 CSS의 scroll-behavior 재설정을 따르지 않는다
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const scrollTo = window.scrollTo.bind(window) as (...a: unknown[]) => void
+    window.scrollTo = ((...a: unknown[]) => {
+      if (reduce.matches && a[0] && typeof a[0] === 'object') a[0] = { ...a[0], behavior: 'auto' }
+      scrollTo(...a)
+    }) as typeof window.scrollTo
+  },
+  setup() {
+    const { isDark } = useData()
+    onMounted(() => {
+      setupA11y()
+      // 주소창 색은 OS 설정이 아니라 사이트의 테마 전환을 따른다(config.mts의 theme-color는 첫 그림용)
+      watch(isDark, (dark) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0a0a0b' : '#ffffff'), { immediate: true })
+    })
   },
 }

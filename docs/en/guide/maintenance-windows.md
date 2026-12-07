@@ -47,7 +47,7 @@ a new window with the same targets and length.
   window failed, the failure colour wins. Hovering a maintenance day shows the run and how the rest of the day went
   (`그 밖의 시간 정상 288/288`, all 288 other checks succeeded).
 
-::: tip Existing records
+::: tip A window only applies to checks after it is created
 A window applies to checks taken after it is created. Deleting a window keeps the checks taken during it out of
 uptime.
 :::

@@ -11,7 +11,7 @@ Linux host, eBPF observes host processes to build traces and the Docker Collecto
 attributes each span to the matching container. Docker Desktop has the
 PID-translation limitation, so use [app-side OpenTelemetry](./otel-instrumentation)
 when automatic service attribution is unavailable. The kernel and permission requirements are
-under [Notes](#notes).
+under [Requirements and limits](#notes).
 
 ## How it works
 
@@ -38,7 +38,7 @@ The Collector's correlation diagnostic additionally checks whether the option is
 Linux is 5.17 or newer, and the kernel Lockdown state. Passing these checks does not guarantee
 correlation for every runtime.
 
-## Notes {#notes}
+## Requirements and limits {#notes}
 
 - The Collector's host diagnostic checks amd64 or arm64, Linux kernel 5.8 or newer, and BTF
   (`/sys/kernel/btf/vmlinux`). RHEL-family kernels with 4.18 or newer backports are also included

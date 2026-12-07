@@ -17,15 +17,15 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
     <p class="home-lede">
       {{
         ko
-          ? 'Web만 실행해도 업타임 모니터는 바로 추가할 수 있습니다. Docker 환경은 나중에 연결해도 됩니다.'
-          : 'Run Web and add uptime monitors right away. Connect Docker environments later.'
+          ? 'Web만 실행해도 업타임 모니터는 바로 추가할 수 있습니다. Docker Collector는 나중에 설치해도 됩니다.'
+          : 'Run Web alone and you can add uptime monitors right away. You can install the Docker Collector later.'
       }}
     </p>
     <!-- VPButton은 href에 base를 직접 붙인다: withBase를 거친 link()를 넘기면 /everyup/everyup/이 된다 -->
     <VPButton tag="a" size="medium" theme="brand" :text="ko ? '시작하기' : 'Get started'" :href="(ko ? '' : '/en') + '/guide/quickstart'" />
-    <nav class="home-closing-links" :aria-label="ko ? 'Docker 없이 시작하기' : 'Connect other targets'">
-      <span>{{ ko ? 'Docker가 없다면:' : 'Connect other targets:' }}</span>
-      <a :href="link('/guide/uptime-monitors')">{{ ko ? '공개 URL·TCP 포트 검사' : 'Public URLs and TCP ports' }}</a>
+    <nav class="home-closing-links" :aria-label="ko ? 'Docker 없이 시작하기' : 'Start without Docker'">
+      <span>{{ ko ? 'Docker가 없다면:' : 'Without Docker:' }}</span>
+      <a :href="link('/guide/uptime-monitors')">{{ ko ? '공개 URL·TCP 포트 체크' : 'Public URLs and TCP ports' }}</a>
       <a :href="link('/guide/monitoring-setup') + '#direct-otel'">{{ ko ? 'Docker 밖의 앱 연결' : 'Apps outside Docker' }}</a>
     </nav>
   </section>
@@ -52,8 +52,8 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
   justify-content: center;
   gap: 0 16px;
   margin-top: var(--home-gap-xs);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--home-text-ui);
+  line-height: 1.6;
   color: var(--vp-c-text-2);
 }
 /* 휴대폰에서는 "Docker가 없다면:"을 한 줄로 두고 링크 둘을 그 아래 한 줄에 둔다 (링크 하나만 홀로 다음 줄로 떨어졌다) */

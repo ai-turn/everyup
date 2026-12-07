@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
 
 // 홈 기능 카드. 홈 frontmatter의 cards 항목이다.
-// 카드마다 행동은 둘로 나눠 섞이지 않게 한다: 제목(점선 밑줄 + 모니터 아이콘)은 위쪽 캐러셀에서 그 화면을 열고,
+// 카드마다 행동은 둘로 나눠 섞이지 않게 한다: 제목(옅은 실선 밑줄 + 모니터 아이콘)은 위쪽 캐러셀에서 그 화면을 열고,
 // 아래 파란 글자 링크 하나가 가이드로 간다. 예전에는 바닥에 링크와 "↑ 화면 보기"가 나란히 있어
 // 둘이 경쟁했고 위 화살표는 "맨 위로"처럼 읽혔다.
 // VitePress 기본 기능 카드는 카드 전체가 링크라 그 안에 버튼을 둘 수 없어 직접 그린다. 격자는 기본 VPFeatures(1·2·3열)와 같다.
@@ -59,7 +59,7 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
           <template v-else>{{ c.title }}</template>
         </h3>
         <p class="home-feature-details">{{ c.details }}</p>
-        <a :href="withBase(c.link)" class="home-feature-link">{{ lastWord(c.linkText)[0] }}<span class="home-feature-link-end">{{ lastWord(c.linkText)[1] }}<span class="vpi-arrow-right" aria-hidden="true" /></span></a>
+        <a :href="withBase(c.link)" class="home-feature-link">{{ lastWord(c.linkText)[0] }}<span class="home-feature-link-end">{{ lastWord(c.linkText)[1] }}<!-- lucide arrow-right --><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg></span></a>
       </li>
     </ul>
   </section>
@@ -69,7 +69,7 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
 /* 폭·좌우 여백·위 간격은 .home-section (custom.css) */
 .home-features-grid {
   display: grid;
-  gap: 16px;
+  gap: var(--home-gap-sm);
   padding: 0;
   list-style: none;
 }
@@ -78,7 +78,8 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (min-width: 768px) {
+/* 3열은 960px부터: 768px에서는 카드 폭이 200px 남짓이라 제목과 설명이 몇 글자마다 꺾였다 */
+@media (min-width: 960px) {
   .home-features-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -90,7 +91,7 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
   align-items: flex-start;
   padding: 24px 24px 12px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
+  border-radius: 8px; /* 제품 상자와 같다(DESIGN.md §3.2) */
   background-color: var(--vp-c-bg-alt);
 }
 .home-feature-icon {
@@ -101,20 +102,20 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
 }
 .home-feature-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--home-text-lede);
   line-height: 1.5;
   font-weight: 600;
   color: var(--vp-c-text-1);
 }
-/* 제목 버튼: 점선 밑줄이 쉴 때도 누를 수 있다는 것을 보이고(터치에는 hover가 없다), 모니터 아이콘이 "화면이 열린다"를 알린다.
-   실선 밑줄(아래 가이드 링크)과 모양을 달리해 페이지 이동이 아니라는 것을 구분한다. hover하면 강조색 */
+/* 제목 버튼: 옅은 밑줄이 쉴 때도 누를 수 있다는 것을 보이고(터치에는 hover가 없다), 모니터 아이콘이 "화면이 열린다"를 알린다.
+   점선은 용어 풀이(툴팁)처럼 읽혀 쓰지 않는다. 아래 가이드 링크(파랑)와는 글자색과 아이콘으로 구분한다. hover하면 강조색 */
 .home-feature-show {
   display: inline;
   padding: 0;
   font: inherit;
   text-align: left;
   color: inherit;
-  text-decoration: underline dotted;
+  text-decoration: underline;
   text-decoration-color: var(--vp-c-text-3);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
@@ -125,7 +126,6 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
   margin-left: 6px;
   vertical-align: -2px;
   color: var(--vp-c-text-2);
-  transition: color 0.2s;
 }
 @media (hover: hover) {
   .home-feature-show:hover,
@@ -140,18 +140,19 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
 .home-feature-details {
   flex-grow: 1;
   padding-top: 8px;
-  font-size: 0.875rem; /* 14px */
-  line-height: 1.7;
-  font-weight: 500;
+  font-size: var(--home-text-body);
+  line-height: var(--home-leading-body);
+  font-weight: 400;
   color: var(--vp-c-text-2);
+  text-wrap: pretty;
 }
 .home-feature-link {
   /* 글줄(inline-block)로 두어 링크가 두 줄로 꺾여도 화살표가 마지막 낱말 뒤에 붙는다.
      inline-flex였을 때는 글이 꺾이면 화살표가 카드 오른쪽 끝으로 떨어졌다. 한 줄일 때 높이 44px (10 + 24 + 10) */
   display: inline-block;
-  margin-top: 4px;
+  margin-top: var(--home-gap-xs);
   padding: 10px 0;
-  font-size: 14px;
+  font-size: var(--home-text-ui);
   line-height: 24px;
   font-weight: 500;
   color: var(--vp-c-brand-1);
@@ -161,20 +162,14 @@ const show = (image: string) => window.dispatchEvent(new CustomEvent(SHOW_SCREEN
 .home-feature-link-end {
   white-space: nowrap;
 }
-.home-feature-link .vpi-arrow-right {
+.home-feature-link svg {
   display: inline-block;
   margin-left: 6px;
-  vertical-align: -2px;
+  vertical-align: -3px;
 }
+/* 링은 custom.css의 공통 포커스 규칙 */
 .home-feature-link:focus-visible,
 .home-feature-show:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
   border-radius: 4px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-feature-show svg {
-    transition: none;
-  }
 }
 </style>

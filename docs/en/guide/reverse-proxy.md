@@ -18,10 +18,10 @@ services:
       # EVERYUP_PROXY_HEADER: X-Real-IP       # default X-Forwarded-For
 ```
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `EVERYUP_TRUSTED_PROXIES` | empty | IPs or CIDRs of proxies whose header is believed (`10.0.0.0/8, 172.18.0.2`). Empty: no header is believed |
-| `EVERYUP_PROXY_HEADER` | `X-Forwarded-For` | The header the proxy puts the client IP in: `X-Forwarded-For` or `X-Real-IP` |
+- **`EVERYUP_TRUSTED_PROXIES`** · default empty\
+  IPs or CIDRs of proxies whose header is believed (`10.0.0.0/8, 172.18.0.2`). Empty: no header is believed
+- **`EVERYUP_PROXY_HEADER`** · default `X-Forwarded-For`\
+  The header the proxy puts the client IP in: `X-Forwarded-For` or `X-Real-IP`
 
 For a proxy container on the same Docker network, use that network's range (`Subnet` in
 `docker network inspect`). For a proxy running on the host, use the Docker bridge gateway address. An

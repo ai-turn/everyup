@@ -73,7 +73,7 @@ If it does not open, see [The dashboard does not open](./troubleshooting#web-not
 
 ## 2. Add an uptime monitor (browser)
 
-On the **서버** (Servers) screen, click **추가** (Add) to create a server; a name is all it needs. When
+On the **서버** (Servers) screen, click **서버 추가** (Add server) to create a server; a name is all it needs. When
 the server opens, click **업타임 모니터 추가** (Add uptime monitor). Leave **체크 방식** (Check type) at
 **HTTP**, enter a **이름** (Name) and the public **URL** to check (for example
 `https://api.example.com/health`), and click **추가** (Add). The other fields can keep their defaults.
@@ -92,10 +92,10 @@ capabilities you need.
 
 | Data | Dashboard path |
 | --- | --- |
-| Logs | **서버** (Servers) → a server → **로그** (Logs) tab → **로그 연결** (Connect logs) |
-| API requests and traces | **서버** (Servers) → a server → **API 요청** (API requests) tab → **API 요청 연결** (Connect API requests) |
-| App metrics | **서버** (Servers) → a server → **메트릭** (Metrics) tab → **메트릭 연결** (Connect metrics) |
-| Server resources | **서버** (Servers) → a server → **인프라** (Infrastructure) tab → **인프라 연결** (Connect infrastructure) |
+| Logs | **서버** (Servers) › a server › **로그** (Logs) tab › **로그 연결** (Connect logs) |
+| API requests and traces | **서버** (Servers) › a server › **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
+| App metrics | **서버** (Servers) › a server › **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
+| Server resources | **서버** (Servers) › a server › **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
 The same buttons on the server's **개요** (Overview) tab open the same dialog in that tab. The dialog's
 first line, **적용 범위** (Scope), says what the connection applies to and what the app or server has to

@@ -67,14 +67,14 @@ The list shows the name and prefix (`eu_a1b2…9xyz`), scope, expiry, last use (
 
 ## Upgrading
 
-At startup, migrateV72 creates the `api_tokens` table. Operators have nothing to do.
+The upgraded Web creates the tables it needs on start. Operators have nothing to do.
 
 ## Security notes
 
 - A token is 40 base62 characters from `crypto/rand` (about 238 bits). The server stores only its SHA-256
   hash and a display prefix (the first and last four characters); the raw value is in the create response
   once.
-- Scopes are enforced by the server's role middleware (`RoleGuard`), not the UI. Read-only accounts cannot
+- Scopes are enforced by the server on every request, not by the UI. Read-only accounts cannot
   use this page or the `/api-tokens` API.
 - Tokens are accepted only in the `Authorization: Bearer` header, never from a cookie or query string.
 - Creating, renaming, revoking and expiry, and requests made with a revoked or expired token, are

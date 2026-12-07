@@ -65,8 +65,10 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
   `development` enables verbose errors and stack traces
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
   CORS allowed origins; set when the frontend is served from another domain (e.g. `https://app.example.com`)
-- **`EVERYUP_TRUSTED_PROXIES`**  IPs or CIDRs (comma-separated) of reverse proxies whose client IP header is believed. Empty: no header is believed. See [Reverse proxy](../guide/reverse-proxy.md)
-- **`EVERYUP_PROXY_HEADER`** · default `X-Forwarded-For`  The header a trusted proxy puts the client IP in (`X-Forwarded-For` or `X-Real-IP`)
+- **`EVERYUP_TRUSTED_PROXIES`**\
+  IPs or CIDRs (comma-separated) of reverse proxies whose client IP header is believed. Empty: no header is believed. Examples are in [Reverse proxy](../guide/reverse-proxy.md)
+- **`EVERYUP_PROXY_HEADER`** · default `X-Forwarded-For`\
+  The header a trusted proxy puts the client IP in (`X-Forwarded-For` or `X-Real-IP`)
 - **`EVERYUP_DATABASE_PATH`** · default `./data/monitoring.db`\
   SQLite file path (the Docker image persists `/app/data`)
 
@@ -108,7 +110,7 @@ value is read as days.
 ### Alerts
 
 - **`EVERYUP_ALERTS_CONSECUTIVEFAILURES`** · default `3`\
-  Consecutive failures before a service is marked down
+  Consecutive failures before a target is counted as down
 - **`EVERYUP_ALERTS_LOGALERTCOOLDOWN`** · default `5`\
   Minimum minutes before the same log alert is sent again
 

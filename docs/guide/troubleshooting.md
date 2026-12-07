@@ -1,4 +1,4 @@
-# 트러블슈팅
+# 문제 해결
 
 각 항목은 **증상 → 확인 → 해결** 순서입니다. 명령마다 어느 서버에서 실행하는지 적어 두었습니다.
 설치를 처음부터 다시 하고 싶다면 [업그레이드·제거](./upgrade-uninstall#reinstall)를 참고하세요.
@@ -100,7 +100,7 @@ sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/com
 
 ## Docker Collector가 Docker 소켓을 읽지 못합니다 {#docker-socket}
 
-**증상**: `everyup-agent` 로그에 `query docker socket … permission denied`가 보이고 서비스가 나타나지 않습니다.
+**증상**: `everyup-agent` 로그에 `query docker socket … permission denied`가 보이고 컨테이너가 나타나지 않습니다.
 
 **해결**: 한 줄 설치기는 Docker 소켓의 group ID를 감지해 `EVERYUP_DOCKER_GID`를 자동으로
 기록합니다. 수동 배포라면 이 값을 `stat -c '%g' /var/run/docker.sock` 결과로 설정하고
@@ -110,7 +110,7 @@ sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/com
 
 ## 로그가 보이지 않습니다 {#no-logs}
 
-**증상**: 서비스는 보이지만 로그 탭이 비어 있습니다.
+**증상**: 컨테이너는 보이지만 로그 탭이 비어 있습니다.
 
 **확인** (모니터링할 서버에서):
 

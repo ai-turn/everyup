@@ -28,8 +28,8 @@ const items = computed<Item[]>(() =>
         {
           q: 'Docker 없이도 쓸 수 있나요?',
           a: [
-            '대시보드 서버에는 Docker가 필요합니다. Web을 컨테이너로 실행하기 때문입니다. 모니터링할 서버에는 Docker가 없어도 됩니다.',
-            '웹사이트와 포트는 Web만 있으면 HTTP·TCP·Ping으로 검사할 수 있고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector로 보냅니다.',
+            'Web을 컨테이너로 실행하므로 대시보드 서버에는 Docker가 필요합니다. 모니터링할 서버에는 Docker가 없어도 됩니다.',
+            '웹사이트와 포트는 Web만 있어도 HTTP·TCP·Ping 체크로 지켜보고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 로그와 트레이스를 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector로 보냅니다.',
           ],
           links: [
             { text: '업타임 모니터 추가하기', href: '/guide/uptime-monitors' },
@@ -39,12 +39,12 @@ const items = computed<Item[]>(() =>
         {
           q: 'docker.sock을 마운트해도 안전한가요?',
           a: [
-            'Docker Collector 설치 명령은 Docker 소켓을 읽기 전용(<code>:ro</code>)으로 마운트합니다. Collector는 이 소켓으로 컨테이너 목록과 상세 정보, 로그, 자원 사용량을 읽기만 합니다. 컨테이너를 만들거나 멈추거나 지우는 요청은 보내지 않습니다.',
-            '다만 <code>:ro</code>는 소켓 파일을 고치지 못하게 할 뿐이고, Docker API 권한까지 줄이지는 않습니다. 권한을 더 좁히려면 Collector 앞에 Docker socket proxy를 두세요. API 요청 자동 수집을 켜면 eBPF Observer가 <code>privileged</code> 권한으로 따로 실행되니, 허용할 수 없는 호스트에서는 이 기능을 끄세요.',
+            'Docker Collector 설치 명령은 Docker 소켓을 읽기 전용(<code>:ro</code>)으로 마운트합니다. Docker Collector는 이 소켓으로 컨테이너 목록과 상세 정보, 로그, 자원 사용량을 읽기만 합니다. 컨테이너를 만들거나 멈추거나 지우는 요청은 보내지 않습니다.',
+            '다만 <code>:ro</code>는 소켓 파일을 고치지 못하게 할 뿐이고, Docker API 권한까지 줄이지는 않습니다. 권한을 더 좁히려면 Docker Collector 앞에 Docker socket proxy를 두세요. API 요청 자동 수집을 켜면 eBPF Observer가 <code>privileged</code> 권한과 호스트 PID 네임스페이스(<code>pid: host</code>)로 따로 실행되니, 허용할 수 없는 호스트에서는 이 기능을 끄세요.',
           ],
           links: [
-            { text: 'Collector가 모으는 데이터', href: '/guide/introduction#docker-collector' },
-            { text: 'Docker socket proxy 설정', href: `${GH}/blob/main/agent/docs/docker-socket-proxy.md` },
+            { text: 'Docker Collector가 모으는 데이터 보기', href: '/guide/introduction#docker-collector' },
+            { text: 'Docker socket proxy 설정 (영문)', href: `${GH}/blob/main/agent/docs/docker-socket-proxy.md` },
           ],
         },
         {
@@ -57,7 +57,7 @@ const items = computed<Item[]>(() =>
         {
           q: '데이터는 얼마나 보관되고 어떻게 백업하나요?',
           a: [
-            '기본 보존 기간은 로그 3일, 업타임 체크 기록·트레이스·호스트 메트릭 7일, API 요청 14일, 감사 로그 90일입니다. 메트릭·로그·감사 로그의 보존 기간은 환경 설정에서 바꾸고, 나머지는 환경변수로 바꿉니다.',
+            '기본 보존 기간은 로그 3일, 업타임 체크 기록·트레이스·호스트 메트릭 7일, API 요청 14일, 감사 로그 90일입니다. 환경 설정에서는 업타임 체크 기록(화면의 메트릭 보존 기간), 로그, 감사 로그의 보존 기간을 바꾸고, 호스트 메트릭을 비롯한 나머지는 환경변수로 바꿉니다.',
             '데이터는 <code>/app/data</code> 볼륨의 SQLite 파일(<code>monitoring.db</code>)에 들어 있습니다. 컨테이너를 멈추고 이 디렉터리를 복사하면 백업이 됩니다. 자동으로 만든 암호화 키(<code>.encryption_key</code>)도 같은 곳에 있으니 함께 보관하세요.',
           ],
           links: [
@@ -81,11 +81,11 @@ const items = computed<Item[]>(() =>
         {
           q: 'Is it safe to mount docker.sock?',
           a: [
-            'The Docker Collector install command mounts the Docker socket read-only (<code>:ro</code>). The collector only reads the container list and details, logs, and resource usage through it. It never sends requests that create, stop, or remove containers.',
-            'Note that <code>:ro</code> only stops changes to the socket file; it does not narrow Docker API access. To narrow it, put a Docker socket proxy in front of the collector. Turning on automatic API collection runs the eBPF Observer separately with <code>privileged</code> access, so leave it off on hosts that cannot allow that.',
+            'The Docker Collector install command mounts the Docker socket read-only (<code>:ro</code>). The Docker Collector only reads the container list and details, logs, and resource usage through it. It never sends requests that create, stop, or remove containers.',
+            'Note that <code>:ro</code> only stops changes to the socket file; it does not narrow Docker API access. To narrow it, put a Docker socket proxy in front of the Docker Collector. Turning on automatic API collection runs the eBPF Observer separately with <code>privileged</code> access in the host PID namespace (<code>pid: host</code>), so leave it off on hosts that cannot allow that.',
           ],
           links: [
-            { text: 'What the collector reads', href: '/guide/introduction#docker-collector' },
+            { text: 'What the Docker Collector reads', href: '/guide/introduction#docker-collector' },
             { text: 'Set up a Docker socket proxy', href: `${GH}/blob/main/agent/docs/docker-socket-proxy.md` },
           ],
         },
@@ -99,7 +99,7 @@ const items = computed<Item[]>(() =>
         {
           q: 'How long is data kept, and how do I back it up?',
           a: [
-            'By default, logs are kept for 3 days, uptime check results, traces, and host metrics for 7 days, API requests for 14 days, and the audit log for 90 days. Change metric, log, and audit log retention in the settings, and the rest with environment variables.',
+            'By default, logs are kept for 3 days, uptime check results, traces, and host metrics for 7 days, API requests for 14 days, and the audit log for 90 days. The settings change retention for uptime check results (labelled metrics there), logs, and the audit log; host metrics and the rest use environment variables.',
             'Data lives in a SQLite file (<code>monitoring.db</code>) on the <code>/app/data</code> volume. Stop the container and copy that directory to back it up. The auto-generated encryption key (<code>.encryption_key</code>) is in the same place, so keep it with the backup.',
           ],
           links: [
@@ -134,15 +134,19 @@ const items = computed<Item[]>(() =>
 
 <style scoped>
 /* 폭·좌우 여백·위 간격은 .home-section, 제목은 .home-h2 (custom.css) */
+/* 기능 카드와 같은 3열·같은 간격이다: 질문 목록의 왼쪽 끝이 둘째 카드의 왼쪽 끝과 맞는다 */
 @media (min-width: 960px) {
   .home-faq-inner {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    column-gap: var(--home-gap-md);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--home-gap-sm);
     align-items: start;
   }
   .home-faq-inner > .home-head {
     margin-bottom: 0;
+  }
+  .home-faq-inner > :last-child {
+    grid-column: span 2;
   }
 }
 .home-faq-item {
@@ -168,52 +172,54 @@ const items = computed<Item[]>(() =>
 .home-faq-item summary::-webkit-details-marker {
   display: none;
 }
-/* 펼침 표시: lucide chevron-down과 같은 모양을 CSS로 그린다 */
+/* 펼침 표시: lucide chevron-down 16px(선 1.75)을 mask로 그려 글자색(hover 포함)을 그대로 받는다 */
 .home-faq-item summary::after {
   content: '';
   flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: 4px;
-  border-right: 1.75px solid var(--vp-c-text-2);
-  border-bottom: 1.75px solid var(--vp-c-text-2);
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform 0.2s;
+  width: 16px;
+  height: 16px;
+  background-color: var(--vp-c-text-2);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 0.15s ease-out;
 }
 .home-faq-item[open] summary::after {
-  transform: translateY(2px) rotate(-135deg);
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-faq-item summary::after {
-    transition: none;
-  }
+  transform: rotate(180deg);
 }
 @media (hover: hover) {
   .home-faq-item summary:hover {
     color: var(--vp-c-brand-1);
   }
+  .home-faq-item summary:hover::after {
+    background-color: currentColor;
+  }
+}
+@media (forced-colors: active) {
+  .home-faq-item summary::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
 }
 .home-faq-item summary:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
   border-radius: 4px;
 }
 .home-faq-answer {
   padding-bottom: 16px;
 }
+/* 넓은 화면에서도 한 줄이 한글 40자 안팎에서 꺾이게 한다 */
 .home-faq-answer p {
+  max-inline-size: 34em;
   margin: 0 0 8px;
-  font-size: 0.9375rem; /* 15px */
-  line-height: 1.75;
+  font-size: var(--home-text-body);
+  line-height: var(--home-leading-body);
   color: var(--vp-c-text-2);
   text-wrap: pretty;
 }
 .home-faq-answer :deep(code) {
-  padding: 1px 4px;
+  padding: 0.15em 0.3em;
   border-radius: 4px;
   background-color: var(--vp-code-bg); /* 문서 본문의 인라인 코드와 같은 표면 */
   font-family: var(--vp-font-family-mono);
-  font-size: 13px;
+  font-size: 0.875em;
   color: var(--vp-code-color);
 }
 .home-faq-links {
@@ -225,7 +231,7 @@ const items = computed<Item[]>(() =>
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-size: 14px;
+  font-size: var(--home-text-ui);
   font-weight: 500;
   color: var(--vp-c-brand-1);
   text-decoration: underline;

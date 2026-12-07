@@ -104,10 +104,10 @@ resources through a standard OpenTelemetry Collector. Choose a connection path f
 
 | Data | Dashboard path |
 | --- | --- |
-| Logs | **서버** (Servers) → a server → **로그** (Logs) tab → **로그 연결** (Connect logs) |
-| API requests and traces | **서버** (Servers) → a server → **API 요청** (API requests) tab → **API 요청 연결** (Connect API requests) |
-| App metrics | **서버** (Servers) → a server → **메트릭** (Metrics) tab → **메트릭 연결** (Connect metrics) |
-| Server resources | **서버** (Servers) → a server → **인프라** (Infrastructure) tab → **인프라 연결** (Connect infrastructure) |
+| Logs | **서버** (Servers) › a server › **로그** (Logs) tab › **로그 연결** (Connect logs) |
+| API requests and traces | **서버** (Servers) › a server › **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
+| App metrics | **서버** (Servers) › a server › **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
+| Server resources | **서버** (Servers) › a server › **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
 A connection starts where its data will show. The same buttons on the server's **개요** (Overview) tab
 open the same dialog in that tab. Traces are not connected separately: connecting **API 요청** (API
@@ -126,8 +126,6 @@ dialog suggests. If the same host's Docker Collector is installed on another ser
 
 ![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=460}
 ![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=460}
-
-<p class="screenshot-caption">Connection dialogs start with <strong>적용 범위</strong> (Scope) and point to the Docker Collector when the same host has one. The dashboard UI is Korean only.</p>
 
 Connecting an app shows its export address and API Key. If you are new to OpenTelemetry, follow the
 Java, Node.js, or Go guidance to connect the SDK and exporters. Environment variables alone do not

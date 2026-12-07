@@ -45,7 +45,7 @@ carousel:
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'
     title: 응답하지 않는 사이트
-    details: 사이트와 포트는 HTTP·TCP·Ping으로 검사하고, 정기 작업은 하트비트로 지켜봅니다. 응답 본문의 키워드와 인증서 만료일도 확인합니다.
+    details: 사이트와 포트는 HTTP·TCP·Ping 체크로 확인하고, 정기 작업은 하트비트로 지켜봅니다. 응답 본문의 키워드와 인증서 만료일도 확인합니다.
     link: /guide/uptime-monitors
     linkText: 업타임 모니터 추가하기
     screen: uptime
@@ -53,17 +53,17 @@ cards:
     title: 멈춘 컨테이너, 꽉 찬 디스크
     details: 서버에 Docker Collector를 설치하면 컨테이너 상태와 호스트의 CPU·메모리·디스크 사용률이 대시보드에 올라옵니다.
     link: /guide/introduction#docker-collector
-    linkText: 수집 데이터 보기
+    linkText: Docker Collector가 모으는 데이터 보기
     screen: infra
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>'
     title: 느려진 API, 실패한 요청
     details: 앱 코드를 고치지 않아도 eBPF Observer가 응답 시간과 트레이스를 모읍니다. 요청·응답의 헤더와 바디까지 보려면 OpenTelemetry를 연결합니다.
-    link: /guide/ebpf-observer
-    linkText: API 자동 수집 조건 보기
+    link: /guide/ebpf-observer#notes
+    linkText: API 요청 자동 수집 조건 보기
     screen: api
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>'
     title: 반복되는 오류 로그
-    details: 컨테이너와 앱 로그를 한곳에 모읍니다. 오류·경고가 언제 늘었는지 추이로 보여 주고, 같은 메시지는 패턴 하나로 묶습니다.
+    details: 컨테이너와 앱 로그를 한곳에 모읍니다. 오류·경고가 언제 늘었는지 추이로 보여 주고, 숫자나 ID만 다른 메시지는 패턴 하나로 묶습니다.
     link: /guide/introduction#핵심-기능
     linkText: 핵심 기능 표 보기
     screen: logs
@@ -78,5 +78,4 @@ cards:
     details: 계정 권한은 관리자와 읽기 전용 두 가지입니다. 자동화에는 API 토큰을 쓰고, 누가 무엇을 바꿨는지는 감사 로그에 남습니다.
     link: /guide/users-roles
     linkText: 사용자와 역할 보기
-    screen: overview
 ---

@@ -37,7 +37,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 
 #### Channel
 
-1. Add your bot as an **Administrator** of the channel (with "Post Messages" permission).
+1. Add your bot as an **Administrator** of the channel (with “Post Messages” permission).
 2. Send a message in the channel.
 3. Check `getUpdates`. The channel's Chat ID appears there, starting with `-100`.
 
@@ -52,7 +52,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 | Symptom | Cause & Fix |
 |---------|-------------|
 | `getUpdates` returns empty `[]` | The bot hasn't received any messages yet. Send it a message and try again. |
-| Bot doesn't respond in a group | Enable group access: in BotFather, send `/mybots`, select your bot, then Bot Settings → Group Privacy → Turn off. |
+| Bot doesn't respond in a group | Enable group access: in BotFather, send `/mybots`, select your bot, then Bot Settings › Group Privacy › Turn off. |
 | `401 Unauthorized` | Bot Token is invalid or revoked. Generate a new one via `/token` in BotFather. |
 | Test notification not delivered | Double-check the Chat ID. For groups/channels, make sure the bot has been added and has send permission. After updating the settings, use the **테스트** (Test) button in the channel list to retry. |
 
@@ -60,7 +60,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 
 ### 1. Create a webhook
 
-1. In your Discord server, go to **Server Settings** → **Integrations** → **Webhooks**.
+1. In your Discord server, go to **Server Settings** › **Integrations** › **Webhooks**.
 2. Click **New Webhook**.
 3. Give it a name (e.g., `EveryUp Alerts`) and select the **target channel**.
 4. Optionally upload a custom avatar.
@@ -81,7 +81,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 | Symptom | Cause & Fix |
 |---------|-------------|
 | `Invalid Webhook Token` error | The URL is incomplete or malformed. Paste the full URL starting with `https://discord.com/api/webhooks/`. |
-| Test notification not received | The webhook may have been deleted. Verify it still exists under Server Settings → Integrations → Webhooks. |
+| Test notification not received | The webhook may have been deleted. Verify it still exists under Server Settings › Integrations › Webhooks. |
 | `404 Unknown Webhook` | Webhook was deleted. Create a new one and update the URL in EveryUp. |
 | `Webhook URL must use HTTPS` or domain validation error | EveryUp only accepts official Discord HTTPS Webhook URLs on allowed Discord domains. |
 | Rate limited | Discord enforces per-webhook rate limits. This is temporary, and EveryUp retries automatically. |
@@ -90,7 +90,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 
 ### 1. Create a Slack app
 
-1. Go to [https://api.slack.com/apps](https://api.slack.com/apps) and click **Create New App**.
+1. On the [Slack app management page](https://api.slack.com/apps), click **Create New App**.
 2. Choose **From scratch**, give it a name (e.g., `EveryUp Alerts`), and select your workspace.
 3. Click **Create App**.
 
@@ -229,8 +229,8 @@ three steps:
 1. **대상** (Target): pick a **카테고리** (category) and a **지표** (metric), and name the rule in
    **규칙 이름** (rule name). Leaving **대상** empty applies the rule to every target in the category.
    The **API 요청** (API requests) category requires a service.
-2. **조건** (Condition): pick a **프리셋** (preset), or set an operator and threshold under
-   **직접 설정** (custom).
+2. **조건** (Condition): set the **연산자** (operator) and **임계값** (threshold). Click
+   **권장값 채우기** (Fill recommended) to use the category’s recommended values.
 3. **알림** (Notify): set the **심각도** (severity) and choose the **알림 채널** (channels). Several
    channels all receive the alert; choosing none sends it to every enabled channel.
 
@@ -259,9 +259,9 @@ uptime, log, and infrastructure rules use different evaluation paths.
 
 **확인** (Acknowledge) tells the team that someone has taken an open outage. Click **확인** on the status line of an
 uptime monitor's header or in the **확인** column of its **장애 이력** (Outage history): the spot changes to
-`김민준이 12:41에 확인` ("Kim Minjun acknowledged at 12:41") and the outage's [repeat alerts](#repeat) stop.
+`김민준이 12:41에 확인` (“Kim Minjun acknowledged at 12:41”) and the outage's [repeat alerts](#repeat) stop.
 The history keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
-without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **주의 필요** (Needs attention)
+without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **살펴볼 서버** (Servers to check)
 list shows `맡은 사람 없음` (no one on it) or `<name> 확인` in faint text only; the button lives on the detail page
 so nobody acknowledges by accident from a list.
 
@@ -288,7 +288,7 @@ once acknowledged they **stay quiet until it recovers**. Log and metric rules ha
 
 ### Acknowledgement notice
 
-When someone acknowledges, the channels that got the alert receive `박지호가 확인했습니다` ("Park Jiho acknowledged")
+When someone acknowledges, the channels that got the alert receive `박지호가 확인했습니다` (“Park Jiho acknowledged”)
 once. Turn it off with **확인 알림** under **환경 설정 › 장애 판정과 확인** (Settings, global, on by default).
 Repeats stop either way.
 
@@ -305,9 +305,9 @@ acknowledges, open the folded **반복 알림** (Repeat alerts) section in step 
 | **주기** (Interval) | 10 minutes | Resend once this long has passed since the last send (1 minute to 24 hours) |
 | **최대 횟수** (Max count) | 6 | How many repeats at most. `0` repeats until recovery |
 
-The folded line reads `확인할 때까지 10분마다, 최대 6회` ("every 10 minutes until acknowledged, at most 6") or `끔` (off).
-A repeat is the first message with `반복 2/6, 확인 안 됨` ("repeat 2/6, not acknowledged") in front, sent to the same channels.
-The monitor's status line shows `반복 알림: 10분마다, 2/6회 보냄` ("repeat alerts: every 10 minutes, 2/6 sent").
+The folded line reads `확인할 때까지 10분마다, 최대 6회` (“every 10 minutes until acknowledged, at most 6”) or `끔` (off).
+A repeat is the first message with `반복 2/6, 확인 안 됨` (“repeat 2/6, not acknowledged”) in front, sent to the same channels.
+The monitor's status line shows `반복 알림: 10분마다, 2/6회 보냄` (“repeat alerts: every 10 minutes, 2/6 sent”).
 
 Repeats stop when any of these happens:
 

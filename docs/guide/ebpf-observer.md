@@ -9,7 +9,7 @@ Docker/OCI 컨테이너에서 실행 중인 프로세스를 자동으로 찾으�
 eBPF가 호스트 프로세스를 관찰해 트레이스를 만들고, Docker Collector가 각 span을 해당 Docker
 서비스에 연결합니다. Docker Desktop에서는 PID 변환 제약으로 서비스 자동 연결이
 되지 않을 수 있으므로, 이 경우 [앱 측 OpenTelemetry 연동](./otel-instrumentation)을 사용하세요.
-필요한 커널과 권한은 [참고](#notes)에 있습니다.
+필요한 커널과 권한은 [요구 사항과 제약](#notes)에 있습니다.
 
 ## 동작 방식
 
@@ -27,13 +27,13 @@ Collector는 계측된 프로세스의 PID를 Docker로 확인해 span을 서비
 
 API 요청의 span을 수집하는 것과 여러 서비스의 호출을 하나의 분산 트레이스로 연결하는 것은 별개입니다.
 설치기가 만드는 번들은 고급 서비스 간 연결 옵션을 기본으로 끕니다.
-**서버 → Docker Collector가 있는 서버 → 개요 → Docker Collector 설정 가이드**에서 **API 요청 자동 수집**과 서비스 간
+**서버** › Docker Collector가 있는 서버 › **개요** › **Docker Collector 설정 가이드**에서 **API 요청 자동 수집**과 서비스 간
 트레이스 연결 상태를 따로 확인하세요.
 
 Docker Collector의 연결 가능 진단은 옵션 활성화 여부, Linux 5.17 이상, 커널 Lockdown 상태 등을 추가로
 확인합니다. 이 진단 조건을 만족한다는 사실만으로 모든 런타임의 호출이 연결된다고 보장하지는 않습니다.
 
-## 참고 {#notes}
+## 요구 사항과 제약 {#notes}
 
 - Docker Collector의 호스트 진단은 amd64·arm64, Linux 커널 5.8 이상과 BTF(`/sys/kernel/btf/vmlinux`)를
   확인합니다. RHEL 계열은 4.18 이상 backport도 진단 대상으로 포함합니다.
@@ -43,7 +43,7 @@ Docker Collector의 연결 가능 진단은 옵션 활성화 여부, Linux 5.17 
   기능은 그대로 동작합니다.
 - 기본 OBI 정책은 헤더와 바디를 캡처하지 않습니다. 헤더와 바디가 필요하면
   [앱 측 OpenTelemetry](./otel-instrumentation)를 사용하세요.
-- 새로 시작하거나 재시작한 서비스는 Collector가 PID 정보를 갱신할 때까지(check 주기 1회)
+- 새로 시작하거나 재시작한 서비스는 Collector가 PID 정보를 갱신할 때까지(Collector 체크 주기 1회)
   처음 몇 초의 span이 빠질 수 있습니다.
 - OBI는 Compose 파일에 검증된 릴리스로 고정되어 있습니다. 대상 커널과 PID 연결 동작을
   검증한 뒤에만 올리세요.
