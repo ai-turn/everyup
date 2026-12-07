@@ -1,7 +1,7 @@
 import { Tooltip } from '../../../components/common/Tooltip';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, CopyButton, ICON_ACTION_SM, IconButton } from '../../../components/common';
+import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton } from '../../../components/common';
 import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
@@ -12,7 +12,7 @@ import { spanKindBadge } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';
 import { formatClock } from '../../../utils/incidentFormat';
 import { containerPath } from '../../docker/dockerPaths';
-import { ChevronDown, ChevronRight, CircleAlert, Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
+import { CircleAlert, Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
 
 interface TracePanelProps {
   traceId: string;
@@ -508,7 +508,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
               {/* 들여쓰기는 깊이 8까지만(더 깊으면 이름 자리가 남지 않는다). 막대는 들여쓰지 않아 시간축이 맞는다. */}
               <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap" style={{ paddingLeft: `${Math.min(depth, 8) * 12}px` }}>
                 {hasDetail(span)
-                  ? <IconButton icon={expanded ? ChevronDown : ChevronRight} label={expanded ? 'Span 상세 접기' : 'Span 상세 펼치기'} tone="quiet" size="sm" aria-expanded={expanded} onClick={() => toggle(span.spanId)} className="-ml-2" />
+                  ? <ExpandToggle expanded={expanded} label="Span 상세 보기" onClick={() => toggle(span.spanId)} className="-ml-2" />
                   : <span className="-ml-2 w-8 shrink-0" aria-hidden="true" />}
                 <span className={`inline-flex items-center px-1.5 py-0.5 rounded type-caption shrink-0 ${spanKindBadge(span.kind)}`}>
                   {span.kind}

@@ -111,7 +111,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
       <div className="flex h-64 flex-col items-center justify-center gap-heading">
         <RefreshCwOff size={24} className="text-attn-text" />
         <div className="text-center"><p className="type-label text-text">컨테이너를 불러오지 못했습니다</p><p className="mt-1 type-body text-text-muted">{loadError}</p></div>
-        <div className="flex gap-2"><ButtonLink variant="secondary" to={SERVERS_PATH}>서버 목록</ButtonLink><Button loading={refreshing} onClick={() => void fetchService()}>다시 시도</Button></div>
+        <div className="flex gap-2"><ButtonLink variant="secondary" to={SERVERS_PATH}>서버 목록 보기</ButtonLink><Button loading={refreshing} onClick={() => void fetchService()}>다시 시도</Button></div>
       </div>
     );
   }

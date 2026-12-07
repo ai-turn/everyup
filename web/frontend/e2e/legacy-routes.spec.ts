@@ -123,7 +123,7 @@ test('a missing target explains itself and links to the server list', async ({ p
   await page.goto('./metrics/missing');
   // 제목은 옛 주소가 가리킨 종류를 말한다.
   await expect(page.getByRole('heading', { level: 1, name: '앱을 찾을 수 없습니다' })).toBeVisible();
-  await page.getByRole('link', { name: '서버 목록', exact: true }).click();
+  await page.getByRole('link', { name: '서버 목록 보기', exact: true }).click();
   await expect(page).toHaveURL(/\/servers$/);
 });
 
@@ -159,7 +159,7 @@ test.describe('against the API', () => {
     state.failures.set('GET /services/http-monitor', 500);
     await page.goto('./uptime/http-monitor?range=6h');
     await expect(page.getByRole('heading', { level: 1, name: '대상을 불러오지 못했습니다' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '서버 목록', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: '서버 목록 보기', exact: true })).toHaveCount(0);
     state.failures.delete('GET /services/http-monitor');
     await page.getByRole('button', { name: '다시 시도' }).click();
     await expect(page).toHaveURL(/\/servers\/server-1\/monitors\/http-monitor\?range=6h$/);

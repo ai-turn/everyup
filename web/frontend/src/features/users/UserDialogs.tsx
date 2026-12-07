@@ -31,7 +31,7 @@ export function UserDialog({ title, onClose, onDismiss = onClose, busy, footer, 
       {!persistent && <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={busy} />}
     </div>
     <div className="modal-body">
-    <fieldset disabled={busy} className="min-w-0 space-y-heading p-6">{children}</fieldset>
+    <fieldset className="min-w-0 space-y-heading p-6">{children}</fieldset>
     </div>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-3">{footer}</div>
   </>;
@@ -135,7 +135,7 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
   const form = usePasswordForm({ id, onDone: onClose });
   return (
     <UserDialog title="비밀번호 변경" onClose={onClose} busy={form.busy} onSubmit={form.submit}
-      footer={<><Button type="button" variant="quiet" onClick={onClose}>취소</Button><Button type="submit" loading={form.busy}>변경</Button></>}>
+      footer={<><Button type="button" variant="quiet" onClick={onClose}>취소</Button><Button type="submit" loading={form.busy}>비밀번호 변경</Button></>}>
       {form.fields}
     </UserDialog>
   );

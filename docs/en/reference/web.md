@@ -152,7 +152,7 @@ Scripts and CI use the same API with an [API token](../guide/api-tokens) in an `
 
 Docker Collector sync and OTLP export use a per-Docker-Collector API key. It is issued when you
 create the installation command with **Docker Collector 설치** (Install Docker Collector), and the installer
-delivers it to the target host directly. For a manual install, open the server and click **API Key** in
+delivers it to the target host directly. For a manual install, open the server and click **API Key 보기** (View API Key) in
 the header's more (⋮) menu to view it. Merging servers does not change the key. Keep this key in the Collector rather than configuring it in monitored apps.
 
 [Directly connected apps](../guide/monitoring-setup#direct-otel) use their own API Key.

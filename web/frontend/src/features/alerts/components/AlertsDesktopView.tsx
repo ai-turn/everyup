@@ -331,7 +331,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate type-card-title">{channel.name}</h2><p className="mt-1 type-caption text-text-muted">{getChannelSubtitle(channel.type)}</p></div><Toggle checked={channel.isEnabled} onChange={() => onToggle(channel.id)} disabled={togglingIds.has(channel.id)} ariaLabel={channel.name} /></div>
     <div className="mt-4 space-y-label"><ChannelHealthMeta health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}</div>
-    <div className="mt-4 flex items-center justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} disabled={!channel.isEnabled} loading={testingIds.has(channel.id)}><Send />테스트</Button><IconButton icon={Pencil} label="수정" tone="quiet" onClick={() => onEdit(channel)} /><IconButton icon={Trash2} label="삭제" tone="danger" onClick={() => onDelete(channel.id)} /></div>
+    <div className="mt-4 flex items-center justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} aria-disabled={!channel.isEnabled || undefined} title={channel.isEnabled ? undefined : '채널을 켜야 테스트할 수 있습니다'} loading={testingIds.has(channel.id)}><Send />테스트</Button><IconButton icon={Pencil} label="수정" tone="quiet" onClick={() => onEdit(channel)} /><IconButton icon={Trash2} label="삭제" tone="danger" onClick={() => onDelete(channel.id)} /></div>
   </article>)}</div>;
 
   return (
@@ -408,7 +408,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                 </td>
                 <td className="px-4 cell">
                   <div className="flex items-center justify-end gap-1">
-                    <Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} disabled={!channel.isEnabled} loading={testingIds.has(channel.id)} className="whitespace-nowrap">
+                    <Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} aria-disabled={!channel.isEnabled || undefined} title={channel.isEnabled ? undefined : '채널을 켜야 테스트할 수 있습니다'} loading={testingIds.has(channel.id)} className="whitespace-nowrap">
                       <Send />
                       테스트
                     </Button>

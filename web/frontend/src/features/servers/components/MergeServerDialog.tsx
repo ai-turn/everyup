@@ -123,7 +123,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={merging} />
         </div>
         <div className="modal-body">
-        <fieldset disabled={merging} className="min-w-0 space-y-heading p-6">
+        <fieldset className="min-w-0 space-y-heading p-6">
           {candidates.length === 0 ? (
             <p className="type-body text-text-muted">합칠 다른 서버가 없습니다.</p>
           ) : (

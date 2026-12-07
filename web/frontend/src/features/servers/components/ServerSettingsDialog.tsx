@@ -49,7 +49,7 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
         <div className="modal-body">
-        <fieldset disabled={saving} className="min-w-0 space-y-heading p-6">
+        <fieldset className="min-w-0 space-y-heading p-6">
           <ServerFields form={form} idPrefix="server-settings" />
         </fieldset>
         {/* 서버 자체를 바꾸는 조작은 입력란 아래에 떼어 두고, 저장 줄은 맨 아래에 둔다.

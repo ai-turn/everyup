@@ -4,7 +4,7 @@
 // 크기는 **높이로 고정**한다 (px/py 조합 금지) — 나란히 놓았을 때 밑변이 맞아야 한다.
 // 아이콘 전용 버튼은 IconButton이다.
 
-import { Children, useContext, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, type ComponentPropsWithRef, type MouseEvent, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { Tooltip } from './Tooltip';
 import { ControlDefaultsContext } from './controlSize';
@@ -16,6 +16,7 @@ import { LoaderCircle } from 'lucide-react';
 // 색 override는 className으로 하지 않는다 — Tailwind가 같은 속성의 유틸리티를
 // 알파벳 순으로 내보내서 `text-crit-text`가 `text-text-muted`에 밀렸다.
 // 파괴적 액션은 variant로 고른다.
+// hover·누름은 not-aria-disabled:로만 건다. Button은 네이티브 disabled에도 aria-disabled를 함께 달아서, 꺼진 버튼이 hover에 반응하지 않는다.
 const VARIANTS = {
   // 투명 테두리: 강제 색상 모드는 채움을 지우고 테두리만 그린다 — 없으면 글자만 남아 버튼으로 안 보인다.
   // 채움은 테마 강조색 — 탭 밑줄·포커스·현재 위치와 같은 색이라 강조가 한 갈래로 모인다(DESIGN.md §1.4).
@@ -32,9 +33,17 @@ const VARIANTS = {
 
 // md는 터치 화면(sm 미만)에서 44px — Apple 44pt·Material 48dp 권장 터치 영역에 맞춘다.
 // 입력(FIELD_HEIGHT)·검색·IconButton md·SegmentedControl md가 같은 규칙이라 줄이 맞는다.
+const GAPS = { sm: 'gap-1', md: 'gap-1.5' } as const;
 const SIZES = {
-  sm: 'h-8 px-3 text-xs gap-1',
-  md: 'h-11 px-4 text-sm gap-1.5 sm:h-10',
+  sm: `h-8 px-3 text-xs ${GAPS.sm}`,
+  md: `h-11 px-4 text-sm ${GAPS.md} sm:h-10`,
+} as const;
+
+// 아이콘 쪽 여백은 글자 쪽보다 2px 좁다. 16px 아이콘 상자 안에는 글리프 둘레의 빈 칸이 있어서, 여백이 같으면
+// 아이콘 쪽이 더 넓어 보였다. 아이콘 뒤에 오는 버튼(`보기 ›`)은 끝 쪽이 좁다.
+const ICON_SIDE = {
+  sm: { start: 'ps-2.5', end: 'pe-2.5' },
+  md: { start: 'ps-3.5', end: 'pe-3.5' },
 } as const;
 
 // focus-visible 링은 index.css의 전역 규칙이 처리한다 — 여기서 중복 정의하지 않는다.
@@ -42,12 +51,10 @@ const SIZES = {
 // 포커스·hover를 막아 title 툴팁과 스크린리더 안내가 사라진다.
 const BASE =
   'inline-flex items-center justify-center shrink-0 rounded-lg font-medium transition-colors cursor-pointer ' +
+  // 네이티브 disabled만 있는 버튼은 fieldset(ViewerLock 등)이 끈 경우다.
   'disabled:opacity-50 disabled:cursor-not-allowed ' +
-  // aria-disabled에는 hover·누름 반응을 걸지 않는다(variant의 not-aria-disabled:). 예전처럼 투명으로
-  // 덮어쓰면 primary는 hover 때 채움이 사라져 흰 글자만 남았다.
-  'aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ' +
-  // loading 중엔 스피너(첫 svg)만 남기고 호출부의 아이콘은 숨긴다. 아이콘은 감싸개 없는 svg다(lucide-react).
-  'aria-busy:[&>svg:not(:first-child)]:hidden';
+  // 진행 중(aria-busy)은 흐리게 하지 않는다. 방금 누른 버튼이 50%로 흐려지면 진행 중이 아니라 꺼진 것으로 읽혔다.
+  'aria-disabled:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 aria-busy:cursor-progress';
 
 type Variant = keyof typeof VARIANTS;
 type Size = keyof typeof SIZES;
@@ -63,6 +70,15 @@ function collapsible(children: ReactNode) {
   return { label, content, className: 'max-sm:w-11 max-sm:px-0' };
 }
 
+// 글자 앞뒤의 아이콘(lucide 컴포넌트)을 찾아 그쪽 여백만 줄인다. CSS `:has(>svg:first-child)`는 글자 노드를 세지 않아
+// `보기 ›`의 아이콘도 첫 자식으로 잡는다.
+function iconPadding(children: ReactNode, size: Size) {
+  const kids = Children.toArray(children);
+  if (kids.length < 2) return '';
+  const isIcon = (k: unknown) => isValidElement(k) && typeof k.type !== 'string';
+  return `${isIcon(kids[0]) ? ICON_SIDE[size].start : ''} ${isIcon(kids[kids.length - 1]) ? ICON_SIDE[size].end : ''}`;
+}
+
 function buttonClass(variant: Variant = 'primary', size: Size = 'md', className = '') {
   return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${className}`;
 }
@@ -71,7 +87,10 @@ function buttonClass(variant: Variant = 'primary', size: Size = 'md', className 
 interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: Variant;
   size?: Size;
-  /** 진행 중 — 라벨은 그대로 두고 스피너를 앞에 붙인다. 폭이 흔들리지 않는다. */
+  /**
+   * 진행 중: 스피너가 라벨 자리 가운데에 겹치고 라벨은 투명해진다(폭·위치가 그대로다). 네이티브 disabled 대신
+   * aria-disabled + aria-busy를 달고 클릭·Enter 제출을 무시한다. disabled는 포커스를 body로 떨어뜨렸다.
+   */
   loading?: boolean;
   /** sm 미만에서 아이콘만 — 상세 툴바처럼 한 줄에 여러 개가 놓이는 자리 */
   collapseLabel?: boolean;
@@ -87,21 +106,39 @@ export function Button({
   className = '',
   children,
   title,
+  onClick,
+  'aria-disabled': ariaDisabled,
   ...props
 }: ButtonProps) {
   const defaults = useContext(ControlDefaultsContext);
   size ??= defaults.size ?? 'md';
   variant ??= defaults.variant ?? 'primary';
   const c = collapseLabel ? collapsible(children) : null;
+  const content = c ? c.content : children;
+  // 진행 중이거나 호출부가 aria-disabled로 끈 버튼은 눌러도 아무 일이 없다. preventDefault가 폼 제출(Enter의 암묵 제출 포함)도 막는다.
+  const inert = loading || ariaDisabled === true || ariaDisabled === 'true';
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (inert) { event.preventDefault(); return; }
+    onClick?.(event);
+  };
   return (
     <Tooltip content={title ?? c?.label}><button
-      className={buttonClass(variant, size, `${c?.className ?? ''} ${className}`)}
-      disabled={disabled || loading}
+      className={buttonClass(variant, size, `${iconPadding(children, size)} ${c?.className ?? ''} ${className}`)}
+      // 진행 중에는 네이티브 disabled를 걸지 않는다(포커스를 지킨다). 함께 넘긴 disabled는 진행이 끝나면 다시 건다.
+      disabled={loading ? undefined : disabled}
+      aria-disabled={inert || disabled || undefined}
       aria-busy={loading || undefined}
+      onClick={handleClick}
       {...props}
     >
-      {loading && <LoaderCircle className="animate-spin" />}
-      {c ? c.content : children}
+      {loading ? (
+        <>
+          {/* 절대 위치라 flex 배치에서 빠지고, 버튼의 justify·items가 가운데에 놓는다. */}
+          <LoaderCircle className="absolute animate-spin" />
+          {/* opacity라 글자가 접근 가능한 이름에 남는다(visibility:hidden은 이름에서 빠진다). */}
+          <span className={`inline-flex items-center opacity-0 ${GAPS[size]}`}>{content}</span>
+        </>
+      ) : content}
     </button></Tooltip>
   );
 }
@@ -121,7 +158,7 @@ export function ButtonLink({
   variant ??= defaults.variant ?? 'primary';
   const c = collapseLabel ? collapsible(children) : null;
   return (
-    <Tooltip content={title ?? c?.label}><Link className={buttonClass(variant, size, `${c?.className ?? ''} ${className}`)} {...props}>
+    <Tooltip content={title ?? c?.label}><Link className={buttonClass(variant, size, `${iconPadding(children, size)} ${c?.className ?? ''} ${className}`)} {...props}>
       {c ? c.content : children}
     </Link></Tooltip>
   );

@@ -176,7 +176,7 @@ export function UptimeMonitorDialog({
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
         <div className="modal-body">
-        <fieldset disabled={saving} className="min-w-0 space-y-heading p-6">
+        <fieldset className="min-w-0 space-y-heading p-6">
           {!monitor && <ApplyScope>{push ? APPLY_SCOPE.uptimePush : APPLY_SCOPE.uptime}</ApplyScope>}
           <Field label="이름" htmlFor={fieldId('name')} required error={errors.name}>
             <Input id={fieldId('name')} invalid={Boolean(errors.name)} value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="예: 공개 API" />

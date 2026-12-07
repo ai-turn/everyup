@@ -7,7 +7,7 @@ import {
   ResponsiveContainer, BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
+import { Button, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, fillBuckets, formatTimeTick, gridProps,
   niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
@@ -17,7 +17,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import { formatDateTime } from '../../../utils/incidentFormat';
-import { ChartGantt, ChevronDown, ChevronUp, CircleAlert, ScrollText, X } from 'lucide-react';
+import { ChartGantt, CircleAlert, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
 
 interface BaseProps {
@@ -229,15 +229,8 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
           </Button>
         )}
         {hasMeta && (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={expanded ? '로그 상세 접기' : '로그 상세 펼치기'}
-            onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }}
-            className="-my-1.5 -mr-1.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-faint hover:bg-surface-hover max-sm:h-11 max-sm:w-11"
-          >
-            {expanded ? <ChevronUp /> : <ChevronDown />}
-          </button>
+          <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 -mr-1.5 max-sm:h-11 max-sm:w-11"
+            onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }} />
         )}
       </div>
       {expanded && hasMeta && (

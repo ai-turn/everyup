@@ -30,11 +30,11 @@ export function useDockerActions(agent: ConnectedAgent | undefined, { onChanged,
 
   const installing = agent ? environmentState(agent) === 'install' : false;
   const primary = agent && installing
-    ? <Button collapseLabel variant="secondary" onClick={() => setShowInstall('install')}><Download />설치 명령</Button>
+    ? <Button collapseLabel variant="secondary" onClick={() => setShowInstall('install')}><Download />설치 명령 보기</Button>
     : null;
   const menuItems: OverflowMenuItem[] = agent ? [
     ...(installing ? [] : [{ label: '다시 설치', icon: Download, onSelect: () => setShowInstall('install') }]),
-    { label: 'API Key', icon: KeyRound, onSelect: () => setShowKey(true) },
+    { label: 'API Key 보기', icon: KeyRound, onSelect: () => setShowKey(true) },
     { label: '상세 수집 설정', icon: CodeXml, onSelect: () => setShowInstrumentation(true) },
     { label: 'Docker Collector 비활성화', icon: Trash2, danger: true, onSelect: () => setDeactivating(true) },
   ] : [];
