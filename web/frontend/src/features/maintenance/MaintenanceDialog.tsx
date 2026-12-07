@@ -66,6 +66,61 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
   );
 }
 
+/**
+ * `대상` 칸: 불러오는 중, 실패(다시 시도), 고를 것 없음(먼저 추가), 고르기 목록.
+ * 묶음은 label로 이을 수 없어 오류 문장을 여기서 그리고 aria-describedby로 묶음에 잇는다(Field는 htmlFor가 있을 때만 잇는다).
+ */
+function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
+  id: string; targets: Targets; error?: string; draft: MaintenanceInput; onRetry: () => void;
+  onChange: (next: Pick<MaintenanceInput, 'serverIds' | 'monitorIds'>) => void;
+}) {
+  // 고를 대상이 하나도 없으면 `대상을 선택하세요`는 이 창에서 고칠 수 없다. 그 자리에 먼저 추가하라는 문장만 둔다.
+  const noTargets = targets != null && targets.servers.length + targets.monitors.length === 0;
+  const shown = noTargets ? undefined : error;
+  let body: React.ReactNode;
+  if (targets === undefined) body = <p role="status" className="type-body text-text-muted">대상 목록을 불러오는 중…</p>;
+  else if (targets === null) body = <LoadErrorBanner inline title="대상 목록을 불러오지 못했습니다" onRetry={onRetry} retryLabel="대상 목록 다시 시도" />;
+  else if (noTargets) {
+    body = (
+      <p className="type-body text-text-muted">
+        점검을 걸 서버나 업타임 모니터가 없습니다. 먼저 <Link to={NEW_SERVER_PATH} className="link-underline">서버를 추가</Link>하거나 업타임 모니터를 추가하세요
+      </p>
+    );
+  } else {
+    body = <TargetPicker id={id} describedBy={shown ? `${id}-error` : undefined} servers={targets.servers} monitors={targets.monitors}
+      draft={draft} invalid={Boolean(shown)} onChange={onChange} />;
+  }
+  return (
+    <Field label="대상" required hint={targets && !noTargets && !shown ? '서버를 고르면 그 서버의 모니터 전부가 대상입니다. 나중에 추가한 모니터도 포함됩니다.' : null}>
+      {body}
+      {shown && <p id={`${id}-error`} data-gap="intra" className="mt-intra type-body text-crit-text">{shown}</p>}
+    </Field>
+  );
+}
+
+/** 요일 칩. 바로 위 `반복` 세그먼트와 같은 트랙·선택 칸(SELECTED_CELL)이라 강제 색상에서도 눌린 요일이 갈린다. */
+function WeekdayField({ id, value, error, onChange }: { id: string; value: number[]; error?: string; onChange: (weekdays: number[]) => void }) {
+  return (
+    <Field label="요일" required>
+      <div id={id} tabIndex={-1} role="group" aria-label="요일" aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={`inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border p-px ${error ? 'border-crit' : 'border-border'}`}>
+        {WEEKDAY_ORDER.map((day) => {
+          const on = value.includes(day);
+          return (
+            <button key={day} type="button" aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((item) => item !== day) : [...value, day])}
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-lg type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-md ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-border'}`}>
+              {WEEKDAYS[day]}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p id={`${id}-error`} data-gap="intra" className="mt-intra type-body text-crit-text">{error}</p>}
+    </Field>
+  );
+}
+
 export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onClose, onSave }: {
   initial: MaintenanceInput;
   mode: DialogMode;
@@ -81,9 +136,6 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
   const id = useId();
   useModalDialog(true, dialogRef);
   const leave = useLeaveGuard(hasChanges(draft, initial));
-  // 고를 대상이 하나도 없으면 `대상을 선택하세요`는 이 창에서 고칠 수 없다. 그 자리에 먼저 추가하라는 문장만 둔다.
-  const noTargets = targets != null && targets.servers.length + targets.monitors.length === 0;
-  const targetsError = noTargets ? undefined : errors.targets;
 
   const update = (patch: Partial<MaintenanceInput>, clear: (keyof DraftErrors)[]) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -138,45 +190,14 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
             <Input id={`${id}-name`} maxLength={100} invalid={Boolean(errors.name)} value={draft.name} placeholder="예: DB 엔진 업그레이드"
               onChange={(event) => update({ name: event.target.value }, ['name'])} />
           </Field>
-          {/* 묶음은 label로 이을 수 없어 오류 문장을 여기서 그리고 aria-describedby로 묶음에 잇는다(Field는 htmlFor가 있을 때만 잇는다). */}
-          <Field label="대상" required hint={targets && !noTargets && !targetsError ? '서버를 고르면 그 서버의 모니터 전부가 대상입니다. 나중에 추가한 모니터도 포함됩니다.' : null}>
-            {targets === undefined ? (
-              <p role="status" className="type-body text-text-muted">대상 목록을 불러오는 중…</p>
-            ) : targets === null ? (
-              <LoadErrorBanner inline title="대상 목록을 불러오지 못했습니다" onRetry={onRetryTargets} retryLabel="대상 목록 다시 시도" />
-            ) : noTargets ? (
-              <p className="type-body text-text-muted">
-                점검을 걸 서버나 업타임 모니터가 없습니다. 먼저 <Link to={NEW_SERVER_PATH} className="link-underline">서버를 추가</Link>하거나 업타임 모니터를 추가하세요
-              </p>
-            ) : (
-              <TargetPicker id={`${id}-targets`} describedBy={targetsError ? `${id}-targets-error` : undefined} servers={targets.servers} monitors={targets.monitors}
-                draft={draft} invalid={Boolean(targetsError)} onChange={(next) => update(next, ['targets'])} />
-            )}
-            {targetsError && <p id={`${id}-targets-error`} data-gap="intra" className="mt-intra type-body text-crit-text">{targetsError}</p>}
-          </Field>
+          <TargetsField id={`${id}-targets`} targets={targets} error={errors.targets} draft={draft} onRetry={onRetryTargets}
+            onChange={(next) => update(next, ['targets'])} />
           <Field label="반복">
             <SegmentedControl ariaLabel="반복" options={REPEAT_OPTIONS} value={draft.repeat}
               onChange={(repeat: MaintenanceRepeat) => update({ repeat }, ['time', 'weekdays'])} />
           </Field>
           {draft.repeat === 'weekly' && (
-            <Field label="요일" required>
-              {/* 바로 위 `반복` 세그먼트와 같은 트랙·선택 칸(SELECTED_CELL)이다. 강제 색상에서도 눌린 요일이 갈린다. */}
-              <div id={`${id}-weekdays`} tabIndex={-1} role="group" aria-label="요일" aria-invalid={errors.weekdays ? true : undefined}
-                aria-describedby={errors.weekdays ? `${id}-weekdays-error` : undefined}
-                className={`inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border p-px ${errors.weekdays ? 'border-crit' : 'border-border'}`}>
-                {WEEKDAY_ORDER.map((day) => {
-                  const on = draft.weekdays.includes(day);
-                  return (
-                    <button key={day} type="button" aria-pressed={on}
-                      onClick={() => update({ weekdays: on ? draft.weekdays.filter((value) => value !== day) : [...draft.weekdays, day] }, ['weekdays'])}
-                      className={`inline-flex h-11 w-11 items-center justify-center rounded-lg type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-md ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-border'}`}>
-                      {WEEKDAYS[day]}
-                    </button>
-                  );
-                })}
-              </div>
-              {errors.weekdays && <p id={`${id}-weekdays-error`} data-gap="intra" className="mt-intra type-body text-crit-text">{errors.weekdays}</p>}
-            </Field>
+            <WeekdayField id={`${id}-weekdays`} value={draft.weekdays} error={errors.weekdays} onChange={(weekdays) => update({ weekdays }, ['weekdays'])} />
           )}
           <div>
             {/* 좁은 창(320px)에서는 날짜 칸 둘이 나란히 들어가지 않아 한 줄씩 쌓는다. */}

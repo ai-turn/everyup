@@ -45,6 +45,49 @@ interface SettingsViewProps {
   onRetryLoad: () => void;
 }
 
+/** 수집 주기와 보존 기간. 값을 못 받았으면 조작 대신 SettingsUnavailable, 처음 불러오는 중이면 라벨과 조작 자리. */
+function DataSection({ settings, loading: loadingRows, onCollectIntervalChange, onMetricsRetentionChange, onLogsRetentionChange, onAuditDaysChange }: Pick<SettingsViewProps,
+  'settings' | 'onCollectIntervalChange' | 'onMetricsRetentionChange' | 'onLogsRetentionChange' | 'onAuditDaysChange'> & { loading: boolean }) {
+  const collectInterval = settings?.system.collectInterval;
+  const collectOptions = collectInterval === undefined || COLLECT_INTERVAL_OPTIONS.includes(collectInterval)
+    ? COLLECT_INTERVAL_OPTIONS
+    : [...COLLECT_INTERVAL_OPTIONS, collectInterval].sort((a, b) => a - b);
+  const control = (node: React.ReactNode) => settings ? node : <ControlSkeleton />;
+  return (
+    <SectionCard title="수집과 보존">
+      {!settings && !loadingRows ? (
+        <SettingsUnavailable />
+      ) : (
+        <>
+          <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
+            {control(settings && <SegmentedControl size="md"
+              options={collectOptions.map((sec) => ({ value: String(sec), label: intervalLabel(sec) }))}
+              value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />)}
+          </SettingRow>
+          <SettingRow label="메트릭 보존 기간">
+            {control(settings && <SegmentedControl size="md"
+              options={METRICS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
+              value={settings.retention.metrics} onChange={onMetricsRetentionChange} />)}
+          </SettingRow>
+          <SettingRow label="로그 보존 기간">
+            {control(settings && <SegmentedControl size="md"
+              options={LOGS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
+              value={settings.retention.logs} onChange={onLogsRetentionChange} />)}
+          </SettingRow>
+          {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
+          <SettingRow label="감사 로그 보존 기간">
+            {control(settings && <SegmentedControl size="md"
+              options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: retentionLabel(days) }))}
+              value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />)}
+          </SettingRow>
+          {/* 정리는 매일 자정에 돈다(checker/scheduler.go). 줄일 때는 저장 전에 한 번 묻는다(SettingsPage). */}
+          <p className="type-body text-text-muted">보존 기간을 줄이면 그보다 오래된 데이터는 자정에 삭제됩니다</p>
+        </>
+      )}
+    </SectionCard>
+  );
+}
+
 /**
  * 환경 설정 홈. 휴대폰과 데스크톱이 같은 뷰다: SettingRow가 좁으면 라벨 아래로 조작을 내린다.
  * 2026-12-05 전에는 휴대폰 뷰를 따로 그려 설명 캡션·오류 문구·간격이 폭마다 달랐다.
@@ -70,14 +113,8 @@ export function SettingsView({
   onRetryLoad,
 }: SettingsViewProps) {
   const { user, isAdmin } = useAuth();
-  const collectInterval = settings?.system.collectInterval;
-  const collectOptions = collectInterval === undefined || COLLECT_INTERVAL_OPTIONS.includes(collectInterval)
-    ? COLLECT_INTERVAL_OPTIONS
-    : [...COLLECT_INTERVAL_OPTIONS, collectInterval].sort((a, b) => a - b);
-
   // 처음 불러오는 동안은 줄의 라벨을 그리고 조작 자리만 비운다. 다시 시도하는 동안에는 받아 둔 값이 있으면 조작을 그대로 둔다.
   const loadingRows = backendLoading && !settings;
-  const control = (node: React.ReactNode) => settings ? node : <ControlSkeleton />;
 
   return (
     <div className="page-stack">
@@ -107,37 +144,8 @@ export function SettingsView({
         {/* 읽기 전용 계정은 설정을 보기만 한다(서버도 막는다). fieldset이 안의 컨트롤을 한 번에 끈다. */}
         <section id="sec-data" className="scroll-mt-4">
           <fieldset disabled={!isAdmin} aria-busy={loadingRows} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
-            <SectionCard title="수집과 보존">
-              {!settings && !loadingRows ? (
-                <SettingsUnavailable />
-              ) : (
-                <>
-                  <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
-                    {control(settings && <SegmentedControl size="md"
-                      options={collectOptions.map((sec) => ({ value: String(sec), label: intervalLabel(sec) }))}
-                      value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />)}
-                  </SettingRow>
-                  <SettingRow label="메트릭 보존 기간">
-                    {control(settings && <SegmentedControl size="md"
-                      options={METRICS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-                      value={settings.retention.metrics} onChange={onMetricsRetentionChange} />)}
-                  </SettingRow>
-                  <SettingRow label="로그 보존 기간">
-                    {control(settings && <SegmentedControl size="md"
-                      options={LOGS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-                      value={settings.retention.logs} onChange={onLogsRetentionChange} />)}
-                  </SettingRow>
-                  {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
-                  <SettingRow label="감사 로그 보존 기간">
-                    {control(settings && <SegmentedControl size="md"
-                      options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: retentionLabel(days) }))}
-                      value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />)}
-                  </SettingRow>
-                  {/* 정리는 매일 자정에 돈다(checker/scheduler.go). 줄일 때는 저장 전에 한 번 묻는다(SettingsPage). */}
-                  <p className="type-body text-text-muted">보존 기간을 줄이면 그보다 오래된 데이터는 자정에 삭제됩니다</p>
-                </>
-              )}
-            </SectionCard>
+            <DataSection settings={settings} loading={loadingRows} onCollectIntervalChange={onCollectIntervalChange}
+              onMetricsRetentionChange={onMetricsRetentionChange} onLogsRetentionChange={onLogsRetentionChange} onAuditDaysChange={onAuditDaysChange} />
             {loadingRows && <span className="sr-only">불러오는 중…</span>}
           </fieldset>
         </section>
