@@ -240,14 +240,14 @@ test('a deleted monitor is gone from the list even when the server list fails ri
   await expect(page.getByRole('heading', { level: 1, name: 'Public API' })).toBeVisible();
   state.failures.set('GET /servers', 500);
   await (await menuItem(page.locator('#main-content header').first(), '삭제')).click();
-  await page.getByRole('dialog', { name: '업타임을 삭제할까요?' }).getByRole('button', { name: '삭제', exact: true }).click();
+  await page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ }).getByRole('button', { name: '모니터 삭제', exact: true }).click();
   // 업타임 목록으로 간다. 서버 화면은 서버 데이터를 새로 불러오므로, 서버 목록을 불러오지 못하면 서버가 없다고 하지 않고 다시 시도를 둔다.
   await expect(page).toHaveURL(/\/servers\/server-1\/uptime$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '서버를 불러오지 못했습니다' })).toBeVisible();
   state.failures.clear();
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(page.getByRole('table', { name: '업타임 그리드' }).locator('tbody a[data-row-link]')).toHaveText(['Database']);
+  await expect(page.getByRole('table', { name: '업타임 모니터' }).locator('tbody a[data-row-link]')).toHaveText(['Database']);
   await expect(tablist(page).getByRole('tab', { name: /^업타임/ })).toHaveAccessibleName(/모니터 1개/);
 });
 
@@ -343,7 +343,7 @@ test('choosing the selected tab again opens its first screen without the query',
   await tablist(page).getByRole('tab', { name: /^업타임/ }).click();
   await expect(page).toHaveURL(/\/servers\/server-1\/uptime$/);
   await expect(page.getByRole('textbox', { name: '모니터 검색' })).toHaveValue('');
-  await expect(page.getByRole('table', { name: '업타임 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
 });
 
 test('a server whose only monitors could not be refreshed says uptime is unverified, in the header, the list and the overview', async ({ page }) => {
@@ -588,7 +588,7 @@ test('a rotated key stays on screen through a reload of the server data until cl
     if (folded) await panel(page).locator('summary', { hasText: '연결 정보' }).click();
     else await appHeader(page).locator('summary').click();
     await page.locator('#main-content').getByRole('button', { name: 'API Key 재발급' }).click();
-    // 앱은 확인 창이 대상 이름과 `API Key 재발급`을, 인프라는 `재발급`을 쓴다.
+    // 앱과 인프라 모두 확인 창 버튼이 `API Key 재발급`으로 끝난다.
     await page.getByRole('dialog', { name: /API Key를 재발급할까요\?$/ }).getByRole('button', { name: /재발급$/ }).click();
     const shown = page.getByRole('dialog', { name: 'API Key 재발급' });
     await expect(shown.getByText(key, { exact: true })).toBeVisible();

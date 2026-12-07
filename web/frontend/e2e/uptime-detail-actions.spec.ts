@@ -57,7 +57,7 @@ test('[11] deleting identifies the monitor, cancels safely, and retries a failed
   await page.goto('./servers/server-1/monitors/http-monitor');
   const open = async () => (await menuItem(page, '삭제')).click();
   await open();
-  const dialog = page.getByRole('dialog', { name: '업타임을 삭제할까요?' });
+  const dialog = page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ });
   await expect(dialog).toContainText('Public API');
   await expect(dialog).toContainText('체크 기록');
   await expect(dialog).toContainText('알림 규칙도 함께 삭제');
@@ -68,7 +68,7 @@ test('[11] deleting identifies the monitor, cancels safely, and retries a failed
   const gate = deferred();
   state.holds.set('DELETE /services/http-monitor', gate.promise);
   state.failures.set('DELETE /services/http-monitor', 500);
-  const confirm = dialog.getByRole('button', { name: '삭제', exact: true });
+  const confirm = dialog.getByRole('button', { name: '모니터 삭제', exact: true });
   try {
     await confirm.click();
     await expect(confirm).toHaveAttribute('aria-busy', 'true');
@@ -87,7 +87,7 @@ test('[11] deleting identifies the monitor, cancels safely, and retries a failed
     await confirm.click();
     await expect(page).toHaveURL(/\/servers\/server-1\/uptime$/);
     // 업타임 목록으로 돌아온다. 남은 모니터 하나만 있다.
-    await expect(page.getByRole('table', { name: '업타임 그리드' }).locator('tbody a[data-row-link]')).toHaveText(['Database']);
+    await expect(page.getByRole('table', { name: '업타임 모니터' }).locator('tbody a[data-row-link]')).toHaveText(['Database']);
     expect(state.requests.filter((request) => request.method === 'DELETE')).toHaveLength(2);
     expect(state.monitors.some((monitor) => monitor.id === 'http-monitor')).toBe(false);
   } finally { gate.resolve(); }
@@ -105,7 +105,7 @@ test('pause and edit are built from the monitor as it is now, not as the panel l
   await page.getByRole('button', { name: '수정', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 수정' });
   await dialog.getByRole('textbox', { name: '이름', exact: true }).fill('Renamed');
-  await dialog.getByRole('spinbutton', { name: '주기 (초)' }).fill('60');
+  await dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)' }).fill('60');
   await dialog.getByRole('button', { name: '저장', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   // 사용자가 입력한 값(이름, 주기, 대화 상자의 타임아웃)이 다시 읽은 값 위에 덮인다. 서버는 다시 읽은 값이다.

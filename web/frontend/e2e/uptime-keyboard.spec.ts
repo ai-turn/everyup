@@ -22,7 +22,7 @@ test('[16] add/edit/delete dialogs trap focus and return it to their keyboard tr
     await page.keyboard.press(key);
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   }
-  const type = dialog.getByRole('combobox', { name: /체크 방식/ });
+  const type = dialog.getByRole('combobox', { name: /^방식/ });
   // APG select-only combobox: 닫힌 상자의 화살표는 목록을 열기만 하고(값은 그대로), 열린 목록의 화살표는 가리킴만 옮기며
   // Enter가 고른다. Escape는 목록만 닫고 대화 상자는 남는다. Tab은 고르지 않고 닫는다.
   await tabTo(page, type); await page.keyboard.press('ArrowDown');
@@ -74,10 +74,10 @@ test('[16] add/edit/delete dialogs trap focus and return it to their keyboard tr
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('menuitem', { name: '삭제', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
-  const confirm = page.getByRole('dialog', { name: '업타임을 삭제할까요?' });
+  const confirm = page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ });
   await expect(confirm.getByRole('button', { name: '취소', exact: true })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(confirm.getByRole('button', { name: '삭제', exact: true })).toBeFocused();
+  await expect(confirm.getByRole('button', { name: '모니터 삭제', exact: true })).toBeFocused();
   await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
   // 대화 상자가 닫히면 포커스는 사라진 메뉴 항목이 아니라 더보기 버튼으로 돌아온다.
   await expect(confirm).toHaveCount(0); await expect(more).toBeFocused();
@@ -89,7 +89,7 @@ test('[16] Escape closes the add dialog directly when no child overlay is open',
   const add = page.getByRole('button', { name: '업타임 모니터 추가', exact: true });
   await tabTo(page, add); await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
-  const type = dialog.getByRole('combobox', { name: /체크 방식/ });
+  const type = dialog.getByRole('combobox', { name: /^방식/ });
   await tabTo(page, type);
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(key);
   await expect(dialog.getByRole('textbox', { name: '호스트', exact: true })).toBeVisible();

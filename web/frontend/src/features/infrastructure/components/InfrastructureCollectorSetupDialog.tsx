@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, IconButton } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup, type MergeInfrastructure } from '../../../services/api';
 import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
@@ -37,6 +37,9 @@ export function InfrastructureCollectorSetupDialog({
   const docker = useServerDockerCollector(serverId);
   const conflict = Boolean(docker && collectsHostMetrics(docker));
   const [source, setSource] = useState<MergeInfrastructure | null>(null);
+  // 출처를 고르지 않고 연결을 누르면 이유를 적고 선택지로 보낸다(꺼진 버튼은 왜 꺼졌는지 말하지 않는다).
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const choiceRef = useRef<HTMLDivElement>(null);
   const keepDocker = conflict && source === 'docker';
 
   // 연 버튼으로 포커스를 돌려주고 Tab을 창 안에 가둔다(버튼이 사라졌으면 본문으로).
@@ -44,6 +47,11 @@ export function InfrastructureCollectorSetupDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (conflict && !source) {
+      setSourceError('호스트 지표 출처를 선택하세요.');
+      choiceRef.current?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
+      return;
+    }
     if (keepDocker) { onClose(); return; }
     setSubmitting(true);
     try {
@@ -70,8 +78,8 @@ export function InfrastructureCollectorSetupDialog({
       ref={ref}
       aria-labelledby="infrastructure-collector-dialog-title"
       onCancel={event => { event.preventDefault(); if (!submitting) close(); }}
-      // The API Key is shown once — a stray backdrop click must not throw it away.
-      onClick={event => { if (event.target === event.currentTarget && !submitting && !setup) onClose(); }}
+      // The API Key is shown once — a stray backdrop click must not throw it away. 창 안에서 끌다 밖에서 놓아도 닫지 않는다.
+      {...backdropDismiss(() => { if (!submitting && !setup) onClose(); })}
       className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
@@ -88,18 +96,21 @@ export function InfrastructureCollectorSetupDialog({
           <div className="modal-body space-y-item p-6">
           <ApplyScope>{APPLY_SCOPE.infrastructure}</ApplyScope>
           {conflict ? (
-            <InfraSourceChoice value={source} onChange={setSource} descriptions={{
-              docker: '지금처럼 Docker Collector가 호스트 지표를 모읍니다. OpenTelemetry Collector는 연결하지 않습니다.',
-              otel: 'Docker Collector의 수집에서 인프라를 뺍니다. 서버 개요의 설정 가이드에서 적용 명령을 받아 서버에서 한 번 실행하세요.',
-            }} />
+            <div ref={choiceRef} className="space-y-label">
+              <InfraSourceChoice value={source} onChange={(value) => { setSource(value); setSourceError(null); }} descriptions={{
+                docker: '지금처럼 Docker Collector가 호스트 지표를 모읍니다. OpenTelemetry Collector는 연결하지 않습니다.',
+                otel: 'Docker Collector의 수집에서 인프라를 뺍니다. 서버 개요의 설정 가이드에서 적용 명령을 받아 서버에서 한 번 실행하세요.',
+              }} />
+              {sourceError && <p role="alert" className="type-caption-stack text-crit-text">{sourceError}</p>}
+            </div>
           ) : <DockerHostNote serverId={serverId} serverName={serverName} infrastructure />}
           <div className="rounded-md bg-surface-hover p-4 type-control text-text-muted">
-            연결하면 OpenTelemetry Collector 설정 파일과 한 번만 표시되는 API Key를 발급합니다.
+            연결하면 API Key를 발급하고 OpenTelemetry Collector 설정 파일을 만듭니다. API Key는 한 번만 보입니다.
           </div>
           </div>
           <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
             <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>취소</Button>
-            <Button type="submit" loading={submitting} disabled={conflict && !source}>{keepDocker ? 'Docker Collector 유지' : '연결'}</Button>
+            <Button type="submit" loading={submitting}>{keepDocker ? 'Docker Collector 유지' : '연결'}</Button>
           </div>
         </form>
       )}

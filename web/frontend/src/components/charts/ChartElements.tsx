@@ -17,6 +17,7 @@ export function ChartCard({
   wrapTitle = false,
   as: Heading = 'h3',
   className = '',
+  alignRows = false,
   children,
 }: {
   title: ReactNode;
@@ -30,26 +31,32 @@ export function ChartCard({
   wrapTitle?: boolean;
   as?: 'h2' | 'h3';
   className?: string;
+  /**
+   * 격자에 나란히 놓인 카드끼리 머리와 본문 줄을 맞춘다(부모가 `grid`, 행 간격 16px). 머리 높이가 다른 카드(설명 줄이 없는 네트워크)가
+   * 한 줄에 놓여도 플롯의 위 선이 같다. 카드는 부모의 행 두 칸을 subgrid로 쓴다.
+   */
+  alignRows?: boolean;
   children: ReactNode;
 }) {
   return (
     // 머리 → 본문 16px(heading)은 카드가 갖는다(두 자식의 gap, DESIGN.md §3.7 부모가 간격을 정한다).
-    <section className={`flex flex-col gap-heading p-6 ${chartCardClass} ${className}`}>
+    // 좁은 폭(320px)에서는 16px 여백이다. 24px이면 플롯이 223px로 줄었다. 머리의 배치는 화면이 아니라 카드 폭(@container)을 따른다.
+    <section className={`@container p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : 'flex flex-col gap-heading'} ${chartCardClass} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
-      <div data-gap-after="heading">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <div className="flex min-h-10 min-w-0 items-center">
-            <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
-              <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
-              {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
-            </div>
+      {/* 설명은 머리의 둘째 줄이다(제목 줄 → 설명 4px). 카드가 좁으면(@md 미만) 오른쪽 값은 설명 아래 줄로 간다:
+          제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
+      <div data-gap-after="heading" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-intra">
+        <div className="flex min-h-10 min-w-0 items-center">
+          <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
+            <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
+            {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
           </div>
-          {right}
         </div>
-        {/* 설명은 머리의 둘째 줄이다. 이전에는 본문 첫 줄이 -mt-2로 제목 쪽에 끌려 올라가 머리 → 본문이 8px로 보였다. */}
-        {description && <div data-gap="intra" className="mt-intra type-caption text-text-muted">{description}</div>}
+        {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다. */}
+        {description && <div data-gap="intra" className="basis-full type-caption-stack text-text-muted @md:order-last">{description}</div>}
+        {right && <div className={`min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -73,13 +80,14 @@ export function ChartSkeleton({ height = CHART_HEIGHT }: { height?: number }) {
 /** 제목 줄 오른쪽 수치 목록 — `30일 99.98% · 90일 99.98%`처럼 이미 계산된 값. */
 export function ChartStats({ items }: { items: { label: string; value: string; unit?: string }[] }) {
   return (
-    <dl className="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-1">
+    // 카드가 좁아 설명 아래 줄로 내려가면(@md 미만) 왼쪽에서 시작한다. 넓으면 제목 줄의 오른쪽 끝이다.
+    <dl className="flex flex-wrap items-baseline justify-start gap-x-4 gap-y-1 @md:justify-end">
       {items.map((item) => (
         <div key={item.label} className="flex items-baseline gap-1.5">
           <dt className="type-caption text-text-muted">{item.label}</dt>
           <dd className="type-label tabular-nums text-text">
             {item.value}
-            {item.unit && <span className="ml-0.5 type-caption text-text-faint">{item.unit}</span>}
+            {item.unit && <span className={`${item.unit === '%' ? '' : 'ml-0.5'} type-caption text-text-faint`}>{item.unit}</span>}
           </dd>
         </div>
       ))}
@@ -172,7 +180,7 @@ export function ChartStatsLegend({
               {stats.map(([key, v]) => (
                 <td key={key} className="pl-5 text-right tabular-nums text-text">
                   {valueFormatter(v)}
-                  <span className="ml-0.5 text-text-faint">{unit}</span>
+                  <span className={`${unit === '%' ? '' : 'ml-0.5'} text-text-faint`}>{unit}</span>
                 </td>
               ))}
             </tr>
@@ -184,7 +192,10 @@ export function ChartStatsLegend({
 }
 
 /** 공용 칩 범례 — recharts <Legend> 대신 차트 위/카드 헤더에 렌더. */
-/** `shape: 'line'`은 세로 표시선(배포 등)의 범례다. 같은 색의 점이면 막대·선 계열과 구분되지 않는다. */
+/**
+ * `shape: 'line'`은 세로 표시선(배포 등)의 범례다. 같은 색의 점이면 막대·선 계열과 구분되지 않는다.
+ * `dash` 키가 있으면 선 견본이다(SVG strokeDasharray와 같은 값, undefined는 실선). 색만으로 시리즈를 가르지 않는다.
+ */
 export function ChartLegend({ items, className = '' }: { items: { label: string; color: string; value?: string; shape?: 'line'; dash?: string }[]; className?: string }) {
   return (
     <div className={`flex flex-wrap gap-1.5 ${className}`}>
@@ -243,7 +254,7 @@ export function ChartTooltip({
             </span>
             <span className="tabular-nums text-text">
               {valueFormatter(Number(item.value) || 0)}
-              <span className="ml-0.5 type-label-sm text-text-faint">{item.unit ?? unit}</span>
+              <span className={`${(item.unit ?? unit) === '%' ? '' : 'ml-0.5'} type-label-sm text-text-faint`}>{item.unit ?? unit}</span>
             </span>
           </div>
         ))}

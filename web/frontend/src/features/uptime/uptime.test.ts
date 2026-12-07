@@ -53,17 +53,17 @@ describe('stripLabel', () => {
 
   it('does not call a strip without checks all successful', () => {
     expect(stripLabel(kinds('none', 'none'))).toBe('24시간 체크 없음');
-    expect(stripLabel(kinds('none', 'maintenance'))).toBe('24시간 체크 없음, 점검 구간 1');
+    expect(stripLabel(kinds('none', 'maintenance'))).toBe('24시간 체크 없음, 점검 구간 1개');
   });
 
   it('counts slots without checks next to a clean result', () => {
     expect(stripLabel(kinds('ok', 'ok'))).toBe('24시간 체크 모두 성공');
-    expect(stripLabel(kinds('none', 'ok'))).toBe('24시간 체크 모두 성공, 체크 없는 구간 1');
+    expect(stripLabel(kinds('none', 'ok'))).toBe('24시간 체크 모두 성공, 체크 없는 구간 1개');
   });
 
   it('names failed and partly failed slots', () => {
-    expect(stripLabel(kinds('fail', 'partial', 'ok', 'none'))).toBe('24시간 중 실패 구간 1, 일부 실패 구간 1, 체크 없는 구간 1');
-    expect(stripLabel(kinds('partial', 'maintenance', 'ok'))).toBe('24시간 중 일부 실패 구간 1, 점검 구간 1');
+    expect(stripLabel(kinds('fail', 'partial', 'ok', 'none'))).toBe('24시간 중 실패 구간 1개, 일부 실패 구간 1개, 체크 없는 구간 1개');
+    expect(stripLabel(kinds('partial', 'maintenance', 'ok'))).toBe('24시간 중 일부 실패 구간 1개, 점검 구간 1개');
   });
 });
 
@@ -168,7 +168,7 @@ describe('list figures', () => {
     expect(uptimeText(probe({ uptime: 99.5 }))).toBe('99.50%');
     expect(uptimeText(probe({ uptime: 0 }))).toBe('0.00%');
     expect(uptimeText(probe({}))).toBe('-');
-    expect(latencyText(probe({ responseTime: 1200 }))).toBe('1,200ms');
+    expect(latencyText(probe({ responseTime: 1200 }))).toBe('1,200\u00a0ms');
     expect(latencyText(probe({}))).toBe('-');
   });
 });

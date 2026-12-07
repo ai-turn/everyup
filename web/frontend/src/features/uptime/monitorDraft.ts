@@ -60,7 +60,7 @@ export function advancedSummary(draft: MonitorDraft): string {
     draft.keyword.trim() && `키워드 ${draft.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}`,
     draft.method !== 'GET' && draft.method,
     headerCount > 0 && `헤더 ${headerCount}개`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(', ');
 }
 
 export type DraftErrors = Partial<Record<keyof MonitorDraft, string>>;

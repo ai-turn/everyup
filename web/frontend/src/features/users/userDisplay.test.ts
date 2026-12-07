@@ -40,7 +40,7 @@ describe('userDisplay', () => {
   it('shows recent logins as ago and older ones as a date', () => {
     expect(lastLoginLabel(null, now)).toBe('-');
     expect(lastLoginLabel(hoursFromNow(-3), now)).toBe('3시간 전');
-    expect(lastLoginLabel(new Date(now - 30_000).toISOString(), now)).toBe('방금');
+    expect(lastLoginLabel(new Date(now - 30_000).toISOString(), now)).toBe('30초 전');
     expect(lastLoginLabel(hoursFromNow(-24 * 4), now)).toMatch(/11월 \d+일/);
   });
 

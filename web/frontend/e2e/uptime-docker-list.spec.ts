@@ -28,7 +28,7 @@ test('Uptime lists independent monitors only (ADR 0007)', async ({ page }) => {
   const state = await uptimeFixture(page);
   state.services = [dockerService(), dockerService({ key: 'worker', name: 'Liveness worker', checkType: 'docker', endpoint: '' })];
   await page.goto('./servers/server-1/uptime');
-  const rows = page.getByRole('table', { name: '업타임 그리드' }).getByRole('row');
+  const rows = page.getByRole('table', { name: '업타임 모니터' }).getByRole('row');
 
   await expect(rows.filter({ hasText: 'Public API' }).getByRole('cell', { name: 'HTTP', exact: true })).toBeVisible();
   await expect(rows.filter({ hasText: 'Public API' }).getByRole('cell', { name: '30초', exact: true })).toBeVisible();

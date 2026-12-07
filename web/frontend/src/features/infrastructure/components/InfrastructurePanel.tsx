@@ -7,7 +7,7 @@ import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { useIsAdmin } from '../../../contexts/AuthContext';
-import { alertRulesPath } from '../../alerts/alertTarget';
+import { alertRulesPath, matchesAlertTarget, type AlertTarget } from '../../alerts/alertTarget';
 import { InfrastructureCollectorKeyDialog } from './InfrastructureCollectorKeyDialog';
 import type { PanelStatus } from '../../servers/serverStatus';
 import { DirectConnectionMeta } from '../../telemetry/components/DirectConnectionMeta';
@@ -16,10 +16,14 @@ import { Bell, Clock, Trash2 } from 'lucide-react';
 
 type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
 
+// 확인 창은 무엇이 바로 멈추고, 무엇이 남고, 어떻게 되돌리는지를 말한다. 같은 재발급을 한 이름(`API Key 재발급`)으로 부른다(DESIGN.md §2.7).
 const CONFIRM_COPY = {
-  rotate: { title: 'API Key를 재발급할까요?', message: '현재 키는 즉시 폐기됩니다. 실행 중인 OpenTelemetry Collector 설정에 새 키를 반영해야 합니다.', label: '재발급', variant: 'primary' as const },
-  revoke: { title: 'OpenTelemetry Collector 연결을 중지할까요?', message: '새 hostmetrics 수집이 즉시 차단됩니다. 저장된 이력은 유지됩니다.', label: '연결 중지', variant: 'danger' as const },
-  delete: { title: '인프라 리소스를 삭제할까요?', message: '저장된 호스트 메트릭 이력과 대상별 리소스 알림 규칙을 함께 삭제합니다.', label: '삭제', variant: 'danger' as const },
+  rotate: { title: 'API Key를 재발급할까요?', message: '지금 키는 바로 폐기됩니다. OpenTelemetry Collector 설정에 새 키를 넣기 전까지 메트릭이 들어오지 않습니다.', label: 'API Key 재발급', variant: 'primary' as const },
+  revoke: { title: 'OpenTelemetry Collector 연결을 중지할까요?', message: '지금부터 메트릭을 받지 않습니다. 저장된 이력은 남습니다. 다시 받으려면 API Key를 재발급해 Collector 설정에 넣으세요.', label: '연결 중지', variant: 'danger' as const },
+};
+// 실패 토스트는 무엇을 하지 못했는지 먼저 말하고 원인을 붙인다.
+const FAILED: Record<NonNullable<ConfirmAction>, string> = {
+  rotate: 'API Key를 재발급하지 못했습니다.', revoke: '연결을 중지하지 못했습니다.', delete: '인프라를 삭제하지 못했습니다.',
 };
 
 /** 서버 인프라 탭의 리소스 상세 본문. 리소스는 서버마다 하나라 제목은 스크린리더에만 두고, 조작은 상태 줄 오른쪽에 둔다. */
@@ -43,16 +47,25 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
   const [searchParams, setSearchParams] = useSearchParams();
   const range = parseTimeRange(searchParams.get('range')) ?? '6h';
   const setRange = (value: GlobalTimeRange) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set('range', value); return next; });
-  const [refreshKey, setRefreshKey] = useState(0);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [processing, setProcessing] = useState(false);
   const [rotatedSetup, setRotatedSetup] = useState<InfrastructureResourceSetup | null>(null);
   // 마운트 때의 refreshToken은 첫 조회와 같으므로 합쳐도 처음에 한 번만 불러온다.
   // 변경 요청이 진행 중일 때의 새로고침 신호는 버린다(변경 전의 응답이 변경 뒤의 화면을 덮지 않게).
-  const { data: metrics, loading: metricsLoading, error: metricsError } = useInfraMetrics(resource.id, range, refreshKey + useHeldToken(refreshToken, processing));
-  const refresh = () => setRefreshKey((value) => value + 1);
+  const { data: metrics, loading: metricsLoading, error: metricsError, retry } = useInfraMetrics(resource.id, range, useHeldToken(refreshToken, processing));
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // 삭제 확인 창은 함께 지워지는 알림 규칙 수를 말한다. 창을 열 때만 센다(못 세면 수 없이 말한다).
+  const target: AlertTarget = { kind: 'infrastructure', resourceId: resource.id };
+  const [ruleCount, setRuleCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (confirmAction !== 'delete') return;
+    let active = true;
+    api.getAlertRules()
+      .then((rules) => { if (active) setRuleCount((rules ?? []).filter((rule) => matchesAlertTarget(rule, { kind: 'infrastructure', resourceId: resource.id })).length); })
+      .catch(() => { if (active) setRuleCount(null); });
+    return () => { active = false; };
+  }, [confirmAction, resource.id]);
 
   const runConfirmedAction = async () => {
     if (!confirmAction) return;
@@ -80,17 +93,24 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
       setConfirmAction(null);
       setProcessing(false);
     } catch (requestError) {
-      toast.error(getErrorMessage(requestError));
+      toast.error(`${FAILED[confirmAction]} ${getErrorMessage(requestError)}`);
       // 삭제에 성공하면 화면이 바뀔 때까지 풀지 않으므로 finally가 아니라 실패에서만 푼다.
       // react-doctor-disable-next-line no-loading-flag-reset-outside-finally
       if (alive.current) setProcessing(false);
     }
   };
 
-  const selectedConfirm = confirmAction ? CONFIRM_COPY[confirmAction] : null;
+  const name = serverName ?? resource.name;
+  const selectedConfirm = confirmAction === 'delete'
+    ? {
+      title: `${name} 인프라를 삭제할까요?`,
+      message: `저장된 호스트 메트릭 이력과 ${ruleCount === null ? '이 인프라만 대상으로 하는 알림 규칙' : `이 인프라만 대상으로 하는 알림 규칙 ${ruleCount}개`}를 함께 삭제합니다. 되돌릴 수 없습니다.`,
+      label: '인프라 삭제', variant: 'danger' as const,
+    }
+    : confirmAction ? CONFIRM_COPY[confirmAction] : null;
   // 이동, 편집, 파괴 순서(DESIGN.md §4.1)
   const actions = <>
-    <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'infrastructure', resourceId: resource.id })}><Bell />알림 규칙</ButtonLink>
+    <ButtonLink collapseLabel variant="secondary" to={alertRulesPath(target)}><Bell />알림 규칙</ButtonLink>
     <OverflowMenu items={[...menuItems, { label: '삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
   </>;
   const rangePicker = <TimeRangePicker value={range} onChange={setRange} />;
@@ -123,14 +143,15 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
         loading={metricsLoading}
         range={range}
         error={metricsError}
-        onRetry={refresh}
+        onRetry={retry}
         showHeading={false}
         empty={resource.lastSeenAt ? undefined : (
+          // 바로 위 상태 줄이 이미 `수신 대기`라고 말한다. 제목은 무엇을 기다리는지 말한다.
           <EmptyState
             icon={Clock}
-            title="OpenTelemetry Collector 수신 대기"
+            title="첫 메트릭을 기다리는 중입니다"
             description="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 설정 파일이 없다면 API Key를 재발급해 새 설정을 받으세요."
-            action={isAdmin ? { label: '설정 다시 받기', onClick: () => setConfirmAction('rotate') } : undefined}
+            action={isAdmin ? { label: 'API Key 재발급', onClick: () => setConfirmAction('rotate') } : undefined}
           />
         )}
       />

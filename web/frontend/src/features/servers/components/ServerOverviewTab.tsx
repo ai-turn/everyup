@@ -181,7 +181,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
 }) {
   const [range, setRange] = useState<GlobalTimeRange>('6h');
   const infra = row.targets.infrastructure;
-  const { data: metrics, loading: metricsLoading, error: metricsError } = useInfraMetrics(infra?.id ?? '', range, refreshToken);
+  const { data: metrics, loading: metricsLoading, error: metricsError, retry: retryMetrics } = useInfraMetrics(infra?.id ?? '', range, refreshToken);
 
   // 연결은 데이터가 보일 자리(기능 탭)에서 시작한다. 개요는 그 탭으로 옮기면서 대화 상자를 열어 달라고만 한다(연결 진입점 정리 D2).
   const connectTo = (key: ServerCapability) => ({ to: serverPath(row.server.id, key), state: { [CONNECT_STATE]: true } });
@@ -239,7 +239,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     // 기간은 그것이 거는 차트 묶음의 머리에 둔다(인프라 탭과 같은 자리). 상단 줄에 두면 탭을 바꿀 때 같은 조작이 자리를 옮겼다.
     ...(infra ? [{ key: 'infra', node: (
       <Section label="인프라 추세" title="인프라" actions={<TimeRangePicker value={range} onChange={setRange} />}>
-        <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} range={range} showHeading={false} />
+        <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} onRetry={retryMetrics} range={range} showHeading={false} />
       </Section>
     ) }] : []),
     ...(hasLogs || hasMonitors ? [{ key: 'logs-uptime', node: (

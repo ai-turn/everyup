@@ -45,7 +45,7 @@ test('active waiting checks and paused monitors stay distinct in the summary and
   await page.goto('./servers/server-1/uptime');
   const summary = page.getByRole('group', { name: '상태 필터' });
   for (const [name, label] of [['healthy-monitor', '정상'], ['failed-monitor', '장애'], ['waiting-monitor', '확인 대기'], ['paused-monitor', '일시정지']]) {
-    await expect(page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) }).getByText(label, { exact: true })).toBeVisible();
+    await expect(page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) }).getByText(label, { exact: true }).filter({ visible: true })).toBeVisible();
   }
   // 장애를 먼저 보이며, 대기와 정지는 따로 센다.
   await expect(summary.getByRole('button')).toHaveText([/장애\s*1/, /정상\s*1/, /확인 대기\s*1/, /일시정지\s*1/]);
@@ -84,13 +84,13 @@ test('a failed refresh retains previous targets without presenting stale health 
   state.failed = true;
   await page.getByRole('button', { name: 'healthy-monitor 일시정지', exact: true }).click();
   const staleCard = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'healthy-monitor', exact: true }) });
-  await expect(staleCard.getByText('확인 불가', { exact: true })).toBeVisible();
+  await expect(staleCard.getByText('확인 불가', { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(staleCard.getByText('정상', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' })).toContainText('이전에 불러온');
   await expect(staleCard.getByRole('button', { name: 'healthy-monitor 일시정지', exact: true })).toBeDisabled();
   state.failed = false;
   await page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' }).getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(staleCard.getByText('일시정지', { exact: true })).toBeVisible();
+  await expect(staleCard.getByText('일시정지', { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(staleCard.getByRole('button', { name: 'healthy-monitor 재개', exact: true })).toBeEnabled();
   await expect(page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' })).toHaveCount(0);
 });

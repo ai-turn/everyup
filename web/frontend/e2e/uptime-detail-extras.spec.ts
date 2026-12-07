@@ -18,7 +18,7 @@ test('outage history lists the monitor episodes with state and duration', async 
   await expect(rows.first()).toContainText('진행 중');
   await expect(rows.first()).toContainText('10분');
   await expect(rows.nth(1)).toContainText('복구');
-  await expect(rows.nth(1)).toContainText('1시간 0분');
+  await expect(rows.nth(1)).toContainText('1시간');
   await expect(rows.nth(1)).toContainText('503 from origin');
 });
 
@@ -103,7 +103,9 @@ test('outage history merges outages with failures that never became one, and fil
   await strip.locator(':scope > div').nth(87).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('connection refused');
-  await overview.getByRole('button', { name: `${day(now - 2 * 86_400_000)} 선택 해제` }).click();
+  // 고른 날짜는 `12월 5일`로 보이고 읽힌다(formatDate).
+  const label = new Date(now - 2 * 86_400_000).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
+  await overview.getByRole('button', { name: `${label} 선택 해제` }).click();
   await expect(rows).toHaveCount(2);
 });
 

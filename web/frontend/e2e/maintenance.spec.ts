@@ -57,8 +57,8 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   const history = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
   await expect(history.locator('tbody tr').filter({ hasText: 'DB 엔진 업그레이드' })).toContainText('진행 중');
 
-  // 머리말의 `수정`은 그 점검의 수정 창을 연다.
-  await page.getByRole('link', { name: '수정', exact: true }).first().click();
+  // 머리말의 `점검 수정`은 그 점검의 수정 창을 연다(모니터의 `수정`과 이름이 겹치지 않게).
+  await page.getByRole('link', { name: '점검 수정', exact: true }).first().click();
   const edit = page.getByRole('dialog', { name: '점검 수정' });
   await expect(edit.getByLabel('이름')).toHaveValue('DB 엔진 업그레이드');
   await edit.getByRole('button', { name: '취소' }).click();

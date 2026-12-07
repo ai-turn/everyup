@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 
 const menus = [
   // 옛 업타임 목록은 서버 업타임 탭의 모니터 목록이 대신한다(모니터가 둘인 서버).
-  ['servers/server_mock_edge_host_01/uptime', '업타임 그리드'],
+  ['servers/server_mock_edge_host_01/uptime', '업타임 모니터'],
   ['logs', '앱 그리드'],
   // 옛 인프라, API 요청, 메트릭 목록은 서버 목록이 대신한다.
   ['servers', '서버 목록'],

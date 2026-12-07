@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Button } from '../../../components/common';
+import { LoadErrorBanner } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
+import { formatDate } from '../../../utils/incidentFormat';
 import { DAY_KIND_LABEL, dayKind, historySlots, historySummary, HISTORY_DAYS, SLOT_CLASS, type UptimeOverviewDay } from '../historyDays';
 
 export interface UptimeOverviewStat {
@@ -19,6 +20,8 @@ interface UptimeOverviewProps {
   error?: string;
   /** 주면 이력을 불러오지 못했을 때 `다시 시도`를 붙인다. */
   onRetry?: () => void;
+  /** 다시 시도가 진행 중이다(버튼이 돈다). */
+  retrying?: boolean;
   className?: string;
   /** 주면 띠의 날짜를 눌러(Enter) 고를 수 있다. 같은 날을 다시 누르면 해제. */
   selectedDate?: string | null;
@@ -49,17 +52,15 @@ function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
   );
 }
 
-/** `2026-12-05` → `12월 5일`. 화면의 다른 날짜(formatIncidentTime)와 같은 표기다. */
-const dayLabel = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
 
 function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null }) {
   const reading = day === null ? DAY_KIND_LABEL.none
     : day.uptime === undefined && day.maintenance ? day.maintenance.join('. ')
       : `업타임 ${(day.uptime ?? 0).toFixed(1)}%${day.maintenance ? `. ${day.maintenance.join('. ')}` : ''}`;
-  return `${dayLabel(date)} ${reading}${day?.detail ? ` (${day.detail})` : ''}`;
+  return `${formatDate(date)} ${reading}${day?.detail ? ` (${day.detail})` : ''}`;
 }
 
-export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2' }: UptimeOverviewProps) {
+export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2' }: UptimeOverviewProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const slots = useMemo(() => historySlots(days), [days]);
   const hovered = hoveredIndex === null ? null : slots[hoveredIndex];
@@ -102,13 +103,11 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
           </span>
         </span>}
       </div>
+      {/* 실패와 불러오는 중도 화면 낭독기에 알린다. 띠 자리에 빈 막대만 그리면 아무 일도 없는 것처럼 들렸다. */}
       {error ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 type-body text-text-muted">
-          <span>90일 이력을 불러오지 못했습니다. {error}</span>
-          {onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>다시 시도</Button>}
-        </p>
+        <LoadErrorBanner inline role="status" title="90일 이력을 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={retrying} />
       ) : loading ? (
-        <div className="h-7 rounded bg-surface-hover" />
+        <div role="status" className="h-7 rounded bg-surface-hover"><span className="sr-only">90일 이력을 불러오는 중…</span></div>
       ) : (
         <div
           className="flex h-7 items-end gap-px sm:gap-0.5"
@@ -140,13 +139,16 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
         </div>
       )}
 
-      <div className="mt-2 flex justify-between gap-3 type-caption text-text-faint" aria-hidden="true">
-        <span>90일 전</span>
-        <span>오늘</span>
-      </div>
+      {/* 축 글자는 띠가 있을 때만 둔다(실패 문단 아래에 `90일 전 · 오늘`만 떠 있었다). */}
+      {ready && (
+        <div className="mt-2 flex justify-between gap-3 type-caption text-text-faint" aria-hidden="true">
+          <span>90일 전</span>
+          <span>오늘</span>
+        </div>
+      )}
       {/* 고른 날의 내용. 늘 자리를 두어 hover로 아래 내용이 밀리지 않는다. 화면 낭독기는 띠의 aria-valuetext로 같은 것을 듣는다. */}
       {/* 아래에 붙는 내용(장애 이력)은 이 구역의 일부라 형제 구역 사이(section)보다 가까운 group 간격이다. */}
-      <p aria-hidden="true" className={`mt-1 min-h-5 text-center type-caption tabular-nums text-text ${children ? 'mb-group' : ''}`}>{ready && hovered && dayText(hovered)}</p>
+      <p aria-hidden="true" className={`mt-1 min-h-5 text-center type-caption-stack tabular-nums text-text ${children ? 'mb-group' : ''}`}>{ready && hovered && dayText(hovered)}</p>
       {children}
     </section>
   );

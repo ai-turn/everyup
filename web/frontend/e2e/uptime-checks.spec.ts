@@ -35,7 +35,7 @@ test('HTTP advanced settings stay folded with a summary and are sent with the mo
   await dialog.getByRole('textbox', { name: '헤더' }).fill('Authorization: Bearer t0ken\nAccept: application/json');
   await advanced.click();
   // 접어도 바꾼 설정은 요약으로 보인다.
-  await expect(advanced).toContainText('키워드 없어야 함 · POST · 헤더 2개');
+  await expect(advanced).toContainText('키워드 없어야 함, POST, 헤더 2개');
   await dialog.getByRole('button', { name: '추가', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const post = state.requests.find((request) => request.method === 'POST' && request.path === '/services');
@@ -76,7 +76,7 @@ test('a private address refused by the server says how to allow it', async ({ pa
 test('a ping monitor asks only for a host', async ({ page }) => {
   const state = await uptimeFixture(page);
   const dialog = await openAddDialog(page);
-  await choose(dialog, '체크 방식', 'Ping (ICMP)');
+  await choose(dialog, '방식', 'Ping (ICMP)');
   await expect(dialog.getByRole('spinbutton', { name: '포트' })).toHaveCount(0);
   await expect(dialog.getByRole('spinbutton', { name: '기대 상태 코드' })).toHaveCount(0);
   await expect(dialog.locator('summary', { hasText: '고급' })).toHaveCount(0);
@@ -95,7 +95,7 @@ test('a masked credential header is sent back as is, so the server keeps it', as
   await page.getByRole('button', { name: '수정', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 수정' });
   const advanced = dialog.locator('summary', { hasText: '고급' });
-  await expect(advanced).toContainText('키워드 있어야 함 · 헤더 1개');
+  await expect(advanced).toContainText('키워드 있어야 함, 헤더 1개');
   await advanced.click();
   await expect(dialog.getByRole('textbox', { name: '헤더' })).toHaveAccessibleDescription(/저장된 값을 유지합니다/);
   await dialog.getByRole('button', { name: '저장', exact: true }).click();

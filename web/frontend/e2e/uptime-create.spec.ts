@@ -31,8 +31,8 @@ test('[06] HTTP fields retain drafts through a failed save and keep focus on the
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
   const name = dialog.getByRole('textbox', { name: '이름', exact: true });
   const url = dialog.getByRole('textbox', { name: 'URL', exact: true });
-  const interval = dialog.getByRole('spinbutton', { name: '주기 (초)', exact: true });
-  const timeout = dialog.getByRole('spinbutton', { name: '타임아웃 (초)', exact: true });
+  const interval = dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)', exact: true });
+  const timeout = dialog.getByRole('spinbutton', { name: '타임아웃 (초, 0.1 이상)', exact: true });
   await expect(interval).toHaveValue('30');
   await expect(timeout).toHaveValue('5');
   await name.fill('HTTP Probe');
@@ -110,7 +110,7 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('db.example.com');
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await type.press(key);
   const host = dialog.getByRole('textbox', { name: '호스트', exact: true });
-  const port = dialog.getByRole('spinbutton', { name: '포트', exact: true });
+  const port = dialog.getByRole('spinbutton', { name: '포트 (1~65535)', exact: true });
   await expect(host).toHaveValue('db.example.com');
   await expect(port).toHaveValue('443');
   // 검증은 입력 아래의 오류로 보인다(UI/UX 점검 A5). 빈 호스트로 제출을 막아 둔 채 포트의 경계를 확인한다.
@@ -142,8 +142,8 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   expect(state.requests.filter((request) => request.method === 'POST')).toHaveLength(0);
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await type.press(key);
   await expect(port).toHaveValue('5432');
-  await dialog.getByRole('spinbutton', { name: '주기 (초)' }).fill('5');
-  await dialog.getByRole('spinbutton', { name: '타임아웃 (초)' }).fill('1');
+  await dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)' }).fill('5');
+  await dialog.getByRole('spinbutton', { name: '타임아웃 (초, 0.1 이상)' }).fill('1');
   state.failures.set('POST /services', 500);
   await save.click();
   await expect(save).toBeEnabled();
@@ -155,7 +155,7 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   // 서버 탭은 만든 모니터의 상세를 연다. 목록의 표시는 목록으로 돌아가서 확인한다.
   await expect(page).toHaveURL(/\/servers\/server-1\/monitors\/created-2$/);
   await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
-  const gridRow = page.getByRole('table', { name: '업타임 그리드' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'TCP Probe', exact: true }) });
+  const gridRow = page.getByRole('table', { name: '업타임 모니터' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'TCP Probe', exact: true }) });
   await expect(gridRow.getByText('db.example.com:5432', { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole('group', { name: '대상 보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
   const card = page.locator('article').filter({ has: page.getByRole('link', { name: 'TCP Probe', exact: true }) });

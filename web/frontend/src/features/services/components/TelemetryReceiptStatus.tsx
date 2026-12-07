@@ -1,12 +1,10 @@
 import { Tooltip } from '../../../components/common/Tooltip';
-import { formatDistanceToNow } from 'date-fns';
-import { ko } from 'date-fns/locale';
 import { CollectionStatusBadge, LoadErrorBanner } from '../../../components/common';
 import type { SignalReceipt } from '../../../services/api/agents';
 import { useSetupStatus } from '../useSetupStatus';
 import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
 import { appReceiptNote, lastReceipt, receiptState } from '../../telemetry/signals';
-import { formatFullDateTime } from '../../../utils/incidentFormat';
+import { formatAgo, formatFullDateTime } from '../../../utils/incidentFormat';
 
 const labels: Record<string, string> = { ...DOCKER_CAPABILITY_NAME, traces: DOCKER_CAPABILITY_NAME.api };
 
@@ -19,7 +17,7 @@ export function ReceiptList({ signals, expected }: { signals: SignalReceipt[]; e
         {labels[signal] ?? signal}
         {/* 받은 적이 없으면 배지(`수신 대기`)가 이미 말한다. */}
         {last && <Tooltip content={formatFullDateTime(last)} focusable><span className="text-text-muted">
-          마지막 수신 {formatDistanceToNow(new Date(last), { addSuffix: true, locale: ko })}
+          마지막 수신 {formatAgo(last)}
         </span></Tooltip>}
       </li>;
     })}

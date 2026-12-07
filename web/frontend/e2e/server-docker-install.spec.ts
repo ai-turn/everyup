@@ -49,7 +49,11 @@ test.describe('against the API', () => {
     await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '인프라 연결' });
     const submit = dialog.getByRole('button', { name: '연결', exact: true });
-    await expect(submit).toBeDisabled();
+    // 출처를 고르지 않고 누르면 이유를 적고 첫 선택지로 보낸다(꺼진 버튼은 왜 꺼졌는지 말하지 않는다).
+    await submit.click();
+    await expect(dialog.getByRole('alert')).toHaveText('호스트 지표 출처를 선택하세요.');
+    await expect(dialog.getByRole('radio', { name: /^Docker Collector/ })).toBeFocused();
+    expect(state.requests.some((request) => request.method === 'POST' && request.path === '/infrastructure-resources')).toBe(false);
     // Docker Collector를 남기면 아무것도 만들지 않고 닫는다.
     await dialog.getByRole('radio', { name: /^Docker Collector/ }).check();
     await dialog.getByRole('button', { name: 'Docker Collector 유지' }).click();

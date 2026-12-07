@@ -69,7 +69,7 @@ function CheckFields({ draft, errors, fieldId, update }: FieldsProps) {
       <Input id={fieldId('target')} mono type={draft.type === 'http' ? 'url' : 'text'} invalid={Boolean(errors.target)} value={draft.target} onChange={(event) => update('target', event.target.value)} placeholder={draft.type === 'http' ? 'https://api.example.com/health' : 'db.example.com'} />
     </Field>
     {draft.type === 'tcp' && (
-      <Field label="포트" htmlFor={fieldId('port')} required error={errors.port}>
+      <Field label="포트 (1~65535)" htmlFor={fieldId('port')} required error={errors.port}>
         <Input id={fieldId('port')} type="number" inputMode="numeric" invalid={Boolean(errors.port)} value={draft.port} onChange={(event) => update('port', event.target.value)} />
       </Field>
     )}
@@ -79,10 +79,11 @@ function CheckFields({ draft, errors, fieldId, update }: FieldsProps) {
       </Field>
     )}
     <div className="grid grid-cols-2 gap-3">
-      <Field label="주기 (초)" htmlFor={fieldId('interval')} required error={errors.interval}>
+      {/* 입력 범위는 오류가 나기 전에 라벨에서 보인다. */}
+      <Field label="확인 주기 (초, 5 이상)" htmlFor={fieldId('interval')} required error={errors.interval}>
         <Input id={fieldId('interval')} type="number" inputMode="numeric" invalid={Boolean(errors.interval)} value={draft.interval} onChange={(event) => update('interval', event.target.value)} />
       </Field>
-      <Field label="타임아웃 (초)" htmlFor={fieldId('timeout')} required error={errors.timeout}>
+      <Field label="타임아웃 (초, 0.1 이상)" htmlFor={fieldId('timeout')} required error={errors.timeout}>
         {/* ms로 저장된 기존 값(예: 2550 → 2.55)을 그대로 열고 저장할 수 있어야 한다. */}
         <Input id={fieldId('timeout')} type="number" inputMode="decimal" step="any" invalid={Boolean(errors.timeout)} value={draft.timeout} onChange={(event) => update('timeout', event.target.value)} />
       </Field>
@@ -145,10 +146,10 @@ export function UptimeMonitorDialog({
     } catch (error) {
       if (error instanceof ApiError && TARGET_ERROR_CODES.has(error.code)) {
         setErrors({ target: getErrorMessage(error) });
-        // 저장 중에는 fieldset이 꺼져 있다. 다시 켜진 뒤에 포커스한다.
+        // 오류 문구가 그려진 다음 프레임에 포커스한다.
         requestAnimationFrame(() => document.getElementById(fieldId('target'))?.focus());
       } else {
-        toast.error(getErrorMessage(error));
+        toast.error(`${monitor ? '모니터를 수정하지' : '모니터를 추가하지'} 못했습니다. ${getErrorMessage(error)}`);
       }
     } finally {
       setSaving(false);
@@ -171,7 +172,6 @@ export function UptimeMonitorDialog({
             <h2 id="uptime-monitor-dialog-title" className="type-card-title text-text">
               {monitor ? '업타임 모니터 수정' : connectAction('uptime')}
             </h2>
-            <p className="mt-intra type-body text-text-muted">주소를 직접 확인하거나, 정기 작업이 보내는 신호를 받습니다.</p>
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
         </div>
@@ -181,8 +181,9 @@ export function UptimeMonitorDialog({
           <Field label="이름" htmlFor={fieldId('name')} required error={errors.name}>
             <Input id={fieldId('name')} invalid={Boolean(errors.name)} value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="예: 공개 API" />
           </Field>
-          <Field label="체크 방식" htmlFor={fieldId('type')} hint={push ? '백업 같은 정기 작업이 끝날 때마다 EveryUp 주소를 호출합니다. 신호가 끊기면 장애로 기록합니다.' : undefined}>
-            <Select id={fieldId('type')} aria-label="체크 방식" value={draft.type} onChange={(event) => update('type', event.target.value as UptimeMonitorType)} disabled={Boolean(monitor)}>
+          {/* 방식은 만든 뒤 바꿀 수 없다(저장된 기록의 뜻이 달라진다). 꺼진 이유를 칸 아래에 말한다. */}
+          <Field label="방식" htmlFor={fieldId('type')} hint={monitor ? '만든 뒤에는 바꿀 수 없습니다.' : push ? '백업 같은 정기 작업이 끝날 때마다 EveryUp 주소를 호출합니다. 신호가 끊기면 장애로 기록합니다.' : undefined}>
+            <Select id={fieldId('type')} aria-label="방식" value={draft.type} onChange={(event) => update('type', event.target.value as UptimeMonitorType)} disabled={Boolean(monitor)}>
               <option value="http">HTTP</option>
               <option value="tcp">TCP</option>
               <option value="icmp">Ping (ICMP)</option>
@@ -198,7 +199,7 @@ export function UptimeMonitorDialog({
           {!monitor && (
             <label className="flex items-start gap-3">
               <input type="checkbox" checked={alertOnDown} onChange={(event) => setAlertOnDown(event.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-              <OptionText tone="secondary" title="다운되면 알림" description={push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
+              <OptionText tone="secondary" title="장애가 생기면 알림" description={push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
             </label>
           )}
         </fieldset>

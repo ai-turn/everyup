@@ -19,5 +19,5 @@ test('infrastructure detail shows that host\'s own values in the chart headers',
   // 툴팁은 마우스 전용이라, 키보드로 고른 시점의 값은 차트 아래 글로 읽힌다.
   await memory.getByRole('group', { name: /메모리 추이/ }).focus();
   await page.keyboard.press('End');
-  await expect(memory.getByText(/사용률 84\.6 %/)).toBeVisible();
+  await expect(memory.getByText(/사용률 84\.6%/)).toBeVisible();
 });

@@ -8,11 +8,20 @@ import { formatSeconds } from '../uptime/monitorKind';
  * ("admin" → "이", "ci-deploy" → "가"). 서버의 확인 알림(alerter.SubjectParticle)과 같은 규칙이다.
  */
 export function subjectParticle(name: string): '이' | '가' {
+  return endsWithVowel(name) ? '가' : '이';
+}
+
+/** 목적격 조사(`모니터를`, `장애 이력을`). 받침은 subjectParticle과 같은 규칙으로 본다. */
+export function objectParticle(name: string): '을' | '를' {
+  return endsWithVowel(name) ? '를' : '을';
+}
+
+function endsWithVowel(name: string): boolean {
   const last = [...name].pop() ?? '';
   const code = last.charCodeAt(0);
-  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 === 0 ? '가' : '이';
-  if (/[0-9]/.test(last)) return '2459'.includes(last) ? '가' : '이';
-  return /[aeiouyw]/i.test(last) ? '가' : '이';
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 === 0;
+  if (/[0-9]/.test(last)) return '2459'.includes(last);
+  return /[aeiouyw]/i.test(last);
 }
 
 /** 오늘이면 시:분, 아니면 날짜와 시:분. 확인한 시각은 짧게 한 번 보인다. */
@@ -52,7 +61,7 @@ export function repeatStatus(state: RepeatState): string {
 const channelText = (event: IncidentEvent) => [
   (event.channels ?? []).join(', '),
   event.failed?.length ? `실패: ${event.failed.join(', ')}` : '',
-  event.rule ? `규칙 '${event.rule}'` : '',
+  event.rule ? `규칙 ‘${event.rule}’` : '',
 ].filter(Boolean).join(' · ');
 
 /** "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 상태 모양(시작은 장애, 확인·복구는 정상, 발송은 대기). */

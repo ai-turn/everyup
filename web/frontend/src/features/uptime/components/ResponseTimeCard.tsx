@@ -9,8 +9,9 @@ import {
   OPERATOR_LABEL, formatAxisValue, formatTimeLabel, formatTimeTick, gridProps, lineProps,
   niceTicks, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
+import { Button } from '../../../components/common';
 import { Tooltip as HintTooltip } from '../../../components/common/Tooltip';
-import { formatDateTime, formatDuration } from '../../../utils/incidentFormat';
+import { formatDateTime, formatDuration, withUnit } from '../../../utils/incidentFormat';
 import { responsePoints, responseSummary, type ResponsePoint, type ResponseSlot } from '../responseSlots';
 
 /** A failed check outside any incident — the incident list already covers the rest. */
@@ -47,6 +48,8 @@ interface ResponseTimeCardProps {
 }
 
 const number = (value: number) => Math.round(value).toLocaleString();
+// 실패 목록은 처음 몇 건만 보이고 나머지는 펼친다. 카드 안의 작은 스크롤 영역은 휠·터치가 갇히고 끝이 보이지 않았다.
+const EVENTS_SHOWN = 5;
 
 function responseAxis(values: number[]) {
   if (!values.length) return { domain: [0, 100] as [number, number], ticks: [0, 25, 50, 75, 100], interval: 0 };
@@ -62,7 +65,7 @@ function responseAxis(values: number[]) {
   return { domain: [low, high] as [number, number], ticks, interval: 0 };
 }
 
-function ResponseTooltip({ point, color, messages }: { point?: ResponsePoint; color: string; messages: string[] }) {
+function ResponseTooltip({ point, color, messages, outage }: { point?: ResponsePoint; color: string; messages: string[]; outage: boolean }) {
   if (!point) return null;
   return (
     <div data-response-tooltip role="status" className="max-w-64 rounded-lg border border-border bg-surface px-3.5 py-3 type-control shadow-lg">
@@ -71,12 +74,13 @@ function ResponseTooltip({ point, color, messages }: { point?: ResponsePoint; co
         <>
           <div className="flex items-center justify-between gap-8">
             <span className="inline-flex items-center gap-2 text-text-muted"><span className="h-2 w-2 rounded-full" style={{ background: color }} />평균 응답</span>
-            <span className="font-medium tabular-nums text-text">{point.latencyMs === null ? '응답 없음' : `${number(point.latencyMs)} ms`}</span>
+            <span className="font-medium tabular-nums text-text">{point.latencyMs === null ? '응답 없음' : withUnit(number(point.latencyMs), 'ms')}</span>
           </div>
-          <p className={`mt-2 type-caption ${point.failedChecks ? 'text-crit-text' : 'text-text-muted'}`}>
+          {/* 장애 구간 안의 실패만 장애 빨강이다. 장애로 이어지지 않은 실패한 체크는 이력 표와 같은 주의 색이다. */}
+          <p className={`mt-2 type-caption ${!point.failedChecks ? 'text-text-muted' : outage ? 'text-crit-text' : 'text-attn-text'}`}>
             체크 {number(point.totalChecks)}회 중 실패 {number(point.failedChecks)}회
           </p>
-          {messages.map((message) => <p key={message} className="mt-1 break-words type-caption text-text">{message}</p>)}
+          {messages.map((message) => <p key={message} className="mt-1 break-words type-caption-stack text-text">{message}</p>)}
         </>
       )}
     </div>
@@ -88,6 +92,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
   const theme = useChartTheme();
   const id = useId();
   const [focused, setFocused] = useState<string | null>(null);
+  const [allEvents, setAllEvents] = useState(false);
   const domain: [number, number] = [Math.floor(window[0] / bucketMs) * bucketMs, window[1]];
   const points = responsePoints(slots, domain, bucketMs);
   const values = slots.flatMap((slot) => slot.latencyMs === null ? [] : [slot.latencyMs]);
@@ -133,13 +138,13 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
       {unavailable ? null : loading ? <ChartSkeleton /> : total === 0 ? <ChartEmpty /> : (
         <>
           <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <dl aria-label="응답 시간 요약">
+            <dl>
               <dt className="mb-label type-caption text-text-muted">선택 기간 평균</dt>
               <dd data-response-average className="type-kpi text-text">
                 {average === null ? '-' : number(average)}{average !== null && <span className="ml-1.5 type-control tracking-normal text-text-muted">ms</span>}
               </dd>
             </dl>
-            <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={failed ? 'font-medium text-crit-text' : ''}>실패 {number(failed)}회</span></p>
+            <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={!failed ? '' : outages.length ? 'font-medium text-crit-text' : 'font-medium text-attn-text'}>실패 {number(failed)}회</span></p>
           </div>
           <figure aria-labelledby={`${id}-description`} className="relative">
             <figcaption id={`${id}-description`} className="sr-only">응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.</figcaption>
@@ -153,7 +158,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                 <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false}
                   content={({ active, label }) => {
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
-                    return point ? <ResponseTooltip point={point} color={theme.primaryColor} messages={messagesAt(point)} /> : null;
+                    return point ? <ResponseTooltip point={point} color={theme.primaryColor} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
                   }} />
                 <Line {...lineProps(theme.primaryColor, theme)} dataKey="latencyMs" name="평균 응답"
                   dot={(props) => {
@@ -161,8 +166,9 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                     return point.isolated ? <circle key={point.t} data-response-point cx={props.cx} cy={props.cy} r={3} fill={theme.primaryColor} /> : <g key={point.t} />;
                   }} />
                 {failureBuckets.map((point) => (
-                  <ReferenceLine key={point.t} className="response-failure" x={point.t + (point.end - point.t) / 2} stroke={theme.errorColor}
-                    strokeDasharray="3 3" strokeWidth={focused === `failure-${point.t}` ? 2 : 1} strokeOpacity={focused === `failure-${point.t}` ? 1 : 0.6} />
+                  // 장애로 이어지지 않은 실패한 체크는 주의 색 파선이다(이력 표의 `실패한 체크`와 같은 색). 옅게 두면 3:1에 못 미쳐 굵기로만 강조한다.
+                  <ReferenceLine key={point.t} className="response-failure" x={point.t + (point.end - point.t) / 2} stroke={theme.warnColor}
+                    strokeDasharray="3 3" strokeWidth={focused === `failure-${point.t}` ? 2.5 : 1} />
                 ))}
               </ComposedChart>
             </ResponsiveContainer>
@@ -170,9 +176,10 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
           </figure>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 type-caption text-text-muted">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="inline-flex items-center gap-1.5"><span className="h-px w-4 bg-accent" />{caption}</span>
-              {outages.length > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-crit/25" />장애 구간</span>}
-              {failureBuckets.length > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-3 border-l border-dashed border-crit-border" />단발 실패</span>}
+              {/* 견본은 그림과 같은 토큰이다(선 chart-1, 장애 배경 incident-band, 실패한 체크 attn 파선). */}
+              <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 bg-chart-1" />{caption}</span>
+              {outages.length > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs bg-incident-band" />장애 구간</span>}
+              {failureBuckets.length > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-3 border-l border-dashed border-attn" />실패한 체크</span>}
               {missing && <span>빈 구간은 수집 데이터 없음</span>}
             </div>
             <span className="tabular-nums">{formatDateTime(window[0])} ~ {formatDateTime(window[1])} · {timezone}</span>
@@ -180,27 +187,31 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
           {events.length > 0 && (
             <div className="mt-6 space-y-intra">
               <SubHeading className="type-label-sm text-text">이 기간의 실패 {events.length}건</SubHeading>
-              {/* 스크롤 영역이 행의 포커스 링을 자르지 않게 여백을 두고 같은 만큼 끌어당긴다. */}
-              <ul aria-label="이 기간의 실패" className="-m-1 max-h-48 overflow-y-auto p-1">
-                {events.map((event) => (
+              <ul aria-label="이 기간의 실패">
+                {(allEvents ? events : events.slice(0, EVENTS_SHOWN)).map((event) => (
                   <li key={event.key} data-response-event={event.kind} tabIndex={0}
                     onMouseEnter={() => setFocused(event.key)} onMouseLeave={() => setFocused(null)} onFocus={() => setFocused(event.key)} onBlur={() => setFocused(null)}
                     className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3 rounded-md px-2 py-1.5 hover:bg-surface-hover focus-visible:bg-surface-hover sm:grid-cols-[5.5rem_12rem_minmax(0,1fr)]">
                     <span className={`type-label-sm ${event.kind === 'outage' ? 'text-crit-text' : 'text-attn-text'}`}>
-                      {event.kind === 'outage' ? (event.active ? '장애 진행 중' : '장애') : '단발 실패'}
+                      {event.kind === 'outage' ? (event.active ? '장애 진행 중' : '장애') : '실패한 체크'}
                     </span>
                     <span className="flex flex-wrap gap-x-3 type-caption tabular-nums text-text">
                       <span>{at(event.from)}{event.to > event.from && ` ~ ${event.active ? '지금' : at(event.to)}`}</span>
                       {event.kind === 'outage' && <span className="text-text-muted">{formatDuration(Math.round((event.to - event.from) / 1000))}</span>}
                       {event.checks > 1 && <span className="text-text-muted">{`${number(event.checks)}회`}</span>}
                     </span>
-                    <span className="col-span-2 min-w-0 sm:col-span-1"><HintTooltip content={event.message || '오류 메시지 없음'}><span className="block truncate type-caption text-text">{event.message || '오류 메시지 없음'}</span></HintTooltip></span>
+                    <span className="col-span-2 min-w-0 sm:col-span-1"><HintTooltip content={event.message || '오류 메시지 없음'} overflow><span className="block truncate type-caption text-text">{event.message || '오류 메시지 없음'}</span></HintTooltip></span>
                   </li>
                 ))}
               </ul>
+              {events.length > EVENTS_SHOWN && (
+                <Button size="sm" variant="ghost" className="-ms-2" onClick={() => setAllEvents((value) => !value)}>
+                  {allEvents ? '접기' : `전체 보기 (${events.length})`}
+                </Button>
+              )}
             </div>
           )}
-          {outsideThresholds.length > 0 && <p className="mt-2 type-caption text-text-muted">{outsideThresholds.map((rule) => `알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${number(rule.threshold)}ms`).join(', ')}</p>}
+          {outsideThresholds.length > 0 && <p className="mt-2 type-caption text-text-muted">{outsideThresholds.map((rule) => `알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${withUnit(number(rule.threshold), 'ms')}`).join(', ')}</p>}
         </>
       )}
       </div>

@@ -204,7 +204,7 @@ for (const viewport of [DESKTOP, PHONE]) {
       await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/uptime$`));
       // 모니터가 하나여도 업타임 탭은 목록이다.
       await page.goto(`./servers/${PAYMENTS}/uptime`);
-      await expect(page.getByRole('table', { name: '업타임 그리드' }).locator('tbody a[data-row-link]')).toHaveText(['Payment endpoint']);
+      await expect(page.getByRole('table', { name: '업타임 모니터' }).locator('tbody a[data-row-link]')).toHaveText(['Payment endpoint']);
     });
 
     test('the back link takes no line of its own', async ({ page }) => {
@@ -271,7 +271,7 @@ test.describe('the cause link on a tab with one target', () => {
     await expect(serverHeader(page).getByRole('link', { name: /^Public API 응답 없음/ })).toBeVisible();
     await page.goto('./servers/s1/uptime');
     // 모니터가 하나여도 업타임 탭은 목록이라, 원인은 그 모니터의 페이지로 가는 링크로 남는다.
-    await expect(page.getByRole('table', { name: '업타임 그리드' }).locator('tbody a[data-row-link]')).toHaveText(['Public API']);
+    await expect(page.getByRole('table', { name: '업타임 모니터' }).locator('tbody a[data-row-link]')).toHaveText(['Public API']);
     await expect(serverHeader(page).getByRole('link', { name: /^Public API 응답 없음/ })).toHaveAttribute('href', /\/servers\/s1\/monitors\/m1$/);
   });
 });

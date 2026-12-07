@@ -38,7 +38,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[375, 812]
     await page.screenshot({ path: testInfo.outputPath(`${theme}-${width}-${height}-create.png`) });
     await dialog.getByRole('button', { name: '취소', exact: true }).click();
     await page.goto('./servers/server-1/monitors/http-monitor'); await (await menuItem(page, '삭제')).click();
-    const confirm = page.getByRole('dialog', { name: '업타임을 삭제할까요?' });
+    const confirm = page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ });
     await confirm.getByRole('button', { name: '취소', exact: true }).scrollIntoViewIfNeeded();
     const cancelBox = await confirm.getByRole('button', { name: '취소', exact: true }).boundingBox();
     expect(cancelBox!.y).toBeGreaterThanOrEqual(0); expect(cancelBox!.y + cancelBox!.height).toBeLessThanOrEqual(height);

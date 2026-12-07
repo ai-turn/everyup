@@ -14,7 +14,10 @@ const EVENT_LABEL: Record<string, string> = {
   alert_sent: '알림 발송', recovery_sent: '복구 알림', status_change: '상태 변경', deploy: '배포',
 };
 
-const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+// agent.go의 auditEvent 가운데 에이전트 자신의 동작(하트비트, Web 등록·동기화, OTel 설정·게이트웨이).
+const AGENT_INTERNAL = /^(heartbeat|web|otel|telemetry)_/;
+
+const isToday =(iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 /**
  * 컨테이너의 이벤트 타임라인(G안 `장애 타임라인`): 상태 변경, 배포, 알림 발송을 새것부터. 한 줄이 시각 · 이름 · 메시지다.
@@ -33,11 +36,12 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
     return () => { active = false; };
   }, [agentId, serviceKey, refreshKey, attempt]);
 
-  const shown = (events ?? []).slice(0, 8);
+  // 에이전트 자신의 기록(heartbeat_started, web_enrolled 같은 내부 이벤트)은 이 컨테이너에서 일어난 일이 아니라 보이지 않는다.
+  const shown = (events ?? []).filter((event) => !AGENT_INTERNAL.test(event.type)).slice(0, 8);
   return (
-    <Section label="이벤트" title="이벤트" meta={events ? `최근 ${events.length}건` : undefined}>
+    <Section label="이벤트" title="이벤트" meta={events ? `최근 ${shown.length}건` : undefined}>
       {error && <UptimeFetchNotice source="이벤트" onRetry={() => setAttempt((value) => value + 1)} />}
-      {events === null && !error ? <div className="h-32 rounded-md bg-surface-hover" />
+      {events === null && !error ? <div role="status" className="h-32 rounded-md bg-surface-hover"><span className="sr-only">이벤트를 불러오는 중…</span></div>
         : shown.length === 0 && !error ? <p className="py-3 type-body text-text-muted">이벤트 없음</p> : (
           <ol className="border-t border-border">
             {shown.map((event) => {
@@ -47,7 +51,8 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
                   <span className="tabular-nums type-caption text-text-faint">{isToday(event.time) ? formatClock(event.time, true) : formatIncidentTime(event.time)}</span>
                   <span className="min-w-0">
                     <span className={`block type-label ${alert ? 'text-crit-text' : 'text-text'}`}>{EVENT_LABEL[event.type] ?? event.type}</span>
-                    {event.message && <span className="block truncate type-caption text-text-faint">{event.message}</span>}
+                    {/* 원문(에이전트가 남긴 영어 문장)은 흐린 둘째 줄이다. 자르면 다시 읽을 방법이 없어 줄을 바꾼다. */}
+                    {event.message && <span className="block wrap-anywhere type-caption-stack text-text-faint">{event.message}</span>}
                   </span>
                 </li>
               );

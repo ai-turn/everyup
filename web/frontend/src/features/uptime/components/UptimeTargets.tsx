@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button, StatusLight, Tooltip } from '../../../components/common';
+import { useIsAdmin } from '../../../contexts/AuthContext';
 import type { UptimeMonitor } from '../../../services/api';
 import { formatDuration, formatFullDateTime } from '../../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
@@ -44,47 +45,58 @@ function CheckHistory({ monitor, error }: { monitor: UptimeMonitor; error: boole
   return <RecentUptimeChecks metrics={monitor.recentChecks} paused={!monitor.isActive} stale={error} signal={monitor.type === 'push'} />;
 }
 
+// 방식 이름에 덧붙이는 설명은 마우스 힌트로만 둔다. 같은 값(기대 상태 코드)은 상세 머리말에 있어 행마다 Tab 지점을 늘리지 않는다.
 function CheckMethod({ monitor }: { monitor: UptimeMonitor }) {
   const tip = {
-    http: `HTTP · 기대 상태 코드 ${monitor.expectedStatus}${monitor.keyword ? ` · 키워드 ${monitor.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}` : ''}`,
+    http: `HTTP, 기대 상태 코드 ${monitor.expectedStatus}${monitor.keyword ? `, 키워드 ${monitor.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}` : ''}`,
     tcp: 'TCP 연결 확인', icmp: 'Ping 응답 확인', push: '정기 작업이 보내는 신호를 기다립니다',
   }[monitor.type];
-  return <Tooltip content={tip} focusable>
+  return <Tooltip content={tip}>
     <span className="type-caption text-text-muted">{MONITOR_TYPE_LABEL[monitor.type]}</span>
   </Tooltip>;
 }
 
 export function UptimeTargets(props: Props) {
   const { view, error, returnTo, hrefFor } = props;
+  // 읽기 전용 계정에게는 행의 일시정지·재개와 카드 선택을 두지 않는다(DESIGN.md §4.11). 눌러도 서버가 막는 조작이 켜져 보였다.
+  const isAdmin = useIsAdmin();
   const targets = [...props.monitors].sort((a, b) => stateOrder[uptimeState(a)] - stateOrder[uptimeState(b)]);
-  const action = (monitor: UptimeMonitor) => (
-    <Button size="sm" variant={monitor.isActive ? 'quiet' : 'ghost'} className="min-h-11 min-w-11 px-2"
-      loading={props.changingMonitor === monitor.id}
-      disabled={props.loading || error || props.changingMonitor !== null}
-      aria-label={`${monitor.name} ${monitor.isActive ? '일시정지' : '재개'}`}
-      onClick={() => props.onSetActive(monitor)}>
-      {monitor.isActive ? <Pause /> : <Play />}
-      <span className="hidden @5xl:inline">{monitor.isActive ? '일시정지' : '재개'}</span>
-    </Button>
-  );
+  // 상태와 무관하게 같은 모양(quiet)이고, 아이콘만 보이는 폭에서는 툴팁이 이름을 보인다.
+  const action = (monitor: UptimeMonitor, className = '') => {
+    const verb = monitor.isActive ? '일시정지' : '재개';
+    return (
+      <Tooltip content={verb}>
+        <Button size="sm" variant="quiet" className={`min-h-11 min-w-11 px-2 ${className}`}
+          loading={props.changingMonitor === monitor.id}
+          disabled={props.loading || error || props.changingMonitor !== null}
+          aria-label={`${monitor.name} ${verb}`}
+          onClick={() => props.onSetActive(monitor)}>
+          {/* 재생 삼각형은 무게중심이 왼쪽에 있어 아이콘만 있을 때 1px 오른쪽으로 옮긴다. */}
+          {monitor.isActive ? <Pause /> : <Play className="translate-x-px @5xl:translate-x-0" />}
+          <span className="hidden @5xl:inline">{verb}</span>
+        </Button>
+      </Tooltip>
+    );
+  };
 
   if (view === 'card') {
     return <div className="@container"><div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
       {targets.map((monitor) => <UptimeTargetCard key={monitor.id} to={hrefFor(monitor)} returnTo={returnTo}
         title={monitor.name} status={<MonitorStatus monitor={monitor} error={error} />} endpoint={address(monitor)}
         meta={<div className="relative w-full space-y-heading">
+          {/* 라벨은 12px 흐린 글자, 값은 13px 라벨 역할이라 둘이 한 덩어리로 읽히지 않는다. */}
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">
-            <div className="space-y-intra"><dt>업타임 · 24시간</dt><dd className="tabular-nums text-text">{uptimeText(monitor)}</dd></div>
-            <div className="space-y-intra"><dt>평균 응답</dt><dd className="tabular-nums text-text">{latencyText(monitor)}</dd></div>
-            <div className="space-y-intra"><dt>체크 방식</dt><dd><CheckMethod monitor={monitor} /></dd></div>
-            <div className="space-y-intra"><dt>확인 주기</dt><dd className="tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
+            <div className="space-y-intra"><dt>업타임 · 24시간</dt><dd className="type-label tabular-nums text-text">{uptimeText(monitor)}</dd></div>
+            <div className="space-y-intra"><dt>평균 응답</dt><dd className="type-label tabular-nums text-text">{latencyText(monitor)}</dd></div>
+            <div className="space-y-intra"><dt>방식</dt><dd className="type-label text-text">{MONITOR_TYPE_LABEL[monitor.type]}</dd></div>
+            <div className="space-y-intra"><dt>확인 주기</dt><dd className="type-label tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
           </dl>
           <div className="space-y-label">
             <p className="type-caption text-text-muted">최근 체크{monitor.recentChecks?.length ? ` ${Math.min(monitor.recentChecks.length, 10)}회` : ''}</p>
             <CheckHistory monitor={monitor} error={error} />
           </div>
         </div>}
-        actions={<div className="flex items-center gap-3">
+        actions={isAdmin && <div className="flex items-center gap-3">
           <label className="-m-3 inline-flex cursor-pointer items-center justify-center p-3 sm:-m-2 sm:p-2">
             <input type="checkbox" aria-label={`${monitor.name} 선택`} checked={props.selected.has(monitor.id)}
               onChange={(event) => props.onSelect([monitor.id], event.target.checked)} className="h-4 w-4 cursor-pointer accent-accent" />
@@ -94,40 +106,44 @@ export function UptimeTargets(props: Props) {
     </div></div>;
   }
 
+  // 열은 중요한 순서로 한 단계씩 접힌다(업타임 @xl → 최근 체크 @2xl → 평균 응답 @3xl → 방식·확인 주기 @4xl). 접힌 값은 이름 아래 줄로 간다.
+  // 이전에는 다섯 열이 @3xl 한 지점에서 함께 사라졌다. @lg 미만에서는 상태 열도 이름 위로 접어 이름에 폭을 준다.
   return <div className="@container table-bleed">
-    <table aria-label="업타임 그리드" className="w-full table-fixed text-left type-control">
+    <table aria-label="업타임 모니터" className="w-full table-fixed text-left type-control">
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
-      <thead className="border-b border-border type-caption text-text-muted"><tr>
-        <th scope="col" className="w-24 px-4 py-3 font-medium @3xl:w-28">상태</th>
-        <th scope="col" className="px-4 py-3 font-medium">대상 · 체크 주소</th>
-        <th scope="col" className="hidden w-20 px-4 py-3 font-medium @3xl:table-cell">방식</th>
-        <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @3xl:table-cell">확인 주기</th>
-        <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell @5xl:w-32">업타임 · 24시간</th>
-        <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @3xl:table-cell">평균 응답</th>
-        <th scope="col" className="hidden w-52 px-4 py-3 font-medium @3xl:table-cell @5xl:w-56">최근 체크</th>
-        <th scope="col" className="w-14 px-1 py-3 font-medium @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>
+      <thead className="border-b border-border type-label-sm text-text-muted"><tr>
+        <th scope="col" className="hidden w-28 px-4 py-3 @lg:table-cell">상태</th>
+        <th scope="col" className="px-4 py-3">대상 · 체크 주소</th>
+        <th scope="col" className="hidden w-20 px-4 py-3 @4xl:table-cell">방식</th>
+        <th scope="col" className="hidden w-20 px-4 py-3 text-right @4xl:table-cell">확인 주기</th>
+        <th scope="col" className="hidden w-24 px-4 py-3 text-right @xl:table-cell @5xl:w-32">업타임 · 24시간</th>
+        <th scope="col" className="hidden w-24 px-4 py-3 text-right @3xl:table-cell">평균 응답</th>
+        <th scope="col" className="hidden w-48 px-4 py-3 @2xl:table-cell @5xl:w-56">최근 체크</th>
+        {isAdmin && <th scope="col" className="w-14 px-1 py-3 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
       </tr></thead>
       <tbody>{targets.map((monitor) => (
-        <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link align-middle transition-colors hover:bg-surface-hover">
-          <td className="px-4 py-3"><MonitorStatus monitor={monitor} error={error} /></td>
+        <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover">
+          <td className="hidden px-4 py-3 @lg:table-cell"><MonitorStatus monitor={monitor} error={error} /></td>
           <td className="min-w-0 px-4 py-3">
-            <Tooltip content={monitor.name}><Link data-row-link to={hrefFor(monitor)} state={{ returnTo }} className="block truncate font-medium text-text">{monitor.name}</Link></Tooltip>
-            <Tooltip content={address(monitor)} focusable><p className={`mt-1 truncate text-xs text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
-            <div className="mt-2 space-y-label @3xl:hidden">
+            <div className="mb-1 @lg:hidden"><MonitorStatus monitor={monitor} error={error} /></div>
+            {/* 이름은 이 행의 주인공이라 자르지 않고 줄을 바꾼다(DESIGN.md §4.5). 주소는 보조 값이라 한 줄로 자르고, 잘렸을 때만 힌트를 둔다. */}
+            <Link data-row-link to={hrefFor(monitor)} state={{ returnTo }} className="block font-medium text-text wrap-anywhere">{monitor.name}</Link>
+            <Tooltip content={address(monitor)} overflow><p className={`mt-1 truncate text-xs text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
+            <div className="mt-2 space-y-label @4xl:hidden">
               <p className="flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted">
-                <span className="whitespace-nowrap">{MONITOR_TYPE_LABEL[monitor.type]} · {formatSeconds(monitor.interval)}</span>
+                <span className="whitespace-nowrap">{MONITOR_TYPE_LABEL[monitor.type]}, 확인 주기 {formatSeconds(monitor.interval)}</span>
                 <span className="whitespace-nowrap @xl:hidden">업타임 {uptimeText(monitor)}</span>
-                {monitor.type !== 'push' && <span className="whitespace-nowrap">응답 {latencyText(monitor)}</span>}
+                {monitor.type !== 'push' && <span className="whitespace-nowrap @3xl:hidden">응답 {latencyText(monitor)}</span>}
               </p>
-              <CheckHistory monitor={monitor} error={error} />
+              <div className="@2xl:hidden"><CheckHistory monitor={monitor} error={error} /></div>
             </div>
           </td>
-          <td className="hidden px-4 py-3 @3xl:table-cell"><CheckMethod monitor={monitor} /></td>
-          <td className="hidden px-4 py-3 text-right tabular-nums text-text-muted @3xl:table-cell">{formatSeconds(monitor.interval)}</td>
+          <td className="hidden px-4 py-3 @4xl:table-cell"><CheckMethod monitor={monitor} /></td>
+          <td className="hidden px-4 py-3 text-right tabular-nums text-text-muted @4xl:table-cell">{formatSeconds(monitor.interval)}</td>
           <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell">{uptimeText(monitor)}</td>
           <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-text @3xl:table-cell">{latencyText(monitor)}</td>
-          <td className="hidden px-4 py-3 @3xl:table-cell"><CheckHistory monitor={monitor} error={error} /></td>
-          <td className="px-1 py-3 text-right">{action(monitor)}</td>
+          <td className="hidden px-4 py-3 @2xl:table-cell"><CheckHistory monitor={monitor} error={error} /></td>
+          {isAdmin && <td className="px-1 py-3 text-right">{action(monitor, '-my-3')}</td>}
         </tr>
       ))}</tbody>
     </table>

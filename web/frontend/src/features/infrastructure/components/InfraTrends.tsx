@@ -13,24 +13,25 @@ import {
   Tooltip,
   ReferenceLine,
 } from 'recharts';
-import { EmptyState, StatusLight, type GlobalTimeRange } from '../../../components/common';
+import { EmptyState, LoadErrorBanner, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, formatMetricValue, formatTimeLabel, ChartEmpty, ChartLegend, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, formatMetricValue, formatTimeLabel, ChartEmpty, ChartLegend, ChartSkeleton, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
   gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, splitGaps, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme,
 } from '../../../components/charts';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import type { AlertRule } from '../../../services/api';
-import { Skeleton } from '../../../components/skeleton';
 import type { ChartData } from '../../../types/infra';
+import { withUnit } from '../../../utils/incidentFormat';
 import { WARNING_PCT } from '../usage';
-import { ChartLine, CircleAlert } from 'lucide-react';
+import { ChartLine } from 'lucide-react';
 
 interface InfraTrendsProps {
   /** For the alert rules drawn as threshold lines. */
   hostId: string;
   /** useInfraMetrics().charts */
   charts?: ChartData[];
+  /** 첫 조회·기간 변경·다시 시도 중. 차트가 이미 있으면 그대로 두고 흐리게 한다(그 차트는 이전 기간의 창으로 그린다). */
   loading: boolean;
   /** Shared chart range from the page-header picker. */
   range: GlobalTimeRange;
@@ -44,31 +45,27 @@ interface InfraTrendsProps {
 }
 
 const RANGE_MS: Record<GlobalTimeRange, number> = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 };
+// 불러오는 동안의 자리. 실제 카드와 같은 틀·제목·높이라 차트가 들어와도 아래가 밀리지 않는다.
+const SKELETON_TITLES = ['CPU', '메모리', '디스크', '네트워크'];
 
 export function InfraTrends({ hostId, charts, loading, range, error, onRetry, empty, showHeading = true }: InfraTrendsProps) {
-  // Charts share a crosshair (syncId); only the hovered one shows its tooltip box.
-  const [hovered, setHovered] = useState<string | null>(null);
-
-  const theme = useChartTheme();
-  // Usage rules are %, like the three usage charts. Network (MB/s) has no rule.
-  const rules = useAlertThresholds({ kind: 'infrastructure', resourceId: hostId }, ['cpu', 'memory', 'disk']);
-  const metricBySeries: Record<string, AlertRule['metric']> = { cpu: 'cpu', memUsage: 'memory', diskUsage: 'disk' };
-
   const rangeLabel: Record<GlobalTimeRange, string> = {
     '1h': '최근 1시간',
     '6h': '최근 6시간',
     '24h': '최근 24시간',
   };
 
-  // The newest row is the "now" sample appended at fetch time, so the window ends there.
+  // 차트의 시간 창은 데이터를 조회한 기간이다(systemTransform). 창이 없는 옛 호출부만 마지막 표본에서 거꾸로 잡는다.
   const lastT = Math.max(0, ...(charts ?? []).flatMap((chart) => chart.data.map((row) => row.t)));
-  const domain: [number, number] = [lastT - RANGE_MS[range], lastT];
+  const domain: [number, number] = charts?.[0]?.window ?? [lastT - RANGE_MS[range], lastT];
+  // 기간을 바꿨는데 새 기간을 받지 못했다. 이전 기간의 차트를 지금 기간의 것처럼 두지 않는다.
+  const otherRange = domain[1] - domain[0] !== RANGE_MS[range];
 
   return (
     <>
       {showHeading && <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h2 className="type-section-title tracking-tight text-text">
+          <h2 className="type-section-title text-text">
             인프라 추세
           </h2>
           <p className="mt-intra type-body text-text-muted">
@@ -77,32 +74,52 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
         </div>
       </div>}
 
-      {loading ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-80 w-full rounded-xl" />
+      {loading && !charts?.length ? (
+        <div role="status" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <span className="sr-only">인프라 추세를 불러오는 중…</span>
+          {/* 자리의 제목은 보이기만 한다. 화면 낭독기는 위의 한 문장만 듣는다. */}
+          {SKELETON_TITLES.map((title) => (
+            <div key={title} aria-hidden="true" className="contents">
+              <ChartCard title={title} description={<span>&nbsp;</span>}><ChartSkeleton /></ChartCard>
+            </div>
           ))}
         </div>
-      ) : error ? (
-        <EmptyState icon={CircleAlert} title="메트릭을 불러오지 못했습니다" description={error} action={onRetry && { label: '다시 시도', onClick: onRetry }} />
+      ) : error && (!charts?.length || otherRange) ? (
+        <LoadErrorBanner title="인프라 추세를 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />
       ) : !charts?.length ? (
         empty ?? <EmptyState icon={ChartLine} title="아직 수집된 메트릭이 없습니다" description="호스트 메트릭이 들어오면 여기에 사용률 추이가 표시됩니다." />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {(charts || []).map((chart) => (
-            <TrendCard
-              key={chart.title}
-              chart={chart}
-              domain={domain}
-              theme={theme}
-              showTooltip={hovered === chart.title}
-              onHover={setHovered}
-              thresholds={rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
-            />
-          ))}
+        // 새로고침이 실패해도 마지막 차트는 남기고 위에 알린다. 기간을 바꾸는 중에는 이전 기간의 차트를 그 창 그대로 흐리게 둔다.
+        <div className="space-y-group">
+          {error && <LoadErrorBanner title="인프라 추세를 갱신하지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />}
+          <TrendGrid hostId={hostId} charts={charts} domain={domain} busy={loading} />
         </div>
       )}
     </>
+  );
+}
+
+function TrendGrid({ hostId, charts, domain, busy }: { hostId: string; charts: ChartData[]; domain: [number, number]; busy: boolean }) {
+  // Charts share a crosshair (syncId); only the hovered one shows its tooltip box.
+  const [hovered, setHovered] = useState<string | null>(null);
+  const theme = useChartTheme();
+  // Usage rules are %, like the three usage charts. Network (MB/s) has no rule.
+  const rules = useAlertThresholds({ kind: 'infrastructure', resourceId: hostId }, ['cpu', 'memory', 'disk']);
+  const metricBySeries: Record<string, AlertRule['metric']> = { cpu: 'cpu', memUsage: 'memory', diskUsage: 'disk' };
+  return (
+    <div aria-busy={busy} className={`grid grid-cols-1 gap-4 transition-opacity lg:grid-cols-2 ${busy ? 'opacity-60' : ''}`}>
+      {charts.map((chart) => (
+        <TrendCard
+          key={chart.title}
+          chart={chart}
+          domain={domain}
+          theme={theme}
+          showTooltip={hovered === chart.title}
+          onHover={setHovered}
+          thresholds={rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -126,7 +143,8 @@ function TrendCard({
     chart.data.map((p) => Number(p[s.key])).filter(Number.isFinite)
   );
   const maxVal = allValues.length > 0 ? Math.max(...allValues) : 0;
-  const isEmpty = chart.data.length === 0 || maxVal < 0.001;
+  // 값이 0에 가까워도 측정한 값이다. 비어 있는 것은 측정값이 하나도 없을 때뿐이다.
+  const isEmpty = allValues.length === 0;
   const { rows, gaps } = splitGaps(chart.data);
   const single = chart.series.length === 1 ? chart.series[0] : null;
   const gradientId = useId().replace(/[^\w-]/g, '');
@@ -148,11 +166,11 @@ function TrendCard({
   const right = isEmpty
     ? null
     : single
-      ? <div className="flex items-center gap-3">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartSummary values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} /></div>
-      : <ChartLegend items={chart.series.map((s) => ({ label: s.label, color: s.color }))} />;
+      ? <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 @md:justify-end">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartSummary values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} /></div>
+      : <ChartLegend items={chart.series.map((s) => ({ label: s.label, color: s.color, dash: s.dash }))} />;
 
   return (
-    <ChartCard title={chart.title} unit={chart.unit} right={right}
+    <ChartCard alignRows title={chart.title} unit={chart.unit} right={right}
       description={thresholdKey(isEmpty ? [] : marks, chart.caption)}>
       {isEmpty ? (
         <ChartEmpty />
@@ -160,13 +178,15 @@ function TrendCard({
         <div
           tabIndex={0}
           role="group"
-          aria-label={`${chart.title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`}
+          aria-label={`${chart.title} 추이. 좌우 방향키로 시점마다 값을 들을 수 있습니다.`}
           className="rounded-lg"
           onKeyDown={kbd.onKeyDown}
           onBlur={kbd.onBlur}
           onMouseEnter={() => onHover(chart.title)}
           onMouseLeave={() => onHover(null)}
         >
+          {/* 그림의 눈금 숫자는 읽히지 않는다. 값은 아래 글 줄(방향키)이 읽는다. */}
+          <div aria-hidden="true">
           <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
             <ComposedChart data={rows} syncId="infra-trends" margin={CHART_MARGIN} accessibilityLayer={false}>
               <CartesianGrid {...gridProps(theme)} />
@@ -182,6 +202,7 @@ function TrendCard({
               {baseLine && <ReferenceLine y={WARNING_PCT} stroke={theme.warnColor} />}
               {thresholdLines(thresholds)}
               <Tooltip
+                isAnimationActive={false}
                 cursor={tooltipCursor(theme)}
                 content={({ active, label, payload }) => showTooltip && (
                   <ChartTooltip active={active} label={label} payload={payload as import('../../../components/charts').TooltipPayloadItem[]} unit={chart.unit} theme={theme} />
@@ -189,14 +210,16 @@ function TrendCard({
               />
               {single && <Area {...areaProps(gradientId)} dataKey={single.key} />}
               {chart.series.map((s) => (
-                <Line key={`${s.key}-line`} {...lineProps(s.color, theme)} dataKey={s.key} name={s.label} />
+                <Line key={`${s.key}-line`} {...lineProps(s.color, theme)} strokeDasharray={s.dash} dataKey={s.key} name={s.label} />
               ))}
-              {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke={theme.tickColor} strokeDasharray="3 3" />}
+              {/* 키보드로 고른 시점. 3:1이 되는 조작 경계 색이다(글자 색으로 그리면 데이터 선처럼 보였다). */}
+              {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke="var(--control-border)" strokeDasharray="3 3" />}
             </ComposedChart>
           </ResponsiveContainer>
-          {/* 마우스 사용자에게 빈 줄을 남기지 않게, 고르기 전에는 화면에서만 숨긴다(라이브 영역은 유지). */}
-          <p aria-live="polite" className={kbdPoint ? 'mt-2 px-2 pb-1 type-caption tabular-nums text-text-muted' : 'sr-only'}>
-            {kbdPoint && `${formatTimeLabel(kbdPoint.t)} · ${chart.series.map((s) => `${s.label} ${formatMetricValue(Number(kbdPoint[s.key]))} ${chart.unit}`).join(', ')}`}
+          </div>
+          {/* 값 줄의 자리는 늘 둔다: 방향키로 고르는 순간 줄이 생기며 아래 카드가 밀렸다. */}
+          <p aria-live="polite" className="mt-2 min-h-5 px-2 type-caption tabular-nums text-text-muted">
+            {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
           </p>
         </div>
       )}

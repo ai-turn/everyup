@@ -24,9 +24,17 @@ export function systemInfoToResources(info: SystemInfo): Resource[] {
 // Network gauge uses a 125 MB/s baseline (1 Gbps link) to map throughput → %.
 const NETWORK_FULL_SCALE_MBPS = 125;
 
+/** GB 값을 읽는 단위로(`27.1 GB`, 1024 GB부터 `2.0 TB`). 숫자와 단위 사이는 줄이 갈리지 않는 공백이다. */
+export function formatGigabytes(gb: number): string {
+  return gb >= 1024 ? `${(gb / 1024).toFixed(1)}\u00a0TB` : `${gb.toFixed(1)}\u00a0GB`;
+}
+
+/** `코어 8개`. Collector 경로는 코어 수를 모른다(0) — 그때는 빈 글자다. */
+export const formatCores = (cores: number) => cores > 0 ? `코어 ${cores}개` : '';
+
 // Collector가 퍼센트만 보내면 용량(total)이 0이다 — "0 GB / 0 GB"보다 비워 두는 편이 맞다.
-function capacity({ used, total }: { used: number; total: number }) {
-  return total > 0 ? `${used.toFixed(1)} GB / ${total.toFixed(1)} GB` : '';
+export function formatCapacity({ used, total }: { used: number; total: number }) {
+  return total > 0 ? `${formatGigabytes(used)} / ${formatGigabytes(total)}` : '';
 }
 
 export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHistory): GaugeData[] {
@@ -36,18 +44,18 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
       label: 'CPU',
       percentage: info.cpu.usage,
       // Collector 경로는 코어 수를 모른다(0).
-      subtitle: info.cpu.cores > 0 ? `코어 ${info.cpu.cores}개` : '',
+      subtitle: formatCores(info.cpu.cores),
       spark: pts.map((p) => p.cpu),
     },
     {
       label: '메모리',
       percentage: info.memory.usage,
-      subtitle: capacity(info.memory),
+      subtitle: formatCapacity(info.memory),
     },
     {
       label: '디스크',
       percentage: info.disk.usage,
-      subtitle: capacity(info.disk),
+      subtitle: formatCapacity(info.disk),
     },
   ];
 
@@ -59,7 +67,7 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
   gauges.push({
     label: '네트워크',
     percentage: Math.max(0, Math.min(100, Math.round((total / NETWORK_FULL_SCALE_MBPS) * 100))),
-    subtitle: `수신 ${formatThroughput(netIn).value} ${formatThroughput(netIn).unit} · 송신 ${formatThroughput(netOut).value} ${formatThroughput(netOut).unit}`,
+    subtitle: `수신 ${throughputText(netIn)}, 송신 ${throughputText(netOut)}`,
     displayValue: value,
     displayUnit: unit,
     spark: pts.map((p) => (p.netIn ?? 0) + (p.netOut ?? 0)),
@@ -76,33 +84,40 @@ export function formatThroughput(mbPerSec: number): { value: string; unit: strin
   return { value: (mbPerSec * 1024).toFixed(0), unit: 'KB/s' };
 }
 
+const throughputText = (mbPerSec: number) => { const { value, unit } = formatThroughput(mbPerSec); return `${value}\u00a0${unit}`; };
+
 const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 
+/** `1h`·`6h`·`24h`·`7d` → ms. 모르는 값은 6시간. */
+export function rangeMs(range: string): number {
+  const match = /^(\d+)([hd])$/.exec(range);
+  return match ? Number(match[1]) * (match[2] === 'd' ? 86_400_000 : 3_600_000) : 21_600_000;
+}
+
 // --- SystemMetricsHistory → ChartData[] ---
-export function historyToCharts(history: SystemMetricsHistory, currentInfo?: SystemInfo | null): ChartData[] {
+export function historyToCharts(history: SystemMetricsHistory, currentInfo?: SystemInfo | null, range = history.range, now = Date.now()): ChartData[] {
   const points = history.points ?? [];
   if (points.length === 0 && !currentInfo) return [];
 
+  // 네트워크는 1 MB/s를 넘지 않으면 KB/s로 그린다. MB/s 소수 둘째 자리로 반올림하면 한가한 호스트의 수 KB/s가 0이 되어 선이 바닥에 붙었다.
+  const netMax = Math.max(0, ...points.flatMap((p) => [p.netIn || 0, p.netOut || 0]), currentInfo?.network?.in ?? 0, currentInfo?.network?.out ?? 0);
+  const kb = netMax < 1;
+  const net = (mbPerSec: number) => kb ? oneDecimal(mbPerSec * 1024) : Math.round(mbPerSec * 100) / 100;
   // 소수 한 자리 — 목록(67.4%)과 차트의 "현재"가 같은 값으로 읽혀야 한다.
-  const data: ChartData['data'] = points.map((p) => ({
-    t: new Date(p.timestamp).getTime(),
-    cpu: oneDecimal(p.cpu),
-    memUsage: oneDecimal(p.memUsage),
-    diskUsage: oneDecimal(p.diskUsage),
-    netIn: parseFloat((p.netIn || 0).toFixed(2)),
-    netOut: parseFloat((p.netOut || 0).toFixed(2)),
-  }));
+  const row = (t: number, cpu: number, mem: number, disk: number, netIn: number, netOut: number) =>
+    ({ t, cpu: oneDecimal(cpu), memUsage: oneDecimal(mem), diskUsage: oneDecimal(disk), netIn: net(netIn), netOut: net(netOut) });
+  const data: ChartData['data'] = points.map((p) => row(new Date(p.timestamp).getTime(), p.cpu, p.memUsage, p.diskUsage, p.netIn || 0, p.netOut || 0));
 
+  // 지금 값을 끝에 붙여 차트의 "현재"가 목록과 같게 한다. 마지막 표본과 값이 같으면 붙이지 않는다:
+  // 방향키로 시점을 옮길 때 같은 값을 두 번 읽었다.
   if (currentInfo) {
-    data.push({
-      t: Date.now(),
-      cpu: oneDecimal(currentInfo.cpu.usage),
-      memUsage: oneDecimal(currentInfo.memory.usage),
-      diskUsage: oneDecimal(currentInfo.disk.usage),
-      netIn: parseFloat((currentInfo.network?.in ?? 0).toFixed(2)),
-      netOut: parseFloat((currentInfo.network?.out ?? 0).toFixed(2)),
-    });
+    const current = row(now, currentInfo.cpu.usage, currentInfo.memory.usage, currentInfo.disk.usage, currentInfo.network?.in ?? 0, currentInfo.network?.out ?? 0);
+    const last = data[data.length - 1];
+    const same = last && (['cpu', 'memUsage', 'diskUsage', 'netIn', 'netOut'] as const).every((key) => last[key] === current[key]);
+    if (!same) data.push(current);
   }
+  // 차트의 시간 창은 이 데이터를 조회한 기간이다. 기간을 바꾸는 중에 옛 데이터를 새 기간의 축에 늘어놓지 않는다.
+  const window: [number, number] = [now - rangeMs(range), now];
 
   // 세 사용률 차트는 같은 %라서 알림 규칙 임계선을 그대로 긋는다(InfraTrends).
   return [
@@ -111,7 +126,8 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       unit: '%',
       yMax: 100,
       // Collector 경로는 코어 수를 모른다(0) — 빈 칸 대신 줄을 뺀다.
-      caption: currentInfo && currentInfo.cpu.cores > 0 ? `코어 ${currentInfo.cpu.cores}개` : undefined,
+      caption: currentInfo ? formatCores(currentInfo.cpu.cores) || undefined : undefined,
+      window,
       data,
       series: [{ key: 'cpu', label: '사용률', color: SERIES.primary }],
     },
@@ -119,7 +135,8 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '메모리',
       unit: '%',
       yMax: 100,
-      caption: currentInfo ? capacity(currentInfo.memory) || undefined : undefined,
+      caption: currentInfo ? formatCapacity(currentInfo.memory) || undefined : undefined,
+      window,
       data,
       series: [{ key: 'memUsage', label: '사용률', color: SERIES.primary }],
     },
@@ -127,17 +144,20 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '디스크',
       unit: '%',
       yMax: 100,
-      caption: currentInfo ? capacity(currentInfo.disk) || undefined : undefined,
+      caption: currentInfo ? formatCapacity(currentInfo.disk) || undefined : undefined,
+      window,
       data,
       series: [{ key: 'diskUsage', label: '사용률', color: SERIES.primary }],
     },
     {
       title: '네트워크',
-      unit: 'MB/s',
+      unit: kb ? 'KB/s' : 'MB/s',
+      window,
       data,
+      // 송신은 색만이 아니라 선 모양(파선)으로도 수신과 가른다. 범례 견본도 같은 선이다.
       series: [
         { key: 'netIn', label: '수신', color: SERIES.primary },
-        { key: 'netOut', label: '송신', color: SERIES.fourth },
+        { key: 'netOut', label: '송신', color: SERIES.fourth, dash: '6 3' },
       ],
     },
   ];

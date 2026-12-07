@@ -1,20 +1,12 @@
 import { useState } from 'react';
-import { toast } from 'react-hot-toast';
 import { Button, COPY_ACTION_SUBTLE, CopyButton, ICON_ACTION, SegmentedControl } from '../../../components/common';
 import { connectView } from '../../connections/connectCopy';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
-import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { InfrastructureResourceSetup } from '../../../services/api';
 import { Check } from 'lucide-react';
-
-function copy(value: string) {
-  return copyTextToClipboard(value).then(() => true).catch(() => {
-    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사해 주세요.');
-    return false;
-  });
-}
 
 type RunMode = 'docker' | 'binary';
 const RUN_MODES = [{ label: 'Docker', value: 'docker' }, { label: '바이너리', value: 'binary' }] as const;
@@ -82,7 +74,7 @@ export function InfrastructureCollectorSetupResult({
 }) {
   const address = useConnectionAddress();
   const [mode, setMode] = useState<RunMode>('docker');
-  const config = address.valid ? collectorConfig(setup, address.endpoint, mode) : '접근 가능한 서버 주소를 입력하세요.';
+  const config = address.valid ? collectorConfig(setup, address.endpoint, mode) : 'Collector가 닿는 EveryUp 서버 주소를 입력하세요.';
   const copyKey = (value: string) => copy(value).then(ok => { if (ok) onKeyCopied(); return ok; });
   return (
     <>
@@ -105,10 +97,10 @@ export function InfrastructureCollectorSetupResult({
       <div className="space-y-label">
         <p className="type-label text-text">실행 방법</p>
         <SegmentedControl options={RUN_MODES} value={mode} onChange={setMode} ariaLabel="OpenTelemetry Collector 실행 방법" />
-        <p className="type-caption text-text-muted">
+        <p className="type-body text-text-muted">
           {mode === 'docker'
             ? 'Linux 호스트 기준입니다. 호스트의 /를 읽기 전용으로 마운트해 컨테이너가 아닌 호스트를 측정합니다.'
-            : <>서버에 otelcol-contrib를 설치한 뒤 실행합니다. <a href="https://github.com/open-telemetry/opentelemetry-collector-releases/releases" target="_blank" rel="noreferrer" className="text-text link-underline">설치 파일</a></>}
+            : <>서버에 otelcol-contrib을 설치한 뒤 실행합니다. <a href="https://github.com/open-telemetry/opentelemetry-collector-releases/releases" target="_blank" rel="noreferrer" className="text-text link-underline">otelcol-contrib 릴리스(GitHub)</a></>}
         </p>
       </div>
       <div className="space-y-label">
@@ -116,14 +108,15 @@ export function InfrastructureCollectorSetupResult({
           <p className="type-label text-text">otelcol-contrib.yaml</p>
           <CopyButton disabled={!address.valid} onCopy={() => copyKey(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
-        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{config}</pre>
+        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto overscroll-x-contain whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{config}</pre>
       </div>
       <div className="space-y-label">
         <div className="flex items-center justify-between gap-2">
           <p className="type-label text-text">실행 명령</p>
           <CopyButton onCopy={() => copy(RUN_COMMAND[mode])} title="실행 명령 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
-        <pre data-scroll-x className="overflow-auto whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{RUN_COMMAND[mode]}</pre>
+        {/* 명령은 줄을 바꿔 다 보인다(320px에서 가로 스크롤 없이, DESIGN.md §3.9). 설정 파일은 들여쓰기가 뜻이라 가로로 둔다. */}
+        <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{RUN_COMMAND[mode]}</pre>
       </div>
       <TelemetryReceiptStatus
         path={`/infrastructure-resources/${setup.id}/setup-status`}

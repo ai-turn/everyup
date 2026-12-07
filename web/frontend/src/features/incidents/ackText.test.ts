@@ -39,7 +39,7 @@ describe('timelineText', () => {
   it('words each kind of event', () => {
     expect(timelineText({ at, kind: 'start', message: 'HTTP 503' })).toEqual({ title: '장애 시작', detail: 'HTTP 503', tone: 'error' });
     expect(timelineText({ at, kind: 'alert', rule: '결제 API 다운', channels: ['Slack #ops', 'Telegram 운영방'] }).detail)
-      .toBe("Slack #ops, Telegram 운영방 · 규칙 '결제 API 다운'");
+      .toBe("Slack #ops, Telegram 운영방 · 규칙 ‘결제 API 다운’");
     expect(timelineText({ at, kind: 'repeat', note: '반복 2/6', channels: ['Slack #ops'], failed: ['Telegram 운영방'] }))
       .toEqual({ title: '반복 알림 2회째', detail: 'Slack #ops · 실패: Telegram 운영방', tone: 'idle' });
     expect(timelineText({ at, kind: 'ack', ack: { by: '박지호', at, source: 'link' } }))

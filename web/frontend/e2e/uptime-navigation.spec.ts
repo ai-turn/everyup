@@ -17,7 +17,7 @@ test('[04] direct detail and browser back preserve the searched list', async ({ 
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('web-01');
   await page.goBack();
   await expect(search).toHaveValue('Public');
-  await expect(page.getByRole('region', { name: '업타임 대상' }).getByRole('link')).toHaveText(['Public API']);
+  await expect(page.getByRole('region', { name: '업타임 모니터' }).getByRole('link')).toHaveText(['Public API']);
 });
 
 for (const key of ['shop:api', 'worker%ready', 'svc%2Fraw', '주문 서비스']) {
@@ -45,7 +45,7 @@ test('[04] mobile direct detail provides a return to the uptime list', async ({ 
   await expect(panel(page).getByRole('heading', { level: 1, name: 'Public API' })).toBeVisible();
   await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
   await expect(page).toHaveURL(/\/servers\/server-1\/uptime$/);
-  await expect(page.getByRole('table', { name: '업타임 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
 });
 
 // 모바일의 복귀 링크(`모니터 목록`)도 같은 주소로 돌아간다.
