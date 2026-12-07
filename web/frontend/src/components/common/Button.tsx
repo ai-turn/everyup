@@ -22,13 +22,15 @@ const VARIANTS = {
   // 채움은 테마 강조색 — 탭 밑줄·포커스·현재 위치와 같은 색이라 강조가 한 갈래로 모인다(DESIGN.md §1.4).
   // hover·누름은 강조색을 글자색 쪽으로 섞은 accent-hover·accent-active(index.css)다. 대비는 check-theme-contrast가 잰다.
   primary: 'border border-transparent bg-accent text-accent-text not-aria-disabled:hover:bg-accent-hover not-aria-disabled:active:bg-accent-active',
-  secondary: 'bg-surface border border-border text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-border [&_svg]:text-text',
+  secondary: 'bg-surface border border-border text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-surface-active [&_svg]:text-text',
   ghost: 'text-text not-aria-disabled:hover:bg-text/10 not-aria-disabled:active:bg-text/15',
   text: 'text-text',
   // secondary와 같은 모양에 글자·아이콘만 빨갛게 — 툴바에 나란히 놓였을 때 모양으로 튀지 않는다.
   destructive: 'bg-surface border border-border text-crit-text not-aria-disabled:hover:bg-crit-bg not-aria-disabled:active:bg-crit/15',
-  quiet: 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-border',
-  danger: 'border border-transparent bg-crit text-bg not-aria-disabled:hover:bg-crit/90 not-aria-disabled:active:bg-crit/80',
+  quiet: 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-surface-active',
+  // hover·누름은 crit을 글자색 쪽으로 섞은 불투명 crit-hover·crit-active(index.css)다. 예전의 bg-crit/90·/80은 반투명이라
+  // 바탕이 비쳐 글자 대비가 4.5:1 아래로 떨어졌다. 대비는 check-theme-contrast가 잰다.
+  danger: 'border border-transparent bg-crit text-bg not-aria-disabled:hover:bg-crit-hover not-aria-disabled:active:bg-crit-active',
 } as const;
 
 // md는 터치 화면(sm 미만)에서 44px — Apple 44pt·Material 48dp 권장 터치 영역에 맞춘다.
@@ -79,17 +81,41 @@ function iconPadding(children: ReactNode, size: Size) {
   return `${isIcon(kids[0]) ? ICON_SIDE[size].start : ''} ${isIcon(kids[kids.length - 1]) ? ICON_SIDE[size].end : ''}`;
 }
 
-function buttonClass(variant: Variant = 'primary', size: Size = 'md', className = '') {
-  return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${className}`;
+/** Button·ButtonLink가 같이 쓰는 기본값(ControlDefaultsContext)·라벨 접기·아이콘 쪽 여백. */
+function useButtonShape(children: ReactNode, variant: Variant | undefined, size: Size | undefined, collapseLabel: boolean, className: string) {
+  const defaults = useContext(ControlDefaultsContext);
+  const s = size ?? defaults.size ?? 'md';
+  const v = variant ?? defaults.variant ?? 'primary';
+  const c = collapseLabel ? collapsible(children) : null;
+  return {
+    size: s,
+    label: c?.label,
+    content: c ? c.content : children,
+    className: `${BASE} ${VARIANTS[v]} ${SIZES[s]} ${iconPadding(children, s)} ${c?.className ?? ''} ${className}`,
+  };
 }
+
+/** 진행 중인 버튼의 내용: 스피너가 라벨 자리 가운데에 겹치고 라벨은 투명해져 폭과 위치가 그대로다. */
+function BusyContent({ size, children }: { size: Size; children: ReactNode }) {
+  return (
+    <>
+      {/* 절대 위치라 flex 배치에서 빠지고, 버튼의 justify·items가 가운데에 놓는다. */}
+      <LoaderCircle className="absolute animate-spin" />
+      {/* opacity라 글자가 접근 가능한 이름에 남는다(visibility:hidden은 이름에서 빠진다). */}
+      <span className={`inline-flex items-center opacity-0 ${GAPS[size]}`}>{children}</span>
+    </>
+  );
+}
+
+const isTrue = (value: unknown) => value === true || value === 'true';
 
 // ComponentPropsWithRef: React 19는 ref를 일반 prop으로 넘긴다 (forwardRef 불필요).
 interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: Variant;
   size?: Size;
   /**
-   * 진행 중: 스피너가 라벨 자리 가운데에 겹치고 라벨은 투명해진다(폭·위치가 그대로다). 네이티브 disabled 대신
-   * aria-disabled + aria-busy를 달고 클릭·Enter 제출을 무시한다. disabled는 포커스를 body로 떨어뜨렸다.
+   * 진행 중: 스피너가 라벨 위에 겹친다(폭이 흔들리지 않는다). 네이티브 disabled 대신 aria-disabled + aria-busy를 달고
+   * 클릭·Enter 제출을 무시한다. disabled는 포커스를 body로 떨어뜨렸다.
    */
   loading?: boolean;
   /** sm 미만에서 아이콘만 — 상세 툴바처럼 한 줄에 여러 개가 놓이는 자리 */
@@ -110,35 +136,20 @@ export function Button({
   'aria-disabled': ariaDisabled,
   ...props
 }: ButtonProps) {
-  const defaults = useContext(ControlDefaultsContext);
-  size ??= defaults.size ?? 'md';
-  variant ??= defaults.variant ?? 'primary';
-  const c = collapseLabel ? collapsible(children) : null;
-  const content = c ? c.content : children;
+  const shape = useButtonShape(children, variant, size, collapseLabel, className);
   // 진행 중이거나 호출부가 aria-disabled로 끈 버튼은 눌러도 아무 일이 없다. preventDefault가 폼 제출(Enter의 암묵 제출 포함)도 막는다.
-  const inert = loading || ariaDisabled === true || ariaDisabled === 'true';
-  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (inert) { event.preventDefault(); return; }
-    onClick?.(event);
-  };
+  const inert = loading || isTrue(ariaDisabled);
   return (
-    <Tooltip content={title ?? c?.label}><button
-      className={buttonClass(variant, size, `${iconPadding(children, size)} ${c?.className ?? ''} ${className}`)}
+    <Tooltip content={title ?? shape.label}><button
+      className={shape.className}
       // 진행 중에는 네이티브 disabled를 걸지 않는다(포커스를 지킨다). 함께 넘긴 disabled는 진행이 끝나면 다시 건다.
       disabled={loading ? undefined : disabled}
       aria-disabled={inert || disabled || undefined}
       aria-busy={loading || undefined}
-      onClick={handleClick}
+      onClick={(event: MouseEvent<HTMLButtonElement>) => { if (inert) event.preventDefault(); else onClick?.(event); }}
       {...props}
     >
-      {loading ? (
-        <>
-          {/* 절대 위치라 flex 배치에서 빠지고, 버튼의 justify·items가 가운데에 놓는다. */}
-          <LoaderCircle className="absolute animate-spin" />
-          {/* opacity라 글자가 접근 가능한 이름에 남는다(visibility:hidden은 이름에서 빠진다). */}
-          <span className={`inline-flex items-center opacity-0 ${GAPS[size]}`}>{content}</span>
-        </>
-      ) : content}
+      {loading ? <BusyContent size={shape.size}>{shape.content}</BusyContent> : shape.content}
     </button></Tooltip>
   );
 }
@@ -153,13 +164,10 @@ export function ButtonLink({
   title,
   ...props
 }: LinkProps & { variant?: Variant; size?: Size; collapseLabel?: boolean }) {
-  const defaults = useContext(ControlDefaultsContext);
-  size ??= defaults.size ?? 'md';
-  variant ??= defaults.variant ?? 'primary';
-  const c = collapseLabel ? collapsible(children) : null;
+  const shape = useButtonShape(children, variant, size, collapseLabel, className);
   return (
-    <Tooltip content={title ?? c?.label}><Link className={buttonClass(variant, size, `${iconPadding(children, size)} ${c?.className ?? ''} ${className}`)} {...props}>
-      {c ? c.content : children}
+    <Tooltip content={title ?? shape.label}><Link className={shape.className} {...props}>
+      {shape.content}
     </Link></Tooltip>
   );
 }
