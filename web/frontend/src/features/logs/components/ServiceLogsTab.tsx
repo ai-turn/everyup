@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
@@ -25,6 +25,8 @@ interface BaseProps {
   /** Shared range from the page-header picker — drives the list AND the histogram. */
   range: GlobalTimeRange;
   traceId?: string;
+  /** 조건 없이 비었을 때 대신 보일 안내(한 번도 받지 못한 앱의 `로그 수신 대기`). 목록·실패 표시는 그대로다. */
+  emptyState?: ReactNode;
 }
 
 interface AgentSourceProps extends BaseProps {
@@ -539,6 +541,8 @@ function ServiceLogsPanel(props: Props) {
         </div>
       ) : logs.length === 0 && loadError ? (
         <LoadErrorBanner title="로그를 불러오지 못했습니다" message={loadError.message} onRetry={() => void fetch()} />
+      ) : logs.length === 0 && !hasConditions && props.emptyState ? (
+        props.emptyState
       ) : logs.length === 0 ? (
         <EmptyState icon={ScrollText}
           title={search ? `'${search}'에 맞는 로그가 없습니다` : hasConditions ? '조건에 맞는 로그가 없습니다' : '이 기간에 받은 로그가 없습니다'}

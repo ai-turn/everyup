@@ -58,10 +58,11 @@ function AwaitingData({ noun, arrival, onRotateKey }: { noun: string; arrival: s
 }
 
 function AppLogs({ app, range, token, traceId, onRotateKey }: { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onRotateKey: () => void }) {
-  // 앱이 아무것도 받은 적이 없으면(lastSeenAt 없음) 빈 로그 목록(`이 기간에 받은 로그가 없습니다`) 대신 무엇을 하면 들어오는지 말한다.
-  // 신호별 수신 기록은 쓰지 않는다: 기록이 생기기 전에 받은 로그가 있는 앱도 `수신 대기`로 보일 수 있다.
-  if (app.isActive && !app.lastSeenAt) return <AwaitingData noun="로그" arrival="앱을 다시 시작한 뒤 로그를 남기면 바로 들어옵니다." onRotateKey={onRotateKey} />;
-  return <DirectServiceLogsTab observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} />;
+  // 앱이 아무것도 받은 적이 없으면(lastSeenAt 없음) 빈 목록의 `이 기간에 받은 로그가 없습니다` 대신 무엇을 하면 들어오는지 말한다.
+  // 목록은 그대로 불러온다: 판정이 틀려도 받은 로그를 가리지 않고, 실패는 실패로 보인다.
+  const awaiting = app.isActive && !app.lastSeenAt
+    ? <AwaitingData noun="로그" arrival="앱을 다시 시작한 뒤 로그를 남기면 바로 들어옵니다." onRotateKey={onRotateKey} /> : undefined;
+  return <DirectServiceLogsTab observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} emptyState={awaiting} />;
 }
 
 function AppRequests({ app, range, token, traceId, onChanged }: { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onChanged: () => Promise<void> }) {
