@@ -110,17 +110,21 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   await expect(port).toHaveValue('443');
   // 검증은 입력 아래의 오류로 보인다(UI/UX 점검 A5). 빈 호스트로 제출을 막아 둔 채 포트의 경계를 확인한다.
   const save = dialog.getByRole('button', { name: '추가', exact: true });
+  // 저장이 막히면 창은 다음 프레임에 첫 오류 칸(호스트)으로 포커스를 옮긴다. 그 포커스를 기다린 뒤 다음 칸을 만진다:
+  // 느린 러너에서는 늦게 온 포커스가 다음 fill의 글자를 호스트 칸에 넣었다.
   await host.fill('   ');
   for (const value of ['', '0', '65536', '1.5']) {
     await port.fill(value);
     await save.click();
     await expect(port).toHaveAccessibleDescription('1~65535 사이의 포트를 입력하세요');
+    await expect(host).toBeFocused();
   }
   for (const value of ['1', '65535']) {
     await port.fill(value);
     await save.click();
     await expect(port).not.toHaveAttribute('aria-invalid', 'true');
     await expect(host).toHaveAccessibleDescription('호스트를 입력하세요');
+    await expect(host).toBeFocused();
   }
   await port.fill('5432');
   await host.fill('db.example.com');
@@ -128,6 +132,8 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   await expect(port).toHaveCount(0);
   await save.click();
   await expect(dialog.getByRole('textbox', { name: 'URL', exact: true })).toHaveAccessibleDescription('http:// 또는 https://로 시작하는 주소를 입력하세요');
+  // 위와 같다: 오류 칸(URL)으로 옮겨 가는 포커스가 열린 목록을 닫지 않게 먼저 기다린다.
+  await expect(dialog.getByRole('textbox', { name: 'URL', exact: true })).toBeFocused();
   expect(state.requests.filter((request) => request.method === 'POST')).toHaveLength(0);
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await type.press(key);
   await expect(port).toHaveValue('5432');

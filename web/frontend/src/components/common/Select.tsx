@@ -248,7 +248,9 @@ export function Select({
                 // react-doctor-disable-next-line no-static-element-interactions
                 <div key={option.value} id={optionId(index)} role="option" aria-selected={isSelected} aria-disabled={option.disabled || undefined}
                   onClick={() => { if (!option.disabled) selectValue(option.value); }}
-                  onPointerMove={() => { if (!option.disabled && !pointed) setActive({ index, keyboard: false }); }}
+                  // 포인터가 실제로 움직였을 때만 가리킨다. 목록이 멈춘 포인터 아래에 열리거나 키보드로 목록을 밀면 브라우저가 움직임 0의
+                  // pointermove를 보내, 키보드로 가리킨 선택지를 포인터 아래 것으로 바꿔 Enter가 다른 값을 골랐다.
+                  onPointerMove={(event) => { if (!option.disabled && !pointed && (event.movementX || event.movementY)) setActive({ index, keyboard: false }); }}
                   className={`flex min-h-11 w-full items-center rounded-sm px-3 py-2 text-left text-sm sm:min-h-0 ${option.disabled ? 'cursor-not-allowed text-text-faint' : `cursor-pointer ${isSelected ? 'bg-accent-bg font-medium text-text' : pointed ? 'bg-surface-hover text-text' : 'text-text'}`} ${pointed && active.keyboard ? 'outline-2 -outline-offset-2 outline-focus' : ''}`}>
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   {isSelected && <Check className="ml-2 shrink-0" />}
