@@ -51,10 +51,10 @@ export function SearchInput({ wrapperClassName = '', className = '', onClear, re
 
   return (
     // 바탕·경계·포커스는 다른 입력과 같은 `field`(index.css)다. 포커스는 래퍼의 :focus-within이 경계 + 후광으로 그린다.
-    // 입력 자신의 외곽선은 래퍼 안에 갇혀 이중 링이 되므로 끈다.
+    // 입력 자신의 외곽선은 래퍼 안에 갇혀 이중 링이 되므로 끈다. 돋보기 쪽 여백은 다른 입력의 글자 쪽(12px)보다 2px 좁다(Button 아이콘 쪽과 같은 규칙).
     <div
       className={
-        `flex h-11 ${size === 'sm' ? 'sm:h-8' : 'sm:h-10'} w-full min-w-0 items-center gap-2 rounded-lg field pl-3 pr-1 ` +
+        `flex h-11 ${size === 'sm' ? 'sm:h-8' : 'sm:h-10'} w-full min-w-0 items-center gap-2 rounded-lg field ps-2.5 pe-1 ` +
         wrapperClassName
       }
     >

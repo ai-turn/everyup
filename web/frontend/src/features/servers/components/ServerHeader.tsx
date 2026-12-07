@@ -79,7 +79,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
       >
         {/* 누구나 아는 아이콘이라 라벨 없이 둔다. 이름은 툴팁과 aria-label이 맡는다. 새로고침은 상태 줄의 갱신 시각 옆에 있다. */}
         {docker?.primary}
-        <ViewerLock><IconButton icon={Settings} label="서버 설정" tone="quiet" size={desktop ? 'sm' : 'md'} onClick={onSettings} /></ViewerLock>
+        <ViewerLock><IconButton icon={Settings} label="서버 설정" tone="quiet" onClick={onSettings} /></ViewerLock>
         {docker && docker.menuItems.length > 0 && <OverflowMenu items={docker.menuItems} />}
       </PageHeader>
     </header>

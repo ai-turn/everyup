@@ -11,6 +11,11 @@
    목록은 tokens.css에서 color-scheme: dark인 테마와 같아야 한다(scripts/check-theme-contrast.mjs가 대조한다). */
 @variant dark (:where([data-theme='dark'], [data-theme='mocha'], [data-theme='dracula'], [data-theme='tokyo-night'], [data-theme='gruvbox-dark']) &);
 
+/* 눌러서 반응하는 상태: 네이티브 disabled도 aria-disabled도 아니다. Button·IconButton·CopyButton의 hover·누름은 이것으로만 건다.
+   aria-disabled만 보면 fieldset이 끈 버튼(ViewerLock 이전, 설정 섹션의 권한 잠금)이 꺼진 글자인데도 hover에 반응했다.
+   :enabled는 링크(ButtonLink의 <a>)에 맞지 않아서 :not(:disabled)로 쓴다. */
+@custom-variant pressable (&:not(:disabled, [aria-disabled='true']));
+
 /* ─────────────────────────────────────────────────────────────
    색 규약(DESIGN.md §1): Tailwind 기본 팔레트를 지우고, 색 유틸리티는 tokens.css의 의미 토큰만 가리킨다.
    값은 테마마다 tokens.css가 바꾼다. 그래서 컴포넌트는 `text-text-muted` 하나만 쓰고 `dark:`를 겹쳐 쓰지 않는다.
@@ -157,9 +162,9 @@
   text-decoration-thickness: 1px;
   text-decoration-color: var(--text-faint);
   transition: text-decoration-color 150ms var(--default-transition-timing-function);
-  /* hover는 마우스가 있는 기기만. 터치에서는 누른 뒤 밑줄이 진한 채로 남았다. */
+  /* hover는 마우스가 있는 기기만. 터치에서는 누른 뒤 밑줄이 진한 채로 남았다. 꺼진 글자 버튼은 반응하지 않는다. */
   @media (hover: hover) {
-    &:hover {
+    &:hover:not(:disabled, [aria-disabled='true']) {
       text-decoration-color: currentColor;
     }
   }
@@ -202,6 +207,17 @@
    - 스크롤바는 숨기고, 넘친 쪽 가장자리를 흐려 더 있음을 알린다(스크롤 타임라인을 아는 브라우저만. 모르면 흐림 없이 민다).
    - 포커스 링(2px + 간격 2px)과 밑줄이 잘리지 않게 안쪽 4px을 두고 같은 만큼 끌어당긴다(자리는 그대로다).
    이 줄은 넘치도록 설계된 영역이므로 요소에 data-scroll-x를 함께 단다(e2e no-overflow가 이 표시만 허용한다). */
+/* 화면 가장자리에 닿는 면의 안전 영역(노치·홈 표시줄, index.html의 viewport-fit=cover). 기기가 주는 값이라 간격 토큰과 따로 두고,
+   데스크톱에서는 0이다. safe-sheet는 전면 시트의 위·좌우, pb-safe-<n>은 바닥 여백 <n>(간격 스케일) 더하기 홈 표시줄이다. */
+@utility safe-sheet {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+@utility pb-safe-* {
+  padding-bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom, 0px));
+}
+
 @utility scroll-strip {
   overflow-x: auto;
   overflow-y: hidden;
@@ -499,13 +515,18 @@ body {
 
 /* 강제 색상 모드(Windows 고대비): 브라우저가 배경색을 지워 상태 점·게이지 막대·업타임 띠·사용률 막대가 사라진다.
    상태 채움만 원래 색을 유지한다. 라벨 없는 점(§5.2)과 막대 길이는 그 색이 유일한 시각 정보다.
-   bg-accent는 상태가 아니라서 넣지 않는다(주 버튼도 이 색이다). bg-accent로 그리는 채움(게이지 막대)은 요소에
-   forced-colors:bg-[CanvasText]를 달고 트랙은 외곽선으로 남긴다(DESIGN.md §8, Toggle과 같다).
-   조작(버튼·링크·스위치)은 뺀다: 토글 같은 조작은 고대비에서 시스템 버튼 색을 따라야 한다.
+   bg-accent·bg-chart-1은 상태가 아니라서 원래 색을 남기지 않고, 글자색(CanvasText) 표지로 칠한다: 하단 메뉴의 현재 위치 점,
+   응답 시간 범례 선, Span 막대가 고대비에서 지워졌다(화면마다 forced-colors:bg-[CanvasText]를 달던 것을 여기 한 곳으로 모았다).
+   트랙은 요소에 외곽선(forced-colors:outline)으로 남긴다(DESIGN.md §8, Toggle과 같다).
+   조작(버튼·링크·스위치)은 뺀다: 주 버튼·토글 같은 조작은 고대비에서 시스템 버튼 색을 따라야 한다.
    ponytail: 클래스 이름 목록이다. 새 채움 토큰을 만들면 여기에 더한다(2026-12-07까지 옛 이름 bg-status-*-fill을 가리켜 아무것도 잡지 못했다). */
 @media (forced-colors: active) {
   :is(.bg-crit, .bg-attn, .bg-ok, .bg-wait, .bg-uptime-ok, .bg-uptime-fail, .bg-maintenance):not(button, a, [role=button], [role=switch]) {
     forced-color-adjust: none;
+  }
+  :is(.bg-accent, .bg-chart-1):not(button, a, [role=button], [role=switch]) {
+    forced-color-adjust: none;
+    background-color: CanvasText;
   }
 }
 

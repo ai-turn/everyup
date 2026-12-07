@@ -22,19 +22,20 @@ test('failed settings lookups say so instead of looking empty, and recover on re
   await page.goto('./settings');
 
   for (const title of ['점검 시간을 불러오지 못했습니다', '감사 로그를 불러오지 못했습니다', '사용자를 불러오지 못했습니다']) {
-    await expect(page.getByRole('alert').filter({ hasText: title })).toBeVisible();
+    // 관리 줄의 실패는 ListRowError(role=status)다: 네 줄이 한꺼번에 alert로 끼어들지 않는다.
+    await expect(page.getByRole('status').filter({ hasText: title })).toBeVisible();
   }
   await expect(page.getByText('지난 24시간 0건', { exact: true })).toHaveCount(0);
   await expect(page.getByText('예정된 점검 없음', { exact: true })).toHaveCount(0);
 
   fail = false;
   for (const title of ['점검 시간을', '감사 로그를', '사용자를']) {
-    await page.getByRole('alert').filter({ hasText: title }).getByRole('button', { name: '다시 시도' }).click();
+    await page.getByRole('status').filter({ hasText: title }).getByRole('button', { name: '다시 시도' }).click();
   }
   await expect(page.getByText('예정된 점검 없음', { exact: true })).toBeVisible();
   await expect(page.getByText('지난 24시간 0건', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /사용자 관리/ })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: '불러오지 못했습니다' })).toHaveCount(0);
 });
 
 // 설정 조회가 실패한 채 기본값 조작부를 그리면, 클릭 한 번이 옆 설정까지 기본값으로 덮어썼다(로그 보존 30일 → 3일).

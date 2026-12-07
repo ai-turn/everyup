@@ -6,7 +6,7 @@ import { Tooltip } from './Tooltip';
 // 두 줄 목록 — 개요의 현재 확인 필요·최근 장애 이력, Docker 환경의 장애 이력, 로그의 반복 패턴이 같이 쓴다.
 // 세로 위계(DESIGN.md §3.7): 항목 안 4 < 라벨 → 항목 8 < 제목 → 내용 16 < 항목 사이 20 ≤ 그룹 사이 24.
 // 행은 hover 채움 때문에 px-3 py-2.5를 갖고, 목록(`List`)이 그만큼 사방으로 펼쳐져(list-bleed) 글자는 본문 정렬선에,
-// 앞뒤 간격은 토큰 값 그대로 보인다. 이전에는 화면마다 따로 만들어 항목 안 1~2px, 항목 사이 7~24px로 갈렸다.
+// 앞뒤 간격은 토큰 값 그대로 보인다. 누름은 버튼과 같은 surface-active다(터치에는 hover가 없다). 이전에는 화면마다 따로 만들어 항목 안 1~2px, 항목 사이 7~24px로 갈렸다.
 
 /** 목록 자체. 넓은 화면에서 행의 오른쪽 값(시각, 개수)이 이름에서 멀어지지 않게 글자 폭 720px까지만 쓴다. */
 export function List({ children, label }: { children: ReactNode; label?: string }) {
@@ -34,7 +34,7 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
 }) {
   // 표지는 그리드로 앞 칸에 세우고 문서 순서는 제목 뒤에 둔다. 링크의 이름이 상태 단어(`장애 api-server …`)가 아니라 대상 이름으로 시작한다.
   const link = (
-    <Link to={to} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-md px-3 py-2.5 transition-colors hover:bg-surface-hover">
+    <Link to={to} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-md px-3 py-2.5 transition-colors hover:bg-surface-hover active:bg-surface-active">
       <span className="col-start-2 row-start-1 flex items-baseline gap-3">
         <span className="min-w-0 flex-1 wrap-anywhere type-label text-text">{title}</span>
         {trailing != null && <span className="shrink-0 whitespace-nowrap type-caption tabular-nums text-text-muted has-[>svg]:-me-1.5 has-[>svg]:flex has-[>svg]:h-5 has-[>svg]:items-center has-[>svg]:self-start">{trailing}</span>}
@@ -58,7 +58,7 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
  */
 export function ListMore({ expanded, label, onToggle }: { expanded: boolean; label: string; onToggle: () => void }) {
   return (
-    <button type="button" aria-expanded={expanded} onClick={onToggle} className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2.5 text-left type-label-sm text-text transition-colors hover:bg-surface-hover sm:min-h-0">
+    <button type="button" aria-expanded={expanded} onClick={onToggle} className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2.5 text-left type-label-sm text-text transition-colors hover:bg-surface-hover active:bg-surface-active sm:min-h-0">
       <span className="flex h-5 min-w-5 shrink-0 items-center justify-center"><ChevronDown className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} /></span>
       {label}
     </button>

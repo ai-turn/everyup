@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, Tooltip, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { Button, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Tooltip, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
@@ -121,7 +121,7 @@ export function ApiTokensPage() {
       <div className="section-stack">
         <div className="space-y-heading">
           {error && <LoadErrorBanner title="API 토큰을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
-          {tokens === null ? !error && <div className="h-40 rounded-lg bg-surface-hover" />
+          {tokens === null ? !error && <ResourceTableSkeleton label="API 토큰" />
             : tokens.length === 0 ? (
               <EmptyState icon={KeyRound} headingLevel="h2" title="아직 토큰이 없습니다"
                 description="스크립트·CI가 EveryUp API를 읽고 쓸 때 쓰는 토큰입니다. 수집용 API Key와는 다르고, 토큰 값은 만들 때 한 번만 보입니다."

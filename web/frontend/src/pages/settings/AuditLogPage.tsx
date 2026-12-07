@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, EmptyState, ExpandToggle, FOLD_ABOVE, LoadErrorBanner, PageHeader, ResourceTable, SearchInput, SegmentedControl, Select, type ResourceColumn } from '../../components/common';
+import { Button, EmptyState, ExpandToggle, FOLD_ABOVE, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, SearchInput, SegmentedControl, Select, type ResourceColumn } from '../../components/common';
 import { Tooltip } from '../../components/common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
@@ -225,7 +225,7 @@ export function AuditLogPage() {
                 : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`} description={period === '90d' ? undefined : '기간을 늘려 보세요.'} />
               : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns}
                 renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} /> : null} />
-          ) : !error && <div className="h-40 rounded-lg bg-surface-hover" />}
+          ) : !error && <ResourceTableSkeleton label="감사 로그" />}
           {page && (
             <div className="flex flex-wrap items-center gap-3">
               <span className="type-caption text-text-faint">

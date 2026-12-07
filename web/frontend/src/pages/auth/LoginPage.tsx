@@ -132,7 +132,7 @@ export function LoginPage() {
               onClick={() => setShowForgot(!showForgot)}
               aria-expanded={showForgot}
               aria-controls={RECOVERY_ID}
-              className="type-body text-text underline underline-offset-2 max-sm:min-h-11"
+              className="type-body text-text link-underline max-sm:min-h-11"
             >
               계정 정보를 잊으셨나요?
             </button>

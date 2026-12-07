@@ -31,6 +31,10 @@ const RULES = [
   { name: '§7 숫자 z-index (z-overlay 등 이름 사용)', re: /(?<![\w-])(?:[\w-]+:)*-?z-(?:\d+|\[[^\]]+\])(?![\w-])/g },
   { name: '§9.9 recharts <Legend>', re: /<Legend[\s/>]/g },
   { name: '§4.1 active:scale', re: /active:scale-/g },
+  // 비활성은 흐린 글자(text-faint)이고 opacity를 걸지 않는다(§4.1 비활성): 반투명은 테마마다 대비가 달라지고 바탕이 비친다.
+  { name: '§4.1 비활성 opacity (text-faint 사용)', re: /(?<![\w-])(?:[\w-]+:)*(?:disabled|aria-disabled):(?:[\w-]+:)*opacity-\d+(?![\w-])/g },
+  // 중립 조작의 누름 채움은 surface-active다(§4.1 누름). 경계선 토큰 border를 채움으로 빌려 쓰지 않는다.
+  { name: '§4.1 누름 채움에 경계선 토큰 (active:bg-surface-active 사용)', re: /(?<![\w-])(?:[\w-]+:)*active:bg-border(?![\w-])/g },
   { name: '§6 focus:outline-none', re: /focus:outline-none/g },
   // 필드의 바탕·경계·포커스는 index.css `field` 유틸리티 하나다(§6 필드 모양). 손으로 쓴 경계(border-control)는 쉴 때
   // 경계·후광 포커스·상태 색에서 어긋난다. 주 버튼은 강조색이다(§1.4) — 무채색 채움을 손으로 만들지 않는다.
@@ -43,6 +47,8 @@ const RULES = [
   { name: '§9.16 transition-all', re: /\btransition-all\b/g },
   // 글자 역할 토큰(crit-text 등)을 채움에 쓰지 않는다. 채움은 crit·attn·ok·wait, 옅은 바탕은 *-bg다.
   { name: '§1.4 상태 채움에 글자 토큰', re: /\bbg-(?:crit|attn|ok)-text\b/g },
+  // 흐린 글자 토큰(text-muted·text-faint)도 채움으로 쓰지 않는다. 점·막대는 상태 모양(StatusShape)이나 채움 토큰이다(overview#25).
+  { name: '§1.4 채움에 흐린 글자 토큰 (bg-text-muted·faint)', re: /(?<![\w-])(?:[\w-]+:)*bg-text-(?:muted|faint)(?![\w-])/g },
   // 펄스는 서버 머리말의 진행 중인 장애(StatusLight pulse → animate-status-pulse, 두 번만) 하나다(2026-12-07 소유자 결정 3).
   // 뼈대·배너·실시간 점은 정지된 모양이다. 불러오는 중 회전(animate-spin)은 허용한다.
   { name: '§7 끝없는 펄스 (animate-pulse·ping)', re: /(?<![\w-])(?:[\w-]+:)*animate-(?:pulse|ping)(?![\w-])/g },

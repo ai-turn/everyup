@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { ButtonLink, ConfirmDialog, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, Tooltip, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { ButtonLink, ConfirmDialog, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Tooltip, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
@@ -144,7 +144,7 @@ export function UsersPage() {
         <div className="space-y-heading">
           {error && <LoadErrorBanner title="사용자를 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
           {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />
-            : !error && <div className="h-40 rounded-lg bg-surface-hover" />}
+            : !error && <ResourceTableSkeleton label="사용자 목록" />}
         </div>
         <section aria-labelledby="roles-heading" className="space-y-label">
           <h2 id="roles-heading" className="type-section text-text">역할</h2>

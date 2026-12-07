@@ -63,10 +63,33 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
       <RefreshCwOff className="icon-lead text-attn-text" />
       <div className="min-w-0 flex-1 basis-48">
         <p className="type-label text-text">{title}</p>
-        {message && <p className="mt-0.5 break-words type-body text-text-muted">{message}</p>}
+        {message && <p className="mt-intra break-words type-body text-text-muted">{message}</p>}
         {children}
       </div>
       {retry && <div className="ml-auto">{retry}</div>}
     </div>
+  );
+}
+
+/**
+ * 목록(`List`) 안 한 줄(`ListRow`)의 불러오기 실패. 환경 설정 홈의 관리 줄(사용자·API 토큰·감사 로그·점검 시간)이 같은 줄을
+ * 넷이 따로 복사하고 있었다. 경고 아이콘은 다른 줄의 표지 열(20px)에, 제목과 다시 시도는 제목 열에 서서 줄들의 정렬선이 그대로다.
+ * 같은 목록에 다시 시도가 여럿 생길 수 있으니 `retryLabel`로 무엇을 다시 하는지 밝힌다. 다시 시도 중에도 줄을 남기려면 `retrying`.
+ */
+export function ListRowError({ title, onRetry, retryLabel = '다시 시도', retrying = false }: {
+  title: string;
+  onRetry: () => void;
+  retryLabel?: string;
+  retrying?: boolean;
+}) {
+  const ref = useFocusRegionOnRemoval();
+  return (
+    <li>
+      <div ref={ref} role="status" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-label px-3 py-2.5">
+        <span className="flex h-5 min-w-5 items-center justify-center"><RefreshCwOff className="text-attn-text" /></span>
+        <p className="type-label text-text">{title}</p>
+        <Button size="sm" variant="secondary" className="col-start-2 min-w-28 justify-self-start" loading={retrying} onClick={onRetry}>{retryLabel}</Button>
+      </div>
+    </li>
   );
 }

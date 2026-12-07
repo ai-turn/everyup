@@ -9,10 +9,12 @@ import { Tooltip } from './Tooltip';
 /** Primary copy action — matches a `sm` Button. */
 // 글자는 Button sm과 같은 13px(type-label)이다. 12px는 옆의 16px 아이콘보다 작아 보였다.
 // 채움 버튼의 투명 테두리는 강제 색상 모드에서 버튼의 윤곽이 된다(바탕색은 지워진다).
-// 비활성은 aria-disabled다: 포커스가 남아 툴팁으로 이유를 읽을 수 있다.
-export const COPY_ACTION_PRIMARY = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-accent px-3 type-label text-accent-text transition-colors not-aria-disabled:hover:bg-accent-hover not-aria-disabled:active:bg-accent-active aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+// 비활성은 aria-disabled다: 포커스가 남아 툴팁으로 이유를 읽을 수 있다. 모양은 Button과 같다: 글자·아이콘은 text-faint이고
+// 강조색 채움은 surface-hover로 바뀐다(강조색 위 text-faint는 읽히지 않는다). opacity는 테마마다 대비가 달라져 쓰지 않는다(DESIGN.md §4.1 비활성).
+// 라벨이 있으면(data-label) 아이콘 쪽(앞) 여백이 2px 좁다(Button의 ICON_SIDE와 같다). 아이콘만 있는 버튼은 정사각에 가깝게 둔다.
+export const COPY_ACTION_PRIMARY = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-accent px-3 data-label:ps-2.5 type-label text-accent-text transition-colors pressable:hover:bg-accent-hover pressable:active:bg-accent-active aria-disabled:cursor-not-allowed aria-disabled:bg-surface-hover aria-disabled:text-text-faint';
 /** Quiet copy action beside a field or code block. */
-export const COPY_ACTION_SUBTLE = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 type-label text-text transition-colors not-aria-disabled:hover:bg-text/10 not-aria-disabled:active:bg-text/15 aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+export const COPY_ACTION_SUBTLE = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 data-label:ps-1.5 type-label text-text transition-colors pressable:hover:bg-text/10 pressable:active:bg-text/15 aria-disabled:cursor-not-allowed aria-disabled:text-text-faint';
 
 interface CopyButtonProps {
   onCopy: () => Promise<boolean> | boolean | void;
@@ -60,6 +62,7 @@ export function CopyButton({
       onClick={handleClick}
       aria-disabled={disabled || undefined}
       className={className}
+      data-label={children ? '' : undefined}
       aria-label={title}
     >
       {/* 두 아이콘을 한 칸에 겹쳐 두고 서로 엇갈려 바꾼다(순간 교체는 눌렸는지 놓치기 쉬웠다). 색은 버튼 글자색을 따른다:

@@ -22,7 +22,7 @@ export const FIELD_SHELL = 'field w-full rounded-lg px-3 text-sm text-text';
 // 터치 화면(sm 미만)에서 44px — Button md와 같은 규칙이라 나란히 놓여도 밑변이 맞는다.
 export const FIELD_HEIGHT = 'h-11 sm:h-10';
 
-const BASE = `${FIELD_SHELL} ${FIELD_HEIGHT} max-sm:text-base placeholder:text-text-faint disabled:opacity-50 disabled:cursor-not-allowed`;
+const BASE = `${FIELD_SHELL} ${FIELD_HEIGHT} max-sm:text-base placeholder:text-text-faint disabled:text-text-faint disabled:cursor-not-allowed`;
 
 interface InputProps extends ComponentPropsWithRef<'input'> {
   /** 검증 실패 — 보더를 붉게 하고 aria-invalid를 세운다. */

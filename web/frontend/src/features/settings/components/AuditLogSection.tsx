@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ListRow, LoadErrorBanner } from '../../../components/common';
+import { ListRow, ListRowError } from '../../../components/common';
 import { api } from '../../../services/api';
 import { AUDIT_PATH, auditSummary } from '../../audit/auditDisplay';
 import { ChevronRight, ScrollText } from 'lucide-react';
@@ -23,7 +23,7 @@ export function AuditLogRow() {
 
   // 조회 실패를 `0건`으로 보이지 않는다(DESIGN.md §2.8).
   if (failed) {
-    return <li className="px-3 py-2.5"><LoadErrorBanner inline title="감사 로그를 불러오지 못했습니다" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} /></li>;
+    return <ListRowError title="감사 로그를 불러오지 못했습니다" retryLabel="감사 로그 다시 시도" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} />;
   }
   return <ListRow to={AUDIT_PATH} marker={<ScrollText className="text-text-muted" />} title="감사 로그 보기" detail={summary || ' '} detailSize="caption"
     trailing={<ChevronRight className="text-text-faint" />} />;

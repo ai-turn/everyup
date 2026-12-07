@@ -71,8 +71,8 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-lg sm:rounded-md transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint ${
-            active ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-border'
+            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 tabular-nums ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-lg sm:rounded-md transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint ${
+            active ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-surface-active'
             }`}
           >
             {o.icon ? <o.icon /> : <span className="truncate">{o.label}</span>}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { ControlDefaultsContext } from './controlSize';
 import { RefreshIconButton } from './IconButton';
 import { Toggle } from './Toggle';
 import { Tooltip } from './Tooltip';
@@ -43,6 +44,8 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
     return () => window.clearInterval(timer);
   }, []);
   const live = autoRefresh ?? true;
+  // 데스크톱 머리말(ControlDefaultsContext sm)에서는 새로고침 버튼이 32px이라 8px씩 펼치면 상태 줄보다 작아진다.
+  const compact = useContext(ControlDefaultsContext).size === 'sm';
   const failed = failedProp || !updatedAt;
   const dot = failed ? 'bg-attn' : live ? 'bg-ok' : 'bg-wait';
   const stamp = failed
@@ -67,8 +70,9 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
 
   const stampText = <span className="sr-only" data-refresh-stamp="">{stamp}</span>;
   return (
-    // 넓은 화면에서는 새로고침 버튼(40px)이 상태 줄(24px)을 키우지 않게 위아래로 8px씩 펼친다(sm:-my-2, bleed). 터치 화면은 44px 그대로다.
-    <div className="flex flex-wrap items-center gap-2 sm:-my-2" role="group" aria-label="데이터 갱신">
+    // 넓은 화면에서는 새로고침 버튼이 상태 줄(24px)을 키우지 않게 위아래로 펼친다(bleed): 40px이면 8px씩, 머리말의 32px이면 4px씩.
+    // 터치 화면은 44px 그대로다.
+    <div className={`flex flex-wrap items-center gap-2 ${compact ? 'sm:-my-1' : 'sm:-my-2'}`} role="group" aria-label="데이터 갱신">
       <p className="flex items-center gap-1.5 type-caption tabular-nums text-text-faint">
         <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
         {failed && <span aria-hidden="true" className="text-text-muted">갱신 실패</span>}

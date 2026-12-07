@@ -32,10 +32,7 @@ export function FormSidePanel({ mode = 'overlay', ...props }: FormSidePanelProps
     return mode === 'push' ? <PushPanel {...props} /> : <OverlayPanel {...props} />;
 }
 
-// 화면 가장자리에 닿는 패널의 안전 영역(노치, 홈 표시줄). 간격 토큰이 아니라 기기 값이라 style로 준다(env()는 데스크톱에서 0).
-// ponytail: index.css에 safe-area 유틸리티가 생기면 그것으로 바꾼다.
-const SAFE_SHEET = { paddingTop: 'env(safe-area-inset-top, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)' };
-const SAFE_FOOTER = { paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' };
+// 화면 가장자리에 닿는 패널의 안전 영역(노치, 홈 표시줄)은 index.css의 safe-sheet·pb-safe-3이다(env()는 데스크톱에서 0).
 
 /**
  * 모달 패널이 열린 동안 본문(`#main-content`)을 inert로 둔다. aria-modal만으로는 일부 화면 낭독기가 뒤의 목록을 계속 읽었다.
@@ -74,7 +71,7 @@ function PanelChrome({ titleId, title, onClose, footer, children, guardRef, push
             </div>
 
             {/* 휴대폰 홈 표시줄(safe area) 위에 버튼을 둔다. 데스크톱에서는 0이다. */}
-            <div className="flex-none flex items-center justify-end gap-2 px-5 pt-3 border-t border-border" style={SAFE_FOOTER}>
+            <div className="flex-none flex items-center justify-end gap-2 px-5 pt-3 pb-safe-3 border-t border-border">
                 {footer}
             </div>
         </DismissGuardContext.Provider>
@@ -106,8 +103,7 @@ function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<F
             aria-labelledby={titleId}
             tabIndex={-1}
             // 전면 시트는 노치·홈 표시줄을 피한다(index.html의 viewport-fit=cover). 밀기 패널은 본문 옆이라 필요 없다.
-            style={pushes ? undefined : SAFE_SHEET}
-            className="fixed inset-0 z-overlay flex flex-col bg-surface xl:static xl:z-auto xl:w-140 xl:flex-none xl:border-l xl:border-border"
+            className={`fixed inset-0 z-overlay flex flex-col bg-surface xl:static xl:z-auto xl:w-140 xl:flex-none xl:border-l xl:border-border ${pushes ? '' : 'safe-sheet'}`}
         >
             <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer} guardRef={guardRef} push>{children}</PanelChrome>
         </div>,
@@ -139,8 +135,7 @@ function OverlayPanel({ open, title, onClose, onDismiss, footer, children }: Omi
                 aria-modal="true"
                 aria-labelledby={titleId}
                 tabIndex={-1}
-                style={SAFE_SHEET}
-                className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
+                className="safe-sheet fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
             >
                 <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer} guardRef={guardRef}>{children}</PanelChrome>
             </div>

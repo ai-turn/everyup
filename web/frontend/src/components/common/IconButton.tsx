@@ -1,6 +1,6 @@
-import { useContext, type ComponentPropsWithRef, type MouseEvent } from 'react';
+import { useContext, useState, type ComponentPropsWithRef, type MouseEvent } from 'react';
 import { Tooltip } from './Tooltip';
-import { ControlDefaultsContext } from './controlSize';
+import { ControlDefaultsContext, ViewerLockContext } from './controlSize';
 import { ChevronDown, type LucideIcon, RefreshCw } from 'lucide-react';
 
 // 라벨 없는 아이콘 액션. Button은 라벨 있는 버튼 전용이라 정사각 형태는 여기서
@@ -8,11 +8,11 @@ import { ChevronDown, type LucideIcon, RefreshCw } from 'lucide-react';
 // 옛 `text-slate-400 hover:text-accent` 문자열을 대체한다.
 
 const TONES = {
-  action: 'text-text not-aria-disabled:hover:bg-text/10 not-aria-disabled:active:bg-text/15',
+  action: 'text-text pressable:hover:bg-text/10 pressable:active:bg-text/15',
   // 파괴 아이콘은 쉴 때 중립(muted)이고 hover·포커스에서만 붉다. 행마다 반복되는 붉은 휴지통이 목록의 오른쪽 끝에 색 기둥을
   // 만들어 시선이 이름보다 거기서 먼저 멈췄다(2026-11-20 시각 점검 3.2, DESIGN.md §4.1).
-  danger: 'text-text-muted not-aria-disabled:hover:text-crit-text not-aria-disabled:hover:bg-crit-bg not-aria-disabled:focus-visible:text-crit-text not-aria-disabled:active:bg-crit/15',
-  quiet: 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-surface-active',
+  danger: 'text-text-muted pressable:hover:text-crit-text pressable:hover:bg-crit-bg pressable:focus-visible:text-crit-text pressable:active:bg-crit/15',
+  quiet: 'text-text-muted pressable:hover:text-text pressable:hover:bg-surface-hover pressable:active:bg-surface-active',
 } as const;
 
 // md는 터치 화면(sm 미만)에서 44px — Button md와 같은 규칙.
@@ -25,10 +25,10 @@ const SIZES = {
 
 const BASE =
   'inline-flex shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer ' +
-  // 네이티브 disabled만 있는 버튼은 fieldset(ViewerLock 등)이 끈 경우다. IconButton은 disabled에도 aria-disabled를 함께 단다.
+  // 네이티브 disabled만 있는 버튼은 fieldset(설정 섹션의 권한 잠금 등)이 끈 경우다. IconButton은 disabled에도 aria-disabled를 함께 단다.
   'disabled:text-text-faint disabled:cursor-not-allowed ' +
   // 비활성 이유를 키보드로도 확인해야 하면 aria-disabled를 쓴다. 꺼진 아이콘은 text-faint다(opacity를 쓰지 않는다, §4.1 상태).
-  // 진행 중(aria-busy)은 흐리게 하지 않는다. hover·누름 반응은 TONES가 not-aria-disabled:로만 건다.
+  // 진행 중(aria-busy)은 흐리게 하지 않는다. hover·누름 반응은 TONES가 pressable:(index.css)로만 건다.
   'aria-disabled:cursor-not-allowed aria-disabled:not-aria-busy:text-text-faint aria-busy:cursor-progress';
 
 /** className을 받는 자리(CopyButton 등)에서 쓰는 조합. 같은 줄의 크기를 따르지 않으니 자리에 맞는 쪽을 고른다. */
@@ -60,14 +60,17 @@ export function IconButton({
   // 크기를 정하지 않으면 같은 줄의 조작을 따른다: 데스크톱 머리말(`PageHeader menu`)의 32px 버튼 옆에서 40px로 튀었다.
   const defaults = useContext(ControlDefaultsContext);
   const s = size ?? defaults.size ?? 'md';
+  // 읽기 전용 계정이면 감싼 ViewerLock의 이유(툴팁). 이름(aria-label)은 그대로다.
+  const locked = useContext(ViewerLockContext);
   // aria-disabled로 끈 버튼(진행 중 포함)은 포커스를 지키되 눌러도 아무 일이 없다.
-  const inert = ariaDisabled === true || ariaDisabled === 'true';
+  const inert = ariaDisabled === true || ariaDisabled === 'true' || locked !== undefined;
   return (
-    <Tooltip content={title ?? label}><button
+    <Tooltip content={locked ?? title ?? label}><button
       type="button"
       aria-label={label}
       className={`${BASE} ${TONES[tone]} ${SIZES[s]} ${className}`}
-      disabled={disabled}
+      // 읽기 전용으로 잠긴 버튼은 네이티브 disabled를 걸지 않는다: Tab으로 닿아야 툴팁이 이유를 말한다.
+      disabled={locked !== undefined ? undefined : disabled}
       aria-disabled={inert || disabled || undefined}
       onClick={(event: MouseEvent<HTMLButtonElement>) => { if (!inert) onClick?.(event); }}
       {...props}
@@ -83,9 +86,13 @@ export function IconButton({
  * 크기는 옆의 조작을 따른다: 데스크톱 머리말(`PageHeader menu`)에서는 그 줄의 버튼처럼 sm이다.
  */
 export function RefreshIconButton({ onClick, refreshing = false }: { onClick: () => void; refreshing?: boolean }) {
+  // 불러오기가 끝나도 돌던 바퀴는 마저 돈다(animationiteration에서 멈춘다). 반 바퀴에서 animate-spin을 떼면 아이콘이 기운 채 0°로 튀었다.
+  const [spinning, setSpinning] = useState(refreshing);
+  if (refreshing && !spinning) setSpinning(true);
   return (
     <IconButton icon={RefreshCw} label="새로고침" tone="quiet" onClick={onClick}
-      aria-disabled={refreshing || undefined} aria-busy={refreshing || undefined} iconClassName={refreshing ? 'animate-spin' : undefined} />
+      onAnimationIteration={() => { if (!refreshing) setSpinning(false); }}
+      aria-disabled={refreshing || undefined} aria-busy={refreshing || undefined} iconClassName={spinning ? 'animate-spin' : undefined} />
   );
 }
 

@@ -40,14 +40,15 @@ function sectionsOf(options: SelectOption[]): { group?: string; options: SelectO
 
 type SelectProps = Omit<ComponentPropsWithoutRef<'select'>, 'size'> & {
   wrapperClassName?: string;
-  /** sm: 마우스 전용의 조밀한 자리(사이드바 데모 카드 등) 32px·12px. 기본 md는 입력과 같은 높이(터치 44 / 그 외 40). */
+  /** sm: 넓은 화면의 조밀한 자리(목록 필터 줄 등) 32px·12px, 터치 화면(sm 미만)은 md처럼 44px. 기본 md는 입력과 같은 높이(터치 44 / 그 외 40). */
   size?: 'sm' | 'md';
 };
 
 // FIELD_SHELL의 text-sm·sm:h-10은 className으로 덮이지 않는다(같은 속성은 CSS 순서로 승패가 갈린다) — 크기는 여기서 고른다.
+// 꺾쇠 쪽(끝) 여백은 글자 쪽보다 2px 좁다(Button의 아이콘 쪽 여백과 같은 규칙): 16px 아이콘 상자 안의 빈 칸 때문에 같으면 넓어 보였다.
 const TRIGGER_SIZE = {
-  md: `${FIELD_SHELL} ${FIELD_HEIGHT}`,
-  sm: 'field w-full rounded-lg px-2.5 h-8 text-xs text-text',
+  md: `${FIELD_SHELL} ${FIELD_HEIGHT} pe-2.5`,
+  sm: 'field w-full rounded-lg px-2.5 pe-2 h-11 sm:h-8 text-xs text-text',
 } as const;
 
 /** App-styled listbox that preserves native option and change-event semantics. */
