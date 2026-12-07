@@ -37,8 +37,8 @@ const LegacyGroupRedirect = lazy(() => import('./pages/servers/LegacyTargetRedir
 
 function PageLoader() {
   return (
-    <div className="flex-1 p-4 sm:p-6 md:p-8 space-y-heading animate-pulse">
-      <div className="h-8 bg-border rounded-lg w-48" />
+    <div className="appear-delayed flex-1 p-4 sm:p-6 md:p-8 space-y-heading">
+      <div className="h-8 bg-surface-hover rounded-lg w-48" />
       <div className="h-4 bg-surface-hover rounded w-72" />
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mt-6">
         {[1, 2, 3].map(i => (
@@ -68,7 +68,7 @@ function Root() {
   return (
     <>
       <NetworkStatusBanner />
-      <div className="bg-bg text-text transition-colors duration-200">
+      <div className="bg-bg text-text">
         <Suspense fallback={<PageLoader />}>
           <Outlet />
         </Suspense>

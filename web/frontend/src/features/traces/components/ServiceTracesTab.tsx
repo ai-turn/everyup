@@ -98,7 +98,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
       </div>
 
       {loading ? (
-        <div className="h-64 animate-pulse rounded-xl bg-surface-hover" />
+        <div className="h-64 rounded-xl bg-surface-hover" />
       ) : error ? (
         <section role="alert" className="flex flex-col gap-lead rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">

@@ -109,9 +109,8 @@ for (const viewport of VIEWPORTS) {
       test(`${route} has no unplanned scrollbar`, async ({ page }) => {
         await page.goto(route);
         // 데이터가 그려진 뒤에 잰다: 제목이 있고, 불러오는 중인 자리(뼈대 SkeletonBase·aria-busy)가 없다.
-        // 장애 모양의 animate-pulse는 뼈대가 아니라서 bg-border로 가른다.
         await expect(page.locator('#main-content :is(h1, h2)').first()).toBeVisible();
-        await expect(page.locator('#main-content .animate-pulse.bg-border, #main-content [aria-busy="true"]')).toHaveCount(0);
+        await expect(page.locator('#main-content [data-skeleton], #main-content [aria-busy="true"]')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         await expect.poll(() => overflowing(page), { timeout: 3000 }).toEqual([]);
       });

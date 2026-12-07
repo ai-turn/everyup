@@ -43,6 +43,9 @@ const RULES = [
   { name: '§9.16 transition-all', re: /\btransition-all\b/g },
   // 글자 역할 토큰(crit-text 등)을 채움에 쓰지 않는다. 채움은 crit·attn·ok·wait, 옅은 바탕은 *-bg다.
   { name: '§1.4 상태 채움에 글자 토큰', re: /\bbg-(?:crit|attn|ok)-text\b/g },
+  // 펄스는 서버 머리말의 진행 중인 장애(StatusLight pulse → animate-status-pulse, 두 번만) 하나다(2026-12-07 소유자 결정 3).
+  // 뼈대·배너·실시간 점은 정지된 모양이다. 불러오는 중 회전(animate-spin)은 허용한다.
+  { name: '§7 끝없는 펄스 (animate-pulse·ping)', re: /(?<![\w-])(?:[\w-]+:)*animate-(?:pulse|ping)(?![\w-])/g },
   // 크기·굵기는 역할 유틸리티로 고른다(§2.2). 같은 모양의 조합을 손으로 쓰면 역할 표에서 빠진다.
   { name: '§2.2 text-sm/xs + font-medium (type-label/-sm)', re: /\btext-(?:sm|xs) font-medium\b|\bfont-medium text-(?:sm|xs)\b/g },
   { name: '§2.2 역할 유틸리티 위에 굵기 덧씌움', re: /\btype-[a-z-]+\b[^"'`]*\bfont-(?:normal|medium|semibold|bold)\b/g },

@@ -49,7 +49,7 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
   const totalPages = Math.max(1, Math.ceil(total / 25));
   let content: ReactNode;
   if (loading) {
-    content = <div aria-label="API 요청 조회 중" className="h-48 animate-pulse rounded-xl bg-surface-hover" />;
+    content = <div aria-label="API 요청 조회 중" className="h-48 rounded-xl bg-surface-hover" />;
   } else if (error) {
     content = <div role="alert"><EmptyState icon={CircleAlert} title="API 요청을 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: onRetry }} /></div>;
   } else if (requests.length === 0) {

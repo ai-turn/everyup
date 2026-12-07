@@ -16,7 +16,7 @@ export function AlertsSection({ alerts, loading, onChange, onAckNotifyChange }: 
   if (loading || !alerts) {
     return (
       <SectionCard title="장애 판정과 확인">
-        {loading ? <div className="h-10 bg-surface-hover rounded-lg animate-pulse" /> : <SettingsUnavailable />}
+        {loading ? <div className="h-10 bg-surface-hover rounded-lg" /> : <SettingsUnavailable />}
       </SectionCard>
     );
   }

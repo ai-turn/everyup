@@ -75,7 +75,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
 
         <div className="p-6 space-y-item">
           {loading ? (
-            <div className="h-24 rounded-xl bg-surface-hover animate-pulse" />
+            <div className="h-24 rounded-xl bg-surface-hover" />
           ) : available ? (
             <>
               <div className="space-y-label">

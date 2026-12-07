@@ -18,6 +18,7 @@ import { TracePanel } from '../../traces/components/TracePanel';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { ChartGantt, ChevronDown, ChevronUp, CircleAlert, ScrollText, X } from 'lucide-react';
+import { StatusShape } from '../../../components/common/StatusShape';
 
 interface BaseProps {
   refreshKey: number;
@@ -482,7 +483,7 @@ function ServiceLogsPanel(props: Props) {
 
         {/* Live tail: 5s silent polling while on. Healthy green, not red — on is not an error. */}
         <Button variant="secondary" aria-pressed={live} onClick={() => { setLive(v => !v); setPage(1); }} title="5초마다 자동 갱신">
-          <span aria-hidden="true" className={`h-2 w-2 rounded-full ${live ? 'bg-ok animate-pulse' : 'bg-text-faint'}`} />
+          <StatusShape tone={live ? 'healthy' : 'idle'} size={8} />
           실시간
         </Button>
       </div>
@@ -520,7 +521,7 @@ function ServiceLogsPanel(props: Props) {
       {loading ? (
         <div className="space-y-label">
           {[1, 2, 3, 4].map(i => (
-            <div key={i} className="h-12 rounded-xl bg-surface-hover animate-pulse" />
+            <div key={i} className="h-12 rounded-xl bg-surface-hover" />
           ))}
         </div>
       ) : logs.length === 0 && loadError ? (

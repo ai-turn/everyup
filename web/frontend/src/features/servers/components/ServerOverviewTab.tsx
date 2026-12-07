@@ -118,7 +118,7 @@ function RecentErrorLogs({ serverId, refreshToken }: { serverId: string; refresh
   return (
     <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · ${errors}건` : undefined}
       actions={<Link to={serverPath(serverId, 'logs')} className="inline-flex min-h-11 items-center type-caption text-text-muted link-underline sm:min-h-0">로그 열기</Link>}>
-      {summary === undefined ? <div className="h-24 animate-pulse rounded-md bg-surface-hover" />
+      {summary === undefined ? <div className="h-24 rounded-md bg-surface-hover" />
         : summary === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setSummary(undefined); setAttempt((n) => n + 1); }} /></div>
           // 한 번도 로그를 받지 않았으면 오류가 없는지 아직 모른다.
           : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{summary.some((s) => s.lastReceivedAt) ? '24시간 오류·경고 없음' : '아직 받은 로그 없음'}</p> : (
@@ -179,7 +179,7 @@ function Uptime90({ monitorIds, refreshToken }: { monitorIds: string[]; refreshT
   return (
     <Section label="업타임 90일" title="업타임" meta="90일"
       actions={pct !== undefined && <span className="type-label tabular-nums text-text">{pct.toFixed(2)}%</span>}>
-      {days === undefined ? <div className="h-16 animate-pulse rounded-md bg-surface-hover" />
+      {days === undefined ? <div className="h-16 rounded-md bg-surface-hover" />
         : days === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="90일 이력을 불러오지 못했습니다" onRetry={() => { setDays(undefined); setAttempt((n) => n + 1); }} /></div> : (
           <div className="border-t border-border pt-3">
             <div role="img" aria-label={`최근 90일 중 장애 ${down}일, 일부 실패 ${partial}일`} className="flex h-8 gap-px">

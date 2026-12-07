@@ -127,7 +127,7 @@ export function OverviewPage() {
         <PageHeader menu title="개요" />
         <p className="sr-only" role="status">개요를 불러오는 중</p>
         <div className="flex flex-col gap-section">
-          <div className="h-28 animate-pulse rounded-lg border border-border bg-surface" />
+          <div className="h-28 rounded-lg border border-border bg-surface" />
           {['w-24', 'w-20'].map((width) => (
             <div key={width}>
               <Skeleton className={`h-4 ${width}`} />

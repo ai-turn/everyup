@@ -88,6 +88,18 @@
   --z-index-skip: 90;
   --z-index-toast: 100;
 
+  /* 움직임의 곡선은 하나다: 들어오고 바뀌는 것은 빠르게 시작해 천천히 멈춘다(ease-out). transition-colors 같은
+     Tailwind 전환과 아래 손으로 쓴 전환(field·link-underline·card-interactive·slide-in)이 모두 이 값을 쓴다.
+     2026-12-07까지 Tailwind 기본(ease-in-out 계열), 브라우저 기본 ease, 손으로 쓴 곡선이 섞여 있었다. */
+  --default-transition-timing-function: var(--ease-out);
+
+  /* 앱의 유일한 펄스: 서버 머리말의 진행 중인 장애(StatusLight pulse). 두 번 깜빡이고 멈춘다(WCAG 2.2.2, 5초 안).
+     뼈대·배너·실시간 점·점검 행은 정지된 모양이다(2026-12-07 소유자 결정 3). pnpm lint가 animate-pulse·animate-ping을 막는다. */
+  --animate-status-pulse: status-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 2;
+  @keyframes status-pulse {
+    50% { opacity: 0.5; }
+  }
+
   /* 모서리(G안): 패널·카드도 8px이다. rounded-xl(원래 12px)을 8px로 낮춰 카드와 버튼의 모서리가 같은 계열이 되게 한다. */
   --radius-xl: 0.5rem;
 
@@ -125,7 +137,7 @@
 }
 
 @utility table-row-link {
-  &:has(a[data-row-link]) {
+  &:has(:is(a, button)[data-row-link]) {
     cursor: pointer;
   }
   /* Button의 pointer-events:none이 비활성 영역의 클릭을 행에 넘기지 않게 한다. */
@@ -144,8 +156,13 @@
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
   text-decoration-color: var(--text-faint);
-  transition: text-decoration-color 150ms;
-  &:hover,
+  transition: text-decoration-color 150ms var(--default-transition-timing-function);
+  /* hover는 마우스가 있는 기기만. 터치에서는 누른 뒤 밑줄이 진한 채로 남았다. */
+  @media (hover: hover) {
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
   &:focus-visible {
     text-decoration-color: currentColor;
   }
@@ -218,6 +235,16 @@
   100% { --strip-fade-start: 1.5rem; --strip-fade-end: 0px; }
 }
 
+/* 세로로 넘치는 상자(최대 높이가 있는 선택 목록)의 위·아래 가장자리를 흐려 더 있음을 알린다. scroll-strip의 세로판이다.
+   행 경계에서 정확히 잘리면 목록이 끝난 것처럼 보였다(점검 대상). 스크롤 타임라인을 모르는 브라우저는 흐림 없이 스크롤한다. */
+@utility scroll-fade-y {
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to bottom, transparent, black var(--strip-fade-start), black calc(100% - var(--strip-fade-end)), transparent);
+    animation: scroll-strip-fade linear both;
+    animation-timeline: scroll(self block);
+  }
+}
+
 /* 두 줄 목록(ListRow)의 행은 hover 채움 때문에 px-3 py-2.5 패딩을 가진다. 목록을 그만큼 사방으로 펼쳐
    글자가 본문 정렬선에 서고, 앞뒤의 간격 토큰(제목 → 내용 16, 라벨 → 항목 8)이 보이는 간격 그대로가 되게 한다
    (DESIGN.md §3.7 세로 위계). 패딩이 간격에 더해지면 같은 mb-3이 목록 앞에서는 14px, 표 앞에서는 29px로 보였다. */
@@ -270,8 +297,8 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* 14px / 20px: 컨트롤과 조밀한 행 안의 글(입력·선택 상자의 값, 표 칸, 메뉴·목록 항목). 여러 줄로 흐르는 글은
-   type-body(14/21)다. 고정 높이 컨트롤 안의 한 줄은 줄 상자 20px을 유지한다(DESIGN.md §2.2). 굵기는 정하지 않는다 —
+/* 13px / 20px: 컨트롤과 조밀한 행 안의 글(입력·선택 상자의 값, 표 칸, 메뉴·목록 항목). 여러 줄로 흐르는 글은
+   type-body(13/20)다. 고정 높이 컨트롤 안의 한 줄은 줄 상자 20px을 유지한다(DESIGN.md §2.2). 굵기는 정하지 않는다 —
    컨트롤이 다른 클래스로 500을 주는 경우가 있어, 여기서 400을 주면 CSS 순서에 따라 굵기가 바뀐다. */
 @utility type-control {
   font-size: var(--text-sm);
@@ -336,21 +363,22 @@
    DESIGN.md §6 "필드 모양". 쉴 때 경계는 옅은 border-strong이고 hover에 control-border, 포커스에 focus 경계 + 3px 후광(ring)이다.
    쉴 때 경계는 표면 위 3:1(WCAG 1.4.11)이 안 된다 — 소유자가 받아들인 예외다(2026-11-30). 포커스는 전역 2px 외곽선 대신
    경계+후광이 맡는다. 외곽선은 투명하게 남긴다: 강제 색상 모드는 그림자를 지우고 투명 외곽선을 시스템 색으로 그린다.
-   aria-invalid(검증 실패)·data-warn(주의)은 경계와 후광을 crit·attn으로 바꾼다. 호출부는 경계 색을 className으로 주지 않는다. */
+   aria-invalid(검증 실패)·data-warn(주의)은 쉴 때 경계를 crit·attn으로 바꾼다. 포커스는 상태와 상관없이 같은 focus 경계 + 후광이다:
+   2026-12-07까지 오류 칸은 포커스에도 빨강 경계와 옅은 빨강 후광뿐이라 쉴 때와 거의 같아, 포커스가 보이지 않았다(로그인 비밀번호).
+   오류는 칸 아래 문구가 계속 말한다. 고대비 설정(prefers-contrast: more)에서는 tokens.css가 border-strong을 control-border 값으로 올려
+   쉴 때 경계도 3:1이 된다.
+   호출부는 경계 색을 className으로 주지 않는다. */
 @utility field {
   background-color: var(--surface);
   border: 1px solid var(--field-border, var(--border-strong));
   transition-property: color, background-color, border-color, box-shadow;
   transition-duration: 150ms;
+  transition-timing-function: var(--default-transition-timing-function);
   &[aria-invalid='true'] {
     --field-border: var(--crit);
-    --field-focus: var(--crit);
-    --field-ring: color-mix(in srgb, var(--crit) 22%, transparent);
   }
   &[data-warn] {
     --field-border: var(--attn);
-    --field-focus: var(--attn);
-    --field-ring: color-mix(in srgb, var(--attn) 22%, transparent);
   }
   /* :where — 포커스 규칙보다 명시도가 낮아야 포커스된 칸 위에 마우스가 있어도 focus 경계가 남는다. */
   @media (hover: hover) {
@@ -362,8 +390,8 @@
   &:focus-within {
     outline: 2px solid transparent;
     outline-offset: 2px;
-    border-color: var(--field-focus, var(--focus));
-    box-shadow: 0 0 0 3px var(--field-ring, var(--ring));
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px var(--ring);
   }
 }
 
@@ -403,6 +431,21 @@ body {
   .recharts-wrapper :focus:not(:focus-visible) {
     outline: none;
   }
+
+  /* 터치의 기본 탭 강조(회색·파란 사각형)는 버튼·행의 누름 바탕과 겹쳐 두 번 칠해진다. 누름은 각 컨트롤이 그린다. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 줄바꿈 모양: 제목은 줄 길이를 고르게(balance), 문단은 마지막 줄에 한 어절만 남지 않게(pretty) 한다.
+     320px에서 빈 상태·확인 창·인증 카드의 설명이 마지막 줄 한 어절로 끝났다. 줄바꿈 여부(text-wrap-mode)는
+     건드리지 않도록 style만 준다. 그래서 truncate·whitespace-nowrap이 그대로 이긴다. */
+  h1, h2, h3, h4 {
+    text-wrap-style: balance;
+  }
+  p, li, dd, figcaption {
+    text-wrap-style: pretty;
+  }
 }
 
 /* 모달 <dialog>의 틀(DESIGN.md §7). 창이 각자 높이·스크롤을 정하지 않는다.
@@ -413,11 +456,14 @@ body {
    - 스크롤은 창 안에서 끝난다(overscroll-behavior). modal-body가 없는 창은 창 전체가 스크롤한다(대비책).
    - 본문은 4.5rem(확인 창 본문 한 줄) 아래로 줄지 않는다. 글자를 200%로 키운 짧은 화면에서는 머리와 바닥 줄만으로 창이
      차서 본문이 0px이 되었다. 그때는 창 전체가 스크롤한다.
-   창의 w-full·max-h를 이겨야 하므로 base가 아니라 utilities 층이다. */
+   - 세로 위치: 위에서 min(12vh, 6rem)에 고정한다. 가운데 정렬이면 내용이 늘거나 줄 때(대상 목록, 검증 문구) 창이 위아래로 움직였다.
+   창의 w-full·m-auto·max-h를 이겨야 하므로 base가 아니라 utilities 층이다. */
 @layer utilities {
   dialog:modal {
+    --dialog-top: min(12vh, 6rem);
     width: calc(100% - 2rem);
-    max-height: calc(100dvh - 2rem);
+    margin-block: var(--dialog-top) auto;
+    max-height: calc(100dvh - var(--dialog-top) - 1rem);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -435,54 +481,48 @@ body {
   }
 }
 
-/* Reduced Motion: 접근성 — 사용자의 모션 설정 존중 */
+/* 움직임 줄이기 설정: 전환·애니메이션을 끝 상태로 바로 보낸다. ::before·::after도 센다(토글 손잡이, 장식 층).
+   불러오는 중 회전 아이콘(animate-spin)만 남긴다. 멈추면 진행 중임을 알 수 없고, 제자리 회전이라 화면이 움직이지 않는다.
+   도는 시간은 animate-spin과 같은 1초다(useSpinAction이 한 바퀴에 맞춰 멈춘다). */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
-/* 강제 색상 모드(Windows 고대비): 브라우저가 배경색을 지워 상태 점·게이지가 사라진다.
-   상태 채움만 원래 색을 유지한다 — 라벨 없는 점(§5.2)은 그게 유일한 시각 정보다.
-   ponytail: 클래스 이름 매칭. 상태 채움이 bg-status-*-fill 밖으로 새면 여기서 빠진다. */
+/* 강제 색상 모드(Windows 고대비): 브라우저가 배경색을 지워 상태 점·게이지 막대·업타임 띠·사용률 막대가 사라진다.
+   상태 채움만 원래 색을 유지한다. 라벨 없는 점(§5.2)과 막대 길이는 그 색이 유일한 시각 정보다.
+   bg-accent는 상태가 아니라서 넣지 않는다(주 버튼도 이 색이다). bg-accent로 그리는 채움(게이지 막대)은 요소에
+   forced-colors:bg-[CanvasText]를 달고 트랙은 외곽선으로 남긴다(DESIGN.md §8, Toggle과 같다).
+   조작(버튼·링크·스위치)은 뺀다: 토글 같은 조작은 고대비에서 시스템 버튼 색을 따라야 한다.
+   ponytail: 클래스 이름 목록이다. 새 채움 토큰을 만들면 여기에 더한다(2026-12-07까지 옛 이름 bg-status-*-fill을 가리켜 아무것도 잡지 못했다). */
 @media (forced-colors: active) {
-  [class*='bg-status-'][class*='-fill'] {
+  :is(.bg-crit, .bg-attn, .bg-ok, .bg-wait, .bg-uptime-ok, .bg-uptime-fail, .bg-maintenance):not(button, a, [role=button], [role=switch]) {
     forced-color-adjust: none;
   }
 }
 
-/* Typography Utility */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* 클릭 가능한 카드 hover (정본) — 상세는 DESIGN.md §3.6.
-   Tailwind hover: 변형과 동일하게 (hover: hover) 안에 둬서 터치 기기에
-   hover가 눌러붙지 않게 한다. */
+/* 클릭 가능한 카드 hover (정본) — 상세는 DESIGN.md §3.6. 테두리와 바탕만 바꾼다.
+   2026-12-07까지 2px 들어 올렸는데, 뜻 없는 움직임이라 뺐다.
+   Tailwind hover: 변형과 동일하게 (hover: hover) 안에 둬서 터치 기기에 hover가 눌러붙지 않게 한다. */
 @layer utilities {
   .card-interactive {
-    transition-property: translate, border-color, background-color;
+    transition-property: border-color, background-color;
     transition-duration: 150ms;
+    transition-timing-function: var(--default-transition-timing-function);
   }
 
   @media (hover: hover) {
     .card-interactive:hover {
-      translate: 0 -2px;
       border-color: color-mix(in oklab, var(--accent) 40%, transparent);
       background-color: var(--surface-hover);
-    }
-  }
-
-  .card-interactive:active {
-    translate: none;
-  }
-
-  /* 모션 최소화 설정에서는 들어올림만 뺀다 — 색 변화는 hover 피드백으로 남긴다 */
-  @media (prefers-reduced-motion: reduce) {
-    .card-interactive:hover {
-      translate: none;
     }
   }
 }
@@ -509,7 +549,16 @@ body {
 }
 
 .animate-slide-in-right {
-  animation: slide-in-from-right 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  animation: slide-in-from-right 0.22s var(--ease-out) both;
+}
+
+/* 잠깐이면 끝나는 기다림(인증 확인 등)의 표시는 400ms 뒤에 나타난다. 빨리 끝나면 아무것도 번쩍이지 않는다.
+   움직임 줄이기 설정의 전역 규칙은 길이만 줄이고 지연은 두므로 그대로 동작한다. */
+@utility appear-delayed {
+  animation: appear-delayed 0s 400ms both;
+}
+@keyframes appear-delayed {
+  from { visibility: hidden; }
 }
 
 /* Custom Scrollbar: 사이드패널 등 스크롤 영역 */

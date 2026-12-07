@@ -86,7 +86,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
           {onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>다시 시도</Button>}
         </p>
       ) : loading ? (
-        <div className="h-7 animate-pulse rounded bg-surface-hover" />
+        <div className="h-7 rounded bg-surface-hover" />
       ) : (
         <div
           className="flex gap-0.5"

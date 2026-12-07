@@ -113,7 +113,7 @@ function ServerLogOverview({ serverId, apps, refreshToken }: {
     return (
       <div role="status" className="space-y-label">
         <span className="sr-only">로딩 중…</span>
-        {[0, 1, 2].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg bg-surface-hover" />)}
+        {[0, 1, 2].map((item) => <div key={item} className="h-14 rounded-lg bg-surface-hover" />)}
       </div>
     );
   }

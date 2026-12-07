@@ -15,6 +15,7 @@ import {
 import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { useActiveOtelInfrastructure } from '../../servers/useInfrastructureSources';
 import { COPY_ACTION_PRIMARY } from '../../../components/common';
+import { StatusShape } from '../../../components/common/StatusShape';
 import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
@@ -337,10 +338,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
           </div>
         ) : (
           <div className="flex items-center gap-3 rounded-md bg-accent/5 p-4">
-            <span className="relative flex h-3 w-3 shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-50" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
-            </span>
+            <StatusShape tone="idle" />
             <div className="min-w-0 flex-1">
               <p className="type-body text-text">Docker Collector 연결을 기다리는 중</p>
               <p className="mt-intra type-body text-text-muted">명령을 실행하면 최대 5초 간격으로 자동 확인합니다.</p>

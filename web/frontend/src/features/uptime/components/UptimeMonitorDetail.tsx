@@ -354,7 +354,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         crumbs={crumbs}
         back={back}
         status={<>
-          {errors.monitor ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} />}
+          {errors.monitor ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} header />}
           {monitor.isActive && monitor.maintenance && <MaintenanceNote maintenance={monitor.maintenance} />}
           <UptimeLatestCheck monitor={monitor} metrics={metrics} incidents={incidents}
             incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />

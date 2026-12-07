@@ -173,7 +173,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
 
         <div className="min-h-0 flex-1 space-y-item overflow-y-auto overscroll-contain p-6">
           {loading ? (
-            <div className="h-40 animate-pulse rounded-xl bg-surface-hover" />
+            <div className="h-40 rounded-xl bg-surface-hover" />
           ) : candidates.length === 0 ? (
             <div className="space-y-label py-10 text-center">
               <Info size={24} className="text-text-faint" />

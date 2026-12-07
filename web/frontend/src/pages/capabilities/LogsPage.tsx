@@ -65,7 +65,7 @@ export function LogsPage() {
       </PageHeader>
       {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map(item => <div key={item} className="h-48 animate-pulse rounded-xl bg-surface-hover" />)}
+          {[0, 1, 2].map(item => <div key={item} className="h-48 rounded-xl bg-surface-hover" />)}
         </div>
       ) : error ? (
         <EmptyState icon={CircleAlert} title="로그를 불러오지 못했습니다" description={error} headingLevel="h2" action={{ label: '다시 시도', onClick: reload }} />

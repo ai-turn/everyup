@@ -29,8 +29,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [followsSystem, setFollowsSystem] = useState(() => storedTheme() === null);
 
   // 첫 페인트 전 적용은 public/theme-init.js가 한다. 여기서는 이후 변경만 반영한다.
+  // 바꾸는 순간에는 전환을 모두 끈다: 그대로 두면 transition-colors를 가진 요소 200여 개가 각자 다른 길이로 색을 옮겨,
+  // 옛 테마와 새 테마가 섞인 프레임이 보였다. 스타일을 한 번 계산시킨 뒤 다음 두 프레임이 지나면 되살린다.
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    const root = document.documentElement;
+    if (root.dataset.theme === theme) return;
+    const freeze = document.createElement('style');
+    freeze.textContent = '*,*::before,*::after{transition:none!important}';
+    document.head.appendChild(freeze);
+    root.dataset.theme = theme;
+    void getComputedStyle(root).color;
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => freeze.remove()); });
+    return () => { cancelAnimationFrame(frame); freeze.remove(); };
   }, [theme]);
 
   // 사용자가 직접 고르기 전까지는 OS 설정 변경을 따라간다.

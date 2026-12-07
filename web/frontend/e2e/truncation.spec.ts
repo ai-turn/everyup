@@ -28,7 +28,7 @@ function unreachableTruncation(page: Page) {
 async function settle(page: Page, route: string) {
   await page.goto(route);
   await expect(page.locator('#main-content :is(h1, h2)').first()).toBeVisible();
-  await expect(page.locator('#main-content .animate-pulse.bg-border, #main-content [aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator('#main-content [data-skeleton], #main-content [aria-busy="true"]')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
 

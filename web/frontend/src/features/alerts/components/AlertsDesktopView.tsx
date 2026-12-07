@@ -296,7 +296,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
     return (
       <div>
         {[1, 2, 3].map(i => (
-          <div key={i} className="grid grid-cols-[minmax(220px,1.6fr)_90px_150px_110px_150px_180px] gap-4 px-4 py-3 animate-pulse">
+          <div key={i} className="grid grid-cols-[minmax(220px,1.6fr)_90px_150px_110px_150px_180px] gap-4 px-4 py-3">
             <div className="flex items-center gap-3">
               <div className="h-9 w-9 rounded-lg bg-surface-hover" />
               <div className="space-y-label">

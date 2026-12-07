@@ -26,7 +26,7 @@ function TargetPicker({ servers, monitors, draft, onChange, invalid }: {
   const group = 'px-3 pt-3 pb-1 type-label-sm text-text-faint first:pt-2';
   return (
     <div role="group" aria-label="대상" data-scroll-y
-      className={`max-h-64 overflow-y-auto rounded-lg border ${invalid ? 'border-crit' : 'border-border'}`}>
+      className={`scroll-fade-y max-h-64 overflow-y-auto rounded-lg border ${invalid ? 'border-crit' : 'border-border'}`}>
       {servers.length > 0 && <div className={group}>서버</div>}
       {servers.map((server) => (
         <label key={server.id} className={row}>
