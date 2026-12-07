@@ -129,7 +129,8 @@ The monitored server needs:
 - **Existing server**: on the server's **개요** (Overview) tab, click **Docker Collector 설치**, then choose
   the collection scope in the installation dialog.
 
-![The 서버 추가 (Add server) panel open beside the server list. It has name and description fields and the 연결 방식 (Connection method) choice, 직접 연결 (Direct connection) or Docker Collector 설치 (Install Docker Collector); the list on the left still shows the failing servers and those that need a check.](/images/guide/server-add-panel-light.webp){width=1048 height=620}
+![The 서버 추가 (Add server) panel open beside the server list. It has name and description fields and the 연결 방식 (Connection method) choice, 직접 연결 (Direct connection) or Docker Collector 설치 (Install Docker Collector); the list on the left still shows the failing servers and those that need a check.](/images/guide/server-add-panel-light.webp){.only-light width=1048 height=620}
+![The 서버 추가 (Add server) panel open beside the server list. It has name and description fields and the 연결 방식 (Connection method) choice, 직접 연결 (Direct connection) or Docker Collector 설치 (Install Docker Collector); the list on the left still shows the failing servers and those that need a check.](/images/guide/server-add-panel-dark.webp){.only-dark width=1048 height=620}
 
 The collection scope is one of:
 
@@ -202,8 +203,8 @@ leaves **대기** (Waiting, shown as Docker Collector 설치 대기, awaiting in
 appears under its name. When container state collection is enabled, the containers appear in the
 server's **컨테이너** (Containers) tab.
 
-![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs a check, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet. Connected servers show their container count and CPU and memory usage under the name.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=415}
-![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs a check, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet. Connected servers show their container count and CPU and memory usage under the name.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=415}
+![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs a check, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet. Connected servers show their container count and CPU and memory usage under the name.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=435}
+![The server list filtered to Docker Collector. prod-server is failing, worker-cluster needs a check, edge-node is healthy, and staging-api shows 대기 (Waiting) because its Docker Collector has not connected yet. Connected servers show their container count and CPU and memory usage under the name.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=435}
 
 <p class="screenshot-caption">A container count means connected; <strong>대기</strong> (Waiting) means the Docker Collector has not connected yet. The dashboard UI is Korean only.</p>
 

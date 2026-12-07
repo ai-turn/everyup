@@ -12,7 +12,7 @@
 // - og-<ko|en>.png — docs 링크 미리보기 카드 1200×630
 // - quickstart-docker-servers-<light|dark>.webp — Quick Start, Docker Collector로 거른 서버 목록 표 @2x
 // - monitoring-setup-connect-<light|dark>.webp — 모니터링 설정, 직접 연결 대화 상자(적용 범위) @2x
-// - guide/<name>-light.webp — 가이드 본문 화면(GUIDE_SHOTS), 라이트, 1024px @2x
+// - guide/<name>-<light|dark>.webp — 가이드 본문 화면(GUIDE_SHOTS), 1024px @2x
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -232,7 +232,8 @@ async function captureConnectDialog(browser, converter, scheme) {
   await page.close();
 }
 
-// 가이드 본문 화면(docs/guide, docs/en/guide). 라이트 하나만, Quick Start 표와 같은 1024px @2x로 찍는다.
+// 가이드 본문 화면(docs/guide, docs/en/guide). Quick Start 표와 같은 1024px @2x로 라이트·다크 두 벌을 찍는다.
+// 문서는 두 벌을 `{.only-light}`·`{.only-dark}` 짝으로 싣는다(라이트판만 있으면 다크 문서에서 눈부셨다).
 // `clip`은 잘라 낼 요소('content'는 본문 내용, 'shell'은 사이드바 오른쪽 전체), `maxHeight`는 긴 목록을 자르는 높이,
 // `width`는 1024px에서 한 칸으로 접히는 화면의 뷰포트 폭이다. 알트 텍스트가 화면 내용을
 // 설명하므로 데모 데이터나 문구가 바뀌면 함께 고친다.
@@ -252,8 +253,8 @@ const GUIDE_SHOTS = [
   { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: 'content', maxHeight: 900 },
 ];
 
-async function captureGuides(browser, converter) {
-  const page = await browser.newPage({ viewport: { width: 1024, height: 1000 }, deviceScaleFactor: 2, colorScheme: 'light' });
+async function captureGuides(browser, converter, scheme) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 1000 }, deviceScaleFactor: 2, colorScheme: scheme });
   for (const shot of GUIDE_SHOTS) {
     await page.setViewportSize({ width: shot.width ?? 1024, height: 1000 });
     await open(page, shot.url);
@@ -283,7 +284,7 @@ async function captureGuides(browser, converter) {
     const height = Math.min(r.height + pad * 2, shot.maxHeight ?? Infinity, r.bottom - top);
     const box = { x: left, y: top, width: Math.round(right - left), height: Math.round(height) };
     const png = await page.screenshot({ clip: box });
-    await writeWebp(converter, png, `guide/${shot.name}-light.webp`, box.width * 2, 0.88);
+    await writeWebp(converter, png, `guide/${shot.name}-${scheme}.webp`, box.width * 2, 0.88);
     console.log(`  ${shot.name}: width=${box.width} height=${box.height}`);
   }
   await page.close();
@@ -318,7 +319,7 @@ try {
       await captureConnectDialog(browser, probe, scheme);
     }
   }
-  await captureGuides(browser, probe);
+  for (const scheme of ['light', 'dark']) await captureGuides(browser, probe, scheme);
 } finally {
   await browser?.close();
   // shell: true라 Windows에서는 kill()이 셸만 끝내고 vite는 남는다.

@@ -124,8 +124,8 @@ has to do. If this server has a Docker Collector, connect containerized apps thr
 dialog suggests. If the same host's Docker Collector is installed on another server,
 [merge the two servers](#same-host-merge) first.
 
-![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=460}
-![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=460}
+![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=396}
+![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=396}
 
 Connecting an app shows its export address and API Key. If you are new to OpenTelemetry, follow the
 Java, Node.js, or Go guidance to connect the SDK and exporters. Environment variables alone do not

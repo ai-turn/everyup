@@ -109,8 +109,8 @@ Docker 밖에서 실행되는 앱은 로그·트레이스·메트릭을 OpenTele
 Docker Collector가 있다면, 컨테이너로 도는 앱은 그 Docker Collector로 연결하세요. 대화 상자도 이를 안내합니다.
 같은 호스트의 Docker Collector가 다른 서버에 설치되어 있다면 먼저 [두 서버를 합치세요](#same-host-merge).
 
-![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=460}
-![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=460}
+![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=396}
+![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱 설정에 주소와 API Key를 넣은 뒤 다시 시작해야 한다고 말한다. 그 아래에 Docker Collector 안내, 새 앱과 기존 앱 선택, 앱 이름 입력, 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=396}
 
 앱을 연결하면 데이터 전송 주소와 API Key를 확인할 수 있습니다.
 OpenTelemetry를 처음 설정한다면 Java·Node.js·Go 안내에 따라 SDK와 exporter를 연결하세요.
