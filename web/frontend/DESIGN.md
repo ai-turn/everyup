@@ -704,12 +704,12 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | **`ListViewToggle`** | `view` `onChange` | 대상 목록의 그리드·카드 전환. `SegmentedControl` 래퍼라 크기도 자리를 따른다 — 헤더 32px, 본문 40px(§4.5). 크기를 화면마다 넘기지 않는다 |
 | **`ResourceTable<T>`** | `rows` `columns` `rowKey` `ariaLabel` `renderDetails?` | 대상 비교 표. 숫자 우측 정렬·반응형 열·행 아래 구성 관리 (§4.5). G안: 흐린 12px 열 이름, 행마다 위 헤어라인, 맨 아래 선. 장애 행도 채우지 않는다. hover 채움(네모)은 행이 이동할 때만이다 |
 | **`TimeRangePicker`** | `value: GlobalTimeRange` `onChange` `size?` | 값 `1h`\|`6h`\|`24h`, 라벨 `1시간`·`6시간`·`24시간`. SegmentedControl 래퍼 |
-| **`ConfirmDialog`** | `isOpen` `title` `message` `variant` `icon` … | `window.confirm()` 금지 — 항상 이것 |
+| **`ConfirmDialog`** | `isOpen` `title` `message` `variant` `icon` … | `window.confirm()` 금지 — 항상 이것. 본문은 `type-body text-text`, 보조 설명은 `text-text-muted`이고 `aria-describedby`로 창에 잇는다. 바닥 줄은 위 구분선 + `px-6 py-4`(다른 모달과 같다) |
 | **`FormSidePanel`** | `open` `title` `onClose` `footer` `mode?` | 사이드 패널 폼(헤더·스크롤 본문·하단 고정 바). `mode="push"`면 xl(80rem) 이상에서 본문 옆에 서서 본문을 미는 비모달 패널이고 그 미만은 전면 시트다. 기본은 스크림 위 모달 패널. 폭 전환 애니메이션은 없다. 바뀐 입력이 있으면 스크림 클릭과 Escape는 먼저 묻고, 닫기·취소 버튼은 바로 닫는다. 고르는 기준은 §7 "밀기 패널과 오버레이 패널" |
 | **`EmptyState`** | `icon` `title` `description?` `action?` `children?` `headingLevel?` | 빈 목록의 정본. 라벨+핸들러면 `action`, 자체 상태를 가진 트리거(연결 다이얼로그 등)는 children. 제목은 기본 h3, 페이지의 h1 바로 아래면 `h2`, 화면 전체가 이 안내면 `h1`. `action` 버튼은 `secondary`다: 빈 상태의 버튼은 다시 시도·필터 해제 같은 복구이거나 머리말 주 버튼과 같은 동작이라, 한 화면에 채운 버튼이 둘이 되지 않게 한다. 빈 상태가 화면의 유일한 진행 동작이면(개요의 첫 `서버 추가`) children으로 주 버튼을 넘긴다(2026-12-05). 제목은 `type-section-title`(16px 600), 설명은 `type-body`(13px)라 설명이 제목보다 크지 않다(2026-12-02 전에는 설명이 본문 기본 크기 16px로 제목보다 컸다) |
 | **`PageHeader`** | `title` `titleNote?` `subtitle?` `meta?` `aside?` `actions?` `children` `menu?` `compactActions?` `count?` | h1 등급 고정. `count`는 h1 제목 뒤의 흐린 숫자다(모든 폭, §3.4). `null`이면 숫자 자리만 비운다. `actions`는 상세의 대상 조작으로 제목 줄 오른쪽, 제목과 세로 가운데다(§4.1 상세 헤더). `meta`는 대상 메타데이터 — 상세는 `DetailMeta`. `aside`는 서비스 상세의 우측 조회 제어·바로가기. `menu`는 메뉴 첫 화면(§3.4): 모바일에서 조작이 제목 줄 오른쪽이다. `compactActions`는 메뉴가 아닌 화면에서 조작을 제목과 같은 줄에 둔다(전체 로그, 서버 상세, §4.1 액션 앵커의 예외). 제목은 말줄임하지 않고 줄을 바꾼다(2026-12-05: `truncateTitle`을 지웠다. 서버 이름이 320px에서 `staging-…`만 남았고 툴팁은 키보드·터치로 열리지 않았다) |
 | **`OverflowMenu`** | `items` `label?` `textTrigger?` | 상세 머리말의 `더보기` 메뉴(2026-11-21). 항목은 `label` `icon?` `onSelect` 또는 `to`, `danger?`(메뉴 끝, 붉은 글자), `disabled?` `disabledReason?`. 아이콘 버튼과 `role="menu"` 목록이고, 버튼 높이는 같은 줄의 다른 조작과 같다(`ControlDefaultsContext`). `textTrigger`는 아이콘 대신 글자 버튼이다(연결 줄의 `연결 추가`). 읽기 전용 계정에게는 메뉴째 숨긴다. 비활성 항목도 화살표로 닿고(`aria-disabled`) 이유를 툴팁과 설명으로 말한다. 주 조작 하나 외의 조작을 여기에 둔다(§4.1 상세 헤더) |
-| **`RefreshStatus`** | `updatedAt` `failed?` `onRefresh?` `refreshing?` `autoRefresh?` `onAutoRefreshChange?` | 갱신 상태 한 묶음: 마지막으로 성공한 시각(툴팁에 전체 시각), 새로고침, `자동 갱신` 글자가 붙은 스위치(이름은 `30초마다 자동 갱신`, 글자를 눌러도 켜고 끈다). 갱신에 실패했거나(`failed`) 성공한 적이 없으면(`updatedAt` 없음) 확인 필요 모양(`StatusShape`)과 `갱신 실패 · 마지막 갱신 2분 전`이다. 넓은 화면은 상단 줄(`AppHeader`) 오른쪽이고(개요, 서버 목록, 서버·대상 상세), 좁은 화면은 상세의 복귀 링크 줄 오른쪽 끝, 메뉴 첫 화면은 제목 아래다. 자동 갱신을 하는 화면은 목록(서버 목록 포함)이든 상세든 모두 스위치를 둔다(WCAG 2.2.2). 자동 갱신 시각은 낭독하지 않고, 수동 새로고침의 결과와 실패만 알린다 |
+| **`RefreshStatus`** | `updatedAt` `failed?` `onRefresh?` `refreshing?` `autoRefresh?` `onAutoRefreshChange?` | 갱신 상태 한 묶음: 마지막으로 성공한 시각(툴팁에 전체 시각), 새로고침, `자동 갱신` 글자가 붙은 스위치(이름과 툴팁은 `자동 갱신(30초마다)`, 글자를 눌러도 켜고 끈다). 갱신에 실패했거나(`failed`) 성공한 적이 없으면(`updatedAt` 없음) 확인 필요 모양(`StatusShape`)과 `갱신 실패 · 마지막 갱신 2분 전`이고, `갱신 실패` 글자는 무채색이다(색은 모양 하나에 싣는다). 넓은 화면은 상단 줄(`AppHeader`) 오른쪽이고(개요, 서버 목록, 서버·대상 상세), 좁은 화면은 상세의 복귀 링크 줄 오른쪽 끝, 메뉴 첫 화면은 제목 아래다. 자동 갱신을 하는 화면은 목록(서버 목록 포함)이든 상세든 모두 스위치를 둔다(WCAG 2.2.2). 자동 갱신 시각은 낭독하지 않고, 수동 새로고침의 결과와 실패만 알린다 |
 | **`DetailMeta`** | `status` `connection?` `fields?` `collapseOnMobile?` `collapsed?` `collapseLabel?` | 상세 헤더 `meta`의 정본. 상태 줄 + (대상 상세의 연결 줄, §4.7) + 속성 목록(라벨 좌 / 값 우, `sm` 이상 2열). 속성이 많은 Docker 서비스 상세는 모바일에서 `서비스 정보`를 펼쳐 확인하며 상태는 항상 노출. `collapsed`는 모든 폭에서 접고 요약 줄에 속성 이름을 적는다(서버 인프라 탭의 `연결 정보`). 행 높이는 하나다: sm 이상 40px(값 안의 조작은 `ControlDefaultsContext`로 sm 32px), 터치 화면 44px. 이전에는 조작이 든 행만 44~48px였다(2026-11-21) |
 | **`ListToolbar`** | `search` `children?` `inline?` | 목록 검색은 왼쪽, 필터는 그다음. `inline`은 검색과 필터를 한 줄에 두고 필터를 오른쪽 끝에 붙인다 |
 | **`FilterChips<T>`** | `ariaLabel` `options` `value` `onChange` `variant?`(`chips`·`tabs`) `total?` | 목록을 한 값으로 거르는 토글 칩(2026-11-20). 선택지는 `label` `count` `tone?`. 라벨과 개수는 같은 `type-body` 크기이고 개수만 500·고정폭 숫자다. 둥근 테두리 칩(`rounded-full`, 높이는 버튼과 같은 40px, 모바일 44px), 칩 사이 `gap-2`, 칩 안 `gap-1.5`(모바일은 둘 다 한 단계 좁혀 390px에서 네 칩이 한 줄이다). 선택은 `aria-pressed` + 진한 테두리(`border-accent`)와 `surface-hover` 채움이고, 다시 누르면 해제한다. 키보드는 버튼 그대로다(Tab, Enter, Space). `tone`은 상태 점이다: 상태 필터 전용이고(§5.3 칩은 상태 전용), 0건인 장애·확인 필요는 호출부가 `idle`로 넘긴다(§5.4). 개수는 다른 필터(검색·연결 방식·심각도 등)를 따르고 자기 선택은 따르지 않는다(고른 칩 옆의 다른 칩이 0이 되지 않는다). 쓰는 곳: 서버 목록의 상태는 `variant="tabs"`(밑줄 상태 탭, 맨 앞 `전체 N`, 줄바꿈), 업타임 탭의 상태(장애·정상·확인 대기·일시정지), 알림 규칙의 유형(`categoryChipOptions`, 데스크톱·모바일 같음, 0건인 유형도 자리를 지킨다), 데스크톱 발송 이력의 상태(발송·실패, 라벨은 행의 `historyStatus`). 툴바에 선택(`Select`)과 함께 놓이면 선택이 먼저이고 칩 묶음이 마지막이다: 줄이 넘치면 칩 묶음이 통째로 다음 줄로 간다. 검색어와 칩 선택은 `useListSearch`가 주소(`q`, `status`)에 둔다(알림 탭 안의 필터는 화면 상태다) |
@@ -722,10 +722,10 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 | **`Section`** | `title` `meta?` `description?` `actions?` `id?` `label?` `className?` `children` | 본문 1단계 섹션(§2.2). 16px 600 제목 + 기준선을 맞춘 메타 + 제목 줄과 가운데를 맞춘 조작 + 둘째 줄 설명, 그리고 본문. 제목 → 본문 16px(`heading`)은 머리와 본문 두 자식의 `gap`이다(2026-11-21, 이전 `SectionHeader`는 루트의 `mb-4`로 간격을 가졌다). `<section>`의 이름은 제목이고 `label`을 주면 그것이다. 2026-11-20에 `DetailActionToolbar`를 없애고 그 조작은 `PageHeader actions`로 옮겼다 |
 | **`List` · `ListRow` · `ListGroup` · `ListMore`** | `ListRow`: `to` `marker` `title` `detail?` `detailSize?` `trailing?` `trailingDetail?` | 두 줄 목록(§3.7 세로 위계). 개요의 최근 장애 이력, 컨테이너의 장애 이력, 로그의 반복 패턴이 쓴다. `List`는 `list-bleed`로 행 패딩만큼 펼치고 글자 폭 720px(`max-w-186`, 펼친 24px 포함)까지만 써서 오른쪽 값(시각, 개수)이 이름에서 멀어지지 않게 한다. `ListGroup`은 하위 그룹(라벨 `type-label` `text-text`, 라벨 → 항목 8px), `ListMore`는 목록 끝의 펼치기 조작으로 아이콘은 표지 열, 글자는 항목 제목 열에 선다. 2026-11-21 이전에는 세 화면이 각자 만들었다 |
 | **`Pagination`** | `page` `totalPages` `onChange` … | 목록 페이지 이동 |
-| 아이콘 | `lucide-react` 컴포넌트를 직접 import | 감싸는 컴포넌트가 없다. 기본값(16px, 선 굵기)은 `main.tsx`의 `LucideProvider` 한 곳이다(아래 "아이콘") |
+| 아이콘 | `lucide-react` 컴포넌트를 직접 import | 감싸는 컴포넌트가 없다. 기본값(16px, 선 1.5px 고정)은 `main.tsx`의 `LucideProvider` 한 곳이다(아래 "아이콘") |
 | **`Tooltip`** | `content` `focusable?` `overflow?` + 단일 자식 | hover·포커스·탭 힌트. DOM 래퍼 없이 기존 요소에 연결. `overflow`는 말줄임한 글자의 전체이고 실제로 잘렸을 때만 생긴다(§7) |
 | **`IconButton`** | `icon` `label` `tone?` `size?` `iconClassName?` | 라벨 없는 아이콘 액션. `tone`은 `action`(기본)·`danger`·`quiet`. `danger`는 쉴 때 `text-muted`이고 hover·포커스에서만 붉다(2026-11-21) — 행마다 반복되는 붉은 휴지통이 목록 오른쪽 끝에 색 기둥을 만들어 시선이 규칙 이름보다 거기서 먼저 멈췄다. 표·카드 행의 편집 아이콘은 `quiet`다. className을 받는 자리(CopyButton)는 같은 파일의 `ICON_ACTION`/`ICON_ACTION_SM` |
-| **`CopyButton`** | `onCopy` `title` `className` … | 3초 완료 피드백. 완료 아이콘은 버튼 글자색을 물려받는다(상태색을 칠하지 않는다). 클래스는 같은 파일이 export하는 `COPY_ACTION_PRIMARY`/`COPY_ACTION_SUBTLE`을 쓴다 |
+| **`CopyButton`** | `onCopy` `title` `className` … | 3초 완료 피드백. 글자는 13px `type-label`이고, 쓸 수 없을 때는 `aria-disabled` + `disabledReason`(이유 툴팁)이다. 완료 아이콘은 버튼 글자색을 물려받는다(상태색을 칠하지 않는다). 클래스는 같은 파일이 export하는 `COPY_ACTION_PRIMARY`/`COPY_ACTION_SUBTLE`을 쓴다 |
 
 상태 모양은 `StatusShape` 하나가 그린다(`StatusLight`·`Tabs`·`SegmentedControl`·`FilterChips`). 장애 네모, 확인 필요 세모, 정상 동그라미, 대기 점선 동그라미이고 색은 채움 토큰(`crit`·`attn`·`ok`·`wait`)이다. 상수 파일(2026-11-18): `collectionStatus.ts`의 `COLLECTION_STATUS_LABEL`은 수집 상태 문구이고, 점 없이 문구만 필요한 자리(인프라 탭 상태 줄의 원인)도 같은 말을 쓴다. 컴포넌트 파일에서 상수를 export하면 fast refresh 규칙에 걸려서 따로 둔다.
 
@@ -794,12 +794,12 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 - 아이콘 전용 액션은 `IconButton md`(`h-11 w-11 sm:h-10 sm:w-10`)다. `sm`(32px)은 테이블 행·다이얼로그 헤더·입력 안의 지우기처럼 조밀한 맥락에서만 쓴다.
 - **인라인 액션**(문장 속 `필터 해제`, 카드 안 `트레이스`·`로그 보기` 이동, `새 코드`)은 `Button variant="ghost" size="sm"`이다. 파란 밑줄 텍스트 링크 버튼이나 `primary/5` 틴트 칩(배경·보더·글자 3중)을 손으로 만들지 않는다. 외부 문서로 가는 진짜 `<a>`는 링크 모양을 유지한다.
 - **행·카드 액션은 우측 끝**, 순서는 상태 토글 → 보조(`테스트` 등) → 수정 → 삭제다. 표 행은 `IconButton size="sm"`, 카드는 `ResourceCardHeader`의 `status` 슬롯(우측 상단)에 둔다.
-- **다시 시도**: 화면 일부가 실패하면 [`LoadErrorBanner`](src/components/common/LoadErrorBanner.tsx)를 쓴다. 중립 배너(`bg-surface border-border`)에 `attn-text` 아이콘, 제목은 `type-label text-text`, 원인은 `type-body text-text-muted`, `Button variant="secondary" size="sm"` `다시 시도`다. 다시 시도한 뒤 포커스는 결과 영역의 제목으로 옮긴다. 표 칸·카드·차트 카드 안처럼 상자를 하나 더 두면 카드 속 카드가 되는 자리는 `inline`(상자 없이 아이콘 + 글자 + 버튼)이다. 화면 전체가 실패하면 `EmptyState`의 `action`. **실패 문장을 경고색으로 칠하지 않는다** — 2026-11-14까지 10곳이 `text-attn-text` 문장이었다. 색은 아이콘 하나에 싣는다(§5.3). 일회성 주의문(`API Key는 지금 한 번만 표시됩니다`)도 같다: 경고 아이콘 + 기본 글자색.
+- **다시 시도**: 화면 일부가 실패하면 [`LoadErrorBanner`](src/components/common/LoadErrorBanner.tsx)를 쓴다. 중립 배너(`bg-surface border-border`)에 `attn-text` 아이콘, 제목은 `type-label text-text`, 원인은 `type-body text-text-muted`, `Button variant="secondary" size="sm"` `다시 시도`다. 좁으면 버튼이 다음 줄 오른쪽으로 내려간다. 다시 시도해 배너가 사라지면 포커스는 그 영역의 제목으로 옮긴다. 표 칸·카드·차트 카드 안처럼 상자를 하나 더 두면 카드 속 카드가 되는 자리는 `inline`(상자 없이 아이콘 + 글자 + 버튼)이다. 화면 전체가 실패하면 `EmptyState`의 `action`. **실패 문장을 경고색으로 칠하지 않는다** — 2026-11-14까지 10곳이 `text-attn-text` 문장이었다. 색은 아이콘 하나에 싣는다(§5.3). 일회성 주의문(`API Key는 지금 한 번만 표시됩니다`)도 같다: 경고 아이콘 + 기본 글자색.
 
 **아이콘 (2026-11-29, Lucide)** — 아이콘은 [`lucide-react`](https://lucide.dev)의 선 아이콘이다. Material 채움 아이콘 116개를 문자열 이름(`<MaterialIcon name="..." />`)으로 그리던 것을 바꿨다: 이름을 틀려도 빌드가 통과하고 화면에 `?`가 나왔다(`help_outline` 폴백).
 - **컴포넌트를 직접 import한다** — `import { Server } from 'lucide-react'`, `<Server />`. 이름을 틀리면 타입 검사가 막고, 쓰는 아이콘만 번들에 들어간다. 문자열 이름으로 아이콘을 고르는 감싸개를 다시 만들지 않는다. 아이콘을 prop으로 받는 컴포넌트(`IconButton`·`EmptyState`·`OverflowMenu` 항목·`SegmentedControl` 선택지·`ConfirmDialog`)는 `LucideIcon` 타입(컴포넌트)을 받는다.
-- **기본값은 한 곳이다** — `main.tsx`의 `LucideProvider`가 16px, 선 굵기, `shrink-0`을 준다. 호출부에서 `strokeWidth`를 바꾸지 않고, `shrink-0`도 다시 적지 않는다(`className`을 주어도 기본 클래스와 합쳐진다).
-- **선 굵기는 1.5px 고정으로 바꾸는 중이다** (2026-12-07 결정, 시험 중). `strokeWidth={1.5}` + `absoluteStrokeWidth`라 아이콘 크기와 관계없이 선이 1.5px이고, 굵은(500) 라벨 버튼 안의 아이콘만 2px다. 비율 선 1.75는 24 기준 비율이라 16px에서 1.17px로 그려져 13px 글자보다 가늘었다(2026-11-29에 비교한 1.5도 비율로 줄어든 1.0px였다). 한 화면에서 먼저 시험해 보고 전체에 적용하며, 그때까지 `LucideProvider` 값은 1.75다.
+- **기본값은 한 곳이다** — `main.tsx`의 `LucideProvider`가 16px, 선 1.5px(`absoluteStrokeWidth`), `shrink-0`을 준다. 호출부에서 `strokeWidth`를 바꾸지 않고, `shrink-0`도 다시 적지 않는다(`className`을 주어도 기본 클래스와 합쳐진다).
+- **선은 1.5px 고정이다** (2026-12-07, 한 화면에서 시험한 뒤 적용). `strokeWidth={1.5}` + `absoluteStrokeWidth`라 아이콘 크기와 관계없이 선이 1.5px이고, 굵은(500) 라벨 버튼 안의 아이콘만 2px다. 2026-11-29의 비율 선 1.75는 24px 기준이라 16px에서 1.17px로 그려져 13px 글자 획보다 가늘었다. 그때 비교한 1.5도 비율로 줄어든 1.0px였다.
 - **크기는 두 단계다** — **16px**(기본): 표, 버튼(`IconButton` 포함), 글자와 한 줄에 놓이는 자리, 메뉴·명령 팔레트 행. **20px**(`size={20}`): 사이드바·모바일 하단 내비·더보기의 내비게이션 아이콘, 채널 타일처럼 머리에 서는 아이콘, 화면 가운데의 스피너. 더 큰 것은 빈 상태(`EmptyState` 24px)와 로그인 로고(24px)뿐이다. `text-*`는 색에만 쓰고 글자 크기로 아이콘 크기를 정하지 않는다.
 - **정렬** — 아이콘은 감싸는 `span` 없는 `svg`라 flex 줄에서는 `items-center`로 가운데에 선다. `items-start` 줄(배너·안내 문구)에서는 `icon-lead`(2px)가 16px 아이콘을 20px 첫 줄 가운데에 맞춘다.
 - **색은 `currentColor`다** — 글자색 토큰(`text-text`·`text-text-muted`·`text-text-faint`·`text-*-text`)만 쓴다. 채움 토큰(`text-crit`·`text-attn`)을 아이콘에 쓰지 않는다(대비 4.5:1은 `*-text`가 맞춘다, §1.4).
@@ -821,7 +821,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 
 **상세 헤더는 한 모양이다 (2026-11-21, 점검 B1·B2).** 서버·컨테이너 상세와 서버 탭의 대상 패널(모니터, 앱, 인프라)이 같다.
 - **제목 줄 오른쪽**: 주 조작 하나(secondary)와 `OverflowMenu`(`더보기`, 주 조작과 같은 높이의 아이콘 버튼). 드물게 쓰는 조작과 파괴적 조작(삭제, 비활성화, 연결 해제)은 메뉴에 두고 파괴적 항목은 메뉴 끝에 붉은 글자로 둔다. 주 조작: 서버 `서버 설정`(아이콘), Docker Collector가 있는 서버는 설치 전에만 `설치 명령`을 더한다(메뉴: 설치 뒤의 `다시 설치`, API Key, 상세 수집 설정, `Docker Collector 비활성화` — `useDockerActions`), Docker 서비스 `알림 규칙`(장애일 때만 `오류 확인`을 더한다 — 이전에는 정상일 때 이유 없이 비활성이었다), 모니터 `수정`(메뉴: 알림 규칙, 다른 서버로 옮기기, 삭제), 앱·인프라 `알림 규칙`(메뉴: 다른 서버로 옮기기, 삭제·연결 해제). 이전에는 화면마다 3~4개의 버튼을 같은 무게로 늘어놓았다.
-- **갱신 상태는 넓은 화면에서 상단 줄(`AppHeader`) 오른쪽, 좁은 화면에서 복귀 링크 줄의 오른쪽 끝**: `RefreshStatus`(마지막 갱신 시각 + 새로고침 + `30초마다 자동 갱신` 스위치)다. 개요와 서버 목록도 같은 컨트롤(스위치 포함)이다. 이전에는 아이콘만, 시각 + 아이콘, 글자로만 적은 자동 갱신 등 다섯 모양이었다.
+- **갱신 상태는 넓은 화면에서 상단 줄(`AppHeader`) 오른쪽, 좁은 화면에서 복귀 링크 줄의 오른쪽 끝**: `RefreshStatus`(마지막 갱신 시각 + 새로고침 + `자동 갱신` 스위치)다. 개요와 서버 목록도 같은 컨트롤(스위치 포함)이다. 이전에는 아이콘만, 시각 + 아이콘, 글자로만 적은 자동 갱신 등 다섯 모양이었다.
 - **좁은 화면**: `RefreshStatus`의 `자동 갱신` 글자도 남긴다(2026-12-02, 글자 없는 스위치는 무엇을 켜는지 알 수 없었다). 서버 상세는 복귀 링크와 같은 줄, 컨테이너 페이지 상세는 기간 선택과 같은 줄의 오른쪽 끝에 둔다 — 상태 줄 아래로 흘러 한 줄을 더 쓰던 것을 줄였다. 넓은 화면에서는 새로고침 버튼(40px)이 상태 줄(24px)을 키우지 않게 묶음이 위아래로 8px씩 펼쳐진다(`sm:-my-2`).
 - 메뉴(`OverflowMenu`)는 `role="menu"`다. 열면 첫 항목에 포커스가 가고 화살표로 돌며(끝에서 처음으로), Esc·바깥 누름으로 닫힌다. 항목을 고르면 포커스를 먼저 `더보기` 버튼에 두므로, 그 항목이 연 대화 상자가 닫히면 포커스가 버튼으로 돌아온다.
 
@@ -1341,7 +1341,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 손으로 라벨과 입력을 쌓지 않는다(`space-y-1.5` + `<label>`): `Field`를 쓴다. 라벨만 있고 연결할 입력이 없는 묶음(세그먼트 선택 등)은 `type-label text-text-muted` 라벨 + `mt-1` 설명 + 조작까지 `space-y-2`다(Docker 연결의 `수집 범위`). 대화 상자의 바닥 버튼은 본문 안에 두지 않는다 — Docker 연결 모달만 구분선 없이 본문 안에 있었다.
 
-**검증은 브라우저 말풍선이 아니라 필드 아래 문구다** (2026-11-20, UI/UX 점검 A5). 폼에 `noValidate`를 걸고 `required`·`pattern`·`min`·`max` 대신 제출할 때 직접 검사한다. 오류는 `Field`(`features/alerts/components/FormLayout.tsx`)의 `error`로 보이고, `Field`가 입력에 `aria-invalid`·`aria-describedby`를 잇는다. 첫 오류 칸으로 포커스를 옮기고, 그 칸을 고치면 오류를 지운다. 입력의 `title` 툴팁으로 규칙을 알리지 않는다. 칸에 속하지 않는 실패(저장 실패 등)는 대화 상자·패널 안 바닥 줄 바로 위의 `role="alert"` 문단이다(§7 토스트). 필수 칸은 라벨 옆 `*`(`type-caption text-text-muted`, `aria-hidden`)이고 입력에 `aria-required`를 잇는다: 오류 전부터 장애 빨강을 깔지 않는다. 이전에는 알림 폼만 이 방식이었고 서버·업타임·텔레메트리·로그인 폼은 브라우저 말풍선을 써서, 말풍선이 몇 초 뒤 사라지고 `title` 툴팁이 그 위에 겹쳤다. 문구는 마침표 없이 `서버 이름을 입력하세요`, `1~65535 사이의 포트를 입력하세요`처럼 할 일을 말한다.
+**검증은 브라우저 말풍선이 아니라 필드 아래 문구다** (2026-11-20, UI/UX 점검 A5). 폼에 `noValidate`를 걸고 `required`·`pattern`·`min`·`max` 대신 제출할 때 직접 검사한다. 오류는 `Field`(`features/alerts/components/FormLayout.tsx`)의 `error`로 보이고, `Field`가 입력에 `aria-invalid`·`aria-describedby`를 잇는다. 첫 오류 칸으로 포커스를 옮기고, 그 칸을 고치면 오류를 지운다. 입력의 `title` 툴팁으로 규칙을 알리지 않는다. 칸에 속하지 않는 실패(저장 실패 등)는 대화 상자 맨 아래의 `role="alert"` 문단이다(`ToastLayer`가 그린다, §7 토스트). 필수 칸은 라벨 옆 `*`(`type-caption text-text-muted`, `aria-hidden`)이고 입력에 `aria-required`를 잇는다: 오류 전부터 장애 빨강을 깔지 않는다. 이전에는 알림 폼만 이 방식이었고 서버·업타임·텔레메트리·로그인 폼은 브라우저 말풍선을 써서, 말풍선이 몇 초 뒤 사라지고 `title` 툴팁이 그 위에 겹쳤다. 문구는 마침표 없이 `서버 이름을 입력하세요`, `1~65535 사이의 포트를 입력하세요`처럼 할 일을 말한다.
 
 보더는 선이라 채움 역할(§1.4)이다. 2026-11-13까지 `border-red-500`·`border-amber-400` primitive였고, `Textarea`의 기본 보더는 `border-strong`가 아니라 장식용 `border`(1.40:1)였다.
 
@@ -1435,15 +1435,17 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 알림 규칙·채널 폼의 제출 바는 `FormActions`(`FormLayout.tsx`)가 이 규칙을 담고 있다. 같은 폼이 데스크톱에서는 사이드 패널, 모바일에서는 전용 페이지(`ChannelFormPage`)로 열려도 제출 바는 둘 다 하단 우측이다.
 
-**비네이티브 오버레이는 [`useOverlay(open, onClose, overlayRef)`](src/hooks/useOverlay.ts)를 쓴다.** 직접 `keydown` 리스너를 달지 않는다. `overlayRef`를 넘겨 Escape, 최초 포커스, Tab 순환, 트리거 포커스 복귀를 함께 보장한다. 밀기 패널처럼 옆 본문을 계속 쓰는 층은 `{ modal: false }`로 Tab 가두기를 끄고 Escape를 층 안의 포커스로 한정한다. 처음 포커스할 입력은 `data-autofocus`로 고른다. 네이티브 `<dialog>`는 `useModalDialog(open, dialogRef, initialFocusRef)`로 연다: `showModal()`, Tab 순환, 닫은 뒤 트리거로 포커스 복귀를 한다. `showModal()`을 직접 부르지 않는다.
+**비네이티브 오버레이는 [`useOverlay(open, onClose, overlayRef)`](src/hooks/useOverlay.ts)를 쓴다.** 직접 `keydown` 리스너를 달지 않는다. `overlayRef`를 넘겨 Escape, 최초 포커스, Tab 순환, 트리거 포커스 복귀를 함께 보장한다. Escape는 안쪽 층(열린 `Select` 등)이 `preventDefault`한 키를 무시한다: 목록을 닫으려던 Escape가 패널까지 닫았다. 배경 클릭은 `backdropDismiss`로 받는다(누름과 클릭이 모두 배경일 때만). 스크림·Escape는 바뀐 입력이 있으면 `useLeaveGuard().dismiss`로 묻고, 닫기·취소 버튼은 바로 닫는다. `FormSidePanel`은 `DismissGuardContext`로 안쪽 폼의 가드를 찾고, 바깥에서 가드를 쥔 화면은 `onDismiss`를 넘긴다. 밀기 패널처럼 옆 본문을 계속 쓰는 층은 `{ modal: false }`로 Tab 가두기를 끄고 Escape를 층 안의 포커스로 한정한다. 처음 포커스할 입력은 `data-autofocus`로 고른다. 네이티브 `<dialog>`는 `useModalDialog(open, dialogRef, initialFocusRef)`로 연다: `showModal()`, Tab 순환, 닫은 뒤 트리거로 포커스 복귀를 한다. `showModal()`을 직접 부르지 않는다.
 
 **배경(scrim)은 상수를 쓴다.** 같은 파일이 export한다.
 
 | 상수 | 값 | 쓰는 곳 |
 |------|-----|--------|
-| `SCRIM_MODAL` | `bg-scrim backdrop-blur-sm` | 모달·다이얼로그 |
-| `SCRIM_PANEL` | `bg-scrim/70 backdrop-blur-sm` | 사이드패널·팔레트 |
+| `SCRIM_MODAL` | `bg-scrim backdrop-blur-sm` + `SCRIM_FADE` | 모달·다이얼로그 |
+| `SCRIM_PANEL` | `bg-scrim/70 backdrop-blur-sm` + `SCRIM_FADE` | 사이드패널·팔레트 |
 | `SCRIM_MODAL_DIALOG` | `backdrop:bg-scrim backdrop:backdrop-blur-sm` | 네이티브 `<dialog>`의 `::backdrop` |
+
+두 상수에는 `SCRIM_FADE`가 붙는다: 바탕과 흐림만 220ms `ease-out`으로 들어오고(`starting:`), 창 자체는 움직이지 않는다.
 
 **농도가 두 단인 이유** — 모달은 배경과 무관한 작업이라 맥락을 끊고, 사이드패널은 배경 목록을 보면서 상세를 확인하는 맥락이라 옅게 둔다.
 
@@ -1457,7 +1459,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 ### 오류 문구 (2026-11-20)
 
-사용자에게 보이는 오류 문구는 모두 `utils/errors.ts`의 `getErrorMessage`를 거친다 — 토스트, 조회 실패 배너의 설명, 폼 아래 문구. 서버의 원문 메시지(영어)와 브라우저 문구(`Failed to fetch`)는 그대로 보이지 않는다(UI/UX 점검 A2). 코드가 사전(`ERROR_MESSAGES`)에 있으면 그 문구, 서버에 닿지 못했으면 `EveryUp 서버에 연결하지 못했습니다…`, 15초 안에 응답이 없으면 `EveryUp 서버의 응답이 늦어 불러오지 못했습니다…`(`TIMEOUT`)이고, 코드 없이 5xx면 `EveryUp 서버에 오류가 생겼습니다…`, 나머지는 `처리하지 못했습니다. 다시 시도해도 같으면 EveryUp 서버 로그를 확인하세요.`다. 앱이 직접 쓴 한국어 문구는 그대로 지난다.
+사용자에게 보이는 오류 문구는 모두 `utils/errors.ts`의 `getErrorMessage`를 거친다 — 토스트, 조회 실패 배너의 설명, 폼 아래 문구. 서버의 원문 메시지(영어)와 브라우저 문구(`Failed to fetch`)는 그대로 보이지 않는다(UI/UX 점검 A2). 코드가 사전(`ERROR_MESSAGES`)에 있으면 그 문구, 서버에 닿지 못했으면 `EveryUp 서버에 연결하지 못했습니다…`, 15초 안에 응답이 없으면 `EveryUp 서버의 응답이 늦습니다. 잠시 후 다시 시도하세요.`(`TIMEOUT`)이고, 코드 없이 5xx면 `EveryUp 서버에 오류가 생겼습니다…`, 나머지는 `처리하지 못했습니다. 다시 시도해도 같으면 EveryUp 서버 로그를 확인하세요.`다. 앱이 직접 쓴 한국어 문구는 그대로 지난다.
 
 **오류 문구는 무엇이 실패했는지와 다음 행동을 함께 말한다**(2026-12-05). 이 앱에서 `서버`는 사용자가 모니터링하는 서버라, EveryUp 자신의 실패는 `EveryUp 서버`·`EveryUp 데이터베이스`로 주어를 밝힌다(`서버 오류가 발생했습니다`는 등록한 서버의 장애로 읽혔다). 다음 행동은 `잠시 후 다시 시도하세요`, `관리자에게 문의하세요`, `채널 설정을 확인한 뒤 다시 시도하세요`처럼 사용자가 할 수 있는 일이다.
 
@@ -1471,10 +1473,12 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 | 항목 | 규칙 |
 |---|---|
-| 위치 | **주 조작이 없는 자리**다(`ToastLayer`). 넓은 화면(lg)은 본문 왼쪽 아래(사이드바 다음), 하단 내비가 있는 lg 미만은 위 가운데. 주 액션은 언제나 오른쪽 끝(머리말, 대화 상자·패널의 바닥, 고정 제출 바, §7 푸터 규칙)이라 왼쪽 아래는 덮을 것이 없다. 2026-11-22에는 상단 바 아래 오른쪽(`top-20`)으로 옮겼는데 이번에는 머리말의 주 버튼을 덮었다(2026-12-05). 포인터가 올라가면 토스트가 멈춰서 덮은 버튼을 계속 가린다. 대화 상자나 패널이 열린 동안의 실패는 토스트로 띄우지 않고 창 안 바닥 줄 바로 위에 `<p role="alert">`(`type-body text-crit-text`)로 둔다: 모달 바깥은 inert라 토스트가 보조 기술에 읽히지 않았고, 좁은 화면에서 창의 제목과 닫기를 덮었다 |
+| 위치 | **주 조작이 없는 자리**다(`ToastLayer`). 넓은 화면(lg)은 본문 왼쪽 아래(사이드바 다음), 하단 내비가 있는 lg 미만은 위 가운데. 주 액션은 언제나 오른쪽 끝(머리말, 대화 상자·패널의 바닥, 고정 제출 바, §7 푸터 규칙)이라 왼쪽 아래는 덮을 것이 없다. 2026-11-22에는 상단 바 아래 오른쪽(`top-20`)으로 옮겼는데 이번에는 머리말의 주 버튼을 덮었다(2026-12-05). 포인터가 올라가면 토스트가 멈춰서 덮은 버튼을 계속 가린다. 모달이 열린 동안 생긴 토스트는 `ToastLayer`가 그 창 맨 아래 문단으로 그린다(실패는 `role="alert"`). 창이 닫히면 함께 닫힌다: 모달 바깥은 inert라 토스트가 보조 기술에 읽히지 않았고, 좁은 화면에서 창의 제목과 닫기를 덮었다 |
 | 표면 | `surface`, 보더 `border`(§3.5, 스크림 없이 뜨는 표면) |
-| 아이콘 | 성공 `ok`, 실패 `crit`. 아이콘 안 체크는 표면색으로 뚫는다 |
-| 시간 | 성공 3초. 실패는 닫을 때까지 남고 닫기 버튼(`IconButton`)이 있다: 5초 뒤 사라지면 읽기 전에 없어진다(WCAG 2.2.1). 마우스를 올리면 멈춘다 |
+| 모양 | 글자 `type-body`. 아이콘은 Lucide `CircleCheck`(`ok-text`)·`CircleX`(`crit-text`). 한 번에 세 개까지 보인다 |
+| 움직임 | 들어올 때 200ms(불투명도 + 아래에서 8px), 나갈 때 150ms. 감속 모드에서는 바로 바뀐다 |
+| 낭독 | 늘 있는 `role="status"` 하나가 떠 있는 토스트의 글을 바꿔 가며 읽힌다. 토스트마다 실시간 영역을 새로 만들지 않는다 |
+| 시간 | 성공 3초. 실패는 닫을 때까지 남고 메시지마다 닫기 버튼이 있다: 5초 뒤 사라지면 읽기 전에 없어진다(WCAG 2.2.1). 마우스를 올리면 멈춘다 |
 | 문장부호 | 작업이 끝났다는 한 문장의 결과 알림은 마침표 없이 끝낸다(`서버를 삭제했습니다`, `업타임 모니터 2개를 삭제했습니다`). 두 문장인 안내는 문장 사이와 끝에 마침표를 둔다(`복사하지 못했습니다. 내용을 직접 선택해 복사하세요.`). 2026-11-19에 다수(마침표 없음)로 맞췄다. 오류 문구 사전(`utils/errors.ts`의 `ERROR_MESSAGES`)은 마침표로 끝나 그대로 실패 토스트에 실린다 |
 
 - **지속되는 상태는 토스트가 아니다.** 네트워크 끊김, 수집 중단, 조회 실패처럼 사용자가 떠나 있다 돌아와도 알아야 하는 것은 그 자리의 배너다(`NetworkStatusBanner`, §4.1 `다시 시도` 배너).
@@ -1485,6 +1489,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로와 오른쪽 
 
 ## 8. 접근성
 
+- **층을 닫은 뒤 포커스**는 연 버튼으로 돌아간다. 그 버튼이 사라졌으면 열려 있는 아래 층으로, 그것도 없으면 본문 스크롤 영역으로 간다(`restoreFocus`). 포커스가 `body`에 남지 않는다.
 - **전역 포커스 링** `:focus-visible` 2px `focus` + 2px offset. 개별 컴포넌트에서 재정의 금지. 예외는 텍스트 필드 하나다: `focus` 경계 + `ring` 후광이 링을 대신한다(§6 필드 모양). 2026-11-13까지 primary였는데, 다크 배경에서 3.38~3.62로 3:1 하한에 붙어 있었고 `surface` 위에서는 2.51로 미달이었다. `focus`는 테마마다 `bg`·`bg-subtle`·`surface` 위 3:1 이상이다(가장 낮은 Latte 4.0, 라이트 5.3~5.7, 다크 6.9~7.4)
 - **잘라 내는 컨테이너 안의 포커스 링에는 여백을 둔다** (2026-11-19). 링은 요소 바깥 4px(2px + offset 2px)에 그려지므로 `overflow`가 걸린 스크롤 영역이나 화면 가장자리에 붙은 항목은 링이 잘린다. 그 안쪽에 링이 들어갈 여백을 둔다: 사이드바 nav의 `p-1` + `-m-1`, 로고 링크를 블록 가장자리에서 띄운 `px-3` 블록 + 링크의 `px-1`, 모바일 하단 내비의 `px-1 pt-1`, 탭 줄의 `scroll-strip`(안쪽 4px + 같은 음수 마진, §3.9·§4.6). 자리를 바꾸지 않으려면 같은 값의 음수 마진으로 끌어당긴다
 - **네이티브 컨트롤도 테마를 따른다** — 테마 블록마다 `color-scheme`을 선언한다(밝은 테마 `light`, 어두운 테마 `dark`). 선언이 없던 때는 다크 모드에서도 체크박스(`accent-accent`)의 빈 칸, 자동완성 배경, 기본 스크롤바가 라이트로 그려졌다
