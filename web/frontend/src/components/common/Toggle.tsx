@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { ViewerLockContext } from './controlSize';
 import { Tooltip } from './Tooltip';
 
 interface ToggleProps {
@@ -8,9 +10,12 @@ interface ToggleProps {
 	ariaLabel?: string;
 }
 
-export function Toggle({ checked, onChange, disabled = false, title, ariaLabel }: ToggleProps) {
+export function Toggle({ checked, onChange, disabled: disabledProp = false, title, ariaLabel }: ToggleProps) {
+  // 읽기 전용 계정이면 감싼 ViewerLock의 이유. 스위치는 켜짐·꺼짐을 보이는 자리라 숨기지 않고, 꺼진 채 툴팁이 이유를 말한다.
+  const locked = useContext(ViewerLockContext);
+  const disabled = disabledProp || locked !== undefined;
   return (
-    <Tooltip content={title}><button
+    <Tooltip content={locked ?? title}><button
       type="button"
       role="switch"
       aria-checked={checked}

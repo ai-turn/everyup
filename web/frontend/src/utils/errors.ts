@@ -30,8 +30,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   CONFIG_UNAVAILABLE: `EveryUp 설정을 불러오지 못했습니다. ${RETRY}`,
   UPDATE_FAILED: `설정을 저장하지 못했습니다. ${RETRY}`,
   UNAUTHORIZED: '로그인이 필요합니다. 다시 로그인하세요.',
-  INVALID_CREDENTIALS: '사용자 이름 또는 비밀번호가 올바르지 않습니다. 다시 입력하고, 비밀번호를 모르면 관리자에게 재설정 링크를 요청하세요.',
-  ALREADY_SETUP: '초기 설정이 이미 끝났습니다. 만든 계정으로 로그인하세요.',
+  INVALID_CREDENTIALS: '로그인 ID 또는 비밀번호가 올바르지 않습니다. 다시 입력하고, 비밀번호를 모르면 관리자에게 재설정 링크를 요청하세요.',
+  ALREADY_SETUP: '초기 설정이 이미 끝났습니다. 이미 만든 관리자 계정으로 로그인하세요.',
   // 사용자·역할(handlers/users.go, middleware/jwtauth.go)
   ACCOUNT_LOCKED: '로그인에 10번 실패해 계정이 15분 동안 잠겼습니다. 15분 후 다시 시도하세요. 관리자에게 받은 재설정 링크로 비밀번호를 바꾸면 바로 풀립니다.',
   ACCOUNT_DISABLED: '비활성화된 계정입니다. 관리자에게 문의하세요.',

@@ -3,6 +3,8 @@ import { ko } from 'date-fns/locale';
 import { Lock, Pencil, Trash2 } from 'lucide-react';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { Button, IconButton, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
+import { ViewerLock } from '../../../components/common/ViewerLock';
+import { AdminOnly } from '../../../contexts/AuthContext';
 import type { AlertRule, NotificationChannel } from '../../../services/api';
 import { categoryLabel, compactTrigger, evaluationSummary, ruleCategory, targetLabel, type TargetNames } from '../ruleDisplay';
 import { RuleTargetName } from './RuleTargetName';
@@ -36,18 +38,18 @@ interface RulesListProps {
 
 const lastTriggered = (at: string) => formatDistanceToNow(new Date(at), { addSuffix: true, locale: ko });
 
-/** 표는 toggle에 title을 달고 아이콘 버튼을 작게 쓴다. 카드는 기본 크기다. */
+/** 표는 toggle에 title을 달고 아이콘 버튼을 작게 쓴다. 카드는 기본 크기다. 읽기 전용 계정에게는 스위치만 꺼진 채 남고 수정·삭제는 없다(DESIGN §4.11). */
 function RuleActions({ rule, actions, compact }: { rule: AlertRule; actions: RuleRowActions; compact?: boolean }) {
   return (
     <>
-      <Toggle
+      <ViewerLock><Toggle
         checked={rule.isEnabled}
         onChange={() => actions.onToggle(rule.id)}
         disabled={actions.togglingIds.has(rule.id)}
         title={compact ? (rule.isEnabled ? '비활성화' : '활성화') : undefined}
         ariaLabel={rule.name}
-      />
-      <IconButton icon={Pencil} label="수정" tone="quiet" size={compact ? 'sm' : undefined} onClick={() => actions.onEdit(rule)} />
+      /></ViewerLock>
+      <AdminOnly><IconButton icon={Pencil} label="수정" tone="quiet" size={compact ? 'sm' : undefined} onClick={() => actions.onEdit(rule)} />
       <IconButton
         icon={Trash2}
         label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '삭제'}
@@ -57,7 +59,7 @@ function RuleActions({ rule, actions, compact }: { rule: AlertRule; actions: Rul
         // 삭제 중에도 aria-disabled라 확인 창이 닫히며 돌아온 포커스가 이 버튼에 남는다. IconButton이 클릭을 무시한다.
         aria-disabled={rule.isSystem || actions.isDeleting || undefined}
         onClick={() => actions.onDelete(rule.id)}
-      />
+      /></AdminOnly>
     </>
   );
 }

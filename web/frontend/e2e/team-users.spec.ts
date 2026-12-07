@@ -47,11 +47,13 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await expect(page.getByText('doyun@example.com')).toBeVisible();
   await page.getByLabel('비밀번호', { exact: true }).fill('short');
   await page.getByLabel('비밀번호 확인').fill('short');
-  await page.getByRole('button', { name: '가입하고 시작' }).click();
+  await page.getByRole('button', { name: '초대 수락' }).click();
   await expect(page.getByText('8자 이상 입력하세요')).toBeVisible();
+  // 첫 오류 칸으로 포커스가 간다(DESIGN §6).
+  await expect(page.getByLabel('비밀번호', { exact: true })).toBeFocused();
   await page.getByLabel('비밀번호', { exact: true }).fill('doyun-password');
   await page.getByLabel('비밀번호 확인').fill('doyun-password');
-  await page.getByRole('button', { name: '가입하고 시작' }).click();
+  await page.getByRole('button', { name: '초대 수락' }).click();
 
   // 읽기 전용 계정: 사이드바 계정 줄이 역할을 말한다.
   const sidebar = page.getByRole('complementary');
@@ -74,6 +76,10 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await openInApp(page, '/servers/server_mock_staging_empty/infrastructure');
   await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: '아직 연결한 인프라가 없습니다' })).toBeVisible();
   await expect(page.getByRole('tabpanel')).toContainText('관리자가 연결하면 여기에 보입니다.');
+  // 서버 개요도 연결·설치 버튼 대신 같은 안내다.
+  await openInApp(page, '/servers/server_mock_staging_empty');
+  await expect(page.getByRole('tabpanel')).toContainText('관리자가 기능을 연결하면 여기에 보입니다.');
+  await expect(page.getByRole('tabpanel').getByRole('link', { name: /연결|추가/ })).toHaveCount(0);
 
   // 사이드바의 환경 설정 하위 항목: 관리자 전용(사용자·API 토큰·감사 로그)은 없다.
   const nav = sidebar.getByRole('navigation', { name: '주 메뉴' });
@@ -90,6 +96,14 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await expect(page.getByRole('button', { name: '모든 계정 삭제' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: '수집 주기' }).getByRole('button').first()).toBeDisabled();
   await expect(page.getByRole('button', { name: '비밀번호 변경' })).toBeVisible();
+
+  // 알림: 규칙·채널의 수정·삭제·테스트와 추가는 없다(서버가 거절한다). 스위치는 켜짐·꺼짐을 보이되 꺼진 채 이유를 말한다.
+  await openInApp(page, '/alerts');
+  const rules = page.getByRole('main');
+  await expect(rules.getByRole('switch').first()).toHaveAttribute('aria-disabled', 'true');
+  await expect(rules.getByRole('button', { name: /수정|삭제/ })).toHaveCount(0);
+  await rules.getByRole('switch').first().hover();
+  await expect(page.getByRole('tooltip')).toContainText('읽기 전용 계정은 바꿀 수 없습니다');
 
   // 주소로 와도 사용자 화면은 열리지 않는다.
   await openInApp(page, '/settings/users');
