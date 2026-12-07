@@ -26,12 +26,12 @@ const SIZES = {
 const BASE =
   'inline-flex shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer ' +
   // 네이티브 disabled만 있는 버튼은 fieldset(ViewerLock 등)이 끈 경우다. IconButton은 disabled에도 aria-disabled를 함께 단다.
-  'disabled:opacity-50 disabled:cursor-not-allowed ' +
-  // 비활성 이유를 키보드로도 확인해야 하면 aria-disabled를 쓴다. 진행 중(aria-busy)은 흐리게 하지 않는다.
-  // hover·누름 반응은 TONES가 not-aria-disabled:로만 건다.
-  'aria-disabled:cursor-not-allowed aria-disabled:not-aria-busy:opacity-50 aria-busy:cursor-progress';
+  'disabled:text-text-faint disabled:cursor-not-allowed ' +
+  // 비활성 이유를 키보드로도 확인해야 하면 aria-disabled를 쓴다. 꺼진 아이콘은 text-faint다(opacity를 쓰지 않는다, §4.1 상태).
+  // 진행 중(aria-busy)은 흐리게 하지 않는다. hover·누름 반응은 TONES가 not-aria-disabled:로만 건다.
+  'aria-disabled:cursor-not-allowed aria-disabled:not-aria-busy:text-text-faint aria-busy:cursor-progress';
 
-/** className을 받는 자리(CopyButton 등)에서 쓰는 조합. */
+/** className을 받는 자리(CopyButton 등)에서 쓰는 조합. 같은 줄의 크기를 따르지 않으니 자리에 맞는 쪽을 고른다. */
 export const ICON_ACTION = `${BASE} ${TONES.action} ${SIZES.md}`;
 export const ICON_ACTION_SM = `${BASE} ${TONES.action} ${SIZES.sm}`;
 
@@ -48,7 +48,7 @@ export function IconButton({
   icon: Icon,
   label,
   tone = 'action',
-  size = 'md',
+  size,
   iconClassName,
   className = '',
   title,
@@ -57,13 +57,16 @@ export function IconButton({
   'aria-disabled': ariaDisabled,
   ...props
 }: IconButtonProps) {
+  // 크기를 정하지 않으면 같은 줄의 조작을 따른다: 데스크톱 머리말(`PageHeader menu`)의 32px 버튼 옆에서 40px로 튀었다.
+  const defaults = useContext(ControlDefaultsContext);
+  const s = size ?? defaults.size ?? 'md';
   // aria-disabled로 끈 버튼(진행 중 포함)은 포커스를 지키되 눌러도 아무 일이 없다.
   const inert = ariaDisabled === true || ariaDisabled === 'true';
   return (
     <Tooltip content={title ?? label}><button
       type="button"
       aria-label={label}
-      className={`${BASE} ${TONES[tone]} ${SIZES[size]} ${className}`}
+      className={`${BASE} ${TONES[tone]} ${SIZES[s]} ${className}`}
       disabled={disabled}
       aria-disabled={inert || disabled || undefined}
       onClick={(event: MouseEvent<HTMLButtonElement>) => { if (!inert) onClick?.(event); }}
@@ -80,9 +83,8 @@ export function IconButton({
  * 크기는 옆의 조작을 따른다: 데스크톱 머리말(`PageHeader menu`)에서는 그 줄의 버튼처럼 sm이다.
  */
 export function RefreshIconButton({ onClick, refreshing = false }: { onClick: () => void; refreshing?: boolean }) {
-  const { size } = useContext(ControlDefaultsContext);
   return (
-    <IconButton icon={RefreshCw} label="새로고침" tone="quiet" size={size ?? 'md'} onClick={onClick}
+    <IconButton icon={RefreshCw} label="새로고침" tone="quiet" onClick={onClick}
       aria-disabled={refreshing || undefined} aria-busy={refreshing || undefined} iconClassName={refreshing ? 'animate-spin' : undefined} />
   );
 }

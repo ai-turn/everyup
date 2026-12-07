@@ -24,7 +24,7 @@ for (const [name, url] of [['   ', 'https://example.com']]) {
   });
 }
 
-test('[06] HTTP fields retain drafts through a failed save and block edits while saving', async ({ page }) => {
+test('[06] HTTP fields retain drafts through a failed save and keep focus on the busy save button', async ({ page }) => {
   const state = await uptimeFixture(page);
   await page.goto('./servers/server-1/uptime');
   await page.getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
