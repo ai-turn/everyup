@@ -11,7 +11,7 @@
     "test": "vitest run --dir src",
     "build": "vite build",
     "build:demo": "vite build --mode demo",
-    "lint": "eslint . && node scripts/check-design-rules.mjs && node scripts/check-theme-contrast.mjs",
+    "lint": "eslint . && node scripts/check-design-rules.mjs && node scripts/check-theme-contrast.mjs && node --test scripts/check-theme-contrast.test.mjs",
     "build:e2e-api": "vite build --mode e2e-api --outDir dist-e2e-api",
     "pretest:e2e": "pnpm build:demo && pnpm build:e2e-api",
     "test:e2e": "playwright test",
