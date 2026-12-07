@@ -25,7 +25,7 @@ test('first-start creation stays visible and identifies the simulated installati
   await page.getByRole('combobox', { name: '데모 시나리오' }).click();
   await page.getByRole('option', { name: '첫 시작', exact: true }).click();
   // Docker 호스트도 서버 추가에서 시작한다(ADR 0012): 이름을 정하고 연결 방식으로 Docker Collector 설치를 고른다.
-  await page.locator('section').filter({ hasText: '아직 모니터링 대상이 없습니다' })
+  await page.locator('section').filter({ hasText: '아직 서버가 없습니다' })
     .getByRole('link', { name: '서버 추가', exact: true }).click();
   await page.getByRole('textbox', { name: '이름' }).fill('first-visit-example');
   await page.getByRole('radio', { name: /^Docker Collector 설치/ }).check();

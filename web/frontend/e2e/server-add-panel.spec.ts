@@ -96,10 +96,11 @@ test('a taken name is shown under the name field', async ({ page }) => {
   const name = panel(page).getByRole('textbox', { name: '이름' });
   await name.fill(' Edge-Host-01 ');
   await panel(page).getByRole('button', { name: '서버 추가', exact: true }).click();
-  await expect(panel(page).getByText('같은 이름의 서버가 있습니다', { exact: true })).toBeVisible();
+  // 오류 사전과 같은 말이고 다음에 할 일까지 말한다.
+  await expect(panel(page).getByText('같은 이름의 서버가 이미 있습니다. 다른 이름을 입력하세요.', { exact: true })).toBeVisible();
   await expect(name).toHaveValue(' Edge-Host-01 ');
   await expect(name).toHaveAttribute('aria-invalid', 'true');
-  await expect(name).toHaveAccessibleDescription(/같은 이름의 서버가 있습니다/);
+  await expect(name).toHaveAccessibleDescription(/같은 이름의 서버가 이미 있습니다/);
   await expect(name).toBeFocused();
   await expect(page).toHaveURL(/\/servers\/new$/);
 });

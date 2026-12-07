@@ -84,7 +84,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
       <Button type="button" variant="secondary" size="sm" onClick={retry}>다시 시도</Button>
     </div>
   ) : !choices ? (
-    <p aria-busy="true" className="type-body text-text-muted">서버 목록을 불러오는 중</p>
+    <p aria-busy="true" className="type-body text-text-muted">서버 목록을 불러오는 중…</p>
   ) : choices.servers.length === 0 ? (
     <div className="space-y-label">
       <p className="type-body text-text-muted">옮길 수 있는 다른 서버가 없습니다.</p>
@@ -99,7 +99,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
           const disabled = choices.taken.has(server.id);
           return (
             <li key={server.id}>
-              <label className={`flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-surface-hover'}`}>
+              <label className={`flex min-h-11 items-start gap-3 rounded-md px-2 py-2 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-surface-hover'}`}>
                 <input type="radio" name="move-target-server" value={server.id} checked={selected === server.id} disabled={disabled}
                   onChange={() => setSelected(server.id)} aria-describedby={disabled ? `move-target-taken-${server.id}` : undefined}
                   className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />

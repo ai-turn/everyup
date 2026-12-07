@@ -57,8 +57,8 @@ test.describe('demo', () => {
   test('the overview lists the servers that need attention and counts outages like the sidebar badge', async ({ page }) => {
     const payment = mockRouter<AgentServiceFlat[]>('/agents/services/all').find((service) => service.name === 'payment-worker')!;
     await page.goto('./');
-    // 요약 띠의 활성 장애는 사이드바의 배지와 같은 수다(링크 이름은 "개요 장애 2건").
-    await expect(summary(page)).toContainText(/활성 장애2건/);
+    // 요약 띠의 진행 중 장애는 사이드바의 배지와 같은 수다(링크 이름은 "개요 장애 2건").
+    await expect(summary(page)).toContainText(/진행 중 장애2건/);
     await expect(summary(page)).toContainText(/장애 2확인 필요 3/);
     await expect(page.locator('aside').getByRole('link', { name: /^개요/ })).toHaveAccessibleName(/^개요 장애 2\s*건$/);
 
@@ -74,7 +74,7 @@ test.describe('demo', () => {
     const ranks = states.map((state) => order[state as keyof typeof order]);
     expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
     // 원인은 그 서버의 이상을 모두 잇는다. 사용률은 기준과 함께 적는다.
-    await expect(rows.filter({ hasText: 'db-primary-01' })).toContainText('메모리 84.6% · 기준 70%');
+    await expect(rows.filter({ hasText: 'db-primary-01' })).toContainText('메모리 84.6%(기준 70%)');
 
     // 전체 로그는 요약 띠의 오류 로그 제목에서 간다.
     await expect(summary(page).getByRole('link', { name: '오류 로그', exact: true })).toHaveAttribute('href', /\/logs$/);
@@ -163,7 +163,7 @@ test.describe('demo', () => {
     await page.goto('./');
     await page.getByRole('combobox', { name: '데모 시나리오' }).click();
     await page.getByRole('option', { name: '첫 시작', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 2, name: '아직 모니터링 대상이 없습니다' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: '아직 서버가 없습니다' })).toBeVisible();
     await expectHeadingOutline(page.locator('body'));
   });
 
@@ -200,9 +200,13 @@ test.describe('demo', () => {
 
     test('the overview links and the palette results are tall enough to tap', async ({ page }) => {
       await page.goto('./');
-      const links = page.locator('main').getByRole('link', { name: /^(서버 전체 보기|오류 로그)$/ });
-      await expect(links).toHaveCount(2);
-      for (const box of await links.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
+      const all = page.locator('main').getByRole('link', { name: '서버 전체 보기', exact: true });
+      expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // 요약 띠의 `오류 로그`는 줄 상자가 글자 높이 그대로이고(칸의 줄 간격이 고르다), 누르는 자리는 의사 요소가 위아래 44px까지 넓힌다.
+      const logs = page.locator('main').getByRole('link', { name: '오류 로그', exact: true });
+      const box = (await logs.boundingBox())!;
+      const hits = await logs.evaluate((link, { x, y }) => [-21, 21].map((dy) => document.elementFromPoint(x, y + dy)?.closest('a') === link), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      expect(hits).toEqual([true, true]);
       // 모바일의 새로고침은 테두리 버튼이다(검은 채움이 아니다).
       await expect(page.getByRole('button', { name: '새로고침' })).not.toHaveClass(/bg-accent\b/);
 
@@ -282,8 +286,9 @@ test.describe('fixtures', () => {
   test('with no outage the overview says so, and the attention list follows each refresh', async ({ page }) => {
     const state = await mockWarnings(page);
     await page.goto('./');
-    await expect(summary(page)).toContainText(/활성 장애0건/);
-    await expect(summary(page)).toContainText('진행 중 장애 없음');
+    await expect(summary(page)).toContainText(/진행 중 장애0건/);
+    // 0건이면 값이 말하므로 아래 줄을 비운다(확인 불가가 아니다).
+    await expect(summary(page)).not.toContainText('확인 불가');
     const rows = attention(page).getByRole('listitem');
     await expect(rows).toHaveCount(5);
     for (const text of await rows.allInnerTexts()) expect(text).toContain('확인 필요');
@@ -297,7 +302,7 @@ test.describe('fixtures', () => {
     const state = await mockWarnings(page);
     state.failing = true;
     await page.goto('./');
-    await expect(page.getByText('일부 모니터링 정보를 불러오지 못했습니다')).toBeVisible();
+    await expect(page.getByText('일부 정보를 불러오지 못했습니다')).toBeVisible();
     await expect(attention(page).getByRole('listitem').first()).toBeVisible();
     // 제목 옆 개수와 정상 서버 수를 단정하지 않는다.
     await expect(attention(page).locator('h2 + span')).toHaveCount(0);

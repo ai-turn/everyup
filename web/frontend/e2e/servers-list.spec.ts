@@ -150,9 +150,11 @@ test('partial failure keeps the rows and says what is missing', async ({ page })
   await expect(inventory.getByRole('cell').nth(1)).toHaveText('대기앱 확인 불가');
   // 조회에 실패한 칸은 빈 칸(해당 없음)이나 `-`(데이터 없음)와 다른 표시다.
   const failedCell = inventory.getByRole('cell').nth(5);
-  await expect(failedCell).toHaveText('불러오지 못함');
+  await expect(failedCell).toHaveText('확인 불가');
+  // 실패 칸은 Tab 지점이라 키보드·터치로도 까닭을 연다(값이 있는 칸은 아니다).
+  await expect(failedCell.locator('[tabindex="0"]')).toHaveCount(1);
   await failedCell.locator('[aria-hidden="true"]').first().hover();
-  await expect(page.getByRole('tooltip')).toHaveText('불러오지 못함');
+  await expect(page.getByRole('tooltip')).toHaveText('확인 불가');
 });
 
 test('empty scenario guides adding a server', async ({ page }) => {

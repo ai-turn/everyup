@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
 import type { ServerUpdate } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 
@@ -11,6 +10,8 @@ export function useServerForm(initial: ServerDraft) {
   const [draft, setDraft] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
+  // 이름 탓이 아닌 저장 실패. 5초 뒤 사라지는 토스트가 아니라 폼 안의 문단으로 남는다(DESIGN §2.8, 열린 창의 실패).
+  const [formError, setFormError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   // 저장 중에는 입력이 비활성이라 포커스를 받지 못한다. 다시 활성화된 뒤에 옮긴다.
   useEffect(() => { if (nameError) nameRef.current?.focus(); }, [nameError]);
@@ -25,12 +26,13 @@ export function useServerForm(initial: ServerDraft) {
     }
     setSaving(true);
     setNameError(null);
+    setFormError(null);
     try {
       await save({ name: draft.name.trim(), description: draft.description.trim() });
     } catch (error) {
-      // 서버 이름은 전체에서 하나다(대소문자, 앞뒤 공백 무시).
-      if (error instanceof ApiError && error.code === 'SERVER_NAME_TAKEN') setNameError('같은 이름의 서버가 있습니다');
-      else toast.error(getErrorMessage(error));
+      // 서버 이름은 전체에서 하나다(대소문자, 앞뒤 공백 무시). 문구는 오류 사전과 같다(다음에 할 일까지 말한다).
+      if (error instanceof ApiError && error.code === 'SERVER_NAME_TAKEN') setNameError(getErrorMessage(error));
+      else setFormError(getErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -39,8 +41,9 @@ export function useServerForm(initial: ServerDraft) {
   const update = (key: keyof ServerDraft, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
     if (key !== 'description') setNameError(null);
+    setFormError(null);
   };
 
-  return { draft, update, saving, nameError, nameRef, submit };
+  return { draft, update, saving, nameError, formError, nameRef, submit };
 }
 

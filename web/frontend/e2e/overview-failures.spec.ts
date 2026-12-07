@@ -16,8 +16,8 @@ test('when every request fails the overview says it cannot tell, not that all is
   });
   await page.goto('./');
   // 서버 목록과 함께 실패한 업타임도 영역 목록에 든다.
-  await expect(page.getByText(/불러오지 못한 영역: .*서버/)).toBeVisible();
-  await expect(page.getByText(/불러오지 못한 영역: .*업타임/)).toBeVisible();
+  await expect(page.getByText('서버 목록을 불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(page.getByText(/업타임[^.]* 정보는/)).toBeVisible();
   // 0이나 "없음"이 아니라 확인 불가다.
   const main = page.getByRole('main');
   for (const text of ['진행 중 장애 없음', '업타임 모니터 없음', '0개 서버', '장애 0', '모니터 0개']) await expect(main).not.toContainText(text);
@@ -49,14 +49,14 @@ test('a monitor whose 24-hour record fails says so in place of its strip', async
   state.failures.set('GET /services/tcp-monitor/metrics/history', 500);
   await page.goto('./');
   const monitors = page.getByRole('region', { name: '업타임 모니터' });
-  await expect(monitors.getByRole('link', { name: /Database/ })).toContainText('기록 불러오지 못함');
-  await expect(monitors.getByRole('link', { name: /Public API/ })).not.toContainText('기록 불러오지 못함');
-  await expect(page.getByText(/불러오지 못한 영역: .*업타임 기록/)).toBeVisible();
+  await expect(monitors.getByRole('link', { name: /Database/ })).toContainText('기록 확인 불가');
+  await expect(monitors.getByRole('link', { name: /Public API/ })).not.toContainText('기록 확인 불가');
+  await expect(page.getByText(/업타임 기록[^.]* 정보는/)).toBeVisible();
   await expect(refresh(page)).toContainText('갱신 실패');
   // 다시 시도해 성공하면 실패 표시가 사라지고 갱신 시각이 돌아온다.
   state.failures.clear();
   await page.getByRole('button', { name: '다시 시도' }).first().click();
-  await expect(monitors).not.toContainText('기록 불러오지 못함');
+  await expect(monitors).not.toContainText('기록 확인 불가');
   await expect(refresh(page)).toContainText(/^마지막 갱신 \d+초 전/);
 });
 

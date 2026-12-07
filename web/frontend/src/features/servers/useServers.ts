@@ -13,11 +13,11 @@ const settled = <T,>(result: PromiseSettledResult<T[] | null>): T[] | null => re
 /** 불러오지 못한 대상 목록의 종류. stale이면 이전에 불러온 목록으로 보여 주고 있다. */
 export interface FailedTargets { label: string; stale: boolean }
 
-/** 머리말의 "일부 정보를 불러오지 못했습니다" 안내 문구 */
+/** "일부 정보를 불러오지 못했습니다" 배너의 안내 문구(서버 목록과 개요가 같은 말을 쓴다). */
 export function partialFailureMessage(failed: FailedTargets[]): string {
   const join = (stale: boolean) => failed.filter((item) => item.stale === stale).map((item) => item.label).join(', ');
   return [
-    join(false) && `${join(false)} 정보를 제외한 결과입니다.`,
+    join(false) && `${join(false)} 정보는 빼고 보여 줍니다.`,
     join(true) && `${join(true)} 정보는 이전에 불러온 것입니다. 최신 상태는 확인할 수 없습니다.`,
   ].filter(Boolean).join(' ');
 }
@@ -144,7 +144,7 @@ export function useServers({ logSummary = true, includeDocker = false }: {
       else { setError(null); setLoaded(true); }
       // 서버 목록이 처음부터 실패해도 함께 실패한 대상 목록을 알린다(행을 만들지 못해도 "불러오지 못한 영역"에 빠지지 않게).
       const failures = ([[monitors, '업타임', lists.monitors], [apps, '앱', lists.apps], [infrastructure, '인프라', lists.infrastructure],
-        [logSummaries, '로그 요약', null], [metricCatalog, '메트릭 임계값', null], [agents, 'Docker', null], [services, '컨테이너', null]] as const)
+        [logSummaries, '로그 요약', null], [metricCatalog, '메트릭 임계값', null], [agents, 'Docker Collector', null], [services, '컨테이너', null]] as const)
         .filter(([result]) => result.status === 'rejected').map(([, label, list]) => ({ label, stale: list !== null }));
       setFailed(failures);
       if (!serverList) return;

@@ -22,7 +22,8 @@ export function Stat({ label, value, detail, chart, labelTone = 'muted' }: {
     <span className="flex min-w-0 flex-col items-start gap-intra">
       {typeof label === 'string' ? <Truncate text={label} className={`max-w-full ${labelClass}`} /> : <span className={labelClass}>{label}</span>}
       {chart
-        ? <span data-gap="intra" className="flex items-baseline gap-tile">{valueText}{chart}</span>
+        // 좁은 칸(휴대폰의 2×2 요약 띠)에서는 그림이 값 아래 줄로 내려간다. 넘치면 옆 칸을 덮었다.
+        ? <span data-gap="intra" className="flex flex-wrap items-baseline gap-x-tile gap-y-1">{valueText}{chart}</span>
         : <span data-gap="intra" className="flex items-baseline gap-2 whitespace-nowrap type-kpi text-text">{value}</span>}
       {detail != null && <span className="type-caption tabular-nums text-text-muted">{detail}</span>}
     </span>

@@ -102,8 +102,8 @@ test.describe('against the API', () => {
       await route.fulfill({ json: { success: true, data: path === '/servers' ? servers : [] } });
     });
     await page.goto('./');
-    await expect(page.getByText('일부 모니터링 정보를 불러오지 못했습니다')).toBeVisible();
-    await expect(page.getByText(/불러오지 못한 영역: .*업타임/)).toBeVisible();
+    await expect(page.getByText('일부 정보를 불러오지 못했습니다')).toBeVisible();
+    await expect(page.getByText(/업타임[^.]* 정보는/)).toBeVisible();
     await expect(attention(page)).not.toContainText(/^장애·확인 필요 없음/);
     await expect(attention(page)).toContainText('불러온 영역에서는 장애·확인 필요 없음');
   });
@@ -111,7 +111,7 @@ test.describe('against the API', () => {
   test('an overview with no servers offers to add a server, Docker hosts included', async ({ page }) => {
     await page.route('**/api/v1/**', (route) => route.fulfill({ json: { success: true, data: [] } }));
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: '아직 모니터링 대상이 없습니다' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '아직 서버가 없습니다' })).toBeVisible();
     await expect(page.getByRole('link', { name: '서버 추가', exact: true })).toHaveAttribute('href', /\/servers\/new$/);
     await expect(page.getByRole('link', { name: 'Docker 연결', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: '업타임 모니터 추가' })).toHaveCount(0);

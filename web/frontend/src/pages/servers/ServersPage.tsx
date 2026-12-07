@@ -7,7 +7,7 @@ import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { ServerTable } from '../../features/servers/components/ServerTable';
 import { ALL_LOGS_PATH, NEW_SERVER_PATH, SERVERS_PATH, rememberServersSearch, serverPath } from '../../features/servers/serverPaths';
 import { ServerAddPanel } from '../../features/servers/components/ServerAddPanel';
-import { matchServerTargets, parseStateFilter, stateChipOptions } from '../../features/servers/serverStatus';
+import { STATE_LABEL, matchServerTargets, parseStateFilter, stateChipOptions } from '../../features/servers/serverStatus';
 import { hasDirectTargets } from '../../features/servers/serverText';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 
@@ -18,15 +18,25 @@ import { useSpinAction } from '../../hooks/useSpinAction';
 import { Plus, RefreshCwOff, Search, Server } from 'lucide-react';
 import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 
-/** 불러오는 동안의 자리. 실제 모양(상태 탭 줄 → 표 머리 → 헤어라인 사이의 두 줄 행)을 따라, 불러온 뒤 목록이 밀려 내려가지 않는다. */
+/** 툴바 줄: 상태 탭과 검색·연결 방식. 목록 폭(@container)으로 가른다(§3.8): 뷰포트 sm이었을 때 사이드바가 있는 중간 폭에서 탭과 검색이 엉켜 꺾였다. */
+const TOOLBAR = 'flex flex-col gap-label border-border @4xl:flex-row @4xl:items-center @4xl:gap-x-4 @4xl:border-b';
+const TABS = 'min-w-0 border-b border-border @4xl:mr-auto @4xl:border-b-0';
+
+/** 불러오는 동안의 자리. 실제 모양(상태 탭 줄과 검색 → 표 머리 → 헤어라인 사이의 두 줄 행)을 따라, 불러온 뒤 목록이 밀려 내려가지 않는다. */
 function ServerListSkeleton() {
   return <div role="status" className="page-stack">
     <span className="sr-only">서버 목록을 불러오는 중</span>
-    <div className="flex h-11 items-center gap-5 border-b border-border sm:h-9.5">
-      {['w-16', 'w-12', 'w-20', 'w-10'].map((w) => <Skeleton key={w} className={`h-3.5 ${w}`} />)}
+    <div className="@container">
+      <div className={TOOLBAR}>
+        <div className={`${TABS} flex h-11 items-center gap-5 sm:h-9.5`}>
+          {['w-16', 'w-12', 'w-20', 'w-10'].map((w) => <Skeleton key={w} className={`h-3.5 ${w}`} />)}
+        </div>
+        <div className="@4xl:pb-1.5"><Skeleton className="h-11 w-full sm:h-8 @4xl:w-56" /></div>
+      </div>
     </div>
     <div className="pt-8">
-      {[0, 1, 2, 3].map((item) => <div key={item} className="space-y-label border-t border-border py-3 last:border-b">
+      {/* 글자 자리는 상태 모양(10px) + 12px 뒤의 이름에서 시작한다. */}
+      {[0, 1, 2, 3].map((item) => <div key={item} className="space-y-label border-t border-border py-3 ps-5.5 last:border-b">
         <Skeleton className="h-3.5 w-32" />
         <Skeleton className="h-3 w-48 max-w-full" />
       </div>)}
@@ -40,7 +50,7 @@ export function ServersPage() {
   useEffect(() => { rememberServersSearch(location.search); }, [location.search]);
   const status = parseStateFilter(params.get('status'));
   // Docker Collector로 연결한 호스트도 서버다(ADR 0012). 목록 하나에 모두 보인다.
-  const { rows, loading, loaded, error, failed, metricCatalog, updatedAt, reload, poll, refresh: joinRefresh } = useServers({ includeDocker: true });
+  const { rows, loading, busy, loaded, error, failed, metricCatalog, updatedAt, reload, poll, refresh: joinRefresh } = useServers({ includeDocker: true });
   const navigate = useNavigate();
   // 서버 추가는 목록 옆의 밀기 패널이다(DESIGN.md §7). `/servers/new`가 패널이 열린 목록이라 북마크와 새로 고침에도 열린다.
   // 목록의 검색어와 필터는 주소에 두고 패널을 여닫아도 그대로 간다.
@@ -65,10 +75,18 @@ export function ServersPage() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const scrolledTo = useRef<string | null>(null);
   const onCreated = useCallback((id: string) => { setCreatedId(id); void reload(); }, [reload]);
-  // 업타임 띠(모니터별 24시간 버킷). 서버 데이터와 같은 30초 주기로 다시 불러온다.
+  // 업타임 띠(모니터별 24시간 버킷). 서버 데이터와 같은 30초 주기로 다시 불러온다. 자동 갱신은 끌 수 있다(WCAG 2.2.2, §4.5).
   const { buckets, reload: reloadBuckets } = useMonitorBuckets(rows.flatMap((row) => row.targets.monitors.map((monitor) => monitor.id)));
-  useAutoRefresh(() => { poll(); void reloadBuckets(); }, 30_000);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  useAutoRefresh(() => { poll(); void reloadBuckets(); }, 30_000, autoRefresh);
   const { spinning, trigger: handleRefresh } = useSpinAction(() => void joinRefresh());
+  // 누른 버튼(필터 해제, 다시 시도)이 결과와 함께 사라지면 포커스가 body로 떨어진다. 검색창으로, 검색창이 없으면 목록 제목으로 옮긴다.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const keepFocus = () => requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    (searchRef.current ?? document.getElementById('servers-list-title'))?.focus();
+  });
+  const retry = async () => { await reload(); keepFocus(); };
 
   // 연결 방식(ADR 0012): Docker Collector가 있는 서버, 직접 연결한 대상(모니터, 앱, OpenTelemetry 인프라)이 있는 서버.
   // 옛 Docker 환경 목록(`/environments`)은 `?connection=docker`로 온다. Docker 서버가 없으면 거르는 까닭이 보이지 않으므로 적용하지 않는다.
@@ -109,61 +127,73 @@ export function ServersPage() {
       <PageHeader menu title="서버" count={hasRows || (loaded && !error) ? rows.length : null}
         meta={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {hasRows && <RefreshStatus updatedAt={updatedAt} onRefresh={handleRefresh} refreshing={spinning} />}
-            {/* 여러 서버를 가로지르는 로그 요약(설계 6.6)은 사이드바에 없어 여기서 들어간다. 보조 이동이라 quiet다. */}
-            <ButtonLink to={ALL_LOGS_PATH} variant="quiet">전체 로그</ButtonLink>
+            {/* 다시 불러오다 실패했거나 일부가 실패하면 `갱신 실패`다(이전 정보가 방금 갱신한 것처럼 보이지 않게). */}
+            {hasRows && <RefreshStatus updatedAt={updatedAt} failed={Boolean(error) || failed.length > 0} onRefresh={handleRefresh} refreshing={spinning || busy}
+              autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />}
+            {/* 여러 서버를 가로지르는 로그 요약(설계 6.6)은 사이드바에 없어 여기서 들어간다. 보조 이동이라 quiet다.
+                패딩만큼 왼쪽으로 당긴다: 줄을 바꿔 첫 자리에 서면 글자가 제목의 정렬선에 닿고, 같은 줄이면 앞 조작과 글자 사이가 12px다. */}
+            <ButtonLink to={ALL_LOGS_PATH} variant="quiet" className="-ms-4 lg:-ms-3">전체 로그</ButtonLink>
           </div>
         }>
-        {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다. */}
-        <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding}><Plus />서버 추가</ButtonLink></AdminOnly>
+        {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다.
+            패널이 열린 동안은 패널의 제출이 주 버튼이라 이 버튼은 보조다(한 화면에 채운 버튼 하나). */}
+        <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding} variant={adding ? 'secondary' : undefined}><Plus />서버 추가</ButtonLink></AdminOnly>
       </PageHeader>
 
       {/* G안: 상태 탭(밑줄) 한 줄, 오른쪽에 검색과 연결 방식. 탭 줄 아래 선이 목록의 시작이다. */}
       {hasRows && (
-        <div className="flex flex-col gap-label border-border sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:border-b">
-          <div className="min-w-0 border-b border-border sm:mr-auto sm:border-b-0">
-            <FilterChips variant="tabs" ariaLabel="상태 필터" value={status} onChange={(next) => setParam('status', next)}
-              total={scoped.length} options={stateChipOptions(scoped.map((row) => row.state))} />
-          </div>
-          {/* 휴대폰에서도 검색과 연결 방식은 한 줄이다. 검색이 남는 폭을 갖는다. */}
-          <div className="flex items-center gap-2 sm:pb-1.5">
-            <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-              <SearchInput size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} placeholder="검색" aria-label="서버 또는 대상 검색" />
+        <div className="@container">
+          <div className={TOOLBAR}>
+            <div className={TABS}>
+              <FilterChips variant="tabs" ariaLabel="상태 필터" value={status} onChange={(next) => setParam('status', next)}
+                total={scoped.length} options={stateChipOptions(scoped.map((row) => row.state))} />
             </div>
-            {hasDocker && (
-              <Select size="sm" className="max-sm:h-11" aria-label="연결 방식 필터" wrapperClassName="w-32 shrink-0 sm:w-44" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>
-                <option value="">모든 연결 방식</option>
-                <option value="docker">Docker Collector</option>
-                <option value="direct">직접 연결</option>
-              </Select>
-            )}
+            {/* 검색과 연결 방식은 한 줄이고 검색이 남는 폭을 갖는다. 둘이 들어가지 않는 폭(320px)에서는 연결 방식이 다음 줄로 내려간다:
+                한 줄에 우겨 넣었을 때 검색창이 44px만 남았다. */}
+            <div className="flex flex-wrap items-center gap-lead @4xl:flex-nowrap @4xl:pb-1.5">
+              <div className="min-w-40 flex-1 @4xl:w-56 @4xl:flex-none">
+                <SearchInput ref={searchRef} size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} placeholder="서버 또는 대상 이름" aria-label="서버 또는 대상 검색" />
+              </div>
+              {hasDocker && (
+                <Select size="sm" aria-label="연결 방식 필터" wrapperClassName="min-w-36 flex-1 @md:w-44 @md:flex-none" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>
+                  <option value="">모든 연결 방식</option>
+                  <option value="docker">Docker Collector</option>
+                  <option value="direct">직접 연결</option>
+                </Select>
+              )}
+            </div>
           </div>
         </div>
       )}
 
       <div className="space-y-heading">
       {error && hasRows && (
-        <LoadErrorBanner title="서버 목록을 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={reload} retrying={loading} />
+        <LoadErrorBanner title="서버 목록을 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={() => void reload()} retrying={loading} />
       )}
       {!error && failed.length > 0 && (
-        <LoadErrorBanner role="status" title="일부 정보를 불러오지 못했습니다" message={partialFailureMessage(failed)} onRetry={reload} retrying={loading} />
+        <LoadErrorBanner role="status" title="일부 정보를 불러오지 못했습니다" message={partialFailureMessage(failed)} onRetry={() => void reload()} retrying={loading} />
       )}
 
       {/* 한 번도 불러오지 못했으면 서버가 없는 것이 아니라 아직 모르는 것이다(매달린 첫 요청을 버린 뒤에도). */}
       {!loaded && !error ? <ServerListSkeleton />
         : error && !hasRows ? (
-          <EmptyState icon={RefreshCwOff} headingLevel="h2" title="서버 목록을 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: () => void reload() }} />
+          // 첫 조회가 실패한 화면은 새로 생기는 자리라 alert로 알린다(빈 상태 하나만 그려지고 아무것도 읽히지 않았다).
+          <div role="alert">
+            <EmptyState icon={RefreshCwOff} headingLevel="h2" title="서버 목록을 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: () => void retry() }} />
+          </div>
         )
           : !hasRows ? (
-            /* 추가 버튼은 머리말에 하나만 둔다(한 화면에 채운 버튼 하나). */
+            /* 추가 버튼은 머리말에 하나만 둔다(한 화면에 채운 버튼 하나). 읽기 전용 계정은 추가할 수 없으니 기다리면 된다고 말한다. */
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
-              description="서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요. Docker 호스트라면 서버를 추가할 때 Docker Collector 설치를 고르세요." />
+              description={isAdmin
+                ? '서버를 추가한 뒤 서버 화면에서 업타임 모니터를 추가하고 데이터를 연결하세요. Docker 호스트라면 서버를 추가할 때 Docker Collector 설치를 선택하세요.'
+                : '관리자가 서버를 추가하면 여기에 보입니다.'} />
           ) : (
             <section aria-labelledby="servers-list-title" aria-busy={loading || undefined}>
-              <h2 id="servers-list-title" className="sr-only">서버 목록</h2>
+              <h2 id="servers-list-title" tabIndex={-1} className="sr-only">서버 목록</h2>
               {visible.length > 0 ? <ServerTable rows={visible} matches={matches} buckets={buckets} />
-                : <EmptyState icon={Search} title={query.trim() ? `검색어 '${query.trim()}'에 맞는 서버가 없습니다` : '조건에 맞는 서버가 없습니다'}
-                  action={{ label: '필터 해제', onClick: () => clearFilters(['status', 'connection']) }} />}
+                : <EmptyState icon={Search} title={emptyTitle(query.trim(), status ? STATE_LABEL[status] : null)}
+                  action={{ label: '필터 해제', onClick: () => { clearFilters(['status', 'connection']); keepFocus(); } }} />}
             </section>
           )}
       </div>
@@ -172,4 +202,11 @@ export function ServersPage() {
         onClose={closeAdd} onCreated={onCreated} onConnected={reload} />
     </div>
   );
+}
+
+/** 거른 결과가 없을 때의 제목. 상태 탭이 거른 것이면 그 상태부터 말한다(검색어가 없는데 검색 탓을 했다). */
+function emptyTitle(query: string, state: string | null): string {
+  const what = state ? `${state} 서버` : '서버';
+  if (query) return `검색어 '${query}'에 맞는 ${what}가 없습니다`;
+  return state ? `${what}가 없습니다` : '조건에 맞는 서버가 없습니다';
 }

@@ -8,7 +8,7 @@ export function ConnectionAddressField({ address, hint = 'Docker Collector와 �
   const id = useId();
   return (
     <Field label="EveryUp 외부 연결 주소" htmlFor={id} hint={address.error || hint}>
-      <Input id={id} type="url" value={address.baseUrl} onChange={event => address.setBaseUrl(event.target.value)} placeholder="https://monitor.example.com" warn={!address.valid} />
+      <Input id={id} type="url" spellCheck={false} value={address.baseUrl} onChange={event => address.setBaseUrl(event.target.value)} placeholder="https://monitor.example.com" warn={!address.valid} />
     </Field>
   );
 }

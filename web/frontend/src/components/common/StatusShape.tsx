@@ -7,7 +7,8 @@ export function StatusShape({ tone, label, size = 10 }: { tone: StatusTone; labe
   return (
     <svg width={size} height={size} viewBox="0 0 10 10" className="shrink-0" {...a11y}>
       {tone === 'error' && <rect x="0.5" y="0.5" width="9" height="9" rx="2" fill="var(--crit)" />}
-      {tone === 'warn' && <path d="M5 .8 9.6 9.2H.4Z" fill="var(--attn)" />}
+      {/* 세모는 넓이가 같아 보이게 상자를 거의 다 쓰고, 무게중심이 아래로 처져 보이지 않게 위로 올린다. */}
+      {tone === 'warn' && <path d="M5 .1 9.9 8.8H.1Z" fill="var(--attn)" />}
       {tone === 'healthy' && <circle cx="5" cy="5" r="4.5" fill="var(--ok)" />}
       {tone === 'idle' && <circle cx="5" cy="5" r="3.8" fill="none" stroke="var(--wait)" strokeWidth="1.4" strokeDasharray="2 1.5" />}
     </svg>

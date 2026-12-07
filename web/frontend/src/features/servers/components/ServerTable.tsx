@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ResourceTable, Tooltip } from '../../../components/common';
+import { NoValue, ResourceTable, Tooltip, Truncate } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { ServiceHistoryPoint } from '../../../services/api';
-import { overUsage, usageFill } from '../../infrastructure/usage';
+import { WARNING_PCT, overUsage, usageFill } from '../../infrastructure/usage';
 import { UptimeStrip } from '../../uptime/components/UptimeStrip';
 import { worstBuckets } from '../../uptime/uptimeBuckets';
 import { serverPath, type ServerCapability } from '../serverPaths';
-import { collectedText, connectionText, emptyReason, missingText } from '../serverText';
+import { connectionText, emptyReason, missingText } from '../serverText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
 import { RefreshCwOff } from 'lucide-react';
 
@@ -21,30 +21,43 @@ const METRIC_SOURCE: Record<ServerMetric, ServerCapability> = {
 const STATE_TEXT = { error: 'text-crit-text', warn: 'text-attn-text', healthy: 'text-text-muted', idle: 'text-text-faint' } as const;
 
 /**
- * 값이 없는 까닭은 셋이다. 연결한 대상이 없으면 빈 칸, 연결했지만 값이 아직 없으면 `-`, 조회에 실패했으면 표시를 둔다.
- * 마우스에는 툴팁, 화면 낭독기에는 숨긴 글자가 까닭을 말한다. 칸마다 Tab 지점을 늘리지 않는다(focusable 없음).
+ * 값이 없는 까닭은 셋이다(DESIGN.md §2.8). 연결한 대상이 없으면 빈 칸, 연결했지만 값이 아직 없으면 `-`, 조회에 실패했으면 `확인 불가` 표시다.
+ * 마우스에는 툴팁, 화면 낭독기에는 숨긴 글자가 까닭을 말한다. 실패·빈 칸만 Tab 지점이 되어 키보드와 터치로도 까닭을 연다(§4.5).
+ * 값이 있는 칸에는 Tab 지점을 두지 않는다.
  */
 function Value({ row, metric, render }: { row: ServerRow; metric: ServerMetric; render: (value: number) => ReactNode }) {
   const value = row[metric];
   if (value !== undefined) return render(value);
   if (row.unavailable.includes(metric)) {
-    return <><Tooltip content="불러오지 못함"><span aria-hidden="true" className="inline-flex align-middle text-text-muted"><RefreshCwOff /></span></Tooltip><span className="sr-only">불러오지 못함</span></>;
+    return (
+      <Tooltip content="확인 불가" focusable>
+        <span className="inline-flex align-middle text-text-muted"><RefreshCwOff aria-hidden="true" /><span className="sr-only">확인 불가</span></span>
+      </Tooltip>
+    );
   }
   if (row.capabilities[METRIC_SOURCE[metric]] === null) return <span className="sr-only">미연결</span>;
-  const reason = emptyReason(row, metric);
-  return <><Tooltip content={reason}><span aria-hidden="true" className="text-text-faint">-</span></Tooltip><span className="sr-only">{reason}</span></>;
+  return <NoValue reason={emptyReason(row, metric)} className="text-text-faint" />;
 }
 
-/** 기준을 넘은 수치는 색만으로 구분하지 않는다: 확인 필요 세모를 붙이고, 화면 낭독기에는 그 이름을 읽힌다. */
+/** 기준을 넘은 수치는 색만으로 구분하지 않는다: 확인 필요 세모를 붙이고, 화면 낭독기에는 기준을 읽힌다(§5.4 값과 기준을 함께). */
 function OverWarning({ value }: { value: number }) {
-  return overUsage(value) ? <span className="ml-1 inline-flex align-[-1px]"><StatusShape tone="warn" size={8} label="확인 필요" /></span> : null;
+  return overUsage(value)
+    ? <span className="ml-1 inline-flex align-[-1px]"><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></span>
+    : null;
 }
 
-/** 수치 + 얇은 막대(G안, Beszel). 막대 색은 사용률 기준(usage.ts) 하나를 따른다. */
+/**
+ * 수치 + 얇은 막대(G안, Beszel). 막대 색은 사용률 기준(usage.ts) 하나를 따른다.
+ * 수치는 오른쪽 정렬이고 세모 자리(8px)는 늘 비워 둔다: 세모가 있는 행과 없는 행의 소수점이 한 세로줄에 선다.
+ */
 function Usage({ value }: { value: number }) {
+  const over = overUsage(value);
   return (
     <span className="flex items-center gap-lead">
-      <span className={`w-16 shrink-0 whitespace-nowrap tabular-nums ${overUsage(value) ? 'text-attn-text' : 'text-text'}`}>{percent(value, 1)}<OverWarning value={value} /></span>
+      <span className={`flex w-16 shrink-0 items-center justify-end gap-1 whitespace-nowrap tabular-nums ${over ? 'text-attn-text' : 'text-text'}`}>
+        {percent(value, 1)}
+        <span className="flex w-2 shrink-0">{over && <><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></>}</span>
+      </span>
       <span aria-hidden="true" className="relative h-1 min-w-0 max-w-21 flex-1 rounded-full bg-border-strong forced-colors:outline forced-colors:outline-1">
         <span className={`absolute inset-y-0 left-0 rounded-full ${usageFill(value)}`} style={{ width: `${Math.min(100, value)}%` }} />
       </span>
@@ -70,8 +83,9 @@ export function ServerTable({ rows, matches, buckets }: {
     return <Value row={row} metric="uptime" render={(value) => (
       <span className="flex items-center gap-lead">
         {strip(row, 'w-26.75')}
+        {/* 숫자는 옆 열의 CPU·메모리와 같은 본문 글자다(작고 흐리면 기준선이 어긋나고 덜 중요해 보였다). */}
         <Tooltip content={count > 1 ? `모니터 ${count}개 가운데 가장 낮은 업타임` : undefined}>
-          <span className="whitespace-nowrap tabular-nums type-caption text-text-muted">{percent(value, 2)}</span>
+          <span className="whitespace-nowrap tabular-nums">{percent(value, 2)}</span>
         </Tooltip>
       </span>
     )} />;
@@ -87,7 +101,8 @@ export function ServerTable({ rows, matches, buckets }: {
     row.issues.some((issue) => issue.kind === 'infrastructure' && issue.threshold !== undefined && issue.text === why);
 
   // 열은 뷰포트가 아니라 목록 폭에 맞춘다(DESIGN.md §4.5). 좁아지면 수치를 이름 아래 줄로 모은다.
-  // 숨는 차례는 수집 → 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다. 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
+  // 숨는 차례는 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다. 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
+  // 수집 열은 없앴다: `@6xl`(1152px)에서만 보였는데 본문 최대 폭 때문에 그 폭이 오지 않았다. 연결한 기능은 이름 아래 연결 줄과 상세 머리말이 말한다.
   // 휴대폰(@lg 미만)은 한 칸이다: 이름 줄 오른쪽에 상태 단어, 그 아래 원인, 연결 줄, 수치가 이어 흐른다.
   // 상태 칸을 옆에 두었을 때는 이름 칸이 좁아 수치가 한 줄에 하나씩 쌓여 행 하나가 화면 높이의 절반을 넘었다.
   // 행의 칸은 위에 맞춘다(align-top): 원인이 두 줄인 행에서 이름·상태·수치의 첫 줄이 한 높이에 선다.
@@ -101,17 +116,20 @@ export function ServerTable({ rows, matches, buckets }: {
           <span className="flex h-5 shrink-0 items-center"><StatusShape tone={row.state} /></span>
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-3">
-              <div className="min-w-0 flex-1">
-                <Tooltip content={row.server.name} overflow><Link data-row-link to={serverPath(row.server.id)} className="block truncate type-label text-text">{row.server.name}</Link></Tooltip>
-              </div>
+              {/* 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5). 터치로는 잘린 이름을 되찾을 길이 없었다. */}
+              <Link data-row-link to={serverPath(row.server.id)} className="block min-w-0 flex-1 wrap-anywhere type-label text-text">{row.server.name}</Link>
               <span className={`shrink-0 type-label @lg:hidden ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
             </div>
             {why && !foldedCause(row, why) && <div className="@lg:hidden"><Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip></div>}
-            {matched.length > 0 && <Tooltip content={matched.join(', ')} overflow><p className="truncate type-caption text-text">{matched.join(', ')}</p></Tooltip>}
+            {matched.length > 0 && <Truncate as="p" text={matched.join(', ')} className="mt-intra type-caption-stack text-text" />}
+            {/* 연결 줄과 접은 수치는 다른 정보라 두 묶음이다: 연결(방식, 미연결 기능)은 이름 아래 4px, 수치는 그 아래 8px.
+                한 묶음에 4px로 쌓으면 원인·연결·수치가 한 덩어리로 읽혔다. 모든 열이 보이는 폭(@5xl)에서는 수치 묶음이 없다. */}
+            <div className="mt-intra flex flex-col type-caption-stack text-text-faint">
+              <span className="min-w-0 wrap-anywhere">{connectionText(row)}</span>
+              {missing && <span className="wrap-anywhere">{missing}</span>}
+            </div>
             {/* div다: 업타임 띠(div)가 들어가므로 p면 중첩이 잘못된다. */}
-            <div className="mt-intra flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint">
-              <span className="min-w-0 basis-full wrap-anywhere">{connectionText(row)}</span>
-              {missing && <span className="basis-full wrap-anywhere">{missing}</span>}
+            <div className="mt-label flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint empty:hidden @5xl:hidden">
               {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. */}
               {row.uptime !== undefined && <span className="flex items-center gap-2 @4xl:hidden">
                 {strip(row, 'w-26.75 shrink-0')}
@@ -125,24 +143,23 @@ export function ServerTable({ rows, matches, buckets }: {
           </div>
         </div>;
       } },
-      // 상태 단어 아래 흐린 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄까지 보이고, 더 길면 툴팁이 전체를 보인다.
-      // @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
-      { key: 'status', label: '상태', className: 'align-top w-36 @6xl:w-48', hideBelow: '@lg', render: (row) => {
+      // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄까지 보이고, 더 길면 툴팁이 전체를 보인다.
+      // 읽는 문장이라 흐린 글자(faint)가 아니라 muted다. @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
+      { key: 'status', label: '상태', className: 'align-top w-36 @5xl:w-48', hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
-          {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-faint">{why}</p></Tooltip>}
+          {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip>}
         </>;
       } },
       { key: 'cpu', label: 'CPU', className: 'align-top w-32', hideBelow: '@3xl', render: usage('cpu') },
       { key: 'memory', label: '메모리', className: 'align-top w-32', hideBelow: '@3xl', render: usage('memory') },
       { key: 'disk', label: '디스크', className: 'align-top w-32', hideBelow: '@5xl', render: usage('disk') },
       { key: 'uptime', className: 'align-top w-52', hideBelow: '@4xl', render: uptime, label: (
-        <Tooltip content="서버의 업타임 모니터 가운데 가장 낮은 24시간 업타임입니다. 띠의 칸마다 그 시간대에 가장 나빴던 모니터의 결과를 보입니다." focusable>
+        <Tooltip content="모니터가 여럿이면 24시간 업타임이 가장 낮은 모니터의 값입니다. 띠의 칸은 그 시간에 가장 나빴던 모니터의 결과입니다." focusable>
           <span className="cursor-help underline decoration-dotted underline-offset-4">업타임 · 24시간</span>
         </Tooltip>
       ) },
       { key: 'errorLogs', label: '오류 로그', className: 'align-top w-20', hideBelow: '@lg', align: 'right', render: errorLogs },
-      { key: 'collected', label: '수집', className: 'align-top', hideBelow: '@6xl', render: (row) => <Tooltip content={collectedText(row)} overflow><span className="block truncate type-caption text-text-faint">{collectedText(row)}</span></Tooltip> },
     ]} />;
 }

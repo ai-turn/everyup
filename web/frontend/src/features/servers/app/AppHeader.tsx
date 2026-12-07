@@ -1,4 +1,4 @@
-import { Button, ButtonLink, OverflowMenu, StatusLight, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
+import { Button, ButtonLink, NoValue, OverflowMenu, StatusLight, Truncate, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
 import type { ObservedService } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { alertRulesPath } from '../../alerts/alertTarget';
@@ -49,7 +49,8 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
       fieldsLabel="연결 정보"
       fields={[
         { label: 'API Key', value: <>
-          <span className="truncate font-mono">{connection.apiKeyMasked || '마스킹된 키 없음'}</span>
+          {/* 키 값은 잘라도 되는 보조 값이다(접두어만 보이는 값). 없으면 `-`와 까닭이다(§2.8, 인프라 연결 정보와 같은 말). */}
+          {connection.apiKeyMasked ? <Truncate text={connection.apiKeyMasked} className="font-mono" /> : <NoValue reason="저장된 키 없음" />}
           <span className="ml-auto"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />API Key 재발급</Button></ViewerLock></span>
         </> },
         { label: '수집 데이터', value: signalList(app.signals) },
