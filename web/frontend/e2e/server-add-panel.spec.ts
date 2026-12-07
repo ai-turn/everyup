@@ -149,16 +149,24 @@ test('leaving the servers page with typed input asks first, and an empty panel j
   await expect(page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' })).toHaveCount(0);
 });
 
-test.describe('below lg', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+// xl(80rem) 미만은 밀지 않고 전면 시트다(DESIGN.md §7). 1024~1279px에서 밀면 사이드바와 패널 사이에 목록이 232px만 남아 잘렸다.
+// 시트가 열린 동안 뒤의 본문은 inert다: 화면 낭독기가 가려진 목록을 읽지 않는다. 닫으면 풀린다.
+for (const viewport of [{ width: 390, height: 844 }, { width: 1024, height: 768 }, { width: 1200, height: 800 }]) {
+  test.describe(`below xl ${viewport.width}`, () => {
+    test.use({ viewport });
 
-  test('the panel is a full-screen sheet', async ({ page }) => {
-    await page.goto('./servers/new');
-    await expect(panel(page)).toHaveAttribute('aria-modal', 'true');
-    const box = (await panel(page).boundingBox())!;
-    expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
+    test('the panel is a full-screen sheet over an inert page', async ({ page }) => {
+      await page.goto('./servers/new');
+      await expect(panel(page)).toHaveAttribute('aria-modal', 'true');
+      const box = (await panel(page).boundingBox())!;
+      expect(box).toMatchObject({ x: 0, y: 0, ...viewport });
+      await expect(page.locator('#main-content')).toHaveJSProperty('inert', true);
+      await panel(page).getByRole('button', { name: '닫기', exact: true }).click();
+      await expect(panel(page)).toHaveCount(0);
+      await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);
+    });
   });
-});
+}
 
 test.describe('against the API', () => {
   test.use({ baseURL: API_URL });

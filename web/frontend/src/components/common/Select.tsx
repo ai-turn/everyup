@@ -1,8 +1,8 @@
-import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FIELD_HEIGHT, FIELD_SHELL } from './Input';
 import { Tooltip } from './Tooltip';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 
 interface SelectOption {
   value: string;
@@ -79,14 +79,20 @@ export function Select({
   const controlledValue = value === undefined ? undefined : String(value);
   const [localValue, setLocalValue] = useState(() => String(defaultValue ?? options[0]?.value ?? ''));
   const [open, setOpen] = useState(false);
+  // 열린 목록에서 지금 가리키는 선택지(aria-activedescendant). 포커스는 트리거에 남고 화살표는 이것만 옮긴다.
+  // 키보드로 옮겼을 때만 포커스 링을 그린다. 포인터가 지나가며 가리킨 것은 hover와 같은 채움이다.
+  const [active, setActive] = useState({ index: -1, keyboard: false });
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>({ top: 0, left: 0, width: 0, maxHeight: MENU_MAX_HEIGHT });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const nativeRef = useRef<HTMLSelectElement>(null);
+  const typed = useRef({ text: '', at: 0 });
   const selectedValue = controlledValue ?? localValue;
   const selected = options.find((option) => option.value === selectedValue) ?? options[0];
-  const menuId = id ? `${id}-menu` : `select-menu-${name ?? ariaLabel ?? 'field'}`;
+  const autoId = useId();
+  const menuId = id ? `${id}-menu` : `${autoId}-menu`;
+  const optionId = (index: number) => `${menuId}-${index}`;
 
   useEffect(() => {
     if (!open) return;
@@ -116,41 +122,85 @@ export function Select({
     };
   }, [open]);
 
+  // 키보드로 가리킨 선택지가 목록 밖이면 보이는 곳까지 목록을 민다.
+  useEffect(() => {
+    if (open && active.keyboard && active.index >= 0) document.getElementById(optionId(active.index))?.scrollIntoView({ block: 'nearest' });
+  });
+
   const selectValue = (nextValue: string) => {
     if (disabled) return;
     setLocalValue(nextValue);
     setOpen(false);
-    if (nativeRef.current) {
+    if (nativeRef.current && nativeRef.current.value !== nextValue) {
       nativeRef.current.value = nextValue;
       nativeRef.current.dispatchEvent(new Event('change', { bubbles: true }));
     }
     buttonRef.current?.focus();
   };
 
-  // The listbox must land inside the <dialog> that holds the trigger: a native
-  // modal dialog renders in the top layer, above anything portaled to the body.
-  const toggle = () => {
-    setPortalTarget(buttonRef.current?.closest('dialog') ?? null);
-    setOpen((current) => !current);
+  /** from에서 dir 쪽으로 count번째의 고를 수 있는 선택지. 끝에서 돌지 않는다(APG). 더 갈 곳이 없으면 마지막으로 찾은 것. */
+  const step = (from: number, dir: 1 | -1, count = 1) => {
+    let found = from;
+    for (let index = from + dir, left = count; index >= 0 && index < options.length && left > 0; index += dir) {
+      if (options[index].disabled) continue;
+      found = index;
+      left -= 1;
+    }
+    return found;
   };
 
+  // The listbox must land inside the <dialog> that holds the trigger: a native
+  // modal dialog renders in the top layer, above anything portaled to the body.
+  const openList = (index: number, keyboard: boolean) => {
+    setPortalTarget(buttonRef.current?.closest('dialog') ?? null);
+    setActive({ index: index >= 0 && !options[index]?.disabled ? index : step(-1, 1), keyboard });
+    setOpen(true);
+  };
+
+  /** 글자를 치면 그 글자로 시작하는 다음 선택지로 간다. 0.5초 안에 이어 치면 이어진 글자로 찾는다. 없으면 -1. */
+  const findByTyping = (key: string, from: number) => {
+    const now = Date.now();
+    const text = now - typed.current.at < 500 ? typed.current.text + key.toLowerCase() : key.toLowerCase();
+    typed.current = { text, at: now };
+    const start = from + (text.length > 1 ? 0 : 1);
+    const order = options.map((_, offset) => (start + offset + options.length) % options.length);
+    return order.find((index) => !options[index].disabled && options[index].label.toLowerCase().startsWith(text)) ?? -1;
+  };
+
+  // APG select-only combobox(https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/):
+  // 닫힌 상자의 화살표·Enter·Space는 목록을 열기만 한다. 열린 목록의 화살표는 가리키는 선택지만 옮기고 Enter·Space가 고른다.
+  // Escape와 Tab은 고르지 않고 닫는다. 예전에는 닫힌 상자에서 화살표가 곧바로 값을 바꿔 저장·이동이 일어났다(데모 시나리오 전환은 새로고침).
   const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'Escape' && open) {
+    const { key, altKey, ctrlKey, metaKey } = event;
+    const printable = key.length === 1 && key !== ' ' && !ctrlKey && !metaKey && !altKey;
+    const current = options.indexOf(selected);
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) openList(current, true);
+      else if (key === 'Home') openList(step(-1, 1), true);
+      else if (key === 'End') openList(step(options.length, -1), true);
+      else if (printable) openList(findByTyping(key, current), true);
+      else return;
       event.preventDefault();
+      return;
+    }
+    const move = (index: number) => setActive({ index, keyboard: true });
+    if (key === 'Tab') { setOpen(false); return; }
+    if (key === 'Escape') {
+      // 목록만 닫는다. 대화 상자·패널의 Escape 닫기(창의 keydown)까지 올라가지 않게 여기서 멈춘다.
+      event.stopPropagation();
       setOpen(false);
-      return;
-    }
-    if (!['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) return;
+    } else if (key === 'Enter' || key === ' ' || (key === 'ArrowUp' && altKey)) {
+      if (active.index >= 0) selectValue(options[active.index].value);
+      else setOpen(false);
+    } else if (key === 'ArrowDown') move(step(active.index, 1));
+    else if (key === 'ArrowUp') move(step(active.index, -1));
+    else if (key === 'Home') move(step(-1, 1));
+    else if (key === 'End') move(step(options.length, -1));
+    else if (key === 'PageDown') move(step(active.index, 1, 10));
+    else if (key === 'PageUp') move(step(active.index, -1, 10));
+    else if (printable) { const found = findByTyping(key, active.index); if (found >= 0) move(found); }
+    else return;
     event.preventDefault();
-    if (event.key === 'Enter' || event.key === ' ') {
-      toggle();
-      return;
-    }
-    const selectable = options.filter((option) => !option.disabled);
-    const currentIndex = selectable.findIndex((option) => option.value === selectedValue);
-    const offset = event.key === 'ArrowDown' ? 1 : -1;
-    const next = selectable[(currentIndex + offset + selectable.length) % selectable.length];
-    if (next) selectValue(next.value);
   };
 
   return (
@@ -172,24 +222,37 @@ export function Select({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={toggle}
+        aria-activedescendant={open && active.index >= 0 ? optionId(active.index) : undefined}
+        onClick={() => (open ? setOpen(false) : openList(options.indexOf(selected), false))}
         onKeyDown={onKeyDown}
-        className={`${TRIGGER_SIZE[size]} inline-flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        // 포커스가 떠나면(Tab, 다른 곳 누름) 닫는다. 선택지를 누를 때는 목록의 pointerdown을 막아 포커스가 트리거에 남는다.
+        onBlur={() => setOpen(false)}
+        className={`${TRIGGER_SIZE[size]} inline-flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:text-text-faint ${className}`}
       >
         <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
-        {open ? <ChevronUp className="text-text-muted" /> : <ChevronDown className="text-text-muted" />}
+        <ChevronDown className={`${disabled ? 'text-text-faint' : 'text-text-muted'} transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button></Tooltip>
       {open && createPortal(
-        <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={position} className="fixed z-popover overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
+        // 목록 끝에서 휠이 뒤의 화면까지 굴리지 않는다(overscroll-contain). 바깥 모서리 8px - 안쪽 여백 4px = 선택지 모서리 4px.
+        <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={position}
+          // 선택지를 눌러도 포커스가 트리거에 남아야 한다(포커스가 떠나면 목록이 닫혀 클릭이 닿지 않는다). 브라우저마다 포커스를 옮기는 이벤트가 달라 둘 다 막는다.
+          onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}
+          className="fixed z-popover overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-1 shadow-lg">
           {sectionsOf(options).map((section) => {
             const items = section.options.map((option) => {
+              const index = options.indexOf(option);
               const isSelected = option.value === selectedValue;
-              // 모바일에서 누르는 높이 44px. 데스크톱은 36px 그대로다.
+              const pointed = index === active.index;
+              // 모바일에서 누르는 높이 44px. 데스크톱은 36px 그대로다. 고른 값은 강조 틴트와 체크, 가리킨 값은 hover 채움(키보드면 포커스 링도)이다.
               return (
-                <button key={option.value} type="button" role="option" aria-selected={isSelected} disabled={option.disabled} onClick={() => selectValue(option.value)} className={`flex min-h-11 w-full items-center rounded-md px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 ${isSelected ? 'bg-accent-bg font-medium text-text' : 'text-text hover:bg-surface-hover'}`}>
+                // react-doctor-disable-next-line no-static-element-interactions
+                <div key={option.value} id={optionId(index)} role="option" aria-selected={isSelected} aria-disabled={option.disabled || undefined}
+                  onClick={() => { if (!option.disabled) selectValue(option.value); }}
+                  onPointerMove={() => { if (!option.disabled && !pointed) setActive({ index, keyboard: false }); }}
+                  className={`flex min-h-11 w-full items-center rounded-sm px-3 py-2 text-left text-sm sm:min-h-0 ${option.disabled ? 'cursor-not-allowed text-text-faint' : `cursor-pointer ${isSelected ? 'bg-accent-bg font-medium text-text' : pointed ? 'bg-surface-hover text-text' : 'text-text'}`} ${pointed && active.keyboard ? 'outline-2 -outline-offset-2 outline-focus' : ''}`}>
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   {isSelected && <Check className="ml-2 shrink-0" />}
-                </button>
+                </div>
               );
             });
             if (section.group === undefined) return items;

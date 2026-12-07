@@ -28,7 +28,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[375, 812]
     }
     await page.goto('./servers/server-1/uptime'); await page.getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
-    await dialog.getByRole('combobox').press('ArrowDown');
+    for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await dialog.getByRole('combobox').press(key);
     const footer = dialog.getByRole('button', { name: '추가', exact: true });
     expect(await dialog.evaluate((element) => element.scrollHeight <= element.clientHeight + 1 || ['auto', 'scroll'].includes(getComputedStyle(element).overflowY))).toBe(true);
     await footer.scrollIntoViewIfNeeded();

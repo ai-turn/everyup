@@ -1,9 +1,9 @@
-import { ReactNode, useContext, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton } from './IconButton';
 import { useOverlay, SCRIM_PANEL } from '../../hooks/useOverlay';
 import { DismissGuardContext, type DismissGuard } from '../../hooks/useLeaveGuard';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { PanelSlotContext } from '../../contexts/PanelSlotContext';
 import { X } from 'lucide-react';
 
@@ -32,6 +32,44 @@ export function FormSidePanel({ mode = 'overlay', ...props }: FormSidePanelProps
     return mode === 'push' ? <PushPanel {...props} /> : <OverlayPanel {...props} />;
 }
 
+// 화면 가장자리에 닿는 패널의 안전 영역(노치, 홈 표시줄). 간격 토큰이 아니라 기기 값이라 style로 준다(env()는 데스크톱에서 0).
+// ponytail: index.css에 safe-area 유틸리티가 생기면 그것으로 바꾼다.
+const SAFE_SHEET = { paddingTop: 'env(safe-area-inset-top, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)' };
+const SAFE_FOOTER = { paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' };
+
+/** 본문 스크롤 아래에 더 있는가. 있으면 본문 아래 가장자리를 흐려 더 내릴 수 있음을 알린다(패널 바닥줄의 선만으로는 끝처럼 보였다). */
+function useMoreBelow(ref: RefObject<HTMLElement | null>) {
+    const [more, setMore] = useState(false);
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+        const check = () => setMore(element.scrollTop + element.clientHeight < element.scrollHeight - 1);
+        check();
+        element.addEventListener('scroll', check, { passive: true });
+        const observer = new ResizeObserver(check);
+        observer.observe(element);
+        if (element.firstElementChild) observer.observe(element.firstElementChild);
+        return () => {
+            element.removeEventListener('scroll', check);
+            observer.disconnect();
+        };
+    }, [ref]);
+    return more;
+}
+
+/**
+ * 모달 패널이 열린 동안 본문(`#main-content`)을 inert로 둔다. aria-modal만으로는 일부 화면 낭독기가 뒤의 목록을 계속 읽었다.
+ * 셸 전체를 막지 않는다: 명령 팔레트는 패널 위에서 열려 고를 수 있어야 하고(DESIGN.md §7 겹침 순서), 토스트도 눌려야 한다.
+ */
+function useInertMain(active: boolean) {
+    useEffect(() => {
+        const main = document.getElementById('main-content');
+        if (!active || !main || main.inert) return;
+        main.inert = true;
+        return () => { main.inert = false; };
+    }, [active]);
+}
+
 /** 스크림·Escape로 닫는 함수와, 안쪽 폼이 확인을 걸어 둘 자리. */
 function useDismiss(onClose: () => void, onDismiss?: () => void) {
     const guardRef = useRef<DismissGuard>(null);
@@ -39,64 +77,61 @@ function useDismiss(onClose: () => void, onDismiss?: () => void) {
     return { guardRef, dismiss };
 }
 
-function PanelChrome({ titleId, title, onClose, footer, children, guardRef }: Omit<FormSidePanelProps, 'open' | 'mode' | 'onDismiss'> & { titleId: string; guardRef: RefObject<DismissGuard | null> }) {
+function PanelChrome({ titleId, title, onClose, footer, children, guardRef, push = false }: Omit<FormSidePanelProps, 'open' | 'mode' | 'onDismiss'> & { titleId: string; guardRef: RefObject<DismissGuard | null>; push?: boolean }) {
+    const bodyRef = useRef<HTMLDivElement>(null);
+    const more = useMoreBelow(bodyRef);
     return (
         <DismissGuardContext.Provider value={guardRef}>
-            <div className="flex-none flex items-center gap-3 px-5 h-16 border-b border-border">
+            {/* 밀기 패널의 머리 줄은 옆 상단 바(AppHeader)와 같은 52px이라 두 줄의 아래 선이 이어진다. */}
+            <div className={`flex-none flex items-center gap-3 px-5 border-b border-border ${push ? 'h-16 xl:h-13' : 'h-16'}`}>
                 <h2 id={titleId} className="flex-1 min-w-0 truncate type-card-title text-text">{title}</h2>
-                <IconButton icon={X} label="닫기" tone="quiet" onClick={onClose} />
+                {/* 아이콘의 X가 글자 열의 오른쪽 끝(20px)에 서도록 버튼의 안쪽 여백만큼 당긴다. */}
+                <IconButton icon={X} label="닫기" tone="quiet" onClick={onClose} className="-mr-3" />
             </div>
 
-            <div data-scroll-y className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
+            <div ref={bodyRef} data-scroll-y data-more={more || undefined}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 data-more:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]">
+                {/* 밀기 패널이 전면 시트가 되면 넓은 태블릿에서 한 줄이 끝없이 길어진다. 패널 폭(560px)까지만 쓴다. */}
+                <div className={push ? 'max-w-140' : undefined}>{children}</div>
+            </div>
 
-            <div className="flex-none flex items-center justify-end gap-2 px-5 py-3 border-t border-border">
+            {/* 휴대폰 홈 표시줄(safe area) 위에 버튼을 둔다. 데스크톱에서는 0이다. */}
+            <div className="flex-none flex items-center justify-end gap-2 px-5 pt-3 border-t border-border" style={SAFE_FOOTER}>
                 {footer}
             </div>
         </DismissGuardContext.Provider>
     );
 }
 
-/** 밀기 패널의 폭(560px)과 여닫는 시간. 본문은 flex로 그만큼 줄어든다. */
-const PUSH_MS = 220;
-
-// 밀기 패널: MainLayout의 본문 옆 자리(PanelSlotContext)에 portal로 그린다. lg 이상에서는 폭이 0 → 560px로 220ms 동안 바뀌며
-// 본문을 밀고, 본문은 계속 쓸 수 있다(스크롤, 필터, 행 읽기). 그래서 비모달이다: Tab을 가두지 않고, Escape는 포커스가 패널 안에
-// 있을 때만 닫는다. 열면 첫 컨트롤로 포커스가 들어오고 닫으면 연 버튼으로 돌아간다. lg 미만은 기존 전면 시트(모달)다.
+// 밀기 패널: MainLayout의 본문 옆 자리(PanelSlotContext)에 portal로 그린다. xl(80rem) 이상에서는 폭 560px으로 바로 서서 본문을 밀고,
+// 본문은 계속 쓸 수 있다(스크롤, 필터, 행 읽기). 그래서 비모달이다: Tab을 가두지 않고, Escape는 포커스가 패널 안에 있을 때만 닫는다.
+// 열면 첫 컨트롤로 포커스가 들어오고 닫으면 연 버튼으로 돌아간다. xl 미만은 전면 시트(모달)다: lg(1024~1279px)에서 밀면 사이드바와
+// 패널 사이에 목록이 232px만 남아 잘렸다. 폭을 0 → 560px로 늘리는 전환은 두지 않는다. 표가 매 프레임 다시 접혔다(DESIGN.md §7).
 function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<FormSidePanelProps, 'mode'>) {
     const slot = useContext(PanelSlotContext);
     const panelRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
-    const desktop = useMediaQuery('(min-width: 64rem)');
-    // 닫을 때도 폭이 줄어드는 동안은 그린다.
-    const [rendered, setRendered] = useState(open);
-    if (open && !rendered) setRendered(true);
-    useEffect(() => {
-        if (open || !rendered) return;
-        const timer = window.setTimeout(() => setRendered(false), desktop ? PUSH_MS : 0);
-        return () => window.clearTimeout(timer);
-    }, [open, rendered, desktop]);
+    const pushes = useBreakpoint('xl');
+    // 본문의 inert를 포커스 복귀(useOverlay)보다 먼저 푼다: 닫을 때 정리는 선언 순서로 돌아, 거꾸로면 연 버튼이 아직 inert라 포커스가 사라졌다.
+    useInertMain(open && !pushes);
     const { guardRef, dismiss } = useDismiss(onClose, onDismiss);
-    useOverlay(open, dismiss, panelRef, { modal: !desktop });
+    useOverlay(open, dismiss, panelRef, { modal: !pushes });
 
-    if (!rendered || !slot) return null;
+    if (!open || !slot) return null;
 
     return createPortal(
         <div
             ref={panelRef}
             // react-doctor-disable-next-line prefer-html-dialog
             role="dialog"
-            aria-modal={desktop ? undefined : true}
+            aria-modal={pushes ? undefined : true}
             aria-labelledby={titleId}
             tabIndex={-1}
-            inert={!open || undefined}
-            className={`fixed inset-0 z-overlay flex flex-col bg-surface max-lg:animate-slide-in-right lg:static lg:z-auto lg:flex-none lg:overflow-hidden lg:transition-[width] lg:duration-220 lg:ease-[cubic-bezier(.25,.46,.45,.94)] motion-reduce:transition-none ${
-                open ? 'lg:w-140 lg:border-l lg:border-border lg:starting:w-0' : 'lg:w-0'
-            }`}
+            // 전면 시트는 노치·홈 표시줄을 피한다(index.html의 viewport-fit=cover). 밀기 패널은 본문 옆이라 필요 없다.
+            style={pushes ? undefined : SAFE_SHEET}
+            className="fixed inset-0 z-overlay flex flex-col bg-surface xl:static xl:z-auto xl:w-140 xl:flex-none xl:border-l xl:border-border"
         >
-            {/* 안쪽은 폭을 고정한다. 바깥 폭이 바뀌는 동안 글자가 다시 접히지 않는다. */}
-            <div className="flex min-h-0 flex-1 flex-col lg:w-140">
-                <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer} guardRef={guardRef}>{children}</PanelChrome>
-            </div>
+            <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer} guardRef={guardRef} push>{children}</PanelChrome>
         </div>,
         slot,
     );
@@ -104,16 +139,17 @@ function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<F
 
 // 로그/API의 TracePanel과 같은 우측 슬라이드 오버레이 — 폼 전용으로 하단 액션 바가 고정된다.
 // 키보드: useOverlay가 첫 컨트롤로 포커스를 옮기고, Tab을 패널 안에 가두고, Escape로 닫고, 닫으면 연 버튼으로 돌려준다.
-// 스크림 클릭은 마우스용 지름길이고 키보드 대응은 Escape다.
+// 스크림 클릭은 마우스용 지름길이고 키보드 대응은 Escape다. 본문(page-stack) 안에서 그리면 그 간격 규칙을 물려받아 body로 옮긴다.
 function OverlayPanel({ open, title, onClose, onDismiss, footer, children }: Omit<FormSidePanelProps, 'mode'>) {
     const panelRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
+    useInertMain(open);
     const { guardRef, dismiss } = useDismiss(onClose, onDismiss);
     useOverlay(open, dismiss, panelRef);
 
     if (!open) return null;
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-overlay">
             <div className={`absolute inset-0 ${SCRIM_PANEL}`} aria-hidden="true" onClick={dismiss} />
             <div
@@ -125,10 +161,12 @@ function OverlayPanel({ open, title, onClose, onDismiss, footer, children }: Omi
                 aria-modal="true"
                 aria-labelledby={titleId}
                 tabIndex={-1}
+                style={SAFE_SHEET}
                 className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
             >
                 <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer} guardRef={guardRef}>{children}</PanelChrome>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }

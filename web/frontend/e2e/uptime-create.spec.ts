@@ -103,7 +103,7 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   const type = dialog.getByRole('combobox');
   await dialog.getByRole('textbox', { name: '이름', exact: true }).fill('TCP Probe');
   await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('db.example.com');
-  await type.press('ArrowDown');
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await type.press(key);
   const host = dialog.getByRole('textbox', { name: '호스트', exact: true });
   const port = dialog.getByRole('spinbutton', { name: '포트', exact: true });
   await expect(host).toHaveValue('db.example.com');
@@ -124,12 +124,12 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   }
   await port.fill('5432');
   await host.fill('db.example.com');
-  await type.press('ArrowUp');
+  for (const key of ['ArrowDown', 'ArrowUp', 'Enter']) await type.press(key);
   await expect(port).toHaveCount(0);
   await save.click();
   await expect(dialog.getByRole('textbox', { name: 'URL', exact: true })).toHaveAccessibleDescription('http:// 또는 https://로 시작하는 주소를 입력하세요');
   expect(state.requests.filter((request) => request.method === 'POST')).toHaveLength(0);
-  await type.press('ArrowDown');
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await type.press(key);
   await expect(port).toHaveValue('5432');
   await dialog.getByRole('spinbutton', { name: '주기 (초)' }).fill('5');
   await dialog.getByRole('spinbutton', { name: '타임아웃 (초)' }).fill('1');

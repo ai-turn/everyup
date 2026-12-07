@@ -203,7 +203,7 @@ for (const width of [1024, 1280, 1440]) for (const theme of ['light', 'dark']) {
   });
 }
 
-test('mobile opens full detail with current check context and the range in the page header', async ({ page }) => {
+test('mobile opens full detail with current check context and the range on the response time card', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await uptimeFixture(page);
   await page.goto('./servers/server-1/uptime');
@@ -213,8 +213,9 @@ test('mobile opens full detail with current check context and the range in the p
   const current = page.getByRole('group', { name: '최근 체크' });
   await expect(current).toContainText('Connection timed out');
   await expect(current).not.toContainText('5000ms');
-  // 기간 선택은 응답 시간 카드가 아니라 머리말에 있다(Docker 서비스와 같은 자리).
-  await expect(page.locator('#main-content header').first().getByRole('group', { name: '기간' })).toBeVisible();
+  // 기간 선택은 머리말이 아니라 그것이 바꾸는 응답 시간 카드의 제목 줄에 있다(DESIGN.md §4.2).
+  await expect(page.locator('#main-content header').first().getByRole('group', { name: '기간' })).toHaveCount(0);
+  await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: '응답 시간', exact: true }) }).last().getByRole('group', { name: '기간' })).toBeVisible();
   expect(await page.locator('main > div').first().evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 });
 

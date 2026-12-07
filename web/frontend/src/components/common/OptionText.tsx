@@ -11,7 +11,7 @@ export function OptionText({ title, description, descriptionId, truncate = false
   truncate?: boolean;
   /** 선택지 목록은 base, 폼 안의 보조 체크박스(다운되면 알림 등)는 secondary. */
   tone?: 'base' | 'secondary';
-  /** 설명이 문장으로 길면 body(14/21). */
+  /** 설명이 문장으로 길면 body(13/20). */
   descriptionSize?: 'caption' | 'body';
 }) {
   const wrap = truncate ? 'truncate' : 'break-words';

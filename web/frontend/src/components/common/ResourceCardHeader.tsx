@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Truncate } from './Tooltip';
 
 interface ResourceCardHeaderProps {
   title: ReactNode;
@@ -20,7 +21,8 @@ export function ResourceCardHeader({ title, badge, subtitle, status }: ResourceC
         </div>
         {status && <div className="relative shrink-0">{status}</div>}
       </div>
-      {subtitle && <p className="mt-1 truncate type-caption text-text-muted">{subtitle}</p>}
+      {/* 제목 아래 쌓이는 12px 줄이다(12/18). 잘리면 힌트로 전체를 읽는다. */}
+      {subtitle && <Truncate as="p" text={subtitle} className="mt-intra type-caption-stack text-text-muted" />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, TimeRangePicker, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -35,12 +35,13 @@ type ResponseRange = GlobalTimeRange;
 const RESPONSE_WINDOW = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 } as const;
 const RESPONSE_BUCKET = { '1h': 120_000, '6h': 300_000, '24h': 1_200_000 } as const;
 
-// 기간은 머리말의 기간 선택이 정한다(대상 상세의 틀, Docker 서비스와 같다). 카드 안에 기간 조작을 따로 두지 않는다.
-function ResponseTimeChart({ monitorId, incidents, failures, range, refreshKey }: { monitorId: string; incidents: TimelineIncident[]; failures: ResponseFailure[]; range: ResponseRange; refreshKey: number }) {
+// 기간 선택은 응답 시간 카드 제목 줄의 오른쪽이다. 이 차트만 바꾸는 조작이라 머리말에 두면 위의 상태·업타임까지 바꾸는 것처럼 읽혔다(DESIGN.md §4.2).
+function ResponseTimeChart({ monitorId, incidents, failures, range, onRangeChange, refreshKey }: { monitorId: string; incidents: TimelineIncident[]; failures: ResponseFailure[]; range: ResponseRange; onRangeChange: (range: ResponseRange) => void; refreshKey: number }) {
   const thresholds = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'response_time');
   const loadBuckets = useCallback(() => api.getUptimeMonitorBuckets(monitorId, range), [monitorId, range]);
   return <BucketedResponseTimeChart key={range} load={loadBuckets} windowMs={RESPONSE_WINDOW[range]} bucketMs={RESPONSE_BUCKET[range]}
-    caption={`${RESPONSE_BUCKET[range] / 60_000}분 평균`} incidents={incidents} failures={failures} thresholds={thresholds} refreshKey={refreshKey} headingLevel="h2" />;
+    caption={`${RESPONSE_BUCKET[range] / 60_000}분 평균`} incidents={incidents} failures={failures} thresholds={thresholds} refreshKey={refreshKey} headingLevel="h2"
+    controls={<TimeRangePicker value={range} onChange={onRangeChange} />} />;
 }
 
 const failureEvent = (failure: UptimeMonitorMetric): ResponseFailure => ({ at: Date.parse(failure.checkedAt), message: checkFailureText(failure) });
@@ -383,9 +384,6 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             { label: '삭제', icon: Trash2, danger: true, disabled: actionsDisabled, onSelect: () => setDeleting(true) },
           ]} />
         </>}
-        // 하트비트는 응답 시간 그래프가 없어 기간을 고를 것이 없다.
-        range={push ? undefined : range}
-        onRangeChange={onRangeChange}
         refresh={pageRefresh}
       />
       {notice}
@@ -425,7 +423,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         )}
         {push
           ? !pushFirst && pushSection
-          : <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} refreshKey={refreshKey + token} />}
+          : <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}
       </div>
 
       {editing && <UptimeMonitorDialog monitor={monitor} onClose={() => setEditing(false)} onSave={updateMonitor} />}

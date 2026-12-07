@@ -161,7 +161,11 @@ test('the cause link is a full tap target on phones', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(`./servers/${EDGE}`);
   const cause = serverHeader(page).getByRole('link', { name: /응답 없음/ });
-  expect((await cause.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // 줄 상자는 글자 높이 그대로이고(상태 줄 간격이 고르다), 누르는 자리는 의사 요소가 위아래로 44px까지 넓힌다.
+  const box = (await cause.boundingBox())!;
+  expect(box.height).toBeLessThan(24);
+  const hits = await cause.evaluate((link, { x, y }) => [-21, 21].map((dy) => document.elementFromPoint(x, y + dy)?.closest('a') === link), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  expect(hits).toEqual([true, true]);
 });
 
 test('a tab opened from the address is scrolled into the tab row without moving the page', async ({ page }) => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
 import { ControlDefaultsContext } from './controlSize';
 
@@ -38,11 +38,12 @@ const DESKTOP_HEADER = { size: 'sm' } as const;
 const MOBILE_MENU = {} as const;
 
 export function PageHeader({ title, subtitle, meta, aside, actions, children, compactActions = false, menu = false, count, titleNote }: PageHeaderProps) {
-    const desktop = useMediaQuery('(min-width: 1024px)');
+    const desktop = useBreakpoint('lg');
     const slot = useHeaderActionSlot();
     const headerSlot = menu && desktop ? slot : null;
     const inlineChildren = !children ? undefined
-        : menu ? <ControlDefaultsContext.Provider value={desktop ? DESKTOP_HEADER : MOBILE_MENU}>{children}</ControlDefaultsContext.Provider> : children;
+        // 제목 줄의 조작(메뉴 첫 화면, compactActions)은 넓은 화면에서 32px로 제목 줄 높이와 같다.
+        : menu || compactActions ? <ControlDefaultsContext.Provider value={desktop ? DESKTOP_HEADER : MOBILE_MENU}>{children}</ControlDefaultsContext.Provider> : children;
     // meta 안의 조작(개요의 새로고침)도 children과 같이 모바일에서 테두리 버튼이 기본이다.
     const inlineMeta = headerSlot || !meta ? undefined
         : menu ? <ControlDefaultsContext.Provider value={MOBILE_MENU}>{meta}</ControlDefaultsContext.Provider> : meta;
@@ -52,7 +53,7 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
     const titleClass = 'min-w-0 wrap-anywhere type-page-title text-text';
     // 개수는 제목 옆의 흐린 숫자다(G안 `서버 13개`). 접근성 이름은 `서버 13`.
     const heading = count === undefined || count === null ? title
-        : <>{title} <span className="type-body tabular-nums text-text-faint">{count}</span></>;
+        : <>{title} <span className="type-body tracking-normal tabular-nums text-text-faint">{count}</span></>;
 
     return (
         <>
@@ -65,17 +66,25 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
                         제목 옆 위쪽에 붙으므로 같은 높이의 줄을 두어 첫 조작 줄과 가운데가 맞게 한다(32px 제목 + 40px 조작은 4px 어긋났다). */}
                     {/* 메뉴 첫 화면(모바일)은 조작이 제목 줄 오른쪽이고, 자리가 없으면 다음 줄 오른쪽으로 접힌다(DESIGN.md §3.4). */}
                     <div className={menu ? 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2'
-                        : compactActions ? 'flex items-center justify-between gap-3'
+                        : compactActions ? 'flex items-start justify-between gap-3'
                         : actions ? 'flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2'
                         : aside ? 'xl:flex xl:min-h-10 xl:items-center' : ''}>
-                        <h1 className={titleClass}>{heading}</h1>
-                        {titleNote && <span className={`type-body tabular-nums text-text-faint ${inlineRow ? 'mr-auto' : ''}`}>{titleNote}</span>}
-                        {inlineRow && inlineChildren && <div className="ml-auto flex shrink-0 items-center gap-2">{inlineChildren}</div>}
+                        {/* 제목 옆 요약은 제목과 같은 기준선에 선다(가운데 맞춤이면 13px 글자가 24px 제목보다 4px 위에 떴다). */}
+                        {titleNote
+                            ? <div className={`flex min-w-0 flex-wrap items-baseline gap-x-3 ${inlineRow ? 'mr-auto' : ''}`}>
+                                <h1 className={titleClass}>{heading}</h1>
+                                <span className="type-body tabular-nums text-text-faint">{titleNote}</span>
+                            </div>
+                            : <h1 className={titleClass}>{heading}</h1>}
+                        {/* compactActions는 제목이 여러 줄이어도 조작을 첫 줄 가운데에 둔다: 제목 줄 높이(32px) 상자 안에서 가운데를 맞춘다.
+                            터치 화면의 44px 버튼은 그 상자 위아래로 6px씩 나온다. */}
+                        {inlineRow && inlineChildren && <div className={`ml-auto flex shrink-0 items-center gap-2 ${compactActions && !menu ? 'h-8' : ''}`}>{inlineChildren}</div>}
                         {/* 상세의 조작은 넓은 화면에서 32px(G안 테두리 버튼). */}
                         {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2"><ControlDefaultsContext.Provider value={desktop ? DESKTOP_HEADER : MOBILE_MENU}>{actions}</ControlDefaultsContext.Provider></div>}
                     </div>
                     {(subtitle || (!inlineRow && inlineChildren)) && (
-                        <div className="mt-intra flex flex-col gap-heading md:flex-row md:items-center">
+                        // 부제와 오른쪽 조작은 위쪽을 맞춘다. 가운데 맞춤이면 부제가 버튼 높이만큼 내려가 제목 → 부제 간격이 4px보다 벌어졌다.
+                        <div className="mt-intra flex flex-col gap-heading md:flex-row md:items-start">
                             {subtitle && <p className="min-w-0 type-body text-text-muted max-w-2xl">{subtitle}</p>}
                             {!inlineRow && inlineChildren && (
                                 <div className="flex w-full flex-col gap-label sm:flex-row sm:flex-wrap sm:items-center md:ml-auto md:w-auto md:shrink-0 md:justify-end">
