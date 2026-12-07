@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { DockerInstallBody, DockerProfileFields, SetupProgress } from '../../services/components/AddServiceModal';
-import { noCapabilitySelected } from '../../services/setupGuide';
+import { focusFirstCapability, noCapabilitySelected } from '../../services/setupGuide';
 import { useDockerInstall } from '../../services/useDockerInstall';
 import { serverPath } from '../serverPaths';
 import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
@@ -89,7 +89,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (connection === 'docker' && noCapabilitySelected(profileKind, customCapabilities)) { setShowEmptyError(true); return; }
+    if (connection === 'docker' && noCapabilitySelected(profileKind, customCapabilities)) { setShowEmptyError(true); focusFirstCapability(event.currentTarget as HTMLFormElement); return; }
     void form.submit(async (input) => {
       const created = await api.createServer(input);
       setServer(created);

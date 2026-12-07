@@ -28,7 +28,7 @@ import { env } from '../../../config/env';
 import { QUICKSTART_URL } from '../../../components/layout/DemoHelpLinks';
 import { formatClock } from '../../../utils/incidentFormat';
 import { ApplyScope } from '../../connections/ApplyScope';
-import { noCapabilitySelected } from '../setupGuide';
+import { focusFirstCapability, noCapabilitySelected } from '../setupGuide';
 import { APPLY_SCOPE, DOCKER_CAPABILITY_NAME, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { Check, ChevronDown, CircleCheck, Plus, RefreshCw, Terminal, Timer, X } from 'lucide-react';
 
@@ -157,7 +157,7 @@ export function DockerProfileFields({
         <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker 소켓은 읽기 전용으로 씁니다.</p>
       )}
       {profileKind === 'custom' && (
-        <div role="group" aria-label="사용자 지정 수집 기능" aria-describedby={emptyError ? errorId : undefined} className="-mx-3">
+        <div role="group" data-capability-toggles aria-label="사용자 지정 수집 기능" aria-describedby={emptyError ? errorId : undefined} className="-mx-3">
           {CAPABILITY_OPTIONS.map((option) => {
             const checked = customCapabilities.includes(option.capability);
             const disabled = option.capability === 'uptime' && uptimeRequired;
@@ -415,7 +415,7 @@ export function AddServiceModal({
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || !server) return;
-    if (noCapabilitySelected(profileKind, customCapabilities)) { setShowEmptyError(true); return; }
+    if (noCapabilitySelected(profileKind, customCapabilities)) { setShowEmptyError(true); focusFirstCapability(e.currentTarget as HTMLFormElement); return; }
     setSubmitting(true);
     try {
       const profile: AgentProfile = {

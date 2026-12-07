@@ -58,3 +58,7 @@ export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus |
 /** 수집 범위가 사용자 지정인데 기능을 하나도 켜지 않았다. 제출 버튼을 끄지 않고 제출할 때 오류로 말한다(꺼진 버튼은 까닭을 말하지 못한다). */
 export const noCapabilitySelected = (profileKind: AgentProfileKind, customCapabilities: AgentCollectionCapability[]) =>
   profileKind === 'custom' && customCapabilities.length === 0;
+
+/** 그 오류를 보일 때 포커스를 첫 기능 스위치로 옮긴다. 휴대폰에서는 오류가 화면 밖이라 눌러도 아무 일이 없는 것처럼 보였다. */
+export const focusFirstCapability = (form: HTMLFormElement) =>
+  form.querySelector<HTMLElement>('[data-capability-toggles] [role="switch"]')?.focus();
