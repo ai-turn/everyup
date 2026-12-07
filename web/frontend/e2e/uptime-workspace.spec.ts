@@ -54,7 +54,7 @@ test('30 second polling skips hidden tabs and refreshes when the tab is shown ag
   const state = await uptimeFixture(page);
   await page.clock.install();
   await page.goto('./servers/server-1/uptime');
-  await expect(page.getByRole('table', { name: '업타임 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
   const reads = listReads(state);
   // 목록은 처음에 한 번 읽는다.
   const initial = 1;
@@ -76,7 +76,7 @@ test('30 second polling can be paused and coalesces pending refreshes', async ({
   const state = await uptimeFixture(page);
   await page.clock.install();
   await page.goto('./servers/server-1/uptime');
-  await expect(page.getByRole('table', { name: '업타임 그리드' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
   const reads = listReads(state);
   // 목록은 처음에 한 번 읽는다.
   const initial = 1;
@@ -108,7 +108,7 @@ test('list shows recent checks and outage context inline without per-monitor req
   state.monitors[0].activeIncident = { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(Date.now() - 600_000).toISOString(), durationSec: 600, active: true, message: 'Connection timed out' };
   await page.goto('./servers/server-1/uptime?q=Public&inspect=http-monitor');
   const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Public API', exact: true }) });
-  await expect(row.getByText('10분 지속', { exact: true })).toBeVisible();
+  await expect(row.getByText('10분 지속', { exact: true }).filter({ visible: true })).toBeVisible();
   const checks = row.getByRole('slider', { name: /최근 체크 2회/ });
   await expect(checks).toContainText('Connection timed out');
   await expect(checks).not.toContainText('5000ms');
@@ -117,11 +117,11 @@ test('list shows recent checks and outage context inline without per-monitor req
   expect(state.requests.some((request) => request.path.endsWith('/metrics') || request.path.endsWith('/incidents') || request.path.endsWith('/uptime'))).toBe(false);
   expect(state.requests.some((request) => request.path === '/services' && request.query.includes('include=checks'))).toBe(true);
   await checks.focus(); await checks.press('Home');
-  await expect(checks).toHaveAttribute('aria-valuetext', /120ms/);
+  await expect(checks).toHaveAttribute('aria-valuetext', /120\sms/);
   await checks.press('End');
   await expect(checks).toHaveAttribute('aria-valuetext', /Connection timed out/);
   await expect(page.getByRole('tooltip')).toContainText('Connection timed out');
-  await row.getByText('10분 지속', { exact: true }).focus();
+  await row.getByText('10분 지속', { exact: true }).filter({ visible: true }).focus();
   await expect(page.getByRole('tooltip')).toContainText('장애 시작');
   await page.getByRole('link', { name: 'Public API', exact: true }).click();
   await expect(page).toHaveURL(/\/servers\/server-1\/monitors\/http-monitor$/);
@@ -152,7 +152,7 @@ test('automatic refresh updates card history while selection and pause actions r
   state.monitors[0].status = 'healthy';
   state.metrics = [{ ...state.metrics[1], responseTime: 91, checkedAt: new Date().toISOString() }];
   await page.clock.fastForward(30_000);
-  await expect(card.getByRole('slider', { name: /최근 체크 1회/ })).toContainText('91ms');
+  await expect(card.getByRole('slider', { name: /최근 체크 1회/ })).toContainText(/91\sms/);
   await card.getByRole('checkbox', { name: 'Public API 선택' }).check();
   await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toContainText('1개 선택');
   await card.getByRole('button', { name: 'Public API 일시정지' }).click();
@@ -188,10 +188,13 @@ for (const width of [1024, 1280, 1440]) for (const theme of ['light', 'dark']) {
     await page.goto('./servers/server-1/uptime');
     const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: longName, exact: true }) });
     await expect(row.getByRole('slider', { name: /최근 체크 2회/ })).toBeVisible();
-    const table = page.getByRole('table', { name: '업타임 그리드' });
+    const table = page.getByRole('table', { name: '업타임 모니터' });
     expect(await table.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     if (width >= 1280) {
-      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(76);
+      // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(DESIGN.md §4.5). 이름 줄을 뺀 나머지(주소·최근 체크·긴 실패 메시지)는 한 줄 행의 높이를 넘지 않는다.
+      const name = page.getByRole('link', { name: longName, exact: true });
+      expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      expect((await row.boundingBox())!.height - (await name.boundingBox())!.height).toBeLessThanOrEqual(56);
       await expect(table.getByRole('columnheader', { name: '확인 주기', exact: true })).toBeVisible();
       expect((await table.getByRole('columnheader', { name: '대상 · 체크 주소' }).boundingBox())!.width).toBeGreaterThan(140);
     }
@@ -225,10 +228,10 @@ test('failed bucket requests keep range controls available and another range can
   await page.goto('./servers/server-1/monitors/http-monitor');
   const ranges = page.getByRole('group', { name: '기간' });
   await ranges.getByRole('button', { name: '6시간', exact: true }).click();
-  await expect(page.getByText('체크 이력 조회에 실패했습니다. 이전 데이터가 있으면 유지합니다.', { exact: true })).toBeVisible();
+  await expect(page.getByText('체크 이력을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(ranges.getByRole('button', { name: '6시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   state.failures.delete('GET /services/http-monitor/metrics/history');
   await ranges.getByRole('button', { name: '1시간', exact: true }).click();
   await expect(page.getByRole('application', { name: /응답 시간 추이/ })).toBeVisible();
-  await expect(page.getByText('체크 이력 조회에 실패했습니다. 이전 데이터가 있으면 유지합니다.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('체크 이력을 불러오지 못했습니다', { exact: true })).toHaveCount(0);
 });

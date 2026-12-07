@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, TimeRangePicker, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
@@ -7,7 +7,7 @@ import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
-import { formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
+import { formatDate, formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
 import { alertRulesPath } from '../../alerts/alertTarget';
 import { TargetHeader } from '../../targets/TargetHeader';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
@@ -29,7 +29,7 @@ import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-
 import { ViewerLock } from '../../../components/common/ViewerLock';
 import { AckControl } from '../../incidents/AckControl';
 import { IncidentTimeline } from '../../incidents/IncidentTimeline';
-import { repeatStatus } from '../../incidents/ackText';
+import { objectParticle, repeatStatus } from '../../incidents/ackText';
 
 type ResponseRange = GlobalTimeRange;
 const RESPONSE_WINDOW = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 } as const;
@@ -88,7 +88,7 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
 
 const ROW_LIGHT = (row: HistoryRow): [StatusTone, string] =>
   row.kind === 'maintenance' ? ['idle', row.active ? '점검 중' : '점검']
-    : row.kind === 'failure' ? ['warn', '체크 실패'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
+    : row.kind === 'failure' ? ['warn', '실패한 체크'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
 const durationText = (row: HistoryRow) => row.durationSec !== undefined ? formatDuration(row.durationSec) : row.kind === 'maintenance' && row.active ? '진행 중' : '-';
 
 // 90일 띠 아래, 같은 카드에 붙는다. 띠에서 날짜를 고르면 그날 이력만 남는다.
@@ -97,6 +97,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
   rows: HistoryRow[] | null; selectedDate: string | null; onClearDate: () => void; onRetry: () => void; retrying: boolean;
   ackCell: (incident: TimelineIncident) => ReactNode;
 }) {
+  const headingId = useId();
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [expanded, setExpanded] = useState(false);
   const visible = (rows ?? []).filter((row) => (filter === 'all' || row.kind === filter)
@@ -106,10 +107,12 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
     // 이력 → 더 보기 8px. 위 90일 막대와의 구분선은 UptimeOverview가 둔다.
     <div className="space-y-label">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="type-card-title text-text">장애 이력</h3>
+        <h3 id={headingId} className="type-card-title text-text">장애 이력</h3>
         {selectedDate && (
-          <Button size="sm" variant="ghost" aria-label={`${selectedDate} 선택 해제`} onClick={onClearDate}>
-            {selectedDate}<X />
+          // 누르면 이 버튼이 사라진다. 포커스는 날짜를 골랐던 90일 띠로 돌아간다.
+          <Button size="sm" variant="ghost" aria-label={`${formatDate(selectedDate)} 선택 해제`}
+            onClick={(event) => { const strip = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[role="slider"]'); onClearDate(); strip?.focus(); }}>
+            {formatDate(selectedDate)}<X />
           </Button>
         )}
         {rows && <div className="ml-auto"><SegmentedControl options={HISTORY_FILTERS} value={filter} onChange={setFilter} ariaLabel="장애 이력 구분" /></div>}
@@ -122,39 +125,43 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
         <div className="py-6 text-center type-control text-text-faint">조건에 맞는 이력이 없습니다</div>
       ) : (
         // 가로 스크롤 대신 좁으면 지속 시간을 시각 아래로 접는다(DESIGN.md §4.5). 예전에는 min-w-2xl이라 휴대폰에서 표가 밀렸다.
-        <div className="@container -mx-2">
-          <table className="w-full table-fixed type-control">
+        <div className="@container table-bleed">
+          <table aria-labelledby={headingId} className="w-full table-fixed type-control">
             <thead>
-              <tr className="border-b border-border text-left type-caption text-text-muted">
-                <th className="w-24 px-2 py-2 font-normal @lg:w-32">상태</th>
-                <th className="w-32 px-2 py-2 font-normal">시각</th>
-                <th className={`${HIDE_BELOW['@lg']} w-32 px-2 py-2 font-normal`}>지속 시간</th>
-                <th className="px-2 py-2 font-normal">메시지</th>
-                <th className={`${HIDE_BELOW['@lg']} w-40 px-2 py-2 font-normal`}>확인</th>
+              <tr className="border-b border-border text-left type-label-sm text-text-muted">
+                <th className="w-28 px-4 py-2 @lg:w-32">상태</th>
+                <th className="w-20 px-4 py-2 @lg:w-32">시각</th>
+                <th className={`${HIDE_BELOW['@lg']} w-32 px-4 py-2`}>지속 시간</th>
+                <th className="px-4 py-2">메시지</th>
+                <th className={`${HIDE_BELOW['@lg']} w-40 px-4 py-2`}>확인</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((row) => {
                 const [tone, label] = ROW_LIGHT(row);
                 return (
-                  <tr key={row.key} className="transition-colors hover:bg-surface-hover">
-                    <td className="px-2 cell"><StatusLight tone={tone} label={label} /></td>
-                    <Tooltip content={formatFullDateTime(row.at)} focusable><td className="whitespace-nowrap px-2 cell tabular-nums text-text">
+                  <tr key={row.key} className="align-top">
+                    <td className="px-4 cell"><StatusLight tone={tone} label={label} /></td>
+                    <Tooltip content={formatFullDateTime(row.at)}><td className="whitespace-nowrap px-4 cell tabular-nums text-text">
                       {formatIncidentTime(row.at)}
                       {durationText(row) !== '-' && <p className={`${FOLD_ABOVE['@lg']} type-caption text-text-muted`}>{durationText(row)}</p>}
                     </td></Tooltip>
-                    <td className={`${HIDE_BELOW['@lg']} px-2 cell tabular-nums text-text`}>{durationText(row)}</td>
+                    <td className={`${HIDE_BELOW['@lg']} px-4 cell tabular-nums text-text`}>{durationText(row)}</td>
+                    {/* 메시지는 사람이 읽는 한국어 문장이라 고정폭으로 쓰지 않고, 자르지 않고 줄을 바꾼다. 원문 오류만 힌트로 본다. */}
                     {row.kind === 'maintenance' ? (
-                      // 점검 이름은 사람이 쓴 문장이라 오류 메시지처럼 고정폭으로 쓰지 않는다.
-                      <Tooltip content={[row.message, row.note].filter(Boolean).join(', ')} focusable><td className="px-2 cell">
-                        <span className="block truncate text-text">{row.message}</span>
-                        {row.note && <span className="block truncate type-caption text-text-muted">{row.note}</span>}
-                      </td></Tooltip>
+                      <td className="px-4 cell wrap-anywhere">
+                        <span className="block text-text">{row.message}</span>
+                        {row.note && <span className="block type-caption-stack text-text-muted">{row.note}</span>}
+                      </td>
                     ) : (
-                      <Tooltip content={withRawError(row.message, row.detail)} focusable><td className="truncate px-2 cell font-mono text-xs text-text-muted">{row.message || '-'}</td></Tooltip>
+                      <td className="px-4 cell wrap-anywhere text-text-muted">
+                        {row.detail
+                          ? <Tooltip content={withRawError(row.message, row.detail)} focusable><span>{row.message || '-'}</span></Tooltip>
+                          : row.message || '-'}
+                      </td>
                     )}
                     {/* 진행 중 장애는 확인 버튼, 확인된 장애는 누가·언제·어디서, 확인 없이 끝난 장애는 그렇다고 말한다(목업 §4). */}
-                    <td className={`${HIDE_BELOW['@lg']} px-2 cell`}>
+                    <td className={`${HIDE_BELOW['@lg']} px-4 cell [&_button]:-my-1.5`}>
                       {row.incident ? ackCell(row.incident) : <span className="text-text-faint">-</span>}
                     </td>
                   </tr>
@@ -177,7 +184,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
 function MaintenanceNote({ maintenance }: { maintenance: ActiveMaintenance }) {
   return <>
     <span>{rangeLabel(maintenance.startsAt, maintenance.endsAt)}, {maintenance.name}{' '}
-      <Link to={maintenanceEditPath(maintenance.id)} className="text-text-muted link-underline">수정</Link>
+      <Link to={maintenanceEditPath(maintenance.id)} className="text-text-muted link-underline">점검 수정</Link>
     </span>
     {maintenance.suppressAlerts && <span className="text-text-faint">알림 꺼짐</span>}
   </>;
@@ -193,7 +200,7 @@ function metaFields(monitor: UptimeMonitor) {
     ];
   }
   return [
-    { label: '방식', value: monitor.type === 'icmp' ? 'Ping (ICMP)' : monitor.type.toUpperCase() },
+    { label: '방식', value: MONITOR_TYPE_LABEL[monitor.type] },
     { label: '확인 주기', value: formatSeconds(monitor.interval) },
     ...(monitor.type === 'http' ? [{ label: '기대 상태 코드', value: <span className="tabular-nums">{monitor.expectedStatus}</span> }] : []),
   ];
@@ -202,7 +209,7 @@ function metaFields(monitor: UptimeMonitor) {
 // 일시정지/재개 — 상태에 따라 아이콘·라벨이 바뀐다. 상태 바로 옆에 둔다(DESIGN.md §4.1, 상태 전환은 meta 줄).
 function ActiveToggleButton({ active, disabled, loading, onClick }: { active: boolean; disabled: boolean; loading: boolean; onClick: () => void }) {
   return (
-    <Button variant="ghost" disabled={disabled} loading={loading} onClick={onClick}>
+    <Button size="sm" variant="ghost" disabled={disabled} loading={loading} onClick={onClick}>
       {active ? <Pause /> : <Play />}
       {active ? '일시정지' : '재개'}
     </Button>
@@ -238,7 +245,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   const [acks, setAcks] = useState<Record<number, Acknowledgement | null>>({});
   const ackOf = (incident: TimelineIncident) => incident.id !== undefined && incident.id in acks ? acks[incident.id] ?? undefined : incident.ack;
   const ackControl = (incident: TimelineIncident, variant: 'header' | 'row') => incident.id === undefined ? null : (
-    <AckControl incidentId={incident.id} ack={ackOf(incident)} variant={variant}
+    <AckControl incidentId={incident.id} ack={ackOf(incident)} variant={variant} at={incident.startedAt}
       onChange={(ack) => { setAcks((current) => ({ ...current, [incident.id!]: ack ?? null })); void load(); }} />
   );
   const ackCell = (incident: TimelineIncident) => incident.active || ackOf(incident)
@@ -284,6 +291,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
       // 패널의 모니터가 아니라 지금의 모니터 위에 입력한 값을 덮는다. 그 사이의 이동이나 일시정지를 되돌리지 않게.
       const latest = await readLatest(() => api.getUptimeMonitor(monitor.id), '수정').catch(goneThenRethrow);
       await api.updateUptimeMonitor(latest.id, { ...monitorInput(latest), ...input, expectedStatus: input.expectedStatus ?? latest.expectedStatus });
+      toast.success('업타임 모니터를 수정했습니다');
       await load();
       await onChanged?.();
     } finally {
@@ -300,7 +308,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
       await load();
       await onChanged?.();
     } catch (actionError) {
-      toast.error(getErrorMessage(actionError));
+      toast.error(`${monitor.isActive ? '일시정지하지' : '재개하지'} 못했습니다. ${getErrorMessage(actionError)}`);
     } finally {
       if (alive.current) setProcessing(false);
     }
@@ -315,7 +323,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
       // 화면이 바뀔 때까지 조작을 막아 둔다(processing을 풀지 않는다).
       onDeleted();
     } catch (actionError) {
-      toast.error(getErrorMessage(actionError));
+      toast.error(`모니터를 삭제하지 못했습니다. ${getErrorMessage(actionError)}`);
       // 성공하면 화면이 바뀔 때까지 풀지 않으므로 finally가 아니라 실패에서만 푼다.
       // react-doctor-disable-next-line no-loading-flag-reset-outside-finally
       if (alive.current) setProcessing(false);
@@ -323,7 +331,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   };
 
   if (loading) {
-    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin" />불러오는 중</div>;
+    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin" />업타임 모니터를 불러오는 중…</div>;
   }
 
   if (!monitor) {
@@ -339,7 +347,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
 
   // 장애 이력을 한 번도 받지 못했으면 그 섹션이 제자리에서 알리고 다시 시도를 둔다. 배너에 또 쓰면 다시 시도가 둘이 된다.
   const historyShown = Boolean(incidents && failures);
-  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', historyShown && (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter(Boolean);
+  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', historyShown && (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter((source): source is string => Boolean(source));
   const actionsDisabled = processing || refreshing || Boolean(errors.monitor);
   const push = monitor.type === 'push';
   const pushSection = push && <PushSignalSection monitor={monitor} disabled={actionsDisabled} onChanged={load} />;
@@ -354,22 +362,31 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         title={monitor.name}
         crumbs={crumbs}
         back={back}
+        // 상태 줄은 세 묶음이다: 사실(상태·점검·최근 체크), 진행 중 장애(확인·반복 알림), 조작(일시정지). 묶음 사이는 묶음 안보다 넓다.
         status={<>
-          {errors.monitor ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} header />}
-          {monitor.isActive && monitor.maintenance && <MaintenanceNote maintenance={monitor.maintenance} />}
-          <UptimeLatestCheck monitor={monitor} metrics={metrics} incidents={incidents}
-            incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />
-          {openIncident && ackControl(openIncident, 'header')}
-          {openIncident?.repeat && <span className="type-caption text-text-faint">{repeatStatus(openIncident.repeat)}</span>}
+          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
+            {errors.monitor ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} header />}
+            {monitor.isActive && monitor.maintenance && <MaintenanceNote maintenance={monitor.maintenance} />}
+            <UptimeLatestCheck monitor={monitor} metrics={metrics} incidents={incidents}
+              incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />
+          </span>
+          {openIncident && (
+            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-3">
+              {ackControl(openIncident, 'header')}
+              {openIncident.repeat && <span className="type-caption text-text-faint">{repeatStatus(openIncident.repeat)}</span>}
+            </span>
+          )}
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
-          <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
+          <span className="inline-flex sm:ml-3">
+            <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
+          </span>
         </>}
         // 업타임 모니터는 EveryUp이 직접 확인한다: 연결 방식은 확인 대상과 간격이고, 그것을 바꾸는 곳은 수정이다.
         connection={{
           kind: 'uptime',
           detail: push
             ? <>{monitorAddress(monitor)}{monitor.gracePeriod ? `, 유예 ${formatSeconds(monitor.gracePeriod)}` : ''}</>
-            : <><span className="font-mono">{monitorAddress(monitor)}</span> {monitor.interval}초마다</>,
+            : <><span className="font-mono">{monitorAddress(monitor)}</span>, 확인 주기 {formatSeconds(monitor.interval)}</>,
           action: { label: '수정', onClick: () => setEditing(true), disabled: actionsDisabled },
         }}
         fieldsLabel="모니터 정보"
@@ -389,10 +406,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
       {notice}
 
       {failedSources.length > 0 && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 type-control text-text">
-          <p>{failedSources.join(', ')} 조회에 실패했습니다. 이전에 불러온 데이터가 있으면 유지합니다.</p>
-          <Button size="sm" variant="secondary" loading={refreshing} disabled={processing} onClick={() => void load()}>다시 시도</Button>
-        </div>
+        <LoadErrorBanner title={`${failedSources.join(', ')}${objectParticle(failedSources[failedSources.length - 1])} 불러오지 못했습니다`}
+          message="이전에 불러온 데이터가 있으면 그대로 둡니다." onRetry={() => { if (!processing) void load(); }} retrying={refreshing} />
       )}
 
       {/* 현재 실패 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다. */}
@@ -431,9 +446,9 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         isOpen={deleting}
         onClose={() => setDeleting(false)}
         onConfirm={() => void deleteMonitor()}
-        title="업타임을 삭제할까요?"
-        message={<><strong className="break-all font-medium text-text">{monitor.name}</strong>을 삭제하면 수집된 상태와 체크 기록, 이 모니터만 대상으로 하는 알림 규칙도 함께 삭제됩니다.</>}
-        confirmLabel="삭제"
+        title={`${monitor.name} 모니터를 삭제할까요?`}
+        message="수집된 상태와 체크 기록, 이 모니터만 대상으로 하는 알림 규칙도 함께 삭제됩니다. 되돌릴 수 없습니다."
+        confirmLabel="모니터 삭제"
         isProcessing={processing}
       />
     </div>

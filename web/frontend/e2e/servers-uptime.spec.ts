@@ -11,7 +11,7 @@ const EMPTY = 'server_mock_staging_empty';
 const panel = (page: Page) => page.getByRole('tabpanel');
 const header = (page: Page) => page.locator('#main-content header').first();
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
-const rowNames = (page: Page) => page.getByRole('table', { name: '업타임 그리드' }).locator('tbody a[data-row-link]');
+const rowNames = (page: Page) => page.getByRole('table', { name: '업타임 모니터' }).locator('tbody a[data-row-link]');
 const serverRows = (page: Page) => page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');
 
 test('a server with several monitors lists only its own and opens one on its page', async ({ page }) => {
@@ -99,7 +99,7 @@ test('deleting a monitor returns to the list it was opened from', async ({ page 
   await page.goto(`./servers/${EDGE}/uptime`);
   await rowNames(page).filter({ hasText: 'Storefront' }).click();
   await (await menuItem(header(page), '삭제')).click();
-  await page.getByRole('dialog', { name: '업타임을 삭제할까요?' }).getByRole('button', { name: '삭제' }).click();
+  await page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ }).getByRole('button', { name: '삭제' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/uptime$`));
   await expect(rowNames(page)).toHaveText(['Checkout API']);
   await expect(panel(page)).toBeFocused();
@@ -291,7 +291,7 @@ test.describe('with an intercepted API', () => {
     await (await menuItem(header(page), '삭제')).click();
     // 삭제는 성공하고 그 뒤의 모니터 목록만 다시 불러오지 못한다. 서버 화면은 새로 불러오므로 모니터 목록이 없다.
     state.failures.set('GET /services', 500);
-    await page.getByRole('dialog', { name: '업타임을 삭제할까요?' }).getByRole('button', { name: '삭제', exact: true }).click();
+    await page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ }).getByRole('button', { name: '모니터 삭제', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/s1\/uptime$/);
     await expect(page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^업타임/ })).toContainText('확인 불가');
     // 모니터 목록을 불러오지 못했으므로 연결 안내가 아니라 불러오지 못했다는 안내다(B2).

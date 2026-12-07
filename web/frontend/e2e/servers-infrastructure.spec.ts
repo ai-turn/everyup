@@ -59,7 +59,7 @@ test('connecting infrastructure to an empty server shows the setup once and then
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/infrastructure$`));
   await expect(infraHeading(page)).toBeAttached();
-  await expect(panel(page).getByRole('heading', { name: 'OpenTelemetry Collector 수신 대기' })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { name: '첫 메트릭을 기다리는 중입니다' })).toBeVisible();
   // 서버 이름으로 만들었으므로 상태 줄에 리소스 이름을 따로 적지 않는다.
   await expect(panel(page).getByText('staging-empty', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: '인프라를 연결했습니다' })).toBeVisible();
@@ -93,7 +93,7 @@ test('moving infrastructure skips servers that have one and opens it on the new 
 test('deleting infrastructure returns the tab to the connect prompt', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/infrastructure`);
   await (await menuItem(panel(page), '삭제')).click();
-  await page.getByRole('dialog', { name: '인프라 리소스를 삭제할까요?' }).getByRole('button', { name: '삭제' }).click();
+  await page.getByRole('dialog', { name: /인프라를 삭제할까요\?$/ }).getByRole('button', { name: '인프라 삭제' }).click();
   await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 인프라를 연결하세요' })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/infrastructure$`));
   await expect(panel(page)).toBeFocused();

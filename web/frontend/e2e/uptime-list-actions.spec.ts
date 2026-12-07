@@ -24,15 +24,15 @@ for (const view of ['grid', 'card'] as const) {
       gate.resolve();
       state.holds.clear();
       await expect(pause).toBeEnabled();
-      await expect(card.getByText('정상', { exact: true })).toBeVisible();
+      await expect(card.getByText('정상', { exact: true }).filter({ visible: true })).toBeVisible();
       state.failures.clear();
       await pause.click();
-      await expect(card.getByText('일시정지', { exact: true })).toBeVisible();
+      await expect(card.getByText('일시정지', { exact: true }).filter({ visible: true })).toBeVisible();
       const resume = page.getByRole('button', { name: 'Public API 재개', exact: true });
       await expect(resume).toBeEnabled();
       await resume.click();
       await expect(pause).toBeEnabled();
-      await expect(card.getByText('확인 대기', { exact: true })).toBeVisible();
+      await expect(card.getByText('확인 대기', { exact: true }).filter({ visible: true })).toBeVisible();
       const writes = state.requests.filter((item) => item.method === 'PUT');
       expect(writes[0].body).toMatchObject({ type: 'http', method: 'GET', expectedStatus: 200, isActive: false });
       expect(writes.at(-1)!.body!.isActive).toBe(true);

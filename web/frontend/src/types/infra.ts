@@ -38,6 +38,8 @@ export interface ChartSeries {
   key: string;
   label: string;
   color: string;
+  /** 선 모양(SVG strokeDasharray). 색만으로 가르지 않게 둘째 시리즈에 준다. 범례 견본도 같은 선이다. */
+  dash?: string;
 }
 
 export interface ChartData {
@@ -46,6 +48,8 @@ export interface ChartData {
   yMax?: number;
   /** 제목 아래 보조 줄 — 용량(11.7 GB / 16.0 GB)·코어 수처럼 현재 값을 읽는 단서. */
   caption?: string;
+  /** 이 데이터를 조회한 시간 창(epoch ms). 차트의 X축 도메인이다. */
+  window?: [number, number];
   /** 행마다 `t`(epoch ms) + 시리즈 key별 값. */
   data: ({ t: number } & Record<string, number>)[];
   series: ChartSeries[];

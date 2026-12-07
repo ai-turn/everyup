@@ -11,13 +11,32 @@ export function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
   if (m < 60) return `${m}분`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}시간 ${m % 60}분`;
-  return `${Math.floor(h / 24)}일 ${h % 24}시간`;
+  // 나머지가 0이면 붙이지 않는다(`2시간 0분` → `2시간`).
+  if (h < 24) return m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`;
+  return h % 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : `${Math.floor(h / 24)}일`;
 }
 
 const CLOCK: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 const isToday = (d: Date) => new Date().toDateString() === d.toDateString();
 const monthDay = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
+
+// `2026-12-05` 같은 날짜 키는 UTC 자정으로 읽히므로 지역 자정으로 바꿔 읽는다(서쪽 시간대에서 하루 앞 날짜가 되지 않게).
+const toDate = (value: string | number | Date) => new Date(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+
+/** 날짜만(`12월 5일`). 90일 띠의 날, 고른 날짜처럼 시각이 없는 값. */
+export function formatDate(value: string | number | Date): string {
+  return monthDay(toDate(value));
+}
+
+/** 지난 시간(`8초 전`, `3분 전`, `2시간 전`, `4일 전`). 갱신 시각, 마지막 수신, 마지막 로그인. */
+export function formatAgo(value: string | number | Date, now = Date.now()): string {
+  const sec = Math.max(0, Math.round((now - toDate(value).getTime()) / 1000));
+  if (sec < 60) return `${sec}초 전`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}분 전`;
+  const h = Math.floor(min / 60);
+  return h < 24 ? `${h}시간 전` : `${Math.floor(h / 24)}일 전`;
+}
 
 /** 시:분 또는 시:분:초(`05:21:53`). */
 export function formatClock(value: string | number | Date, seconds = false): string {
@@ -40,3 +59,6 @@ export function formatDateTime(value: string | number | Date): string {
 export function formatFullDateTime(value: string | number | Date): string {
   return new Date(value).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', ...CLOCK, second: '2-digit' });
 }
+
+/** 숫자와 단위: `%`는 붙이고 다른 단위는 줄이 갈리지 않는 공백으로 띄운다(`72.8%`, `120 ms`, `3.2 MB/s`). */
+export const withUnit = (value: string, unit: string) => unit === '%' ? `${value}%` : `${value}\u00a0${unit}`;

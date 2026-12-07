@@ -15,7 +15,7 @@ async function threeMonitors(page: import('@playwright/test').Page) {
 }
 
 const rowNames = (page: import('@playwright/test').Page) =>
-  page.getByRole('table', { name: '업타임 그리드' }).locator('tbody a[data-row-link]');
+  page.getByRole('table', { name: '업타임 모니터' }).locator('tbody a[data-row-link]');
 
 test('summary counts filter the list by state and keep it in the URL', async ({ page }) => {
   await threeMonitors(page);
@@ -54,8 +54,8 @@ test('card bulk delete confirms and only deletes selected monitors visible in th
   await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Down API 선택' }).check();
   await page.getByRole('region', { name: '선택한 대상 작업' }).getByRole('button', { name: '삭제' }).click();
-  const dialog = page.getByRole('dialog', { name: '업타임 1개를 삭제할까요?' });
+  const dialog = page.getByRole('dialog', { name: '모니터 1개를 삭제할까요?' });
   await expect(dialog).toContainText('Down API');
-  await dialog.getByRole('button', { name: '삭제', exact: true }).click();
+  await dialog.getByRole('button', { name: '모니터 삭제', exact: true }).click();
   await expect.poll(() => state.requests.filter((request) => request.method === 'DELETE').map((request) => request.path)).toEqual(['/services/down-monitor']);
 });

@@ -10,7 +10,7 @@ test('heartbeat: add with interval and grace, then copy the signal URL and examp
   await page.getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
   await dialog.getByRole('textbox', { name: '이름', exact: true }).fill('Nightly backup');
-  await dialog.getByRole('combobox', { name: /체크 방식/ }).click();
+  await dialog.getByRole('combobox', { name: /^방식/ }).click();
   await page.getByRole('option', { name: /하트비트/ }).click();
   // 주소·포트·타임아웃은 하트비트에 없다.
   await expect(dialog.getByRole('textbox', { name: 'URL', exact: true })).toHaveCount(0);

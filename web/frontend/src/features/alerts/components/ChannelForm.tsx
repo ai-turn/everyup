@@ -16,6 +16,7 @@ import {
 import { SetupGuide } from './SetupGuide';
 import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { hasChanges } from '../../../utils/hasChanges';
+import { formatClock } from '../../../utils/incidentFormat';
 import { TelegramPreview, DiscordPreview, SlackPreview, WebhookPreview, EmailPreview, NtfyPreview } from './ChannelPreview';
 import { Bell, CircleAlert, CircleCheck, Mail, Send, Webhook } from 'lucide-react';
 
@@ -213,7 +214,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
         try {
             await api.testNotificationChannelConfig(buildPayload(getValues()), channel?.id);
             setTestState('success');
-            setTestTime(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+            setTestTime(formatClock(Date.now(), true));
         } catch (error) {
             setTestState('error');
             setTestError(getErrorMessage(error));

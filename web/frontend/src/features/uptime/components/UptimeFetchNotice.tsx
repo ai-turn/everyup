@@ -1,10 +1,10 @@
-import { Button } from '../../../components/common';
+import { LoadErrorBanner } from '../../../components/common';
+import { objectParticle } from '../../incidents/ackText';
 
-export function UptimeFetchNotice({ source, onRetry }: { source: string; onRetry: () => void }) {
+/** 업타임 카드 안의 조회 실패. 다른 섹션과 같은 `{대상}을 불러오지 못했습니다` + 다시 시도다(DESIGN.md §2.8). */
+export function UptimeFetchNotice({ source, onRetry, retrying = false }: { source: string; onRetry: () => void; retrying?: boolean }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 type-control text-text">
-      <p>{source} 조회에 실패했습니다. 이전 데이터가 있으면 유지합니다.</p>
-      <Button size="sm" variant="secondary" onClick={onRetry}>다시 시도</Button>
-    </div>
+    <LoadErrorBanner inline title={`${source}${objectParticle(source)} 불러오지 못했습니다`}
+      message="이전에 불러온 데이터가 있으면 그대로 둡니다." onRetry={onRetry} retrying={retrying} />
   );
 }

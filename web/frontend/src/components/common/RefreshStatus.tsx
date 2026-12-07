@@ -3,7 +3,7 @@ import { ControlDefaultsContext } from './controlSize';
 import { RefreshIconButton } from './IconButton';
 import { Toggle } from './Toggle';
 import { Tooltip } from './Tooltip';
-import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
+import { formatAgo, formatClock, formatFullDateTime } from '../../utils/incidentFormat';
 
 interface Props {
   /** 마지막으로 모두 불러오는 데 성공한 시각. 없으면(화면이 그려진 뒤) 아직 한 번도 다 불러오지 못한 것이다. */
@@ -17,14 +17,6 @@ interface Props {
   onRefresh?: () => void;
   /** 다시 불러오는 중이다. 아이콘이 회전하고 눌리지 않는다. */
   refreshing?: boolean;
-}
-
-/** 지난 시간을 짧게: 1분 안은 초, 1시간 안은 분, 그 뒤는 시각. */
-function ago(from: Date, now: number): string {
-  const sec = Math.max(0, Math.round((now - from.getTime()) / 1000));
-  if (sec < 60) return `${sec}초 전`;
-  if (sec < 3600) return `${Math.floor(sec / 60)}분 전`;
-  return formatClock(from);
 }
 
 /**
@@ -79,7 +71,7 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
         {updatedAt ? (
           <Tooltip content={`마지막 갱신 ${formatFullDateTime(updatedAt)}`} focusable>
             <span>
-              <span aria-hidden="true">{failed && '· '}마지막 갱신 {ago(updatedAt, now)}</span>
+              <span aria-hidden="true">{failed && '· '}마지막 갱신 {formatAgo(updatedAt, now)}</span>
               {stampText}
             </span>
           </Tooltip>

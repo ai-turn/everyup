@@ -50,6 +50,17 @@ export async function copyTextToClipboard(text: string): Promise<void> {
   }
 }
 
+/**
+ * `CopyButton`의 onCopy에 넘기는 복사. 성공은 버튼의 아이콘이 말하므로 토스트를 띄우지 않고, 실패만 다음 행동과 함께 알린다.
+ * 설정 결과·신호 주소처럼 복사 버튼을 둔 자리가 같은 문장을 쓴다.
+ */
+export function copyOrWarn(text: string): Promise<boolean> {
+  return copyTextToClipboard(text).then(() => true).catch(() => {
+    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사하세요.');
+    return false;
+  });
+}
+
 export function useClipboardCopy(options: UseClipboardCopyOptions = {}) {
   const {
     successMessage = '클립보드에 복사되었습니다.',

@@ -13,7 +13,7 @@ test('[09] initial loading, 404 and server failure have distinct recovery paths'
   state.failures.set('GET /services/http-monitor', 500);
   try {
     await page.goto('./servers/server-1/monitors/http-monitor');
-    await expect(page.getByText('불러오는 중', { exact: true })).toBeVisible();
+    await expect(page.getByText('업타임 모니터를 불러오는 중…', { exact: true })).toBeVisible();
     gate.resolve(); state.holds.clear();
     await expect(page.getByText('업타임 모니터를 불러오지 못했습니다', { exact: true })).toBeVisible();
     await expect(page.getByText('업타임 모니터를 찾을 수 없습니다', { exact: true })).toHaveCount(0);
@@ -90,7 +90,7 @@ test('[09] switching monitor ids does not retain another monitor or late respons
     await expect(page.getByRole('heading', { name: 'Database', exact: true })).toBeVisible();
     await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
     await page.getByRole('link', { name: 'Public API', exact: true }).click();
-    await expect(page.getByText('불러오는 중', { exact: true })).toBeVisible();
+    await expect(page.getByText('업타임 모니터를 불러오는 중…', { exact: true })).toBeVisible();
     await page.goBack();
     await page.getByRole('link', { name: 'Database', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Database', exact: true })).toBeVisible();

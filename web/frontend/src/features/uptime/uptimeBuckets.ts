@@ -52,9 +52,9 @@ export function stripLabel(kinds: SlotKind[]): string {
   const count = (kind: SlotKind) => kinds.filter((k) => k === kind).length;
   const [ok, failed, partial, maintenance, none] = (['ok', 'fail', 'partial', 'maintenance', 'none'] as const).map(count);
   const checked = ok + failed + partial > 0;
-  const failures = [failed && `실패 구간 ${failed}`, partial && `일부 실패 구간 ${partial}`].filter(Boolean).join(', ');
+  const failures = [failed && `실패 구간 ${failed}개`, partial && `일부 실패 구간 ${partial}개`].filter(Boolean).join(', ');
   const head = failures ? `24시간 중 ${failures}` : checked ? '24시간 체크 모두 성공' : '24시간 체크 없음';
-  return [head, maintenance && `점검 구간 ${maintenance}`, checked && none && `체크 없는 구간 ${none}`].filter(Boolean).join(', ');
+  return [head, maintenance && `점검 구간 ${maintenance}개`, checked && none && `체크 없는 구간 ${none}개`].filter(Boolean).join(', ');
 }
 
 /**

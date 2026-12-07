@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Tooltip } from '../../components/common';
+import { LoadErrorBanner, Tooltip } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { api, type IncidentEvent } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
@@ -13,13 +13,16 @@ import { timelineText } from './ackText';
 export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number; reloadKey: string }) {
   const [events, setEvents] = useState<IncidentEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     let alive = true;
     api.getIncidentEvents(String(incidentId))
       .then((rows) => { if (alive) { setEvents(rows); setError(null); } })
-      .catch((cause) => { if (alive) setError(getErrorMessage(cause)); });
+      .catch((cause) => { if (alive) setError(getErrorMessage(cause)); })
+      .finally(() => { if (alive) setRetrying(false); });
     return () => { alive = false; };
-  }, [incidentId, reloadKey]);
+  }, [incidentId, reloadKey, attempt]);
 
   return (
     <section aria-labelledby="incident-timeline-title">
@@ -28,9 +31,10 @@ export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number
         {events?.[0] && <span className="type-caption text-text-muted tabular-nums">{formatClock(events[0].at)}부터</span>}
       </div>
       {error && !events ? (
-        <p className="type-body text-text-muted">기록을 불러오지 못했습니다. {error}</p>
+        <LoadErrorBanner inline title="이번 장애의 기록을 불러오지 못했습니다" message={error} retrying={retrying}
+          onRetry={() => { setRetrying(true); setAttempt((value) => value + 1); }} />
       ) : !events ? (
-        <div className="h-24 rounded-lg bg-surface-hover" />
+        <div role="status" className="h-24 rounded-lg bg-surface-hover"><span className="sr-only">이번 장애의 기록을 불러오는 중…</span></div>
       ) : (
         <ol className="space-y-item">
           {events.map((event, index) => {
@@ -43,7 +47,7 @@ export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number
                 <span className="flex h-5 items-center justify-center"><StatusShape tone={tone} size={8} /></span>
                 <span className="min-w-0">
                   <span className="block type-control text-text">{title}</span>
-                  {detail && <span className="block break-words type-caption text-text-muted">{detail}</span>}
+                  {detail && <span className="block break-words type-caption-stack text-text-muted">{detail}</span>}
                 </span>
               </li>
             );

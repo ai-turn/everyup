@@ -1,6 +1,6 @@
 import type { StatusTone } from '../../components/common/statusTone';
 import type { TeamUser, UserLink, UserRole } from '../../services/api/users';
-import { formatIncidentTime } from '../../utils/incidentFormat';
+import { formatAgo, formatIncidentTime } from '../../utils/incidentFormat';
 
 export const ROLE_LABEL: Record<UserRole, string> = { admin: '관리자', viewer: '읽기 전용' };
 
@@ -56,20 +56,10 @@ export function userStatus(user: TeamUser, now = Date.now()): { tone: StatusTone
   }
 }
 
-/** 방금, 3분 전, 2시간 전, 4일 전. */
-function formatAgo(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return '방금';
-  if (minutes < 60) return `${minutes}분 전`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`;
-}
-
 /** 하루 안이면 `3시간 전`, 그 전이면 `11월 28일`, 없으면 `-`. */
 export function lastLoginLabel(at: string | null, now = Date.now()): string {
   if (!at) return '-';
-  const ago = now - new Date(at).getTime();
-  return ago < 86_400_000 ? formatAgo(ago) : formatIncidentTime(at);
+  return now - new Date(at).getTime() < 86_400_000 ? formatAgo(at, now) : formatIncidentTime(at);
 }
 
 /** 이름 첫 글자(아바타). */

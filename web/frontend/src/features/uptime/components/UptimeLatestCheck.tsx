@@ -1,23 +1,24 @@
 import { Tooltip } from '../../../components/common';
 import type { TimelineIncident, UptimeMonitor, UptimeMonitorMetric } from '../../../services/api';
-import { formatClock, formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
+import { formatClock, formatDate, formatDuration, formatFullDateTime, formatIncidentTime, withUnit } from '../../../utils/incidentFormat';
 import { nextPush } from '../monitorKind';
 
 // 다음 신호는 내일일 때가 많아 날짜만으로는 부족하다. 오늘이면 시각만, 아니면 날짜와 시각.
 const formatWhen = (ms: number) => {
   const at = new Date(ms);
   const clock = formatClock(at);
-  return at.toDateString() === new Date().toDateString() ? clock : `${at.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} ${clock}`;
+  return at.toDateString() === new Date().toDateString() ? clock : `${formatDate(at)} ${clock}`;
 };
 
 function resultText(monitor: UptimeMonitor, latest: UptimeMonitorMetric): string {
   // 하트비트는 응답 시간이 없다. 성공이면 작업이 남긴 메시지를, 실패면 원인을 보인다.
   if (monitor.type === 'push') return [latest.status === 'success' ? '정상' : '실패', latest.errorMessage].filter(Boolean).join(', ');
+  // 방식 이름(TCP, Ping)은 머리말 메타가 말한다. 상태 코드가 있을 때만 앞에 둔다.
   return [
-    latest.statusCode ? `HTTP ${latest.statusCode}` : monitor.type === 'icmp' ? 'Ping' : monitor.type.toUpperCase(),
+    latest.statusCode ? `HTTP ${latest.statusCode}` : '',
     // 실패한 체크의 대기 시간은 응답 시간이 아니다 — 원인을 보인다.
-    latest.status === 'success' ? `${latest.responseTime.toLocaleString()}ms` : latest.errorMessage || '체크 실패',
-  ].join(', ');
+    latest.status === 'success' ? withUnit(Math.round(latest.responseTime).toLocaleString(), 'ms') : latest.errorMessage || '실패',
+  ].filter(Boolean).join(', ');
 }
 
 interface Props {
@@ -48,7 +49,7 @@ export function UptimeLatestCheck({ monitor, metrics, incidents, incidentsError 
         </Tooltip>
       )}
       {latest && (
-        <span role="group" aria-label={push ? '최근 신호' : '최근 체크'} className="break-all">
+        <span role="group" aria-label={push ? '최근 신호' : '최근 체크'} className="wrap-anywhere">
           {push ? '최근 신호' : '최근 체크'} {result}{' '}
           <Tooltip content={formatFullDateTime(latest.checkedAt)} focusable>
             <span className="tabular-nums text-text-muted">({formatIncidentTime(latest.checkedAt)})</span>

@@ -1,6 +1,7 @@
 import type { UptimeMonitor, UptimeMonitorType } from '../../services/api';
+import { withUnit } from '../../utils/incidentFormat';
 
-export const MONITOR_TYPE_LABEL: Record<UptimeMonitorType, string> = { http: 'HTTP', tcp: 'TCP', icmp: 'PING', push: '하트비트' };
+export const MONITOR_TYPE_LABEL: Record<UptimeMonitorType, string> = { http: 'HTTP', tcp: 'TCP', icmp: 'Ping', push: '하트비트' };
 
 export type TimeUnit = 'sec' | 'min' | 'hour' | 'day';
 export const UNIT_SECONDS: Record<TimeUnit, number> = { sec: 1, min: 60, hour: 3600, day: 86_400 };
@@ -27,7 +28,7 @@ export function monitorAddress(monitor: UptimeMonitor): string {
 /** 목록의 24시간 업타임. 값이 없으면 '-'이고, 0%는 데이터 없음이 아니라 실제 값이다. */
 export const uptimeText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`;
 /** 목록의 평균 응답(천 단위 구분). */
-export const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : `${Math.round(monitor.responseTime).toLocaleString()}ms`;
+export const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : withUnit(Math.round(monitor.responseTime).toLocaleString(), 'ms');
 
 /** 목록 검색: 이름이나 보이는 확인 대상(TCP는 `호스트:포트`)에 검색어가 들어 있는가. 대소문자와 앞뒤 공백은 따지지 않는다. */
 export function matchesMonitorSearch(monitor: UptimeMonitor, query: string): boolean {

@@ -95,7 +95,7 @@ describe('inputOf', () => {
 describe('draftOf', () => {
   it('sends a masked credential header back as is, so the server keeps the stored value', () => {
     const edit = draftOf(monitor({ headers: { Authorization: '***' }, keyword: 'ok', keywordMode: 'contains' }));
-    expect(advancedSummary(edit)).toBe('키워드 있어야 함 · 헤더 1개');
+    expect(advancedSummary(edit)).toBe('키워드 있어야 함, 헤더 1개');
     expect(inputOf(edit)).toMatchObject({ headers: { Authorization: '***' }, keyword: 'ok' });
   });
 
