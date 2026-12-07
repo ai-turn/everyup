@@ -94,7 +94,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
     );
   }
   if (!info) {
-    return <div className="flex min-h-screen items-center justify-center bg-bg"><LoaderCircle size={20} className="animate-spin text-text" /><span className="sr-only">링크를 확인하는 중</span></div>;
+    return <div className="appear-delayed flex min-h-screen items-center justify-center bg-bg"><LoaderCircle size={20} className="animate-spin text-text" /><span role="status" className="sr-only">링크를 확인하는 중</span></div>;
   }
   return (
     <AuthCard title={title} subtitle={<><span className="font-medium text-text">{info.username}</span> · {ROLE_LABEL[info.role]}</>}>

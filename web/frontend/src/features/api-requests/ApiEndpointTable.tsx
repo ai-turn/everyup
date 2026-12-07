@@ -47,7 +47,7 @@ export function ApiEndpointTable({ source, window, refreshKey, selected, onSelec
   }, [agentId, serviceKey, observedServiceId, window, refreshKey, retryKey]);
 
   const rows = result.data?.endpoints ?? [];
-  if (result.loading && !result.data) return <div aria-label="Endpoint 조회 중" className="h-32 animate-pulse rounded-xl bg-surface-hover" />;
+  if (result.loading && !result.data) return <div aria-label="Endpoint 조회 중" className="h-32 rounded-xl bg-surface-hover" />;
   if (result.error) {
     return <LoadErrorBanner inline title="Endpoint 요약을 불러오지 못했습니다" onRetry={() => setRetryKey(key => key + 1)} />;
   }

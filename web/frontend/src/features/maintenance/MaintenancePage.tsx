@@ -89,7 +89,7 @@ export function MaintenancePage() {
     {
       key: 'name', label: '점검', render: (w) => (
         <div className="flex min-w-0 items-start gap-2">
-          <span className={`mt-1 inline-flex shrink-0 ${w.state === 'active' ? 'animate-pulse' : ''}`}>
+          <span className="mt-1 inline-flex shrink-0">
             <StatusShape tone="idle" label={w.state === 'active' ? '점검 중' : w.state === 'upcoming' ? '예정' : '지남'} />
           </span>
           <div className="min-w-0">
@@ -143,7 +143,7 @@ export function MaintenancePage() {
             ? <EmptyState icon={CalendarClock} title={EMPTY[current]} description={current === 'past' ? undefined : '점검을 추가하면 그 시간에는 알림을 보내지 않고 업타임에 장애로 세지 않습니다.'} />
             : <ResourceTable ariaLabel="점검 시간" rows={rows} rowKey={(w) => w.id} columns={columns} />}
         </>}
-        {!windows && !error && <div className="h-40 animate-pulse rounded-lg bg-surface-hover" />}
+        {!windows && !error && <div className="h-40 rounded-lg bg-surface-hover" />}
       </div>
 
       {dialog && <MaintenanceDialog initial={dialog.initial} editing={Boolean(dialog.editing)} servers={servers} monitors={monitors}

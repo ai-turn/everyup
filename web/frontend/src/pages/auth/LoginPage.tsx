@@ -75,7 +75,7 @@ export function LoginPage() {
 
   if (setupStatus.loading) {
     return (
-      <div className="min-h-screen bg-bg flex items-center justify-center">
+      <div className="appear-delayed min-h-screen bg-bg flex items-center justify-center">
         <LoaderCircle size={20} className="text-text animate-spin" />
         <span role="status" className="sr-only">불러오는 중</span>
       </div>

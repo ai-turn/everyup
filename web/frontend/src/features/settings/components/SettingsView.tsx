@@ -112,8 +112,8 @@ export function SettingsView({
             <SectionCard title="데이터 수집 및 보존">
               {backendLoading ? (
                 <div className="space-y-label">
-                  <div className="h-10 bg-surface-hover rounded-lg animate-pulse" />
-                  <div className="h-10 bg-surface-hover rounded-lg animate-pulse" />
+                  <div className="h-10 bg-surface-hover rounded-lg" />
+                  <div className="h-10 bg-surface-hover rounded-lg" />
                 </div>
               ) : !settings ? (
                 <SettingsUnavailable />

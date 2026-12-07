@@ -89,7 +89,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
     <div className="space-y-section">
       {banner && (
         <Link to={to(banner.key)} className="w-full flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-left hover:bg-surface-hover transition-colors">
-          <span className="h-2.5 w-2.5 rounded-full bg-crit animate-pulse shrink-0" />
+          <StatusShape tone="error" />
           <span className="type-label text-text truncate">진행 중 장애: {banner.serviceName}</span>
           <span className="type-caption text-text-muted shrink-0">
             {formatDuration(banner.durationSec)} 경과{active.length > 1 && ` · +${active.length - 1}`}

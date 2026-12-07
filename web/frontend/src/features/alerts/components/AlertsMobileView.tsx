@@ -143,7 +143,7 @@ function MobileStats({ stats }: { stats: NotificationStats }) {
 }
 
 const skeletons = (count: number, height: string) => Array.from({ length: count }, (_, i) => (
-  <div key={i + 1} className={`${height} rounded-xl bg-surface-hover animate-pulse`} />
+  <div key={i + 1} className={`${height} rounded-xl bg-surface-hover`} />
 ));
 
 type PanelProps = AlertsMobileViewProps & { view: ListView };

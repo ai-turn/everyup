@@ -37,7 +37,7 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
   return (
     <Section label="이벤트" title="이벤트" meta={events ? `최근 ${events.length}건` : undefined}>
       {error && <UptimeFetchNotice source="이벤트" onRetry={() => setAttempt((value) => value + 1)} />}
-      {events === null && !error ? <div className="h-32 animate-pulse rounded-md bg-surface-hover" />
+      {events === null && !error ? <div className="h-32 rounded-md bg-surface-hover" />
         : shown.length === 0 && !error ? <p className="py-3 type-body text-text-muted">이벤트 없음</p> : (
           <ol className="border-t border-border">
             {shown.map((event) => {

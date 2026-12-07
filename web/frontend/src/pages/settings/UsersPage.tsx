@@ -144,7 +144,7 @@ export function UsersPage() {
         <div className="space-y-heading">
           {error && <LoadErrorBanner title="사용자를 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
           {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />
-            : !error && <div className="h-40 animate-pulse rounded-lg bg-surface-hover" />}
+            : !error && <div className="h-40 rounded-lg bg-surface-hover" />}
         </div>
         <section aria-labelledby="roles-heading" className="space-y-label">
           <h2 id="roles-heading" className="type-section text-text">역할</h2>

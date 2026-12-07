@@ -30,7 +30,7 @@ export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number
       {error && !events ? (
         <p className="type-body text-text-muted">기록을 불러오지 못했습니다. {error}</p>
       ) : !events ? (
-        <div className="h-24 animate-pulse rounded-lg bg-surface-hover" />
+        <div className="h-24 rounded-lg bg-surface-hover" />
       ) : (
         <ol className="space-y-item">
           {events.map((event, index) => {

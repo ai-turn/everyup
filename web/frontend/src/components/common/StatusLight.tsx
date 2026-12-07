@@ -20,14 +20,17 @@ export type { StatusTone };
 interface StatusLightProps {
   tone: StatusTone;
   label: string;
-  /** 진행 중인 장애와 진행 중인 점검만. prefers-reduced-motion에서 전역 규칙이 정지시킨다 (§5.2) */
+  /**
+   * 서버 머리말의 진행 중인 장애만(2026-12-07 소유자 결정 3: 앱의 펄스는 이것 하나). 2초씩 두 번 깜빡이고 멈춘다 —
+   * 5초 넘게 깜빡이면 멈출 방법을 줘야 한다(WCAG 2.2.2). prefers-reduced-motion에서는 전역 규칙이 정지시킨다(§5.2).
+   */
   pulse?: boolean;
 }
 
 export function StatusLight({ tone, label, pulse }: StatusLightProps) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 type-caption text-text">
-      <span aria-hidden="true" className={`inline-flex ${pulse ? 'animate-pulse' : ''}`}><StatusShape tone={tone} size={8} /></span>
+      <span aria-hidden="true" className={`inline-flex ${pulse ? 'animate-status-pulse' : ''}`}><StatusShape tone={tone} size={8} /></span>
       {label}
     </span>
   );

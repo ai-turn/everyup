@@ -52,7 +52,7 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLog
   return (
     <Section label="최근 로그" title="최근 로그"
       actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">전체 로그</button>}>
-      {logs === undefined ? <div className="h-32 animate-pulse rounded-md bg-surface-hover" />
+      {logs === undefined ? <div className="h-32 rounded-md bg-surface-hover" />
         : logs === null ? <p className="py-3 type-body text-text-muted">로그를 불러오지 못했습니다</p>
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (
             <ol className="border-t border-border font-mono type-caption">
