@@ -15,7 +15,7 @@ export function Header() {
                 type="button"
                 onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
                 aria-label="검색"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active"
             >
                 <Search />
             </button>

@@ -58,7 +58,7 @@ test('adding the first monitor to an empty server opens it and the server is no 
   await expect(title(page, 'Staging probe')).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: '업타임 모니터를 추가했습니다' })).toBeVisible();
   // 포커스는 새 모니터 페이지의 본문이다.
-  await expect(page.locator('#main-content [data-scroll-y] [tabindex="-1"]').first()).toBeFocused();
+  await expect(page.locator('#main-content [tabindex="-1"]').first()).toBeFocused();
 
   await page.goBack();
   await page.goBack();

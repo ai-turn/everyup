@@ -80,7 +80,9 @@ export function ChannelFormPage() {
       </div>
 
       {/* 제출 바는 데스크톱 사이드 패널(FormSidePanel)과 같은 자리 — 하단 우측 (DESIGN.md §7) */}
+      {/* data-sticky-submit: 본문 스크롤러(MainLayout)가 이 줄 높이만큼 scroll-padding을 더 둔다. Tab으로 내려간 칸이 이 줄 밑에 숨지 않는다. */}
       <footer
+        data-sticky-submit
         className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-raised flex-none flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 lg:bottom-0"
       >
         <FormActions formId="channel-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={goBack} />

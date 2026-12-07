@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { matchPath, Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { SERVER_CAPABILITIES } from '../../features/servers/serverPaths';
 import { Header } from './Header';
 import { AppHeader } from './AppHeader';
 import { CommandPalette } from './CommandPalette';
@@ -12,25 +13,75 @@ import { PanelSlotContext } from '../../contexts/PanelSlotContext';
 import { useFailureCount } from '../../hooks/useFailureCount';
 import { useLocationCrumbs } from './useLocationCrumbs';
 
+// 주소에 있는 서버 상세의 탭 이름(DESIGN.md §3.4 브라우저 탭 제목). 개요 탭은 서버 이름만이다.
+const SERVER_TABS = new Map<string, string>([...SERVER_CAPABILITIES.map(({ key, label }) => [key, label] as const), ['containers', '컨테이너']]);
+function serverTab(pathname: string): string | undefined {
+  return SERVER_TABS.get(matchPath('/servers/:serverId/:tab', pathname)?.params.tab ?? '');
+}
+
+/** 같은 화면의 다른 단면(서버 상세의 탭, 목록 위에 연 `/new` 패널)은 같은 값이다. 이 값이 바뀔 때만 본문을 맨 위로 올린다. */
+function screenOf(pathname: string): string {
+  const path = pathname.replace(/\/new$/, '');
+  return serverTab(path) ? path.slice(0, path.lastIndexOf('/')) : path;
+}
+
 // 브라우저 탭 제목 = 현재 위치(크럼의 마지막) · EveryUp. 장애가 있으면 어느 화면에서든 앞에 "(N) 장애"를 붙인다 —
 // 탭을 뒤에 두고 쓰는 도구라 다른 메뉴로 옮겨도 보여야 한다(UI/UX 점검 A3, 이전에는 개요에서만 붙었다).
+// 서버 상세의 탭과 서버 추가 패널은 그 이름을 앞에 붙인다(`로그 · edge-host-01 · EveryUp`, `서버 추가 · 서버 · EveryUp`).
 function DocumentTitle({ failureCount }: { failureCount: number }) {
   const crumbs = useLocationCrumbs();
+  const { pathname } = useLocation();
   const location = crumbs[crumbs.length - 1]?.label;
+  const view = pathname === '/servers/new' ? '서버 추가' : serverTab(pathname);
   useEffect(() => {
     const previous = document.title;
-    document.title = [failureCount > 0 ? `(${failureCount}) 장애` : null, location, 'EveryUp'].filter(Boolean).join(' · ');
+    document.title = [failureCount > 0 ? `(${failureCount}) 장애` : null, view, location, 'EveryUp'].filter(Boolean).join(' · ');
     return () => { document.title = previous; };
-  }, [failureCount, location]);
+  }, [failureCount, location, view]);
   return null;
+}
+
+// 본문은 셸의 스크롤러 하나라 화면이 바뀌어도 스크롤 위치가 그대로 남았다(긴 목록 아래에서 연 상세가 중간부터 보였다).
+// 새 화면은 맨 위(주소에 #id가 있으면 그 요소), 뒤로·앞으로 가기는 그 기록에서 보던 위치로 돌아간다.
+// ponytail: 복원은 그 순간 그려진 높이까지다. 데이터를 늦게 받는 화면은 덜 내려간다. 필요하면 화면이 준비된 뒤 다시 맞춘다.
+function useScrollOnNavigate(main: React.RefObject<HTMLElement | null>) {
+  const { pathname, hash, key } = useLocation();
+  const navigationType = useNavigationType();
+  const positions = useRef(new Map<string, number>());
+  const current = useRef(key);
+  const screen = useRef(screenOf(pathname));
+
+  // 스크롤 이벤트는 그리기 단계에 오므로, 기록 키는 레이아웃 단계에서 미리 바꿔 둔다(줄어든 새 화면의 위치가 지난 기록에 덮이지 않게).
+  useLayoutEffect(() => { current.current = key; }, [key]);
+  useEffect(() => {
+    const element = main.current;
+    if (!element) return;
+    const record = () => positions.current.set(current.current, element.scrollTop);
+    element.addEventListener('scroll', record, { passive: true });
+    return () => element.removeEventListener('scroll', record);
+  }, [main]);
+
+  useLayoutEffect(() => {
+    const next = screenOf(pathname);
+    if (screen.current === next) return;
+    screen.current = next;
+    const element = main.current;
+    if (!element) return;
+    const anchor = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    if (navigationType === 'POP') element.scrollTop = positions.current.get(key) ?? 0;
+    else if (anchor) anchor.scrollIntoView({ block: 'start' });
+    else element.scrollTop = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면이 바뀔 때만 맞춘다. 키·방식은 그때의 값을 읽는다.
+  }, [pathname]);
 }
 
 // 화면이 바뀌면 포커스를 본문으로 옮긴다. 사이드바 링크에 남겨 두면 낭독기는 화면이 바뀐 것을 모르고, 키보드는 본문까지 다시 Tab을 눌러야 했다.
 // 화면이 이미 포커스를 둔 곳(본문 안: 경로로 바뀌는 서버 상세의 탭, 밀기 패널의 첫 칸, 대화 상자)은 그대로 둔다.
 // 누른 본문 링크가 사라져 body로 떨어진 경우는 옮긴다.
 function useFocusMainOnNavigate(panelSlot: HTMLElement | null) {
-  const main = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  useScrollOnNavigate(main);
   // 첫 화면은 옮기지 않는다. 플래그가 아니라 지난 경로와 비교한다: StrictMode는 effect를 두 번 돌려 플래그가 첫 화면에서 풀린다.
   const seen = useRef(pathname);
   useEffect(() => {
@@ -56,11 +107,12 @@ export function MainLayout() {
     <BreadcrumbProvider>
     <PanelSlotContext.Provider value={panelSlot}>
     <DocumentTitle failureCount={failureCount} />
-    <div className="flex flex-col h-dvh overflow-hidden bg-bg">
-      {/* 본문 바로가기 (accessibility) */}
+    {/* safe-sheet: 노치·둥근 모서리 쪽(위·좌우)의 안전 영역만큼 셸 전체를 들인다(index.html의 viewport-fit=cover). 데스크톱에서는 0이다. */}
+    <div className="flex flex-col h-dvh overflow-hidden bg-bg safe-sheet">
+      {/* 본문 바로가기: 대상은 본문 스크롤러(<main tabIndex=-1>)라 포커스가 본문 랜드마크로 옮겨 가고, 방향키로 바로 스크롤된다. */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-skip focus:px-4 focus:py-2 focus:bg-accent focus:text-accent-text focus:rounded-lg focus: focus:text-sm focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-skip focus:px-4 focus:py-2 focus:bg-accent focus:text-accent-text focus:rounded-lg focus:text-sm focus:shadow-lg"
       >
         본문 바로가기
       </a>
@@ -87,17 +139,23 @@ export function MainLayout() {
 
           <div className="flex flex-1 overflow-hidden relative">
             {/* full-bleed content on the bg-main canvas, 24px padding (16px mobile) */}
-            <main id="main-content" className="flex-1 flex flex-col overflow-hidden relative min-w-0 bg-bg">
-              {/* 하단 내비·safe area는 pb-safe-bottom과 맞추고, 역방향 탐색의 상단 포커스 링도 보호한다. */}
-              {/* 화면 이동 뒤 포커스가 오는 곳(tabIndex -1, Tab 순서에는 없다). 스크롤 영역이라 포커스를 받으면 방향키·Space로 바로 스크롤된다.
-                  영역 전체를 감싸므로 링을 그리지 않는다. */}
-              <div ref={mainRef} tabIndex={-1} data-scroll-y className="outline-none flex-1 overflow-y-auto scroll-pt-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:scroll-p-1 motion-safe:scroll-smooth [scrollbar-gutter:stable]">
-                <div className="flex flex-col min-h-full pb-safe-bottom lg:pb-0">
-                  <div className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack flex-1 w-full max-w-290 mx-auto">
-                    <Outlet />
-                  </div>
-                  <Footer />
+            {/* 본문 스크롤러가 곧 <main>이다. 화면 이동 뒤와 본문 바로가기의 포커스가 오는 곳(tabIndex -1, Tab 순서에는 없다)이라
+                포커스를 받으면 본문 랜드마크로 낭독되고 방향키·Space로 바로 스크롤된다. 영역 전체를 감싸므로 링을 그리지 않는다.
+                scroll-padding: 하단 내비·safe area(pb-safe-bottom과 같은 값)와 역방향 탐색의 상단 포커스 링을 비켜 둔다. 고정 저장 줄(data-sticky-submit)이
+                있는 화면은 그 높이만큼 더 비켜, Tab으로 내려간 칸이 저장 줄 밑에 숨지 않는다.
+                스크롤은 즉시 움직인다: Tab마다 부드러운 스크롤(약 370ms)이 따라와 포커스가 화면을 늦게 쫓아갔다. */}
+            <main
+              id="main-content"
+              ref={mainRef}
+              tabIndex={-1}
+              data-scroll-y
+              className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] has-[[data-sticky-submit]]:scroll-pb-[calc(9rem+env(safe-area-inset-bottom,0px))] lg:scroll-p-1 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
+            >
+              <div className="flex flex-col min-h-full pb-safe-bottom lg:pb-0">
+                <div className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack flex-1 w-full max-w-290 mx-auto">
+                  <Outlet />
                 </div>
+                <Footer />
               </div>
             </main>
           </div>

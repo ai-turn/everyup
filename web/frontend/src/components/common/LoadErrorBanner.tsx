@@ -22,7 +22,7 @@ function useFocusRegionOnRemoval() {
       const region = element.parentElement?.closest<HTMLElement>('[role="tabpanel"], section, [role="region"], dialog, [role="dialog"], main');
       requestAnimationFrame(() => {
         if (document.activeElement && document.activeElement !== document.body) return;
-        const target = region?.querySelector<HTMLElement>('h1, h2, h3') ?? region ?? document.querySelector<HTMLElement>('#main-content [tabindex="-1"]');
+        const target = region?.querySelector<HTMLElement>('h1, h2, h3') ?? region ?? document.getElementById('main-content');
         if (!target) return;
         if (!target.hasAttribute('tabindex') && target.tabIndex < 0) target.setAttribute('tabindex', '-1');
         target.focus({ preventScroll: true });

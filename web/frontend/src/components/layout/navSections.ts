@@ -13,11 +13,9 @@ export interface NavTarget {
 }
 
 export interface NavSection extends NavTarget {
-  /** 사이드바 그룹 헤더. 없으면 맨 위 그룹 */
-  group?: '모니터링 대상' | '관리';
   /** 사이드바가 없는 폭(`lg` 미만)에서 들어가는 곳 — 하단 내비 또는 더보기 */
   mobile: 'bottom' | 'more';
-  /** 더보기 카드 설명 */
+  /** 더보기 카드 설명. 제목을 되풀이하기만 하면 두지 않는다 */
   description?: string;
   /** 이 섹션에 담기는 다른 경로 prefix(상세 화면). 사이드바 활성 항목·첫 크럼이 이 섹션을 가리킨다 */
   aliases?: string[];
@@ -35,9 +33,9 @@ export interface NavChild {
 export const NAV_SECTIONS: NavSection[] = [
   { to: '/', label: '개요', icon: LayoutDashboard, mobile: 'bottom' },
   // 전체 로그(/logs)는 사이드바에 없는 서버 섹션의 화면이다(설계 6.6). Docker 환경은 서버다(ADR 0012).
-  { to: '/servers', label: '서버', icon: Server, group: '모니터링 대상', mobile: 'bottom', aliases: ['/logs'] },
-  { to: '/alerts', label: '알림', icon: Bell, group: '관리', mobile: 'bottom' },
-  { to: '/settings', label: '환경 설정', icon: Settings, group: '관리', mobile: 'more', description: 'EveryUp 환경을 설정합니다.',
+  { to: '/servers', label: '서버', icon: Server, mobile: 'bottom', aliases: ['/logs'] },
+  { to: '/alerts', label: '알림', icon: Bell, mobile: 'bottom' },
+  { to: '/settings', label: '환경 설정', icon: Settings, mobile: 'more',
     children: [
       { to: '/settings/maintenance', label: '점검 시간' },
       { to: '/settings/users', label: '사용자', adminOnly: true },

@@ -8,7 +8,7 @@ import { uptimeFixture } from './fixtures/uptime';
 const openPalette = async (page: Page) => {
   await page.evaluate(() => window.dispatchEvent(new Event('everyup:command-palette')));
   const palette = page.getByRole('dialog', { name: '검색' });
-  await palette.getByRole('textbox').fill('전체 로그');
+  await palette.getByRole('combobox').fill('전체 로그');
   return palette.getByRole('option', { name: /^전체 로그/ }).first();
 };
 

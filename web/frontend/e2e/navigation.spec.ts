@@ -56,7 +56,7 @@ test.describe('desktop', () => {
 
   test('moving to another screen from the sidebar puts focus on the body, but a focused tab keeps it', async ({ page }) => {
     await page.goto('./');
-    const body = page.locator('main [data-scroll-y]');
+    const body = page.locator('#main-content');
     await expect(mainNav(page)).toBeVisible();
     // 첫 화면은 포커스를 옮기지 않는다: 첫 Tab은 본문 바로가기다.
     await page.keyboard.press('Tab');
@@ -195,7 +195,7 @@ test.describe('desktop', () => {
     await page.goto('./alerts');
     await page.getByRole('button', { name: /^검색/ }).click();
     const palette = page.getByRole('dialog', { name: '검색' });
-    const input = palette.getByRole('textbox', { name: '검색' });
+    const input = palette.getByRole('combobox', { name: '검색' });
     await input.fill('서버');
     await expect(palette.getByRole('option', { name: '서버', exact: true })).toBeVisible();
     await input.fill('');

@@ -3,7 +3,7 @@ import { THEMES } from '../src/contexts/themes';
 
 const payment = './servers/agent_demo_01/containers/shop%3Apayment-worker';
 
-for (const scenario of ['정상 운영', '확인 필요']) {
+for (const scenario of ['정상 운영', '장애 있음']) {
   test(`${scenario} demo collection preserves its intended status after three minutes`, async ({ page }) => {
     await page.clock.install();
     await page.goto('./');
