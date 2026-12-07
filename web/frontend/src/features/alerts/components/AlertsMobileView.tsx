@@ -1,7 +1,7 @@
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { useState } from 'react';
-import { Button, FilterChips, IconButton, ListViewToggle, PageHeader, ResourceTable, Stat, StatusLight, Toggle } from '../../../components/common';
+import { Button, FilterChips, IconButton, ListViewToggle, PageHeader, ResourceTable, SELECTED_CELL, Stat, StatusLight, Toggle } from '../../../components/common';
 import { useListView } from '../../../hooks/useListView';
 import type { ListView } from '../../../components/common/ListViewToggle';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
@@ -92,7 +92,8 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
 
       {/* Tab Bar — 탭 줄이 목록 제목 줄이다. 보기 전환은 데스크톱처럼 오른쪽 끝에 둔다. */}
       <div className="flex items-center gap-2">
-        <div role="tablist" aria-label="알림" className="flex min-w-0 flex-1 rounded-xl border border-border bg-surface-hover p-1">
+        {/* 세그먼트 모양 탭(DESIGN.md §4.6): 트랙은 채움 없는 테두리, 선택 칸은 SegmentedControl과 같은 SELECTED_CELL이다. */}
+        <div role="tablist" aria-label="알림" className="flex min-w-0 flex-1 gap-0.5 rounded-lg border border-border p-px">
           {tabs.map(tab => (
             <button
               key={tab.key}
@@ -100,13 +101,14 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
               aria-selected={activeTab === tab.key}
               aria-controls={`alerts-mobile-panel-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex-1 flex items-center justify-center gap-1.5 whitespace-nowrap py-2.5 rounded-lg text-sm transition-colors ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2.5 type-label transition-[color,background-color,box-shadow] ${
                 activeTab === tab.key
-                  ? 'bg-surface text-text shadow-sm'
-                  : 'text-text-muted'
+                  ? SELECTED_CELL
+                  : 'text-text-muted hover:text-text active:bg-border'
               }`}
             >
-              {tab.label}
+              {/* 380px보다 좁으면 앞의 `알림`을 화면에서만 숨긴다(이름은 그대로). 다 보이면 320px에서 세 탭 글자가 겹쳤다. */}
+              {tab.label.startsWith('알림 ') ? <span><span className="max-[23.75rem]:sr-only">알림 </span>{tab.label.slice(3)}</span> : tab.label}
               <TabCountBadge count={tab.count} />
             </button>
           ))}

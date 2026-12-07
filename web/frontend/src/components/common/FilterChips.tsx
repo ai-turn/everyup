@@ -26,10 +26,11 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
       : 'border-transparent text-text-muted hover:text-text'}`;
     return (
       // 상태 탭은 줄을 바꾼다(DESIGN.md §3.9). 320px에서 가로로 밀었더니 `대기`·`정상`이 흐린 가장자리 너머에 숨어, 개수를 한눈에 볼 수 없었다.
-      <div role="group" aria-label={ariaLabel} className="flex min-w-0 flex-wrap items-center gap-x-4 sm:gap-x-5">
+      // 휴대폰 간격은 12px이다: 16px이면 380px 아래에서 탭 하나만 다음 줄로 떨어졌다. `전체`의 개수도 다른 탭과 같은 흐린 숫자다.
+      <div role="group" aria-label={ariaLabel} className="flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-5">
         <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={tab(value === null)}>
           <span>전체</span>
-          {total !== undefined && <span className="rounded-full bg-surface-hover px-1.5 type-caption tabular-nums text-text-muted">{total}</span>}
+          {total !== undefined && <span className="type-caption tabular-nums text-text-faint">{total}</span>}
         </button>
         {options.map((option) => {
           const selected = value === option.value;
