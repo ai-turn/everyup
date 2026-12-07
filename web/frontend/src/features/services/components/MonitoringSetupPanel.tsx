@@ -1,6 +1,7 @@
 import { Button } from '../../../components/common/Button';
 import type { CollectorSetupStatus } from '../../../services/api/agents';
 import { useSetupStatus } from '../useSetupStatus';
+import { useIsAdmin } from '../../../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { ReceiptPanel } from './TelemetryReceiptStatus';
 import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
@@ -132,7 +133,12 @@ function SetupStep({
   );
 }
 
-export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, onInstrument, onAddCapability, compact = false, className = '', onSettledChange }: Props) {
+export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, className = '', onSettledChange }: Props) {
+  // 설치·상세 수집 설정·기능 추가는 관리자 쓰기다(서버가 거절한다). 읽기 전용 계정에게는 단계와 상태만 보인다(DESIGN §4.11).
+  const isAdmin = useIsAdmin();
+  const onInstall = isAdmin ? install : undefined;
+  const onInstrument = isAdmin ? instrument : undefined;
+  const onAddCapability = isAdmin ? addCapability : undefined;
   const statusRequest = useSetupStatus<CollectorSetupStatus>(setupStatus === undefined ? `/agents/${agent.id}/setup-status` : null);
   const status = setupStatus ?? statusRequest.data;
   const report = agent.capabilities;

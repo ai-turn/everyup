@@ -76,6 +76,10 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await openInApp(page, '/servers/server_mock_staging_empty/infrastructure');
   await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: '아직 연결한 인프라가 없습니다' })).toBeVisible();
   await expect(page.getByRole('tabpanel')).toContainText('관리자가 연결하면 여기에 보입니다.');
+  // 서버 개요도 연결·설치 버튼 대신 같은 안내다.
+  await openInApp(page, '/servers/server_mock_staging_empty');
+  await expect(page.getByRole('tabpanel')).toContainText('관리자가 기능을 연결하면 여기에 보입니다.');
+  await expect(page.getByRole('tabpanel').getByRole('link', { name: /연결|추가/ })).toHaveCount(0);
 
   // 사이드바의 환경 설정 하위 항목: 관리자 전용(사용자·API 토큰·감사 로그)은 없다.
   const nav = sidebar.getByRole('navigation', { name: '주 메뉴' });

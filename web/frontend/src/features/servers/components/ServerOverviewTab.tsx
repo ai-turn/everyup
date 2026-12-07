@@ -19,6 +19,7 @@ import type { UptimeOverviewDay } from '../../uptime/historyDays';
 import { appPath, CONNECT_STATE, SERVER_CAPABILITIES, serverPath, type ServerCapability } from '../serverPaths';
 import { capabilityUnverified, type ServerRow } from '../serverStatus';
 import { IncidentBanners } from './IncidentBanners';
+import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 import { Server } from 'lucide-react';
 
 interface Kpi { label: string; value: ReactNode; unit?: string; note?: string; warn?: boolean }
@@ -184,6 +185,8 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const { data: metrics, loading: metricsLoading, error: metricsError, retry: retryMetrics } = useInfraMetrics(infra?.id ?? '', range, refreshToken);
 
   // 연결은 데이터가 보일 자리(기능 탭)에서 시작한다. 개요는 그 탭으로 옮기면서 대화 상자를 열어 달라고만 한다(연결 진입점 정리 D2).
+  // 연결·설치는 관리자 쓰기다. 읽기 전용 계정에게는 버튼 대신 관리자가 하면 보인다고 말한다(DESIGN §4.11).
+  const isAdmin = useIsAdmin();
   const connectTo = (key: ServerCapability) => ({ to: serverPath(row.server.id, key), state: { [CONNECT_STATE]: true } });
   const unknown = (key: ServerCapability) => capabilityUnverified(row, key);
   const connected = SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] !== null || unknown(key));
@@ -193,15 +196,15 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
 
   if (connected.length === 0 && row.containers === null) {
     return (
-      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description="업타임 모니터는 설치 없이 바로 추가할 수 있습니다. 다른 기능은 연결하면 API Key와 설정 예시를 받습니다.">
-        <div className="flex flex-wrap justify-center gap-2">
+      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description={isAdmin ? '업타임 모니터는 설치 없이 바로 추가할 수 있습니다. 다른 기능은 연결하면 API Key와 설정 예시를 받습니다.' : '관리자가 기능을 연결하면 여기에 보입니다.'}>
+        <AdminOnly><div className="flex flex-wrap justify-center gap-2">
           <ButtonLink {...connectTo('uptime')}>{connectAction('uptime')}</ButtonLink>
           {SERVER_CAPABILITIES.filter(({ key }) => key !== 'uptime').map(({ key }) => (
             <ButtonLink key={key} variant="secondary" {...connectTo(key)}>{connectAction(key)}</ButtonLink>
           ))}
           {/* 설치 창을 여는 조작이라 버튼이다. */}
           {onInstallDocker && <Button variant="secondary" onClick={onInstallDocker}>{DOCKER_INSTALL}</Button>}
-        </div>
+        </div></AdminOnly>
       </EmptyState>
     );
   }
@@ -252,7 +255,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
       </div>
     ) }] : []),
   ];
-  const connect = connectable.length > 0 || onInstallDocker ? [{ key: 'connect', node: (
+  const connect = isAdmin && (connectable.length > 0 || onInstallDocker) ? [{ key: 'connect', node: (
     <section aria-labelledby="server-connectable" className="space-y-label">
       <h2 id="server-connectable" className="type-section-title text-text">연결할 수 있는 기능</h2>
       <div className="flex flex-wrap gap-x-4">
