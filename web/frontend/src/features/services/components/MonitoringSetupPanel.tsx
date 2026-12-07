@@ -6,9 +6,9 @@ import { ReceiptPanel } from './TelemetryReceiptStatus';
 import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
 import { environmentState } from '../environmentState';
 import { lastReceipt, receiptState } from '../../telemetry/signals';
+import { ALL_CAPABILITIES, setupGuide, type SetupState } from '../setupGuide';
 import type {
-	AgentCollectionCapability,
-	AgentCapabilityState,
+  AgentCollectionCapability,
   AgentCapabilityStatus,
   AgentServiceSnapshot,
   ConnectedAgent,
@@ -16,38 +16,38 @@ import type {
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { Check, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 
-const PROFILE_CAPABILITIES: { capability: AgentCollectionCapability; label: string }[] = (
-  ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] as const
-).map((capability) => ({ capability, label: DOCKER_CAPABILITY_NAME[capability] }));
+const PROFILE_CAPABILITIES = ALL_CAPABILITIES.map((capability) => ({ capability, label: DOCKER_CAPABILITY_NAME[capability] }));
 
+// 수집 범위 선택(SegmentedControl)과 같은 이름이다.
 const profileLabels = {
-  'all-in-one': '전체 수집',
-  basic: '기본 수집',
+  'all-in-one': '전체',
+  basic: '기본',
   custom: '사용자 지정',
 } as const;
 
+// 원인 뒤에 할 일을 붙인다. 고칠 수 없는 이유는 무엇이 계속 되는지 말한다(capabilities.go의 판정 순서).
 const capabilityReasons: Record<string, string> = {
-  disabled: '설정에서 꺼져 있습니다',
-  docker_unreachable: 'Docker 소켓에 연결할 수 없습니다',
-  hostfs_unavailable: '호스트 파일시스템 마운트를 확인하세요',
-  unsupported_arch: '지원하지 않는 CPU 아키텍처입니다',
-  kernel_unknown: '호스트 커널을 확인할 수 없습니다',
-  unsupported_kernel: 'eBPF를 지원하지 않는 커널입니다',
-  btf_missing: '커널 BTF 정보가 없습니다',
-  docker_required: 'Docker 자동 탐색이 필요합니다',
-  observer_not_running: 'eBPF Observer가 실행 중이 아닙니다',
-  automatic_tracing_unavailable: 'API 요청 자동 수집을 먼저 사용할 수 있어야 합니다',
-  not_enabled: '고급 분산 트레이싱 옵션이 꺼져 있습니다',
-  kernel_too_old: 'Linux 5.17 이상이 필요합니다',
-  kernel_lockdown: '커널 Lockdown 정책이 eBPF 쓰기를 차단합니다',
-  lockdown_unknown: '커널 Lockdown 상태를 확인해야 합니다',
+  disabled: '수집 범위에서 뺀 기능입니다',
+  docker_unreachable: 'Docker 소켓에 연결하지 못했습니다. Docker가 실행 중인지와 Docker Collector의 Docker 소켓 마운트를 확인하세요',
+  hostfs_unavailable: '호스트 파일시스템을 읽지 못했습니다. Docker Collector의 호스트 마운트를 확인하세요',
+  unsupported_arch: '이 CPU 아키텍처에서는 쓸 수 없습니다(amd64·arm64만). 나머지 수집은 계속됩니다',
+  kernel_unknown: '호스트 커널 버전을 읽지 못했습니다. Docker Collector의 호스트 마운트를 확인하세요',
+  unsupported_kernel: 'Linux 5.8 이상(RHEL 계열은 4.18 이상)이 필요합니다. 나머지 수집은 계속됩니다',
+  btf_missing: '커널 BTF 정보가 없어 쓸 수 없습니다. BTF를 켠 커널이 필요하고, 나머지 수집은 계속됩니다',
+  docker_required: '컨테이너 상태 수집을 함께 켜야 합니다',
+  observer_not_running: 'eBPF Observer가 실행 중이 아닙니다. 설치 명령을 다시 실행하세요',
+  automatic_tracing_unavailable: 'API 요청 자동 수집을 먼저 쓸 수 있어야 합니다',
+  not_enabled: '선택 기능이 꺼져 있습니다. API 요청 수집은 그대로입니다',
+  kernel_too_old: 'Linux 5.17 이상이 필요합니다. API 요청 수집은 그대로입니다',
+  kernel_lockdown: '커널 Lockdown 정책이 eBPF 쓰기를 막습니다. API 요청 수집은 그대로입니다',
+  lockdown_unknown: '커널 Lockdown 상태를 읽지 못했습니다. API 요청 수집은 그대로입니다',
 };
-
-type SetupState = 'ready' | 'waiting' | 'issue' | 'optional';
 
 interface SetupStepProps {
   number: number;
   title: string;
+  /** 단계 제목의 수준. 가이드 제목 바로 아래다. */
+  heading: 'h3' | 'h4';
   description: string;
   state: SetupState;
   stateLabel: string;
@@ -68,11 +68,6 @@ interface Props {
   className?: string;
 }
 
-function capabilityState(status?: AgentCapabilityStatus): SetupState {
-  if (!status) return 'waiting';
-  return status.state === 'available' ? 'ready' : 'issue';
-}
-
 function capabilityLabel(status?: AgentCapabilityStatus): string {
   if (!status) return '확인 중';
   if (status.state === 'available') return '완료';
@@ -86,15 +81,19 @@ function capabilityDetail(status?: AgentCapabilityStatus): string | undefined {
   return capabilityReasons[status.reason] ?? status.detail ?? status.reason;
 }
 
-function combineCapabilityState(states: (AgentCapabilityState | undefined)[]): SetupState {
-  if (states.every((state) => state === 'available')) return 'ready';
-  if (states.some((state) => state === 'degraded' || state === 'unavailable')) return 'issue';
-  return 'waiting';
-}
+// 단계 표시는 설치 진행 표시(SetupProgress)와 같은 20px 원이다. 상태는 원 모양과 글자로도 말한다(채움만으로 가르지 않는다).
+// 대기·선택은 상태가 아니라 아직이라 중립 테두리다: 강조색은 현재 위치·선택에만 쓴다(DESIGN §1.4).
+const APPEARANCE: Record<SetupState, { circle: string; badge: string }> = {
+  ready: { circle: 'bg-ok text-bg', badge: 'text-ok-text' },
+  waiting: { circle: 'border border-border-strong text-text-muted', badge: 'text-text-muted' },
+  issue: { circle: 'border border-attn text-attn-text', badge: 'text-attn-text' },
+  optional: { circle: 'border border-border-strong text-text-muted', badge: 'text-text-muted' },
+};
 
 function SetupStep({
   number,
   title,
+  heading: Heading,
   description,
   state,
   stateLabel,
@@ -102,61 +101,31 @@ function SetupStep({
   actionLabel,
   onAction,
 }: SetupStepProps) {
-  const appearance = {
-    ready: {
-      icon: <Check size={14} />,
-      circle: 'bg-ok text-surface',
-      badge: 'bg-ok-bg text-ok-text',
-    },
-    waiting: {
-      icon: String(number),
-      circle: 'bg-accent-bg text-text',
-      badge: 'bg-wait/10 text-text-muted',
-    },
-    issue: {
-      icon: '!',
-      circle: 'bg-attn/15 text-attn-text',
-      badge: 'bg-attn-bg text-attn-text',
-    },
-    optional: {
-      icon: String(number),
-      // 선택 기능은 상태가 아니라 분류다 — 색 칩 대신 중립(DESIGN §5.3).
-      circle: 'bg-surface-hover text-text-muted',
-      badge: 'text-text-muted',
-    },
-  }[state];
-
+  const appearance = APPEARANCE[state];
+  // 단계는 상자에 담지 않고 열로 둔다(DESIGN §3.1). 상자 안의 틴트 배지·틴트 상세 상자가 대비를 깎고 왼쪽 기준선을 셋으로 갈랐다.
   return (
-    <div className="flex min-w-0 flex-col rounded-md bg-surface-hover p-3">
-      <div className="flex items-start gap-3">
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full type-caption ${appearance.circle}`}>
-          {appearance.icon}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-1.5">
-            <h3 className="type-label text-text">{title}</h3>
-            <span className={`shrink-0 rounded px-1.5 py-0.5 type-caption ${appearance.badge}`}>
-              {stateLabel}
-            </span>
+    <div className="flex min-w-0 items-start gap-3">
+      <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full type-label-sm ${appearance.circle}`}>
+        {state === 'ready' ? <Check /> : state === 'issue' ? '!' : number}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <Heading className="type-label text-text">{title}</Heading>
+          <span className={`type-caption ${appearance.badge}`}>{stateLabel}</span>
+        </div>
+        <p data-gap="intra" className="mt-intra type-body text-text-muted">{description}</p>
+        {(detail || (actionLabel && onAction)) && (
+          // 설명 → 상세·조작 8px, 상세 → 조작 8px. 버튼은 글자 폭이다.
+          <div className="mt-label flex flex-col items-start gap-label">
+            {detail && <p className={`type-body ${state === 'issue' ? 'text-attn-text' : 'text-text-muted'}`}>{detail}</p>}
+            {actionLabel && onAction && (
+              <Button variant="secondary" size="sm" onClick={onAction}>
+                {actionLabel}
+              </Button>
+            )}
           </div>
-          <p className="mt-1 type-body text-text-muted">{description}</p>
-        </div>
+        )}
       </div>
-      {(detail || (actionLabel && onAction)) && (
-        // 단계 머리 → 상세·조작 8px, 상세 → 조작 8px. flex-col이라 버튼이 이전처럼 폭을 채운다.
-        <div className="mt-2 flex flex-col gap-label">
-      {detail && (
-        <p className={`rounded-md px-2 py-1.5 type-body ${state === 'issue' ? 'bg-attn/5 text-attn-text' : 'bg-surface-hover text-text-muted'}`}>
-          {detail}
-        </p>
-      )}
-      {actionLabel && onAction && (
-        <Button variant="secondary" size="sm" onClick={onAction}>
-          {actionLabel}
-        </Button>
-      )}
-        </div>
-      )}
     </div>
   );
 }
@@ -166,36 +135,15 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
   const status = setupStatus ?? statusRequest.data;
   const report = agent.capabilities;
   const profile = agent.profile;
-  const enabledCapabilities = profile?.capabilities.length
-    ? profile.capabilities
-    : PROFILE_CAPABILITIES.map((item) => item.capability);
+  const guide = setupGuide(agent, status, Boolean(statusRequest.error));
+  const { enabled: enabledCapabilities, connected, basicState, tracingState, requiredReady, requiredTotal, requiredComplete } = guide;
   const enabledCapabilityLabels = PROFILE_CAPABILITIES
     .filter((item) => enabledCapabilities.includes(item.capability))
     .map((item) => item.label);
   const unavailableCapabilities = PROFILE_CAPABILITIES
     .filter((item) => !enabledCapabilities.includes(item.capability));
-  const unavailableCapabilityLabels = unavailableCapabilities.map((item) => item.label);
-  const connected = Boolean(status?.connected) && !statusRequest.error;
   const installed = environmentState(agent) !== 'install';
-  const received = (signal: string) => Boolean(status?.signals.some(item => item.signal === signal));
-  const containerCollectionEnabled = enabledCapabilities.includes('uptime') || enabledCapabilities.includes('logs');
-  const infrastructureEnabled = enabledCapabilities.includes('infrastructure');
-  const apiEnabled = enabledCapabilities.includes('api');
-  const basicCapabilityState = containerCollectionEnabled || infrastructureEnabled
-    ? combineCapabilityState([
-      ...(containerCollectionEnabled ? [report?.containerMonitoring.state] : []),
-      ...(infrastructureEnabled ? [report?.hostMetrics.state] : []),
-    ])
-    : 'optional';
-  const basicDataReady = (!enabledCapabilities.includes('uptime') || received('uptime')) && (!enabledCapabilities.includes('logs') || received('logs')) && (!infrastructureEnabled || received('infrastructure'));
-  const basicState = basicCapabilityState === 'ready' && (!connected || !basicDataReady) ? 'waiting' : basicCapabilityState;
-  const traceCapabilityState = apiEnabled ? capabilityState(report?.automaticTracing) : 'optional';
-  const tracingState = traceCapabilityState === 'ready' && (!connected || !received('traces')) ? 'waiting' : traceCapabilityState;
   const injectable = services.filter((service) => service.runtime === 'java' || service.runtime === 'node');
-  const metricsEnabled = enabledCapabilities.includes('metrics');
-  const requiredTotal = 1 + Number(containerCollectionEnabled || infrastructureEnabled) + Number(apiEnabled) + Number(metricsEnabled);
-  const requiredReady = Number(connected && status?.configApplied) + Number(basicState === 'ready') + Number(tracingState === 'ready') + Number(metricsEnabled && connected && received('metrics'));
-  const requiredComplete = requiredReady === requiredTotal;
   // 설정이 끝나고 기대한 데이터가 모두 들어오면 단계 카드·수신 목록을 접는다 — 완료된 환경에서도
   // 첫 화면 절반(약 430px)을 차지했다. 문제가 하나라도 있으면 펼친 채로 둔다. 모달(compact)은 설정 과정 자체라 접지 않는다.
   const expectedSignals = enabledCapabilities.map(capability => capability === 'api' ? 'traces' : capability);
@@ -204,56 +152,56 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
   const [expandedByUser, setExpandedByUser] = useState<boolean | null>(null);
   const expanded = expandedByUser ?? !settled;
   const basicProblem = [
-    ...(containerCollectionEnabled ? [report?.containerMonitoring] : []),
-    ...(infrastructureEnabled ? [report?.hostMetrics] : []),
+    ...(guide.containerCollection ? [report?.containerMonitoring] : []),
+    ...(guide.infrastructure ? [report?.hostMetrics] : []),
   ]
     .find((status) => status && status.state !== 'available');
   const basicIssue = basicState === 'optional'
-    ? '현재 프로필에서 수집하지 않습니다.'
+    ? '이 수집 범위에서는 수집하지 않습니다.'
     : capabilityDetail(basicProblem);
   const traceDetail = capabilityDetail(report?.automaticTracing);
   const propagation = report?.contextPropagation;
   const propagationDetail = propagation
-    ? `서비스 간 트레이스 연결: ${capabilityLabel(propagation)}${capabilityDetail(propagation) ? ` · ${capabilityDetail(propagation)}` : ''}`
+    ? `앱 간 트레이스 연결: ${capabilityLabel(propagation)}${capabilityDetail(propagation) ? ` · ${capabilityDetail(propagation)}` : ''}`
     : undefined;
   const host = report
     ? [report.host.os, report.host.kernelVersion && `kernel ${report.host.kernelVersion}`, report.host.arch]
       .filter(Boolean)
       .join(', ')
     : '';
-  const basicTitle = containerCollectionEnabled && infrastructureEnabled
-    ? '컨테이너·로그·호스트'
-    : containerCollectionEnabled ? '컨테이너·로그'
-    : infrastructureEnabled ? '호스트 인프라'
+  const { containerCollection, infrastructure } = guide;
+  const basicTitle = containerCollection && infrastructure
+    ? '컨테이너·로그·인프라'
+    : containerCollection ? '컨테이너·로그'
+    : infrastructure ? '인프라'
     : '기본 수집';
-  const basicDescription = containerCollectionEnabled && infrastructureEnabled
-    ? '컨테이너 상태, stdout 로그와 호스트 메트릭을 수집합니다.'
-    : containerCollectionEnabled ? '컨테이너 상태와 stdout 로그를 수집합니다.'
-    : infrastructureEnabled ? '호스트 CPU·메모리·디스크를 수집합니다.'
-    : '이 프로필에서는 별도 기본 Docker Collector를 시작하지 않습니다.';
+  const basicDescription = containerCollection && infrastructure
+    ? '컨테이너 상태, stdout 로그와 인프라를 수집합니다.'
+    : containerCollection ? '컨테이너 상태와 stdout 로그를 수집합니다.'
+    : infrastructure ? '호스트 CPU·메모리·디스크를 수집합니다.'
+    : '이 수집 범위에서는 기본 Docker Collector를 시작하지 않습니다.';
+  // 모달·패널(compact)은 그 창의 h2 아래라 h3이다. 서버 개요에서는 섹션(h2)이다.
+  const Heading = compact ? 'h3' : 'h2';
+  const stepHeading = compact ? 'h4' : 'h3';
 
   return (
-    <section className={className}>
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          {/* 진행 배지는 제목의 메타다 — 가운데가 아니라 기준선에 맞춘다(DESIGN.md §2.2). */}
+    <section className={`@container space-y-heading ${className}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          {/* 진행 수는 제목의 메타다 — 가운데가 아니라 기준선에 맞춘다(DESIGN.md §2.2). 배지 상자 없이 글자로 둔다. */}
           <div className="flex items-baseline gap-2">
-            <h2 className={`${compact ? 'type-label' : 'type-section-title'} text-text`}>Docker Collector 설정 가이드</h2>
-            <span className={`whitespace-nowrap rounded-full px-2 py-0.5 type-caption tabular-nums ${requiredComplete ? 'bg-ok-bg text-ok-text' : 'bg-accent-bg text-text'}`}>
+            <Heading className={`${compact ? 'type-card-title' : 'type-section-title'} text-text`}>Docker Collector 설정 가이드</Heading>
+            <span className={`whitespace-nowrap type-caption tabular-nums ${requiredComplete ? 'text-ok-text' : 'text-text-muted'}`}>
               필수 {requiredReady}/{requiredTotal}
             </span>
           </div>
-          <p className="mt-intra type-body text-text-muted">
-            {requiredComplete
-              ? '기본 모니터링 설정이 완료됐습니다. 필요할 때 상세 수집을 추가하세요.'
-              : '위에서 아래 순서로 확인하면 별도 앱 수정 없이 기본 모니터링을 시작할 수 있습니다.'}
-          </p>
-          <p className="mt-2 flex flex-wrap gap-x-4 type-body text-text-muted">
-            <span>수집 프로필: {profileLabels[profile?.kind ?? 'all-in-one']}</span><span>사용: {enabledCapabilityLabels.join(', ')}</span>
-            {unavailableCapabilityLabels.length > 0 && <span>미선택: {unavailableCapabilityLabels.join(', ')}</span>}
+          <p className="mt-intra flex flex-wrap gap-x-4 type-body text-text-muted">
+            <span>수집 범위: {profileLabels[profile?.kind ?? 'all-in-one']}</span><span>사용: {enabledCapabilityLabels.join(', ')}</span>
+            {/* 연결 버튼이 있으면 그 줄이 미선택 기능을 말한다. */}
+            {!onAddCapability && unavailableCapabilities.length > 0 && <span>미선택: {unavailableCapabilities.map((item) => item.label).join(', ')}</span>}
           </p>
           {onAddCapability && unavailableCapabilities.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-label flex flex-wrap gap-2">
               {unavailableCapabilities.map((item) => (
                 <Button key={item.capability} variant="secondary" size="sm" onClick={() => onAddCapability(item.capability)}>
                   <Plus />{item.label} 연결
@@ -280,51 +228,60 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
           </Button>
         </div>
       )}
-      {expanded && <div className="space-y-label">
-      <div className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${compact ? '' : 'xl:grid-cols-4'}`}>
+      {expanded && <div className="space-y-item">
+      {/* 열 수는 가이드가 놓인 폭으로 정한다(밀기 패널·모달·서버 개요, DESIGN §3.8). */}
+      <div className={`grid grid-cols-1 gap-x-6 gap-y-item @lg:grid-cols-2 ${compact ? '' : '@4xl:grid-cols-4'}`}>
         <SetupStep
           number={1}
+          heading={stepHeading}
           title="Docker Collector 설치"
-          description="대상 Docker 서버와 EveryUp을 안전하게 연결합니다."
+          description="이 서버와 EveryUp을 연결합니다."
           state={connected ? 'ready' : 'waiting'}
           // 설치 전인지는 목록·머리말과 같은 판정이다(environmentState). 설치했는데 보고가 끊겼으면 설치하라고 하지 않는다.
-          stateLabel={connected ? '완료' : installed ? '통신 지연' : '설치 대기'}
-          detail={connected ? `Docker Collector ${agent.version ? `v${agent.version}` : ''} 연결됨` : installed ? '최근 2분 동안 Docker Collector 보고가 없습니다. 서버에서 Collector가 실행 중인지 확인하세요.' : '일회용 명령을 서버에서 실행하세요.'}
+          // 끊긴 상태는 머리말 원인(`Docker Collector 보고 없음`)과 같은 말이다.
+          stateLabel={connected ? '완료' : installed ? '보고 없음' : '설치 대기'}
+          detail={connected
+            ? (agent.version ? `Docker Collector v${agent.version} 연결됨` : 'Docker Collector 연결됨')
+            : installed ? '최근 2분 동안 Docker Collector 보고가 없습니다. 서버에서 Docker Collector가 실행 중인지 확인하세요.' : '설치 명령을 서버에서 실행하세요.'}
           actionLabel={onInstall ? (connected || installed ? '다시 설치' : '설치 명령 보기') : undefined}
           onAction={onInstall}
         />
         <SetupStep
           number={2}
+          heading={stepHeading}
           title={basicTitle}
           description={basicDescription}
           state={basicState}
-          stateLabel={basicState === 'optional' ? '미선택' : basicState === 'ready' ? '완료' : basicState === 'issue' ? '확인 필요' : '진단 중'}
+          stateLabel={basicState === 'optional' ? '미선택' : basicState === 'ready' ? '완료' : basicState === 'issue' ? '확인 필요' : guide.basicAwaitingData ? '수신 대기' : '확인 중'}
           detail={basicIssue}
         />
         <SetupStep
           number={3}
+          heading={stepHeading}
           title="API 요청 자동 수집"
           description="eBPF Observer로 코드 변경 없이 응답 시간과 트레이스를 수집합니다."
           state={tracingState}
-          stateLabel={tracingState === 'optional' ? '미선택' : tracingState === 'waiting' ? '첫 요청 대기' : capabilityLabel(report?.automaticTracing)}
-          detail={tracingState === 'optional' ? '현재 프로필에서 수집하지 않습니다.' : traceDetail || propagationDetail}
+          stateLabel={tracingState === 'optional' ? '미선택' : tracingState === 'waiting' ? (report?.automaticTracing ? '수신 대기' : '확인 중') : capabilityLabel(report?.automaticTracing)}
+          detail={tracingState === 'optional' ? '이 수집 범위에서는 수집하지 않습니다.' : traceDetail || propagationDetail}
         />
         <SetupStep
           number={4}
+          heading={stepHeading}
           title="헤더·바디 상세 수집"
-          description="Java·Node.js에 OTel을 붙여 요청 진단 정보를 확장합니다."
+          description="Java·Node.js 앱에 OpenTelemetry를 붙여 요청 진단 정보를 늘립니다."
           state="optional"
           stateLabel="선택 기능"
           detail={injectable.length > 0
-            ? `${injectable.length}개 컨테이너에 안전 적용 가능`
-            : services.length > 0 ? '현재 자동 적용 가능한 Java·Node.js 컨테이너가 없습니다.' : '컨테이너가 발견되면 적용 대상을 확인합니다.'}
+            ? `컨테이너 ${injectable.length}개에 적용할 수 있습니다.`
+            : services.length > 0 ? '자동으로 적용할 수 있는 Java·Node.js 컨테이너가 없습니다.' : '컨테이너가 발견되면 적용 대상을 확인합니다.'}
           actionLabel={injectable.length > 0 && onInstrument ? '상세 수집 설정' : undefined}
           onAction={onInstrument}
         />
       </div>
         <ReceiptPanel
+          heading={stepHeading}
           signals={status?.signals ?? []}
-          expected={enabledCapabilities.map(capability => capability === 'api' ? 'traces' : capability)}
+          expected={expectedSignals}
           error={statusRequest.error}
           note={!connected ? '최근 Docker Collector 통신을 확인하는 중입니다.' : status?.configApplied ? '요청한 수집 설정의 적용을 확인했습니다.' : '설정 적용 확인이 필요합니다. 최신 설치 명령을 실행하세요.'}
         />

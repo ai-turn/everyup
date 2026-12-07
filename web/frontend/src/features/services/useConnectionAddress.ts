@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { env } from '../../config/env';
 import { request } from '../../services/api/base';
-import { getErrorMessage } from '../../utils/errors';
 import { connectionBaseUrl, validConnectionUrl } from './connectionAddress';
 
 export function useConnectionAddress() {
@@ -12,7 +11,7 @@ export function useConnectionAddress() {
     let active = true;
     request<{ publicUrl: string }>('/settings/connection').then(settings => {
       if (active && !edited.current) setBaseUrl(connectionBaseUrl(settings.publicUrl, env.apiBaseUrl, window.location.origin));
-    }).catch(error => { if (active) setError(getErrorMessage(error)); });
+    }).catch(() => { if (active) setError('저장된 연결 주소를 불러오지 못했습니다. 주소를 직접 입력하세요.'); });
     return () => { active = false; };
   }, []);
   return {

@@ -56,11 +56,12 @@ test('a new server appears in the list and the panel ends with a link to it', as
 
   await name.fill('new-box');
   await submit.click();
-  await expect(page.getByRole('status').filter({ hasText: '서버를 만들었습니다' })).toBeVisible();
-  await expect(panel(page)).toContainText('new-box 서버를 추가했습니다');
+  // 결과는 패널 안에만 있다. 토스트는 패널 제목·닫기와 목록의 새 행을 덮어서 띄우지 않는다.
+  await expect(panel(page).getByRole('status')).toContainText('new-box 서버를 추가했습니다');
+  await expect(page.getByText('서버를 만들었습니다')).toHaveCount(0);
   await expect(serverRow(page, 'new-box')).toContainText('연결한 대상 없음');
 
-  await panel(page).getByRole('button', { name: '서버 보기' }).click();
+  await panel(page).getByRole('link', { name: '서버 보기' }).click();
   await expect(page).toHaveURL(/\/servers\/server_mock_[^/]+$/);
   await expect(page.getByRole('heading', { level: 1, name: 'new-box' })).toBeVisible();
   await expect(page.getByText('아직 연결한 기능이 없습니다')).toBeVisible();
@@ -125,6 +126,22 @@ test('Docker Collector is installed inside the panel while the new row waits in 
   await expect(panel(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/servers$/);
   await expect(serverRow(page, 'cache-01')).toBeVisible();
+});
+
+test('a custom range with nothing on says so on submit instead of a dead button', async ({ page }) => {
+  await page.goto('./servers/new');
+  await panel(page).getByRole('textbox', { name: '이름' }).fill('cache-09');
+  await panel(page).getByRole('radio', { name: /^Docker Collector 설치/ }).check();
+  await panel(page).getByRole('button', { name: '사용자 지정', exact: true }).click();
+  const uptime = panel(page).getByRole('switch', { name: '컨테이너 상태 수집' });
+  await uptime.click();
+  await panel(page).getByRole('button', { name: '서버 추가', exact: true }).click();
+  // 오류는 휴대폰에서 화면 밖일 수 있어 포커스를 첫 스위치로 옮긴다. 서버는 만들지 않는다.
+  await expect(panel(page).getByRole('alert')).toHaveText('수집할 기능을 하나 이상 켜세요.');
+  await expect(uptime).toBeFocused();
+  await expect(serverRow(page, 'cache-09')).toHaveCount(0);
+  await uptime.click();
+  await expect(panel(page).getByRole('alert')).toHaveCount(0);
 });
 
 test('leaving the servers page with typed input asks first, and an empty panel just closes', async ({ page }) => {
@@ -214,7 +231,7 @@ test.describe('against the API', () => {
     await panel(page).getByRole('button', { name: '연결 확인' }).click();
     await expect(panel(page).getByRole('status').filter({ hasText: 'Docker Collector 연결을 확인했습니다' })).toBeVisible();
     await expect(serverRow(page, 'cache-02')).not.toContainText('설치 대기');
-    await panel(page).getByRole('button', { name: '서버 보기' }).click();
+    await panel(page).getByRole('link', { name: '서버 보기' }).click();
     await expect(page).toHaveURL(/\/servers\/s-new$/);
   });
 

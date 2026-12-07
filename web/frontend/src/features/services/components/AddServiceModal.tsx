@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/common/Button';
 import { IconButton } from '../../../components/common/IconButton';
 import { CopyButton } from '../../../components/common/CopyButton';
 import { SegmentedControl } from '../../../components/common/SegmentedControl';
 import { Toggle } from '../../../components/common/Toggle';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { useModalDialog } from '../../../hooks/useModalDialog';
 import {
   api,
   type AgentCollectionCapability,
@@ -14,7 +15,7 @@ import {
 } from '../../../services/api';
 import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { useActiveOtelInfrastructure } from '../../servers/useInfrastructureSources';
-import { COPY_ACTION_PRIMARY } from '../../../components/common';
+import { COPY_ACTION_PRIMARY, OptionText } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
@@ -27,8 +28,9 @@ import { env } from '../../../config/env';
 import { QUICKSTART_URL } from '../../../components/layout/DemoHelpLinks';
 import { formatClock } from '../../../utils/incidentFormat';
 import { ApplyScope } from '../../connections/ApplyScope';
+import { focusFirstCapability, noCapabilitySelected } from '../setupGuide';
 import { APPLY_SCOPE, DOCKER_CAPABILITY_NAME, DOCKER_INSTALL } from '../../connections/connectCopy';
-import { Check, ChevronDown, CircleCheck, Plus, Terminal, Timer, X } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, Plus, RefreshCw, Terminal, Timer, X } from 'lucide-react';
 
 interface Props {
   onClose: () => void;
@@ -46,7 +48,11 @@ interface Props {
 
 type Step = 'form' | 'install';
 
-/** 설치 진행 표시(수집 범위 → 설치 → 기능 확인 → 상세 수집). 서버 추가 패널은 수집 범위를 서버와 함께 고르므로 설치에서 시작한다. */
+/**
+ * 설치 진행 표시(수집 범위 → 설치 → 기능 확인 → 상세 수집). 서버 추가 패널은 수집 범위를 서버와 함께 고르므로 설치에서 시작한다.
+ * 놓인 폭이 좁으면(휴대폰의 시트, 28rem 미만) 지금 단계의 이름만 보이고 나머지는 원과 선이다. 네 칸에 이름을 모두 넣으면
+ * 320px에서 칸이 41px라 `Docker Collect/or`처럼 단어 중간에서 끊겼다. 상태는 색 밖에서도 말한다(완료는 체크와 낭독, 지금은 강제 색상의 테두리).
+ */
 export function SetupProgress({ step, connected, diagnosed }: { step: Step; connected: boolean; diagnosed: boolean }) {
   const steps = [
     { label: '수집 범위', complete: step === 'install', active: step === 'form' },
@@ -55,24 +61,28 @@ export function SetupProgress({ step, connected, diagnosed }: { step: Step; conn
     { label: '상세 수집', complete: false, active: diagnosed },
   ];
   return (
-    <ol aria-label="설치 단계" className="grid grid-cols-4 gap-1">
-      {steps.map((item, index) => (
-        <li key={item.label} aria-current={item.active ? 'step' : undefined} className="flex min-w-0 items-center gap-1.5">
-          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
-            item.complete
-              ? 'bg-ok text-surface'
-              : item.active ? 'bg-accent text-accent-text' : 'bg-surface-hover text-text-muted'
-          }`}>
-            {item.complete ? <Check /> : index + 1}
-          </span>
-          {/* 좁은 패널(560px)에서도 단계 이름이 잘리지 않게 줄을 바꾼다. */}
-          <span className={`min-w-0 break-keep type-label-sm ${item.active ? 'text-text' : item.complete ? 'text-text' : 'text-text-faint'}`}>
-            {item.label}
-          </span>
-          {index < steps.length - 1 && <span className="hidden h-px flex-1 bg-border sm:block" />}
-        </li>
-      ))}
-    </ol>
+    <div className="@container">
+      <ol aria-label="설치 단계" className="flex gap-1 @md:grid @md:grid-cols-4">
+        {steps.map((item, index) => (
+          <li key={item.label} aria-current={item.active ? 'step' : undefined}
+            className={`flex min-w-0 items-start gap-1.5 ${item.active ? 'flex-[3_1_0%]' : 'flex-1'}`}>
+            <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full type-label-sm ${
+              item.complete
+                ? 'bg-ok text-bg'
+                : item.active ? 'bg-accent text-accent-text forced-colors:border forced-colors:border-[CanvasText]' : 'bg-surface-hover text-text-muted'
+            }`}>
+              {item.complete ? <Check /> : index + 1}
+            </span>
+            <span className={`min-w-0 pt-0.5 type-label-sm ${item.active || item.complete ? 'text-text' : 'text-text-faint'} ${item.active ? '' : '@max-md:sr-only'}`}>
+              {item.label}
+              {item.complete && <span className="sr-only"> 완료</span>}
+            </span>
+            {/* 연결선은 원(20px)의 가운데 높이에 선다. */}
+            {index < steps.length - 1 && <span aria-hidden="true" className="flex h-5 min-w-3 flex-1 items-center"><span className="h-px w-full bg-border" /></span>}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -83,7 +93,7 @@ async function copyInstallCommand(text: string): Promise<boolean> {
     await copyTextToClipboard(text);
     return true;
   } catch {
-    toast.error('복사에 실패했습니다. 내용을 직접 선택해 복사하세요.');
+    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사하세요.');
     return false;
   }
 }
@@ -98,8 +108,8 @@ const CAPABILITY_OPTIONS: { capability: AgentCollectionCapability; label: string
   { capability: 'uptime', label: DOCKER_CAPABILITY_NAME.uptime, description: '컨테이너 실행 상태와 응답 확인 결과를 수집합니다.' },
   { capability: 'logs', label: DOCKER_CAPABILITY_NAME.logs, description: 'Docker stdout·stderr 로그를 읽습니다.' },
   { capability: 'infrastructure', label: DOCKER_CAPABILITY_NAME.infrastructure, description: '호스트 CPU·메모리·디스크를 수집합니다.' },
-  { capability: 'api', label: DOCKER_CAPABILITY_NAME.api, description: 'privileged eBPF Observer로 API 요청을 수집합니다.' },
-  { capability: 'metrics', label: DOCKER_CAPABILITY_NAME.metrics, description: 'OTLP 메트릭을 수신할 수 있게 합니다.' },
+  { capability: 'api', label: DOCKER_CAPABILITY_NAME.api, description: 'eBPF Observer(privileged 컨테이너)로 API 요청을 수집합니다.' },
+  { capability: 'metrics', label: DOCKER_CAPABILITY_NAME.metrics, description: 'OpenTelemetry 메트릭을 받을 수 있게 합니다.' },
 ];
 
 /** 수집 범위(전체·기본·사용자 지정). 설치 대화 상자와 서버 추가 패널이 같은 선택을 쓴다. */
@@ -108,12 +118,17 @@ export function DockerProfileFields({
   customCapabilities,
   onProfileKindChange,
   onCustomCapabilitiesChange,
+  showEmptyError = false,
 }: {
   profileKind: AgentProfileKind;
   customCapabilities: AgentCollectionCapability[];
   onProfileKindChange: (profile: AgentProfileKind) => void;
   onCustomCapabilitiesChange: (capabilities: AgentCollectionCapability[]) => void;
+  /** 제출했는데 사용자 지정 기능이 하나도 없다. 제출 버튼을 끄지 않고 이 오류로 까닭을 말한다. */
+  showEmptyError?: boolean;
 }) {
+  const errorId = useId();
+  const emptyError = showEmptyError && noCapabilitySelected(profileKind, customCapabilities);
   const toggleCapability = (capability: AgentCollectionCapability, enabled: boolean) => {
     const next = new Set(customCapabilities);
     if (enabled) next.add(capability);
@@ -127,30 +142,28 @@ export function DockerProfileFields({
 
   return (
     <div className="space-y-label">
-      <div>
-        <span className="block type-label text-text-muted">수집 범위</span>
-        <p data-gap="intra" className="mt-intra type-body text-text-muted">필요한 권한과 Docker Collector만 설치합니다.</p>
-      </div>
+      <span className="block type-label text-text-muted">수집 범위</span>
       <SegmentedControl
         options={PROFILE_OPTIONS}
         value={profileKind}
         onChange={onProfileKindChange}
         size="md"
-        ariaLabel="Docker 수집 프로필"
+        ariaLabel="수집 범위"
       />
       {profileKind === 'all-in-one' && (
-        <p className="type-body text-text-muted">컨테이너 상태·로그·호스트 자원·API 요청을 수집하고 OTLP 메트릭을 받을 수 있습니다. 앱 메트릭은 별도 전송 설정이 필요합니다.</p>
+        <p data-gap="label" className="type-body text-text-muted">앱 메트릭은 앱에서 따로 보내야 합니다.</p>
       )}
       {profileKind === 'basic' && (
-        <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker socket은 읽기 전용으로 사용합니다.</p>
+        <p data-gap="label" className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker 소켓은 읽기 전용으로 씁니다.</p>
       )}
       {profileKind === 'custom' && (
-        <div role="group" aria-label="사용자 지정 수집 기능" className="-mx-3">
+        <div role="group" data-capability-toggles aria-label="사용자 지정 수집 기능" aria-describedby={emptyError ? errorId : undefined} className="-mx-3">
           {CAPABILITY_OPTIONS.map((option) => {
             const checked = customCapabilities.includes(option.capability);
             const disabled = option.capability === 'uptime' && uptimeRequired;
+            // 토글(20px)이 제목 줄 높이(20px)와 같아 위로 맞추면 첫 줄에 선다. 제목 → 설명은 OptionText의 4px.
             return (
-              <div key={option.capability} className="flex items-center gap-3 px-3 py-2.5">
+              <div key={option.capability} className="flex items-start gap-3 px-3 py-2.5">
                 <Toggle
                   checked={checked}
                   onChange={(enabled) => toggleCapability(option.capability, enabled)}
@@ -158,15 +171,13 @@ export function DockerProfileFields({
                   ariaLabel={`${option.label} 수집`}
                   title={disabled ? '로그 또는 API 요청 수집에 필요합니다' : undefined}
                 />
-                <div className="min-w-0">
-                  <p className="type-label text-text">{option.label}</p>
-                  <p className="type-body text-text-muted">{option.description}</p>
-                </div>
+                <OptionText title={option.label} description={option.description} />
               </div>
             );
           })}
         </div>
       )}
+      {emptyError && <p id={errorId} role="alert" className="type-body text-crit-text">수집할 기능을 하나 이상 켜세요.</p>}
     </div>
   );
 }
@@ -182,7 +193,9 @@ function AgentForm({
   onCustomCapabilitiesChange,
   onClose,
   onSubmit,
+  showEmptyError,
 }: {
+  showEmptyError: boolean;
   /** Docker Collector를 설치할 서버. 이름은 서버의 것이다. */
   serverName: string;
   /** 수집 범위 아래의 추가 선택(호스트 지표 출처). */
@@ -204,14 +217,14 @@ function AgentForm({
         <ApplyScope>{APPLY_SCOPE.docker}</ApplyScope>
         <p className="type-body text-text">서버 <span className="font-medium">{serverName}</span>에 Docker Collector를 설치합니다.</p>
         <DockerProfileFields profileKind={profileKind} customCapabilities={customCapabilities}
-          onProfileKindChange={onProfileKindChange} onCustomCapabilitiesChange={onCustomCapabilitiesChange} />
+          onProfileKindChange={onProfileKindChange} onCustomCapabilitiesChange={onCustomCapabilitiesChange} showEmptyError={showEmptyError} />
         {extra}
       </div>
       <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
         <Button type="button" variant="secondary" onClick={onClose}>
           취소
         </Button>
-        <Button type="submit" disabled={blocked || (profileKind === 'custom' && customCapabilities.length === 0)} loading={submitting}>
+        <Button type="submit" disabled={blocked} loading={submitting}>
           <Plus />
           추가
         </Button>
@@ -225,6 +238,7 @@ function AgentInstallCommand({
   connected,
   expanded,
   expiryLabel,
+  codeExpired,
   refreshingCode,
   address,
   installCommand,
@@ -235,32 +249,36 @@ function AgentInstallCommand({
   connected: boolean;
   expanded: boolean;
   expiryLabel: string;
+  codeExpired: boolean;
   refreshingCode: boolean;
   address: ReturnType<typeof useConnectionAddress>;
   installCommand: string;
   codeUnavailable: boolean;
   onRefreshCode: () => void;
 }) {
+  // 만료되는 것은 명령이 아니라 코드다. 만료된 뒤에 "언제까지 쓸 수 있다"를 남기지 않고, 만료 안내는 이 자리 한 곳이다.
+  const expiry = codeExpired
+    ? `${expiryLabel}에 만료됐습니다. 새 코드 받기를 누르세요.`
+    : expiryLabel ? `${expiryLabel}까지 한 번만 쓸 수 있습니다.` : '발급 후 10분 동안 한 번만 쓸 수 있습니다.';
   return (
     <details open={expanded} className="group">
-      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-control text-text transition-colors hover:bg-surface-hover">
+      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-label text-text transition-colors hover:bg-surface-hover">
         <Terminal className="text-text" />
         {title}
         <span className="ml-auto type-caption text-text-faint">
-          {env.isDemoMode ? '실행할 수 없는 예시 명령' : connected ? '재설치할 때 사용' : 'Linux Docker 서버에서 실행'}
+          {env.isDemoMode ? '실행할 수 없는 예시 명령' : connected ? '다시 설치할 때 사용' : 'Linux Docker 서버에서 실행'}
         </span>
         <ChevronDown className="text-text-faint transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-heading pt-2">
-        <div className="flex items-start gap-3 rounded-md bg-surface-hover p-3">
-          <Timer className="icon-lead text-attn-text" />
+        {/* 상자에 담지 않은 한 줄이다: 설치 단계 하나에 채운 상자가 열 개 넘게 쌓였다. */}
+        <div className="flex items-start gap-3">
+          <Timer className="icon-lead text-text-muted" />
           <div className="min-w-0 flex-1">
             <p className="type-label text-text">일회용 연결 코드</p>
-            <p className="mt-intra type-body text-text-muted">
-              {expiryLabel || '10분 후'}까지 한 번만 사용할 수 있습니다. 장기 API Key는 서버에 직접 저장됩니다.
-            </p>
+            <p role="status" className={`mt-intra type-body ${codeExpired ? 'text-attn-text' : 'text-text-muted'}`}>{expiry}</p>
           </div>
-          <Button variant="ghost" size="sm" onClick={onRefreshCode} loading={refreshingCode}>새 코드</Button>
+          <Button variant="ghost" size="sm" onClick={onRefreshCode} loading={refreshingCode}><RefreshCw />새 코드 받기</Button>
         </div>
 
         <ConnectionAddressField address={address} />
@@ -281,22 +299,10 @@ function AgentInstallCommand({
               <span>복사</span>
             </CopyButton>
           </div>
-          <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
-            {codeUnavailable ? '사용 가능한 연결 코드가 필요합니다. 새 코드를 발급해 주세요.' : installCommand}
+          {/* 3줄 넘게 접히는 명령이라 행간은 쌓이는 12px 줄(12/18)이다. */}
+          <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono type-caption-stack text-text">
+            {codeUnavailable ? '새 코드를 받으면 설치 명령이 여기에 나옵니다.' : installCommand}
           </pre>
-        </div>
-
-        <div className="grid gap-2 type-caption text-text-muted sm:grid-cols-3">
-          {[
-            ['환경 검사', 'Docker와 Compose 조건을 먼저 확인'],
-            ['안전한 설치', '기존 설정을 백업하고 새 설정 저장'],
-            ['자동 발견', 'Docker Collector와 eBPF Observer를 함께 시작'],
-          ].map(([title, description]) => (
-            <div key={title} className="rounded-md bg-surface-hover p-2.5">
-              <p className="font-medium text-text">{title}</p>
-              <p className="mt-intra type-body text-text-muted">{description}</p>
-            </div>
-          ))}
         </div>
       </div>
     </details>
@@ -318,39 +324,40 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
       {env.isDemoMode && (
         <div className="space-y-label rounded-md bg-surface-hover p-4">
           <p className="type-body text-text">예시 설치 화면입니다. 이 데모에서는 서버를 연결할 수 없습니다.</p>
-          <p className="type-caption text-text-muted">추가한 예시 환경은 새로고침하면 초기화됩니다.</p>
-          <a href={QUICKSTART_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center type-body text-text hover:underline">실제 설치 방법 보기</a>
+          <p className="type-body text-text-muted">추가한 예시 환경은 새로고침하면 초기화됩니다.</p>
+          {/* 누르는 자리는 44px로 두되 상자의 위아래 여백은 고르게(-my-3). 문장 밖의 링크도 밑줄로 드러낸다(DESIGN §1.4). */}
+          <a href={QUICKSTART_URL} target="_blank" rel="noopener noreferrer" className="-my-3 inline-flex min-h-11 items-center type-body text-text link-underline">
+            실제 설치 방법 보기<span className="sr-only"> (새 탭)</span>
+          </a>
         </div>
       )}
-      {setupError && <p role="alert" className="type-body text-attn-text">{setupError}</p>}
-      {codeExpired && !connected && <p role="alert" className="type-body text-attn-text">설치 명령이 만료됐습니다. 아래에서 새 코드를 발급해 주세요.</p>}
-      {/* 연결 상태는 바뀔 때 화면 낭독기에도 알린다(자동 확인). */}
-      <div role="status">
+      {/* 연결 상태는 바뀔 때 화면 낭독기에도 알린다(자동 확인). 상태 확인 실패도 급한 일이 아니라 같은 자리에서 알린다(5초 뒤 다시 확인). */}
+      <div role="status" className="space-y-label">
+        {setupError && <p className="type-body text-crit-text">{setupError}</p>}
+        {/* 상태 상자는 한 문법이다: 제목은 type-label, 설명은 4px 아래 muted, 아이콘·점은 첫 줄에 맞춘다. 대기는 중립 바탕이다. */}
         {connected ? (
           <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
             <CircleCheck className="icon-lead text-ok-text" />
-            <div>
-              <p className="type-body text-text">Docker Collector 연결을 확인했습니다</p>
-              <p className="mt-1 type-body text-text-muted">
-                기능 호환성과 발견된 컨테이너를 자동으로 확인했습니다. 이 화면에서 상세 수집까지 이어서 설정할 수 있습니다.
-              </p>
+            <div className="min-w-0">
+              <p className="type-label text-text">Docker Collector 연결을 확인했습니다</p>
+              <p className="mt-intra type-body text-text-muted">기능 호환성과 발견한 컨테이너를 확인했습니다.</p>
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-3 rounded-md bg-accent/5 p-4">
-            <StatusShape tone="idle" />
-            <div className="min-w-0 flex-1">
-              <p className="type-body text-text">Docker Collector 연결을 기다리는 중</p>
-              <p className="mt-intra type-body text-text-muted">명령을 실행하면 최대 5초 간격으로 자동 확인합니다.</p>
+          // 확인은 바닥 줄의 `연결 확인` 하나다. 본문에 같은 동작의 버튼(`지금 확인`)을 또 두지 않는다.
+          <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
+            <span className="flex h-5 shrink-0 items-center"><StatusShape tone="idle" /></span>
+            <div className="min-w-0">
+              <p className="type-label text-text">Docker Collector 연결을 기다리는 중</p>
+              <p className="mt-intra type-body text-text-muted">5초마다 자동으로 확인합니다.</p>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => void install.check(true)} loading={install.checking}>
-              지금 확인
-            </Button>
           </div>
         )}
       </div>
 
-      {connectedAgent && (
+      {/* 설치 전에는 설치 명령이 먼저다. 가이드는 Collector가 연결된 뒤에 보인다(소유자 결정 4). 이미 있는 Collector의
+          다시 설치·적용 명령은 무엇을 적용하는지 가이드가 말하므로 처음부터 보인다. */}
+      {connectedAgent && (connected || install.existing) && (
         <MonitoringSetupPanel
           agent={connectedAgent}
           services={detectedServices}
@@ -365,6 +372,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
         connected={connected}
         expanded={!connected || install.existing}
         expiryLabel={install.expiresAt ? formatClock(install.expiresAt) : ''}
+        codeExpired={codeExpired && !connected}
         refreshingCode={install.refreshingCode}
         address={install.address}
         installCommand={install.installCommand}
@@ -396,19 +404,18 @@ export function AddServiceModal({
   const [infraSource, setInfraSource] = useState<MergeInfrastructure | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const install = useDockerInstall({ existingAgent: existingAgent?.id, onConnected: onCreated });
+  const [showEmptyError, setShowEmptyError] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  // 닫으면 연 버튼(더보기 → 다시 설치 등)으로 포커스를 돌려준다. 예전에는 언마운트 뒤 close()라 body로 떨어졌다.
+  useModalDialog(true, dialogRef);
+  // 단계가 바뀌면 제출 버튼이 사라진다. 포커스를 새 단계의 본문으로 옮겨 Escape·Tab이 창 안에서 이어진다.
+  const installBodyRef = useRef<HTMLDivElement>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || !server) return;
+    if (noCapabilitySelected(profileKind, customCapabilities)) { setShowEmptyError(true); focusFirstCapability(e.currentTarget as HTMLFormElement); return; }
     setSubmitting(true);
     try {
       const profile: AgentProfile = {
@@ -418,6 +425,7 @@ export function AddServiceModal({
       const res = await api.createAgent(trimmed, profile, { serverId: server.id, ...(needsInfraSource && infraSource ? { infrastructure: infraSource } : {}) });
       install.start(res.id, res);
       setStep('install');
+      requestAnimationFrame(() => installBodyRef.current?.focus());
       onCreated();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -468,10 +476,11 @@ export function AddServiceModal({
           onCustomCapabilitiesChange={setCustomCapabilities}
           onClose={onClose}
           onSubmit={handleCreate}
+          showEmptyError={showEmptyError}
         />
       ) : (
         <>
-          <div className="modal-body p-6 space-y-item">
+          <div ref={installBodyRef} tabIndex={-1} className="modal-body p-6 space-y-item outline-none">
             <DockerInstallBody install={install} purpose={purpose} onInstrument={instrument} />
           </div>
 
@@ -490,7 +499,9 @@ export function AddServiceModal({
                 <Button variant="secondary" onClick={onClose}>
                   나중에 확인
                 </Button>
+                {/* 5초마다 자동으로 확인하므로 보조 버튼이다. 이 단계의 주 동작은 설치 명령 복사다(채운 버튼 하나). */}
                 <Button
+                  variant="secondary"
                   onClick={() => void install.check(true)}
                   loading={install.checking}
                 >

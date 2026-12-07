@@ -41,7 +41,7 @@ export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, actio
     if (unknown || (stale && monitors.length === 0)) return <LoadErrorBanner inline title="업타임 모니터 정보를 불러오지 못했습니다" onRetry={onRetry} />;
     if (monitors.length === 0) {
       return (
-        <ConnectPrompt title="이 서버의 업타임 모니터를 추가하세요" description="확인할 URL이나 호스트와 포트만 입력하면 됩니다. 서버에 설치할 것은 없습니다.">
+        <ConnectPrompt target="uptime" title="이 서버의 업타임 모니터를 추가하세요" description="확인할 URL이나 호스트와 포트만 입력하면 됩니다. 서버에 설치할 것은 없습니다.">
           <AdminOnly><Button onClick={() => setAdding(true)}><Plus />{label}</Button></AdminOnly>
         </ConnectPrompt>
       );

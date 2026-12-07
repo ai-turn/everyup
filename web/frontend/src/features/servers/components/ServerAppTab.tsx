@@ -76,7 +76,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     if (apps.length === 0 && dockerRequests) return dockerRequests;
     if (apps.length === 0) {
       return (
-        <ConnectPrompt title={copy.connectTitle} description={copy.connectDescription}>
+        <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>
           <AdminOnly><Button onClick={openSetup}><Plus />{label}</Button></AdminOnly>
         </ConnectPrompt>
       );

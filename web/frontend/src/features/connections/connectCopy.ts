@@ -17,10 +17,16 @@ const OBJECT: Record<ConnectTarget, string> = {
   uptime: '업타임 모니터를', infrastructure: '인프라를', logs: '로그를', api: 'API 요청을', metrics: '메트릭을',
 };
 
+const SUBJECT: Record<ConnectTarget, string> = {
+  uptime: '업타임 모니터가', infrastructure: '인프라가', logs: '로그가', api: 'API 요청이', metrics: '메트릭이',
+};
+
 /** 화면에 쓰는 기능 이름. traces의 연결 단위는 `API 요청`이다(트레이스는 탭 이름으로만 쓴다). */
 export const connectName = (target: ConnectTarget) => NAME[target];
 /** 목적격(`로그를`, `API 요청을`). */
 export const connectObject = (target: ConnectTarget) => OBJECT[target];
+/** 주격(`로그가`, `API 요청이`). */
+export const connectSubject = (target: ConnectTarget) => SUBJECT[target];
 /** 시작 버튼과 대화 상자 제목. 업타임 모니터는 추가, 나머지는 연결이다. */
 export const connectAction = (target: ConnectTarget) => `${NAME[target]} ${target === 'uptime' ? '추가' : '연결'}`;
 /** 키와 설정을 받은 결과의 제목. */

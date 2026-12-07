@@ -39,7 +39,7 @@ export async function uptimeFixture(page: Page) {
     requests: [] as { method: string; path: string; query: string; body: UptimeMonitorInput | null }[],
     /** 아래 분기 어디에도 걸리지 않아 기본값([])으로 응답한 요청. 서버 화면이 부르는 API를 빠짐없이 처리하는지 확인할 때 본다. */
     unhandled: [] as string[],
-    /** `같은 호스트인가요?`에서 `아님`으로 답한 쌍(백엔드처럼 POST가 기록하고 GET이 돌려준다). */
+    /** `같은 호스트 후보`에서 `다른 호스트`로 답한 쌍(백엔드처럼 POST가 기록하고 GET이 돌려준다). */
     sameHostDismissals: [] as { dockerServerId: string; serverId: string }[],
   };
   await page.route('**/api/v1/**', async (route) => {
