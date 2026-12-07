@@ -13,7 +13,7 @@ On a server with nothing connected yet, the same button is on its **개요** (Ov
 | Field | Description |
 | --- | --- |
 | **이름** (Name) | Shown on screen and in alerts |
-| **체크 방식** (Check type) | **HTTP**, **TCP**, **Ping (ICMP)**, or **하트비트** (Heartbeat, [below](#heartbeat)). It cannot be changed later |
+| **체크 방식** (Check type) | **HTTP**, **TCP**, **Ping (ICMP)**, or [**하트비트** (Heartbeat)](#heartbeat). It cannot be changed later |
 | **URL** | For HTTP, the full address to check (e.g. `https://api.example.com/health`) |
 | **호스트** (Host), **포트** (Port) | For TCP, the host and port to connect to (default 443). Ping takes only a host |
 | **주기 (초)** (Interval, seconds) | How often to check. Default 30, minimum 5 |
@@ -36,7 +36,7 @@ setting that differs from the default is summarized next to **고급**.
 | **본문** (Body) | Request body sent with `POST`, `PUT`, `PATCH`, or `DELETE` |
 
 A keyword mismatch records the check as failed, and the outage history shows the reason, such as
-`응답에 키워드 없음: "ok"` (keyword not found). If the status code check fails first, the keyword is not checked.
+`응답 본문에 키워드 "ok"가 없습니다` (the keyword "ok" is not in the response body). If the status code check fails first, the keyword is not checked.
 
 Values of headers whose name contains `auth`, `token`, `secret`, `key`, `cookie`, or `password` are
 stored encrypted and shown as `***` on screen and in API responses. Leaving `***` unchanged when
@@ -63,7 +63,7 @@ server works too. Link-local addresses
 add form explain how to enable it. Monitor internal services that the Web container cannot reach
 with the [Docker Collector](./quickstart#docker).
 
-::: tip Ping permission
+::: tip If Ping fails, check socket permissions
 Ping uses an unprivileged ICMP socket, so it needs no root. Docker 20.10 and later allow this socket
 in containers, so it works in the shipped image without extra setup. If another runtime such as
 Kubernetes reports **Ping을 보낼 권한이 없습니다** (Not permitted to send pings), include the container's group (GID 1000 in the

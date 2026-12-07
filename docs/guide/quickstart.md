@@ -1,6 +1,6 @@
 # Quick Start
 
-대시보드 서버에 Web을 띄우고 업타임 모니터를 하나 추가해 첫 검사 결과를 확인합니다. 2단계에서 모니터가
+대시보드 서버에 Web을 띄우고 업타임 모니터를 하나 추가해 첫 체크 결과를 확인합니다. 2단계에서 모니터가
 **정상**으로 표시되면 기본 구성은 끝입니다. 그다음 필요한 기능을 직접 연결하고, Linux Docker 호스트라면
 Docker Collector도 설치할 수 있습니다. 두 단계 모두 선택입니다.
 
@@ -71,14 +71,14 @@ volumes:
 
 ## 2. 업타임 모니터 추가 (브라우저)
 
-**서버** 화면에서 **추가**를 눌러 서버를 만드세요. 이름만 정하면 됩니다. 서버 화면이 열리면 **업타임 모니터 추가**를
+**서버** 화면에서 **서버 추가**를 눌러 서버를 만드세요. 이름만 정하면 됩니다. 서버 화면이 열리면 **업타임 모니터 추가**를
 누르세요. **체크 방식**은 **HTTP**로 두고, **이름**과 확인할 공개 **URL**(예: `https://api.example.com/health`)을
 입력한 뒤 **추가**를 누릅니다. 나머지 값은 기본값으로 두어도 됩니다.
 
-검사는 Web이 수행하므로 대상에 아무것도 설치하지 않아도 됩니다. 첫 검사는 추가하자마자 실행되고, 이후
+체크는 Web이 수행하므로 대상에 아무것도 설치하지 않아도 됩니다. 첫 체크는 추가하자마자 실행되고, 이후
 30초마다 반복됩니다. 응답 코드가 2xx이면 모니터가 **정상**으로 표시됩니다.
 
-`localhost`나 사설망 같은 내부 주소는 확인할 수 없습니다. 입력 항목과 TCP 검사는
+`localhost`나 사설망 같은 내부 주소는 확인할 수 없습니다. 입력 항목과 TCP 체크는
 [업타임 모니터](./uptime-monitors)를 참고하세요.
 
 ## 3. 기능별 직접 연결 (선택)
@@ -88,10 +88,10 @@ Collector로 보냅니다. Docker를 쓰지 않아도 연결할 수 있고, 필�
 
 | 데이터 | 대시보드에서 여는 경로 |
 | --- | --- |
-| 로그 | **서버** → 서버 → **로그** 탭 → **로그 연결** |
-| API 요청·트레이스 | **서버** → 서버 → **API 요청** 탭 → **API 요청 연결** |
-| 앱 메트릭 | **서버** → 서버 → **메트릭** 탭 → **메트릭 연결** |
-| 서버 자원 | **서버** → 서버 → **인프라** 탭 → **인프라 연결** |
+| 로그 | **서버** › 서버 › **로그** 탭 › **로그 연결** |
+| API 요청·트레이스 | **서버** › 서버 › **API 요청** 탭 › **API 요청 연결** |
+| 앱 메트릭 | **서버** › 서버 › **메트릭** 탭 › **메트릭 연결** |
+| 서버 자원 | **서버** › 서버 › **인프라** 탭 › **인프라 연결** |
 
 서버의 **개요** 탭에 있는 같은 이름의 버튼을 눌러도 그 탭으로 옮기면서 같은 대화 상자가 열립니다. 대화 상자의 첫 줄
 **적용 범위**에는 연결이 어디에 적용되고 앱이나 서버에서 무엇을 해야 하는지가 적혀 있습니다. 연결하면 데이터 전송 주소와
@@ -138,7 +138,7 @@ Linux Docker 호스트에 모니터링 번들(Docker Collector와 필요한 구�
 같은 호스트의 CPU·메모리·디스크를 두 번 수집하지 않기 위해서입니다. 자세한 내용은
 [호스트 지표 출처](./monitoring-setup#host-metrics-source)에 있습니다.
 
-[eBPF Observer](./ebpf-observer)는 앱을 고치지 않고 API 요청의 latency와 트레이스를 수집하는
+[eBPF Observer](./ebpf-observer)는 앱을 고치지 않고 API 요청의 응답 시간과 트레이스를 수집하는
 구성 요소입니다. Docker Collector와 권한이 분리되어 실행되고, 컨테이너 프로세스를 자동으로
 찾으므로 포트 목록을 관리할 필요가 없습니다.
 
@@ -178,7 +178,7 @@ Configuration: /opt/everyup-agent/compose.yaml
 Check status: docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml ps
 ```
 
-중간에 멈췄다면 마지막 오류 줄로 [트러블슈팅](./troubleshooting)에서 해당 항목을 찾으세요.
+중간에 멈췄다면 마지막 오류 줄로 [문제 해결](./troubleshooting)에서 해당 항목을 찾으세요.
 
 설치기 없이 직접 구성하려면
 [`agent/docker-compose.yml`](https://github.com/ai-turn/everyup/blob/main/agent/docker-compose.yml)과
@@ -196,7 +196,7 @@ Docker Collector가 있는 서버만 보입니다. 약 30초 안에 그 서버�
 
 <p class="screenshot-caption">컨테이너 개수가 보이면 연결된 것이고, <strong>대기</strong>면 아직 Docker Collector가 연결되지 않은 것입니다.</p>
 
-시간이 지나도 **설치 대기**에 머문다면 [트러블슈팅](./troubleshooting#not-collecting)을 확인하세요.
+시간이 지나도 **설치 대기**에 머문다면 [문제 해결](./troubleshooting#not-collecting)을 확인하세요.
 
 연결은 Docker Collector가 보고하고 있다는 뜻입니다. 서버의 **개요** 탭에 있는 **Docker Collector 설정 가이드**에서
 설정 적용 여부와 **데이터 수신 확인**도 보세요. 앱에 요청을 보내 로그·트레이스를 발생시키고, 앱 메트릭은
@@ -212,5 +212,5 @@ Docker Collector가 있는 서버만 보입니다. 약 30초 안에 그 서버�
 - [업타임 모니터](./uptime-monitors): URL·TCP 포트 확인, 일시정지와 체크 기록
 - [모니터링 설정](./monitoring-setup): OpenTelemetry 직접 연결, 수집 상태 진단, Docker Collector에 기능 추가
 - [헤더·바디 상세 수집](./otel-instrumentation): 요청이 실패한 이유까지 진단
-- [자동 eBPF Observer](./ebpf-observer): Docker 호스트에서 API latency와 트레이스 수집
+- [자동 eBPF Observer](./ebpf-observer): Docker 호스트에서 API 응답 시간과 트레이스 수집
 - [업그레이드·제거](./upgrade-uninstall): 새 버전 적용, 설치 되돌리기

@@ -74,7 +74,7 @@ environment variable `EVERYUP_RETENTION_AUDITDAYS` sets it too.
 
 ## Upgrade
 
-On start, migrateV73 adds columns to the earlier body-view audit table. Existing body-view and sign-in
+The upgraded Web moves the earlier records here on start. Existing body-view and sign-in
 rows show up here. The old **요청·응답 본문 열람 기록** (body view log) section in settings moved to this
 page as the kind **바디 열람** (body views).
 

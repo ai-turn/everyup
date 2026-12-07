@@ -34,7 +34,7 @@ below the Web request-size limit. Log bodies retain a UTF-8-safe prefix of about
 for restart and retention behavior.
 
 API status codes are extracted from those same logs: lines that parse as access
-logs (Nginx / Apache / structured JSON) are emitted as synthetic OTel SERVER
+logs (Nginx, Apache, structured JSON) are emitted as synthetic OTel SERVER
 spans, which Web projects into the **API 요청** (API requests) tab. The current parser only extracts
 method, path, and status code. Response times in a log are not used as API latency through this path.
 Without access logs, this path produces no API rows, but regular logs and configured metric
@@ -92,7 +92,7 @@ Only the three variables marked **required** must be set; everything else has a 
 
 ### Web connection (connected mode)
 
-- **`EVERYUP_WEB_SYNC_ENABLED`** · **required** · default `false`\
+- **`EVERYUP_WEB_SYNC_ENABLED`** · **required**, default `false`\
   Enables Web enrollment and sync
 - **`EVERYUP_WEB_BASE_URL`** · **required**\
   EveryUp Web base URL reachable from the Docker host
@@ -117,13 +117,13 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_DATA_DIR`** · default `/data`\
   Where Collector state (`agent-state.json`, `audit.jsonl`) is stored
 - **`EVERYUP_CHECK_INTERVAL_SECONDS`** · default `30`\
-  Uptime check interval
+  How often (seconds) the Collector checks container state
 - **`EVERYUP_HTTP_TIMEOUT_SECONDS`** · default `5`\
   HTTP request timeout
 - **`EVERYUP_ALERT_COOLDOWN_SECONDS`** · default `300`\
-  Minimum seconds between repeat alerts for the same target
+  Minimum seconds before the same target's failure is written to `audit.jsonl` again; unrelated to Web's repeat alerts
 - **`EVERYUP_HEALTH_URL`**\
-  Absolute URL to check for uptime (single-target mode; usually Docker discovery is used instead)
+  Absolute URL whose response to check (single-target mode; usually Docker discovery is used instead)
 
 ### Docker discovery and logs
 
@@ -138,7 +138,7 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_EXCLUDE`**\
   Comma-separated container names to exclude from discovery
 
-### Host metrics (CPU / memory / disk / network)
+### Host metrics (CPU, memory, disk, network)
 
 - **`EVERYUP_HOST_METRICS_ENABLED`** · default `true`\
   Collect host CPU/memory/disk/network from the `/hostfs` mount
@@ -147,11 +147,13 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_HOST_DISK_PATH`** · default `/hostfs`\
   Path used for disk usage stats
 - **`EVERYUP_HOST_CPU_PERCENT`** · default `0`\
-  Host CPU% **alert** threshold; `0` disables host-resource alerting (does not affect collection)
+  When host CPU% reaches this value, the Collector writes an entry to `audit.jsonl`. No alert is sent. `0` turns it off (does not affect collection)
 - **`EVERYUP_HOST_MEMORY_PERCENT`** · default `0`\
-  Host memory% alert threshold; `0` disables
+  Host memory% threshold for the same entry; `0` turns it off
 - **`EVERYUP_HOST_DISK_PERCENT`** · default `0`\
-  Host disk% alert threshold; `0` disables
+  Host disk% threshold for the same entry; `0` turns it off
+
+For host resource alerts, use Web's [infrastructure alert rules](/en/guide/notifications#rules).
 
 ### OTel Collector and telemetry gateway
 

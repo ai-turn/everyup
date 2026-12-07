@@ -32,7 +32,7 @@ docker logs <container-name> --tail 100
 [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)를
 참고하세요.
 
-API 상태 코드는 같은 로그에서 추출합니다. access log(Nginx / Apache / 구조화 JSON)로 파싱되는
+API 상태 코드는 같은 로그에서 추출합니다. access log(Nginx, Apache, 구조화 JSON)로 파싱되는
 줄은 합성 OTel SERVER span이 되고, Web이 이를 **API 요청** 탭에 표시합니다.
 현재 파서는 메서드·경로·상태 코드만 추출하므로, 로그에 응답 시간이 있어도 이 수집 경로에서는
 API 응답 시간으로 반영하지 않습니다. access log가 없으면 이 경로의 API 요청은 표시되지 않지만,
@@ -86,7 +86,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 
 ### Web 연결 (connected mode)
 
-- **`EVERYUP_WEB_SYNC_ENABLED`** · **필수** · 기본값 `false`\
+- **`EVERYUP_WEB_SYNC_ENABLED`** · **필수**, 기본값 `false`\
   Web 등록과 동기화를 켭니다
 - **`EVERYUP_WEB_BASE_URL`** · **필수**\
   Docker 호스트에서 접근 가능한 EveryUp Web 주소
@@ -110,13 +110,13 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_DATA_DIR`** · 기본값 `/data`\
   Collector 상태(`agent-state.json`, `audit.jsonl`) 저장 위치
 - **`EVERYUP_CHECK_INTERVAL_SECONDS`** · 기본값 `30`\
-  업타임 체크 주기(초)
+  컨테이너 상태를 확인하는 주기(초)
 - **`EVERYUP_HTTP_TIMEOUT_SECONDS`** · 기본값 `5`\
   HTTP 요청 timeout(초)
 - **`EVERYUP_ALERT_COOLDOWN_SECONDS`** · 기본값 `300`\
-  같은 대상에 대한 반복 알림 사이의 최소 간격(초)
+  같은 대상의 실패를 `audit.jsonl`에 다시 기록하기까지의 최소 간격(초). Web 알림의 반복 간격과는 관계없습니다
 - **`EVERYUP_HEALTH_URL`**\
-  업타임을 확인할 절대 URL(단일 대상 모드. 보통은 Docker 탐지를 사용합니다)
+  응답을 확인할 절대 URL(단일 대상 모드. 보통은 Docker 탐지를 사용합니다)
 
 ### Docker 탐지와 로그
 
@@ -131,7 +131,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_EXCLUDE`**\
   탐지에서 제외할 컨테이너 이름(쉼표로 구분)
 
-### 호스트 메트릭 (CPU / 메모리 / 디스크 / 네트워크)
+### 호스트 메트릭 (CPU·메모리·디스크·네트워크)
 
 - **`EVERYUP_HOST_METRICS_ENABLED`** · 기본값 `true`\
   `/hostfs` 마운트에서 호스트 CPU·메모리·디스크·네트워크 수집
@@ -140,11 +140,13 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_HOST_DISK_PATH`** · 기본값 `/hostfs`\
   디스크 사용량을 계산할 경로
 - **`EVERYUP_HOST_CPU_PERCENT`** · 기본값 `0`\
-  호스트 CPU% **알림** 임계값. `0`이면 호스트 자원 알림을 끕니다(수집에는 영향 없음)
+  호스트 CPU%가 이 값 이상이면 Collector가 `audit.jsonl`에 기록합니다. 알림은 보내지 않습니다. `0`이면 끕니다(수집에는 영향 없음)
 - **`EVERYUP_HOST_MEMORY_PERCENT`** · 기본값 `0`\
-  호스트 메모리% 알림 임계값. `0`이면 끕니다
+  호스트 메모리%의 기록 임계값. `0`이면 끕니다
 - **`EVERYUP_HOST_DISK_PERCENT`** · 기본값 `0`\
-  호스트 디스크% 알림 임계값. `0`이면 끕니다
+  호스트 디스크%의 기록 임계값. `0`이면 끕니다
+
+호스트 자원 알림은 Web의 [인프라 알림 규칙](/guide/notifications#rules)으로 받습니다.
 
 ### OTel Collector와 텔레메트리 게이트웨이
 

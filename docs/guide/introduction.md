@@ -11,7 +11,7 @@ Collector로 보냅니다. Linux Docker 호스트라면 그 서버에 선택 통
 
 | 구성 | 역할 | 실행 위치 |
 | --- | --- | --- |
-| **Web** | 대시보드, 업타임 검사, OTLP 수신, 알림 규칙·채널, 히스토리 | 대시보드 서버 |
+| **Web** | 대시보드, 업타임 체크, OTLP 수신, 알림 규칙·채널, 이력 | 대시보드 서버 |
 | **OpenTelemetry SDK** | 앱의 로그·트레이스·메트릭을 Web으로 직접 전송 | 각 앱 |
 | **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크를 Web으로 전송 | 모니터링할 각 서버 |
 | **Docker Collector** (선택) | Docker 컨테이너 자동 발견, 컨테이너 상태, 로그, 호스트 메트릭 | 모니터링할 각 Docker 호스트 |
@@ -23,18 +23,18 @@ Collector로 보냅니다. Linux Docker 호스트라면 그 서버에 선택 통
 
 모니터링하는 호스트는 모두 **서버**입니다. 서버의 인프라·로그·API 요청 탭은 그 서버에 직접 설정한 대상과
 Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭은 직접 추가한 업타임 모니터만 보여주고, Docker Collector가 있는
-서버에는 **컨테이너** 탭이 더 있습니다. 컨테이너의 응답 검사와 메트릭은 컨테이너 탭과 컨테이너마다 있는 페이지에서 확인하세요.
+서버에는 **컨테이너** 탭이 더 있습니다. 컨테이너 상태와 메트릭은 컨테이너 탭과 컨테이너마다 있는 페이지에서 확인하세요.
 개요와 알림도 두 경로의 대상을 서버 단위로 함께 다룹니다.
 
 | 기능 | 확인할 내용 | 필요한 설정 |
 | --- | --- | --- |
 | 개요 | 요약 띠, 살펴볼 서버와 업타임, 최근 장애, 업타임 모니터 | 모니터링 대상 연결 |
-| 업타임 | 직접 등록한 업타임 모니터의 HTTP·TCP 응답 검사 | [업타임 모니터 추가](./uptime-monitors) |
+| 업타임 | 직접 등록한 업타임 모니터의 HTTP·TCP 응답 체크 | [업타임 모니터 추가](./uptime-monitors) |
 | 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
 | 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 직접 OTLP 로그 전송 또는 Docker Collector의 stdout/stderr 수집 |
 | API 응답 시간·트레이스 | 요청 수·오류율·응답 시간 추이와 span | 앱의 [OpenTelemetry 직접 연결](./monitoring-setup#direct-otel) 또는 Docker Collector와 함께 설치되는 [eBPF Observer](./ebpf-observer) |
 | 앱 메트릭 | 앱이 보낸 메트릭별 수치와 추이 | 앱이나 OpenTelemetry Collector의 OTLP 메트릭 전송 설정 |
-| 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 검사 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
+| 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 응답 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
 | API 상태 | access log에서 추출한 요청 메서드·경로·상태 코드 | Docker Collector가 있는 서버에서 앱이나 프록시의 access log 출력 |
 | 헤더·바디 상세 수집 | 요청 진단 정보와 캡처된 바디 | [언어별 계측](./otel-instrumentation). 바디 자동 수집은 Node.js에서 선택적으로 활성화 |
 | 알림 | 규칙·채널·발송 결과 | [알림 채널과 활성 규칙 설정](./notifications) |
@@ -43,9 +43,9 @@ API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 �
 이벤트도 함께 표시합니다. **응답 시간 p95**는 측정한 요청의 95%가 이 시간 안에 끝났다는 뜻입니다.
 트레이스의 **span**은 요청 처리 과정의 한 작업을 기록한 데이터입니다.
 
-화면 테마는 **환경 설정**의 **화면**에서 8종 가운데 고릅니다.
+화면 테마는 **환경 설정**의 **화면**에서 고릅니다. **시스템**은 운영체제 설정에 따라 라이트와 다크를 바꾸고, 그 밖에 8종이 있습니다.
 
-![환경 설정의 화면 테마 선택. 다크, 라이트(선택됨), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light 8종이 색 견본 카드로 보인다.](/images/guide/settings-theme-light.webp){width=745 height=224}
+![환경 설정의 화면 테마 선택. 시스템(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light가 색 견본 카드 9장으로 보인다.](/images/guide/settings-theme-light.webp){width=745 height=224}
 
 ## 수집되는 데이터
 
@@ -53,8 +53,8 @@ API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 �
 
 | 데이터 | 소스 |
 | --- | --- |
-| HTTP·TCP 응답 결과와 응답 시간 | Web이 수행하는 업타임 모니터 검사 |
-| 앱 로그·트레이스·메트릭 | 앱의 OpenTelemetry SDK → Web OTLP 엔드포인트 |
+| HTTP·TCP 응답 결과와 응답 시간 | Web이 수행하는 업타임 모니터 체크 |
+| 앱 로그·트레이스·메트릭 | 앱의 OpenTelemetry SDK → Web OTLP Endpoint |
 | 호스트 CPU, 메모리, 디스크, 네트워크 | 표준 OpenTelemetry Collector |
 
 직접 연결은 대상 서버에 EveryUp 구성 요소를 설치하지 않습니다. 업타임 모니터는 Web이 대상에 접속해
@@ -76,7 +76,7 @@ Docker Collector는 서버의 Linux Docker 호스트에 모니터링 번들을 �
 
 | 데이터 | 소스 |
 | --- | --- |
-| 컨테이너 up/down, 이름, 이미지, 상태 | Docker 소켓 |
+| 컨테이너 실행 여부, 이름, 이미지, 상태 | Docker 소켓 |
 | 상태 변화·Collector 이벤트 | Collector가 생성한 audit 기록 |
 | stdout/stderr 로그 | `docker logs` |
 | API 요청 method, path, status (응답 시간은 추출하지 않음) | access log 파싱 |
@@ -101,7 +101,7 @@ access log가 없어도 컨테이너 상태, 일반 로그, 호스트 메트릭�
 | --- | --- |
 | 요청/응답 헤더 | `http.*.header.*` span attribute |
 | 요청/응답 바디 | `*_body_masked` span event |
-| 앱 메트릭(JVM 메모리, GC, 커스텀 카운터 등) | 앱 OTel -> Web OTLP 엔드포인트 또는 Docker Collector `:4318` |
+| 앱 메트릭(JVM 메모리, GC, 커스텀 카운터 등) | 앱 OTel → Web OTLP Endpoint 또는 Docker Collector `:4318` |
 
 OpenTelemetry(OTel)는 앱의 로그·트레이스·메트릭을 수집하고 전송하는 도구입니다.
 이 데이터는 OTLP 프로토콜로 보냅니다. 메트릭 수신을 켜는 것만으로 앱 메트릭이 생성되지는 않습니다.

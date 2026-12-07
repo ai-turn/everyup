@@ -18,10 +18,10 @@ services:
       # EVERYUP_PROXY_HEADER: X-Real-IP       # 기본값은 X-Forwarded-For
 ```
 
-| 변수 | 기본값 | 설명 |
-| --- | --- | --- |
-| `EVERYUP_TRUSTED_PROXIES` | 비어 있음 | 헤더를 믿을 프록시의 IP나 CIDR(`10.0.0.0/8, 172.18.0.2`). 비어 있으면 어떤 헤더도 믿지 않습니다 |
-| `EVERYUP_PROXY_HEADER` | `X-Forwarded-For` | 프록시가 접속자 IP를 넣는 헤더. `X-Forwarded-For` 또는 `X-Real-IP` |
+- **`EVERYUP_TRUSTED_PROXIES`** · 기본값 비어 있음\
+  헤더를 믿을 프록시의 IP나 CIDR(`10.0.0.0/8, 172.18.0.2`). 비어 있으면 어떤 헤더도 믿지 않습니다
+- **`EVERYUP_PROXY_HEADER`** · 기본값 `X-Forwarded-For`\
+  프록시가 접속자 IP를 넣는 헤더. `X-Forwarded-For` 또는 `X-Real-IP`
 
 같은 Docker 네트워크의 프록시 컨테이너라면 그 네트워크의 대역(`docker network inspect`의 `Subnet`)을,
 호스트에서 도는 프록시라면 Docker 브리지의 게이트웨이 주소를 적습니다. 값이 잘못되면 EveryUp이 시작하지

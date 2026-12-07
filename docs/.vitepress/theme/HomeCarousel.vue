@@ -28,39 +28,29 @@ const loadedUpTo = ref(1)
 const shot = (image: string, theme: 'light' | 'dark', suffix = '') => withBase(`/images/home/slide-${image}-${theme}${suffix}.webp`)
 const shotSet = (image: string, theme: 'light' | 'dark') => `${shot(image, theme, '-720')} 720w, ${shot(image, theme)} 1440w`
 
-// 버튼으로 넘길 때의 목적지. 부드러운 스크롤 도중에 다시 누르면 지나가는 중간 위치가 아니라
-// 이 목적지를 기준으로 한 칸 더 간다 (없으면 빠르게 연달아 누를 때 같은 슬라이드에 멈춘다).
-let pending: number | null = null
-let pendingTimer: ReturnType<typeof setTimeout> | undefined
-
 function select(i: number) {
   index.value = i
   loadedUpTo.value = Math.max(loadedUpTo.value, i + 1)
 }
 
+// 탭으로 고르면 바로 그 화면으로 간다. 부드럽게 넘기면 첫 탭에서 끝 탭으로 갈 때 중간 화면들이 줄지어 지나가
+// 고른 탭과 보이는 화면이 잠시 어긋났다
 function go(i: number, focus = false) {
   const el = track.value
   if (!el) return
   const n = slides.value.length
   const target = ((i % n) + n) % n
-  pending = target
   select(target)
-  clearTimeout(pendingTimer)
-  pendingTimer = setTimeout(() => { pending = null }, 1000) // 스크롤이 중간에 끊겨도 풀리게
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  el.scrollTo({ left: target * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' })
+  el.scrollTo({ left: target * el.clientWidth, behavior: 'instant' })
   if (focus) (tablist.value?.children[target] as HTMLElement | undefined)?.focus()
 }
 
+// 터치로 밀어서 넘긴 경우에만 탭을 따라 바꾼다
 function onScroll() {
   const el = track.value
   if (!el) return
   const at = Math.round(el.scrollLeft / el.clientWidth)
-  if (pending !== null) {
-    if (at === pending) pending = null
-    return
-  }
-  if (at !== index.value) select(at) // 터치로 밀어서 넘긴 경우
+  if (at !== index.value) select(at)
 }
 
 // 기능 카드의 제목 버튼(HomeFeatures.vue)이 보내는 요청: 그 화면 탭을 고르고 캐러셀로 스크롤한 뒤 탭에 초점을 둔다.
@@ -86,11 +76,11 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
+  <!-- 이름은 탭 목록이 말한다: 영역과 탭 목록이 같은 이름이면 두 번 읽혔다 -->
   <section
     v-if="slides.length"
     ref="section"
     class="home-section home-carousel"
-    :aria-label="ko ? '제품 화면' : 'Product screens'"
   >
     <div ref="tablist" class="home-carousel-tabs" :style="{ '--tab-cols': Math.ceil(slides.length / 2) }" role="tablist" :aria-label="ko ? '제품 화면' : 'Product screens'" @keydown="onKey">
       <button
@@ -107,7 +97,8 @@ function onKey(e: KeyboardEvent) {
       >{{ s.title }}</button>
     </div>
     <div class="home-carousel-stage">
-      <div ref="track" class="home-carousel-track" @scroll.passive="onScroll">
+      <!-- 가로 스크롤 영역은 브라우저가 이름 없는 탭 정지로 만든다. 키보드는 탭과 고른 화면(tabpanel)으로 다닌다 -->
+      <div ref="track" class="home-carousel-track" tabindex="-1" @scroll.passive="onScroll">
         <div
           v-for="(s, i) in slides"
           :id="`home-slide-${s.image}`"
@@ -116,6 +107,7 @@ function onKey(e: KeyboardEvent) {
           role="tabpanel"
           :aria-labelledby="`home-tab-${s.image}`"
           :aria-hidden="i === index ? undefined : 'true'"
+          :tabindex="i === index ? 0 : undefined"
         >
           <!-- 첫 장도 lazy로 둔다: eager면 display:none인 반대 테마 사본까지 받는다(테마는 SSR에서 알 수 없다).
                화면 안의 lazy 이미지는 레이아웃 직후 받고 fetchpriority가 순서를 앞당긴다. -->
