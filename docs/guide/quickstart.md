@@ -121,7 +121,8 @@ Linux Docker 호스트에 모니터링 번들(Docker Collector와 필요한 구�
   옆 목록에 새 서버가 대기 상태로 나타나 연결되면 바뀝니다.
 - **이미 있는 서버**: 그 서버의 **개요** 탭에서 **Docker Collector 설치**를 누릅니다. 설치 창에서 수집 범위를 정합니다.
 
-![서버 목록 옆에 열린 서버 추가 패널. 이름과 설명 입력란, 연결 방식(직접 연결 또는 Docker Collector 설치) 선택지가 있고, 왼쪽 목록은 장애와 확인 필요 서버를 그대로 보여 준다.](/images/guide/server-add-panel-light.webp){width=1048 height=620}
+![서버 목록 옆에 열린 서버 추가 패널. 이름과 설명 입력란, 연결 방식(직접 연결 또는 Docker Collector 설치) 선택지가 있고, 왼쪽 목록은 장애와 확인 필요 서버를 그대로 보여 준다.](/images/guide/server-add-panel-light.webp){.only-light width=1048 height=620}
+![서버 목록 옆에 열린 서버 추가 패널. 이름과 설명 입력란, 연결 방식(직접 연결 또는 Docker Collector 설치) 선택지가 있고, 왼쪽 목록은 장애와 확인 필요 서버를 그대로 보여 준다.](/images/guide/server-add-panel-dark.webp){.only-dark width=1048 height=620}
 
 수집 범위는 다음 중 하나입니다.
 
@@ -191,8 +192,8 @@ Docker Collector가 있는 서버만 보입니다. 약 30초 안에 그 서버�
 바뀌고, 서버 이름 아래에 컨테이너 개수가 나타납니다. 컨테이너 상태 수집을 선택했다면 서버의 **컨테이너** 탭에
 컨테이너가 나타납니다.
 
-![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다. 연결된 서버는 이름 아래에 컨테이너 수와 CPU·메모리 사용률이 보인다.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=415}
-![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다. 연결된 서버는 이름 아래에 컨테이너 수와 CPU·메모리 사용률이 보인다.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=415}
+![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다. 연결된 서버는 이름 아래에 컨테이너 수와 CPU·메모리 사용률이 보인다.](/images/quickstart-docker-servers-light.webp){.only-light width=776 height=435}
+![Docker Collector로 거른 서버 목록. prod-server는 장애, worker-cluster는 확인 필요, edge-node는 정상이고, staging-api는 아직 Docker Collector가 연결되지 않아 대기다. 연결된 서버는 이름 아래에 컨테이너 수와 CPU·메모리 사용률이 보인다.](/images/quickstart-docker-servers-dark.webp){.only-dark width=776 height=435}
 
 <p class="screenshot-caption">컨테이너 개수가 보이면 연결된 것이고, <strong>대기</strong>면 아직 Docker Collector가 연결되지 않은 것입니다.</p>
 

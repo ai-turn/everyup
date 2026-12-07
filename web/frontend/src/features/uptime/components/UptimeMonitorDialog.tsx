@@ -199,7 +199,7 @@ export function UptimeMonitorDialog({
           {!monitor && (
             <label className="flex items-start gap-3">
               <input type="checkbox" checked={alertOnDown} onChange={(event) => setAlertOnDown(event.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-              <OptionText tone="secondary" title="장애가 생기면 알림" description={push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
+              <OptionText title="장애가 생기면 알림" description={push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
             </label>
           )}
         </fieldset>

@@ -10,10 +10,15 @@ import { AgentCheckHistoryBar } from '../uptime/components/AgentCheckHistoryBar'
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import { IncidentBanners } from '../servers/components/IncidentBanners';
 import { serverPath } from '../servers/serverPaths';
+import { runtimeLabel } from '../services/runtimeLabels';
 import type { TargetIssue } from '../servers/serverStatus';
 import { containerPath } from './dockerPaths';
 import { byContainerState, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_METRIC, NO_STATUS_CODE } from './containerValues';
 import { Container } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
+
+/** 컨테이너의 둘째 줄: 감지한 언어 런타임(`Node.js`), 모르면 검사 방식(`HTTP`). 컨테이너 상세의 Runtime과 같은 이름이다. */
+const kindLabel = (service: Pick<AgentServiceFlat, 'runtime' | 'checkType'>) => runtimeLabel(service.runtime) || service.checkType.toUpperCase();
 
 /** 부가 정보 하나의 상태: undefined는 불러오는 중, null은 실패, 배열은 받은 것(빈 배열은 정말 없음). 셋을 한 모양으로 뭉치지 않는다(§2.8). */
 type Loaded<T> = T | null | undefined;
@@ -37,7 +42,7 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
       className="card-interactive bg-surface border border-border rounded-xl p-4 flex flex-col gap-heading">
       <ResourceCardHeader
         title={<h3 id={nameId} className="wrap-anywhere type-card-title text-text">{service.name}</h3>}
-        subtitle={service.runtime ?? service.checkType}
+        subtitle={kindLabel(service)}
         status={<span id={statusId}><DockerUptimeStatus service={service} /></span>}
       />
       <dl className="grid grid-cols-3 gap-3 type-control">
@@ -65,7 +70,7 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
 function SideState<T>({ value, error, label, failTitle, empty, onRetry, children }: {
   value: Loaded<T[]>; error: string; label: string; failTitle: string; empty: string; onRetry: () => void; children: (rows: T[]) => ReactNode;
 }) {
-  if (value === undefined) return <div role="status" className="h-24 rounded-md bg-surface-hover"><span className="sr-only">{label} 불러오는 중…</span></div>;
+  if (value === undefined) return <Skeleton className="h-24 rounded-md" label={`${label} 불러오는 중…`} />;
   if (value === null) return <LoadErrorBanner inline title={failTitle} message={error} onRetry={onRetry} />;
   if (value.length === 0) return <p className="py-3 type-body text-text-muted">{empty}</p>;
   return <>{children(value)}</>;
@@ -130,11 +135,11 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
             : <EmptyState icon={Container} title="발견한 컨테이너가 없습니다" description="Docker Collector가 실행 중인 컨테이너를 찾으면 여기에 나타납니다."
               action={{ to: serverPath(serverId), label: '설정 가이드 보기' }} />
         ) : view === 'grid' ? (
-          <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 그리드" columns={[
+          <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 표" columns={[
             // 이름이 첫 열이다(행의 주인공, 줄을 바꾼다). 상태는 끝 열에서 모양과 낱말로 말한다: 일시정지·확인 대기·수집 지연을 가른다.
             { key: 'name', label: '컨테이너', render: (row) => <>
               <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>
-              <p className={`${CELL_SECONDARY} text-text-muted`}>{row.runtime || row.checkType}</p>
+              <p className={`${CELL_SECONDARY} text-text-muted`}>{kindLabel(row)}</p>
               {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @3xl:hidden`} />}
               <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @2xl:hidden`}>
                 응답 시간 {containerLatency(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_LATENCY(row)} />} · 상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_STATUS_CODE} />}

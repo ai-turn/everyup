@@ -95,7 +95,7 @@ test.describe('demo', () => {
 
     // 앱은 자기 페이지가 있다. 좁은 화면의 복귀 링크는 앱을 연 목록이다(넓은 화면은 크럼과 뒤로 가기, Docker 서비스 상세와 같다).
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('table', { name: '앱 그리드' }).locator('a[data-row-link]').first().click();
+    await page.getByRole('table', { name: '앱 표' }).locator('a[data-row-link]').first().click();
     await expect(page).toHaveURL(/\/servers\/[^/]+\/apps\/[^/?]+\?tab=logs/);
     const header = page.locator('#main-content header').first();
     await expect(header.getByRole('link', { name: '앱 목록', exact: true })).toHaveCount(0);
@@ -104,7 +104,7 @@ test.describe('demo', () => {
 
     // 서버의 로그 탭에서 연 앱은 그 서버의 앱 목록으로 돌아간다.
     await page.goto(`./servers/${EDGE}/logs`);
-    await page.getByRole('table', { name: '앱 그리드' }).locator('a[data-row-link]').first().click();
+    await page.getByRole('table', { name: '앱 표' }).locator('a[data-row-link]').first().click();
     await expect(header.getByRole('link', { name: '앱 목록', exact: true })).toBeVisible();
 
     await page.goto('./more');

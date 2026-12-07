@@ -3,7 +3,7 @@ import { toast } from 'react-hot-toast';
 import { Button, IconButton, OptionText } from '../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
-import { copyTextToClipboard } from '../../hooks/useClipboardCopy';
+import { copyOrWarn } from '../../hooks/useClipboardCopy';
 import { api, type TeamUser, type UserLink, type UserRole } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatDateTime } from '../../utils/incidentFormat';
@@ -63,9 +63,7 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
  * 320px에서 토큰 끝이 단서 없이 잘렸고, 스크롤하는 code는 대화 상자의 Tab 순환에서도 빠졌다. 복사한 값은 그대로다.
  */
 export function SecretBox({ value, label, toastMessage, autoFocus }: { value: string; label: string; toastMessage: string; autoFocus?: boolean }) {
-  const copy = async () => {
-    try { await copyTextToClipboard(value); toast.success(toastMessage); } catch { toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사하세요.'); }
-  };
+  const copy = async () => { if (await copyOrWarn(value)) toast.success(toastMessage); };
   return (
     <div role="group" aria-label={label} className="flex items-start gap-2 rounded-lg border border-border-strong bg-surface-hover py-1 pl-3 pr-1">
       <code className="min-w-0 flex-1 py-1.5 font-mono type-caption-stack whitespace-pre-wrap break-all text-text">{value}</code>

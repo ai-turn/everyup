@@ -5,6 +5,7 @@ import { api, type IncidentEvent } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
 import { timelineText } from './ackText';
+import { Skeleton } from '../../components/skeleton';
 
 /**
  * 진행 중인 장애 하나의 기록(목업 "이번 장애의 기록"): 장애 시작, 보낸 알림과 채널, 반복 n회째, 누가·어디서 확인, 복구.
@@ -34,7 +35,7 @@ export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number
         <LoadErrorBanner inline title="이번 장애의 기록을 불러오지 못했습니다" message={error} retrying={retrying}
           onRetry={() => { setRetrying(true); setAttempt((value) => value + 1); }} />
       ) : !events ? (
-        <div role="status" className="h-24 rounded-lg bg-surface-hover"><span className="sr-only">이번 장애의 기록을 불러오는 중…</span></div>
+        <Skeleton className="h-24 rounded-lg" label="이번 장애의 기록을 불러오는 중…" />
       ) : (
         <ol className="space-y-item">
           {events.map((event, index) => {

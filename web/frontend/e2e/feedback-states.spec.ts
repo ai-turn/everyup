@@ -22,7 +22,7 @@ test.describe('A1·A2 load failures', () => {
   test('a rule whose target name could not be loaded says so and dims the ID', async ({ page }) => {
     await scenario(page, 'partial-failure');
     await page.goto('./alerts');
-    const table = page.getByRole('table', { name: '알림 규칙 그리드' });
+    const table = page.getByRole('table', { name: '알림 규칙 표' });
     const missing = table.getByText('이름을 불러오지 못한 대상').first();
     await expect(missing).toBeVisible();
     const id = missing.locator('span.text-text-faint');

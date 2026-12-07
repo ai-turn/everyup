@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, Stat, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
@@ -6,9 +7,9 @@ import { api, type AlertRule, type NotificationChannel, type NotificationHistory
 import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
-import { HEAD_CELL, HEAD_CELL_END } from './alertStyles';
+import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { historyStatus, summarize } from '../ruleDisplay';
-import { formatDistanceToNow, format, isToday, isYesterday } from 'date-fns';
+import { format, isToday, isYesterday } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { useListView } from '../../../hooks/useListView';
 import { getErrorMessage } from '../../../utils/errors';
@@ -174,7 +175,7 @@ function HistoryCard({ item, rules }: { item: NotificationHistory; rules: AlertR
     <div className="flex flex-wrap items-center justify-between gap-2"><StatusLight {...historyStatus(item.status)} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
     <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && <span>{rule}</span>}<span>{item.channelName}</span><span>{typeLabel(item.alertType)}</span></p>
     <DeliveryNote item={item} /><FailureReason item={item} /></div>
-    <p className="mt-3 type-caption tabular-nums text-text-muted">{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: ko })} · {format(new Date(item.createdAt), 'M월 d일 HH:mm')}</p>
+    <p className="mt-3 type-caption tabular-nums text-text-muted">{formatAgo(item.createdAt)} · {format(new Date(item.createdAt), 'M월 d일 HH:mm')}</p>
   </article>;
 }
 
@@ -288,7 +289,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
     : view === 'card' ? <HistoryCards groups={groups} rules={rules} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
       <div className="@container table-bleed">
-        <table ref={tableRef} aria-label="발송 이력 그리드" className="w-full table-fixed">
+        <table ref={tableRef} aria-label="발송 이력 표" className="w-full table-fixed">
           <thead>
             <tr className="border-b border-border">
               <th scope="col" className={`${HEAD_CELL} w-24`}>상태</th>
@@ -434,7 +435,7 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
         )}
       </td>
       <td className="px-4 cell text-right type-control tabular-nums text-text-muted whitespace-nowrap">
-        {formatDistanceToNow(created, { addSuffix: true, locale: ko })}
+        {formatAgo(created)}
         <span className="text-text-faint"> · {format(created, 'HH:mm')}</span>
       </td>
     </tr>

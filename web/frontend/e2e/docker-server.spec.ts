@@ -22,7 +22,7 @@ test.describe('docker server', () => {
 
     await tabs.getByRole('tab', { name: /^컨테이너/ }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers$/);
-    await expect(page.getByRole('table', { name: '컨테이너 그리드' }).getByRole('link', { name: 'payment-worker' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'payment-worker' })).toBeVisible();
 
     await tabs.getByRole('tab', { name: /^인프라/ }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/infrastructure$/);
@@ -45,7 +45,7 @@ test.describe('docker server', () => {
   test('a container opens under its server and returns to the containers tab', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('./servers/agent_demo_01/containers');
-    await page.getByRole('table', { name: '컨테이너 그리드' }).getByRole('link', { name: 'payment-worker', exact: true }).click();
+    await page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'payment-worker', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Apayment-worker$/);
     await expect(page.getByRole('heading', { level: 1, name: 'payment-worker' })).toBeVisible();
     // 좁은 화면의 복귀 링크는 연 목록이다.

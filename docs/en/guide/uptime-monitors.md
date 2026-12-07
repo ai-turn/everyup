@@ -87,7 +87,7 @@ successful refresh time, turn automatic refresh off, or click **새로고침** (
 Automatic requests pause in hidden browser tabs and resume with a refresh when the tab becomes visible.
 If a refresh fails, the screen keeps previously loaded data and labels it as prior information.
 
-Both the grid and cards show **최근 체크** (Recent checks): up to 10 check results and the latest outcome.
+Both the table and cards show **최근 체크** (Recent checks): up to 10 check results and the latest outcome.
 Hover over the check strip, or focus it and use the arrow keys, to inspect an exact timestamp and
 the full message. An ongoing outage shows its duration below the status; hover over or focus the
 duration to inspect its start time. Click the target name for response trends and 90-day history.
@@ -110,7 +110,8 @@ is not represented as an outage or a 0ms response.
 Work that EveryUp cannot check from outside, such as backups and cron jobs, can report in instead: the
 job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp records an outage.
 
-![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 24-hour and 30-day uptime, 90-day bars with 4 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-light.webp){width=745 height=858}
+![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 24-hour and 30-day uptime, 90-day bars with 4 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-light.webp){.only-light width=745 height=819}
+![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 24-hour and 30-day uptime, 90-day bars with 4 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=745 height=819}
 
 1. In **업타임 모니터 추가** (Add uptime monitor), set **체크 방식** (Check type) to **하트비트 (작업이 신호를 보냄)** (Heartbeat).
 2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, EmptyState, LoadErrorBanner, SegmentedControl, Tooltip, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, SegmentedControl, Tooltip, type GlobalTimeRange } from '../../../components/common';
 import { api, type TraceSummary } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
@@ -8,6 +8,7 @@ import { SPAN_KIND_TEXT } from '../spanKind';
 import { useRequestQuery, useRequestWindow, type RequestWindow } from '../../api-requests/useRequestQuery';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { ChartGantt, Check, CircleAlert } from 'lucide-react';
+import { Skeleton } from '../../../components/skeleton';
 
 interface SharedProps {
   refreshKey: number;
@@ -86,7 +87,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
 
   let content;
   if (loading && !refreshing) {
-    content = <div aria-hidden="true" className="h-64 rounded-xl bg-surface-hover" />;
+    content = <Skeleton className="h-64 rounded-xl" />;
   } else if (error) {
     content = <LoadErrorBanner inline title="트레이스를 불러오지 못했습니다" message={error} onRetry={() => setRetryKey(key => key + 1)} />;
   } else if (!traces || traces.length === 0) {
@@ -100,11 +101,11 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
         <table aria-label="트레이스 목록" className="w-full table-fixed type-control">
           <thead>
             <tr className="border-b border-border">
-              <th scope="col" className="text-left px-4 pt-2.5 pb-2 type-label-sm text-text-faint">트레이스</th>
-              <th scope="col" className="text-left hidden w-28 px-4 pt-2.5 pb-2 @xl:table-cell type-label-sm text-text-faint">종류</th>
-              <th scope="col" className="hidden w-20 px-4 pt-2.5 pb-2 text-right @xl:table-cell type-label-sm text-text-faint">응답 시간</th>
-              <th scope="col" className="hidden w-16 px-4 pt-2.5 pb-2 text-right @xl:table-cell type-label-sm text-text-faint">Span</th>
-              <th scope="col" className="hidden w-44 px-4 pt-2.5 pb-2 text-right @3xl:table-cell type-label-sm text-text-faint">시작</th>
+              <th scope="col" className={HEAD_CELL}>트레이스</th>
+              <th scope="col" className={`hidden w-28 @xl:table-cell ${HEAD_CELL}`}>종류</th>
+              <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>
+              <th scope="col" className={`hidden w-16 @xl:table-cell ${HEAD_CELL_END}`}>Span</th>
+              <th scope="col" className={`hidden w-44 @3xl:table-cell ${HEAD_CELL_END}`}>시작</th>
             </tr>
           </thead>
           <tbody>

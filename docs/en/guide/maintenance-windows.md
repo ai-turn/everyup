@@ -6,7 +6,7 @@ maintenance instead of an outage.
 
 ## Adding a window
 
-In **환경 설정** (Settings), select **점검 시간 관리** (Manage maintenance) to open the list, split into **예정**
+In **환경 설정** (Settings), select **점검 시간** (Maintenance windows) to open the list, split into **예정**
 (Upcoming), **진행 중** (Ongoing) and **지난 30일** (Last 30 days). Select **점검 추가** (Add maintenance) and fill in:
 
 | Field | Description |
@@ -22,7 +22,8 @@ zone's weekdays and clock, so they start at the same local time across daylight-
 A window cannot end in the past. Past windows are read-only; **다시 만들기** (Make again) in the row menu creates
 a new window with the same targets and length.
 
-![The maintenance list. Tabs 예정 1 (Upcoming), 진행 중 0 (Ongoing) and 지난 30일 1 (Last 30 days) and the 점검 추가 (Add maintenance) button; the upcoming 주간 재시작 (weekly restart) covers server batch-host-01 (its 2 monitors) every Sunday 03:00 to 03:30.](/images/guide/maintenance-windows-light.webp){width=745 height=280}
+![The maintenance list. Tabs 예정 1 (Upcoming), 진행 중 0 (Ongoing) and 지난 30일 1 (Last 30 days) and the 점검 추가 (Add maintenance) button; the upcoming 주간 재시작 (weekly restart) covers server batch-host-01 (its 2 monitors) every Sunday 03:00 to 03:30.](/images/guide/maintenance-windows-light.webp){.only-light width=745 height=304}
+![The maintenance list. Tabs 예정 1 (Upcoming), 진행 중 0 (Ongoing) and 지난 30일 1 (Last 30 days) and the 점검 추가 (Add maintenance) button; the upcoming 주간 재시작 (weekly restart) covers server batch-host-01 (its 2 monitors) every Sunday 03:00 to 03:30.](/images/guide/maintenance-windows-dark.webp){.only-dark width=745 height=304}
 
 ## What changes during a window
 

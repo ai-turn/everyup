@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Button, LoadErrorBanner, NoValue, Tooltip } from '../../components/common';
+import { Button, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, NoValue, Tooltip } from '../../components/common';
 import { api, type ApiEndpointStat, type ApiEndpointStats } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatFullDateTime, formatIncidentTime } from '../../utils/incidentFormat';
 import type { TraceTarget } from '../traces/components/TracePanel';
 import type { RequestWindow } from './useRequestQuery';
+import { Skeleton } from '../../components/skeleton';
 
 const LIMIT = 10;
 
@@ -56,7 +57,7 @@ export function ApiEndpointTable({ source, window, refreshKey, selected, onSelec
   </section>;
 
   if (result.loading && !result.data) {
-    return frame(<span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <div aria-hidden="true" className="h-32 rounded-xl bg-surface-hover" />);
+    return frame(<span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <Skeleton className="h-32 rounded-xl" />);
   }
   if (result.error) {
     return frame(null, <LoadErrorBanner inline title="Endpoint 요약을 불러오지 못했습니다" message={result.error} retryLabel="Endpoint 다시 시도" onRetry={() => setRetryKey(key => key + 1)} />);
@@ -77,11 +78,11 @@ export function ApiEndpointTable({ source, window, refreshKey, selected, onSelec
   return frame(`${rows.length}개, 오류 많은 순`, <div className="@container table-bleed">
       <table aria-label="Endpoint 목록" className="w-full table-fixed type-caption">
         <thead className="border-b border-border"><tr>
-          <th scope="col" className="px-4 pt-2.5 pb-2 text-left type-label-sm text-text-faint">Endpoint</th>
-          <th scope="col" className="w-16 px-4 pt-2.5 pb-2 text-right sm:w-20 type-label-sm text-text-faint">요청</th>
-          <th scope="col" className="w-20 px-4 pt-2.5 pb-2 text-right type-label-sm text-text-faint">오류율</th>
-          <th scope="col" className="hidden w-24 px-4 pt-2.5 pb-2 text-right @xl:table-cell type-label-sm text-text-faint">p95</th>
-          <th scope="col" className="hidden w-32 px-4 pt-2.5 pb-2 text-right @2xl:table-cell type-label-sm text-text-faint">마지막 오류</th>
+          <th scope="col" className={HEAD_CELL}>Endpoint</th>
+          <th scope="col" className={`w-16 sm:w-20 ${HEAD_CELL_END}`}>요청</th>
+          <th scope="col" className={`w-20 ${HEAD_CELL_END}`}>오류율</th>
+          <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>p95</th>
+          <th scope="col" className={`hidden w-32 @2xl:table-cell ${HEAD_CELL_END}`}>마지막 오류</th>
         </tr></thead>
         <tbody>{shown.map(row => {
           const active = isSelected(row);

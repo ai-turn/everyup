@@ -8,7 +8,7 @@ const DB = 'server_mock_db_primary_01';        // 메트릭만 연결된 catalog
 const BATCH = 'server_mock_batch_host_01';     // 로그와 메트릭을 함께 가진 notification-worker, billing-worker
 const EMPTY = 'server_mock_staging_empty';
 const panel = (page: Page) => page.getByRole('tabpanel');
-const appLinks = (page: Page) => page.getByRole('table', { name: '앱 그리드' }).locator('tbody a[data-row-link]');
+const appLinks = (page: Page) => page.getByRole('table', { name: '앱 표' }).locator('tbody a[data-row-link]');
 const patterns = (page: Page) => panel(page).locator('section', { has: page.getByRole('heading', { name: '자주 발생한 오류·경고' }) }).getByRole('link');
 const serverRows = (page: Page) => page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');
 // 앱은 자기 페이지가 있다(DESIGN.md §4.7 대상 상세, 2026-11-21). 머리말이 앱의 것이다.

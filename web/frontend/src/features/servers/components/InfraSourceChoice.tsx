@@ -18,7 +18,8 @@ export function InfraSourceChoice({ value, onChange, descriptions, error }: {
   return (
     <fieldset className="space-y-label" aria-describedby={error ? errorId : undefined}>
       <legend className="type-label text-text">호스트 지표 출처</legend>
-      {error && <p id={errorId} className="type-body text-crit-text">{error}</p>}
+      {/* 제출할 때 생기는 문장이라 바로 알린다(role=alert). 첫 선택지로 옮긴 포커스에서는 묶음의 설명으로 다시 읽힌다. */}
+      {error && <p id={errorId} role="alert" className="type-body text-crit-text">{error}</p>}
       <p className="type-body text-text-muted">Docker Collector와 OpenTelemetry Collector가 같은 호스트의 CPU·메모리·디스크를 모읍니다. 하나만 남기세요.</p>
       {(['docker', 'otel'] as const).map((source) => (
         <label key={source} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover">

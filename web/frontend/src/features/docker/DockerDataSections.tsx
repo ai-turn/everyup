@@ -12,6 +12,7 @@ import { logScopeKey, withLogSummaries } from '../logs/logServiceRows';
 import { byContainerState, formatMetricValue, metricLabel } from './containerValues';
 import { containerPath } from './dockerPaths';
 import { ChartLine, Gauge } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
 
 // 서버 탭 안에서 Docker Collector가 수집한 데이터를 그리는 구역들(ADR 0012). 옛 Docker 환경 화면의 인프라·로그·API 요청 탭과 같다.
 // 값이 없는 까닭은 셋이다(DESIGN.md §2.8): 불러오는 중(자리 표시 + role=status), 실패(다시 시도), 받은 것이 없음(안내).
@@ -21,7 +22,7 @@ function RowsSkeleton({ label }: { label: string }) {
   return (
     <div role="status" className="space-y-label">
       <span className="sr-only">{label} 불러오는 중…</span>
-      {[0, 1, 2].map((item) => <div key={item} className="h-14 rounded-lg bg-surface-hover" />)}
+      {[0, 1, 2].map((item) => <Skeleton key={item} className="h-14 rounded-lg" />)}
     </div>
   );
 }

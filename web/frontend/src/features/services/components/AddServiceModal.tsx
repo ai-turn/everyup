@@ -17,7 +17,7 @@ import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { useActiveOtelInfrastructure } from '../../servers/useInfrastructureSources';
 import { COPY_ACTION_PRIMARY, OptionText } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
-import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { MonitoringSetupPanel } from './MonitoringSetupPanel';
@@ -84,18 +84,6 @@ export function SetupProgress({ step, connected, diagnosed }: { step: Step; conn
       </ol>
     </div>
   );
-}
-
-async function copyInstallCommand(text: string): Promise<boolean> {
-  // copyTextToClipboard falls back to a textarea + execCommand on plain HTTP,
-  // where navigator.clipboard is unavailable (non-secure context).
-  try {
-    await copyTextToClipboard(text);
-    return true;
-  } catch {
-    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사하세요.');
-    return false;
-  }
 }
 
 const PROFILE_OPTIONS: { label: string; value: AgentProfileKind }[] = [
@@ -185,7 +173,6 @@ export function DockerProfileFields({
 function AgentForm({
   serverName,
   extra,
-  blocked = false,
   submitting,
   profileKind,
   customCapabilities,
@@ -200,8 +187,6 @@ function AgentForm({
   serverName: string;
   /** 수집 범위 아래의 추가 선택(호스트 지표 출처). */
   extra?: ReactNode;
-  /** 추가 선택을 마치기 전에는 설치하지 않는다. */
-  blocked?: boolean;
   submitting: boolean;
   profileKind: AgentProfileKind;
   customCapabilities: AgentCollectionCapability[];
@@ -224,7 +209,7 @@ function AgentForm({
         <Button type="button" variant="secondary" onClick={onClose}>
           취소
         </Button>
-        <Button type="submit" disabled={blocked} loading={submitting}>
+        <Button type="submit" loading={submitting}>
           <Plus />
           추가
         </Button>
@@ -290,7 +275,7 @@ function AgentInstallCommand({
               <p className="mt-intra type-body text-text-muted">검사, 설정 백업, Docker Collector·eBPF 시작을 한 번에 처리합니다.</p>
             </div>
             <CopyButton
-              onCopy={() => copyInstallCommand(installCommand)}
+              onCopy={() => copyOrWarn(installCommand)}
               title={env.isDemoMode ? '예시 설치 명령 복사' : '설치 명령 복사'}
               disabledReason={address.valid ? undefined : '연결 주소를 먼저 입력하세요'}
               disabled={!address.valid || codeUnavailable}
@@ -402,6 +387,8 @@ export function AddServiceModal({
   const collectsInfrastructure = profileKind === 'all-in-one' || (profileKind === 'custom' && customCapabilities.includes('infrastructure'));
   const needsInfraSource = otelInfrastructure && collectsInfrastructure;
   const [infraSource, setInfraSource] = useState<MergeInfrastructure | null>(null);
+  // 출처를 고르지 않고 추가를 눌렀다. 버튼을 미리 끄지 않고 제출할 때 이유를 말한다(합치기·인프라 연결과 같다).
+  const [infraSourceMissing, setInfraSourceMissing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const install = useDockerInstall({ existingAgent: existingAgent?.id, onConnected: onCreated });
   const [showEmptyError, setShowEmptyError] = useState(false);
@@ -416,6 +403,11 @@ export function AddServiceModal({
     const trimmed = name.trim();
     if (!trimmed || !server) return;
     if (noCapabilitySelected(profileKind, customCapabilities)) { setShowEmptyError(true); focusFirstCapability(e.currentTarget as HTMLFormElement); return; }
+    if (needsInfraSource && !infraSource) {
+      setInfraSourceMissing(true);
+      (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[name="infrastructure-source"]')?.focus();
+      return;
+    }
     setSubmitting(true);
     try {
       const profile: AgentProfile = {
@@ -462,9 +454,9 @@ export function AddServiceModal({
       {step === 'form' ? (
         <AgentForm
           serverName={name}
-          blocked={needsInfraSource && !infraSource}
           extra={needsInfraSource && (
-            <InfraSourceChoice value={infraSource} onChange={setInfraSource} descriptions={{
+            <InfraSourceChoice value={infraSource} onChange={(source) => { setInfraSource(source); setInfraSourceMissing(false); }}
+              error={infraSourceMissing && !infraSource ? '호스트 지표를 받을 출처를 선택하세요.' : undefined} descriptions={{
               docker: 'Docker Collector가 호스트 지표를 모읍니다. 이 서버의 OpenTelemetry Collector 리소스는 연결을 중지합니다. 수집한 기록은 남습니다.',
               otel: '지금처럼 OpenTelemetry Collector가 호스트 지표를 모읍니다. Docker Collector의 수집에서 인프라를 뺍니다.',
             }} />

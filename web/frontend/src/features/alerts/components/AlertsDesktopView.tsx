@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
@@ -11,10 +12,8 @@ import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
 import { HistorySummary, NotificationHistoryTab } from './NotificationHistoryTab';
 import { LoadingState } from './LoadingState';
-import { HEAD_CELL, HEAD_CELL_END } from './alertStyles';
+import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { LoadErrorBanner } from '../../../components/common';
-import { formatDistanceToNow } from 'date-fns';
-import { ko } from 'date-fns/locale';
 import type {
   NotificationChannel,
   NotificationChannelHealth,
@@ -280,7 +279,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
   return (
     // 열 역할(DESIGN.md §4.5): 채널은 글자 열, 나머지는 고정 열(최근 발송은 상대 시각 열 w-32). 좁아지면 7일 발송·연결 규칙(@3xl)이 숨고 채널 아래 줄로 접힌다.
     <div className="@container table-bleed">
-      <table aria-label="알림 채널 그리드" className="w-full table-fixed">
+      <table aria-label="알림 채널 표" className="w-full table-fixed">
         <thead>
           <tr className="border-b border-border">
             <th scope="col" className={HEAD_CELL}>채널</th>
@@ -348,7 +347,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                 </td>
                 <td className="px-4 cell type-control tabular-nums text-text-muted">
                   {lastSent
-                    ? <p>{formatDistanceToNow(lastSent, { addSuffix: true, locale: ko })}</p>
+                    ? <p>{formatAgo(lastSent)}</p>
                     : !testResults[channel.id] && <span className="text-text-muted">{isAdmin ? '테스트로 확인' : '없음'}</span>}
                   <ChannelTestResult result={testResults[channel.id]} />
                 </td>

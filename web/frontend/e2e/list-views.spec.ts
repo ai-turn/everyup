@@ -2,13 +2,13 @@ import { expect, test, type Locator } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 
 const menus = [
-  ['logs', '전체 로그', '앱 그리드'],
+  ['logs', '전체 로그', '앱 표'],
   // 옛 인프라, API 요청, 메트릭 목록은 서버 목록이 대신한다. 서버 목록에는 보기 전환이 없다.
-  ['alerts?tab=channels', '알림', '알림 채널 그리드'],
-  ['alerts?tab=rules', '알림', '알림 규칙 그리드'],
-  ['alerts?tab=history', '알림', '발송 이력 그리드'],
+  ['alerts?tab=channels', '알림', '알림 채널 표'],
+  ['alerts?tab=rules', '알림', '알림 규칙 표'],
+  ['alerts?tab=history', '알림', '발송 이력 표'],
   // 옛 Docker 환경의 서비스 표는 Docker 서버의 컨테이너 탭이다(ADR 0012).
-  ['servers/agent_demo_01/containers', 'prod-server', '컨테이너 그리드'],
+  ['servers/agent_demo_01/containers', 'prod-server', '컨테이너 표'],
 ] as const;
 
 const hrefs = (scope: Locator) => scope.getByRole('link').evaluateAll(elements => [...new Set(elements.map(element => element.getAttribute('href') ?? ''))]);
@@ -26,12 +26,12 @@ for (const width of [1440, 375]) {
       await page.goto(`./${route}${route.includes('?') ? '&' : '?'}view=unexpected`);
       // 목록 메뉴의 제목은 개수를 단다(`서버 13`, DESIGN.md §3.4).
       await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${title}( \\d+)?$`) })).toBeVisible();
-      const toggle = page.getByRole('group', { name: '대상 보기 방식', exact: true });
+      const toggle = page.getByRole('group', { name: '보기 방식', exact: true });
       const table = page.getByRole('table', { name: label, exact: true });
       const main = page.locator('main');
       await expect(table).toBeVisible();
-      await expect(page.getByText('로딩 중…', { exact: true })).toHaveCount(0);
-      await expect(toggle.getByRole('button', { name: '그리드', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(main.locator('[data-skeleton]')).toHaveCount(0);
+      await expect(toggle.getByRole('button', { name: '표', exact: true })).toHaveAttribute('aria-pressed', 'true');
       const originalHrefs = await hrefs(table);
       const originalSwitches = await switches(main);
       const messages = route === 'alerts?tab=history' ? await table.locator(`tbody tr td:nth-child(${width === 375 ? 1 : 4}) > p:first-child`).allTextContents() : [];
@@ -50,7 +50,7 @@ for (const width of [1440, 375]) {
       for (const message of new Set(messages)) await expect(main.getByText(message, { exact: true })).toHaveCount(messages.filter(item => item === message).length);
       expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath(`${label}-card.png`) });
-      await toggle.getByRole('button', { name: '그리드', exact: true }).click();
+      await toggle.getByRole('button', { name: '표', exact: true }).click();
       await expect(table).toBeVisible();
       expect(new URL(page.url()).searchParams.has('view')).toBe(false);
     }
@@ -62,15 +62,15 @@ test('alert target and local search stay intact while switching views', async ({
   await page.goto('./alerts?tab=rules&target=agent&agentId=agent_demo_01&serviceKey=shop%3Aapi');
   const search = page.getByRole('textbox', { name: '규칙 이름 또는 대상 검색' });
   await search.fill('Service Down');
-  const toggle = page.getByRole('group', { name: '대상 보기 방식' });
+  const toggle = page.getByRole('group', { name: '보기 방식' });
   await toggle.getByRole('button', { name: '카드', exact: true }).click();
   await expect(search).toHaveValue('Service Down');
   await expect(page.getByRole('article', { name: 'Service Down', exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('serviceKey')).toBe('shop:api');
   await expect(page.getByRole('status').filter({ hasText: '대상:' })).toContainText('api');
-  await toggle.getByRole('button', { name: '그리드', exact: true }).click();
+  await toggle.getByRole('button', { name: '표', exact: true }).click();
   await expect(search).toHaveValue('Service Down');
-  await expect(page.getByRole('table', { name: '알림 규칙 그리드' })).toContainText('Service Down');
+  await expect(page.getByRole('table', { name: '알림 규칙 표' })).toContainText('Service Down');
 });
 
 test('notification cards preserve the current page and filter without fetching a new page', async ({ page }) => {
@@ -88,16 +88,16 @@ test('notification cards preserve the current page and filter without fetching a
     await route.fulfill({ json: { success: true, data } });
   });
   await page.goto(`${API_URL}alerts?tab=history`);
-  const table = page.getByRole('table', { name: '발송 이력 그리드', exact: true });
+  const table = page.getByRole('table', { name: '발송 이력 표', exact: true });
   await expect(table.getByText('Record #1', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '다음', exact: true }).click();
   await expect(table.getByText('Record #26', { exact: true })).toBeVisible();
   const requests = historyRequests.length;
-  await page.getByRole('group', { name: '대상 보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
+  await page.getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
   await expect(page.getByText('Record #26', { exact: true })).toBeVisible();
   await expect(page.getByText('총 60건 중 26~50', { exact: true })).toBeVisible();
   expect(historyRequests.length).toBe(requests);
-  await page.getByRole('group', { name: '대상 보기 방식' }).getByRole('button', { name: '그리드', exact: true }).click();
+  await page.getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '표', exact: true }).click();
   await expect(table.getByText('Record #26', { exact: true })).toBeVisible();
 });
 

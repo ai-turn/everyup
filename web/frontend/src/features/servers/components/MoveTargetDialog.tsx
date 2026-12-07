@@ -99,11 +99,11 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
           const disabled = choices.taken.has(server.id);
           return (
             <li key={server.id}>
-              <label className={`flex min-h-11 items-start gap-3 rounded-md px-2 py-2 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-surface-hover'}`}>
+              <label className={`flex min-h-11 items-start gap-3 rounded-md px-2 py-2 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface-hover'}`}>
                 <input type="radio" name="move-target-server" value={server.id} checked={selected === server.id} disabled={disabled}
                   onChange={() => setSelected(server.id)} aria-describedby={disabled ? `move-target-taken-${server.id}` : undefined}
                   className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />
-                <OptionText title={server.name} description={disabled && '인프라 리소스가 이미 있습니다'} descriptionId={`move-target-taken-${server.id}`} />
+                <OptionText title={server.name} disabled={disabled} description={disabled && '인프라 리소스가 이미 있습니다'} descriptionId={`move-target-taken-${server.id}`} />
               </label>
             </li>
           );

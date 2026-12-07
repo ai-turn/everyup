@@ -10,8 +10,3 @@ export const STEP_NUMBER = 'flex h-6 w-6 shrink-0 items-center justify-center ro
 export const choiceClass = (selected: boolean) => `border rounded-lg transition-colors ${selected
     ? 'border-accent bg-accent-bg text-text forced-colors:border-[Highlight]'
     : 'border-border text-text-muted hover:border-border-strong hover:text-text'}`;
-
-/** 표 머리 칸(DESIGN.md §4.5, ResourceTable과 같다). 규칙·이력·채널 표가 각자 `py-3 text-text-muted`를 조합해 공용 표와 달랐다. */
-export const HEAD_CELL = 'px-4 pt-2.5 pb-2 text-left type-label-sm text-text-faint';
-/** 숫자·시간·작업 열의 머리 칸. 정렬을 덧붙이지 않고 따로 둔다(text-left와 text-right가 한 칸에 겹치지 않게). */
-export const HEAD_CELL_END = 'px-4 pt-2.5 pb-2 text-right type-label-sm text-text-faint';

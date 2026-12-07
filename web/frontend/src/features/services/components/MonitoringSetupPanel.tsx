@@ -2,11 +2,10 @@ import { Button } from '../../../components/common/Button';
 import type { CollectorSetupStatus } from '../../../services/api/agents';
 import { useSetupStatus } from '../useSetupStatus';
 import { useIsAdmin } from '../../../contexts/AuthContext';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ReceiptPanel } from './TelemetryReceiptStatus';
 import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
 import { environmentState } from '../environmentState';
-import { lastReceipt, receiptState } from '../../telemetry/signals';
 import { ALL_CAPABILITIES, setupGuide, type SetupState } from '../setupGuide';
 import type {
   AgentCollectionCapability,
@@ -58,7 +57,9 @@ interface SetupStepProps {
 }
 
 interface Props {
+  /** 부모가 설정 상태를 이미 조회하면 넘긴다(그러면 이 패널은 조회하지 않는다). 조회 실패 문구는 setupStatusError. */
   setupStatus?: CollectorSetupStatus | null;
+  setupStatusError?: string;
   agent: ConnectedAgent;
   services: AgentServiceSnapshot[];
   onInstall?: () => void;
@@ -67,8 +68,6 @@ interface Props {
   onAddCapability?: (capability: AgentCollectionCapability) => void;
   compact?: boolean;
   className?: string;
-  /** 설정 상태를 받은 뒤, 설정이 끝나 단계를 접었는지 알린다. 서버 개요가 끝난 가이드를 개요 아래로 내린다(소유자 결정 4). */
-  onSettledChange?: (settled: boolean) => void;
 }
 
 function capabilityLabel(status?: AgentCapabilityStatus): string {
@@ -133,7 +132,7 @@ function SetupStep({
   );
 }
 
-export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, className = '', onSettledChange }: Props) {
+export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, className = '', setupStatusError }: Props) {
   // 설치·상세 수집 설정·기능 추가는 관리자 쓰기다(서버가 거절한다). 읽기 전용 계정에게는 단계와 상태만 보인다(DESIGN §4.11).
   const isAdmin = useIsAdmin();
   const onInstall = isAdmin ? install : undefined;
@@ -141,10 +140,11 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
   const onAddCapability = isAdmin ? addCapability : undefined;
   const statusRequest = useSetupStatus<CollectorSetupStatus>(setupStatus === undefined ? `/agents/${agent.id}/setup-status` : null);
   const status = setupStatus ?? statusRequest.data;
+  const statusError = setupStatusError ?? statusRequest.error;
   const report = agent.capabilities;
   const profile = agent.profile;
-  const guide = setupGuide(agent, status, Boolean(statusRequest.error));
-  const { enabled: enabledCapabilities, connected, basicState, tracingState, requiredReady, requiredTotal, requiredComplete } = guide;
+  const guide = setupGuide(agent, status, Boolean(statusError));
+  const { enabled: enabledCapabilities, connected, basicState, tracingState, requiredReady, requiredTotal, requiredComplete, expectedSignals, receiving } = guide;
   const enabledCapabilityLabels = PROFILE_CAPABILITIES
     .filter((item) => enabledCapabilities.includes(item.capability))
     .map((item) => item.label);
@@ -154,11 +154,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
   const injectable = services.filter((service) => service.runtime === 'java' || service.runtime === 'node');
   // 설정이 끝나고 기대한 데이터가 모두 들어오면 단계 카드·수신 목록을 접는다 — 완료된 환경에서도
   // 첫 화면 절반(약 430px)을 차지했다. 문제가 하나라도 있으면 펼친 채로 둔다. 모달(compact)은 설정 과정 자체라 접지 않는다.
-  const expectedSignals = enabledCapabilities.map(capability => capability === 'api' ? 'traces' : capability);
-  const receiving = expectedSignals.filter(signal => receiptState(lastReceipt(status?.signals ?? [], signal)) === 'collecting').length;
-  const settled = !compact && requiredComplete && !statusRequest.error && receiving === expectedSignals.length;
-  const statusKnown = Boolean(status) || Boolean(statusRequest.error);
-  useEffect(() => { if (statusKnown) onSettledChange?.(settled); }, [statusKnown, settled, onSettledChange]);
+  const settled = !compact && guide.settled;
   const [expandedByUser, setExpandedByUser] = useState<boolean | null>(null);
   const expanded = expandedByUser ?? !settled;
   const basicProblem = [
@@ -293,7 +289,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
           heading={stepHeading}
           signals={status?.signals ?? []}
           expected={expectedSignals}
-          error={statusRequest.error}
+          error={statusError}
           note={!installed ? undefined : !connected ? '최근 Docker Collector 통신을 확인하는 중입니다.' : status?.configApplied ? '요청한 수집 설정의 적용을 확인했습니다.' : '설정 적용 확인이 필요합니다. 최신 설치 명령을 실행하세요.'}
         />
       </div>}

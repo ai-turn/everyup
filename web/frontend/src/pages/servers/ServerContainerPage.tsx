@@ -10,6 +10,7 @@ import { serverPath } from '../../features/servers/serverPaths';
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
 import { getErrorMessage } from '../../utils/errors';
 import { RefreshCwOff, SearchX } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
 
 function serviceKeyFromPath(pathname: string): string | null {
   // Read the raw segment once: router params normalize encoded slashes, which
@@ -102,9 +103,9 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
     return (
       <div role="status" className="space-y-group">
         <span className="sr-only">컨테이너 정보를 불러오는 중…</span>
-        <div className="h-8 w-48 rounded-lg bg-surface-hover" />
-        <div className="h-10 rounded-lg bg-surface-hover" />
-        <div className="h-64 rounded-lg bg-surface-hover" />
+        <Skeleton className="h-8 w-48 rounded-lg" />
+        <Skeleton className="h-10 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg" />
       </div>
     );
   }

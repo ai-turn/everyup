@@ -3,7 +3,7 @@ import { toast } from 'react-hot-toast';
 import { useLocation } from 'react-router-dom';
 
 /** 목록을 불러오지 못한 상태(uncertain)에서 옮기기를 눌렀는데 대상을 찾지 못했을 때. 없다고 단정하지 않는다. */
-export const MOVE_TARGET_UNCERTAIN = '대상 정보를 확인하지 못했습니다. 새로고침한 뒤에 다시 시도해 주세요.';
+export const MOVE_TARGET_UNCERTAIN = '대상 정보를 확인하지 못했습니다. 새로고침한 뒤에 다시 시도하세요.';
 
 /**
  * 다른 서버로 옮길 대상의 ID를 쥔다. 옮길 때 최신 행에서 찾아야 그 사이의 일시정지나 수정을 되돌리지 않는다.

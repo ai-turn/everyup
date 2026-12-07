@@ -7,10 +7,10 @@ test.use({ baseURL: API_URL });
 test('grid is the default and switching views preserves search and reload', async ({ page }) => {
   await uptimeFixture(page);
   await page.goto('./servers/server-1/uptime');
-  const toggle = page.getByRole('group', { name: '대상 보기 방식' });
+  const toggle = page.getByRole('group', { name: '보기 방식' });
   const targets = page.getByRole('region', { name: '업타임 모니터', exact: true });
   const search = page.getByRole('textbox', { name: '모니터 검색' });
-  await expect(toggle.getByRole('button', { name: '그리드', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle.getByRole('button', { name: '표', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(targets.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
   await expect(targets.getByRole('checkbox')).toHaveCount(0);
   await expect(targets.getByRole('columnheader').first()).toHaveText('상태');
@@ -25,7 +25,7 @@ test('grid is the default and switching views preserves search and reload', asyn
   await page.reload();
   await expect(toggle.getByRole('button', { name: '카드', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(search).toHaveValue('api');
-  await toggle.getByRole('button', { name: '그리드', exact: true }).click();
+  await toggle.getByRole('button', { name: '표', exact: true }).click();
   await expect(targets.getByRole('table')).toBeVisible();
   await expect(targets.getByRole('link')).toHaveText(names);
   await expect(page).not.toHaveURL(/view=card/);
@@ -42,7 +42,7 @@ test('grid is the default and switching views preserves search and reload', asyn
 test('returning from a detail keeps the search and the card view', async ({ page }) => {
   await uptimeFixture(page);
   await page.goto('./servers/server-1/uptime?q=api&view=card');
-  const toggle = page.getByRole('group', { name: '대상 보기 방식' });
+  const toggle = page.getByRole('group', { name: '보기 방식' });
   const targets = page.getByRole('region', { name: '업타임 모니터', exact: true });
   await targets.getByRole('link', { name: 'Public API', exact: true }).click();
   await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
@@ -65,7 +65,7 @@ test('both views share state priority and mobile grid retains actions without ho
   // 본문 스크롤 컨테이너에서 잰다.
   expect(await page.evaluate(() => { const scroller = document.querySelector('#main-content')!; return scroller.scrollWidth - scroller.clientWidth; })).toBeLessThanOrEqual(1);
   const names = await targets.getByRole('link').allTextContents();
-  await page.getByRole('group', { name: '대상 보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
+  await page.getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
   await expect(targets.getByRole('article')).toHaveCount(2);
   await expect(targets.getByRole('link')).toHaveText(names);
 });

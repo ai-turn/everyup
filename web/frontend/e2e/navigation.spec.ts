@@ -161,7 +161,7 @@ test.describe('desktop', () => {
 
   test('all logs shows the server of each app and opens the app in its server', async ({ page }) => {
     await page.goto('./logs');
-    const grid = page.getByRole('table', { name: '앱 그리드' });
+    const grid = page.getByRole('table', { name: '앱 표' });
     await expect(grid.getByRole('columnheader', { name: '앱', exact: true })).toBeVisible();
     await expect(page.getByText(/최근 24시간 · 앱 \d+개/)).toBeVisible();
     const row = grid.locator('tbody tr').filter({ has: page.getByRole('link', { name: 'checkout-api', exact: true }) });
@@ -270,7 +270,7 @@ test.describe('all logs without server names', () => {
     await page.getByRole('button', { name: /^검색/ }).first().click();
     await page.getByRole('dialog', { name: '검색' }).getByRole('option', { name: /^전체 로그/ }).click();
     await expect(page.getByRole('heading', { name: '로그를 불러오지 못했습니다' })).toHaveCount(0);
-    const link = page.getByRole('table', { name: '앱 그리드' }).getByRole('link', { name: 'billing-api', exact: true });
+    const link = page.getByRole('table', { name: '앱 표' }).getByRole('link', { name: 'billing-api', exact: true });
     await expect(link).toHaveAttribute('href', /\/servers\/server-1\/apps\/app-1\?tab=logs&range=24h$/);
     expect(state.requests.some((request) => request.method === 'GET' && request.path === '/servers')).toBe(true);
   });

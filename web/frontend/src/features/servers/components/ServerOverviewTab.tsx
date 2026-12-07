@@ -6,7 +6,7 @@ import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type LogServiceSummary } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { formatClock } from '../../../utils/incidentFormat';
-import { formatThroughput } from '../../../utils/systemTransform';
+import { formatCapacity, formatCores, formatThroughput } from '../../../utils/systemTransform';
 import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { byContainerState, containerStateText, containerTone } from '../../docker/containerValues';
 import { containerPath } from '../../docker/dockerPaths';
@@ -21,6 +21,7 @@ import { capabilityUnverified, type ServerRow } from '../serverStatus';
 import { IncidentBanners } from './IncidentBanners';
 import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 import { Server } from 'lucide-react';
+import { Skeleton } from '../../../components/skeleton';
 
 interface Kpi { label: string; value: ReactNode; unit?: string; note?: string; warn?: boolean }
 
@@ -109,7 +110,7 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
   return (
     <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · ${errors}건` : undefined}
       actions={<Link to={serverPath(serverId, 'logs')} className="inline-flex min-h-11 items-center type-caption text-text-muted link-underline sm:min-h-0">로그 열기</Link>}>
-      {summary === undefined ? <div role="status" className="h-24 rounded-md bg-surface-hover"><span className="sr-only">최근 오류 로그 불러오는 중…</span></div>
+      {summary === undefined ? <Skeleton className="h-24 rounded-md" label="최근 오류 로그 불러오는 중…" />
         : summary === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setSummary(undefined); setAttempt((n) => n + 1); }} /></div>
           // 한 번도 로그를 받지 않았으면 오류가 없는지 아직 모른다.
           : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{summary.some((s) => s.lastReceivedAt) ? '24시간 오류·경고 없음' : '아직 받은 로그 없음'}</p> : (
@@ -210,11 +211,10 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   }
 
   const info = metrics?.info;
-  const gb = (value: number) => `${value.toFixed(value >= 100 ? 0 : 1)}`;
   const cells: Kpi[] = [
-    ...(row.cpu !== undefined ? [{ label: 'CPU', value: row.cpu.toFixed(0), unit: '%', note: info?.cpu.cores ? `${info.cpu.cores}코어` : undefined, warn: row.cpu >= WARNING_PCT }] : []),
-    ...(row.memory !== undefined ? [{ label: '메모리', value: row.memory.toFixed(0), unit: '%', note: info?.memory.total ? `${gb(info.memory.used)} / ${gb(info.memory.total)} GB` : undefined, warn: row.memory >= WARNING_PCT }] : []),
-    ...(row.disk !== undefined ? [{ label: '디스크', value: row.disk.toFixed(0), unit: '%', note: info?.disk.total ? `${gb(info.disk.used)} / ${gb(info.disk.total)} GB` : undefined, warn: row.disk >= WARNING_PCT }] : []),
+    ...(row.cpu !== undefined ? [{ label: 'CPU', value: row.cpu.toFixed(0), unit: '%', note: info ? formatCores(info.cpu.cores) || undefined : undefined, warn: row.cpu >= WARNING_PCT }] : []),
+    ...(row.memory !== undefined ? [{ label: '메모리', value: row.memory.toFixed(0), unit: '%', note: info ? formatCapacity(info.memory) || undefined : undefined, warn: row.memory >= WARNING_PCT }] : []),
+    ...(row.disk !== undefined ? [{ label: '디스크', value: row.disk.toFixed(0), unit: '%', note: info ? formatCapacity(info.disk) || undefined : undefined, warn: row.disk >= WARNING_PCT }] : []),
     ...(info ? (() => {
       const inbound = formatThroughput(info.network.in);
       const outbound = formatThroughput(info.network.out);

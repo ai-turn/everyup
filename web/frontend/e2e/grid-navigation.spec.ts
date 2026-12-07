@@ -3,11 +3,11 @@ import { expect, test, type Locator } from '@playwright/test';
 const menus = [
   // 옛 업타임 목록은 서버 업타임 탭의 모니터 목록이 대신한다(모니터가 둘인 서버).
   ['servers/server_mock_edge_host_01/uptime', '업타임 모니터'],
-  ['logs', '앱 그리드'],
+  ['logs', '앱 표'],
   // 옛 인프라, API 요청, 메트릭 목록은 서버 목록이 대신한다.
   ['servers', '서버 목록'],
   // 옛 Docker 환경 목록과 상세의 서비스 표는 서버 목록과 Docker 서버의 컨테이너 탭이 대신한다(ADR 0012).
-  ['servers/agent_demo_01/containers', '컨테이너 그리드'],
+  ['servers/agent_demo_01/containers', '컨테이너 표'],
 ] as const;
 
 async function blankCorner(row: Locator) {
@@ -67,7 +67,7 @@ for (const mode of ['modifier', 'middle'] as const) {
 test('dragging row text selects it without opening the detail', async ({ page }) => {
   await page.goto('./servers/agent_demo_01/logs');
   const listUrl = page.url();
-  const row = page.getByRole('table', { name: '로그 그리드' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'payment-worker', exact: true }) });
+  const row = page.getByRole('table', { name: '로그 표' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'payment-worker', exact: true }) });
   const subtitle = row.locator('td').first().locator('p').first();
   const box = await subtitle.boundingBox();
   if (!box) throw new Error('Subtitle is not visible');

@@ -18,10 +18,14 @@ import { DeleteServerDialog, ServerSettingsDialog } from '../../features/servers
 import { SERVER_CAPABILITIES, SERVERS_PATH, serverPath, serversListPath, type ServerCapability } from '../../features/servers/serverPaths';
 import { capabilityLabel, capabilityTargets, capabilityUnverified, dockerCollects, type ServerCapabilityTabProps, type ServerRow } from '../../features/servers/serverStatus';
 import { environmentState } from '../../features/services/environmentState';
+import { setupGuide } from '../../features/services/setupGuide';
+import { useSetupStatus } from '../../features/services/useSetupStatus';
+import type { CollectorSetupStatus } from '../../services/api/agents';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { RefreshCwOff, SearchX } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
 
 // 컨테이너 탭은 Docker Collector가 있는 서버에만 있다(ADR 0012).
 type ServerTab = 'overview' | 'containers' | ServerCapability;
@@ -65,6 +69,11 @@ export function ServerDetailPage() {
 
   const { rows, error, failed, updatedAt, reload, poll, refresh: joinRefresh, busy, loaded, loading, forgetTarget } = useServers({ includeDocker: true });
   const row = rows.find((candidate) => candidate.server.id === serverId);
+  // 설정 가이드가 끝났는지(단계를 접었는지). 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤다(소유자 결정 4).
+  // 설정 상태는 여기서 조회해 가이드에 넘긴다: 자리를 정하는 값을 가이드가 효과로 알려 오면 한 번 그린 뒤 자리가 바뀌었다.
+  const setupAgent = active === 'overview' ? row?.targets.docker : undefined;
+  const setup = useSetupStatus<CollectorSetupStatus>(setupAgent ? `/agents/${setupAgent.id}/setup-status` : null);
+  const guideSettled = setupAgent && setup.data ? setupGuide(setupAgent, setup.data, Boolean(setup.error)).settled : false;
   // Docker Collector가 없는 서버의 컨테이너 주소는 개요로 보낸다.
   const noContainers = containersTab && Boolean(row) && row?.containers === null;
   useEffect(() => {
@@ -105,8 +114,6 @@ export function ServerDetailPage() {
   const [dialog, setDialog] = useState<'settings' | 'merge' | 'delete' | null>(mergeFrom ? 'merge' : null);
   // Docker Collector 설치(ADR 0012): 개요의 `연결할 수 있는 기능`에서 연다. 새 서버는 서버 추가 패널 안에서 설치한다.
   const [installingDocker, setInstallingDocker] = useState(false);
-  // 설정 가이드가 끝났는지(단계를 접었는지). 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤다(소유자 결정 4).
-  const [guideSettled, setGuideSettled] = useState(false);
   const closeInstall = () => setInstallingDocker(false);
   // OpenTelemetry Collector를 호스트 지표 출처로 남기고 합쳤으면, Docker Collector의 수집에서 인프라를 뺀 것을 서버에 적용하는
   // 명령을 연다. 합친 Docker Collector는 다시 불러온 뒤에야 이 행에 붙으므로 그때 연다.
@@ -144,10 +151,10 @@ export function ServerDetailPage() {
         // 서버 목록의 자리 표시(ServerListSkeleton)와 같은 방식: 머리말, 탭 줄, 행 몇 개.
         <div role="status" className="space-y-group">
           <span className="sr-only">서버 정보를 불러오는 중…</span>
-          <div className="h-8 w-48 rounded-lg bg-surface-hover" />
-          <div className="h-10 rounded-lg bg-surface-hover" />
+          <Skeleton className="h-8 w-48 rounded-lg" />
+          <Skeleton className="h-10 rounded-lg" />
           <div className="space-y-label">
-            {[0, 1, 2].map((item) => <div key={item} className="h-14 rounded-lg bg-surface-hover" />)}
+            {[0, 1, 2].map((item) => <Skeleton key={item} className="h-14 rounded-lg" />)}
           </div>
         </div>
       );
@@ -228,7 +235,7 @@ export function ServerDetailPage() {
           // Docker 설정 가이드는 서버 전체의 일이다. 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤로 내려가 한 줄로 접힌다(소유자 결정 4).
           ? <ServerOverviewTab row={row} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)}
               setupSettled={guideSettled}
-              setupGuide={row.targets.docker && <MonitoringSetupPanel agent={row.targets.docker} services={row.targets.containers} onSettledChange={setGuideSettled}
+              setupGuide={row.targets.docker && <MonitoringSetupPanel agent={row.targets.docker} services={row.targets.containers} setupStatus={setup.data} setupStatusError={setup.error}
                 onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability} />} />
           : active === 'containers' ? (row.targets.docker ? <DockerContainersPanel serverId={row.server.id} agentId={row.targets.docker.id} containers={row.targets.containers}
               issues={row.issues.filter((issue) => issue.kind === 'container' && issue.state === 'error')} failed={row.containersUnknown}

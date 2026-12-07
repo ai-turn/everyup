@@ -22,7 +22,7 @@ reason on hover. The account line at the bottom of the sidebar shows the current
 
 ## Inviting a user
 
-In **환경 설정** (Settings), open **사용자 관리** (Manage users). **사용자 초대** (Invite user) opens a panel
+In **환경 설정** (Settings), open **사용자** (Users). **사용자 초대** (Invite user) opens a panel
 next to the list.
 
 | Field | Description |
@@ -46,7 +46,8 @@ before sending it.
 
 ## Managing users
 
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and a table below lists what each role can and cannot do.](/images/guide/users-roles-light.webp){width=745 height=601}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and a table below lists what each role can and cannot do.](/images/guide/users-roles-light.webp){.only-light width=745 height=540}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and a table below lists what each role can and cannot do.](/images/guide/users-roles-dark.webp){.only-dark width=745 height=540}
 
 From a row's **More** menu:
 

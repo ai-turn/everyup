@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ButtonLink, EmptyState, List, ListMore, ListRow, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, Stat } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { StatusShape } from '../../components/common/StatusShape';
-import type { StatusTone } from '../../components/common/statusTone';
+import { STATUS_TEXT, type StatusTone } from '../../components/common/statusTone';
 import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 import { api, type LogServiceSummary, type ServiceHistoryPoint, type TimelineIncident, type UptimeMonitor } from '../../services/api';
 import { formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
@@ -28,8 +28,6 @@ const TIMELINE_LIMIT = 6;
 
 const SOURCE_LABELS: Record<string, string> = { timeline: '장애 이력', logs: '오류 로그' };
 const STATE_ORDER: Record<StatusTone, number> = { error: 0, warn: 1, idle: 2, healthy: 3 };
-// 상태 단어의 색은 서버 목록과 같다: 정상은 칠하지 않는다(§4.5, 색은 볼 것에만).
-const STATE_TEXT: Record<StatusTone, string> = { error: 'text-crit-text', warn: 'text-attn-text', idle: 'text-text-faint', healthy: 'text-text-muted' };
 
 // 메시지가 없는 장애의 제목. 원인 문구(`응답 없음`, §5.4)와 같은 말이다.
 const episodeTitle = (episode: TimelineIncident) => episode.message || (episode.source === 'uptime' ? '업타임 응답 없음' : '컨테이너 응답 없음');
@@ -399,7 +397,7 @@ function Tile({ value, foot, ...stat }: Omit<Parameters<typeof Stat>[0], 'detail
 /** 상태별 서버 수. 0이면 모양을 그리지 않는다(0건인 장애를 빨간 모양으로 보이지 않는다, §5.4). 자리는 남겨 줄이 흔들리지 않게 한다. */
 function ToneCount({ tone, n }: { tone: StatusTone; n: number }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${n > 0 ? STATE_TEXT[tone] : 'text-text-faint'}`}>
+    <span className={`inline-flex items-center gap-1.5 ${n > 0 ? STATUS_TEXT[tone] : 'text-text-faint'}`}>
       {n > 0 ? <StatusShape tone={tone} size={8} /> : <span aria-hidden="true" className="size-2" />}{STATE_LABEL[tone]} {n}
     </span>
   );
@@ -492,7 +490,7 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
                     {hasUptime && <span className="mt-intra flex items-center gap-lead @4xl:hidden">{uptime}</span>}
                   </span>
                 </span>
-                <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
+                <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
                 <span className="hidden wrap-anywhere type-body text-text-muted @4xl:block">{causeOf(false)}{ack}</span>
                 <span className="hidden text-right tabular-nums type-body text-text-muted @4xl:block">
                   {longest > 0 ? <><span className="sr-only">경과 </span>{formatDuration(longest)}</> : <NoValue reason="진행 중 장애 없음" focusable={false} />}

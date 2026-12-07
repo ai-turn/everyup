@@ -20,7 +20,7 @@ for (const outcome of ['success', 'failure'] as const) {
     if (outcome === 'failure') state.failures.set('GET /alert-rules/a', 500);
 
     await page.goto('./alerts?tab=rules');
-    const grid = page.getByRole('table', { name: '알림 규칙 그리드' });
+    const grid = page.getByRole('table', { name: '알림 규칙 표' });
     await grid.getByRole('row', { name: /규칙 a/ }).getByRole('button', { name: / 수정$/ }).click();
     const panel = page.getByRole('dialog', { name: '알림 규칙 수정' });
     await expect(panel).toBeVisible();

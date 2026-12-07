@@ -25,3 +25,12 @@ test('a custom range only waits for what it collects', () => {
   expect(setupGuide(agent(['uptime', 'logs']), status(['uptime', 'logs']))).toMatchObject({ requiredTotal: 2, requiredComplete: true });
   expect(setupGuide(agent(['uptime', 'logs']), status(['uptime']), false).basicAwaitingData).toBe(true);
 });
+
+test('settled needs every expected signal arriving now, and no failed status request', () => {
+  // 서버 개요가 이 값으로 가이드 자리를 정한다(소유자 결정 4). 오래전에 받은 신호는 `수신 중`이 아니다.
+  const fresh = (signals: string[]): CollectorSetupStatus => ({ ...status(signals), signals: status(signals).signals.map((s) => ({ ...s, lastReceivedAt: new Date().toISOString() })) });
+  expect(setupGuide(agent(['uptime', 'logs']), fresh(['uptime', 'logs'])).settled).toBe(true);
+  expect(setupGuide(agent(['uptime', 'logs']), fresh(['uptime', 'logs']), true).settled).toBe(false);
+  expect(setupGuide(agent(['uptime', 'logs']), status(['uptime', 'logs'])).settled).toBe(false);
+  expect(setupGuide(agent(['uptime', 'logs']), fresh(['uptime'])).settled).toBe(false);
+});

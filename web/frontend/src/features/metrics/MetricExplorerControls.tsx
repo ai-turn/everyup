@@ -53,13 +53,13 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
         <form onSubmit={event => {
           event.preventDefault();
           let parsed: unknown = value;
-          if (!key.trim()) { setError('Attribute key를 입력해 주세요.'); return; }
+          if (!key.trim()) { setError('Attribute key를 입력하세요.'); return; }
           if (valueType === 'number') {
-            if (!value.trim() || !Number.isFinite(Number(value))) { setError('숫자를 입력해 주세요.'); return; }
+            if (!value.trim() || !Number.isFinite(Number(value))) { setError('숫자를 입력하세요.'); return; }
             parsed = Number(value);
           }
           if (valueType === 'boolean') {
-            if (value !== 'true' && value !== 'false') { setError('true 또는 false를 입력해 주세요.'); return; }
+            if (value !== 'true' && value !== 'false') { setError('true 또는 false를 입력하세요.'); return; }
             parsed = value === 'true';
           }
           if (valueType === 'null') parsed = null;

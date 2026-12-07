@@ -25,7 +25,7 @@ who created a read-and-write token becomes read-only, the token only reads.
 
 ## Creating a token
 
-In **환경 설정** (Settings), open **API 토큰 관리** (Manage API tokens) and click **토큰 만들기** (Create token).
+In **환경 설정** (Settings), open **API 토큰** (API tokens) and click **토큰 추가** (Add token).
 
 | Field | Description |
 | --- | --- |
@@ -46,7 +46,8 @@ find it by that prefix. If you lose a token, revoke it and create a new one.
 
 ## The list
 
-![The API token list. ci-deploy (read-write, expires 1 March 2027), backup-report (read, 5 days left), grafana-readonly (read, no expiry) and the expired terraform-staging, each with its prefix, last use time and IP, and creator.](/images/guide/api-tokens-light.webp){width=745 height=496}
+![The API token list. ci-deploy (read-write, expires in about three months), backup-report (read, 5 days left), grafana-readonly (read, no expiry) and the expired terraform-staging, each with its prefix, last use time and IP, and creator.](/images/guide/api-tokens-light.webp){.only-light width=745 height=515}
+![The API token list. ci-deploy (read-write, expires in about three months), backup-report (read, 5 days left), grafana-readonly (read, no expiry) and the expired terraform-staging, each with its prefix, last use time and IP, and creator.](/images/guide/api-tokens-dark.webp){.only-dark width=745 height=515}
 
 The list shows the name and prefix (`eu_a1b2…9xyz`), scope, expiry, last use (time and IP) and creator.
 

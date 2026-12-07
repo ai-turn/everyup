@@ -51,9 +51,10 @@ Compare API request trends with last week when historical data exists. Container
 show deployment and restart events. **p95 response time** means 95% of measured requests finished within
 that time. A **span** records one operation in a request's trace.
 
-Pick a theme under **화면** (Appearance) in **환경 설정** (Settings). **시스템** (System) follows your OS light or dark setting, and eight more themes are available.
+Pick a theme under **테마** (Theme) in **환경 설정** (Settings). **시스템 설정** (System setting) follows your OS light or dark setting, and eight more themes are available.
 
-![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 (System, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){width=745 height=224}
+![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){.only-light width=745 height=326}
+![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-dark.webp){.only-dark width=745 height=326}
 
 ## What Gets Collected
 

@@ -5,7 +5,7 @@ import { OptionText } from '../../../components/common/OptionText';
 import { Field } from '../../alerts/components/FormLayout';
 import { Input } from '../../../components/common/Input';
 import { Select } from '../../../components/common/Select';
-import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { api, type AgentServiceSnapshot } from '../../../services/api';
 import { runtimeLabel } from '../runtimeLabels';
 import { useOverlay, SCRIM_MODAL, backdropDismiss } from '../../../hooks/useOverlay';
@@ -18,6 +18,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ChevronDown, CodeXml, Container, ShieldCheck, X } from 'lucide-react';
+import { Skeleton } from '../../../components/skeleton';
 
 interface Props {
   agentId: string;
@@ -68,7 +69,7 @@ function CommandRow({
 }: {
   label: string;
   command: string;
-  onCopy: (value: string) => void;
+  onCopy: (value: string) => Promise<boolean>;
 }) {
   return (
     <div className="rounded-md bg-surface-hover px-3 py-2">
@@ -90,7 +91,6 @@ function CommandRow({
 export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   useOverlay(true, onClose, panelRef);
-  const { copy } = useClipboardCopy();
   const [services, setServices] = useState<AgentServiceSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
   const [captureBodies, setCaptureBodies] = useState(false);
@@ -174,7 +174,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
 
         <div className="min-h-0 flex-1 space-y-item overflow-y-auto overscroll-contain p-6">
           {loading ? (
-            <div className="h-40 rounded-xl bg-surface-hover" />
+            <Skeleton className="h-40 rounded-xl" />
           ) : candidates.length === 0 ? (
             // 공용 빈 상태(아이콘 원 + 제목 + 설명). 손으로 쌓은 아이콘·문단은 제목이 없고 간격이 화면마다 달랐다.
             <EmptyState icon={Container} title="자동으로 적용할 수 있는 컨테이너가 없습니다"
