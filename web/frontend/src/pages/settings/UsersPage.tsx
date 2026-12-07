@@ -11,7 +11,7 @@ import { isExpired } from '../../features/api-tokens/tokenDisplay';
 import { getErrorMessage } from '../../utils/errors';
 import { InvitePanel } from '../../features/users/InvitePanel';
 import { LinkDialog, RoleDialog } from '../../features/users/UserDialogs';
-import { initial, lastLoginLabel, ROLE_LABEL, userStatus } from '../../features/users/userDisplay';
+import { EXPIRY_TEXT, initial, lastLoginLabel, ROLE_LABEL, ROLE_PERMISSIONS, userStatus } from '../../features/users/userDisplay';
 import { USERS_PATH, NEW_USER_PATH } from '../../features/users/userPaths';
 import { Ban, CircleCheck, KeyRound, Link2, Trash2, UserCog, UserPlus } from 'lucide-react';
 
@@ -114,18 +114,18 @@ export function UsersPage() {
             <p className="wrap-anywhere type-label text-text">{u.name}{u.id === myId && <span className="ml-1.5 type-caption text-text-faint">나</span>}</p>
             <p className="wrap-anywhere type-caption text-text-muted">{u.username}</p>
             {/* 좁으면 역할·마지막 로그인 열이 숨으므로 아래로 접는다(DESIGN.md §4.5). 390px에서 고정 열이 폭을 다 가져가 이름이 사라졌다. */}
-            <p className={`${FOLD_ABOVE['@lg']} wrap-anywhere type-caption text-text-faint`}>{ROLE_LABEL[u.role]} · 마지막 로그인 {lastLoginLabel(u.last_login_at)}</p>
+            <p className={`${FOLD_ABOVE['@lg']} wrap-anywhere type-caption tabular-nums text-text-faint`}>{ROLE_LABEL[u.role]} · 마지막 로그인 {lastLoginLabel(u.last_login_at)}</p>
           </div>
         </div>
       ),
     },
     { key: 'role', label: '역할', className: 'w-24', hideBelow: '@lg', render: (u) => <span className="text-text">{ROLE_LABEL[u.role]}</span> },
-    { key: 'login', label: '마지막 로그인', className: 'w-36', hideBelow: '@lg', align: 'right', render: (u) => <span className="text-text-muted">{lastLoginLabel(u.last_login_at)}</span> },
+    { key: 'login', label: '마지막 로그인', className: 'w-36', hideBelow: '@lg', align: 'right', render: (u) => <span className="tabular-nums text-text-muted">{lastLoginLabel(u.last_login_at)}</span> },
     {
       key: 'status', label: '상태', className: 'w-36', render: (u) => {
         const s = userStatus(u);
         return <span className="flex min-w-0 items-center gap-2"><StatusShape tone={s.tone} /><span className="truncate text-text">{s.label}</span>
-          {s.detail && <Tooltip content={s.detail} overflow><span className="truncate type-caption text-text-faint">{s.detail}</span></Tooltip>}</span>;
+          {s.detail && <Tooltip content={s.detail} overflow><span className={`truncate type-caption tabular-nums ${s.expiry ? EXPIRY_TEXT[s.expiry] : 'text-text-faint'}`}>{s.detail}</span></Tooltip>}</span>;
       },
     },
     { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16', align: 'right', render: (u) => <OverflowMenu label={`${u.name} 더보기`} items={menuFor(u)} /> },
@@ -148,10 +148,7 @@ export function UsersPage() {
         </div>
         <section aria-labelledby="roles-heading" className="space-y-label">
           <h2 id="roles-heading" className="type-section text-text">역할</h2>
-          <ResourceTable ariaLabel="역할별 권한" rowKey={(r) => r.role} rows={[
-            { role: '관리자', can: '모든 화면과 설정, 사용자·API 토큰 관리', cannot: '-' },
-            { role: '읽기 전용', can: '모든 화면 보기, 장애 확인, 캡처된 바디 열람(기록됨)', cannot: '추가·수정·삭제, 환경 설정 변경, 사용자·API 토큰 관리' },
-          ]} columns={[
+          <ResourceTable ariaLabel="역할별 권한" rowKey={(r) => r.role} rows={(['admin', 'viewer'] as const).map((role) => ({ role: ROLE_LABEL[role], ...ROLE_PERMISSIONS[role] }))} columns={[
             { key: 'role', label: '역할', className: 'w-24', hideBelow: '@lg', render: (r) => <span className="text-text">{r.role}</span> },
             { key: 'can', label: '할 수 있는 일', render: (r) => <span className="text-text-muted">{r.can}</span> },
             { key: 'cannot', label: '할 수 없는 일', hideBelow: '@lg', render: (r) => <span className="text-text-muted">{r.cannot}</span> },

@@ -361,6 +361,7 @@ function hourlyErrors(summaries: LogServiceSummary[]): number[] {
   return counts;
 }
 
+/** 시간별 오류 로그 수. 로그 화면의 error 막대(ServiceLogsTab)와 같은 crit로 칠한다(로그 레벨 색, DESIGN §1.5). */
 function Bars({ values }: { values: number[] }) {
   const max = Math.max(...values, 1);
   const w = 90 / values.length;
@@ -368,7 +369,7 @@ function Bars({ values }: { values: number[] }) {
     <svg width="90" height="24" viewBox="0 0 90 24" aria-hidden="true" className="shrink-0">
       {values.map((v, i) => {
         const h = v > 0 ? Math.max(2, (v / max) * 24) : 0;
-        return <rect key={i} x={i * w} y={24 - h} width={w - 1} height={h} fill="var(--chart-4)" />;
+        return <rect key={i} x={i * w} y={24 - h} width={w - 1} height={h} fill="var(--crit)" />;
       })}
     </svg>
   );

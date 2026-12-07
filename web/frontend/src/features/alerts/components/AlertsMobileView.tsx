@@ -286,7 +286,7 @@ function MobileRulesPanel({ channels, isLoading, alertTarget, rulesLoading, erro
       <p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} />
-        <span className="type-caption text-text-muted">최근 발동 {rule.lastTriggeredAt ? ago(rule.lastTriggeredAt) : '없음'}</span>
+        <span className="type-caption tabular-nums text-text-muted">최근 발동 {rule.lastTriggeredAt ? ago(rule.lastTriggeredAt) : '없음'}</span>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         {toggle(rule)}
@@ -351,7 +351,7 @@ function MobileHistoryCard({ item }: { item: NotificationHistory }) {
           {/* 실패 사유는 모바일에서도 보인다(A-10). */}
           {item.errorMessage && <p className="mt-1 break-words type-caption text-crit-text">{describeDeliveryError(item.errorMessage)}</p>}
           <div className="flex items-center gap-2 mt-1">
-            <span className="type-control text-text-faint">
+            <span className="type-control tabular-nums text-text-faint">
               {ago(item.createdAt)}
             </span>
             <span className="type-control capitalize text-text-faint">

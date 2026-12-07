@@ -88,7 +88,7 @@ test('[16] mobile keyboard focus remains above bottom navigation and charts are 
   await page.setViewportSize({ width: 375, height: 812 });
   await uptimeFixture(page); await page.goto('./servers/server-1/monitors/http-monitor');
   await expect(page.getByRole('heading', { name: 'Public API', exact: true })).toBeVisible();
-  const history = page.getByRole('group', { name: /최근 90일/ });
+  const history = page.getByRole('slider', { name: /최근 90일/ });
   const response = page.getByRole('application', { name: /응답 시간 추이/ });
   // Each chart is one stop: the 90-day strip, then the outage history's three filters (same uptime block), then the response chart.
   await tabTo(page, history); await page.keyboard.press('End');

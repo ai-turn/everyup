@@ -3,7 +3,7 @@ import { Button, SegmentedControl, type GlobalTimeRange } from '../../../compone
 import { api, type TraceSummary } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from './TracePanel';
-import { spanKindBadge } from '../spanKind';
+import { SPAN_KIND_TEXT } from '../spanKind';
 import { LEVEL_CHIP } from '../../logs/logLevelStyle';
 import { useRequestQuery, useRequestWindow, type RequestWindow } from '../../api-requests/useRequestQuery';
 import { formatDateTime } from '../../../utils/incidentFormat';
@@ -146,9 +146,9 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                 >
                   <td className="min-w-0 px-4 cell">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-text">{trace.name}</span>
+                      <span className="truncate font-mono text-text">{trace.name}</span>
                       {trace.errorCount > 0 && (
-                        <span className="shrink-0 type-caption text-crit-text">오류 {trace.errorCount}</span>
+                        <span className="shrink-0 type-caption tabular-nums text-crit-text">오류 {trace.errorCount}</span>
                       )}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 type-caption tabular-nums text-text-muted @3xl:hidden">
@@ -159,7 +159,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                     </div>
                   </td>
                   <td className="hidden px-4 cell @xl:table-cell">
-                    <span className={`badge ${spanKindBadge(trace.kind)}`}>{trace.kind}</span>
+                    <span className={SPAN_KIND_TEXT}>{trace.kind}</span>
                   </td>
                   <td className="hidden px-4 cell text-right type-caption tabular-nums text-text @xl:table-cell">{formatDuration(trace.durationMs)}</td>
                   <td className="hidden px-4 cell text-right type-caption tabular-nums text-text-muted @xl:table-cell">{trace.spanCount}</td>

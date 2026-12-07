@@ -7,10 +7,10 @@ import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
 import { api, type ApiToken, type CreatedApiToken } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
-import { lastLoginLabel } from '../../features/users/userDisplay';
+import { EXPIRY_TEXT } from '../../features/users/userDisplay';
 import { SecretBox } from '../../features/users/UserDialogs';
 import { CreatedTokenDialog, CreateTokenDialog, RenameTokenDialog } from '../../features/api-tokens/TokenDialogs';
-import { EMPTY_TOKEN, isExpired, SCOPE_LABEL, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
+import { EMPTY_TOKEN, isExpired, lastUsedLabel, SCOPE_LABEL, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
 import { Ban, ChevronDown, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 type Dialog =
@@ -18,9 +18,6 @@ type Dialog =
   | { kind: 'created'; created: CreatedApiToken }
   | { kind: 'rename' | 'revoke'; token: ApiToken }
   | null;
-
-/** 마지막 사용: `3분 전`(하루 안) 또는 날짜. 아직 쓰지 않았으면 `-`(DESIGN.md §2.8). */
-const lastUsed = (token: ApiToken) => lastLoginLabel(token.last_used_at);
 
 /**
  * 환경 설정 › API 토큰(목업 §2). 스크립트·CI가 EveryUp API를 부를 때 쓰는 접근 토큰이다. 수집용 API Key(OTLP·Collector)와
@@ -85,7 +82,7 @@ export function ApiTokensPage() {
             <p className={`wrap-anywhere type-label ${expired ? 'text-text-muted' : 'text-text'}`}>{t.name}</p>
             {/* 좁으면 범위(@lg), 마지막 사용·만든 사람(@2xl) 열이 숨으므로 아래로 접는다(DESIGN.md §4.5). */}
             <p className="wrap-anywhere type-caption text-text-muted"><span className="font-mono">{t.prefix}</span><span className={FOLD_ABOVE['@lg']}> · {SCOPE_LABEL[t.scope]}</span></p>
-            <p className={`${FOLD_ABOVE['@2xl']} wrap-anywhere type-caption text-text-faint`}>마지막 사용 {lastUsed(t)} · {t.creator_name || '-'}</p>
+            <p className={`${FOLD_ABOVE['@2xl']} wrap-anywhere type-caption text-text-faint`}>마지막 사용 {lastUsedLabel(t)} · {t.creator_name || '-'}</p>
           </div>
         );
       },
@@ -96,8 +93,8 @@ export function ApiTokensPage() {
         const e = tokenExpiry(t);
         return (
           <div className="min-w-0">
-            <p className={`truncate ${e.state === 'expired' ? 'text-text-muted' : 'text-text'}`}>{e.label}</p>
-            {e.detail && <p className={`wrap-anywhere type-caption ${e.state === 'expired' ? 'text-crit-text' : 'text-attn-text'}`}>{e.detail}</p>}
+            <p className={`truncate tabular-nums ${e.state === 'expired' ? 'text-text-muted' : 'text-text'}`}>{e.label}</p>
+            {e.detail && <p className={`wrap-anywhere type-caption tabular-nums ${e.state === 'expired' ? EXPIRY_TEXT.expired : EXPIRY_TEXT.soon}`}>{e.detail}</p>}
           </div>
         );
       },
@@ -105,7 +102,7 @@ export function ApiTokensPage() {
     {
       key: 'used', label: '마지막 사용', className: 'w-36', align: 'right', hideBelow: '@2xl', render: (t) => (
         <div className="min-w-0">
-          <p className="truncate text-text-muted">{lastUsed(t)}</p>
+          <p className="truncate tabular-nums text-text-muted">{lastUsedLabel(t)}</p>
           {t.last_used_ip && <Tooltip content={t.last_used_ip} overflow><p className="truncate type-caption tabular-nums text-text-faint">{t.last_used_ip}</p></Tooltip>}
         </div>
       ),
@@ -140,9 +137,7 @@ export function ApiTokensPage() {
           <div className="space-y-label pt-3">
             <SecretBox value={`curl -H "Authorization: Bearer $EVERYUP_TOKEN" ${exampleUrl}`} label="사용 예 명령" toastMessage="명령을 복사했습니다" />
             <p className="type-caption text-text-muted">
-              로그인과 같은 <code className="font-mono">/api/v1</code> 경로를 씁니다. 범위 <span className="text-text">읽기</span>는 GET만,{' '}
-              <span className="text-text">읽기·쓰기</span>는 관리자와 같고 사용자·토큰·감사 로그만 다루지 못합니다. 토큰을 만든 사람이 비활성화되거나
-              삭제되면 그 토큰도 폐기됩니다.
+              로그인과 같은 <code className="font-mono">/api/v1</code> 경로를 씁니다. 토큰을 만든 사람이 비활성화되거나 삭제되면 그 토큰도 폐기됩니다.
             </p>
           </div>
         </details>
@@ -160,7 +155,7 @@ export function ApiTokensPage() {
         onConfirm={() => { if (revoking) void revoke(revoking); }}
         title={`${revoking?.name} 토큰을 폐기할까요?`}
         message="이 토큰을 쓰는 요청은 바로 401로 거부되고, 되돌릴 수 없습니다. 필요하면 새 토큰을 만드세요."
-        description={revoking?.last_used_at ? `마지막 사용: ${[lastUsed(revoking), revoking.last_used_ip].filter(Boolean).join(', ')}` : '아직 쓴 적 없음'}
+        description={revoking ? `마지막 사용: ${[lastUsedLabel(revoking), revoking.last_used_ip].filter(Boolean).join(', ')}` : undefined}
         confirmLabel="토큰 폐기"
         isProcessing={processing}
       />

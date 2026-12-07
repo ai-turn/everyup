@@ -27,7 +27,6 @@ export interface Resource {
 export interface GaugeData {
   label: string;
   percentage: number;
-  color: string;
   subtitle: string;
   /** 최근 추이(비율 지표만) — 카드에 스파크라인으로 그린다. 없으면 용량 막대. */
   spark?: number[];

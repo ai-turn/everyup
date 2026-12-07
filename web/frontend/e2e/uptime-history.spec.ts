@@ -17,25 +17,29 @@ for (const timezoneId of ['Asia/Seoul']) {
       ] });
       await page.goto('./servers/server-1/monitors/http-monitor');
       const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) });
-      const strip = overview.getByRole('group', { name: /최근 90일/ });
-      const bars = strip.locator(':scope > div');
+      const strip = overview.getByRole('slider', { name: /최근 90일/ });
+      const days = strip.locator(':scope > div');
+      const bars = days.locator('span');
       await expect(bars).toHaveCount(90);
-      for (const [index, tone] of [[0, 'error'], [28, 'warn'], [35, 'warn'], [88, 'warn'], [89, 'healthy']] as const) await expect(bars.nth(index)).toHaveClass(new RegExp(`bg-${{ error: 'crit', warn: 'attn', healthy: 'ok' }[tone]}(?![\\w-])`));
-      await expect(bars.nth(1)).toHaveClass(/bg-surface-hover/);
-      await expect(overview.getByText('일부 실패 3일, 전체 실패 1일', { exact: true })).toBeVisible();
+      // 색과 함께 높이가 결과를 말한다(SLOT_CLASS): 절반 이상 실패 > 일부 실패 > 정상 > 기록 없음.
+      const shapes = [[0, /h-full bg-uptime-fail/], [1, /h-0\.5 bg-wait/], [28, /h-11\/14 bg-attn/], [35, /h-11\/14 bg-attn/], [88, /h-11\/14 bg-attn/], [89, /h-4\/7 bg-uptime-ok/]] as const;
+      for (const [index, shape] of shapes) await expect(bars.nth(index)).toHaveClass(shape);
+      await expect(overview.getByText('일부 실패 3일, 절반 이상 실패 1일', { exact: true })).toBeVisible();
       await expect(overview.getByText('88.75%', { exact: true })).toBeVisible();
+      // 화면 낭독기는 slider의 aria-valuetext로, 눈은 띠 아래 줄로 같은 날을 읽는다.
+      const caption = overview.locator('p.min-h-5');
       await strip.focus(); await strip.press('Home');
-      const caption = overview.locator('[aria-live="polite"]');
-      await expect(caption).toContainText('2026-02-01 0.0% 업타임');
+      await expect(strip).toHaveAttribute('aria-valuetext', '2월 1일 업타임 0.0%');
+      await expect(caption).toHaveText('2월 1일 업타임 0.0%');
       await strip.press('ArrowRight');
-      await expect(caption).toContainText('2026-02-02 기록 없음');
+      await expect(strip).toHaveAttribute('aria-valuetext', '2월 2일 기록 없음');
       await strip.press('End');
-      await expect(caption).toContainText('2026-05-01 100.0% 업타임');
+      await expect(strip).toHaveAttribute('aria-valuetext', '5월 1일 업타임 100.0%');
       await strip.press('ArrowLeft');
-      await expect(caption).toContainText('2026-04-30 50.0% 업타임');
-      await bars.nth(28).hover();
-      await expect(caption).toContainText('2026-03-01 99.4% 업타임');
-      expect(await caption.locator('span').filter({ hasText: '2026-03-01' }).first().evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(strip).toHaveAttribute('aria-valuetext', '4월 30일 업타임 50.0%');
+      await days.nth(28).hover();
+      await expect(caption).toHaveText('3월 1일 업타임 99.4%');
+      expect(await caption.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     });
   });
 }
@@ -47,7 +51,7 @@ test('[13] zero history is explicitly unknown rather than zero uptime', async ({
   const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) });
   await expect(page.locator('dl > div').filter({ hasText: '30일 업타임' }).locator('dd')).toHaveText('-');
   await expect(page.locator('dl > div').filter({ hasText: '24시간 업타임' }).locator('dd')).toHaveText('-');
-  const strip = overview.getByRole('group', { name: /최근 90일/ }); await strip.focus();
-  await expect(overview.locator('[aria-live="polite"]')).toContainText('기록 없음');
+  const strip = overview.getByRole('slider', { name: /최근 90일/ }); await strip.focus();
+  await expect(strip).toHaveAttribute('aria-valuetext', /기록 없음$/);
   await expect(overview.getByText('기록 0/90일', { exact: true })).toBeVisible();
 });

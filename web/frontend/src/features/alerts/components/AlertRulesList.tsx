@@ -158,7 +158,7 @@ function RuleRow({ rule, channels, channelsFailed, names, actions }: { rule: Ale
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell align-middle`}>
         <ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} />
       </td>
-      <td className={`${HIDE_BELOW['@5xl']} px-4 cell align-middle type-control text-text-muted whitespace-nowrap`}>
+      <td className={`${HIDE_BELOW['@5xl']} px-4 cell align-middle type-control tabular-nums text-text-muted whitespace-nowrap`}>
         {rule.lastTriggeredAt
           ? lastTriggered(rule.lastTriggeredAt)
           : <span className="text-text-faint">-</span>}

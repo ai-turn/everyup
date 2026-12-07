@@ -143,7 +143,7 @@ function TrendCard({
   // 기준선의 이름은 머리 둘째 줄(설명 자리)에 선 모양 견본과 함께 둔다. 선 위 라벨은 곡선에 덮였고 두 라벨이 한 줄에 겹쳤다(chartMarks).
   const marks = [
     ...(baseLine ? [{ label: `확인 필요 ${WARNING_PCT}%`, color: theme.warnColor }] : []),
-    ...ruleMarks(thresholds, theme.errorColor, chart.unit),
+    ...ruleMarks(thresholds, chart.unit),
   ];
   const right = isEmpty
     ? null
@@ -180,7 +180,7 @@ function TrendCard({
               {rangeAreas(gaps, theme.tickColor, 0.06)}
               {/* 확인 필요 기준(서버 상태 판정)은 실선, 알림 규칙은 점선이다. 머리의 이름표 견본과 같은 색이다(옅게 두면 회색 그리드처럼 보였다). 둘은 다른 기준이라 함께 보인다. */}
               {baseLine && <ReferenceLine y={WARNING_PCT} stroke={theme.warnColor} />}
-              {thresholdLines(thresholds, theme.errorColor)}
+              {thresholdLines(thresholds)}
               <Tooltip
                 cursor={tooltipCursor(theme)}
                 content={({ active, label, payload }) => showTooltip && (
@@ -195,7 +195,7 @@ function TrendCard({
             </ComposedChart>
           </ResponsiveContainer>
           {/* 마우스 사용자에게 빈 줄을 남기지 않게, 고르기 전에는 화면에서만 숨긴다(라이브 영역은 유지). */}
-          <p aria-live="polite" className={kbdPoint ? 'mt-2 px-2 pb-1 type-caption text-text-muted' : 'sr-only'}>
+          <p aria-live="polite" className={kbdPoint ? 'mt-2 px-2 pb-1 type-caption tabular-nums text-text-muted' : 'sr-only'}>
             {kbdPoint && `${formatTimeLabel(kbdPoint.t)} · ${chart.series.map((s) => `${s.label} ${formatMetricValue(Number(kbdPoint[s.key]))} ${chart.unit}`).join(', ')}`}
           </p>
         </div>

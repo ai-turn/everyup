@@ -53,7 +53,8 @@ function collectionOf(summary: LogServiceSummary | undefined, windowStart: numbe
   const lastReceived = summary?.lastReceivedAt;
   if ((summary?.error ?? 0) + (summary?.warn ?? 0) > 0) return 'collecting';
   if (!lastReceived) return 'waiting';
-  return Date.parse(lastReceived) >= windowStart ? 'collecting' : 'delayed';
+  // 창 밖의 마지막 수신은 조용한 앱이다(수집 문제가 아니다). 중립 `24시간 수신 없음`.
+  return Date.parse(lastReceived) >= windowStart ? 'collecting' : 'quiet';
 }
 
 function LevelCount({ label, value, tone, known }: { label: string; value: number; tone: string; known: boolean }) {
@@ -76,7 +77,7 @@ function LatestLine({ summary, known, wrap = false }: { summary?: LogServiceSumm
       <>
         <span className={`${LEVEL_BASE} ${LEVEL_TEXT[latest.level] ?? LEVEL_TEXT.info}`}>{latest.level}</span>
         <Tooltip content={latest.message} focusable><span className={`min-w-0 font-mono text-text ${wrap ? 'order-last basis-full line-clamp-2 break-all' : 'flex-1 truncate'}`}>{latest.message}</span></Tooltip>
-        <span className="shrink-0 text-text-faint">{ago(latest.createdAt)}</span>
+        <span className="shrink-0 tabular-nums text-text-faint">{ago(latest.createdAt)}</span>
       </>
     );
   }
@@ -88,7 +89,8 @@ function LatestLine({ summary, known, wrap = false }: { summary?: LogServiceSumm
 type StatusRow = LogServiceRow & { collection: CollectionStatus };
 
 function LogStatus({ row }: { row: StatusRow }) {
-  return row.stopped ? <StatusLight tone="error" label="중지됨" /> : <CollectionStatusBadge status={row.collection} />;
+  // 사용자가 멈춘 앱은 장애가 아니다. 서버 화면(serverStatus `appState`)과 같은 중립 모양과 문구다.
+  return row.stopped ? <StatusLight tone="idle" label="연결 중지됨" /> : <CollectionStatusBadge status={row.collection} />;
 }
 
 function LogCard({ row, window: span, returnTo }: { row: StatusRow; window: [number, number]; returnTo: string }) {

@@ -11,7 +11,7 @@ describe('tokenExpiry', () => {
   it('warns from 7 days before expiry', () => {
     expect(tokenExpiry({ expires_at: inDays(8) }, NOW).state).toBe('ok');
     expect(tokenExpiry({ expires_at: inDays(7) }, NOW)).toMatchObject({ state: 'soon', detail: '7일 남음' });
-    expect(tokenExpiry({ expires_at: inDays(0.5) }, NOW)).toMatchObject({ state: 'soon', detail: '하루 안에 만료' });
+    expect(tokenExpiry({ expires_at: inDays(0.5) }, NOW)).toMatchObject({ state: 'soon', detail: '12시간 남음' });
   });
   it('marks a passed expiry', () => {
     expect(tokenExpiry({ expires_at: inDays(-1) }, NOW)).toMatchObject({ state: 'expired', detail: '만료됨' });
@@ -22,7 +22,7 @@ describe('tokenExpiry', () => {
 describe('expiryHint', () => {
   it('names the date, or says the token never expires', () => {
     expect(expiryHint(90, NOW)).toBe('2027년 3월 2일에 만료됩니다.');
-    expect(expiryHint(0, NOW)).toBe('만료되지 않습니다. 폐기하기 전까지 유효합니다.');
+    expect(expiryHint(0, NOW)).toBe('폐기하기 전까지 계속 쓸 수 있습니다.');
   });
 });
 
