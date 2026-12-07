@@ -70,7 +70,7 @@ test('merging brings the chosen servers into this one and removes them', async (
   await merge.getByRole('button', { name: '합치기' }).click();
 
   await expect(merge).toBeHidden();
-  await expect(page.getByText('서버 2개를 합쳤습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '서버 2개를 합쳤습니다' })).toBeVisible();
   await expect(page.getByRole('tabpanel')).toBeFocused();
   await expect(page).toHaveURL(/\/servers\/server_mock_staging_empty$/);
   const tabs = page.getByRole('tablist', { name: '서버 기능' });
