@@ -1,6 +1,5 @@
-import { formatDistanceToNow } from 'date-fns';
-import { ko } from 'date-fns/locale';
 import { ArrowDown, ArrowUp, Funnel, Lock, Pencil, Trash2, X } from 'lucide-react';
+import { formatAgo } from '../../../utils/incidentFormat';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { Button, EmptyState, IconButton, NoValue, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
@@ -38,7 +37,7 @@ interface RulesListProps {
   actions: RuleRowActions;
 }
 
-const lastTriggered = (at: string) => formatDistanceToNow(new Date(at), { addSuffix: true, locale: ko });
+const lastTriggered = (at: string) => formatAgo(at);
 
 /**
  * 켜기·수정·삭제. 표와 카드 모두 작은 버튼(32px)이다: 카드에서 32px와 40px이 한 줄에 섞였다(alerts#59).
@@ -103,7 +102,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
   if (rules.length === 0) return <FilteredEmpty onClearFilters={onClearFilters} />;
   return (
     <div className="@container table-bleed">
-      <table aria-label="알림 규칙 그리드" className="w-full table-fixed type-control">
+      <table aria-label="알림 규칙 표" className="w-full table-fixed type-control">
         <thead>
           <tr className="border-b border-border">
             <SortableTH label="규칙" active={sortKey === 'name'} dir={sortDir} onClick={() => onSort('name')} />

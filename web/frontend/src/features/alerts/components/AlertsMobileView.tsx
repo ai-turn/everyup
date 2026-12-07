@@ -1,6 +1,5 @@
-import { formatDistanceToNow } from 'date-fns';
-import { ko } from 'date-fns/locale';
 import { useState, type KeyboardEvent } from 'react';
+import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, EmptyState, FilterChips, IconButton, ListViewToggle, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
@@ -62,7 +61,7 @@ const historyStatusConfig: Record<string, { icon: LucideIcon; color: string }> =
   pending: { icon: Clock, color: 'text-text-muted' },
 };
 
-const ago = (at: string) => formatDistanceToNow(new Date(at), { addSuffix: true, locale: ko });
+const ago = (at: string) => formatAgo(at);
 
 const TAB_PREFIX = 'alerts-mobile';
 
@@ -187,7 +186,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
       <AdminOnly><Button variant="secondary" onClick={onAddChannel}><Plus />채널 추가</Button></AdminOnly>
     </EmptyState>
   );
-  else if (view === 'grid') body = <ResourceTable rows={channels} rowKey={row => row.id} ariaLabel="알림 채널 그리드" columns={[
+  else if (view === 'grid') body = <ResourceTable rows={channels} rowKey={row => row.id} ariaLabel="알림 채널 표" columns={[
     { key: 'name', label: '채널', render: channel => <><Truncate as="p" text={channel.name} className={`type-label ${nameTone(channel)}`} /><p className={`${CELL_SECONDARY} text-text-muted`}>{getChannelName(channel.type)}</p><div className="mt-3 space-y-label">{health(channel)}</div><AdminOnly><div className="mt-3 flex flex-wrap gap-2">{testButton(channel)}{editDelete(channel)}</div></AdminOnly></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
@@ -261,7 +260,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
         <AdminOnly><Button variant="secondary" onClick={onAddRule}><Plus />규칙 추가</Button></AdminOnly>
       </EmptyState>
     );
-  else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 그리드" columns={[
+  else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 표" columns={[
     { key: 'name', label: '규칙', render: rule => <><Truncate as="p" text={rule.name} className={`type-label ${nameTone(rule)}`} /><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /></div><div className="mt-2 flex gap-1">{actions(rule)}</div></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
@@ -317,7 +316,7 @@ function MobileHistoryPanel({ history, historyLoading, errors, onRetry, view, ch
   else if (history.length === 0) body = errors.history ? null : (
     <HistoryEmpty title="아직 보낸 알림이 없습니다" noChannels={!isLoading && !errors.channels && channels.length === 0} onAddChannel={onAddChannel} />
   );
-  else if (view === 'grid') body = <ResourceTable rows={history} rowKey={row => row.id} ariaLabel="발송 이력 그리드" columns={[
+  else if (view === 'grid') body = <ResourceTable rows={history} rowKey={row => row.id} ariaLabel="발송 이력 표" columns={[
     { key: 'message', label: '메시지', render: item => <div className="space-y-intra"><p className="wrap-anywhere type-body">{item.message}</p><p className="flex flex-wrap gap-x-3 type-caption-stack text-text-muted"><span>{item.channelName}</span><span>{getChannelName(item.channelType)}</span></p><FailureReason item={item} /><p className="type-caption-stack tabular-nums text-text-muted">{ago(item.createdAt)}</p></div> },
     { key: 'status', label: '상태', className: 'w-24', render: item => <StatusLight {...historyStatus(item.status)} /> },
   ]} />;

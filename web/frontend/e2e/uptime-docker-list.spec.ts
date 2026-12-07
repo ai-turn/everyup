@@ -17,7 +17,7 @@ test('[01 audit] Docker environment states paused, unseen and delayed snapshots 
   state.responses.set('GET /agents/docker-host/setup-status', { connected: true, configApplied: true, profile: { kind: 'basic', capabilities: ['uptime'] }, signals: [] });
   // Docker Collector checks live in the containers tab of their Docker server, not on Uptime (ADR 0007, 0012).
   await page.goto('./servers/docker-host/containers');
-  const table = page.getByRole('table', { name: '컨테이너 그리드' });
+  const table = page.getByRole('table', { name: '컨테이너 표' });
   for (const [name, label] of [['Fresh up', '정상'], ['Fresh down', '장애'], ['Paused Docker', '일시정지'], ['Waiting Docker', '확인 대기'], ['Delayed Docker', '수집 지연']]) {
     const row = table.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
     await expect(row.getByText(label, { exact: true })).toBeVisible();

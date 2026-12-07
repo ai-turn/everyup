@@ -151,7 +151,7 @@ test.describe('at 1440x1000', () => {
   test('the server log list calls its targets apps', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/logs`);
     await expect(panel(page).getByText('앱 2개', { exact: false })).toBeVisible();
-    await expect(page.getByRole('table', { name: '앱 그리드' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '앱 표' })).toBeVisible();
     await expect(panel(page)).not.toContainText('서비스');
 
     // 로그, API, 메트릭을 함께 가진 앱은 로그 연결만 해제한다. 사이드바의 메뉴가 없어지므로 "메뉴"라고 쓰지 않는다.
@@ -254,7 +254,7 @@ test.describe('the cause link on a tab with one target', () => {
     // 데이터 대기 중인 로그 앱 하나가 서버의 원인이다. 로그 탭의 첫 화면은 서버 범위의 요약이지 그 앱의 상세가 아니다.
     await serve(page, [{ id: 'a1', name: 'worker', serverId: 's1', signals: ['logs'], isActive: true, createdAt: at, updatedAt: at } as ObservedService]);
     await page.goto('./servers/s1/logs');
-    await expect(page.getByRole('table', { name: '앱 그리드' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '앱 표' })).toBeVisible();
     const cause = serverHeader(page).getByRole('link', { name: 'worker 수신 대기' });
     await expect(cause).toHaveAttribute('href', /\/servers\/s1\/apps\/a1$/);
     await cause.click();

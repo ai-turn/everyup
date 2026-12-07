@@ -17,7 +17,7 @@ import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { useActiveOtelInfrastructure } from '../../servers/useInfrastructureSources';
 import { COPY_ACTION_PRIMARY, OptionText } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
-import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { MonitoringSetupPanel } from './MonitoringSetupPanel';
@@ -84,18 +84,6 @@ export function SetupProgress({ step, connected, diagnosed }: { step: Step; conn
       </ol>
     </div>
   );
-}
-
-async function copyInstallCommand(text: string): Promise<boolean> {
-  // copyTextToClipboard falls back to a textarea + execCommand on plain HTTP,
-  // where navigator.clipboard is unavailable (non-secure context).
-  try {
-    await copyTextToClipboard(text);
-    return true;
-  } catch {
-    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사하세요.');
-    return false;
-  }
 }
 
 const PROFILE_OPTIONS: { label: string; value: AgentProfileKind }[] = [
@@ -290,7 +278,7 @@ function AgentInstallCommand({
               <p className="mt-intra type-body text-text-muted">검사, 설정 백업, Docker Collector·eBPF 시작을 한 번에 처리합니다.</p>
             </div>
             <CopyButton
-              onCopy={() => copyInstallCommand(installCommand)}
+              onCopy={() => copyOrWarn(installCommand)}
               title={env.isDemoMode ? '예시 설치 명령 복사' : '설치 명령 복사'}
               disabledReason={address.valid ? undefined : '연결 주소를 먼저 입력하세요'}
               disabled={!address.valid || codeUnavailable}

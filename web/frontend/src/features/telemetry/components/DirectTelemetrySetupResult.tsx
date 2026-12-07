@@ -1,11 +1,10 @@
-import { toast } from 'react-hot-toast';
 import { Button, COPY_ACTION_SUBTLE, CopyButton, ICON_ACTION } from '../../../components/common';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
 import { appReceiptNote } from '../signals';
 import { TelemetrySetupGuidance } from './TelemetrySetupGuidance';
-import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { ObservedService, ObservedServiceSetup, TelemetrySignal } from '../../../services/api';
 import { TriangleAlert } from 'lucide-react';
 
@@ -13,13 +12,6 @@ const SIGNALS: TelemetrySignal[] = ['traces', 'metrics', 'logs'];
 export type TelemetryConnectionResult =
   | { kind: 'issued'; service: ObservedServiceSetup }
   | { kind: 'attached'; service: ObservedService; signal: TelemetrySignal };
-
-function copy(value: string) {
-  return copyTextToClipboard(value).then(() => true).catch(() => {
-    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사하세요.');
-    return false;
-  });
-}
 
 export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabel, onKeyCopied }: {
   connection: TelemetryConnectionResult; title: string; onDone: () => void; doneLabel?: string;

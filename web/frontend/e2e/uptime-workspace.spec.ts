@@ -158,7 +158,7 @@ test('automatic refresh updates card history while selection and pause actions r
   await card.getByRole('button', { name: 'Public API 일시정지' }).click();
   await expect(card.getByRole('slider', { name: /최근 체크 1회/ })).toContainText('정지 전 기록');
   await expect(card.getByRole('checkbox')).toBeChecked();
-  await page.getByRole('button', { name: '그리드', exact: true }).click();
+  await page.getByRole('button', { name: '표', exact: true }).click();
   await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toHaveCount(0);
   await expect(page.getByRole('table').getByRole('checkbox')).toHaveCount(0);
 });

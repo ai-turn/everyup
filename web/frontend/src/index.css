@@ -207,7 +207,12 @@
    - 포커스 링(2px + 간격 2px)과 밑줄이 잘리지 않게 안쪽 4px을 두고 같은 만큼 끌어당긴다(자리는 그대로다).
    이 줄은 넘치도록 설계된 영역이므로 요소에 data-scroll-x를 함께 단다(e2e no-overflow가 이 표시만 허용한다). */
 /* 화면 가장자리에 닿는 면의 안전 영역(노치·홈 표시줄, index.html의 viewport-fit=cover). 기기가 주는 값이라 간격 토큰과 따로 두고,
-   데스크톱에서는 0이다. safe-sheet는 전면 시트의 위·좌우, pb-safe-<n>은 바닥 여백 <n>(간격 스케일) 더하기 홈 표시줄이다. */
+   데스크톱에서는 0이다. safe-sheet는 전면 시트의 위·좌우, pb-safe-<n>은 바닥 여백 <n>(간격 스케일) 더하기 홈 표시줄,
+   px-safe-<n>은 좌우 여백 <n>과 노치 중 큰 쪽이다. --bottom-nav는 하단 내비 높이(64px + 홈 표시줄)라 그 위에 붙는 것
+   (본문 아래 여백, 본문 scroll-padding, 고정 저장 줄)이 이 값 하나를 쓴다. */
+:root {
+  --bottom-nav: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
 @utility safe-sheet {
   padding-top: env(safe-area-inset-top, 0px);
   padding-left: env(safe-area-inset-left, 0px);
@@ -215,6 +220,10 @@
 }
 @utility pb-safe-* {
   padding-bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom, 0px));
+}
+@utility px-safe-* {
+  padding-left: max(--spacing(--value(number)), env(safe-area-inset-left, 0px));
+  padding-right: max(--spacing(--value(number)), env(safe-area-inset-right, 0px));
 }
 
 @utility scroll-strip {
@@ -551,7 +560,7 @@ body {
 @layer utilities {
   .pb-safe-bottom {
     @media (max-width: 1023px) {
-      padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(var(--bottom-nav) + 1rem);
     }
   }
 }

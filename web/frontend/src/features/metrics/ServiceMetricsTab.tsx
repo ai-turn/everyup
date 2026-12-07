@@ -90,7 +90,7 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
         {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
         {opened && <ButtonLink variant="secondary" size="sm" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 추가</ButtonLink>}
       </div>
-      {opened ? chart(opened, true) : matches.length > 1 ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택해 주세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => openMetric(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
+      {opened ? chart(opened, true) : matches.length > 1 ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택하세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => openMetric(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
         : <EmptyState icon={Search} title="메트릭을 찾을 수 없습니다" description={`선택한 메트릭이 이 ${noun}의 저장된 목록에 없습니다.`} action={{ label: '전체 메트릭', onClick: closeMetric }} />}
     </> : <>
       {flagged.length > 0 && <details className="rounded-xl border border-border bg-surface p-4" open>

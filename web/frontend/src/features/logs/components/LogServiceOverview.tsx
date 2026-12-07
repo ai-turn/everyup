@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { formatAgo } from '../../../utils/incidentFormat';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { Link } from 'react-router-dom';
-import { formatDistanceToNow } from 'date-fns';
-import { ko } from 'date-fns/locale';
 import { CollectionStatusBadge, LoadErrorBanner, NoValue, ResourceCardHeader, List, ListMore, ListRow, ResourceTable, Section, StatusLight, Truncate, type CollectionStatus } from '../../../components/common';
 import { fillBuckets, formatTimeTick } from '../../../components/charts';
 import { LEVEL_BASE, LEVEL_FILL, LEVEL_TEXT } from '../logLevelStyle';
@@ -14,7 +13,7 @@ import type { LogPatternRow, LogServiceRow } from '../logServiceRows';
 const HOUR_MS = 60 * 60 * 1000;
 const SPARKLINE_MIN_SCALE = 10;
 
-const ago = (iso: string) => formatDistanceToNow(new Date(iso), { addSuffix: true, locale: ko });
+const ago = (iso: string) => formatAgo(iso);
 
 /**
  * 시간대별 오류·경고 막대. Grafana Logs Drilldown의 서비스 카드처럼 목록에서 추세만 읽힌다.
@@ -180,7 +179,7 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
     <div className="section-stack">
       <Section title={title} meta={`최근 24시간 · ${noun} ${rows.length}개`} actions={viewToggle}>
         {view === 'card' ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{statusRows.map(row => <LogCard key={row.key} row={row} window={span} returnTo={returnTo} />)}</div> :
-          <ResourceTable rows={statusRows} rowKey={row => row.key} ariaLabel={`${title} 그리드`} columns={[
+          <ResourceTable rows={statusRows} rowKey={row => row.key} ariaLabel={`${title} 표`} columns={[
             // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5 글자 열). 부제(런타임 등)는 한 줄로 두고 잘리면 힌트.
             { key: 'name', label: noun, render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>{row.subtitle && <Truncate as="p" text={row.subtitle} className="mt-1 type-caption text-text-muted" />}<div className="mt-2 @2xl:hidden"><LogStatus row={row} /></div><div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
             { key: 'collection', label: '수집', className: 'w-32', hideBelow: '@2xl', render: row => <LogStatus row={row} /> },

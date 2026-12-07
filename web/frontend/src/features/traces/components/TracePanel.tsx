@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, Truncate } from '../../../components/common';
-import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
 import { api, TraceDetail, TraceSpan, LogEntry, ApiRequest } from '../../../services/api';
@@ -227,7 +227,6 @@ function formatCapturedHeadersCopy(item: CapturedHeaders): string {
 }
 
 export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
-  const { copy } = useClipboardCopy();
 
   const navigate = useNavigate();
   const { serverId } = useParams<{ serverId?: string }>();

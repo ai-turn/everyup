@@ -81,7 +81,7 @@ async function mockServer(page: Page, options: {
 test('a failed app refresh keeps the log and API app lists but marks them unverified', async ({ page }) => {
   const state = await mockServer(page);
   await page.goto('./servers/s1/logs');
-  const appLink = page.getByRole('table', { name: '앱 그리드' }).getByRole('link', { name: 'orders-api' });
+  const appLink = page.getByRole('table', { name: '앱 표' }).getByRole('link', { name: 'orders-api' });
   await expect(appLink).toBeVisible();
   await expect(tablist(page).getByRole('tab', { name: /^로그/ })).not.toContainText('확인 불가');
 
@@ -111,7 +111,7 @@ test('an app list that failed from the first load still says it could not be loa
   state.failures.add('/observed-services');
   await page.goto('./servers/s1/logs');
   await expect(panel(page).getByText('로그 연결 정보를 불러오지 못했습니다')).toBeVisible();
-  await expect(page.getByRole('table', { name: '앱 그리드' })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: '앱 표' })).toHaveCount(0);
   await expect(tablist(page).getByRole('tab', { name: /^로그/ })).toContainText('확인 불가');
 });
 
@@ -508,7 +508,7 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
 
   // 앱 페이지는 서버 데이터를 새로 불러온다. 처음부터 실패하면 앱이 없다고 하지 않고 불러오지 못했다고 한다.
   await tablist(page).getByRole('tab', { name: /^로그/ }).click();
-  await page.getByRole('table', { name: '앱 그리드' }).getByRole('link', { name: 'orders-api' }).click();
+  await page.getByRole('table', { name: '앱 표' }).getByRole('link', { name: 'orders-api' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '앱 정보를 불러오지 못했습니다' })).toBeVisible();
   state.failures.clear();
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();

@@ -87,7 +87,7 @@ successful refresh time, turn automatic refresh off, or click **새로고침** (
 Automatic requests pause in hidden browser tabs and resume with a refresh when the tab becomes visible.
 If a refresh fails, the screen keeps previously loaded data and labels it as prior information.
 
-Both the grid and cards show **최근 체크** (Recent checks): up to 10 check results and the latest outcome.
+Both the table and cards show **최근 체크** (Recent checks): up to 10 check results and the latest outcome.
 Hover over the check strip, or focus it and use the arrow keys, to inspect an exact timestamp and
 the full message. An ongoing outage shows its duration below the status; hover over or focus the
 duration to inspect its start time. Click the target name for response trends and 90-day history.

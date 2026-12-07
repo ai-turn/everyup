@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, ConfirmDialog, COPY_ACTION_SUBTLE, CopyButton, IconButton } from '../../../components/common';
 import { api } from '../../../services/api';
-import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
@@ -38,16 +38,6 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [agentId]);
-
-  const handleCopy = async () => {
-    try {
-      await copyTextToClipboard(apiKey);
-      return true;
-    } catch {
-      toast.error('복사하지 못했습니다. 키를 직접 선택해 복사하세요.');
-      return false;
-    }
-  };
 
   const handleRotate = async () => {
     setConfirmRotate(false);
@@ -93,7 +83,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
                   <code className="flex-1 px-3 cell rounded-md bg-surface-hover text-xs font-mono text-text break-all">
                     {apiKey}
                   </code>
-                  <CopyButton onCopy={handleCopy} title="API Key 복사" className={COPY_ACTION_SUBTLE} />
+                  <CopyButton onCopy={() => copyOrWarn(apiKey)} title="API Key 복사" className={COPY_ACTION_SUBTLE} />
                 </div>
               </div>
               <div className="space-y-label">

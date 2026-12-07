@@ -5,7 +5,7 @@ import { OptionText } from '../../../components/common/OptionText';
 import { Field } from '../../alerts/components/FormLayout';
 import { Input } from '../../../components/common/Input';
 import { Select } from '../../../components/common/Select';
-import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
+import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { api, type AgentServiceSnapshot } from '../../../services/api';
 import { runtimeLabel } from '../runtimeLabels';
 import { useOverlay, SCRIM_MODAL, backdropDismiss } from '../../../hooks/useOverlay';
@@ -68,7 +68,7 @@ function CommandRow({
 }: {
   label: string;
   command: string;
-  onCopy: (value: string) => void;
+  onCopy: (value: string) => Promise<boolean>;
 }) {
   return (
     <div className="rounded-md bg-surface-hover px-3 py-2">
@@ -90,7 +90,6 @@ function CommandRow({
 export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   useOverlay(true, onClose, panelRef);
-  const { copy } = useClipboardCopy();
   const [services, setServices] = useState<AgentServiceSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
   const [captureBodies, setCaptureBodies] = useState(false);

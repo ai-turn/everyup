@@ -149,7 +149,7 @@ export function MainLayout() {
               ref={mainRef}
               tabIndex={-1}
               data-scroll-y
-              className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] has-[[data-sticky-submit]]:scroll-pb-[calc(9rem+env(safe-area-inset-bottom,0px))] lg:scroll-p-1 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
+              className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(var(--bottom-nav)+1rem)] has-[[data-sticky-submit]]:scroll-pb-[calc(var(--bottom-nav)+5rem)] lg:scroll-p-1 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
             >
               <div className="flex flex-col min-h-full pb-safe-bottom lg:pb-0">
                 <div className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack flex-1 w-full max-w-290 mx-auto">

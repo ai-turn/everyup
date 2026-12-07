@@ -125,7 +125,7 @@ test('status filter and bulk pause stay inside the server', async ({ page }) => 
   await expect(rowNames(page)).toHaveCount(2);
 
   // 보기 전환은 탭 줄 오른쪽의 조작 자리에 있다.
-  await page.getByRole('group', { name: '탭 조작' }).getByRole('group', { name: '대상 보기 방식' }).getByRole('button', { name: '카드' }).click();
+  await page.getByRole('group', { name: '탭 조작' }).getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '카드' }).click();
   await expect(page).toHaveURL(/view=card/);
   // 카드 보기의 선택지는 이 서버의 모니터뿐이다.
   await expect(panel(page).getByRole('checkbox')).toHaveCount(2);

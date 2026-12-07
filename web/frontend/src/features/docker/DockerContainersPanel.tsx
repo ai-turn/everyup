@@ -130,7 +130,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
             : <EmptyState icon={Container} title="발견한 컨테이너가 없습니다" description="Docker Collector가 실행 중인 컨테이너를 찾으면 여기에 나타납니다."
               action={{ to: serverPath(serverId), label: '설정 가이드 보기' }} />
         ) : view === 'grid' ? (
-          <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 그리드" columns={[
+          <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 표" columns={[
             // 이름이 첫 열이다(행의 주인공, 줄을 바꾼다). 상태는 끝 열에서 모양과 낱말로 말한다: 일시정지·확인 대기·수집 지연을 가른다.
             { key: 'name', label: '컨테이너', render: (row) => <>
               <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>

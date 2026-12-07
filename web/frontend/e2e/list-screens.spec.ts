@@ -48,7 +48,7 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     await page.getByRole('option', { name: '심각', exact: true }).click();
     await expect(types.getByRole('button', { name: /^인프라/ })).toHaveText(/인프라\s*1$/);
     await types.getByRole('button', { name: /^API 요청/ }).click();
-    await expect(page.getByRole('table', { name: '알림 규칙 그리드' }).locator('tbody tr')).toHaveCount(2);
+    await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(2);
   });
 
   test('notification history: status chips count the filtered history', async ({ page }) => {
@@ -60,7 +60,7 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     // 칩의 라벨은 행의 상태 라벨과 같다.
     await expect(chips(page).getByRole('button', { name: /^발송/ })).toBeVisible();
     await failed.click();
-    const rows = page.getByRole('table', { name: '발송 이력 그리드' }).locator('tbody tr').filter({ hasText: '실패' });
+    const rows = page.getByRole('table', { name: '발송 이력 표' }).locator('tbody tr').filter({ hasText: '실패' });
     await expect(rows).toHaveCount(count);
   });
 });

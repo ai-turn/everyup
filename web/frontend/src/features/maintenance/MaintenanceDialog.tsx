@@ -223,7 +223,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
           </div>
           <label className="flex items-start gap-3 pt-1">
             <input type="checkbox" checked={draft.suppressAlerts} onChange={(event) => update({ suppressAlerts: event.target.checked }, [])} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-            <OptionText tone="secondary" title="점검 중 알림 끄기" description="대상의 장애·복구 알림을 보내지 않습니다" />
+            <OptionText title="점검 중 알림 끄기" description="대상의 장애·복구 알림을 보내지 않습니다" />
           </label>
         </fieldset>
         </div>

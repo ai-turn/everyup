@@ -1,6 +1,5 @@
 import { Tooltip } from '../../../components/common/Tooltip';
-import { formatDistanceToNow } from 'date-fns';
-import { ko } from 'date-fns/locale';
+import { formatAgo } from '../../../utils/incidentFormat';
 import { StatusLight } from '../../../components/common';
 import type { NotificationChannelHealth } from '../../../services/api';
 import { CircleCheck, Clock, ListChecks } from 'lucide-react';
@@ -10,7 +9,7 @@ export interface ChannelTestOutcome { ok: boolean; at: string; message?: string 
 
 export function ChannelTestResult({ result }: { result?: ChannelTestOutcome }) {
   if (!result) return null;
-  const when = formatDistanceToNow(new Date(result.at), { addSuffix: true, locale: ko });
+  const when = formatAgo(result.at);
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
       <StatusLight tone={result.ok ? 'healthy' : 'error'} label={result.ok ? `테스트 성공 · ${when}` : `테스트 실패 · ${when}`} />
@@ -52,7 +51,7 @@ export function ChannelHealthMeta({ health, compact = false }: Props) {
       <Tooltip content="마지막 발송" focusable><span className="inline-flex items-center gap-1.5">
         <Clock />
         {lastSentAt
-          ? formatDistanceToNow(lastSentAt, { addSuffix: true, locale: ko })
+          ? formatAgo(lastSentAt)
           : '발송 이력 없음'}
       </span></Tooltip>
 

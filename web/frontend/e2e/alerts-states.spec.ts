@@ -28,7 +28,7 @@ test('with no channels the rules tab says nothing will be sent and offers to add
   await page.goto('./alerts?tab=rules');
   const notice = page.getByRole('status').filter({ hasText: '알림 채널이 없어 알림을 보내지 않습니다' });
   await expect(notice).toBeVisible();
-  await expect(page.getByRole('table', { name: '알림 규칙 그리드' }).getByText('채널 없음', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table', { name: '알림 규칙 표' }).getByText('채널 없음', { exact: true })).toBeVisible();
   await notice.getByRole('button', { name: '채널 추가' }).click();
   await expect(page.getByRole('dialog', { name: '채널 추가' })).toBeVisible();
 });
@@ -66,7 +66,7 @@ test('a failed channel list is reported on the rules tab, not shown as "no chann
   state.failures.set('GET /notifications', 500);
   await page.goto('./alerts?tab=rules');
   await expect(page.getByRole('alert').filter({ hasText: '알림 채널을 불러오지 못했습니다' })).toBeVisible();
-  await expect(page.getByRole('table', { name: '알림 규칙 그리드' }).getByText('확인 불가')).toBeVisible();
+  await expect(page.getByRole('table', { name: '알림 규칙 표' }).getByText('확인 불가')).toBeVisible();
   await expect(page.getByText('알림 채널이 없어 알림을 보내지 않습니다')).toHaveCount(0);
   await expect(tab(page, '알림 채널')).toContainText('확인 불가');
 });

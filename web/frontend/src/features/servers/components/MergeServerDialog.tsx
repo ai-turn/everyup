@@ -136,10 +136,10 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
                   const disabled = Boolean(reason);
                   return (
                     <li key={candidate.server.id}>
-                      <label className={`flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-surface-hover'}`}>
+                      <label className={`flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface-hover'}`}>
                         <input type="checkbox" checked={checked.has(candidate.server.id)} disabled={disabled} onChange={() => toggle(candidate.server.id)}
                           className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />
-                        <OptionText title={candidate.server.name}
+                        <OptionText title={candidate.server.name} disabled={disabled}
                           description={reason ?? `${candidate.targets.docker ? 'Docker Collector, ' : ''}${summaryOf(candidate)}`} />
                       </label>
                     </li>

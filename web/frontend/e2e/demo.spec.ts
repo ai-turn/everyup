@@ -22,7 +22,7 @@ test.describe('live demo', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'prod-server' })).toBeVisible();
     await page.getByRole('tab', { name: /^컨테이너/ }).click();
 
-    await page.getByRole('table', { name: '컨테이너 그리드' }).getByRole('link', { name: 'api', exact: true }).click();
+    await page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'api', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'api' })).toBeVisible();
     // 상세 경로도 담긴 섹션에 속한다(navSections.ts) — 사이드바 활성 항목과 첫 크럼이 같은 섹션이다.
     await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');

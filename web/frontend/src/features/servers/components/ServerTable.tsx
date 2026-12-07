@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { NoValue, ResourceTable, Tooltip, Truncate } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
+import { STATUS_TEXT } from '../../../components/common/statusTone';
 import type { ServiceHistoryPoint } from '../../../services/api';
 import { WARNING_PCT, overUsage, usageFill } from '../../infrastructure/usage';
 import { UptimeStrip } from '../../uptime/components/UptimeStrip';
@@ -17,8 +18,6 @@ const percent = (value: number, digits: number) => `${value.toFixed(digits)}%`;
 const METRIC_SOURCE: Record<ServerMetric, ServerCapability> = {
   cpu: 'infrastructure', memory: 'infrastructure', disk: 'infrastructure', uptime: 'uptime', errorLogs: 'logs',
 };
-
-const STATE_TEXT = { error: 'text-crit-text', warn: 'text-attn-text', healthy: 'text-text-muted', idle: 'text-text-faint' } as const;
 
 /**
  * 값이 없는 까닭은 셋이다(DESIGN.md §2.8). 연결한 대상이 없으면 빈 칸, 연결했지만 값이 아직 없으면 `-`, 조회에 실패했으면 `확인 불가` 표시다.
@@ -118,7 +117,7 @@ export function ServerTable({ rows, matches, buckets }: {
             <div className="flex items-baseline gap-3">
               {/* 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5). 터치로는 잘린 이름을 되찾을 길이 없었다. */}
               <Link data-row-link to={serverPath(row.server.id)} className="block min-w-0 flex-1 wrap-anywhere type-label text-text">{row.server.name}</Link>
-              <span className={`shrink-0 type-label @lg:hidden ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
+              <span className={`shrink-0 type-label @lg:hidden ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
             </div>
             {why && !foldedCause(row, why) && <div className="@lg:hidden"><Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip></div>}
             {matched.length > 0 && <Truncate as="p" text={matched.join(', ')} className="mt-intra type-caption-stack text-text" />}
@@ -148,7 +147,7 @@ export function ServerTable({ rows, matches, buckets }: {
       { key: 'status', label: '상태', className: 'align-top w-36 @5xl:w-48', hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
-          <span className={`type-label ${STATE_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
+          <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
           {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip>}
         </>;
       } },
