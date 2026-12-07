@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, IconButton, OptionText } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type MergeInfrastructure } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
@@ -111,7 +111,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
       ref={dialogRef}
       aria-labelledby="merge-server-title"
       onCancel={(event) => { event.preventDefault(); if (!merging) onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget && !merging) onClose(); }}
+      {...backdropDismiss(() => { if (!merging) onClose(); })}
       className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>

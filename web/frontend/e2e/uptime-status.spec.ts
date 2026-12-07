@@ -63,7 +63,7 @@ test('a load failure stays unknown rather than empty and recovers on retry', asy
   await panel(page).getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(page.getByRole('link', { name: 'healthy-monitor', exact: true })).toBeVisible();
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('status')).toHaveCount(0);
   await expect(page.getByRole('group', { name: '상태 필터' })).toBeVisible();
 });
 
@@ -71,7 +71,7 @@ test('a successful empty registry shows the genuine empty state', async ({ page 
   await mockUptimeApi(page, { monitors: [], failed: false });
   await page.goto('./servers/server-1/uptime');
   await expect(page.getByText('이 서버의 업타임 모니터를 추가하세요', { exact: true })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('status')).toHaveCount(0);
 });
 
 // 모니터 목록을 다시 불러오지 못하면 이전 목록을 "확인 불가"로 남기고 "이전에 불러온" 안내를 보인다(설계 6.7절).

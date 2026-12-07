@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, IconButton } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup, type MergeInfrastructure } from '../../../services/api';
 import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { collectsHostMetrics, useServerDockerCollector } from '../../servers/useInfrastructureSources';
@@ -38,7 +39,8 @@ export function InfrastructureCollectorSetupDialog({
   const [source, setSource] = useState<MergeInfrastructure | null>(null);
   const keepDocker = conflict && source === 'docker';
 
-  useEffect(() => { ref.current?.showModal(); }, []);
+  // 연 버튼으로 포커스를 돌려주고 Tab을 창 안에 가둔다(버튼이 사라졌으면 본문으로).
+  useModalDialog(true, ref);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

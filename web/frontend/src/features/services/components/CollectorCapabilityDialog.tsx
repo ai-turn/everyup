@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type AgentCollectionCapability, type ConnectedAgent } from '../../../services/api';
 import type { CollectorSetupStatus } from '../../../services/api/agents';
 import { getErrorMessage } from '../../../utils/errors';
@@ -25,7 +26,8 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
   const { data: status, error: statusError } = useSetupStatus<CollectorSetupStatus>(`/agents/${agent.id}/setup-status`);
   // 서버당 호스트 지표 출처는 하나다(ADR 0012). 이 서버에 OpenTelemetry Collector 인프라가 있으면 인프라를 더하는 것이 출처를 바꾸는 일이다.
   const otelInfrastructure = useActiveOtelInfrastructure(capability === 'infrastructure' ? agent.serverId : undefined) === true;
-  useEffect(() => { ref.current?.showModal(); }, []);
+  // 연 버튼으로 포커스를 돌려주고 Tab을 창 안에 가둔다(버튼이 사라졌으면 본문으로).
+  useModalDialog(true, ref);
   const apply = async () => {
     setSaving(true);
     try {

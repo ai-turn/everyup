@@ -56,7 +56,7 @@ test('adding the first monitor to an empty server opens it and the server is no 
 
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/monitors/uptime_mock_[^/]+$`));
   await expect(title(page, 'Staging probe')).toBeVisible();
-  await expect(page.getByText('업타임 모니터를 추가했습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '업타임 모니터를 추가했습니다' })).toBeVisible();
   // 포커스는 새 모니터 페이지의 본문이다.
   await expect(page.locator('#main-content [data-scroll-y] [tabindex="-1"]').first()).toBeFocused();
 
@@ -87,7 +87,7 @@ test('moving a monitor goes to its page under the new server and it leaves the o
   await expect(page).toHaveURL(/\/servers\/server_mock_public_status\/monitors\/uptime_mock_store$/);
   await expect(page.getByRole('banner')).toContainText('Public status');
   await expect(title(page, 'Storefront')).toBeVisible();
-  await expect(page.getByText('업타임 모니터를 옮겼습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '업타임 모니터를 옮겼습니다' })).toBeVisible();
 
   // 옮긴 주소가 모니터 페이지를 대신했으므로 뒤로 가면 옛 서버의 목록이다. 모니터는 거기서 빠졌다.
   await page.goBack();

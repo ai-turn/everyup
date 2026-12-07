@@ -35,14 +35,14 @@ test('a failed refresh keeps its last successful timestamp and the previous list
   const state = await uptimeFixture(page);
   await page.clock.install();
   await page.goto('./servers/server-1/uptime?q=Public&view=card');
-  const stamp = page.getByRole('group', { name: '데이터 갱신' }).locator('[aria-live]');
+  const stamp = page.getByRole('group', { name: '데이터 갱신' }).locator('[data-refresh-stamp]');
   await expect(stamp).toContainText('갱신');
   await expect(page.getByRole('article')).toHaveCount(1);
   const previous = await stamp.textContent();
   await page.clock.fastForward(5_000);
   state.failures.set('GET /services', 500);
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
-  await expect(stamp).toHaveText(`갱신 실패, ${previous!.replace(' 갱신', '')}에 마지막으로 확인`);
+  await expect(stamp).toHaveText(`갱신 실패, ${previous!.replace(' 갱신', '')}에 마지막으로 갱신`);
   await expect(page.getByRole('article').getByText('확인 불가', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Public API 일시정지' })).toBeDisabled();
   state.failures.clear();
@@ -70,7 +70,7 @@ test('30 second polling skips hidden tabs and refreshes when the tab is shown ag
   await expect.poll(reads).toBe(initial + 2);
 });
 
-// `30초마다 자동 갱신` 스위치는 서버 머리말에 하나다. 갱신이 끝나지 않은 동안에는 다음 주기를 건너뛰고(겹친 갱신을 하나로)
+// `자동 갱신(30초마다)` 스위치는 서버 머리말에 하나다. 갱신이 끝나지 않은 동안에는 다음 주기를 건너뛰고(겹친 갱신을 하나로)
 // 새로고침 버튼을 막는다.
 test('30 second polling can be paused and coalesces pending refreshes', async ({ page }) => {
   const state = await uptimeFixture(page);
@@ -81,7 +81,7 @@ test('30 second polling can be paused and coalesces pending refreshes', async ({
   // 목록은 처음에 한 번 읽는다.
   const initial = 1;
   await expect.poll(reads).toBe(initial);
-  const auto = page.getByRole('switch', { name: '30초마다 자동 갱신' });
+  const auto = page.getByRole('switch', { name: '자동 갱신(30초마다)' });
   await auto.click();
   await page.clock.fastForward(60_000);
   await expect.poll(reads).toBe(initial);

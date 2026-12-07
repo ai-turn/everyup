@@ -27,10 +27,14 @@ function ago(from: Date, now: number): string {
 }
 
 /**
- * 갱신 상태 한 묶음(DESIGN.md §4.1, G안): `● 마지막 확인 8초 전`, 새로고침, 30초 자동 갱신 스위치. 메뉴 첫 화면은 상단 줄 오른쪽,
+ * 갱신 상태 한 묶음(DESIGN.md §4.1, G안): `● 마지막 갱신 8초 전`, 새로고침, 30초 자동 갱신 스위치. 메뉴 첫 화면은 상단 줄 오른쪽,
  * 상세 화면은 머리말 상태 줄의 오른쪽 끝이다. 점은 자동 갱신이 켜져 있으면 초록, 꺼져 있으면 회색, 갱신에 실패했으면 주의 색이다.
- * 실패하면 `갱신 실패 · 마지막 확인 2분 전`처럼 마지막으로 성공한 시각을 말한다(모르는 상태를 방금 확인한 것처럼 보이지 않게).
- * 지난 시간은 1초마다 바뀌므로 화면 낭독기에는 읽히지 않고, 갱신 시각(`12:00:00 갱신`)이나 실패만 바뀔 때 알린다.
+ * 실패하면 `갱신 실패 · 마지막 갱신 2분 전`처럼 마지막으로 성공한 시각을 말한다(모르는 상태를 방금 갱신한 것처럼 보이지 않게).
+ * 색은 점 하나에만 싣고 글자는 칠하지 않는다(§5.3). 같은 일을 화면·툴팁·낭독 모두 `갱신`이라 부른다(`확인`은 장애 확인이다).
+ *
+ * 화면 낭독기: 지난 시간은 1초마다 바뀌므로 읽히지 않고, 갱신 시각은 늘 읽을 수 있는 글자(`data-refresh-stamp`)로 둔다.
+ * 알림(aria-live)은 사용자가 새로고침을 눌렀을 때, 갱신이 실패했을 때, 실패에서 돌아왔을 때만 한다. 30초마다 저절로 성공한
+ * 갱신까지 알리면 화면을 읽는 동안 같은 말이 끼어들었다.
  */
 export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAutoRefreshChange, onRefresh, refreshing }: Props) {
   const [now, setNow] = useState(() => Date.now());
@@ -41,31 +45,48 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
   const live = autoRefresh ?? true;
   const failed = failedProp || !updatedAt;
   const dot = failed ? 'bg-attn' : live ? 'bg-ok' : 'bg-wait';
-  const announcement = (
-    <span className="sr-only" aria-live="polite">
-      {failed ? `갱신 실패${updatedAt ? `, ${formatClock(updatedAt, true)}에 마지막으로 확인` : ''}` : updatedAt && `${formatClock(updatedAt, true)} 갱신`}
-    </span>
-  );
+  const stamp = failed
+    ? `갱신 실패${updatedAt ? `, ${formatClock(updatedAt, true)}에 마지막으로 갱신` : ''}`
+    : updatedAt ? `${formatClock(updatedAt, true)} 갱신` : '';
+
+  // 알릴 때만 live 영역의 글자를 바꾼다. 실패는 처음 실패할 때와, 실패 중에 다시 눌러 또 실패할 때 알린다.
+  // 값이 바뀐 렌더에서 바로 정한다(effect에서 setState하면 한 번 더 그린다).
+  const at = updatedAt?.getTime();
+  const failedNow = Boolean(failedProp);
+  const busy = Boolean(refreshing);
+  const [seen, setSeen] = useState({ at, failed: failedNow, busy });
+  const [manual, setManual] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  if (seen.at !== at || seen.failed !== failedNow || seen.busy !== busy) {
+    setSeen({ at, failed: failedNow, busy });
+    if (!busy) {
+      if (failedNow ? !seen.failed || manual : seen.failed || manual) setAnnouncement(stamp);
+      if (manual) setManual(false);
+    }
+  }
+
+  const stampText = <span className="sr-only" data-refresh-stamp="">{stamp}</span>;
   return (
     // 넓은 화면에서는 새로고침 버튼(40px)이 상태 줄(24px)을 키우지 않게 위아래로 8px씩 펼친다(sm:-my-2, bleed). 터치 화면은 44px 그대로다.
     <div className="flex flex-wrap items-center gap-2 sm:-my-2" role="group" aria-label="데이터 갱신">
       <p className="flex items-center gap-1.5 type-caption tabular-nums text-text-faint">
         <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
-        {failed && <span aria-hidden="true" className="text-attn-text">갱신 실패</span>}
+        {failed && <span aria-hidden="true" className="text-text-muted">갱신 실패</span>}
         {updatedAt ? (
           <Tooltip content={`마지막 갱신 ${formatFullDateTime(updatedAt)}`} focusable>
             <span>
-              <span aria-hidden="true">{failed && '· '}마지막 확인 {ago(updatedAt, now)}</span>
-              {announcement}
+              <span aria-hidden="true">{failed && '· '}마지막 갱신 {ago(updatedAt, now)}</span>
+              {stampText}
             </span>
           </Tooltip>
-        ) : announcement}
+        ) : stampText}
+        <span className="sr-only" aria-live="polite">{announcement}</span>
       </p>
-      {onRefresh && <RefreshIconButton onClick={onRefresh} refreshing={refreshing} />}
+      {onRefresh && <RefreshIconButton onClick={() => { setManual(true); onRefresh(); }} refreshing={refreshing} />}
       {onAutoRefreshChange && (
-        // 보이는 이름은 `자동 갱신`이고, 스위치의 이름과 툴팁은 주기까지 말한다(보이는 글자가 이름에 들어 있다). 글자를 눌러도 켜고 끈다.
+        // 보이는 이름은 `자동 갱신`이고, 스위치의 이름과 툴팁은 그 뒤에 주기를 붙인다(이름이 보이는 글자로 시작한다). 글자를 눌러도 켜고 끈다.
         <label className="flex min-h-11 cursor-pointer items-center gap-1.5 type-caption text-text-muted sm:min-h-6">
-          <Toggle checked={Boolean(autoRefresh)} onChange={onAutoRefreshChange} ariaLabel="30초마다 자동 갱신" title="30초마다 자동 갱신" />
+          <Toggle checked={Boolean(autoRefresh)} onChange={onAutoRefreshChange} ariaLabel="자동 갱신(30초마다)" title="자동 갱신(30초마다)" />
           자동 갱신
         </label>
       )}

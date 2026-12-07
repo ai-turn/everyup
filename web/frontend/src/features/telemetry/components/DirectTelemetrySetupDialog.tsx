@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconButton } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import type { ObservedService, TelemetrySignal } from '../../../services/api';
 import { SIGNAL_TARGET, connectAction, connectAttached, connectReady, connectView } from '../../connections/connectCopy';
 import { DirectTelemetrySetupForm } from './DirectTelemetrySetupForm';
@@ -62,7 +62,7 @@ export function DirectTelemetrySetupDialog({
       aria-labelledby={`direct-${signal}-dialog-title`}
       onCancel={(event) => { event.preventDefault(); if (!submitting) close(); }}
       // The new key is shown once — a stray click outside must not close it away.
-      onClick={(event) => { if (event.target === event.currentTarget && !submitting && result?.kind !== 'issued') onClose(); }}
+      {...backdropDismiss(() => { if (!submitting && result?.kind !== 'issued') onClose(); })}
       className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">

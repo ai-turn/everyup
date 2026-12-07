@@ -39,7 +39,7 @@ export function CreateTokenDialog({ initial, onClose, onCreated }: {
   };
 
   return (
-    <UserDialog title="토큰 만들기" onClose={close} busy={busy} onSubmit={() => void submit()}
+    <UserDialog title="토큰 만들기" onClose={close} onDismiss={() => leave.dismiss(close)} busy={busy} onSubmit={() => void submit()}
       footer={<><Button type="button" variant="quiet" onClick={close}>취소</Button><Button type="submit" loading={busy}>만들기</Button></>}>
       {leave.dialog}
       <Field label="이름" htmlFor={`${id}-name`} required error={error} hint="감사 로그와 마지막 사용에 이 이름이 보입니다.">
@@ -113,7 +113,7 @@ export function RenameTokenDialog({ token, onClose, onDone }: { token: ApiToken;
     }
   };
   return (
-    <UserDialog title="이름 바꾸기" onClose={close} busy={busy} onSubmit={() => void save()}
+    <UserDialog title="이름 바꾸기" onClose={close} onDismiss={() => leave.dismiss(close)} busy={busy} onSubmit={() => void save()}
       footer={<><Button type="button" variant="quiet" onClick={close}>취소</Button><Button type="submit" loading={busy}>저장</Button></>}>
       {leave.dialog}
       <Field label="이름" htmlFor={`${id}-name`} required error={error} hint="토큰 값은 그대로이고, 이후 감사 로그에 새 이름이 남습니다.">

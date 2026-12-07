@@ -44,7 +44,7 @@ test('the alert link acknowledges and lands on the monitor', async ({ page }) =>
   // 앱을 한 번 연 뒤 링크 주소로 들어온다(데모의 확인 상태는 새로 불러오면 처음으로 돌아가므로 같은 문서 안에서 이동한다).
   await page.goto('./incidents/1001?ack=1');
   await expect(page).toHaveURL(/\/monitors\/uptime_mock_checkout$/);
-  await expect(page.getByText('확인했습니다. 반복 알림을 멈춥니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '확인했습니다. 반복 알림을 멈춥니다' })).toBeVisible();
   await expect(header(page).getByText(/^데모 관리자가 \d{2}:\d{2}에 확인$/)).toBeVisible();
   await expect(history(page).getByRole('row').filter({ hasText: '장애 진행 중' })).toContainText('알림 링크');
 });

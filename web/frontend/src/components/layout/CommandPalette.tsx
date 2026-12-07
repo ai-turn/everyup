@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SCRIM_PANEL, useOverlay } from '../../hooks/useOverlay';
+import { SCRIM_PANEL, useOverlay, backdropDismiss } from '../../hooks/useOverlay';
 import { api, type AgentServiceFlat, type ConnectedAgent, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 import { StatusShape } from '../common/StatusShape';
 import { NAV_SECTIONS } from './navSections';
@@ -156,7 +156,7 @@ export function CommandPalette() {
     <div
       className={`fixed inset-0 z-palette flex items-start justify-center pt-[18vh] px-4 ${SCRIM_PANEL}`}
       role="presentation"
-      onClick={closePalette}
+      {...backdropDismiss(closePalette)}
     >
       <div
         ref={dialogRef}

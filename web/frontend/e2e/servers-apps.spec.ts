@@ -107,7 +107,7 @@ test('connecting API requests to an empty server keeps the key guidance and land
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/apps/observed_mock_[^/?]+\\?tab=requests$`));
   await expect(page.getByRole('heading', { level: 1, name: 'staging-api' })).toBeVisible();
-  await expect(page.getByText('API 요청을 연결했습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'API 요청을 연결했습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 });
 
@@ -121,7 +121,7 @@ test('moving a metrics app goes to its page under the new server', async ({ page
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/apps\/observed_mock_notifications\?tab=metrics$/);
   await expect(page.getByRole('heading', { level: 1, name: 'notification-worker' })).toBeVisible();
   await expect(page.getByRole('banner')).toContainText('payments-api');
-  await expect(page.getByText('앱을 옮겼습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '앱을 옮겼습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 });
 

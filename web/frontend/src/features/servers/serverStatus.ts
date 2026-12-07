@@ -239,7 +239,7 @@ export interface ServerCapabilityTabProps {
   onRetry?: () => void;
   /** 머리말의 새로고침을 누를 때마다 1 오른다(자동 갱신은 올리지 않는다). 패널이 자기 데이터도 다시 불러온다. */
   refreshToken: number;
-  /** 머리말의 `30초마다 자동 갱신` 스위치. 패널이 자기 데이터를 주기적으로 갱신하면 이 값을 따른다. */
+  /** 머리말의 `자동 갱신(30초마다)` 스위치. 패널이 자기 데이터를 주기적으로 갱신하면 이 값을 따른다. */
   autoRefresh: boolean;
   /** 삭제·연결 해제한 대상을 서버 데이터의 이전 목록에 반영한다(useServers.forgetTarget). */
   forgetTarget?: ForgetTarget;

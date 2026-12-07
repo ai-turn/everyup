@@ -27,7 +27,7 @@ export interface TargetConnection {
 
 interface RefreshProps {
   updatedAt: Date | null;
-  /** 가장 최근 갱신에서 일부라도 불러오지 못했다(`갱신 실패 · 마지막 확인 …`). */
+  /** 가장 최근 갱신에서 일부라도 불러오지 못했다(`갱신 실패 · 마지막 갱신 …`). */
   failed?: boolean;
   onRefresh: () => void;
   refreshing?: boolean;

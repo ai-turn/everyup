@@ -37,7 +37,7 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
   const [result, setResult] = useState<InviteResult | null>(null);
   const dirty = !result && Boolean(draft.name.trim() || draft.username.trim());
   const leave = useLeaveGuard(open && dirty);
-  // 닫기·취소는 사용자가 고른 것이라 묻지 않는다.
+  // 닫기·취소는 사용자가 고른 것이라 묻지 않는다. Escape는 입력이 남았으면 묻는다(leave.dismiss).
   const close = () => { leave.release(); onClose(); };
 
   const submit = async (event: React.FormEvent) => {
@@ -65,7 +65,7 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
 
   const name = result?.user.name;
   return (
-    <FormSidePanel mode="push" open={open} title="사용자 초대" onClose={close} footer={footer}>
+    <FormSidePanel mode="push" open={open} title="사용자 초대" onClose={close} onDismiss={() => leave.dismiss(close)} footer={footer}>
       {leave.dialog}
       {result ? (
         <div role="status" className="space-y-item">

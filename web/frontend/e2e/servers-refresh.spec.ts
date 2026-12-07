@@ -15,7 +15,7 @@ const panel = (page: Page) => page.getByRole('tabpanel');
 const tablist = (page: Page) => page.getByRole('tablist', { name: '서버 기능' });
 const serverHeader = (page: Page) => page.locator('header', { has: page.getByRole('heading', { level: 1 }) });
 // 갱신 시각(`12:00:00 갱신`). 보이는 글자는 지난 시간이라 매초 바뀌므로 화면 낭독기용 시각을 본다.
-const stamp = (page: Page) => page.getByRole('group', { name: '데이터 갱신' }).locator('[aria-live]');
+const stamp = (page: Page) => page.getByRole('group', { name: '데이터 갱신' }).locator('[data-refresh-stamp]');
 const refresh = (page: Page) => page.getByRole('button', { name: '새로고침', exact: true });
 // 앱은 자기 페이지가 있다(DESIGN.md §4.7 대상 상세). 앱의 상태·조작은 그 페이지의 머리말에 있다.
 const appHeader = (page: Page) => page.locator('#main-content header').first();
@@ -127,8 +127,8 @@ test('the header keeps the last successful refresh time when a refresh fails', a
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(refresh(page)).toBeEnabled();
   // 실패한 갱신은 방금 확인한 것처럼 보이지 않는다: `갱신 실패`와 마지막으로 성공한 시각이다.
-  await expect(stamp(page)).toHaveText(`갱신 실패, ${previous!.replace(' 갱신', '')}에 마지막으로 확인`);
-  await expect(page.getByRole('group', { name: '데이터 갱신' })).toContainText(/갱신 실패.*마지막 확인 \d+초 전/);
+  await expect(stamp(page)).toHaveText(`갱신 실패, ${previous!.replace(' 갱신', '')}에 마지막으로 갱신`);
+  await expect(page.getByRole('group', { name: '데이터 갱신' })).toContainText(/갱신 실패.*마지막 갱신 \d+초 전/);
   state.failures.clear();
   await refresh(page).click();
   await expect(stamp(page)).toHaveText(/^\d{2}:\d{2}:\d{2} 갱신$/);
@@ -143,7 +143,7 @@ test('the automatic refresh switch stops and resumes 30 second polling of server
   await expect(stamp(page)).toContainText('갱신');
   const initial = state.serverReads();
   // 넓은 화면의 갱신 상태는 상단 줄에 있다(G안).
-  const auto = page.getByRole('switch', { name: '30초마다 자동 갱신' });
+  const auto = page.getByRole('switch', { name: '자동 갱신(30초마다)' });
   await expect(auto).toHaveAttribute('aria-checked', 'true');
   await auto.click();
   await page.clock.fastForward(60_000);
@@ -274,7 +274,7 @@ test('the server list shows when its data was last refreshed', async ({ page }) 
   await expect(page.getByRole('table', { name: '서버 목록' })).toBeVisible();
   await expect(stamp(page)).toContainText(/\d{2}:\d{2}:\d{2}.* 갱신$/);
   // 목록에는 자동 갱신 스위치를 두지 않는다(지시서 D는 서버 상세의 머리말이다).
-  await expect(page.getByRole('switch', { name: '30초마다 자동 갱신' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: '자동 갱신(30초마다)' })).toHaveCount(0);
 });
 
 test('the delete dialog says the counts come from previously loaded targets', async ({ page }) => {
@@ -328,7 +328,7 @@ test('turning automatic refresh back on reloads the monitor page too and off sto
   const history = () => state.requests.filter((request) => request.method === 'GET' && request.path === '/services/http-monitor/metrics').length;
   const before = history();
   // 넓은 화면의 갱신 상태는 상단 줄에 있다(G안).
-  const auto = page.getByRole('switch', { name: '30초마다 자동 갱신' });
+  const auto = page.getByRole('switch', { name: '자동 갱신(30초마다)' });
   await auto.click();
   await page.clock.fastForward(60_000);
   expect(history()).toBe(before);

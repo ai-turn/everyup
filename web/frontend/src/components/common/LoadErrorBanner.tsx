@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 import { RefreshCwOff } from 'lucide-react';
 
@@ -8,7 +8,30 @@ import { RefreshCwOff } from 'lucide-react';
  *
  * `inline`: 표 칸·카드·차트 카드 안처럼 상자를 하나 더 두면 카드 속 카드가 되는 자리.
  * `children`: `다시 시도` 대신 놓을 조작(기간 선택 등).
+ *
+ * 다시 시도에 성공하면 배너가 사라지며 누른 버튼도 함께 없어져 포커스가 문서 맨 앞으로 떨어졌다. 그래서 배너 안에 포커스가
+ * 있던 채로 사라지면, 배너를 품은 영역(탭 패널·섹션·대화 상자)의 제목으로 옮긴다. 키보드 사용자는 결과를 그 자리에서 읽는다.
  */
+function useFocusRegionOnRemoval() {
+  const ref = useRef<HTMLDivElement>(null);
+  // layout 정리는 DOM에서 떼기 전에 돈다: 그때 포커스가 안에 있었는지 본다.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => {
+      if (!element?.contains(document.activeElement)) return;
+      const region = element.parentElement?.closest<HTMLElement>('[role="tabpanel"], section, [role="region"], dialog, [role="dialog"], main');
+      requestAnimationFrame(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const target = region?.querySelector<HTMLElement>('h1, h2, h3') ?? region ?? document.querySelector<HTMLElement>('#main-content [tabindex="-1"]');
+        if (!target) return;
+        if (!target.hasAttribute('tabindex') && target.tabIndex < 0) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+  return ref;
+}
+
 export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 시도', retrying = false, inline = false, role = 'alert', children }: {
   title: string;
   message?: ReactNode;
@@ -20,13 +43,14 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
   role?: 'alert' | 'status';
   children?: ReactNode;
 }) {
+  const ref = useFocusRegionOnRemoval();
   // min-w-28: 진행 중 스피너가 붙어도 버튼 폭이 그대로다(같은 화면의 다시 시도들이 함께 잠길 때 줄이 흔들리지 않게).
   const retry = onRetry && <Button size="sm" variant="secondary" className="min-w-28" loading={retrying} onClick={onRetry}>{retryLabel}</Button>;
   if (inline) {
     return (
-      <div role={role} className="space-y-label">
+      <div ref={ref} role={role} className="space-y-label">
         <p className="flex items-start gap-1.5 type-label text-text">
-          <RefreshCwOff className="text-attn-text" />{title}
+          <RefreshCwOff className="icon-lead text-attn-text" />{title}
         </p>
         {message && <p className="break-words type-body text-text-muted">{message}</p>}
         {retry}{children}
@@ -34,14 +58,15 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
     );
   }
   return (
-    <div role={role} className="flex items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+    // 좁으면(글자 칸이 12rem 아래로 줄면) 다시 시도가 다음 줄 오른쪽으로 내려간다. 390px에서 제목이 두세 글자씩 꺾였다.
+    <div ref={ref} role={role} className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-border bg-surface px-4 py-3">
       <RefreshCwOff className="icon-lead text-attn-text" />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-48">
         <p className="type-label text-text">{title}</p>
         {message && <p className="mt-0.5 break-words type-body text-text-muted">{message}</p>}
         {children}
       </div>
-      {retry}
+      {retry && <div className="ml-auto">{retry}</div>}
     </div>
   );
 }

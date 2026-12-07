@@ -98,7 +98,7 @@ test('connecting logs to an empty server keeps the key guidance open and the app
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/apps/observed_mock_[^/?]+\\?tab=logs$`));
   await expect(appTitle(page, 'staging-logs')).toBeVisible();
   await expect(appHeader(page).getByText('데이터 대기 중', { exact: true })).toBeVisible();
-  await expect(page.getByText('로그를 연결했습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '로그를 연결했습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 
   await page.goBack();
@@ -142,7 +142,7 @@ test('moving an app goes to its page under the new server and it leaves the old 
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/apps\/observed_mock_checkout\?tab=logs$/);
   await expect(page.getByRole('banner')).toContainText('payments-api');
   await expect(appTitle(page, 'checkout-api')).toBeVisible();
-  await expect(page.getByText('앱을 옮겼습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '앱을 옮겼습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 
   // 옮긴 주소가 앱 페이지를 대신했으므로 뒤로 가면 옛 서버의 로그 목록이다. 앱은 거기서 빠졌다.

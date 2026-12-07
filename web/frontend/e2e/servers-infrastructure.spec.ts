@@ -62,7 +62,7 @@ test('connecting infrastructure to an empty server shows the setup once and then
   await expect(panel(page).getByRole('heading', { name: 'OpenTelemetry Collector 수신 대기' })).toBeVisible();
   // 서버 이름으로 만들었으므로 상태 줄에 리소스 이름을 따로 적지 않는다.
   await expect(panel(page).getByText('staging-empty', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('인프라를 연결했습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '인프라를 연결했습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 });
 
@@ -82,7 +82,7 @@ test('moving infrastructure skips servers that have one and opens it on the new 
   await expect(infraHeading(page)).toBeAttached();
   // 리소스 이름이 서버 이름과 다르면 상태 줄에 함께 적는다.
   await expect(panel(page).getByText('edge-host-01', { exact: true })).toBeVisible();
-  await expect(page.getByText('인프라 리소스를 옮겼습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '인프라 리소스를 옮겼습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 
   await page.goBack();

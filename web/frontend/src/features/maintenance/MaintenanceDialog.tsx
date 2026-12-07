@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, IconButton, Input, OptionText, SegmentedControl } from '../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import type { MaintenanceInput, MaintenanceRepeat, Server, UptimeMonitor } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
@@ -95,12 +95,13 @@ export function MaintenanceDialog({ initial, editing, servers, monitors, onClose
   const help = durationHelp(draft);
   return (
     // Backdrop click is supplemental; Escape and the labelled close/cancel buttons are keyboard equivalents.
+    // Escape·배경 클릭은 바뀐 입력이 있으면 먼저 묻는다(leave.dismiss). 닫기·취소 버튼은 바로 닫는다.
     // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog
       ref={dialogRef}
       aria-labelledby={`${id}-title`}
-      onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}
+      onCancel={(event) => { event.preventDefault(); if (!saving) leave.dismiss(onClose); }}
+      {...backdropDismiss(() => { if (!saving) leave.dismiss(onClose); })}
       className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>

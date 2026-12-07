@@ -4,7 +4,7 @@ import { api } from '../../../services/api';
 import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
-import { useOverlay, SCRIM_MODAL } from '../../../hooks/useOverlay';
+import { useOverlay, SCRIM_MODAL, backdropDismiss } from '../../../hooks/useOverlay';
 import { Info, RefreshCw, X } from 'lucide-react';
 
 interface Props {
@@ -63,7 +63,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
   };
 
   return (
-    <div role="presentation" className={`fixed inset-0 z-overlay flex items-center justify-center p-4 ${SCRIM_MODAL}`} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div role="presentation" className={`fixed inset-0 z-overlay flex items-center justify-center p-4 ${SCRIM_MODAL}`} {...backdropDismiss(onClose)}>
       <div className="w-full max-w-md bg-surface rounded-xl shadow-lg border border-border overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">

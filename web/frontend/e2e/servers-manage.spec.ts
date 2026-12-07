@@ -31,7 +31,7 @@ test('server settings rename the server, keeping the description', async ({ page
   await dialog.getByRole('button', { name: '저장' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { level: 1, name: 'status-site' })).toBeVisible();
-  await expect(page.getByText('서버 설정을 저장했습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '서버 설정을 저장했습니다' })).toBeVisible();
 
   dialog = await openSettings(page);
   await expect(dialog.getByRole('textbox', { name: '설명' })).toHaveValue('고객 공지 사이트');
@@ -109,7 +109,7 @@ test('deleting a server lists what goes with it and returns to the list as it wa
 
   // 보던 목록의 필터가 남고, 삭제된 서버의 주소는 기록에서 바뀌었다.
   await expect(page).toHaveURL(/\/servers\?status=warn$/);
-  await expect(page.getByText('서버를 삭제했습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '서버를 삭제했습니다' })).toBeVisible();
   await expect(serverLink(page, 'db-primary-01')).toBeVisible();
   await expect(serverLink(page, 'edge-host-01')).toHaveCount(0);
   await expect(serverLink(page, 'batch-host-01')).toHaveCount(0);

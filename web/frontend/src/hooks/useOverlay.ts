@@ -1,4 +1,5 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { restoreFocus } from './useModalDialog';
 
 /* 오버레이 배경(scrim) — 역할별 2단.
  *
@@ -8,16 +9,38 @@ import { useEffect, useRef, type RefObject } from 'react';
  *
  * 색은 테마마다 tokens.css의 --scrim이다(다크 계열은 더 짙다). 패널은 그보다 옅게 쓴다. */
 
+/** 배경만 패널이 미끄러져 들어오는 시간(220ms) 동안 옅게 들어온다. 배경을 칠한 상자가 패널을 품기도 하므로
+ *  불투명도가 아니라 바탕색과 흐림만 바꾼다(패널 글자는 처음부터 또렷하다). */
+const SCRIM_FADE = 'transition-[background-color,backdrop-filter] duration-220 ease-out starting:bg-transparent starting:backdrop-blur-none';
+
 /** 모달·다이얼로그 — 배경과 무관한 작업이라 맥락을 끊는다. */
-export const SCRIM_MODAL = 'bg-scrim backdrop-blur-sm';
+export const SCRIM_MODAL = `bg-scrim backdrop-blur-sm ${SCRIM_FADE}`;
 
 /** 사이드패널·팔레트 — 배경 목록을 보면서 상세를 확인하는 맥락이라 옅게. */
-export const SCRIM_PANEL = 'bg-scrim/70 backdrop-blur-sm';
+export const SCRIM_PANEL = `bg-scrim/70 backdrop-blur-sm ${SCRIM_FADE}`;
 
 /** 네이티브 `<dialog>`의 ::backdrop용 — SCRIM_MODAL과 같은 값이다.
  *  유틸리티마다 `backdrop:` 접두가 필요하고 Tailwind JIT는 런타임 조합을 못 읽어서
  *  문자열을 따로 둔다. 값을 바꿀 때 위와 함께 고칠 것. */
 export const SCRIM_MODAL_DIALOG = 'backdrop:bg-scrim backdrop:backdrop-blur-sm';
+
+// 배경 클릭으로 닫기: 누르기(pointerdown)와 클릭이 모두 배경일 때만 닫는다. 클릭 이벤트는 누른 곳과 뗀 곳의 공통 조상에서 나므로,
+// 창 안에서 글자를 끌어 선택하다 바깥에서 떼면 배경(=<dialog> 자신, 또는 패널을 감싼 바깥 상자)이 클릭된 것으로 보였다.
+// 포인터는 한 번에 하나만 누르므로 마지막으로 배경에서 누른 요소 하나만 기억한다.
+let pressedBackdrop: EventTarget | null = null;
+/** `<dialog>`나 패널 바깥 상자에 펼쳐 넣는다: `<dialog {...backdropDismiss(dismiss)}>`. */
+export function backdropDismiss(dismiss: () => void) {
+  return {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      pressedBackdrop = event.target === event.currentTarget ? event.currentTarget : null;
+    },
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      const pressed = pressedBackdrop === event.currentTarget;
+      pressedBackdrop = null;
+      if (pressed && event.target === event.currentTarget) dismiss();
+    },
+  };
+}
 
 // 오버레이(모달·사이드패널·팔레트)의 ESC 닫기.
 // 이전엔 FormSidePanel/TracePanel/CommandPalette가 각자 같은 effect를 복사해 두고
@@ -66,6 +89,8 @@ export function useOverlay(
     const focusTimer = window.setTimeout(focusFirst, 0);
 
     const onKey = (e: KeyboardEvent) => {
+      // 안쪽 층(열린 Select, 툴팁, 그 위의 대화 상자)이 이미 처리한 키다. Escape로 목록만 닫으려다 패널까지 닫혔다.
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
         if (!modalRef.current && !(e.target instanceof Node && overlayRef?.current?.contains(e.target))) return;
         e.preventDefault();
@@ -96,7 +121,7 @@ export function useOverlay(
     return () => {
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKey);
-      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+      restoreFocus(previouslyFocused);
     };
   }, [open, overlayRef]);
 }
