@@ -87,7 +87,7 @@ test('a maintenance dialog with typed input asks on browser back and keeps the d
   await expect(page).toHaveURL(/\/settings\/maintenance$/);
 });
 
-const rulePanel = (page: Page) => page.getByRole('dialog', { name: '새 알림 규칙' });
+const rulePanel = (page: Page) => page.getByRole('dialog', { name: '알림 규칙 추가' });
 
 // 알림 규칙 패널은 스크림 위 오버레이라 옆 링크를 누를 수 없다. 패널이 열린 채 떠나는 길은 뒤로 가기와 명령 팔레트다.
 test('an alert rule panel with a typed name asks on browser back and on a palette jump', async ({ page }) => {
@@ -120,13 +120,14 @@ test('a saved alert rule and an untouched rule panel never ask', async ({ page }
   // 모니터 페이지에서 연 규칙은 대상이 골라져 있어 이름만 적으면 저장된다.
   await page.goto('./servers/server_mock_edge_host_01/monitors/uptime_mock_checkout');
   await page.getByRole('link', { name: '알림 규칙', exact: true }).click();
-  await page.getByRole('button', { name: '규칙 추가', exact: true }).click();
+  await page.getByRole('button', { name: '규칙 추가', exact: true }).first().click();
   await page.goBack();
   await expect(confirm(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/monitors\/uptime_mock_checkout$/);
 
   await page.goForward();
-  await page.getByRole('button', { name: '규칙 추가', exact: true }).click();
+  // 이 모니터에 걸린 규칙이 없으면 빈 상태에도 `규칙 추가`가 있다. 머리말의 주 버튼(첫째)을 누른다.
+  await page.getByRole('button', { name: '규칙 추가', exact: true }).first().click();
   await rulePanel(page).getByLabel('규칙 이름').fill('Checkout 다운');
   await page.locator('button[type="submit"][form="alert-rule-form"]').click();
   await expect(rulePanel(page)).toHaveCount(0);

@@ -66,7 +66,8 @@ test('the overview counts servers once, Docker hosts included, and links to the 
 test('the rule form names direct targets with their server, and a monitor page preselects its target', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/monitors/uptime_mock_checkout`);
   await page.getByRole('link', { name: '알림 규칙', exact: true }).click();
-  await page.getByRole('button', { name: '규칙 추가', exact: true }).click();
+  // 이 모니터에 걸린 규칙이 없으면 빈 상태에도 `규칙 추가`가 있다. 머리말의 주 버튼(첫째)을 누른다.
+  await page.getByRole('button', { name: '규칙 추가', exact: true }).first().click();
   const target = page.getByRole('combobox', { name: '대상', exact: true });
   await expect(target).toHaveText('edge-host-01 / Checkout API');
   await target.click();

@@ -46,6 +46,7 @@ describe('target labels', () => {
     expect(targetParts(rule({ type: 'service', metric: 'http_status' }), names()).label).toBe('전체 업타임 대상');
     expect(targetParts(rule({ type: 'log', metric: 'log_level' }), names()).label).toBe('로그를 보내는 모든 대상');
     expect(targetParts(rule({}), names()).label).toBe('전체 인프라');
+    expect(targetParts(rule({ isSystem: true }), names()).label).toBe('EveryUp');
   });
 
   it('names a filter row for a missing container by its key', () => {
@@ -70,8 +71,8 @@ describe('ruleCategory', () => {
 
 describe('condition text', () => {
   it('writes log levels by name', () => {
-    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'eq', threshold: 4 }))).toBe('ERROR 로그 · 즉시');
-    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'gte', threshold: 3 }))).toBe('WARN 이상 · 즉시');
+    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'eq', threshold: 4 }))).toBe('ERROR 로그 · 수신 즉시');
+    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'gte', threshold: 3 }))).toBe('WARN 이상 · 수신 즉시');
   });
 
   it('adds the unit that belongs to the metric', () => {
@@ -95,6 +96,10 @@ describe('summarize', () => {
     expect(summarize(null)).toEqual({ totalSent: 0, totalFailed: 0, successRate: null, rateBarColor: '' });
   });
 
+  it('has no rate when nothing was sent, instead of 0%', () => {
+    expect(summarize({ totalSent: 0, totalFailed: 0, successRate: 0, byChannel: {}, byAlertType: {} }).successRate).toBeNull();
+  });
+
   it('colors the bar by the rounded rate', () => {
     const color = (successRate: number) => summarize({ totalSent: 1, totalFailed: 0, successRate, byChannel: {}, byAlertType: {} }).rateBarColor;
     expect(color(94.5)).toBe('bg-ok');
@@ -108,6 +113,8 @@ describe('summarize', () => {
 describe('historyStatus', () => {
   it('shows unknown statuses as idle with their raw name', () => {
     expect(historyStatus('failed')).toEqual({ tone: 'error', label: '실패' });
+    // 대기는 문제가 아니다: 확인 필요(warn)가 아니라 대기 모양이다.
+    expect(historyStatus('pending')).toEqual({ tone: 'idle', label: '대기' });
     expect(historyStatus('throttled')).toEqual({ tone: 'idle', label: 'throttled' });
   });
 });

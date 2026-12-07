@@ -31,7 +31,9 @@ export const ruleSchema = z.object({
     // A window over every service at once would let one noisy service hide another.
     .refine(data => data.ruleCategory !== 'request' || !!data.serviceKey || !!data.serviceId, { path: ['serviceKey'], message: '대상을 선택하세요', when: () => true })
     // 서버와 같은 범위: 1분~24시간(models.RepeatError).
-    .refine(data => !data.repeatOn || data.ruleCategory !== 'endpoint' || repeatIntervalSec(data) <= 86400, { path: ['repeatEvery'], message: '24시간 이하로 입력하세요', when: () => true });
+    .refine(data => !data.repeatOn || data.ruleCategory !== 'endpoint' || repeatIntervalSec(data) <= 86400, { path: ['repeatEvery'], message: '24시간 이하로 입력하세요', when: () => true })
+    // 업타임의 연속 체크 횟수는 1~20이다(서버 범위). 다른 규칙의 1~60과 같은 메시지를 쓰면 21을 넣고도 이유를 알 수 없었다(alerts#29).
+    .refine(data => data.ruleCategory !== 'endpoint' || !(data.duration > 20), { path: ['duration'], message: '1~20 사이로 입력하세요', when: () => true });
 
 /** 반복 주기(초). 꺼져 있으면 0. */
 export function repeatIntervalSec(data: { repeatOn: boolean; repeatEvery: number; repeatUnit: 'min' | 'hour' }): number {
@@ -175,30 +177,6 @@ export function toRulePayload(data: RuleFormValues, customMessage: string) {
     };
 }
 
-const OPERATOR_SYMBOLS: Record<string, string> = {
-    gt: '>',
-    gte: '>=',
-    lt: '<',
-    lte: '<=',
-    eq: '=',
-};
-
-export function buildDefaultMessage(metric: RuleMetric, operator: RuleFormValues['operator'], threshold: number, duration: number): string {
-    const opSym = OPERATOR_SYMBOLS[operator] ?? operator;
-    if (metric === 'http_status') return `HTTP Status ${opSym} ${threshold} detected`;
-    if (metric === 'response_time') return `Response Time ${opSym} ${threshold}ms detected`;
-    if (metric === 'cert_days_left') return `TLS certificate for {service_name} expires in {value} days`;
-    if (metric === 'log_level') return `Log {level}: {message}`;
-    if (metric === 'api_status_code') return `{method} {path} → {status} ({duration}ms)`;
-    if (metric === 'otel_metric') return `{service_name} {metric} = {value} (threshold ${opSym} {threshold})`;
-    if (metric === 'error_rate' || metric === 'latency_p95' || metric === 'latency_p99') {
-        const label = { error_rate: 'error rate', latency_p95: 'p95 latency', latency_p99: 'p99 latency' }[metric];
-        return `{service_name}: ${label} {value} over the last ${duration}min (threshold ${opSym} {threshold})`;
-    }
-    const metricLabel = { cpu: 'CPU', memory: 'Memory', disk: 'Disk' }[metric] ?? metric.toUpperCase();
-    return `${metricLabel} usage ${opSym} ${threshold}%, sustained for ${duration}min on {host_name}`;
-}
-
 /** 알림 메시지에 쓸 수 있는 변수. 서버의 카테고리별 메시지 렌더러를 따른다. */
 export function messageVariables(category: RuleCategory, metric: RuleMetric): string[] {
     if (category === 'request') return ['{service_name}', '{value}', '{threshold}', '{duration}'];
@@ -229,7 +207,9 @@ const LOG_LEVEL_NAMES = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
 export function previewSentence(values: RuleFormValues, targetLabel: string, channels: NotificationChannel[]): string {
     const { ruleCategory: category, metric, threshold, duration, operator, channelIds } = values;
     const metricLabel = category === 'metric' ? (values.metricName || '메트릭') : METRIC_LABELS[metric];
-    const thresholdText = Number.isNaN(threshold) ? '?'
+    // 업타임 외의 API 요청 규칙은 대상이 있어야 한다. 대상 없이 이어 붙이면 `대상 선택 필요에서 …`처럼 문장이 깨졌다(alerts#33).
+    if (category === 'request' && !values.serviceKey && !values.serviceId) return '대상을 고르면 조건이 여기에 보입니다.';
+    const thresholdText = Number.isNaN(threshold) ? '임계값'
         : metric === 'log_level' ? (LOG_LEVEL_NAMES[threshold] ?? String(threshold))
         : `${threshold}${thresholdUnit(category, metric)}`;
     const operatorWord = OPERATOR_WORDS[operator];
@@ -241,7 +221,8 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
     const delivered = deliveredChannels(channels, channelIds);
     const channelText = channels.length === 0 ? '등록된 채널이 없어 보내지 않습니다'
         : delivered.length === 0 ? '켜진 채널이 없어 보내지 않습니다'
-        : `${channelIds.length === 0 ? '켜진 채널 전체' : delivered.length === 1 ? delivered[0].name : `채널 ${delivered.length}개`}로 ${SEVERITY_LABELS[values.severity]} 알림을 보냅니다`;
+        // 사용자가 지은 채널 이름 뒤에는 조사를 바로 붙이지 않는다(`Ops Telegram로`). 괄호 안에 둔다.
+        : `${channelIds.length === 0 ? '켜진 채널 전체' : delivered.length === 1 ? `채널 1개(${delivered[0].name})` : `채널 ${delivered.length}개`}로 ${SEVERITY_LABELS[values.severity]} 알림을 보냅니다`;
     return `${targetLabel}에서 ${evaluationText} ${channelText}.`;
 }
 

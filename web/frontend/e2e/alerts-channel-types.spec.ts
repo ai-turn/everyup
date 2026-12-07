@@ -5,7 +5,7 @@ import { uptimeFixture } from './fixtures/uptime';
 test.use({ baseURL: API_URL });
 
 // Webhook·이메일·ntfy 채널: 유형을 고르면 그 유형의 칸만 보이고, 자주 바꾸지 않는 설정은 접혀 있으며,
-// 테스트 전송과 추가가 서버 모양(models.WebhookConfig·EmailConfig·NtfyConfig)의 설정을 보낸다.
+// 테스트 발송과 추가가 서버 모양(models.WebhookConfig·EmailConfig·NtfyConfig)의 설정을 보낸다.
 
 async function openChannelForm(page: Page, type: 'webhook' | 'email' | 'ntfy') {
   await page.goto('./alerts?tab=channels');
@@ -26,8 +26,8 @@ test('webhook: URL in front, secret header folded, test and add send the same co
   await expect(panel.getByLabel('헤더 이름')).toBeHidden();
   await panel.getByLabel('표시 이름').fill('n8n 장애 흐름');
   await panel.getByLabel('URL').fill('ftp://hooks.example.com');
-  await panel.getByRole('button', { name: '테스트 전송' }).click();
-  await expect(panel.getByText('http:// 또는 https://로 시작해야 합니다')).toBeVisible();
+  await panel.getByRole('button', { name: '테스트 발송' }).click();
+  await expect(panel.getByText('http:// 또는 https://로 시작하는 주소를 입력하세요')).toBeVisible();
 
   await panel.getByLabel('URL').fill('https://hooks.example.com/everyup');
   await panel.getByText('비밀 헤더').click();
@@ -35,8 +35,8 @@ test('webhook: URL in front, secret header folded, test and add send the same co
   await panel.getByLabel('헤더 값').fill('s3cret');
   await expect(panel.getByText('X-Key', { exact: true })).toBeVisible();
 
-  await panel.getByRole('button', { name: '테스트 전송' }).click();
-  await expect(panel.getByText('발송 성공')).toBeVisible();
+  await panel.getByRole('button', { name: '테스트 발송' }).click();
+  await expect(panel.getByText('테스트 메시지를 보냈습니다')).toBeVisible();
   const expected = { url: 'https://hooks.example.com/everyup', headerName: 'X-Key', headerValue: 's3cret' };
   expect(sent(state, '/notifications/test')[0]).toMatchObject({ type: 'webhook', config: expected });
 
@@ -64,7 +64,7 @@ test('email: security folded with its default, recipients split, no clear-text p
   await panel.getByRole('button', { name: '암호화 안 함' }).click();
   await expect(panel.getByText('암호화 안 함 · 포트 587')).toBeVisible();
   await page.locator('button[type="submit"][form="channel-form"]').click();
-  await expect(panel.getByText('비밀번호는 STARTTLS나 TLS 연결에서만 보낼 수 있습니다')).toBeVisible();
+  await expect(panel.getByText('비밀번호를 쓰려면 연결 보안을 STARTTLS나 TLS로 고르세요')).toBeVisible();
   expect(sent(state, '/notifications')).toHaveLength(0);
 
   await panel.getByRole('button', { name: 'TLS', exact: true }).click();

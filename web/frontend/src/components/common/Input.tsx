@@ -29,7 +29,7 @@ interface InputProps extends ComponentPropsWithRef<'input'> {
   invalid?: boolean;
   /** 제출은 막지 않는 주의 상태(예: 원격에서 안 통할 주소) — 앰버 보더. */
   warn?: boolean;
-  /** 토큰·URL·경로처럼 등폭이 필요한 값. */
+  /** 토큰·URL·경로처럼 등폭이 필요한 값. 맞춤법 검사도 끈다. */
   mono?: boolean;
 }
 
@@ -39,6 +39,8 @@ export function Input({ invalid = false, warn = false, mono = false, className =
     <Tooltip content={title}><input
       aria-invalid={invalid || undefined}
       data-warn={(warn && !invalid) || undefined}
+      // 등폭 값(토큰·URL·호스트·경로)은 단어가 아니라 맞춤법 밑줄이 틀린 곳처럼 보인다. 호출부가 넘기면 그 값이 이긴다.
+      spellCheck={mono ? false : undefined}
       className={`${BASE} ${mono ? 'font-mono' : ''} ${className}`}
       {...props}
     /></Tooltip>

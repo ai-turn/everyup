@@ -4,8 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CHANNEL_TYPES, channelSchema, splitRecipients, type ChannelFormValues, type ChannelType } from '../channelSchema';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
+import { formatClock } from '../../../utils/incidentFormat';
 import { Advanced, FormStep, Field } from './FormLayout';
+import { choiceClass } from './alertStyles';
 import { Button, Input, SegmentedControl } from '../../../components/common';
+import { Truncate } from '../../../components/common/Tooltip';
 import { IconTelegram, IconDiscord, IconSlack } from '../../../components/icons/ChannelIcons';
 import {
     api,
@@ -16,7 +19,6 @@ import {
 import { SetupGuide } from './SetupGuide';
 import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { hasChanges } from '../../../utils/hasChanges';
-import { formatClock } from '../../../utils/incidentFormat';
 import { TelegramPreview, DiscordPreview, SlackPreview, WebhookPreview, EmailPreview, NtfyPreview } from './ChannelPreview';
 import { Bell, CircleAlert, CircleCheck, Mail, Send, Webhook } from 'lucide-react';
 
@@ -24,23 +26,20 @@ import { Bell, CircleAlert, CircleCheck, Mail, Send, Webhook } from 'lucide-reac
 
 type IconComponent = React.FC<{ size?: number; className?: string }>;
 
-// 브랜드 채널은 브랜드 색, 나머지는 강조색이다. 아이콘: 브랜드 로고 / Lucide(Webhook·Mail·Bell).
-const ACCENT = { color: 'text-accent', colorBg: 'bg-accent-bg border-accent' };
-
+// 아이콘: 브랜드 로고(선형) / Lucide(Webhook·Mail·Bell). 브랜드 색은 쓰지 않는다: 선택 표시는 모든 카드가 강조색이고(DESIGN.md §1.7),
+// 브랜드 색 테두리는 3:1에 못 미치고 Slack의 분홍은 장애 빨강과 닮았다. 브랜드 색은 앱 화면을 흉내 내는 ChannelPreview에만 남는다.
 const CHANNEL_META: Record<ChannelType, {
     label: string;
     sub: string;
-    color: string;
-    colorBg: string;
     Icon: IconComponent;
     namePlaceholder: string;
 }> = {
-    telegram: { label: 'Telegram', sub: 'Bot API', color: 'text-[#26A5E4]', colorBg: 'bg-[#26A5E4]/10 border-[#26A5E4]', Icon: IconTelegram, namePlaceholder: '예: 내 텔레그램 봇' },
-    discord: { label: 'Discord', sub: 'Webhook', color: 'text-[#5865F2]', colorBg: 'bg-[#5865F2]/10 border-[#5865F2]', Icon: IconDiscord, namePlaceholder: '예: #alerts 채널' },
-    slack: { label: 'Slack', sub: 'Webhook', color: 'text-[#E01E5A]', colorBg: 'bg-[#E01E5A]/10 border-[#E01E5A]', Icon: IconSlack, namePlaceholder: '예: #incidents 채널' },
-    webhook: { label: 'Webhook', sub: 'JSON POST', ...ACCENT, Icon: Webhook, namePlaceholder: '예: n8n 장애 흐름' },
-    email: { label: '이메일', sub: 'SMTP', ...ACCENT, Icon: Mail, namePlaceholder: '예: 운영팀 메일' },
-    ntfy: { label: 'ntfy', sub: '푸시 알림', ...ACCENT, Icon: Bell, namePlaceholder: '예: 내 휴대폰' },
+    telegram: { label: 'Telegram', sub: 'Bot API', Icon: IconTelegram, namePlaceholder: '예: 내 텔레그램 봇' },
+    discord: { label: 'Discord', sub: 'Webhook', Icon: IconDiscord, namePlaceholder: '예: #alerts 채널' },
+    slack: { label: 'Slack', sub: 'Webhook', Icon: IconSlack, namePlaceholder: '예: #incidents 채널' },
+    webhook: { label: 'Webhook', sub: 'JSON POST', Icon: Webhook, namePlaceholder: '예: n8n 장애 흐름' },
+    email: { label: '이메일', sub: 'SMTP', Icon: Mail, namePlaceholder: '예: 운영팀 메일' },
+    ntfy: { label: 'ntfy', sub: '푸시 알림', Icon: Bell, namePlaceholder: '예: 내 휴대폰' },
 };
 
 const PREVIEW_BY_TYPE: Record<ChannelType, React.FC<{ name: string }>> = {
@@ -77,9 +76,12 @@ interface ChannelFormProps {
     onCancel: () => void;
     channel?: NotificationChannel;
     onSubmittingChange?: (v: boolean) => void;
+    /** 단계 제목의 단계. 페이지(제목 h1 바로 아래)는 h2, 밀기 패널(제목 h2 아래)은 h3이다. */
+    stepHeading?: 'h2' | 'h3';
 }
 
-type TestState = 'idle' | 'loading' | 'success' | 'error';
+/** 시험 발송 결과. invalid는 칸 오류 때문에 보내지 않은 것이다(보냈다가 실패한 것과 다르다). */
+type TestState = 'idle' | 'loading' | 'success' | 'error' | 'invalid';
 type StoredConfig = Record<string, unknown>;
 
 function parseConfig(channel?: NotificationChannel): StoredConfig {
@@ -150,7 +152,7 @@ const buildPayload = (data: ChannelFormValues): CreateNotificationChannelData =>
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }: ChannelFormProps) {
+export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange, stepHeading = 'h3' }: ChannelFormProps) {
 
     const isEdit = !!channel;
     const storedType = channel?.type;
@@ -183,10 +185,10 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
         try {
             if (isEdit) {
                 await api.updateNotificationChannel(channel.id, buildPayload(data));
-                toast.success('채널이 수정되었습니다');
+                toast.success('채널을 저장했습니다');
             } else {
                 await api.createNotificationChannel(buildPayload(data));
-                toast.success('채널이 추가되었습니다');
+                toast.success('채널을 추가했습니다');
             }
             leave.release();
             onSuccess();
@@ -200,11 +202,11 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
 
     // Test button handler: validate the current form values and send without saving.
     const handleTest = async () => {
-        const valid = await trigger();
+        // 첫 오류 칸으로 포커스를 옮긴다. 칸 아래 오류가 정본이고, 결과 자리에는 보내지 않았다는 것만 남긴다(DESIGN §7).
+        const valid = await trigger(undefined, { shouldFocus: true });
         if (!valid) {
-            // 필드 아래 인라인 오류가 정본이다. 결과 상자에 이유만 남긴다(DESIGN §7).
-            setTestState('error');
-            setTestError('필수 항목을 먼저 입력하세요');
+            setTestState('invalid');
+            setTestError('');
             return;
         }
 
@@ -214,7 +216,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
         try {
             await api.testNotificationChannelConfig(buildPayload(getValues()), channel?.id);
             setTestState('success');
-            setTestTime(formatClock(Date.now(), true));
+            setTestTime(formatClock(new Date(), true));
         } catch (error) {
             setTestState('error');
             setTestError(getErrorMessage(error));
@@ -224,17 +226,20 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
     };
 
     return (
-        <form id="channel-form" onSubmit={handleSubmit(onSubmit)}>
+        // 검증은 브라우저 말풍선이 아니라 칸 아래 문구다(DESIGN.md §6 noValidate).
+        // 분할은 화면 폭이 아니라 폼이 놓인 폭(@container)을 따른다: 같은 폼이 페이지와 밀기 패널 양쪽에 선다.
+        <form id="channel-form" noValidate onSubmit={handleSubmit(onSubmit)} className="@container">
             {leave.dialog}
-            <div className="max-w-350 mx-auto grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5">
+            <div className="max-w-350 mx-auto grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_340px] gap-5">
 
                 {/* ── Left: form steps ─────────────────────────────────── */}
                 <div className="section-stack min-w-0">
-                    <ChannelTypeStep register={register} errors={errors} type={watchedType} />
+                    <ChannelTypeStep register={register} errors={errors} type={watchedType} heading={stepHeading} />
                     <ChannelCredentialsStep
                         register={register}
                         errors={errors}
                         type={watchedType}
+                        heading={stepHeading}
                         keepsSecret={keepsSecret}
                         hasStored={hasStored}
                         values={values}
@@ -242,9 +247,9 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange }
                     />
                 </div>
 
-                {/* ── Right: preview (lg+) + test (모든 폭, 좁으면 폼 아래) ──────── */}
-                <div>
-                    <div className="lg:sticky lg:top-6 space-y-section">
+                {/* ── Right: preview (넓을 때) + test (모든 폭, 좁으면 폼 아래) ──────── */}
+                <div className="min-w-0">
+                    <div className="@4xl:sticky @4xl:top-6 space-y-section">
                         <ChannelPreviewCard type={watchedType} name={values.name ?? ''} rows={summaryRows(values, keepsSecret)} />
                         <ChannelTestCard state={testState} time={testTime} error={testError} onTest={handleTest} />
                     </div>
@@ -261,31 +266,29 @@ interface StepProps {
     register: UseFormRegister<ChannelFormValues>;
     errors: FieldErrors<ChannelFormValues>;
     type: ChannelType;
+    heading: 'h2' | 'h3';
 }
 
-function ChannelTypeStep({ register, errors, type: watchedType }: StepProps) {
+function ChannelTypeStep({ register, errors, type: watchedType, heading }: StepProps) {
     return (
-        <FormStep n={1} title="채널 유형">
+        <FormStep n={1} title="채널 유형" heading={heading}>
             <Field label="유형">
-                <div className="grid grid-cols-3 gap-3">
+                {/* 좁은 폭(320px 휴대폰, 밀기 패널)에서는 두 열이다. 세 열이면 `Telegr/am`처럼 이름이 끊겼다. */}
+                <div role="radiogroup" aria-label="채널 유형" className="grid grid-cols-2 @md:grid-cols-3 gap-3">
                     {CHANNEL_TYPES.map(type => {
                         const m = CHANNEL_META[type];
                         const active = watchedType === type;
                         return (
                             <label
                                 key={type}
-                                className={`flex flex-col items-center gap-2 p-4 border-2 rounded-xl cursor-pointer transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${
-                                    active
-                                        ? m.colorBg
-                                        : 'border-border hover:border-border'
-                                }`}
+                                className={`flex flex-col items-center gap-label p-4 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${choiceClass(active)}`}
                             >
                                 <input {...register('type')} type="radio" value={type} className="sr-only" />
-                                <m.Icon size={20} className={active ? m.color : 'text-text-faint'} />
+                                <m.Icon size={20} className={active ? 'text-text' : 'text-text-muted'} />
                                 {/* 선택지 카드의 제목 → 설명 4px(DESIGN.md §6) */}
                                 <span className="flex flex-col items-center">
                                     <span className={`type-control ${active ? 'text-text' : 'text-text-muted'}`}>{m.label}</span>
-                                    <span className="mt-1 type-caption-stack text-text-muted">{m.sub}</span>
+                                    <span className="mt-intra type-caption-stack text-text-muted">{m.sub}</span>
                                 </span>
                             </label>
                         );
@@ -305,7 +308,7 @@ function ChannelTypeStep({ register, errors, type: watchedType }: StepProps) {
     );
 }
 
-function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecret, hasStored, values, onSecurityChange }: StepProps & {
+function ChannelCredentialsStep({ register, errors, type: watchedType, heading, keepsSecret, hasStored, values, onSecurityChange }: StepProps & {
     keepsSecret: boolean;
     hasStored: (key: string) => boolean;
     values: ChannelFormValues;
@@ -319,7 +322,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecr
 
     if (watchedType === 'telegram') {
         return (
-            <FormStep n={2} title="연결 설정">
+            <FormStep n={2} title="연결 설정" heading={heading}>
                 <Field
                     htmlFor="channel-bot-token"
                     label="Bot Token"
@@ -345,7 +348,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecr
                         id="channel-chat-id"
                         {...register('chatId')}
                         placeholder="-100123456789"
-                        mono
+                        mono invalid={!!errors.chatId}
                     />
                 </Field>
                 <SetupGuide type="telegram" />
@@ -356,7 +359,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecr
     if (watchedType === 'webhook') {
         const headerValue = optionalSecret('headerValue');
         return (
-            <FormStep n={2} title="연결 설정">
+            <FormStep n={2} title="연결 설정" heading={heading}>
                 <Field
                     htmlFor="channel-url"
                     label="URL"
@@ -376,7 +379,8 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecr
                     summary={values.headerName?.trim() || '없음'}
                     hasError={!!errors.headerName || !!errors.headerValue}
                 >
-                    <Field htmlFor="channel-header-name" label="헤더 이름" error={errors.headerName?.message}>
+                    {/* 칸의 규칙은 입력하기 전에 도움말로 보인다. 틀린 뒤에야 오류로 알게 하지 않는다. */}
+                    <Field htmlFor="channel-header-name" label="헤더 이름" error={errors.headerName?.message} hint="공백과 : 없이 씁니다">
                         <Input id="channel-header-name" {...register('headerName')} placeholder="Authorization" mono invalid={!!errors.headerName} />
                     </Field>
                     <Field htmlFor="channel-header-value" label="헤더 값" error={errors.headerValue?.message} hint={headerValue.hint}>
@@ -391,15 +395,16 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecr
         const security = values.security ?? 'starttls';
         const password = optionalSecret('password');
         return (
-            <FormStep n={2} title="연결 설정">
+            <FormStep n={2} title="연결 설정" heading={heading}>
                 <Field htmlFor="channel-smtp-host" label="SMTP 서버" required error={errors.host?.message}>
                     <Input id="channel-smtp-host" {...register('host')} placeholder="smtp.example.com" mono invalid={!!errors.host} />
                 </Field>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-heading">
+                <div className="grid grid-cols-1 @md:grid-cols-2 gap-heading">
                     <Field htmlFor="channel-smtp-username" label="사용자 이름" error={errors.username?.message}>
                         <Input id="channel-smtp-username" {...register('username')} mono autoComplete="off" />
                     </Field>
-                    <Field htmlFor="channel-smtp-password" label="비밀번호" error={errors.password?.message} hint={password.hint}>
+                    <Field htmlFor="channel-smtp-password" label="비밀번호" error={errors.password?.message}
+                        hint={security === 'none' ? '암호화 안 함에서는 비밀번호를 보낼 수 없습니다' : password.hint}>
                         <Input id="channel-smtp-password" type="password" {...register('password')} placeholder={password.placeholder} autoComplete="new-password" invalid={!!errors.password} />
                     </Field>
                 </div>
@@ -428,12 +433,13 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecr
     if (watchedType === 'ntfy') {
         const token = optionalSecret('token');
         return (
-            <FormStep n={2} title="연결 설정">
+            <FormStep n={2} title="연결 설정" heading={heading}>
                 <Field htmlFor="channel-ntfy-topic" label="토픽" required error={errors.topic?.message} hint="ntfy 앱에서 구독한 토픽 이름">
                     <Input id="channel-ntfy-topic" {...register('topic')} placeholder="everyup-alerts" mono invalid={!!errors.topic} />
                 </Field>
-                <Field htmlFor="channel-ntfy-server" label="서버" error={errors.serverUrl?.message}>
-                    <Input id="channel-ntfy-server" {...register('serverUrl')} placeholder="https://ntfy.sh" mono invalid={!!errors.serverUrl} />
+                {/* 기본값을 placeholder로 두면 이미 채워진 칸처럼 보였다. 비웠을 때의 값은 도움말이 말한다. */}
+                <Field htmlFor="channel-ntfy-server" label="서버" error={errors.serverUrl?.message} hint="비우면 https://ntfy.sh로 보냅니다">
+                    <Input id="channel-ntfy-server" {...register('serverUrl')} mono invalid={!!errors.serverUrl} />
                 </Field>
                 <Field htmlFor="channel-ntfy-token" label="접근 토큰" error={errors.token?.message} hint={token.hint}>
                     <Input id="channel-ntfy-token" {...register('token')} placeholder={token.placeholder || 'tk_…'} mono autoComplete="off" />
@@ -443,7 +449,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, keepsSecr
     }
 
     return (
-        <FormStep n={2} title="연결 설정">
+        <FormStep n={2} title="연결 설정" heading={heading}>
             <Field
                 htmlFor="channel-webhook-url"
                 label="Webhook URL"
@@ -496,11 +502,11 @@ function summaryRows(v: ChannelFormValues, keepsSecret: boolean): (SummaryRow & 
     return rows.map(row => ({ ...row, kept: !!row.secret && keepsSecret }));
 }
 
-/** 설정 요약 한 줄. 값이 잘릴 수 있어 라벨이 줄지 않게 한다. */
+/** 설정 요약 한 줄. 값이 잘릴 수 있어 라벨이 줄지 않게 한다. 상자 없이 줄로만 둔다: 상자는 메시지 미리보기 하나다. */
 function ConfigRow({ label, children }: { label: string; children: ReactNode }) {
     return (
-        <div className="flex items-center justify-between px-3 py-2 bg-surface-hover/50 rounded-lg gap-3">
-            <span className="text-text-faint type-caption shrink-0">{label}</span>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+            <span className="text-text-muted type-caption shrink-0">{label}</span>
             {children}
         </div>
     );
@@ -510,23 +516,21 @@ function ChannelPreviewCard({ type, name, rows }: { type: ChannelType; name: str
     const meta = CHANNEL_META[type];
     const PreviewComponent = PREVIEW_BY_TYPE[type];
     return (
-        <div className="hidden lg:block">
-            <div className="flex items-center gap-3 mb-4">
-                <div>
-                    <p className="type-label text-text">채널 미리보기</p>
-                    <p className="mt-1 type-body text-text-muted">실제 전송 메시지 형식</p>
-                </div>
+        <div className="hidden @4xl:block space-y-heading">
+            <div>
+                <p className="type-label text-text">채널 미리보기</p>
+                <p className="mt-intra type-body text-text-muted">알림이 이 모양으로 도착합니다</p>
             </div>
             <div className="space-y-heading">
                 {/* Identity */}
-                <div className="flex items-center gap-3 p-3 bg-surface-hover/50 rounded-xl">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border-2 ${meta.colorBg}`}>
-                        <meta.Icon size={20} className={meta.color} />
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border border-border bg-surface">
+                        <meta.Icon size={20} className="text-text-muted" />
                     </div>
                     <div className="min-w-0">
-                        <p className="type-body text-text truncate">
-                            {name || <span className="text-text-muted font-normal">채널 이름 미입력</span>}
-                        </p>
+                        {name
+                            ? <Truncate as="p" text={name} className="type-body text-text" />
+                            : <p className="type-body text-text-muted">채널 이름 미입력</p>}
                         <p className="type-body text-text-muted">{meta.label}</p>
                     </div>
                 </div>
@@ -535,16 +539,16 @@ function ChannelPreviewCard({ type, name, rows }: { type: ChannelType; name: str
                 <div className="space-y-label type-control">
                     {rows.map(row => (
                         <ConfigRow key={row.label} label={row.label}>
-                            <span className="font-mono text-text-muted truncate text-right">
-                                {row.value || <span className="text-text-faint">{row.kept ? '저장된 값' : '미입력'}</span>}
-                            </span>
+                            {row.value
+                                ? <Truncate text={row.value} className="font-mono text-text-muted text-right" />
+                                : <span className="text-text-faint">{row.kept ? '저장된 값' : '미입력'}</span>}
                         </ConfigRow>
                     ))}
                 </div>
 
                 {/* Actual message preview */}
                 <div>
-                    <p className="type-label text-text-muted mb-2">테스트 메시지 미리보기</p>
+                    <p className="type-label text-text-muted mb-label">테스트 메시지 미리보기</p>
                     <PreviewComponent name={name} />
                 </div>
             </div>
@@ -554,11 +558,11 @@ function ChannelPreviewCard({ type, name, rows }: { type: ChannelType; name: str
 
 function TestOutcome({ ok, title, detail }: { ok: boolean; title: string; detail: string }) {
     return (
-        <div className="flex items-start gap-2 px-3 py-2.5 bg-surface-hover rounded-md">
+        <div className="flex items-start gap-2">
             {ok ? <CircleCheck className="text-ok-text icon-lead" /> : <CircleAlert className="text-crit-text icon-lead" />}
-            <div>
+            <div className="min-w-0">
                 <p className="type-body text-text">{title}</p>
-                <p className="mt-1 type-body text-text-muted">{detail}</p>
+                <p className="mt-intra break-words type-body text-text-muted">{detail}</p>
             </div>
         </div>
     );
@@ -566,19 +570,12 @@ function TestOutcome({ ok, title, detail }: { ok: boolean; title: string; detail
 
 function ChannelTestCard({ state, time, error, onTest }: { state: TestState; time: string; error: string; onTest: () => void }) {
     return (
-        <div>
-            <div className="flex items-center gap-3 mb-4">
-                <Send className="text-text-faint" />
-                <div>
-                    <p className="type-label text-text">테스트 전송</p>
-                    <p className="mt-1 type-body text-text-muted">실제 채널로 테스트 메시지 발송</p>
-                </div>
+        <div className="space-y-heading">
+            <div>
+                <p className="type-label text-text">테스트 발송</p>
+                <p className="mt-intra type-body text-text-muted">지금 입력한 값으로 테스트 메시지를 보냅니다. 채널은 저장하지 않습니다.</p>
             </div>
             <div className="space-y-label">
-                <p className="type-body text-text-muted">
-                    현재 입력값으로 테스트 메시지를 보냅니다. 채널은 저장되지 않습니다.
-                </p>
-
                 <Button
                     type="button"
                     variant="secondary"
@@ -587,11 +584,15 @@ function ChannelTestCard({ state, time, error, onTest }: { state: TestState; tim
                     className="w-full"
                 >
                     <Send />
-                    테스트 전송
+                    테스트 발송
                 </Button>
 
-                {state === 'success' && <TestOutcome ok title="발송 성공" detail={`${time}에 전송되었습니다`} />}
-                {state === 'error' && <TestOutcome ok={false} title="발송 실패" detail={error} />}
+                {/* 결과 자리는 늘 있는 role=status다. 결과 줄을 새로 끼우면 화면 낭독기가 읽지 않았다(alerts#31b). */}
+                <div role="status">
+                    {state === 'success' && <TestOutcome ok title="테스트 메시지를 보냈습니다" detail={`${time}에 보냈습니다. 채널에서 메시지를 확인하세요`} />}
+                    {state === 'error' && <TestOutcome ok={false} title="보내지 못했습니다" detail={error} />}
+                    {state === 'invalid' && <TestOutcome ok={false} title="보내지 않았습니다" detail="오류가 표시된 칸을 먼저 고치세요" />}
+                </div>
             </div>
         </div>
     );

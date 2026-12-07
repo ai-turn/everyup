@@ -24,7 +24,7 @@ test.describe('wide', () => {
   test('the command palette opens above the alert rule panel and takes a mouse pick', async ({ page }) => {
     await page.goto('./alerts?tab=rules');
     await page.getByRole('button', { name: '규칙 추가' }).click();
-    await expect(page.getByRole('dialog', { name: '새 알림 규칙' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: '알림 규칙 추가' })).toBeVisible();
     const option = await openPalette(page);
     expect(await onTop(option)).toBe(true);
     await option.click();

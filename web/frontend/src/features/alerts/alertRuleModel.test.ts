@@ -41,7 +41,9 @@ describe('ruleSchema', () => {
 
     it('bounds duration and cooldown', () => {
         expect(Object.keys(issuesOf(values({ duration: 0, cooldown: 86401 })))).toEqual(['duration', 'cooldown']);
-        expect(issuesOf(values({ duration: 60, cooldown: 1 }))).toEqual({});
+        expect(issuesOf(values({ ruleCategory: 'resource', metric: 'cpu', duration: 60, cooldown: 1 }))).toEqual({});
+        // 업타임의 연속 체크 횟수는 1~20이다.
+        expect(issuesOf(values({ duration: 21 }))).toEqual({ duration: '1~20 사이로 입력하세요' });
     });
 
     // 0 looks like "no cooldown", but the server turns it into 300s on create and re-alerts every evaluation on update.
@@ -142,18 +144,19 @@ describe('deliveredChannels', () => {
 describe('previewSentence', () => {
     it('shows a missing threshold as ? and log levels by name', () => {
         expect(previewSentence(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q', threshold: NaN }), 'T', [channel('a')]))
-            .toBe('T에서 q ? 이상이면 수신 즉시 켜진 채널 전체로 경고 알림을 보냅니다.');
+            .toBe('T에서 q 임계값 이상이면 수신 즉시 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(previewSentence(values({ ruleCategory: 'log', metric: 'log_level', threshold: 3 }), 'T', []))
             .toBe('T에서 로그 레벨 WARN 이상이면 수신 즉시 등록된 채널이 없어 보내지 않습니다.');
     });
 
     it('says nothing is sent when every channel is off', () => {
         expect(previewSentence(values(), 'T', [channel('a', false)])).toContain('켜진 채널이 없어 보내지 않습니다');
+        expect(previewSentence(values({ ruleCategory: 'request', metric: 'error_rate' }), '대상 선택 필요', [])).toBe('대상을 고르면 조건이 여기에 보입니다.');
     });
 
     it('names a single selected channel', () => {
         expect(previewSentence(values({ channelIds: ['a'] }), 'T', [channel('a'), channel('b')]))
-            .toBe('T에서 HTTP 상태 400 이상인 체크가 1회 연속이면 ch-a로 경고 알림을 보냅니다.');
+            .toBe('T에서 HTTP 상태 400 이상인 체크가 1회 연속이면 채널 1개(ch-a)로 경고 알림을 보냅니다.');
     });
 });
 

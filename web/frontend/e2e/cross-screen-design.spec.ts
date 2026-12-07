@@ -156,8 +156,8 @@ test.describe('demo', () => {
 
     await page.goto('./alerts?tab=rules');
     await page.getByRole('button', { name: '규칙 추가' }).click();
-    const form = page.getByRole('dialog', { name: '새 알림 규칙' });
-    await expect(form.getByRole('heading', { level: 2, name: '새 알림 규칙' })).toBeVisible();
+    const form = page.getByRole('dialog', { name: '알림 규칙 추가' });
+    await expect(form.getByRole('heading', { level: 2, name: '알림 규칙 추가' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
     await page.goto('./');

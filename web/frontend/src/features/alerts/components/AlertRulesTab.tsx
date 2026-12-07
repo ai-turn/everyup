@@ -2,14 +2,16 @@ import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
 import { Button, EmptyState, ConfirmDialog, FilterChips, SearchInput, ListToolbar, Select, LoadErrorBanner } from '../../../components/common';
+import { Truncate } from '../../../components/common/Tooltip';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
 import { alertTargetName, categoryChipOptions, ruleCategory, SEVERITY_ORDER, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import type { AlertRuleFormInitial } from './AlertRuleForm';
 import { useRuleFormPanel } from './RuleFormPanel';
 import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRulesList';
+import { LoadingState } from './LoadingState';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
 import { useListView } from '../../../hooks/useListView';
-import { BellOff, Funnel, ListChecks, LoaderCircle } from 'lucide-react';
+import { BellOff, Funnel, ListChecks, Plus, X } from 'lucide-react';
 import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 
 /** 상단 `추가`나 URL(`new=metric`)이 규칙 폼을 열 때 보내는 요청. 탭이 받아 폼을 연 뒤 onAddRequestHandled로 비운다. */
@@ -38,7 +40,7 @@ interface AlertRulesTabProps {
 type SeverityFilter = 'all' | 'critical' | 'warning' | 'info';
 type EnabledFilter = 'all' | 'on' | 'off';
 
-/** 검색·심각도·활성·유형 필터와 정렬. 유형 칩의 개수는 유형 선택을 뺀 나머지 필터를 따른다. */
+/** 검색·심각도·켜짐·유형 필터와 정렬. 유형 칩의 개수는 유형 선택을 뺀 나머지 필터를 따른다. */
 function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTarget | null) {
   const [categoryFilter, setCategoryFilter] = useState<Exclude<CategoryKey, 'all'> | null>(null);
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all');
@@ -47,9 +49,11 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
   const [sortKey, setSortKey] = useState<SortKey>('severity');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
 
-  // 유형 칩의 개수는 다른 필터(대상, 심각도, 활성, 검색)를 따르고 유형 선택은 따르지 않는다(서버 목록의 상태 칩과 같다).
-  const scopedRules = useMemo(() => rules.filter(r => {
-      if (target && !matchesAlertTarget(r, target)) return false;
+  // 대상 필터는 주소(대상 화면의 `알림 규칙` 링크)에서 온다. 다른 필터와 따로 센다: 대상에 걸린 규칙이 없으면 빈 상태가 다르다.
+  const targetRules = useMemo(() => target ? rules.filter(r => matchesAlertTarget(r, target)) : rules, [rules, target]);
+
+  // 유형 칩의 개수는 다른 필터(대상, 심각도, 켜짐, 검색)를 따르고 유형 선택은 따르지 않는다(서버 목록의 상태 칩과 같다).
+  const scopedRules = useMemo(() => targetRules.filter(r => {
       if (severityFilter !== 'all' && r.severity !== severityFilter) return false;
       if (enabledFilter !== 'all' && (enabledFilter === 'on' ? !r.isEnabled : r.isEnabled)) return false;
       if (searchQuery) {
@@ -58,7 +62,7 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
         if (!r.name.toLowerCase().includes(q) && !target.includes(q)) return false;
       }
       return true;
-    }), [rules, severityFilter, enabledFilter, searchQuery, names, target]);
+    }), [targetRules, severityFilter, enabledFilter, searchQuery, names]);
 
   const filteredRules = useMemo(() => {
     const filtered = categoryFilter ? scopedRules.filter(r => ruleCategory(r) === categoryFilter) : [...scopedRules];
@@ -86,7 +90,7 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
 
   return {
     categoryFilter, setCategoryFilter, severityFilter, setSeverityFilter, enabledFilter, setEnabledFilter, searchQuery, setSearchQuery,
-    sortKey, sortDir, onSort, clearFilters, scopedRules, filteredRules,
+    sortKey, sortDir, onSort, clearFilters, targetRules, scopedRules, filteredRules,
   };
 }
 
@@ -99,12 +103,58 @@ export function NoChannelsNotice({ onAddChannel }: { onAddChannel: () => void })
         <p className="type-label text-text">알림 채널이 없어 알림을 보내지 않습니다</p>
         <p className="type-body text-text-muted">채널을 추가하면 규칙이 발동할 때 그 채널로 보냅니다.</p>
       </div>
-      <AdminOnly><Button size="sm" variant="secondary" onClick={onAddChannel}>채널 추가</Button></AdminOnly>
+      <AdminOnly><Button size="sm" variant="secondary" onClick={onAddChannel}><Plus />채널 추가</Button></AdminOnly>
     </div>
   );
 }
 
-// 검색 → 심각도·활성 선택, 그 아래 줄에 유형 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
+/**
+ * 대상 필터 줄. 상자로 감싸지 않은 한 줄이다(목록 위의 상태 줄, alerts#93). 대상 이름은 잘리면 힌트로 끝까지 읽힌다.
+ * 데스크톱 규칙 탭과 모바일 규칙 패널이 같이 쓴다.
+ */
+export function TargetFilterLine({ label, onClear }: { label: string; onClear?: () => void }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 type-control text-text" role="status">
+      <Funnel className="shrink-0 text-text-muted" />
+      <span className="shrink-0 text-text-muted">대상:</span>
+      <Truncate text={label} />
+      {onClear && <Button variant="ghost" size="sm" className="shrink-0" onClick={onClear}><X />대상 해제</Button>}
+    </div>
+  );
+}
+
+/** 대상에 걸린 규칙이 하나도 없을 때. `필터 해제`는 대상을 지우지 않아 아무 일도 하지 않았다(alerts#19). */
+export function TargetRulesEmpty({ onAddRule, onClearTarget }: { onAddRule: () => void; onClearTarget?: () => void }) {
+  return (
+    <EmptyState icon={ListChecks} title="이 대상에 걸린 알림 규칙이 없습니다" headingLevel="h2">
+      <div className="flex flex-wrap justify-center gap-2">
+        <AdminOnly><Button variant="secondary" onClick={onAddRule}><Plus />규칙 추가</Button></AdminOnly>
+        {onClearTarget && <Button variant="ghost" onClick={onClearTarget}><X />대상 해제</Button>}
+      </div>
+    </EmptyState>
+  );
+}
+
+/** 규칙 삭제 확인. 데스크톱 규칙 탭과 모바일이 같은 문구를 쓴다. 이름 뒤에 바로 조사를 붙이지 않는다(`{이름} 규칙을`). */
+export function DeleteRuleDialog({ rule, onClose, onConfirm, isProcessing }: {
+  rule: Pick<AlertRule, 'name'> | null; onClose: () => void; onConfirm: () => void; isProcessing: boolean;
+}) {
+  return (
+    <ConfirmDialog
+      isOpen={rule !== null}
+      onClose={onClose}
+      onConfirm={onConfirm}
+      title={`${rule?.name ?? ''} 규칙을 삭제할까요?`}
+      message="이 규칙으로는 더 이상 알림을 보내지 않습니다. 지난 발송 이력은 남고, 되돌릴 수 없습니다."
+      confirmLabel="규칙 삭제"
+      variant="danger"
+      isProcessing={isProcessing}
+    />
+  );
+}
+
+// 검색 → 심각도·켜짐 선택, 그 아래 줄에 유형 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
+// 선택 상자의 이름은 지금 값이 아니라 무엇을 고르는지다: `전체 심각도`라는 이름은 `심각`을 고른 뒤에도 그대로 읽혔다(alerts#17).
 function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> }) {
   return (
     <div className="space-y-lead">
@@ -119,7 +169,7 @@ function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> 
         />
       }>
         <Select
-          aria-label="전체 심각도"
+          aria-label="심각도"
           value={filters.severityFilter}
           onChange={e => filters.setSeverityFilter(e.target.value as SeverityFilter)}
           wrapperClassName="w-36"
@@ -129,16 +179,16 @@ function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> 
           <option value="warning">경고</option>
           <option value="info">정보</option>
         </Select>
-  
+
         <Select
-          aria-label="전체 상태"
+          aria-label="상태"
           value={filters.enabledFilter}
           onChange={e => filters.setEnabledFilter(e.target.value as EnabledFilter)}
           wrapperClassName="w-36"
         >
           <option value="all">전체 상태</option>
-          <option value="on">활성</option>
-          <option value="off">비활성</option>
+          <option value="on">켜짐</option>
+          <option value="off">꺼짐</option>
         </Select>
       </ListToolbar>
       <FilterChips ariaLabel="유형 필터" value={filters.categoryFilter} onChange={filters.setCategoryFilter} options={categoryChipOptions(filters.scopedRules)} />
@@ -168,7 +218,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
     setIsDeleting(true);
     try {
       await api.deleteAlertRule(deleteTargetId);
-      toast.success('규칙이 삭제되었습니다');
+      toast.success('규칙을 삭제했습니다');
       setDeleteTargetId(null);
       onReloadRules();
     } catch (error) {
@@ -179,22 +229,9 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   };
 
   const selectedTargetLabel = target ? alertTargetName(target, names) : null;
-  const targetNotice = selectedTargetLabel && (
-    <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 type-control text-text" role="status">
-      <Funnel className="text-text" />
-      <span className="min-w-0 flex-1 truncate">대상: {selectedTargetLabel}</span>
-      {onClearTarget && <Button variant="ghost" size="sm" onClick={onClearTarget}>대상 해제</Button>}
-    </div>
-  );
+  const targetNotice = selectedTargetLabel && <TargetFilterLine label={selectedTargetLabel} onClear={onClearTarget} />;
 
-  if (rulesLoading) {
-    return (
-      <div className="p-8 text-center text-text-muted">
-        <LoaderCircle size={20} className="text-text animate-spin mx-auto mb-2 block" />
-        로딩 중…
-      </div>
-    );
-  }
+  if (rulesLoading) return <LoadingState label="알림 규칙" />;
 
   // 채널 조회 실패도 이 탭에서 알린다 — 채널 칸이 비어 보이는 이유다(H5).
   const errorBanner = <>
@@ -204,17 +241,21 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   </>;
 
   // 조회에 실패했으면 빈 상태 대신 배너만 보인다 — "규칙이 없다"고 말하지 않는다.
-  if (rules.length === 0) {
+  if (rules.length === 0 || filters.targetRules.length === 0) {
     return (
       <>
         {form.panel}
         {targetNotice}
         {errorBanner}
-        {!rulesError && <EmptyState
-          icon={ListChecks}
-          title="구성된 알림 규칙이 없습니다"
-          action={isAdmin ? { label: '규칙 추가', onClick: () => form.openAdd() } : undefined}
-        />}
+        {!rulesError && (rules.length > 0
+          ? <TargetRulesEmpty onAddRule={() => form.openAdd()} onClearTarget={onClearTarget} />
+          : <EmptyState
+              icon={ListChecks}
+              title="알림 규칙이 없습니다"
+              description="규칙을 추가하면 조건에 맞을 때 알림 채널로 보냅니다."
+              headingLevel="h2"
+              action={isAdmin ? { label: '규칙 추가', icon: Plus, onClick: () => form.openAdd() } : undefined}
+            />)}
       </>
     );
   }
@@ -233,14 +274,10 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
       <RulesToolbar filters={filters} />
       {view === 'card' ? <RulesCards {...listProps} /> : <RulesTable {...listProps} />}
 
-      <ConfirmDialog
-        isOpen={!!deleteTargetId}
+      <DeleteRuleDialog
+        rule={deleteTargetId === null ? null : rules.find(r => r.id === deleteTargetId) ?? { name: deleteTargetId }}
         onClose={() => setDeleteTargetId(null)}
         onConfirm={handleDeleteConfirm}
-        title="알림 규칙 삭제"
-        message={`"${rules.find(r => r.id === deleteTargetId)?.name ?? deleteTargetId}" 규칙을 삭제하시겠습니까?`}
-        description="이 작업은 되돌릴 수 없습니다."
-        variant="danger"
         isProcessing={isDeleting}
       />
     </>

@@ -5,22 +5,25 @@
 //
 // alerts 밖에서 쓰는 곳이 생기면 그때 components/common으로 올린다.
 
-import { cloneElement, isValidElement, type ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement, useId, type ReactNode } from 'react';
 import { Button } from '../../../components/common';
-import { Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
+import { STEP_NUMBER } from './alertStyles';
 
 /** 번호가 붙은 폼 단계. 카드 없이 제목 + 간격으로 나눈다(DESIGN.md §3.1). */
-export function FormStep({ n, title, subtitle, children }: {
+export function FormStep({ n, title, subtitle, children, heading: Heading = 'h3' }: {
     n: number; title: string; subtitle?: string; children: ReactNode;
+    /** 제목의 단계. 밀기 패널(제목 h2) 안이면 h3, 페이지(제목 h1) 바로 아래면 h2다. */
+    heading?: 'h2' | 'h3';
 }) {
     return (
         <div>
             <div className="flex items-center gap-3 mb-heading">
-                <span className="w-7 h-7 rounded-lg bg-accent-bg text-text flex items-center justify-center type-caption shrink-0">
-                    {n}
-                </span>
+                {/* 단계 번호는 순서일 뿐이라 강조색을 싣지 않는다(설정 가이드의 번호와 같은 모양). */}
+                <span className={STEP_NUMBER}>{n}</span>
                 <div>
-                    <p className="type-label text-text">{title}</p>
+                    {/* 단계 제목은 그 안의 칸 이름(type-label)보다 한 단계 무겁다. */}
+                    <Heading className="type-card-title text-text">{title}</Heading>
                     {subtitle && <p className="mt-intra type-body text-text-muted">{subtitle}</p>}
                 </div>
             </div>
@@ -42,7 +45,8 @@ export function Field({ label, hint, required, children, error, htmlFor }: {
     children: ReactNode; htmlFor?: string;
 }) {
     const LabelTag = htmlFor ? 'label' : 'span';
-    const { control, errorId, hintId } = describeControl(children, htmlFor, error, hint, required);
+    const fallbackId = useId();
+    const { control, errorId, hintId } = describeControl(children, htmlFor ?? fallbackId, htmlFor, error, hint, required);
     return (
         <div>
             {/* 라벨 → 컨트롤 8px, 컨트롤 → 도움말·오류 4px(같은 자리라 오류가 떠도 아래 글이 움직이지 않는다). DESIGN.md §6 */}
@@ -53,7 +57,8 @@ export function Field({ label, hint, required, children, error, htmlFor }: {
                 >
                     {label}
                 </LabelTag>
-                {required && <span className="text-crit-text type-caption" aria-hidden="true">*</span>}
+                {/* 필수 표시는 오류 전부터 장애 빨강을 깔지 않는다(DESIGN.md §6). 화면 낭독기에는 입력의 aria-required가 말한다. */}
+                {required && <span className="text-text-muted type-caption" aria-hidden="true">*</span>}
             </div>
             {control}
             {error && <p id={errorId} data-gap="intra" className="mt-intra type-body text-crit-text">{error}</p>}
@@ -62,18 +67,27 @@ export function Field({ label, hint, required, children, error, htmlFor }: {
     );
 }
 
-/** 에러·힌트·필수 여부를 입력에 연결한다 — 자식이 htmlFor와 같은 id의 단일 컨트롤일 때만. */
-function describeControl(children: ReactNode, htmlFor?: string, error?: string, hint?: string | null, required?: boolean) {
-    const errorId = htmlFor && error ? `${htmlFor}-error` : undefined;
-    const hintId = htmlFor && hint && !error ? `${htmlFor}-hint` : undefined;
-    const control = htmlFor && isValidElement<Record<string, unknown>>(children) && children.props.id === htmlFor
-        ? cloneElement(children, {
-            'aria-describedby': errorId ?? hintId,
-            'aria-invalid': error ? true : undefined,
-            'aria-required': required || undefined,
-        })
-        : children;
-    return { control, errorId, hintId };
+/**
+ * 오류·도움말·필수 여부를 컨트롤에 잇는다. 오류·도움말 id는 htmlFor가 없어도 늘 만든다.
+ * - htmlFor가 있으면 같은 id를 가진 자식 하나(입력, Select, 또는 id를 받아 넘기는 감싸개)에 잇는다.
+ * - htmlFor가 없으면 자식이 묶음(`role="group"`·`radiogroup`)일 때 그 묶음에 잇는다(채널 유형, 대상 체크 목록, 요일).
+ * 자식이 이미 가진 aria-describedby는 지우지 않고 뒤에 붙이고, 값이 없는 키는 넘기지 않는다: undefined를 넘기면
+ * 자식의 aria-invalid(Input의 invalid)를 덮어써 지웠다.
+ */
+function describeControl(children: ReactNode, idBase: string, htmlFor?: string, error?: string, hint?: string | null, required?: boolean) {
+    const errorId = error ? `${idBase}-error` : undefined;
+    const hintId = hint && !error ? `${idBase}-hint` : undefined;
+    if (!isValidElement<Record<string, unknown>>(children) || children.type === Fragment) return { control: children, errorId, hintId };
+    const { id, role } = children.props;
+    const isGroup = typeof role === 'string' && role.endsWith('group');
+    if (htmlFor ? id !== htmlFor : !isGroup) return { control: children, errorId, hintId };
+    const own = children.props['aria-describedby'];
+    const describedBy = [typeof own === 'string' ? own : undefined, errorId ?? hintId].filter(Boolean).join(' ');
+    const extra: Record<string, unknown> = {};
+    if (describedBy) extra['aria-describedby'] = describedBy;
+    if (error) extra['aria-invalid'] = true;
+    if (required && (!isGroup || role === 'radiogroup')) extra['aria-required'] = true;
+    return { control: cloneElement(children, extra), errorId, hintId };
 }
 
 /** 폼 제출 바. 순서·라벨은 DESIGN.md §7 — [취소][주 액션], 생성=추가 / 편집=저장. */
@@ -99,8 +113,10 @@ export function FormActions({ formId, isEdit, isSubmitting, disabled, onCancel }
  */
 export function Advanced({ title, summary, hasError, children }: { title: string; summary: string; hasError: boolean; children: ReactNode }) {
     return (
-        <details open={hasError || undefined}>
-            <summary className="cursor-pointer type-label text-text">
+        <details open={hasError || undefined} className="group">
+            {/* 브라우저 기본 표식 대신 Lucide 꺾쇠 하나로 연다/닫는다를 말한다(설정 가이드와 같은 아이콘). */}
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 type-label text-text [&::-webkit-details-marker]:hidden">
+                <ChevronRight className="shrink-0 text-text-muted transition-transform group-open:rotate-90" />
                 {title}
                 {summary && <span className="ml-2 type-caption text-text-muted">{summary}</span>}
             </summary>

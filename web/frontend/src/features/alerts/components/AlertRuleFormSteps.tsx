@@ -3,16 +3,18 @@ import { useEffect, useMemo, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { Activity, ChartLine, Cpu, Globe, ScrollText, SlidersHorizontal } from 'lucide-react';
 import { Advanced, FormStep, Field } from './FormLayout';
+import { choiceClass } from './alertStyles';
 import { Button, Input, Select, Textarea, Toggle } from '../../../components/common';
+import { Truncate } from '../../../components/common/Tooltip';
 import { repeatSummary } from '../../incidents/ackText';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
-import { getChannelName, getChannelStyle } from '../utils/channelMeta';
+import { getChannelName } from '../utils/channelMeta';
 import { SEVERITY_LABELS, severityTone } from '../utils/severityLabel';
 import { SeverityBadge } from './SeverityBadge';
 import { api, type NotificationChannel } from '../../../services/api';
 import { containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
 import {
-    ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, buildDefaultMessage, deliveredChannels, directSignalFor,
+    ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, deliveredChannels, directSignalFor,
     isServiceCategory, messageVariables, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
 } from '../alertRuleModel';
 
@@ -23,6 +25,12 @@ interface StepProps {
     /** 제출한 뒤에는 고칠 때마다 다시 검증해 인라인 오류를 바로 지운다. */
     revalidate: { shouldValidate: boolean };
 }
+
+/**
+ * Field가 같은 id의 자식에 잇는 오류·도움말·필수 표시. 감싸개 컴포넌트(대상 선택, 임계값, 메트릭 이름)는 id와 함께 받아
+ * 안쪽 입력에 그대로 넘긴다. 예전에는 감싸개가 받지 않아 오류 문장이 입력에 이어지지 않았다(alerts#30).
+ */
+type FieldAria = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean; 'aria-required'?: boolean };
 
 // ─── 채널 선택 ───────────────────────────────────────────────────────────────
 
@@ -38,15 +46,11 @@ export function ChannelToggleList({ channels, selectedIds, onToggle, showType = 
             type="button"
             onClick={() => onToggle(ch.id)}
             aria-pressed={selected.has(ch.id)}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 border-2 rounded-xl transition-colors ${
-                selected.has(ch.id)
-                    ? 'border-accent bg-accent/5 text-text'
-                    : 'border-border text-text-muted hover:border-border'
-            }`}
+            className={`w-full flex min-w-0 items-center gap-3 px-3 py-2.5 ${choiceClass(selected.has(ch.id))}`}
         >
-            <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
-            <span className="type-control flex-1 text-left">{ch.name}</span>
-            {showType && <span className="type-control text-text-faint">{getChannelName(ch.type)}</span>}
+            <ChannelIcon type={ch.type} />
+            <span className="type-control min-w-0 flex-1 wrap-anywhere text-left">{ch.name}</span>
+            {showType && <span className="type-control shrink-0 text-text-muted">{getChannelName(ch.type)}</span>}
         </button>
     ));
 }
@@ -75,7 +79,7 @@ function targetGroups(docker: TargetOption[], direct: TargetOption[]) {
 }
 
 /** 서비스 대상(업타임·API 요청·로그·메트릭) 선택. 값은 `agentId:::serviceKey` 또는 `direct:::serviceId`다. */
-function ServiceTargetSelect({ form, values, revalidate, names }: StepProps & { names: TargetNames }) {
+function ServiceTargetSelect({ form, values, revalidate, names, ...aria }: StepProps & { names: TargetNames } & FieldAria) {
     const { setValue } = form;
     const { ruleCategory: category, metric, agentId, serviceKey, serviceId } = values;
     const signal = directSignalFor(category, metric);
@@ -97,7 +101,7 @@ function ServiceTargetSelect({ form, values, revalidate, names }: StepProps & { 
 
     return (
         <Select
-            id="rule-target"
+            {...aria}
             value={serviceId ? `direct:::${serviceId}` : agentId && serviceKey ? `${agentId}:::${serviceKey}` : ''}
             onChange={e => select(e.target.value)}
         >
@@ -107,13 +111,13 @@ function ServiceTargetSelect({ form, values, revalidate, names }: StepProps & { 
     );
 }
 
-function ResourceTargetSelect({ form, values, names }: StepProps & { names: TargetNames }) {
+function ResourceTargetSelect({ form, values, names, ...aria }: StepProps & { names: TargetNames } & FieldAria) {
     const option = (resource: TargetNames['infrastructureResources'][number]) => ({ value: resource.id, label: directTargetLabel(resource, names.servers) });
     const docker = names.infrastructureResources.filter(resource => resource.adapter !== 'otel-collector').map(option).sort(byLabel);
     const direct = names.infrastructureResources.filter(resource => resource.adapter === 'otel-collector').map(option).sort(byLabel);
     return (
         <Select
-            id="rule-target"
+            {...aria}
             value={values.agentId ?? ''}
             onChange={e => { form.setValue('agentId', e.target.value); form.setValue('serviceKey', ''); }}
         >
@@ -141,17 +145,18 @@ function useMetricNameOptions(agentId: string, serviceKey: string, serviceId: st
     return key && loaded.key === key ? loaded.names : [];
 }
 
-function MetricNameInput({ form, values, revalidate }: StepProps) {
+function MetricNameInput({ form, values, revalidate, ...aria }: StepProps & FieldAria) {
     const options = useMetricNameOptions(values.agentId ?? '', values.serviceKey ?? '', values.serviceId ?? '');
     return (
         <>
             <Input
-                id="rule-metric"
+                {...aria}
                 list="otel-metric-names"
                 value={values.metricName ?? ''}
                 onChange={e => form.setValue('metricName', e.target.value, revalidate)}
                 invalid={!!form.formState.errors.metricName}
                 placeholder="예: jvm.memory.used"
+                mono
             />
             <datalist id="otel-metric-names">
                 {options.map(n => <option key={n} value={n} />)}
@@ -169,11 +174,7 @@ function MetricChoices({ category, metric, onChange }: { category: Exclude<RuleC
                     type="button"
                     onClick={() => onChange(m)}
                     aria-pressed={metric === m}
-                    className={`min-h-11 px-3 py-2 rounded-lg text-sm border-2 transition-colors sm:min-h-0 ${
-                        metric === m
-                            ? 'border-accent bg-accent-bg text-text'
-                            : 'border-border text-text-muted hover:border-border'
-                    }`}
+                    className={`min-h-11 px-3 py-2 type-control sm:min-h-0 ${choiceClass(metric === m)}`}
                 >
                     {m === 'api_status_code' ? 'API 요청' : METRIC_LABELS[m]}
                 </button>
@@ -198,11 +199,7 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
                             type="button"
                             onClick={() => onCategoryChange(cat.value)}
                             aria-pressed={category === cat.value}
-                            className={`flex items-center gap-2 px-3 py-3 border-2 rounded-xl transition-colors text-left ${
-                                category === cat.value
-                                    ? 'border-accent bg-accent-bg text-text'
-                                    : 'border-border text-text-muted hover:border-border'
-                            }`}
+                            className={`flex items-center gap-2 px-3 py-3 text-left ${choiceClass(category === cat.value)}`}
                         >
                             <cat.icon />
                             <span className="type-control whitespace-nowrap">{cat.label}</span>
@@ -211,22 +208,27 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
                 </div>
             </Field>
 
-            <div className="grid grid-cols-2 gap-4">
+            {/* 나란히 두는지는 폼이 놓인 폭(@container)으로 정한다. 320px 패널에서 대상 선택이 132px로 잘렸다(alerts#4). */}
+            <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
                 <Field
                     htmlFor="rule-target"
                     label="대상"
                     required={isRequest}
                     error={errors.serviceKey?.message}
-                    hint={isRequest ? null : !values.agentId && !values.serviceId ? '미선택 시 모든 대상에 적용됩니다' : null}
+                    hint={isRequest ? null : !values.agentId && !values.serviceId ? '비우면 모든 대상에 적용합니다' : null}
                 >
-                    {isServiceCategory(category) ? <ServiceTargetSelect {...props} /> : <ResourceTargetSelect {...props} />}
+                    {isServiceCategory(category) ? <ServiceTargetSelect {...props} id="rule-target" /> : <ResourceTargetSelect {...props} id="rule-target" />}
                 </Field>
 
-                <Field htmlFor={isMetric ? 'rule-metric' : undefined} label="지표" required={isMetric} error={isMetric ? errors.metricName?.message : undefined} hint={isMetric && !values.serviceKey && !values.serviceId ? '대상을 선택하면 수집된 메트릭이 제안됩니다' : null}>
-                    {category === 'metric'
-                        ? <MetricNameInput {...props} />
-                        : <MetricChoices category={category} metric={values.metric} onChange={onMetricChange} />}
-                </Field>
+                {isMetric ? (
+                    <Field htmlFor="rule-metric" label="지표" required error={errors.metricName?.message} hint={!values.serviceKey && !values.serviceId ? '대상을 고르면 수집된 메트릭을 제안합니다' : null}>
+                        <MetricNameInput {...props} id="rule-metric" />
+                    </Field>
+                ) : (
+                    <Field label="지표">
+                        <MetricChoices category={category} metric={values.metric} onChange={onMetricChange} />
+                    </Field>
+                )}
             </div>
 
             <Field htmlFor="rule-name" label="규칙 이름" required error={errors.name?.message}>
@@ -243,13 +245,13 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
 
 // ─── Step 2: 조건 ────────────────────────────────────────────────────────────
 
-function ThresholdInput({ form, values, revalidate }: StepProps) {
+function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & FieldAria) {
     const { errors } = form.formState;
     if (values.metric === 'log_level') {
         return (
             // 로그 레벨은 숫자로 저장된다. 이름으로 고르게 한다.
             <Select
-                id="rule-threshold"
+                {...aria}
                 value={values.threshold}
                 onChange={e => form.setValue('threshold', Number(e.target.value), revalidate)}
             >
@@ -265,16 +267,16 @@ function ThresholdInput({ form, values, revalidate }: StepProps) {
     return (
         <div className="flex">
             <Input
-                id="rule-threshold"
+                {...aria}
                 type="number"
                 step="any"
                 invalid={!!errors.threshold}
-                aria-describedby={errors.threshold ? 'rule-threshold-error' : undefined}
                 {...form.register('threshold', { valueAsNumber: true })}
                 className={unit ? 'rounded-r-none' : ''}
             />
+            {/* 단위 칸은 입력과 같은 높이·같은 경계색이다. 높이가 자유로우면 입력보다 커지고 `ms`가 줄을 바꿨다(alerts#57). */}
             {unit && (
-                <span className="px-3 py-2.5 bg-surface-hover border border-l-0 border-border rounded-r-lg type-label text-text-muted">
+                <span aria-hidden="true" className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-r-lg border border-l-0 border-border-strong bg-surface-hover px-3 type-label text-text-muted sm:h-10">
                     {unit}
                 </span>
             )}
@@ -299,11 +301,12 @@ function DurationField({ form, values }: StepProps) {
             htmlFor="rule-duration"
             label={isEndpoint ? '연속 체크 횟수' : category === 'request' ? '평가 구간 (분)' : '지속 시간 (분)'}
             error={errors.duration?.message}
-            hint={isEndpoint ? '이 횟수만큼 연속으로 맞으면 한 번 보내고, 복구되면 한 번 더 보냅니다' : undefined}
+            // 범위는 입력하기 전에 보인다. 틀린 뒤의 오류로 처음 알게 하지 않는다.
+            hint={isEndpoint ? '1~20회. 이 횟수만큼 연속으로 맞으면 한 번 보내고, 복구되면 한 번 더 보냅니다' : '1~60분'}
         >
             <Input
                 id="rule-duration"
-                type="number" min={1} max={isEndpoint ? 20 : 60}
+                type="number"
                 invalid={!!errors.duration}
                 {...form.register('duration', { valueAsNumber: true })}
             />
@@ -318,7 +321,7 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
     const category = values.ruleCategory;
     return (
         <FormStep n={2} title="조건">
-            <div className="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_1fr] gap-3 items-start">
+            <div className="grid grid-cols-[auto_1fr] @md:grid-cols-[auto_1fr_1fr] gap-3 items-start">
                 <Field htmlFor="rule-operator" label="연산자">
                     {/* 공용 Select는 register의 ref를 받지 못해 표시가 첫 옵션에 머문다. 값을 직접 묶는다. */}
                     <Select
@@ -335,7 +338,7 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                     </Select>
                 </Field>
                 <Field htmlFor="rule-threshold" label="임계값" required error={errors.threshold?.message}>
-                    <ThresholdInput {...props} />
+                    <ThresholdInput {...props} id="rule-threshold" />
                 </Field>
                 <DurationField {...props} />
             </div>
@@ -357,12 +360,12 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                 <Field
                     htmlFor="rule-cooldown"
                     label="쿨다운 (초)"
-                    hint="동일 규칙은 이 시간 내 재발송하지 않음"
+                    hint="같은 규칙은 이 시간 안에 다시 보내지 않습니다"
                     error={errors.cooldown?.message}
                 >
                     <Input
                         id="rule-cooldown"
-                        type="number" min={1} max={86400}
+                        type="number"
                         invalid={!!errors.cooldown}
                         {...form.register('cooldown', { valueAsNumber: true })}
                     />
@@ -379,10 +382,11 @@ const SEVERITIES = (['critical', 'warning', 'info'] as const).map(value => ({ va
 export function NotifyStep({ form, values, channels, customMessage, onCustomMessageChange, onToggleChannel }: Omit<StepProps, 'revalidate'> & {
     channels: NotificationChannel[]; customMessage: string; onCustomMessageChange: (v: string) => void; onToggleChannel: (id: string) => void;
 }) {
-    const { metric, operator, threshold, duration } = values;
+    const { metric } = values;
     return (
         <FormStep n={3} title="알림">
             <Field label="심각도">
+                {/* 선택은 다른 고르는 카드와 같은 강조색 테두리다. 심각도의 색은 점에만 싣는다. */}
                 <div role="group" aria-label="심각도" className="grid grid-cols-3 gap-2">
                     {SEVERITIES.map(s => (
                         <button
@@ -390,13 +394,9 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
                             type="button"
                             onClick={() => form.setValue('severity', s.value)}
                             aria-pressed={values.severity === s.value}
-                            className={`py-2.5 text-sm rounded-xl border-2 transition-colors flex items-center justify-center gap-2 ${
-                                values.severity === s.value
-                                    ? `border-accent ${s.badge}`
-                                    : 'border-border text-text-muted hover:border-border'
-                            }`}
+                            className={`py-2.5 type-control flex items-center justify-center gap-2 ${choiceClass(values.severity === s.value)}`}
                         >
-                            <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                            <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
                             {SEVERITY_LABELS[s.value]}
                         </button>
                     ))}
@@ -405,24 +405,24 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
 
             <Field
                 label="알림 채널"
-                hint={values.channelIds.length === 0 && channels.length > 0 ? '미선택 시 모든 활성 채널로 발송됩니다' : null}
+                hint={values.channelIds.length === 0 && channels.length > 0 ? '비우면 켜진 채널 전체로 보냅니다' : null}
             >
                 <div role="group" aria-label="알림 채널" className="space-y-label">
                     <ChannelToggleList channels={channels} selectedIds={values.channelIds} onToggle={onToggleChannel} showType />
                 </div>
             </Field>
 
+            {/* 기본 메시지는 서버가 만든다(service_evaluator·evaluator). 화면이 흉내 낸 영어 문장을 placeholder로 두면 실제 알림과 달랐다(alerts#33). */}
             <Field
                 htmlFor="rule-message"
                 label="알림 메시지"
-                hint={'선택 사항입니다. 입력하면 자동 생성 메시지 대신 보냅니다. ' + `사용 가능한 변수: ${messageVariables(values.ruleCategory, metric).join(' ')}`}
+                hint={`비우면 EveryUp이 만든 기본 문장을 보냅니다. 쓸 수 있는 변수: ${messageVariables(values.ruleCategory, metric).join(' ')}`}
             >
                 <Textarea
                     id="rule-message"
                     value={customMessage}
                     onChange={e => onCustomMessageChange(e.target.value)}
                     rows={2}
-                    placeholder={buildDefaultMessage(metric, operator, threshold, duration)}
                     className="resize-none"
                 />
             </Field>
@@ -458,10 +458,10 @@ function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
                 확인될 때까지 다시 보내기
             </label>
             {values.repeatOn && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                <div className="grid grid-cols-1 @md:grid-cols-2 gap-3 items-start">
                     <Field htmlFor="rule-repeat-every" label="주기" error={errors.repeatEvery?.message}>
                         <div className="flex gap-2">
-                            <Input id="rule-repeat-every" type="number" min={1} className="w-24" invalid={!!errors.repeatEvery}
+                            <Input id="rule-repeat-every" type="number" className="w-24" invalid={!!errors.repeatEvery}
                                 {...form.register('repeatEvery', { valueAsNumber: true })} />
                             <Select aria-label="주기 단위" value={values.repeatUnit} className="w-24"
                                 onChange={e => form.setValue('repeatUnit', e.target.value as RuleFormValues['repeatUnit'], { shouldDirty: true })}>
@@ -470,8 +470,8 @@ function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
                             </Select>
                         </div>
                     </Field>
-                    <Field htmlFor="rule-repeat-max" label="최대 횟수" hint="0이면 복구될 때까지" error={errors.repeatMax?.message}>
-                        <Input id="rule-repeat-max" type="number" min={0} max={100} invalid={!!errors.repeatMax}
+                    <Field htmlFor="rule-repeat-max" label="최대 횟수" hint="0~100회. 0이면 복구될 때까지" error={errors.repeatMax?.message}>
+                        <Input id="rule-repeat-max" type="number" invalid={!!errors.repeatMax}
                             {...form.register('repeatMax', { valueAsNumber: true })} />
                     </Field>
                 </div>
@@ -488,53 +488,53 @@ export function RulePreview({ values, channels, customMessage, sentence }: {
 }) {
     const delivered = deliveredChannels(channels, values.channelIds);
     return (
-        <div>
-            <div className="flex items-center gap-3 mb-4">
-                <div>
-                    <p className="type-label text-text">미리보기</p>
-                    <p className="mt-1 type-body text-text-muted">저장하면 이렇게 동작합니다</p>
-                </div>
+        <div className="space-y-heading">
+            <div>
+                <p className="type-label text-text">미리보기</p>
+                <p className="mt-intra type-body text-text-muted">저장하면 이렇게 동작합니다</p>
             </div>
             <div className="space-y-item">
 
                 <div>
-                    <p className="type-label-sm text-text-muted mb-2">조건</p>
+                    <p className="type-label-sm text-text-muted mb-label">조건</p>
                     <p className="type-body text-text">{sentence}</p>
                 </div>
 
-                {/* THEN block */}
+                {/* 메시지 미리보기만 상자다(알림이 도착하는 모양). 나머지는 상자 없이 줄로 둔다(alerts#56). */}
                 <div>
-                    <p className="type-label-sm text-text-muted mb-2">메시지</p>
-                    <div className="rounded-xl bg-surface-hover/50 px-3 py-3">
-                        <div className="flex items-center gap-2 mb-label">
+                    <p className="type-label-sm text-text-muted mb-label">메시지</p>
+                    <div className="rounded-xl bg-surface-hover px-3 py-3">
+                        <div className="flex min-w-0 items-center gap-2 mb-label">
                             <SeverityBadge severity={values.severity} />
-                            <span className="type-control text-text-muted truncate">{values.name || '<규칙 이름>'}</span>
+                            {values.name
+                                ? <Truncate text={values.name} className="type-control text-text-muted" />
+                                : <span className="type-control text-text-faint">규칙 이름 미입력</span>}
                         </div>
-                        <p className="type-body text-text">
-                            {customMessage || buildDefaultMessage(values.metric, values.operator, values.threshold, values.duration)}
+                        <p className="wrap-anywhere type-body text-text">
+                            {customMessage || <span className="text-text-muted">EveryUp이 만든 기본 문장</span>}
                         </p>
                     </div>
                 </div>
 
                 {/* Channels */}
                 <div>
-                    <p className="type-label-sm text-text-muted mb-2">
+                    <p className="type-label-sm text-text-muted mb-label">
                         {values.channelIds.length === 0
-                            ? `받는 채널 · 켜진 채널 전체 ${delivered.length}개`
-                            : `받는 채널 · ${delivered.length}개`}
+                            ? `받는 채널: 켜진 채널 전체 ${delivered.length}개`
+                            : `받는 채널: ${delivered.length}개`}
                     </p>
                     <div className="space-y-label">
                         {channels.length === 0 ? (
                             <p className="type-body text-text-muted">등록된 알림 채널이 없습니다</p>
                         ) : delivered.slice(0, 5).map(ch => (
-                            <div key={ch.id} className="flex items-center gap-2 px-3 py-1.5 bg-surface-hover/50 rounded-lg">
-                                <ChannelIcon type={ch.type} className={getChannelStyle(ch.type).text} />
-                                <span className="type-label text-text flex-1 truncate">{ch.name}</span>
-                                <span className="type-caption text-text-faint">{getChannelName(ch.type)}</span>
+                            <div key={ch.id} className="flex min-w-0 items-center gap-2">
+                                <ChannelIcon type={ch.type} className="text-text-muted" />
+                                <Truncate text={ch.name} className="type-label text-text flex-1" />
+                                <span className="type-caption shrink-0 text-text-muted">{getChannelName(ch.type)}</span>
                             </div>
                         ))}
                         {delivered.length > 5 && (
-                            <p className="type-body text-text-muted pl-1">{`+${delivered.length - 5}개 더`}</p>
+                            <p className="type-body text-text-muted">{`+${delivered.length - 5}개 더`}</p>
                         )}
                     </div>
                 </div>

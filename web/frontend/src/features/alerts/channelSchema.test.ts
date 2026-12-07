@@ -11,10 +11,10 @@ describe('webhookUrlError', () => {
   });
 
   it('rejects non-URLs, plain http, and look-alike hosts', () => {
-    expect(webhookUrlError('slack', 'hooks.slack.com/services/x')).toBe('URL 형식이 아닙니다');
-    expect(webhookUrlError('slack', 'http://hooks.slack.com/services/x')).toBe('Webhook URL은 https://로 시작해야 합니다');
-    expect(webhookUrlError('discord', 'https://discord.com.evil.example/api/webhooks/1/x')).toBe('Discord Webhook은 discord.com 주소입니다');
-    expect(webhookUrlError('slack', 'https://evil.example/hooks.slack.com')).toBe('Slack Webhook은 hooks.slack.com 주소입니다');
+    expect(webhookUrlError('slack', 'hooks.slack.com/services/x')).toBe('https://로 시작하는 Webhook URL을 입력하세요');
+    expect(webhookUrlError('slack', 'http://hooks.slack.com/services/x')).toBe('https://로 시작하는 Webhook URL을 입력하세요');
+    expect(webhookUrlError('discord', 'https://discord.com.evil.example/api/webhooks/1/x')).toBe('discord.com으로 시작하는 Discord Webhook URL을 입력하세요');
+    expect(webhookUrlError('slack', 'https://evil.example/hooks.slack.com')).toBe('hooks.slack.com으로 시작하는 Slack Webhook URL을 입력하세요');
   });
 
   it('does not accept one service URL for the other', () => {
@@ -44,12 +44,12 @@ describe('channelSchema', () => {
   });
 
   it('trims the name before checking its length', () => {
-    expect(issues({ name: ' a ', type: 'slack', webhookUrl: 'https://hooks.slack.com/x' })).toEqual({ name: '이름이 너무 짧습니다 (2자 이상)' });
+    expect(issues({ name: ' a ', type: 'slack', webhookUrl: 'https://hooks.slack.com/x' })).toEqual({ name: '이름을 2자 이상 입력하세요' });
   });
 
   it('checks a generic webhook URL and its optional auth header', () => {
     expect(issues({ name: 'ops', type: 'webhook', url: 'http://10.0.0.5/hook' })).toEqual({});
-    expect(issues({ name: 'ops', type: 'webhook', url: 'ftp://x/hook' })).toEqual({ url: 'http:// 또는 https://로 시작해야 합니다' });
+    expect(issues({ name: 'ops', type: 'webhook', url: 'ftp://x/hook' })).toEqual({ url: 'http:// 또는 https://로 시작하는 주소를 입력하세요' });
     expect(issues({ name: 'ops', type: 'webhook', url: 'https://x/h', headerName: 'X Token' })).toHaveProperty('headerName');
     expect(issues({ name: 'ops', type: 'webhook', url: 'https://x/h', headerValue: 'secret' })).toEqual({ headerName: '헤더 이름을 입력하세요' });
   });
@@ -58,7 +58,7 @@ describe('channelSchema', () => {
     const email = { name: 'ops', type: 'email', host: 'smtp.example.com', from: 'a@example.com', to: 'b@example.com, c@example.com' };
     expect(issues(email)).toEqual({});
     expect(issues({ ...email, port: '65536' })).toEqual({ port: '1~65535 사이의 숫자를 입력하세요' });
-    expect(issues({ ...email, to: 'b@example.com, nope' })).toEqual({ to: '메일 주소 형식이 아닌 값이 있습니다' });
+    expect(issues({ ...email, to: 'b@example.com, nope' })).toEqual({ to: '받는 주소를 name@example.com 형식으로 입력하세요' });
     expect(issues({ ...email, to: ' , ' })).toEqual({ to: '받는 주소를 하나 이상 입력하세요' });
     expect(issues({ ...email, password: 'p', security: 'none' })).toHaveProperty('password');
     expect(issues({ ...email, password: 'p', security: 'tls' })).toEqual({});

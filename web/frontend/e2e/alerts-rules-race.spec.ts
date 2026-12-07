@@ -21,13 +21,13 @@ for (const outcome of ['success', 'failure'] as const) {
 
     await page.goto('./alerts?tab=rules');
     const grid = page.getByRole('table', { name: '알림 규칙 그리드' });
-    await grid.getByRole('row', { name: /규칙 a/ }).getByRole('button', { name: '수정' }).click();
+    await grid.getByRole('row', { name: /규칙 a/ }).getByRole('button', { name: / 수정$/ }).click();
     const panel = page.getByRole('dialog', { name: '알림 규칙 수정' });
     await expect(panel).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
 
-    await grid.getByRole('row', { name: /규칙 b/ }).getByRole('button', { name: '수정' }).click();
+    await grid.getByRole('row', { name: /규칙 b/ }).getByRole('button', { name: / 수정$/ }).click();
     await expect(page.locator('#rule-name')).toHaveValue('규칙 b');
 
     const late = page.waitForResponse((res) => res.url().endsWith('/alert-rules/a'));
@@ -41,6 +41,6 @@ for (const outcome of ['success', 'failure'] as const) {
     // 패널 바깥(스크림)을 누르면 닫히고, 연 버튼으로 포커스가 돌아온다.
     await page.mouse.click(20, 300);
     await expect(panel).toBeHidden();
-    await expect(grid.getByRole('row', { name: /규칙 b/ }).getByRole('button', { name: '수정' })).toBeFocused();
+    await expect(grid.getByRole('row', { name: /규칙 b/ }).getByRole('button', { name: / 수정$/ })).toBeFocused();
   });
 }

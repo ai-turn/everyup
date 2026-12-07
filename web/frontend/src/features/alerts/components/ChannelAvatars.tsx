@@ -27,7 +27,8 @@ export function ChannelAvatars({ rule, channels, failed }: { rule: AlertRule; ch
   }
 
   // 실제로 보낼 곳이 없으면 정상 규칙과 똑같이 보이지 않게 말한다(A-13).
-  if (!ruleChannels.some(c => c.isEnabled)) {
+  const enabled = ruleChannels.filter(c => c.isEnabled);
+  if (enabled.length === 0) {
     return (
       <span className="inline-flex max-w-full items-center gap-1.5 type-control text-attn-text">
         <BellOff />
@@ -36,29 +37,34 @@ export function ChannelAvatars({ rule, channels, failed }: { rule: AlertRule; ch
     );
   }
 
-  const visible = ruleChannels.slice(0, MAX_CHANNEL_AVATARS);
-  const overflow = ruleChannels.length - visible.length;
+  // 꺼진 채널은 아바타를 흐리게 그리지 않고 줄에서 뺀 뒤 수만 글로 붙인다. 반투명 아이콘은 테마마다 1.7~2.4:1이었다(alerts#8).
+  const off = ruleChannels.length - enabled.length;
+  const visible = enabled.slice(0, MAX_CHANNEL_AVATARS);
+  const overflow = enabled.length - visible.length;
   const names = ruleChannels.map(c => c.isEnabled ? c.name : `${c.name} (꺼짐)`).join(', ');
 
   return (
     // 아바타는 아이콘뿐이라 채널 이름을 접근 이름으로 준다(A-15).
-    <Tooltip content={names} focusable><div role="img" aria-label={`알림 채널: ${names}`} className="flex items-center">
-      {visible.map((ch, i) => {
-        const style = getChannelStyle(ch.type);
-        return (
-          <div
-            key={ch.id}
-            className={`flex h-6 w-6 items-center justify-center rounded-md ring-2 ring-surface ${style.bg} ${i > 0 ? '-ml-1.5' : ''} ${ch.isEnabled ? '' : 'opacity-40'}`}
-          >
-            <ChannelIcon type={ch.type} size={13} className={style.text} />
-          </div>
-        );
-      })}
-      {overflow > 0 && (
-        <span className="-ml-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-surface-hover type-caption text-text-muted ring-2 ring-surface">
-          +{overflow}
-        </span>
-      )}
+    <Tooltip content={names} focusable><div role="img" aria-label={`알림 채널: ${names}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="flex items-center">
+        {visible.map((ch, i) => {
+          const style = getChannelStyle(ch.type);
+          return (
+            <span
+              key={ch.id}
+              className={`flex h-6 w-6 items-center justify-center rounded-md ${style.bg} ${i > 0 ? '-ml-1' : ''}`}
+            >
+              <ChannelIcon type={ch.type} size={13} className={style.text} />
+            </span>
+          );
+        })}
+        {overflow > 0 && (
+          <span className="-ml-1 flex h-6 min-w-6 items-center justify-center rounded-md border border-border bg-surface px-1 type-caption tabular-nums text-text-muted">
+            +{overflow}
+          </span>
+        )}
+      </span>
+      {off > 0 && <span className="type-caption tabular-nums text-text-muted">꺼짐 {off}</span>}
     </div></Tooltip>
   );
 }
