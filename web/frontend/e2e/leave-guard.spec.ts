@@ -73,7 +73,7 @@ test('a channel page with typed input asks before a link leaves it', async ({ pa
 
 test('a maintenance dialog with typed input asks on browser back and keeps the draft', async ({ page }) => {
   await page.goto('./settings');
-  await page.getByRole('link', { name: /점검 시간 관리/ }).click();
+  await page.locator('#main-content').getByRole('link', { name: /^점검 시간/ }).click();
   await page.getByRole('button', { name: '점검 추가' }).click();
   const dialog = page.getByRole('dialog', { name: '점검 추가' });
   await dialog.getByRole('textbox', { name: '이름' }).fill('DB 업그레이드');

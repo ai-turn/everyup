@@ -39,7 +39,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   PASSWORD_CHANGE_REQUIRED: '임시 비밀번호를 먼저 바꾸세요.',
   WRONG_PASSWORD: '현재 비밀번호가 맞지 않습니다. 임시 비밀번호를 받았다면 그 값을 입력하세요.',
   LAST_ADMIN: '활성 관리자가 한 명은 남아야 합니다. 다른 사용자를 먼저 관리자로 바꾸세요.',
-  SELF_CHANGE: '자기 계정의 역할과 상태는 바꿀 수 없습니다. 다른 관리자에게 요청하세요.',
+  SELF_CHANGE: '내 역할과 상태는 바꿀 수 없습니다. 다른 관리자에게 요청하세요.',
   USERNAME_TAKEN: '같은 이메일의 사용자가 이미 있습니다. 다른 이메일을 입력하세요.',
   USER_DISABLED: '비활성화된 사용자입니다. 먼저 다시 활성화하세요.',
   LINK_INVALID: '만료되었거나 이미 사용한 링크입니다. 관리자에게 새 링크를 요청하세요.',

@@ -18,7 +18,7 @@ async function openInApp(page: Page, path: string) {
 
 test('an admin invites a viewer, the invitee accepts, and the app turns read-only for them', async ({ page }) => {
   await page.goto('./settings');
-  await page.getByRole('link', { name: /사용자 관리/ }).click();
+  await page.locator('#main-content').getByRole('link', { name: /^사용자/ }).click();
   await expect(page).toHaveURL(/\/settings\/users$/);
   const table = page.getByRole('table', { name: '사용자 목록' });
   await expect(table.getByText('데모 관리자')).toBeVisible();
@@ -83,10 +83,10 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
 
   // 환경 설정: 사용자 관리 대신 권한 안내, 설정 컨트롤은 꺼지고 계정 초기화는 없다.
   await sidebar.getByRole('link', { name: /환경 설정/ }).click();
-  await expect(page.getByText(/읽기 전용 계정입니다/)).toBeVisible();
-  await expect(page.getByRole('link', { name: /사용자 관리/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /API 토큰 관리/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /감사 로그 보기/ })).toHaveCount(0);
+  await expect(page.getByText(/설정 변경은 .*에게 요청하세요/)).toBeVisible();
+  await expect(page.locator('#main-content').getByRole('link', { name: /^사용자/ })).toHaveCount(0);
+  await expect(page.locator('#main-content').getByRole('link', { name: /^API 토큰/ })).toHaveCount(0);
+  await expect(page.locator('#main-content').getByRole('link', { name: /^감사 로그/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '모든 계정 삭제' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: '수집 주기' }).getByRole('button').first()).toBeDisabled();
   await expect(page.getByRole('button', { name: '비밀번호 변경' })).toBeVisible();
@@ -127,7 +127,7 @@ test('row menus follow the account state, and the admin cannot lock themself out
 
   // 재설정 링크는 24시간짜리 경로로 나온다.
   await table.getByRole('button', { name: '박지호 더보기' }).click();
-  await page.getByRole('menuitem', { name: '비밀번호 재설정 링크' }).click();
+  await page.getByRole('menuitem', { name: '비밀번호 재설정 링크 만들기' }).click();
   await expect(page.getByLabel('재설정 링크', { exact: true })).toHaveText(/^\/reset\//);
   await page.getByRole('dialog', { name: '비밀번호 재설정 링크' }).getByRole('button', { name: '닫기' }).last().click();
 

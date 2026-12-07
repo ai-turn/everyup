@@ -11,6 +11,6 @@ const loadSummary = () => api.getMaintenanceWindows().then((windows) => {
 
 /** 환경 설정 홈 `관리` 목록의 점검 시간 줄. 목록과 편집은 하위 페이지(/settings/maintenance)에 있다(목업 §3.1). */
 export function MaintenanceRow() {
-  return <SummaryRow to={MAINTENANCE_PATH} icon={CalendarClock} title="점검 시간 관리" load={loadSummary}
+  return <SummaryRow to={MAINTENANCE_PATH} icon={CalendarClock} title="점검 시간" load={loadSummary}
     failedTitle="점검 시간을 불러오지 못했습니다" retryLabel="점검 시간 다시 시도" />;
 }

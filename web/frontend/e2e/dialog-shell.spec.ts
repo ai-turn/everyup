@@ -56,11 +56,11 @@ for (const viewport of VIEWPORTS) {
 
     test('the API token dialogs keep their only submit and close buttons on screen', async ({ page }) => {
       await page.goto('./settings/api-tokens');
-      await page.getByRole('button', { name: '토큰 만들기' }).click();
-      const create = page.getByRole('dialog', { name: '토큰 만들기' });
-      await expectInViewport(page, create.getByRole('button', { name: '만들기' }));
+      await page.getByRole('button', { name: '토큰 추가' }).click();
+      const create = page.getByRole('dialog', { name: '토큰 추가' });
+      await expectInViewport(page, create.getByRole('button', { name: '추가', exact: true }));
       await create.getByLabel('이름').fill('ci-nightly');
-      await create.getByRole('button', { name: '만들기' }).click();
+      await create.getByRole('button', { name: '추가', exact: true }).click();
       // 한 번만 보이는 토큰 창은 아래의 닫기만 닫는다(✕·Escape 없음).
       const created = page.getByRole('dialog', { name: 'ci-nightly 토큰' });
       await expectInViewport(page, created);

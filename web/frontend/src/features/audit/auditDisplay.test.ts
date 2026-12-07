@@ -36,7 +36,7 @@ describe('describeAudit', () => {
 
   it('shows body views by trace and unwired writes as the request', () => {
     expect(describeAudit({ ...base, kind: 'body', action: 'trace.body.view', traceId: '4f2a9c1e7b3d8a20', metadata: '{"capturedBodyEvents":2}' }))
-      .toMatchObject({ target: '4f2a9c1e7b3d', mono: true, note: '본문 2건' });
+      .toMatchObject({ subject: '트레이스', target: '4f2a9c1e7b3d', mono: true, verb: '캡처된 바디 열람', note: '2건' });
     expect(describeAudit({ ...base, kind: 'monitor', action: 'api.post', target: '/same-host-dismissals' }))
       .toMatchObject({ subject: 'POST', target: '/same-host-dismissals', mono: true, note: '변경 상세 없음' });
   });
@@ -46,6 +46,18 @@ describe('describeAudit', () => {
       .toMatchObject({ subject: 'API 토큰', target: 'grafana', verb: '만듦', note: '읽기, 만료 없음' });
     expect(describeAudit({ ...base, kind: 'token', action: 'token.rejected', target: 'ci', metadata: '{"reason":"revoked","count":42}' }))
       .toMatchObject({ verb: '요청 거부', note: '폐기된 토큰, 1시간 안에 42회', tone: 'crit' });
+  });
+
+  it('tells deleting an app from unlinking one of its signals', () => {
+    expect(describeAudit({ ...base, kind: 'monitor', action: 'app.delete', target: 'checkout' })).toMatchObject({ subject: '앱', verb: '삭제' });
+    const unlink = describeAudit({ ...base, kind: 'monitor', action: 'app.update', target: 'checkout', changes: [{ field: 'signals', before: ['logs', 'traces'], after: ['logs'] }] });
+    expect(unlink).toMatchObject({ subject: '앱', verb: '연결 해제' });
+    expect(unlink.note).toBeTruthy();
+    expect(describeAudit({ ...base, kind: 'monitor', action: 'app.update', changes: [{ field: 'name', before: 'a', after: 'b' }] }).verb).toBe('수정');
+  });
+
+  it("reads the lock length from the record, not from today's setting", () => {
+    expect(describeAudit({ ...base, kind: 'auth', action: 'auth.login.locked', metadata: '{"minutes":30}' })).toMatchObject({ verb: '잠금', note: '30분', tone: 'crit' });
   });
 
   it('falls back to the action for one it does not know', () => {
@@ -64,6 +76,10 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('weekdays', [1, 3])).toBe('월, 수');
     expect(formatAuditValue('entries', [{ name: 'API' }, { name: 'Web' }])).toBe('API, Web');
     expect(formatAuditValue('config', '(바뀜)')).toBe('(바뀜)');
+    expect(formatAuditValue('interval', 90)).toBe('1분 30초');
+    expect(formatAuditValue('timeout', 10)).toBe('10초');
+    expect(formatAuditValue('actor', 'user:2', [{ value: 'user:2', kind: 'user', name: '이서연' }])).toBe('이서연');
+    expect(formatAuditValue('actor', 'user:9')).toBe('user:9');
   });
 });
 

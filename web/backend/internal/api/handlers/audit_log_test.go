@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -199,6 +200,9 @@ func TestAudit_ExportIsAdminOnlyCSVAndRecorded(t *testing.T) {
 		t.Fatalf("export status=%d type=%s", resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
 	text := string(body)
+	if n := strings.Count(strings.TrimSpace(text), "\n"); resp.Header.Get("X-Audit-Count") != fmt.Sprint(n) {
+		t.Fatalf("X-Audit-Count=%q, want the %d data rows", resp.Header.Get("X-Audit-Count"), n)
+	}
 	if !strings.HasPrefix(text, "\xEF\xBB\xBF시각,") {
 		t.Fatalf("CSV must start with a BOM and the header row: %q", text[:min(40, len(text))])
 	}

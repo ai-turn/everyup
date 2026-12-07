@@ -1,11 +1,11 @@
-import { useId, useState } from 'react';
-import { Button, Input, OptionText } from '../../components/common';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button, Input } from '../../components/common';
 import { FormSidePanel } from '../../components/common/FormSidePanel';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { api, type InviteInput, type InviteResult } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
-import { LinkBox, RoleOptions, SecretBox } from './UserDialogs';
+import { LinkBox, RadioOption, RoleOptions, SecretBox } from './UserDialogs';
 import { UserPlus } from 'lucide-react';
 
 const METHODS: { value: InviteInput['method']; title: string; description: string }[] = [
@@ -35,22 +35,35 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
   const [errors, setErrors] = useState<{ username?: string; form?: string }>({});
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<InviteResult | null>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const dirty = !result && Boolean(draft.name.trim() || draft.username.trim());
   const leave = useLeaveGuard(open && dirty);
   // 닫기·취소는 사용자가 고른 것이라 묻지 않는다. Escape는 입력이 남았으면 묻는다(leave.dismiss).
   const close = () => { leave.release(); onClose(); };
+  // 결과가 폼을 바꿔 끼우면 포커스가 있던 `초대` 버튼이 사라진다. 결과 묶음으로 옮겨 결과 문장을 바로 읽게 한다.
+  useEffect(() => { if (result) resultRef.current?.focus(); }, [result]);
+
+  const emailError = (message: string) => {
+    setErrors({ username: message });
+    document.getElementById(`${formId}-email`)?.focus();
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!draft.username.trim()) { setErrors({ username: '이메일을 입력하세요' }); return; }
+    const username = draft.username.trim();
+    if (!username) { emailError('이메일을 입력하세요'); return; }
+    // 서버는 #이 든 로그인 ID를 받지 않는다(handlers/users.go). 보내기 전에 칸에서 알린다.
+    if (username.includes('#')) { emailError('#이 없는 이메일을 입력하세요'); return; }
     setSaving(true);
     setErrors({});
     try {
       setResult(await api.inviteUser(draft));
       onInvited();
     } catch (error) {
-      const message = getErrorMessage(error);
-      setErrors((error as { code?: string }).code === 'USERNAME_TAKEN' ? { username: message } : { form: message });
+      const code = (error as { code?: string }).code;
+      if (code === 'USERNAME_TAKEN') emailError(getErrorMessage(error));
+      else if (code === 'INVALID_INPUT') emailError('이메일 형식을 확인하세요');
+      else setErrors({ form: getErrorMessage(error) });
     } finally {
       setSaving(false);
     }
@@ -68,42 +81,42 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
     <FormSidePanel mode="push" open={open} title="사용자 초대" onClose={close} onDismiss={() => leave.dismiss(close)} footer={footer}>
       {leave.dialog}
       {result ? (
-        <div role="status" className="space-y-item">
+        <section ref={resultRef} tabIndex={-1} aria-labelledby={`${formId}-result`} className="space-y-item outline-none">
           {result.link ? <>
-            <p className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 링크를 전달하세요.</p>
+            <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 링크를 전달하세요.</p>
             <LinkBox link={result.link} />
-            <p className="type-caption text-text-muted">이 창을 닫아도 목록의 더보기에서 링크를 다시 만들 수 있습니다.</p>
+            <p className="type-caption-stack text-text-muted">링크를 잃어버리면 목록의 메뉴에서 다시 만드세요.</p>
           </> : <>
-            <p className="type-body text-text"><span className="font-medium">{name}</span> 님을 추가했습니다. 임시 비밀번호는 지금만 보입니다.</p>
+            <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 임시 비밀번호는 지금만 보입니다.</p>
             <SecretBox value={result.temporary_password ?? ''} label="임시 비밀번호" toastMessage="임시 비밀번호를 복사했습니다" />
-            <p className="type-caption text-text-muted">첫 로그인 때 비밀번호 변경을 요구합니다. 잊으면 더보기에서 재설정 링크를 만듭니다.</p>
+            <p className="type-caption-stack text-text-muted">첫 로그인 때 새 비밀번호로 바꾸게 됩니다. 잊으면 목록의 메뉴에서 재설정 링크를 만드세요.</p>
           </>}
-        </div>
+        </section>
       ) : (
         <form id={formId} onSubmit={(event) => void submit(event)} noValidate>
-          <fieldset className="space-y-heading">
+          <fieldset className="space-y-group">
             {errors.form && <p role="alert" className="type-body text-crit-text">{errors.form}</p>}
-            <Field label="이름" htmlFor={`${formId}-name`}>
-              {/* 패널은 비모달이라 열릴 때 첫 컨트롤로 포커스가 온다(FormSidePanel). */}
-              <Input id={`${formId}-name`} maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-            </Field>
-            <Field label="이메일" htmlFor={`${formId}-email`} required error={errors.username} hint="로그인 ID로 씁니다. 메일은 보내지 않습니다.">
-              <Input id={`${formId}-email`} type="email" autoComplete="off" maxLength={200} value={draft.username} invalid={Boolean(errors.username)}
-                onChange={(e) => { setDraft({ ...draft, username: e.target.value }); setErrors({}); }} />
-            </Field>
+            <div className="space-y-heading">
+              <Field label="이름" htmlFor={`${formId}-name`}>
+                <Input id={`${formId}-name`} data-autofocus maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              </Field>
+              <Field label="이메일" htmlFor={`${formId}-email`} required error={errors.username} hint="로그인 ID로 씁니다. 메일은 보내지 않습니다.">
+                <Input id={`${formId}-email`} name="email" type="email" autoComplete="off" spellCheck={false} maxLength={200} value={draft.username} invalid={Boolean(errors.username)}
+                  onChange={(e) => { setDraft({ ...draft, username: e.target.value }); setErrors({}); }} />
+              </Field>
+            </div>
             <fieldset>
               <legend className="mb-label type-label text-text-muted">역할</legend>
               <RoleOptions name="invite-role" value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />
             </fieldset>
-            <fieldset className="space-y-label">
+            <fieldset>
               <legend className="mb-label type-label text-text-muted">초대 방식</legend>
-              {METHODS.map((option) => (
-                <label key={option.value} className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 hover:bg-surface-hover">
-                  <input type="radio" name="invite-method" value={option.value} checked={draft.method === option.value}
-                    onChange={() => setDraft({ ...draft, method: option.value })} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-                  <OptionText title={option.title} description={option.description} />
-                </label>
-              ))}
+              <div className="-my-2">
+                {METHODS.map((option) => (
+                  <RadioOption key={option.value} name="invite-method" value={option.value} checked={draft.method === option.value}
+                    onChange={() => setDraft({ ...draft, method: option.value })} title={option.title} description={option.description} />
+                ))}
+              </div>
             </fieldset>
           </fieldset>
         </form>
