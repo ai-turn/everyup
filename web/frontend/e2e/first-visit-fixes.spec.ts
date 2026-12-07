@@ -48,7 +48,7 @@ test('a nested trace button opens with Enter and Space and restores focus', asyn
     await trace.focus();
     await trace.press(key);
     await expect(dialog, key).toBeVisible();
-    await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+    await dialog.getByRole('button', { name: '트레이스 상세 닫기', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(trace, key).toBeFocused();
   }

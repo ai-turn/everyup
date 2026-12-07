@@ -46,7 +46,7 @@ test('direct setup uses an external endpoint and waits for actual data', async (
   await dialog.getByRole('button', { name: '처음 설정', exact: true }).click();
   await dialog.getByRole('combobox', { name: '앱 언어' }).click();
   await page.getByRole('option', { name: 'Go', exact: true }).click();
-  await expect(dialog.getByRole('link', { name: 'Go SDK 설정 예제' })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Go SDK 시작 안내' })).toBeVisible();
   await dialog.getByLabel('EveryUp 외부 연결 주소').fill('http://localhost:3001');
   await expect(dialog.getByRole('button', { name: '환경 변수 복사' })).toBeDisabled();
 });

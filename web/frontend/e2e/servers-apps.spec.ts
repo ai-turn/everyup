@@ -46,7 +46,7 @@ test('the metrics tab lists only the apps that send metrics, the worst first', a
   await rowNames(page, '메트릭 앱').filter({ hasText: 'notification-worker' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications\\?tab=metrics$`));
   await page.getByRole('button', { name: '연결 중지' }).click();
-  await page.getByRole('dialog', { name: '직접 수집 연결을 중지할까요?' }).getByRole('button', { name: '연결 중지' }).click();
+  await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
   await expect(page.getByText('연결 비활성화됨').first()).toBeVisible();
   await page.goBack();
   await expect(rowNames(page, '메트릭 앱')).toHaveText(['notification-worker', 'billing-worker']);
@@ -93,7 +93,7 @@ test('connecting API requests to an empty server keeps the key guidance and land
   await page.goto(`./servers/${EMPTY}/api`);
   await panel(page).getByRole('button', { name: 'API 요청 연결' }).click();
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await expect(dialog.getByText('연결 정보를 확인하고 있습니다…')).toHaveCount(0);
+  await expect(dialog.getByText('연결 정보를 불러오는 중…')).toHaveCount(0);
   await dialog.getByLabel('앱 이름').fill('staging-api');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
@@ -130,7 +130,7 @@ test('detaching metrics from an app with logs stays on the app and on its server
   await page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^메트릭/ }).click();
   await rowNames(page, '메트릭 앱').filter({ hasText: 'notification-worker' }).click();
   await (await menuItem(page.locator('#main-content header').first(), '메트릭 연결 해제')).click();
-  await page.getByRole('dialog', { name: '메트릭 연결을 해제할까요?' }).getByRole('button', { name: '메트릭 연결 해제' }).click();
+  await page.getByRole('dialog', { name: /의 메트릭 연결을 해제할까요\?$/ }).getByRole('button', { name: '메트릭 연결 해제' }).click();
   // 로그가 남았으므로 이 앱의 첫 탭(로그)이다. 메트릭 탭은 연결 전이 된다.
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications$`));
   await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText('로그');

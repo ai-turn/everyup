@@ -85,11 +85,11 @@ test('API targets recover after a failed load', async ({ page }) => {
   await mockApi(page, state);
   await page.goto('./servers/server-1/api');
   const panel = page.getByRole('tabpanel');
-  await expect(panel.getByText('API 요청 앱 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(panel.getByText('API 요청 연결 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   state.failList = false;
   await panel.getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(panel.getByRole('table', { name: 'API 요청 앱' }).getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
-  await expect(panel.getByText('API 요청 앱 정보를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
+  await expect(panel.getByText('API 요청 연결 정보를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
 });
 
 test('limited statistics do not display a partial period as a complete chart', async ({ page }) => {
@@ -105,10 +105,10 @@ test('request failures remain distinct from zero results and recover on retry', 
   await page.goto('./servers/server-1/api/api-test');
   const results = page.getByRole('region', { name: '요청 결과' });
   await expect(results.getByText('API 요청을 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(results.getByText('이 기간에 수집된 HTTP 요청이 없습니다', { exact: true })).toHaveCount(0);
+  await expect(results.getByText('최근 6시간 동안 받은 API 요청이 없습니다', { exact: true })).toHaveCount(0);
   state.failRequests = false;
   await results.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(results.getByText('이 기간에 수집된 HTTP 요청이 없습니다', { exact: true })).toBeVisible();
+  await expect(results.getByText('최근 6시간 동안 받은 API 요청이 없습니다', { exact: true })).toBeVisible();
 });
 
 function requestRows(): ApiRequest[] {
@@ -130,7 +130,8 @@ test('request paths advertise their trace panel and support pointer and keyboard
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./servers/server-1/api/api-test');
     const table = page.getByRole('table', { name: 'API 요청 목록' });
-    const trigger = table.getByRole('button', { name: 'GET 200 /v1/payments 트레이스 상세 열기', exact: true });
+    // 접근 가능한 이름은 보이는 글자(경로)로 시작한다(WCAG 2.5.3).
+    const trigger = table.getByRole('button', { name: '/v1/payments 트레이스 상세 열기, GET 200', exact: true });
     await expect(trigger.getByText('트레이스 상세', { exact: true })).toHaveCount(0);
     const path = trigger.getByText('/v1/payments', { exact: true });
     await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
@@ -150,7 +151,7 @@ test('request paths advertise their trace panel and support pointer and keyboard
     const panel = page.getByRole('dialog', { name: '트레이스 상세', exact: true });
     await expect(panel).toBeVisible();
     await expect(panel.getByText('trace-0', { exact: true })).toBeVisible();
-    await panel.getByRole('button', { name: '닫기', exact: true }).click();
+    await panel.getByRole('button', { name: '트레이스 상세 닫기', exact: true }).click();
     // The reopened panel slides in under a resting pointer; keep the pointer away so no hover tooltip opens.
     await page.mouse.move(0, 0);
     await expect(trigger).toBeFocused();
@@ -194,7 +195,7 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   await page.keyboard.press('ArrowLeft');
   await expect(requestsTab).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: '오류만', exact: true }).click();
-  await expect(results.getByText('검색 결과 2건', { exact: true })).toBeVisible();
+  await expect(results.getByText('조건에 맞는 요청 2건', { exact: true })).toBeVisible();
   await expect(results.getByText('/orders/0', { exact: true })).toBeVisible();
   await expect(results.getByText('/orders/1', { exact: true })).toHaveCount(0);
   await page.reload();
@@ -209,7 +210,7 @@ test('investigation range, filters, pagination and tabs survive reload', async (
 test('trace and path filters are visible, removable and preserve the range', async ({ page }) => {
   await mockApi(page, { requests: requestRows(), queries: [] });
   await page.goto('./servers/server-1/api/api-test?range=1h&traceId=trace-0&q=orders');
-  await expect(page.getByLabel('적용한 요청 필터')).toContainText('traceId: trace-0');
+  await expect(page.getByLabel('적용한 요청 필터')).toContainText('트레이스 ID: trace-0');
   await expect(page.getByRole('textbox', { name: '요청 경로 검색' })).toHaveValue('orders');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
   await expect(page.getByRole('region', { name: '요청 결과' })).toContainText('전체 35건');
@@ -257,12 +258,12 @@ test('late request responses cannot replace a newer search result', async ({ pag
   await search.fill('/orders/0');
   await search.press('Enter');
   const results = page.getByRole('region', { name: '요청 결과' });
-  await expect(results).toContainText('검색 결과 1건');
+  await expect(results).toContainText('조건에 맞는 요청 1건');
   const pending = page.waitForResponse(response => response.url().includes('/requests?') && !new URL(response.url()).searchParams.has('search'));
   release();
   await (await pending).finished();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve(null))));
-  await expect(results).toContainText('검색 결과 1건');
+  await expect(results).toContainText('조건에 맞는 요청 1건');
   await expect(results.getByText('/orders/1', { exact: true })).toHaveCount(0);
 });
 
@@ -276,11 +277,12 @@ test('long service names and request paths remain accessible on narrow screens',
     await page.goto('./servers/server-1/api/api-test');
     await expect(page.getByRole('heading', { level: 1, name: '아주 긴 주문 처리 서비스 '.repeat(8).trim(), exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const path = page.getByRole('button', { name: `GET 200 ${rows[0].path} 트레이스 상세 열기`, exact: true });
+    const path = page.getByRole('button', { name: `${rows[0].path} 트레이스 상세 열기, GET 200`, exact: true });
     await expect(path).toBeVisible();
     await expect(path).not.toHaveAttribute('title');
+    // 잘린 경로는 버튼 자기 포커스로 전체 경로를 연다(Tooltip overflow).
     await path.focus();
-    await expect(page.getByRole('tooltip')).toHaveText(`${rows[0].path}: 트레이스 상세를 오른쪽 패널에서 열기`);
+    await expect(page.getByRole('tooltip')).toHaveText(rows[0].path);
     expect(await page.locator('#main-content').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
 });
@@ -289,27 +291,27 @@ test('long service names and request paths remain accessible on narrow screens',
 test('an app that never received traces says so in its panel and opens setup guidance', async ({ page }) => {
   await mockApi(page, { logsReceived: true, queries: [] });
   await page.goto('./servers/server-1/api/api-test');
-  await expect(page.getByText('아직 수신한 API 요청이 없습니다', { exact: true })).toBeVisible();
+  await expect(page.getByText('아직 받은 API 요청이 없습니다', { exact: true })).toBeVisible();
   await expect(page.locator('details').filter({ hasText: '수집 설정 안내' })).toHaveAttribute('open', '');
 });
 
-// 옛 API 목록의 "요약 하나가 실패해도 대상은 보이고 그 요약만 다시 시도한다"를 패널의 상태코드 분포로 옮겼다.
+// 옛 API 목록의 "요약 하나가 실패해도 대상은 보이고 그 요약만 다시 시도한다"를 패널의 상태 코드 분포로 옮겼다.
 test('a status distribution failure keeps the app and its requests visible and retries only the distribution', async ({ page }) => {
   const state: ApiState = { failSummary: true, requests: requestRows(), received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
   const panel = page.getByRole('tabpanel');
-  const failure = panel.getByRole('status').filter({ hasText: '상태코드 분포를 불러오지 못했습니다' });
+  const failure = panel.getByRole('status').filter({ hasText: '상태 코드 분포를 불러오지 못했습니다' });
   await expect(failure).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'orders-api', exact: true })).toBeVisible();
   await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
   await expect(page.getByRole('region', { name: '요청 결과' })).toContainText('전체 35건');
   const requestReads = state.queries.filter(url => url.pathname.endsWith('/requests')).length;
   state.failSummary = false;
-  await failure.getByRole('button', { name: '다시 시도', exact: true }).click();
-  const distribution = page.getByRole('group', { name: '상태코드 필터' });
+  await failure.getByRole('button', { name: '분포 다시 시도', exact: true }).click();
+  const distribution = page.getByRole('group', { name: '상태 코드 필터' });
   await expect(distribution.getByRole('button', { name: /^2xx/ })).toBeVisible();
-  await expect(panel.getByText('상태코드 분포를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
+  await expect(panel.getByText('상태 코드 분포를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
   expect(state.queries.filter(url => url.pathname.endsWith('/requests')).length).toBe(requestReads);
 });
 
@@ -323,11 +325,11 @@ test('endpoint rows and status classes filter the request list', async ({ page }
   await endpoint.click();
   await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
   expect(new URL(page.url()).searchParams.get('pathTemplate')).toBe('/orders');
-  await expect(results).toContainText('검색 결과 0건');
+  await expect(results).toContainText('조건에 맞는 요청 0건');
   await page.getByRole('button', { name: 'GET /orders/:id 요청만 보기', exact: true }).click();
-  await expect(results).toContainText('검색 결과 35건');
+  await expect(results).toContainText('조건에 맞는 요청 35건');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
-  await page.getByRole('group', { name: '상태코드 필터' }).getByRole('button', { name: /^5xx/ }).click();
+  await page.getByRole('group', { name: '상태 코드 필터' }).getByRole('button', { name: /^5xx/ }).click();
   expect(new URL(page.url()).searchParams.get('status')).toBe('5xx');
-  await expect(results).toContainText('검색 결과 1건');
+  await expect(results).toContainText('조건에 맞는 요청 1건');
 });

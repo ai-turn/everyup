@@ -4,10 +4,10 @@ import { useSearchParams } from 'react-router-dom';
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
 import {
-  ResponsiveContainer, BarChart, Bar, Cell,
+  ResponsiveContainer, BarChart, Bar, ReferenceArea,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, fillBuckets, formatTimeTick, gridProps,
   niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
@@ -17,7 +17,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import { formatDateTime } from '../../../utils/incidentFormat';
-import { ChartGantt, CircleAlert, ScrollText, X } from 'lucide-react';
+import { ChartGantt, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
 
 interface BaseProps {
@@ -56,7 +56,8 @@ const LEVEL_BAR: { key: keyof Omit<LogHistogramBucket, 'time'>; color: string; n
   { key: 'warn',  color: '', name: 'warn' },
   { key: 'info',  color: 'var(--chart-1)', name: 'info' },
   { key: 'debug', color: 'var(--chart-4)', name: 'debug' },
-  { key: 'trace', color: 'var(--wait)', name: 'trace' },
+  // chart-5: Latte·Gruvbox·Solarized는 wait과 chart-4(debug)가 같은 값이라 나란한 두 막대가 갈리지 않았다(DESIGN §1.5).
+  { key: 'trace', color: 'var(--chart-5)', name: 'trace' },
 ];
 
 const LOG_LEVELS: { value: LogLevel | ''; label: string }[] = [
@@ -146,7 +147,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
             <CartesianGrid {...gridProps(theme)} />
             <XAxis {...timeXAxisProps(theme, span)} padding={{ left: 6, right: 6 }} />
             <YAxis {...yAxisProps(theme, 36)} {...niceYAxis(peak)} allowDecimals={false} />
-            <Tooltip content={({ active, label, payload }) => (
+            <Tooltip isAnimationActive={false} content={({ active, label, payload }) => (
               <ChartTooltip
                 active={active}
                 label={label}
@@ -159,13 +160,14 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
               />
             )} />
             <ActiveBucketSync onChange={syncHovered} />
+            {/* 고른 구간은 강조색 바탕과 테두리로 감싼다. 다른 막대를 흐리게(0.35) 하던 때는 흐린 막대가 3:1 아래로 떨어져 읽히지 않았다. */}
+            {emphasized !== null && emphasized !== undefined && (
+              <ReferenceArea x1={emphasized - bucketMs / 2} x2={emphasized + bucketMs / 2} ifOverflow="hidden"
+                fill="var(--accent)" fillOpacity={0.12} stroke="var(--accent)" strokeWidth={1} />
+            )}
             {LEVEL_BAR.map((l) => (
               // A surface-coloured stroke leaves a hairline between stacked segments.
-              <Bar key={l.key} dataKey={l.key} stackId="lv" fill={barColor(l.key, l.color)} stroke={theme.surfaceColor} strokeWidth={1} name={l.name} isAnimationActive={false}>
-                {data.map((b) => (
-                  <Cell key={b.t} fillOpacity={emphasized === null || b.t === emphasized ? 1 : 0.35} />
-                ))}
-              </Bar>
+              <Bar key={l.key} dataKey={l.key} stackId="lv" fill={barColor(l.key, l.color)} stroke={theme.surfaceColor} strokeWidth={1} name={l.name} isAnimationActive={false} />
             ))}
           </BarChart>
         </ResponsiveContainer>
@@ -173,7 +175,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       {/* 키보드로 고른 구간 — 보이는 사용자와 스크린리더 모두에게 같은 문장 */}
       <p aria-live="polite" className="mt-1 type-caption text-text-faint tabular-nums">
         {kbdBucket && `${formatTimeTick(kbdBucket.t)} ~ ${formatTimeTick(kbdBucket.t + bucketMs)} · ${
-          LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'} · Enter로 이 구간만 보기`}
+          LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'}. Enter로 이 구간만 보기`}
       </p>
     </ChartCard>
   );
@@ -202,36 +204,40 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
 
   // 행 전체를 role=button으로 두면 안의 트레이스 버튼이 중첩 인터랙티브가 된다(axe nested-interactive).
   // 마우스는 행 어디를 눌러도 펼치고, 키보드·스크린리더는 끝의 펼침 버튼을 쓴다.
+  // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자가 같은 surface-hover라, 행이 채워지면 그 경계와 hover가 사라졌다.
   return (
     <div
-      className={`rounded-md px-4 py-3 transition-colors ${hasMeta ? 'cursor-pointer hover:bg-surface-hover' : ''}`}
+      className={`rounded-md px-4 py-3 transition-colors ${hasMeta ? 'cursor-pointer' : ''} ${hasMeta && !expanded ? 'hover:bg-surface-hover' : ''}`}
       onClick={hasMeta ? () => setExpanded(v => !v) : undefined}
     >
-      {/* Time leads so the list scans in time order; on phones it takes its own line. */}
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 sm:flex-nowrap">
-        <time dateTime={log.createdAt} className="icon-lead w-full shrink-0 type-caption tabular-nums text-text-faint sm:w-auto">{formatDateTime(log.createdAt)}</time>
+      {/* 시각이 앞서 목록이 시간순으로 읽힌다. 시각 칸은 폭이 고정이라 메시지가 한 줄에서 시작한다.
+          목록이 좁으면(@container, 32rem 아래) 첫 줄은 시각·레벨·버튼, 메시지는 다음 줄 전체 폭이다. 한 줄이면 메시지가 버튼 옆에서 몇 글자씩 꺾였다. */}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 @lg:flex-nowrap">
+        <time dateTime={log.createdAt} className="icon-lead shrink-0 type-caption tabular-nums text-text-faint @lg:w-28">{formatDateTime(log.createdAt)}</time>
         <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
           {log.level}
         </span>
         {/* pre-wrap keeps a stack trace's lines */}
-        <p className="min-w-0 flex-1 whitespace-pre-wrap wrap-break-word font-mono text-sm text-text">{log.message}</p>
-        {log.traceId && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => { e.stopPropagation(); onOpenTrace(log.traceId!); }}
-            title="트레이스 보기"
-            // 펼침 버튼처럼 행 높이를 키우지 않는다 — 트레이스가 있는 행만 높아져 목록이 들쭉날쭉했다.
-            className="-my-1.5"
-          >
-            <ChartGantt />
-            트레이스
-          </Button>
-        )}
-        {hasMeta && (
-          <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 -mr-1.5 max-sm:h-11 max-sm:w-11"
-            onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }} />
-        )}
+        <p className="min-w-0 flex-1 whitespace-pre-wrap wrap-break-word font-mono text-sm text-text @max-lg:order-last @max-lg:basis-full">{log.message}</p>
+        <span className="ml-auto flex shrink-0 items-start gap-1 @lg:contents">
+          {log.traceId && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => { e.stopPropagation(); onOpenTrace(log.traceId!); }}
+              title="트레이스 보기"
+              // 펼침 버튼처럼 행 높이를 키우지 않는다 — 트레이스가 있는 행만 높아져 목록이 들쭉날쭉했다.
+              className="-my-1.5"
+            >
+              <ChartGantt />
+              트레이스
+            </Button>
+          )}
+          {hasMeta && (
+            <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 -mr-1.5 pressable:hover:bg-text/10 max-sm:h-11 max-sm:w-11"
+              onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }} />
+          )}
+        </span>
       </div>
       {expanded && hasMeta && (
         // Clicks and keys inside stay here — only the summary line collapses the row.
@@ -247,10 +253,11 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
                   variant="secondary"
                   size="sm"
                   onClick={() => onFilterAttribute(key, value)}
-                  title={`${key}=${value} 로 필터`}
-                  className="h-auto min-h-8 max-w-full py-1 text-left font-mono"
+                  title={`${key}=${value}인 로그만 보기`}
+                  // 긴 키도 칩 안에서 줄을 바꾼다(320px에서 키가 칩 밖으로 넘쳤다). 키 → = → 값 순서는 그대로다.
+                  className="h-auto min-h-8 max-w-full flex-wrap justify-start gap-x-0 py-1 text-left font-mono"
                 >
-                  <span className="text-text-faint">{key}</span>
+                  <span className="max-w-full wrap-anywhere text-text-faint">{key}</span>
                   <span>=</span>
                   <span className="min-w-0 break-all">{value}</span>
                 </Button>
@@ -261,7 +268,7 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
           {resource.length > 0 && (
             <div className="space-y-intra">
             <p className="type-caption text-text-faint">Resource</p>
-            <dl className="grid gap-x-4 gap-y-1 font-mono text-xs sm:grid-cols-[max-content_1fr]">
+            <dl className="grid gap-x-4 gap-y-1 font-mono text-xs/5 sm:grid-cols-[max-content_1fr]">
               {resource.map(([key, value]) => (
                 <Fragment key={key}><dt className="text-text-faint">{key}</dt><dd className="break-all text-text">{value}</dd></Fragment>
               ))}
@@ -271,7 +278,7 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
           {/* The same fields again plus anything nested — closed, since the lists above already read it. */}
           <details>
             <summary className="cursor-pointer py-1 type-caption text-text-faint max-sm:py-3">원본 JSON</summary>
-            <pre className="mt-intra text-xs font-mono text-text-muted bg-surface-hover rounded-md px-3 cell whitespace-pre-wrap break-all">
+            <pre className="mt-intra text-xs/5 font-mono text-text-muted bg-surface-hover rounded-md px-3 cell whitespace-pre-wrap break-all">
               {JSON.stringify(log.metadata, null, 2)}
             </pre>
           </details>
@@ -326,6 +333,7 @@ function ServiceLogsPanel(props: Props) {
     fingerprint: pattern,
   };
 
+  const searchRef = useRef<HTMLInputElement>(null);
   const fetch = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -360,7 +368,15 @@ function ServiceLogsPanel(props: Props) {
     }
   }, [agentId, directServiceId, serviceKey, refreshKey, level, search, attrFilter, range, page, traceId, pattern, activeBucket]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { fetch(); }, [fetch]);
+  // 머리말의 30초 갱신(refreshKey만 바뀜)은 조용히 다시 받는다. 뼈대로 바꾸면 펼친 행이 접히고 목록이 뛰었다.
+  // 조건·기간·쪽이 바뀐 조회만 뼈대를 보인다(이전 행은 다른 조건의 결과다).
+  const queryKey = JSON.stringify([directServiceId, agentId, serviceKey, level, search, attrFilter, range, page, traceId, pattern, activeBucket]);
+  const lastQuery = useRef<string | null>(null);
+  useEffect(() => {
+    const silent = lastQuery.current === queryKey;
+    lastQuery.current = queryKey;
+    fetch(silent);
+  }, [fetch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Volume histogram — follows the header range and the view filters. One trace's
   // logs fall in a bar or two of a range-wide chart, so it is left out then.
@@ -396,10 +412,14 @@ function ServiceLogsPanel(props: Props) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const hasConditions = !!(search || level || attrFilter || pattern || traceId || activeBucket !== null);
+  // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
   const clearConditions = () => {
     setSearch(''); setInputValue(''); setLevel(''); setAttrFilter(null); setPicked(null); setPage(1);
     if (pattern || traceId) setSearchParams(params => { params.delete('pattern'); params.delete('traceId'); return params; }, { replace: true });
+    searchRef.current?.focus();
   };
+  // 칩을 눌러 필터 하나를 풀면 칩이 사라진다. 포커스를 검색창으로 옮긴다.
+  const afterChipRemoved = () => searchRef.current?.focus();
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -422,41 +442,43 @@ function ServiceLogsPanel(props: Props) {
         {/* Search */}
         <form onSubmit={handleSearchSubmit} className="flex-1 min-w-48 flex gap-1.5">
           <SearchInput
+            ref={searchRef}
             wrapperClassName="flex-1"
+            aria-label="로그 메시지 검색"
             value={inputValue}
             onChange={e => setInputValue(e.target.value)}
             onClear={() => { setSearch(''); setInputValue(''); setPage(1); }}
             shortcut
-            placeholder="메시지 검색 후 Enter"
+            placeholder="예: connection refused"
           />
         </form>
 
         {/* Active attribute filter, set by clicking an attribute on a row */}
         {attrFilter && (
+          // 칩의 이름은 보이는 조건 + ` 필터 해제`다. title은 이름이 되지 않아 화면 낭독기에는 `key=value`만 읽혔다.
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => { setAttrFilter(null); setPage(1); }}
-            title="Attribute 필터 해제"
+            onClick={() => { setAttrFilter(null); setPage(1); afterChipRemoved(); }}
             className="font-mono"
           >
-            <span>{attrFilter.key}={attrFilter.value}</span>
+            <span>{attrFilter.key}={attrFilter.value}</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
         )}
 
         {/* Active pattern filter, set by following a recurring error from the logs page */}
         {pattern && (
-          <Button variant="ghost" size="sm" onClick={() => clearParam('pattern')} title="패턴 필터 해제">
-            <span>같은 패턴만</span>
+          <Button variant="ghost" size="sm" onClick={() => { clearParam('pattern'); afterChipRemoved(); }}>
+            <span>같은 패턴만</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
         )}
 
         {/* Active trace filter, set by following a trace's logs link */}
         {traceId && (
-          <Button variant="ghost" size="sm" onClick={() => clearParam('traceId')} title="트레이스 필터 해제">
-            <span>트레이스 <span className="font-mono">{traceId.slice(0, 8)}</span>의 로그만</span>
+          <Button variant="ghost" size="sm" onClick={() => { clearParam('traceId'); afterChipRemoved(); }}>
+            <span>트레이스 <span className="font-mono">{traceId.slice(0, 8)}</span>의 로그만</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
         )}
@@ -466,15 +488,14 @@ function ServiceLogsPanel(props: Props) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => { setPicked(null); setPage(1); }}
-            title="구간 필터 해제"
+            onClick={() => { setPicked(null); setPage(1); afterChipRemoved(); }}
           >
-            <span className="tabular-nums">{formatTimeTick(activeBucket)} ~ {formatTimeTick(activeBucket + bucketMs)}</span>
+            <span className="tabular-nums">{formatTimeTick(activeBucket)} ~ {formatTimeTick(activeBucket + bucketMs)}</span><span className="sr-only"> 구간 필터 해제</span>
             <X />
           </Button>
         )}
 
-        {/* Live tail: 5s silent polling while on. Healthy green, not red — on is not an error. */}
+        {/* Live tail: 5s silent polling while on. 눌림은 Button의 aria-pressed 모양(SELECTED_CELL)과 점의 모양(꽉 찬 원 / 점선 원)으로 말한다. 점 색만으로는 갈리지 않았다. */}
         <Button variant="secondary" aria-pressed={live} onClick={() => { setLive(v => !v); setPage(1); }} title="5초마다 자동 갱신">
           <StatusShape tone={live ? 'healthy' : 'idle'} size={8} />
           실시간
@@ -483,10 +504,7 @@ function ServiceLogsPanel(props: Props) {
 
       {/* Volume histogram — stacked per-level counts over the header range */}
       {histogramFailed && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3">
-          <p className="type-body text-text-muted">로그 발생량을 불러오지 못했습니다</p>
-          <Button variant="ghost" size="sm" onClick={fetchHistogram}>다시 시도</Button>
-        </div>
+        <LoadErrorBanner role="status" title="로그 발생량을 불러오지 못했습니다" retryLabel="발생량 다시 시도" onRetry={fetchHistogram} />
       )}
       {histogram.buckets.length > 0 && (
         <LogVolumeHistogram
@@ -498,12 +516,15 @@ function ServiceLogsPanel(props: Props) {
         />
       )}
 
-      {/* Count */}
-      {!loading && total > 0 && (
-        <p className="type-caption tabular-nums text-text-faint">
-          {total.toLocaleString()}건 중 {((page - 1) * PAGE_SIZE + 1).toLocaleString()}~{Math.min(page * PAGE_SIZE, total).toLocaleString()}
-        </p>
-      )}
+      {/* 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 줄을 상태마다 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
+          빈 결과와 실패는 아래 빈 상태·배너가 말한다. */}
+      <p role="status" className={`type-caption tabular-nums text-text-faint ${!loading && total > 0 ? '' : 'sr-only'}`}>
+        {loading
+          ? '로그를 불러오는 중…'
+          : total > 0
+            ? `${total.toLocaleString()}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString()}~${Math.min(page * PAGE_SIZE, total).toLocaleString()}`
+            : ''}
+      </p>
 
       {/* Live refresh failed — keep the rows, say they are no longer current */}
       {loadError?.stale && logs.length > 0 && (
@@ -512,32 +533,21 @@ function ServiceLogsPanel(props: Props) {
 
       {/* List */}
       {loading ? (
-        <div className="space-y-label">
+        <div aria-hidden="true" className="space-y-label">
           {[1, 2, 3, 4].map(i => (
-            <div key={i} className="h-12 rounded-xl bg-surface-hover" />
+            <div key={i} className="h-12 rounded-md bg-surface-hover" />
           ))}
         </div>
       ) : logs.length === 0 && loadError ? (
-        <div role="alert" className="py-16 text-center">
-          <CircleAlert size={24} className="text-crit-text mb-2" />
-          <p className="type-label text-text">로그를 불러오지 못했습니다</p>
-          <div className="space-y-heading">
-            <p className="mt-1 type-body text-text-muted">{loadError.message}</p>
-            <Button onClick={() => void fetch()}>다시 시도</Button>
-          </div>
-        </div>
+        <LoadErrorBanner title="로그를 불러오지 못했습니다" message={loadError.message} onRetry={() => void fetch()} />
       ) : logs.length === 0 ? (
-        <div className="py-16 text-center">
-          <ScrollText size={24} className="text-text-faint mb-2" />
-          <div className="space-y-heading">
-            <p className="type-body text-text-muted">
-              {hasConditions ? '조건에 맞는 로그가 없습니다' : '이 기간에 수집된 로그가 없습니다'}
-            </p>
-            {hasConditions && <Button variant="secondary" onClick={clearConditions}>조건 초기화</Button>}
-          </div>
-        </div>
+        <EmptyState icon={ScrollText}
+          title={search ? `'${search}'에 맞는 로그가 없습니다` : hasConditions ? '조건에 맞는 로그가 없습니다' : '이 기간에 받은 로그가 없습니다'}
+          description={hasConditions ? undefined : '기간을 바꾸거나 앱의 로그 전송 설정을 확인하세요.'}
+          action={hasConditions ? { label: '필터 해제', onClick: clearConditions } : undefined} />
       ) : (
-        <div>
+        // table-bleed: 행 글자를 본문 정렬선에 맞추고 hover 채움만 바깥으로 16px 펼친다(§4.5). @container: 행의 좁은 배치 기준.
+        <div className="@container table-bleed">
           {logs.map(log => (
             <LogRow
               key={log.id}

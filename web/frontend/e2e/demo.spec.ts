@@ -40,12 +40,12 @@ test.describe('live demo', () => {
     await timeoutLog.getByRole('button', { name: '트레이스', exact: true }).click();
 
     await expect(page.getByRole('dialog', { name: '트레이스 상세' })).toBeVisible();
-    await page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: /^API 요청 \(/ }).click();
+    await page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: /^API 요청 \d+건 보기$/ }).click();
 
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Aapi\?tab=requests&traceId=/);
     // The endpoint table lists the same paths, so match the request rows (their buttons open the trace).
-    await expect(page.getByRole('button', { name: /^POST 200 \/api\/v1\/auth\/login/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^[A-Z]+ \d{3} \/api\/v1\/payments/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^\/api\/v1\/auth\/login.* 트레이스 상세 열기, POST 200$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^\/api\/v1\/payments.* 트레이스 상세 열기/ })).toHaveCount(0);
   });
 
   test('alert rules use exact target identifiers from the URL', async ({ page }) => {

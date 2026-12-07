@@ -185,7 +185,7 @@ export function ChartStatsLegend({
 
 /** 공용 칩 범례 — recharts <Legend> 대신 차트 위/카드 헤더에 렌더. */
 /** `shape: 'line'`은 세로 표시선(배포 등)의 범례다. 같은 색의 점이면 막대·선 계열과 구분되지 않는다. */
-export function ChartLegend({ items, className = '' }: { items: { label: string; color: string; value?: string; shape?: 'line' }[]; className?: string }) {
+export function ChartLegend({ items, className = '' }: { items: { label: string; color: string; value?: string; shape?: 'line'; dash?: string }[]; className?: string }) {
   return (
     <div className={`flex flex-wrap gap-1.5 ${className}`}>
       {items.map((it) => (
@@ -193,7 +193,10 @@ export function ChartLegend({ items, className = '' }: { items: { label: string;
           key={it.label}
           className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-hover px-2 py-0.5 type-label-sm text-text-muted"
         >
-          <span className={`shrink-0 rounded-full ${it.shape === 'line' ? 'h-3 w-0.5' : 'h-1.5 w-1.5'}`} style={{ backgroundColor: it.color }} />
+          {/* dash: 같은 색 시리즈를 선 모양으로 가를 때(응답 시간 백분위) 견본도 그 선 모양이다. undefined는 실선. */}
+          {'dash' in it
+            ? <svg aria-hidden="true" width="14" height="2" className="shrink-0"><line x1="0" y1="1" x2="14" y2="1" stroke={it.color} strokeWidth="2" strokeDasharray={it.dash} /></svg>
+            : <span className={`shrink-0 rounded-full ${it.shape === 'line' ? 'h-3 w-0.5' : 'h-1.5 w-1.5'}`} style={{ backgroundColor: it.color }} />}
           <span className="min-w-0 break-all">{it.label}</span>
           {it.value && <span className="shrink-0 tabular-nums text-text">{it.value}</span>}
         </span>

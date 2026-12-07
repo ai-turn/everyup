@@ -13,7 +13,7 @@ import {
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStatusSummary } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
-import { LoadErrorBanner, Stat, Tooltip as Hint } from '../../components/common';
+import { LoadErrorBanner, Stat, Tooltip as Hint, Truncate } from '../../components/common';
 import { getErrorMessage } from '../../utils/errors';
 import { useRequestWindow, type RequestWindow, type StatusClass } from './useRequestQuery';
 import { formatClock } from '../../utils/incidentFormat';
@@ -29,6 +29,12 @@ const RANGES: { value: TimeRange; hours: number; bucketMins: number }[] = [
 // against the same hours last week. A week is a whole number of buckets for every
 // range, so shifted buckets land on the same slots.
 const WEEK_MS = 7 * 24 * 3600_000;
+// 응답 시간 백분위: 한 색에 선 모양(실선·파선·점선)으로 가른다. 지난주 선(회색 4 3)과도 모양이 다르다.
+const PERCENTILES = [
+  { key: 'p50', dash: undefined },
+  { key: 'p95', dash: '6 3' },
+  { key: 'p99', dash: '2 2' },
+] as const;
 
 interface SharedProps {
   refreshKey?: number;
@@ -200,7 +206,10 @@ function ServiceRequestTrends({
     </LoadErrorBanner></ChartCard>;
   }
   if (buckets.length === 0) {
-    return empty;
+    // 자기 기간 선택을 가진 차트(Docker 전체 추이)는 비어도 선택을 남긴다. 선택이 차트와 함께 사라져 6시간이 비면 넓혀 볼 길이 없었다.
+    return empty && !controlledRange
+      ? <div className="space-y-label"><div className="flex justify-end"><TimeRangePicker value={range} onChange={setLocalRange} /></div>{empty}</div>
+      : empty;
   }
 
   // Latency only exists when some bucket has timed requests — access-log-only
@@ -217,7 +226,8 @@ function ServiceRequestTrends({
   const tiles: { id: Metric; label: string; value: string; unit: string }[] = [
     { id: 'count', label: '요청 수', value: totalCount.toLocaleString(), unit: '건' },
     { id: 'error', label: '오류율', value: (totalCount > 0 ? (totalErrors / totalCount) * 100 : 0).toFixed(1), unit: '%' },
-    ...(anyLatency ? [{ id: 'latency' as const, label: '응답 시간 p95', value: String(Math.round(latestP95)), unit: 'ms' }] : []),
+    // 기간 합계인 옆 두 타일과 달리 마지막 구간의 값이다. 라벨이 그 기준을 말하고, 아래 줄이 구간 시각을 적는다.
+    ...(anyLatency ? [{ id: 'latency' as const, label: '최근 응답 시간 p95', value: Math.round(latestP95).toLocaleString(), unit: 'ms' }] : []),
   ];
   const view = {
     count: {
@@ -230,11 +240,8 @@ function ServiceRequestTrends({
     error: { caption: '%', legend: [], prevKey: 'prevErrorRate' as const, prevLabel: '지난주', max: Math.max(0, ...values('errorRate')) },
     latency: {
       caption: 'ms',
-      legend: [
-        { label: 'p50', color: theme.primaryColor },
-        { label: 'p95', color: SERIES.second },
-        { label: 'p99', color: SERIES.third },
-      ],
+      // 백분위는 한 색(chart-1)에 선 모양으로 가른다. chart-2·3은 정상·확인 필요와 같은 색이라 p95 선이 상태로 읽혔다.
+      legend: PERCENTILES.map(({ key, dash }) => ({ label: key, color: theme.primaryColor, dash })),
       prevKey: 'prevP99' as const,
       prevLabel: 'p99 · 지난주',
       max: Math.max(0, ...values('p99'), ...values('p95'), ...values('p50')),
@@ -250,10 +257,10 @@ function ServiceRequestTrends({
   return (
     <ChartCard as="h2" title={title} right={!controlledRange && <TimeRangePicker value={range} onChange={setLocalRange} />}>
 
-      {/* 설명 → 오류 → 상태코드 분포 8px(label), 그 묶음 → 수치 타일 16px(heading). */}
-      <div className="mb-heading space-y-label">
-      <p className="type-body text-text-muted">선택한 기간의 {noun} 전체 요청입니다. 아래 목록의 검색·오류·trace 필터는 적용하지 않습니다.</p>
-      {summaryError && <LoadErrorBanner inline role="status" title="상태코드 분포를 불러오지 못했습니다" onRetry={() => setRetryKey(key => key + 1)} />}
+      {/* 오류 → 상태 코드 분포 8px(label), 그 묶음 → 수치 타일 16px(heading).
+          범위 설명 문장은 뺐다: 어떤 필터가 걸리는지 틀리게 말했다. 상태 코드 버튼이 무엇을 거르는지는 버튼 툴팁이 말한다. */}
+      <div className="mb-heading space-y-label empty:hidden">
+      {summaryError && <LoadErrorBanner inline role="status" title="상태 코드 분포를 불러오지 못했습니다" retryLabel="분포 다시 시도" onRetry={() => setRetryKey(key => key + 1)} />}
 
       {/* Status-class distribution + top 5xx endpoint (1a 콘솔 prototype) */}
       {summary && (summary.count2xx + summary.count3xx + summary.count4xx + summary.count5xx + summary.countOther) > 0 && (() => {
@@ -269,26 +276,32 @@ function ServiceRequestTrends({
         const rollup = sourceKind === 'agent' && !serviceKey;
         return (
           <div>
-            <div className="flex h-2 rounded-full overflow-hidden bg-surface-hover">
+            {/* 1px 틈: 이웃 칸의 색 대비가 낮아(2xx 초록 · 3xx 회색) 경계가 보이지 않았다. */}
+            <div className="flex h-2 gap-px rounded-full overflow-hidden bg-surface-hover">
               {classes.map((c) => (
                 <div key={c.label} className={c.bar} style={{ width: `${(c.count / total) * 100}%` }} />
               ))}
             </div>
-            <div role={onStatusChange ? 'group' : undefined} aria-label={onStatusChange ? '상태코드 필터' : undefined} className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-label type-caption tabular-nums">
+            <div role={onStatusChange ? 'group' : undefined} aria-label={onStatusChange ? '상태 코드 필터' : undefined} className="flex flex-wrap items-center gap-x-lead gap-y-1 mt-label type-caption tabular-nums">
               {classes.map((c) => {
                 const text = `${c.label} ${((c.count / total) * 100).toFixed(1)}%`;
                 if (!onStatusChange || !c.status) return <span key={c.label} className={c.text}>{text}</span>;
                 const pressed = statusFilter === c.status;
+                // 쉴 때도 밑줄(link-underline): 범례 글자와 갈리지 않아 누를 수 있는 줄 몰랐다. 눌림은 채움 + 안쪽 선이다.
                 return (
-                  <button key={c.label} type="button" aria-pressed={pressed} onClick={() => onStatusChange(pressed ? undefined : c.status)}
-                    className={`-mx-1.5 rounded px-1.5 py-0.5 tabular-nums underline-offset-2 transition-colors hover:underline aria-pressed:bg-surface-hover aria-pressed:underline ${c.text}`}>
-                    {text}
-                  </button>
+                  <Hint key={c.label} content={pressed ? `${c.label} 필터 해제` : `아래 요청 결과를 ${c.label}로 거르기`}>
+                    <button type="button" aria-pressed={pressed} onClick={() => onStatusChange(pressed ? undefined : c.status)}
+                      className={`-mx-1.5 rounded px-1.5 py-0.5 tabular-nums link-underline transition-colors aria-pressed:bg-surface-hover aria-pressed:shadow-[inset_0_0_0_1px_var(--control-border)] ${c.text}`}>
+                      {text}
+                    </button>
+                  </Hint>
                 );
               })}
               {rollup && summary.top5xxPath && (
-                <span className="text-text-muted truncate">
-                  {'5xx 최다'}: <span className="font-mono text-crit-text">{summary.top5xxMethod} {summary.top5xxPath}</span> ×{summary.top5xxCount}
+                <span className="flex min-w-0 max-w-full items-baseline gap-1 text-text-muted">
+                  <span className="shrink-0">5xx 최다:</span>
+                  <Truncate text={`${summary.top5xxMethod} ${summary.top5xxPath}`} className="font-mono text-crit-text" />
+                  <span className="shrink-0">×{summary.top5xxCount}</span>
                 </span>
               )}
             </div>
@@ -309,8 +322,10 @@ function ServiceRequestTrends({
               type="button"
               aria-pressed={active}
               onClick={() => setMetric(tile.id)}
-              className={`min-w-0 rounded-lg border p-4 text-left transition-colors ${tile.id === 'latency' ? 'max-sm:col-span-2' : ''} ${
-                active ? 'border-accent ring-1 ring-inset ring-focus' : 'border-border hover:bg-surface-hover'
+              // flex-col: 버튼은 내용을 세로 가운데에 두어, 보조 줄이 없는 타일의 숫자가 아래로 내려앉았다.
+              // 고른 타일은 강조 테두리 + 안쪽 1px 외곽선(2px 선). box-shadow ring과 달리 강제 색상 모드에서도 선이 남는다.
+              className={`flex min-w-0 flex-col rounded-lg border p-4 text-left transition-colors ${tile.id === 'latency' ? 'max-sm:col-span-2' : ''} ${
+                active ? 'border-accent outline -outline-offset-2 outline-accent' : 'border-border hover:bg-surface-hover'
               }`}
             >
               {/* 타일 안쪽 16px, 라벨 → 값 4px(Stat, DESIGN.md §3.7 수치 타일) */}
@@ -335,6 +350,7 @@ function ServiceRequestTrends({
           <XAxis {...timeXAxisProps(theme, timeWindow)} />
           <YAxis {...yAxisProps(theme, 52)} {...niceYAxis(Math.max(view.max, ...prevValues))} tickFormatter={(v) => formatAxisValue(v)} />
           <Tooltip
+            isAnimationActive={false}
             cursor={tooltipCursor(theme)}
             content={({ active, label, payload }) => (
               <ChartTooltip
@@ -350,7 +366,7 @@ function ServiceRequestTrends({
           />
           {shown === 'count' && [
             // A surface-coloured stroke leaves a hairline between the stacked segments.
-            <Bar key="success" dataKey="success" stackId="requests" name="성공" fill={theme.primaryColor} fillOpacity={0.5} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
+            <Bar key="success" dataKey="success" stackId="requests" name="성공" fill={theme.primaryColor} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
             <Bar key="errors" dataKey="errors" stackId="requests" name="오류" fill={theme.errorColor} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
           ]}
           {shown === 'error' && [
@@ -358,9 +374,7 @@ function ServiceRequestTrends({
             <Line key="line" {...lineProps(theme.errorColor, theme)} dataKey="errorRate" name="오류율" />,
           ]}
           {shown === 'latency' && [
-            <Line key="p50" {...lineProps(theme.primaryColor, theme)} dataKey="p50" name="p50" />,
-            <Line key="p95" {...lineProps(SERIES.second, theme)} dataKey="p95" name="p95" />,
-            <Line key="p99" {...lineProps(SERIES.third, theme)} dataKey="p99" name="p99" />,
+            PERCENTILES.map(({ key, dash }) => <Line key={key} {...lineProps(theme.primaryColor, theme)} dataKey={key} name={key} strokeDasharray={dash} />),
           ]}
           {deploys.map((d) => (
             <ReferenceLine key={d.id} x={Date.parse(d.time)} stroke={SERIES.deploy} strokeWidth={1.5} ifOverflow="hidden" />
@@ -414,9 +428,10 @@ function bucketRows(row: ChartPoint | undefined, theme: ChartTheme, shown: Metri
     { name: '요청', value: row.count, unit: '건', color: theme.primaryColor },
     { name: '오류', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${row.errorRate}%`, color: theme.errorColor },
   ];
-  if (row.p50 !== null) rows.push({ name: 'p50', value: row.p50, unit: 'ms', color: theme.primaryColor });
-  if (row.p95 !== null) rows.push({ name: 'p95', value: row.p95, unit: 'ms', color: SERIES.second });
-  if (row.p99 !== null) rows.push({ name: 'p99', value: row.p99, unit: 'ms', color: SERIES.third });
+  for (const { key } of PERCENTILES) {
+    const value = row[key];
+    if (value !== null) rows.push({ name: key, value, unit: 'ms', color: theme.primaryColor });
+  }
   const prev = {
     count: { name: '요청 · 지난주', value: row.prevCount, unit: '건' },
     error: { name: '오류율 · 지난주', value: row.prevErrorRate, unit: '%' },

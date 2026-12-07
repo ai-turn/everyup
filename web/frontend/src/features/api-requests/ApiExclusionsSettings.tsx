@@ -20,8 +20,8 @@ export function ApiExclusionsSettings({ serviceId, paths, onSaved }: { serviceId
       onSaved(result.paths ?? []);
       toast.success('API 제외 경로를 저장했습니다');
     } catch (error) {
+      // 실패는 저장 버튼 위 문단 하나로 말한다. 같은 문장을 토스트로 한 번 더 띄우면 화면 낭독기가 두 번 읽었다.
       setError(getErrorMessage(error));
-      toast.error(getErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -29,7 +29,7 @@ export function ApiExclusionsSettings({ serviceId, paths, onSaved }: { serviceId
   return <details>
     <summary className="cursor-pointer type-label text-text">API 제외 경로 {paths.length}개</summary>
     <div className="mt-4 space-y-heading">
-      <p className="type-body text-text-muted">새로 수집하는 HTTP 요청에서 제외할 경로입니다. 한 줄에 하나씩 입력하며 정확한 경로 또는 끝에 *를 붙인 prefix를 지원합니다. 트레이스 원본에는 적용하지 않습니다.</p>
+      <p className="max-w-2xl type-body text-text-muted">이 경로로 들어온 요청은 앞으로 API 요청 목록에 넣지 않습니다. 한 줄에 경로 하나를 적고, 끝에 *를 붙이면 그 경로로 시작하는 요청을 모두 뺍니다. 트레이스는 그대로 저장합니다.</p>
       <Textarea mono className="min-h-28 resize-y" aria-label="API 제외 경로" value={draft} onChange={event => setDraft(event.target.value)} placeholder={'/health\n/internal/*'} />
       {error && <p role="alert" className="type-body text-crit-text">{error}</p>}
       <div className="flex justify-end"><Button onClick={() => void save()} disabled={draft === saved} loading={saving}>저장</Button></div>

@@ -126,7 +126,7 @@ test('a failed app list reads as unknown, not as not connected', async ({ page }
   await expect(page.getByRole('region', { name: '연결할 수 있는 기능' }).getByRole('button')).toHaveText(['Docker Collector 설치']);
 
   await logs.click();
-  await expect(page.getByRole('tabpanel')).toContainText('로그 앱 정보를 불러오지 못했습니다');
+  await expect(page.getByRole('tabpanel')).toContainText('로그 연결 정보를 불러오지 못했습니다');
   await expect(page.getByRole('tabpanel').getByRole('button', { name: '다시 시도' })).toBeVisible();
 });
 

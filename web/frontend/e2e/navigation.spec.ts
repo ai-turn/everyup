@@ -175,7 +175,7 @@ test.describe('desktop', () => {
     await page.goto(`./servers/${EDGE}/logs/observed_mock_orders`);
     await page.getByRole('tabpanel').getByRole('button', { name: '트레이스', exact: true }).first().click();
     const trace = page.getByRole('dialog', { name: '트레이스 상세' });
-    await trace.getByRole('button', { name: /^API 요청 \(/ }).click();
+    await trace.getByRole('button', { name: /^API 요청 \d+건 보기$/ }).click();
     await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=requests&traceId=[0-9a-f]+$`));
     await expect(mainNav(page).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
   });

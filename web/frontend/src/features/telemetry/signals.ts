@@ -17,7 +17,7 @@ export function serviceRemoval(service: ObservedService, signal: TelemetrySignal
     return {
       kind: 'detach' as const,
       button: `${label} 연결 해제`,
-      title: `${label} 연결을 해제할까요?`,
+      title: `${service.name}의 ${label} 연결을 해제할까요?`,
       message: `이 앱의 ${label} 데이터 수집을 멈추고 ${label} 탭에서 뺍니다. ${signalList(others)} 수집은 그대로 유지되고, 이미 저장된 ${label} 데이터는 보관 기간이 지나면 삭제됩니다.`,
       signals: others,
       done: `${label} 연결을 해제했습니다`,
@@ -25,18 +25,19 @@ export function serviceRemoval(service: ObservedService, signal: TelemetrySignal
   }
   return {
     kind: 'delete' as const,
-    button: '삭제',
-    title: '이 앱을 삭제할까요?',
+    // 확인 창의 제목은 대상을, 버튼은 동사 + 대상을 말한다(DESIGN §4.1 버튼 라벨).
+    button: '앱 삭제',
+    title: `${service.name} 앱을 삭제할까요?`,
     message: `${label} 데이터, 직접 수집 연결, 이 앱의 알림 규칙을 모두 삭제합니다. 되돌릴 수 없습니다.`,
     signals: [] as TelemetrySignal[],
-    done: '앱을 삭제했습니다',
+    done: `${service.name} 앱을 삭제했습니다`,
   };
 }
 
 // 앱 SDK가 언제 보내는지는 데이터 유형마다 다르다. 로그·트레이스는 일이 생겨야 나가고, 메트릭은 주기적으로 나간다.
 const WAIT_HINT: Record<string, string> = {
-  logs: '설정을 적용한 뒤 앱에서 로그를 남겨 주세요.',
-  traces: 'HTTP 요청을 한 번 보내 주세요. API 요청 목록에는 method와 상태 코드가 있는 SERVER span만 표시됩니다.',
+  logs: '설정을 적용한 뒤 앱에서 로그를 남기세요.',
+  traces: '앱에 요청을 한 번 보내세요. API 요청 목록에는 method와 상태 코드가 있는 SERVER span만 표시됩니다.',
   metrics: '앱을 다시 시작하면 1분 안에 첫 메트릭이 들어옵니다(내보내기 주기 기본 60초).',
 };
 

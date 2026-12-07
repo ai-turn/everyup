@@ -1,4 +1,4 @@
-import { Button, DetailMeta, StatusLight, type DetailMetaField } from '../../../components/common';
+import { Button, DetailMeta, NoValue, StatusLight, type DetailMetaField } from '../../../components/common';
 import type { ReactNode } from 'react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 import { formatDateTime } from '../../../utils/incidentFormat';
@@ -53,23 +53,29 @@ export function DirectConnectionMeta({
       collapsed={collapsed}
       status={
         <>
-          <StatusLight tone={status.tone} label={status.label} />
-          {status.detail && <span>{status.detail}</span>}
-          {statusDetail}
-          {!status.stale && <span className="tabular-nums">마지막 수집 {lastSeenAt ? formatDateTime(lastSeenAt) : '아직 없음'}</span>}
-          {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다 — 수집 키 옆 키 재발급과 같은 원리. 읽기 전용 계정에게는 자리째 없다(DESIGN.md §4.11). */}
+          {/* 상태 묶음과 조작 묶음을 나눈다. 한 줄의 flex-wrap에 섞여 있으면 폭에 따라 `마지막 수신`과 버튼이 아무 데서나 꺾였다. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <StatusLight tone={status.tone} label={status.label} />
+            {status.detail && <span>{status.detail}</span>}
+            {statusDetail}
+            {/* 아직 받지 않았으면 상태(`수신 대기`)가 이미 말한다. 같은 말을 두 번 두지 않는다. */}
+            {!status.stale && lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(lastSeenAt)}</span>}
+          </span>
+          {/* 상태를 바꾸는 액션은 상태 바로 뒤 — 수집 키 옆 API Key 재발급과 같은 원리. 읽기 전용 계정에게는 자리째 없다(DESIGN.md §4.11). */}
           {isActive && <AdminOnly><Button variant="ghost" onClick={onRevoke}><Ban />연결 중지</Button></AdminOnly>}
-          {statusAside && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{statusAside}</div>}
+          {/* 기간 선택과 `알림 규칙`·⋮은 한 묶음으로 오른쪽 끝에 선다. 좁으면 다음 줄 전체 폭으로 내려간다. */}
+          {statusAside && <div className="ml-auto flex flex-wrap items-center justify-end gap-lead max-sm:w-full">{statusAside}</div>}
         </>
       }
       fields={[
         {
           label: 'API Key',
           value: (
-            <>
-              <span className="truncate font-mono">{apiKeyMasked || '마스킹된 키 없음'}</span>
-              <AdminOnly><Button variant="ghost" className="ml-auto" onClick={onRotateKey}><KeyRound />키 재발급</Button></AdminOnly>
-            </>
+            // 키는 자르지 않는다(가린 키라 짧고, 잘리면 다시 읽을 길이 없었다). 좁으면 버튼이 다음 줄로 내려간다.
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+              {apiKeyMasked ? <span className="min-w-0 break-all font-mono">{apiKeyMasked}</span> : <NoValue reason="저장된 키 없음" />}
+              <AdminOnly><Button variant="ghost" className="ml-auto" onClick={onRotateKey}><KeyRound />API Key 재발급</Button></AdminOnly>
+            </span>
           ),
         },
         // mono 아님 — 신호 목록('logs, metrics')도 어댑터명('OpenTelemetry Collector')도

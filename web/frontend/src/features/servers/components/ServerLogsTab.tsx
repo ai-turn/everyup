@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ListViewToggle, LoadErrorBanner } from '../../../components/common';
+import { Button, ListViewToggle, LoadErrorBanner, ResourceTableSkeleton } from '../../../components/common';
 import { useListView } from '../../../hooks/useListView';
 import { api, type LogPattern, type LogServiceSummary, type ObservedService } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
@@ -54,11 +54,11 @@ export function ServerLogsTab({ row, onChanged, unknown, stale, onRetry, refresh
   const dockerLogs = docker && <DockerLogsSection serverId={row.server.id} agentId={docker.id} containers={row.targets.containers} refreshKey={refreshToken} />;
   const content = () => {
     // 이전 목록에 로그 앱이 없어도 다시 불러오지 못했으면 연결되지 않았다고 단정하지 않는다.
-    if (unknown || (stale && apps.length === 0)) return <LoadErrorBanner inline title="로그 앱 정보를 불러오지 못했습니다" onRetry={onRetry} />;
+    if (unknown || (stale && apps.length === 0)) return <LoadErrorBanner inline title="로그 연결 정보를 불러오지 못했습니다" onRetry={onRetry} />;
     if (apps.length === 0 && dockerLogs) return dockerLogs;
     if (apps.length === 0) {
       return (
-        <ConnectPrompt target="logs" title="이 서버의 로그를 연결하세요" description="앱의 OpenTelemetry 설정에 EveryUp 주소와 API Key를 넣으면 로그가 들어옵니다. 연결을 누르면 앱 이름을 정하고 키와 설정 예시를 받습니다.">
+        <ConnectPrompt target="logs" title="이 서버의 로그를 연결하세요" description={`앱의 OpenTelemetry 설정에 EveryUp 주소와 API Key를 넣으면 로그가 들어옵니다. ${label}을 누르면 앱 이름을 정하고 키와 설정 예시를 받습니다.`}>
           <AdminOnly><Button onClick={openSetup}><Plus />{label}</Button></AdminOnly>
         </ConnectPrompt>
       );
@@ -73,7 +73,7 @@ export function ServerLogsTab({ row, onChanged, unknown, stale, onRetry, refresh
       {!unknown && (apps.length > 0 || docker) && (
         <TabAction slot={actionSlot}><AdminOnly><Button variant="secondary" onClick={openSetup}><Plus />{label}</Button></AdminOnly></TabAction>
       )}
-      {adding && <DirectTelemetrySetupDialog signal="logs" serverName={row.server.name} description="앱의 OpenTelemetry 데이터를 EveryUp에 연결합니다."
+      {adding && <DirectTelemetrySetupDialog signal="logs" serverName={row.server.name} description="앱이 OpenTelemetry로 보내는 로그를 이 서버에서 봅니다."
         serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }} onCreated={(service) => void finishCreate(service.id)} />}
     </>
   );
@@ -110,12 +110,8 @@ function ServerLogOverview({ serverId, apps, refreshToken }: {
   // 이전 결과가 있으면 다시 불러오다 실패해도 그대로 두고 알린다.
   if (!data) {
     if (error) return <LoadErrorBanner inline title="로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} />;
-    return (
-      <div role="status" className="space-y-label">
-        <span className="sr-only">로딩 중…</span>
-        {[0, 1, 2].map((item) => <div key={item} className="h-14 rounded-lg bg-surface-hover" />)}
-      </div>
-    );
+    // 실제 표와 같은 머리 줄·행 높이의 자리 표시. 채운 상자 세 개는 표가 아니라 카드처럼 보였다.
+    return <ResourceTableSkeleton label="로그 요약" />;
   }
 
   const base = apps.map((app) => ({

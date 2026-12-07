@@ -48,7 +48,7 @@ test('a failed log load stays distinct from an empty period and recovers on retr
   await mockLogs(page, state);
   await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h`);
   await expect(page.getByText('로그를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(page.getByText('이 기간에 수집된 로그가 없습니다', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('이 기간에 받은 로그가 없습니다', { exact: true })).toHaveCount(0);
   state.failLogs = false;
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(page.getByText('Connection timeout', { exact: true })).toBeVisible();
@@ -61,11 +61,11 @@ test('histogram and ingest-level failures say so and retry', async ({ page }) =>
   // 수집 레벨은 앱 페이지 머리말의 접힌 속성 목록에 있다(G안: 자세한 것은 눌러서 본다).
   await expect(page.getByText('로그 발생량을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await page.locator('#main-content header').first().locator('summary').click();
-  await expect(page.getByText('불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(page.getByText('확인 불가', { exact: true })).toBeVisible();
   state.failHistogram = false;
   state.failFilter = false;
-  await page.getByRole('status').filter({ hasText: '로그 발생량을' }).getByRole('button', { name: '다시 시도' }).click();
-  await page.getByRole('status').filter({ hasText: /^불러오지 못했습니다/ }).getByRole('button', { name: '다시 시도' }).click();
+  await page.getByRole('status').filter({ hasText: '로그 발생량을' }).getByRole('button', { name: '발생량 다시 시도' }).click();
+  await page.getByRole('status').filter({ hasText: /^확인 불가/ }).getByRole('button', { name: '다시 시도' }).click();
   await expect(page.getByRole('group', { name: /로그 발생량 차트/ })).toBeVisible();
   await expect(page.getByText('error, warn, info', { exact: true })).toBeVisible();
 });

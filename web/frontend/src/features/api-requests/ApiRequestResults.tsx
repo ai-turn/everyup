@@ -1,71 +1,83 @@
 import type { ReactNode } from 'react';
-import { Button, EmptyState, Pagination } from '../../components/common';
+import { Button, EmptyState, LoadErrorBanner, NoValue, Pagination, Tooltip, Truncate } from '../../components/common';
 import type { ApiRequest } from '../../services/api';
 import { statusClass } from './useRequestQuery';
 import { formatDateTime } from '../../utils/incidentFormat';
-import { CircleAlert, Globe } from 'lucide-react';
+import { tableRowLinkHandlers } from '../../utils/tableRowLink';
+import { Globe } from 'lucide-react';
+
+/** 응답 시간이 없는 요청(access log만 있는 서비스)의 까닭. 표 칸과 접힌 줄이 같은 말을 쓴다. */
+const NOT_MEASURED = '측정하지 않음';
 
 function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSelect: (traceId: string) => void }) {
   const traceId = req.traceId;
   const time = formatDateTime(req.createdAt);
   const duration = req.durationMs > 0 ? `${req.durationMs.toLocaleString()}ms` : null;
-  return <tr className="transition-colors hover:bg-surface-hover">
+  // 칸은 위쪽 맞춤이다. 숫자는 첫 칸의 첫 줄(버튼 높이 32px)과 같은 높이의 줄 가운데에 서서 오류 문장이 붙은 행에서도 첫 줄이 한 높이다.
+  const numberCell = 'hidden px-4 py-2 text-right tabular-nums @xl:table-cell';
+  const firstLine = 'flex min-h-8 items-center justify-end';
+  // 트레이스가 있는 행만 행 어디를 눌러도 트레이스를 연다(§4.5 data-row-link). 없는 행은 hover 채움도 두지 않는다.
+  return <tr {...(traceId ? tableRowLinkHandlers : {})} className={`align-top ${traceId ? 'table-row-link transition-colors hover:bg-surface-hover' : ''}`}>
     <td className="min-w-0 px-4 py-2">
       {/* 트레이스 링크(버튼 높이)가 없는 행도 같은 높이 — 행마다 높이가 달라 목록이 들쭉날쭉했다. */}
       <div className="flex min-h-8 min-w-0 items-center gap-2 max-sm:min-h-11">
         <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
-        {traceId ? <div className="min-w-0 flex-1"><Button type="button" variant="text" size="sm" onClick={() => onSelect(traceId)}
-          aria-label={`${req.method.toUpperCase()} ${req.statusCode} ${req.path} 트레이스 상세 열기`}
+        {/* 긴 경로는 말줄임하고, 잘렸을 때만 버튼 자기 포커스·hover로 전체 경로를 읽는다(Tooltip overflow). */}
+        {traceId ? <div className="min-w-0">{/* 남은 폭을 다 차지하지 않는다: `오류`가 트레이스 없는 행처럼 경로 바로 옆에 선다. */}<Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
+          aria-label={`${req.path} 트레이스 상세 열기, ${req.method.toUpperCase()} ${req.statusCode}`}
           aria-haspopup="dialog"
-          title={`${req.path}: 트레이스 상세를 오른쪽 패널에서 열기`}
           className="group -ml-3 min-w-0 max-w-full max-sm:h-11">
-          <span className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{req.path}</span>
-        </Button></div>
+          <span data-overflow className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{req.path}</span>
+        </Button></Tooltip></div>
           : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}
         {req.isError && <span className="shrink-0 text-crit-text">오류</span>}
       </div>
-      {/* 실패 원인(span status message). 저장만 되고 어디에도 보이지 않았다. */}
-      {req.error && <p className="mt-1 line-clamp-2 break-all font-mono text-text">{req.error}</p>}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-text-muted @3xl:hidden">
+      {/* 실패 원인(span status message). 두 줄까지 보이고, 잘리면 포커스·hover·탭으로 전체 문장을 읽는다. */}
+      {req.error && <Truncate as="p" lines={2} text={req.error} className="mt-1 font-mono text-text" />}
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
         <span className={`@xl:hidden ${statusClass(req.statusCode)}`}>{req.statusCode}</span>
-        <span className="@xl:hidden">{duration ?? '소요 미측정'}</span>
+        <span className="@xl:hidden">응답 시간 {duration ?? <NoValue reason={NOT_MEASURED} />}</span>
         <span>{time}</span>
       </div>
     </td>
-    <td className={`hidden px-4 py-2 text-right tabular-nums @xl:table-cell ${statusClass(req.statusCode)}`}>{req.statusCode}</td>
-    <td className="hidden px-4 py-2 text-right tabular-nums text-text @xl:table-cell">{duration ?? '-'}</td>
-    <td className="hidden whitespace-nowrap px-4 py-2 text-right tabular-nums text-text-muted @3xl:table-cell">{time}</td>
+    <td className={`${numberCell} ${statusClass(req.statusCode)}`}><span className={firstLine}>{req.statusCode}</span></td>
+    <td className={`${numberCell} text-text`}><span className={firstLine}>{duration ?? <NoValue reason={NOT_MEASURED} />}</span></td>
+    <td className="hidden whitespace-nowrap px-4 py-2 text-right tabular-nums text-text-muted @3xl:table-cell"><span className={firstLine}>{time}</span></td>
   </tr>;
 }
 
-export function ApiRequestResults({ requests, total, page, loading, error, filtered, waiting = false, toolbar, onRetry, onClear, onPageChange, onSelect }: {
+export function ApiRequestResults({ requests, total, page, loading, error, filtered, waiting = false, period, toolbar, onRetry, onClear, onPageChange, onSelect }: {
   requests: ApiRequest[]; total: number; page: number; loading: boolean; error: string | null; filtered: boolean;
   /** traces를 한 번도 받지 않은 서비스. 한산한 서비스의 "이 기간에 없음"과 구분한다. */
   waiting?: boolean;
+  /** 빈 상태가 말하는 기간(`최근 6시간`). */
+  period: string;
   /** 이 목록을 거르는 검색·필터 — 제목 아래, 표 위에 놓인다. */
   toolbar?: ReactNode;
   onRetry: () => void; onClear: () => void; onPageChange: (page: number) => void; onSelect: (traceId: string) => void;
 }) {
   const totalPages = Math.max(1, Math.ceil(total / 25));
+  // 다시 불러오는 동안 이전 표를 흐리게 남긴다. 표를 뼈대로 바꾸면 행 안의 포커스가 body로 떨어지고 화면이 뛰었다.
+  const refreshing = loading && requests.length > 0;
   let content: ReactNode;
-  if (loading) {
-    content = <div aria-label="API 요청 조회 중" className="h-48 rounded-xl bg-surface-hover" />;
+  if (loading && !refreshing) {
+    content = <div aria-hidden="true" className="h-48 rounded-xl bg-surface-hover" />;
   } else if (error) {
-    content = <div role="alert"><EmptyState icon={CircleAlert} title="API 요청을 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: onRetry }} /></div>;
+    content = <LoadErrorBanner inline title="API 요청을 불러오지 못했습니다" message={error} onRetry={onRetry} />;
   } else if (requests.length === 0) {
     content = <EmptyState icon={Globe}
-          title={filtered ? '조건에 맞는 요청이 없습니다' : waiting ? '아직 수신한 API 요청이 없습니다' : '이 기간에 수집된 HTTP 요청이 없습니다'}
-          description={filtered ? '적용한 필터를 해제하거나 기간을 바꿔 주세요.' : waiting ? '아래 수집 설정 안내에 따라 앱의 OpenTelemetry 전송을 설정해 주세요.' : '기간을 바꾸거나 트레이스 탭에서 다른 span이 수신됐는지 확인해 주세요.'}
+          title={filtered ? '조건에 맞는 요청이 없습니다' : waiting ? '아직 받은 API 요청이 없습니다' : `${period} 동안 받은 API 요청이 없습니다`}
+          description={filtered ? '필터를 해제하거나 기간을 바꾸세요.' : waiting ? '아래 수집 설정 안내에 따라 앱의 OpenTelemetry 전송을 설정하세요.' : '기간을 바꾸거나 트레이스 탭에서 다른 span을 받았는지 확인하세요.'}
           action={filtered ? { label: '필터 해제', onClick: onClear } : undefined}
         />;
   } else {
-    content = <div className="@container table-bleed">
+    content = <div aria-busy={refreshing} className={`@container table-bleed transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
           <table aria-label="API 요청 목록" className="w-full table-fixed type-caption">
-            <thead className="border-b border-border text-text-muted"><tr>
-              <th scope="col" className="px-4 py-3 text-left font-medium">요청</th>
-              <th scope="col" className="hidden w-20 px-4 py-3 text-right font-medium @xl:table-cell">상태</th>
-              <th scope="col" className="hidden w-24 px-4 py-3 text-right font-medium @xl:table-cell">소요</th>
-              <th scope="col" className="hidden w-44 px-4 py-3 text-right font-medium @3xl:table-cell">시작</th>
+            <thead className="border-b border-border"><tr>
+              <th scope="col" className="px-4 pt-2.5 pb-2 text-left type-label-sm text-text-faint">요청</th>
+              <th scope="col" className="hidden w-20 px-4 pt-2.5 pb-2 text-right @xl:table-cell type-label-sm text-text-faint">상태</th>
+              <th scope="col" className="hidden w-24 px-4 pt-2.5 pb-2 text-right @xl:table-cell type-label-sm text-text-faint">응답 시간</th>
+              <th scope="col" className="hidden w-44 px-4 pt-2.5 pb-2 text-right @3xl:table-cell type-label-sm text-text-faint">시작</th>
             </tr></thead>
             <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} onSelect={onSelect} />)}</tbody>
           </table>
@@ -75,10 +87,14 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
           </div>}
         </div>;
   }
+  // 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 줄을 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
+  const count = loading ? '' : error ? '' : `${filtered ? '조건에 맞는 요청' : '전체'} ${total.toLocaleString()}건`;
   return <section aria-label="요청 결과" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="type-card-title text-text">요청 결과</h2>
-      {!loading && !error && <p className="type-caption tabular-nums text-text-muted">{filtered ? '검색 결과' : '전체'} {total.toLocaleString()}건</p>}
+      <p role="status" className="type-caption tabular-nums text-text-muted">
+        {count}{loading && <span className="sr-only">API 요청을 불러오는 중…</span>}
+      </p>
     </div>
     {toolbar}
     {content}
