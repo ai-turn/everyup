@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { Info, RefreshCw, X } from 'lucide-react';
+import { Skeleton } from '../../../components/skeleton';
 
 interface Props {
   agentId: string;
@@ -74,7 +75,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
 
         <div className="modal-body p-6 space-y-item">
           {loading ? (
-            <div className="h-24 rounded-xl bg-surface-hover" />
+            <Skeleton className="h-24 rounded-xl" />
           ) : available ? (
             <>
               <div className="space-y-label">

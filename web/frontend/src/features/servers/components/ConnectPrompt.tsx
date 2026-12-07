@@ -4,6 +4,7 @@ import { EmptyState } from '../../../components/common';
 import { useIsAdmin } from '../../../contexts/AuthContext';
 import { connectSubject, type ConnectTarget } from '../../connections/connectCopy';
 import { Activity, ChartLine, Cpu, Globe, ScrollText, type LucideIcon } from 'lucide-react';
+import { Skeleton } from '../../../components/skeleton';
 
 // 빈 상태의 아이콘은 그 기능의 아이콘이다(DESIGN §4.1). 원 안의 ⊕는 누를 수 없는 추가 버튼처럼 보였다.
 const ICON: Record<ConnectTarget, LucideIcon> = { uptime: Activity, infrastructure: Cpu, logs: ScrollText, api: Globe, metrics: ChartLine };
@@ -29,8 +30,6 @@ export function TabAction({ slot, children }: { slot?: HTMLElement | null; child
 /** 탭 본문의 자리 표시. 다른 화면으로 옮겨 가는 중이다. */
 export function PanelPlaceholder() {
   return (
-    <div role="status" className="h-96 rounded-xl bg-surface-hover">
-      <span className="sr-only">불러오는 중…</span>
-    </div>
+    <Skeleton className="h-96 rounded-xl" label="불러오는 중…" />
   );
 }

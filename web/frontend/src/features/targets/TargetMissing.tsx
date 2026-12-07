@@ -2,6 +2,7 @@ import { ButtonLink, EmptyState } from '../../components/common';
 import { SERVERS_PATH, serverPath } from '../servers/serverPaths';
 import type { ServerRow } from '../servers/serverStatus';
 import { RefreshCwOff, SearchX } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
 
 /** 대상마다 조사가 달라(앱이/모니터가) 문구를 통째로 받는다. */
 export interface TargetMissingCopy {
@@ -22,10 +23,10 @@ export function TargetMissing({ row, loading, error, unverified, onRetry, copy }
   if (loading) {
     return (
       <div role="status" className="space-y-group">
-        <span className="sr-only">로딩 중…</span>
-        <div className="h-8 w-48 rounded-lg bg-surface-hover" />
-        <div className="h-10 rounded-lg bg-surface-hover" />
-        <div className="h-96 rounded-xl bg-surface-hover" />
+        <span className="sr-only">불러오는 중…</span>
+        <Skeleton className="h-8 w-48 rounded-lg" />
+        <Skeleton className="h-10 rounded-lg" />
+        <Skeleton className="h-96 rounded-xl" />
       </div>
     );
   }

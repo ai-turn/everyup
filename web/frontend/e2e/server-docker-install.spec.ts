@@ -28,7 +28,10 @@ test('installing on a server with an OpenTelemetry Collector asks which host met
   const source = dialog.getByRole('group', { name: '호스트 지표 출처' });
   await expect(source).toBeVisible();
   const add = dialog.getByRole('button', { name: '추가', exact: true });
-  await expect(add).toBeDisabled();
+  // 고르지 않고 누르면 설치하지 않고 이유를 적은 뒤 첫 선택지로 보낸다(꺼진 버튼은 왜 꺼졌는지 말하지 않는다).
+  await add.click();
+  await expect(source).toHaveAccessibleDescription('호스트 지표를 받을 출처를 선택하세요.');
+  await expect(source.getByRole('radio', { name: /^Docker Collector/ })).toBeFocused();
   // 기본 수집은 호스트 지표를 모으지 않아 고를 것이 없다.
   await dialog.getByRole('button', { name: '기본', exact: true }).click();
   await expect(source).toHaveCount(0);
@@ -51,7 +54,7 @@ test.describe('against the API', () => {
     const submit = dialog.getByRole('button', { name: '연결', exact: true });
     // 출처를 고르지 않고 누르면 이유를 적고 첫 선택지로 보낸다(꺼진 버튼은 왜 꺼졌는지 말하지 않는다).
     await submit.click();
-    await expect(dialog.getByRole('alert')).toHaveText('호스트 지표 출처를 선택하세요.');
+    await expect(dialog.getByRole('group', { name: '호스트 지표 출처' })).toHaveAccessibleDescription('호스트 지표를 받을 출처를 선택하세요.');
     await expect(dialog.getByRole('radio', { name: /^Docker Collector/ })).toBeFocused();
     expect(state.requests.some((request) => request.method === 'POST' && request.path === '/infrastructure-resources')).toBe(false);
     // Docker Collector를 남기면 아무것도 만들지 않고 닫는다.

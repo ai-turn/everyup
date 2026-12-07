@@ -10,7 +10,7 @@ import { categoryLabel, compactTrigger, evaluationSummary, ruleCategory, SYSTEM_
 import { RuleTargetName } from './RuleTargetName';
 import { ChannelAvatars } from './ChannelAvatars';
 import { SeverityBadge } from './SeverityBadge';
-import { HEAD_CELL, HEAD_CELL_END } from './alertStyles';
+import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 
 export type SortKey = 'severity' | 'name' | 'target' | 'category';
 export type SortDir = 'asc' | 'desc';

@@ -5,6 +5,7 @@ import { NetworkStatusBanner } from './components/feedback/NetworkStatusBanner';
 import { useAuth } from './contexts/AuthContext';
 import { env } from './config/env';
 import { lazyWithRetry as lazy } from './utils/lazyWithRetry';
+import { Skeleton } from './components/skeleton';
 
 const OverviewPage          = lazy(() => import('./pages/overview/OverviewPage').then(m => ({ default: m.OverviewPage })));
 const ServerContainerPage = lazy(() => import('./pages/servers/ServerContainerPage').then(m => ({ default: m.ServerContainerPage })));
@@ -38,11 +39,11 @@ const LegacyGroupRedirect = lazy(() => import('./pages/servers/LegacyTargetRedir
 function PageLoader() {
   return (
     <div className="appear-delayed flex-1 p-4 sm:p-6 md:p-8 space-y-heading">
-      <div className="h-8 bg-surface-hover rounded-lg w-48" />
-      <div className="h-4 bg-surface-hover rounded w-72" />
+      <Skeleton className="h-8 rounded-lg w-48" />
+      <Skeleton className="h-4 rounded w-72" />
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mt-6">
         {[1, 2, 3].map(i => (
-          <div key={i} className="h-40 bg-surface-hover rounded-xl" />
+          <Skeleton key={i} className="h-40 rounded-xl" />
         ))}
       </div>
     </div>

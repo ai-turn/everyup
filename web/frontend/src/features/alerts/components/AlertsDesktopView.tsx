@@ -12,7 +12,7 @@ import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
 import { HistorySummary, NotificationHistoryTab } from './NotificationHistoryTab';
 import { LoadingState } from './LoadingState';
-import { HEAD_CELL, HEAD_CELL_END } from './alertStyles';
+import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { LoadErrorBanner } from '../../../components/common';
 import type {
   NotificationChannel,

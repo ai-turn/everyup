@@ -7,7 +7,7 @@ import { api, type AlertRule, type NotificationChannel, type NotificationHistory
 import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
-import { HEAD_CELL, HEAD_CELL_END } from './alertStyles';
+import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { historyStatus, summarize } from '../ruleDisplay';
 import { format, isToday, isYesterday } from 'date-fns';
 import { ko } from 'date-fns/locale';

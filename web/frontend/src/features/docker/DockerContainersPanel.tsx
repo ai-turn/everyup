@@ -14,6 +14,7 @@ import type { TargetIssue } from '../servers/serverStatus';
 import { containerPath } from './dockerPaths';
 import { byContainerState, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_METRIC, NO_STATUS_CODE } from './containerValues';
 import { Container } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
 
 /** 부가 정보 하나의 상태: undefined는 불러오는 중, null은 실패, 배열은 받은 것(빈 배열은 정말 없음). 셋을 한 모양으로 뭉치지 않는다(§2.8). */
 type Loaded<T> = T | null | undefined;
@@ -65,7 +66,7 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
 function SideState<T>({ value, error, label, failTitle, empty, onRetry, children }: {
   value: Loaded<T[]>; error: string; label: string; failTitle: string; empty: string; onRetry: () => void; children: (rows: T[]) => ReactNode;
 }) {
-  if (value === undefined) return <div role="status" className="h-24 rounded-md bg-surface-hover"><span className="sr-only">{label} 불러오는 중…</span></div>;
+  if (value === undefined) return <Skeleton className="h-24 rounded-md" label={`${label} 불러오는 중…`} />;
   if (value === null) return <LoadErrorBanner inline title={failTitle} message={error} onRetry={onRetry} />;
   if (value.length === 0) return <p className="py-3 type-body text-text-muted">{empty}</p>;
   return <>{children(value)}</>;

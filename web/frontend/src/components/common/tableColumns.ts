@@ -51,3 +51,9 @@ export function useVisibleColumnCount(tableRef: RefObject<HTMLTableElement | nul
   }, [tableRef, total, enabled]);
   return span;
 }
+
+/** 표 머리 칸(DESIGN.md §4.5, ResourceTable과 같다). 손으로 만든 표(알림 규칙·이력·채널, Endpoint, API 요청, 트레이스, 업타임 장애 이력)가 이 두 상수를 쓴다.
+ * 각자 `py-3`·`py-2`·`text-text-muted`를 조합해 표마다 머리 높이와 색이 달랐다. */
+export const HEAD_CELL = 'px-4 pt-2.5 pb-2 text-left type-label-sm text-text-faint';
+/** 숫자·시간·작업 열의 머리 칸. 정렬을 덧붙이지 않고 따로 둔다(text-left와 text-right가 한 칸에 겹치지 않게). */
+export const HEAD_CELL_END = 'px-4 pt-2.5 pb-2 text-right type-label-sm text-text-faint';

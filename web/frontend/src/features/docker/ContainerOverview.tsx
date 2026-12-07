@@ -3,6 +3,7 @@ import { LoadErrorBanner, Section } from '../../components/common';
 import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../services/api';
 import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { LEVEL_TEXT } from '../logs/logLevelStyle';
+import { Skeleton } from '../../components/skeleton';
 
 /**
  * 장애 수치 상자(G안, Better Stack): 컨테이너가 응답하지 않는 동안만 개요 맨 위에 둔다.
@@ -53,7 +54,7 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLog
   return (
     <Section label="최근 로그" title="최근 로그"
       actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">전체 로그</button>}>
-      {logs === undefined ? <div role="status" className="h-32 rounded-md bg-surface-hover"><span className="sr-only">최근 로그 불러오는 중…</span></div>
+      {logs === undefined ? <Skeleton className="h-32 rounded-md" label="최근 로그 불러오는 중…" />
         : logs === null ? <LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setLogs(undefined); setAttempt((n) => n + 1); }} />
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (
             <ol className="border-t border-border font-mono type-caption">

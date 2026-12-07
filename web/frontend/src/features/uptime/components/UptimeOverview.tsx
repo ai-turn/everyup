@@ -3,6 +3,7 @@ import { LoadErrorBanner } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { formatDate } from '../../../utils/incidentFormat';
 import { DAY_KIND_LABEL, dayKind, historySlots, historySummary, HISTORY_DAYS, SLOT_CLASS, type UptimeOverviewDay } from '../historyDays';
+import { Skeleton } from '../../../components/skeleton';
 
 export interface UptimeOverviewStat {
   label: string;
@@ -107,7 +108,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
       {error ? (
         <LoadErrorBanner inline role="status" title="90일 이력을 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={retrying} />
       ) : loading ? (
-        <div role="status" className="h-7 rounded bg-surface-hover"><span className="sr-only">90일 이력을 불러오는 중…</span></div>
+        <Skeleton className="h-7 rounded" label="90일 이력을 불러오는 중…" />
       ) : (
         <div
           className="flex h-7 items-end gap-px sm:gap-0.5"

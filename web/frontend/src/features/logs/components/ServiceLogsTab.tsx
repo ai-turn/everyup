@@ -19,6 +19,7 @@ import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { ChartGantt, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
+import { Skeleton } from '../../../components/skeleton';
 
 interface BaseProps {
   refreshKey: number;
@@ -536,7 +537,7 @@ function ServiceLogsPanel(props: Props) {
       {loading ? (
         <div aria-hidden="true" className="space-y-label">
           {[1, 2, 3, 4].map(i => (
-            <div key={i} className="h-12 rounded-md bg-surface-hover" />
+            <Skeleton key={i} className="h-12 rounded-md" />
           ))}
         </div>
       ) : logs.length === 0 && loadError ? (

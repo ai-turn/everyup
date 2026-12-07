@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Button, EmptyState, LoadErrorBanner, NoValue, Pagination, Tooltip, Truncate } from '../../components/common';
+import { Button, EmptyState, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, NoValue, Pagination, Tooltip, Truncate } from '../../components/common';
 import type { ApiRequest } from '../../services/api';
 import { statusClass } from './useRequestQuery';
 import { formatDateTime } from '../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Globe } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
 
 /** 응답 시간이 없는 요청(access log만 있는 서비스)의 까닭. 표 칸과 접힌 줄이 같은 말을 쓴다. */
 const NOT_MEASURED = '측정하지 않음';
@@ -61,7 +62,7 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
   const refreshing = loading && requests.length > 0;
   let content: ReactNode;
   if (loading && !refreshing) {
-    content = <div aria-hidden="true" className="h-48 rounded-xl bg-surface-hover" />;
+    content = <Skeleton className="h-48 rounded-xl" />;
   } else if (error) {
     content = <LoadErrorBanner inline title="API 요청을 불러오지 못했습니다" message={error} onRetry={onRetry} />;
   } else if (requests.length === 0) {
@@ -74,10 +75,10 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
     content = <div aria-busy={refreshing} className={`@container table-bleed transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
           <table aria-label="API 요청 목록" className="w-full table-fixed type-caption">
             <thead className="border-b border-border"><tr>
-              <th scope="col" className="px-4 pt-2.5 pb-2 text-left type-label-sm text-text-faint">요청</th>
-              <th scope="col" className="hidden w-20 px-4 pt-2.5 pb-2 text-right @xl:table-cell type-label-sm text-text-faint">상태</th>
-              <th scope="col" className="hidden w-24 px-4 pt-2.5 pb-2 text-right @xl:table-cell type-label-sm text-text-faint">응답 시간</th>
-              <th scope="col" className="hidden w-44 px-4 pt-2.5 pb-2 text-right @3xl:table-cell type-label-sm text-text-faint">시작</th>
+              <th scope="col" className={HEAD_CELL}>요청</th>
+              <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>상태</th>
+              <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>
+              <th scope="col" className={`hidden w-44 @3xl:table-cell ${HEAD_CELL_END}`}>시작</th>
             </tr></thead>
             <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} onSelect={onSelect} />)}</tbody>
           </table>

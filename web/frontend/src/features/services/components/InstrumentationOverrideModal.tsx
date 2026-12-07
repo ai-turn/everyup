@@ -18,6 +18,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ChevronDown, CodeXml, Container, ShieldCheck, X } from 'lucide-react';
+import { Skeleton } from '../../../components/skeleton';
 
 interface Props {
   agentId: string;
@@ -173,7 +174,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
 
         <div className="min-h-0 flex-1 space-y-item overflow-y-auto overscroll-contain p-6">
           {loading ? (
-            <div className="h-40 rounded-xl bg-surface-hover" />
+            <Skeleton className="h-40 rounded-xl" />
           ) : candidates.length === 0 ? (
             // 공용 빈 상태(아이콘 원 + 제목 + 설명). 손으로 쌓은 아이콘·문단은 제목이 없고 간격이 화면마다 달랐다.
             <EmptyState icon={Container} title="자동으로 적용할 수 있는 컨테이너가 없습니다"

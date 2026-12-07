@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, TimeRangePicker, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, TimeRangePicker, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -128,12 +128,12 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
         <div className="@container table-bleed">
           <table aria-labelledby={headingId} className="w-full table-fixed type-control">
             <thead>
-              <tr className="border-b border-border text-left type-label-sm text-text-muted">
-                <th className="w-28 px-4 py-2 @lg:w-32">상태</th>
-                <th className="w-20 px-4 py-2 @lg:w-32">시각</th>
-                <th className={`${HIDE_BELOW['@lg']} w-32 px-4 py-2`}>지속 시간</th>
-                <th className="px-4 py-2">메시지</th>
-                <th className={`${HIDE_BELOW['@lg']} w-40 px-4 py-2`}>확인</th>
+              <tr className="border-b border-border">
+                <th scope="col" className={`w-28 @lg:w-32 ${HEAD_CELL}`}>상태</th>
+                <th scope="col" className={`w-20 @lg:w-32 ${HEAD_CELL}`}>시각</th>
+                <th scope="col" className={`${HIDE_BELOW['@lg']} w-32 ${HEAD_CELL}`}>지속 시간</th>
+                <th scope="col" className={HEAD_CELL}>메시지</th>
+                <th scope="col" className={`${HIDE_BELOW['@lg']} w-40 ${HEAD_CELL}`}>확인</th>
               </tr>
             </thead>
             <tbody>

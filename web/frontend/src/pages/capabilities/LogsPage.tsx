@@ -9,6 +9,7 @@ import { appPath, DOCKER_SERVERS_PATH, SERVERS_PATH } from '../../features/serve
 import { api } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { CircleAlert, ScrollText } from 'lucide-react';
+import { Skeleton } from '../../components/skeleton';
 
 /**
  * 전체 로그: 여러 서버를 가로지르는 로그 요약과 반복 패턴(설계 6.6). 장애가 어느 서버에서 났는지 모를 때 본다.
@@ -65,7 +66,7 @@ export function LogsPage() {
       </PageHeader>
       {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map(item => <div key={item} className="h-48 rounded-xl bg-surface-hover" />)}
+          {[0, 1, 2].map(item => <Skeleton key={item} className="h-48 rounded-xl" />)}
         </div>
       ) : error ? (
         <EmptyState icon={CircleAlert} title="로그를 불러오지 못했습니다" description={error} headingLevel="h2" action={{ label: '다시 시도', onClick: reload }} />

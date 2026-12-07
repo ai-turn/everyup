@@ -1,5 +1,6 @@
 import type { AgentCapabilityState, AgentCapabilityStatus, AgentCollectionCapability, AgentProfileKind, ConnectedAgent } from '../../services/api';
 import type { CollectorSetupStatus } from '../../services/api/agents';
+import { lastReceipt, receiptState } from '../telemetry/signals';
 
 export const ALL_CAPABILITIES: readonly AgentCollectionCapability[] = ['uptime', 'logs', 'infrastructure', 'api', 'metrics'];
 
@@ -46,12 +47,20 @@ export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus |
   const tracingState: SetupState = traceCapabilityState === 'ready' && (!connected || !received('traces')) ? 'waiting' : traceCapabilityState;
   const requiredTotal = 1 + Number(containerCollection || infrastructure) + Number(api) + Number(metrics);
   const requiredReady = Number(connected && Boolean(status?.configApplied)) + Number(basicState === 'ready') + Number(tracingState === 'ready') + Number(metrics && connected && received('metrics'));
+  const expectedSignals = enabled.map((capability) => capability === 'api' ? 'traces' : capability);
+  const receiving = expectedSignals.filter((signal) => receiptState(lastReceipt(status?.signals ?? [], signal)) === 'collecting').length;
   return {
     enabled, connected, containerCollection, infrastructure, api, metrics,
     /** 기능은 쓸 수 있는데 데이터가 아직 오지 않았다(`수신 대기`). 기능 보고 자체가 없으면 `확인 중`이다. */
     basicAwaitingData: basicCapabilityState === 'ready' && basicState === 'waiting',
     basicState, tracingState, requiredReady, requiredTotal,
     requiredComplete: requiredReady === requiredTotal,
+    expectedSignals, receiving,
+    /**
+     * 설정이 끝나고 기대한 데이터가 모두 들어온다. 가이드는 단계 카드·수신 목록을 접고, 서버 개요는 끝난 가이드를 개요 아래로 내린다
+     * (소유자 결정 4). 서버 상세가 이 값을 직접 계산한다: 가이드가 효과로 부모에게 알리면 한 번 그린 뒤 자리가 바뀌었다.
+     */
+    settled: requiredReady === requiredTotal && !statusFailed && receiving === expectedSignals.length,
   };
 }
 

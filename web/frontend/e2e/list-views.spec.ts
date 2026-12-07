@@ -30,7 +30,7 @@ for (const width of [1440, 375]) {
       const table = page.getByRole('table', { name: label, exact: true });
       const main = page.locator('main');
       await expect(table).toBeVisible();
-      await expect(page.getByText('로딩 중…', { exact: true })).toHaveCount(0);
+      await expect(main.locator('[data-skeleton]')).toHaveCount(0);
       await expect(toggle.getByRole('button', { name: '표', exact: true })).toHaveAttribute('aria-pressed', 'true');
       const originalHrefs = await hrefs(table);
       const originalSwitches = await switches(main);

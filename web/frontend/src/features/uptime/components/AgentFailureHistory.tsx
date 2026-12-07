@@ -3,6 +3,7 @@ import { Section } from '../../../components/common';
 import { api, type AgentEvent } from '../../../services/api';
 import { formatClock, formatIncidentTime } from '../../../utils/incidentFormat';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
+import { Skeleton } from '../../../components/skeleton';
 
 interface AgentFailureHistoryProps {
   agentId: string;
@@ -41,7 +42,7 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
   return (
     <Section label="이벤트" title="이벤트" meta={events ? `최근 ${shown.length}건` : undefined}>
       {error && <UptimeFetchNotice source="이벤트" onRetry={() => setAttempt((value) => value + 1)} />}
-      {events === null && !error ? <div role="status" className="h-32 rounded-md bg-surface-hover"><span className="sr-only">이벤트를 불러오는 중…</span></div>
+      {events === null && !error ? <Skeleton className="h-32 rounded-md" label="이벤트를 불러오는 중…" />
         : shown.length === 0 && !error ? <p className="py-3 type-body text-text-muted">이벤트 없음</p> : (
           <ol className="border-t border-border">
             {shown.map((event) => {
