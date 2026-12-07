@@ -74,7 +74,7 @@ test('a data type the app does not send is a muted tab that offers to add it to 
   await page.getByRole('menuitem', { name: 'API 요청 연결' }).click();
   await expect(page).toHaveURL(/[?&]tab=requests/);
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await expect(dialog.getByText(/^적용 범위 이 앱 하나에 적용됩니다\. API Key는 그대로이고/)).toBeVisible();
+  await expect(dialog.getByText(/^적용 범위: 이 앱 하나에 적용됩니다\. API Key는 그대로이고/)).toBeVisible();
   // 이 앱에 더한다. 새 앱과 기존 앱 중에서 고르지 않는다.
   await expect(dialog.getByRole('group', { name: '앱 선택 방식' })).toHaveCount(0);
   await expect(dialog.getByRole('combobox', { name: '앱' })).toHaveText('checkout-api');

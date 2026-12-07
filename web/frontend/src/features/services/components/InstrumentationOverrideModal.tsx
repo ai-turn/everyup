@@ -16,7 +16,8 @@ import { createInstrumentationRun, type InstrumentationRun } from '../instrument
 import { InstrumentationRunStatus } from './InstrumentationRunStatus';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
-import { ChevronDown, CodeXml, Info, ShieldCheck, X } from 'lucide-react';
+import { EmptyState } from '../../../components/common/EmptyState';
+import { ChevronDown, CodeXml, Container, ShieldCheck, X } from 'lucide-react';
 
 interface Props {
   agentId: string;
@@ -163,7 +164,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
             <CodeXml size={20} />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="type-card-title text-text">상세 수집 설정</h3>
+            <h2 className="type-card-title text-text">상세 수집 설정</h2>
             <p className="mt-intra type-body text-text-muted">
               감지된 Java·Node.js 컨테이너에 OpenTelemetry를 안전하게 적용합니다.
             </p>
@@ -175,13 +176,9 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
           {loading ? (
             <div className="h-40 rounded-xl bg-surface-hover" />
           ) : candidates.length === 0 ? (
-            <div className="space-y-label py-10 text-center">
-              <Info size={24} className="text-text-faint" />
-              <p className="type-body text-text-muted">자동 적용할 수 있는 컨테이너가 없습니다.</p>
-              <p className="mx-auto max-w-sm type-body text-text-muted">
-                Compose로 실행 중인 Java 또는 Node.js 컨테이너가 대상입니다. 나머지 컨테이너는 eBPF 기본 모니터링을 계속 사용할 수 있습니다.
-              </p>
-            </div>
+            // 공용 빈 상태(아이콘 원 + 제목 + 설명). 손으로 쌓은 아이콘·문단은 제목이 없고 간격이 화면마다 달랐다.
+            <EmptyState icon={Container} title="자동으로 적용할 수 있는 컨테이너가 없습니다"
+              description="Compose로 실행 중인 Java·Node.js 컨테이너가 대상입니다. 나머지 컨테이너는 기본 모니터링을 그대로 씁니다." />
           ) : (
             <>
               <div className="rounded-md bg-surface-hover p-4">

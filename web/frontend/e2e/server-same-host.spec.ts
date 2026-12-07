@@ -78,7 +78,7 @@ test.describe('against the API', () => {
     await page.goto('./');
     const suggestion = page.getByRole('region', { name: '같은 호스트로 보이는 서버' });
     await expect(suggestion).toContainText('web-01 (2)');
-    await suggestion.getByRole('button', { name: '합치기: web-01 (2) → web-01' }).click();
+    await suggestion.getByRole('button', { name: 'web-01에 web-01 (2) 합치기' }).click();
     await expect(page).toHaveURL(/\/servers\/server-1$/);
     const merge = page.getByRole('dialog', { name: '다른 서버 합치기' });
     await expect(merge.getByRole('checkbox', { name: /^web-01 \(2\)/ })).toBeChecked();
@@ -87,8 +87,10 @@ test.describe('against the API', () => {
       .toEqual({ targetServerId: 'server-1' });
 
     await page.goto('./');
-    await suggestion.getByRole('button', { name: '다른 호스트: web-01 (2), web-01' }).click();
+    await suggestion.getByRole('button', { name: '다른 호스트로 표시: web-01 (2), web-01' }).click();
     await expect(suggestion).toHaveCount(0);
+    // 마지막 제안이 사라지면 포커스는 body가 아니라 본문으로 간다.
+    await expect(page.locator('body')).not.toBeFocused();
     await page.reload();
     await expect(page.getByRole('heading', { name: '살펴볼 서버' })).toBeVisible();
     await expect(suggestion).toHaveCount(0);

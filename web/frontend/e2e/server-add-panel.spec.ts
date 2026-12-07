@@ -56,11 +56,12 @@ test('a new server appears in the list and the panel ends with a link to it', as
 
   await name.fill('new-box');
   await submit.click();
-  await expect(page.getByRole('status').filter({ hasText: '서버를 만들었습니다' })).toBeVisible();
-  await expect(panel(page)).toContainText('new-box 서버를 추가했습니다');
+  // 결과는 패널 안에만 있다. 토스트는 패널 제목·닫기와 목록의 새 행을 덮어서 띄우지 않는다.
+  await expect(panel(page).getByRole('status')).toContainText('new-box 서버를 추가했습니다');
+  await expect(page.getByText('서버를 만들었습니다')).toHaveCount(0);
   await expect(serverRow(page, 'new-box')).toContainText('연결한 대상 없음');
 
-  await panel(page).getByRole('button', { name: '서버 보기' }).click();
+  await panel(page).getByRole('link', { name: '서버 보기' }).click();
   await expect(page).toHaveURL(/\/servers\/server_mock_[^/]+$/);
   await expect(page.getByRole('heading', { level: 1, name: 'new-box' })).toBeVisible();
   await expect(page.getByText('아직 연결한 기능이 없습니다')).toBeVisible();
@@ -214,7 +215,7 @@ test.describe('against the API', () => {
     await panel(page).getByRole('button', { name: '연결 확인' }).click();
     await expect(panel(page).getByRole('status').filter({ hasText: 'Docker Collector 연결을 확인했습니다' })).toBeVisible();
     await expect(serverRow(page, 'cache-02')).not.toContainText('설치 대기');
-    await panel(page).getByRole('button', { name: '서버 보기' }).click();
+    await panel(page).getByRole('link', { name: '서버 보기' }).click();
     await expect(page).toHaveURL(/\/servers\/s-new$/);
   });
 

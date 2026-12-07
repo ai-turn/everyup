@@ -31,7 +31,7 @@ export const serversApi = {
   /** includeDocker adds the servers that are Docker environments (ADR 0012). Their Docker Collector comes from `getAgents` by `serverId`. */
   getServers: (options?: { includeDocker?: boolean }) => request<Server[]>(options?.includeDocker ? '/servers?include=docker' : '/servers'),
   getServer: (id: string) => request<Server>(`/servers/${id}`),
-  /** `같은 호스트인가요?`에서 `아님`으로 답한 서버 쌍(ADR 0012). 모든 사용자에게 같다. */
+  /** `같은 호스트 후보`에서 `다른 호스트`로 답한 서버 쌍(ADR 0012). 모든 사용자에게 같다. */
   getSameHostDismissals: () => request<SameHostDismissal[]>('/same-host-dismissals'),
   dismissSameHost: (pair: SameHostDismissal) => request<SameHostDismissal>('/same-host-dismissals', { method: 'POST', body: JSON.stringify(pair) }),
   createServer: (data: ServerInput) => request<Server>('/servers', { method: 'POST', body: JSON.stringify(data) }),

@@ -1,0 +1,60 @@
+import type { AgentCapabilityState, AgentCapabilityStatus, AgentCollectionCapability, AgentProfileKind, ConnectedAgent } from '../../services/api';
+import type { CollectorSetupStatus } from '../../services/api/agents';
+
+export const ALL_CAPABILITIES: readonly AgentCollectionCapability[] = ['uptime', 'logs', 'infrastructure', 'api', 'metrics'];
+
+export type SetupState = 'ready' | 'waiting' | 'issue' | 'optional';
+
+/** 수집 범위 `전체`는 capabilities가 빈 배열이다. 빈 배열을 "할 일 없음"으로 읽으면 진행 표시가 곧바로 완료가 됐다. */
+export function enabledCapabilities(agent: Pick<ConnectedAgent, 'profile'>): AgentCollectionCapability[] {
+  return agent.profile?.capabilities.length ? agent.profile.capabilities : [...ALL_CAPABILITIES];
+}
+
+export function capabilityState(status?: AgentCapabilityStatus): SetupState {
+  if (!status) return 'waiting';
+  return status.state === 'available' ? 'ready' : 'issue';
+}
+
+function combineCapabilityState(states: (AgentCapabilityState | undefined)[]): SetupState {
+  if (states.every((state) => state === 'available')) return 'ready';
+  if (states.some((state) => state === 'degraded' || state === 'unavailable')) return 'issue';
+  return 'waiting';
+}
+
+/**
+ * 설정 가이드의 필수 단계 판정. 가이드(`MonitoringSetupPanel`)와 설치 진행 표시(`SetupProgress`의 `기능 확인`)가 같은 판정을 쓴다:
+ * 둘이 따로 셈해서 진행 표시는 완료인데 바로 아래 가이드는 `필수 1/4`였다.
+ */
+export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus | null | undefined, statusFailed = false) {
+  const report = agent.capabilities;
+  const enabled = enabledCapabilities(agent);
+  const connected = Boolean(status?.connected) && !statusFailed;
+  const received = (signal: string) => Boolean(status?.signals.some((item) => item.signal === signal));
+  const containerCollection = enabled.includes('uptime') || enabled.includes('logs');
+  const infrastructure = enabled.includes('infrastructure');
+  const api = enabled.includes('api');
+  const metrics = enabled.includes('metrics');
+  const basicCapabilityState: SetupState = containerCollection || infrastructure
+    ? combineCapabilityState([
+      ...(containerCollection ? [report?.containerMonitoring.state] : []),
+      ...(infrastructure ? [report?.hostMetrics.state] : []),
+    ])
+    : 'optional';
+  const basicDataReady = (!enabled.includes('uptime') || received('uptime')) && (!enabled.includes('logs') || received('logs')) && (!infrastructure || received('infrastructure'));
+  const basicState: SetupState = basicCapabilityState === 'ready' && (!connected || !basicDataReady) ? 'waiting' : basicCapabilityState;
+  const traceCapabilityState = api ? capabilityState(report?.automaticTracing) : 'optional';
+  const tracingState: SetupState = traceCapabilityState === 'ready' && (!connected || !received('traces')) ? 'waiting' : traceCapabilityState;
+  const requiredTotal = 1 + Number(containerCollection || infrastructure) + Number(api) + Number(metrics);
+  const requiredReady = Number(connected && Boolean(status?.configApplied)) + Number(basicState === 'ready') + Number(tracingState === 'ready') + Number(metrics && connected && received('metrics'));
+  return {
+    enabled, connected, containerCollection, infrastructure, api, metrics,
+    /** 기능은 쓸 수 있는데 데이터가 아직 오지 않았다(`수신 대기`). 기능 보고 자체가 없으면 `확인 중`이다. */
+    basicAwaitingData: basicCapabilityState === 'ready' && basicState === 'waiting',
+    basicState, tracingState, requiredReady, requiredTotal,
+    requiredComplete: requiredReady === requiredTotal,
+  };
+}
+
+/** 수집 범위가 사용자 지정인데 기능을 하나도 켜지 않았다. 제출 버튼을 끄지 않고 제출할 때 오류로 말한다(꺼진 버튼은 까닭을 말하지 못한다). */
+export const noCapabilitySelected = (profileKind: AgentProfileKind, customCapabilities: AgentCollectionCapability[]) =>
+  profileKind === 'custom' && customCapabilities.length === 0;

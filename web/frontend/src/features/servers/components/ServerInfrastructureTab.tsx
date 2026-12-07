@@ -86,7 +86,7 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
     if (unknown) return <LoadErrorBanner inline title="인프라 정보를 불러오지 못했습니다" onRetry={onRetry} />;
     if (!resource) {
       return (
-        <ConnectPrompt title="이 서버의 인프라를 연결하세요"
+        <ConnectPrompt target="infrastructure" title="이 서버의 인프라를 연결하세요"
           description="CPU, 메모리, 디스크를 수집합니다. 서버에 OpenTelemetry Collector를 설치해야 합니다. 연결을 누르면 API Key와 그 Collector의 설정 파일을 받습니다. 키는 한 번만 표시됩니다.">
           <AdminOnly><Button onClick={openSetup}><Plus />{connectAction('infrastructure')}</Button></AdminOnly>
         </ConnectPrompt>

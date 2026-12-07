@@ -60,7 +60,7 @@ test('the connection dialogs of a Docker server point at its own Docker Collecto
   await page.getByRole('dialog').getByRole('button', { name: '취소', exact: true }).click();
   await page.goto('./servers/agent_demo_02/infrastructure');
   await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '인프라 연결' })).toContainText('서버 개요의 설정 가이드에서 인프라를 더하면 따로 설치하지 않아도 됩니다.');
+  await expect(page.getByRole('dialog', { name: '인프라 연결' })).toContainText('설정 가이드에서 인프라를 더하면 따로 설치하지 않아도 됩니다.');
 });
 
 test('server connection offers direct targets only', async ({ page }) => {
@@ -126,12 +126,13 @@ test('a Docker server reads the same in the list, its header and its guide', asy
 });
 
 test('every connection dialog states its scope before it issues anything', async ({ page }) => {
-  // 인프라: 이 서버 하나, OpenTelemetry Collector 실행. Docker Collector가 있는 서버가 있으면 그 Docker Collector를 안내한다.
+  // 인프라: 이 서버 하나, OpenTelemetry Collector 실행. 이 서버나 이름이 같은 서버에 Docker Collector가 없으면 Docker 안내를 붙이지 않는다
+  // (다른 서버에 Collector가 있다는 것만으로 모든 연결 창에 가정형 문장이 붙었다).
   await page.goto('./servers/server_mock_staging_empty/infrastructure');
   await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
   const infra = page.getByRole('dialog', { name: '인프라 연결' });
-  await expect(infra.getByText(/^적용 범위 이 서버 하나에 적용됩니다\./)).toBeVisible();
-  await expect(infra.getByRole('link', { name: 'Docker Collector' })).toHaveAttribute('href', /\/servers\?connection=docker$/);
+  await expect(infra.getByText(/^적용 범위: 이 서버 하나에 적용됩니다\./)).toBeVisible();
+  await expect(infra.getByText(/Docker Collector/)).toHaveCount(0);
   await infra.getByRole('button', { name: '취소', exact: true }).click();
   // 업타임: 설치할 것이 없다.
   await page.goto('./servers/server_mock_staging_empty/uptime');
@@ -141,5 +142,5 @@ test('every connection dialog states its scope before it issues anything', async
   // Docker 기능: 서버의 Docker Collector 전체, 적용 명령 한 번.
   await page.goto('./servers/agent_demo_02');
   await page.getByRole('button', { name: '메트릭 연결', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '메트릭 연결' }).getByText(/^적용 범위 이 서버의 Docker Collector 전체에 적용됩니다\./)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '메트릭 연결' }).getByText(/^적용 범위: 이 서버의 Docker Collector 전체에 적용됩니다\./)).toBeVisible();
 });

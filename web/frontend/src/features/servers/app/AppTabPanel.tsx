@@ -23,7 +23,7 @@ export function AppTabBody({ tab, connected, onConnect, ...panel }: PanelProps &
   if (!connected) {
     const target = SIGNAL_TARGET[tab.signal];
     return (
-      <ConnectPrompt title={`이 앱의 ${connectObject(target)} 연결하세요`} description={`${tab.connect} 연결을 누르면 이 앱의 API Key에 권한을 더하고 설정 예시를 받습니다.`}>
+      <ConnectPrompt target={target} title={`이 앱의 ${connectObject(target)} 연결하세요`} description={`${tab.connect} 연결을 누르면 이 앱의 API Key에 권한을 더하고 설정 예시를 받습니다.`}>
         <AdminOnly><Button onClick={onConnect}><Plus />{connectAction(target)}</Button></AdminOnly>
       </ConnectPrompt>
     );

@@ -17,18 +17,20 @@ export function ReceiptList({ signals, expected }: { signals: SignalReceipt[]; e
       return <li key={signal} className="flex flex-wrap items-center gap-2 type-body text-text">
         <CollectionStatusBadge status={receiptState(last)} />
         {labels[signal] ?? signal}
-        <Tooltip content={last ? formatFullDateTime(last) : undefined} focusable><span className="text-text-muted">
-          {last ? `마지막 수신 ${formatDistanceToNow(new Date(last), { addSuffix: true, locale: ko })}` : '아직 수신 기록 없음'}
-        </span></Tooltip>
+        {/* 받은 적이 없으면 배지(`수신 대기`)가 이미 말한다. */}
+        {last && <Tooltip content={formatFullDateTime(last)} focusable><span className="text-text-muted">
+          마지막 수신 {formatDistanceToNow(new Date(last), { addSuffix: true, locale: ko })}
+        </span></Tooltip>}
       </li>;
     })}
   </ul>;
 }
 
 /** One shape for every "did the data arrive?" block, wherever it is shown. */
-export function ReceiptPanel({ signals, expected, error, note }: { signals: SignalReceipt[]; expected: string[]; error?: string; note?: string }) {
+// heading: 이 블록을 담은 제목의 한 단계 아래(설정 가이드 안이면 그 단계 제목과 같은 수준).
+export function ReceiptPanel({ signals, expected, error, note, heading: Heading = 'h4' }: { signals: SignalReceipt[]; expected: string[]; error?: string; note?: string; heading?: 'h3' | 'h4' }) {
   return <section aria-label="데이터 수신 확인" className="space-y-label rounded-md bg-surface-hover p-4">
-    <h4 className="type-label text-text">데이터 수신 확인</h4>
+    <Heading className="type-label text-text">데이터 수신 확인</Heading>
     {error ? <LoadErrorBanner inline title="수신 상태를 확인하지 못했습니다" message={error} /> : <ReceiptList signals={signals} expected={expected} />}
     {note && <p className="type-body text-text-muted">{note}</p>}
   </section>;

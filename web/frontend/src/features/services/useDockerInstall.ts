@@ -4,6 +4,7 @@ import { api, type AgentServiceSnapshot, type ConnectedAgent } from '../../servi
 import type { CollectorSetupStatus } from '../../services/api/agents';
 import { getErrorMessage } from '../../utils/errors';
 import { useConnectionAddress } from './useConnectionAddress';
+import { setupGuide } from './setupGuide';
 
 function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'"'"'`)}'`;
@@ -95,9 +96,9 @@ export function useDockerInstall({ existingAgent, onConnected, active = true }: 
         if (!firstCheck) toast.success('Docker Collector 연결을 확인했습니다');
         onConnectedRef.current();
       }
-    } catch (error) {
-      setSetupError(getErrorMessage(error));
-      if (showLoading) toast.error(getErrorMessage(error));
+    } catch {
+      // 확인은 5초마다 다시 한다. 실패는 본문의 상태 자리 한 곳에서만 말한다(토스트를 겹치지 않는다).
+      setSetupError('연결 상태를 확인하지 못했습니다. 5초 뒤 자동으로 다시 확인합니다.');
     } finally {
       if (showLoading) setChecking(false);
     }
@@ -133,7 +134,8 @@ export function useDockerInstall({ existingAgent, onConnected, active = true }: 
   };
 
   const connected = !setupError && Boolean(setupStatus?.connected && setupStatus.configApplied && installed(setupStatus, existingAgent, expiresAt));
-  const diagnosed = connected && Boolean(setupStatus?.profile.capabilities.every((capability) => setupStatus.signals.some((signal) => signal.signal === (capability === 'api' ? 'traces' : capability))));
+  // 진행 표시의 `기능 확인`은 설정 가이드의 필수 완료와 같은 판정이다(setupGuide).
+  const diagnosed = connected && Boolean(connectedAgent && setupGuide(connectedAgent, setupStatus).requiredComplete);
 
   return {
     agentId,

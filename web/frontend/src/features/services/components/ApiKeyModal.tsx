@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, ConfirmDialog, COPY_ACTION_SUBTLE, CopyButton, IconButton } from '../../../components/common';
 import { api } from '../../../services/api';
 import { copyTextToClipboard } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
-import { useOverlay, SCRIM_MODAL, backdropDismiss } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
+import { useModalDialog } from '../../../hooks/useModalDialog';
 import { Info, RefreshCw, X } from 'lucide-react';
 
 interface Props {
@@ -16,7 +17,9 @@ interface Props {
 
 // Shows a project's full API key (decrypted server-side) with copy + rotate.
 export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
-  useOverlay(true, onClose);
+  // 네이티브 모달 대화 상자: 이름(aria-labelledby), Tab 가두기, 닫으면 연 버튼으로 포커스(다른 대화 상자와 같다).
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useModalDialog(true, dialogRef);
   const [loading, setLoading] = useState(true);
   const [apiKey, setApiKey] = useState('');
   const [available, setAvailable] = useState(false);
@@ -41,7 +44,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
       await copyTextToClipboard(apiKey);
       return true;
     } catch {
-      toast.error('복사에 실패했습니다. 키를 직접 선택해 복사하세요.');
+      toast.error('복사하지 못했습니다. 키를 직접 선택해 복사하세요.');
       return false;
     }
   };
@@ -63,17 +66,23 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
   };
 
   return (
-    <div role="presentation" className={`fixed inset-0 z-overlay flex items-center justify-center p-4 ${SCRIM_MODAL}`} {...backdropDismiss(onClose)}>
-      <div className="w-full max-w-md bg-surface rounded-xl shadow-lg border border-border overflow-hidden">
+    <>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="agent-api-key-title"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className={`m-auto w-full max-w-md rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      {...backdropDismiss(onClose)}
+    >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="type-card-title text-text truncate">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-border">
+          <h2 id="agent-api-key-title" className="min-w-0 break-words type-card-title text-text">
             {agentName} · API Key
           </h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
-        <div className="p-6 space-y-item">
+        <div className="modal-body p-6 space-y-item">
           {loading ? (
             <div className="h-24 rounded-xl bg-surface-hover" />
           ) : available ? (
@@ -89,7 +98,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
               </div>
               <div className="space-y-label">
                 <p className="type-caption text-text-muted">Docker Collector 설정</p>
-                <pre data-scroll-x className="px-3 cell rounded-md bg-surface-hover text-xs font-mono text-text overflow-x-auto">{`EVERYUP_AGENT_API_KEY=${apiKey}`}</pre>
+                <pre className="px-3 cell rounded-md bg-surface-hover text-xs font-mono text-text whitespace-pre-wrap break-all">{`EVERYUP_AGENT_API_KEY=${apiKey}`}</pre>
               </div>
             </>
           ) : (
@@ -108,7 +117,8 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
             </Button>
           )}
         </div>
-      </div>
+    </dialog>
+      {/* 확인 창은 바깥 창의 형제다: 안에 두면 확인 창의 Escape·클릭이 바깥 창의 닫기로도 전해질 수 있다. */}
       <ConfirmDialog
         isOpen={confirmRotate}
         onClose={() => setConfirmRotate(false)}
@@ -118,6 +128,6 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
         confirmLabel="재발급"
         isProcessing={rotating}
       />
-    </div>
+    </>
   );
 }
