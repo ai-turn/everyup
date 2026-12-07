@@ -123,7 +123,8 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
 
   return (
     <>
-    {loadError && <div className="mb-4"><LoadErrorBanner role="status" title="컨테이너 정보를 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${loadError}`} onRetry={handleRefresh} retrying={refreshing} /></div>}
+    {/* 간격은 본문의 page-stack이 준다. */}
+    {loadError && <LoadErrorBanner role="status" title="컨테이너 정보를 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${loadError}`} onRetry={handleRefresh} retrying={refreshing} />}
     <ContainerDetailView
       service={found.service}
       agent={found.agent}
