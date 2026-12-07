@@ -151,10 +151,10 @@ export function DockerProfileFields({
         ariaLabel="수집 범위"
       />
       {profileKind === 'all-in-one' && (
-        <p className="type-body text-text-muted">앱 메트릭은 앱에서 따로 보내야 합니다.</p>
+        <p data-gap="label" className="type-body text-text-muted">앱 메트릭은 앱에서 따로 보내야 합니다.</p>
       )}
       {profileKind === 'basic' && (
-        <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker 소켓은 읽기 전용으로 씁니다.</p>
+        <p data-gap="label" className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker 소켓은 읽기 전용으로 씁니다.</p>
       )}
       {profileKind === 'custom' && (
         <div role="group" data-capability-toggles aria-label="사용자 지정 수집 기능" aria-describedby={emptyError ? errorId : undefined} className="-mx-3">
