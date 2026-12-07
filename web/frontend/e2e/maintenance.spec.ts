@@ -18,7 +18,7 @@ const localInput = (date: Date) => {
 
 test('a maintenance window added in settings shows on the monitor as 점검 중', async ({ page }) => {
   await page.goto('./settings');
-  await page.getByRole('link', { name: /점검 시간 관리/ }).click();
+  await page.locator('#main-content').getByRole('link', { name: /^점검 시간/ }).click();
   await expect(page.getByRole('heading', { name: '점검 시간', level: 1 })).toBeVisible();
   const tabs = page.getByRole('group', { name: '점검 구분' });
   await expect(tabs.getByRole('button', { name: '예정 1' })).toHaveAttribute('aria-pressed', 'true');

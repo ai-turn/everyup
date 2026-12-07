@@ -11,6 +11,6 @@ const loadSummary = () => api.getAuditLog({ period: '24h', limit: 500 }).then((p
  * 예전의 "요청·응답 본문 열람 기록" 섹션은 그 페이지의 종류 `바디 열람`으로 들어갔다.
  */
 export function AuditLogRow() {
-  return <SummaryRow to={AUDIT_PATH} icon={FileClock} title="감사 로그 보기" load={loadSummary}
+  return <SummaryRow to={AUDIT_PATH} icon={FileClock} title="감사 로그" load={loadSummary}
     failedTitle="감사 로그를 불러오지 못했습니다" retryLabel="감사 로그 다시 시도" />;
 }

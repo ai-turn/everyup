@@ -308,6 +308,8 @@ func (h *AuditHandler) Export(c *fiber.Ctx) error {
 	}
 	recordAudit(c, models.AuditSettings, "audit.export", fmt.Sprintf("%d건", len(events)), "", filters)
 
+	// The screen says how many rows the file holds; X-Audit-Truncated adds how many matched in all.
+	c.Set("X-Audit-Count", fmt.Sprint(len(events)))
 	if total > len(events) {
 		c.Set("X-Audit-Truncated", fmt.Sprint(total))
 	}

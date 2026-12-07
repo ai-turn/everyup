@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { ButtonLink, ConfirmDialog, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Tooltip, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { ButtonLink, CELL_SECONDARY, ConfirmDialog, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Section, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
+import { STATUS_TEXT } from '../../components/common/statusTone';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
 import { api, type ApiToken, type TeamUser, type UserLink } from '../../services/api';
 import { isExpired } from '../../features/api-tokens/tokenDisplay';
 import { getErrorMessage } from '../../utils/errors';
+import { withWordBreaks } from '../../utils/wordBreaks';
 import { InvitePanel } from '../../features/users/InvitePanel';
 import { LinkDialog, RoleDialog } from '../../features/users/UserDialogs';
 import { EXPIRY_TEXT, initial, lastLoginLabel, ROLE_LABEL, ROLE_PERMISSIONS, userStatus } from '../../features/users/userDisplay';
@@ -21,7 +23,7 @@ type Pending =
   | { kind: 'disable' | 'delete'; user: TeamUser }
   | null;
 
-const SELF = '자기 계정은 여기서 바꿀 수 없습니다';
+const SELF = '내 역할과 상태는 다른 관리자만 바꿀 수 있습니다';
 
 /** 환경 설정 › 사용자(목업 §1). 관리자만 들어온다(읽기 전용은 서버가 403, 화면은 환경 설정으로 돌려보낸다). */
 export function UsersPage() {
@@ -99,61 +101,94 @@ export function UsersPage() {
     ];
     return [
       { label: '역할 바꾸기', icon: UserCog, onSelect: () => setPending({ kind: 'role', user }), ...selfLock },
-      { label: '비밀번호 재설정 링크', icon: KeyRound, onSelect: () => void issueLink(user), ...(self ? { disabled: true, disabledReason: '내 비밀번호는 환경 설정의 비밀번호 변경에서 바꿉니다' } : {}) },
+      { label: '비밀번호 재설정 링크 만들기', icon: KeyRound, onSelect: () => void issueLink(user), ...(self ? { disabled: true, disabledReason: '내 비밀번호는 환경 설정의 비밀번호 변경에서 바꿉니다' } : {}) },
       { label: '비활성화', icon: Ban, danger: true, onSelect: () => setPending({ kind: 'disable', user }), ...selfLock },
       { label: '삭제', icon: Trash2, danger: true, onSelect: () => setPending({ kind: 'delete', user }), ...selfLock },
     ];
   };
 
+  /** 상태 모양 + 라벨, 아래 줄에 초대 남은 시간. 넓으면 상태 열, 좁으면(@lg 미만) 이름 칸 아래에 같은 모양으로 접는다. */
+  const statusOf = (u: TeamUser) => {
+    const s = userStatus(u);
+    return <>
+      <span className="flex items-center gap-2 whitespace-nowrap"><StatusShape tone={s.tone} /><span className={STATUS_TEXT[s.tone]}>{s.label}</span></span>
+      {s.detail && <span className={`${CELL_SECONDARY} block tabular-nums ${s.expiry ? EXPIRY_TEXT[s.expiry] : 'text-text-faint'}`}>{s.detail}</span>}
+    </>;
+  };
+
   const columns: ResourceColumn<TeamUser>[] = [
     {
       key: 'user', label: '사용자', render: (u) => (
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-hover type-label-sm text-text-muted">{initial(u.name)}</span>
           <div className="min-w-0">
-            <p className="wrap-anywhere type-label text-text">{u.name}{u.id === myId && <span className="ml-1.5 type-caption text-text-faint">나</span>}</p>
-            <p className="wrap-anywhere type-caption text-text-muted">{u.username}</p>
-            {/* 좁으면 역할·마지막 로그인 열이 숨으므로 아래로 접는다(DESIGN.md §4.5). 390px에서 고정 열이 폭을 다 가져가 이름이 사라졌다. */}
-            <p className={`${FOLD_ABOVE['@lg']} wrap-anywhere type-caption tabular-nums text-text-faint`}>{ROLE_LABEL[u.role]} · 마지막 로그인 {lastLoginLabel(u.last_login_at)}</p>
+            {/* 이름과 `나` 사이는 진짜 공백이다: 없으면 낭독이 `데모 관리자나`로 붙었다. */}
+            <p className="wrap-anywhere type-label text-text">{u.name}{u.id === myId && <>{' '}<span className="type-caption text-text-faint">나</span></>}</p>
+            <p className={`${CELL_SECONDARY} wrap-break-word text-text-muted`}>{withWordBreaks(u.username)}</p>
+            {/* 좁으면 역할·마지막 로그인(@2xl)과 상태(@lg) 열이 숨으므로 아래로 접는다(DESIGN.md §4.5). 320px에서 고정 열이 폭을 다 가져가 이름이 글자마다 줄을 바꿨다. */}
+            <p className={`${FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} tabular-nums text-text-faint`}>{ROLE_LABEL[u.role]} · 마지막 로그인 {lastLoginLabel(u.last_login_at)}</p>
+            <div className={`${FOLD_ABOVE['@lg']} mt-intra type-caption-stack`}>{statusOf(u)}</div>
           </div>
         </div>
       ),
     },
-    { key: 'role', label: '역할', className: 'w-24', hideBelow: '@lg', render: (u) => <span className="text-text">{ROLE_LABEL[u.role]}</span> },
-    { key: 'login', label: '마지막 로그인', className: 'w-36', hideBelow: '@lg', align: 'right', render: (u) => <span className="tabular-nums text-text-muted">{lastLoginLabel(u.last_login_at)}</span> },
-    {
-      key: 'status', label: '상태', className: 'w-36', render: (u) => {
-        const s = userStatus(u);
-        return <span className="flex min-w-0 items-center gap-2"><StatusShape tone={s.tone} /><span className="truncate text-text">{s.label}</span>
-          {s.detail && <Tooltip content={s.detail} overflow><span className={`truncate type-caption tabular-nums ${s.expiry ? EXPIRY_TEXT[s.expiry] : 'text-text-faint'}`}>{s.detail}</span></Tooltip>}</span>;
-      },
-    },
-    { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16', align: 'right', render: (u) => <OverflowMenu label={`${u.name} 더보기`} items={menuFor(u)} /> },
+    { key: 'role', label: '역할', className: 'w-24', hideBelow: '@2xl', render: (u) => <span className="text-text">{ROLE_LABEL[u.role]}</span> },
+    { key: 'login', label: '마지막 로그인', className: 'w-36', hideBelow: '@2xl', align: 'right', render: (u) => <span className="tabular-nums text-text-muted">{lastLoginLabel(u.last_login_at)}</span> },
+    { key: 'status', label: '상태', className: 'w-32', hideBelow: '@lg', render: statusOf },
+    { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-20', align: 'right', render: (u) => <OverflowMenu label={`${u.name} 더보기`} items={menuFor(u)} /> },
   ];
 
   const target = pending && (pending.kind === 'disable' || pending.kind === 'delete') ? pending : null;
   const cancelInvite = target?.kind === 'delete' && target.user.status === 'invited';
   const liveTokens = target ? tokens.filter((t) => t.created_by === target.user.id && !isExpired(t)).length : 0;
   const tokenNote = liveTokens > 0 ? ` 이 사용자가 만든 API 토큰 ${liveTokens}개도 폐기됩니다.` : '';
+  const confirmText = (() => {
+    if (!target) return null;
+    const { user } = target;
+    if (target.kind === 'disable') return {
+      title: `${user.name} 님을 비활성화할까요?`,
+      message: `로그인이 바로 막히고, 모든 곳에서 로그아웃됩니다.${tokenNote} 나중에 다시 활성화할 수 있습니다.`,
+      confirm: '비활성화', done: `${user.name} 님을 비활성화했습니다`,
+    };
+    if (cancelInvite) return {
+      title: `${user.name} 님의 초대를 취소할까요?`,
+      message: '초대 링크를 더 이상 쓸 수 없습니다.',
+      confirm: '초대 취소', cancel: '닫기', done: `${user.name} 님의 초대를 취소했습니다`,
+    };
+    // 비활성 계정은 이미 로그인이 막혀 있고 토큰도 폐기됐다. 막힌다고 다시 말하면 지금 상태를 잘못 읽게 된다.
+    const active = user.status !== 'disabled';
+    return {
+      title: `${user.name} 님을 삭제할까요?`,
+      message: `되돌릴 수 없습니다.${active ? ' 로그인이 바로 막히고, 모든 곳에서 로그아웃됩니다.' : ''}${tokenNote} 이 사용자가 남긴 기록은 이름과 함께 남습니다.${active ? ' 잠시 막기만 하려면 비활성화를 쓰세요.' : ''}`,
+      confirm: '삭제', done: `${user.name} 님을 삭제했습니다`,
+    };
+  })();
   return (
     <div>
-      <PageHeader title="사용자" count={users?.length ?? null} subtitle="함께 쓰는 계정과 역할. 메일은 보내지 않고 링크나 임시 비밀번호를 직접 전달합니다.">
-        <ButtonLink to={NEW_USER_PATH} state={{ fromList: true }} aria-expanded={inviting}><UserPlus />사용자 초대</ButtonLink>
+      <PageHeader title="사용자" count={users?.length ?? null} compactActions>
+        {/* 초대 패널이 열려 있으면 패널의 `초대`가 주 버튼이다. 채운 버튼이 둘 보이지 않게 이쪽을 내린다. */}
+        <ButtonLink to={NEW_USER_PATH} state={{ fromList: true }} aria-expanded={inviting} variant={inviting ? 'secondary' : 'primary'}><UserPlus />사용자 초대</ButtonLink>
       </PageHeader>
-      <div className="section-stack">
+      {/* section-stack의 구분선은 표의 맨 아래 선과 겹쳐 두 줄이 된다. 표가 이미 경계를 그린다. */}
+      <div className="space-y-section">
         <div className="space-y-heading">
           {error && <LoadErrorBanner title="사용자를 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
           {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />
             : !error && <ResourceTableSkeleton label="사용자 목록" />}
         </div>
-        <section aria-labelledby="roles-heading" className="space-y-label">
-          <h2 id="roles-heading" className="type-section text-text">역할</h2>
+        <Section title="역할">
+          {/* 역할 열이 주 값이라 숨기지 않는다. 좁으면 할 수 없는 일을 할 수 있는 일 아래로 접는다. */}
           <ResourceTable ariaLabel="역할별 권한" rowKey={(r) => r.role} rows={(['admin', 'viewer'] as const).map((role) => ({ role: ROLE_LABEL[role], ...ROLE_PERMISSIONS[role] }))} columns={[
-            { key: 'role', label: '역할', className: 'w-24', hideBelow: '@lg', render: (r) => <span className="text-text">{r.role}</span> },
-            { key: 'can', label: '할 수 있는 일', render: (r) => <span className="text-text-muted">{r.can}</span> },
+            { key: 'role', label: '역할', className: 'w-24', render: (r) => <span className="text-text">{r.role}</span> },
+            {
+              key: 'can', label: '할 수 있는 일', render: (r) => <>
+                <span className="text-text-muted">{r.can}</span>
+                <p className={`${FOLD_ABOVE['@lg']} ${CELL_SECONDARY} text-text-faint`}>할 수 없는 일: {r.cannot}</p>
+              </>,
+            },
             { key: 'cannot', label: '할 수 없는 일', hideBelow: '@lg', render: (r) => <span className="text-text-muted">{r.cannot}</span> },
           ]} />
-        </section>
+        </Section>
       </div>
 
       <InvitePanel open={inviting} onClose={closeInvite} onInvited={() => void load()} />
@@ -163,18 +198,14 @@ export function UsersPage() {
         isOpen={target !== null}
         onClose={() => setPending(null)}
         onConfirm={() => {
-          if (!target) return;
+          if (!target || !confirmText) return;
           const { user } = target;
-          void (target.kind === 'disable'
-            ? run(() => api.disableUser(user.id), `${user.name} 님을 비활성화했습니다`)
-            : run(() => api.deleteUser(user.id), cancelInvite ? '초대를 취소했습니다' : `${user.name} 님을 삭제했습니다`));
+          void run(() => (target.kind === 'disable' ? api.disableUser(user.id) : api.deleteUser(user.id)), confirmText.done);
         }}
-        title={target?.kind === 'disable' ? `${target.user.name} 님을 비활성화할까요?` : cancelInvite ? '초대를 취소할까요?' : `${target?.user.name} 님을 삭제할까요?`}
-        message={target?.kind === 'disable'
-          ? `로그인이 바로 막히고, 열려 있는 로그인도 끊깁니다.${tokenNote} 나중에 다시 활성화할 수 있습니다.`
-          : cancelInvite ? '보낸 초대 링크를 더 이상 쓸 수 없습니다.'
-            : `로그인이 바로 막힙니다.${tokenNote} 이 사용자가 남긴 기록은 이름과 함께 남습니다. 잠시 막기만 하려면 비활성화를 쓰세요.`}
-        confirmLabel={target?.kind === 'disable' ? '비활성화' : cancelInvite ? '초대 취소' : '삭제'}
+        title={confirmText?.title ?? ''}
+        message={confirmText?.message ?? ''}
+        confirmLabel={confirmText?.confirm}
+        cancelLabel={confirmText?.cancel}
         isProcessing={processing}
       />
     </div>

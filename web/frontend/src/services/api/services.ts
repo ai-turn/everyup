@@ -353,12 +353,23 @@ export const servicesApi = {
   getAuditLog: (params: AuditQuery) =>
     request<AuditPage>(`/audit?${auditQueryString(params)}&with=actors`),
 
-  /** 지금 거르기 그대로 CSV(최대 10,000행). 내보내기 자체도 감사 로그에 남는다. */
-  exportAuditCsv: async (params: AuditQuery): Promise<Blob> => {
+  /**
+   * 지금 거르기 그대로 CSV(최대 10,000행). 내보내기 자체도 감사 로그에 남는다. `count`는 파일에 든 행 수,
+   * `total`은 잘렸을 때만 오는 전체 건수(`X-Audit-Truncated`)다. 화면이 몇 건을 받았는지, 다 받았는지 말한다.
+   */
+  exportAuditCsv: async (params: AuditQuery): Promise<{ blob: Blob; count: number | null; total: number | null }> => {
     const path = `/audit/export?${auditQueryString(params)}`;
-    if (env.useMock) return new Blob([await request<string>(path)], { type: 'text/csv' });
+    if (env.useMock) {
+      const text = await request<string>(path);
+      return { blob: new Blob([text], { type: 'text/csv' }), count: text.trim().split('\n').length - 1, total: null };
+    }
     const response = await fetch(`${env.apiBaseUrl}${path}`, { credentials: 'include' });
-    if (!response.ok) throw new ApiError(`HTTP Error: ${response.status}`, response.status === 403 ? 'FORBIDDEN' : 'UNKNOWN_ERROR', response.status);
-    return response.blob();
+    if (!response.ok) {
+      // 아는 거절(로그인 만료, 권한)은 사전 문구로, 나머지는 무엇을 못 했는지 말하는 한국어 문구로 보인다(getErrorMessage).
+      const code = response.status === 401 ? 'UNAUTHORIZED' : response.status === 403 ? 'FORBIDDEN' : '';
+      throw new ApiError('CSV를 내보내지 못했습니다. 잠시 후 다시 시도하세요.', code, response.status);
+    }
+    const header = (name: string) => { const v = response.headers.get(name); return v === null ? null : Number(v); };
+    return { blob: await response.blob(), count: header('X-Audit-Count'), total: header('X-Audit-Truncated') };
   },
 };

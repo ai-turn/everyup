@@ -1,12 +1,13 @@
-import type { AuditChange, AuditEvent, AuditKind } from '../../services/api';
+import type { AuditActorOption, AuditChange, AuditEvent, AuditKind } from '../../services/api';
 import { formatFullDateTime } from '../../utils/incidentFormat';
 import { intervalLabel, retentionLabel } from '../settings/retentionLabel';
+import { signalLabel, signalList } from '../telemetry/signals';
 
 export const AUDIT_PATH = '/settings/audit';
 
 /** `종류` 거르기와 CSV의 kind. 순서가 거르기 목록의 순서다. */
 export const AUDIT_KIND_LABEL: Record<AuditKind, string> = {
-  auth: '로그인',
+  auth: '로그인·계정',
   user: '사용자',
   token: 'API 토큰',
   alert: '알림 규칙·채널',
@@ -48,11 +49,11 @@ export interface AuditSentence {
 
 const VERBS: Record<string, [subject: string, verb: string]> = {
   'auth.login': ['', '로그인'],
-  'auth.login.locked': ['계정', '잠금 (15분)'],
+  'auth.login.locked': ['계정', '잠금'],
   'auth.password.change': ['', '비밀번호 변경'],
   'auth.invite.accept': ['', '초대 수락'],
   'auth.reset.accept': ['', '재설정 링크로 비밀번호 설정'],
-  'auth.setup': ['', '초기 설정 (관리자 계정 만듦)'],
+  'auth.setup': ['', '초기 설정'],
   'auth.reset': ['', '계정 초기화'],
   'user.invite': ['사용자', '초대'],
   'user.invite.cancel': ['사용자', '초대 취소'],
@@ -78,25 +79,26 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'channel.enable': ['알림 채널', '켬'],
   'channel.disable': ['알림 채널', '끔'],
   'channel.test': ['알림 채널', '테스트 발송'],
-  'monitor.create': ['모니터', '추가'],
-  'monitor.update': ['모니터', '수정'],
-  'monitor.delete': ['모니터', '삭제'],
-  'monitor.pause': ['모니터', '일시 중지'],
-  'monitor.resume': ['모니터', '다시 시작'],
-  'monitor.move': ['모니터', '다른 서버로 옮김'],
+  'monitor.create': ['업타임 모니터', '추가'],
+  'monitor.update': ['업타임 모니터', '수정'],
+  'monitor.delete': ['업타임 모니터', '삭제'],
+  'monitor.pause': ['업타임 모니터', '일시정지'],
+  'monitor.resume': ['업타임 모니터', '재개'],
+  'monitor.move': ['업타임 모니터', '다른 서버로 옮김'],
   'server.create': ['서버', '추가'],
   'server.update': ['서버', '수정'],
   'server.delete': ['서버', '삭제'],
   'server.merge': ['서버', '다른 서버에 합침'],
-  'collector.create': ['Docker Collector', '추가 (연결 코드 발급)'],
+  'collector.create': ['Docker Collector', '추가'],
   'collector.join': ['Docker Collector', '연결됨'],
   'collector.disconnect': ['Docker Collector', '해제'],
   'app.create': ['앱', '연결'],
   'app.update': ['앱', '수정'],
-  'app.delete': ['앱', '연결 해제'],
-  'otel.create': ['OTel 인프라', '연결'],
-  'otel.update': ['OTel 인프라', '수정'],
-  'otel.delete': ['OTel 인프라', '연결 해제'],
+  // 앱 삭제 기록이다. 신호 하나만 끊는 `연결 해제`는 app.update(신호가 줄어듦)로 남는다(describeAudit).
+  'app.delete': ['앱', '삭제'],
+  'otel.create': ['인프라 리소스', '연결'],
+  'otel.update': ['인프라 리소스', '수정'],
+  'otel.delete': ['인프라 리소스', '삭제'],
   'settings.update': ['환경 설정', '변경'],
   'maintenance.create': ['점검 시간', '추가'],
   'maintenance.update': ['점검 시간', '수정'],
@@ -129,7 +131,7 @@ export function describeAudit(e: AuditEvent): AuditSentence {
   const m = meta(e);
   if (e.action === 'trace.body.view') {
     const n = m.capturedBodyEvents;
-    return { subject: '캡처된 바디 열람, trace', target: (e.traceId ?? '').slice(0, 12), mono: true, verb: '', note: typeof n === 'number' ? `본문 ${n}건` : undefined };
+    return { subject: '트레이스', target: (e.traceId ?? '').slice(0, 12), mono: true, verb: '캡처된 바디 열람', note: typeof n === 'number' ? `${n}건` : undefined };
   }
   if (e.action === 'auth.login.failed') {
     const note = m.reason === 'password'
@@ -144,8 +146,22 @@ export function describeAudit(e: AuditEvent): AuditSentence {
   }
   const [subject, verb] = VERBS[e.action] ?? ['', e.action];
   const s: AuditSentence = { subject: subject || undefined, target: e.target || undefined, verb };
-  if (e.action === 'auth.login.locked') s.tone = 'crit';
-  if (e.action === 'auth.password.change' && m.logoutOthers) s.note = '다른 기기 로그아웃';
+  if (e.action === 'auth.login.locked') {
+    s.tone = 'crit';
+    // 잠금 시간은 서버가 metadata.minutes로 남긴다(handlers/auth.go). 값이 바뀌어도 옛 기록이 옛 시간을 말한다.
+    if (typeof m.minutes === 'number') s.note = `${m.minutes}분`;
+  }
+  if (e.action === 'auth.setup') s.note = '관리자 계정 만듦';
+  if (e.action === 'collector.create') s.note = '연결 코드 발급';
+  if (e.action === 'auth.password.change' && m.logoutOthers) s.note = '다른 곳에서 모두 로그아웃';
+  // 앱의 신호 하나를 끊으면 앱은 남고 신호 목록만 줄어든다. 화면에서 고른 말(`연결 해제`)과 끊은 신호로 읽는다.
+  if (e.action === 'app.update') {
+    const signals = changed(e, 'signals');
+    const before = new Set(Array.isArray(signals?.before) ? signals.before.map(String) : []);
+    const after = new Set(Array.isArray(signals?.after) ? signals.after.map(String) : []);
+    const removed = [...before].filter((x) => !after.has(x));
+    if (removed.length > 0 && [...after].every((x) => before.has(x))) { s.verb = '연결 해제'; s.note = removed.map(signalLabel).join(', '); }
+  }
   if (e.action === 'audit.export') { s.note = e.target; s.target = undefined; }
   if (e.action === 'token.create') {
     const scope = changed(e, 'scope')?.after;
@@ -169,7 +185,7 @@ export function describeAudit(e: AuditEvent): AuditSentence {
 const FIELD_LABEL: Record<string, string> = {
   name: '이름', description: '설명', threshold: '임계값', duration: '지속 시간', operator: '비교', severity: '심각도',
   cooldown: '재알림 간격', message: '메시지', isEnabled: '켬', channelIds: '알림 채널', metric: '지표', metricName: '메트릭 이름',
-  type: '종류', url: 'URL', port: '포트', method: 'HTTP 메서드', headers: '헤더', body: '요청 본문', interval: '확인 주기', timeout: '시간 초과',
+  type: '종류', url: 'URL', port: '포트', method: 'HTTP 메서드', headers: '헤더', body: '요청 본문', interval: '확인 주기', timeout: '제한 시간',
   expectedStatus: '기대 상태 코드', keyword: '키워드', keywordMode: '키워드 조건', isActive: '확인 중', serverId: '서버',
   tags: '태그', gracePeriod: '유예 시간', scheduleType: '일정 방식', cronExpression: 'Cron 식', config: '채널 설정',
   username: '이메일', role: '역할', inviteMethod: '초대 방식', inviteExpiresAt: '초대 만료', mergedInto: '합친 서버',
@@ -181,7 +197,7 @@ const FIELD_LABEL: Record<string, string> = {
   showOnStatusPage: '상태 페이지에 표시',
   'retention.metrics': '메트릭 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
   'system.collectInterval': '수집 주기', 'alerts.consecutiveFailures': '연속 실패 횟수',
-  period: '기간', kind: '종류', actor: '누가', q: '검색', scope: '범위', expiresAt: '만료', reason: '까닭',
+  period: '기간', kind: '종류', actor: '누가', q: '검색', scope: '범위', expiresAt: '만료', reason: '사유',
 };
 
 export function auditFieldLabel(field: string): string {
@@ -191,8 +207,19 @@ export function auditFieldLabel(field: string): string {
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 이전·이후 칸의 값. 없으면 `-`(DESIGN.md §2.8), 비밀값은 서버가 이미 `(바뀜)`으로 바꿔 보낸다. */
-export function formatAuditValue(field: string, value: unknown): string {
+/** 초 단위 값(확인 주기, 제한 시간, 유예 시간): `30초`, `5분`, `1분 30초`. 단위 없는 숫자로 보이던 것을 화면의 단위로 읽는다. */
+function secondsLabel(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m === 0 ? `${s}초` : s === 0 ? `${m}분` : `${m}분 ${s}초`;
+}
+const SECONDS_FIELDS = new Set(['interval', 'timeout', 'gracePeriod']);
+
+/**
+ * 이전·이후 칸의 값. 없으면 `-`(DESIGN.md §2.8), 비밀값은 서버가 이미 `(바뀜)`으로 바꿔 보낸다.
+ * `actors`(목록 응답의 누가 선택지)가 있으면 CSV 내보내기 거르기의 `user:2` 같은 내부 값을 이름으로 읽는다.
+ */
+export function formatAuditValue(field: string, value: unknown, actors?: AuditActorOption[]): string {
   if (field === 'expiresAt' && (value === null || value === undefined)) return '만료 없음';
   if (value === null || value === undefined || value === '') return '-';
   if (typeof value === 'boolean') return value ? '켬' : '끔';
@@ -206,6 +233,13 @@ export function formatAuditValue(field: string, value: unknown): string {
   if (field === 'alerts.consecutiveFailures' && typeof value === 'number') return `${value}회`;
   if (field === 'period') return AUDIT_PERIODS.find((p) => p.value === value)?.label ?? String(value);
   if (field === 'kind') return AUDIT_KIND_LABEL[value as AuditKind] ?? String(value);
+  if (field === 'actor') {
+    const a = actors?.find((option) => option.value === value);
+    if (a) return a.kind === 'token' ? `토큰 ${a.name}` : a.kind === 'system' ? '시스템' : a.name;
+    return String(value);
+  }
+  if (SECONDS_FIELDS.has(field) && typeof value === 'number') return secondsLabel(value);
+  if (field === 'signals' && Array.isArray(value)) return value.length === 0 ? '-' : signalList(value.map(String));
   if (field === 'weekdays' && Array.isArray(value)) return value.map((d) => WEEKDAY[Number(d)] ?? d).join(', ') || '-';
   if (Array.isArray(value)) {
     if (value.length === 0) return '-';
@@ -224,5 +258,5 @@ export const hasAuditDetails = (e: AuditEvent): e is AuditEvent & { changes: Aud
 /** 환경 설정 홈의 요약 줄: `지난 24시간 17건, 로그인 실패 2건`. 받은 건이 전체보다 적으면 센 실패 수는 최소값이라 `이상`을 붙인다. */
 export function auditSummary(events: AuditEvent[], total: number): string {
   const failed = events.filter((e) => e.action === 'auth.login.failed').length;
-  return [`지난 24시간 ${total}건`, failed > 0 && `로그인 실패 ${failed}건${total > events.length ? ' 이상' : ''}`].filter(Boolean).join(', ');
+  return [`지난 24시간 ${total.toLocaleString()}건`, failed > 0 && `로그인 실패 ${failed.toLocaleString()}건${total > events.length ? ' 이상' : ''}`].filter(Boolean).join(', ');
 }

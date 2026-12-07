@@ -6,6 +6,7 @@ const admin = { actorKind: 'user', userId: 1, username: '데모 관리자' } as 
 const seoyeon = { actorKind: 'user', userId: 2, username: '이서연' } as const;
 const jiho = { actorKind: 'user', userId: 3, username: '박지호' } as const;
 
+// 서버처럼 최신 기록이 먼저다(배열 뒤 sort). 손으로 적은 순서가 어긋나 데모 목록의 시각이 뒤섞였다.
 const EVENTS: AuditEvent[] = [
   { id: 14, ...admin, kind: 'alert', action: 'alert_rule.update', target: '결제 API p95', targetId: 'rule_demo_p95', ip: '10.0.4.21', createdAt: ago(18),
     changes: [{ field: 'duration', before: 5, after: 3 }, { field: 'threshold', before: 800, after: 500 }] },
@@ -31,6 +32,7 @@ const EVENTS: AuditEvent[] = [
     changes: [{ field: 'repeat', after: 'weekly' }, { field: 'suppressAlerts', after: true }] },
   { id: 1, ...admin, kind: 'alert', action: 'channel.delete', target: 'Slack #old-alerts', ip: '10.0.4.21', createdAt: ago(60 * 24 * 12) },
 ];
+EVENTS.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 const PERIOD_MINUTES: Record<string, number> = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30, '90d': 60 * 24 * 90 };
 

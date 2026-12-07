@@ -11,7 +11,7 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   await expect(page.getByRole('group', { name: '감사 로그 보존 기간' }).getByRole('button', { name: '90일' })).toHaveAttribute('aria-pressed', 'true');
   // 데모 설정 값이 선택지 밖이면 아무것도 선택되지 않는다(예전 목 데이터의 로그 90d).
   await expect(page.getByRole('group', { name: '로그 보존 기간' }).getByRole('button', { name: '3일' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('link', { name: /감사 로그 보기/ }).click();
+  await page.locator('#main-content').getByRole('link', { name: /^감사 로그/ }).click();
   await expect(page).toHaveURL(/\/settings\/audit$/);
 
   const table = page.getByRole('table', { name: '감사 로그' });
@@ -28,11 +28,11 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('800');
   await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('500');
   await expect(changes.getByRole('row')).toHaveCount(3);
-  await ruleRow.getByRole('button', { name: '바뀐 항목 보기', expanded: true }).click();
+  await ruleRow.getByRole('button', { name: '결제 API p95 바뀐 항목', expanded: true }).click();
   await expect(changes).toHaveCount(0);
 
   // 비밀값은 값 대신 (바뀜).
-  await table.getByRole('row', { name: /Slack #ops/ }).getByRole('button', { name: '바뀐 항목 보기' }).click();
+  await table.getByRole('row', { name: /Slack #ops/ }).getByRole('button', { name: 'Slack #ops 바뀐 항목' }).click();
   await expect(page.getByRole('table', { name: '바뀐 항목' }).getByRole('row', { name: /채널 설정/ })).toContainText('(바뀜)');
 
   // 종류: 바디 열람(예전 섹션이 보여 주던 것).
