@@ -117,9 +117,9 @@ test('list shows recent checks and outage context inline without per-monitor req
   expect(state.requests.some((request) => request.path.endsWith('/metrics') || request.path.endsWith('/incidents') || request.path.endsWith('/uptime'))).toBe(false);
   expect(state.requests.some((request) => request.path === '/services' && request.query.includes('include=checks'))).toBe(true);
   await checks.focus(); await checks.press('Home');
-  await expect(checks.locator('[aria-live="polite"]')).toContainText('120ms');
+  await expect(checks).toHaveAttribute('aria-valuetext', /120ms/);
   await checks.press('End');
-  await expect(checks.locator('[aria-live="polite"]')).toContainText('Connection timed out');
+  await expect(checks).toHaveAttribute('aria-valuetext', /Connection timed out/);
   await expect(page.getByRole('tooltip')).toContainText('Connection timed out');
   await row.getByText('10분 지속', { exact: true }).focus();
   await expect(page.getByRole('tooltip')).toContainText('장애 시작');
