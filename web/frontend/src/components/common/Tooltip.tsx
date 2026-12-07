@@ -13,6 +13,8 @@ interface TooltipProps {
   /**
    * 말줄임(`truncate`·`line-clamp-*`)한 자식의 전체 글자. 실제로 잘렸을 때만 힌트가 생기고, 그때만 Tab 지점이 된다(링크·버튼은 자기 포커스).
    * 다 보이는 글자에 같은 글자의 힌트를 띄우지 않는다(DESIGN.md §7).
+   * 자식이 링크·버튼이고 그 안의 일부 글자만 잘리면, 잘리는 요소에 `data-overflow`를 단다. 그 요소들 중 하나라도 잘리면 힌트가 생긴다.
+   * 글자만 자를 때는 아래 `Truncate`가 이 모드를 감싼다.
    */
   overflow?: boolean;
 }
@@ -26,6 +28,23 @@ export function Tooltip({ content, children, focusable = false, overflow = false
   return content ? <TooltipHint content={content} focusable={focusable} overflow={overflow}>{children}</TooltipHint> : children;
 }
 
+const CLAMP = { 1: 'block truncate', 2: 'line-clamp-2 wrap-anywhere', 3: 'line-clamp-3 wrap-anywhere' } as const;
+
+/**
+ * 잘림 복구 도우미. 글자를 `lines`줄로 자르고, 실제로 잘렸을 때만 전체 글자 힌트를 붙인다. 그 힌트는 마우스 hover,
+ * 키보드 포커스(잘린 글자가 Tab 지점이 된다), 터치 탭으로 열린다. 다 보이면 힌트도 Tab 지점도 없다.
+ * 행의 주인공(이름, 오류 문장)은 자르지 말고 줄을 바꾼다(`wrap-anywhere`). 한 줄로 둘 보조 값(IP, 만든 사람, 엔드포인트)에 쓴다.
+ * 링크·버튼 안의 글자는 이것 대신 링크를 `<Tooltip content overflow>`로 감싸고 잘리는 글자에 `data-overflow`를 단다(Tab 지점이 겹치지 않게).
+ */
+export function Truncate({ text, lines = 1, as: Tag = 'span', className = '' }: {
+  text: string;
+  lines?: keyof typeof CLAMP;
+  as?: 'span' | 'p';
+  className?: string;
+}) {
+  return <Tooltip content={text} overflow><Tag className={`min-w-0 ${CLAMP[lines]} ${className}`}>{text}</Tag></Tooltip>;
+}
+
 /** 기본으로 포커스를 받는 요소. 이런 자식에는 Tab 지점을 더하지 않는다. */
 const NATIVE_FOCUS = 'a[href], button, input, select, textarea, summary, [contenteditable="true"]';
 
@@ -37,18 +56,28 @@ function useTruncated(el: HTMLElement | null, enabled: boolean, content: string)
   const [state, setState] = useState({ truncated: false, native: false });
   useLayoutEffect(() => {
     if (!enabled || !el) return;
-    const native = el.matches(NATIVE_FOCUS);
+    // 링크·버튼 안의 글자는 그 링크·버튼이 포커스를 갖는다. 안쪽 글자에 Tab 지점을 또 만들면 대화형 요소가 겹친다.
+    const native = el.matches(NATIVE_FOCUS) || el.parentElement?.closest('a[href], button') != null;
+    const marked = [...el.querySelectorAll<HTMLElement>('[data-overflow]')];
+    const targets = marked.length > 0 ? marked : [el];
     const check = () => {
-      const truncated = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+      const truncated = targets.some((target) => target.scrollWidth > target.clientWidth || target.scrollHeight > target.clientHeight);
       setState((prev) => prev.truncated === truncated && prev.native === native ? prev : { truncated, native });
     };
     check();
     const observer = new ResizeObserver(check);
-    observer.observe(el);
+    for (const target of new Set([el, ...targets])) observer.observe(target);
     void document.fonts?.ready.then(check);
     return () => observer.disconnect();
   }, [el, enabled, content]);
   return enabled ? state : { truncated: true, native: false };
+}
+
+/** 모달 밖에서 모달 안으로 들어온 포커스인가: 모달이 열리며 옮긴 첫 포커스다(모달은 Tab을 가두므로 다른 길이 없다). */
+function focusEnteredModal(event?: Event) {
+  if (!(event instanceof FocusEvent) || !(event.target instanceof Element)) return false;
+  const modal = event.target.closest('dialog, [aria-modal="true"]');
+  return modal !== null && !(event.relatedTarget instanceof Node && modal.contains(event.relatedTarget));
 }
 
 function TooltipHint({ content, children, focusable, overflow }: Required<Omit<TooltipProps, 'content'>> & { content: string }) {
@@ -56,6 +85,9 @@ function TooltipHint({ content, children, focusable, overflow }: Required<Omit<T
   const { refs: { setReference, setFloating }, elements, floatingStyles, context, middlewareData } = useFloating<HTMLElement>({
     open,
     onOpenChange: (nextOpen, event) => {
+      // 모달이 열리며 첫 조작(닫기 버튼)에 옮겨 준 포커스는 사용자가 고른 것이 아니다. 거기서 힌트를 열면 첫 Escape가
+      // 대화 상자 대신 힌트를 닫았다(2026-12-06 점검). 모달 안에서 Tab으로 옮긴 포커스는 그대로 연다.
+      if (nextOpen && focusEnteredModal(event)) return;
       // Escape는 힌트만 닫는다. 네이티브 dialog의 기본 닫기도 막아야 한다.
       if (!nextOpen && event instanceof KeyboardEvent && event.key === 'Escape') event.preventDefault();
       setOpen(nextOpen);
@@ -112,7 +144,7 @@ function TooltipHint({ content, children, focusable, overflow }: Required<Omit<T
       <div
         ref={setFloating}
         style={{ ...floatingStyles, visibility: middlewareData.hide?.referenceHidden ? 'hidden' : undefined }}
-        className="z-tooltip max-h-[calc(100dvh-16px)] w-max max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-surface px-3 py-2 text-xs font-normal leading-5 text-text shadow-lg"
+        className="z-tooltip max-h-[calc(100dvh-16px)] w-max max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg border border-border bg-surface px-3 py-2 type-caption-stack text-text shadow-lg"
         {...getFloatingProps({ onClick: (event: React.MouseEvent) => event.stopPropagation() })}
       >{content}</div>
     </FloatingPortal>}

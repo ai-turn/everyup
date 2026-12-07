@@ -23,7 +23,25 @@ test('[16] add/edit/delete dialogs trap focus and return it to their keyboard tr
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   }
   const type = dialog.getByRole('combobox', { name: /체크 방식/ });
+  // APG select-only combobox: 닫힌 상자의 화살표는 목록을 열기만 하고(값은 그대로), 열린 목록의 화살표는 가리킴만 옮기며
+  // Enter가 고른다. Escape는 목록만 닫고 대화 상자는 남는다. Tab은 고르지 않고 닫는다.
   await tabTo(page, type); await page.keyboard.press('ArrowDown');
+  await expect(type).toHaveAttribute('aria-expanded', 'true');
+  const listbox = page.getByRole('listbox');
+  const pointed = () => type.evaluate((element) => document.getElementById(element.getAttribute('aria-activedescendant') ?? '')?.textContent);
+  expect(await pointed()).toBe(await type.textContent());
+  await expect(dialog.getByRole('textbox', { name: '호스트', exact: true })).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  expect(await pointed()).not.toBe(await type.textContent());
+  await page.keyboard.press('Escape');
+  await expect(listbox).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: '호스트', exact: true })).toHaveCount(0);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Tab');
+  await expect(listbox).toHaveCount(0);
+  await expect(dialog.getByRole('textbox', { name: '호스트', exact: true })).toHaveCount(0);
+  await type.focus();
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await expect(dialog.getByRole('textbox', { name: '호스트', exact: true })).toBeVisible();
   await expect(type).toBeFocused();
   await expect(type).toHaveAttribute('aria-expanded', 'false');
@@ -43,11 +61,9 @@ test('[16] add/edit/delete dialogs trap focus and return it to their keyboard tr
   const edit = page.getByRole('button', { name: '수정', exact: true });
   await tabTo(page, edit); await page.keyboard.press('Enter');
   const editDialog = page.getByRole('dialog', { name: '업타임 모니터 수정' });
+  // 대화 상자가 열리며 받은 첫 포커스에는 힌트를 띄우지 않는다: 첫 Escape가 힌트에 먹히지 않고 대화 상자를 닫는다.
   await expect(editDialog.getByRole('button', { name: '닫기', exact: true })).toBeFocused();
-  await expect(editDialog.getByRole('tooltip')).toHaveText('닫기');
-  await page.keyboard.press('Escape');
   await expect(editDialog.getByRole('tooltip')).toHaveCount(0);
-  await expect(editDialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(editDialog).toHaveCount(0);
   await expect(edit).toBeFocused();
@@ -74,7 +90,8 @@ test('[16] Escape closes the add dialog directly when no child overlay is open',
   await tabTo(page, add); await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
   const type = dialog.getByRole('combobox', { name: /체크 방식/ });
-  await tabTo(page, type); await page.keyboard.press('ArrowDown');
+  await tabTo(page, type);
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(key);
   await expect(dialog.getByRole('textbox', { name: '호스트', exact: true })).toBeVisible();
   await expect(type).toBeFocused();
   await expect(type).toHaveAttribute('aria-expanded', 'false');
@@ -90,11 +107,16 @@ test('[16] mobile keyboard focus remains above bottom navigation and charts are 
   await expect(page.getByRole('heading', { name: 'Public API', exact: true })).toBeVisible();
   const history = page.getByRole('slider', { name: /최근 90일/ });
   const response = page.getByRole('application', { name: /응답 시간 추이/ });
-  // Each chart is one stop: the 90-day strip, then the outage history's three filters (same uptime block), then the response chart.
+  // Each chart is one stop: the 90-day strip, then the outage history's three filters (same uptime block), then the response
+  // card's period picker (its title row, DESIGN.md §4.2) and the response chart.
   await tabTo(page, history); await page.keyboard.press('End');
   for (const name of ['전체', '장애 구간', '실패한 체크']) {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name, exact: true })).toBeFocused();
+  }
+  for (const name of ['1시간', '6시간', '24시간']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('group', { name: '기간' }).getByRole('button', { name, exact: true })).toBeFocused();
   }
   await page.keyboard.press('Tab'); await expect(response).toBeFocused();
   await page.keyboard.press('Home'); await page.keyboard.press('End');

@@ -5,7 +5,7 @@ import {
   DetailMeta, OverflowMenu, PageHeader, RefreshStatus, TimeRangePicker, type DetailMetaField, type GlobalTimeRange, type OverflowMenuItem,
 } from '../../components/common';
 import { useBreadcrumb, useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { Activity, AppWindow, ArrowLeft, Container, type LucideIcon } from 'lucide-react';
 import { ViewerLock } from '../../components/common/ViewerLock';
 
@@ -60,7 +60,7 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
   // 목록에서 열었으면 넓은 화면에서도 그 목록(검색·보기 방식 포함)으로 돌아가는 링크를 상단 바 오른쪽에 둔다. 크럼은 위치만 말하고
   // 목록의 상태를 모른다. 상단 바에 두면 본문의 높이를 쓰지 않는다.
   const slot = useHeaderActionSlot();
-  const desktop = useMediaQuery('(min-width: 1024px)');
+  const desktop = useBreakpoint('lg');
   const linkClass = 'inline-flex min-h-11 items-center gap-1.5 type-control text-text-muted transition-colors hover:text-text';
   const refreshStatus = <RefreshStatus {...refresh} />;
   return (
@@ -72,11 +72,12 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
       {backLink && desktop && slot && createPortal(
         <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><ArrowLeft />{backLink.label}</Link>, slot)}
       {/* 좁은 화면(lg 미만)의 첫 줄: 복귀 링크와, 그 오른쪽 끝에 연결 방식(아이콘 + 방식 + 조작)을 한 줄로 둔다. 연결 줄을 따로 두면
-          탭 줄이 52px 더 내려갔다(2026-11-21). 세부(환경 이름, 받는 신호)는 넓은 화면의 연결 줄에만 있다. 갱신 상태는 기간 선택과
+          탭 줄이 52px 더 내려갔다(2026-11-21). 세부(환경 이름, 모니터 주소)는 상태 줄 아래에 둔다. 갱신 상태는 기간 선택과
           같은 줄이고, 기간 선택이 없는 대상은 연결 방식 대신 이 줄에 둔다. */}
-      <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
+      {/* 자리가 모자라면 오른쪽 묶음이 통째로 다음 줄로 간다(ServerHeader와 같다). 복귀 링크의 이름(긴 서버 이름)은 자르지 않고 줄을 바꾼다. */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 lg:hidden">
         <Link to={back.to} className={`${linkClass} min-w-0`}>
-          <ArrowLeft /><span className="truncate">{back.label}</span>
+          <ArrowLeft /><span className="min-w-0 wrap-anywhere">{back.label}</span>
         </Link>
         {range ? <ConnectionLine connection={connection} compact /> : refreshStatus}
       </div>
@@ -87,7 +88,14 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
             collapsed
             collapseLabel={fieldsLabel}
             status={status}
-            connection={<div className="max-lg:hidden"><ConnectionLine connection={connection} /></div>}
+            // 좁은 화면에서 복귀 링크 줄에 연결 방식이 있으면(기간 선택이 있는 대상) 여기에는 세부(모니터 주소, 환경 이름)만 둔다.
+            // 세부를 빼면 1024px 아래에서 모니터 주소를 볼 곳이 없었다. 복귀 링크 줄이 갱신 상태를 갖는 대상은 연결 줄 전체를 둔다.
+            connection={range
+              ? <>
+                  <div className="max-lg:hidden"><ConnectionLine connection={connection} /></div>
+                  {connection.detail && <p className="wrap-anywhere type-caption text-text-muted lg:hidden">{connection.detail}</p>}
+                </>
+              : <ConnectionLine connection={connection} />}
             fields={fields}
           />
         }
@@ -109,13 +117,13 @@ function ConnectionLine({ connection, compact = false }: { connection: TargetCon
   const action = connection.action;
   const actionClass = 'inline-flex min-h-11 shrink-0 items-center text-text link-underline sm:min-h-6';
   return (
-    <p data-connection={connection.kind} className={`flex min-w-0 items-center gap-x-3 gap-y-1 type-caption text-text-muted ${compact ? 'justify-end' : 'flex-wrap'}`}>
+    <p data-connection={connection.kind} className={`flex min-w-0 items-center gap-x-3 gap-y-1 type-caption-stack text-text-muted ${compact ? 'justify-end' : 'flex-wrap'}`}>
       <span className="inline-flex min-w-0 items-center gap-1.5">
         <kind.icon />
         {/* 좁은 화면에서는 "연결"을 화면 낭독기에만 읽힌다: 아이콘과 방식 이름이 같은 말을 한다. */}
-        <span className={compact ? 'sr-only' : ''}>연결 </span><span className="truncate text-text">{kind.label}</span>
+        <span className={compact ? 'sr-only' : ''}>연결 </span><span className="whitespace-nowrap text-text">{kind.label}</span>
       </span>
-      {!compact && connection.detail && <span>{connection.detail}</span>}
+      {!compact && connection.detail && <span className="min-w-0 wrap-anywhere">{connection.detail}</span>}
       {action && (action.menu
         ? <OverflowMenu items={action.menu} label={action.label} textTrigger={actionClass} />
         : action.to

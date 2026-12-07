@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { ChevronDown } from 'lucide-react';
+import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { ControlDefaultsContext } from './controlSize';
 
 // 상세 화면 PageHeader의 `meta` 정본 (DESIGN.md §4.1 상세 헤더).
@@ -28,19 +29,23 @@ const TOUCH_CONTROLS = {};
 const COMPACT_CONTROLS = { size: 'sm' } as const;
 
 export function DetailMeta({ status, connection, fields = [], collapseOnMobile = false, collapseLabel = '정보', collapsed = false }: DetailMetaProps) {
-  const narrow = useMediaQuery('(max-width: 639px)');
+  // 조작 크기(터치 44px)는 화면 폭으로 고른다. 2열 배치는 놓인 자리의 폭(@container)으로 고른다: 머리말 오른쪽 칸(aside)이 폭을 나눠 쓴다.
+  const narrow = !useBreakpoint('sm');
   const fieldList = fields.length > 0 ? (
     // 행 높이는 하나다: sm 이상 40px(값 안의 조작은 sm 32px), 터치 화면 44px(조작 md 44px). 이전에는 조작이 든 행만
     // 버튼 40 + py-1로 44~48px가 되어 행 간격이 40/44로 섞였다(DESIGN.md §4.1 DetailMeta).
     <ControlDefaultsContext.Provider value={narrow ? TOUCH_CONTROLS : COMPACT_CONTROLS}>
-    <dl className="grid max-w-4xl sm:grid-cols-2 sm:gap-x-12">
+    <div className="@container">
+    <dl className="grid max-w-4xl @lg:grid-cols-2 @lg:gap-x-12">
       {fields.map(field => (
         <div key={field.label} className="flex min-h-11 min-w-0 items-center gap-4 sm:min-h-10">
           <dt className="w-24 shrink-0 type-body text-text-faint">{field.label}</dt>
-          <dd className="flex min-w-0 flex-1 items-center gap-2 type-body text-text">{field.value}</dd>
+          {/* 값(주소, 키)은 자르지 않고 줄을 바꾼다. 상세 머리말 말고는 읽을 곳이 없다. */}
+          <dd className="flex min-w-0 flex-1 items-center gap-2 wrap-anywhere type-body text-text">{field.value}</dd>
         </div>
       ))}
     </dl>
+    </div>
     </ControlDefaultsContext.Provider>
   ) : null;
   return (
@@ -48,10 +53,13 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 type-caption text-text-muted">{status}</div>
       {connection}
       {fieldList && (collapsed || (collapseOnMobile && narrow) ? (
-        <details>
-          <summary className={`min-h-11 cursor-pointer content-center type-body text-text ${collapsed ? 'sm:min-h-8' : ''}`}>
+        // 접힌 속성은 요약 줄의 높이(32px)가 이미 상태 줄과 띄운다. 거기에 8px을 더하면 상태 줄 → 요약 → 본문 간격이 비슷해져
+        // 요약 줄이 어느 쪽에 속하는지 읽히지 않았다.
+        <details className={`group ${collapsed ? '-mt-label' : ''}`}>
+          <summary className={`-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-body text-text transition-colors hover:bg-surface-hover [&::-webkit-details-marker]:hidden ${collapsed ? 'sm:min-h-8' : ''}`}>
             {collapseLabel}
-            {collapsed && <span className="ml-2 type-caption text-text-muted">{fields.map(field => field.label).join(', ')}</span>}
+            {collapsed && <><span className="sr-only">: </span><span className="type-caption-stack text-text-muted">{fields.map(field => field.label).join(', ')}</span></>}
+            <ChevronDown className="text-text-faint transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
           {fieldList}
         </details>

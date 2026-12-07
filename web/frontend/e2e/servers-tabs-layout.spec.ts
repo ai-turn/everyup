@@ -214,10 +214,10 @@ for (const viewport of [DESKTOP, PHONE]) {
         // 넓은 화면은 상단 바 오른쪽이다(크럼과 같은 줄).
         await expect(page.getByRole('banner').getByRole('link', { name: '모니터 목록', exact: true })).toBeVisible();
       } else {
-        // 좁은 화면은 연결 방식과 같은 첫 줄이다.
+        // 좁은 화면은 갱신 상태와 같은 첫 줄이다(기간 선택은 응답 시간 카드로 갔다, DESIGN.md §4.2).
         const link = (await back.boundingBox())!;
-        const connection = (await page.locator('[data-connection="uptime"]:visible').boundingBox())!;
-        expect(Math.abs((link.y + link.height / 2) - (connection.y + connection.height / 2))).toBeLessThan(2);
+        const refresh = (await page.getByRole('group', { name: '데이터 갱신' }).boundingBox())!;
+        expect(Math.abs((link.y + link.height / 2) - (refresh.y + refresh.height / 2))).toBeLessThan(2);
       }
     });
   });

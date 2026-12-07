@@ -1,3 +1,5 @@
+import { useLayoutEffect, useState, type RefObject } from 'react';
+
 /**
  * 열 우선순위(DESIGN.md §4.5 "열 역할과 우선순위"). 목록 컨테이너(`@container`)가 이 폭보다 좁으면 열을 숨긴다.
  * 뷰포트(sm·md·lg)가 아니라 컨테이너다: 사이드바가 열리면 같은 뷰포트에서도 목록이 240px 좁다.
@@ -24,3 +26,28 @@ export const FOLD_ABOVE: Record<HideBelow, string> = {
   '@5xl': '@5xl:hidden',
   '@6xl': '@6xl:hidden',
 };
+
+/**
+ * 칸 안에서 주 값 아래에 쌓는 보조 줄(이메일, 대상, 마지막 사용). 주 값과 4px(intra), 12px 글자의 줄 높이는 쌓기용 18px이다.
+ * 이전에는 화면마다 `type-caption`만 붙여 줄 사이가 0px, 줄 높이 16px로 붙었다.
+ */
+export const CELL_SECONDARY = 'mt-intra type-caption-stack';
+
+/**
+ * 손으로 만든 표의 `colSpan`이 보이는 열 수를 따르게 한다. 숨은 열(`hideBelow`)까지 걸치면 table-fixed가 폭 없는 숨은 열에
+ * 남는 폭을 나눠 준다. 첫 머리 줄에서 `display: none`이 아닌 칸을 센다.
+ */
+export function useVisibleColumnCount(tableRef: RefObject<HTMLTableElement | null>, total: number, enabled = true) {
+  const [span, setSpan] = useState(total);
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    if (!enabled || !table?.tHead) return;
+    const head = table.tHead;
+    const count = () => setSpan([...head.rows[0].cells].filter((th) => getComputedStyle(th).display !== 'none').length);
+    count();
+    const observer = new ResizeObserver(count);
+    observer.observe(table.parentElement ?? table);
+    return () => observer.disconnect();
+  }, [tableRef, total, enabled]);
+  return span;
+}
