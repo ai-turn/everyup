@@ -39,9 +39,37 @@ test.describe('shared tabs', () => {
     await expect(tabs.nth(2)).toHaveAttribute('tabindex', '0');
     for (const index of [0, 1, 3, 4, 5]) {
       await expect(tabs.nth(index)).toHaveAttribute('tabindex', '-1');
+      // 그리지 않은 패널을 가리키지 않는다.
+      await expect(tabs.nth(index)).not.toHaveAttribute('aria-controls');
     }
     // 패널은 선택된 탭과 연결된다.
     const panelId = await tabs.nth(2).getAttribute('aria-controls');
     await expect(page.locator(`[id="${panelId}"]`)).toHaveAttribute('role', 'tabpanel');
+  });
+
+  test('a narrow tab strip shows where more tabs are, and a revealed tab leaves its neighbour peeking', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('./servers/server_mock_edge_host_01/infrastructure');
+    const list = page.getByRole('tablist', { name: '서버 기능' });
+    await expect(list).toBeVisible();
+    // 첫 탭의 글자는 서버 이름(h1)과 같은 세로선에 선다(탭 px-4만큼 줄을 펼친다).
+    const h1 = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const first = await list.getByRole('tab').first().evaluate((tab) => {
+      const range = document.createRange();
+      range.selectNodeContents(tab.firstChild!);
+      return range.getBoundingClientRect().left;
+    });
+    expect(Math.abs(first - h1!.x)).toBeLessThanOrEqual(1);
+
+    // 오른쪽에 탭이 더 있으면 꺾쇠가 보인다.
+    const more = list.locator('xpath=..').locator('svg.lucide-chevron-right');
+    await expect(more).toBeVisible();
+
+    // 마지막 탭을 고르면 앞 탭이 32px 엿보이고, 오른쪽 꺾쇠는 사라지고 왼쪽 꺾쇠가 생긴다.
+    await list.getByRole('tab', { name: /메트릭/ }).click();
+    await expect(more).toHaveCount(0);
+    await expect(list.locator('xpath=..').locator('svg.lucide-chevron-left')).toBeVisible();
+    const scrolled = await list.evaluate((el) => el.scrollLeft);
+    expect(scrolled).toBeGreaterThan(0);
   });
 });

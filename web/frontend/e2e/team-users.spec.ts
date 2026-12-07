@@ -105,6 +105,11 @@ test('row menus follow the account state, and the admin cannot lock themself out
   // 내 행: 역할·비활성화·삭제는 꺼져 있고 이유가 붙는다.
   await table.getByRole('button', { name: '데모 관리자 더보기' }).click();
   await expect(page.getByRole('menuitem', { name: /비활성화/ })).toHaveAttribute('aria-disabled', 'true');
+  // 꺼진 항목도 화살표로 멈추고, 그 이유를 키보드로 볼 수 있다.
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitem', { name: '삭제' })).toBeFocused();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
   // 역할 바꾸기는 대화 상자다.
