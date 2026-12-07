@@ -36,8 +36,8 @@ test('tabs come in order and name the failing capability', async ({ page }) => {
 test('capabilities without targets read as not connected yet', async ({ page }) => {
   // payments-api: 업타임, 로그, API 요청만 있다.
   await page.goto('./servers/server_mock_payments_api');
-  await expect(tablist(page).getByRole('tab', { name: '메트릭, 연결 전', exact: true })).toBeVisible();
-  await expect(tablist(page).getByRole('tab', { name: '인프라, 연결 전', exact: true })).toBeVisible();
+  await expect(tablist(page).getByRole('tab', { name: /^메트릭\W*연결 전$/ })).toBeVisible();
+  await expect(tablist(page).getByRole('tab', { name: /^인프라\W*연결 전$/ })).toBeVisible();
   await expect(tablist(page).getByRole('tab', { name: /^로그\W*앱 1개$/ })).toBeVisible();
   const connectable = page.getByRole('region', { name: '연결할 수 있는 기능' });
   // Docker Collector가 없는 서버는 설치를 마지막에 더한다(ADR 0012).
