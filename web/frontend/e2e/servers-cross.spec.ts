@@ -78,8 +78,8 @@ test('the command palette finds servers', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: /^검색/ }).first().click();
   const palette = page.getByRole('dialog', { name: '검색' });
-  await expect(palette.getByRole('textbox')).toHaveAttribute('placeholder', '서버, 대상, 페이지 검색…');
-  await palette.getByRole('textbox').fill('edge-host');
+  await expect(palette.getByRole('combobox')).toHaveAttribute('placeholder', '서버, 대상, 메뉴 검색…');
+  await palette.getByRole('combobox').fill('edge-host');
   // 그 서버의 모니터와 앱도 보조 문구(edge-host-01의 모니터)로 걸린다. 서버 자신은 이름이 edge-host-01로 시작한다.
   const option = palette.getByRole('option', { name: /^edge-host-01/ });
   await expect(option).toContainText('서버');

@@ -9,7 +9,7 @@ function focusFallback() {
   const layer = Array.from(document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]:not([inert])')).pop();
   const target = layer
     ? (layer.tabIndex >= 0 || layer.hasAttribute('tabindex') ? layer : layer.querySelector<HTMLElement>(FOCUSABLE))
-    : document.querySelector<HTMLElement>('#main-content [tabindex="-1"]');
+    : document.getElementById('main-content');
   target?.focus();
 }
 

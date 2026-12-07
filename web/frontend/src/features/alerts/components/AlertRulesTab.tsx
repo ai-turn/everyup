@@ -114,7 +114,6 @@ function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> 
           onChange={e => filters.setSearchQuery(e.target.value)}
           onClear={() => filters.setSearchQuery('')}
           resultCount={filters.filteredRules.length}
-          shortcut
           aria-label="규칙 이름 또는 대상 검색"
           placeholder="규칙 이름 · 대상 검색"
         />

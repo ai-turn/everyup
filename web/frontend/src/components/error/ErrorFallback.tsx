@@ -9,7 +9,8 @@ interface ErrorFallbackProps {
 export function ErrorFallback({ error, onReset }: ErrorFallbackProps) {
 
   const handleGoHome = () => {
-    window.location.href = '/';
+    // 라우터 밖(오류 경계)이라 basename을 직접 붙인다. '/'만 쓰면 하위 경로에 둔 설치에서 다른 곳으로 갔다.
+    window.location.href = import.meta.env.BASE_URL;
   };
 
   return (
@@ -18,11 +19,11 @@ export function ErrorFallback({ error, onReset }: ErrorFallbackProps) {
         <CircleAlert size={24} className="mx-auto mb-4 text-crit-text" />
 
         <h1 className="type-page-title text-text mb-2">
-          문제가 발생했습니다
+          화면을 표시하지 못했습니다
         </h1>
 
-        <p className="text-text-muted mb-4">
-          예기치 않은 오류가 발생했습니다. 페이지를 새로고침하거나 홈으로 돌아가세요.
+        <p className="type-body text-pretty text-text-muted mb-4">
+          다시 시도해도 같으면 페이지를 새로고침하세요.
         </p>
 
         {import.meta.env.DEV && error && (
@@ -36,7 +37,7 @@ export function ErrorFallback({ error, onReset }: ErrorFallbackProps) {
             다시 시도
           </Button>
           <Button onClick={handleGoHome}>
-            홈으로 돌아가기
+            개요로 가기
           </Button>
         </div>
       </div>

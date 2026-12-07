@@ -27,7 +27,7 @@ const RULES = [
   { name: '§2.4 400/500/700 외 굵기', re: /\bfont-(?:thin|light|semibold|extrabold|black)\b/g },
   { name: '§3.5 shadow-sm/lg 외 그림자', re: /\bshadow-(?:md|xl|2xl)\b/g },
   { name: '§9.8 confirm()', re: /\bconfirm\(/g },
-  // 겹침 순서는 index.css의 --z-index-* 이름(z-overlay, z-palette …) 하나로 정한다(§7). 숫자·임의값 z는 순서를 다시 흩뜨린다.
+  // 겹침 순서는 index.css의 --z-index-* 이름(z-overlay, z-popover …) 하나로 정한다(§7). 숫자·임의값 z는 순서를 다시 흩뜨린다.
   { name: '§7 숫자 z-index (z-overlay 등 이름 사용)', re: /(?<![\w-])(?:[\w-]+:)*-?z-(?:\d+|\[[^\]]+\])(?![\w-])/g },
   { name: '§9.9 recharts <Legend>', re: /<Legend[\s/>]/g },
   { name: '§4.1 active:scale', re: /active:scale-/g },

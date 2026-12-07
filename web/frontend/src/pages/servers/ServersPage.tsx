@@ -128,7 +128,7 @@ export function ServersPage() {
           {/* 휴대폰에서도 검색과 연결 방식은 한 줄이다. 검색이 남는 폭을 갖는다. */}
           <div className="flex items-center gap-2 sm:pb-1.5">
             <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-              <SearchInput size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} shortcut placeholder="검색" aria-label="서버 또는 대상 검색" />
+              <SearchInput size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} placeholder="검색" aria-label="서버 또는 대상 검색" />
             </div>
             {hasDocker && (
               <Select size="sm" className="max-sm:h-11" aria-label="연결 방식 필터" wrapperClassName="w-32 shrink-0 sm:w-44" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>

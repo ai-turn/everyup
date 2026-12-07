@@ -1,5 +1,5 @@
 export const DEMO_SCENARIOS = [
-  { value: 'attention', label: '확인 필요', description: '장애와 수집 상태 점검' },
+  { value: 'attention', label: '장애 있음', description: '장애와 수집 상태 점검' },
   { value: 'normal', label: '정상 운영', description: '모든 대상이 정상인 상태' },
   { value: 'empty', label: '첫 시작', description: '아직 대상이 없는 상태' },
   { value: 'partial-failure', label: '부분 수집 실패', description: '일부 데이터만 실패한 상태' },

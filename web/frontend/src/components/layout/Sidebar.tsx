@@ -5,10 +5,17 @@ import { env } from '../../config/env';
 import { BrandMark } from './BrandMark';
 import { DemoScenarioSwitcher } from './DemoScenarioSwitcher';
 import { DemoHelpLinks } from './DemoHelpLinks';
-import { OPEN_PALETTE_EVENT } from './CommandPalette';
+import { KBD, OPEN_PALETTE_EVENT } from './CommandPalette';
 import { NAV_SECTIONS, sectionFor, visibleChildren } from './navSections';
-import { roleLabel } from '../../features/users/userDisplay';
+import { initial, roleLabel } from '../../features/users/userDisplay';
+import { StatusShape } from '../common/StatusShape';
+import { Truncate } from '../common/Tooltip';
 import { ChevronRight, type LucideIcon, Search } from 'lucide-react';
+
+// 현재 위치: 옅은 강조 바탕 + 1px 강조색 안쪽 윤곽선(DESIGN.md §3.4). 틴트만으로는 현재 위치가 말해지지 않고, 고대비 모드에서는 바탕이 지워져 윤곽선만 남는다.
+// 키보드 포커스가 오면 포커스 링이 윤곽선 자리를 대신한다(utilities가 base의 :focus-visible 링을 덮지 않게 not-focus-visible로 건다).
+const CURRENT = 'bg-accent-bg text-accent not-focus-visible:outline-1 not-focus-visible:-outline-offset-1 not-focus-visible:outline-accent';
+const REST = 'text-text-muted hover:bg-surface-hover hover:text-text active:bg-surface-active';
 
 interface NavItemProps {
   to: string;
@@ -21,9 +28,9 @@ interface NavItemProps {
   trailing?: ReactNode;
 }
 
-// G안 사이드바 항목: 36px 줄(항목 사이 gap-nav 4px, DESIGN.md §3.4), 20px 아이콘(내비게이션 단계, DESIGN.md §4.1 아이콘), 현재 위치는 강조색 글자 + 옅은 강조 바탕.
+// G안 사이드바 항목: 36px 줄(항목 사이 gap-nav 4px, DESIGN.md §3.4), 20px 아이콘(내비게이션 단계, DESIGN.md §4.1 아이콘), 현재 위치는 CURRENT.
 function NavItem({ to, icon: Icon, label, active, badge, onClick, trailing }: NavItemProps) {
-  const tone = active ? 'bg-accent-bg text-accent' : 'text-text-muted hover:bg-surface-hover hover:text-text';
+  const tone = active ? CURRENT : REST;
   const link = (
     <Link
       to={to}
@@ -33,9 +40,11 @@ function NavItem({ to, icon: Icon, label, active, badge, onClick, trailing }: Na
     >
       <Icon size={20} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {/* 링크 이름은 "개요 장애 1건". 바탕 없이 숫자만 둔다: 옅은 틴트를 현재 위치(accent-bg)·hover 바탕 위에 겹치면 4.5:1이 안 된다. */}
+      {/* 링크 이름은 "개요 장애 1건". 바탕 없이 장애 모양 + 숫자다: 옅은 틴트를 현재 위치(accent-bg)·hover 바탕 위에 겹치면 4.5:1이 안 되고,
+          숫자만 빨강이면 뜻이 색으로만 전해진다(DESIGN.md §3.4). */}
       {badge != null && badge > 0 && (
-        <span className="shrink-0 px-1 type-label-sm tabular-nums text-crit-text">
+        <span className="flex shrink-0 items-center gap-1 px-1 type-label-sm tabular-nums text-crit-text">
+          <StatusShape tone="error" size={8} />
           <span className="sr-only">장애 </span>{badge}<span className="sr-only">건</span>
         </span>
       )}
@@ -52,9 +61,7 @@ function SubNavItem({ to, label, active }: { to: string; label: string; active: 
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-8 items-center rounded-md px-2.5 type-control transition-colors ${
-        active ? 'bg-accent-bg text-accent' : 'text-text-muted hover:bg-surface-hover hover:text-text'
-      }`}
+      className={`flex h-8 items-center rounded-md px-2.5 type-control transition-colors ${active ? CURRENT : REST}`}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
     </Link>
@@ -95,34 +102,27 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
   };
 
   return (
-    <aside className="hidden w-58 shrink-0 flex-col gap-heading border-r border-border bg-bg-subtle px-3 pt-3.5 pb-4 lg:flex">
+    // 위 여백 8px: 로고 줄(36px)의 가운데가 상단 바(AppHeader 52px)의 가운데와 같은 높이다.
+    <aside className="hidden w-58 shrink-0 flex-col gap-heading border-r border-border bg-bg-subtle px-3 pt-2 pb-4 lg:flex">
       <Link to="/" className="flex h-9 items-center rounded-md px-2.5">
         <BrandMark />
       </Link>
 
-      {env.isDemoMode && (
-        <div data-demo-chrome className="space-y-intra rounded-md border border-border bg-surface p-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="type-label-sm text-text">Live Demo</p>
-            <DemoHelpLinks compact />
-          </div>
-          <DemoScenarioSwitcher bare size="sm" />
-        </div>
-      )}
-
+      {/* 입력란처럼 생긴 버튼이라 모양은 입력란과 같은 field다(쉴 때 border-strong, hover control-border). 아이콘은 nav 아이콘과 같은 세로선(22px)에 선다. */}
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-        aria-label={`검색 또는 이동 (${mac ? '⌘K' : 'Ctrl K'})`}
-        className="flex h-8 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-text-faint transition-colors hover:border-border-strong hover:text-text-muted"
+        aria-label={`검색 (${mac ? '⌘K' : 'Ctrl K'})`}
+        className="field flex h-8 shrink-0 items-center gap-2 rounded-lg ps-2.5 pe-1.5 text-text-faint hover:text-text-muted active:bg-surface-hover"
       >
         <Search />
-        <span className="flex-1 text-left type-caption">검색 또는 이동</span>
-        <kbd className="rounded border border-border-strong px-1 font-sans type-caption">{mac ? '⌘K' : 'Ctrl K'}</kbd>
+        <span className="flex-1 text-left type-caption">검색</span>
+        <kbd aria-hidden="true" className={KBD}>{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
 
-      {/* 스크롤 영역은 포커스 링도 자른다. p-1에 첫·마지막 항목의 링이 들어가고, -m-1이 그만큼 당겨 블록 사이 간격은 heading 그대로다. */}
-      <nav data-scroll-y className="-m-1 flex min-h-0 flex-1 flex-col gap-nav overflow-y-auto p-1" aria-label="주 메뉴">
+      {/* 스크롤 영역은 포커스 링도 자른다. p-1에 첫·마지막 항목의 링이 들어가고, -m-1이 그만큼 당겨 블록 사이 간격은 heading 그대로다.
+          항목은 줄어들지 않는다(*:shrink-0): 낮은 화면에서는 항목이 눌리기 전에 nav가 스크롤한다. */}
+      <nav data-scroll-y className="-m-1 flex min-h-0 flex-1 flex-col gap-nav overflow-y-auto p-1 *:shrink-0" aria-label="주 메뉴">
         {NAV_SECTIONS.map((section) => {
           const children = visibleChildren(section, isAdmin);
           const child = children.find((c) => pathname === c.to || pathname.startsWith(`${c.to}/`));
@@ -145,9 +145,10 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
                     aria-expanded={subnavOpen}
                     aria-controls={subnavId}
                     aria-label={`${section.label} 하위 메뉴`}
-                    className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-faint transition-colors hover:bg-surface-hover hover:text-text"
+                    // 줄이 이미 hover 바탕을 갖는다. 그 위(현재 위치의 강조 틴트 포함)에 모서리가 다른 사각형을 또 얹지 않고 글자색만 바꾼다.
+                    className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-faint transition-colors hover:text-text"
                   >
-                    <ChevronRight size={16} className={`transition-transform duration-150 ${subnavOpen ? 'rotate-90' : ''}`} />
+                    <ChevronRight size={16} className={`transition-transform duration-150 ease-out ${subnavOpen ? 'rotate-90' : ''}`} />
                   </button>
                 )}
               />
@@ -173,14 +174,25 @@ export function Sidebar({ failureCount }: { failureCount: number }) {
         })}
       </nav>
 
+      {/* 데모 상자는 nav 아래에 둔다. 위에 두면 메뉴가 그만큼 밀려 내려갔다. 글자는 nav 글자와 같은 세로선에서 시작한다. */}
+      {env.isDemoMode && (
+        <div data-demo-chrome className="shrink-0 space-y-intra rounded-lg border border-border bg-surface px-2.5 py-3">
+          {/* 라벨 → 선택 상자 → 링크 순서다. 라벨과 링크를 한 줄에 두면 186px 폭에서 둘 다 두 줄로 꺾였다. */}
+          <p className="type-label-sm text-text">Live Demo</p>
+          <DemoScenarioSwitcher bare size="sm" />
+          <DemoHelpLinks compact />
+        </div>
+      )}
+
+      {/* 아바타는 환경 설정의 계정 줄과 같은 모양(둥근 중립색)이다. 20px이라 이름이 nav 글자와 같은 세로선(50px)에서 시작한다. */}
       {user && (
-        <div className="flex h-10 shrink-0 items-center gap-2 border-t border-border px-2.5 pt-2">
-          <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-bg type-label-sm text-accent">
-            {(user.name || user.username).slice(0, 1).toUpperCase()}
+        <div className="flex min-h-10 shrink-0 items-center gap-2 border-t border-border px-2.5 pt-2">
+          <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-hover type-caption text-text-muted">
+            {initial(user.name || user.username)}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate type-label-sm text-text">{user.name || user.username}</span>
-            <span className="block type-caption text-text-faint">{roleLabel(user.role)}</span>
+            <Truncate text={user.name || user.username} className="type-label text-text" />
+            <span className="block type-caption-stack text-text-faint">{roleLabel(user.role)}</span>
           </span>
         </div>
       )}

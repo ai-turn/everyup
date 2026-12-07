@@ -448,7 +448,6 @@ function ServiceLogsPanel(props: Props) {
             value={inputValue}
             onChange={e => setInputValue(e.target.value)}
             onClear={() => { setSearch(''); setInputValue(''); setPage(1); }}
-            shortcut
             placeholder="예: connection refused"
           />
         </form>

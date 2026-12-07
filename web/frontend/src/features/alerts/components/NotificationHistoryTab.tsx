@@ -243,7 +243,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
           value={search}
           onChange={e => setSearch(e.target.value)}
           onClear={() => setSearch('')}
-          shortcut
+          resultCount={total}
           placeholder="메시지 검색" aria-label="알림 메시지 검색"
         />
       }>

@@ -133,14 +133,14 @@ test.describe('demo', () => {
     const open = page.locator('aside').getByRole('button', { name: /^검색/ });
     await open.click();
     const palette = page.getByRole('dialog', { name: '검색' });
-    await palette.getByRole('textbox', { name: '검색' }).fill('Checkout');
+    await palette.getByRole('combobox', { name: '검색' }).fill('Checkout');
     const monitor = palette.getByRole('option', { name: /^Checkout API/ });
     await expect(monitor).toContainText('edge-host-01의 모니터');
     await monitor.click();
     await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/monitors/uptime_mock_checkout$`));
     // 그룹은 없다(ADR 0013). 옛 그룹 이름은 찾아지지 않는다.
     await open.click();
-    await palette.getByRole('textbox', { name: '검색' }).fill('Backoffice');
+    await palette.getByRole('combobox', { name: '검색' }).fill('Backoffice');
     await expect(palette.getByRole('option')).toHaveCount(0);
   });
 
@@ -182,7 +182,7 @@ test.describe('demo', () => {
 
   test('focus rings of the logo and the first sidebar item are not clipped', async ({ page }) => {
     await page.goto('./servers');
-    await expectRingVisible(page, page.locator('aside').getByRole('link', { name: 'EveryUp' }));
+    await expectRingVisible(page, page.locator('aside').getByRole('link', { name: 'EveryUp', exact: true }));
     await expectRingVisible(page, page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link').first());
   });
 

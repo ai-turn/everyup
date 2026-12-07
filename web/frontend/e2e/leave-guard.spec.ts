@@ -105,7 +105,7 @@ test('an alert rule panel with a typed name asks on browser back and on a palett
 
   await page.evaluate(() => window.dispatchEvent(new Event('everyup:command-palette')));
   const palette = page.getByRole('dialog', { name: '검색' });
-  await palette.getByRole('textbox').fill('전체 로그');
+  await palette.getByRole('combobox').fill('전체 로그');
   await palette.getByRole('option', { name: /^전체 로그/ }).first().click();
   await expect(confirm(page)).toBeVisible();
   await confirm(page).getByRole('button', { name: '계속 입력' }).click();
