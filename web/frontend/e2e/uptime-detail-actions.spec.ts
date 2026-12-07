@@ -132,6 +132,7 @@ test('pause and edit are built from the monitor as it is now, not as the panel l
   await expect(panel(page).getByRole('heading', { level: 1, name: 'Public API' })).toBeVisible();
   state.failures.set('GET /services/http-monitor', 404);
   await page.getByRole('button', { name: '일시정지', exact: true }).click();
-  await expect(page.getByText('대상이 삭제되어 일시정지할 수 없습니다')).toBeVisible();
+  // ToastLayer가 60ms 뒤 같은 글자를 sr-only role=status에도 넣는다. 보이는 토스트 카드는 DOM에서 그보다 앞이다.
+  await expect(page.getByText('대상이 삭제되어 일시정지할 수 없습니다').first()).toBeVisible();
   expect(puts()).toHaveLength(2);
 });
