@@ -10,6 +10,8 @@ const statuses = {
   down: { tone: 'error', label: '장애' },
 } as const;
 
-export function DockerUptimeStatus({ service }: { service: AgentServiceFlat }) {
-  return <StatusLight {...statuses[dockerUptimeState(service)]} />;
+/** header: 컨테이너 상세의 머리말이다. 진행 중 장애일 때만 깜빡인다(DESIGN.md §5.1, 목록 칸은 깜빡이지 않는다). */
+export function DockerUptimeStatus({ service, header = false }: { service: AgentServiceFlat; header?: boolean }) {
+  const state = dockerUptimeState(service);
+  return <StatusLight {...statuses[state]} pulse={header && state === 'down'} />;
 }

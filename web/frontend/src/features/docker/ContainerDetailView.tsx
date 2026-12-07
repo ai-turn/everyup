@@ -105,7 +105,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         crumbs={[{ label: props.serverName, to: server }]}
         back={props.back}
         status={<>
-          <DockerUptimeStatus service={service} />
+          <DockerUptimeStatus service={service} header />
           {service.lastLatency && <span>응답 시간 {service.lastLatency}</span>}
           <span>마지막 체크 {lastChecked}</span>
           {(service.restartCount ?? 0) >= 3 && <span className="text-attn-text sm:hidden">재시작 {service.restartCount}회</span>}

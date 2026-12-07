@@ -137,7 +137,7 @@
 }
 
 @utility table-row-link {
-  &:has(a[data-row-link]) {
+  &:has(:is(a, button)[data-row-link]) {
     cursor: pointer;
   }
   /* Button의 pointer-events:none이 비활성 영역의 클릭을 행에 넘기지 않게 한다. */
@@ -297,8 +297,8 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* 14px / 20px: 컨트롤과 조밀한 행 안의 글(입력·선택 상자의 값, 표 칸, 메뉴·목록 항목). 여러 줄로 흐르는 글은
-   type-body(14/21)다. 고정 높이 컨트롤 안의 한 줄은 줄 상자 20px을 유지한다(DESIGN.md §2.2). 굵기는 정하지 않는다 —
+/* 13px / 20px: 컨트롤과 조밀한 행 안의 글(입력·선택 상자의 값, 표 칸, 메뉴·목록 항목). 여러 줄로 흐르는 글은
+   type-body(13/20)다. 고정 높이 컨트롤 안의 한 줄은 줄 상자 20px을 유지한다(DESIGN.md §2.2). 굵기는 정하지 않는다 —
    컨트롤이 다른 클래스로 500을 주는 경우가 있어, 여기서 400을 주면 CSS 순서에 따라 굵기가 바뀐다. */
 @utility type-control {
   font-size: var(--text-sm);
@@ -365,7 +365,8 @@
    경계+후광이 맡는다. 외곽선은 투명하게 남긴다: 강제 색상 모드는 그림자를 지우고 투명 외곽선을 시스템 색으로 그린다.
    aria-invalid(검증 실패)·data-warn(주의)은 쉴 때 경계를 crit·attn으로 바꾼다. 포커스는 상태와 상관없이 같은 focus 경계 + 후광이다:
    2026-12-07까지 오류 칸은 포커스에도 빨강 경계와 옅은 빨강 후광뿐이라 쉴 때와 거의 같아, 포커스가 보이지 않았다(로그인 비밀번호).
-   오류는 칸 아래 문구가 계속 말한다. 고대비 설정(prefers-contrast: more)에서는 쉴 때 경계도 control-border(3:1)다.
+   오류는 칸 아래 문구가 계속 말한다. 고대비 설정(prefers-contrast: more)에서는 tokens.css가 border-strong을 control-border 값으로 올려
+   쉴 때 경계도 3:1이 된다.
    호출부는 경계 색을 className으로 주지 않는다. */
 @utility field {
   background-color: var(--surface);
@@ -378,9 +379,6 @@
   }
   &[data-warn] {
     --field-border: var(--attn);
-  }
-  @media (prefers-contrast: more) {
-    border-color: var(--field-border, var(--control-border));
   }
   /* :where — 포커스 규칙보다 명시도가 낮아야 포커스된 칸 위에 마우스가 있어도 focus 경계가 남는다. */
   @media (hover: hover) {
@@ -501,10 +499,12 @@ body {
 
 /* 강제 색상 모드(Windows 고대비): 브라우저가 배경색을 지워 상태 점·게이지 막대·업타임 띠·사용률 막대가 사라진다.
    상태 채움만 원래 색을 유지한다. 라벨 없는 점(§5.2)과 막대 길이는 그 색이 유일한 시각 정보다.
-   조작(버튼·링크·스위치)은 뺀다: 주 버튼(bg-accent)과 토글(bg-ok)은 고대비에서 시스템 버튼 색을 따라야 한다.
+   bg-accent는 상태가 아니라서 넣지 않는다(주 버튼도 이 색이다). bg-accent로 그리는 채움(게이지 막대)은 요소에
+   forced-colors:bg-[CanvasText]를 달고 트랙은 외곽선으로 남긴다(DESIGN.md §8, Toggle과 같다).
+   조작(버튼·링크·스위치)은 뺀다: 토글 같은 조작은 고대비에서 시스템 버튼 색을 따라야 한다.
    ponytail: 클래스 이름 목록이다. 새 채움 토큰을 만들면 여기에 더한다(2026-12-07까지 옛 이름 bg-status-*-fill을 가리켜 아무것도 잡지 못했다). */
 @media (forced-colors: active) {
-  :is(.bg-crit, .bg-attn, .bg-ok, .bg-wait, .bg-accent, .bg-uptime-ok, .bg-uptime-fail, .bg-maintenance):not(button, a, [role=button], [role=switch]) {
+  :is(.bg-crit, .bg-attn, .bg-ok, .bg-wait, .bg-uptime-ok, .bg-uptime-fail, .bg-maintenance):not(button, a, [role=button], [role=switch]) {
     forced-color-adjust: none;
   }
 }

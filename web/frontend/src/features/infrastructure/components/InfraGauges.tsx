@@ -60,8 +60,8 @@ function VitalGaugeCard({ gauge }: { gauge: GaugeData }) {
         {gauge.spark && gauge.spark.length > 1 ? (
           <Sparkline values={gauge.spark} />
         ) : (
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-            <div className={`h-full rounded-full ${critical ? 'bg-crit' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover forced-colors:outline forced-colors:outline-1">
+            <div className={`h-full rounded-full forced-colors:bg-[CanvasText] ${critical ? 'bg-crit' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
           </div>
         )}
       </div>
