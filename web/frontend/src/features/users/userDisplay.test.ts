@@ -30,7 +30,10 @@ describe('userDisplay', () => {
     expect(userStatus(user({ status: 'invited', invite_expires_at: hoursFromNow(48) }), now)).toEqual({ tone: 'idle', label: '초대됨', detail: '2일 남음' });
     expect(userStatus(user({ status: 'invited', invite_expires_at: null }), now).detail).toBe('링크 만료됨');
     expect(userStatus(user({ status: 'pending' }), now).label).toBe('첫 로그인 전');
-    expect(userStatus(user({ status: 'disabled' }), now).tone).toBe('error');
+    // 비활성 계정은 장애가 아니라 중립이다. 만료 덧붙임은 곧 만료면 attn, 지났으면 중립.
+    expect(userStatus(user({ status: 'disabled' }), now).tone).toBe('idle');
+    expect(userStatus(user({ status: 'invited', invite_expires_at: hoursFromNow(5) }), now).expiry).toBe('soon');
+    expect(userStatus(user({ status: 'invited', invite_expires_at: hoursFromNow(-1) }), now)).toMatchObject({ detail: '링크 만료됨', expiry: 'expired' });
     expect(userStatus(user({}), now)).toEqual({ tone: 'healthy', label: '활성' });
   });
 

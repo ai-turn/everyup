@@ -99,7 +99,7 @@ test('outage history merges outages with failures that never became one, and fil
   await expect(rows.first()).toContainText('connection refused');
   await overview.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name: '전체', exact: true }).click();
   // Picking the outage's day in the 90-day strip keeps only that day.
-  const strip = overview.getByRole('group', { name: /최근 90일/ });
+  const strip = overview.getByRole('slider', { name: /최근 90일/ });
   await strip.locator(':scope > div').nth(87).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('connection refused');

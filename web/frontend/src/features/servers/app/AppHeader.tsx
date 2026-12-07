@@ -41,7 +41,7 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
       status={<>
         <StatusLight tone={status.tone} label={status.label} />
         {status.detail && <span>{status.detail}</span>}
-        {!status.stale && <span>마지막 수집 {app.lastSeenAt ? formatDateTime(app.lastSeenAt) : '아직 없음'}</span>}
+        {!status.stale && <span className="tabular-nums">마지막 수집 {app.lastSeenAt ? formatDateTime(app.lastSeenAt) : '아직 없음'}</span>}
         {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
         {connection.isActive && <Button variant="ghost" onClick={connection.onRevoke}><Ban />연결 중지</Button>}
       </>}

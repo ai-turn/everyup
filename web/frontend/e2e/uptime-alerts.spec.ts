@@ -19,8 +19,8 @@ test('[15] agent thresholds include only enabled rules for the exact target and 
   ]);
   state.responses.set(`GET /agents/docker-host/services/${encodeURIComponent(serviceKey)}/history`, [{ time: new Date().toISOString(), latencyMs: 100, total: 1, uptimePct: 100 }]);
   await page.goto(`./servers/docker-host/containers/${encodeURIComponent(serviceKey)}`);
-  await expect(page.getByText('알림 규칙 > 111ms', { exact: true })).toBeVisible();
-  for (const threshold of [333, 444, 555, 666]) await expect(page.getByText(`알림 규칙 > ${threshold}ms`, { exact: true })).toHaveCount(0);
+  await expect(page.getByText('알림 규칙(경고) > 111ms', { exact: true })).toBeVisible();
+  for (const threshold of [333, 444, 555, 666]) await expect(page.getByText(`알림 규칙(경고) > ${threshold}ms`, { exact: true })).toHaveCount(0);
   // The detail hands off to the rules tab filtered to this target.
   // 대상 상세는 모두 알림 규칙이 머리말의 주 조작이다(DESIGN.md §4.7 대상 상세의 틀).
   const entry = page.getByRole('link', { name: '알림 규칙', exact: true });

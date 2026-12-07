@@ -2,7 +2,7 @@ import { StatusLight } from '../../../components/common';
 import { Sparkline } from '../../../components/charts';
 import { Skeleton } from '../../../components/skeleton';
 import type { GaugeData } from '../../../types/infra';
-import { CRITICAL_PCT } from '../usage';
+import { overUsage, usageFill } from '../usage';
 
 
 interface InfraGaugesProps {
@@ -34,7 +34,8 @@ export function InfraGauges({ gauges, loading }: InfraGaugesProps) {
 function VitalGaugeCard({ gauge }: { gauge: GaugeData }) {
 
   const pct = clampPercent(gauge.percentage);
-  const critical = pct >= CRITICAL_PCT;
+  // 사용률(%)만 기준을 따진다. 네트워크는 1 Gbps를 100으로 둔 처리량이라 사용률 기준이 없다.
+  const over = !gauge.displayUnit && overUsage(pct);
   // 목록·차트와 같은 소수 한 자리 — 67.4%를 여기서만 67로 보여 주면 다른 값처럼 읽힌다.
   const displayValue = gauge.displayValue ?? pct.toFixed(1);
   const displayUnit = gauge.displayUnit ?? '%';
@@ -45,11 +46,11 @@ function VitalGaugeCard({ gauge }: { gauge: GaugeData }) {
         <p className="truncate type-label-sm text-text-muted">
           {gauge.label}
         </p>
-        {critical && <StatusLight tone="error" label="위험" />}
+        {over && <StatusLight tone="warn" label="확인 필요" />}
       </div>
 
       <div className="mt-2 flex items-baseline gap-1">
-        <span className="type-kpi text-text">
+        <span className="type-kpi tabular-nums text-text">
           {displayValue}
         </span>
         <span className="type-control text-text-faint">{displayUnit}</span>
@@ -61,7 +62,7 @@ function VitalGaugeCard({ gauge }: { gauge: GaugeData }) {
           <Sparkline values={gauge.spark} />
         ) : (
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover forced-colors:outline forced-colors:outline-1">
-            <div className={`h-full rounded-full forced-colors:bg-[CanvasText] ${critical ? 'bg-crit' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
+            <div className={`h-full rounded-full ${usageFill(pct)}`} style={{ width: `${pct}%` }} />
           </div>
         )}
       </div>

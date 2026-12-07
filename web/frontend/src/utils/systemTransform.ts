@@ -35,7 +35,6 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
     {
       label: 'CPU',
       percentage: info.cpu.usage,
-      color: SERIES.primary,
       // Collector 경로는 코어 수를 모른다(0).
       subtitle: info.cpu.cores > 0 ? `코어 ${info.cpu.cores}개` : '',
       spark: pts.map((p) => p.cpu),
@@ -43,13 +42,11 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
     {
       label: '메모리',
       percentage: info.memory.usage,
-      color: SERIES.second,
       subtitle: capacity(info.memory),
     },
     {
       label: '디스크',
       percentage: info.disk.usage,
-      color: SERIES.third,
       subtitle: capacity(info.disk),
     },
   ];
@@ -62,7 +59,6 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
   gauges.push({
     label: '네트워크',
     percentage: Math.max(0, Math.min(100, Math.round((total / NETWORK_FULL_SCALE_MBPS) * 100))),
-    color: SERIES.fourth,
     subtitle: `수신 ${formatThroughput(netIn).value} ${formatThroughput(netIn).unit} · 송신 ${formatThroughput(netOut).value} ${formatThroughput(netOut).unit}`,
     displayValue: value,
     displayUnit: unit,
@@ -141,7 +137,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       data,
       series: [
         { key: 'netIn', label: '수신', color: SERIES.primary },
-        { key: 'netOut', label: '송신', color: SERIES.second },
+        { key: 'netOut', label: '송신', color: SERIES.fourth },
       ],
     },
   ];

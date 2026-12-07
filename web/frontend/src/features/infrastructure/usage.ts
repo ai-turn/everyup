@@ -2,10 +2,16 @@ import type { CollectionStatus } from '../../components/common';
 import type { InfrastructureResource } from '../../services/api';
 import { isCollectorFresh } from '../../utils/operationalStatus';
 
-// 사용률 표시 기준. 알림 임계값(사용자가 규칙에서 정함)과는 별개인 화면용 선이다.
-// 70% 이상은 확인 필요(서버 상태와 같은 선), 85% 이상은 막대를 더 진하게 칠한다 — 70% 미만은 칠하지 않는다.
-export const CRITICAL_PCT = 85;
+// 사용률의 확인 필요 선. 알림 임계값(사용자가 규칙에서 정함)과는 별개인 화면용 선이다.
+// 서버 상태, 서버 목록 막대, 게이지, 사용률 차트의 기준선이 모두 이 값 하나를 쓴다. 화면에 70을 다시 적지 않는다.
+// 사용률은 장애가 아니라서(DESIGN §5.4) 그 위의 빨강 단계는 두지 않는다.
 export const WARNING_PCT = 70;
+
+/** 사용률이 확인 필요 선 이상인가. */
+export const overUsage = (pct: number) => pct >= WARNING_PCT;
+
+/** 사용률 막대의 채움: 선 이상이면 확인 필요(attn), 아니면 정상(ok). */
+export const usageFill = (pct: number) => (overUsage(pct) ? 'bg-attn' : 'bg-ok');
 
 /** 목록 정렬 키 — 가장 높은 사용률. 값이 하나도 없으면 맨 뒤로. */
 export function peakUsage(resource: Pick<InfrastructureResource, 'cpuUsage' | 'memoryUsage' | 'diskUsage'>) {

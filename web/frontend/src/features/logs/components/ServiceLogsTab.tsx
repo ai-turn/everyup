@@ -507,7 +507,7 @@ function ServiceLogsPanel(props: Props) {
 
       {/* Count */}
       {!loading && total > 0 && (
-        <p className="type-caption text-text-faint">
+        <p className="type-caption tabular-nums text-text-faint">
           {total.toLocaleString()}건 중 {((page - 1) * PAGE_SIZE + 1).toLocaleString()}~{Math.min(page * PAGE_SIZE, total).toLocaleString()}
         </p>
       )}

@@ -1,4 +1,5 @@
 import type { ApiToken, ApiTokenScope } from '../../services/api/apiTokens';
+import { lastLoginLabel, remainingLabel } from '../users/userDisplay';
 
 export const API_TOKENS_PATH = '/settings/api-tokens';
 
@@ -8,10 +9,17 @@ export const EMPTY_TOKEN: TokenDraft = { name: '', scope: 'read' };
 
 export const SCOPE_LABEL: Record<ApiTokenScope, string> = { read: '읽기', write: '읽기·쓰기' };
 
+// 범위 설명의 단일 출처(만들기 창). 서버 규칙(middleware/jwtauth.go tokenGuard)과 같은 말이다:
+// 어느 범위든 사용자·토큰·감사 로그에는 닿지 않고, 쓰기는 만든 사람이 지금 관리자일 때만 된다.
 export const SCOPE_DESCRIPTION: Record<ApiTokenScope, string> = {
-  read: '서버·모니터·장애·로그를 조회합니다. 대시보드·리포트 스크립트에 맞습니다.',
-  write: '모니터·알림 규칙·점검 시간을 만들고 바꿉니다. 사용자·토큰·감사 로그는 다루지 못합니다.',
+  read: '조회(GET)만 합니다. 사용자·토큰·감사 로그는 볼 수 없습니다. 대시보드·리포트 스크립트에 맞습니다.',
+  write: '조회에 더해 사용자·토큰·감사 로그를 뺀 모든 설정을 만들고 바꾸고 지웁니다. 쓰기는 만든 사람이 관리자일 때만 됩니다.',
 };
+
+/** 한 번도 쓰지 않은 토큰의 마지막 사용. 목록의 열, 좁은 폭의 접은 줄, 폐기 확인이 같은 말을 쓴다. */
+export const NEVER_USED = '사용 전';
+/** 마지막 사용: `3분 전`(하루 안) 또는 날짜, 쓰지 않았으면 `사용 전`. */
+export const lastUsedLabel = (token: Pick<ApiToken, 'last_used_at'>) => (token.last_used_at ? lastLoginLabel(token.last_used_at) : NEVER_USED);
 
 /** 만료 선택지. 0은 만료 없음. 기본은 90일. */
 export const EXPIRY_OPTIONS = [
@@ -31,20 +39,18 @@ export const formatDate = (at: string | Date) => dateFormat.format(new Date(at))
 
 /** 만들기 창의 만료 안내. */
 export function expiryHint(days: number, now = Date.now()): string {
-  if (days === 0) return '만료되지 않습니다. 폐기하기 전까지 유효합니다.';
+  if (days === 0) return '폐기하기 전까지 계속 쓸 수 있습니다.';
   return `${formatDate(new Date(now + days * 86_400_000))}에 만료됩니다.`;
 }
 
-/** 목록의 만료 칸: 날짜와, 7일 안이면 남은 날(attn), 지났으면 `만료됨`(crit). */
+/** 목록의 만료 칸: 날짜와, 7일 안이면 남은 시간(attn), 지났으면 `만료됨`(중립). 색은 `EXPIRY_TEXT`(userDisplay)다. */
 export function tokenExpiry(token: Pick<ApiToken, 'expires_at'>, now = Date.now()): { label: string; state: 'never' | 'ok' | 'soon' | 'expired'; detail?: string } {
   if (!token.expires_at) return { label: '없음', state: 'never' };
   const left = new Date(token.expires_at).getTime() - now;
   const label = formatDate(token.expires_at);
   if (left <= 0) return { label, state: 'expired', detail: '만료됨' };
-  if (left <= SOON_MS) {
-    const days = Math.ceil(left / 86_400_000);
-    return { label, state: 'soon', detail: days <= 1 ? '하루 안에 만료' : `${days}일 남음` };
-  }
+  // 초대 링크와 같은 남은 시간 문구(`3일 남음`, `5시간 남음`)다.
+  if (left <= SOON_MS) return { label, state: 'soon', detail: remainingLabel(token.expires_at, now) };
   return { label, state: 'ok' };
 }
 

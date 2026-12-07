@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ResourceTable, Tooltip } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { ServiceHistoryPoint } from '../../../services/api';
-import { CRITICAL_PCT, WARNING_PCT } from '../../infrastructure/usage';
+import { overUsage, usageFill } from '../../infrastructure/usage';
 import { UptimeStrip } from '../../uptime/components/UptimeStrip';
 import { worstBuckets } from '../../uptime/uptimeBuckets';
 import { serverPath, type ServerCapability } from '../serverPaths';
@@ -35,18 +35,17 @@ function Value({ row, metric, render }: { row: ServerRow; metric: ServerMetric; 
   return <><Tooltip content={reason}><span aria-hidden="true" className="text-text-faint">-</span></Tooltip><span className="sr-only">{reason}</span></>;
 }
 
-const usageFill = (value: number) => value >= CRITICAL_PCT ? 'bg-crit' : value >= WARNING_PCT ? 'bg-attn' : 'bg-ok';
-/** 기준을 넘은 수치는 색만으로 구분하지 않는다. 화면 낭독기에는 글자로 알린다. */
+/** 기준을 넘은 수치는 색만으로 구분하지 않는다: 확인 필요 세모를 붙이고, 화면 낭독기에는 그 이름을 읽힌다. */
 function OverWarning({ value }: { value: number }) {
-  return value >= WARNING_PCT ? <span className="sr-only">, 주의 기준 초과</span> : null;
+  return overUsage(value) ? <span className="ml-1 inline-flex align-[-1px]"><StatusShape tone="warn" size={8} label="확인 필요" /></span> : null;
 }
 
-/** 수치 + 얇은 막대(G안, Beszel). 막대 색은 70%·85% 기준을 따른다. */
+/** 수치 + 얇은 막대(G안, Beszel). 막대 색은 사용률 기준(usage.ts) 하나를 따른다. */
 function Usage({ value }: { value: number }) {
   return (
     <span className="flex items-center gap-lead">
-      <span className={`w-12 shrink-0 tabular-nums ${value >= WARNING_PCT ? 'text-attn-text' : 'text-text'}`}>{percent(value, 1)}<OverWarning value={value} /></span>
-      <span aria-hidden="true" className="relative h-1 min-w-0 max-w-21 flex-1 rounded-full bg-border-strong">
+      <span className={`w-16 shrink-0 whitespace-nowrap tabular-nums ${overUsage(value) ? 'text-attn-text' : 'text-text'}`}>{percent(value, 1)}<OverWarning value={value} /></span>
+      <span aria-hidden="true" className="relative h-1 min-w-0 max-w-21 flex-1 rounded-full bg-border-strong forced-colors:outline forced-colors:outline-1">
         <span className={`absolute inset-y-0 left-0 rounded-full ${usageFill(value)}`} style={{ width: `${Math.min(100, value)}%` }} />
       </span>
     </span>
@@ -70,7 +69,7 @@ export function ServerTable({ rows, matches, buckets }: {
     const count = row.targets.monitors.length;
     return <Value row={row} metric="uptime" render={(value) => (
       <span className="flex items-center gap-lead">
-        {strip(row, 'w-28')}
+        {strip(row, 'w-26.75')}
         <Tooltip content={count > 1 ? `모니터 ${count}개 가운데 가장 낮은 업타임` : undefined}>
           <span className="whitespace-nowrap tabular-nums type-caption text-text-muted">{percent(value, 2)}</span>
         </Tooltip>
@@ -80,7 +79,7 @@ export function ServerTable({ rows, matches, buckets }: {
   const errorLogs = (row: ServerRow) => <Value row={row} metric="errorLogs" render={(value) => value.toLocaleString()} />;
   // 접은 수치: 그 열이 숨은 폭에서만 이름 아래 줄에 보인다. 줄바꿈하지 않는 한 덩어리라 320px 이름 칸(약 260px)보다 짧아야 한다.
   const folded = (label: string, value: number | undefined, hiddenFrom: string) => value !== undefined && (
-    <span className={`whitespace-nowrap ${hiddenFrom}`}>{label} <span className={`tabular-nums ${value >= WARNING_PCT ? 'text-attn-text' : 'text-text-muted'}`}>{percent(value, 1)}<OverWarning value={value} /></span></span>
+    <span className={`whitespace-nowrap ${hiddenFrom}`}>{label} <span className={`tabular-nums ${overUsage(value) ? 'text-attn-text' : 'text-text-muted'}`}>{percent(value, 1)}<OverWarning value={value} /></span></span>
   );
   const cause = (row: ServerRow) => row.cause && row.cause.text !== connectionText(row) ? row.cause.text : undefined;
   // 휴대폰에서 사용률 원인(`CPU 76.1%`)은 바로 아래 접은 수치 줄이 같은 글을 주의 색으로 다시 쓴다. 그때는 원인 줄을 두지 않는다.
@@ -115,7 +114,7 @@ export function ServerTable({ rows, matches, buckets }: {
               {missing && <span className="basis-full wrap-anywhere">{missing}</span>}
               {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. */}
               {row.uptime !== undefined && <span className="flex items-center gap-2 @4xl:hidden">
-                {strip(row, 'w-24 shrink-0')}
+                {strip(row, 'w-26.75 shrink-0')}
                 <span className="whitespace-nowrap tabular-nums text-text-muted">업타임 {percent(row.uptime, 2)}</span>
               </span>}
               {folded('CPU', row.cpu, '@3xl:hidden')}

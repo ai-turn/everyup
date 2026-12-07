@@ -239,7 +239,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
           {/* 진행 배지는 제목의 메타다 — 가운데가 아니라 기준선에 맞춘다(DESIGN.md §2.2). */}
           <div className="flex items-baseline gap-2">
             <h2 className={`${compact ? 'type-label' : 'type-section-title'} text-text`}>Docker Collector 설정 가이드</h2>
-            <span className={`rounded-full px-2 py-0.5 type-caption ${requiredComplete ? 'bg-ok-bg text-ok-text' : 'bg-accent-bg text-text'}`}>
+            <span className={`whitespace-nowrap rounded-full px-2 py-0.5 type-caption tabular-nums ${requiredComplete ? 'bg-ok-bg text-ok-text' : 'bg-accent-bg text-text'}`}>
               필수 {requiredReady}/{requiredTotal}
             </span>
           </div>
@@ -274,7 +274,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall, 
 
       {settled && (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="type-body text-text-muted">{`데이터 수신 ${receiving}/${expectedSignals.length}`}</span>
+          <span className="type-body tabular-nums text-text-muted">{`데이터 수신 ${receiving}/${expectedSignals.length}`}</span>
           <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpandedByUser(!expanded)}>
             {expanded ? <ChevronUp /> : <ChevronDown />}{expanded ? '설정 단계 접기' : '설정 단계 보기'}
           </Button>

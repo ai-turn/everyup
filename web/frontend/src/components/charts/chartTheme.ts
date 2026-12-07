@@ -5,7 +5,7 @@ export interface ChartTheme {
   surfaceColor: string;
   /** First series color (chart-1). */
   primaryColor: string;
-  /** crit — error bars, failed-check ranges and alert thresholds. */
+  /** crit — error bars and failed-check ranges. Alert-rule lines take their rule's severity (chartMarks `ruleColor`). */
   errorColor: string;
   /** attn — warn bars. */
   warnColor: string;
@@ -46,9 +46,9 @@ export const SERIES = {
   deploy: 'var(--deploy-marker)',
 } as const;
 
-/** 다중 시리즈 순환 팔레트 — 첫 슬롯은 항상 chart-1. */
+/** 다중 시리즈 순환 팔레트 — 첫 슬롯은 항상 chart-1. crit은 넣지 않는다: 여섯째 시리즈가 장애 빨강으로 읽혔다. */
 export function getSeriesPalette(theme: ChartTheme): string[] {
-  return [theme.primaryColor, SERIES.second, SERIES.third, SERIES.fourth, SERIES.neutral, theme.errorColor];
+  return [theme.primaryColor, SERIES.second, SERIES.third, SERIES.fourth, SERIES.neutral];
 }
 
 /* 4슬롯째부터 선 스타일을 달리한다 — 그 지점부터 색만으로는 구분이 보장되지 않기 때문이다(위 주석).
@@ -76,9 +76,12 @@ export function gridProps(theme: ChartTheme) {
   return { stroke: theme.gridColor, strokeOpacity: 0.55, vertical: false } as const;
 }
 
+/* 눈금: 12px를 rem으로 둬 글자 크기 설정을 따르고, 숫자는 고정폭(tabular-nums)이라 갱신 때 눈금 글자가 흔들리지 않는다. */
+const tickStyle = (theme: ChartTheme) => ({ fill: theme.tickColor, fontSize: '0.75rem', fontWeight: 500, className: 'tabular-nums' });
+
 export function xAxisProps(theme: ChartTheme) {
   return {
-    tick: { fill: theme.tickColor, fontSize: 12, fontWeight: 500 },
+    tick: tickStyle(theme),
     tickLine: false,
     axisLine: false,
     tickMargin: 8,
@@ -88,7 +91,7 @@ export function xAxisProps(theme: ChartTheme) {
 
 export function yAxisProps(theme: ChartTheme, width = 44) {
   return {
-    tick: { fill: theme.tickColor, fontSize: 12, fontWeight: 500 },
+    tick: tickStyle(theme),
     tickLine: false,
     axisLine: false,
     width,

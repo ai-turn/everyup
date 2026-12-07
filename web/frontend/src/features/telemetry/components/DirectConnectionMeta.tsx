@@ -56,7 +56,7 @@ export function DirectConnectionMeta({
           <StatusLight tone={status.tone} label={status.label} />
           {status.detail && <span>{status.detail}</span>}
           {statusDetail}
-          {!status.stale && <span>마지막 수집 {lastSeenAt ? formatDateTime(lastSeenAt) : '아직 없음'}</span>}
+          {!status.stale && <span className="tabular-nums">마지막 수집 {lastSeenAt ? formatDateTime(lastSeenAt) : '아직 없음'}</span>}
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다 — 수집 키 옆 키 재발급과 같은 원리. 읽기 전용 계정에게는 자리째 없다(DESIGN.md §4.11). */}
           {isActive && <AdminOnly><Button variant="ghost" onClick={onRevoke}><Ban />연결 중지</Button></AdminOnly>}
           {statusAside && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{statusAside}</div>}

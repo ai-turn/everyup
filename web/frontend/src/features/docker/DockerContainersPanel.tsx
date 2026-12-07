@@ -46,16 +46,16 @@ function ContainerCard({ serverId, service, metric, returnTo }: { serverId: stri
       <div className="grid grid-cols-3 gap-3 type-control">
         <div className="min-w-0">
           <div className="type-caption text-text-faint">응답 시간</div>
-          <div className="font-medium text-text truncate">{service.lastLatency ?? '-'}</div>
+          <div className="font-medium tabular-nums text-text truncate">{service.lastLatency ?? '-'}</div>
         </div>
         <div className="min-w-0">
           <div className="type-caption text-text-faint">상태 코드</div>
-          <div className={`${service.healthy ? 'text-ok-text' : 'text-crit-text'}`}>{statusCode(service)}</div>
+          <div className="font-medium tabular-nums text-text truncate">{statusCode(service)}</div>
         </div>
         {metric && (
           <div className="min-w-0">
             <Tooltip content={metric.metricName}><div className="type-caption text-text-faint truncate">{metricLabel(metric.metricName)}</div></Tooltip>
-            <div className="font-medium text-text truncate">{formatMetricValue(metric.value, metric.unit)}</div>
+            <div className="font-medium tabular-nums text-text truncate">{formatMetricValue(metric.value, metric.unit)}</div>
           </div>
         )}
       </div>
@@ -110,10 +110,10 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
               <p className="mt-1 type-caption text-text-muted @2xl:hidden">응답 {row.lastLatency ?? '-'} · 상태 코드 {statusCode(row)}</p>
             </> },
             { key: 'endpoint', label: '체크 주소', hideBelow: '@3xl', render: (row) => <Tooltip content={row.endpoint} focusable><p className="truncate font-mono text-xs text-text-muted">{row.endpoint}</p></Tooltip> },
-            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => row.lastLatency ?? '-' },
-            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => statusCode(row) },
+            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{row.lastLatency ?? '-'}</span> },
+            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{statusCode(row)}</span> },
             { key: 'metric', label: '메트릭', className: 'w-40', hideBelow: '@4xl', render: (row) => metrics[row.name]
-              ? <div className="space-y-intra"><Tooltip content={metrics[row.name].metricName} focusable><p className="truncate type-caption text-text-muted">{metricLabel(metrics[row.name].metricName)}</p></Tooltip><p>{formatMetricValue(metrics[row.name].value, metrics[row.name].unit)}</p></div>
+              ? <div className="space-y-intra"><Tooltip content={metrics[row.name].metricName} focusable><p className="truncate type-caption text-text-muted">{metricLabel(metrics[row.name].metricName)}</p></Tooltip><p className="tabular-nums">{formatMetricValue(metrics[row.name].value, metrics[row.name].unit)}</p></div>
               : '-' },
           ]} />
         ) : (
@@ -157,7 +157,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, refreshTo
               <div className="space-y-intra">
                 {events.map((event) => (
                   <div key={event.id} className="flex items-baseline gap-2 py-1.5">
-                    <span className="type-caption text-text-faint w-10 shrink-0">{formatClock(event.time)}</span>
+                    <span className="type-caption tabular-nums text-text-faint w-10 shrink-0">{formatClock(event.time)}</span>
                     <Tooltip content={event.message} focusable><span className="type-caption text-text-muted min-w-0 truncate">{event.message || event.type}</span></Tooltip>
                   </div>
                 ))}

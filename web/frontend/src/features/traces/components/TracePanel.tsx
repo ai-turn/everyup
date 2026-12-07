@@ -8,7 +8,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { api, TraceDetail, TraceSpan, LogEntry, ApiRequest } from '../../../services/api';
 import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
 import { statusClass } from '../../api-requests/useRequestQuery';
-import { spanKindBadge } from '../spanKind';
+import { SPAN_KIND_TEXT, spanBarColor } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';
 import { formatClock } from '../../../utils/incidentFormat';
 import { containerPath } from '../../docker/dockerPaths';
@@ -386,18 +386,6 @@ function PanelSectionHeader({ title, count }: { title: string; count: number }) 
   );
 }
 
-// Solid bar color for the waterfall track — error wins, else by span kind.
-function spanBarColor(span: TraceSpan): string {
-  if (span.statusCode === 'ERROR') return 'bg-crit';
-  switch (span.kind) {
-    case 'SERVER':   return 'bg-ok';
-    case 'CLIENT':   return 'bg-accent';
-    case 'PRODUCER':
-    case 'CONSUMER': return 'bg-attn';
-    default:         return 'bg-wait';
-  }
-}
-
 /** parentSpanId로 부모 → 자식(같은 부모는 시작 순)으로 펼치고 깊이를 붙인다. 부모가 이 트레이스에 없으면 루트로 둔다. */
 function spanTree(spans: TraceSpan[]): { span: TraceSpan; depth: number }[] {
   const ids = new Set(spans.map((span) => span.spanId));
@@ -510,7 +498,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
                 {hasDetail(span)
                   ? <IconButton icon={expanded ? ChevronDown : ChevronRight} label={expanded ? 'Span 상세 접기' : 'Span 상세 펼치기'} tone="quiet" size="sm" aria-expanded={expanded} onClick={() => toggle(span.spanId)} className="-ml-2" />
                   : <span className="-ml-2 w-8 shrink-0" aria-hidden="true" />}
-                <span className={`inline-flex items-center px-1.5 py-0.5 rounded type-caption shrink-0 ${spanKindBadge(span.kind)}`}>
+                <span className={`shrink-0 ${SPAN_KIND_TEXT}`}>
                   {span.kind}
                 </span>
                 <Tooltip content={span.name} focusable><span className="font-mono text-text truncate flex-1 min-w-0">
@@ -526,7 +514,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
                     {span.statusCode}
                   </span>
                 )}
-                <span className="text-text-muted shrink-0">
+                <span className="text-text-muted shrink-0 tabular-nums">
                   {formatDuration(span.durationMs)}
                 </span>
                 {copyButton(() => onCopy(formatSpanCopy(span)), 'Span 행 복사')}
@@ -534,7 +522,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
               {/* Waterfall track: bar positioned/sized by the span's time window */}
               <div className="relative h-1.5 w-full rounded bg-border">
                 <div
-                  className={`absolute top-0 h-full rounded ${spanBarColor(span)}`}
+                  className={`absolute top-0 h-full rounded ${spanBarColor(span.statusCode)}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                 />
               </div>
@@ -684,7 +672,7 @@ function ApiRequestList({ items, onCopy }: { items: ApiRequest[]; onCopy: CopyFn
               <span className={`shrink-0 font-medium tabular-nums ${statusClass(req.statusCode)}`}>
                 {req.statusCode}
               </span>
-              <span className="text-text-muted shrink-0">
+              <span className="text-text-muted shrink-0 tabular-nums">
                 {formatDuration(req.durationMs)}
               </span>
               {copyButton(() => onCopy(formatApiRequestCopy(req)), 'API 요청 행 복사')}
@@ -710,7 +698,7 @@ function LogList({ logs, onCopy }: { logs: LogEntry[]; onCopy: CopyFn }) {
             <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
               {log.level}
             </span>
-            <span className="text-text-muted shrink-0 icon-lead">
+            <span className="text-text-muted shrink-0 icon-lead tabular-nums">
               {formatClock(log.createdAt, true)}
             </span>
             <span className="text-text break-all flex-1 min-w-0">

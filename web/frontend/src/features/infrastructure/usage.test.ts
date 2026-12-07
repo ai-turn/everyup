@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { infraCollection, peakUsage } from './usage';
+import { infraCollection, peakUsage, usageFill } from './usage';
 
 describe('peakUsage', () => {
   it('sorts hosts without any value last, but keeps a real 0%', () => {
@@ -14,5 +14,14 @@ describe('infraCollection', () => {
     expect(infraCollection({ lastSeenAt: undefined })).toBe('waiting');
     expect(infraCollection({ lastSeenAt: new Date().toISOString() })).toBe('collecting');
     expect(infraCollection({ lastSeenAt: '2020-01-01T00:00:00Z' })).toBe('delayed');
+  });
+});
+
+// 사용률 기준은 70% 하나다. 85% 빨강 단계는 없앴다: 사용률은 장애가 아니다(DESIGN §5.4).
+describe('usageFill', () => {
+  it('turns attention at 70% and never turns crit', () => {
+    expect(usageFill(69.9)).toBe('bg-ok');
+    expect(usageFill(70)).toBe('bg-attn');
+    expect(usageFill(99)).toBe('bg-attn');
   });
 });

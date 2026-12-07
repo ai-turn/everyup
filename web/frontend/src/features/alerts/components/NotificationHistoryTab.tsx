@@ -367,7 +367,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
                           <SeverityBadge severity={item.severity} />
                         )}
                       </td>
-                      <td className="px-4 cell text-right type-control text-text-muted whitespace-nowrap">
+                      <td className="px-4 cell text-right type-control tabular-nums text-text-muted whitespace-nowrap">
                         {formatDistanceToNow(created, { addSuffix: true, locale: ko })}
                         <span className="text-text-faint"> · {format(created, 'HH:mm')}</span>
                       </td>
@@ -383,7 +383,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
         {/* Pagination */}
         {!loading && total > 0 && (
           <div className="flex items-center justify-between px-4 py-2.5">
-            <p className="type-caption text-text-muted">
+            <p className="type-caption tabular-nums text-text-muted">
               {`총 ${total}건 중 ${(page - 1) * PAGE_SIZE + 1}~${Math.min(page * PAGE_SIZE, total)}`}
             </p>
             <Pagination

@@ -400,7 +400,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                 <td className={`${HIDE_BELOW['@3xl']} px-4 cell type-control text-text`}>
                   {`규칙 ${health?.ruleCount ?? 0}개`}
                 </td>
-                <td className="px-4 cell type-control text-text-muted">
+                <td className="px-4 cell type-control tabular-nums text-text-muted">
                   {lastSent
                     ? <p>{formatDistanceToNow(lastSent, { addSuffix: true, locale: ko })}</p>
                     : !testResults[channel.id] && <span className="text-text-faint">테스트로 확인</span>}

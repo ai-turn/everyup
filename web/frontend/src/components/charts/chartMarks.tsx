@@ -3,6 +3,7 @@
 // react-doctor-disable-next-line prefer-dynamic-import
 import { ReferenceArea, ReferenceLine } from 'recharts';
 import type { ReactNode } from 'react';
+import { severityLabel } from '../../features/alerts/utils/severityLabel';
 
 /* 차트 위 표시 — 컴포넌트가 아니라 요소 배열을 돌려준다: Recharts는 직계 자식만 읽으므로
  * 차트 안에 `{rangeAreas(...)}`처럼 직접 펼친다. */
@@ -31,23 +32,37 @@ export function areaGradient(id: string, color: string) {
 
 export const OPERATOR_LABEL: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=' };
 
-type Rule = { id: string; operator: string; threshold: number };
+type Rule = { id: string; operator: string; threshold: number; severity?: string };
+
+/**
+ * 규칙 선의 색은 규칙의 심각도를 따른다: 심각=장애(crit), 경고=확인 필요(attn), 정보=중립.
+ * 경고 규칙까지 빨강으로 그리면 "넘으면 장애"로 읽혔다(2026-12-06 점검 detail-infra H4).
+ */
+const SEVERITY_STROKE: Record<string, string> = { critical: 'var(--crit)', warning: 'var(--attn)' };
+export const ruleColor = (rule: Pick<Rule, 'severity'>) => SEVERITY_STROKE[rule.severity ?? ''] ?? 'var(--text-muted)';
 
 /**
  * 알림 규칙 임계값 — 점선. 점선은 그리드(실선)와 구분돼 "선을 넘으면 알림"으로 읽힌다.
  * 선에는 글자를 달지 않는다: 그림 안의 라벨은 값이 기준선 근처일 때(라벨이 가장 필요한 때) 곡선에 덮였고,
  * 가까운 두 선(확인 필요 70%, 알림 규칙 80%)의 라벨은 320px에서 한 줄에 붙었다(2026-12-05 점검). 이름은 `ThresholdKey`가 머리에 둔다.
  */
-export function thresholdLines(rules: Rule[], color: string) {
-  return rules.map((rule) => <ReferenceLine key={rule.id} y={rule.threshold} stroke={color} strokeDasharray="5 4" />);
+export function thresholdLines(rules: Rule[]) {
+  return rules.map((rule) => <ReferenceLine key={rule.id} y={rule.threshold} stroke={ruleColor(rule)} strokeDasharray="5 4" />);
 }
 
 /** 기준선 이름표 한 칸: 선 모양 견본 + 이름. `dashed`는 알림 규칙(점선), 아니면 상태 기준(실선)이다. */
 export interface ThresholdMark { label: string; color: string; dashed?: boolean }
 
-/** 알림 규칙의 이름표. 이름이 `알림 규칙`이라 화면의 상태 기준(예: 사용률 확인 필요 70%)과 다른 선임을 말한다. */
-export const ruleMarks = (rules: Rule[], color: string, unit = ''): ThresholdMark[] =>
-  rules.map((rule) => ({ label: `알림 규칙 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${rule.threshold}${unit}`, color, dashed: true }));
+/**
+ * 알림 규칙의 이름표. 이름이 `알림 규칙`이라 화면의 상태 기준(예: 사용률 확인 필요 70%)과 다른 선임을 말하고,
+ * 심각도를 글자로도 적어 선 색만으로 구분하지 않는다.
+ */
+export const ruleMarks = (rules: Rule[], unit = ''): ThresholdMark[] =>
+  rules.map((rule) => ({
+    label: `알림 규칙${rule.severity ? `(${severityLabel(rule.severity)})` : ''} ${OPERATOR_LABEL[rule.operator] ?? '>'} ${rule.threshold}${unit}`,
+    color: ruleColor(rule),
+    dashed: true,
+  }));
 
 /**
  * 기준선의 이름표 줄 — `ChartCard`의 `description`(머리 둘째 줄)에 넘긴다. 그림 밖이라 데이터가 덮지 않고, 줄이 모자라면 줄을 바꾼다.

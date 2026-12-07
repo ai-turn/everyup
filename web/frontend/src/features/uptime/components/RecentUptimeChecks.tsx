@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import type { UptimeMonitorMetric } from '../../../services/api';
 import { Tooltip } from '../../../components/common';
 import { formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
+import { SLOT_CLASS } from '../historyDays';
 import { checkFailureText, withRawError } from '../uptimeState';
 
 /** `signal`: 하트비트. 응답 시간이 없으므로 성공한 신호에는 작업이 남긴 메시지를 보인다. */
@@ -24,17 +25,20 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
     event.preventDefault();
     setSelected(Math.max(0, Math.min(checks.length - 1, next)));
   };
+  // 체크 하나를 고르는 막대라 slider다. 옮길 때마다 화면 낭독기가 aria-valuetext(그 체크의 결과)를 읽는다.
   return (
     <Tooltip content={detail}>
-    <div className="min-w-0" role="group" tabIndex={0} aria-label={`최근 체크 ${checks.length}회. 방향키로 체크를 옮깁니다`} onKeyDown={move} onMouseLeave={() => setSelected(null)} onBlur={() => setSelected(null)}>
-      {/* G안 체크 막대: 가는 칸, 성공 uptime-ok · 실패 uptime-fail. 고른 칸은 옅어진다. */}
-      <div className="flex h-3.5 gap-px">
+    <div className="min-w-0" role="slider" tabIndex={0} aria-label={`최근 체크 ${checks.length}회. 방향키로 체크를 옮깁니다`}
+      aria-valuemin={1} aria-valuemax={checks.length} aria-valuenow={index + 1} aria-valuetext={summary}
+      onKeyDown={move} onMouseLeave={() => setSelected(null)} onBlur={() => setSelected(null)}>
+      {/* G안 체크 막대: 업타임 띠와 같은 높이 문법(SLOT_CLASS) — 실패는 높은 빨강, 성공은 낮은 초록. 고른 칸은 윤곽선이다. */}
+      <div className="flex h-3.5 items-end gap-px" aria-hidden="true">
         {checks.map((item, slot) => (
           <span key={item.id} onMouseEnter={() => setSelected(slot)}
-            className={`w-1.5 shrink-0 rounded-xs ${item.status === 'success' ? 'bg-uptime-ok' : 'bg-uptime-fail'} ${slot === index ? 'opacity-60' : ''}`} />
+            className={`w-1.5 shrink-0 rounded-xs ${SLOT_CLASS[item.status === 'success' ? 'ok' : 'fail']} ${slot === index ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`} />
         ))}
       </div>
-      <p className="mt-1 flex flex-wrap gap-x-3 type-caption text-text-muted" aria-live="polite">
+      <p className="mt-1 flex flex-wrap gap-x-3 type-caption tabular-nums text-text-muted" aria-hidden="true">
         {result.map((part) => <span key={part} className="max-w-full truncate">{part}</span>)}
       </p>
     </div>

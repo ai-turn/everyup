@@ -37,7 +37,7 @@ interface ResponseTimeCardProps {
   bucketMs: number;
   incidents?: TimelineIncident[];
   failures?: ResponseFailure[];
-  thresholds?: { id: string; operator: string; threshold: number }[];
+  thresholds?: { id: string; operator: string; threshold: number; severity?: string }[];
   loading?: boolean;
   unavailable?: boolean;
   notice?: ReactNode;
@@ -66,7 +66,7 @@ function ResponseTooltip({ point, color, messages }: { point?: ResponsePoint; co
   if (!point) return null;
   return (
     <div data-response-tooltip role="status" className="max-w-64 rounded-lg border border-border bg-surface px-3.5 py-3 type-control shadow-lg">
-      <p className="mb-2 type-caption text-text-muted">{formatTimeLabel(point.t)} ~ {formatTimeTick(point.end)}</p>
+      <p className="mb-2 type-caption tabular-nums text-text-muted">{formatTimeLabel(point.t)} ~ {formatTimeTick(point.end)}</p>
       {point.missing ? <p className="text-text">수집 데이터 없음</p> : (
         <>
           <div className="flex items-center justify-between gap-8">
@@ -125,7 +125,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
 
   return (
     <ChartCard as={headingLevel} title="응답 시간" unit={caption} right={controls}
-      description={thresholdKey(ruleMarks(visibleThresholds, theme.errorColor, 'ms'))}>
+      description={thresholdKey(ruleMarks(visibleThresholds, 'ms'))}>
       {/* 조회 실패 안내 → 차트 16px */}
       <div className="space-y-heading">
       {notice}
@@ -139,7 +139,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                 {average === null ? '-' : number(average)}{average !== null && <span className="ml-1.5 type-control tracking-normal text-text-muted">ms</span>}
               </dd>
             </dl>
-            <p data-response-counts className="type-caption text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={failed ? 'font-medium text-crit-text' : ''}>실패 {number(failed)}회</span></p>
+            <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={failed ? 'font-medium text-crit-text' : ''}>실패 {number(failed)}회</span></p>
           </div>
           <figure aria-labelledby={`${id}-description`} className="relative">
             <figcaption id={`${id}-description`} className="sr-only">응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.</figcaption>
@@ -149,7 +149,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                 <XAxis {...timeXAxisProps(theme, domain)} minTickGap={40} interval="preserveStartEnd" />
                 <YAxis {...yAxisProps(theme)} {...axis} allowDataOverflow tickFormatter={(value) => formatAxisValue(value, 'ms')} />
                 {outages.map((outage) => <ReferenceArea key={outage.key} className="response-outage" x1={outage.from} x2={outage.to} fill={focused === outage.key ? theme.errorColor : 'var(--incident-band)'} fillOpacity={focused === outage.key ? 0.2 : 1} strokeOpacity={0} />)}
-                {thresholdLines(visibleThresholds, theme.errorColor)}
+                {thresholdLines(visibleThresholds)}
                 <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false}
                   content={({ active, label }) => {
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
