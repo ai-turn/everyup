@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { uptimeFixture } from './fixtures/uptime';
 
-// 겹침 순서(DESIGN.md §7): 패널·모달(z-overlay) < 명령 팔레트(z-palette) < 확인 대화 상자(네이티브 <dialog>, 맨 위 층) < 토스트.
+// 겹침 순서(DESIGN.md §7): 패널·모달(z-overlay) < 명령 팔레트·확인 대화 상자(네이티브 <dialog>, 맨 위 층, 나중에 연 것이 위) < 토스트.
 // 위에 있다는 것은 포인터가 닿는다는 뜻이라, 클릭과 그 자리의 맨 위 요소로 잰다.
 
 const openPalette = async (page: Page) => {
