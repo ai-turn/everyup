@@ -113,7 +113,7 @@ export function LoginPage() {
             onChange={e => { setUsername(e.target.value); setError(''); setFieldErrors(current => ({ ...current, username: undefined })); }}
             autoFocus
             invalid={!!error || !!fieldErrors.username}
-            placeholder="예: admin 또는 name@example.com"
+            placeholder="예: admin 또는 이메일"
           />
         </Field>
         <Field label="비밀번호" htmlFor="login-password" required hint={isSetup ? '8자 이상' : null} error={fieldErrors.password}>
