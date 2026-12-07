@@ -22,7 +22,7 @@ test('[12] Docker snapshot loading, errors, stale refresh and missing keys are d
   const gate = deferred(); state.holds.set('GET /agents/services/all', gate.promise);
   try {
     await page.goto(url);
-    await expect(page.getByText('로딩 중…', { exact: true })).toBeVisible();
+    await expect(page.getByText('컨테이너 정보를 불러오는 중…', { exact: true })).toBeVisible();
     gate.resolve(); state.holds.clear();
     await expect(page.getByText('컨테이너를 불러오지 못했습니다', { exact: true })).toBeVisible();
     state.failures.clear();
@@ -30,7 +30,7 @@ test('[12] Docker snapshot loading, errors, stale refresh and missing keys are d
     await expect(page.getByRole('heading', { name: 'Docker API', exact: true })).toBeVisible();
     state.failures.set('GET /agents/services/all', 500);
     await page.getByRole('button', { name: '새로고침', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('이전에 불러온');
+    await expect(page.getByText(/^이전에 불러온 정보입니다/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Docker API', exact: true })).toBeVisible();
     state.failures.clear();
     await page.goto('./servers/docker-host/containers/missing');

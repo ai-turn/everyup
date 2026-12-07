@@ -2,17 +2,25 @@ import { environmentState } from '../services/environmentState';
 import { SERVER_CAPABILITIES, type ServerCapability } from './serverPaths';
 import { capabilityTargets, type ServerMetric, type ServerRow } from './serverStatus';
 
+/**
+ * 직접 연결한 대상이 있다: 업타임 모니터, 앱, OpenTelemetry Collector 인프라(Docker Collector의 호스트 지표는 빼고).
+ * 서버 목록의 `직접 연결` 필터와 이름 아래 연결 줄이 같은 집합을 가리킨다.
+ */
+export const hasDirectTargets = ({ targets }: ServerRow) =>
+  targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure && targets.infrastructure.adapter !== 'everyup-agent');
+
 /** 이름 아래 줄: 연결 방식과 대상 수(G안 `Docker Collector · 컨테이너 6`, `직접 연결 · 업타임 모니터 2`). */
 export function connectionText(row: ServerRow): string {
-  const { docker, containers, monitors, apps, infrastructure } = row.targets;
-  if (docker) return environmentState(docker) !== 'install' ? `Docker Collector${containers.length ? ` · 컨테이너 ${containers.length}개` : ''}` : 'Docker Collector 설치 대기';
-  const direct = apps.length > 0 || Boolean(infrastructure);
-  const parts = [direct ? '직접 연결' : null, monitors.length ? `업타임 모니터 ${monitors.length}개` : null].filter(Boolean);
+  const { docker, containers, monitors } = row.targets;
+  // 컨테이너 목록을 불러오지 못했으면 개수를 적지 않는다(0개로 읽히지 않게).
+  if (docker) return environmentState(docker) !== 'install' ? `Docker Collector${containers.length && !row.containersUnknown ? ` · 컨테이너 ${containers.length}개` : ''}` : 'Docker Collector 설치 대기';
+  const parts = [hasDirectTargets(row) ? '직접 연결' : null, monitors.length ? `업타임 모니터 ${monitors.length}개` : null].filter(Boolean);
   return parts.join(' · ') || '연결한 대상 없음';
 }
 
-/** 수집 중인 기능(G안 마지막 열). 컨테이너가 먼저, 나머지는 기능 탭 순서다. */
+/** 수집 중인 기능(G안 마지막 열). 컨테이너가 먼저, 나머지는 기능 탭 순서다. Docker Collector를 설치하기 전에는 아직 아무것도 수집하지 않는다. */
 export function collectedText(row: ServerRow): string {
+  if (row.targets.docker && environmentState(row.targets.docker) === 'install' && !row.targets.monitors.length && !row.targets.apps.length) return '';
   const labels = [
     ...(row.containers !== null ? ['컨테이너'] : []),
     ...SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] !== null).map(({ label }) => label),
@@ -41,7 +49,7 @@ export function emptyReason(row: ServerRow, metric: ServerMetric): string {
   if (metric === 'uptime') return '아직 체크 기록이 없습니다';
   if (row.targets.docker && environmentState(row.targets.docker) === 'install') return 'Docker Collector 설치 대기';
   if (metric === 'errorLogs') return capabilityTargets(row.targets, 'logs').length === 0
-    ? 'Docker Collector 로그는 이 열에 세지 않습니다. 로그 탭에서 확인하세요'
+    ? 'Docker Collector 로그는 이 열에 포함하지 않습니다. 서버의 로그 탭에서 확인하세요.'
     : '아직 받은 로그가 없습니다';
   return '아직 수집한 값이 없습니다';
 }

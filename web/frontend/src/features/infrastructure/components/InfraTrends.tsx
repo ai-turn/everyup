@@ -142,7 +142,7 @@ function TrendCard({
   const baseLine = usage && !thresholds.some((rule) => rule.threshold === WARNING_PCT);
   // 기준선의 이름은 머리 둘째 줄(설명 자리)에 선 모양 견본과 함께 둔다. 선 위 라벨은 곡선에 덮였고 두 라벨이 한 줄에 겹쳤다(chartMarks).
   const marks = [
-    ...(baseLine ? [{ label: `확인 필요 ${WARNING_PCT}%`, color: theme.warnColor }] : []),
+    ...(baseLine ? [{ label: `확인 필요 기준 ${WARNING_PCT}%`, color: theme.warnColor }] : []),
     ...ruleMarks(thresholds, chart.unit),
   ];
   const right = isEmpty

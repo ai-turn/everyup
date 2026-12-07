@@ -88,7 +88,7 @@ test('API targets recover after a failed load', async ({ page }) => {
   await expect(panel.getByText('API 요청 연결 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   state.failList = false;
   await panel.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(panel.getByRole('table', { name: 'API 요청 앱' }).getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
+  await expect(panel.getByRole('table', { name: 'API 요청을 보내는 앱' }).getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
   await expect(panel.getByText('API 요청 연결 정보를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
 });
 
@@ -225,7 +225,7 @@ test('API connection recovers options and distinguishes registration from data r
   await page.clock.install();
   await mockApi(page, state);
   await page.goto('./servers/server-1/api');
-  await expect(page.getByRole('table', { name: 'API 요청 앱' }).getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'API 요청을 보내는 앱' }).getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
   // 대화 상자가 불러오는 선택지는 이 서버의 기존 앱 목록이다.
   state.failList = true;
   await page.getByRole('button', { name: 'API 요청 연결', exact: true }).click();

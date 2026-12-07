@@ -5,7 +5,7 @@ import { metricsFixture } from './fixtures/metrics';
 // 데모: catalog-worker는 db-primary-01의 하나뿐인 메트릭 앱이다(SCENARIOS.md). 서버의 메트릭 탭은 앱 목록이다.
 test('the metrics tab of an app shows every metric at once and a panel title opens that metric alone', async ({ page }) => {
   await page.goto('./servers/server_mock_db_primary_01/metrics');
-  await page.getByRole('table', { name: '메트릭 앱' }).getByRole('link', { name: 'catalog-worker' }).click();
+  await page.getByRole('table', { name: '메트릭을 보내는 앱' }).getByRole('link', { name: 'catalog-worker' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'catalog-worker', exact: true })).toBeVisible();
   const panels = ['처리 중인 요청', '응답 시간', 'JVM 메모리 사용량'];
   for (const name of panels) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -31,7 +31,7 @@ test('a failed first load of the apps recovers through retry instead of leaving 
   await expect(panel.getByText('이 서버의 메트릭을 연결하세요', { exact: true })).toHaveCount(0);
   state.failures.clear();
   await panel.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await panel.getByRole('table', { name: '메트릭 앱' }).getByRole('link', { name: 'billing-api' }).click();
+  await panel.getByRole('table', { name: '메트릭을 보내는 앱' }).getByRole('link', { name: 'billing-api' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'billing-api', exact: true })).toBeVisible();
   await expect(page.getByRole('tabpanel').locator('.recharts-wrapper')).toHaveCount(2);
 });

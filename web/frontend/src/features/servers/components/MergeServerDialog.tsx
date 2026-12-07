@@ -4,18 +4,11 @@ import { Button, IconButton, OptionText } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type MergeInfrastructure } from '../../../services/api';
-import { ApiError, getErrorMessage } from '../../../utils/errors';
+import { getErrorMessage } from '../../../utils/errors';
 import { capabilityUnverified, countTargets, hasTargets, mergeRules, targetCountLabels, type ServerRow } from '../serverStatus';
 import { InfraSourceChoice } from './InfraSourceChoice';
 import { TargetCountList } from './TargetCountList';
 import { X } from 'lucide-react';
-
-const ERRORS: Record<string, string> = {
-  SERVER_HAS_INFRASTRUCTURE: '두 서버 모두 인프라 리소스가 있어서 합칠 수 없습니다.',
-  SERVER_HAS_TWO_DOCKER: '두 서버 모두 Docker Collector가 있어서 합칠 수 없습니다. 서버 하나에 Docker Collector는 하나입니다.',
-  INFRASTRUCTURE_SOURCE_REQUIRED: '호스트 지표를 받을 출처를 고르세요.',
-};
-const errorMessage = (error: unknown) => (error instanceof ApiError && ERRORS[error.code ?? '']) || getErrorMessage(error);
 
 const INFRA_SOURCE_EFFECTS: Record<MergeInfrastructure, string> = {
   docker: 'OpenTelemetry Collector 리소스는 연결을 중지합니다. 수집한 기록은 남습니다.',
@@ -42,6 +35,8 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
   useModalDialog(true, dialogRef);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set(initialSelected));
   const [infraSource, setInfraSource] = useState<MergeInfrastructure | null>(null);
+  // 출처를 고르지 않고 합치기를 눌렀다. 고르면 안내가 사라진다.
+  const [sourceMissing, setSourceMissing] = useState(false);
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,6 +69,11 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (selected.length === 0) return;
+    if (needsInfraSource && !infraSource) {
+      setSourceMissing(true);
+      dialogRef.current?.querySelector<HTMLInputElement>('input[name="infrastructure-source"]')?.focus();
+      return;
+    }
     setMerging(true);
     setError(null);
     // 차례로 합친다. 같은 서버로 동시에 옮기면 인프라 충돌 검사가 서로를 보지 못한다.
@@ -91,7 +91,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           return next;
         });
       } catch (cause) {
-        setError(`${merged > 0 ? `서버 ${merged}개를 합친 뒤 ` : ''}${candidate.server.name}에서 멈췄습니다. ${errorMessage(cause)}`);
+        setError(`${merged > 0 ? `서버 ${merged}개를 합친 뒤 ` : ''}${candidate.server.name}에서 멈췄습니다. ${getErrorMessage(cause)}`);
         setMerging(false);
         onReload();
         return;
@@ -150,7 +150,8 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           )}
           {infraUnknown && <p className="type-body text-text-muted">인프라 리소스 목록을 불러오지 못해 충돌 여부를 미리 확인하지 못했습니다.</p>}
           {/* 두 번 수집하지 않도록 하나를 고른다. 고르기 전에는 합치지 않는다. */}
-          {needsInfraSource && <InfraSourceChoice value={infraSource} onChange={setInfraSource} descriptions={INFRA_SOURCE_EFFECTS} />}
+          {needsInfraSource && <InfraSourceChoice value={infraSource} onChange={(source) => { setInfraSource(source); setSourceMissing(false); }} descriptions={INFRA_SOURCE_EFFECTS}
+            error={sourceMissing && !infraSource ? '호스트 지표를 받을 출처를 선택하세요.' : undefined} />}
           {selected.length > 0 && (
             <div className="space-y-label" aria-live="polite">
               <p className="type-body text-text">
@@ -168,7 +169,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={merging}>취소</Button>
           {/* 선택한 서버가 삭제되는 동작이다(DESIGN.md §7 삭제 확인). */}
-          <Button type="submit" variant="danger" loading={merging} disabled={selected.length === 0 || (needsInfraSource && !infraSource)}>합치기</Button>
+          <Button type="submit" variant="danger" loading={merging} disabled={selected.length === 0}>합치기</Button>
         </div>
       </form>
     </dialog>

@@ -726,7 +726,11 @@ func (a *Agent) observeTarget(target discovery.Target, healthy bool, statusCode 
 	state.checkType = target.HealthType
 	state.endpoint = target.HealthURL
 	state.lastStatus = statusCode
-	state.lastLatency = latency.Round(time.Microsecond).String()
+	// A Docker liveness check measures no response; report no latency instead of "0s".
+	state.lastLatency = ""
+	if latency > 0 {
+		state.lastLatency = latency.Round(time.Microsecond).String()
+	}
 	state.lastError = errText
 	if healthy {
 		state.lastError = ""

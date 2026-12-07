@@ -71,7 +71,7 @@ test('the metrics tab lists the app with a flagged metric first and marks it', a
   await page.goto(`${API_URL}servers/server-1/metrics`);
   // 목록은 앱을 대신 열지 않는다. 임계값을 넘은 앱이 확인 필요라 이름순보다 앞이다.
   await expect(page).toHaveURL(/\/servers\/server-1\/metrics$/);
-  const rows = page.getByRole('table', { name: '메트릭 앱' }).locator('tbody tr');
+  const rows = page.getByRole('table', { name: '메트릭을 보내는 앱' }).locator('tbody tr');
   await expect(rows.first()).toContainText('zz-billing-api');
   await expect(rows.first()).toContainText('임계값 초과');
   await rows.first().getByRole('link', { name: 'zz-billing-api' }).click();

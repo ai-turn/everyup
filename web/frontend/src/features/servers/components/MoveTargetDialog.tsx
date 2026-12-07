@@ -3,16 +3,12 @@ import { Button, ButtonLink, IconButton, OptionText } from '../../../components/
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type Server } from '../../../services/api';
-import { ApiError, getErrorMessage } from '../../../utils/errors';
+import { getErrorMessage } from '../../../utils/errors';
 import { signalList } from '../../telemetry/signals';
 import { NEW_SERVER_PATH } from '../serverPaths';
 import { Plus, RefreshCwOff, X } from 'lucide-react';
 
 const KIND_NOUN = { monitor: '업타임 모니터', app: '앱', infrastructure: '인프라 리소스' } as const;
-
-const errorMessage = (error: unknown) => error instanceof ApiError && error.code === 'SERVER_HAS_INFRASTRUCTURE'
-  ? '그 서버에는 이미 인프라 리소스가 있습니다.'
-  : getErrorMessage(error);
 
 interface Choices {
   servers: Server[];
@@ -75,7 +71,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
       await onMove(selected);
     } catch (cause) {
       // 대화 상자를 열어 둔 채 알린다. 성공하면 호출한 쪽이 닫는다.
-      setError(errorMessage(cause));
+      setError(getErrorMessage(cause));
       setMoving(false);
     }
   };

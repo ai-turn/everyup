@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { Button, LoadErrorBanner } from '../../../components/common';
+import { Button, ButtonLink, LoadErrorBanner } from '../../../components/common';
 import { api } from '../../../services/api';
 import { DockerHostGauges } from '../../docker/DockerDataSections';
 import { InfrastructurePanel } from '../../infrastructure/components/InfrastructurePanel';
@@ -85,9 +85,21 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
     if (leaving) return <PanelPlaceholder />;
     if (unknown) return <LoadErrorBanner inline title="인프라 정보를 불러오지 못했습니다" onRetry={onRetry} />;
     if (!resource) {
+      // Docker Collector가 있는 서버는 그것에 인프라를 더하면 따로 설치하지 않아도 된다(연결 대화 상자의 안내와 같은 말).
+      if (row.targets.docker) {
+        return (
+          <ConnectPrompt target="infrastructure" title="이 서버의 인프라를 연결하세요"
+            description="이 서버에는 Docker Collector가 있습니다. 서버 개요의 설정 가이드에서 인프라를 더하면 따로 설치하지 않고 CPU, 메모리, 디스크, 네트워크를 수집합니다.">
+            <div className="flex flex-wrap justify-center gap-2">
+              <ButtonLink to={serverPath(serverId)}>설정 가이드 보기</ButtonLink>
+              <AdminOnly><Button variant="secondary" onClick={openSetup}><Plus />{connectAction('infrastructure')}</Button></AdminOnly>
+            </div>
+          </ConnectPrompt>
+        );
+      }
       return (
         <ConnectPrompt target="infrastructure" title="이 서버의 인프라를 연결하세요"
-          description="CPU, 메모리, 디스크를 수집합니다. 서버에 OpenTelemetry Collector를 설치해야 합니다. 연결을 누르면 API Key와 그 Collector의 설정 파일을 받습니다. 키는 한 번만 표시됩니다.">
+          description="CPU, 메모리, 디스크, 네트워크를 수집합니다. 서버에 OpenTelemetry Collector를 설치해야 합니다. 연결을 누르면 API Key와 OpenTelemetry Collector 설정 파일을 받습니다. 키는 한 번만 표시됩니다.">
           <AdminOnly><Button onClick={openSetup}><Plus />{connectAction('infrastructure')}</Button></AdminOnly>
         </ConnectPrompt>
       );

@@ -166,7 +166,8 @@ func TestLogSummaryAndPatterns(t *testing.T) {
 }
 
 // TestLogSummaryAndPatternsScopeToServer checks that serverId narrows both
-// reads to the apps of one server, and that patterns apply it before the limit.
+// reads to one server (its apps, and for the summary its Docker containers), and
+// that patterns apply it before the limit.
 func TestLogSummaryAndPatternsScopeToServer(t *testing.T) {
 	ts := setupTestServer(t)
 	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
@@ -197,6 +198,29 @@ func TestLogSummaryAndPatternsScopeToServer(t *testing.T) {
 	getJSON(t, ts, "/api/v1/logs/summary?serverId="+serverA.ID, &summaries, auth...)
 	if len(summaries) != 1 || summaries[0].ServiceID != appA.ID || summaries[0].Error != 2 {
 		t.Errorf("server a summary = %+v, want app a with 2 errors", summaries)
+	}
+
+	// A Docker server's summary carries its containers' logs (the agent's server shares its id).
+	_, created := ts.doRequest(t, "POST", "/api/v1/agents", map[string]string{"name": "docker-host"}, auth...)
+	var agent struct {
+		ID string `json:"id"`
+	}
+	if !created.Success || json.Unmarshal(created.Data, &agent) != nil {
+		t.Fatalf("create agent: %v", created.Error)
+	}
+	if err := database.NewLogRepository().Create(&models.Log{
+		AgentID: agent.ID, ServiceName: "web", Level: models.LogLevelError,
+		Message: "boom", Fingerprint: "fp-docker", CreatedAt: time.Now().UTC().Add(-time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	getJSON(t, ts, "/api/v1/logs/summary?serverId="+agent.ID, &summaries, auth...)
+	if len(summaries) != 1 || summaries[0].AgentID != agent.ID || summaries[0].ServiceName != "web" || summaries[0].Error != 1 {
+		t.Errorf("docker server summary = %+v, want the web container with 1 error", summaries)
+	}
+	getJSON(t, ts, "/api/v1/logs/summary?serverId="+serverA.ID, &summaries, auth...)
+	if len(summaries) != 1 || summaries[0].ServiceID != appA.ID {
+		t.Errorf("server a summary after docker logs = %+v, want only app a", summaries)
 	}
 
 	getJSON(t, ts, "/api/v1/logs/summary", &summaries, auth...)

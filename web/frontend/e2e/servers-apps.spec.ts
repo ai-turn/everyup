@@ -17,13 +17,13 @@ const rowNames = (page: Page, name: string) => appList(page, name).locator('tbod
 test('the API requests tab lists the trace apps and opens one on its own page', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/api`);
   // 로그만 보내는 checkout-api는 API 요청 탭의 대상이 아니다.
-  await expect(rowNames(page, 'API 요청 앱')).toHaveText(['orders-api']);
-  await expect(appList(page, 'API 요청 앱').getByText('수집 중', { exact: true })).toBeVisible();
+  await expect(rowNames(page, 'API 요청을 보내는 앱')).toHaveText(['orders-api']);
+  await expect(appList(page, 'API 요청을 보내는 앱').getByText('수집 중', { exact: true })).toBeVisible();
   // 추가 버튼은 탭 줄 오른쪽의 조작 자리에 있다.
   await expect(page.getByRole('group', { name: '탭 조작' }).getByRole('button', { name: 'API 요청 연결' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
-  await rowNames(page, 'API 요청 앱').first().click();
+  await rowNames(page, 'API 요청을 보내는 앱').first().click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=requests$`));
   await expect(page.getByRole('heading', { level: 1, name: 'orders-api' })).toBeVisible();
   await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText('API 요청');
@@ -36,21 +36,21 @@ test('the API requests tab lists the trace apps and opens one on its own page', 
 
 test('the metrics tab lists only the apps that send metrics, the worst first', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/metrics`);
-  await expect(rowNames(page, '메트릭 앱')).toHaveText(['orders-api']);
+  await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['orders-api']);
   // 두 앱이 모두 수집 중이면 이름순이다.
   await page.goto(`./servers/${BATCH}/metrics?range=24h`);
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/metrics\\?range=24h$`));
-  await expect(rowNames(page, '메트릭 앱')).toHaveText(['billing-worker', 'notification-worker']);
+  await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['billing-worker', 'notification-worker']);
 
   // notification-worker의 연결을 멈추면(대기) 목록에서 수집 중인 앱보다 위다.
-  await rowNames(page, '메트릭 앱').filter({ hasText: 'notification-worker' }).click();
+  await rowNames(page, '메트릭을 보내는 앱').filter({ hasText: 'notification-worker' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications\\?tab=metrics$`));
   await page.getByRole('button', { name: '연결 중지' }).click();
   await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
-  await expect(page.getByText('연결 비활성화됨').first()).toBeVisible();
+  await expect(page.getByText('연결 중지됨').first()).toBeVisible();
   await page.goBack();
-  await expect(rowNames(page, '메트릭 앱')).toHaveText(['notification-worker', 'billing-worker']);
-  await expect(appList(page, '메트릭 앱').locator('tbody tr').first()).toContainText('연결 비활성화됨');
+  await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['notification-worker', 'billing-worker']);
+  await expect(appList(page, '메트릭을 보내는 앱').locator('tbody tr').first()).toContainText('연결 중지됨');
 });
 
 test('requests and traces are two tabs of the app page, like a Docker service', async ({ page }) => {
@@ -99,7 +99,7 @@ test('connecting API requests to an empty server keeps the key guidance and land
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
   // 서버 데이터를 다시 불러와 탭의 본문이 바뀌어도 키 안내는 남는다.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(rowNames(page, 'API 요청 앱')).toHaveText(['staging-api']);
+  await expect(rowNames(page, 'API 요청을 보내는 앱')).toHaveText(['staging-api']);
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
 
   await dialog.getByRole('button', { name: 'API Key 복사' }).click();
@@ -128,7 +128,7 @@ test('moving a metrics app goes to its page under the new server', async ({ page
 test('detaching metrics from an app with logs stays on the app and on its server', async ({ page }) => {
   await page.goto(`./servers/${BATCH}`);
   await page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^메트릭/ }).click();
-  await rowNames(page, '메트릭 앱').filter({ hasText: 'notification-worker' }).click();
+  await rowNames(page, '메트릭을 보내는 앱').filter({ hasText: 'notification-worker' }).click();
   await (await menuItem(page.locator('#main-content header').first(), '메트릭 연결 해제')).click();
   await page.getByRole('dialog', { name: /의 메트릭 연결을 해제할까요\?$/ }).getByRole('button', { name: '메트릭 연결 해제' }).click();
   // 로그가 남았으므로 이 앱의 첫 탭(로그)이다. 메트릭 탭은 연결 전이 된다.
@@ -176,11 +176,11 @@ test.describe('app compositions outside the demo data', () => {
     const apps = [app('a-first', 'first-worker', 'one')];
     const errors = await mockApps(page, () => apps);
     await page.goto('./servers/one/metrics');
-    await expect(rowNames(page, '메트릭 앱')).toHaveText(['first-worker']);
+    await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['first-worker']);
     // 데이터 대기 중인 새 앱이 더 나쁜 상태라 위다. 목록은 앱을 대신 열지 않는다.
     apps.push(app('a-new', 'new-worker', 'one', waiting));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(rowNames(page, '메트릭 앱')).toHaveText(['new-worker', 'first-worker']);
+    await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['new-worker', 'first-worker']);
     await expect(page).toHaveURL(/\/servers\/one\/metrics$/);
     expect(errors).toEqual([]);
   });
@@ -193,10 +193,10 @@ test.describe('app compositions outside the demo data', () => {
     ]);
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto('./servers/four/metrics');
-    const rows = appList(page, '메트릭 앱').locator('tbody tr');
+    const rows = appList(page, '메트릭을 보내는 앱').locator('tbody tr');
     await expect(rows).toHaveCount(4);
-    await expect(rows.filter({ hasText: `${long}-b` })).toContainText('데이터 대기 중');
-    await expect(rows.filter({ hasText: `${long}-c` })).toContainText('연결 비활성화됨');
+    await expect(rows.filter({ hasText: `${long}-b` })).toContainText('수신 대기');
+    await expect(rows.filter({ hasText: `${long}-c` })).toContainText('연결 중지됨');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   });
