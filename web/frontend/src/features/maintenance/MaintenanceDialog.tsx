@@ -110,7 +110,7 @@ function WeekdayField({ id, value, error, onChange }: { id: string; value: numbe
           return (
             <button key={day} type="button" aria-pressed={on}
               onClick={() => onChange(on ? value.filter((item) => item !== day) : [...value, day])}
-              className={`inline-flex h-11 w-11 items-center justify-center rounded-lg type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-md ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-border'}`}>
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-lg type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-md ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-surface-active'}`}>
               {WEEKDAYS[day]}
             </button>
           );
