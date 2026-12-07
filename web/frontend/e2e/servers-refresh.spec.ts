@@ -92,7 +92,7 @@ test('a failed app refresh keeps the log and API app lists but marks them unveri
   await expect(tablist(page).getByRole('tab', { name: /^API 요청/ })).toContainText('확인 불가');
   // 이전 목록이 남는다. 처음부터 실패한 것처럼 불러오지 못했다는 안내로 바뀌지 않는다.
   await expect(appLink).toBeVisible();
-  await expect(panel(page).getByText('로그 앱 정보를 불러오지 못했습니다')).toHaveCount(0);
+  await expect(panel(page).getByText('로그 연결 정보를 불러오지 못했습니다')).toHaveCount(0);
   // 이전 앱의 상태로 서버를 "정상"이라고 하지 않는다. 확인할 수 있는 대상이 없으면 원인도 단정하지 않는다.
   await expect(serverHeader(page).getByText('정상', { exact: true })).toHaveCount(0);
 
@@ -110,7 +110,7 @@ test('an app list that failed from the first load still says it could not be loa
   const state = await mockServer(page);
   state.failures.add('/observed-services');
   await page.goto('./servers/s1/logs');
-  await expect(panel(page).getByText('로그 앱 정보를 불러오지 못했습니다')).toBeVisible();
+  await expect(panel(page).getByText('로그 연결 정보를 불러오지 못했습니다')).toBeVisible();
   await expect(page.getByRole('table', { name: '앱 그리드' })).toHaveCount(0);
   await expect(tablist(page).getByRole('tab', { name: /^로그/ })).toContainText('확인 불가');
 });
@@ -382,10 +382,10 @@ test('detaching logs after a traces detach whose reload failed deletes the app i
   await expect(page.getByRole('tablist', { name: '앱 데이터' }).getByRole('tab', { selected: true })).toHaveText('로그');
 
   const writes = state.writes.length;
-  await (await menuItem(appHeader(page), /^(삭제|로그 연결 해제)$/)).click();
-  const dialog = page.getByRole('dialog', { name: '이 앱을 삭제할까요?' });
+  await (await menuItem(appHeader(page), /^(앱 삭제|로그 연결 해제)$/)).click();
+  const dialog = page.getByRole('dialog', { name: 'orders-api 앱을 삭제할까요?' });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: '삭제', exact: true }).click();
+  await dialog.getByRole('button', { name: '앱 삭제', exact: true }).click();
   await expect.poll(() => state.app).toBeNull();
   expect(state.writes.slice(writes).map((write) => `${write.method} ${write.path}`)).toEqual(['DELETE /observed-services/a1']);
   expect(state.writes.some((write) => write.method === 'PUT' && (write.body?.signals as string[] | undefined)?.includes('traces'))).toBe(false);
@@ -401,13 +401,13 @@ test('the removal dialog judges from the app as it is now, not as the screen las
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await (await menuItem(appHeader(page), '로그 연결 해제')).click();
-  const dialog = page.getByRole('dialog', { name: '이 앱을 삭제할까요?' });
+  const dialog = page.getByRole('dialog', { name: 'orders-api 앱을 삭제할까요?' });
   await expect(dialog).toBeVisible();
   // 확인 창을 연 뒤에 다시 바뀌면 실행하지 않고 바뀐 판정으로 다시 확인받는다.
   state.app!.signals = ['logs', 'metrics'];
   const writes = state.writes.length;
-  await dialog.getByRole('button', { name: '삭제', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '로그 연결을 해제할까요?' })).toBeVisible();
+  await dialog.getByRole('button', { name: '앱 삭제', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: /의 로그 연결을 해제할까요\?$/ })).toBeVisible();
   expect(state.writes.length).toBe(writes);
   await page.getByRole('dialog').getByRole('button', { name: '로그 연결 해제', exact: true }).click();
   await expect.poll(() => state.app?.signals).toEqual(['metrics']);
@@ -483,12 +483,12 @@ test('a failed infrastructure refresh leaves the panel unverified, neither healt
   await page.clock.fastForward(150_000);
   await expect(statusLine.getByText('확인 불가', { exact: true })).toBeVisible();
   await expect(panel(page).getByText(/수집 지연|확인 필요/)).toHaveCount(0);
-  await expect(panel(page).getByText(/^마지막 수집/)).toHaveCount(0);
+  await expect(panel(page).getByText(/^마지막 수신/)).toHaveCount(0);
   // 회복하면 지금의 상태로 돌아온다.
   state.failures.clear();
   await refresh(page).click();
   await expect(statusLine.getByText('확인 불가', { exact: true })).toHaveCount(0);
-  await expect(panel(page).getByText(/^마지막 수집/)).toBeVisible();
+  await expect(panel(page).getByText(/^마지막 수신/)).toBeVisible();
 });
 
 test('a failed app refresh leaves the app lists and the app page unverified', async ({ page }) => {
@@ -520,7 +520,7 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   const statusLine = appHeader(page).getByText('연결 중지', { exact: true }).locator('xpath=ancestor::div[1]');
   await expect(statusLine.getByText('확인 불가', { exact: true })).toBeVisible();
   await expect(appHeader(page).getByText('수집 중', { exact: true })).toHaveCount(0);
-  await expect(appHeader(page).getByText(/^마지막 수집/)).toHaveCount(0);
+  await expect(appHeader(page).getByText(/^마지막 수신/)).toHaveCount(0);
 });
 
 test('the metrics panel of an app over a threshold says so, like its tab', async ({ page }) => {
@@ -587,8 +587,9 @@ test('a rotated key stays on screen through a reload of the server data until cl
     await page.goto(path);
     if (folded) await panel(page).locator('summary', { hasText: '연결 정보' }).click();
     else await appHeader(page).locator('summary').click();
-    await page.locator('#main-content').getByRole('button', { name: '키 재발급' }).click();
-    await page.getByRole('dialog', { name: 'API Key를 재발급할까요?' }).getByRole('button', { name: '재발급', exact: true }).click();
+    await page.locator('#main-content').getByRole('button', { name: 'API Key 재발급' }).click();
+    // 앱은 확인 창이 대상 이름과 `API Key 재발급`을, 인프라는 `재발급`을 쓴다.
+    await page.getByRole('dialog', { name: /API Key를 재발급할까요\?$/ }).getByRole('button', { name: /재발급$/ }).click();
     const shown = page.getByRole('dialog', { name: 'API Key 재발급' });
     await expect(shown.getByText(key, { exact: true })).toBeVisible();
     // 화면이 다시 보이면 서버 데이터를 다시 불러온다. 한 번만 보이는 키는 그대로 남는다.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { IconButton } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import type { ObservedService, TelemetrySignal } from '../../../services/api';
@@ -6,6 +6,7 @@ import { SIGNAL_TARGET, connectAction, connectAttached, connectReady, connectVie
 import { DirectTelemetrySetupForm } from './DirectTelemetrySetupForm';
 import { DirectTelemetrySetupResult, type TelemetryConnectionResult } from './DirectTelemetrySetupResult';
 import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
+import { useModalDialog } from '../../../hooks/useModalDialog';
 import { X } from 'lucide-react';
 
 interface DirectTelemetrySetupDialogProps {
@@ -40,12 +41,8 @@ export function DirectTelemetrySetupDialog({
   const [result, setResult] = useState<TelemetryConnectionResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog?.showModal();
-    return () => { dialog?.close(); if (trigger?.isConnected) trigger.focus(); };
-  }, []);
+  // 다른 대화 상자와 같은 훅: Tab을 창 안에 두고, 닫으면 연 버튼(사라졌으면 아래 층·본문)으로 포커스를 돌려준다.
+  useModalDialog(true, dialogRef);
 
   const done = () => {
     const service = result?.service;

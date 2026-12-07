@@ -41,7 +41,7 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
       status={<>
         <StatusLight tone={status.tone} label={status.label} />
         {status.detail && <span>{status.detail}</span>}
-        {!status.stale && <span className="tabular-nums">마지막 수집 {app.lastSeenAt ? formatDateTime(app.lastSeenAt) : '아직 없음'}</span>}
+        {!status.stale && app.lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
         {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
         {connection.isActive && <Button variant="ghost" onClick={connection.onRevoke}><Ban />연결 중지</Button>}
       </>}
@@ -50,7 +50,7 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
       fields={[
         { label: 'API Key', value: <>
           <span className="truncate font-mono">{connection.apiKeyMasked || '마스킹된 키 없음'}</span>
-          <span className="ml-auto"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />키 재발급</Button></ViewerLock></span>
+          <span className="ml-auto"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />API Key 재발급</Button></ViewerLock></span>
         </> },
         { label: '수집 데이터', value: signalList(app.signals) },
         ...(app.signals.includes('logs') ? [{ label: '수집 레벨', value: <LogIngestLevels observedServiceId={app.id} /> }] : []),

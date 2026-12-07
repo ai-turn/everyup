@@ -72,7 +72,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   const dockerRequests = docker && <DockerRequestsSection agentId={docker.id} refreshKey={refreshToken} />;
   const content = () => {
     // 이전 목록에 앱이 없어도 다시 불러오지 못했으면 연결되지 않았다고 단정하지 않는다.
-    if (unknown || (stale && apps.length === 0)) return <LoadErrorBanner inline title={`${name} 앱 정보를 불러오지 못했습니다`} onRetry={onRetry} />;
+    if (unknown || (stale && apps.length === 0)) return <LoadErrorBanner inline title={`${name} 연결 정보를 불러오지 못했습니다`} onRetry={onRetry} />;
     if (apps.length === 0 && dockerRequests) return dockerRequests;
     if (apps.length === 0) {
       return (
@@ -87,8 +87,8 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
           <Tooltip content={app.name}><Link data-row-link to={appPath(serverId, app.id, copy.tab)} state={{ returnTo }} className="block truncate font-medium text-text">{app.name}</Link></Tooltip>
         ) },
         { key: 'status', label: '상태', className: 'w-36 sm:w-48', render: ({ status }) => <StatusLight tone={status.tone} label={status.label} /> },
-        { key: 'lastSeen', label: '마지막 수집', className: 'w-40', hideBelow: '@xl', align: 'right', render: ({ app, status }) => (
-          <span className="text-text">{status.stale ? '-' : app.lastSeenAt ? formatDateTime(app.lastSeenAt) : '아직 없음'}</span>
+        { key: 'lastSeen', label: '마지막 수신', className: 'w-40', hideBelow: '@xl', align: 'right', render: ({ app, status }) => (
+          <span className="text-text">{status.stale ? '-' : app.lastSeenAt ? formatDateTime(app.lastSeenAt) : '수신 대기'}</span>
         ) },
       ]} />
     );

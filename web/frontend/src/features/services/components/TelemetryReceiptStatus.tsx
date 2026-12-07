@@ -31,7 +31,8 @@ export function ReceiptList({ signals, expected }: { signals: SignalReceipt[]; e
 export function ReceiptPanel({ signals, expected, error, note, heading: Heading = 'h4' }: { signals: SignalReceipt[]; expected: string[]; error?: string; note?: string; heading?: 'h3' | 'h4' }) {
   return <section aria-label="데이터 수신 확인" className="space-y-label rounded-md bg-surface-hover p-4">
     <Heading className="type-label text-text">데이터 수신 확인</Heading>
-    {error ? <LoadErrorBanner inline title="수신 상태를 확인하지 못했습니다" message={error} /> : <ReceiptList signals={signals} expected={expected} />}
+    {/* 다시 시도 버튼이 없는 까닭: 5초마다 스스로 다시 확인한다. 그 사실을 말하지 않으면 멈춘 실패로 읽혔다. */}
+    {error ? <LoadErrorBanner inline title="수신 상태를 확인하지 못했습니다" message={`${error} 5초마다 다시 확인합니다.`} /> : <ReceiptList signals={signals} expected={expected} />}
     {note && <p className="type-body text-text-muted">{note}</p>}
   </section>;
 }

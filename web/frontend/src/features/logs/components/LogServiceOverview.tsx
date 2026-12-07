@@ -3,7 +3,7 @@ import { Tooltip } from '../../../components/common/Tooltip';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { Button, CollectionStatusBadge, ResourceCardHeader, List, ListRow, ResourceTable, Section, StatusLight, type CollectionStatus } from '../../../components/common';
+import { CollectionStatusBadge, LoadErrorBanner, NoValue, ResourceCardHeader, List, ListMore, ListRow, ResourceTable, Section, StatusLight, Truncate, type CollectionStatus } from '../../../components/common';
 import { fillBuckets, formatTimeTick } from '../../../components/charts';
 import { LEVEL_BASE, LEVEL_FILL, LEVEL_TEXT } from '../logLevelStyle';
 import type { LogHistogramBucket, LogPattern, LogServiceSummary } from '../../../services/api';
@@ -16,7 +16,11 @@ const SPARKLINE_MIN_SCALE = 10;
 
 const ago = (iso: string) => formatDistanceToNow(new Date(iso), { addSuffix: true, locale: ko });
 
-/** 시간대별 오류·경고 막대. Grafana Logs Drilldown의 서비스 카드처럼 목록에서 추세만 읽힌다. */
+/**
+ * 시간대별 오류·경고 막대. Grafana Logs Drilldown의 서비스 카드처럼 목록에서 추세만 읽힌다.
+ * 오류는 채운 막대, 경고는 테두리만 있는 막대다: 빨강과 노랑의 색 차이만으로는 둘이 갈리지 않았다(WCAG 1.4.1).
+ * 시간대별 툴팁은 두지 않는다. 마우스로만 열려 키보드·터치로 읽을 길이 없었다. 숫자는 그림 이름(aria-label)과 위 건수가 말한다.
+ */
 function LogSparkline({ buckets, window: span }: { buckets: LogHistogramBucket[]; window: [number, number] }) {
   // 서버는 로그가 있던 시간대만 준다 — 없는 시간대는 0건이다.
   const slots = fillBuckets(
@@ -25,7 +29,9 @@ function LogSparkline({ buckets, window: span }: { buckets: LogHistogramBucket[]
     HOUR_MS,
     t => ({ t, time: '', error: 0, warn: 0, info: 0, debug: 0, trace: 0 }),
   );
-  const peak = Math.max(0, ...slots.map(slot => slot.error + slot.warn));
+  const peakSlot = slots.reduce<typeof slots[number] | null>((best, slot) => (slot.error + slot.warn > (best ? best.error + best.warn : 0) ? slot : best), null);
+  const peak = peakSlot ? peakSlot.error + peakSlot.warn : 0;
+  const totals = slots.reduce((sum, slot) => ({ error: sum.error + slot.error, warn: sum.warn + slot.warn }), { error: 0, warn: 0 });
   // 척도는 카드마다지만 바닥을 둔다 — 하루 경고 3건이 꽉 찬 막대로 그려지면 급증처럼 읽혔다.
   const scale = Math.max(peak, SPARKLINE_MIN_SCALE);
   // 1건짜리 시간대가 최댓값 옆에서 0처럼 사라지지 않게 최소 높이를 둔다.
@@ -35,14 +41,14 @@ function LogSparkline({ buckets, window: span }: { buckets: LogHistogramBucket[]
     // 빈 막대는 건수·마지막 줄이 이미 말하는 것 이상을 전하지 않는다 — 수신이 없던 창에서
     // "오류 없음"으로 읽히지 않게 보조기술에는 숨긴다.
     <div
-      {...(peak > 0 ? { role: 'img', 'aria-label': `최근 24시간 오류·경고 추이, 가장 많은 시간대 ${peak}건` } : { 'aria-hidden': true })}
+      {...(peakSlot ? { role: 'img', 'aria-label': `최근 24시간 오류 ${totals.error.toLocaleString()}건, 경고 ${totals.warn.toLocaleString()}건. 가장 많은 시간대 ${formatTimeTick(peakSlot.t)}, ${peak.toLocaleString()}건` } : { 'aria-hidden': true })}
       className="flex h-8 items-end gap-px border-b border-border"
     >
       {slots.map(slot => (
-        <Tooltip key={slot.t} content={`${formatTimeTick(slot.t)} 오류 ${slot.error}건, 경고 ${slot.warn}건`}><div className="flex h-full flex-1 flex-col-reverse">
+        <div key={slot.t} className="flex h-full flex-1 flex-col-reverse gap-px">
           {slot.error > 0 && <div className={LEVEL_FILL.error} style={bar(slot.error)} />}
           {slot.warn > 0 && <div className={LEVEL_FILL.warn} style={bar(slot.warn)} />}
-        </div></Tooltip>
+        </div>
       ))}
     </div>
   );
@@ -57,33 +63,36 @@ function collectionOf(summary: LogServiceSummary | undefined, windowStart: numbe
   return Date.parse(lastReceived) >= windowStart ? 'collecting' : 'quiet';
 }
 
+// 카드(링크) 안이라 `-`에 Tab 지점을 두지 않는다. 까닭은 카드의 수집 상태(`24시간 수신 없음`·`수신 대기`)가 이미 말한다.
 function LevelCount({ label, value, tone, known }: { label: string; value: number; tone: string; known: boolean }) {
   return (
-    <div>
+    // 라벨 → 값 4px(intra, DESIGN §3.7 V1). 붙어 있어 라벨과 값이 한 덩어리로 읽혔다.
+    <div className="flex flex-col gap-intra">
       <p className="type-caption text-text-faint">{label}</p>
       {known
         ? <p className={`type-stat ${value > 0 ? tone : 'text-text'}`}>{value.toLocaleString()}</p>
-        : <Tooltip content="최근 24시간 수신한 로그 없음" focusable><p className="type-stat text-text-faint">-</p></Tooltip>}
+        : <NoValue reason="최근 24시간 받은 로그 없음" focusable={false} className="type-stat text-text-faint" />}
     </div>
   );
 }
 
 /** 카드 맨 아래 한 줄 — 가장 최근 오류(없으면 경고), 그것도 없으면 마지막 수신 시각. */
 /** wrap: 좁은 셀(모바일 표의 이름 칸) — 메시지를 둘째 줄 전체 폭으로 내린다. 한 줄이면 `Conne…`만 남았다. */
+/** 메시지는 잘렸을 때만 힌트가 붙는다(Truncate). 카드 링크 안에서는 Tab 지점을 따로 만들지 않고 카드 링크가 힌트를 연다. */
 function LatestLine({ summary, known, wrap = false }: { summary?: LogServiceSummary; known: boolean; wrap?: boolean }) {
   const latest = summary?.latest;
   if (latest) {
     return (
       <>
         <span className={`${LEVEL_BASE} ${LEVEL_TEXT[latest.level] ?? LEVEL_TEXT.info}`}>{latest.level}</span>
-        <Tooltip content={latest.message} focusable><span className={`min-w-0 font-mono text-text ${wrap ? 'order-last basis-full line-clamp-2 break-all' : 'flex-1 truncate'}`}>{latest.message}</span></Tooltip>
+        <Truncate text={latest.message} lines={wrap ? 2 : 1} className={`font-mono text-text ${wrap ? 'order-last basis-full' : 'flex-1'}`} />
         <span className="shrink-0 tabular-nums text-text-faint">{ago(latest.createdAt)}</span>
       </>
     );
   }
   const lastReceived = summary?.lastReceivedAt;
-  if (!lastReceived) return <span className="text-text-muted">아직 수신한 로그가 없습니다</span>;
-  return <span className="text-text-muted">{`${known ? '오류·경고 없음 · ' : ''}마지막 수신 ${ago(lastReceived)}`}</span>;
+  if (!lastReceived) return <span className="text-text-muted">아직 받은 로그가 없습니다</span>;
+  return <span className="tabular-nums text-text-muted">{`${known ? '오류·경고 없음, ' : ''}마지막 수신 ${ago(lastReceived)}`}</span>;
 }
 
 type StatusRow = LogServiceRow & { collection: CollectionStatus };
@@ -98,9 +107,10 @@ function LogCard({ row, window: span, returnTo }: { row: StatusRow; window: [num
   const known = row.collection === 'collecting';
 
   return (
-    <Link to={row.to} state={{ returnTo }} className="card-interactive group flex flex-col rounded-xl border border-border bg-surface p-4">
+    // 이름은 두 줄까지 줄을 바꾸고, 그래도 잘리면 카드 링크가 포커스·hover로 전체 이름을 연다(data-overflow).
+    <Tooltip content={row.name} overflow><Link to={row.to} state={{ returnTo }} className="card-interactive group flex flex-col rounded-xl border border-border bg-surface p-4">
       <ResourceCardHeader
-        title={<h3 className="truncate type-card-title text-text group-hover:text-text">{row.name}</h3>}
+        title={<h3 data-overflow className="line-clamp-2 wrap-anywhere type-card-title text-text">{row.name}</h3>}
         subtitle={row.subtitle}
         status={<LogStatus row={row} />}
       />
@@ -116,17 +126,19 @@ function LogCard({ row, window: span, returnTo }: { row: StatusRow; window: [num
       <div className="mt-3 flex min-w-0 items-baseline gap-2 type-caption">
         <LatestLine summary={summary} known={known} />
       </div>
-    </Link>
+    </Link></Tooltip>
   );
 }
 
 function PatternRow({ pattern, row, windowStart }: { pattern: LogPattern; row: LogServiceRow; windowStart: number }) {
   const isNew = Date.parse(pattern.firstSeen) >= windowStart;
   return (
+    // 패턴 메시지는 두 줄까지 보이고, 잘리면 행 링크가 포커스·hover로 전체 메시지를 연다(ListRow overflowText).
     <ListRow
       to={`${row.to}&pattern=${encodeURIComponent(pattern.fingerprint)}`}
       marker={<span className={`${LEVEL_BASE} ${LEVEL_TEXT[pattern.level] ?? LEVEL_TEXT.info}`}>{pattern.level}</span>}
-      title={<Tooltip content={pattern.message}><span className="block truncate font-mono font-normal">{pattern.message}</span></Tooltip>}
+      title={<span data-overflow className="line-clamp-2 wrap-anywhere font-mono font-normal">{pattern.message}</span>}
+      overflowText={pattern.message}
       detailSize="caption"
       detail={
         // 줄바꿈은 항목 사이에서만 — "처음 2일 / 전"처럼 시간 표현이 갈라지지 않게
@@ -137,7 +149,7 @@ function PatternRow({ pattern, row, windowStart }: { pattern: LogPattern; row: L
             : <span className="whitespace-nowrap">처음 {ago(pattern.firstSeen)}</span>}
         </span>
       }
-      trailing={<span className="type-control text-text">{pattern.count.toLocaleString()}회</span>}
+      trailing={<span className="type-control tabular-nums text-text">{pattern.count.toLocaleString()}회</span>}
     />
   );
 }
@@ -169,9 +181,10 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
       <Section title={title} meta={`최근 24시간 · ${noun} ${rows.length}개`} actions={viewToggle}>
         {view === 'card' ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{statusRows.map(row => <LogCard key={row.key} row={row} window={span} returnTo={returnTo} />)}</div> :
           <ResourceTable rows={statusRows} rowKey={row => row.key} ariaLabel={`${title} 그리드`} columns={[
-            { key: 'name', label: noun, render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block truncate font-medium text-text">{row.name}</Link>{row.subtitle && <p className="mt-1 truncate type-caption text-text-muted">{row.subtitle}</p>}<div className="mt-2 @2xl:hidden"><LogStatus row={row} /></div><div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
+            // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5 글자 열). 부제(런타임 등)는 한 줄로 두고 잘리면 힌트.
+            { key: 'name', label: noun, render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>{row.subtitle && <Truncate as="p" text={row.subtitle} className="mt-1 type-caption text-text-muted" />}<div className="mt-2 @2xl:hidden"><LogStatus row={row} /></div><div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
             { key: 'collection', label: '수집', className: 'w-32', hideBelow: '@2xl', render: row => <LogStatus row={row} /> },
-            ...(['error', 'warn'] as const).map(level => ({ key: level, label: level === 'error' ? '오류' : '경고', className: 'w-20', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className={row.summary?.[level] ? LEVEL_TEXT[level] : 'text-text'}>{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <Tooltip content="최근 24시간 수신한 로그 없음" focusable><span className="text-text-muted">-</span></Tooltip> })),
+            ...(['error', 'warn'] as const).map(level => ({ key: level, label: level === 'error' ? '오류' : '경고', className: 'w-20', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className={`tabular-nums ${row.summary?.[level] ? LEVEL_TEXT[level] : 'text-text'}`}>{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),
             { key: 'trend', label: '오류·경고 추이', className: 'w-40', hideBelow: '@3xl', render: row => <LogSparkline buckets={row.summary?.buckets ?? []} window={span} /> },
             { key: 'latest', label: '최근 로그', hideBelow: '@4xl', render: row => <div className="flex min-w-0 items-baseline gap-2 type-caption"><LatestLine summary={row.summary} known={row.collection === 'collecting'} /></div> },
           ]} />}
@@ -179,12 +192,9 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
       {/* 오류가 없으면 섹션째 숨긴다 — 위 카드가 이미 0건이라고 말한다. 실패는 숨기지 않는다 — "패턴 없음"으로 읽힌다. */}
       {(patterns === null || patterns.length > 0) && (
         // 집계 방식(숫자·ID만 다른 메시지는 하나로 센다)은 제목의 툴팁 대신 메타의 기간만 둔다(G안: 설명 문장을 두지 않는다).
-        <Section title="자주 발생한 오류·경고" meta="24시간">
+        <Section title="자주 발생한 오류·경고" meta="최근 24시간">
           {patterns === null ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-              <p className="type-body text-text-muted">반복 패턴을 불러오지 못했습니다.</p>
-              {onRetryPatterns && <Button variant="secondary" size="sm" onClick={onRetryPatterns}>다시 시도</Button>}
-            </div>
+            <LoadErrorBanner title="반복 패턴을 불러오지 못했습니다" retryLabel="패턴 다시 시도" onRetry={onRetryPatterns} />
           ) : (
             <List>
               {shownPatterns!.map(({ pattern, row }) => (
@@ -193,11 +203,9 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
             </List>
           )}
           {patterns && patterns.length > PATTERN_PREVIEW && (
-            // 목록(list-bleed)의 아래 -10px 위에서 버튼까지 8px. 펼치기 조작의 자리는 이 묶음이 갖는다.
-            <div className="pt-2">
-              <Button variant="ghost" size="sm" aria-expanded={showAllPatterns} onClick={() => setShowAllPatterns(value => !value)}>
-                {showAllPatterns ? '접기' : `전체 보기 (${patterns.length})`}
-              </Button>
+            // 목록 끝 조작의 공용 자리(list-more)와 버튼(ListMore). 따로 만든 ghost 버튼은 행의 글자 정렬선에서 벗어났다.
+            <div className="list-more max-w-186">
+              <ListMore expanded={showAllPatterns} label={showAllPatterns ? '접기' : `전체 보기 (${patterns.length})`} onToggle={() => setShowAllPatterns(value => !value)} />
             </div>
           )}
         </Section>

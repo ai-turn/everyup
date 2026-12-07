@@ -116,10 +116,11 @@ export function useDirectServicePanel(service: ObservedService, signal: Telemetr
   const removal = serviceRemoval(service, signal);
   // 확인 창의 문구는 다시 읽은 앱으로 정한다.
   const confirmRemoval = removalTarget ? serviceRemoval(removalTarget, signal) : removal;
+  // 제목은 대상 이름을, 버튼은 동사 + 대상을 말한다(DESIGN §4.1). 한 동작은 화면마다 같은 이름이다(`API Key 재발급`, §2.7).
   const confirmCopy = {
-    rotate: { title: 'API Key를 재발급할까요?', message: '현재 키는 즉시 폐기됩니다. 이 앱의 모든 OpenTelemetry Exporter에 새 키를 반영해야 합니다.', label: '재발급', variant: 'primary' as const },
+    rotate: { title: `${service.name}의 API Key를 재발급할까요?`, message: '현재 키는 즉시 폐기됩니다. 이 앱의 모든 OpenTelemetry Exporter에 새 키를 반영해야 합니다.', label: 'API Key 재발급', variant: 'primary' as const },
     // 키는 앱 단위다. 연결을 중지하면 이 탭의 신호만이 아니라 앱의 모든 신호가 막힌다.
-    revoke: { title: '직접 수집 연결을 중지할까요?', message: '이 키를 사용하는 모든 데이터의 수집을 즉시 차단합니다. 저장된 데이터는 유지됩니다.', label: '연결 중지', variant: 'danger' as const },
+    revoke: { title: `${service.name} 연결을 중지할까요?`, message: '이 키를 사용하는 모든 데이터의 수집을 즉시 차단합니다. 저장된 데이터는 유지됩니다.', label: '연결 중지', variant: 'danger' as const },
     delete: { title: confirmRemoval.title, message: confirmRemoval.message, label: confirmRemoval.button, variant: 'danger' as const },
   };
   const selectedConfirm = confirmAction ? confirmCopy[confirmAction] : null;

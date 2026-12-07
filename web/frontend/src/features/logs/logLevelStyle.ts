@@ -1,4 +1,4 @@
-// 로그 레벨 표현. 읽기 전용 토큰과 필터 칩의 선택 상태는 요구가 달라서 둘로 나눠 둔다.
+// 로그 레벨 표현: 행의 레벨 글자(LEVEL_TEXT)와 카드 추이 막대(LEVEL_FILL). 히스토그램 막대색은 ServiceLogsTab의 LEVEL_BAR다(DESIGN §1.5).
 
 /**
  * 로그 행의 레벨 토큰 — **채움 없이 색 글자만.**
@@ -24,22 +24,10 @@ export const LEVEL_TEXT: Record<string, string> = {
 };
 
 /**
- * 막대 채움 — 로그 페이지 카드의 추이 막대. 히스토그램 `LEVEL_BAR`와 같은 600단계다
- * (500단계는 흰 배경에서 warn 2.15로 1.4.11의 3:1 미달).
+ * 카드 추이 막대(LogServiceOverview의 스파크라인). 색은 상태 채움 토큰(crit·attn)이고, 오류는 채움, 경고는 테두리만이다:
+ * 빨강·노랑의 색 차이만으로는 두 막대가 갈리지 않았다(WCAG 1.4.1). 테두리도 attn이라 바탕 위 3:1을 지킨다.
  */
 export const LEVEL_FILL: Record<string, string> = {
   error: 'bg-crit',
-  warn:  'bg-attn',
-};
-
-/**
- * 레벨 필터 칩의 **선택** 상태. 여기 채움은 장식이 아니라 토글이 켜졌음을 말하므로
- * 남긴다 — 읽기 전용 토큰과 달리 선택/비선택을 구분할 수단이 필요하다.
- */
-export const LEVEL_CHIP: Record<string, string> = {
-  error: 'bg-crit-bg text-crit-text',
-  warn:  'bg-attn-bg text-attn-text',
-  info:  'bg-accent-bg text-accent',
-  debug: 'bg-surface-hover text-text-muted',
-  trace: 'bg-surface-hover text-text-faint',
+  warn:  'border border-attn',
 };

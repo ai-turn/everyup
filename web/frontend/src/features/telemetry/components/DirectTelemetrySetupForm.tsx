@@ -98,7 +98,7 @@ export function DirectTelemetrySetupForm({ signal, serverId, serverName, attachT
   return (
     <form onSubmit={submit} noValidate>
       <div className="modal-body space-y-item p-6">
-      {candidates.loading && <p role="status" className="type-body text-text-muted">연결 정보를 확인하고 있습니다…</p>}
+      {candidates.loading && <p role="status" className="type-body text-text-muted">연결 정보를 불러오는 중…</p>}
       {candidates.error && <LoadErrorBanner inline title="연결 정보를 불러오지 못했습니다" message={candidates.error} onRetry={candidates.retry} />}
       <ApplyScope>{mode === 'existing' ? APPLY_SCOPE.directAttach : APPLY_SCOPE.directNew}</ApplyScope>
       <DockerNotes signal={signal} serverId={serverId} serverName={serverName} attaching={Boolean(attachToId)} />

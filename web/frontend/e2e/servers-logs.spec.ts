@@ -75,7 +75,7 @@ test('connecting logs to an empty server keeps the key guidance open and the app
   await panel(page).getByRole('button', { name: '로그 연결' }).click();
   const dialog = page.getByRole('dialog', { name: '로그 연결' });
   // 다른 서버의 앱(catalog-worker)은 기존 앱 후보가 아니다.
-  await expect(dialog.getByText('연결 정보를 확인하고 있습니다…')).toHaveCount(0);
+  await expect(dialog.getByText('연결 정보를 불러오는 중…')).toHaveCount(0);
   // 기존 앱은 이 서버의 앱만 고를 수 있다. 고를 앱이 없으면 선택은 막히고 이유를 말한다.
   await dialog.getByRole('button', { name: '기존 앱', exact: true }).click();
   await expect(dialog.getByRole('combobox', { name: '앱' })).toBeDisabled();
@@ -162,7 +162,7 @@ test('detaching logs from an app with metrics stays on the app without its logs'
   await page.goto(`./servers/${BATCH}/logs`);
   await appLinks(page).filter({ hasText: 'notification-worker' }).click();
   await (await menuItem(appHeader(page), '로그 연결 해제')).click();
-  await page.getByRole('dialog', { name: '로그 연결을 해제할까요?' }).getByRole('button', { name: '로그 연결 해제' }).click();
+  await page.getByRole('dialog', { name: /의 로그 연결을 해제할까요\?$/ }).getByRole('button', { name: '로그 연결 해제' }).click();
   // 남은 데이터(메트릭)의 탭이 첫 탭이다. 로그 탭은 연결 전이다.
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications$`));
   const tabs = page.getByRole('tablist', { name: '앱 데이터' });
@@ -179,7 +179,7 @@ test('stopping the connection sits in the status row and shows the app as inacti
   const stop = appHeader(page).getByRole('button', { name: '연결 중지' });
   await expect(stop.locator('xpath=..')).toContainText('수집 중');
   await stop.click();
-  await page.getByRole('dialog', { name: '직접 수집 연결을 중지할까요?' }).getByRole('button', { name: '연결 중지' }).click();
+  await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
   await expect(appHeader(page).getByText('연결 비활성화됨', { exact: true })).toBeVisible();
   await expect(stop).toHaveCount(0);
 });

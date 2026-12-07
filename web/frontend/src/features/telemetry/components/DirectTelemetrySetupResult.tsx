@@ -16,7 +16,7 @@ export type TelemetryConnectionResult =
 
 function copy(value: string) {
   return copyTextToClipboard(value).then(() => true).catch(() => {
-    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사해 주세요.');
+    toast.error('복사하지 못했습니다. 내용을 직접 선택해 복사하세요.');
     return false;
   });
 }
@@ -51,7 +51,7 @@ export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabe
   <div className="modal-body space-y-item p-6">
     <div className="space-y-label">
       <h3 className="type-card-title text-text">{title}</h3>
-      <p className="type-body text-text-muted">등록된 연결에 앱 설정을 적용한 뒤, 아래에서 실제 데이터 수신을 확인해 주세요.</p>
+      <p className="type-body text-text-muted">등록된 연결에 앱 설정을 적용한 뒤, 아래에서 실제 데이터 수신을 확인하세요.</p>
       {setup ? <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
         : <p className="type-body text-text-muted">기존 API Key에 권한을 추가했습니다. 실행 중인 OpenTelemetry 설정은 같은 주소와 키를 계속 사용합니다.</p>}
     </div>
@@ -65,7 +65,7 @@ export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabe
         </div>
       </div>
     </>}
-    {connection.kind === 'attached' && <p className="type-body text-text-muted">{`앱 설정에 OTEL_${connection.signal.toUpperCase()}_EXPORTER=none이 있다면 지워 주세요. 그대로 두면 이 데이터는 전송되지 않습니다.`}</p>}
+    {connection.kind === 'attached' && <p className="type-body text-text-muted">{`앱 설정에 OTEL_${connection.signal.toUpperCase()}_EXPORTER=none이 있다면 지우세요. 그대로 두면 이 데이터는 전송되지 않습니다.`}</p>}
     <TelemetrySetupGuidance signals={signals} appConfiguration={appConfiguration} />
     <TelemetryReceiptStatus path={`/observed-services/${service.id}/setup-status`} expected={signals} note={appReceiptNote(signals, connection.kind === 'attached')} />
   </div>
