@@ -43,7 +43,7 @@ function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, 
 }) {
   const busy = (action: string) => disabled && verb !== action;
   return (
-    <div ref={barRef} role="region" aria-label="선택한 대상 작업" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2">
+    <div ref={barRef} role="region" aria-label="선택한 대상 작업" className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2">
       <p className="mr-auto type-body text-text"><span className="font-medium tabular-nums">{count}</span>개 선택</p>
       <Button size="sm" variant="secondary" disabled={busy('일시정지') || !canPause} loading={verb === '일시정지'} onClick={onPause}>
         <Pause />일시정지
@@ -176,7 +176,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged
   const counts = Object.fromEntries(STATUS_FILTERS.map((key) => [key, searchedMonitors.filter((monitor) => uptimeState(monitor) === key).length])) as Record<UptimeState, number>;
 
   return (
-    // 툴바 → 목록 24px(group)은 이 묶음이 갖는다. 선택 작업 줄 → 목록은 그 줄의 mb-3이다.
+    // 툴바 → 선택 작업 줄 → 목록의 간격(group)은 이 묶음이 갖는다. 작업 줄은 자기 바깥 여백을 두지 않는다(§3.7 S5).
     <div className="page-stack">
       {renderControls({ viewToggle: hasTargets ? <ListViewToggle view={view} onChange={(next) => { setSelected(new Set()); setView(next); }} /> : null })}
 
