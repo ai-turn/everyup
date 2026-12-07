@@ -6,7 +6,7 @@ import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type LogServiceSummary } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { formatClock } from '../../../utils/incidentFormat';
-import { formatThroughput } from '../../../utils/systemTransform';
+import { formatCapacity, formatCores, formatThroughput } from '../../../utils/systemTransform';
 import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { byContainerState, containerStateText, containerTone } from '../../docker/containerValues';
 import { containerPath } from '../../docker/dockerPaths';
@@ -211,11 +211,10 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   }
 
   const info = metrics?.info;
-  const gb = (value: number) => `${value.toFixed(value >= 100 ? 0 : 1)}`;
   const cells: Kpi[] = [
-    ...(row.cpu !== undefined ? [{ label: 'CPU', value: row.cpu.toFixed(0), unit: '%', note: info?.cpu.cores ? `${info.cpu.cores}코어` : undefined, warn: row.cpu >= WARNING_PCT }] : []),
-    ...(row.memory !== undefined ? [{ label: '메모리', value: row.memory.toFixed(0), unit: '%', note: info?.memory.total ? `${gb(info.memory.used)} / ${gb(info.memory.total)} GB` : undefined, warn: row.memory >= WARNING_PCT }] : []),
-    ...(row.disk !== undefined ? [{ label: '디스크', value: row.disk.toFixed(0), unit: '%', note: info?.disk.total ? `${gb(info.disk.used)} / ${gb(info.disk.total)} GB` : undefined, warn: row.disk >= WARNING_PCT }] : []),
+    ...(row.cpu !== undefined ? [{ label: 'CPU', value: row.cpu.toFixed(0), unit: '%', note: info ? formatCores(info.cpu.cores) || undefined : undefined, warn: row.cpu >= WARNING_PCT }] : []),
+    ...(row.memory !== undefined ? [{ label: '메모리', value: row.memory.toFixed(0), unit: '%', note: info ? formatCapacity(info.memory) || undefined : undefined, warn: row.memory >= WARNING_PCT }] : []),
+    ...(row.disk !== undefined ? [{ label: '디스크', value: row.disk.toFixed(0), unit: '%', note: info ? formatCapacity(info.disk) || undefined : undefined, warn: row.disk >= WARNING_PCT }] : []),
     ...(info ? (() => {
       const inbound = formatThroughput(info.network.in);
       const outbound = formatThroughput(info.network.out);

@@ -25,7 +25,7 @@ who created a read-and-write token becomes read-only, the token only reads.
 
 ## Creating a token
 
-In **환경 설정** (Settings), open **API 토큰 관리** (Manage API tokens) and click **토큰 만들기** (Create token).
+In **환경 설정** (Settings), open **API 토큰** (API tokens) and click **토큰 추가** (Add token).
 
 | Field | Description |
 | --- | --- |

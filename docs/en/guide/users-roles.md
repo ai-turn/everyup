@@ -22,7 +22,7 @@ reason on hover. The account line at the bottom of the sidebar shows the current
 
 ## Inviting a user
 
-In **환경 설정** (Settings), open **사용자 관리** (Manage users). **사용자 초대** (Invite user) opens a panel
+In **환경 설정** (Settings), open **사용자** (Users). **사용자 초대** (Invite user) opens a panel
 next to the list.
 
 | Field | Description |

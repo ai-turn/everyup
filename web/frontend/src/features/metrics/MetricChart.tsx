@@ -216,6 +216,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
                   {rangeAreas(gaps, theme.tickColor, 0.06)}
                   {thresholdLines(thresholds)}
                   <Tooltip
+                    isAnimationActive={false}
                     cursor={tooltipCursor(theme)}
                     content={({ active, label, payload }) => showTooltip && (
                       <ChartTooltip

@@ -6,7 +6,7 @@ maintenance instead of an outage.
 
 ## Adding a window
 
-In **환경 설정** (Settings), select **점검 시간 관리** (Manage maintenance) to open the list, split into **예정**
+In **환경 설정** (Settings), select **점검 시간** (Maintenance windows) to open the list, split into **예정**
 (Upcoming), **진행 중** (Ongoing) and **지난 30일** (Last 30 days). Select **점검 추가** (Add maintenance) and fill in:
 
 | Field | Description |

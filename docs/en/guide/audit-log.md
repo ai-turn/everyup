@@ -4,7 +4,7 @@ A line for every change: who did what, and when. Sign-ins, users and API tokens,
 channels, monitors and servers, settings, captured body views and incident acknowledgements all land
 here. **Admins only**, and nothing in the UI deletes it.
 
-Open it from **환경 설정** (Settings) › **감사 로그 보기** (View audit log), at `/settings/audit`. The
+Open it from **환경 설정** (Settings) › **감사 로그** (Audit log), at `/settings/audit`. The
 summary row on the settings page shows the last 24 hours and the number of failed sign-ins.
 
 ## The list
