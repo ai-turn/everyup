@@ -4,14 +4,18 @@
    새 테마는 :root 블록의 토큰을 빠짐없이 채우고, color-scheme: dark면 index.css의 @variant dark에도 이름을 더한다.
    값의 출처: 라이트·다크는 승인된 G안 시안의 PAL, 나머지는 각 프로젝트의 공식 팔레트(블록마다 역할 대응을 적었다).
    공식 값이 글자로 4.5:1이 안 되면 글자 역할(*-text·text-faint·text-muted)만 보정하고 블록 주석에 적는다.
-   상태 채움(crit·attn·ok·wait·uptime-*)은 혼자 상태를 말하는 그래픽이라 bg·bg-subtle·surface 위 3:1이고, 업타임 띠의 정상·실패 칸은
-   데이터 없음 칸과도 3:1이다. 모자라면 색상(hue)은 두고 명도만 옮긴다.
-   4.5:1은 bg·surface만이 아니라 글자가 놓이는 모든 면에서 잰다: bg-subtle(사이드바), surface-hover(hover 행·선택 목록),
-   옅은 상태 바탕(crit-bg 등)을 합성한 배지. accent는 사이드바 현재 위치(accent-bg 위)의 글자이기도 해서 함께 보정한다.
-   대비 규칙은 scripts/check-theme-contrast.mjs가 pnpm lint에서 검사한다(DESIGN.md §1.3). */
+   상태 채움(crit·attn·ok·wait·uptime-*)과 차트 시리즈(chart-1~5)는 혼자 뜻을 말하는 그래픽이라 놓이는 면 위 3:1이고, 업타임 띠의
+   정상·실패·일부 실패 칸은 데이터 없음 칸과도 3:1이다. 모자라면 색상(hue)은 두고 OKLCH 명도만 옮긴다.
+   4.5:1은 bg·surface만이 아니라 글자가 놓이는 모든 면에서 잰다: bg-subtle(사이드바), surface-hover(hover 행·선택 목록이면서
+   설정 가이드 카드·범례 칩처럼 늘 깔린 바탕), 옅은 상태 바탕(crit-bg 등)을 합성한 배지. accent는 사이드바 현재 위치(accent-bg 위)의
+   글자이기도 해서 함께 보정한다. 합성은 브라우저처럼 알파를 8비트로 자르고, 대비는 반올림이 불리한 쪽으로 떨어진 값으로 판정한다.
+   surface-hover는 사이드바(bg-subtle)·행 경계(border)와 같으면 hover가 안 보이므로 둘과 다른 값이다.
+   글자 세 단(text·text-muted·text-faint)은 OKLCH 명도로 0.03 이상씩 떨어진다.
+   대비 규칙은 scripts/check-theme-contrast.mjs가 pnpm lint에서 검사한다(DESIGN.md §1.3). 고대비 설정은 파일 끝 블록이다. */
 
 /* 테마 이름이 붙기 전(theme-init.js가 돌기 전)에도 무언가는 그려야 하므로 :root가 라이트를 겸한다.
    보정: 시안의 attn-text(#a06e14 4.4:1)·ok-text(#1f8f5a 4.1:1)·crit-text가 사이드바 배지·hover 바탕에서 4.5:1이 안 돼 어둡게 했다.
+   세 값은 hover 행 안의 옅은 배지(crit-bg/surface-hover 등)와 파괴 보조 버튼 누름(crit/15) 위 4.5:1을 위해 한 단 더 어둡다.
    uptime-no-data는 시안의 #d4d4d8이 정상 칸과 2.8:1이라 밝혔다(#dfdfe3, 3.1:1). 나머지 채움은 시안 그대로다.
    accent는 승인된 파랑 #2563eb가 사이드바 현재 위치(accent-bg/bg-subtle)에서 4.21:1이라 OKLCH 명도만 0.02 낮췄다(4.60:1). */
 :root,
@@ -31,14 +35,14 @@
   --focus: #1f5ce4;
   --ring: rgba(31, 92, 228, 0.2);
   --crit: #cf3a3a;
-  --crit-text: #c13232;
+  --crit-text: #bd2d2e;
   --crit-bg: rgba(207, 58, 58, 0.1);
   --crit-border: rgba(207, 58, 58, 0.35);
   --attn: #a06e14;
-  --attn-text: #8d6110;
+  --attn-text: #855900;
   --attn-bg: rgba(160, 110, 20, 0.1);
   --ok: #1f8f5a;
-  --ok-text: #19794b;
+  --ok-text: #137548;
   --ok-bg: rgba(31, 143, 90, 0.1);
   --wait: #70707a;
   --chart-1: #1f5ce4;
@@ -59,7 +63,8 @@
   color-scheme: light;
 }
 
-/* chart-5는 시안의 #4fb3d9가 파랑 accent(chart-1)와 OKLab 거리 0.090이라 청록 쪽으로 돌렸다(chart-1·chart-2와 각각 0.117·0.118). */
+/* chart-5는 시안의 #4fb3d9가 파랑 accent(chart-1)와 OKLab 거리 0.090이라 청록 쪽으로 돌렸다(chart-1·chart-2와 각각 0.117·0.118).
+   text-faint는 명령 팔레트 선택 줄(accent-bg/surface) 위 4.5:1을 위해 시안 #8a8a93을 한 단 밝혔다. */
 [data-theme='dark'] {
   --bg: #0a0a0b;
   --bg-subtle: #0f0f11;
@@ -69,7 +74,7 @@
   --border-strong: #34343a;
   --text: #ededef;
   --text-muted: #a3a3ab;
-  --text-faint: #8a8a93;
+  --text-faint: #8b8b94;
   --accent: #6b9dfb;
   --accent-bg: rgba(107, 157, 251, 0.12);
   --accent-text: #0a0a0b;
@@ -104,8 +109,11 @@
 /* Catppuccin Latte: base/mantle/crust 배경, surface0-1 선, mauve 강조.
    보정: mantle(사이드바)·crust(hover) 위에서 모자란 text-faint·crit/attn/ok-text와 accent(mauve #8839ef, 사이드바 현재 위치 4.1:1)를
    어둡게 했다. 차트의 mauve(chart-1)와 crit 채움은 공식 값 그대로다.
-   상태 채움은 mantle 위 3:1이 되게 명도만 낮췄다: green #40a02b→#208500(데이터 없음 surface0 #ccd0da와도 3:1), yellow #df8e1d→#c07100,
-   wait은 overlay0 대신 overlay2 #7c7f93. crit-text는 사이드바 현재 위치 줄(accent-bg) 위 장애 수 때문에 한 단 더 어둡다. */
+   상태 채움은 mantle·crust 위 3:1이 되게 명도만 낮췄다: green #40a02b→#208500, yellow #df8e1d→#bb6c00,
+   wait·chart-4는 overlay0 대신 overlay2를 조금 어둡게 한 #7b7e92. crit-text는 사이드바 현재 위치 줄(accent-bg) 위 장애 수 때문에 한 단 더 어둡다.
+   차트 green·peach·sapphire(chart-2·3·5)는 바탕 위 2.5~3.0:1이라 명도만 낮췄다(#309218·#e34a00·#0087c5).
+   uptime-no-data는 surface0 #ccd0da를 밝힌 #dce0ea다: 일부 실패(attn) 칸과 3:1이 되려면 칸 색을 크게 어둡게 해야 해서 빈 칸 쪽을 옮겼다.
+   글자 위계: 공식 text #4c4f69·subtext1 #5c5f77이 text-faint와 명도 0.01 차라 세 단이 갈리지 않아 text #3d4059·text-muted #52556c로 낮췄다. */
 [data-theme='latte'] {
   --bg: #eff1f5;
   --bg-subtle: #e6e9ef;
@@ -113,8 +121,8 @@
   --surface-hover: #dce0e8;
   --border: #ccd0da;
   --border-strong: #bcc0cc;
-  --text: #4c4f69;
-  --text-muted: #5c5f77;
+  --text: #3d4059;
+  --text-muted: #52556c;
   --text-faint: #606279;
   --accent: #7b34d8;
   --accent-bg: rgba(136, 57, 239, 0.1);
@@ -122,37 +130,38 @@
   --focus: #1e66f5;
   --ring: rgba(30, 102, 245, 0.2);
   --crit: #d20f39;
-  --crit-text: #be0832;
+  --crit-text: #b8002d;
   --crit-bg: rgba(210, 15, 57, 0.08);
   --crit-border: rgba(210, 15, 57, 0.35);
-  --attn: #c07100;
-  --attn-text: #8b580e;
+  --attn: #bb6c00;
+  --attn-text: #7f4d00;
   --attn-bg: rgba(223, 142, 29, 0.12);
   --ok: #208500;
-  --ok-text: #2a711d;
+  --ok-text: #236b16;
   --ok-bg: rgba(64, 160, 43, 0.1);
-  --wait: #7c7f93;
+  --wait: #7b7e92;
   --chart-1: #8839ef;
-  --chart-2: #40a02b;
-  --chart-3: #fe640b;
-  --chart-4: #7c7f93;
-  --chart-5: #04a5e5;
+  --chart-2: #309218;
+  --chart-3: #e34a00;
+  --chart-4: #7b7e92;
+  --chart-5: #0087c5;
   --deploy-marker: #1e66f5;
   --incident-band: rgba(210, 15, 57, 0.08);
   --uptime-ok: #208500;
   --uptime-fail: #d20f39;
-  --uptime-no-data: #ccd0da;
+  --uptime-no-data: #dce0ea;
   --control-border: #737689;
   --scrim: rgba(76, 79, 105, 0.35);
   color-scheme: light;
 }
 
-/* Catppuccin Mocha: base/mantle 배경, surface0-1 선, subtext 보조 글자, mauve 강조. */
+/* Catppuccin Mocha: base/mantle 배경, surface0-1 선, subtext 보조 글자, mauve 강조.
+   surface-hover는 surface0이 border와 같아 hover한 행의 경계가 사라져 border와 surface 사이 #2c2d3e로 낮췄다. */
 [data-theme='mocha'] {
   --bg: #1e1e2e;
   --bg-subtle: #181825;
   --surface: #181825;
-  --surface-hover: #313244;
+  --surface-hover: #2c2d3e;
   --border: #313244;
   --border-strong: #45475a;
   --text: #cdd6f4;
@@ -198,12 +207,14 @@
    text-faint는 명령 팔레트 선택 줄(accent-bg/surface) 위 4.5:1을 위해 한 단 더 밝혀 #97a3c4.
    uptime-no-data는 Current Line을 조금 어둡게 한 #414457(Red 실패 칸과 3:1).
    control-border도 hover 바탕(surface-hover) 위 2.5:1이라 Comment를 밝힌 #7382ae.
-   crit-text는 Red #ff5555가 hover 바탕·배지 위 3.8:1이라 밝힌 #ff7575(crit 채움은 Red 그대로). */
+   crit-text는 Red #ff5555가 hover 바탕·배지 위 3.8:1이라 밝힌 #ff8080(crit 채움은 Red 그대로).
+   wait은 Comment가 hover 바탕 위 2.5:1이라 밝힌 #6a7aad. surface-hover는 BGLight가 border와 같아 hover한 행의 경계가 사라져
+   border와 surface 사이 #303240으로 낮췄다. */
 [data-theme='dracula'] {
   --bg: #21222c;
   --bg-subtle: #191a21;
   --surface: #282a36;
-  --surface-hover: #343746;
+  --surface-hover: #303240;
   --border: #343746;
   --border-strong: #44475a;
   --text: #f8f8f2;
@@ -215,7 +226,7 @@
   --focus: #bd93f9;
   --ring: rgba(189, 147, 249, 0.24);
   --crit: #ff5555;
-  --crit-text: #ff7575;
+  --crit-text: #ff8080;
   --crit-bg: rgba(255, 85, 85, 0.12);
   --crit-border: rgba(255, 85, 85, 0.4);
   --attn: #ffb86c;
@@ -224,7 +235,7 @@
   --ok: #50fa7b;
   --ok-text: #50fa7b;
   --ok-bg: rgba(80, 250, 123, 0.1);
-  --wait: #6272a4;
+  --wait: #6a7aad;
   --chart-1: #bd93f9;
   --chart-2: #50fa7b;
   --chart-3: #ffb86c;
@@ -245,12 +256,13 @@
    wait=comment, control-border·chart-4=dark5 #737aa2, accent·focus=blue, crit=red, attn=yellow, ok=green,
    chart-3=orange, chart-5=magenta, deploy-marker=cyan.
    보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 밝힌 #8e94b4(hover 바탕 bg_highlight 위 4.5:1).
-   wait은 comment를 바탕 위 3:1까지 밝힌 #5d6690. */
+   wait은 comment를 hover 바탕(surface-hover) 위 3:1까지 밝힌 #67709b(업타임 점검 칸 빗금이 그 위에 놓인다).
+   surface-hover는 bg_highlight가 border와 같아 hover한 행의 경계가 사라져 border와 surface 사이 #242839로 낮췄다. */
 [data-theme='tokyo-night'] {
   --bg: #1a1b26;
   --bg-subtle: #16161e;
   --surface: #16161e;
-  --surface-hover: #292e42;
+  --surface-hover: #242839;
   --border: #292e42;
   --border-strong: #3b4261;
   --text: #c0caf5;
@@ -271,7 +283,7 @@
   --ok: #9ece6a;
   --ok-text: #9ece6a;
   --ok-bg: rgba(158, 206, 106, 0.12);
-  --wait: #5d6690;
+  --wait: #67709b;
   --chart-1: #7aa2f7;
   --chart-2: #9ece6a;
   --chart-3: #ff9e64;
@@ -292,13 +304,14 @@
    wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 hover 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598를 밝힌 #88a99c,
    crit=bright red, attn=bright yellow, ok=bright green, chart-3=orange, chart-5=purple, deploy-marker=aqua.
    보정: bright red(#fb4934)는 바탕 위 4.3:1이고 파괴 버튼(bg-crit text-bg)도 같은 쌍이라 crit·crit-text 둘 다 #fb5844로 밝혔다.
-   fg4·bright blue·crit-text는 hover 바탕 bg1과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #fc7b6b).
+   fg4·bright blue·crit-text는 hover 바탕과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #ff8070).
+   surface-hover는 bg1이 border와 같아 hover한 행의 경계가 사라져 border와 surface 사이 #363332로 낮췄다.
    uptime-no-data는 bg2를 조금 어둡게 한 #49423e(실패 칸과 3:1). */
 [data-theme='gruvbox-dark'] {
   --bg: #282828;
   --bg-subtle: #1d2021;
   --surface: #1d2021;
-  --surface-hover: #3c3836;
+  --surface-hover: #363332;
   --border: #3c3836;
   --border-strong: #504945;
   --text: #ebdbb2;
@@ -310,7 +323,7 @@
   --focus: #88a99c;
   --ring: rgba(136, 169, 156, 0.24);
   --crit: #fb5844;
-  --crit-text: #fc7b6b;
+  --crit-text: #ff8070;
   --crit-bg: rgba(251, 73, 52, 0.12);
   --crit-border: rgba(251, 73, 52, 0.4);
   --attn: #fabd2f;
@@ -335,32 +348,34 @@
   color-scheme: dark;
 }
 
-/* Solarized Light(altercation/solarized): bg·surface=base3 #fdf6e3, bg-subtle·surface-hover=base2 #eee8d5,
-   text=base02 #073642, text-muted=base01 #586e75를 어둡게 한 #4f646b, wait=base1, control-border=base00 #657b83,
+/* Solarized Light(altercation/solarized): bg·surface=base3 #fdf6e3, bg-subtle=base2 #eee8d5, surface-hover=base3과 base2 사이 #f5efdc,
+   text=base02 #073642, text-muted=base01 #586e75를 어둡게 한 #465b61(text-faint와 명도 0.03 이상 떨어지게), wait=base1, control-border=base00 #657b83,
    crit=red, attn=yellow, ok=cyan, chart-1=blue, chart-2=green, chart-3=orange, chart-5=cyan, deploy-marker=violet.
    ok가 green이 아닌 cyan인 이유: Solarized green(#859900)은 올리브색이라 yellow(#b58900)와 OKLab 거리 0.08로 상태 구분이 안 된다.
    보정(공식 강조·상태색이 base3 위 3~4.3:1이라 글자 역할만 어둡게 했다):
    text는 base01 대신 base02 — base01·base00·base1이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다.
-   text-faint #566a71(base00 4.1:1), accent·focus #1c669a(blue 3.4:1), attn-text #7b5d00(yellow 3.0:1),
+   text-faint #566a71(base00 4.1:1), accent·focus #1b6599(blue 3.4:1, 사이드바 현재 위치 accent-bg/bg-subtle 위 4.5:1), attn-text #7b5d00(yellow 3.0:1),
    ok-text #1c6c66(cyan 2.9:1), crit #d3302d(red 4.3:1, 파괴 버튼의 bg-crit text-bg 쌍), crit-text #b82a27.
    글자 값은 base2(사이드바·hover 바탕)와 옅은 배지 위에서도 4.5:1이 되는 값이다.
    상태 채움도 base2 위 3:1이 되게 명도만 낮췄다: cyan #2aa198→#00857d, yellow #b58900→#a87d00, wait·chart-4 base1 #93a1a1→#798686.
-   uptime-no-data는 border와 같은 #d7d6c8(정상·실패 칸과 3:1).
+   uptime-no-data는 #e8e7d9(정상·실패·일부 실패 칸과 3:1).
+   차트 green·cyan(chart-2·5)은 바탕 위 2.6~3.0:1이라 명도만 낮췄다(#7b8e00·#13958c).
+   surface-hover가 base2면 사이드바(base2)에서 hover가 보이지 않아 base3 쪽으로 밝혔다.
    base2와 base1 사이 단계가 없어 border(#d7d6c8)·border-strong(#c5c8be)은 둘을 섞었다. */
 [data-theme='solarized-light'] {
   --bg: #fdf6e3;
   --bg-subtle: #eee8d5;
   --surface: #fdf6e3;
-  --surface-hover: #eee8d5;
+  --surface-hover: #f5efdc;
   --border: #d7d6c8;
   --border-strong: #c5c8be;
   --text: #073642;
-  --text-muted: #4f646b;
+  --text-muted: #465b61;
   --text-faint: #566a71;
-  --accent: #1c669a;
+  --accent: #1b6599;
   --accent-bg: rgba(38, 139, 210, 0.1);
   --accent-text: #fdf6e3;
-  --focus: #1c669a;
+  --focus: #1b6599;
   --ring: rgba(28, 102, 154, 0.2);
   --crit: #d3302d;
   --crit-text: #b82a27;
@@ -374,16 +389,75 @@
   --ok-bg: rgba(42, 161, 152, 0.12);
   --wait: #798686;
   --chart-1: #268bd2;
-  --chart-2: #859900;
+  --chart-2: #7b8e00;
   --chart-3: #cb4b16;
   --chart-4: #798686;
-  --chart-5: #2aa198;
+  --chart-5: #13958c;
   --deploy-marker: #6c71c4;
   --incident-band: rgba(220, 50, 47, 0.08);
   --uptime-ok: #00857d;
   --uptime-fail: #d3302d;
-  --uptime-no-data: #d7d6c8;
+  --uptime-no-data: #e8e7d9;
   --control-border: #657b83;
   --scrim: rgba(7, 54, 66, 0.35);
   color-scheme: light;
+}
+
+/* 고대비 설정(prefers-contrast: more). 글자·경계 토큰만 테마마다 올리고 색(강조·상태·차트)은 그대로 둔다.
+   - text-muted는 놓이는 모든 면(bg·bg-subtle·surface·surface-hover) 위 7:1(AAA)까지 명도만 옮겼다. 이미 넘는 테마는 그대로다.
+     text-faint는 text-muted와 같게 둔다: 고대비에서는 글자 위계를 두 단(text, 보조)으로 줄인다.
+   - border-strong은 control-border 값이다. 입력란의 쉴 때 경계(평소에는 3:1이 안 되는 옅은 선, DESIGN.md §6)가 3:1이 된다.
+   - border는 bg·surface 위 3:1까지 명도만 옮겼다. 표 행 구분선·카드 테두리가 보인다.
+   :root는 첫 블록과 같은 이유(테마 이름이 붙기 전)로 라이트를 겸한다. 모든 블록이 같은 네 토큰을 정하므로 뒤 블록이 :root를 덮는다.
+   scripts/check-theme-contrast.mjs가 이 블록을 읽어 평소 규칙과 고대비 규칙을 함께 잰다. */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='light'] {
+    --text-muted: #4f4f58;
+    --text-faint: #4f4f58;
+    --border: #949497;
+    --border-strong: #8a8a94;
+  }
+  [data-theme='dark'] {
+    --text-muted: #a6a6ae;
+    --text-faint: #a6a6ae;
+    --border: #626265;
+    --border-strong: #6a6a73;
+  }
+  [data-theme='latte'] {
+    --text-muted: #43455c;
+    --text-faint: #43455c;
+    --border: #888b95;
+    --border-strong: #737689;
+  }
+  [data-theme='mocha'] {
+    --text-muted: #bac2de;
+    --text-faint: #bac2de;
+    --border: #67687d;
+    --border-strong: #7f849c;
+  }
+  [data-theme='dracula'] {
+    --text-muted: #b9c1da;
+    --text-faint: #b9c1da;
+    --border: #6f7384;
+    --border-strong: #7382ae;
+  }
+  [data-theme='tokyo-night'] {
+    --text-muted: #abb3d8;
+    --text-faint: #abb3d8;
+    --border: #60667d;
+    --border-strong: #737aa2;
+  }
+  [data-theme='gruvbox-dark'] {
+    --text-muted: #cfc0a5;
+    --text-faint: #cfc0a5;
+    --border: #75706e;
+    --border-strong: #928374;
+  }
+  [data-theme='solarized-light'] {
+    --text-muted: #3b4f55;
+    --text-faint: #3b4f55;
+    --border: #908f82;
+    --border-strong: #657b83;
+  }
 }

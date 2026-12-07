@@ -33,9 +33,13 @@
   --color-accent-bg: var(--accent-bg);
   --color-accent-text: var(--accent-text);
   /* 주 버튼(bg-accent)의 hover·누름. 강조색을 글자색 쪽으로 섞어 라이트는 어둡게, 다크는 밝게 — accent-text와의
-     대비가 쉴 때보다 커진다. scripts/check-theme-contrast.mjs가 이 두 줄을 읽어 섞은 색으로 대비를 잰다. */
+     대비가 쉴 때보다 커진다. scripts/check-theme-contrast.mjs가 이 파일의 color-mix 줄을 읽어 섞은 색으로 대비를 잰다. */
   --color-accent-hover: color-mix(in srgb, var(--accent) 88%, var(--text));
   --color-accent-active: color-mix(in srgb, var(--accent) 78%, var(--text));
+  /* 파괴 확정 버튼(bg-crit text-bg)의 hover·누름. 주 버튼과 같은 방식의 불투명 색이다: bg-crit/90처럼 반투명이면 바탕이 비쳐
+     글자 대비가 4.5:1 아래로 떨어졌다. 누름(active)은 버튼 안에서 한 단 더 간다. */
+  --color-crit-hover: color-mix(in srgb, var(--crit) 88%, var(--text));
+  --color-crit-active: color-mix(in srgb, var(--crit) 78%, var(--text));
   --color-focus: var(--focus);
   --color-crit: var(--crit);
   --color-crit-text: var(--crit-text);
@@ -60,6 +64,8 @@
   --color-uptime-no-data: var(--uptime-no-data);
   --color-control: var(--control-border);
   --color-scrim: var(--scrim);
+  /* 중립 버튼(secondary·quiet·IconButton)의 누름 채움. 값은 border와 같지만 경계선 토큰을 채움으로 빌려 쓰지 않게 역할 이름을 따로 둔다. */
+  --color-surface-active: var(--border);
 }
 
 @theme {
@@ -168,9 +174,10 @@
   margin-inline: -1rem;
 }
 
-/* 업타임 띠의 점검 칸(DESIGN.md §4.9). 회색 빗금이라 상태색 셋과 겹치지 않고, 흑백에서도 무늬로 갈린다. */
+/* 업타임 띠의 점검 칸(DESIGN.md §4.9). 회색 빗금이라 상태색 셋과 겹치지 않고, 흑백에서도 무늬로 갈린다.
+   빗금은 wait 색이다: uptime-no-data로 그리면 바탕(surface-hover)과 1.2~1.4:1이라 무늬가 보이지 않았다(검사기가 3:1을 잰다). */
 @utility bg-maintenance {
-  background: repeating-linear-gradient(135deg, var(--uptime-no-data) 0 2px, transparent 2px 4px) var(--surface-hover);
+  background: repeating-linear-gradient(135deg, var(--wait) 0 2px, transparent 2px 4px) var(--surface-hover);
 }
 
 /* 한 줄 조작 줄(탭·상태 탭·스크롤 선택지)의 가로 넘침(DESIGN.md §3.9). 좁은 화면에서만 넘치고, 넘치면 그 줄만 가로로 민다.
