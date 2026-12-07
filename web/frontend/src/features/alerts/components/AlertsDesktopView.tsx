@@ -23,7 +23,8 @@ import { getChannelStyle, getChannelSubtitle } from '../utils/channelMeta';
 import { summarize } from '../ruleDisplay';
 import type { AlertTarget } from '../alertTarget';
 import { BellOff, Pencil, Plus, Send, Trash2 } from 'lucide-react';
-import { AdminOnly } from '../../../contexts/AuthContext';
+import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
+import { ViewerLock } from '../../../components/common/ViewerLock';
 
 type TabType = 'channels' | 'rules' | 'history';
 
@@ -291,6 +292,8 @@ interface ChannelsGridProps {
 
 function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds, testingIds, testResults, onAdd, onEdit, onDelete, onToggle, onTest }: ChannelsGridProps) {
   const { view } = useListView();
+  // 읽기 전용 계정에게는 추가·테스트·수정·삭제가 없다(서버가 거절한다). 스위치는 꺼진 채 켜짐·꺼짐을 보인다(DESIGN §4.11).
+  const isAdmin = useIsAdmin();
 
   if (isLoading) {
     return (
@@ -322,16 +325,16 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
         icon={BellOff}
         title="구성된 알림 채널이 없습니다"
         description="Slack, Discord, Telegram 채널을 추가해 알림을 받아보세요."
-        action={{ label: '채널 추가', onClick: onAdd }}
+        action={isAdmin ? { label: '채널 추가', onClick: onAdd } : undefined}
       />
     );
   }
 
   if (view === 'card') return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{channels.map(channel => <article key={channel.id} aria-label={channel.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
-    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate type-card-title">{channel.name}</h2><p className="mt-1 type-caption text-text-muted">{getChannelSubtitle(channel.type)}</p></div><Toggle checked={channel.isEnabled} onChange={() => onToggle(channel.id)} disabled={togglingIds.has(channel.id)} ariaLabel={channel.name} /></div>
+    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="truncate type-card-title">{channel.name}</h2><p className="mt-1 type-caption text-text-muted">{getChannelSubtitle(channel.type)}</p></div><ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggle(channel.id)} disabled={togglingIds.has(channel.id)} ariaLabel={channel.name} /></ViewerLock></div>
     <div className="mt-4 space-y-label"><ChannelHealthMeta health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}</div>
-    <div className="mt-4 flex items-center justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} aria-disabled={!channel.isEnabled || undefined} title={channel.isEnabled ? undefined : '채널을 켜야 테스트할 수 있습니다'} loading={testingIds.has(channel.id)}><Send />테스트</Button><IconButton icon={Pencil} label="수정" tone="quiet" onClick={() => onEdit(channel)} /><IconButton icon={Trash2} label="삭제" tone="danger" onClick={() => onDelete(channel.id)} /></div>
+    <AdminOnly><div className="mt-4 flex items-center justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} aria-disabled={!channel.isEnabled || undefined} title={channel.isEnabled ? undefined : '채널을 켜야 테스트할 수 있습니다'} loading={testingIds.has(channel.id)}><Send />테스트</Button><IconButton icon={Pencil} label="수정" tone="quiet" onClick={() => onEdit(channel)} /><IconButton icon={Trash2} label="삭제" tone="danger" onClick={() => onDelete(channel.id)} /></div></AdminOnly>
   </article>)}</div>;
 
   return (
@@ -345,7 +348,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
             <th className={`${HIDE_BELOW['@3xl']} w-32 px-4 py-3 text-left type-label-sm text-text-muted`}>7일 발송 / 실패</th>
             <th className={`${HIDE_BELOW['@3xl']} w-24 px-4 py-3 text-left type-label-sm text-text-muted`}>연결 규칙</th>
             <th className="px-4 py-3 text-left type-label-sm text-text-muted">최근 발송</th>
-            <th className="w-48 px-4 py-3 text-right type-label-sm text-text-muted">작업</th>
+            {isAdmin && <th className="w-48 px-4 py-3 text-right type-label-sm text-text-muted">작업</th>}
           </tr>
         </thead>
         <tbody>
@@ -377,13 +380,13 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                   </div>
                 </td>
                 <td className="px-4 cell">
-                  <Toggle
+                  <ViewerLock><Toggle
                     checked={channel.isEnabled}
                     onChange={() => onToggle(channel.id)}
                     disabled={togglingIds.has(channel.id)}
                     title={channel.isEnabled ? '비활성화' : '활성화'}
                     ariaLabel={channel.name}
-                  />
+                  /></ViewerLock>
                 </td>
                 <td className={`${HIDE_BELOW['@3xl']} px-4 cell type-control tabular-nums`}>
                   {total > 0 ? (
@@ -403,10 +406,10 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                 <td className="px-4 cell type-control tabular-nums text-text-muted">
                   {lastSent
                     ? <p>{formatDistanceToNow(lastSent, { addSuffix: true, locale: ko })}</p>
-                    : !testResults[channel.id] && <span className="text-text-faint">테스트로 확인</span>}
+                    : !testResults[channel.id] && <span className="text-text-faint">{isAdmin ? '테스트로 확인' : '없음'}</span>}
                   <ChannelTestResult result={testResults[channel.id]} />
                 </td>
-                <td className="px-4 cell">
+                {isAdmin && <td className="px-4 cell">
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="secondary" size="sm" onClick={() => onTest(channel.id)} aria-disabled={!channel.isEnabled || undefined} title={channel.isEnabled ? undefined : '채널을 켜야 테스트할 수 있습니다'} loading={testingIds.has(channel.id)} className="whitespace-nowrap">
                       <Send />
@@ -415,7 +418,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                     <IconButton icon={Pencil} label="수정" tone="quiet" size="sm" onClick={() => onEdit(channel)} />
                     <IconButton icon={Trash2} label="삭제" size="sm" tone="danger" onClick={() => onDelete(channel.id)} />
                   </div>
-                </td>
+                </td>}
               </tr>
             );
           })}

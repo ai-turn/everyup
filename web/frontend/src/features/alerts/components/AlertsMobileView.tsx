@@ -20,6 +20,7 @@ import { HistoryEmpty } from './NotificationHistoryTab';
 import { describeDeliveryError } from '../deliveryError';
 import { BellOff, CircleAlert, CircleCheck, Clock, Funnel, ListChecks, type LucideIcon, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
+import { ViewerLock } from '../../../components/common/ViewerLock';
 
 type MobileTab = 'channels' | 'rules' | 'history';
 
@@ -163,7 +164,8 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
     <IconButton icon={Pencil} tone="quiet" label="채널 편집" onClick={() => onEditChannel(channel)} />
     <IconButton icon={Trash2} label="채널 삭제" tone="danger" onClick={() => onDeleteChannel(channel.id)} />
   </>;
-  const toggle = (channel: NotificationChannel) => <Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} disabled={togglingIds.has(channel.id)} ariaLabel={channel.name} />;
+  // 읽기 전용 계정: 테스트·편집·삭제는 숨기고(서버가 거절한다), 켜짐·꺼짐을 보이는 스위치는 꺼진 채 이유를 말한다(DESIGN §4.11).
+  const toggle = (channel: NotificationChannel) => <ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} disabled={togglingIds.has(channel.id)} ariaLabel={channel.name} /></ViewerLock>;
   const health = (channel: NotificationChannel) => <>
     <ChannelHealthMeta health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}
@@ -183,7 +185,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
     </div>
   );
   else if (view === 'grid') body = <ResourceTable rows={channels} rowKey={row => row.id} ariaLabel="알림 채널 그리드" columns={[
-    { key: 'name', label: '채널', render: channel => <><p className="truncate font-medium">{channel.name}</p><p className="mt-1 type-caption text-text-muted">{channel.type}</p><div className="mt-3 space-y-label">{health(channel)}</div><div className="mt-3 flex flex-wrap gap-2">{testButton(channel)}{editDelete(channel)}</div></> },
+    { key: 'name', label: '채널', render: channel => <><p className="truncate font-medium">{channel.name}</p><p className="mt-1 type-caption text-text-muted">{channel.type}</p><div className="mt-3 space-y-label">{health(channel)}</div><AdminOnly><div className="mt-3 flex flex-wrap gap-2">{testButton(channel)}{editDelete(channel)}</div></AdminOnly></> },
     { key: 'enabled', label: '상태', className: 'w-16', render: toggle },
   ]} />;
   else body = channels.map(channel => {
@@ -213,10 +215,10 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
         <div className="mb-3 space-y-label">
           {health(channel)}
         </div>
-        <div className="flex gap-2">
+        <AdminOnly><div className="flex gap-2">
           {testButton(channel, 'flex-1')}
           {editDelete(channel)}
-        </div>
+        </div></AdminOnly>
       </div>
     );
   });
@@ -239,11 +241,11 @@ function MobileRulesPanel({ channels, isLoading, alertTarget, rulesLoading, erro
   const names = useTargetNames();
   const visibleRules = category ? targetRules.filter((rule) => ruleCategory(rule) === category) : targetRules;
   const targetDescription = alertTarget ? alertTargetName(alertTarget, names) : undefined;
-  const toggle = (rule: AlertRule) => <Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} disabled={togglingIds.has(rule.id)} ariaLabel={rule.name} />;
-  const actions = (rule: AlertRule) => <>
+  const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} disabled={togglingIds.has(rule.id)} ariaLabel={rule.name} /></ViewerLock>;
+  const actions = (rule: AlertRule) => <AdminOnly>
     <IconButton icon={Pencil} tone="quiet" label="규칙 수정" onClick={() => onEditRule(rule)} />
     <IconButton icon={Trash2} label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : '규칙 삭제'} tone="danger" aria-disabled={rule.isSystem || undefined} onClick={() => { if (!rule.isSystem) onDeleteRule(rule.id); }} />
-  </>;
+  </AdminOnly>;
 
   let body;
   if (rulesLoading) body = skeletons(2, 'h-16');

@@ -10,7 +10,7 @@ import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRules
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
 import { useListView } from '../../../hooks/useListView';
 import { BellOff, Funnel, ListChecks, LoaderCircle } from 'lucide-react';
-import { AdminOnly } from '../../../contexts/AuthContext';
+import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 
 /** 상단 `추가`나 URL(`new=metric`)이 규칙 폼을 열 때 보내는 요청. 탭이 받아 폼을 연 뒤 onAddRequestHandled로 비운다. */
 export interface RuleAddRequest { initial?: AlertRuleFormInitial }
@@ -150,6 +150,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   const { view } = useListView();
   const names = useTargetNames();
   const filters = useRuleFilters(rules, names, target);
+  const isAdmin = useIsAdmin();
   const form = useRuleFormPanel({ channels, target, onSaved: onReloadRules });
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -212,7 +213,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
         {!rulesError && <EmptyState
           icon={ListChecks}
           title="구성된 알림 규칙이 없습니다"
-          action={{ label: '규칙 추가', onClick: () => form.openAdd() }}
+          action={isAdmin ? { label: '규칙 추가', onClick: () => form.openAdd() } : undefined}
         />}
       </>
     );
