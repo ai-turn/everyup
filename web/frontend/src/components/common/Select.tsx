@@ -233,11 +233,11 @@ export function Select({
         <ChevronDown className={`${disabled ? 'text-text-faint' : 'text-text-muted'} transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button></Tooltip>
       {open && createPortal(
-        // 목록 끝에서 휠이 뒤의 화면까지 굴리지 않는다(overscroll-contain). 바깥 모서리 8px - 안쪽 여백 4px = 선택지 모서리 4px.
+        // 목록 끝에서 휠이 뒤의 화면까지 굴리지 않고(overscroll-contain), 넘치면 가장자리를 흐린다(scroll-fade-y). 바깥 모서리 8px - 안쪽 여백 4px = 선택지 모서리 4px.
         <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={position}
           // 선택지를 눌러도 포커스가 트리거에 남아야 한다(포커스가 떠나면 목록이 닫혀 클릭이 닿지 않는다). 브라우저마다 포커스를 옮기는 이벤트가 달라 둘 다 막는다.
           onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}
-          className="fixed z-popover overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-1 shadow-lg">
+          className="scroll-fade-y fixed z-popover overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-1 shadow-lg">
           {sectionsOf(options).map((section) => {
             const items = section.options.map((option) => {
               const index = options.indexOf(option);

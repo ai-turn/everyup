@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton } from './IconButton';
 import { useOverlay, SCRIM_PANEL } from '../../hooks/useOverlay';
@@ -37,26 +37,6 @@ export function FormSidePanel({ mode = 'overlay', ...props }: FormSidePanelProps
 const SAFE_SHEET = { paddingTop: 'env(safe-area-inset-top, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)' };
 const SAFE_FOOTER = { paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' };
 
-/** 본문 스크롤 아래에 더 있는가. 있으면 본문 아래 가장자리를 흐려 더 내릴 수 있음을 알린다(패널 바닥줄의 선만으로는 끝처럼 보였다). */
-function useMoreBelow(ref: RefObject<HTMLElement | null>) {
-    const [more, setMore] = useState(false);
-    useEffect(() => {
-        const element = ref.current;
-        if (!element) return;
-        const check = () => setMore(element.scrollTop + element.clientHeight < element.scrollHeight - 1);
-        check();
-        element.addEventListener('scroll', check, { passive: true });
-        const observer = new ResizeObserver(check);
-        observer.observe(element);
-        if (element.firstElementChild) observer.observe(element.firstElementChild);
-        return () => {
-            element.removeEventListener('scroll', check);
-            observer.disconnect();
-        };
-    }, [ref]);
-    return more;
-}
-
 /**
  * 모달 패널이 열린 동안 본문(`#main-content`)을 inert로 둔다. aria-modal만으로는 일부 화면 낭독기가 뒤의 목록을 계속 읽었다.
  * 셸 전체를 막지 않는다: 명령 팔레트는 패널 위에서 열려 고를 수 있어야 하고(DESIGN.md §7 겹침 순서), 토스트도 눌려야 한다.
@@ -78,8 +58,6 @@ function useDismiss(onClose: () => void, onDismiss?: () => void) {
 }
 
 function PanelChrome({ titleId, title, onClose, footer, children, guardRef, push = false }: Omit<FormSidePanelProps, 'open' | 'mode' | 'onDismiss'> & { titleId: string; guardRef: RefObject<DismissGuard | null>; push?: boolean }) {
-    const bodyRef = useRef<HTMLDivElement>(null);
-    const more = useMoreBelow(bodyRef);
     return (
         <DismissGuardContext.Provider value={guardRef}>
             {/* 밀기 패널의 머리 줄은 옆 상단 바(AppHeader)와 같은 52px이라 두 줄의 아래 선이 이어진다. */}
@@ -89,8 +67,8 @@ function PanelChrome({ titleId, title, onClose, footer, children, guardRef, push
                 <IconButton icon={X} label="닫기" tone="quiet" onClick={onClose} className="-mr-3" />
             </div>
 
-            <div ref={bodyRef} data-scroll-y data-more={more || undefined}
-                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 data-more:[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]">
+            {/* 넘치면 위·아래 가장자리를 흐려 더 있음을 알린다(scroll-fade-y). 바닥 줄의 선만으로는 내용이 거기서 끝난 것처럼 보였다. */}
+            <div data-scroll-y className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
                 {/* 밀기 패널이 전면 시트가 되면 넓은 태블릿에서 한 줄이 끝없이 길어진다. 패널 폭(560px)까지만 쓴다. */}
                 <div className={push ? 'max-w-140' : undefined}>{children}</div>
             </div>
