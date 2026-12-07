@@ -3,6 +3,7 @@ import { ControlDefaultsContext } from './controlSize';
 import { StatusShape } from './StatusShape';
 import type { StatusTone } from './statusTone';
 import { Tooltip } from './Tooltip';
+import { SELECTED_CELL } from './selectedCell';
 import { type LucideIcon } from 'lucide-react';
 
 // Single-track segmented control for mutually-exclusive pick-one selectors
@@ -11,10 +12,8 @@ import { type LucideIcon } from 'lucide-react';
 // necessarily reveal a separate tabpanel, and callers should not inherit the
 // keyboard contract of a document-tab interface by accident.
 //
-// Track = hairline border without a fill, active segment = surface-hover (G안 tseg)
-// plus an inset control-border line. The fill alone is 1.1~1.3:1 against the track,
-// so the line (3:1 on bg·bg-subtle·surface, checked by check-theme-contrast.mjs)
-// is what tells the selected segment apart without relying on a color shift.
+// Track = hairline border without a fill, active segment = SELECTED_CELL (selectedCell.ts):
+// surface-hover plus an inset control-border line, and Highlight in forced colors.
 
 interface SegmentedOption<T extends string> {
   label: string;
@@ -28,22 +27,21 @@ interface SegmentedOption<T extends string> {
 }
 
 // 트랙을 포함한 바깥 높이가 같은 행의 Button·입력과 같아야 한다(DESIGN.md §4.1): sm 32 = Button sm,
-// md 44(모바일)·40(sm 이상) = Button md. 모바일 md는 선택 버튼이 44px(터치 영역)이라 트랙의 패딩·테두리가 높이를 더하면
-// 48px로 옆 버튼보다 4px 컸다. 그래서 모바일 md 트랙은 패딩·테두리 대신 높이를 차지하지 않는 안쪽 1px 선을 쓴다.
+// md 40(sm 이상) = Button md. 모바일(sm 미만)은 두 크기 모두 선택 버튼이 44px(터치 영역)이다. 트랙의 패딩·테두리가
+// 높이를 더하면 48px로 옆 버튼보다 4px 커지므로, 모바일 트랙은 패딩·테두리 대신 높이를 차지하지 않는 안쪽 1px 외곽선을 쓴다.
+// 그림자가 아니라 외곽선인 이유: 강제 색상 모드는 그림자를 지워 트랙 경계가 사라졌다.
+// 모바일 트랙은 안쪽 여백이 0이라 선택 칸의 모서리도 트랙과 같은 rounded-lg이고, sm 이상은 2px 안쪽이라 rounded-md다.
 const SIZES = {
-  sm: 'h-7 px-3 text-xs',
-  md: 'h-11 px-3 text-sm sm:h-9',
+  sm: 'h-11 px-3 type-label sm:h-7 sm:type-label-sm',
+  md: 'h-11 px-3 type-label sm:h-9',
 } as const;
 
 const ICON_SIZES = {
-  sm: 'h-7 w-7',
+  sm: 'h-11 w-11 sm:h-7 sm:w-7',
   md: 'h-11 w-11 sm:h-9 sm:w-9',
 } as const;
 
-const TRACK = {
-  sm: 'p-px border border-border',
-  md: 'border-border shadow-[inset_0_0_0_1px_var(--border)] sm:p-px sm:border sm:shadow-none',
-} as const;
+const TRACK = 'border-border outline-1 -outline-offset-1 outline-border sm:outline-none sm:p-px sm:border';
 
 export function SegmentedControl<T extends string>({
   options, value, onChange, size, ariaLabel, fill = false,
@@ -63,7 +61,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`${fill ? 'grid w-full grid-flow-col auto-cols-fr' : 'inline-flex max-w-full flex-wrap'} items-center gap-0.5 rounded-lg ${TRACK[resolved]}`}
+      className={`${fill ? 'grid w-full grid-flow-col auto-cols-fr' : 'inline-flex max-w-full flex-wrap'} items-center gap-0.5 rounded-lg ${TRACK}`}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -73,10 +71,8 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} font-medium rounded-md transition-colors ${
-            active
-            ? 'bg-surface-hover text-text shadow-[inset_0_0_0_1px_var(--control-border)] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]'
-            : 'text-text-muted hover:text-text'
+            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-lg sm:rounded-md transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint ${
+            active ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-border'
             }`}
           >
             {o.icon ? <o.icon /> : <span className="truncate">{o.label}</span>}

@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useContext, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift,
   useClick, useDismiss, useFloating, useInteractions, useListNavigation, useRole,
 } from '@floating-ui/react';
 import { Tooltip } from './Tooltip';
+import { ControlDefaultsContext } from './controlSize';
 import { useIsAdmin } from '../../contexts/AuthContext';
 import { EllipsisVertical, type LucideIcon } from 'lucide-react';
 
@@ -42,21 +43,28 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
   });
   const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
     useClick(context), useDismiss(context), useRole(context, { role: 'menu' }),
-    useListNavigation(context, { listRef, activeIndex: active, onNavigate: setActive, loop: true }),
+    // 비활성 항목도 화살표로 멈춘다. 건너뛰면 그 이유(툴팁)를 키보드로는 볼 수 없다. 실행은 onClick이 막는다.
+    useListNavigation(context, { listRef, activeIndex: active, onNavigate: setActive, loop: true, disabledIndices: [] }),
   ]);
+  // 버튼 높이는 같은 줄의 다른 조작과 같다: 데스크톱 머리말(sm)은 32px, 본문은 40px(모바일 44px).
+  const size = useContext(ControlDefaultsContext).size ?? 'md';
+  const reasonId = useId();
   // 더보기의 항목은 모두 바꾸는 조작이다. 읽기 전용 계정에게는 메뉴째 숨긴다(서버도 막는다).
   const isAdmin = useIsAdmin();
   if (items.length === 0 || !isAdmin) return null;
   // 고른 항목이 대화 상자를 열면, 닫힐 때 포커스가 사라진 메뉴 항목이 아니라 이 버튼으로 돌아오게 먼저 버튼에 둔다.
   const choose = (item: OverflowMenuItem) => { setOpen(false); (elements.domReference as HTMLElement | null)?.focus(); item.onSelect?.(); };
-  const itemClass = (item: OverflowMenuItem) => `flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left type-control transition-colors sm:min-h-9 focus-visible:bg-surface-hover not-aria-disabled:hover:bg-surface-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${item.danger ? 'text-crit-text' : 'text-text'}`;
+  // 항목 모서리는 메뉴 상자(8px)에서 테두리·안쪽 여백(5px)을 뺀 값에 가까운 4px이다(겹친 모서리가 나란하다).
+  // 비활성은 흐린 글자(text-faint, 4.5:1) 하나다. 투명도를 낮추면 붉은 파괴 항목이 2.3:1까지 떨어져 이름부터 읽기 어려웠다.
+  const itemClass = (item: OverflowMenuItem) => `flex min-h-11 w-full items-center gap-2 rounded-sm px-3 text-left type-control transition-colors sm:min-h-9 focus-visible:bg-surface-hover ${
+    item.disabled ? 'cursor-not-allowed text-text-faint' : `hover:bg-surface-hover active:bg-border ${item.danger ? 'text-crit-text' : 'text-text'}`}`;
   return (
     <>
       {textTrigger !== undefined
         ? <button ref={setReference} type="button" className={`${textTrigger} cursor-pointer`} {...getReferenceProps()}>{label}</button>
         : <Tooltip content={label}>
           <button ref={setReference} type="button" aria-label={label}
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text aria-expanded:bg-surface-hover sm:h-10 sm:w-10"
+            className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-border aria-expanded:bg-surface-hover aria-expanded:text-text ${size === 'sm' ? 'h-8 w-8' : 'h-11 w-11 sm:h-10 sm:w-10'}`}
             {...getReferenceProps()}>
             <EllipsisVertical />
           </button>
@@ -73,9 +81,12 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
                   role: 'menuitem',
                   tabIndex: active === index ? 0 : -1,
                   'aria-disabled': item.disabled || undefined,
+                  // 이유는 툴팁(포커스·hover에 열림)과 함께 늘 있는 설명으로도 단다. 툴팁이 열리기 전에 읽어도 이유가 들린다.
+                  'aria-describedby': item.disabled && item.disabledReason ? `${reasonId}-${index}` : undefined,
                   onClick: (event) => { if (item.disabled) { event.preventDefault(); return; } choose(item); },
                 });
-                const body = <>{item.icon && <item.icon />}<span className="min-w-0 flex-1 truncate">{item.label}</span></>;
+                const body = <>{item.icon && <item.icon />}<span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.disabled && item.disabledReason && <span id={`${reasonId}-${index}`} hidden>{item.disabledReason}</span>}</>;
                 const node = item.to && !item.disabled
                   ? <Link key={item.label} ref={setItem} to={item.to} className={itemClass(item)} {...props}>{body}</Link>
                   : <button key={item.label} ref={setItem} type="button" className={itemClass(item)} {...props}>{body}</button>;

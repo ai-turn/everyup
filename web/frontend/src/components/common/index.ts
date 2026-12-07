@@ -28,6 +28,7 @@ export { ConfirmDialog } from './ConfirmDialog';
 export { TimeRangePicker, type GlobalTimeRange } from './TimeRangePicker';
 export { parseTimeRange } from './timeRange';
 export { SegmentedControl } from './SegmentedControl';
+export { SELECTED_CELL } from './selectedCell';
 export { Tabs, type TabItem } from './Tabs';
 export { tabId, tabPanelId } from './tabIds';
 export { Pagination } from './Pagination';
