@@ -108,7 +108,7 @@ export function InfrastructureCollectorSetupResult({
         <p className="type-caption text-text-muted">
           {mode === 'docker'
             ? 'Linux 호스트 기준입니다. 호스트의 /를 읽기 전용으로 마운트해 컨테이너가 아닌 호스트를 측정합니다.'
-            : <>서버에 otelcol-contrib를 설치한 뒤 실행합니다. <a href="https://github.com/open-telemetry/opentelemetry-collector-releases/releases" target="_blank" rel="noreferrer" className="text-text underline">설치 파일</a></>}
+            : <>서버에 otelcol-contrib를 설치한 뒤 실행합니다. <a href="https://github.com/open-telemetry/opentelemetry-collector-releases/releases" target="_blank" rel="noreferrer" className="text-text link-underline">설치 파일</a></>}
         </p>
       </div>
       <div className="space-y-label">

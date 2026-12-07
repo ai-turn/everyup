@@ -104,7 +104,7 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
               className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2.5 type-label transition-[color,background-color,box-shadow] ${
                 activeTab === tab.key
                   ? SELECTED_CELL
-                  : 'text-text-muted hover:text-text active:bg-border'
+                  : 'text-text-muted hover:text-text active:bg-surface-active'
               }`}
             >
               {/* 380px보다 좁으면 앞의 `알림`을 화면에서만 숨긴다(이름은 그대로). 다 보이면 320px에서 세 탭 글자가 겹쳤다. */}

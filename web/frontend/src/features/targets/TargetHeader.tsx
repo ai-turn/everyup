@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
-  DetailMeta, OverflowMenu, PageHeader, RefreshStatus, TimeRangePicker, type DetailMetaField, type GlobalTimeRange, type OverflowMenuItem,
+  DetailMeta, OverflowMenu, PageHeader, RefreshStatus, TimeRangePicker, Tooltip, type DetailMetaField, type GlobalTimeRange, type OverflowMenuItem,
 } from '../../components/common';
+import { ViewerLockContext } from '../../components/common/controlSize';
 import { useBreadcrumb, useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { Activity, AppWindow, ArrowLeft, Container, type LucideIcon } from 'lucide-react';
@@ -112,6 +113,15 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
 }
 
 /** 연결 방식 한 줄. `compact`는 좁은 화면의 복귀 링크 줄 오른쪽에 들어가는 꼴이다: 세부 없이 아이콘·방식·조작만. */
+/** 연결 줄의 글자 조작(`수정`). 읽기 전용 계정이면 감싼 ViewerLock의 이유로 꺼지되 포커스와 이름이 남는다. */
+function ConnectionActionButton({ label, onClick, disabled, className }: { label: string; onClick?: () => void; disabled?: boolean; className: string }) {
+  const locked = useContext(ViewerLockContext);
+  return (
+    <Tooltip content={locked}><button type="button" onClick={locked ? undefined : onClick} disabled={locked ? undefined : disabled} aria-disabled={locked !== undefined || undefined}
+      className={`${className} cursor-pointer disabled:cursor-not-allowed disabled:text-text-faint aria-disabled:cursor-not-allowed aria-disabled:text-text-faint`}>{label}</button></Tooltip>
+  );
+}
+
 function ConnectionLine({ connection, compact = false }: { connection: TargetConnection; compact?: boolean }) {
   const kind = KIND[connection.kind];
   const action = connection.action;
@@ -128,7 +138,7 @@ function ConnectionLine({ connection, compact = false }: { connection: TargetCon
         ? <OverflowMenu items={action.menu} label={action.label} textTrigger={actionClass} />
         : action.to
         ? <Link to={action.to} className={actionClass}>{action.label}</Link>
-        : <ViewerLock><button type="button" onClick={action.onClick} disabled={action.disabled} className={`${actionClass} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}>{action.label}</button></ViewerLock>)}
+        : <ViewerLock><ConnectionActionButton label={action.label} onClick={action.onClick} disabled={action.disabled} className={actionClass} /></ViewerLock>)}
     </p>
   );
 }

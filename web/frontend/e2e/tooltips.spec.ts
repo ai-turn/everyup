@@ -73,6 +73,15 @@ test.describe('shared tooltip interactions', () => {
     }
   });
 
+  // 아이콘 버튼의 힌트는 이름(aria-label)과 같은 글자다. 설명으로 다시 이으면 낭독기가 같은 말을 두 번 읽었다.
+  // 다른 글자의 힌트는 그대로 설명이다(맨 위 시험의 `액션 0`).
+  test('a hint that repeats the trigger name is not linked again as its description', async ({ page }) => {
+    const icon = page.getByRole('button', { name: '화면 가장자리 도움말' });
+    await icon.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('화면 가장자리 도움말');
+    await expect(icon).not.toHaveAttribute('aria-describedby', /.+/);
+  });
+
   test('overflow hints appear only for truncated text and open by keyboard and touch', async ({ page }) => {
     const hint = page.getByRole('tooltip');
     const cut = page.getByText('payments-gateway-production-ap-northeast-2-primary-01', { exact: true });

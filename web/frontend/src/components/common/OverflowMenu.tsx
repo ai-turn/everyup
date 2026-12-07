@@ -57,14 +57,14 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
   // 항목 모서리는 메뉴 상자(8px)에서 테두리·안쪽 여백(5px)을 뺀 값에 가까운 4px이다(겹친 모서리가 나란하다).
   // 비활성은 흐린 글자(text-faint, 4.5:1) 하나다. 투명도를 낮추면 붉은 파괴 항목이 2.3:1까지 떨어져 이름부터 읽기 어려웠다.
   const itemClass = (item: OverflowMenuItem) => `flex min-h-11 w-full items-center gap-2 rounded-sm px-3 text-left type-control transition-colors sm:min-h-9 focus-visible:bg-surface-hover ${
-    item.disabled ? 'cursor-not-allowed text-text-faint' : `hover:bg-surface-hover active:bg-border ${item.danger ? 'text-crit-text' : 'text-text'}`}`;
+    item.disabled ? 'cursor-not-allowed text-text-faint' : `hover:bg-surface-hover active:bg-surface-active ${item.danger ? 'text-crit-text' : 'text-text'}`}`;
   return (
     <>
       {textTrigger !== undefined
         ? <button ref={setReference} type="button" className={`${textTrigger} cursor-pointer`} {...getReferenceProps()}>{label}</button>
         : <Tooltip content={label}>
           <button ref={setReference} type="button" aria-label={label}
-            className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-border aria-expanded:bg-surface-hover aria-expanded:text-text ${size === 'sm' ? 'h-8 w-8' : 'h-11 w-11 sm:h-10 sm:w-10'}`}
+            className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active aria-expanded:bg-surface-hover aria-expanded:text-text ${size === 'sm' ? 'h-8 w-8' : 'h-11 w-11 sm:h-10 sm:w-10'}`}
             {...getReferenceProps()}>
             <EllipsisVertical />
           </button>

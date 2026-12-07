@@ -149,7 +149,7 @@ function DockerNotes({ signal, serverId, serverName, attaching }: { signal: Tele
       <p className="type-body text-text-muted">
         {docker
           ? '컨테이너가 stdout으로 내보내는 로그는 이 서버의 Docker Collector가 수집합니다.'
-          : <>컨테이너가 stdout으로 내보내는 로그는 <Link to={DOCKER_SERVERS_PATH} className="text-text underline underline-offset-2">Docker Collector</Link>가 수집합니다(서버 개요의 Docker Collector 설치).</>}
+          : <>컨테이너가 stdout으로 내보내는 로그는 <Link to={DOCKER_SERVERS_PATH} className="text-text link-underline">Docker Collector</Link>가 수집합니다(서버 개요의 Docker Collector 설치).</>}
         {' '}여기서는 앱이 OpenTelemetry로 직접 보내는 로그를 연결합니다.
       </p>
     )}

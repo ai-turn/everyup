@@ -36,7 +36,7 @@ function ToastCard({ toast }: { toast: Toast }) {
       {/* 실패는 저절로 사라지지 않는다(WCAG 2.2.1, DESIGN.md §7). 툴팁은 popover 밑에 깔리므로 IconButton 대신 맨 버튼이다. */}
       {toast.type === 'error' && (
         <button type="button" aria-label="메시지 닫기" onClick={() => toastApi.dismiss(toast.id)}
-          className="-my-1.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-border">
+          className="-my-1.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active">
           <X aria-hidden="true" />
         </button>
       )}

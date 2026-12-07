@@ -23,7 +23,7 @@ export { CollectionStatusBadge, type CollectionStatus } from './CollectionStatus
 export { COLLECTION_STATUS_LABEL } from './collectionStatus';
 export { Toggle } from './Toggle';
 export { EmptyState } from './EmptyState';
-export { LoadErrorBanner } from './LoadErrorBanner';
+export { ListRowError, LoadErrorBanner } from './LoadErrorBanner';
 export { ConfirmDialog } from './ConfirmDialog';
 export { TimeRangePicker, type GlobalTimeRange } from './TimeRangePicker';
 export { parseTimeRange } from './timeRange';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ListRow, LoadErrorBanner } from '../../components/common';
+import { ListRow, ListRowError } from '../../components/common';
 import { useAuth } from '../../contexts/AuthContext';
 import { api } from '../../services/api';
 import { SectionCard } from '../settings/components/SectionCard';
@@ -24,7 +24,7 @@ export function UsersRow() {
   }, [reloadKey]);
 
   if (failed) {
-    return <li className="px-3 py-2.5"><LoadErrorBanner inline title="사용자를 불러오지 못했습니다" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} /></li>;
+    return <ListRowError title="사용자를 불러오지 못했습니다" retryLabel="사용자 다시 시도" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} />;
   }
   return <ListRow to={USERS_PATH} marker={<Users className="text-text-muted" />} title="사용자 관리" detail={summary || '불러오는 중…'} detailSize="caption"
     trailing={<ChevronRight className="text-text-faint" />} />;

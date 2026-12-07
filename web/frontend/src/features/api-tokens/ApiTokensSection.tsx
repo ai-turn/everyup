@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ListRow, LoadErrorBanner } from '../../components/common';
+import { ListRow, ListRowError } from '../../components/common';
 import { api, type ApiToken } from '../../services/api';
 import { lastLoginLabel } from '../users/userDisplay';
 import { API_TOKENS_PATH, isExpired } from './tokenDisplay';
@@ -26,7 +26,7 @@ export function ApiTokensRow() {
     return () => { alive = false; };
   }, [reloadKey]);
   if (failed) {
-    return <li className="px-3 py-2.5"><LoadErrorBanner inline title="API 토큰을 불러오지 못했습니다" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} /></li>;
+    return <ListRowError title="API 토큰을 불러오지 못했습니다" retryLabel="API 토큰 다시 시도" onRetry={() => { setFailed(false); setReloadKey((k) => k + 1); }} />;
   }
   return <ListRow to={API_TOKENS_PATH} marker={<KeyRound className="text-text-muted" />} title="API 토큰 관리" detail={summaryOf(tokens)} detailSize="caption"
     trailing={<ChevronRight className="text-text-faint" />} />;

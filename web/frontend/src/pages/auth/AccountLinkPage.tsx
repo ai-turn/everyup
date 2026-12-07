@@ -89,7 +89,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
     return (
       <AuthCard title={title}>
         <Alert>{linkError}</Alert>
-        <Link to="/login" className="inline-flex items-center type-body text-text underline underline-offset-2 max-sm:min-h-11">로그인 화면으로</Link>
+        <Link to="/login" className="inline-flex items-center type-body text-text link-underline max-sm:min-h-11">로그인 화면으로</Link>
       </AuthCard>
     );
   }
@@ -135,7 +135,7 @@ export function ForcedPasswordPage() {
           <input type="text" name="username" autoComplete="username" value={user?.username ?? ''} readOnly hidden />
           {form.fields}
           <Button type="submit" loading={form.busy} className="mt-2 w-full">비밀번호 바꾸기</Button>
-          <button type="button" onClick={logout} className="w-full type-body text-text-muted underline underline-offset-2 hover:text-text max-sm:min-h-11">로그아웃</button>
+          <button type="button" onClick={logout} className="w-full type-body text-text link-underline max-sm:min-h-11">로그아웃</button>
         </fieldset>
       </form>
     </AuthCard>

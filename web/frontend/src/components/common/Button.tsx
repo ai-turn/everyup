@@ -7,7 +7,8 @@
 import { Children, isValidElement, useContext, type ComponentPropsWithRef, type MouseEvent, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { Tooltip } from './Tooltip';
-import { ControlDefaultsContext } from './controlSize';
+import { ControlDefaultsContext, ViewerLockContext } from './controlSize';
+import { SELECTED_CELL } from './selectedCell';
 import { LoaderCircle } from 'lucide-react';
 
 // 액션에는 색을 싣는다 (§5.3). 채움도 보더도 없는 버튼이 본문과 같은 회색이면
@@ -16,25 +17,31 @@ import { LoaderCircle } from 'lucide-react';
 // 색 override는 className으로 하지 않는다 — Tailwind가 같은 속성의 유틸리티를
 // 알파벳 순으로 내보내서 `text-crit-text`가 `text-text-muted`에 밀렸다.
 // 파괴적 액션은 variant로 고른다.
-// hover·누름은 not-aria-disabled:로만 건다. Button은 네이티브 disabled에도 aria-disabled를 함께 달아서, 꺼진 버튼이 hover에 반응하지 않는다.
+// hover·누름은 pressable:(index.css, 네이티브 disabled도 aria-disabled도 아님)로만 건다. fieldset이 끈 버튼도 hover에 반응하지 않는다.
 const OFF_FILL = 'aria-disabled:not-aria-busy:bg-surface-hover disabled:bg-surface-hover';
 const VARIANTS = {
   // 투명 테두리: 강제 색상 모드는 채움을 지우고 테두리만 그린다 — 없으면 글자만 남아 버튼으로 안 보인다.
   // 채움은 테마 강조색 — 탭 밑줄·포커스·현재 위치와 같은 색이라 강조가 한 갈래로 모인다(DESIGN.md §1.4).
   // hover·누름은 강조색을 글자색 쪽으로 섞은 accent-hover·accent-active(index.css)다. 대비는 check-theme-contrast가 잰다.
   // 꺼진 채움 버튼은 채움을 surface-hover로 바꾼다. 강조색 채움에 text-faint를 올리면 글자가 읽히지 않는다(DESIGN.md §4.1 상태).
-  primary: `border border-transparent bg-accent text-accent-text not-aria-disabled:hover:bg-accent-hover not-aria-disabled:active:bg-accent-active ${OFF_FILL}`,
+  primary: `border border-transparent bg-accent text-accent-text pressable:hover:bg-accent-hover pressable:active:bg-accent-active ${OFF_FILL}`,
   // 아이콘을 text로 고정하므로, 꺼지면 아이콘도 따로 text-faint로 내린다.
-  secondary: 'bg-surface border border-border text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-surface-active [&_svg]:text-text aria-disabled:not-aria-busy:[&_svg]:text-text-faint disabled:[&_svg]:text-text-faint',
-  ghost: 'text-text not-aria-disabled:hover:bg-text/10 not-aria-disabled:active:bg-text/15',
+  secondary: 'bg-surface border border-border text-text pressable:hover:bg-surface-hover pressable:active:bg-surface-active [&_svg]:text-text aria-disabled:not-aria-busy:[&_svg]:text-text-faint disabled:[&_svg]:text-text-faint',
+  ghost: 'text-text pressable:hover:bg-text/10 pressable:active:bg-text/15',
   text: 'text-text',
   // secondary와 같은 모양에 글자·아이콘만 빨갛게 — 툴바에 나란히 놓였을 때 모양으로 튀지 않는다.
-  destructive: 'bg-surface border border-border text-crit-text not-aria-disabled:hover:bg-crit-bg not-aria-disabled:active:bg-crit/15',
-  quiet: 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:hover:bg-surface-hover not-aria-disabled:active:bg-surface-active',
+  destructive: 'bg-surface border border-border text-crit-text pressable:hover:bg-crit-bg pressable:active:bg-crit/15',
+  quiet: 'text-text-muted pressable:hover:text-text pressable:hover:bg-surface-hover pressable:active:bg-surface-active',
   // hover·누름은 crit을 글자색 쪽으로 섞은 불투명 crit-hover·crit-active(index.css)다. 예전의 bg-crit/90·/80은 반투명이라
   // 바탕이 비쳐 글자 대비가 4.5:1 아래로 떨어졌다. 대비는 check-theme-contrast가 잰다.
-  danger: `border border-transparent bg-crit text-bg not-aria-disabled:hover:bg-crit-hover not-aria-disabled:active:bg-crit-active ${OFF_FILL}`,
+  danger: `border border-transparent bg-crit text-bg pressable:hover:bg-crit-hover pressable:active:bg-crit-active ${OFF_FILL}`,
 } as const;
+
+// 눌린 토글 버튼(aria-pressed)은 세그먼트 선택 칸과 같은 모양이다(SELECTED_CELL: 채움 + 3:1 안쪽 선, 강제 색상에서는 Highlight).
+// 중립 variant(secondary·ghost·quiet)만 바꾼다: 그 셋은 눌림을 채움 색 차이로만 말해서, 로그의 `실시간`처럼 variant를 바꾸지 않는
+// 토글은 점 색 말고는 눌렸는지 보이지 않았다. primary·destructive로 눌림을 말하는 호출부는 그대로 둔다.
+const PRESSED = `border border-transparent ${SELECTED_CELL} pressable:active:bg-surface-active`;
+const PRESSABLE: ReadonlySet<Variant> = new Set(['secondary', 'ghost', 'quiet']);
 
 // md는 터치 화면(sm 미만)에서 44px — Apple 44pt·Material 48dp 권장 터치 영역에 맞춘다.
 // 입력(FIELD_HEIGHT)·검색·IconButton md·SegmentedControl md가 같은 규칙이라 줄이 맞는다.
@@ -60,7 +67,7 @@ const BASE =
   // 16px 아이콘의 viewBox는 24라 3이 2px로 그려진다.
   '[&_.lucide]:stroke-3 ' +
   // 꺼진 버튼은 글자·아이콘이 text-faint다. opacity는 테마마다 대비가 달라지고 바탕이 비쳐서 쓰지 않는다(§4.1 상태).
-  // 네이티브 disabled만 있는 버튼은 fieldset(ViewerLock 등)이 끈 경우다.
+  // 네이티브 disabled만 있는 버튼은 fieldset(설정 섹션의 권한 잠금 등)이 끈 경우다.
   'disabled:text-text-faint disabled:cursor-not-allowed ' +
   // 진행 중(aria-busy)은 흐리게 하지 않는다. 방금 누른 버튼이 흐려지면 진행 중이 아니라 꺼진 것으로 읽혔다.
   'aria-disabled:cursor-not-allowed aria-disabled:not-aria-busy:text-text-faint aria-busy:cursor-progress';
@@ -89,16 +96,17 @@ function iconPadding(children: ReactNode, size: Size) {
 }
 
 /** Button·ButtonLink가 같이 쓰는 기본값(ControlDefaultsContext)·라벨 접기·아이콘 쪽 여백. */
-function useButtonShape(children: ReactNode, variant: Variant | undefined, size: Size | undefined, collapseLabel: boolean, className: string) {
+function useButtonShape(children: ReactNode, variant: Variant | undefined, size: Size | undefined, collapseLabel: boolean, className: string, pressed = false) {
   const defaults = useContext(ControlDefaultsContext);
   const s = size ?? defaults.size ?? 'md';
   const v = variant ?? defaults.variant ?? 'primary';
   const c = collapseLabel ? collapsible(children) : null;
+  const look = pressed && PRESSABLE.has(v) ? PRESSED : VARIANTS[v];
   return {
     size: s,
     label: c?.label,
     content: c ? c.content : children,
-    className: `${BASE} ${VARIANTS[v]} ${SIZES[s]} ${iconPadding(children, s)} ${c?.className ?? ''} ${className}`,
+    className: `${BASE} ${look} ${SIZES[s]} ${iconPadding(children, s)} ${c?.className ?? ''} ${className}`,
   };
 }
 
@@ -143,14 +151,17 @@ export function Button({
   'aria-disabled': ariaDisabled,
   ...props
 }: ButtonProps) {
-  const shape = useButtonShape(children, variant, size, collapseLabel, className);
+  const shape = useButtonShape(children, variant, size, collapseLabel, className, isTrue(props['aria-pressed']));
+  // 읽기 전용 계정이면 감싼 ViewerLock의 이유. 버튼은 포커스를 지키고 툴팁이 이유를 말한다.
+  const locked = useContext(ViewerLockContext);
   // 진행 중이거나 호출부가 aria-disabled로 끈 버튼은 눌러도 아무 일이 없다. preventDefault가 폼 제출(Enter의 암묵 제출 포함)도 막는다.
-  const inert = loading || isTrue(ariaDisabled);
+  const inert = loading || isTrue(ariaDisabled) || locked !== undefined;
   return (
-    <Tooltip content={title ?? shape.label}><button
+    <Tooltip content={locked ?? title ?? shape.label}><button
       className={shape.className}
       // 진행 중에는 네이티브 disabled를 걸지 않는다(포커스를 지킨다). 함께 넘긴 disabled는 진행이 끝나면 다시 건다.
-      disabled={loading ? undefined : disabled}
+      // 읽기 전용으로 잠긴 버튼도 걸지 않는다: Tab으로 닿아야 툴팁이 이유를 말한다.
+      disabled={loading || locked !== undefined ? undefined : disabled}
       aria-disabled={inert || disabled || undefined}
       aria-busy={loading || undefined}
       onClick={(event: MouseEvent<HTMLButtonElement>) => { if (inert) event.preventDefault(); else onClick?.(event); }}

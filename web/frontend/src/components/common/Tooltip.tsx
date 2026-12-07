@@ -128,8 +128,11 @@ function TooltipHint({ content, children, focusable, overflow }: Required<Omit<T
       }
     },
   });
+  // 힌트 글자가 트리거의 이름과 같으면(아이콘 버튼의 label, 접힌 라벨) 설명으로 다시 잇지 않는다: 낭독기가 같은 말을 두 번 읽었다.
+  const name = element?.getAttribute('aria-label') ?? element?.textContent;
+  const own = name?.trim() === content.trim() ? undefined : referenceProps['aria-describedby'];
   const describedBy = [...new Set([
-    existingDescription, referenceProps['aria-describedby'],
+    existingDescription, own,
   ].filter(Boolean).join(' ').split(/\s+/))].filter(Boolean).join(' ') || undefined;
 
   return <>
