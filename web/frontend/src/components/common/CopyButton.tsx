@@ -56,12 +56,14 @@ export function CopyButton({
     timeoutRef.current = setTimeout(() => setCopied(false), copiedDurationMs);
   };
 
+  // 성공은 아이콘이 바뀌어 보이고, 화면 낭독기에는 늘 그려 둔 상태 줄이 말한다(토스트를 띄우지 않는 복사가 성공을 알리지 못했다).
+  // 상태 줄은 버튼 안에 두고 버튼을 relative로 한다: 밖에 두면 sr-only(absolute)가 대화 상자 기준으로 놓여 창이 스크롤되었다.
   return (
     <Tooltip content={copied ? '복사했습니다' : disabled && disabledReason ? disabledReason : title}><button
       type="button"
       onClick={handleClick}
       aria-disabled={disabled || undefined}
-      className={className}
+      className={`relative ${className}`}
       data-label={children ? '' : undefined}
       aria-label={title}
     >
@@ -72,6 +74,7 @@ export function CopyButton({
         <Check className={copied ? '' : 'scale-50 opacity-0'} />
       </span>
       {children}
+      <span role="status" className="sr-only">{copied ? '복사했습니다' : ''}</span>
     </button></Tooltip>
   );
 }
