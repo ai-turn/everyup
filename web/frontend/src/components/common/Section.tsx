@@ -32,7 +32,8 @@ export function Section({ title, meta, description, actions, id, label, classNam
           <h2 id={headingId} className="min-w-0 wrap-anywhere type-section-title text-text">{title}</h2>
           {meta && <span className="type-caption tabular-nums text-text-faint">{meta}</span>}
         </div>
-        {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+        {/* 조작 사이 12px(lead): 글자 링크와 테두리 컨트롤이 8px이면 한 덩어리로 붙어 보였다. */}
+        {actions && <div className="flex flex-wrap items-center justify-end gap-lead">{actions}</div>}
         {description && <p data-gap="intra" className="col-span-2 mt-intra type-body text-text-muted">{description}</p>}
       </div>
       <div className="min-w-0">{children}</div>

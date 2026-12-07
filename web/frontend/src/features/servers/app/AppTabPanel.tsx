@@ -14,7 +14,7 @@ import { receiptCollection } from '../../telemetry/signals';
 import { ConnectPrompt } from '../components/ConnectPrompt';
 import type { AppTabItem } from './appTabs';
 import { Clock, Plus } from 'lucide-react';
-import { AdminOnly } from '../../../contexts/AuthContext';
+import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 
 interface PanelProps { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onRotateKey: () => void; onChanged: () => Promise<void> }
 
@@ -33,7 +33,7 @@ export function AppTabBody({ tab, connected, onConnect, ...panel }: PanelProps &
 
 /** 데이터 화면은 Docker 서비스 상세와 같은 컴포넌트다(소스만 앱이다). 탭마다 필요한 조회만 한다. */
 function AppTabPanel({ tab, app, range, token, traceId, onRotateKey, onChanged }: PanelProps & { tab: AppTabItem['key'] }) {
-  if (tab === 'logs') return <DirectServiceLogsTab observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} />;
+  if (tab === 'logs') return <AppLogs app={app} range={range} token={token} traceId={traceId} onRotateKey={onRotateKey} />;
   if (tab === 'traces') return <AppTraces app={app} range={range} token={token} />;
   if (tab === 'requests') return <AppRequests app={app} range={range} token={token} traceId={traceId} onChanged={onChanged} />;
   return <AppMetrics app={app} range={range} token={token} onRotateKey={onRotateKey} />;
@@ -44,18 +44,47 @@ function AppTraces({ app, range, token }: { app: ObservedService; range: GlobalT
   return <DirectServiceTracesTab observedServiceId={app.id} refreshKey={token} range={range} window={window} />;
 }
 
-function AppRequests({ app, range, token, traceId, onChanged }: { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onChanged: () => Promise<void> }) {
-  const window = useRequestWindow(range, token);
-  // 트레이스 수신 기준. lastSeenAt은 로그 수신으로도 갱신되어 트레이스를 받은 적 없는 앱도 수신 중으로 보인다.
+/**
+ * 그 신호를 받은 적이 있는지(신호별 수신 기록). lastSeenAt은 다른 신호로도 갱신되어 그 신호를 받은 적 없는 앱도 수신 중으로 보인다.
+ * 조회에 실패하면 undefined다(모르면 대기 안내를 띄우지 않고 데이터 화면을 보인다).
+ */
+function useReceipt(appId: string, token: number, signal: 'logs' | 'traces') {
   const [collection, setCollection] = useState<CollectionStatus | undefined>();
-  // 저장한 제외 경로. 서버 데이터를 다시 불러오기 전에도 개수가 맞게 이 값을 먼저 쓴다.
-  const [savedPaths, setSavedPaths] = useState<string[] | null>(null);
   useEffect(() => {
     let current = true;
-    api.getObservedServiceSetupStatus(app.id)
-      .then((receipts) => { if (current) setCollection(receiptCollection(receipts, 'traces')); }, () => { if (current) setCollection(undefined); });
+    api.getObservedServiceSetupStatus(appId)
+      .then((receipts) => { if (current) setCollection(receiptCollection(receipts, signal)); }, () => { if (current) setCollection(undefined); });
     return () => { current = false; };
-  }, [app.id, token]);
+  }, [appId, token, signal]);
+  return collection;
+}
+
+/**
+ * 한 번도 받지 못한 신호의 탭. 메트릭 탭과 같은 안내다: 앱을 다시 시작하면 들어오고, 설정이 없으면 API Key를 재발급해 새 설정을 받는다.
+ * 재발급은 관리자만 할 수 있으므로 읽기 전용 계정에게는 버튼 없이 안내만 보인다.
+ */
+function AwaitingData({ noun, arrival, onRotateKey }: { noun: string; arrival: string; onRotateKey: () => void }) {
+  const admin = useIsAdmin();
+  return (
+    <EmptyState icon={Clock} title={`${noun} 수신 대기`}
+      description={`${arrival} 연결 설정이 없다면 API Key를 재발급해 새 설정을 받으세요.`}
+      action={admin ? { label: 'API Key 재발급', onClick: onRotateKey } : undefined} />
+  );
+}
+
+function AppLogs({ app, range, token, traceId, onRotateKey }: { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onRotateKey: () => void }) {
+  const collection = useReceipt(app.id, token, 'logs');
+  // 받은 적이 없으면 빈 로그 목록(`이 기간에 받은 로그가 없습니다`) 대신 무엇을 하면 들어오는지 말한다.
+  if (app.isActive && collection === 'waiting') return <AwaitingData noun="로그" arrival="앱을 다시 시작한 뒤 로그를 남기면 바로 들어옵니다." onRotateKey={onRotateKey} />;
+  return <DirectServiceLogsTab observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} />;
+}
+
+function AppRequests({ app, range, token, traceId, onChanged }: { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onChanged: () => Promise<void> }) {
+  const window = useRequestWindow(range, token);
+  // 트레이스 수신 기준.
+  const collection = useReceipt(app.id, token, 'traces');
+  // 저장한 제외 경로. 서버 데이터를 다시 불러오기 전에도 개수가 맞게 이 값을 먼저 쓴다.
+  const [savedPaths, setSavedPaths] = useState<string[] | null>(null);
   return (
     // 요청 → 제외 경로 설정 24px(group)
     <div className="page-stack">
@@ -70,10 +99,6 @@ function AppMetrics({ app, range, token, onRotateKey }: { app: ObservedService; 
   const metricHealth = useMetricHealth({ kind: 'direct', observedServiceId: app.id }, token);
   return (
     <DirectServiceMetricsTab observedServiceId={app.id} state={metricHealth} refreshKey={token} range={range} active={app.isActive} noun="앱"
-      empty={app.isActive ? (
-        <EmptyState icon={Clock} title="메트릭 수신 대기"
-          description="앱을 다시 시작하면 1분 안에 첫 메트릭이 들어옵니다(내보내기 주기 기본 60초). 연결 설정이 없다면 API Key를 재발급해 새 설정을 받으세요."
-          action={{ label: '설정 다시 받기', onClick: onRotateKey }} />
-      ) : undefined} />
+      empty={app.isActive ? <AwaitingData noun="메트릭" arrival="앱을 다시 시작하면 1분 안에 첫 메트릭이 들어옵니다(내보내기 주기 기본 60초)." onRotateKey={onRotateKey} /> : undefined} />
   );
 }

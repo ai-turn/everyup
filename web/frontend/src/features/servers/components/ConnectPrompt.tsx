@@ -30,7 +30,7 @@ export function TabAction({ slot, children }: { slot?: HTMLElement | null; child
 export function PanelPlaceholder() {
   return (
     <div role="status" className="h-96 rounded-xl bg-surface-hover">
-      <span className="sr-only">로딩 중…</span>
+      <span className="sr-only">불러오는 중…</span>
     </div>
   );
 }

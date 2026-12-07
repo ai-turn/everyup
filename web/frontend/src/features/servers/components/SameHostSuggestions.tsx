@@ -19,9 +19,11 @@ export function SameHostSuggestions({ rows }: { rows: ServerRow[] }) {
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [dismissing, setDismissing] = useState<string | null>(null);
-  // 숨긴 줄이 사라지면 포커스가 body로 떨어진다. 다음 제안의 `합치기`로, 남은 제안이 없으면 본문으로 옮긴다.
+  // 숨긴 줄이 사라지면 포커스가 body로 떨어진다. 다음 제안의 `합치기`로, 남은 제안이 없으면 다음 섹션의 제목으로 옮긴다
+  // (섹션이 통째로 사라지므로 숨기기 전에 그 제목을 잡아 둔다). 다음 섹션이 없으면 본문으로 간다.
   const [focusAfterDismiss, setFocusAfterDismiss] = useState<string | null | undefined>(undefined);
   const listRef = useRef<HTMLUListElement>(null);
+  const nextHeading = useRef<HTMLElement | null>(null);
   useEffect(() => {
     let alive = true;
     api.getSameHostDismissals().then((pairs) => {
@@ -32,7 +34,12 @@ export function SameHostSuggestions({ rows }: { rows: ServerRow[] }) {
   useEffect(() => {
     if (focusAfterDismiss === undefined) return;
     const next = focusAfterDismiss && listRef.current?.querySelector<HTMLElement>(`[data-merge="${CSS.escape(focusAfterDismiss)}"]`);
-    if (next) next.focus(); else restoreFocus(null);
+    const heading = nextHeading.current;
+    if (next) next.focus();
+    else if (heading?.isConnected) {
+      if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+      heading.focus();
+    } else restoreFocus(null);
     setFocusAfterDismiss(undefined);
   }, [focusAfterDismiss]);
   const pairs = sameHostPairs(rows).filter(({ docker, direct }) => !dismissed.has(pairKey(docker.server.id, direct.server.id)));
@@ -43,6 +50,7 @@ export function SameHostSuggestions({ rows }: { rows: ServerRow[] }) {
     const keys = pairs.map(({ docker, direct }) => pairKey(docker.server.id, direct.server.id));
     const index = keys.indexOf(key);
     setDismissing(key);
+    nextHeading.current = listRef.current?.closest('section')?.nextElementSibling?.querySelector<HTMLElement>('h2') ?? null;
     try {
       await api.dismissSameHost({ dockerServerId, serverId });
       setDismissed((current) => new Set(current).add(key));

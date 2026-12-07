@@ -58,7 +58,7 @@ export function ServerLogsTab({ row, onChanged, unknown, stale, onRetry, refresh
     if (apps.length === 0 && dockerLogs) return dockerLogs;
     if (apps.length === 0) {
       return (
-        <ConnectPrompt target="logs" title="이 서버의 로그를 연결하세요" description={`앱의 OpenTelemetry 설정에 EveryUp 주소와 API Key를 넣으면 로그가 들어옵니다. ${label}을 누르면 앱 이름을 정하고 키와 설정 예시를 받습니다.`}>
+        <ConnectPrompt target="logs" title="이 서버의 로그를 연결하세요" description={`앱의 OpenTelemetry 설정에 EveryUp 주소와 API Key를 넣으면 로그가 들어옵니다. ${label}을 누르면 앱 이름을 정하고 API Key와 설정 예시를 받습니다. API Key는 이때 한 번만 보입니다.`}>
           <AdminOnly><Button onClick={openSetup}><Plus />{label}</Button></AdminOnly>
         </ConnectPrompt>
       );

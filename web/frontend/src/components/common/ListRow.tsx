@@ -8,9 +8,12 @@ import { Tooltip } from './Tooltip';
 // 행은 hover 채움 때문에 px-3 py-2.5를 갖고, 목록(`List`)이 그만큼 사방으로 펼쳐져(list-bleed) 글자는 본문 정렬선에,
 // 앞뒤 간격은 토큰 값 그대로 보인다. 누름은 버튼과 같은 surface-active다(터치에는 hover가 없다). 이전에는 화면마다 따로 만들어 항목 안 1~2px, 항목 사이 7~24px로 갈렸다.
 
-/** 목록 자체. 넓은 화면에서 행의 오른쪽 값(시각, 개수)이 이름에서 멀어지지 않게 글자 폭 720px까지만 쓴다. */
-export function List({ children, label }: { children: ReactNode; label?: string }) {
-  return <ul aria-label={label} className="list-bleed max-w-186">{children}</ul>;
+/**
+ * 목록 자체. 넓은 화면에서 행의 오른쪽 값(시각, 개수)이 이름에서 멀어지지 않게 글자 폭 720px까지만 쓴다.
+ * `wide`: 같은 화면의 띠·표와 오른쪽 끝을 맞춰야 하는 목록(개요는 1024~1279px에서 목록만 720px에 멈춰 오른쪽 끝이 둘이었다).
+ */
+export function List({ children, label, wide = false }: { children: ReactNode; label?: string; wide?: boolean }) {
+  return <ul aria-label={label} className={`list-bleed ${wide ? '' : 'max-w-186'}`}>{children}</ul>;
 }
 
 export function ListRow({ to, marker, title, detail, detailSize = 'body', trailing, trailingDetail, overflowText }: {

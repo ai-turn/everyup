@@ -50,19 +50,20 @@ test('timeline fetch failure stays unknown and recovers on retry', async ({ page
   await page.goto('./');
 
   const timeline = page.getByRole('region', { name: '최근 장애' });
-  await expect(page.getByText('일부 모니터링 정보를 불러오지 못했습니다')).toBeVisible();
+  await expect(page.getByText('일부 정보를 불러오지 못했습니다')).toBeVisible();
   await expect(timeline.getByText('장애 이력을 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(timeline.getByText('최근 장애 확인 불가', { exact: true })).toBeAttached();
+  await expect(timeline.getByText('7일, 확인 불가', { exact: true })).toBeAttached();
   await expect(timeline).not.toContainText('최근 7일 장애 없음');
   await expect(timeline).not.toContainText('중단 없이 동작했습니다');
   await expect(page.getByRole('region', { name: '요약' })).toContainText('/ 1');
 
   state.failed = false;
-  await timeline.getByRole('button', { name: '다시 시도', exact: true }).click();
+  // 다시 시도는 페이지 위 배너 하나다(섹션 안에 같은 버튼을 두지 않는다).
+  await page.getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(timeline.getByRole('link', { name: /Storefront/ })).toBeVisible();
-  await expect(timeline.getByText('최근 장애 1건', { exact: true })).toBeAttached();
+  await expect(timeline.getByText('7일간 1건', { exact: true })).toBeAttached();
   await expect(timeline.getByRole('status')).toHaveCount(0);
-  await expect(page.getByText('일부 모니터링 정보를 불러오지 못했습니다')).toHaveCount(0);
+  await expect(page.getByText('일부 정보를 불러오지 못했습니다')).toHaveCount(0);
 });
 
 for (const retryFails of [true, false]) {
@@ -72,7 +73,7 @@ for (const retryFails of [true, false]) {
     await mockOverviewApi(page, state);
     await page.goto('./');
     const retries = page.getByRole('button', { name: '다시 시도', exact: true });
-    await expect(retries).toHaveCount(2);
+    await expect(retries).toHaveCount(1);
     const initialWidths = await retries.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
     let releaseResponse = () => {};
     const pendingResponse = new Promise<void>((resolve) => { releaseResponse = resolve; });
@@ -121,7 +122,7 @@ test('successful empty timeline reports recorded history without promising uptim
 
   const timeline = page.getByRole('region', { name: '최근 장애' });
   await expect(timeline.getByText('최근 7일 장애 없음', { exact: true })).toBeVisible();
-  await expect(timeline.getByText('최근 장애 0건', { exact: true })).toBeAttached();
+  await expect(timeline.getByText('7일간 0건', { exact: true })).toBeAttached();
   await expect(timeline.getByRole('status')).toHaveCount(0);
   await expect(timeline).not.toContainText('중단 없이 동작했습니다');
 });
@@ -138,13 +139,14 @@ test('failed refresh labels retained timeline records as previous data', async (
 
   await expect(timeline.getByRole('status')).toContainText('이전에 불러온 기록입니다. 최신 기록은 확인할 수 없습니다.');
   await expect(timeline.getByRole('link', { name: /Storefront/ })).toBeVisible();
-  await expect(timeline.getByText('최근 장애 확인 불가', { exact: true })).toBeAttached();
+  await expect(timeline.getByText('7일, 확인 불가', { exact: true })).toBeAttached();
   await expect(page.getByText('장애·확인 필요 없음', { exact: true })).toBeVisible();
 
   state.failed = false;
   state.incidents = [];
-  await timeline.getByRole('button', { name: '다시 시도', exact: true }).click();
+  // 다시 시도는 페이지 위 배너 하나다(섹션 안에 같은 버튼을 두지 않는다).
+  await page.getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(timeline.getByRole('status')).toHaveCount(0);
   await expect(timeline.getByRole('link')).toHaveCount(0);
-  await expect(timeline.getByText('최근 장애 0건', { exact: true })).toBeAttached();
+  await expect(timeline.getByText('7일간 0건', { exact: true })).toBeAttached();
 });

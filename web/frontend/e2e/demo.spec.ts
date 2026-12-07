@@ -83,9 +83,9 @@ test.describe('live demo', () => {
     await expect(page.getByRole('listbox')).toBeVisible();
     await page.getByRole('option', { name: '첫 시작' }).click();
 
-    await expect(page.getByText('아직 모니터링 대상이 없습니다')).toBeVisible();
+    await expect(page.getByText('아직 서버가 없습니다')).toBeVisible();
     // 시작은 서버 추가 하나다. Docker 호스트도 서버 추가에서 연결 방식으로 고른다.
-    const empty = page.locator('section').filter({ hasText: '아직 모니터링 대상이 없습니다' });
+    const empty = page.locator('section').filter({ hasText: '아직 서버가 없습니다' });
     await expect(empty.getByRole('link', { name: '서버 추가', exact: true })).toBeVisible();
     await expect(empty.getByRole('link', { name: 'Docker 연결', exact: true })).toHaveCount(0);
   });
@@ -123,7 +123,7 @@ test.describe('live demo', () => {
     await page.getByRole('combobox', { name: '데모 시나리오' }).click();
     await page.getByRole('option', { name: '부분 수집 실패' }).click();
 
-    await expect(page.getByText('일부 모니터링 정보를 불러오지 못했습니다')).toBeVisible();
+    await expect(page.getByText('일부 정보를 불러오지 못했습니다')).toBeVisible();
     // 성공한 영역이 남아 있는지를 요약 띠와 업타임 모니터로 확인한다. 이 시나리오는 앱 목록만 실패한다.
     await expect(page.getByRole('region', { name: '요약' })).toContainText(/\/ \d+/);
     await expect(page.getByRole('region', { name: '업타임 모니터' }).getByRole('listitem').first()).toBeVisible();
