@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Section } from '../../components/common';
+import { LoadErrorBanner, Section } from '../../components/common';
 import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../services/api';
 import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { LEVEL_TEXT } from '../logs/logLevelStyle';
@@ -34,7 +34,7 @@ export function IncidentFigures({ service, refreshKey }: { service: AgentService
       {box('응답 없음 지속', active ? formatDuration(active.durationSec) : '-', undefined, true)}
       {box('마지막 정상 응답', active ? formatClock(active.startedAt, true) : '-')}
       {box('재시작', String(service.restartCount ?? 0), '회')}
-      {box('장애 · 7일', incidents ? String(incidents.length) : '-', incidents ? `건 · 해결 ${resolved}` : undefined)}
+      {box('장애 · 7일', incidents ? String(incidents.length) : '-', incidents ? `건 · 복구 ${resolved}` : undefined)}
     </section>
   );
 }
@@ -42,18 +42,19 @@ export function IncidentFigures({ service, refreshKey }: { service: AgentService
 /** 최근 로그(G안): 이 컨테이너의 마지막 로그 여덟 줄, mono 한 줄(시각 · 레벨 · 메시지). */
 export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLogs }: { agentId: string; serviceKey: string; refreshKey: number; onOpenLogs: () => void }) {
   const [logs, setLogs] = useState<LogEntry[] | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     api.getAgentServiceLogs(agentId, serviceKey, { limit: 8 })
       .then((page) => { if (alive) setLogs(page?.data ?? []); })
       .catch(() => { if (alive) setLogs(null); });
     return () => { alive = false; };
-  }, [agentId, serviceKey, refreshKey]);
+  }, [agentId, serviceKey, refreshKey, attempt]);
   return (
     <Section label="최근 로그" title="최근 로그"
       actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">전체 로그</button>}>
-      {logs === undefined ? <div className="h-32 rounded-md bg-surface-hover" />
-        : logs === null ? <p className="py-3 type-body text-text-muted">로그를 불러오지 못했습니다</p>
+      {logs === undefined ? <div role="status" className="h-32 rounded-md bg-surface-hover"><span className="sr-only">최근 로그 불러오는 중…</span></div>
+        : logs === null ? <LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setLogs(undefined); setAttempt((n) => n + 1); }} />
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (
             <ol className="border-t border-border font-mono type-caption">
               {logs.map((log) => (

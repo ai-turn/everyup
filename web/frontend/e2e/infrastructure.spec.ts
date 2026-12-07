@@ -9,12 +9,12 @@ test('infrastructure detail shows that host\'s own values in the chart headers',
   await expect(memory.getByText('84.6%')).toBeVisible();
   // 상태는 연결 여부(연결 활성)가 아니라 수집한 값으로 말한다. 서버 탭에서는 서버 목록과 같은 판정과 그 원인이다.
   const panel = page.getByRole('tabpanel');
-  await expect(panel.getByText('메모리 84.6%, 기준 70%', { exact: true })).toBeVisible();
+  await expect(panel.getByText('메모리 84.6%(기준 70%)', { exact: true })).toBeVisible();
   await expect(panel.getByText(/^마지막 수신/)).toBeVisible();
   await expect(page.getByText('연결 활성')).toHaveCount(0);
   // 차트 머리는 서버 상태와 같은 말(확인 필요)을 쓰고, 그 기준선(70%)을 알림 규칙 선과 따로 그린다.
   await expect(memory.getByText('확인 필요', { exact: true })).toBeVisible();
-  await expect(memory.getByText('확인 필요 70%', { exact: true })).toBeVisible();
+  await expect(memory.getByText('확인 필요 기준 70%', { exact: true })).toBeVisible();
 
   // 툴팁은 마우스 전용이라, 키보드로 고른 시점의 값은 차트 아래 글로 읽힌다.
   await memory.getByRole('group', { name: /메모리 추이/ }).focus();

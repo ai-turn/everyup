@@ -7,7 +7,8 @@ import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { ServerTable } from '../../features/servers/components/ServerTable';
 import { ALL_LOGS_PATH, NEW_SERVER_PATH, SERVERS_PATH, rememberServersSearch, serverPath } from '../../features/servers/serverPaths';
 import { ServerAddPanel } from '../../features/servers/components/ServerAddPanel';
-import { matchServerTargets, parseStateFilter, stateChipOptions, type ServerRow } from '../../features/servers/serverStatus';
+import { matchServerTargets, parseStateFilter, stateChipOptions } from '../../features/servers/serverStatus';
+import { hasDirectTargets } from '../../features/servers/serverText';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
@@ -32,10 +33,6 @@ function ServerListSkeleton() {
     </div>
   </div>;
 }
-
-/** 직접 연결한 대상이 있다: 업타임 모니터, 앱, OpenTelemetry Collector 인프라(Docker Collector의 호스트 지표는 빼고). */
-const hasDirectTargets = ({ targets }: ServerRow) =>
-  targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure && targets.infrastructure.adapter !== 'everyup-agent');
 
 export function ServersPage() {
   const { params, query, search, setQuery, setParam, clearFilters } = useListSearch();

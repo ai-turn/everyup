@@ -82,9 +82,9 @@ export function ServerTable({ rows, matches, buckets }: {
     <span className={`whitespace-nowrap ${hiddenFrom}`}>{label} <span className={`tabular-nums ${overUsage(value) ? 'text-attn-text' : 'text-text-muted'}`}>{percent(value, 1)}<OverWarning value={value} /></span></span>
   );
   const cause = (row: ServerRow) => row.cause && row.cause.text !== connectionText(row) ? row.cause.text : undefined;
-  // 휴대폰에서 사용률 원인(`CPU 76.1%`)은 바로 아래 접은 수치 줄이 같은 글을 주의 색으로 다시 쓴다. 그때는 원인 줄을 두지 않는다.
+  // 휴대폰에서 사용률 원인(`CPU 76.1%(기준 70%)`)은 바로 아래 접은 수치 줄이 같은 값을 주의 색과 세모로 다시 쓴다. 그때는 원인 줄을 두지 않는다.
   const foldedCause = (row: ServerRow, why: string) =>
-    ([['CPU', row.cpu], ['메모리', row.memory], ['디스크', row.disk]] as const).some(([label, value]) => value !== undefined && `${label} ${percent(value, 1)}` === why);
+    row.issues.some((issue) => issue.kind === 'infrastructure' && issue.threshold !== undefined && issue.text === why);
 
   // 열은 뷰포트가 아니라 목록 폭에 맞춘다(DESIGN.md §4.5). 좁아지면 수치를 이름 아래 줄로 모은다.
   // 숨는 차례는 수집 → 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다. 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.

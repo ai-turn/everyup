@@ -1,15 +1,15 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, parseTimeRange } from '../../components/common';
+import { ButtonLink, EmptyState, LoadErrorBanner, parseTimeRange } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { api, type AgentServiceFlat, type ConnectedAgent } from '../../services/api';
 import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
 import type { DetailTab } from '../../features/docker/ContainerTabs';
 import { listBack } from '../../features/targets/listBack';
-import { SERVERS_PATH, serverPath } from '../../features/servers/serverPaths';
+import { serverPath } from '../../features/servers/serverPaths';
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
 import { getErrorMessage } from '../../utils/errors';
-import { CircleAlert, LoaderCircle, RefreshCwOff } from 'lucide-react';
+import { RefreshCwOff, SearchX } from 'lucide-react';
 
 function serviceKeyFromPath(pathname: string): string | null {
   // Read the raw segment once: router params normalize encoded slashes, which
@@ -97,42 +97,34 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   const { refresh } = useAutoRefresh(handleRefresh, 30_000, autoRefresh);
   useMergedServerRedirect(serverId, !loading && !found && !loadError);
 
+  // 불러오는 중·실패·없음은 서버 화면(ServerDetailPage)과 같은 모양이다: 자리 표시, 다시 시도, 목록으로 가는 안내. 화면 전체가 안내라 제목은 h1이다.
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64 gap-3 text-text-muted">
-        <LoaderCircle size={20} className="animate-spin" />
-        <span>로딩 중…</span>
+      <div role="status" className="space-y-group">
+        <span className="sr-only">컨테이너 정보를 불러오는 중…</span>
+        <div className="h-8 w-48 rounded-lg bg-surface-hover" />
+        <div className="h-10 rounded-lg bg-surface-hover" />
+        <div className="h-64 rounded-lg bg-surface-hover" />
       </div>
     );
   }
 
   if (loadError && !found) {
-    return (
-      <div className="flex h-64 flex-col items-center justify-center gap-heading">
-        <RefreshCwOff size={24} className="text-attn-text" />
-        <div className="text-center"><p className="type-label text-text">컨테이너를 불러오지 못했습니다</p><p className="mt-1 type-body text-text-muted">{loadError}</p></div>
-        <div className="flex gap-2"><ButtonLink variant="secondary" to={SERVERS_PATH}>서버 목록 보기</ButtonLink><Button loading={refreshing} onClick={() => void fetchService()}>다시 시도</Button></div>
-      </div>
-    );
+    return <EmptyState icon={RefreshCwOff} title="컨테이너를 불러오지 못했습니다" description={loadError} action={{ label: '다시 시도', onClick: () => void fetchService() }} headingLevel="h1" />;
   }
 
   if (!found) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 gap-heading">
-        <CircleAlert size={24} className="text-crit-text" />
-        <p className="text-text-muted">
-          컨테이너를 찾을 수 없습니다
-        </p>
-        <ButtonLink to={SERVERS_PATH}>
-          서버 목록으로
-        </ButtonLink>
-      </div>
+      <EmptyState icon={SearchX} title="컨테이너를 찾을 수 없습니다" description="삭제되었거나 주소가 잘못되었습니다." headingLevel="h1">
+        <ButtonLink to={serverPath(serverId)}>서버 보기</ButtonLink>
+      </EmptyState>
     );
   }
 
   return (
     <>
-    {loadError && <div role="alert" className="mb-4 rounded-xl border border-border px-4 py-3 type-control text-text">컨테이너 조회에 실패했습니다. 이전에 불러온 상태입니다. <Button size="sm" variant="secondary" loading={refreshing} onClick={handleRefresh}>다시 시도</Button></div>}
+    {/* 간격은 본문의 page-stack이 준다. */}
+    {loadError && <LoadErrorBanner role="status" title="컨테이너 정보를 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${loadError}`} onRetry={handleRefresh} retrying={refreshing} />}
     <ContainerDetailView
       service={found.service}
       agent={found.agent}

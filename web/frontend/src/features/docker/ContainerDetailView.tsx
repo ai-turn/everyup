@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { formatDistanceToNow } from 'date-fns';
-import { ko } from 'date-fns/locale';
 import { Button, ButtonLink, type DetailMetaField, type GlobalTimeRange } from '../../components/common';
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
@@ -11,6 +9,8 @@ import { alertRulesPath } from '../alerts/alertTarget';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
 import { DOCKER_CAPABILITY_NAME } from '../connections/connectCopy';
+import { formatDateTime } from '../../utils/incidentFormat';
+import { containerLatency } from './containerValues';
 import { Bell } from 'lucide-react';
 
 export interface ContainerDetailViewProps {
@@ -91,9 +91,8 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
   const agentId = agent.id;
   // Shared chart range for all tabs; survives service switches (Tabs remount on key).
   const [range, setRange] = useState<GlobalTimeRange>(props.initialRange ?? '6h');
-  const lastChecked = service.observedAt
-    ? formatDistanceToNow(new Date(service.observedAt), { addSuffix: true, locale: ko })
-    : '없음';
+  // 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
+  const latency = containerLatency(service);
   // 탭(health/logs/metrics/…)은 위치가 아니라 하위 뷰이므로 크럼에 넣지 않는다. 담김 관계는 서버 › 컨테이너다(앱 페이지와 같다).
   const server = serverPath(serverId);
   const refresh = { updatedAt: props.updatedAt, failed: props.refreshFailed, onRefresh: props.onRefresh, refreshing: props.refreshing, autoRefresh: props.autoRefresh, onAutoRefreshChange: props.onAutoRefreshChange };
@@ -106,8 +105,8 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         back={props.back}
         status={<>
           <DockerUptimeStatus service={service} header />
-          {service.lastLatency && <span>응답 시간 {service.lastLatency}</span>}
-          <span>마지막 체크 {lastChecked}</span>
+          {latency && <span className="tabular-nums">응답 시간 {latency}</span>}
+          {service.observedAt && <span className="tabular-nums">마지막 체크 {formatDateTime(service.observedAt)}</span>}
           {(service.restartCount ?? 0) >= 3 && <span className="text-attn-text sm:hidden">재시작 {service.restartCount}회</span>}
         </>}
         // 수집 방식은 서버 단위다: 기능을 더하거나 연결을 고치는 곳은 서버 개요의 설정 가이드다. 서버 이름은 크럼에 있으므로

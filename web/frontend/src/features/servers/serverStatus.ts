@@ -29,7 +29,7 @@ export const stateChipOptions = (states: StatusTone[]) => STATE_FILTERS.map((sta
 /** 상태를 합칠 때의 심각도. 정렬 순서와 달리 정상이 대기보다 앞선다: 정상 9개와 일시정지 1개는 정상이다. */
 const SEVERITY: Record<StatusTone, number> = { error: 0, warn: 1, healthy: 2, idle: 3 };
 
-const APP_CAPABILITY_LABEL: Record<StatusTone, string> = { error: '장애', warn: '데이터 대기 중', idle: '연결 비활성화됨', healthy: '수집 중' };
+const APP_CAPABILITY_LABEL: Record<StatusTone, string> = { error: '장애', warn: '수신 대기', idle: '연결 중지됨', healthy: '수집 중' };
 
 /** 기능별 상태 문구. 로그, API 요청, 메트릭은 수신 여부만 판정하므로 "정상"이라고 쓰지 않는다. */
 export function capabilityStateLabel(capability: ServerCapability, state: StatusTone): string {
@@ -39,9 +39,12 @@ export function capabilityStateLabel(capability: ServerCapability, state: Status
 export interface TargetState {
   state: StatusTone;
   detail: string;
-  /** 사용률 때문에 확인 필요일 때 그 기준(%). 화면이 "기준 70%"처럼 함께 적는다. */
+  /** 사용률 때문에 확인 필요일 때 그 기준(%). 화면이 "기준 70%"처럼 함께 적는다(`withThreshold`). */
   threshold?: number;
 }
+
+/** 원인과 기준을 한 형식으로 잇는다: `메모리 72.8%(기준 70%)`(DESIGN.md §4.2). 서버 머리말·개요·인프라 탭이 같은 문장을 쓴다. */
+export const withThreshold = (detail: string, threshold?: number) => (threshold === undefined ? detail : `${detail}(기준 ${threshold}%)`);
 
 // 업타임 화면과 같은 판정과 문구를 쓴다. 일시정지한 모니터는 마지막 상태와 관계없이 대기다.
 export function monitorState(monitor: UptimeMonitor): TargetState {
@@ -51,8 +54,8 @@ export function monitorState(monitor: UptimeMonitor): TargetState {
 
 // 앱은 lastSeenAt이 오래돼도 정상으로 둔다. 로그·트레이스는 사건이 있을 때만 오므로 조용한 것이 장애가 아니다.
 export function appState(service: ObservedService): TargetState {
-  if (!service.isActive) return { state: 'idle', detail: '연결 비활성화됨' };
-  if (!service.lastSeenAt) return { state: 'warn', detail: '데이터 대기 중' };
+  if (!service.isActive) return { state: 'idle', detail: '연결 중지됨' };
+  if (!service.lastSeenAt) return { state: 'warn', detail: '수신 대기' };
   return { state: 'healthy', detail: `마지막 수신 ${formatDateTime(service.lastSeenAt)}` };
 }
 
@@ -84,7 +87,7 @@ export interface TargetIssue {
   id: string;
   name: string;
   state: 'error' | 'warn';
-  /** 대상 이름을 뺀 원인("응답 없음", "CPU 88.0%", "데이터 대기 중"). 지속 시간은 `elapsed`에 따로 둔다. */
+  /** 대상 이름을 뺀 원인("응답 없음", "CPU 88.0%", "수신 대기"). 지속 시간은 `elapsed`에 따로 둔다. */
   detail: string;
   /** 진행 중 장애의 지속 시간("3분"). 개요 표는 경과 열이 따로 말하므로 원인에 붙이지 않는다. */
   elapsed?: string;
@@ -109,6 +112,8 @@ export interface ServerRow {
   capabilities: Record<ServerCapability, StatusTone | null>;
   /** 컨테이너 탭의 상태. Docker Collector가 없으면 null(탭이 없다). */
   containers: StatusTone | null;
+  /** 컨테이너 목록을 불러오지 못했다. 컨테이너 0개나 `발견한 컨테이너 없음`이 아니라 확인 불가다(§2.8). */
+  containersUnknown: boolean;
   cpu?: number; memory?: number; disk?: number;
   /** 소속 모니터들의 24시간 업타임 가운데 가장 낮은 값(띠도 같은 기준이다, `worstBuckets`) */
   uptime?: number;
@@ -163,16 +168,24 @@ export function infrastructurePanelStatus(resource: InfrastructureResource, stal
   const { state, detail, threshold } = infrastructureState(resource);
   // 사용률이면 그 값과 기준, 수집 문제면 목록과 같은 수집 상태 문구(수신 대기, 수집 지연). "확인 필요 데이터 확인 필요"처럼 되풀이하지 않는다.
   const reason = state === 'healthy' ? undefined
-    : threshold !== undefined ? `${detail}, 기준 ${threshold}%`
+    : threshold !== undefined ? withThreshold(detail, threshold)
       : state === 'warn' ? COLLECTION_STATUS_LABEL[infraCollection(resource)] : detail;
   return { tone: state, label: STATE_LABEL[state], detail: reason, stale: false };
 }
 
-/** 기능 전체의 상태 문구(탭의 상태 점, 개요의 기능 행). 메트릭의 확인 필요는 임계값 초과인 앱이 있으면 그 까닭을 쓴다. */
+const DOCKER_SILENT = 'Docker Collector 보고 없음';
+
+/**
+ * 기능 전체의 상태 문구(탭의 상태 점, 개요의 기능 행). 메트릭의 확인 필요는 임계값 초과인 앱이 있으면 그 까닭을 쓴다.
+ * Docker Collector가 모으는 기능이 그 보고가 끊겨 확인 필요이면 `수신 대기`가 아니라 끊긴 까닭을 쓴다.
+ */
 export function capabilityLabel(row: ServerRow, capability: ServerCapability, state: StatusTone): string {
-  if (capability !== 'metrics' || state !== 'warn') return capabilityStateLabel(capability, state);
+  if (state !== 'warn' || capability === 'uptime' || capability === 'infrastructure') return capabilityStateLabel(capability, state);
   const breached = new Set(row.breachedApps);
-  return capabilityTargets(row.targets, 'metrics').some((app) => breached.has(app.id)) ? BREACHED_LABEL : capabilityStateLabel(capability, state);
+  if (capability === 'metrics' && capabilityTargets(row.targets, 'metrics').some((app) => breached.has(app.id))) return BREACHED_LABEL;
+  const { docker } = row.targets;
+  if (docker && dockerCollects(row.targets, capability) && environmentState(docker) === 'delayed') return DOCKER_SILENT;
+  return capabilityStateLabel(capability, state);
 }
 
 export type ServerMetric = 'cpu' | 'memory' | 'disk' | 'uptime' | 'errorLogs';
@@ -184,8 +197,11 @@ export const worst = (states: StatusTone[]): StatusTone | null =>
 export const hasTargets = (targets: ServerTargets) =>
   targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure) || Boolean(targets.docker);
 
-/** 서버 화면이 Docker Collector의 이 기능 데이터를 보여야 한다(프로필이 없으면 모든 기능을 수집한다). */
-export const dockerCollects = (targets: ServerTargets, capability: 'logs' | 'api' | 'infrastructure') =>
+/**
+ * Docker Collector가 이 기능을 모은다(프로필이 비어 있으면 모든 기능을 모은다, 설정 가이드와 같은 판정). 탭의 상태와 낭독 개수,
+ * 개요의 `연결할 수 있는 기능`, 기능 탭의 본문이 모두 이 판정 하나를 쓴다.
+ */
+export const dockerCollects = (targets: Pick<ServerTargets, 'docker'>, capability: 'logs' | 'api' | 'infrastructure' | 'metrics') =>
   Boolean(targets.docker && (!targets.docker.profile?.capabilities.length || targets.docker.profile.capabilities.includes(capability)));
 
 // 이름으로 본 호스트: 대소문자와 앞뒤 공백, 이름 충돌로 붙은 ` (2)` 같은 접미사(migrateV59)를 무시한다.
@@ -285,7 +301,7 @@ export function buildServerRows(input: {
     // Docker Collector 자체의 상태: 설치 전은 대기, 보고가 끊기면 확인 필요(environmentState, 목록·머리말과 같은 판정).
     const dockerState = docker ? environmentState(docker) : undefined;
     const dockerTone: StatusTone | null = dockerState === undefined ? null : dockerState === 'install' ? 'idle' : dockerState === 'delayed' ? 'warn' : 'healthy';
-    const dockerCollectsHere = (capability: 'logs' | 'api') => Boolean(docker && (!docker.profile?.capabilities.length || docker.profile.capabilities.includes(capability)));
+    const dockerCollectsHere = (capability: 'logs' | 'api' | 'metrics') => dockerCollects({ docker }, capability);
     // 개요와 사이드바 장애 수(useFailureCount)와 같은 기준이다: 알림을 꺼도 응답하지 않는 컨테이너는 장애다.
     const containerTone = (service: AgentServiceFlat): StatusTone => service.healthy ? 'healthy' : 'error';
     // 상태, 원인, 수치는 지금 불러온 대상으로만 정한다.
@@ -307,7 +323,7 @@ export function buildServerRows(input: {
       }),
       ...(current.infrastructure ? [current.infrastructure].map((resource) => {
         const result = infrastructureState(resource);
-        return { kind: 'infrastructure' as const, id: resource.id, name: resource.name, state: result.state, detail: result.detail, text: result.detail, to: serverPath(server.id, 'infrastructure'), observedAt: resource.lastSeenAt, threshold: result.threshold };
+        return { kind: 'infrastructure' as const, id: resource.id, name: resource.name, state: result.state, detail: result.detail, text: withThreshold(result.detail, result.threshold), to: serverPath(server.id, 'infrastructure'), observedAt: resource.lastSeenAt, threshold: result.threshold };
       }) : []),
       // 수집 중인 Docker Collector도 후보다(정상): Docker Collector만 있는 서버가 '연결한 대상 없음'이 되지 않게.
       ...(docker ? [{
@@ -318,16 +334,18 @@ export function buildServerRows(input: {
       }] : []),
       ...(input.services ? containers : []).map((service) => {
         const state = containerTone(service);
-        const detail = state === 'error' ? (service.lastError || '응답 없음') : '정상';
-        return { kind: 'container' as const, id: service.key, name: service.name, state, detail, text: `${service.name} ${detail}`,
+        // 이름과 원인이 붙어 읽히지 않게 `응답 없음:` 뒤에 Docker가 보낸 오류 원문을 둔다. 개요 표의 원인 칸(detail)은 `응답 없음`만이다.
+        const detail = state === 'error' ? '응답 없음' : '정상';
+        return { kind: 'container' as const, id: service.key, name: service.name, state, detail,
+          text: state === 'error' && service.lastError ? `${service.name} 응답 없음: ${service.lastError}` : `${service.name} ${detail}`,
           to: containerPath(server.id, service.key), observedAt: service.observedAt };
       }),
       ...current.apps.map((app) => {
         const breached = breachedOf(app);
         const base = { kind: 'app' as const, id: app.id, name: app.name, observedAt: app.lastSeenAt ?? app.createdAt };
         if (breached.length > 0) {
-          // 옛 메트릭 목록의 표현: 까닭(임계값 초과)과 첫 지표 이름, 나머지 개수.
-          const detail = `${BREACHED_LABEL} ${metricTitle(breached[0])}${breached.length > 1 ? ` 외 ${breached.length - 1}개` : ''}`;
+          // 첫 지표 이름과 까닭(임계값 초과), 나머지 개수: `CPU 사용률 임계값 초과 외 2개`.
+          const detail = `${metricTitle(breached[0])} ${BREACHED_LABEL}${breached.length > 1 ? ` 외 ${breached.length - 1}개` : ''}`;
           return { ...base, state: 'warn' as const, detail, text: `${app.name} ${detail}`, to: appPath(server.id, app.id, 'metrics') };
         }
         const result = appState(app);
@@ -375,9 +393,10 @@ export function buildServerRows(input: {
         infrastructure: current.infrastructure ? infrastructureState(current.infrastructure).state : null,
         logs: worst([...logApps.map((app) => appState(app).state), ...(dockerCollectsHere('logs') ? [dockerTone!] : [])]),
         api: worst([...appsWith('api').map((app) => appState(app).state), ...(dockerCollectsHere('api') ? [dockerTone!] : [])]),
-        metrics: worst(appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state))),
+        metrics: worst([...appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state)), ...(dockerCollectsHere('metrics') ? [dockerTone!] : [])]),
       },
       containers: docker ? (input.services ? worst([dockerTone!, ...containers.map(containerTone)]) : dockerTone) : null,
+      containersUnknown: Boolean(docker) && input.services === null,
       cpu: current.infrastructure?.cpuUsage,
       memory: current.infrastructure?.memoryUsage,
       disk: current.infrastructure?.diskUsage,

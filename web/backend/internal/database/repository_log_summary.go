@@ -114,7 +114,9 @@ func newLogServiceKey(serviceID, agentID, serviceName string) logServiceKey {
 // Summary rolls up each log service's error/warn activity since `from` for the
 // logs page cards: exact counts, per-bucket counts for the sparkline, the
 // newest error (else warn), and when logs of any level last arrived. A non-empty
-// serverID keeps only the apps (direct connections) of that server.
+// serverID keeps that server's log services: its apps (direct connections) and
+// the containers of its Docker Collector, so a Docker server's overview does not
+// read "no logs" while its containers are logging.
 // ponytail: one pass over the window's error/warn rows per call; pre-aggregate at ingest if error volume makes it slow.
 func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string) ([]models.LogServiceSummary, error) {
 	bucketDur := time.Duration(bucketMins) * time.Minute
@@ -145,10 +147,12 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 	logsWhere, receiptsWhere := "", ""
 	logsArgs, receiptsArgs := []interface{}{from}, []interface{}{}
 	if serverID != "" {
-		logsWhere = ` AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?) AND COALESCE(agent_id, '') = ''`
-		receiptsWhere = ` AND owner_kind = 'direct' AND owner_id IN (SELECT id FROM observed_services WHERE server_id = ?)`
-		logsArgs = append(logsArgs, serverID)
-		receiptsArgs = append(receiptsArgs, serverID)
+		logsWhere = ` AND ((COALESCE(agent_id, '') = '' AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?))
+			OR agent_id IN (SELECT id FROM agents WHERE server_id = ?))`
+		receiptsWhere = ` AND ((owner_kind = 'direct' AND owner_id IN (SELECT id FROM observed_services WHERE server_id = ?))
+			OR (owner_kind = 'agent' AND owner_id IN (SELECT id FROM agents WHERE server_id = ?)))`
+		logsArgs = append(logsArgs, serverID, serverID)
+		receiptsArgs = append(receiptsArgs, serverID, serverID)
 	}
 
 	rows, err := DB.Query(`

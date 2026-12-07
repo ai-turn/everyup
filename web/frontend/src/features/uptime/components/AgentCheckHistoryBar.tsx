@@ -7,11 +7,13 @@ interface AgentCheckHistoryBarProps {
   agentId: string;
   refreshKey?: number;
   className?: string;
+  /** 화면 낭독기용 제목의 단계. 섹션(h2) 안에 놓이면 h3를 넘긴다. */
+  headingLevel?: 'h2' | 'h3';
 }
 
 const HISTORY_DAYS = 90;
 
-export function AgentCheckHistoryBar({ agentId, refreshKey, className }: AgentCheckHistoryBarProps) {
+export function AgentCheckHistoryBar({ agentId, refreshKey, className, headingLevel }: AgentCheckHistoryBarProps) {
   const [days, setDays] = useState<ServiceUptimeDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -33,6 +35,7 @@ export function AgentCheckHistoryBar({ agentId, refreshKey, className }: AgentCh
   return (
     <UptimeOverview
       className={className}
+      headingLevel={headingLevel}
       loading={loading}
       error={error}
       onRetry={() => setAttempt((value) => value + 1)}

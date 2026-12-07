@@ -60,7 +60,7 @@ describe('server state and cause', () => {
   });
 
   it('needs attention for an app still waiting for data, and names an outage with its duration', () => {
-    expect(rowOf(rows, 'apps')).toMatchObject({ state: 'warn', cause: { text: 'billing-api 데이터 대기 중' } });
+    expect(rowOf(rows, 'apps')).toMatchObject({ state: 'warn', cause: { text: 'billing-api 수신 대기' } });
     expect(rowOf(rows, 'down')).toMatchObject({ state: 'error', cause: { text: 'Search API 응답 없음, 5분째' } });
   });
 
@@ -89,7 +89,7 @@ describe('metric thresholds', () => {
 
   it('makes the server of an app with a breached metric need attention, ahead of healthy servers', () => {
     expect(rows.map((row) => row.server.id)).toEqual(['metrics', 'quiet']);
-    expect(metrics).toMatchObject({ state: 'warn', cause: { text: 'billing-api 임계값 초과 응답 시간', to: '/servers/metrics/apps/m-app?tab=metrics' } });
+    expect(metrics).toMatchObject({ state: 'warn', cause: { text: 'billing-api 응답 시간 임계값 초과', to: '/servers/metrics/apps/m-app?tab=metrics' } });
   });
 
   it('marks only the metrics capability, since logs only say whether data arrives', () => {
@@ -99,7 +99,7 @@ describe('metric thresholds', () => {
     const billing = metrics.targets.apps[0];
     expect(appCapabilityState(metrics, 'metrics', billing)).toEqual({ state: 'warn', label: '임계값 초과' });
     expect(appCapabilityState(metrics, 'logs', billing)).toEqual({ state: 'healthy', label: '수집 중' });
-    expect(appCapabilityState(rowOf(rows, 'quiet'), 'metrics', app('w', 'w', 'quiet', { lastSeenAt: undefined }))).toEqual({ state: 'warn', label: '데이터 대기 중' });
+    expect(appCapabilityState(rowOf(rows, 'quiet'), 'metrics', app('w', 'w', 'quiet', { lastSeenAt: undefined }))).toEqual({ state: 'warn', label: '수신 대기' });
   });
 
   it('ignores a breached metric of an app whose metrics are not connected', () => {
@@ -122,7 +122,7 @@ describe('metric thresholds', () => {
 
 describe('infrastructurePanelStatus', () => {
   it('gives the usage and its threshold as the reason', () => {
-    expect(infrastructurePanelStatus(host({ cpuUsage: 10, memoryUsage: 72.8, diskUsage: 30 }), false)).toEqual({ tone: 'warn', label: '확인 필요', detail: '메모리 72.8%, 기준 70%', stale: false });
+    expect(infrastructurePanelStatus(host({ cpuUsage: 10, memoryUsage: 72.8, diskUsage: 30 }), false)).toEqual({ tone: 'warn', label: '확인 필요', detail: '메모리 72.8%(기준 70%)', stale: false });
   });
 
   it('says why collection stopped without repeating the state', () => {
@@ -154,3 +154,36 @@ describe('mergeRules', () => {
   });
 });
 
+
+// P1(서버 상세·Docker 정확성): Docker Collector의 기능 판정은 하나이고, 컨테이너 목록 실패는 0개가 아니다.
+describe('Docker Collector capabilities and container failures', () => {
+  const quiet = { ...environment, lastSeenAt: '2026-01-01T00:00:00Z' };
+
+  it('counts metrics as collected when the profile is empty, like the setup guide', () => {
+    const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment], services: [] });
+    expect(row.capabilities.metrics).toBe('healthy');
+    const [narrow] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], services: [],
+      agents: [{ ...environment, profile: { kind: 'basic', capabilities: ['uptime', 'logs'] } } as ConnectedAgent] });
+    expect(narrow.capabilities.metrics).toBeNull();
+  });
+
+  it('names a silent Docker Collector instead of waiting for data', () => {
+    const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [quiet], services: [] });
+    expect(row.capabilities.logs).toBe('warn');
+    expect(capabilityLabel(row, 'logs', 'warn')).toBe('Docker Collector 보고 없음');
+  });
+
+  it('marks containers unknown when their list failed, and only then', () => {
+    const [failed] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment], services: null });
+    expect(failed.containersUnknown).toBe(true);
+    const [loaded] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment], services: [] });
+    expect(loaded.containersUnknown).toBe(false);
+  });
+
+  it('keeps the container name apart from the raw Docker error', () => {
+    const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment],
+      services: [{ agentId: 'agent_1', agentName: 'prod-server', key: 'web', name: 'web', checkType: 'http', endpoint: '', healthy: false, seen: true, lastError: 'dial tcp: refused' }] as never });
+    expect(row.cause?.text).toBe('web 응답 없음: dial tcp: refused');
+    expect(row.issues[0].detail).toBe('응답 없음');
+  });
+});

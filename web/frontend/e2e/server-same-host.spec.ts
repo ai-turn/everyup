@@ -52,7 +52,10 @@ test('merging a Docker server next to an OpenTelemetry Collector asks which host
   const source = merge.getByRole('group', { name: '호스트 지표 출처' });
   await expect(source).toBeVisible();
   const submit = merge.getByRole('button', { name: '합치기' });
-  await expect(submit).toBeDisabled();
+  // 고르지 않고 누르면 합치지 않고 출처를 고르라고 알린다(제출 버튼을 미리 끄지 않는다).
+  await submit.click();
+  await expect(source).toHaveAccessibleDescription('호스트 지표를 받을 출처를 선택하세요.');
+  await expect(source.getByRole('radio', { name: /^Docker Collector/ })).toBeFocused();
   await source.getByRole('radio', { name: /^OpenTelemetry Collector/ }).check();
   await submit.click();
   // Docker Collector의 수집에서 인프라를 뺐으니 서버에서 실행할 적용 명령을 연다.

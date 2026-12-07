@@ -670,9 +670,11 @@ function mockLogHistogram(endpoint: string) {
 // Hourly error/warn buckets for the logs page cards, newest last: errors keyed by
 // hours ago, plus a warn every `warnEvery` hours.
 // serverId가 있으면 백엔드처럼 그 서버의 앱만 센다(Docker 서비스는 빠진다).
-function mockLogScopes(scenario: MockScenario, serverId = '') {
+// 서버로 좁힌 요약은 백엔드처럼 그 서버의 Docker Collector 컨테이너 로그도 담는다(withDocker). 패턴은 직접 연결 앱만이다.
+function mockLogScopes(scenario: MockScenario, serverId = '', withDocker = false) {
+  const dockerHere = new Set(scenarioAgents(scenario).filter(agent => agent.serverId === serverId).map(agent => agent.id));
   return [
-    ...(serverId ? [] : scenarioServices(scenario)).map(service => ({
+    ...scenarioServices(scenario).filter(service => !serverId || (withDocker && dockerHere.has(service.agentId))).map(service => ({
       agentId: service.agentId, serviceName: service.name,
       data: serviceTelemetry.get(`${service.agentId}/${service.key}`),
     })),
@@ -683,7 +685,7 @@ function mockLogScopes(scenario: MockScenario, serverId = '') {
 }
 
 function mockLogSummary(scenario: MockScenario, serverId = ''): LogServiceSummary[] {
-  return mockLogScopes(scenario, serverId).map(({ data, ...scope }) => {
+  return mockLogScopes(scenario, serverId, true).map(({ data, ...scope }) => {
     const rows = data?.logs ?? [];
     const recent = rows.filter(log => new Date(log.createdAt).getTime() >= nowAgent - 86_400_000);
     const buckets = new Map<string, LogServiceSummary['buckets'][number]>();

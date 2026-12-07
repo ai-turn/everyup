@@ -88,7 +88,7 @@ test('an app with a metric over its threshold makes its server need attention an
   // 확인 필요가 정상보다 앞이다.
   await expect(rows.first()).toContainText('metrics-01');
   await expect(rows.first().getByRole('cell').nth(1)).toContainText('확인 필요');
-  await expect(rows.first().getByRole('cell').nth(1)).toContainText('billing-api 임계값 초과 응답 시간');
+  await expect(rows.first().getByRole('cell').nth(1)).toContainText('billing-api 응답 시간 임계값 초과');
   await expect(rows.nth(1).getByRole('cell').nth(1)).toContainText('정상');
 
   await rows.first().getByRole('link', { name: 'metrics-01' }).click();
@@ -96,6 +96,6 @@ test('an app with a metric over its threshold makes its server need attention an
   const tabs = page.getByRole('tablist', { name: '서버 기능' });
   await expect(tabs.getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
   await expect(tabs.getByRole('tab', { name: /^로그/ }).getByRole('img')).toHaveCount(0);
-  await expect(page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).getByRole('link', { name: 'billing-api 임계값 초과 응답 시간' }))
+  await expect(page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).getByRole('link', { name: 'billing-api 응답 시간 임계값 초과' }))
     .toHaveAttribute('href', /\/servers\/metrics\/apps\/m-app\?tab=metrics$/);
 });

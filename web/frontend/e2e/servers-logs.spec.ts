@@ -97,7 +97,7 @@ test('connecting logs to an empty server keeps the key guidance open and the app
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/apps/observed_mock_[^/?]+\\?tab=logs$`));
   await expect(appTitle(page, 'staging-logs')).toBeVisible();
-  await expect(appHeader(page).getByText('데이터 대기 중', { exact: true })).toBeVisible();
+  await expect(appHeader(page).getByText('수신 대기', { exact: true })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: '로그를 연결했습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 
@@ -105,7 +105,7 @@ test('connecting logs to an empty server keeps the key guidance open and the app
   await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL(/\/servers$/);
-  await expect(emptyRow).toContainText('staging-logs 데이터 대기 중');
+  await expect(emptyRow).toContainText('staging-logs 수신 대기');
 });
 
 test('adding logs to an existing app offers only this server\'s apps and keeps the app here', async ({ page }) => {
@@ -180,7 +180,7 @@ test('stopping the connection sits in the status row and shows the app as inacti
   await expect(stop.locator('xpath=..')).toContainText('수집 중');
   await stop.click();
   await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
-  await expect(appHeader(page).getByText('연결 비활성화됨', { exact: true })).toBeVisible();
+  await expect(appHeader(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
   await expect(stop).toHaveCount(0);
 });
 

@@ -74,7 +74,7 @@ test.describe('1280px', () => {
     await expect(page.locator('.recharts-reference-line text')).toHaveCount(0);
     // 바깥 섹션(인프라)도 CPU 제목을 품으므로 가장 안쪽인 카드를 고른다.
     const cpu = page.locator('section').filter({ has: page.getByRole('heading', { name: 'CPU', exact: true }) }).last();
-    await expect(cpu.getByText('확인 필요 70%')).toBeVisible();
+    await expect(cpu.getByText('확인 필요 기준 70%')).toBeVisible();
   });
 });
 

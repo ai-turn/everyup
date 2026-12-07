@@ -138,7 +138,7 @@ test.describe('at 1440x1000', () => {
     await page.goto(`./servers/${EDGE}/infrastructure`);
     // 상태 줄과, 기준을 넘은 차트(메모리)의 머리가 같은 말(확인 필요)을 쓴다.
     await expect(panel(page).getByText('확인 필요', { exact: true }).first()).toBeVisible();
-    await expect(panel(page).getByText(/메모리 72\.8%, 기준 70%/)).toBeVisible();
+    await expect(panel(page).getByText(/메모리 72\.8%\(기준 70%\)/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'edge-host-01' })).toHaveCount(1);
     await expect(panel(page).getByRole('heading', { name: '인프라 추세' })).toHaveCount(0);
 
@@ -184,7 +184,7 @@ test.describe('at 1440x1000', () => {
     await page.keyboard.press('Enter');
     await expect(panel(page).getByRole('button', { name: 'API Key 재발급' })).toBeVisible();
 
-    // 대상 상세의 머리말도 속성을 접어 두고(G안), 연결 중지와 마지막 수집은 상태 줄에 있다.
+    // 대상 상세의 머리말도 속성을 접어 두고(G안), 연결 중지와 마지막 수신은 상태 줄에 있다.
     await page.goto(`./servers/${EDGE}/apps/observed_mock_checkout`);
     await expect(appHeader(page).getByRole('button', { name: 'API Key 재발급' })).toBeHidden();
     await appHeader(page).locator('summary').click();
@@ -255,11 +255,11 @@ test.describe('the cause link on a tab with one target', () => {
     await serve(page, [{ id: 'a1', name: 'worker', serverId: 's1', signals: ['logs'], isActive: true, createdAt: at, updatedAt: at } as ObservedService]);
     await page.goto('./servers/s1/logs');
     await expect(page.getByRole('table', { name: '앱 그리드' })).toBeVisible();
-    const cause = serverHeader(page).getByRole('link', { name: 'worker 데이터 대기 중' });
+    const cause = serverHeader(page).getByRole('link', { name: 'worker 수신 대기' });
     await expect(cause).toHaveAttribute('href', /\/servers\/s1\/apps\/a1$/);
     await cause.click();
     await expect(page.getByRole('heading', { level: 1, name: 'worker' })).toBeVisible();
-    await expect(appHeader(page).getByText('데이터 대기 중', { exact: true })).toBeVisible();
+    await expect(appHeader(page).getByText('수신 대기', { exact: true })).toBeVisible();
   });
 
   test('the uptime tab with its only monitor down lists it and links the cause to its page', async ({ page }) => {

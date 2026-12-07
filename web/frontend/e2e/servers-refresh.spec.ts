@@ -98,7 +98,7 @@ test('a failed app refresh keeps the log and API app lists but marks them unveri
 
   // API 요청 탭의 앱 목록도 이전 목록이 남고, 앱의 상태는 확인 불가다.
   await tablist(page).getByRole('tab', { name: /^API 요청/ }).click();
-  await expect(appRows(page, 'API 요청 앱').filter({ hasText: 'orders-api' })).toContainText('확인 불가');
+  await expect(appRows(page, 'API 요청을 보내는 앱').filter({ hasText: 'orders-api' })).toContainText('확인 불가');
 
   state.failures.clear();
   await page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' }).getByRole('button', { name: '다시 시도', exact: true }).click();
@@ -495,16 +495,16 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   const second: ObservedService = { ...app, id: 'a2', name: 'billing-api', signals: ['logs', 'traces', 'metrics'] };
   const state = await mockServer(page, { apps: [second] });
   await page.goto('./servers/s1/api');
-  await expect(appRows(page, 'API 요청 앱')).toHaveCount(2);
-  await expect(appRows(page, 'API 요청 앱').first()).not.toContainText('확인 불가');
+  await expect(appRows(page, 'API 요청을 보내는 앱')).toHaveCount(2);
+  await expect(appRows(page, 'API 요청을 보내는 앱').first()).not.toContainText('확인 불가');
   state.failures.add('/observed-services');
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   for (const name of ['orders-api', 'billing-api']) {
-    await expect(appRows(page, 'API 요청 앱').filter({ hasText: name })).toContainText('확인 불가');
+    await expect(appRows(page, 'API 요청을 보내는 앱').filter({ hasText: name })).toContainText('확인 불가');
   }
   await tablist(page).getByRole('tab', { name: /^메트릭/ }).click();
-  await expect(appRows(page, '메트릭 앱').filter({ hasText: 'billing-api' })).toContainText('확인 불가');
+  await expect(appRows(page, '메트릭을 보내는 앱').filter({ hasText: 'billing-api' })).toContainText('확인 불가');
 
   // 앱 페이지는 서버 데이터를 새로 불러온다. 처음부터 실패하면 앱이 없다고 하지 않고 불러오지 못했다고 한다.
   await tablist(page).getByRole('tab', { name: /^로그/ }).click();
@@ -513,7 +513,7 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   state.failures.clear();
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'orders-api' })).toBeVisible();
-  // 앱 페이지에서 다시 불러오다 실패하면 이전 앱을 두고, 머리말의 상태는 확인 불가이며 마지막 수집 시각을 숨긴다.
+  // 앱 페이지에서 다시 불러오다 실패하면 이전 앱을 두고, 머리말의 상태는 확인 불가이며 마지막 수신 시각을 숨긴다.
   state.failures.add('/observed-services');
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
@@ -531,8 +531,8 @@ test('the metrics panel of an app over a threshold says so, like its tab', async
   });
   await page.goto('./servers/s1/metrics');
   await expect(tablist(page).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
-  await expect(appRows(page, '메트릭 앱').filter({ hasText: 'orders-api' })).toContainText('임계값 초과');
-  await page.getByRole('table', { name: '메트릭 앱' }).getByRole('link', { name: 'orders-api' }).click();
+  await expect(appRows(page, '메트릭을 보내는 앱').filter({ hasText: 'orders-api' })).toContainText('임계값 초과');
+  await page.getByRole('table', { name: '메트릭을 보내는 앱' }).getByRole('link', { name: 'orders-api' }).click();
   // 앱 페이지의 상태 줄과 메트릭 탭도 같은 판정이다.
   const statusLine = appHeader(page).getByText('연결 중지', { exact: true }).locator('xpath=ancestor::div[1]');
   await expect(statusLine.getByText('임계값 초과', { exact: true })).toBeVisible();
@@ -627,13 +627,13 @@ test('the overview tab says which section failed to load and retries it in place
   const uptime = page.getByRole('region', { name: '업타임 90일' });
   await expect(logs.getByRole('alert')).toHaveText(/로그를 불러오지 못했습니다/);
   await expect(logs).not.toContainText('오류·경고 없음');
-  await expect(uptime.getByRole('alert')).toHaveText(/90일 이력을 불러오지 못했습니다/);
-  await expect(uptime.getByText(/장애 \d+일/)).toHaveCount(0);
+  await expect(uptime.getByText(/90일 이력을 불러오지 못했습니다/)).toBeVisible();
+  await expect(uptime.getByText(/절반 이상 실패 \d+일/)).toHaveCount(0);
 
   state.failures.clear();
   await logs.getByRole('button', { name: '다시 시도' }).click();
   // 이 서버는 로그를 한 번도 받지 않았다. 받기 전에는 오류가 없다고 단정하지 않는다.
   await expect(logs).toContainText('아직 받은 로그 없음');
   await uptime.getByRole('button', { name: '다시 시도' }).click();
-  await expect(uptime.getByText('장애 0일')).toBeVisible();
+  await expect(uptime.getByText(/일부 실패 0일, 절반 이상 실패 0일/)).toBeVisible();
 });

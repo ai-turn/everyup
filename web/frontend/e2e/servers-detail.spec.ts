@@ -41,9 +41,10 @@ test('capabilities without targets read as not connected yet', async ({ page }) 
   await expect(tablist(page).getByRole('tab', { name: /^로그\W*앱 1개$/ })).toBeVisible();
   const connectable = page.getByRole('region', { name: '연결할 수 있는 기능' });
   // Docker Collector가 없는 서버는 설치를 마지막에 더한다(ADR 0012).
-  await expect(connectable.getByRole('button')).toHaveText(['인프라 연결', '메트릭 연결', 'Docker Collector 설치']);
+  // 기능 탭으로 옮기는 것은 링크, 설치 창을 여는 것은 버튼이다.
+  await expect(connectable.locator('a, button')).toHaveText(['인프라 연결', '메트릭 연결', 'Docker Collector 설치']);
   // 연결은 데이터가 보일 탭에서 시작한다: 그 탭으로 옮기면서 대화 상자를 연다. 새로고침하면 다시 열리지 않는다.
-  await connectable.getByRole('button', { name: '메트릭 연결' }).click();
+  await connectable.getByRole('link', { name: '메트릭 연결' }).click();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/metrics$/);
   const dialog = page.getByRole('dialog', { name: '메트릭 연결' });
   await expect(dialog).toBeVisible();
@@ -83,10 +84,10 @@ test('a server without targets offers to connect the first capability', async ({
   await page.goto('./servers/server_mock_staging_empty');
   const panel = page.getByRole('tabpanel');
   await expect(panel.getByText('아직 연결한 기능이 없습니다')).toBeVisible();
-  await expect(panel.getByRole('button', { name: '업타임 모니터 추가' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: '업타임 모니터 추가' })).toBeVisible();
   await expect(panel.getByRole('region', { name: '연결된 기능' })).toHaveCount(0);
   await expect(panel.getByRole('region', { name: '연결할 수 있는 기능' })).toHaveCount(0);
-  await panel.getByRole('button', { name: '업타임 모니터 추가' }).click();
+  await panel.getByRole('link', { name: '업타임 모니터 추가' }).click();
   await expect(page).toHaveURL(/\/servers\/server_mock_staging_empty\/uptime$/);
   await expect(page.getByRole('tabpanel')).toContainText('이 서버의 업타임 모니터를 추가하세요');
 });

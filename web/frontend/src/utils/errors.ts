@@ -53,10 +53,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   SERVICE_EXISTS: '이미 있는 ID입니다. 다른 ID를 입력하세요.',
   SERVER_NAME_TAKEN: '같은 이름의 서버가 이미 있습니다. 다른 이름을 입력하세요.',
   // 서버 옮기기·합치기(handlers/servers.go serverWriteError). 서버 하나에 인프라 리소스와 Docker Collector는 하나씩이다.
-  SERVER_HAS_INFRASTRUCTURE: '그 서버에는 이미 인프라 리소스가 있습니다. 다른 서버를 고르세요.',
-  SERVER_HAS_DOCKER: '그 서버에는 이미 Docker Collector가 있습니다. 다른 서버를 고르세요.',
+  SERVER_HAS_INFRASTRUCTURE: '그 서버에는 이미 인프라 리소스가 있습니다. 다른 서버를 선택하세요.',
+  SERVER_HAS_DOCKER: '그 서버에는 이미 Docker Collector가 있습니다. 다른 서버를 선택하세요.',
   SERVER_HAS_TWO_DOCKER: '두 서버 모두 Docker Collector가 있어서 합칠 수 없습니다. 서버 하나에 Docker Collector는 하나입니다.',
-  INFRASTRUCTURE_SOURCE_REQUIRED: '호스트 지표를 받을 출처를 고르세요.',
+  INFRASTRUCTURE_SOURCE_REQUIRED: '호스트 지표를 받을 출처를 선택하세요.',
   SSRF_BLOCKED: '보안상 허용되지 않는 주소입니다. 외부에서 접속할 수 있는 다른 주소를 입력하세요.',
   // 업타임 모니터와 알림 채널(웹훅·이메일·ntfy)이 같은 스위치를 쓴다(netguard).
   PRIVATE_TARGET_BLOCKED: '내부 주소입니다. EveryUp 서버에 EVERYUP_ALLOW_PRIVATE_NETWORKS=true를 설정하면 쓸 수 있습니다.',

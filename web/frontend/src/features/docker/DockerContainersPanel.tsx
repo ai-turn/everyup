@@ -1,171 +1,215 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { EmptyState, List, ListRow, ListViewToggle, ResourceCardHeader, ResourceTable, Section, Tooltip } from '../../components/common';
+import { CELL_SECONDARY, EmptyState, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
-import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
+import { getErrorMessage } from '../../utils/errors';
+import { formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { AgentCheckHistoryBar } from '../uptime/components/AgentCheckHistoryBar';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
+import { IncidentBanners } from '../servers/components/IncidentBanners';
+import { serverPath } from '../servers/serverPaths';
+import type { TargetIssue } from '../servers/serverStatus';
 import { containerPath } from './dockerPaths';
-import { metricTitle } from '../metrics/metricPresentation';
+import { byContainerState, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_METRIC, NO_STATUS_CODE } from './containerValues';
 import { Container } from 'lucide-react';
 
-// Formats a representative metric value; OTel bytes ("By") as KB/MB/GB, else a rounded number with its unit appended.
-function formatMetricValue(v: number, unit?: string): string {
-  if (unit === 'By') {
-    const abs = Math.abs(v);
-    if (abs >= 1024 ** 3) return `${(v / 1024 ** 3).toFixed(1)}GB`;
-    if (abs >= 1024 ** 2) return `${(v / 1024 ** 2).toFixed(1)}MB`;
-    if (abs >= 1024) return `${(v / 1024).toFixed(1)}KB`;
-    return `${Math.round(v)}B`;
-  }
-  const r = Math.round(v * 100) / 100;
-  return unit && unit !== '1' ? `${r}${unit}` : String(r);
-}
+/** 부가 정보 하나의 상태: undefined는 불러오는 중, null은 실패, 배열은 받은 것(빈 배열은 정말 없음). 셋을 한 모양으로 뭉치지 않는다(§2.8). */
+type Loaded<T> = T | null | undefined;
 
-// 아는 지표는 표시 이름(메트릭 탭과 같다), 모르는 지표는 점 이름의 끝 두 마디("jvm.memory.used" → "memory.used"). 원래 이름은 툴팁에 있다.
-const metricLabel = (name: string) => {
-  const title = metricTitle({ metricName: name });
-  return title !== name ? title : name.split('.').slice(-2).join('.');
-};
+/** 장애 이력은 다섯 건을 먼저 보이고 나머지는 펼친다. 백엔드에서 받는 최대 건수가 HISTORY_LIMIT다. */
+const HISTORY_PREVIEW = 5;
+const HISTORY_LIMIT = 100;
 
-// 상태 코드는 HTTP 체크에만 있다. TCP 체크는 0을 보내므로 값이 없는 것으로 쓴다.
-const statusCode = (service: AgentServiceFlat) => service.lastStatus || '-';
+const METRIC_FAILED = '확인 불가';
 
-/** 컨테이너 하나의 카드. 상태·응답 시간·상태 코드는 목록 응답 그대로이고, 대표 지표는 그 컨테이너가 보낸 OTel 지표다. */
-function ContainerCard({ serverId, service, metric, returnTo }: { serverId: string; service: AgentServiceFlat; metric?: OtelServiceMetric; returnTo: string }) {
+/** 컨테이너 하나의 카드. 링크의 이름은 컨테이너 이름과 상태다(카드 전체 글자를 읽지 않고, 상태를 빼지도 않는다). */
+function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: { serverId: string; service: AgentServiceFlat; metric?: OtelServiceMetric; metricsFailed: boolean; returnTo: string }) {
+  const nameId = useId();
+  const statusId = useId();
+  const latency = containerLatency(service);
+  const statusCode = containerStatusCode(service);
+  // 카드는 링크 하나라 안쪽에 Tab 지점(툴팁)을 두지 않는다. `-`의 뜻은 화면 낭독기에만 글로 준다.
+  const empty = (reason: string) => <NoValue focusable={false} className="text-text-faint" reason={reason} />;
   return (
-    <Link to={containerPath(serverId, service.key)} state={{ returnTo }} aria-label={service.name}
-      className="card-interactive group bg-surface border border-border rounded-xl p-4 flex flex-col gap-heading">
+    <Link to={containerPath(serverId, service.key)} state={{ returnTo }} aria-labelledby={`${nameId} ${statusId}`}
+      className="card-interactive bg-surface border border-border rounded-xl p-4 flex flex-col gap-heading">
       <ResourceCardHeader
-        title={<h3 className="truncate type-card-title text-text group-hover:text-text">{service.name}</h3>}
+        title={<h3 id={nameId} className="wrap-anywhere type-card-title text-text">{service.name}</h3>}
         subtitle={service.runtime ?? service.checkType}
-        status={<DockerUptimeStatus service={service} />}
+        status={<span id={statusId}><DockerUptimeStatus service={service} /></span>}
       />
-      <div className="grid grid-cols-3 gap-3 type-control">
-        <div className="min-w-0">
-          <div className="type-caption text-text-faint">응답 시간</div>
-          <div className="font-medium tabular-nums text-text truncate">{service.lastLatency ?? '-'}</div>
+      <dl className="grid grid-cols-3 gap-3 type-control">
+        <div className="min-w-0 space-y-intra">
+          <dt className="type-caption text-text-faint">응답 시간</dt>
+          <dd className="font-medium tabular-nums text-text">{latency ?? empty(NO_LATENCY(service))}</dd>
         </div>
-        <div className="min-w-0">
-          <div className="type-caption text-text-faint">상태 코드</div>
-          <div className="font-medium tabular-nums text-text truncate">{statusCode(service)}</div>
+        <div className="min-w-0 space-y-intra">
+          <dt className="type-caption text-text-faint">상태 코드</dt>
+          <dd className="font-medium tabular-nums text-text">{statusCode ?? empty(NO_STATUS_CODE)}</dd>
         </div>
-        {metric && (
-          <div className="min-w-0">
-            <Tooltip content={metric.metricName}><div className="type-caption text-text-faint truncate">{metricLabel(metric.metricName)}</div></Tooltip>
-            <div className="font-medium tabular-nums text-text truncate">{formatMetricValue(metric.value, metric.unit)}</div>
+        {(metric || metricsFailed) && (
+          <div className="min-w-0 space-y-intra">
+            <dt className="type-caption text-text-faint">{metric ? <Tooltip content={metric.metricName}><span className="block truncate">{metricLabel(metric.metricName)}</span></Tooltip> : '메트릭'}</dt>
+            <dd className="font-medium tabular-nums text-text">{metric ? formatMetricValue(metric.value, metric.unit) : <span className="text-text-faint">{METRIC_FAILED}</span>}</dd>
           </div>
         )}
-      </div>
-      {!service.healthy && service.lastError && <p className="type-caption text-crit-text truncate -mt-1">{service.lastError}</p>}
+      </dl>
+      {!service.healthy && service.lastError && <p className="-mt-1 line-clamp-2 wrap-anywhere type-caption-stack text-crit-text">{service.lastError}</p>}
     </Link>
   );
 }
 
-/**
- * 서버의 컨테이너 탭(ADR 0012). 옛 Docker 환경 개요의 본문이다: 진행 중 장애, 컨테이너 목록, 90일 체크 기록, 장애 이력과 타임라인.
- * 장애 이력·타임라인·대표 지표는 부가 정보라 각자 실패해도 목록은 그대로다.
- */
-export function DockerContainersPanel({ serverId, agentId, containers, refreshToken }: { serverId: string; agentId: string; containers: AgentServiceFlat[]; refreshToken: number }) {
-  const { view, setView, returnTo } = useListView();
-  const [incidents, setIncidents] = useState<AgentIncident[]>([]);
-  const [events, setEvents] = useState<AgentEvent[]>([]);
-  const [metrics, setMetrics] = useState<Record<string, OtelServiceMetric>>({});
+/** 부가 정보 구역의 본문: 불러오는 중이면 자리 표시, 실패면 다시 시도, 없으면 한 줄, 있으면 내용. */
+function SideState<T>({ value, error, label, failTitle, empty, onRetry, children }: {
+  value: Loaded<T[]>; error: string; label: string; failTitle: string; empty: string; onRetry: () => void; children: (rows: T[]) => ReactNode;
+}) {
+  if (value === undefined) return <div role="status" className="h-24 rounded-md bg-surface-hover"><span className="sr-only">{label} 불러오는 중…</span></div>;
+  if (value === null) return <LoadErrorBanner inline title={failTitle} message={error} onRetry={onRetry} />;
+  if (value.length === 0) return <p className="py-3 type-body text-text-muted">{empty}</p>;
+  return <>{children(value)}</>;
+}
+
+/** 부가 정보 하나를 불러온다. 다시 불러오는 동안에는 이전 값을 두고, 실패하면 null이다. */
+function useSide<T>(load: () => Promise<T[] | null | undefined>, key: string) {
+  const [value, setValue] = useState<Loaded<T[]>>(undefined);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    api.getAgentIncidents(agentId).then((rows) => { if (alive) setIncidents(rows ?? []); }, () => {});
-    api.getAgentEvents(agentId, 8).then((rows) => { if (alive) setEvents(rows ?? []); }, () => {});
-    api.getAgentServiceMetrics(agentId).then((rows) => { if (alive) setMetrics(Object.fromEntries((rows ?? []).map((m) => [m.serviceName, m]))); }, () => {});
+    load().then((rows) => { if (alive) setValue(rows ?? []); }, (cause: unknown) => { if (alive) { setValue(null); setError(getErrorMessage(cause)); } });
     return () => { alive = false; };
-  }, [agentId, refreshToken]);
+  }, [key, attempt]); // eslint-disable-line react-hooks/exhaustive-deps -- load는 key로 정해지는 호출이다.
+  return { value, error, retry: () => { setValue(undefined); setAttempt((n) => n + 1); } };
+}
 
-  const active = incidents.filter((incident) => incident.active);
-  const banner = active[0];
+interface DockerContainersPanelProps {
+  serverId: string;
+  agentId: string;
+  containers: AgentServiceFlat[];
+  /** 지금 장애인 컨테이너(서버 행의 issues). 배너 문장은 서버 머리말의 원인과 같다. */
+  issues: TargetIssue[];
+  /** 컨테이너 목록을 불러오지 못했다. 0개가 아니라 확인 불가다. */
+  failed: boolean;
+  /** Docker Collector를 아직 설치하지 않았다. 컨테이너가 없는지 아직 모른다. */
+  installing: boolean;
+  onRetry: () => void;
+  /** 머리말의 새로고침과 30초 자동 갱신마다 오른다. 장애 이력·이벤트·90일 기록·대표 메트릭도 함께 다시 불러온다. */
+  refreshToken: number;
+}
+
+/**
+ * 서버의 컨테이너 탭(ADR 0012). 옛 Docker 환경 개요의 본문이다: 진행 중 장애, 컨테이너 목록, 90일 체크 기록, 장애 이력과 이벤트.
+ * 장애 이력·이벤트·대표 메트릭은 부가 정보라 각자 실패해도 목록은 그대로다. 실패는 그 구역에서 다시 시도한다.
+ */
+export function DockerContainersPanel({ serverId, agentId, containers, issues, failed, installing, onRetry, refreshToken }: DockerContainersPanelProps) {
+  const { view, setView, returnTo } = useListView();
+  const key = `${agentId}:${refreshToken}`;
+  const incidents = useSide<AgentIncident>(() => api.getAgentIncidents(agentId, 30, HISTORY_LIMIT), key);
+  const events = useSide<AgentEvent>(() => api.getAgentEvents(agentId, 8), key);
+  const metrics = useSide<OtelServiceMetric>(() => api.getAgentServiceMetrics(agentId), key);
+  const metricOf = Object.fromEntries((metrics.value ?? []).map((m) => [m.serviceName, m]));
+  const metricsFailed = metrics.value === null;
+  const [allHistory, setAllHistory] = useState(false);
   const to = (key: string) => containerPath(serverId, key);
+  const sorted = [...containers].sort(byContainerState);
+  const shown = !failed && containers.length > 0;
+
+  const historyCount = incidents.value ? `${incidents.value.length}${incidents.value.length >= HISTORY_LIMIT ? '건 이상' : '건'}` : undefined;
 
   return (
-    <div className="space-y-section">
-      {banner && (
-        <Link to={to(banner.key)} className="w-full flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-left hover:bg-surface-hover transition-colors">
-          <StatusShape tone="error" />
-          <span className="type-label text-text truncate">진행 중 장애: {banner.serviceName}</span>
-          <span className="type-caption text-text-muted shrink-0">
-            {formatDuration(banner.durationSec)} 경과{active.length > 1 && ` · +${active.length - 1}`}
-          </span>
-        </Link>
-      )}
+    <div className="@container space-y-section">
+      <IncidentBanners issues={issues} />
 
-      <Section title="컨테이너" meta={`${containers.length}개`} actions={<ListViewToggle view={view} onChange={setView} />}>
-        {containers.length === 0 ? (
-          <EmptyState icon={Container} title="발견된 컨테이너가 없습니다" />
+      <Section title="컨테이너" meta={shown ? `${containers.length}개` : undefined} actions={shown && <ListViewToggle view={view} onChange={setView} />}>
+        {failed ? (
+          <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />
+        ) : containers.length === 0 ? (
+          installing ? <p className="py-3 type-body text-text-muted">아직 받은 데이터 없음</p>
+            : <EmptyState icon={Container} title="발견한 컨테이너가 없습니다" description="Docker Collector가 실행 중인 컨테이너를 찾으면 여기에 나타납니다."
+              action={{ to: serverPath(serverId), label: '설정 가이드 보기' }} />
         ) : view === 'grid' ? (
-          <ResourceTable rows={containers} rowKey={(row) => row.key} ariaLabel="컨테이너 그리드" columns={[
-            { key: 'state', label: '상태', className: 'w-24 sm:w-28', render: (row) => <DockerUptimeStatus service={row} /> },
+          <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 그리드" columns={[
+            // 이름이 첫 열이다(행의 주인공, 줄을 바꾼다). 상태는 끝 열에서 모양과 낱말로 말한다: 일시정지·확인 대기·수집 지연을 가른다.
             { key: 'name', label: '컨테이너', render: (row) => <>
-              <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block truncate font-medium text-text">{row.name}</Link>
-              <p className="mt-1 type-caption text-text-muted">{row.runtime || row.checkType}</p>
-              <p className="mt-2 truncate font-mono text-xs text-text-muted @3xl:hidden">{row.endpoint}</p>
-              <p className="mt-1 type-caption text-text-muted @2xl:hidden">응답 {row.lastLatency ?? '-'} · 상태 코드 {statusCode(row)}</p>
+              <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>
+              <p className={`${CELL_SECONDARY} text-text-muted`}>{row.runtime || row.checkType}</p>
+              {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @3xl:hidden`} />}
+              <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @2xl:hidden`}>
+                응답 시간 {containerLatency(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_LATENCY(row)} />} · 상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_STATUS_CODE} />}
+              </p>
             </> },
-            { key: 'endpoint', label: '체크 주소', hideBelow: '@3xl', render: (row) => <Tooltip content={row.endpoint} focusable><p className="truncate font-mono text-xs text-text-muted">{row.endpoint}</p></Tooltip> },
-            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{row.lastLatency ?? '-'}</span> },
-            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{statusCode(row)}</span> },
-            { key: 'metric', label: '메트릭', className: 'w-40', hideBelow: '@4xl', render: (row) => metrics[row.name]
-              ? <div className="space-y-intra"><Tooltip content={metrics[row.name].metricName} focusable><p className="truncate type-caption text-text-muted">{metricLabel(metrics[row.name].metricName)}</p></Tooltip><p className="tabular-nums">{formatMetricValue(metrics[row.name].value, metrics[row.name].unit)}</p></div>
-              : '-' },
+            { key: 'endpoint', label: '체크 주소', hideBelow: '@3xl', render: (row) => row.endpoint
+              ? <Truncate as="p" text={row.endpoint} className="font-mono type-caption-stack text-text-muted" />
+              : <NoValue className="text-text-faint" reason="Docker 상태 체크는 주소가 없습니다" /> },
+            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue className="text-text-faint" reason={NO_LATENCY(row)} />}</span> },
+            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerStatusCode(row) ?? <NoValue className="text-text-faint" reason={NO_STATUS_CODE} />}</span> },
+            { key: 'metric', label: '메트릭', className: 'w-40', hideBelow: '@4xl', render: (row) => {
+              const metric = metricOf[row.name];
+              if (metricsFailed) return <span className="type-caption text-text-faint">{METRIC_FAILED}</span>;
+              if (!metric) return <NoValue className="text-text-faint" reason={NO_METRIC} />;
+              return <div className="space-y-intra"><Truncate as="p" text={metricLabel(metric.metricName)} className="type-caption-stack text-text-muted" /><p className="tabular-nums">{formatMetricValue(metric.value, metric.unit)}</p></div>;
+            } },
+            { key: 'state', label: '상태', className: 'w-24 @sm:w-28', render: (row) => <DockerUptimeStatus service={row} /> },
           ]} />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {containers.map((service) => <ContainerCard key={service.key} serverId={serverId} service={service} metric={metrics[service.name]} returnTo={returnTo} />)}
+          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @6xl:grid-cols-3">
+            {sorted.map((service) => <ContainerCard key={service.key} serverId={serverId} service={service} metric={metricOf[service.name]} metricsFailed={metricsFailed} returnTo={returnTo} />)}
           </div>
         )}
       </Section>
 
-      {/* 90일 체크 기록은 낮고 넓은 막대라 폭 전체 한 줄이다. */}
-      {containers.length > 0 && <AgentCheckHistoryBar agentId={agentId} />}
+      {shown && <>
+        {/* 90일 체크 기록은 낮고 넓은 막대라 폭 전체 한 줄이다. */}
+        <Section title="업타임" meta="90일">
+          <AgentCheckHistoryBar agentId={agentId} refreshKey={refreshToken} headingLevel="h3" />
+        </Section>
 
-      {/* 장애 이력 | 타임라인: 카드 없이 제목과 간격으로 나눈 두 구역(DESIGN.md §3.1) */}
-      {containers.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <section>
-            <h3 className="mb-4 type-card-title text-text">장애 이력 · 30일</h3>
-            {incidents.length === 0 ? (
-              <p className="type-body text-text-muted py-4 text-center">최근 30일간 장애가 없습니다</p>
-            ) : (
-              <List>
-                {incidents.slice(0, 5).map((incident) => (
-                  <ListRow
-                    key={`${incident.key}-${incident.startedAt}`}
-                    to={to(incident.key)}
-                    marker={<StatusShape tone={incident.active ? 'error' : 'healthy'} size={8} />}
-                    title={incident.serviceName}
-                    detail={`${formatIncidentTime(incident.startedAt)} 시작 · ${formatDuration(incident.durationSec)}`}
-                    detailSize="caption"
-                    trailing={<span className={incident.active ? 'text-crit-text' : 'text-ok-text'}>{incident.active ? '진행 중' : '해결'}</span>}
-                  />
-                ))}
-              </List>
-            )}
-          </section>
-          <section>
-            <h3 className="mb-4 type-card-title text-text">타임라인</h3>
-            {events.length === 0 ? (
-              <p className="type-body text-text-muted py-4 text-center">최근 이벤트가 없습니다</p>
-            ) : (
-              <div className="space-y-intra">
-                {events.map((event) => (
-                  <div key={event.id} className="flex items-baseline gap-2 py-1.5">
-                    <span className="type-caption tabular-nums text-text-faint w-10 shrink-0">{formatClock(event.time)}</span>
-                    <Tooltip content={event.message} focusable><span className="type-caption text-text-muted min-w-0 truncate">{event.message || event.type}</span></Tooltip>
+        {/* 장애 이력 | 이벤트: 카드 없이 제목과 간격으로 나눈 두 구역(DESIGN.md §3.1). 놓인 자리의 폭으로 나란히 둔다. */}
+        <div className="grid grid-cols-1 gap-x-10 gap-y-section @4xl:grid-cols-2">
+          <Section title="장애 이력" meta={historyCount ? `30일 · ${historyCount}` : '30일'}>
+            <SideState value={incidents.value} error={incidents.error} label="장애 이력" failTitle="장애 이력을 불러오지 못했습니다" empty="30일 동안 장애 없음" onRetry={incidents.retry}>
+              {(rows) => <>
+                <List>
+                  {(allHistory ? rows : rows.slice(0, HISTORY_PREVIEW)).map((incident) => (
+                    <ListRow
+                      key={`${incident.key}-${incident.startedAt}`}
+                      to={to(incident.key)}
+                      marker={<StatusShape tone={incident.active ? 'error' : 'idle'} size={8} />}
+                      title={incident.serviceName}
+                      detail={`${formatIncidentTime(incident.startedAt)} 시작 · ${formatDuration(incident.durationSec)}`}
+                      detailSize="caption"
+                      trailing={<span className={incident.active ? 'text-crit-text' : 'text-text-muted'}>{incident.active ? '진행 중' : '복구'}</span>}
+                    />
+                  ))}
+                </List>
+                {rows.length > HISTORY_PREVIEW && (
+                  <div className="list-more max-w-186">
+                    <ListMore expanded={allHistory} onToggle={() => setAllHistory((value) => !value)}
+                      label={allHistory ? '접기' : `장애 ${rows.length - HISTORY_PREVIEW}건 더 보기`} />
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                )}
+              </>}
+            </SideState>
+          </Section>
+          <Section title="이벤트">
+            <SideState value={events.value} error={events.error} label="이벤트" failTitle="이벤트를 불러오지 못했습니다" empty="이벤트 없음" onRetry={events.retry}>
+              {(rows) => (
+                <ul className="space-y-intra">
+                  {rows.map((event) => (
+                    <li key={event.id} className="flex items-baseline gap-2 py-1.5">
+                      {/* 오늘이 아닌 이벤트는 날짜를 쓴다(시각만 있으면 지난 이벤트가 오늘 것으로 읽혔다). */}
+                      <span className="min-w-10 shrink-0 whitespace-nowrap type-caption tabular-nums text-text-faint">{formatIncidentTime(event.time)}</span>
+                      <Truncate text={event.message || event.type} className="min-w-0 type-caption text-text-muted" />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SideState>
+          </Section>
         </div>
-      )}
+      </>}
     </div>
   );
 }

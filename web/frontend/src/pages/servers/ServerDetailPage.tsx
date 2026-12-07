@@ -16,7 +16,8 @@ import { ServerOverviewTab } from '../../features/servers/components/ServerOverv
 import { ServerUptimeTab } from '../../features/servers/components/ServerUptimeTab';
 import { DeleteServerDialog, ServerSettingsDialog } from '../../features/servers/components/ServerSettingsDialog';
 import { SERVER_CAPABILITIES, SERVERS_PATH, serverPath, serversListPath, type ServerCapability } from '../../features/servers/serverPaths';
-import { capabilityLabel, capabilityTargets, capabilityUnverified, type ServerCapabilityTabProps } from '../../features/servers/serverStatus';
+import { capabilityLabel, capabilityTargets, capabilityUnverified, dockerCollects, type ServerCapabilityTabProps, type ServerRow } from '../../features/servers/serverStatus';
+import { environmentState } from '../../features/services/environmentState';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
@@ -27,6 +28,23 @@ type ServerTab = 'overview' | 'containers' | ServerCapability;
 const ID_PREFIX = 'server';
 
 const TARGET_NOUN: Record<ServerCapability, string> = { uptime: '모니터', infrastructure: '리소스', logs: '앱', api: '앱', metrics: '앱' };
+
+/**
+ * 기능 탭의 낭독 개수(`, 앱 2개`). Docker Collector가 그 기능을 모으면 컨테이너도 센다: 수집 중인 로그 탭이 `앱 0개`로 읽히지 않게.
+ * 직접 연결한 앱이 없으면 앱 개수는 빼고, 컨테이너 목록을 불러오지 못했으면 컨테이너 개수는 뺀다.
+ */
+function capabilityCount(row: ServerRow, key: ServerCapability): string {
+  const targets = capabilityTargets(row.targets, key).length;
+  const docker = key !== 'uptime' && key !== 'infrastructure' && dockerCollects(row.targets, key);
+  const parts = [
+    ...(targets > 0 || !docker ? [`${TARGET_NOUN[key]} ${targets}개`] : []),
+    ...(docker && !row.containersUnknown ? [`컨테이너 ${row.targets.containers.length}개`] : []),
+  ];
+  return parts.length ? `, ${parts.join(', ')}` : '';
+}
+
+/** 목록마다 그 실패를 탭 안에서 말하는 탭. 지금 탭이 실패를 자기 자리에서 다시 시도하게 하면 페이지 배너를 겹쳐 두지 않는다. */
+const FAILURE_TABS: Record<string, ServerTab[]> = { 업타임: ['uptime'], 인프라: ['infrastructure'], 앱: ['logs', 'api', 'metrics'], 컨테이너: ['containers'] };
 
 export function ServerDetailPage() {
   const { serverId = '', capability: rawCapability } = useParams<{ serverId: string; capability?: string }>();
@@ -61,7 +79,10 @@ export function ServerDetailPage() {
   // 자동 갱신은 서버 수준에 하나다. 끄면 열린 패널의 주기적 갱신도 멈춘다(autoRefresh를 탭에 넘긴다).
   // 옛 업타임 목록처럼 화면 상태라 새로고침하면 다시 켜진다.
   const [autoRefresh, setAutoRefresh] = useState(true);
-  useAutoRefresh(poll, 30_000, autoRefresh);
+  // 자동 갱신마다 개요와 컨테이너 탭의 부가 정보(장애 이력, 이벤트, 90일 기록, 최근 오류 로그)도 다시 불러온다.
+  // 기능 탭은 자기 주기로 갱신하므로(autoRefresh) 이 값을 받지 않는다.
+  const [pollCount, setPollCount] = useState(0);
+  useAutoRefresh(() => { poll(); setPollCount((n) => n + 1); }, 30_000, autoRefresh);
   // 다시 켜면 서버 데이터와 함께 열린 패널의 데이터도 바로 다시 불러온다(옛 패널의 스위치와 같다).
   const changeAutoRefresh = (enabled: boolean) => {
     setAutoRefresh(enabled);
@@ -84,6 +105,8 @@ export function ServerDetailPage() {
   const [dialog, setDialog] = useState<'settings' | 'merge' | 'delete' | null>(mergeFrom ? 'merge' : null);
   // Docker Collector 설치(ADR 0012): 개요의 `연결할 수 있는 기능`에서 연다. 새 서버는 서버 추가 패널 안에서 설치한다.
   const [installingDocker, setInstallingDocker] = useState(false);
+  // 설정 가이드가 끝났는지(단계를 접었는지). 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤다(소유자 결정 4).
+  const [guideSettled, setGuideSettled] = useState(false);
   const closeInstall = () => setInstallingDocker(false);
   // OpenTelemetry Collector를 호스트 지표 출처로 남기고 합쳤으면, Docker Collector의 수집에서 인프라를 뺀 것을 서버에 적용하는
   // 명령을 연다. 합친 Docker Collector는 다시 불러온 뒤에야 이 행에 붙으므로 그때 연다.
@@ -120,7 +143,7 @@ export function ServerDetailPage() {
       return (
         // 서버 목록의 자리 표시(ServerListSkeleton)와 같은 방식: 머리말, 탭 줄, 행 몇 개.
         <div role="status" className="space-y-group">
-          <span className="sr-only">로딩 중…</span>
+          <span className="sr-only">서버 정보를 불러오는 중…</span>
           <div className="h-8 w-48 rounded-lg bg-surface-hover" />
           <div className="h-10 rounded-lg bg-surface-hover" />
           <div className="space-y-label">
@@ -131,7 +154,8 @@ export function ServerDetailPage() {
     }
     // 서버 목록을 불러오지 못한 동안에는 이전 행에 없다고 해서 없는 서버라고 단정하지 않는다.
     if (error) {
-      return <EmptyState icon={RefreshCwOff} title="서버를 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: reload }} />;
+      // 화면 전체가 이 안내라 제목이 h1이다.
+      return <EmptyState icon={RefreshCwOff} title="서버를 불러오지 못했습니다" description={error} action={{ label: '다시 시도', onClick: reload }} headingLevel="h1" />;
     }
     return (
       // 화면 전체가 이 안내라 제목이 h1이다.
@@ -144,8 +168,8 @@ export function ServerDetailPage() {
   const containersTone = row.containers;
   const tabs: TabItem<ServerTab>[] = [
     { key: 'overview', label: '개요' },
-    ...(containersTone === null ? [] : [{
-      key: 'containers' as const, label: '컨테이너', srDetail: `, 컨테이너 ${row.targets.containers.length}개`,
+    ...(containersTone === null ? [] : row.containersUnknown ? [{ key: 'containers' as const, label: '컨테이너', caption: '확인 불가' }] : [{
+      key: 'containers' as const, label: '컨테이너', srDetail: `, ${row.targets.containers.length}개`,
       ...(containersTone === 'error' || containersTone === 'warn' ? { tone: containersTone, toneLabel: containersTone === 'error' ? '장애' : '확인 필요' } : {}),
     }]),
     ...SERVER_CAPABILITIES.map(({ key, label }): TabItem<ServerTab> => {
@@ -155,7 +179,7 @@ export function ServerDetailPage() {
       if (state === null) return { key, label, muted: true, caption: '연결 전' };
       return {
         key, label,
-        srDetail: `, ${TARGET_NOUN[key]} ${capabilityTargets(row.targets, key).length}개`,
+        srDetail: capabilityCount(row, key),
         ...(state === 'error' || state === 'warn' ? { tone: state, toneLabel: capabilityLabel(row, key, state) } : {}),
       };
     }),
@@ -187,7 +211,7 @@ export function ServerDetailPage() {
         docker={row.targets.docker ? { primary: dockerActions.primary, menuItems: dockerActions.menuItems } : undefined} />
       <div className="space-y-heading">
       {error && <LoadErrorBanner title="서버 정보를 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={reload} retrying={loading} />}
-      {!error && failed.length > 0 && (
+      {!error && failed.length > 0 && !failed.every((item) => !item.stale && FAILURE_TABS[item.label]?.includes(active)) && (
         <LoadErrorBanner role="status" title="일부 정보를 불러오지 못했습니다" message={partialFailureMessage(failed)} onRetry={reload} retrying={loading} />
       )}
       {/* 탭 줄이 넘쳐 가로로 스크롤하는 좁은 화면에서는 조작 자리가 탭 줄 아래 한 줄로 내려간다(모바일은 폭 전체, 목록 복귀
@@ -196,15 +220,19 @@ export function ServerDetailPage() {
         <div className="min-w-0 max-w-full">
           <Tabs items={tabs} active={active} onChange={open} ariaLabel="서버 기능" idPrefix={ID_PREFIX} />
         </div>
-        <div ref={setActionSlot} role="group" aria-label="탭 조작" className="ml-auto flex flex-wrap items-center justify-end gap-2 empty:hidden max-sm:w-full" />
+        <div ref={setActionSlot} role="group" aria-label={`${tabs.find((tab) => tab.key === active)?.label ?? ''} 탭 조작`} className="ml-auto flex flex-wrap items-center justify-end gap-2 empty:hidden max-sm:w-full" />
       </div>
       </div>
       <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, active)} aria-labelledby={tabId(ID_PREFIX, active)}>
         {active === 'overview'
-          // Docker 설정 가이드는 서버 전체의 일이라 개요 맨 위다. 설정이 끝나면 한 줄로 접힌다(옛 Docker 환경 개요와 같다).
-          ? <div className="space-y-section">{row.targets.docker && <MonitoringSetupPanel agent={row.targets.docker} services={row.targets.containers}
-              onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability} />}<ServerOverviewTab row={row} refreshToken={refreshToken} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)} /></div>
-          : active === 'containers' ? (row.targets.docker ? <DockerContainersPanel serverId={row.server.id} agentId={row.targets.docker.id} containers={row.targets.containers} refreshToken={refreshToken} /> : null)
+          // Docker 설정 가이드는 서버 전체의 일이다. 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤로 내려가 한 줄로 접힌다(소유자 결정 4).
+          ? <ServerOverviewTab row={row} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)}
+              setupSettled={guideSettled}
+              setupGuide={row.targets.docker && <MonitoringSetupPanel agent={row.targets.docker} services={row.targets.containers} onSettledChange={setGuideSettled}
+                onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability} />} />
+          : active === 'containers' ? (row.targets.docker ? <DockerContainersPanel serverId={row.server.id} agentId={row.targets.docker.id} containers={row.targets.containers}
+              issues={row.issues.filter((issue) => issue.kind === 'container' && issue.state === 'error')} failed={row.containersUnknown}
+              installing={environmentState(row.targets.docker) === 'install'} onRetry={() => void reload()} refreshToken={refreshToken + pollCount} /> : null)
           : active === 'uptime' ? <ServerUptimeTab {...tabProps(active)} />
             : active === 'infrastructure' ? <ServerInfrastructureTab {...tabProps(active)} />
               : active === 'logs' ? <ServerLogsTab {...tabProps(active)} />

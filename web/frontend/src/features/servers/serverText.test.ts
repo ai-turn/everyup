@@ -46,5 +46,5 @@ test('the dash says why a connected feature has no value yet', () => {
   expect(emptyReason(rowOf('infra-only'), 'cpu')).toBe('아직 수집한 값이 없습니다');
   expect(emptyReason(rowOf('everything'), 'errorLogs')).toBe('아직 받은 로그가 없습니다');
   // Docker Collector의 로그는 오류 로그 열에 세지 않는다.
-  expect(emptyReason(rowOf('docker'), 'errorLogs')).toMatch(/^Docker Collector 로그는 이 열에 세지 않습니다/);
+  expect(emptyReason(rowOf('docker'), 'errorLogs')).toMatch(/^Docker Collector 로그는 이 열에 포함하지 않습니다/);
 });

@@ -73,7 +73,11 @@ test('log summary and patterns narrow to one server', () => {
   const server = rows.find(row => row.apps.filter(app => app.signals.includes('logs')).length >= 2)!;
   const appIds = server.apps.map(app => app.id);
   const summaries = mockRouter<LogServiceSummary[]>(`/logs/summary?serverId=${server.server.id}`);
-  expect(summaries.map(row => row.serviceId).sort()).toEqual(server.apps.filter(app => app.signals.includes('logs')).map(app => app.id).sort());
+  expect(summaries.filter(row => row.serviceId).map(row => row.serviceId).sort()).toEqual(server.apps.filter(app => app.signals.includes('logs')).map(app => app.id).sort());
+  // 백엔드처럼 그 서버의 Docker Collector 컨테이너 로그도 담는다(다른 서버의 컨테이너는 담지 않는다).
+  const dockerIds = new Set(mockRouter<{ id: string; serverId?: string }[]>('/agents').filter(agent => agent.serverId === server.server.id).map(agent => agent.id));
+  expect(summaries.filter(row => row.agentId).every(row => dockerIds.has(row.agentId!))).toBe(true);
+  expect(mockRouter<LogServiceSummary[]>('/logs/summary?serverId=agent_demo_01').some(row => row.agentId === 'agent_demo_01')).toBe(true);
   const patterns = mockRouter<LogPattern[]>(`/logs/patterns?limit=50&serverId=${server.server.id}`);
   expect(patterns.length).toBeGreaterThan(0);
   expect(patterns.every(row => appIds.includes(row.serviceId!))).toBe(true);
@@ -203,7 +207,7 @@ test('the attention scenario flags the metric over its threshold on its server',
   expect(db.capabilities.metrics).toBe('warn');
   expect(capabilityLabel(db, 'metrics', 'warn')).toBe('임계값 초과');
   // 서버의 원인은 같은 확인 필요 가운데 앞선 인프라(메모리)다. 대상의 순서는 모니터, 인프라, 앱이다.
-  expect(db.cause?.text).toBe('메모리 84.6%');
+  expect(db.cause?.text).toBe('메모리 84.6%(기준 70%)');
   // normal 시나리오에는 임계값 초과가 없다.
   expect(inScenario('normal', () => rows().every(row => row.breachedApps.length === 0))).toBe(true);
 });
