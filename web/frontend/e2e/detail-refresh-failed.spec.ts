@@ -8,10 +8,10 @@ test.use({ baseURL: API_URL, viewport: { width: 1440, height: 1000 } });
 const status = (page: Page) => page.getByRole('group', { name: '데이터 갱신' });
 
 async function failRefresh(page: Page, fail: () => void) {
-  await expect(status(page)).toContainText(/^마지막 확인 \d+초 전/);
+  await expect(status(page)).toContainText(/^마지막 갱신 \d+초 전/);
   fail();
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
-  await expect(status(page)).toContainText(/갱신 실패.*마지막 확인 \d+초 전/);
+  await expect(status(page)).toContainText(/갱신 실패.*마지막 갱신 \d+초 전/);
 }
 
 test('a monitor page says its refresh failed and keeps the last successful time', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, Input, OptionText, Select, IconButton, Textarea } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type UptimeKeywordMode, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorType } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
@@ -162,7 +162,7 @@ export function UptimeMonitorDialog({
       ref={dialogRef}
       aria-labelledby="uptime-monitor-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}
+      {...backdropDismiss(() => { if (!saving) onClose(); })}
       className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>

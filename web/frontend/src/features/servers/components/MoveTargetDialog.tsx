@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink, IconButton, OptionText } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type Server } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
@@ -116,7 +116,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
       ref={dialogRef}
       aria-labelledby="move-target-title"
       onCancel={(event) => { event.preventDefault(); if (!moving) onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget && !moving) onClose(); }}
+      {...backdropDismiss(() => { if (!moving) onClose(); })}
       className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>

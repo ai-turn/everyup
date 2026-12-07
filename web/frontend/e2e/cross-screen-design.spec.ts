@@ -244,9 +244,9 @@ test.describe('times', () => {
 
   test('stamps and dates ignore the browser locale', async ({ page }) => {
     await page.goto(`./servers/${EDGE}`);
-    // 보이는 글자는 지난 시간(`마지막 확인 8초 전`)이고, 화면 낭독기에는 갱신 시각을 알린다.
-    await expect(page.getByRole('group', { name: '데이터 갱신' }).locator('[aria-live]')).toHaveText(/^\d{2}:\d{2}:\d{2} 갱신$/);
-    await expect(page.getByRole('group', { name: '데이터 갱신' }).locator('> p')).toContainText(/^마지막 확인 \d+초 전/);
+    // 보이는 글자는 지난 시간(`마지막 갱신 8초 전`)이고, 화면 낭독기에는 갱신 시각을 알린다.
+    await expect(page.getByRole('group', { name: '데이터 갱신' }).locator('[data-refresh-stamp]')).toHaveText(/^\d{2}:\d{2}:\d{2} 갱신$/);
+    await expect(page.getByRole('group', { name: '데이터 갱신' }).locator('> p')).toContainText(/^마지막 갱신 \d+초 전/);
     await page.goto('./');
     await expect(page.getByRole('region', { name: '최근 장애' }).getByRole('listitem').first()).toBeVisible();
     const text = await page.getByRole('main').innerText();

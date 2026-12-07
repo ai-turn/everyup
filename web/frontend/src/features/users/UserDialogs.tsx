@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, IconButton, OptionText } from '../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { copyTextToClipboard } from '../../hooks/useClipboardCopy';
 import { api, type TeamUser, type UserLink, type UserRole } from '../../services/api';
@@ -12,8 +12,10 @@ import { usePasswordForm } from './usePasswordForm';
 import { Copy, X } from 'lucide-react';
 
 /** 한 칸짜리 결정의 대화 상자 틀(역할 바꾸기, 링크, 비밀번호 변경). 점검 시간 창과 같은 모양이다. */
-export function UserDialog({ title, onClose, busy, footer, children, onSubmit, persistent }: {
+export function UserDialog({ title, onClose, onDismiss = onClose, busy, footer, children, onSubmit, persistent }: {
   title: string; onClose: () => void; busy?: boolean; footer: ReactNode; children: ReactNode;
+  /** Escape·배경 클릭. 바뀐 입력이 있으면 묻도록 `() => leave.dismiss(close)`를 넘긴다(DESIGN.md §6). 닫기 버튼은 onClose. */
+  onDismiss?: () => void;
   /** 있으면 본문이 form이 되어 Enter로 제출한다. */
   onSubmit?: () => void;
   /** 한 번만 보이는 값을 담은 창: Escape·바깥 클릭으로 닫히지 않고, 아래의 버튼으로만 닫는다. */
@@ -37,8 +39,8 @@ export function UserDialog({ title, onClose, busy, footer, children, onSubmit, p
     // Backdrop click is supplemental; Escape and the labelled close button are keyboard equivalents.
     // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog ref={ref} aria-labelledby={`${id}-title`}
-      onCancel={(event) => { event.preventDefault(); if (dismissable) onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget && dismissable) onClose(); }}
+      onCancel={(event) => { event.preventDefault(); if (dismissable) onDismiss(); }}
+      {...backdropDismiss(() => { if (dismissable) onDismiss(); })}
       className={`m-auto w-full max-w-md rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
       {onSubmit ? <form noValidate onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>{body}</form> : body}
     </dialog>

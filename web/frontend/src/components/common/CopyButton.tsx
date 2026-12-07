@@ -7,13 +7,19 @@ import { Tooltip } from './Tooltip';
 // the two shapes they take live here instead of being re-typed per screen.
 // Heights are fixed like every other control — never built from px/py.
 /** Primary copy action — matches a `sm` Button. */
-export const COPY_ACTION_PRIMARY = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 type-label-sm text-accent-text transition-colors hover:bg-accent-hover active:bg-accent-active disabled:cursor-not-allowed disabled:opacity-50';
+// 글자는 Button sm과 같은 13px(type-label)이다. 12px는 옆의 16px 아이콘보다 작아 보였다.
+// 채움 버튼의 투명 테두리는 강제 색상 모드에서 버튼의 윤곽이 된다(바탕색은 지워진다).
+// 비활성은 aria-disabled다: 포커스가 남아 툴팁으로 이유를 읽을 수 있다.
+export const COPY_ACTION_PRIMARY = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-accent px-3 type-label text-accent-text transition-colors not-aria-disabled:hover:bg-accent-hover not-aria-disabled:active:bg-accent-active aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 /** Quiet copy action beside a field or code block. */
-export const COPY_ACTION_SUBTLE = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 type-label-sm text-text transition-colors hover:bg-text/10 active:bg-text/15 disabled:cursor-not-allowed disabled:opacity-50';
+export const COPY_ACTION_SUBTLE = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 type-label text-text transition-colors not-aria-disabled:hover:bg-text/10 not-aria-disabled:active:bg-text/15 aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
 interface CopyButtonProps {
   onCopy: () => Promise<boolean> | boolean | void;
+  /** 버튼의 이름이자 툴팁(`설치 명령 복사`). 비활성이어도 바뀌지 않는다. */
   title: string;
+  /** 비활성일 때 툴팁에 보일 이유(`연결 주소를 먼저 입력하세요`). */
+  disabledReason?: string;
   className: string;
   children?: ReactNode;
   disabled?: boolean;
@@ -23,6 +29,7 @@ interface CopyButtonProps {
 export function CopyButton({
   onCopy,
   title,
+  disabledReason,
   className,
   children,
   disabled = false,
@@ -38,6 +45,7 @@ export function CopyButton({
   }, []);
 
   const handleClick = async () => {
+    if (disabled) return;
     const didCopy = await onCopy();
     if (didCopy === false) return;
 
@@ -47,14 +55,19 @@ export function CopyButton({
   };
 
   return (
-    <Tooltip content={copied ? '복사했습니다' : title}><button
+    <Tooltip content={copied ? '복사했습니다' : disabled && disabledReason ? disabledReason : title}><button
       type="button"
       onClick={handleClick}
-      disabled={disabled}
+      aria-disabled={disabled || undefined}
       className={className}
       aria-label={title}
     >
-      {copied ? <Check className="text-ok-text" /> : <Copy />}
+      {/* 두 아이콘을 한 칸에 겹쳐 두고 서로 엇갈려 바꾼다(순간 교체는 눌렸는지 놓치기 쉬웠다). 색은 버튼 글자색을 따른다:
+          강조색 채움 위의 ok 초록은 대비가 모자랐다. */}
+      <span aria-hidden="true" className="grid place-items-center *:col-start-1 *:row-start-1 *:transition-[opacity,scale] *:duration-200 *:ease-out">
+        <Copy className={copied ? 'scale-50 opacity-0' : ''} />
+        <Check className={copied ? '' : 'scale-50 opacity-0'} />
+      </span>
       {children}
     </button></Tooltip>
   );

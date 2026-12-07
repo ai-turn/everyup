@@ -57,7 +57,8 @@ test.describe('phone', () => {
 test.describe('toasts', () => {
   test.use({ baseURL: API_URL, viewport: { width: 1440, height: 900 } });
 
-  test('a failed save toast shows above the modal dialog it came from', async ({ page }) => {
+  // 모달 밖은 inert라 떠 있는 토스트는 읽히지도 눌리지도 않고 창을 덮었다(DESIGN.md §7, 소유자 결정 10). 창 안의 문단으로 보인다.
+  test('a failed save shows inside the modal dialog it came from and stays until the dialog closes', async ({ page }) => {
     const state = await uptimeFixture(page);
     await page.goto('./servers/server-1/uptime');
     await page.getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
@@ -66,28 +67,15 @@ test.describe('toasts', () => {
     await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('https://probe.example.com/health');
     state.failures.set('POST /services', 500);
     await dialog.getByRole('button', { name: '추가', exact: true }).click();
-    const toast = page.getByRole('status').filter({ hasText: 'EveryUp 데이터베이스 오류로 처리하지 못했습니다.' });
-    await expect(toast).toBeVisible();
-    await expect(dialog).toBeVisible();
-    // 모달이 열려 있으면 밖의 요소는 inert라 elementFromPoint로 잴 수 없다. 화면의 픽셀이 토스트 바탕색인지 본다:
-    // 대화 상자 배경(스크림 + 흐림) 아래에 깔렸다면 회색으로 덮인다.
-    const bar = toast.locator('..');
-    await expect(bar).toHaveCSS('opacity', '1');
-    const box = (await bar.boundingBox())!;
-    const shot = await page.screenshot({ clip: { x: box.x + box.width - 10, y: box.y + 4, width: 1, height: 1 } });
-    const [painted, expected] = await bar.evaluate(async (element, png) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 1;
-      const context = canvas.getContext('2d')!;
-      const image = new Image();
-      image.src = `data:image/png;base64,${png}`;
-      await image.decode();
-      context.drawImage(image, 0, 0);
-      const pixel = Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
-      context.fillStyle = getComputedStyle(element).backgroundColor;
-      context.fillRect(0, 0, 1, 1);
-      return [pixel, Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3)];
-    }, shot.toString('base64'));
-    painted.forEach((channel, i) => expect(Math.abs(channel - expected[i]), `${painted} vs ${expected}`).toBeLessThanOrEqual(6));
+    const failure = dialog.getByRole('alert').filter({ hasText: 'EveryUp 데이터베이스 오류로 처리하지 못했습니다.' });
+    await expect(failure).toBeVisible();
+    expect(await onTop(failure)).toBe(true);
+    await expect(page.getByRole('status').filter({ hasText: 'EveryUp 데이터베이스 오류' })).toHaveCount(0);
+    // 다시 실패하면 줄이 쌓이지 않고 바뀐다.
+    await dialog.getByRole('button', { name: '추가', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toHaveCount(1);
+    await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('EveryUp 데이터베이스 오류로 처리하지 못했습니다.')).toHaveCount(0);
   });
 });

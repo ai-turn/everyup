@@ -8,7 +8,7 @@ import { Select } from '../../../components/common/Select';
 import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
 import { api, type AgentServiceSnapshot } from '../../../services/api';
 import { runtimeLabel } from '../runtimeLabels';
-import { useOverlay, SCRIM_MODAL } from '../../../hooks/useOverlay';
+import { useOverlay, SCRIM_MODAL, backdropDismiss } from '../../../hooks/useOverlay';
 import { useConnectionAddress } from '../useConnectionAddress';
 import { ConnectionAddressField } from './ConnectionAddressField';
 import { Button } from '../../../components/common/Button';
@@ -155,7 +155,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-label="상세 수집 설정"
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      {...backdropDismiss(onClose)}
     >
       <div ref={panelRef} className="flex h-full max-h-full w-full max-w-2xl flex-col bg-surface shadow-lg sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl">
         <div className="flex items-center gap-3 border-b border-border px-6 py-4">
@@ -276,7 +276,8 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                   </div>
                   <CopyButton
                     onCopy={() => copy(applyCommand)}
-                    title={webAddressMissing || composePathMissing ? '주소와 Compose 경로를 입력하세요' : '안전 적용 명령 복사'}
+                    title="안전 적용 명령 복사"
+                    disabledReason={webAddressMissing || composePathMissing ? '주소와 Compose 경로를 입력하세요' : undefined}
                     disabled={webAddressMissing || composePathMissing || !plan}
                     className={COPY_ACTION_PRIMARY}
                   >

@@ -272,7 +272,8 @@ function AgentInstallCommand({
             </div>
             <CopyButton
               onCopy={() => copyInstallCommand(installCommand)}
-              title={env.isDemoMode ? '예시 설치 명령 복사' : address.valid ? '설치 명령 복사' : '연결 주소를 먼저 입력하세요'}
+              title={env.isDemoMode ? '예시 설치 명령 복사' : '설치 명령 복사'}
+              disabledReason={address.valid ? undefined : '연결 주소를 먼저 입력하세요'}
               disabled={!address.valid || codeUnavailable}
               className={COPY_ACTION_PRIMARY}
             >

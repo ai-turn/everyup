@@ -67,7 +67,8 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
   const dirty = step === 'form' && Boolean(form.draft.name.trim() || form.draft.description.trim());
   // 목록의 검색어·필터는 패널이 열린 채 주소(쿼리)를 바꾼다. 같은 경로 안의 이동은 입력을 지우지 않는다.
   const leave = useLeaveGuard(open && dirty, ({ currentLocation, nextLocation }) => currentLocation.pathname === nextLocation.pathname);
-  // 닫기·취소·Escape는 사용자가 고른 것이라 묻지 않는다. 닫기는 목록으로 이동(뒤로 가기)이라 가드를 먼저 푼다.
+  // 닫기·취소는 사용자가 고른 것이라 묻지 않는다. Escape는 실수로 누르기 쉬워 입력이 남았으면 묻는다(leave.dismiss).
+  // 닫기는 목록으로 이동(뒤로 가기)이라 가드를 먼저 푼다.
   const close = () => { leave.release(); onClose(); };
 
   // 서버는 이미 만들었다. Docker Collector를 만들지 못하면 같은 이름으로 다시 제출하지 않게 패널 안에 실패를 두고
@@ -140,7 +141,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
   );
 
   return (
-    <FormSidePanel mode="push" open={open} title="서버 추가" onClose={close} footer={footer}>
+    <FormSidePanel mode="push" open={open} title="서버 추가" onClose={close} onDismiss={() => leave.dismiss(close)} footer={footer}>
       {leave.dialog}
       {step === 'form' ? (
         <form id={formId} onSubmit={submit} noValidate>

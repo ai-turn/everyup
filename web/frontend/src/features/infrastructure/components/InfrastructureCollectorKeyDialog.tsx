@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { IconButton } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { useModalDialog } from '../../../hooks/useModalDialog';
 import type { InfrastructureResourceSetup } from '../../../services/api';
 import { InfrastructureCollectorSetupResult } from './InfrastructureCollectorSetupResult';
 import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
@@ -14,7 +15,8 @@ export function InfrastructureCollectorKeyDialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  // 연 버튼으로 포커스를 돌려주고 Tab을 창 안에 가둔다(버튼이 사라졌으면 본문으로).
+  useModalDialog(true, ref);
   const key = useUncopiedKeyGuard(true);
   const close = key.guard(onClose);
   // No backdrop close: the new API Key is shown once.

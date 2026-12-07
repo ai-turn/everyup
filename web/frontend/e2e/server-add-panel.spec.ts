@@ -56,7 +56,7 @@ test('a new server appears in the list and the panel ends with a link to it', as
 
   await name.fill('new-box');
   await submit.click();
-  await expect(page.getByText('서버를 만들었습니다')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '서버를 만들었습니다' })).toBeVisible();
   await expect(panel(page)).toContainText('new-box 서버를 추가했습니다');
   await expect(serverRow(page, 'new-box')).toContainText('연결한 대상 없음');
 

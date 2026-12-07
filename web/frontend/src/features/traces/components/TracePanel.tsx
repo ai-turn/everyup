@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, CopyButton, ICON_ACTION_SM, IconButton } from '../../../components/common';
 import { useClipboardCopy } from '../../../hooks/useClipboardCopy';
-import { useOverlay, SCRIM_PANEL } from '../../../hooks/useOverlay';
+import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
 import { api, TraceDetail, TraceSpan, LogEntry, ApiRequest } from '../../../services/api';
 import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
@@ -276,7 +276,8 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
       role="dialog"
       aria-modal="true"
       aria-label="트레이스 상세"
-      onClick={onClose}
+      // 누르기와 클릭이 모두 배경일 때만 닫는다(패널 안에서 끌어 바깥에서 놓은 것은 닫지 않는다).
+      {...backdropDismiss(onClose)}
     >
       <div
         ref={panelRef}
