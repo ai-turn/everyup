@@ -4,6 +4,7 @@ import { useIsAdmin } from '../../../contexts/AuthContext';
 import type { UptimeMonitor } from '../../../services/api';
 import { formatDuration, formatFullDateTime } from '../../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
+import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { checkHistoryNote, ongoingOutage, uptimeState } from '../uptimeState';
 import { formatSeconds, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptimeText } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
@@ -111,15 +112,15 @@ export function UptimeTargets(props: Props) {
   return <div className="@container table-bleed">
     <table aria-label="업타임 모니터" className="w-full table-fixed text-left type-control">
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
-      <thead className="border-b border-border type-label-sm text-text-muted"><tr>
-        <th scope="col" className="hidden w-28 px-4 py-3 @lg:table-cell">상태</th>
-        <th scope="col" className="px-4 py-3">대상 · 체크 주소</th>
-        <th scope="col" className="hidden w-20 px-4 py-3 @4xl:table-cell">방식</th>
-        <th scope="col" className="hidden w-20 px-4 py-3 text-right @4xl:table-cell">확인 주기</th>
-        <th scope="col" className="hidden w-24 px-4 py-3 text-right @xl:table-cell @5xl:w-32">업타임 · 24시간</th>
-        <th scope="col" className="hidden w-24 px-4 py-3 text-right @3xl:table-cell">평균 응답</th>
-        <th scope="col" className="hidden w-48 px-4 py-3 @2xl:table-cell @5xl:w-56">최근 체크</th>
-        {isAdmin && <th scope="col" className="w-14 px-1 py-3 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
+      <thead className="border-b border-border"><tr>
+        <th scope="col" className={`hidden w-28 @lg:table-cell ${HEAD_CELL}`}>상태</th>
+        <th scope="col" className={HEAD_CELL}>대상 · 체크 주소</th>
+        <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL}`}>방식</th>
+        <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL_END}`}>확인 주기</th>
+        <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}>업타임 · 24시간</th>
+        <th scope="col" className={`hidden w-24 @3xl:table-cell ${HEAD_CELL_END}`}>평균 응답</th>
+        <th scope="col" className={`hidden w-48 @2xl:table-cell @5xl:w-56 ${HEAD_CELL}`}>최근 체크</th>
+        {isAdmin && <th scope="col" className="w-14 px-1 pt-2.5 pb-2 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
       </tr></thead>
       <tbody>{targets.map((monitor) => (
         <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover">

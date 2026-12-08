@@ -4,7 +4,7 @@ import { Tooltip } from '../../../components/common/Tooltip';
 import { Button, EmptyState, IconButton, NoValue, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { ViewerLock } from '../../../components/common/ViewerLock';
-import { AdminOnly } from '../../../contexts/AuthContext';
+import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 import type { AlertRule, NotificationChannel } from '../../../services/api';
 import { categoryLabel, compactTrigger, evaluationSummary, ruleCategory, SYSTEM_RULE_CAPTION, targetLabel, type TargetNames } from '../ruleDisplay';
 import { RuleTargetName } from './RuleTargetName';
@@ -40,21 +40,28 @@ interface RulesListProps {
 const lastTriggered = (at: string) => formatAgo(at);
 
 /**
- * 켜기·수정·삭제. 표와 카드 모두 작은 버튼(32px)이다: 카드에서 32px와 40px이 한 줄에 섞였다(alerts#59).
+ * 켜짐 스위치. 켜짐은 규칙의 상태라 이름 바로 옆에 둔다: 표는 규칙 다음 `켜짐` 열, 카드는 제목 줄(채널 목록과 같은 자리, DESIGN §4.5).
+ * 읽기 전용 계정에게는 꺼진 채 켜짐·꺼짐을 보인다(DESIGN §4.11).
+ */
+function RuleToggle({ rule, actions }: { rule: AlertRule; actions: RuleRowActions }) {
+  return <ViewerLock><Toggle
+    checked={rule.isEnabled}
+    onChange={() => actions.onToggle(rule.id)}
+    busy={actions.togglingIds.has(rule.id)}
+    title={rule.isEnabled ? '끄기' : '켜기'}
+    ariaLabel={rule.name}
+  /></ViewerLock>;
+}
+
+/**
+ * 수정·삭제. 표와 카드 모두 작은 버튼(32px)이다: 카드에서 32px와 40px이 한 줄에 섞였다(alerts#59).
  * 버튼 이름에 규칙 이름을 넣는다: 목록의 `수정`·`삭제`가 수십 개 같은 이름으로 읽혔다(alerts#49).
- * 읽기 전용 계정에게는 스위치만 꺼진 채 남고 수정·삭제는 없다(DESIGN §4.11).
+ * 읽기 전용 계정에게는 없다(서버가 거절한다). 표의 `작업` 열도 함께 없앤다.
  */
 function RuleActions({ rule, actions }: { rule: AlertRule; actions: RuleRowActions }) {
   return (
     <>
-      <ViewerLock><Toggle
-        checked={rule.isEnabled}
-        onChange={() => actions.onToggle(rule.id)}
-        disabled={actions.togglingIds.has(rule.id)}
-        title={rule.isEnabled ? '끄기' : '켜기'}
-        ariaLabel={rule.name}
-      /></ViewerLock>
-      <AdminOnly><IconButton icon={Pencil} label={`${rule.name} 수정`} tone="quiet" size="sm" onClick={() => actions.onEdit(rule)} />
+      <IconButton icon={Pencil} label={`${rule.name} 수정`} tone="quiet" size="sm" onClick={() => actions.onEdit(rule)} />
       <IconButton
         icon={Trash2}
         label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : `${rule.name} 삭제`}
@@ -64,7 +71,7 @@ function RuleActions({ rule, actions }: { rule: AlertRule; actions: RuleRowActio
         // 삭제 중에도 aria-disabled라 확인 창이 닫히며 돌아온 포커스가 이 버튼에 남는다. IconButton이 클릭을 무시한다.
         aria-disabled={rule.isSystem || actions.isDeleting || undefined}
         onClick={() => actions.onDelete(rule.id)}
-      /></AdminOnly>
+      />
     </>
   );
 }
@@ -86,10 +93,10 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
     {rules.length === 0 ? <FilteredEmpty onClearFilters={onClearFilters} /> :
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} aria-label={rule.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
         {/* 이름은 이 카드의 주인공이라 자르지 않고 줄을 바꾼다. 꺼진 규칙은 흐린 이름과 토글이 말한다(내용에 opacity를 걸지 않는다). */}
-        <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className={`wrap-anywhere type-card-title ${rule.isEnabled ? 'text-text' : 'text-text-muted'}`}>{rule.name}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{rule.isSystem ? SYSTEM_RULE_CAPTION : categoryLabel(ruleCategory(rule))}</p></div><SeverityBadge severity={rule.severity} /></div>
+        <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className={`wrap-anywhere type-card-title ${rule.isEnabled ? 'text-text' : 'text-text-muted'}`}>{rule.name}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{rule.isSystem ? SYSTEM_RULE_CAPTION : categoryLabel(ruleCategory(rule))}</p></div><div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} /><RuleToggle rule={rule} actions={actions} /></div></div>
         <p className="mt-4 wrap-anywhere type-body text-text"><RuleTargetName rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 wrap-anywhere type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>
         <div className="mt-3 space-y-label"><ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} /><p className="type-caption tabular-nums text-text-muted">최근 발동 {rule.lastTriggeredAt ? lastTriggered(rule.lastTriggeredAt) : '없음'}</p></div>
-        <div className="mt-4 flex items-center justify-end gap-2"><RuleActions rule={rule} actions={actions} /></div>
+        <AdminOnly><div className="mt-4 flex items-center justify-end gap-2"><RuleActions rule={rule} actions={actions} /></div></AdminOnly>
       </article>)}</div>}
   </div>;
 }
@@ -98,6 +105,7 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
 // 좁아지면 최근 발동(@5xl) → 채널(@4xl) → 발생 조건(@3xl) 순서로 숨는다. 숨긴 최근 발동·발생 조건은 규칙·대상 아래 줄로 접는다.
 // 예전에는 min-w-[1180px] + 가로 스크롤이라 1280px 화면에서도 작업 열이 잘렸다.
 export function RulesTable({ rules, channels, channelsFailed, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
+  const isAdmin = useIsAdmin();
   // 걸러서 비면 표 대신 빈 상태다. 숨은 열까지 걸친 colSpan 칸이 table-fixed의 폭을 흐트러뜨렸다(alerts#36).
   if (rules.length === 0) return <FilteredEmpty onClearFilters={onClearFilters} />;
   return (
@@ -106,6 +114,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
         <thead>
           <tr className="border-b border-border">
             <SortableTH label="규칙" active={sortKey === 'name'} dir={sortDir} onClick={() => onSort('name')} />
+            <th scope="col" className={`w-20 ${HEAD_CELL}`}>켜짐</th>
             <SortableTH className="w-24" label="심각도" active={sortKey === 'severity'} dir={sortDir} onClick={() => onSort('severity')} />
             <SortableTH label="대상" active={sortKey === 'target'} dir={sortDir} onClick={() => onSort('target')} />
             <th scope="col" className={`${HIDE_BELOW['@3xl']} ${HEAD_CELL}`}>
@@ -117,20 +126,20 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
             <th scope="col" className={`${HIDE_BELOW['@5xl']} w-28 ${HEAD_CELL_END}`}>
               최근 발동
             </th>
-            <th scope="col" className={`w-36 ${HEAD_CELL_END}`}>
+            {isAdmin && <th scope="col" className={`w-28 ${HEAD_CELL_END}`}>
               작업
-            </th>
+            </th>}
           </tr>
         </thead>
         <tbody>
-          {rules.map(rule => <RuleRow key={rule.id} rule={rule} channels={channels} channelsFailed={channelsFailed} names={names} actions={actions} />)}
+          {rules.map(rule => <RuleRow key={rule.id} rule={rule} channels={channels} channelsFailed={channelsFailed} names={names} actions={actions} isAdmin={isAdmin} />)}
         </tbody>
       </table>
     </div>
   );
 }
 
-function RuleRow({ rule, channels, channelsFailed, names, actions }: { rule: AlertRule; channels: NotificationChannel[]; channelsFailed?: boolean; names: TargetNames; actions: RuleRowActions }) {
+function RuleRow({ rule, channels, channelsFailed, names, actions, isAdmin }: { rule: AlertRule; channels: NotificationChannel[]; channelsFailed?: boolean; names: TargetNames; actions: RuleRowActions; isAdmin: boolean }) {
   return (
     // 꺼진 규칙은 흐린 이름과 토글이 말한다. 행 전체를 회색으로 칠하면 그 위의 배지 글자 대비가 떨어졌다(alerts#7).
     <tr className="transition-colors hover:bg-surface-hover">
@@ -149,6 +158,9 @@ function RuleRow({ rule, channels, channelsFailed, names, actions }: { rule: Ale
           <span>{rule.isSystem ? SYSTEM_RULE_CAPTION : categoryLabel(ruleCategory(rule))}</span>
           {rule.lastTriggeredAt && <span className={`${FOLD_ABOVE['@5xl']} tabular-nums`}>{`${lastTriggered(rule.lastTriggeredAt)} 발동`}</span>}
         </p>
+      </td>
+      <td className="px-4 cell align-middle">
+        <RuleToggle rule={rule} actions={actions} />
       </td>
       <td className="px-4 cell align-middle">
         <SeverityBadge severity={rule.severity} />
@@ -176,11 +188,11 @@ function RuleRow({ rule, channels, channelsFailed, names, actions }: { rule: Ale
           ? lastTriggered(rule.lastTriggeredAt)
           : <NoValue reason="발동한 적 없음" className="text-text-faint" />}
       </td>
-      <td className="px-4 py-2 text-right align-middle whitespace-nowrap">
+      {isAdmin && <td className="px-4 py-2 text-right align-middle whitespace-nowrap">
         <div className="inline-flex items-center justify-end gap-1">
           <RuleActions rule={rule} actions={actions} />
         </div>
-      </td>
+      </td>}
     </tr>
   );
 }

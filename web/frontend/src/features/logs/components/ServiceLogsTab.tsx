@@ -210,7 +210,7 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
   // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자가 같은 surface-hover라, 행이 채워지면 그 경계와 hover가 사라졌다.
   return (
     <div
-      className={`rounded-md px-4 py-3 transition-colors ${hasMeta ? 'cursor-pointer' : ''} ${hasMeta && !expanded ? 'hover:bg-surface-hover' : ''}`}
+      className={`rounded-md px-3 py-2.5 transition-colors ${hasMeta ? 'cursor-pointer' : ''} ${hasMeta && !expanded ? 'hover:bg-surface-hover' : ''}`}
       onClick={hasMeta ? () => setExpanded(v => !v) : undefined}
     >
       {/* 시각이 앞서 목록이 시간순으로 읽힌다. 시각 칸은 폭이 고정이라 메시지가 한 줄에서 시작한다.
@@ -550,8 +550,9 @@ function ServiceLogsPanel(props: Props) {
           description={hasConditions ? undefined : '기간을 바꾸거나 앱의 로그 전송 설정을 확인하세요.'}
           action={hasConditions ? { label: '필터 해제', onClick: clearConditions } : undefined} />
       ) : (
-        // table-bleed: 행 글자를 본문 정렬선에 맞추고 hover 채움만 바깥으로 16px 펼친다(§4.5). @container: 행의 좁은 배치 기준.
-        <div className="@container table-bleed">
+        // list-bleed: 머리 없는 hover 행 목록이라 행 패딩(px-3 py-2.5)만큼 사방으로 펼쳐 글자는 본문 정렬선에, 위아래 간격은
+        // 간격 토큰 그대로 보이게 한다(§3.7). table-bleed는 머리 칸이 있는 표의 것이다. @container: 행의 좁은 배치 기준.
+        <div className="@container list-bleed">
           {logs.map(log => (
             <LogRow
               key={log.id}
@@ -561,7 +562,7 @@ function ServiceLogsPanel(props: Props) {
             />
           ))}
           {totalPages > 1 && (
-            <div className="flex items-center justify-end px-4 cell">
+            <div className="flex items-center justify-end px-3 cell">
               {/* Live tail only ever shows the newest page, so leaving page 1 turns it off. */}
               <Pagination
                 page={page}

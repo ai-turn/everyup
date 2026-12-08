@@ -171,7 +171,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
     <IconButton icon={Trash2} size="sm" label={`${channel.name} 삭제`} tone="danger" onClick={() => onDeleteChannel(channel.id)} />
   </>;
   // 읽기 전용 계정: 테스트·수정·삭제는 숨기고(서버가 거절한다), 켜짐·꺼짐을 보이는 스위치는 꺼진 채 이유를 말한다(DESIGN §4.11).
-  const toggle = (channel: NotificationChannel) => <ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} disabled={togglingIds.has(channel.id)} title={channel.isEnabled ? '끄기' : '켜기'} ariaLabel={channel.name} /></ViewerLock>;
+  const toggle = (channel: NotificationChannel) => <ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} busy={togglingIds.has(channel.id)} title={channel.isEnabled ? '끄기' : '켜기'} ariaLabel={channel.name} /></ViewerLock>;
   const health = (channel: NotificationChannel) => <>
     <ChannelHealthMeta health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}
@@ -240,11 +240,11 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   const names = useTargetNames();
   const visibleRules = category ? targetRules.filter((rule) => ruleCategory(rule) === category) : targetRules;
   const targetDescription = alertTarget ? alertTargetName(alertTarget, names) : undefined;
-  const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} disabled={togglingIds.has(rule.id)} title={rule.isEnabled ? '끄기' : '켜기'} ariaLabel={rule.name} /></ViewerLock>;
-  const actions = (rule: AlertRule) => <AdminOnly>
+  const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} busy={togglingIds.has(rule.id)} title={rule.isEnabled ? '끄기' : '켜기'} ariaLabel={rule.name} /></ViewerLock>;
+  const actions = (rule: AlertRule) => <>
     <IconButton icon={Pencil} tone="quiet" size="sm" label={`${rule.name} 수정`} onClick={() => onEditRule(rule)} />
     <IconButton icon={Trash2} size="sm" label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : `${rule.name} 삭제`} tone="danger" aria-disabled={rule.isSystem || undefined} onClick={() => { if (!rule.isSystem) onDeleteRule(rule.id); }} />
-  </AdminOnly>;
+  </>;
   const nameTone = (rule: AlertRule) => rule.isEnabled ? 'text-text' : 'text-text-muted';
 
   let body;
@@ -261,7 +261,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
       </EmptyState>
     );
   else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 표" columns={[
-    { key: 'name', label: '규칙', render: rule => <><Truncate as="p" text={rule.name} className={`type-label ${nameTone(rule)}`} /><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /></div><div className="mt-2 flex gap-1">{actions(rule)}</div></> },
+    { key: 'name', label: '규칙', render: rule => <><Truncate as="p" text={rule.name} className={`type-label ${nameTone(rule)}`} /><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /></div><AdminOnly><div className="mt-2 flex gap-1">{actions(rule)}</div></AdminOnly></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
   else body = <div className="space-y-tile">{visibleRules.map(rule => (
@@ -276,17 +276,15 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
           <p className={`wrap-anywhere type-label ${nameTone(rule)}`}>{rule.name}</p>
           <p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p>
         </div>
-        <SeverityBadge severity={rule.severity} />
+        {/* 켜짐은 규칙의 상태라 이름 옆 제목 줄에 둔다(채널 카드와 같은 자리, DESIGN §4.5). */}
+        <div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} />{toggle(rule)}</div>
       </div>
       <p className="mt-label break-words type-body text-text">{compactTrigger(rule)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} />
         <span className="type-caption tabular-nums text-text-muted">최근 발동 {rule.lastTriggeredAt ? ago(rule.lastTriggeredAt) : '없음'}</span>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        {toggle(rule)}
-        <div className="flex gap-1">{actions(rule)}</div>
-      </div>
+      <AdminOnly><div className="mt-3 flex justify-end gap-1">{actions(rule)}</div></AdminOnly>
     </article>
   ))}</div>;
 
