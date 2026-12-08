@@ -46,7 +46,6 @@ export function useDockerInstall({ existingAgent, onConnected, active = true }: 
   const [checking, setChecking] = useState(false);
   const address = useConnectionAddress();
   const announced = useRef(false);
-  const checkedOnce = useRef(false);
   // 부르는 쪽은 그릴 때마다 새 함수를 넘긴다. 확인 주기가 그때마다 다시 시작되지 않게 ref로 둔다.
   const onConnectedRef = useRef(onConnected);
   useEffect(() => { onConnectedRef.current = onConnected; });
@@ -86,14 +85,12 @@ export function useDockerInstall({ existingAgent, onConnected, active = true }: 
       const current = (agents ?? []).find((candidate) => candidate.id === agentId);
       setSetupStatus(status);
       setSetupError('');
-      const firstCheck = !checkedOnce.current;
-      checkedOnce.current = true;
       if (!current) { setConnectedAgent(null); return; }
       setConnectedAgent(current);
       setDetectedServices(serviceList ?? []);
       if (status.connected && status.configApplied && installed(status, existingAgent, expiresAt) && !announced.current) {
         announced.current = true;
-        if (!firstCheck) toast.success('Docker Collector 연결을 확인했습니다');
+        // 성공 토스트는 없다: 패널·대화 상자의 상태 상자가 같은 말을 하고, 토스트가 패널 제목·닫기를 덮었다.
         onConnectedRef.current();
       }
     } catch {

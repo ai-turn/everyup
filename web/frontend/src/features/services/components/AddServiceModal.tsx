@@ -165,7 +165,7 @@ export function DockerProfileFields({
           })}
         </div>
       )}
-      {emptyError && <p id={errorId} role="alert" className="type-body text-crit-text">수집할 기능을 하나 이상 켜세요.</p>}
+      {emptyError && <p id={errorId} role="alert" className="type-body text-crit-text">수집할 기능을 하나 이상 켜세요</p>}
     </div>
   );
 }
