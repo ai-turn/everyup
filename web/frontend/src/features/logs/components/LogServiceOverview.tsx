@@ -195,7 +195,8 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
           {patterns === null ? (
             <LoadErrorBanner title="반복 패턴을 불러오지 못했습니다" retryLabel="패턴 다시 시도" onRetry={onRetryPatterns} />
           ) : (
-            <List>
+            // 위 앱 표와 오른쪽 끝을 맞춘다(wide): 720px로 묶였을 때 횟수가 본문 가운데(x≈990)에 떠 있었다.
+            <List wide>
               {shownPatterns!.map(({ pattern, row }) => (
                 <PatternRow key={`${row.key}|${pattern.fingerprint}`} pattern={pattern} row={row} windowStart={span[0]} />
               ))}
@@ -203,7 +204,7 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
           )}
           {patterns && patterns.length > PATTERN_PREVIEW && (
             // 목록 끝 조작의 공용 자리(list-more)와 버튼(ListMore). 따로 만든 ghost 버튼은 행의 글자 정렬선에서 벗어났다.
-            <div className="list-more max-w-186">
+            <div className="list-more">
               <ListMore expanded={showAllPatterns} label={showAllPatterns ? '접기' : `전체 보기 (${patterns.length})`} onToggle={() => setShowAllPatterns(value => !value)} />
             </div>
           )}

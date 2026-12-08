@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { ConnectedAgent, InfrastructureResource, ObservedService, Server, UptimeMonitor } from '../../services/api';
 import { buildServerRows, type ServerRow } from './serverStatus';
-import { connectionText, emptyReason, missingText } from './serverText';
+import { connectionText, dockerLogsOnly, emptyReason, missingText } from './serverText';
 
 // 서버 목록은 연결하지 않은 기능의 칸을 비우고 이름 아래에 한 번만 적는다. `-`는 연결했지만 값이 아직 없다는 뜻이고 툴팁이 까닭을 말한다.
 const at = '2026-12-02T00:00:00Z';
@@ -45,6 +45,14 @@ test('the dash says why a connected feature has no value yet', () => {
   expect(emptyReason(rowOf('uptime-only'), 'uptime')).toBe('아직 체크 기록이 없습니다');
   expect(emptyReason(rowOf('infra-only'), 'cpu')).toBe('아직 수집한 값이 없습니다');
   expect(emptyReason(rowOf('everything'), 'errorLogs')).toBe('아직 받은 로그가 없습니다');
-  // Docker Collector의 로그는 오류 로그 열에 세지 않는다.
-  expect(emptyReason(rowOf('docker'), 'errorLogs')).toMatch(/^Docker Collector 로그는 이 열에 포함하지 않습니다/);
+});
+
+test('an error-log cell whose logs only come through Docker Collector links to the logs tab instead of a dash', () => {
+  // Docker Collector의 로그는 오류 로그 열에 세지 않는다. `-`(값을 아직 모름)와 갈리도록 로그 탭 링크다.
+  expect(dockerLogsOnly(rowOf('docker'))).toBe(true);
+  expect(dockerLogsOnly(rowOf('everything'))).toBe(false);
+  // 설치를 기다리는 Docker 서버는 아직 아무것도 받지 않았다: `-`(설치 대기)다.
+  expect(dockerLogsOnly(rowOf('installing'))).toBe(false);
+  // 로그를 연결하지 않은 서버는 빈칸이다.
+  expect(dockerLogsOnly(rowOf('uptime-only'))).toBe(false);
 });

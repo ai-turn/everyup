@@ -269,7 +269,8 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
 
   // 날짜 머리 칸이 보이는 열에만 걸친다. 숨은 열까지 걸치면 table-fixed가 폭을 숨은 열에 나눠 줬다(alerts#36).
   const tableRef = useRef<HTMLTableElement>(null);
-  const span = useVisibleColumnCount(tableRef, 6, view !== 'card' && history.length > 0);
+  // 불러오는 동안 표가 사라졌다 다시 생긴다. 그때 다시 세지 않으면 숨은 열까지 걸쳐(6) 휴대폰에서 메시지 열이 56px로 줄었다.
+  const span = useVisibleColumnCount(tableRef, 6, !loading && view !== 'card' && history.length > 0);
 
   // 필터를 건 빈 결과는 "보낸 적이 없다"가 아니다. 기간만 걸렸으면 그 기간 동안 없다고 말한다.
   const filtered = statusFilter !== null || typeFilter !== 'all' || channelFilter !== 'all' || debouncedSearch !== '';
@@ -288,16 +289,17 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
     : history.length === 0 ? empty
     : view === 'card' ? <HistoryCards groups={groups} rules={rules} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
+      // 휴대폰(@lg 미만)에서는 상태와 메시지만 열로 남고 규칙·채널·시각은 메시지 아래 줄이다.
       <div className="@container table-bleed">
         <table ref={tableRef} aria-label="발송 이력 표" className="w-full table-fixed">
           <thead>
             <tr className="border-b border-border">
               <th scope="col" className={`${HEAD_CELL} w-24`}>상태</th>
-              <th scope="col" className={HEAD_CELL}>규칙</th>
-              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@4xl']} w-40`}>채널</th>
+              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']}`}>규칙</th>
+              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@4xl']} w-40 @5xl:w-52`}>채널</th>
               <th scope="col" className={HEAD_CELL}>메시지</th>
               <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@3xl']} w-20`}>심각도</th>
-              <th scope="col" className={`${HEAD_CELL_END} w-40`}>시간</th>
+              <th scope="col" className={`${HEAD_CELL_END} ${HIDE_BELOW['@lg']} w-40`}>시간</th>
             </tr>
           </thead>
           {groups.map(group => (
@@ -320,7 +322,8 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
     <div className="page-stack">
       {/* 검색과 선택이 한 줄, 상태 칩은 그 아래 줄이다(규칙 탭과 같음). 칩이 선택 사이에 끼면 넘칠 때 어색하게 접혔다(alerts#53). */}
       <div className="space-y-lead">
-        <ListToolbar search={
+        {/* 휴대폰(목록 폭 @xl 미만)에서는 유형·채널·기간이 검색 옆 `필터` 버튼 아래로 접힌다(감사 로그와 같다). */}
+        <ListToolbar foldActiveCount={[typeFilter !== 'all', channelFilter !== 'all', periodDays !== 7].filter(Boolean).length} search={
           <SearchInput
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -335,7 +338,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
             aria-label="유형"
             value={typeFilter}
             onChange={e => setTypeFilter(e.target.value)}
-            wrapperClassName="w-36"
+            wrapperClassName="w-full @xl:w-36"
           >
             <option value="all">전체 유형</option>
             {HISTORY_TYPE_FILTERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -345,7 +348,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
             aria-label="채널"
             value={channelFilter}
             onChange={e => setChannelFilter(e.target.value)}
-            wrapperClassName="w-36"
+            wrapperClassName="w-full @xl:w-36"
           >
             <option value="all">전체 채널</option>
             {channels.map(ch => (
@@ -357,7 +360,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
             aria-label="기간"
             value={periodDays}
             onChange={e => setPeriodDays(Number(e.target.value) as PeriodDays)}
-            wrapperClassName="w-36"
+            wrapperClassName="col-span-2 w-full @xl:w-36"
           >
             <option value={1}>최근 24시간</option>
             <option value={7}>최근 7일</option>
@@ -403,13 +406,14 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
   return (
     <tr
       // 실패는 상태 칸의 점·문구가 말한다 — 행 전체를 붉게 칠하지 않는다(DESIGN §9.3).
-      className="transition-colors hover:bg-surface-hover"
+      // 칸은 위쪽 맞춤이다(§4.5): 메시지가 여러 줄이면 상태가 세로 가운데로 내려앉았다.
+      className="align-top transition-colors hover:bg-surface-hover"
     >
       <td className="px-4 cell">
         <StatusLight {...historyStatus(item.status)} />
         {item.severity && <div className={`${FOLD_ABOVE['@3xl']} mt-intra`}><SeverityBadge severity={item.severity} /></div>}
       </td>
-      <td className="px-4 cell">
+      <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
         {/* 잘린 이름·보조 줄은 잘렸을 때만 힌트가 생기고 키보드로도 열린다(alerts#1). */}
         <Truncate as="p" text={rule ?? typeLabel(item.alertType)} className="type-body text-text" />
         {rule && <Truncate as="p" text={typeLabel(item.alertType)} className={`${CELL_SECONDARY} text-text-muted`} />}
@@ -428,13 +432,18 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
         <Truncate as="p" lines={2} text={item.message} className="type-body text-text" />
         <DeliveryNote item={item} />
         <FailureReason item={item} />
+        <p className={`${FOLD_ABOVE['@lg']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}>
+          <span className="wrap-anywhere">{rule ?? typeLabel(item.alertType)}</span>
+          <span className="wrap-anywhere">{item.channelName}</span>
+          <span className="tabular-nums">{formatAgo(created)} · {format(created, 'HH:mm')}</span>
+        </p>
       </td>
       <td className={`${HIDE_BELOW['@3xl']} px-4 cell`}>
         {item.severity && (
           <SeverityBadge severity={item.severity} />
         )}
       </td>
-      <td className="px-4 cell text-right type-control tabular-nums text-text-muted whitespace-nowrap">
+      <td className={`${HIDE_BELOW['@lg']} px-4 cell text-right type-control tabular-nums text-text-muted whitespace-nowrap`}>
         {formatAgo(created)}
         <span className="text-text-faint"> · {format(created, 'HH:mm')}</span>
       </td>

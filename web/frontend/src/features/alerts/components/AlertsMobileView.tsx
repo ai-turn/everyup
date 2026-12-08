@@ -9,17 +9,17 @@ import type { ListView } from '../../../components/common/ListViewToggle';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
-import type { NotificationChannel, NotificationChannelHealth, AlertRule, NotificationHistory, NotificationStats } from '../../../services/api';
+import type { NotificationChannel, NotificationChannelHealth, AlertRule, NotificationStats } from '../../../services/api';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
-import { alertTargetName, categoryChipOptions, categoryLabel, compactTrigger, historyStatus, ruleCategory, SEVERITY_ORDER, SYSTEM_RULE_CAPTION, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { alertTargetName, categoryChipOptions, categoryLabel, compactTrigger, ruleCategory, SEVERITY_ORDER, SYSTEM_RULE_CAPTION, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import { RuleTargetName } from './RuleTargetName';
 import { ChannelAvatars } from './ChannelAvatars';
 import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
 import { NoChannelsNotice, TargetFilterLine, TargetRulesEmpty } from './AlertRulesTab';
-import { FailureReason, HistoryEmpty, HistorySummary } from './NotificationHistoryTab';
-import { BellOff, CircleAlert, CircleCheck, Clock, Funnel, ListChecks, type LucideIcon, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
+import { HistorySummary, NotificationHistoryTab } from './NotificationHistoryTab';
+import { BellOff, Funnel, ListChecks, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 import { ViewerLock } from '../../../components/common/ViewerLock';
 
@@ -30,11 +30,9 @@ interface AlertsMobileViewProps {
   channelHealth: Record<string, NotificationChannelHealth>;
   rules: AlertRule[];
   alertTarget?: AlertTarget | null;
-  history: NotificationHistory[];
   stats: NotificationStats | null;
   isLoading: boolean;
   rulesLoading: boolean;
-  historyLoading: boolean;
   activeTab: MobileTab;
   setActiveTab: (tab: MobileTab) => void;
   onAddChannel: () => void;
@@ -50,16 +48,9 @@ interface AlertsMobileViewProps {
   togglingIds: Set<string>;
   testingIds: Set<string>;
   testResults: Record<string, ChannelTestOutcome>;
-  errors: { channels: string | null; rules: string | null; history: string | null; stats: string | null };
-  onRetry: { channels: () => void; rules: () => void; history: () => void; stats: () => void };
+  errors: { channels: string | null; rules: string | null; stats: string | null };
+  onRetry: { channels: () => void; rules: () => void; stats: () => void };
 }
-
-// 발송 상태 아이콘. 대기는 문제가 아니라 확인 필요(노랑)가 아니라 흐린 글자색이다(alerts#10, 데스크톱 historyStatus의 idle과 같다).
-const historyStatusConfig: Record<string, { icon: LucideIcon; color: string }> = {
-  sent: { icon: CircleCheck, color: 'text-ok-text' },
-  failed: { icon: CircleAlert, color: 'text-crit-text' },
-  pending: { icon: Clock, color: 'text-text-muted' },
-};
 
 const ago = (at: string) => formatAgo(at);
 
@@ -75,6 +66,9 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
   // 유형 칩은 데스크톱 규칙 탭과 같다. 개수는 대상 필터를 따르고 유형 선택은 따르지 않는다.
   // 선택은 탭을 오가도 남도록 여기서 갖는다.
   const [category, setCategory] = useState<Exclude<CategoryKey, 'all'> | null>(null);
+  // 요약의 `실패만 보기`는 이력을 실패로 걸러 다시 연다(데스크톱과 같다).
+  const [historyStatus, setHistoryStatus] = useState<'failed' | undefined>(undefined);
+  const [historyMount, setHistoryMount] = useState(0);
 
   // 개수는 화면에 그리지 않고 탭 이름에만 담는다(데스크톱과 같다, DESIGN.md §4.6). 조회 실패는 0이 아니라 확인 불가다(H5).
   const tabs: { key: MobileTab; label: string; srDetail?: string }[] = [
@@ -145,11 +139,13 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
       <div role="tabpanel" id={tabPanelId(TAB_PREFIX, activeTab)} aria-labelledby={tabId(TAB_PREFIX, activeTab)} className="page-stack">
         {/* 7일 발송 요약 — 발송 이력 탭의 머리다(데스크톱과 같은 띠). */}
         {activeTab === 'history' && errors.stats && <LoadErrorBanner title="7일 발송 요약을 불러오지 못했습니다" message={errors.stats} onRetry={onRetry.stats} retryLabel="요약 다시 시도" />}
-        {activeTab === 'history' && !errors.stats && <HistorySummary stats={stats} />}
+        {activeTab === 'history' && !errors.stats && <HistorySummary stats={stats} onViewFailed={() => { setHistoryStatus('failed'); setHistoryMount((n) => n + 1); }} />}
 
         {activeTab === 'channels' && <MobileChannelsPanel {...props} view={view} />}
         {activeTab === 'rules' && <MobileRulesPanel {...props} view={view} targetRules={targetRules} category={category} setCategory={setCategory} />}
-        {activeTab === 'history' && <MobileHistoryPanel {...props} view={view} />}
+        {/* 발송 이력은 데스크톱과 같은 목록이다: 검색·유형·채널·기간(필터 버튼 아래로 접힘), 상태 칩, 쪽 넘김. 예전 모바일은 최근 30건만 보였다. */}
+        {activeTab === 'history' && <NotificationHistoryTab key={historyMount} channels={channels} rules={rules} initialStatus={historyStatus}
+          noChannels={!isLoading && !errors.channels && channels.length === 0} onAddChannel={onAddChannel} />}
       </div>
     </div>
   );
@@ -303,52 +299,4 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
 function RuleMeta({ rule, names }: { rule: AlertRule; names: TargetNames }) {
   if (rule.isSystem) return <>{SYSTEM_RULE_CAPTION}</>;
   return <>{categoryLabel(ruleCategory(rule))} · <RuleTargetName rule={rule} names={names} /></>;
-}
-
-// ─── History ──────────────────────────────────────────────────────
-
-function MobileHistoryPanel({ history, historyLoading, errors, onRetry, view, channels, isLoading, onAddChannel }: PanelProps) {
-  let body;
-  if (historyLoading) body = <LoadingState label="발송 이력" />;
-  // 모바일 이력은 기간 없이 최근 30건이라 "아직"이 맞다.
-  else if (history.length === 0) body = errors.history ? null : (
-    <HistoryEmpty title="아직 보낸 알림이 없습니다" noChannels={!isLoading && !errors.channels && channels.length === 0} onAddChannel={onAddChannel} />
-  );
-  else if (view === 'grid') body = <ResourceTable rows={history} rowKey={row => row.id} ariaLabel="발송 이력 표" columns={[
-    { key: 'message', label: '메시지', render: item => <div className="space-y-intra"><p className="wrap-anywhere type-body">{item.message}</p><p className="flex flex-wrap gap-x-3 type-caption-stack text-text-muted"><span>{item.channelName}</span><span>{getChannelName(item.channelType)}</span></p><FailureReason item={item} /><p className="type-caption-stack tabular-nums text-text-muted">{ago(item.createdAt)}</p></div> },
-    { key: 'status', label: '상태', className: 'w-24', render: item => <StatusLight {...historyStatus(item.status)} /> },
-  ]} />;
-  else body = <div className="space-y-tile">{history.map(item => <MobileHistoryCard key={item.id} item={item} />)}</div>;
-
-  return (
-    <>
-      {errors.history && <LoadErrorBanner title="발송 이력을 불러오지 못했습니다" message={errors.history} onRetry={onRetry.history} />}
-      {body}
-    </>
-  );
-}
-
-function MobileHistoryCard({ item }: { item: NotificationHistory }) {
-  const statusConf = historyStatusConfig[item.status] ?? historyStatusConfig.pending;
-  return (
-    <article aria-label={item.message} className="bg-surface border border-border rounded-xl p-4">
-      <div className="flex items-start gap-3">
-        <statusConf.icon className={`icon-lead ${statusConf.color}`} />
-        <span className="sr-only">{historyStatus(item.status).label}</span>
-        <div className="flex-1 min-w-0 space-y-intra">
-          <Truncate as="p" text={item.hostName || item.serviceName || item.channelName} className="type-label text-text" />
-          <p className="wrap-anywhere type-body text-text-muted">
-            {item.message}
-          </p>
-          {/* 실패 사유와 채널 수정 링크는 모바일에서도 보인다(A-10, alerts#21). */}
-          <FailureReason item={item} />
-          {/* 시각·채널은 위의 사유보다 작은 보조 줄이다(alerts#69). */}
-          <p className="flex flex-wrap gap-x-3 type-caption-stack text-text-muted">
-            <span className="tabular-nums">{ago(item.createdAt)}</span>
-            <span>{getChannelName(item.channelType)}</span>
-          </p>
-        </div>
-      </div>
-    </article>
-  );
 }

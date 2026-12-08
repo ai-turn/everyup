@@ -35,9 +35,10 @@ test('server list puts the failing server first with its cause', async ({ page }
   await expect(mail.getByRole('cell').first()).toContainText('인프라·로그 미연결');
   await expect(blank(mail.getByRole('cell').nth(2))).toHaveCount(0);
 
-  // `-`는 연결했지만 이 열에 셀 값이 없다는 뜻이고 툴팁이 까닭을 말한다(Docker 서버의 오류 로그).
-  await rowOf(page, 'prod-server').getByText('-', { exact: true }).hover();
-  await expect(page.getByRole('tooltip')).toContainText('Docker Collector 로그는 이 열에 포함하지 않습니다');
+  // Docker 서버의 오류 로그는 `-`(값을 아직 모름)가 아니라 로그 탭 링크다: 이 열은 직접 연결한 앱의 로그만 센다(§2.8).
+  const dockerLogs = rowOf(page, 'prod-server').getByRole('link', { name: /로그 탭, Docker Collector 로그는 이 열에 세지 않습니다/ });
+  await expect(dockerLogs).toHaveAttribute('href', /\/servers\/[^/]+\/logs$/);
+  await expect(rowOf(page, 'prod-server').getByText('-', { exact: true })).toHaveCount(0);
 
   // 원인은 두 줄까지 보인다. 행을 채우지 않는다(G안: 상태는 앞의 모양과 단어가 말한다). 그룹은 없다(ADR 0013).
   await expect(first.getByRole('cell').first()).not.toContainText('Production');

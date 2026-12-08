@@ -6,7 +6,7 @@ export {
 } from './chartTheme';
 export type { ChartTheme, TooltipPayloadItem } from './chartTheme';
 export {
-  ChartTooltip, ChartLegend, ChartStatsLegend, ChartSummary, ChartStats, ChartCard, ChartEmpty, ChartSkeleton,
+  ChartTooltip, ChartLegend, ChartStatsLegend, ChartSummary, ChartStats, ChartCard, ChartEmpty, ChartSkeleton, ChartKeyboardReadout,
 } from './ChartElements';
 export { rangeAreas, thresholdLines, ruleMarks, thresholdKey, areaGradient, OPERATOR_LABEL, type ThresholdMark } from './chartMarks';
 export { Sparkline } from './Sparkline';

@@ -21,7 +21,7 @@ describe('tokenExpiry', () => {
 
 describe('expiryHint', () => {
   it('names the date, or says the token never expires', () => {
-    expect(expiryHint(90, NOW)).toBe('2027년 3월 2일에 만료됩니다.');
+    expect(expiryHint(90, NOW)).toBe('2027년 3월 2일에 만료됩니다.');
     expect(expiryHint(0, NOW)).toBe('폐기하기 전까지 계속 쓸 수 있습니다.');
   });
 });

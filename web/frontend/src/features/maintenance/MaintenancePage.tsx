@@ -161,7 +161,8 @@ export function MaintenancePage() {
   const rows = tabs[current];
   return (
     <div className="page-stack">
-      <PageHeader title="점검 시간" subtitle="점검 중 실패는 업타임에 세지 않습니다. 알림은 점검마다 끌 수 있습니다.">
+      {/* 주 버튼은 다른 목록 화면(서버·사용자·API 토큰)처럼 제목 줄에 선다(compactActions). 설명 줄 아래에 두면 혼자 떠 있었다. */}
+      <PageHeader title="점검 시간" subtitle="점검 중 실패는 업타임에 세지 않습니다. 알림은 점검마다 끌 수 있습니다." compactActions>
         <AdminOnly><Button onClick={openAdd} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
       {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}

@@ -1,6 +1,7 @@
 // 규칙 목록(데스크톱 표·카드, 모바일 카드)이 같이 쓰는 표시 규칙.
 import { useEffect, useState } from 'react';
 import type { AlertTarget } from './alertTarget';
+import { DOT } from '../../utils/wordBreaks';
 import type { StatusTone } from '../../components/common';
 import { api, type AlertRule, type NotificationStats, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 
@@ -248,7 +249,7 @@ function formatSeconds(seconds: number): string {
 
 export function evaluationSummary(rule: AlertRule): string {
   if (rule.metric === 'otel_metric') {
-    return '메트릭을 수신할 때마다 평가 · 같은 시리즈는 일정 시간에 한 번만 발송';
+    return `메트릭을 수신할 때마다 평가${DOT}같은 시리즈는 일정 시간에 한 번만 발송`;
   }
   if (rule.type === 'service') {
     return '체크할 때마다 평가';
@@ -257,12 +258,12 @@ export function evaluationSummary(rule: AlertRule): string {
     return '로그·API 요청을 수신할 때마다 평가';
   }
   if (rule.type === 'request') {
-    return `최근 ${formatMinutes(rule.duration)} 구간을 1분마다 평가 · ${formatSeconds(rule.cooldown)} 쿨다운`;
+    return `최근 ${formatMinutes(rule.duration)} 구간을 1분마다 평가${DOT}${formatSeconds(rule.cooldown)} 쿨다운`;
   }
   if (rule.isSystem) {
     return '시스템에서 자동 평가';
   }
-  return `${formatMinutes(rule.duration)} 동안 지속 · ${formatSeconds(rule.cooldown)} 쿨다운`;
+  return `${formatMinutes(rule.duration)} 동안 지속${DOT}${formatSeconds(rule.cooldown)} 쿨다운`;
 }
 
 export function compactTrigger(rule: AlertRule): string {
@@ -271,18 +272,18 @@ export function compactTrigger(rule: AlertRule): string {
   }
   // OTel 메트릭은 단위를 모르므로 붙이지 않는다.
   if (rule.metric === 'otel_metric') {
-    return `${rule.metricName || '메트릭'} ${OPERATOR_SYMBOLS[rule.operator] ?? rule.operator} ${rule.threshold} · 수신 즉시`;
+    return `${rule.metricName || '메트릭'} ${OPERATOR_SYMBOLS[rule.operator] ?? rule.operator} ${rule.threshold}${DOT}수신 즉시`;
   }
   if (rule.type === 'log') {
-    return `${conditionExpr(rule)} · 수신 즉시`;
+    return `${conditionExpr(rule)}${DOT}수신 즉시`;
   }
   if (rule.type === 'request') {
-    return `${conditionExpr(rule)} · 최근 ${formatMinutes(rule.duration)}`;
+    return `${conditionExpr(rule)}${DOT}최근 ${formatMinutes(rule.duration)}`;
   }
   if (rule.type === 'service') {
-    return `${conditionExpr(rule)} · ${rule.duration}회 연속`;
+    return `${conditionExpr(rule)}${DOT}${rule.duration}회 연속`;
   }
-  return `${conditionExpr(rule)} · ${formatMinutes(rule.duration)} 지속`;
+  return `${conditionExpr(rule)}${DOT}${formatMinutes(rule.duration)} 지속`;
 }
 
 /**

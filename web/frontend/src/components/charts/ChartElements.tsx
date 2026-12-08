@@ -41,13 +41,16 @@ export function ChartCard({
   return (
     // 머리 → 본문 16px(heading)은 카드가 갖는다(두 자식의 gap, DESIGN.md §3.7 부모가 간격을 정한다).
     // 좁은 폭(320px)에서는 16px 여백이다. 24px이면 플롯이 223px로 줄었다. 머리의 배치는 화면이 아니라 카드 폭(@container)을 따른다.
-    <section className={`@container p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : 'flex flex-col gap-heading'} ${chartCardClass} ${className}`}>
+    // 폭 기준(@container)은 카드가 아니라 머리와 본문 칸이 갖는다: 컨테이너는 레이아웃을 격리해 subgrid를 끈다.
+    // 카드에 두었을 때 alignRows가 동작하지 않아, 설명 줄이 없는 네트워크 카드의 플롯이 옆 카드보다 11px 높았다.
+    <section className={`p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : 'flex flex-col gap-heading'} ${chartCardClass} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
       {/* 설명은 머리의 둘째 줄이다(제목 줄 → 설명 4px). 카드가 좁으면(@md 미만) 오른쪽 값은 설명 아래 줄로 간다:
           제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
-      <div data-gap-after="heading" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-intra">
+      {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). 그래서 간격 표시를 두지 않는다. */}
+      <div data-gap-after={alignRows ? undefined : 'heading'} className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
         <div className="flex min-h-10 min-w-0 items-center">
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
             <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
@@ -58,8 +61,23 @@ export function ChartCard({
         {description && <div data-gap="intra" className="basis-full type-caption-stack text-text-muted @md:order-last">{description}</div>}
         {right && <div className={`min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className="@container min-w-0">{children}</div>
     </section>
+  );
+}
+
+/**
+ * 방향키로 고른 시점의 값(`useChartKeyboard`). 차트 묶음(`relative`) 위 오른쪽에 툴팁처럼 겹쳐 띄운다.
+ * 아래에 자리를 늘 두면 x축 이름 아래 28px 빈 띠가 남았고, 고를 때 자리를 만들면 아래 카드가 밀렸다.
+ * 고르기 전에는 화면에서만 숨긴다(라이브 영역은 유지).
+ */
+export function ChartKeyboardReadout({ children }: { children?: ReactNode }) {
+  return (
+    <p aria-live="polite" className={children
+      ? 'pointer-events-none absolute top-0 right-2 max-w-[calc(100%-3.5rem)] rounded-lg border border-border bg-surface px-2 py-1 type-caption tabular-nums text-text-muted shadow-lg'
+      : 'sr-only'}>
+      {children}
+    </p>
   );
 }
 

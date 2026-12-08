@@ -36,7 +36,7 @@ export function AlertsSection({ alerts, loading, onChange, onAckNotifyChange }: 
           />
         ) : <ControlSkeleton />}
       </SettingRow>
-      <SettingRow label="확인 알림" description="장애를 확인하면 그 장애의 알림을 보낸 채널에 확인한 사람을 한 번 알립니다">
+      <SettingRow label="확인 알림" description={`장애를 확인하면 그 장애의 알림을 보낸 채널에 확인한 사람을 한\u00a0번 알립니다`}>
         {alerts ? <Toggle checked={alerts.ackNotify ?? true} onChange={onAckNotifyChange} ariaLabel="확인 알림" /> : <ControlSkeleton kind="toggle" />}
       </SettingRow>
     </SectionCard>

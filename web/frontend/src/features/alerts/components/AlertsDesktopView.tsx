@@ -18,7 +18,6 @@ import type {
   NotificationChannel,
   NotificationChannelHealth,
   AlertRule,
-  NotificationHistory,
   NotificationStats,
 } from '../../../services/api';
 import { getChannelStyle, getChannelSubtitle } from '../utils/channelMeta';
@@ -34,7 +33,6 @@ interface AlertsDesktopViewProps {
   channels: NotificationChannel[];
   channelHealth: Record<string, NotificationChannelHealth>;
   rules: AlertRule[];
-  history: NotificationHistory[];
   stats: NotificationStats | null;
   isLoading: boolean;
   rulesLoading: boolean;

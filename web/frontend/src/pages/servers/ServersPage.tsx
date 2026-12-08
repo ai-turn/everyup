@@ -152,7 +152,7 @@ export function ServersPage() {
                 한 줄에 우겨 넣었을 때 검색창이 44px만 남았다. */}
             <div className="flex flex-wrap items-center gap-lead @4xl:flex-nowrap @4xl:pb-1.5">
               <div className="min-w-40 flex-1 @4xl:w-56 @4xl:flex-none">
-                <SearchInput ref={searchRef} size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} placeholder="서버 또는 대상 이름" aria-label="서버 또는 대상 검색" />
+                <SearchInput ref={searchRef} size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} placeholder="서버·대상 이름" aria-label="서버 또는 대상 검색" />
               </div>
               {hasDocker && (
                 <Select size="sm" aria-label="연결 방식 필터" wrapperClassName="min-w-36 flex-1 @md:w-44 @md:flex-none" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>

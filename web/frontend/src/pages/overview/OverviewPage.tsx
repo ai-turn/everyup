@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ButtonLink, EmptyState, List, ListMore, ListRow, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, Stat } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
-import { StatusShape } from '../../components/common/StatusShape';
+import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { STATUS_TEXT, type StatusTone } from '../../components/common/statusTone';
 import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 import { api, type LogServiceSummary, type ServiceHistoryPoint, type TimelineIncident, type UptimeMonitor } from '../../services/api';
@@ -313,14 +313,6 @@ function Unknown({ text }: { text: string }) {
       <RefreshCwOff className="text-attn-text" />
       <p className="type-body text-text-muted">{text}</p>
     </div>
-  );
-}
-
-function ResolvedMark() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="shrink-0 text-text-faint">
-      <circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.4" />
-    </svg>
   );
 }
 
