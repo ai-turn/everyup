@@ -16,7 +16,7 @@ import { ViewerLock } from '../../../components/common/ViewerLock';
 type HeaderProps = Parameters<typeof TargetHeader>[0];
 
 /**
- * 앱 페이지의 머리말(DESIGN.md §4.7 대상 상세). 상태 줄, 연결 줄(받지 않는 유형을 더하거나 설정을 다시 받는다), 연결 정보,
+ * 앱 페이지의 머리말(DESIGN.md §4.7 대상 상세). 상태 줄, 연결 줄(받지 않는 유형을 더한다), 연결 정보,
  * 알림 규칙과 더보기(옮기기, 연결 해제·삭제).
  */
 export function AppHeader({ row, app, summary, connection, removalItem, back, range, onRangeChange, refresh, onStartSetup, onStartMove }: {
@@ -45,7 +45,7 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
         {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
         {connection.isActive && <Button variant="ghost" onClick={connection.onRevoke}><Ban />연결 중지</Button>}
       </>}
-      connection={{ kind: 'otel', detail: <>{signalList(app.signals)} 수신</>, action: connectionAction(missing, onStartSetup, connection.onRotateKey) }}
+      connection={{ kind: 'otel', detail: <>{signalList(app.signals)} 수신</>, action: connectionAction(missing, onStartSetup) }}
       fieldsLabel="연결 정보"
       fields={[
         { label: 'API Key', value: <>
@@ -71,10 +71,11 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
 
 /**
  * 연결 줄의 조작. 직접 연결은 앱과 데이터 유형 단위다. 받지 않는 유형이 있으면 그 유형의 탭으로 옮기면서 연결 대화 상자를 연다
- * (둘 이상이면 고르는 메뉴). 다 받으면 설정을 다시 받는다. 예전 `데이터 추가`는 탭만 옮겨서 한 번 더 눌러야 했다.
+ * (둘 이상이면 고르는 메뉴). 다 받으면 조작이 없다: 키 재발급은 연결 정보의 API Key 옆 `API Key 재발급` 하나다(같은 동작을
+ * `설정 다시 받기`라는 다른 이름으로 한 번 더 두었었다, DESIGN.md §2.7). 예전 `데이터 추가`는 탭만 옮겨서 한 번 더 눌러야 했다.
  */
-function connectionAction(missing: AppTabItem[], onStartSetup: (item: AppTabItem) => void, onRotateKey: () => void): TargetConnection['action'] {
+function connectionAction(missing: AppTabItem[], onStartSetup: (item: AppTabItem) => void): TargetConnection['action'] {
   if (missing.length === 1) return { label: '연결 추가', onClick: () => onStartSetup(missing[0]) };
   if (missing.length > 1) return { label: '연결 추가', menu: missing.map((item) => ({ label: connectAction(SIGNAL_TARGET[item.signal]), onSelect: () => onStartSetup(item) })) };
-  return { label: '설정 다시 받기', onClick: onRotateKey };
+  return undefined;
 }

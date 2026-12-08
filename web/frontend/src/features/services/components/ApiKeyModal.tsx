@@ -116,7 +116,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
         onConfirm={() => void handleRotate()}
         title="API Key를 재발급할까요?"
         message={`'${agentName}' Docker Collector의 기존 키는 즉시 무효화되며, Docker Collector 설정을 새 키로 교체해야 합니다.`}
-        confirmLabel="재발급"
+        confirmLabel="API Key 재발급"
         isProcessing={rotating}
       />
     </>
