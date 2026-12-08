@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.6.1 · 업타임 띠에서 실패 구간이 한눈에 보이고, 테마를 시스템 설정에 맞출 수 있습니다
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.6.1
+  text: v1.6.2 · 실패를 '없음'으로 보이던 화면과 입력하던 글자가 사라지던 문제를 고쳤습니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.6.2
 
 carousel:
   - title: 개요
