@@ -1306,7 +1306,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 | 정상 | 동그라미 | `ok` | 목록에서는 `text-muted`(정상은 덜 칠한다) |
 | 대기·모름 | 점선 동그라미 | `wait` | `text-faint` |
 
-모양이 색을 거든다: 색각이상이나 흑백에서도 장애와 정상이 갈린다. `StatusShape`(10px, 조밀한 자리 8px, `StatusLight` 안은 늘 8px)가 유일한 그리기 수단이고 `StatusLight`·탭·세그먼트·필터 칩이 이것을 쓴다. **깜빡이는 것은 하나다**: 진행 중 장애인 머리말의 상태만 깜빡인다. 서버 상세는 `StatusLight pulse`, 대상 상세는 업타임 모니터 머리말(`UptimeMonitorStatusBadge header`)과 컨테이너 머리말(`DockerUptimeStatus header`)이 응답 없음일 때다. 같은 컴포넌트라도 목록 칸에서는 깜빡이지 않는다. 깜빡임은 `animate-status-pulse`(2초씩 두 번, 4초)로 끝나고 멈춘다: 5초 넘게 움직이는 것은 멈출 수단이 있어야 한다(WCAG 2.2.2). `prefers-reduced-motion`에서는 처음부터 멈춘다. 배너, 로그 실시간 점, 점검 중인 행, 업타임 모니터 목록의 상태, Collector 대기 점, 뼈대(불러오는 자리)는 멈춘 모양이다. `animate-pulse`·`animate-ping`은 `pnpm lint`가 막는다. 끝없이 깜빡이는 것이 여럿이면 어느 것이 급한지 갈리지 않고, 반투명으로 깜빡이는 순간 모양의 대비가 3:1 아래로 떨어진다. 짧은 기다림의 로더는 400ms가 지나도 끝나지 않을 때만 나타난다(`appear-delayed`, §3.10). **표의 상태 칸에서는 상태 단어를 상태색으로 칠할 수 있다**(G안 목록의 `장애`·`확인 필요`, 위 표의 글자 열). 정상은 칠하지 않는다. `StatusLight`의 라벨은 칠하지 않는다(`text-text`). 비활성 계정, 만료된 토큰, 사용자가 멈춘 앱은 장애가 아니라 대기 모양이다(§1.4).
+모양이 색을 거든다: 색각이상이나 흑백에서도 장애와 정상이 갈린다. `StatusShape`(10px, 조밀한 자리 8px, `StatusLight` 안은 늘 8px)가 유일한 그리기 수단이고 `StatusLight`·탭·세그먼트·필터 칩이 이것을 쓴다. **깜빡이는 것은 하나다**: 진행 중 장애인 머리말의 상태만 깜빡인다. 서버 상세는 `StatusLight pulse`, 대상 상세는 업타임 모니터 머리말(`UptimeMonitorStatusBadge header`)과 컨테이너 머리말(`DockerUptimeStatus header`)이 응답 없음일 때다. 같은 컴포넌트라도 목록 칸에서는 깜빡이지 않는다. 깜빡임은 `animate-status-pulse`(2초씩 두 번, 4초)로 끝나고 멈춘다: 5초 넘게 움직이는 것은 멈출 수단이 있어야 한다(WCAG 2.2.2). `prefers-reduced-motion`에서는 처음부터 멈춘다. 배너, 로그 실시간 점, 점검 중인 행, 업타임 모니터 목록의 상태, Collector 대기 점, 뼈대(불러오는 자리)는 멈춘 모양이다. `animate-pulse`·`animate-ping`은 `pnpm lint`가 막는다. 끝없이 깜빡이는 것이 여럿이면 어느 것이 급한지 갈리지 않고, 반투명으로 깜빡이는 순간 모양의 대비가 3:1 아래로 떨어진다. 짧은 기다림의 로더는 400ms가 지나도 끝나지 않을 때만 나타난다(`appear-delayed`, §3.10). **표의 상태 칸에서는 상태 단어를 상태색으로 칠할 수 있다**(G안 목록의 `장애`·`확인 필요`, 위 표의 글자 열). 글자색은 `STATUS_TEXT`(`components/common/statusTone.ts`) 한 곳에서 고르고 화면마다 사본을 두지 않는다(서버 목록, 개요, 사용자). 정상은 칠하지 않는다. `StatusLight`의 라벨은 칠하지 않는다(`text-text`). 비활성 계정, 만료된 토큰, 사용자가 멈춘 앱은 장애가 아니라 대기 모양이다(§1.4).
 
 **컨테이너의 상태 단어**: 받은 지 오래된 Docker 컨테이너는 상태 단어가 `확인 필요`이고 원인이 `수집 지연`(`type-caption text-text-muted`)이다. `수집 지연`을 상태 단어로 쓰지 않는다. 일시정지·확인 대기는 대기 모양이다(`DockerUptimeStatus`). 서버 상태를 합칠 때 컨테이너는 장애와 정상 둘뿐이다(§5.4 표).
 
@@ -1496,7 +1496,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 | `z-popover` | 70 | `Select` 목록·`OverflowMenu`. 오버레이 안에서 열린다 |
 | `z-tooltip` | 80 | 공통 툴팁 |
 | `z-skip` | 90 | 스킵 링크(포커스됐을 때만 보임) |
-| 맨 위 층 | — | 네이티브 `<dialog>`(`ConfirmDialog`, 명령 팔레트, 업타임·점검 대화 상자 등)는 z-index와 상관없이 브라우저의 맨 위 층(top layer)이라 위의 모든 층보다 위다. 확인 대화 상자와 명령 팔레트가 패널 위에 오는 이유다. 명령 팔레트는 `useModalDialog` + `backdropDismiss`로 열고, 배경은 패널과 같은 옅은 농도(`backdrop:bg-scrim/70 backdrop:backdrop-blur-sm`)다 |
+| 맨 위 층 | — | 네이티브 `<dialog>`(`ConfirmDialog`, 명령 팔레트, 업타임·점검 대화 상자 등)는 z-index와 상관없이 브라우저의 맨 위 층(top layer)이라 위의 모든 층보다 위다. 확인 대화 상자와 명령 팔레트가 패널 위에 오는 이유다. 명령 팔레트는 `useModalDialog` + `backdropDismiss`로 열고, 배경은 패널과 같은 옅은 농도(`SCRIM_PANEL_DIALOG`)다 |
 | `z-toast` | 100 | 토스트. 모든 것의 위다. `ToastLayer`가 토스트 묶음을 popover로 맨 위 층에 올리고 새 토스트마다 다시 올려, 그 사이 열린 `<dialog>`보다 위에 둔다. 열린 모달 대화 상자 안의 실패는 토스트가 아니라 창 안의 `role="alert"` 문단이다(아래 토스트). `z-toast`는 popover를 지원하지 않는 브라우저의 대비책이다 |
 
 새 층이 필요하면 값을 컴포넌트에 쓰지 말고 이 표와 `@theme`에 이름을 더한다. 같은 이름의 두 층이 겹치면 DOM 순서가 정한다. 2026-12-02까지 명령 팔레트와 패널이 같은 `z-50`이라, 규칙 패널을 연 채 연 팔레트가 패널 아래에 그려져 포인터로 고를 수 없었다(그 뒤 `z-palette` 60을 거쳐 2026-12-07에 네이티브 대화 상자가 되었다). 네이티브 대화 상자에서 저장에 실패하면 오류 토스트가 대화 상자 배경 뒤에 숨었다. e2e `stacking.spec`이 이 순서를 잰다.
@@ -1522,8 +1522,9 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 | 상수 | 값 | 쓰는 곳 |
 |------|-----|--------|
 | `SCRIM_MODAL` | `bg-scrim backdrop-blur-sm` + `SCRIM_FADE` | 모달·다이얼로그 |
-| `SCRIM_PANEL` | `bg-scrim/70 backdrop-blur-sm` + `SCRIM_FADE` | 사이드 패널(`FormSidePanel`)·`TracePanel`. 명령 팔레트는 네이티브 `<dialog>`라 같은 농도를 `backdrop:` 클래스로 직접 쓴다 |
+| `SCRIM_PANEL` | `bg-scrim/70 backdrop-blur-sm` + `SCRIM_FADE` | 사이드 패널(`FormSidePanel`)·`TracePanel` |
 | `SCRIM_MODAL_DIALOG` | `backdrop:bg-scrim backdrop:backdrop-blur-sm` | 네이티브 `<dialog>`의 `::backdrop` |
+| `SCRIM_PANEL_DIALOG` | `backdrop:bg-scrim/70 backdrop:backdrop-blur-sm` | 명령 팔레트(네이티브 `<dialog>`)의 `::backdrop`. 패널과 같은 농도다 |
 
 두 상수에는 `SCRIM_FADE`가 붙는다: 바탕과 흐림만 220ms `ease-out`으로 들어오고(`starting:`), 창 자체는 움직이지 않는다.
 
@@ -1533,7 +1534,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 
 색은 테마의 가장 어두운 글자 계열이다(라이트 `rgba(24, 24, 27, .4)`, Latte·Solarized Light는 그 테마의 글자색 계열). 어두운 테마는 그 테마의 가장 어두운 바탕이나 검정을 60%로 깐다.
 
-`SCRIM_MODAL_DIALOG`가 따로 있는 이유는 `backdrop:` 접두가 유틸리티마다 필요한데 Tailwind JIT가 런타임 조합을 못 읽기 때문이다. **값을 바꿀 때 둘을 함께 고칠 것.**
+`SCRIM_MODAL_DIALOG`·`SCRIM_PANEL_DIALOG`가 따로 있는 이유는 `backdrop:` 접두가 유틸리티마다 필요한데 Tailwind JIT가 런타임 조합을 못 읽기 때문이다. **값을 바꿀 때 짝(`SCRIM_MODAL`↔`SCRIM_MODAL_DIALOG`, `SCRIM_PANEL`↔`SCRIM_PANEL_DIALOG`)을 함께 고칠 것.**
 
 스크롤 잠금은 넣지 않았다. 이 앱은 `body`가 아니라 `MainLayout` 내부 컨테이너가 스크롤하는 구조라 `body` overflow를 잠가도 효과가 없고, 브라우저에서 실제 스크롤 누출이 재현되지 않았다. 누출이 확인되면 그때 잠글 대상을 정한다.
 
@@ -1564,6 +1565,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 | 문장부호 | 결과 알림은 능동형이다(`규칙을 추가했습니다`, `채널을 껐습니다`. `~되었습니다`를 쓰지 않는다). 작업이 끝났다는 한 문장의 결과 알림은 마침표 없이 끝낸다(`서버를 삭제했습니다`, `업타임 모니터 2개를 삭제했습니다`). 두 문장인 안내는 문장 사이와 끝에 마침표를 둔다(`복사하지 못했습니다. 내용을 직접 선택해 복사하세요.`). 2026-11-19에 다수(마침표 없음)로 맞췄다. 오류 문구 사전(`utils/errors.ts`의 `ERROR_MESSAGES`)은 마침표로 끝나 그대로 실패 토스트에 실린다 |
 
 - **지속되는 상태는 토스트가 아니다.** 네트워크 끊김, 수집 중단, 조회 실패처럼 사용자가 떠나 있다 돌아와도 알아야 하는 것은 그 자리의 배너다(`NetworkStatusBanner`, §4.1 `다시 시도` 배너). `NetworkStatusBanner`는 `role="alert"`이고 문구는 `인터넷 연결이 끊어졌습니다. 이 기기의 네트워크 연결을 확인하세요.`다: 브라우저가 알린 이 기기의 끊김이라 `서버`(모니터링 대상)라고 부르지 않고, 하지 않는 재연결을 약속하지 않는다. 깜빡이지 않는다.
+- **그 자리가 이미 말하는 성공은 토스트로 되풀이하지 않는다.** 서버 추가 패널과 설치 대화 상자는 서버를 만든 뒤 다음 단계가, Collector 연결을 확인한 뒤 상태 상자(`Docker Collector 연결을 확인했습니다`, `role="status"`)가 결과를 말하므로 성공 토스트가 없다. 토스트가 패널 제목·닫기와 목록의 새 행을 덮었다(2026-12-07).
 - **검증 실패를 토스트로만 알리지 않는다.** 필드 아래의 인라인 메시지(§6 `invalid`)가 정본이고, 토스트는 화면 밖 필드를 알리는 요약이다.
 - **복사 실패 토스트는 `copyOrWarn`**(`hooks/useClipboardCopy.ts`) 한 문장이다(`복사하지 못했습니다. 내용을 직접 선택해 복사하세요.`). 복사 성공은 토스트 없이 `CopyButton`의 아이콘과 버튼 안의 상태 줄(`role="status"`, `복사했습니다`)이 말한다. 예전 `useClipboardCopy` 훅은 지웠다.
 - **나중에 다시 봐야 할 정보를 담지 않는다.** API Key, 설치 명령처럼 복사해 쓸 값은 사라지면 다시 볼 수 없으므로 다이얼로그나 결과 화면에 둔다. 복사 실패 토스트는 "직접 선택해 복사"를 안내하되 값 자체는 화면에 남아 있어야 한다.
@@ -1627,7 +1629,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
     - 직접 연결·인프라 대화 상자는 Docker Collector로 연결하라고 안내한다(`DockerHostNote`). 2026-11-22(ADR 0012)부터 같은 서버 안의 일로 말한다. 이 서버에 Docker Collector가 있으면 `이 서버에는 Docker Collector가 있습니다. 컨테이너로 도는 앱은 그것으로 연결하세요.`(인프라는 Collector가 호스트 지표를 모으는지에 따라 두 번 수집하지 말라거나 설정 가이드에서 더하라고 한다)이고, 이름이 같은 다른 서버에 있으면 그 서버로 가는 링크와 함께 두 서버를 합치라고 한다. 둘 다 아니면(목록을 불러오지 못했어도) 아무것도 보이지 않는다: 가정형 일반 안내는 두지 않는다. 인프라 안내는 경로를 말로 설명하지 않고 `설정 가이드` 링크를 단다(Collector가 이미 호스트 지표를 모으면 안내하지 않고, 출처 선택은 대화 상자가 한다). 로그 대화 상자는 이 서버의 Collector 안내를 빼고 이름이 같은 서버만 안내한다(`sameNameOnly`: stdout 안내가 이미 있다).
     - Docker Collector의 상태는 `environmentState` 하나로 정한다(Collector가 한 번도 보고하지 않았으면 `설치 대기`, 그 뒤는 `수집 중`·`보고 없음`. 코드의 키는 `delayed`다). 머리말과 개요의 원인은 `Docker Collector 보고 없음`, 설정 가이드의 단계 배지는 `보고 없음`이다. 목록·머리말·설정 가이드가 같은 말을 한다.
     - **설정 가이드의 모양**: 단계는 상자에 담지 않고 열로 쌓는다(§3.1). 단계 원은 진행 표시와 같은 20px이다: 완료는 `bg-ok` 채움 + 체크, 확인 필요는 `attn` 테두리 + `!`, 대기·미선택은 `border-strong` 중립 테두리(강조색이 아니다). 상태 배지는 틴트 없이 글자색만 쓴다(완료 `ok-text`, 확인 필요 `attn-text`, 그 밖 `text-muted`). 진행 수 `필수 n/m`은 상자 없이 제목 옆 `type-caption`이고 기준선에 맞추며, 다 되면 `ok-text`다. 제목 단계는 서버 개요에서 h2 → 단계 h3, 패널·대화 상자에서 h3 → h4다. 기능을 못 쓰는 사유에는 할 일을 붙이고, 고칠 수 없는 사유는 무엇이 계속 되는지 말한다(`나머지 수집은 계속됩니다`). 필수 단계의 판정은 `features/services/setupGuide.ts` 하나이고, 설치 진행 표시의 `기능 확인`도 같은 판정을 쓴다. 읽기 전용 계정에게는 버튼 없이 단계와 상태만 보인다(§4.11).
-    - **수집 범위가 비면**: 사용자 지정 수집 범위에서 켠 기능이 없어도 제출 버튼을 끄지 않는다. 제출하면 토글 묶음 아래에 오류 문장(`type-body text-crit-text`, `role="alert"`, 묶음의 `aria-describedby`)을 보이고 첫 스위치로 포커스를 옮긴다. 서버 추가 패널과 설치 대화 상자가 같다.
+    - **수집 범위가 비면**: 사용자 지정 수집 범위에서 켠 기능이 없어도 제출 버튼을 끄지 않는다. 제출하면 토글 묶음 아래에 오류 문장 `수집할 기능을 하나 이상 켜세요`(`type-body text-crit-text`, `role="alert"`, 묶음의 `aria-describedby`)를 보이고 첫 스위치로 포커스를 옮긴다. 서버 추가 패널과 설치 대화 상자가 같다.
     - 직접 연결로 만든 대상은 `앱`, Docker Collector가 발견한 대상은 `서비스`다. 둘을 함께 가리킬 때는 `대상`이다.
 
 18. **표시 없는 스크롤바 금지** (2026-11-29, §3.9) — 표의 고정 최소 폭(`min-w-[1180px]`) + 가로 스크롤, `overflow-x-auto`만 준 탭 줄, 본문 안의 고정 높이 스크롤 영역. 표는 열 역할·우선순위(§4.5), 탭 줄은 `scroll-strip`, 넓은 기계 문자열만 `data-scroll-x`. `pnpm lint`와 e2e `no-overflow.spec.ts`가 잡는다.

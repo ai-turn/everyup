@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { backdropDismiss } from '../../hooks/useOverlay';
+import { SCRIM_PANEL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { api, type AgentServiceFlat, type ConnectedAgent, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 import { StatusShape } from '../common/StatusShape';
@@ -181,7 +181,7 @@ export function CommandPalette() {
       onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}
       {...backdropDismiss(closePalette)}
       // 위에서 18vh(가운데보다 위, 결과가 아래로 늘어날 자리. 모달 <dialog>는 fixed라 top으로 둔다). 좌우 16px 여백. 배경은 패널과 같은 옅은 scrim이다.
-      className="inset-x-0 top-[18vh] bottom-auto mx-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-xl border border-border bg-surface p-0 text-text shadow-lg backdrop:bg-scrim/70 backdrop:backdrop-blur-sm"
+      className={`inset-x-0 top-[18vh] bottom-auto mx-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-xl border border-border bg-surface p-0 text-text shadow-lg ${SCRIM_PANEL_DIALOG}`}
     >
       {/* Search input. 창이 overflow-hidden이라 포커스 링도 위 모서리를 따라 둥글게 그린다(네모 링이 모서리에서 잘렸다). */}
       <div className="flex items-center gap-2 rounded-t-[calc(var(--radius-xl)-1px)] border-b border-border px-4 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-focus">

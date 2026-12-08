@@ -24,6 +24,9 @@ export const SCRIM_PANEL = `bg-scrim/70 backdrop-blur-sm ${SCRIM_FADE}`;
  *  문자열을 따로 둔다. 값을 바꿀 때 위와 함께 고칠 것. */
 export const SCRIM_MODAL_DIALOG = 'backdrop:bg-scrim backdrop:backdrop-blur-sm';
 
+/** 네이티브 `<dialog>`인 명령 팔레트의 ::backdrop용 — SCRIM_PANEL과 같은 농도다. */
+export const SCRIM_PANEL_DIALOG = 'backdrop:bg-scrim/70 backdrop:backdrop-blur-sm';
+
 // 배경 클릭으로 닫기: 누르기(pointerdown)와 클릭이 모두 배경일 때만 닫는다. 클릭 이벤트는 누른 곳과 뗀 곳의 공통 조상에서 나므로,
 // 창 안에서 글자를 끌어 선택하다 바깥에서 떼면 배경(=<dialog> 자신, 또는 패널을 감싼 바깥 상자)이 클릭된 것으로 보였다.
 // 포인터는 한 번에 하나만 누르므로 마지막으로 배경에서 누른 요소 하나만 기억한다.

@@ -138,7 +138,7 @@ test('a custom range with nothing on says so on submit instead of a dead button'
   await uptime.click();
   await panel(page).getByRole('button', { name: '서버 추가', exact: true }).click();
   // 오류는 휴대폰에서 화면 밖일 수 있어 포커스를 첫 스위치로 옮긴다. 서버는 만들지 않는다.
-  await expect(panel(page).getByRole('alert')).toHaveText('수집할 기능을 하나 이상 켜세요.');
+  await expect(panel(page).getByRole('alert')).toHaveText('수집할 기능을 하나 이상 켜세요');
   await expect(uptime).toBeFocused();
   await expect(serverRow(page, 'cache-09')).toHaveCount(0);
   await uptime.click();
