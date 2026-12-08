@@ -9,11 +9,12 @@ const mainNav = (page: Page) => page.getByRole('navigation', { name: '주 메뉴
 const crumbs = (page: Page) => page.getByRole('navigation', { name: '현재 위치', exact: true });
 const OLD_MENUS = ['업타임', '로그', '인프라', 'API 요청', '메트릭'];
 // 환경 설정 아래의 하위 항목(사이드바·더보기).
+// 순서는 환경 설정 홈의 `관리` 목록과 같다.
 const SETTINGS_PAGES: [string, RegExp][] = [
-  ['점검 시간', /\/settings\/maintenance$/],
   ['사용자', /\/settings\/users$/],
   ['API 토큰', /\/settings\/api-tokens$/],
   ['감사 로그', /\/settings\/audit$/],
+  ['점검 시간', /\/settings\/maintenance$/],
 ];
 
 test.describe('desktop', () => {
@@ -91,7 +92,7 @@ test.describe('desktop', () => {
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Tab');
-    await expect(mainNav(page).getByRole('link', { name: '점검 시간', exact: true })).toBeFocused();
+    await expect(mainNav(page).getByRole('link', { name: '사용자', exact: true })).toBeFocused();
 
     await toggle.focus();
     await page.keyboard.press('Space');

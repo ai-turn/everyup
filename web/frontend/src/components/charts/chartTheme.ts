@@ -206,6 +206,11 @@ export function timeXAxisProps(theme: ChartTheme, [from, to]: [number, number]) 
     // 창 밖 데이터는 잘라낸다 — 도메인을 데이터에 맞춰 늘리면 눈금(창 기준)이 한쪽으로 몰린다.
     allowDataOverflow: true,
     ticks: timeTicks(from, to),
+    // 좁은 차트(휴대폰)에서는 이름 사이가 24px보다 좁아지면 같은 간격으로 건너뛴다(17:00·19:00·21:00).
+    // 390px 인프라 차트에서 6개(17:00~22:00)가 붙어 있었다. preserveStartEnd는 끝을 남겨 간격이 고르지 않았다(19:00·22:00).
+    // 넓은 카드(1440px 2열, 간격 약 39px)는 그대로 6개다.
+    interval: 'equidistantPreserveStart',
+    minTickGap: 24,
     tickFormatter: formatTimeTick,
   } as const;
 }

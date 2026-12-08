@@ -8,7 +8,7 @@ import { WARNING_PCT, overUsage, usageFill } from '../../infrastructure/usage';
 import { UptimeStrip } from '../../uptime/components/UptimeStrip';
 import { worstBuckets } from '../../uptime/uptimeBuckets';
 import { serverPath, type ServerCapability } from '../serverPaths';
-import { connectionText, emptyReason, missingText } from '../serverText';
+import { connectionText, dockerLogsOnly, emptyReason, missingText } from '../serverText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
 import { RefreshCwOff } from 'lucide-react';
 
@@ -89,7 +89,11 @@ export function ServerTable({ rows, matches, buckets }: {
       </span>
     )} />;
   };
-  const errorLogs = (row: ServerRow) => <Value row={row} metric="errorLogs" render={(value) => value.toLocaleString()} />;
+  // 값이 없는 칸은 셋이다(§2.8): 로그를 연결하지 않았으면 빈칸(이름 아래 `로그 미연결`), 받은 로그가 아직 없으면 `-`,
+  // 로그를 Docker Collector만 모으면(이 열은 직접 연결한 앱만 센다) 로그 탭 링크다. 예전에는 셋째도 `-`라 둘째와 갈리지 않았다.
+  const errorLogs = (row: ServerRow) => dockerLogsOnly(row)
+    ? <Tooltip content="Docker Collector 로그는 이 열에 세지 않습니다"><Link to={serverPath(row.server.id, 'logs')} aria-label={`${row.server.name} 로그 탭, Docker Collector 로그는 이 열에 세지 않습니다`} className="link-underline relative whitespace-nowrap type-caption text-text-muted before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']">로그 탭</Link></Tooltip>
+    : <Value row={row} metric="errorLogs" render={(value) => value.toLocaleString()} />;
   // 접은 수치: 그 열이 숨은 폭에서만 이름 아래 줄에 보인다. 줄바꿈하지 않는 한 덩어리라 320px 이름 칸(약 260px)보다 짧아야 한다.
   const folded = (label: string, value: number | undefined, hiddenFrom: string) => value !== undefined && (
     <span className={`whitespace-nowrap ${hiddenFrom}`}>{label} <span className={`tabular-nums ${overUsage(value) ? 'text-attn-text' : 'text-text-muted'}`}>{percent(value, 1)}<OverWarning value={value} /></span></span>

@@ -36,11 +36,12 @@ export const NAV_SECTIONS: NavSection[] = [
   { to: '/servers', label: '서버', icon: Server, mobile: 'bottom', aliases: ['/logs'] },
   { to: '/alerts', label: '알림', icon: Bell, mobile: 'bottom' },
   { to: '/settings', label: '환경 설정', icon: Settings, mobile: 'more',
+    // 순서는 환경 설정 홈의 `관리` 목록과 같다(사용자 → API 토큰 → 감사 로그 → 점검 시간).
     children: [
-      { to: '/settings/maintenance', label: '점검 시간' },
       { to: '/settings/users', label: '사용자', adminOnly: true },
       { to: '/settings/api-tokens', label: 'API 토큰', adminOnly: true },
       { to: '/settings/audit', label: '감사 로그', adminOnly: true },
+      { to: '/settings/maintenance', label: '점검 시간' },
     ] },
 ];
 

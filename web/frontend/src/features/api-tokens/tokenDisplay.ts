@@ -35,7 +35,8 @@ export const DEFAULT_EXPIRY_DAYS = 90;
 const SOON_MS = 7 * 86_400_000;
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
-export const formatDate = (at: string | Date) => dateFormat.format(new Date(at));
+// 월과 일은 줄바꿈 없는 공백으로 묶는다: 좁은 만료 칸에서 `2027년 3월` / `7일`로 끊겼다. 끊긴다면 `2027년` / `3월 7일`이다.
+export const formatDate = (at: string | Date) => dateFormat.format(new Date(at)).replace(/월 /, '월 ');
 
 /** 만들기 창의 만료 안내. */
 export function expiryHint(days: number, now = Date.now()): string {

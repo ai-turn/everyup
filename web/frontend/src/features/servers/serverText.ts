@@ -44,12 +44,20 @@ export function missingText(row: ServerRow): string {
   return `${missing.map(({ label }) => label).join('·')} 미연결`;
 }
 
+/**
+ * 오류 로그 열이 세지 않는 로그만 있다: 로그는 Docker Collector가 모으고, 열은 직접 연결한 앱의 로그만 센다.
+ * 값을 모르는 것(`-`)도 연결하지 않은 것(빈칸)도 아니라서 칸은 로그 탭으로 가는 링크다(DESIGN.md §2.8, §4.5 서버 목록).
+ */
+export function dockerLogsOnly(row: ServerRow): boolean {
+  return row.errorLogs === undefined && !row.unavailable.includes('errorLogs') && row.capabilities.logs !== null
+    && !(row.targets.docker && environmentState(row.targets.docker) === 'install')
+    && capabilityTargets(row.targets, 'logs').length === 0;
+}
+
 /** `-`의 뜻(툴팁): 연결은 했지만 이 열에 셀 값이 아직 없다. */
 export function emptyReason(row: ServerRow, metric: ServerMetric): string {
   if (metric === 'uptime') return '아직 체크 기록이 없습니다';
   if (row.targets.docker && environmentState(row.targets.docker) === 'install') return 'Docker Collector 설치 대기';
-  if (metric === 'errorLogs') return capabilityTargets(row.targets, 'logs').length === 0
-    ? 'Docker Collector 로그는 이 열에 포함하지 않습니다. 서버의 로그 탭에서 확인하세요.'
-    : '아직 받은 로그가 없습니다';
+  if (metric === 'errorLogs') return '아직 받은 로그가 없습니다';
   return '아직 수집한 값이 없습니다';
 }

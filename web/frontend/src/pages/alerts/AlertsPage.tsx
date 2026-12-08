@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../utils/errors';
-import { api, type NotificationChannel, type AlertRule, type NotificationHistory, type NotificationStats, type NotificationChannelHealth } from '../../services/api';
+import { api, type NotificationChannel, type AlertRule, type NotificationStats, type NotificationChannelHealth } from '../../services/api';
 import { AlertsDesktopView } from '../../features/alerts/components/AlertsDesktopView';
 import { AlertsMobileView } from '../../features/alerts/components/AlertsMobileView';
 import { useIsMobile } from '../../hooks/useMediaQuery';
@@ -49,12 +49,10 @@ export function AlertsPage() {
   const [activeTab, setActiveTab] = useState<TabType>(() => parseTabParam(searchParams.get('tab')));
   const [channels, setChannels] = useState<NotificationChannel[]>([]);
   const [rules, setRules] = useState<AlertRule[]>([]);
-  const [history, setHistory] = useState<NotificationHistory[]>([]);
   const [stats, setStats] = useState<NotificationStats | null>(null);
   const [channelHealth, setChannelHealth] = useState<Record<string, NotificationChannelHealth>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [rulesLoading, setRulesLoading] = useState(true);
-  const [historyLoading, setHistoryLoading] = useState(true);
   // 모바일은 규칙 표(AlertRulesTab)를 쓰지 않으므로 생성 폼 패널을 여기서 띄운다.
   const [mobileRuleFormOpen, setMobileRuleFormOpen] = useState(false);
   const [mobileRuleSubmitting, setMobileRuleSubmitting] = useState(false);
@@ -63,7 +61,6 @@ export function AlertsPage() {
   const [testResults, setTestResults] = useState<Record<string, ChannelTestOutcome>>({});
   const [channelsError, setChannelsError] = useState<string | null>(null);
   const [rulesError, setRulesError] = useState<string | null>(null);
-  const [historyError, setHistoryError] = useState<string | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [ruleAddRequest, setRuleAddRequest] = useState<RuleAddRequest | null>(null);
   const [mobileRuleInitial, setMobileRuleInitial] = useState<AlertRuleFormInitial | undefined>(undefined);
@@ -109,18 +106,6 @@ export function AlertsPage() {
     }
   };
 
-  const loadHistory = async () => {
-    setHistoryError(null);
-    try {
-      const response = await api.getNotificationHistory({ limit: 30, offset: 0 });
-      setHistory(response.items || []);
-    } catch (error) {
-      setHistoryError(getErrorMessage(error));
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
   // 발송 요약을 못 읽으면 0건이라고 말하지 않는다 — 탭 수와 요약 자리에 실패를 보인다(H5).
   const loadStats = async () => {
     setStatsError(null);
@@ -137,7 +122,6 @@ export function AlertsPage() {
     loadChannels();
     loadChannelHealth();
     loadRules();
-    loadHistory();
     loadStats();
   }, []);
 
@@ -318,11 +302,9 @@ export function AlertsPage() {
           channelHealth={channelHealth}
           rules={rules}
           alertTarget={alertTarget}
-          history={history}
           stats={stats}
           isLoading={isLoading}
           rulesLoading={rulesLoading}
-          historyLoading={historyLoading}
           activeTab={activeTab}
           setActiveTab={handleSetActiveTab}
           onAddChannel={handleAddChannel}
@@ -338,8 +320,8 @@ export function AlertsPage() {
           togglingIds={togglingIds}
           testingIds={testingIds}
           testResults={testResults}
-          errors={{ channels: channelsError, rules: rulesError, history: historyError, stats: statsError }}
-          onRetry={{ channels: refreshChannels, rules: loadRules, history: loadHistory, stats: loadStats }}
+          errors={{ channels: channelsError, rules: rulesError, stats: statsError }}
+          onRetry={{ channels: refreshChannels, rules: loadRules, stats: loadStats }}
         />
         <FormSidePanel
           open={mobileRuleFormOpen}
@@ -373,7 +355,6 @@ export function AlertsPage() {
         channels={channels}
         channelHealth={channelHealth}
         rules={rules}
-        history={history}
         stats={stats}
         isLoading={isLoading}
         rulesLoading={rulesLoading}

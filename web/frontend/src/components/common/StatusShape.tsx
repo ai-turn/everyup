@@ -14,3 +14,12 @@ export function StatusShape({ tone, label, size = 10 }: { tone: StatusTone; labe
     </svg>
   );
 }
+
+// 끝난 장애의 표시: 흐린 빈 동그라미. 대기(점선)와 다른 모양이다: 끝난 장애는 기다리는 것이 아니다(개요의 최근 장애, 컨테이너 탭의 장애 이력).
+export function ResolvedMark({ size = 10 }: { size?: 8 | 10 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden="true" className="shrink-0 text-text-faint">
+      <circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CELL_SECONDARY, EmptyState, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
-import { StatusShape } from '../../components/common/StatusShape';
+import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
@@ -181,7 +181,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
                     <ListRow
                       key={`${incident.key}-${incident.startedAt}`}
                       to={to(incident.key)}
-                      marker={<StatusShape tone={incident.active ? 'error' : 'idle'} size={8} />}
+                      marker={incident.active ? <StatusShape tone="error" size={8} /> : <ResolvedMark size={8} />}
                       title={incident.serviceName}
                       detail={`${formatIncidentTime(incident.startedAt)} 시작 · ${formatDuration(incident.durationSec)}`}
                       detailSize="caption"

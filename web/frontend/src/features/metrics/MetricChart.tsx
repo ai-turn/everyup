@@ -6,7 +6,7 @@ import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Cartesian
 import { Button, StatusLight } from '../../components/common';
 import { Tooltip as HintTooltip } from '../../components/common/Tooltip';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary, ChartTooltip,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary, ChartTooltip,
   areaGradient, areaProps, formatAxisValue, formatTimeLabel, getSeriesPalette,
   getSeriesDash, gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
 } from '../../components/charts';
@@ -201,7 +201,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
               tabIndex={0}
               role="group"
               aria-label={`${title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`}
-              className="rounded-lg"
+              className="relative rounded-lg"
               onKeyDown={kbd.onKeyDown}
               onBlur={kbd.onBlur}
               onMouseEnter={() => onHover?.(metricIdentity(meta))}
@@ -236,10 +236,9 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
                   {kbdRow && <ReferenceLine x={kbdRow.t} stroke={theme.tickColor} strokeDasharray="3 3" />}
                 </ComposedChart>
               </ResponsiveContainer>
-              {/* 마우스 사용자에게 빈 줄을 남기지 않게, 고르기 전에는 화면에서만 숨긴다(라이브 영역은 유지). */}
-              <p aria-live="polite" className={kbdRow ? 'mt-2 px-2 pb-1 type-caption text-text-muted' : 'sr-only'}>
+              <ChartKeyboardReadout>
                 {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${single ? title : item.label} ${Number.isFinite(kbdRow[item.key]) ? `${formatValue(kbdRow[item.key])}${unit}` : '-'}`).join(', ')}`}
-              </p>
+              </ChartKeyboardReadout>
             </div>
             {/* 시리즈는 최대 6개라 범례를 줄바꿈으로 모두 보인다(높이를 제한하면 키보드로 스크롤할 수 없다). */}
             {!expanded && legend}

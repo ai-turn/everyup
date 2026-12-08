@@ -71,23 +71,23 @@ describe('ruleCategory', () => {
 
 describe('condition text', () => {
   it('writes log levels by name', () => {
-    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'eq', threshold: 4 }))).toBe('ERROR 로그 · 수신 즉시');
-    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'gte', threshold: 3 }))).toBe('WARN 이상 · 수신 즉시');
+    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'eq', threshold: 4 }))).toBe('ERROR 로그\u00a0·\u00a0수신 즉시');
+    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'gte', threshold: 3 }))).toBe('WARN 이상\u00a0·\u00a0수신 즉시');
   });
 
   it('adds the unit that belongs to the metric', () => {
-    expect(compactTrigger(rule({ type: 'service', metric: 'response_time', threshold: 3000, duration: 2 }))).toBe('응답 시간 3000ms 초과 · 2회 연속');
-    expect(compactTrigger(rule({ threshold: 80, duration: 120 }))).toBe('CPU 80% 초과 · 2시간 지속');
-    expect(compactTrigger(rule({ type: 'service', metric: 'otel_metric', metricName: 'q', operator: 'lte', threshold: 5 }))).toBe('q <= 5 · 수신 즉시');
+    expect(compactTrigger(rule({ type: 'service', metric: 'response_time', threshold: 3000, duration: 2 }))).toBe('응답 시간 3000ms 초과\u00a0·\u00a02회 연속');
+    expect(compactTrigger(rule({ threshold: 80, duration: 120 }))).toBe('CPU 80% 초과\u00a0·\u00a02시간 지속');
+    expect(compactTrigger(rule({ type: 'service', metric: 'otel_metric', metricName: 'q', operator: 'lte', threshold: 5 }))).toBe('q <= 5\u00a0·\u00a0수신 즉시');
   });
 
   it('rounds durations up to hours only when they divide evenly', () => {
-    expect(compactTrigger(rule({ type: 'request', metric: 'error_rate', duration: 90 }))).toBe('오류율 80% 초과 · 최근 90분');
+    expect(compactTrigger(rule({ type: 'request', metric: 'error_rate', duration: 90 }))).toBe('오류율 80% 초과\u00a0·\u00a0최근 90분');
     // 용어는 DESIGN.md §2.7: 오류(에러 아님), 응답 시간 뒤에 백분위.
-    expect(compactTrigger(rule({ type: 'request', metric: 'latency_p99', threshold: 800, duration: 5 }))).toBe('응답 시간 p99 800ms 초과 · 최근 5분');
+    expect(compactTrigger(rule({ type: 'request', metric: 'latency_p99', threshold: 800, duration: 5 }))).toBe('응답 시간 p99 800ms 초과\u00a0·\u00a0최근 5분');
     expect(evaluationSummary(rule({ type: 'request', metric: 'error_rate', duration: 60, cooldown: 90 })))
-      .toBe('최근 1시간 구간을 1분마다 평가 · 90초 쿨다운');
-    expect(evaluationSummary(rule({ duration: 5, cooldown: 3600 }))).toBe('5분 동안 지속 · 1시간 쿨다운');
+      .toBe('최근 1시간 구간을 1분마다 평가\u00a0·\u00a090초 쿨다운');
+    expect(evaluationSummary(rule({ duration: 5, cooldown: 3600 }))).toBe('5분 동안 지속\u00a0·\u00a01시간 쿨다운');
   });
 });
 

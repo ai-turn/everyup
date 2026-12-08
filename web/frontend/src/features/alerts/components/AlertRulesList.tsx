@@ -207,11 +207,12 @@ function SortableTH({ label, active, dir, onClick, className = '' }: { label: st
       <button
         type="button"
         onClick={onClick}
-        className={`relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] ${active ? 'text-text' : ''}`}
+        className={`group relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] ${active ? 'text-text' : ''}`}
       >
         {label}
-        {/* 방향은 th의 aria-sort가 말한다. 화살표는 보이는 표시일 뿐이다. */}
-        <span aria-hidden="true" className={active ? undefined : 'text-text-faint'}>{active && dir === 'desc' ? <ArrowDown /> : <ArrowUp />}</span>
+        {/* 방향은 th의 aria-sort가 말한다. 화살표는 보이는 표시일 뿐이다. 화살표는 정렬한 열에만 늘 보이고, 다른 열은 가리키거나
+            키보드로 닿을 때만 흐리게 보인다: 세 열 모두 ↑이면 어느 열로 정렬했는지 굵기로만 갈렸다. 자리는 늘 두어 머리 글자가 움직이지 않는다. */}
+        <span aria-hidden="true" className={active ? undefined : 'text-text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}>{active && dir === 'desc' ? <ArrowDown /> : <ArrowUp />}</span>
       </button>
     </th>
   );

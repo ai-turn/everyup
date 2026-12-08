@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Button, LoadErrorBanner, ResourceTable, StatusLight, Tooltip, type StatusTone } from '../../../components/common';
+import { Button, LEAD_COLUMN_FEW, LoadErrorBanner, ResourceTable, StatusLight, Tooltip, type StatusTone } from '../../../components/common';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTelemetrySetupDialog';
 import { connectAction, connectDone, connectName } from '../../connections/connectCopy';
@@ -86,11 +86,11 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     }
     const table = (
       <ResourceTable rows={apps} rowKey={({ app }) => app.id} ariaLabel={`${name}을 보내는 앱`} columns={[
-        { key: 'app', label: '앱', render: ({ app }) => (
+        { key: 'app', label: '앱', className: LEAD_COLUMN_FEW, render: ({ app }) => (
           <Tooltip content={app.name} overflow><Link data-row-link to={appPath(serverId, app.id, copy.tab)} state={{ returnTo }} className="block truncate font-medium text-text">{app.name}</Link></Tooltip>
         ) },
         { key: 'status', label: '상태', className: 'w-36 sm:w-48', render: ({ status }) => <StatusLight tone={status.tone} label={status.label} /> },
-        { key: 'lastSeen', label: '마지막 수신', className: 'w-40', hideBelow: '@xl', align: 'right', render: ({ app, status }) => (
+        { key: 'lastSeen', label: '마지막 수신', hideBelow: '@xl', align: 'right', render: ({ app, status }) => (
           <span className="text-text">{status.stale ? '-' : app.lastSeenAt ? formatDateTime(app.lastSeenAt) : '수신 대기'}</span>
         ) },
       ]} />

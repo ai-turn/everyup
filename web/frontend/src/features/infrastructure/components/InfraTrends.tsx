@@ -15,7 +15,7 @@ import {
 } from 'recharts';
 import { EmptyState, LoadErrorBanner, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, formatMetricValue, formatTimeLabel, ChartEmpty, ChartLegend, ChartSkeleton, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, ChartEmpty, ChartLegend, ChartSkeleton, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
   gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, splitGaps, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme,
 } from '../../../components/charts';
@@ -179,7 +179,7 @@ function TrendCard({
           tabIndex={0}
           role="group"
           aria-label={`${chart.title} 추이. 좌우 방향키로 시점마다 값을 들을 수 있습니다.`}
-          className="rounded-lg"
+          className="relative rounded-lg"
           onKeyDown={kbd.onKeyDown}
           onBlur={kbd.onBlur}
           onMouseEnter={() => onHover(chart.title)}
@@ -217,10 +217,9 @@ function TrendCard({
             </ComposedChart>
           </ResponsiveContainer>
           </div>
-          {/* 값 줄의 자리는 늘 둔다: 방향키로 고르는 순간 줄이 생기며 아래 카드가 밀렸다. */}
-          <p aria-live="polite" className="mt-2 min-h-5 px-2 type-caption tabular-nums text-text-muted">
+          <ChartKeyboardReadout>
             {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
-          </p>
+          </ChartKeyboardReadout>
         </div>
       )}
     </ChartCard>

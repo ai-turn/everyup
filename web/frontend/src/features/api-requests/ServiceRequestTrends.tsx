@@ -7,7 +7,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from 'recharts';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartLegend, ChartSkeleton, ChartTooltip, SERIES, areaGradient, areaProps, fillBuckets,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartLegend, ChartSkeleton, ChartTooltip, SERIES, areaGradient, areaProps, fillBuckets,
   formatAxisValue, formatTimeLabel, gridProps, lineProps, niceYAxis, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme, type TooltipPayloadItem,
 } from '../../components/charts';
@@ -342,7 +342,7 @@ function ServiceRequestTrends({
         <span className="type-caption text-text-faint">{view.caption}</span>
         {legend.length > 0 && <ChartLegend items={legend} />}
       </div>
-      <div tabIndex={0} role="group" aria-label="요청 추이. 좌우 방향키로 시점별 값을 읽습니다." className="rounded-lg" onKeyDown={kbd.onKeyDown} onBlur={kbd.onBlur}>
+      <div tabIndex={0} role="group" aria-label="요청 추이. 좌우 방향키로 시점별 값을 읽습니다." className="relative rounded-lg" onKeyDown={kbd.onKeyDown} onBlur={kbd.onBlur}>
       <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
         <ComposedChart data={data} margin={CHART_MARGIN} accessibilityLayer={false}>
           {shown === 'error' && areaGradient(gradientId, theme.errorColor)}
@@ -385,10 +385,7 @@ function ServiceRequestTrends({
           {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke={theme.tickColor} strokeDasharray="3 3" />}
         </ComposedChart>
       </ResponsiveContainer>
-      {/* 마우스 사용자에게 빈 줄을 남기지 않게, 고르기 전에는 화면에서만 숨긴다(라이브 영역은 유지). */}
-      <p aria-live="polite" className={kbdPoint ? 'mt-2 px-2 pb-1 type-caption tabular-nums text-text-muted' : 'sr-only'}>
-        {kbdPoint && pointText(kbdPoint)}
-      </p>
+      <ChartKeyboardReadout>{kbdPoint && pointText(kbdPoint)}</ChartKeyboardReadout>
       </div>
     </ChartCard>
   );

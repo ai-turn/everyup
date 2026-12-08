@@ -10,7 +10,7 @@ export { ListToolbar } from './ListToolbar';
 export { FilterChips, type FilterChipOption } from './FilterChips';
 export { ListViewToggle, type ListView } from './ListViewToggle';
 export { ResourceTable, ResourceTableSkeleton, type ResourceColumn } from './ResourceTable';
-export { CELL_SECONDARY, useVisibleColumnCount } from './tableColumns';
+export { CELL_SECONDARY, LEAD_COLUMN_FEW, useVisibleColumnCount } from './tableColumns';
 export { FOLD_ABOVE, HEAD_CELL, HEAD_CELL_END, HIDE_BELOW, type HideBelow } from './tableColumns';
 export { ResourceCardHeader } from './ResourceCardHeader';
 export { Section } from './Section';
