@@ -181,15 +181,11 @@ test.describe('desktop', () => {
     await expect(mainNav(page).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('all logs names the server of each recurring pattern, a server tab does not', async ({ page }) => {
+  test('all logs names the server of each recurring pattern', async ({ page }) => {
     await page.goto('./logs');
     const patterns = page.locator('section', { has: page.getByRole('heading', { name: '자주 발생한 오류·경고' }) });
     const checkout = patterns.getByRole('link').filter({ hasText: 'checkout-api' }).first();
     await expect(checkout).toContainText('서버 edge-host-01');
-    await page.goto(`./servers/${EDGE}/logs`);
-    const tabPatterns = page.locator('section', { has: page.getByRole('heading', { name: '자주 발생한 오류·경고' }) });
-    await expect(tabPatterns.getByRole('link').first()).toBeVisible();
-    await expect(tabPatterns.getByText(/^서버 /)).toHaveCount(0);
   });
 
   test('the command palette finds servers and all logs, not the old menus', async ({ page }) => {

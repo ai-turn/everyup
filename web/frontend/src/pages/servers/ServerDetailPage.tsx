@@ -11,7 +11,6 @@ import { useMergedServerRedirect } from '../../features/servers/useMergedServerR
 import { AddServiceModal } from '../../features/services/components/AddServiceModal';
 import { ServerHeader } from '../../features/servers/components/ServerHeader';
 import { ServerInfrastructureTab } from '../../features/servers/components/ServerInfrastructureTab';
-import { ServerLogsTab } from '../../features/servers/components/ServerLogsTab';
 import { ServerOverviewTab } from '../../features/servers/components/ServerOverviewTab';
 import { ServerUptimeTab } from '../../features/servers/components/ServerUptimeTab';
 import { DeleteServerDialog, ServerSettingsDialog } from '../../features/servers/components/ServerSettingsDialog';
@@ -242,9 +241,8 @@ export function ServerDetailPage() {
               installing={environmentState(row.targets.docker) === 'install'} onRetry={() => void reload()} refreshToken={refreshToken + pollCount} /> : null)
           : active === 'uptime' ? <ServerUptimeTab {...tabProps(active)} />
             : active === 'infrastructure' ? <ServerInfrastructureTab {...tabProps(active)} />
-              : active === 'logs' ? <ServerLogsTab {...tabProps(active)} />
-                // 두 탭이 같은 컴포넌트라, 탭을 바꿀 때 이전 탭의 상태(대화 상자 등)가 남지 않게 새로 그린다.
-                : <ServerAppTab key={active} capability={active} {...tabProps(active)} />}
+              // 로그·API 요청·메트릭 탭이 같은 컴포넌트라, 탭을 바꿀 때 이전 탭의 상태(대화 상자 등)가 남지 않게 새로 그린다.
+              : <ServerAppTab key={active} capability={active} {...tabProps(active)} />}
       </div>
       {/* 대화 상자를 겹쳐 열지 않는다. 설정에서 합치기나 삭제를 고르면 설정을 닫고 그 대화 상자를 연다. */}
       {dockerActions.dialogs}

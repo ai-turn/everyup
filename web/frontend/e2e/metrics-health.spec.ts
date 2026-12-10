@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { metricsFixture } from './fixtures/metrics';
+import { appOptions, appPicker, appScope } from './fixtures/appScope';
 
 // 서버 화면의 메트릭 탭. 이 서버에는 메트릭 앱이 둘이라 주소에 앱을 둔다.
 const detail = `${API_URL}servers/server-1/metrics/metrics-service`;
@@ -51,8 +52,8 @@ test('a new receipt does not disguise an old measurement and health failures sta
   await expect(page.getByText('메트릭 상태를 새로고침하지 못했습니다. 이전 상태를 표시합니다.')).toHaveCount(0);
 });
 
-// 임계값을 넘은 지표가 있는 앱은 메트릭 기능에서 확인 필요다. 서버의 메트릭 탭(앱 목록)에서 그 앱이 앞이고 그 까닭이 보인다.
-test('the metrics tab lists the app with a flagged metric first and marks it', async ({ page }) => {
+// 임계값을 넘은 지표가 있는 앱은 메트릭 기능에서 확인 필요다. 서버의 메트릭 탭은 그 앱을 먼저 보이고 까닭을 적는다.
+test('the metrics tab opens on the app with a flagged metric and marks it', async ({ page }) => {
   const state = await metricsFixture(page);
   const fresh = new Date().toISOString();
   state.names.splice(0, state.names.length,
@@ -69,11 +70,11 @@ test('the metrics tab lists the app with a flagged metric first and marks it', a
   state.service.lastSeenAt = fresh;
   state.waiting.lastSeenAt = fresh;
   await page.goto(`${API_URL}servers/server-1/metrics`);
-  // 목록은 앱을 대신 열지 않는다. 임계값을 넘은 앱이 확인 필요라 이름순보다 앞이다.
+  // 임계값을 넘은 앱이 확인 필요라 이름순보다 앞이고, 고르지 않았으면 그 앱이 첫 화면이다.
   await expect(page).toHaveURL(/\/servers\/server-1\/metrics$/);
-  const rows = page.getByRole('table', { name: '메트릭을 보내는 앱' }).locator('tbody tr');
-  await expect(rows.first()).toContainText('zz-billing-api');
-  await expect(rows.first()).toContainText('임계값 초과');
-  await rows.first().getByRole('link', { name: 'zz-billing-api' }).click();
+  await expect(appPicker(page)).toHaveText('zz-billing-api');
+  expect(await appOptions(page)).toEqual(['zz-billing-api', 'waiting-worker']);
+  await expect(appScope(page).getByText('임계값 초과', { exact: true })).toBeVisible();
+  await appScope(page).getByRole('link', { name: '앱 정보' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'zz-billing-api', exact: true })).toBeVisible();
 });

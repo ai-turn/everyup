@@ -17,7 +17,7 @@ import { Skeleton } from '../../components/skeleton';
 // 서버 탭 안에서 Docker Collector가 수집한 데이터를 그리는 구역들(ADR 0012). 옛 Docker 환경 화면의 인프라·로그·API 요청 탭과 같다.
 // 값이 없는 까닭은 셋이다(DESIGN.md §2.8): 불러오는 중(자리 표시 + role=status), 실패(다시 시도), 받은 것이 없음(안내).
 
-/** 표 모양의 자리 표시. 앱 로그 요약(ServerLogsTab)과 같은 모양과 낭독이다. */
+/** 표 모양의 자리 표시. 전체 로그의 앱 요약(LogsPage)과 같은 모양과 낭독이다. */
 function RowsSkeleton({ label }: { label: string }) {
   return (
     <div role="status" className="space-y-label">

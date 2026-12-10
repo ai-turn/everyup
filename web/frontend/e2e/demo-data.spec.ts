@@ -9,7 +9,7 @@ test('visitor can explore service-specific telemetry', async ({ page }) => {
   await expect(page.getByText('orders-api: inventory.internal deadline exceeded after 1032ms', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Checkout session created', { exact: false })).toHaveCount(0);
   await page.goto('./servers/server_mock_inventory_api/api');
-  await page.getByRole('table', { name: 'API 요청을 보내는 앱' }).getByRole('link', { name: 'inventory-api' }).click();
+  // 서버의 API 요청 탭은 앱의 요청을 바로 보인다(서버와 앱의 이름이 같다).
   await expect(page.getByRole('heading', { level: 1, name: 'inventory-api' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^\/v1\/inventory\/4200 트레이스 상세 열기, POST 200$/ })).toBeVisible();
   await page.getByRole('button', { name: '다음', exact: true }).click();

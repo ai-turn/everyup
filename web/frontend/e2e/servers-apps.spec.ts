@@ -1,29 +1,33 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
+import { appOptions, appPicker, appScope, pickApp } from './fixtures/appScope';
 import type { ObservedService, Server } from '../src/services/api';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
 // page.goto는 앱을 새로 띄워 그 메모리를 버린다. 변경 뒤에는 앱 안에서(뒤로 가기, 링크, 탭) 이동한다.
-// 서버의 API 요청·메트릭 탭은 앱 목록이고, 앱은 자기 페이지가 있다(DESIGN.md §4.7 대상 상세, 2026-11-21).
+// 서버의 API 요청·메트릭 탭은 고른 앱의 데이터를 바로 보이고(2026-12-10), 앱은 자기 페이지도 있다(DESIGN.md §4.7 대상 상세).
 const EDGE = 'server_mock_edge_host_01';       // checkout-api(로그만), orders-api(로그, 트레이스, 메트릭)
 const BATCH = 'server_mock_batch_host_01';     // notification-worker, billing-worker(둘 다 로그, 메트릭)
 const EMPTY = 'server_mock_staging_empty';
 const panel = (page: Page) => page.getByRole('tabpanel').first();
 const appTabs = (page: Page) => page.getByRole('tablist', { name: '앱 데이터' });
-const appList = (page: Page, name: string) => page.getByRole('table', { name });
-const rowNames = (page: Page, name: string) => appList(page, name).locator('tbody [data-row-link]');
 
-test('the API requests tab lists the trace apps and opens one on its own page', async ({ page }) => {
+test('the API requests tab shows the requests of its one app right away and names the app', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/api`);
-  // 로그만 보내는 checkout-api는 API 요청 탭의 대상이 아니다.
-  await expect(rowNames(page, 'API 요청을 보내는 앱')).toHaveText(['orders-api']);
-  await expect(appList(page, 'API 요청을 보내는 앱').getByText('수집 중', { exact: true })).toBeVisible();
-  // 추가 버튼은 탭 줄 오른쪽의 조작 자리에 있다.
-  await expect(page.getByRole('group', { name: '탭 조작' }).getByRole('button', { name: 'API 요청 연결' })).toBeVisible();
+  // 로그만 보내는 checkout-api는 API 요청 탭의 대상이 아니다. 앱이 하나라 앱 선택 없이 이름만 있다.
+  await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
+  await expect(appScope(page).getByRole('link', { name: 'orders-api' })).toBeVisible();
+  await expect(appPicker(page)).toHaveCount(0);
+  await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
+  await expect(appScope(page).getByText(/^마지막 수신 /)).toBeVisible();
+  // 연결 버튼은 상태와 같은 줄에 있고, 탭 줄의 조작 자리는 비어 있다.
+  await expect(appScope(page).getByRole('button', { name: 'API 요청 연결' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '탭 조작' })).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
-  await rowNames(page, 'API 요청을 보내는 앱').first().click();
+  // 앱 이름은 그 앱의 페이지(연결 정보, 알림 규칙, 옮기기)로 간다.
+  await appScope(page).getByRole('link', { name: 'orders-api' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=requests$`));
   await expect(page.getByRole('heading', { level: 1, name: 'orders-api' })).toBeVisible();
   await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText('API 요청');
@@ -34,23 +38,43 @@ test('the API requests tab lists the trace apps and opens one on its own page', 
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 });
 
-test('the metrics tab lists only the apps that send metrics, the worst first', async ({ page }) => {
+test('the metrics tab offers only the apps that send metrics and keeps the chosen one in the address', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/metrics`);
-  await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['orders-api']);
-  // 두 앱이 모두 수집 중이면 이름순이다.
+  await expect(appScope(page).getByRole('link', { name: 'orders-api' })).toBeVisible();
+  // 두 앱이 모두 수집 중이면 이름순이고, 맨 위 앱의 메트릭을 바로 보인다. 고르기 전에는 주소가 그대로다.
   await page.goto(`./servers/${BATCH}/metrics?range=24h`);
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/metrics\\?range=24h$`));
-  await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['billing-worker', 'notification-worker']);
+  await expect(appPicker(page)).toHaveText('billing-worker');
+  expect(await appOptions(page)).toEqual(['billing-worker', 'notification-worker']);
+  await expect(page.getByText(/^\d+개 지표$/)).toBeVisible();
 
-  // notification-worker의 연결을 멈추면(대기) 목록에서 수집 중인 앱보다 위다.
-  await rowNames(page, '메트릭을 보내는 앱').filter({ hasText: 'notification-worker' }).click();
+  // 고른 앱은 주소에 남고(기간은 그대로), 뒤로 가기는 앞 앱으로 돌아간다.
+  await pickApp(page, 'notification-worker');
+  await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/metrics\\?app=observed_mock_notifications&range=24h$`));
+  await expect(appPicker(page)).toHaveText('notification-worker');
+  await page.goBack();
+  await expect(appPicker(page)).toHaveText('billing-worker');
+  await page.goForward();
+  await expect(appPicker(page)).toHaveText('notification-worker');
+
+  // 앱 페이지에서 연결을 멈추고 돌아오면 고른 앱은 그대로이고 상태가 대기다. 대기 앱은 선택지의 맨 아래다.
+  await appScope(page).getByRole('link', { name: '앱 정보' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications\\?tab=metrics$`));
   await page.getByRole('button', { name: '연결 중지' }).click();
   await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
   await expect(page.getByText('연결 중지됨').first()).toBeVisible();
   await page.goBack();
-  await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['notification-worker', 'billing-worker']);
-  await expect(appList(page, '메트릭을 보내는 앱').locator('tbody tr').first()).toContainText('연결 중지됨');
+  await expect(appPicker(page)).toHaveText('notification-worker');
+  await expect(appScope(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
+  expect(await appOptions(page)).toEqual(['billing-worker', 'notification-worker']);
+});
+
+test('an address naming an app opens that app, and one this tab does not show falls back to the first', async ({ page }) => {
+  await page.goto(`./servers/${BATCH}/metrics?app=observed_mock_notifications`);
+  await expect(appPicker(page)).toHaveText('notification-worker');
+  // orders-api는 다른 서버의 앱이다.
+  await page.goto(`./servers/${BATCH}/metrics?app=observed_mock_orders`);
+  await expect(appPicker(page)).toHaveText('billing-worker');
 });
 
 test('requests and traces are two tabs of the app page, like a Docker service', async ({ page }) => {
@@ -99,14 +123,15 @@ test('connecting API requests to an empty server keeps the key guidance and land
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
   // 서버 데이터를 다시 불러와 탭의 본문이 바뀌어도 키 안내는 남는다.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(rowNames(page, 'API 요청을 보내는 앱')).toHaveText(['staging-api']);
+  await expect(appScope(page).getByRole('link', { name: 'staging-api' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
 
   await dialog.getByRole('button', { name: 'API Key 복사' }).click();
   await dialog.getByRole('button', { name: 'API 요청 보기' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/apps/observed_mock_[^/?]+\\?tab=requests$`));
-  await expect(page.getByRole('heading', { level: 1, name: 'staging-api' })).toBeVisible();
+  // 서버의 API 요청 탭에 머물며 새 앱을 고른다.
+  await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/api\\?app=observed_mock_[^/?&]+$`));
+  await expect(appScope(page).getByRole('link', { name: 'staging-api' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'API 요청을 연결했습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 });
@@ -128,7 +153,8 @@ test('moving a metrics app goes to its page under the new server', async ({ page
 test('detaching metrics from an app with logs stays on the app and on its server', async ({ page }) => {
   await page.goto(`./servers/${BATCH}`);
   await page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^메트릭/ }).click();
-  await rowNames(page, '메트릭을 보내는 앱').filter({ hasText: 'notification-worker' }).click();
+  await pickApp(page, 'notification-worker');
+  await appScope(page).getByRole('link', { name: '앱 정보' }).click();
   await (await menuItem(page.locator('#main-content header').first(), '메트릭 연결 해제')).click();
   await page.getByRole('dialog', { name: /의 메트릭 연결을 해제할까요\?$/ }).getByRole('button', { name: '메트릭 연결 해제' }).click();
   // 로그가 남았으므로 이 앱의 첫 탭(로그)이다. 메트릭 탭은 연결 전이 된다.
@@ -172,20 +198,21 @@ test.describe('app compositions outside the demo data', () => {
     return errors;
   }
 
-  test('a second app appearing joins the list without moving away from it', async ({ page }) => {
+  test('a second app appearing adds the app choice without moving away from the app on screen', async ({ page }) => {
     const apps = [app('a-first', 'first-worker', 'one')];
     const errors = await mockApps(page, () => apps);
     await page.goto('./servers/one/metrics');
-    await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['first-worker']);
-    // 데이터 대기 중인 새 앱이 더 나쁜 상태라 위다. 목록은 앱을 대신 열지 않는다.
+    await expect(appScope(page).getByRole('link', { name: 'first-worker' })).toBeVisible();
+    // 수신 대기인 새 앱이 선택지의 맨 위이지만(확인 필요), 보던 앱은 그대로다.
     apps.push(app('a-new', 'new-worker', 'one', waiting));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(rowNames(page, '메트릭을 보내는 앱')).toHaveText(['new-worker', 'first-worker']);
+    await expect(appPicker(page)).toHaveText('first-worker');
+    expect(await appOptions(page)).toEqual(['new-worker', 'first-worker']);
     await expect(page).toHaveURL(/\/servers\/one\/metrics$/);
     expect(errors).toEqual([]);
   });
 
-  test('long app names and non-healthy states stay readable in the list at 320px', async ({ page }) => {
+  test('long app names and non-healthy states stay readable in the app scope at 320px', async ({ page }) => {
     const long = 'payment-settlement-reconciliation-worker';
     await mockApps(page, () => [
       app('f1', `${long}-a`, 'four'), app('f2', `${long}-b`, 'four', waiting),
@@ -193,10 +220,11 @@ test.describe('app compositions outside the demo data', () => {
     ]);
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto('./servers/four/metrics');
-    const rows = appList(page, '메트릭을 보내는 앱').locator('tbody tr');
-    await expect(rows).toHaveCount(4);
-    await expect(rows.filter({ hasText: `${long}-b` })).toContainText('수신 대기');
-    await expect(rows.filter({ hasText: `${long}-c` })).toContainText('연결 중지됨');
+    // 확인 필요(수신 대기) → 수집 중 → 연결 중지됨 순서이고, 맨 위 앱을 보인다.
+    expect(await appOptions(page)).toEqual([`${long}-b`, `${long}-a`, `${long}-d`, `${long}-c`]);
+    await expect(appScope(page).getByText('수신 대기', { exact: true })).toBeVisible();
+    await pickApp(page, `${long}-c`);
+    await expect(appScope(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   });

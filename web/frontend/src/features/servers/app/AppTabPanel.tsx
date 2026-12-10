@@ -32,7 +32,7 @@ export function AppTabBody({ tab, connected, onConnect, ...panel }: PanelProps &
 }
 
 /** 데이터 화면은 Docker 서비스 상세와 같은 컴포넌트다(소스만 앱이다). 탭마다 필요한 조회만 한다. */
-function AppTabPanel({ tab, app, range, token, traceId, onRotateKey, onChanged }: PanelProps & { tab: AppTabItem['key'] }) {
+export function AppTabPanel({ tab, app, range, token, traceId, onRotateKey, onChanged }: PanelProps & { tab: AppTabItem['key'] }) {
   if (tab === 'logs') return <AppLogs app={app} range={range} token={token} traceId={traceId} onRotateKey={onRotateKey} />;
   if (tab === 'traces') return <AppTraces app={app} range={range} token={token} />;
   if (tab === 'requests') return <AppRequests app={app} range={range} token={token} traceId={traceId} onChanged={onChanged} />;
