@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
+import { appOptions, appScope, pickApp } from './fixtures/appScope';
 import type { ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../src/services/api';
 import { deferred, monitor, uptimeFixture } from './fixtures/uptime';
 
@@ -19,7 +20,6 @@ const stamp = (page: Page) => page.getByRole('group', { name: '데이터 갱신'
 const refresh = (page: Page) => page.getByRole('button', { name: '새로고침', exact: true });
 // 앱은 자기 페이지가 있다(DESIGN.md §4.7 대상 상세). 앱의 상태·조작은 그 페이지의 머리말에 있다.
 const appHeader = (page: Page) => page.locator('#main-content header').first();
-const appRows = (page: Page, name: string) => page.getByRole('table', { name }).locator('tbody tr');
 
 async function mockServer(page: Page, options: {
   infrastructure?: boolean; monitors?: UptimeMonitor[];
@@ -78,11 +78,12 @@ async function mockServer(page: Page, options: {
   return { ...state, get app() { return state.app; }, writes: state.writes, serverReads: count('/servers'), count };
 }
 
-test('a failed app refresh keeps the log and API app lists but marks them unverified', async ({ page }) => {
+test('a failed app refresh keeps the log and API apps but marks them unverified', async ({ page }) => {
   const state = await mockServer(page);
   await page.goto('./servers/s1/logs');
-  const appLink = page.getByRole('table', { name: '앱 표' }).getByRole('link', { name: 'orders-api' });
+  const appLink = appScope(page).getByRole('link', { name: 'orders-api' });
   await expect(appLink).toBeVisible();
+  await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
   await expect(tablist(page).getByRole('tab', { name: /^로그/ })).not.toContainText('확인 불가');
 
   state.failures.add('/observed-services');
@@ -90,15 +91,18 @@ test('a failed app refresh keeps the log and API app lists but marks them unveri
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(tablist(page).getByRole('tab', { name: /^로그/ })).toContainText('확인 불가');
   await expect(tablist(page).getByRole('tab', { name: /^API 요청/ })).toContainText('확인 불가');
-  // 이전 목록이 남는다. 처음부터 실패한 것처럼 불러오지 못했다는 안내로 바뀌지 않는다.
+  // 이전 앱이 남는다. 처음부터 실패한 것처럼 불러오지 못했다는 안내로 바뀌지 않는다. 상태는 확인 불가이고 마지막 수신을 숨긴다.
   await expect(appLink).toBeVisible();
+  await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
+  await expect(appScope(page).getByText(/^마지막 수신/)).toHaveCount(0);
   await expect(panel(page).getByText('로그 연결 정보를 불러오지 못했습니다')).toHaveCount(0);
   // 이전 앱의 상태로 서버를 "정상"이라고 하지 않는다. 확인할 수 있는 대상이 없으면 원인도 단정하지 않는다.
   await expect(serverHeader(page).getByText('정상', { exact: true })).toHaveCount(0);
 
-  // API 요청 탭의 앱 목록도 이전 목록이 남고, 앱의 상태는 확인 불가다.
+  // API 요청 탭도 이전 앱이 남고, 앱의 상태는 확인 불가다.
   await tablist(page).getByRole('tab', { name: /^API 요청/ }).click();
-  await expect(appRows(page, 'API 요청을 보내는 앱').filter({ hasText: 'orders-api' })).toContainText('확인 불가');
+  await expect(appScope(page)).toContainText('orders-api');
+  await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
 
   state.failures.clear();
   await page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' }).getByRole('button', { name: '다시 시도', exact: true }).click();
@@ -495,20 +499,24 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   const second: ObservedService = { ...app, id: 'a2', name: 'billing-api', signals: ['logs', 'traces', 'metrics'] };
   const state = await mockServer(page, { apps: [second] });
   await page.goto('./servers/s1/api');
-  await expect(appRows(page, 'API 요청을 보내는 앱')).toHaveCount(2);
-  await expect(appRows(page, 'API 요청을 보내는 앱').first()).not.toContainText('확인 불가');
+  expect(await appOptions(page)).toEqual(['billing-api', 'orders-api']);
+  await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
   state.failures.add('/observed-services');
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  for (const name of ['orders-api', 'billing-api']) {
-    await expect(appRows(page, 'API 요청을 보내는 앱').filter({ hasText: name })).toContainText('확인 불가');
-  }
+  // 이전 앱이 남고 고른 앱의 상태는 확인 불가다.
+  expect(await appOptions(page)).toEqual(['billing-api', 'orders-api']);
+  await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
+  await pickApp(page, 'orders-api');
+  await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
   await tablist(page).getByRole('tab', { name: /^메트릭/ }).click();
-  await expect(appRows(page, '메트릭을 보내는 앱').filter({ hasText: 'billing-api' })).toContainText('확인 불가');
+  await expect(appScope(page).getByRole('link', { name: 'billing-api' })).toBeVisible();
+  await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
 
   // 앱 페이지는 서버 데이터를 새로 불러온다. 처음부터 실패하면 앱이 없다고 하지 않고 불러오지 못했다고 한다.
   await tablist(page).getByRole('tab', { name: /^로그/ }).click();
-  await page.getByRole('table', { name: '앱 표' }).getByRole('link', { name: 'orders-api' }).click();
+  await pickApp(page, 'orders-api');
+  await appScope(page).getByRole('link', { name: '앱 정보' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '앱 정보를 불러오지 못했습니다' })).toBeVisible();
   state.failures.clear();
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
@@ -531,8 +539,8 @@ test('the metrics panel of an app over a threshold says so, like its tab', async
   });
   await page.goto('./servers/s1/metrics');
   await expect(tablist(page).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
-  await expect(appRows(page, '메트릭을 보내는 앱').filter({ hasText: 'orders-api' })).toContainText('임계값 초과');
-  await page.getByRole('table', { name: '메트릭을 보내는 앱' }).getByRole('link', { name: 'orders-api' }).click();
+  await expect(appScope(page).getByText('임계값 초과', { exact: true })).toBeVisible();
+  await appScope(page).getByRole('link', { name: 'orders-api' }).click();
   // 앱 페이지의 상태 줄과 메트릭 탭도 같은 판정이다.
   const statusLine = appHeader(page).getByText('연결 중지', { exact: true }).locator('xpath=ancestor::div[1]');
   await expect(statusLine.getByText('임계값 초과', { exact: true })).toBeVisible();

@@ -90,10 +90,8 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
   const { tab, current, range, setRange, openTab, traceId } = useAppTabState(app);
   const connected = app.signals.includes(current.signal);
   // 목록에서 열었으면 복귀 링크가 그 목록이다. 탭을 바꾸면 state가 사라지므로 처음 것을 기억한다.
-  const [back] = useState(() => listBack(location.state, [
-    { path: ALL_LOGS_PATH, label: '전체 로그' },
-    ...(['logs', 'api', 'metrics'] as const).map((key) => ({ path: serverPath(serverId, key), label: '앱 목록' })),
-  ]));
+  // 서버의 로그·API 요청·메트릭 탭은 앱 목록이 아니라 그 앱의 데이터라(크럼과 뒤로 가기가 돌아간다) 여기에 없다.
+  const [back] = useState(() => listBack(location.state, [{ path: ALL_LOGS_PATH, label: '전체 로그' }]));
 
   // 앱을 만들거나 옮긴 뒤 이 화면으로 오면 포커스를 탭 패널로 옮긴다(서버 상세와 같다, state.focusPanel).
   const panelRef = useRef<HTMLDivElement>(null);

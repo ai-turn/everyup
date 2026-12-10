@@ -61,7 +61,7 @@ test('switching tabs changes the address and back returns to the overview', asyn
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/logs$`));
   await expect(logs).toHaveAttribute('aria-selected', 'true');
   await expect(tablist(page).getByRole('tab', { name: '개요' })).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: '앱' })).toBeVisible();
+  await expect(page.getByRole('tabpanel').locator('[data-app-scope]')).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}$`));

@@ -85,9 +85,10 @@ test.describe('demo', () => {
     await expect(history.getByRole('link', { name: new RegExp(`${payment.agentName} / payment-worker`) })).toBeVisible();
   });
 
-  test('the server logs tab and the more page lead to all logs, and an app opened there returns to it', async ({ page }) => {
-    await page.goto(`./servers/${EDGE}/logs`);
-    await panel(page).getByRole('link', { name: '모든 서버의 로그', exact: true }).click();
+  test('the more page leads to all logs, and an app opened there returns to it', async ({ page }) => {
+    // 서버의 로그 탭은 고른 앱의 로그라(2026-12-10) 전체 로그로 가는 링크가 없다. 더보기, 개요의 오류 로그, 검색이 간다.
+    await page.goto('./more');
+    await page.getByRole('link', { name: /^전체 로그/ }).click();
     await expect(page).toHaveURL(/\/logs$/);
     // 직접 연결한 앱만 나온다. Docker 서버가 있으면 끝에 그 로그의 자리(Docker 서버만 걸러 본 서버 목록)를 알린다.
     await expect(page.getByText('컨테이너의 로그는 그 서버의 로그 탭에 있습니다.')).toBeVisible();
@@ -102,14 +103,11 @@ test.describe('demo', () => {
     await header.getByRole('link', { name: '전체 로그', exact: true }).click();
     await expect(page).toHaveURL(/\/logs$/);
 
-    // 서버의 로그 탭에서 연 앱은 그 서버의 앱 목록으로 돌아간다.
+    // 서버의 로그 탭에서 연 앱 페이지에는 복귀 링크가 없다(목록이 아니다). 크럼과 뒤로 가기가 돌아간다.
     await page.goto(`./servers/${EDGE}/logs`);
-    await page.getByRole('table', { name: '앱 표' }).locator('a[data-row-link]').first().click();
-    await expect(header.getByRole('link', { name: '앱 목록', exact: true })).toBeVisible();
-
-    await page.goto('./more');
-    await page.getByRole('link', { name: /^전체 로그/ }).click();
-    await expect(page).toHaveURL(/\/logs$/);
+    await page.locator('[data-app-scope]').getByRole('link', { name: '앱 정보', exact: true }).click();
+    await expect(page).toHaveURL(/\/servers\/[^/]+\/apps\/[^/?]+\?tab=logs$/);
+    await expect(header.getByRole('link', { name: '전체 로그', exact: true })).toHaveCount(0);
   });
 
   test('the first button of an empty server opens the monitor dialog once', async ({ page }) => {

@@ -5,7 +5,7 @@ import type { ObservedService } from '../src/services/api';
 import { monitor, uptimeFixture } from './fixtures/uptime';
 
 // 서버 상세의 기능 탭이 같은 틀을 쓰는지 확인한다(Task 10b). 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다.
-// 앱은 자기 페이지가 있다(DESIGN.md §4.7 대상 상세, 2026-11-21). 서버의 로그·API 요청·메트릭 탭은 앱 목록이다.
+// 앱은 자기 페이지가 있다(DESIGN.md §4.7 대상 상세, 2026-11-21). 서버의 로그·API 요청·메트릭 탭은 고른 앱의 데이터다(2026-12-10).
 const EDGE = 'server_mock_edge_host_01';      // 모니터 2개, 로그 앱 2개, API·메트릭 앱 1개(orders-api), 메모리 72.8%
 const PAYMENTS = 'server_mock_payments_api';  // 모니터 1개
 const EMPTY = 'server_mock_staging_empty';
@@ -107,13 +107,16 @@ test.describe('at 1440x1000', () => {
     expect(button.y + button.height).toBeGreaterThan(title.y);
   });
 
-  test('the tab row holds the add action of the open tab', async ({ page }) => {
-    for (const [path, label] of [['uptime', '업타임 모니터 추가'], ['logs', '로그 연결'],
-      ['api', 'API 요청 연결'], ['metrics', '메트릭 연결']] as const) {
+  test('the tab row holds the add action of the open tab, the app scope holds the connect action', async ({ page }) => {
+    await page.goto(`./servers/${EDGE}/uptime`);
+    await expect(actionSlot(page).getByRole('button', { name: '업타임 모니터 추가', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '업타임 모니터 추가', exact: true })).toHaveCount(1);
+    // 로그·API 요청·메트릭 탭의 연결 버튼은 앱의 상태와 같은 줄(앱 범위 줄)이다. 같은 버튼을 두 번 두지 않는다.
+    for (const [path, label] of [['logs', '로그 연결'], ['api', 'API 요청 연결'], ['metrics', '메트릭 연결']] as const) {
       await page.goto(`./servers/${EDGE}/${path}`);
-      await expect(actionSlot(page).getByRole('button', { name: label, exact: true })).toBeVisible();
-      // 패널 안에 같은 버튼을 한 번 더 두지 않는다.
-      await expect(panel(page).getByRole('button', { name: label, exact: true })).toHaveCount(0);
+      await expect(panel(page).locator('[data-app-scope]').getByRole('button', { name: label, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(1);
+      await expect(actionSlot(page)).toBeHidden();
     }
     // 업타임 목록의 보기 전환도 이 자리다.
     await page.goto(`./servers/${EDGE}/uptime`);
@@ -148,10 +151,10 @@ test.describe('at 1440x1000', () => {
     await expect(panel(page).getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('the server log list calls its targets apps', async ({ page }) => {
+  test('the server logs tab calls its targets apps', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/logs`);
-    await expect(panel(page).getByText('앱 2개', { exact: false })).toBeVisible();
-    await expect(page.getByRole('table', { name: '앱 표' })).toBeVisible();
+    await expect(tablist(page).getByRole('tab', { name: /^로그 , 앱 2개/ })).toBeVisible();
+    await expect(panel(page).getByRole('combobox', { name: '앱' })).toBeVisible();
     await expect(panel(page)).not.toContainText('서비스');
 
     // 로그, API, 메트릭을 함께 가진 앱은 로그 연결만 해제한다. 사이드바의 메뉴가 없어지므로 "메뉴"라고 쓰지 않는다.
@@ -251,10 +254,10 @@ test.describe('the cause link on a tab with one target', () => {
   }
 
   test('the logs overview links the cause to the app page', async ({ page }) => {
-    // 데이터 대기 중인 로그 앱 하나가 서버의 원인이다. 로그 탭의 첫 화면은 서버 범위의 요약이지 그 앱의 상세가 아니다.
+    // 데이터 대기 중인 로그 앱 하나가 서버의 원인이다. 로그 탭은 그 앱의 로그이고, 원인 링크는 앱 페이지(연결 정보)로 간다.
     await serve(page, [{ id: 'a1', name: 'worker', serverId: 's1', signals: ['logs'], isActive: true, createdAt: at, updatedAt: at } as ObservedService]);
     await page.goto('./servers/s1/logs');
-    await expect(page.getByRole('table', { name: '앱 표' })).toBeVisible();
+    await expect(page.locator('[data-app-scope]').getByText('수신 대기', { exact: true })).toBeVisible();
     const cause = serverHeader(page).getByRole('link', { name: 'worker 수신 대기' });
     await expect(cause).toHaveAttribute('href', /\/servers\/s1\/apps\/a1$/);
     await cause.click();
