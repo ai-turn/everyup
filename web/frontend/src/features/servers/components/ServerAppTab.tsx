@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, LoadErrorBanner, Select, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type StatusTone } from '../../../components/common';
-import type { ObservedService } from '../../../services/api';
+import type { ObservedService, TelemetrySignal } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTelemetrySetupDialog';
@@ -10,7 +10,7 @@ import { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
 import { connectAction, connectDone, connectName } from '../../connections/connectCopy';
 import { DockerLogsSection, DockerMetricsSection, DockerRequestsSection } from '../../docker/DockerDataSections';
 import { AppTabPanel } from '../app/AppTabPanel';
-import { APP_TABS, DEFAULT_APP_TAB } from '../app/appTabs';
+import { DEFAULT_APP_TAB } from '../app/appTabs';
 import { appPath, serverPath } from '../serverPaths';
 import { useConnectRequested } from '../useConnectRequested';
 import { appPanelStatus, capabilityTargets, dockerCollects, type PanelStatus, type ServerCapabilityTabProps } from '../serverStatus';
@@ -19,6 +19,8 @@ import { Plus } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 
 type AppCapability = 'logs' | 'api' | 'metrics';
+// 탭이 연결하고 보이는 OpenTelemetry 신호(API 요청은 트레이스에서 만든다).
+const SIGNAL = { logs: 'logs', api: 'traces', metrics: 'metrics' } as const satisfies Record<AppCapability, TelemetrySignal>;
 
 const SETUP_STEP = '연결을 누르면 앱 이름을 정하고 API Key와 설정 예시를 받습니다. API Key는 이때 한 번만 보입니다.';
 const COPY: Record<AppCapability, { connectTitle: string; connectDescription: string; dialogDescription: string }> = {
@@ -139,7 +141,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
       {content()}
       {/* 앱이 있으면 연결 버튼은 앱 범위 줄에 있다. Docker 데이터만 있을 때는 탭 줄의 조작 자리다. */}
       {!unknown && !selected && docker && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
-      {adding && <DirectTelemetrySetupDialog signal={APP_TABS.find((tab) => tab.key === DEFAULT_APP_TAB[capability])!.signal} serverName={row.server.name}
+      {adding && <DirectTelemetrySetupDialog signal={SIGNAL[capability]} serverName={row.server.name}
         description={copy.dialogDescription} serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
         onCreated={(service) => void finishCreate(service.id)} />}
     </>
@@ -196,13 +198,12 @@ function AppScopeData({ app, capability, range, refreshToken, traceId, onChanged
   traceId?: string;
   onChanged: () => Promise<void>;
 }) {
-  const tab = APP_TABS.find((item) => item.key === DEFAULT_APP_TAB[capability])!;
   // 연결 해제·삭제는 앱 페이지의 일이라 여기서는 쓰지 않는다(removalItem을 그리지 않는다).
-  const { processing, connection, dialogs } = useDirectServicePanel(app, tab.signal, () => void onChanged(), onChanged);
+  const { processing, connection, dialogs } = useDirectServicePanel(app, SIGNAL[capability], () => void onChanged(), onChanged);
   const token = useHeldToken(refreshToken, processing);
   return (
     <>
-      <AppTabPanel tab={tab.key} app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} />
+      <AppTabPanel tab={DEFAULT_APP_TAB[capability]} app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} />
       {dialogs}
     </>
   );
