@@ -6,7 +6,7 @@ import { useAlertThresholds } from '../alerts/useAlertThresholds';
 import type { OtelMetricName } from '../../services/api';
 import { MetricChart, type MetricSource } from './MetricChart';
 import { useMetricQuery, useMetricWindow } from './useMetricQuery';
-import { metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricKind, metricTitle } from './metricPresentation';
+import { MAX_PINS, metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricKind, metricTitle } from './metricPresentation';
 import { useMetricHealth, type MetricHealthState } from './useMetricHealth';
 import { formatClock, formatDateTime } from '../../utils/incidentFormat';
 import { ArrowLeft, Bell, ChartLine, CircleAlert, Search } from 'lucide-react';
@@ -38,12 +38,12 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
   const [pins, setPins] = useState<string[]>(() => {
     try {
       const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
-      return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, 4) : [];
+      return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, MAX_PINS) : [];
     } catch { return []; }
   });
   const togglePin = (meta: OtelMetricName) => {
     const id = metricIdentity(meta);
-    const next = pins.includes(id) ? pins.filter(pin => pin !== id) : [...pins, id].slice(0, 4);
+    const next = pins.includes(id) ? pins.filter(pin => pin !== id) : [...pins, id].slice(0, MAX_PINS);
     setPins(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Session preferences still work without storage. */ }
   };
@@ -74,7 +74,7 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
   const displayed = [...visible.filter(item => pinned.has(metricIdentity(item))), ...visible.slice(0, visibleLimit).filter(item => !pinned.has(metricIdentity(item)))];
   const chart = (meta: OtelMetricName, expanded = false) => <MetricChart key={metricIdentity(meta)} source={source} meta={meta} window={window} refreshKey={refreshKey}
     rules={meta.conflicting ? [] : rules.filter(rule => rule.metricName === meta.metricName)} expanded={expanded} onExpand={() => openMetric(meta)} showTooltip={expanded || hovered === metricIdentity(meta)} onHover={setHovered}
-    pinned={pinned.has(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pinned.has(metricIdentity(meta)) && pins.length >= 4} />;
+    pinned={pinned.has(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pinned.has(metricIdentity(meta)) && pins.length >= MAX_PINS} />;
 
   return <div className="page-stack">
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 type-caption text-text-muted" aria-label="메트릭 수집 현황">
@@ -95,11 +95,7 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
     </> : <>
       {flagged.length > 0 && <details className="rounded-xl border border-border bg-surface p-4" open>
         <summary className="cursor-pointer type-label text-text">확인 필요 · {flagged.length}개 지표</summary>
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted">
-          <span>전체 지표 기준</span>
-          <span>최근 5분 원값 임계값과 수신 상태로 판단</span>
-          <span>{formatClock(health.checkedAt, true)} 확인</span>
-        </div>
+        <p className="mt-2 type-caption text-text-muted">{formatClock(health.checkedAt, true)} 확인</p>
         <div className="mt-3 max-h-48 overflow-y-auto" aria-label="확인이 필요한 메트릭">
           {flagged.map(meta => <button key={metricIdentity(meta)} type="button" onClick={() => openMetric(meta)} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-left hover:text-text">
             <span className="min-w-0 break-all type-body">{metricTitle(meta)}<span className="ml-2 type-caption text-text-muted">{metricKind(meta.metricType)} · {meta.unit || '단위 없음'}</span></span>
@@ -107,7 +103,7 @@ function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, 
           </button>)}
         </div>
       </details>}
-      {names.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3"><SearchInput value={query.search} onChange={event => query.update({ metricSearch: event.target.value }, true)} onClear={() => query.update({ metricSearch: '' }, true)} placeholder="이름 또는 설명으로 지표 찾기" aria-label="이름 또는 설명으로 지표 찾기" wrapperClassName="w-full sm:w-80" /><span className="type-caption text-text-muted">자주 보는 지표를 최대 4개 고정할 수 있습니다.</span></div>}
+      {names.length > 0 && <SearchInput value={query.search} onChange={event => query.update({ metricSearch: event.target.value }, true)} onClear={() => query.update({ metricSearch: '' }, true)} placeholder="이름 또는 설명으로 지표 찾기" aria-label="이름 또는 설명으로 지표 찾기" wrapperClassName="w-full sm:w-80" />}
       {GROUPS.map(group => {
         const items = displayed.filter(meta => groupFor(meta) === group);
         return items.length > 0 && <section key={group} aria-label={group} className="space-y-label"><h2 className={SUBGROUP_LABEL}>{group}<span className="ml-2 type-caption text-text-muted">{items.length}</span></h2><div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">{items.map(meta => chart(meta))}</div></section>;
