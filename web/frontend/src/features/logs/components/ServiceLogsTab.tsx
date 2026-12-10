@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { Fragment, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
@@ -9,8 +9,8 @@ import {
 } from 'recharts';
 import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, fillBuckets, formatTimeTick, gridProps,
-  niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
+  levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { api, type LogEntry, type LogHistogramBucket, type LogLevel } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
@@ -51,17 +51,8 @@ const RANGE_BUCKET: Record<GlobalTimeRange, { hours: number; bucketMins: number 
   '24h': { hours: 24, bucketMins: 30 },
 };
 
-// Stacked-bar colors matching LEVEL_TEXT token colors. Names are the server's
-// lowercase level tokens, as on every log row (DESIGN.md §1.5).
-const LEVEL_BAR: { key: keyof Omit<LogHistogramBucket, 'time'>; color: string; name: string }[] = [
-  // error·warn은 상태 채움 토큰을 테마에서 읽는다(barColor) — 여기 값은 쓰지 않는다.
-  { key: 'error', color: '', name: 'error' },
-  { key: 'warn',  color: '', name: 'warn' },
-  { key: 'info',  color: 'var(--chart-1)', name: 'info' },
-  { key: 'debug', color: 'var(--chart-4)', name: 'debug' },
-  // chart-5: Latte·Gruvbox·Solarized는 wait과 chart-4(debug)가 같은 값이라 나란한 두 막대가 갈리지 않았다(DESIGN §1.5).
-  { key: 'trace', color: 'var(--chart-5)', name: 'trace' },
-];
+// 쌓는 순서(아래부터). 이름은 서버의 소문자 레벨 토큰이고, 표지는 LEVEL_MARK(채움·테두리·빗금, DESIGN.md §1.5)다.
+const LEVEL_BAR = (['error', 'warn', 'info', 'debug', 'trace'] as const).map((key) => ({ key, name: key, mark: LEVEL_MARK[key] }));
 
 const LOG_LEVELS: { value: LogLevel | ''; label: string }[] = [
   { value: '', label: '전체' },
@@ -98,6 +89,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
   onPick: (bucketStart: number) => void;
 }) {
   const theme = useChartTheme();
+  const patterns = useId();
   const hovered = useRef<number | undefined>(undefined);
   const syncHovered = useCallback((t: number | undefined) => { hovered.current = t; }, []);
   const pick = () => { if (hovered.current !== undefined) onPick(hovered.current); };
@@ -109,8 +101,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
     bucketMs,
     (t) => ({ t, time: '', error: 0, warn: 0, info: 0, debug: 0, trace: 0 }),
   );
-  const barColor = (key: string, color: string) => (key === 'error' ? theme.errorColor : key === 'warn' ? theme.warnColor : color);
-  const totals = LEVEL_BAR.map((l) => ({ ...l, color: barColor(l.key, l.color), count: data.reduce((sum, b) => sum + b[l.key], 0) }));
+  const totals = LEVEL_BAR.map((l) => ({ ...l, count: data.reduce((sum, b) => sum + b[l.key], 0) }));
   // Recharts의 accessibilityLayer는 숫자(시간) X축에서 현재 인덱스를 못 구해 화살표가 먹지 않고,
   // Enter는 툴팁을 끄기만 했다 — 키보드 구간 이동을 직접 둔다. null = 키보드로 고르는 중 아님.
   const [kbd, setKbd] = useState<number | null>(null);
@@ -135,7 +126,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       as="h2"
       title="로그 발생량"
       unit={`건 / ${bucketMs / 60_000}분`}
-      right={<ChartLegend items={totals.filter((l) => l.count > 0).map((l) => ({ label: `${l.name} ${l.count.toLocaleString()}`, color: l.color }))} />}
+      right={<ChartLegend items={totals.filter((l) => l.count > 0).map((l) => ({ label: `${l.name} ${l.count.toLocaleString()}`, mark: l.mark }))} />}
     >
       <div
         tabIndex={0}
@@ -147,6 +138,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       >
         <ResponsiveContainer width="100%" height={CHART_STRIP_HEIGHT} initialDimension={CHART_INITIAL_DIMENSION}>
           <BarChart data={data} margin={CHART_MARGIN} onClick={pick} style={{ cursor: 'pointer' }} accessibilityLayer={false}>
+            {levelPatterns(patterns, LEVEL_MARK)}
             <CartesianGrid {...gridProps(theme)} />
             <XAxis {...timeXAxisProps(theme, span)} padding={{ left: 6, right: 6 }} />
             <YAxis {...yAxisProps(theme, 36)} {...niceYAxis(peak)} allowDecimals={false} />
@@ -169,8 +161,8 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
                 fill="var(--accent)" fillOpacity={0.12} stroke="var(--accent)" strokeWidth={1} />
             )}
             {LEVEL_BAR.map((l) => (
-              // A surface-coloured stroke leaves a hairline between stacked segments.
-              <Bar key={l.key} dataKey={l.key} stackId="lv" fill={barColor(l.key, l.color)} stroke={theme.surfaceColor} strokeWidth={1} name={l.name} isAnimationActive={false} />
+              // fill은 툴팁 점의 색이다. 막대는 shape가 레벨 표지로 그리고, 쌓인 칸 사이에 1px 틈을 둔다.
+              <Bar key={l.key} dataKey={l.key} stackId="lv" fill={l.mark.color} shape={levelBarShape(l.mark, levelPatternId(patterns, l.key))} name={l.name} isAnimationActive={false} />
             ))}
           </BarChart>
         </ResponsiveContainer>

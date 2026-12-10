@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Skeleton } from '../skeleton';
+import { LevelBlock } from './LevelBlock';
+import type { LevelMark } from './levelMarks';
 import {
   CHART_HEIGHT, ChartTheme, TooltipPayloadItem, chartCardClass, formatMetricValue, formatTimeLabel,
 } from './chartTheme';
@@ -213,8 +215,9 @@ export function ChartStatsLegend({
 /**
  * `shape: 'line'`은 세로 표시선(배포 등)의 범례다. 같은 색의 점이면 막대·선 계열과 구분되지 않는다.
  * `dash` 키가 있으면 선 견본이다(SVG strokeDasharray와 같은 값, undefined는 실선). 색만으로 시리즈를 가르지 않는다.
+ * `mark`가 있으면 막대와 같은 레벨 표지(채움·테두리·빗금, levelMarks) 견본이다.
  */
-export function ChartLegend({ items, className = '' }: { items: { label: string; color: string; value?: string; shape?: 'line'; dash?: string }[]; className?: string }) {
+export function ChartLegend({ items, className = '' }: { items: ({ label: string; value?: string; shape?: 'line'; dash?: string } & ({ color: string; mark?: never } | { mark: LevelMark; color?: never }))[]; className?: string }) {
   return (
     <div className={`flex flex-wrap gap-1.5 ${className}`}>
       {items.map((it) => (
@@ -223,7 +226,8 @@ export function ChartLegend({ items, className = '' }: { items: { label: string;
           className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-hover px-2 py-0.5 type-label-sm text-text-muted"
         >
           {/* dash: 같은 색 시리즈를 선 모양으로 가를 때(응답 시간 백분위) 견본도 그 선 모양이다. undefined는 실선. */}
-          {'dash' in it
+          {it.mark ? <LevelBlock mark={it.mark} className="size-2.5 shrink-0" />
+            : 'dash' in it
             ? <svg aria-hidden="true" width="14" height="2" className="shrink-0"><line x1="0" y1="1" x2="14" y2="1" stroke={it.color} strokeWidth="2" strokeDasharray={it.dash} /></svg>
             : <span className={`shrink-0 rounded-full ${it.shape === 'line' ? 'h-3 w-0.5' : 'h-1.5 w-1.5'}`} style={{ backgroundColor: it.color }} />}
           <span className="min-w-0 break-all">{it.label}</span>

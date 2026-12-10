@@ -7,9 +7,9 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from 'recharts';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartLegend, ChartSkeleton, ChartTooltip, SERIES, areaGradient, areaProps, fillBuckets,
-  formatAxisValue, formatTimeLabel, gridProps, lineProps, niceYAxis, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
-  type ChartTheme, type TooltipPayloadItem,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartLegend, ChartSkeleton, ChartTooltip, LEVEL_MARK, LevelBlock, SERIES, areaGradient, areaProps, fillBuckets,
+  formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineProps, niceYAxis, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
+  type ChartTheme, type LevelMark, type TooltipPayloadItem,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStatusSummary } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
@@ -17,6 +17,19 @@ import { LoadErrorBanner, Stat, Tooltip as Hint, Truncate } from '../../componen
 import { getErrorMessage } from '../../utils/errors';
 import { useRequestWindow, type RequestWindow, type StatusClass } from './useRequestQuery';
 import { formatClock } from '../../utils/incidentFormat';
+
+/**
+ * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 오류·5xx 채움, 4xx 테두리, 그 밖은 빗금.
+ * 빗금의 색은 각 상태의 색 그대로다(성공 chart-1, 2xx ok, 3xx·기타 wait).
+ */
+const REQUEST_MARK = { success: LEVEL_MARK.info, errors: LEVEL_MARK.error };
+const STATUS_MARK = {
+  '2xx': { ...LEVEL_MARK.info, color: 'var(--ok)' },
+  '3xx': { ...LEVEL_MARK.debug, color: 'var(--wait)' },
+  '4xx': LEVEL_MARK.warn,
+  '5xx': LEVEL_MARK.error,
+  other: { ...LEVEL_MARK.trace, color: 'var(--wait)' },
+};
 
 type TimeRange = '1h' | '6h' | '24h';
 // Bucket width per range keeps ~30-60 points on the chart.
@@ -232,7 +245,7 @@ function ServiceRequestTrends({
   const view = {
     count: {
       caption: `건 / ${bucketMs / 60_000}분`,
-      legend: [{ label: '성공', color: theme.primaryColor }, { label: '오류', color: theme.errorColor }],
+      legend: [{ label: '성공', mark: REQUEST_MARK.success }, { label: '오류', mark: REQUEST_MARK.errors }],
       prevKey: 'prevCount' as const,
       prevLabel: '지난주',
       max: Math.max(0, ...values('count')),
@@ -265,34 +278,36 @@ function ServiceRequestTrends({
       {/* Status-class distribution + top 5xx endpoint (1a 콘솔 prototype) */}
       {summary && (summary.count2xx + summary.count3xx + summary.count4xx + summary.count5xx + summary.countOther) > 0 && (() => {
         const total = summary.count2xx + summary.count3xx + summary.count4xx + summary.count5xx + summary.countOther;
-        const classes: { label: string; status?: StatusClass; count: number; bar: string; text: string }[] = [
-          { label: '2xx', status: '2xx' as const, count: summary.count2xx, bar: 'bg-ok', text: 'text-ok-text' },
-          { label: '3xx', status: '3xx' as const, count: summary.count3xx, bar: 'bg-wait', text: 'text-text-muted' },
-          { label: '4xx', status: '4xx' as const, count: summary.count4xx, bar: 'bg-attn', text: 'text-attn-text' },
-          { label: '5xx', status: '5xx' as const, count: summary.count5xx, bar: 'bg-crit', text: 'text-crit-text' },
-          { label: '기타', count: summary.countOther, bar: 'bg-wait', text: 'text-text-muted' },
+        const classes: { label: string; status?: StatusClass; count: number; mark: LevelMark; text: string }[] = [
+          { label: '2xx', status: '2xx' as const, count: summary.count2xx, mark: STATUS_MARK['2xx'], text: 'text-ok-text' },
+          { label: '3xx', status: '3xx' as const, count: summary.count3xx, mark: STATUS_MARK['3xx'], text: 'text-text-muted' },
+          { label: '4xx', status: '4xx' as const, count: summary.count4xx, mark: STATUS_MARK['4xx'], text: 'text-attn-text' },
+          { label: '5xx', status: '5xx' as const, count: summary.count5xx, mark: STATUS_MARK['5xx'], text: 'text-crit-text' },
+          { label: '기타', count: summary.countOther, mark: STATUS_MARK.other, text: 'text-text-muted' },
         ].filter((c) => c.count > 0);
         // 서비스 상세에서는 아래 Endpoint 표가 "5xx 최다" 한 줄을 대신한다. 표가 없는 Docker 환경 전체 추이에만 남긴다.
         const rollup = sourceKind === 'agent' && !serviceKey;
         return (
           <div>
-            {/* 1px 틈: 이웃 칸의 색 대비가 낮아(2xx 초록 · 3xx 회색) 경계가 보이지 않았다. */}
+            {/* 1px 틈: 이웃 칸의 색 대비가 낮아(2xx 초록 · 3xx 회색) 경계가 보이지 않았다. 칸은 상태 표지(STATUS_MARK)라 색 없이도 5xx·4xx가 갈린다. */}
             <div className="flex h-2 gap-px rounded-full overflow-hidden bg-surface-hover">
               {classes.map((c) => (
-                <div key={c.label} className={c.bar} style={{ width: `${(c.count / total) * 100}%` }} />
+                <LevelBlock key={c.label} mark={c.mark} className="h-full" style={{ width: `${(c.count / total) * 100}%` }} />
               ))}
             </div>
             <div role={onStatusChange ? 'group' : undefined} aria-label={onStatusChange ? '상태 코드 필터' : undefined} className="flex flex-wrap items-center gap-x-lead gap-y-1 mt-label type-caption tabular-nums">
               {classes.map((c) => {
                 const text = `${c.label} ${((c.count / total) * 100).toFixed(1)}%`;
-                if (!onStatusChange || !c.status) return <span key={c.label} className={c.text}>{text}</span>;
+                // 띠의 칸과 같은 표지 견본 — 범례 칩과 같다. inline-block이라 버튼의 밑줄이 견본 밑으로 지나가지 않는다.
+                const swatch = <LevelBlock mark={c.mark} className="me-1.5 inline-block size-2.5" />;
+                if (!onStatusChange || !c.status) return <span key={c.label} className={c.text}>{swatch}{text}</span>;
                 const pressed = statusFilter === c.status;
                 // 쉴 때도 밑줄(link-underline): 범례 글자와 갈리지 않아 누를 수 있는 줄 몰랐다. 눌림은 채움 + 안쪽 선이다.
                 return (
                   <Hint key={c.label} content={pressed ? `${c.label} 필터 해제` : `아래 요청 결과를 ${c.label}로 거르기`}>
                     <button type="button" aria-pressed={pressed} onClick={() => onStatusChange(pressed ? undefined : c.status)}
                       className={`-mx-1.5 rounded px-1.5 py-0.5 tabular-nums link-underline transition-colors aria-pressed:bg-surface-hover aria-pressed:shadow-[inset_0_0_0_1px_var(--control-border)] ${c.text}`}>
-                      {text}
+                      {swatch}{text}
                     </button>
                   </Hint>
                 );
@@ -346,6 +361,7 @@ function ServiceRequestTrends({
       <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
         <ComposedChart data={data} margin={CHART_MARGIN} accessibilityLayer={false}>
           {shown === 'error' && areaGradient(gradientId, theme.errorColor)}
+          {shown === 'count' && levelPatterns(gradientId, REQUEST_MARK)}
           <CartesianGrid {...gridProps(theme)} />
           <XAxis {...timeXAxisProps(theme, timeWindow)} />
           <YAxis {...yAxisProps(theme, 52)} {...niceYAxis(Math.max(view.max, ...prevValues))} tickFormatter={(v) => formatAxisValue(v)} />
@@ -365,9 +381,9 @@ function ServiceRequestTrends({
             )}
           />
           {shown === 'count' && [
-            // A surface-coloured stroke leaves a hairline between the stacked segments.
-            <Bar key="success" dataKey="success" stackId="requests" name="성공" fill={theme.primaryColor} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
-            <Bar key="errors" dataKey="errors" stackId="requests" name="오류" fill={theme.errorColor} stroke={theme.surfaceColor} strokeWidth={1} isAnimationActive={false} />,
+            // 막대는 레벨 표지(성공 빗금, 오류 채움)이고 쌓인 칸 사이에 1px 틈이 있다(levelBarShape).
+            <Bar key="success" dataKey="success" stackId="requests" name="성공" fill={REQUEST_MARK.success.color} shape={levelBarShape(REQUEST_MARK.success, levelPatternId(gradientId, 'success'))} isAnimationActive={false} />,
+            <Bar key="errors" dataKey="errors" stackId="requests" name="오류" fill={REQUEST_MARK.errors.color} shape={levelBarShape(REQUEST_MARK.errors)} isAnimationActive={false} />,
           ]}
           {shown === 'error' && [
             <Area key="fill" {...areaProps(gradientId)} dataKey="errorRate" />,

@@ -11,3 +11,5 @@ export {
 export { rangeAreas, thresholdLines, ruleMarks, thresholdKey, areaGradient, OPERATOR_LABEL, type ThresholdMark } from './chartMarks';
 export { Sparkline } from './Sparkline';
 export { useChartKeyboard } from './useChartKeyboard';
+export { LEVEL_MARK, levelRect, levelBarShape, levelPatterns, levelPatternId, type LevelMark } from './levelMarks';
+export { LevelBlock } from './LevelBlock';
