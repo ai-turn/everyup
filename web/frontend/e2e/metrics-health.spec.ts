@@ -23,6 +23,15 @@ test('all-metric health includes an unrendered metric and pins survive reload', 
   await expect(page.getByRole('button', { name: 'custom.19 고정 해제', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '전체 메트릭', exact: true }).click();
   await expect(page.getByRole('region', { name: '고정한 지표', exact: true }).getByRole('heading', { name: 'custom.19', exact: true })).toBeVisible();
+  // 한도는 늘 붙은 안내 문구가 아니라 다 찼을 때 꺼진 고정 버튼의 툴팁이 말한다.
+  const unpinned = page.getByRole('button', { name: / 고정$/ });
+  for (let i = 0; i < 3; i++) await unpinned.first().click();
+  await expect(page.getByRole('button', { name: / 고정 해제$/ })).toHaveCount(4);
+  await expect(unpinned.first()).toHaveAttribute('aria-disabled', 'true');
+  await unpinned.first().hover();
+  await expect(page.getByRole('tooltip')).toHaveText('지표는 4개까지 고정할 수 있습니다');
+  await unpinned.first().click({ force: true });
+  await expect(page.getByRole('button', { name: / 고정 해제$/ })).toHaveCount(4);
 });
 
 test('duplicate names require an explicit type and unit and preserve them in the URL', async ({ page }) => {

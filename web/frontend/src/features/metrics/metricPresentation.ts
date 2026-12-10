@@ -1,6 +1,8 @@
 import type { StatusTone } from '../../components/common';
 import type { OtelMetricHealth, OtelMetricName } from '../../services/api';
 
+/** 메트릭 탭에서 고정할 수 있는 지표 수. */
+export const MAX_PINS = 4;
 export const metricIdentity = (metric: OtelMetricName) => JSON.stringify([metric.metricName, metric.metricType, metric.unit ?? '']);
 
 const TITLES: Record<string, string> = {

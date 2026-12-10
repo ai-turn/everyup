@@ -15,7 +15,7 @@ import { TracePanel } from '../traces/components/TracePanel';
 import { buildMetricSeries, MAX_METRIC_SERIES, pointIdentity } from './metricSeries';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
 import { useMetricRead, type MetricSource } from './useMetricRead';
-import { metricFlags, metricIdentity, metricKind, metricTitle } from './metricPresentation';
+import { MAX_PINS, metricFlags, metricIdentity, metricKind, metricTitle } from './metricPresentation';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { formatDateTime } from '../../utils/incidentFormat';
 import { ChartGantt, Pin } from 'lucide-react';
@@ -88,7 +88,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const flags = metricFlags(meta);
   const summary = !hasData || pointsError || !read.data ? null
     : single ? <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={mode === 'rate' ? '최근 계산값' : undefined} valueFormatter={formatValue} />
-    : <span className="type-caption text-text-muted">{series.length}개 시리즈 · 최신 값은 범례에서 확인</span>;
+    : <span className="type-caption text-text-muted">{series.length}개 시리즈</span>;
   const legend = !single && hasData && <ChartLegend items={series.map((item, index) => {
     const value = lastFinite(chartData, item.key);
     return { label: item.label, color: seriesColors[index % seriesColors.length], value: value === undefined ? undefined : `${formatValue(value)}${unit}` };
@@ -114,7 +114,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         // 격자를 훑을 때 어느 패널이 확인 필요인지 보이게 상태를 제목 줄에 둔다(단독 보기는 아래 줄).
         right={<div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
           {!expanded && flags.map(flag => <StatusLight key={flag.label} {...flag} />)}
-          <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} disabled={pinDisabled} onClick={onPin}><Pin /></Button>
+          <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>
         </div>}
       >
         {/* 카드 본문: 차트 위아래의 줄은 8px(label), 맨 아래 수집 정보는 24px(group)이다. 간격은 이 두 묶음이 갖는다. */}
