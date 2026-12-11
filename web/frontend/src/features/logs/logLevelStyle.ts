@@ -1,4 +1,4 @@
-// 로그 레벨 표현: 행의 레벨 글자(LEVEL_TEXT)와 카드 추이 막대(LEVEL_FILL). 히스토그램 막대색은 ServiceLogsTab의 LEVEL_BAR다(DESIGN §1.5).
+// 로그 레벨 표현: 행의 레벨 글자(LEVEL_TEXT). 막대·범례의 표지(채움·테두리·빗금)는 components/charts의 LEVEL_MARK다(DESIGN §1.5).
 
 /**
  * 로그 행의 레벨 토큰 — **채움 없이 색 글자만.**
@@ -23,11 +23,3 @@ export const LEVEL_TEXT: Record<string, string> = {
   trace: 'text-text-faint',
 };
 
-/**
- * 카드 추이 막대(LogServiceOverview의 스파크라인). 색은 상태 채움 토큰(crit·attn)이고, 오류는 채움, 경고는 테두리만이다:
- * 빨강·노랑의 색 차이만으로는 두 막대가 갈리지 않았다(WCAG 1.4.1). 테두리도 attn이라 바탕 위 3:1을 지킨다.
- */
-export const LEVEL_FILL: Record<string, string> = {
-  error: 'bg-crit',
-  warn:  'border border-attn',
-};

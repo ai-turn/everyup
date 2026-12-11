@@ -18,6 +18,7 @@ import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
 import { ChevronRight, CircleCheck, Radar, RefreshCwOff } from 'lucide-react';
+import { LEVEL_MARK, levelRect } from '../../components/charts/levelMarks';
 
 type Buckets = Record<string, ServiceHistoryPoint[]>;
 
@@ -409,7 +410,7 @@ function hourlyErrors(summaries: LogServiceSummary[]): { counts: number[]; lastH
 }
 
 /**
- * 시간별 오류 로그 수. 로그 화면의 error 막대(ServiceLogsTab)와 같은 crit로 칠한다(로그 레벨 색, DESIGN §1.5).
+ * 시간별 오류 로그 수. 로그 화면의 error 막대와 같은 표지(LEVEL_MARK.error, 채움)다(DESIGN §1.5).
  * 칸은 4px 간격에 3px 막대라 픽셀 경계에 맞는다(90px를 24로 나누면 3.75px 막대가 흐리게 번졌다).
  * 그림만으로는 읽히지 않으므로 가장 많았던 시간을 이름으로 말한다.
  */
@@ -421,7 +422,7 @@ function Bars({ values, lastHour }: { values: number[]; lastHour: number }) {
     <svg width="96" height="24" viewBox="0 0 96 24" role="img" aria-label={`시간별 오류 로그, 가장 많은 때는 ${peakHour}시 ${values[peak]}건`} className="shrink-0">
       {values.map((v, i) => {
         const h = v > 0 ? Math.max(2, Math.round((v / max) * 24)) : 0;
-        return <rect key={i} x={i * 4} y={24 - h} width={3} height={h} fill="var(--crit)" />;
+        return <g key={i}>{levelRect({ mark: LEVEL_MARK.error, x: i * 4, y: 24 - h, width: 3, height: h })}</g>;
       })}
     </svg>
   );

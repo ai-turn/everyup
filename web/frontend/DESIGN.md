@@ -249,17 +249,19 @@ Dracula는 선명한 공식 색을 상태·차트에만 싣고, 표면은 공식
 
 ### 1.5 로그 레벨
 
-[`logLevelStyle.ts`](src/features/logs/logLevelStyle.ts)의 `LEVEL_TEXT`(행)·`LEVEL_FILL`(카드 추이 막대)·`LEVEL_BASE`, `ServiceLogsTab`의 `LEVEL_BAR`(히스토그램)가 SSOT다. 알림 severity(`SEVERITY_TONE`)도 같은 규칙이다. 로그 레벨 필터는 중립 `SegmentedControl`이다. `LEVEL_CHIP`은 없앴다: 트레이스·요청의 `오류만`은 `Button secondary` + `aria-pressed` 토글이다(§4.1 눌린 버튼).
+[`logLevelStyle.ts`](src/features/logs/logLevelStyle.ts)의 `LEVEL_TEXT`(행 글자)·`LEVEL_BASE`와 [`levelMarks.tsx`](src/components/charts/levelMarks.tsx)의 `LEVEL_MARK`(막대·범례 표지)가 SSOT다. 알림 severity(`SEVERITY_TONE`)도 같은 규칙이다. 로그 레벨 필터는 중립 `SegmentedControl`이다. `LEVEL_CHIP`은 없앴다: 트레이스·요청의 `오류만`은 `Button secondary` + `aria-pressed` 토글이다(§4.1 눌린 버튼).
 
-카드 추이 막대(`LEVEL_FILL`)는 오류가 `bg-crit` 채움, 경고가 `border border-attn` 테두리이고(색 차이만으로는 갈리지 않는다, WCAG 1.4.1), 막대 사이와 쌓인 두 막대 사이에 1px 틈이 있다. 시간대별 툴팁은 없고, 그림(`role="img"`)의 이름이 24시간 오류·경고 합계와 가장 많은 시간대·건수를 말한다. 로그 히스토그램에서 고른 구간은 다른 막대를 흐리게 하지 않고 `ReferenceArea`(`accent` 12% 채움 + 1px `accent` 선)로 감싼다: 0.35로 흐린 막대는 3:1 아래로 떨어졌다.
+**레벨 표지**(2026-12-10 소유자 승인): 레벨을 색만으로 가르지 않는다(WCAG 1.4.1). 오류는 **채움**, 경고는 **테두리**(속 빔, 1px), 그 밖(info·debug·trace)은 **빗금**(4px 주기 1.5px 줄 + 윗변 1px)이고, 빗금 방향이 info `/`, debug `\`, trace `|`로 달라 색이 모두 같아지는 강제 색상 모드에서도 갈린다. 로그 레벨을 그리는 모든 그림이 이 정의를 쓴다: 로그 발생량 히스토그램(`ServiceLogsTab`, 서버 로그 탭), 카드·표의 오류·경고 추이(`LogServiceOverview`, `/logs`·Docker 환경), 개요의 시간별 오류 막대. 요청 상태도 같은 문법이다: 요청 추이의 성공(빗금)·오류(채움) 막대, 상태 코드 띠의 5xx(채움)·4xx(테두리)·2xx·3xx·기타(빗금, 색은 `ok`·`wait`). 그리는 쪽은 recharts 막대 `levelBarShape`(+ 차트 안 `levelPatterns`), HTML 칸 `LevelBlock`, SVG 좌표 `levelRect`다. **범례는 막대와 같은 모양**이다: `ChartLegend`의 `mark` 견본, 카드의 `오류`·`경고` 라벨과 표 머리, 상태 코드 글자 앞의 견본. 쌓인 칸은 칸마다 윗변 1px을 비워 맞닿는 자리에 바탕이 보인다(예전의 `surface` 색 테두리는 경고의 테두리와 겹친다). 2px 아래로 짧은 칸은 모양이 서지 않아 채움으로 그린다. 강제 색상 모드에서는 표지가 직접 칠한다(`forced-color-adjust: none`): 오류·경고는 상태 채움처럼 원래 색, 빗금은 `CanvasText`다. 트레이스의 span 막대(오류 `crit`)와 업타임 띠(높이로 상태를 말한다)는 이 문법 밖이다: span은 같은 줄의 `ERROR` 글자가 상태를 말한다.
 
-| 레벨 | 글자 | 막대 |
-|---|---|---|
-| error | `text-crit-text` | crit |
-| warn | `text-attn-text` | attn |
-| info | `text-accent` | chart-1 |
-| debug | `text-text-muted` | chart-4 |
-| trace | `text-text-faint` | chart-5 |
+카드 추이 막대는 막대 사이와 쌓인 두 막대 사이에 1px 틈이 있다. 시간대별 툴팁은 없고, 그림(`role="img"`)의 이름이 24시간 오류·경고 합계와 가장 많은 시간대·건수를 말한다. 로그 히스토그램에서 고른 구간은 다른 막대를 흐리게 하지 않고 `ReferenceArea`(`accent` 12% 채움 + 1px `accent` 선)로 감싼다: 0.35로 흐린 막대는 3:1 아래로 떨어졌다.
+
+| 레벨 | 글자 | 막대 색 | 막대 모양 |
+|---|---|---|---|
+| error | `text-crit-text` | crit | 채움 |
+| warn | `text-attn-text` | attn | 테두리 |
+| info | `text-accent` | chart-1 | 빗금 `/` |
+| debug | `text-text-muted` | chart-4 | 빗금 `\` |
+| trace | `text-text-faint` | chart-5 | 빗금 `\|` |
 
 debug와 trace 막대는 나란히 놓이므로 서로 갈리는 색이어야 한다(§1.3). Latte·Gruvbox·Solarized는 `chart-4`와 `wait`이 같은 값이라 trace를 `wait` 대신 `chart-5`로 그린다.
 
@@ -1589,7 +1591,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 - **전역 포커스 링** `:focus-visible` 2px `focus` + 2px offset. 개별 컴포넌트에서 재정의 금지. 예외는 텍스트 필드 하나다: `focus` 경계 + `ring` 후광이 링을 대신한다(§6 필드 모양). 2026-11-13까지 primary였는데, 다크 배경에서 3.38~3.62로 3:1 하한에 붙어 있었고 `surface` 위에서는 2.51로 미달이었다. `focus`는 테마마다 `bg`·`bg-subtle`·`surface` 위 3:1 이상이다(가장 낮은 Latte 4.0, 라이트 5.3~5.7, 다크 6.9~7.4)
 - **잘라 내는 컨테이너 안의 포커스 링에는 여백을 둔다** (2026-11-19). 링은 요소 바깥 4px(2px + offset 2px)에 그려지므로 `overflow`가 걸린 스크롤 영역이나 화면 가장자리에 붙은 항목은 링이 잘린다. 그 안쪽에 링이 들어갈 여백을 둔다: 사이드바 nav의 `p-1` + `-m-1`, 로고 링크를 블록 가장자리에서 띄운 `px-3` 블록 + 링크의 `px-1`, 모바일 하단 내비의 `px-1 pt-1`, 탭 줄의 `scroll-strip`(안쪽 4px + 같은 음수 마진, §3.9·§4.6). 자리를 바꾸지 않으려면 같은 값의 음수 마진으로 끌어당긴다
 - **네이티브 컨트롤도 테마를 따른다** — 테마 블록마다 `color-scheme`을 선언한다(밝은 테마 `light`, 어두운 테마 `dark`). 선언이 없던 때는 다크 모드에서도 체크박스(`accent-accent`)의 빈 칸, 자동완성 배경, 기본 스크롤바가 라이트로 그려졌다
-- **강제 색상 모드(Windows 고대비)** — 브라우저가 배경색을 지워 상태 점·게이지·체크 띠가 사라진다. `index.css`가 상태 채움 클래스(`bg-ok`·`bg-attn`·`bg-crit`·`bg-wait`·`bg-uptime-*`·`bg-maintenance`)에 `forced-color-adjust: none`을 걸어 색을 남긴다. 라벨 없는 점(§5.2)은 그 색이 유일한 시각 정보다. 조작(`button`, `a`, `[role=button]`, `[role=switch]`)은 이 목록에서 빼서(`:not(…)`) 주 버튼·토글이 시스템 버튼 색을 따른다. 게이지·사용률 막대처럼 `bg-accent`·`bg-chart-1`로 그리는 채움(조작 제외)도 `index.css` 한 곳이 `CanvasText`로 칠한다: 요소마다 `forced-colors:bg-[CanvasText]`를 달지 않는다. 트랙은 요소의 `forced-colors:outline`으로 남긴다. 새 채움 토큰을 만들면 이 목록에 더한다: 2026-12-07까지 선택자가 옛 이름(`bg-status-*-fill`)을 가리켜 아무것도 잡지 못했다
+- **강제 색상 모드(Windows 고대비)** — 브라우저가 배경색을 지워 상태 점·게이지·체크 띠가 사라진다. `index.css`가 상태 채움 클래스(`bg-ok`·`bg-attn`·`bg-crit`·`bg-wait`·`bg-uptime-*`·`bg-maintenance`)에 `forced-color-adjust: none`을 걸어 색을 남긴다. 라벨 없는 점(§5.2)은 그 색이 유일한 시각 정보다. 조작(`button`, `a`, `[role=button]`, `[role=switch]`)은 이 목록에서 빼서(`:not(…)`) 주 버튼·토글이 시스템 버튼 색을 따른다. 게이지·사용률 막대처럼 `bg-accent`·`bg-chart-1`로 그리는 채움(조작 제외)도 `index.css` 한 곳이 `CanvasText`로 칠한다: 요소마다 `forced-colors:bg-[CanvasText]`를 달지 않는다. 트랙은 요소의 `forced-colors:outline`으로 남긴다. 새 채움 토큰을 만들면 이 목록에 더한다: 2026-12-07까지 선택자가 옛 이름(`bg-status-*-fill`)을 가리켜 아무것도 잡지 못했다. 로그 레벨·요청 상태 표지(`LEVEL_MARK`)는 이 목록 대신 표지가 직접 칠한다(§1.5)
 - **문장 안의 링크는 밑줄을 긋는다** — 링크 글자색은 본문과 같다(§1.4). 밑줄이 없으면 링크와 주변 글자가 갈리지 않는다(WCAG 1.4.1). `link-underline`(쉴 때 `text-faint` 밑줄, hover·포커스에서 글자색)을 쓰고, hover 변화는 `(hover: hover)` 안에만 둔다(터치에서 진한 밑줄이 남았다). 표 셀 제목, 내비, 아이콘이 붙은 독립 링크처럼 자리가 링크임을 말하는 곳은 예외다. 푸터, 데모 도움말 링크(`DemoHelpLinks`), 로그인 화면의 `사용자와 역할 문서`처럼 글자만 있는 링크는 독립해 있어도 밑줄을 긋는다(아이콘이 붙었으면 글자에만). 새 탭으로 여는 링크는 링크 안에 `sr-only`로 `(새 탭에서 열림)`을 넣는다
 - **Skip link** `MainLayout`의 `#main-content` 스킵 링크
 - **아이콘 전용 버튼**은 `aria-label` 필수 — Lucide 아이콘은 `aria-hidden="true"`라 아이콘만으로는 스크린리더에 아무것도 읽히지 않는다. 공통 툴팁은 이름을 대체하지 않는다. `IconButton`은 `label`로 접근 가능한 이름과 힌트를 함께 제공한다. `<span className="sr-only">`로 라벨을 넣는 것도 동등하게 유효하다

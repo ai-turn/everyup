@@ -3,8 +3,8 @@ import { formatAgo } from '../../../utils/incidentFormat';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { Link } from 'react-router-dom';
 import { CollectionStatusBadge, LoadErrorBanner, NoValue, ResourceCardHeader, List, ListMore, ListRow, ResourceTable, Section, StatusLight, Truncate, type CollectionStatus } from '../../../components/common';
-import { fillBuckets, formatTimeTick } from '../../../components/charts';
-import { LEVEL_BASE, LEVEL_FILL, LEVEL_TEXT } from '../logLevelStyle';
+import { LEVEL_MARK, LevelBlock, fillBuckets, formatTimeTick } from '../../../components/charts';
+import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import type { LogHistogramBucket, LogPattern, LogServiceSummary } from '../../../services/api';
 import type { LogPatternRow, LogServiceRow } from '../logServiceRows';
 
@@ -17,7 +17,8 @@ const ago = (iso: string) => formatAgo(iso);
 
 /**
  * 시간대별 오류·경고 막대. Grafana Logs Drilldown의 서비스 카드처럼 목록에서 추세만 읽힌다.
- * 오류는 채운 막대, 경고는 테두리만 있는 막대다: 빨강과 노랑의 색 차이만으로는 둘이 갈리지 않았다(WCAG 1.4.1).
+ * 오류는 채운 막대, 경고는 테두리만 있는 막대다(LEVEL_MARK): 빨강과 노랑의 색 차이만으로는 둘이 갈리지 않았다(WCAG 1.4.1).
+ * 이 모양의 뜻은 위 건수 라벨(LevelCount)의 견본과 표 머리가 말한다.
  * 시간대별 툴팁은 두지 않는다. 마우스로만 열려 키보드·터치로 읽을 길이 없었다. 숫자는 그림 이름(aria-label)과 위 건수가 말한다.
  */
 function LogSparkline({ buckets, window: span }: { buckets: LogHistogramBucket[]; window: [number, number] }) {
@@ -45,8 +46,8 @@ function LogSparkline({ buckets, window: span }: { buckets: LogHistogramBucket[]
     >
       {slots.map(slot => (
         <div key={slot.t} className="flex h-full flex-1 flex-col-reverse gap-px">
-          {slot.error > 0 && <div className={LEVEL_FILL.error} style={bar(slot.error)} />}
-          {slot.warn > 0 && <div className={LEVEL_FILL.warn} style={bar(slot.warn)} />}
+          {slot.error > 0 && <LevelBlock mark={LEVEL_MARK.error} className="w-full" style={bar(slot.error)} />}
+          {slot.warn > 0 && <LevelBlock mark={LEVEL_MARK.warn} className="w-full" style={bar(slot.warn)} />}
         </div>
       ))}
     </div>
@@ -62,14 +63,24 @@ function collectionOf(summary: LogServiceSummary | undefined, windowStart: numbe
   return Date.parse(lastReceived) >= windowStart ? 'collecting' : 'quiet';
 }
 
+/** `오류`·`경고` 라벨 앞에 스파크라인 막대와 같은 표지 견본을 둔다: 채움·테두리가 무엇인지 여기서 읽힌다. */
+function LevelLabel({ level, className = '' }: { level: 'error' | 'warn'; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+      <LevelBlock mark={LEVEL_MARK[level]} className="size-2.5 shrink-0" />
+      {level === 'error' ? '오류' : '경고'}
+    </span>
+  );
+}
+
 // 카드(링크) 안이라 `-`에 Tab 지점을 두지 않는다. 까닭은 카드의 수집 상태(`24시간 수신 없음`·`수신 대기`)가 이미 말한다.
-function LevelCount({ label, value, tone, known }: { label: string; value: number; tone: string; known: boolean }) {
+function LevelCount({ level, value, known }: { level: 'error' | 'warn'; value: number; known: boolean }) {
   return (
     // 라벨 → 값 4px(intra, DESIGN §3.7 V1). 붙어 있어 라벨과 값이 한 덩어리로 읽혔다.
     <div className="flex flex-col gap-intra">
-      <p className="type-caption text-text-faint">{label}</p>
+      <LevelLabel level={level} className="type-caption text-text-faint" />
       {known
-        ? <p className={`type-stat ${value > 0 ? tone : 'text-text'}`}>{value.toLocaleString()}</p>
+        ? <p className={`type-stat ${value > 0 ? LEVEL_TEXT[level] : 'text-text'}`}>{value.toLocaleString()}</p>
         : <NoValue reason="최근 24시간 받은 로그 없음" focusable={false} className="type-stat text-text-faint" />}
     </div>
   );
@@ -114,8 +125,8 @@ function LogCard({ row, window: span, returnTo }: { row: StatusRow; window: [num
         status={<LogStatus row={row} />}
       />
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <LevelCount label="오류" value={summary?.error ?? 0} tone={LEVEL_TEXT.error} known={known} />
-        <LevelCount label="경고" value={summary?.warn ?? 0} tone={LEVEL_TEXT.warn} known={known} />
+        <LevelCount level="error" value={summary?.error ?? 0} known={known} />
+        <LevelCount level="warn" value={summary?.warn ?? 0} known={known} />
       </div>
       <div className="mt-3 space-y-intra">
         <LogSparkline buckets={summary?.buckets ?? []} window={span} />
@@ -183,7 +194,7 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
             // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5 글자 열). 부제(런타임 등)는 한 줄로 두고 잘리면 힌트.
             { key: 'name', label: noun, render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>{row.subtitle && <Truncate as="p" text={row.subtitle} className="mt-1 type-caption text-text-muted" />}<div className="mt-2 @2xl:hidden"><LogStatus row={row} /></div><div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
             { key: 'collection', label: '수집', className: 'w-32', hideBelow: '@2xl', render: row => <LogStatus row={row} /> },
-            ...(['error', 'warn'] as const).map(level => ({ key: level, label: level === 'error' ? '오류' : '경고', className: 'w-20', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className={`tabular-nums ${row.summary?.[level] ? LEVEL_TEXT[level] : 'text-text'}`}>{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),
+            ...(['error', 'warn'] as const).map(level => ({ key: level, label: <LevelLabel level={level} />, className: 'w-20', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className={`tabular-nums ${row.summary?.[level] ? LEVEL_TEXT[level] : 'text-text'}`}>{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),
             { key: 'trend', label: '오류·경고 추이', className: 'w-40', hideBelow: '@3xl', render: row => <LogSparkline buckets={row.summary?.buckets ?? []} window={span} /> },
             { key: 'latest', label: '최근 로그', hideBelow: '@4xl', render: row => <div className="flex min-w-0 items-baseline gap-2 type-caption"><LatestLine summary={row.summary} known={row.collection === 'collecting'} /></div> },
           ]} />}
