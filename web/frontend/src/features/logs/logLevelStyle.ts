@@ -1,4 +1,4 @@
-// 로그 레벨 표현: 행의 레벨 글자(LEVEL_TEXT). 막대·범례의 표지(채움·테두리·빗금)는 components/charts의 LEVEL_MARK다(DESIGN §1.5).
+// 로그 레벨 표현: 행의 레벨 글자(LEVEL_TEXT). 막대·범례의 표지(채움·테두리·옅은 채움·빗금)는 components/charts의 LEVEL_MARK다(DESIGN §1.5).
 
 /**
  * 로그 행의 레벨 토큰 — **채움 없이 색 글자만.**
