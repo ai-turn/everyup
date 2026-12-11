@@ -15,21 +15,21 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 # App-instrumentation bundle: Node auto-instrumentation + EveryUp register.js.
 # Copied into a shared volume at agent startup so app containers can load it
 # via NODE_OPTIONS without installing anything.
-FROM --platform=$BUILDPLATFORM node:24-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS instrumentation-node
+FROM --platform=$BUILDPLATFORM node:24-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS instrumentation-node
 WORKDIR /bundle
 COPY instrumentation/node/package.json instrumentation/node/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY instrumentation/node/register.js ./
 
 # OTel Java agent: JAVA_TOOL_OPTIONS=-javaagent:... needs only this jar.
-FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS instrumentation-java
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS instrumentation-java
 ARG OTEL_JAVAAGENT_VERSION=2.28.1
 ARG OTEL_JAVAAGENT_SHA256=faa89bdeebf9b1f52be4a4374689176717b02a59df2d8f8b6eb9aa39f9292589
 RUN wget -q -O /opentelemetry-javaagent.jar \
     "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_JAVAAGENT_VERSION}/opentelemetry-javaagent.jar" \
     && echo "${OTEL_JAVAAGENT_SHA256}  /opentelemetry-javaagent.jar" | sha256sum -c -
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 RUN adduser -D -H everyup \
     && mkdir -p /data /etc/everyup/generated /everyup-instrumentation \
