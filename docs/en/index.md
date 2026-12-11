@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New version
-  text: v1.6.3 · Server log, API request and metric tabs now show data right away, no app list first
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.6.3
+  text: v1.6.4 · Log levels and request statuses now differ in bar shape, not only in color
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.6.4
 
 carousel:
   - title: Overview
