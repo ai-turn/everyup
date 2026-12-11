@@ -215,7 +215,7 @@ export function ChartStatsLegend({
 /**
  * `shape: 'line'`은 세로 표시선(배포 등)의 범례다. 같은 색의 점이면 막대·선 계열과 구분되지 않는다.
  * `dash` 키가 있으면 선 견본이다(SVG strokeDasharray와 같은 값, undefined는 실선). 색만으로 시리즈를 가르지 않는다.
- * `mark`가 있으면 막대와 같은 레벨 표지(채움·테두리·빗금, levelMarks) 견본이다.
+ * `mark`가 있으면 막대와 같은 레벨 표지(채움·테두리·옅은 채움·빗금, levelMarks) 견본이다.
  */
 export function ChartLegend({ items, className = '' }: { items: ({ label: string; value?: string; shape?: 'line'; dash?: string } & ({ color: string; mark?: never } | { mark: LevelMark; color?: never }))[]; className?: string }) {
   return (

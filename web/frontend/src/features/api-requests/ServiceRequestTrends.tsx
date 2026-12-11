@@ -19,8 +19,8 @@ import { useRequestWindow, type RequestWindow, type StatusClass } from './useReq
 import { formatClock } from '../../utils/incidentFormat';
 
 /**
- * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 오류·5xx 채움, 4xx 테두리, 그 밖은 빗금.
- * 빗금의 색은 각 상태의 색 그대로다(성공 chart-1, 2xx ok, 3xx·기타 wait).
+ * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 오류·5xx 채움, 4xx 테두리, 성공·2xx 옅은 채움(info),
+ * 3xx·기타 빗금. 색은 각 상태의 색 그대로다(성공 chart-1, 2xx ok, 3xx·기타 wait).
  */
 const REQUEST_MARK = { success: LEVEL_MARK.info, errors: LEVEL_MARK.error };
 const STATUS_MARK = {
@@ -381,7 +381,7 @@ function ServiceRequestTrends({
             )}
           />
           {shown === 'count' && [
-            // 막대는 레벨 표지(성공 빗금, 오류 채움)이고 쌓인 칸 사이에 1px 틈이 있다(levelBarShape).
+            // 막대는 레벨 표지(성공 옅은 채움, 오류 채움)이고 쌓인 칸 사이에 1px 틈이 있다(levelBarShape).
             <Bar key="success" dataKey="success" stackId="requests" name="성공" fill={REQUEST_MARK.success.color} shape={levelBarShape(REQUEST_MARK.success, levelPatternId(gradientId, 'success'))} isAnimationActive={false} />,
             <Bar key="errors" dataKey="errors" stackId="requests" name="오류" fill={REQUEST_MARK.errors.color} shape={levelBarShape(REQUEST_MARK.errors)} isAnimationActive={false} />,
           ]}

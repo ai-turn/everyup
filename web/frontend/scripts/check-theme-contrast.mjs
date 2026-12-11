@@ -137,6 +137,15 @@ export const CHECKS = [
   ...['bg', 'bg-subtle', 'surface'].map((bg) => ['control-border', bg, 3]),
   ...['bg', 'surface'].map((bg) => ['focus', bg, 3]),
 ];
+// 로그 레벨 info·성공 요청의 옅은 채움(levelMarks.tsx 'tint', TINT_ALPHA)과 2xx 띠. 바탕과의 3:1 경계는 원색 윗변 1px이
+// 맡는다(위 CHARTS·FILLS의 chart-1·ok). 옅은 몸통은 바탕에서 보이되(MIN_TINT) 오류의 진한 채움과 명도로 갈려야 한다(MIN_TINT_VS_FILL).
+// ponytail: 두 하한은 0.35 알파에서 여덟 테마 최솟값(1.46, 2.33) 아래로 잡은 경험값이다.
+const MIN_TINT = 1.4;
+const MIN_TINT_VS_FILL = 2;
+export const tintChecks = (alpha) => [
+  ...['chart-1', 'ok'].flatMap((c) => SURFACES.map((bg) => [`${c}@${alpha}/${bg}`, bg, MIN_TINT])),
+  ['crit', `chart-1@${alpha}/surface`, MIN_TINT_VS_FILL],
+];
 // prefers-contrast: more(tokens.css 끝 블록). 보조 글자는 AAA 7:1, 경계는 입력란 쉴 때 경계(border-strong)까지 3:1.
 export const MORE_CHECKS = [
   ...['text-muted', 'text-faint'].flatMap((fg) => SURFACES.map((bg) => [fg, bg, 7])),
@@ -172,7 +181,9 @@ function main() {
   const { base, more, over } = parseThemes(tokensCss);
   addMixes(base, indexCss);
   addMixes(more, indexCss);
-  const errors = [...check(base, CHECKS), ...check(more, [...CHECKS, ...MORE_CHECKS]).map((e) => `고대비 ${e}`)];
+  // 형식이 바뀌어 못 찾으면 NaN 알파가 되어 검사가 실패로 알린다.
+  const tint = tintChecks(Number(/export const TINT_ALPHA = ([\d.]+);/.exec(read('src/components/charts/levelMarks.tsx'))?.[1]));
+  const errors = [...check(base, [...CHECKS, ...tint]), ...check(more, [...CHECKS, ...tint, ...MORE_CHECKS]).map((e) => `고대비 ${e}`)];
   for (const [name, t] of Object.entries(base)) {
     // 라이트에 있는 토큰은 모든 테마에 있어야 한다. ring처럼 새 토큰을 한 테마에서 빠뜨리면 그 테마에서만 조용히 사라진다.
     const missing = Object.keys(base.light).filter((k) => !(k in t));

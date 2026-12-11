@@ -51,7 +51,7 @@ const RANGE_BUCKET: Record<GlobalTimeRange, { hours: number; bucketMins: number 
   '24h': { hours: 24, bucketMins: 30 },
 };
 
-// 쌓는 순서(아래부터). 이름은 서버의 소문자 레벨 토큰이고, 표지는 LEVEL_MARK(채움·테두리·빗금, DESIGN.md §1.5)다.
+// 쌓는 순서(아래부터). 이름은 서버의 소문자 레벨 토큰이고, 표지는 LEVEL_MARK(채움·테두리·옅은 채움·빗금, DESIGN.md §1.5)다.
 const LEVEL_BAR = (['error', 'warn', 'info', 'debug', 'trace'] as const).map((key) => ({ key, name: key, mark: LEVEL_MARK[key] }));
 
 const LOG_LEVELS: { value: LogLevel | ''; label: string }[] = [
