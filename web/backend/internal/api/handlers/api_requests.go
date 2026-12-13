@@ -19,6 +19,15 @@ type ApiRequestsHandler struct {
 	alertManager *alerter.Manager
 }
 
+// An explicit empty value selects failures with no message instead of clearing the filter.
+func requestErrorMessage(c *fiber.Ctx) *string {
+	if !c.Context().QueryArgs().Has("errorMessage") {
+		return nil
+	}
+	message := c.Query("errorMessage")
+	return &message
+}
+
 // NewApiRequestsHandler creates a new ApiRequestsHandler.
 func NewApiRequestsHandler() *ApiRequestsHandler {
 	return &ApiRequestsHandler{

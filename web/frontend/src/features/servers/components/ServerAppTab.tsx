@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, LoadErrorBanner, Select, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type StatusTone } from '../../../components/common';
-import type { ObservedService, TelemetrySignal } from '../../../services/api';
+import type { ObservedService, TelemetrySignal, UptimeMonitor } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTelemetrySetupDialog';
@@ -128,7 +128,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
           <AppScopeBar serverId={serverId} capability={capability} items={items} selected={selected} onSelect={selectApp}
             range={range} onRangeChange={setRange} action={connectButton('secondary', true)} />
           <AppScopeData key={selected.app.id} app={selected.app} capability={capability} range={range} refreshToken={refreshToken}
-            traceId={searchParams.get('traceId') ?? undefined} onChanged={onChanged} />
+            traceId={searchParams.get('traceId') ?? undefined} onChanged={onChanged} monitors={row.targets.monitors} />
         </div>
         {dockerSection}
       </div>
@@ -190,20 +190,21 @@ export function AppScopeBar({ serverId, capability, items, selected, onSelect, r
 }
 
 /** 고른 앱의 데이터. 앱 페이지의 그 탭과 같은 본문이다(AppTabPanel). 키 재발급 대화 상자도 앱 페이지와 같다. */
-function AppScopeData({ app, capability, range, refreshToken, traceId, onChanged }: {
+function AppScopeData({ app, capability, range, refreshToken, traceId, onChanged, monitors }: {
   app: ObservedService;
   capability: AppCapability;
   range: GlobalTimeRange;
   refreshToken: number;
   traceId?: string;
   onChanged: () => Promise<void>;
+  monitors: UptimeMonitor[];
 }) {
   // 연결 해제·삭제는 앱 페이지의 일이라 여기서는 쓰지 않는다(removalItem을 그리지 않는다).
   const { processing, connection, dialogs } = useDirectServicePanel(app, SIGNAL[capability], () => void onChanged(), onChanged);
   const token = useHeldToken(refreshToken, processing);
   return (
     <>
-      <AppTabPanel tab={DEFAULT_APP_TAB[capability]} app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} />
+      <AppTabPanel tab={DEFAULT_APP_TAB[capability]} app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} monitors={monitors} />
       {dialogs}
     </>
   );

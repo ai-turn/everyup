@@ -3,6 +3,7 @@ import type { LogEntry, ApiRequest, LogHistogramBucket } from './services';
 import type { DirectApiRequestQuery } from './observedServices';
 import type {
   ApiEndpointStats,
+  ApiRequestErrorGroups,
   ApiRequestStats,
   ApiRequestStatusSummary,
   TraceListQuery,
@@ -282,13 +283,22 @@ export const agentsApi = {
     if (params?.maxStatus) p.set('maxStatus', String(params.maxStatus));
     if (params?.method) p.set('method', params.method);
     if (params?.pathTemplate) p.set('pathTemplate', params.pathTemplate);
+    if (params?.errorMessage !== undefined) p.set('errorMessage', params.errorMessage);
     return request<{ data: ApiRequest[]; total: number }>(`/agents/${agentId}/services/${encodeURIComponent(key)}/requests?${p}`);
   },
-  getAgentServiceRequestEndpoints: (agentId: string, key: string, params?: { from?: string; to?: string }) => {
+  getAgentServiceRequestEndpoints: (agentId: string, key: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
     const p = new URLSearchParams();
     if (params?.from) p.set('from', params.from);
     if (params?.to) p.set('to', params.to);
+    if (params?.bucketMins) p.set('bucketMins', String(params.bucketMins));
     return request<ApiEndpointStats>(`/agents/${agentId}/services/${encodeURIComponent(key)}/request-endpoints?${p}`);
+  },
+  getAgentServiceRequestErrors: (agentId: string, key: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
+    const p = new URLSearchParams();
+    if (params?.from) p.set('from', params.from);
+    if (params?.to) p.set('to', params.to);
+    if (params?.bucketMins) p.set('bucketMins', String(params.bucketMins));
+    return request<ApiRequestErrorGroups>(`/agents/${agentId}/services/${encodeURIComponent(key)}/request-errors?${p}`);
   },
   getAgentServiceRequestStats: (
     agentId: string, key: string,

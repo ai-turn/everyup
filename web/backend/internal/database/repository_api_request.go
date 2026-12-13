@@ -247,8 +247,13 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 		args = append(args, f.PathTemplate)
 	}
 	if f.Search != "" {
+		// Search is a path substring. Error-group messages use exact equality below.
 		where += " AND path LIKE ?"
 		args = append(args, "%"+f.Search+"%")
+	}
+	if f.ErrorMessage != nil {
+		where += " AND COALESCE(error, '') = ? AND (is_error = 1 OR status_code >= 400)"
+		args = append(args, *f.ErrorMessage)
 	}
 	if !f.From.IsZero() {
 		where += " AND created_at >= ?"
@@ -343,7 +348,7 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucketMi
 	const maxRows = requestStatsRowCap
 	args = append(args, maxRows+1)
 	rows, err := DB.Query(
-		"SELECT created_at, duration_ms, is_error FROM api_requests WHERE "+where+
+		"SELECT created_at, duration_ms, is_error, status_code FROM api_requests WHERE "+where+
 			" ORDER BY created_at LIMIT ?", args...)
 	if err != nil {
 		return models.ApiRequestStats{}, err
@@ -354,11 +359,12 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucketMi
 		at       time.Time
 		duration int
 		isError  bool
+		status   int
 	}
 	var records []raw
 	for rows.Next() {
 		var rec raw
-		if err := rows.Scan(&rec.at, &rec.duration, &rec.isError); err != nil {
+		if err := rows.Scan(&rec.at, &rec.duration, &rec.isError, &rec.status); err != nil {
 			return models.ApiRequestStats{}, err
 		}
 		if len(records) == maxRows {
@@ -375,9 +381,8 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucketMi
 
 	bucketDur := time.Duration(bucketMins) * time.Minute
 	type bucket struct {
-		count      int
-		errorCount int
-		durations  []int // only durationMs > 0
+		stat      models.ApiRequestStatBucket
+		durations []int // only durationMs > 0
 	}
 	ordered := make([]time.Time, 0)
 	buckets := make(map[time.Time]*bucket)
@@ -385,14 +390,11 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucketMi
 		t := rec.at.Truncate(bucketDur)
 		b := buckets[t]
 		if b == nil {
-			b = &bucket{}
+			b = &bucket{stat: models.ApiRequestStatBucket{Time: t}}
 			buckets[t] = b
 			ordered = append(ordered, t)
 		}
-		b.count++
-		if rec.isError {
-			b.errorCount++
-		}
+		countRequest(&b.stat, rec.status, rec.isError)
 		if rec.duration > 0 {
 			b.durations = append(b.durations, rec.duration)
 		}
@@ -401,17 +403,118 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucketMi
 	out := make([]models.ApiRequestStatBucket, 0, len(ordered))
 	for _, t := range ordered {
 		b := buckets[t]
-		out = append(out, models.ApiRequestStatBucket{
-			Time:       t,
-			Count:      b.count,
-			ErrorCount: b.errorCount,
-			P50:        percentile(b.durations, 50),
-			P95:        percentile(b.durations, 95),
-			P99:        percentile(b.durations, 99),
-			Timed:      len(b.durations),
-		})
+		b.stat.P50 = percentile(b.durations, 50)
+		b.stat.P95 = percentile(b.durations, 95)
+		b.stat.P99 = percentile(b.durations, 99)
+		b.stat.Timed = len(b.durations)
+		out = append(out, b.stat)
 	}
 	return models.ApiRequestStats{Buckets: out}, nil
+}
+
+// countRequest adds one request to a bucket's volume, error and status-class counts.
+func countRequest(b *models.ApiRequestStatBucket, status int, isError bool) {
+	b.Count++
+	if isError {
+		b.ErrorCount++
+	}
+	switch status / 100 {
+	case 2:
+		b.Count2xx++
+	case 3:
+		b.Count3xx++
+	case 4:
+		b.Count4xx++
+	case 5:
+		b.Count5xx++
+	}
+}
+
+// ErrorGroups groups the window's failed requests (5xx or OTel ERROR, plus 4xx)
+// by endpoint + status code + message, most frequent first with 5xx before 4xx,
+// each with first/last time and per-bucket counts for a sparkline. Same row cap
+// and truncation rule as RequestStats.
+func (r *ApiRequestRepository) ErrorGroups(f *models.ApiRequestFilter, bucketMins int) (models.ApiRequestErrorGroups, error) {
+	if f == nil {
+		f = &models.ApiRequestFilter{}
+	}
+	if bucketMins <= 0 {
+		bucketMins = 5
+	}
+	where, args := requestScopeWhere(f)
+	args = append(args, requestStatsRowCap+1)
+	rows, err := DB.Query(
+		"SELECT method, COALESCE(NULLIF(path_template,''), path), status_code, COALESCE(error,''), created_at FROM api_requests WHERE "+where+
+			" AND (is_error = 1 OR status_code >= 400) ORDER BY created_at LIMIT ?", args...)
+	if err != nil {
+		return models.ApiRequestErrorGroups{}, err
+	}
+	defer rows.Close()
+
+	bucketDur := time.Duration(bucketMins) * time.Minute
+	type key struct {
+		method, path, message string
+		status                int
+	}
+	type group struct {
+		row    models.ApiRequestErrorGroup
+		series map[time.Time]int
+	}
+	groups := map[key]*group{}
+	order := []key{}
+	seen := 0
+	for rows.Next() {
+		seen++
+		if seen > requestStatsRowCap {
+			return models.ApiRequestErrorGroups{Groups: []models.ApiRequestErrorGroup{}, Truncated: true}, nil
+		}
+		var (
+			k  key
+			at time.Time
+		)
+		if err := rows.Scan(&k.method, &k.path, &k.status, &k.message, &at); err != nil {
+			return models.ApiRequestErrorGroups{}, err
+		}
+		g := groups[k]
+		if g == nil {
+			g = &group{row: models.ApiRequestErrorGroup{Method: k.method, Path: k.path, StatusCode: k.status, Message: k.message, FirstAt: at}, series: map[time.Time]int{}}
+			groups[k] = g
+			order = append(order, k)
+		}
+		g.row.Count++
+		g.row.LastAt = at // rows arrive in created_at order
+		g.series[at.Truncate(bucketDur)]++
+	}
+	if err := rows.Err(); err != nil {
+		return models.ApiRequestErrorGroups{}, err
+	}
+
+	out := make([]models.ApiRequestErrorGroup, 0, len(order))
+	for _, k := range order {
+		g := groups[k]
+		times := make([]time.Time, 0, len(g.series))
+		for t := range g.series {
+			times = append(times, t)
+		}
+		sort.Slice(times, func(i, j int) bool { return times[i].Before(times[j]) })
+		g.row.Series = make([]models.ApiRequestErrorPoint, 0, len(times))
+		for _, t := range times {
+			g.row.Series = append(g.row.Series, models.ApiRequestErrorPoint{Time: t, Count: g.series[t]})
+		}
+		out = append(out, g.row)
+	}
+	// Server failures first, then the most frequent, then the most recent.
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.StatusCode >= 500) != (b.StatusCode >= 500) {
+			return a.StatusCode >= 500
+		}
+		if a.Count != b.Count {
+			return a.Count > b.Count
+		}
+		return a.LastAt.After(b.LastAt)
+	})
+	return models.ApiRequestErrorGroups{Groups: out}, nil
 }
 
 // StatusSummary aggregates status-code classes over the filter window plus the
@@ -475,8 +578,10 @@ func (r *ApiRequestRepository) StatusSummary(f *models.ApiRequestFilter) (*model
 // there is no template) for the endpoint table. Percentiles are computed in Go
 // like RequestStats, with the same row cap: over the cap it returns no rows and
 // Truncated rather than a table built from part of the window.
-func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter) (models.ApiEndpointStats, error) {
+// bucketMins > 0 also returns each endpoint's per-bucket errors and p95 (Series).
+func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter, bucketMins int) (models.ApiEndpointStats, error) {
 	where, args := requestScopeWhere(f)
+	bucketDur := time.Duration(bucketMins) * time.Minute
 	args = append(args, requestStatsRowCap+1)
 	rows, err := DB.Query(
 		"SELECT method, COALESCE(NULLIF(path_template,''), path), duration_ms, is_error, created_at FROM api_requests WHERE "+where+
@@ -486,9 +591,14 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter) (models
 	}
 	defer rows.Close()
 
+	type point struct {
+		stat      models.ApiEndpointPoint
+		durations []int
+	}
 	type group struct {
 		stat      models.ApiEndpointStat
 		durations []int
+		points    map[time.Time]*point
 	}
 	groups := map[[2]string]*group{}
 	seen := 0
@@ -509,7 +619,7 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter) (models
 		key := [2]string{method, path}
 		g := groups[key]
 		if g == nil {
-			g = &group{stat: models.ApiEndpointStat{Method: method, Path: path}}
+			g = &group{stat: models.ApiEndpointStat{Method: method, Path: path}, points: map[time.Time]*point{}}
 			groups[key] = g
 		}
 		g.stat.Count++
@@ -523,6 +633,21 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter) (models
 		if duration > 0 {
 			g.durations = append(g.durations, duration)
 		}
+		if bucketMins > 0 {
+			slot := at.Truncate(bucketDur)
+			p := g.points[slot]
+			if p == nil {
+				p = &point{stat: models.ApiEndpointPoint{Time: slot}}
+				g.points[slot] = p
+			}
+			p.stat.Count++
+			if isError {
+				p.stat.ErrorCount++
+			}
+			if duration > 0 {
+				p.durations = append(p.durations, duration)
+			}
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return models.ApiEndpointStats{}, err
@@ -534,6 +659,14 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter) (models
 		g.stat.P50 = percentile(g.durations, 50)
 		g.stat.P95 = percentile(g.durations, 95)
 		g.stat.P99 = percentile(g.durations, 99)
+		if bucketMins > 0 {
+			g.stat.Series = make([]models.ApiEndpointPoint, 0, len(g.points))
+			for _, p := range g.points {
+				p.stat.P95 = percentile(p.durations, 95)
+				g.stat.Series = append(g.stat.Series, p.stat)
+			}
+			sort.Slice(g.stat.Series, func(i, j int) bool { return g.stat.Series[i].Time.Before(g.stat.Series[j].Time) })
+		}
 		out = append(out, g.stat)
 	}
 	// Problem first: most errors, then slowest p95, then busiest.
@@ -557,7 +690,7 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter) (models
 // errors, p95, p99) for request alert rules.
 func (r *ApiRequestRepository) WindowStats(f *models.ApiRequestFilter) (models.ApiRequestStatBucket, error) {
 	where, args := requestScopeWhere(f)
-	rows, err := DB.Query("SELECT duration_ms, is_error FROM api_requests WHERE "+where, args...)
+	rows, err := DB.Query("SELECT duration_ms, is_error, status_code FROM api_requests WHERE "+where, args...)
 	if err != nil {
 		return models.ApiRequestStatBucket{}, err
 	}
@@ -566,15 +699,12 @@ func (r *ApiRequestRepository) WindowStats(f *models.ApiRequestFilter) (models.A
 	out := models.ApiRequestStatBucket{Time: f.From}
 	var durations []int
 	for rows.Next() {
-		var duration int
+		var duration, status int
 		var isError bool
-		if err := rows.Scan(&duration, &isError); err != nil {
+		if err := rows.Scan(&duration, &isError, &status); err != nil {
 			return models.ApiRequestStatBucket{}, err
 		}
-		out.Count++
-		if isError {
-			out.ErrorCount++
-		}
+		countRequest(&out, status, isError)
 		if duration > 0 {
 			durations = append(durations, duration)
 		}

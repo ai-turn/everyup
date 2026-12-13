@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // 간격 관계 검사(DESIGN.md §3.7 관계 토큰, §10.I P2). 공용 프리미티브가 단 표지만 잰다:
 //   data-gap-after="<토큰>"  이 요소의 아래 → 다음 형제의 위
+//   data-gap-after-sm="<토큰>"  sm(640px) 이상에서 바뀌는 같은 관계의 토큰
 //   data-gap="<토큰>"        앞 형제의 아래 → 이 요소의 위
 // 글자 상자가 아니라 요소 박스 사이를 잰다. 글꼴 메트릭·대체 글꼴에 따라 흔들리지 않고 CSS 값 그대로 나온다.
 // 다음 형제가 음수 여백으로 펼쳐진 목록(list-bleed)이면 그만큼 되돌린다(행의 hover 패딩 안쪽이 보이는 위치다).
@@ -71,7 +72,8 @@ function measure(): Gap[] {
   const gaps: Gap[] = [];
   for (const el of document.querySelectorAll('[data-gap-after]')) {
     const next = visible(el) && sibling(el, 'next');
-    if (next) gaps.push({ token: el.getAttribute('data-gap-after') as Token, gap: Math.round(top(next) - bottom(el)), at: `${name(el)} → ${name(next)}` });
+    const token = (matchMedia('(min-width: 640px)').matches ? el.getAttribute('data-gap-after-sm') : null) ?? el.getAttribute('data-gap-after');
+    if (next) gaps.push({ token: token as Token, gap: Math.round(top(next) - bottom(el)), at: `${name(el)} → ${name(next)}` });
   }
   for (const el of document.querySelectorAll('[data-gap]')) {
     const previous = visible(el) && sibling(el, 'previous');

@@ -13,12 +13,12 @@ test('API detail and connection fit responsive layouts in both themes', async ({
       await page.goto(`${API_APP}&range=6h`);
       await page.evaluate(value => (document.documentElement.dataset.theme = value), theme);
       await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: '앱 전체 추이', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '요청 추이', exact: true })).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'API 제외 경로', exact: true })).toBeHidden();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (width === 360 || width === 1440) {
         await page.screenshot({ path: testInfo.outputPath(`api-detail-${width}-${theme}.png`) });
-        await page.getByRole('region', { name: '요청 결과' }).evaluate(element => element.scrollIntoView({ block: 'start' }));
+        await page.getByRole('region', { name: '전체 요청' }).evaluate(element => element.scrollIntoView({ block: 'start' }));
         await page.screenshot({ path: testInfo.outputPath(`api-results-${width}-${theme}.png`) });
       }
     }

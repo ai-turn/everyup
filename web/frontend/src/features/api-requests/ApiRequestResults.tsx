@@ -24,10 +24,12 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
       <div className="flex min-h-8 min-w-0 items-center gap-2 max-sm:min-h-11">
         <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
         {/* 긴 경로는 말줄임하고, 잘렸을 때만 버튼 자기 포커스·hover로 전체 경로를 읽는다(Tooltip overflow). */}
-        {traceId ? <div className="min-w-0">{/* 남은 폭을 다 차지하지 않는다: `오류`가 트레이스 없는 행처럼 경로 바로 옆에 선다. */}<Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
+        {/* 남은 폭을 다 차지하지 않는다: `오류`가 트레이스 없는 행처럼 경로 바로 옆에 선다. 버튼의 -ml-3은 이 감싸개가 갖는다:
+            버튼에 있으면 감싸개가 버튼보다 12px 좁아지고 max-w-full(감싸개의 100%)이 경로를 그만큼 잘라 `/v1/ord…`가 되었다(2026-12-13). */}
+        {traceId ? <div className="-ml-3 min-w-0"><Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
           aria-label={`${req.path} 트레이스 상세 열기, ${req.method.toUpperCase()} ${req.statusCode}`}
           aria-haspopup="dialog"
-          className="group -ml-3 min-w-0 max-w-full max-sm:h-11">
+          className="group min-w-0 max-w-full max-sm:h-11">
           <span data-overflow className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{req.path}</span>
         </Button></Tooltip></div>
           : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}
@@ -90,9 +92,9 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
   }
   // 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 줄을 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
   const count = loading ? '' : error ? '' : `${filtered ? '조건에 맞는 요청' : '전체'} ${total.toLocaleString()}건`;
-  return <section aria-label="요청 결과" className="space-y-heading">
+  return <section aria-label="전체 요청" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="type-card-title text-text">요청 결과</h2>
+      <h2 className="type-card-title text-text">전체 요청</h2>
       <p role="status" className="type-caption tabular-nums text-text-muted">
         {count}{loading && <span className="sr-only">API 요청을 불러오는 중…</span>}
       </p>

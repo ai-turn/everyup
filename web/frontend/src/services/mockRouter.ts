@@ -607,6 +607,7 @@ function filterMockRequests(rows: ApiRequest[], endpoint: string): ApiRequest[] 
     (!errorsOnly || request.isError)
     && (!method || request.method === method)
     && (!pathTemplate || (request.pathTemplate || request.path) === pathTemplate)
+    && (!query.has('errorMessage') || ((request.error ?? '') === query.get('errorMessage') && (request.isError || request.statusCode >= 400)))
     && (!traceId || request.traceId === traceId)
     && (!search || request.path.toLowerCase().includes(search))
     && (!from || request.createdAt >= from)
@@ -648,9 +649,36 @@ function mockRequestStats(endpoint: string) {
     const count = batch.length;
     const errorCount = batch.filter(row => row.isError).length;
     const [p50, p95, p99] = [percentile(0.5), percentile(0.95), percentile(0.99)];
-    return { time: new Date(start).toISOString(), count, errorCount, p50, p95, p99, timed: values.length };
+    return { time: new Date(start).toISOString(), count, errorCount, ...statusClassCounts(batch), p50, p95, p99, timed: values.length };
   });
   return { buckets, truncated: false };
+}
+
+// 쌓은 막대의 분류별 건수. 백엔드 countRequest와 같다.
+function statusClassCounts(rows: ApiRequest[]) {
+  const cls = (n: number) => rows.filter(row => Math.floor(row.statusCode / 100) === n).length;
+  return { count2xx: cls(2), count3xx: cls(3), count4xx: cls(4), count5xx: cls(5) };
+}
+
+// 오류 묶음: Endpoint + 상태 코드 + 메시지. 5xx 먼저, 많은 순, 최근 순(백엔드 ErrorGroups와 같다).
+function mockRequestErrors(endpoint: string) {
+  const { width } = mockBucketStart(endpoint, 5);
+  const groups = new Map<string, ApiRequest[]>();
+  endpointRequests(endpoint).filter(row => row.isError || row.statusCode >= 400).forEach(row => {
+    const key = `${row.method} ${row.pathTemplate || row.path} ${row.statusCode} ${row.error ?? ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  });
+  const out = [...groups.values()].map(rows => {
+    const times = rows.map(row => row.createdAt).sort();
+    const series = new Map<number, number>();
+    rows.forEach(row => { const slot = Math.floor(Date.parse(row.createdAt) / width) * width; series.set(slot, (series.get(slot) ?? 0) + 1); });
+    return {
+      method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, statusCode: rows[0].statusCode, message: rows[0].error ?? '',
+      count: rows.length, firstAt: times[0], lastAt: times[times.length - 1],
+      series: [...series.entries()].sort(([a], [b]) => a - b).map(([time, count]) => ({ time: new Date(time).toISOString(), count })),
+    };
+  }).sort((a, b) => Number(b.statusCode >= 500) - Number(a.statusCode >= 500) || b.count - a.count || b.lastAt.localeCompare(a.lastAt));
+  return { groups: out, truncated: false };
 }
 
 // Use the service's own logs for its volume histogram.
@@ -1053,17 +1081,22 @@ mockAgentServicesFlat.forEach((service, index) => {
     api ? [mockTraceDetails[mockTraceIds.apiGatewayAuth], mockTraceDetails[consumerTraceId]] : worker ? [mockTraceDetails[mockTraceIds.paymentWebhook]] : [],
   ));
 });
+// normal 시나리오의 앱 데이터: 진행 중 장애(orders-api의 inventory.internal 지연)가 없다. 장애가 있는 앱만 따로 만든다.
+const calmTelemetry = new Map<string, DemoTelemetry>();
 mockObservedServices.forEach((service, index) => {
   // Keep the recognizable checkout error while giving every direct service its own data.
   const seeds = service.id === 'observed_mock_checkout'
     ? allMockLogs.filter(log => log.serviceId === '1').flatMap(log => Array.from({ length: log.id === 1 ? 3 : 1 }, (_, i) => ({ ...log, id: log.id * 1000 + i, traceId: undefined, spanId: undefined })))
     : [];
-  serviceTelemetry.set(service.id, createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds));
+  const telemetry = createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds);
+  serviceTelemetry.set(service.id, telemetry);
+  const calm = createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds, [], [], false);
+  if (calm.requests.length !== telemetry.requests.length) calmTelemetry.set(service.id, calm);
 });
 
 function endpointTelemetry(endpoint: string): DemoTelemetry | undefined {
   const direct = endpoint.match(/^\/observed-services\/([^/?]+)/);
-  if (direct) return serviceTelemetry.get(direct[1]);
+  if (direct) return (getDemoScenario() === 'normal' && calmTelemetry.get(direct[1])) || serviceTelemetry.get(direct[1]);
   const docker = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/?]+)/);
   return docker ? serviceTelemetry.get(`${docker[1]}/${decodeURIComponent(docker[2])}`) : undefined;
 }
@@ -1104,9 +1137,18 @@ function mockLatency(rows: ApiRequest[]) {
 function mockRequestEndpoints(endpoint: string) {
   const groups = new Map<string, ApiRequest[]>();
   endpointRequests(endpoint).forEach(row => { const key = `${row.method} ${row.pathTemplate || row.path}`; groups.set(key, [...(groups.get(key) ?? []), row]); });
+  // bucketMins가 있으면 Endpoint마다 구간별 오류·p95(스파크라인)를 붙인다. 백엔드처럼 요청이 있던 구간만이다.
+  const bucketMins = Number(new URLSearchParams(endpoint.split('?')[1] ?? '').get('bucketMins')) || 0;
+  const width = bucketMins * 60_000;
+  const series = (rows: ApiRequest[]) => {
+    if (!bucketMins) return {};
+    const slots = new Map<number, ApiRequest[]>();
+    rows.forEach(row => { const slot = Math.floor(Date.parse(row.createdAt) / width) * width; slots.set(slot, [...(slots.get(slot) ?? []), row]); });
+    return { series: [...slots.entries()].sort(([a], [b]) => a - b).map(([time, batch]) => ({ time: new Date(time).toISOString(), count: batch.length, errorCount: batch.filter(row => row.isError).length, p95: mockLatency(batch).p95 })) };
+  };
   const endpoints = [...groups.values()].map(rows => ({
     method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
-    lastErrorAt: rows.filter(row => row.isError).map(row => row.createdAt).sort().pop(),
+    lastErrorAt: rows.filter(row => row.isError).map(row => row.createdAt).sort().pop(), ...series(rows),
   })).sort((a, b) => b.errorCount - a.errorCount || b.p95 - a.p95 || b.count - a.count);
   return { endpoints, truncated: false };
 }
@@ -1972,6 +2014,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (/^\/observed-services\/[^/]+\/request-stats/.test(endpoint)) return mockRequestStats(endpoint) as T;
   if (/^\/observed-services\/[^/]+\/request-status-summary/.test(endpoint)) return mockRequestStatusSummary(endpoint) as T;
   if (/^\/(observed-services|agents\/[^/]+\/services)\/[^/]+\/request-endpoints/.test(endpoint)) return mockRequestEndpoints(endpoint) as T;
+  if (/^\/(observed-services|agents\/[^/]+\/services)\/[^/]+\/request-errors/.test(endpoint)) return mockRequestErrors(endpoint) as T;
 
   const observedApiExclusionsMatch = endpoint.match(/^\/observed-services\/([^/]+)\/api-exclusions$/);
   if (observedApiExclusionsMatch) return { paths: mockDirectApiExclusions.get(observedApiExclusionsMatch[1]) ?? [] } as T;

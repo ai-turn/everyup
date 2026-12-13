@@ -20,6 +20,7 @@ export function ChartCard({
   as: Heading = 'h3',
   className = '',
   alignRows = false,
+  compactHeader = false,
   children,
 }: {
   title: ReactNode;
@@ -38,6 +39,8 @@ export function ChartCard({
    * 한 줄에 놓여도 플롯의 위 선이 같다. 카드는 부모의 행 두 칸을 subgrid로 쓴다.
    */
   alignRows?: boolean;
+  /** 수치만 있는 머리는 조작용 40px 줄 대신 24px 줄을 쓴다. 좁은 화면에서도 플롯을 먼저 읽게 한다. */
+  compactHeader?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -45,15 +48,16 @@ export function ChartCard({
     // 좁은 폭(320px)에서는 16px 여백이다. 24px이면 플롯이 223px로 줄었다. 머리의 배치는 화면이 아니라 카드 폭(@container)을 따른다.
     // 폭 기준(@container)은 카드가 아니라 머리와 본문 칸이 갖는다: 컨테이너는 레이아웃을 격리해 subgrid를 끈다.
     // 카드에 두었을 때 alignRows가 동작하지 않아, 설명 줄이 없는 네트워크 카드의 플롯이 옆 카드보다 11px 높았다.
-    <section className={`p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : 'flex flex-col gap-heading'} ${chartCardClass} ${className}`}>
+    <section className={`p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${chartCardClass} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
       {/* 설명은 머리의 둘째 줄이다(제목 줄 → 설명 4px). 카드가 좁으면(@md 미만) 오른쪽 값은 설명 아래 줄로 간다:
           제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
       {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). 그래서 간격 표시를 두지 않는다. */}
-      <div data-gap-after={alignRows ? undefined : 'heading'} className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
-        <div className="flex min-h-10 min-w-0 items-center">
+      <div data-gap-after={alignRows ? undefined : compactHeader ? 'label' : 'heading'} data-gap-after-sm={!alignRows && compactHeader ? 'heading' : undefined}
+        className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
+        <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center`}>
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
             <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
             {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}

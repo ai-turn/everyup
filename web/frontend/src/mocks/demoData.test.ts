@@ -26,7 +26,12 @@ test('demo telemetry stays inside its service and summaries match the rows', () 
         expect(matched.total).toBe(pattern.count);
       }
     }
-    const requests = mockRouter<{ data: ApiRequest[]; total: number }>(`${base}/requests?limit=1000`);
+    const requests = mockRouter<{ data: ApiRequest[]; total: number }>(`${base}/requests?limit=200`);
+    // 지난주 비교 요청도 있어 한 페이지보다 많다. 전체 통계는 모든 페이지의 원본과 비교한다.
+    for (let offset = requests.data.length; offset < requests.total; offset += 200) {
+      requests.data.push(...mockRouter<{ data: ApiRequest[] }>(`${base}/requests?limit=200&offset=${offset}`).data);
+    }
+    expect(requests.data).toHaveLength(requests.total);
     const status = mockRouter<ApiRequestStatusSummary>(`${base}/request-status-summary`);
     expect(status.count2xx + status.count3xx + status.count4xx + status.count5xx + status.countOther).toBe(requests.total);
     const stats = mockRouter<ApiRequestStats>(`${base}/request-stats`);

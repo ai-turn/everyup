@@ -6,7 +6,7 @@ import { CHART_INITIAL_DIMENSION, areaProps, lineProps, useChartTheme } from './
 import { areaGradient } from './chartMarks';
 
 // recharts를 품은 본체. Sparkline이 lazy로 불러온다 — 목록 페이지가 스파크라인 하나 때문에 recharts를 먼저 받지 않게.
-export default function SparklineChart({ values }: { values: number[] }) {
+export default function SparklineChart({ values }: { values: (number | null)[] }) {
   const theme = useChartTheme();
   const gradientId = useId().replace(/[^\w-]/g, '');
   const data = values.map((v, i) => ({ i, v }));

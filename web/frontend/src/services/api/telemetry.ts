@@ -125,6 +125,11 @@ export interface ApiRequestStatBucket {
   time: string;
   count: number;
   errorCount: number;
+  // 상태 코드 분류별 건수(쌓은 막대). errorCount는 그대로 5xx 또는 OTel ERROR다.
+  count2xx: number;
+  count3xx: number;
+  count4xx: number;
+  count5xx: number;
   p50: number;
   p95: number;
   p99: number;
@@ -151,6 +156,14 @@ export interface ApiRequestStatusSummary {
   timed: number;
 }
 
+/** Endpoint 표 스파크라인의 한 구간. 요청이 있던 구간만 온다. */
+export interface ApiEndpointPoint {
+  time: string;
+  count: number;
+  errorCount: number;
+  p95: number;
+}
+
 // One method + path template over a window; path is the raw path when there is no template.
 export interface ApiEndpointStat {
   method: string;
@@ -162,6 +175,26 @@ export interface ApiEndpointStat {
   p99: number;
   timed: number;
   lastErrorAt?: string;
+  /** bucketMins를 보냈을 때만. 구간별 오류·p95. */
+  series?: ApiEndpointPoint[];
+}
+
+/** 오류 묶음: 같은 Endpoint가 같은 상태 코드·메시지로 실패한 요청들. */
+export interface ApiRequestErrorGroup {
+  method: string;
+  path: string;
+  statusCode: number;
+  message: string;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  /** 구간별 건수. 비어 있는 구간은 오지 않는다. */
+  series: { time: string; count: number }[];
+}
+
+export interface ApiRequestErrorGroups {
+  groups: ApiRequestErrorGroup[];
+  truncated: boolean;
 }
 
 // Problem first (errors, then p95). Truncated = too many rows to aggregate, no partial table.
