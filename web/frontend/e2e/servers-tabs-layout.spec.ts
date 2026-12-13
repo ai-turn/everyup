@@ -33,8 +33,8 @@ const FIRST_CONTENT: [string, string, string, (page: Page) => Locator, number][]
   ['infrastructure', `${EDGE}/infrastructure`, '서버 기능', (page) => chartOf(panel(page).getByRole('heading', { name: 'CPU', exact: true })), 154],
   // 로그 발생량 차트 카드
   ['app logs', `${EDGE}/apps/observed_mock_checkout?tab=logs`, '앱 데이터', (page) => chartOf(panel(page).getByRole('heading', { name: '로그 발생량', exact: true })), 106],
-  // 수치 타일의 첫 값(요청 수)
-  ['app requests', `${EDGE}/apps/observed_mock_orders?tab=requests`, '앱 데이터', (page) => panel(page).getByRole('button', { name: /^요청 수/ }).locator('.type-kpi'), 257],
+  // 요청 상태 줄 다음에 오는 첫 데이터 차트. 탭과 데이터 사이의 간격을 계속 검증한다.
+  ['app requests', `${EDGE}/apps/observed_mock_orders?tab=requests`, '앱 데이터', (page) => chartOf(panel(page).getByRole('heading', { name: '요청 추이', exact: true })), 154],
   // 첫 지표 차트 카드
   ['app metrics', `${EDGE}/apps/observed_mock_orders?tab=metrics`, '앱 데이터', (page) => chartOf(panel(page).getByRole('heading', { level: 3 }).first()), 182],
 ];

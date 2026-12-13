@@ -20,7 +20,8 @@ import { Skeleton } from '../../components/skeleton';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatDuration, withUnit } from '../../utils/incidentFormat';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
-import { RANGE_BUCKETS, RANGE_LABEL, baselineFrom, judgeRecent, recentWindow, sumBuckets, type Baseline, type RecentStats, type RequestIncident } from './requestInsights';
+import { RANGE_BUCKETS, RANGE_LABEL, judgeRecent, type RequestIncident } from './requestInsights';
+import { loadRecentRequestStatus, type RecentRequestStatus, type SummaryFetch } from './recentRequestStatus';
 
 /**
  * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(`ok`), 3xx·기타 빗금(`wait`).
@@ -44,7 +45,6 @@ const CLASSES: { key: ClassKey; label: string }[] = [
 // range, so shifted buckets land on the same slots.
 const WEEK_MS = 7 * 24 * 3600_000;
 /** 두 단의 높이: 요청 수 막대가 주인공이고 p95 선은 그 아래 보조 단이다. 두 단을 합쳐 CHART_HEIGHT(220)에 가깝다. */
-const BAR_HEIGHT = 150;
 const LINE_HEIGHT = 92;
 /** 두 단의 Y축 폭. 같아야 두 플롯의 시간축이 한 줄에 선다(장애 띠 라벨의 위치 계산도 이 값을 쓴다). */
 const Y_WIDTH = 52;
@@ -133,6 +133,9 @@ function ServiceRequestTrends({
     : serviceKey
       ? api.getAgentServiceRequestStats(agentId, serviceKey, params)
       : api.getAgentRequestStats(agentId, params)), [sourceKind, observedServiceId, serviceKey, agentId]);
+  const fetchSummary = useMemo<SummaryFetch>(() => (params) => sourceKind === 'direct'
+    ? api.getObservedServiceRequestStatusSummary(observedServiceId, params)
+    : api.getRequestStatusSummary(agentId, serviceKey, params), [sourceKind, observedServiceId, serviceKey, agentId]);
 
   useEffect(() => {
     let active = true;
@@ -168,7 +171,6 @@ function ServiceRequestTrends({
   }, [agentId, serviceKey, sourceKind, window, bucketMins, fetchStats, retryKey]);
 
   const theme = useChartTheme();
-  const baseline = useMemo(() => baselineFrom(prevBuckets), [prevBuckets]);
 
   // The server only returns buckets that had requests; an absent bucket is zero
   // requests, not missing data, so the volume bars must show it as such.
@@ -211,7 +213,7 @@ function ServiceRequestTrends({
     if (Number.isFinite(t) && t > 0) pick(t);
   });
 
-  const nowLine = <RequestNowLine fetchStats={fetchStats} refreshKey={refreshKey} baseline={baseline} />;
+  const nowLine = <RequestNowLine fetchSummary={fetchSummary} refreshKey={refreshKey} />;
   const title = '요청 추이';
   if (loading) {
     return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><ChartSkeleton /></ChartCard></div>;
@@ -256,7 +258,6 @@ function ServiceRequestTrends({
     ...(anyLatency ? [{ label: 'p95', color: theme.primaryColor }] : []),
     ...(prevCounts.length > 0 ? [{ label: '지난주', color: theme.tickColor, dash: '4 3' }] : []),
     ...(deploys.length > 0 ? [{ label: '배포', color: SERIES.deploy, shape: 'line' as const }] : []),
-    ...(incidents.length > 0 ? [{ label: '업타임 장애', mark: { shape: 'tint' as const, color: 'var(--crit)' } }] : []),
   ];
   const tooltip = (
     <Tooltip
@@ -296,17 +297,15 @@ function ServiceRequestTrends({
   return (
     <div className="page-stack">
       {nowLine}
-      <ChartCard as="h2" title={title} unit={RANGE_LABEL[range]} right={controlledRange ? stats : <TimeRangePicker value={range} onChange={setLocalRange} />}
+      <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`${RANGE_LABEL[range]} · 건 / ${bucketMins}분`} right={controlledRange ? stats : <TimeRangePicker value={range} onChange={setLocalRange} />}
         description={controlledRange ? undefined : stats}>
         <div className="space-y-label">
-          <div className="flex min-h-6 flex-wrap items-center justify-between gap-3">
-            <span className="type-caption text-text-faint">건 / {bucketMins}분</span>
-            <ChartLegend items={legend} />
-          </div>
+          <ChartLegend items={legend} />
           <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 봅니다.' : ''}`}
             className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
             {incidents.length > 0 && <IncidentBandLabels incidents={incidents} timeWindow={timeWindow} />}
-            <ResponsiveContainer width="100%" height={BAR_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+            <div className="h-28 sm:h-[150px]">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                 {levelPatterns(patterns, STATUS_MARK)}
                 <CartesianGrid {...gridProps(theme)} />
@@ -322,13 +321,14 @@ function ServiceRequestTrends({
                 {prevCounts.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevCount" name="요청 · 지난주" strokeDasharray="4 3" />}
               </ComposedChart>
             </ResponsiveContainer>
+            </div>
             {anyLatency && (
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                   <CartesianGrid {...gridProps(theme)} />
                   <XAxis {...timeXAxisProps(theme, timeWindow)} />
                   {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 92px 안에서 글자가 겹쳤다. */}
-                  <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v) => formatAxisValue(v)} />
+                  <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v) => withUnit(formatAxisValue(v), 'ms')} />
                   {tooltip}
                   {marks}
                   <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95" name="p95" />
@@ -348,25 +348,26 @@ function ServiceRequestTrends({
  * "지금 이 API 서버가 정상인가" 한 줄. 기간 선택과 무관한 최근 10분의 오류율·p95와, 지난주 같은 시간과 견준 판정이다.
  * 업타임 장애는 여기 적지 않는다(머리말이 이미 말한다): 차트의 장애 띠가 요청 오류와 같은 축에서 잇는다.
  */
-function RequestNowLine({ fetchStats, refreshKey, baseline }: { fetchStats: StatsFetch; refreshKey?: number; baseline: Baseline }) {
-  const [recent, setRecent] = useState<RecentStats | null | 'failed'>(null);
+function RequestNowLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFetch; refreshKey?: number }) {
+  const [result, setResult] = useState<RecentRequestStatus | null | 'failed'>(null);
   const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     let active = true;
-    fetchStats({ ...recentWindow(), bucketMins: 10 })
-      .then((result) => { if (active) setRecent(result.truncated ? 'failed' : sumBuckets(result.buckets)); }, () => { if (active) setRecent('failed'); });
+    loadRecentRequestStatus(fetchSummary)
+      .then((next) => { if (active) setResult(next); }, () => { if (active) setResult('failed'); });
     return () => { active = false; };
-  }, [fetchStats, refreshKey, retryKey]);
+  }, [fetchSummary, refreshKey, retryKey]);
 
-  if (recent === null) return <Skeleton className="h-6 w-72 max-w-full rounded-md" label="최근 10분 상태를 불러오는 중" />;
-  if (recent === 'failed') {
+  if (result === null) return <Skeleton className="h-6 w-72 max-w-full rounded-md" label="최근 10분 상태를 불러오는 중" />;
+  if (result === 'failed') {
     return (
       <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
         <span className="inline-flex items-center gap-2"><StatusShape tone="idle" /><span className="type-label text-text">최근 10분 확인 불가</span></span>
-        <Button variant="ghost" size="sm" onClick={() => { setRecent(null); setRetryKey((key) => key + 1); }}>다시 시도</Button>
+        <Button variant="ghost" size="sm" onClick={() => { setResult(null); setRetryKey((key) => key + 1); }}>다시 시도</Button>
       </p>
     );
   }
+  const { recent, baseline } = result;
   const { tone, verdict, errorRate } = judgeRecent(recent, baseline);
   const head = recent.count === 0 ? '요청 없음'
     : [recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRate}%`, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])].join(', ');
@@ -385,7 +386,7 @@ function RequestNowLine({ fetchStats, refreshKey, baseline }: { fetchStats: Stat
  */
 function IncidentBandLabels({ incidents, timeWindow: [from, to] }: { incidents: RequestIncident[]; timeWindow: [number, number] }) {
   return (
-    <div className="relative h-5">
+    <div className="space-y-intra">
       {incidents.map((incident) => {
         const start = Math.max(from, Date.parse(incident.startedAt));
         const ratio = Math.min(1, Math.max(0, (start - from) / (to - from)));
@@ -395,12 +396,14 @@ function IncidentBandLabels({ incidents, timeWindow: [from, to] }: { incidents: 
           : { left: `calc(${Y_WIDTH + CHART_MARGIN.left}px + ${ratio * 100}% - ${ratio * (Y_WIDTH + CHART_MARGIN.left + CHART_MARGIN.right)}px)` };
         const elapsed = formatDuration(Math.max(0, Math.round((to - Date.parse(incident.startedAt)) / 1000)));
         return (
-          <Hint key={incident.id} content={`${incident.name} 응답 없음 · ${formatClock(incident.startedAt)} 시작`}>
+          <div key={incident.id} className="relative h-5">
+          <Hint content={`${incident.name} 응답 없음 · ${formatClock(incident.startedAt)} 시작`}>
             <Link to={incident.to} style={style}
               className="absolute top-0 inline-flex h-5 max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm bg-incident-band px-1.5 type-label-sm text-crit-text link-underline">
               <StatusShape tone="error" size={8} />업타임 장애 · {elapsed}
             </Link>
           </Hint>
+          </div>
         );
       })}
     </div>

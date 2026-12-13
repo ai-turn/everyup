@@ -50,7 +50,7 @@ export function useRequestQuery() {
   const update = useCallback((changes: Record<string, string | null>) => setParams(current => {
     const next = new URLSearchParams(current);
     for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value); else next.delete(key);
+      if (value !== null) next.set(key, value); else next.delete(key);
     }
     return next;
   }), [setParams]);
@@ -69,6 +69,8 @@ export function useRequestQuery() {
     // Endpoint 표에서 고른 한 endpoint. q(부분 일치)와 달리 정확히 그 method + template만.
     method: params.get('method') || undefined,
     pathTemplate: params.get('pathTemplate') || undefined,
+    // 빈 문자열은 메시지가 없는 오류의 정확한 필터다. 미지정과 구별한다.
+    errorMessage: params.get('errorMessage') ?? undefined,
     // 차트에서 고른 구간의 시작(epoch ms). 구간 폭은 기간이 정한다(RANGE_BUCKETS).
     at: Number.isSafeInteger(rawAt) && rawAt > 0 ? rawAt : undefined,
     update,

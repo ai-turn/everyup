@@ -4,7 +4,35 @@ import { request } from './api/base';
 import { createInstrumentationRun } from '../features/services/instrumentationApi';
 import { MOCK_ROUTE_MISSING, mockRouter } from './mockRouter';
 import { ApiError } from '../utils/errors';
-import type { AlertRule, NotificationChannel } from './api';
+import type { AlertRule, ApiRequest, ApiRequestErrorGroups, NotificationChannel } from './api';
+
+test('both request clients preserve exact messages, including the explicit empty filter', async () => {
+  const fetch = vi.fn(async (_url: RequestInfo | URL) => new Response(JSON.stringify({ success: true, data: { data: [], total: 0 } })));
+  vi.stubGlobal('fetch', fetch);
+  for (const errorMessage of ['upstream timeout & retry', '']) {
+    await api.getObservedServiceRequests('orders', { errorMessage });
+    await api.getAgentServiceRequests('host', 'orders', { errorMessage });
+    for (const [url] of fetch.mock.calls.slice(-2)) {
+      expect(new URL(String(url), 'http://localhost').searchParams.get('errorMessage')).toBe(errorMessage);
+    }
+  }
+});
+
+test('demo message groups return their own rows and clearing the filter restores the endpoint', () => {
+  const base = '/observed-services/observed_mock_orders';
+  const groups = mockRouter<ApiRequestErrorGroups>(`${base}/request-errors`).groups;
+  const failures = groups.filter(group => group.path === '/v1/orders' && group.statusCode === 503);
+  expect(failures.length).toBeGreaterThan(1);
+  for (const group of failures) {
+    const q = new URLSearchParams({ method: group.method, pathTemplate: group.path, minStatus: '503', maxStatus: '503', errorMessage: group.message });
+    const result = mockRouter<{ data: ApiRequest[]; total: number }>(`${base}/requests?${q}`);
+    expect(result.total).toBe(group.count);
+    expect(result.data.every(row => row.error === group.message)).toBe(true);
+    q.delete('errorMessage');
+    expect(mockRouter<{ total: number }>(`${base}/requests?${q}`).total).toBe(failures.reduce((sum, g) => sum + g.count, 0));
+  }
+  expect(mockRouter<{ total: number }>(`${base}/requests?errorMessage=`).total).toBe(0);
+});
 
 afterEach(() => { vi.unstubAllGlobals(); });
 

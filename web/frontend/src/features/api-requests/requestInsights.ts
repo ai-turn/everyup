@@ -1,5 +1,5 @@
 import type { GlobalTimeRange, StatusTone } from '../../components/common';
-import type { ApiRequestStatBucket, UptimeMonitor } from '../../services/api';
+import type { UptimeMonitor } from '../../services/api';
 import { ongoingOutage } from '../uptime/uptimeState';
 import { monitorPath } from '../servers/serverPaths';
 import type { RequestWindow } from './useRequestQuery';
@@ -14,27 +14,9 @@ export const RECENT_MINUTES = 10;
 export interface RecentStats { count: number; errorCount: number; p95: number | null }
 export interface Baseline { errorRate: number | null; p95: number | null }
 
-/** 최근 10분 창. 10분 구간 하나로 받되, 정각 경계에 걸리면 둘로 나뉘어 오므로 합친다. */
+/** 차트의 선택 기간과 무관한 최근 10분 창. */
 export function recentWindow(now = Date.now()): RequestWindow {
   return { from: new Date(now - RECENT_MINUTES * 60_000).toISOString(), to: new Date(now).toISOString() };
-}
-
-export function sumBuckets(buckets: ApiRequestStatBucket[]): RecentStats {
-  const count = buckets.reduce((sum, b) => sum + b.count, 0);
-  const errorCount = buckets.reduce((sum, b) => sum + b.errorCount, 0);
-  const timed = buckets.filter((b) => b.timed > 0);
-  return { count, errorCount, p95: timed.length ? Math.max(...timed.map((b) => b.p95)) : null };
-}
-
-/** 지난주 같은 창의 평소 값: 오류율은 합계로, p95는 구간 p95의 중앙값으로. */
-export function baselineFrom(buckets: ApiRequestStatBucket[]): Baseline {
-  const count = buckets.reduce((sum, b) => sum + b.count, 0);
-  const errors = buckets.reduce((sum, b) => sum + b.errorCount, 0);
-  const p95s = buckets.filter((b) => b.timed > 0).map((b) => b.p95).sort((a, b) => a - b);
-  return {
-    errorRate: count > 0 ? Math.round((errors / count) * 1000) / 10 : null,
-    p95: p95s.length ? p95s[Math.floor(p95s.length / 2)] : null,
-  };
 }
 
 export interface RecentVerdict {
@@ -78,9 +60,9 @@ export function fillSlots<T extends { time: string }, V>(points: T[] | undefined
   return out;
 }
 
-/** 오류 묶음 하나를 가리키는 키: 요청 목록의 Endpoint + 상태 코드 필터가 된다. */
-export interface ErrorGroupKey { method: string; path: string; statusCode: number }
-export const groupKey = (group: ErrorGroupKey) => `${group.method} ${group.path} ${group.statusCode}`;
+/** 오류 묶음 하나의 정확한 키: Endpoint + 상태 코드 + 메시지(빈 메시지도 구별한다). */
+export interface ErrorGroupKey { method: string; path: string; statusCode: number; message: string }
+export const groupKey = (group: ErrorGroupKey) => JSON.stringify([group.method, group.path, group.statusCode, group.message]);
 
 /** 차트의 장애 띠 하나: 업타임 모니터의 진행 중 장애. 누르면 그 모니터 페이지(장애 이력)로 간다. */
 export interface RequestIncident { id: string; name: string; startedAt: string; to: string }

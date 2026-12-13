@@ -128,8 +128,13 @@ export function createServiceTelemetry(
       createdAt: ago(1 + i * 358 / volume),
     });
   }
+  // 지난주 같은 시간의 정상 요청. 차트 비교와 최근 10분 판정도 같은 원본 요청에서 계산한다.
+  requests.push(...requests.map(row => ({
+    ...row, id: row.id + 100_000_000, requestId: `${row.requestId}-last-week`, traceId: undefined, spanId: undefined,
+    createdAt: new Date(Date.parse(row.createdAt) - 7 * 24 * 3600_000).toISOString(),
+  })));
   // 진행 중 장애: 마지막 `minutes`분 동안 요청이 촘촘히 들어오고, 장애 경로는 뒤로 갈수록 자주 실패하며 느려진다.
-  // 막대 차트의 마지막 구간은 오류율이 30%를 넘고 p95가 평소(latency)의 12배다. 장애 메시지는 묶음 하나로 모인다.
+  // 같은 Endpoint·503에서도 다른 메시지가 나타나므로 오류 묶음 선택을 데모에서도 확인할 수 있다.
   const incident = withIncident ? profile.incident : undefined;
   if (incident) {
     const perMinute = 6;
@@ -143,7 +148,7 @@ export function createServiceTelemetry(
         ...scope, id: baseId + 5000 + i, requestId: `${serviceId}-incident-${i}`, method: routeMethod(route),
         path: concretePath(route, 9000 + i), pathTemplate: routePath(route), statusCode,
         durationMs: failing ? profile.latency * 12 : Math.round(profile.latency * (1 + (incident.routes.includes(route) ? 2 * progress : 0.3 * progress)) + (i % 7) * 4),
-        isError: failing, error: failing ? incident.message : undefined,
+        isError: failing, error: failing ? (i % 16 === 0 ? `${profile.dependency} connection refused` : incident.message) : undefined,
         createdAt: ago(incident.minutes * (1 - progress)),
       });
     }

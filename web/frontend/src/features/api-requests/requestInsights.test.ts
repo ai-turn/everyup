@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import type { ApiRequestStatBucket, UptimeMonitor } from '../../services/api';
-import { baselineFrom, bucketWindow, fillSlots, judgeRecent, monitorIncidents, sumBuckets } from './requestInsights';
+import type { UptimeMonitor } from '../../services/api';
+import { bucketWindow, fillSlots, groupKey, judgeRecent, monitorIncidents } from './requestInsights';
 
-const bucket = (over: Partial<ApiRequestStatBucket>): ApiRequestStatBucket => ({
-  time: '2026-12-13T06:00:00.000Z', count: 0, errorCount: 0, count2xx: 0, count3xx: 0, count4xx: 0, count5xx: 0, p50: 0, p95: 0, p99: 0, timed: 0, ...over,
+test('error selection distinguishes messages, including an absent message', () => {
+  const endpoint = { method: 'POST', path: '/v1/orders', statusCode: 503 };
+  expect(groupKey({ ...endpoint, message: 'timeout' })).not.toBe(groupKey({ ...endpoint, message: 'refused' }));
+  expect(groupKey({ ...endpoint, message: '' })).not.toBe(groupKey({ ...endpoint, message: 'timeout' }));
 });
 
 describe('judgeRecent', () => {
@@ -24,22 +26,6 @@ describe('judgeRecent', () => {
   test('no requests is unknown, not healthy', () => {
     expect(judgeRecent({ count: 0, errorCount: 0, p95: null }, calm)).toEqual({ tone: 'idle', verdict: null, errorRate: null });
   });
-});
-
-test('sumBuckets merges the two slots a 10 minute window can straddle', () => {
-  expect(sumBuckets([bucket({ count: 30, errorCount: 1, p95: 90, timed: 30 }), bucket({ count: 30, errorCount: 19, p95: 1032, timed: 30 })]))
-    .toEqual({ count: 60, errorCount: 20, p95: 1032 });
-  expect(sumBuckets([bucket({ count: 4 })]).p95).toBeNull();
-});
-
-test('baselineFrom uses the whole window for the error rate and the median bucket p95', () => {
-  expect(baselineFrom([
-    bucket({ count: 100, errorCount: 1, p95: 110, timed: 100 }),
-    bucket({ count: 100, errorCount: 0, p95: 130, timed: 100 }),
-    bucket({ count: 100, errorCount: 0, p95: 900, timed: 100 }),
-    bucket({ count: 5, errorCount: 0, timed: 0 }),
-  ])).toEqual({ errorRate: 0.3, p95: 130 });
-  expect(baselineFrom([])).toEqual({ errorRate: null, p95: null });
 });
 
 test('bucketWindow covers one bucket without touching the next', () => {

@@ -283,6 +283,7 @@ export const agentsApi = {
     if (params?.maxStatus) p.set('maxStatus', String(params.maxStatus));
     if (params?.method) p.set('method', params.method);
     if (params?.pathTemplate) p.set('pathTemplate', params.pathTemplate);
+    if (params?.errorMessage !== undefined) p.set('errorMessage', params.errorMessage);
     return request<{ data: ApiRequest[]; total: number }>(`/agents/${agentId}/services/${encodeURIComponent(key)}/requests?${p}`);
   },
   getAgentServiceRequestEndpoints: (agentId: string, key: string, params?: { from?: string; to?: string; bucketMins?: number }) => {

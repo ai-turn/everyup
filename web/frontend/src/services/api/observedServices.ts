@@ -77,6 +77,8 @@ export interface DirectApiRequestQuery {
   /** One endpoint from the endpoint table: exact method + template match. */
   method?: string;
   pathTemplate?: string;
+  /** Exact error-group message. Empty means the group with no message. */
+  errorMessage?: string;
   limit?: number;
   offset?: number;
 }
@@ -108,6 +110,7 @@ function apiRequestQuery(params?: DirectApiRequestQuery): URLSearchParams {
   if (params?.maxStatus) query.set('maxStatus', String(params.maxStatus));
   if (params?.method) query.set('method', params.method);
   if (params?.pathTemplate) query.set('pathTemplate', params.pathTemplate);
+  if (params?.errorMessage !== undefined) query.set('errorMessage', params.errorMessage);
   return query;
 }
 

@@ -57,7 +57,11 @@ async function mockApi(page: Page, state: ApiState) {
     else if (path === '/observed-services') data = [current(state)];
     else if (path === '/observed-services/api-test') data = current(state);
     else if (path.endsWith('/api-exclusions')) data = { paths: ['/health'] };
-    // 상태 줄(최근 10분)과 추이 차트가 같은 조회를 쓴다. 버킷은 지금이 든 10분 슬롯 하나다(키보드로 고르면 마지막 구간).
+    // 상태 줄은 전체 구간 통계를, 차트는 버킷 통계를 쓴다.
+    else if (path.endsWith('/request-status-summary')) data = state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000
+      ? { count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, countOther: 0, errorCount: 2, p95: 20, timed: 4 }
+      : { count2xx: 0, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0, errorCount: 0, p95: 0, timed: 0 };
+    // 버킷은 지금이 든 10분 슬롯 하나다(키보드로 고르면 마지막 구간).
     else if (path.endsWith('/request-stats')) data = { buckets: state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000 ? [{ time: new Date(BUCKET_START).toISOString(), count: 4, errorCount: 2, count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, p50: 20, p95: 20, p99: 20, timed: 4 }] : [], truncated: state.truncated ?? false };
     else if (path.endsWith('/request-errors')) data = { truncated: false, groups: state.requests?.length ? [
       { method: 'GET', path: '/orders/:id', statusCode: 500, message: 'upstream unavailable', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
@@ -74,6 +78,7 @@ async function mockApi(page: Page, state: ApiState) {
         && (!url.searchParams.get('traceId') || row.traceId === url.searchParams.get('traceId'))
         && (!url.searchParams.get('search') || row.path.includes(url.searchParams.get('search')!))
         && (!url.searchParams.get('pathTemplate') || (row.method === url.searchParams.get('method') && row.pathTemplate === url.searchParams.get('pathTemplate')))
+        && (!url.searchParams.has('errorMessage') || (row.error ?? '') === url.searchParams.get('errorMessage'))
         && (!url.searchParams.get('minStatus') || row.statusCode >= Number(url.searchParams.get('minStatus')))
         && (!url.searchParams.get('maxStatus') || row.statusCode <= Number(url.searchParams.get('maxStatus'))));
       const offset = Number(url.searchParams.get('offset') ?? 0);
@@ -124,6 +129,7 @@ function requestRows(): ApiRequest[] {
     id: index + 1, serviceId: service.id, requestId: `request-${index}`, traceId: `trace-${index}`,
     method: 'GET', path: `/orders/${index}`, pathTemplate: '/orders/:id', statusCode: index === 1 ? 404 : index === 2 ? 500 : 200,
     isError: index === 0 || index === 2, durationMs: index === 3 ? 0 : 20,
+    error: index === 2 ? 'upstream unavailable' : index === 1 ? 'order not found' : undefined,
     createdAt: new Date(Date.now() - (index + 1) * 1000).toISOString(),
   }));
 }
@@ -209,7 +215,7 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   await page.reload();
   await expect(page.getByRole('button', { name: '오류만', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(new URL(page.url()).searchParams.get('keep')).toBe('yes');
-  // 추이 차트는 창 셋을 조회한다(조회 기간, 지난주 같은 기간, 최근 10분). 목록은 조회 기간과 같은 창이다.
+  // 추이 차트는 조회 기간과 지난주 같은 기간이다. 목록은 조회 기간과 같은 창이다.
   const listQuery = state.queries.find(url => url.pathname.endsWith('/requests'))!;
   const statsQuery = state.queries.filter(url => url.pathname.endsWith('/request-stats')).find(url => url.searchParams.get('from') === listQuery.searchParams.get('from'));
   expect(statsQuery).toBeDefined();
@@ -332,6 +338,12 @@ test('the status line judges the last ten minutes and the chart bucket narrows e
   await expect(results).toContainText('전체 35건');
   // 4건 중 2건 오류 = 50%, 지난주 값이 없으니 절대 기준(1% 이상)으로 평소보다 높음이다.
   await expect(page.getByRole('status').filter({ hasText: '오류율 50%, p95 20 ms' })).toContainText('최근 10분 · 평소보다 높음');
+  const summaryReads = state.queries.filter(url => url.pathname.endsWith('/request-status-summary')).length;
+  for (const hours of [1, 24, 6]) {
+    await page.getByRole('button', { name: `${hours}시간`, exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: '오류율 50%, p95 20 ms' })).toContainText('최근 10분 · 평소보다 높음');
+    expect(state.queries.filter(url => url.pathname.endsWith('/request-status-summary'))).toHaveLength(summaryReads);
+  }
   await expect(page.getByRole('link', { name: /^업타임 장애/ })).toHaveCount(0);
   // 키보드: 오른쪽 화살표로 마지막 구간, Enter로 그 구간만 본다.
   const chart = page.getByRole('group', { name: /^요청 추이/ });
@@ -361,11 +373,12 @@ test('endpoint rows and error groups filter the request list', async ({ page }) 
   await page.getByRole('button', { name: 'GET /orders/:id 요청만 보기', exact: true }).click();
   await expect(results).toContainText('조건에 맞는 요청 35건');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
-  // 오류 묶음 하나 = 그 Endpoint + 그 상태 코드.
+  // 오류 묶음 하나 = Endpoint + 상태 코드 + 메시지.
   const group = page.getByRole('button', { name: '500 upstream unavailable, GET /orders/:id, 1건, 이 묶음만 보기', exact: true });
   await group.click();
   await expect(group).toHaveAttribute('aria-pressed', 'true');
   expect(new URL(page.url()).searchParams.get('status')).toBe('500');
+  expect(new URL(page.url()).searchParams.get('errorMessage')).toBe('upstream unavailable');
   await expect(results).toContainText('조건에 맞는 요청 1건');
   await expect(page.getByLabel('적용한 요청 필터')).toContainText('상태 코드: 500');
 });

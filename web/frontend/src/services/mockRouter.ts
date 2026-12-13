@@ -607,6 +607,7 @@ function filterMockRequests(rows: ApiRequest[], endpoint: string): ApiRequest[] 
     (!errorsOnly || request.isError)
     && (!method || request.method === method)
     && (!pathTemplate || (request.pathTemplate || request.path) === pathTemplate)
+    && (!query.has('errorMessage') || ((request.error ?? '') === query.get('errorMessage') && (request.isError || request.statusCode >= 400)))
     && (!traceId || request.traceId === traceId)
     && (!search || request.path.toLowerCase().includes(search))
     && (!from || request.createdAt >= from)

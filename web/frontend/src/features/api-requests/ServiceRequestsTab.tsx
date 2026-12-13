@@ -38,7 +38,7 @@ type RequestSource = { kind: 'agent'; agentId: string; serviceKey: string; runti
  * 차트에서 고른 구간(`?at=`)은 그 아래 세 블록을 모두 그 구간으로 좁힌다: 언제 → 어떤 API → 무슨 오류 → 원본 요청이 한 동작으로 이어진다.
  */
 function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter, window: controlledWindow, awaitingData = false, incidents }: SharedProps & { source: RequestSource; awaitingData?: boolean }) {
-  const { search, errorsOnly, page, traceId: queryTraceId, status, method, pathTemplate, at, update } = useRequestQuery();
+  const { search, errorsOnly, page, traceId: queryTraceId, status, method, pathTemplate, errorMessage, at, update } = useRequestQuery();
   const traceId = traceFilter ?? queryTraceId;
   const { serverId } = useParams<{ serverId?: string }>();
   const [result, setResult] = useState<{ rows: ApiRequest[]; total: number; loading: boolean; error: string | null }>({ rows: [], total: 0, loading: true, error: null });
@@ -65,7 +65,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     const load = async () => {
       setResult(previous => ({ ...previous, loading: true, error: null }));
       try {
-        const params = { errorsOnly, search: search || undefined, traceId, method, pathTemplate, ...statusRange(status), ...scope, limit: 25, offset: (page - 1) * 25 };
+        const params = { errorsOnly, search: search || undefined, traceId, method, pathTemplate, errorMessage, ...statusRange(status), ...scope, limit: 25, offset: (page - 1) * 25 };
         const response = sourceKind === 'direct'
           ? await api.getObservedServiceRequests(observedServiceId, params)
           : await api.getAgentServiceRequests(agentId, serviceKey, params);
@@ -81,18 +81,18 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     };
     void load();
     return () => { active = false; };
-  }, [sourceKind, agentId, serviceKey, observedServiceId, search, errorsOnly, traceId, method, pathTemplate, status, page, scope, refreshKey, retryKey, update]);
+  }, [sourceKind, agentId, serviceKey, observedServiceId, search, errorsOnly, traceId, method, pathTemplate, errorMessage, status, page, scope, refreshKey, retryKey, update]);
 
-  const filtered = Boolean(search || errorsOnly || traceId || status || pathTemplate || selectedAt !== undefined);
+  const filtered = Boolean(search || errorsOnly || traceId || status || pathTemplate || errorMessage !== undefined || selectedAt !== undefined);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
   const clear = () => {
-    update({ q: null, errorsOnly: null, traceId: null, status: null, method: null, pathTemplate: null, at: null, page: null });
+    update({ q: null, errorsOnly: null, traceId: null, status: null, method: null, pathTemplate: null, errorMessage: null, at: null, page: null });
     searchRef.current?.focus();
   };
   const target: TraceTarget = source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
-  // 오류 묶음 하나 = 그 Endpoint + 그 상태 코드. Endpoint 표의 선택은 상태 코드 없이 Endpoint만이다.
+  // 오류 묶음 하나 = Endpoint + 상태 코드 + 메시지. Endpoint 표는 코드·메시지 없이 고른다.
   const exactCode = status && !status.endsWith('xx') ? Number(status) : undefined;
-  const selectedGroup: ErrorGroupKey | undefined = method && pathTemplate && exactCode !== undefined ? { method, path: pathTemplate, statusCode: exactCode } : undefined;
+  const selectedGroup: ErrorGroupKey | undefined = method && pathTemplate && exactCode !== undefined && errorMessage !== undefined ? { method, path: pathTemplate, statusCode: exactCode, message: errorMessage } : undefined;
   const selectedEndpoint = method && pathTemplate && exactCode === undefined ? { method, path: pathTemplate } : undefined;
   const trends = source.kind === 'direct'
     ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} refreshKey={refreshKey} range={range} window={window} incidents={incidents}
@@ -114,11 +114,11 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
 
     <ApiErrorGroupTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey}
       selected={selectedGroup}
-      onSelect={group => update({ method: group?.method ?? null, pathTemplate: group?.path ?? null, status: group ? String(group.statusCode) : null, page: null })} />
+      onSelect={group => update({ method: group?.method ?? null, pathTemplate: group?.path ?? null, status: group ? String(group.statusCode) : null, errorMessage: group?.message ?? null, page: null })} />
 
     <ApiEndpointTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey}
       selected={selectedEndpoint}
-      onSelect={endpoint => update({ method: endpoint?.method ?? null, pathTemplate: endpoint?.path ?? null, status: null, page: null })} />
+      onSelect={endpoint => update({ method: endpoint?.method ?? null, pathTemplate: endpoint?.path ?? null, status: null, errorMessage: null, page: null })} />
 
     {/* 검색·필터는 그것이 거르는 "전체 요청" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
     <ApiRequestResults toolbar={<>
@@ -141,6 +141,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       {pathTemplate && <span className="break-all font-mono">Endpoint: {method} {pathTemplate}</span>}
       {search && <span className="wrap-anywhere">경로: {search}</span>}
       {status && <span>상태 코드: {status}</span>}
+      {errorMessage !== undefined && <span className="wrap-anywhere">메시지: {errorMessage || '없음'}</span>}
       {errorsOnly && <span>오류 요청만</span>}
       {traceId && <span className="break-all">트레이스 ID: <span className="font-mono">{traceId}</span></span>}
       <Button variant="ghost" size="sm" onClick={clear}>필터 해제</Button>

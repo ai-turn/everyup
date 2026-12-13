@@ -147,4 +147,6 @@ type ApiRequestFilter struct {
 
 	// Exact endpoint match: path_template, or path when the template is empty.
 	PathTemplate string
+	// Exact failure message; nil means no filter, pointer to empty means no message.
+	ErrorMessage *string
 }

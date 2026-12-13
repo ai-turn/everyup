@@ -247,8 +247,13 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 		args = append(args, f.PathTemplate)
 	}
 	if f.Search != "" {
+		// Search is a path substring. Error-group messages use exact equality below.
 		where += " AND path LIKE ?"
 		args = append(args, "%"+f.Search+"%")
+	}
+	if f.ErrorMessage != nil {
+		where += " AND COALESCE(error, '') = ? AND (is_error = 1 OR status_code >= 400)"
+		args = append(args, *f.ErrorMessage)
 	}
 	if !f.From.IsZero() {
 		where += " AND created_at >= ?"

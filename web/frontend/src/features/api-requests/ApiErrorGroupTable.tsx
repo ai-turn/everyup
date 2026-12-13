@@ -56,7 +56,8 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   // 고른 구간의 건수·처음·마지막은 추이에서 그 구간만 센다(한 번 받은 묶음으로 두 창을 다 보인다).
   const rows = (result.data?.groups ?? []).map(group => scoped ? narrow(group, window) : group).filter((group): group is ApiRequestErrorGroup => group !== null);
   const total5xx = rows.filter(group => group.statusCode >= 500).reduce((sum, group) => sum + group.count, 0);
-  const total4xx = rows.filter(group => group.statusCode < 500).reduce((sum, group) => sum + group.count, 0);
+  const total4xx = rows.filter(group => group.statusCode >= 400 && group.statusCode < 500).reduce((sum, group) => sum + group.count, 0);
+  const totalOtel = rows.filter(group => group.statusCode < 400).reduce((sum, group) => sum + group.count, 0);
   // 제목(h2)은 불러오는 중·실패에도 남긴다. 제목이 상태마다 생겼다 사라지면 제목 탐색과 화면 자리가 흔들렸다.
   const frame = (meta: ReactNode, body: ReactNode) => <section aria-label="오류 묶음" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -80,8 +81,8 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   const isSelected = (row: ApiRequestErrorGroup) => selected !== undefined && groupKey(row) === groupKey(selected);
   const selectedIndex = rows.findIndex(isSelected);
   const shown = expanded || selectedIndex >= LIMIT ? rows : rows.slice(0, LIMIT);
-  const pick = (row: ApiRequestErrorGroup) => onSelect(isSelected(row) ? null : { method: row.method, path: row.path, statusCode: row.statusCode });
-  const summary = [total5xx > 0 ? `5xx ${total5xx.toLocaleString()}건` : '', total4xx > 0 ? `4xx ${total4xx.toLocaleString()}건` : ''].filter(Boolean).join(', ');
+  const pick = (row: ApiRequestErrorGroup) => onSelect(isSelected(row) ? null : { method: row.method, path: row.path, statusCode: row.statusCode, message: row.message });
+  const summary = [total5xx > 0 ? `5xx ${total5xx.toLocaleString()}건` : '', total4xx > 0 ? `4xx ${total4xx.toLocaleString()}건` : '', totalOtel > 0 ? `OTel 오류 ${totalOtel.toLocaleString()}건` : ''].filter(Boolean).join(', ');
 
   // 칸은 위쪽 맞춤이고 값은 첫 칸의 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다.
   const firstLine = (value: ReactNode, end = true) => <span className={`flex min-h-8 items-center ${end ? 'justify-end' : ''} max-sm:min-h-11`}>{value}</span>;

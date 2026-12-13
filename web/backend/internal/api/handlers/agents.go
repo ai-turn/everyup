@@ -813,6 +813,7 @@ func (h *AgentHandler) GetServiceRequests(c *fiber.Ctx) error {
 		Offset:      offset,
 		// One endpoint from the endpoint table: exact template, not the search substring.
 		PathTemplate: c.Query("pathTemplate"),
+		ErrorMessage: requestErrorMessage(c),
 	}
 	if method := c.Query("method"); method != "" {
 		filter.Methods = []string{method}

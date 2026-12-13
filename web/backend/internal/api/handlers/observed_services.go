@@ -318,6 +318,7 @@ func directApiRequestFilter(c *fiber.Ctx) *models.ApiRequestFilter {
 		Offset:     offset,
 		// One endpoint from the endpoint table: exact template, not the q substring.
 		PathTemplate: c.Query("pathTemplate"),
+		ErrorMessage: requestErrorMessage(c),
 	}
 	if method := c.Query("method"); method != "" {
 		filter.Methods = []string{method}
