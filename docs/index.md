@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.6.4 · 로그 레벨과 요청 상태를 색이 아니라 막대 모양으로도 구분합니다
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.6.4
+  text: v1.6.5 · API 요청의 최근 상태와 추이를 보고 오류 묶음에서 원인을 찾습니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.6.5
 
 carousel:
   - title: 개요
