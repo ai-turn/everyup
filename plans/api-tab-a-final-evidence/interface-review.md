@@ -43,6 +43,7 @@ No actionable interface findings in this change.
 - 실제 스크린 리더, 별도 RTL 언어, 실제 수집 서버는 Not verified. 데이터 연결 검증은 로컬 핸들러 테스트와 데모로 제한했다.
 - 첫 후속 CI에서 `demoData.test.ts`가 전체 통계와 첫 1,000건만 비교해 실패했다. 지난주 비교 데이터로 전체가 1,000건을 넘는 경우도 모든 페이지를 읽도록 고쳤다. `pnpm exec vitest run src/mocks/demoData.test.ts src/mocks/demoServers.test.ts src/services/mockRouter.test.ts src/features/api-requests`는 32개 통과했다.
 - `npx --yes react-doctor@latest --scope changed --base 71688c10bc3b64ddbb146635bc929a0c3f46c71d --blocking warning --no-score --no-supply-chain --no-parallel --verbose --yes`: 16개 변경 파일에서 문제 없음. 커밋 훅의 구형 `--fail-on` 옵션 경고와 실제 진단 결과를 구분했다.
+- 두 번째 CI는 e2e 간격 검사에서 모바일 8px 머리 간격을 여전히 `heading`(16px)으로 표시한 메타데이터를 찾았다. 공용 ChartCard에 기본 `label`·`sm` 이상 `heading` 표지를 붙이고 측정기가 반응형 표지를 읽도록 고쳤다. 화면별 예외나 허용 오차를 추가하지 않았고 실제 배치와 스크린샷은 바뀌지 않는다. 수정 후 typecheck·변경 파일 ESLint·demo 빌드와 `playwright test spacing-rhythm.spec.ts --grep 'app requests keeps'`의 1440·390px 두 검사가 통과했다.
 
 ## 스크린샷
 
