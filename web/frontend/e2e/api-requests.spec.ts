@@ -15,7 +15,7 @@ const service: ObservedService = {
 
 interface ApiState {
   failList?: boolean;
-  failSummary?: boolean;
+  failErrors?: boolean;
   failRequests?: boolean;
   failStats?: boolean;
   truncated?: boolean;
@@ -28,6 +28,10 @@ interface ApiState {
   queries: URL[];
 }
 
+// 추이 차트의 마지막 구간(6시간 기본 = 10분 구간). 지금이 든 슬롯의 시작이다.
+const BUCKET_MS = 10 * 60_000;
+const BUCKET_START = Math.floor(Date.now() / BUCKET_MS) * BUCKET_MS;
+
 const current = (state: ApiState): ObservedService => ({
   ...service, name: state.serviceName ?? service.name, ...(state.logsReceived ? { lastSeenAt: new Date().toISOString() } : {}),
 });
@@ -38,7 +42,7 @@ async function mockApi(page: Page, state: ApiState) {
     state.queries.push(url);
     const path = url.pathname.replace('/api/v1', '');
     const failed = (path === '/observed-services' && state.failList)
-      || (path.endsWith('/request-status-summary') && state.failSummary)
+      || (path.endsWith('/request-errors') && state.failErrors)
       || (path.endsWith('/requests') && state.failRequests)
       || (path.endsWith('/request-stats') && state.failStats);
     if (failed) {
@@ -53,8 +57,12 @@ async function mockApi(page: Page, state: ApiState) {
     else if (path === '/observed-services') data = [current(state)];
     else if (path === '/observed-services/api-test') data = current(state);
     else if (path.endsWith('/api-exclusions')) data = { paths: ['/health'] };
-    else if (path.endsWith('/request-status-summary')) data = { count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, countOther: 0, top5xxMethod: 'GET', top5xxPath: '/orders/:id', top5xxCount: 1, errorCount: 1, p95: 20, timed: 4 };
-    else if (path.endsWith('/request-stats')) data = { buckets: state.requests?.length ? [{ time: new Date(Date.now() - 60_000).toISOString(), count: 4, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 4 }] : [], truncated: state.truncated ?? false };
+    // 상태 줄(최근 10분)과 추이 차트가 같은 조회를 쓴다. 버킷은 지금이 든 10분 슬롯 하나다(키보드로 고르면 마지막 구간).
+    else if (path.endsWith('/request-stats')) data = { buckets: state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000 ? [{ time: new Date(BUCKET_START).toISOString(), count: 4, errorCount: 2, count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, p50: 20, p95: 20, p99: 20, timed: 4 }] : [], truncated: state.truncated ?? false };
+    else if (path.endsWith('/request-errors')) data = { truncated: false, groups: state.requests?.length ? [
+      { method: 'GET', path: '/orders/:id', statusCode: 500, message: 'upstream unavailable', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
+      { method: 'GET', path: '/orders/:id', statusCode: 404, message: 'order not found', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
+    ] : [] };
     else if (path.endsWith('/request-endpoints')) data = { truncated: false, endpoints: [
       { method: 'GET', path: '/orders/:id', count: 35, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 34 },
       { method: 'POST', path: '/orders', count: 1, errorCount: 0, p50: 9, p95: 9, p99: 9, timed: 1 },
@@ -96,14 +104,14 @@ test('limited statistics do not display a partial period as a complete chart', a
   await mockApi(page, { truncated: true, queries: [] });
   await page.goto('./servers/server-1/api/api-test');
   await expect(page.getByText('조회 범위의 요청이 많아 추이를 표시하지 못했습니다', { exact: true })).toBeVisible();
-  await expect(page.getByRole('group', { name: '표시할 지표' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: /^요청 추이/ })).toHaveCount(0);
 });
 
 test('request failures remain distinct from zero results and recover on retry', async ({ page }) => {
   const state: ApiState = { failRequests: true, received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
-  const results = page.getByRole('region', { name: '요청 결과' });
+  const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results.getByText('API 요청을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(results.getByText('최근 6시간 동안 받은 API 요청이 없습니다', { exact: true })).toHaveCount(0);
   state.failRequests = false;
@@ -171,7 +179,7 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   const state: ApiState = { requests: requestRows(), queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test?range=24h&keep=yes');
-  const results = page.getByRole('region', { name: '요청 결과' });
+  const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results.getByText('전체 35건', { exact: true })).toBeVisible();
   await results.getByRole('button', { name: '다음', exact: true }).click();
   await expect(page).toHaveURL(/page=2/);
@@ -201,10 +209,11 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   await page.reload();
   await expect(page.getByRole('button', { name: '오류만', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(new URL(page.url()).searchParams.get('keep')).toBe('yes');
+  // 추이 차트는 창 셋을 조회한다(조회 기간, 지난주 같은 기간, 최근 10분). 목록은 조회 기간과 같은 창이다.
   const listQuery = state.queries.find(url => url.pathname.endsWith('/requests'))!;
-  const statsQuery = state.queries.find(url => url.pathname.endsWith('/request-stats'))!;
-  expect(listQuery.searchParams.get('from')).toBe(statsQuery.searchParams.get('from'));
-  expect(listQuery.searchParams.get('to')).toBe(statsQuery.searchParams.get('to'));
+  const statsQuery = state.queries.filter(url => url.pathname.endsWith('/request-stats')).find(url => url.searchParams.get('from') === listQuery.searchParams.get('from'));
+  expect(statsQuery).toBeDefined();
+  expect(listQuery.searchParams.get('to')).toBe(statsQuery!.searchParams.get('to'));
 });
 
 test('trace and path filters are visible, removable and preserve the range', async ({ page }) => {
@@ -213,7 +222,7 @@ test('trace and path filters are visible, removable and preserve the range', asy
   await expect(page.getByLabel('적용한 요청 필터')).toContainText('트레이스 ID: trace-0');
   await expect(page.getByRole('textbox', { name: '요청 경로 검색' })).toHaveValue('orders');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
-  await expect(page.getByRole('region', { name: '요청 결과' })).toContainText('전체 35건');
+  await expect(page.getByRole('region', { name: '전체 요청' })).toContainText('전체 35건');
   const params = new URL(page.url()).searchParams;
   expect(params.get('range')).toBe('1h');
   expect(params.has('traceId')).toBe(false);
@@ -257,7 +266,7 @@ test('late request responses cannot replace a newer search result', async ({ pag
   const search = page.getByRole('textbox', { name: '요청 경로 검색' });
   await search.fill('/orders/0');
   await search.press('Enter');
-  const results = page.getByRole('region', { name: '요청 결과' });
+  const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results).toContainText('조건에 맞는 요청 1건');
   const pending = page.waitForResponse(response => response.url().includes('/requests?') && !new URL(response.url()).searchParams.has('search'));
   release();
@@ -295,31 +304,54 @@ test('an app that never received traces says so in its panel and opens setup gui
   await expect(page.locator('details').filter({ hasText: '수집 설정 안내' })).toHaveAttribute('open', '');
 });
 
-// 옛 API 목록의 "요약 하나가 실패해도 대상은 보이고 그 요약만 다시 시도한다"를 패널의 상태 코드 분포로 옮겼다.
-test('a status distribution failure keeps the app and its requests visible and retries only the distribution', async ({ page }) => {
-  const state: ApiState = { failSummary: true, requests: requestRows(), received: true, queries: [] };
+// 옛 API 목록의 "요약 하나가 실패해도 대상은 보이고 그 요약만 다시 시도한다"를 패널의 오류 묶음으로 옮겼다.
+test('an error group failure keeps the app and its requests visible and retries only the groups', async ({ page }) => {
+  const state: ApiState = { failErrors: true, requests: requestRows(), received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
   const panel = page.getByRole('tabpanel');
-  const failure = panel.getByRole('status').filter({ hasText: '상태 코드 분포를 불러오지 못했습니다' });
+  const failure = panel.getByRole('alert').filter({ hasText: '오류 묶음을 불러오지 못했습니다' });
   await expect(failure).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'orders-api', exact: true })).toBeVisible();
   await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
-  await expect(page.getByRole('region', { name: '요청 결과' })).toContainText('전체 35건');
+  await expect(page.getByRole('region', { name: '전체 요청' })).toContainText('전체 35건');
   const requestReads = state.queries.filter(url => url.pathname.endsWith('/requests')).length;
-  state.failSummary = false;
-  await failure.getByRole('button', { name: '분포 다시 시도', exact: true }).click();
-  const distribution = page.getByRole('group', { name: '상태 코드 필터' });
-  await expect(distribution.getByRole('button', { name: /^2xx/ })).toBeVisible();
-  await expect(panel.getByText('상태 코드 분포를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
+  state.failErrors = false;
+  await failure.getByRole('button', { name: '오류 묶음 다시 시도', exact: true }).click();
+  await expect(page.getByRole('table', { name: '오류 묶음 목록' })).toBeVisible();
+  await expect(panel.getByText('오류 묶음을 불러오지 못했습니다', { exact: true })).toHaveCount(0);
   expect(state.queries.filter(url => url.pathname.endsWith('/requests')).length).toBe(requestReads);
 });
 
-test('endpoint rows and status classes filter the request list', async ({ page }) => {
+// 상태 줄은 API 지표만 말한다(최근 10분). 업타임 장애는 차트의 띠가 잇는다(이 서버에는 모니터가 없어 띠도 없다).
+test('the status line judges the last ten minutes and the chart bucket narrows every block below', async ({ page }) => {
   const state: ApiState = { requests: requestRows(), received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
-  const results = page.getByRole('region', { name: '요청 결과' });
+  const results = page.getByRole('region', { name: '전체 요청' });
+  await expect(results).toContainText('전체 35건');
+  // 4건 중 2건 오류 = 50%, 지난주 값이 없으니 절대 기준(1% 이상)으로 평소보다 높음이다.
+  await expect(page.getByRole('status').filter({ hasText: '오류율 50%, p95 20 ms' })).toContainText('최근 10분 · 평소보다 높음');
+  await expect(page.getByRole('link', { name: /^업타임 장애/ })).toHaveCount(0);
+  // 키보드: 오른쪽 화살표로 마지막 구간, Enter로 그 구간만 본다.
+  const chart = page.getByRole('group', { name: /^요청 추이/ });
+  await chart.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  expect(new URL(page.url()).searchParams.get('at')).toBe(String(BUCKET_START));
+  // 주소가 먼저 바뀌고 목록 조회는 그 뒤에 나간다.
+  await expect.poll(() => state.queries.filter(url => url.pathname.endsWith('/requests')).at(-1)?.searchParams.get('from')).toBe(new Date(BUCKET_START).toISOString());
+  await expect(page.getByRole('group', { name: '고른 구간' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '오류 묶음' })).toContainText('upstream unavailable');
+  await page.getByRole('button', { name: '구간 선택 해제', exact: true }).click();
+  expect(new URL(page.url()).searchParams.has('at')).toBe(false);
+});
+
+test('endpoint rows and error groups filter the request list', async ({ page }) => {
+  const state: ApiState = { requests: requestRows(), received: true, queries: [] };
+  await mockApi(page, state);
+  await page.goto('./servers/server-1/api/api-test');
+  const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results).toContainText('전체 35건');
   const endpoint = page.getByRole('button', { name: 'POST /orders 요청만 보기', exact: true });
   await endpoint.click();
@@ -329,7 +361,11 @@ test('endpoint rows and status classes filter the request list', async ({ page }
   await page.getByRole('button', { name: 'GET /orders/:id 요청만 보기', exact: true }).click();
   await expect(results).toContainText('조건에 맞는 요청 35건');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
-  await page.getByRole('group', { name: '상태 코드 필터' }).getByRole('button', { name: /^5xx/ }).click();
-  expect(new URL(page.url()).searchParams.get('status')).toBe('5xx');
+  // 오류 묶음 하나 = 그 Endpoint + 그 상태 코드.
+  const group = page.getByRole('button', { name: '500 upstream unavailable, GET /orders/:id, 1건, 이 묶음만 보기', exact: true });
+  await group.click();
+  await expect(group).toHaveAttribute('aria-pressed', 'true');
+  expect(new URL(page.url()).searchParams.get('status')).toBe('500');
   await expect(results).toContainText('조건에 맞는 요청 1건');
+  await expect(page.getByLabel('적용한 요청 필터')).toContainText('상태 코드: 500');
 });

@@ -962,11 +962,34 @@ func (h *AgentHandler) GetServiceRequestEndpoints(c *fiber.Ctx) error {
 			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
 		})
 	}
-	stats, err := h.reqRepo.EndpointStats(requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name}))
+	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "0"))
+	stats, err := h.reqRepo.EndpointStats(requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name}), bucketMins)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": stats})
+}
+
+// GetServiceRequestErrors groups one container's failed requests by endpoint +
+// status + message. GET /agents/:agentId/services/:key/request-errors
+func (h *AgentHandler) GetServiceRequestErrors(c *fiber.Ctx) error {
+	agentID := c.Params("agentId")
+	service, err := h.repo.GetServiceByKey(agentID, c.Params("key"))
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	if service == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
+		})
+	}
+	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "5"))
+	groups, err := h.reqRepo.ErrorGroups(requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name}), bucketMins)
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": groups})
 }
 
 // GetServiceOtelMetricNames returns the distinct OTLP metrics a service has

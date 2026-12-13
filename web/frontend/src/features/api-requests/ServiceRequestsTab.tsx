@@ -1,32 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, SearchInput, type GlobalTimeRange } from '../../components/common';
 import { api, type ApiRequest } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
+import { formatClock } from '../../utils/incidentFormat';
 import { TracePanel, type TraceTarget } from '../traces/components/TracePanel';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from './ServiceRequestTrends';
 import { ApiRequestResults } from './ApiRequestResults';
-import { statusRange, useRequestQuery, useRequestWindow, type RequestWindow, type StatusClass } from './useRequestQuery';
+import { statusRange, useRequestQuery, useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { ApiEndpointTable } from './ApiEndpointTable';
+import { ApiErrorGroupTable } from './ApiErrorGroupTable';
+import { RANGE_BUCKETS, bucketWindow, type ErrorGroupKey, type RequestIncident } from './requestInsights';
 import { TelemetrySetupGuidance } from '../telemetry/components/TelemetrySetupGuidance';
 import { TelemetryReceiptStatus } from '../services/components/TelemetryReceiptStatus';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
-import { Check, CircleAlert } from 'lucide-react';
+import { Check, CircleAlert, X } from 'lucide-react';
 
-interface SharedProps { refreshKey: number; range: GlobalTimeRange; traceId?: string; window?: RequestWindow }
+interface SharedProps {
+  refreshKey: number;
+  range: GlobalTimeRange;
+  traceId?: string;
+  window?: RequestWindow;
+  /** 같은 서버의 업타임 장애. 요청 추이 차트에 띠로 보인다. */
+  incidents?: RequestIncident[];
+}
 interface AgentProps extends SharedProps { agentId: string; serviceKey: string; runtime?: string }
 interface DirectProps extends SharedProps {
   observedServiceId: string;
   /** traces를 한 번도 받지 않았다 — 빈 목록 아래 수집 설정 안내를 펼쳐 둔다. */
   awaitingData?: boolean;
-  /** 추이 차트가 대상을 부르는 이름(서버 화면은 앱) */
-  noun?: string;
 }
 type RequestSource = { kind: 'agent'; agentId: string; serviceKey: string; runtime?: string } | { kind: 'direct'; observedServiceId: string };
 
-function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter, window: controlledWindow, awaitingData = false, noun }: SharedProps & { source: RequestSource; awaitingData?: boolean; noun?: string }) {
-  const { search, errorsOnly, page, traceId: queryTraceId, status, method, pathTemplate, update } = useRequestQuery();
+/**
+ * API 요청 탭의 본문(DESIGN.md §4.2 요청 화면). 위에서 아래로 상태 줄 → 요청 추이(요청 수·p95, 장애 띠) → 오류 묶음 → Endpoint → 전체 요청이다.
+ * 차트에서 고른 구간(`?at=`)은 그 아래 세 블록을 모두 그 구간으로 좁힌다: 언제 → 어떤 API → 무슨 오류 → 원본 요청이 한 동작으로 이어진다.
+ */
+function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter, window: controlledWindow, awaitingData = false, incidents }: SharedProps & { source: RequestSource; awaitingData?: boolean }) {
+  const { search, errorsOnly, page, traceId: queryTraceId, status, method, pathTemplate, at, update } = useRequestQuery();
   const traceId = traceFilter ?? queryTraceId;
   const { serverId } = useParams<{ serverId?: string }>();
   const [result, setResult] = useState<{ rows: ApiRequest[]; total: number; loading: boolean; error: string | null }>({ rows: [], total: 0, loading: true, error: null });
@@ -34,6 +46,10 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
+  const bucketMins = RANGE_BUCKETS[range];
+  // 고른 구간은 조회 기간 안에 있어야 한다. 기간을 바꿔 벗어난 선택(옛 주소)은 없는 것으로 본다.
+  const selectedAt = at !== undefined && at >= Date.parse(window.from) && at < Date.parse(window.to) ? at : undefined;
+  const scope = useMemo(() => selectedAt === undefined ? window : bucketWindow(selectedAt, bucketMins), [selectedAt, window, bucketMins]);
   const sourceKind = source.kind;
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : '';
@@ -49,7 +65,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     const load = async () => {
       setResult(previous => ({ ...previous, loading: true, error: null }));
       try {
-        const params = { errorsOnly, search: search || undefined, traceId, method, pathTemplate, ...statusRange(status), ...window, limit: 25, offset: (page - 1) * 25 };
+        const params = { errorsOnly, search: search || undefined, traceId, method, pathTemplate, ...statusRange(status), ...scope, limit: 25, offset: (page - 1) * 25 };
         const response = sourceKind === 'direct'
           ? await api.getObservedServiceRequests(observedServiceId, params)
           : await api.getAgentServiceRequests(agentId, serviceKey, params);
@@ -65,26 +81,46 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     };
     void load();
     return () => { active = false; };
-  }, [sourceKind, agentId, serviceKey, observedServiceId, search, errorsOnly, traceId, method, pathTemplate, status, page, window, refreshKey, retryKey, update]);
+  }, [sourceKind, agentId, serviceKey, observedServiceId, search, errorsOnly, traceId, method, pathTemplate, status, page, scope, refreshKey, retryKey, update]);
 
-  const filtered = Boolean(search || errorsOnly || traceId || status || pathTemplate);
+  const filtered = Boolean(search || errorsOnly || traceId || status || pathTemplate || selectedAt !== undefined);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
   const clear = () => {
-    update({ q: null, errorsOnly: null, traceId: null, status: null, method: null, pathTemplate: null, page: null });
+    update({ q: null, errorsOnly: null, traceId: null, status: null, method: null, pathTemplate: null, at: null, page: null });
     searchRef.current?.focus();
   };
   const target: TraceTarget = source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
-  const statusFilter = { status, onStatusChange: (value?: StatusClass) => update({ status: value ?? null, page: null }) };
+  // 오류 묶음 하나 = 그 Endpoint + 그 상태 코드. Endpoint 표의 선택은 상태 코드 없이 Endpoint만이다.
+  const exactCode = status && !status.endsWith('xx') ? Number(status) : undefined;
+  const selectedGroup: ErrorGroupKey | undefined = method && pathTemplate && exactCode !== undefined ? { method, path: pathTemplate, statusCode: exactCode } : undefined;
+  const selectedEndpoint = method && pathTemplate && exactCode === undefined ? { method, path: pathTemplate } : undefined;
+  const trends = source.kind === 'direct'
+    ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} refreshKey={refreshKey} range={range} window={window} incidents={incidents}
+        selectedAt={selectedAt} onSelectBucket={(next) => update({ at: next === undefined ? null : String(next), page: null })} />
+    : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} refreshKey={refreshKey} range={range} window={window} incidents={incidents}
+        selectedAt={selectedAt} onSelectBucket={(next) => update({ at: next === undefined ? null : String(next), page: null })} />;
   return <div className="space-y-section">
-    {source.kind === 'direct'
-      ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} refreshKey={refreshKey} range={range} window={window} noun={noun} {...statusFilter} />
-      : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} refreshKey={refreshKey} range={range} window={window} {...statusFilter} />}
+    <div className="page-stack">
+      {trends}
+      {/* 차트에서 고른 구간은 아래 세 블록 모두에 걸린다. 칩이 그 구간을 말하고, 지우면 전체 기간으로 돌아간다. */}
+      {selectedAt !== undefined && <div role="group" aria-label="고른 구간" className="flex flex-wrap items-center gap-2 type-caption text-text">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border-strong bg-surface pl-2.5 pr-1 type-label-sm tabular-nums">
+          {formatClock(selectedAt)}~{formatClock(selectedAt + bucketMins * 60_000)}
+          <button type="button" aria-label="구간 선택 해제" onClick={() => update({ at: null, page: null })}
+            className="inline-flex size-5 items-center justify-center rounded-full text-text-faint hover:bg-surface-hover hover:text-text"><X className="size-3" /></button>
+        </span>
+      </div>}
+    </div>
 
-    <ApiEndpointTable source={target} window={window} refreshKey={refreshKey}
-      selected={method && pathTemplate ? { method, path: pathTemplate } : undefined}
-      onSelect={endpoint => update({ method: endpoint?.method ?? null, pathTemplate: endpoint?.path ?? null, page: null })} />
+    <ApiErrorGroupTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey}
+      selected={selectedGroup}
+      onSelect={group => update({ method: group?.method ?? null, pathTemplate: group?.path ?? null, status: group ? String(group.statusCode) : null, page: null })} />
 
-    {/* 검색·필터는 그것이 거르는 "요청 결과" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
+    <ApiEndpointTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey}
+      selected={selectedEndpoint}
+      onSelect={endpoint => update({ method: endpoint?.method ?? null, pathTemplate: endpoint?.path ?? null, status: null, page: null })} />
+
+    {/* 검색·필터는 그것이 거르는 "전체 요청" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
     <ApiRequestResults toolbar={<>
     <div className="flex flex-wrap items-center gap-3">
       {/* 눌림은 채움·안쪽 선과 아이콘(✓)으로 말한다. 빨간 글자만으로는 켜졌는지 갈리지 않았다(색만으로 전달). */}
@@ -101,6 +137,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       </form>
     </div>
     {filtered && <div role="group" aria-label="적용한 요청 필터" className="flex flex-wrap items-center gap-2 type-caption text-text">
+      {selectedAt !== undefined && <span className="tabular-nums">구간: {formatClock(selectedAt)}~{formatClock(selectedAt + bucketMins * 60_000)}</span>}
       {pathTemplate && <span className="break-all font-mono">Endpoint: {method} {pathTemplate}</span>}
       {search && <span className="wrap-anywhere">경로: {search}</span>}
       {status && <span>상태 코드: {status}</span>}

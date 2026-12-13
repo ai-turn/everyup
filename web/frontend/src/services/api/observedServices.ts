@@ -4,6 +4,7 @@ import type { ApiRequest, LogEntry, LogHistogramBucket, LogLevel } from './servi
 import type { SignalReceipt } from './agents';
 import type {
   ApiEndpointStats,
+  ApiRequestErrorGroups,
   ApiRequestStats,
   ApiRequestStatusSummary,
   TraceListQuery,
@@ -215,11 +216,21 @@ export const observedServicesApi = {
     return request<ApiRequestStatusSummary>(`/observed-services/${id}/request-status-summary?${query}`);
   },
 
-  getObservedServiceRequestEndpoints: (id: string, params?: { from?: string; to?: string }) => {
+  getObservedServiceRequestEndpoints: (id: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
     const query = new URLSearchParams();
     if (params?.from) query.set('from', params.from);
     if (params?.to) query.set('to', params.to);
+    if (params?.bucketMins) query.set('bucketMins', String(params.bucketMins));
     return request<ApiEndpointStats>(`/observed-services/${id}/request-endpoints?${query}`);
+  },
+
+  // 오류 묶음(Endpoint + 상태 코드 + 메시지), 5xx 먼저 많은 순.
+  getObservedServiceRequestErrors: (id: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.from) query.set('from', params.from);
+    if (params?.to) query.set('to', params.to);
+    if (params?.bucketMins) query.set('bucketMins', String(params.bucketMins));
+    return request<ApiRequestErrorGroups>(`/observed-services/${id}/request-errors?${query}`);
   },
 
   // Per data type receipts; the list and detail read 'traces' from it.

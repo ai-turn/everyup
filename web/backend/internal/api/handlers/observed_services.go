@@ -374,15 +374,32 @@ func (h *ObservedServiceHandler) GetRequestStatusSummary(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": summary})
 }
 
+// GetRequestEndpoints is the endpoint table. bucketMins (optional) adds each
+// endpoint's per-bucket errors and p95 for the table's sparklines.
 func (h *ObservedServiceHandler) GetRequestEndpoints(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)
 	}
-	stats, err := h.reqRepo.EndpointStats(directApiRequestFilter(c))
+	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "0"))
+	stats, err := h.reqRepo.EndpointStats(directApiRequestFilter(c), bucketMins)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": stats})
+}
+
+// GetRequestErrors groups the window's failed requests by endpoint + status +
+// message ("오류 묶음"). GET /observed-services/:id/request-errors?from=&to=&bucketMins=
+func (h *ObservedServiceHandler) GetRequestErrors(c *fiber.Ctx) error {
+	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
+		return observedServiceError(c, err)
+	}
+	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "5"))
+	groups, err := h.reqRepo.ErrorGroups(directApiRequestFilter(c), bucketMins)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": groups})
 }
 
 func (h *ObservedServiceHandler) GetApiExclusions(c *fiber.Ctx) error {

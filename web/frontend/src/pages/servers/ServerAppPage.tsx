@@ -140,7 +140,7 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
         <div className="min-w-0"><Tabs items={tabs} active={tab} onChange={openTab} ariaLabel="앱 데이터" idPrefix={ID_PREFIX} /></div>
         <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
           <AppTabBody tab={current} connected={connected} onConnect={() => setup.openSetup(current)}
-            app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} />
+            app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} monitors={row.targets.monitors} />
         </div>
       </div>
       {dialogs}

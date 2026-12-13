@@ -89,8 +89,11 @@ export type {
   SignalReceipt,
 } from './agents';
 export type {
+  ApiEndpointPoint,
   ApiEndpointStat,
   ApiEndpointStats,
+  ApiRequestErrorGroup,
+  ApiRequestErrorGroups,
   ApiRequestStatBucket,
   ApiRequestStats,
   ApiRequestStatusSummary,

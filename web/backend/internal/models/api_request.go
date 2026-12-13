@@ -35,10 +35,16 @@ type ApiRequestStatBucket struct {
 	Time       time.Time `json:"time"`
 	Count      int       `json:"count"`
 	ErrorCount int       `json:"errorCount"`
-	P50        int       `json:"p50"`
-	P95        int       `json:"p95"`
-	P99        int       `json:"p99"`
-	Timed      int       `json:"timed"` // requests contributing to percentiles
+	// Status-code classes for the stacked volume bars (2xx·3xx·4xx·5xx, the
+	// rest is Count minus these four). ErrorCount stays 5xx-or-OTel-ERROR.
+	Count2xx int `json:"count2xx"`
+	Count3xx int `json:"count3xx"`
+	Count4xx int `json:"count4xx"`
+	Count5xx int `json:"count5xx"`
+	P50      int `json:"p50"`
+	P95      int `json:"p95"`
+	P99      int `json:"p99"`
+	Timed    int `json:"timed"` // requests contributing to percentiles
 }
 
 // ApiRequestStats never returns a partial series as a complete time window.
@@ -65,6 +71,15 @@ type ApiRequestStatusSummary struct {
 	Timed      int `json:"timed"`
 }
 
+// ApiEndpointPoint is one time bucket of an endpoint's sparklines (errors and
+// p95). Only buckets with requests are returned; the client fills the rest.
+type ApiEndpointPoint struct {
+	Time       time.Time `json:"time"`
+	Count      int       `json:"count"`
+	ErrorCount int       `json:"errorCount"`
+	P95        int       `json:"p95"`
+}
+
 // ApiEndpointStat aggregates one method + path template over a window.
 // Path is the raw path when the request had no template.
 type ApiEndpointStat struct {
@@ -77,12 +92,40 @@ type ApiEndpointStat struct {
 	P99         int        `json:"p99"`
 	Timed       int        `json:"timed"`
 	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	// Per-bucket trend, present only when the query asked for bucketMins.
+	Series []ApiEndpointPoint `json:"series,omitempty"`
 }
 
 // ApiEndpointStats never returns a partial table as a complete window.
 type ApiEndpointStats struct {
 	Endpoints []ApiEndpointStat `json:"endpoints"`
 	Truncated bool              `json:"truncated"`
+}
+
+// ApiRequestErrorGroup is one "same failure" bucket: an endpoint failing with the
+// same status code and message. Answers "which API failed, with what, when".
+type ApiRequestErrorGroup struct {
+	Method     string    `json:"method"`
+	Path       string    `json:"path"` // template, or the raw path without one
+	StatusCode int       `json:"statusCode"`
+	Message    string    `json:"message"` // span status message, empty when none
+	Count      int       `json:"count"`
+	FirstAt    time.Time `json:"firstAt"`
+	LastAt     time.Time `json:"lastAt"`
+	// Counts per time bucket (only non-empty buckets); the client fills gaps.
+	Series []ApiRequestErrorPoint `json:"series"`
+}
+
+// ApiRequestErrorPoint is one time bucket of an error group.
+type ApiRequestErrorPoint struct {
+	Time  time.Time `json:"time"`
+	Count int       `json:"count"`
+}
+
+// ApiRequestErrorGroups never returns a partial list as a complete window.
+type ApiRequestErrorGroups struct {
+	Groups    []ApiRequestErrorGroup `json:"groups"`
+	Truncated bool                   `json:"truncated"`
 }
 
 // ApiRequestFilter holds query parameters for listing captured requests.

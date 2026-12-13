@@ -8,23 +8,36 @@ const now = Date.now();
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 
 // Each service has its own operations, log vocabulary and metric series.
+// routes are `METHOD /path/:template` so a cancel is always a POST and a lookup a GET.
 // volume/failEvery: background request count and 1-in-N 500s, so the API list has a visible order
 // (defaults 64 and 17; 0 = no background 500s).
-const profiles: Record<string, { routes: string[]; operation: string; dependency: string; latency: number; volume?: number; failEvery?: number }> = {
-  api: { routes: ['/api/v1/auth/login', '/api/v1/users/:id', '/api/v1/products'], operation: 'HTTP request completed', dependency: 'auth.internal', latency: 42 },
+// incident: the demo's live failure (attention scenario) — a dependency degrades over the last
+// `minutes`, so the listed routes fail more and more often with one message and slow down.
+interface Incident { minutes: number; routes: string[]; statusCode: number; message: string }
+const profiles: Record<string, { routes: string[]; operation: string; dependency: string; latency: number; volume?: number; failEvery?: number; incident?: Incident }> = {
+  api: { routes: ['POST /api/v1/auth/login', 'GET /api/v1/users/:id', 'GET /api/v1/products'], operation: 'HTTP request completed', dependency: 'auth.internal', latency: 42 },
   postgres: { routes: [], operation: 'Checkpoint completed', dependency: 'replica-02', latency: 5 },
   'payment-worker': { routes: [], operation: 'Payment processed successfully', dependency: 'payments.partner.io', latency: 480 },
-  'checkout-api': { routes: ['/checkout/sessions', '/checkout/cart/:id', '/checkout/confirm'], operation: 'Checkout session created', dependency: 'auth.internal', latency: 128 },
-  'payments-api': { routes: ['/v1/payments', '/v1/refunds', '/v1/payments/:id'], operation: 'Payment authorization completed', dependency: 'payments.partner.io', latency: 214, volume: 96, failEvery: 6 },
-  'orders-api': { routes: ['/v1/orders', '/v1/orders/:id', '/v1/orders/:id/cancel'], operation: 'Order reservation completed', dependency: 'inventory.internal', latency: 86 },
-  'inventory-api': { routes: ['/v1/inventory/:id', '/v1/reservations', '/v1/stock/reconcile'], operation: 'Stock reservation committed', dependency: 'inventory-db', latency: 32, volume: 40, failEvery: 0 },
-  'search-api': { routes: ['/v1/search', '/v1/suggestions', '/v1/indexes/:id'], operation: 'Search query served', dependency: 'opensearch:9200', latency: 67, volume: 140, failEvery: 45 },
+  'checkout-api': { routes: ['POST /checkout/sessions', 'GET /checkout/cart/:id', 'POST /checkout/confirm'], operation: 'Checkout session created', dependency: 'auth.internal', latency: 128 },
+  'payments-api': { routes: ['POST /v1/payments', 'POST /v1/refunds', 'GET /v1/payments/:id'], operation: 'Payment authorization completed', dependency: 'payments.partner.io', latency: 214, volume: 96, failEvery: 6 },
+  'orders-api': {
+    routes: ['POST /v1/orders', 'GET /v1/orders/:id', 'POST /v1/orders/:id/cancel', 'GET /v1/orders'], operation: 'Order reservation completed', dependency: 'inventory.internal', latency: 86, volume: 420, failEvery: 60,
+    // Checkout API's uptime outage (6 minutes ago) is the visible end of this: inventory.internal started timing out 26 minutes ago.
+    incident: { minutes: 26, routes: ['POST /v1/orders', 'POST /v1/orders/:id/cancel'], statusCode: 503, message: 'inventory.internal deadline exceeded after 1000ms' },
+  },
+  'inventory-api': { routes: ['GET /v1/inventory/:id', 'POST /v1/reservations', 'POST /v1/stock/reconcile'], operation: 'Stock reservation committed', dependency: 'inventory-db', latency: 32, volume: 40, failEvery: 0 },
+  'search-api': { routes: ['GET /v1/search', 'GET /v1/suggestions', 'GET /v1/indexes/:id'], operation: 'Search query served', dependency: 'opensearch:9200', latency: 67, volume: 140, failEvery: 45 },
   'catalog-worker': { routes: [], operation: 'Product catalog batch indexed', dependency: 'catalog-db', latency: 320 },
   'notification-worker': { routes: [], operation: 'Notification delivered', dependency: 'smtp.example.com', latency: 75 },
   'billing-worker': { routes: [], operation: 'Invoice reconciliation completed', dependency: 'billing-db', latency: 640 },
   redis: { routes: [], operation: 'Cache snapshot saved', dependency: 'redis-replica', latency: 3 },
-  nginx: { routes: ['/health', '/assets/app.js', '/'], operation: 'Edge request forwarded', dependency: 'upstream-api', latency: 12 },
+  nginx: { routes: ['GET /health', 'GET /assets/app.js', 'GET /'], operation: 'Edge request forwarded', dependency: 'upstream-api', latency: 12 },
 };
+
+const routeMethod = (route: string) => route.split(' ')[0];
+const routePath = (route: string) => route.split(' ')[1];
+/** `/v1/orders/:id` → `/v1/orders/4201`: 목록에 보이는 실제 경로. */
+const concretePath = (route: string, id: number) => routePath(route).replace(':id', String(id));
 
 export interface DemoTelemetry {
   logs: LogEntry[];
@@ -42,6 +55,8 @@ export function createServiceTelemetry(
   seedLogs: LogEntry[] = [],
   seedRequests: ApiRequest[] = [],
   seedTraces: TraceDetail[] = [],
+  /** attention 시나리오의 진행 중 장애를 넣을지. normal 시나리오는 넣지 않는다. */
+  withIncident = true,
 ): DemoTelemetry {
   const profile = profiles[serviceName];
   const baseId = (index + 1) * 10_000;
@@ -55,17 +70,18 @@ export function createServiceTelemetry(
   for (let i = 0; i < 8; i += 1) {
     const traceId = (baseId + i).toString(16).padStart(32, '0');
     const spanId = (baseId + i).toString(16).padStart(16, '0');
-    const failed = i === 2 || i === 6;
+    // 둘 중 하나(8분 전)는 최근 10분 안이라 평소 상태의 앱에는 두지 않는다(withIncident=false면 20분 전 하나만).
+    const failed = i === 6 || (i === 2 && withIncident);
     const duration = failed ? profile.latency * 12 : profile.latency + i * 7;
     const route = profile.routes[i % profile.routes.length];
     const createdAt = ago(2 + i * 3);
     const start = new Date(createdAt).getTime() * 1_000_000;
-    const name = route ? `POST ${route}` : `${serviceName}.process`;
+    const name = route ?? `${serviceName}.process`;
     const request: ApiRequest | undefined = route ? {
-      ...scope, id: baseId + i, requestId: `${serviceId}-${i}`, method: 'POST',
-      path: route.replace(':id', String(4200 + i)), pathTemplate: route,
+      ...scope, id: baseId + i, requestId: `${serviceId}-${i}`, method: routeMethod(route),
+      path: concretePath(route, 4200 + i), pathTemplate: routePath(route),
       statusCode: failed ? 503 : 200, durationMs: duration, isError: failed,
-      error: failed ? `${profile.dependency} deadline exceeded` : undefined,
+      error: failed ? profile.incident?.message ?? `${profile.dependency} deadline exceeded` : undefined,
       traceId, spanId, clientIp: `10.42.${index}.${10 + i}`, createdAt,
     } : undefined;
     if (request) requests.push(request);
@@ -77,7 +93,7 @@ export function createServiceTelemetry(
           name, kind: route ? 'SERVER' : 'CONSUMER',
           startUnixNano: start, endUnixNano: start + duration * 1_000_000, durationMs: duration,
           statusCode: failed ? 'ERROR' : 'OK', createdAt,
-          attributes: route ? { 'http.request.method': 'POST', 'http.route': route, 'http.response.status_code': failed ? 503 : 200 } : { 'messaging.system': 'kafka', 'messaging.destination.name': serviceName },
+          attributes: route ? { 'http.request.method': routeMethod(route), 'http.route': routePath(route), 'http.response.status_code': failed ? 503 : 200 } : { 'messaging.system': 'kafka', 'messaging.destination.name': serviceName },
           resource: { 'service.name': serviceName, 'deployment.environment': 'demo' },
         },
         ...['SELECT records', 'cache.lookup', profile.dependency].map((operation, child) => ({
@@ -98,14 +114,39 @@ export function createServiceTelemetry(
   const failEvery = profile.failEvery ?? 17;
   for (let i = 0; profile.routes.length && i < volume; i += 1) {
     const route = profile.routes[i % profile.routes.length];
-    const statusCode = failEvery && i % failEvery === 0 ? 500 : i % 11 === 0 ? 422 : 200;
+    // 4xx는 몇 가지 뻔한 실패뿐이다: 본문 검증(POST 422), 없는 id(GET …/:id 404). GET 목록에 422는 없다.
+    const post = routeMethod(route) === 'POST', byId = routePath(route).includes(':id');
+    // 배경 500은 N건마다 하나이되 첫 요청(지금)은 아니다: 평소 상태의 앱이 최근 10분에 오류를 갖지 않게.
+    const statusCode = failEvery && i % failEvery === failEvery - 1 ? 500 : post && i % 11 === 0 ? 422 : byId && !post && i % 23 === 0 ? 404 : 200;
     requests.push({
-      ...scope, id: baseId + 100 + i, requestId: `${serviceId}-request-${i}`, method: i % 3 ? 'GET' : 'POST',
-      path: route.replace(':id', String(8000 + i)), pathTemplate: route, statusCode,
+      ...scope, id: baseId + 100 + i, requestId: `${serviceId}-request-${i}`, method: routeMethod(route),
+      path: concretePath(route, 8000 + i), pathTemplate: routePath(route), statusCode,
       durationMs: statusCode === 500 ? profile.latency * 8 : profile.latency + (i % 9) * 6,
-      isError: statusCode >= 500, error: statusCode === 500 ? `${profile.dependency} unavailable` : undefined,
-      createdAt: ago(30 + i * 256 / volume),
+      isError: statusCode >= 500,
+      error: statusCode === 500 ? `${profile.dependency} unavailable` : statusCode === 422 ? 'validation failed: items[0].sku is required' : statusCode === 404 ? 'not found' : undefined,
+      // 6시간 창을 지금까지 고르게 채운다.
+      createdAt: ago(1 + i * 358 / volume),
     });
+  }
+  // 진행 중 장애: 마지막 `minutes`분 동안 요청이 촘촘히 들어오고, 장애 경로는 뒤로 갈수록 자주 실패하며 느려진다.
+  // 막대 차트의 마지막 구간은 오류율이 30%를 넘고 p95가 평소(latency)의 12배다. 장애 메시지는 묶음 하나로 모인다.
+  const incident = withIncident ? profile.incident : undefined;
+  if (incident) {
+    const perMinute = 6;
+    const total = incident.minutes * perMinute;
+    for (let i = 0; i < total; i += 1) {
+      const route = profile.routes[i % profile.routes.length];
+      const progress = i / total; // 0 = 장애 시작, 1 = 지금
+      const failing = incident.routes.includes(route) && i % (progress > 0.6 ? 2 : progress > 0.3 ? 4 : 8) === 0;
+      const statusCode = failing ? incident.statusCode : routeMethod(route) === 'POST' && routePath(route) === '/v1/orders' ? 201 : 200;
+      requests.push({
+        ...scope, id: baseId + 5000 + i, requestId: `${serviceId}-incident-${i}`, method: routeMethod(route),
+        path: concretePath(route, 9000 + i), pathTemplate: routePath(route), statusCode,
+        durationMs: failing ? profile.latency * 12 : Math.round(profile.latency * (1 + (incident.routes.includes(route) ? 2 * progress : 0.3 * progress)) + (i % 7) * 4),
+        isError: failing, error: failing ? incident.message : undefined,
+        createdAt: ago(incident.minutes * (1 - progress)),
+      });
+    }
   }
   const logs: LogEntry[] = seedLogs.map(log => ({ ...log, ...scope }));
   for (let i = 0; i < 144; i += 1) {
@@ -142,7 +183,7 @@ export function createServiceTelemetry(
         : metric.metricType === 'histogram' ? profile.latency / 1000 * (1 + Math.sin(i / 7) * 0.3)
           : metric.metricName === 'billing.jobs.completed' ? 1000 + i * 20
             : Math.max(1, Math.round(12 + index * 3 + Math.sin(i / 6) * 8));
-      const operations = metric.metricType === 'histogram' ? (profile.routes.length ? profile.routes.slice(0, 2) : ['batch.process', 'batch.commit']) : metric.metricName === 'billing.jobs.completed' ? Array.from({ length: 8 }, (_, host) => `worker-${host + 1}`) : [''];
+      const operations = metric.metricType === 'histogram' ? (profile.routes.length ? profile.routes.slice(0, 2).map(routePath) : ['batch.process', 'batch.commit']) : metric.metricName === 'billing.jobs.completed' ? Array.from({ length: 8 }, (_, host) => `worker-${host + 1}`) : [''];
       return operations.map((operation, series) => ({ id: baseId + i * 2 + series, metricName: metric.metricName, metricType: metric.metricType, unit: metric.unit, ...(metric.metricName === 'billing.jobs.completed' ? { temporality: 2, isMonotonic: true, startTimeUnixNano: (now - 120 * 60_000) * 1_000_000 } : {}), attributes: operation ? { 'operation.name': operation } : {}, value: value * (1 + series * 0.4), count: metric.metricType === 'histogram' ? 20 : undefined, total: metric.metricType === 'histogram' ? value * (1 + series * 0.4) * 20 : undefined, createdAt: ago(60 - i) }));
     }).flat(),
   ]));
