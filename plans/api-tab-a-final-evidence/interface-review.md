@@ -41,6 +41,8 @@ No actionable interface findings in this change.
 - 장애 이름표 hover·포커스에서 `Checkout API 응답 없음 · 시작 시각`을 확인했고 Enter로 `/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout`에 도착했다.
 - 390px에서 페이지와 main의 가로 넘침 없음. 단위는 숫자와 같은 줄에 남는다. 모바일은 차트까지 스크롤한 캡처로 p95·오류 표·전체 요청도 직접 확인했다.
 - 실제 스크린 리더, 별도 RTL 언어, 실제 수집 서버는 Not verified. 데이터 연결 검증은 로컬 핸들러 테스트와 데모로 제한했다.
+- 첫 후속 CI에서 `demoData.test.ts`가 전체 통계와 첫 1,000건만 비교해 실패했다. 지난주 비교 데이터로 전체가 1,000건을 넘는 경우도 모든 페이지를 읽도록 고쳤다. `pnpm exec vitest run src/mocks/demoData.test.ts src/mocks/demoServers.test.ts src/services/mockRouter.test.ts src/features/api-requests`는 32개 통과했다.
+- `npx --yes react-doctor@latest --scope changed --base 71688c10bc3b64ddbb146635bc929a0c3f46c71d --blocking warning --no-score --no-supply-chain --no-parallel --verbose --yes`: 16개 변경 파일에서 문제 없음. 커밋 훅의 구형 `--fail-on` 옵션 경고와 실제 진단 결과를 구분했다.
 
 ## 스크린샷
 
