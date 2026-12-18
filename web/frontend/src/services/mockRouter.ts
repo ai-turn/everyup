@@ -1385,6 +1385,24 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
   return incidents.map(incident => ({ ...incident, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}` }));
 }
 
+// 자원 규칙 위반 하나(attention): db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었다. 알림 링크 화면이 인프라 추세를 보이는 예다.
+const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: '메모리 80% 초과', start: nowAgent - 25 * 60_000 };
+let breachAck: Acknowledgement | undefined;
+function breachAckMock(ack: boolean, method: string, scenario: MockScenario): IncidentView {
+  if (scenario === 'normal' || scenario === 'empty') throw new ApiError('incident not found', 'NOT_FOUND', 404);
+  if (ack && method === 'POST') breachAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source: 'screen' };
+  if (ack && method === 'DELETE') breachAck = undefined;
+  return { id: demoBreach.id, kind: 'breach', targetName: demoBreach.name, targetId: demoBreach.hostId, targetPath: `/infrastructure/${demoBreach.hostId}`,
+    message: '메모리 사용률 84.6% (기준 80%)', rule: demoBreach.rule, startedAt: new Date(demoBreach.start).toISOString(), ack: breachAck };
+}
+function breachEventsMock(): IncidentEvent[] {
+  return [
+    { at: new Date(demoBreach.start).toISOString(), kind: 'start', message: '메모리 사용률 84.6% (기준 80%)' },
+    { at: new Date(demoBreach.start + 1000).toISOString(), kind: 'alert', rule: demoBreach.rule, channels: ['Ops Telegram'], note: '최초' },
+    ...(breachAck ? [{ at: breachAck.at, kind: 'ack' as const, ack: breachAck }] : []),
+  ];
+}
+
 // 알림의 확인하기 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
 // 데모 장애의 기록: 시작, 첫 알림(두 채널), 확인했으면 확인과 확인 알림. 반복은 10분 뒤라 6분째인 데모에는 아직 없다.
 function incidentEventsMock(scenario: MockScenario): IncidentEvent[] {
@@ -1402,13 +1420,14 @@ function incidentEventsMock(scenario: MockScenario): IncidentEvent[] {
 }
 
 function incidentAckMock(id: string, ack: boolean, method: string, scenario: MockScenario, body?: BodyInit | null): IncidentView {
+  if (id === demoBreach.id) return breachAckMock(ack, method, scenario);
   const monitor = scenarioMonitors(scenario).find(({ id: monitorId }) => monitorId === outageMonitorId);
   if (id !== String(outageIncidentId) || !monitor || monitor.status !== 'unhealthy') throw new ApiError('incident not found', 'NOT_FOUND', 404);
   const source = typeof body === 'string' && (JSON.parse(body) as { source?: string }).source === 'link' ? 'link' : 'screen';
   if (ack && method === 'POST') outageAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source };
   if (ack && method === 'DELETE') outageAck = undefined;
   const incident = outageIncident(monitor);
-  return { id, kind: 'outage', targetName: monitor.name, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, ack: outageAck };
+  return { id, kind: 'outage', targetName: monitor.name, targetId: monitor.id, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, ack: outageAck };
 }
 
 function scenarioServers(scenario: MockScenario): Server[] {
@@ -1587,7 +1606,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;
   const timelineRoute = endpoint.match(/^\/incidents\/([^/?]+)\/timeline$/);
-  if (timelineRoute) return (timelineRoute[1] === String(outageIncidentId) ? incidentEventsMock(scenario) : []) as T;
+  if (timelineRoute) return (timelineRoute[1] === String(outageIncidentId) ? incidentEventsMock(scenario) : timelineRoute[1] === demoBreach.id ? breachEventsMock() : []) as T;
   const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
   if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);

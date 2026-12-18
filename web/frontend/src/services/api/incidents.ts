@@ -23,6 +23,8 @@ export interface IncidentView {
   id: string;
   kind: 'outage' | 'breach';
   targetName: string;
+  /** 업타임 모니터 ID, 자원 규칙 위반은 그 호스트 ID, API 요청 규칙 위반은 `-`. 화면이 차트를 고른다. */
+  targetId: string;
   targetPath: string;
   message?: string;
   /** 규칙 위반만: 알린 규칙의 이름 */

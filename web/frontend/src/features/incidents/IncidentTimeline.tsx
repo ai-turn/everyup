@@ -8,10 +8,10 @@ import { timelineText } from './ackText';
 import { Skeleton } from '../../components/skeleton';
 
 /**
- * 진행 중인 장애 하나의 기록(목업 "이번 장애의 기록"): 장애 시작, 보낸 알림과 채널, 반복 n회째, 누가·어디서 확인, 복구.
+ * 장애 하나의 기록(목업 "이번 장애의 기록"): 장애 시작, 보낸 알림과 채널, 반복 n회째, 누가·어디서 확인, 복구.
  * 발송 이력(notification_history)과 장애(incidents)에서 서버가 만든다. reloadKey가 바뀌면(새로 고침, 확인·해제) 다시 불러온다.
  */
-export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number; reloadKey: string }) {
+export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number | string; reloadKey: string }) {
   const [events, setEvents] = useState<IncidentEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -53,9 +53,12 @@ export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number
               </li>
             );
           })}
-          <li className="grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] gap-x-2 type-caption text-text-faint">
-            <span>진행 중</span><span /><span>복구되면 복구 알림을 보냅니다</span>
-          </li>
+          {/* 복구된 장애(알림 링크로 늦게 연 규칙 위반)는 마지막 줄이 복구다. */}
+          {events[events.length - 1]?.kind !== 'recovered' && (
+            <li className="grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] gap-x-2 type-caption text-text-faint">
+              <span>진행 중</span><span /><span>복구되면 복구 알림을 보냅니다</span>
+            </li>
+          )}
         </ol>
       )}
     </section>

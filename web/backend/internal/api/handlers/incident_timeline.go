@@ -59,29 +59,33 @@ func groupDeliveries(rows []database.Delivery) []timelineEvent {
 	return out
 }
 
-// Timeline is the record of one uptime outage (GET /incidents/:id/timeline): start, the alerts
-// and repeats sent about it, the acknowledgement and the recovery, oldest first. Built from
-// incidents and notification_history; a rule breach has no page to show it and gets 400.
+// Timeline is the record of one outage or rule breach (GET /incidents/:id/timeline): start, the
+// alerts and repeats sent about it, the acknowledgement and the recovery, oldest first. Built from
+// incidents/alert_breaches and notification_history.
 func (h *IncidentHandler) Timeline(c *fiber.Ctx) error {
 	a, err := h.load(c)
 	if a == nil {
 		return err
 	}
-	if a.Breach {
-		return fail(c, fiber.StatusBadRequest, ErrCodeInvalidRequest, "only uptime outages have a timeline")
-	}
-	// A rule can alert before the outage opens: it counts its own failures, the outage opens at
-	// the failure threshold. Reach back that many intervals, like GetIsolatedFailures.
-	from := a.StartedAt.Add(-time.Minute)
-	if svc, err := h.serviceRepo.GetByID(a.TargetID); err == nil && svc != nil {
-		from = a.StartedAt.Add(-time.Duration(checker.FailureThreshold(svc))*time.Duration(svc.Interval)*time.Second - time.Minute)
-	}
 	to := time.Now().Add(time.Minute)
 	if a.ResolvedAt != nil {
 		to = a.ResolvedAt.Add(2 * time.Minute) // the recovery alert follows the resolving check
 	}
-	// ponytail: 200 rows is ~a day of 10-minute repeats over several channels; page it if outages run longer.
-	rows, err := database.NewNotificationHistoryRepository().ForTarget(a.TargetID, from, to, 200)
+	var rows []database.Delivery
+	history := database.NewNotificationHistoryRepository()
+	if a.Breach {
+		// A breach opens with the alert that reported it; its deliveries carry the rule, not the host.
+		rows, err = history.ForRule(a.RuleID, a.StartedAt.Add(-time.Minute), to, 200)
+	} else {
+		// A rule can alert before the outage opens: it counts its own failures, the outage opens at
+		// the failure threshold. Reach back that many intervals, like GetIsolatedFailures.
+		from := a.StartedAt.Add(-time.Minute)
+		if svc, err := h.serviceRepo.GetByID(a.TargetID); err == nil && svc != nil {
+			from = a.StartedAt.Add(-time.Duration(checker.FailureThreshold(svc))*time.Duration(svc.Interval)*time.Second - time.Minute)
+		}
+		// ponytail: 200 rows is ~a day of 10-minute repeats over several channels; page it if outages run longer.
+		rows, err = history.ForTarget(a.TargetID, from, to, 200)
+	}
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
