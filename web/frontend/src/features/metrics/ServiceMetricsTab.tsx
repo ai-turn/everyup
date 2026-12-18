@@ -127,9 +127,9 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
     {loading && health && <span role="status">상태 갱신 중…</span>}
   </div>;
 
-  // 대상 머리 → 차트 격자 16px(heading).
+  // 대상 머리 → 차트 격자 12px(title, 구역 제목 → 내용).
   if (!health) {
-    return <section className="space-y-heading">{header}{loading
+    return <section className="space-y-title">{header}{loading
       ? <div aria-label="메트릭 상태 조회 중" className="metric-grid">{[1, 2].map(item => <div key={item}><Skeleton className="h-80 w-full rounded-xl" /></div>)}</div>
       : <EmptyState icon={CircleAlert} title="메트릭 목록을 불러오지 못했습니다" description={error ?? undefined} action={{ label: '다시 시도', onClick: retry }} />}</section>;
   }
@@ -145,7 +145,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
     pinned={pinned.has(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pinned.has(metricIdentity(meta)) && pins.length >= MAX_PINS} />;
 
 
-  return <section hidden={names.length > 0 && visible.length === 0} className="space-y-heading" aria-label={target.to ? undefined : `${target.name || noun} 메트릭`}>
+  return <section hidden={names.length > 0 && visible.length === 0} className="space-y-title" aria-label={target.to ? undefined : `${target.name || noun} 메트릭`}>
     {header}
     {error && <LoadErrorBanner title="메트릭 상태를 새로고침하지 못했습니다" message="이전 상태를 표시합니다." onRetry={retry} retryLabel="목록 다시 시도" />}
     {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title={source.kind === 'direct' ? '메트릭 수신 대기' : '수신한 메트릭이 없습니다'} description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />

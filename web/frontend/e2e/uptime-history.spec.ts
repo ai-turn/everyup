@@ -16,7 +16,7 @@ for (const timezoneId of ['Asia/Seoul']) {
         { date: '2026-04-30', uptime: 50 }, { date: '2026-05-01', uptime: 100 }, { date: '2026-05-02', uptime: 0 },
       ] });
       await page.goto('./servers/server-1/monitors/http-monitor');
-      const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) });
+      const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임', exact: true }) });
       const strip = overview.getByRole('slider', { name: /최근 90일/ });
       const days = strip.locator(':scope > div');
       const bars = days.locator('span');
@@ -27,7 +27,7 @@ for (const timezoneId of ['Asia/Seoul']) {
       await expect(overview.getByText('일부 실패 3일, 절반 이상 실패 1일', { exact: true })).toBeVisible();
       await expect(overview.getByText('88.75%', { exact: true })).toBeVisible();
       // 화면 낭독기는 slider의 aria-valuetext로, 눈은 띠 아래 줄로 같은 날을 읽는다.
-      const caption = overview.locator('p.min-h-5');
+      const caption = overview.locator('[data-day-caption]');
       await strip.focus(); await strip.press('Home');
       await expect(strip).toHaveAttribute('aria-valuetext', '2월 1일 업타임 0.0%');
       await expect(caption).toHaveText('2월 1일 업타임 0.0%');
@@ -48,7 +48,7 @@ test('[13] zero history is explicitly unknown rather than zero uptime', async ({
   const state = await uptimeFixture(page); state.history = { percentage: 0, days: [] };
   state.summary = { ...state.summary!, totalChecks: 0, failedChecks: 0, successfulChecks: 0, uptime: 0 };
   await page.goto('./servers/server-1/monitors/http-monitor');
-  const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) });
+  const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임', exact: true }) });
   await expect(page.locator('dl > div').filter({ hasText: '30일 업타임' }).locator('dd')).toHaveText('-');
   await expect(page.locator('dl > div').filter({ hasText: '24시간 업타임' }).locator('dd')).toHaveText('-');
   const strip = overview.getByRole('slider', { name: /최근 90일/ }); await strip.focus();

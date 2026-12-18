@@ -34,15 +34,20 @@ const TABS: TabItem<DetailTab>[] = [
 ];
 
 function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenLogs }: ContainerTabsProps & { onOpenLogs: () => void }) {
-  // 장애 수치(응답하지 않을 때만) → 모니터 상세와 같은 순서(업타임 수치 + 90일 띠 → 응답 시간) → 최근 로그 | 이벤트. 구역 간격은 section(§3.1).
+  // 제목 없는 '지금 상태' 덩어리(장애 수치 + 업타임 수치·90일 띠, 사이 16px) → 40px(summary) → 제목 있는 구역들(응답 시간 → 최근 로그 | 이벤트, 사이 32px).
+  // 덩어리 뒤를 구역 사이보다 넓게 두어 제목 없는 수치가 다음 구역의 머리로 읽히지 않는다(DESIGN.md §3.7).
   return (
-    <div className="flex flex-col gap-section">
-      <IncidentFigures service={service} refreshKey={refreshKey} />
-      <AgentUptimeOverview agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />
-      <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />
-      <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpenLogs={onOpenLogs} />
-        <AgentFailureHistory agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />
+    <div className="flex flex-col gap-summary">
+      <div className="flex flex-col gap-tile">
+        <IncidentFigures service={service} refreshKey={refreshKey} />
+        <AgentUptimeOverview agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />
+      </div>
+      <div className="flex flex-col gap-section">
+        <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />
+        <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpenLogs={onOpenLogs} />
+          <AgentFailureHistory agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />
+        </div>
       </div>
     </div>
   );

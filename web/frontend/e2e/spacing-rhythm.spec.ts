@@ -6,15 +6,15 @@ import { expect, test, type Page } from '@playwright/test';
 //   data-gap="<토큰>"        앞 형제의 아래 → 이 요소의 위
 // 글자 상자가 아니라 요소 박스 사이를 잰다. 글꼴 메트릭·대체 글꼴에 따라 흔들리지 않고 CSS 값 그대로 나온다.
 // 다음 형제가 음수 여백으로 펼쳐진 목록(list-bleed)이면 그만큼 되돌린다(행의 hover 패딩 안쪽이 보이는 위치다).
-// 화면마다 (1) 표지의 간격이 토큰 ±1px이고 (2) 근접성 불변식 intra < label < heading < item ≤ group < section을 지키는지 본다.
+// 화면마다 (1) 표지의 간격이 토큰 ±1px이고 (2) 근접성 불변식 intra < label < title < heading < item ≤ group < section을 지키는지 본다.
 // 위치(절대 y)는 보지 않는다. 위의 블록이 바뀌어도 이 검사는 깨지지 않는다.
 
 // 재시도로 흔들림을 숨기지 않는다(CI는 기본 2회 재시도).
 test.describe.configure({ retries: 0 });
 
-const TOKENS = { intra: 4, label: 8, heading: 16, item: 20, group: 24, section: 32 } as const;
+const TOKENS = { intra: 4, label: 8, title: 12, heading: 16, item: 20, group: 24, section: 32 } as const;
 type Token = keyof typeof TOKENS;
-const ORDER: Token[] = ['intra', 'label', 'heading', 'item', 'group', 'section'];
+const ORDER: Token[] = ['intra', 'label', 'title', 'heading', 'item', 'group', 'section'];
 
 const E = 'server_mock_edge_host_01';
 const open = (name: string) => async (page: Page) => { await page.getByRole('button', { name, exact: true }).first().click(); await expect(page.getByRole('dialog')).toBeVisible(); };

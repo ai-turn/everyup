@@ -406,7 +406,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           message="이전에 불러온 데이터가 있으면 그대로 둡니다." onRetry={() => { if (!processing) void load(); }} retrying={refreshing} />
       )}
 
-      {/* 이번 장애의 기록 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다. */}
+      {/* 이번 장애의 기록 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다.
+          구역마다 제목이 보이므로 사이는 section(32px)이다. 업타임 제목을 숨겼을 때는 수치가 장애 기록의 마지막 줄처럼 읽혔다(DESIGN.md §3.7). */}
       <div className="space-y-section">
         {/* 진행 중 장애의 기록이 맨 앞이다(장애 우선 배치, DESIGN.md §4.7). 90일 이력 뒤에 두면 휴대폰에서 y≈960까지 내려갔다.
             확인·해제와 새로 고침마다 다시 불러온다. */}
@@ -429,6 +430,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           headingLevel="h2"
+          showTitle
         >
           <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
             selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
