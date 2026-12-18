@@ -5,9 +5,9 @@ import { useHeaderActionSlot } from '../../../contexts/BreadcrumbContext';
 import { useBreakpoint } from '../../../hooks/useMediaQuery';
 import { collectedText, connectionText } from '../serverText';
 import { DetailMeta, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
-import { SERVERS_PATH } from '../serverPaths';
+import { SERVERS_PATH, serverPath } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
-import { ArrowLeft, Settings } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Settings } from 'lucide-react';
 import { ViewerLock } from '../../../components/common/ViewerLock';
 
 // 넓은 화면은 세로선으로 나눈 한 줄이고 줄을 바꾸지 않는다(줄이 넘치면 세로선이 다음 줄 맨 앞에 남았다). 좁은 화면은 항목마다 한 줄이다.
@@ -42,6 +42,8 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   // 원인 대상을 이미 보고 있으면 같은 화면으로 가는 링크를 두지 않는다.
   // 대상(모니터, 앱)은 자기 페이지가 있어 서버 화면에서 원인 대상을 보는 경우는 인프라 탭뿐이다. 그 탭에서는 링크를 두지 않는다.
   const causeLink = cause?.to && cause.to !== pathname ? cause.to : undefined;
+  const bannerTabs = [serverPath(row.server.id), ...(row.targets.docker ? [serverPath(row.server.id, 'containers')] : [])];
+  const causeAt = row.state === 'error' && !bannerTabs.includes(pathname) ? serverPath(row.server.id) : undefined;
   return (
     <header>
       {/* 넓은 화면의 갱신 상태는 상단 줄 오른쪽이다(G안, 메뉴 첫 화면과 같은 자리). */}
@@ -67,7 +69,14 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
           )}
           <DetailMeta
             status={<span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
-              <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse={row.state === 'error'} />
+              {/* 장애의 원인은 개요(Docker 서버는 컨테이너 탭도)의 배너 한 곳이다. 다른 탭에서는 상태가 그 배너로 가는 링크다:
+                  원인 문장을 되풀이하지 않고, 밑줄과 `원인 보기 ›`로 누를 수 있다는 것을 보인다. 배너가 있는 탭에서는 바로 아래라 링크를 두지 않는다. */}
+              {causeAt
+                ? <Link to={causeAt} className="relative inline-flex shrink-0 items-center gap-1.5 type-caption text-text before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">
+                    <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse />
+                    <span className="inline-flex items-center link-underline">원인 보기<ChevronRight aria-hidden="true" className="size-3.5" /></span>
+                  </Link>
+                : <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse={row.state === 'error'} />}
               {/* 원인은 좁은 화면에서 줄을 바꾸고, 넓은 화면의 한 줄에서는 먼저 줄어든다. 잘리면 힌트(hover·포커스·탭)로 전체를 읽는다. */}
               {cause && <Tooltip content={cause.text} overflow>{causeLink
                 ? <Link to={causeLink} className={`${CAUSE} text-text link-underline`}>{cause.text}</Link>
