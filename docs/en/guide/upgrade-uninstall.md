@@ -10,14 +10,6 @@ the version the new Web was tested with.
 
 ## Upgrade Web {#upgrade-web}
 
-**On the dashboard server**, go to the `everyup` directory you created in the Quick Start:
-
-```bash
-cd everyup
-docker compose pull
-docker compose up -d
-```
-
 Data lives in the `everyup-data` volume, so it survives the container being recreated. For an
 important production deployment, take a [backup](./backup-restore) first.
 
@@ -31,6 +23,14 @@ The release after v1.0.0 removes the leftover group data from the database. Afte
 you cannot go back to v1.0.0 or earlier; to go back, restore a [backup](./backup-restore) taken
 before the upgrade.
 :::
+
+**On the dashboard server**, go to the `everyup` directory you created in the Quick Start:
+
+```bash
+cd everyup
+docker compose pull
+docker compose up -d
+```
 
 ::: tip Upgrading turns Docker environments into servers
 Hosts connected as **Docker 환경** (Docker environments) in earlier versions become servers with the same
@@ -46,8 +46,14 @@ same host was also registered as a separate server, see [Merging servers on the 
 
 ```bash
 cd /opt/everyup-agent
-sudo docker compose --env-file .env -f compose.yaml pull
-sudo docker compose --env-file .env -f compose.yaml up -d
+sudo docker compose \
+  --env-file .env \
+  -f compose.yaml \
+  pull
+sudo docker compose \
+  --env-file .env \
+  -f compose.yaml \
+  up -d
 ```
 
 To change the collection scope or fetch fresh settings, you can also generate a new install
@@ -68,7 +74,10 @@ command in Web and run it. The installer backs up the existing `compose.yaml` as
 2. Remove the containers, the network, and the Collector's local state volume.
 
    ```bash
-   sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml down -v
+   sudo docker compose \
+     --env-file /opt/everyup-agent/.env \
+     -f /opt/everyup-agent/compose.yaml \
+     down -v
    ```
 
 3. Remove the configuration directory and the CLI.

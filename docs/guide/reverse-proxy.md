@@ -14,8 +14,8 @@ EveryUp 앞에 nginx, Caddy, Traefik 같은 리버스 프록시를 두고 HTTPS�
 services:
   everyup:
     environment:
-      EVERYUP_TRUSTED_PROXIES: 172.18.0.0/16   # 프록시의 IP 또는 CIDR, 쉼표로 여러 개
-      # EVERYUP_PROXY_HEADER: X-Real-IP       # 기본값은 X-Forwarded-For
+      EVERYUP_TRUSTED_PROXIES: 172.18.0.0/16
+      # EVERYUP_PROXY_HEADER: X-Real-IP
 ```
 
 - **`EVERYUP_TRUSTED_PROXIES`** · 기본값 비어 있음\

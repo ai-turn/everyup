@@ -10,8 +10,10 @@ To start the installation over from scratch, see [Upgrade and uninstall](./upgra
 **Check** (on the dashboard server, in the `everyup` directory):
 
 ```bash
-docker compose ps                # STATUS should be healthy
-docker logs everyup --tail 100   # look for startup errors
+# STATUS should be healthy
+docker compose ps
+# look for startup errors
+docker logs everyup --tail 100
 curl -fsS http://localhost:3001/api/v1/health
 ```
 
@@ -21,7 +23,7 @@ curl -fsS http://localhost:3001/api/v1/health
 - If the container keeps restarting, read the first error in the logs. A wrong environment
   variable value is the usual cause; see [Web configuration](../reference/web).
 
-## The installer stops on the Compose version {#compose-version}
+## Compose version error stops the install {#compose-version}
 
 **Symptom**: the install command ends with `Docker Compose v2.23.1 or newer is required`.
 
@@ -35,7 +37,7 @@ docker compose version
 manager, updating the `docker-compose-plugin` package usually does it. The standalone
 `docker-compose` (v1) is not supported.
 
-## The installer cannot reach Docker {#docker-access}
+## Docker access error stops the install {#docker-access}
 
 **Symptom**: the install command ends with `Docker Engine is not reachable.` or
 `/var/run/docker.sock is not readable.`
@@ -87,7 +89,10 @@ install) on the **서버** (Servers) screen.
 **Check** (on the monitored server):
 
 ```bash
-sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml ps
+sudo docker compose \
+  --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml \
+  ps
 sudo docker logs everyup-agent --tail 50
 sudo grep EVERYUP_WEB_BASE_URL /opt/everyup-agent/compose.yaml
 ```
@@ -98,7 +103,10 @@ container points to the Collector itself, not Web. Change it to a Compose servic
 host-reachable IP, then restart:
 
 ```bash
-sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml up -d
+sudo docker compose \
+  --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml \
+  up -d
 ```
 
 ## The Docker Collector cannot read the Docker socket {#docker-socket}

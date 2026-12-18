@@ -30,11 +30,12 @@ setting that differs from the default is summarized next to **고급**.
 
 | Field | Description |
 | --- | --- |
-| **응답 키워드** (Response keyword) | The response body **있어야 함** (must contain) or **없어야 함** (must not contain) this text. Only the first 64 KB is read; matching ignores case unless you tick **대소문자 구분** (Case sensitive) |
+| **응답 키워드** (Response keyword) | The response body **있어야 함** (must contain) or **없어야 함** (must not contain) this text |
 | **메서드** (Method) | `GET` (default), `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
 | **헤더** (Headers) | One `Name: value` per line (e.g. `Authorization: Bearer …`) |
 | **본문** (Body) | Request body sent with `POST`, `PUT`, `PATCH`, or `DELETE` |
 
+Only the first 64 KB of the response is searched, and matching ignores case unless you tick **대소문자 구분** (Case sensitive).
 A keyword mismatch records the check as failed, and the outage history shows the reason, such as
 `응답 본문에 키워드 "ok"가 없습니다` (the keyword "ok" is not in the response body). If the status code check fails first, the keyword is not checked.
 

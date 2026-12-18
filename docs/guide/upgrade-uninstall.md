@@ -9,14 +9,6 @@ Web을 업그레이드한 뒤 그 Web에서 설치 명령을 다시 만들어 �
 
 ## Web 업그레이드 {#upgrade-web}
 
-**대시보드 서버에서** Quick Start에서 만든 `everyup` 디렉터리로 이동해 실행합니다.
-
-```bash
-cd everyup
-docker compose pull
-docker compose up -d
-```
-
 데이터는 `everyup-data` 볼륨에 있으므로 컨테이너를 다시 만들어도 남아 있습니다. 중요한 운영
 환경이라면 업그레이드 전에 [백업](./backup-restore)을 만들어 두세요.
 
@@ -28,6 +20,14 @@ docker compose up -d
 v1.0.0 다음 버전은 남아 있던 그룹 데이터를 데이터베이스에서 지웁니다. 이 버전으로 올린 뒤에는 v1.0.0 이하로
 되돌릴 수 없으며, 되돌리려면 업그레이드 전에 만든 [백업](./backup-restore)을 복원해야 합니다.
 :::
+
+**대시보드 서버에서** Quick Start에서 만든 `everyup` 디렉터리로 이동해 실행합니다.
+
+```bash
+cd everyup
+docker compose pull
+docker compose up -d
+```
 
 ::: tip Docker 환경이 서버가 되는 업그레이드
 이전 버전에서 **Docker 환경**으로 연결한 호스트는 업그레이드 뒤 같은 이름의 서버가 되고, 그 컨테이너는 서버의
@@ -42,8 +42,14 @@ v1.0.0 다음 버전은 남아 있던 그룹 데이터를 데이터베이스에�
 
 ```bash
 cd /opt/everyup-agent
-sudo docker compose --env-file .env -f compose.yaml pull
-sudo docker compose --env-file .env -f compose.yaml up -d
+sudo docker compose \
+  --env-file .env \
+  -f compose.yaml \
+  pull
+sudo docker compose \
+  --env-file .env \
+  -f compose.yaml \
+  up -d
 ```
 
 수집 범위를 바꾸거나 설정을 새로 받고 싶다면 Web에서 설치 명령을 다시 만들어 실행해도 됩니다.
@@ -63,7 +69,10 @@ sudo docker compose --env-file .env -f compose.yaml up -d
 2. 컨테이너, 네트워크, Collector의 로컬 상태 볼륨을 삭제합니다.
 
    ```bash
-   sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml down -v
+   sudo docker compose \
+     --env-file /opt/everyup-agent/.env \
+     -f /opt/everyup-agent/compose.yaml \
+     down -v
    ```
 
 3. 설정 디렉터리와 CLI를 삭제합니다.

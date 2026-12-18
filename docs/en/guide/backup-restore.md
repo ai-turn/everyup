@@ -18,7 +18,9 @@ The backup is saved to `everyup-data-backup` under the directory where you run t
 
 ```bash
 docker stop everyup
-docker cp everyup:/app/data/. ./everyup-data-backup
+docker cp \
+  everyup:/app/data/. \
+  ./everyup-data-backup
 docker start everyup
 ```
 
@@ -31,7 +33,9 @@ the same key used for the backup before restoring. Stop the container, restore t
 
 ```bash
 docker stop everyup
-docker cp ./everyup-data-backup/. everyup:/app/data/
+docker cp \
+  ./everyup-data-backup/. \
+  everyup:/app/data/
 docker start everyup
 ```
 

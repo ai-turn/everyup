@@ -13,7 +13,7 @@ token) lets a person or script **read and change** EveryUp's data. Neither works
 | Scope | Can | Cannot |
 | --- | --- | --- |
 | **읽기** (Read) | `GET` and `HEAD` requests: servers, monitors, incidents, logs | Add, edit or delete anything, reveal Docker Collector API keys |
-| **읽기·쓰기** (Read and write) | What an admin does: create and change monitors, alert rules, maintenance windows | The four areas below |
+| **읽기·쓰기** (Read and write) | What an admin does: create and change monitors, alert rules, maintenance windows | Users, API tokens, the audit log, sign-in and passwords |
 
 No token reaches **users** (`/users`), **API tokens** (`/api-tokens`), the **audit log** (`/audit`) or
 **login and passwords** (`/auth`), whatever its scope: those return `403 TOKEN_FORBIDDEN`. This keeps a
@@ -38,7 +38,9 @@ closes. The window closes only with its **닫기** (Close) button, and right bel
 command with the real token in it, ready to copy and try.
 
 ```bash
-curl -H "Authorization: Bearer eu_…" https://everyup.example.com/api/v1/servers
+curl \
+  -H "Authorization: Bearer eu_…" \
+  https://everyup.example.com/api/v1/servers
 ```
 
 Tokens are 43 characters starting with `eu_`. If one leaks into a repository or a log, secret scanners can

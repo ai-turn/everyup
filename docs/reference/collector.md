@@ -17,6 +17,8 @@ EveryUp Docker Collector는 모니터링할 Docker 호스트에서 실행합니�
 
 ## 로그와 API 요청
 
+### 로그
+
 Docker Collector는 Docker stdout/stderr를 읽어 Web에 로그로 저장합니다. Collector가 볼 수
 있는 로그는 다음 명령으로 확인할 수 있습니다.
 
@@ -32,6 +34,11 @@ docker logs <container-name> --tail 100
 [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)를
 참고하세요.
 
+로그를 컨테이너 안의 파일에만 쓰면 Docker가 보여줄 수 없으므로 Compose 전용 모드의 Docker
+Collector도 수집할 수 없습니다. 앱이나 리버스 프록시가 로그를 stdout으로 쓰도록 설정하세요.
+
+### API 요청
+
 API 상태 코드는 같은 로그에서 추출합니다. access log(Nginx, Apache, 구조화 JSON)로 파싱되는
 줄은 합성 OTel SERVER span이 되고, Web이 이를 **API 요청** 탭에 표시합니다.
 현재 파서는 메서드·경로·상태 코드만 추출하므로, 로그에 응답 시간이 있어도 이 수집 경로에서는
@@ -43,9 +50,6 @@ API 응답 시간으로 반영하지 않습니다. access log가 없으면 이 �
 필요하면 앱을 OpenTelemetry로 계측해 Docker Collector의 OTLP 게이트웨이
 (`http://everyup-agent:4318`)로 보내세요. 자세한 내용은
 [헤더·바디 상세 수집](../guide/otel-instrumentation)에 있습니다.
-
-로그를 컨테이너 안의 파일에만 쓰면 Docker가 보여줄 수 없으므로 Compose 전용 모드의 Docker
-Collector도 수집할 수 없습니다. 앱이나 리버스 프록시가 로그를 stdout으로 쓰도록 설정하세요.
 
 ## 네트워킹 {#networking}
 
@@ -62,7 +66,9 @@ Docker 탐지가 없는 프로필(예: 메트릭 전용)에서는 모든 OTLP �
 `checkout`)을 넣습니다.
 
 ```bash
-sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml \
+sudo docker compose \
+  --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml \
   exec -T everyup-agent everyup-agent gateway-token <서비스 이름>
 ```
 

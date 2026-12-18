@@ -1,6 +1,6 @@
 # 알림
 
-알림을 받으려면 두 가지를 설정합니다. 알림을 받을 **채널**(Telegram, Discord, Slack, Webhook, 이메일, ntfy)과, 언제 보낼지 정하는
+알림을 받으려면 두 가지를 설정합니다. 알림을 받을 **채널**([Telegram](#telegram), [Discord](#discord), [Slack](#slack), [Webhook](#webhook), [이메일](#email), [ntfy](#ntfy))과, 언제 보낼지 정하는
 [알림 규칙](#rules)입니다. 채널만 만들면 알림이 오지 않습니다.
 
 ## Telegram
@@ -177,7 +177,7 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 | `ackUrl` | 이 장애를 [확인](#acknowledge)하는 주소(로그인 필요). 확인할 장애가 있고 `EVERYUP_PUBLIC_URL`을 정했을 때만 들어갑니다 |
 | `note` | `최초`, `반복 2/6`, `확인 알림`처럼 [반복 알림](#repeat)에서 몇 번째 발송인지 |
 
-## 이메일 (SMTP)
+## 이메일 (SMTP) {#email}
 
 가지고 있는 SMTP 계정(회사 메일 서버, Gmail, Amazon SES 등)으로 알림 메일을 보냅니다. 메일은 일반 텍스트와
 간단한 HTML을 함께 담습니다.

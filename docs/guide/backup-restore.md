@@ -18,7 +18,9 @@
 
 ```bash
 docker stop everyup
-docker cp everyup:/app/data/. ./everyup-data-backup
+docker cp \
+  everyup:/app/data/. \
+  ./everyup-data-backup
 docker start everyup
 ```
 
@@ -31,7 +33,9 @@ docker start everyup
 
 ```bash
 docker stop everyup
-docker cp ./everyup-data-backup/. everyup:/app/data/
+docker cp \
+  ./everyup-data-backup/. \
+  everyup:/app/data/
 docker start everyup
 ```
 

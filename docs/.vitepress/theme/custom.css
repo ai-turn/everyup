@@ -61,6 +61,47 @@
 .vp-doc div[class*='language-'] > pre:focus-visible {
   outline-offset: -3px;
 }
+/* 가로로 넘치는 코드 블록만 양끝 16px을 흐리게 해 줄이 더 있다는 것을 보여 준다.
+   스크롤 타임라인은 넘치지 않으면 비활성이라 짧은 블록에는 아무것도 붙지 않는다. 맨 앞에서는 왼쪽, 맨 끝에서는 오른쪽 페이드가 사라진다.
+   ponytail: 스크롤 타임라인이 없는 브라우저(Firefox)는 페이드 없이 지금처럼 스크롤만 된다 */
+@property --code-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --code-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes code-fade {
+  from {
+    --code-fade-start: 0px;
+    --code-fade-end: 16px;
+  }
+  4%,
+  96% {
+    --code-fade-start: 16px;
+    --code-fade-end: 16px;
+  }
+  to {
+    --code-fade-start: 16px;
+    --code-fade-end: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .vp-doc div[class*='language-'] > pre {
+    animation: code-fade linear both;
+    animation-timeline: scroll(self inline);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--code-fade-start), #000 calc(100% - var(--code-fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--code-fade-start), #000 calc(100% - var(--code-fade-end)), transparent);
+  }
+  /* 포커스 링은 흐리지 않는다 */
+  .vp-doc div[class*='language-'] > pre:focus-visible {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
 /* 펼침(details) 같은 상자 안의 코드 블록은 바깥 상자(8px)보다 작은 모서리 */
 .vp-doc .custom-block div[class*='language-'] {
   border-radius: 4px;
@@ -71,6 +112,12 @@
   .vp-doc div[class*='language-']:not(li div, .custom-block div) {
     border-left: 0;
     border-right: 0;
+  }
+  /* 목록 안의 코드 블록은 기본 테마가 오른쪽 화면 끝까지 늘려 목록보다 넓었다(번호 칸까지 침범). 목록 폭 안에 가둔다 */
+  .vp-doc li div[class*='language-'] {
+    margin-left: 0;
+    margin-right: 0;
+    border-radius: 8px;
   }
 }
 /* 복사 버튼은 hover해야 보인다. 터치 기기에서는 늘 보이게 하고, 같은 자리의 언어 라벨은 숨긴다. */
@@ -1304,13 +1351,54 @@ body {
 html:lang(en) .vp-doc :is(p, ul, ol, blockquote) {
   max-width: 33rem;
 }
-/* 표: 좁은 화면에서 긴 값(환경 변수 이름, 경로)이 열을 밀어 표가 잘렸다. 어디서든 줄을 바꾸고 숫자는 같은 폭 */
+/* 표: 긴 값(환경 변수 이름, 경로)은 칸에 안 들어갈 때만 줄을 바꾼다. anywhere는 열의 최소 폭까지 줄여
+   '관리/자', 'Admi/n)'처럼 단어 가운데를 잘랐다. 표 안 코드는 doc-tables.ts가 / . _ = , 뒤에 줄바꿈 자리를 넣는다 */
 .vp-doc td {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-variant-numeric: tabular-nums;
 }
+/* 좁은 화면: 열을 나란히 두면 칸마다 몇 글자씩만 들어가 한 행이 화면의 3분의 1을 넘었다.
+   행마다 첫 칸(항목명)을 한 줄에, 나머지 칸을 그 아래에 쌓는다. 열이 셋 이상이면 칸 앞에 열 이름을 붙인다(doc-tables.ts의 data-label).
+   display를 바꾸면 표의 의미가 사라지므로 doc-tables.ts가 role을 직접 붙인다 */
 @media (max-width: 639px) {
-  .vp-doc :is(th, td) {
-    padding: 8px 12px;
+  .vp-doc :is(table, tbody, tr, td) {
+    display: block;
+  }
+  .vp-doc table {
+    overflow: visible;
+  }
+  .vp-doc thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .vp-doc tr,
+  .vp-doc tr:nth-child(2n) {
+    background: none;
+    padding: 12px 0;
+  }
+  .vp-doc tbody tr:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .vp-doc td {
+    border: 0;
+    padding: 0;
+  }
+  .vp-doc td:first-child {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .vp-doc td + td {
+    margin-top: 4px;
+  }
+  .vp-doc td[data-label]::before {
+    content: attr(data-label);
+    margin-right: 8px;
+    font-weight: 600;
+    color: var(--vp-c-text-2);
   }
 }

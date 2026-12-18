@@ -10,8 +10,10 @@
 **확인** (대시보드 서버의 `everyup` 디렉터리에서):
 
 ```bash
-docker compose ps                # STATUS가 healthy인지 확인
-docker logs everyup --tail 100   # 시작 오류 확인
+# STATUS가 healthy인지 확인
+docker compose ps
+# 시작 오류 확인
+docker logs everyup --tail 100
 curl -fsS http://localhost:3001/api/v1/health
 ```
 
@@ -21,7 +23,7 @@ curl -fsS http://localhost:3001/api/v1/health
 - 컨테이너가 계속 재시작한다면 로그의 첫 오류를 확인하세요. 환경변수 값이 잘못된 경우가 많습니다.
   값은 [Web 설정](../reference/web)에서 확인할 수 있습니다.
 
-## 설치기가 Compose 버전 때문에 멈춥니다 {#compose-version}
+## Compose 버전 오류로 설치가 멈춥니다 {#compose-version}
 
 **증상**: 설치 명령이 `Docker Compose v2.23.1 or newer is required`로 끝납니다.
 
@@ -35,7 +37,7 @@ docker compose version
 보통 `docker-compose-plugin` 패키지를 업데이트하면 됩니다. 단독 실행형 `docker-compose`(v1)는
 지원하지 않습니다.
 
-## 설치기가 Docker에 접근하지 못합니다 {#docker-access}
+## Docker 접근 오류로 설치가 멈춥니다 {#docker-access}
 
 **증상**: 설치 명령이 `Docker Engine is not reachable.` 또는
 `/var/run/docker.sock is not readable.`로 끝납니다.
@@ -85,7 +87,10 @@ curl -fsS https://<Web 주소>/api/v1/health
 **확인** (모니터링할 서버에서):
 
 ```bash
-sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml ps
+sudo docker compose \
+  --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml \
+  ps
 sudo docker logs everyup-agent --tail 50
 sudo grep EVERYUP_WEB_BASE_URL /opt/everyup-agent/compose.yaml
 ```
@@ -95,7 +100,10 @@ sudo grep EVERYUP_WEB_BASE_URL /opt/everyup-agent/compose.yaml
 자신을 가리킵니다. Compose 서비스명이나 호스트에서 접근 가능한 IP로 고친 뒤 다시 시작하세요.
 
 ```bash
-sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml up -d
+sudo docker compose \
+  --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml \
+  up -d
 ```
 
 ## Docker Collector가 Docker 소켓을 읽지 못합니다 {#docker-socket}

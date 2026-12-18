@@ -14,8 +14,8 @@ Tell EveryUp which proxies to trust, and it reads the client IP from the header 
 services:
   everyup:
     environment:
-      EVERYUP_TRUSTED_PROXIES: 172.18.0.0/16   # proxy IPs or CIDRs, comma-separated
-      # EVERYUP_PROXY_HEADER: X-Real-IP       # default X-Forwarded-For
+      EVERYUP_TRUSTED_PROXIES: 172.18.0.0/16
+      # EVERYUP_PROXY_HEADER: X-Real-IP
 ```
 
 - **`EVERYUP_TRUSTED_PROXIES`** · default empty\
