@@ -159,6 +159,21 @@ const mockAlertRules: AlertRule[] = [
   },
   { id: 'orders-errors', name: 'Order API error rate', type: 'request', serviceId: 'observed_mock_orders', metric: 'error_rate', operator: 'gt', threshold: 5, duration: 5, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['3'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   { id: 'billing-queue', name: 'Billing queue backlog', type: 'service', serviceId: 'observed_mock_billing', metric: 'otel_metric', metricName: 'queue.messages.pending', operator: 'gt', threshold: 100, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+  // 데모 메트릭 기준(규칙 단위는 OTel 원본 단위: 초, 바이트, 비율). 판정은 표본으로 한다(metricHealth). 채널이 없어 발송 이력은 없다.
+  ...([
+    ['catalog-latency', 'catalog-worker 응답 시간', { serviceId: 'observed_mock_catalog' }, 'http.server.request.duration', 0.5, 'warning'],
+    ['catalog-active', 'catalog-worker 처리 중인 요청', { serviceId: 'observed_mock_catalog' }, 'http.server.active_requests', 50, 'warning'],
+    ['notifications-latency', 'notification-worker 처리 시간', { serviceId: 'observed_mock_notifications' }, 'messaging.process.duration', 0.2, 'warning'],
+    ['billing-memory', 'billing-worker 메모리', { serviceId: 'observed_mock_billing' }, 'process.memory.usage', 512 * 1_048_576, 'critical'],
+    ['billing-cpu', 'billing-worker CPU 사용률', { serviceId: 'observed_mock_billing' }, 'process.cpu.utilization', 0.9, 'warning'],
+    ['worker-queue', '알림 대기열 적체', { agentId: 'agent_demo_03', serviceKey: 'jobs:notification-worker' }, 'queue.messages.pending', 200, 'warning'],
+    ['redis-memory', 'redis 메모리', { agentId: 'agent_demo_03', serviceKey: 'redis' }, 'redis.memory.used', 256 * 1_048_576, 'warning'],
+    ['catalog-jvm', 'catalog-worker JVM 메모리', { agentId: 'agent_demo_03', serviceKey: 'jobs:catalog-worker' }, 'jvm.memory.used', 1024 * 1_048_576, 'warning'],
+    ['pgbouncer-waiting', 'pgbouncer 대기 연결', { agentId: 'agent_demo_05', serviceKey: 'db:pgbouncer' }, 'pgbouncer.pools.client.waiting', 20, 'warning'],
+  ] as const).map(([id, name, target, metricName, threshold, severity]): AlertRule => ({
+    id, name, type: 'service', ...target, metric: 'otel_metric', metricName, operator: 'gt', threshold, duration: 1, severity,
+    isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+  })),
   { id: 'system-boot', name: 'EveryUp 시작 알림', type: 'system', metric: 'status_change', operator: 'gt', threshold: 0, duration: 0, severity: 'info', isEnabled: true, isSystem: true, cooldown: 0, message: 'EveryUp이 시작되었습니다', channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
   { id: 'search-logs', name: 'Search indexing errors', type: 'log', serviceId: 'observed_mock_search', metric: 'log_level', operator: 'gte', threshold: 1, duration: 5, severity: 'warning', isEnabled: false, isSystem: false, cooldown: 300, channelIds: ['2'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
 ];
@@ -935,7 +950,8 @@ function serverHasInfrastructureError(): never {
 }
 
 // 같은 호스트 합치기(ADR 0012)로 다른 서버에 들어간 Docker Collector의 서버. 없으면 Docker 서버의 ID가 Collector의 ID다(migrateV59).
-const mockAgentServer = new Map<string, string>();
+// 처음부터 다른 서버에 합쳐 둔 Docker Collector(agent_demo_05 → db-primary-01, 혼합 서버 데모).
+const mockAgentServer = new Map<string, string>(mockAgents.flatMap(agent => agent.serverId ? [[agent.id, agent.serverId] as [string, string]] : []));
 const serverOfAgent = (agentId: string) => mockAgentServer.get(agentId) ?? agentId;
 const dockerAgentOfServer = (serverId: string) => mockAgents.find(agent => serverOfAgent(agent.id) === serverId);
 // 서버당 호스트 지표 출처는 하나다(백엔드와 같다, ADR 0012).
@@ -1070,19 +1086,22 @@ const mockInfrastructureResources: InfrastructureResource[] = [
 ];
 
 const serviceTelemetry = new Map<string, DemoTelemetry>();
+// normal 시나리오의 앱·컨테이너 데이터: 진행 중 장애(orders-api의 inventory.internal 지연, 지금 기준을 넘는 지표, 멈춘 지표)가 없다.
+const calmTelemetry = new Map<string, DemoTelemetry>();
 mockAgentServicesFlat.forEach((service, index) => {
   const api = service.agentId === 'agent_demo_01' && service.name === 'api';
   const worker = service.agentId === 'agent_demo_01' && service.name === 'payment-worker';
-  serviceTelemetry.set(`${service.agentId}/${service.key}`, createServiceTelemetry(
+  const telemetry = (withIncident: boolean) => createServiceTelemetry(
     service.key, service.name, index, service.agentId,
     (api ? mockAgentServiceLogs.filter(log => log.id !== 104) : worker ? [mockAgentServiceLogs[3]] : []).flatMap(log =>
       Array.from({ length: log.id === 101 ? 5 : log.id === 102 ? 8 : log.id === 104 ? 24 : 1 }, (_, i) => ({ ...log, id: log.id * 1000 + i }))),
     api ? mockAgentServiceRequests.filter(request => request.id !== 203) : worker ? mockAgentServiceRequests.filter(request => request.id === 203) : [],
     api ? [mockTraceDetails[mockTraceIds.apiGatewayAuth], mockTraceDetails[consumerTraceId]] : worker ? [mockTraceDetails[mockTraceIds.paymentWebhook]] : [],
-  ));
+    withIncident,
+  );
+  serviceTelemetry.set(`${service.agentId}/${service.key}`, telemetry(true));
+  calmTelemetry.set(`${service.agentId}/${service.key}`, telemetry(false));
 });
-// normal 시나리오의 앱 데이터: 진행 중 장애(orders-api의 inventory.internal 지연)가 없다. 장애가 있는 앱만 따로 만든다.
-const calmTelemetry = new Map<string, DemoTelemetry>();
 mockObservedServices.forEach((service, index) => {
   // Keep the recognizable checkout error while giving every direct service its own data.
   const seeds = service.id === 'observed_mock_checkout'
@@ -1091,14 +1110,14 @@ mockObservedServices.forEach((service, index) => {
   const telemetry = createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds);
   serviceTelemetry.set(service.id, telemetry);
   const calm = createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds, [], [], false);
-  if (calm.requests.length !== telemetry.requests.length) calmTelemetry.set(service.id, calm);
+  calmTelemetry.set(service.id, calm);
 });
 
 function endpointTelemetry(endpoint: string): DemoTelemetry | undefined {
   const direct = endpoint.match(/^\/observed-services\/([^/?]+)/);
-  if (direct) return (getDemoScenario() === 'normal' && calmTelemetry.get(direct[1])) || serviceTelemetry.get(direct[1]);
   const docker = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/?]+)/);
-  return docker ? serviceTelemetry.get(`${docker[1]}/${decodeURIComponent(docker[2])}`) : undefined;
+  const key = direct ? direct[1] : docker ? `${docker[1]}/${decodeURIComponent(docker[2])}` : undefined;
+  return key === undefined ? undefined : (getDemoScenario() === 'normal' && calmTelemetry.get(key)) || serviceTelemetry.get(key);
 }
 
 function endpointRequests(endpoint: string): ApiRequest[] {
@@ -1427,15 +1446,26 @@ function scenarioObservedServices(scenario: MockScenario): ObservedService[] {
     updatedAt: fixtureTime(service.updatedAt) } : service));
 }
 
-// 확인 필요 시나리오: 첫 메트릭 서비스의 첫 지표는 임계값 초과, 둘째 지표는 7분째 수신 없음 — 목록의 확인 필요순과 상세의 확인 필요 목록을 데모로 보인다.
-function scenarioMetricHealth(scenario: MockScenario, serviceId: string, metrics: OtelMetricName[]): OtelMetricName[] {
-  const target = scenario === 'attention' && scenarioObservedServices(scenario).find(service => service.signals.includes('metrics'))?.id === serviceId;
-  const late = new Date(Date.now() - 7 * 60_000).toISOString();
-  return metrics.map((metric, index) => !target ? { ...metric, lastReceivedAt: metric.lastAt }
-    : index === 0 ? { ...metric, lastReceivedAt: metric.lastAt, breached: true }
-    : index === 1 ? { ...metric, lastAt: late, lastReceivedAt: late }
-    : { ...metric, lastReceivedAt: metric.lastAt });
+// 백엔드 MetricHealth와 같다: 최근 5분 안의 시리즈별 마지막 값이 이 대상의 켜진 메트릭 규칙을 넘으면 breached.
+// 5분의 끝은 지금이 아니라 표본의 마지막 시각이다 — 데모를 오래 열어 둬도 판정이 표본과 어긋나지 않는다.
+function metricHealth(data: DemoTelemetry | undefined, target: (rule: AlertRule) => boolean): OtelMetricName[] {
+  if (!data?.metricNames.length) return [];
+  const rules = mockAlertRules.filter(rule => rule.isEnabled && rule.metric === 'otel_metric' && target(rule));
+  const end = Math.max(...data.metricNames.map(metric => Date.parse(metric.lastAt)));
+  const over = (value: number, { operator, threshold }: AlertRule) =>
+    operator === 'gt' ? value > threshold : operator === 'gte' ? value >= threshold : operator === 'lt' ? value < threshold : operator === 'lte' ? value <= threshold : value === threshold;
+  return data.metricNames.map(metric => {
+    const latest = new Map<string, number>();
+    for (const point of data.metricPoints[metric.metricName] ?? []) {
+      if (Date.parse(point.createdAt) >= end - 300_000) latest.set(JSON.stringify(point.attributes ?? {}), point.value);
+    }
+    const breached = [...latest.values()].some(value => rules.some(rule => rule.metricName === metric.metricName && over(value, rule)));
+    return { ...metric, lastReceivedAt: metric.lastAt, freshSeries: latest.size, ...(breached ? { breached } : {}) };
+  });
 }
+
+const directMetricHealth = (serviceId: string) =>
+  metricHealth(endpointTelemetry(`/observed-services/${serviceId}`), rule => rule.serviceId === serviceId);
 
 function scenarioInfrastructureResources(scenario: MockScenario): InfrastructureResource[] {
   const resources = scenario === 'empty' ? mockInfrastructureResources.filter(resource => !initialInfrastructureIds.has(resource.id)) : mockInfrastructureResources;
@@ -1974,7 +2004,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint === '/observed-services/metric-catalog') {
     return scenarioObservedServices(scenario)
       .filter(service => service.signals.includes('metrics'))
-      .flatMap(service => scenarioMetricHealth(scenario, service.id, serviceTelemetry.get(service.id)?.metricNames ?? []).map(metric => ({
+      .flatMap(service => directMetricHealth(service.id).map(metric => ({
         ...metric, serviceId: service.id,
       }))) as T;
   }
@@ -1987,7 +2017,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         metricName: metric.metricName,
         metricType: metric.metricType,
         unit: metric.unit,
-        value: serviceTelemetry.get(service.id)?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0,
+        value: endpointTelemetry(`/observed-services/${service.id}`)?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0,
       }))) as T;
   }
   const observedLogsMatch = endpoint.match(/^\/observed-services\/([^/]+)\/logs(?:\?|$)/);
@@ -2000,7 +2030,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (observedFilterMatch) return { levels: mockDirectLogFilters.get(observedFilterMatch[1]) ?? [] } as T;
   if (/^\/observed-services\/[^/]+\/traces/.test(endpoint)) return scopedTraceList(endpoint) as T;
   if (/\/otel-metrics\/health$/.test(endpoint)) {
-    const metrics = scenarioMetricHealth(scenario, endpoint.match(/^\/observed-services\/([^/]+)\//)?.[1] ?? '', endpointTelemetry(endpoint)?.metricNames ?? []).map(metric => ({ ...metric, freshSeries: 1 }));
+    const direct = endpoint.match(/^\/observed-services\/([^/]+)\//)?.[1];
+    const docker = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/]+)\//);
+    const metrics = direct ? directMetricHealth(direct)
+      : metricHealth(endpointTelemetry(endpoint), rule => rule.agentId === docker?.[1] && rule.serviceKey === decodeURIComponent(docker?.[2] ?? ''));
     return { metrics, checkedAt: new Date().toISOString(), freshnessSeconds: 300 } as T;
   }
   if (/^\/observed-services\/[^/]+\/otel-metrics\/query/.test(endpoint)) return mockMetricQuery(endpointTelemetry(endpoint)?.metricPoints[new URLSearchParams(endpoint.split('?')[1]).get('name') ?? ''] ?? [], new URLSearchParams(endpoint.split('?')[1])) as T;

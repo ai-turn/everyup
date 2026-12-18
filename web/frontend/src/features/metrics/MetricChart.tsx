@@ -1,46 +1,63 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
-import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
-import { Button, StatusLight } from '../../components/common';
-import { Tooltip as HintTooltip } from '../../components/common/Tooltip';
+import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, ReferenceDot, ReferenceLine } from 'recharts';
+import { Button, IconButton, StatusLight, Truncate } from '../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary, ChartTooltip,
-  areaGradient, areaProps, formatAxisValue, formatTimeLabel, getSeriesPalette,
-  getSeriesDash, gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
+  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep,
+  getSeriesDash, gridProps, lineProps, niceYAxis, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
+  ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, pointerTime, useTimeCursor,
+  type ChartEvent, type ChartTheme,
 } from '../../components/charts';
 import type { AlertRule, OtelMetricName, OtelMetricPoint } from '../../services/api';
 import { TracePanel } from '../traces/components/TracePanel';
-import { buildMetricSeries, MAX_METRIC_SERIES, pointIdentity } from './metricSeries';
+import { buildMetricSeries, MAX_METRIC_SERIES, metricSeriesLabel, pointIdentity } from './metricSeries';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
 import { useMetricRead, type MetricSource } from './useMetricRead';
 import { MAX_PINS, metricFlags, metricIdentity, metricKind, metricTitle } from './metricPresentation';
+import { exceeds, metricStatus } from './metricStatus';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { formatDateTime } from '../../utils/incidentFormat';
-import { ChartGantt, Pin } from 'lucide-react';
+import { ChartGantt, Maximize2, Pin } from 'lucide-react';
 export type { MetricSource } from './useMetricRead';
 
 const NO_POINTS: OtelMetricPoint[] = [];
-const SYNC_ID = 'otel-metrics';
+// 플롯 위 24px 줄은 마지막 초과 이름표 자리다. 이름표가 없는 카드도 비워 둬 한 행의 카드끼리 플롯 높이가 같다.
+const MARGIN = { ...CHART_MARGIN, top: 24 };
+const INSET = plotInset(MARGIN);
+// 현재 값이 이보다 오래되면 마지막 수신 시각을 붙인다(metricPresentation의 수집 판정과 같은 5분).
+const STALE_MS = 300_000;
 const formatValue = (value: number) => String(value !== 0 && Math.abs(value) < 0.01 ? Number(value.toPrecision(2)) : Math.round(value * 100) / 100);
 
-const hasFinite = (chartData: Record<string, number>[], series: { key: string }[]) => chartData.some(row => series.some(item => Number.isFinite(row[item.key])));
-const lastFinite = (chartData: Record<string, number>[], key: string) => chartData.map(row => row[key]).filter(Number.isFinite).pop();
+type Row = { t: number } & Record<string, number>;
+const hasFinite = (chartData: Row[], series: { key: string }[]) => chartData.some(row => series.some(item => Number.isFinite(row[item.key])));
+const lastRow = (chartData: Row[], key: string) => {
+  for (let i = chartData.length - 1; i >= 0; i--) if (Number.isFinite(chartData[i][key])) return chartData[i];
+  return undefined;
+};
+const EVENT_TEXT: Record<string, string> = { critical: 'text-crit-text', warning: 'text-attn-text' };
 
-export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, showTooltip, onHover, pinned, onPin, pinDisabled }: {
+export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, onRank, rulesAvailable = true, headingAs, pinned, onPin, pinDisabled }: {
   window: MetricWindow;
   refreshKey?: number;
   source: MetricSource;
   meta: OtelMetricName;
+  /** 이 지표의 알림 규칙. 기준값은 원본 OTel 단위다. */
   rules: AlertRule[];
+  /** true면 상세 보기 내용(탐색 조작·시리즈 통계·분포·수집 정보)을 그린다. 보드가 대화 상자에 넣는다. */
   expanded?: boolean;
   onExpand?: () => void;
+  /** metricIdentity(meta)와 판정 순위(metricStatus) — 데이터가 바뀔 때마다 알린다. */
+  onRank?: (identity: string, rank: number) => void;
+  /** 알림 규칙 조회가 실패했으면 false — 상태는 '기준 확인 불가'. */
+  rulesAvailable?: boolean;
+  /** 카드 제목의 제목 수준. 위에 대상 머리(h2)가 있으면 h3(기본)이다. */
+  headingAs?: 'h2' | 'h3';
   pinned?: boolean;
   onPin?: () => void;
   pinDisabled?: boolean;
-  showTooltip: boolean;
-  onHover?: (name: string | null) => void;
 }) {
   const name = meta.metricName;
   const query = useMetricQuery();
@@ -56,7 +73,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const histogram = meta.metricType === 'histogram';
   // Sums with no computable rate (UpDownCounter, rows without a start time) fall back
   // to raw, unless the user asked for the rate explicitly.
-  const { chartData, series, truncatedSeries, gaps, display, skippedRatePoints, mode } = useMemo(() => {
+  const { chartData, series, truncatedSeries, display, skippedRatePoints, mode } = useMemo(() => {
     const built = buildMetricSeries(points, meta.unit, preferredMode);
     return autoMode && preferredMode === 'rate' && points.length > 0 && !hasFinite(built.chartData, built.series)
       ? { ...buildMetricSeries(points, meta.unit, 'raw'), mode: 'raw' as const }
@@ -64,90 +81,105 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   }, [points, meta.unit, preferredMode, autoMode]);
 
   const theme = useChartTheme();
-  const gradientId = useId().replace(/[^\w-]/g, '');
   const seriesColors = getSeriesPalette(theme);
-  // Rules are written in the raw OTel unit; the chart is drawn in the display unit.
-  const thresholds = (mode === 'rate' ? [] : rules).map(rule => ({ ...rule, threshold: Number((rule.threshold * display.factor).toPrecision(12)) }));
-  const maxValue = Math.max(0, ...thresholds.map(rule => rule.threshold), ...chartData.flatMap(row => series.map(item => row[item.key]).filter(Number.isFinite)));
   const { unit, factor } = display;
+  const from = Date.parse(displayedWindow.from);
+  const to = Date.parse(displayedWindow.to);
+  // Rules are written in the raw OTel unit; the chart is drawn in the display unit. A rate line has no raw rule to draw.
+  const thresholds = (mode === 'rate' ? [] : rules).map(rule => ({ ...rule, threshold: Number((rule.threshold * factor).toPrecision(12)) }));
+  const maxValue = Math.max(0, ...thresholds.map(rule => rule.threshold), ...chartData.flatMap(row => series.map(item => row[item.key]).filter(Number.isFinite)));
   const single = series.length === 1;
   const hasData = hasFinite(chartData, series);
   const title = metricTitle(meta);
-  const nameId = useId();
-  // 격자 패널은 크로스헤어를 공유하지만 툴팁은 마우스가 있는 패널에만 뜬다 — 키보드로 고른 값은 이 패널 아래 줄로 읽는다.
-  const kbd = useChartKeyboard(chartData.length);
-  const kbdRow = kbd.index === null ? undefined : chartData[kbd.index];
+  const identity = metricIdentity(meta);
 
-  // The line may be a rate but rules are raw, so a breach is judged on each series' latest raw point.
-  const latest = new Map<string, OtelMetricPoint>();
-  for (const point of points) {
-    const id = pointIdentity(point);
-    const previous = latest.get(id);
-    if (!previous || Date.parse(point.createdAt) >= Date.parse(previous.createdAt)) latest.set(id, point);
-  }
+  // 판정은 원본 표본으로 한다(선이 초당 증가량이어도 규칙은 원본 값). 못 읽었으면 판정 보류.
+  const status = metricStatus(meta, read.data && !pointsError ? points : null, rules, rulesAvailable);
+  useEffect(() => { onRank?.(identity, status.rank); }, [onRank, identity, status.rank]);
+
+  const labelOf = (point: OtelMetricPoint) => series.find(item => item.signature === pointIdentity(point))?.label
+    ?? metricSeriesLabel(point.attributes ?? {}, point.streamKey, point.streamLabel);
+  // 마지막 초과 표본: 원본 선일 때만 점을 찍는다(buildMetricSeries와 같은 초 단위 시각). 초당 증가량 선 위에 원본 값을 찍으면 축이 맞지 않는다.
+  const hit = status.hit;
+  const hitRule = hit && rules.find(rule => exceeds(hit.value, rule));
+  const hitTime = hit && Math.round(Date.parse(hit.createdAt) / 1000) * 1000;
+  const breach = hit && hitTime && mode === 'raw' ? {
+    value: hit.value * factor,
+    color: ruleColor(hitRule ?? {}),
+    // 이름표: `20:00 batch.commit 143건` — 시각 · 시리즈(여럿일 때) · 값과 단위. 글자색은 규칙의 심각도(선 색과 같다).
+    event: { time: hitTime, label: `${single ? '' : `${labelOf(hit)} `}${formatValue(hit.value * factor)}${unit}`, className: EVENT_TEXT[hitRule?.severity ?? ''] ?? 'text-text' },
+  } : undefined;
+
+  // 머리의 현재 값: 대표 시리즈(지금 넘은 시리즈, 아니면 첫 시리즈)의 최신 유효 표본.
+  const lead = (status.rank === 2 && hit && series.find(item => item.signature === pointIdentity(hit))) || series[0];
+  const latestRow = lead && hasData && !pointsError ? lastRow(chartData, lead.key) : undefined;
+  const stale = latestRow && to - latestRow.t > STALE_MS;
+  const kindCaption = histogram ? '평균' : mode === 'rate' ? '초당 증가량' : undefined;
+  const valueLine = (
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-intra">
+      <span className="whitespace-nowrap">
+        <span className={`type-kpi ${latestRow ? 'text-text' : 'text-text-faint'}`}>{latestRow ? formatValue(latestRow[lead.key]) : '–'}</span>
+        {latestRow && unit && <span className={`${unit === '%' ? '' : 'ml-0.5'} type-caption text-text-faint`}>{unit}</span>}
+      </span>
+      {latestRow && kindCaption && <span>{kindCaption}</span>}
+      {latestRow && !single && <Truncate text={lead.label} className="max-w-48" />}
+      <StatusLight tone={status.tone} label={status.label} />
+      {stale && latestRow && <span className="whitespace-nowrap">마지막 수신 <time dateTime={meta.lastReceivedAt ?? new Date(latestRow.t).toISOString()}>{formatTimeTick(meta.lastReceivedAt ? Date.parse(meta.lastReceivedAt) : latestRow.t)}</time></span>}
+    </span>
+  );
+
+  // The line may be a rate but rules are raw, so skipped rate points are only worth a note beyond each stream's first.
+  const streams = new Set(points.map(pointIdentity)).size;
   const flags = metricFlags(meta);
-  const summary = !hasData || pointsError || !read.data ? null
-    : single ? <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={mode === 'rate' ? '최근 계산값' : undefined} valueFormatter={formatValue} />
-    : <span className="type-caption text-text-muted">{series.length}개 시리즈</span>;
   const legend = !single && hasData && <ChartLegend items={series.map((item, index) => {
-    const value = lastFinite(chartData, item.key);
-    return { label: item.label, color: seriesColors[index % seriesColors.length], value: value === undefined ? undefined : `${formatValue(value)}${unit}` };
+    const row = lastRow(chartData, item.key);
+    return { label: item.label, color: seriesColors[index % seriesColors.length], dash: getSeriesDash(index), value: row ? `${formatValue(row[item.key])}${unit}` : undefined };
   })} />;
+  const plotSeries = series.map((item, index) => ({ key: item.key, label: single ? title : item.label, color: seriesColors[index % seriesColors.length], dash: getSeriesDash(index) }));
 
   return (
-    <div className="min-w-0 space-y-label">
+    <div className="h-full min-w-0">
       <ChartCard
-        // 격자와 단독 보기 모두 표시 이름이 제목이고 원본 이름은 아래 줄이다 — 패널을 눌러도 제목이 바뀌지 않는다.
-        // 단독 보기의 원본 이름은 머리의 설명 줄이다(제목 → 4px).
-        // 알림 규칙 기준선의 이름표도 이 줄이다(선 위 라벨은 곡선에 덮였다, chartMarks).
-        description={thresholdKey(ruleMarks(thresholds, unit), expanded && title !== name ? <span className="break-all font-mono">{name}</span> : undefined)}
-        title={expanded ? title : (
-          <HintTooltip content="크게 보기"><button type="button" onClick={onExpand} aria-describedby={nameId} className="block h-11 max-w-full truncate text-left underline-offset-4 hover:text-text hover:underline sm:h-10">
-            {title}
-          </button></HintTooltip>
-        )}
-        // A metric name is an identifier, so it reads in mono like other code.
-        // 제목 칸이 말줄임으로 넘침을 자르므로 버튼의 포커스 링이 들어갈 여백을 두고 같은 만큼 끌어당긴다.
-        titleClassName={`${title === name ? 'font-mono text-sm' : ''} ${expanded ? '' : '-m-1 p-1'}`}
+        as={headingAs}
+        // 상세 보기는 대화 상자 머리가 표시 이름이라 카드 제목은 원본 메트릭 이름이다(같은 제목이 두 번 보였다).
+        title={expanded ? name : title}
+        // 원본 메트릭 이름은 식별자라 mono다. 격자에서는 상세 보기로 옮겼다(제목 → 현재 값 4px).
+        titleClassName={expanded || title === name ? 'font-mono text-sm' : ''}
         wrapTitle={expanded}
-        className="min-w-0"
-        // 격자를 훑을 때 어느 패널이 확인 필요인지 보이게 상태를 제목 줄에 둔다(단독 보기는 아래 줄).
-        right={<div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-          {!expanded && flags.map(flag => <StatusLight key={flag.label} {...flag} />)}
-          <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>
+        className="h-full min-w-0"
+        description={valueLine}
+        rightOnTitleRow
+        right={<div className="flex items-center gap-1">
+          {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
+          {onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
         </div>}
       >
         {/* 카드 본문: 차트 위아래의 줄은 8px(label), 맨 아래 수집 정보는 24px(group)이다. 간격은 이 두 묶음이 갖는다. */}
         <div className="page-stack">
           <div className="space-y-label">
-        {expanded && <MetricExplorerControls data={read.options} pending={read.pending} sum={meta.metricType === 'sum'} mode={mode} />}
-        <div className="space-y-label">
-          {/* 원본 이름은 이미 보이는 글자라 따로 Tab 지점을 두지 않는다. 격자는 잘리므로 마우스 힌트만 남긴다. */}
-          {/* 격자는 원본 이름과 종류·단위를 왼쪽 두 줄로 묶고 요약을 같은 행에 둔다 — 세 줄이 따로 쌓여 차트가 밀렸다. */}
-          <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <div className="min-w-0">
-              {!expanded && <p id={nameId} className="truncate font-mono text-xs text-text-muted"><HintTooltip content={name}><span>{name}</span></HintTooltip></p>}
-              <p className="type-caption text-text-muted">{[histogram ? '평균' : mode === 'rate' ? '초당 증가량' : metricKind(meta.metricType), unit].filter(Boolean).join(', ')}</p>
+        {expanded && <div className="space-y-label">
+          <p className="type-caption text-text-muted">{[histogram ? '평균' : mode === 'rate' ? '초당 증가량' : metricKind(meta.metricType), unit].filter(Boolean).join(', ')}</p>
+          {meta.description && <p className="type-body text-text-muted">{meta.description}</p>}
+          {thresholds.length > 0 && <div className="type-caption text-text-muted">{thresholdKey(ruleMarks(thresholds, unit))}</div>}
+          {flags.length > 0 && <div className="flex flex-wrap gap-3">{flags.map(flag => <StatusLight key={flag.label} {...flag} />)}</div>}
+          {single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={mode === 'rate' ? '최근 계산값' : undefined} valueFormatter={formatValue} />}
+          <MetricExplorerControls data={read.options} pending={read.pending} sum={meta.metricType === 'sum'} mode={mode} />
+          <dl aria-label="메트릭 정보" className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-text-muted">
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <dt>마지막 측정</dt>
+              <dd><time dateTime={meta.lastAt}>{formatDateTime(meta.lastAt)}</time></dd>
             </div>
-            {summary}
-          </div>
-          {expanded && meta.description && <p className="type-body text-text-muted">{meta.description}</p>}
-          {expanded && flags.length > 0 && <div className="flex flex-wrap gap-3">{flags.map(flag => <StatusLight key={flag.label} {...flag} />)}</div>}
-        </div>
-        {expanded && <dl aria-label="메트릭 정보" className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-text-muted">
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <dt>마지막 측정</dt>
-            <dd><time dateTime={meta.lastAt}>{formatDateTime(meta.lastAt)}</time></dd>
-          </div>
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <dt>마지막 수신</dt><dd>{meta.lastReceivedAt ? <time dateTime={meta.lastReceivedAt}>{formatDateTime(meta.lastReceivedAt)}</time> : '기록 없음'}</dd>
-          </div>
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <dt>조회 구간</dt>
-            <dd>{formatTimeLabel(Date.parse(displayedWindow.from))} ~ {formatTimeLabel(Date.parse(displayedWindow.to))}</dd>
-          </div>
-        </dl>}
-        {read.pending && read.data && <p role="status" className="type-body text-text-muted">메트릭을 새로고침하고 있습니다…</p>}
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <dt>마지막 수신</dt><dd>{meta.lastReceivedAt ? <time dateTime={meta.lastReceivedAt}>{formatDateTime(meta.lastReceivedAt)}</time> : '기록 없음'}</dd>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <dt>조회 구간</dt>
+              <dd>{formatTimeLabel(from)} ~ {formatTimeLabel(to)}</dd>
+            </div>
+          </dl>
+        </div>}
+        {/* 격자는 16개가 한꺼번에 새로고침한다 — 안내 줄이 카드마다 생겼다 사라지며 격자를 흔들지 않게 상세 보기에만 둔다. */}
+        {expanded && read.pending && read.data && <p role="status" className="type-body text-text-muted">메트릭을 새로고침하고 있습니다…</p>}
         {quantiles?.truncated && <p role="status" className="type-body text-text-muted">분포 조회가 50,000개 포인트를 초과했습니다. 기간이나 Attribute 필터를 좁혀 주세요.</p>}
         {expanded && histogram && !pointsError && read.data !== null && (quantilesLoading || quantilesError) && (
           <div role={quantilesError ? 'alert' : 'status'} className="mb-4 flex flex-wrap items-center gap-3">
@@ -197,49 +229,11 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         ) : (
           // 차트 → 범례·시리즈 표·잘림 안내 8px(label).
           <div className="space-y-label">
-            <div
-              tabIndex={0}
-              role="group"
-              aria-label={`${title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`}
-              className="relative rounded-lg"
-              onKeyDown={kbd.onKeyDown}
-              onBlur={kbd.onBlur}
-              onMouseEnter={() => onHover?.(metricIdentity(meta))}
-              onMouseLeave={() => onHover?.(null)}
-            >
-              <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-                <ComposedChart data={chartData} syncId={expanded ? undefined : SYNC_ID} syncMethod="value" margin={CHART_MARGIN} accessibilityLayer={false}>
-                  {single && areaGradient(gradientId, seriesColors[0])}
-                  <CartesianGrid {...gridProps(theme)} />
-                  <XAxis {...timeXAxisProps(theme, [Date.parse(displayedWindow.from), Date.parse(displayedWindow.to)])} />
-                  <YAxis {...yAxisProps(theme)} {...niceYAxis(maxValue)} tickFormatter={value => formatAxisValue(value, unit)} />
-                  {rangeAreas(gaps, theme.tickColor, 0.06)}
-                  {thresholdLines(thresholds)}
-                  <Tooltip
-                    isAnimationActive={false}
-                    cursor={tooltipCursor(theme)}
-                    content={({ active, label, payload }) => showTooltip && (
-                      <ChartTooltip
-                        active={active}
-                        label={label}
-                        payload={payload as import('../../components/charts').TooltipPayloadItem[]}
-                        unit={unit}
-                        theme={theme}
-                        valueFormatter={formatValue}
-                      />
-                    )}
-                  />
-                  {single && <Area {...areaProps(gradientId)} connectNulls={mode !== 'rate'} dataKey={series[0].key} />}
-                  {series.map((item, index) => (
-                    <Line key={item.key} {...lineProps(seriesColors[index % seriesColors.length], theme)} connectNulls={mode !== 'rate'} strokeDasharray={getSeriesDash(index)} dataKey={item.key} name={item.label} />
-                  ))}
-                  {kbdRow && <ReferenceLine x={kbdRow.t} stroke={theme.tickColor} strokeDasharray="3 3" />}
-                </ComposedChart>
-              </ResponsiveContainer>
-              <ChartKeyboardReadout>
-                {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${single ? title : item.label} ${Number.isFinite(kbdRow[item.key]) ? `${formatValue(kbdRow[item.key])}${unit}` : '-'}`).join(', ')}`}
-              </ChartKeyboardReadout>
-            </div>
+            {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
+            <SharedTimeCursor inherit>
+              <MetricPlot title={title} rows={chartData} series={plotSeries} single={single} mode={mode} unit={unit} theme={theme}
+                window={[from, to]} maxValue={maxValue} thresholds={thresholds} breach={breach} />
+            </SharedTimeCursor>
             {/* 시리즈는 최대 6개라 범례를 줄바꿈으로 모두 보인다(높이를 제한하면 키보드로 스크롤할 수 없다). */}
             {!expanded && legend}
             {expanded && !single && (
@@ -249,6 +243,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
                   series={series.map((item, index) => ({
                     label: item.label,
                     color: seriesColors[index % seriesColors.length],
+                    dash: getSeriesDash(index),
                     values: chartData.map(row => Number(row[item.key])),
                   }))}
                   unit={unit}
@@ -261,7 +256,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         )}
 
         {/* A cumulative stream's first point never has a rate; only skips beyond that are worth a note. */}
-        {expanded && skippedRatePoints > latest.size && hasData && <p className="type-body text-text-muted">{`시작 정보 누락·재시작·겹친 구간 등 ${skippedRatePoints}개 포인트는 증가량을 계산하지 않았습니다.`}</p>}
+        {expanded && skippedRatePoints > streams && hasData && <p className="type-body text-text-muted">{`시작 정보 누락·재시작·겹친 구간 등 ${skippedRatePoints}개 포인트는 증가량을 계산하지 않았습니다.`}</p>}
         {read.data?.pointsTruncated && <p role="status" className="type-body text-text-muted">{`선택한 시리즈의 최근 ${read.data.pointLimit.toLocaleString()}개 포인트만 표시합니다. 기간이나 Attribute 필터를 좁혀 주세요.${histogram ? ' 분포는 선택한 시리즈의 전체 조회 기간을 기준으로 합니다.' : ''}`}</p>}
         {!expanded && read.data && (read.data.series.length > MAX_METRIC_SERIES || read.data.seriesTruncated) && <Button variant="ghost" size="sm" onClick={onExpand}>시리즈 선택하기 ({read.data.series.length}{read.data.seriesTruncated ? '+' : ''}개)</Button>}
         {expanded && selected === '[]' && <p className="type-body text-text-muted">선택한 시리즈가 없습니다. 시리즈를 선택하거나 기본 선택으로 돌아가세요.</p>}
@@ -275,6 +270,72 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         </div>
         {activeTraceId && <TracePanel traceId={activeTraceId} target={source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey }} onClose={() => setActiveTraceId(null)} />}
       </ChartCard>
+    </div>
+  );
+}
+
+/**
+ * 플롯 하나 — 커서 범위(SharedTimeCursor) 안에서 그려야 해서 따로 둔다. Recharts 툴팁·syncId는 쓰지 않는다:
+ * 포인터와 방향키가 고른 시각을 보드 전체에 나누고, 각 차트의 TimeReadout이 그 시각의 선과 값을 그린다.
+ */
+function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [from, to], maxValue, thresholds, breach }: {
+  title: string; rows: Row[]; series: { key: string; label: string; color: string; dash?: string }[]; single: boolean; mode: 'raw' | 'rate';
+  unit: string; theme: ChartTheme; window: [number, number]; maxValue: number;
+  thresholds: AlertRule[]; breach?: { value: number; color: string; event: ChartEvent };
+}) {
+  const gradientId = useId().replace(/[^\w-]/g, '');
+  const setTime = useTimeCursor();
+  const kbd = useChartKeyboard(rows.length);
+  const kbdRow = kbd.index === null ? undefined : rows[kbd.index];
+  const kbdT = kbdRow?.t;
+  useEffect(() => {
+    if (kbdT === undefined) return;
+    setTime(kbdT);
+    return () => setTime(null);
+  }, [kbdT, setTime]);
+  const times = rows.map(row => row.t);
+  // 표본 간격의 2배 안에 값이 없으면 그 시각은 수집 공백이다(splitGaps·windowGaps와 같은 기준).
+  const tolerance = 2 * (medianStep(times) || (to - from) / 60);
+  const gaps = windowGaps(times, [from, to]);
+  const yAxis = niceYAxis(maxValue);
+  const yMax = yAxis.domain[1];
+
+  return (
+    <div
+      tabIndex={0}
+      role="group"
+      aria-label={`${title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`}
+      className="relative rounded-lg"
+      onKeyDown={kbd.onKeyDown}
+      onBlur={kbd.onBlur}
+      onPointerMove={event => {
+        const time = pointerTime(event, INSET, [from, to]);
+        setTime(time === null ? null : nearestRow(rows, time, tolerance)?.t ?? time);
+      }}
+      onPointerLeave={() => setTime(null)}
+    >
+      <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+        <ComposedChart data={rows} margin={MARGIN} accessibilityLayer={false}>
+          {single && areaGradient(gradientId, series[0].color)}
+          <CartesianGrid {...gridProps(theme)} />
+          <XAxis {...timeXAxisProps(theme, [from, to])} />
+          <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={value => formatAxisValue(value, unit)} />
+          {rangeAreas(gaps, theme.tickColor, 0.06)}
+          {thresholdLines(thresholds)}
+          {single && <Area {...areaProps(gradientId)} connectNulls={mode !== 'rate'} dataKey={series[0].key} />}
+          {series.map(item => (
+            <Line key={item.key} {...lineProps(item.color, theme)} connectNulls={mode !== 'rate'} strokeDasharray={item.dash} dataKey={item.key} name={item.label} />
+          ))}
+          {/* 마지막 초과: 점에서 플롯 위 이름표까지 점선으로 잇는다. */}
+          {breach && <ReferenceLine segment={[{ x: breach.event.time, y: breach.value }, { x: breach.event.time, y: yMax }]} stroke={breach.color} strokeDasharray="2 2" />}
+          {breach && <ReferenceDot x={breach.event.time} y={breach.value} r={4} fill={breach.color} stroke={theme.surfaceColor} strokeWidth={2} />}
+        </ComposedChart>
+      </ResponsiveContainer>
+      <ChartAnnotations inset={INSET} from={from} to={to} yMax={yMax} rules={thresholds} unit={unit} format={formatValue} gaps={gaps} event={breach?.event} />
+      <TimeReadout from={from} to={to} rows={rows} series={series} theme={theme} unit={unit} format={formatValue} inset={INSET} tolerance={tolerance} />
+      <ChartKeyboardReadout srOnly>
+        {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${item.label} ${Number.isFinite(kbdRow[item.key]) ? `${formatValue(kbdRow[item.key])}${unit}` : '-'}`).join(', ')}`}
+      </ChartKeyboardReadout>
     </div>
   );
 }

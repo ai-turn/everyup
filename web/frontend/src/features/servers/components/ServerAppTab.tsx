@@ -8,7 +8,8 @@ import { useHeldToken } from '../../../hooks/useHeldToken';
 import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTelemetrySetupDialog';
 import { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
 import { connectAction, connectDone, connectName } from '../../connections/connectCopy';
-import { DockerLogsSection, DockerMetricsSection, DockerRequestsSection } from '../../docker/DockerDataSections';
+import { DockerLogsSection, DockerRequestsSection } from '../../docker/DockerDataSections';
+import { ServerMetrics } from '../../metrics/ServerMetrics';
 import { AppTabPanel } from '../app/AppTabPanel';
 import { DEFAULT_APP_TAB } from '../app/appTabs';
 import { appPath, serverPath } from '../serverPaths';
@@ -48,8 +49,8 @@ const STATE_ORDER: Record<StatusTone, number> = { error: 0, warn: 1, healthy: 2,
 export interface AppScopeItem { app: ObservedService; status: PanelStatus }
 
 /**
- * 로그·API 요청·메트릭 탭(DESIGN.md §4.7). 앱이 없으면 연결 안내, 있으면 앱 범위 줄(`AppScopeBar`) 아래에 고른 앱의 데이터를 바로 보인다.
- * 데이터 조회가 모두 앱 하나 단위라(`/observed-services/:id/...`) 여러 앱을 합쳐 보이지 않는다. 고른 앱은 주소의 `?app=`이다.
+ * 로그·API 요청은 한 앱의 데이터를, 메트릭은 앱·컨테이너 전체의 차트를 보인다(DESIGN.md §4.7). 앱이 없으면 연결 안내, 있으면 범위 줄
+ * (`AppScopeBar`, 메트릭은 대상 선택기를 넣은 `ScopeBar`) 아래에 데이터를 바로 보인다. 고른 대상은 주소의 `?app=`(메트릭은 `?container=`도)이다.
  */
 export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSlot, capability, refreshToken }: ServerCapabilityTabProps & { capability: AppCapability }) {
   const navigate = useNavigate();
@@ -95,7 +96,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     await onChanged();
     setAdding(false);
     toast.success(connectDone(capability));
-    navigate(`${serverPath(serverId, capability)}?app=${encodeURIComponent(id)}`, { state: { focusPanel: true } });
+    navigate(`${serverPath(serverId, capability)}?app=${encodeURIComponent(id)}${searchParams.has('range') ? `&range=${range}` : ''}`, { state: { focusPanel: true } });
   };
   const closeSetup = () => {
     if (created.current) return;
@@ -113,11 +114,16 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     ? <DockerLogsSection serverId={serverId} agentId={docker.id} containers={row.targets.containers} refreshKey={refreshToken} />
     : capability === 'api'
       ? <DockerRequestsSection agentId={docker.id} refreshKey={refreshToken} />
-      : <DockerMetricsSection serverId={serverId} agentId={docker.id} containers={row.targets.containers} refreshKey={refreshToken} />);
+      : null);
 
   const content = () => {
     // 이전 목록에 앱이 없어도 다시 불러오지 못했으면 연결되지 않았다고 단정하지 않는다.
     if (unknown || (stale && !selected)) return <LoadErrorBanner inline title={`${connectName(capability)} 연결 정보를 불러오지 못했습니다`} onRetry={onRetry} />;
+    if (capability === 'metrics' && (items.length || docker)) {
+      return <ServerMetrics serverId={serverId} apps={items.map(item => item.app)} agentId={docker?.id}
+        containers={row.targets.containers} refreshKey={refreshToken} range={range}
+        bar={(picker) => <ScopeBar compact range={range} onRangeChange={setRange} action={connectButton('secondary', true)}>{picker}</ScopeBar>} />;
+    }
     if (!selected) {
       if (dockerSection) return dockerSection;
       return <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>{connectButton()}</ConnectPrompt>;
@@ -140,7 +146,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     <>
       {content()}
       {/* 앱이 있으면 연결 버튼은 앱 범위 줄에 있다. Docker 데이터만 있을 때는 탭 줄의 조작 자리다. */}
-      {!unknown && !selected && docker && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
+      {!unknown && !selected && docker && capability !== 'metrics' && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
       {adding && <DirectTelemetrySetupDialog signal={SIGNAL[capability]} serverName={row.server.name}
         description={copy.dialogDescription} serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
         onCreated={(service) => void finishCreate(service.id)} />}
@@ -149,8 +155,31 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
 }
 
 /**
+ * 범위 줄의 틀: 왼쪽에 대상(선택기·이름·상태), 오른쪽에 기간과 연결 버튼. 로그·API 요청·메트릭 탭이 같이 쓴다.
+ * compact: 왼쪽이 선택기 하나뿐이면(메트릭) 휴대폰에서도 한 줄이다. 첫 화면에서 요약 줄과 첫 차트가 하단 내비게이션 위에 보인다.
+ */
+export function ScopeBar({ children, range, onRangeChange, action, compact = false }: {
+  children: ReactNode;
+  range: GlobalTimeRange;
+  onRangeChange: (range: GlobalTimeRange) => void;
+  action: ReactNode;
+  compact?: boolean;
+}) {
+  return (
+    <div data-app-scope className={`flex items-center gap-x-4 gap-y-2 ${compact ? 'max-sm:gap-x-2' : 'flex-wrap'}`}>
+      <div className={`flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 type-body ${compact ? 'max-sm:flex-1' : ''}`}>{children}</div>
+      {/* 휴대폰에서는 기간과 연결 버튼(아이콘만)이 한 줄이다. 320px에서 버튼 글자까지 두면 두 줄로 갈라졌다. */}
+      <div className={`ml-auto flex shrink-0 items-center justify-end gap-2 ${compact ? '' : 'max-sm:w-full max-sm:justify-between'}`}>
+        <TimeRangePicker value={range} onChange={onRangeChange} />
+        {action}
+      </div>
+    </div>
+  );
+}
+
+/**
  * 앱 범위 줄: 앱이 둘 이상이면 앱 선택(하나면 앱 이름), 고른 앱의 수집 상태와 마지막 수신, 오른쪽에 기간과 연결 버튼.
- * 로그·API 요청·메트릭 탭이 같이 쓴다. 앱 이름(둘 이상이면 `앱 정보`)은 그 앱의 페이지(연결 정보, 알림 규칙, 옮기기)로 간다.
+ * 로그·API 요청 탭이 쓴다. 앱 이름(둘 이상이면 `앱 정보`)은 그 앱의 페이지(연결 정보, 알림 규칙, 옮기기)로 간다.
  */
 export function AppScopeBar({ serverId, capability, items, selected, onSelect, range, onRangeChange, action }: {
   serverId: string;
@@ -165,27 +194,20 @@ export function AppScopeBar({ serverId, capability, items, selected, onSelect, r
   const { app, status } = selected;
   const page = appPath(serverId, app.id, DEFAULT_APP_TAB[capability]);
   return (
-    <div data-app-scope className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 type-body">
-        {items.length > 1
-          ? (
-            <Select aria-label="앱" value={app.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-56">
-              {/* 선택지는 이름만이다. 상태를 붙이면 닫힌 상자가 옆의 상태를 한 번 더 말했다. 문제가 있는 앱은 맨 위라 처음에 보인다. */}
-              {items.map((item) => <option key={item.app.id} value={item.app.id}>{item.app.name}</option>)}
-            </Select>
-          )
-          // 긴 이름은 자르지 않고 줄을 바꾼다(앱 표의 이름 열과 같다).
-          : <Link to={page} className="min-w-0 wrap-anywhere font-medium text-text link-underline max-sm:min-h-11 max-sm:content-center">{app.name}</Link>}
-        <StatusLight tone={status.tone} label={status.label} />
-        {!status.stale && app.lastSeenAt && <span className="tabular-nums text-text-muted">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
-        {items.length > 1 && <Link to={page} className="text-text link-underline max-sm:min-h-11 max-sm:content-center">앱 정보</Link>}
-      </div>
-      {/* 휴대폰에서는 기간과 연결 버튼(아이콘만)이 한 줄이다. 320px에서 버튼 글자까지 두면 두 줄로 갈라졌다. */}
-      <div className="ml-auto flex items-center justify-end gap-2 max-sm:w-full max-sm:justify-between">
-        <TimeRangePicker value={range} onChange={onRangeChange} />
-        {action}
-      </div>
-    </div>
+    <ScopeBar range={range} onRangeChange={onRangeChange} action={action}>
+      {items.length > 1
+        ? (
+          <Select aria-label="앱" value={app.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-56">
+            {/* 선택지는 이름만이다. 상태를 붙이면 닫힌 상자가 옆의 상태를 한 번 더 말했다. 문제가 있는 앱은 맨 위라 처음에 보인다. */}
+            {items.map((item) => <option key={item.app.id} value={item.app.id}>{item.app.name}</option>)}
+          </Select>
+        )
+        // 긴 이름은 자르지 않고 줄을 바꾼다(앱 표의 이름 열과 같다).
+        : <Link to={page} className="min-w-0 wrap-anywhere font-medium text-text link-underline max-sm:min-h-11 max-sm:content-center">{app.name}</Link>}
+      <StatusLight tone={status.tone} label={status.label} />
+      {!status.stale && app.lastSeenAt && <span className="tabular-nums text-text-muted">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
+      {items.length > 1 && <Link to={page} className="text-text link-underline max-sm:min-h-11 max-sm:content-center">앱 정보</Link>}
+    </ScopeBar>
   );
 }
 

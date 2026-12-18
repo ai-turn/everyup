@@ -50,7 +50,17 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
     // 웹폰트가 늦게 도착하면(font-display: swap) 탭 폭이 바뀌어 맞춘 위치가 어긋난다. 글꼴이 준비되면 한 번 더 맞춘다.
     let live = true;
     void document.fonts?.ready.then(() => { if (live) reveal(); });
-    return () => { live = false; };
+    // 넓은 화면에서 창을 줄이면 탭 줄(폭이 부모를 따라간다)이 좁아져 선택 탭이 밀려난다. 폭이 바뀔 때만 다시 맞춘다 —
+    // 높이만 바뀌거나(보조 문구·상태 점) 처음 관찰을 시작할 때는 사용자가 손으로 민 위치를 되돌리지 않는다.
+    const list = listRef.current;
+    let width = list?.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (!list || list.clientWidth === width) return;
+      width = list.clientWidth;
+      reveal();
+    });
+    if (list) observer.observe(list);
+    return () => { live = false; observer.disconnect(); };
   }, [active]);
 
   // 탭 줄이 넘치면 가려진 쪽에 꺾쇠를 보인다. 줄 끝이 탭의 빈 좌우 여백에서 끊기면 흐림(scroll-strip)이 빈칸에 걸려

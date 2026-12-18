@@ -1,0 +1,142 @@
+import type { OtelMetricName, OtelMetricPoint } from '../services/api';
+
+// 데모 앱·컨테이너의 OTel 지표 24시간. 최근 1시간은 1분, 그 앞은 5분 간격이다(지표·시리즈마다 약 340점).
+// 6시간·24시간 차트가 비지 않으면서 데모 시작이 느려지지 않는 밀도다. 기준 초과 판정은 mockRouter가 이 표본과 데모 규칙으로 한다.
+
+const MiB = 1_048_576;
+
+/** 기간 중 값이 peak로 오르는 일. from·to는 몇 분 전, to=0은 지금까지 이어지는 일(진행 중이라 attention·partial-failure에만 있다). */
+interface Episode { from: number; to: number; peak: number }
+
+interface MetricSpec {
+  name: string;
+  type: OtelMetricName['metricType'];
+  unit: string;
+  base: number;
+  /** 평소 흔들림(base의 비율) */
+  swing?: number;
+  /** 시리즈 속성(histogram은 operation.name, 그 밖은 아래 seriesKey). 둘째 시리즈부터 값이 25%씩 낮다 — 첫 시리즈가 판정을 정한다. */
+  series?: string[];
+  seriesKey?: string;
+  /** 누적 sum: 분당 증가량 */
+  rate?: number;
+  episodes?: Episode[];
+  /** 수집이 끊긴 구간 [몇 분 전부터, 몇 분 전까지] */
+  gap?: [number, number];
+  /** 진행 중 장애: 마지막 수신이 이 분만큼 전에 멈췄다 */
+  stale?: number;
+}
+
+const histogram = (name: string, base: number, series: string[], extra: Partial<MetricSpec> = {}): MetricSpec =>
+  ({ name, type: 'histogram', unit: 's', base, swing: 0.25, series, ...extra });
+const memory = (name: string, mib: number, extra: Partial<MetricSpec> = {}): MetricSpec =>
+  ({ name, type: 'gauge', unit: 'By', base: mib * MiB, swing: 0.05, ...extra });
+
+// 서비스 ID(직접 연결 앱) 또는 컨테이너 키별 지표. 없으면 아래 defaultSpecs다.
+const specs: Record<string, MetricSpec[]> = {
+  // db-primary-01(혼합): catalog-worker 응답 시간이 지금 기준(0.5초) 초과, JVM 메모리는 7분째 수신 없음.
+  observed_mock_catalog: [
+    histogram('http.server.request.duration', 0.32, ['batch.process', 'batch.commit'], { episodes: [{ from: 30, to: 0, peak: 0.9 }] }),
+    memory('jvm.memory.used', 410, { stale: 7 }),
+    { name: 'http.server.active_requests', type: 'sum', unit: '1', base: 14, swing: 0.4 },
+  ],
+  // db-primary-01의 Docker 컨테이너: 대기 연결이 기준(20)을 넘었다가 회복, backup-runner에는 기준이 없다.
+  'db:pgbouncer': [
+    { name: 'pgbouncer.pools.client.active', type: 'gauge', unit: '{connection}', base: 64, swing: 0.3 },
+    { name: 'pgbouncer.pools.client.waiting', type: 'gauge', unit: '{connection}', base: 2, swing: 0.5, episodes: [{ from: 180, to: 140, peak: 35 }] },
+    memory('process.memory.usage', 24),
+  ],
+  'db:backup-runner': [
+    histogram('backup.duration', 95, ['full', 'wal']),
+    { name: 'backup.bytes.written', type: 'sum', unit: 'By', base: 0, rate: 48 * MiB },
+    { name: 'process.cpu.utilization', type: 'gauge', unit: '1', base: 0.1, swing: 0.5 },
+  ],
+  // batch-host-01(일반): notification-worker는 기준 이내·미설정, billing-worker는 메모리 초과·대기열 회복·CPU 수집 공백.
+  observed_mock_notifications: [
+    histogram('messaging.process.duration', 0.075, ['email.send', 'push.send']),
+    { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 18, swing: 0.4 },
+    memory('process.memory.usage', 220),
+    { name: 'messaging.client.sent.messages', type: 'sum', unit: '{message}', base: 0, rate: 40 },
+  ],
+  observed_mock_billing: [
+    histogram('messaging.process.duration', 0.64, ['batch.process', 'batch.commit']),
+    { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 30, swing: 0.3, episodes: [{ from: 260, to: 200, peak: 160 }] },
+    { name: 'billing.jobs.completed', type: 'sum', unit: '{job}', base: 1000, rate: 20, series: Array.from({ length: 8 }, (_, i) => `worker-${i + 1}`), seriesKey: 'host.name' },
+    memory('process.memory.usage', 380, { episodes: [{ from: 50, to: 0, peak: 640 * MiB }] }),
+    { name: 'process.cpu.utilization', type: 'gauge', unit: '1', base: 0.42, swing: 0.2, gap: [300, 180] },
+  ],
+  // worker-cluster(Docker): notification-worker 대기열 초과, redis 메모리 회복, catalog-worker JVM 메모리 기준 이내.
+  'jobs:notification-worker': [
+    histogram('messaging.process.duration', 0.075, ['email.send', 'push.send']),
+    { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 40, swing: 0.3, episodes: [{ from: 40, to: 0, peak: 260 }] },
+    memory('process.memory.usage', 190),
+  ],
+  redis: [
+    { name: 'redis.clients.connected', type: 'gauge', unit: '{connection}', base: 42, swing: 0.2 },
+    memory('redis.memory.used', 180, { episodes: [{ from: 840, to: 720, peak: 300 * MiB }] }),
+    { name: 'redis.commands.processed', type: 'sum', unit: '{command}', base: 0, rate: 5200 },
+  ],
+};
+specs['jobs:catalog-worker'] = specs.observed_mock_catalog.map(({ episodes: _episodes, stale: _stale, ...spec }) => spec);
+
+// 따로 정하지 않은 서비스: HTTP 경로가 있으면 응답 시간·메모리, 없으면 처리 시간·대기열. 기준이 없다.
+function defaultSpecs(serviceName: string, routes: string[], latency: number): MetricSpec[] {
+  if (serviceName === 'catalog-worker') return specs['jobs:catalog-worker'];
+  return routes.length
+    ? [histogram('http.server.request.duration', latency / 1000, routes.slice(0, 2)), memory('process.memory.usage', 180)]
+    : [histogram('messaging.process.duration', latency / 1000, ['batch.process', 'batch.commit']), { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 14, swing: 0.5 }];
+}
+
+// 최근 1시간은 1분, 그 앞 23시간은 5분 간격. 오래된 것부터.
+const OFFSETS = [...Array.from({ length: 276 }, (_, i) => 1440 - i * 5), ...Array.from({ length: 61 }, (_, i) => 60 - i)];
+
+function episodeShape(m: number, { from, to }: Episode) {
+  if (m > from || m < to) return 0;
+  if (to === 0) return Math.min(1, (from - m) / (from * 0.6)); // 진행 중: 올라가서 지금까지 머문다
+  const t = (from - m) / (from - to);
+  return Math.min(1, 1.6 * (1 - Math.abs(2 * t - 1)));
+}
+
+export function createMetricTelemetry(
+  serviceId: string, serviceName: string, index: number, baseId: number,
+  /** HTTP 경로 템플릿(`/v1/orders`)과 평소 지연(ms) */
+  routes: string[], latency: number, withIncident: boolean,
+): { metricNames: OtelMetricName[]; metricPoints: Record<string, OtelMetricPoint[]> } {
+  const list = specs[serviceId] ?? defaultSpecs(serviceName, routes, latency);
+  const now = Date.now();
+  let id = baseId * 1000;
+  const metricNames: OtelMetricName[] = [];
+  const metricPoints: Record<string, OtelMetricPoint[]> = {};
+  for (const [metricIndex, spec] of list.entries()) {
+    const episodes = (spec.episodes ?? []).filter(e => e.to > 0 || withIncident);
+    const series = spec.series ?? [''];
+    const points: OtelMetricPoint[] = [];
+    for (const m of OFFSETS) {
+      if (spec.gap && m <= spec.gap[0] && m > spec.gap[1]) continue;
+      if (withIncident && spec.stale && m < spec.stale) continue;
+      const wave = Math.sin((1440 - m) / (23 + metricIndex * 7 + index));
+      const createdAt = new Date(now - m * 60_000).toISOString();
+      series.forEach((name, s) => {
+        let value: number;
+        if (spec.rate) value = spec.base + (1440 + 60 - m) * spec.rate * (1 - s * 0.1);
+        else {
+          const usual = spec.base * (1 + (spec.swing ?? 0) * wave);
+          value = episodes.reduce((v, e) => v + (e.peak - usual) * episodeShape(m, e), usual) * (1 - s * 0.25);
+          // 초와 비율(utilization)만 소수다. 개수·바이트는 정수.
+          value = spec.unit === 's' ? value : spec.name.endsWith('.utilization') ? Math.min(1, Math.max(0, value)) : Math.max(0, Math.round(value));
+        }
+        points.push({
+          id: id++, metricName: spec.name, metricType: spec.type, unit: spec.unit,
+          attributes: name ? { [spec.seriesKey ?? 'operation.name']: name } : {},
+          value,
+          ...(spec.type === 'histogram' ? { count: 20, total: value * 20 } : {}),
+          ...(spec.rate ? { temporality: 2, isMonotonic: true, startTimeUnixNano: (now - 1500 * 60_000) * 1_000_000 } : {}),
+          createdAt,
+        });
+      });
+    }
+    metricNames.push({ metricName: spec.name, metricType: spec.type, unit: spec.unit, lastAt: points[points.length - 1].createdAt });
+    metricPoints[spec.name] = points;
+  }
+  return { metricNames, metricPoints };
+}

@@ -5,6 +5,8 @@ const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 
 export const additionalAgents: ConnectedAgent[] = [
   { id: 'agent_demo_03', name: 'worker-cluster', version: '0.3.0', lastSeenAt: ago(0.2), createdAt: ago(20_160), updatedAt: ago(0.2), profile: { kind: 'all-in-one', capabilities: ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] } },
+  // db-primary-01에 합쳐진 Docker Collector(혼합 서버: 직접 연결 앱 + 컨테이너). 메트릭만 모아 서버의 로그·인프라 출처는 그대로다.
+  { id: 'agent_demo_05', name: 'db-sidecars', serverId: 'server_mock_db_primary_01', version: '0.3.0', lastSeenAt: ago(0.3), createdAt: ago(4320), updatedAt: ago(0.3), profile: { kind: 'custom', capabilities: ['metrics'] } },
   { id: 'agent_demo_04', name: 'edge-node', version: '0.3.0', lastSeenAt: ago(0.4), createdAt: ago(8640), updatedAt: ago(0.4), profile: { kind: 'all-in-one', capabilities: ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] } },
 ];
 
@@ -15,6 +17,8 @@ export const additionalDockerServices: AgentServiceFlat[] = [
   { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:nginx', name: 'nginx', checkType: 'http', endpoint: 'http://nginx/health', image: 'nginx:1.27-alpine', lastLatency: '12ms' },
   { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:search-api', name: 'search-api', runtime: 'go', checkType: 'http', endpoint: 'http://search-api:8080/health', image: 'ghcr.io/shop/search:2.1.0', lastLatency: '67ms' },
   { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:inventory-api', name: 'inventory-api', runtime: 'python', checkType: 'http', endpoint: 'http://inventory-api:8000/health', image: 'ghcr.io/shop/inventory:0.9.4', lastLatency: '32ms' },
+  { agentId: 'agent_demo_05', agentName: 'db-sidecars', key: 'db:pgbouncer', name: 'pgbouncer', checkType: 'tcp', endpoint: 'pgbouncer:6432', image: 'bitnami/pgbouncer:1.23.1', lastLatency: '2ms' },
+  { agentId: 'agent_demo_05', agentName: 'db-sidecars', key: 'db:backup-runner', name: 'backup-runner', checkType: 'tcp', endpoint: 'backup-runner:9187', image: 'ghcr.io/shop/backup-runner:0.4.2', lastLatency: '4ms' },
 ].map(service => ({ ...service, healthy: true, seen: true, silenced: false, restartCount: 0, startedAt: ago(4320), lastStatus: service.checkType === 'http' ? 200 : 0, observedAt: ago(0.3), updatedAt: ago(0.3) }));
 
 export const additionalObservedServices: ObservedService[] = ([

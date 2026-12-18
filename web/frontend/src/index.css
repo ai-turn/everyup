@@ -610,3 +610,18 @@ body {
     border-radius: 9999px;
   }
 }
+
+/* 메트릭 보드의 격자(DESIGN.md §4.2 메트릭 탐색): 휴대폰 1열, lg 2열, 1700px 이상 3열. 마지막 줄은 남는 칸 없이 폭을 나눠 채운다
+   (grid는 빈 칸을 남긴다). 검색에서 뺀 칸은 hidden이라 줄 계산에 들지 않는다. 같은 줄의 카드는 높이를 맞춘다.
+   3열 자리에서는 본문 틀(MainLayout의 max-w-290, 1160px)을 100rem까지 넓힌다. 1160px 안의 3열은 카드가 350px로 좁아 축 글자가 겹쳤다. */
+.metric-grid { display: flex; flex-wrap: wrap; gap: var(--spacing-tile, 1rem); }
+.metric-grid > div { flex: 1 1 100%; min-width: 0; }
+.metric-grid > div > div, .metric-grid > div > div > section { height: 100%; }
+@media (min-width: 1024px) {
+  .metric-grid > div { flex-basis: calc((100% - 1rem) / 2); }
+}
+@media (min-width: 1700px) {
+  .metric-grid > div { flex-basis: calc((100% - 2rem) / 3); }
+  /* 본문만 넓히면 상단 바의 경로와 꼬리말이 1160px에 남아 h1과 어긋났다. 셋이 같은 틀(max-w-290)이다. */
+  body:has([data-metrics-board]) .max-w-290 { max-width: 100rem; }
+}

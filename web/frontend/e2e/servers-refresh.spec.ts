@@ -509,9 +509,9 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
   await pickApp(page, 'orders-api');
   await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
+  // 메트릭 탭은 앱 범위 줄 대신 대상 선택과 대상 묶음이다. 이전 앱이 남는다.
   await tablist(page).getByRole('tab', { name: /^메트릭/ }).click();
-  await expect(appScope(page).getByRole('link', { name: 'billing-api' })).toBeVisible();
-  await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { level: 2, name: 'billing-api', exact: true })).toBeVisible();
 
   // 앱 페이지는 서버 데이터를 새로 불러온다. 처음부터 실패하면 앱이 없다고 하지 않고 불러오지 못했다고 한다.
   await tablist(page).getByRole('tab', { name: /^로그/ }).click();
@@ -539,8 +539,8 @@ test('the metrics panel of an app over a threshold says so, like its tab', async
   });
   await page.goto('./servers/s1/metrics');
   await expect(tablist(page).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
-  await expect(appScope(page).getByText('임계값 초과', { exact: true })).toBeVisible();
-  await appScope(page).getByRole('link', { name: 'orders-api' }).click();
+  // 메트릭 탭의 대상 묶음 이름이 그 앱의 페이지로 간다.
+  await panel(page).getByRole('heading', { level: 2, name: 'orders-api', exact: true }).getByRole('link').click();
   // 앱 페이지의 상태 줄과 메트릭 탭도 같은 판정이다.
   const statusLine = appHeader(page).getByText('연결 중지', { exact: true }).locator('xpath=ancestor::div[1]');
   await expect(statusLine.getByText('임계값 초과', { exact: true })).toBeVisible();

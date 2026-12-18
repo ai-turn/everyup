@@ -42,6 +42,21 @@ test.describe('docker server', () => {
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Apayment-worker\?tab=logs&range=24h&pattern=/);
   });
 
+  // 데모: agent_demo_03의 컨테이너 셋이 메트릭을 보낸다(SCENARIOS.md). 메트릭 탭은 대표값 표 없이 컨테이너마다 차트를 그리고,
+  // 컨테이너 하나로 좁히면 주소의 ?container=에 남는다.
+  test('the metrics tab draws the charts of each container without a table step', async ({ page }) => {
+    await page.goto('./servers/agent_demo_03/metrics?range=24h');
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('heading', { level: 2, name: 'notification-worker', exact: true })).toBeVisible();
+    await expect(panel.getByRole('heading', { level: 2, name: 'redis', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: '대기 중인 메시지 상세 보기' }).first()).toBeVisible();
+    await expect(panel.getByRole('table')).toHaveCount(0);
+    await page.getByRole('combobox', { name: '메트릭 대상' }).click();
+    await page.getByRole('option', { name: 'redis · 컨테이너', exact: true }).click();
+    await expect(page).toHaveURL(/\/servers\/agent_demo_03\/metrics\?range=24h&container=[^&]*redis$/);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['redis']);
+  });
+
   test('a container opens under its server and returns to the containers tab', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('./servers/agent_demo_01/containers');

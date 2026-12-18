@@ -108,7 +108,7 @@ test('the old Docker connect address opens server adding with Docker Collector c
 });
 
 // 탭 매핑은 serverPaths.test.ts의 legacyAgentPath가 본다. 여기서는 이동, 쿼리·해시, 뒤로 가기를 본다.
-for (const [old, tab] of [['/infrastructure', '/infrastructure']] as const) {
+for (const [old, tab] of [['/infrastructure', '/infrastructure'], ['/metrics', '/metrics']] as const) {
   test(`the old Docker environment address agents/:id${old} goes to the server${tab || ' overview'} with its query and hash`, async ({ page }) => {
     await page.goto('./servers');
     await page.goto(`./agents/agent_demo_01${old}?range=24h#x`);

@@ -21,6 +21,7 @@ export function ChartCard({
   className = '',
   alignRows = false,
   compactHeader = false,
+  rightOnTitleRow = false,
   children,
 }: {
   title: ReactNode;
@@ -41,6 +42,8 @@ export function ChartCard({
   alignRows?: boolean;
   /** 수치만 있는 머리는 조작용 40px 줄 대신 24px 줄을 쓴다. 좁은 화면에서도 플롯을 먼저 읽게 한다. */
   compactHeader?: boolean;
+  /** 오른쪽 칸이 작은 아이콘 조작(상세 보기·고정)이면 좁은 카드에서도 제목 줄에 남고, 설명은 늘 그 아래 줄이다. */
+  rightOnTitleRow?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -57,15 +60,15 @@ export function ChartCard({
       {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). 그래서 간격 표시를 두지 않는다. */}
       <div data-gap-after={alignRows ? undefined : compactHeader ? 'label' : 'heading'} data-gap-after-sm={!alignRows && compactHeader ? 'heading' : undefined}
         className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
-        <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center`}>
+        <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : ''}`}>
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
             <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
             {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
           </div>
         </div>
         {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다. */}
-        {description && <div data-gap="intra" className="basis-full type-caption-stack text-text-muted @md:order-last">{description}</div>}
-        {right && <div className={`min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
+        {description && <div data-gap="intra" className={`basis-full type-caption-stack text-text-muted ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}>{description}</div>}
+        {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
       </div>
       <div className="@container min-w-0">{children}</div>
     </section>
@@ -77,9 +80,10 @@ export function ChartCard({
  * 아래에 자리를 늘 두면 x축 이름 아래 28px 빈 띠가 남았고, 고를 때 자리를 만들면 아래 카드가 밀렸다.
  * 고르기 전에는 화면에서만 숨긴다(라이브 영역은 유지).
  */
-export function ChartKeyboardReadout({ children }: { children?: ReactNode }) {
+export function ChartKeyboardReadout({ children, srOnly = false }: { children?: ReactNode; srOnly?: boolean }) {
   return (
-    <p aria-live="polite" className={children
+    // srOnly: 동시 커서(TimeReadout)가 같은 값을 화면에 띄우는 차트는 낭독만 한다 — 상자가 둘 겹치지 않게.
+    <p aria-live="polite" className={children && !srOnly
       ? 'pointer-events-none absolute top-0 right-2 max-w-[calc(100%-3.5rem)] rounded-lg border border-border bg-surface px-2 py-1 type-caption tabular-nums text-text-muted shadow-lg'
       : 'sr-only'}>
       {children}
@@ -129,6 +133,8 @@ interface ChartTooltipProps {
   labelFormatter?: (label?: string | number) => ReactNode;
   /** 상자 맨 아래 안내 한 줄 — 예: 막대를 누르면 무엇이 되는지. */
   footer?: ReactNode;
+  /** 동시 커서의 값 상자 — 여러 차트에 한꺼번에 뜨므로 작게(글자 12px, 최소 폭 없음). */
+  compact?: boolean;
 }
 
 const finite = (values: number[]) => values.filter(Number.isFinite);
@@ -155,6 +161,13 @@ export function ChartSummary({
   return <ChartStats items={items.map(([label, value]) => ({ label, value: valueFormatter(value), unit }))} />;
 }
 
+/** 시리즈 견본. `dash` 키가 있으면 선 모양 견본(undefined는 실선), 없으면 점이다. 색만으로 시리즈를 가르지 않는다. */
+function SeriesSwatch({ color, ...rest }: { color?: string; dash?: string }) {
+  return 'dash' in rest
+    ? <svg aria-hidden="true" width="14" height="2" className="shrink-0"><line x1="0" y1="1" x2="14" y2="1" stroke={color} strokeWidth="2" strokeDasharray={rest.dash} /></svg>
+    : <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
+}
+
 /**
  * 다중 시리즈 범례 겸 통계 — 차트 아래 왼쪽에 붙는 좁은 표. 카드 폭 전체로 펼치면 숫자가
  * 시리즈 이름에서 멀어져 눈이 행을 따라가지 못했다.
@@ -165,7 +178,7 @@ export function ChartStatsLegend({
   currentLabel = '현재',
   valueFormatter = formatMetricValue,
 }: {
-  series: { label: string; color: string; values: number[] }[];
+  series: { label: string; color: string; values: number[]; dash?: string }[];
   unit: string;
   currentLabel?: string;
   valueFormatter?: (value: number) => string;
@@ -197,7 +210,7 @@ export function ChartStatsLegend({
             <tr key={s.label} className="text-text">
               <td className="py-0.5 pr-4">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                  <SeriesSwatch color={s.color} {...('dash' in s ? { dash: s.dash } : {})} />
                   {s.label}
                 </span>
               </td>
@@ -232,7 +245,7 @@ export function ChartLegend({ items, className = '' }: { items: ({ label: string
           {/* dash: 같은 색 시리즈를 선 모양으로 가를 때(응답 시간 백분위) 견본도 그 선 모양이다. undefined는 실선. */}
           {it.mark ? <LevelBlock mark={it.mark} className="size-2.5 shrink-0" />
             : 'dash' in it
-            ? <svg aria-hidden="true" width="14" height="2" className="shrink-0"><line x1="0" y1="1" x2="14" y2="1" stroke={it.color} strokeWidth="2" strokeDasharray={it.dash} /></svg>
+            ? <SeriesSwatch color={it.color} dash={it.dash} />
             : <span className={`shrink-0 rounded-full ${it.shape === 'line' ? 'h-3 w-0.5' : 'h-1.5 w-1.5'}`} style={{ backgroundColor: it.color }} />}
           <span className="min-w-0 break-all">{it.label}</span>
           {it.value && <span className="shrink-0 tabular-nums text-text">{it.value}</span>}
@@ -251,6 +264,7 @@ export function ChartTooltip({
   valueFormatter = formatMetricValue,
   labelFormatter,
   footer,
+  compact = false,
 }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
 
@@ -266,19 +280,19 @@ export function ChartTooltip({
 
   return (
     <div
-      className="min-w-36 rounded-lg border border-border bg-surface px-3 py-2 type-control shadow-lg"
+      className={`rounded-lg border border-border bg-surface shadow-lg ${compact ? 'px-2 py-1.5 type-caption' : 'min-w-36 px-3 py-2 type-control'}`}
     >
-      <p className="mb-2 type-caption" style={{ color: theme.tickColor }}>
+      <p className={`${compact ? 'mb-1' : 'mb-2'} type-caption tabular-nums`} style={{ color: theme.tickColor }}>
         {labelFormatter ? labelFormatter(label) : typeof label === 'number' ? formatTimeLabel(label) : label}
       </p>
       <div className="space-y-intra">
         {rows.map((item) => (
-          <div key={String(item.dataKey ?? item.name)} className="flex items-center justify-between gap-5">
-            <span className="inline-flex items-center gap-2 text-text-muted">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-              {item.name}
+          <div key={String(item.dataKey ?? item.name)} className={`flex items-center justify-between ${compact ? 'gap-3' : 'gap-5'}`}>
+            <span className="inline-flex min-w-0 items-center gap-2 text-text-muted">
+              <SeriesSwatch color={item.color} {...('dash' in item ? { dash: item.dash } : {})} />
+              <span className="min-w-0 wrap-anywhere">{item.name}</span>
             </span>
-            <span className="tabular-nums text-text">
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-text">
               {valueFormatter(Number(item.value) || 0)}
               <span className={`${(item.unit ?? unit) === '%' ? '' : 'ml-0.5'} type-label-sm text-text-faint`}>{item.unit ?? unit}</span>
             </span>

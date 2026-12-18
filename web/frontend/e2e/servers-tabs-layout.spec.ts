@@ -35,8 +35,8 @@ const FIRST_CONTENT: [string, string, string, (page: Page) => Locator, number][]
   ['app logs', `${EDGE}/apps/observed_mock_checkout?tab=logs`, '앱 데이터', (page) => chartOf(panel(page).getByRole('heading', { name: '로그 발생량', exact: true })), 106],
   // 요청 상태 줄 다음에 오는 첫 데이터 차트. 탭과 데이터 사이의 간격을 계속 검증한다.
   ['app requests', `${EDGE}/apps/observed_mock_orders?tab=requests`, '앱 데이터', (page) => chartOf(panel(page).getByRole('heading', { name: '요청 추이', exact: true })), 154],
-  // 첫 지표 차트 카드
-  ['app metrics', `${EDGE}/apps/observed_mock_orders?tab=metrics`, '앱 데이터', (page) => chartOf(panel(page).getByRole('heading', { level: 3 }).first()), 182],
+  // 첫 지표 차트 카드(앱 상세는 대상 머리가 없어 카드 제목이 h2다)
+  ['app metrics', `${EDGE}/apps/observed_mock_orders?tab=metrics`, '앱 데이터', (page) => chartOf(panel(page).getByRole('heading', { level: 2 }).first()), 182],
 ];
 
 test.describe('at 1440x1000', () => {

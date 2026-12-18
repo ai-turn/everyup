@@ -55,9 +55,9 @@ export function legacyAppPath(serverId: string, appId: string, kind: 'logs' | 'a
   return `${appPath(serverId, appId)}?${next}`;
 }
 
-/** 옛 Docker 환경 주소(`/agents/:id/:tab`)의 서버 주소. 서버 탭과 같은 키(인프라, 로그, API 요청)는 그 탭, 그 밖은 개요다(ADR 0012). */
+/** 옛 Docker 환경 주소(`/agents/:id/:tab`)의 서버 주소. 서버 탭과 같은 키(인프라, 로그, API 요청, 메트릭)는 그 탭, 그 밖은 개요다(ADR 0012). */
 export function legacyAgentPath(agentId: string, tab?: string): string {
-  return serverPath(agentId, tab === 'infrastructure' || tab === 'logs' || tab === 'api' ? tab : undefined);
+  return serverPath(agentId, tab === 'infrastructure' || tab === 'logs' || tab === 'api' || tab === 'metrics' ? tab : undefined);
 }
 
 /** 업타임 모니터 하나의 페이지(대상 상세, 2026-11-21). 옛 주소 `/servers/:s/uptime/:id`는 여기로 넘어간다. */
