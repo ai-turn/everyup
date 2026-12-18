@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ButtonLink, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, type GlobalTimeRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
@@ -12,15 +12,22 @@ import { MetricChart, type MetricSource } from './MetricChart';
 import { useMetricQuery, useMetricWindow, type MetricWindow } from './useMetricQuery';
 import {
   MAX_PINS, TARGET_NOUN, boardSummary, listWithRest, metricHealthCollection, metricIdentity, metricKind, metricTitle, orderMetrics, orderTargets,
-  type MetricBoardTarget, type MetricReport,
+  summaryHeadline, targetReport, type MetricBoardTarget,
 } from './metricPresentation';
-import { useMetricHealth } from './useMetricHealth';
+import { metricStatus, type MetricJudgement } from './metricStatus';
+import { useMetricBoardData, type TargetHealth } from './useMetricBoardData';
+import type { MetricRead } from './useMetricRead';
 import { Bell, ChartLine, CircleAlert, Search, X } from 'lucide-react';
 
 interface CommonProps { refreshKey?: number; range: GlobalTimeRange; active?: boolean }
 
 /** 보드의 대상. empty는 대상이 하나일 때 지표가 없으면 보일 안내다(앱 상세의 `메트릭 수신 대기`). */
 export interface MetricTarget extends MetricBoardTarget { empty?: ReactNode }
+
+const HEADLINE_TONE = { crit: 'text-crit-text', ok: 'text-ok-text', neutral: 'text-text' } as const;
+const alertTargetOf = (source: MetricSource): AlertTarget => source.kind === 'direct'
+  ? { kind: 'direct', serviceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
+const matches = (item: OtelMetricName, search: string) => `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search);
 
 /**
  * 메트릭 보드(DESIGN.md §4.2 메트릭 탐색): 대상마다 묶어 지표 차트를 격자로 그린다. 서버 메트릭 탭의 전체 보기와 앱·컨테이너 상세의
@@ -29,25 +36,42 @@ export interface MetricTarget extends MetricBoardTarget { empty?: ReactNode }
 export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { targets: MetricTarget[] }) {
   const query = useMetricQuery();
   const window = useMetricWindow(range, refreshKey);
-  const [reports, setReports] = useState<Record<string, MetricReport>>({});
   const [rules, setRules] = useState<AlertRule[] | null>();
   useEffect(() => {
     let live = true;
     api.getAlertRules().then(rows => { if (live) setRules(rows ?? []); }, () => { if (live) setRules(null); });
     return () => { live = false; };
   }, [refreshKey]);
-  const report = useCallback((id: string, value: MetricReport) => {
-    setReports(old => ({ ...old, [id]: value }));
-  }, []);
+  const data = useMetricBoardData(targets, window, refreshKey);
   const multi = targets.length > 1;
-  const live = Object.fromEntries(targets.map(t => [t.id, reports[t.id]]));
+  const search = query.search.trim().toLowerCase();
+  // 판정은 여기서 한 번 계산한다. 상태 한 줄·정렬·차트가 같은 값을 읽는다(이전에는 차트가 판정해 effect로 올렸다).
+  const boards = Object.fromEntries(targets.map(target => {
+    const state = data.health(target);
+    const metrics = state.health?.metrics ?? [];
+    const alertTarget = alertTargetOf(target.source);
+    const targetRules = thresholdRules(rules ?? [], alertTarget, new Set(['otel_metric']));
+    const rulesOf = (meta: OtelMetricName) => meta.conflicting ? [] : targetRules.filter(rule => rule.metricName === meta.metricName);
+    const reads = new Map(metrics.map(meta => [metricIdentity(meta), data.read(target, meta)]));
+    // 판정은 원본 표본으로 한다(선이 초당 증가량이어도 규칙은 원본 값). 못 읽었으면 판정 보류.
+    const statuses = new Map(metrics.map(meta => {
+      const read = reads.get(metricIdentity(meta))!;
+      return [metricIdentity(meta), metricStatus(meta, read.data && !read.error ? read.data.points : null, rulesOf(meta), rules !== null)];
+    }));
+    const visible = metrics.filter(item => matches(item, search));
+    const report = targetReport(metrics, meta => statuses.get(metricIdentity(meta))!,
+      { loading: state.loading, error: state.error, listed: !!state.health }, state.health ? visible.length : undefined);
+    return [target.id, { state, alertTarget, rulesOf, reads, statuses, visible, report }];
+  }));
+  const live = Object.fromEntries(targets.map(t => [t.id, boards[t.id].report]));
   const summary = boardSummary(targets, live);
+  const headline = summaryHeadline({ count: summary.count, breached: summary.breached.length, unset: summary.unset, unknown: summary.unknown });
   const detail = query.metric === null ? undefined : query.metricTarget ? targets.find(t => t.id === query.metricTarget) : multi ? undefined : targets[0];
-  const searching = query.search.trim() !== '';
-  const noMatch = searching && targets.every(t => reports[t.id]?.visible === 0);
+  const searching = search !== '';
+  const noMatch = searching && targets.every(t => live[t.id].visible === 0);
   return <SharedTimeCursor key={range}><div className="space-y-group" data-metrics-board>
     {summary.count > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-text-muted" role="status">
-      <strong className={summary.breached.length ? 'type-label text-crit-text' : 'type-label text-text'}>{summary.count}개 지표 중 {summary.breached.length}개 기준 초과</strong>
+      <strong className={`type-label ${HEADLINE_TONE[headline.tone]}`}>{headline.text}</strong>
       {summary.breached.length > 0 && <span className="wrap-anywhere">{listWithRest(summary.breached)}</span>}
       {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 내 {summary.recovered}개 회복</span>}
       {summary.incomplete && <span>일부 지표 확인 중</span>}
@@ -59,7 +83,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
     {/* 대상 묶음 사이 32px(section): 묶음 안의 카드 간격(16px)과 갈려야 어느 대상의 차트인지 읽힌다. */}
     <div className="space-y-section">
       {orderTargets(targets, live).map(target => <ServiceMetricsPanel key={target.id} target={target} multi={multi} detail={detail?.id === target.id}
-        report={report} window={window} refreshKey={refreshKey} allRules={rules} />)}
+        window={window} refreshKey={refreshKey} {...boards[target.id]} />)}
     </div>
   </div></SharedTimeCursor>;
 }
@@ -71,34 +95,20 @@ function readPins(storageKey: string): string[] {
   } catch { return []; }
 }
 
-function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, report, allRules }: {
+function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state, alertTarget, rulesOf, reads, statuses, visible }: {
   target: MetricTarget; multi: boolean; detail: boolean; window: MetricWindow; refreshKey?: number;
-  report: (id: string, value: MetricReport) => void; allRules?: AlertRule[] | null;
+  state: TargetHealth; alertTarget: AlertTarget; rulesOf: (meta: OtelMetricName) => AlertRule[];
+  reads: Map<string, MetricRead>; statuses: Map<string, MetricJudgement>; visible: OtelMetricName[];
 }) {
   const { source, active = true, empty } = target;
   const noun = TARGET_NOUN[target.kind];
-  const { health, loading, error, retry } = useMetricHealth(source, refreshKey);
+  const { health, loading, error, retry } = state;
   const query = useMetricQuery();
-  const [ranks, setRanks] = useState<Record<string, number>>({});
-  // 다시 그리는 동안의 보류(-1)는 이미 낸 판정을 덮지 않는다: 새로고침마다 대상·차트 순서가 흔들렸다. 기간이 바뀌면 보드가 새로 시작한다.
-  const onRank = useCallback((id: string, rank: number) => {
-    setRanks(old => old[id] === rank || (rank < 0 && (old[id] ?? -1) >= 0) ? old : { ...old, [id]: rank });
-  }, []);
   const storageKey = `everyup:metric-pins:${JSON.stringify(source)}`;
   const [pins, setPins] = useState(() => readPins(storageKey));
   const search = query.search.trim().toLowerCase();
   const items = health?.metrics ?? [];
-  const visible = items.filter(item => `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search));
   const shown = new Set(visible);
-  // 판정이 바뀔 때만 보드에 알린다(값으로 비교한다).
-  const reportKey = JSON.stringify({
-    count: items.length,
-    breached: items.filter(item => item.breached || ranks[metricIdentity(item)] === 2).map(metricTitle),
-    recovered: items.filter(item => !item.breached && ranks[metricIdentity(item)] === 1).length,
-    incomplete: loading || !!error || items.some(item => (ranks[metricIdentity(item)] ?? -1) < 0),
-    visible: health ? visible.length : undefined,
-  } satisfies MetricReport);
-  useEffect(() => { report(target.id, JSON.parse(reportKey) as MetricReport); }, [report, target.id, reportKey]);
 
   const togglePin = (meta: OtelMetricName) => {
     const id = metricIdentity(meta);
@@ -106,8 +116,6 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, report
     setPins(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Session preferences still work without storage. */ }
   };
-  const alertTarget: AlertTarget = source.kind === 'direct' ? { kind: 'direct', serviceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
-  const rules = thresholdRules(allRules ?? [], alertTarget, new Set(['otel_metric']));
   const openMetric = (meta: OtelMetricName) => query.update({ metricTarget: multi ? target.id : null, metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
 
   // 대상 이름(h2 링크) · 앱/컨테이너 · 수집 상태 · 마지막 수신. 앱 상세는 머리말이 같은 것을 보여 두지 않는다.
@@ -128,13 +136,14 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, report
   // 메트릭을 보내지 않는 컨테이너, 검색에 맞는 지표가 없는 대상은 전체 보기에서 묶음을 만들지 않는다.
   if (multi && ((target.hideEmpty && items.length === 0) || (search && visible.length === 0))) return null;
 
-  const names = orderMetrics(items, item => ranks[metricIdentity(item)], pins);
+  const names = orderMetrics(items, item => statuses.get(metricIdentity(item))?.rank, pins);
   const pinned = new Set(pins);
   const chart = (meta: OtelMetricName, expanded = false) => <MetricChart key={metricIdentity(meta)} source={source} meta={meta} window={window} refreshKey={refreshKey}
-    rules={meta.conflicting ? [] : rules.filter(rule => rule.metricName === meta.metricName)} expanded={expanded} onExpand={() => openMetric(meta)} onRank={onRank} rulesAvailable={allRules !== null}
+    rules={rulesOf(meta)} expanded={expanded} onExpand={() => openMetric(meta)} read={reads.get(metricIdentity(meta))} status={statuses.get(metricIdentity(meta))!}
     // 대상 머리(h2)가 없으면(앱·컨테이너 상세) 카드 제목이 h2다. 탭 h1 아래가 h3로 건너뛰었다.
     headingAs={expanded || target.to ? 'h3' : 'h2'}
     pinned={pinned.has(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pinned.has(metricIdentity(meta)) && pins.length >= MAX_PINS} />;
+
 
   return <section hidden={names.length > 0 && visible.length === 0} className="space-y-heading" aria-label={target.to ? undefined : `${target.name || noun} 메트릭`}>
     {header}

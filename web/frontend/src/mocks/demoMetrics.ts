@@ -54,13 +54,13 @@ const specs: Record<string, MetricSpec[]> = {
   // batch-host-01(일반): notification-worker는 기준 이내·미설정, billing-worker는 메모리 초과·대기열 회복·CPU 수집 공백.
   observed_mock_notifications: [
     histogram('messaging.process.duration', 0.075, ['email.send', 'push.send']),
-    { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 18, swing: 0.4 },
+    { name: 'queue.messages.pending', type: 'gauge', unit: '{message}', base: 18, swing: 0.4 },
     memory('process.memory.usage', 220),
     { name: 'messaging.client.sent.messages', type: 'sum', unit: '{message}', base: 0, rate: 40 },
   ],
   observed_mock_billing: [
     histogram('messaging.process.duration', 0.64, ['batch.process', 'batch.commit']),
-    { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 30, swing: 0.3, episodes: [{ from: 260, to: 200, peak: 160 }] },
+    { name: 'queue.messages.pending', type: 'gauge', unit: '{message}', base: 30, swing: 0.3, episodes: [{ from: 260, to: 200, peak: 160 }] },
     { name: 'billing.jobs.completed', type: 'sum', unit: '{job}', base: 1000, rate: 20, series: Array.from({ length: 8 }, (_, i) => `worker-${i + 1}`), seriesKey: 'host.name' },
     memory('process.memory.usage', 380, { episodes: [{ from: 50, to: 0, peak: 640 * MiB }] }),
     { name: 'process.cpu.utilization', type: 'gauge', unit: '1', base: 0.42, swing: 0.2, gap: [300, 180] },
@@ -68,7 +68,7 @@ const specs: Record<string, MetricSpec[]> = {
   // worker-cluster(Docker): notification-worker 대기열 초과, redis 메모리 회복, catalog-worker JVM 메모리 기준 이내.
   'jobs:notification-worker': [
     histogram('messaging.process.duration', 0.075, ['email.send', 'push.send']),
-    { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 40, swing: 0.3, episodes: [{ from: 40, to: 0, peak: 260 }] },
+    { name: 'queue.messages.pending', type: 'gauge', unit: '{message}', base: 40, swing: 0.3, episodes: [{ from: 40, to: 0, peak: 260 }] },
     memory('process.memory.usage', 190),
   ],
   redis: [
@@ -84,7 +84,7 @@ function defaultSpecs(serviceName: string, routes: string[], latency: number): M
   if (serviceName === 'catalog-worker') return specs['jobs:catalog-worker'];
   return routes.length
     ? [histogram('http.server.request.duration', latency / 1000, routes.slice(0, 2)), memory('process.memory.usage', 180)]
-    : [histogram('messaging.process.duration', latency / 1000, ['batch.process', 'batch.commit']), { name: 'queue.messages.pending', type: 'gauge', unit: '1', base: 14, swing: 0.5 }];
+    : [histogram('messaging.process.duration', latency / 1000, ['batch.process', 'batch.commit']), { name: 'queue.messages.pending', type: 'gauge', unit: '{message}', base: 14, swing: 0.5 }];
 }
 
 // 최근 1시간은 1분, 그 앞 23시간은 5분 간격. 오래된 것부터.

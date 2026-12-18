@@ -94,6 +94,10 @@ export function targetParams(current: URLSearchParams, key: string | null): URLS
 /** 대상 하나가 보드에 알리는 판정. breached는 지표 표시 이름이다. */
 export interface MetricReport {
   count: number; breached: string[]; recovered: number; incomplete: boolean;
+  /** 알림 기준이 없는 지표 수(`기준 미설정`). */
+  unset: number;
+  /** 판정하지 못한 지표 수(판정 보류·기준 확인 불가). */
+  unknown: number;
   /** 검색에 맞는 지표 수(목록을 아직 못 받았으면 없음). */
   visible?: number;
 }
@@ -120,12 +124,41 @@ export function boardSummary(targets: { id: string; name: string }[], reports: R
     breached: ordered.flatMap(t => (reports[t.id]?.breached ?? []).map(name => multi && t.name ? `${t.name} ${name}` : name)),
     recovered: targets.reduce((sum, t) => sum + (reports[t.id]?.recovered ?? 0), 0),
     incomplete: targets.some(t => !reports[t.id] || reports[t.id]!.incomplete),
+    unset: targets.reduce((sum, t) => sum + (reports[t.id]?.unset ?? 0), 0),
+    unknown: targets.reduce((sum, t) => sum + (reports[t.id]?.unknown ?? 0), 0),
   };
+}
+
+/** 대상 하나의 보고 — 보드가 health와 판정(metricStatus)으로 계산한다. */
+export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, state: { loading: boolean; error: string | null; listed: boolean }, visible?: number): MetricReport {
+  const judged = metrics.map(metric => ({ metric, ...judge(metric) }));
+  return {
+    count: metrics.length,
+    breached: judged.filter(item => item.rank === 2).map(item => metricTitle(item.metric)),
+    recovered: judged.filter(item => item.rank === 1).length,
+    unset: judged.filter(item => item.label === '기준 미설정').length,
+    unknown: judged.filter(item => item.rank < 0).length,
+    incomplete: !state.listed || state.loading || !!state.error || judged.some(item => item.rank < 0),
+    visible,
+  };
+}
+
+/**
+ * 상태 한 줄의 첫 문장. 기준이 없는 지표를 `0개 기준 초과`로 세면 모두 괜찮다고 읽혀서, 기준이 있는 지표만 센다.
+ * 초과 → 붉은 글자, 모두 기준 이내 → 초록, 그 밖(기준 없음·판정 중) → 중립.
+ */
+export function summaryHeadline({ count, breached, unset, unknown }: { count: number; breached: number; unset: number; unknown: number }): { text: string; tone: 'crit' | 'ok' | 'neutral' } {
+  const judged = count - unset;
+  if (judged === 0) return { text: '기준이 설정된 지표 없음', tone: 'neutral' };
+  const rest = unset > 0 ? ` · ${unset}개 기준 미설정` : '';
+  if (breached > 0) return { text: `${unset > 0 ? `기준 있는 ${judged}개 중 ${breached}개 초과` : `${count}개 지표 중 ${breached}개 기준 초과`}${rest}`, tone: 'crit' };
+  if (unknown > 0) return { text: `기준 초과 없음${rest}`, tone: 'neutral' };
+  return unset > 0 ? { text: `기준 있는 ${judged}개 모두 기준 이내${rest}`, tone: 'ok' } : { text: '모든 지표 기준 이내', tone: 'ok' };
 }
 
 const GROUP_ORDER = ['요청과 응답', '작업과 메시지', '런타임과 리소스', '사용자 정의 지표'];
 /**
- * 대상 안의 차트 순서: 기준 초과 → 회복 → 고정한 지표 → 분류 → 이름. rank는 차트가 알린 판정(onRank, 2 초과·1 회복·0 이내·-1 보류)이다.
+ * 대상 안의 차트 순서: 기준 초과 → 회복 → 고정한 지표 → 분류 → 이름. rank는 보드가 계산한 판정(metricStatus, 2 초과·1 회복·0 이내·-1 보류)이다.
  */
 export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetricName) => number | undefined, pins: string[]): OtelMetricName[] {
   const priority = (m: OtelMetricName) => m.breached ? 2 : Math.max(0, rank(m) ?? 0);

@@ -289,6 +289,8 @@ export function formatMetricValue(value: number): string {
  * 눈금·통계·툴팁을 모두 표시 단위로 계산한다. */
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
+const EVENT_COUNTS = /^(request|message|job|command|event|error|call|operation|record|packet|span|log|task|retry|batch)s?$/;
+
 export function metricDisplayUnit(unit: string, max: number): { unit: string; factor: number } {
   if (unit === 'By') {
     const i = Math.min(BYTE_UNITS.length - 1, Math.floor(Math.log(Math.max(max, 1)) / Math.log(1024)));
@@ -296,7 +298,10 @@ export function metricDisplayUnit(unit: string, max: number): { unit: string; fa
   }
   if (unit === 's' && max < 1) return { unit: 'ms', factor: 1000 };
   if (unit === 'ms' && max >= 1000) return { unit: 's', factor: 0.001 };
-  // "1"은 무차원, {request} 같은 중괄호는 UCUM 주석 — 둘 다 단위가 아니다.
-  if (unit === '1' || /^\{.*\}$/.test(unit)) return { unit: '', factor: 1 };
+  // "1"은 무차원(비율)이라 단위가 없다. {message} 같은 중괄호는 UCUM 주석이고 무엇을 센 개수다 — 한국어 세는 말로 바꾼다.
+  // 일어난 일(요청·메시지·작업)은 `건`, 놓여 있는 것(연결·스레드)은 `개`다. 이전에는 둘 다 지워 `260`처럼 숫자만 남았다.
+  if (unit === '1') return { unit: '', factor: 1 };
+  const counted = /^\{(.*)\}$/.exec(unit);
+  if (counted) return { unit: EVENT_COUNTS.test(counted[1]) ? '건' : '개', factor: 1 };
   return { unit, factor: 1 };
 }
