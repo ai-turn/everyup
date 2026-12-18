@@ -13,7 +13,7 @@ import { serverPath } from '../servers/serverPaths';
 import { runtimeLabel } from '../services/runtimeLabels';
 import type { TargetIssue } from '../servers/serverStatus';
 import { containerPath } from './dockerPaths';
-import { byContainerState, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_METRIC, NO_STATUS_CODE } from './containerValues';
+import { byContainerState, containerTone, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_METRIC, NO_STATUS_CODE } from './containerValues';
 import { Container } from 'lucide-react';
 import { Skeleton } from '../../components/skeleton';
 
@@ -127,7 +127,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
     <div className="@container space-y-section">
       <IncidentBanners issues={issues} />
 
-      <Section title="컨테이너" meta={shown ? `${containers.length}개` : undefined} actions={shown && <ListViewToggle view={view} onChange={setView} />}>
+      <Section title="컨테이너" meta={shown ? `${containers.length}개 · 실행 중 ${containers.filter((container) => containerTone(container) === 'healthy').length}` : undefined} actions={shown && <ListViewToggle view={view} onChange={setView} />}>
         {failed ? (
           <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />
         ) : containers.length === 0 ? (

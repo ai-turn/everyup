@@ -17,8 +17,8 @@ import { useBreakpoint } from '../../../hooks/useMediaQuery';
 import { api, type LogEntry, type LogHistogramBucket, type LogLevel } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
-import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
-import { formatDateTime } from '../../../utils/incidentFormat';
+import { LogLine, LOG_LIST, LOG_ROW } from './LogLine';
+import { hasDatedTimes } from '../../../utils/incidentFormat';
 import { ChartGantt, ChevronDown, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { Skeleton } from '../../../components/skeleton';
@@ -209,8 +209,9 @@ function scalarEntries(log: LogEntry, section: 'attributes' | 'resource'): [stri
     .map(([key, value]) => [key, String(value)]);
 }
 
-function LogRow({ log, onOpenTrace, onFilterAttribute }: {
+function LogRow({ log, dated, onOpenTrace, onFilterAttribute }: {
   log: LogEntry;
+  dated: boolean;
   onOpenTrace: (traceId: string) => void;
   onFilterAttribute: (key: string, value: string) => void;
 }) {
@@ -225,19 +226,13 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
   // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자가 같은 surface-hover라, 행이 채워지면 그 경계와 hover가 사라졌다.
   return (
     <div
-      className={`rounded-md px-3 py-2.5 transition-colors ${hasMeta ? 'cursor-pointer' : ''} ${hasMeta && !expanded ? 'hover:bg-surface-hover' : ''}`}
+      className={`${LOG_ROW} ${hasMeta ? 'cursor-pointer' : ''} ${hasMeta && !expanded ? 'hover:bg-surface-hover' : ''}`}
       onClick={hasMeta ? () => setExpanded(v => !v) : undefined}
     >
-      {/* 시각이 앞서 목록이 시간순으로 읽힌다. 시각 칸은 폭이 고정이라 메시지가 한 줄에서 시작한다.
-          목록이 좁으면(@container, 32rem 아래) 첫 줄은 시각·레벨·버튼, 메시지는 다음 줄 전체 폭이다. 한 줄이면 메시지가 버튼 옆에서 몇 글자씩 꺾였다. */}
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 @lg:flex-nowrap">
-        <time dateTime={log.createdAt} className="icon-lead shrink-0 type-caption tabular-nums text-text-faint @lg:w-28">{formatDateTime(log.createdAt)}</time>
-        <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
-          {log.level}
-        </span>
-        {/* pre-wrap keeps a stack trace's lines */}
-        <p className="min-w-0 flex-1 whitespace-pre-wrap wrap-break-word font-mono text-sm text-text @max-lg:order-last @max-lg:basis-full">{log.message}</p>
-        <span className="ml-auto flex shrink-0 items-start gap-1 @lg:contents">
+      {/* 시각이 앞서 목록이 시간순으로 읽힌다. 개요의 최근 로그와 같은 한 줄 행이다(LogLine). 줄 끝의 트레이스·펼침 자리는
+          펼칠 것이 없는 행도 비워 두어 열이 맞는다. */}
+      <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} wrap>
+        <span className="ml-auto flex shrink-0 items-start justify-end gap-1 @lg:min-w-8">
           {log.traceId && (
             <Button
               variant="ghost"
@@ -253,15 +248,16 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
             </Button>
           )}
           {hasMeta && (
-            <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 -mr-1.5 pressable:hover:bg-text/10 max-sm:-my-3"
+            <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 pressable:hover:bg-text/10 max-sm:-my-3"
               onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }} />
           )}
         </span>
-      </div>
+      </LogLine>
       {expanded && hasMeta && (
         // Clicks and keys inside stay here — only the summary line collapses the row.
         // 요약 줄 → 펼친 내용 8px(label), 묶음 사이 8px(label), 묶음 라벨 → 내용 4px(intra).
-        <div className="mt-label cursor-auto space-y-label" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        // 펼친 내용은 메시지 열에서 시작한다(시각·레벨 칸 아래로 밀려 들어간 것처럼 보였다).
+        <div className={`mt-label cursor-auto space-y-label ${dated ? '@lg:pl-50' : '@lg:pl-34'}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {attributes.length > 0 && (
             <div className="space-y-intra">
             <p className="type-caption text-text-faint">Attributes</p>
@@ -429,6 +425,7 @@ function ServiceLogsPanel(props: Props) {
   }, [live, fetch, fetchHistogram]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const dated = hasDatedTimes(logs.map((log) => log.createdAt));
   const wide = useBreakpoint('sm');
 
   const hasConditions = !!(search || level || attrFilter || pattern || traceId || activeBucket !== null);
@@ -576,19 +573,19 @@ function ServiceLogsPanel(props: Props) {
           description={hasConditions ? undefined : '기간을 바꾸거나 앱의 로그 전송 설정을 확인하세요.'}
           action={hasConditions ? { label: '필터 해제', onClick: clearConditions } : undefined} />
       ) : (
-        // list-bleed: 머리 없는 hover 행 목록이라 행 패딩(px-3 py-2.5)만큼 사방으로 펼쳐 글자는 본문 정렬선에, 위아래 간격은
-        // 간격 토큰 그대로 보이게 한다(§3.7). table-bleed는 머리 칸이 있는 표의 것이다. @container: 행의 좁은 배치 기준.
-        <div className="@container list-bleed">
+        // 개요의 최근 로그와 같은 목록 틀이다(LogLine): 행 사이 선, 글자는 본문 정렬선에서 시작한다.
+        <div className={LOG_LIST}>
           {logs.map(log => (
             <LogRow
               key={log.id}
               log={log}
+              dated={dated}
               onOpenTrace={setActiveTraceId}
               onFilterAttribute={(key, value) => { setAttrFilter({ key, value }); setPage(1); }}
             />
           ))}
           {totalPages > 1 && (
-            <div className="flex items-center justify-end px-3 cell">
+            <div className="flex items-center justify-end cell">
               {/* Live tail only ever shows the newest page, so leaving page 1 turns it off. */}
               <Pagination
                 page={page}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { menuItem } from './fixtures/menu';
 import { API_URL } from './fixtures/ports';
 import { uptimeFixture } from './fixtures/uptime';
 
@@ -77,8 +78,11 @@ test.describe('against the API', () => {
     state.responses.set('GET /agents', [{ id: 'docker-host', name: 'Production Docker', serverId: 'docker-host', version: '0.3.0', lastSeenAt: at, createdAt: at, updatedAt: at, profile: { kind: 'basic', capabilities: ['uptime', 'logs'] } }]);
     state.responses.set('GET /infrastructure-resources', [{ id: 'otel-1', name: 'Production Docker', serverId: 'docker-host', adapter: 'otel-collector', isActive: true, lastSeenAt: at, createdAt: at, updatedAt: at }]);
     state.responses.set('GET /agents/docker-host/setup-status', { connected: true, configApplied: true, profile: { kind: 'basic', capabilities: ['uptime', 'logs'] }, signals: [] });
+    // 이미 받는 인프라는 설정 가이드가 더하라고 하지 않는다. 출처를 바꾸는 길은 인프라 탭의 더보기다.
     await page.goto('./servers/docker-host');
-    await page.getByRole('button', { name: '인프라 연결', exact: true }).first().click();
+    await expect(page.getByRole('button', { name: 'Docker로 인프라 수집', exact: true })).toHaveCount(0);
+    await page.goto('./servers/docker-host/infrastructure');
+    await (await menuItem(page.getByRole('tabpanel'), '호스트 지표를 Docker Collector로 받기')).click();
     const dialog = page.getByRole('dialog', { name: '인프라 연결' });
     await expect(dialog).toContainText('OpenTelemetry Collector 연결을 중지합니다');
     await dialog.getByRole('button', { name: 'Docker Collector로 바꾸고 적용 명령 받기' }).click();

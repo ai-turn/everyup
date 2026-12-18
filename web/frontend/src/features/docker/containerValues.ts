@@ -9,12 +9,6 @@ const TONE: Record<ReturnType<typeof dockerUptimeState>, StatusTone> = { down: '
 /** 컨테이너의 상태. 컨테이너 상태 표시(DockerUptimeStatus)와 같은 판정이다: 응답 없음은 장애, 수집이 끊기면 확인 필요, 첫 결과 전·일시정지는 대기. */
 export const containerTone = (container: AgentServiceFlat): StatusTone => TONE[dockerUptimeState(container)];
 
-const STATE_TEXT: Record<StatusTone, [string, string]> = {
-  error: ['응답 없음', 'text-crit-text'], warn: ['확인 필요', 'text-attn-text'], healthy: ['실행 중', 'text-text-muted'], idle: ['대기', 'text-text-faint'],
-};
-/** 표의 상태 열 글자와 색(DESIGN.md §4.7 개요의 컨테이너 표). 모양은 이름 앞의 StatusShape가 맡는다. 서버 개요와 컨테이너 탭이 같은 낱말이다. */
-export const containerStateText = (container: AgentServiceFlat): [string, string] => STATE_TEXT[containerTone(container)];
-
 const ORDER: Record<StatusTone, number> = { error: 0, warn: 1, idle: 2, healthy: 3 };
 /** 볼 것이 먼저: 장애, 확인 필요, 대기, 정상. 같으면 이름순. */
 export const byContainerState = (a: AgentServiceFlat, b: AgentServiceFlat) =>

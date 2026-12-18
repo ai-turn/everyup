@@ -35,6 +35,8 @@ interface UptimeOverviewProps {
   headingLevel?: 'h2' | 'h3';
   /** 제목 `업타임`을 화면에 보인다. 제목 있는 구역 뒤에 놓일 때 쓴다: 제목 없는 수치가 바로 위 구역의 마지막 줄처럼 읽혔다(DESIGN.md §3.7). */
   showTitle?: boolean;
+  /** 띠 머리글(기간·업타임·날 수). 서버 개요처럼 구역 머리의 메타가 같은 요약을 말하는 자리에서는 끈다(같은 `90일`을 세 번 썼다). */
+  summary?: boolean;
 }
 
 const STAT_TONE = { error: { text: 'text-crit-text', label: '장애' }, warn: { text: 'text-attn-text', label: '확인 필요' } } as const;
@@ -61,7 +63,7 @@ function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null })
   return `${formatDate(date)} ${reading}${day?.detail ? ` (${day.detail})` : ''}`;
 }
 
-export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2', showTitle = false }: UptimeOverviewProps) {
+export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2', showTitle = false, summary = true }: UptimeOverviewProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const slots = useMemo(() => historySlots(days), [days]);
   const hovered = hoveredIndex === null ? null : slots[hoveredIndex];
@@ -98,7 +100,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
         {stats.length > 0 && <UptimeStats stats={stats} />}
 
         {/* 머리글: 기간과 업타임은 왼쪽, 개수는 한 묶음으로 오른쪽(가운데 항목이 떠 있지 않게). */}
-        <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted`}>
+        {summary && <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted`}>
           <span>지난 90일{historyUptime !== undefined && ready && <> · <span className="font-medium tabular-nums text-text">{historyUptime.toFixed(2)}%</span></>}</span>
           {ready && <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums sm:ml-auto">
             <span>기록 {recordedDays}/90일</span>
@@ -107,7 +109,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
               {maintenanceDays > 0 && <>, <span aria-hidden="true" className="mr-1 inline-block h-2.5 w-2.5 rounded-xs bg-maintenance align-[-1px]" />점검 {maintenanceDays}일</>}
             </span>
           </span>}
-        </div>
+        </div>}
         {/* 실패와 불러오는 중도 화면 낭독기에 알린다. 띠 자리에 빈 막대만 그리면 아무 일도 없는 것처럼 들렸다. */}
         {error ? (
           <LoadErrorBanner inline role="status" title="90일 이력을 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={retrying} />

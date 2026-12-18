@@ -5,9 +5,9 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   // 수집 프로필은 Docker Collector가 있는 서버의 설정 가이드에서 바꾼다(ADR 0007, 0012).
   await page.goto('./servers/agent_demo_02');
   const guide = page.locator('section', { has: page.getByRole('heading', { name: 'Docker Collector 설정 가이드' }) });
-  // 같은 이름으로 직접 연결을 여는 버튼은 개요에 두지 않는다.
-  await expect(page.getByRole('button', { name: '메트릭 연결', exact: true })).toHaveCount(1);
-  await guide.getByRole('button', { name: '메트릭 연결', exact: true }).click();
+  // 가이드의 버튼은 출처를 이름에 쓴다. 기능 탭의 `메트릭 연결`(앱의 OpenTelemetry)과 다른 흐름이다.
+  await expect(page.getByRole('button', { name: '메트릭 연결', exact: true })).toHaveCount(0);
+  await guide.getByRole('button', { name: 'Docker로 메트릭 수집', exact: true }).click();
   const chooser = page.getByRole('dialog', { name: '메트릭 연결' });
   await chooser.getByRole('button', { name: '적용 명령 받기' }).click();
   const installer = page.getByRole('dialog', { name: '적용 명령' });
@@ -17,7 +17,7 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   await expect(installer.getByRole('button', { name: '설치 명령 복사' })).toBeEnabled();
   await expect(installer.getByText('Docker Collector 연결을 확인했습니다', { exact: true })).toHaveCount(0);
   await installer.getByRole('button', { name: '나중에 확인' }).click();
-  await expect(guide.getByRole('button', { name: '메트릭 연결', exact: true })).toHaveCount(0);
+  await expect(guide.getByRole('button', { name: 'Docker로 메트릭 수집', exact: true })).toHaveCount(0);
   await expect(page.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
 });
 
@@ -148,6 +148,6 @@ test('every connection dialog states its scope before it issues anything', async
   await page.keyboard.press('Escape');
   // Docker 기능: 서버의 Docker Collector 전체, 적용 명령 한 번.
   await page.goto('./servers/agent_demo_02');
-  await page.getByRole('button', { name: '메트릭 연결', exact: true }).click();
+  await page.getByRole('button', { name: 'Docker로 메트릭 수집', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '메트릭 연결' }).getByText('Docker Collector 전체 · 적용 명령 한 번', { exact: true })).toBeVisible();
 });

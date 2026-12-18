@@ -9,12 +9,17 @@ import { capabilityTargets, type ServerMetric, type ServerRow } from './serverSt
 export const hasDirectTargets = ({ targets }: ServerRow) =>
   targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure && targets.infrastructure.adapter !== 'everyup-agent');
 
-/** 이름 아래 줄: 연결 방식과 대상 수(G안 `Docker Collector · 컨테이너 6`, `직접 연결 · 업타임 모니터 2`). */
+/**
+ * 이름 아래 줄: 연결 방식과 대상 수(G안 `Docker Collector · 컨테이너 6개`, `직접 연결 · 업타임 모니터 2개`).
+ * 두 출처가 섞인 서버는 빠짐없이 쓴다(`직접 연결 · Docker Collector · 컨테이너 2개`): Docker만 쓰면 목록의 `직접 연결` 필터가
+ * 고른 행에 직접 연결이 보이지 않았다. 순서는 직접 연결 → Docker Collector → 업타임 모니터 수다.
+ */
 export function connectionText(row: ServerRow): string {
   const { docker, containers, monitors } = row.targets;
   // 컨테이너 목록을 불러오지 못했으면 개수를 적지 않는다(0개로 읽히지 않게).
-  if (docker) return environmentState(docker) !== 'install' ? `Docker Collector${containers.length && !row.containersUnknown ? ` · 컨테이너 ${containers.length}개` : ''}` : 'Docker Collector 설치 대기';
-  const parts = [hasDirectTargets(row) ? '직접 연결' : null, monitors.length ? `업타임 모니터 ${monitors.length}개` : null].filter(Boolean);
+  const dockerText = docker && (environmentState(docker) === 'install' ? 'Docker Collector 설치 대기'
+    : `Docker Collector${containers.length && !row.containersUnknown ? ` · 컨테이너 ${containers.length}개` : ''}`);
+  const parts = [hasDirectTargets(row) ? '직접 연결' : null, dockerText, monitors.length ? `업타임 모니터 ${monitors.length}개` : null].filter(Boolean);
   return parts.join(' · ') || '연결한 대상 없음';
 }
 

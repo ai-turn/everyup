@@ -42,8 +42,11 @@ export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus |
     ])
     : 'optional';
   const basicDataReady = (!enabled.includes('uptime') || received('uptime')) && (!enabled.includes('logs') || received('logs')) && (!infrastructure || received('infrastructure'));
-  const basicState: SetupState = basicCapabilityState === 'ready' && (!connected || !basicDataReady) ? 'waiting' : basicCapabilityState;
-  const traceCapabilityState = api ? capabilityState(report?.automaticTracing) : 'optional';
+  // 기능 보고(capabilities)가 아직 없어도 그 데이터가 들어오고 있으면 쓸 수 있는 것이다. 보고만 기다리면 아래 수신 확인은 모두
+  // `수집 중`인데 단계는 `확인 중`으로 같은 상자 안에서 엇갈렸다(2026-12-18 데스크톱 점검). 보고가 문제를 말하면 그것이 먼저다.
+  const basicKnown: SetupState = basicCapabilityState === 'waiting' && connected && basicDataReady && !report ? 'ready' : basicCapabilityState;
+  const basicState: SetupState = basicKnown === 'ready' && (!connected || !basicDataReady) ? 'waiting' : basicKnown;
+  const traceCapabilityState = !api ? 'optional' : !report?.automaticTracing && connected && received('traces') ? 'ready' : capabilityState(report?.automaticTracing);
   const tracingState: SetupState = traceCapabilityState === 'ready' && (!connected || !received('traces')) ? 'waiting' : traceCapabilityState;
   const requiredTotal = 1 + Number(containerCollection || infrastructure) + Number(api) + Number(metrics);
   const requiredReady = Number(connected && Boolean(status?.configApplied)) + Number(basicState === 'ready') + Number(tracingState === 'ready') + Number(metrics && connected && received('metrics'));
@@ -52,7 +55,7 @@ export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus |
   return {
     enabled, connected, containerCollection, infrastructure, api, metrics,
     /** 기능은 쓸 수 있는데 데이터가 아직 오지 않았다(`수신 대기`). 기능 보고 자체가 없으면 `확인 중`이다. */
-    basicAwaitingData: basicCapabilityState === 'ready' && basicState === 'waiting',
+    basicAwaitingData: basicKnown === 'ready' && basicState === 'waiting',
     basicState, tracingState, requiredReady, requiredTotal,
     requiredComplete: requiredReady === requiredTotal,
     expectedSignals, receiving,

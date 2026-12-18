@@ -70,6 +70,8 @@ interface Props {
   /** 모달에서도 설정이 끝났으면 단계를 접는다. 이미 있는 Collector의 다시 설치·적용 명령은 설치 명령이 먼저다. */
   foldWhenSettled?: boolean;
   className?: string;
+  /** 서버가 이미 직접 연결(앱, OpenTelemetry Collector)로 수집하는 기능. 더하라는 버튼에서 뺀다. */
+  collectedElsewhere?: AgentCollectionCapability[];
 }
 
 function capabilityLabel(status?: AgentCapabilityStatus): string {
@@ -134,7 +136,7 @@ function SetupStep({
   );
 }
 
-export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, foldWhenSettled = false, className = '', setupStatusError }: Props) {
+export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, foldWhenSettled = false, className = '', setupStatusError, collectedElsewhere = [] }: Props) {
   // 설치·상세 수집 설정·기능 추가는 관리자 쓰기다(서버가 거절한다). 읽기 전용 계정에게는 단계와 상태만 보인다(DESIGN §4.11).
   const isAdmin = useIsAdmin();
   const onInstall = isAdmin ? install : undefined;
@@ -147,11 +149,13 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
   const profile = agent.profile;
   const guide = setupGuide(agent, status, Boolean(statusError));
   const { enabled: enabledCapabilities, connected, basicState, tracingState, requiredReady, requiredTotal, requiredComplete, expectedSignals, receiving } = guide;
+  const enabledSet = new Set(enabledCapabilities);
   const enabledCapabilityLabels = PROFILE_CAPABILITIES
-    .filter((item) => enabledCapabilities.includes(item.capability))
+    .filter((item) => enabledSet.has(item.capability))
     .map((item) => item.label);
-  const unavailableCapabilities = PROFILE_CAPABILITIES
-    .filter((item) => !enabledCapabilities.includes(item.capability));
+  // 서버가 이미 직접 연결로 수집하는 기능은 더하라고 하지 않는다. 같은 화면에서 인프라가 연결됨(탭, 차트)과 미연결(버튼)로 함께 보였다.
+  const offered = new Set<AgentCollectionCapability>([...enabledCapabilities, ...collectedElsewhere]);
+  const unavailableCapabilities = PROFILE_CAPABILITIES.filter((item) => !offered.has(item.capability));
   const installed = environmentState(agent) !== 'install';
   const injectable = services.filter((service) => service.runtime === 'java' || service.runtime === 'node');
   // 설정이 끝나고 기대한 데이터가 모두 들어오면 단계 카드·수신 목록을 접는다 — 완료된 환경에서도
@@ -213,7 +217,8 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
             <div className="mt-label flex flex-wrap gap-2">
               {unavailableCapabilities.map((item) => (
                 <Button key={item.capability} variant="secondary" size="sm" onClick={() => onAddCapability(item.capability)}>
-                  <Plus />{item.label} 연결
+                  {/* 출처를 이름에 쓴다. 기능 탭의 `로그 연결`(앱의 OpenTelemetry)과 같은 이름으로 다른 흐름을 열었다. */}
+                  <Plus />Docker로 {item.label} 수집
                 </Button>
               ))}
             </div>
@@ -252,7 +257,8 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
           detail={connected
             ? (agent.version ? `Docker Collector v${agent.version} 연결됨` : 'Docker Collector 연결됨')
             : installed ? '최근 2분 동안 Docker Collector 보고가 없습니다. 서버에서 Docker Collector가 실행 중인지 확인하세요.' : '설치 명령을 서버에서 실행하세요.'}
-          actionLabel={onInstall ? (connected || installed ? '다시 설치' : '설치 명령 보기') : undefined}
+          // 설치 전의 `설치 명령 보기`는 서버 머리말의 주 조작 하나다(같은 버튼이 두 번 있었다). 설치 뒤에는 여기서 다시 설치한다.
+          actionLabel={onInstall && (connected || installed) ? '다시 설치' : undefined}
           onAction={onInstall}
         />
         <SetupStep
@@ -271,7 +277,7 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
           title="API 요청 자동 수집"
           description="eBPF Observer로 코드 변경 없이 응답 시간과 트레이스를 수집합니다."
           state={tracingState}
-          stateLabel={tracingState === 'optional' ? '미선택' : tracingState === 'waiting' ? (report?.automaticTracing ? '수신 대기' : '확인 중') : capabilityLabel(report?.automaticTracing)}
+          stateLabel={tracingState === 'optional' ? '미선택' : tracingState === 'waiting' ? (report?.automaticTracing ? '수신 대기' : '확인 중') : report?.automaticTracing ? capabilityLabel(report.automaticTracing) : '완료'}
           detail={tracingState === 'optional' ? '이 수집 범위에서는 수집하지 않습니다.' : traceDetail || propagationDetail}
         />
         <SetupStep

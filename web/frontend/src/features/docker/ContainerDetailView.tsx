@@ -128,6 +128,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
       <ContainerTabs
         key={`${agentId}/${serviceKey}`}
         service={service}
+        serverId={serverId}
         agentId={agentId}
         serviceKey={serviceKey}
         refreshKey={props.refreshKey}

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { LoadErrorBanner, Section, Stat } from '../../components/common';
 import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../services/api';
-import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
-import { LEVEL_TEXT } from '../logs/logLevelStyle';
+import { formatClock, formatDuration, hasDatedTimes } from '../../utils/incidentFormat';
+import { LogLine, LOG_LIST, LOG_ROW } from '../logs/components/LogLine';
 import { Skeleton } from '../../components/skeleton';
 
 /**
@@ -33,7 +33,7 @@ export function IncidentFigures({ service, refreshKey }: { service: AgentService
   );
 }
 
-/** 최근 로그(G안): 이 컨테이너의 마지막 로그 여덟 줄, mono 한 줄(시각 · 레벨 · 메시지). */
+/** 최근 로그(G안): 이 컨테이너의 마지막 로그 여덟 줄. 로그 탭과 같은 한 줄 행(LogLine)이다. */
 export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLogs }: { agentId: string; serviceKey: string; refreshKey: number; onOpenLogs: () => void }) {
   const [logs, setLogs] = useState<LogEntry[] | null | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
@@ -44,18 +44,17 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLog
       .catch(() => { if (alive) setLogs(null); });
     return () => { alive = false; };
   }, [agentId, serviceKey, refreshKey, attempt]);
+  const dated = hasDatedTimes((logs ?? []).map((log) => log.createdAt));
   return (
     <Section label="최근 로그" title="최근 로그"
       actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">전체 로그</button>}>
       {logs === undefined ? <Skeleton className="h-32 rounded-md" label="최근 로그 불러오는 중…" />
         : logs === null ? <LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setLogs(undefined); setAttempt((n) => n + 1); }} />
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (
-            <ol className="border-t border-border font-mono type-caption">
+            <ol className={LOG_LIST}>
               {logs.map((log) => (
-                <li key={log.id} className="grid grid-cols-[4rem_3rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-border px-3 cell max-sm:grid-cols-[auto_minmax(0,1fr)]">
-                  <span className="tabular-nums text-text-faint">{new Date(log.createdAt).toDateString() === new Date().toDateString() ? formatClock(log.createdAt, true) : formatIncidentTime(log.createdAt)}</span>
-                  <span className={LEVEL_TEXT[log.level] ?? 'text-text-muted'}>{log.level}</span>
-                  <span className="text-text max-sm:col-span-2 max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate">{log.message}</span>
+                <li key={log.id} className={LOG_ROW}>
+                  <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} />
                 </li>
               ))}
             </ol>

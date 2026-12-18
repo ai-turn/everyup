@@ -105,7 +105,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   const dockerSection = docker && (capability === 'logs'
     ? <DockerLogsSection serverId={serverId} agentId={docker.id} containers={row.targets.containers} refreshKey={refreshToken} />
     : capability === 'api'
-      ? <DockerRequestsSection agentId={docker.id} refreshKey={refreshToken} />
+      ? <DockerRequestsSection agentId={docker.id} refreshKey={refreshToken} range={range} />
       : null);
 
   const content = () => {
@@ -117,6 +117,15 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
         bar={(picker) => <ScopeBar compact range={range} onRangeChange={setRange} action={scopeAction}>{picker}</ScopeBar>} />;
     }
     if (!selected) {
+      // Docker 요청만 있으면 앱이 있을 때와 같은 범위 줄(대상 · 기간 · 연결)을 차트 위에 둔다. 카드 안에 기간을 두면 탭을 오갈 때 기간·합계·연결 버튼이 자리를 옮겼다.
+      if (dockerSection && capability === 'api') {
+        return (
+          <div className="space-y-heading">
+            <ScopeBar range={range} onRangeChange={setRange} action={scopeAction}><span className="text-text">모든 컨테이너</span></ScopeBar>
+            {dockerSection}
+          </div>
+        );
+      }
       if (dockerSection) return dockerSection;
       return <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>{connectButton()}</ConnectPrompt>;
     }
@@ -137,8 +146,8 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   return (
     <>
       {content()}
-      {/* 앱이 있으면 연결 버튼은 앱 범위 줄에 있다. Docker 데이터만 있을 때는 탭 줄의 조작 자리다. */}
-      {!unknown && !selected && docker && capability !== 'metrics' && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
+      {/* 앱이 있으면 연결 버튼은 앱 범위 줄에 있다. Docker 로그만 있을 때는 탭 줄의 조작 자리다(로그 요약은 기간이 없어 범위 줄이 없다). */}
+      {!unknown && !selected && docker && capability === 'logs' && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
       {adding && <DirectTelemetrySetupDialog signal={SIGNAL[capability]} serverName={row.server.name}
         serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
         onCreated={(service) => void finishCreate(service.id)} />}
