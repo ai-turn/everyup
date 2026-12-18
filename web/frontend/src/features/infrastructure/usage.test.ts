@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { infraCollection, peakUsage, usageFill } from './usage';
+import { infraCollection, peakSeries, peakUsage, usageFill } from './usage';
 
 describe('peakUsage', () => {
   it('sorts hosts without any value last, but keeps a real 0%', () => {
     expect(peakUsage({ cpuUsage: undefined, memoryUsage: undefined, diskUsage: undefined })).toBe(-1);
     expect(peakUsage({ cpuUsage: 0, memoryUsage: undefined, diskUsage: undefined })).toBe(0);
     expect(peakUsage({ cpuUsage: 12, memoryUsage: 64, diskUsage: 30 })).toBe(64);
+  });
+});
+
+describe('peakSeries', () => {
+  it('points the status cause at the chart of the usage over the line, and nowhere when none is', () => {
+    expect(peakSeries({ cpuUsage: 67.4, memoryUsage: 72.8, diskUsage: 41 })).toBe('memUsage');
+    expect(peakSeries({ cpuUsage: 88, memoryUsage: 72.8, diskUsage: 41 })).toBe('cpu');
+    expect(peakSeries({ cpuUsage: 12, memoryUsage: 30, diskUsage: 91 })).toBe('diskUsage');
+    expect(peakSeries({ cpuUsage: 12, memoryUsage: 69.9, diskUsage: undefined })).toBeUndefined();
   });
 });
 

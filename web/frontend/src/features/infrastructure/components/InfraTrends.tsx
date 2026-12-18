@@ -23,7 +23,7 @@ import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import type { AlertRule } from '../../../services/api';
 import type { ChartData } from '../../../types/infra';
 import { withUnit } from '../../../utils/incidentFormat';
-import { WARNING_PCT } from '../usage';
+import { WARNING_PCT, infraTrendId } from '../usage';
 import { ChartLine } from 'lucide-react';
 
 interface InfraTrendsProps {
@@ -170,7 +170,7 @@ function TrendCard({
       : <ChartLegend items={chart.series.map((s) => ({ label: s.label, color: s.color, dash: s.dash }))} />;
 
   return (
-    <ChartCard alignRows title={chart.title} unit={chart.unit} right={right}
+    <ChartCard alignRows id={infraTrendId(chart.series[0]?.key ?? chart.title)} title={chart.title} unit={chart.unit} right={right}
       description={thresholdKey(isEmpty ? [] : marks, chart.caption)}>
       {isEmpty ? (
         <ChartEmpty />

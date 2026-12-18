@@ -362,7 +362,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         title={monitor.name}
         crumbs={crumbs}
         back={back}
-        // 상태 줄은 세 묶음이다: 사실(상태·점검·최근 체크), 진행 중 장애(확인·반복 알림), 조작(일시정지). 묶음 사이는 묶음 안보다 넓다.
+        // 상태 줄은 세 묶음이다: 사실(상태·점검·최근 체크), 진행 중 장애(확인), 조작(일시정지). 묶음 사이는 묶음 안보다 넓다.
         status={<>
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
             {errors.monitor ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} header />}
@@ -370,12 +370,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             <UptimeLatestCheck monitor={monitor} metrics={metrics} incidents={incidents}
               incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />
           </span>
-          {openIncident && (
-            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-3">
-              {ackControl(openIncident, 'header')}
-              {openIncident.repeat && <span className="type-caption text-text-faint">{repeatStatus(openIncident.repeat)}</span>}
-            </span>
-          )}
+          {/* 반복 알림 상태는 모니터 정보에 있다. 상태 줄에는 지금 할 일(장애 확인)만 남긴다. */}
+          {openIncident && <span className="inline-flex sm:ml-3">{ackControl(openIncident, 'header')}</span>}
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
           <span className="inline-flex sm:ml-3">
             <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
@@ -390,7 +386,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           action: { label: '수정', onClick: () => setEditing(true), disabled: actionsDisabled },
         }}
         fieldsLabel="모니터 정보"
-        fields={metaFields(monitor)}
+        fields={[...metaFields(monitor), ...(openIncident?.repeat ? [{ label: '반복 알림', value: repeatStatus(openIncident.repeat) }] : [])]}
         // 주 조작은 다른 대상과 같은 알림 규칙이다. 옮기기와 삭제는 더보기다(DESIGN.md §4.1 상세 헤더).
         actions={<>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
@@ -410,8 +406,13 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           message="이전에 불러온 데이터가 있으면 그대로 둡니다." onRetry={() => { if (!processing) void load(); }} retrying={refreshing} />
       )}
 
-      {/* 현재 실패 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다. */}
+      {/* 이번 장애의 기록 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다. */}
       <div className="space-y-section">
+        {/* 진행 중 장애의 기록이 맨 앞이다(장애 우선 배치, DESIGN.md §4.7). 90일 이력 뒤에 두면 휴대폰에서 y≈960까지 내려갔다.
+            확인·해제와 새로 고침마다 다시 불러온다. */}
+        {openIncident?.id !== undefined && (
+          <IncidentTimeline incidentId={openIncident.id} reloadKey={`${refreshKey}-${token}-${ackOf(openIncident)?.at ?? ''}`} />
+        )}
         {pushFirst && pushSection}
         <UptimeOverview
           stats={uptimeKpis({
@@ -432,10 +433,6 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
             selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
         </UptimeOverview>
-        {/* 진행 중 장애의 기록. 확인·해제와 새로 고침마다 다시 불러온다. */}
-        {openIncident?.id !== undefined && (
-          <IncidentTimeline incidentId={openIncident.id} reloadKey={`${refreshKey}-${token}-${ackOf(openIncident)?.at ?? ''}`} />
-        )}
         {push
           ? !pushFirst && pushSection
           : <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}

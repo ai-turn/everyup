@@ -166,12 +166,14 @@ test.describe('at 1440x1000', () => {
     await expect(dialog).not.toContainText('서비스');
   });
 
-  test('the cause link opens the monitor page on every server tab', async ({ page }) => {
+  // 장애의 원인은 개요의 배너 한 곳이다. 다른 탭에서는 탭의 장애 표시가 그 기능을 가리키고, 머리말은 같은 원인을 되풀이하지 않는다.
+  test('the outage cause is written once, in the overview banner', async ({ page }) => {
     for (const path of ['', '/uptime', '/logs']) {
       await page.goto(`./servers/${EDGE}${path}`);
-      await expect(serverHeader(page).getByRole('link', { name: /Checkout API 응답 없음/ })).toHaveAttribute('href', new RegExp(`/servers/${EDGE}/monitors/uptime_mock_checkout$`));
+      await expect(serverHeader(page).getByRole('link', { name: /Checkout API 응답 없음/ })).toHaveCount(0);
     }
-    await serverHeader(page).getByRole('link', { name: /Checkout API 응답 없음/ }).click();
+    await page.goto(`./servers/${EDGE}`);
+    await page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /Checkout API 응답 없음/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
   });
 
@@ -265,16 +267,15 @@ test.describe('the cause link on a tab with one target', () => {
     await expect(appHeader(page).getByText('수신 대기', { exact: true })).toBeVisible();
   });
 
-  test('the uptime tab with its only monitor down lists it and links the cause to its page', async ({ page }) => {
+  test('the uptime tab with its only monitor down lists it and the overview banner links the cause to its page', async ({ page }) => {
     // 모니터 상세가 부르는 이력 API까지 응답하는 업타임 fixture를 쓴다.
     const state = await uptimeFixture(page);
     state.monitors = [monitor('m1', { serverId: 's1', status: 'unhealthy' })];
     state.responses.set('GET /servers', [{ id: 's1', name: 'web-01', createdAt: at, updatedAt: at }]);
     await page.goto('./servers/s1');
-    await expect(serverHeader(page).getByRole('link', { name: /^Public API 응답 없음/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /^Public API 응답 없음/ })).toHaveAttribute('href', /\/servers\/s1\/monitors\/m1$/);
     await page.goto('./servers/s1/uptime');
-    // 모니터가 하나여도 업타임 탭은 목록이라, 원인은 그 모니터의 페이지로 가는 링크로 남는다.
+    // 모니터가 하나여도 업타임 탭은 목록이라, 그 모니터의 행이 페이지로 가는 링크다.
     await expect(page.getByRole('table', { name: '업타임 모니터' }).locator('tbody a[data-row-link]')).toHaveText(['Public API']);
-    await expect(serverHeader(page).getByRole('link', { name: /^Public API 응답 없음/ })).toHaveAttribute('href', /\/servers\/s1\/monitors\/m1$/);
   });
 });

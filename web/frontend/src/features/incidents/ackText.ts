@@ -51,10 +51,10 @@ const STOPPED: Record<NonNullable<RepeatState['stopped']>, string> = {
   acked: '확인으로 중지', max: '최대 횟수 도달', maintenance: '점검 시간으로 중지', off: '반복 꺼짐',
 };
 
-/** 모니터 머리말: "반복 알림: 10분마다, 2/6회 보냄" (멈췄으면 이유를 붙인다) */
+/** 모니터 정보의 `반복 알림` 값: "10분마다, 2/6회 보냄" (멈췄으면 이유를 붙인다) */
 export function repeatStatus(state: RepeatState): string {
   const sent = state.max > 0 ? `${state.sent}/${state.max}회 보냄` : `${state.sent}회 보냄`;
-  const text = `반복 알림: ${formatSeconds(state.intervalSec)}마다, ${sent}`;
+  const text = `${formatSeconds(state.intervalSec)}마다, ${sent}`;
   return state.stopped ? `${text}, ${STOPPED[state.stopped]}` : text;
 }
 

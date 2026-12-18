@@ -469,7 +469,8 @@ test('a server whose failing monitor could not be checked is not called healthy 
   state.failures.clear();
   await page.goto('./servers/s1');
   await expect(serverHeader(page).getByText('장애', { exact: true })).toBeVisible();
-  await expect(serverHeader(page).getByRole('link', { name: /Checkout 응답 없음/ })).toBeVisible();
+  // 장애의 원인은 머리말이 아니라 개요의 배너 한 곳이다.
+  await expect(page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /Checkout 응답 없음/ })).toBeVisible();
 });
 
 test('a failed infrastructure refresh leaves the panel unverified, neither healthy nor delayed', async ({ page }) => {

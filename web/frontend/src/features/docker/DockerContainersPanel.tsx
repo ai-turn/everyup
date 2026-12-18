@@ -61,7 +61,7 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
           </div>
         )}
       </dl>
-      {!service.healthy && service.lastError && <p className="-mt-1 line-clamp-2 wrap-anywhere type-caption-stack text-crit-text">{service.lastError}</p>}
+      {/* 응답 없는 까닭(lastError)은 탭 위 장애 배너 한 곳에만 쓴다. 카드에도 쓰면 머리말·배너·카드에서 같은 문장을 세 번 읽었다. */}
     </Link>
   );
 }

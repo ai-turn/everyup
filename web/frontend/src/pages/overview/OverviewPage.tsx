@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ButtonLink, EmptyState, List, ListMore, ListRow, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, Stat } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
@@ -335,27 +335,35 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
   const errorTotal = logSummary?.reduce((sum, s) => sum + s.error, 0);
   const { counts: hourly, lastHour } = hourlyErrors(logSummary ?? []);
 
-  return (
-    <section aria-label="요약" className={STRIP}>
-      {/* 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 일부만 실패하면 확인된 수만 보인다. */}
-      <ServersTile rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />
-      {/* 선 그래프를 두지 않는다: 축 표시 없이 하한을 99%로 잡아 0.1%p 차이가 급락으로 그려졌다. 시간별 결과는 아래 업타임 모니터의 띠가 보인다. */}
-      <Tile label="평균 업타임"
-        value={monitorsUnknown || avgUptime === undefined ? '-' : <>{avgUptime.toFixed(2)}<span className="type-stat text-text-faint">%</span></>}
-        foot={monitorsUnknown ? '확인 불가' : `24시간 · 모니터 ${monitors.length}개`}
-      />
-      <Tile label="진행 중 장애"
-        value={statusUnknown ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}<span className="type-stat text-text-faint">건</span></span>}
-        foot={outageFoot(statusUnknown, outageCount, longest, timelineFailed)}
-      />
-      {/* 링크의 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(서버 머리말의 원인 링크와 같은 ::before). */}
-      <Tile label={<Link to={ALL_LOGS_PATH} className="relative inline-block link-underline before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그</Link>}
-        value={errorTotal === undefined ? '-' : <>{errorTotal}<span className="type-stat text-text-faint">건</span></>}
-        chart={hourly.some((n) => n > 0) && <Bars values={hourly} lastHour={lastHour} />}
-        foot={errorTotal === undefined ? '확인 불가' : `24시간 · 최근 1시간 ${hourly[hourly.length - 1] ?? 0}건`}
-      />
-    </section>
+  // 확인된 장애는 일부 목록을 불러오지 못해도 센다. 모르는 것은 장애 0건이 아니라 `일부 확인 불가`다(§2.8).
+  const outage = (
+    <Tile key="outage" label="진행 중 장애"
+      value={statusUnknown && outageCount === 0 ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}<span className="type-stat text-text-faint">건</span></span>}
+      foot={outageFoot(statusUnknown, outageCount, longest, timelineFailed)}
+    />
   );
+  const tiles = [
+    // 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 일부만 실패하면 확인된 수만 보인다.
+    <ServersTile key="servers" rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />,
+    // 선 그래프를 두지 않는다: 축 표시 없이 하한을 99%로 잡아 0.1%p 차이가 급락으로 그려졌다. 시간별 결과는 아래 업타임 모니터의 띠가 보인다.
+    <Tile key="uptime" label="평균 업타임"
+      value={monitorsUnknown || avgUptime === undefined ? '-' : <>{avgUptime.toFixed(2)}<span className="type-stat text-text-faint">%</span></>}
+      foot={monitorsUnknown ? '확인 불가' : `24시간 · 모니터 ${monitors.length}개`}
+    />,
+    outage,
+    // 링크의 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(서버 머리말의 원인 링크와 같은 ::before).
+    // 시간별 막대는 넓은 칸에만 둔다. 휴대폰의 반 칸에서는 막대가 값 아래 줄로 떨어져 옆 칸보다 한 줄 길었다. 시간별 수는 로그 화면이 보인다.
+    <Tile key="logs" label={<Link to={ALL_LOGS_PATH} className="relative inline-block link-underline before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그</Link>}
+      value={errorTotal === undefined ? '-' : <>{errorTotal}<span className="type-stat text-text-faint">건</span></>}
+      chart={hourly.some((n) => n > 0) && <span className="hidden sm:contents"><Bars values={hourly} lastHour={lastHour} /></span>}
+      foot={errorTotal === undefined ? '확인 불가' : `24시간 · 최근 1시간 ${hourly[hourly.length - 1] ?? 0}건`}
+    />,
+  ];
+  // 장애가 있으면 장애 칸이 첫 칸이다(휴대폰 2×2의 왼쪽 위). 바로 아래 `살펴볼 서버`가 원인 목록이다.
+  // 정상이면 정상 서버 수가 먼저다(DESIGN.md §4.8 장애 우선 배치).
+  const ordered = outageCount > 0 ? [outage, ...tiles.filter((tile) => tile !== outage)] : tiles;
+
+  return <section aria-label="요약" className={STRIP}>{ordered}</section>;
 }
 
 /** 정상 서버 칸. 일부를 모르면 정상 수는 `-`이고 확인된 장애·확인 필요·대기 수만 남긴다. 서버 목록을 모르면 전부 확인 불가다. */
@@ -373,12 +381,12 @@ function ServersTile({ rows, statusUnknown, noServerList }: { rows: ServerRow[];
   );
 }
 
-/** 진행 중 장애 칸의 아래 줄. 0건이면 값이 말하므로 비운다. 상태를 모르면 "없음"이라 하지 않고, 장애가 있는데 경과를 모르면 그렇다고 쓴다. */
-function outageFoot(statusUnknown: boolean, outageCount: number, longest: number, timelineFailed: boolean): string | undefined {
-  if (statusUnknown) return '확인 불가';
-  if (outageCount === 0) return undefined;
-  if (longest > 0) return `최장 ${formatDuration(longest)} 경과`;
-  return timelineFailed ? '경과 시간 확인 불가' : undefined;
+/** 진행 중 장애 칸의 아래 줄. 0건이면 값이 말하므로 비운다. 상태를 모르면 "없음"이라 하지 않고, 확인된 장애가 있으면 그 수 옆에 `일부 확인 불가`를 붙인다. */
+function outageFoot(statusUnknown: boolean, outageCount: number, longest: number, timelineFailed: boolean): ReactNode {
+  if (outageCount === 0) return statusUnknown ? '확인 불가' : undefined;
+  const parts = [longest > 0 ? `최장 ${formatDuration(longest)} 경과` : timelineFailed ? '경과 시간 확인 불가' : '', statusUnknown ? '일부 확인 불가' : ''].filter(Boolean);
+  // 각 말은 줄 중간에서 끊지 않는다(정상 서버 칸의 상태 수와 같은 배치). 반 칸에서 `일부 확인 / 불가`로 갈렸다.
+  return parts.length > 0 ? <span className="flex flex-wrap gap-x-3 gap-y-1">{parts.map((part) => <span key={part} className="whitespace-nowrap">{part}</span>)}</span> : undefined;
 }
 
 /** 요약 띠의 칸. 글자는 공용 Stat이다(라벨 → 값 4px, 보조 줄은 고정폭 숫자). */

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { LoadErrorBanner, Section } from '../../components/common';
+import { LoadErrorBanner, Section, Stat } from '../../components/common';
 import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../services/api';
 import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { LEVEL_TEXT } from '../logs/logLevelStyle';
 import { Skeleton } from '../../components/skeleton';
 
 /**
- * 장애 수치 상자(G안, Better Stack): 컨테이너가 응답하지 않는 동안만 개요 맨 위에 둔다.
- * 응답 없음 지속 · 마지막 정상 응답(장애 시작 시각) · 재시작 · 7일 장애 수.
+ * 장애 요약 띠: 컨테이너가 응답하지 않는 동안만 개요 맨 위에 둔다. 테두리 하나에 이번 장애의 두 값(응답 없음 지속 · 마지막 정상 응답)이 있고,
+ * 재시작과 7일 장애 수는 그 아래 한 줄의 중립 메타다. 넷을 같은 무게의 상자로 두면 장애 지속과 재시작 횟수가 같은 급으로 읽혔다(DESIGN.md §4.8).
  */
 export function IncidentFigures({ service, refreshKey }: { service: AgentServiceFlat; refreshKey: number }) {
   const [incidents, setIncidents] = useState<AgentIncident[] | null>(null);
@@ -21,21 +21,14 @@ export function IncidentFigures({ service, refreshKey }: { service: AgentService
   if (service.healthy || !service.seen) return null;
   const active = incidents?.find((incident) => incident.active);
   const resolved = (incidents ?? []).filter((incident) => !incident.active).length;
-  const box = (label: string, value: string, note?: string, crit = false) => (
-    <div className="rounded-lg border border-border bg-surface px-4.5 py-4">
-      <p className="type-body text-text-muted">{label}</p>
-      <p className="mt-label flex items-baseline gap-1.5">
-        <span className={`type-kpi ${crit ? 'text-crit-text' : 'text-text'}`}>{value}</span>
-        {note && <span className="type-caption text-text-faint">{note}</span>}
-      </p>
-    </div>
-  );
+  const meta = [`재시작 ${service.restartCount ?? 0}회`, incidents ? `7일 장애 ${incidents.length}건 · 복구 ${resolved}건` : '7일 장애 확인 불가'];
   return (
-    <section aria-label="장애 현황" className="grid grid-cols-2 gap-tile lg:grid-cols-4">
-      {box('응답 없음 지속', active ? formatDuration(active.durationSec) : '-', undefined, true)}
-      {box('마지막 정상 응답', active ? formatClock(active.startedAt, true) : '-')}
-      {box('재시작', String(service.restartCount ?? 0), '회')}
-      {box('장애 · 7일', incidents ? String(incidents.length) : '-', incidents ? `건 · 복구 ${resolved}` : undefined)}
+    <section aria-label="장애 현황" className="flex flex-col gap-label rounded-lg border border-border bg-surface p-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-label">
+        <Stat label="응답 없음 지속" value={<span className="tabular-nums text-crit-text">{active ? formatDuration(active.durationSec) : '-'}</span>} />
+        <Stat label="마지막 정상 응답" value={<span className="tabular-nums">{active ? formatClock(active.startedAt, true) : '-'}</span>} />
+      </div>
+      <p className="type-label tabular-nums text-text-muted">{meta.join(' · ')}</p>
     </section>
   );
 }

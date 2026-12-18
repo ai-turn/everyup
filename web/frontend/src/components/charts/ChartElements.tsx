@@ -22,6 +22,7 @@ export function ChartCard({
   alignRows = false,
   compactHeader = false,
   rightOnTitleRow = false,
+  id,
   children,
 }: {
   title: ReactNode;
@@ -44,6 +45,8 @@ export function ChartCard({
   compactHeader?: boolean;
   /** 오른쪽 칸이 작은 아이콘 조작(상세 보기·고정)이면 좁은 카드에서도 제목 줄에 남고, 설명은 늘 그 아래 줄이다. */
   rightOnTitleRow?: boolean;
+  /** 다른 자리에서 이 카드로 옮겨 올 때의 기준(인프라 상태 줄의 `메모리 72.8%` → 메모리 차트). */
+  id?: string;
   children: ReactNode;
 }) {
   return (
@@ -51,7 +54,7 @@ export function ChartCard({
     // 좁은 폭(320px)에서는 16px 여백이다. 24px이면 플롯이 223px로 줄었다. 머리의 배치는 화면이 아니라 카드 폭(@container)을 따른다.
     // 폭 기준(@container)은 카드가 아니라 머리와 본문 칸이 갖는다: 컨테이너는 레이아웃을 격리해 subgrid를 끈다.
     // 카드에 두었을 때 alignRows가 동작하지 않아, 설명 줄이 없는 네트워크 카드의 플롯이 옆 카드보다 11px 높았다.
-    <section className={`p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${chartCardClass} ${className}`}>
+    <section id={id} tabIndex={id ? -1 : undefined} className={`scroll-mt-5 p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${chartCardClass} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
@@ -106,10 +109,15 @@ export function ChartSkeleton({ height = CHART_HEIGHT }: { height?: number }) {
 }
 
 /** 제목 줄 오른쪽 수치 목록 — `30일 99.98% · 90일 99.98%`처럼 이미 계산된 값. */
-export function ChartStats({ items }: { items: { label: string; value: string; unit?: string }[] }) {
+export function ChartStats({ items, period }: {
+  items: { label: string; value: string; unit?: string }[];
+  /** 수치가 무엇의 합계인지(`6시간 합계`). 수치보다 먼저 쓴다: 같은 화면의 다른 기간 수치(`최근 10분 · 오류율`)와 섞이지 않는다. */
+  period?: string;
+}) {
   return (
     // 카드가 좁아 설명 아래 줄로 내려가면(@md 미만) 왼쪽에서 시작한다. 넓으면 제목 줄의 오른쪽 끝이다.
     <dl className="flex flex-wrap items-baseline justify-start gap-x-4 gap-y-1 @md:justify-end">
+      {period && <div><dt className="sr-only">기간</dt><dd className="type-label text-text">{period}</dd></div>}
       {items.map((item) => (
         <div key={item.label} className="flex items-baseline gap-1.5">
           <dt className="type-caption text-text-muted">{item.label}</dt>

@@ -9,7 +9,8 @@ import { fillSlots, groupKey, type ErrorGroupKey } from './requestInsights';
 import { statusClass, type RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
 
-const LIMIT = 10;
+/** 처음에 보이는 묶음 수. 휴대폰에서 일곱 묶음이 아래 요청 목록을 화면 세 개만큼 밀어냈다. 나머지는 그 자리에서 펼친다. */
+const LIMIT = 3;
 
 /**
  * "오류가 있었다면 언제, 어떤 API에서 났는가"에 답하는 표(DESIGN.md §4.2 요청 화면). 같은 Endpoint가 같은 상태 코드·메시지로
@@ -130,7 +131,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
         })}</tbody>
       </table>
       {rows.length > LIMIT && selectedIndex < LIMIT && <div className="px-4 py-2">
-        <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '상위 10개만 보기' : `모두 보기 (${rows.length}개)`}</Button>
+        <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? `상위 ${LIMIT}개만 보기` : `모두 보기 (${rows.length}개)`}</Button>
       </div>}
     </div>);
 }

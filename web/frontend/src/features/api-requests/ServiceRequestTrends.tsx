@@ -20,7 +20,8 @@ import { Skeleton } from '../../components/skeleton';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatDuration, withUnit } from '../../utils/incidentFormat';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
-import { RANGE_BUCKETS, RANGE_LABEL, judgeRecent, type RequestIncident } from './requestInsights';
+import { RANGE_BUCKETS, RANGE_LABEL, RECENT_MINUTES, judgeRecent, type RequestIncident } from './requestInsights';
+import { Equal, TrendingUp } from 'lucide-react';
 import { loadRecentRequestStatus, type RecentRequestStatus, type SummaryFetch } from './recentRequestStatus';
 
 /**
@@ -247,15 +248,15 @@ function ServiceRequestTrends({
   const prevP95s = data.flatMap((d) => (d.prevP95 === null ? [] : [d.prevP95]));
   const maxCount = Math.max(0, ...data.map((d) => d.count), ...prevCounts);
   const maxLatency = Math.max(0, ...data.flatMap((d) => (d.p95 === null ? [] : [d.p95])), ...prevP95s);
-  // 기간 합계는 차트 머리의 통계다. 상태 줄의 "최근 10분"과 기준이 다르다는 것을 기간 이름이 말한다.
-  const stats = <ChartStats items={[
+  // 기간 합계는 차트 머리의 통계다. 상태 줄의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다.
+  const stats = <ChartStats period={`${RANGE_LABEL[range]} 합계`} items={[
     { label: '요청', value: totalCount.toLocaleString(), unit: '건' },
     { label: '오류율', value: errorRate.toFixed(1), unit: '%' },
     ...(anyLatency ? [{ label: 'p95 최고', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
   ]} />;
   const legend = [
     ...classTotals.map((cls) => ({ label: cls.label, mark: STATUS_MARK[cls.key] })),
-    ...(anyLatency ? [{ label: 'p95', color: theme.primaryColor }] : []),
+    ...(anyLatency ? [{ label: 'p95 (ms)', color: theme.primaryColor }] : []),
     ...(prevCounts.length > 0 ? [{ label: '지난주', color: theme.tickColor, dash: '4 3' }] : []),
     ...(deploys.length > 0 ? [{ label: '배포', color: SERIES.deploy, shape: 'line' as const }] : []),
   ];
@@ -297,7 +298,7 @@ function ServiceRequestTrends({
   return (
     <div className="page-stack">
       {nowLine}
-      <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`${RANGE_LABEL[range]} · 건 / ${bucketMins}분`} right={controlledRange ? stats : <TimeRangePicker value={range} onChange={setLocalRange} />}
+      <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`건 / ${bucketMins}분`} right={controlledRange ? stats : <TimeRangePicker value={range} onChange={setLocalRange} />}
         description={controlledRange ? undefined : stats}>
         <div className="space-y-label">
           <ChartLegend items={legend} />
@@ -327,8 +328,9 @@ function ServiceRequestTrends({
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                   <CartesianGrid {...gridProps(theme)} />
                   <XAxis {...timeXAxisProps(theme, timeWindow)} />
-                  {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 92px 안에서 글자가 겹쳤다. */}
-                  <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v) => withUnit(formatAxisValue(v), 'ms')} />
+                  {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 92px 안에서 글자가 겹쳤다.
+                      눈금은 차트 머리의 `p95 최고 1,032ms`와 같은 쉼표 숫자이고 단위는 범례(`p95 (ms)`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
+                  <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v: number) => v.toLocaleString()} />
                   {tooltip}
                   {marks}
                   <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95" name="p95" />
@@ -368,14 +370,16 @@ function RequestNowLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFet
     );
   }
   const { recent, baseline } = result;
-  const { tone, verdict, errorRate } = judgeRecent(recent, baseline);
-  const head = recent.count === 0 ? '요청 없음'
-    : [recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRate}%`, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])].join(', ');
+  const { verdict, errorRate } = judgeRecent(recent, baseline);
+  const figures = recent.count === 0 ? ['요청 없음']
+    : [recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRate}%`, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
+  const VerdictIcon = verdict === '평소보다 높음' ? TrendingUp : Equal;
   return (
+    // 기간이 수치보다 먼저다: 아래 차트 머리의 `6시간 합계 · 오류율`과 기준이 다르다는 것을 숫자를 읽기 전에 안다.
     <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
-      {/* 모양은 장식이다: 옆 글자(수치와 판정)가 상태를 말한다(DESIGN.md §5.2). */}
-      <span className="inline-flex items-center gap-2"><StatusShape tone={tone} /><span className="type-label tabular-nums text-text">{head}</span></span>
-      <span className="type-body text-text-muted">최근 10분{verdict ? ` · ${verdict}` : ''}</span>
+      <span className="type-label tabular-nums text-text">{[`최근 ${RECENT_MINUTES}분`, ...figures].join(' · ')}</span>
+      {/* 평소와 견준 판정은 임계 판정이 아니라 상태 모양 대신 중립 아이콘이다. 초록 원이 오류율 25%를 정상처럼 보이게 했다(DESIGN.md §5.2). */}
+      {verdict && <span className="inline-flex items-center gap-1.5 type-body text-text-muted"><VerdictIcon aria-hidden="true" />{verdict}</span>}
     </p>
   );
 }

@@ -11,20 +11,20 @@ test('error selection distinguishes messages, including an absent message', () =
 describe('judgeRecent', () => {
   const calm = { errorRate: 0.2, p95: 120 };
   test('errors well above last week read as higher than usual', () => {
-    expect(judgeRecent({ count: 60, errorCount: 20, p95: 130 }, calm)).toEqual({ tone: 'error', verdict: '평소보다 높음', errorRate: 33.3 });
+    expect(judgeRecent({ count: 60, errorCount: 20, p95: 130 }, calm)).toEqual({ verdict: '평소보다 높음', errorRate: 33.3 });
   });
   test('slow responses alone read as higher than usual', () => {
-    expect(judgeRecent({ count: 60, errorCount: 0, p95: 1032 }, calm)).toMatchObject({ tone: 'error', verdict: '평소보다 높음', errorRate: 0 });
+    expect(judgeRecent({ count: 60, errorCount: 0, p95: 1032 }, calm)).toMatchObject({ verdict: '평소보다 높음', errorRate: 0 });
   });
   test('a 1% error rate that last week also had is the usual level', () => {
-    expect(judgeRecent({ count: 200, errorCount: 2, p95: 118 }, { errorRate: 0.8, p95: 122 })).toEqual({ tone: 'healthy', verdict: '평소 수준', errorRate: 1 });
+    expect(judgeRecent({ count: 200, errorCount: 2, p95: 118 }, { errorRate: 0.8, p95: 122 })).toEqual({ verdict: '평소 수준', errorRate: 1 });
   });
   test('without last week only the absolute error rate decides, and the verdict stays silent', () => {
-    expect(judgeRecent({ count: 100, errorCount: 0, p95: 118 }, { errorRate: null, p95: null })).toEqual({ tone: 'healthy', verdict: null, errorRate: 0 });
-    expect(judgeRecent({ count: 100, errorCount: 3, p95: 118 }, { errorRate: null, p95: null })).toMatchObject({ tone: 'error', verdict: '평소보다 높음' });
+    expect(judgeRecent({ count: 100, errorCount: 0, p95: 118 }, { errorRate: null, p95: null })).toEqual({ verdict: null, errorRate: 0 });
+    expect(judgeRecent({ count: 100, errorCount: 3, p95: 118 }, { errorRate: null, p95: null })).toMatchObject({ verdict: '평소보다 높음' });
   });
   test('no requests is unknown, not healthy', () => {
-    expect(judgeRecent({ count: 0, errorCount: 0, p95: null }, calm)).toEqual({ tone: 'idle', verdict: null, errorRate: null });
+    expect(judgeRecent({ count: 0, errorCount: 0, p95: null }, calm)).toEqual({ verdict: null, errorRate: null });
   });
 });
 
