@@ -89,6 +89,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, report
   const search = query.search.trim().toLowerCase();
   const items = health?.metrics ?? [];
   const visible = items.filter(item => `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search));
+  const shown = new Set(visible);
   // 판정이 바뀔 때만 보드에 알린다(값으로 비교한다).
   const reportKey = JSON.stringify({
     count: items.length,
@@ -141,7 +142,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, report
     {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title={source.kind === 'direct' ? '메트릭 수신 대기' : '수신한 메트릭이 없습니다'} description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
       // 검색에 맞는 지표가 없으면 묶음을 숨긴다. 모든 대상이 비면 보드가 빈 상태를 한 번 보인다(대상마다 같은 안내가 겹쳤다).
       : visible.length === 0 ? null
-        : <div className="metric-grid">{names.map(meta => <div key={metricIdentity(meta)} hidden={!visible.includes(meta)} className="min-w-0">{chart(meta)}</div>)}</div>}
+        : <div className="metric-grid">{names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(meta)} className="min-w-0">{chart(meta)}</div>)}</div>}
     {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} />}
   </section>;
 }
