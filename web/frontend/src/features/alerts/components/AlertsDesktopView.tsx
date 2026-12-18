@@ -91,18 +91,7 @@ export function AlertsDesktopView({
   onAddRule,
 }: AlertsDesktopViewProps) {
   const { view, setView } = useListView();
-  const channelForm = useChannelFormPanel(onChannelsChanged);
-  // 발송 이력의 `채널 수정`은 `?edit=<채널 id>`로 이 패널을 연다. 연 뒤에는 주소에서 지워 새로고침해도 다시 열리지 않게 한다.
-  const [params, setParams] = useSearchParams();
-  const editId = params.get('edit');
-  useEffect(() => {
-    if (!editId || isLoading) return;
-    const found = channels.find(channel => channel.id === editId);
-    if (found) channelForm.open(found);
-    else if (!channelsError) toast.error('채널을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
-    setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- channelForm.open은 매 렌더 새로 만들어지지만 하는 일은 같다
-  }, [editId, isLoading, channels, channelsError, setParams]);
+  const channelForm = useChannelFormPanel(onChannelsChanged, isLoading ? null : channels, Boolean(channelsError));
 
   const selectTab = setActiveTab;
 
@@ -174,10 +163,23 @@ export function AlertsDesktopView({
 }
 
 // 채널 추가·수정 슬라이드 패널(규칙 탭과 같은 틀). 여는 함수와 패널 요소를 함께 돌려준다.
-function useChannelFormPanel(onSaved: () => void) {
+// 발송 이력의 `채널 수정`은 `?edit=<채널 id>`로 이 패널을 연다(channels는 불러오는 동안 null). 연 뒤에는 주소에서 지워
+// 새로고침해도 다시 열리지 않게 한다.
+function useChannelFormPanel(onSaved: () => void, channels: NotificationChannel[] | null, channelsFailed: boolean) {
   const [isOpen, setIsOpen] = useState(false);
   const [target, setTarget] = useState<NotificationChannel | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
+
+  // 주소의 채널은 상태로 옮기지 않고 그대로 연다(닫을 때 주소에서 지운다).
+  const [params, setParams] = useSearchParams();
+  const editId = params.get('edit');
+  const urlChannel = editId && channels ? channels.find(channel => channel.id === editId) : undefined;
+  const clearEdit = () => setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
+  useEffect(() => {
+    if (!editId || !channels || urlChannel) return;
+    if (!channelsFailed) toast.error('채널을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
+    setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
+  }, [editId, channels, urlChannel, channelsFailed, setParams]);
 
   const open = (channel?: NotificationChannel) => {
     setTarget(channel);
@@ -186,19 +188,22 @@ function useChannelFormPanel(onSaved: () => void) {
   const close = () => {
     setIsOpen(false);
     setTarget(undefined);
+    if (editId) clearEdit();
   };
+  const shown = isOpen ? target : urlChannel;
 
   const panel = (
     <FormSidePanel
-      open={isOpen}
-      title={target ? '채널 수정' : '채널 추가'}
+      open={isOpen || Boolean(urlChannel)}
+      title={shown ? '채널 수정' : '채널 추가'}
       onClose={close}
       footer={
-        <FormActions formId="channel-form" isEdit={!!target} isSubmitting={submitting} onCancel={close} />
+        <FormActions formId="channel-form" isEdit={!!shown} isSubmitting={submitting} onCancel={close} />
       }
     >
       <ChannelForm
-        channel={target}
+        key={shown?.id ?? 'new'}
+        channel={shown}
         onSuccess={onSaved}
         onCancel={close}
         onSubmittingChange={setSubmitting}
