@@ -278,7 +278,7 @@
     background-size: 1rem 1rem;
     background-repeat: no-repeat;
     /* 위에서부터: 꺾쇠 모양을 더한다(add) ← 흐림에서 꺾쇠 칸을 뺀다(subtract) ← 꺾쇠 칸. 칸을 빼지 않으면 회색 칸 전체가 흐림 너머로 비쳤다. */
-    --fade-hole: rgb(0 0 0 / var(--fade-more));
+    --fade-hole: color-mix(in srgb, black calc(var(--fade-more) * 100%), transparent);
     mask-image: var(--fade-chevron), linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent), linear-gradient(var(--fade-hole), var(--fade-hole));
     mask-origin: padding-box, border-box, padding-box;
     mask-position: bottom center, 0 0, bottom center;
