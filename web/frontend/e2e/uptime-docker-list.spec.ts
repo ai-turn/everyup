@@ -41,7 +41,7 @@ test('Uptime lists independent monitors only (ADR 0007)', async ({ page }) => {
 test('an empty server uptime tab shows its add prompt and the server list still holds the Docker server', async ({ page }) => {
   const state = await uptimeFixture(page); state.monitors = [];
   await page.goto('./servers/server-1/uptime');
-  await expect(page.getByRole('heading', { name: '이 서버의 업타임 모니터를 추가하세요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '외부 업타임 모니터를 추가하세요' })).toBeVisible();
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
   await expect(page.getByRole('table', { name: '서버 목록' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
 });

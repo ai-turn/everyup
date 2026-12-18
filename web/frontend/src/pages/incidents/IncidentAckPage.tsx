@@ -6,7 +6,7 @@ import { Button, ButtonLink, EmptyState } from '../../components/common';
 import { api, type IncidentView } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { formatFullDateTime } from '../../utils/incidentFormat';
-import { ackLabel } from '../../features/incidents/ackText';
+import { ackPageTitle } from '../../features/incidents/ackText';
 
 type State =
   | { kind: 'loading' }
@@ -53,11 +53,10 @@ export function IncidentAckPage() {
   // 업타임 장애는 모니터 화면이 확인 상태를 보인다. 거기로 보낸다.
   if (incident.kind === 'outage' && (incident.ack || incident.resolvedAt)) return <Navigate to={incident.targetPath} replace />;
 
-  const title = incident.resolvedAt ? '이미 복구되었습니다'
-    : incident.ack ? (mine ? '확인했습니다' : `${ackLabel(incident.ack)}했습니다`) : '확인 전입니다';
+  // 확인하기 전에도 결과(반복 알림이 멈춘다)를 미리 말한다.
   const description = [
-    `${incident.targetName}, ${formatFullDateTime(incident.startedAt)} 시작`,
-    incident.ack && !incident.resolvedAt ? '복구될 때까지 이 규칙은 다시 알리지 않습니다' : undefined,
+    `${formatFullDateTime(incident.startedAt)} 시작`,
+    incident.resolvedAt ? undefined : incident.ack ? '복구될 때까지 이 규칙은 다시 알리지 않습니다' : '확인하면 복구될 때까지 이 규칙은 다시 알리지 않습니다',
   ].filter(Boolean).join('. ');
   const acknowledge = async () => {
     try {
@@ -67,9 +66,9 @@ export function IncidentAckPage() {
     }
   };
   return (
-    <EmptyState icon={incident.ack || incident.resolvedAt ? CircleCheck : CircleAlert} title={title} description={description} headingLevel="h1">
+    <EmptyState icon={incident.ack || incident.resolvedAt ? CircleCheck : CircleAlert} title={ackPageTitle(incident, mine)} description={description} headingLevel="h1">
       <div className="flex flex-wrap justify-center gap-2">
-        {!incident.ack && !incident.resolvedAt && <Button variant="primary" onClick={() => void acknowledge()}><Check />확인</Button>}
+        {!incident.ack && !incident.resolvedAt && <Button variant="primary" onClick={() => void acknowledge()}><Check />장애 확인</Button>}
         <ButtonLink variant="secondary" to={incident.targetPath}>{incident.targetPath.startsWith('/alerts') ? '발송 이력 보기' : '대상 보기'}</ButtonLink>
       </div>
     </EmptyState>

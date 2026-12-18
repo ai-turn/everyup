@@ -30,7 +30,7 @@ const TABS: TabItem<DetailTab>[] = [
   { key: 'requests', label: 'API 요청' },
   { key: 'traces',   label: '트레이스' },
   { key: 'metrics',  label: '메트릭' },
-  { key: 'infra',    label: '인프라' },
+  { key: 'infra',    label: '호스트 인프라' },
 ];
 
 function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenLogs }: ContainerTabsProps & { onOpenLogs: () => void }) {

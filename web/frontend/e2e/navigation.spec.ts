@@ -151,11 +151,11 @@ test.describe('desktop', () => {
 
   test('the server list leads to all logs, which stays in the servers section', async ({ page }) => {
     await page.goto('./servers');
-    await page.getByRole('link', { name: '전체 로그', exact: true }).click();
+    await page.getByRole('link', { name: '앱 로그', exact: true }).click();
     await expect(page).toHaveURL(/\/logs$/);
-    await expect(page.getByRole('heading', { level: 1, name: '전체 로그' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '앱 로그' })).toBeVisible();
     await expect(mainNav(page).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(crumbs(page)).toHaveText(/^서버.*전체 로그$/);
+    await expect(crumbs(page)).toHaveText(/^서버.*앱 로그$/);
     // 로그 연결은 서버의 로그 탭에서 한다.
     await expect(page.getByRole('button', { name: '로그 연결', exact: true })).toHaveCount(0);
   });
@@ -197,7 +197,7 @@ test.describe('desktop', () => {
     await expect(palette.getByRole('option', { name: '서버', exact: true })).toBeVisible();
     await input.fill('');
     for (const menu of OLD_MENUS) await expect(palette.getByRole('option', { name: menu, exact: true })).toHaveCount(0);
-    await expect(palette.getByRole('option', { name: /^전체 로그/ })).toBeVisible();
+    await expect(palette.getByRole('option', { name: /^앱 로그/ })).toBeVisible();
     await input.fill('서버');
     await palette.getByRole('option', { name: '서버', exact: true }).click();
     await expect(page).toHaveURL(/\/servers$/);
@@ -218,7 +218,7 @@ test.describe('mobile', () => {
 
     await bottom.getByRole('link', { name: '더보기', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: '더보기' })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['전체 로그', '환경 설정']);
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['앱 로그', '환경 설정']);
     // 환경 설정의 하위 페이지는 사이드바와 같은 순서로 그 아래에 있다.
     const sub = page.getByRole('list', { name: '환경 설정 하위 메뉴' }).getByRole('link');
     await expect(sub).toHaveText(SETTINGS_PAGES.map(([label]) => label));
@@ -243,9 +243,9 @@ test.describe('Docker-only setup', () => {
     await expect(page.getByRole('heading', { name: '아직 서버가 없습니다' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Docker API', exact: true })).toHaveCount(0);
 
-    // 서버 목록이 비었거나 불러오지 못해도 머리말에 전체 로그가 있다. 명령 팔레트로도 들어간다.
+    // 서버 목록이 비었거나 불러오지 못해도 머리말에 앱 로그가 있다. 명령 팔레트로도 들어간다.
     await page.getByRole('button', { name: /^검색/ }).first().click();
-    await page.getByRole('dialog', { name: '검색' }).getByRole('option', { name: /^전체 로그/ }).click();
+    await page.getByRole('dialog', { name: '검색' }).getByRole('option', { name: /^앱 로그/ }).click();
     await expect(page.getByRole('heading', { name: '로그를 보내는 앱이 없습니다' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Docker API', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: '서버 목록 보기', exact: true })).toHaveAttribute('href', /\/servers$/);
@@ -263,9 +263,9 @@ test.describe('all logs without server names', () => {
     state.failures.set('GET /servers', 500);
     await page.goto('./');
     await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
-    // 서버 목록이 비었거나 불러오지 못해도 머리말에 전체 로그가 있다. 명령 팔레트로도 들어간다.
+    // 서버 목록이 비었거나 불러오지 못해도 머리말에 앱 로그가 있다. 명령 팔레트로도 들어간다.
     await page.getByRole('button', { name: /^검색/ }).first().click();
-    await page.getByRole('dialog', { name: '검색' }).getByRole('option', { name: /^전체 로그/ }).click();
+    await page.getByRole('dialog', { name: '검색' }).getByRole('option', { name: /^앱 로그/ }).click();
     await expect(page.getByRole('heading', { name: '로그를 불러오지 못했습니다' })).toHaveCount(0);
     const link = page.getByRole('table', { name: '앱 표' }).getByRole('link', { name: 'billing-api', exact: true });
     await expect(link).toHaveAttribute('href', /\/servers\/server-1\/apps\/app-1\?tab=logs&range=24h$/);

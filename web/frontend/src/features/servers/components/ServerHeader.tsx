@@ -27,7 +27,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   refreshFailed?: boolean;
   autoRefresh: boolean;
   onAutoRefreshChange: (enabled: boolean) => void;
-  /** Docker Collector가 있는 서버의 조작(ADR 0012): 설치 전의 설치 명령과 더보기(다시 설치, API Key, 상세 수집, 비활성화). */
+  /** Docker Collector가 있는 서버의 조작(ADR 0012): 설치 전의 설치 명령과 `Docker Collector 관리` 메뉴(다시 설치, API Key, 상세 수집, 비활성화). */
   docker?: { primary: ReactNode; menuItems: OverflowMenuItem[] };
 }) {
   const { pathname } = useLocation();
@@ -91,7 +91,8 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
         {/* 누구나 아는 아이콘이라 라벨 없이 둔다. 이름은 툴팁과 aria-label이 맡는다. 새로고침은 상태 줄의 갱신 시각 옆에 있다. */}
         {docker?.primary}
         <ViewerLock><IconButton icon={Settings} label="서버 설정" tone="quiet" onClick={onSettings} /></ViewerLock>
-        {docker && docker.menuItems.length > 0 && <OverflowMenu items={docker.menuItems} />}
+        {/* 서버 설정 옆이라 `더보기`로는 무엇의 조작인지 모른다. 이름이 범위를 말한다. */}
+        {docker && docker.menuItems.length > 0 && <OverflowMenu label="Docker Collector 관리" items={docker.menuItems} />}
       </PageHeader>
     </header>
   );

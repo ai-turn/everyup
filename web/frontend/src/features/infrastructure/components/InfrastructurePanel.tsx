@@ -12,7 +12,7 @@ import { InfrastructureCollectorKeyDialog } from './InfrastructureCollectorKeyDi
 import { infrastructureState, type PanelStatus } from '../../servers/serverStatus';
 import { DirectConnectionMeta } from '../../telemetry/components/DirectConnectionMeta';
 import { InfraTrends } from './InfraTrends';
-import { infraTrendId, peakSeries } from '../usage';
+import { goToInfraTrend, peakSeries } from '../usage';
 import { Ban, Bell, Clock, Trash2 } from 'lucide-react';
 
 type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
@@ -121,11 +121,6 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
   const rangePicker = <div className="max-sm:mr-auto"><TimeRangePicker value={range} onChange={setRange} /></div>;
   // 수집 지연·연결 중지가 원인이면 옮겨 갈 차트가 없다. 사용률이 기준을 넘은 때만이다(상태 줄과 같은 판정).
   const causeChart = !status.stale && status.detail && infrastructureState(resource).threshold !== undefined ? peakSeries(resource) : undefined;
-  const goToChart = (series: string) => {
-    const card = document.getElementById(infraTrendId(series));
-    card?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    card?.focus({ preventScroll: true });
-  };
   const isAdmin = useIsAdmin();
   return (
     <div className="page-stack">
@@ -136,7 +131,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
         // 사용률이 원인이면 원인 글자가 그 차트로 옮겨 가는 링크다. 휴대폰에서 메모리 차트는 CPU 차트 아래(y≈990)라 원인과 차트를 잇기 어려웠다.
         status={causeChart ? { ...status, detail: undefined } : status}
         statusDetail={<>
-          {causeChart && <button type="button" onClick={() => goToChart(causeChart)}
+          {causeChart && <button type="button" onClick={() => goToInfraTrend(causeChart)}
             className="relative cursor-pointer text-text link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">{status.detail}</button>}
           {resource.name !== serverName && <span className="text-text-faint">{resource.name}</span>}
         </>}

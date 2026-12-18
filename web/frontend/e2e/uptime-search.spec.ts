@@ -40,7 +40,7 @@ test('[03] an empty registry keeps its setup explanation even when a query is en
   state.monitors = [];
   state.services = [dockerService()];
   await page.goto('./servers/server-1/uptime');
-  const setup = panel(page).getByRole('heading', { name: '이 서버의 업타임 모니터를 추가하세요' });
+  const setup = panel(page).getByRole('heading', { name: '외부 업타임 모니터를 추가하세요' });
   await expect(setup).toBeVisible();
   // 모니터가 없는 탭에는 검색창이 없다. 검색어는 주소로 넣는다.
   await page.goto('./servers/server-1/uptime?q=anything');

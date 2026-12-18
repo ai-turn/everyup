@@ -11,6 +11,6 @@ interface Props {
 
 export function ContainerInfraTab({ agentId, refreshKey, range }: Props) {
   const { data, loading, error, retry } = useInfraMetrics(agentId, range, refreshKey);
-  // 현재 값은 차트 머리에 있다 — 인프라 상세와 같은 구성.
+  // 컨테이너가 아니라 그 호스트의 수치다(같은 서버의 컨테이너는 모두 같은 값). 제목이 `호스트 인프라`다.
   return <InfraTrends hostId={agentId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
 }

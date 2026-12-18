@@ -89,7 +89,7 @@ The installer never changed your app's Compose files, images, or containers, so 
 else to revert.
 
 To tidy up the dashboard too, open the server and click **Docker Collector 비활성화** (Deactivate Docker
-Collector) in the header's more (⋮) menu. The Collector connection is blocked and already collected data is kept.
+Collector) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu. The Collector connection is blocked and already collected data is kept.
 
 ## Uninstall Web {#uninstall-web}
 

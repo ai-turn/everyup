@@ -107,7 +107,7 @@ export function CommandPalette() {
     // 메뉴는 이름만 둔다. 개요에 붙던 `홈`은 같은 곳의 세 번째 이름이었다.
     ...NAV_SECTIONS.map((section) => ({ id: `page-${section.to.slice(1) || 'home'}`, icon: section.icon, label: section.label, to: section.to })),
     // 사이드바에 없는 서버 섹션의 화면(설계 6.6). `서버` 표시는 서버 하나처럼 읽혀 붙이지 않는다.
-    { id: 'page-logs', icon: ScrollText, label: '전체 로그', to: ALL_LOGS_PATH },
+    { id: 'page-logs', icon: ScrollText, label: '앱 로그', to: ALL_LOGS_PATH },
     ...servers.map((server) => ({
       id: `server-${server.id}`, icon: ServerIcon, label: server.name, meta: '서버', to: serverPath(server.id),
     })),

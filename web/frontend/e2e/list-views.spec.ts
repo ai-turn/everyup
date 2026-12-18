@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 
 const menus = [
-  ['logs', '전체 로그', '앱 표'],
+  ['logs', '앱 로그', '앱 표'],
   // 옛 인프라, API 요청, 메트릭 목록은 서버 목록이 대신한다. 서버 목록에는 보기 전환이 없다.
   ['alerts?tab=channels', '알림', '알림 채널 표'],
   ['alerts?tab=rules', '알림', '알림 규칙 표'],

@@ -6,10 +6,10 @@ import { ALL_LOGS_PATH } from '../../features/servers/serverPaths';
 import { ChevronRight, ScrollText } from 'lucide-react';
 
 // 모바일 셸(Header + BottomNavMobile)에서 사이드바를 대신한다 — 하단 내비에 없는 섹션은 전부 여기 나온다.
-// 전체 로그는 사이드바에 없는 서버 섹션의 화면이라(설계 6.6) 모바일에서는 여기서 들어간다.
+// 앱 로그는 사이드바에 없는 서버 섹션의 화면이라(설계 6.6) 모바일에서는 여기서 들어간다.
 // 섹션의 하위 페이지(환경 설정의 점검 시간·사용자 등)는 사이드바처럼 카드 아래에 들여 쓴다.
-const LINKS: (NavTarget & Pick<NavSection, 'description' | 'children'>)[] = [
-  { to: ALL_LOGS_PATH, label: '전체 로그', icon: ScrollText, description: '모든 서버의 로그 요약과 패턴을 봅니다.' },
+const LINKS: (NavTarget & Pick<NavSection, 'children'>)[] = [
+  { to: ALL_LOGS_PATH, label: '앱 로그', icon: ScrollText },
   ...NAV_SECTIONS.filter((section) => section.mobile === 'more'),
 ];
 
@@ -27,10 +27,7 @@ export function MorePage() {
             <div key={link.to}>
               <Link to={link.to} className="flex items-center gap-3 rounded-md px-3 py-3 transition-colors hover:bg-surface-hover active:bg-surface-active">
                 <link.icon size={20} className="text-text" />
-                <div className="min-w-0">
-                  <h2 className="type-card-title text-text">{link.label}</h2>
-                  {link.description && <p className="mt-intra type-body text-pretty text-text-muted">{link.description}</p>}
-                </div>
+                <h2 className="min-w-0 type-card-title text-text">{link.label}</h2>
                 <ChevronRight className="ml-auto text-text-faint" />
               </Link>
               {/* 44px 줄(손가락 영역), 글자는 섹션 제목과 맞춘다(px-3 + 아이콘 20 + gap-3 = 44px). */}

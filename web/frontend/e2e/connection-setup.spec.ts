@@ -21,7 +21,7 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   await expect(page.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
 });
 
-// 로그 연결은 서버의 로그 탭에서 한다(전체 로그 화면의 로그 연결 버튼은 없앴다). db-primary-01에는 로그 앱이 없다.
+// 로그 연결은 서버의 로그 탭에서 한다(앱 로그 화면의 로그 연결 버튼은 없앴다). db-primary-01에는 로그 앱이 없다.
 const LOGS_TAB = './servers/server_mock_db_primary_01/logs';
 
 test('direct setup uses an external endpoint and waits for actual data', async ({ page }) => {
@@ -84,7 +84,7 @@ test('server connection offers direct targets only', async ({ page }) => {
 
 test('instrumentation requires explicit targets and invalidates changed previews', async ({ page }) => {
   await page.goto('./agents/agent_demo_01');
-  await (await menuItem(page, '상세 수집 설정')).click();
+  await (await menuItem(page, '상세 수집 설정', 'Docker Collector 관리')).click();
   const dialog = page.getByRole('dialog', { name: '상세 수집 설정' });
   await expect(dialog.getByRole('button', { name: '변경 사항 확인' })).toBeDisabled();
   await dialog.getByRole('checkbox', { name: 'api 상세 수집' }).check();
@@ -120,11 +120,11 @@ test('a Docker server reads the same in the list, its header and its guide', asy
   await expect(page.getByText('설치 대기', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('수집 중', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '설치 명령 보기', exact: true }).first()).toBeVisible();
-  // 설치한 환경은 설치하라고 하지 않는다. 다시 설치는 더보기에 있다.
+  // 설치한 환경은 설치하라고 하지 않는다. 다시 설치는 Docker Collector 관리 메뉴에 있다.
   await page.goto('./servers/agent_demo_01');
   await expect(page.getByText(/^Docker Collector · 컨테이너 \d+개$/).first()).toBeVisible();
   await expect(page.getByText(/설치 대기/)).toHaveCount(0);
-  await (await menuItem(page, '다시 설치')).click();
+  await (await menuItem(page, '다시 설치', 'Docker Collector 관리')).click();
   await expect(page.getByRole('dialog', { name: 'Docker Collector 설치' })).toBeVisible();
 });
 

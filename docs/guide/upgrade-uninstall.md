@@ -82,7 +82,7 @@ sudo docker compose \
 
 앱의 Compose 파일, 이미지, 컨테이너는 설치할 때 바꾸지 않았으므로 따로 되돌릴 것이 없습니다.
 
-대시보드에서도 정리하려면 그 서버를 열고 머리말의 더보기(⋮) 메뉴에서 **Docker Collector 비활성화**를 누르세요. Collector
+대시보드에서도 정리하려면 그 서버를 열고 머리말의 **Docker Collector 관리**(⋮) 메뉴에서 **Docker Collector 비활성화**를 누르세요. Collector
 연결이 차단되고, 이미 수집한 데이터는 보존됩니다.
 
 ## Web 제거 {#uninstall-web}

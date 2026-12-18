@@ -21,7 +21,7 @@ containers. See the header and body examples below for Java body capture and man
 ### Apply the settings
 
 1. In Web, open the server with the Docker Collector and choose **상세 수집 설정** (detailed collection
-   settings) in the header's more (⋮) menu.
+   settings) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu.
 2. Tick the Compose project and the Java or Node.js containers to change. Nothing is selected at first.
 3. Enter the application Compose path and whether to capture bodies, then click
    **변경 사항 확인** (Review changes).
