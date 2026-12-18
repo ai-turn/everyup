@@ -423,15 +423,16 @@ test('a header refresh during a connection stop does not reload the infrastructu
     ['./servers/s1/infrastructure', 'POST /infrastructure-resources/r1/revoke-key', '/hosts/r1/system/metrics'],
     ['./servers/s1/apps/a1?tab=logs', 'POST /observed-services/a1/revoke-key', '/observed-services/a1/logs'],
   ] as const) {
-    // 인프라는 패널의 상태 줄, 앱은 앱 페이지 머리말의 상태 줄에 연결 중지가 있다.
-    const stop = page.locator('#main-content').getByRole('button', { name: '연결 중지' });
+    // 인프라는 패널의, 앱은 앱 페이지 머리말의 더보기에 연결 중지가 있다.
+    const more = page.locator('#main-content').getByRole('button', { name: '더보기' });
     await page.goto(path);
-    await expect(stop).toBeVisible();
+    await expect(more).toBeVisible();
     await expect.poll(state.count(panelRequest)).toBeGreaterThan(0);
     const gate = deferred();
     state.holds.set(revoke, gate.promise);
     try {
-      await stop.click();
+      await more.click();
+      await page.getByRole('menuitem', { name: '연결 중지' }).click();
       await page.getByRole('dialog').getByRole('button', { name: '연결 중지', exact: true }).click();
       await expect.poll(() => state.requests.filter((item) => item === revoke).length).toBe(1);
       const before = { panel: state.count(panelRequest)(), servers: state.serverReads() };
@@ -477,7 +478,7 @@ test('a failed infrastructure refresh leaves the panel unverified, neither healt
   const state = await mockServer(page, { infrastructure: true });
   await page.clock.install();
   await page.goto('./servers/s1/infrastructure');
-  const statusLine = panel(page).getByText('연결 중지', { exact: true }).locator('xpath=ancestor::div[1]');
+  const statusLine = panel(page);
   await expect(panel(page).getByText('정상', { exact: true })).toBeVisible();
   state.failures.add('/infrastructure-resources');
   await refresh(page).click();
@@ -526,8 +527,7 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   state.failures.add('/observed-services');
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  const statusLine = appHeader(page).getByText('연결 중지', { exact: true }).locator('xpath=ancestor::div[1]');
-  await expect(statusLine.getByText('확인 불가', { exact: true })).toBeVisible();
+  await expect(appHeader(page).getByText('확인 불가', { exact: true })).toBeVisible();
   await expect(appHeader(page).getByText('수집 중', { exact: true })).toHaveCount(0);
   await expect(appHeader(page).getByText(/^마지막 수신/)).toHaveCount(0);
 });
@@ -543,9 +543,8 @@ test('the metrics panel of an app over a threshold says so, like its tab', async
   // 메트릭 탭의 대상 묶음 이름이 그 앱의 페이지로 간다.
   await panel(page).getByRole('heading', { level: 2, name: 'orders-api', exact: true }).getByRole('link').click();
   // 앱 페이지의 상태 줄과 메트릭 탭도 같은 판정이다.
-  const statusLine = appHeader(page).getByText('연결 중지', { exact: true }).locator('xpath=ancestor::div[1]');
-  await expect(statusLine.getByText('임계값 초과', { exact: true })).toBeVisible();
-  await expect(statusLine.getByText('수집 중', { exact: true })).toHaveCount(0);
+  await expect(appHeader(page).getByText('임계값 초과', { exact: true })).toBeVisible();
+  await expect(appHeader(page).getByText('수집 중', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('tablist', { name: '앱 데이터' }).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
 });
 

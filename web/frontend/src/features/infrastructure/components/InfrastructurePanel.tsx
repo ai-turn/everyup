@@ -13,7 +13,7 @@ import { infrastructureState, type PanelStatus } from '../../servers/serverStatu
 import { DirectConnectionMeta } from '../../telemetry/components/DirectConnectionMeta';
 import { InfraTrends } from './InfraTrends';
 import { infraTrendId, peakSeries } from '../usage';
-import { Bell, Clock, Trash2 } from 'lucide-react';
+import { Ban, Bell, Clock, Trash2 } from 'lucide-react';
 
 type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
 
@@ -112,9 +112,13 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
   // 이동, 편집, 파괴 순서(DESIGN.md §4.1)
   const actions = <>
     <ButtonLink collapseLabel variant="secondary" to={alertRulesPath(target)}><Bell />알림 규칙</ButtonLink>
-    <OverflowMenu items={[...menuItems, { label: '삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
+    <OverflowMenu items={[
+      ...menuItems,
+      ...(resource.isActive ? [{ label: '연결 중지', icon: Ban, danger: true, disabled: processing, onSelect: () => setConfirmAction('revoke') }] : []),
+      { label: '삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
   </>;
-  const rangePicker = <TimeRangePicker value={range} onChange={setRange} />;
+  // 휴대폰에서는 기간이 줄 왼쪽, 알림 규칙과 더보기가 오른쪽이다(다른 상세의 기간 줄과 같다).
+  const rangePicker = <div className="max-sm:mr-auto"><TimeRangePicker value={range} onChange={setRange} /></div>;
   // 수집 지연·연결 중지가 원인이면 옮겨 갈 차트가 없다. 사용률이 기준을 넘은 때만이다(상태 줄과 같은 판정).
   const causeChart = !status.stale && status.detail && infrastructureState(resource).threshold !== undefined ? peakSeries(resource) : undefined;
   const goToChart = (series: string) => {
@@ -127,9 +131,8 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
     <div className="page-stack">
       {/* 리소스는 서버마다 하나이고 이름이 서버 이름과 같은 경우가 많다. 제목은 스크린리더에만 두고 조작은 상태 줄 오른쪽이다. */}
       <h2 className="sr-only">인프라</h2>
-      {/* 연결 중지는 DirectConnectionMeta가 상태 바로 옆에 둔다. */}
+      {/* 연결 중지는 더보기에 있다. */}
       <DirectConnectionMeta
-        isActive={resource.isActive}
         // 사용률이 원인이면 원인 글자가 그 차트로 옮겨 가는 링크다. 휴대폰에서 메모리 차트는 CPU 차트 아래(y≈990)라 원인과 차트를 잇기 어려웠다.
         status={causeChart ? { ...status, detail: undefined } : status}
         statusDetail={<>
@@ -146,7 +149,6 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
         lastSeenAt={resource.lastSeenAt}
         detail={{ label: '연결 방식', value: 'OpenTelemetry Collector' }}
         onRotateKey={() => setConfirmAction('rotate')}
-        onRevoke={() => setConfirmAction('revoke')}
       />
 
       {/* 현재 값·위험 표시는 차트 머리에 있다. 같은 지표를 게이지 줄로 한 번 더 그리지 않는다. */}

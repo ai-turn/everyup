@@ -65,11 +65,13 @@ function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, 
  * 모니터는 서버 상세가 불러온 것을 받는다. 목록은 따로 불러오거나 갱신하지 않고, 변경한 뒤에는 onChanged로 서버 상세가 다시 불러온다.
  * 추가 버튼은 탭이 그린다. 탭은 모니터가 둘 이상일 때만 이 목록을 보인다.
  */
-export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged, stale = false, onDeleted, searchLabel }: {
+export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsBesideSearch = false, onChanged, stale = false, onDeleted, searchLabel }: {
   monitors: UptimeMonitor[];
   hrefFor: (monitor: UptimeMonitor) => string;
   /** 보기 전환을 그릴 자리 */
   renderControls: (controls: { viewToggle: ReactNode }) => ReactNode;
+  /** 그린 조작을 검색 오른쪽에 같은 줄로 둔다(휴대폰). 아니면 목록 위(탭 줄의 조작 자리로 옮기는 포털)다. */
+  controlsBesideSearch?: boolean;
   /** 변경한 뒤. 약속을 돌려주면 끝날 때까지 조작을 막아 둔다(옛 값으로 다시 누르지 않게). */
   onChanged: () => void | Promise<void>;
   /**
@@ -173,17 +175,19 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, onChanged
   const empty = filteredMonitors.length === 0;
   const hasTargets = monitors.length > 0;
 
+  const controls = renderControls({ viewToggle: hasTargets ? <ListViewToggle view={view} onChange={(next) => { setSelected(new Set()); setView(next); }} /> : null });
+  const search = <SearchInput value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={filteredMonitors.length} placeholder={searchLabel} aria-label={searchLabel} />;
   const counts = Object.fromEntries(STATUS_FILTERS.map((key) => [key, searchedMonitors.filter((monitor) => uptimeState(monitor) === key).length])) as Record<UptimeState, number>;
 
   return (
     // 툴바 → 선택 작업 줄 → 목록의 간격(group)은 이 묶음이 갖는다. 작업 줄은 자기 바깥 여백을 두지 않는다(§3.7 S5).
     <div className="page-stack">
-      {renderControls({ viewToggle: hasTargets ? <ListViewToggle view={view} onChange={(next) => { setSelected(new Set()); setView(next); }} /> : null })}
+      {!controlsBesideSearch && controls}
 
       {/* 상태 요약은 필터라 검색 옆에 둔다(DESIGN.md §4.5 규칙 2). 따로 한 줄이면 두 줄 모두 오른쪽 60%가 비었다. */}
-      <ListToolbar search={
-        <SearchInput value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={filteredMonitors.length} placeholder={searchLabel} aria-label={searchLabel} />
-      }>
+      <ListToolbar search={controlsBesideSearch
+        ? <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{search}</div>{controls}</div>
+        : search}>
         {/* 칩을 누르면 그 상태만 본다(다시 누르면 해제). 0건인 장애는 점을 중립색으로 둔다(DESIGN.md §5.4). */}
         {!stale && hasTargets && (
           <FilterChips ariaLabel="상태 필터" value={status} onChange={setStatus}

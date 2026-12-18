@@ -39,7 +39,7 @@ interface RefreshProps {
 /**
  * 대상(업타임 모니터, 직접 연결 앱, Docker 서비스) 상세의 머리말 하나(DESIGN.md §4.7 대상 상세). 연결 방식과 상관없이 같은 모양이다:
  * 제목 → 상태 줄(오른쪽 끝 갱신 상태) → 연결 줄 → 접히는 속성, 제목 줄 오른쪽에 주 조작과 더보기, 머리말 오른쪽 칸에 기간 선택.
- * 좁은 화면의 갱신 상태는 기간 선택과 같은 줄(없으면 복귀 링크와 같은 줄)이다.
+ * 좁은 화면의 갱신 상태는 기간 선택과 같은 44px 한 줄(없으면 복귀 링크와 같은 줄)이다.
  */
 export function TargetHeader({ title, crumbs, back: backLink, status, connection, fields, fieldsLabel, actions, range, onRangeChange, refresh }: {
   title: string;
@@ -101,10 +101,12 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
           />
         }
         actions={actions}
+        // 좁은 화면은 기간과 갱신이 44px 한 줄이다(각각 한 줄이면 탭이 y≈490에서 시작했다, 2026-12-18 점검). 갱신은 짧은 꼴(`● 8초 전`, `자동`)이고,
+        // 기간 칸의 좌우 여백을 줄여 390px에 함께 들어간다. 더 좁으면 갱신이 다음 줄로 내려간다.
         aside={range && onRangeChange && !desktop && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TimeRangePicker value={range} onChange={onRangeChange} />
-            {refreshStatus}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="max-sm:[&_button]:px-2.5"><TimeRangePicker value={range} onChange={onRangeChange} /></div>
+            <RefreshStatus {...refresh} short />
           </div>
         )}
       />

@@ -7,17 +7,19 @@ import {
   ResponsiveContainer, BarChart, Bar, ReferenceArea,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
 } from '../../../components/charts';
+import { chartCardClass } from '../../../components/charts/chartTheme';
+import { useBreakpoint } from '../../../hooks/useMediaQuery';
 import { api, type LogEntry, type LogHistogramBucket, type LogLevel } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import { formatDateTime } from '../../../utils/incidentFormat';
-import { ChartGantt, ScrollText, X } from 'lucide-react';
+import { ChartGantt, ChevronDown, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { Skeleton } from '../../../components/skeleton';
 
@@ -119,14 +121,35 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
     }
   };
   const peak = Math.max(0, ...data.map((b) => LEVEL_BAR.reduce((sum, l) => sum + b[l.key], 0)));
+  const legend = <ChartLegend items={totals.filter((l) => l.count > 0).map((l) => ({ label: `${l.name} ${l.count.toLocaleString()}`, mark: l.mark }))} />;
+
+  // 휴대폰에서는 차트를 접어 둔다: 제목과 레벨별 합계 한 줄(카드 76px)이고, 누르면 펼친다. 펼쳐 두면 첫 로그가 첫 화면 아래(y≈950)로 밀렸다(2026-12-18 점검).
+  // 고른 구간이 있으면 그 구간을 보여야 하므로 펼친다.
+  const wide = useBreakpoint('sm');
+  const [open, setOpen] = useState(false);
+  const collapsible = !wide && activeBucket === null;
+  const toggle = (expanded: boolean) => (
+    <button type="button" aria-expanded={expanded} onClick={() => setOpen(!expanded)}
+      className="-my-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-left">
+      로그 발생량<ChevronDown className={`text-text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
+    </button>
+  );
+  if (collapsible && !open) {
+    return (
+      <section className={`flex flex-wrap items-center justify-between gap-x-3 px-4 py-2 ${chartCardClass}`}>
+        <h2 className="type-card-title text-text">{toggle(false)}</h2>
+        {legend}
+      </section>
+    );
+  }
 
   return (
     // 대상 상세에서 탭 패널은 h1 바로 아래다. 로그 탭의 첫 구역 제목이라 h2다(예전 서버 탭의 앱 패널은 h2 제목 아래라 h3였다).
     <ChartCard
       as="h2"
-      title="로그 발생량"
+      title={collapsible ? toggle(true) : '로그 발생량'}
       unit={`건 / ${bucketMs / 60_000}분`}
-      right={<ChartLegend items={totals.filter((l) => l.count > 0).map((l) => ({ label: `${l.name} ${l.count.toLocaleString()}`, mark: l.mark }))} />}
+      right={legend}
     >
       <div
         tabIndex={0}
@@ -405,6 +428,7 @@ function ServiceLogsPanel(props: Props) {
   }, [live, fetch, fetchHistogram]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const wide = useBreakpoint('sm');
 
   const hasConditions = !!(search || level || attrFilter || pattern || traceId || activeBucket !== null);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
@@ -422,20 +446,27 @@ function ServiceLogsPanel(props: Props) {
     setPage(1);
   };
 
+  const pickLevel = (v: LogLevel | '') => { setLevel(v); setPage(1); };
   return (
     <div className="space-y-heading">
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         {/* Level filter */}
         {/* 보기 필터임을 라벨로 밝힌다 — 위 '수집 레벨'(저장 설정)과 같은 표기라 혼동됐다. */}
-        {/* 44px 높이를 지키면서 한 줄에 여섯 개가 들어가도록 좁은 화면에서만 좌우 여백을 줄인다 */}
-        <div className="flex flex-col items-start gap-intra max-sm:w-full max-sm:[&_button]:px-2 sm:flex-row sm:items-center sm:gap-label">
-          <span className="whitespace-nowrap type-caption text-text-faint">레벨 필터</span>
-          <SegmentedControl size="md" options={LOG_LEVELS} value={level} onChange={v => { setLevel(v); setPage(1); }} ariaLabel="레벨 필터" />
-        </div>
+        {/* 휴대폰에서는 레벨을 선택 상자로 바꿔 검색·실시간과 44px 한 줄에 둔다. 여섯 칸 버튼 줄과 그 라벨이 두 줄을 차지했다(2026-12-18 점검). */}
+        {wide ? (
+          <div className="flex items-center gap-label">
+            <span className="whitespace-nowrap type-caption text-text-faint">레벨 필터</span>
+            <SegmentedControl size="md" options={LOG_LEVELS} value={level} onChange={pickLevel} ariaLabel="레벨 필터" />
+          </div>
+        ) : (
+          <Select aria-label="레벨 필터" value={level} onChange={(e) => pickLevel(e.target.value as LogLevel | '')} wrapperClassName="order-2 w-28 shrink-0">
+            {LOG_LEVELS.map((o) => <option key={o.value} value={o.value}>{o.value ? o.label : '모든 레벨'}</option>)}
+          </Select>
+        )}
 
         {/* Search */}
-        <form onSubmit={handleSearchSubmit} className="flex-1 min-w-48 flex gap-1.5">
+        <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-1.5 max-sm:order-1 max-sm:min-w-32 sm:min-w-48">
           <SearchInput
             ref={searchRef}
             wrapperClassName="flex-1"
@@ -453,8 +484,8 @@ function ServiceLogsPanel(props: Props) {
           <Button
             variant="ghost"
             size="sm"
+            className="font-mono max-sm:order-last"
             onClick={() => { setAttrFilter(null); setPage(1); afterChipRemoved(); }}
-            className="font-mono"
           >
             <span>{attrFilter.key}={attrFilter.value}</span><span className="sr-only"> 필터 해제</span>
             <X />
@@ -463,7 +494,7 @@ function ServiceLogsPanel(props: Props) {
 
         {/* Active pattern filter, set by following a recurring error from the logs page */}
         {pattern && (
-          <Button variant="ghost" size="sm" onClick={() => { clearParam('pattern'); afterChipRemoved(); }}>
+          <Button variant="ghost" size="sm" className="max-sm:order-last" onClick={() => { clearParam('pattern'); afterChipRemoved(); }}>
             <span>같은 패턴만</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
@@ -471,7 +502,7 @@ function ServiceLogsPanel(props: Props) {
 
         {/* Active trace filter, set by following a trace's logs link */}
         {traceId && (
-          <Button variant="ghost" size="sm" onClick={() => { clearParam('traceId'); afterChipRemoved(); }}>
+          <Button variant="ghost" size="sm" className="max-sm:order-last" onClick={() => { clearParam('traceId'); afterChipRemoved(); }}>
             <span>트레이스 <span className="font-mono">{traceId.slice(0, 8)}</span>의 로그만</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
@@ -482,6 +513,7 @@ function ServiceLogsPanel(props: Props) {
           <Button
             variant="ghost"
             size="sm"
+            className="max-sm:order-last"
             onClick={() => { setPicked(null); setPage(1); afterChipRemoved(); }}
           >
             <span className="tabular-nums">{formatTimeTick(activeBucket)} ~ {formatTimeTick(activeBucket + bucketMs)}</span><span className="sr-only"> 구간 필터 해제</span>
@@ -490,7 +522,7 @@ function ServiceLogsPanel(props: Props) {
         )}
 
         {/* Live tail: 5s silent polling while on. 눌림은 Button의 aria-pressed 모양(SELECTED_CELL)과 점의 모양(꽉 찬 원 / 점선 원)으로 말한다. 점 색만으로는 갈리지 않았다. */}
-        <Button variant="secondary" aria-pressed={live} onClick={() => { setLive(v => !v); setPage(1); }} title="5초마다 자동 갱신">
+        <Button variant="secondary" className="max-sm:order-3" aria-pressed={live} onClick={() => { setLive(v => !v); setPage(1); }} title="5초마다 자동 갱신">
           <StatusShape tone={live ? 'healthy' : 'idle'} size={8} />
           실시간
         </Button>

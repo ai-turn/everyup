@@ -17,7 +17,7 @@ type HeaderProps = Parameters<typeof TargetHeader>[0];
 
 /**
  * 앱 페이지의 머리말(DESIGN.md §4.7 대상 상세). 상태 줄, 연결 줄(받지 않는 유형을 더한다), 연결 정보,
- * 알림 규칙과 더보기(옮기기, 연결 해제·삭제).
+ * 알림 규칙과 더보기(옮기기, 연결 중지, 연결 해제·삭제).
  */
 export function AppHeader({ row, app, summary, connection, removalItem, back, range, onRangeChange, refresh, onStartSetup, onStartMove }: {
   row: ServerRow;
@@ -42,8 +42,6 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
         <StatusLight tone={status.tone} label={status.label} />
         {status.detail && <span>{status.detail}</span>}
         {!status.stale && app.lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
-        {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
-        {connection.isActive && <Button variant="ghost" onClick={connection.onRevoke}><Ban />연결 중지</Button>}
       </>}
       connection={{ kind: 'otel', detail: <>{signalList(app.signals)} 수신</>, action: connectionAction(missing, onStartSetup) }}
       fieldsLabel="연결 정보"
@@ -60,7 +58,12 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
         <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: app.id })}>
           <Bell />알림 규칙
         </ButtonLink>
-        <OverflowMenu items={[{ label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: onStartMove }, removalItem]} />
+        {/* 연결 중지는 드물게 쓰는 조작이라 더보기에 둔다. 상태 줄에 두면 390px에서 상태 옆 100px 버튼이 수집 상태보다 먼저 눈에 띄었다. */}
+        <OverflowMenu items={[
+          { label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: onStartMove },
+          ...(connection.isActive ? [{ label: '연결 중지', icon: Ban, danger: true, onSelect: connection.onRevoke }] : []),
+          removalItem,
+        ]} />
       </>}
       range={range}
       onRangeChange={onRangeChange}

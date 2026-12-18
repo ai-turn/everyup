@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, LoadErrorBanner, Select, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type StatusTone } from '../../../components/common';
+import { Button, LoadErrorBanner, OverflowMenu, Select, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type StatusTone } from '../../../components/common';
 import type { ObservedService, TelemetrySignal, UptimeMonitor } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { useHeldToken } from '../../../hooks/useHeldToken';
@@ -18,6 +18,7 @@ import { appPanelStatus, capabilityTargets, dockerCollects, type PanelStatus, ty
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
+import { useBreakpoint } from '../../../hooks/useMediaQuery';
 
 type AppCapability = 'logs' | 'api' | 'metrics';
 // 탭이 연결하고 보이는 OpenTelemetry 신호(API 요청은 트레이스에서 만든다).
@@ -107,6 +108,9 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
 
   const label = connectAction(capability);
   const connectButton = (variant?: 'secondary', collapseLabel = false) => <AdminOnly><Button variant={variant} collapseLabel={collapseLabel} onClick={openSetup}><Plus />{label}</Button></AdminOnly>;
+  // 휴대폰의 앱 범위 줄에서는 연결을 더보기에 둔다. 기간 옆의 `+` 아이콘만으로는 무엇을 더하는지 알 수 없었다(2026-12-18 점검).
+  const wide = useBreakpoint('sm');
+  const scopeAction = wide ? connectButton('secondary', true) : <OverflowMenu items={[{ label, icon: Plus, onSelect: openSetup }]} />;
   // Docker Collector가 컨테이너의 로그·요청·메트릭을 모으면 그것도 이 탭의 본문이다(ADR 0012). 앱 데이터 아래에 둔다.
   // 탭의 상태·낭독 개수와 같은 판정(dockerCollects)이라, 탭은 수집 중인데 본문은 `연결하세요`인 일이 없다.
   const docker = dockerCollects(row.targets, capability) ? row.targets.docker : undefined;
@@ -122,7 +126,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     if (capability === 'metrics' && (items.length || docker)) {
       return <ServerMetrics serverId={serverId} apps={items.map(item => item.app)} agentId={docker?.id}
         containers={row.targets.containers} refreshKey={refreshToken} range={range}
-        bar={(picker) => <ScopeBar compact range={range} onRangeChange={setRange} action={connectButton('secondary', true)}>{picker}</ScopeBar>} />;
+        bar={(picker) => <ScopeBar compact range={range} onRangeChange={setRange} action={scopeAction}>{picker}</ScopeBar>} />;
     }
     if (!selected) {
       if (dockerSection) return dockerSection;
@@ -132,7 +136,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
       <div className="space-y-section">
         <div className="space-y-heading">
           <AppScopeBar serverId={serverId} capability={capability} items={items} selected={selected} onSelect={selectApp}
-            range={range} onRangeChange={setRange} action={connectButton('secondary', true)} />
+            range={range} onRangeChange={setRange} action={scopeAction} />
           <AppScopeData key={selected.app.id} app={selected.app} capability={capability} range={range} refreshToken={refreshToken}
             traceId={searchParams.get('traceId') ?? undefined} onChanged={onChanged} monitors={row.targets.monitors} />
         </div>
@@ -155,22 +159,26 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
 }
 
 /**
- * 범위 줄의 틀: 왼쪽에 대상(선택기·이름·상태), 오른쪽에 기간과 연결 버튼. 로그·API 요청·메트릭 탭이 같이 쓴다.
- * compact: 왼쪽이 선택기 하나뿐이면(메트릭) 휴대폰에서도 한 줄이다. 첫 화면에서 요약 줄과 첫 차트가 하단 내비게이션 위에 보인다.
+ * 범위 줄의 틀: 왼쪽에 대상(선택기·이름)과 그 상태(meta), 오른쪽에 기간과 연결 조작. 로그·API 요청·메트릭 탭이 같이 쓴다.
+ * 휴대폰에서는 대상과 기간·조작이 44px 한 줄이고, 상태는 그 아래 줄이다. 대상·상태·기간이 한 줄씩이면 첫 로그가 첫 화면 밖으로 밀렸다(2026-12-18 점검).
+ * compact: 상태가 없는 선택기 하나(메트릭)다. 320px에서도 한 줄을 지킨다.
  */
-export function ScopeBar({ children, range, onRangeChange, action, compact = false }: {
+export function ScopeBar({ children, meta, range, onRangeChange, action, compact = false }: {
   children: ReactNode;
+  meta?: ReactNode;
   range: GlobalTimeRange;
   onRangeChange: (range: GlobalTimeRange) => void;
   action: ReactNode;
   compact?: boolean;
 }) {
   return (
-    <div data-app-scope className={`flex items-center gap-x-4 gap-y-2 ${compact ? 'max-sm:gap-x-2' : 'flex-wrap'}`}>
-      <div className={`flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 type-body ${compact ? 'max-sm:flex-1' : ''}`}>{children}</div>
-      {/* 휴대폰에서는 기간과 연결 버튼(아이콘만)이 한 줄이다. 320px에서 버튼 글자까지 두면 두 줄로 갈라졌다. */}
-      <div className={`ml-auto flex shrink-0 items-center justify-end gap-2 ${compact ? '' : 'max-sm:w-full max-sm:justify-between'}`}>
-        <TimeRangePicker value={range} onChange={onRangeChange} />
+    <div data-app-scope className={`flex items-center gap-x-3 gap-y-2 ${compact ? 'max-sm:gap-x-2' : 'flex-wrap'}`}>
+      {/* 320px처럼 좁아 선택기가 7rem보다 작아지면 기간이 다음 줄로 간다. */}
+      <div className={`flex min-w-0 max-w-full items-center type-body max-sm:flex-1 ${compact ? '' : 'max-sm:min-w-28'}`}>{children}</div>
+      {meta && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 type-body max-sm:order-last max-sm:w-full">{meta}</div>}
+      {/* 휴대폰의 기간은 칸의 좌우 여백을 줄여 대상 선택기와 한 줄에 들어간다. */}
+      <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
+        <div className="max-sm:[&_button]:px-2.5"><TimeRangePicker value={range} onChange={onRangeChange} /></div>
         {action}
       </div>
     </div>
@@ -194,7 +202,11 @@ export function AppScopeBar({ serverId, capability, items, selected, onSelect, r
   const { app, status } = selected;
   const page = appPath(serverId, app.id, DEFAULT_APP_TAB[capability]);
   return (
-    <ScopeBar range={range} onRangeChange={onRangeChange} action={action}>
+    <ScopeBar range={range} onRangeChange={onRangeChange} action={action} meta={<>
+      <StatusLight tone={status.tone} label={status.label} />
+      {!status.stale && app.lastSeenAt && <span className="tabular-nums text-text-muted">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
+      {items.length > 1 && <Link to={page} className="text-text link-underline max-sm:min-h-11 max-sm:content-center">앱 정보</Link>}
+    </>}>
       {items.length > 1
         ? (
           <Select aria-label="앱" value={app.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-56">
@@ -204,9 +216,6 @@ export function AppScopeBar({ serverId, capability, items, selected, onSelect, r
         )
         // 긴 이름은 자르지 않고 줄을 바꾼다(앱 표의 이름 열과 같다).
         : <Link to={page} className="min-w-0 wrap-anywhere font-medium text-text link-underline max-sm:min-h-11 max-sm:content-center">{app.name}</Link>}
-      <StatusLight tone={status.tone} label={status.label} />
-      {!status.stale && app.lastSeenAt && <span className="tabular-nums text-text-muted">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
-      {items.length > 1 && <Link to={page} className="text-text link-underline max-sm:min-h-11 max-sm:content-center">앱 정보</Link>}
     </ScopeBar>
   );
 }
