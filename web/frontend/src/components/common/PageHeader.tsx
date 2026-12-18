@@ -17,7 +17,7 @@ interface PageHeaderProps {
      */
     actions?: React.ReactNode;
     children?: React.ReactNode;
-    /** 조작을 제목과 같은 줄에 둔다(상세·전체 로그). 메뉴 첫 화면(`menu`)은 늘 그렇다. */
+    /** 조작을 제목과 같은 줄에 둔다(상세·앱 로그). 메뉴 첫 화면(`menu`)은 늘 그렇다. */
     compactActions?: boolean;
     /**
      * 메뉴 첫 화면(DESIGN.md §3.4, G안). 제목 줄은 h1 + 개수 + 오른쪽 주 액션(children) 한 줄이다. 갱신 상태(meta)는

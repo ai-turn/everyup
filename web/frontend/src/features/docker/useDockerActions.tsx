@@ -13,7 +13,7 @@ import { CodeXml, Download, KeyRound, Trash2 } from 'lucide-react';
 
 /**
  * Docker Collector가 있는 서버의 조작과 그 대화 상자(ADR 0012: Docker 환경은 서버다). 옛 Docker 환경 화면의 머리말 조작과 같다.
- * 설치 명령은 설치 전에만 주 조작이고, 그 뒤에는 더보기의 `다시 설치`다(연결 진입점 정리 E6).
+ * 설치 명령은 설치 전에만 주 조작이고, 그 뒤에는 `Docker Collector 관리` 메뉴의 `다시 설치`다(연결 진입점 정리 E6).
  */
 export function useDockerActions(agent: ConnectedAgent | undefined, { onChanged, onDeactivated }: {
   /** 키 재발급, 기능 연결, 설치 확인 뒤 서버 데이터를 다시 불러온다. */

@@ -28,7 +28,7 @@ carousel:
     alt: The Storefront uptime monitor on the edge-host-01 server. 24h uptime 99.41%, 30-day uptime 99.86%, certificate expiry in 82 days, the last 90 days as an uptime strip (99.94%, 3 days with some failures) with the incident history, and a response-time chart averaging 137 ms.
   - title: Logs
     image: logs
-    alt: The all-logs screen. For each of 7 apps, its collection status, error and warning counts and trends over the last 24 hours, and its latest log, followed by the frequent errors and warnings.
+    alt: The app logs screen. For each of 7 apps, its collection status, error and warning counts and trends over the last 24 hours, and its latest log, followed by the frequent errors and warnings.
   - title: Infrastructure
     image: infra
     alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network received and sent. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.

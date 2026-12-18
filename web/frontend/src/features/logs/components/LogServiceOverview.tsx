@@ -8,7 +8,7 @@ import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import type { LogHistogramBucket, LogPattern, LogServiceSummary } from '../../../services/api';
 import type { LogPatternRow, LogServiceRow } from '../logServiceRows';
 
-// 전체 로그, 서버 로그 탭, Docker 환경 상세가 같은 서비스별 24시간 요약·반복 패턴을 그린다.
+// 앱 로그, 서버 로그 탭, Docker 환경 상세가 같은 서비스별 24시간 요약·반복 패턴을 그린다.
 
 const HOUR_MS = 60 * 60 * 1000;
 const SPARKLINE_MIN_SCALE = 10;

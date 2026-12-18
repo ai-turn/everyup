@@ -13,7 +13,7 @@ import {
   Tooltip,
   ReferenceLine,
 } from 'recharts';
-import { EmptyState, LoadErrorBanner, StatusLight, type GlobalTimeRange } from '../../../components/common';
+import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, ChartEmpty, ChartLegend, ChartSkeleton, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
   gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, splitGaps, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
@@ -23,7 +23,7 @@ import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import type { AlertRule } from '../../../services/api';
 import type { ChartData } from '../../../types/infra';
 import { withUnit } from '../../../utils/incidentFormat';
-import { WARNING_PCT, infraTrendId } from '../usage';
+import { WARNING_PCT, goToInfraTrend, infraTrendId } from '../usage';
 import { ChartLine } from 'lucide-react';
 
 interface InfraTrendsProps {
@@ -40,7 +40,7 @@ interface InfraTrendsProps {
   onRetry?: () => void;
   /** 한 번도 수신하지 않은 호스트처럼 보여 줄 차트가 없을 때. 없으면 기본 문구. */
   empty?: ReactNode;
-  /** `인프라 추세` 제목과 기간 문구. 서버 탭은 탭 이름과 바로 위의 기간 선택이 같은 말을 하므로 끈다. */
+  /** `호스트 인프라` 제목과 기간, 확인 필요 지표. 서버 탭은 탭 이름과 바로 위의 기간 선택이 같은 말을 하므로 끈다. */
   showHeading?: boolean;
 }
 
@@ -61,19 +61,8 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
   // 기간을 바꿨는데 새 기간을 받지 못했다. 이전 기간의 차트를 지금 기간의 것처럼 두지 않는다.
   const otherRange = domain[1] - domain[0] !== RANGE_MS[range];
 
-  return (
+  const content = (
     <>
-      {showHeading && <div className="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="type-section-title text-text">
-            인프라 추세
-          </h2>
-          <p className="mt-intra type-body text-text-muted">
-            {rangeLabel[range]}
-          </p>
-        </div>
-      </div>}
-
       {loading && !charts?.length ? (
         <div role="status" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <span className="sr-only">인프라 추세를 불러오는 중…</span>
@@ -96,6 +85,32 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
         </div>
       )}
     </>
+  );
+  // 컨테이너 페이지에서만 제목을 둔다. 수치가 컨테이너가 아니라 그 호스트의 것이라 제목이 범위를 말한다.
+  if (!showHeading) return content;
+  const over = overUsage(charts);
+  return <Section title="호스트 인프라" meta={rangeLabel[range]} description={over.length ? <OverUsage over={over} /> : undefined}>{content}</Section>;
+}
+
+/** 기준(70%)을 넘은 사용률. 제목 아래에 `메모리 72.8%`로 먼저 보이고, 누르면 그 차트로 간다(휴대폰에서 메모리 차트는 첫 화면 밖이다). */
+function overUsage(charts: ChartData[] = []) {
+  return charts.flatMap((chart) => {
+    const key = chart.series[0]?.key;
+    const current = Number(chart.data[chart.data.length - 1]?.[key ?? '']);
+    return chart.unit === '%' && chart.series.length === 1 && key && current >= WARNING_PCT ? [{ key, label: `${chart.title} ${withUnit(formatMetricValue(current), chart.unit)}` }] : [];
+  });
+}
+
+function OverUsage({ over }: { over: ReturnType<typeof overUsage> }) {
+  return (
+    <span className="flex flex-wrap gap-x-4">
+      {over.map((item) => (
+        <button key={item.key} type="button" onClick={() => goToInfraTrend(item.key)}
+          className="relative cursor-pointer link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">
+          <StatusLight tone="warn" label={item.label} />
+        </button>
+      ))}
+    </span>
   );
 }
 

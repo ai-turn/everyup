@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../components/common';
-import type { Acknowledgement, IncidentEvent, RepeatState } from '../../services/api';
+import type { Acknowledgement, IncidentEvent, IncidentView, RepeatState } from '../../services/api';
 import { formatClock, formatIncidentTime } from '../../utils/incidentFormat';
 import { formatSeconds } from '../uptime/monitorKind';
 
@@ -34,6 +34,17 @@ const ackTime = (at: string) => {
 /** "김민준이 12:41에 확인" */
 export function ackLabel(ack: Acknowledgement): string {
   return `${ack.by}${subjectParticle(ack.by)} ${ackTime(ack.at)}에 확인`;
+}
+
+/**
+ * 알림 링크 화면(`/incidents/:id`)의 제목. 대상이 먼저 나와야 어느 장애인지 안다: "Checkout API 장애를 확인하기 전입니다".
+ * `mine`은 방금 이 화면에서 확인했을 때다.
+ */
+export function ackPageTitle(incident: Pick<IncidentView, 'targetName' | 'resolvedAt' | 'ack'>, mine: boolean): string {
+  const target = `${incident.targetName} 장애`;
+  if (incident.resolvedAt) return `${target}는 이미 복구되었습니다`;
+  if (!incident.ack) return `${target}를 확인하기 전입니다`;
+  return mine ? `${target}를 확인했습니다` : `${target}는 ${ackLabel(incident.ack)}했습니다`;
 }
 
 /** 장애 이력 행의 둘째 줄: "12:41, 알림 링크" */

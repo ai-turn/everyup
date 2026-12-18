@@ -76,7 +76,7 @@ test.describe('demo', () => {
     // 원인은 그 서버의 이상을 모두 잇는다. 사용률은 기준과 함께 적는다.
     await expect(rows.filter({ hasText: 'db-primary-01' })).toContainText('메모리 84.6%(기준 70%)');
 
-    // 전체 로그는 요약 띠의 오류 로그 제목에서 간다.
+    // 앱 로그는 요약 띠의 오류 로그 제목에서 간다.
     await expect(summary(page).getByRole('link', { name: '오류 로그', exact: true })).toHaveAttribute('href', /\/logs$/);
 
     // 최근 장애의 행에도 부모(서버)의 이름이 있다.
@@ -85,14 +85,14 @@ test.describe('demo', () => {
     await expect(history.getByRole('link', { name: new RegExp(`${payment.agentName} / payment-worker`) })).toBeVisible();
   });
 
-  test('the more page leads to all logs, and an app opened there returns to it', async ({ page }) => {
-    // 서버의 로그 탭은 고른 앱의 로그라(2026-12-10) 전체 로그로 가는 링크가 없다. 더보기, 개요의 오류 로그, 검색이 간다.
+  test('the more page leads to app logs, and an app opened there returns to it', async ({ page }) => {
+    // 서버의 로그 탭은 고른 앱의 로그라(2026-12-10) 앱 로그로 가는 링크가 없다. 더보기, 개요의 오류 로그, 검색이 간다.
     await page.goto('./more');
-    await page.getByRole('link', { name: /^전체 로그/ }).click();
+    await page.getByRole('link', { name: /^앱 로그/ }).click();
     await expect(page).toHaveURL(/\/logs$/);
-    // 직접 연결한 앱만 나온다. Docker 서버가 있으면 끝에 그 로그의 자리(Docker 서버만 걸러 본 서버 목록)를 알린다.
-    await expect(page.getByText('컨테이너의 로그는 그 서버의 로그 탭에 있습니다.')).toBeVisible();
-    await expect(page.getByRole('main').getByRole('link', { name: 'Docker Collector가 있는 서버', exact: true })).toHaveAttribute('href', /\/servers\?connection=docker$/);
+    // 직접 연결한 앱만 나온다. 제목이 그 범위를 말하므로 컨테이너 로그 안내 문장은 없다.
+    await expect(page.getByRole('heading', { level: 1, name: '앱 로그' })).toBeVisible();
+    await expect(page.getByText('컨테이너의 로그는 그 서버의 로그 탭에 있습니다.')).toHaveCount(0);
 
     // 앱은 자기 페이지가 있다. 좁은 화면의 복귀 링크는 앱을 연 목록이다(넓은 화면은 크럼과 뒤로 가기, Docker 서비스 상세와 같다).
     await page.setViewportSize({ width: 390, height: 844 });
@@ -100,14 +100,14 @@ test.describe('demo', () => {
     await expect(page).toHaveURL(/\/servers\/[^/]+\/apps\/[^/?]+\?tab=logs/);
     const header = page.locator('#main-content header').first();
     await expect(header.getByRole('link', { name: '앱 목록', exact: true })).toHaveCount(0);
-    await header.getByRole('link', { name: '전체 로그', exact: true }).click();
+    await header.getByRole('link', { name: '앱 로그', exact: true }).click();
     await expect(page).toHaveURL(/\/logs$/);
 
     // 서버의 로그 탭에서 연 앱 페이지에는 복귀 링크가 없다(목록이 아니다). 크럼과 뒤로 가기가 돌아간다.
     await page.goto(`./servers/${EDGE}/logs`);
     await page.locator('[data-app-scope]').getByRole('link', { name: '앱 정보', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/[^/]+\/apps\/[^/?]+\?tab=logs$/);
-    await expect(header.getByRole('link', { name: '전체 로그', exact: true })).toHaveCount(0);
+    await expect(header.getByRole('link', { name: '앱 로그', exact: true })).toHaveCount(0);
   });
 
   test('the first button of an empty server opens the monitor dialog once', async ({ page }) => {
@@ -122,7 +122,7 @@ test.describe('demo', () => {
     await dialog.getByRole('button', { name: '취소', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await page.reload();
-    await expect(panel(page).getByText('이 서버의 업타임 모니터를 추가하세요', { exact: true })).toBeVisible();
+    await expect(panel(page).getByText('외부 업타임 모니터를 추가하세요', { exact: true })).toBeVisible();
     await expect(dialog).toHaveCount(0);
   });
 
@@ -224,8 +224,8 @@ test.describe('demo', () => {
     test('the server list keeps all logs in its header and its add button says 서버 추가, without overflowing at 320px', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 700 });
       await page.goto('./servers');
-      // 전체 로그는 툴바가 아니라 머리말의 갱신 시각 옆이다. 모바일에서 누르는 높이는 44px 이상이다.
-      const allLogs = page.getByRole('main').getByRole('link', { name: '전체 로그', exact: true });
+      // 앱 로그는 툴바가 아니라 머리말의 갱신 시각 옆이다. 모바일에서 누르는 높이는 44px 이상이다.
+      const allLogs = page.getByRole('main').getByRole('link', { name: '앱 로그', exact: true });
       await expect(allLogs).toHaveAttribute('href', /\/logs$/);
       await expect(page.getByRole('main').getByRole('textbox', { name: '서버 또는 대상 검색' })).toBeVisible();
       expect((await allLogs.boundingBox())!.height).toBeGreaterThanOrEqual(44);

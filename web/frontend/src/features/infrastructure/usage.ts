@@ -22,6 +22,13 @@ export function peakUsage(resource: Pick<InfrastructureResource, 'cpuUsage' | 'm
 /** 사용률 차트 카드의 기준(차트의 계열 키). 상태 줄의 원인(`메모리 72.8%`)이 이 카드로 옮겨 온다. */
 export const infraTrendId = (seriesKey: string) => `infra-trend-${seriesKey}`;
 
+/** 사용률 차트 카드로 옮겨 가 포커스한다. 휴대폰에서 메모리 차트는 CPU 차트 아래라 원인 글자와 차트가 멀다. */
+export function goToInfraTrend(seriesKey: string) {
+  const card = document.getElementById(infraTrendId(seriesKey));
+  card?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  card?.focus({ preventScroll: true });
+}
+
 /** 확인 필요 선을 넘은 가장 높은 사용률의 차트 계열 키(systemTransform의 cpu·memUsage·diskUsage). 넘은 것이 없으면 없다. */
 export function peakSeries(resource: Pick<InfrastructureResource, 'cpuUsage' | 'memoryUsage' | 'diskUsage'>): string | undefined {
   const peak = peakUsage(resource);

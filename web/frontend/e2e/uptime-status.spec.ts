@@ -58,7 +58,7 @@ test('a load failure stays unknown rather than empty and recovers on retry', asy
   await page.goto('./servers/server-1/uptime');
   await expect(panel(page).getByRole('alert')).toContainText('업타임 모니터');
   await expect(page.getByRole('group', { name: '상태 필터' })).toHaveCount(0);
-  await expect(page.getByText('이 서버의 업타임 모니터를 추가하세요', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('외부 업타임 모니터를 추가하세요', { exact: true })).toHaveCount(0);
   state.failed = false;
   await panel(page).getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(page.getByRole('link', { name: 'healthy-monitor', exact: true })).toBeVisible();
@@ -70,7 +70,7 @@ test('a load failure stays unknown rather than empty and recovers on retry', asy
 test('a successful empty registry shows the genuine empty state', async ({ page }) => {
   await mockUptimeApi(page, { monitors: [], failed: false });
   await page.goto('./servers/server-1/uptime');
-  await expect(page.getByText('이 서버의 업타임 모니터를 추가하세요', { exact: true })).toBeVisible();
+  await expect(page.getByText('외부 업타임 모니터를 추가하세요', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByRole('status')).toHaveCount(0);
 });
 

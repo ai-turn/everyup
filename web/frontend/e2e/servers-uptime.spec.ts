@@ -46,7 +46,7 @@ test('adding the first monitor to an empty server opens it and the server is no 
   await emptyRow.getByRole('link', { name: 'staging-empty', exact: true }).click();
   await page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^업타임/ }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/uptime$`));
-  await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 업타임 모니터를 추가하세요' })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { level: 2, name: '외부 업타임 모니터를 추가하세요' })).toBeVisible();
 
   await panel(page).getByRole('button', { name: '업타임 모니터 추가' }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
