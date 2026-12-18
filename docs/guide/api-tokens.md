@@ -13,7 +13,7 @@ Docker Collector와 OTLP 앱이 쓰는 **API Key**는 데이터를 EveryUp으로
 | 범위 | 할 수 있는 일 | 할 수 없는 일 |
 | --- | --- | --- |
 | **읽기** | `GET`·`HEAD` 요청: 서버·모니터·장애·로그 조회 | 추가·수정·삭제, Docker Collector API Key 보기 |
-| **읽기·쓰기** | 관리자가 하는 일: 모니터·알림 규칙·점검 시간 만들기와 바꾸기 | 아래 네 영역 |
+| **읽기·쓰기** | 관리자가 하는 일: 모니터·알림 규칙·점검 시간 만들기와 바꾸기 | 사용자·API 토큰·감사 로그·로그인·비밀번호 |
 
 어느 범위든 **사용자**(`/users`), **API 토큰**(`/api-tokens`), **감사 로그**(`/audit`), **로그인·비밀번호**
 (`/auth`)에는 닿지 못하고 `403 TOKEN_FORBIDDEN`을 받습니다. 토큰으로 새 토큰을 만들거나 계정을 바꾸는 길을
@@ -36,7 +36,9 @@ Docker Collector와 OTLP 앱이 쓰는 **API Key**는 데이터를 EveryUp으로
 **닫기** 버튼으로만 닫히고, 바로 아래에 실제 토큰이 든 `curl` 명령이 있어 복사해 곧바로 확인할 수 있습니다.
 
 ```bash
-curl -H "Authorization: Bearer eu_…" https://everyup.example.com/api/v1/servers
+curl \
+  -H "Authorization: Bearer eu_…" \
+  https://everyup.example.com/api/v1/servers
 ```
 
 토큰은 `eu_`로 시작하는 43자입니다. 저장소나 로그에 섞여 들어가면 비밀 검사 도구가 이 접두어로 찾을 수

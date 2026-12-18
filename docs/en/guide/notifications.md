@@ -1,6 +1,6 @@
 # Notifications
 
-Alerts need two things: a **channel** to receive them (Telegram, Discord, Slack, a webhook, email, or ntfy) and an
+Alerts need two things: a **channel** to receive them ([Telegram](#telegram), [Discord](#discord), [Slack](#slack), a [webhook](#webhook), [email](#email), or [ntfy](#ntfy)) and an
 [alert rule](#rules) that decides when to send them. A channel on its own sends nothing.
 
 ## Telegram
@@ -180,7 +180,7 @@ While `version` is `1`, field names and meanings do not change. Fields may be ad
 | `ackUrl` | The page that [acknowledges](#acknowledge) this outage (login required). Present only when there is something to acknowledge and `EVERYUP_PUBLIC_URL` is set |
 | `note` | Which send this is in a [repeat](#repeat) series: `최초` (first), `반복 2/6` (repeat 2 of 6), `확인 알림` (acknowledgement notice) |
 
-## Email (SMTP)
+## Email (SMTP) {#email}
 
 Sends alert mail through an SMTP account you already have (a company mail server, Gmail, Amazon SES, …). Each mail
 carries plain text and a simple HTML version.

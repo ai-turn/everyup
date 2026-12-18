@@ -4,13 +4,6 @@
 응답 시간과 트레이스만 필요하다면 먼저 [자동 eBPF Observer](./ebpf-observer)를 확인하세요.
 헤더·바디 수집에는 언어별 계측 설정이 필요합니다.
 
-span은 요청 처리 과정의 한 작업을 기록한 데이터입니다. 앱의 span은 OTLP 프로토콜로
-Docker Collector의 게이트웨이(`http://everyup-agent:4318`)에 보내거나 Web의
-`/api/v1/otlp/v1/traces`로 직접 보냅니다. 게이트웨이로 보내면 Collector가 span을
-알맞은 서비스에 연결해 Web으로 전달합니다. 직접 연결은 [모니터링 설정](./monitoring-setup#direct-otel)을 참고하세요.
-Docker 탐지가 꺼진 Collector 프로필에서는 앱마다 서비스별 bearer 토큰을
-보내야 합니다. 발급 방법은 [네트워킹 안내](../reference/collector#networking)를 참고하세요.
-
 ## 번들 자동 설정 (Java, Node.js)
 
 Docker Collector를 설치할 때 `everyup-otel` CLI와 OpenTelemetry 번들(Java agent jar,
@@ -96,6 +89,13 @@ Collector를 `everyup-monitoring` 네트워크에 연결하므로 OTLP 포트를
 
 ## EveryUp이 span에서 읽는 것
 
+span은 요청 처리 과정의 한 작업을 기록한 데이터입니다. 앱의 span은 OTLP 프로토콜로
+Docker Collector의 게이트웨이(`http://everyup-agent:4318`)에 보내거나 Web의
+`/api/v1/otlp/v1/traces`로 직접 보냅니다. 게이트웨이로 보내면 Collector가 span을
+알맞은 서비스에 연결해 Web으로 전달합니다. 직접 연결은 [모니터링 설정](./monitoring-setup#direct-otel)을 참고하세요.
+Docker 탐지가 꺼진 Collector 프로필에서는 앱마다 서비스별 bearer 토큰을
+보내야 합니다. 발급 방법은 [네트워킹 안내](../reference/collector#networking)를 참고하세요.
+
 앱의 **API 요청** 탭에 요청이 표시되려면, 요청마다 **SERVER** 종류의 span에 아래 attribute를
 담아 보내야 합니다.
 
@@ -163,8 +163,9 @@ public class BodyCaptureFilter extends OncePerRequestFilter {
     private static final AttributeKey<String> BODY = AttributeKey.stringKey("body");
 
     @Override
-    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
-                                    FilterChain chain) throws ServletException, IOException {
+    protected void doFilterInternal(
+            HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
         var reqW = new ContentCachingRequestWrapper(req, MAX);
         var resW = new ContentCachingResponseWrapper(res);
         try {
@@ -172,16 +173,18 @@ public class BodyCaptureFilter extends OncePerRequestFilter {
         } finally {
             Span span = Span.current();
             span.addEvent("request_body_masked",
-                Attributes.of(BODY, mask(new String(reqW.getContentAsByteArray(), StandardCharsets.UTF_8))));
+                Attributes.of(BODY, mask(reqW.getContentAsByteArray())));
             span.addEvent("response_body_masked",
-                Attributes.of(BODY, mask(new String(resW.getContentAsByteArray(), StandardCharsets.UTF_8))));
+                Attributes.of(BODY, mask(resW.getContentAsByteArray())));
             resW.copyBodyToResponse();
         }
     }
 
     // export 전에 시크릿을 마스킹 — 필요한 필드명으로 확장하세요.
-    private String mask(String body) {
-        return body.replaceAll("(\"(?:password|token|secret|apiKey)\"\\s*:\\s*\")[^\"]*", "$1***");
+    private String mask(byte[] bytes) {
+        String body = new String(bytes, StandardCharsets.UTF_8);
+        return body.replaceAll(
+            "(\"(?:password|token|secret|apiKey)\"\\s*:\\s*\")[^\"]*", "$1***");
     }
 }
 ```
@@ -196,7 +199,8 @@ MASKED = re.compile(r'("(?:password|token|secret|api_key)"\s*:\s*")[^"]*')
 
 @app.middleware("http")
 async def capture_request_body(request, call_next):
-    body = await request.body()  # Starlette이 캐시하므로 핸들러도 계속 읽을 수 있음
+    # Starlette이 캐시하므로 핸들러도 계속 읽을 수 있음
+    body = await request.body()
     response = await call_next(request)
     span = trace.get_current_span()
     if span.is_recording() and body:

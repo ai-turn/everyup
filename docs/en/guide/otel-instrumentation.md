@@ -4,14 +4,7 @@ Capture request and response **headers and bodies** with OpenTelemetry (OTel) to
 If you only need response times and traces, start with the [automatic eBPF Observer](./ebpf-observer).
 Header and body capture requires language-specific instrumentation settings.
 
-A span records one operation in a request's trace. Send spans over the OTLP protocol to the Docker
-Collector's gateway at `http://everyup-agent:4318`, which attributes them to the matching service
-and forwards them to Web, or directly to Web at `/api/v1/otlp/v1/traces`.
-For direct connections, see [Monitoring setup](./monitoring-setup#direct-otel).
-If the Docker Collector profile disables Docker discovery, each app must send its
-service-scoped bearer token; see [Networking Notes](../reference/collector#networking).
-
-## Quickest path — the bundled instrumentation (Java, Node.js)
+## Bundled setup (Java, Node.js)
 
 Docker Collector installation includes the `everyup-otel` helper and an OpenTelemetry bundle
 (Java agent jar and Node.js bootstrap). Automatic setup targets Java and Node.js services running
@@ -106,6 +99,13 @@ the span contract** the bundle produces.
 
 ## What EveryUp reads from a span
 
+A span records one operation in a request's trace. Send spans over the OTLP protocol to the Docker
+Collector's gateway at `http://everyup-agent:4318`, which attributes them to the matching service
+and forwards them to Web, or directly to Web at `/api/v1/otlp/v1/traces`.
+For direct connections, see [Monitoring setup](./monitoring-setup#direct-otel).
+If the Docker Collector profile disables Docker discovery, each app must send its
+service-scoped bearer token; see [Networking Notes](../reference/collector#networking).
+
 To appear in a service's **API 요청** (API requests) tab, emit a **SERVER**-kind span per request with:
 
 | Attribute | Type | Purpose |
@@ -175,8 +175,9 @@ public class BodyCaptureFilter extends OncePerRequestFilter {
     private static final AttributeKey<String> BODY = AttributeKey.stringKey("body");
 
     @Override
-    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
-                                    FilterChain chain) throws ServletException, IOException {
+    protected void doFilterInternal(
+            HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
         var reqW = new ContentCachingRequestWrapper(req, MAX);
         var resW = new ContentCachingResponseWrapper(res);
         try {
@@ -184,16 +185,18 @@ public class BodyCaptureFilter extends OncePerRequestFilter {
         } finally {
             Span span = Span.current();
             span.addEvent("request_body_masked",
-                Attributes.of(BODY, mask(new String(reqW.getContentAsByteArray(), StandardCharsets.UTF_8))));
+                Attributes.of(BODY, mask(reqW.getContentAsByteArray())));
             span.addEvent("response_body_masked",
-                Attributes.of(BODY, mask(new String(resW.getContentAsByteArray(), StandardCharsets.UTF_8))));
+                Attributes.of(BODY, mask(resW.getContentAsByteArray())));
             resW.copyBodyToResponse();
         }
     }
 
     // Mask secrets BEFORE export — extend to your own field names.
-    private String mask(String body) {
-        return body.replaceAll("(\"(?:password|token|secret|apiKey)\"\\s*:\\s*\")[^\"]*", "$1***");
+    private String mask(byte[] bytes) {
+        String body = new String(bytes, StandardCharsets.UTF_8);
+        return body.replaceAll(
+            "(\"(?:password|token|secret|apiKey)\"\\s*:\\s*\")[^\"]*", "$1***");
     }
 }
 ```
@@ -208,7 +211,8 @@ MASKED = re.compile(r'("(?:password|token|secret|api_key)"\s*:\s*")[^"]*')
 
 @app.middleware("http")
 async def capture_request_body(request, call_next):
-    body = await request.body()  # Starlette caches it; handlers can still read it
+    # Starlette caches it; handlers can still read it
+    body = await request.body()
     response = await call_next(request)
     span = trace.get_current_span()
     if span.is_recording() and body:

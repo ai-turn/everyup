@@ -18,6 +18,8 @@ For installation, see the [Quick Start](../guide/quickstart#docker).
 
 ## Logs and API Requests
 
+### Logs
+
 The Docker Collector reads Docker stdout/stderr and stores those lines as logs in Web. Check
 what it can see with:
 
@@ -33,6 +35,12 @@ below the Web request-size limit. Log bodies retain a UTF-8-safe prefix of about
 8 KiB. See [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)
 for restart and retention behavior.
 
+If logs are written only to files inside the container, Docker cannot show them
+and the Docker Collector cannot collect them in compose-only mode. Configure the application
+or reverse proxy to write logs to stdout.
+
+### API requests
+
 API status codes are extracted from those same logs: lines that parse as access
 logs (Nginx, Apache, structured JSON) are emitted as synthetic OTel SERVER
 spans, which Web projects into the **API 요청** (API requests) tab. The current parser only extracts
@@ -45,10 +53,6 @@ For real latency without touching your apps, use the
 For request/response **headers and bodies**, instrument the app with
 OpenTelemetry pointed at the Docker Collector's OTLP gateway (`http://everyup-agent:4318`).
 See [Header & body capture](../guide/otel-instrumentation).
-
-If logs are written only to files inside the container, Docker cannot show them
-and the Docker Collector cannot collect them in compose-only mode. Configure the application
-or reverse proxy to write logs to stdout.
 
 ## Networking
 
@@ -67,7 +71,9 @@ bearer token on every OTLP request. Generate one per application on the Docker h
 application's service name (for example `checkout`) as the last argument:
 
 ```bash
-sudo docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml \
+sudo docker compose \
+  --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml \
   exec -T everyup-agent everyup-agent gateway-token <service-name>
 ```
 

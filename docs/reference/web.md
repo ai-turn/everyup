@@ -136,14 +136,14 @@ Web이 실행 중인 호스트 자체의 메트릭 수집 설정입니다. 다�
 
 | 영역 | 예시 |
 | --- | --- |
-| Health·인증 | `GET /health`, `POST /auth/login`, `GET /auth/me` |
-| API 토큰 (관리자 로그인만) | `GET /api-tokens`, `POST /api-tokens`, `PUT /api-tokens/:id`, `DELETE /api-tokens/:id` |
-| 모니터링 | `GET /services`, `GET /hosts`, `GET /dashboard/timeline` |
-| 로그·트레이스 | `GET /logs`, `POST /otlp/v1/logs`, `POST /otlp/v1/traces` |
-| 알림 | `GET /notifications`, `GET /alert-rules` |
-| Docker Collector 동기화 (`/agents` 호환 API) | `POST /agents/enroll`, `POST /agents/:agentId/services`, `POST /agents/:agentId/events`, `POST /agents/:agentId/metrics` |
-| 서버 | `GET /servers` (`?include=docker`면 Docker Collector가 있는 서버도), `POST /servers/:id/merge`, `GET /same-host-dismissals` |
-| 컨테이너 상세 | `GET /agents/services/all`, `GET /agents/:agentId/services/:key/history`, `GET /agents/:agentId/services/:key/uptime`, `GET /agents/:agentId/services/:key/logs`, `GET /agents/:agentId/services/:key/requests` |
+| Health·인증 | `GET /health`<br>`POST /auth/login`<br>`GET /auth/me` |
+| API 토큰 (관리자 로그인만) | `GET /api-tokens`<br>`POST /api-tokens`<br>`PUT /api-tokens/:id`<br>`DELETE /api-tokens/:id` |
+| 모니터링 | `GET /services`<br>`GET /hosts`<br>`GET /dashboard/timeline` |
+| 로그·트레이스 | `GET /logs`<br>`POST /otlp/v1/logs`<br>`POST /otlp/v1/traces` |
+| 알림 | `GET /notifications`<br>`GET /alert-rules` |
+| Docker Collector 동기화 (`/agents` 호환 API) | `POST /agents/enroll`<br>`POST /agents/:agentId/services`<br>`POST /agents/:agentId/events`<br>`POST /agents/:agentId/metrics` |
+| 서버 | `GET /servers` (`?include=docker`면 Docker Collector가 있는 서버도)<br>`POST /servers/:id/merge`<br>`GET /same-host-dismissals` |
+| 컨테이너 상세 | `GET /agents/services/all`<br>`GET /agents/:agentId/services/:key/history`<br>`GET /agents/:agentId/services/:key/uptime`<br>`GET /agents/:agentId/services/:key/logs`<br>`GET /agents/:agentId/services/:key/requests` |
 
 스크립트·CI는 [API 토큰](../guide/api-tokens)을 `Authorization: Bearer eu_…` 헤더로 보내 같은 API를 씁니다.
 

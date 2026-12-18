@@ -141,14 +141,14 @@ Default prefix: `/api/v1`.
 
 | Area | Examples |
 | --- | --- |
-| Health and auth | `GET /health`, `POST /auth/login`, `GET /auth/me` |
-| API tokens (admin login only) | `GET /api-tokens`, `POST /api-tokens`, `PUT /api-tokens/:id`, `DELETE /api-tokens/:id` |
-| Monitoring | `GET /services`, `GET /hosts`, `GET /dashboard/timeline` |
-| Logs and traces | `GET /logs`, `POST /otlp/v1/logs`, `POST /otlp/v1/traces` |
-| Alerting | `GET /notifications`, `GET /alert-rules` |
-| Docker Collector sync (`/agents` compatibility API) | `POST /agents/enroll`, `POST /agents/:agentId/services`, `POST /agents/:agentId/events`, `POST /agents/:agentId/metrics` |
-| Servers | `GET /servers` (`?include=docker` adds servers with a Docker Collector), `POST /servers/:id/merge`, `GET /same-host-dismissals` |
-| Container detail | `GET /agents/services/all`, `GET /agents/:agentId/services/:key/history`, `GET /agents/:agentId/services/:key/uptime`, `GET /agents/:agentId/services/:key/logs`, `GET /agents/:agentId/services/:key/requests` |
+| Health and auth | `GET /health`<br>`POST /auth/login`<br>`GET /auth/me` |
+| API tokens (admin login only) | `GET /api-tokens`<br>`POST /api-tokens`<br>`PUT /api-tokens/:id`<br>`DELETE /api-tokens/:id` |
+| Monitoring | `GET /services`<br>`GET /hosts`<br>`GET /dashboard/timeline` |
+| Logs and traces | `GET /logs`<br>`POST /otlp/v1/logs`<br>`POST /otlp/v1/traces` |
+| Alerting | `GET /notifications`<br>`GET /alert-rules` |
+| Docker Collector sync (`/agents` compatibility API) | `POST /agents/enroll`<br>`POST /agents/:agentId/services`<br>`POST /agents/:agentId/events`<br>`POST /agents/:agentId/metrics` |
+| Servers | `GET /servers` (`?include=docker` adds servers with a Docker Collector)<br>`POST /servers/:id/merge`<br>`GET /same-host-dismissals` |
+| Container detail | `GET /agents/services/all`<br>`GET /agents/:agentId/services/:key/history`<br>`GET /agents/:agentId/services/:key/uptime`<br>`GET /agents/:agentId/services/:key/logs`<br>`GET /agents/:agentId/services/:key/requests` |
 
 Scripts and CI use the same API with an [API token](../guide/api-tokens) in an `Authorization: Bearer eu_…` header.
 
