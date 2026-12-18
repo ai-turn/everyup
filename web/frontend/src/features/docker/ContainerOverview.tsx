@@ -52,10 +52,10 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLog
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (
             <ol className="border-t border-border font-mono type-caption">
               {logs.map((log) => (
-                <li key={log.id} className="grid grid-cols-[4rem_3rem_minmax(0,1fr)] gap-3 border-b border-border px-3 cell">
+                <li key={log.id} className="grid grid-cols-[4rem_3rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-border px-3 cell max-sm:grid-cols-[auto_minmax(0,1fr)]">
                   <span className="tabular-nums text-text-faint">{new Date(log.createdAt).toDateString() === new Date().toDateString() ? formatClock(log.createdAt, true) : formatIncidentTime(log.createdAt)}</span>
                   <span className={LEVEL_TEXT[log.level] ?? 'text-text-muted'}>{log.level}</span>
-                  <span className="truncate text-text">{log.message}</span>
+                  <span className="text-text max-sm:col-span-2 max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate">{log.message}</span>
                 </li>
               ))}
             </ol>

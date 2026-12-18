@@ -24,7 +24,12 @@ const SCREENS: [string, string, ((page: Page) => Promise<void>)?][] = [
   ['server overview', `./servers/${E}`],
   ['monitor page', `./servers/${E}/monitors/uptime_mock_checkout`],
   // 앱은 자기 페이지가 있다(대상 상세, 2026-11-21). 서버의 API 요청·메트릭 탭은 표지 없는 앱 목록(표)이라 앱 페이지를 잰다.
-  ['app logs', `./servers/${E}/apps/observed_mock_checkout?tab=logs`],
+  // 휴대폰에서는 로그 발생량 차트가 접혀 있어 펼친 뒤 잰다.
+  ['app logs', `./servers/${E}/apps/observed_mock_checkout?tab=logs`, async (page) => {
+    await expect(page.getByRole('heading', { name: '로그 발생량' })).toBeVisible();
+    const fold = page.getByRole('button', { name: '로그 발생량', expanded: false });
+    if (await fold.count()) await fold.click();
+  }],
   ['app requests', `./servers/${E}/apps/observed_mock_orders?tab=requests`],
   ['app metrics', `./servers/${E}/apps/observed_mock_orders?tab=metrics`],
   ['server infrastructure', `./servers/${E}/infrastructure`],

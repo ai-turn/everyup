@@ -3,19 +3,16 @@ import type { ReactNode } from 'react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import type { PanelStatus } from '../../servers/serverStatus';
-import { Ban, KeyRound } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 
 // 서버 탭의 직접 연결(Logs·Metrics·API·Collector) 상세의 연결 메타데이터. 수집 키·마지막 수집은
 // 대상의 속성이지 본문이 아니라서 카드가 아니라 제목 아래 DetailMeta로 둔다.
 interface DirectConnectionMetaProps {
-  isActive: boolean;
   apiKeyMasked?: string;
   lastSeenAt?: string | null;
   /** 신호 목록(직접 서비스) 또는 어댑터(Collector) */
   detail: { label: string; value: string };
   onRotateKey: () => void;
-  /** 수집 중일 때만 — 상태 옆에 붙는 연결 중지 */
-  onRevoke: () => void;
   /** 기능별 설정 — 로그의 수집 레벨처럼 그 상세에만 있는 칸 */
   extraFields?: DetailMetaField[];
   /** 좁은 화면에서 속성 목록을 접는다 — 본문(로그 목록)이 첫 화면 밖으로 밀리는 상세용 */
@@ -32,12 +29,10 @@ interface DirectConnectionMetaProps {
 }
 
 export function DirectConnectionMeta({
-  isActive,
   apiKeyMasked,
   lastSeenAt,
   detail,
   onRotateKey,
-  onRevoke,
   extraFields = [],
   collapseOnMobile = false,
   collapseLabel,
@@ -61,8 +56,7 @@ export function DirectConnectionMeta({
             {/* 아직 받지 않았으면 상태(`수신 대기`)가 이미 말한다. 같은 말을 두 번 두지 않는다. */}
             {!status.stale && lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(lastSeenAt)}</span>}
           </span>
-          {/* 상태를 바꾸는 액션은 상태 바로 뒤 — 수집 키 옆 API Key 재발급과 같은 원리. 읽기 전용 계정에게는 자리째 없다(DESIGN.md §4.11). */}
-          {isActive && <AdminOnly><Button variant="ghost" onClick={onRevoke}><Ban />연결 중지</Button></AdminOnly>}
+          {/* 연결 중지는 드물게 쓰는 조작이라 부르는 쪽의 더보기에 둔다(DESIGN.md §4.1). 상태 줄에 두면 390px에서 한 줄을 따로 차지했다. */}
           {/* 기간 선택과 `알림 규칙`·⋮은 한 묶음으로 오른쪽 끝에 선다. 좁으면 다음 줄 전체 폭으로 내려간다. */}
           {statusAside && <div className="ml-auto flex flex-wrap items-center justify-end gap-lead max-sm:w-full">{statusAside}</div>}
         </>

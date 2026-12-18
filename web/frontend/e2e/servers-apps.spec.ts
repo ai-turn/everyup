@@ -62,7 +62,8 @@ test('the metrics tab offers only the apps that send metrics and keeps the chose
   // 대상 이름은 앱 페이지의 메트릭 탭으로 간다(기간을 가지고). 연결을 멈추고 돌아오면 고른 대상은 그대로이고 수집이 멈췄다.
   await panel(page).getByRole('heading', { level: 2 }).getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications\\?tab=metrics&range=24h$`));
-  await page.getByRole('button', { name: '연결 중지' }).click();
+  await page.getByRole('button', { name: '더보기' }).click();
+  await page.getByRole('menuitem', { name: '연결 중지' }).click();
   await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
   await expect(page.getByText('연결 중지됨').first()).toBeVisible();
   await page.goBack();

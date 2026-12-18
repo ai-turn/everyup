@@ -12,6 +12,7 @@ import type { ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
+import { useBreakpoint } from '../../../hooks/useMediaQuery';
 
 /**
  * 업타임 탭: 모니터가 없으면 연결 안내, 있으면 목록(하나여도). 모니터를 누르면 그 모니터의 페이지로 간다(DESIGN.md §4.7 대상 상세).
@@ -34,7 +35,9 @@ export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, actio
   };
 
   const label = connectAction('uptime');
-  const addButton = <AdminOnly><Button variant="secondary" onClick={() => setAdding(true)}><Plus />{label}</Button></AdminOnly>;
+  // 휴대폰에서는 보기 전환과 추가(아이콘)를 검색과 한 줄에 둔다. 탭 줄 아래에 조작 줄을 따로 두면 첫 모니터가 y≈660까지 밀렸다(2026-12-18 점검).
+  const wide = useBreakpoint('sm');
+  const addButton = <AdminOnly><Button variant="secondary" collapseLabel={!wide} onClick={() => setAdding(true)}><Plus />{label}</Button></AdminOnly>;
 
   const content = () => {
     // 이전 목록에 모니터가 없어도 다시 불러오지 못했으면 연결되지 않았다고 단정하지 않는다.
@@ -50,7 +53,8 @@ export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, actio
     return (
       <UptimeMonitorList monitors={monitors} stale={stale} onDeleted={(ids) => ids.forEach((id) => forgetTarget?.('monitors', id))} searchLabel="모니터 검색"
         hrefFor={(monitor) => monitorPath(serverId, monitor.id)} onChanged={onChanged}
-        renderControls={({ viewToggle }) => <TabAction slot={actionSlot}>{viewToggle}{addButton}</TabAction>} />
+        controlsBesideSearch={!wide}
+        renderControls={({ viewToggle }) => wide ? <TabAction slot={actionSlot}>{viewToggle}{addButton}</TabAction> : <>{viewToggle}{addButton}</>} />
     );
   };
 

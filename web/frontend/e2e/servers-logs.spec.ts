@@ -49,16 +49,24 @@ test('choosing another app shows its logs, and the app link opens its own page',
   await expect(appPicker(page)).toHaveText('orders-api');
 });
 
-test('on a phone the app choice, the range and the connect button fit above the logs', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
+test('on a phone the app choice, the range and the more menu share one line above the logs', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`./servers/${EDGE}/logs`);
   await expect(appPicker(page)).toBeVisible();
-  // 연결 버튼은 아이콘만 보이고 이름은 그대로다. 기간과 한 줄이다.
-  const connect = appScope(page).getByRole('button', { name: '로그 연결' });
+  // 연결은 더보기 안의 `로그 연결`이다(기간 옆 `+` 아이콘만으로는 무엇을 더하는지 몰랐다). 앱 선택·기간·더보기가 한 줄이다.
+  const more = appScope(page).getByRole('button', { name: '더보기' });
   const range = appScope(page).getByRole('group', { name: '기간' });
-  await expect(connect).toBeVisible();
-  const [a, b] = await Promise.all([connect.boundingBox(), range.boundingBox()]);
-  expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThanOrEqual(2);
+  const middles = await Promise.all([appPicker(page), range, more].map(async (locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; }));
+  for (const y of middles) expect(Math.abs(y - middles[0])).toBeLessThanOrEqual(2);
+  await more.click();
+  await expect(page.getByRole('menuitem', { name: '로그 연결' })).toBeVisible();
+  // 레벨 필터·검색·실시간도 한 줄이다.
+  await page.keyboard.press('Escape');
+  const filters = await Promise.all([panel(page).getByRole('combobox', { name: '레벨 필터' }), panel(page).getByRole('textbox', { name: '로그 메시지 검색' }), panel(page).getByRole('button', { name: /실시간/ })]
+    .map(async (locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; }));
+  for (const y of filters) expect(Math.abs(y - filters[0])).toBeLessThanOrEqual(2);
+  // 320px에서는 줄을 바꾸되 옆으로 넘치지 않는다.
+  await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -175,15 +183,17 @@ test('detaching logs from an app with metrics stays on the app without its logs'
   await expect(appScope(page).getByRole('link', { name: 'billing-worker' })).toBeVisible();
 });
 
-test('stopping the connection sits in the status row and shows the app as inactive', async ({ page }) => {
+test('stopping the connection sits in the more menu and shows the app as inactive', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/apps/observed_mock_checkout`);
-  // 연결 중지는 제목 줄이 아니라 상태 표시와 같은 줄(같은 부모)에 있다.
-  const stop = appHeader(page).getByRole('button', { name: '연결 중지' });
-  await expect(stop.locator('xpath=..')).toContainText('수집 중');
-  await stop.click();
+  // 연결 중지는 드문 조작이라 상태 줄이 아니라 더보기에 있다(390px에서 상태 옆 버튼이 한 줄을 차지했다).
+  await expect(appHeader(page).getByRole('button', { name: '연결 중지' })).toHaveCount(0);
+  const more = appHeader(page).getByRole('button', { name: '더보기' });
+  await more.click();
+  await page.getByRole('menuitem', { name: '연결 중지' }).click();
   await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
   await expect(appHeader(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
-  await expect(stop).toHaveCount(0);
+  await more.click();
+  await expect(page.getByRole('menuitem', { name: '연결 중지' })).toHaveCount(0);
 });
 
 test('the logs tab and the app page have no horizontal scroll at 320px', async ({ page }) => {

@@ -20,7 +20,11 @@ test('a server with infrastructure shows usage trends and connection info', asyn
   await panel(page).locator('summary', { hasText: '연결 정보' }).click();
   await expect(panel(page).getByText('API Key', { exact: true })).toBeVisible();
   await expect(panel(page).getByText('OpenTelemetry Collector', { exact: true })).toBeVisible();
-  await expect(panel(page).getByRole('button', { name: '연결 중지' })).toBeVisible();
+  // 연결 중지는 드문 조작이라 더보기에 있다.
+  await expect(panel(page).getByRole('button', { name: '연결 중지' })).toHaveCount(0);
+  await panel(page).getByRole('button', { name: '더보기' }).click();
+  await expect(page.getByRole('menuitem', { name: '연결 중지' })).toBeVisible();
+  await page.keyboard.press('Escape');
   // 서버 이름이 유일한 h1이고, 새로고침은 머리말에만 있다.
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(panel(page).getByRole('button', { name: '새로고침' })).toHaveCount(0);

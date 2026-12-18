@@ -17,6 +17,8 @@ interface Props {
   onRefresh?: () => void;
   /** 다시 불러오는 중이다. 아이콘이 회전하고 눌리지 않는다. */
   refreshing?: boolean;
+  /** 좁은 화면에서 기간 선택과 한 줄(44px)에 들어가는 꼴: `● 8초 전`과 `자동`. 낭독되는 이름은 그대로다. */
+  short?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ interface Props {
  * 알림(aria-live)은 사용자가 새로고침을 눌렀을 때, 갱신이 실패했을 때, 실패에서 돌아왔을 때만 한다. 30초마다 저절로 성공한
  * 갱신까지 알리면 화면을 읽는 동안 같은 말이 끼어들었다.
  */
-export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAutoRefreshChange, onRefresh, refreshing }: Props) {
+export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAutoRefreshChange, onRefresh, refreshing, short = false }: Props) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -64,14 +66,14 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
   return (
     // 넓은 화면에서는 새로고침 버튼이 상태 줄(24px)을 키우지 않게 위아래로 펼친다(bleed): 40px이면 8px씩, 머리말의 32px이면 4px씩.
     // 터치 화면은 44px 그대로다.
-    <div className={`flex flex-wrap items-center gap-2 ${compact ? 'sm:-my-1' : 'sm:-my-2'}`} role="group" aria-label="데이터 갱신">
+    <div className={`flex flex-wrap items-center ${short ? 'gap-1.5' : 'gap-2'} ${compact ? 'sm:-my-1' : 'sm:-my-2'}`} role="group" aria-label="데이터 갱신">
       <p className="flex items-center gap-1.5 type-caption tabular-nums text-text-faint">
         <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
-        {failed && <span aria-hidden="true" className="text-text-muted">갱신 실패</span>}
+        {failed && <span aria-hidden="true" className="text-text-muted">{short ? '실패' : '갱신 실패'}</span>}
         {updatedAt ? (
           <Tooltip content={`마지막 갱신 ${formatFullDateTime(updatedAt)}`} focusable>
             <span>
-              <span aria-hidden="true">{failed && '· '}마지막 갱신 {formatAgo(updatedAt, now)}</span>
+              <span aria-hidden="true">{failed && '· '}{short ? '' : '마지막 갱신 '}{formatAgo(updatedAt, now)}</span>
               {stampText}
             </span>
           </Tooltip>
@@ -83,7 +85,7 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
         // 보이는 이름은 `자동 갱신`이고, 스위치의 이름과 툴팁은 그 뒤에 주기를 붙인다(이름이 보이는 글자로 시작한다). 글자를 눌러도 켜고 끈다.
         <label className="flex min-h-11 cursor-pointer items-center gap-1.5 type-caption text-text-muted sm:min-h-6">
           <Toggle checked={Boolean(autoRefresh)} onChange={onAutoRefreshChange} ariaLabel="자동 갱신(30초마다)" title="자동 갱신(30초마다)" />
-          자동 갱신
+          {short ? '자동' : '자동 갱신'}
         </label>
       )}
     </div>
