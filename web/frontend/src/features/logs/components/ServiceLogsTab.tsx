@@ -474,7 +474,8 @@ function ServiceLogsPanel(props: Props) {
             value={inputValue}
             onChange={e => setInputValue(e.target.value)}
             onClear={() => { setSearch(''); setInputValue(''); setPage(1); }}
-            placeholder="예: connection refused"
+            // 휴대폰의 검색창은 레벨·실시간과 한 줄이라 약 110px이다. 예시 문구는 잘려 `예: connection r…`가 되었다.
+            placeholder={wide ? '예: connection refused' : '메시지 검색'}
           />
         </form>
 
