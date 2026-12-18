@@ -19,32 +19,36 @@ test('connection fields sit in the app page header, like a Docker service', asyn
   expect(state.unhandled).toEqual([]);
 });
 
-test('period, search and selected metric survive reload and browser history', async ({ page }) => {
+test('period, search and the open metric survive reload and browser history', async ({ page }) => {
   const state = await metricsFixture(page);
   for (let index = 0; index < 8; index += 1) state.names.push({ metricName: `custom.metric.${index}`, metricType: 'gauge', lastAt: state.service.createdAt });
+  // 지표가 12개 이하라 검색창은 주소에 검색어가 있을 때만 보인다.
   await page.goto(`${detail}?range=24h&metricSearch=JVM&keep=value`);
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const search = page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' });
   await expect(search).toHaveValue('JVM');
   await expect(page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'JVM 메모리 사용량', exact: true }).click();
+  await page.getByRole('button', { name: 'JVM 메모리 사용량 상세 보기', exact: true }).click();
   await expect(page).toHaveURL(/metric=jvm\.memory\.used/);
-  const metadata = page.locator('dl[aria-label="메트릭 정보"]');
-  await expect(metadata.locator('time')).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
+  const dialog = page.getByRole('dialog', { name: 'JVM 메모리 사용량' });
+  const metadata = dialog.locator('dl[aria-label="메트릭 정보"]');
+  await expect(metadata.locator('time').first()).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
   await page.reload();
   await expect(metadata).toBeVisible();
-  await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(search).toHaveValue('JVM');
+  await expect(page).toHaveURL(/keep=value/);
+  await expect(page).toHaveURL(/range=24h/);
+  await expect(page).not.toHaveURL(/metric=/);
   await page.getByRole('button', { name: '1시간', exact: true }).click();
   await expect(page).toHaveURL(/range=1h/);
   await page.goBack();
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: '전체 메트릭', exact: true }).click();
-  await expect(search).toHaveValue('JVM');
-  await expect(page).toHaveURL(/keep=value/);
-  await expect(page).not.toHaveURL(/metric=/);
   await search.fill('no-such-metric');
-  await expect(page.getByRole('heading', { name: '일치하는 메트릭이 없습니다', exact: true })).toBeVisible();
+  // 빈 상태는 보드가 한 번만 그린다(대상 묶음마다 겹치지 않는다).
+  await expect(page.getByRole('heading', { name: '일치하는 지표가 없습니다', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '검색 초기화', exact: true }).click();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
 });
@@ -53,14 +57,18 @@ test('all chart and histogram reads share the same exact window, including retri
   const state = await metricsFixture(page);
   await page.goto(`${detail}?range=24h`);
   await expect(page.locator('.recharts-wrapper')).toHaveCount(2);
-  await page.getByRole('button', { name: '응답 시간', exact: true }).click();
+  const open = () => page.getByRole('button', { name: '응답 시간 상세 보기', exact: true }).click();
+  await open();
   await expect(page.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
   const windows = state.reads.filter(read => read.path.endsWith('/query') || read.path.endsWith('/quantiles'));
   expect(windows.length).toBeGreaterThanOrEqual(3);
   expect(new Set(windows.map(read => `${read.from}/${read.to}`)).size).toBe(1);
   expect(Date.parse(windows[0].to!) - Date.parse(windows[0].from!)).toBe(24 * 3_600_000);
+  // 새로고침은 대화 상자 뒤의 탭 줄에 있다. 닫고 새로고침한 뒤 다시 연다.
   state.failures.add('/observed-services/metrics-service/otel-metrics/quantiles');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
+  await open();
   await expect(page.getByText('선택한 시리즈의 기간 분포를 불러오지 못했습니다', { exact: true })).toBeVisible();
   const refreshed = state.reads.filter(read => read.path.endsWith('/quantiles')).at(-1)!;
   expect(refreshed.to).not.toBe(windows[0].to);
@@ -79,9 +87,10 @@ test('full attribute names retain separate chart lines and per-series statistics
     { id: 2, metricName: 'http.server.request.duration', metricType: 'histogram', unit: 's', value: 0.4, attributes: { 'rpc.method': 'GET' }, createdAt: now },
   ]);
   await page.goto(`${detail}?metric=http.server.request.duration`);
-  await expect(page.locator('.recharts-line')).toHaveCount(2);
-  const http = page.getByRole('row').filter({ hasText: 'http.method="GET"' });
-  const rpc = page.getByRole('row').filter({ hasText: 'rpc.method="GET"' });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.recharts-line')).toHaveCount(2);
+  const http = dialog.getByRole('row').filter({ hasText: 'http.method="GET"' });
+  const rpc = dialog.getByRole('row').filter({ hasText: 'rpc.method="GET"' });
   await expect(http).toContainText('200');
   await expect(rpc).toContainText('400');
 });
@@ -98,12 +107,13 @@ test('long names and attributes stay inside the mobile viewport in light and dar
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto(`${detail}?metric=${encodeURIComponent(name)}`);
-    const heading = page.getByRole('heading', { name, exact: true });
+    const dialog = page.getByRole('dialog');
+    const heading = dialog.getByRole('heading', { level: 2, name, exact: true });
     await expect(heading).toBeVisible();
-    await expect(page.locator('.recharts-wrapper')).toHaveCount(1);
+    await expect(dialog.locator('.recharts-wrapper')).toHaveCount(1);
     expect(await heading.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(await page.locator('#main-content').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await page.getByRole('button', { name: '전체 메트릭', exact: true }).click();
+    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await dialog.getByRole('button', { name: '닫기', exact: true }).click();
     await expect(page.locator('.recharts-wrapper')).toHaveCount(3);
     expect(await page.locator('#main-content').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   }

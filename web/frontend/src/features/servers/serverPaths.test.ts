@@ -18,8 +18,9 @@ describe('legacyAppPath', () => {
 
 describe('legacyAgentPath', () => {
   it('keeps the server tabs that exist and sends the rest to the overview', () => {
-    expect(['infrastructure', 'logs', 'api', 'services', undefined].map((tab) => legacyAgentPath('agent_demo_01', tab))).toEqual([
-      '/servers/agent_demo_01/infrastructure', '/servers/agent_demo_01/logs', '/servers/agent_demo_01/api', '/servers/agent_demo_01', '/servers/agent_demo_01',
+    expect(['infrastructure', 'logs', 'api', 'metrics', 'services', undefined].map((tab) => legacyAgentPath('agent_demo_01', tab))).toEqual([
+      '/servers/agent_demo_01/infrastructure', '/servers/agent_demo_01/logs', '/servers/agent_demo_01/api', '/servers/agent_demo_01/metrics',
+      '/servers/agent_demo_01', '/servers/agent_demo_01',
     ]);
   });
 });

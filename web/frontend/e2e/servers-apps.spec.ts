@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
-import { appOptions, appPicker, appScope, pickApp } from './fixtures/appScope';
+import { appOptions, appPicker, appScope, metricTargetPicker, pickApp, pickMetricTarget } from './fixtures/appScope';
 import type { ObservedService, Server } from '../src/services/api';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
@@ -38,43 +38,45 @@ test('the API requests tab shows the requests of its one app right away and name
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 });
 
+// 서버의 메트릭 탭은 앱 선택 대신 대상 선택이고 기본은 전체다(대상마다 묶어 그린다).
 test('the metrics tab offers only the apps that send metrics and keeps the chosen one in the address', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/metrics`);
-  await expect(appScope(page).getByRole('link', { name: 'orders-api' })).toBeVisible();
-  // 두 앱이 모두 수집 중이면 이름순이고, 맨 위 앱의 메트릭을 바로 보인다. 고르기 전에는 주소가 그대로다.
+  // 로그만 보내는 checkout-api는 메트릭 탭의 대상이 아니다.
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(['orders-api']);
   await page.goto(`./servers/${BATCH}/metrics?range=24h`);
   await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/metrics\\?range=24h$`));
-  await expect(appPicker(page)).toHaveText('billing-worker');
-  expect(await appOptions(page)).toEqual(['billing-worker', 'notification-worker']);
-  await expect(page.getByText(/^\d+개 지표$/)).toBeVisible();
+  await expect(metricTargetPicker(page)).toHaveText('전체');
+  await metricTargetPicker(page).click();
+  await expect(page.getByRole('option')).toHaveText(['전체', 'billing-worker · 앱', 'notification-worker · 앱']);
+  await page.keyboard.press('Escape');
 
-  // 고른 앱은 주소에 남고(기간은 그대로), 뒤로 가기는 앞 앱으로 돌아간다.
-  await pickApp(page, 'notification-worker');
-  await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/metrics\\?app=observed_mock_notifications&range=24h$`));
-  await expect(appPicker(page)).toHaveText('notification-worker');
+  // 고른 대상은 주소에 남고(기간은 그대로), 뒤로 가기는 전체로 돌아간다.
+  await pickMetricTarget(page, 'notification-worker · 앱');
+  await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/metrics\\?range=24h&app=observed_mock_notifications$`));
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(['notification-worker']);
   await page.goBack();
-  await expect(appPicker(page)).toHaveText('billing-worker');
+  await expect(metricTargetPicker(page)).toHaveText('전체');
   await page.goForward();
-  await expect(appPicker(page)).toHaveText('notification-worker');
+  await expect(metricTargetPicker(page)).toHaveText('notification-worker · 앱');
 
-  // 앱 페이지에서 연결을 멈추고 돌아오면 고른 앱은 그대로이고 상태가 대기다. 대기 앱은 선택지의 맨 아래다.
-  await appScope(page).getByRole('link', { name: '앱 정보' }).click();
-  await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications\\?tab=metrics$`));
+  // 대상 이름은 앱 페이지의 메트릭 탭으로 간다(기간을 가지고). 연결을 멈추고 돌아오면 고른 대상은 그대로이고 수집이 멈췄다.
+  await panel(page).getByRole('heading', { level: 2 }).getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/servers/${BATCH}/apps/observed_mock_notifications\\?tab=metrics&range=24h$`));
   await page.getByRole('button', { name: '연결 중지' }).click();
   await page.getByRole('dialog', { name: /연결을 중지할까요\?$/ }).getByRole('button', { name: '연결 중지' }).click();
   await expect(page.getByText('연결 중지됨').first()).toBeVisible();
   await page.goBack();
-  await expect(appPicker(page)).toHaveText('notification-worker');
-  await expect(appScope(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
-  expect(await appOptions(page)).toEqual(['billing-worker', 'notification-worker']);
+  await expect(metricTargetPicker(page)).toHaveText('notification-worker · 앱');
+  await expect(panel(page).getByText('수집 중지', { exact: true })).toBeVisible();
 });
 
-test('an address naming an app opens that app, and one this tab does not show falls back to the first', async ({ page }) => {
+test('an address naming an app opens that app, and one this tab does not show falls back to all', async ({ page }) => {
   await page.goto(`./servers/${BATCH}/metrics?app=observed_mock_notifications`);
-  await expect(appPicker(page)).toHaveText('notification-worker');
+  await expect(metricTargetPicker(page)).toHaveText('notification-worker · 앱');
   // orders-api는 다른 서버의 앱이다.
   await page.goto(`./servers/${BATCH}/metrics?app=observed_mock_orders`);
-  await expect(appPicker(page)).toHaveText('billing-worker');
+  await expect(metricTargetPicker(page)).toHaveText('전체');
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveCount(2);
 });
 
 test('requests and traces are two tabs of the app page, like a Docker service', async ({ page }) => {
@@ -153,8 +155,7 @@ test('moving a metrics app goes to its page under the new server', async ({ page
 test('detaching metrics from an app with logs stays on the app and on its server', async ({ page }) => {
   await page.goto(`./servers/${BATCH}`);
   await page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^메트릭/ }).click();
-  await pickApp(page, 'notification-worker');
-  await appScope(page).getByRole('link', { name: '앱 정보' }).click();
+  await panel(page).getByRole('heading', { level: 2, name: 'notification-worker', exact: true }).getByRole('link').click();
   await (await menuItem(page.locator('#main-content header').first(), '메트릭 연결 해제')).click();
   await page.getByRole('dialog', { name: /의 메트릭 연결을 해제할까요\?$/ }).getByRole('button', { name: '메트릭 연결 해제' }).click();
   // 로그가 남았으므로 이 앱의 첫 탭(로그)이다. 메트릭 탭은 연결 전이 된다.
@@ -176,13 +177,13 @@ test('the app list and the app page fit 320px without horizontal scroll', async 
   }
 });
 
-// 데모 데이터에 없는 앱 구성(앱이 늘어나는 서버, 이름이 긴 앱)은 API를 가로챈다.
+// 데모 데이터에 없는 앱 구성(앱이 늘어나는 서버, 이름이 긴 앱)은 API를 가로챈다. 앱 범위 줄은 로그 탭에서 본다(메트릭 탭은 대상 선택이다).
 test.describe('app compositions outside the demo data', () => {
   test.use({ baseURL: API_URL });
   const at = '2026-11-01T00:00:00Z';
   const server = (id: string, name: string): Server => ({ id, name, createdAt: at, updatedAt: at });
   const app = (id: string, name: string, serverId: string, changes: Partial<ObservedService> = {}): ObservedService =>
-    ({ id, name, serverId, signals: ['metrics'], isActive: true, lastSeenAt: new Date().toISOString(), createdAt: at, updatedAt: at, ...changes });
+    ({ id, name, serverId, signals: ['logs'], isActive: true, lastSeenAt: new Date().toISOString(), createdAt: at, updatedAt: at, ...changes });
   const waiting = { lastSeenAt: undefined };
 
   async function mockApps(page: Page, apps: () => ObservedService[]) {
@@ -191,8 +192,7 @@ test.describe('app compositions outside the demo data', () => {
     const servers = [server('one', 'one-01'), server('four', 'four-01')];
     await page.route('**/api/v1/**', async (route) => {
       const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
-      const data = path === '/servers' ? servers : path === '/observed-services' ? apps()
-        : path.endsWith('/otel-metrics/health') ? { checkedAt: new Date().toISOString(), metrics: [] } : [];
+      const data = path === '/servers' ? servers : path === '/observed-services' ? apps() : [];
       await route.fulfill({ json: { success: true, data } });
     });
     return errors;
@@ -201,14 +201,14 @@ test.describe('app compositions outside the demo data', () => {
   test('a second app appearing adds the app choice without moving away from the app on screen', async ({ page }) => {
     const apps = [app('a-first', 'first-worker', 'one')];
     const errors = await mockApps(page, () => apps);
-    await page.goto('./servers/one/metrics');
+    await page.goto('./servers/one/logs');
     await expect(appScope(page).getByRole('link', { name: 'first-worker' })).toBeVisible();
     // 수신 대기인 새 앱이 선택지의 맨 위이지만(확인 필요), 보던 앱은 그대로다.
     apps.push(app('a-new', 'new-worker', 'one', waiting));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(appPicker(page)).toHaveText('first-worker');
     expect(await appOptions(page)).toEqual(['new-worker', 'first-worker']);
-    await expect(page).toHaveURL(/\/servers\/one\/metrics$/);
+    await expect(page).toHaveURL(/\/servers\/one\/logs$/);
     expect(errors).toEqual([]);
   });
 
@@ -219,7 +219,7 @@ test.describe('app compositions outside the demo data', () => {
       app('f3', `${long}-c`, 'four', { isActive: false }), app('f4', `${long}-d`, 'four'),
     ]);
     await page.setViewportSize({ width: 320, height: 700 });
-    await page.goto('./servers/four/metrics');
+    await page.goto('./servers/four/logs');
     // 확인 필요(수신 대기) → 수집 중 → 연결 중지됨 순서이고, 맨 위 앱을 보인다.
     expect(await appOptions(page)).toEqual([`${long}-b`, `${long}-a`, `${long}-d`, `${long}-c`]);
     await expect(appScope(page).getByText('수신 대기', { exact: true })).toBeVisible();

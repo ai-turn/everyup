@@ -52,6 +52,9 @@ export async function metricsFixture(page: Page) {
     else if (path === `/observed-services/${service.id}/otel-metrics` || path === `/observed-services/${service.id}/otel-metrics/health`) {
       await state.holdNames;
       data = path.endsWith('/health') ? { metrics: names, checkedAt: new Date().toISOString(), freshnessSeconds: 300 } : names;
+    } else if (path === `/observed-services/${state.waiting.id}/otel-metrics/health`) {
+      // 서버 메트릭 탭의 전체 보기는 두 앱을 함께 그린다. 두 번째 앱은 지표가 없다.
+      data = { metrics: [], checkedAt: new Date().toISOString(), freshnessSeconds: 300 };
     } else if (path.endsWith('/points') || path.endsWith('/query')) {
       const points = state.points.get(name ?? '') ?? [
         { id: 1, metricName: name, metricType: names.find(item => item.metricName === name)?.metricType ?? 'gauge', unit: names.find(item => item.metricName === name)?.unit, value: 0, createdAt: new Date(Date.now() - 60_000).toISOString() },

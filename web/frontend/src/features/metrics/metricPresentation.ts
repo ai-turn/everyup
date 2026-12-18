@@ -1,5 +1,9 @@
 import type { StatusTone } from '../../components/common';
-import type { OtelMetricHealth, OtelMetricName } from '../../services/api';
+import type { GlobalTimeRange } from '../../components/common';
+import type { AgentServiceFlat, ObservedService, OtelMetricHealth, OtelMetricName } from '../../services/api';
+import { appPath } from '../servers/serverPaths';
+import { containerPath } from '../docker/dockerPaths';
+import type { MetricSource } from './useMetricRead';
 
 /** 메트릭 탭에서 고정할 수 있는 지표 수. */
 export const MAX_PINS = 4;
@@ -54,8 +58,106 @@ export function metricHealthCollection(health: OtelMetricHealth, active: boolean
 export function metricFlags(metric: OtelMetricName, now = Date.now()): MetricStatus[] {
   const flags: MetricStatus[] = [];
   if (metric.conflicting) flags.push({ tone: 'warn', label: '타입·단위 충돌' });
-  if (metric.breached) flags.push({ tone: 'error', label: '임계값 초과' });
+  // 기준 초과는 차트의 상태 표지(metricStatus)가 보인다. 여기서 또 쓰면 상세 보기에 `임계값 초과`와 `기준 초과`가 함께 떴다.
   const collection = metricCollection(true, metric.lastReceivedAt, metric.lastAt, now);
   if (collection.tone !== 'healthy') flags.push(collection);
   return flags;
+}
+
+// ── 메트릭 보드(서버 메트릭 탭의 전체 보기, 앱·컨테이너 상세의 메트릭 탭) ──
+
+/** 대상 선택기의 값과 보드의 대상 키. 주소에는 `?app=` 또는 `?container=`로 남는다. */
+export type MetricTargetKind = 'app' | 'container';
+export const targetKey = (kind: MetricTargetKind, id: string) => `${kind}:${id}`;
+export const TARGET_NOUN: Record<MetricTargetKind, string> = { app: '앱', container: '컨테이너' };
+
+/** 주소가 고른 대상. 없으면 전체다. */
+export function targetFromParams(params: URLSearchParams): string | null {
+  const app = params.get('app');
+  if (app) return targetKey('app', app);
+  const container = params.get('container');
+  return container ? targetKey('container', container) : null;
+}
+
+/** 대상을 바꾼 주소. 앞 대상의 지표·검색 조건은 버리고 기간만 남긴다(null = 전체). */
+export function targetParams(current: URLSearchParams, key: string | null): URLSearchParams {
+  const next = new URLSearchParams();
+  const range = current.get('range');
+  if (range) next.set('range', range);
+  if (key) {
+    const at = key.indexOf(':');
+    next.set(key.slice(0, at), key.slice(at + 1));
+  }
+  return next;
+}
+
+/** 대상 하나가 보드에 알리는 판정. breached는 지표 표시 이름이다. */
+export interface MetricReport {
+  count: number; breached: string[]; recovered: number; incomplete: boolean;
+  /** 검색에 맞는 지표 수(목록을 아직 못 받았으면 없음). */
+  visible?: number;
+}
+
+/** 기준을 넘은(2) → 넘었다 회복한(1) → 그 밖(0). */
+export const reportPriority = (report?: MetricReport) => report?.breached.length ? 2 : report?.recovered ? 1 : 0;
+
+/** 넘었거나 넘었던 대상을 먼저. 같으면 받은 순서 그대로다(안정 정렬): 갱신 중에 같은 등급끼리 자리를 바꾸지 않는다. */
+export function orderTargets<T extends { id: string }>(targets: T[], reports: Record<string, MetricReport | undefined>): T[] {
+  return [...targets].sort((a, b) => reportPriority(reports[b.id]) - reportPriority(reports[a.id]));
+}
+
+/** `a · b · c 외 n개` */
+export function listWithRest(items: string[], max = 3): string {
+  return items.slice(0, max).join(' · ') + (items.length > max ? ` 외 ${items.length - max}개` : '');
+}
+
+/** 맨 위 상태 한 줄의 값. 대상이 여럿이면 초과 지표 이름 앞에 대상 이름을 붙인다. */
+export function boardSummary(targets: { id: string; name: string }[], reports: Record<string, MetricReport | undefined>) {
+  const multi = targets.length > 1;
+  const ordered = orderTargets(targets, reports);
+  return {
+    count: targets.reduce((sum, t) => sum + (reports[t.id]?.count ?? 0), 0),
+    breached: ordered.flatMap(t => (reports[t.id]?.breached ?? []).map(name => multi && t.name ? `${t.name} ${name}` : name)),
+    recovered: targets.reduce((sum, t) => sum + (reports[t.id]?.recovered ?? 0), 0),
+    incomplete: targets.some(t => !reports[t.id] || reports[t.id]!.incomplete),
+  };
+}
+
+const GROUP_ORDER = ['요청과 응답', '작업과 메시지', '런타임과 리소스', '사용자 정의 지표'];
+/**
+ * 대상 안의 차트 순서: 기준 초과 → 회복 → 고정한 지표 → 분류 → 이름. rank는 차트가 알린 판정(onRank, 2 초과·1 회복·0 이내·-1 보류)이다.
+ */
+export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetricName) => number | undefined, pins: string[]): OtelMetricName[] {
+  const priority = (m: OtelMetricName) => m.breached ? 2 : Math.max(0, rank(m) ?? 0);
+  const pinned = (m: OtelMetricName) => Number(pins.includes(metricIdentity(m)));
+  return [...metrics].sort((a, b) => priority(b) - priority(a) || pinned(b) - pinned(a)
+    || GROUP_ORDER.indexOf(metricGroup(a)) - GROUP_ORDER.indexOf(metricGroup(b))
+    || a.metricName.localeCompare(b.metricName) || metricIdentity(a).localeCompare(metricIdentity(b)));
+}
+
+/** 보드가 그리는 대상 하나. to는 대상 이름 링크(앱 상세·컨테이너 상세의 메트릭 탭)다. */
+export interface MetricBoardTarget {
+  id: string; kind: MetricTargetKind; name: string; source: MetricSource; to?: string; active?: boolean;
+  /** 지표가 하나도 없으면 묶음을 그리지 않는다(메트릭을 보내지 않는 컨테이너). */
+  hideEmpty?: boolean;
+}
+
+/**
+ * 서버 메트릭 탭의 대상: 메트릭을 연결한 앱 → 메트릭을 보낸 컨테이너. sending은 메트릭을 보낸 컨테이너 이름이다(모르면 undefined = 전부).
+ * 주소가 고른 대상(keep)은 목록에 없어도 남긴다: 좁혀 본 화면이 목록을 불러오는 동안 전체로 바뀌지 않는다. 링크는 지금 기간을 가지고 간다.
+ */
+export function serverMetricTargets({ serverId, apps, agentId, containers, sending, keep, range }: {
+  serverId: string; apps: ObservedService[]; agentId?: string; containers: AgentServiceFlat[];
+  sending?: ReadonlySet<string>; keep?: string | null; range: GlobalTimeRange;
+}): MetricBoardTarget[] {
+  return [
+    ...apps.map((app): MetricBoardTarget => ({
+      id: targetKey('app', app.id), kind: 'app', name: app.name, active: app.isActive, source: { kind: 'direct', observedServiceId: app.id },
+      to: `${appPath(serverId, app.id, 'metrics')}&range=${range}`,
+    })),
+    ...(agentId ? containers.filter(row => !sending || sending.has(row.name) || targetKey('container', row.key) === keep).map((row): MetricBoardTarget => ({
+      id: targetKey('container', row.key), kind: 'container', name: row.name, source: { kind: 'agent', agentId, serviceKey: row.key }, hideEmpty: true,
+      to: `${containerPath(serverId, row.key)}?tab=metrics&range=${range}`,
+    })) : []),
+  ];
 }

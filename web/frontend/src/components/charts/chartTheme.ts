@@ -20,6 +20,8 @@ export interface TooltipPayloadItem {
   unit?: string;
   /** Series `tooltipType` — 'none' marks decoration (the fill Area) that must not get a row. */
   type?: string;
+  /** Line pattern swatch (getSeriesDash). Present (even undefined = solid) draws a line sample instead of a dot. */
+  dash?: string;
 }
 
 // Recharts otherwise renders once with its -1×-1 sentinel before the first
@@ -51,13 +53,12 @@ export function getSeriesPalette(theme: ChartTheme): string[] {
   return [theme.primaryColor, SERIES.second, SERIES.third, SERIES.fourth, SERIES.neutral];
 }
 
-/* 4슬롯째부터 선 스타일을 달리한다 — 그 지점부터 색만으로는 구분이 보장되지 않기 때문이다(위 주석).
- * 앞 3슬롯은 적록색각이상에서도 서로 구분되므로 실선을 유지해, 시리즈가 1~3개인 대다수 차트의
- * 모습은 그대로 둔다. 시리즈 개수가 데이터에 달린 차트에서만 4번째 이후가 파선으로 갈린다. */
-const DASH_PATTERNS = ['6 3', '2 2', '8 3 2 3'] as const;
+/* 선 모양 — 둘째 시리즈부터 파선이다. 정지 화면에서 색을 구별하지 못해도 어느 선이 어느 시리즈인지 읽힌다
+ * (2026-12-17 메트릭 점검 HIGH: 앞 세 선이 모두 실선이라 범례 점 색으로만 이어졌다). 범례 견본(ChartLegend `dash`)도 같은 값을 쓴다. */
+const DASH_PATTERNS = [undefined, '6 3', '2 2', '8 3 2 3', '12 4', '4 2 1 2'] as const;
 
 export function getSeriesDash(index: number): string | undefined {
-  return index < 3 ? undefined : DASH_PATTERNS[(index - 3) % DASH_PATTERNS.length];
+  return DASH_PATTERNS[index % DASH_PATTERNS.length];
 }
 
 /** 차트 높이는 두 가지뿐 — 일반 차트, 그리고 목록 위에 붙는 막대 띠(로그 발생량). */
@@ -218,6 +219,24 @@ export function timeXAxisProps(theme: ChartTheme, [from, to]: [number, number]) 
 export function medianStep(times: number[]): number {
   const diffs = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
   return diffs[Math.floor(diffs.length / 2)] ?? 0;
+}
+
+/**
+ * 조회 창 안의 수집 공백 — 창 시작 → 첫 표본, 표본 사이(`splitGaps`와 같은 2배 기준), 마지막 표본 → 창 끝.
+ * 축은 창 그대로 두고 이 구간에 음영과 이름표를 단다(0으로 채우거나 축을 줄이지 않는다).
+ */
+export function windowGaps(times: number[], [from, to]: [number, number]): [number, number][] {
+  if (times.length === 0) return [[from, to]];
+  // 표본이 하나면 간격을 모른다 — 창의 1/60(6시간이면 6분)을 평소 간격으로 본다.
+  const step = medianStep(times) || (to - from) / 60;
+  // 수집 주기가 섞이면(최근 1분, 이전 5분) 중앙값이 짧은 쪽이라 긴 주기 전체가 공백으로 칠해졌다. 창의 2% 미만은 공백으로 보지 않는다.
+  const minGap = Math.max(2 * step, (to - from) / 50);
+  const edges = [from, ...times, to];
+  const gaps: [number, number][] = [];
+  edges.forEach((t, i) => {
+    if (i > 0 && t - edges[i - 1] > minGap) gaps.push([Math.max(from, edges[i - 1]), Math.min(to, t)]);
+  });
+  return gaps.filter(([a, b]) => b > a);
 }
 
 /** 수집 공백 — 간격이 평소(step, 없으면 중앙값)의 2배를 넘는 곳에 값 없는 행을 넣어 선을 끊고, 그 구간을 돌려준다. */

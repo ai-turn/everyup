@@ -72,3 +72,9 @@ test('counter rates respect delta intervals, cumulative starts, resets and typed
   expect(replicas.series).toHaveLength(2);
   expect(replicas.series.map(item => replicas.chartData[1][item.key])).toEqual([2, 4]);
 });
+
+test('series split by one shared attribute are labelled by its value only', () => {
+  const point = (id: number, operation: string) => ({ id, metricName: 'm', metricType: 'gauge', unit: '', value: 1, attributes: { 'operation.name': operation }, createdAt: new Date(0).toISOString() }) as OtelMetricPoint;
+  expect(buildMetricSeries([point(1, 'batch.commit'), point(2, 'batch.process')]).series.map(item => item.label)).toEqual(['batch.commit', 'batch.process']);
+  expect(buildMetricSeries([point(1, 'batch.commit')]).series[0].label).toBe('operation.name="batch.commit"');
+});

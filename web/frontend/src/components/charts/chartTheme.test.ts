@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { metricDisplayUnit, niceTicks } from './chartTheme';
+import { getSeriesDash, metricDisplayUnit, niceTicks, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -12,4 +12,25 @@ test('metric values are scaled to a readable unit before ticks are picked', () =
   expect(metricDisplayUnit('By', 0).unit).toBe('B');
   expect(metricDisplayUnit('1', 0.12).unit).toBe('');
   expect(metricDisplayUnit('{request}', 3).unit).toBe('');
+});
+
+test('series differ by line pattern from the second one, so lines and legend match without color', () => {
+  expect(getSeriesDash(0)).toBeUndefined();
+  const dashes = [1, 2, 3, 4, 5].map(getSeriesDash);
+  expect(new Set(dashes).size).toBe(5);
+  expect(dashes.every(Boolean)).toBe(true);
+});
+
+test('collection gaps keep the queried window: before the first sample, between samples, after the last', () => {
+  const minute = 60_000;
+  const times = [60 * minute, 61 * minute, 62 * minute, 90 * minute, 91 * minute];
+  expect(windowGaps(times, [0, 120 * minute])).toEqual([[0, 60 * minute], [62 * minute, 90 * minute], [91 * minute, 120 * minute]]);
+  expect(windowGaps([0, minute, 2 * minute], [0, 2 * minute])).toEqual([]);
+  expect(windowGaps([], [0, minute])).toEqual([[0, minute]]);
+});
+
+test('a slower collection interval is not a gap: 5-minute samples before 1-minute samples', () => {
+  const minute = 60_000;
+  const times = [...Array.from({ length: 60 }, (_, i) => i * 5 * minute), ...Array.from({ length: 60 }, (_, i) => 300 * minute + i * minute)];
+  expect(windowGaps(times, [0, 360 * minute])).toEqual([]);
 });

@@ -1,25 +1,49 @@
 import { expect, test } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { metricsFixture } from './fixtures/metrics';
-import { appScope, pickApp } from './fixtures/appScope';
+import { metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
 
-// 데모: catalog-worker는 db-primary-01의 하나뿐인 메트릭 앱이다(SCENARIOS.md). 서버의 메트릭 탭은 그 앱의 메트릭을 바로 보인다.
-test('the metrics tab of an app shows every metric at once and a panel title opens that metric alone', async ({ page }) => {
-  await page.goto('./servers/server_mock_db_primary_01/metrics');
-  await expect(appScope(page).getByRole('link', { name: 'catalog-worker' })).toBeVisible();
-  const panels = ['처리 중인 요청', '응답 시간', 'JVM 메모리 사용량'];
-  for (const name of panels) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  await expect(page.getByText('현재 값, MB', { exact: true })).toBeVisible();
-  await expect(page.getByText('평균, ms', { exact: true })).toBeVisible();
+// 데모: db-primary-01은 앱(catalog-worker)과 합친 Docker Collector의 컨테이너(pgbouncer, backup-runner)가 메트릭을 보낸다(SCENARIOS.md).
+// 서버의 메트릭 탭은 기본이 전체라 대상마다 묶어 차트를 바로 그린다. 컨테이너도 대표값 표를 거치지 않는다.
+test('the server metrics tab shows every target, narrows to one in the address and opens a metric in a dialog', async ({ page }) => {
+  await page.goto('./servers/server_mock_db_primary_01/metrics?range=24h');
+  await expect(metricTargetPicker(page)).toHaveText('전체');
+  const board = page.getByRole('tabpanel');
+  await expect(board.getByRole('heading', { level: 2, name: 'catalog-worker', exact: true })).toBeVisible();
+  await expect(board.getByRole('heading', { level: 2, name: 'pgbouncer', exact: true })).toBeVisible();
+  await expect(board.getByRole('button', { name: '처리 중인 요청 상세 보기', exact: true })).toBeVisible();
+  await expect(board.getByRole('table')).toHaveCount(0);
+  await expect(board.getByRole('status').filter({ hasText: /^\d+개 지표 중 \d+개 기준 초과/ })).toBeVisible();
+  // 지표가 12개 이하라 검색창이 없다.
+  await expect(page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' })).toHaveCount(0);
 
-  // A panel's title opens that metric alone, with the histogram distribution.
-  await page.getByRole('button', { name: '응답 시간', exact: true }).click();
-  await expect(page).toHaveURL(/metric=http\.server\.request\.duration/);
-  await expect(page.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true })).toHaveCount(0);
+  // 대상 하나로 좁히면 주소에 남고 기간은 그대로다.
+  await pickMetricTarget(page, 'catalog-worker · 앱');
+  await expect(page).toHaveURL(/\/servers\/server_mock_db_primary_01\/metrics\?range=24h&app=observed_mock_catalog$/);
+  await expect(board.getByRole('heading', { level: 2, name: 'pgbouncer', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
+  // 상세 보기는 대화 상자다. Esc·닫기·뒤로 가기로 닫히고 뒤의 차트는 그대로다.
+  const open = () => board.getByRole('button', { name: '응답 시간 상세 보기', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '응답 시간' });
+  await open();
+  await expect(page).toHaveURL(/[?&]metric=http\.server\.request\.duration(&|$)/);
+  await expect(dialog.getByRole('heading', { name: 'http.server.request.duration', exact: true })).toBeVisible();
+  await expect(dialog.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/metric=/);
+  await open();
+  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await open();
   await page.goBack();
-  for (const name of panels) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\?range=24h&app=observed_mock_catalog$/);
+  // 닫은 뒤 뒤로 가기는 상세를 다시 열지 않고 전체로 돌아간다.
+  await page.goBack();
+  await expect(metricTargetPicker(page)).toHaveText('전체');
+  await expect(dialog).toHaveCount(0);
 });
 
 test('a failed first load of the apps recovers through retry instead of leaving an empty tab', async ({ page }) => {
@@ -31,8 +55,8 @@ test('a failed first load of the apps recovers through retry instead of leaving 
   await expect(panel.getByText('이 서버의 메트릭을 연결하세요', { exact: true })).toHaveCount(0);
   state.failures.clear();
   await panel.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await pickApp(page, 'billing-api');
-  await expect(page.getByRole('tabpanel').locator('.recharts-wrapper')).toHaveCount(2);
+  await expect(panel.getByRole('heading', { level: 2, name: 'billing-api', exact: true })).toBeVisible();
+  await expect(panel.locator('.recharts-wrapper')).toHaveCount(2);
 });
 
 test('metric names and chart have independent HTTP failure states', async ({ page }) => {
@@ -75,7 +99,7 @@ test('histogram distribution failure is explicit and retries without hiding the 
   state.failures.add('/observed-services/metrics-service/otel-metrics/quantiles');
   await page.goto(`${API_URL}servers/server-1/metrics/metrics-service?metric=http.server.request.duration`);
   await expect(page.getByText('선택한 시리즈의 기간 분포를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(page.locator('.recharts-wrapper')).toBeVisible();
+  await expect(page.getByRole('dialog').locator('.recharts-wrapper')).toBeVisible();
   state.failures.clear();
   await page.getByRole('button', { name: '분포 다시 시도' }).click();
   await expect(page.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
@@ -97,6 +121,7 @@ test('metrics connection creates setup instructions and waits for actual metric 
   await dialog.getByRole('button', { name: 'API Key 복사' }).click();
   await dialog.getByRole('button', { name: '메트릭 보기', exact: true }).click();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/metrics\?app=[^/?&]+$/);
-  await expect(appScope(page).getByRole('link', { name: 'new-metrics-service' })).toBeVisible();
+  await expect(metricTargetPicker(page)).toHaveText('new-metrics-service · 앱');
+  await expect(page.getByRole('heading', { level: 2, name: 'new-metrics-service', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '메트릭 수신 대기', exact: true })).toBeVisible();
 });

@@ -1,125 +1,202 @@
-import { useState, type ReactNode } from 'react';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, SearchInput, StatusLight, SUBGROUP_LABEL, type GlobalTimeRange } from '../../components/common';
-import { alertRuleNewPath, type AlertTarget } from '../alerts/alertTarget';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, ButtonLink, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, type GlobalTimeRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
-import { useAlertThresholds } from '../alerts/useAlertThresholds';
-import type { OtelMetricName } from '../../services/api';
+import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
+import { useModalDialog } from '../../hooks/useModalDialog';
+import { alertRuleNewPath, thresholdRules, type AlertTarget } from '../alerts/alertTarget';
+import { api, type AlertRule, type OtelMetricName } from '../../services/api';
+import { formatClock } from '../../utils/incidentFormat';
 import { MetricChart, type MetricSource } from './MetricChart';
-import { useMetricQuery, useMetricWindow } from './useMetricQuery';
-import { MAX_PINS, metricFlags, metricGroup, metricHealthCollection, metricIdentity, metricKind, metricTitle } from './metricPresentation';
-import { useMetricHealth, type MetricHealthState } from './useMetricHealth';
-import { formatClock, formatDateTime } from '../../utils/incidentFormat';
-import { ArrowLeft, Bell, ChartLine, CircleAlert, Search } from 'lucide-react';
+import { useMetricQuery, useMetricWindow, type MetricWindow } from './useMetricQuery';
+import {
+  MAX_PINS, TARGET_NOUN, boardSummary, listWithRest, metricHealthCollection, metricIdentity, metricKind, metricTitle, orderMetrics, orderTargets,
+  type MetricBoardTarget, type MetricReport,
+} from './metricPresentation';
+import { useMetricHealth } from './useMetricHealth';
+import { Bell, ChartLine, CircleAlert, Search, X } from 'lucide-react';
 
-interface CommonProps {
-  refreshKey?: number; range: GlobalTimeRange; active?: boolean;
-  /** 대상을 부르는 이름. 서버 화면은 앱이라고 부른다. */
-  noun?: string;
-}
-interface AgentProps extends CommonProps { agentId: string; serviceKey: string }
-interface DirectProps extends CommonProps {
-  observedServiceId: string;
-  /** 페이지가 헤더 수집 상태에 같은 응답을 쓰도록 health를 위에서 받는다. */
-  state: MetricHealthState;
-  /** 한 번도 받지 않았을 때의 본문(수신 대기 안내). 없으면 기본 문구. */
-  empty?: ReactNode;
-}
+interface CommonProps { refreshKey?: number; range: GlobalTimeRange; active?: boolean }
 
-const GROUPS = ['고정한 지표', '요청과 응답', '작업과 메시지', '런타임과 리소스', '사용자 정의 지표'];
+/** 보드의 대상. empty는 대상이 하나일 때 지표가 없으면 보일 안내다(앱 상세의 `메트릭 수신 대기`). */
+export interface MetricTarget extends MetricBoardTarget { empty?: ReactNode }
 
-function ServiceMetricsPanel({ source, state, refreshKey, range, active = true, empty, showCollection, noun = '컨테이너' }: CommonProps & { source: MetricSource; state: MetricHealthState; empty?: ReactNode; showCollection: boolean }) {
-  const { health, loading, error, retry } = state;
+/**
+ * 메트릭 보드(DESIGN.md §4.2 메트릭 탐색): 대상마다 묶어 지표 차트를 격자로 그린다. 서버 메트릭 탭의 전체 보기와 앱·컨테이너 상세의
+ * 메트릭 탭(대상 하나)이 같이 쓴다. 맨 위는 상태 한 줄, 넘었거나 넘었던 대상이 먼저다. 차트의 `상세 보기`는 보드 위 대화 상자다.
+ */
+export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { targets: MetricTarget[] }) {
   const query = useMetricQuery();
   const window = useMetricWindow(range, refreshKey);
-  const [visibleLimit, setVisibleLimit] = useState(12);
-  const [hovered, setHovered] = useState<string | null>(null);
-  const sourceKey = JSON.stringify(source);
-  const storageKey = `everyup:metric-pins:${sourceKey}`;
-  const [pins, setPins] = useState<string[]>(() => {
-    try {
-      const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
-      return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, MAX_PINS) : [];
-    } catch { return []; }
-  });
+  const [reports, setReports] = useState<Record<string, MetricReport>>({});
+  const [rules, setRules] = useState<AlertRule[] | null>();
+  useEffect(() => {
+    let live = true;
+    api.getAlertRules().then(rows => { if (live) setRules(rows ?? []); }, () => { if (live) setRules(null); });
+    return () => { live = false; };
+  }, [refreshKey]);
+  const report = useCallback((id: string, value: MetricReport) => {
+    setReports(old => ({ ...old, [id]: value }));
+  }, []);
+  const multi = targets.length > 1;
+  const live = Object.fromEntries(targets.map(t => [t.id, reports[t.id]]));
+  const summary = boardSummary(targets, live);
+  const detail = query.metric === null ? undefined : query.metricTarget ? targets.find(t => t.id === query.metricTarget) : multi ? undefined : targets[0];
+  const searching = query.search.trim() !== '';
+  const noMatch = searching && targets.every(t => reports[t.id]?.visible === 0);
+  return <SharedTimeCursor key={range}><div className="space-y-group" data-metrics-board>
+    {summary.count > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-text-muted" role="status">
+      <strong className={summary.breached.length ? 'type-label text-crit-text' : 'type-label text-text'}>{summary.count}개 지표 중 {summary.breached.length}개 기준 초과</strong>
+      {summary.breached.length > 0 && <span className="wrap-anywhere">{listWithRest(summary.breached)}</span>}
+      {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 내 {summary.recovered}개 회복</span>}
+      {summary.incomplete && <span>일부 지표 확인 중</span>}
+      {rules === null && <span>기준 조회 실패 · 새로고침해 주세요</span>}
+    </p>}
+    {/* 지표가 적으면 검색창을 두지 않는다. 한눈에 보이는 개수다. */}
+    {(summary.count > 12 || searching) && <SearchInput value={query.search} onChange={event => query.update({ metricSearch: event.target.value }, true)} onClear={() => query.update({ metricSearch: null }, true)} placeholder="이름 또는 설명으로 지표 찾기" aria-label="이름 또는 설명으로 지표 찾기" wrapperClassName="w-full sm:w-80" />}
+    {noMatch && <EmptyState icon={Search} title="일치하는 지표가 없습니다" description={`'${query.search.trim()}'와 일치하는 지표가 없습니다.`} action={{ label: '검색 초기화', onClick: () => query.update({ metricSearch: null }, true) }} />}
+    {/* 대상 묶음 사이 32px(section): 묶음 안의 카드 간격(16px)과 갈려야 어느 대상의 차트인지 읽힌다. */}
+    <div className="space-y-section">
+      {orderTargets(targets, live).map(target => <ServiceMetricsPanel key={target.id} target={target} multi={multi} detail={detail?.id === target.id}
+        report={report} window={window} refreshKey={refreshKey} allRules={rules} />)}
+    </div>
+  </div></SharedTimeCursor>;
+}
+
+function readPins(storageKey: string): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, MAX_PINS) : [];
+  } catch { return []; }
+}
+
+function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, report, allRules }: {
+  target: MetricTarget; multi: boolean; detail: boolean; window: MetricWindow; refreshKey?: number;
+  report: (id: string, value: MetricReport) => void; allRules?: AlertRule[] | null;
+}) {
+  const { source, active = true, empty } = target;
+  const noun = TARGET_NOUN[target.kind];
+  const { health, loading, error, retry } = useMetricHealth(source, refreshKey);
+  const query = useMetricQuery();
+  const [ranks, setRanks] = useState<Record<string, number>>({});
+  // 다시 그리는 동안의 보류(-1)는 이미 낸 판정을 덮지 않는다: 새로고침마다 대상·차트 순서가 흔들렸다. 기간이 바뀌면 보드가 새로 시작한다.
+  const onRank = useCallback((id: string, rank: number) => {
+    setRanks(old => old[id] === rank || (rank < 0 && (old[id] ?? -1) >= 0) ? old : { ...old, [id]: rank });
+  }, []);
+  const storageKey = `everyup:metric-pins:${JSON.stringify(source)}`;
+  const [pins, setPins] = useState(() => readPins(storageKey));
+  const search = query.search.trim().toLowerCase();
+  const items = health?.metrics ?? [];
+  const visible = items.filter(item => `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search));
+  // 판정이 바뀔 때만 보드에 알린다(값으로 비교한다).
+  const reportKey = JSON.stringify({
+    count: items.length,
+    breached: items.filter(item => item.breached || ranks[metricIdentity(item)] === 2).map(metricTitle),
+    recovered: items.filter(item => !item.breached && ranks[metricIdentity(item)] === 1).length,
+    incomplete: loading || !!error || items.some(item => (ranks[metricIdentity(item)] ?? -1) < 0),
+    visible: health ? visible.length : undefined,
+  } satisfies MetricReport);
+  useEffect(() => { report(target.id, JSON.parse(reportKey) as MetricReport); }, [report, target.id, reportKey]);
+
   const togglePin = (meta: OtelMetricName) => {
     const id = metricIdentity(meta);
     const next = pins.includes(id) ? pins.filter(pin => pin !== id) : [...pins, id].slice(0, MAX_PINS);
     setPins(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Session preferences still work without storage. */ }
   };
-
   const alertTarget: AlertTarget = source.kind === 'direct' ? { kind: 'direct', serviceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
-  const rules = useAlertThresholds(alertTarget, 'otel_metric');
-  const openMetric = (meta: OtelMetricName) => query.update({ metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
-  const closeMetric = () => query.update({ metric: null, metricType: null, metricUnit: null, metricAttributes: null, metricSeries: null, metricMode: null }, true);
-  if (!health) return loading
-    ? <div aria-label="메트릭 상태 조회 중" className="grid grid-cols-1 gap-4 lg:grid-cols-2">{[1, 2, 3, 4].map(item => <Skeleton key={item} className="h-80 w-full rounded-xl" />)}</div>
-    : <EmptyState icon={CircleAlert} title="메트릭 목록을 불러오지 못했습니다" description={error ?? undefined} action={{ label: '다시 시도', onClick: retry }} />;
+  const rules = thresholdRules(allRules ?? [], alertTarget, new Set(['otel_metric']));
+  const openMetric = (meta: OtelMetricName) => query.update({ metricTarget: multi ? target.id : null, metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
 
-  // 섹션 순서 → 이름순으로 정렬한 뒤 12개로 자른다. 이름순으로 먼저 자르면 앞 섹션이 뒤 섹션 이름에 밀려 빠진다.
-  const names = [...health.metrics].sort((a, b) => GROUPS.indexOf(metricGroup(a)) - GROUPS.indexOf(metricGroup(b)) || a.metricName.localeCompare(b.metricName) || metricIdentity(a).localeCompare(metricIdentity(b)));
-  const { now, receivedAt, collection } = metricHealthCollection(health, active);
+  // 대상 이름(h2 링크) · 앱/컨테이너 · 수집 상태 · 마지막 수신. 앱 상세는 머리말이 같은 것을 보여 두지 않는다.
+  const { receivedAt, collection } = health ? metricHealthCollection(health, active) : { receivedAt: undefined, collection: undefined };
+  const header = (target.to || source.kind === 'agent') && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-text-muted" aria-label={`${target.name || noun} 메트릭 수집 현황`}>
+    {target.to && <><h2 className="type-section-title text-text wrap-anywhere"><Link className="link-underline" to={target.to}>{target.name}</Link></h2><span>{noun}</span></>}
+    {collection && <StatusLight {...collection} />}
+    {receivedAt && <span>마지막 수신 <time dateTime={receivedAt}>{formatClock(receivedAt, true)}</time></span>}
+    {loading && health && <span role="status">상태 갱신 중…</span>}
+  </div>;
+
+  // 대상 머리 → 차트 격자 16px(heading).
+  if (!health) {
+    return <section className="space-y-heading">{header}{loading
+      ? <div aria-label="메트릭 상태 조회 중" className="metric-grid">{[1, 2].map(item => <div key={item}><Skeleton className="h-80 w-full rounded-xl" /></div>)}</div>
+      : <EmptyState icon={CircleAlert} title="메트릭 목록을 불러오지 못했습니다" description={error ?? undefined} action={{ label: '다시 시도', onClick: retry }} />}</section>;
+  }
+  // 메트릭을 보내지 않는 컨테이너, 검색에 맞는 지표가 없는 대상은 전체 보기에서 묶음을 만들지 않는다.
+  if (multi && ((target.hideEmpty && items.length === 0) || (search && visible.length === 0))) return null;
+
+  const names = orderMetrics(items, item => ranks[metricIdentity(item)], pins);
+  const pinned = new Set(pins);
+  const chart = (meta: OtelMetricName, expanded = false) => <MetricChart key={metricIdentity(meta)} source={source} meta={meta} window={window} refreshKey={refreshKey}
+    rules={meta.conflicting ? [] : rules.filter(rule => rule.metricName === meta.metricName)} expanded={expanded} onExpand={() => openMetric(meta)} onRank={onRank} rulesAvailable={allRules !== null}
+    // 대상 머리(h2)가 없으면(앱·컨테이너 상세) 카드 제목이 h2다. 탭 h1 아래가 h3로 건너뛰었다.
+    headingAs={expanded || target.to ? 'h3' : 'h2'}
+    pinned={pinned.has(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pinned.has(metricIdentity(meta)) && pins.length >= MAX_PINS} />;
+
+  return <section hidden={names.length > 0 && visible.length === 0} className="space-y-heading" aria-label={target.to ? undefined : `${target.name || noun} 메트릭`}>
+    {header}
+    {error && <LoadErrorBanner title="메트릭 상태를 새로고침하지 못했습니다" message="이전 상태를 표시합니다." onRetry={retry} retryLabel="목록 다시 시도" />}
+    {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title={source.kind === 'direct' ? '메트릭 수신 대기' : '수신한 메트릭이 없습니다'} description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
+      // 검색에 맞는 지표가 없으면 묶음을 숨긴다. 모든 대상이 비면 보드가 빈 상태를 한 번 보인다(대상마다 같은 안내가 겹쳤다).
+      : visible.length === 0 ? null
+        : <div className="metric-grid">{names.map(meta => <div key={metricIdentity(meta)} hidden={!visible.includes(meta)} className="min-w-0">{chart(meta)}</div>)}</div>}
+    {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} />}
+  </section>;
+}
+
+/**
+ * 차트 하나의 상세 보기(시리즈별 통계·분포·탐색 조건). 보드 위 대화 상자라 뒤의 차트는 그대로다.
+ * 주소의 metric·metricType·metricUnit(+metricTarget)으로 열려 링크로 바로 열리고, 뒤로 가기·Esc·닫기로 닫힌다.
+ */
+function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen }: {
+  metrics: OtelMetricName[]; targetName?: string; alertTarget: AlertTarget;
+  chart: (meta: OtelMetricName, expanded?: boolean) => ReactNode; onOpen: (meta: OtelMetricName) => void;
+}) {
+  const query = useMetricQuery();
+  const close = query.closeDetail;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useModalDialog(true, dialogRef);
   // 앱이 만드는 링크는 단위가 있으면 항상 넣는다. 단위가 없는 링크는 단위 없는 지표를 먼저 고르고,
   // 그런 지표가 없으면(손으로 쓴 링크) 단위를 비교하지 않는다.
-  const candidates = names.filter(item => item.metricName === query.metric && (!query.metricType || item.metricType === query.metricType));
+  const candidates = metrics.filter(item => item.metricName === query.metric && (!query.metricType || item.metricType === query.metricType));
   const unitless = candidates.filter(item => !item.unit);
   const matches = query.metricUnit !== null ? candidates.filter(item => (item.unit ?? '') === query.metricUnit)
     : query.metricType && candidates.length > 1 && unitless.length > 0 ? unitless : candidates;
   const opened = matches.length === 1 ? matches[0] : null;
-  const flagged = names.filter(item => metricFlags(item, now).length > 0);
-  const search = query.search.trim().toLowerCase();
-  const visible = names.filter(item => `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search));
-  const pinned = new Set(pins);
-  const groupFor = (meta: OtelMetricName) => pinned.has(metricIdentity(meta)) ? '고정한 지표' : metricGroup(meta);
-  const displayed = [...visible.filter(item => pinned.has(metricIdentity(item))), ...visible.slice(0, visibleLimit).filter(item => !pinned.has(metricIdentity(item)))];
-  const chart = (meta: OtelMetricName, expanded = false) => <MetricChart key={metricIdentity(meta)} source={source} meta={meta} window={window} refreshKey={refreshKey}
-    rules={meta.conflicting ? [] : rules.filter(rule => rule.metricName === meta.metricName)} expanded={expanded} onExpand={() => openMetric(meta)} showTooltip={expanded || hovered === metricIdentity(meta)} onHover={setHovered}
-    pinned={pinned.has(metricIdentity(meta))} onPin={() => togglePin(meta)} pinDisabled={!pinned.has(metricIdentity(meta)) && pins.length >= MAX_PINS} />;
-
-  return <div className="page-stack">
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 type-caption text-text-muted" aria-label="메트릭 수집 현황">
-      {/* 앱 페이지는 머리말의 상태 줄(TargetHeader)이 수집 상태와 마지막 수집을 보인다. 여기서는 Docker 서비스만 그린다. */}
-      {showCollection && <StatusLight {...collection} />}<span>{names.length}개 지표</span>
-      {showCollection && <span>마지막 수신 {receivedAt ? <time dateTime={receivedAt}>{formatDateTime(receivedAt)}</time> : '기록 없음'}</span>}
-      {loading && <span role="status">상태 갱신 중…</span>}
-    </div>
-    {error && <LoadErrorBanner title="메트릭 상태를 새로고침하지 못했습니다" message="이전 상태를 표시합니다." onRetry={retry} retryLabel="목록 다시 시도" />}
-    {query.metric !== null ? <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={closeMetric}><ArrowLeft />전체 메트릭</Button>
-        {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
-        {opened && <ButtonLink variant="secondary" size="sm" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 추가</ButtonLink>}
-      </div>
-      {opened ? chart(opened, true) : matches.length > 1 ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택하세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => openMetric(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
-        : <EmptyState icon={Search} title="메트릭을 찾을 수 없습니다" description={`선택한 메트릭이 이 ${noun}의 저장된 목록에 없습니다.`} action={{ label: '전체 메트릭', onClick: closeMetric }} />}
-    </> : <>
-      {flagged.length > 0 && <details className="rounded-xl border border-border bg-surface p-4" open>
-        <summary className="cursor-pointer type-label text-text">확인 필요 · {flagged.length}개 지표</summary>
-        <p className="mt-2 type-caption text-text-muted">{formatClock(health.checkedAt, true)} 확인</p>
-        <div className="mt-3 max-h-48 overflow-y-auto" aria-label="확인이 필요한 메트릭">
-          {flagged.map(meta => <button key={metricIdentity(meta)} type="button" onClick={() => openMetric(meta)} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-left hover:text-text">
-            <span className="min-w-0 break-all type-body">{metricTitle(meta)}<span className="ml-2 type-caption text-text-muted">{metricKind(meta.metricType)} · {meta.unit || '단위 없음'}</span></span>
-            <span className="flex flex-wrap gap-3">{metricFlags(meta, now).map(flag => <StatusLight key={flag.label} {...flag} />)}</span>
-          </button>)}
+  return (
+    // react-doctor-disable-next-line no-noninteractive-element-interactions
+    <dialog ref={dialogRef} aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); event.stopPropagation(); close(); }}
+      onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
+      {...backdropDismiss(close)}
+      className={`m-auto w-full max-w-6xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
+        <div className="min-w-0">
+          <h2 id={titleId} className="type-card-title text-text wrap-anywhere">{opened ? metricTitle(opened) : query.metric}</h2>
+          {targetName && <p className="mt-intra type-caption text-text-muted wrap-anywhere">{targetName}</p>}
         </div>
-      </details>}
-      {names.length > 0 && <SearchInput value={query.search} onChange={event => query.update({ metricSearch: event.target.value }, true)} onClear={() => query.update({ metricSearch: '' }, true)} placeholder="이름 또는 설명으로 지표 찾기" aria-label="이름 또는 설명으로 지표 찾기" wrapperClassName="w-full sm:w-80" />}
-      {GROUPS.map(group => {
-        const items = displayed.filter(meta => groupFor(meta) === group);
-        return items.length > 0 && <section key={group} aria-label={group} className="space-y-label"><h2 className={SUBGROUP_LABEL}>{group}<span className="ml-2 type-caption text-text-muted">{items.length}</span></h2><div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">{items.map(meta => chart(meta))}</div></section>;
-      })}
-      {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title="수신한 메트릭이 없습니다" description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
-        : visible.length === 0 && <EmptyState icon={Search} title="일치하는 메트릭이 없습니다" description={`'${query.search.trim()}'와 일치하는 메트릭이 없습니다.`} action={{ label: '검색 초기화', onClick: () => query.update({ metricSearch: null }, true) }} />}
-      {visible.length > visibleLimit && <div className="flex flex-wrap items-center gap-3"><span className="type-caption text-text-muted">{visible.length}개 중 {displayed.length}개 표시</span><Button variant="secondary" onClick={() => setVisibleLimit(value => value + 12)}>메트릭 12개 더 보기</Button></div>}
-    </>}
-  </div>;
+        <div className="flex shrink-0 items-center gap-2">
+          {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
+          {opened && <ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 추가</ButtonLink>}
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />
+        </div>
+      </div>
+      <div className="modal-body p-4 sm:p-6">
+        {opened ? chart(opened, true) : matches.length > 1
+          ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택하세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => onOpen(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
+          : <EmptyState icon={Search} title="메트릭을 찾을 수 없습니다" description="선택한 메트릭이 이 대상의 저장된 목록에 없습니다." action={{ label: '닫기', onClick: close }} />}
+      </div>
+    </dialog>
+  );
 }
 
-export function AgentServiceMetricsTab({ agentId, serviceKey, ...common }: AgentProps) {
+export function AgentServiceMetricsTab({ agentId, serviceKey, ...common }: CommonProps & { agentId: string; serviceKey: string }) {
   const source: MetricSource = { kind: 'agent', agentId, serviceKey };
-  const state = useMetricHealth(source, common.refreshKey);
-  return <ServiceMetricsPanel key={`${agentId}:${serviceKey}`} {...common} source={source} state={state} showCollection />;
+  return <MetricsBoard {...common} targets={[{ id: JSON.stringify(source), kind: 'container', source, name: '' }]} />;
 }
-export function DirectServiceMetricsTab({ observedServiceId, ...common }: DirectProps) {
-  return <ServiceMetricsPanel key={observedServiceId} {...common} source={{ kind: 'direct', observedServiceId }} showCollection={false} noun="앱" />;
+export function DirectServiceMetricsTab({ observedServiceId, empty, ...common }: CommonProps & { observedServiceId: string; empty?: ReactNode }) {
+  return <MetricsBoard {...common} targets={[{ id: observedServiceId, kind: 'app', source: { kind: 'direct', observedServiceId }, name: '', active: common.active, empty }]} />;
 }

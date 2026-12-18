@@ -67,8 +67,10 @@ test('server connection offers direct targets only', async ({ page }) => {
   await page.goto(LOGS_TAB);
   await page.getByRole('tabpanel').getByRole('button', { name: '로그 연결', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  // Container stdout logs are the Docker Collector's job, not this dialog's.
-  await expect(dialog.getByRole('link', { name: 'Docker Collector' }).first()).toHaveAttribute('href', /\/servers\?connection=docker$/);
+  // Container stdout logs are the Docker Collector's job, not this dialog's. db-primary-01 already has one (agent_demo_05),
+  // so the dialog names it instead of linking to the install.
+  await expect(dialog.getByText(/^컨테이너가 stdout으로 내보내는 로그는 이 서버의 Docker Collector가 수집합니다\./)).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Docker Collector' })).toHaveCount(0);
   await dialog.getByRole('button', { name: '기존 앱', exact: true }).click();
   await dialog.getByRole('combobox', { name: '앱' }).click();
   await expect(page.getByRole('option', { name: /Docker|prod-server/ })).toHaveCount(0);

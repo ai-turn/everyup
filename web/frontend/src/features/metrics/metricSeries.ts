@@ -62,6 +62,12 @@ export function buildMetricSeries(points: OtelMetricPoint[], unit = '', mode: 'r
       label: metricSeriesLabel(example.attributes ?? {}, example.streamKey, example.streamLabel),
     };
   });
+  // 모든 시리즈가 같은 Attribute 하나로만 갈리면 값만 쓴다(`operation.name="batch.commit"` → `batch.commit`). 이름표와 범례가 짧아진다.
+  const attrs = series.map(item => examples.get(item.signature)!).map(point => point.streamKey ? [] : Object.entries(point.attributes ?? {}));
+  if (series.length > 1 && attrs.every(entries => entries.length === 1 && entries[0][0] === attrs[0][0]?.[0])) {
+    const short = attrs.map(entries => typeof entries[0][1] === 'string' ? entries[0][1] : JSON.stringify(entries[0][1]));
+    if (new Set(short).size === short.length) series.forEach((item, index) => { item.label = short[index]; });
+  }
   const byIdentity = new Map(series.map(item => [item.signature, item.key]));
   const byTime = new Map<number, { t: number } & Record<string, number>>();
   for (const point of resolved) {

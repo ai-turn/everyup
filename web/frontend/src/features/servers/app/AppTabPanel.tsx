@@ -8,7 +8,6 @@ import { DirectServiceLogsTab } from '../../logs/components/ServiceLogsTab';
 import { DirectServiceMetricsTab } from '../../metrics/ServiceMetricsTab';
 import { DirectServiceRequestsTab } from '../../api-requests/ServiceRequestsTab';
 import { DirectServiceTracesTab } from '../../traces/components/ServiceTracesTab';
-import { useMetricHealth } from '../../metrics/useMetricHealth';
 import { api, type UptimeMonitor } from '../../../services/api';
 import { monitorIncidents } from '../../api-requests/requestInsights';
 import { receiptCollection } from '../../telemetry/signals';
@@ -94,9 +93,8 @@ function AppRequests({ app, range, token, traceId, onChanged, monitors }: { app:
 }
 
 function AppMetrics({ app, range, token, onRotateKey }: { app: ObservedService; range: GlobalTimeRange; token: number; onRotateKey: () => void }) {
-  const metricHealth = useMetricHealth({ kind: 'direct', observedServiceId: app.id }, token);
   return (
-    <DirectServiceMetricsTab observedServiceId={app.id} state={metricHealth} refreshKey={token} range={range} active={app.isActive} noun="앱"
+    <DirectServiceMetricsTab observedServiceId={app.id} refreshKey={token} range={range} active={app.isActive}
       empty={app.isActive ? <AwaitingData noun="메트릭" arrival="앱을 다시 시작하면 1분 안에 첫 메트릭이 들어옵니다(내보내기 주기 기본 60초)." onRotateKey={onRotateKey} /> : undefined} />
   );
 }

@@ -1,3 +1,4 @@
+import { createMetricTelemetry } from './demoMetrics';
 import { filterMetricPoints } from './metricQuery';
 import type {
   ApiRequest, LogEntry, OtelHistogramQuantiles, OtelMetricName, OtelMetricPoint,
@@ -31,6 +32,8 @@ const profiles: Record<string, { routes: string[]; operation: string; dependency
   'notification-worker': { routes: [], operation: 'Notification delivered', dependency: 'smtp.example.com', latency: 75 },
   'billing-worker': { routes: [], operation: 'Invoice reconciliation completed', dependency: 'billing-db', latency: 640 },
   redis: { routes: [], operation: 'Cache snapshot saved', dependency: 'redis-replica', latency: 3 },
+  pgbouncer: { routes: [], operation: 'Pool stats flushed', dependency: 'postgres:5432', latency: 2 },
+  'backup-runner': { routes: [], operation: 'WAL segment archived', dependency: 's3.backup.internal', latency: 1800 },
   nginx: { routes: ['GET /health', 'GET /assets/app.js', 'GET /'], operation: 'Edge request forwarded', dependency: 'upstream-api', latency: 12 },
 };
 
@@ -173,25 +176,7 @@ export function createServiceTelemetry(
     trace.logs = logs.filter(log => log.traceId === trace.traceId);
     trace.apiRequests = requests.filter(request => request.traceId === trace.traceId);
   }
-  const metricNames: OtelMetricName[] = serviceName === 'catalog-worker' ? [
-    { metricName: 'http.server.request.duration', metricType: 'histogram', unit: 's', lastAt: ago(0.3) },
-    { metricName: 'jvm.memory.used', metricType: 'gauge', unit: 'By', lastAt: ago(0.3) },
-    { metricName: 'http.server.active_requests', metricType: 'sum', unit: '1', lastAt: ago(0.3) },
-  ] : [
-    { metricName: profile.routes.length ? 'http.server.request.duration' : 'messaging.process.duration', metricType: 'histogram', unit: 's', lastAt: ago(0.3) },
-    { metricName: profile.routes.length ? 'process.memory.usage' : 'queue.messages.pending', metricType: 'gauge', unit: profile.routes.length ? 'By' : '1', lastAt: ago(0.3) },
-  ];
-  if (serviceName === 'billing-worker') metricNames.push({ metricName: 'billing.jobs.completed', metricType: 'sum', unit: '{job}', lastAt: ago(0.3) });
-  const metricPoints = Object.fromEntries(metricNames.map(metric => [metric.metricName,
-    Array.from({ length: 61 }, (_, i) => {
-      const value = metric.unit === 'By' ? (180 + index * 24 + 18 * Math.sin(i / 8)) * 1_048_576
-        : metric.metricType === 'histogram' ? profile.latency / 1000 * (1 + Math.sin(i / 7) * 0.3)
-          : metric.metricName === 'billing.jobs.completed' ? 1000 + i * 20
-            : Math.max(1, Math.round(12 + index * 3 + Math.sin(i / 6) * 8));
-      const operations = metric.metricType === 'histogram' ? (profile.routes.length ? profile.routes.slice(0, 2).map(routePath) : ['batch.process', 'batch.commit']) : metric.metricName === 'billing.jobs.completed' ? Array.from({ length: 8 }, (_, host) => `worker-${host + 1}`) : [''];
-      return operations.map((operation, series) => ({ id: baseId + i * 2 + series, metricName: metric.metricName, metricType: metric.metricType, unit: metric.unit, ...(metric.metricName === 'billing.jobs.completed' ? { temporality: 2, isMonotonic: true, startTimeUnixNano: (now - 120 * 60_000) * 1_000_000 } : {}), attributes: operation ? { 'operation.name': operation } : {}, value: value * (1 + series * 0.4), count: metric.metricType === 'histogram' ? 20 : undefined, total: metric.metricType === 'histogram' ? value * (1 + series * 0.4) * 20 : undefined, createdAt: ago(60 - i) }));
-    }).flat(),
-  ]));
+  const { metricNames, metricPoints } = createMetricTelemetry(serviceId, serviceName, index, baseId, profile.routes.map(routePath), profile.latency, withIncident);
   return { logs, requests, traces, metricNames, metricPoints };
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { parseTimeRange, type GlobalTimeRange } from '../../components/common';
 
 export interface MetricWindow {
@@ -20,20 +20,37 @@ export function useMetricWindow(range: GlobalTimeRange, refreshKey = 0): MetricW
   }, [range, refreshKey]);
 }
 
+type MetricChanges = { range?: GlobalTimeRange; metricTarget?: string | null; metricSearch?: string | null; metricType?: string | null; metricUnit?: string | null; metric?: string | null; metricAttributes?: string | null; metricSeries?: string | null; metricMode?: string | null };
+const DETAIL_KEYS = ['metricTarget', 'metric', 'metricType', 'metricUnit', 'metricAttributes', 'metricSeries', 'metricMode'] as const;
+
 export function useMetricQuery() {
   const [params, setParams] = useSearchParams();
-  const update = useCallback((changes: { range?: GlobalTimeRange; metricSearch?: string | null; metricType?: string | null; metricUnit?: string | null; metric?: string | null; metricAttributes?: string | null; metricSeries?: string | null; metricMode?: string | null }, replace = false) => setParams(current => {
-    const next = new URLSearchParams(current);
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value); else next.delete(key);
-    }
-    return next;
-  }, { replace }), [setParams]);
+  const navigate = useNavigate();
+  // 상세 보기를 연 뒤 쌓은 기록 수(router state). 닫기는 그만큼 뒤로 가서, 닫은 뒤 뒤로 가기가 상세를 다시 열지 않는다.
+  // 링크로 바로 연 상세는 0이라 지표 조건만 지운다(replace).
+  const depth = (useLocation().state as { metricDepth?: number } | null)?.metricDepth ?? 0;
+  const open = params.has('metric');
+  const update = useCallback((changes: MetricChanges, replace = false) => {
+    const opened = 'metric' in changes ? Boolean(changes.metric) : open;
+    const metricDepth = !opened ? 0 : open ? (depth ? depth + (replace ? 0 : 1) : 0) : (replace ? 0 : 1);
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value); else next.delete(key);
+      }
+      return next;
+    }, { replace, state: metricDepth ? { metricDepth } : null });
+  }, [setParams, open, depth]);
+  const closeDetail = useCallback(() => {
+    if (depth) navigate(-depth);
+    else update(Object.fromEntries(DETAIL_KEYS.map(key => [key, null])), true);
+  }, [depth, navigate, update]);
 
   return {
     range: parseTimeRange(params.get('range')) ?? '6h',
     // Docker service tabs also use q for logs and requests.
     search: params.get('metricSearch') ?? '',
+    metricTarget: params.get('metricTarget'),
     metric: params.get('metric'),
     metricType: params.get('metricType'),
     metricUnit: params.get('metricUnit'),
@@ -42,5 +59,7 @@ export function useMetricQuery() {
     // null = not chosen: a sum shows its rate when one can be computed.
     mode: params.get('metricMode') === 'rate' ? 'rate' as const : params.get('metricMode') === 'raw' ? 'raw' as const : null,
     update,
+    /** 상세 보기(대화 상자)를 닫는다. */
+    closeDetail,
   };
 }
