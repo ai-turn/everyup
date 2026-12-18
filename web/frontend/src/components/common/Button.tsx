@@ -45,9 +45,11 @@ const PRESSABLE: ReadonlySet<Variant> = new Set(['secondary', 'ghost', 'quiet'])
 
 // md는 터치 화면(sm 미만)에서 44px — Apple 44pt·Material 48dp 권장 터치 영역에 맞춘다.
 // 입력(FIELD_HEIGHT)·검색·IconButton md·SegmentedControl md가 같은 규칙이라 줄이 맞는다.
+// 조밀한 sm도 터치 화면에서는 높이가 44px이다(여백·글자는 그대로라 `-ml-3`로 글자 축을 맞춘 글자 버튼이 흔들리지 않는다). 32px 그대로 두면 로그 행의 `트레이스`가 옆 펼침(44px)과
+// 높이가 달랐고, 발송 이력의 `채널 수정`·수집 레벨의 저장이 손가락에 작았다(디자인 점검 K).
 const GAPS = { sm: 'gap-1', md: 'gap-1.5' } as const;
 const SIZES = {
-  sm: `h-8 px-3 text-xs ${GAPS.sm}`,
+  sm: `h-8 max-sm:h-11 px-3 text-xs ${GAPS.sm}`,
   md: `h-11 px-4 text-sm ${GAPS.md} sm:h-10`,
 } as const;
 

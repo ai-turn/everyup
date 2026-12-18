@@ -51,7 +51,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   const cls = (column: ResourceColumn<T>) => `${column.hideBelow ? HIDE_BELOW[column.hideBelow] : ''} ${column.className ?? ''}`;
   // 칸은 위쪽 맞춤이라, 칸에 바로 놓인 아이콘 버튼(더보기·펼치기, 28~44px)은 첫 줄(20px) 높이만큼만 자리를 차지하게 위아래를 당긴다.
   // 첫 줄의 가운데에 서고 행을 키우지 않는다(DESIGN.md §4.5 목록 행 높이). 2026-12-07까지는 가운데 맞춤이라 버튼이 행을 57px로 키웠다.
-  const CONTROL = '[&>button]:align-top [&>button.h-11]:-my-3 sm:[&>button.h-11]:-my-2.5 [&>button.h-8]:-my-1.5 [&>button.h-7]:-my-1';
+  const CONTROL = '[&>button]:align-top [&>button.h-11]:-my-3 sm:[&>button.h-11]:-my-2.5 [&>button.h-8]:-my-1.5 max-sm:[&>button.h-8]:-my-3 [&>button.h-7]:-my-1';
   // 펼침 행은 보이는 열만큼만 걸친다.
   const tableRef = useRef<HTMLTableElement>(null);
   const span = useVisibleColumnCount(tableRef, columns.length, Boolean(renderDetails));

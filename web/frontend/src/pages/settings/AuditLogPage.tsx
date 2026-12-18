@@ -185,8 +185,8 @@ export function AuditLogPage() {
     },
     { key: 'ip', label: '출처', className: 'w-32', hideBelow: '@3xl', render: (e) => (e.ip ? <Truncate text={e.ip} className="tabular-nums text-text-muted" /> : <span className="text-text-muted">-</span>) },
     {
-      key: 'open', label: <span className="sr-only">펼치기</span>, className: 'w-12', align: 'right', render: (e) => hasAuditDetails(e) && (
-        <ExpandToggle data-row-link expanded={open.has(e.id)} label={`${describeAudit(e).target ?? '이 기록'} 바뀐 항목`} onClick={() => toggle(e.id)} className="-my-1.5" />
+      key: 'open', label: <span className="sr-only">펼치기</span>, className: 'w-12 max-sm:w-15', align: 'right', render: (e) => hasAuditDetails(e) && (
+        <ExpandToggle data-row-link expanded={open.has(e.id)} label={`${describeAudit(e).target ?? '이 기록'} 바뀐 항목`} onClick={() => toggle(e.id)} className="-my-1.5 max-sm:-my-3" />
       ),
     },
   ];

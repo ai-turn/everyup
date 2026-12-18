@@ -29,7 +29,7 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
         {traceId ? <div className="-ml-3 min-w-0"><Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
           aria-label={`${req.path} 트레이스 상세 열기, ${req.method.toUpperCase()} ${req.statusCode}`}
           aria-haspopup="dialog"
-          className="group min-w-0 max-w-full max-sm:h-11">
+          className="group min-w-0 max-w-full">
           <span data-overflow className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{req.path}</span>
         </Button></Tooltip></div>
           : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}

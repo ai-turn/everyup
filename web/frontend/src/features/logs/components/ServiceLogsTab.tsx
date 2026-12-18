@@ -245,14 +245,15 @@ function LogRow({ log, onOpenTrace, onFilterAttribute }: {
               onClick={(e) => { e.stopPropagation(); onOpenTrace(log.traceId!); }}
               title="트레이스 보기"
               // 펼침 버튼처럼 행 높이를 키우지 않는다 — 트레이스가 있는 행만 높아져 목록이 들쭉날쭉했다.
-              className="-my-1.5"
+              // 터치 화면에서는 둘 다 44px(Button·IconButton sm)이라 당기는 양도 같다: 위아래 중심이 맞는다.
+              className="-my-1.5 max-sm:-my-3"
             >
               <ChartGantt />
               트레이스
             </Button>
           )}
           {hasMeta && (
-            <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 -mr-1.5 pressable:hover:bg-text/10 max-sm:h-11 max-sm:w-11"
+            <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 -mr-1.5 pressable:hover:bg-text/10 max-sm:-my-3"
               onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }} />
           )}
         </span>

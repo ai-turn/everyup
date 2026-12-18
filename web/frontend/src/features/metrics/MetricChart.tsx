@@ -147,7 +147,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         className="h-full min-w-0"
         description={valueLine}
         rightOnTitleRow
-        right={<div className="flex items-center gap-1">
+        // 휴대폰의 sm 버튼은 44px이라 제목 줄(40px)보다 높다. 2px씩 당겨 제목 → 현재 값 4px를 지킨다.
+        right={<div className="flex items-center gap-1 max-sm:-my-0.5">
           {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
           {onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
         </div>}

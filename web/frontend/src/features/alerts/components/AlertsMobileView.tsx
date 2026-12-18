@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { formatAgo } from '../../../utils/incidentFormat';
-import { Button, EmptyState, FilterChips, IconButton, ListViewToggle, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
+import { Button, EmptyState, FilterChips, ListViewToggle, OverflowMenu, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { Truncate } from '../../../components/common/Tooltip';
@@ -66,9 +66,6 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
   // 유형 칩은 데스크톱 규칙 탭과 같다. 개수는 대상 필터를 따르고 유형 선택은 따르지 않는다.
   // 선택은 탭을 오가도 남도록 여기서 갖는다.
   const [category, setCategory] = useState<Exclude<CategoryKey, 'all'> | null>(null);
-  // 요약의 `실패만 보기`는 이력을 실패로 걸러 다시 연다(데스크톱과 같다).
-  const [historyStatus, setHistoryStatus] = useState<'failed' | undefined>(undefined);
-  const [historyMount, setHistoryMount] = useState(0);
 
   // 개수는 화면에 그리지 않고 탭 이름에만 담는다(데스크톱과 같다, DESIGN.md §4.6). 조회 실패는 0이 아니라 확인 불가다(H5).
   const tabs: { key: MobileTab; label: string; srDetail?: string }[] = [
@@ -139,12 +136,13 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
       <div role="tabpanel" id={tabPanelId(TAB_PREFIX, activeTab)} aria-labelledby={tabId(TAB_PREFIX, activeTab)} className="page-stack">
         {/* 7일 발송 요약 — 발송 이력 탭의 머리다(데스크톱과 같은 띠). */}
         {activeTab === 'history' && errors.stats && <LoadErrorBanner title="7일 발송 요약을 불러오지 못했습니다" message={errors.stats} onRetry={onRetry.stats} retryLabel="요약 다시 시도" />}
-        {activeTab === 'history' && !errors.stats && <HistorySummary stats={stats} onViewFailed={() => { setHistoryStatus('failed'); setHistoryMount((n) => n + 1); }} />}
+        {/* 요약에는 `실패만 보기`를 두지 않는다: 바로 아래 `실패` 칩이 같은 일을 하는 44px 조작이다(디자인 점검 K). */}
+        {activeTab === 'history' && !errors.stats && <HistorySummary stats={stats} />}
 
         {activeTab === 'channels' && <MobileChannelsPanel {...props} view={view} />}
         {activeTab === 'rules' && <MobileRulesPanel {...props} view={view} targetRules={targetRules} category={category} setCategory={setCategory} />}
         {/* 발송 이력은 데스크톱과 같은 목록이다: 검색·유형·채널·기간(필터 버튼 아래로 접힘), 상태 칩, 쪽 넘김. 예전 모바일은 최근 30건만 보였다. */}
-        {activeTab === 'history' && <NotificationHistoryTab key={historyMount} channels={channels} rules={rules} initialStatus={historyStatus}
+        {activeTab === 'history' && <NotificationHistoryTab channels={channels} rules={rules}
           noChannels={!isLoading && !errors.channels && channels.length === 0} onAddChannel={onAddChannel} />}
       </div>
     </div>
@@ -162,10 +160,12 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
       테스트
     </Button>
   );
-  const editDelete = (channel: NotificationChannel) => <>
-    <IconButton icon={Pencil} tone="quiet" size="sm" label={`${channel.name} 수정`} onClick={() => onEditChannel(channel)} />
-    <IconButton icon={Trash2} size="sm" label={`${channel.name} 삭제`} tone="danger" onClick={() => onDeleteChannel(channel.id)} />
-  </>;
+  // 수정·삭제는 행마다 44px 작업 메뉴 하나에 둔다. 32px 아이콘 셋이 8px 간격으로 붙어 있어 손가락에 작았고
+  // 삭제가 수정 바로 옆이었다(디자인 점검 K). 자주 쓰는 `테스트`만 버튼으로 남는다.
+  const editDelete = (channel: NotificationChannel) => <OverflowMenu label={`${channel.name} 작업`} items={[
+    { label: '수정', icon: Pencil, onSelect: () => onEditChannel(channel) },
+    { label: '삭제', icon: Trash2, danger: true, onSelect: () => onDeleteChannel(channel.id) },
+  ]} />;
   // 읽기 전용 계정: 테스트·수정·삭제는 숨기고(서버가 거절한다), 켜짐·꺼짐을 보이는 스위치는 꺼진 채 이유를 말한다(DESIGN §4.11).
   const toggle = (channel: NotificationChannel) => <ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} busy={togglingIds.has(channel.id)} title={channel.isEnabled ? '끄기' : '켜기'} ariaLabel={channel.name} /></ViewerLock>;
   const health = (channel: NotificationChannel) => <>
@@ -183,7 +183,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
     </EmptyState>
   );
   else if (view === 'grid') body = <ResourceTable rows={channels} rowKey={row => row.id} ariaLabel="알림 채널 표" columns={[
-    { key: 'name', label: '채널', render: channel => <><Truncate as="p" text={channel.name} className={`type-label ${nameTone(channel)}`} /><p className={`${CELL_SECONDARY} text-text-muted`}>{getChannelName(channel.type)}</p><div className="mt-3 space-y-label">{health(channel)}</div><AdminOnly><div className="mt-3 flex flex-wrap gap-2">{testButton(channel)}{editDelete(channel)}</div></AdminOnly></> },
+    { key: 'name', label: '채널', render: channel => <><Truncate as="p" text={channel.name} className={`type-label ${nameTone(channel)}`} /><p className={`${CELL_SECONDARY} text-text-muted`}>{getChannelName(channel.type)}</p><div className="mt-3 space-y-label">{health(channel)}</div><AdminOnly><div className="mt-3 flex items-center justify-end gap-2">{testButton(channel)}{editDelete(channel)}</div></AdminOnly></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
   else body = <div className="space-y-tile">{channels.map(channel => {
@@ -210,8 +210,9 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
         <div className="mt-3 space-y-label">
           {health(channel)}
         </div>
-        <AdminOnly><div className="mt-3 flex items-center gap-2">
-          {testButton(channel, 'flex-1')}
+        {/* `테스트`는 내용 폭이다. 카드 폭을 채우면 채널 이름보다 먼저 눈에 들어왔다. */}
+        <AdminOnly><div className="mt-3 flex items-center justify-end gap-2">
+          {testButton(channel)}
           {editDelete(channel)}
         </div></AdminOnly>
       </article>
@@ -237,10 +238,11 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   const visibleRules = category ? targetRules.filter((rule) => ruleCategory(rule) === category) : targetRules;
   const targetDescription = alertTarget ? alertTargetName(alertTarget, names) : undefined;
   const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} busy={togglingIds.has(rule.id)} title={rule.isEnabled ? '끄기' : '켜기'} ariaLabel={rule.name} /></ViewerLock>;
-  const actions = (rule: AlertRule) => <>
-    <IconButton icon={Pencil} tone="quiet" size="sm" label={`${rule.name} 수정`} onClick={() => onEditRule(rule)} />
-    <IconButton icon={Trash2} size="sm" label={rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : `${rule.name} 삭제`} tone="danger" aria-disabled={rule.isSystem || undefined} onClick={() => { if (!rule.isSystem) onDeleteRule(rule.id); }} />
-  </>;
+  // 행마다 44px 작업 메뉴 하나(채널과 같다). 시스템 규칙의 삭제는 꺼진 채 이유를 말한다.
+  const actions = (rule: AlertRule) => <OverflowMenu label={`${rule.name} 작업`} items={[
+    { label: '수정', icon: Pencil, onSelect: () => onEditRule(rule) },
+    { label: '삭제', icon: Trash2, danger: true, disabled: rule.isSystem, disabledReason: rule.isSystem ? '시스템 규칙은 삭제할 수 없습니다' : undefined, onSelect: () => onDeleteRule(rule.id) },
+  ]} />;
   const nameTone = (rule: AlertRule) => rule.isEnabled ? 'text-text' : 'text-text-muted';
 
   let body;
@@ -257,7 +259,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
       </EmptyState>
     );
   else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 표" columns={[
-    { key: 'name', label: '규칙', render: rule => <><Truncate as="p" text={rule.name} className={`type-label ${nameTone(rule)}`} /><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /></div><AdminOnly><div className="mt-2 flex gap-1">{actions(rule)}</div></AdminOnly></> },
+    { key: 'name', label: '규칙', render: rule => <><Truncate as="p" text={rule.name} className={`type-label ${nameTone(rule)}`} /><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /><AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly></div></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
   else body = <div className="space-y-tile">{visibleRules.map(rule => (
@@ -276,11 +278,12 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
         <div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} />{toggle(rule)}</div>
       </div>
       <p className="mt-label break-words type-body text-text">{compactTrigger(rule)}</p>
+      {/* 작업 메뉴는 채널·최근 발동 줄의 끝에 둔다. 따로 한 줄을 차지하면 카드가 159px이라 첫 화면에 두 개만 들어왔다. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} />
         <span className="type-caption tabular-nums text-text-muted">최근 발동 {rule.lastTriggeredAt ? ago(rule.lastTriggeredAt) : '없음'}</span>
+        <AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly>
       </div>
-      <AdminOnly><div className="mt-3 flex justify-end gap-1">{actions(rule)}</div></AdminOnly>
     </article>
   ))}</div>;
 

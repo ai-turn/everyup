@@ -488,9 +488,10 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
               {/* 들여쓰기는 깊이 8까지만(더 깊으면 이름 자리가 남지 않는다). 막대는 들여쓰지 않아 시간축이 맞는다.
                   좁으면(휴대폰) 서비스·상태·시간·복사가 이름 아래 줄로 내려간다. 한 줄이면 이름이 몇 px로 줄었다. */}
               <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap" style={{ paddingLeft: `${Math.min(depth, 8) * 12}px` }}>
+                {/* 휴대폰의 펼침·복사는 44px다(IconButton sm). 위아래를 당겨 이름 줄이 32px 때보다 높아지지 않게 한다. */}
                 {hasDetail(span)
-                  ? <ExpandToggle expanded={expanded} label={`${spanTitle(span.name)} 상세`} onClick={() => toggle(span.spanId)} className="-ml-2" />
-                  : <span className="-ml-2 w-8 shrink-0" aria-hidden="true" />}
+                  ? <ExpandToggle expanded={expanded} label={`${spanTitle(span.name)} 상세`} onClick={() => toggle(span.spanId)} className="-ml-2 max-sm:-my-1.5" />
+                  : <span className="-ml-2 w-8 shrink-0 max-sm:w-11" aria-hidden="true" />}
                 <span className={`shrink-0 ${SPAN_KIND_TEXT}`}>
                   {span.kind}
                 </span>
@@ -509,7 +510,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
                   <span className="text-text-muted shrink-0 tabular-nums">
                     {formatDuration(span.durationMs)}
                   </span>
-                  {copyButton(() => onCopy(formatSpanCopy(span)), `${spanTitle(span.name)} 복사`)}
+                  {copyButton(() => onCopy(formatSpanCopy(span)), `${spanTitle(span.name)} 복사`, 'max-sm:-my-1.5')}
                 </div>
               </div>
               {/* Waterfall track: bar positioned/sized by the span's time window */}
@@ -693,7 +694,7 @@ function LogList({ logs, onCopy }: { logs: LogEntry[]; onCopy: CopyFn }) {
               {log.message}
             </span>
             {/* 첫 줄 높이만큼만 자리를 차지한다(-my-1.5). 위 맞춤 행에서 버튼이 행을 키웠다. */}
-            {copyButton(() => onCopy(formatLogCopy(log)), '로그 복사', '-my-1.5')}
+            {copyButton(() => onCopy(formatLogCopy(log)), '로그 복사', '-my-1.5 max-sm:-my-3')}
           </li>
         ))}
       </ul>
