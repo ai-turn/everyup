@@ -272,11 +272,11 @@ function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & Field
                 step="any"
                 invalid={!!errors.threshold}
                 {...form.register('threshold', { valueAsNumber: true })}
-                className={unit ? 'rounded-r-none' : ''}
+                className={unit ? 'min-w-0 flex-1 rounded-r-none' : ''}
             />
             {/* 단위 칸은 입력과 같은 높이·같은 경계색이다. 높이가 자유로우면 입력보다 커지고 `ms`가 줄을 바꿨다(alerts#57). */}
             {unit && (
-                <span aria-hidden="true" className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-r-lg border border-l-0 border-border-strong bg-surface-hover px-3 type-label text-text-muted sm:h-10">
+                <span aria-hidden="true" className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-r-lg border border-l-0 border-border-strong bg-surface-hover px-3 type-body text-text-muted sm:h-10">
                     {unit}
                 </span>
             )}
@@ -302,7 +302,7 @@ function DurationField({ form, values }: StepProps) {
             label={isEndpoint ? '연속 체크 횟수' : category === 'request' ? '평가 구간 (분)' : '지속 시간 (분)'}
             error={errors.duration?.message}
             // 범위는 입력하기 전에 보인다. 틀린 뒤의 오류로 처음 알게 하지 않는다.
-            hint={isEndpoint ? '1~20회. 이 횟수만큼 연속으로 맞으면 한 번 보내고, 복구되면 한 번 더 보냅니다' : '1~60분'}
+            hint={isEndpoint ? '1~20회 연속으로 맞으면 보냅니다' : '1~60분'}
         >
             <Input
                 id="rule-duration"
@@ -321,14 +321,15 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
     const category = values.ruleCategory;
     return (
         <FormStep n={2} title="조건">
-            <div className="grid grid-cols-[auto_1fr] @md:grid-cols-[auto_1fr_1fr] gap-3 items-start">
+            {/* 연산자는 80px, 값은 남는 폭이다. 횟수·기간은 좁으면 다음 줄 전체를 쓴다. 첫 열이 auto면 아래 줄의 횟수 칸
+                폭까지 첫 열이 따라 넓어져, 390px에서 임계값 입력이 26px로 줄어 값이 보이지 않았다(디자인 점검 L). */}
+            <div className="grid grid-cols-[5rem_minmax(0,1fr)] @md:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)] gap-3 items-start">
                 <Field htmlFor="rule-operator" label="연산자">
                     {/* 공용 Select는 register의 ref를 받지 못해 표시가 첫 옵션에 머문다. 값을 직접 묶는다. */}
                     <Select
                         id="rule-operator"
                         value={values.operator}
                         onChange={e => form.setValue('operator', e.target.value as RuleFormValues['operator'])}
-                        className="w-20"
                     >
                         <option value="gt">&gt;</option>
                         <option value="gte">&ge;</option>
@@ -340,7 +341,7 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                 <Field htmlFor="rule-threshold" label="임계값" required error={errors.threshold?.message}>
                     <ThresholdInput {...props} id="rule-threshold" />
                 </Field>
-                <DurationField {...props} />
+                <div className="col-span-2 @md:col-span-1"><DurationField {...props} /></div>
             </div>
 
             {/* 메트릭 규칙은 수신 시점에 바로 비교하고 시리즈별 중복 억제로만 거른다(otlp_ingest evaluateOtelMetricAlerts).
@@ -348,8 +349,9 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
             {category === 'metric' ? (
                 <p className="type-body text-text-muted">수신할 때마다 평가합니다. 같은 시리즈는 일정 시간(기본 5분)에 한 번만 보냅니다.</p>
             ) : (
-                <div>
-                    <Button type="button" variant="ghost" size="sm" className="min-h-11 sm:min-h-0" onClick={onApplyRecommended}>
+                // 권장값은 입력 바로 아래 8px이다: 채우는 값이 위 칸이라는 관계가 붙어 읽힌다.
+                <div className="-mt-2">
+                    <Button type="button" variant="ghost" size="sm" onClick={onApplyRecommended}>
                         <SlidersHorizontal />
                         권장값 채우기
                     </Button>

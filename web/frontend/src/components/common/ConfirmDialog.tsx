@@ -77,13 +77,15 @@ export function ConfirmDialog({
       {...backdropDismiss(() => { if (!isProcessing) onClose(); })}
       className={`m-auto bg-surface border border-border rounded-xl w-full max-w-md shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
-      <div className="px-6 py-4 border-b border-border flex items-center gap-3">
-        <div className={`flex items-center justify-center w-10 h-10 rounded-full ${styles.iconBg}`}>
+      {/* 휴대폰은 아이콘 32px·간격 8px: 제목 자리가 12px 넓어져 `API Key` 같은 짧은 제목이 두 줄로 갈리지 않는다. */}
+      <div className="px-6 py-4 border-b border-border flex items-center gap-2 sm:gap-3">
+        <div className={`flex shrink-0 items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-full ${styles.iconBg}`}>
           {/* 세모는 무게 중심이 아래라 원 안에서 처져 보인다. 1px 올린다. */}
           <Icon size={20} className={`${styles.iconText} ${Icon === TriangleAlert ? '-translate-y-px' : ''}`} />
         </div>
         <h2 id={`${id}-title`} className="type-card-title text-text">
-          {title}
+          {/* 한 낱말인 `API Key`는 가운데서 줄을 바꾸지 않는다. */}
+          {title.replace(/API Key/g, 'API Key')}
         </h2>
       </div>
 

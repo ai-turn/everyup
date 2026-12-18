@@ -103,7 +103,7 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
                 <Button type="button" variant="text" size="sm" aria-pressed={active}
                   aria-label={`${row.method} ${row.path} 요청만 보기`}
                   onClick={() => pick(row)}
-                  className="group -ml-3 min-w-0 max-w-full max-sm:h-11">
+                  className="group -ml-3 min-w-0 max-w-full">
                   <span className="shrink-0 font-mono text-text-muted">{row.method}</span>
                   <span data-overflow className={`truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline ${active ? 'underline decoration-2' : ''}`}>{row.path}</span>
                 </Button>

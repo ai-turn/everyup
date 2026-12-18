@@ -19,7 +19,7 @@ type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
 
 // 확인 창은 무엇이 바로 멈추고, 무엇이 남고, 어떻게 되돌리는지를 말한다. 같은 재발급을 한 이름(`API Key 재발급`)으로 부른다(DESIGN.md §2.7).
 const CONFIRM_COPY = {
-  rotate: { title: 'API Key를 재발급할까요?', message: '지금 키는 바로 폐기됩니다. OpenTelemetry Collector 설정에 새 키를 넣기 전까지 메트릭이 들어오지 않습니다.', label: 'API Key 재발급', variant: 'primary' as const },
+  rotate: { title: 'API Key를 재발급할까요?', message: 'OpenTelemetry Collector 설정에 새 키를 넣기 전까지 메트릭이 들어오지 않습니다. 지금 키는 바로 폐기됩니다.', label: 'API Key 재발급', variant: 'danger' as const },
   revoke: { title: 'OpenTelemetry Collector 연결을 중지할까요?', message: '지금부터 메트릭을 받지 않습니다. 저장된 이력은 남습니다. 다시 받으려면 API Key를 재발급해 Collector 설정에 넣으세요.', label: '연결 중지', variant: 'danger' as const },
 };
 // 실패 토스트는 무엇을 하지 못했는지 먼저 말하고 원인을 붙인다.

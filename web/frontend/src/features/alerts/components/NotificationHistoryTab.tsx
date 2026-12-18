@@ -126,7 +126,7 @@ export function FailureReason({ item }: { item: NotificationHistory }) {
   if (!item.errorMessage) return null;
   const reason = describeDeliveryError(item.errorMessage);
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <div className="flex flex-wrap items-center gap-2">
       {/* 원문(영어)은 툴팁으로 남긴다 — 채널 쪽에 문의할 때 쓴다(L14). */}
       <Tooltip content={reason === item.errorMessage ? undefined : item.errorMessage} focusable>
         <p className="min-w-0 break-words type-caption text-crit-text">

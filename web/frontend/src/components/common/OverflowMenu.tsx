@@ -46,7 +46,7 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
     // 비활성 항목도 화살표로 멈춘다. 건너뛰면 그 이유(툴팁)를 키보드로는 볼 수 없다. 실행은 onClick이 막는다.
     useListNavigation(context, { listRef, activeIndex: active, onNavigate: setActive, loop: true, disabledIndices: [] }),
   ]);
-  // 버튼 높이는 같은 줄의 다른 조작과 같다: 데스크톱 머리말(sm)은 32px, 본문은 40px(모바일 44px).
+  // 버튼 높이는 같은 줄의 다른 조작과 같다: 데스크톱 머리말(sm)은 32px, 본문은 40px. 터치 화면에서는 둘 다 44px이다.
   const size = useContext(ControlDefaultsContext).size ?? 'md';
   const reasonId = useId();
   // 더보기의 항목은 모두 바꾸는 조작이다. 읽기 전용 계정에게는 메뉴째 숨긴다(서버도 막는다).
@@ -64,7 +64,7 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
         ? <button ref={setReference} type="button" className={`${textTrigger} cursor-pointer`} {...getReferenceProps()}>{label}</button>
         : <Tooltip content={label}>
           <button ref={setReference} type="button" aria-label={label}
-            className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active aria-expanded:bg-surface-hover aria-expanded:text-text ${size === 'sm' ? 'h-8 w-8' : 'h-11 w-11 sm:h-10 sm:w-10'}`}
+            className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active aria-expanded:bg-surface-hover aria-expanded:text-text ${size === 'sm' ? 'h-8 w-8 max-sm:h-11 max-sm:w-11' : 'h-11 w-11 sm:h-10 sm:w-10'}`}
             {...getReferenceProps()}>
             <EllipsisVertical />
           </button>

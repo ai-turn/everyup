@@ -16,10 +16,10 @@ const TONES = {
 } as const;
 
 // md는 터치 화면(sm 미만)에서 44px — Button md와 같은 규칙.
-// sm은 32px 그대로 두되, 터치 화면에서는 보이지 않는 ::after가 누르는 자리를 사방 6px씩 넓혀 44px로 만든다.
-// 조밀한 행·대화 상자 머리의 닫기·복사 버튼이 손가락에 작았다. 배치는 바뀌지 않는다.
+// sm도 터치 화면에서는 44px이다. 예전에는 보이지 않는 ::after로 누르는 자리만 넓혀서, 같은 줄의 44px 버튼과
+// 모양·중심이 어긋났고 옆 버튼의 누르는 자리와 겹쳤다(디자인 점검 K). 데스크톱은 32px 그대로다.
 const SIZES = {
-  sm: "h-8 w-8 relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']",
+  sm: 'h-8 w-8 max-sm:h-11 max-sm:w-11',
   md: 'h-11 w-11 sm:h-10 sm:w-10',
 } as const;
 

@@ -75,22 +75,25 @@ export function LogIngestLevels(source: Source) {
     );
   }
 
+  // 저장할 것이 없으면 저장을 끈다. 편집을 열자마자 켜져 있으면 바꾸지 않은 값도 저장할 수 있었다.
+  const changed = saved === null || draft.length !== saved.length || draft.some(l => !saved.includes(l));
   return (
     <div className="flex flex-col gap-label py-2">
-      <div role="group" aria-label="수집할 로그 레벨" className="flex flex-wrap gap-1.5">
-        {LEVELS.map(l => {
-          const on = draft.includes(l);
-          return (
-            <Button key={l} size="sm" variant={on ? 'primary' : 'secondary'} aria-pressed={on} className="font-mono"
-              onClick={() => setDraft(on ? draft.filter(x => x !== l) : [...draft, l])}>
-              {l}
-            </Button>
-          );
-        })}
-      </div>
-      <p className="max-w-2xl type-caption-stack text-text-muted">선택한 레벨의 로그만 저장하고 나머지는 버립니다. 모두 해제하면 모든 레벨을 저장합니다. 바꾼 설정은 앞으로 들어오는 로그에만 적용됩니다.</p>
+      {/* 여러 개를 고르는 칸은 체크박스다(DESIGN.md §4.1 다중 선택). 강조색 채움은 저장 한 곳에만 쓴다: 고른 레벨까지
+          채우면 저장과 같은 모양이라 무엇이 주 버튼인지 읽히지 않았다(디자인 점검 K). 고른 칸은 체크와 1px 강조선이 말한다. */}
+      <fieldset className="flex flex-wrap gap-1.5">
+        <legend className="sr-only">수집할 로그 레벨</legend>
+        {LEVELS.map(l => (
+          <label key={l} className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 font-mono text-xs text-text transition-colors hover:bg-surface-hover has-checked:border-accent max-sm:h-11">
+            <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={draft.includes(l)}
+              onChange={(event) => setDraft(event.target.checked ? [...draft, l] : draft.filter(x => x !== l))} />
+            {l}
+          </label>
+        ))}
+      </fieldset>
+      <p className="max-w-2xl type-body text-text-muted">선택한 레벨만 저장합니다. 모두 해제하면 앞으로 들어오는 로그를 모두 저장합니다.</p>
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => void save()} loading={saving}>저장</Button>
+        <Button size="sm" onClick={() => void save()} loading={saving} disabled={!changed}>저장</Button>
         <Button size="sm" variant="quiet" onClick={() => setDraft(null)}>취소</Button>
       </div>
     </div>
