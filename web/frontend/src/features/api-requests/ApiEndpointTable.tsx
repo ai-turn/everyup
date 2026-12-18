@@ -123,8 +123,8 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
           </tr>;
         })}</tbody>
       </table>
-      {rows.length > LIMIT && selectedIndex < LIMIT && <div className="px-4 py-2">
-        <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '상위 10개만 보기' : `모두 보기 (${rows.length}개)`}</Button>
+      {rows.length > LIMIT && selectedIndex < LIMIT && <div className="py-2">
+        <Button variant="ghost" size="sm" aria-expanded={expanded} className="-ml-3" onClick={() => setExpanded(value => !value)}>{expanded ? '상위 10개만 보기' : `모두 보기 (${rows.length}개)`}</Button>
       </div>}
     </div>);
 }

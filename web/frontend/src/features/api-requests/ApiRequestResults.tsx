@@ -84,7 +84,7 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
             </tr></thead>
             <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} onSelect={onSelect} />)}</tbody>
           </table>
-          {totalPages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          {totalPages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <p className="type-caption tabular-nums text-text-muted">{total.toLocaleString()}건 중 {((page - 1) * 25 + 1).toLocaleString()}~{Math.min(page * 25, total).toLocaleString()}</p>
             <Pagination page={page} totalPages={totalPages} onChange={onPageChange} previousLabel="이전" nextLabel="다음" />
           </div>}

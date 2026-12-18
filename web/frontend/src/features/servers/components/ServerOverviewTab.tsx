@@ -118,7 +118,7 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
               {lines.map((s) => (
                 <li key={`${s.serviceId ?? s.agentId}-${s.serviceName}`} className="border-b border-border">
                   <Link to={target(s)}
-                    className="grid grid-cols-[4rem_3rem_minmax(0,1fr)] gap-x-3 gap-y-intra px-3 cell font-mono type-caption-stack transition-[background-color] hover:bg-surface-hover @xl:grid-cols-[4rem_3rem_minmax(0,8rem)_minmax(0,1fr)]">
+                    className="fill-bleed grid grid-cols-[4rem_3rem_minmax(0,1fr)] gap-x-3 gap-y-intra cell font-mono type-caption-stack transition-[background-color] hover:bg-surface-hover @xl:grid-cols-[4rem_3rem_minmax(0,8rem)_minmax(0,1fr)]">
                     <span className="tabular-nums text-text-faint">{formatClock(s.latest!.createdAt, true)}</span>
                     <span className={LEVEL_TEXT[s.latest!.level] ?? 'text-text-muted'}>{s.latest!.level}</span>
                     <span className="min-w-0 wrap-anywhere text-text-muted">{s.serviceName}</span>
