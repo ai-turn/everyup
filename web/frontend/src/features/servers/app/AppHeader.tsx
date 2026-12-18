@@ -26,7 +26,8 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
   connection: ReturnType<typeof useDirectServicePanel>['connection'];
   removalItem: OverflowMenuItem;
   back: HeaderProps['back'];
-  range: GlobalTimeRange;
+  /** 연결 전 탭이면 없다(볼 데이터가 없어 기간 선택을 두지 않는다). */
+  range?: GlobalTimeRange;
   onRangeChange: (range: GlobalTimeRange) => void;
   refresh: HeaderProps['refresh'];
   onStartSetup: (item: AppTabItem) => void;

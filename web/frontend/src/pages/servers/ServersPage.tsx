@@ -119,6 +119,10 @@ export function ServersPage() {
 
   if (addRequested && !isAdmin) return <Navigate to={`${SERVERS_PATH}${location.search}`} replace />;
 
+  // 서버가 하나도 없음을 확인했다(조회 성공). 추가 버튼은 머리말이 아니라 빈 상태 안에 있다.
+  const firstRun = loaded && !error && !hasRows;
+  const addButton = <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding} variant={adding ? 'secondary' : undefined}><Plus />서버 추가</ButtonLink></AdminOnly>;
+
   return (
     // 머리말 → 툴바 → 목록은 페이지 블록 24px(page-stack), 알림 배너 → 목록은 16px이다.
     <div className="page-stack">
@@ -137,7 +141,7 @@ export function ServersPage() {
         }>
         {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다.
             패널이 열린 동안은 패널의 제출이 주 버튼이라 이 버튼은 보조다(한 화면에 채운 버튼 하나). */}
-        <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding} variant={adding ? 'secondary' : undefined}><Plus />서버 추가</ButtonLink></AdminOnly>
+        {!firstRun && addButton}
       </PageHeader>
 
       {/* G안: 상태 탭(밑줄) 한 줄, 오른쪽에 검색과 연결 방식. 탭 줄 아래 선이 목록의 시작이다. */}
@@ -183,11 +187,12 @@ export function ServersPage() {
           </div>
         )
           : !hasRows ? (
-            /* 추가 버튼은 머리말에 하나만 둔다(한 화면에 채운 버튼 하나). 읽기 전용 계정은 추가할 수 없으니 기다리면 된다고 말한다. */
+            /* 첫 서버는 안내 바로 아래에서 추가한다: 머리말의 버튼은 이때만 이 자리로 옮긴다(한 화면에 추가 버튼 하나).
+               Docker Collector 설치는 서버 추가의 연결 방식에서 고른다. 읽기 전용 계정은 기다리면 된다고 말한다. */
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
-              description={isAdmin
-                ? '서버를 추가한 뒤 서버 화면에서 업타임 모니터를 추가하고 데이터를 연결하세요. Docker 호스트라면 서버를 추가할 때 Docker Collector 설치를 선택하세요.'
-                : '관리자가 서버를 추가하면 여기에 보입니다.'} />
+              description={isAdmin ? '서버를 추가하면 업타임 모니터와 데이터를 연결할 수 있습니다.' : '관리자가 서버를 추가하면 여기에 보입니다.'}>
+              {addButton}
+            </EmptyState>
           ) : (
             <section aria-labelledby="servers-list-title" aria-busy={loading || undefined}>
               <h2 id="servers-list-title" tabIndex={-1} className="sr-only">서버 목록</h2>

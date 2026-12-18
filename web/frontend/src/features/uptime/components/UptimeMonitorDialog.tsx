@@ -15,8 +15,8 @@ import { advancedSummary, BODY_METHODS, draftOf, EMPTY_DRAFT, FIELD_ORDER, input
 import { ChevronDown, Plus, X } from 'lucide-react';
 
 const ALERT_ON_DOWN = {
-  check: '연속으로 실패하면 한 번, 복구되면 한 번 켜진 모든 채널로 보냅니다. 알림 규칙에서 바꿀 수 있습니다.',
-  push: '신호가 늦거나 작업이 실패를 알리면 한 번, 다시 신호가 오면 한 번 켜진 모든 채널로 보냅니다. 알림 규칙에서 바꿀 수 있습니다.',
+  check: '장애와 복구 때 한 번씩, 켜진 모든 채널로 보냅니다.',
+  push: '신호가 늦거나 실패를 알릴 때와 다시 올 때 한 번씩, 켜진 모든 채널로 보냅니다.',
 };
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 /** 서버가 인증류 헤더 값을 가리는 표시. 그대로 저장하면 원래 값이 유지된다. */
@@ -183,7 +183,7 @@ export function UptimeMonitorDialog({
         </div>
         <div className="modal-body">
         <fieldset className="min-w-0 space-y-heading p-6">
-          {!monitor && <ApplyScope>{push ? APPLY_SCOPE.uptimePush : APPLY_SCOPE.uptime}</ApplyScope>}
+          {!monitor && <ApplyScope scope={push ? APPLY_SCOPE.uptimePush : APPLY_SCOPE.uptime} />}
           <Field label="이름" htmlFor={fieldId('name')} required error={errors.name}>
             <Input id={fieldId('name')} invalid={Boolean(errors.name)} value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="예: 공개 API" />
           </Field>
@@ -199,14 +199,15 @@ export function UptimeMonitorDialog({
           {push
             ? <PushFields draft={draft} errors={errors} fieldId={fieldId} update={update} />
             : <CheckFields draft={draft} errors={errors} fieldId={fieldId} update={update} />}
-          {draft.type === 'http' && (
-            <HttpAdvanced draft={draft} errors={errors} fieldId={fieldId} update={update} open={advancedOpen} onOpenChange={setAdvancedOpen} />
-          )}
+          {/* 기본으로 켜진 알림은 접힌 고급보다 먼저다. 휴대폰 첫 화면에서 고정 버튼 위에 보인다. 줄 전체가 44px 누르는 자리다. */}
           {!monitor && (
-            <label className="flex items-start gap-3">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 sm:min-h-9">
               <input type="checkbox" checked={alertOnDown} onChange={(event) => setAlertOnDown(event.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
               <OptionText title="장애가 생기면 알림" description={push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
             </label>
+          )}
+          {draft.type === 'http' && (
+            <HttpAdvanced draft={draft} errors={errors} fieldId={fieldId} update={update} open={advancedOpen} onOpenChange={setAdvancedOpen} />
           )}
         </fieldset>
         </div>

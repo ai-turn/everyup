@@ -1,4 +1,22 @@
-/** 연결 대화 상자의 적용 범위 한 줄. 모든 연결 대화 상자에서 설명 바로 아래 같은 자리에 둔다(DESIGN.md §9.17). */
-export function ApplyScope({ children }: { children: string }) {
-  return <p className="type-body text-text"><span className="font-medium text-text">적용 범위:</span> {children}</p>;
+import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+
+/**
+ * 연결 대화 상자의 적용 범위. 접힌 줄에 `적용 범위`와 짧은 요약만 보이고, 문장(그리고 흐름마다 덧붙는 안내 `children`)은 펼쳐야 보인다.
+ * 모든 연결 대화 상자에서 본문 첫 줄 같은 자리에 둔다(DESIGN.md §9.17). 모양은 폼의 접힘 영역(`고급`, §6)과 같다.
+ */
+export function ApplyScope({ scope, children }: { scope: { summary: string; detail: string }; children?: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-x-2 rounded-md px-3 py-1 type-label text-text transition-colors hover:bg-surface-hover sm:min-h-9 [&::-webkit-details-marker]:hidden">
+        적용 범위
+        <span className="min-w-0 type-caption text-text-muted">{scope.summary}</span>
+        <ChevronDown className="ml-auto shrink-0 text-text-faint transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-label pt-1 type-body text-text-muted">
+        <p>{scope.detail}</p>
+        {children}
+      </div>
+    </details>
+  );
 }

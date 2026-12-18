@@ -67,6 +67,8 @@ interface Props {
   /** 미선택 기능을 이 Docker 환경에 더한다. */
   onAddCapability?: (capability: AgentCollectionCapability) => void;
   compact?: boolean;
+  /** 모달에서도 설정이 끝났으면 단계를 접는다. 이미 있는 Collector의 다시 설치·적용 명령은 설치 명령이 먼저다. */
+  foldWhenSettled?: boolean;
   className?: string;
 }
 
@@ -132,7 +134,7 @@ function SetupStep({
   );
 }
 
-export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, className = '', setupStatusError }: Props) {
+export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, foldWhenSettled = false, className = '', setupStatusError }: Props) {
   // 설치·상세 수집 설정·기능 추가는 관리자 쓰기다(서버가 거절한다). 읽기 전용 계정에게는 단계와 상태만 보인다(DESIGN §4.11).
   const isAdmin = useIsAdmin();
   const onInstall = isAdmin ? install : undefined;
@@ -153,8 +155,9 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
   const installed = environmentState(agent) !== 'install';
   const injectable = services.filter((service) => service.runtime === 'java' || service.runtime === 'node');
   // 설정이 끝나고 기대한 데이터가 모두 들어오면 단계 카드·수신 목록을 접는다 — 완료된 환경에서도
-  // 첫 화면 절반(약 430px)을 차지했다. 문제가 하나라도 있으면 펼친 채로 둔다. 모달(compact)은 설정 과정 자체라 접지 않는다.
-  const settled = !compact && guide.settled;
+  // 첫 화면 절반(약 430px)을 차지했다. 문제가 하나라도 있으면 펼친 채로 둔다. 모달(compact)은 설정 과정 자체라 접지 않는다
+  // (다시 설치·적용 명령은 예외, foldWhenSettled).
+  const settled = (!compact || foldWhenSettled) && guide.settled;
   const [expandedByUser, setExpandedByUser] = useState<boolean | null>(null);
   const expanded = expandedByUser ?? !settled;
   const basicProblem = [

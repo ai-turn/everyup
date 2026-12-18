@@ -11,7 +11,7 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   const chooser = page.getByRole('dialog', { name: '메트릭 연결' });
   await chooser.getByRole('button', { name: '적용 명령 받기' }).click();
   const installer = page.getByRole('dialog', { name: '적용 명령' });
-  await expect(installer.getByText('Docker Collector 연결을 기다리는 중', { exact: true })).toBeVisible();
+  await expect(installer.getByText('적용 명령 실행을 기다리는 중', { exact: true })).toBeVisible();
   await expect(installer.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
   await expect(installer.getByLabel('EveryUp 외부 연결 주소')).toHaveValue('https://monitor.example.com');
   await expect(installer.getByRole('button', { name: '설치 명령 복사' })).toBeEnabled();
@@ -70,6 +70,8 @@ test('server connection offers direct targets only', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   // Container stdout logs are the Docker Collector's job, not this dialog's. db-primary-01 already has one (agent_demo_05),
   // so the dialog names it instead of linking to the install.
+  // 설명은 적용 범위 펼침 안이다.
+  await dialog.locator('summary', { hasText: '적용 범위' }).click();
   await expect(dialog.getByText(/^컨테이너가 stdout으로 내보내는 로그는 이 서버의 Docker Collector가 수집합니다\./)).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Docker Collector' })).toHaveCount(0);
   await dialog.getByRole('button', { name: '기존 앱', exact: true }).click();
@@ -134,16 +136,18 @@ test('every connection dialog states its scope before it issues anything', async
   await page.goto('./servers/server_mock_staging_empty/infrastructure');
   await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
   const infra = page.getByRole('dialog', { name: '인프라 연결' });
-  await expect(infra.getByText(/^적용 범위: 이 서버 하나에 적용됩니다\./)).toBeVisible();
+  // 접힌 줄에 요약, 결과가 달라지는 한 문장(키는 한 번만)은 접지 않고 버튼 앞에 둔다.
+  await expect(infra.getByText('이 서버 · OpenTelemetry Collector 실행', { exact: true })).toBeVisible();
+  await expect(infra.getByText('API Key는 한 번만 표시됩니다.', { exact: true })).toBeVisible();
   await expect(infra.getByText(/Docker Collector/)).toHaveCount(0);
   await infra.getByRole('button', { name: '취소', exact: true }).click();
   // 업타임: 설치할 것이 없다.
   await page.goto('./servers/server_mock_staging_empty/uptime');
   await page.getByRole('tabpanel').getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '업타임 모니터 추가' }).getByText(/서버에 설치할 것이 없습니다/)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '업타임 모니터 추가' }).getByText('이 모니터 하나 · 설치 없음', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   // Docker 기능: 서버의 Docker Collector 전체, 적용 명령 한 번.
   await page.goto('./servers/agent_demo_02');
   await page.getByRole('button', { name: '메트릭 연결', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '메트릭 연결' }).getByText(/^적용 범위: 이 서버의 Docker Collector 전체에 적용됩니다\./)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '메트릭 연결' }).getByText('Docker Collector 전체 · 적용 명령 한 번', { exact: true })).toBeVisible();
 });

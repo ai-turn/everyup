@@ -24,39 +24,57 @@ const TITLE: Record<DialogMode, string> = { add: '점검 추가', edit: '점검 
 /** undefined = 불러오는 중, null = 실패. */
 type Targets = { servers: Server[]; monitors: UptimeMonitor[] } | null | undefined;
 
+type TargetKind = 'server' | 'monitor';
+
+/** `서버 2개 · 업타임 모니터 3개 선택`. 다시 만들기·수정으로 미리 고른 대상도 목록을 넘기지 않고 여기서 보인다. */
+function selectionSummary(serverCount: number, monitorCount: number) {
+  const parts = [serverCount > 0 && `서버 ${serverCount}개`, monitorCount > 0 && `업타임 모니터 ${monitorCount}개`].filter(Boolean);
+  return parts.length ? `${parts.join(' · ')} 선택` : '선택한 대상 없음';
+}
+
 /**
- * 서버와 업타임 모니터를 한 목록에 머리글로 나눈다. 서버를 고르면 그 서버의 모니터 전부(나중에 추가된 것도)가 대상이다.
+ * 서버와 업타임 모니터를 그룹 전환(SegmentedControl)으로 한 그룹씩 보인다. 한 상자에 머리글로 이어 두었을 때는
+ * 390px 창에서 서버 다섯 줄 아래 내부 스크롤에 `업타임 모니터`가 숨었다. 서버를 고르면 그 서버의 모니터 전부(나중에 추가된 것도)가 대상이다.
  * 오류 때 포커스가 이 묶음으로 온다: 이름(`대상`)과 오류 문장이 묶음 자신에 걸려 있어 함께 읽힌다.
  */
 function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, invalid }: {
   id: string; describedBy?: string; servers: Server[]; monitors: UptimeMonitor[]; draft: MaintenanceInput; invalid: boolean;
   onChange: (next: Pick<MaintenanceInput, 'serverIds' | 'monitorIds'>) => void;
 }) {
+  // 처음 그룹: 모니터만 미리 골랐으면(다시 만들기) 모니터, 아니면 서버. 한쪽이 비었으면 다른 쪽.
+  const [kind, setKind] = useState<TargetKind>(() =>
+    servers.length === 0 || (draft.serverIds.length === 0 && draft.monitorIds.length > 0 && monitors.length > 0) ? 'monitor' : 'server');
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const countOf = (serverId: string) => monitors.filter((monitor) => monitor.serverId === serverId).length;
   const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-surface-hover sm:min-h-9 sm:py-1.5';
-  // 머리글 위는 묶음 간격(24px), 아래는 4px라 `서버`/`업타임 모니터` 경계가 행 사이보다 넓다.
-  const group = 'px-3 pt-group pb-intra type-label-sm text-text-faint first:pt-label';
+  const chosenServers = new Set(draft.serverIds);
+  const chosenMonitors = new Set(draft.monitorIds);
+  const selectedServers = servers.filter((server) => chosenServers.has(server.id)).length;
+  const selectedMonitors = monitors.filter((monitor) => chosenMonitors.has(monitor.id)).length;
   return (
-    // 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 터치 화면은 192px까지다:
-    // 256px이면 390px 창 본문의 43%를 차지해 반복·일정 칸이 바닥 줄 뒤에서 시작했다.
-    // 경계(field)는 바깥, 스크롤과 끝 표식(scroll-fade-y)은 안쪽이다. 한 상자에 두면 흐림이 위·아래 테두리까지 지웠다.
-    <div id={id} tabIndex={-1} role="group" aria-label="대상" aria-invalid={invalid || undefined} aria-describedby={describedBy}
-      className="field overflow-hidden rounded-lg">
-    <div data-scroll-y className="scroll-fade-y max-h-48 overflow-y-auto overscroll-contain sm:max-h-64">
-      {servers.length > 0 && <div className={group}>서버</div>}
-      {servers.map((server) => (
+    <div id={id} tabIndex={-1} role="group" aria-label="대상" aria-invalid={invalid || undefined} aria-describedby={describedBy} className="space-y-label">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-label">
+        {servers.length > 0 && monitors.length > 0 && (
+          <SegmentedControl ariaLabel="대상 종류" value={kind} onChange={setKind}
+            options={[{ label: `서버 ${servers.length}`, value: 'server' }, { label: `업타임 모니터 ${monitors.length}`, value: 'monitor' }]} />
+        )}
+        <p className="type-label tabular-nums text-text">{selectionSummary(selectedServers, selectedMonitors)}</p>
+      </div>
+      {/* 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 터치 화면은 192px(44px 행 네 줄 남짓)까지,
+          sm 이상은 256px이다. 경계(field)는 바깥, 스크롤과 끝 표식(scroll-fade-y)은 안쪽이다. 한 상자에 두면 흐림이 위·아래 테두리까지 지웠다. */}
+      <div className={`field overflow-hidden rounded-lg ${invalid ? '[--field-border:var(--crit)]' : ''}`}>
+      <div data-scroll-y className="scroll-fade-y max-h-48 overflow-y-auto overscroll-contain sm:max-h-64">
+      {kind === 'server' && servers.map((server) => (
         <label key={server.id} className={row}>
-          <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={draft.serverIds.includes(server.id)}
+          <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={chosenServers.has(server.id)}
             onChange={() => onChange({ serverIds: toggle(draft.serverIds, server.id), monitorIds: draft.monitorIds })} />
           <span className="min-w-0 wrap-anywhere">{server.name}</span>
           <span className="ml-auto shrink-0 type-caption tabular-nums text-text-muted">모니터 {countOf(server.id)}개</span>
         </label>
       ))}
-      {monitors.length > 0 && <div className={group}>업타임 모니터</div>}
-      {monitors.map((monitor) => (
+      {kind === 'monitor' && monitors.map((monitor) => (
         <label key={monitor.id} className={row}>
-          <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={draft.monitorIds.includes(monitor.id)}
+          <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={chosenMonitors.has(monitor.id)}
             onChange={() => onChange({ serverIds: draft.serverIds, monitorIds: toggle(draft.monitorIds, monitor.id) })} />
           {/* 이름 아래에 주소(mono). 한 줄에 두면 좁은 창에서 이름이 주소를 밀어내 주소가 잘렸다. */}
           <span className="min-w-0">
@@ -65,6 +83,7 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
           </span>
         </label>
       ))}
+      </div>
     </div>
     </div>
   );

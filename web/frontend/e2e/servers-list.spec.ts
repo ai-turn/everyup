@@ -165,7 +165,7 @@ test('empty scenario guides adding a server', async ({ page }) => {
   await chooseScenario(page, '첫 시작');
   const empty = page.getByRole('heading', { name: '아직 서버가 없습니다' });
   await expect(empty).toBeVisible();
-  // 추가 버튼은 머리말의 하나뿐이다(한 화면에 채운 버튼 하나).
+  // 첫 서버는 안내 바로 아래에서 추가한다. 머리말의 버튼이 이 자리로 옮겨 와 추가 버튼은 여전히 하나다.
   await expect(page.getByRole('link', { name: '서버 추가', exact: true })).toHaveAttribute('href', /\/servers\/new$/);
 });
 

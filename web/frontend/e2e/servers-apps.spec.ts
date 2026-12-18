@@ -101,16 +101,17 @@ test('a data type the app does not send is a muted tab that offers to add it to 
   await page.getByRole('menuitem', { name: 'API 요청 연결' }).click();
   await expect(page).toHaveURL(/[?&]tab=requests/);
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await expect(dialog.getByText(/^적용 범위: 이 앱 하나에 적용됩니다\. API Key는 그대로이고/)).toBeVisible();
+  await expect(dialog.getByText('이 앱 하나 · 앱 재시작', { exact: true })).toBeVisible();
   // 이 앱에 더한다. 새 앱과 기존 앱 중에서 고르지 않는다.
   await expect(dialog.getByRole('group', { name: '앱 선택 방식' })).toHaveCount(0);
-  await expect(dialog.getByRole('combobox', { name: '앱' })).toHaveText('checkout-api');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByText('대상 앱 · checkout-api')).toBeVisible();
 });
 
 test('a server without metrics apps asks to connect them', async ({ page }) => {
   await page.goto(`./servers/${EMPTY}/metrics`);
   await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 메트릭을 연결하세요' })).toBeVisible();
-  await expect(panel(page).getByText(/^앱이 OpenTelemetry로 보내는 메트릭을 차트로 확인합니다\./)).toBeVisible();
+  await expect(panel(page).getByText('앱이 OpenTelemetry로 보내는 메트릭을 차트로 봅니다.', { exact: true })).toBeVisible();
   await expect(panel(page).getByRole('button', { name: '메트릭 연결' })).toBeVisible();
   await page.goto(`./servers/${EMPTY}/api`);
   await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 API 요청을 연결하세요' })).toBeVisible();

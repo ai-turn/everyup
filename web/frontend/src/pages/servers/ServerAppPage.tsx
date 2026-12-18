@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LoadErrorBanner, Tabs, tabId, tabPanelId } from '../../components/common';
-import { connectObject, SIGNAL_TARGET } from '../../features/connections/connectCopy';
 import { AppHeader } from '../../features/servers/app/AppHeader';
 import { AppTabBody } from '../../features/servers/app/AppTabPanel';
 import { appSummary } from '../../features/servers/app/appTabs';
@@ -134,7 +133,8 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
   return (
     <div className="page-stack">
       <AppHeader row={row} app={app} summary={{ status, missing }} connection={connection} removalItem={removalItem} back={back}
-        range={range} onRangeChange={setRange} refresh={refresh} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
+        // 연결 전 탭에는 볼 데이터가 없어 기간 선택을 두지 않는다. 휴대폰에서 기간·갱신 줄이 빠져 연결 버튼이 첫 화면에 들어온다.
+        range={connected ? range : undefined} onRangeChange={setRange} refresh={refresh} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
       {banner}
       <div className="page-stack">
         <div className="min-w-0"><Tabs items={tabs} active={tab} onChange={openTab} ariaLabel="앱 데이터" idPrefix={ID_PREFIX} /></div>
@@ -145,7 +145,7 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
       </div>
       {dialogs}
       {setup.adding && <DirectTelemetrySetupDialog signal={setup.adding.signal} serverName={row.server.name}
-        description={`${app.name} 앱에 ${connectObject(SIGNAL_TARGET[setup.adding.signal])} 더합니다.`} serverId={serverId} attachToId={app.id}
+        serverId={serverId} attachTo={{ id: app.id, name: app.name }}
         onClose={setup.closeSetup} onIssued={setup.markIssued} onCreated={() => void setup.finishSetup()} />}
       {moving && <MoveTargetDialog kind="app" targetName={moving.name} signals={moving.signals} currentServerId={serverId}
         onClose={closeMove} onMove={move} />}

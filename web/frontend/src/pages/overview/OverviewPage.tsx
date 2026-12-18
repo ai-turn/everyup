@@ -17,7 +17,7 @@ import { UptimeStrip } from '../../features/uptime/components/UptimeStrip';
 import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
-import { ChevronRight, CircleCheck, Radar, RefreshCwOff } from 'lucide-react';
+import { ChevronRight, CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
 import { LEVEL_MARK, levelRect } from '../../components/charts/levelMarks';
 
 type Buckets = Record<string, ServiceHistoryPoint[]>;
@@ -169,7 +169,8 @@ export function OverviewPage() {
         title="개요"
         titleNote={total > 0 ? `${total}개 서버` : undefined}
         // 갱신 상태는 상세 화면과 같은 RefreshStatus다. 메뉴 화면이라 데스크톱은 AppHeader로 간다. 불러오는 동안은 같은 폭의 자리다.
-        meta={loading ? <Skeleton className="h-4 w-36" /> : <RefreshStatus updatedAt={refreshedAt} failed={failing} onRefresh={handleRefresh} refreshing={spinning}
+        // 서버가 없음을 확인했으면 갱신할 것이 없다: 첫 행동(서버 추가)보다 조작 줄이 먼저 보이지 않게 숨긴다.
+        meta={loading ? <Skeleton className="h-4 w-36" /> : empty && !failing ? undefined : <RefreshStatus updatedAt={refreshedAt} failed={failing} onRefresh={handleRefresh} refreshing={spinning}
           autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />}
       >
         {/* quiet 버튼의 글자가 오른쪽 정렬선에 닿게 패딩만큼 펼친다(hover 채움은 표처럼 선 밖으로 나간다). */}
@@ -184,10 +185,10 @@ export function OverviewPage() {
 
           {empty ? (
             <section>
-              {/* 서버 추가는 관리자만 한다(읽기 전용 계정의 /servers/new는 목록으로 돌아간다). 기능 순서는 서버 목록의 빈 상태와 같다. */}
+              {/* 서버 추가는 관리자만 한다(읽기 전용 계정의 /servers/new는 목록으로 돌아간다). 문구는 서버 목록의 빈 상태와 같다. */}
               <EmptyState icon={Radar} headingLevel="h2" title="아직 서버가 없습니다"
-                description={isAdmin ? '서버를 추가하고 업타임, 인프라, 로그, API 요청, 메트릭을 연결하세요.' : '관리자가 서버를 추가하면 여기에 상태가 보입니다.'}>
-                <AdminOnly><ButtonLink to={NEW_SERVER_PATH}>서버 추가</ButtonLink></AdminOnly>
+                description={isAdmin ? '서버를 추가하면 업타임 모니터와 데이터를 연결할 수 있습니다.' : '관리자가 서버를 추가하면 여기에 상태가 보입니다.'}>
+                <AdminOnly><ButtonLink to={NEW_SERVER_PATH}><Plus />서버 추가</ButtonLink></AdminOnly>
               </EmptyState>
             </section>
           ) : (
