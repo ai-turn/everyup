@@ -77,8 +77,8 @@ export function InfrastructureCollectorSetupDialog({
       ref={ref}
       aria-labelledby="infrastructure-collector-dialog-title"
       onCancel={event => { event.preventDefault(); if (!submitting) close(); }}
-      // The API Key is shown once — a stray backdrop click must not throw it away. 창 안에서 끌다 밖에서 놓아도 닫지 않는다.
-      {...backdropDismiss(() => { if (!submitting && !setup) onClose(); })}
+      // ×·Escape·바깥 클릭은 같은 길이다(close): 키를 복사하기 전이면 먼저 묻는다(DESIGN.md §6). 창 안에서 끌다 밖에서 놓아도 닫지 않는다.
+      {...backdropDismiss(() => { if (!submitting) close(); })}
       className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">

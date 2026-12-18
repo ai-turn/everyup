@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Input } from '../../components/common';
+import { Button, Input, SecretBox, SecretCopyButton } from '../../components/common';
 import { FormSidePanel } from '../../components/common/FormSidePanel';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
+import { useUncopiedKeyGuard } from '../../hooks/useUncopiedKeyGuard';
 import { api, type InviteInput, type InviteResult } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
-import { LinkBox, RadioOption, RoleOptions, SecretBox } from './UserDialogs';
+import { LinkBox, RadioOption, RoleOptions } from './UserDialogs';
+import { linkCopy } from './userDisplay';
 import { UserPlus } from 'lucide-react';
 
 const METHODS: { value: InviteInput['method']; title: string; description: string }[] = [
@@ -38,8 +40,12 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
   const resultRef = useRef<HTMLElement>(null);
   const dirty = !result && Boolean(draft.name.trim() || draft.username.trim());
   const leave = useLeaveGuard(open && dirty);
-  // 닫기·취소는 사용자가 고른 것이라 묻지 않는다. Escape는 입력이 남았으면 묻는다(leave.dismiss).
+  // 바닥의 취소는 묻지 않는다. ×·Escape는 입력이 남았으면 묻는다(leave.dismiss).
   const close = () => { leave.release(); onClose(); };
+  // 결과(링크·임시 비밀번호)는 한 번만 보인다. 복사하기 전에 닫으면 ×·Escape·닫기 모두 한 번 묻는다(DESIGN.md §6).
+  const secret = result?.link ? linkCopy(result.link) : result ? { text: result.temporary_password ?? '', noun: '임시 비밀번호', label: '임시 비밀번호 복사' } : null;
+  const key = useUncopiedKeyGuard(Boolean(secret), secret?.noun);
+  const closeResult = key.guard(close);
   // 결과가 폼을 바꿔 끼우면 포커스가 있던 `초대` 버튼이 사라진다. 결과 묶음으로 옮겨 결과 문장을 바로 읽게 한다.
   useEffect(() => { if (result) resultRef.current?.focus(); }, [result]);
 
@@ -69,8 +75,8 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
     }
   };
 
-  const footer = result
-    ? <Button onClick={close}>닫기</Button>
+  const footer = secret
+    ? <><Button variant="secondary" onClick={closeResult}>닫기</Button><SecretCopyButton value={secret.text} label={secret.label} onCopied={key.markCopied} /></>
     : <>
       <Button type="button" variant="secondary" onClick={close} disabled={saving}>취소</Button>
       <Button type="submit" form={formId} loading={saving}><UserPlus />초대</Button>
@@ -78,17 +84,18 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
 
   const name = result?.user.name;
   return (
-    <FormSidePanel mode="push" open={open} title="사용자 초대" onClose={close} onDismiss={() => leave.dismiss(close)} footer={footer}>
+    <FormSidePanel mode="push" open={open} title="사용자 초대" onClose={close} onDismiss={result ? closeResult : () => leave.dismiss(close)} footer={footer}>
       {leave.dialog}
+      {key.confirm}
       {result ? (
         <section ref={resultRef} tabIndex={-1} aria-labelledby={`${formId}-result`} className="space-y-item outline-none">
           {result.link ? <>
             <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 링크를 전달하세요.</p>
-            <LinkBox link={result.link} />
+            <LinkBox link={result.link} onCopied={key.markCopied} />
             <p className="type-caption-stack text-text-muted">링크를 잃어버리면 목록의 메뉴에서 다시 만드세요.</p>
           </> : <>
             <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 임시 비밀번호는 지금만 보입니다.</p>
-            <SecretBox value={result.temporary_password ?? ''} label="임시 비밀번호" toastMessage="임시 비밀번호를 복사했습니다" />
+            <SecretBox value={result.temporary_password ?? ''} label="임시 비밀번호" toastMessage="임시 비밀번호를 복사했습니다" onCopied={key.markCopied} copyable={false} />
             <p className="type-caption-stack text-text-muted">첫 로그인 때 새 비밀번호로 바꾸게 됩니다. 잊으면 목록의 메뉴에서 재설정 링크를 만드세요.</p>
           </>}
         </section>

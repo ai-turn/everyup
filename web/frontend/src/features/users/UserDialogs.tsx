@@ -1,30 +1,31 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, IconButton, OptionText } from '../../components/common';
+import { Button, IconButton, OptionText, SecretBox, SecretCopyButton } from '../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
-import { copyOrWarn } from '../../hooks/useClipboardCopy';
+import { useUncopiedKeyGuard } from '../../hooks/useUncopiedKeyGuard';
 import { api, type TeamUser, type UserLink, type UserRole } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatDateTime } from '../../utils/incidentFormat';
-import { linkText, ROLE_DESCRIPTION, ROLE_LABEL } from './userDisplay';
+import { linkCopy, ROLE_DESCRIPTION, ROLE_LABEL } from './userDisplay';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePasswordForm } from './usePasswordForm';
-import { Copy, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 /** 한 칸짜리 결정의 대화 상자 틀(역할 바꾸기, 링크, 비밀번호 변경). 점검 시간 창과 같은 모양이다. */
-export function UserDialog({ title, description, onClose, onDismiss = onClose, busy, footer, children, onSubmit, persistent }: {
+export function UserDialog({ title, description, onClose, onDismiss = onClose, busy, footer, children, onSubmit }: {
   title: string; onClose: () => void; busy?: boolean; footer: ReactNode; children: ReactNode;
   /** 본문 첫 문단. 창을 열면 제목과 함께 읽히도록 `aria-describedby`로 잇는다(ConfirmDialog와 같다). */
   description?: ReactNode;
-  /** Escape·배경 클릭. 바뀐 입력이 있으면 묻도록 `() => leave.dismiss(close)`를 넘긴다(DESIGN.md §6). 닫기 버튼은 onClose. */
+  /**
+   * 머리의 ×·Escape·배경 클릭. 셋은 같은 길이다(DESIGN.md §6). 바뀐 입력이 있으면 `() => leave.dismiss(close)`를,
+   * 한 번만 보이는 값이면 `key.guard(close)`를 넘긴다. `onClose`는 아무것도 묻지 않고 닫는다.
+   */
   onDismiss?: () => void;
   /** 있으면 본문이 form이 되어 Enter로 제출한다. */
   onSubmit?: () => void;
-  /** 한 번만 보이는 값을 담은 창: Escape·바깥 클릭으로 닫히지 않고, 아래의 버튼으로만 닫는다. */
-  persistent?: boolean;
 }) {
-  const dismissable = !busy && !persistent;
+  const dismissable = !busy;
   const ref = useRef<HTMLDialogElement>(null);
   const initialFocus = useRef<HTMLElement | null>(null);
   const id = useId();
@@ -36,7 +37,7 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
     <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
       <h2 id={`${id}-title`} className="type-card-title text-text">{title}</h2>
       {/* ✕의 글리프가 본문 글자 열 끝에 오도록 버튼의 안쪽 여백만큼 밖으로 뺀다. */}
-      {!persistent && <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onClose} disabled={busy} />}
+      <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onDismiss} disabled={busy} />
     </div>
     <div className="modal-body">
     <fieldset className="min-w-0 space-y-heading p-6">
@@ -59,31 +60,15 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
 }
 
 /**
- * 한 번만 보이는 값(링크, 임시 비밀번호, 토큰)과 복사 버튼. 값은 가로로 스크롤하지 않고 줄을 바꾼다(DESIGN.md §3.9):
- * 320px에서 토큰 끝이 단서 없이 잘렸고, 스크롤하는 code는 대화 상자의 Tab 순환에서도 빠졌다. 복사한 값은 그대로다.
+ * 초대·재설정 링크 본문. 복사는 바닥의 `SecretCopyButton`이 한다. 공개 주소가 없어 경로만 보이면, 받는 사람이 그대로 열 수 없으니
+ * 무엇을 해야 하는지를 상자 바로 위 한 문장으로 말한다(설정 방법은 문서의 몫이다).
  */
-export function SecretBox({ value, label, toastMessage, autoFocus }: { value: string; label: string; toastMessage: string; autoFocus?: boolean }) {
-  const copy = async () => { if (await copyOrWarn(value)) toast.success(toastMessage); };
-  return (
-    <div role="group" aria-label={label} className="flex items-start gap-2 rounded-lg border border-border-strong bg-surface-hover py-1 pl-3 pr-1">
-      <code className="min-w-0 flex-1 py-1.5 font-mono type-caption-stack whitespace-pre-wrap break-all text-text">{value}</code>
-      {/* 상자(8px)에서 4px 들어온 버튼이라 모서리는 4px이다. 바탕이 surface-hover라 hover 채움은 글자색 틴트(action)다. */}
-      <IconButton icon={Copy} label={`${label} 복사`} size="sm" className="rounded-sm" data-autofocus={autoFocus || undefined} onClick={() => void copy()} />
-    </div>
-  );
-}
-
-/** 초대·재설정 링크 본문. 공개 주소(EVERYUP_PUBLIC_URL)가 없으면 경로만 보이고 한 줄로 알린다. */
-export function LinkBox({ link, autoFocus }: { link: UserLink; autoFocus?: boolean }) {
-  const { text, relative } = linkText(link);
+export function LinkBox({ link, onCopied }: { link: UserLink; onCopied: () => void }) {
+  const { text, relative, noun } = linkCopy(link);
   return (
     <div className="space-y-label">
-      <SecretBox value={text} label={link.kind === 'invite' ? '초대 링크' : '재설정 링크'} toastMessage="링크를 복사했습니다" autoFocus={autoFocus} />
-      {relative && (
-        <p className="type-caption-stack text-attn-text">
-          공개 주소(<code className="font-mono">EVERYUP_PUBLIC_URL</code>)가 설정되지 않아 경로만 보입니다. 이 EveryUp의 주소 뒤에 붙여 전달하세요.
-        </p>
-      )}
+      {relative && <p className="type-body text-text">이 EveryUp 주소 뒤에 경로를 붙여 전달하세요.</p>}
+      <SecretBox value={text} label={noun} toastMessage="링크를 복사했습니다" onCopied={onCopied} copyable={false} />
       <p className="type-caption-stack text-text-muted">{formatDateTime(link.expires_at)}까지 유효하고, 한 번 쓰면 만료됩니다.</p>
     </div>
   );
@@ -145,14 +130,19 @@ export function RoleDialog({ user, onClose, onDone }: { user: TeamUser; onClose:
   );
 }
 
+/** 한 번 보기 창(DESIGN.md §6): 주 버튼은 복사이고, 복사하기 전에 닫으면 한 번 묻는다. */
 export function LinkDialog({ user, link, onClose }: { user: TeamUser; link: UserLink; onClose: () => void }) {
+  const copy = linkCopy(link);
+  const key = useUncopiedKeyGuard(true, copy.noun);
+  const close = key.guard(onClose);
   return (
-    <UserDialog title={link.kind === 'invite' ? '초대 링크' : '비밀번호 재설정 링크'} onClose={onClose}
+    <UserDialog title={link.kind === 'invite' ? '초대 링크' : '비밀번호 재설정 링크'} onClose={onClose} onDismiss={close}
       description={link.kind === 'invite'
         ? `${user.name} 님에게 전달하세요. 이전 초대 링크는 더 이상 쓸 수 없습니다.`
         : `${user.name} 님에게 전달하세요. 이 링크로 비밀번호를 바꾸면 그 사용자는 모든 곳에서 로그아웃됩니다.`}
-      footer={<Button type="button" variant="quiet" onClick={onClose}>닫기</Button>}>
-      <LinkBox link={link} autoFocus />
+      footer={<><Button type="button" variant="secondary" onClick={close}>닫기</Button><SecretCopyButton value={copy.text} label={copy.label} onCopied={key.markCopied} /></>}>
+      <LinkBox link={link} onCopied={key.markCopied} />
+      {key.confirm}
     </UserDialog>
   );
 }

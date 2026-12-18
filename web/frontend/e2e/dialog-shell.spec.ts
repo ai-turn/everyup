@@ -61,11 +61,12 @@ for (const viewport of VIEWPORTS) {
       await expectInViewport(page, create.getByRole('button', { name: '추가', exact: true }));
       await create.getByLabel('이름').fill('ci-nightly');
       await create.getByRole('button', { name: '추가', exact: true }).click();
-      // 한 번만 보이는 토큰 창은 아래의 닫기만 닫는다(✕·Escape 없음).
+      // 한 번만 보이는 토큰 창의 바닥: 주 버튼 `토큰 복사`와 보조 `닫기`가 화면 안에 있다.
       const created = page.getByRole('dialog', { name: 'ci-nightly 토큰' });
       await expectInViewport(page, created);
       await expectShellOnly(created);
-      await expectInViewport(page, created.getByRole('button', { name: '닫기' }));
+      await expectInViewport(page, created.getByRole('button', { name: '토큰 복사' }));
+      await expectInViewport(page, created.getByRole('button', { name: '닫기', exact: true }).last());
     });
   });
 }

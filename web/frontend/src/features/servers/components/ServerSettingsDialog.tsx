@@ -3,6 +3,8 @@ import { toast } from 'react-hot-toast';
 import { Button, ConfirmDialog, IconButton } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
+import { hasChanges } from '../../../utils/hasChanges';
 import { api } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { hasTargets, type ServerRow } from '../serverStatus';
@@ -21,32 +23,37 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
   const dialogRef = useRef<HTMLDialogElement>(null);
   useModalDialog(true, dialogRef);
   const { server } = row;
-  const form = useServerForm({ name: server.name, description: server.description ?? '' });
+  const [initial] = useState({ name: server.name, description: server.description ?? '' });
+  const form = useServerForm(initial);
   const { saving } = form;
+  // ×·Escape·배경 클릭은 바뀐 입력이 있으면 먼저 묻는다(DESIGN.md §6). 바닥의 취소만 바로 닫는다.
+  const leave = useLeaveGuard(hasChanges(form.draft, initial));
+  const dismiss = () => { if (!saving) leave.dismiss(onClose); };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     void form.submit(async (input) => {
       await api.updateServer(server.id, input);
+      leave.release();
       toast.success('서버 설정을 저장했습니다');
       onSaved();
     });
   };
 
   return (
-    // 배경 클릭은 보조 수단이다. Escape와 닫기·취소 버튼이 키보드에서 같은 일을 한다.
+    // 배경 클릭은 보조 수단이다. Escape와 닫기(×)가 키보드에서 같은 일을 한다.
     // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog
       ref={dialogRef}
       aria-labelledby="server-settings-title"
-      onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
-      {...backdropDismiss(() => { if (!saving) onClose(); })}
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}
+      {...backdropDismiss(dismiss)}
       className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <h2 id="server-settings-title" className="type-card-title text-text">서버 설정</h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={dismiss} disabled={saving} />
         </div>
         <div className="modal-body">
         <fieldset className="min-w-0 space-y-heading p-6">
@@ -75,6 +82,7 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
           <Button type="submit" loading={saving}>저장</Button>
         </div>
       </form>
+      {leave.dialog}
     </dialog>
   );
 }

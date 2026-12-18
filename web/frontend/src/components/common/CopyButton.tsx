@@ -14,7 +14,13 @@ import { Tooltip } from './Tooltip';
 // 라벨이 있으면(data-label) 아이콘 쪽(앞) 여백이 2px 좁다(Button의 ICON_SIDE와 같다). 아이콘만 있는 버튼은 정사각에 가깝게 둔다.
 export const COPY_ACTION_PRIMARY = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent bg-accent px-3 data-label:ps-2.5 type-label text-accent-text transition-colors pressable:hover:bg-accent-hover pressable:active:bg-accent-active aria-disabled:cursor-not-allowed aria-disabled:bg-surface-hover aria-disabled:text-text-faint';
 /** Quiet copy action beside a field or code block. */
-export const COPY_ACTION_SUBTLE = 'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 data-label:ps-1.5 type-label text-text transition-colors pressable:hover:bg-text/10 pressable:active:bg-text/15 aria-disabled:cursor-not-allowed aria-disabled:text-text-faint';
+// 터치 화면에서는 IconButton sm처럼 보이지 않는 ::after가 누르는 자리를 사방 6px 넓혀 44px로 만든다(CopyButton이 relative다).
+export const COPY_ACTION_SUBTLE = "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 data-label:ps-1.5 type-label text-text transition-colors pressable:hover:bg-text/10 pressable:active:bg-text/15 aria-disabled:cursor-not-allowed aria-disabled:text-text-faint pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']";
+/**
+ * 한 번만 보이는 값 창의 바닥 주 버튼(SecretCopyButton). 옆의 `닫기`(Button md)와 밑변이 맞도록 Button md primary와 같은
+ * 높이(터치 44px, 그 위 40px)·글자(14/500)·아이콘 쪽 여백이다.
+ */
+export const COPY_ACTION_MAIN = 'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-transparent bg-accent ps-3.5 pe-4 font-medium text-accent-text transition-colors text-sm sm:h-10 [&_.lucide]:stroke-3 pressable:hover:bg-accent-hover pressable:active:bg-accent-active aria-disabled:cursor-not-allowed aria-disabled:bg-surface-hover aria-disabled:text-text-faint';
 
 interface CopyButtonProps {
   onCopy: () => Promise<boolean> | boolean | void;
@@ -26,6 +32,8 @@ interface CopyButtonProps {
   children?: ReactNode;
   disabled?: boolean;
   copiedDurationMs?: number;
+  /** 대화 상자를 열 때 처음 포커스를 받는다(`data-autofocus`, useOverlay·UserDialog의 약속). */
+  autoFocus?: boolean;
 }
 
 export function CopyButton({
@@ -36,6 +44,7 @@ export function CopyButton({
   children,
   disabled = false,
   copiedDurationMs = 3000,
+  autoFocus,
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,6 +74,7 @@ export function CopyButton({
       aria-disabled={disabled || undefined}
       className={`relative ${className}`}
       data-label={children ? '' : undefined}
+      data-autofocus={autoFocus || undefined}
       aria-label={title}
     >
       {/* 두 아이콘을 한 칸에 겹쳐 두고 서로 엇갈려 바꾼다(순간 교체는 눌렸는지 놓치기 쉬웠다). 색은 버튼 글자색을 따른다:

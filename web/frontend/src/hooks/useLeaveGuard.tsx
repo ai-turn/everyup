@@ -16,8 +16,8 @@ export const DismissGuardContext = createContext<RefObject<DismissGuard | null> 
  * 앱 안의 이동(링크, navigate, 브라우저 뒤로·앞으로)은 확인 대화 상자로, 새로 고침·탭 닫기는 브라우저의 beforeunload로 막는다.
  * 주소(경로나 쿼리)가 그대로인 이동은 막지 않는다. `allow`가 true를 돌려주는 이동도 지나간다.
  *
- * 층(패널·대화 상자)을 스크림 클릭이나 Escape로 닫을 때도 묻는다(`dismiss`). 실수로 누르기 쉬운 길이라서다.
- * 닫기·취소 버튼은 사용자가 고른 것이라 묻지 않고 바로 닫는다.
+ * 층(패널·대화 상자)을 머리의 ×·Escape·스크림 클릭으로 닫을 때도 묻는다(`dismiss`). 세 길은 결과가 같아야 한다:
+ * ×만 바로 닫으면 같은 패널이 닫는 길에 따라 입력을 잃었다. 바닥의 `취소`는 버린다는 뜻이 이름에 있어 묻지 않는다.
  *
  * 저장에 성공한 뒤 곧바로 이동하거나 사용자가 직접 닫을 때는 이동 전에 `release()`를 부른다. 같은 틱의 이동은 아직 dirty인
  * 렌더를 보기 때문이다. 다시 깨끗해지면(`dirty=false`) 풀림도 되돌아간다.
@@ -48,7 +48,7 @@ export function useLeaveGuard(dirty: boolean, allow?: BlockerFunction) {
         {dirty && <LeaveGuardDialog released={released} allow={allow} />}
         <ConfirmDialog isOpen={pending !== null} onClose={() => setPending(null)}
           onConfirm={() => { released.current = true; setPending(null); pending?.(); }}
-          title="입력한 내용을 버릴까요?" message="저장하지 않은 내용이 있습니다. 닫으면 입력한 내용이 사라집니다."
+          title="입력한 내용을 버릴까요?" message="닫으면 지금 입력한 내용이 사라집니다."
           confirmLabel="버리고 닫기" cancelLabel="계속 입력" />
       </>
     ),

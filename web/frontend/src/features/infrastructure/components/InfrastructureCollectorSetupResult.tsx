@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Button, COPY_ACTION_SUBTLE, CopyButton, ICON_ACTION, SegmentedControl } from '../../../components/common';
+import { Button, COPY_ACTION_SUBTLE, CopyButton, SecretBox, SecretCopyButton, SegmentedControl } from '../../../components/common';
 import { connectView } from '../../connections/connectCopy';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { InfrastructureResourceSetup } from '../../../services/api';
-import { Check } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 
 type RunMode = 'docker' | 'binary';
 const RUN_MODES = [{ label: 'Docker', value: 'docker' }, { label: '바이너리', value: 'binary' }] as const;
@@ -83,17 +83,15 @@ export function InfrastructureCollectorSetupResult({
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok-text"><Check /></span>
         <div>
           <h3 className="type-card-title text-text">{title}</h3>
-          <p className="mt-intra type-body text-text-muted">지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
         </div>
       </div>
-      <ConnectionAddressField address={address} />
+      {/* 한 번만 보이는 값(DESIGN.md §6): 경고와 키를 주소보다 먼저 두고, 복사는 바닥의 주 버튼이다. */}
       <div className="space-y-label">
         <p className="type-label text-text">API Key</p>
-        <div className="flex items-center gap-2 rounded-md bg-surface-hover p-3">
-          <code onCopy={onKeyCopied} className="min-w-0 flex-1 break-all font-mono text-xs text-text">{setup.apiKey}</code>
-          <CopyButton onCopy={() => copyKey(setup.apiKey)} title="API Key 복사" className={ICON_ACTION} />
-        </div>
+        <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
+        <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={onKeyCopied} copyable={false} />
       </div>
+      <ConnectionAddressField address={address} />
       <div className="space-y-label">
         <p className="type-label text-text">실행 방법</p>
         <SegmentedControl options={RUN_MODES} value={mode} onChange={setMode} ariaLabel="OpenTelemetry Collector 실행 방법" />
@@ -124,7 +122,10 @@ export function InfrastructureCollectorSetupResult({
         note="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다."
       />
     </div>
-    <div className="flex justify-end border-t border-border px-6 py-4"><Button onClick={onDone}>{doneLabel ?? connectView('infrastructure')}</Button></div>
+    <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+      <Button variant="secondary" onClick={onDone}>{doneLabel ?? connectView('infrastructure')}</Button>
+      <SecretCopyButton value={setup.apiKey} label="API Key 복사" onCopied={onKeyCopied} />
+    </div>
     </>
   );
 }

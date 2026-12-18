@@ -169,9 +169,9 @@ export function MaintenancePage() {
       {windows && (
         <div className="space-y-heading">
           <SegmentedControl ariaLabel="점검 구분" value={current} onChange={setTab} options={[
-            { value: 'upcoming', label: `예정 ${tabs.upcoming.length}` },
-            { value: 'active', label: `진행 중 ${tabs.active.length}` },
-            { value: 'past', label: `지난 ${PAST_DAYS}일 ${tabs.past.length}` },
+            { value: 'upcoming', label: `예정 ${tabs.upcoming.length}건` },
+            { value: 'active', label: `진행 중 ${tabs.active.length}건` },
+            { value: 'past', label: `지난 ${PAST_DAYS}일 ${tabs.past.length}건` },
           ]} />
           {rows.length === 0
             ? <EmptyState icon={CalendarClock} title={EMPTY[current]} headingLevel="h2"

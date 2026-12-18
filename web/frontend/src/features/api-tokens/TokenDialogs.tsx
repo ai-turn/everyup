@@ -1,13 +1,14 @@
 import { useId, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, Input, Select } from '../../components/common';
+import { Button, Input, SecretBox, SecretCopyButton, Select } from '../../components/common';
 import { env } from '../../config/env';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
+import { useUncopiedKeyGuard } from '../../hooks/useUncopiedKeyGuard';
 import { api, type ApiToken, type CreatedApiToken } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
-import { RadioOption, SecretBox, UserDialog } from '../users/UserDialogs';
-import { curlLine, DEFAULT_EXPIRY_DAYS, EXPIRY_OPTIONS, expiryHint, SCOPE_DESCRIPTION, SCOPE_LABEL, tokenExpiry, type TokenDraft } from './tokenDisplay';
+import { RadioOption, UserDialog } from '../users/UserDialogs';
+import { curlLine, serversUrl, DEFAULT_EXPIRY_DAYS, EXPIRY_OPTIONS, expiryHint, SCOPE_DESCRIPTION, SCOPE_LABEL, tokenExpiry, type TokenDraft } from './tokenDisplay';
 import { Plus } from 'lucide-react';
 
 const NAME_MAX = 64;
@@ -19,7 +20,7 @@ function nameError(name: string): string | undefined {
   return undefined;
 }
 
-/** 토큰 추가(오버레이, 목업 §2): 이름·범위·만료 셋. 추가하면 결과 창(CreatedTokenDialog)으로 넘어간다. */
+/** 토큰 추가(오버레이, 목업 §2): 이름·범위·만료 셋. 추가하면 결과 창(CreatedTokenDialog)으로 넘어간다. 만료된 토큰의 이름을 받아 열면 다시 만들기다. */
 export function CreateTokenDialog({ initial, onClose, onCreated }: {
   initial: TokenDraft; onClose: () => void; onCreated: (created: CreatedApiToken) => void;
 }) {
@@ -48,7 +49,7 @@ export function CreateTokenDialog({ initial, onClose, onCreated }: {
   };
 
   return (
-    <UserDialog title="토큰 추가" onClose={close} onDismiss={() => leave.dismiss(close)} busy={busy} onSubmit={() => void submit()}
+    <UserDialog title={initial.name ? '토큰 다시 만들기' : '토큰 추가'} onClose={close} onDismiss={() => leave.dismiss(close)} busy={busy} onSubmit={() => void submit()}
       footer={<><Button type="button" variant="secondary" onClick={close}>취소</Button><Button type="submit" loading={busy}><Plus />추가</Button></>}>
       {leave.dialog}
       <Field label="이름" htmlFor={`${id}-name`} required error={error} hint="감사 로그에 이 이름으로 남습니다.">
@@ -74,23 +75,28 @@ export function CreateTokenDialog({ initial, onClose, onCreated }: {
 }
 
 /**
- * 토큰 한 번 보기. 서버는 해시만 남기므로 이 창을 닫으면 다시 볼 수 없다. 그래서 Escape·바깥 클릭으로 닫히지 않는다.
- * 아래의 curl 한 줄에는 실제 토큰이 들어 있어 복사해 바로 200을 확인할 수 있다.
+ * 토큰 한 번 보기(DESIGN.md §6 "한 번만 보이는 값"). 서버는 해시만 남기므로 이 창을 닫으면 다시 볼 수 없다.
+ * 주 버튼은 `토큰 복사`이고, 복사하기 전에 ×·Escape·바깥 클릭·닫기로 닫으면 한 번 묻는다.
+ * 아래의 curl 한 줄에는 실제 토큰이 들어 있어 복사해 바로 200을 확인할 수 있다. 그것을 복사해도 토큰을 복사한 것으로 친다.
  */
 export function CreatedTokenDialog({ created, onClose }: { created: CreatedApiToken; onClose: () => void }) {
   const { token, secret } = created;
   const expiry = tokenExpiry(token);
+  const key = useUncopiedKeyGuard(true, '토큰');
+  const close = key.guard(onClose);
   return (
-    <UserDialog persistent title={`${token.name} 토큰`} onClose={onClose} footer={<Button type="button" onClick={onClose}>닫기</Button>}
+    <UserDialog title={`${token.name} 토큰`} onClose={onClose} onDismiss={close}
+      footer={<><Button type="button" variant="secondary" onClick={close}>닫기</Button><SecretCopyButton value={secret} label="토큰 복사" onCopied={key.markCopied} /></>}
       description="지금 복사하세요. 이 창을 닫으면 다시 볼 수 없습니다.">
-      <SecretBox value={secret} label="토큰" toastMessage="토큰을 복사했습니다" />
+      <SecretBox value={secret} label="토큰" toastMessage="토큰을 복사했습니다" onCopied={key.markCopied} copyable={false} />
       <div className="space-y-label">
-        <p className="type-label text-text-muted">바로 써 보기</p>
-        <SecretBox value={curlLine(secret, window.location.origin, env.apiBaseUrl)} label="curl 명령" toastMessage="명령을 복사했습니다" />
+        <p className="type-label text-text">바로 써 보기</p>
+        <SecretBox value={curlLine(secret, serversUrl(window.location.origin, env.apiBaseUrl, env.isDemoMode))} label="curl 명령" toastMessage="명령을 복사했습니다" onCopied={key.markCopied} />
       </div>
       <p className="type-body text-text-muted">
         {SCOPE_LABEL[token.scope]} 범위, {expiry.state === 'never' ? '만료 없음' : `${expiry.label} 만료`}. 잃어버리면 폐기하고 새로 추가하세요.
       </p>
+      {key.confirm}
     </UserDialog>
   );
 }

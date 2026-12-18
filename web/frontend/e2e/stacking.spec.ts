@@ -74,7 +74,9 @@ test.describe('toasts', () => {
     // 다시 실패하면 줄이 쌓이지 않고 바뀐다.
     await dialog.getByRole('button', { name: '추가', exact: true }).click();
     await expect(dialog.getByRole('alert')).toHaveCount(1);
+    // 입력이 남은 창의 ×는 Escape와 같이 먼저 묻는다.
     await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+    await page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' }).getByRole('button', { name: '버리고 닫기' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('EveryUp 데이터베이스 오류로 처리하지 못했습니다.')).toHaveCount(0);
   });

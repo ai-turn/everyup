@@ -58,8 +58,8 @@ export function DirectTelemetrySetupDialog({
       ref={dialogRef}
       aria-labelledby={`direct-${signal}-dialog-title`}
       onCancel={(event) => { event.preventDefault(); if (!submitting) close(); }}
-      // The new key is shown once — a stray click outside must not close it away.
-      {...backdropDismiss(() => { if (!submitting && result?.kind !== 'issued') onClose(); })}
+      // ×·Escape·바깥 클릭은 같은 길이다(close): 새 키를 복사하기 전이면 먼저 묻는다(DESIGN.md §6).
+      {...backdropDismiss(() => { if (!submitting) close(); })}
       className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">

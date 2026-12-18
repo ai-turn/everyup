@@ -1,4 +1,4 @@
-import { Button, COPY_ACTION_SUBTLE, CopyButton, ICON_ACTION } from '../../../components/common';
+import { Button, COPY_ACTION_SUBTLE, CopyButton, SecretBox, SecretCopyButton } from '../../../components/common';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
@@ -13,6 +13,10 @@ export type TelemetryConnectionResult =
   | { kind: 'issued'; service: ObservedServiceSetup }
   | { kind: 'attached'; service: ObservedService; signal: TelemetrySignal };
 
+/**
+ * 연결 결과 본문과 바닥. 새 키를 발급했으면 한 번만 보이는 값 창이다(DESIGN.md §6): 경고·키를 주소보다 먼저 두고,
+ * 바닥의 주 버튼은 `API Key 복사`, 완료는 그 앞의 보조 버튼이다.
+ */
 export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabel, onKeyCopied }: {
   connection: TelemetryConnectionResult; title: string; onDone: () => void; doneLabel?: string;
   /** API Key나 키가 든 환경 변수를 복사했다(버튼 또는 직접 선택). 닫기 확인(`useUncopiedKeyGuard`)이 쓴다. */
@@ -44,25 +48,25 @@ export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabe
     <div className="space-y-label">
       <h3 className="type-card-title text-text">{title}</h3>
       <p className="type-body text-text-muted">등록된 연결에 앱 설정을 적용한 뒤, 아래에서 실제 데이터 수신을 확인하세요.</p>
-      {setup ? <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
-        : <p className="type-body text-text-muted">기존 API Key에 권한을 추가했습니다. 실행 중인 OpenTelemetry 설정은 같은 주소와 키를 계속 사용합니다.</p>}
+      {!setup && <p className="type-body text-text-muted">기존 API Key에 권한을 추가했습니다. 실행 중인 OpenTelemetry 설정은 같은 주소와 키를 계속 사용합니다.</p>}
     </div>
     {setup && <>
-      <ConnectionAddressField address={address} />
       <div className="space-y-label">
         <p className="type-label text-text">API Key</p>
-        <div className="flex items-center gap-2 rounded-md bg-surface-hover p-3">
-          <code onCopy={onKeyCopied} className="min-w-0 flex-1 break-all font-mono text-xs text-text">{setup.apiKey}</code>
-          <CopyButton onCopy={() => copyKey(setup.apiKey)} title="API Key 복사" className={ICON_ACTION} />
-        </div>
+        <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
+        <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={onKeyCopied} copyable={false} />
       </div>
+      <ConnectionAddressField address={address} />
     </>}
     {connection.kind === 'attached' && <p className="type-body text-text-muted">{`앱 설정에 OTEL_${connection.signal.toUpperCase()}_EXPORTER=none이 있다면 지우세요. 그대로 두면 이 데이터는 전송되지 않습니다.`}</p>}
     <TelemetrySetupGuidance signals={signals} appConfiguration={appConfiguration} />
     <TelemetryReceiptStatus path={`/observed-services/${service.id}/setup-status`} expected={signals} note={appReceiptNote(signals, connection.kind === 'attached')} />
   </div>
-  <div className="flex justify-end border-t border-border px-6 py-4">
-    <Button onClick={onDone}>{doneLabel ?? '완료'}</Button>
+  <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+    {setup ? <>
+      <Button variant="secondary" onClick={onDone}>{doneLabel ?? '완료'}</Button>
+      <SecretCopyButton value={setup.apiKey} label="API Key 복사" onCopied={onKeyCopied} />
+    </> : <Button onClick={onDone}>{doneLabel ?? '완료'}</Button>}
   </div>
   </>;
 }

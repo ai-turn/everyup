@@ -38,9 +38,10 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
   // 머리글 위는 묶음 간격(24px), 아래는 4px라 `서버`/`업타임 모니터` 경계가 행 사이보다 넓다.
   const group = 'px-3 pt-group pb-intra type-label-sm text-text-faint first:pt-label';
   return (
-    // 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다.
+    // 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 터치 화면은 192px까지다:
+    // 256px이면 390px 창 본문의 43%를 차지해 반복·일정 칸이 바닥 줄 뒤에서 시작했다.
     <div id={id} tabIndex={-1} role="group" aria-label="대상" aria-invalid={invalid || undefined} aria-describedby={describedBy} data-scroll-y
-      className="field scroll-fade-y max-h-64 overflow-y-auto rounded-lg">
+      className="field scroll-fade-y max-h-48 overflow-y-auto rounded-lg sm:max-h-64">
       {servers.length > 0 && <div className={group}>서버</div>}
       {servers.map((server) => (
         <label key={server.id} className={row}>
@@ -104,13 +105,14 @@ function WeekdayField({ id, value, error, onChange }: { id: string; value: numbe
     <Field label="요일" required>
       <div id={id} tabIndex={-1} role="group" aria-label="요일" aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className={`inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border p-px ${error ? 'border-crit' : 'border-border'}`}>
+        // 터치 화면(sm 미만)은 일곱 칸을 한 줄 격자로 나눈다: 44px 고정 폭이면 390px 창에서 일요일만 다음 줄로 내려갔다.
+        className={`grid w-full grid-cols-7 gap-0.5 rounded-lg border p-px sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap sm:items-center ${error ? 'border-crit' : 'border-border'}`}>
         {WEEKDAY_ORDER.map((day) => {
           const on = value.includes(day);
           return (
             <button key={day} type="button" aria-pressed={on}
               onClick={() => onChange(on ? value.filter((item) => item !== day) : [...value, day])}
-              className={`inline-flex h-11 w-11 items-center justify-center rounded-lg type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-md ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-surface-active'}`}>
+              className={`inline-flex h-11 min-w-0 items-center justify-center rounded-lg type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-md ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-surface-active'}`}>
               {WEEKDAYS[day]}
             </button>
           );
@@ -169,7 +171,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
   const help = durationHelp(draft);
   return (
     // Backdrop click is supplemental; Escape and the labelled close/cancel buttons are keyboard equivalents.
-    // Escape·배경 클릭은 바뀐 입력이 있으면 먼저 묻는다(leave.dismiss). 닫기·취소 버튼은 바로 닫는다.
+    // ×·Escape·배경 클릭은 바뀐 입력이 있으면 먼저 묻는다(leave.dismiss). 바닥의 취소만 바로 닫는다.
     // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog
       ref={dialogRef}
@@ -182,7 +184,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
         {/* 알림을 끄는 설명은 머리말과 아래 체크에 있다. 창 부제로 한 번 더 말하지 않는다. */}
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <h2 id={`${id}-title`} className="type-card-title text-text">{TITLE[mode]}</h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} disabled={saving} />
         </div>
         <div className="modal-body">
         <fieldset className="@container min-w-0 space-y-heading p-6">

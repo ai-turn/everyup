@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, CELL_SECONDARY, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Truncate, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { Button, CELL_SECONDARY, ConfirmDialog, SecretBox, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Truncate, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
@@ -9,9 +9,8 @@ import { api, type ApiToken, type CreatedApiToken } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { withWordBreaks } from '../../utils/wordBreaks';
 import { EXPIRY_TEXT } from '../../features/users/userDisplay';
-import { SecretBox } from '../../features/users/UserDialogs';
 import { CreatedTokenDialog, CreateTokenDialog, RenameTokenDialog } from '../../features/api-tokens/TokenDialogs';
-import { EMPTY_TOKEN, expiryLine, isExpired, lastUsedLabel, SCOPE_LABEL, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
+import { EMPTY_TOKEN, expiryLine, isExpired, lastUsedLabel, SCOPE_LABEL, serversUrl, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
 import { Ban, ChevronDown, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 type Dialog =
@@ -132,7 +131,7 @@ export function ApiTokensPage() {
   ];
 
   const revoking = dialog?.kind === 'revoke' ? dialog.token : null;
-  const exampleUrl = new URL(`${env.apiBaseUrl}/servers`, window.location.origin).href;
+  const exampleUrl = serversUrl(window.location.origin, env.apiBaseUrl, env.isDemoMode);
   return (
     <div>
       <PageHeader title="API 토큰" count={tokens?.length ?? null} compactActions>

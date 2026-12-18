@@ -32,12 +32,17 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await panel(page).getByRole('button', { name: '초대' }).click();
   const link = panel(page).getByLabel('초대 링크', { exact: true });
   await expect(link).toHaveText(/^\/invite\/demo-invite-/);
-  // 데모에는 공개 주소가 없다: 경로만 보이고 경고한다.
-  await expect(panel(page).getByText(/EVERYUP_PUBLIC_URL/)).toBeVisible();
+  // 데모에는 공개 주소가 없다: 경로만 보이고, 주소 뒤에 붙이라고 말하며, 주 버튼은 `경로 복사`다.
+  await expect(panel(page).getByText('이 EveryUp 주소 뒤에 경로를 붙여 전달하세요.')).toBeVisible();
   const row = table.getByRole('row', { name: /정도윤/ });
   await expect(row).toContainText('초대됨');
   await expect(row).toContainText('3일 남음');
   const path = (await link.textContent())!;
+  // 복사하기 전에 닫으면 한 번 묻는다(× 닫기도 같은 길이다).
+  await panel(page).getByRole('button', { name: '닫기' }).first().click();
+  const uncopied = page.getByRole('dialog', { name: '초대 링크를 복사하지 않았습니다' });
+  await uncopied.getByRole('button', { name: '돌아가기' }).click();
+  await panel(page).getByRole('button', { name: '경로 복사' }).click();
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
   await expect(panel(page)).toHaveCount(0);
 
@@ -143,7 +148,10 @@ test('row menus follow the account state, and the admin cannot lock themself out
   await table.getByRole('button', { name: '박지호 더보기' }).click();
   await page.getByRole('menuitem', { name: '비밀번호 재설정 링크 만들기' }).click();
   await expect(page.getByLabel('재설정 링크', { exact: true })).toHaveText(/^\/reset\//);
-  await page.getByRole('dialog', { name: '비밀번호 재설정 링크' }).getByRole('button', { name: '닫기' }).last().click();
+  const reset = page.getByRole('dialog', { name: '비밀번호 재설정 링크' });
+  await reset.getByRole('button', { name: '경로 복사' }).click();
+  await reset.getByRole('button', { name: '닫기' }).last().click();
+  await expect(reset).toHaveCount(0);
 
   // 비활성 행은 다시 활성화와 삭제만 있다.
   await table.getByRole('button', { name: '한예린 더보기' }).click();

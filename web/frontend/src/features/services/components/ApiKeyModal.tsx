@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, ConfirmDialog, COPY_ACTION_SUBTLE, CopyButton, IconButton } from '../../../components/common';
+import { Button, ConfirmDialog, IconButton, SecretBox } from '../../../components/common';
 import { api } from '../../../services/api';
-import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
@@ -70,28 +69,18 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
           <h2 id="agent-api-key-title" className="min-w-0 break-words type-card-title text-text">
             {agentName} · API Key
           </h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onClose} />
         </div>
 
         <div className="modal-body p-6 space-y-item">
           {loading ? (
-            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-16 rounded-lg" />
           ) : available ? (
-            <>
-              <div className="space-y-label">
-                <p className="type-caption text-text-muted">API Key</p>
-                <div className="flex items-center gap-2">
-                  <code className="flex-1 px-3 cell rounded-md bg-surface-hover text-xs font-mono text-text break-all">
-                    {apiKey}
-                  </code>
-                  <CopyButton onCopy={() => copyOrWarn(apiKey)} title="API Key 복사" className={COPY_ACTION_SUBTLE} />
-                </div>
-              </div>
-              <div className="space-y-label">
-                <p className="type-caption text-text-muted">Docker Collector 설정</p>
-                <pre className="px-3 cell rounded-md bg-surface-hover text-xs font-mono text-text whitespace-pre-wrap break-all">{`EVERYUP_AGENT_API_KEY=${apiKey}`}</pre>
-              </div>
-            </>
+            // Docker Collector에 넣는 값은 환경 변수 줄이다. 키만 따로 보이던 상자는 같은 64자를 두 번 늘어놓아 어느 쪽을 복사할지 고르게 했다.
+            <div className="space-y-label">
+              <p className="type-label text-text">Docker Collector 환경 변수</p>
+              <SecretBox value={`EVERYUP_AGENT_API_KEY=${apiKey}`} label="Docker Collector 환경 변수" toastMessage="환경 변수를 복사했습니다" />
+            </div>
           ) : (
             <div className="flex items-start gap-3 p-4 rounded-md bg-surface-hover">
               <Info className="text-attn-text icon-lead" />
@@ -101,12 +90,16 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
             </div>
           )}
 
+        </div>
+        {/* 바닥은 다른 대화 상자와 같은 틀이다(DESIGN.md §7). 재발급은 지금 키를 바로 무효화하니 본문의 큰 버튼이 아니라 보조 자리에 둔다. */}
+        <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           {!loading && (
-            <Button variant="secondary" onClick={() => setConfirmRotate(true)} loading={rotating} className="w-full">
+            <Button variant="secondary" onClick={() => setConfirmRotate(true)} loading={rotating}>
               <RefreshCw />
               API Key 재발급
             </Button>
           )}
+          <Button onClick={onClose}>닫기</Button>
         </div>
     </dialog>
       {/* 확인 창은 바깥 창의 형제다: 안에 두면 확인 창의 Escape·클릭이 바깥 창의 닫기로도 전해질 수 있다. */}

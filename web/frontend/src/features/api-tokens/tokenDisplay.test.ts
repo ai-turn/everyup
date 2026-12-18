@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curlLine, expiryHint, expiryLine, tokenExpiry } from './tokenDisplay';
+import { curlLine, expiryHint, expiryLine, serversUrl, tokenExpiry } from './tokenDisplay';
 
 const NOW = new Date('2026-12-02T03:00:00Z').getTime();
 const inDays = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
@@ -37,8 +37,12 @@ describe('expiryHint', () => {
 
 describe('curlLine', () => {
   it('puts the token in a Bearer header against this EveryUp', () => {
-    expect(curlLine('eu_abc', 'https://everyup.acme.dev', '/api/v1'))
+    expect(curlLine('eu_abc', serversUrl('https://everyup.acme.dev', '/api/v1')))
       .toBe('curl -H "Authorization: Bearer eu_abc" https://everyup.acme.dev/api/v1/servers');
-    expect(curlLine('eu_abc', 'https://x.dev', 'https://api.x.dev/api/v1')).toContain(' https://api.x.dev/api/v1/servers');
+    expect(serversUrl('https://x.dev', 'https://api.x.dev/api/v1')).toBe('https://api.x.dev/api/v1/servers');
+  });
+
+  it('shows a placeholder host in the static demo', () => {
+    expect(serversUrl('https://ai-turn.github.io', '/api/v1', true)).toBe('<EveryUp 주소>/api/v1/servers');
   });
 });

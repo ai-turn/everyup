@@ -70,3 +70,10 @@ export const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
  * (브라우저의 지금 주소는 프록시 뒤의 내부 주소일 수 있어 대신 붙이지 않는다).
  */
 export const linkText = (link: UserLink) => ({ text: link.url || link.path, relative: !link.url });
+
+/** 링크의 이름과 바닥 복사 버튼의 이름. 공개 주소(EVERYUP_PUBLIC_URL)가 없으면 경로만 있어 `경로 복사`다. */
+export function linkCopy(link: UserLink) {
+  const { text, relative } = linkText(link);
+  const noun = link.kind === 'invite' ? '초대 링크' : '재설정 링크';
+  return { text, relative, noun, label: relative ? '경로 복사' : '링크 복사' };
+}
