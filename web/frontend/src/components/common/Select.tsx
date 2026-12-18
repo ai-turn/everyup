@@ -52,8 +52,8 @@ const TRIGGER_SIZE = {
 } as const;
 
 /** App-styled listbox that preserves native option and change-event semantics. */
-/** 목록 최대 높이(px, max-h-64)와 트리거와의 간격. */
-const MENU_MAX_HEIGHT = 256;
+/** 목록 최대 높이(px, 22rem)와 트리거와의 간격. 데스크톱 36px 줄 9.5개라 마지막 줄이 걸쳐 보인다. 화면 공간이 모자라면 그만큼 줄인다. */
+const MENU_MAX_HEIGHT = 352;
 const MENU_GAP = 4;
 
 export function Select({
@@ -234,11 +234,14 @@ export function Select({
         <ChevronDown className={`${disabled ? 'text-text-faint' : 'text-text-muted'} transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button></Tooltip>
       {open && createPortal(
-        // 목록 끝에서 휠이 뒤의 화면까지 굴리지 않고(overscroll-contain), 넘치면 가장자리를 흐린다(scroll-fade-y). 바깥 모서리 8px - 안쪽 여백 4px = 선택지 모서리 4px.
-        <div ref={menuRef} id={menuId} role="listbox" aria-label={ariaLabel} style={position}
+        // 바깥은 불투명한 표면(테두리·바탕·그림자), 안쪽이 스크롤 영역이다. 끝 표식(scroll-fade-y)의 흐림이 표면까지 걸리면
+        // 목록 가장자리가 투명해져 뒤의 글자가 비쳤다(감사 로그 종류 필터). 바깥 모서리 8px - 안쪽 여백 4px = 선택지 모서리 4px.
+        <div ref={menuRef} style={position}
           // 선택지를 눌러도 포커스가 트리거에 남아야 한다(포커스가 떠나면 목록이 닫혀 클릭이 닿지 않는다). 브라우저마다 포커스를 옮기는 이벤트가 달라 둘 다 막는다.
           onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}
-          className="scroll-fade-y fixed z-popover overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-1 shadow-lg">
+          className="fixed z-popover flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-lg">
+        {/* 목록 끝에서 휠이 뒤의 화면까지 굴리지 않는다(overscroll-contain). */}
+        <div id={menuId} role="listbox" aria-label={ariaLabel} data-scroll-y className="scroll-fade-y min-h-0 overflow-y-auto overscroll-contain p-1">
           {sectionsOf(options).map((section) => {
             const items = section.options.map((option) => {
               const index = options.indexOf(option);
@@ -267,6 +270,7 @@ export function Select({
               </div>
             );
           })}
+        </div>
         </div>,
         portalTarget ?? document.body,
       )}

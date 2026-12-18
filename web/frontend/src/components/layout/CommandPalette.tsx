@@ -200,11 +200,13 @@ export function CommandPalette() {
           placeholder="서버, 대상, 메뉴 검색…"
           className="min-w-0 flex-1 bg-transparent py-3.5 type-control max-sm:text-base text-text outline-none placeholder:text-text-faint"
         />
+        {/* 결과 수를 화면에도 보인다. 낭독은 바닥 줄의 상태가 맡는다. 휴대폰에서는 결과가 7줄쯤만 보여 나머지가 있는지 알 수 없었다. */}
+        {query && filtered.length > 0 && <span aria-hidden="true" className="shrink-0 whitespace-nowrap type-caption tabular-nums text-text-faint">{filtered.length}개</span>}
         <kbd aria-hidden="true" className={KBD}>Esc</kbd>
       </div>
 
       {/* Results. 결과는 Tab 지점이 아니다: 포커스는 검색 칸에 있고 ↑↓가 aria-activedescendant로 고른다.
-          높이는 줄 경계에서 끝나지 않게 잡아(휴대폰 44px 줄 6.8개, 넓은 화면 36px 줄 8.7개) 아래 줄이 조금 보여 더 있음을 알린다. */}
+          높이는 줄 경계에서 끝나지 않게 잡아(휴대폰 44px 줄 6.8개, 넓은 화면 36px 줄 8.7개) 아래 줄이 조금 보이고, 넘치면 끝 표식(scroll-fade-y)을 둔다. */}
       {filtered.length === 0 ? (
         <p className="px-4 py-8 text-center type-body text-pretty text-text-muted">{emptyText}</p>
       ) : (
@@ -213,7 +215,8 @@ export function CommandPalette() {
           ref={listRef}
           role="listbox"
           aria-label="검색 결과"
-          className="max-h-[min(19rem,calc(82dvh-7rem))] overflow-y-auto overscroll-contain py-1.5 sm:max-h-[min(20rem,calc(82dvh-7rem))]"
+          data-scroll-y
+          className="scroll-fade-y max-h-[min(19rem,calc(82dvh-7rem))] overflow-y-auto overscroll-contain py-1.5 sm:max-h-[min(20rem,calc(82dvh-7rem))]"
         >
           {filtered.map((item, i) => (
             <div

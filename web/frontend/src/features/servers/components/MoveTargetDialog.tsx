@@ -92,7 +92,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
     </div>
   ) : (
     <fieldset aria-describedby={needsPick && !selected ? 'move-target-pick' : undefined}>
-      <legend className="mb-label type-label text-text-muted">옮길 서버</legend>
+      <legend className="mb-label type-label text-text-muted">옮길 서버 ({choices.servers.length}개)</legend>
       {needsPick && !selected && <p id="move-target-pick" className="mb-label type-body text-crit-text">옮길 서버를 선택하세요.</p>}
       <ul className="-mx-2">
         {choices.servers.map((server) => {
