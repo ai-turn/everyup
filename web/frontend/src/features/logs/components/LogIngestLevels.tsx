@@ -76,7 +76,8 @@ export function LogIngestLevels(source: Source) {
   }
 
   // 저장할 것이 없으면 저장을 끈다. 편집을 열자마자 켜져 있으면 바꾸지 않은 값도 저장할 수 있었다.
-  const changed = saved === null || draft.length !== saved.length || draft.some(l => !saved.includes(l));
+  const savedSet = new Set(saved);
+  const changed = saved === null || draft.length !== savedSet.size || draft.some(l => !savedSet.has(l));
   return (
     <div className="flex flex-col gap-label py-2">
       {/* 여러 개를 고르는 칸은 체크박스다(DESIGN.md §4.1 다중 선택). 강조색 채움은 저장 한 곳에만 쓴다: 고른 레벨까지
