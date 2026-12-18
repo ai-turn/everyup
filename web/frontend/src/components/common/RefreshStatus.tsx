@@ -84,8 +84,9 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
       {onAutoRefreshChange && (
         // 보이는 이름은 `자동 갱신`이고, 스위치의 이름과 툴팁은 그 뒤에 주기를 붙인다(이름이 보이는 글자로 시작한다). 글자를 눌러도 켜고 끈다.
         <label className="flex min-h-11 cursor-pointer items-center gap-1.5 type-caption text-text-muted sm:min-h-6">
-          <Toggle checked={Boolean(autoRefresh)} onChange={onAutoRefreshChange} ariaLabel="자동 갱신(30초마다)" title="자동 갱신(30초마다)" />
+          {/* 글자가 스위치 앞이다: 오른쪽 끝에 붙는 묶음에서 끝이 스위치 모양이라 옆 버튼들과 같은 선에 선다. 글자가 끝이면 여백선에 붙어 잘린 듯 보였다. */}
           {short ? '자동' : '자동 갱신'}
+          <Toggle checked={Boolean(autoRefresh)} onChange={onAutoRefreshChange} ariaLabel="자동 갱신(30초마다)" title="자동 갱신(30초마다)" />
         </label>
       )}
     </div>
