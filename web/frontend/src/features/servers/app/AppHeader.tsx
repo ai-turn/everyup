@@ -50,7 +50,7 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
         { label: 'API Key', value: <>
           {/* 키 값은 잘라도 되는 보조 값이다(접두어만 보이는 값). 없으면 `-`와 까닭이다(§2.8, 인프라 연결 정보와 같은 말). */}
           {connection.apiKeyMasked ? <Truncate text={connection.apiKeyMasked} className="font-mono" /> : <NoValue reason="저장된 키 없음" />}
-          <span className="ml-auto"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />API Key 재발급</Button></ViewerLock></span>
+          <span className="shrink-0"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />API Key 재발급</Button></ViewerLock></span>
         </> },
         { label: '수집 데이터', value: signalList(app.signals) },
         ...(app.signals.includes('logs') ? [{ label: '수집 레벨', value: <LogIngestLevels observedServiceId={app.id} /> }] : []),

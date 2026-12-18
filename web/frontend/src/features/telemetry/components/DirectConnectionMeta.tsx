@@ -66,9 +66,10 @@ export function DirectConnectionMeta({
           label: 'API Key',
           value: (
             // 키는 자르지 않는다(가린 키라 짧고, 잘리면 다시 읽을 길이 없었다). 좁으면 버튼이 다음 줄로 내려간다.
-            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+            // 버튼은 키 바로 뒤다. 칸 끝에 두면 키와 200px 떨어졌다.
+            <span className="flex min-w-0 flex-wrap items-center gap-x-3">
               {apiKeyMasked ? <span className="min-w-0 break-all font-mono">{apiKeyMasked}</span> : <NoValue reason="저장된 키 없음" />}
-              <AdminOnly><Button variant="ghost" className="ml-auto" onClick={onRotateKey}><KeyRound />API Key 재발급</Button></AdminOnly>
+              <AdminOnly><Button variant="ghost" onClick={onRotateKey}><KeyRound />API Key 재발급</Button></AdminOnly>
             </span>
           ),
         },

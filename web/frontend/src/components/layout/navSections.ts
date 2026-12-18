@@ -32,7 +32,8 @@ export const NAV_SECTIONS: NavSection[] = [
   { to: '/', label: '개요', icon: LayoutDashboard, mobile: 'bottom' },
   // 앱 로그(/logs)는 사이드바에 없는 서버 섹션의 화면이다(설계 6.6). Docker 환경은 서버다(ADR 0012).
   { to: '/servers', label: '서버', icon: Server, mobile: 'bottom', aliases: ['/logs'] },
-  { to: '/alerts', label: '알림', icon: Bell, mobile: 'bottom' },
+  // 알림 링크의 장애 확인 화면(/incidents/:id)은 알림 섹션에 담긴다.
+  { to: '/alerts', label: '알림', icon: Bell, mobile: 'bottom', aliases: ['/incidents'] },
   { to: '/settings', label: '환경 설정', icon: Settings, mobile: 'more',
     // 순서는 환경 설정 홈의 `관리` 목록과 같다(사용자 → API 토큰 → 감사 로그 → 점검 시간).
     children: [

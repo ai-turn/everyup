@@ -1,6 +1,6 @@
 import type { StatusTone } from '../../components/common';
 import type { Acknowledgement, IncidentEvent, IncidentView, RepeatState } from '../../services/api';
-import { formatClock, formatIncidentTime } from '../../utils/incidentFormat';
+import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { formatSeconds } from '../uptime/monitorKind';
 
 /**
@@ -37,14 +37,17 @@ export function ackLabel(ack: Acknowledgement): string {
 }
 
 /**
- * 알림 링크 화면(`/incidents/:id`)의 제목. 대상이 먼저 나와야 어느 장애인지 안다: "Checkout API 장애를 확인하기 전입니다".
- * `mine`은 방금 이 화면에서 확인했을 때다.
+ * 알림 링크 화면(`/incidents/:id`)의 상태 줄 뒤 사실들: `시작 12:41`, `경과 45분`(복구됐으면 `지속 1시간`), `규칙 CPU 높음`.
+ * 시각은 다른 화면처럼 오늘이면 시:분, 그 전이면 날짜를 붙인다.
  */
-export function ackPageTitle(incident: Pick<IncidentView, 'targetName' | 'resolvedAt' | 'ack'>, mine: boolean): string {
-  const target = `${incident.targetName} 장애`;
-  if (incident.resolvedAt) return `${target}는 이미 복구되었습니다`;
-  if (!incident.ack) return `${target}를 확인하기 전입니다`;
-  return mine ? `${target}를 확인했습니다` : `${target}는 ${ackLabel(incident.ack)}했습니다`;
+export function incidentFacts(incident: Pick<IncidentView, 'startedAt' | 'resolvedAt' | 'rule'>, now = Date.now()): string[] {
+  const end = incident.resolvedAt ? Date.parse(incident.resolvedAt) : now;
+  const seconds = Math.max(0, Math.round((end - Date.parse(incident.startedAt)) / 1000));
+  return [
+    `시작 ${ackTime(incident.startedAt)}`,
+    `${incident.resolvedAt ? '지속' : '경과'} ${formatDuration(seconds)}`,
+    ...(incident.rule ? [`규칙 ${incident.rule}`] : []),
+  ];
 }
 
 /** 장애 이력 행의 둘째 줄: "12:41, 알림 링크" */

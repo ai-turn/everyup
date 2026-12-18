@@ -52,9 +52,9 @@ export function LogIngestLevels(source: Source) {
   if (draft === null && saved === null && loadFailed) {
     return (
       // 칸 자리의 조회 실패는 `확인 불가`다(DESIGN §2.7). 문장을 경고색으로 칠하지 않는다(§5.3).
-      <div role="status" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+      <div role="status" className="flex min-w-0 flex-wrap items-center gap-x-3">
         <span className="type-body text-text">확인 불가</span>
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setAttempt(n => n + 1)}>다시 시도</Button>
+        <Button variant="ghost" size="sm" onClick={() => setAttempt(n => n + 1)}>다시 시도</Button>
       </div>
     );
   }
@@ -62,13 +62,13 @@ export function LogIngestLevels(source: Source) {
   if (draft === null) {
     const shown = LEVELS.filter(l => saved?.includes(l)).join(', ');
     return (
-      // The levels truncate before the button moves; the button wraps below only when
-      // not even 4rem of them fits (200% text on a phone) instead of pushing past the row.
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+      // 버튼은 값 바로 뒤 12px이다. 칸 끝(`ml-auto`)에 두면 넓은 화면에서 값과 128px 넘게 떨어져 무엇을 바꾸는지 읽히지 않았다.
+      // 레벨 목록이 길면 버튼을 밀어내기 전에 목록이 잘린다.
+      <div className="flex min-w-0 items-center gap-3">
         {/* 잘렸을 때만 힌트와 Tab 지점이 생긴다(Truncate). 다 보이는 레벨에 같은 글자의 힌트를 두지 않는다. */}
         <Truncate text={saved === null ? '불러오는 중…' : saved.length === 0 ? '전체' : shown}
-          className={`flex-[1_1_4rem] ${saved === null ? 'text-text-faint' : saved.length > 0 ? 'font-mono' : ''}`} />
-        <Button collapseLabel variant="ghost" className="ml-auto" disabled={saved === null} onClick={() => setDraft(saved ?? [])}>
+          className={`${saved === null ? 'text-text-faint' : saved.length > 0 ? 'font-mono' : ''}`} />
+        <Button collapseLabel variant="ghost" className="shrink-0" disabled={saved === null} onClick={() => setDraft(saved ?? [])}>
           <SlidersHorizontal />변경
         </Button>
       </div>
@@ -79,7 +79,8 @@ export function LogIngestLevels(source: Source) {
   const savedSet = new Set(saved);
   const changed = saved === null || draft.length !== savedSet.size || draft.some(l => !savedSet.has(l));
   return (
-    <div className="flex flex-col gap-label py-2">
+    // data-editing: DetailMeta가 이 행을 전체 폭으로 펴고 라벨을 위에 둔다.
+    <div data-editing className="flex flex-col gap-label">
       {/* 여러 개를 고르는 칸은 체크박스다(DESIGN.md §4.1 다중 선택). 강조색 채움은 저장 한 곳에만 쓴다: 고른 레벨까지
           채우면 저장과 같은 모양이라 무엇이 주 버튼인지 읽히지 않았다(디자인 점검 K). 고른 칸은 체크와 1px 강조선이 말한다. */}
       <fieldset className="flex flex-wrap gap-1.5">
