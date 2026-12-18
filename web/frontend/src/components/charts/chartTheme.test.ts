@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { getSeriesDash, metricDisplayUnit, niceTicks, windowGaps } from './chartTheme';
+import { describe, expect, it, test } from 'vitest';
+import { edgeTickAnchor, getSeriesDash, metricDisplayUnit, niceTicks, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -35,4 +35,14 @@ test('a slower collection interval is not a gap: 5-minute samples before 1-minut
   const minute = 60_000;
   const times = [...Array.from({ length: 60 }, (_, i) => i * 5 * minute), ...Array.from({ length: 60 }, (_, i) => 300 * minute + i * minute)];
   expect(windowGaps(times, [0, 360 * minute])).toEqual([]);
+});
+
+describe('edgeTickAnchor', () => {
+  const window: [number, number] = [0, 600];
+  it('keeps a tick near either end inside the plot and centers the rest', () => {
+    expect(edgeTickAnchor(590, window, 600)).toBe('end');
+    expect(edgeTickAnchor(5, window, 600)).toBe('start');
+    expect(edgeTickAnchor(300, window, 600)).toBe('middle');
+    expect(edgeTickAnchor(300, [5, 5], 600)).toBe('middle');
+  });
 });

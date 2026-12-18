@@ -952,7 +952,7 @@ const { rows, gaps } = splitGaps(data);              // 행마다 t(epoch ms)
 |--------|------|
 | `useChartTheme()` | CSS var를 읽어 `{gridColor, tickColor, surfaceColor, primaryColor, errorColor, warnColor}`(`surfaceColor`는 누적 막대 사이 헤어라인과 활성 점 테두리, `errorColor`·`warnColor`는 상태 채움 §1.4). 값이 `var(--토큰)`이라 테마를 바꿔도 다시 그릴 필요가 없다(구독하지 않는다) |
 | `gridProps` `xAxisProps` `yAxisProps` `tooltipCursor` | 축·그리드 |
-| `timeXAxisProps` `timeTicks` `formatTimeTick` `formatTimeLabel` | 숫자 시간축 — 정시 눈금, 24시간제, 툴팁 제목에 날짜. 좁은 차트에서는 이름 사이가 24px보다 좁으면 같은 간격으로 건너뛴다(`minTickGap` + `equidistantPreserveStart`, 390px 인프라 차트는 17:00·19:00·21:00) |
+| `timeXAxisProps` `timeTicks` `formatTimeTick` `formatTimeLabel` | 숫자 시간축 — 정시 눈금, 24시간제, 툴팁 제목에 날짜. 플롯 끝에서 20px 안의 눈금은 글자 끝(오른쪽)·글자 시작(왼쪽)을 눈금에 맞춰 카드 밖으로 잘리지 않는다(`edgeTickAnchor`, 2026-12-18: 창 끝 3분 앞의 `21:00`이 `21:0`으로 잘렸다). 좁은 차트에서는 이름 사이가 24px보다 좁으면 같은 간격으로 건너뛴다(`minTickGap` + `equidistantPreserveStart`, 390px 인프라 차트는 17:00·19:00·21:00) |
 | `niceYAxis` `niceTicks` | Y축 눈금 1·2·2.5·5×10ⁿ (0·25·50·75·100) |
 | `splitGaps` `fillBuckets` | 공백·빈 버킷 |
 | `rangeAreas` `thresholdLines` `ruleMarks` `thresholdKey` `areaGradient` `OPERATOR_LABEL` | 공백 음영(라벨 없음), 알림 임계값 점선(라벨 없음, 색은 규칙 심각도), 기준선 이름표(카드 머리), 채움 그라데이션, 임계값 연산자 기호 |
@@ -1223,7 +1223,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 
 **컨테이너의 첫 탭은 `개요`다**(G안 2026-11-29, `ContainerTabs`): 응답하지 않는 동안만 맨 위에 장애 요약 띠(`IncidentFigures`, 2026-12-18: 테두리 하나에 `응답 없음 지속`(crit) · `마지막 정상 응답` 두 `Stat`을 24px 간격으로 두고, 아래 한 줄에 중립 13/500 `재시작 4회 · 7일 장애 1건 · 복구 0건`. 같은 무게의 상자 넷이던 때는 재시작 횟수가 장애 지속과 같은 급으로 읽혔고 단위가 `4 회`, `1 건 · 복구 0`으로 떨어졌다), 그 아래 업타임(수치 + 90일 띠, 한 구역), 응답 시간(장애 구간은 `incident-band`), 맨 아래 `최근 로그`(마지막 여덟 줄, mono, `전체 로그`는 로그 탭) | `이벤트`(상태 변경·배포·알림 발송·복구 알림, 새것부터 여덟, `AgentFailureHistory`. Collector 자신의 기록(하트비트, 등록·동기화, OTel 설정)은 빼고, 원문 메시지는 자르지 않는 흐린 둘째 줄 `type-caption-stack text-text-faint`다). 알림 발송만 보이던 `최근 알림 기록`(아이콘 타일 + 설명)을 대신한다.
 
-**서버 머리말**(G안): 이름(h1) → 설명 → 한 줄 메타 `상태 · 원인 | 연결 방식과 대상 수 | 수집 중인 기능`(세로선으로 나눈다). 원인은 확인 필요·대기일 때만이다: 장애의 원인은 개요 배너 한 곳이다(위 장애 우선 배치). Docker Collector 설치 전에는(모니터·앱도 없으면) 수집 중인 기능 칸을 비우고, 설정 가이드의 2단계도 수신 안내 없이 `설치 대기`다. 갱신 상태는 넓은 화면에서 상단 줄 오른쪽이다. 메타는 `md` 이상에서 줄을 바꾸지 않는 한 줄이다(넘치면 세로선이 다음 줄 맨 앞에 남았다): 원인 문구가 먼저 줄고(`md:truncate`) 잘리면 `Tooltip overflow`로 읽는다. `md` 미만은 항목마다 한 줄이다. 원인 링크의 누르는 높이는 줄 높이 대신 `before:`로 터치 44px·그 밖 24px을 만들어 상태 줄 간격이 고르다.
+**서버 머리말**(G안): 이름(h1) → 설명 → 한 줄 메타 `상태 · 원인 | 연결 방식과 대상 수 | 수집 중인 기능`(세로선으로 나눈다). 원인은 확인 필요·대기일 때만이다: 장애의 원인은 개요 배너 한 곳이다(위 장애 우선 배치). 대신 배너가 없는 탭에서는 상태가 배너로 가는 링크다: `■ 장애 원인 보기 ›`(밑줄, 개요로 간다). 원인 문장을 되풀이하지 않으면서 원인을 찾을 길을 남긴다. 배너가 있는 개요(와 Docker 서버의 컨테이너 탭)에서는 링크를 두지 않는다. Docker Collector 설치 전에는(모니터·앱도 없으면) 수집 중인 기능 칸을 비우고, 설정 가이드의 2단계도 수신 안내 없이 `설치 대기`다. 갱신 상태는 넓은 화면에서 상단 줄 오른쪽이다. 메타는 `md` 이상에서 줄을 바꾸지 않는 한 줄이다(넘치면 세로선이 다음 줄 맨 앞에 남았다): 원인 문구가 먼저 줄고(`md:truncate`) 잘리면 `Tooltip overflow`로 읽는다. `md` 미만은 항목마다 한 줄이다. 원인 링크의 누르는 높이는 줄 높이 대신 `before:`로 터치 44px·그 밖 24px을 만들어 상태 줄 간격이 고르다.
 
 **대상이 없는 서버** — 개요 탭은 `EmptyState` 하나다: `아직 연결한 기능이 없습니다`, 주 버튼은 설치가 필요 없는 `업타임 모니터 추가`이고, 나머지 네 기능의 `{기능} 연결`과, Docker Collector가 없으면 `Docker Collector 설치`가 secondary로 옆에 있다. 모두 그 기능의 탭으로 옮기면서 대화 상자를 연다(2026-11-22: 예전에는 업타임만 버튼이고 다른 기능은 `각 탭에서 연결합니다`라는 문장뿐이었다).
 

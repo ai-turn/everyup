@@ -171,8 +171,11 @@ test.describe('at 1440x1000', () => {
     for (const path of ['', '/uptime', '/logs']) {
       await page.goto(`./servers/${EDGE}${path}`);
       await expect(serverHeader(page).getByRole('link', { name: /Checkout API 응답 없음/ })).toHaveCount(0);
+      // 다른 탭에서는 머리말의 `장애`가 배너로 가는 링크다. 배너가 바로 아래인 개요에는 두지 않는다.
+      await expect(serverHeader(page).getByRole('link', { name: '장애 원인 보기' })).toHaveCount(path ? 1 : 0);
     }
-    await page.goto(`./servers/${EDGE}`);
+    await serverHeader(page).getByRole('link', { name: '장애 원인 보기' }).click();
+    await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}$`));
     await page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /Checkout API 응답 없음/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
   });
