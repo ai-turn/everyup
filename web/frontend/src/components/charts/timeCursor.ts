@@ -13,8 +13,8 @@ const noop = () => {};
 export const useTimeCursor = () => useContext(SetTime) ?? noop;
 
 /** 플롯 영역의 테두리 — Y축 폭(yAxisProps 44px)과 X축 높이(30px)를 뺀 자리. 오버레이는 이 상자에 맞춘다. */
-export const plotInset = (margin: { top: number; right: number; left: number } = CHART_MARGIN) =>
-  ({ left: 44 + margin.left, right: margin.right, top: margin.top, bottom: 30 });
+export const plotInset = (margin: { top: number; right: number; left: number; bottom?: number } = CHART_MARGIN, yWidth = 44, xAxisHeight = 30) =>
+  ({ left: yWidth + margin.left, right: margin.right, top: margin.top, bottom: xAxisHeight + (margin.bottom ?? 0) });
 export type PlotInset = ReturnType<typeof plotInset>;
 
 /** 포인터 x → 플롯 위 시각. 플롯 밖(Y축 눈금 위)이면 null. */

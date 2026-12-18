@@ -51,7 +51,7 @@
   --chart-4: #6a6a74;
   --chart-5: #1d7fa3;
   --deploy-marker: #1f5ce4;
-  --incident-band: rgba(207, 58, 58, 0.08);
+  --incident-band: rgba(207, 58, 58, 0.14);
   --uptime-ok: #1f8f5a;
   --uptime-fail: #cf3a3a;
   --uptime-no-data: #dfdfe3;
@@ -97,7 +97,7 @@
   --chart-4: #8a8a93;
   --chart-5: #40b7cc;
   --deploy-marker: #6b9dfb;
-  --incident-band: rgba(239, 100, 97, 0.1);
+  --incident-band: rgba(239, 100, 97, 0.18);
   --uptime-ok: #3fb57a;
   --uptime-fail: #ef6461;
   --uptime-no-data: #34343a;
@@ -146,7 +146,7 @@
   --chart-4: #7b7e92;
   --chart-5: #0087c5;
   --deploy-marker: #1e66f5;
-  --incident-band: rgba(210, 15, 57, 0.08);
+  --incident-band: rgba(210, 15, 57, 0.14);
   --uptime-ok: #208500;
   --uptime-fail: #d20f39;
   --uptime-no-data: #dce0ea;
@@ -189,7 +189,7 @@
   --chart-4: #9399b2;
   --chart-5: #89dceb;
   --deploy-marker: #89b4fa;
-  --incident-band: rgba(243, 139, 168, 0.1);
+  --incident-band: rgba(243, 139, 168, 0.2);
   --uptime-ok: #a6e3a1;
   --uptime-fail: #f38ba8;
   --uptime-no-data: #45475a;
@@ -242,7 +242,7 @@
   --chart-4: #8592b8;
   --chart-5: #8be9fd;
   --deploy-marker: #8be9fd;
-  --incident-band: rgba(255, 85, 85, 0.1);
+  --incident-band: rgba(255, 85, 85, 0.2);
   --uptime-ok: #50fa7b;
   --uptime-fail: #ff5555;
   --uptime-no-data: #414457;
@@ -290,7 +290,7 @@
   --chart-4: #737aa2;
   --chart-5: #bb9af7;
   --deploy-marker: #7dcfff;
-  --incident-band: rgba(247, 118, 142, 0.1);
+  --incident-band: rgba(247, 118, 142, 0.2);
   --uptime-ok: #9ece6a;
   --uptime-fail: #f7768e;
   --uptime-no-data: #3b4261;
@@ -339,7 +339,7 @@
   --chart-4: #928374;
   --chart-5: #d3869b;
   --deploy-marker: #8ec07c;
-  --incident-band: rgba(251, 73, 52, 0.1);
+  --incident-band: rgba(251, 73, 52, 0.2);
   --uptime-ok: #b8bb26;
   --uptime-fail: #fb5844;
   --uptime-no-data: #49423e;
@@ -394,7 +394,7 @@
   --chart-4: #798686;
   --chart-5: #13958c;
   --deploy-marker: #6c71c4;
-  --incident-band: rgba(220, 50, 47, 0.08);
+  --incident-band: rgba(220, 50, 47, 0.14);
   --uptime-ok: #00857d;
   --uptime-fail: #d3302d;
   --uptime-no-data: #e8e7d9;

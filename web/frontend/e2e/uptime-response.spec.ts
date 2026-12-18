@@ -139,6 +139,11 @@ test('failures in the window are listed with time, checks and message, and highl
   ]);
   await page.goto('./servers/server-1/monitors/http-monitor');
   const card = cardFor(page);
+  // 띠·파선에 이름표가 있어 목록은 접혀 있다.
+  const labels = card.locator('[data-chart-label]');
+  await expect(labels.filter({ hasText: /^장애 \d{2}:\d{2}–\d{2}:\d{2}$/ })).toHaveCount(1);
+  await expect(labels.filter({ hasText: /^실패 \d+회$/ })).toHaveCount(1);
+  await card.getByRole('button', { name: '이 기간의 실패 2건 보기' }).click();
   const list = card.getByRole('list', { name: '이 기간의 실패' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await expect(list.locator('[data-response-event="failure"]')).toContainText('HTTP 503, upstream connect error');

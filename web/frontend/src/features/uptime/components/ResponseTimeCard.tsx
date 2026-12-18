@@ -5,9 +5,9 @@ import { useId, useState, type ReactNode } from 'react';
 import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { TimelineIncident } from '../../../services/api';
 import {
-  CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartCard, ChartEmpty, ChartSkeleton,
-  OPERATOR_LABEL, formatAxisValue, formatTimeLabel, formatTimeTick, gridProps, lineProps,
-  niceTicks, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
+  CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
+  OPERATOR_LABEL, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, lineProps,
+  niceTicks, plotInset, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
 import { Button, Stat } from '../../../components/common';
 import { Tooltip as HintTooltip } from '../../../components/common/Tooltip';
@@ -48,8 +48,8 @@ interface ResponseTimeCardProps {
 }
 
 const number = (value: number) => Math.round(value).toLocaleString();
-// 실패 목록은 처음 몇 건만 보이고 나머지는 펼친다. 카드 안의 작은 스크롤 영역은 휠·터치가 갇히고 끝이 보이지 않았다.
-const EVENTS_SHOWN = 5;
+const MARGIN = { ...CHART_MARGIN, top: 12, right: 12 };
+const INSET = plotInset(MARGIN);
 
 function responseAxis(values: number[]) {
   if (!values.length) return { domain: [0, 100] as [number, number], ticks: [0, 25, 50, 75, 100], interval: 0 };
@@ -88,11 +88,10 @@ function ResponseTooltip({ point, color, messages, outage }: { point?: ResponseP
 }
 
 export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents = [], failures = [], thresholds = [], loading = false, unavailable = false, notice, controls, headingLevel = 'h2' }: ResponseTimeCardProps) {
-  const SubHeading = headingLevel === 'h2' ? 'h3' : 'h4';
   const theme = useChartTheme();
   const id = useId();
   const [focused, setFocused] = useState<string | null>(null);
-  const [allEvents, setAllEvents] = useState(false);
+  const [showEvents, setShowEvents] = useState(false);
   const domain: [number, number] = [Math.floor(window[0] / bucketMs) * bucketMs, window[1]];
   const points = responsePoints(slots, domain, bucketMs);
   const values = slots.flatMap((slot) => slot.latencyMs === null ? [] : [slot.latencyMs]);
@@ -124,13 +123,31 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
   const events = [...outages, ...grouped].sort((a, b) => b.from - a.from);
   const messagesAt = (point: ResponsePoint) => [...new Set(events
     .filter((event) => point.t <= event.to && point.end > event.from && event.message).map((event) => event.message))];
-  const missing = points.some((point, index) => point.missing && index > 0 && index < points.length - 1);
+  // 겹친 표시의 이름표(범례 대신): 장애 띠 위쪽 안에 `장애 22:18~`, 실패한 체크 파선 묶음 위에 `실패 3회`, 가장 넓은 수집 공백에 시각.
+  const clusters = failureBuckets.reduce<ResponsePoint[][]>((groups, point) => {
+    const last = groups[groups.length - 1];
+    if (last && point.t - last[last.length - 1].t <= 3 * bucketMs) last.push(point); else groups.push([point]);
+    return groups;
+  }, []);
+  const missingRuns = points.reduce<[number, number][]>((runs, point, index) => {
+    if (!point.missing) return runs;
+    const last = runs[runs.length - 1];
+    if (last && points[index - 1]?.missing) last[1] = point.end; else runs.push([point.t, point.end]);
+    return runs;
+  }, []);
+  const gap = gapNote(missingRuns, domain);
+  const spans = [
+    ...outages.map((outage) => ({ id: outage.key, x1: outage.from, x2: outage.to, band: true, tone: 'crit' as const,
+      text: `장애 ${formatTimeTick(outage.from)}${outage.active ? '~' : `–${formatTimeTick(outage.to)}`}` })),
+    ...clusters.map((group) => ({ id: `failure-${group[0].t}`, tone: 'attn' as const,
+      x1: (group[0].t + group[group.length - 1].end) / 2, text: `실패 ${number(group.reduce((sum, point) => sum + point.failedChecks, 0))}회` })),
+    ...(gap ? [gap] : []),
+  ];
   const timezone = new Intl.DateTimeFormat('ko-KR', { timeZoneName: 'short' }).formatToParts(window[1]).find((part) => part.type === 'timeZoneName')?.value;
   const at = (t: number) => new Date(t).toDateString() === new Date(window[1]).toDateString() ? formatTimeTick(t) : formatDateTime(t);
 
   return (
-    <ChartCard as={headingLevel} title="응답 시간" unit={caption} right={controls}
-      description={thresholdKey(ruleMarks(visibleThresholds, 'ms'))}>
+    <ChartCard as={headingLevel} title="응답 시간" unit={caption} right={controls}>
       {/* 조회 실패 안내 → 차트 16px */}
       <div className="space-y-heading">
       {notice}
@@ -146,7 +163,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
           <figure aria-labelledby={`${id}-description`} className="relative">
             <figcaption id={`${id}-description`} className="sr-only">응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.</figcaption>
             <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-              <ComposedChart data={points} margin={{ ...CHART_MARGIN, top: 12, right: 12 }} accessibilityLayer aria-label="응답 시간 추이. 좌우 방향키로 시간대 이동">
+              <ComposedChart data={points} margin={MARGIN} accessibilityLayer aria-label="응답 시간 추이. 좌우 방향키로 시간대 이동">
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, domain)} minTickGap={40} interval="preserveStartEnd" />
                 <YAxis {...yAxisProps(theme)} {...axis} allowDataOverflow tickFormatter={(value) => formatAxisValue(value, 'ms')} />
@@ -169,23 +186,19 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                 ))}
               </ComposedChart>
             </ResponsiveContainer>
+            <ChartAnnotations inset={INSET} x={domain} y={axis.domain} curves={[points.map((point) => [point.t, point.latencyMs])]}
+              lines={ruleLabels(visibleThresholds, 'ms', number)} spans={spans} />
             {values.length === 0 && <p className="pointer-events-none absolute inset-x-12 top-1/2 -translate-y-1/2 text-center type-body text-text-muted">성공한 응답이 없습니다</p>}
           </figure>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 type-caption text-text-muted">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {/* 견본은 그림과 같은 토큰이다(선 chart-1, 장애 배경 incident-band, 실패한 체크 attn 파선). */}
-              <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 bg-chart-1" />{caption}</span>
-              {outages.length > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs bg-incident-band" />장애 구간</span>}
-              {failureBuckets.length > 0 && <span className="inline-flex items-center gap-1.5"><span className="h-3 border-l border-dashed border-attn" />실패한 체크</span>}
-              {missing && <span>빈 구간은 수집 데이터 없음</span>}
-            </div>
-            <span className="tabular-nums">{formatDateTime(window[0])} ~ {formatDateTime(window[1])} · {timezone}</span>
-          </div>
+          <p className="mt-3 text-right type-caption tabular-nums text-text-muted">{formatDateTime(window[0])} ~ {formatDateTime(window[1])} · {timezone}</p>
+          {/* 띠·파선에 이름표가 있어 목록은 접어 둔다(장애는 바로 위 장애 이력 표와 같은 내용이다). 펼치면 행에 올린 포인터가 차트의 표시를 굵힌다. */}
           {events.length > 0 && (
-            <div className="mt-6 space-y-intra">
-              <SubHeading className="type-label-sm text-text">이 기간의 실패 {events.length}건</SubHeading>
-              <ul aria-label="이 기간의 실패">
-                {(allEvents ? events : events.slice(0, EVENTS_SHOWN)).map((event) => (
+            <div className="mt-4 space-y-intra">
+              <Button size="sm" variant="ghost" className="-ms-2" aria-expanded={showEvents} onClick={() => setShowEvents((value) => !value)}>
+                {showEvents ? '실패 목록 접기' : `이 기간의 실패 ${events.length}건 보기`}
+              </Button>
+              {showEvents && <ul aria-label="이 기간의 실패">
+                {events.map((event) => (
                   <li key={event.key} data-response-event={event.kind} tabIndex={0}
                     onMouseEnter={() => setFocused(event.key)} onMouseLeave={() => setFocused(null)} onFocus={() => setFocused(event.key)} onBlur={() => setFocused(null)}
                     className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3 rounded-md px-2 py-1.5 hover:bg-surface-hover focus-visible:bg-surface-hover sm:grid-cols-[5.5rem_12rem_minmax(0,1fr)]">
@@ -200,12 +213,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                     <span className="col-span-2 min-w-0 sm:col-span-1"><HintTooltip content={event.message || '오류 메시지 없음'} overflow><span className="block truncate type-caption text-text">{event.message || '오류 메시지 없음'}</span></HintTooltip></span>
                   </li>
                 ))}
-              </ul>
-              {events.length > EVENTS_SHOWN && (
-                <Button size="sm" variant="ghost" className="-ms-2" onClick={() => setAllEvents((value) => !value)}>
-                  {allEvents ? '접기' : `전체 보기 (${events.length})`}
-                </Button>
-              )}
+              </ul>}
             </div>
           )}
           {outsideThresholds.length > 0 && <p className="mt-2 type-caption text-text-muted">{outsideThresholds.map((rule) => `알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${withUnit(number(rule.threshold), 'ms')}`).join(', ')}</p>}

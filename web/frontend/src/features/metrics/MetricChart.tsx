@@ -7,7 +7,7 @@ import { Button, IconButton, StatusLight, Truncate } from '../../components/comm
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
   areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep,
-  getSeriesDash, gridProps, lineProps, niceYAxis, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
+  getSeriesDash, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
   ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, pointerTime, useTimeCursor,
   type ChartEvent, type ChartTheme,
 } from '../../components/charts';
@@ -159,7 +159,6 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         {expanded && <div className="space-y-label">
           <p className="type-caption text-text-muted">{[histogram ? '평균' : mode === 'rate' ? '초당 증가량' : metricKind(meta.metricType), unit].filter(Boolean).join(', ')}</p>
           {meta.description && <p className="type-body text-text-muted">{meta.description}</p>}
-          {thresholds.length > 0 && <div className="type-caption text-text-muted">{thresholdKey(ruleMarks(thresholds, unit))}</div>}
           {flags.length > 0 && <div className="flex flex-wrap gap-3">{flags.map(flag => <StatusLight key={flag.label} {...flag} />)}</div>}
           {single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={mode === 'rate' ? '최근 계산값' : undefined} valueFormatter={formatValue} />}
           <MetricExplorerControls data={read.options} pending={read.pending} sum={meta.metricType === 'sum'} mode={mode} />
@@ -298,6 +297,10 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
   const gaps = windowGaps(times, [from, to]);
   const yAxis = niceYAxis(maxValue);
   const yMax = yAxis.domain[1];
+  const gap = gapNote(gaps, [from, to]);
+  // 수집 공백에서는 선을 끊는다. 시리즈마다 자기 표본만 잇고(한 내보내기의 Attribute 시리즈가 몇 ms씩 어긋나 행이 갈린다)
+  // 공백 가운데에 빈 행을 넣는다. 초당 증가량은 계산하지 못한 점(NaN)에서도 끊는다.
+  const lineRows = series.map(item => breakAtGaps(mode === 'rate' ? rows : rows.filter(row => Number.isFinite(row[item.key])), gaps));
 
   return (
     <div
@@ -321,20 +324,28 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
           <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={value => formatAxisValue(value, unit)} />
           {rangeAreas(gaps, theme.tickColor, 0.06)}
           {thresholdLines(thresholds)}
-          {single && <Area {...areaProps(gradientId)} connectNulls={mode !== 'rate'} dataKey={series[0].key} />}
-          {series.map(item => (
-            <Line key={item.key} {...lineProps(item.color, theme)} connectNulls={mode !== 'rate'} strokeDasharray={item.dash} dataKey={item.key} name={item.label} />
+          {single && <Area {...areaProps(gradientId)} data={lineRows[0]} dataKey={series[0].key} />}
+          {series.map((item, index) => (
+            <Line key={item.key} {...lineProps(item.color, theme)} data={lineRows[index]} strokeDasharray={item.dash} dataKey={item.key} name={item.label} />
           ))}
           {/* 마지막 초과: 점에서 플롯 위 이름표까지 점선으로 잇는다. */}
           {breach && <ReferenceLine segment={[{ x: breach.event.time, y: breach.value }, { x: breach.event.time, y: yMax }]} stroke={breach.color} strokeDasharray="2 2" />}
           {breach && <ReferenceDot x={breach.event.time} y={breach.value} r={4} fill={breach.color} stroke={theme.surfaceColor} strokeWidth={2} />}
         </ComposedChart>
       </ResponsiveContainer>
-      <ChartAnnotations inset={INSET} from={from} to={to} yMax={yMax} rules={thresholds} unit={unit} format={formatValue} gaps={gaps} event={breach?.event} />
+      <ChartAnnotations inset={INSET} x={[from, to]} y={yAxis.domain} event={breach?.event}
+        curves={series.map(item => lineRows[series.indexOf(item)].map(row => [row.t, row[item.key]] as [number, number]))}
+        lines={ruleLabels(thresholds, unit, formatValue)} spans={gap ? [gap] : []} />
       <TimeReadout from={from} to={to} rows={rows} series={series} theme={theme} unit={unit} format={formatValue} inset={INSET} tolerance={tolerance} />
       <ChartKeyboardReadout srOnly>
         {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${item.label} ${Number.isFinite(kbdRow[item.key]) ? `${formatValue(kbdRow[item.key])}${unit}` : '-'}`).join(', ')}`}
       </ChartKeyboardReadout>
     </div>
   );
+}
+
+/** 공백 [a, b]마다 가운데에 값 없는 행을 넣는다. connectNulls가 꺼진 선은 거기서 끊긴다. */
+function breakAtGaps(rows: Row[], gaps: [number, number][]): Row[] {
+  const breaks = gaps.filter(([a, b]) => rows.some(row => row.t <= a) && rows.some(row => row.t >= b)).map(([a, b]) => ({ t: (a + b) / 2 }) as Row);
+  return breaks.length ? [...rows, ...breaks].sort((x, y) => x.t - y.t) : rows;
 }
