@@ -23,14 +23,20 @@ test('an admin creates a token, sees it once with a curl line, renames and revok
   await expect(create.getByText(/에 만료됩니다\.$/)).toBeVisible();
   await create.getByRole('button', { name: '추가', exact: true }).click();
 
-  // 결과 창: 토큰은 한 번만, 바로 써 볼 curl 한 줄에 같은 토큰이 들어 있다. Escape로 닫히지 않는다.
+  // 결과 창: 토큰은 한 번만, 바로 써 볼 curl 한 줄에 같은 토큰이 들어 있다. 공개 데모는 정적 호스트라 주소 자리를 비워 둔다.
+  // 주 버튼은 `토큰 복사`이고, 복사하기 전에 닫으면(Escape든 닫기든) 한 번 묻는다.
   const created = page.getByRole('dialog', { name: 'ci-nightly 토큰' });
   const secret = (await created.getByLabel('토큰', { exact: true }).textContent())!;
   expect(secret).toMatch(/^eu_[0-9A-Za-z]{40}$/);
-  await expect(created.getByLabel('curl 명령', { exact: true })).toHaveText(`curl -H "Authorization: Bearer ${secret}" ${new URL('/api/v1/servers', page.url()).href}`);
+  await expect(created.getByLabel('curl 명령', { exact: true })).toHaveText(`curl -H "Authorization: Bearer ${secret}" <EveryUp 주소>/api/v1/servers`);
+  await expect(created.getByRole('button', { name: '토큰 복사' })).toBeFocused();
   await page.keyboard.press('Escape');
+  const uncopied = page.getByRole('dialog', { name: '토큰을 복사하지 않았습니다' });
+  await uncopied.getByRole('button', { name: '돌아가기' }).click();
   await expect(created).toBeVisible();
-  await created.getByRole('button', { name: '닫기' }).click();
+  await created.getByRole('button', { name: '토큰 복사' }).click();
+  await created.getByRole('button', { name: '닫기', exact: true }).last().click();
+  await expect(uncopied).toHaveCount(0);
   await expect(created).toHaveCount(0);
 
   // 목록에는 접두어만 남는다.
@@ -57,8 +63,9 @@ test('an admin creates a token, sees it once with a curl line, renames and revok
   // 만료된 토큰은 다시 만들기로 같은 이름·범위를 채워 연다.
   await table.getByRole('button', { name: 'terraform-staging 더보기' }).click();
   await page.getByRole('menuitem', { name: '다시 만들기' }).click();
-  await expect(create.getByLabel('이름')).toHaveValue('terraform-staging');
-  await expect(create.getByRole('radio', { name: /읽기·쓰기/ })).toBeChecked();
+  const recreate = page.getByRole('dialog', { name: '토큰 다시 만들기' });
+  await expect(recreate.getByLabel('이름')).toHaveValue('terraform-staging');
+  await expect(recreate.getByRole('radio', { name: /읽기·쓰기/ })).toBeChecked();
 });
 
 test('disabling a user says their tokens are revoked too, and the tokens leave the list', async ({ page }) => {

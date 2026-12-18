@@ -21,7 +21,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await page.locator('#main-content').getByRole('link', { name: /^점검 시간/ }).click();
   await expect(page.getByRole('heading', { name: '점검 시간', level: 1 })).toBeVisible();
   const tabs = page.getByRole('group', { name: '점검 구분' });
-  await expect(tabs.getByRole('button', { name: '예정 1' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.getByRole('button', { name: '예정 1건' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('주간 재시작');
   await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('매주 일요일 03:00 ~ 03:30');
 
@@ -42,7 +42,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog).toBeHidden();
 
-  await tabs.getByRole('button', { name: '진행 중 1' }).click();
+  await tabs.getByRole('button', { name: '진행 중 1건' }).click();
   const table = page.getByRole('table', { name: '점검 시간' });
   await expect(table).toContainText('DB 엔진 업그레이드');
   await expect(table).toContainText(/진행 중, \d\d:\d\d부터 \(남은 시간/);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamUser } from '../../services/api/users';
-import { lastLoginLabel, linkText, remainingLabel, roleLabel, userStatus } from './userDisplay';
+import { lastLoginLabel, linkCopy, linkText, remainingLabel, roleLabel, userStatus } from './userDisplay';
 
 const now = Date.parse('2026-12-02T12:00:00Z');
 const hoursFromNow = (h: number) => new Date(now + h * 3_600_000).toISOString();
@@ -48,5 +48,13 @@ describe('userDisplay', () => {
     expect(linkText({ kind: 'invite', path: '/invite/abc', url: '', expires_at: '' })).toEqual({ text: '/invite/abc', relative: true });
     expect(linkText({ kind: 'invite', path: '/invite/abc', url: 'https://up.example.com/invite/abc', expires_at: '' }))
       .toEqual({ text: 'https://up.example.com/invite/abc', relative: false });
+  });
+
+  it('names the copy button after what is shown: the link, or only its path without a public URL', () => {
+    const expires_at = hoursFromNow(72);
+    expect(linkCopy({ kind: 'invite', url: 'https://up.acme.dev/invite/x', path: '/invite/x', expires_at }))
+      .toMatchObject({ text: 'https://up.acme.dev/invite/x', noun: '초대 링크', label: '링크 복사' });
+    expect(linkCopy({ kind: 'reset', url: '', path: '/reset/y', expires_at }))
+      .toMatchObject({ text: '/reset/y', noun: '재설정 링크', label: '경로 복사' });
   });
 });

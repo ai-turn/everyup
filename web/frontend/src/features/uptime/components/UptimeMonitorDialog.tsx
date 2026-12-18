@@ -3,6 +3,8 @@ import { toast } from 'react-hot-toast';
 import { Button, Input, OptionText, Select, IconButton, Textarea } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
+import { hasChanges } from '../../../utils/hasChanges';
 import { api, type UptimeKeywordMode, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorType } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
 import { Field } from '../../alerts/components/FormLayout';
@@ -102,10 +104,14 @@ export function UptimeMonitorDialog({
 }) {
 
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [draft, setDraft] = useState<MonitorDraft>(() => monitor ? draftOf(monitor) : EMPTY_DRAFT);
+  const [initial] = useState<MonitorDraft>(() => monitor ? draftOf(monitor) : EMPTY_DRAFT);
+  const [draft, setDraft] = useState<MonitorDraft>(initial);
+  const [saving, setSaving] = useState(false);
+  // ×·Escape·배경 클릭은 바뀐 입력이 있으면 먼저 묻는다(DESIGN.md §6). 바닥의 취소만 바로 닫는다.
+  // 저장하는 동안은 묻지 않는다: 추가에 성공하면 onSave가 만든 모니터의 상세로 옮겨 가고, 실패하면 다시 묻는다.
+  const leave = useLeaveGuard(hasChanges(draft, initial) && !saving);
   const push = draft.type === 'push';
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<DraftErrors>({});
   const id = useId();
   const fieldId = (key: keyof MonitorDraft) => `${id}-${key}`;
@@ -162,8 +168,8 @@ export function UptimeMonitorDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby="uptime-monitor-dialog-title"
-      onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
-      {...backdropDismiss(() => { if (!saving) onClose(); })}
+      onCancel={(event) => { event.preventDefault(); if (!saving) leave.dismiss(onClose); }}
+      {...backdropDismiss(() => { if (!saving) leave.dismiss(onClose); })}
       className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
@@ -173,7 +179,7 @@ export function UptimeMonitorDialog({
               {monitor ? '업타임 모니터 수정' : connectAction('uptime')}
             </h2>
           </div>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} disabled={saving} />
         </div>
         <div className="modal-body">
         <fieldset className="min-w-0 space-y-heading p-6">
@@ -212,6 +218,7 @@ export function UptimeMonitorDialog({
           </Button>
         </div>
       </form>
+      {leave.dialog}
     </dialog>
   );
 }

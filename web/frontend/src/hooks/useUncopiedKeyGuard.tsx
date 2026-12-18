@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 
+/** 받침이 있으면 `을`, 없으면 `를`. 한글이 아닌 끝(`API Key`)은 읽는 소리(키)를 따라 `를`이다. */
+export function objectParticle(noun: string): string {
+  const code = noun.charCodeAt(noun.length - 1) - 0xac00;
+  return code >= 0 && code < 11172 && code % 28 !== 0 ? '을' : '를';
+}
+
 /**
- * 한 번만 보이는 API Key 창의 닫기 확인. 키(또는 키가 든 설정)를 복사하기 전에 닫기·Escape·완료를 누르면
- * 한 번 묻는다. 서버는 키를 다시 보여 주지 않으므로, 모르고 닫으면 키를 재발급하는 수밖에 없다.
- * 사용자가 직접 선택해 복사한 것(copy 이벤트)도 복사로 친다. `guard(action)`은 닫는 동작을 감싼다.
+ * 한 번만 보이는 값(API Key, 토큰, 초대 링크, 임시 비밀번호) 창의 닫기 확인. 값(또는 값이 든 설정)을 복사하기 전에
+ * ×·Escape·바깥 클릭·닫기·완료를 누르면 한 번 묻는다(DESIGN.md §6). 서버는 값을 다시 보여 주지 않으므로, 모르고 닫으면
+ * 새로 발급하는 수밖에 없다. 사용자가 직접 선택해 복사한 것(copy 이벤트)도 복사로 친다. `guard(action)`은 닫는 동작을 감싼다.
  */
-export function useUncopiedKeyGuard(active: boolean) {
+export function useUncopiedKeyGuard(active: boolean, noun = 'API Key') {
   const [copied, setCopied] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   return {
@@ -17,8 +23,8 @@ export function useUncopiedKeyGuard(active: boolean) {
         isOpen={pending !== null}
         onClose={() => setPending(null)}
         onConfirm={() => { const action = pending; setPending(null); action?.(); }}
-        title="API Key를 복사하지 않았습니다"
-        message="이 창을 닫으면 API Key를 다시 볼 수 없습니다. 잃어버리면 키를 재발급해야 합니다."
+        title={`${noun}${objectParticle(noun)} 복사하지 않았습니다`}
+        message="이 창을 닫으면 다시 볼 수 없습니다."
         cancelLabel="돌아가기"
         confirmLabel="복사하지 않고 닫기"
       />

@@ -10,10 +10,10 @@ import { X } from 'lucide-react';
 interface FormSidePanelProps {
     open: boolean;
     title: string;
-    /** 닫기 버튼. 묻지 않고 바로 닫는다. */
+    /** 확인을 거친 뒤 실제로 닫는다. 바닥의 `취소`도 이것을 쓴다. */
     onClose: () => void;
     /**
-     * 스크림 클릭·Escape. 바뀐 입력이 있으면 먼저 물어야 한다(DESIGN.md §6). 안쪽 폼의 useLeaveGuard는 알아서 걸리므로,
+     * 머리의 ×·스크림 클릭·Escape. 바뀐 입력이 있으면 먼저 물어야 한다(DESIGN.md §6). 안쪽 폼의 useLeaveGuard는 알아서 걸리므로,
      * 폼의 가드가 패널 바깥(패널을 그리는 컴포넌트)에 있을 때만 `() => leave.dismiss(close)`를 넘긴다.
      */
     onDismiss?: () => void;
@@ -47,21 +47,22 @@ function useInertMain(active: boolean) {
     }, [active]);
 }
 
-/** 스크림·Escape로 닫는 함수와, 안쪽 폼이 확인을 걸어 둘 자리. */
+/** ×·스크림·Escape로 닫는 함수와, 안쪽 폼이 확인을 걸어 둘 자리. */
 function useDismiss(onClose: () => void, onDismiss?: () => void) {
     const guardRef = useRef<DismissGuard>(null);
     const dismiss = onDismiss ?? (() => (guardRef.current ? guardRef.current(onClose) : onClose()));
     return { guardRef, dismiss };
 }
 
-function PanelChrome({ titleId, title, onClose, footer, children, guardRef, push = false }: Omit<FormSidePanelProps, 'open' | 'mode' | 'onDismiss'> & { titleId: string; guardRef: RefObject<DismissGuard | null>; push?: boolean }) {
+function PanelChrome({ titleId, title, dismiss, footer, children, guardRef, push = false }: Pick<FormSidePanelProps, 'title' | 'footer' | 'children'> & { titleId: string; dismiss: () => void; guardRef: RefObject<DismissGuard | null>; push?: boolean }) {
     return (
         <DismissGuardContext.Provider value={guardRef}>
             {/* 밀기 패널의 머리 줄은 옆 상단 바(AppHeader)와 같은 52px이라 두 줄의 아래 선이 이어진다. */}
             <div className={`flex-none flex items-center gap-3 px-5 border-b border-border ${push ? 'h-16 xl:h-13' : 'h-16'}`}>
                 <h2 id={titleId} className="flex-1 min-w-0 truncate type-card-title text-text">{title}</h2>
                 {/* 아이콘의 X가 글자 열의 오른쪽 끝(20px)에 서도록 버튼의 안쪽 여백만큼 당긴다. */}
-                <IconButton icon={X} label="닫기" tone="quiet" onClick={onClose} className="-mr-3" />
+                {/* ×는 Escape·스크림과 같은 길(dismiss)이다. 바로 닫으면 같은 입력이 ×에서만 확인 없이 사라졌다. */}
+                <IconButton icon={X} label="닫기" tone="quiet" onClick={dismiss} className="-mr-3" />
             </div>
 
             {/* 넘치면 위·아래 가장자리를 흐려 더 있음을 알린다(scroll-fade-y). 바닥 줄의 선만으로는 내용이 거기서 끝난 것처럼 보였다. */}
@@ -105,7 +106,7 @@ function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<F
             // 전면 시트는 노치·홈 표시줄을 피한다(index.html의 viewport-fit=cover). 밀기 패널은 본문 옆이라 필요 없다.
             className={`fixed inset-0 z-overlay flex flex-col bg-surface xl:static xl:z-auto xl:w-140 xl:flex-none xl:border-l xl:border-border ${pushes ? '' : 'safe-sheet'}`}
         >
-            <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer} guardRef={guardRef} push>{children}</PanelChrome>
+            <PanelChrome titleId={titleId} title={title} dismiss={dismiss} footer={footer} guardRef={guardRef} push>{children}</PanelChrome>
         </div>,
         slot,
     );
@@ -137,7 +138,7 @@ function OverlayPanel({ open, title, onClose, onDismiss, footer, children }: Omi
                 tabIndex={-1}
                 className="safe-sheet fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
             >
-                <PanelChrome titleId={titleId} title={title} onClose={onClose} footer={footer} guardRef={guardRef}>{children}</PanelChrome>
+                <PanelChrome titleId={titleId} title={title} dismiss={dismiss} footer={footer} guardRef={guardRef}>{children}</PanelChrome>
             </div>
         </div>,
         document.body,

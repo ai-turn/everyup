@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { IconButton } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import type { ObservedServiceSetup } from '../../../services/api';
 import { DirectTelemetrySetupResult } from './DirectTelemetrySetupResult';
@@ -20,10 +20,14 @@ export function RotatedTelemetryKeyDialog({
   const key = useUncopiedKeyGuard(true);
   const close = key.guard(onClose);
   return (
+    // Backdrop click is supplemental; Escape and the labelled close button are keyboard equivalents.
+    // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog
       ref={ref}
       aria-labelledby="rotated-telemetry-key-title"
       onCancel={event => { event.preventDefault(); close(); }}
+      // 바깥 클릭도 ×·Escape와 같은 길이다: 키를 복사하기 전이면 먼저 묻는다(DESIGN.md §6).
+      {...backdropDismiss(close)}
       className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between border-b border-border px-6 py-4">

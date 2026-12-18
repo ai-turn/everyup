@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { IconButton } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import type { InfrastructureResourceSetup } from '../../../services/api';
 import { InfrastructureCollectorSetupResult } from './InfrastructureCollectorSetupResult';
@@ -21,10 +21,14 @@ export function InfrastructureCollectorKeyDialog({
   const close = key.guard(onClose);
   // No backdrop close: the new API Key is shown once.
   return (
+    // Backdrop click is supplemental; Escape and the labelled close button are keyboard equivalents.
+    // react-doctor-disable-next-line no-noninteractive-element-interactions
     <dialog
       ref={ref}
       aria-labelledby="collector-key-dialog-title"
       onCancel={event => { event.preventDefault(); close(); }}
+      // 바깥 클릭도 ×·Escape와 같은 길이다: 키를 복사하기 전이면 먼저 묻는다(DESIGN.md §6).
+      {...backdropDismiss(close)}
       className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between border-b border-border px-6 py-4">

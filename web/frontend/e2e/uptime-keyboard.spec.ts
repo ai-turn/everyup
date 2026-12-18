@@ -12,6 +12,13 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
+/** 바뀐 입력이 남은 창을 닫으려 하면 뜨는 확인에서 버린다. 처음 포커스는 안전한 `계속 입력`이다. */
+async function discardDraft(page: Page) {
+  const ask = page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' });
+  await expect(ask.getByRole('button', { name: '계속 입력' })).toBeFocused();
+  await ask.getByRole('button', { name: '버리고 닫기' }).click();
+}
+
 test('[16] add/edit/delete dialogs trap focus and return it to their keyboard trigger', async ({ page }) => {
   await uptimeFixture(page); await page.goto('./servers/server-1/uptime');
   const add = page.getByRole('button', { name: '업타임 모니터 추가', exact: true });
@@ -53,7 +60,9 @@ test('[16] add/edit/delete dialogs trap focus and return it to their keyboard tr
   await page.keyboard.press('Escape');
   await expect(dialog.getByRole('tooltip')).toHaveCount(0);
   await expect(dialog).toBeVisible();
+  // 방식을 바꾼 창이라 Escape는 먼저 묻는다(× · 바깥 클릭과 같은 길). 버리면 닫히고 포커스는 연 버튼으로 돌아간다.
   await page.keyboard.press('Escape');
+  await discardDraft(page);
   await expect(dialog).toHaveCount(0); await expect(add).toBeFocused();
   const target = page.getByRole('link', { name: 'Public API', exact: true });
   await tabTo(page, target); await page.keyboard.press('Enter');
@@ -83,7 +92,7 @@ test('[16] add/edit/delete dialogs trap focus and return it to their keyboard tr
   await expect(confirm).toHaveCount(0); await expect(more).toBeFocused();
 });
 
-test('[16] Escape closes the add dialog directly when no child overlay is open', async ({ page }) => {
+test('[16] Escape reaches the add dialog when no child overlay is open, and asks before dropping the change', async ({ page }) => {
   await uptimeFixture(page); await page.goto('./servers/server-1/uptime');
   await page.mouse.move(0, 0);
   const add = page.getByRole('button', { name: '업타임 모니터 추가', exact: true });
@@ -97,6 +106,7 @@ test('[16] Escape closes the add dialog directly when no child overlay is open',
   await expect(type).toHaveAttribute('aria-expanded', 'false');
   await expect(dialog.getByRole('tooltip')).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await discardDraft(page);
   await expect(dialog).toHaveCount(0);
   await expect(add).toBeFocused();
 });

@@ -64,7 +64,16 @@ export function expiryLine(token: Pick<ApiToken, 'expires_at'>, now = Date.now()
 
 export const isExpired = (token: Pick<ApiToken, 'expires_at'>, now = Date.now()) => tokenExpiry(token, now).state === 'expired';
 
-/** 바로 써 볼 curl 한 줄. 주소는 지금 보고 있는 EveryUp(브라우저 주소)의 API 경로다. */
-export function curlLine(secret: string, origin: string, apiBase: string): string {
-  return `curl -H "Authorization: Bearer ${secret}" ${new URL(`${apiBase}/servers`, origin).href}`;
+/**
+ * 예시 명령의 서버 목록 주소. 지금 보고 있는 EveryUp(브라우저 주소)의 API 경로다.
+ * 공개 데모는 정적 호스트라 그 주소로 부르면 404가 나서, 바꿔 넣을 자리(`<EveryUp 주소>`)를 보인다.
+ */
+export function serversUrl(origin: string, apiBase: string, demo = false): string {
+  if (demo) return `<EveryUp 주소>${apiBase.startsWith('/') ? apiBase : '/api/v1'}/servers`;
+  return new URL(`${apiBase}/servers`, origin).href;
+}
+
+/** 바로 써 볼 curl 한 줄. */
+export function curlLine(token: string, url: string): string {
+  return `curl -H "Authorization: Bearer ${token}" ${url}`;
 }

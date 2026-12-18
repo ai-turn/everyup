@@ -37,8 +37,9 @@ test('direct setup uses an external endpoint and waits for actual data', async (
   await expect(env).toContainText('OTEL_TRACES_EXPORTER=none');
   await expect(env).toContainText('OTEL_METRICS_EXPORTER=none');
   await expect(env).not.toContainText('OTEL_LOGS_EXPORTER');
-  // The key is shown once; a click on the backdrop must not close it away.
+  // The key is shown once; a click on the backdrop asks first, like × and Escape.
   await page.mouse.click(5, 5);
+  await page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' }).getByRole('button', { name: '돌아가기' }).click();
   await expect(dialog.getByText('이 창을 닫으면 API Key를 다시 볼 수 없습니다.', { exact: false })).toBeVisible();
   const receipts = dialog.getByRole('region', { name: '데이터 수신 확인' });
   await expect(receipts).toContainText('로그');
