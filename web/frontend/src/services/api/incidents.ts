@@ -25,6 +25,8 @@ export interface IncidentView {
   targetName: string;
   targetPath: string;
   message?: string;
+  /** 규칙 위반만: 알린 규칙의 이름 */
+  rule?: string;
   startedAt: string;
   resolvedAt?: string;
   ack?: Acknowledgement;

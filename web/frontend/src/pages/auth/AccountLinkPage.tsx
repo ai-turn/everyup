@@ -15,21 +15,26 @@ import { BrandMark } from '../../components/layout/BrandMark';
  * 가운데 정렬은 로고·제목·카드만 계산한다. `after`(계정 복구 안내)는 카드 바로 아래에 겹쳐 놓여, 펼쳐도 카드와 방금 누른 토글이
  * 제자리에 있고 문서 스크롤만 늘어난다. 예전에는 펼친 내용까지 가운데에 맞춰 토글이 손 밑에서 200px 넘게 위로 튀었다.
  */
-export function AuthCard({ title, subtitle, children, after }: { title: string; subtitle?: ReactNode; children: ReactNode; after?: ReactNode }) {
+export function AuthCard({ title, subtitle, children, after, alert = false }: {
+  title: string; subtitle?: ReactNode; children?: ReactNode; after?: ReactNode;
+  /** 제목이 실패를 말하는 화면(만료된 링크). 불러오는 표시 뒤에 바뀌므로 제목과 부제를 바로 읽힌다. */
+  alert?: boolean;
+}) {
   return (
     <AuthFrame>
       <div className="w-full max-w-[26rem]">
         <div className="mb-8 flex flex-col items-center gap-heading text-center">
           <BrandMark />
-          <div>
+          <div role={alert ? 'alert' : undefined}>
             <h1 className="type-page-title text-text">{title}</h1>
             {subtitle && <p className="mt-intra type-body text-text-muted">{subtitle}</p>}
           </div>
         </div>
-        <div className="relative">
+        {/* 할 일이 없는 화면(만료된 링크)은 카드 없이 제목과 부제만이다. */}
+        {children && <div className="relative">
           <div className="flex flex-col gap-heading rounded-xl border border-border bg-surface p-6">{children}</div>
           {after && <div className="absolute inset-x-0 top-full pt-heading pb-4">{after}</div>}
-        </div>
+        </div>}
       </div>
     </AuthFrame>
   );
@@ -122,14 +127,21 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
   };
 
   const title = kind === 'invite' ? '초대 수락' : '비밀번호 재설정';
+  // 만료·사용한 링크는 제목이 상태를 말한다. 예전에는 제목이 `초대 수락` 그대로라 쓸 수 있는 링크처럼 읽혔고, 무효라는 말은 카드 안 회색 상자에 있었다.
+  // 초대받은 사람은 아직 비밀번호가 없어 로그인 화면이 막다른 길이다. 재설정은 비밀번호가 떠오르면 로그인하면 된다.
+  if (linkError?.expired) {
+    return (
+      <AuthCard alert title="링크가 만료되었습니다" subtitle={<>
+        관리자에게 새 링크를 요청하세요
+        {kind === 'reset' && <span className="mt-heading flex justify-center"><Link to="/login" className="type-body text-text link-underline max-sm:min-h-11">로그인 화면으로</Link></span>}
+      </>} />
+    );
+  }
   if (linkError) {
     return (
       <AuthCard title={title}>
-        {linkError.expired
-          ? <AuthAlert>{linkError.message}</AuthAlert>
-          : <LoadErrorBanner inline title="링크를 확인하지 못했습니다" message={linkError.message} retrying={retrying}
-              onRetry={() => { setRetrying(true); setAttempt((n) => n + 1); }} />}
-        {/* 초대받은 사람은 아직 비밀번호가 없어 로그인 화면이 막다른 길이다. 재설정은 비밀번호가 떠오르면 로그인하면 된다. */}
+        <LoadErrorBanner inline title="링크를 확인하지 못했습니다" message={linkError.message} retrying={retrying}
+          onRetry={() => { setRetrying(true); setAttempt((n) => n + 1); }} />
         {kind === 'reset' && <Link to="/login" className="self-start type-body text-text link-underline max-sm:min-h-11">로그인 화면으로</Link>}
       </AuthCard>
     );

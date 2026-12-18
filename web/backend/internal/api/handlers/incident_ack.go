@@ -32,6 +32,7 @@ type incidentView struct {
 	TargetName string                  `json:"targetName"`
 	TargetPath string                  `json:"targetPath"`
 	Message    string                  `json:"message,omitempty"`
+	Rule       string                  `json:"rule,omitempty"` // breaches only: the rule that fired
 	StartedAt  time.Time               `json:"startedAt"`
 	ResolvedAt *time.Time              `json:"resolvedAt,omitempty"`
 	Ack        *models.Acknowledgement `json:"ack,omitempty"`
@@ -51,8 +52,11 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 	}
 	v.Kind = "breach"
 	v.TargetPath = "/alerts?tab=history"
-	if rule, err := h.ruleRepo.GetByID(a.RuleID); err == nil && rule != nil && rule.Type == models.AlertRuleTypeResource {
-		v.TargetPath = "/infrastructure/" + url.PathEscape(a.TargetID)
+	if rule, err := h.ruleRepo.GetByID(a.RuleID); err == nil && rule != nil {
+		v.Rule = rule.Name
+		if rule.Type == models.AlertRuleTypeResource {
+			v.TargetPath = "/infrastructure/" + url.PathEscape(a.TargetID)
+		}
 	}
 	return v
 }

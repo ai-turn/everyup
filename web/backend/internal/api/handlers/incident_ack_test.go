@@ -16,6 +16,7 @@ type incidentView struct {
 	Kind       string                  `json:"kind"`
 	TargetName string                  `json:"targetName"`
 	TargetPath string                  `json:"targetPath"`
+	Rule       string                  `json:"rule"`
 	Ack        *models.Acknowledgement `json:"ack"`
 }
 
@@ -135,7 +136,7 @@ func TestIncidentAck_Breach(t *testing.T) {
 	}
 	var v incidentView
 	_ = json.Unmarshal(res.Data, &v)
-	if v.Kind != "breach" || v.TargetPath != "/infrastructure/host-1" || v.Ack == nil {
+	if v.Kind != "breach" || v.TargetPath != "/infrastructure/host-1" || v.Rule != "cpu" || v.Ack == nil {
 		t.Fatalf("breach view = %+v", v)
 	}
 	// The same breach stays open (and acknowledged) while it keeps breaching.

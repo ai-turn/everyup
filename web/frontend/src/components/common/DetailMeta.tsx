@@ -32,16 +32,18 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
   // 조작 크기(터치 44px)는 화면 폭으로 고른다. 2열 배치는 놓인 자리의 폭(@container)으로 고른다: 머리말 오른쪽 칸(aside)이 폭을 나눠 쓴다.
   const narrow = !useBreakpoint('sm');
   const fieldList = fields.length > 0 ? (
-    // 행 높이는 하나다: sm 이상 40px(값 안의 조작은 sm 32px), 터치 화면 44px(조작 md 44px). 이전에는 조작이 든 행만
-    // 버튼 40 + py-1로 44~48px가 되어 행 간격이 40/44로 섞였다(DESIGN.md §4.1 DetailMeta).
+    // 읽기 전용 행은 32px이다. 조작이 든 행은 조작 높이(넓은 화면 sm 32px, 터치 화면 44px)가 행을 정한다. 모든 행을 40/44px로 두면
+    // 속성 6개가 264px를 차지해 390px에서 탭 본문이 첫 화면 밖으로 밀렸다(2026-12-18 점검 M).
+    // 편집 중인 행(값 안의 `data-editing`)은 2열 전체 폭을 쓰고 라벨을 조작 위에 둔다. 값 칸(312px)에 가두면 선택지가 줄을 바꾸고,
+    // 라벨이 높아진 행의 세로 가운데로 내려가 무엇을 고치는지 조작을 다 읽은 뒤에야 알았다.
     <ControlDefaultsContext.Provider value={narrow ? TOUCH_CONTROLS : COMPACT_CONTROLS}>
     <div className="@container">
     <dl className="grid max-w-4xl @lg:grid-cols-2 @lg:gap-x-12">
       {fields.map(field => (
-        <div key={field.label} className="flex min-h-11 min-w-0 items-center gap-4 sm:min-h-10">
-          <dt className="w-24 shrink-0 type-body text-text-faint">{field.label}</dt>
+        <div key={field.label} className="group/row flex min-h-8 min-w-0 items-center gap-x-3 sm:gap-x-4 has-[[data-editing]]:flex-col has-[[data-editing]]:items-stretch has-[[data-editing]]:gap-y-label has-[[data-editing]]:py-2 @lg:has-[[data-editing]]:col-span-2">
+          <dt className="w-18 shrink-0 type-body text-text-faint sm:w-24 group-has-[[data-editing]]/row:w-auto group-has-[[data-editing]]/row:type-label group-has-[[data-editing]]/row:text-text">{field.label}</dt>
           {/* 값(주소, 키)은 자르지 않고 줄을 바꾼다. 상세 머리말 말고는 읽을 곳이 없다. */}
-          <dd className="flex min-w-0 flex-1 items-center gap-2 wrap-anywhere type-body text-text">{field.value}</dd>
+          <dd className="flex min-w-0 flex-1 items-center gap-3 wrap-anywhere type-body text-text">{field.value}</dd>
         </div>
       ))}
     </dl>
@@ -56,14 +58,25 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
         // 접힌 속성은 요약 줄의 높이(32px)가 이미 상태 줄과 띄운다. 거기에 8px을 더하면 상태 줄 → 요약 → 본문 간격이 비슷해져
         // 요약 줄이 어느 쪽에 속하는지 읽히지 않았다.
         <details className={`group ${collapsed ? '-mt-label' : ''}`}>
-          <summary className={`-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-body text-text transition-colors hover:bg-surface-hover [&::-webkit-details-marker]:hidden ${collapsed ? 'sm:min-h-8' : ''}`}>
-            {collapseLabel}
-            {collapsed && <><span className="sr-only">: </span><span className="type-caption-stack text-text-muted">{fields.map(field => field.label).join(', ')}</span></>}
-            <ChevronDown className="text-text-faint transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          <summary className={`${FOLD_SUMMARY} max-w-full`}>
+            <span className="shrink-0">{collapseLabel}</span>
+            {/* 접힌 동안만 속성 이름을 적는다. 펼치면 바로 아래 라벨이 같은 말을 한다. 한 줄을 넘으면 자른다. */}
+            {collapsed && <span className="min-w-0 truncate type-caption text-text-muted group-open:hidden"><span className="sr-only">: </span>{fields.map(field => field.label).join(', ')}</span>}
+            <FoldChevron />
           </summary>
           {fieldList}
         </details>
       ) : fieldList)}
     </div>
   );
+}
+
+/**
+ * 접고 펴는 줄(`<details>`의 summary): 13/500 한 줄 + 오른쪽 꺾쇠, hover 채움. 브라우저 기본 ▼ 표지는 쓰지 않는다.
+ * DetailMeta와 API 제외 경로처럼 상세 안의 접힘이 같은 모양이다. 꺾쇠는 `group`이 붙은 details에서 돈다.
+ */
+export const FOLD_SUMMARY = '-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-label text-text transition-colors hover:bg-surface-hover sm:min-h-8 [&::-webkit-details-marker]:hidden';
+
+export function FoldChevron() {
+  return <ChevronDown className="shrink-0 text-text-faint transition-transform group-open:rotate-180 motion-reduce:transition-none" />;
 }

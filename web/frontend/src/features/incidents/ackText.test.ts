@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ackDetail, ackLabel, ackPageTitle, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
+import { ackDetail, ackLabel, incidentFacts, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
 
 describe('subjectParticle', () => {
   it.each([
@@ -7,15 +7,15 @@ describe('subjectParticle', () => {
   ])('%s → %s', (name, want) => expect(subjectParticle(name)).toBe(want));
 });
 
-describe('ackPageTitle', () => {
-  const at = new Date();
-  at.setHours(12, 41, 0, 0);
-  const ack = { by: '김민준', at: at.toISOString(), source: 'link' as const };
-  it('puts the target first', () => {
-    expect(ackPageTitle({ targetName: 'Checkout API' }, false)).toBe('Checkout API 장애를 확인하기 전입니다');
-    expect(ackPageTitle({ targetName: 'Checkout API', ack }, true)).toBe('Checkout API 장애를 확인했습니다');
-    expect(ackPageTitle({ targetName: 'Checkout API', ack }, false)).toBe('Checkout API 장애는 김민준이 12:41에 확인했습니다');
-    expect(ackPageTitle({ targetName: 'Checkout API', ack, resolvedAt: at.toISOString() }, false)).toBe('Checkout API 장애는 이미 복구되었습니다');
+describe('incidentFacts', () => {
+  const start = new Date();
+  start.setHours(12, 0, 0, 0);
+  const at = (min: number) => new Date(start.getTime() + min * 60_000);
+  it('says when it started, how long it has run, and which rule fired', () => {
+    expect(incidentFacts({ startedAt: start.toISOString(), rule: 'CPU 높음' }, at(45).getTime())).toEqual(['시작 12:00', '경과 45분', '규칙 CPU 높음']);
+  });
+  it('counts a recovered one up to its recovery, and an outage has no rule', () => {
+    expect(incidentFacts({ startedAt: start.toISOString(), resolvedAt: at(90).toISOString() }, at(600).getTime())).toEqual(['시작 12:00', '지속 1시간 30분']);
   });
 });
 

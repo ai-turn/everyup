@@ -125,7 +125,9 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
             {item.label}
             {item.srDetail && <span className="sr-only">{item.srDetail}</span>}
             {/* 보조 문구가 라벨에 붙어 "로그연결 전"으로 읽히지 않게 쉼표를 둔다. */}
-            {item.caption && <><span className="sr-only">, </span><span className="type-caption text-text-faint">{item.caption}</span></>}
+            {/* 흐린 탭(`연결 전`)의 문구는 좁은 화면에서 글자를 숨기고 이름으로만 읽힌다. 탭마다 붙으면 390px에서 탭 줄이 33px 넘쳤고,
+                흐린 글자색과 연결 전 탭 본문이 같은 말을 한다. */}
+            {item.caption && <><span className="sr-only">, </span><span className={`type-caption text-text-faint ${item.muted ? 'max-sm:sr-only' : ''}`}>{item.caption}</span></>}
             {item.tone && (
               <span
                 {...(item.toneLabel ? { role: 'img', 'aria-label': item.toneLabel } : { 'aria-hidden': true })}
