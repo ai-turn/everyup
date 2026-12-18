@@ -11,7 +11,7 @@ import { withWordBreaks } from '../../utils/wordBreaks';
 import { EXPIRY_TEXT } from '../../features/users/userDisplay';
 import { SecretBox } from '../../features/users/UserDialogs';
 import { CreatedTokenDialog, CreateTokenDialog, RenameTokenDialog } from '../../features/api-tokens/TokenDialogs';
-import { EMPTY_TOKEN, isExpired, lastUsedLabel, SCOPE_LABEL, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
+import { EMPTY_TOKEN, expiryLine, isExpired, lastUsedLabel, SCOPE_LABEL, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
 import { Ban, ChevronDown, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 type Dialog =
@@ -85,12 +85,18 @@ export function ApiTokensPage() {
     {
       key: 'name', label: '이름', render: (t) => {
         const expired = isExpired(t);
+        const { state } = tokenExpiry(t);
         return (
           <div className="min-w-0">
             <p className={`wrap-anywhere type-label ${expired ? 'text-text-muted' : 'text-text'}`}>{t.name}</p>
-            {/* 좁으면 범위(@lg), 마지막 사용·만든 사람(@3xl) 열이 숨으므로 아래로 접는다(DESIGN.md §4.5). 접두어와 범위는 낱말 안에서 끊지 않는다. */}
+            {/* 좁으면 숨는 열을 이름 아래로 접는다(DESIGN.md §4.5). 1열(@lg 미만)은 세 줄이다: 이름 / 접두어 · 범위 / 만료 · 마지막 사용.
+                IP와 만든 사람은 @lg~@3xl에서만 접어 보이고, 1열에서는 뺀다(행마다 4~5줄이 쌓였다, 2026-12-18). 접두어와 범위는 낱말 안에서 끊지 않는다. */}
             <p className={`${CELL_SECONDARY} text-text-muted`}><span className="whitespace-nowrap font-mono">{t.prefix}</span><span className={`${FOLD_ABOVE['@lg']} whitespace-nowrap`}> · {SCOPE_LABEL[t.scope]}</span></p>
-            <p className={`${FOLD_ABOVE['@3xl']} ${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-faint`}>
+            <p className={`${FOLD_ABOVE['@lg']} ${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-muted`}>
+              <span className={`tabular-nums ${state === 'soon' || state === 'expired' ? EXPIRY_TEXT[state] : ''}`}>{expiryLine(t)}</span>
+              <span className="tabular-nums text-text-faint">마지막 사용 {lastUsedLabel(t)}</span>
+            </p>
+            <p className={`hidden @lg:flex @3xl:hidden ${CELL_SECONDARY} flex-wrap gap-x-3 text-text-faint`}>
               <span className="tabular-nums">마지막 사용 {lastUsedLabel(t)}</span>
               {t.last_used_ip && <span className="wrap-break-word tabular-nums">{withWordBreaks(t.last_used_ip)}</span>}
               <span className="wrap-anywhere">만든 사람 {t.creator_name || '-'}</span>
@@ -101,8 +107,8 @@ export function ApiTokensPage() {
     },
     { key: 'scope', label: '범위', className: 'w-24', hideBelow: '@lg', render: (t) => <span className={isExpired(t) ? 'text-text-muted' : 'text-text'}>{SCOPE_LABEL[t.scope]}</span> },
     {
-      // 휴대폰에서 144px 고정 열이 이름 칸을 짓눌렀다. 날짜는 자르지 않고 낱말 사이에서 줄을 바꾼다.
-      key: 'expiry', label: '만료', className: 'w-28 @sm:w-36', align: 'right', render: (t) => {
+      // 휴대폰(@lg 미만)에서는 이름 아래 줄로 접는다: 144px 고정 열이 이름 칸을 짓눌렀다. 날짜는 자르지 않고 낱말 사이에서 줄을 바꾼다.
+      key: 'expiry', label: '만료', className: 'w-36', hideBelow: '@lg', align: 'right', render: (t) => {
         const e = tokenExpiry(t);
         return (
           <div className="min-w-0">
@@ -121,7 +127,8 @@ export function ApiTokensPage() {
       ),
     },
     { key: 'creator', label: '만든 사람', className: 'w-28', hideBelow: '@3xl', render: (t) => <Truncate text={t.creator_name || '-'} className="text-text-muted" /> },
-    { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-20', align: 'right', render: (t) => <OverflowMenu label={`${t.name} 더보기`} items={menuFor(t)} /> },
+    // 더보기 단추(44px)만 들어가면 된다. 휴대폰에서 80px이면 이름 칸이 16px 줄었다.
+    { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16 @lg:w-20', align: 'right', render: (t) => <OverflowMenu label={`${t.name} 더보기`} items={menuFor(t)} /> },
   ];
 
   const revoking = dialog?.kind === 'revoke' ? dialog.token : null;

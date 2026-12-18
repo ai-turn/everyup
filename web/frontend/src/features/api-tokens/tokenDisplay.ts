@@ -55,6 +55,13 @@ export function tokenExpiry(token: Pick<ApiToken, 'expires_at'>, now = Date.now(
   return { label, state: 'ok' };
 }
 
+/** 1열 목록(휴대폰)의 접은 만료 줄: 만료 열이 숨으므로 날짜와 상태를 한 덩어리로 쓴다. 곧 만료면 남은 시간, 지났으면 `만료됨`. */
+export function expiryLine(token: Pick<ApiToken, 'expires_at'>, now = Date.now()): string {
+  const e = tokenExpiry(token, now);
+  if (e.state === 'never') return '만료 없음';
+  return e.detail ?? `${e.label} 만료`;
+}
+
 export const isExpired = (token: Pick<ApiToken, 'expires_at'>, now = Date.now()) => tokenExpiry(token, now).state === 'expired';
 
 /** 바로 써 볼 curl 한 줄. 주소는 지금 보고 있는 EveryUp(브라우저 주소)의 API 경로다. */
