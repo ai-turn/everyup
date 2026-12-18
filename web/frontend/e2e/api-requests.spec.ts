@@ -248,7 +248,7 @@ test('API connection recovers options and distinguishes registration from data r
   await expect(dialog.getByText('연결 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   state.failList = false;
   await dialog.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await dialog.getByRole('textbox', { name: '앱 이름', exact: true }).fill('new-api');
+  await dialog.getByRole('textbox', { name: '새 앱 이름', exact: true }).fill('new-api');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'API 요청을 연결할 준비가 되었습니다', exact: true })).toBeVisible();
   const receipt = dialog.getByRole('region', { name: '데이터 수신 확인' });

@@ -197,12 +197,11 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
 
   if (connected.length === 0 && row.containers === null) {
     return (
-      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description={isAdmin ? '업타임 모니터는 설치 없이 바로 추가할 수 있습니다. 다른 기능은 연결하면 API Key와 설정 예시를 받습니다.' : '관리자가 기능을 연결하면 여기에 보입니다.'}>
+      // 시작점은 설치가 필요 없는 업타임 모니터와 한 번에 모으는 Docker Collector 둘이다. 나머지 기능은 바로 위 탭이 같은 일을 한다
+      // (버튼 여섯 개가 휴대폰에서 세 줄로 흩어졌다, DESIGN.md §4.7 대상이 없는 서버).
+      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description={isAdmin ? '업타임 모니터는 설치 없이 추가합니다. 나머지 기능은 위 탭에서 연결합니다.' : '관리자가 기능을 연결하면 여기에 보입니다.'}>
         <AdminOnly><div className="flex flex-wrap justify-center gap-2">
           <ButtonLink {...connectTo('uptime')}>{connectAction('uptime')}</ButtonLink>
-          {SERVER_CAPABILITIES.filter(({ key }) => key !== 'uptime').map(({ key }) => (
-            <ButtonLink key={key} variant="secondary" {...connectTo(key)}>{connectAction(key)}</ButtonLink>
-          ))}
           {/* 설치 창을 여는 조작이라 버튼이다. */}
           {onInstallDocker && <Button variant="secondary" onClick={onInstallDocker}>{DOCKER_INSTALL}</Button>}
         </div></AdminOnly>

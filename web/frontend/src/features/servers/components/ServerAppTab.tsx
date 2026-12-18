@@ -24,23 +24,11 @@ type AppCapability = 'logs' | 'api' | 'metrics';
 // 탭이 연결하고 보이는 OpenTelemetry 신호(API 요청은 트레이스에서 만든다).
 const SIGNAL = { logs: 'logs', api: 'traces', metrics: 'metrics' } as const satisfies Record<AppCapability, TelemetrySignal>;
 
-const SETUP_STEP = '연결을 누르면 앱 이름을 정하고 API Key와 설정 예시를 받습니다. API Key는 이때 한 번만 보입니다.';
-const COPY: Record<AppCapability, { connectTitle: string; connectDescription: string; dialogDescription: string }> = {
-  logs: {
-    connectTitle: '이 서버의 로그를 연결하세요',
-    connectDescription: `앱의 OpenTelemetry 설정에 EveryUp 주소와 API Key를 넣으면 로그가 들어옵니다. ${SETUP_STEP}`,
-    dialogDescription: '앱이 OpenTelemetry로 보내는 로그를 이 서버에서 봅니다.',
-  },
-  api: {
-    connectTitle: '이 서버의 API 요청을 연결하세요',
-    connectDescription: `앱이 OpenTelemetry로 트레이스를 보내면 요청 상태와 오류를 확인할 수 있습니다. ${SETUP_STEP}`,
-    dialogDescription: '앱의 OpenTelemetry 데이터를 EveryUp에 연결합니다.',
-  },
-  metrics: {
-    connectTitle: '이 서버의 메트릭을 연결하세요',
-    connectDescription: `앱이 OpenTelemetry로 보내는 메트릭을 차트로 확인합니다. ${SETUP_STEP}`,
-    dialogDescription: '앱의 OpenTelemetry 데이터를 EveryUp에 연결합니다.',
-  },
+// 연결 안내는 무엇을 받는지 한 문장이다. 키·설정 파일 이야기는 대화 상자가 발급 전에 한다(DESIGN.md §9.17).
+const COPY: Record<AppCapability, { connectTitle: string; connectDescription: string }> = {
+  logs: { connectTitle: '이 서버의 로그를 연결하세요', connectDescription: '앱이 OpenTelemetry로 보내는 로그를 받습니다.' },
+  api: { connectTitle: '이 서버의 API 요청을 연결하세요', connectDescription: '앱이 OpenTelemetry로 보내는 트레이스로 요청 상태와 오류를 봅니다.' },
+  metrics: { connectTitle: '이 서버의 메트릭을 연결하세요', connectDescription: '앱이 OpenTelemetry로 보내는 메트릭을 차트로 봅니다.' },
 };
 
 // 고를 앱의 순서: 장애 → 확인 필요(수신 대기, 임계값 초과) → 수집 중 → 대기(연결 중지됨), 같으면 이름순. 고르지 않았으면 맨 위 앱을 보인다.
@@ -152,7 +140,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
       {/* 앱이 있으면 연결 버튼은 앱 범위 줄에 있다. Docker 데이터만 있을 때는 탭 줄의 조작 자리다. */}
       {!unknown && !selected && docker && capability !== 'metrics' && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
       {adding && <DirectTelemetrySetupDialog signal={SIGNAL[capability]} serverName={row.server.name}
-        description={copy.dialogDescription} serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
+        serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
         onCreated={(service) => void finishCreate(service.id)} />}
     </>
   );

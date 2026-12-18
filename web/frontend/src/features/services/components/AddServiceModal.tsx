@@ -171,7 +171,6 @@ export function DockerProfileFields({
 }
 
 function AgentForm({
-  serverName,
   extra,
   submitting,
   profileKind,
@@ -183,8 +182,6 @@ function AgentForm({
   showEmptyError,
 }: {
   showEmptyError: boolean;
-  /** Docker Collector를 설치할 서버. 이름은 서버의 것이다. */
-  serverName: string;
   /** 수집 범위 아래의 추가 선택(호스트 지표 출처). */
   extra?: ReactNode;
   submitting: boolean;
@@ -199,8 +196,7 @@ function AgentForm({
     // 본문(p-6)과 바닥 줄(구분선 + px-6 py-4)을 나눈다 — 다른 대화 상자와 같은 골격(DESIGN.md §3.7 패딩, §6).
     <form onSubmit={onSubmit}>
       <div className="modal-body space-y-item p-6">
-        <ApplyScope>{APPLY_SCOPE.docker}</ApplyScope>
-        <p className="type-body text-text">서버 <span className="font-medium">{serverName}</span>에 Docker Collector를 설치합니다.</p>
+        <ApplyScope scope={APPLY_SCOPE.docker} />
         <DockerProfileFields profileKind={profileKind} customCapabilities={customCapabilities}
           onProfileKindChange={onProfileKindChange} onCustomCapabilitiesChange={onCustomCapabilitiesChange} showEmptyError={showEmptyError} />
         {extra}
@@ -304,6 +300,20 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
   onInstrument?: () => void;
 }) {
   const { connected, connectedAgent, detectedServices, setupStatus, setupError, codeExpired } = install;
+  const command = (
+    <AgentInstallCommand
+      title={purpose === 'apply' ? '적용 명령' : 'Docker Collector 설치 명령'}
+      connected={connected}
+      expanded={!connected || install.existing}
+      expiryLabel={install.expiresAt ? formatClock(install.expiresAt) : ''}
+      codeExpired={codeExpired && !connected}
+      refreshingCode={install.refreshingCode}
+      address={install.address}
+      installCommand={install.installCommand}
+      codeUnavailable={install.codeUnavailable}
+      onRefreshCode={() => void install.refreshCode()}
+    />
+  );
   return (
     <>
       {env.isDemoMode && (
@@ -316,6 +326,8 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
           </a>
         </div>
       )}
+      {/* 이미 있는 Collector의 다시 설치·적용 명령은 할 일이 명령 실행이라 명령을 먼저 둔다(완료된 가이드 단계는 접힌다). */}
+      {install.existing && command}
       {/* 연결 상태는 바뀔 때 화면 낭독기에도 알린다(자동 확인). 상태 확인 실패도 급한 일이 아니라 같은 자리에서 알린다(5초 뒤 다시 확인). */}
       <div role="status" className="space-y-label">
         {setupError && <p className="type-body text-crit-text">{setupError}</p>}
@@ -333,8 +345,9 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
           <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
             <span className="flex h-5 shrink-0 items-center"><StatusShape tone="idle" /></span>
             <div className="min-w-0">
-              <p className="type-label text-text">Docker Collector 연결을 기다리는 중</p>
-              <p className="mt-intra type-body text-text-muted">5초마다 자동으로 확인합니다.</p>
+              {/* 이미 있는 Collector는 지금 연결이 끊긴 것이 아니라 새 명령을 기다린다. 두 상태를 같은 말로 쓰지 않는다. */}
+              <p className="type-label text-text">{install.existing ? `${purpose === 'apply' ? '적용' : '설치'} 명령 실행을 기다리는 중` : 'Docker Collector 연결을 기다리는 중'}</p>
+              <p className="mt-intra type-body text-text-muted">{install.existing ? '지금 수집은 그대로입니다. ' : ''}5초마다 자동으로 확인합니다.</p>
             </div>
           </div>
         )}
@@ -348,22 +361,12 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
           services={detectedServices}
           setupStatus={setupStatus}
           compact
+          foldWhenSettled={install.existing}
           onInstrument={onInstrument}
         />
       )}
 
-      <AgentInstallCommand
-        title={purpose === 'apply' ? '적용 명령' : 'Docker Collector 설치 명령'}
-        connected={connected}
-        expanded={!connected || install.existing}
-        expiryLabel={install.expiresAt ? formatClock(install.expiresAt) : ''}
-        codeExpired={codeExpired && !connected}
-        refreshingCode={install.refreshingCode}
-        address={install.address}
-        installCommand={install.installCommand}
-        codeUnavailable={install.codeUnavailable}
-        onRefreshCode={() => void install.refreshCode()}
-      />
+      {!install.existing && command}
     </>
   );
 }
@@ -441,8 +444,9 @@ export function AddServiceModal({
     >
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+        {/* 설치할 서버는 제목 옆 메타다. 본문에 `서버 …에 설치합니다` 문장을 또 두지 않는다. */}
         <h2 className="type-card-title text-text">
-          {title}
+          {title}{name && <span className="text-text-muted"> · {name}</span>}
         </h2>
         <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
       </div>
@@ -453,12 +457,11 @@ export function AddServiceModal({
 
       {step === 'form' ? (
         <AgentForm
-          serverName={name}
           extra={needsInfraSource && (
-            <InfraSourceChoice value={infraSource} onChange={(source) => { setInfraSource(source); setInfraSourceMissing(false); }}
+            <InfraSourceChoice current="otel" value={infraSource} onChange={(source) => { setInfraSource(source); setInfraSourceMissing(false); }}
               error={infraSourceMissing && !infraSource ? '호스트 지표를 받을 출처를 선택하세요.' : undefined} descriptions={{
-              docker: 'Docker Collector가 호스트 지표를 모읍니다. 이 서버의 OpenTelemetry Collector 리소스는 연결을 중지합니다. 수집한 기록은 남습니다.',
-              otel: '지금처럼 OpenTelemetry Collector가 호스트 지표를 모읍니다. Docker Collector의 수집에서 인프라를 뺍니다.',
+              docker: 'OpenTelemetry Collector는 연결을 중지합니다. 수집한 기록은 남습니다.',
+              otel: 'Docker Collector는 인프라를 모으지 않습니다.',
             }} />
           )}
           submitting={submitting}

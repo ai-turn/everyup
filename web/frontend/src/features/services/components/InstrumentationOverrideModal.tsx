@@ -17,8 +17,10 @@ import { InstrumentationRunStatus } from './InstrumentationRunStatus';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { ChevronDown, CodeXml, Container, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, CodeXml, Container, X } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
+import { ApplyScope } from '../../connections/ApplyScope';
+import { APPLY_SCOPE } from '../../connections/connectCopy';
 
 interface Props {
   agentId: string;
@@ -165,9 +167,6 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="type-card-title text-text">상세 수집 설정</h2>
-            <p className="mt-intra type-body text-text-muted">
-              감지된 Java·Node.js 컨테이너에 OpenTelemetry를 안전하게 적용합니다.
-            </p>
           </div>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
@@ -181,17 +180,13 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               description="Compose로 실행 중인 Java·Node.js 컨테이너가 대상입니다. 나머지 컨테이너는 기본 모니터링을 그대로 씁니다." />
           ) : (
             <>
-              <div className="rounded-md bg-surface-hover p-4">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck className="icon-lead text-ok-text" />
-                  <div>
-                    <p className="type-label text-text">원본 Compose는 수정하지 않습니다</p>
-                    <p className="mt-intra type-body text-text-muted">
-                      CLI가 별도 override를 만들고 선택한 컨테이너만 재시작합니다. 주입 옵션, 공유 볼륨, 네트워크와 컨테이너 상태를 확인하며 실패하면 직전 설정으로 자동 복구합니다.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              {/* 회색 안내 상자 대신 다른 연결 대화 상자와 같은 적용 범위 펼침이다(DESIGN.md §9.17). */}
+              <ApplyScope scope={APPLY_SCOPE.instrumentation}>
+                <p>
+                  Authorization, Cookie 등 민감 헤더는 서버에서 자동 마스킹됩니다.{' '}
+                  <a href={DOC_URL} target="_blank" rel="noreferrer" className="text-text link-underline">상세 수집 문서<span className="sr-only"> (새 탭)</span></a>
+                </p>
+              </ApplyScope>
 
               <div>
                 <p className="mb-label type-label text-text">적용 대상</p>
@@ -215,6 +210,19 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                 </div>
               </div>
 
+              {/* 바디 옵션은 대상 바로 뒤다. 지원 런타임이 대상의 런타임 표시와 함께 보인다. */}
+              <label className="-mx-3 flex cursor-pointer items-start gap-3 rounded-md p-3 transition-colors hover:bg-surface-hover">
+                <input
+                  type="checkbox"
+                  checked={captureBodies}
+                  onChange={(event) => setCaptureBodies(event.target.checked)}
+                  className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent"
+                />
+                <OptionText title={<>요청·응답 바디도 수집 <span className="type-label-sm text-text-muted">Node.js만</span></>} descriptionSize="body" description={<>
+                  민감 필드는 마스킹하고 크기를 제한합니다.
+                  {hasJava && captureBodies && ' Java 컨테이너에는 헤더 수집만 적용됩니다.'}
+                </>} />
+              </label>
               <div className={`grid gap-3 ${composeProjects.length > 1 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                 {composeProjects.length > 1 && (
                   <Field label="Compose 프로젝트" htmlFor="otel-compose-project" hint="한 번에 한 Compose 프로젝트씩 적용합니다.">
@@ -230,7 +238,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                   </Field>
                 )}
                 <ConnectionAddressField address={address} />
-                <Field label="애플리케이션 Compose 경로" htmlFor="otel-compose-path" hint="이 명령을 실행할 서버의 파일 경로입니다.">
+                <Field label="애플리케이션 Compose 경로" htmlFor="otel-compose-path">
                   <Input
                     id="otel-compose-path"
                     type="text"
@@ -242,18 +250,6 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                 </Field>
               </div>
 
-              <label className="-mx-3 flex cursor-pointer items-start gap-3 rounded-md p-3 transition-colors hover:bg-surface-hover">
-                <input
-                  type="checkbox"
-                  checked={captureBodies}
-                  onChange={(event) => setCaptureBodies(event.target.checked)}
-                  className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent"
-                />
-                <OptionText title="요청·응답 바디도 수집" descriptionSize="body" description={<>
-                  Node.js만 지원하며 민감 필드를 마스킹하고 크기를 제한합니다.
-                  {hasJava && captureBodies && ' Java 컨테이너에는 헤더 수집만 적용됩니다.'}
-                </>} />
-              </label>
 
               <div className="space-y-label">
                 <Button onClick={() => void prepare()} disabled={targets.length === 0 || webAddressMissing || composePathMissing} loading={preparing}>변경 사항 확인</Button>
@@ -300,19 +296,11 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                 </div>
               </details>
 
-              <div className="space-y-intra">
-                {skipped.length > 0 && (
-                  <p className="type-body text-text-muted">
-                    제외됨(Compose 관리 대상 아님): {skipped.map((service) => service.name).join(', ')}
-                  </p>
-                )}
+              {skipped.length > 0 && (
                 <p className="type-body text-text-muted">
-                  Authorization, Cookie 등 민감 헤더는 서버에서 자동 마스킹됩니다.{' '}
-                  <a href={DOC_URL} target="_blank" rel="noreferrer" className="text-text hover:underline">
-                    상세 수집 문서
-                  </a>
+                  제외됨(Compose 관리 대상 아님): {skipped.map((service) => service.name).join(', ')}
                 </p>
-              </div>
+              )}
             </>
           )}
         </div>

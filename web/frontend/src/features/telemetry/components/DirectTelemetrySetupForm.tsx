@@ -10,7 +10,7 @@ import { readLatest } from '../../../utils/readLatest';
 import { Field } from '../../alerts/components/FormLayout';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { DockerHostNote } from '../../connections/DockerHostNote';
-import { APPLY_SCOPE, SIGNAL_TARGET, connectName, connectObject } from '../../connections/connectCopy';
+import { APPLY_SCOPE, KEY_SHOWN_ONCE, SIGNAL_TARGET, connectObject } from '../../connections/connectCopy';
 import type { TelemetryConnectionResult } from './DirectTelemetrySetupResult';
 
 type SetupMode = 'new' | 'existing';
@@ -50,16 +50,18 @@ function useAttachCandidates(signal: TelemetrySignal, serverId: string) {
  * 직접 연결 대화 상자의 입력 단계: 새 앱을 만들거나 이 서버의 기존 앱에 데이터 유형을 더한다. 성공하면 결과(한 번만 보이는 키,
  * 더한 권한)를 `onResult`로 넘기고, 대화 상자가 결과 화면으로 바꾼다. 제출 중인지는 대화 상자의 닫기와 함께 쓰므로 위에서 받는다.
  */
-export function DirectTelemetrySetupForm({ signal, serverId, serverName, attachToId, submitting, onSubmittingChange, onResult, onCancel }: {
+export function DirectTelemetrySetupForm({ signal, serverId, serverName, attachTo, submitting, onSubmittingChange, onResult, onCancel }: {
   signal: TelemetrySignal;
   serverId: string;
   serverName: string;
-  attachToId?: string;
+  /** 앱 페이지에서 열었다. 이 앱에 더하므로 고를 것이 없다. */
+  attachTo?: { id: string; name: string };
   submitting: boolean;
   onSubmittingChange: (submitting: boolean) => void;
   onResult: (result: TelemetryConnectionResult) => void;
   onCancel: () => void;
 }) {
+  const attachToId = attachTo?.id;
   const [mode, setMode] = useState<SetupMode>(attachToId ? 'existing' : 'new');
   const [name, setName] = useState('');
   const [existingId, setExistingId] = useState(attachToId ?? '');
@@ -100,17 +102,25 @@ export function DirectTelemetrySetupForm({ signal, serverId, serverName, attachT
       <div className="modal-body space-y-item p-6">
       {candidates.loading && <p role="status" className="type-body text-text-muted">연결 정보를 불러오는 중…</p>}
       {candidates.error && <LoadErrorBanner inline title="연결 정보를 불러오지 못했습니다" message={candidates.error} onRetry={candidates.retry} />}
-      <ApplyScope>{mode === 'existing' ? APPLY_SCOPE.directAttach : APPLY_SCOPE.directNew}</ApplyScope>
-      <DockerNotes signal={signal} serverId={serverId} serverName={serverName} attaching={Boolean(attachToId)} />
+      {/* 설명은 적용 범위 펼침 안에 모은다. 늘 보이는 것은 고를 것과, 결과가 달라지는 한 문장(키는 한 번만)이다(DESIGN.md §9.17). */}
+      <ApplyScope scope={mode === 'existing' ? APPLY_SCOPE.directAttach : APPLY_SCOPE.directNew}>
+        {signal === 'logs' && <StdoutNote serverId={serverId} />}
+        {mode === 'new' && <p>앱이 보내는 service.name과 관계없이 새 앱 이름으로 표시하며, 연결 설정의 OTEL_SERVICE_NAME에도 들어갑니다.</p>}
+      </ApplyScope>
+      {!attachToId && <DockerHostNote serverId={serverId} serverName={serverName} sameNameOnly={signal === 'logs'} />}
       {/* 기존 앱은 이 서버의 앱만 고를 수 있다(연결 진입점 정리 D4). 고를 앱이 없어도 선택지는 보이고, 고르면 이유를 말한다. */}
       {!attachToId && !candidates.loading && !candidates.error && (
         <SegmentedControl options={MODE_OPTIONS} value={mode} onChange={(next) => { setMode(next); clearError(); }} size="md" ariaLabel="앱 선택 방식" />
       )}
 
-      {mode === 'new'
-        ? <NewAppField signal={signal} name={name} error={fieldError} onChange={(next) => { setName(next); clearError(); }} />
-        : <ExistingAppField signal={signal} services={candidates.services} value={existingId} error={fieldError} noCandidates={noCandidates}
-          onChange={(next) => { setExistingId(next); clearError(); }} />}
+      {attachTo
+        // 앱 페이지에서 열었으면 대상은 정해져 있다. 고를 수 없는 선택 상자 대신 한 줄로 보인다.
+        ? <p className="type-body text-text"><span className="type-label">대상 앱</span> · {attachTo.name}</p>
+        : mode === 'new'
+          ? <NewAppField signal={signal} name={name} error={fieldError} onChange={(next) => { setName(next); clearError(); }} />
+          : <ExistingAppField signal={signal} services={candidates.services} value={existingId} error={fieldError} noCandidates={noCandidates}
+            onChange={(next) => { setExistingId(next); clearError(); }} />}
+      {mode === 'new' && <p className="type-label text-text">{KEY_SHOWN_ONCE}</p>}
 
       </div>
       <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
@@ -140,27 +150,23 @@ async function connect(signal: TelemetrySignal, serverId: string, app: { name: s
   return { kind: 'attached', service, signal };
 }
 
-/** 컨테이너 stdout 로그는 Docker Collector의 일이라는 안내(로그만)와, 같은 호스트의 Docker Collector 안내(새 앱일 때만). */
-function DockerNotes({ signal, serverId, serverName, attaching }: { signal: TelemetrySignal; serverId: string; serverName: string; attaching: boolean }) {
-  // 이 서버에 Docker Collector가 있으면 그것이 수집한다고 말한다(ADR 0012). 없으면 설치하는 곳을 알린다.
+/** 컨테이너 stdout 로그는 Docker Collector의 일이라는 안내(로그만, 적용 범위 펼침 안). 이 서버에 Collector가 있으면 그것이 수집한다(ADR 0012). */
+function StdoutNote({ serverId }: { serverId: string }) {
   const docker = useServerDockerCollector(serverId);
-  return <>
-    {signal === 'logs' && (
-      <p className="type-body text-text-muted">
-        {docker
-          ? '컨테이너가 stdout으로 내보내는 로그는 이 서버의 Docker Collector가 수집합니다.'
-          : <>컨테이너가 stdout으로 내보내는 로그는 <Link to={DOCKER_SERVERS_PATH} className="text-text link-underline">Docker Collector</Link>가 수집합니다(서버 개요의 Docker Collector 설치).</>}
-        {' '}여기서는 앱이 OpenTelemetry로 직접 보내는 로그를 연결합니다.
-      </p>
-    )}
-    {!attaching && <DockerHostNote serverId={serverId} serverName={serverName} sameNameOnly={signal === 'logs'} />}
-  </>;
+  return (
+    <p>
+      {docker
+        ? '컨테이너가 stdout으로 내보내는 로그는 이 서버의 Docker Collector가 수집합니다.'
+        : <>컨테이너가 stdout으로 내보내는 로그는 <Link to={DOCKER_SERVERS_PATH} className="text-text link-underline">Docker Collector</Link>가 수집합니다(서버 개요의 Docker Collector 설치).</>}
+      {' '}여기서는 앱이 OpenTelemetry로 직접 보내는 로그를 연결합니다.
+    </p>
+  );
 }
 
 function NewAppField({ signal, name, error, onChange }: { signal: TelemetrySignal; name: string; error: string | null; onChange: (name: string) => void }) {
   return (
-    <Field label="앱 이름" htmlFor={`direct-${signal}-service-name`} required error={error ?? undefined} hint="앱이 보내는 service.name과 관계없이 이 이름으로 표시하며, 연결 설정의 OTEL_SERVICE_NAME에도 들어갑니다.">
-      <Input id={`direct-${signal}-service-name`} name="name" autoComplete="off" maxLength={200} invalid={Boolean(error)} value={name} onChange={event => onChange(event.target.value)} placeholder="예: orders-api" />
+    <Field label="새 앱 이름" htmlFor={`direct-${signal}-service-name`} required error={error ?? undefined}>
+      <Input id={`direct-${signal}-service-name`} name="name" autoComplete="off" maxLength={200} invalid={Boolean(error)} value={name} onChange={event => onChange(event.target.value)} placeholder="예: my-app" />
     </Field>
   );
 }
@@ -172,7 +178,7 @@ function ExistingAppField({ signal, services, value, error, noCandidates, onChan
   const target = SIGNAL_TARGET[signal];
   return (
     <Field label="앱" htmlFor={`direct-${signal}-existing-service`} required error={error ?? undefined}
-      hint={noCandidates ? `이 서버에 ${connectObject(target)} 더할 수 있는 앱이 없습니다. 다른 서버의 앱은 그 앱 페이지에서 이 서버로 옮긴 뒤 연결하세요.` : `이 앱의 API Key에 ${connectName(target)} 권한을 더합니다.`}>
+      hint={noCandidates ? `이 서버에 ${connectObject(target)} 더할 수 있는 앱이 없습니다. 다른 서버의 앱은 그 앱 페이지에서 이 서버로 옮긴 뒤 연결하세요.` : undefined}>
       <Select id={`direct-${signal}-existing-service`} value={value} disabled={noCandidates} onChange={event => onChange(event.target.value)}>
         <option value="">{noCandidates ? '연결할 수 있는 앱 없음' : '앱 선택'}</option>
         {services.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}

@@ -28,7 +28,7 @@ test('API detail and connection fit responsive layouts in both themes', async ({
   const trigger = page.getByRole('button', { name: 'API 요청 연결', exact: true });
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await expect(dialog.getByRole('textbox', { name: '앱 이름', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: '새 앱 이름', exact: true })).toBeVisible();
   await dialog.screenshot({ path: testInfo.outputPath('api-connection.png') });
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

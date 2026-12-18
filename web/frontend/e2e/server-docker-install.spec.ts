@@ -9,7 +9,8 @@ test('an existing server installs a Docker Collector from its overview', async (
   await page.goto('./servers/server_mock_staging_empty');
   await page.getByRole('button', { name: 'Docker Collector 설치', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Docker Collector 설치' });
-  await expect(dialog).toContainText('서버 staging-empty에 Docker Collector를 설치합니다.');
+  // 설치할 서버는 제목 옆에 있다(본문 문장 대신).
+  await expect(dialog.getByRole('heading', { name: 'Docker Collector 설치 · staging-empty' })).toBeVisible();
   // 이 서버에는 OpenTelemetry Collector 인프라가 없어 고를 출처가 없다.
   await expect(dialog.getByRole('group', { name: '호스트 지표 출처' })).toHaveCount(0);
   await dialog.getByRole('button', { name: '추가', exact: true }).click();

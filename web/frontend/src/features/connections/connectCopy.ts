@@ -56,15 +56,19 @@ export const DOCKER_CAPABILITY_NAME = {
 } as const;
 
 /**
- * 연결 대화 상자의 적용 범위 한 줄(설명 바로 아래 같은 자리). 무엇에 적용되고, 서버나 앱에서 무엇을 해야 하는지를
- * 연결하기 전에 비교할 수 있게 한다(연결 진입점 정리 5번).
+ * 연결 대화 상자의 적용 범위(`ApplyScope`). `summary`는 접힌 줄에 늘 보이는 짧은 요약(무엇에 · 서버나 앱에서 할 일)이고,
+ * `detail`은 펼치면 보이는 문장이다. 결과가 달라지는 한 문장(`KEY_SHOWN_ONCE` 등)은 여기 넣지 않고 제출 버튼 앞에 둔다(DESIGN.md §9.17).
  */
 export const APPLY_SCOPE = {
-  directNew: '이 앱 하나에 적용됩니다. 앱의 OpenTelemetry 설정에 주소와 API Key를 넣고 앱을 다시 시작해야 합니다.',
-  directAttach: '이 앱 하나에 적용됩니다. API Key는 그대로이고, 앱 설정에서 이 데이터의 전송을 켠 뒤 앱을 다시 시작해야 합니다.',
-  infrastructure: '이 서버 하나에 적용됩니다. 서버에서 OpenTelemetry Collector를 실행해야 하고, 앱은 다시 시작하지 않아도 됩니다.',
-  docker: '이 Docker 호스트 전체에 적용됩니다. 서버에서 설치 명령을 한 번 실행하면 되고, 앱은 수정하지 않습니다.',
-  dockerCapability: '이 서버의 Docker Collector 전체에 적용됩니다. 서버에서 적용 명령을 한 번 실행하면 되고, 앱은 다시 시작하지 않아도 됩니다.',
-  uptime: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없습니다. EveryUp이 주소를 직접 확인합니다.',
-  uptimePush: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없습니다. 작업이 끝날 때 EveryUp 주소를 호출하게 합니다.',
-} as const;
+  directNew: { summary: '이 앱 하나 · 앱 재시작', detail: '이 앱 하나에 적용됩니다. 앱의 OpenTelemetry 설정에 주소와 API Key를 넣고 앱을 다시 시작해야 합니다.' },
+  directAttach: { summary: '이 앱 하나 · 앱 재시작', detail: '이 앱 하나에 적용됩니다. 기존 API Key를 계속 쓰고, 앱 설정에서 이 데이터의 전송을 켠 뒤 앱을 다시 시작해야 합니다.' },
+  infrastructure: { summary: '이 서버 · OpenTelemetry Collector 실행', detail: '이 서버 하나에 적용됩니다. 서버에서 OpenTelemetry Collector를 실행해 CPU, 메모리, 디스크, 네트워크를 수집합니다. 연결하면 API Key와 설정 파일을 받고, 앱은 다시 시작하지 않아도 됩니다.' },
+  docker: { summary: 'Docker 호스트 전체 · 설치 명령 한 번', detail: '이 Docker 호스트 전체에 적용됩니다. 서버에서 설치 명령을 한 번 실행하면 되고, 앱은 수정하지 않습니다.' },
+  dockerCapability: { summary: 'Docker Collector 전체 · 적용 명령 한 번', detail: '이 서버의 Docker Collector 전체에 적용됩니다. ID·키·수집 이력은 그대로이고, 서버에서 적용 명령을 한 번 실행하면 됩니다. 앱은 다시 시작하지 않아도 됩니다.' },
+  uptime: { summary: '이 모니터 하나 · 설치 없음', detail: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없고, EveryUp이 주소를 직접 확인합니다.' },
+  instrumentation: { summary: '선택한 컨테이너만 재시작 · 원본 Compose 그대로', detail: 'CLI가 별도 override를 만들고 선택한 컨테이너만 재시작합니다. 주입 옵션, 공유 볼륨, 네트워크와 컨테이너 상태를 확인하고, 실패하면 직전 설정으로 자동 복구합니다.' },
+  uptimePush: { summary: '이 모니터 하나 · 설치 없음', detail: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없고, 작업이 끝날 때 EveryUp 주소를 호출하게 합니다.' },
+} as const satisfies Record<string, { summary: string; detail: string }>;
+
+/** 키를 발급하는 연결 대화 상자의 제출 버튼 앞에 늘 보이는 한 문장(13/500). 닫으면 다시 볼 수 없다는 결과라 접지 않는다. */
+export const KEY_SHOWN_ONCE = 'API Key는 한 번만 표시됩니다.';

@@ -9,7 +9,7 @@ import { collectsHostMetrics, useServerDockerCollector } from '../../servers/use
 import { getErrorMessage } from '../../../utils/errors';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { DockerHostNote } from '../../connections/DockerHostNote';
-import { APPLY_SCOPE, connectAction, connectReady } from '../../connections/connectCopy';
+import { APPLY_SCOPE, KEY_SHOWN_ONCE, connectAction, connectReady } from '../../connections/connectCopy';
 import { InfrastructureCollectorSetupResult } from './InfrastructureCollectorSetupResult';
 import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
 import { X } from 'lucide-react';
@@ -82,10 +82,7 @@ export function InfrastructureCollectorSetupDialog({
       className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-        <div>
-          <h2 id="infrastructure-collector-dialog-title" className="type-card-title text-text">{connectAction('infrastructure')}</h2>
-          <p className="mt-intra type-body text-text-muted">서버에서 실행하는 OpenTelemetry Collector의 hostmetrics receiver로 CPU, 메모리, 디스크, 네트워크를 수집합니다.</p>
-        </div>
+        <h2 id="infrastructure-collector-dialog-title" className="type-card-title text-text">{connectAction('infrastructure')}</h2>
         <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} disabled={submitting} />
       </div>
       {setup ? (
@@ -93,16 +90,15 @@ export function InfrastructureCollectorSetupDialog({
       ) : (
         <form onSubmit={submit}>
           <div className="modal-body space-y-item p-6">
-          <ApplyScope>{APPLY_SCOPE.infrastructure}</ApplyScope>
+          <ApplyScope scope={APPLY_SCOPE.infrastructure} />
           {conflict ? (
-            <InfraSourceChoice value={source} onChange={(value) => { setSource(value); setSourceError(null); }} error={sourceError ?? undefined} descriptions={{
-                docker: '지금처럼 Docker Collector가 호스트 지표를 모읍니다. OpenTelemetry Collector는 연결하지 않습니다.',
-                otel: 'Docker Collector의 수집에서 인프라를 뺍니다. 서버 개요의 설정 가이드에서 적용 명령을 받아 서버에서 한 번 실행하세요.',
+            <InfraSourceChoice current="docker" value={source} onChange={(value) => { setSource(value); setSourceError(null); }} error={sourceError ?? undefined} descriptions={{
+                docker: 'OpenTelemetry Collector는 연결하지 않습니다.',
+                otel: 'Docker Collector의 수집에서 인프라를 뺍니다. 설정 가이드의 적용 명령을 서버에서 한 번 실행하세요.',
               }} />
           ) : <DockerHostNote serverId={serverId} serverName={serverName} infrastructure />}
-          <div className="rounded-md bg-surface-hover p-4 type-control text-text-muted">
-            연결하면 API Key를 발급하고 OpenTelemetry Collector 설정 파일을 만듭니다. API Key는 한 번만 보입니다.
-          </div>
+          {/* 결과가 달라지는 한 문장만 접지 않고 제출 버튼 앞에 둔다(DESIGN.md §9.17). Docker Collector를 남기면 키를 받지 않는다. */}
+          {!keepDocker && <p className="type-label text-text">{KEY_SHOWN_ONCE}</p>}
           </div>
           <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
             <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>취소</Button>

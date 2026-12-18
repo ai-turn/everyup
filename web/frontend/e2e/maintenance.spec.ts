@@ -33,7 +33,12 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await expect(dialog.getByText('대상을 하나 이상 선택하세요', { exact: true })).toBeVisible();
 
   await dialog.getByLabel('이름').fill('DB 엔진 업그레이드');
+  // 대상은 그룹 전환으로 한 그룹씩 보인다. 처음은 서버다.
+  const kinds = dialog.getByRole('group', { name: '대상 종류' });
+  await expect(kinds.getByRole('button', { name: /^서버 \d+$/ })).toHaveAttribute('aria-pressed', 'true');
+  await kinds.getByRole('button', { name: /^업타임 모니터 \d+$/ }).click();
   await dialog.getByRole('checkbox', { name: /Storefront/ }).check();
+  await expect(dialog.getByText('업타임 모니터 1개 선택', { exact: true })).toBeVisible();
   const now = new Date();
   await dialog.getByLabel('시작').fill(localInput(new Date(now.getTime() - 20 * 60_000)));
   await dialog.getByLabel('종료').fill(localInput(new Date(now.getTime() + 100 * 60_000)));
@@ -74,7 +79,10 @@ test('past windows are read-only and can be made again; weekly windows show the 
   await page.getByRole('menuitem', { name: '다시 만들기' }).click();
   const dialog = page.getByRole('dialog', { name: '점검 다시 만들기' });
   await expect(dialog.getByLabel('이름')).toHaveValue('메일 릴레이 인증서 교체');
+  // 모니터만 미리 골랐으면 모니터 그룹으로 열리고, 요약 줄이 고른 대상을 말한다.
+  await expect(dialog.getByText('업타임 모니터 1개 선택', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: /Mail relay smtp/ })).toBeChecked();
+  await dialog.getByRole('group', { name: '대상 종류' }).getByRole('button', { name: /^서버 \d+$/ }).click();
   await expect(dialog.getByRole('checkbox', { name: /Mail relay 모니터/ })).not.toBeChecked();
   await expect(dialog.getByText(/, 30분$/)).toBeVisible();
 
