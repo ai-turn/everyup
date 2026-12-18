@@ -227,7 +227,8 @@ export function AuditLogPage() {
       : `지난 ${periodLabel} ${total.toLocaleString()}건`;
   return (
     <div>
-      <PageHeader title="감사 로그" compactActions>
+      {/* 개수는 지금 기간·거르기의 기록 수다(아래 건수 줄과 같은 수). 다른 설정 목록(사용자·API 토큰)처럼 제목 옆에 둔다. */}
+      <PageHeader title="감사 로그" countUnit="건" count={page ? page.total : null} compactActions>
         <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} disabled={!page || page.total === 0}><Download />CSV 내보내기</Button>
       </PageHeader>
       <div className="page-stack">

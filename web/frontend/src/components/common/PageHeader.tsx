@@ -30,7 +30,7 @@ interface PageHeaderProps {
      */
     count?: number | null;
     /** 개수의 단위(서버 `대`, 사용자 `명`, 그 밖 `개`). 숫자에 붙여 쓴다(DESIGN.md §3.4). */
-    countUnit?: '대' | '명' | '개';
+    countUnit?: '대' | '명' | '개' | '건';
     /** 제목 옆의 흐린 짧은 요약(개요의 `서버 13대`). 제목 이름에는 들어가지 않는다. */
     titleNote?: string;
 }
