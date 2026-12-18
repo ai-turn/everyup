@@ -28,7 +28,8 @@ test('series beyond the default six can be selected and restored with the same d
   await dialog.getByRole('button', { name: /^시리즈 선택/ }).click();
   await expect(seventh).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/keep=value/);
-  const query = state.reads.filter(read => read.path.endsWith('/query')).at(-1)!;
+  // 대화 상자의 조회(시리즈를 고른 것). 뒤의 보드도 격자 차트를 읽어서 마지막 /query가 그것일 수 있다.
+  const query = state.reads.filter(read => read.path.endsWith('/query') && read.series).at(-1)!;
   await expect.poll(() => state.reads.filter(read => read.path.endsWith('/quantiles')).at(-1)?.series).toBe(query.series);
   const distribution = state.reads.filter(read => read.path.endsWith('/quantiles')).at(-1)!;
   expect([distribution.from, distribution.to, distribution.attributes]).toEqual([query.from, query.to, query.attributes]);

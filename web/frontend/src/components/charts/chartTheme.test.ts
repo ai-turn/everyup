@@ -11,7 +11,9 @@ test('metric values are scaled to a readable unit before ticks are picked', () =
   expect(niceTicks(340_000_000 * bytes.factor)).toEqual([0, 100, 200, 300, 400]);
   expect(metricDisplayUnit('By', 0).unit).toBe('B');
   expect(metricDisplayUnit('1', 0.12).unit).toBe('');
-  expect(metricDisplayUnit('{request}', 3).unit).toBe('');
+  expect(metricDisplayUnit('{request}', 3).unit).toBe('건');
+  expect(metricDisplayUnit('{message}', 260).unit).toBe('건');
+  expect(metricDisplayUnit('{connection}', 30).unit).toBe('개');
 });
 
 test('series differ by line pattern from the second one, so lines and legend match without color', () => {

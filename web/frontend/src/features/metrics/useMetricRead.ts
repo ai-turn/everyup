@@ -7,7 +7,7 @@ export type MetricSource =
   | { kind: 'agent'; agentId: string; serviceKey: string }
   | { kind: 'direct'; observedServiceId: string };
 
-export function useMetricRead(source: MetricSource, meta: OtelMetricName, window: MetricWindow, attributes: string, series: string, expanded: boolean, refreshKey = 0) {
+export function useMetricRead(source: MetricSource, meta: OtelMetricName, window: MetricWindow, attributes: string, series: string, expanded: boolean, refreshKey = 0, enabled = true) {
   const [retryKey, setRetryKey] = useState(0);
   const [snapshot, setSnapshot] = useState<{ key: string; window: MetricWindow; data: MetricQueryResult } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
@@ -17,6 +17,8 @@ export function useMetricRead(source: MetricSource, meta: OtelMetricName, window
   const key = JSON.stringify({ source, selection, from: window.from, to: window.to, expanded, refreshKey, retryKey });
 
   useEffect(() => {
+    // 격자 차트는 보드가 읽어 넘긴다(useMetricBoardData). 상세 보기만 필터를 붙여 직접 읽는다.
+    if (!enabled) return;
     let cancelled = false;
     const controller = new AbortController();
     const input = JSON.parse(key) as { source: MetricSource; selection: string; from: string; to: string; expanded: boolean };
@@ -50,7 +52,7 @@ export function useMetricRead(source: MetricSource, meta: OtelMetricName, window
     };
     void load();
     return () => { cancelled = true; controller.abort(); };
-  }, [key, window]);
+  }, [key, window, enabled]);
 
   // Refresh retains the previous chart only when its selection and range agree.
   const previousSelection = snapshot ? (JSON.parse(snapshot.key) as { selection: string }).selection : null;
@@ -67,3 +69,5 @@ export function useMetricRead(source: MetricSource, meta: OtelMetricName, window
     retry: () => setRetryKey(value => value + 1),
   };
 }
+
+export type MetricRead = ReturnType<typeof useMetricRead>;

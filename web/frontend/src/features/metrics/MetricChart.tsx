@@ -15,9 +15,9 @@ import type { AlertRule, OtelMetricName, OtelMetricPoint } from '../../services/
 import { TracePanel } from '../traces/components/TracePanel';
 import { buildMetricSeries, MAX_METRIC_SERIES, metricSeriesLabel, pointIdentity } from './metricSeries';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
-import { useMetricRead, type MetricSource } from './useMetricRead';
-import { MAX_PINS, metricFlags, metricIdentity, metricKind, metricTitle } from './metricPresentation';
-import { exceeds, metricStatus } from './metricStatus';
+import { useMetricRead, type MetricRead, type MetricSource } from './useMetricRead';
+import { MAX_PINS, metricFlags, metricKind, metricTitle } from './metricPresentation';
+import { exceeds, type MetricJudgement } from './metricStatus';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { formatDateTime } from '../../utils/incidentFormat';
 import { ChartGantt, Maximize2, Pin } from 'lucide-react';
@@ -39,7 +39,7 @@ const lastRow = (chartData: Row[], key: string) => {
 };
 const EVENT_TEXT: Record<string, string> = { critical: 'text-crit-text', warning: 'text-attn-text' };
 
-export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, onRank, rulesAvailable = true, headingAs, pinned, onPin, pinDisabled }: {
+export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, read: gridRead, status, headingAs, pinned, onPin, pinDisabled }: {
   window: MetricWindow;
   refreshKey?: number;
   source: MetricSource;
@@ -49,10 +49,10 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   /** true면 상세 보기 내용(탐색 조작·시리즈 통계·분포·수집 정보)을 그린다. 보드가 대화 상자에 넣는다. */
   expanded?: boolean;
   onExpand?: () => void;
-  /** metricIdentity(meta)와 판정 순위(metricStatus) — 데이터가 바뀔 때마다 알린다. */
-  onRank?: (identity: string, rank: number) => void;
-  /** 알림 규칙 조회가 실패했으면 false — 상태는 '기준 확인 불가'. */
-  rulesAvailable?: boolean;
+  /** 격자 차트의 표본. 보드가 읽어 넘긴다(useMetricBoardData). 상세 보기는 필터를 붙여 직접 읽는다. */
+  read?: MetricRead;
+  /** 보드가 격자 표본으로 계산한 판정(metricStatus). 상태 한 줄과 차트가 같은 값을 읽는다. */
+  status: MetricJudgement;
   /** 카드 제목의 제목 수준. 위에 대상 머리(h2)가 있으면 h3(기본)이다. */
   headingAs?: 'h2' | 'h3';
   pinned?: boolean;
@@ -66,7 +66,9 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const preferredMode = meta.metricType !== 'sum' ? 'raw' : expanded ? query.mode ?? 'rate' : 'rate';
   const attributes = expanded ? query.attributes : '';
   const selected = expanded ? query.series : '';
-  const read = useMetricRead(source, meta, window, attributes, selected, expanded, refreshKey);
+  const own = !gridRead || expanded;
+  const ownRead = useMetricRead(source, meta, window, attributes, selected, expanded, refreshKey, own);
+  const read = own ? ownRead : gridRead;
   const points = read.data?.points ?? NO_POINTS;
   const { error: pointsError, quantiles, quantilesError, quantilesLoading, displayedWindow } = read;
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
@@ -91,11 +93,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const single = series.length === 1;
   const hasData = hasFinite(chartData, series);
   const title = metricTitle(meta);
-  const identity = metricIdentity(meta);
 
-  // 판정은 원본 표본으로 한다(선이 초당 증가량이어도 규칙은 원본 값). 못 읽었으면 판정 보류.
-  const status = metricStatus(meta, read.data && !pointsError ? points : null, rules, rulesAvailable);
-  useEffect(() => { onRank?.(identity, status.rank); }, [onRank, identity, status.rank]);
 
   const labelOf = (point: OtelMetricPoint) => series.find(item => item.signature === pointIdentity(point))?.label
     ?? metricSeriesLabel(point.attributes ?? {}, point.streamKey, point.streamLabel);

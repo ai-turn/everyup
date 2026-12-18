@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, ObservedService, OtelMetricName } from '../../services/api';
 import {
-  boardSummary, listWithRest, metricKind, metricTitle, orderMetrics, orderTargets, serverMetricTargets, targetFromParams, targetParams, type MetricReport,
+  boardSummary, summaryHeadline, listWithRest, metricKind, metricTitle, orderMetrics, orderTargets, serverMetricTargets, targetFromParams, targetParams, type MetricReport,
 } from './metricPresentation';
 
 describe('metric labels', () => {
@@ -17,7 +17,7 @@ describe('metric labels', () => {
   });
 });
 
-const report = (over: Partial<MetricReport> = {}): MetricReport => ({ count: 2, breached: [], recovered: 0, incomplete: false, ...over });
+const report = (over: Partial<MetricReport> = {}): MetricReport => ({ count: 2, breached: [], recovered: 0, incomplete: false, unset: 0, unknown: 0, ...over });
 
 describe('metric board targets', () => {
   const apps = [{ id: 'a1', name: 'orders-api', isActive: true }] as ObservedService[];
@@ -60,7 +60,7 @@ describe('metric board order and summary', () => {
 
   it('counts metrics, names breached ones with their target and notes pending targets', () => {
     const summary = boardSummary(targets.slice(0, 2), { a: report({ count: 3, breached: ['CPU'], recovered: 2 }) });
-    expect(summary).toEqual({ count: 3, breached: ['A CPU'], recovered: 2, incomplete: true });
+    expect(summary).toEqual({ count: 3, breached: ['A CPU'], recovered: 2, incomplete: true, unset: 0, unknown: 0 });
     // One target: the board already says whose metrics these are.
     expect(boardSummary([targets[0]], { a: report({ breached: ['CPU'] }) }).breached).toEqual(['CPU']);
   });
@@ -76,5 +76,22 @@ describe('metric board order and summary', () => {
     const ranks: Record<string, number> = { 'app.z': 1, 'app.a': -1 };
     const order = orderMetrics(metrics, item => ranks[item.metricName], [JSON.stringify(['app.a', 'gauge', ''])]);
     expect(order.map(item => item.metricName)).toEqual(['queue.depth', 'app.z', 'app.a', 'http.server.duration', 'jvm.memory.used']);
+  });
+});
+
+describe('summary headline counts only metrics that have a threshold', () => {
+  it('no threshold anywhere is neutral, not "0 over"', () => {
+    expect(summaryHeadline({ count: 2, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준이 설정된 지표 없음', tone: 'neutral' });
+  });
+  it('all within thresholds is green', () => {
+    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 0 })).toEqual({ text: '모든 지표 기준 이내', tone: 'ok' });
+    expect(summaryHeadline({ count: 5, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준 있는 3개 모두 기준 이내 · 2개 기준 미설정', tone: 'ok' });
+  });
+  it('breaches name the judged total and the unset rest', () => {
+    expect(summaryHeadline({ count: 9, breached: 1, unset: 5, unknown: 0 })).toEqual({ text: '기준 있는 4개 중 1개 초과 · 5개 기준 미설정', tone: 'crit' });
+    expect(summaryHeadline({ count: 4, breached: 2, unset: 0, unknown: 0 })).toEqual({ text: '4개 지표 중 2개 기준 초과', tone: 'crit' });
+  });
+  it('undecided metrics never read as all clear', () => {
+    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 1 }).tone).toBe('neutral');
   });
 });
