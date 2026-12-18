@@ -26,7 +26,8 @@ for (const viewport of VIEWPORTS) {
 
     test('the uptime dialog keeps its buttons on screen and scrolls its form', async ({ page }) => {
       await page.goto(`./servers/${EDGE}/uptime`);
-      await page.getByRole('group', { name: '탭 조작' }).getByRole('button', { name: '업타임 모니터 추가' }).click();
+      // 휴대폰(640px 미만)에서는 추가 버튼이 탭 줄의 조작 자리가 아니라 목록의 검색 옆이다.
+      await page.locator('#main-content').getByRole('button', { name: '업타임 모니터 추가' }).click();
       const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
       await dialog.getByText('고급', { exact: true }).click();
       // 빈 이름으로 제출해 오류 문구까지 늘린다.
