@@ -19,6 +19,16 @@ export function peakUsage(resource: Pick<InfrastructureResource, 'cpuUsage' | 'm
   return values.length ? Math.max(...values) : -1;
 }
 
+/** 사용률 차트 카드의 기준(차트의 계열 키). 상태 줄의 원인(`메모리 72.8%`)이 이 카드로 옮겨 온다. */
+export const infraTrendId = (seriesKey: string) => `infra-trend-${seriesKey}`;
+
+/** 확인 필요 선을 넘은 가장 높은 사용률의 차트 계열 키(systemTransform의 cpu·memUsage·diskUsage). 넘은 것이 없으면 없다. */
+export function peakSeries(resource: Pick<InfrastructureResource, 'cpuUsage' | 'memoryUsage' | 'diskUsage'>): string | undefined {
+  const peak = peakUsage(resource);
+  if (!overUsage(peak)) return undefined;
+  return ([['cpuUsage', 'cpu'], ['memoryUsage', 'memUsage'], ['diskUsage', 'diskUsage']] as const).find(([field]) => resource[field] === peak)?.[1];
+}
+
 // 목록과 상세가 같은 말로 수집 상태를 부르게 한다 — 상세가 "연결 활성"이라 쓰면 수신 전 호스트도 정상처럼 보였다.
 export function infraCollection(resource: Pick<InfrastructureResource, 'lastSeenAt'>): CollectionStatus {
   if (!resource.lastSeenAt) return 'waiting';

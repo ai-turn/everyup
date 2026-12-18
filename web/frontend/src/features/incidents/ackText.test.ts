@@ -29,8 +29,8 @@ describe('repeat text', () => {
     expect(repeatSummary(5400, 6)).toBe('확인할 때까지 90분마다, 최대 6회');
   });
   it('reports what was sent and why it stopped', () => {
-    expect(repeatStatus({ intervalSec: 600, sent: 2, max: 6 })).toBe('반복 알림: 10분마다, 2/6회 보냄');
-    expect(repeatStatus({ intervalSec: 600, sent: 1, max: 0, stopped: 'acked' })).toBe('반복 알림: 10분마다, 1회 보냄, 확인으로 중지');
+    expect(repeatStatus({ intervalSec: 600, sent: 2, max: 6 })).toBe('10분마다, 2/6회 보냄');
+    expect(repeatStatus({ intervalSec: 600, sent: 1, max: 0, stopped: 'acked' })).toBe('10분마다, 1회 보냄, 확인으로 중지');
   });
 });
 

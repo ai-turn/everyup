@@ -49,8 +49,9 @@ test('the overview gives every outage its own banner', async ({ page }) => {
   await expect(banner.getByRole('link').filter({ hasText: 'Payments API' })).toBeVisible();
 
   await page.goto('./servers/one-down');
-  await expect(page.locator('header').getByRole('link', { name: 'Search API 응답 없음, 5분째' })).toBeVisible();
-  await expect(page.getByRole('region', { name: '진행 중 장애' }).getByRole('link')).toHaveCount(1);
+  // 원인은 배너 한 곳이다. 머리말에 같은 문장을 다시 쓰지 않는다.
+  await expect(page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /Search API 응답 없음, 5분째/ })).toBeVisible();
+  await expect(page.locator('header').getByText('Search API 응답 없음, 5분째')).toHaveCount(0);
 });
 
 test('status filters stay on one line each at 320px', async ({ page }) => {

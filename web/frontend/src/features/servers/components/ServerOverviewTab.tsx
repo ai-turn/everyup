@@ -231,30 +231,28 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const hasMonitors = row.targets.monitors.length > 0;
 
   const guide = setupGuide ? [{ key: 'guide', node: setupGuide }] : [];
-  const blocks: { key: string; node: ReactNode }[] = [
-    ...(issues.length > 0 || cells.length > 0 ? [{ key: 'summary', node: (
-      <div className="flex flex-col gap-group">
-        <IncidentBanners issues={issues} />
-        {cells.length > 0 && <KpiStrip cells={cells} />}
+  const incident = issues.length > 0;
+  const banner = incident ? [{ key: 'incidents', node: <IncidentBanners issues={issues} /> }] : [];
+  const kpi = cells.length > 0 ? [{ key: 'kpi', node: <KpiStrip cells={cells} /> }] : [];
+  const containers = row.containers !== null ? [{ key: 'containers', node: <ContainersSection row={row} onRetry={onRetry} /> }] : [];
+  // 기간은 그것이 거는 차트 묶음의 머리에 둔다(인프라 탭과 같은 자리). 상단 줄에 두면 탭을 바꿀 때 같은 조작이 자리를 옮겼다.
+  const trends = infra ? [{ key: 'infra', node: (
+    <Section label="인프라 추세" title="인프라" actions={<TimeRangePicker value={range} onChange={setRange} />}>
+      <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} onRetry={retryMetrics} range={range} showHeading={false} />
+    </Section>
+  ) }] : [];
+  const logsUptime = hasLogs || hasMonitors ? [{ key: 'logs-uptime', node: (
+    // 3:2는 두 섹션이 다 있을 때만이다. 하나뿐이면 전체 폭을 쓴다(`로그 열기`가 화면 가운데에 떠 있었다). 나란히 놓을지는 놓인 자리의 폭으로 정한다.
+    <div className="@container">
+      <div className={`grid gap-x-10 gap-y-section ${hasLogs && hasMonitors ? '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
+        {hasLogs && <RecentErrorLogs row={row} refreshToken={refreshToken} />}
+        {hasMonitors && <Uptime90 monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />}
       </div>
-    ) }] : []),
-    ...(row.containers !== null ? [{ key: 'containers', node: <ContainersSection row={row} onRetry={onRetry} /> }] : []),
-    // 기간은 그것이 거는 차트 묶음의 머리에 둔다(인프라 탭과 같은 자리). 상단 줄에 두면 탭을 바꿀 때 같은 조작이 자리를 옮겼다.
-    ...(infra ? [{ key: 'infra', node: (
-      <Section label="인프라 추세" title="인프라" actions={<TimeRangePicker value={range} onChange={setRange} />}>
-        <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} onRetry={retryMetrics} range={range} showHeading={false} />
-      </Section>
-    ) }] : []),
-    ...(hasLogs || hasMonitors ? [{ key: 'logs-uptime', node: (
-      // 3:2는 두 섹션이 다 있을 때만이다. 하나뿐이면 전체 폭을 쓴다(`로그 열기`가 화면 가운데에 떠 있었다). 나란히 놓을지는 놓인 자리의 폭으로 정한다.
-      <div className="@container">
-        <div className={`grid gap-x-10 gap-y-section ${hasLogs && hasMonitors ? '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
-          {hasLogs && <RecentErrorLogs row={row} refreshToken={refreshToken} />}
-          {hasMonitors && <Uptime90 monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />}
-        </div>
-      </div>
-    ) }] : []),
-  ];
+    </div>
+  ) }] : [];
+  // 장애 우선 배치(DESIGN.md §4.7): 장애가 있으면 배너 → 컨테이너(장애 행과 재시작) → 자원 띠 → 로그·업타임 → 자원 추세다.
+  // 원인을 확인할 로그와 업타임이 네 장의 자원 차트 뒤(휴대폰 y≈2350)로 밀리지 않는다. 정상이면 자원 요약이 먼저다.
+  const blocks = incident ? [...banner, ...containers, ...kpi, ...logsUptime, ...trends] : [...kpi, ...containers, ...trends, ...logsUptime];
   const connect = isAdmin && (connectable.length > 0 || onInstallDocker) ? [{ key: 'connect', node: (
     <section aria-labelledby="server-connectable" className="space-y-label">
       <h2 id="server-connectable" className="type-section-title text-text">연결할 수 있는 기능</h2>

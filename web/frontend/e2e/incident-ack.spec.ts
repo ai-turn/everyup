@@ -12,7 +12,9 @@ const history = (page: Page) => page.locator('table').filter({ has: page.getByRo
 test('the monitor header and the outage history acknowledge the open outage and withdraw it', async ({ page }) => {
   await page.goto(MONITOR);
   await expect(header(page).getByText('맡은 사람 없음')).toBeVisible();
-  await expect(header(page).getByText('반복 알림: 10분마다, 0/6회 보냄')).toBeVisible();
+  // 반복 알림 상태는 상태 줄이 아니라 접힌 모니터 정보에 있다.
+  await header(page).locator('summary', { hasText: '모니터 정보' }).click();
+  await expect(header(page).getByText('10분마다, 0/6회 보냄')).toBeVisible();
   // 진행 중 장애 행에도 같은 버튼이 있다.
   await expect(history(page).getByRole('button', { name: '확인' })).toBeVisible();
 

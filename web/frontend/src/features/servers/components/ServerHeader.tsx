@@ -36,7 +36,9 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   const refreshStatus = <RefreshStatus updatedAt={updatedAt} failed={refreshFailed} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
   const collected = collectedText(row);
   // 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`, `연결한 대상 없음`) 한 번만 쓴다.
-  const cause = row.cause && row.cause.text !== connectionText(row) ? row.cause : undefined;
+  // 장애의 원인은 개요·컨테이너 탭의 장애 배너 한 곳에만 쓴다(DESIGN.md §4.7 장애 우선 배치). 머리말에도 쓰면 배너 바로 위에서
+  // 같은 문장을 두 번 읽었다. 배너가 없는 확인 필요·대기의 까닭(`메모리 72.8%(기준 70%)`, `인프라 확인 불가`)은 여기 남는다.
+  const cause = row.state !== 'error' && row.cause && row.cause.text !== connectionText(row) ? row.cause : undefined;
   // 원인 대상을 이미 보고 있으면 같은 화면으로 가는 링크를 두지 않는다.
   // 대상(모니터, 앱)은 자기 페이지가 있어 서버 화면에서 원인 대상을 보는 경우는 인프라 탭뿐이다. 그 탭에서는 링크를 두지 않는다.
   const causeLink = cause?.to && cause.to !== pathname ? cause.to : undefined;

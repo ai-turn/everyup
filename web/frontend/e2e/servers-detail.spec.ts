@@ -5,14 +5,18 @@ const EDGE = 'server_mock_edge_host_01';
 const serverHeader = (page: Page) => page.locator('header', { has: page.getByRole('heading', { level: 1 }) });
 const tablist = (page: Page) => page.getByRole('tablist', { name: '서버 기능' });
 
-test('failing server shows its name, state and a cause link to the monitor', async ({ page }) => {
+// 장애의 원인은 개요의 장애 배너 한 곳에만 있다(DESIGN.md §4.7). 머리말은 상태만 말한다.
+test('failing server shows its name and state, and the cause once in the banner', async ({ page }) => {
   await page.goto(`./servers/${EDGE}`);
   await expect(page.getByRole('heading', { level: 1, name: 'edge-host-01' })).toBeVisible();
   const header = serverHeader(page);
   await expect(header).toContainText('장애');
-  const cause = header.getByRole('link', { name: /응답 없음/ });
-  await expect(cause).toBeVisible();
+  await expect(header).not.toContainText('응답 없음');
+  const cause = page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /Checkout API 응답 없음/ });
   await expect(cause).toHaveAttribute('href', new RegExp(`/servers/${EDGE}/monitors/uptime_mock_checkout$`));
+  // 장애가 있으면 배너가 주요 지표보다 먼저다.
+  const [bannerBox, kpiBox] = await Promise.all([cause.boundingBox(), page.getByRole('region', { name: '주요 지표' }).boundingBox()]);
+  expect(bannerBox!.y).toBeLessThan(kpiBox!.y);
 });
 
 test('tabs come in order and name the failing capability', async ({ page }) => {
@@ -71,8 +75,7 @@ test('switching tabs changes the address and back returns to the overview', asyn
 test('an outage gets a banner on the overview that opens its target, above the key figures', async ({ page }) => {
   await page.goto(`./servers/${EDGE}`);
   const panel = page.getByRole('tabpanel');
-  await expect(serverHeader(page).getByRole('link', { name: /Checkout API 응답 없음/ })).toBeVisible();
-  // G안: 장애가 하나여도 개요 맨 위에 배너가 있고 그 대상으로 간다.
+  // 원인은 배너 한 곳이다(머리말에 다시 쓰지 않는다). G안: 장애가 하나여도 개요 맨 위에 배너가 있고 그 대상으로 간다.
   const banner = panel.getByRole('region', { name: '진행 중 장애' }).getByRole('link');
   await expect(banner).toHaveCount(1);
   await expect(banner).toContainText('Checkout API 응답 없음');
@@ -158,10 +161,11 @@ test('arrow keys move through tabs without piling up history', async ({ page }) 
   await expect(page).toHaveURL(/\/servers$/);
 });
 
+// 배너가 없는 확인 필요의 까닭은 머리말에 남는다(batch-host-01: CPU 76.1%, 인프라 탭으로 간다).
 test('the cause link is a full tap target on phones', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto(`./servers/${EDGE}`);
-  const cause = serverHeader(page).getByRole('link', { name: /응답 없음/ });
+  await page.goto('./servers/server_mock_batch_host_01');
+  const cause = serverHeader(page).getByRole('link', { name: /CPU/ });
   // 줄 상자는 글자 높이 그대로이고(상태 줄 간격이 고르다), 누르는 자리는 의사 요소가 위아래로 44px까지 넓힌다.
   const box = (await cause.boundingBox())!;
   expect(box.height).toBeLessThan(24);
