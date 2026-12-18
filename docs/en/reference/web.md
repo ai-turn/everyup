@@ -7,9 +7,10 @@ pageClass: reference-page
 
 EveryUp Web is the dashboard and API server. It stores monitoring history,
 manages users, receives Docker Collector and OTLP data, and sends notifications
-based on the alert rules you configure.
+based on the alert rules you configure. This page covers [installation](#install),
+[environment variables](#env) and the [API overview](#api).
 
-## Install
+## Install {#install}
 
 Run the dashboard without cloning the repository:
 
@@ -24,7 +25,7 @@ Open `http://<dashboard server IP>:3001` (or `http://localhost:3001` on the same
 file runs Web only; install the Docker Collector on each Docker host you want to
 monitor as described in the [Quick Start](../guide/quickstart#docker).
 
-## Environment Variables
+## Environment Variables {#env}
 
 Web runs with working defaults and needs no env vars for a basic setup. The ones
 below matter for production, networking, and automation. Precedence is env var >
@@ -135,7 +136,7 @@ Collector or a [directly connected standard OpenTelemetry Collector](../guide/mo
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · default `60`\
   Storage interval (seconds)
 
-## API Overview
+## API Overview {#api}
 
 Default prefix: `/api/v1`.
 

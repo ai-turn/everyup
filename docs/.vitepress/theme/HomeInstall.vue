@@ -52,7 +52,6 @@ const status = computed(() => {
     <span class="visually-hidden" role="status">{{ state === 'copied' ? status : '' }}</span>
     <p class="home-install-note">
       <a :href="withBase((ko ? '' : '/en') + '/guide/quickstart')">{{ ko ? 'Compose로 설치하기' : 'Install with Compose' }}</a>
-      <template v-if="!ko"> · The dashboard UI is in Korean.</template>
     </p>
   </div>
 </template>

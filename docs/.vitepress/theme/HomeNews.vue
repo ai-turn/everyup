@@ -48,11 +48,18 @@ const news = computed<{ label: string; text: string; link: string } | undefined>
   font-weight: 600;
   color: var(--vp-c-brand-1);
 }
-/* 휴대폰에서 한 줄을 넘으면 자르지 않고 줄을 바꾼다 */
 .home-news-text {
   min-width: 0;
   text-align: left;
   text-wrap: balance;
+}
+/* 휴대폰에서는 두세 줄로 늘어 핵심 제목을 밀어냈다. 한 줄로 자른다: 버전이 맨 앞이고, 전문은 링크한 릴리스 노트에 있다 */
+@media (max-width: 639px) {
+  .home-news-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 .home-news-arrow {
   flex: none;

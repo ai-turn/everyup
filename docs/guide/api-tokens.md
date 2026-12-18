@@ -1,6 +1,6 @@
 # API 토큰
 
-스크립트, CI, 대시보드가 EveryUp API를 부를 때 쓰는 접근 토큰입니다. 로그인 없이 `Authorization`
+스크립트, CI, 대시보드가 EveryUp API를 부를 때 쓰는 접근 토큰입니다. 로그인 없이 `Authorization: Bearer eu_…`
 헤더 하나로 화면과 같은 `/api/v1` API를 씁니다. 관리자만 만들고 볼 수 있습니다.
 
 ::: tip 수집용 API Key와 다릅니다

@@ -6,9 +6,9 @@ pageClass: reference-page
 # Web 설정
 
 EveryUp Web은 대시보드이자 API 서버입니다. 모니터링 이력을 저장하고, 사용자를 관리하며,
-Docker Collector 데이터와 OTLP 데이터를 받고, 설정한 알림 규칙에 따라 알림을 보냅니다.
+Docker Collector 데이터와 OTLP 데이터를 받고, 설정한 알림 규칙에 따라 알림을 보냅니다. [설치](#install), [환경변수](#env), [API 개요](#api) 순서로 이어집니다.
 
-## 설치
+## 설치 {#install}
 
 저장소를 복제하지 않고 Compose 파일만 받아 실행할 수 있습니다.
 
@@ -23,7 +23,7 @@ docker compose up -d
 실행합니다. 모니터링할 Docker 호스트에는 [Quick Start](../guide/quickstart#docker)의 안내대로
 Docker Collector를 설치하세요.
 
-## 환경변수
+## 환경변수 {#env}
 
 기본 구성은 환경변수 없이 동작합니다. 아래 변수는 운영 배포, 네트워크, 자동화에 필요할 때
 지정합니다. 우선순위는 환경변수 > `config.json` > 기본값입니다.
@@ -130,7 +130,7 @@ Web이 실행 중인 호스트 자체의 메트릭 수집 설정입니다. 다�
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · 기본값 `60`\
   저장 주기(초)
 
-## API 개요
+## API 개요 {#api}
 
 기본 prefix는 `/api/v1`입니다.
 

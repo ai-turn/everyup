@@ -32,12 +32,10 @@ docker compose pull
 docker compose up -d
 ```
 
-::: tip Upgrading turns Docker environments into servers
 Hosts connected as **Docker 환경** (Docker environments) in earlier versions become servers with the same
-name after the upgrade, and their containers move to the server's **컨테이너** (Containers) tab. Old
-screen addresses redirect to the new ones, and the Docker Collector does not need a reinstall. If the
-same host was also registered as a separate server, see [Merging servers on the same host](./monitoring-setup#same-host-merge).
-:::
+name, and their containers move to the server's **컨테이너** (Containers) tab. Old screen addresses redirect,
+and the Docker Collector does not need a reinstall. If the same host was also registered as a separate server, see
+[Merging servers on the same host](./monitoring-setup#same-host-merge).
 
 ## Upgrade the monitoring bundle {#upgrade-bundle}
 
