@@ -21,12 +21,12 @@ export function uptimeKpis({ uptime24h, uptime30d, certExpiresAt, certWarnDays =
   /** 켜진 인증서 알림 규칙의 기준(일). 없으면 14일. */
   certWarnDays?: number;
 }): UptimeOverviewStat[] {
-  const percent = (value?: number | null | 'failed') => value === 'failed' ? '확인 불가' : value == null ? '-' : `${value.toFixed(2)}%`;
+  const percent = (value?: number | null | 'failed') => value === 'failed' ? { value: '확인 불가' } : value == null ? { value: '-' } : { value: value.toFixed(2), unit: '%' };
   const certDays = certExpiresAt ? certDaysLeft(certExpiresAt) : null;
   return [
-    { label: '24시간 업타임', value: percent(uptime24h) },
-    { label: '30일 업타임', value: percent(uptime30d) },
-    ...(certDays === null ? [] : [{ label: '인증서 만료', value: certDays < 0 ? '만료됨' : certDays === 0 ? '오늘 만료' : `${certDays}일 남음`,
+    { label: '24시간 업타임', ...percent(uptime24h) },
+    { label: '30일 업타임', ...percent(uptime30d) },
+    ...(certDays === null ? [] : [{ label: '인증서 만료', ...(certDays < 0 ? { value: '만료됨' } : certDays === 0 ? { value: '오늘 만료' } : { value: String(certDays), unit: '일 남음' }),
       tone: certDays < 0 ? 'error' as const : certDays <= certWarnDays ? 'warn' as const : undefined }]),
   ];
 }

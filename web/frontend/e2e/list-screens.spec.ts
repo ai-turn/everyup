@@ -12,7 +12,7 @@ test.describe('the title of a menu screen is said once', () => {
     await page.goto('./servers');
     await expect(crumbs(page)).toHaveText(/^EveryUp\/서버$/);
     expect(await titleSize(page)).toBe('13px');
-    const h1 = page.getByRole('heading', { level: 1, name: /^서버 \d+$/ });
+    const h1 = page.getByRole('heading', { level: 1, name: /^서버 \d+대$/ });
     await expect(h1).toBeVisible();
     expect(await h1.evaluate((node) => getComputedStyle(node).fontSize)).toBe('24px');
     // 탭이 목록을 나누는 알림은 탭이 개수를 말한다.
@@ -29,7 +29,7 @@ test.describe('the title of a menu screen is said once', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [route, name, action] of [['servers', '서버', '서버 추가'], ['alerts', '알림', '규칙 추가']] as const) {
       await page.goto(`./${route}`);
-      const h1 = page.getByRole('heading', { level: 1, name: new RegExp(`^${name}( \\d+)?$`) });
+      const h1 = page.getByRole('heading', { level: 1, name: new RegExp(`^${name}( \\d+대)?$`) });
       await expect(h1).toBeVisible();
       const title = (await h1.boundingBox())!;
       const button = (await page.getByRole('main').getByRole(route === 'alerts' ? 'button' : 'link', { name: action, exact: true }).boundingBox())!;

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, ResourceTable, Section, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, LoadErrorBanner, ResourceTable, Section, Stat, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type LogServiceSummary } from '../../../services/api';
@@ -26,7 +26,7 @@ import { Skeleton } from '../../../components/skeleton';
 interface Kpi { label: string; value: ReactNode; unit?: string; note?: string; warn?: boolean }
 
 /**
- * 주요 지표 띠: 테두리 하나에 칸을 세로선으로 나눈다(개요의 요약 띠와 같은 틀).
+ * 주요 지표 띠: 테두리 하나에 칸을 세로선으로 나눈다(개요의 요약 띠와 같은 틀). 칸의 글자는 공용 `Stat`, 칸 안쪽은 16px이다.
  * 기준을 넘은 칸은 색만이 아니라 라벨 옆 `▲ 확인 필요`로도 말한다(인프라 차트 머리와 같은 표시). 값과 단위는 한 덩어리로 줄을 바꾸지 않고,
  * 보조 글(코어 수, 용량)은 그 아래 자기 줄이다.
  * 한 줄로 펼칠지는 화면 폭이 아니라 띠가 놓인 자리의 폭으로 정한다(@container): 사이드바·확대에서도 칸 안의 값이 넘치지 않는다.
@@ -37,10 +37,10 @@ function KpiStrip({ cells }: { cells: Kpi[] }) {
     <section aria-label="주요 지표" className="@container rounded-lg border border-border bg-surface">
       <div className="grid grid-cols-2 @3xl:flex @3xl:divide-x @3xl:divide-border">
         {cells.map((cell) => (
-          <div key={cell.label} className="min-w-0 flex-1 border-border px-4.5 py-3.5 @max-3xl:even:border-l @max-3xl:[&:nth-child(n+3)]:border-t @max-3xl:last:odd:col-span-2">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-intra type-caption text-text-faint">{cell.label}{cell.warn && <StatusLight tone="warn" label="확인 필요" />}</p>
-            <p className={`mt-label whitespace-nowrap type-kpi ${cell.warn ? 'text-attn-text' : 'text-text'}`}>{cell.value}<span className="type-caption text-text-faint">{cell.unit}</span></p>
-            {cell.note && <p className="mt-intra whitespace-nowrap type-caption tabular-nums text-text-faint">{cell.note}</p>}
+          <div key={cell.label} className="min-w-0 flex-1 border-border p-4 @max-3xl:even:border-l @max-3xl:[&:nth-child(n+3)]:border-t @max-3xl:last:odd:col-span-2">
+            <Stat label={cell.warn ? <span className="flex flex-wrap items-center gap-x-2 gap-y-intra">{cell.label}<StatusLight tone="warn" label="확인 필요" /></span> : cell.label}
+              value={cell.warn ? <span className="text-attn-text">{cell.value}</span> : cell.value} unit={cell.unit}
+              detail={cell.note && <span className="whitespace-nowrap">{cell.note}</span>} />
           </div>
         ))}
       </div>
@@ -211,14 +211,14 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
 
   const info = metrics?.info;
   const cells: Kpi[] = [
-    ...(row.cpu !== undefined ? [{ label: 'CPU', value: row.cpu.toFixed(0), unit: '%', note: info ? formatCores(info.cpu.cores) || undefined : undefined, warn: row.cpu >= WARNING_PCT }] : []),
-    ...(row.memory !== undefined ? [{ label: '메모리', value: row.memory.toFixed(0), unit: '%', note: info ? formatCapacity(info.memory) || undefined : undefined, warn: row.memory >= WARNING_PCT }] : []),
-    ...(row.disk !== undefined ? [{ label: '디스크', value: row.disk.toFixed(0), unit: '%', note: info ? formatCapacity(info.disk) || undefined : undefined, warn: row.disk >= WARNING_PCT }] : []),
+    ...(row.cpu !== undefined ? [{ label: 'CPU', value: row.cpu.toFixed(1), unit: '%', note: info ? formatCores(info.cpu.cores) || undefined : undefined, warn: row.cpu >= WARNING_PCT }] : []),
+    ...(row.memory !== undefined ? [{ label: '메모리', value: row.memory.toFixed(1), unit: '%', note: info ? formatCapacity(info.memory) || undefined : undefined, warn: row.memory >= WARNING_PCT }] : []),
+    ...(row.disk !== undefined ? [{ label: '디스크', value: row.disk.toFixed(1), unit: '%', note: info ? formatCapacity(info.disk) || undefined : undefined, warn: row.disk >= WARNING_PCT }] : []),
     ...(info ? (() => {
       const inbound = formatThroughput(info.network.in);
       const outbound = formatThroughput(info.network.out);
       // 큰 숫자가 수신인지 합계인지 헷갈리지 않게 숫자 앞에 `수신`을, 옆에 `송신`을 쓴다(이전: `3.20 MB/s` 아래 `↓ 수신 · ↑ 1.40 MB/s`).
-      return [{ label: '네트워크', value: <><span className="type-caption text-text-faint">수신 </span>{inbound.value}</>, unit: ` ${inbound.unit}`, note: `송신 ${outbound.value} ${outbound.unit}` }];
+      return [{ label: '네트워크', value: <><span className="type-caption text-text-faint">수신 </span>{inbound.value}</>, unit: inbound.unit, note: `송신 ${outbound.value} ${outbound.unit}` }];
     })() : []),
     // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
     ...(row.uptime !== undefined ? [{ label: '업타임 · 24시간', value: row.uptime.toFixed(2), unit: '%',

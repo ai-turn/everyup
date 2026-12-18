@@ -107,7 +107,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
     // 이력 → 더 보기 8px. 위 90일 막대와의 구분선은 UptimeOverview가 둔다.
     <div className="space-y-label">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 id={headingId} className="type-card-title text-text">장애 이력</h3>
+        <h3 id={headingId} className="type-section-title text-text">장애 이력</h3>
         {selectedDate && (
           // 누르면 이 버튼이 사라진다. 포커스는 날짜를 골랐던 90일 띠로 돌아간다.
           <Button size="sm" variant="ghost" aria-label={`${formatDate(selectedDate)} 선택 해제`}

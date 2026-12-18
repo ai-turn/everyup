@@ -109,7 +109,7 @@ describe('uptimeKpis', () => {
   const cert = (certExpiresAt: string) => uptimeKpis({ uptime24h: 99.5, certExpiresAt })[2];
 
   it('shows a missing uptime as - and 0% as a real value', () => {
-    expect(uptimeKpis({ uptime24h: null, uptime30d: 0 }).map(s => s.value)).toEqual(['-', '0.00%']);
+    expect(uptimeKpis({ uptime24h: null, uptime30d: 0 }).map(s => `${s.value}${s.unit ?? ''}`)).toEqual(['-', '0.00%']);
   });
 
   it('shows a failed 30-day fetch as 확인 불가, not as - (no checks yet)', () => {
@@ -117,8 +117,8 @@ describe('uptimeKpis', () => {
   });
 
   it('warns 14 days before the certificate expires and errors after', () => {
-    expect(cert('2026-12-15T00:00:00Z')).toMatchObject({ value: '15일 남음', tone: undefined });
-    expect(cert('2026-12-14T00:00:00Z')).toMatchObject({ value: '14일 남음', tone: 'warn' });
+    expect(cert('2026-12-15T00:00:00Z')).toMatchObject({ value: '15', unit: '일 남음', tone: undefined });
+    expect(cert('2026-12-14T00:00:00Z')).toMatchObject({ value: '14', unit: '일 남음', tone: 'warn' });
     // Days are rounded down, like the server's CertDaysLeft, so later today is 0 days.
     expect(cert('2026-11-30T12:00:00Z')).toMatchObject({ value: '오늘 만료', tone: 'warn' });
     expect(cert('2026-11-29T00:00:00Z')).toMatchObject({ value: '만료됨', tone: 'error' });

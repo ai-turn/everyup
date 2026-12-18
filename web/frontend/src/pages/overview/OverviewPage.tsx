@@ -167,7 +167,7 @@ export function OverviewPage() {
     <div className="page-stack" aria-busy={loading || undefined}>
       <PageHeader menu
         title="개요"
-        titleNote={total > 0 ? `${total}개 서버` : undefined}
+        titleNote={total > 0 ? `서버 ${total.toLocaleString()}대` : undefined}
         // 갱신 상태는 상세 화면과 같은 RefreshStatus다. 메뉴 화면이라 데스크톱은 AppHeader로 간다. 불러오는 동안은 같은 폭의 자리다.
         // 서버가 없음을 확인했으면 갱신할 것이 없다: 첫 행동(서버 추가)보다 조작 줄이 먼저 보이지 않게 숨긴다.
         meta={loading ? <Skeleton className="h-4 w-36" /> : empty && !failing ? undefined : <RefreshStatus updatedAt={refreshedAt} failed={failing} onRefresh={handleRefresh} refreshing={spinning}
@@ -339,7 +339,8 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
   // 확인된 장애는 일부 목록을 불러오지 못해도 센다. 모르는 것은 장애 0건이 아니라 `일부 확인 불가`다(§2.8).
   const outage = (
     <Tile key="outage" label="진행 중 장애"
-      value={statusUnknown && outageCount === 0 ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}<span className="type-stat text-text-faint">건</span></span>}
+      value={statusUnknown && outageCount === 0 ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}</span>}
+      unit={statusUnknown && outageCount === 0 ? undefined : '건'}
       foot={outageFoot(statusUnknown, outageCount, longest, timelineFailed)}
     />
   );
@@ -348,14 +349,14 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
     <ServersTile key="servers" rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />,
     // 선 그래프를 두지 않는다: 축 표시 없이 하한을 99%로 잡아 0.1%p 차이가 급락으로 그려졌다. 시간별 결과는 아래 업타임 모니터의 띠가 보인다.
     <Tile key="uptime" label="평균 업타임"
-      value={monitorsUnknown || avgUptime === undefined ? '-' : <>{avgUptime.toFixed(2)}<span className="type-stat text-text-faint">%</span></>}
+      value={monitorsUnknown || avgUptime === undefined ? '-' : avgUptime.toFixed(2)} unit={monitorsUnknown || avgUptime === undefined ? undefined : '%'}
       foot={monitorsUnknown ? '확인 불가' : `24시간 · 모니터 ${monitors.length}개`}
     />,
     outage,
     // 링크의 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(서버 머리말의 원인 링크와 같은 ::before).
     // 시간별 막대는 넓은 칸에만 둔다. 휴대폰의 반 칸에서는 막대가 값 아래 줄로 떨어져 옆 칸보다 한 줄 길었다. 시간별 수는 로그 화면이 보인다.
     <Tile key="logs" label={<Link to={ALL_LOGS_PATH} className="relative inline-block link-underline before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그</Link>}
-      value={errorTotal === undefined ? '-' : <>{errorTotal}<span className="type-stat text-text-faint">건</span></>}
+      value={errorTotal ?? '-'} unit={errorTotal === undefined ? undefined : '건'}
       chart={hourly.some((n) => n > 0) && <span className="hidden sm:contents"><Bars values={hourly} lastHour={lastHour} /></span>}
       foot={errorTotal === undefined ? '확인 불가' : `24시간 · 최근 1시간 ${hourly[hourly.length - 1] ?? 0}건`}
     />,
@@ -373,6 +374,7 @@ function ServersTile({ rows, statusUnknown, noServerList }: { rows: ServerRow[];
   if (noServerList) return <Tile label="정상 서버" value="-" foot="확인 불가" />;
   return (
     <Tile label="정상 서버"
+      // 분모는 단위와 같은 18/500이다(DESIGN.md §2.2 Stat 단위).
       value={<>{statusUnknown ? '-' : count('healthy')}<span className="type-stat text-text-faint"> / {rows.length}</span></>}
       foot={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {(['error', 'warn', 'idle'] as const).filter((tone) => !statusUnknown || count(tone) > 0).map((tone) => <ToneCount key={tone} tone={tone} n={count(tone)} />)}

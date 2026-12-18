@@ -1,4 +1,4 @@
-import { StatusLight } from '../../../components/common';
+import { Stat, StatusLight } from '../../../components/common';
 import { Sparkline } from '../../../components/charts';
 import { Skeleton } from '../../../components/skeleton';
 import type { GaugeData } from '../../../types/infra';
@@ -42,19 +42,9 @@ function VitalGaugeCard({ gauge }: { gauge: GaugeData }) {
 
   return (
     <article className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex min-h-5 items-center justify-between gap-2">
-        <p className="truncate type-label-sm text-text-muted">
-          {gauge.label}
-        </p>
-        {over && <StatusLight tone="warn" label="확인 필요" />}
-      </div>
-
-      <div className="mt-2 flex items-baseline gap-1">
-        <span className="type-kpi tabular-nums text-text">
-          {displayValue}
-        </span>
-        <span className="type-control text-text-faint">{displayUnit}</span>
-      </div>
+      {/* 글자는 공용 Stat(라벨 → 값 4px, 값 24/500, `%` 18/500, `MB/s` 12/400)이다. 기준을 넘으면 라벨 옆에 `▲ 확인 필요`(서버 개요 띠와 같다). */}
+      <Stat label={over ? <span className="flex flex-wrap items-center gap-x-2 gap-y-intra">{gauge.label}<StatusLight tone="warn" label="확인 필요" /></span> : gauge.label}
+        value={displayValue} unit={displayUnit} />
 
       {/* Rates (CPU·Network) read best as a trend; capacities (Memory·Disk) as fill. */}
       <div className="my-3 flex h-8 items-center">
@@ -67,7 +57,8 @@ function VitalGaugeCard({ gauge }: { gauge: GaugeData }) {
         )}
       </div>
 
-      <p className="truncate type-caption text-text-faint">{gauge.subtitle}</p>
+      {/* 보조 글은 자르지 않는다(네트워크는 수신·송신 두 줄). */}
+      <p className="whitespace-pre-line wrap-anywhere type-caption-stack tabular-nums text-text-faint">{gauge.subtitle}</p>
     </article>
   );
 }
