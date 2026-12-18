@@ -57,7 +57,7 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   // 제목(h2)은 불러오는 중·실패에도 남긴다. 제목이 상태마다 생겼다 사라지면 제목 탐색과 화면 자리가 흔들렸다.
   const frame = (meta: ReactNode, body: ReactNode) => <section aria-label="Endpoint" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="type-card-title text-text">Endpoint</h2>
+      <h2 className="type-section-title text-text">Endpoint</h2>
       <p role="status" className="type-caption tabular-nums text-text-muted">{meta}</p>
     </div>
     {body}

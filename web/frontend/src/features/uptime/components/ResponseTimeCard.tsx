@@ -9,7 +9,7 @@ import {
   OPERATOR_LABEL, formatAxisValue, formatTimeLabel, formatTimeTick, gridProps, lineProps,
   niceTicks, ruleMarks, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
-import { Button } from '../../../components/common';
+import { Button, Stat } from '../../../components/common';
 import { Tooltip as HintTooltip } from '../../../components/common/Tooltip';
 import { formatDateTime, formatDuration, withUnit } from '../../../utils/incidentFormat';
 import { responsePoints, responseSummary, type ResponsePoint, type ResponseSlot } from '../responseSlots';
@@ -138,11 +138,8 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
       {unavailable ? null : loading ? <ChartSkeleton /> : total === 0 ? <ChartEmpty /> : (
         <>
           <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <dl>
-              <dt className="mb-label type-caption text-text-muted">선택 기간 평균</dt>
-              <dd data-response-average className="type-kpi text-text">
-                {average === null ? '-' : number(average)}{average !== null && <span className="ml-1.5 type-control tracking-normal text-text-muted">ms</span>}
-              </dd>
+            <dl data-response-average>
+              <Stat list label="선택 기간 평균" value={average === null ? '-' : number(average)} unit={average === null ? undefined : 'ms'} />
             </dl>
             <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={!failed ? '' : outages.length ? 'font-medium text-crit-text' : 'font-medium text-attn-text'}>실패 {number(failed)}회</span></p>
           </div>

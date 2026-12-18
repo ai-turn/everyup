@@ -175,7 +175,7 @@ export function UsersPage() {
   })();
   return (
     <div>
-      <PageHeader title="사용자" count={users?.length ?? null} compactActions>
+      <PageHeader title="사용자" countUnit="명" count={users?.length ?? null} compactActions>
         {/* 초대 패널이 열려 있으면 패널의 `초대`가 주 버튼이다. 채운 버튼이 둘 보이지 않게 이쪽을 내린다. */}
         <ButtonLink to={NEW_USER_PATH} state={{ fromList: true }} aria-expanded={inviting} variant={inviting ? 'secondary' : 'primary'}><UserPlus />사용자 초대</ButtonLink>
       </PageHeader>

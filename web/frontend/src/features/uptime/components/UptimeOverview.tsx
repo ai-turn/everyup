@@ -1,5 +1,5 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { LoadErrorBanner } from '../../../components/common';
+import { LoadErrorBanner, Stat } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { formatDate } from '../../../utils/incidentFormat';
 import { DAY_KIND_LABEL, dayKind, historySlots, historySummary, HISTORY_DAYS, SLOT_CLASS, type UptimeOverviewDay } from '../historyDays';
@@ -8,6 +8,8 @@ import { Skeleton } from '../../../components/skeleton';
 export interface UptimeOverviewStat {
   label: string;
   value: string;
+  /** 값 뒤의 단위(`%`, `일 남음`). 값이 `-`·`확인 불가`면 넘기지 않는다. */
+  unit?: string;
   /** 색은 기준을 넘은 값에만 싣는다(인증서 만료 임박 등). */
   tone?: 'warn' | 'error';
 }
@@ -35,19 +37,15 @@ interface UptimeOverviewProps {
 
 const STAT_TONE = { error: { text: 'text-crit-text', label: '장애' }, warn: { text: 'text-attn-text', label: '확인 필요' } } as const;
 
-/** 큰 수치 한 줄. 업타임 현황의 머리로, 바로 아래 90일 띠와 한 묶음이다(DESIGN.md §4.7). */
+/** 큰 수치 한 줄. 업타임 현황의 머리로, 바로 아래 90일 띠와 한 묶음이다(DESIGN.md §4.7). 글자는 공용 `Stat`이다. */
 function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
   return (
     <dl className="grid grid-cols-2 gap-y-heading sm:flex">
       {stats.map((stat, index) => (
-        <div key={stat.label} className={`pr-7 ${index > 0 ? 'sm:pl-7' : ''}`}>
-          {/* 기준을 넘은 값은 글자색만으로 말하지 않는다: 라벨 옆에 상태 모양을 둔다(서버 개요 KPI와 같다). */}
-          <dt className="flex items-center gap-pair type-caption text-text-muted">
-            {stat.label}
-            {stat.tone && <StatusShape tone={stat.tone} size={8} label={STAT_TONE[stat.tone].label} />}
-          </dt>
-          <dd className={`mt-1 type-kpi tabular-nums ${stat.tone ? STAT_TONE[stat.tone].text : 'text-text'}`}>{stat.value}</dd>
-        </div>
+        // 기준을 넘은 값은 글자색만으로 말하지 않는다: 라벨 옆에 상태 모양을 둔다(서버 개요 KPI와 같다).
+        <Stat key={stat.label} list className={`pr-7 ${index > 0 ? 'sm:pl-7' : ''}`}
+          label={<span className="flex items-center gap-pair">{stat.label}{stat.tone && <StatusShape tone={stat.tone} size={8} label={STAT_TONE[stat.tone].label} />}</span>}
+          value={stat.tone ? <span className={STAT_TONE[stat.tone].text}>{stat.value}</span> : stat.value} unit={stat.unit} />
       ))}
     </dl>
   );

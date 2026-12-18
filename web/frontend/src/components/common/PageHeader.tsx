@@ -25,11 +25,13 @@ interface PageHeaderProps {
      */
     menu?: boolean;
     /**
-     * 제목 뒤의 개수(`서버 9`). 한 목록이 화면의 전부인 메뉴만 준다(탭이 목록을 나누는 알림은 탭이 개수를 말한다).
+     * 제목 뒤의 개수(`서버 9대`). 한 목록이 화면의 전부인 메뉴만 준다(탭이 목록을 나누는 알림은 탭이 개수를 말한다).
      * `null`은 아직 모르는 개수다: 숫자 자리만 비운다.
      */
     count?: number | null;
-    /** 제목 옆의 흐린 짧은 요약(G안 `13개 서버 · 24시간`). 제목 이름에는 들어가지 않는다. */
+    /** 개수의 단위(서버 `대`, 사용자 `명`, 그 밖 `개`). 숫자에 붙여 쓴다(DESIGN.md §3.4). */
+    countUnit?: '대' | '명' | '개';
+    /** 제목 옆의 흐린 짧은 요약(개요의 `서버 13대`). 제목 이름에는 들어가지 않는다. */
     titleNote?: string;
 }
 
@@ -37,7 +39,7 @@ interface PageHeaderProps {
 const DESKTOP_HEADER = { size: 'sm' } as const;
 const MOBILE_MENU = {} as const;
 
-export function PageHeader({ title, subtitle, meta, aside, actions, children, compactActions = false, menu = false, count, titleNote }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, meta, aside, actions, children, compactActions = false, menu = false, count, countUnit = '개', titleNote }: PageHeaderProps) {
     const desktop = useBreakpoint('lg');
     const slot = useHeaderActionSlot();
     const headerSlot = menu && desktop ? slot : null;
@@ -51,9 +53,9 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
     const inlineRow = compactActions || menu;
     // 제목은 말줄임하지 않는다: 긴 서버 이름이 320px에서 `staging-…`로 잘려 키보드·터치로는 되찾을 길이 없었다(2026-12-05 점검).
     const titleClass = 'min-w-0 wrap-anywhere type-page-title text-text';
-    // 개수는 제목 옆의 흐린 숫자다(G안 `서버 13개`). 접근성 이름은 `서버 13`.
+    // 개수는 제목 옆의 흐린 `13대`다. 단위가 없던 `사용자 4`는 무엇의 수인지 읽히지 않았다(2026-12-18). 접근성 이름은 `서버 13대`.
     const heading = count === undefined || count === null ? title
-        : <>{title} <span className="type-body tracking-normal tabular-nums text-text-faint">{count}</span></>;
+        : <>{title} <span className="type-body tracking-normal tabular-nums text-text-faint">{count.toLocaleString()}{countUnit}</span></>;
 
     return (
         <>

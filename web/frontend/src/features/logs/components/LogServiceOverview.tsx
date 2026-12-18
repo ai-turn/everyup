@@ -80,7 +80,8 @@ function LevelCount({ level, value, known }: { level: 'error' | 'warn'; value: n
     <div className="flex flex-col gap-intra">
       <LevelLabel level={level} className="type-caption text-text-faint" />
       {known
-        ? <p className={`type-stat ${value > 0 ? LEVEL_TEXT[level] : 'text-text'}`}>{value.toLocaleString()}</p>
+        // 숫자는 중립이다. 상태색은 라벨의 레벨 모양과 추세 막대만 싣는다: 모든 카드의 `9`가 빨강이면 어느 앱이 먼저인지 드러나지 않았다.
+        ? <p className="type-stat text-text">{value.toLocaleString()}</p>
         : <NoValue reason="최근 24시간 받은 로그 없음" focusable={false} className="type-stat text-text-faint" />}
     </div>
   );

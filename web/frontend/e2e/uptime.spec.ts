@@ -8,7 +8,7 @@ test('uptime response chart shows realistic samples, an outage and keyboard tool
   await expect(card.locator('.recharts-line-curve')).toBeVisible();
   await expect(card.locator('.response-outage')).toHaveCount(1);
   await expect(card.locator('[data-response-counts]')).toContainText('실패 17회');
-  await expect(card.locator('[data-response-average]')).toContainText('ms');
+  await expect(card.locator('[data-response-average] dd')).toContainText('ms');
   const plot = card.getByRole('application', { name: /응답 시간 추이/ });
   await plot.focus(); await plot.press('ArrowRight');
   await expect(card.locator('[data-response-tooltip]')).toContainText('평균 응답');

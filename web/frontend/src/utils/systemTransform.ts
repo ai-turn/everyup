@@ -67,7 +67,9 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
   gauges.push({
     label: '네트워크',
     percentage: Math.max(0, Math.min(100, Math.round((total / NETWORK_FULL_SCALE_MBPS) * 100))),
-    subtitle: `수신 ${throughputText(netIn)}, 송신 ${throughputText(netOut)}`,
+    // 두 줄이다: 한 줄이면 휴대폰의 반 칸(137px)에서 `송신 1.4…`로 잘렸다.
+    subtitle: `수신 ${throughputText(netIn)}
+송신 ${throughputText(netOut)}`,
     displayValue: value,
     displayUnit: unit,
     spark: pts.map((p) => (p.netIn ?? 0) + (p.netOut ?? 0)),

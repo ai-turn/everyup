@@ -94,7 +94,7 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
   const count = loading ? '' : error ? '' : `${filtered ? '조건에 맞는 요청' : '전체'} ${total.toLocaleString()}건`;
   return <section aria-label="전체 요청" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="type-card-title text-text">전체 요청</h2>
+      <h2 className="type-section-title text-text">전체 요청</h2>
       <p role="status" className="type-caption tabular-nums text-text-muted">
         {count}{loading && <span className="sr-only">API 요청을 불러오는 중…</span>}
       </p>

@@ -20,7 +20,7 @@ test('when every request fails the overview says it cannot tell, not that all is
   await expect(page.getByText(/업타임[^.]* 정보는/)).toBeVisible();
   // 0이나 "없음"이 아니라 확인 불가다.
   const main = page.getByRole('main');
-  for (const text of ['진행 중 장애 없음', '업타임 모니터 없음', '0개 서버', '장애 0', '모니터 0개']) await expect(main).not.toContainText(text);
+  for (const text of ['진행 중 장애 없음', '업타임 모니터 없음', '서버 0대', '장애 0', '모니터 0개']) await expect(main).not.toContainText(text);
   await expect(summary(page)).not.toContainText('/ 0');
   await expect(summary(page).getByText('확인 불가', { exact: true })).toHaveCount(4);
   await expect(page.getByRole('region', { name: '살펴볼 서버' })).toContainText('서버 상태를 불러오지 못해 확인할 수 없음');

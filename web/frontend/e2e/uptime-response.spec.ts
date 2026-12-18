@@ -31,7 +31,7 @@ test('weighted summary and tooltips preserve partial failures, all-failed bucket
   ]);
   await page.goto('./servers/server-1/monitors/http-monitor');
   const card = cardFor(page);
-  await expect(card.locator('[data-response-average]')).toHaveText('87ms');
+  await expect(card.locator('[data-response-average] dd')).toHaveText('87ms');
   await expect(card.locator('[data-response-counts]')).toHaveText('체크 10회 중 실패 4회');
   await expect(card.locator('.response-failure')).toHaveCount(2);
   await expect(card.locator('[data-response-point]')).toHaveCount(1);
@@ -89,7 +89,7 @@ for (const mode of ['empty', 'single', 'failed'] as const) {
       await expect(card.getByText('이 기간에 데이터 없음', { exact: true })).toBeVisible();
       await expect(card.getByRole('application')).toHaveCount(0);
     } else {
-      await expect(card.locator('[data-response-average]')).toHaveText(mode === 'failed' ? '-' : '120ms');
+      await expect(card.locator('[data-response-average] dd')).toHaveText(mode === 'failed' ? '-' : '120ms');
       await hoverTime(page, card, t);
       await expect(card.locator('[data-response-tooltip]')).toContainText(mode === 'failed' ? '응답 없음' : '120 ms');
       if (mode === 'single') await expect(card.locator('[data-response-point]')).toBeVisible();
@@ -107,7 +107,7 @@ test('mobile time labels and tooltips remain inside the card, with keyboard expl
   await uptimeFixture(page);
   await page.goto('./servers/server-1/monitors/http-monitor');
   const card = cardFor(page);
-  await expect(card.locator('[data-response-average]')).toHaveText('120ms');
+  await expect(card.locator('[data-response-average] dd')).toHaveText('120ms');
   const plot = card.getByRole('application', { name: /응답 시간 추이/ });
   await plot.scrollIntoViewIfNeeded();
   await expect.poll(() => plot.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(200);
