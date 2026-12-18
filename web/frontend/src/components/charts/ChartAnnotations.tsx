@@ -1,30 +1,76 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { Tooltip as Hint } from '../common/Tooltip';
 import { formatTimeTick } from './chartTheme';
-import { edgeAnchor, gapNote, thresholdLabel, type ChartEvent, type ChartRule } from './chartMarks';
+import { edgeAnchor, type ChartEvent } from './chartMarks';
+import { LABEL_H, placeLabels, type EndLabel, type LabelTone, type Box, type LineLabel, type Point, type SpanLabel } from './chartLabels';
+
+const TONE: Record<LabelTone, string> = { crit: 'text-crit-text', attn: 'text-attn-text', muted: 'text-text-muted' };
+
+/** 요소의 크기(px). 처음 그릴 때는 0이라 이름표를 그리지 않는다(자리를 잴 수 없다). */
+function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setSize((prev) => prev.width === el.clientWidth && prev.height === el.clientHeight ? prev : { width: el.clientWidth, height: el.clientHeight });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/** 이름표 한 칸 — 12/500, 높이 20px. 띠 안의 이름표는 띠 색이 비치게 바탕을 두지 않고, 나머지는 카드 바탕으로 격자·선을 가린다. */
+function chip(box: Box, label: { text: string; tone?: LabelTone; band?: boolean }) {
+  return {
+    'data-chart-label': '',
+    className: `absolute inline-flex items-center truncate whitespace-nowrap rounded-sm px-1 type-label-sm tabular-nums ${label.band ? '' : 'bg-surface'} ${TONE[label.tone ?? 'muted']}`,
+    style: { left: box.left, top: box.top, maxWidth: box.width + 1, height: LABEL_H } satisfies CSSProperties,
+  };
+}
 
 /**
- * 플롯 위 HTML 이름표(SVG 선보다 위). 사건(마지막 기준 초과)은 플롯 위 여백 줄에 — 그래서 기준 이름표(플롯 안)와 겹치지 않는다.
- * 기준 이름표는 선 바로 위(맨 위 근처면 선 아래), 수집 공백 이름표는 공백 한가운데다. 기준 이름표는 공백 이름표의 반대편에서 시작한다.
- * `rules`의 기준값과 `yMax`는 화면 단위다(niceYAxis의 도메인 끝).
+ * 차트에 겹친 표시의 이름표 — 범례 칩 대신 표시 위에 이름을 단다(DESIGN.md §4.2 "겹친 표시에는 이름표").
+ * 플롯 위에 겹치는 HTML 층이라 `inset`은 플롯의 네 여백(px)이다. 자리 계산은 `placeLabels`(곡선·다른 이름표를 피한다).
+ * `curves`는 이름표가 덮지 말아야 할 선(데이터 점), `areas`는 아래가 다 찬 것(쌓은 막대의 윗선)이다. `event`(마지막 기준 초과)는 플롯 위 여백 줄에 둔다.
  */
-export function ChartAnnotations({ inset, from, to, yMax, rules, unit, format, gaps, event }: {
+export function ChartAnnotations({ inset, x, y, curves = [], areas, lines, spans, ends, event }: {
   inset: { left: number; right: number; top: number; bottom: number };
-  from: number; to: number; yMax: number; rules: ChartRule[]; unit: string; format?: (n: number) => string;
-  gaps: [number, number][]; event?: ChartEvent;
+  x: [number, number]; y: [number, number]; curves?: Point[][]; areas?: Point[][];
+  lines?: LineLabel[]; spans?: SpanLabel[]; ends?: EndLabel[]; event?: ChartEvent;
 }) {
-  const note = gapNote(gaps, [from, to]);
-  const flip = note !== null && note.pct < 50;
-  return <div aria-hidden="true" className="pointer-events-none absolute type-caption tabular-nums" style={{ ...inset, top: 0 }}>
-    {event && <div className={`absolute top-0 truncate whitespace-nowrap px-1 pt-1 ${event.className}`}
-      style={edgeAnchor((100 * (event.time - from)) / (to - from))}>{formatTimeTick(event.time)} {event.label}</div>}
-    <div className="absolute inset-x-0 bottom-0" style={{ top: inset.top }}>
-      {rules.map((rule, i) => {
-        const pct = Math.max(0, Math.min(100, (100 * rule.threshold) / (yMax || 1)));
-        return <span key={rule.id} className="absolute max-w-[60%] truncate whitespace-nowrap rounded bg-surface px-1 text-text-muted"
-          style={{ ...(pct > 85 ? { top: `${100 - pct}%` } : { bottom: `${pct}%` }), [(i % 2 === 1) !== flip ? 'right' : 'left']: 0 }}>
-          {thresholdLabel(rule, unit, format)}
-        </span>;
-      })}
-      {note && <span className="absolute top-1/2 -translate-y-1/2 truncate whitespace-nowrap rounded bg-surface px-1 text-text-muted" style={edgeAnchor(note.pct)}>{note.text}</span>}
+  const [ref, { width, height }] = useSize<HTMLDivElement>();
+  const placed = width > 0 && height > 0 ? placeLabels({ width, height, x, y, curves, areas, lines, spans, ends, overflowTop: inset.top }) : null;
+  return <div className="pointer-events-none absolute" style={{ ...inset, top: 0 }}>
+    {event && <div aria-hidden="true" className={`absolute top-0 truncate whitespace-nowrap px-1 pt-1 type-caption tabular-nums ${event.className}`}
+      style={edgeAnchor((100 * (event.time - x[0])) / (x[1] - x[0]))}>{formatTimeTick(event.time)} {event.label}</div>}
+    <div ref={ref} className="absolute inset-x-0 bottom-0" style={{ top: inset.top }}>
+      {placed && [...placed.spans, ...placed.lines, ...placed.ends].map((box) => <span key={box.label.id} {...chip(box, box.label)}>{box.label.text}</span>)}
     </div>
   </div>;
+}
+
+/**
+ * 플롯 위 줄에 다는 시각 이름표(요청 추이의 업타임 장애·배포). 막대가 플롯 맨 위까지 차서 그림 안에 두면 막대를 덮는다.
+ * 겹치면 다음 줄로 내려 줄 높이가 는다. `to`가 있으면 링크(누르면 원인 페이지), `hint`는 hover·포커스 설명이다.
+ */
+export function ChartSpanRow({ left, right, x, spans }: { left: number; right: number; x: [number, number]; spans: SpanLabel[] }) {
+  const [ref, { width }] = useSize<HTMLDivElement>();
+  const placed = width > 0 ? placeLabels({ width, height: 0, x, y: [0, 1], curves: [], spans }) : null;
+  return (
+    <div className="relative" style={{ marginLeft: left, marginRight: right, height: (placed?.rows ?? 1) * (LABEL_H + 2) }}>
+      <div ref={ref} className="absolute inset-0">
+        {placed?.spans.map(({ label, ...box }) => {
+          const props = chip(box, label);
+          const node = label.to
+            ? <Link key={label.id} to={label.to} {...props} className={`${props.className} pointer-events-auto link-underline`}>{label.text}</Link>
+            : <span key={label.id} {...props}>{label.text}</span>;
+          return label.hint ? <Hint key={label.id} content={label.hint}>{node}</Hint> : node;
+        })}
+      </div>
+    </div>
+  );
 }

@@ -68,13 +68,13 @@ test.describe('1280px', () => {
     await expect(table.getByRole('columnheader', { name: '디스크' })).toBeHidden();
   });
 
-  // 기준선의 이름은 그림 밖(카드 머리)에 있다. 그림 안의 라벨은 곡선에 덮였다.
-  test('chart threshold names sit outside the plot', async ({ page }) => {
+  // 기준선의 이름은 선 위 HTML 이름표다(곡선을 피해 자리를 고른다). recharts 라벨(SVG 글자)은 곡선에 덮여 쓰지 않는다.
+  test('chart threshold names sit on their line as HTML labels', async ({ page }) => {
     await settle(page, './servers/server_mock_edge_host_01');
     await expect(page.locator('.recharts-reference-line text')).toHaveCount(0);
     // 바깥 섹션(인프라)도 CPU 제목을 품으므로 가장 안쪽인 카드를 고른다.
     const cpu = page.locator('section').filter({ has: page.getByRole('heading', { name: 'CPU', exact: true }) }).last();
-    await expect(cpu.getByText('확인 필요 기준 70%')).toBeVisible();
+    await expect(cpu.getByText('확인 필요 70%')).toBeVisible();
   });
 });
 

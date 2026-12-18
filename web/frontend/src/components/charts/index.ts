@@ -9,10 +9,11 @@ export {
   ChartTooltip, ChartLegend, ChartStatsLegend, ChartSummary, ChartStats, ChartCard, ChartEmpty, ChartSkeleton, ChartKeyboardReadout,
 } from './ChartElements';
 export {
-  rangeAreas, thresholdLines, ruleMarks, ruleColor, thresholdKey, thresholdLabel, areaGradient, OPERATOR_LABEL, edgeAnchor, gapNote,
-  type ThresholdMark, type ChartEvent,
+  rangeAreas, thresholdLines, ruleLabel, ruleLabels, ruleColor, areaGradient, OPERATOR_LABEL, edgeAnchor, gapNote,
+  type ChartEvent,
 } from './chartMarks';
-export { ChartAnnotations } from './ChartAnnotations';
+export { ChartAnnotations, ChartSpanRow } from './ChartAnnotations';
+export { placeLabels, type LineLabel, type SpanLabel, type EndLabel, type Point } from './chartLabels';
 export { SharedTimeCursor, TimeReadout } from './SharedTimeCursor';
 export { useTimeCursor, plotInset, pointerTime, nearestRow, type PlotInset } from './timeCursor';
 export { Sparkline } from './Sparkline';

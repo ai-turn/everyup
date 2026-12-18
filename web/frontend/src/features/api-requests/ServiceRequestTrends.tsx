@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -8,13 +7,14 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea, ReferenceLine,
 } from 'recharts';
 import {
-  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartLegend, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
+  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartLegend, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
   fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineProps, niceTicks, niceYAxis, timeXAxisProps,
   tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type LevelMark, type TooltipPayloadItem,
+  plotInset, type Point, type SpanLabel,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
-import { Button, LoadErrorBanner, Tooltip as Hint, type GlobalTimeRange } from '../../components/common';
+import { Button, LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { Skeleton } from '../../components/skeleton';
 import { getErrorMessage } from '../../utils/errors';
@@ -52,6 +52,8 @@ const Y_WIDTH = 52;
 /** 위 단의 0 눈금과 아래 단의 맨 위 눈금이 맞닿지 않게 두 단 사이를 띄운다(위 6 + 아래 14). */
 const BAR_MARGIN = { ...CHART_MARGIN, bottom: 6 } as const;
 const LINE_MARGIN = { ...CHART_MARGIN, top: 14 } as const;
+const BAR_INSET = plotInset(BAR_MARGIN, Y_WIDTH, 0);
+const LINE_INSET = plotInset(LINE_MARGIN, Y_WIDTH);
 
 interface SharedProps {
   refreshKey?: number;
@@ -257,8 +259,17 @@ function ServiceRequestTrends({
   const legend = [
     ...classTotals.map((cls) => ({ label: cls.label, mark: STATUS_MARK[cls.key] })),
     ...(anyLatency ? [{ label: 'p95 (ms)', color: theme.primaryColor }] : []),
-    ...(prevCounts.length > 0 ? [{ label: '지난주', color: theme.tickColor, dash: '4 3' }] : []),
-    ...(deploys.length > 0 ? [{ label: '배포', color: SERIES.deploy, shape: 'line' as const }] : []),
+  ];
+  // 겹친 표시의 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포, 지난주 점선 끝에 `지난주`.
+  const prevCount = data.map((d): Point => [d.t, d.prevCount]);
+  const prevP95 = data.map((d): Point => [d.t, d.prevP95]);
+  const spans: SpanLabel[] = [
+    ...incidents.map((incident) => ({
+      id: incident.id, x1: Math.max(timeWindow[0], Date.parse(incident.startedAt)), x2: timeWindow[1], tone: 'crit' as const, to: incident.to,
+      text: `업타임 장애 · ${formatDuration(Math.max(0, Math.round((timeWindow[1] - Date.parse(incident.startedAt)) / 1000)))}`,
+      hint: `${incident.name} 응답 없음 · ${formatClock(incident.startedAt)} 시작`,
+    })),
+    ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time), text: '배포', tone: 'muted' as const })),
   ];
   const tooltip = (
     <Tooltip
@@ -304,8 +315,8 @@ function ServiceRequestTrends({
           <ChartLegend items={legend} />
           <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 봅니다.' : ''}`}
             className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
-            {incidents.length > 0 && <IncidentBandLabels incidents={incidents} timeWindow={timeWindow} />}
-            <div className="h-28 sm:h-[150px]">
+            {spans.length > 0 && <ChartSpanRow left={Y_WIDTH + BAR_MARGIN.left} right={BAR_MARGIN.right} x={timeWindow} spans={spans} />}
+            <div className="relative h-28 sm:h-[150px]">
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                 {levelPatterns(patterns, STATUS_MARK)}
@@ -322,8 +333,11 @@ function ServiceRequestTrends({
                 {prevCounts.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevCount" name="요청 · 지난주" strokeDasharray="4 3" />}
               </ComposedChart>
             </ResponsiveContainer>
+            {prevCounts.length > 0 && <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={niceYAxis(maxCount).domain}
+              curves={[prevCount]} areas={[data.map((d) => [d.t, d.count])]} ends={[{ id: 'prev', text: '지난주', points: prevCount }]} />}
             </div>
             {anyLatency && (
+              <div className="relative">
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                   <CartesianGrid {...gridProps(theme)} />
@@ -337,6 +351,9 @@ function ServiceRequestTrends({
                   {prevP95s.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevP95" name="p95 · 지난주" strokeDasharray="4 3" />}
                 </ComposedChart>
               </ResponsiveContainer>
+              {prevP95s.length > 0 && <ChartAnnotations inset={LINE_INSET} x={timeWindow} y={latencyAxis(maxLatency).domain}
+                curves={[data.map((d) => [d.t, d.p95]), prevP95]} ends={[{ id: 'prev', text: '지난주', points: prevP95 }]} />}
+              </div>
             )}
             <ChartKeyboardReadout>{kbdPoint && pointText(kbdPoint, Boolean(pick))}</ChartKeyboardReadout>
           </div>
@@ -381,36 +398,6 @@ function RequestNowLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFet
       {/* 평소와 견준 판정은 임계 판정이 아니라 상태 모양 대신 중립 아이콘이다. 초록 원이 오류율 25%를 정상처럼 보이게 했다(DESIGN.md §5.2). */}
       {verdict && <span className="inline-flex items-center gap-1.5 type-body text-text-muted"><VerdictIcon aria-hidden="true" />{verdict}</span>}
     </p>
-  );
-}
-
-/**
- * 장애 띠의 이름표. 범례만으로는 띠가 무엇인지 읽히지 않아(소유자 점검) 띠 위에 짧은 이름을 달고, hover·포커스에
- * 모니터 이름과 시작 시각을, 누르면 그 모니터 페이지(장애 이력)를 연다. 두 플롯의 Y축 폭이 같아 플롯 왼쪽 끝은 Y_WIDTH다.
- */
-function IncidentBandLabels({ incidents, timeWindow: [from, to] }: { incidents: RequestIncident[]; timeWindow: [number, number] }) {
-  return (
-    <div className="space-y-intra">
-      {incidents.map((incident) => {
-        const start = Math.max(from, Date.parse(incident.startedAt));
-        const ratio = Math.min(1, Math.max(0, (start - from) / (to - from)));
-        // 띠가 오른쪽 끝에 가까우면 이름표를 띠 끝(지금)에 맞춘다: 왼쪽에서 시작하면 플롯 밖으로 나간다.
-        const style = ratio > 0.6
-          ? { right: `${CHART_MARGIN.right}px` }
-          : { left: `calc(${Y_WIDTH + CHART_MARGIN.left}px + ${ratio * 100}% - ${ratio * (Y_WIDTH + CHART_MARGIN.left + CHART_MARGIN.right)}px)` };
-        const elapsed = formatDuration(Math.max(0, Math.round((to - Date.parse(incident.startedAt)) / 1000)));
-        return (
-          <div key={incident.id} className="relative h-5">
-          <Hint content={`${incident.name} 응답 없음 · ${formatClock(incident.startedAt)} 시작`}>
-            <Link to={incident.to} style={style}
-              className="absolute top-0 inline-flex h-5 max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm bg-incident-band px-1.5 type-label-sm text-crit-text link-underline">
-              <StatusShape tone="error" size={8} />업타임 장애 · {elapsed}
-            </Link>
-          </Hint>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 

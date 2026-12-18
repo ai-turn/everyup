@@ -119,6 +119,9 @@ export const CHECKS = [
   ['text-muted', 'wait@0.1/surface-hover', 4.5],
   ['attn-text', 'attn@0.15/surface-hover', 4.5],
   ['attn-text', 'attn@0.05/surface-hover', 4.5],
+  // 차트의 장애 띠(incident-band, 카드 위) 안에 다는 이름표 `장애 22:18~`(ChartAnnotations). 띠 자체는 바탕에서 보여야 한다(1.15:1).
+  ['crit-text', 'incident-band/surface', 4.5],
+  ['incident-band/surface', 'surface', 1.15],
   ...FILLS.flatMap((fg) => SURFACES.map((bg) => [fg, bg, 3])),
   ...CHARTS.flatMap((fg) => SURFACES.map((bg) => [fg, bg, 3])),
   // 업타임 띠의 빈 칸(데이터 없음)이 정상·일부 실패·실패 칸과 갈려야 한다. 빈 칸끼리 이어진 구간은 바탕과 비슷해도 된다(없음이므로).

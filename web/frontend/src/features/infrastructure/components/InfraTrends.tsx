@@ -15,8 +15,8 @@ import {
 } from 'recharts';
 import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, ChartEmpty, ChartLegend, ChartSkeleton, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
-  gridProps, lineProps, niceYAxis, rangeAreas, ruleMarks, splitGaps, thresholdKey, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartStats, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
+  gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme,
 } from '../../../components/charts';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
@@ -47,6 +47,7 @@ interface InfraTrendsProps {
 const RANGE_MS: Record<GlobalTimeRange, number> = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 };
 // 불러오는 동안의 자리. 실제 카드와 같은 틀·제목·높이라 차트가 들어와도 아래가 밀리지 않는다.
 const SKELETON_TITLES = ['CPU', '메모리', '디스크', '네트워크'];
+const INSET = plotInset(CHART_MARGIN, 42);
 
 export function InfraTrends({ hostId, charts, loading, range, error, onRetry, empty, showHeading = true }: InfraTrendsProps) {
   const rangeLabel: Record<GlobalTimeRange, string> = {
@@ -173,20 +174,25 @@ function TrendCard({
   const overBase = usage && current >= WARNING_PCT;
   // 같은 값의 알림 규칙이 있으면 그 선이 기준선을 겸한다(라벨이 겹치지 않게).
   const baseLine = usage && !thresholds.some((rule) => rule.threshold === WARNING_PCT);
-  // 기준선의 이름은 머리 둘째 줄(설명 자리)에 선 모양 견본과 함께 둔다. 선 위 라벨은 곡선에 덮였고 두 라벨이 한 줄에 겹쳤다(chartMarks).
-  const marks = [
-    ...(baseLine ? [{ label: `확인 필요 기준 ${WARNING_PCT}%`, color: theme.warnColor }] : []),
-    ...ruleMarks(thresholds, chart.unit),
+  // 겹친 표시의 이름은 선 위 이름표다(ChartAnnotations가 곡선·다른 선을 피해 자리를 고른다). 시리즈가 여럿이면(네트워크)
+  // 선마다 끝에 이름을 달고, 머리 오른쪽에는 다른 카드처럼 지금 값을 둔다.
+  const yAxis = niceYAxis(Math.max(chart.yMax ?? maxVal, ...thresholds.map((r) => r.threshold), baseLine ? WARNING_PCT : 0));
+  const curves = chart.series.map((s) => rows.map((row) => [row.t, (row as Record<string, number | undefined>)[s.key]] as [number, number | undefined]));
+  const lineLabels = [
+    ...(baseLine ? [{ id: 'base', y: WARNING_PCT, text: `확인 필요 ${WARNING_PCT}%`, tone: 'attn' as const }] : []),
+    ...ruleLabels(thresholds, chart.unit),
   ];
+  const endLabels = chart.series.map((s, i) => ({ id: s.key, text: s.label, points: curves[i] }));
+  const gap = gapNote(gaps, domain);
   const right = isEmpty
     ? null
     : single
       ? <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 @md:justify-end">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartSummary values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} /></div>
-      : <ChartLegend items={chart.series.map((s) => ({ label: s.label, color: s.color, dash: s.dash }))} />;
+      : <ChartStats period="현재" items={chart.series.map((s) => ({ label: s.label, value: formatMetricValue(Number(lastValue(chart.data, s.key))), unit: chart.unit }))} />;
 
   return (
     <ChartCard alignRows id={infraTrendId(chart.series[0]?.key ?? chart.title)} title={chart.title} unit={chart.unit} right={right}
-      description={thresholdKey(isEmpty ? [] : marks, chart.caption)}>
+      description={chart.caption}>
       {isEmpty ? (
         <ChartEmpty />
       ) : (
@@ -208,12 +214,12 @@ function TrendCard({
               <XAxis {...timeXAxisProps(theme, domain)} />
               <YAxis
                 {...yAxisProps(theme, 42)}
-                {...niceYAxis(Math.max(chart.yMax ?? maxVal, ...thresholds.map((r) => r.threshold), baseLine ? WARNING_PCT : 0))}
+                {...yAxis}
                 tickFormatter={(value) => formatAxisValue(Number(value), chart.unit)}
               />
               {single && areaGradient(gradientId, single.color)}
               {rangeAreas(gaps, theme.tickColor, 0.06)}
-              {/* 확인 필요 기준(서버 상태 판정)은 실선, 알림 규칙은 점선이다. 머리의 이름표 견본과 같은 색이다(옅게 두면 회색 그리드처럼 보였다). 둘은 다른 기준이라 함께 보인다. */}
+              {/* 확인 필요 기준(서버 상태 판정)은 실선, 알림 규칙은 점선이다. 이름은 선 위 이름표가 말한다(옅게 두면 회색 그리드처럼 보였다). 둘은 다른 기준이라 함께 보인다. */}
               {baseLine && <ReferenceLine y={WARNING_PCT} stroke={theme.warnColor} />}
               {thresholdLines(thresholds)}
               <Tooltip
@@ -232,6 +238,7 @@ function TrendCard({
             </ComposedChart>
           </ResponsiveContainer>
           </div>
+          <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single ? [] : endLabels} spans={gap ? [gap] : []} />
           <ChartKeyboardReadout>
             {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
           </ChartKeyboardReadout>
@@ -239,4 +246,10 @@ function TrendCard({
       )}
     </ChartCard>
   );
+}
+
+/** The latest finite sample of one series (a gap leaves undefined rows at the end). */
+function lastValue(data: ChartData['data'], key: string) {
+  for (let i = data.length - 1; i >= 0; i--) if (Number.isFinite(Number(data[i][key]))) return Number(data[i][key]);
+  return NaN;
 }
