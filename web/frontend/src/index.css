@@ -262,14 +262,58 @@
   100% { --strip-fade-start: 1.5rem; --strip-fade-end: 0px; }
 }
 
-/* 세로로 넘치는 상자(최대 높이가 있는 선택 목록)의 위·아래 가장자리를 흐려 더 있음을 알린다. scroll-strip의 세로판이다.
-   행 경계에서 정확히 잘리면 목록이 끝난 것처럼 보였다(점검 대상). 스크롤 타임라인을 모르는 브라우저는 흐림 없이 스크롤한다. */
+/* 세로로 넘치는 영역(대화 상자 본문, 선택 목록, 검색 결과)의 끝 표식(DESIGN.md §3.9). 넘칠 때만 가려진 쪽 가장자리를 16px 흐리고,
+   아래에 더 있으면 바닥 가운데에 16px 꺾쇠를 둔다. 행 경계에서 정확히 잘리면 목록이 끝난 것처럼 보였다(서버 옮기기·합치기, 점검 대상).
+   - 흐림은 mask라 바탕색을 몰라도 된다. 대신 이 요소의 테두리·바탕·그림자도 흐려지므로, 표면(테두리·bg)을 가진 상자는
+     바깥 표면과 안쪽 스크롤 영역을 나눈다(Select 목록이 바깥까지 흐려져 뒤의 글자가 비쳤다).
+   - 꺾쇠: 스크롤 영역의 바닥 가운데에 text-muted 16px 칸을 배경으로 깔고(배경은 내용과 함께 스크롤하지 않는다),
+     mask가 그 칸에서 꺾쇠 모양만 남긴다. 둘 다 패딩 상자 기준이라 안쪽 여백과 상관없이 바닥 가장자리에 선다.
+     배경 이미지를 쓰므로 bg-[url]·그라데이션 배경을 가진 요소에는 달지 않는다.
+   - 넘치지 않으면 스크롤 타임라인이 없어 흐림 0, 꺾쇠 투명(초기값)이다. 타임라인을 모르는 브라우저는 표식 없이 스크롤한다. */
 @utility scroll-fade-y {
   @supports (animation-timeline: scroll()) {
-    mask-image: linear-gradient(to bottom, transparent, black var(--strip-fade-start), black calc(100% - var(--strip-fade-end)), transparent);
-    animation: scroll-strip-fade linear both;
+    --fade-ink: color-mix(in srgb, var(--text-muted) calc(var(--fade-more) * 100%), transparent);
+    background-image: linear-gradient(var(--fade-ink), var(--fade-ink));
+    background-position: bottom center;
+    background-size: 1rem 1rem;
+    background-repeat: no-repeat;
+    /* 위에서부터: 꺾쇠 모양을 더한다(add) ← 흐림에서 꺾쇠 칸을 뺀다(subtract) ← 꺾쇠 칸. 칸을 빼지 않으면 회색 칸 전체가 흐림 너머로 비쳤다. */
+    --fade-hole: rgb(0 0 0 / var(--fade-more));
+    mask-image: var(--fade-chevron), linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent), linear-gradient(var(--fade-hole), var(--fade-hole));
+    mask-origin: padding-box, border-box, padding-box;
+    mask-position: bottom center, 0 0, bottom center;
+    mask-size: 1rem 1rem, 100% 100%, 1rem 1rem;
+    mask-repeat: no-repeat;
+    mask-composite: add, subtract, add;
+    animation: scroll-fade linear both;
     animation-timeline: scroll(self block);
   }
+}
+/* lucide chevron-down을 16px 칸에 줄인 것, 선 1.5px(main.tsx LucideProvider와 같다). 모양만 쓰고 색은 배경 칸이 정한다. */
+:root {
+  --fade-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+/* 꺾쇠의 진하기(0~1). 아래 끝에 닿으면 0이다. */
+@property --fade-more {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes scroll-fade {
+  0% { --fade-top: 0px; --fade-bottom: 1rem; --fade-more: 1; }
+  10% { --fade-top: 1rem; }
+  90% { --fade-bottom: 1rem; --fade-more: 1; }
+  100% { --fade-top: 1rem; --fade-bottom: 0px; --fade-more: 0; }
 }
 
 /* 두 줄 목록(ListRow)의 행은 hover 채움 때문에 px-3 py-2.5 패딩을 가진다. 목록을 그만큼 사방으로 펼쳐
@@ -501,7 +545,9 @@ body {
     flex-direction: column;
     min-height: 0;
   }
+  /* 본문이 넘치면 끝 표식(scroll-fade-y)을 보인다. 바닥 줄의 선만으로는 내용이 거기서 끝난 것처럼 보였다(연결 결과, 서버 옮기기). */
   .modal-body {
+    @apply scroll-fade-y;
     min-height: 4.5rem;
     overflow-y: auto;
     overscroll-behavior: contain;

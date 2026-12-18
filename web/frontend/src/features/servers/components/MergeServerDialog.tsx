@@ -129,8 +129,8 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           ) : (
             <div>
               <h3 id="merge-server-choices" className="mb-label type-label text-text-muted">합칠 서버 ({candidates.length}개)</h3>
-              {/* 행 높이(약 52px)의 4.5배쯤에서 자른다. 마지막 행이 반쯤 걸쳐야 목록이 더 있다는 것이 보인다. */}
-              <ul aria-labelledby="merge-server-choices" className="-mx-2 max-h-60 overflow-y-auto">
+              {/* 행 높이(약 52px)의 4.5배쯤에서 자르고, 넘치면 끝 표식(scroll-fade-y)을 둔다. 고른 결과(옮겨질 대상)가 목록 아래에 바로 보이도록 목록만 스크롤한다. */}
+              <ul aria-labelledby="merge-server-choices" data-scroll-y className="scroll-fade-y -mx-2 max-h-60 overflow-y-auto overscroll-contain">
                 {candidates.map((candidate) => {
                   const reason = blockedBy(candidate);
                   const disabled = Boolean(reason);

@@ -40,8 +40,10 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
   return (
     // 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 터치 화면은 192px까지다:
     // 256px이면 390px 창 본문의 43%를 차지해 반복·일정 칸이 바닥 줄 뒤에서 시작했다.
-    <div id={id} tabIndex={-1} role="group" aria-label="대상" aria-invalid={invalid || undefined} aria-describedby={describedBy} data-scroll-y
-      className="field scroll-fade-y max-h-48 overflow-y-auto rounded-lg sm:max-h-64">
+    // 경계(field)는 바깥, 스크롤과 끝 표식(scroll-fade-y)은 안쪽이다. 한 상자에 두면 흐림이 위·아래 테두리까지 지웠다.
+    <div id={id} tabIndex={-1} role="group" aria-label="대상" aria-invalid={invalid || undefined} aria-describedby={describedBy}
+      className="field overflow-hidden rounded-lg">
+    <div data-scroll-y className="scroll-fade-y max-h-48 overflow-y-auto overscroll-contain sm:max-h-64">
       {servers.length > 0 && <div className={group}>서버</div>}
       {servers.map((server) => (
         <label key={server.id} className={row}>
@@ -63,6 +65,7 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
           </span>
         </label>
       ))}
+    </div>
     </div>
   );
 }
