@@ -6,7 +6,7 @@ import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { STATUS_TEXT, type StatusTone } from '../../components/common/statusTone';
 import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 import { api, type LogServiceSummary, type ServiceHistoryPoint, type TimelineIncident, type UptimeMonitor } from '../../services/api';
-import { formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
+import { formatDuration, formatIncidentTime, withUnit } from '../../utils/incidentFormat';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { ALL_LOGS_PATH, NEW_SERVER_PATH, SERVERS_PATH, monitorPath, serverPath } from '../../features/servers/serverPaths';
@@ -16,7 +16,7 @@ import { SameHostSuggestions } from '../../features/servers/components/SameHostS
 import { UptimeStrip } from '../../features/uptime/components/UptimeStrip';
 import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
-import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
+import { UPTIME_STATE_LIGHT, UPTIME_STATE_MARK, uptimeState } from '../../features/uptime/uptimeState';
 import { ChevronRight, CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
 import { LEVEL_MARK, levelRect } from '../../components/charts/levelMarks';
 
@@ -529,7 +529,7 @@ function MonitorRow({ monitor, row, buckets, bucketsFailed }: {
   const strip = (width: string) => (bucketsFailed ? <BucketsFailed /> : buckets && <UptimeStrip buckets={buckets} className={width} />);
   const hasStrip = bucketsFailed || Boolean(buckets);
   return (
-    <ListRow to={monitorPath(row.server.id, monitor.id)} marker={<StatusShape tone={tone} label={label} />}
+    <ListRow to={monitorPath(row.server.id, monitor.id)} marker={<StatusShape tone={tone} mark={UPTIME_STATE_MARK[state]} label={label} />}
       title={monitor.name}
       // 숫자는 이름과 같은 기준선에 서고, 띠만 줄의 가운데에 선다.
       trailing={<span className="flex items-baseline gap-3">
@@ -539,7 +539,7 @@ function MonitorRow({ monitor, row, buckets, bucketsFailed }: {
       detail={<>{row.server.name}{hasStrip && <span className="mt-intra flex sm:hidden">{strip('w-24')}</span>}</>} detailSize="caption"
       // 상태는 앞의 모양이 말한다. 정상 응답이 없으면(실패·일시정지·대기) `-`다.
       trailingDetail={<span className="inline-block min-w-14 text-right">{state === 'up' && monitor.responseTime !== undefined
-        ? `${Math.round(monitor.responseTime)} ms`
+        ? withUnit(String(Math.round(monitor.responseTime)), 'ms')
         : <NoValue reason="응답 시간 없음" focusable={false} />}</span>} />
   );
 }

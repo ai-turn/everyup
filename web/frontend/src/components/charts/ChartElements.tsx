@@ -5,6 +5,7 @@ import type { LevelMark } from './levelMarks';
 import {
   CHART_HEIGHT, ChartTheme, TooltipPayloadItem, chartCardClass, formatMetricValue, formatTimeLabel,
 } from './chartTheme';
+import { unitGap } from '../../utils/incidentFormat';
 
 /**
  * 차트 카드 표준 틀 (DESIGN.md §4.2) — 왼쪽 제목 + 단위, 오른쪽 칸 하나(요약 · 상태 · 범례 칩 ·
@@ -123,7 +124,7 @@ export function ChartStats({ items, period }: {
           <dt className="type-caption text-text-muted">{item.label}</dt>
           <dd className="type-label tabular-nums text-text">
             {item.value}
-            {item.unit && <span className={`${item.unit === '%' ? '' : 'ml-0.5'} type-caption text-text-faint`}>{item.unit}</span>}
+            {item.unit && <span className={`${unitGap(item.unit)} type-caption text-text-faint`}>{item.unit}</span>}
           </dd>
         </div>
       ))}
@@ -225,7 +226,7 @@ export function ChartStatsLegend({
               {stats.map(([key, v]) => (
                 <td key={key} className="pl-5 text-right tabular-nums text-text">
                   {valueFormatter(v)}
-                  <span className={`${unit === '%' ? '' : 'ml-0.5'} text-text-faint`}>{unit}</span>
+                  <span className={`${unitGap(unit)} text-text-faint`}>{unit}</span>
                 </td>
               ))}
             </tr>
@@ -302,7 +303,7 @@ export function ChartTooltip({
             </span>
             <span className="shrink-0 whitespace-nowrap tabular-nums text-text">
               {valueFormatter(Number(item.value) || 0)}
-              <span className={`${(item.unit ?? unit) === '%' ? '' : 'ml-0.5'} type-label-sm text-text-faint`}>{item.unit ?? unit}</span>
+              <span className={`${unitGap(item.unit ?? unit)} type-label-sm text-text-faint`}>{item.unit ?? unit}</span>
             </span>
           </div>
         ))}

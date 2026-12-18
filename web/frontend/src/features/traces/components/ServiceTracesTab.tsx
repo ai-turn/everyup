@@ -6,7 +6,7 @@ import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { TracePanel } from './TracePanel';
 import { SPAN_KIND_TEXT } from '../spanKind';
 import { useRequestQuery, useRequestWindow, type RequestWindow } from '../../api-requests/useRequestQuery';
-import { formatDateTime } from '../../../utils/incidentFormat';
+import { formatDateTime, withUnit } from '../../../utils/incidentFormat';
 import { ChartGantt, Check, CircleAlert } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
 
@@ -38,9 +38,9 @@ const SORTS = [
 ];
 
 function formatDuration(ms: number): string {
-  if (ms < 1) return '<1ms';
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(2)}s`;
+  if (ms < 1) return `<${withUnit('1', 'ms')}`;
+  if (ms < 1000) return withUnit(String(ms), 'ms');
+  return withUnit((ms / 1000).toFixed(2), 's');
 }
 
 function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindow }: SharedProps & { source: TraceSource }) {

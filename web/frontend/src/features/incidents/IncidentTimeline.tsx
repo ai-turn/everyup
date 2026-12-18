@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Bell } from 'lucide-react';
 import { LoadErrorBanner, Tooltip } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { api, type IncidentEvent } from '../../services/api';
@@ -45,7 +46,7 @@ export function IncidentTimeline({ incidentId, reloadKey }: { incidentId: number
                 <Tooltip content={formatFullDateTime(event.at)} focusable>
                   <span className="type-caption tabular-nums text-text-muted">{formatClock(event.at, true)}</span>
                 </Tooltip>
-                <span className="flex h-5 items-center justify-center"><StatusShape tone={tone} size={8} /></span>
+                <span className="flex h-5 items-center justify-center">{tone === 'sent' ? <Bell size={12} aria-hidden="true" className="text-text-faint" /> : <StatusShape tone={tone} size={8} />}</span>
                 <span className="min-w-0">
                   <span className="block type-control text-text">{title}</span>
                   {detail && <span className="block break-words type-caption-stack text-text-muted">{detail}</span>}

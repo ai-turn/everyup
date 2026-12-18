@@ -4,6 +4,7 @@ import type { AlertTarget } from './alertTarget';
 import { DOT } from '../../utils/wordBreaks';
 import type { StatusTone } from '../../components/common';
 import { api, type AlertRule, type NotificationStats, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
+import { withUnit } from '../../utils/incidentFormat';
 
 /** 규칙 대상의 이름을 찾는 목록들. 업타임 규칙의 serviceId는 업타임 모니터일 수 있다. */
 export interface TargetNames {
@@ -212,7 +213,7 @@ function metricLabel(metric: string): string {
 
 function thresholdValue(rule: AlertRule): string {
   const unit = rule.metric === 'cert_days_left' ? '일' : rule.metric === 'response_time' || rule.metric === 'latency_p95' || rule.metric === 'latency_p99' ? 'ms' : ENDPOINT_METRICS.has(rule.metric) || rule.metric === 'log_level' || rule.metric === 'api_status_code' ? '' : '%';
-  return `${rule.threshold}${unit}`;
+  return withUnit(String(rule.threshold), unit);
 }
 
 // 로그 레벨은 숫자로 저장된다(0 TRACE … 4 ERROR). 목록에는 이름으로 쓴다(A-18).

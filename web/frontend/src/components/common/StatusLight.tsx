@@ -13,12 +13,14 @@
 // 자리는 §5.2를 따라 role="img" + aria-label이 필요하다.
 
 import { StatusShape } from './StatusShape';
-import type { StatusTone } from './statusTone';
+import type { StatusMark, StatusTone } from './statusTone';
 
-export type { StatusTone };
+export type { StatusMark, StatusTone };
 
 interface StatusLightProps {
   tone: StatusTone;
+  /** 대기·정상 칸 안의 다른 사정(일시정지·점검·회복). StatusShape가 모양을 바꾼다. */
+  mark?: StatusMark;
   label: string;
   /**
    * 머리말(서버 상세, 대상 상세)의 진행 중인 장애만 쓴다(DESIGN.md §5.1, 소유자 결정 3: 앱의 펄스는 이것 하나다).
@@ -28,10 +30,10 @@ interface StatusLightProps {
   pulse?: boolean;
 }
 
-export function StatusLight({ tone, label, pulse }: StatusLightProps) {
+export function StatusLight({ tone, mark, label, pulse }: StatusLightProps) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 type-caption text-text">
-      <span aria-hidden="true" className={`inline-flex ${pulse ? 'animate-status-pulse' : ''}`}><StatusShape tone={tone} size={8} /></span>
+      <span aria-hidden="true" className={`inline-flex ${pulse ? 'animate-status-pulse' : ''}`}><StatusShape tone={tone} mark={mark} size={8} /></span>
       {label}
     </span>
   );

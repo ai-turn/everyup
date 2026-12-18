@@ -53,7 +53,7 @@ describe('timelineText', () => {
     expect(timelineText({ at, kind: 'alert', rule: '결제 API 다운', channels: ['Slack #ops', 'Telegram 운영방'] }).detail)
       .toBe("Slack #ops, Telegram 운영방 · 규칙 ‘결제 API 다운’");
     expect(timelineText({ at, kind: 'repeat', note: '반복 2/6', channels: ['Slack #ops'], failed: ['Telegram 운영방'] }))
-      .toEqual({ title: '반복 알림 2회째', detail: 'Slack #ops · 실패: Telegram 운영방', tone: 'idle' });
+      .toEqual({ title: '반복 알림 2회째', detail: 'Slack #ops · 실패: Telegram 운영방', tone: 'sent' });
     expect(timelineText({ at, kind: 'ack', ack: { by: '박지호', at, source: 'link' } }))
       .toEqual({ title: '박지호가 확인', detail: '알림 링크, 반복 알림 중지', tone: 'healthy' });
     expect(timelineText({ at, kind: 'recovered' }).title).toBe('복구');

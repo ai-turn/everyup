@@ -78,8 +78,11 @@ const channelText = (event: IncidentEvent) => [
   event.rule ? `규칙 ‘${event.rule}’` : '',
 ].filter(Boolean).join(' · ');
 
-/** "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 상태 모양(시작은 장애, 확인·복구는 정상, 발송은 대기). */
-export function timelineText(event: IncidentEvent): { title: string; detail: string; tone: StatusTone } {
+/**
+ * "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 표시(시작은 장애, 확인·복구는 정상 모양, 발송은 종 아이콘).
+ * 발송은 상태가 아니라 한 일이라 상태 모양(대기 점선)을 쓰지 않는다.
+ */
+export function timelineText(event: IncidentEvent): { title: string; detail: string; tone: StatusTone | 'sent' } {
   switch (event.kind) {
     case 'start':
       return { title: '장애 시작', detail: event.message ?? '', tone: 'error' };
@@ -92,13 +95,13 @@ export function timelineText(event: IncidentEvent): { title: string; detail: str
       return { title: '복구', detail: '', tone: 'healthy' };
     case 'repeat': {
       const n = /^반복 (\d+)/.exec(event.note ?? '')?.[1];
-      return { title: n ? `반복 알림 ${n}회째` : '반복 알림', detail: channelText(event), tone: 'idle' };
+      return { title: n ? `반복 알림 ${n}회째` : '반복 알림', detail: channelText(event), tone: 'sent' };
     }
     case 'notice':
-      return { title: '확인 알림 보냄', detail: channelText(event), tone: 'idle' };
+      return { title: '확인 알림 보냄', detail: channelText(event), tone: 'sent' };
     case 'recovery':
-      return { title: '복구 알림 보냄', detail: channelText(event), tone: 'idle' };
+      return { title: '복구 알림 보냄', detail: channelText(event), tone: 'sent' };
     default:
-      return { title: '알림 보냄', detail: channelText(event), tone: 'idle' };
+      return { title: '알림 보냄', detail: channelText(event), tone: 'sent' };
   }
 }

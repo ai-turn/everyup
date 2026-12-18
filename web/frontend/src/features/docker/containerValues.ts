@@ -1,6 +1,8 @@
 import type { StatusTone } from '../../components/common/statusTone';
 import type { AgentServiceFlat } from '../../services/api';
 import { dockerUptimeState } from '../../utils/operationalStatus';
+import { metricDisplayUnit } from '../../components/charts/chartTheme';
+import { withUnit } from '../../utils/incidentFormat';
 import { metricTitle } from '../metrics/metricPresentation';
 
 // 컨테이너 값의 표기와 정렬. 서버 개요의 컨테이너 요약, 컨테이너 탭, 컨테이너 화면이 같은 표기를 쓴다.
@@ -30,7 +32,7 @@ export function containerLatency(container: Pick<AgentServiceFlat, 'lastLatency'
     matched += part;
   }
   if (matched !== raw || ms <= 0) return undefined;
-  return ms < 1 ? '1ms 미만' : `${Math.round(ms).toLocaleString()}ms`;
+  return ms < 1 ? `${withUnit('1', 'ms')} 미만` : withUnit(Math.round(ms).toLocaleString(), 'ms');
 }
 
 /** `-`의 뜻(DESIGN.md §2.8). */
@@ -42,17 +44,13 @@ export const NO_METRIC = '이 컨테이너에서 받은 메트릭이 없습니�
 /** 상태 코드는 HTTP 체크에만 있다. TCP·Docker 체크는 0을 보내므로 값이 없는 것으로 쓴다. */
 export const containerStatusCode = (container: AgentServiceFlat) => container.lastStatus || undefined;
 
-/** 대표 메트릭 값: OTel 바이트("By")는 KB/MB/GB, 그 밖에는 반올림한 수와 단위. */
-export function formatMetricValue(v: number, unit?: string): string {
-  if (unit === 'By') {
-    const abs = Math.abs(v);
-    if (abs >= 1024 ** 3) return `${(v / 1024 ** 3).toFixed(1)}GB`;
-    if (abs >= 1024 ** 2) return `${(v / 1024 ** 2).toFixed(1)}MB`;
-    if (abs >= 1024) return `${(v / 1024).toFixed(1)}KB`;
-    return `${Math.round(v)}B`;
-  }
-  const r = Math.round(v * 100) / 100;
-  return unit && unit !== '1' ? `${r}${unit}` : String(r);
+/** 대표 메트릭 값: 차트와 같은 표시 단위(`metricDisplayUnit`)로 쓴다(`20 건`, `512.0 MiB`, `39%`). OTel 주석 `{message}`를 그대로 내보이지 않는다. */
+export function formatMetricValue(v: number, unit = ''): string {
+  const display = metricDisplayUnit(unit, Math.abs(v));
+  const scaled = v * display.factor;
+  // 바이트는 소수 한 자리(`1.5 GiB`), 그 밖은 소수 둘째 자리까지 반올림한다.
+  const text = display.unit.includes('iB') ? scaled.toFixed(1) : String(Math.round(scaled * 100) / 100);
+  return withUnit(text, display.unit);
 }
 
 /** 아는 지표는 표시 이름(메트릭 탭과 같다), 모르는 지표는 점 이름의 끝 두 마디("jvm.memory.used" → "memory.used"). */

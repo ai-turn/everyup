@@ -16,10 +16,10 @@ import { TracePanel } from '../traces/components/TracePanel';
 import { buildMetricSeries, MAX_METRIC_SERIES, metricSeriesLabel, pointIdentity } from './metricSeries';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
 import { useMetricRead, type MetricRead, type MetricSource } from './useMetricRead';
-import { MAX_PINS, metricFlags, metricKind, metricTitle } from './metricPresentation';
+import { MAX_PINS, STOPPED_MS, metricFlags, metricKind, metricTitle } from './metricPresentation';
 import { exceeds, type MetricJudgement } from './metricStatus';
 import { MetricExplorerControls } from './MetricExplorerControls';
-import { formatDateTime } from '../../utils/incidentFormat';
+import { formatDateTime, unitGap, withUnit } from '../../utils/incidentFormat';
 import { ChartGantt, Maximize2, Pin } from 'lucide-react';
 export type { MetricSource } from './useMetricRead';
 
@@ -27,8 +27,6 @@ const NO_POINTS: OtelMetricPoint[] = [];
 // 플롯 위 24px 줄은 마지막 초과 이름표 자리다. 이름표가 없는 카드도 비워 둬 한 행의 카드끼리 플롯 높이가 같다.
 const MARGIN = { ...CHART_MARGIN, top: 24 };
 const INSET = plotInset(MARGIN);
-// 현재 값이 이보다 오래되면 마지막 수신 시각을 붙인다(metricPresentation의 수집 판정과 같은 5분).
-const STALE_MS = 300_000;
 const formatValue = (value: number) => String(value !== 0 && Math.abs(value) < 0.01 ? Number(value.toPrecision(2)) : Math.round(value * 100) / 100);
 
 type Row = { t: number } & Record<string, number>;
@@ -105,23 +103,24 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
     value: hit.value * factor,
     color: ruleColor(hitRule ?? {}),
     // 이름표: `20:00 batch.commit 143건` — 시각 · 시리즈(여럿일 때) · 값과 단위. 글자색은 규칙의 심각도(선 색과 같다).
-    event: { time: hitTime, label: `${single ? '' : `${labelOf(hit)} `}${formatValue(hit.value * factor)}${unit}`, className: EVENT_TEXT[hitRule?.severity ?? ''] ?? 'text-text' },
+    event: { time: hitTime, label: `${single ? '' : `${labelOf(hit)} `}${withUnit(formatValue(hit.value * factor), unit)}`, className: EVENT_TEXT[hitRule?.severity ?? ''] ?? 'text-text' },
   } : undefined;
 
   // 머리의 현재 값: 대표 시리즈(지금 넘은 시리즈, 아니면 첫 시리즈)의 최신 유효 표본.
   const lead = (status.rank === 2 && hit && series.find(item => item.signature === pointIdentity(hit))) || series[0];
   const latestRow = lead && hasData && !pointsError ? lastRow(chartData, lead.key) : undefined;
-  const stale = latestRow && to - latestRow.t > STALE_MS;
+  const stale = latestRow && to - latestRow.t > STOPPED_MS;
   const kindCaption = histogram ? '평균' : mode === 'rate' ? '초당 증가량' : undefined;
   const valueLine = (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-intra">
       <span className="whitespace-nowrap">
         <span className={`type-kpi ${latestRow ? 'text-text' : 'text-text-faint'}`}>{latestRow ? formatValue(latestRow[lead.key]) : '–'}</span>
-        {latestRow && unit && <span className={`${unit === '%' ? '' : 'ml-0.5'} type-caption text-text-faint`}>{unit}</span>}
+        {latestRow && unit && <span className={`${unitGap(unit)} type-caption text-text-faint`}>{unit}</span>}
       </span>
       {latestRow && kindCaption && <span>{kindCaption}</span>}
       {latestRow && !single && <Truncate text={lead.label} className="max-w-48" />}
-      <StatusLight tone={status.tone} label={status.label} />
+      {/* 끊긴 지표는 판정보다 수집 중단이 먼저다(보드 머리·요약 줄과 같은 말). 기준 초과는 그대로 둔다. */}
+      {stale && status.rank < 2 ? <StatusLight tone="warn" label="수집 중단" /> : <StatusLight tone={status.tone} label={status.label} mark={status.mark} />}
       {stale && latestRow && <span className="whitespace-nowrap">마지막 수신 <time dateTime={meta.lastReceivedAt ?? new Date(latestRow.t).toISOString()}>{formatTimeTick(meta.lastReceivedAt ? Date.parse(meta.lastReceivedAt) : latestRow.t)}</time></span>}
     </span>
   );
@@ -131,7 +130,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const flags = metricFlags(meta);
   const legend = !single && hasData && <ChartLegend items={series.map((item, index) => {
     const row = lastRow(chartData, item.key);
-    return { label: item.label, color: seriesColors[index % seriesColors.length], dash: getSeriesDash(index), value: row ? `${formatValue(row[item.key])}${unit}` : undefined };
+    return { label: item.label, color: seriesColors[index % seriesColors.length], dash: getSeriesDash(index), value: row ? withUnit(formatValue(row[item.key]), unit) : undefined };
   })} />;
   const plotSeries = series.map((item, index) => ({ key: item.key, label: single ? title : item.label, color: seriesColors[index % seriesColors.length], dash: getSeriesDash(index) }));
 
@@ -206,7 +205,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
                     title={`${exemplar.traceId} 트레이스 열기`}
                   >
                     <ChartGantt />
-                    {formatValue(exemplar.value * factor)}{unit}
+                    {withUnit(formatValue(exemplar.value * factor), unit)}
                   </Button>
                 ))}
               </div>
@@ -338,7 +337,7 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
         lines={ruleLabels(thresholds, unit, formatValue)} spans={gap ? [gap] : []} />
       <TimeReadout from={from} to={to} rows={rows} series={series} theme={theme} unit={unit} format={formatValue} inset={INSET} tolerance={tolerance} />
       <ChartKeyboardReadout srOnly>
-        {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${item.label} ${Number.isFinite(kbdRow[item.key]) ? `${formatValue(kbdRow[item.key])}${unit}` : '-'}`).join(', ')}`}
+        {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${item.label} ${Number.isFinite(kbdRow[item.key]) ? withUnit(formatValue(kbdRow[item.key]), unit) : '-'}`).join(', ')}`}
       </ChartKeyboardReadout>
     </div>
   );

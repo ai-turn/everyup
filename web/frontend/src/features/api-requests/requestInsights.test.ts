@@ -23,6 +23,10 @@ describe('judgeRecent', () => {
     expect(judgeRecent({ count: 100, errorCount: 0, p95: 118 }, { errorRate: null, p95: null })).toEqual({ verdict: null, errorRate: 0 });
     expect(judgeRecent({ count: 100, errorCount: 3, p95: 118 }, { errorRate: null, p95: null })).toMatchObject({ verdict: '평소보다 높음' });
   });
+  test('a high error rate is never the usual level, even when last week was as bad', () => {
+    expect(judgeRecent({ count: 3, errorCount: 3, p95: 5001 }, { errorRate: 60, p95: 5000 })).toEqual({ verdict: '오류율 높음', errorRate: 100 });
+    expect(judgeRecent({ count: 100, errorCount: 19, p95: 118 }, { errorRate: 15, p95: 120 })).toMatchObject({ verdict: '평소 수준' });
+  });
   test('no requests is unknown, not healthy', () => {
     expect(judgeRecent({ count: 0, errorCount: 0, p95: null }, calm)).toEqual({ verdict: null, errorRate: null });
   });
