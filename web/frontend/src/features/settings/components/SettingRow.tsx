@@ -23,8 +23,9 @@ export function SettingRow({
         {/* 라벨 → 설명 4px, 모바일에서 설명 → 조작 8px(DESIGN.md §6 폼 리듬) */}
         {description && <p id={`${id}-description`} data-gap="intra" className="mt-intra type-body text-text-muted">{description}</p>}
       </div>
-      {/* flex: 토글이 줄 상자 기준선에 앉아 세그먼트보다 3.5px 떠 있었다. */}
-      <div className="flex max-w-full shrink-0 self-start sm:self-center">{children}</div>
+      {/* flex: 토글이 줄 상자 기준선에 앉아 세그먼트보다 3.5px 떠 있었다.
+          세그먼트 칸은 같은 최소 폭(64px, `180일`이 들어간다)이다: 칸 폭이 글자를 따라가 줄마다 왼쪽 끝이 계단처럼 어긋났다. */}
+      <div className="flex max-w-full shrink-0 self-start sm:self-center sm:[&_button[aria-pressed]]:min-w-16">{children}</div>
     </div>
   );
 }

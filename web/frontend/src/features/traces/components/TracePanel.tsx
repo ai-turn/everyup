@@ -5,7 +5,7 @@ import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadError
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
-import { api, TraceDetail, TraceSpan, LogEntry, ApiRequest } from '../../../services/api';
+import { api, TraceDetail, TraceSpan, TraceSpanEvent, LogEntry, ApiRequest } from '../../../services/api';
 import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
 import { statusClass } from '../../api-requests/useRequestQuery';
 import { SPAN_KIND_TEXT, spanBarColor } from '../spanKind';
@@ -119,6 +119,15 @@ function attrBool(attrs: Record<string, unknown> | undefined, key: string): bool
   return attrs?.[key] === true;
 }
 
+const isBodyEvent = (name: string) => name === 'request_body_masked' || name === 'response_body_masked';
+
+// 바디 이벤트의 `body`는 패널 아래 `캡처된 바디`가 보여 준다. Event 목록에서는 크기·잘림 같은 나머지만 남긴다.
+function shownEventAttrs(event: TraceSpanEvent): Record<string, unknown> {
+  const attrs = event.attributes ?? {};
+  if (!isBodyEvent(event.name)) return attrs;
+  return Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== 'body'));
+}
+
 function capturedBodyLabel(eventName: string): string {
   if (eventName === 'request_body_masked') return '요청';
   if (eventName === 'response_body_masked') return '응답';
@@ -128,7 +137,7 @@ function capturedBodyLabel(eventName: string): string {
 function extractCapturedBodies(spans: TraceSpan[]): CapturedBody[] {
   return spans.flatMap((span) =>
     (span.events ?? [])
-      .filter((event) => event.name === 'request_body_masked' || event.name === 'response_body_masked')
+      .filter((event) => isBodyEvent(event.name))
       .map((event) => ({
         id: `${span.traceId}-${span.spanId}-${event.name}-${event.timeUnixNano ?? 0}`,
         label: capturedBodyLabel(event.name),
@@ -151,7 +160,7 @@ function countRedactedBodies(spans: TraceSpan[]): number {
       n +
       (span.events ?? []).filter(
         (event) =>
-          (event.name === 'request_body_masked' || event.name === 'response_body_masked') &&
+          isBodyEvent(event.name) &&
           attrBool(event.attributes, 'body_redacted'),
       ).length,
     0,
@@ -284,7 +293,7 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
         ref={panelRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[720px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
+        className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[720px] 2xl:w-[min(960px,50vw)] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
       >
         <div className="flex-none flex items-center gap-3 px-5 h-16 border-b border-border">
           <h3 className="type-card-title text-text shrink-0">트레이스</h3>
@@ -444,7 +453,7 @@ function SpanDetail({ span }: { span: TraceSpan }) {
                   {event.name}
                   {event.timeUnixNano ? <span className="ml-2 text-text-muted">+{formatDuration(Math.max(0, Math.round((event.timeUnixNano - span.startUnixNano) / 1_000_000)))}</span> : null}
                 </p>
-                {event.attributes && Object.keys(event.attributes).length > 0 && <div className="pl-3"><AttributeRows attrs={event.attributes} /></div>}
+                {Object.keys(shownEventAttrs(event)).length > 0 && <div className="pl-3"><AttributeRows attrs={shownEventAttrs(event)} /></div>}
               </li>
             ))}
           </ul>
@@ -690,7 +699,7 @@ function LogList({ logs, onCopy }: { logs: LogEntry[]; onCopy: CopyFn }) {
             <span className="text-text-muted shrink-0 icon-lead tabular-nums">
               {formatClock(log.createdAt, true)}
             </span>
-            <span className="text-text wrap-anywhere flex-1 min-w-0">
+            <span className="font-mono type-caption-stack text-text wrap-anywhere flex-1 min-w-0">
               {log.message}
             </span>
             {/* 첫 줄 높이만큼만 자리를 차지한다(-my-1.5). 위 맞춤 행에서 버튼이 행을 키웠다. */}

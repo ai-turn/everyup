@@ -64,7 +64,7 @@ function overflowing(page: Page) {
   });
 }
 
-// 서버 추가 패널(밀기)이 열리면 목록이 560px 줄어든다. 표는 목록 폭에 맞춰 열을 접는다(§4.5). `./servers/new`(폼)는 ROUTES에 있고,
+// 서버 추가 패널(밀기)이 열리면 목록이 440px(2xl부터 560px) 줄어든다. 표는 목록 폭에 맞춰 열을 접는다(§4.5). `./servers/new`(폼)는 ROUTES에 있고,
 // 여기서는 더 긴 Docker Collector 설치 단계를 연다.
 const PANEL_VIEWPORTS = VIEWPORTS.filter((viewport) => viewport.width >= 1280);
 

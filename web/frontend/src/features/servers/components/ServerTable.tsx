@@ -142,8 +142,8 @@ export function ServerTable({ rows, matches, buckets }: {
                 {strip(row, 'w-26.75 shrink-0')}
                 <span className="whitespace-nowrap tabular-nums text-text-muted">업타임 {percent(row.uptime, 2)}</span>
               </span>}
-              {folded('CPU', row.cpu, '@3xl:hidden')}
-              {folded('메모리', row.memory, '@3xl:hidden')}
+              {folded('CPU', row.cpu, '@2xl:hidden')}
+              {folded('메모리', row.memory, '@2xl:hidden')}
               {folded('디스크', row.disk, '@5xl:hidden')}
             </div>
           </div>
@@ -158,8 +158,8 @@ export function ServerTable({ rows, matches, buckets }: {
           {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip>}
         </>;
       } },
-      { key: 'cpu', label: 'CPU', className: 'align-top w-32', hideBelow: '@3xl', render: usage('cpu') },
-      { key: 'memory', label: '메모리', className: 'align-top w-32', hideBelow: '@3xl', render: usage('memory') },
+      { key: 'cpu', label: 'CPU', className: 'align-top w-32', hideBelow: '@2xl', render: usage('cpu') },
+      { key: 'memory', label: '메모리', className: 'align-top w-32', hideBelow: '@2xl', render: usage('memory') },
       { key: 'disk', label: '디스크', className: 'align-top w-32', hideBelow: '@5xl', render: usage('disk') },
       { key: 'uptime', className: 'align-top w-52', hideBelow: '@4xl', render: uptime, label: (
         <Tooltip content="모니터가 여럿이면 24시간 업타임이 가장 낮은 모니터의 값입니다. 띠의 칸은 그 시간에 가장 나빴던 모니터의 결과입니다." focusable>

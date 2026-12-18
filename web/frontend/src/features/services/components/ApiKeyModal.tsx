@@ -61,7 +61,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
       ref={dialogRef}
       aria-labelledby="agent-api-key-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
-      className={`m-auto w-full max-w-md rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
       {...backdropDismiss(onClose)}
     >
         {/* Header */}

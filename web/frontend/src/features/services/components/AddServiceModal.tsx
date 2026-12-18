@@ -438,7 +438,7 @@ export function AddServiceModal({
   return (
     <dialog
       ref={dialogRef}
-      className={`m-auto w-full ${step === 'install' ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full ${step === 'install' ? 'max-w-2xl' : 'max-w-lg'} rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
       aria-label={title}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
     >

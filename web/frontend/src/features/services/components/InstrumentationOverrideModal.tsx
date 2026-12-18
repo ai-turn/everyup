@@ -8,7 +8,8 @@ import { Select } from '../../../components/common/Select';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { api, type AgentServiceSnapshot } from '../../../services/api';
 import { runtimeLabel } from '../runtimeLabels';
-import { useOverlay, SCRIM_MODAL, backdropDismiss } from '../../../hooks/useOverlay';
+import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
+import { useModalDialog } from '../../../hooks/useModalDialog';
 import { useConnectionAddress } from '../useConnectionAddress';
 import { ConnectionAddressField } from './ConnectionAddressField';
 import { Button } from '../../../components/common/Button';
@@ -17,7 +18,7 @@ import { InstrumentationRunStatus } from './InstrumentationRunStatus';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { ChevronDown, CodeXml, Container, X } from 'lucide-react';
+import { ChevronDown, Container, X } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE } from '../../connections/connectCopy';
@@ -91,8 +92,8 @@ function CommandRow({
 }
 
 export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useOverlay(true, onClose, panelRef);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useModalDialog(true, dialogRef);
   const [services, setServices] = useState<AgentServiceSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
   const [captureBodies, setCaptureBodies] = useState(false);
@@ -153,25 +154,21 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
   const rollbackCommand = `sudo everyup-otel rollback ${shellQuote(composePath.trim() || './docker-compose.yml')}`;
 
   return (
-    <div
-      className={`fixed inset-0 z-overlay flex items-stretch justify-center sm:items-center sm:p-4 ${SCRIM_MODAL}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label="상세 수집 설정"
+    // 다른 모달과 같은 네이티브 <dialog> 틀이다(DESIGN.md §7): 위 고정, 머리(제목 + 닫기), 본문(modal-body)만 스크롤, 바닥 줄에 [닫기][변경 사항 확인].
+    // react-doctor-disable-next-line no-noninteractive-element-interactions
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="instrumentation-title"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
       {...backdropDismiss(onClose)}
+      className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
     >
-      <div ref={panelRef} className="flex h-full max-h-full w-full max-w-2xl flex-col bg-surface shadow-lg sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl">
-        <div className="flex items-center gap-3 border-b border-border px-6 py-4">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-bg text-text">
-            <CodeXml size={20} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="type-card-title text-text">상세 수집 설정</h2>
-          </div>
+        <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
+          <h2 id="instrumentation-title" className="type-card-title text-text">상세 수집 설정</h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
-        <div className="min-h-0 flex-1 space-y-item overflow-y-auto overscroll-contain p-6">
+        <div className="modal-body space-y-item p-6">
           {loading ? (
             <Skeleton className="h-40 rounded-xl" />
           ) : candidates.length === 0 ? (
@@ -208,6 +205,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     );
                   })}
                 </div>
+                {targets.length === 0 && <p className="mt-label type-body text-text-muted">적용할 컨테이너를 하나 이상 선택하세요.</p>}
               </div>
 
               {/* 바디 옵션은 대상 바로 뒤다. 지원 런타임이 대상의 런타임 표시와 함께 보인다. */}
@@ -251,10 +249,6 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               </div>
 
 
-              <div className="space-y-label">
-                <Button onClick={() => void prepare()} disabled={targets.length === 0 || webAddressMissing || composePathMissing} loading={preparing}>변경 사항 확인</Button>
-                {targets.length === 0 && <p className="type-body text-text-muted">적용할 컨테이너를 하나 이상 선택하세요.</p>}
-              </div>
               {plan && <div className="space-y-label" aria-label="상세 수집 변경 미리보기">
                 <p className="type-label text-text">재시작 대상: {targets.map(target => target.name).join(', ')}</p>
                 <p className="type-body text-text-muted">선택한 컨테이너에 Java agent 또는 Node preload, OTLP 전송 설정, 주입 파일 볼륨과 모니터링 네트워크를 추가합니다. 다른 컨테이너의 기존 설정은 유지합니다.</p>
@@ -277,7 +271,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     <span>복사</span>
                   </CopyButton>
                 </div>
-                <pre className="max-h-44 overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
+                <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
                   {applyCommand}
                 </pre>
               </div>}
@@ -304,7 +298,12 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
             </>
           )}
         </div>
-      </div>
-    </div>
+        <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+          <Button type="button" variant="secondary" onClick={onClose}>닫기</Button>
+          {candidates.length > 0 && (
+            <Button onClick={() => void prepare()} disabled={targets.length === 0 || webAddressMissing || composePathMissing} loading={preparing}>변경 사항 확인</Button>
+          )}
+        </div>
+    </dialog>
   );
 }

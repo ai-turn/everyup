@@ -79,10 +79,10 @@ function PanelChrome({ titleId, title, dismiss, footer, children, guardRef, push
     );
 }
 
-// 밀기 패널: MainLayout의 본문 옆 자리(PanelSlotContext)에 portal로 그린다. xl(80rem) 이상에서는 폭 560px으로 바로 서서 본문을 밀고,
+// 밀기 패널: MainLayout의 본문 옆 자리(PanelSlotContext)에 portal로 그린다. xl(80rem) 이상에서는 폭 440px(2xl 96rem부터 560px)으로 바로 서서 본문을 밀고,
 // 본문은 계속 쓸 수 있다(스크롤, 필터, 행 읽기). 그래서 비모달이다: Tab을 가두지 않고, Escape는 포커스가 패널 안에 있을 때만 닫는다.
 // 열면 첫 컨트롤로 포커스가 들어오고 닫으면 연 버튼으로 돌아간다. xl 미만은 전면 시트(모달)다: lg(1024~1279px)에서 밀면 사이드바와
-// 패널 사이에 목록이 232px만 남아 잘렸다. 폭을 0 → 560px로 늘리는 전환은 두지 않는다. 표가 매 프레임 다시 접혔다(DESIGN.md §7).
+// 패널 사이에 목록이 232px만 남아 잘렸다. 폭을 0 → 440px로 늘리는 전환은 두지 않는다. 표가 매 프레임 다시 접혔다(DESIGN.md §7).
 function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<FormSidePanelProps, 'mode'>) {
     const slot = useContext(PanelSlotContext);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -104,7 +104,7 @@ function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<F
             aria-labelledby={titleId}
             tabIndex={-1}
             // 전면 시트는 노치·홈 표시줄을 피한다(index.html의 viewport-fit=cover). 밀기 패널은 본문 옆이라 필요 없다.
-            className={`fixed inset-0 z-overlay flex flex-col bg-surface xl:static xl:z-auto xl:w-140 xl:flex-none xl:border-l xl:border-border ${pushes ? '' : 'safe-sheet'}`}
+            className={`fixed inset-0 z-overlay flex flex-col bg-surface xl:static xl:z-auto xl:w-110 2xl:w-140 xl:flex-none xl:border-l xl:border-border ${pushes ? '' : 'safe-sheet'}`}
         >
             <PanelChrome titleId={titleId} title={title} dismiss={dismiss} footer={footer} guardRef={guardRef} push>{children}</PanelChrome>
         </div>,

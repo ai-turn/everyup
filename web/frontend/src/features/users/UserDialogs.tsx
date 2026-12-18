@@ -53,7 +53,7 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
     <dialog ref={ref} aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-description` : undefined}
       onCancel={(event) => { event.preventDefault(); if (dismissable) onDismiss(); }}
       {...backdropDismiss(() => { if (dismissable) onDismiss(); })}
-      className={`m-auto w-full max-w-md rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
+      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
       {onSubmit ? <form noValidate onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>{body}</form> : body}
     </dialog>
   );
