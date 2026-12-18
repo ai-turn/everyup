@@ -64,3 +64,18 @@ export function useVisibleColumnCount(tableRef: RefObject<HTMLTableElement | nul
 export const HEAD_CELL = 'px-4 pt-2.5 pb-2 text-left type-label-sm text-text-faint';
 /** 숫자·시간·작업 열의 머리 칸. 정렬을 덧붙이지 않고 따로 둔다(text-left와 text-right가 한 칸에 겹치지 않게). */
 export const HEAD_CELL_END = 'px-4 pt-2.5 pb-2 text-right type-label-sm text-text-faint';
+
+/**
+ * 1열 표의 머리(DESIGN.md §4.5 "1열 모드"). 목록이 `@lg`보다 좁아 글자 열이 하나만 남은 표는 머리 줄을 화면에서 지우고 낭독기에는 남긴다.
+ * 390px에서 `서버` 한 칸뿐인 머리 줄이 35px을 차지했다. `<thead>`에 주고, 머리 칸의 글자는 `<span>`으로 감싼다:
+ * 칸이 아니라 글자를 sr-only로 빼야 칸이 표 구조에 남는다(머리-칸 관계 유지). 위 패딩 10px은 남긴다: `table-bleed`가 그만큼 위로 당기므로
+ * 머리 줄이 0이면 첫 행이 제목·툴바 쪽으로 10px 붙었다.
+ */
+export const STACKED_HEAD = '@max-lg:[&_th]:pb-0 @max-lg:[&_th>span]:sr-only';
+
+/**
+ * `ResourceTable`이 1열 모드인가. `@lg`보다 좁으면 `hideBelow`가 있는 열은 모두 숨는다(가장 작은 단계가 `@lg`). 남는 열 가운데 이름이
+ * 글자인 열이 하나뿐이면 행이 카드처럼 쌓인다. 작업 열은 이름이 sr-only 요소라 세지 않는다. 글자 열이 둘 남는 표(역할별 권한)는 머리를 둔다.
+ */
+export const isStacked = (columns: ReadonlyArray<{ label: unknown; hideBelow?: HideBelow }>) =>
+  columns.filter((column) => !column.hideBelow && typeof column.label === 'string').length <= 1;

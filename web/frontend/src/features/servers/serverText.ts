@@ -46,7 +46,7 @@ export function missingText(row: ServerRow): string {
 
 /**
  * 오류 로그 열이 세지 않는 로그만 있다: 로그는 Docker Collector가 모으고, 열은 직접 연결한 앱의 로그만 센다.
- * 값을 모르는 것(`-`)도 연결하지 않은 것(빈칸)도 아니라서 칸은 로그 탭으로 가는 링크다(DESIGN.md §2.8, §4.5 서버 목록).
+ * 값을 모르는 것(`-`)도 연결하지 않은 것(빈칸)도 아니라서 칸은 `집계 제외`다(DESIGN.md §2.8, §4.5 서버 목록).
  */
 export function dockerLogsOnly(row: ServerRow): boolean {
   return row.errorLogs === undefined && !row.unavailable.includes('errorLogs') && row.capabilities.logs !== null

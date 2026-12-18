@@ -1,15 +1,16 @@
 import { useRef, type ReactNode } from 'react';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Skeleton } from '../skeleton/SkeletonBase';
-import { HIDE_BELOW, useVisibleColumnCount, type HideBelow } from './tableColumns';
+import { HIDE_BELOW, STACKED_HEAD, isStacked, useVisibleColumnCount, type HideBelow } from './tableColumns';
 
 /** 표를 불러오는 동안의 자리. 머리 줄과 행 높이가 실제 표와 같아 다 불러온 뒤 아래 내용이 밀리지 않고, 화면 낭독기에는 불러오는 중이라고 알린다. */
 export function ResourceTableSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
   return (
-    <div role="status" aria-busy="true" className="table-bleed">
+    <div role="status" aria-busy="true" className="@container table-bleed">
       <span className="sr-only">{label} 불러오는 중…</span>
       <div aria-hidden="true" className="border-b border-border">
-        <div className="h-9" />
+        {/* 좁은 폭에서는 1열 표처럼 머리 줄이 위 패딩 10px만 남는다(STACKED_HEAD). */}
+        <div className="h-9 @max-lg:h-2.5" />
         {Array.from({ length: rows }, (_, index) => (
           <div key={index} className="flex h-14 items-center border-t border-border px-4"><Skeleton className="h-3 w-2/5" /></div>
         ))}
@@ -54,12 +55,14 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   // 펼침 행은 보이는 열만큼만 걸친다.
   const tableRef = useRef<HTMLTableElement>(null);
   const span = useVisibleColumnCount(tableRef, columns.length, Boolean(renderDetails));
+  // 1열 모드면 좁은 폭에서 머리 줄을 낭독기에만 남긴다(DESIGN.md §4.5).
+  const stacked = isStacked(columns);
   // 행마다 tbody 하나: 펼친 상세 줄이 제 행과 함께 hover로 채워진다. 채움은 행 링크(`data-row-link`)가 있는 행에만 준다 —
   // 이동하지 않는 행이 누를 수 있어 보였다. 칸은 위쪽 맞춤이다: 줄을 바꾼 칸 옆의 값이 가운데로 내려앉아 첫 줄끼리 어긋났다.
   return <div className="@container table-bleed">
     <table ref={tableRef} aria-label={ariaLabel} className="w-full table-fixed border-b border-border text-sm">
-      <thead className="type-label-sm text-text-faint"><tr>{columns.map((column) =>
-        <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}>{column.label}</th>,
+      <thead className={`type-label-sm text-text-faint ${stacked ? STACKED_HEAD : ''}`}><tr>{columns.map((column) =>
+        <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}><span>{column.label}</span></th>,
       )}</tr></thead>
       {rows.map((row) => {
         const details = renderDetails?.(row);

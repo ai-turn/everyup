@@ -107,7 +107,7 @@ export function UsersPage() {
     ];
   };
 
-  /** 상태 모양 + 라벨, 아래 줄에 초대 남은 시간. 넓으면 상태 열, 좁으면(@lg 미만) 이름 칸 아래에 같은 모양으로 접는다. */
+  /** 상태 열: 상태 모양 + 라벨, 아래 줄에 초대 남은 시간. 1열(@lg 미만)에서는 이름 줄 오른쪽과 역할 줄 끝으로 접는다. */
   const statusOf = (u: TeamUser) => {
     const s = userStatus(u);
     return <>
@@ -118,24 +118,34 @@ export function UsersPage() {
 
   const columns: ResourceColumn<TeamUser>[] = [
     {
-      key: 'user', label: '사용자', render: (u) => (
-        <div className="flex min-w-0 items-start gap-3">
-          <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-hover type-label-sm text-text-muted">{initial(u.name)}</span>
-          <div className="min-w-0">
-            {/* 이름과 `나` 사이는 진짜 공백이다: 없으면 낭독이 `데모 관리자나`로 붙었다. */}
-            <p className="wrap-anywhere type-label text-text">{u.name}{u.id === myId && <>{' '}<span className="type-caption text-text-faint">나</span></>}</p>
-            <p className={`${CELL_SECONDARY} wrap-break-word text-text-muted`}>{withWordBreaks(u.username)}</p>
-            {/* 좁으면 역할·마지막 로그인(@2xl)과 상태(@lg) 열이 숨으므로 아래로 접는다(DESIGN.md §4.5). 320px에서 고정 열이 폭을 다 가져가 이름이 글자마다 줄을 바꿨다. */}
-            <p className={`${FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} tabular-nums text-text-faint`}>{ROLE_LABEL[u.role]} · 마지막 로그인 {lastLoginLabel(u.last_login_at)}</p>
-            <div className={`${FOLD_ABOVE['@lg']} mt-intra type-caption-stack`}>{statusOf(u)}</div>
+      key: 'user', label: '사용자', render: (u) => {
+        const st = userStatus(u);
+        return (
+          <div className="flex min-w-0 items-start gap-3">
+            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-hover type-label-sm text-text-muted">{initial(u.name)}</span>
+            <div className="min-w-0">
+              {/* 1열(@lg 미만)에서는 상태가 이름 줄 오른쪽이다: 행은 이름·상태 / 이메일 / 역할·마지막 로그인 세 줄(DESIGN.md §4.5 1열 모드). */}
+              <div className="flex items-start gap-3">
+                {/* 이름과 `나` 사이는 진짜 공백이다: 없으면 낭독이 `데모 관리자나`로 붙었다. */}
+                <p className="min-w-0 flex-1 wrap-anywhere type-label text-text">{u.name}{u.id === myId && <>{' '}<span className="type-caption text-text-faint">나</span></>}</p>
+                <span className={`${FOLD_ABOVE['@lg']} flex shrink-0 items-center gap-2 whitespace-nowrap type-control`}><StatusShape tone={st.tone} /><span className={STATUS_TEXT[st.tone]}>{st.label}</span></span>
+              </div>
+              <p className={`${CELL_SECONDARY} wrap-break-word text-text-muted`}>{withWordBreaks(u.username)}</p>
+              {/* 좁으면 역할·마지막 로그인(@2xl)과 상태(@lg) 열이 숨으므로 아래로 접는다. 320px에서 고정 열이 폭을 다 가져가 이름이 글자마다 줄을 바꿨다.
+                  초대 남은 시간은 1열에서 이 줄 끝에 붙는다. */}
+              <p className={`${FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} tabular-nums text-text-faint`}>
+                {ROLE_LABEL[u.role]} · 마지막 로그인 {lastLoginLabel(u.last_login_at)}
+                {st.detail && <span className={`${FOLD_ABOVE['@lg']} ${st.expiry ? EXPIRY_TEXT[st.expiry] : ''}`}> · {st.detail}</span>}
+              </p>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     { key: 'role', label: '역할', className: 'w-24', hideBelow: '@2xl', render: (u) => <span className="text-text">{ROLE_LABEL[u.role]}</span> },
     { key: 'login', label: '마지막 로그인', className: 'w-36', hideBelow: '@2xl', align: 'right', render: (u) => <span className="tabular-nums text-text-muted">{lastLoginLabel(u.last_login_at)}</span> },
     { key: 'status', label: '상태', className: 'w-32', hideBelow: '@lg', render: statusOf },
-    { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-20', align: 'right', render: (u) => <OverflowMenu label={`${u.name} 더보기`} items={menuFor(u)} /> },
+    { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16 @lg:w-20', align: 'right', render: (u) => <OverflowMenu label={`${u.name} 더보기`} items={menuFor(u)} /> },
   ];
 
   const target = pending && (pending.kind === 'disable' || pending.kind === 'delete') ? pending : null;

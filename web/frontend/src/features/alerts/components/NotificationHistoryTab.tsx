@@ -7,7 +7,7 @@ import { api, type AlertRule, type NotificationChannel, type NotificationHistory
 import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
-import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
+import { HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { historyStatus, summarize } from '../ruleDisplay';
 import { format, isToday, isYesterday } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -289,24 +289,24 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
     : history.length === 0 ? empty
     : view === 'card' ? <HistoryCards groups={groups} rules={rules} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
-      // 휴대폰(@lg 미만)에서는 상태와 메시지만 열로 남고 규칙·채널·시각은 메시지 아래 줄이다.
+      // 휴대폰(@lg 미만)은 1열이다: 상태·심각도·시각이 메시지 위 한 줄, 메시지, 규칙·채널 줄. 상태 열(96px)을 두면 메시지가 x=112부터 시작했다(2026-12-18).
       <div className="@container table-bleed">
         <table ref={tableRef} aria-label="발송 이력 표" className="w-full table-fixed">
-          <thead>
+          <thead className={STACKED_HEAD}>
             <tr className="border-b border-border">
-              <th scope="col" className={`${HEAD_CELL} w-24`}>상태</th>
-              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']}`}>규칙</th>
-              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@4xl']} w-40 @5xl:w-52`}>채널</th>
-              <th scope="col" className={HEAD_CELL}>메시지</th>
-              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@3xl']} w-20`}>심각도</th>
-              <th scope="col" className={`${HEAD_CELL_END} ${HIDE_BELOW['@lg']} w-40`}>시간</th>
+              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']} w-24`}><span>상태</span></th>
+              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']}`}><span>규칙</span></th>
+              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@4xl']} w-40 @5xl:w-52`}><span>채널</span></th>
+              <th scope="col" className={HEAD_CELL}><span>메시지</span></th>
+              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@3xl']} w-20`}><span>심각도</span></th>
+              <th scope="col" className={`${HEAD_CELL_END} ${HIDE_BELOW['@lg']} w-40`}><span>시간</span></th>
             </tr>
           </thead>
           {groups.map(group => (
             <tbody key={group.key}>
               <tr>
-                {/* 날짜 머리는 자기 행들에 붙는다: 위 24px, 아래 6px(alerts#54). */}
-                <th scope="rowgroup" colSpan={span} className="px-4 pt-6 pb-1.5 text-left type-caption text-text-muted">
+                {/* 날짜 머리는 자기 행들에 붙는다: 위 24px, 아래 6px(alerts#54). 1열에서는 위 16px: 행이 촘촘해 24px이면 날짜 줄이 행보다 넓게 떴다. */}
+                <th scope="rowgroup" colSpan={span} className="px-4 pt-4 pb-1.5 text-left type-caption text-text-muted @lg:pt-6">
                   {group.label}
                 </th>
               </tr>
@@ -409,7 +409,7 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
       // 칸은 위쪽 맞춤이다(§4.5): 메시지가 여러 줄이면 상태가 세로 가운데로 내려앉았다.
       className="align-top transition-colors hover:bg-surface-hover"
     >
-      <td className="px-4 cell">
+      <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
         <StatusLight {...historyStatus(item.status)} />
         {item.severity && <div className={`${FOLD_ABOVE['@3xl']} mt-intra`}><SeverityBadge severity={item.severity} /></div>}
       </td>
@@ -428,6 +428,12 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
         </div>
       </td>
       <td className="space-y-intra px-4 cell">
+        {/* 1열: 상태·심각도는 메시지 위 한 줄이고 시각은 그 줄 오른쪽이다. */}
+        <div className={`${FOLD_ABOVE['@lg']} flex items-center gap-2`}>
+          <StatusLight {...historyStatus(item.status)} />
+          {item.severity && <SeverityBadge severity={item.severity} />}
+          <span className="ml-auto whitespace-nowrap type-caption tabular-nums text-text-muted">{formatAgo(created)} · {format(created, 'HH:mm')}</span>
+        </div>
         {/* 메시지는 행의 주인공이라 두 줄까지 보이고, 더 길면 힌트로 끝까지 읽힌다. */}
         <Truncate as="p" lines={2} text={item.message} className="type-body text-text" />
         <DeliveryNote item={item} />
@@ -435,7 +441,6 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
         <p className={`${FOLD_ABOVE['@lg']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}>
           <span className="wrap-anywhere">{rule ?? typeLabel(item.alertType)}</span>
           <span className="wrap-anywhere">{item.channelName}</span>
-          <span className="tabular-nums">{formatAgo(created)} · {format(created, 'HH:mm')}</span>
         </p>
       </td>
       <td className={`${HIDE_BELOW['@3xl']} px-4 cell`}>

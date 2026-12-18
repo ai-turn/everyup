@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curlLine, expiryHint, tokenExpiry } from './tokenDisplay';
+import { curlLine, expiryHint, expiryLine, tokenExpiry } from './tokenDisplay';
 
 const NOW = new Date('2026-12-02T03:00:00Z').getTime();
 const inDays = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
@@ -16,6 +16,15 @@ describe('tokenExpiry', () => {
   it('marks a passed expiry', () => {
     expect(tokenExpiry({ expires_at: inDays(-1) }, NOW)).toMatchObject({ state: 'expired', detail: '만료됨' });
     expect(tokenExpiry({ expires_at: inDays(0) }, NOW).state).toBe('expired');
+  });
+});
+
+describe('expiryLine', () => {
+  it('folds the expiry column into one phrase for the one-column list', () => {
+    expect(expiryLine({ expires_at: null }, NOW)).toBe('만료 없음');
+    expect(expiryLine({ expires_at: inDays(90) }, NOW)).toBe('2027년 3월 2일 만료');
+    expect(expiryLine({ expires_at: inDays(3) }, NOW)).toBe('3일 남음');
+    expect(expiryLine({ expires_at: inDays(-1) }, NOW)).toBe('만료됨');
   });
 });
 
