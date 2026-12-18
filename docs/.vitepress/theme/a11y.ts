@@ -2,6 +2,7 @@
 // 컴포넌트를 복사해 바꾸면(vite alias) 업그레이드마다 원본을 따라가야 해서, 그려진 결과에 속성만 고친다.
 // Vue가 다시 그려 속성이 바뀌면 MutationObserver가 다음 프레임에 다시 고친다.
 // ponytail: 선택자와 영어 문구는 VitePress 1.6.4 기준이다. 업그레이드 뒤 바뀌면 고쳐지지 않을 뿐 깨지지는 않는다.
+import { linkImages } from './doc-images'
 import { prepareTables } from './doc-tables'
 
 const ko = () => document.documentElement.lang === 'ko'
@@ -150,6 +151,7 @@ function apply() {
   asideOrder()
   inert()
   prepareTables()
+  linkImages()
 }
 
 // 검색 결과 수: 결과가 바뀌고 잠시 멈췄을 때 한 번 알린다

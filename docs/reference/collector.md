@@ -13,7 +13,8 @@ EveryUp Docker Collector는 모니터링할 Docker 호스트에서 실행합니�
 수집하고 전달하기만 합니다. 바이너리, 환경변수, 저장 경로, 호환 API에는 내부 이름인
 `agent`가 그대로 남아 있습니다.
 
-설치 방법은 [Quick Start](../guide/quickstart#docker)를 참고하세요.
+설치는 [Quick Start](../guide/quickstart#docker)에, 포트와 토큰은 [네트워킹](#networking)에, 설정 값은
+[Compose 환경변수](#compose-env)에 있습니다.
 
 ## 로그와 API 요청
 
@@ -86,7 +87,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 앱의 자격증명과 함께 보관하고, 서비스마다 다른 토큰을 발급하세요. Collector API Key를
 교체하면 모든 서비스 토큰이 무효가 됩니다.
 
-## Compose 환경변수
+## Compose 환경변수 {#compose-env}
 
 **필수**로 표시한 세 개만 지정하면 되고, 나머지는 기본값으로 동작합니다.
 

@@ -29,11 +29,9 @@ docker compose pull
 docker compose up -d
 ```
 
-::: tip Docker 환경이 서버가 되는 업그레이드
-이전 버전에서 **Docker 환경**으로 연결한 호스트는 업그레이드 뒤 같은 이름의 서버가 되고, 그 컨테이너는 서버의
-**컨테이너** 탭으로 옮겨집니다. 옛 화면 주소는 새 주소로 이동하며, Docker Collector는 다시 설치하지 않아도 됩니다.
-같은 호스트를 서버로도 따로 등록해 두었다면 [같은 호스트의 서버 합치기](./monitoring-setup#same-host-merge)를 참고하세요.
-:::
+이전 버전에서 **Docker 환경**으로 연결한 호스트는 업그레이드 뒤 같은 이름의 서버가 되고, 컨테이너는 서버의
+**컨테이너** 탭으로 옮겨집니다. 옛 화면 주소도 새 주소로 이어지고, Docker Collector는 다시 설치하지 않아도 됩니다. 같은 호스트를 서버로도 따로
+등록해 두었다면 [같은 호스트의 서버 합치기](./monitoring-setup#same-host-merge)를 참고하세요.
 
 ## 모니터링 번들 업그레이드 {#upgrade-bundle}
 

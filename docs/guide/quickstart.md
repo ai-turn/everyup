@@ -19,7 +19,8 @@ curl -O \
 https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
 ```
 
-### 외부 접속 주소 정하기 (선택) {#public-url}
+<details id="public-url" class="details custom-block">
+<summary>외부 접속 주소 정하기 (선택)</summary>
 
 사용자나 모니터링할 서버가 다른 주소(예: `https://monitor.example.com`)로 Web에 접속한다면,
 **실행하기 전에** 같은 디렉터리의 `.env`에 지정하세요.
@@ -32,7 +33,9 @@ EveryUp은 이 주소를 Docker 설치 명령, 직접 OTLP 연결, 인프라 Col
 모니터링할 서버에서 접근할 수 있는 절대 HTTP(S) 주소여야 하며, **`localhost`는 쓸 수 없습니다**.
 지정하지 않으면 연결 화면이 브라우저가 접속한 주소를 제안하고, 그 화면에서 고칠 수도 있습니다.
 
-### 실행
+</details>
+
+그다음 Web을 실행합니다.
 
 ```bash
 docker compose up -d

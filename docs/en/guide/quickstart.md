@@ -20,7 +20,8 @@ curl -O \
 https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
 ```
 
-### Set the public address (optional) {#public-url}
+<details id="public-url" class="details custom-block">
+<summary>Set the public address (optional)</summary>
 
 If users or monitored servers reach Web through another address (for example
 `https://monitor.example.com`), set it in `.env` in the same directory **before starting**:
@@ -34,7 +35,9 @@ infrastructure Collector configuration, so it must be an absolute HTTP(S) addres
 the monitored server. **`localhost` is not accepted.** When omitted, the connection screens
 suggest the address the browser used and let you edit it.
 
-### Start
+</details>
+
+Then start Web:
 
 ```bash
 docker compose up -d

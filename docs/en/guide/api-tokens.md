@@ -1,6 +1,6 @@
 # API tokens
 
-Access tokens for scripts, CI and dashboards that call the EveryUp API. One `Authorization` header gives
+Access tokens for scripts, CI and dashboards that call the EveryUp API. One `Authorization: Bearer eu_…` header gives
 the same `/api/v1` API the screens use, without logging in. Only admins can create and see them.
 
 ::: tip Not the ingest API Key

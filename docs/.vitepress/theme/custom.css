@@ -745,9 +745,13 @@ html:not(.dark) .only-dark {
 .VPHero .actions {
   justify-content: center;
 }
+/* 넓은 화면에서도 브랜드 줄은 보조 단계다: 26~28px이면 핵심 문장과 경쟁했다 */
 @media (min-width: 640px) {
+  .VPHero {
+    --vp-home-hero-name-color: var(--vp-c-text-2);
+  }
   .VPHero .name {
-    font-size: 1.625rem; /* 26px */
+    font-size: 1.25rem; /* 20px */
   }
   .VPHero .text {
     font-size: 2.875rem; /* 46px */
@@ -757,9 +761,6 @@ html:not(.dark) .only-dark {
   }
 }
 @media (min-width: 960px) {
-  .VPHero .name {
-    font-size: 1.75rem; /* 28px */
-  }
   .VPHero .text {
     font-size: 3.5rem; /* 56px */
   }
@@ -797,6 +798,12 @@ html:not(.dark) .only-dark {
   flex-direction: column;
   align-items: center;
   margin-top: var(--home-gap-sm);
+}
+/* 설치 명령과 Compose 링크는 '시작하기'(Quick Start) 안에 있다. 휴대폰에서는 빼서 제품 화면을 첫 화면에 올린다 */
+@media (max-width: 639px) {
+  .home-install {
+    display: none;
+  }
 }
 .home-install-line {
   display: flex;
@@ -1228,6 +1235,25 @@ html {
 .VPLocalSearchBox .result .excerpt {
   color: var(--vp-c-text-2);
 }
+/* 결과마다 2px 테두리와 파란 # 표시가 되풀이되고, 일치어 전체가 파랑 채움이라 지금 고른 결과의 테두리와 경쟁했다.
+   테두리는 고른 결과 하나에만 남기고(2px 강조색), 나머지는 1px 구분선으로 나눈다. 일치어는 본문색 600에 옅은 강조색 바탕 */
+.VPLocalSearchBox {
+  --vp-local-search-result-border: transparent;
+  --vp-local-search-highlight-bg: var(--vp-c-brand-soft);
+  --vp-local-search-highlight-text: var(--vp-c-text-1);
+}
+.VPLocalSearchBox .results {
+  gap: 0;
+}
+.VPLocalSearchBox .results > li + li {
+  border-top: 1px solid var(--vp-c-divider);
+}
+.VPLocalSearchBox .result .title-icon {
+  display: none;
+}
+.VPLocalSearchBox .result mark {
+  font-weight: 600;
+}
 
 /* 안내 상자 안의 인라인 코드: 상자 글자색(경고 갈색 등)을 겹친 틴트 위에 써서 대비가 모자랐다 */
 .vp-doc .custom-block :not(a) > code {
@@ -1401,4 +1427,16 @@ html:lang(en) .vp-doc :is(p, ul, ol, blockquote) {
     font-weight: 600;
     color: var(--vp-c-text-2);
   }
+}
+
+/* 눌러서 원본을 여는 본문 스크린샷(doc-images.ts) */
+.vp-doc .doc-image-link {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+.vp-doc .doc-image-link:focus-visible {
+  outline-offset: 2px;
 }

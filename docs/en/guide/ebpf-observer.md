@@ -1,19 +1,36 @@
 # Automatic eBPF Observer
 
-The Docker Collector's access-log parser reads method, path, and status without extracting response
-times. When you select API collection, the bundled Compose file starts `everyup-ebpf` to collect
-real response times and traces.
-It discovers processes running in Docker/OCI containers, so you do not
-need to configure application ports.
+When you select API collection while installing the Docker Collector, the bundled Compose file starts
+`everyup-ebpf` to collect real response times and traces for API requests. Your app code, Dockerfile
+and app containers stay unchanged.
 
-This does not change your app code, Dockerfile, or app containers. On a native
-Linux host, eBPF observes host processes to build traces and the Docker Collector
-attributes each span to the matching container. Docker Desktop has the
-PID-translation limitation, so use [app-side OpenTelemetry](./otel-instrumentation)
-when automatic service attribution is unavailable. The kernel and permission requirements are
-under [Requirements and limits](#notes).
+- **Native Linux host**: response times and traces are attributed to each container automatically.
+  Requires kernel 5.8 or later and `privileged` and `pid: host`.
+- **Docker Desktop**: the PID-translation limitation can prevent automatic service attribution. Use
+  [app-side OpenTelemetry](./otel-instrumentation) there.
+
+## Requirements and limits {#notes}
+
+- The Collector's host diagnostic checks amd64 or arm64, Linux kernel 5.8 or newer, and BTF
+  (`/sys/kernel/btf/vmlinux`). RHEL-family kernels with 4.18 or newer backports are also included
+  in the diagnostic. A Docker Desktop VM can pass the kernel checks and still have the PID
+  attribution limitation described above.
+- `privileged` + `pid: host` are required by this simple eBPF deployment. The
+  elevated Observer is kept separate from the regular Docker Collector. Remove it if that
+  is not acceptable for your host; everything else keeps working.
+- The default OBI policy does not capture headers or bodies. Use
+  [app-side OpenTelemetry](./otel-instrumentation) for the current EveryUp deep-inspection flow.
+- A service freshly (re)started may drop its first seconds of spans until the
+  Collector's next PID refresh (one check interval).
+- OBI is pinned to a tested release in the Compose file. Upgrade it only after
+  validating the target kernel and the PID attribution contract.
 
 ## How it works
+
+The Docker Collector's access-log parser reads method, path, and status without extracting response
+times. eBPF observes host processes to build traces, and the Docker Collector attributes each span
+to the matching container. It discovers processes running in Docker/OCI containers, so you do not
+need to configure application ports.
 
 The Compose bundle starts an `everyup-ebpf` service using
 [OpenTelemetry eBPF Instrumentation (OBI)](https://opentelemetry.io/docs/zero-code/obi/).
@@ -37,19 +54,3 @@ guide) on its **개요** (Overview) tab for automatic API tracing and cross-serv
 The Collector's correlation diagnostic additionally checks whether the option is enabled, whether
 Linux is 5.17 or newer, and the kernel Lockdown state. Passing these checks does not guarantee
 correlation for every runtime.
-
-## Requirements and limits {#notes}
-
-- The Collector's host diagnostic checks amd64 or arm64, Linux kernel 5.8 or newer, and BTF
-  (`/sys/kernel/btf/vmlinux`). RHEL-family kernels with 4.18 or newer backports are also included
-  in the diagnostic. A Docker Desktop VM can pass the kernel checks and still have the PID
-  attribution limitation described above.
-- `privileged` + `pid: host` are required by this simple eBPF deployment. The
-  elevated Observer is kept separate from the regular Docker Collector. Remove it if that
-  is not acceptable for your host; everything else keeps working.
-- The default OBI policy does not capture headers or bodies. Use
-  [app-side OpenTelemetry](./otel-instrumentation) for the current EveryUp deep-inspection flow.
-- A service freshly (re)started may drop its first seconds of spans until the
-  Collector's next PID refresh (one check interval).
-- OBI is pinned to a tested release in the Compose file. Upgrade it only after
-  validating the target kernel and the PID attribution contract.

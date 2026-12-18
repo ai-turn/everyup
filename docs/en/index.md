@@ -2,7 +2,7 @@
 layout: home
 
 hero:
-  name: EveryUp · Self-hosted monitoring for your team
+  name: EveryUp · Self-hosted monitoring for teams
   text: Catch outages first, and see why in one place
   tagline: One container to install. No inbound ports on monitored servers.
   actions:
@@ -10,7 +10,7 @@ hero:
       text: Get started
       link: /en/guide/quickstart
     - theme: alt
-      text: Try the demo
+      text: Demo (Korean UI)
       link: https://ai-turn.github.io/everyup/demo/
 
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.

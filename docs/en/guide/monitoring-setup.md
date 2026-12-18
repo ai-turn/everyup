@@ -1,10 +1,13 @@
 # Monitoring setup
 
-Check a Docker Collector's collection status or expand what it collects.
-Apps and servers outside Docker can [connect directly through OpenTelemetry](#direct-otel)
-without a Docker Collector. To install your first Docker Collector, follow the [Quick Start](./quickstart#docker).
+Where to read depends on how you connect.
 
-## Docker Collector setup guide
+- **[Docker Collector](#collector-guide)**: check collection status in the setup guide and expand what it collects.
+- **[Direct OpenTelemetry](#direct-otel)**: connect apps and servers outside Docker without a Docker Collector.
+
+To install your first Docker Collector, follow the [Quick Start](./quickstart#docker).
+
+## Docker Collector setup guide {#collector-guide}
 
 A server with a Docker Collector shows **Docker Collector 설정 가이드** (Docker Collector setup guide) at the
 top of its **개요** (Overview) tab. It checks Docker Collector installation, baseline collection, and
@@ -13,24 +16,20 @@ straight into the optional header and body capture setup.
 
 ## Reading collection status
 
-The setup guide checks Docker Collector contact and collection scope separately. A server whose
-Docker Collector has never reported reads **설치 대기** (awaiting install) in the server list and the
-guide alike. After installation, a connection is current when the Docker Collector contacted
-Web within the last two minutes. Configuration is applied when the Docker Collector reports settings
-that match the requested collection scope.
-
-EveryUp records the first and latest receipt for logs, traces, metrics, and infrastructure data,
-and the screen refreshes them every five seconds.
-Registering a target or adding a permission does not count as receiving data. Apply the export
-settings in the app or Collector, then check **데이터 수신 확인** (data receipt).
-
 | Status | Meaning |
 | --- | --- |
+| **설치 대기** (awaiting install) | The Docker Collector has never reported. Shown in the server list and the setup guide alike |
 | **수신 대기** (waiting) | Nothing has been received yet |
 | **수집 지연** (delayed) | More than ten minutes have passed since the latest receipt |
 
-These states describe receipt history; they do not by themselves guarantee that the connection is
-healthy right now.
+After installation, a connection is current when the Docker Collector contacted Web within the last two
+minutes. Configuration is applied when the settings the Docker Collector reports match the requested
+collection scope. EveryUp records the first and latest receipt for logs, traces, metrics, and
+infrastructure data, and the screen refreshes them every five seconds.
+
+Registering a target or adding a permission does not count as receiving data. Apply the export
+settings in the app or Collector, then check **데이터 수신 확인** (data receipt). Waiting and delayed
+describe receipt history; they do not mean the connection is healthy right now.
 
 ::: tip Contacting Web but still waiting?
 Older Collectors may stay in the waiting state even while communicating. Update them with the

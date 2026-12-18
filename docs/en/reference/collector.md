@@ -14,7 +14,8 @@ Alert rules, notification channels, and dashboard behavior are configured in Web
 The Docker Collector only collects and forwards data. Its binary, environment
 variables, storage paths, and compatibility API retain the internal `agent` name.
 
-For installation, see the [Quick Start](../guide/quickstart#docker).
+Installation is in the [Quick Start](../guide/quickstart#docker), ports and tokens are under
+[Networking](#networking), and settings are under [Compose environment variables](#compose-environment-variables).
 
 ## Logs and API Requests
 
@@ -54,7 +55,7 @@ For request/response **headers and bodies**, instrument the app with
 OpenTelemetry pointed at the Docker Collector's OTLP gateway (`http://everyup-agent:4318`).
 See [Header & body capture](../guide/otel-instrumentation).
 
-## Networking
+## Networking {#networking}
 
 The Docker Collector discovers containers through the mounted Docker socket. It can run in
 the same Compose file as your application or in a separate Compose project on the
