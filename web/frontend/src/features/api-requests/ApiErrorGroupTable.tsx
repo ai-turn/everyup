@@ -3,6 +3,7 @@ import { Button, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, Tooltip } from '../.
 import { LEVEL_MARK, TrendCells } from '../../components/charts';
 import { api, type ApiRequestErrorGroup, type ApiRequestErrorGroups } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
+import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { formatFullDateTime, formatIncidentTime } from '../../utils/incidentFormat';
 import type { TraceTarget } from '../traces/components/TracePanel';
 import { fillSlots, groupKey, type ErrorGroupKey } from './requestInsights';
@@ -100,10 +101,10 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
         <tbody>{shown.map(row => {
           const active = isSelected(row);
           const first = formatIncidentTime(row.firstAt), last = formatIncidentTime(row.lastAt);
-          return <tr key={groupKey(row)} className={`align-top transition-colors ${active ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}>
+          return <tr key={groupKey(row)} {...tableRowLinkHandlers} className={`table-row-link align-top transition-colors ${active ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}>
             <td className="px-4 cell">
               {/* 고른 행은 채움만이 아니라 코드의 밑줄과 굵기로도 말한다: 채움은 hover와 같고 강제 색상 모드에서 지워진다. */}
-              <Button type="button" variant="text" size="sm" aria-pressed={active}
+              <Button type="button" variant="text" size="sm" data-row-link aria-pressed={active}
                 aria-label={`${row.statusCode} ${row.message || row.method + ' ' + row.path}, ${row.method} ${row.path}, ${row.count}건, 이 묶음만 보기`}
                 onClick={() => pick(row)}
                 className={`group -ml-3 font-mono tabular-nums underline-offset-2 hover:underline focus-visible:underline ${active ? 'underline decoration-2' : ''}`}>
@@ -130,8 +131,8 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
           </tr>;
         })}</tbody>
       </table>
-      {rows.length > LIMIT && selectedIndex < LIMIT && <div className="px-4 py-2">
-        <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? `상위 ${LIMIT}개만 보기` : `모두 보기 (${rows.length}개)`}</Button>
+      {rows.length > LIMIT && selectedIndex < LIMIT && <div className="py-2">
+        <Button variant="ghost" size="sm" aria-expanded={expanded} className="-ml-3" onClick={() => setExpanded(value => !value)}>{expanded ? `상위 ${LIMIT}개만 보기` : `모두 보기 (${rows.length}개)`}</Button>
       </div>}
     </div>);
 }

@@ -441,8 +441,8 @@ function Bars({ values, lastHour }: { values: number[]; lastHour: number }) {
 
 /** 살펴볼 서버 표의 열(목록 컨테이너 기준, §4.8). 좁으면 이름 · 원인(둘째 줄) · 띠와 업타임(셋째 줄) · 상태 두 칸이다. */
 const COLS = 'grid-cols-[minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,12rem)_6rem_minmax(0,1fr)_4.5rem_15.5rem]';
-/** 행의 모양은 ResourceTable과 같다: 위 헤어라인, 좌우 16px(표 전체는 좌우로만 16px 펼쳐 본문 정렬선에 맞춘다), 칸은 위에 맞춘다. */
-const ROW = 'grid gap-4 border-t border-border px-4 py-3 text-text transition-colors hover:bg-surface-hover active:bg-surface-active';
+/** 행의 모양은 ResourceTable과 같다: 위 헤어라인, 글자와 선은 본문 정렬선 안, hover 채움만 16px 바깥(fill-bleed), 칸은 위에 맞춘다. */
+const ROW = 'fill-bleed grid gap-4 border-t border-border py-3 text-text transition-colors hover:bg-surface-hover active:bg-surface-active';
 
 function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
   rows: ServerRow[];
@@ -452,9 +452,9 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
 }) {
   return (
     // 열은 뷰포트가 아니라 이 표의 폭으로 가른다(§3.8). 뷰포트 md였을 때 768px에서 원인 열이 9px까지 줄었다.
-    // 좌우로만 펼친다(-mx-4). table-bleed의 위 당김은 머리 칸 위 패딩을 거두는 값인데, 이 머리 줄은 위 패딩이 없고 좁은 폭에서는 숨는다.
-    <div className="@container -mx-4">
-      <div aria-hidden="true" className={`hidden gap-4 px-4 pb-2 type-label-sm text-text-faint @4xl:grid ${COLS}`}>
+    // 펼치지 않는다: 표와 행 구분선은 본문 폭 안이다(table-bleed와 같은 정렬선, §4.5). 이 머리 줄은 위 패딩이 없어 위로 당기지도 않는다.
+    <div className="@container">
+      <div aria-hidden="true" className={`hidden gap-4 pb-2 type-label-sm text-text-faint @4xl:grid ${COLS}`}>
         {/* 첫 머리는 상태 모양(20px) + 12px 뒤의 이름에 맞춘다. 숫자 열은 오른쪽 정렬이다. */}
         <span className="ps-8">서버</span><span>상태</span><span>원인</span><span className="text-right">경과</span>
         {/* 숫자와 띠 모두 가장 나쁜 모니터 기준이다(서버 상태와 같은 최악 기준). 무엇의 업타임인지 열 머리 글자가 말한다. */}

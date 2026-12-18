@@ -68,7 +68,8 @@ function measure(): Gap[] {
     let at = el.getBoundingClientRect().top - Math.min(0, parseFloat(getComputedStyle(el).marginTop));
     for (let child = el.firstElementChild, depth = 0; child && depth < 4; child = child.firstElementChild, depth++) {
       const style = getComputedStyle(child);
-      if (parseFloat(style.marginTop) < 0 && parseFloat(style.marginLeft) >= 0) at = Math.min(at, child.getBoundingClientRect().top);
+      // table-bleed는 위로만 당기지만 머리 칸의 위 패딩을 거두는 펼침이다(list-bleed와 같다): 머리 글자가 보이는 위치는 제자리다.
+      if (parseFloat(style.marginTop) < 0 && parseFloat(style.marginLeft) >= 0 && !child.classList.contains('table-bleed')) at = Math.min(at, child.getBoundingClientRect().top);
     }
     return at;
   };
