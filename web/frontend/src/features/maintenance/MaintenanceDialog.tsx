@@ -60,10 +60,10 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
         )}
         <p className="type-label tabular-nums text-text">{selectionSummary(selectedServers, selectedMonitors)}</p>
       </div>
-      {/* 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 터치 화면은 192px(44px 행 네 줄 남짓)까지,
-          sm 이상은 256px이다. 경계(field)는 바깥, 스크롤과 끝 표식(scroll-fade-y)은 안쪽이다. 한 상자에 두면 흐림이 위·아래 테두리까지 지웠다. */}
+      {/* 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 목록은 높이를 자르지 않는다: 창 본문(modal-body) 하나만
+          스크롤한다(DESIGN.md §7). 256px에서 잘라 스크롤 안에 스크롤이 겹쳤고, 1920에서도 대상이 6줄만 보였다. */}
       <div className={`field overflow-hidden rounded-lg ${invalid ? '[--field-border:var(--crit)]' : ''}`}>
-      <div data-scroll-y className="scroll-fade-y max-h-48 overflow-y-auto overscroll-contain sm:max-h-64">
+      <div>
       {kind === 'server' && servers.map((server) => (
         <label key={server.id} className={row}>
           <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={chosenServers.has(server.id)}

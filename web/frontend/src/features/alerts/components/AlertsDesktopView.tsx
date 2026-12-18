@@ -276,7 +276,8 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
 
   return (
     // 열 역할(DESIGN.md §4.5): 채널은 글자 열, 나머지는 고정 열(최근 발송은 상대 시각 열 w-32). 좁아지면 7일 발송·연결 규칙(@3xl)이 숨고 채널 아래 줄로 접힌다.
-    <div className="@container table-bleed">
+    // 표는 960px까지만 넓어진다: 채널 이름이 짧은데 1920에서 이름과 켜짐 사이가 400px 넘게 벌어졌다.
+    <div className="@container table-bleed max-w-240">
       <table aria-label="알림 채널 표" className="w-full table-fixed">
         <thead>
           <tr className="border-b border-border">
@@ -309,7 +310,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                     </div>
                     <div className="min-w-0">
                       {/* 채널 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(alerts#1). */}
-                      <p id={channelNameId(channel.id)} className={`wrap-anywhere type-body ${nameTone(channel)}`}>{channel.name}</p>
+                      <p id={channelNameId(channel.id)} className={`wrap-anywhere type-label ${nameTone(channel)}`}>{channel.name}</p>
                       {/* 좁을 때 접힌 값은 말줄임에 묻히지 않게 줄을 바꾸고, 사실마다 간격으로 나눈다(alerts#6, #63). */}
                       <p className={`${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-muted`}>
                         <span>{getChannelSubtitle(channel.type)}</span>

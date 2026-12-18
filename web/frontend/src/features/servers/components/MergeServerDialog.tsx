@@ -116,27 +116,27 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
     >
       <form onSubmit={(event) => void submit(event)}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-          <div>
-            <h2 id="merge-server-title" className="type-card-title text-text">다른 서버 합치기</h2>
-            <p className="mt-intra type-body text-text-muted">선택한 서버의 대상을 모두 이 서버로 옮기고, 선택한 서버는 삭제합니다.</p>
-          </div>
+          {/* 머리는 제목만 둔다: 다른 창과 같은 65px이라 서버 설정에서 넘어와도 제목 자리가 그대로다. 결과 문장은 본문 첫 줄이다. */}
+          <h2 id="merge-server-title" className="type-card-title text-text">다른 서버 합치기</h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={merging} />
         </div>
         <div className="modal-body">
         <fieldset className="min-w-0 space-y-heading p-6">
+          <p className="type-body text-text-muted">선택한 서버의 대상을 모두 이 서버로 옮기고, 선택한 서버는 삭제합니다.</p>
           {candidates.length === 0 ? (
             <p className="type-body text-text-muted">합칠 다른 서버가 없습니다.</p>
           ) : (
             <div>
               <h3 id="merge-server-choices" className="mb-label type-label text-text-muted">합칠 서버 ({candidates.length}개)</h3>
-              {/* 행 높이(약 52px)의 4.5배쯤에서 자르고, 넘치면 끝 표식(scroll-fade-y)을 둔다. 고른 결과(옮겨질 대상)가 목록 아래에 바로 보이도록 목록만 스크롤한다. */}
-              <ul aria-labelledby="merge-server-choices" data-scroll-y className="scroll-fade-y -mx-2 max-h-60 overflow-y-auto overscroll-contain">
+              {/* 고른 결과(옮겨질 대상)가 목록 아래에 바로 보이도록 목록만 스크롤하고, 넘치면 끝 표식(scroll-fade-y)을 둔다.
+                  높이는 화면 높이를 따른다(최대 384px): 240px 고정이면 1920×1080에서도 4줄 반만 보이고 창 아래가 비었다. */}
+              <ul aria-labelledby="merge-server-choices" data-scroll-y className="scroll-fade-y -mx-2 max-h-[min(24rem,40dvh)] overflow-y-auto overscroll-contain">
                 {candidates.map((candidate) => {
                   const reason = blockedBy(candidate);
                   const disabled = Boolean(reason);
                   return (
                     <li key={candidate.server.id}>
-                      <label className={`flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface-hover'}`}>
+                      <label className={`flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 sm:min-h-9 sm:py-1.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface-hover'}`}>
                         <input type="checkbox" checked={checked.has(candidate.server.id)} disabled={disabled} onChange={() => toggle(candidate.server.id)}
                           className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />
                         <OptionText title={candidate.server.name} disabled={disabled}

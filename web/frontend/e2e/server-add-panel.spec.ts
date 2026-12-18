@@ -16,8 +16,8 @@ test('the add panel pushes the list aside, keeps it usable and closes back to th
   await trigger.click();
   await expect(page).toHaveURL(/\/servers\/new$/);
   await expect(panel(page)).toBeVisible();
-  // 오버레이가 아니다: 스크림이 없고 목록이 패널 폭(560px)만큼 줄어든다.
-  await expect.poll(async () => before - (await main.boundingBox())!.width).toBe(560);
+  // 오버레이가 아니다: 스크림이 없고 목록이 패널 폭(1440에서 440px)만큼 줄어든다.
+  await expect.poll(async () => before - (await main.boundingBox())!.width).toBe(440);
   await expect(panel(page)).not.toHaveAttribute('aria-modal', 'true');
   await expect(panel(page).getByRole('textbox', { name: '이름' })).toBeFocused();
   // 바닥 버튼은 내용이 짧아도 패널 바닥에 붙는다(하단 고정 바).
