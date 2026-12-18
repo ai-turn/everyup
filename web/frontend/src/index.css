@@ -202,7 +202,9 @@
   & :is(th, td):last-child { padding-inline-end: 0; }
   & :where(td) { background-color: inherit; }
   & :where(td:first-child, td:last-child) { position: relative; }
-  & :where(td:first-child)::before, & :where(td:last-child)::after {
+  /* 채워진 행(hover·고른 행)에만 그린다. 늘 두면 보이지 않아도 표의 넘침 폭(scrollWidth)이 16px 늘었다. */
+  & :where(tr:hover, tbody:hover > tr, tr.bg-surface-hover) > :where(td:first-child)::before,
+  & :where(tr:hover, tbody:hover > tr, tr.bg-surface-hover) > :where(td:last-child)::after {
     content: '';
     position: absolute;
     inset-block: 0;
@@ -215,10 +217,10 @@
 }
 
 /* 행(목록 항목·그리드 행)의 hover·누름 채움만 양옆 16px 바깥으로 잇는다. 행 자체와 구분선은 본문 폭 안에 있고 글자는 정렬선에 선다.
-   가상 요소가 행의 바탕색을 물려받으므로 hover·active 색을 따로 적지 않는다. */
+   가상 요소가 행의 바탕색을 물려받으므로 hover·active 색을 따로 적지 않는다. 채워질 때(hover·누름)만 그려 넘침 폭을 늘리지 않는다. */
 @utility fill-bleed {
   position: relative;
-  &::before, &::after {
+  &:is(:hover, :active)::before, &:is(:hover, :active)::after {
     content: '';
     position: absolute;
     inset-block: 0;
