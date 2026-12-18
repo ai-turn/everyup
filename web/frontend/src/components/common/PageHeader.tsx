@@ -103,3 +103,14 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
         </>
     );
 }
+
+/**
+ * 넓은 화면 상단 줄 오른쪽 자리(AppHeader)에 그린다. 좁은 화면이나 자리가 아직 없으면 그리지 않는다.
+ * 그 자리의 조작은 메뉴 첫 화면처럼 32px이다. 포털은 그려지는 곳이 아니라 만든 곳의 크기 문맥을 받아서,
+ * 서버·대상 상세의 새로고침만 40px로 그려졌다(2026-12-18 데스크톱 점검).
+ */
+export function HeaderSlot({ children }: { children: React.ReactNode }) {
+    const desktop = useBreakpoint('lg');
+    const slot = useHeaderActionSlot();
+    return desktop && slot ? createPortal(<ControlDefaultsContext.Provider value={DESKTOP_HEADER}>{children}</ControlDefaultsContext.Provider>, slot) : null;
+}

@@ -4,9 +4,15 @@
 export const STEP_NUMBER = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-hover type-caption tabular-nums text-text';
 
 /**
+ * 고르는 카드·칩의 높이는 입력·선택 상자와 같은 한 단계(넓은 화면 40px, 터치 44px)다. 카테고리 46·지표 38·심각도 42px로 제각각이던 것을
+ * 여기 한 곳에서 맞춘다(2026-12-18 데스크톱 점검). 글자가 줄을 바꾸는 채널 이름은 min-h라 늘어난다.
+ */
+const CHOICE_SIZE = 'flex items-center gap-2 min-h-11 sm:min-h-10 px-3 py-1.5';
+
+/**
  * 고르는 카드·칩(채널 유형, 규칙 카테고리·지표·심각도, 채널 토글)의 한 가지 모양. 테두리 두께는 고르기 전후가 같아 글자가 움직이지 않고,
  * 선택은 강조색 테두리와 틴트, `aria-pressed`(또는 라디오의 checked)가 함께 말한다. 강제 색상 모드에서는 Highlight 테두리가 남는다.
  */
-export const choiceClass = (selected: boolean) => `border rounded-lg transition-colors ${selected
+export const choiceClass = (selected: boolean) => `${CHOICE_SIZE} border rounded-lg transition-colors ${selected
     ? 'border-accent bg-accent-bg text-text forced-colors:border-[Highlight]'
     : 'border-border text-text-muted hover:border-border-strong hover:text-text'}`;

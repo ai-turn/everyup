@@ -21,6 +21,8 @@ import { env } from '../../../config/env';
 const METRICS_RETENTION_OPTIONS = ['7d', '30d', '90d', '1y'];
 const LOGS_RETENTION_OPTIONS = ['1d', '3d', '7d', '30d'];
 const COLLECT_INTERVAL_OPTIONS = [15, 30, 60, 300];
+// 수집·보존의 세그먼트는 같은 폭(256px)에 칸을 고르게 나눠 왼쪽 끝도 한 선이다. 글자 폭대로면 네 줄의 왼쪽 끝이 784~809px로 계단이었다(2026-12-18).
+const SEGMENT_ROW = 'w-64 max-w-full';
 /** 계정 초기화 확인 창에 직접 입력해야 하는 낱말. 모든 계정을 지우는 일이라 버튼 한 번으로 끝나지 않게 한다. */
 const RESET_WORD = '초기화';
 
@@ -60,25 +62,25 @@ function DataSection({ settings, loading: loadingRows, onCollectIntervalChange, 
       ) : (
         <>
           <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
-            {control(settings && <SegmentedControl size="md"
+            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
               options={collectOptions.map((sec) => ({ value: String(sec), label: intervalLabel(sec) }))}
-              value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />)}
+              value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />)}</div>
           </SettingRow>
           <SettingRow label="메트릭 보존 기간">
-            {control(settings && <SegmentedControl size="md"
+            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
               options={METRICS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-              value={settings.retention.metrics} onChange={onMetricsRetentionChange} />)}
+              value={settings.retention.metrics} onChange={onMetricsRetentionChange} />)}</div>
           </SettingRow>
           <SettingRow label="로그 보존 기간">
-            {control(settings && <SegmentedControl size="md"
+            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
               options={LOGS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-              value={settings.retention.logs} onChange={onLogsRetentionChange} />)}
+              value={settings.retention.logs} onChange={onLogsRetentionChange} />)}</div>
           </SettingRow>
           {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
           <SettingRow label="감사 로그 보존 기간">
-            {control(settings && <SegmentedControl size="md"
+            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
               options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: retentionLabel(days) }))}
-              value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />)}
+              value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />)}</div>
           </SettingRow>
           {/* 정리는 매일 자정에 돈다(checker/scheduler.go). 줄일 때는 저장 전에 한 번 묻는다(SettingsPage). */}
           <p className="type-body text-text-muted">보존 기간을 줄이면 그보다 오래된 데이터는 자정에 삭제됩니다</p>

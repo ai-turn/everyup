@@ -6,7 +6,7 @@ import { appReceiptNote } from '../signals';
 import { TelemetrySetupGuidance } from './TelemetrySetupGuidance';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { ObservedService, ObservedServiceSetup, TelemetrySignal } from '../../../services/api';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 
 const SIGNALS: TelemetrySignal[] = ['traces', 'metrics', 'logs'];
 export type TelemetryConnectionResult =
@@ -43,24 +43,30 @@ export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabe
     <pre onCopy={onKeyCopied} className="whitespace-pre-wrap break-all rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{address.valid ? configuration : '접근 가능한 서버 주소를 입력하세요.'}</pre>
   </div> : undefined;
 
+  // 본문 순서는 답 먼저다: 제목 → 한 번만 보이는 키 → 수신 확인 → (펼침) 설정 방법. 주소·적용 안내를 앞에 두었을 때는
+  // `데이터 수신 확인`이 1440에서도 스크롤 아래에 있었고, 키를 다시 받은 사람은 이미 아는 설정 안내를 지나야 했다(2026-12 디자인 점검).
   return <>
   <div className="modal-body space-y-item p-6">
     <div className="space-y-label">
       <h3 className="type-card-title text-text">{title}</h3>
-      <p className="type-body text-text-muted">등록된 연결에 앱 설정을 적용한 뒤, 아래에서 실제 데이터 수신을 확인하세요.</p>
       {!setup && <p className="type-body text-text-muted">기존 API Key에 권한을 추가했습니다. 실행 중인 OpenTelemetry 설정은 같은 주소와 키를 계속 사용합니다.</p>}
+      {connection.kind === 'attached' && <p className="type-body text-text-muted">{`앱 설정에 OTEL_${connection.signal.toUpperCase()}_EXPORTER=none이 있다면 지우세요. 그대로 두면 이 데이터는 전송되지 않습니다.`}</p>}
     </div>
-    {setup && <>
-      <div className="space-y-label">
-        <p className="type-label text-text">API Key</p>
-        <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
-        <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={onKeyCopied} copyable={false} />
-      </div>
-      <ConnectionAddressField address={address} />
-    </>}
-    {connection.kind === 'attached' && <p className="type-body text-text-muted">{`앱 설정에 OTEL_${connection.signal.toUpperCase()}_EXPORTER=none이 있다면 지우세요. 그대로 두면 이 데이터는 전송되지 않습니다.`}</p>}
-    <TelemetrySetupGuidance signals={signals} appConfiguration={appConfiguration} />
+    {setup && <div className="space-y-label">
+      {/* 경고는 키 바로 위 8px다. 칸 이름 `API Key`는 경고 문장이 이미 말한다. */}
+      <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
+      <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={onKeyCopied} copyable={false} />
+    </div>}
     <TelemetryReceiptStatus path={`/observed-services/${service.id}/setup-status`} expected={signals} note={appReceiptNote(signals, connection.kind === 'attached')} />
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 type-label text-text [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="shrink-0 text-text-muted transition-transform group-open:rotate-90" />앱에 설정하는 방법
+      </summary>
+      <div className="mt-4 space-y-item">
+        {setup && <ConnectionAddressField address={address} />}
+        <TelemetrySetupGuidance signals={signals} appConfiguration={appConfiguration} />
+      </div>
+    </details>
   </div>
   <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
     {setup ? <>

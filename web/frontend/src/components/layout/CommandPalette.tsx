@@ -183,8 +183,9 @@ export function CommandPalette() {
       // 위에서 18vh(가운데보다 위, 결과가 아래로 늘어날 자리. 모달 <dialog>는 fixed라 top으로 둔다). 좌우 16px 여백. 배경은 패널과 같은 옅은 scrim이다.
       className={`inset-x-0 top-[18vh] bottom-auto mx-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-xl border border-border bg-surface p-0 text-text shadow-lg ${SCRIM_PANEL_DIALOG}`}
     >
-      {/* Search input. 창이 overflow-hidden이라 포커스 링도 위 모서리를 따라 둥글게 그린다(네모 링이 모서리에서 잘렸다). */}
-      <div className="flex items-center gap-2 rounded-t-[calc(var(--radius-xl)-1px)] border-b border-border px-4 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-focus">
+      {/* Search input. 포커스는 늘 이 칸에 있어 윤곽선을 두지 않는다(캐럿과 바닥 헤어라인). 파란 윤곽선은 고른 결과 줄 하나다:
+          둘 다 그리면 6px 사이로 파란 상자 두 개가 겹쳐 어느 쪽이 지금 선택인지 다퉜다(2026-12-18 데스크톱 점검). */}
+      <div className="flex items-center gap-2 border-b border-border px-4">
         <Search className="text-text-faint" />
         <input
           ref={inputRef}
@@ -250,10 +251,12 @@ export function CommandPalette() {
       )}
 
       {/* Footer: 키 안내는 키보드가 있는 넓은 화면에서만. 상태 줄은 늘 있어 불러오기·실패가 바뀔 때 낭독된다.
-          휴대폰에서 보일 상태가 없으면 빈 줄을 그리지 않고 낭독기에만 남긴다. */}
-      <div className={`flex items-center gap-3 border-t border-border px-4 py-2 type-caption text-text-faint ${dataStatus === 'idle' ? 'max-sm:sr-only' : ''}`}>
-        <span className="whitespace-nowrap max-sm:hidden">↑↓ 이동</span>
-        <span className="whitespace-nowrap max-sm:hidden">Enter 열기</span>
+          휴대폰에서 보일 상태가 없으면 빈 줄을 그리지 않고 낭독기에만 남긴다. 결과가 없으면 고를 것이 없어 키 안내도 두지 않는다. */}
+      <div className={`flex items-center gap-3 border-t border-border px-4 py-2 type-caption text-text-faint ${dataStatus !== 'idle' ? '' : filtered.length === 0 ? 'sr-only' : 'max-sm:sr-only'}`}>
+        {filtered.length > 0 && <>
+          <span className="whitespace-nowrap max-sm:hidden">↑↓ 이동</span>
+          <span className="whitespace-nowrap max-sm:hidden">Enter 열기</span>
+        </>}
         <span role="status" className="ml-auto flex min-w-0 items-center gap-2">
           {dataStatus === 'loading' && '대상을 불러오는 중'}
           {dataStatus === 'error' && <span className="text-crit-text">일부 대상을 불러오지 못했습니다</span>}

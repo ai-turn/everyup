@@ -93,20 +93,20 @@ describe('condition text', () => {
 
 describe('summarize', () => {
   it('has no rate and no bar before stats arrive', () => {
-    expect(summarize(null)).toEqual({ totalSent: 0, totalFailed: 0, successRate: null, rateBarColor: '' });
+    expect(summarize(null)).toEqual({ totalSent: 0, totalFailed: 0, successRate: null, rateTone: null });
   });
 
   it('has no rate when nothing was sent, instead of 0%', () => {
     expect(summarize({ totalSent: 0, totalFailed: 0, successRate: 0, byChannel: {}, byAlertType: {} }).successRate).toBeNull();
   });
 
-  it('colors the bar by the rounded rate', () => {
-    const color = (successRate: number) => summarize({ totalSent: 1, totalFailed: 0, successRate, byChannel: {}, byAlertType: {} }).rateBarColor;
-    expect(color(94.5)).toBe('bg-ok');
-    expect(color(94.4)).toBe('bg-attn');
-    expect(color(80)).toBe('bg-attn');
-    expect(color(79.4)).toBe('bg-crit');
-    expect(color(0)).toBe('bg-crit');
+  it('grades the rounded rate', () => {
+    const tone = (successRate: number) => summarize({ totalSent: 1, totalFailed: 0, successRate, byChannel: {}, byAlertType: {} }).rateTone;
+    expect(tone(94.5)).toBe('healthy');
+    expect(tone(94.4)).toBe('warn');
+    expect(tone(80)).toBe('warn');
+    expect(tone(79.4)).toBe('error');
+    expect(tone(0)).toBe('error');
   });
 });
 

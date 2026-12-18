@@ -22,13 +22,13 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   await expect(table.getByText('Slack #old-alerts')).toHaveCount(0);
 
   // 바뀐 칸이 있는 행은 눌러서 펼친다: 바뀐 칸만, 이전·이후.
-  const ruleRow = table.getByRole('row', { name: /결제 API p95/ });
-  await ruleRow.getByText('결제 API p95').click();
+  const ruleRow = table.getByRole('row', { name: /API p99 latency/ });
+  await ruleRow.getByText('API p99 latency').click();
   const changes = page.getByRole('table', { name: '바뀐 항목' });
-  await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('800');
-  await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('500');
+  await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('1000 ms');
+  await expect(changes.getByRole('row', { name: /임계값/ })).toContainText('800 ms');
   await expect(changes.getByRole('row')).toHaveCount(3);
-  await ruleRow.getByRole('button', { name: '결제 API p95 바뀐 항목', expanded: true }).click();
+  await ruleRow.getByRole('button', { name: 'API p99 latency 바뀐 항목', expanded: true }).click();
   await expect(changes).toHaveCount(0);
 
   // 비밀값은 값 대신 (바뀜).

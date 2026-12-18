@@ -127,20 +127,21 @@ export function ServersPage() {
     // 머리말 → 툴바 → 목록은 페이지 블록 24px(page-stack), 알림 배너 → 목록은 16px이다.
     <div className="page-stack">
       {/* 제목은 `서버 13`(DESIGN.md §3.4). 모르는 동안은 숫자만 비운다.
-          갱신 시각과 앱 로그는 목록 밖의 일이라 머리말의 meta다: 데스크톱은 상단 줄 오른쪽, 모바일은 제목 아래. */}
+          갱신 시각은 목록 밖의 일이라 머리말의 meta다: 데스크톱은 상단 줄 오른쪽, 모바일은 제목 아래. */}
       <PageHeader menu title="서버" countUnit="대" count={hasRows || (loaded && !error) ? rows.length : null}
         meta={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* 다시 불러오다 실패했거나 일부가 실패하면 `갱신 실패`다(이전 정보가 방금 갱신한 것처럼 보이지 않게). */}
             {hasRows && <RefreshStatus updatedAt={updatedAt} failed={Boolean(error) || failed.length > 0} onRefresh={handleRefresh} refreshing={spinning || busy}
               autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />}
-            {/* 여러 서버를 가로지르는 로그 요약(설계 6.6)은 사이드바에 없어 여기서 들어간다. 보조 이동이라 quiet다.
-                패딩만큼 왼쪽으로 당긴다: 줄을 바꿔 첫 자리에 서면 글자가 제목의 정렬선에 닿고, 같은 줄이면 앞 조작과 글자 사이가 12px다. */}
-            <ButtonLink to={ALL_LOGS_PATH} variant="quiet" className="-ms-4 lg:-ms-3">앱 로그</ButtonLink>
           </div>
         }>
         {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다.
             패널이 열린 동안은 패널의 제출이 주 버튼이라 이 버튼은 보조다(한 화면에 채운 버튼 하나). */}
+        {/* 여러 서버를 가로지르는 로그 요약(설계 6.6)은 사이드바에 없어 여기서 들어간다. 보조 이동이라 quiet이고 `서버 추가` 왼쪽이다.
+            상단 줄의 갱신 묶음 뒤에 붙어 있을 때는 `자동 갱신 ◯ 앱 로그`가 스위치의 이름처럼 읽혔고, 갱신 묶음이 다른 화면보다
+            58px 왼쪽으로 밀렸다(2026-12-18 데스크톱 점검). */}
+        <ButtonLink to={ALL_LOGS_PATH} variant="quiet">앱 로그</ButtonLink>
         {!firstRun && addButton}
       </PageHeader>
 

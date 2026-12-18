@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
@@ -90,18 +92,19 @@ export function AlertsDesktopView({
 }: AlertsDesktopViewProps) {
   const { view, setView } = useListView();
   const channelForm = useChannelFormPanel(onChannelsChanged);
+  // 발송 이력의 `채널 수정`은 `?edit=<채널 id>`로 이 패널을 연다. 연 뒤에는 주소에서 지워 새로고침해도 다시 열리지 않게 한다.
+  const [params, setParams] = useSearchParams();
+  const editId = params.get('edit');
+  useEffect(() => {
+    if (!editId || isLoading) return;
+    const found = channels.find(channel => channel.id === editId);
+    if (found) channelForm.open(found);
+    else if (!channelsError) toast.error('채널을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
+    setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- channelForm.open은 매 렌더 새로 만들어지지만 하는 일은 같다
+  }, [editId, isLoading, channels, channelsError, setParams]);
 
-  // 'failed' only for the history-tab mount triggered by the failed-logs link;
-  // any normal tab click clears it (the key remounts the tab either way).
-  const [historyStatus, setHistoryStatus] = useState<'failed' | undefined>(undefined);
-  const selectTab = (tab: TabType) => {
-    setHistoryStatus(undefined);
-    setActiveTab(tab);
-  };
-  const viewFailedLogs = () => {
-    setHistoryStatus('failed');
-    setActiveTab('history');
-  };
+  const selectTab = setActiveTab;
 
   // 공용 Tabs(DESIGN.md §4.6): ←/→·Home·End, 선택된 탭 하나만 Tab 순서에 있다. 예전에는 role=tab만 있고 키보드 모델이 없었다(alerts#24).
   const tabs = [
@@ -128,7 +131,8 @@ export function AlertsDesktopView({
         <div className="min-w-0 flex-1">
           <Tabs items={tabs} active={activeTab} onChange={selectTab} ariaLabel="알림" idPrefix="alerts" />
         </div>
-        <ListViewToggle view={view} onChange={setView} />
+        {/* 바꿀 목록이 없으면(규칙·채널 0개) 보기 전환을 두지 않는다. */}
+        {!(activeTab === 'channels' && !isLoading && channels.length === 0) && !(activeTab === 'rules' && !rulesLoading && rules.length === 0) && <ListViewToggle view={view} onChange={setView} />}
       </div>
 
       {/* Tab Content. 채널 폼은 규칙·이력 탭의 `채널 추가`도 연다. */}
@@ -139,8 +143,8 @@ export function AlertsDesktopView({
             {/* 7일 발송 요약은 발송 이력의 머리다 — 탭 위에 있으면 규칙·채널 탭에서도 표보다 먼저, 더 크게 섰다. */}
             {statsError
               ? <LoadErrorBanner title="7일 발송 요약을 불러오지 못했습니다" message={statsError} onRetry={onRetryStats} retryLabel="요약 다시 시도" />
-              : <HistorySummary stats={stats} onViewFailed={viewFailedLogs} />}
-            <NotificationHistoryTab key={historyStatus ?? 'default'} channels={channels} rules={rules} initialStatus={historyStatus}
+              : <HistorySummary stats={stats} />}
+            <NotificationHistoryTab channels={channels} rules={rules}
               noChannels={!isLoading && !channelsError && channels.length === 0} onAddChannel={() => channelForm.open()} />
           </>
         ) : activeTab === 'channels' ? (
@@ -154,7 +158,6 @@ export function AlertsDesktopView({
               togglingIds={togglingIds}
               testingIds={testingIds}
               testResults={testResults}
-              onAdd={() => channelForm.open()}
               onEdit={channelForm.open}
               onDelete={onDeleteChannel}
               onToggle={onToggleChannel}
@@ -217,7 +220,6 @@ interface ChannelsGridProps {
   togglingIds: Set<string>;
   testingIds: Set<string>;
   testResults: Record<string, ChannelTestOutcome>;
-  onAdd: () => void;
   onEdit: (channel: NotificationChannel) => void;
   onDelete: (id: string) => void;
   onToggle: (id: string) => void;
@@ -241,7 +243,7 @@ function ChannelActions({ channel, testing, onTest, onEdit, onDelete }: { channe
   );
 }
 
-function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds, testingIds, testResults, onAdd, onEdit, onDelete, onToggle, onTest }: ChannelsGridProps) {
+function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds, testingIds, testResults, onEdit, onDelete, onToggle, onTest }: ChannelsGridProps) {
   const { view } = useListView();
   // 읽기 전용 계정에게는 추가·테스트·수정·삭제가 없다(서버가 거절한다). 스위치는 꺼진 채 켜짐·꺼짐을 보인다(DESIGN §4.11).
   const isAdmin = useIsAdmin();
@@ -254,9 +256,9 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
       <EmptyState
         icon={BellOff}
         title="알림 채널이 없습니다"
+        // 추가 버튼은 머리말의 `채널 추가` 하나다. 빈 상태에도 두면 같은 버튼이 두 번 보였다(2026-12-18 데스크톱 점검).
         description="Slack, 이메일, Webhook 등으로 알림을 받을 채널을 추가하세요."
         headingLevel="h2"
-        action={isAdmin ? { label: '채널 추가', icon: Plus, onClick: onAdd } : undefined}
       />
     );
   }

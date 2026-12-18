@@ -253,6 +253,7 @@ test('API connection recovers options and distinguishes registration from data r
   await expect(dialog.getByRole('heading', { name: 'API 요청을 연결할 준비가 되었습니다', exact: true })).toBeVisible();
   const receipt = dialog.getByRole('region', { name: '데이터 수신 확인' });
   await expect(receipt).toContainText('수신 대기');
+  await dialog.locator('summary', { hasText: '앱에 설정하는 방법' }).click();
   await dialog.getByRole('button', { name: '처음 설정', exact: true }).click();
   await expect(dialog.locator('pre')).toContainText('OTEL_METRICS_EXPORTER=none');
   await expect(dialog.locator('pre')).not.toContainText('OTEL_TRACES_EXPORTER=none');

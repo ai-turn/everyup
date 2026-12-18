@@ -46,7 +46,7 @@ export function ChannelToggleList({ channels, selectedIds, onToggle, showType = 
             type="button"
             onClick={() => onToggle(ch.id)}
             aria-pressed={selected.has(ch.id)}
-            className={`w-full flex min-w-0 items-center gap-3 px-3 py-2.5 ${choiceClass(selected.has(ch.id))}`}
+            className={`w-full min-w-0 ${choiceClass(selected.has(ch.id))}`}
         >
             <ChannelIcon type={ch.type} />
             <span className="type-control min-w-0 flex-1 wrap-anywhere text-left">{ch.name}</span>
@@ -174,7 +174,7 @@ function MetricChoices({ category, metric, onChange }: { category: Exclude<RuleC
                     type="button"
                     onClick={() => onChange(m)}
                     aria-pressed={metric === m}
-                    className={`min-h-11 px-3 py-2 type-control sm:min-h-0 ${choiceClass(metric === m)}`}
+                    className={`type-control ${choiceClass(metric === m)}`}
                 >
                     {m === 'api_status_code' ? 'API 요청' : METRIC_LABELS[m]}
                 </button>
@@ -192,14 +192,14 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
     return (
         <FormStep n={1} title="대상">
             <Field label="카테고리">
-                <div role="group" aria-label="카테고리" className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
+                <div role="group" aria-label="카테고리" className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
                     {CATEGORIES.map(cat => (
                         <button
                             key={cat.value}
                             type="button"
                             onClick={() => onCategoryChange(cat.value)}
                             aria-pressed={category === cat.value}
-                            className={`flex items-center gap-2 px-3 py-3 text-left ${choiceClass(category === cat.value)}`}
+                            className={`text-left ${choiceClass(category === cat.value)}`}
                         >
                             <cat.icon />
                             <span className="type-control whitespace-nowrap">{cat.label}</span>
@@ -365,12 +365,15 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                     hint="같은 규칙은 이 시간 안에 다시 보내지 않습니다"
                     error={errors.cooldown?.message}
                 >
-                    <Input
-                        id="rule-cooldown"
-                        type="number"
-                        invalid={!!errors.cooldown}
-                        {...form.register('cooldown', { valueAsNumber: true })}
-                    />
+                    {/* 숫자 칸은 위 줄의 숫자 칸(240px)과 같은 폭이다. 전체 폭(579px)이면 이 칸만 달랐다. */}
+                    <div className="max-w-60">
+                        <Input
+                            id="rule-cooldown"
+                            type="number"
+                            invalid={!!errors.cooldown}
+                            {...form.register('cooldown', { valueAsNumber: true })}
+                        />
+                    </div>
                 </Field>
             )}
         </FormStep>
@@ -396,7 +399,7 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
                             type="button"
                             onClick={() => form.setValue('severity', s.value)}
                             aria-pressed={values.severity === s.value}
-                            className={`py-2.5 type-control flex items-center justify-center gap-2 ${choiceClass(values.severity === s.value)}`}
+                            className={`type-control justify-center ${choiceClass(values.severity === s.value)}`}
                         >
                             <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
                             {SEVERITY_LABELS[s.value]}

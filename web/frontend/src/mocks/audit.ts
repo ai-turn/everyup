@@ -8,8 +8,8 @@ const jiho = { actorKind: 'user', userId: 3, username: '박지호' } as const;
 
 // 서버처럼 최신 기록이 먼저다(배열 뒤 sort). 손으로 적은 순서가 어긋나 데모 목록의 시각이 뒤섞였다.
 const EVENTS: AuditEvent[] = [
-  { id: 14, ...admin, kind: 'alert', action: 'alert_rule.update', target: '결제 API p95', targetId: 'rule_demo_p95', ip: '10.0.4.21', createdAt: ago(18),
-    changes: [{ field: 'duration', before: 5, after: 3 }, { field: 'threshold', before: 800, after: 500 }] },
+  { id: 14, ...admin, kind: 'alert', action: 'alert_rule.update', target: 'API p99 latency', targetId: 'api-p99', ip: '10.0.4.21', createdAt: ago(18),
+    changes: [{ field: 'duration', before: 10, after: 5 }, { field: 'threshold', before: 1000, after: 800 }] },
   { id: 13, ...admin, kind: 'user', action: 'user.invite', target: '정도윤', targetId: '5', ip: '10.0.4.21', createdAt: ago(20),
     changes: [{ field: 'inviteExpiresAt', after: ago(-72 * 60 + 20) }, { field: 'inviteMethod', after: 'link' }, { field: 'role', after: 'viewer' }, { field: 'username', after: 'doyun@demo.everyup.dev' }] },
   { id: 12, ...jiho, kind: 'incident', action: 'incident.ack', target: '결제 API', ip: '211.34.8.102', createdAt: ago(39) },
