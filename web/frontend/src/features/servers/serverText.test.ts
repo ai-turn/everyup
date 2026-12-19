@@ -12,11 +12,11 @@ const app = (serverId: string): ObservedService => ({ id: `a-${serverId}`, name:
 const agent = (id: string): ConnectedAgent => ({ id, name: id, serverId: id, version: '0.3.0', lastSeenAt: new Date().toISOString(), createdAt: at, updatedAt: at });
 
 const rows = buildServerRows({
-  servers: ['uptime-only', 'infra-only', 'everything', 'empty', 'docker', 'installing'].map(server),
+  servers: ['uptime-only', 'infra-only', 'everything', 'empty', 'docker', 'installing', 'mixed'].map(server),
   monitors: [monitor('uptime-only'), monitor('everything')],
-  infrastructure: [host('infra-only'), host('everything')],
-  apps: [app('everything')],
-  agents: [agent('docker'), { ...agent('installing'), version: undefined }],
+  infrastructure: [host('infra-only'), host('everything'), host('mixed')],
+  apps: [app('everything'), app('mixed')],
+  agents: [agent('docker'), { ...agent('installing'), version: undefined }, { ...agent('mixed-collector'), serverId: 'mixed' }],
 });
 const rowOf = (id: string) => rows.find((row) => row.server.id === id)!;
 
@@ -34,6 +34,13 @@ test('names the features a server has not connected, once per row', () => {
   expect(rowOf('installing').cause).toBeUndefined();
   expect(connectionText(rowOf('empty'))).toBe('연결한 대상 없음');
   expect(rowOf('empty').cause).toBeUndefined();
+});
+
+test('the connection line names every source of a mixed server', () => {
+  // 혼합 서버는 목록의 `직접 연결` 필터에도 걸린다. 연결 줄이 Docker만 말하면 필터와 행이 어긋났다.
+  expect(connectionText(rowOf('mixed'))).toBe('직접 연결 · Docker Collector');
+  expect(connectionText(rowOf('docker'))).toBe('Docker Collector');
+  expect(connectionText(rowOf('uptime-only'))).toBe('직접 연결 · 업타임 모니터 1개');
 });
 
 test('does not call a feature unconnected when its list failed to load', () => {

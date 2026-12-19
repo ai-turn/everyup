@@ -49,6 +49,9 @@ export function formatIncidentTime(iso: string): string {
   return isToday(d) ? formatClock(d) : monthDay(d);
 }
 
+/** 오늘이 아닌 시각이 하나라도 있다: 그 목록은 `formatDateTime`이 날짜를 붙이므로 시각 칸을 넓힌다(로그 행). */
+export const hasDatedTimes = (times: (string | number | Date)[]) => times.some((value) => !isToday(new Date(value)));
+
 /** 오늘이면 시각만, 그 전이면 날짜와 시각(`11월 17일 05:21:53`). 마지막 수집처럼 한 번 보이는 시각. */
 export function formatDateTime(value: string | number | Date): string {
   const d = new Date(value);

@@ -56,7 +56,8 @@ type Step = 'form' | 'install';
 export function SetupProgress({ step, connected, diagnosed }: { step: Step; connected: boolean; diagnosed: boolean }) {
   const steps = [
     { label: '수집 범위', complete: step === 'install', active: step === 'form' },
-    { label: 'Docker Collector 설치', complete: connected, active: step === 'install' && !connected },
+    // 창 제목이 이미 Docker Collector라 `설치`로 쓴다. `Docker Collector 설치`만 두 줄로 꺾여 단계 이름의 기준선이 어긋났다.
+    { label: '설치', complete: connected, active: step === 'install' && !connected },
     { label: '기능 확인', complete: diagnosed, active: connected && !diagnosed },
     { label: '상세 수집', complete: false, active: diagnosed },
   ];
@@ -326,8 +327,6 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
           </a>
         </div>
       )}
-      {/* 이미 있는 Collector의 다시 설치·적용 명령은 할 일이 명령 실행이라 명령을 먼저 둔다(완료된 가이드 단계는 접힌다). */}
-      {install.existing && command}
       {/* 연결 상태는 바뀔 때 화면 낭독기에도 알린다(자동 확인). 상태 확인 실패도 급한 일이 아니라 같은 자리에서 알린다(5초 뒤 다시 확인). */}
       <div role="status" className="space-y-label">
         {setupError && <p className="type-body text-crit-text">{setupError}</p>}
@@ -352,6 +351,9 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
           </div>
         )}
       </div>
+      {/* 이미 있는 Collector의 다시 설치·적용 명령은 할 일이 명령 실행이라 명령을 연결 상태 바로 아래에 둔다(완료된 가이드는 접혀 맨 아래다).
+          가이드를 다 펼친 아래에 두면 `복사`가 창 밖(y≈1250)이었다. */}
+      {install.existing && command}
 
       {/* 설치 전에는 설치 명령이 먼저다. 가이드는 Collector가 연결된 뒤에 보인다(소유자 결정 4). 이미 있는 Collector의
           다시 설치·적용 명령은 무엇을 적용하는지 가이드가 말하므로 처음부터 보인다. */}

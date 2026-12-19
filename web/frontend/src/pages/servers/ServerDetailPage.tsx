@@ -30,6 +30,8 @@ import { Skeleton } from '../../components/skeleton';
 type ServerTab = 'overview' | 'containers' | ServerCapability;
 const ID_PREFIX = 'server';
 
+/** 직접 연결(앱, OpenTelemetry Collector)로도 받는 기능. Docker 설정 가이드가 이미 받는 것을 더하라고 하지 않는다. */
+const DIRECT_CAPABILITIES = ['logs', 'infrastructure', 'api', 'metrics'] as const;
 const TARGET_NOUN: Record<ServerCapability, string> = { uptime: '모니터', infrastructure: '리소스', logs: '앱', api: '앱', metrics: '앱' };
 
 /**
@@ -172,9 +174,12 @@ export function ServerDetailPage() {
   }
 
   const containersTone = row.containers;
+  // Docker Collector 설치 전에는 그것이 모을 탭(컨테이너, 로그 등)도 `설치 대기`다. 인프라·API 요청에만 `연결 전`이 붙고 나머지는 아무 표시가 없었다.
+  const dockerInstalling = Boolean(row.targets.docker && environmentState(row.targets.docker) === 'install');
+  const awaitsDocker = (key: ServerCapability) => dockerInstalling && key !== 'uptime' && dockerCollects(row.targets, key) && capabilityTargets(row.targets, key).length === 0;
   const tabs: TabItem<ServerTab>[] = [
     { key: 'overview', label: '개요' },
-    ...(containersTone === null ? [] : row.containersUnknown ? [{ key: 'containers' as const, label: '컨테이너', caption: '확인 불가' }] : [{
+    ...(containersTone === null ? [] : dockerInstalling ? [{ key: 'containers' as const, label: '컨테이너', muted: true, caption: '설치 대기' }] : row.containersUnknown ? [{ key: 'containers' as const, label: '컨테이너', caption: '확인 불가' }] : [{
       key: 'containers' as const, label: '컨테이너', srDetail: `, ${row.targets.containers.length}개`,
       ...(containersTone === 'error' || containersTone === 'warn' ? { tone: containersTone, toneLabel: containersTone === 'error' ? '장애' : '확인 필요' } : {}),
     }]),
@@ -183,6 +188,7 @@ export function ServerDetailPage() {
       // 모르는 기능은 연결 전이 아니다: 흐리게 두지 않고 상태 점도 붙이지 않는다.
       if (capabilityUnverified(row, key)) return { key, label, caption: '확인 불가' };
       if (state === null) return { key, label, muted: true, caption: '연결 전' };
+      if (awaitsDocker(key)) return { key, label, muted: true, caption: '설치 대기' };
       return {
         key, label,
         srDetail: capabilityCount(row, key),
@@ -235,12 +241,13 @@ export function ServerDetailPage() {
           ? <ServerOverviewTab row={row} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)}
               setupSettled={guideSettled}
               setupGuide={row.targets.docker && <MonitoringSetupPanel agent={row.targets.docker} services={row.targets.containers} setupStatus={setup.data} setupStatusError={setup.error}
-                onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability} />} />
+                onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability}
+                collectedElsewhere={DIRECT_CAPABILITIES.filter((key) => capabilityTargets(row.targets, key).length > 0)} />} />
           : active === 'containers' ? (row.targets.docker ? <DockerContainersPanel serverId={row.server.id} agentId={row.targets.docker.id} containers={row.targets.containers}
               issues={row.issues.filter((issue) => issue.kind === 'container' && issue.state === 'error')} failed={row.containersUnknown}
               installing={environmentState(row.targets.docker) === 'install'} onRetry={() => void reload()} refreshToken={refreshToken + pollCount} /> : null)
           : active === 'uptime' ? <ServerUptimeTab {...tabProps(active)} />
-            : active === 'infrastructure' ? <ServerInfrastructureTab {...tabProps(active)} />
+            : active === 'infrastructure' ? <ServerInfrastructureTab {...tabProps(active)} onUseDockerHost={() => dockerActions.addCapability('infrastructure')} />
               // 로그·API 요청·메트릭 탭이 같은 컴포넌트라, 탭을 바꿀 때 이전 탭의 상태(대화 상자 등)가 남지 않게 새로 그린다.
               : <ServerAppTab key={active} capability={active} {...tabProps(active)} />}
       </div>

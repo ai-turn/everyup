@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Tabs, tabId, tabPanelId, type GlobalTimeRange, type TabItem } from '../../components/common';
-import type { AgentServiceFlat } from '../../services/api';
+import { api, type AgentServiceFlat } from '../../services/api';
+import type { RequestIncident } from '../api-requests/requestInsights';
+import { containerPath } from './dockerPaths';
 import { AgentUptimeOverview } from '../uptime/components/AgentUptimeOverview';
 import { AgentResponseTimeChart } from '../uptime/components/AgentResponseTimeChart';
 import { AgentFailureHistory } from '../uptime/components/AgentFailureHistory';
@@ -13,6 +15,8 @@ import { IncidentFigures, RecentContainerLogs } from './ContainerOverview';
 
 export interface ContainerTabsProps {
   service: AgentServiceFlat;
+  /** 장애 띠 이름표가 가는 컨테이너 개요의 주소. Collector ID가 서버 ID와 같다고 가정하지 않는다. */
+  serverId: string;
   agentId: string;
   serviceKey: string;
   refreshKey: number;
@@ -53,13 +57,39 @@ function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpen
   );
 }
 
-function TabContent({ tab, service, agentId, serviceKey, refreshKey, range, traceId, onOpenLogs }: { tab: DetailTab; onOpenLogs: () => void } & ContainerTabsProps) {
+/**
+ * 이 컨테이너의 진행 중 장애(업타임 체크가 응답 없음). API 요청 차트가 앱 상세와 같이 장애 띠로 그려 요청 오류와 장애를 한 축에서 잇는다.
+ * 띠 이름표는 컨테이너 개요(장애 요약)로 간다.
+ */
+function useContainerIncidents({ service, serverId, refreshKey }: Pick<ContainerTabsProps, 'service' | 'serverId' | 'refreshKey'>): RequestIncident[] {
+  const [incidents, setIncidents] = useState<RequestIncident[]>([]);
+  const down = service.seen && !service.healthy;
+  useEffect(() => {
+    if (!down) return;
+    let alive = true;
+    api.getAgentIncidents(service.agentId, 7, 50).then((rows) => {
+      if (!alive) return;
+      const active = (rows ?? []).find((incident) => incident.key === service.key && incident.active);
+      setIncidents(active ? [{ id: `${service.key}-${active.startedAt}`, name: service.name, startedAt: active.startedAt, to: containerPath(serverId, service.key) }] : []);
+    }, () => { if (alive) setIncidents([]); });
+    return () => { alive = false; };
+  }, [down, service.agentId, service.key, service.name, serverId, refreshKey]);
+  return down ? incidents : [];
+}
+
+function RequestsContent({ service, serverId, agentId, serviceKey, refreshKey, range, traceId }: ContainerTabsProps) {
+  const incidents = useContainerIncidents({ service, serverId, refreshKey });
+  return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} incidents={incidents} />;
+}
+
+function TabContent({ tab, onOpenLogs, ...props }: { tab: DetailTab; onOpenLogs: () => void } & ContainerTabsProps) {
+  const { agentId, serviceKey, refreshKey, range, traceId } = props;
   if (tab === 'logs')     return <AgentServiceLogsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} />;
-  if (tab === 'requests') return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} />;
+  if (tab === 'requests') return <RequestsContent {...props} />;
   if (tab === 'traces')   return <AgentServiceTracesTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'infra')    return <ContainerInfraTab agentId={agentId} refreshKey={refreshKey} range={range} />;
-  return <UptimeContent service={service} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} onOpenLogs={onOpenLogs} />;
+  return <UptimeContent {...props} onOpenLogs={onOpenLogs} />;
 }
 
 // Tab bar + content for a single agent service. Resets to the uptime tab when

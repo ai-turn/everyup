@@ -34,3 +34,13 @@ test('settled needs every expected signal arriving now, and no failed status req
   expect(setupGuide(agent(['uptime', 'logs']), status(['uptime', 'logs'])).settled).toBe(false);
   expect(setupGuide(agent(['uptime', 'logs']), fresh(['uptime'])).settled).toBe(false);
 });
+
+test('arriving data settles the steps even before the collector reports its capabilities', () => {
+  // 기능 보고가 없는 Collector(데모 edge-node)는 다섯 신호가 모두 수집 중인데 단계가 `확인 중`이었다.
+  const unreported = { ...agent([]), capabilities: undefined };
+  const fresh = status(['uptime', 'logs', 'infrastructure', 'traces', 'metrics']);
+  fresh.signals = fresh.signals.map((s) => ({ ...s, lastReceivedAt: new Date().toISOString() }));
+  expect(setupGuide(unreported, fresh)).toMatchObject({ basicState: 'ready', tracingState: 'ready', requiredComplete: true, settled: true });
+  // 데이터가 아직 없으면 보고를 기다린다(`확인 중`).
+  expect(setupGuide(unreported, status([]))).toMatchObject({ basicState: 'waiting', tracingState: 'waiting', basicAwaitingData: false });
+});

@@ -1,0 +1,37 @@
+import type { ReactNode } from 'react';
+import { formatDateTime } from '../../../utils/incidentFormat';
+import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
+
+/**
+ * 로그 목록의 행 틀: 행 사이 선, 높이 40px(한 줄), 글자는 본문 정렬선에서 시작한다(패딩으로 밖에 펼치지 않는다). hover 채움만 표의 행처럼 양옆 16px 바깥으로 잇는다(`fill-bleed`).
+ * 서버 개요의 최근 오류 로그, 컨테이너 개요의 최근 로그, 로그 탭이 같은 틀이다(DESIGN.md §4.5 로그 행).
+ */
+export const LOG_LIST = '@container border-t border-border';
+export const LOG_ROW = 'fill-bleed block border-b border-border py-2.5 transition-[background-color]';
+
+/**
+ * 로그 한 줄: 시각(mono 12, 오늘만 있으면 64px, 날짜가 붙으면 128px) · 레벨(mono 12/500) · 출처(앱·컨테이너 이름, 있을 때만) · 메시지(mono 13).
+ * 메시지는 말줄임 한 줄이고, `wrap`이면(로그 탭) 줄을 바꿔 다 보인다. 놓인 자리가 좁으면(@container 32rem 미만) 메시지가 다음 줄 전체 폭이다.
+ * children은 줄 끝 조작(트레이스, 펼침)이다.
+ */
+export function LogLine({ time, dated, level, source, message, wrap = false, children }: {
+  time: string;
+  /** 목록에 날짜가 붙는 시각이 있다(`hasDatedTimes`). 목록 안에서는 칸 폭이 하나라 레벨·메시지 열이 맞는다. */
+  dated: boolean;
+  level: string;
+  source?: string;
+  message: string;
+  wrap?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-1 @lg:flex-nowrap">
+      <time dateTime={time} className={`icon-lead shrink-0 font-mono type-caption tabular-nums text-text-faint ${dated ? '@lg:w-32' : 'w-16'}`}>{formatDateTime(time)}</time>
+      <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[level] ?? LEVEL_TEXT.info}`}>{level}</span>
+      {source && <span className="min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32">{source}</span>}
+      {/* pre-wrap은 스택 트레이스의 줄을 지킨다. */}
+      <p className={`min-w-0 flex-1 font-mono text-sm text-text @max-lg:order-last @max-lg:basis-full ${wrap ? 'whitespace-pre-wrap wrap-break-word' : '@max-lg:line-clamp-2 @max-lg:wrap-anywhere @lg:truncate'}`}>{message}</p>
+      {children}
+    </div>
+  );
+}

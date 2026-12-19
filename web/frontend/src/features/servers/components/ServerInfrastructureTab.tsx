@@ -3,7 +3,7 @@ import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { Button, ButtonLink, LoadErrorBanner } from '../../../components/common';
 import { api } from '../../../services/api';
-import { DockerHostGauges } from '../../docker/DockerDataSections';
+import { DockerHostInfra } from '../../docker/DockerDataSections';
 import { InfrastructurePanel } from '../../infrastructure/components/InfrastructurePanel';
 import { InfrastructureCollectorSetupDialog } from '../../infrastructure/components/InfrastructureCollectorSetupDialog';
 import { connectAction, connectDone } from '../../connections/connectCopy';
@@ -14,11 +14,15 @@ import { ConnectPrompt, PanelPlaceholder } from './ConnectPrompt';
 import { MOVE_TARGET_UNCERTAIN, useLeavingTarget, useMoveTarget } from '../useMoveTarget';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { MoveTargetDialog } from './MoveTargetDialog';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, Container, Plus } from 'lucide-react';
+import { enabledCapabilities } from '../../services/setupGuide';
 import { AdminOnly } from '../../../contexts/AuthContext';
 
 /** 인프라 탭: 서버마다 리소스가 하나뿐이라 없으면 연결 안내, 있으면 그 상세다. 추가할 것이 없어 탭 줄의 조작 자리는 비어 있다. */
-export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetry, refreshToken, forgetTarget }: ServerCapabilityTabProps) {
+export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetry, refreshToken, forgetTarget, onUseDockerHost }: ServerCapabilityTabProps & {
+  /** OpenTelemetry Collector로 받는 호스트 지표를 이 서버의 Docker Collector로 바꾸는 대화 상자를 연다(설정 가이드에는 이미 연결된 인프라를 두지 않는다). */
+  onUseDockerHost?: () => void;
+}) {
   const navigate = useNavigate();
   // 개요의 `인프라 연결`로 왔으면 연결 대화 상자를 연 채로 시작한다. 이미 연결했으면 열지 않는다.
   const connectRequested = useConnectRequested();
@@ -105,11 +109,15 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
       );
     }
     // Docker Collector가 수집하는 호스트(ADR 0012)는 Docker Collector가 관리한다. 키·이동·연결 중지는 서버 머리말의 Docker 조작이다.
-    if (resource.adapter === 'everyup-agent') return <DockerHostGauges hostId={resource.id} refreshKey={refreshToken} />;
+    if (resource.adapter === 'everyup-agent') return <DockerHostInfra resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} refreshKey={refreshToken} />;
     return (
       <InfrastructurePanel key={resource.id} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} serverName={row.server.name} refreshToken={refreshToken}
         onChanged={onChanged} onDeleted={() => void removed(resource.id)}
-        menuItems={[{ label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(resource.id) }]} />
+        menuItems={[
+          { label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(resource.id) },
+          ...(row.targets.docker && onUseDockerHost && !enabledCapabilities(row.targets.docker).includes('infrastructure')
+            ? [{ label: '호스트 지표를 Docker Collector로 받기', icon: Container, onSelect: onUseDockerHost }] : []),
+        ]} />
     );
   };
 
