@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // 대상 상세는 연결 방식과 상관없이 같은 머리말과 수치 묶음을 쓴다(DESIGN.md §4.7 대상 상세, 소유자 결정 2026-11-21).
 const kpiLabels = (page: Page) => page.locator('section')
-  .filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) }).locator('dt');
+  .filter({ has: page.getByRole('heading', { name: /^업타임( 현황)?$/ }) }).locator('dt');
 
 test('a Docker service shows how it is connected and where to change it', async ({ page }) => {
   await page.goto('./servers/agent_demo_01/containers/shop%3Aapi');

@@ -115,13 +115,15 @@
 
   /* 9. 간격 관계 토큰(DESIGN.md §3.7). 숫자 스케일(gap-4 등)은 그대로 두고 관계 이름을 덧붙인다 — 숫자 스케일은
      w-*·h-*·inset-*도 쓰므로 지우면 크기 클래스가 깨진다. gap-heading, space-y-label, mt-intra처럼 쓴다.
-     세로(쌓기): 한 항목의 줄 사이 → 라벨 → 내용 → 제목 → 내용 → 두 줄 항목 사이 → 하위 그룹·페이지 블록 → 섹션. */
+     세로(쌓기): 한 항목의 줄 사이 → 라벨 → 내용 → 구역 제목 → 내용 → 제목 → 내용 → 두 줄 항목 사이 → 하위 그룹·페이지 블록 → 섹션. */
   --spacing-intra: 0.25rem;   /* 4  V1 제목 → 설명, 컨트롤 → 도움말, 라벨 → 값 */
   --spacing-label: 0.5rem;    /* 8  V2 라벨 → 그 내용 */
+  --spacing-title: 0.75rem;   /* 12 V2b 구역 제목(Section) → 내용 */
   --spacing-heading: 1rem;    /* 16 V3 제목 → 첫 내용, 폼 필드 사이 */
   --spacing-item: 1.25rem;    /* 20 V4 두 줄 항목 사이, 모달 본문의 섹션 */
   --spacing-group: 1.5rem;    /* 24 V5 하위 그룹 사이, 페이지 블록(page-stack) */
   --spacing-section: 2rem;    /* 32 V6 카드 없는 섹션 사이(section-stack, 선 포함) */
+  --spacing-summary: 2.5rem;  /* 40 V7 제목 없는 '지금 상태' 덩어리 → 첫 제목 구역 */
   /* 가로(한 줄에 놓기) */
   --spacing-pair: 0.375rem;   /* 6  점 + 라벨, 아이콘 + 글자 — 한 문장처럼 읽히는 짝 */
   --spacing-inline: 0.5rem;   /* 8  같은 무리의 독립 요소(버튼 사이, 제목 + 단위) */
@@ -710,17 +712,16 @@ body {
   }
 }
 
-/* 메트릭 보드의 격자(DESIGN.md §4.2 메트릭 탐색): 휴대폰 1열, lg 2열, 1700px 이상 3열. 마지막 줄은 남는 칸 없이 폭을 나눠 채운다
-   (grid는 빈 칸을 남긴다). 검색에서 뺀 칸은 hidden이라 줄 계산에 들지 않는다. 같은 줄의 카드는 높이를 맞춘다.
-   3열 자리에서는 본문 틀(MainLayout의 max-w-290, 1160px)을 100rem까지 넓힌다. 1160px 안의 3열은 카드가 350px로 좁아 축 글자가 겹쳤다. */
-.metric-grid { display: flex; flex-wrap: wrap; gap: var(--spacing-tile, 1rem); }
-.metric-grid > div { flex: 1 1 100%; min-width: 0; }
+/* 메트릭 보드의 격자(DESIGN.md §4.2 메트릭 탐색): 열 수가 고정된 grid라 마지막 줄의 카드도 같은 폭이다(flex-wrap일 때는 남은 카드가
+   줄을 채우려 1/2·전체 폭으로 늘어났다). 열 수는 뷰포트가 아니라 보드 폭으로 정한다: 본문 틀(1160px)은 탭과 무관하게 고정이다.
+   예전에는 1700px 이상에서 메트릭 탭만 틀을 100rem으로 넓혀 탭을 바꿀 때 경로·h1·탭 줄이 220px 뛰었다.
+   검색에서 뺀 칸은 hidden이라 칸을 차지하지 않는다. 같은 줄의 카드는 높이를 맞춘다. */
+[data-metrics-board] { container-type: inline-size; }
+.metric-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-tile, 1rem); }
 .metric-grid > div > div, .metric-grid > div > div > section { height: 100%; }
-@media (min-width: 1024px) {
-  .metric-grid > div { flex-basis: calc((100% - 1rem) / 2); }
+@container (min-width: 40rem) {
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 1700px) {
-  .metric-grid > div { flex-basis: calc((100% - 2rem) / 3); }
-  /* 본문만 넓히면 상단 바의 경로와 꼬리말이 1160px에 남아 h1과 어긋났다. 셋이 같은 틀(max-w-290)이다. */
-  body:has([data-metrics-board]) .max-w-290 { max-width: 100rem; }
+@container (min-width: 60rem) {
+  .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

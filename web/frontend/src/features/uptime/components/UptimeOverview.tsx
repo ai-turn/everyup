@@ -33,6 +33,8 @@ interface UptimeOverviewProps {
   children?: ReactNode;
   /** 화면 낭독기용 제목의 단계. 상세 패널처럼 h2 아래에 놓이면 h3를 넘긴다. */
   headingLevel?: 'h2' | 'h3';
+  /** 제목 `업타임`을 화면에 보인다. 제목 있는 구역 뒤에 놓일 때 쓴다: 제목 없는 수치가 바로 위 구역의 마지막 줄처럼 읽혔다(DESIGN.md §3.7). */
+  showTitle?: boolean;
 }
 
 const STAT_TONE = { error: { text: 'text-crit-text', label: '장애' }, warn: { text: 'text-attn-text', label: '확인 필요' } } as const;
@@ -59,7 +61,7 @@ function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null })
   return `${formatDate(date)} ${reading}${day?.detail ? ` (${day.detail})` : ''}`;
 }
 
-export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2' }: UptimeOverviewProps) {
+export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2', showTitle = false }: UptimeOverviewProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const slots = useMemo(() => historySlots(days), [days]);
   const hovered = hoveredIndex === null ? null : slots[hoveredIndex];
@@ -85,69 +87,74 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
   const { partialDays, downDays, maintenanceDays, recordedDays } = historySummary(slots);
   const ready = !loading && !error;
 
-  // Datadog-style header: the numbers read first, large, with no title above them.
+  // 맨 위의 '지금 상태' 덩어리일 때는 제목 없이 큰 수치가 먼저 읽힌다. 제목 있는 구역 뒤에서는 showTitle로 제목을 보인다.
   return (
-    <section className={className}>
-      <Heading className="sr-only">업타임 현황</Heading>
-      {stats.length > 0 && <UptimeStats stats={stats} />}
+    // 아래에 붙는 내용(장애 이력)은 이 구역의 일부라 형제 구역 사이(section)보다 가까운 group 간격이다.
+    <section className={`flex flex-col gap-group ${className}`}>
+      <div>
+        {showTitle
+          ? <Heading className="mb-title type-section-title text-text">업타임</Heading>
+          : <Heading className="sr-only">업타임 현황</Heading>}
+        {stats.length > 0 && <UptimeStats stats={stats} />}
 
-      {/* 머리글: 기간과 업타임은 왼쪽, 개수는 한 묶음으로 오른쪽(가운데 항목이 떠 있지 않게). */}
-      <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted`}>
-        <span>지난 90일{historyUptime !== undefined && ready && <> · <span className="font-medium tabular-nums text-text">{historyUptime.toFixed(2)}%</span></>}</span>
-        {ready && <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums sm:ml-auto">
-          <span>기록 {recordedDays}/90일</span>
-          <span>
-            {DAY_KIND_LABEL.partial} {partialDays}일, {DAY_KIND_LABEL.fail} {downDays}일
-            {maintenanceDays > 0 && <>, <span aria-hidden="true" className="mr-1 inline-block h-2.5 w-2.5 rounded-xs bg-maintenance align-[-1px]" />점검 {maintenanceDays}일</>}
-          </span>
-        </span>}
+        {/* 머리글: 기간과 업타임은 왼쪽, 개수는 한 묶음으로 오른쪽(가운데 항목이 떠 있지 않게). */}
+        <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted`}>
+          <span>지난 90일{historyUptime !== undefined && ready && <> · <span className="font-medium tabular-nums text-text">{historyUptime.toFixed(2)}%</span></>}</span>
+          {ready && <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums sm:ml-auto">
+            <span>기록 {recordedDays}/90일</span>
+            <span>
+              {DAY_KIND_LABEL.partial} {partialDays}일, {DAY_KIND_LABEL.fail} {downDays}일
+              {maintenanceDays > 0 && <>, <span aria-hidden="true" className="mr-1 inline-block h-2.5 w-2.5 rounded-xs bg-maintenance align-[-1px]" />점검 {maintenanceDays}일</>}
+            </span>
+          </span>}
+        </div>
+        {/* 실패와 불러오는 중도 화면 낭독기에 알린다. 띠 자리에 빈 막대만 그리면 아무 일도 없는 것처럼 들렸다. */}
+        {error ? (
+          <LoadErrorBanner inline role="status" title="90일 이력을 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={retrying} />
+        ) : loading ? (
+          <Skeleton className="h-7 rounded" label="90일 이력을 불러오는 중…" />
+        ) : (
+          <div
+            className="flex h-7 items-end gap-px sm:gap-0.5"
+            role="slider"
+            tabIndex={0}
+            aria-label={onSelectDate ? '최근 90일 일별 업타임. 방향키로 날짜를 옮기고 Enter로 그날 이력만 봅니다' : '최근 90일 일별 업타임. 방향키로 날짜를 옮깁니다'}
+            aria-valuemin={0}
+            aria-valuemax={last}
+            aria-valuenow={current}
+            aria-valuetext={`${dayText(slots[current])}${slots[current].date === selectedDate ? ', 선택됨' : ''}`}
+            onKeyDown={moveFocus}
+            onFocus={() => setHoveredIndex((index) => index ?? last)}
+            onBlur={() => setHoveredIndex(null)}
+            onMouseLeave={() => setHoveredIndex(null)}
+          >
+            {/* 칸은 띠 높이 전체가 눌리는 곳이고, 그 안의 막대가 높이 문법(SLOT_CLASS)으로 결과를 말한다. */}
+            {slots.map(({ date }, index) => (
+              <div
+                key={date}
+                aria-hidden="true"
+                onClick={onSelectDate ? () => select(index) : undefined}
+                onMouseEnter={() => setHoveredIndex(index)}
+                className={`flex h-full min-w-0 flex-1 items-end rounded-xs ${onSelectDate ? 'cursor-pointer' : 'cursor-default'} ${
+                  date === selectedDate ? 'outline-2 outline-offset-1 outline-text' : index === hoveredIndex ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`}
+              >
+                <span className={`w-full rounded-xs ${SLOT_CLASS[kinds[index]]}`} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 축 글자는 띠가 있을 때만 둔다(실패 문단 아래에 `90일 전 · 오늘`만 떠 있었다). 고른 날의 내용은 두 축 글자 사이에 둔다:
+            따로 한 줄을 예약하면 hover하지 않는 동안 띠 아래에 20px 빈 줄이 남아 다음 구역과의 간격이 넓어 보였다.
+            화면 낭독기는 띠의 aria-valuetext로 같은 것을 듣는다. */}
+        {ready && (
+          <div className="mt-2 flex items-baseline gap-3 type-caption text-text-faint" aria-hidden="true">
+            <span className="shrink-0">90일 전</span>
+            <span data-day-caption className="min-w-0 flex-1 truncate text-center tabular-nums text-text">{hovered && dayText(hovered)}</span>
+            <span className="shrink-0">오늘</span>
+          </div>
+        )}
       </div>
-      {/* 실패와 불러오는 중도 화면 낭독기에 알린다. 띠 자리에 빈 막대만 그리면 아무 일도 없는 것처럼 들렸다. */}
-      {error ? (
-        <LoadErrorBanner inline role="status" title="90일 이력을 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={retrying} />
-      ) : loading ? (
-        <Skeleton className="h-7 rounded" label="90일 이력을 불러오는 중…" />
-      ) : (
-        <div
-          className="flex h-7 items-end gap-px sm:gap-0.5"
-          role="slider"
-          tabIndex={0}
-          aria-label={onSelectDate ? '최근 90일 일별 업타임. 방향키로 날짜를 옮기고 Enter로 그날 이력만 봅니다' : '최근 90일 일별 업타임. 방향키로 날짜를 옮깁니다'}
-          aria-valuemin={0}
-          aria-valuemax={last}
-          aria-valuenow={current}
-          aria-valuetext={`${dayText(slots[current])}${slots[current].date === selectedDate ? ', 선택됨' : ''}`}
-          onKeyDown={moveFocus}
-          onFocus={() => setHoveredIndex((index) => index ?? last)}
-          onBlur={() => setHoveredIndex(null)}
-          onMouseLeave={() => setHoveredIndex(null)}
-        >
-          {/* 칸은 띠 높이 전체가 눌리는 곳이고, 그 안의 막대가 높이 문법(SLOT_CLASS)으로 결과를 말한다. */}
-          {slots.map(({ date }, index) => (
-            <div
-              key={date}
-              aria-hidden="true"
-              onClick={onSelectDate ? () => select(index) : undefined}
-              onMouseEnter={() => setHoveredIndex(index)}
-              className={`flex h-full min-w-0 flex-1 items-end rounded-xs ${onSelectDate ? 'cursor-pointer' : 'cursor-default'} ${
-                date === selectedDate ? 'outline-2 outline-offset-1 outline-text' : index === hoveredIndex ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`}
-            >
-              <span className={`w-full rounded-xs ${SLOT_CLASS[kinds[index]]}`} />
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 축 글자는 띠가 있을 때만 둔다(실패 문단 아래에 `90일 전 · 오늘`만 떠 있었다). */}
-      {ready && (
-        <div className="mt-2 flex justify-between gap-3 type-caption text-text-faint" aria-hidden="true">
-          <span>90일 전</span>
-          <span>오늘</span>
-        </div>
-      )}
-      {/* 고른 날의 내용. 늘 자리를 두어 hover로 아래 내용이 밀리지 않는다. 화면 낭독기는 띠의 aria-valuetext로 같은 것을 듣는다. */}
-      {/* 아래에 붙는 내용(장애 이력)은 이 구역의 일부라 형제 구역 사이(section)보다 가까운 group 간격이다. */}
-      <p aria-hidden="true" className={`mt-1 min-h-5 text-center type-caption-stack tabular-nums text-text ${children ? 'mb-group' : ''}`}>{ready && hovered && dayText(hovered)}</p>
       {children}
     </section>
   );
