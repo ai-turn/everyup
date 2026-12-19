@@ -58,7 +58,7 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     await expect(failed).toHaveText(/실패\s*\d+$/);
     const count = Number((await failed.textContent())!.match(/(\d+)$/)![1]);
     // 칩의 라벨은 행의 상태 라벨과 같다.
-    await expect(chips(page).getByRole('button', { name: /^발송/ })).toBeVisible();
+    await expect(chips(page).getByRole('button', { name: /^성공/ })).toBeVisible();
     await failed.click();
     const rows = page.getByRole('table', { name: '발송 이력 표' }).locator('tbody tr').filter({ hasText: '실패' });
     await expect(rows).toHaveCount(count);
