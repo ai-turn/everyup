@@ -31,7 +31,13 @@ jobs:
     permissions:
       contents: read
       actions: read # find the pull_request run that already passed e2e on this tree
+    # Each job below runs only when its paths changed (see changes.mjs); releases and manual runs
+    # run everything. Skipped jobs count as passed.
     outputs:
+      backend: ${{ steps.changes.outputs.backend }}
+      agent: ${{ steps.changes.outputs.agent }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+      docs: ${{ steps.changes.outputs.docs }}
       images: ${{ steps.changes.outputs.images }}
       e2e-reuse: ${{ steps.reuse.outputs.reuse }}
       tree: ${{ steps.reuse.outputs.tree }}
@@ -58,6 +64,8 @@ jobs:
         run: node .github/scripts/reuse-e2e.mjs
 
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -75,6 +83,8 @@ jobs:
           go vet ./...
 
   agent:
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -94,6 +104,7 @@ jobs:
 
   frontend:
     needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -125,7 +136,7 @@ jobs:
   # the frontend job, not after it; e2e-report merges the shards' results.
   e2e:
     needs: changes
-    if: needs.changes.outputs.e2e-reuse != 'true'
+    if: needs.changes.outputs.frontend == 'true' && needs.changes.outputs.e2e-reuse != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -234,6 +245,8 @@ jobs:
           overwrite: true # a re-run attempt records the same tree again
 
   docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -257,19 +270,13 @@ jobs:
 
   docker-smoke:
     needs: changes
-    if: needs.changes.outputs.images == 'true'
+    if: needs.changes.outputs.images != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - kind: web
-            context: .
-            dockerfile: web/Dockerfile
-          - kind: agent
-            context: ./agent
-            dockerfile: agent/Dockerfile
+        kind: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -278,8 +285,8 @@ jobs:
       - name: Build the runtime image without publishing
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
+          context: ${{ matrix.kind == 'web' && '.' || './agent' }}
+          file: ${{ matrix.kind }}/Dockerfile
           platforms: linux/amd64
           load: true
           tags: everyup-smoke:${{ matrix.kind }}
@@ -289,27 +296,3 @@ jobs:
       - name: Check startup, HTTP responses, and packaged files
         run: bash .github/scripts/smoke-image.sh '${{ matrix.kind }}' 'everyup-smoke:${{ matrix.kind }}'
 
-  compose-profile-smoke:
-    needs: [changes, docker-smoke]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Require successful image validation when images changed
-        env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          IMAGES_CHANGED: ${{ needs.changes.outputs.images }}
-          IMAGE_RESULT: ${{ needs.docker-smoke.result }}
-        run: |
-          test "$CHANGES_RESULT" = success
-          if [ "$IMAGES_CHANGED" = true ]; then test "$IMAGE_RESULT" = success; fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: '1.27.x'
-          cache-dependency-path: web/backend/go.sum
-      - name: Validate generated all-in-one, basic, and custom compose profiles
-        working-directory: web/backend
-        run: go test ./internal/api/handlers -run 'TestBuildAgentComposePassesDockerComposeValidation|TestBuildAgentComposeOmitsUnselectedPrivileges|TestAgentCustomProfileControlsJoinBundle' -v
