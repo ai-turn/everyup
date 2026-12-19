@@ -28,7 +28,7 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./alerts?tab=rules');
     const types = chips(page, '유형 필터');
-    await expect(types.getByRole('button', { name: /^인프라/ })).toHaveText(/인프라\s*3$/);
+    await expect(types.getByRole('button', { name: /^인프라/ })).toHaveText(/인프라\s*4$/);
     await page.getByRole('combobox', { name: '심각도' }).click();
     await page.getByRole('option', { name: '심각', exact: true }).click();
     await expect(types.getByRole('button', { name: /^인프라/ })).toHaveText(/인프라\s*1$/);

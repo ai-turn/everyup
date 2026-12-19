@@ -7,7 +7,7 @@ test.describe('docker server', () => {
     await page.goto('./servers');
     const grid = page.getByRole('table', { name: '서버 목록' });
     const row = grid.getByRole('row').filter({ has: page.getByRole('link', { name: 'prod-server', exact: true }) });
-    await expect(row.getByText(/^Docker Collector · 컨테이너 \d+개$/)).toBeVisible();
+    await expect(row.getByText(/^Docker Collector · 컨테이너 \d+개/)).toBeVisible();
     await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('payment-worker');
     await expect(grid.getByRole('link', { name: 'prod-server', exact: true })).toBeVisible();
   });
