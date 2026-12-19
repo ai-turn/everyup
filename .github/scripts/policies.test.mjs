@@ -1,16 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deploymentChanges } from './changes.mjs';
+import { ALL, jobsFor } from './changes.mjs';
 import { releaseTags } from './release-tags.mjs';
 import { artifactName, findReusableRun } from './reuse-e2e.mjs';
 
-test('docs-only changes do not rebuild Docker images', () => {
-  assert.deepEqual(deploymentChanges(['docs/guide/introduction.md', 'README.md']), { images: false });
+const none = { backend: false, agent: false, frontend: false, docs: false, webImage: false, agentImage: false };
+test('each area runs only its own jobs', () => {
+  assert.deepEqual(jobsFor(['docs/guide/introduction.md']), { ...none, docs: true });
+  assert.deepEqual(jobsFor(['web/backend/internal/api/routes.go']), { ...none, backend: true });
+  assert.deepEqual(jobsFor(['agent/internal/collector/docker.go']), { ...none, agent: true });
+  assert.deepEqual(jobsFor(['web/frontend/src/App.tsx', 'web/frontend/e2e/servers.spec.ts']), { ...none, frontend: true });
+  assert.deepEqual(jobsFor(['README.md', 'plans/x.md', 'CONTEXT.md']), none);
+  assert.deepEqual(jobsFor([]), none);
 });
-test('product and deployment changes smoke-test the images', () => {
-  for (const path of ['web/frontend/src/App.tsx', 'agent/Dockerfile', '.github/workflows/ci.yml', '.dockerignore']) {
-    assert.deepEqual(deploymentChanges([path]), { images: true });
+test('each image is smoke-tested only when its packaging inputs change', () => {
+  for (const path of ['web/Dockerfile', '.dockerignore', 'web/frontend/pnpm-lock.yaml', 'web/frontend/package.json', 'web/backend/go.sum', 'web/backend/config.example.json']) {
+    const jobs = jobsFor([path]);
+    assert.equal(jobs.webImage, true, path);
+    assert.equal(jobs.agentImage, false, path);
   }
+  for (const path of ['agent/Dockerfile', 'agent/go.mod', 'agent/instrumentation/node/package-lock.json']) {
+    const jobs = jobsFor([path]);
+    assert.equal(jobs.agentImage, true, path);
+    assert.equal(jobs.webImage, false, path);
+  }
+  assert.deepEqual(jobsFor(['.github/scripts/smoke-image.sh']), { ...ALL });
+});
+test('CI and root dependency changes run everything', () => {
+  for (const path of ['.github/workflows/ci.yml', '.github/scripts/reuse-e2e.mjs', 'pnpm-lock.yaml', 'package.json']) {
+    assert.deepEqual(jobsFor(['docs/a.md', path]), { ...ALL }, path);
+  }
+  assert.deepEqual(jobsFor(['.github/pr-assets/after.png']), none);
 });
 test('the newest stable release moves its minor alias and latest', () => {
   assert.deepEqual(releaseTags('refs/tags/v1.2.3'), ['1.2.3', '1.2', 'latest']);
