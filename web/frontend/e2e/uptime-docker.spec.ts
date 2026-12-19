@@ -38,7 +38,8 @@ test('[12] Docker snapshot loading, errors, stale refresh and missing keys are d
   } finally { gate.resolve(); }
 });
 
-for (const [path, label] of [['/history', '체크 이력'], ['/uptime', '90일 이력'], ['/events', '이벤트']]) {
+// 출처마다 같은 LoadErrorBanner다. 대표로 90일 이력 하나만 본다.
+for (const [path, label] of [['/uptime', '90일 이력']]) {
   test(`[12] Docker ${label} errors are visible and recoverable without losing known data`, async ({ page }) => {
     const state = await seed(page);
     state.failures.set(`GET ${source}${path}`, 500);

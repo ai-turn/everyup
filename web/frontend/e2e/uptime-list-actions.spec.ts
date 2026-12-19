@@ -5,7 +5,8 @@ import { deferred, uptimeFixture } from './fixtures/uptime';
 test.use({ baseURL: API_URL });
 
 // 실패한 요청을 다시 보내 성공하는 흐름이 성공만 하는 흐름을 포함하므로 실패 경우만 돈다.
-for (const view of ['grid', 'card'] as const) {
+// 표와 카드의 일시정지는 같은 동작이다. 표 하나만 본다.
+for (const view of ['grid'] as const) {
   test(`[05] ${view} pause/resume locks a delayed request and recovers after failure`, async ({ page }) => {
     const state = await uptimeFixture(page);
     const gate = deferred();

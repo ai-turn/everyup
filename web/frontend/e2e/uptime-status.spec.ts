@@ -51,6 +51,7 @@ test('active waiting checks and paused monitors stay distinct in the summary and
   await expect(summary.getByRole('button')).toHaveText([/장애\s*1/, /정상\s*1/, /확인 대기\s*1/, /일시정지\s*1/]);
 });
 
+// 공용 조회 실패 배너(LoadErrorBanner)의 실패 → 다시 시도 → 복구를 대표로 본다. 다른 화면은 실패가 빈 상태로 읽히지 않는지만 본다.
 test('a load failure stays unknown rather than empty and recovers on retry', async ({ page }) => {
   // 모니터가 하나면 서버 탭은 목록 없이 상세를 보인다. 목록을 확인하도록 둘을 둔다.
   const state: UptimeState = { monitors: [monitor('healthy-monitor', 'healthy'), monitor('other-monitor', 'healthy')], failed: true };

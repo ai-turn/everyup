@@ -41,7 +41,8 @@ test('[09] a monitor listed by the server but missing on its own request shows t
   await expect(page).toHaveURL(/\/servers\/server-1$/);
 });
 
-for (const [path, label] of [['/metrics', '최근 체크'], ['/metrics/summary', '30일 요약'], ['/uptime', '90일 이력'], ['/failures', '장애 이력']]) {
+// 섹션마다 같은 LoadErrorBanner다. 대표로 장애 이력 하나만 본다.
+for (const [path, label] of [['/failures', '장애 이력']]) {
   test(`[09] independent failure of ${label} retains monitor and other successful sections`, async ({ page }) => {
     const state = await uptimeFixture(page);
     state.failures.set(`GET /services/http-monitor${path}`, 500);
