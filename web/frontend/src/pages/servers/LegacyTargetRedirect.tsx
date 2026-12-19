@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ButtonLink, EmptyState } from '../../components/common';
-import { legacyAgentPath, legacyAppPath, monitorPath, serverPath, SERVERS_PATH, type ServerCapability } from '../../features/servers/serverPaths';
+import { legacyDestination, type LegacyLookups } from '../../features/servers/legacyDestination';
+import {
+  legacyAgentPath, legacyAppPath, legacyContainerPath, legacyEnvironmentsPath, legacyServerTabPath, monitorPath, serverPath, SERVERS_PATH,
+  withLegacyLocation, type ServerCapability,
+} from '../../features/servers/serverPaths';
 import { api } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { CircleAlert, LoaderCircle, SearchX } from 'lucide-react';
@@ -11,29 +15,12 @@ const MISSING_TITLE: Record<ServerCapability, string> = {
   uptime: '업타임 모니터를 찾을 수 없습니다', infrastructure: '인프라 리소스를 찾을 수 없습니다', logs: '앱을 찾을 수 없습니다', api: '앱을 찾을 수 없습니다', metrics: '앱을 찾을 수 없습니다',
 };
 
-const lookup = (kind: ServerCapability, id: string): Promise<{ serverId?: string } | null> =>
-  kind === 'uptime' ? api.getUptimeMonitor(id)
+const LOOKUPS: LegacyLookups = {
+  target: (kind, id) => kind === 'uptime' ? api.getUptimeMonitor(id)
     : kind === 'infrastructure' ? api.getInfrastructureResource(id)
-      : api.getObservedService(id);
-
-// Docker 환경의 인프라 리소스는 그 환경과 ID가 같고, Docker 환경은 같은 ID의 서버다(ADR 0012). 단건 조회는 직접 연결 리소스만 찾으므로 환경 목록에서 찾는다.
-const dockerEnvironmentPath = async (id: string): Promise<string | null> =>
-  (await api.getAgents())?.some((agent) => agent.id === id) ? serverPath(id, 'infrastructure') : null;
-
-/** 옮겨 갈 주소. 대상이 없으면 null. */
-async function destination(kind: ServerCapability, id: string, search: string): Promise<string | null> {
-  const target = await lookup(kind, id).catch((cause: unknown) => {
-    if (kind === 'infrastructure' && cause instanceof ApiError && cause.status === 404) return null;
-    throw cause;
-  });
-  // 인프라 리소스는 서버마다 하나라 탭 주소가 곧 그 리소스다.
-  if (target?.serverId) {
-    if (kind === 'infrastructure') return serverPath(target.serverId, kind);
-    return kind === 'uptime' ? monitorPath(target.serverId, id) : legacyAppPath(target.serverId, id, kind, search);
-  }
-  // 서버가 없는 모니터나 앱은 있을 수 없는 데이터라 찾지 못한 것으로 본다.
-  return kind === 'infrastructure' ? dockerEnvironmentPath(id) : null;
-}
+      : api.getObservedService(id),
+  dockerEnvironmentIds: async () => ((await api.getAgents()) ?? []).map((agent) => agent.id),
+};
 
 /**
  * 옛 기능별 메뉴의 대상 주소(/uptime/:id, /logs/:id 등). 대상을 조회해 서버를 알아낸 뒤 그 서버 화면으로 바꾼다.
@@ -49,11 +36,10 @@ export function LegacyTargetRedirect({ kind }: { kind: ServerCapability }) {
 
   useEffect(() => {
     let alive = true;
-    destination(kind, id, search).then((path) => {
+    legacyDestination(kind, id, search, LOOKUPS).then((path) => {
       if (!alive) return;
       if (!path) { setResult('missing'); return; }
-      // 앱 주소는 쿼리를 이미 옮겨 담았다(legacyAppPath).
-      navigate(`${path}${path.includes('?') ? '' : search}${hash}`, { replace: true });
+      navigate(withLegacyLocation(path, search, hash), { replace: true });
     }, (cause: unknown) => {
       if (alive) setResult(cause instanceof ApiError && cause.status === 404 ? 'missing' : { error: getErrorMessage(cause) });
     });
@@ -105,7 +91,7 @@ export function LegacyServerMonitorRedirect() {
 export function LegacyServerTabRedirect() {
   const { serverId = '', capability = '' } = useParams<{ serverId: string; capability: string }>();
   const { search, hash } = useLocation();
-  return <Navigate to={`/servers/${encodeURIComponent(serverId)}/${encodeURIComponent(capability)}${search}${hash}`} replace />;
+  return <Navigate to={`${legacyServerTabPath(serverId, capability)}${search}${hash}`} replace />;
 }
 
 /**
@@ -124,9 +110,7 @@ export function LegacyEnvironmentRedirect() {
  */
 export function LegacyEnvironmentsRedirect() {
   const { search, hash } = useLocation();
-  const params = new URLSearchParams(search);
-  params.set('connection', 'docker');
-  return <Navigate to={`${SERVERS_PATH}?${params}${hash}`} replace />;
+  return <Navigate to={`${legacyEnvironmentsPath(search)}${hash}`} replace />;
 }
 
 /**
@@ -137,8 +121,7 @@ export function LegacyEnvironmentsRedirect() {
 export function LegacyContainerRedirect() {
   const { agentId = '' } = useParams<{ agentId: string }>();
   const { pathname, search, hash, state } = useLocation();
-  const rawKey = pathname.replace(/\/$/, '').split('/').pop() ?? '';
-  return <Navigate to={`/servers/${encodeURIComponent(agentId)}/containers/${rawKey}${search}${hash}`} replace state={state} />;
+  return <Navigate to={`${legacyContainerPath(agentId, pathname)}${search}${hash}`} replace state={state} />;
 }
 
 /**

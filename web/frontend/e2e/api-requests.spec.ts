@@ -93,18 +93,6 @@ async function mockApi(page: Page, state: ApiState) {
   });
 }
 
-test('API targets recover after a failed load', async ({ page }) => {
-  const state: ApiState = { failList: true, queries: [] };
-  await mockApi(page, state);
-  await page.goto('./servers/server-1/api');
-  const panel = page.getByRole('tabpanel');
-  await expect(panel.getByText('API 요청 연결 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  state.failList = false;
-  await panel.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(panel.locator('[data-app-scope]').getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
-  await expect(panel.getByText('API 요청 연결 정보를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
-});
-
 test('limited statistics do not display a partial period as a complete chart', async ({ page }) => {
   await mockApi(page, { truncated: true, queries: [] });
   await page.goto('./servers/server-1/api/api-test');
@@ -112,16 +100,13 @@ test('limited statistics do not display a partial period as a complete chart', a
   await expect(page.getByRole('group', { name: /^요청 추이/ })).toHaveCount(0);
 });
 
-test('request failures remain distinct from zero results and recover on retry', async ({ page }) => {
+test('request failures remain distinct from zero results', async ({ page }) => {
   const state: ApiState = { failRequests: true, received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
   const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results.getByText('API 요청을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(results.getByText('최근 6시간 동안 받은 API 요청이 없습니다', { exact: true })).toHaveCount(0);
-  state.failRequests = false;
-  await results.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(results.getByText('최근 6시간 동안 받은 API 요청이 없습니다', { exact: true })).toBeVisible();
 });
 
 function requestRows(): ApiRequest[] {

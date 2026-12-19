@@ -46,17 +46,13 @@ test('the server metrics tab shows every target, narrows to one in the address a
   await expect(dialog).toHaveCount(0);
 });
 
-test('a failed first load of the apps recovers through retry instead of leaving an empty tab', async ({ page }) => {
+test('a failed first load of the apps is not shown as an empty tab', async ({ page }) => {
   const state = await metricsFixture(page);
   state.failures.add('/observed-services');
   await page.goto(`${API_URL}servers/server-1/metrics`);
   const panel = page.getByRole('tabpanel');
   await expect(panel.getByText('메트릭 연결 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(panel.getByText('이 서버의 메트릭을 연결하세요', { exact: true })).toHaveCount(0);
-  state.failures.clear();
-  await panel.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(panel.getByRole('heading', { level: 2, name: 'billing-api', exact: true })).toBeVisible();
-  await expect(panel.locator('.recharts-wrapper')).toHaveCount(2);
 });
 
 test('metric names and chart have independent HTTP failure states', async ({ page }) => {

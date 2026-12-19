@@ -64,3 +64,35 @@ export function legacyAgentPath(agentId: string, tab?: string): string {
 export function monitorPath(serverId: string, monitorId: string): string {
   return `${SERVERS_PATH}/${encodeURIComponent(serverId)}/monitors/${encodeURIComponent(monitorId)}`;
 }
+
+/** 옛 주소에서 바꾼 주소에 원래 쿼리와 해시를 붙인다. 쿼리를 이미 옮겨 담은 주소(`legacyAppPath`)에는 쿼리를 다시 붙이지 않는다. */
+export function withLegacyLocation(path: string, search: string, hash: string): string {
+  return `${path}${path.includes('?') ? '' : search}${hash}`;
+}
+
+/** 서버 탭 아래의 옛 대상 주소(`/servers/:s/infrastructure/:id`). 대상 페이지가 없는 기능이라 그 탭으로 간다. */
+export function legacyServerTabPath(serverId: string, capability: string): string {
+  return `${SERVERS_PATH}/${encodeURIComponent(serverId)}/${encodeURIComponent(capability)}`;
+}
+
+/** 옛 Docker 환경 목록(`/environments`, `/agents`). Docker Collector가 있는 서버만 거른 서버 목록이고, 검색어 같은 쿼리는 남긴다. */
+export function legacyEnvironmentsPath(search: string): string {
+  const params = new URLSearchParams(search);
+  params.set('connection', 'docker');
+  return `${SERVERS_PATH}?${params}`;
+}
+
+/**
+ * 옛 Docker 서비스 상세(`/services/:agentId/:key`)의 컨테이너 페이지. 키는 주소의 원래 조각을 그대로 옮긴다: 라우터 파라미터는
+ * 인코딩된 `/`(`%2F`)를 풀어 키를 바꾸므로 pathname의 마지막 조각을 쓴다.
+ */
+export function legacyContainerPath(agentId: string, pathname: string): string {
+  const rawKey = pathname.replace(/\/$/, '').split('/').pop() ?? '';
+  return `${SERVERS_PATH}/${encodeURIComponent(agentId)}/containers/${rawKey}`;
+}
+
+/** 옛 기능별 메뉴의 대상 주소(`/uptime/:id` 등)를 조회한 대상의 서버로 옮긴 주소. 인프라 리소스는 서버마다 하나라 탭 주소가 곧 그 리소스다. */
+export function legacyTargetPath(kind: ServerCapability, id: string, serverId: string, search: string): string {
+  if (kind === 'infrastructure') return serverPath(serverId, kind);
+  return kind === 'uptime' ? monitorPath(serverId, id) : legacyAppPath(serverId, id, kind, search);
+}
