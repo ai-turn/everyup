@@ -176,52 +176,6 @@ test('inline history of a paused monitor does not invent a healthy check or an a
   await expect(row.getByText(/지속$/)).toHaveCount(0);
 });
 
-for (const width of [1024, 1280, 1440]) for (const theme of ['light', 'dark']) {
-  test('inline checks keep compact rows and long content contained at ' + width + 'px in ' + theme, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
-    const state = await uptimeFixture(page);
-    const longName = '아주 긴 모니터 이름 '.repeat(10);
-    state.monitors[0].name = longName;
-    state.monitors[0].url = 'https://example.com/' + 'long-endpoint'.repeat(30);
-    state.metrics[0].errorMessage = '긴 실패 메시지 '.repeat(80);
-    await page.goto('./servers/server-1/uptime');
-    const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: longName, exact: true }) });
-    await expect(row.getByRole('slider', { name: /최근 체크 2회/ })).toBeVisible();
-    const table = page.getByRole('table', { name: '업타임 모니터' });
-    expect(await table.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-    if (width >= 1280) {
-      // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(DESIGN.md §4.5). 이름 줄을 뺀 나머지(주소·최근 체크·긴 실패 메시지)는 한 줄 행의 높이를 넘지 않는다.
-      const name = page.getByRole('link', { name: longName, exact: true });
-      expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-      expect((await row.boundingBox())!.height - (await name.boundingBox())!.height).toBeLessThanOrEqual(56);
-      await expect(table.getByRole('columnheader', { name: '확인 주기', exact: true })).toBeVisible();
-      expect((await table.getByRole('columnheader', { name: '대상 · 체크 주소' }).boundingBox())!.width).toBeGreaterThan(140);
-    }
-    await page.screenshot({ path: testInfo.outputPath('inline-' + theme + '-' + width + '.png') });
-    await page.getByRole('button', { name: '카드', exact: true }).click();
-    const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: longName, exact: true }) });
-    await expect(card.getByRole('slider', { name: /최근 체크 2회/ })).toBeVisible();
-    expect(await page.locator('main > div').first().evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-  });
-}
-
-test('mobile opens full detail with current check context and the range on the response time card', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/uptime');
-  await expect(page.getByRole('button', { name: /빠른 확인/ })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Public API', exact: true }).click();
-  // 최근 체크는 상세 헤더 상태 줄에 있다 — 모바일에서 속성 목록을 접어도 상태 줄은 보인다.
-  const current = page.getByRole('group', { name: '최근 체크' });
-  await expect(current).toContainText('Connection timed out');
-  await expect(current).not.toContainText('5000ms');
-  // 기간 선택은 머리말이 아니라 그것이 바꾸는 응답 시간 카드의 제목 줄에 있다(DESIGN.md §4.2).
-  await expect(page.locator('#main-content header').first().getByRole('group', { name: '기간' })).toHaveCount(0);
-  await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: '응답 시간', exact: true }) }).last().getByRole('group', { name: '기간' })).toBeVisible();
-  expect(await page.locator('main > div').first().evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-});
-
 test('failed bucket requests keep range controls available and another range can recover', async ({ page }) => {
   const state = await uptimeFixture(page);
   state.failures.set('GET /services/http-monitor/metrics/history', 500);

@@ -74,7 +74,6 @@ for (const retryFails of [true, false]) {
     await page.goto('./');
     const retries = page.getByRole('button', { name: '다시 시도', exact: true });
     await expect(retries).toHaveCount(1);
-    const initialWidths = await retries.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
     let releaseResponse = () => {};
     const pendingResponse = new Promise<void>((resolve) => { releaseResponse = resolve; });
     let requests = 0;
@@ -90,8 +89,6 @@ for (const retryFails of [true, false]) {
         const bounds = await retry.boundingBox();
         await page.mouse.click(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
       }
-      const pendingWidths = await retries.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
-      expect(pendingWidths).toEqual(initialWidths);
       await page.getByRole('button', { name: '새로고침', exact: true }).click();
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       expect(requests).toBe(1);

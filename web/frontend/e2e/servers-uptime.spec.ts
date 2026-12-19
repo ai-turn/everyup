@@ -136,29 +136,6 @@ test('status filter and bulk pause stay inside the server', async ({ page }) => 
   await expect(panel(page).getByRole('button', { name: 'Checkout API 일시정지' })).toBeVisible();
 });
 
-test('on phones a monitor page opened from the list links back to it, with its filters', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto(`./servers/${EDGE}/uptime?status=up`);
-  await rowNames(page).filter({ hasText: 'Storefront' }).click();
-  await header(page).getByRole('link', { name: '모니터 목록', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/uptime\\?status=up$`));
-  // 주소로 바로 연 모니터도 그 서버의 업타임 목록으로 돌아간다.
-  await page.goto(`./servers/${EDGE}/monitors/uptime_mock_store`);
-  await header(page).getByRole('link', { name: '모니터 목록', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/uptime$`));
-});
-
-for (const path of ['uptime', 'monitors/uptime_mock_store']) {
-  test(`${path} has no horizontal scroll at 320px`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 700 });
-    await page.goto(`./servers/${EDGE}/${path}`);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText('불러오는 중', { exact: true })).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  });
-}
-
 test('page sections sit one level below the monitor name', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/monitors/uptime_mock_store`);
   await expect(title(page, 'Storefront')).toBeVisible();

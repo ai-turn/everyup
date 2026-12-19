@@ -51,7 +51,7 @@ export function Field({ label, hint, required, children, error, htmlFor }: {
     return (
         <div>
             {/* 라벨 → 컨트롤 8px, 컨트롤 → 도움말·오류 4px(같은 자리라 오류가 떠도 아래 글이 움직이지 않는다). DESIGN.md §6 */}
-            <div data-gap-after="label" className="mb-label flex items-center gap-1">
+            <div className="mb-label flex items-center gap-1">
                 <LabelTag
                     {...(htmlFor ? { htmlFor } : {})}
                     className="type-label text-text-muted"
@@ -62,8 +62,8 @@ export function Field({ label, hint, required, children, error, htmlFor }: {
                 {required && <span className="text-text-muted type-caption" aria-hidden="true">*</span>}
             </div>
             {control}
-            {error && <p id={errorId} data-gap="intra" className="mt-intra type-body text-crit-text">{error}</p>}
-            {hint && !error && <p id={hintId} data-gap="intra" className="mt-intra type-body text-text-muted">{hint}</p>}
+            {error && <p id={errorId} className="mt-intra type-body text-crit-text">{error}</p>}
+            {hint && !error && <p id={hintId} className="mt-intra type-body text-text-muted">{hint}</p>}
         </div>
     );
 }

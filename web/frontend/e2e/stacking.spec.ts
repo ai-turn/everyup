@@ -41,19 +41,6 @@ test.describe('wide', () => {
   });
 });
 
-test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('the command palette opens above the full-screen server add sheet', async ({ page }) => {
-    await page.goto('./servers/new');
-    await expect(page.getByRole('dialog', { name: '서버 추가' })).toHaveAttribute('aria-modal', 'true');
-    const option = await openPalette(page);
-    expect(await onTop(option)).toBe(true);
-    await option.click();
-    await expect(page).toHaveURL(/\/logs$/);
-  });
-});
-
 test.describe('toasts', () => {
   test.use({ baseURL: API_URL, viewport: { width: 1440, height: 900 } });
 

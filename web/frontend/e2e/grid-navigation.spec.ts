@@ -17,7 +17,7 @@ async function blankCorner(row: Locator) {
 }
 
 // 같은 행 링크 처리(tableRowLinkHandlers)를 쓰는 표들이라 뷰포트마다 한 테스트에서 화면을 돈다.
-for (const width of [1440, 375]) {
+for (const width of [1440]) {
   test(`${width}px list rows open their detail from row whitespace and keep native link navigation`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 1000 });

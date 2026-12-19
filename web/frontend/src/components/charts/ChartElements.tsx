@@ -61,9 +61,8 @@ export function ChartCard({
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
       {/* 설명은 머리의 둘째 줄이다(제목 줄 → 설명 4px). 카드가 좁으면(@md 미만) 오른쪽 값은 설명 아래 줄로 간다:
           제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
-      {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). 그래서 간격 표시를 두지 않는다. */}
-      <div data-gap-after={alignRows ? undefined : compactHeader ? 'label' : 'heading'} data-gap-after-sm={!alignRows && compactHeader ? 'heading' : undefined}
-        className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
+      {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). */}
+      <div className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
         <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : ''}`}>
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
             <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
@@ -71,7 +70,7 @@ export function ChartCard({
           </div>
         </div>
         {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다. */}
-        {description && <div data-gap="intra" className={`basis-full type-caption-stack text-text-muted ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}>{description}</div>}
+        {description && <div className={`basis-full type-caption-stack text-text-muted ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}>{description}</div>}
         {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
       </div>
       <div className="@container min-w-0">{children}</div>

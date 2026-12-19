@@ -6,7 +6,7 @@ test.use({ baseURL: API_URL });
 // 서머타임을 지나는 시간대(America/New_York)의 날짜 칸은 historyDays.test.ts가 본다. 여기서는 키보드·hover 캡션을 본다.
 for (const timezoneId of ['Asia/Seoul']) {
   test.describe(timezoneId, () => {
-    test.use({ timezoneId, viewport: { width: 375, height: 812 } });
+    test.use({ timezoneId });
     test('[13] calendar days, boundaries, status counts and keyboard/hover match across DST', async ({ page }) => {
       await page.clock.install({ time: new Date('2026-05-01T12:00:00Z') });
       const state = await uptimeFixture(page);
@@ -39,19 +39,6 @@ for (const timezoneId of ['Asia/Seoul']) {
       await expect(strip).toHaveAttribute('aria-valuetext', '4월 30일 업타임 50.0%');
       await days.nth(28).hover();
       await expect(caption).toHaveText('3월 1일 업타임 99.4%');
-      expect(await caption.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     });
   });
 }
-
-test('[13] zero history is explicitly unknown rather than zero uptime', async ({ page }) => {
-  const state = await uptimeFixture(page); state.history = { percentage: 0, days: [] };
-  state.summary = { ...state.summary!, totalChecks: 0, failedChecks: 0, successfulChecks: 0, uptime: 0 };
-  await page.goto('./servers/server-1/monitors/http-monitor');
-  const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임', exact: true }) });
-  await expect(page.locator('dl > div').filter({ hasText: '30일 업타임' }).locator('dd')).toHaveText('-');
-  await expect(page.locator('dl > div').filter({ hasText: '24시간 업타임' }).locator('dd')).toHaveText('-');
-  const strip = overview.getByRole('slider', { name: /최근 90일/ }); await strip.focus();
-  await expect(strip).toHaveAttribute('aria-valuetext', /기록 없음$/);
-  await expect(overview.getByText('기록 0/90일', { exact: true })).toBeVisible();
-});

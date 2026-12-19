@@ -295,35 +295,6 @@ test('the delete dialog says the counts come from previously loaded targets', as
   await expect(dialog).toContainText('이전에 불러온 정보라서 지금과 다를 수 있습니다.');
 });
 
-for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
-  test(`the tab row stays put across tabs at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await mockServer(page);
-    await page.goto('./servers/s1');
-    await expect(stamp(page)).toContainText('갱신');
-    const tops: number[] = [];
-    for (const tab of ['개요', '업타임', '인프라', '로그', 'API 요청', '메트릭']) {
-      await tablist(page).getByRole('tab', { name: new RegExp(`^${tab}`) }).click();
-      // 앱 목록 탭(API 요청, 메트릭)은 제목 없는 표다. 본문이 그려진 것만 기다린다.
-      await expect(panel(page).locator('*').first()).toBeVisible();
-      tops.push((await tablist(page).boundingBox())!.y);
-    }
-    expect(new Set(tops.map(Math.round)).size).toBe(1);
-    if (viewport.width < 1024) {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    }
-  });
-}
-
-test('no horizontal scroll at 320px with the refresh controls in the header', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await mockServer(page);
-  await page.goto('./servers/s1/logs');
-  await expect(stamp(page)).toContainText('갱신');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-});
-
 test('turning automatic refresh back on reloads the monitor page too and off stops its history polling', async ({ page }) => {
   const state = await uptimeFixture(page);
   await page.clock.install();

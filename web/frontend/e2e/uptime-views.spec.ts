@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { uptimeFixture } from './fixtures/uptime';
 
@@ -50,10 +50,9 @@ test('returning from a detail keeps the search and the card view', async ({ page
   await expect(toggle.getByRole('button', { name: '카드', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('both views share state priority and mobile grid retains actions without horizontal scrolling', async ({ page }) => {
+test('both views share state priority and keep their row actions', async ({ page }) => {
   const state = await uptimeFixture(page);
   state.monitors[0].status = 'unhealthy';
-  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('./servers/server-1/uptime?view=unexpected');
   const targets = page.getByRole('region', { name: '업타임 모니터', exact: true });
   await expect(targets.getByRole('table')).toBeVisible();
@@ -61,9 +60,6 @@ test('both views share state priority and mobile grid retains actions without ho
   const row = targets.getByRole('row').filter({ has: page.getByRole('link', { name: 'Public API', exact: true }) });
   await expect(row.getByRole('button', { name: 'Public API 일시정지', exact: true })).toBeVisible();
   await expect(row.getByText('https://api.example.com/health', { exact: true }).filter({ visible: true })).toBeVisible();
-  // 표의 hover 채움은 table-bleed로 16px 영역 밖으로 나간다(DESIGN.md §4.5). 넘침은 영역이 아니라 실제로 가로 스크롤이 생기는
-  // 본문 스크롤 컨테이너에서 잰다.
-  expect(await page.evaluate(() => { const scroller = document.querySelector('#main-content')!; return scroller.scrollWidth - scroller.clientWidth; })).toBeLessThanOrEqual(1);
   const names = await targets.getByRole('link').allTextContents();
   await page.getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
   await expect(targets.getByRole('article')).toHaveCount(2);

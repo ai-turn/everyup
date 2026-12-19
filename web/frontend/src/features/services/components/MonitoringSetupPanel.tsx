@@ -119,7 +119,7 @@ function SetupStep({
           <Heading className="type-label text-text">{title}</Heading>
           <span className={`type-caption ${appearance.badge}`}>{stateLabel}</span>
         </div>
-        <p data-gap="intra" className="mt-intra type-body text-text-muted">{description}</p>
+        <p className="mt-intra type-body text-text-muted">{description}</p>
         {(detail || (actionLabel && onAction)) && (
           // 설명 → 상세·조작 8px, 상세 → 조작 8px. 버튼은 글자 폭이다.
           <div className="mt-label flex flex-col items-start gap-label">

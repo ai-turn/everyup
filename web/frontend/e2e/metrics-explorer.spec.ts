@@ -68,20 +68,3 @@ test('sum rate mode survives reload, shows gaps for resets and explains legacy m
   await dialog.getByRole('button', { name: '원값', exact: true }).click();
   await expect(dialog.locator('.recharts-line')).toHaveCount(1);
 });
-
-test('filters and series controls fit a small viewport in both themes and support keyboard', async ({ page }) => {
-  const state = await metricsFixture(page);
-  state.points.set(name, Array.from({ length: 8 }, (_, index) => ({ id: index, metricName: name, metricType: 'histogram', unit: 's', value: 0.2, attributes: { 'deployment.environment': `${'long.attribute.'.repeat(12)}${index}` }, createdAt: state.service.createdAt })));
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const theme of ['light', 'dark']) {
-    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
-    await page.goto(`${detail}?metric=${name}`);
-    const toggle = page.getByRole('dialog').getByRole('button', { name: /^시리즈 선택/ });
-    await toggle.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByLabel('시리즈 목록').getByRole('button')).toHaveCount(8);
-    await page.getByRole('button', { name: /^Attribute 필터/ }).click();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  }
-});

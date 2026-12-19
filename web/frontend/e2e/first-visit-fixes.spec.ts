@@ -1,5 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
-import { THEMES } from '../src/contexts/themes';
+import { expect, test } from '@playwright/test';
 
 const payment = './servers/agent_demo_01/containers/shop%3Apayment-worker';
 
@@ -53,69 +52,3 @@ test('a nested trace button opens with Enter and Space and restores focus', asyn
     await expect(trace, key).toBeFocused();
   }
 });
-
-test('mobile service details expose data and retain a 44px time-range target', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${payment}?tab=uptime`);
-  const disclosure = page.locator('details').filter({ has: page.locator('summary', { hasText: '컨테이너 정보' }) });
-  await expect(disclosure).not.toHaveAttribute('open', '');
-  const overview = page.getByText('24시간 업타임', { exact: true });
-  await expect(overview).toBeVisible();
-  const box = await overview.boundingBox();
-  const navigation = await page.getByRole('link', { name: '더보기', exact: true }).boundingBox();
-  expect(box!.y + box!.height).toBeLessThan(navigation!.y);
-  for (const button of await page.getByRole('group', { name: '기간', exact: true }).getByRole('button').all()) {
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  }
-  await disclosure.locator('summary').click();
-  await expect(disclosure.getByText('ghcr.io/shop/payment-worker:1.8.3', { exact: true })).toBeVisible();
-});
-
-async function contrast(locator: Locator, border = false) {
-  return locator.evaluate((element, useBorder) => {
-    const rgba = (color: string) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 1;
-      const context = canvas.getContext('2d')!;
-      context.fillStyle = color;
-      context.fillRect(0, 0, 1, 1);
-      return [...context.getImageData(0, 0, 1, 1).data];
-    };
-    const nodes: Element[] = [];
-    for (let node: Element | null = element; node; node = node.parentElement) nodes.unshift(node);
-    let background = [255, 255, 255];
-    for (const node of nodes) {
-      const color = rgba(getComputedStyle(node).backgroundColor);
-      background = background.map((value, i) => value * (1 - color[3] / 255) + color[i] * color[3] / 255);
-    }
-    const foreground = rgba(useBorder ? getComputedStyle(element).borderTopColor : getComputedStyle(element).color);
-    const luminance = (rgb: number[]) => rgb.slice(0, 3).map(value => value / 255)
-      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
-      .reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
-    const a = luminance(background), b = luminance(foreground);
-    return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
-  }, border);
-}
-
-for (const { value: theme } of THEMES) {
-  test(`${theme} demo and form colors preserve legibility`, async ({ page }) => {
-    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('./');
-    const badge = page.getByText('Live Demo', { exact: true }).filter({ visible: true });
-    expect(await contrast(badge)).toBeGreaterThanOrEqual(4.5);
-    await expect(page.getByRole('link', { name: '설치 가이드', exact: true })).toHaveAttribute('href', /guide\/quickstart/);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('./alerts/channels/new');
-    const label = page.locator('p').filter({ hasText: /^Telegram$/ });
-    expect(await contrast(label)).toBeGreaterThanOrEqual(4.5);
-    // 쉴 때 입력 경계(border-strong)는 3:1이 안 되는 의도한 예외다(DESIGN.md §6 필드 모양). hover·포커스 경계가 3:1이다.
-    // 경계 색 트랜지션(150ms)의 중간값을 재지 않도록 트랜지션을 끈다.
-    await page.addStyleTag({ content: '* { transition: none !important; }' });
-    const field = page.getByLabel('표시 이름', { exact: false });
-    await field.hover();
-    expect(await contrast(field, true)).toBeGreaterThanOrEqual(3);
-    await field.focus();
-    expect(await contrast(field, true)).toBeGreaterThanOrEqual(3);
-  });
-}

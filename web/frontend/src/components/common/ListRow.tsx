@@ -75,7 +75,7 @@ export const SUBGROUP_LABEL = 'type-label text-text';
 export function ListGroup({ id, label, footer, children }: { id: string; label: string; footer?: ReactNode; children: ReactNode }) {
   return (
     <div role="group" aria-labelledby={id}>
-      <h3 id={id} data-gap-after="label" className={`mb-label ${SUBGROUP_LABEL}`}>{label}</h3>
+      <h3 id={id} className={`mb-label ${SUBGROUP_LABEL}`}>{label}</h3>
       <List>{children}</List>
       {/* 목록 끝 조작(ListMore)의 자리(list-more): 목록(list-bleed)의 아래 -10px을 되돌려 마지막 항목과 20px, 행처럼 좌우로 펼치고
           그룹 끝에서 버튼의 아래 패딩을 거둔다. */}

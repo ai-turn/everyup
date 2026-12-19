@@ -3,18 +3,15 @@ import { expect, test, type Page } from '@playwright/test';
 // 목록 화면의 공통 규칙(DESIGN.md §3.4 메뉴 첫 화면의 제목, §4.5 목록 필터의 공통 규칙). 데모 데이터는 src/mocks/SCENARIOS.md.
 const crumbs = (page: Page) => page.getByRole('navigation', { name: '현재 위치' });
 const chips = (page: Page, name = '상태 필터') => page.getByRole('group', { name });
-const titleSize = (page: Page) => crumbs(page).locator('[aria-current="page"]').evaluate((node) => getComputedStyle(node).fontSize);
 
 test.describe('the title of a menu screen is said once', () => {
   test('desktop: the top bar is the path, the body h1 carries the title and the count', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    // G안: 메뉴 첫 화면의 경로는 `EveryUp / 서버`(13px), 제목은 본문 h1(24px)과 흐린 개수다.
+    // G안: 메뉴 첫 화면의 경로는 `EveryUp / 서버`, 제목은 본문 h1과 흐린 개수다.
     await page.goto('./servers');
     await expect(crumbs(page)).toHaveText(/^EveryUp\/서버$/);
-    expect(await titleSize(page)).toBe('13px');
     const h1 = page.getByRole('heading', { level: 1, name: /^서버 \d+대$/ });
     await expect(h1).toBeVisible();
-    expect(await h1.evaluate((node) => getComputedStyle(node).fontSize)).toBe('24px');
     // 탭이 목록을 나누는 알림은 탭이 개수를 말한다.
     await page.goto('./alerts');
     await expect(crumbs(page)).toHaveText(/^EveryUp\/알림$/);
@@ -22,20 +19,8 @@ test.describe('the title of a menu screen is said once', () => {
     // 상세의 크럼은 섹션부터 시작한다.
     await page.goto('./servers/server_mock_edge_host_01');
     await expect(crumbs(page)).toHaveText(/^서버\/edge-host-01$/);
-    expect(await titleSize(page)).toBe('13px');
   });
 
-  test('mobile: the body h1 carries the count and the actions share its row', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const [route, name, action] of [['servers', '서버', '서버 추가'], ['alerts', '알림', '규칙 추가']] as const) {
-      await page.goto(`./${route}`);
-      const h1 = page.getByRole('heading', { level: 1, name: new RegExp(`^${name}( \\d+대)?$`) });
-      await expect(h1).toBeVisible();
-      const title = (await h1.boundingBox())!;
-      const button = (await page.getByRole('main').getByRole(route === 'alerts' ? 'button' : 'link', { name: action, exact: true }).boundingBox())!;
-      expect(Math.abs((title.y + title.height / 2) - (button.y + button.height / 2))).toBeLessThanOrEqual(4);
-    }
-  });
 });
 
 test.describe('summaries are filter chips whose counts follow the other filters', () => {

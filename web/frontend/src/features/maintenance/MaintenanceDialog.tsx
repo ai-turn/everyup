@@ -116,7 +116,7 @@ function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
   return (
     <Field label="대상" required hint={targets && !noTargets && !shown ? '서버를 고르면 그 서버의 모니터 전부가 대상입니다. 나중에 추가한 모니터도 포함됩니다.' : null}>
       {body}
-      {shown && <p id={`${id}-error`} data-gap="intra" className="mt-intra type-body text-crit-text">{shown}</p>}
+      {shown && <p id={`${id}-error`} className="mt-intra type-body text-crit-text">{shown}</p>}
     </Field>
   );
 }
@@ -140,7 +140,7 @@ function WeekdayField({ id, value, error, onChange }: { id: string; value: numbe
           );
         })}
       </div>
-      {error && <p id={`${id}-error`} data-gap="intra" className="mt-intra type-body text-crit-text">{error}</p>}
+      {error && <p id={`${id}-error`} className="mt-intra type-body text-crit-text">{error}</p>}
     </Field>
   );
 }

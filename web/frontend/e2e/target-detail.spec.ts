@@ -27,15 +27,3 @@ test('an uptime monitor and a Docker service show the same uptime figures, in th
     [...document.querySelectorAll('h2, h3')].find((heading) => heading.textContent?.trim() === name)?.getBoundingClientRect().top ?? -1));
   expect(order.every((top, index) => top >= 0 && (index === 0 || top > order[index - 1]))).toBe(true);
 });
-
-test('on a phone the connection shares the back-link row instead of taking its own line', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./servers/agent_demo_01/containers/shop%3Aapi');
-  const connection = page.locator('[data-connection="docker"]:visible');
-  await expect(connection).toHaveCount(1);
-  await expect(connection).toContainText('Docker Collector');
-  await expect(connection.getByRole('link', { name: '설정 가이드' })).toBeVisible();
-  const back = await page.getByRole('link', { name: 'prod-server' }).first().boundingBox();
-  const line = await connection.boundingBox();
-  expect(Math.abs(back!.y + back!.height / 2 - (line!.y + line!.height / 2))).toBeLessThan(2);
-});

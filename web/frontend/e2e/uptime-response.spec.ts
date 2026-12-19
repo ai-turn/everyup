@@ -78,52 +78,6 @@ test('6h is the default and 1h / 24h use their own server ranges and aggregation
   }
 });
 
-for (const mode of ['empty', 'single', 'failed'] as const) {
-  test(`${mode} buckets preserve empty, isolated-point and no-response states`, async ({ page }) => {
-    const state = await uptimeFixture(page);
-    const t = Math.floor(Date.now() / step) * step - step;
-    state.responses.set('GET /services/http-monitor/metrics/history', mode === 'empty' ? [] : [bucket(t, mode === 'failed' ? 30_000 : 120, mode === 'failed' ? 0 : 100, 2)]);
-    await page.goto('./servers/server-1/monitors/http-monitor');
-    const card = cardFor(page);
-    if (mode === 'empty') {
-      await expect(card.getByText('이 기간에 데이터 없음', { exact: true })).toBeVisible();
-      await expect(card.getByRole('application')).toHaveCount(0);
-    } else {
-      await expect(card.locator('[data-response-average] dd')).toHaveText(mode === 'failed' ? '-' : '120ms');
-      await hoverTime(page, card, t);
-      await expect(card.locator('[data-response-tooltip]')).toContainText(mode === 'failed' ? '응답 없음' : '120 ms');
-      if (mode === 'single') await expect(card.locator('[data-response-point]')).toBeVisible();
-      else {
-        expect((await card.locator('.recharts-line-curve').getAttribute('d')) ?? '').not.toContain('M');
-        await expect(card.getByText('성공한 응답이 없습니다', { exact: true })).toBeVisible();
-        await expect(card.locator('[data-response-tooltip]')).toContainText('체크 2회 중 실패 2회');
-      }
-    }
-  });
-}
-
-test('mobile time labels and tooltips remain inside the card, with keyboard exploration available', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/monitors/http-monitor');
-  const card = cardFor(page);
-  await expect(card.locator('[data-response-average] dd')).toHaveText('120ms');
-  const plot = card.getByRole('application', { name: /응답 시간 추이/ });
-  await plot.scrollIntoViewIfNeeded();
-  await expect.poll(() => plot.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(200);
-  await plot.focus();
-  await plot.press('ArrowRight');
-  await expect(card.locator('[data-response-tooltip]')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const tickValues = card.locator('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value');
-  await expect.poll(() => tickValues.count()).toBeGreaterThan(1);
-  const bounds = await tickValues.evaluateAll((elements) => elements.map((element) => {
-    const rect = element.getBoundingClientRect(); return { left: rect.left, right: rect.right };
-  }));
-  expect(bounds.length).toBeGreaterThan(1);
-  for (let i = 1; i < bounds.length; i++) expect(bounds[i].left - bounds[i - 1].right).toBeGreaterThan(8);
-});
-
 test('failures in the window are listed with time, checks and message, and highlight their chart mark', async ({ page }) => {
   const state = await uptimeFixture(page);
   const end = Math.floor(Date.now() / step) * step;

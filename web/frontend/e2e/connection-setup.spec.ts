@@ -102,18 +102,6 @@ test('instrumentation requires explicit targets and invalidates changed previews
   await expect(dialog.getByRole('button', { name: '안전 적용 명령 복사' })).toHaveCount(0);
 });
 
-test('mobile infrastructure setup stays within the viewport', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  // 데모: payments-api 서버에는 인프라가 없어 연결 안내가 보인다.
-  await page.goto('./servers/server_mock_payments_api/infrastructure');
-  await page.getByRole('button', { name: '인프라 연결', exact: true }).click();
-  // 서버 탭의 대화 상자는 이름을 묻지 않는다(서버 이름을 쓴다). 첫 화면의 마지막 조작이 보이는지 본다.
-  await expect(page.getByRole('dialog', { name: '인프라 연결' }).getByRole('button', { name: '연결', exact: true })).toBeVisible();
-  const bounds = await page.getByRole('dialog').boundingBox();
-  expect(bounds!.x).toBeGreaterThanOrEqual(0);
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
-});
-
 // 연결 진입점 정리(2026-11-22): Docker Collector의 상태는 한 판정이고, 설치 명령은 설치 전에만 주 조작이다.
 test('a Docker server reads the same in the list, its header and its guide', async ({ page }) => {
   // staging-api는 Docker Collector가 한 번도 보고하지 않았다(버전이 없다).

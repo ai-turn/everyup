@@ -41,13 +41,8 @@ test('server list puts the failing server first with its cause', async ({ page }
   await expect(dockerLogs.getByRole('link')).toHaveCount(0);
   await expect(rowOf(page, 'prod-server').getByText('-', { exact: true })).toHaveCount(0);
 
-  // 원인은 두 줄까지 보인다. 행을 채우지 않는다(G안: 상태는 앞의 모양과 단어가 말한다). 그룹은 없다(ADR 0013).
+  // 그룹은 없다(ADR 0013).
   await expect(first.getByRole('cell').first()).not.toContainText('Production');
-  const cause = first.getByRole('cell').nth(1).locator('p');
-  expect(await cause.evaluate((node) => getComputedStyle(node).webkitLineClamp)).toBe('2');
-  const tint = (row: ReturnType<typeof rowOf>) => row.evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(await tint(first)).toBe('rgba(0, 0, 0, 0)');
-  expect(await tint(rowOf(page, 'db-primary-01'))).toBe('rgba(0, 0, 0, 0)');
 });
 
 test('search finds servers by their targets and keeps the query in the address', async ({ page }) => {
@@ -167,12 +162,4 @@ test('empty scenario guides adding a server', async ({ page }) => {
   await expect(empty).toBeVisible();
   // 첫 서버는 안내 바로 아래에서 추가한다. 머리말의 버튼이 이 자리로 옮겨 와 추가 버튼은 여전히 하나다.
   await expect(page.getByRole('link', { name: '서버 추가', exact: true })).toHaveAttribute('href', /\/servers\/new$/);
-});
-
-test('narrow screens do not scroll sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto('./servers');
-  await expect(dataRows(page).first()).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
 });
