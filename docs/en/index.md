@@ -22,7 +22,7 @@ news:
 carousel:
   - title: Overview
     image: overview
-    alt: The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 178 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.
+    alt: The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 196 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.
   - title: Uptime
     image: uptime
     alt: The Storefront uptime monitor on the edge-host-01 server. 24h uptime 99.41%, 30-day uptime 99.86%, certificate expiry in 82 days, the last 90 days as an uptime strip (99.94%, 3 days with some failures) with the incident history, and a response-time chart averaging 137 ms.
