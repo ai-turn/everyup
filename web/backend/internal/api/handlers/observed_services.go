@@ -76,6 +76,25 @@ func (h *ObservedServiceHandler) GetMetricCatalog(c *fiber.Ctx) error {
 			out = append(out, models.ObservedServiceMetricName{ServiceID: name.ServiceID, OtelMetricName: metric})
 		}
 	}
+	// Docker containers go through the same scan with their own rule scope, so a
+	// Docker server's metrics tab is flagged like a direct app's.
+	containers, err := h.metricRepo.ListAgentMetricServices()
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	for _, container := range containers {
+		rules, err := database.NewAlertRuleRepository().GetEnabledOtelMetricRules("", container.AgentID, container.Name)
+		if err != nil {
+			return internalError(c, ErrCodeDatabase, err)
+		}
+		health, err := h.metricRepo.MetricHealth(&models.OtelMetricFilter{AgentID: container.AgentID, ServiceName: container.Name}, rules, now)
+		if err != nil {
+			return internalError(c, ErrCodeDatabase, err)
+		}
+		for _, metric := range health.Metrics {
+			out = append(out, models.ObservedServiceMetricName{AgentID: container.AgentID, ServiceKey: container.Key, OtelMetricName: metric})
+		}
+	}
 	return c.JSON(fiber.Map{"success": true, "data": out})
 }
 

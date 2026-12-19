@@ -12,12 +12,14 @@ export interface UptimeOverviewStat {
   unit?: string;
   /** 색은 기준을 넘은 값에만 싣는다(인증서 만료 임박 등). */
   tone?: 'warn' | 'error';
+  /** 값 아래의 보조 줄(대표 90일 업타임 아래의 `24시간 99.55%`). */
+  detail?: string;
 }
 
 interface UptimeOverviewProps {
   stats: UptimeOverviewStat[];
   days: UptimeOverviewDay[];
-  /** 90일 전체 업타임. 주면 띠 머리글에 붙인다 — 타일로 두면 바로 아래 띠와 같은 것을 두 번 말한다. */
+  /** 90일 전체 업타임. 큰 수치 줄(stats)이 없는 자리(띠만 있는 곳)에서 띠 머리글에 붙인다. 수치 줄이 있으면 그 첫 값이 90일이다(uptimeKpis). */
   historyUptime?: number;
   loading?: boolean;
   error?: string;
@@ -49,7 +51,7 @@ function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
         // 기준을 넘은 값은 글자색만으로 말하지 않는다: 라벨 옆에 상태 모양을 둔다(서버 개요 KPI와 같다).
         <Stat key={stat.label} list className={`pr-7 ${index > 0 ? 'sm:pl-7' : ''}`}
           label={<span className="flex items-center gap-pair">{stat.label}{stat.tone && <StatusShape tone={stat.tone} size={8} label={STAT_TONE[stat.tone].label} />}</span>}
-          value={stat.tone ? <span className={STAT_TONE[stat.tone].text}>{stat.value}</span> : stat.value} unit={stat.unit} />
+          value={stat.tone ? <span className={STAT_TONE[stat.tone].text}>{stat.value}</span> : stat.value} unit={stat.unit} detail={stat.detail} />
       ))}
     </dl>
   );

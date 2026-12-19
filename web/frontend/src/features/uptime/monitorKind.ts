@@ -25,8 +25,10 @@ export function monitorAddress(monitor: UptimeMonitor): string {
   return monitor.type === 'tcp' ? `${monitor.url}:${monitor.port}` : monitor.url;
 }
 
-/** 목록의 24시간 업타임. 값이 없으면 '-'이고, 0%는 데이터 없음이 아니라 실제 값이다. */
-export const uptimeText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`;
+/** 목록의 업타임(대표 수치, 90일). 값이 없으면 '-'이고, 0%는 데이터 없음이 아니라 실제 값이다. */
+export const uptimeText = (monitor: UptimeMonitor) => monitor.uptime90d === undefined ? '-' : `${monitor.uptime90d.toFixed(2)}%`;
+/** 보조 24시간 업타임. 없으면 빈 문자열. */
+export const uptime24hText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '' : `24시간 ${monitor.uptime.toFixed(2)}%`;
 /** 목록의 평균 응답(천 단위 구분). */
 export const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : withUnit(Math.round(monitor.responseTime).toLocaleString(), 'ms');
 

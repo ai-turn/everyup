@@ -98,11 +98,13 @@ type Service struct {
 	LastPushAt  *time.Time `json:"lastPushAt,omitempty"`
 
 	// Computed fields (not stored in DB, populated from metrics)
-	Status         ServiceStatus `json:"status,omitempty"`
-	LastCheckAt    *time.Time    `json:"lastCheckAt,omitempty"`
-	Uptime         *float64      `json:"uptime,omitempty"`         // nil = no check in the window; 0 = every check failed
-	ResponseTime   *int          `json:"responseTime,omitempty"`   // nil = no successful check in the window
-	LatencyHistory []int         `json:"latencyHistory,omitempty"` // recent response times oldest→newest
+	Status      ServiceStatus `json:"status,omitempty"`
+	LastCheckAt *time.Time    `json:"lastCheckAt,omitempty"`
+	Uptime      *float64      `json:"uptime,omitempty"` // 24h. nil = no check in the window; 0 = every check failed
+	// Uptime90d is the headline uptime (same window as the 90-day history bar).
+	Uptime90d      *float64 `json:"uptime90d,omitempty"`
+	ResponseTime   *int     `json:"responseTime,omitempty"`   // nil = no successful check in the window
+	LatencyHistory []int    `json:"latencyHistory,omitempty"` // recent response times oldest→newest
 	// Included only when the list requests check details. An empty slice means no checks.
 	RecentChecks   *[]Metric         `json:"recentChecks,omitempty"`
 	ActiveIncident *TimelineIncident `json:"activeIncident,omitempty"`

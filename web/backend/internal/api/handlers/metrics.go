@@ -211,8 +211,6 @@ func (h *MetricHandler) GetUptime(c *fiber.Ctx) error {
 
 	// Transform to frontend expected format. A day spent wholly in maintenance has no uptime and
 	// stays out of the overall percentage; its checks never counted.
-	var totalUptime float64
-	counted := 0
 	uptimeDays := make([]fiber.Map, 0, len(data))
 
 	for _, d := range data {
@@ -225,8 +223,6 @@ func (h *MetricHandler) GetUptime(c *fiber.Ctx) error {
 			uptimeDays = append(uptimeDays, day)
 			continue
 		}
-		totalUptime += d.Uptime
-		counted++
 
 		// Determine status based on uptime percentage
 		status := "up"
@@ -239,10 +235,10 @@ func (h *MetricHandler) GetUptime(c *fiber.Ctx) error {
 		uptimeDays = append(uptimeDays, day)
 	}
 
-	// Calculate overall percentage
+	// Calculate overall percentage (the same figure as a monitor's uptime90d)
 	percentage := 100.0
-	if counted > 0 {
-		percentage = totalUptime / float64(counted)
+	if mean, ok := dayMeanUptime(data); ok {
+		percentage = mean
 	}
 
 	return c.JSON(fiber.Map{
@@ -252,4 +248,23 @@ func (h *MetricHandler) GetUptime(c *fiber.Ctx) error {
 			"days":       uptimeDays,
 		},
 	})
+}
+
+// dayMeanUptime is the history bar's overall uptime: the mean of the days that
+// had checks outside maintenance. The monitor list's uptime90d uses it too, so
+// the list and the detail never show two different 90-day figures.
+func dayMeanUptime(data []models.UptimeData) (float64, bool) {
+	var total float64
+	counted := 0
+	for _, d := range data {
+		if d.Checks == 0 {
+			continue
+		}
+		total += d.Uptime
+		counted++
+	}
+	if counted == 0 {
+		return 0, false
+	}
+	return total / float64(counted), true
 }

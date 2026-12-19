@@ -12,19 +12,20 @@ export const certWarnDaysOf = (rules: AlertRule[]) => rules.length > 0 ? Math.ma
 
 /**
  * 대상 상세의 업타임 수치 묶음(DESIGN.md §4.7 대상 상세). 업타임 모니터와 Docker 서비스가 같은 칸을 쓴다:
- * 24시간·30일 업타임, HTTPS면 인증서 만료까지 남은 날(인증서 알림 기준 이하면 주의, 지나면 오류 색). 90일 업타임은 바로 아래 띠 머리글에 둔다.
+ * 90일 업타임(대표 수치, 아래 줄에 보조로 24시간), 30일 업타임, HTTPS면 인증서 만료까지 남은 날(인증서 알림 기준 이하면 주의, 지나면 오류 색).
+ * 2026-12-19 오너 결정: 대표 업타임은 90일이다. 그전에는 24시간·30일이 큰 수치였고 90일은 띠 머리글의 12px 캡션이라 세 기간이 한 줄에서 비교되지 않았다.
  * 평균 응답은 응답 시간 차트의 `선택 기간 평균` 하나만 둔다 — 여기 24시간 값을 또 두면 기간이 다른 같은 모양의 숫자가 둘이 된다.
  */
-export function uptimeKpis({ uptime24h, uptime30d, certExpiresAt, certWarnDays = CERT_WARN_DAYS }: {
+export function uptimeKpis({ uptime24h, uptime30d, uptime90d, certExpiresAt, certWarnDays = CERT_WARN_DAYS }: {
   /** 'failed' = 조회 실패. `-`(아직 체크 없음)와 구분해 `확인 불가`로 쓴다. */
-  uptime24h?: number | null; uptime30d?: number | null | 'failed'; certExpiresAt?: string;
+  uptime24h?: number | null; uptime30d?: number | null | 'failed'; uptime90d?: number | null | 'failed'; certExpiresAt?: string;
   /** 켜진 인증서 알림 규칙의 기준(일). 없으면 14일. */
   certWarnDays?: number;
 }): UptimeOverviewStat[] {
   const percent = (value?: number | null | 'failed') => value === 'failed' ? { value: '확인 불가' } : value == null ? { value: '-' } : { value: value.toFixed(2), unit: '%' };
   const certDays = certExpiresAt ? certDaysLeft(certExpiresAt) : null;
   return [
-    { label: '24시간 업타임', ...percent(uptime24h) },
+    { label: '90일 업타임', ...percent(uptime90d), detail: uptime24h == null ? undefined : `24시간 ${uptime24h.toFixed(2)}%` },
     { label: '30일 업타임', ...percent(uptime30d) },
     ...(certDays === null ? [] : [{ label: '인증서 만료', ...(certDays < 0 ? { value: '만료됨' } : certDays === 0 ? { value: '오늘 만료' } : { value: String(certDays), unit: '일 남음' }),
       tone: certDays < 0 ? 'error' as const : certDays <= certWarnDays ? 'warn' as const : undefined }]),

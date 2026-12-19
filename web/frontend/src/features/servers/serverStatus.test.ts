@@ -167,6 +167,24 @@ describe('Docker Collector capabilities and container failures', () => {
     expect(narrow.capabilities.metrics).toBeNull();
   });
 
+  it('marks the metrics tab when a container metric is over its rule, and only on that Docker server', () => {
+    const fresh = new Date().toISOString();
+    const container = (agentId: string, key: string) => ({ agentId, agentName: agentId, key, name: key.split(':')[1], checkType: 'http', endpoint: '', healthy: true, seen: true });
+    const rows = buildServerRows({ servers: [dockerServer, server('agent_2', 'other')], monitors: [], apps: [], infrastructure: [],
+      services: [container('agent_1', 'shop:notify'), container('agent_2', 'shop:quiet')] as never,
+      agents: [environment, agent('agent_2', 'other')],
+      metricCatalog: [
+        { serviceId: '', agentId: 'agent_1', serviceKey: 'shop:notify', metricName: 'queue.depth', metricType: 'gauge', lastAt: fresh, breached: true },
+        { serviceId: '', agentId: 'agent_2', serviceKey: 'shop:quiet', metricName: 'queue.depth', metricType: 'gauge', lastAt: fresh },
+      ] as ObservedServiceMetricName[] });
+    const breached = rows.find((row) => row.server.id === 'agent_1')!;
+    expect(breached.capabilities.metrics).toBe('warn');
+    // 앱과 같이 서버가 확인 필요이고, 원인은 그 컨테이너의 메트릭 탭으로 간다.
+    expect(breached).toMatchObject({ state: 'warn', cause: { to: '/servers/agent_1/containers/shop%3Anotify?tab=metrics' } });
+    expect(breached.cause?.text).toMatch(/^notify .*임계값 초과$/);
+    expect(rows.find((row) => row.server.id === 'agent_2')!.capabilities.metrics).toBe('healthy');
+  });
+
   it('names a silent Docker Collector instead of waiting for data', () => {
     const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [quiet], services: [] });
     expect(row.capabilities.logs).toBe('warn');

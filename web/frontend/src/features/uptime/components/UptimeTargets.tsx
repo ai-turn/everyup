@@ -6,7 +6,7 @@ import { formatDuration, formatFullDateTime } from '../../../utils/incidentForma
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { checkHistoryNote, ongoingOutage, uptimeState } from '../uptimeState';
-import { formatSeconds, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptimeText } from '../monitorKind';
+import { formatSeconds, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptime24hText, uptimeText } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeTargetCard } from './UptimeTargetCard';
@@ -93,7 +93,7 @@ export function UptimeTargets(props: Props) {
         meta={<div className="relative w-full space-y-heading">
           {/* 라벨은 12px 흐린 글자, 값은 13px 라벨 역할이라 둘이 한 덩어리로 읽히지 않는다. */}
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">
-            <div className="space-y-intra"><dt>업타임 · 24시간</dt><dd className="type-label tabular-nums text-text">{uptimeText(monitor)}</dd></div>
+            <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-label tabular-nums text-text"><Tooltip content={uptime24hText(monitor) || undefined}><span>{uptimeText(monitor)}</span></Tooltip></dd></div>
             <div className="space-y-intra"><dt>평균 응답</dt><dd className="type-label tabular-nums text-text">{latencyText(monitor)}</dd></div>
             <div className="space-y-intra"><dt>방식</dt><dd className="type-label text-text">{MONITOR_TYPE_LABEL[monitor.type]}</dd></div>
             <div className="space-y-intra"><dt>확인 주기</dt><dd className="type-label tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
@@ -125,7 +125,7 @@ export function UptimeTargets(props: Props) {
         <th scope="col" className={HEAD_CELL}><span>대상 · 체크 주소</span></th>
         <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL}`}><span>방식</span></th>
         <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL_END}`}><span>확인 주기</span></th>
-        <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}><span>업타임 · 24시간</span></th>
+        <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}><span>업타임 · 90일</span></th>
         <th scope="col" className={`hidden w-24 @3xl:table-cell ${HEAD_CELL_END}`}><span>평균 응답</span></th>
         <th scope="col" className={`hidden w-48 @2xl:table-cell @5xl:w-56 ${HEAD_CELL}`}><span>최근 체크</span></th>
         {isAdmin && <th scope="col" className="w-14 px-1 pt-2.5 pb-2 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
@@ -153,7 +153,8 @@ export function UptimeTargets(props: Props) {
           </td>
           <td className="hidden px-4 py-3 @4xl:table-cell"><CheckMethod monitor={monitor} /></td>
           <td className="hidden px-4 py-3 text-right tabular-nums text-text-muted @4xl:table-cell">{formatSeconds(monitor.interval)}</td>
-          <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell">{uptimeText(monitor)}</td>
+          {/* 대표는 90일, 24시간은 툴팁(보조)이다(DESIGN.md §4.7). */}
+          <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell"><Tooltip content={uptime24hText(monitor) || undefined}><span>{uptimeText(monitor)}</span></Tooltip></td>
           <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-text @3xl:table-cell">{latencyText(monitor)}</td>
           <td className="hidden px-4 py-3 @2xl:table-cell"><CheckHistory monitor={monitor} error={error} /></td>
           {isAdmin && <td className="px-1 py-3 text-right">{action(monitor, '-my-3')}</td>}

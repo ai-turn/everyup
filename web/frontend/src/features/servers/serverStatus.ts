@@ -114,8 +114,10 @@ export interface ServerRow {
   /** 컨테이너 목록을 불러오지 못했다. 컨테이너 0개나 `발견한 컨테이너 없음`이 아니라 확인 불가다(§2.8). */
   containersUnknown: boolean;
   cpu?: number; memory?: number; disk?: number;
-  /** 소속 모니터들의 24시간 업타임 가운데 가장 낮은 값(띠도 같은 기준이다, `worstBuckets`) */
+  /** 소속 모니터들의 90일 업타임 가운데 가장 낮은 값. 대표 업타임이다(2026-12-19 오너 결정, DESIGN.md §4.7). */
   uptime?: number;
+  /** 소속 모니터들의 24시간 업타임 가운데 가장 낮은 값(보조, 24시간 띠와 같은 기준이다, `worstBuckets`) */
+  uptime24h?: number;
   /** 로그 신호를 가진 앱들의 24시간 오류 로그 합계 */
   errorLogs?: number;
   /** 값이 없는 까닭이 수집하지 않아서가 아니라 조회에 실패해서인 수치 */
@@ -286,9 +288,17 @@ export function buildServerRows(input: {
   };
   // 앱마다 임계값을 넘은 지표. 옛 메트릭 목록과 같이 연결을 끈 앱은 판정하지 않는다.
   const breaches = new Map<string, ObservedServiceMetricName[]>();
+  // Docker 컨테이너의 지표는 `Collector/컨테이너 키`로 모은다. 앱과 같이 그 컨테이너를 확인 필요로, 서버의 메트릭 탭을 ▲로 만든다.
+  const containerBreaches = new Map<string, ObservedServiceMetricName[]>();
   for (const metric of input.metricCatalog ?? []) {
-    if (metric.breached) breaches.set(metric.serviceId, [...(breaches.get(metric.serviceId) ?? []), metric]);
+    if (!metric.breached) continue;
+    const target = metric.agentId ? containerBreaches : breaches;
+    const key = metric.agentId ? `${metric.agentId}/${metric.serviceKey}` : metric.serviceId;
+    target.set(key, [...(target.get(key) ?? []), metric]);
   }
+  const breachedDetail = (breached: ObservedServiceMetricName[]) =>
+    // 첫 지표 이름과 까닭(임계값 초과), 나머지 개수: `CPU 사용률 임계값 초과 외 2개`.
+    `${metricTitle(breached[0])} ${BREACHED_LABEL}${breached.length > 1 ? ` 외 ${breached.length - 1}개` : ''}`;
   const breachedOf = (app: ObservedService) => (app.isActive && app.signals.includes('metrics') ? breaches.get(app.id) ?? [] : []);
   return input.servers.map((server): ServerRow => {
     const monitors = input.monitors?.filter((monitor) => monitor.serverId === server.id) ?? [];
@@ -332,6 +342,12 @@ export function buildServerRows(input: {
         to: serverPath(server.id), observedAt: docker.lastSeenAt,
       }] : []),
       ...(input.services ? containers : []).map((service) => {
+        const breached = containerBreaches.get(`${service.agentId}/${service.key}`) ?? [];
+        if (service.healthy && breached.length > 0) {
+          const detail = breachedDetail(breached);
+          return { kind: 'container' as const, id: service.key, name: service.name, state: 'warn' as const, detail,
+            text: `${service.name} ${detail}`, to: `${containerPath(server.id, service.key)}?tab=metrics`, observedAt: service.observedAt };
+        }
         const state = containerTone(service);
         // 이름과 원인이 붙어 읽히지 않게 `응답 없음:` 뒤에 Docker가 보낸 오류 원문을 둔다. 개요 표의 원인 칸(detail)은 `응답 없음`만이다.
         const detail = state === 'error' ? '응답 없음' : '정상';
@@ -343,8 +359,7 @@ export function buildServerRows(input: {
         const breached = breachedOf(app);
         const base = { kind: 'app' as const, id: app.id, name: app.name, observedAt: app.lastSeenAt ?? app.createdAt };
         if (breached.length > 0) {
-          // 첫 지표 이름과 까닭(임계값 초과), 나머지 개수: `CPU 사용률 임계값 초과 외 2개`.
-          const detail = `${metricTitle(breached[0])} ${BREACHED_LABEL}${breached.length > 1 ? ` 외 ${breached.length - 1}개` : ''}`;
+          const detail = breachedDetail(breached);
           return { ...base, state: 'warn' as const, detail, text: `${app.name} ${detail}`, to: appPath(server.id, app.id, 'metrics') };
         }
         const result = appState(app);
@@ -379,7 +394,7 @@ export function buildServerRows(input: {
     const errorLogs = known.apps && input.logSummaries && logApps.length > 0
       ? logApps.reduce((sum, app) => sum + (input.logSummaries!.find((summary) => summary.serviceId === app.id)?.error ?? 0), 0)
       : undefined;
-    const uptimes = current.monitors.map((monitor) => monitor.uptime).filter((value): value is number => value !== undefined);
+    const lowest = (values: (number | undefined)[]) => { const known = values.filter((value): value is number => value !== undefined); return known.length ? Math.min(...known) : undefined; };
 
     return {
       server,
@@ -392,14 +407,15 @@ export function buildServerRows(input: {
         infrastructure: current.infrastructure ? infrastructureState(current.infrastructure).state : null,
         logs: worst([...logApps.map((app) => appState(app).state), ...(dockerCollectsHere('logs') ? [dockerTone!] : [])]),
         api: worst([...appsWith('api').map((app) => appState(app).state), ...(dockerCollectsHere('api') ? [dockerTone!] : [])]),
-        metrics: worst([...appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state)), ...(dockerCollectsHere('metrics') ? [dockerTone!] : [])]),
+        metrics: worst([...appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state)), ...(dockerCollectsHere('metrics') ? [dockerTone === 'healthy' && containers.some((service) => containerBreaches.has(`${service.agentId}/${service.key}`)) ? 'warn' : dockerTone!] : [])]),
       },
       containers: docker ? (input.services ? worst([dockerTone!, ...containers.map(containerTone)]) : dockerTone) : null,
       containersUnknown: Boolean(docker) && input.services === null,
       cpu: current.infrastructure?.cpuUsage,
       memory: current.infrastructure?.memoryUsage,
       disk: current.infrastructure?.diskUsage,
-      uptime: uptimes.length ? Math.min(...uptimes) : undefined,
+      uptime: lowest(current.monitors.map((monitor) => monitor.uptime90d)),
+      uptime24h: lowest(current.monitors.map((monitor) => monitor.uptime)),
       errorLogs,
       // 로그 요약만 실패했으면 로그 앱이 없는 서버는 여전히 수집 안 함이다.
       unavailable: [

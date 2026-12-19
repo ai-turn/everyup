@@ -134,6 +134,36 @@ func (r *OtelMetricRepository) ListNamesByObservedService() ([]models.ObservedSe
 	return names, rows.Err()
 }
 
+// AgentMetricService is a Docker container (agent service) that has sent metrics.
+type AgentMetricService struct {
+	AgentID string
+	Key     string
+	Name    string
+}
+
+// ListAgentMetricServices returns the agent services with at least one retained
+// metric. Container metrics are stored by agent and OTLP service.name, which is
+// the agent service name. The rows are read fully before the caller runs more
+// queries (one connection).
+func (r *OtelMetricRepository) ListAgentMetricServices() ([]AgentMetricService, error) {
+	rows, err := DB.Query(`SELECT s.agent_id, s.key, s.name FROM agent_services s
+ WHERE EXISTS (SELECT 1 FROM otel_metrics m WHERE m.agent_id = s.agent_id AND m.service_name = s.name)
+ ORDER BY s.agent_id, s.key`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]AgentMetricService, 0)
+	for rows.Next() {
+		var svc AgentMetricService
+		if err := rows.Scan(&svc.AgentID, &svc.Key, &svc.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, svc)
+	}
+	return out, rows.Err()
+}
+
 // ListPoints returns data points for one metric in the filter scope, oldest
 // first (chart order).
 func (r *OtelMetricRepository) ListPoints(f *models.OtelMetricFilter) ([]models.OtelMetric, error) {

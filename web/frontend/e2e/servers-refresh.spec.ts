@@ -323,7 +323,7 @@ test('choosing the selected tab again opens its first screen without the query',
 
 test('a server whose only monitors could not be refreshed says uptime is unverified, in the header, the list and the overview', async ({ page }) => {
   const state = await uptimeFixture(page);
-  state.monitors[0].uptime = 99.5;
+  state.monitors[0].uptime90d = 99.5;
   await page.goto('./servers');
   const row = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr').filter({ hasText: 'web-01' });
   await expect(row).toContainText('99.50%');
@@ -614,7 +614,7 @@ test('the overview tab says which section failed to load and retries it in place
   // 이 서버는 로그를 한 번도 받지 않았다. 받기 전에는 오류가 없다고 단정하지 않는다.
   await expect(logs).toContainText('아직 받은 로그 없음');
   await uptime.getByRole('button', { name: '다시 시도' }).click();
-  // 띠의 요약은 구역 머리 메타 한 곳이고 0일인 항목은 쓰지 않는다(`90일 · 100.00%`).
+  // 띠의 요약은 구역 머리 메타 한 곳이고 0일인 항목은 쓰지 않는다(`90일`).
   await expect(uptime.getByRole('slider', { name: /최근 90일/ })).toBeVisible();
   await expect(uptime).not.toContainText('실패');
 });

@@ -305,4 +305,17 @@ func TestUptimeHistoryGroupsChecksByDay(t *testing.T) {
 	if history.Days[1].Date != now.AddDate(0, 0, -3).Format("2006-01-02") || history.Days[1].Uptime != 100 {
 		t.Fatalf("3 days ago should be 100%%: %+v", history.Days[1])
 	}
+	// The list's headline uptime is the same 90-day figure as the history bar; 24h stays beside it.
+	_, list := ts.doRequest(t, "GET", "/api/v1/services?type=http", nil, authHeader(token)...)
+	monitors := decodeData[[]struct {
+		ID        string   `json:"id"`
+		Uptime    *float64 `json:"uptime"`
+		Uptime90d *float64 `json:"uptime90d"`
+	}](t, list.Data)
+	if len(monitors) != 1 || monitors[0].Uptime90d == nil || *monitors[0].Uptime90d != history.Percentage {
+		t.Fatalf("list uptime90d=%+v, want the history percentage %v", monitors, history.Percentage)
+	}
+	if monitors[0].Uptime == nil || *monitors[0].Uptime != 50 {
+		t.Fatalf("list 24h uptime=%v, want 50", monitors[0].Uptime)
+	}
 }
