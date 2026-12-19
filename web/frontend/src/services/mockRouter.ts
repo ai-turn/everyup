@@ -1390,7 +1390,7 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
 }
 
 // 자원 규칙 위반 하나(attention): db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었다. 알림 링크 화면이 인프라 추세를 보이는 예다.
-const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: mockAlertRules.find((r) => r.id === 'db-memory')!.name, start: nowAgent - 25 * 60_000 };
+const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: mockAlertRules.find((r) => r.id === 'db-memory')?.name ?? '', start: nowAgent - 25 * 60_000 };
 let breachAck: Acknowledgement | undefined;
 function breachAckMock(ack: boolean, method: string, scenario: MockScenario): IncidentView {
   if (scenario === 'normal' || scenario === 'empty') throw new ApiError('incident not found', 'NOT_FOUND', 404);
