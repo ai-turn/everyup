@@ -74,4 +74,13 @@ describe('placeLabels', () => {
     expect(spans).toHaveLength(1);
     expect(spans[0].top).toBe(2);
   });
+
+  // 90% 기준선이 맨 위 줄과 같은 높이라 어느 자리든 공백 이름표를 덮었다(server-metrics #3). 공백 이름표가 한 줄 내려간다.
+  it('never covers a gap label with a threshold label; the gap label moves down a row instead', () => {
+    const { lines: [rule], spans: [gap] } = placeLabels({ ...frame, overflowTop: 24, curves: [flat(40)],
+      lines: [{ id: 'rule', y: 90, text: '경고 알림 > 90%', tone: 'attn' }],
+      spans: [{ id: 'gap', x1: 10, x2: 50, text: '15:57–18:02 수집 기록 없음', tone: 'muted' }] });
+    expect(overlap(rule, gap)).toBe(false);
+    expect(gap.top).toBeGreaterThan(2);
+  });
 });

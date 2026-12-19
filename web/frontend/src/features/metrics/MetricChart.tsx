@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, ReferenceDot, ReferenceLine } from 'recharts';
-import { Button, IconButton, StatusLight, Truncate } from '../../components/common';
+import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight, Truncate } from '../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartLegend, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
   areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep,
@@ -16,7 +16,7 @@ import { TracePanel } from '../traces/components/TracePanel';
 import { buildMetricSeries, MAX_METRIC_SERIES, metricSeriesLabel, pointIdentity } from './metricSeries';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
 import { useMetricRead, type MetricRead, type MetricSource } from './useMetricRead';
-import { MAX_PINS, STOPPED_MS, metricFlags, metricKind, metricTitle } from './metricPresentation';
+import { MAX_PINS, STOPPED_MS, metricFlags, metricTitle } from './metricPresentation';
 import { exceeds, type MetricJudgement } from './metricStatus';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { formatDateTime, unitGap, withUnit } from '../../utils/incidentFormat';
@@ -57,7 +57,6 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   onPin?: () => void;
   pinDisabled?: boolean;
 }) {
-  const name = meta.metricName;
   const query = useMetricQuery();
   // A cumulative counter only ever climbs, so sums open as a rate unless the URL picked raw.
   const autoMode = !expanded || query.mode === null;
@@ -106,8 +105,9 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
     event: { time: hitTime, label: `${single ? '' : `${labelOf(hit)} `}${withUnit(formatValue(hit.value * factor), unit)}`, className: EVENT_TEXT[hitRule?.severity ?? ''] ?? 'text-text' },
   } : undefined;
 
-  // 머리의 현재 값: 대표 시리즈(지금 넘은 시리즈, 아니면 첫 시리즈)의 최신 유효 표본.
-  const lead = (status.rank === 2 && hit && series.find(item => item.signature === pointIdentity(hit))) || series[0];
+  // 머리의 현재 값: 대표 시리즈(지금 기준에서 가장 멀리 벗어난 시리즈, 아니면 첫 시리즈)의 최신 유효 표본.
+  const worst = status.lead;
+  const lead = (status.rank === 2 && worst && series.find(item => item.signature === pointIdentity(worst))) || series[0];
   const latestRow = lead && hasData && !pointsError ? lastRow(chartData, lead.key) : undefined;
   const stale = latestRow && to - latestRow.t > STOPPED_MS;
   const kindCaption = histogram ? '평균' : mode === 'rate' ? '초당 증가량' : undefined;
@@ -135,19 +135,20 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const plotSeries = series.map((item, index) => ({ key: item.key, label: single ? title : item.label, color: seriesColors[index % seriesColors.length], dash: getSeriesDash(index) }));
 
   return (
-    <div className="h-full min-w-0">
+    <div className="min-w-0">
       <ChartCard
         as={headingAs}
-        // 상세 보기는 대화 상자 머리가 표시 이름이라 카드 제목은 원본 메트릭 이름이다(같은 제목이 두 번 보였다).
-        title={expanded ? name : title}
-        // 원본 메트릭 이름은 식별자라 mono다. 격자에서는 상세 보기로 옮겼다(제목 → 현재 값 4px).
-        titleClassName={expanded || title === name ? 'font-mono text-sm' : ''}
-        wrapTitle={expanded}
-        className="h-full min-w-0"
+        // 카드 제목은 번역했든 못 했든 같은 글꼴의 표시 이름이다(metricTitle). 원래 이름은 상세 보기 머리에만 mono로 둔다.
+        // 상세 보기는 대화 상자 머리가 제목이고 틀이라, 카드는 제목·테두리·여백 없이 내용만 그린다(테두리와 여백이 두 겹이었다).
+        title={expanded ? undefined : title}
+        bare={expanded}
+        className="min-w-0"
         description={valueLine}
         rightOnTitleRow
         // 휴대폰의 sm 버튼은 44px이라 제목 줄(40px)보다 높다. 2px씩 당겨 제목 → 현재 값 4px를 지킨다.
-        right={<div className="flex items-center gap-1 max-sm:-my-0.5">
+        right={<div className={`flex items-center max-sm:-my-0.5 ${expanded ? 'gap-3' : 'gap-1'}`}>
+          {/* 상세 보기의 평균·최대는 현재 값 줄 오른쪽이다. 현재 값은 머리가 크게 보이니 다시 쓰지 않는다. */}
+          {expanded && single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={null} valueFormatter={formatValue} />}
           {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
           {onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
         </div>}
@@ -156,10 +157,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         <div className="page-stack">
           <div className="space-y-label">
         {expanded && <div className="space-y-label">
-          <p className="type-caption text-text-muted">{[histogram ? '평균' : mode === 'rate' ? '초당 증가량' : metricKind(meta.metricType), unit].filter(Boolean).join(', ')}</p>
           {meta.description && <p className="type-body text-text-muted">{meta.description}</p>}
           {flags.length > 0 && <div className="flex flex-wrap gap-3">{flags.map(flag => <StatusLight key={flag.label} {...flag} />)}</div>}
-          {single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={mode === 'rate' ? '최근 계산값' : undefined} valueFormatter={formatValue} />}
           <MetricExplorerControls data={read.options} pending={read.pending} sum={meta.metricType === 'sum'} mode={mode} />
           <dl aria-label="메트릭 정보" className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-text-muted">
             <div className="flex flex-wrap items-baseline gap-1.5">
@@ -258,8 +257,9 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         {!expanded && read.data && (read.data.series.length > MAX_METRIC_SERIES || read.data.seriesTruncated) && <Button variant="ghost" size="sm" onClick={onExpand}>시리즈 선택하기 ({read.data.series.length}{read.data.seriesTruncated ? '+' : ''}개)</Button>}
         {expanded && selected === '[]' && <p className="type-body text-text-muted">선택한 시리즈가 없습니다. 시리즈를 선택하거나 기본 선택으로 돌아가세요.</p>}
           </div>
-        {expanded && points.length > 0 && <details>
-          <summary className="min-h-11 cursor-pointer type-label text-text">수집 정보</summary>
+        {expanded && points.length > 0 && <details className="group">
+          {/* 기본 ▶ 삼각형 대신 다른 접힘 줄(API 제외 경로 등)과 같은 공용 접힘 줄이다. */}
+          <summary className={FOLD_SUMMARY}>수집 정보<FoldChevron /></summary>
           <p className="mb-3 type-caption text-text-muted">표시한 최신 포인트의 Resource와 Scope입니다.</p>
           <dl className="space-y-label type-caption text-text-muted">{Object.entries(points[points.length - 1]?.resource ?? {}).map(([key, value]) => <div key={key} className="grid gap-1 sm:grid-cols-2"><dt className="break-all font-mono">{key}</dt><dd className="break-all">{value}</dd></div>)}</dl>
           <p className="mt-3 break-all type-caption text-text-muted">Scope: {points[points.length - 1]?.scope?.name || '기록 없음'} {points[points.length - 1]?.scope?.version}</p>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { UptimeMonitor } from '../../services/api';
-import { bucketWindow, fillSlots, groupKey, judgeRecent, monitorIncidents } from './requestInsights';
+import { bucketWindow, fewRequestsText, fillSlots, groupKey, judgeRecent, monitorIncidents } from './requestInsights';
 
 test('error selection distinguishes messages, including an absent message', () => {
   const endpoint = { method: 'POST', path: '/v1/orders', statusCode: 503 };
@@ -24,8 +24,18 @@ describe('judgeRecent', () => {
     expect(judgeRecent({ count: 100, errorCount: 3, p95: 118 }, { errorRate: null, p95: null })).toMatchObject({ verdict: '평소보다 높음' });
   });
   test('a high error rate is never the usual level, even when last week was as bad', () => {
-    expect(judgeRecent({ count: 3, errorCount: 3, p95: 5001 }, { errorRate: 60, p95: 5000 })).toEqual({ verdict: '오류율 높음', errorRate: 100 });
+    expect(judgeRecent({ count: 30, errorCount: 30, p95: 5001 }, { errorRate: 60, p95: 5000 })).toEqual({ verdict: '오류율 높음', errorRate: 100 });
     expect(judgeRecent({ count: 100, errorCount: 19, p95: 118 }, { errorRate: 15, p95: 120 })).toMatchObject({ verdict: '평소 수준' });
+  });
+  test('a handful of requests gets no verdict, and its errors are counted, not rated', () => {
+    // 1건 실패가 `오류율 100% · 오류율 높음`으로 장애처럼 읽혔다.
+    expect(judgeRecent({ count: 1, errorCount: 1, p95: 5001 }, { errorRate: null, p95: null })).toEqual({ verdict: null, errorRate: 100 });
+    expect(judgeRecent({ count: 19, errorCount: 10, p95: 100 }, calm).verdict).toBeNull();
+    expect(judgeRecent({ count: 20, errorCount: 10, p95: 100 }, calm).verdict).toBe('평소보다 높음');
+    expect(fewRequestsText(1, 1)).toBe('1건 중 1건 실패');
+    expect(fewRequestsText(3, 0)).toBe('요청 3건 · 실패 없음');
+    expect(fewRequestsText(20, 1)).toBeNull();
+    expect(fewRequestsText(0, 0)).toBeNull();
   });
   test('no requests is unknown, not healthy', () => {
     expect(judgeRecent({ count: 0, errorCount: 0, p95: null }, calm)).toEqual({ verdict: null, errorRate: null });

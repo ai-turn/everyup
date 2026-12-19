@@ -10,6 +10,13 @@ export const LOG_LIST = '@container border-t border-border';
 export const LOG_ROW = 'fill-bleed block border-b border-border py-2.5 transition-[background-color]';
 
 /**
+ * 행을 펼친 내용(속성·원본 JSON)의 들여쓰기: 메시지 열 시작에 맞춘다. 시각 칸(64·128px) + 간격 12 + 레벨 48 + 간격 12.
+ * 아래 LogLine의 칸 폭과 한 쌍이라 여기 둔다 — 행 왼쪽 끝에서 시작하면 시각 칸 아래로 밀려 들어간 것처럼 보였다.
+ */
+export const LOG_DETAIL_INDENT = '@lg:pl-34';
+export const LOG_DETAIL_INDENT_DATED = '@lg:pl-50';
+
+/**
  * 로그 한 줄: 시각(mono 12, 오늘만 있으면 64px, 날짜가 붙으면 128px) · 레벨(mono 12/500) · 출처(앱·컨테이너 이름, 있을 때만) · 메시지(mono 13).
  * 메시지는 말줄임 한 줄이고, `wrap`이면(로그 탭) 줄을 바꿔 다 보인다. 놓인 자리가 좁으면(@container 32rem 미만) 메시지가 다음 줄 전체 폭이다.
  * children은 줄 끝 조작(트레이스, 펼침)이다.

@@ -12,8 +12,9 @@ test('grid is the default and switching views preserves search and reload', asyn
   const search = page.getByRole('textbox', { name: '모니터 검색' });
   await expect(toggle.getByRole('button', { name: '표', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(targets.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
-  await expect(targets.getByRole('checkbox')).toHaveCount(0);
-  await expect(targets.getByRole('columnheader').first()).toHaveText('상태');
+  // 표에도 카드처럼 선택 칸이 있다(맨 앞, 머리글은 낭독 전용 `선택`).
+  await expect(targets.getByRole('checkbox')).toHaveCount(2);
+  await expect(targets.getByRole('columnheader').nth(1)).toHaveText('상태');
   await search.fill('api');
   await expect(targets.getByRole('link')).toHaveCount(1);
   const names = await targets.getByRole('link').allTextContents();

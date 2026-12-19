@@ -37,7 +37,7 @@ test('choosing another app shows its logs, and the app link opens its own page',
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/logs\\?app=observed_mock_orders&range=24h$`));
   await expect(logCount(page)).toBeVisible();
   // 기간을 바꿔도 고른 앱은 그대로다.
-  await appScope(page).getByRole('button', { name: '6시간' }).click();
+  await panel(page).getByRole('button', { name: '6시간' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/logs\\?app=observed_mock_orders&range=6h$`));
   await expect(appPicker(page)).toHaveText('orders-api');
 

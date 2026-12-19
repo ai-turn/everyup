@@ -10,6 +10,7 @@ export { ListToolbar } from './ListToolbar';
 export { FilterChips, type FilterChipOption } from './FilterChips';
 export { ListViewToggle, type ListView } from './ListViewToggle';
 export { ResourceTable, ResourceTableSkeleton, type ResourceColumn } from './ResourceTable';
+export { dateGroupLabel } from './tableGroups';
 export { CELL_SECONDARY, LEAD_COLUMN_FEW, useVisibleColumnCount } from './tableColumns';
 export { FOLD_ABOVE, HEAD_CELL, HEAD_CELL_END, HIDE_BELOW, STACKED_HEAD, type HideBelow } from './tableColumns';
 export { ResourceCardHeader } from './ResourceCardHeader';

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { EmptyState, ListViewToggle, PageHeader, RefreshIconButton } from '../../components/common';
+import { EmptyState, ListViewToggle, PageHeader, RefreshStatus } from '../../components/common';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useSpinAction } from '../../hooks/useSpinAction';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { useListView } from '../../hooks/useListView';
 import { LogServiceOverview } from '../../features/logs/components/LogServiceOverview';
@@ -24,6 +26,10 @@ export function LogsPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const reload = () => setReloadKey(key => key + 1);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  useAutoRefresh(reload, 30_000, autoRefresh);
+  const { spinning, trigger: handleRefresh } = useSpinAction(reload);
 
   useEffect(() => {
     let alive = true;
@@ -45,6 +51,7 @@ export function LogsPage() {
         }] : []);
         const next = withLogSummaries(base, summaries ?? [], patternRows ?? []);
         setError(null);
+        setUpdatedAt(new Date());
         setSpan(next.span);
         setRows(next.rows);
         setPatterns(patternRows === null ? null : next.patterns);
@@ -56,10 +63,11 @@ export function LogsPage() {
 
   return (
     <div>
-      {/* 사이드바에 없는 화면이라 제목을 숨기지 않는다. 로그 연결은 서버의 로그 탭에서 한다. */}
-      <PageHeader compactActions title="앱 로그">
-        <RefreshIconButton onClick={reload} refreshing={loading} />
-      </PageHeader>
+      {/* 사이드바에 없는 화면이라 제목을 숨기지 않는다. 로그 연결은 서버의 로그 탭에서 한다.
+          갱신 상태는 개요·서버 목록과 같은 RefreshStatus다: 데스크톱은 상단 줄 오른쪽(menu), 모바일은 제목 아래. */}
+      <PageHeader menu title="앱 로그"
+        meta={loading ? undefined : <RefreshStatus updatedAt={updatedAt} failed={error !== null} onRefresh={handleRefresh} refreshing={spinning}
+          autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />} />
       {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map(item => <Skeleton key={item} className="h-48 rounded-xl" />)}

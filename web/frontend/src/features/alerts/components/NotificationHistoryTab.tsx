@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, Stat, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
+import { dateGroupLabel } from '../../../components/common/tableGroups';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { api, type AlertRule, type NotificationChannel, type NotificationHistory, type NotificationStats } from '../../../services/api';
@@ -10,8 +11,7 @@ import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
 import { HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { historyStatus, summarize } from '../ruleDisplay';
-import { format, isToday, isYesterday } from 'date-fns';
-import { ko } from 'date-fns/locale';
+import { format } from 'date-fns';
 import { useListView } from '../../../hooks/useListView';
 import { useIsMobile } from '../../../hooks/useMediaQuery';
 import { getErrorMessage } from '../../../utils/errors';
@@ -44,13 +44,6 @@ const HISTORY_TYPE_FILTERS = [
 const PAGE_SIZE = 25;
 
 const typeLabel = (type: string) => HISTORY_TYPE_LABELS[type] ?? type;
-
-const dateGroupLabel = (d: Date) => {
-  const dayLabel = format(d, 'M월 d일', { locale: ko });
-  if (isToday(d)) return `오늘 · ${dayLabel}`;
-  if (isYesterday(d)) return `어제 · ${dayLabel}`;
-  return dayLabel;
-};
 
 /** 없으면(null) 모든 상태다. */
 type StatusFilter = 'sent' | 'failed';
@@ -268,6 +261,9 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
 
   // 필터를 건 빈 결과는 "보낸 적이 없다"가 아니다. 기간만 걸렸으면 그 기간 동안 없다고 말한다.
   const filtered = statusFilter !== null || typeFilter !== 'all' || channelFilter !== 'all' || debouncedSearch !== '';
+  // 채널이 하나도 없고 기본 조건(최근 7일, 거르기 없음)에서 보낸 것도 없으면 거를 것이 없다: 검색·선택 줄을 두지 않는다(alerts#14).
+  // 채널이 있으면 남긴다: 7일 동안 없어도 기간을 30일로 넓혀 볼 길이 있어야 한다. 보기 전환도 같은 조건으로 숨는다(AlertsDesktopView).
+  const nothingSent = noChannels && counts !== null && counts.sent + counts.failed === 0 && !filtered && periodDays === 7;
   const clearFilters = () => {
     setStatusFilter(null);
     setTypeFilter('all');
@@ -315,7 +311,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
     // 툴바 → 이력(또는 오류) 24px(group). 이력과 오류는 하나만 보인다.
     <div className="page-stack">
       {/* 검색과 선택이 한 줄, 상태 칩은 그 아래 줄이다(규칙 탭과 같음). 칩이 선택 사이에 끼면 넘칠 때 어색하게 접혔다(alerts#53). */}
-      <div className="space-y-lead">
+      {!nothingSent && <div className="space-y-lead">
         {/* 휴대폰(목록 폭 @xl 미만)에서는 유형·채널·기간이 검색 옆 `필터` 버튼 아래로 접힌다(감사 로그와 같다). */}
         <ListToolbar foldActiveCount={[typeFilter !== 'all', channelFilter !== 'all', periodDays !== 7].filter(Boolean).length} search={
           <SearchInput
@@ -368,7 +364,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
             { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },
             { value: 'failed', label: historyStatus('failed').label, count: counts.failed, tone: historyStatus('failed').tone },
           ]} />}
-      </div>
+      </div>}
 
       {error && <LoadErrorBanner title="발송 이력을 불러오지 못했습니다" message={error} onRetry={() => setReloadKey(key => key + 1)} />}
       {!error && <div>

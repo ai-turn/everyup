@@ -122,6 +122,8 @@ const mockAlertRules: AlertRule[] = [
     createdAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
     updatedAt: new Date(Date.now() - 86_400_000).toISOString(),
   },
+  // 장애 확인·발송 이력의 자원 규칙 위반(demoBreach)이 가리키는 규칙. 이름이 같아야 알림 규칙 목록에서 찾을 수 있다.
+  { id: 'db-memory', name: '메모리 80% 초과', type: 'resource', agentId: 'infra_mock_db_01', metric: 'memory', operator: 'gt', threshold: 80, duration: 5, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['1'], createdAt: new Date(Date.now() - 10 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 10 * 86_400_000).toISOString() },
   {
     id: '2',
     name: 'Service Down',
@@ -187,6 +189,7 @@ const historyMessages: Record<string, string> = {
   'direct-infra-cpu': 'CPU 80% 초과 · 5분 지속',
   'api-p99': '응답 시간 p99 800ms 초과 · 최근 5분',
   '1': 'CPU 85% 초과 · 5분 지속',
+  'db-memory': '메모리 80% 초과 · 5분 지속',
   '2': 'HTTP 상태 400 이상 · 3회 연속',
   '3': '메모리 90% 초과 · 3분 지속',
   'orders-errors': '오류율 5% 초과 · 최근 5분',
@@ -696,11 +699,12 @@ function mockRequestErrors(endpoint: string) {
   return { groups: out, truncated: false };
 }
 
-// Use the service's own logs for its volume histogram.
+// Use the service's own logs for its volume histogram — filtered like the list,
+// so a level or search narrows the chart and its totals too.
 function mockLogHistogram(endpoint: string) {
   const buckets = [];
   const { width, last, count: n } = mockBucketStart(endpoint, 10);
-  const rows = endpointTelemetry(endpoint)?.logs ?? [];
+  const rows = filterMockLogs(endpointTelemetry(endpoint)?.logs ?? [], endpoint);
   for (let i = n; i >= 0; i -= 1) {
     const time = new Date(last - i * width).toISOString();
     const bucket = { time, error: 0, warn: 0, info: 0, debug: 0, trace: 0 };
@@ -1386,7 +1390,7 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
 }
 
 // 자원 규칙 위반 하나(attention): db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었다. 알림 링크 화면이 인프라 추세를 보이는 예다.
-const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: '메모리 80% 초과', start: nowAgent - 25 * 60_000 };
+const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: mockAlertRules.find((r) => r.id === 'db-memory')!.name, start: nowAgent - 25 * 60_000 };
 let breachAck: Acknowledgement | undefined;
 function breachAckMock(ack: boolean, method: string, scenario: MockScenario): IncidentView {
   if (scenario === 'normal' || scenario === 'empty') throw new ApiError('incident not found', 'NOT_FOUND', 404);

@@ -85,7 +85,8 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   return frame(`${rows.length}개, 오류 많은 순`, <div className="@container table-bleed">
       <table aria-label="Endpoint 목록" className="w-full table-fixed type-caption">
         <thead className="border-b border-border"><tr>
-          <th scope="col" className={HEAD_CELL}>Endpoint</th>
+          {/* 섹션 제목이 이미 `Endpoint`라 첫 열 머리는 내용 이름(경로)이다. */}
+          <th scope="col" className={HEAD_CELL}>경로</th>
           <th scope="col" className={`w-16 sm:w-20 ${HEAD_CELL_END}`}>요청</th>
           <th scope="col" className={`w-20 ${HEAD_CELL_END}`}>오류율</th>
           <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>p95</th>

@@ -159,20 +159,52 @@ export function useChartTheme(): ChartTheme {
 
 /* ── Y축: nice tick ─────────────────────────────────────────────
  * 최댓값만 보고 1·2·2.5·5×10ⁿ 간격을 고른다 — 0·25·50·75·100, 0·10·20·30.
- * recharts 기본 눈금은 도메인을 균등 분할해 0·8.75·17.5·26.25·35 같은 값이 나온다. */
-export function niceTicks(max: number, count = 4): number[] {
+ * recharts 기본 눈금은 도메인을 균등 분할해 0·8.75·17.5·26.25·35 같은 값이 나온다.
+ * `integer`면 간격이 정수다(1·2·5×10ⁿ, 최소 1): 요청 1건 축이 0·0.25·0.50·0.75·1이 되어 0.25건을 센 것처럼 보였다. */
+export function niceTicks(max: number, count = 4, integer = false): number[] {
   if (!(max > 0)) return [0, 1];
   const raw = max / count;
   const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= raw) ?? 10 * magnitude;
+  const candidates = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).filter((s) => !integer || Number.isInteger(s));
+  const step = Math.max(integer ? 1 : 0, candidates.find((s) => s >= raw) ?? 10 * magnitude);
   const steps = Math.ceil(max / step - 1e-9);
   return Array.from({ length: steps + 1 }, (_, i) => Number((i * step).toPrecision(12)));
 }
 
-/** YAxis에 스프레드 — `<YAxis {...yAxisProps(theme)} {...niceYAxis(max)} />` */
-export function niceYAxis(max: number) {
-  const ticks = niceTicks(max);
+/** 세는 단위 — 값이 늘 정수라 눈금도 정수만 쓴다. 단위를 받는 쪽(niceYAxis)이 고르므로 호출부는 단위만 넘긴다. */
+const COUNT_UNITS = new Set(['건', '개', '회']);
+
+/** YAxis에 스프레드 — `<YAxis {...yAxisProps(theme)} {...niceYAxis(max, '건')} />`. 건수 축은 단위를 넘겨 정수 눈금을 쓴다. */
+export function niceYAxis(max: number, unit?: string) {
+  const ticks = niceTicks(max, 4, unit !== undefined && COUNT_UNITS.has(unit));
   return { domain: [0, ticks[ticks.length - 1]] as [number, number], ticks, interval: 0 } as const;
+}
+
+/**
+ * 선에 점을 찍을 자리. 앞뒤가 비어 선이 생기지 않는 값은 `isolated`(점이 없으면 아무것도 보이지 않는다),
+ * 마지막 값은 `last`(지금 값이 어디인지). 나머지는 null이다.
+ */
+export function lineDots(values: (number | null | undefined)[]): ('isolated' | 'last' | null)[] {
+  const has = (i: number) => values[i] !== null && values[i] !== undefined;
+  let last = -1;
+  values.forEach((_, i) => { if (has(i)) last = i; });
+  return values.map((_, i) => !has(i) ? null : !has(i - 1) && !has(i + 1) ? 'isolated' : i === last ? 'last' : null);
+}
+
+/**
+ * recharts Line의 `dot` — 혼자 떨어진 값(`lineDots`)에 점을 찍는다. 이것이 없으면 값이 하나뿐인 p95·지난주 선이 아예 보이지 않았다.
+ * `stub`이면 혼자인 점 왼쪽에 짧은 수평선을 붙여 작은 칸(스파크라인)에서도 선으로 읽히게 하고, `last`면 마지막 값에도 점을 찍는다.
+ * `hollow`는 고리다(지난주 선): 같은 자리의 지금 값 점을 가리지 않는다.
+ */
+export function lineDot(color: string, values: (number | null | undefined)[], { stub = false, last = false, hollow = false } = {}) {
+  const kinds = lineDots(values);
+  return ({ cx, cy, index }: { cx?: number; cy?: number; index?: number }) => {
+    const kind = index === undefined ? null : kinds[index];
+    if (!kind || (kind === 'last' && !last) || cx === undefined || cy === undefined) return createElement('g', { key: index });
+    return createElement('g', { key: index },
+      stub && kind === 'isolated' && createElement('line', { x1: Math.max(0, cx - 8), x2: cx, y1: cy, y2: cy, stroke: color, strokeWidth: 1.5, strokeLinecap: 'round' }),
+      createElement('circle', hollow ? { cx, cy, r: 4, fill: 'none', stroke: color, strokeWidth: 1.5 } : { cx, cy, r: 2.5, fill: color }));
+  };
 }
 
 /* ── X축: 숫자 시간축 ───────────────────────────────────────────

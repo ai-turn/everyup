@@ -34,11 +34,12 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
     <div className="min-w-0" role="slider" tabIndex={0} aria-label={`최근 체크 ${checks.length}회. 방향키로 체크를 옮깁니다`}
       aria-valuemin={1} aria-valuemax={checks.length} aria-valuenow={index + 1} aria-valuetext={summary}
       onKeyDown={move} onMouseLeave={() => setSelected(null)} onBlur={() => setSelected(null)}>
-      {/* G안 체크 막대: 업타임 띠와 같은 높이 문법(SLOT_CLASS) — 실패는 높은 빨강, 성공은 낮은 초록. 고른 칸은 윤곽선이다. */}
-      <div className="flex h-3.5 items-end gap-px" aria-hidden="true">
+      {/* G안 체크 막대: 업타임 띠와 같은 높이 문법(SLOT_CLASS) — 실패는 높은 빨강, 성공은 낮은 초록. 고른 칸은 윤곽선이다.
+          막대는 칸 폭을 나눠 가진다(최대 12px). 6px 고정이면 넓은 화면에서 열의 2/3가 비었다. */}
+      <div className="flex h-4 w-full items-end gap-px" aria-hidden="true">
         {checks.map((item, slot) => (
           <span key={item.id} onMouseEnter={() => setSelected(slot)}
-            className={`w-1.5 shrink-0 rounded-xs ${SLOT_CLASS[item.status === 'success' ? 'ok' : 'fail']} ${slot === index ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`} />
+            className={`max-w-3 flex-1 rounded-xs ${SLOT_CLASS[item.status === 'success' ? 'ok' : 'fail']} ${slot === index ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`} />
         ))}
       </div>
       <p className="mt-1 flex flex-wrap gap-x-3 type-caption-stack tabular-nums text-text-muted" aria-hidden="true">

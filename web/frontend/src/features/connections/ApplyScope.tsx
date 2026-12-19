@@ -13,7 +13,8 @@ export function ApplyScope({ scope, children }: { scope: { summary: string; deta
         <span className="min-w-0 type-caption text-text-muted">{scope.summary}</span>
         <ChevronDown className="ml-auto shrink-0 text-text-faint transition-transform group-open:rotate-180" />
       </summary>
-      <div className="space-y-label pt-1 type-body text-text-muted">
+      {/* 펼친 문장은 선택지 설명과 같은 캡션 단계다: 본문(13px)이면 하위 안내가 위 선택지 설명(12px)보다 먼저 읽혔다(2026-12-19). */}
+      <div className="space-y-label pt-1 type-caption-stack text-text-muted">
         <p>{scope.detail}</p>
         {children}
       </div>

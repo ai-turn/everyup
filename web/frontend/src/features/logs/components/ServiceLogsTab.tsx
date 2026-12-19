@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
+import { Fragment, useContext, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
@@ -7,7 +7,7 @@ import {
   ResponsiveContainer, BarChart, Bar, ReferenceArea,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
@@ -17,7 +17,8 @@ import { useBreakpoint } from '../../../hooks/useMediaQuery';
 import { api, type LogEntry, type LogHistogramBucket, type LogLevel } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
-import { LogLine, LOG_LIST, LOG_ROW } from './LogLine';
+import { LogLine, LOG_DETAIL_INDENT, LOG_DETAIL_INDENT_DATED, LOG_LIST, LOG_ROW } from './LogLine';
+import { LogRangeControl } from '../logRangeControl';
 import { hasDatedTimes } from '../../../utils/incidentFormat';
 import { ChartGantt, ChevronDown, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
@@ -149,6 +150,8 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       as="h2"
       title={collapsible ? toggle(true) : '로그 발생량'}
       unit={`건 / ${bucketMs / 60_000}분`}
+      // 오른쪽은 범례(24px)뿐이라 40px 제목 줄이 필요 없다. 줄인 16px만큼 첫 로그가 첫 화면에 더 들어온다.
+      compactHeader
       right={legend}
     >
       <div
@@ -164,7 +167,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
             {levelPatterns(patterns, LEVEL_MARK)}
             <CartesianGrid {...gridProps(theme)} />
             <XAxis {...timeXAxisProps(theme, span)} padding={{ left: 6, right: 6 }} />
-            <YAxis {...yAxisProps(theme, 36)} {...niceYAxis(peak)} allowDecimals={false} />
+            <YAxis {...yAxisProps(theme, 36)} {...niceYAxis(peak, '건')} allowDecimals={false} />
             <Tooltip isAnimationActive={false} content={({ active, label, payload }) => (
               <ChartTooltip
                 active={active}
@@ -256,8 +259,7 @@ function LogRow({ log, dated, onOpenTrace, onFilterAttribute }: {
       {expanded && hasMeta && (
         // Clicks and keys inside stay here — only the summary line collapses the row.
         // 요약 줄 → 펼친 내용 8px(label), 묶음 사이 8px(label), 묶음 라벨 → 내용 4px(intra).
-        // 펼친 내용은 메시지 열에서 시작한다(시각·레벨 칸 아래로 밀려 들어간 것처럼 보였다).
-        <div className={`mt-label cursor-auto space-y-label ${dated ? '@lg:pl-50' : '@lg:pl-34'}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        <div className={`mt-label cursor-auto space-y-label ${dated ? LOG_DETAIL_INDENT_DATED : LOG_DETAIL_INDENT}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {attributes.length > 0 && (
             <div className="space-y-intra">
             <p className="type-caption text-text-faint">Attributes</p>
@@ -427,6 +429,8 @@ function ServiceLogsPanel(props: Props) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const dated = hasDatedTimes(logs.map((log) => log.createdAt));
   const wide = useBreakpoint('sm');
+  // 휴대폰은 필터 줄이 44px 한 줄로 꽉 차서 기간은 범위 줄에 남는다(ServerAppTab).
+  const onRangeChange = useContext(LogRangeControl);
 
   const hasConditions = !!(search || level || attrFilter || pattern || traceId || activeBucket !== null);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
@@ -521,6 +525,7 @@ function ServiceLogsPanel(props: Props) {
         )}
 
         {/* Live tail: 5s silent polling while on. 눌림은 Button의 aria-pressed 모양(SELECTED_CELL)과 점의 모양(꽉 찬 원 / 점선 원)으로 말한다. 점 색만으로는 갈리지 않았다. */}
+        {wide && onRangeChange && <TimeRangePicker value={range} onChange={onRangeChange} />}
         <Button variant="secondary" className="max-sm:order-3" aria-pressed={live} onClick={() => { setLive(v => !v); setPage(1); }} title="5초마다 자동 갱신">
           <StatusShape tone={live ? 'healthy' : 'idle'} size={8} />
           실시간

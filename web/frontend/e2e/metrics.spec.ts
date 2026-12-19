@@ -28,7 +28,8 @@ test('the server metrics tab shows every target, narrows to one in the address a
   const dialog = page.getByRole('dialog', { name: '응답 시간' });
   await open();
   await expect(page).toHaveURL(/[?&]metric=http\.server\.request\.duration(&|$)/);
-  await expect(dialog.getByRole('heading', { name: 'http.server.request.duration', exact: true })).toBeVisible();
+  // 원래 OTel 이름은 대화 상자 머리의 부제(mono)에 한 번 보인다.
+  await expect(dialog.getByText('http.server.request.duration', { exact: true })).toBeVisible();
   await expect(dialog.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

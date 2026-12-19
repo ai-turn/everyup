@@ -7,7 +7,7 @@
 //
 // 만드는 파일 (docs/public/images/):
 // - everyup-main-ko.png — README 히어로. 라이트, 내용 높이에 맞춤
-// - home/slide-<name>-<light|dark>.webp (+ -720) — docs 홈 캐러셀, 1440×900
+// - home/slide-<name>-<light|dark>.webp (2304w, + -1152, -720) — docs 홈 캐러셀, 1152×720 @2x
 // - home/slide-<name>-<light|dark>-m.webp — 같은 캐러셀의 휴대폰 사본, 앱 휴대폰 화면 390×520 @2x
 // - og-<ko|en>.png — docs 링크 미리보기 카드 1200×630
 // - quickstart-docker-servers-<light|dark>.webp — Quick Start, Docker Collector로 거른 서버 목록 표 @2x
@@ -119,8 +119,10 @@ async function captureHero(browser) {
   await page.close();
 }
 
+// docs 홈 캐러셀은 1152px 폭에 그린다. 1440 창을 찍어 1152로 줄이면 앱 글자가 약 10px로 작아져서,
+// 1152×720 창을 2배로 찍어 1:1(1152w)과 고해상도(2304w) 사본을 만든다.
 async function captureSlides(browser, converter, scheme) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
+  const page = await browser.newPage({ viewport: { width: 1152, height: 720 }, deviceScaleFactor: 2, colorScheme: scheme });
   for (const slide of SLIDES) {
     await open(page, slide.url);
     if (slide.scrollTo) {
@@ -133,7 +135,8 @@ async function captureSlides(browser, converter, scheme) {
     if (slide.click) await page.getByText(slide.click, { exact: true }).first().click();
     await page.waitForTimeout(900); // 차트 애니메이션
     const png = await page.screenshot();
-    await writeWebp(converter, png, `home/slide-${slide.name}-${scheme}.webp`, 1440, 0.85);
+    await writeWebp(converter, png, `home/slide-${slide.name}-${scheme}.webp`, 2304, 0.85);
+    await writeWebp(converter, png, `home/slide-${slide.name}-${scheme}-1152.webp`, 1152, 0.85);
     await writeWebp(converter, png, `home/slide-${slide.name}-${scheme}-720.webp`, 720, 0.85);
   }
   await page.close();
@@ -248,7 +251,8 @@ const GUIDE_SHOTS = [
   { name: 'audit-log', url: '/settings/audit', clip: 'content', maxHeight: 620 },
   // 알림: 채널 목록, 그리고 장애 중인 Checkout API의 확인 버튼·반복 알림·이번 장애의 기록
   { name: 'notification-channels', url: '/alerts?tab=channels', clip: 'content', width: 1280 },
-  { name: 'incident-ack', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout', clip: 'content', maxHeight: 820 },
+  // 이번 장애의 기록 끝에서 자른다(`until`): 높이로 자르면 다음 구역의 머리가 걸쳐 보였다.
+  { name: 'incident-ack', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout', clip: 'content', until: 'section[aria-labelledby="incident-timeline-title"]' },
   // 업타임 모니터: 하트비트(Nightly backup)
   { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: 'content', maxHeight: 900 },
 ];
@@ -281,7 +285,8 @@ async function captureGuides(browser, converter, scheme) {
     const left = Math.max(r.x - pad, r.left);
     const right = Math.min(r.x + r.width + pad, r.right);
     const top = Math.max(r.y - pad, 0);
-    const height = Math.min(r.height + pad * 2, shot.maxHeight ?? Infinity, r.bottom - top);
+    const untilBottom = shot.until ? await page.locator(shot.until).first().evaluate((node) => node.getBoundingClientRect().bottom) : Infinity;
+    const height = Math.min(r.height + pad * 2, shot.maxHeight ?? Infinity, r.bottom - top, untilBottom + pad - top);
     const box = { x: left, y: top, width: Math.round(right - left), height: Math.round(height) };
     const png = await page.screenshot({ clip: box });
     await writeWebp(converter, png, `guide/${shot.name}-${scheme}.webp`, box.width * 2, 0.88);

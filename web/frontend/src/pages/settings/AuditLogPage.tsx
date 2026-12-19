@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolbar, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, SearchInput, SegmentedControl, Select, Truncate, type ResourceColumn } from '../../components/common';
+import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolbar, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, dateGroupLabel, SearchInput, SegmentedControl, Select, Truncate, type ResourceColumn } from '../../components/common';
 import { Tooltip } from '../../components/common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type AuditActorOption, type AuditEvent, type AuditKind, type AuditPage, type AuditQuery } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
-import { formatDateTime, formatFullDateTime } from '../../utils/incidentFormat';
+import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
 import { withWordBreaks } from '../../utils/wordBreaks';
 import {
   AUDIT_KIND_LABEL, AUDIT_PERIODS, auditActor, auditFieldLabel, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit, type RuleUnits,
@@ -158,9 +158,10 @@ export function AuditLogPage() {
   const columns: ResourceColumn<AuditEvent>[] = [
     {
       key: 'time', label: '시각', className: 'w-40', hideBelow: '@2xl', render: (e) => (
+        // 날짜는 묶음 머리 행(`오늘 · 12월 19일`, 발송 이력과 같다)이 말하고 열은 시:분:초만 쓴다: 오늘 8자와 지난날 15자가 섞여 날짜 경계가 안 보였다.
         // 연도까지 쓴 시각은 툴팁(마우스)과 화면 낭독기(sr-only)가 같이 받는다. 툴팁만 두면 키보드·낭독으로는 닿지 않았다.
         <Tooltip content={formatFullDateTime(e.createdAt)}>
-          <span className="tabular-nums text-text-muted"><span aria-hidden="true">{formatDateTime(e.createdAt)}</span><span className="sr-only">{formatFullDateTime(e.createdAt)}</span></span>
+          <span className="tabular-nums text-text-muted"><span aria-hidden="true">{formatClock(e.createdAt, true)}</span><span className="sr-only">{formatFullDateTime(e.createdAt)}</span></span>
         </Tooltip>
       ),
     },
@@ -184,7 +185,7 @@ export function AuditLogPage() {
             {/* 좁으면 숨은 열을 문장 아래로 접는다(DESIGN.md §4.5): 시각·누가는 @2xl, 출처(IP)는 @3xl부터 열로 보인다.
                 둘 사이 폭에서는 IP만 남는다. 사실이 셋이라 가운뎃점 대신 간격으로 나눈다(§2.5). */}
             <p className={`${e.ip ? FOLD_ABOVE['@3xl'] : FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-faint`}>
-              <span className={`${FOLD_ABOVE['@2xl']} whitespace-nowrap tabular-nums`}>{formatDateTime(e.createdAt)}</span>
+              <span className={`${FOLD_ABOVE['@2xl']} whitespace-nowrap tabular-nums`}>{formatClock(e.createdAt, true)}</span>
               <span className={`${FOLD_ABOVE['@2xl']} wrap-anywhere`}>{a.name}</span>
               {/* 토큰이면 만든 사람도 접는다. 넓은 화면의 `누가` 열은 둘째 줄에 보이는데, 접힌 줄에는 없어 화면에서 확인할 길이 없었다. */}
               {a.sub && <span className={`${FOLD_ABOVE['@2xl']} wrap-anywhere`}>{a.sub}</span>}
@@ -261,7 +262,7 @@ export function AuditLogPage() {
                   action={{ label: '필터 해제', onClick: clearFilters }} />
                 : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`}
                   action={period === '90d' ? undefined : { label: '90일 보기', onClick: () => setParam('period', '90d') }} />
-              : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns}
+              : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns} groupLabel={(e) => dateGroupLabel(new Date(e.createdAt))}
                 renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} actors={actors} units={e.targetId ? units?.get(e.targetId) : undefined} /> : null} />
           ) : !error && <ResourceTableSkeleton label="감사 로그" />}
           {/* 건수 줄은 늘 있는 상태 영역이다: 거르기를 바꿔 결과 수가 바뀌면 화면 낭독기가 읽는다. 빈 상태 아래에는 `0건`을 되풀이하지 않는다.

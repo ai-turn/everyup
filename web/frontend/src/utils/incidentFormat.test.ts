@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAgo, formatDate, formatDuration, withUnit } from './incidentFormat';
+import { formatAgo, formatDate, formatDuration, formatTableTime, withUnit } from './incidentFormat';
 
 describe('formatDuration', () => {
   it('uses at most two units and drops a zero second unit', () => {
@@ -31,5 +31,16 @@ describe('withUnit', () => {
     expect(withUnit('120', 'ms')).toBe(`120${nb}ms`);
     expect(withUnit('3.2', 'MiB/s')).toBe(`3.2${nb}MiB/s`);
     expect(withUnit('7', '')).toBe('7');
+  });
+});
+
+describe('formatTableTime', () => {
+  const nb = String.fromCharCode(160);
+  it('dates every row once one row is not today, and keeps the date on one line', () => {
+    const today = new Date(); today.setHours(20, 16, 0, 0);
+    const earlier = new Date(2026, 10, 12, 14, 2);
+    expect(formatTableTime(today.toISOString(), false)).toBe('20:16');
+    expect(formatTableTime(today.toISOString(), true)).toBe('오늘 20:16');
+    expect(formatTableTime(earlier.toISOString(), true)).toBe(`11월${nb}12일 14:02`);
   });
 });

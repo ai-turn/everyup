@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { ButtonLink, EmptyState, LoadErrorBanner, parseTimeRange } from '../../components/common';
+import { ButtonLink, EmptyState, LoadErrorBanner } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { api, type AgentServiceFlat, type ConnectedAgent } from '../../services/api';
 import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
@@ -142,7 +142,6 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
       onAutoRefreshChange={setAutoRefresh}
       tab={tab}
       traceId={searchParams.get('traceId') ?? undefined}
-      initialRange={parseTimeRange(searchParams.get('range'))}
       onTabChange={(nextTab, source) => {
         const next = new URLSearchParams(searchParams);
         if (nextTab === 'uptime') next.delete('tab');

@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { ButtonLink, DetailMeta, EmptyState, ListViewToggle, LoadErrorBanner, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ButtonLink, DetailMeta, EmptyState, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange } from '../../components/common';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
-import { api, type AgentServiceFlat, type InfrastructureResource, type LogPattern, type LogServiceSummary } from '../../services/api';
-import { formatDateTime } from '../../utils/incidentFormat';
+import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource, type LogPattern, type LogServiceSummary } from '../../services/api';
+import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { alertRulesPath } from '../alerts/alertTarget';
 import type { PanelStatus } from '../servers/serverStatus';
 import { getErrorMessage } from '../../utils/errors';
 import { AgentServiceRequestTrends } from '../api-requests/ServiceRequestTrends';
+import { fewRequestsText } from '../api-requests/requestInsights';
+import { useRequestWindow } from '../api-requests/useRequestQuery';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
 import { LogServiceOverview } from '../logs/components/LogServiceOverview';
 import { logScopeKey, withLogSummaries } from '../logs/logServiceRows';
@@ -96,8 +98,64 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
   );
 }
 
-/** 모든 컨테이너의 요청을 합친 추이(eBPF Observer). 기간은 탭의 범위 줄이 정한다(카드 머리에는 합계만). */
-export function DockerRequestsSection({ agentId, refreshKey, range }: { agentId: string; refreshKey: number; range: GlobalTimeRange }) {
-  return <AgentServiceRequestTrends agentId={agentId} refreshKey={refreshKey} range={range}
-    empty={<EmptyState icon={ChartLine} title="최근 요청이 없습니다" description="컨테이너가 요청을 받으면 여기에 추이가 나타납니다." headingLevel="h2" />} />;
+/**
+ * 모든 컨테이너의 요청을 합친 추이(eBPF Observer). 기간은 탭의 범위 줄이 정한다(카드 머리에는 합계만).
+ * 아래에 컨테이너별 요청 표를 둔다: 차트 하나로 끝나 아래 절반이 비었고, 어느 컨테이너의 요청인지 볼 길이 없었다(2026-12-19).
+ */
+export function DockerRequestsSection({ agentId, serverId, containers, refreshKey, range }: {
+  agentId: string; refreshKey: number; range: GlobalTimeRange;
+  /** 둘 다 있으면 컨테이너별 요청 표를 그린다. */
+  serverId?: string; containers?: AgentServiceFlat[];
+}) {
+  return (
+    <div className="space-y-section">
+      <AgentServiceRequestTrends agentId={agentId} refreshKey={refreshKey} range={range}
+        empty={<EmptyState icon={ChartLine} title="최근 요청이 없습니다" description="컨테이너가 요청을 받으면 여기에 추이가 나타납니다." headingLevel="h2" />} />
+      {serverId && containers && containers.length > 0 && <ContainerRequestTable agentId={agentId} serverId={serverId} containers={containers} refreshKey={refreshKey} range={range} />}
+    </div>
+  );
+}
+
+interface ContainerRequestRow { service: AgentServiceFlat; summary: ApiRequestStatusSummary; count: number }
+
+/** 컨테이너별 요청 수·오류율·p95. 오류 많은 순이고, 기간 안에 요청이 없던 컨테이너는 뺀다. 행을 누르면 그 컨테이너의 API 요청 탭이다. */
+function ContainerRequestTable({ agentId, serverId, containers, refreshKey, range }: {
+  agentId: string; serverId: string; containers: AgentServiceFlat[]; refreshKey: number; range: GlobalTimeRange;
+}) {
+  const window = useRequestWindow(range, refreshKey);
+  const [rows, setRows] = useState<ContainerRequestRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    // ponytail: 컨테이너마다 요약 한 번씩 부른다. 컨테이너가 수십 개가 되면 서버에 컨테이너별 집계 API를 둔다.
+    Promise.all(containers.map((service) => api.getRequestStatusSummary(agentId, service.key, window).then((summary) => {
+      const count = summary.count2xx + summary.count3xx + summary.count4xx + summary.count5xx + summary.countOther;
+      return { service, summary, count };
+    }))).then((next) => {
+      if (!alive) return;
+      setRows(next.filter((row) => row.count > 0).sort((a, b) => b.summary.errorCount - a.summary.errorCount || b.count - a.count));
+      setError(null);
+    }, (cause: unknown) => { if (alive) setError(getErrorMessage(cause)); });
+    return () => { alive = false; };
+  }, [agentId, containers, window, attempt]);
+
+  const body = () => {
+    if (error && !rows) return <LoadErrorBanner inline title="컨테이너별 요청을 불러오지 못했습니다" message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} />;
+    if (!rows) return <ResourceTableSkeleton label="컨테이너별 요청" />;
+    return <ResourceTable rows={rows} rowKey={(row) => row.service.key} ariaLabel="컨테이너별 요청 표" columns={[
+      { key: 'name', label: '컨테이너', render: (row) => <Link to={`${containerPath(serverId, row.service.key)}?tab=requests&range=${range}`} data-row-link className="block wrap-anywhere font-medium text-text">{row.service.name}</Link> },
+      { key: 'count', label: '요청', className: 'w-20', align: 'right', render: (row) => <span className="text-text">{row.count.toLocaleString()}</span> },
+      // 요청이 적으면 오류율 대신 건수다(`1건 중 1건 실패`, 상태 줄과 같은 기준).
+      { key: 'errors', label: '오류율', className: 'w-36', align: 'right', render: (row) => {
+        const few = fewRequestsText(row.count, row.summary.errorCount);
+        return <span className={row.summary.errorCount > 0 ? 'text-crit-text' : 'text-text'}>{few ?? `${((row.summary.errorCount / row.count) * 100).toFixed(1)}%`}</span>;
+      } },
+      { key: 'p95', label: 'p95', className: 'w-24', align: 'right', hideBelow: '@xl', render: (row) => row.summary.timed > 0
+        ? <span className="text-text">{withUnit(row.summary.p95.toLocaleString(), 'ms')}</span> : <NoValue reason="측정하지 않음" /> },
+    ]} />;
+  };
+  // 요청이 있는 컨테이너가 없으면 위 차트의 빈 상태가 말한다.
+  if (rows && rows.length === 0) return null;
+  return <Section title="컨테이너별 요청" meta={rows ? `${rows.length}개, 오류 많은 순` : undefined}>{body()}</Section>;
 }

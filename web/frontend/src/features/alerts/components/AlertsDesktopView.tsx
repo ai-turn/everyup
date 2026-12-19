@@ -120,8 +120,9 @@ export function AlertsDesktopView({
         <div className="min-w-0 flex-1">
           <Tabs items={tabs} active={activeTab} onChange={selectTab} ariaLabel="알림" idPrefix="alerts" />
         </div>
-        {/* 바꿀 목록이 없으면(규칙·채널 0개) 보기 전환을 두지 않는다. */}
-        {!(activeTab === 'channels' && !isLoading && channels.length === 0) && !(activeTab === 'rules' && !rulesLoading && rules.length === 0) && <ListViewToggle view={view} onChange={setView} />}
+        {/* 바꿀 목록이 없으면(규칙·채널 0개, 7일 발송 0건) 보기 전환을 두지 않는다. 이력은 이력 탭이 검색 줄을 숨기는 조건과 같다. */}
+        {!(activeTab === 'channels' && !isLoading && channels.length === 0) && !(activeTab === 'rules' && !rulesLoading && rules.length === 0)
+          && !(activeTab === 'history' && !isLoading && channels.length === 0 && stats && stats.totalSent + stats.totalFailed === 0) && <ListViewToggle view={view} onChange={setView} />}
       </div>
 
       {/* Tab Content. 채널 폼은 규칙·이력 탭의 `채널 추가`도 연다. */}
@@ -282,17 +283,18 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
   </article>)}</div>;
 
   return (
-    // 열 역할(DESIGN.md §4.5): 채널은 글자 열, 나머지는 고정 열(최근 발송은 상대 시각 열 w-32). 좁아지면 7일 발송·연결 규칙(@3xl)이 숨고 채널 아래 줄로 접힌다.
-    // 표는 960px까지만 넓어진다: 채널 이름이 짧은데 1920에서 이름과 켜짐 사이가 400px 넘게 벌어졌다.
-    <div className="@container table-bleed max-w-240">
+    // 열 역할(DESIGN.md §4.5): 채널은 글자 열, 나머지는 고정 열. 좁아지면 7일 발송·연결 규칙(@3xl)이 숨고 채널 아래 줄로 접힌다.
+    // 넓으면 채널을 288px로 묶고 남는 폭은 최근 발송이 받는다: 채널 이름이 짧은데 1920에서 이름과 켜짐 사이가 400px 넘게 벌어졌다.
+    // 표 폭을 960px로 묶었을 때는 표 오른쪽 끝이 탭 줄·보기 전환보다 136px 짧았다.
+    <div className="@container table-bleed">
       <table aria-label="알림 채널 표" className="w-full table-fixed">
         <thead>
           <tr className="border-b border-border">
-            <th scope="col" className={HEAD_CELL}>채널</th>
+            <th scope="col" className={`@3xl:w-72 ${HEAD_CELL}`}>채널</th>
             <th scope="col" className={`w-20 ${HEAD_CELL}`}>켜짐</th>
             <th scope="col" className={`${HIDE_BELOW['@3xl']} w-32 ${HEAD_CELL}`}>7일 발송 / 실패</th>
             <th scope="col" className={`${HIDE_BELOW['@3xl']} w-24 ${HEAD_CELL}`}>연결 규칙</th>
-            <th scope="col" className={`w-32 ${HEAD_CELL}`}>최근 발송</th>
+            <th scope="col" className={`w-32 @3xl:w-auto ${HEAD_CELL}`}>최근 발송</th>
             {isAdmin && <th scope="col" className={`w-48 ${HEAD_CELL_END}`}>작업</th>}
           </tr>
         </thead>

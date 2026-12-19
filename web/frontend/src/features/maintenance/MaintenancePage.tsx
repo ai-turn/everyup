@@ -164,7 +164,8 @@ export function MaintenancePage() {
   return (
     <div className="page-stack">
       {/* 주 버튼은 다른 목록 화면(서버·사용자·API 토큰)처럼 제목 줄에 선다(compactActions). 설명 줄 아래에 두면 혼자 떠 있었다. */}
-      <PageHeader title="점검 시간" compactActions>
+      {/* 다른 설정 목록(사용자·API 토큰·감사 로그)처럼 제목 옆에 개수를 둔다: 예정·진행 중·지난 30일을 합친 수다. */}
+      <PageHeader title="점검 시간" count={windows?.length ?? null} compactActions>
         <AdminOnly><Button onClick={openAdd} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
       {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}

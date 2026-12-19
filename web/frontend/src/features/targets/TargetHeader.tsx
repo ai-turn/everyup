@@ -125,7 +125,9 @@ function ConnectionActionButton({ label, onClick, disabled, className }: { label
 function ConnectionLine({ connection, compact = false }: { connection: TargetConnection; compact?: boolean }) {
   const kind = KIND[connection.kind];
   const action = connection.action;
-  const actionClass = 'inline-flex min-h-11 shrink-0 items-center text-text link-underline sm:min-h-6';
+  // 데스크톱에서는 줄 높이(20px) 그대로다: 24px이면 `연결 추가`가 있는 대상만 연결 줄이 커져 탭 줄이 6px 내려갔다(2026-12-19).
+  // 누르는 영역은 가상 요소로 위아래 4px씩 넓힌다.
+  const actionClass = "relative inline-flex min-h-11 shrink-0 items-center text-text link-underline sm:min-h-5 sm:after:absolute sm:after:inset-x-0 sm:after:-inset-y-1 sm:after:content-['']";
   return (
     <p data-connection={connection.kind} className={`flex min-w-0 items-center gap-x-3 gap-y-1 type-caption-stack text-text-muted ${compact ? 'justify-end' : 'flex-wrap'}`}>
       <span className="inline-flex min-w-0 items-center gap-1.5">

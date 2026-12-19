@@ -208,8 +208,9 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
                 </div>
             </Field>
 
-            {/* 나란히 두는지는 폼이 놓인 폭(@container)으로 정한다. 320px 패널에서 대상 선택이 132px로 잘렸다(alerts#4). */}
-            <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
+            {/* 나란히 두는지는 폼이 놓인 폭(@container)으로 정한다. 320px 패널에서 대상 선택이 132px로 잘렸다(alerts#4).
+                지표 버튼은 넓은 폼에서 제 폭(auto)을 받고 대상 선택이 나머지를 쓴다: 반씩 나누면 1440 패널에서 `인증서 남은 기간`만 둘째 줄로 꺾였다. */}
+            <div className={`grid grid-cols-1 @md:grid-cols-2 gap-4 ${isMetric ? '' : '@lg:grid-cols-[minmax(0,1fr)_auto]'}`}>
                 <Field
                     htmlFor="rule-target"
                     label="대상"

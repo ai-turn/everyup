@@ -158,9 +158,10 @@ test('automatic refresh updates card history while selection and pause actions r
   await card.getByRole('button', { name: 'Public API 일시정지' }).click();
   await expect(card.getByRole('slider', { name: /최근 체크 1회/ })).toContainText('정지 전 기록');
   await expect(card.getByRole('checkbox')).toBeChecked();
+  // 선택은 두 보기가 같아 표로 바꿔도 남는다.
   await page.getByRole('button', { name: '표', exact: true }).click();
-  await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toHaveCount(0);
-  await expect(page.getByRole('table').getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toContainText('1개 선택');
+  await expect(page.getByRole('table').getByRole('checkbox', { name: 'Public API 선택' })).toBeChecked();
 });
 
 // 대기·확인 불가·일시정지의 문구와 진행 중 장애를 지어내지 않는 규칙은 uptime.test.ts의 checkHistoryNote·ongoingOutage가 본다. 여기서는 행에 연결되는지만 본다.

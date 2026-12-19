@@ -9,19 +9,72 @@ import type { MetricSource } from './useMetricRead';
 export const MAX_PINS = 4;
 export const metricIdentity = (metric: OtelMetricName) => JSON.stringify([metric.metricName, metric.metricType, metric.unit ?? '']);
 
+// 흔한 OTel 시맨틱 규약 지표와 데모 지표의 표시 이름. 원래 이름은 상세 보기 머리에 mono로 남는다.
 const TITLES: Record<string, string> = {
   'http.server.request.duration': '응답 시간',
   'http.server.duration': '응답 시간',
   'http.server.active_requests': '처리 중인 요청',
   'http.server.active_requests.count': '처리 중인 요청',
-  'jvm.memory.used': 'JVM 메모리 사용량',
+  'http.server.request.body.size': '요청 본문 크기',
+  'http.server.response.body.size': '응답 본문 크기',
+  'http.client.request.duration': '외부 호출 응답 시간',
+  'http.client.duration': '외부 호출 응답 시간',
+  'rpc.server.duration': 'RPC 응답 시간',
+  'rpc.client.duration': 'RPC 외부 호출 시간',
+  'db.client.operation.duration': 'DB 쿼리 시간',
+  'db.client.connection.count': 'DB 연결 수',
+  'db.client.connections.usage': 'DB 연결 수',
+  'process.cpu.utilization': '프로세스 CPU 사용률',
+  'process.cpu.time': '프로세스 CPU 시간',
   'process.memory.usage': '프로세스 메모리 사용량',
+  'process.memory.virtual': '프로세스 가상 메모리',
+  'process.thread.count': '프로세스 스레드 수',
+  'process.threads': '프로세스 스레드 수',
+  'process.open_file_descriptor.count': '열린 파일 디스크립터',
+  'process.runtime.jvm.memory.usage': 'JVM 메모리 사용량',
+  'system.cpu.utilization': '시스템 CPU 사용률',
+  'system.cpu.time': '시스템 CPU 시간',
+  'system.memory.usage': '시스템 메모리 사용량',
+  'system.memory.utilization': '시스템 메모리 사용률',
+  'system.disk.io': '디스크 I/O',
+  'system.network.io': '네트워크 I/O',
+  'system.filesystem.usage': '파일 시스템 사용량',
+  'system.filesystem.utilization': '파일 시스템 사용률',
+  'jvm.memory.used': 'JVM 메모리 사용량',
+  'jvm.memory.committed': 'JVM 확보 메모리',
+  'jvm.memory.limit': 'JVM 메모리 한도',
+  'jvm.gc.duration': 'JVM GC 시간',
+  'jvm.thread.count': 'JVM 스레드 수',
+  'jvm.cpu.recent_utilization': 'JVM CPU 사용률',
+  'jvm.class.loaded': 'JVM 로드한 클래스',
+  'go.memory.used': 'Go 메모리 사용량',
+  'go.goroutine.count': '고루틴 수',
+  'go.memory.gc.goal': 'Go GC 목표 힙',
+  'v8js.memory.heap.used': 'V8 힙 사용량',
+  'nodejs.eventloop.delay.p99': '이벤트 루프 지연 p99',
+  'dotnet.gc.collections': '.NET GC 횟수',
+  'dotnet.process.memory.working_set': '.NET 작업 메모리',
   'messaging.process.duration': '메시지 처리 시간',
+  'messaging.client.operation.duration': '메시지 전송 시간',
+  'messaging.client.sent.messages': '보낸 메시지',
+  'messaging.client.consumed.messages': '받은 메시지',
   'queue.messages.pending': '대기 중인 메시지',
   'billing.jobs.completed': '완료된 작업',
+  'backup.bytes.written': '백업 기록량',
+  'backup.duration': '백업 소요 시간',
+  'redis.clients.connected': 'Redis 연결 클라이언트',
+  'redis.commands.processed': 'Redis 처리 명령',
+  'pgbouncer.pools.client.active': 'PgBouncer 활성 클라이언트',
+  'pgbouncer.pools.client.waiting': 'PgBouncer 대기 클라이언트',
 };
 
-export const metricTitle = (metric: Pick<OtelMetricName, 'metricName'>) => TITLES[metric.metricName] ?? metric.metricName;
+/** 사전에 없는 이름은 마디를 띄어 읽는다: `app.orders.created_total` → `App orders created total`. */
+const readable = (name: string) => {
+  const words = name.split(/[._]+/).filter(Boolean).join(' ');
+  return words ? words[0].toUpperCase() + words.slice(1) : name;
+};
+
+export const metricTitle = (metric: Pick<OtelMetricName, 'metricName'>) => TITLES[metric.metricName] ?? readable(metric.metricName);
 
 // OTel 유형 이름(gauge·sum·histogram)은 화면에 쓰지 않는다. 사용자가 알아야 할 것은 값이 무엇인지다.
 // sum은 누적 카운터와 증감 카운터(처리 중인 요청 등)를 함께 덮으므로 '누적'이라 하지 않는다.

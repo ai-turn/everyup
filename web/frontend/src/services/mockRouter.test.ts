@@ -99,3 +99,13 @@ test('demo toggles flip the stored state like the real handlers', () => {
   expect(mockRouter<{ isEnabled: boolean }>(`/notifications/${channel.id}/toggle`, 'POST').isEnabled).toBe(!before);
   expect(mockRouter<NotificationChannel[]>('/notifications').find(row => row.id === channel.id)?.isEnabled).toBe(!before);
 });
+
+test('the demo log histogram counts the same filtered logs as the list', () => {
+  const base = '/observed-services/observed_mock_checkout';
+  const from = new Date(Date.now() - 6 * 3_600_000).toISOString();
+  const q = new URLSearchParams({ level: 'error', from });
+  const list = mockRouter<{ total: number }>(`${base}/logs?${q}&limit=100`);
+  const buckets = mockRouter<{ error: number; warn: number; info: number }[]>(`${base}/log-histogram?${q}&bucketMins=10`);
+  expect(buckets.reduce((sum, b) => sum + b.error, 0)).toBe(list.total);
+  expect(buckets.every(b => b.warn === 0 && b.info === 0)).toBe(true);
+});

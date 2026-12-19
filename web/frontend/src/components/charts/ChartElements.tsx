@@ -23,10 +23,12 @@ export function ChartCard({
   alignRows = false,
   compactHeader = false,
   rightOnTitleRow = false,
+  bare = false,
   id,
   children,
 }: {
-  title: ReactNode;
+  /** 없으면 제목 줄을 그리지 않는다(대화 상자 머리가 이미 제목인 상세 보기). */
+  title?: ReactNode;
   unit?: string;
   /** 제목 아래 한 줄 설명(코어 수, 용량, 원본 메트릭 이름). 제목 줄 → 설명 4px(intra)이고 머리에 속한다. */
   description?: ReactNode;
@@ -46,6 +48,8 @@ export function ChartCard({
   compactHeader?: boolean;
   /** 오른쪽 칸이 작은 아이콘 조작(상세 보기·고정)이면 좁은 카드에서도 제목 줄에 남고, 설명은 늘 그 아래 줄이다. */
   rightOnTitleRow?: boolean;
+  /** 테두리·바탕·안쪽 여백 없이 내용만 — 이미 틀이 있는 대화 상자 안(테두리와 여백이 겹쳤다). */
+  bare?: boolean;
   /** 다른 자리에서 이 카드로 옮겨 올 때의 기준(인프라 상태 줄의 `메모리 72.8%` → 메모리 차트). */
   id?: string;
   children: ReactNode;
@@ -55,7 +59,7 @@ export function ChartCard({
     // 좁은 폭(320px)에서는 16px 여백이다. 24px이면 플롯이 223px로 줄었다. 머리의 배치는 화면이 아니라 카드 폭(@container)을 따른다.
     // 폭 기준(@container)은 카드가 아니라 머리와 본문 칸이 갖는다: 컨테이너는 레이아웃을 격리해 subgrid를 끈다.
     // 카드에 두었을 때 alignRows가 동작하지 않아, 설명 줄이 없는 네트워크 카드의 플롯이 옆 카드보다 11px 높았다.
-    <section id={id} tabIndex={id ? -1 : undefined} className={`scroll-mt-5 p-4 sm:p-6 ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${chartCardClass} ${className}`}>
+    <section id={id} tabIndex={id ? -1 : undefined} className={`scroll-mt-5 ${bare ? '' : `p-4 sm:p-6 ${chartCardClass}`} ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
@@ -63,14 +67,15 @@ export function ChartCard({
           제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
       {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). */}
       <div className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
-        <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : ''}`}>
+        {title !== undefined && <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : ''}`}>
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
             <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
             {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
           </div>
-        </div>
-        {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다. */}
-        {description && <div className={`basis-full type-caption-stack text-text-muted ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}>{description}</div>}
+        </div>}
+        {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다.
+            제목이 없으면 설명이 첫 줄이고 오른쪽 값이 그 옆이다. */}
+        {description && <div className={`type-caption-stack text-text-muted ${title === undefined ? 'min-w-0 flex-1' : `basis-full ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}`}>{description}</div>}
         {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
       </div>
       <div className="@container min-w-0">{children}</div>
@@ -160,12 +165,13 @@ export function ChartSummary({
 }: {
   values: number[];
   unit: string;
-  currentLabel?: string;
+  /** null이면 현재 값을 빼고 평균·최대만 — 머리가 이미 현재 값을 크게 보이는 카드(메트릭 상세 보기). */
+  currentLabel?: string | null;
   valueFormatter?: (value: number) => string;
 }) {
   const v = finite(values);
   if (v.length === 0) return null;
-  const items: [string, number][] = [[currentLabel, v[v.length - 1]], ['평균', average(v)], ['최대', Math.max(...v)]];
+  const items: [string, number][] = [...(currentLabel === null ? [] : [[currentLabel, v[v.length - 1]] as [string, number]]), ['평균', average(v)], ['최대', Math.max(...v)]];
   return <ChartStats items={items.map(([label, value]) => ({ label, value: valueFormatter(value), unit }))} />;
 }
 

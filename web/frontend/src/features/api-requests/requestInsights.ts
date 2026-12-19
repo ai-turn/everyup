@@ -32,14 +32,28 @@ export interface RecentVerdict {
 export const ABSOLUTE_HIGH_ERROR_RATE = 20;
 
 /**
+ * 요청이 이보다 적으면 오류율(%)로 말하지 않고 건수로 말하며 판정을 붙이지 않는다.
+ * 1건이 실패하면 `오류율 100% · 오류율 높음`이 되어 한 번의 실패가 장애처럼 읽혔다.
+ */
+export const MIN_RATE_REQUESTS = 20;
+
+/** 표본이 적으면(`MIN_RATE_REQUESTS` 미만) 오류를 건수로 쓴다 — `1건 중 1건 실패`. 아니면 null(오류율로 쓴다). */
+export function fewRequestsText(count: number, errorCount: number): string | null {
+  if (count === 0 || count >= MIN_RATE_REQUESTS) return null;
+  return errorCount === 0 ? `요청 ${count}건 · 실패 없음` : `${count}건 중 ${errorCount}건 실패`;
+}
+
+/**
  * 최근 10분을 평소와 견준다. 오류율이 1% 이상이면서 평소의 두 배 이상이거나, p95가 평소의 두 배 이상이면 평소보다 높음.
  * 평소 값이 없으면 오류율 1% 이상만 본다.
  * 평소를 넘지 않아도 오류율이 20% 이상이면 `오류율 높음`이다: 평소도 높았다는 것이 지금 괜찮다는 뜻은 아니다.
- * 요청이 없으면 판정하지 않는다. 0건은 "이상 없음"이 아니다(DESIGN.md §2.8).
+ * 요청이 없으면 판정하지 않는다. 0건은 "이상 없음"이 아니다(DESIGN.md §2.8). 요청이 `MIN_RATE_REQUESTS`건 미만이어도 판정하지 않는다.
  */
 export function judgeRecent(recent: RecentStats, baseline: Baseline): RecentVerdict {
   if (recent.count === 0) return { verdict: null, errorRate: null };
   const errorRate = Math.round((recent.errorCount / recent.count) * 1000) / 10;
+  // 표본이 적으면 판정하지 않는다: 몇 건으로는 평소보다 높은지도, 오류율이 높은지도 말할 수 없다(수치는 건수로 쓴다).
+  if (recent.count < MIN_RATE_REQUESTS) return { verdict: null, errorRate };
   const errorsHigh = errorRate >= 1 && (baseline.errorRate === null || errorRate >= 2 * baseline.errorRate);
   const latencyHigh = recent.p95 !== null && baseline.p95 !== null && recent.p95 >= 2 * baseline.p95;
   if (errorsHigh || latencyHigh) return { verdict: '평소보다 높음', errorRate };

@@ -26,6 +26,8 @@ interface DirectConnectionMetaProps {
   statusAside?: ReactNode;
   /** 탭이 정한 상태(탭의 상태 점과 같은 판정). 이전 정보이면 마지막 수집 시각을 숨긴다. */
   status: PanelStatus;
+  /** 상태 표지(모양과 이름)를 그린다. 바로 위 머리말이 같은 상태와 원인을 이미 말하면 끈다(서버 인프라 탭). */
+  showStatusLight?: boolean;
 }
 
 export function DirectConnectionMeta({
@@ -40,6 +42,7 @@ export function DirectConnectionMeta({
   statusDetail,
   statusAside,
   status,
+  showStatusLight = true,
 }: DirectConnectionMetaProps) {
   return (
     <DetailMeta
@@ -50,7 +53,7 @@ export function DirectConnectionMeta({
         <>
           {/* 상태 묶음과 조작 묶음을 나눈다. 한 줄의 flex-wrap에 섞여 있으면 폭에 따라 `마지막 수신`과 버튼이 아무 데서나 꺾였다. */}
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <StatusLight tone={status.tone} label={status.label} />
+            {showStatusLight && <StatusLight tone={status.tone} label={status.label} />}
             {status.detail && <span>{status.detail}</span>}
             {statusDetail}
             {/* 아직 받지 않았으면 상태(`수신 대기`)가 이미 말한다. 같은 말을 두 번 두지 않는다. */}

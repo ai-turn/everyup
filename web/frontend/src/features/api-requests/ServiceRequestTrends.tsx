@@ -7,9 +7,9 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea, ReferenceLine,
 } from 'recharts';
 import {
-  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartLegend, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
-  fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineProps, niceTicks, niceYAxis, timeXAxisProps,
-  tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type LevelMark, type TooltipPayloadItem,
+  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
+  fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
+  tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type EndLabel, type LevelMark, type TooltipPayloadItem,
   plotInset, type Point, type SpanLabel,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
@@ -20,13 +20,13 @@ import { Skeleton } from '../../components/skeleton';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatDuration, withUnit } from '../../utils/incidentFormat';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
-import { RANGE_BUCKETS, RANGE_LABEL, RECENT_MINUTES, judgeRecent, type RequestIncident } from './requestInsights';
+import { RANGE_BUCKETS, RANGE_LABEL, RECENT_MINUTES, fewRequestsText, judgeRecent, type RequestIncident } from './requestInsights';
 import { Equal, TrendingUp, TriangleAlert } from 'lucide-react';
 import { loadRecentRequestStatus, type RecentRequestStatus, type SummaryFetch } from './recentRequestStatus';
 
 /**
  * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(`ok`), 3xx·기타 빗금(`wait`).
- * 쌓은 막대와 범례 칩이 같은 표지를 쓴다.
+ * 쌓은 막대와 툴팁이 같은 표지를 쓴다. 분류 이름은 범례 칩 대신 그 분류의 마지막 막대 위 이름표다(5xx·4xx는 그 상태색 글자).
  */
 const STATUS_MARK: Record<ClassKey, LevelMark> = {
   c2: { ...LEVEL_MARK.info, color: 'var(--ok)' },
@@ -45,13 +45,18 @@ const CLASSES: { key: ClassKey; label: string }[] = [
 // against the same hours last week. A week is a whole number of buckets for every
 // range, so shifted buckets land on the same slots.
 const WEEK_MS = 7 * 24 * 3600_000;
-/** 두 단의 높이: 요청 수 막대가 주인공이고 p95 선은 그 아래 보조 단이다. 두 단을 합쳐 CHART_HEIGHT(220)에 가깝다. */
-const LINE_HEIGHT = 92;
+/**
+ * 두 단의 높이: 요청 수 막대(130px)가 주인공이고 p95 선(120px, 시간 눈금 포함)은 그 아래 보조 단이다.
+ * p95 단이 92px일 때 플롯이 48px이라 급등이 납작했다(2026-12-19).
+ */
+const LINE_HEIGHT = 120;
+/** 요청 수 축의 최소 상한(건). 1건이 플롯을 꽉 채운 막대가 되어 큰 사건처럼 보였다(표의 `TrendCells` minScale과 같은 생각). */
+const MIN_COUNT_SCALE = 4;
 /** 두 단의 Y축 폭. 같아야 두 플롯의 시간축이 한 줄에 선다(장애 띠 라벨의 위치 계산도 이 값을 쓴다). */
 const Y_WIDTH = 52;
-/** 위 단의 0 눈금과 아래 단의 맨 위 눈금이 맞닿지 않게 두 단 사이를 띄운다(위 6 + 아래 14). */
+/** 위 단의 0 눈금과 아래 단의 맨 위 눈금 사이에는 아래 단 이름(`p95 응답 시간 · ms`) 줄이 선다. */
 const BAR_MARGIN = { ...CHART_MARGIN, bottom: 6 } as const;
-const LINE_MARGIN = { ...CHART_MARGIN, top: 14 } as const;
+const LINE_MARGIN = CHART_MARGIN;
 const BAR_INSET = plotInset(BAR_MARGIN, Y_WIDTH, 0);
 const LINE_INSET = plotInset(LINE_MARGIN, Y_WIDTH);
 
@@ -244,6 +249,8 @@ function ServiceRequestTrends({
   const totalCount = buckets.reduce((sum, b) => sum + b.count, 0);
   const totalErrors = buckets.reduce((sum, b) => sum + b.errorCount, 0);
   const errorRate = totalCount > 0 ? (totalErrors / totalCount) * 100 : 0;
+  // 요청이 적으면 오류율 대신 오류 건수다(상태 줄과 같은 기준, `fewRequestsText`). 1건 중 1건이 `오류율 100.0%`로 읽혔다.
+  const fewRequests = fewRequestsText(totalCount, totalErrors) !== null;
   const maxP95 = Math.max(0, ...buckets.filter((b) => b.timed > 0).map((b) => b.p95));
   const classTotals = CLASSES.map((cls) => ({ ...cls, total: data.reduce((sum, row) => sum + row[cls.key], 0) })).filter((cls) => cls.total > 0);
   const prevCounts = data.flatMap((d) => (d.prevCount === null ? [] : [d.prevCount]));
@@ -253,15 +260,19 @@ function ServiceRequestTrends({
   // 기간 합계는 차트 머리의 통계다. 상태 줄의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다.
   const stats = <ChartStats period={`${RANGE_LABEL[range]} 합계`} items={[
     { label: '요청', value: totalCount.toLocaleString(), unit: '건' },
-    { label: '오류율', value: errorRate.toFixed(1), unit: '%' },
+    fewRequests ? { label: '오류', value: totalErrors.toLocaleString(), unit: '건' } : { label: '오류율', value: errorRate.toFixed(1), unit: '%' },
     ...(anyLatency ? [{ label: 'p95 최고', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
   ]} />;
-  const legend = [
-    ...classTotals.map((cls) => ({ label: cls.label, mark: STATUS_MARK[cls.key] })),
-    ...(anyLatency ? [{ label: 'p95 (ms)', color: theme.primaryColor }] : []),
-  ];
-  // 겹친 표시의 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포, 지난주 점선 끝에 `지난주`.
+  const countAxis = niceYAxis(Math.max(maxCount, MIN_COUNT_SCALE), '건');
+  // 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포, 지난주 점선 끝에 `지난주`, 상태 분류는 그 분류가 있는 마지막 막대 위.
   const prevCount = data.map((d): Point => [d.t, d.prevCount]);
+  const classEnds: EndLabel[] = classTotals.map((cls) => {
+    const below = CLASSES.slice(0, CLASSES.findIndex((other) => other.key === cls.key) + 1);
+    return {
+      id: cls.key, text: cls.label, tone: cls.key === 'c5' ? 'crit' : cls.key === 'c4' ? 'attn' : 'muted',
+      points: data.map((d): Point => [d.t, d[cls.key] > 0 ? below.reduce((sum, other) => sum + d[other.key], 0) : null]),
+    };
+  });
   const prevP95 = data.map((d): Point => [d.t, d.prevP95]);
   const spans: SpanLabel[] = [
     ...incidents.map((incident) => ({
@@ -312,17 +323,16 @@ function ServiceRequestTrends({
       <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`건 / ${bucketMins}분`} right={controlledRange ? stats : <TimeRangePicker value={range} onChange={setLocalRange} />}
         description={controlledRange ? undefined : stats}>
         <div className="space-y-label">
-          <ChartLegend items={legend} />
           <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 봅니다.' : ''}`}
             className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
             {spans.length > 0 && <ChartSpanRow left={Y_WIDTH + BAR_MARGIN.left} right={BAR_MARGIN.right} x={timeWindow} spans={spans} />}
-            <div className="relative h-28 sm:h-[150px]">
+            <div className="relative h-28 sm:h-[130px]">
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                 {levelPatterns(patterns, STATUS_MARK)}
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, timeWindow)} hide />
-                <YAxis {...yAxisProps(theme, Y_WIDTH)} {...niceYAxis(maxCount)} tickFormatter={(v) => formatAxisValue(v)} allowDecimals={false} />
+                <YAxis {...yAxisProps(theme, Y_WIDTH)} {...countAxis} tickFormatter={(v) => formatAxisValue(v)} allowDecimals={false} />
                 {tooltip}
                 {marks}
                 {CLASSES.map((cls) => (
@@ -330,25 +340,29 @@ function ServiceRequestTrends({
                   <Bar key={cls.key} dataKey={cls.key} stackId="requests" name={cls.label} fill={STATUS_MARK[cls.key].color}
                     shape={levelBarShape(STATUS_MARK[cls.key], levelPatternId(patterns, cls.key))} isAnimationActive={false} />
                 ))}
-                {prevCounts.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevCount" name="요청 · 지난주" strokeDasharray="4 3" />}
+                {prevCounts.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevCount" name="요청 · 지난주" strokeDasharray="4 3" dot={lineDot(theme.tickColor, data.map((d) => d.prevCount), { hollow: true })} />}
               </ComposedChart>
             </ResponsiveContainer>
-            {prevCounts.length > 0 && <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={niceYAxis(maxCount).domain}
-              curves={[prevCount]} areas={[data.map((d) => [d.t, d.count])]} ends={[{ id: 'prev', text: '지난주', points: prevCount }]} />}
+            <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={countAxis.domain} curves={prevCounts.length > 0 ? [prevCount] : []}
+              areas={[data.map((d) => [d.t, d.count])]} ends={[...classEnds, ...(prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : [])]} />
             </div>
             {anyLatency && (
               <div className="relative">
+              {/* 단 이름: 두 단의 눈금(건과 ms)이 이어 붙어 `0` 바로 아래 `10,000`이 같은 축처럼 읽혔다. 단위도 여기에 한 번 쓴다. */}
+              <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>p95 응답 시간 · ms</p>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                   <CartesianGrid {...gridProps(theme)} />
                   <XAxis {...timeXAxisProps(theme, timeWindow)} />
-                  {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 92px 안에서 글자가 겹쳤다.
-                      눈금은 차트 머리의 `p95 최고 1,032ms`와 같은 쉼표 숫자이고 단위는 범례(`p95 (ms)`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
+                  {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 글자가 겹쳤다.
+                      눈금은 차트 머리의 `p95 최고 1,032ms`와 같은 쉼표 숫자이고 단위는 단 이름(`p95 응답 시간 · ms`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
                   <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v: number) => v.toLocaleString()} />
                   {tooltip}
                   {marks}
-                  <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95" name="p95" />
-                  {prevP95s.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevP95" name="p95 · 지난주" strokeDasharray="4 3" />}
+                  {/* 앞뒤 구간에 요청이 없는 값은 선이 생기지 않는다 — 점을 찍는다(요청 1건의 p95 5,001ms가 보이지 않았다).
+                      지난주는 고리이고 먼저 그린다: 같은 자리의 지금 값 점을 덮어 지난주 점만 보였다. */}
+                  {prevP95s.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevP95" name="p95 · 지난주" strokeDasharray="4 3" dot={lineDot(theme.tickColor, data.map((d) => d.prevP95), { hollow: true })} />}
+                  <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95" name="p95" dot={lineDot(theme.primaryColor, data.map((d) => d.p95))} />
                 </ComposedChart>
               </ResponsiveContainer>
               {prevP95s.length > 0 && <ChartAnnotations inset={LINE_INSET} x={timeWindow} y={latencyAxis(maxLatency).domain}
@@ -388,8 +402,10 @@ function RequestNowLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFet
   }
   const { recent, baseline } = result;
   const { verdict, errorRate } = judgeRecent(recent, baseline);
+  // 요청이 적으면 오류율 대신 `1건 중 1건 실패`다(판정도 없다, judgeRecent).
+  const errors = fewRequestsText(recent.count, recent.errorCount) ?? (recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRate}%`);
   const figures = recent.count === 0 ? ['요청 없음']
-    : [recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRate}%`, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
+    : [errors, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
   const VerdictIcon = verdict === '평소보다 높음' ? TrendingUp : verdict === '오류율 높음' ? TriangleAlert : Equal;
   return (
     // 기간이 수치보다 먼저다: 아래 차트 머리의 `6시간 합계 · 오류율`과 기준이 다르다는 것을 숫자를 읽기 전에 안다.
@@ -425,10 +441,14 @@ function pointText(p: ChartPoint, pickable: boolean) {
     ...(p.p95 === null ? [] : [`p95 ${withUnit(String(p.p95), 'ms')}`]), ...(pickable ? ['Enter로 이 구간만 보기'] : [])].join(', ');
 }
 
-/** p95 단의 Y축: 눈금 셋. `niceYAxis`는 넷이라 92px 단에서 겹친다. */
+/**
+ * p95 단의 Y축: 눈금 셋(0·중간·상한). 상한은 넷으로 나눈 nice 눈금의 맨 위라 최댓값 바로 위다(5,001 → 6,000).
+ * 둘로 나누면 5,001이 10,000 축의 절반 높이였다.
+ */
 function latencyAxis(max: number) {
-  const ticks = niceTicks(max, 2);
-  return { domain: [0, ticks[ticks.length - 1]] as [number, number], ticks, interval: 0 } as const;
+  const ticks = niceTicks(max);
+  const top = ticks[ticks.length - 1];
+  return { domain: [0, top] as [number, number], ticks: [0, top / 2, top], interval: 0 } as const;
 }
 
 function errorRatePct(b: ApiRequestStatBucket): number {

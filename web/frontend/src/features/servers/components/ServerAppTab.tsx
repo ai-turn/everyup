@@ -9,6 +9,7 @@ import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTel
 import { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
 import { connectAction, connectDone, connectName } from '../../connections/connectCopy';
 import { DockerLogsSection, DockerRequestsSection } from '../../docker/DockerDataSections';
+import { LogRangeControl } from '../../logs/logRangeControl';
 import { ServerMetrics } from '../../metrics/ServerMetrics';
 import { AppTabPanel } from '../app/AppTabPanel';
 import { DEFAULT_APP_TAB } from '../app/appTabs';
@@ -99,13 +100,14 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   // 휴대폰의 앱 범위 줄에서는 연결을 더보기에 둔다. 기간 옆의 `+` 아이콘만으로는 무엇을 더하는지 알 수 없었다(2026-12-18 점검).
   const wide = useBreakpoint('sm');
   const scopeAction = wide ? connectButton('secondary', true) : <OverflowMenu items={[{ label, icon: Plus, onSelect: openSetup }]} />;
+  const logsRangeInFilters = wide && capability === 'logs';
   // Docker Collector가 컨테이너의 로그·요청·메트릭을 모으면 그것도 이 탭의 본문이다(ADR 0012). 앱 데이터 아래에 둔다.
   // 탭의 상태·낭독 개수와 같은 판정(dockerCollects)이라, 탭은 수집 중인데 본문은 `연결하세요`인 일이 없다.
   const docker = dockerCollects(row.targets, capability) ? row.targets.docker : undefined;
   const dockerSection = docker && (capability === 'logs'
     ? <DockerLogsSection serverId={serverId} agentId={docker.id} containers={row.targets.containers} refreshKey={refreshToken} />
     : capability === 'api'
-      ? <DockerRequestsSection agentId={docker.id} refreshKey={refreshToken} range={range} />
+      ? <DockerRequestsSection agentId={docker.id} serverId={serverId} containers={row.targets.containers} refreshKey={refreshToken} range={range} />
       : null);
 
   const content = () => {
@@ -132,10 +134,13 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     return (
       <div className="space-y-section">
         <div className="space-y-heading">
+          {/* 넓은 화면의 로그 탭은 기간을 로그 필터 줄의 `실시간` 앞에 둔다(LogRangeControl). 범위 줄에는 앱·상태·연결만 남는다. */}
           <AppScopeBar serverId={serverId} capability={capability} items={items} selected={selected} onSelect={selectApp}
-            range={range} onRangeChange={setRange} action={scopeAction} />
-          <AppScopeData key={selected.app.id} app={selected.app} capability={capability} range={range} refreshToken={refreshToken}
-            traceId={searchParams.get('traceId') ?? undefined} onChanged={onChanged} monitors={row.targets.monitors} />
+            range={range} onRangeChange={logsRangeInFilters ? undefined : setRange} action={scopeAction} />
+          <LogRangeControl.Provider value={logsRangeInFilters ? setRange : null}>
+            <AppScopeData key={selected.app.id} app={selected.app} capability={capability} range={range} refreshToken={refreshToken}
+              traceId={searchParams.get('traceId') ?? undefined} onChanged={onChanged} monitors={row.targets.monitors} />
+          </LogRangeControl.Provider>
         </div>
         {dockerSection}
       </div>
@@ -164,7 +169,8 @@ export function ScopeBar({ children, meta, range, onRangeChange, action, compact
   children: ReactNode;
   meta?: ReactNode;
   range: GlobalTimeRange;
-  onRangeChange: (range: GlobalTimeRange) => void;
+  /** 없으면 기간을 그리지 않는다(넓은 화면의 로그 탭은 필터 줄에 둔다). */
+  onRangeChange?: (range: GlobalTimeRange) => void;
   action: ReactNode;
   compact?: boolean;
 }) {
@@ -175,7 +181,7 @@ export function ScopeBar({ children, meta, range, onRangeChange, action, compact
       {meta && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 type-body max-sm:order-last max-sm:w-full">{meta}</div>}
       {/* 휴대폰의 기간은 칸의 좌우 여백을 줄여 대상 선택기와 한 줄에 들어간다. */}
       <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
-        <div className="max-sm:[&_button]:px-2.5"><TimeRangePicker value={range} onChange={onRangeChange} /></div>
+        {onRangeChange && <div className="max-sm:[&_button]:px-2.5"><TimeRangePicker value={range} onChange={onRangeChange} /></div>}
         {action}
       </div>
     </div>
@@ -193,7 +199,7 @@ export function AppScopeBar({ serverId, capability, items, selected, onSelect, r
   selected: AppScopeItem;
   onSelect: (id: string) => void;
   range: GlobalTimeRange;
-  onRangeChange: (range: GlobalTimeRange) => void;
+  onRangeChange?: (range: GlobalTimeRange) => void;
   action: ReactNode;
 }) {
   const { app, status } = selected;

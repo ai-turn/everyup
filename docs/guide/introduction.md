@@ -16,8 +16,8 @@ Collector로 보냅니다. Linux Docker 호스트라면 그 서버에 선택 통
 | **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크를 Web으로 전송 | 모니터링할 각 서버 |
 | **Docker Collector** (선택) | Docker 컨테이너 자동 발견, 컨테이너 상태, 로그, 호스트 메트릭 | 모니터링할 각 Docker 호스트 |
 
-![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 178건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-light.webp){.only-light width=1440 height=900}
-![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 178건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-dark.webp){.only-dark width=1440 height=900}
+![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 178건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
+![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 178건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
 ## 핵심 기능
 

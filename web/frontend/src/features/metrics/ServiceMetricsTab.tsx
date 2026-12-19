@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, type GlobalTimeRange } from '../../components/common';
+import { Button, ButtonLink, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
@@ -119,14 +119,15 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   };
   const openMetric = (meta: OtelMetricName) => query.update({ metricTarget: multi ? target.id : null, metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
 
-  // 대상 이름(h2 링크) · 앱/컨테이너 · 수집 상태 · 마지막 수신. 앱 상세는 머리말이 같은 것을 보여 두지 않는다.
+  // 대상 이름(h2 링크) · 앱/컨테이너 · 수집 상태 · 마지막 수신. 앱·컨테이너 상세는 머리말이 상태를 보여 두지 않는다
+  // (컨테이너 상세에만 `수집 중` 줄이 남아 머리말의 `장애`와 엇갈렸다).
   const { receivedAt, collection } = health ? metricHealthCollection(health, active) : { receivedAt: undefined, collection: undefined };
-  const header = (target.to || source.kind === 'agent') && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-text-muted" aria-label={`${target.name || noun} 메트릭 수집 현황`}>
-    {target.to && <><h2 className="type-section-title text-text wrap-anywhere"><Link className="link-underline" to={target.to}>{target.name}</Link></h2><span>{noun}</span></>}
+  const header = target.to ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-text-muted" aria-label={`${target.name || noun} 메트릭 수집 현황`}>
+    <h2 className="type-section-title text-text wrap-anywhere"><Link className="link-underline" to={target.to}>{target.name}</Link></h2><span>{noun}</span>
     {collection && <StatusLight {...collection} />}
     {receivedAt && <span>마지막 수신 <time dateTime={receivedAt}>{formatClock(receivedAt, true)}</time></span>}
     {loading && health && <span role="status">상태 갱신 중…</span>}
-  </div>;
+  </div> : null;
 
   // 대상 머리 → 차트 격자 12px(title, 구역 제목 → 내용).
   if (!health) {
@@ -153,7 +154,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
       // 검색에 맞는 지표가 없으면 묶음을 숨긴다. 모든 대상이 비면 보드가 빈 상태를 한 번 보인다(대상마다 같은 안내가 겹쳤다).
       : visible.length === 0 ? null
         : <div className="metric-grid">{names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(meta)} className="min-w-0">{chart(meta)}</div>)}</div>}
-    {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} />}
+    {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} range={window.range} />}
   </section>;
 }
 
@@ -161,8 +162,8 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
  * 차트 하나의 상세 보기(시리즈별 통계·분포·탐색 조건). 보드 위 대화 상자라 뒤의 차트는 그대로다.
  * 주소의 metric·metricType·metricUnit(+metricTarget)으로 열려 링크로 바로 열리고, 뒤로 가기·Esc·닫기로 닫힌다.
  */
-function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen }: {
-  metrics: OtelMetricName[]; targetName?: string; alertTarget: AlertTarget;
+function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }: {
+  metrics: OtelMetricName[]; targetName?: string; alertTarget: AlertTarget; range: GlobalTimeRange;
   chart: (meta: OtelMetricName, expanded?: boolean) => ReactNode; onOpen: (meta: OtelMetricName) => void;
 }) {
   const query = useMetricQuery();
@@ -184,12 +185,16 @@ function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen }: {
       onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
       {...backdropDismiss(close)}
       className={`m-auto w-full max-w-6xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
-      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
-        <div className="min-w-0">
+      {/* 좁으면 기간·알림 추가·닫기가 제목 아래 줄로 간다(제목이 50px로 눌리지 않게). */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
+        <div className="min-w-0 flex-1 basis-60">
           <h2 id={titleId} className="type-card-title text-text wrap-anywhere">{opened ? metricTitle(opened) : query.metric}</h2>
-          {targetName && <p className="mt-intra type-caption text-text-muted wrap-anywhere">{targetName}</p>}
+          {/* 원래 OTel 이름은 여기 한 곳에만 mono로 보인다(카드 제목은 표시 이름). */}
+          <p className="mt-intra type-caption text-text-muted wrap-anywhere">{targetName && `${targetName} · `}<span className="font-mono">{opened?.metricName ?? query.metric}</span></p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {/* 보드와 같은 기간(주소의 range). 바꾸면 뒤의 보드도 같은 기간으로 바뀐다. */}
+          <TimeRangePicker size="sm" value={range} onChange={next => query.update({ range: next }, true)} />
           {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
           {opened && <ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 추가</ButtonLink>}
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />

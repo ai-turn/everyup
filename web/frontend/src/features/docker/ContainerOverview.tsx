@@ -23,7 +23,8 @@ export function IncidentFigures({ service, refreshKey }: { service: AgentService
   const resolved = (incidents ?? []).filter((incident) => !incident.active).length;
   const meta = [`재시작 ${service.restartCount ?? 0}회`, incidents ? `7일 장애 ${incidents.length}건 · 복구 ${resolved}건` : '7일 장애 확인 불가'];
   return (
-    <section aria-label="장애 현황" className="flex flex-col gap-label rounded-lg border border-border bg-surface p-4">
+    // 테두리 카드가 아니다: 카드 안쪽 16px 때문에 수치가 바로 아래 업타임 수치와 다른 세로선에 섰다(2026-12-19).
+    <section aria-label="장애 현황" className="flex flex-col gap-label">
       <div className="flex flex-wrap gap-x-6 gap-y-label">
         <Stat label="응답 없음 지속" value={<span className="tabular-nums text-crit-text">{active ? formatDuration(active.durationSec) : '-'}</span>} />
         <Stat label="마지막 정상 응답" value={<span className="tabular-nums">{active ? formatClock(active.startedAt, true) : '-'}</span>} />

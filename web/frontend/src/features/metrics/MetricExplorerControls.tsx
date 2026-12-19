@@ -43,7 +43,8 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
           <span role="img" aria-label="초당 증가량 계산 기준" className="inline-flex h-11 w-8 items-center justify-center rounded-md text-text-muted sm:h-9"><Info /></span>
         </Tooltip>}
       </>}
-      <Button size="md" {...toggle('filter')}><ChevronRight className={open === 'filter' ? 'rotate-90' : undefined} />Attribute 필터{filterCount ? ` (${filterCount})` : ''}</Button>
+      {/* 줄 맨 앞의 ghost 버튼은 안쪽 여백(14px)만큼 당겨 꺾쇠가 위 줄 글자와 같은 선에서 시작한다. */}
+      <Button size="md" className={sum ? undefined : '-ml-3.5'} {...toggle('filter')}><ChevronRight className={open === 'filter' ? 'rotate-90' : undefined} />Attribute 필터{filterCount ? ` (${filterCount})` : ''}</Button>
       <Button size="md" {...toggle('series')}><ChevronRight className={open === 'series' ? 'rotate-90' : undefined} />시리즈 선택 ({selected.length}/{data?.series.length ?? 0}{data?.seriesTruncated ? '+' : ''})</Button>
       {Object.entries(filters).map(([name, val]) => <Button key={name} variant="secondary" size="md" className="max-w-full" aria-label={`${name} 필터 제거`} onClick={() => { const next = { ...filters }; delete next[name]; setFilters(next); }}><span className="min-w-0 truncate font-mono">{name}={JSON.stringify(val)}</span><X /></Button>)}
       {(query.attributes || query.series || query.mode !== null) && <Button variant="ghost" size="md" onClick={() => query.update({ metricAttributes: null, metricSeries: null, metricMode: null })}>메트릭 조회 초기화</Button>}

@@ -101,6 +101,7 @@ function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<F
             // react-doctor-disable-next-line prefer-html-dialog
             role="dialog"
             aria-modal={pushes ? undefined : true}
+            data-push-panel
             aria-labelledby={titleId}
             tabIndex={-1}
             // 전면 시트는 노치·홈 표시줄을 피한다(index.html의 viewport-fit=cover). 밀기 패널은 본문 옆이라 필요 없다.

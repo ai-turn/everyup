@@ -39,7 +39,7 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   await page.getByRole('combobox', { name: '종류' }).click();
   await page.getByRole('option', { name: '바디 열람' }).click();
   await expect(page).toHaveURL(/kind=body/);
-  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table.getByRole('row')).toHaveCount(3); // 머리 줄 + 날짜 묶음 머리 + 기록 1건
   await expect(table).toContainText('4f2a9c1e7b3d');
 
   // 검색과 기간.
@@ -48,7 +48,7 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   await page.getByRole('group', { name: '기간' }).getByRole('button', { name: '30일' }).click();
   await expect(table.getByText('Slack #old-alerts')).toBeVisible();
   await page.getByLabel('감사 로그 검색').fill('Storefront');
-  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table.getByRole('row')).toHaveCount(3); // 머리 줄 + 날짜 묶음 머리 + 기록 1건
   await expect(page.getByText('지난 30일 1건')).toBeVisible();
 
   // CSV는 지금 거르기 그대로.
