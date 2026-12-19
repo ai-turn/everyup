@@ -1,6 +1,7 @@
-import { useRef, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Skeleton } from '../skeleton/SkeletonBase';
+import { groupRows } from './tableGroups';
 import { HIDE_BELOW, STACKED_HEAD, isStacked, useVisibleColumnCount, type HideBelow } from './tableColumns';
 
 /** 표를 불러오는 동안의 자리. 머리 줄과 행 높이가 실제 표와 같아 다 불러온 뒤 아래 내용이 밀리지 않고, 화면 낭독기에는 불러오는 중이라고 알린다. */
@@ -18,6 +19,10 @@ export function ResourceTableSkeleton({ label, rows = 3 }: { label: string; rows
     </div>
   );
 }
+
+// 묶은 표의 hover: 행 링크가 있는 행과 그 펼침 행이 같이 채워진다(묶지 않은 표에서 tbody 하나가 하던 일).
+const GROUPED_HOVER = '[&:has([data-row-link]):hover]:bg-surface-hover [&:has([data-row-link]):has(+tr[data-details]:hover)]:bg-surface-hover';
+const GROUPED_DETAILS_HOVER = '[tr:has([data-row-link]):hover+&]:bg-surface-hover [tr:has([data-row-link])+&:hover]:bg-surface-hover';
 
 export interface ResourceColumn<T> {
   key: string;
@@ -37,12 +42,14 @@ export interface ResourceColumn<T> {
   render: (row: T) => ReactNode;
 }
 
-export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetails }: {
+export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetails, groupLabel }: {
   rows: T[];
   columns: ResourceColumn<T>[];
   rowKey: (row: T) => string | number;
   ariaLabel: string;
   renderDetails?: (row: T) => ReactNode;
+  /** 행 묶음의 이름(감사 로그의 `오늘`·`12월 17일`). 이웃한 행끼리 이름이 같으면 한 묶음이고, 묶음마다 머리 행을 둔다. 주지 않으면 묶지 않는다. */
+  groupLabel?: (row: T) => string;
 }) {
   // G안 목록: 카드 셸·헤더 배경 없이 흐린 12px 열 이름, 행마다 위 헤어라인, 맨 아래 선 하나(DESIGN.md §3.1). 행은 hover 채움으로 드러난다.
   // 장애 행을 채우지 않는다 — 상태는 행 앞의 모양과 상태 단어가 말한다.
@@ -52,11 +59,14 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   // 칸은 위쪽 맞춤이라, 칸에 바로 놓인 아이콘 버튼(더보기·펼치기, 28~44px)은 첫 줄(20px) 높이만큼만 자리를 차지하게 위아래를 당긴다.
   // 첫 줄의 가운데에 서고 행을 키우지 않는다(DESIGN.md §4.5 목록 행 높이). 2026-12-07까지는 가운데 맞춤이라 버튼이 행을 57px로 키웠다.
   const CONTROL = '[&>button]:align-top [&>button.h-11]:-my-3 sm:[&>button.h-11]:-my-2.5 [&>button.h-8]:-my-1.5 max-sm:[&>button.h-8]:-my-3 [&>button.h-7]:-my-1';
-  // 펼침 행은 보이는 열만큼만 걸친다.
+  // 펼침 행과 묶음 머리 행은 보이는 열만큼만 걸친다.
   const tableRef = useRef<HTMLTableElement>(null);
-  const span = useVisibleColumnCount(tableRef, columns.length, Boolean(renderDetails));
+  const span = useVisibleColumnCount(tableRef, columns.length, Boolean(renderDetails || groupLabel));
   // 1열 모드면 좁은 폭에서 머리 줄을 낭독기에만 남긴다(DESIGN.md §4.5).
   const stacked = isStacked(columns);
+  const cells = (row: T) => columns.map((column) =>
+    <td key={column.key} className={`min-w-0 px-4 py-2 ${CONTROL} ${column.align ? 'text-right tabular-nums' : 'text-left'} ${cls(column)}`}>{column.render(row)}</td>,
+  );
   // 행마다 tbody 하나: 펼친 상세 줄이 제 행과 함께 hover로 채워진다. 채움은 행 링크(`data-row-link`)가 있는 행에만 준다 —
   // 이동하지 않는 행이 누를 수 있어 보였다. 칸은 위쪽 맞춤이다: 줄을 바꾼 칸 옆의 값이 가운데로 내려앉아 첫 줄끼리 어긋났다.
   return <div className="@container table-bleed">
@@ -64,12 +74,24 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
       <thead className={`type-label-sm text-text-faint ${stacked ? STACKED_HEAD : ''}`}><tr>{columns.map((column) =>
         <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}><span>{column.label}</span></th>,
       )}</tr></thead>
-      {rows.map((row) => {
+      {groupLabel ? groupRows(rows, groupLabel).map(({ label, rows: members }) =>
+        // 묶음은 tbody 하나이고 머리는 scope="rowgroup"인 th다: 낭독기가 묶음 안의 칸을 읽을 때 날짜를 같이 읽는다.
+        // 그래서 hover 채움은 tbody가 아니라 행(과 바로 뒤 펼침 행)에 준다.
+        <tbody key={`${label}:${rowKey(members[0])}`}>
+          {/* 머리 모양은 발송 이력의 날짜 머리와 같다(DESIGN.md §4.5 날짜로 묶는 표). */}
+          <tr><th scope="rowgroup" colSpan={span} className="px-4 pt-4 pb-1.5 text-left type-caption text-text-muted @lg:pt-6">{label}</th></tr>
+          {members.map((row) => {
+            const details = renderDetails?.(row);
+            return <Fragment key={rowKey(row)}>
+              <tr {...tableRowLinkHandlers} className={`table-row-link border-t border-border align-top transition-colors ${GROUPED_HOVER}`}>{cells(row)}</tr>
+              {details && <tr data-details className={`transition-colors ${GROUPED_DETAILS_HOVER}`}><td colSpan={span} className="p-4">{details}</td></tr>}
+            </Fragment>;
+          })}
+        </tbody>,
+      ) : rows.map((row) => {
         const details = renderDetails?.(row);
         return <tbody key={rowKey(row)} className="[&:has([data-row-link]):hover>tr]:bg-surface-hover">
-          <tr {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors">{columns.map((column) =>
-            <td key={column.key} className={`min-w-0 px-4 py-2 ${CONTROL} ${column.align ? 'text-right tabular-nums' : 'text-left'} ${cls(column)}`}>{column.render(row)}</td>,
-          )}</tr>
+          <tr {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors">{cells(row)}</tr>
           {details && <tr className="transition-colors"><td colSpan={span} className="p-4">{details}</td></tr>}
         </tbody>;
       })}

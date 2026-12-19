@@ -183,10 +183,11 @@ function Uptime90({ serverId, monitorIds, refreshToken }: { serverId: string; mo
     }, (cause: unknown) => { if (alive) setError(getErrorMessage(cause)); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [key, refreshToken, attempt, several, monitorIds.length]);
-  // 머리 메타가 띠의 요약이다(`90일 · 최저 99.94% · 일부 실패 3일`). 띠 위 캡션 줄에 같은 `90일`을 또 쓰지 않고, 0일인 항목은 뺀다.
+  // 머리 메타가 띠의 요약이다(`90일 · 모니터 2개 중 최저 99.94% · 일부 실패 3일`). 띠 위 캡션 줄에 같은 `90일`을 또 쓰지 않고, 0일인 항목은 뺀다.
+  // 무엇의 최저인지는 지표 띠의 24시간 업타임 타일과 같은 말로 쓴다(`최저`만으로는 가장 나빴던 날로도 읽혔다).
   const ready = !loading && !error;
   const { partialDays, downDays } = historySummary(historySlots(days));
-  const meta = ['90일', ready && pct !== undefined ? `${several ? '최저 ' : ''}${pct.toFixed(2)}%` : null,
+  const meta = ['90일', ready && pct !== undefined ? `${several ? `모니터 ${monitorIds.length}개 중 최저 ` : ''}${pct.toFixed(2)}%` : null,
     ready && partialDays > 0 ? `일부 실패 ${partialDays}일` : null, ready && downDays > 0 ? `절반 이상 실패 ${downDays}일` : null].filter(Boolean).join(' · ');
   return (
     <Section label="업타임 90일" title="업타임" meta={meta}

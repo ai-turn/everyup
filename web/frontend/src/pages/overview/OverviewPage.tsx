@@ -355,7 +355,8 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
     outage,
     // 링크의 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(서버 머리말의 원인 링크와 같은 ::before).
     // 시간별 막대는 넓은 칸에만 둔다. 휴대폰의 반 칸에서는 막대가 값 아래 줄로 떨어져 옆 칸보다 한 줄 길었다. 시간별 수는 로그 화면이 보인다.
-    <Tile key="logs" label={<Link to={ALL_LOGS_PATH} className="relative inline-block link-underline before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그</Link>}
+    // 라벨은 옆 칸들과 같은 글자이고(밑줄 없음) 꺾쇠가 이동을 말한다: 네 칸 가운데 이 라벨만 밑줄 링크라 다른 칸과 단계가 달라 보였다(2026-12-19).
+    <Tile key="logs" label={<Link to={ALL_LOGS_PATH} className="relative inline-flex items-center gap-0.5 hover:text-text hover:underline hover:underline-offset-4 before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그<ChevronRight aria-hidden="true" className="size-3.5" /></Link>}
       value={errorTotal ?? '-'} unit={errorTotal === undefined ? undefined : '건'}
       chart={hourly.some((n) => n > 0) && <span className="hidden sm:contents"><Bars values={hourly} lastHour={lastHour} /></span>}
       foot={errorTotal === undefined ? '확인 불가' : `24시간 · 최근 1시간 ${hourly[hourly.length - 1] ?? 0}건`}
@@ -378,7 +379,8 @@ function ServersTile({ rows, statusUnknown, noServerList }: { rows: ServerRow[];
       value={<>{statusUnknown ? '-' : count('healthy')}<span className="type-stat text-text-faint"> / {rows.length}</span></>}
       foot={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {(['error', 'warn', 'idle'] as const).filter((tone) => !statusUnknown || count(tone) > 0).map((tone) => <ToneCount key={tone} tone={tone} n={count(tone)} />)}
-        {statusUnknown && <span>일부 확인 불가</span>}
+        {/* `일부 확인 불가`는 두 칸(진행 중 장애·정상 서버) 모두 foot의 마지막 줄이다. 한 칸은 같은 줄 끝, 다른 칸은 다음 줄로 떨어져 자리가 달랐다(2026-12-19). */}
+        {statusUnknown && <span className="basis-full whitespace-nowrap">일부 확인 불가</span>}
       </span>}
     />
   );
@@ -389,7 +391,7 @@ function outageFoot(statusUnknown: boolean, outageCount: number, longest: number
   if (outageCount === 0) return statusUnknown ? '확인 불가' : undefined;
   const parts = [longest > 0 ? `최장 ${formatDuration(longest)} 경과` : timelineFailed ? '경과 시간 확인 불가' : '', statusUnknown ? '일부 확인 불가' : ''].filter(Boolean);
   // 각 말은 줄 중간에서 끊지 않는다(정상 서버 칸의 상태 수와 같은 배치). 반 칸에서 `일부 확인 / 불가`로 갈렸다.
-  return parts.length > 0 ? <span className="flex flex-wrap gap-x-3 gap-y-1">{parts.map((part) => <span key={part} className="whitespace-nowrap">{part}</span>)}</span> : undefined;
+  return parts.length > 0 ? <span className="flex flex-wrap gap-x-3 gap-y-1">{parts.map((part) => <span key={part} className={`whitespace-nowrap ${part === '일부 확인 불가' ? 'basis-full' : ''}`}>{part}</span>)}</span> : undefined;
 }
 
 /** 요약 띠의 칸. 글자는 공용 Stat이다(라벨 → 값 4px, 보조 줄은 고정폭 숫자). */
@@ -398,11 +400,11 @@ function Tile({ value, foot, ...stat }: Omit<Parameters<typeof Stat>[0], 'detail
   return <div className={TILE}><Stat {...stat} value={<span className="tabular-nums">{value}</span>} detail={foot} /></div>;
 }
 
-/** 상태별 서버 수. 0이면 모양을 그리지 않는다(0건인 장애를 빨간 모양으로 보이지 않는다, §5.4). 자리는 남겨 줄이 흔들리지 않게 한다. */
+/** 상태별 서버 수. 0이면 같은 모양을 흐린 색으로 그린다(FilterChips와 같은 규칙, §5.4): 0건인 장애를 빨간 모양으로 보이지 않고, 빈 자리만 남기지도 않는다. */
 function ToneCount({ tone, n }: { tone: StatusTone; n: number }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${n > 0 ? STATUS_TEXT[tone] : 'text-text-faint'}`}>
-      {n > 0 ? <StatusShape tone={tone} size={8} /> : <span aria-hidden="true" className="size-2" />}{STATE_LABEL[tone]} {n}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${n > 0 ? STATUS_TEXT[tone] : 'text-text-faint'}`}>
+      <StatusShape tone={tone} muted={n === 0} size={8} />{STATE_LABEL[tone]} {n}
     </span>
   );
 }
@@ -440,7 +442,8 @@ function Bars({ values, lastHour }: { values: number[]; lastHour: number }) {
 }
 
 /** 살펴볼 서버 표의 열(목록 컨테이너 기준, §4.8). 좁으면 이름 · 원인(둘째 줄) · 띠와 업타임(셋째 줄) · 상태 두 칸이다. */
-const COLS = 'grid-cols-[minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,12rem)_6rem_minmax(0,1fr)_4.5rem_15.5rem]';
+// 끝 열은 업타임 띠 144px + 12px + 숫자 56px다. 아래 업타임 모니터 목록의 띠와 폭·시작점이 같다(2026-12-19, 전에는 180px이라 36px 어긋났다).
+const COLS = 'grid-cols-[minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,12rem)_6rem_minmax(0,1fr)_4.5rem_13.25rem]';
 /** 행의 모양은 ResourceTable과 같다: 위 헤어라인, 글자와 선은 본문 정렬선 안, hover 채움만 16px 바깥(fill-bleed), 칸은 위에 맞춘다. */
 const ROW = 'fill-bleed grid gap-4 border-t border-border py-3 text-text transition-colors hover:bg-surface-hover active:bg-surface-active';
 
@@ -478,7 +481,7 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
           const seriesFailed = row.targets.monitors.some((monitor) => bucketFailures.has(monitor.id));
           const hasUptime = seriesFailed || series.length > 0 || row.uptime !== undefined;
           const uptime = <>
-            {seriesFailed ? <BucketsFailed /> : series.length > 0 && <UptimeStrip buckets={worstBuckets(series)} className="w-24 @4xl:w-45" />}
+            {seriesFailed ? <BucketsFailed /> : series.length > 0 && <UptimeStrip buckets={worstBuckets(series)} className="w-24 @4xl:w-36" />}
             {row.uptime !== undefined && <span className="tabular-nums type-caption text-text-muted @4xl:min-w-14 @4xl:text-right"><span className="sr-only">가장 낮은 모니터 업타임 </span>{row.uptime.toFixed(2)}%</span>}
           </>;
           return (

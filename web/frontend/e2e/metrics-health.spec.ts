@@ -16,12 +16,12 @@ test('a breached metric leads a large grid and pins survive reload', async ({ pa
   // 지표가 12개를 넘으면 검색창이 있다.
   await expect(page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' })).toBeVisible();
   // 이름순으로 맨 끝인 custom.19가 기준을 넘어 맨 앞이고, 카드의 상태 표지와 맨 위 상태 줄이 그 지표를 말한다.
-  await expect(unpinned.first()).toHaveAccessibleName('custom.19 고정');
+  await expect(unpinned.first()).toHaveAccessibleName('Custom 19 고정');
   await expect(page.getByText('기준 초과', { exact: true })).toHaveCount(1);
-  await expect(page.getByRole('status').filter({ hasText: /기준 있는 \d+개 중 1개 초과|22개 지표 중 1개 기준 초과/ })).toContainText('custom.19');
-  await page.getByRole('button', { name: 'custom.19 고정', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: /기준 있는 \d+개 중 1개 초과|22개 지표 중 1개 기준 초과/ })).toContainText('Custom 19');
+  await page.getByRole('button', { name: 'Custom 19 고정', exact: true }).click();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'custom.19 고정 해제', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Custom 19 고정 해제', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // 한도는 늘 붙은 안내 문구가 아니라 다 찼을 때 꺼진 고정 버튼의 툴팁이 말한다.
   for (let i = 0; i < 3; i++) await unpinned.first().click();
   await expect(page.getByRole('button', { name: / 고정 해제$/ })).toHaveCount(4);

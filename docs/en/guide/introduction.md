@@ -18,8 +18,8 @@ container state, logs, and host resources in one install without changing your a
 | **Standard OpenTelemetry Collector** | Sends server CPU, memory, disk, and network to Web | Each server you monitor |
 | **Docker Collector** (optional) | Docker discovery, container state, logs, host metrics | Each Docker host you monitor |
 
-![The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 178 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.](/images/home/slide-overview-light.webp){.only-light width=1440 height=900}
-![The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 178 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.](/images/home/slide-overview-dark.webp){.only-dark width=1440 height=900}
+![The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 196 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
+![The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 196 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
 ::: info
 The dashboard interface is Korean only. These docs cover setup and
@@ -53,8 +53,8 @@ that time. A **span** records one operation in a request's trace.
 
 Pick a theme under **테마** (Theme) in **환경 설정** (Settings). **시스템 설정** (System setting) follows your OS light or dark setting, and eight more themes are available.
 
-![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){.only-light width=745 height=326}
-![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-dark.webp){.only-dark width=745 height=326}
+![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){.only-light width=592 height=326}
+![The theme choice in 환경 설정 (Settings): nine swatch cards, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-dark.webp){.only-dark width=592 height=326}
 
 ## What Gets Collected
 

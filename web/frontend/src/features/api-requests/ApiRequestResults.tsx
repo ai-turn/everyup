@@ -24,7 +24,8 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
       <div className="flex min-h-8 min-w-0 items-center gap-2 max-sm:min-h-11">
         <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
         {/* 긴 경로는 말줄임하고, 잘렸을 때만 버튼 자기 포커스·hover로 전체 경로를 읽는다(Tooltip overflow). */}
-        {/* 남은 폭을 다 차지하지 않는다: `오류`가 트레이스 없는 행처럼 경로 바로 옆에 선다. 버튼의 -ml-3은 이 감싸개가 갖는다:
+        {/* 경로 뒤 `오류` 글자는 없앴다: 오류 묶음은 4xx도 세는데 이 글자는 5xx에만 붙어 엇갈렸다. 상태 코드 색이 4xx·5xx를 가른다(2026-12-19).
+            버튼의 -ml-3은 이 감싸개가 갖는다:
             버튼에 있으면 감싸개가 버튼보다 12px 좁아지고 max-w-full(감싸개의 100%)이 경로를 그만큼 잘라 `/v1/ord…`가 되었다(2026-12-13). */}
         {traceId ? <div className="-ml-3 min-w-0"><Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
           aria-label={`${req.path} 트레이스 상세 열기, ${req.method.toUpperCase()} ${req.statusCode}`}
@@ -33,7 +34,6 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
           <span data-overflow className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{req.path}</span>
         </Button></Tooltip></div>
           : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}
-        {req.isError && <span className="shrink-0 text-crit-text">오류</span>}
       </div>
       {/* 실패 원인(span status message). 두 줄까지 보이고, 잘리면 포커스·hover·탭으로 전체 문장을 읽는다. */}
       {req.error && <Truncate as="p" lines={2} text={req.error} className="mt-1 font-mono text-text" />}

@@ -1290,6 +1290,12 @@ html {
     padding: 0 max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2));
   }
 }
+/* 홈에는 사이드바가 없고 본문이 1152px 기둥(.home-section)이다. 위 공식이면 로고가 본문보다 112px 왼쪽에 섰다 */
+@media (min-width: 1440px) {
+  .VPNav .VPNavBar.home .wrapper {
+    padding: 0 max(var(--home-gutter), calc((100% - var(--home-width)) / 2));
+  }
+}
 
 /* 960~1279px: 문서 상단의 "이 페이지에서" 버튼과 본문 제목의 왼쪽 끝을 맞춘다(본문이 가운데로 34~128px 밀려 있었다) */
 @media (min-width: 960px) and (max-width: 1279px) {
@@ -1382,6 +1388,18 @@ html:lang(en) .vp-doc :is(p, ul, ol, blockquote) {
 .vp-doc td {
   overflow-wrap: break-word;
   font-variant-numeric: tabular-nums;
+}
+/* 표는 본문 폭을 채운다. 내용 폭대로 두면 같은 쪽 안에서 392~687px로 오른쪽 끝이 들쭉날쭉했다.
+   열 폭은 브라우저 자동 배분에 맡긴다: 첫 열을 1%로 좁히면 항목명이 'Invalid/Webhook/Token'처럼 낱말마다 꺾였다 */
+@media (min-width: 640px) {
+  .vp-doc table {
+    display: table;
+    width: 100%;
+  }
+  /* 짝수 행 바탕이 인라인 코드 바탕과 같은 회색이라 칩 경계가 사라졌다. 줄무늬 색은 두고 칩에 선만 긋는다(휴대폰은 줄무늬가 없다) */
+  .vp-doc tr:nth-child(2n) :not(pre) > code {
+    box-shadow: inset 0 0 0 1px var(--vp-c-divider);
+  }
 }
 /* 좁은 화면: 열을 나란히 두면 칸마다 몇 글자씩만 들어가 한 행이 화면의 3분의 1을 넘었다.
    행마다 첫 칸(항목명)을 한 줄에, 나머지 칸을 그 아래에 쌓는다. 열이 셋 이상이면 칸 앞에 열 이름을 붙인다(doc-tables.ts의 data-label).

@@ -49,6 +49,17 @@ export function formatIncidentTime(iso: string): string {
   return isToday(d) ? formatClock(d) : monthDay(d);
 }
 
+/**
+ * 표의 시각 칸. 목록에 오늘이 아닌 행이 있으면(`dated`, hasDatedTimes) 모든 행에 날짜를 붙인다: `오늘 20:16`, `11월 12일 14:02`.
+ * 없으면 `20:16`. formatIncidentTime은 `20:16`과 `11월 12일`을 섞어 같은 칸이 시각인지 날짜인지 흔들렸다.
+ * 날짜 안은 줄이 갈리지 않는 공백이라, 좁은 칸에서는 날짜와 시각 사이에서만 줄을 바꾼다.
+ */
+export function formatTableTime(iso: string, dated: boolean): string {
+  const d = new Date(iso);
+  if (!dated) return formatClock(d);
+  return `${isToday(d) ? '오늘' : monthDay(d).replace(/ /g, ' ')} ${formatClock(d)}`;
+}
+
 /** 오늘이 아닌 시각이 하나라도 있다: 그 목록은 `formatDateTime`이 날짜를 붙이므로 시각 칸을 넓힌다(로그 행). */
 export const hasDatedTimes = (times: (string | number | Date)[]) => times.some((value) => !isToday(new Date(value)));
 

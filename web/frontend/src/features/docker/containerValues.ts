@@ -53,8 +53,5 @@ export function formatMetricValue(v: number, unit = ''): string {
   return withUnit(text, display.unit);
 }
 
-/** 아는 지표는 표시 이름(메트릭 탭과 같다), 모르는 지표는 점 이름의 끝 두 마디("jvm.memory.used" → "memory.used"). */
-export const metricLabel = (name: string) => {
-  const title = metricTitle({ metricName: name });
-  return title !== name ? title : name.split('.').slice(-2).join('.');
-};
+/** 메트릭 탭 카드 제목과 같은 표시 이름이다(사전에 없는 이름도 metricTitle이 읽을 수 있는 형태로 바꾼다). */
+export const metricLabel = (name: string) => metricTitle({ metricName: name });

@@ -16,8 +16,8 @@ optional.
 
 ```bash
 mkdir everyup && cd everyup
-curl -O \
-https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
+BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
+curl -O "$BASE/web/docker-compose.yml"
 ```
 
 <details id="public-url" class="details custom-block">
@@ -189,7 +189,8 @@ When it finishes, the last lines read:
 ```text
 EveryUp Docker collector installation complete.
 Configuration: /opt/everyup-agent/compose.yaml
-Check status: docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml ps
+Check status: docker compose --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml ps
 ```
 
 If it stops earlier, look up the last error line in [Troubleshooting](./troubleshooting).

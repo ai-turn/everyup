@@ -28,7 +28,7 @@ function filteredEmptyTitle(query: string, status: UptimeState | null): string {
   return `‘${query.trim()}’에 맞는 ${state ? `${state} 상태 ` : ''}모니터가 없습니다`;
 }
 
-/** 카드 보기에서 고른 모니터의 일괄 작업 줄. 진행 중인 동작의 버튼만 돈다(이전에는 무엇을 눌러도 일시정지 버튼이 돌았다). */
+/** 고른 모니터의 일괄 작업 줄(카드·표 보기 같음). 진행 중인 동작의 버튼만 돈다(이전에는 무엇을 눌러도 일시정지 버튼이 돌았다). */
 function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, onResume, onDelete, onClear }: {
   barRef: RefObject<HTMLDivElement | null>;
   count: number;
@@ -61,7 +61,7 @@ function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, 
 }
 
 /**
- * 서버 업타임 탭의 모니터 목록: 검색, 상태 필터, 보기 전환, 카드 보기의 선택과 일괄 작업, 최근 체크.
+ * 서버 업타임 탭의 모니터 목록: 검색, 상태 필터, 보기 전환, 선택과 일괄 작업, 최근 체크.
  * 모니터는 서버 상세가 불러온 것을 받는다. 목록은 따로 불러오거나 갱신하지 않고, 변경한 뒤에는 onChanged로 서버 상세가 다시 불러온다.
  * 추가 버튼은 탭이 그린다. 탭은 모니터가 둘 이상일 때만 이 목록을 보인다.
  */
@@ -109,7 +109,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
   const searchedMonitors = useMemo(() => monitors.filter((monitor) => matchesMonitorSearch(monitor, normalizedQuery)), [monitors, normalizedQuery]);
   const filteredMonitors = useMemo(() => status ? searchedMonitors.filter((monitor) => uptimeState(monitor) === status) : searchedMonitors, [searchedMonitors, status]);
   // 검색·필터로 가려진 대상은 일괄 작업에서 빠진다 — 보이지 않는 것을 지우지 않게.
-  const selectedMonitors = view === 'card' ? filteredMonitors.filter((monitor) => selected.has(monitor.id)) : [];
+  const selectedMonitors = filteredMonitors.filter((monitor) => selected.has(monitor.id));
   const visibleSelection = new Set(selectedMonitors.map((monitor) => monitor.id));
   const select = (ids: string[], checked: boolean) => setSelected((current) => {
     const next = new Set(current);
@@ -175,7 +175,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
   const empty = filteredMonitors.length === 0;
   const hasTargets = monitors.length > 0;
 
-  const controls = renderControls({ viewToggle: hasTargets ? <ListViewToggle view={view} onChange={(next) => { setSelected(new Set()); setView(next); }} /> : null });
+  const controls = renderControls({ viewToggle: hasTargets ? <ListViewToggle view={view} onChange={setView} /> : null });
   const search = <SearchInput value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={filteredMonitors.length} placeholder={searchLabel} aria-label={searchLabel} />;
   const counts = Object.fromEntries(STATUS_FILTERS.map((key) => [key, searchedMonitors.filter((monitor) => uptimeState(monitor) === key).length])) as Record<UptimeState, number>;
 

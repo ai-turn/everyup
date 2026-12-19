@@ -59,7 +59,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await expect(page.getByText('점검 중', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/\d\d:\d\d ~ (\d+월 \d+일 )?\d\d:\d\d, DB 엔진 업그레이드/).first()).toBeVisible();
   await expect(page.getByText('알림 꺼짐', { exact: true })).toBeVisible();
-  const history = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
+  const history = page.locator('section').filter({ has: page.getByRole('heading', { name: '이력', exact: true }) });
   await expect(history.locator('tbody tr').filter({ hasText: 'DB 엔진 업그레이드' })).toContainText('진행 중');
 
   // 머리말의 `점검 수정`은 그 점검의 수정 창을 연다(모니터의 `수정`과 이름이 겹치지 않게).

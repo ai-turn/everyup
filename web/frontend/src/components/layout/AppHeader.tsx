@@ -19,7 +19,7 @@ export function AppHeader() {
     // 선은 header가 전체 폭에 긋고, 내용은 본문과 같은 틀(max-w-290 가운데, px-8)이라 경로가 h1과, 오른쪽 끝이 머리말 주 버튼과 같은 선에 선다.
     // 본문 스크롤 영역의 [scrollbar-gutter:stable]을 여기도 걸어 막대 폭만큼의 어긋남까지 없앤다(overflow-hidden이라 막대는 그리지 않는다).
     <header className="hidden h-13 shrink-0 overflow-hidden border-b border-border [scrollbar-gutter:stable] lg:block">
-      <div className="mx-auto flex h-full w-full max-w-290 items-center gap-6 px-8">
+      <div data-page-frame className="mx-auto flex h-full w-full max-w-290 items-center gap-6 px-8">
       <nav aria-label="현재 위치" className="min-w-0 flex-1">
         {/* 좁아지면 현재 위치(마지막)만 줄어든다. 조상은 192px까지만 쓰고, 잘린 이름은 hover·포커스 힌트로 다시 읽는다. */}
         <ol className="flex min-w-0 items-center gap-2 type-control">

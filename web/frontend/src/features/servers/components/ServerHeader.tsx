@@ -64,14 +64,10 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
           )}
           <DetailMeta
             status={<span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
-              {/* 장애의 원인은 개요(Docker 서버는 컨테이너 탭도)의 배너 한 곳이다. 다른 탭에서는 상태가 그 배너로 가는 링크다:
-                  원인 문장을 되풀이하지 않고, 밑줄과 `원인 보기 ›`로 누를 수 있다는 것을 보인다. 배너가 있는 탭에서는 바로 아래라 링크를 두지 않는다. */}
-              {causeAt
-                ? <Link to={causeAt} className="relative inline-flex shrink-0 items-center gap-1.5 type-caption text-text before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">
-                    <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse />
-                    <span className="inline-flex items-center link-underline">원인 보기<ChevronRight aria-hidden="true" className="size-3.5" /></span>
-                  </Link>
-                : <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse={row.state === 'error'} />}
+              {/* 상태는 어느 탭에서나 맨 앞 같은 자리다. 장애의 원인은 개요(Docker 서버는 컨테이너 탭도)의 배너 한 곳이고,
+                  다른 탭에서는 줄 끝의 `원인 보기 ›`가 그 배너로 간다. 2026-12-18까지는 상태 바로 뒤에 붙어 있어
+                  그 탭에서만 뒤 항목(연결 방식)이 오른쪽으로 64px 밀렸다. 배너가 있는 탭에서는 바로 아래라 링크를 두지 않는다. */}
+              <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse={row.state === 'error' || Boolean(causeAt)} />
               {/* 원인은 좁은 화면에서 줄을 바꾸고, 넓은 화면의 한 줄에서는 먼저 줄어든다. 잘리면 힌트(hover·포커스·탭)로 전체를 읽는다. */}
               {cause && <Tooltip content={cause.text} overflow>{causeLink
                 ? <Link to={causeLink} className={`${CAUSE} text-text link-underline`}>{cause.text}</Link>
@@ -79,6 +75,9 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
               {/* G안 한 줄 메타: 연결 방식과 대상 수, 수집 중인 기능. */}
               <span className={META_ITEM}>{connectionText(row)}</span>
               {collected && <span className={META_ITEM}>{collected} 수집</span>}
+              {causeAt && <Link to={causeAt} className="relative inline-flex shrink-0 items-center type-caption text-text link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">
+                <span className="sr-only">{STATE_LABEL[row.state]} </span>원인 보기<ChevronRight aria-hidden="true" className="size-3.5" />
+              </Link>}
             </span>}
           />
         </>}

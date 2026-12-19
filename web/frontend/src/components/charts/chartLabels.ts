@@ -112,9 +112,10 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     // 같은 이름이 붙어 있으면(몇 분 간격의 배포 둘) 하나만 단다. 다른 이름이면 다음 줄로 내린다.
     if (done.some((other) => other.label.text === label.text && overlaps(box, other))) return [];
     while (placed.some((other) => overlaps(box, other))) box.top += LABEL_H + PAD;
-    placed.push(box);
-    done.push({ ...box, label });
-    return [{ ...box, label }];
+    const item = { ...box, label };
+    placed.push(item);
+    done.push(item);
+    return [item];
   });
 
   const lines = (frame.lines ?? []).map((label) => {
@@ -123,7 +124,15 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     const above = y - LABEL_H - 1;
     const below = y + 1;
     const xs = [width - w, 0, (width - w) / 2, (width - w) / 4, (3 * (width - w)) / 4];
-    const box = { ...pick(xs.flatMap((left) => [{ left, top: above, width: w }, { left, top: below, width: w }]), label.id) };
+    const candidates = xs.flatMap((left) => [{ left, top: above, width: w }, { left, top: below, width: w }]);
+    // 시각 이름표(수집 공백 등)는 덮지 않는다. 비용으로만 따지면 모든 자리가 덮을 때 공백 이름표가 잘렸다(`수집 기록` 뒤가 가려짐).
+    // 덮지 않는 자리가 없으면 기준선 이름표를 두고, 덮이는 시각 이름표를 빈 줄까지 내린다.
+    const free = candidates.filter((box) => !done.some((span) => overlaps(box, span)));
+    const box = { ...pick(free.length ? free : candidates, label.id) };
+    for (const span of done) {
+      if (!overlaps(box, span)) continue;
+      while (overlaps(box, span) || placed.some((other) => other !== span && overlaps(span, other))) span.top += LABEL_H + PAD;
+    }
     placed.push(box);
     return { ...box, label };
   });

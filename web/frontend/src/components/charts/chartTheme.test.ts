@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { edgeTickAnchor, formatAxisValue, getSeriesDash, metricDisplayUnit, niceTicks, windowGaps } from './chartTheme';
+import { edgeTickAnchor, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, niceTicks, niceYAxis, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -57,4 +57,22 @@ describe('edgeTickAnchor', () => {
     expect(edgeTickAnchor(300, window, 600)).toBe('middle');
     expect(edgeTickAnchor(300, [5, 5], 600)).toBe('middle');
   });
+});
+
+test('count axes only use whole-number ticks', () => {
+  // 요청 1건 축이 0·0.25·0.50·0.75·1이었다.
+  expect(niceTicks(1)).toEqual([0, 0.25, 0.5, 0.75, 1]);
+  expect(niceYAxis(1, '건').ticks).toEqual([0, 1]);
+  expect(niceYAxis(3, '건').ticks).toEqual([0, 1, 2, 3]);
+  expect(niceYAxis(10, '건').ticks).toEqual([0, 5, 10]);
+  expect(niceYAxis(100, '건').ticks).toEqual([0, 25, 50, 75, 100]);
+  // 단위가 없거나 세는 단위가 아니면 그대로다.
+  expect(niceYAxis(1, 'ms').ticks).toEqual([0, 0.25, 0.5, 0.75, 1]);
+});
+
+test('lineDots marks values a line cannot show, and the latest value', () => {
+  expect(lineDots([null, 5, null])).toEqual([null, 'isolated', null]);
+  expect(lineDots([1, 2, null, 3])).toEqual([null, null, null, 'isolated']);
+  expect(lineDots([1, 2, 3, null])).toEqual([null, null, 'last', null]);
+  expect(lineDots([null, null])).toEqual([null, null]);
 });

@@ -23,7 +23,7 @@ test('a server with several monitors lists only its own and opens one on its pag
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/monitors/uptime_mock_store$`));
   await expect(title(page, 'Storefront')).toBeVisible();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '장애 이력', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(장애 )?이력$/ })).toBeVisible();
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('edge-host-01');
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('Storefront');
   // 모니터 이름이 유일한 h1이다. 서버 머리말과 서버 탭 줄은 없다.
@@ -142,7 +142,7 @@ test('page sections sit one level below the monitor name', async ({ page }) => {
   for (const name of ['업타임', '응답 시간']) {
     await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeAttached();
   }
-  await expect(page.getByRole('heading', { level: 3, name: '장애 이력', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: /^(장애 )?이력$/ })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 });
 

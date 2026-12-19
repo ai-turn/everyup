@@ -15,8 +15,8 @@ Docker Collector도 설치할 수 있습니다. 두 단계 모두 선택입니�
 
 ```bash
 mkdir everyup && cd everyup
-curl -O \
-https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
+BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
+curl -O "$BASE/web/docker-compose.yml"
 ```
 
 <details id="public-url" class="details custom-block">
@@ -179,7 +179,8 @@ curl -fsSL 'https://<Web 주소>/api/v1/agents/install.sh' |
 ```text
 EveryUp Docker collector installation complete.
 Configuration: /opt/everyup-agent/compose.yaml
-Check status: docker compose --env-file /opt/everyup-agent/.env -f /opt/everyup-agent/compose.yaml ps
+Check status: docker compose --env-file /opt/everyup-agent/.env \
+  -f /opt/everyup-agent/compose.yaml ps
 ```
 
 중간에 멈췄다면 마지막 오류 줄로 [문제 해결](./troubleshooting)에서 해당 항목을 찾으세요.

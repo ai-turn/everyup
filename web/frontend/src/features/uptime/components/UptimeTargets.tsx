@@ -30,13 +30,14 @@ const stateOrder = { down: 0, waiting: 1, maintenance: 2, up: 3, paused: 4 } as 
 
 function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: boolean }) {
   const incident = ongoingOutage(monitor, error);
+  // 지속 시간은 상태와 같은 줄이다(`장애 · 6분`). 아래 줄에 두면 장애 카드만 주소 줄이 내려가 옆 카드와 줄이 어긋났다.
   return (
-    <div className="space-y-intra">
+    <span className="inline-flex flex-wrap items-center gap-x-1">
       {error ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} />}
       {incident && <Tooltip content={`장애 시작 ${formatFullDateTime(incident.startedAt)}, ${formatDuration(incident.durationSec)} 지속${incident.message ? `. ${incident.message}` : ''}`} focusable>
-        <p className="truncate type-caption tabular-nums text-crit-text">{formatDuration(incident.durationSec)} 지속</p>
+        <span className="type-caption tabular-nums text-crit-text">· {formatDuration(incident.durationSec)}<span className="sr-only"> 지속</span></span>
       </Tooltip>}
-    </div>
+    </span>
   );
 }
 
@@ -62,6 +63,11 @@ export function UptimeTargets(props: Props) {
   // 읽기 전용 계정에게는 행의 일시정지·재개와 카드 선택을 두지 않는다(DESIGN.md §4.11). 눌러도 서버가 막는 조작이 켜져 보였다.
   const isAdmin = useIsAdmin();
   const targets = [...props.monitors].sort((a, b) => stateOrder[uptimeState(a)] - stateOrder[uptimeState(b)]);
+  // 선택은 카드와 표 두 보기가 같다(일괄 일시정지·재개·삭제). 표가 기본 보기인데 선택이 카드에만 있어 일괄 작업이 숨어 있었다.
+  const checkbox = (monitor: UptimeMonitor) => (
+    <input type="checkbox" aria-label={`${monitor.name} 선택`} checked={props.selected.has(monitor.id)}
+      onChange={(event) => props.onSelect([monitor.id], event.target.checked)} className="h-4 w-4 cursor-pointer accent-accent" />
+  );
   // 상태와 무관하게 같은 모양(quiet)이고, 아이콘만 보이는 폭에서는 툴팁이 이름을 보인다.
   const action = (monitor: UptimeMonitor, className = '') => {
     const verb = monitor.isActive ? '일시정지' : '재개';
@@ -98,9 +104,9 @@ export function UptimeTargets(props: Props) {
           </div>
         </div>}
         actions={isAdmin && <div className="flex items-center gap-3">
-          <label className="-m-3 inline-flex cursor-pointer items-center justify-center p-3 sm:-m-2 sm:p-2">
-            <input type="checkbox" aria-label={`${monitor.name} 선택`} checked={props.selected.has(monitor.id)}
-              onChange={(event) => props.onSelect([monitor.id], event.target.checked)} className="h-4 w-4 cursor-pointer accent-accent" />
+          {/* 이름표 없는 체크 상자는 무엇을 하는지 읽히지 않았다. 보이는 `선택`을 붙인다(낭독 이름은 `{이름} 선택`). */}
+          <label className="-m-3 inline-flex cursor-pointer items-center gap-1.5 p-3 type-caption text-text-muted sm:-m-2 sm:p-2">
+            {checkbox(monitor)}선택
           </label>
           {action(monitor)}
         </div>} />)}
@@ -114,6 +120,7 @@ export function UptimeTargets(props: Props) {
     <table aria-label="업타임 모니터" className="w-full table-fixed text-left type-control">
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
       <thead className={`border-b border-border ${STACKED_HEAD}`}><tr>
+        {isAdmin && <th scope="col" className="w-10 pt-2.5 pb-2 pl-4"><span className="sr-only">선택</span></th>}
         <th scope="col" className={`hidden w-28 @lg:table-cell ${HEAD_CELL}`}><span>상태</span></th>
         <th scope="col" className={HEAD_CELL}><span>대상 · 체크 주소</span></th>
         <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL}`}><span>방식</span></th>
@@ -124,7 +131,9 @@ export function UptimeTargets(props: Props) {
         {isAdmin && <th scope="col" className="w-14 px-1 pt-2.5 pb-2 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
       </tr></thead>
       <tbody>{targets.map((monitor) => (
-        <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover">
+        <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover has-[input:checked]:bg-surface-hover">
+          {/* 체크 상자는 첫 줄 글자(20px 줄)의 가운데에 선다. 칸 전체가 누르는 자리다. */}
+          {isAdmin && <td className="p-0"><label className="flex cursor-pointer py-3.5 pl-4">{checkbox(monitor)}</label></td>}
           <td className="hidden px-4 py-3 @lg:table-cell"><MonitorStatus monitor={monitor} error={error} /></td>
           <td className="min-w-0 px-4 py-3">
             {/* 이름은 이 행의 주인공이라 자르지 않고 줄을 바꾼다(DESIGN.md §4.5). 주소는 보조 값이라 한 줄로 자르고, 잘렸을 때만 힌트를 둔다. */}

@@ -121,7 +121,9 @@ export function ServersPage() {
 
   // 서버가 하나도 없음을 확인했다(조회 성공). 추가 버튼은 머리말이 아니라 빈 상태 안에 있다.
   const firstRun = loaded && !error && !hasRows;
-  const addButton = <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding} variant={adding ? 'secondary' : undefined}><Plus />서버 추가</ButtonLink></AdminOnly>;
+  // 패널이 열린 동안은 숨긴다(자리는 남긴다): 패널 바닥의 제출 `서버 추가`와 같은 이름의 버튼이 한 화면에 둘이었다(2026-12-19).
+  // 지우지 않고 invisible인 까닭: 닫으면 포커스가 이 버튼으로 돌아오고, `앱 로그`가 옆으로 뛰지 않는다.
+  const addButton = <AdminOnly><ButtonLink to={addPath} state={{ fromList: true }} aria-expanded={adding} className={adding ? 'invisible' : undefined}><Plus />서버 추가</ButtonLink></AdminOnly>;
 
   return (
     // 머리말 → 툴바 → 목록은 페이지 블록 24px(page-stack), 알림 배너 → 목록은 16px이다.
@@ -137,7 +139,7 @@ export function ServersPage() {
           </div>
         }>
         {/* 메뉴 첫 화면의 생성 버튼 하나(DESIGN.md §4.1 액션 앵커, G안 `서버 추가`). Docker 호스트도 서버 추가에서 연결 방식으로 고른다.
-            패널이 열린 동안은 패널의 제출이 주 버튼이라 이 버튼은 보조다(한 화면에 채운 버튼 하나). */}
+            패널이 열린 동안은 숨는다(addButton의 주석). */}
         {/* 여러 서버를 가로지르는 로그 요약(설계 6.6)은 사이드바에 없어 여기서 들어간다. 보조 이동이라 quiet이고 `서버 추가` 왼쪽이다.
             상단 줄의 갱신 묶음 뒤에 붙어 있을 때는 `자동 갱신 ◯ 앱 로그`가 스위치의 이름처럼 읽혔고, 갱신 묶음이 다른 화면보다
             58px 왼쪽으로 밀렸다(2026-12-18 데스크톱 점검). */}

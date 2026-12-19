@@ -22,6 +22,21 @@ export function lastBreach(points: OtelMetricPoint[], rules: Threshold[]) {
   return hit;
 }
 
+/**
+ * 시리즈마다 최신 표본을 보고 기준을 넘은 것 중 가장 멀리 벗어난 표본. 아래로 넘는 규칙(lt·lte)만 있으면 가장 작은 값, 그 밖은 가장 큰 값이다.
+ * 카드 머리 수치가 마지막 초과 표본의 시리즈를 따르면 더 나쁜 시리즈(900 ms)를 두고 덜 나쁜 시리즈(675 ms)를 보였다.
+ */
+export function worstLatest(points: OtelMetricPoint[], rules: Threshold[]) {
+  const latest = new Map<string, OtelMetricPoint>();
+  for (const point of points) {
+    const prev = latest.get(pointIdentity(point));
+    if (!prev || Date.parse(prev.createdAt) <= Date.parse(point.createdAt)) latest.set(pointIdentity(point), point);
+  }
+  const over = [...latest.values()].filter(point => rules.some(rule => exceeds(point.value, rule)));
+  const low = rules.length > 0 && rules.every(rule => rule.operator === 'lt' || rule.operator === 'lte');
+  return over.reduce<OtelMetricPoint | undefined>((worst, point) => !worst || (low ? point.value < worst.value : point.value > worst.value) ? point : worst, undefined);
+}
+
 export interface MetricJudgement {
   /** 2 기준 초과 · 1 회복 · 0 기준 이내/기준 미설정 · -1 판정 보류/기준 확인 불가. 보드는 이 값으로 정렬하고 요약한다. */
   rank: 2 | 1 | 0 | -1;
@@ -31,6 +46,8 @@ export interface MetricJudgement {
   mark?: StatusMark;
   /** 기간 안의 마지막 초과 표본 — 차트의 점과 이름표. */
   hit?: OtelMetricPoint;
+  /** 기준 초과일 때 카드 머리에 보일 시리즈의 표본(worstLatest, 없으면 hit). */
+  lead?: OtelMetricPoint;
 }
 
 /**
@@ -40,7 +57,7 @@ export interface MetricJudgement {
  */
 export function metricStatus(meta: Pick<OtelMetricName, 'breached' | 'conflicting'>, points: OtelMetricPoint[] | null, rules: Threshold[], available: boolean): MetricJudgement {
   const hit = points ? lastBreach(points, rules) : undefined;
-  if (meta.breached) return { rank: 2, label: '기준 초과', tone: 'error', hit };
+  if (meta.breached) return { rank: 2, label: '기준 초과', tone: 'error', hit, lead: (points && worstLatest(points, rules)) || hit };
   if (!available || meta.conflicting) return { rank: -1, label: '기준 확인 불가', tone: 'warn' };
   if (!rules.length) return { rank: 0, label: '기준 미설정', tone: 'idle' };
   if (!points?.length) return { rank: -1, label: '판정 보류', tone: 'idle' };

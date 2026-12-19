@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useData, withBase } from 'vitepress'
-import { SHOW_SCREEN } from './HomeFeatures.vue'
 
 // 홈 히어로 아래의 제품 화면 캐러셀. 슬라이드는 홈 frontmatter의 carousel 항목이고,
-// 이미지는 /images/home/slide-<image>-light.webp 와 -dark.webp 짝 (데모 빌드 1440x900 캡처)이고,
-// 좁은 화면용 -720.webp 사본과, 휴대폰(640px 미만)용 앱 휴대폰 화면 -m.webp(780×1040)가 함께 있다.
+// 이미지는 /images/home/slide-<image>-light.webp 와 -dark.webp 짝 (데모 빌드 1152x720 창을 2배로 찍은 2304w)이고,
+// 1:1 -1152.webp·좁은 화면용 -720.webp 사본과, 휴대폰(640px 미만)용 앱 휴대폰 화면 -m.webp(780×1040)가 함께 있다.
 // 자동 넘김은 넣지 않는다 (읽는 중에 화면이 바뀌면 안 된다).
 // 화면 이름 탭은 스크린샷 위에 둔다: 첫 화면에서 다른 화면이 있다는 것이 보이고, 이름 → 화면 순서로 읽힌다.
 // 키보드는 WAI-ARIA 탭 패턴(좌우·Home·End로 이동하며 바로 선택), 휴대폰은 스크린샷을 밀어서 넘긴다.
@@ -26,7 +25,7 @@ const index = ref(0)
 const loadedUpTo = ref(1)
 
 const shot = (image: string, theme: 'light' | 'dark', suffix = '') => withBase(`/images/home/slide-${image}-${theme}${suffix}.webp`)
-const shotSet = (image: string, theme: 'light' | 'dark') => `${shot(image, theme, '-720')} 720w, ${shot(image, theme)} 1440w`
+const shotSet = (image: string, theme: 'light' | 'dark') => `${shot(image, theme, '-720')} 720w, ${shot(image, theme, '-1152')} 1152w, ${shot(image, theme)} 2304w`
 
 function select(i: number) {
   index.value = i
@@ -53,20 +52,6 @@ function onScroll() {
   if (at !== index.value) select(at)
 }
 
-// 기능 카드의 제목 버튼(HomeFeatures.vue)이 보내는 요청: 그 화면 탭을 고르고 캐러셀로 스크롤한 뒤 탭에 초점을 둔다.
-// 초점이 탭으로 오므로 스크린 리더는 고른 탭 이름을 읽고, 키보드 사용자는 바로 좌우 키로 다른 화면을 볼 수 있다.
-const section = ref<HTMLElement | null>(null)
-function onShowScreen(e: Event) {
-  const i = slides.value.findIndex((s) => s.image === (e as CustomEvent<string>).detail)
-  if (i < 0) return
-  go(i)
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  section.value?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-  ;(tablist.value?.children[i] as HTMLElement | undefined)?.focus({ preventScroll: true })
-}
-onMounted(() => window.addEventListener(SHOW_SCREEN, onShowScreen))
-onBeforeUnmount(() => window.removeEventListener(SHOW_SCREEN, onShowScreen))
-
 function onKey(e: KeyboardEvent) {
   const to = { ArrowRight: index.value + 1, ArrowLeft: index.value - 1, Home: 0, End: slides.value.length - 1 }[e.key]
   if (to === undefined) return
@@ -79,7 +64,6 @@ function onKey(e: KeyboardEvent) {
   <!-- 이름은 탭 목록이 말한다: 영역과 탭 목록이 같은 이름이면 두 번 읽혔다 -->
   <section
     v-if="slides.length"
-    ref="section"
     class="home-section home-carousel"
   >
     <div ref="tablist" class="home-carousel-tabs" :style="{ '--tab-cols': Math.ceil(slides.length / 2) }" role="tablist" :aria-label="ko ? '제품 화면' : 'Product screens'" @keydown="onKey">
@@ -118,8 +102,8 @@ function onKey(e: KeyboardEvent) {
                 :src="shot(s.image, 'light')"
                 :srcset="shotSet(s.image, 'light')"
                 sizes="(max-width: 1152px) 100vw, 1152px"
-                width="1440"
-                height="900"
+                width="1152"
+                height="720"
                 :alt="s.alt"
                 loading="lazy"
                 :fetchpriority="i === 0 ? 'high' : undefined"
@@ -132,8 +116,8 @@ function onKey(e: KeyboardEvent) {
                 :src="shot(s.image, 'dark')"
                 :srcset="shotSet(s.image, 'dark')"
                 sizes="(max-width: 1152px) 100vw, 1152px"
-                width="1440"
-                height="900"
+                width="1152"
+                height="720"
                 :alt="s.alt"
                 loading="lazy"
                 :fetchpriority="i === 0 ? 'high' : undefined"

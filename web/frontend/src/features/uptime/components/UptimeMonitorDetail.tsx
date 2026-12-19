@@ -7,7 +7,7 @@ import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
-import { formatDate, formatDuration, formatFullDateTime, formatIncidentTime } from '../../../utils/incidentFormat';
+import { formatDate, formatDuration, formatFullDateTime, formatTableTime, hasDatedTimes } from '../../../utils/incidentFormat';
 import { alertRulesPath } from '../../alerts/alertTarget';
 import { TargetHeader } from '../../targets/TargetHeader';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
@@ -36,9 +36,11 @@ type ResponseRange = GlobalTimeRange;
 const failureEvent = (failure: UptimeMonitorMetric): ResponseFailure => ({ at: Date.parse(failure.checkedAt), message: checkFailureText(failure) });
 
 const HISTORY_ROWS = 10;
-type HistoryFilter = 'all' | 'outage' | 'failure';
+type HistoryFilter = 'all' | 'outage' | 'failure' | 'maintenance';
 // 장애는 연속 실패가 기준을 넘은 구간, 실패는 장애로 이어지지 않은 한 번의 체크다. 이름이 그 차이를 말한다.
 const HISTORY_FILTERS = [{ label: '전체', value: 'all' }, { label: '장애 구간', value: 'outage' }, { label: '실패한 체크', value: 'failure' }] as const;
+// 점검 행이 있을 때만 `점검`을 더한다. 점검을 걸러 낼 길이 없어 점검이 장애처럼 읽혔다.
+const MAINTENANCE_FILTER = { label: '점검', value: 'maintenance' } as const;
 
 interface HistoryRow {
   key: string;
@@ -92,11 +94,15 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
   const visible = (rows ?? []).filter((row) => (filter === 'all' || row.kind === filter)
     && (!selectedDate || new Date(row.at).toLocaleDateString('sv-SE') === selectedDate));
   const shown = expanded ? visible : visible.slice(0, HISTORY_ROWS);
+  const hasMaintenance = (rows ?? []).some((row) => row.kind === 'maintenance');
+  // 오늘이 아닌 행이 있으면 모든 행에 날짜를 붙인다(`오늘 20:16`, `11월 12일 14:02`). 시각과 날짜만 있는 칸이 섞였다.
+  const dated = hasDatedTimes(shown.map((row) => row.at));
   return (
     // 이력 → 더 보기 8px. 위 90일 막대와의 구분선은 UptimeOverview가 둔다.
     <div className="space-y-label">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 id={headingId} className="type-section-title text-text">장애 이력</h3>
+        {/* 점검은 장애가 아니라 제목이 `이력`이다. */}
+        <h3 id={headingId} className="type-section-title text-text">{hasMaintenance ? '이력' : '장애 이력'}</h3>
         {selectedDate && (
           // 누르면 이 버튼이 사라진다. 포커스는 날짜를 골랐던 90일 띠로 돌아간다.
           <Button size="sm" variant="ghost" aria-label={`${formatDate(selectedDate)} 선택 해제`}
@@ -104,7 +110,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
             {formatDate(selectedDate)}<X />
           </Button>
         )}
-        {rows && <div className="ml-auto"><SegmentedControl options={HISTORY_FILTERS} value={filter} onChange={setFilter} ariaLabel="장애 이력 구분" /></div>}
+        {rows && <div className="ml-auto"><SegmentedControl options={hasMaintenance ? [...HISTORY_FILTERS, MAINTENANCE_FILTER] : HISTORY_FILTERS} value={filter} onChange={setFilter} ariaLabel="장애 이력 구분" /></div>}
       </div>
       {!rows ? (
         <LoadErrorBanner inline title="장애 이력을 불러오지 못했습니다" onRetry={onRetry} retrying={retrying} />
@@ -119,7 +125,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
             <thead>
               <tr className="border-b border-border">
                 <th scope="col" className={`w-28 @lg:w-32 ${HEAD_CELL}`}>상태</th>
-                <th scope="col" className={`w-20 @lg:w-32 ${HEAD_CELL}`}>시각</th>
+                <th scope="col" className={`${dated ? 'w-24 @lg:w-36' : 'w-20 @lg:w-32'} ${HEAD_CELL}`}>시각</th>
                 <th scope="col" className={`${HIDE_BELOW['@lg']} w-32 ${HEAD_CELL}`}>지속 시간</th>
                 <th scope="col" className={HEAD_CELL}>메시지</th>
                 <th scope="col" className={`${HIDE_BELOW['@lg']} w-40 ${HEAD_CELL}`}>확인</th>
@@ -131,8 +137,8 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
                 return (
                   <tr key={row.key} className="align-top">
                     <td className="px-4 cell"><StatusLight tone={tone} mark={mark} label={label} /></td>
-                    <Tooltip content={formatFullDateTime(row.at)}><td className="whitespace-nowrap px-4 cell tabular-nums text-text">
-                      {formatIncidentTime(row.at)}
+                    <Tooltip content={formatFullDateTime(row.at)}><td className="px-4 cell tabular-nums text-text">
+                      {formatTableTime(row.at, dated)}
                       {durationText(row) !== '-' && <p className={`${FOLD_ABOVE['@lg']} type-caption text-text-muted`}>{durationText(row)}</p>}
                     </td></Tooltip>
                     <td className={`${HIDE_BELOW['@lg']} px-4 cell tabular-nums text-text`}>{durationText(row)}</td>

@@ -11,9 +11,11 @@ describe('metric labels', () => {
     expect(metricKind('summary')).toBe('summary');
   });
 
-  it('titles a known metric and keeps an unknown name as is', () => {
+  it('titles a known metric and spells out an unknown one', () => {
     expect(metricTitle({ metricName: 'queue.messages.pending' })).toBe('대기 중인 메시지');
-    expect(metricTitle({ metricName: 'custom.thing' })).toBe('custom.thing');
+    expect(metricTitle({ metricName: 'process.cpu.utilization' })).toBe('프로세스 CPU 사용률');
+    // 사전에 없는 이름도 점 이름 그대로 두지 않고 마디를 띄어 읽는다.
+    expect(metricTitle({ metricName: 'app.orders.created_total' })).toBe('App orders created total');
   });
 });
 

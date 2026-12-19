@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, ButtonLink, type DetailMetaField, type GlobalTimeRange } from '../../components/common';
+import { useSearchParams } from 'react-router-dom';
+import { Button, ButtonLink, parseTimeRange, type DetailMetaField, type GlobalTimeRange } from '../../components/common';
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
@@ -33,8 +33,6 @@ export interface ContainerDetailViewProps {
   onAutoRefreshChange: (enabled: boolean) => void;
   tab: DetailTab;
   traceId?: string;
-  /** Opening range when a link names one (`?range=`); the picker owns it after that. */
-  initialRange?: GlobalTimeRange;
   onTabChange: (tab: DetailTab, source?: 'keyboard') => void;
 }
 
@@ -89,8 +87,14 @@ function collected(agent: ConnectedAgent): string {
 export function ContainerDetailView(props: ContainerDetailViewProps) {
   const { service, agent, serverId, serviceKey } = props;
   const agentId = agent.id;
-  // Shared chart range for all tabs; survives service switches (Tabs remount on key).
-  const [range, setRange] = useState<GlobalTimeRange>(props.initialRange ?? '6h');
+  // 모든 탭이 같은 기간을 쓴다. 기간은 주소(`?range=`)에 있다: 앱 상세·서버 탭과 같고, 메트릭 상세 대화 상자의 기간 선택이 주소를 바꾸면 차트도 따라간다.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const range: GlobalTimeRange = parseTimeRange(searchParams.get('range')) ?? '6h';
+  const setRange = (next: GlobalTimeRange) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('range', next);
+    setSearchParams(params);
+  };
   // 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
   const latency = containerLatency(service);
   // 탭(health/logs/metrics/…)은 위치가 아니라 하위 뷰이므로 크럼에 넣지 않는다. 담김 관계는 서버 › 컨테이너다(앱 페이지와 같다).

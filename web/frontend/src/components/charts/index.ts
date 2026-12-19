@@ -2,7 +2,7 @@ export {
   useChartTheme, formatAxisValue, formatMetricValue, metricDisplayUnit, CHART_HEIGHT, CHART_STRIP_HEIGHT, CHART_MARGIN,
   CHART_INITIAL_DIMENSION, SERIES, getSeriesPalette, getSeriesDash,
   gridProps, xAxisProps, yAxisProps, tooltipCursor, lineProps, areaProps,
-  niceTicks, niceYAxis, timeTicks, timeXAxisProps, formatTimeTick, formatTimeLabel, medianStep, splitGaps, windowGaps, fillBuckets,
+  niceTicks, niceYAxis, lineDots, lineDot, timeTicks, timeXAxisProps, formatTimeTick, formatTimeLabel, medianStep, splitGaps, windowGaps, fillBuckets,
 } from './chartTheme';
 export type { ChartTheme, TooltipPayloadItem } from './chartTheme';
 export {

@@ -302,13 +302,15 @@ test('the status line judges the last ten minutes and the chart bucket narrows e
   await page.goto('./servers/server-1/api/api-test');
   const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results).toContainText('전체 35건');
-  // 4건 중 2건 오류 = 50%, 지난주 값이 없으니 절대 기준(1% 이상)으로 평소보다 높음이다.
-  // 기간이 수치 앞이다. 평소와 견준 판정은 그 뒤의 중립 글자다.
-  await expect(page.getByRole('status').filter({ hasText: '최근 10분 · 오류율 50% · p95 20 ms' })).toContainText('평소보다 높음');
+  // 4건 중 2건 오류: 요청이 적어(MIN_RATE_REQUESTS 미만) 오류율 대신 건수로 쓰고 판정을 붙이지 않는다. 판정 규칙은 단위 테스트가 지킨다.
+  // 기간이 수치 앞이다.
+  const nowLine = page.getByRole('status').filter({ hasText: '최근 10분 · 4건 중 2건 실패 · p95 20 ms' });
+  await expect(nowLine).toBeVisible();
+  await expect(nowLine).not.toContainText('평소보다 높음');
   const summaryReads = state.queries.filter(url => url.pathname.endsWith('/request-status-summary')).length;
   for (const hours of [1, 24, 6]) {
     await page.getByRole('button', { name: `${hours}시간`, exact: true }).click();
-    await expect(page.getByRole('status').filter({ hasText: '최근 10분 · 오류율 50% · p95 20 ms' })).toContainText('평소보다 높음');
+    await expect(nowLine).toBeVisible();
     expect(state.queries.filter(url => url.pathname.endsWith('/request-status-summary'))).toHaveLength(summaryReads);
   }
   await expect(page.getByRole('link', { name: /^업타임 장애/ })).toHaveCount(0);
