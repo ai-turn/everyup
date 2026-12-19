@@ -2029,7 +2029,12 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       .filter(service => service.signals.includes('metrics'))
       .flatMap(service => directMetricHealth(service.id).map(metric => ({
         ...metric, serviceId: service.id,
-      }))) as T;
+      })))
+      // 컨테이너 지표도 같은 판정으로 싣는다(백엔드 GetMetricCatalog와 같다): Docker 서버의 메트릭 탭 ▲.
+      .concat(scenarioServices(scenario).flatMap(service => metricHealth(endpointTelemetry(`/agents/${service.agentId}/services/${encodeURIComponent(service.key)}`),
+        rule => rule.agentId === service.agentId && rule.serviceKey === service.key).map(metric => ({
+        ...metric, serviceId: '', agentId: service.agentId, serviceKey: service.key,
+      })))) as T;
   }
   if (endpoint === '/observed-services/service-metrics') {
     return scenarioObservedServices(scenario)

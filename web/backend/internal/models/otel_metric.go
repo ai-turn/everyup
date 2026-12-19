@@ -83,9 +83,13 @@ type OtelMetricName struct {
 	FreshSeries    int        `json:"freshSeries"`
 }
 
-// ObservedServiceMetricName is a retained metric definition in a direct service's catalog.
+// ObservedServiceMetricName is a retained metric definition in the catalog.
+// Direct services set ServiceID; Docker containers set AgentID and ServiceKey
+// (ServiceID is empty) so the server list can flag a Docker server's metrics.
 type ObservedServiceMetricName struct {
-	ServiceID string `json:"serviceId"`
+	ServiceID  string `json:"serviceId"`
+	AgentID    string `json:"agentId,omitempty"`
+	ServiceKey string `json:"serviceKey,omitempty"`
 	OtelMetricName
 }
 

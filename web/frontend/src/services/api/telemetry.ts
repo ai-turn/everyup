@@ -19,7 +19,10 @@ export interface OtelMetricHealth {
 }
 
 export interface ObservedServiceMetricName extends OtelMetricName {
+  /** 직접 연결 앱. Docker 컨테이너의 지표는 빈 문자열이고 agentId·serviceKey가 대상을 말한다. */
   serviceId: string;
+  agentId?: string;
+  serviceKey?: string;
 }
 
 export interface OtelMetricPoint {
