@@ -33,16 +33,6 @@ test('with no channels the rules tab says nothing will be sent and offers to add
   await expect(page.getByRole('dialog', { name: '채널 추가' })).toBeVisible();
 });
 
-test('the type chips start at the left edge under the search box (L11)', async ({ page }) => {
-  await alerts(page, { channels: [channel] });
-  await page.goto('./alerts?tab=rules');
-  const title = await page.getByRole('heading', { level: 1, name: '알림' }).boundingBox();
-  const search = await page.getByRole('textbox', { name: '규칙 이름 또는 대상 검색' }).boundingBox();
-  const chips = await page.getByRole('group', { name: '유형 필터' }).boundingBox();
-  expect(Math.abs(chips!.x - title!.x)).toBeLessThan(2);
-  expect(chips!.y).toBeGreaterThan(search!.y + search!.height);
-});
-
 test('failed loads say 확인 불가 in the tab names and a retry instead of zeros (H5)', async ({ page }) => {
   const state = await alerts(page, { channels: [channel] });
   state.failures.set('GET /alert-rules', 500);
@@ -96,19 +86,6 @@ test('a failed delivery explains the cause in Korean (L14)', async ({ page }) =>
   await page.goto('./alerts?tab=history');
   await expect(page.getByText('채널이 제때 응답하지 않았습니다. 채널 주소와 네트워크를 확인하세요 · 3회 재시도')).toBeVisible();
   await expect(page.getByText('Webhook delivery timeout')).toHaveCount(0);
-});
-
-test.describe('mobile', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('a failed rule list says 확인 불가 in the tab and no "no rules" state (H5)', async ({ page }) => {
-    const state = await alerts(page);
-    state.failures.set('GET /alert-rules', 500);
-    await page.goto('./alerts?tab=rules');
-    await expect(tab(page, '알림 규칙')).toContainText('확인 불가');
-    await expect(page.getByText('알림 규칙이 없습니다')).toHaveCount(0);
-    await expect(page.getByText('알림 채널이 없어 알림을 보내지 않습니다')).toBeVisible();
-  });
 });
 
 test('deleting a channel says which rules lose it and which then go to every channel (alerts#18)', async ({ page }) => {

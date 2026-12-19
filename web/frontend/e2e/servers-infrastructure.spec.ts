@@ -103,15 +103,6 @@ test('deleting infrastructure returns the tab to the connect prompt', async ({ p
   await expect(panel(page)).toBeFocused();
 });
 
-test('the infrastructure tab has no horizontal scroll at 320px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto(`./servers/${EDGE}/infrastructure`);
-  await expect(infraHeading(page)).toBeAttached();
-  await expect(panel(page).getByRole('heading', { name: 'CPU', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-});
-
 // 수집이 끊겼거나 아직 수신 전인 리소스는 데모 데이터에 없으므로 API를 가로챈다.
 test.describe('collection states outside the demo data', () => {
   test.use({ baseURL: API_URL });

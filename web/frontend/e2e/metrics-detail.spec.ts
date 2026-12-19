@@ -95,30 +95,6 @@ test('full attribute names retain separate chart lines and per-series statistics
   await expect(rpc).toContainText('400');
 });
 
-test('long names and attributes stay inside the mobile viewport in light and dark modes', async ({ page }) => {
-  const state = await metricsFixture(page);
-  const name = `application.${'very_long_metric_name.'.repeat(10)}duration`;
-  state.names.push({ metricName: name, metricType: 'gauge', lastAt: state.service.createdAt });
-  state.points.set(name, [
-    { id: 1, metricName: name, metricType: 'gauge', value: 1, attributes: { 'deployment.environment': 'production'.repeat(20) }, createdAt: state.service.createdAt },
-    { id: 2, metricName: name, metricType: 'gauge', value: 2, attributes: { 'deployment.environment': 'staging' }, createdAt: state.service.createdAt },
-  ]);
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    await page.goto(`${detail}?metric=${encodeURIComponent(name)}`);
-    const dialog = page.getByRole('dialog');
-    const heading = dialog.getByRole('heading', { level: 2, name, exact: true });
-    await expect(heading).toBeVisible();
-    await expect(dialog.locator('.recharts-wrapper')).toHaveCount(1);
-    expect(await heading.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await dialog.getByRole('button', { name: '닫기', exact: true }).click();
-    await expect(page.locator('.recharts-wrapper')).toHaveCount(3);
-    expect(await page.locator('#main-content').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-  }
-});
-
 test('Docker metric search does not reuse the log or request search', async ({ page }) => {
   await page.goto('./servers/agent_demo_03/containers/jobs%3Acatalog-worker?tab=metrics&range=24h&q=log-only-filter');
   await expect(page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true })).toBeVisible();

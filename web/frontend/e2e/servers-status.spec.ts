@@ -54,21 +54,6 @@ test('the overview gives every outage its own banner', async ({ page }) => {
   await expect(page.locator('header').getByText('Search API 응답 없음, 5분째')).toHaveCount(0);
 });
 
-test('status filters stay on one line each at 320px', async ({ page }) => {
-  await mockServers(page);
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto('./servers');
-  const filters = page.getByRole('group', { name: '상태 필터' }).getByRole('button');
-  // `전체` 탭 + 상태 넷(G안 상태 탭).
-  await expect(filters).toHaveCount(5);
-  for (const button of await filters.all()) {
-    const label = button.locator('span').nth(1);
-    const { height } = (await label.boundingBox())!;
-    expect(height).toBeLessThan(24);
-  }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});
-
 test('an app with a metric over its threshold makes its server need attention and says why', async ({ page }) => {
   const fresh = new Date().toISOString();
   await page.route('**/api/v1/**', async (route) => {

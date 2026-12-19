@@ -11,6 +11,5 @@ describe('Section', () => {
   it('keeps title → content at the title token (12px)', () => {
     const out = renderToStaticMarkup(<Section title="업타임">내용</Section>);
     expect(out).toContain('gap-title');
-    expect(out).toContain('data-gap-after="title"');
   });
 });

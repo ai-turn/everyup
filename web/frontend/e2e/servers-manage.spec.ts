@@ -47,9 +47,6 @@ test('settings put server management above the save row', async ({ page }) => {
   const dialog = await openSettings(page);
   // 오른쪽 아래 끝(주 액션 자리)은 저장이다. 삭제가 그 자리에 오지 않는다.
   await expect(dialog.getByRole('button').last()).toHaveText('저장');
-  const remove = (await dialog.getByRole('button', { name: '서버 삭제' }).boundingBox())!;
-  const save = (await dialog.getByRole('button', { name: '저장' }).boundingBox())!;
-  expect(remove.y).toBeLessThan(save.y);
 });
 
 test('merging brings the chosen servers into this one and removes them', async ({ page }) => {

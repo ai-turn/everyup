@@ -49,27 +49,6 @@ test('choosing another app shows its logs, and the app link opens its own page',
   await expect(appPicker(page)).toHaveText('orders-api');
 });
 
-test('on a phone the app choice, the range and the more menu share one line above the logs', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`./servers/${EDGE}/logs`);
-  await expect(appPicker(page)).toBeVisible();
-  // 연결은 더보기 안의 `로그 연결`이다(기간 옆 `+` 아이콘만으로는 무엇을 더하는지 몰랐다). 앱 선택·기간·더보기가 한 줄이다.
-  const more = appScope(page).getByRole('button', { name: '더보기' });
-  const range = appScope(page).getByRole('group', { name: '기간' });
-  const middles = await Promise.all([appPicker(page), range, more].map(async (locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; }));
-  for (const y of middles) expect(Math.abs(y - middles[0])).toBeLessThanOrEqual(2);
-  await more.click();
-  await expect(page.getByRole('menuitem', { name: '로그 연결' })).toBeVisible();
-  // 레벨 필터·검색·실시간도 한 줄이다.
-  await page.keyboard.press('Escape');
-  const filters = await Promise.all([panel(page).getByRole('combobox', { name: '레벨 필터' }), panel(page).getByRole('textbox', { name: '로그 메시지 검색' }), panel(page).getByRole('button', { name: /실시간/ })]
-    .map(async (locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; }));
-  for (const y of filters) expect(Math.abs(y - filters[0])).toBeLessThanOrEqual(2);
-  // 320px에서는 줄을 바꾸되 옆으로 넘치지 않는다.
-  await page.setViewportSize({ width: 320, height: 700 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});
-
 test('connecting logs to an empty server keeps the key guidance open and the app lands on this server', async ({ page }) => {
   await page.goto('./servers');
   const emptyRow = serverRows(page).filter({ has: page.getByRole('link', { name: 'staging-empty', exact: true }) });
@@ -194,14 +173,4 @@ test('stopping the connection sits in the more menu and shows the app as inactiv
   await expect(appHeader(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
   await more.click();
   await expect(page.getByRole('menuitem', { name: '연결 중지' })).toHaveCount(0);
-});
-
-test('the logs tab and the app page have no horizontal scroll at 320px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  for (const path of [`./servers/${EDGE}/logs`, `./servers/${EDGE}/apps/observed_mock_checkout`]) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  }
 });

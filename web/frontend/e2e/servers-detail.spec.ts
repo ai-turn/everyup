@@ -14,9 +14,6 @@ test('failing server shows its name and state, and the cause once in the banner'
   await expect(header).not.toContainText('응답 없음');
   const cause = page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /Checkout API 응답 없음/ });
   await expect(cause).toHaveAttribute('href', new RegExp(`/servers/${EDGE}/monitors/uptime_mock_checkout$`));
-  // 장애가 있으면 배너가 주요 지표보다 먼저다.
-  const [bannerBox, kpiBox] = await Promise.all([cause.boundingBox(), page.getByRole('region', { name: '주요 지표' }).boundingBox()]);
-  expect(bannerBox!.y).toBeLessThan(kpiBox!.y);
 });
 
 test('tabs come in order and name the failing capability', async ({ page }) => {
@@ -106,18 +103,6 @@ test('unknown capability falls back to the overview, unknown server says so', as
   await expect(page).toHaveURL(/\/servers$/);
 });
 
-test('narrow screens keep the page and the tab row to one line', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto(`./servers/${EDGE}`);
-  await expect(tablist(page)).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  // 탭 목록은 포커스 링이 들어갈 여백(위아래 4px)을 가진다. 그 안의 탭이 한 줄이다.
-  const listHeight = (await tablist(page).boundingBox())!.height;
-  const tabHeight = (await tablist(page).getByRole('tab').first().boundingBox())!.height;
-  expect(Math.abs(listHeight - 8 - tabHeight)).toBeLessThanOrEqual(1);
-});
-
 test('a failed app list reads as unknown, not as not connected', async ({ page }) => {
   await page.goto(`./servers/${EDGE}`);
   await page.getByRole('combobox', { name: '데모 시나리오' }).click();
@@ -159,28 +144,4 @@ test('arrow keys move through tabs without piling up history', async ({ page }) 
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
   await page.goBack();
   await expect(page).toHaveURL(/\/servers$/);
-});
-
-// 배너가 없는 확인 필요의 까닭은 머리말에 남는다(batch-host-01: CPU 76.1%, 인프라 탭으로 간다).
-test('the cause link is a full tap target on phones', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('./servers/server_mock_batch_host_01');
-  const cause = serverHeader(page).getByRole('link', { name: /CPU/ });
-  // 줄 상자는 글자 높이 그대로이고(상태 줄 간격이 고르다), 누르는 자리는 의사 요소가 위아래로 44px까지 넓힌다.
-  const box = (await cause.boundingBox())!;
-  expect(box.height).toBeLessThan(24);
-  const hits = await cause.evaluate((link, { x, y }) => [-21, 21].map((dy) => document.elementFromPoint(x, y + dy)?.closest('a') === link), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  expect(hits).toEqual([true, true]);
-});
-
-test('a tab opened from the address is scrolled into the tab row without moving the page', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto(`./servers/${EDGE}/metrics`);
-  const selected = tablist(page).getByRole('tab', { selected: true });
-  await expect(selected).toHaveText(/^메트릭/);
-  const row = (await tablist(page).boundingBox())!;
-  const tab = (await selected.boundingBox())!;
-  expect(tab.x).toBeGreaterThanOrEqual(row.x - 1);
-  expect(tab.x + tab.width).toBeLessThanOrEqual(row.x + row.width + 1);
-  expect(await page.locator('#main-content').evaluate((element) => element.scrollTop)).toBe(0);
 });

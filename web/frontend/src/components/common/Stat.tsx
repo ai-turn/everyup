@@ -42,8 +42,8 @@ export function Stat({ label, value, unit, detail, chart, labelTone = 'muted', l
       {typeof label === 'string' && !list ? <Truncate text={label} className={`max-w-full ${labelClass}`} /> : <Term className={labelClass}>{label}</Term>}
       {chart
         // 좁은 칸(휴대폰의 2×2 요약 띠)에서는 그림이 값 아래 줄로 내려간다. 넘치면 옆 칸을 덮었다.
-        ? <Desc data-gap="intra" className="flex flex-wrap items-baseline gap-x-tile gap-y-1">{valueText}{chart}</Desc>
-        : <Desc data-gap="intra" className="flex items-baseline gap-2 whitespace-nowrap type-kpi text-text">{figure}</Desc>}
+        ? <Desc className="flex flex-wrap items-baseline gap-x-tile gap-y-1">{valueText}{chart}</Desc>
+        : <Desc className="flex items-baseline gap-2 whitespace-nowrap type-kpi text-text">{figure}</Desc>}
       {detail != null && <Desc className="type-caption tabular-nums text-text-muted">{detail}</Desc>}
     </Root>
   );

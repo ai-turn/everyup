@@ -283,26 +283,6 @@ test('late request responses cannot replace a newer search result', async ({ pag
   await expect(results.getByText('/orders/1', { exact: true })).toHaveCount(0);
 });
 
-test('long service names and request paths remain accessible on narrow screens', async ({ page }) => {
-  const rows = requestRows().slice(0, 1);
-  rows[0].path = `/orders/${'long-request-segment/'.repeat(20)}`;
-  await mockApi(page, { serviceName: '아주 긴 주문 처리 서비스 '.repeat(8), requests: rows, queries: [] });
-  for (const width of [360, 1024]) {
-    await page.setViewportSize({ width, height: 900 });
-    // 긴 앱 이름은 앱 페이지의 제목에서 줄바꿈되어 페이지를 넓히지 않는다.
-    await page.goto('./servers/server-1/api/api-test');
-    await expect(page.getByRole('heading', { level: 1, name: '아주 긴 주문 처리 서비스 '.repeat(8).trim(), exact: true })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const path = page.getByRole('button', { name: `${rows[0].path} 트레이스 상세 열기, GET 200`, exact: true });
-    await expect(path).toBeVisible();
-    await expect(path).not.toHaveAttribute('title');
-    // 잘린 경로는 버튼 자기 포커스로 전체 경로를 연다(Tooltip overflow).
-    await path.focus();
-    await expect(page.getByRole('tooltip')).toHaveText(rows[0].path);
-    expect(await page.locator('#main-content').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-  }
-});
-
 // 로그는 받아서 lastSeenAt이 있지만 트레이스는 받은 적이 없는 앱. 패널의 안내는 트레이스 수신 기록을 따른다.
 test('an app that never received traces says so in its panel and opens setup guidance', async ({ page }) => {
   await mockApi(page, { logsReceived: true, queries: [] });

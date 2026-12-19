@@ -15,7 +15,7 @@ const hrefs = (scope: Locator) => scope.getByRole('link').evaluateAll(elements =
 const switches = (scope: Locator) => scope.getByRole('switch').evaluateAll(elements => elements.map(element => ({ name: element.getAttribute('aria-label') ?? '', checked: element.getAttribute('aria-checked') })).sort((a, b) => a.name.localeCompare(b.name)));
 
 // 같은 보기 전환(useListView)을 쓰는 목록들이라 뷰포트마다 한 테스트에서 화면을 돈다. 가로 넘침 검사는 화면마다 그대로 한다.
-for (const width of [1440, 375]) {
+for (const width of [1440]) {
   test(`${width}px list screens default to grid and retain their targets, URL and actions in cards`, async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 1000 });

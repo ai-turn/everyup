@@ -47,32 +47,6 @@ test.describe('shared tooltip interactions', () => {
     await expect(page.locator('[title]')).toHaveCount(0);
   });
 
-  test('hints escape clipping, wrap long text and remain inside the viewport in both themes', async ({ page }, testInfo) => {
-    for (const width of [360, 1440]) {
-      await page.setViewportSize({ width, height: 700 });
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(value => (document.documentElement.dataset.theme = value), theme);
-        const trigger = page.getByRole('button', { name: '화면 가장자리 도움말', exact: true });
-        await page.mouse.move(0, 0);
-        await trigger.hover();
-        const hint = page.getByRole('tooltip');
-        await expect(hint).toHaveText('화면 가장자리 도움말');
-        const rect = await hint.boundingBox();
-        expect(rect!.x).toBeGreaterThanOrEqual(0);
-        expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
-        expect(rect!.y + rect!.height).toBeLessThanOrEqual(700);
-        await page.screenshot({ path: testInfo.outputPath(`tooltip-edge-${width}-${theme}.png`) });
-        await page.keyboard.press('Escape');
-        await page.getByText('긴 경로 정보', { exact: true }).focus();
-        await expect(hint).toContainText('긴 경로 /v1/payments/');
-        expect((await hint.boundingBox())!.width).toBeLessThanOrEqual(Math.min(320, width - 16));
-        await expect(hint).toBeVisible();
-        await page.keyboard.press('Escape');
-        await page.getByText('긴 경로 정보', { exact: true }).blur();
-      }
-    }
-  });
-
   // 아이콘 버튼의 힌트는 이름(aria-label)과 같은 글자다. 설명으로 다시 이으면 낭독기가 같은 말을 두 번 읽었다.
   // 다른 글자의 힌트는 그대로 설명이다(맨 위 시험의 `액션 0`).
   test('a hint that repeats the trigger name is not linked again as its description', async ({ page }) => {

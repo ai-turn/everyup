@@ -28,14 +28,14 @@ export function Section({ title, meta, description, actions, id, label, classNam
   const headingId = useId();
   return (
     <section id={id} aria-label={label} aria-labelledby={label ? undefined : headingId} className={`flex flex-col gap-title ${className}`}>
-      <div data-gap-after="title" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
           <h2 id={headingId} className="min-w-0 wrap-anywhere type-section-title text-text">{title}</h2>
           {/* 개수 0도 메타다. `meta &&`는 0을 제목 크기의 날 글자로 그렸다. */}
           {meta != null && meta !== false && meta !== '' && <span className="type-caption tabular-nums text-text-faint">{meta}</span>}
         </div>
         {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
-        {description && <p data-gap="intra" className="col-span-2 mt-intra type-body text-text-muted">{description}</p>}
+        {description && <p className="col-span-2 mt-intra type-body text-text-muted">{description}</p>}
       </div>
       <div className="min-w-0">{children}</div>
     </section>

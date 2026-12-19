@@ -131,8 +131,8 @@ jobs:
       - name: Build the demo whose tree already passed e2e
         if: needs.changes.outputs.e2e-reuse == 'true'
         run: pnpm --dir web/frontend build:demo
-
-  # Playwright split across parallel runners (one runner took ~13 min for ~630 tests). Runs beside
+  # Playwright split across parallel runners (one runner took ~13 min for ~630 tests; ~430 after the 2026-12 layout and phone test cut). Runs beside
+  # Playwright split across parallel runners (one runner took ~13 min for ~630 tests; ~430 since PR 2 of the CI diet). Runs beside
   # the frontend job, not after it; e2e-report merges the shards' results.
   e2e:
     needs: changes
@@ -142,7 +142,7 @@ jobs:
     strategy:
       fail-fast: false # one failing shard still reports every other shard's results
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,9 +175,9 @@ jobs:
         run: |
           pnpm --dir web/frontend build:demo
           pnpm --dir web/frontend build:e2e-api
-      - name: Test demo (shard ${{ matrix.shard }}/4)
+      - name: Test demo (shard ${{ matrix.shard }}/3)
         working-directory: web/frontend
-        run: pnpm exec playwright test --shard=${{ matrix.shard }}/4
+        run: pnpm exec playwright test --shard=${{ matrix.shard }}/3
       - name: Upload the shard's blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

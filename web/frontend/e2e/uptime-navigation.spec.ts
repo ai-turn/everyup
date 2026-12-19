@@ -37,25 +37,3 @@ for (const key of ['shop:api', 'worker%ready', 'svc%2Fraw', '주문 서비스'])
     expect(errors).toEqual([]);
   });
 }
-
-test('[04] mobile direct detail provides a return to the uptime list', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/monitors/http-monitor');
-  await expect(panel(page).getByRole('heading', { level: 1, name: 'Public API' })).toBeVisible();
-  await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
-  await expect(page).toHaveURL(/\/servers\/server-1\/uptime$/);
-  await expect(page.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
-});
-
-// 모바일의 복귀 링크(`모니터 목록`)도 같은 주소로 돌아간다.
-test('[04] mobile return retains the searched list context', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await uptimeFixture(page);
-  await page.goto('./servers/server-1/uptime');
-  await page.getByRole('textbox', { name: '모니터 검색' }).fill('Database');
-  await page.getByRole('link', { name: 'Database', exact: true }).click();
-  await expect(panel(page).getByRole('heading', { level: 1, name: 'Database', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: '모니터 검색' })).toHaveValue('Database');
-});

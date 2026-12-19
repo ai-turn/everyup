@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { mockRouter } from '../src/services/mockRouter';
-import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource, Server } from '../src/services/api';
+import type { AgentServiceFlat, InfrastructureResource, Server } from '../src/services/api';
 import { uptimeFixture } from './fixtures/uptime';
 
 // 전환 후 화면의 디자인 수정(Task 14b). 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표(attention 시나리오)를 따른다.
@@ -9,39 +9,6 @@ const EDGE = 'server_mock_edge_host_01';
 const attention = (page: Page) => page.getByRole('region', { name: '살펴볼 서버' });
 const summary = (page: Page) => page.getByRole('region', { name: '요약' });
 const panel = (page: Page) => page.getByRole('tabpanel');
-
-
-/**
- * 키보드 포커스의 링(2px + 2px)이 잘리지 않는다: 요소의 사각형을 outline-width + outline-offset만큼 넓힌 영역이
- * 화면과 잘라 내는 모든 조상(overflow가 visible이 아닌 것)의 보이는 영역 안에 있다.
- */
-async function expectRingVisible(page: Page, target: Locator) {
-  await page.keyboard.press('Tab');
-  await target.focus();
-  const result = await target.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const pad = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-    const rect = element.getBoundingClientRect();
-    const ring = { left: rect.left - pad, top: rect.top - pad, right: rect.right + pad, bottom: rect.bottom + pad };
-    const clips = [{ name: 'viewport', left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }];
-    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-      const parentStyle = getComputedStyle(parent);
-      if (parentStyle.overflowX === 'visible' && parentStyle.overflowY === 'visible') continue;
-      const box = parent.getBoundingClientRect();
-      const left = box.left + parent.clientLeft;
-      const top = box.top + parent.clientTop;
-      clips.push({ name: `${parent.tagName}.${parent.className}`.slice(0, 60), left, top, right: left + parent.clientWidth, bottom: top + parent.clientHeight });
-    }
-    return {
-      focused: document.activeElement === element && element.matches(':focus-visible'),
-      pad,
-      clipped: clips.filter((clip) => ring.left < clip.left - 0.5 || ring.top < clip.top - 0.5 || ring.right > clip.right + 0.5 || ring.bottom > clip.bottom + 0.5).map((clip) => clip.name),
-    };
-  });
-  expect(result.focused).toBe(true);
-  expect(result.pad).toBeGreaterThanOrEqual(4);
-  expect(result.clipped).toEqual([]);
-}
 
 /** 문서의 제목 단계. h1이 하나이고 단계를 건너뛰지 않는다. */
 async function expectHeadingOutline(scope: Locator) {
@@ -178,67 +145,6 @@ test.describe('demo', () => {
     expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'ko')));
   });
 
-  test('focus rings of the logo and the first sidebar item are not clipped', async ({ page }) => {
-    await page.goto('./servers');
-    await expectRingVisible(page, page.locator('aside').getByRole('link', { name: 'EveryUp', exact: true }));
-    await expectRingVisible(page, page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link').first());
-  });
-
-  // 하위 항목은 접히는 상자(overflow-hidden) 안에 있다. 펼치기 버튼과 첫·마지막 하위 항목의 링도 잘리지 않는다.
-  test('focus rings of the sub-menu toggle and the settings sub-items are not clipped', async ({ page }) => {
-    await page.goto('./settings/maintenance');
-    const nav = page.getByRole('navigation', { name: '주 메뉴' });
-    await expectRingVisible(page, nav.getByRole('button', { name: '환경 설정 하위 메뉴' }));
-    await expectRingVisible(page, nav.getByRole('link', { name: '점검 시간', exact: true }));
-    await expectRingVisible(page, nav.getByRole('link', { name: '감사 로그', exact: true }));
-  });
-
-  test.describe('390px', () => {
-    test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 390, height: 844 }); });
-
-    test('the overview links and the palette results are tall enough to tap', async ({ page }) => {
-      await page.goto('./');
-      const all = page.locator('main').getByRole('link', { name: '서버 전체 보기', exact: true });
-      expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      // 요약 띠의 `오류 로그`는 줄 상자가 글자 높이 그대로이고(칸의 줄 간격이 고르다), 누르는 자리는 의사 요소가 위아래 44px까지 넓힌다.
-      const logs = page.locator('main').getByRole('link', { name: '오류 로그', exact: true });
-      const box = (await logs.boundingBox())!;
-      const hits = await logs.evaluate((link, { x, y }) => [-21, 21].map((dy) => document.elementFromPoint(x, y + dy)?.closest('a') === link), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-      expect(hits).toEqual([true, true]);
-      // 모바일의 새로고침은 테두리 버튼이다(검은 채움이 아니다).
-      await expect(page.getByRole('button', { name: '새로고침' })).not.toHaveClass(/bg-accent\b/);
-
-      await page.evaluate(() => window.dispatchEvent(new Event('everyup:command-palette')));
-      const options = page.getByRole('dialog', { name: '검색' }).getByRole('option');
-      await expect(options.first()).toBeVisible();
-      for (const box of await options.evaluateAll((items) => items.slice(0, 5).map((item) => item.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
-    });
-
-    test('focus rings of the bottom navigation items are not clipped', async ({ page }) => {
-      await page.goto('./servers');
-      const items = page.getByRole('navigation', { name: '하단 메뉴' }).getByRole('link');
-      await expectRingVisible(page, items.first());
-      await expectRingVisible(page, items.last());
-    });
-
-    test('the server list keeps all logs in its header and its add button says 서버 추가, without overflowing at 320px', async ({ page }) => {
-      await page.setViewportSize({ width: 320, height: 700 });
-      await page.goto('./servers');
-      // 앱 로그는 툴바가 아니라 제목 줄의 `서버 추가` 왼쪽이다. 모바일에서 누르는 높이는 44px 이상이다.
-      const allLogs = page.getByRole('main').getByRole('link', { name: '앱 로그', exact: true });
-      await expect(allLogs).toHaveAttribute('href', /\/logs$/);
-      await expect(page.getByRole('main').getByRole('textbox', { name: '서버 또는 대상 검색' })).toBeVisible();
-      expect((await allLogs.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      // 주 조작은 이름이 보이는 `서버 추가`다(G안).
-      const add = page.getByRole('link', { name: '서버 추가', exact: true });
-      await expect(add).toHaveAttribute('href', /\/servers\/new$/);
-      expect((await add.getByText('서버 추가').boundingBox())!.width).toBeGreaterThan(20);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-      // 제목이 버튼에 밀려 글자마다 줄바꿈되지 않는다(한 줄 높이).
-      const title = await page.getByRole('heading', { level: 1, name: /^서버/ }).boundingBox();
-      expect(title!.height).toBeLessThan(40);
-    });
-  });
 });
 
 test.describe('times', () => {

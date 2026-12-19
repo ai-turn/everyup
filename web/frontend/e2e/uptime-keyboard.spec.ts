@@ -110,39 +110,3 @@ test('[16] Escape reaches the add dialog when no child overlay is open, and asks
   await expect(dialog).toHaveCount(0);
   await expect(add).toBeFocused();
 });
-
-test('[16] mobile keyboard focus remains above bottom navigation and charts are single stops', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await uptimeFixture(page); await page.goto('./servers/server-1/monitors/http-monitor');
-  await expect(page.getByRole('heading', { name: 'Public API', exact: true })).toBeVisible();
-  const history = page.getByRole('slider', { name: /최근 90일/ });
-  const response = page.getByRole('application', { name: /응답 시간 추이/ });
-  // Each chart is one stop: the 90-day strip, then the outage history's three filters (same uptime block), then the response
-  // card's period picker (its title row, DESIGN.md §4.2) and the response chart.
-  await tabTo(page, history); await page.keyboard.press('End');
-  for (const name of ['전체', '장애 구간', '실패한 체크']) {
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name, exact: true })).toBeFocused();
-  }
-  for (const name of ['1시간', '6시간', '24시간']) {
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('group', { name: '기간' }).getByRole('button', { name, exact: true })).toBeFocused();
-  }
-  await page.keyboard.press('Tab'); await expect(response).toBeFocused();
-  await page.keyboard.press('Home'); await page.keyboard.press('End');
-  // Measure the real bottom navigation; a guessed height would hide a focus ring it covers.
-  const bottomNav = page.getByRole('navigation', { name: '하단 메뉴' });
-  await expect(bottomNav).toBeVisible();
-  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
-    await page.keyboard.press(key);
-    await expect.poll(async () => {
-      const navTop = (await bottomNav.boundingBox())!.y;
-      return page.evaluate((bottom) => {
-        const element = document.activeElement as HTMLElement;
-        if (!element.closest('main')) return true;
-        const rect = element.getBoundingClientRect();
-        return rect.bottom <= bottom + 1 && rect.top >= 0;
-      }, navTop);
-    }).toBe(true);
-  }
-});

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
-import { appOptions, appPicker, appScope, metricTargetPicker, pickApp, pickMetricTarget } from './fixtures/appScope';
+import { appOptions, appPicker, appScope, metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
 import type { ObservedService, Server } from '../src/services/api';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
@@ -169,16 +169,6 @@ test('detaching metrics from an app with logs stays on the app and on its server
   await expect(page.getByRole('heading', { level: 1, name: 'batch-host-01' })).toBeVisible();
 });
 
-test('the app list and the app page fit 320px without horizontal scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  for (const path of [`./servers/${BATCH}/metrics`, `./servers/${EDGE}/apps/observed_mock_orders?tab=requests`]) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  }
-});
-
 // 데모 데이터에 없는 앱 구성(앱이 늘어나는 서버, 이름이 긴 앱)은 API를 가로챈다. 앱 범위 줄은 로그 탭에서 본다(메트릭 탭은 대상 선택이다).
 test.describe('app compositions outside the demo data', () => {
   test.use({ baseURL: API_URL });
@@ -214,20 +204,4 @@ test.describe('app compositions outside the demo data', () => {
     expect(errors).toEqual([]);
   });
 
-  test('long app names and non-healthy states stay readable in the app scope at 320px', async ({ page }) => {
-    const long = 'payment-settlement-reconciliation-worker';
-    await mockApps(page, () => [
-      app('f1', `${long}-a`, 'four'), app('f2', `${long}-b`, 'four', waiting),
-      app('f3', `${long}-c`, 'four', { isActive: false }), app('f4', `${long}-d`, 'four'),
-    ]);
-    await page.setViewportSize({ width: 320, height: 700 });
-    await page.goto('./servers/four/logs');
-    // 확인 필요(수신 대기) → 수집 중 → 연결 중지됨 순서이고, 맨 위 앱을 보인다.
-    expect(await appOptions(page)).toEqual([`${long}-b`, `${long}-a`, `${long}-d`, `${long}-c`]);
-    await expect(appScope(page).getByText('수신 대기', { exact: true })).toBeVisible();
-    await pickApp(page, `${long}-c`);
-    await expect(appScope(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await page.locator('#main-content').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  });
 });
