@@ -17,7 +17,7 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
   value: T | null;
   onChange: (value: T | null) => void;
   variant?: 'chips' | 'tabs';
-  /** tabs의 `전체` 개수 */
+  /** tabs의 `전체` 개수. 주지 않으면 `전체` 탭을 두지 않는다. */
   total?: number;
 }) {
   if (variant === 'tabs') {
@@ -28,10 +28,13 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
       // 상태 탭은 줄을 바꾼다(DESIGN.md §3.9). 320px에서 가로로 밀었더니 `대기`·`정상`이 흐린 가장자리 너머에 숨어, 개수를 한눈에 볼 수 없었다.
       // 휴대폰 간격은 12px이다: 16px이면 380px 아래에서 탭 하나만 다음 줄로 떨어졌다. `전체`의 개수도 다른 탭과 같은 흐린 숫자다.
       <div role="group" aria-label={ariaLabel} className="flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-5">
-        <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={tab(value === null)}>
-          <span>전체</span>
-          {total !== undefined && <span className="type-caption tabular-nums text-text-faint">{total}</span>}
-        </button>
+        {/* `전체`는 개수를 줄 때만 있다. 점검 시간처럼 탭 하나가 늘 고르는 목록은 전체가 없다. */}
+        {total !== undefined && (
+          <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={tab(value === null)}>
+            <span>전체</span>
+            <span className="type-caption tabular-nums text-text-faint">{total}</span>
+          </button>
+        )}
         {options.map((option) => {
           const selected = value === option.value;
           return (

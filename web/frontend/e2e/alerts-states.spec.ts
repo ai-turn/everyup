@@ -85,7 +85,8 @@ test('empty lists name what the button adds (L4)', async ({ page }) => {
   await page.goto('./alerts?tab=rules');
   await expect(page.getByRole('button', { name: '규칙 추가' })).toHaveCount(2);
   await tab(page, '알림 채널').click();
-  await expect(page.getByRole('button', { name: '채널 추가' })).toHaveCount(2);
+  // 채널 탭의 추가 버튼은 머리말 하나다(빈 상태에 같은 버튼을 두지 않는다, 2026-12-18).
+  await expect(page.getByRole('button', { name: '채널 추가' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '추가', exact: true })).toHaveCount(0);
 });
 

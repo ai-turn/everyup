@@ -21,7 +21,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await page.locator('#main-content').getByRole('link', { name: /^점검 시간/ }).click();
   await expect(page.getByRole('heading', { name: '점검 시간', level: 1 })).toBeVisible();
   const tabs = page.getByRole('group', { name: '점검 구분' });
-  await expect(tabs.getByRole('button', { name: '예정 1건' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.getByRole('button', { name: /^예정\s*1$/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('주간 재시작');
   await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('매주 일요일 03:00 ~ 03:30');
 
@@ -47,7 +47,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog).toBeHidden();
 
-  await tabs.getByRole('button', { name: '진행 중 1건' }).click();
+  await tabs.getByRole('button', { name: /^진행 중\s*1$/ }).click();
   const table = page.getByRole('table', { name: '점검 시간' });
   await expect(table).toContainText('DB 엔진 업그레이드');
   await expect(table).toContainText(/진행 중, \d\d:\d\d부터 \(남은 시간/);
@@ -72,7 +72,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
 test('past windows are read-only and can be made again; weekly windows show the next run', async ({ page }) => {
   await page.goto('./settings/maintenance');
   const tabs = page.getByRole('group', { name: '점검 구분' });
-  await tabs.getByRole('button', { name: /지난 30일/ }).click();
+  await tabs.getByRole('button', { name: /^지난 점검/ }).click();
   const row = page.getByRole('row').filter({ hasText: '메일 릴레이 인증서 교체' });
   await row.getByRole('button', { name: /더보기/ }).click();
   await expect(page.getByRole('menuitem', { name: '수정' })).toHaveCount(0);

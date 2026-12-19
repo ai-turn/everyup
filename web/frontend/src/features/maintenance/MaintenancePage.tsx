@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
   Button, CELL_SECONDARY, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton,
-  SegmentedControl, Truncate, type ResourceColumn,
+  FilterChips, Truncate, type ResourceColumn,
 } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
@@ -162,17 +162,21 @@ export function MaintenancePage() {
   return (
     <div className="page-stack">
       {/* 주 버튼은 다른 목록 화면(서버·사용자·API 토큰)처럼 제목 줄에 선다(compactActions). 설명 줄 아래에 두면 혼자 떠 있었다. */}
-      <PageHeader title="점검 시간" subtitle="점검 중 실패는 업타임에 세지 않습니다. 알림은 점검마다 끌 수 있습니다." compactActions>
+      <PageHeader title="점검 시간" compactActions>
         <AdminOnly><Button onClick={openAdd} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
       {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
       {windows && (
         <div className="space-y-heading">
-          <SegmentedControl ariaLabel="점검 구분" value={current} onChange={setTab} options={[
-            { value: 'upcoming', label: `예정 ${tabs.upcoming.length}건` },
-            { value: 'active', label: `진행 중 ${tabs.active.length}건` },
-            { value: 'past', label: `지난 ${PAST_DAYS}일 ${tabs.past.length}건` },
-          ]} />
+          {/* 상태로 목록을 나누는 줄은 서버 목록과 같은 밑줄 탭이다(DESIGN.md §4.1 FilterChips). 세그먼트는 값 하나를 고르는 설정에만 쓴다.
+              개수는 흐린 숫자라 기간이 든 이름 `지난 30일 1`은 숫자가 기간에 붙어 읽혔다. 기간은 빈 상태 문장이 말한다. */}
+          <div className="border-b border-border">
+            <FilterChips variant="tabs" ariaLabel="점검 구분" value={current} onChange={(next) => next && setTab(next)} options={[
+              { value: 'upcoming', label: '예정', count: tabs.upcoming.length },
+              { value: 'active', label: '진행 중', count: tabs.active.length },
+              { value: 'past', label: '지난 점검', count: tabs.past.length },
+            ]} />
+          </div>
           {rows.length === 0
             ? <EmptyState icon={CalendarClock} title={EMPTY[current]} headingLevel="h2"
                 action={isAdmin && current !== 'past' ? { label: '점검 추가', icon: Plus, onClick: openAdd } : undefined} />

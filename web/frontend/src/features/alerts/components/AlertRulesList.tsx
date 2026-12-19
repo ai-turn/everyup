@@ -103,6 +103,7 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
 
 // 열 역할(DESIGN.md §4.5): 규칙·대상·발생 조건은 남는 폭을 나누는 글자 열, 나머지는 고정 열이다. 가로 스크롤 없이 목록 폭에 맞고,
 // 좁아지면 최근 발동(@5xl) → 채널(@4xl) → 발생 조건(@3xl) 순서로 숨는다. 숨긴 최근 발동·발생 조건은 규칙·대상 아래 줄로 접는다.
+// 대상 열은 26%다: 규칙·대상·발생 조건이 같은 auto일 때 `batch-host-01 / billing-work…`이 잘렸는데 작업 열(112px)은 아이콘 둘(72px)만 썼다.
 // 예전에는 min-w-[1180px] + 가로 스크롤이라 1280px 화면에서도 작업 열이 잘렸다.
 export function RulesTable({ rules, channels, channelsFailed, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
   const isAdmin = useIsAdmin();
@@ -114,9 +115,9 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
         <thead>
           <tr className="border-b border-border">
             <SortableTH label="규칙" active={sortKey === 'name'} dir={sortDir} onClick={() => onSort('name')} />
-            <th scope="col" className={`w-20 ${HEAD_CELL}`}>켜짐</th>
+            <th scope="col" className={`w-16 ${HEAD_CELL}`}>켜짐</th>
             <SortableTH className="w-24" label="심각도" active={sortKey === 'severity'} dir={sortDir} onClick={() => onSort('severity')} />
-            <SortableTH label="대상" active={sortKey === 'target'} dir={sortDir} onClick={() => onSort('target')} />
+            <SortableTH className="w-[26%]" label="대상" active={sortKey === 'target'} dir={sortDir} onClick={() => onSort('target')} />
             <th scope="col" className={`${HIDE_BELOW['@3xl']} ${HEAD_CELL}`}>
               발생 조건
             </th>
@@ -126,7 +127,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
             <th scope="col" className={`${HIDE_BELOW['@5xl']} w-28 ${HEAD_CELL_END}`}>
               최근 발동
             </th>
-            {isAdmin && <th scope="col" className={`w-28 ${HEAD_CELL_END}`}>
+            {isAdmin && <th scope="col" className={`w-20 ${HEAD_CELL_END}`}>
               작업
             </th>}
           </tr>

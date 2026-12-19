@@ -20,7 +20,8 @@ export function MorePage() {
     <div>
       <PageHeader title="더보기" />
       {/* list-bleed: 줄의 hover 바탕만 바깥으로 펼치고 글자는 본문 글자선(h1)에 맞춘다. 묶음 사이(16px)는 줄 안 간격보다 넓어 묶음이 갈린다. */}
-      <div className="list-bleed grid grid-cols-1 gap-x-tile gap-y-heading sm:grid-cols-2">
+      {/* 한 열, 최대 560px다. 두 열이면 넓은 화면에서 왼쪽 열은 `앱 로그` 한 줄, 오른쪽 열은 다섯 줄이라 높이가 크게 어긋났다(2026-12-18). */}
+      <div className="list-bleed grid max-w-140 grid-cols-1 gap-y-heading">
         {LINKS.map((link) => {
           const children = visibleChildren(link, isAdmin);
           return (

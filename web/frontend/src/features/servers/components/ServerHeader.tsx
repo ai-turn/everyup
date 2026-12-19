@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { useHeaderActionSlot } from '../../../contexts/BreadcrumbContext';
-import { useBreakpoint } from '../../../hooks/useMediaQuery';
 import { collectedText, connectionText } from '../serverText';
-import { DetailMeta, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
+import { DetailMeta, HeaderSlot, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
 import { SERVERS_PATH, serverPath } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
 import { ArrowLeft, ChevronRight, Settings } from 'lucide-react';
@@ -31,8 +28,6 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   docker?: { primary: ReactNode; menuItems: OverflowMenuItem[] };
 }) {
   const { pathname } = useLocation();
-  const slot = useHeaderActionSlot();
-  const desktop = useBreakpoint('lg');
   const refreshStatus = <RefreshStatus updatedAt={updatedAt} failed={refreshFailed} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
   const collected = collectedText(row);
   // 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`, `연결한 대상 없음`) 한 번만 쓴다.
@@ -47,7 +42,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   return (
     <header>
       {/* 넓은 화면의 갱신 상태는 상단 줄 오른쪽이다(G안, 메뉴 첫 화면과 같은 자리). */}
-      {desktop && slot && createPortal(refreshStatus, slot)}
+      <HeaderSlot>{refreshStatus}</HeaderSlot>
       {/* 데스크톱은 AppHeader 크럼이 이 역할을 한다 (DESIGN.md §3.4). 좁은 화면에서는 복귀 링크와 같은 줄의 오른쪽 끝에 갱신 상태를
           둔다 — 상태 줄 아래로 흘러 한 줄을 더 쓰던 것을 줄였다(2026-11-20 점검 B1). 넓은 화면은 상태 줄의 오른쪽 끝이다. */}
       {/* 자리가 모자라면(320px) 갱신 상태가 통째로 다음 줄로 간다. 한 줄에 우겨 넣으면 복귀 링크가 두 줄로, 갱신 상태가 세 줄로 쪼개졌다. */}

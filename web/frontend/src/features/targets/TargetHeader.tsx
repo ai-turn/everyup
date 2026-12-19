@@ -1,11 +1,10 @@
 import { useContext, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
-  DetailMeta, OverflowMenu, PageHeader, RefreshStatus, TimeRangePicker, Tooltip, type DetailMetaField, type GlobalTimeRange, type OverflowMenuItem,
+  DetailMeta, HeaderSlot, OverflowMenu, PageHeader, RefreshStatus, TimeRangePicker, Tooltip, type DetailMetaField, type GlobalTimeRange, type OverflowMenuItem,
 } from '../../components/common';
 import { ViewerLockContext } from '../../components/common/controlSize';
-import { useBreadcrumb, useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
+import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { Activity, AppWindow, ArrowLeft, Container, type LucideIcon } from 'lucide-react';
 import { ViewerLock } from '../../components/common/ViewerLock';
@@ -60,18 +59,17 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
   const back = backLink ?? crumbs[crumbs.length - 1];
   // 목록에서 열었으면 넓은 화면에서도 그 목록(검색·보기 방식 포함)으로 돌아가는 링크를 상단 바 오른쪽에 둔다. 크럼은 위치만 말하고
   // 목록의 상태를 모른다. 상단 바에 두면 본문의 높이를 쓰지 않는다.
-  const slot = useHeaderActionSlot();
   const desktop = useBreakpoint('lg');
   const linkClass = 'inline-flex min-h-11 items-center gap-1.5 type-control text-text-muted transition-colors hover:text-text';
   const refreshStatus = <RefreshStatus {...refresh} />;
   return (
     <header>
-      {/* 넓은 화면의 기간 선택은 상단 줄 오른쪽이다(G안). */}
       {/* 넓은 화면의 상단 줄 오른쪽: 갱신 상태 → 기간 → 목록 복귀(G안). */}
-      {desktop && slot && createPortal(refreshStatus, slot)}
-      {range && onRangeChange && desktop && slot && createPortal(<TimeRangePicker size="sm" value={range} onChange={onRangeChange} />, slot)}
-      {backLink && desktop && slot && createPortal(
-        <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><ArrowLeft />{backLink.label}</Link>, slot)}
+      <HeaderSlot>
+        {refreshStatus}
+        {range && onRangeChange && <TimeRangePicker size="sm" value={range} onChange={onRangeChange} />}
+        {backLink && <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><ArrowLeft />{backLink.label}</Link>}
+      </HeaderSlot>
       {/* 좁은 화면(lg 미만)의 첫 줄: 복귀 링크와, 그 오른쪽 끝에 연결 방식(아이콘 + 방식 + 조작)을 한 줄로 둔다. 연결 줄을 따로 두면
           탭 줄이 52px 더 내려갔다(2026-11-21). 세부(환경 이름, 모니터 주소)는 상태 줄 아래에 둔다. 갱신 상태는 기간 선택과
           같은 줄이고, 기간 선택이 없는 대상은 연결 방식 대신 이 줄에 둔다. */}

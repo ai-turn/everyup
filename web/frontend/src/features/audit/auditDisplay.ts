@@ -1,4 +1,6 @@
-import type { AuditActorOption, AuditChange, AuditEvent, AuditKind } from '../../services/api';
+import type { AlertRule, AuditActorOption, AuditChange, AuditEvent, AuditKind } from '../../services/api';
+import { thresholdUnit, type RuleMetric } from '../alerts/alertRuleModel';
+import { ruleCategory } from '../alerts/ruleDisplay';
 import { formatFullDateTime } from '../../utils/incidentFormat';
 import { intervalLabel, retentionLabel } from '../settings/retentionLabel';
 import { signalLabel, signalList } from '../telemetry/signals';
@@ -250,6 +252,28 @@ export function formatAuditValue(field: string, value: unknown, actors?: AuditAc
   if (typeof value === 'object') return JSON.stringify(value);
   if (typeof value === 'string' && ISO_TIME.test(value)) return formatFullDateTime(value);
   return String(value);
+}
+
+/**
+ * 알림 규칙의 임계값·지속 시간 단위. 감사 기록은 바뀐 칸만 가져 지표를 모르므로, 화면이 규칙을 찾아 넘긴다.
+ * 단위가 없으면 `5 → 3`, `800 → 500`만 보여 무엇을 바꾼 것인지 읽히지 않았다(2026-12 디자인 점검). 지속 시간은 규칙 폼과 같이
+ * 업타임이면 연속 체크 횟수, 그 밖에는 분이다.
+ */
+export interface RuleUnits { threshold: string; duration: string }
+
+export function ruleUnits(rule: AlertRule): RuleUnits {
+  const category = ruleCategory(rule);
+  return {
+    threshold: category === 'system' ? '' : thresholdUnit(category, rule.metric as RuleMetric),
+    duration: category === 'endpoint' ? '회' : '분',
+  };
+}
+
+/** 바뀐 칸 값에 규칙 단위를 붙인다. `ms`는 띄어 쓰고(`500 ms`) `%`·`분`·`회`·`일`은 붙여 쓴다. */
+export function withRuleUnit(field: string, text: string, units?: RuleUnits): string {
+  const unit = field === 'threshold' ? units?.threshold : field === 'duration' ? units?.duration : undefined;
+  if (!unit || text === '-') return text;
+  return unit === 'ms' ? `${text} ${unit}` : `${text}${unit}`;
 }
 
 /** 펼침이 있는 행: 바뀐 칸이 있을 때만. */

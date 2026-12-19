@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, Stat, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
+import { StatusShape } from '../../../components/common/StatusShape';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { api, type AlertRule, type NotificationChannel, type NotificationHistory, type NotificationStats } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
@@ -12,6 +13,7 @@ import { historyStatus, summarize } from '../ruleDisplay';
 import { format, isToday, isYesterday } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { useListView } from '../../../hooks/useListView';
+import { useIsMobile } from '../../../hooks/useMediaQuery';
 import { getErrorMessage } from '../../../utils/errors';
 import { LoadErrorBanner } from '../../../components/common';
 import { Tooltip, Truncate } from '../../../components/common/Tooltip';
@@ -58,7 +60,6 @@ interface NotificationHistoryTabProps {
   channels: NotificationChannel[];
   /** 이력의 ruleId를 규칙 이름으로 보인다. */
   rules: AlertRule[];
-  initialStatus?: StatusFilter;
   /** 채널 조회에 성공했고 0개다. 조회 실패는 여기 들지 않는다 — 채널이 없다고 말하지 않는다. */
   noChannels?: boolean;
   onAddChannel?: () => void;
@@ -66,16 +67,18 @@ interface NotificationHistoryTabProps {
 
 const PERIOD_LABELS: Record<PeriodDays, string> = { 1: '최근 24시간', 7: '최근 7일', 30: '최근 30일' };
 
-// 성공률 막대 색의 기준(ruleDisplay.summarize와 같은 값).
-const RATE_BAR_HINT = '95% 이상 정상, 80% 이상 확인 필요, 80% 미만 장애 색';
+// 성공률이 낮을 때의 상태(ruleDisplay.summarize). 정상이면 아무것도 붙이지 않는다.
+const RATE_STATE = { warn: { label: '확인 필요', text: 'text-attn-text' }, error: { label: '장애', text: 'text-crit-text' } } as const;
 
 /**
  * 7일 발송 요약 띠: 테두리 하나를 세로선으로 나눈 세 칸(DESIGN.md §3.1 요약 띠). 데스크톱과 모바일이 같이 쓴다.
  * 예전 모바일은 카드 셋이라 320px에서 `1284`가 `128 / 4`로 쪼개졌고, `(7일)`과 실패 보기가 빠져 있었다(alerts#3).
  * 수는 성공만 센다: `발송 (7일)`이라 부르면 발송 이력 탭의 건수(성공 + 실패)와 달라 보였다(alerts#48).
  */
-export function HistorySummary({ stats, onViewFailed }: { stats: NotificationStats | null; onViewFailed?: () => void }) {
-  const { totalSent, totalFailed, successRate, rateBarColor } = summarize(stats);
+// 요약에는 `실패만 보기`를 두지 않는다: 바로 아래 `실패` 칩이 같은 일을 한다. 두 길이 한 화면에 있었다(2026-12-18 데스크톱 점검).
+export function HistorySummary({ stats }: { stats: NotificationStats | null }) {
+  const { totalSent, totalFailed, successRate, rateTone } = summarize(stats);
+  const rateState = rateTone === 'warn' || rateTone === 'error' ? RATE_STATE[rateTone] : null;
   const count = (n: number) => stats ? n.toLocaleString('ko-KR') : <NoValue reason="불러오는 중" focusable={false} />;
   return (
     <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface py-4">
@@ -83,24 +86,12 @@ export function HistorySummary({ stats, onViewFailed }: { stats: NotificationSta
         <Stat label="성공 (7일)" value={count(totalSent)} />
       </div>
       <div className="min-w-0 px-3 sm:px-4">
-        {/* `실패만 보기`는 값 줄이 아니라 그 아래 줄이다: 값 줄에 버튼이 끼면 이 칸만 높아져 세 칸의 수가 어긋났다(alerts#67). */}
-        <Stat label="실패 (7일)"
-          value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>}
-          detail={onViewFailed && totalFailed > 0 ? (
-            <button type="button" onClick={onViewFailed} className="link-underline inline-flex min-h-6 items-center type-caption text-text-muted">실패만 보기</button>
-          ) : undefined} />
+        <Stat label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
       </div>
       <div className="min-w-0 px-3 sm:px-4">
         <Stat label="성공률 (7일)" value={<>
-          {successRate != null ? `${successRate}%` : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)}
-          {successRate != null && (
-            <Tooltip content={RATE_BAR_HINT} focusable>
-              {/* 휴대폰의 좁은 칸에서는 막대를 그리지 않는다: 수치가 이미 말하고, 막대가 칸 밖으로 넘쳤다. */}
-              <span role="img" aria-label={`성공률 막대 · ${RATE_BAR_HINT}`} className="hidden h-1 w-12 self-center overflow-hidden rounded-full bg-surface-hover sm:block">
-                <span className={`block h-full ${rateBarColor}`} style={{ width: `${successRate}%` }} />
-              </span>
-            </Tooltip>
-          )}
+          {successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)}
+          {rateState && rateTone && <span className="ms-2 inline-flex self-center"><StatusShape tone={rateTone} label={rateState.label} size={10} /></span>}
         </>} />
       </div>
     </div>
@@ -123,6 +114,7 @@ export function HistoryEmpty({ title, noChannels, onAddChannel }: { title: strin
 
 /** 실패한 발송의 사유와 채널 수정 링크. 사유는 줄바꿈해 끝까지 보인다(A-10). 데스크톱 표·카드와 모바일 카드가 같이 쓴다. */
 export function FailureReason({ item }: { item: NotificationHistory }) {
+  const mobile = useIsMobile();
   if (!item.errorMessage) return null;
   const reason = describeDeliveryError(item.errorMessage);
   return (
@@ -135,7 +127,9 @@ export function FailureReason({ item }: { item: NotificationHistory }) {
         </p>
       </Tooltip>
       {item.status === 'failed' && (
-        <AdminOnly><ButtonLink variant="ghost" size="sm" to={`/alerts/channels/${item.channelId}/edit`}><Pencil />채널 수정</ButtonLink></AdminOnly>
+        // 넓은 화면은 채널 탭의 수정과 같은 밀기 패널을 연다(`?tab=channels&edit=`). 전체 페이지로 열면 같은 폼이 두 틀이었다(2026-12-18).
+        // 고스트 버튼의 왼쪽 패딩만큼 당겨 아이콘이 위 사유 글자와 같은 선에 선다.
+        <AdminOnly><ButtonLink variant="ghost" size="sm" className="-ms-2.5" to={mobile ? `/alerts/channels/${item.channelId}/edit` : `/alerts?tab=channels&edit=${item.channelId}`}><Pencil />채널 수정</ButtonLink></AdminOnly>
       )}
     </div>
   );
@@ -179,7 +173,7 @@ function HistoryCard({ item, rules }: { item: NotificationHistory; rules: AlertR
   </article>;
 }
 
-export function NotificationHistoryTab({ channels, rules, initialStatus, noChannels, onAddChannel }: NotificationHistoryTabProps) {
+export function NotificationHistoryTab({ channels, rules, noChannels, onAddChannel }: NotificationHistoryTabProps) {
   const { view } = useListView();
 
   const [history, setHistory] = useState<NotificationHistory[]>([]);
@@ -189,7 +183,7 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter | null>(initialStatus ?? null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter | null>(null);
   const [typeFilter, setTypeFilter] = useState('all');
   const [channelFilter, setChannelFilter] = useState('all');
   const [periodDays, setPeriodDays] = useState<PeriodDays>(7);
@@ -367,7 +361,8 @@ export function NotificationHistoryTab({ channels, rules, initialStatus, noChann
             <option value={30}>최근 30일</option>
           </Select>
         </ListToolbar>
-        {counts && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
+        {/* 거를 것이 없으면(성공·실패 모두 0, 상태를 고르지 않음) 칩을 두지 않는다: `성공 0 · 실패 0`만 남았다. */}
+        {counts && (counts.sent + counts.failed > 0 || statusFilter) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
           options={[
             // 라벨과 점은 행의 상태(historyStatus)와 같다. 0건인 실패는 점을 중립색으로 둔다(§5.4).
             { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },

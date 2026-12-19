@@ -4,7 +4,7 @@ export { Input } from './Input';
 export { Textarea } from './Textarea';
 export { Select } from './Select';
 export { SearchInput } from './SearchInput';
-export { PageHeader } from './PageHeader';
+export { HeaderSlot, PageHeader } from './PageHeader';
 export { DetailMeta, FOLD_SUMMARY, FoldChevron, type DetailMetaField } from './DetailMeta';
 export { ListToolbar } from './ListToolbar';
 export { FilterChips, type FilterChipOption } from './FilterChips';

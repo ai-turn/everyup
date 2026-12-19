@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AuditEvent } from '../../services/api';
-import { auditActor, auditSummary, describeAudit, formatAuditValue, hasAuditDetails } from './auditDisplay';
+import type { AlertRule, AuditEvent } from '../../services/api';
+import { auditActor, auditSummary, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit } from './auditDisplay';
 
 const base: AuditEvent = { id: 1, actorKind: 'user', userId: 1, username: '김민준', kind: 'alert', action: 'alert_rule.update', createdAt: '2026-12-02T02:00:00Z' };
 
@@ -94,5 +94,21 @@ describe('summary and details', () => {
   it('expands only rows with changes', () => {
     expect(hasAuditDetails(base)).toBe(false);
     expect(hasAuditDetails({ ...base, changes: [{ field: 'name', before: 'a', after: 'b' }] })).toBe(true);
+  });
+});
+
+describe('rule units', () => {
+  const rule = (over: Partial<AlertRule>) => ({ type: 'request', metric: 'latency_p95', isSystem: false, ...over }) as AlertRule;
+  it('reads threshold and duration in the rule form units', () => {
+    const p95 = ruleUnits(rule({}));
+    expect(withRuleUnit('threshold', '800', p95)).toBe('800 ms');
+    expect(withRuleUnit('duration', '5', p95)).toBe('5분');
+    expect(withRuleUnit('threshold', '85', ruleUnits(rule({ type: 'resource', metric: 'cpu' })))).toBe('85%');
+    expect(withRuleUnit('duration', '3', ruleUnits(rule({ type: 'service', metric: 'http_status' })))).toBe('3회');
+  });
+  it('leaves values bare without a rule, and never units a dash', () => {
+    expect(withRuleUnit('threshold', '800', undefined)).toBe('800');
+    expect(withRuleUnit('threshold', '-', ruleUnits(rule({})))).toBe('-');
+    expect(withRuleUnit('name', 'x', ruleUnits(rule({})))).toBe('x');
   });
 });

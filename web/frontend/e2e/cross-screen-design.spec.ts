@@ -224,7 +224,7 @@ test.describe('demo', () => {
     test('the server list keeps all logs in its header and its add button says 서버 추가, without overflowing at 320px', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 700 });
       await page.goto('./servers');
-      // 앱 로그는 툴바가 아니라 머리말의 갱신 시각 옆이다. 모바일에서 누르는 높이는 44px 이상이다.
+      // 앱 로그는 툴바가 아니라 제목 줄의 `서버 추가` 왼쪽이다. 모바일에서 누르는 높이는 44px 이상이다.
       const allLogs = page.getByRole('main').getByRole('link', { name: '앱 로그', exact: true });
       await expect(allLogs).toHaveAttribute('href', /\/logs$/);
       await expect(page.getByRole('main').getByRole('textbox', { name: '서버 또는 대상 검색' })).toBeVisible();

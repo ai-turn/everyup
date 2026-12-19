@@ -18,7 +18,8 @@ export function FormStep({ n, title, subtitle, children, heading: Heading = 'h3'
 }) {
     return (
         <div>
-            <div className="flex items-center gap-3 mb-heading">
+            {/* 번호는 제목 첫 줄에 맞춘다(items-start). 가운데 맞춤이면 부제가 있는 단계에서 원이 두 줄의 가운데로 내려갔다. */}
+            <div className="flex items-start gap-3 mb-heading">
                 {/* 단계 번호는 순서일 뿐이라 강조색을 싣지 않는다(설정 가이드의 번호와 같은 모양). */}
                 <span className={STEP_NUMBER}>{n}</span>
                 <div>

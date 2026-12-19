@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, Lightbulb } from 'lucide-react';
+import { ExternalLink, Lightbulb } from 'lucide-react';
 import { STEP_NUMBER } from './alertStyles';
+import { Advanced } from './FormLayout';
 
 interface SetupGuideProps {
     type: 'telegram' | 'discord' | 'slack';
@@ -40,55 +40,36 @@ const GUIDE_TIPS: Record<SetupGuideProps['type'], string> = {
 };
 
 export function SetupGuide({ type }: SetupGuideProps) {
-
-    const [isOpen, setIsOpen] = useState(false);
     const steps = GUIDE_STEPS[type];
     const tip = GUIDE_TIPS[type];
-
+    // 같은 폼의 연결 보안·반복 알림과 같은 펼침 모양(왼쪽 꺾쇠, 들여쓰기 없음)이다. 예전에는 오른쪽 끝 꺾쇠의 꽉 찬 줄이라
+    // 글자가 입력보다 12px 안쪽에서 시작했다(2026-12-18 데스크톱 점검).
     return (
-        <div>
-            <button
-                type="button"
-                onClick={() => setIsOpen(!isOpen)}
-                aria-expanded={isOpen}
-                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-left hover:bg-surface-hover transition-colors"
-            >
-                <span className="type-label text-text flex-1">
-                    {GUIDE_TITLES[type]}
-                </span>
-                {isOpen ? <ChevronUp className="text-text-muted" /> : <ChevronDown className="text-text-muted" />}
-            </button>
-
-            {isOpen && (
-                <div className="px-3 pb-3 space-y-label">
-                    <ol className="mt-3 space-y-label">
-                        {steps.map((step, i) => (
-                            <li key={step} className="flex gap-2 type-body text-text">
-                                <span className={STEP_NUMBER}>{i + 1}</span>
-                                <span className="min-w-0 wrap-anywhere pt-0.5">{step}</span>
-                            </li>
-                        ))}
-                    </ol>
-
-                    {tip && (
-                        <div className="flex gap-2 px-2.5 py-2 rounded-md bg-surface-hover">
-                            <Lightbulb className="text-text-muted icon-lead" />
-                            <p className="type-body text-text">{tip}</p>
-                        </div>
-                    )}
-
-                    {/* 링크는 밑줄로 링크임을 드러낸다. hover에서만 밑줄이 생기면 글자와 구분되지 않았다(alerts#68). */}
-                    <a
-                        href="https://ai-turn.github.io/everyup/guide/notifications"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 type-label text-text link-underline"
-                    >
-                        <ExternalLink />
-                        상세 가이드 보기
-                    </a>
+        <Advanced title={GUIDE_TITLES[type]} summary="" hasError={false}>
+            <ol className="space-y-label">
+                {steps.map((step, i) => (
+                    <li key={step} className="flex gap-2 type-body text-text">
+                        <span className={STEP_NUMBER}>{i + 1}</span>
+                        <span className="min-w-0 wrap-anywhere pt-0.5">{step}</span>
+                    </li>
+                ))}
+            </ol>
+            {tip && (
+                <div className="flex gap-2 px-2.5 py-2 rounded-md bg-surface-hover">
+                    <Lightbulb className="text-text-muted icon-lead" />
+                    <p className="type-body text-text">{tip}</p>
                 </div>
             )}
-        </div>
+            {/* 링크는 밑줄로 링크임을 드러낸다. hover에서만 밑줄이 생기면 글자와 구분되지 않았다(alerts#68). */}
+            <a
+                href="https://ai-turn.github.io/everyup/guide/notifications"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 type-label text-text link-underline"
+            >
+                <ExternalLink />
+                상세 가이드 보기
+            </a>
+        </Advanced>
     );
 }

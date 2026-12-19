@@ -30,6 +30,8 @@ test('direct setup uses an external endpoint and waits for actual data', async (
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('앱 이름').fill('new-log-service');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  // 결과는 키와 수신 확인이 먼저고, 주소·적용 안내는 펼침 안이다.
+  await dialog.locator('summary', { hasText: '앱에 설정하는 방법' }).click();
   await expect(dialog.getByLabel('EveryUp 외부 연결 주소')).toHaveValue('https://monitor.example.com');
   const env = dialog.locator('pre');
   await expect(env).toContainText('OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp');

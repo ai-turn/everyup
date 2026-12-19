@@ -73,8 +73,9 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
             {leave.dialog}
             <div className="max-w-350 mx-auto grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_340px] gap-5">
                 <div className="section-stack min-w-0">
-                    {/* 규칙 이름과 발동 조건은 상자 없이 둔다. 상자는 미리보기의 메시지 하나다(alerts#56). */}
-                    <FormStep n={1} title="시스템 규칙" subtitle="EveryUp이 관리하는 규칙입니다. 메시지와 알림 채널만 수정할 수 있습니다.">
+                    {/* 단계에 부제를 두지 않는다: 일반 규칙 폼과 같은 틀이고, 고칠 수 없는 것은 입력이 없는 것이 말한다(2026-12-18).
+                        규칙 이름과 발동 조건은 상자 없이 둔다. 상자는 미리보기의 메시지 하나다(alerts#56). */}
+                    <FormStep n={1} title="시스템 규칙">
                         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-label type-body">
                             <dt className="text-text-muted">규칙 이름</dt>
                             <dd className="wrap-anywhere text-text">{rule.name}</dd>
@@ -83,7 +84,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                         </dl>
                     </FormStep>
 
-                    <FormStep n={2} title="알림 메시지" subtitle="알림에 담아 보낼 문장입니다">
+                    <FormStep n={2} title="알림 메시지">
                         <Textarea
                             aria-label="알림 메시지"
                             value={message}
@@ -94,9 +95,9 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                         />
                     </FormStep>
 
-                    <FormStep n={3} title="알림 채널" subtitle="보낼 채널을 선택하세요">
+                    <FormStep n={3} title="알림 채널">
                         <div role="group" aria-label="알림 채널" className="space-y-label">
-                            <ChannelToggleList channels={channels} selectedIds={selectedChannels} onToggle={handleToggleChannel} />
+                            <ChannelToggleList channels={channels} selectedIds={selectedChannels} onToggle={handleToggleChannel} showType />
                             {selectedChannels.length === 0 && channels.length > 0 && (
                                 <p className="type-body text-text-muted">비우면 켜진 채널 전체로 보냅니다</p>
                             )}
@@ -114,7 +115,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                         </div>
                         <dl className="space-y-heading type-body">
                             <div>
-                                <dt className="type-label-sm text-text-muted">알림 채널</dt>
+                                <dt className="type-label-sm text-text-muted">받는 채널</dt>
                                 <dd className="mt-intra text-text">
                                     {selectedChannels.length === 0
                                         ? `켜진 채널 전체 ${effectiveChannelCount}개`
@@ -122,7 +123,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                                 </dd>
                             </div>
                             <div>
-                                <dt className="type-label-sm text-text-muted">알림 메시지</dt>
+                                <dt className="type-label-sm text-text-muted">메시지</dt>
                                 <dd className="mt-label rounded-xl bg-surface-hover px-3 py-3 wrap-anywhere text-text">
                                     {message || 'EveryUp이 시작되었습니다'}
                                 </dd>

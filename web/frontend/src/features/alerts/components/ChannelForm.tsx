@@ -30,16 +30,15 @@ type IconComponent = React.FC<{ size?: number; className?: string }>;
 // 브랜드 색 테두리는 3:1에 못 미치고 Slack의 분홍은 장애 빨강과 닮았다. 브랜드 색은 앱 화면을 흉내 내는 ChannelPreview에만 남는다.
 const CHANNEL_META: Record<ChannelType, {
     label: string;
-    sub: string;
     Icon: IconComponent;
     namePlaceholder: string;
 }> = {
-    telegram: { label: 'Telegram', sub: 'Bot API', Icon: IconTelegram, namePlaceholder: '예: 내 텔레그램 봇' },
-    discord: { label: 'Discord', sub: 'Webhook', Icon: IconDiscord, namePlaceholder: '예: #alerts 채널' },
-    slack: { label: 'Slack', sub: 'Webhook', Icon: IconSlack, namePlaceholder: '예: #incidents 채널' },
-    webhook: { label: 'Webhook', sub: 'JSON POST', Icon: Webhook, namePlaceholder: '예: n8n 장애 흐름' },
-    email: { label: '이메일', sub: 'SMTP', Icon: Mail, namePlaceholder: '예: 운영팀 메일' },
-    ntfy: { label: 'ntfy', sub: '푸시 알림', Icon: Bell, namePlaceholder: '예: 내 휴대폰' },
+    telegram: { label: 'Telegram', Icon: IconTelegram, namePlaceholder: '예: 내 텔레그램 봇' },
+    discord: { label: 'Discord', Icon: IconDiscord, namePlaceholder: '예: #alerts 채널' },
+    slack: { label: 'Slack', Icon: IconSlack, namePlaceholder: '예: #incidents 채널' },
+    webhook: { label: 'Webhook', Icon: Webhook, namePlaceholder: '예: n8n 장애 흐름' },
+    email: { label: '이메일', Icon: Mail, namePlaceholder: '예: 운영팀 메일' },
+    ntfy: { label: 'ntfy', Icon: Bell, namePlaceholder: '예: 내 휴대폰' },
 };
 
 const PREVIEW_BY_TYPE: Record<ChannelType, React.FC<{ name: string }>> = {
@@ -249,7 +248,7 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange, 
 
                 {/* ── Right: preview (넓을 때) + test (모든 폭, 좁으면 폼 아래) ──────── */}
                 <div className="min-w-0">
-                    <div className="@4xl:sticky @4xl:top-6 space-y-section">
+                    <div className="@4xl:sticky @4xl:top-0 space-y-section">
                         <ChannelPreviewCard type={watchedType} name={values.name ?? ''} rows={summaryRows(values, keepsSecret)} />
                         <ChannelTestCard state={testState} time={testTime} error={testError} onTest={handleTest} />
                     </div>
@@ -272,29 +271,24 @@ interface StepProps {
 function ChannelTypeStep({ register, errors, type: watchedType, heading }: StepProps) {
     return (
         <FormStep n={1} title="채널 유형" heading={heading}>
-            <Field label="유형">
-                {/* 좁은 폭(320px 휴대폰, 밀기 패널)에서는 두 열이다. 세 열이면 `Telegr/am`처럼 이름이 끊겼다. */}
-                <div role="radiogroup" aria-label="채널 유형" className="grid grid-cols-2 @md:grid-cols-3 gap-3">
-                    {CHANNEL_TYPES.map(type => {
-                        const m = CHANNEL_META[type];
-                        const active = watchedType === type;
-                        return (
-                            <label
-                                key={type}
-                                className={`flex flex-col items-center gap-label p-4 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${choiceClass(active)}`}
-                            >
-                                <input {...register('type')} type="radio" value={type} className="sr-only" />
-                                <m.Icon size={20} className={active ? 'text-text' : 'text-text-muted'} />
-                                {/* 선택지 카드의 제목 → 설명 4px(DESIGN.md §6) */}
-                                <span className="flex flex-col items-center">
-                                    <span className={`type-control ${active ? 'text-text' : 'text-text-muted'}`}>{m.label}</span>
-                                    <span className="mt-intra type-caption-stack text-text-muted">{m.sub}</span>
-                                </span>
-                            </label>
-                        );
-                    })}
-                </div>
-            </Field>
+            {/* 고르는 타일은 규칙 폼의 카테고리와 같은 가로 모양(아이콘 + 이름, 40px)이다. 세로 카드(237×104px)는 수정 화면에서도
+                첫 화면의 230px를 차지했다. 단계 제목이 `채널 유형`이라 칸 이름 `유형`은 두지 않는다(radiogroup 이름만). */}
+            <div role="radiogroup" aria-label="채널 유형" className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+                {CHANNEL_TYPES.map(type => {
+                    const m = CHANNEL_META[type];
+                    const active = watchedType === type;
+                    return (
+                        <label
+                            key={type}
+                            className={`cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${choiceClass(active)}`}
+                        >
+                            <input {...register('type')} type="radio" value={type} className="sr-only" />
+                            <m.Icon size={16} />
+                            <span className="type-control whitespace-nowrap">{m.label}</span>
+                        </label>
+                    );
+                })}
+            </div>
 
             <Field htmlFor="channel-name" label="표시 이름" required error={errors.name?.message}>
                 <Input
