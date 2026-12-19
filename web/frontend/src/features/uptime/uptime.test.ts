@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import { combineBuckets, mergeBuckets, slotKind, STRIP_SLOTS, stripLabel, stripSlots, worstBuckets, type SlotKind } from './uptimeBuckets';
-import { latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
+import { latencyText, matchesMonitorSearch, uptime24hText, uptimeText } from './monitorKind';
 import { certWarnDaysOf, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
 import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
 
@@ -164,10 +164,12 @@ describe('matchesMonitorSearch', () => {
 });
 
 describe('list figures', () => {
-  it('shows 24h uptime and average response, and 0% is a value, not "no data"', () => {
-    expect(uptimeText(probe({ uptime: 99.5 }))).toBe('99.50%');
-    expect(uptimeText(probe({ uptime: 0 }))).toBe('0.00%');
-    expect(uptimeText(probe({}))).toBe('-');
+  it('shows 90-day uptime as the headline with 24h beside it, and 0% is a value, not "no data"', () => {
+    expect(uptimeText(probe({ uptime90d: 99.5, uptime: 10 }))).toBe('99.50%');
+    expect(uptimeText(probe({ uptime90d: 0 }))).toBe('0.00%');
+    expect(uptimeText(probe({ uptime: 99 }))).toBe('-');
+    expect(uptime24hText(probe({ uptime: 99.5 }))).toBe('24시간 99.50%');
+    expect(uptime24hText(probe({}))).toBe('');
     expect(latencyText(probe({ responseTime: 1200 }))).toBe('1,200\u00a0ms');
     expect(latencyText(probe({}))).toBe('-');
   });

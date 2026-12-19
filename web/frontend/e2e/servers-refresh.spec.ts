@@ -614,7 +614,7 @@ test('the overview tab says which section failed to load and retries it in place
   // 이 서버는 로그를 한 번도 받지 않았다. 받기 전에는 오류가 없다고 단정하지 않는다.
   await expect(logs).toContainText('아직 받은 로그 없음');
   await uptime.getByRole('button', { name: '다시 시도' }).click();
-  // 띠의 요약은 구역 머리 메타 한 곳이고 0일인 항목은 쓰지 않는다(`90일 · 100.00%`).
+  // 띠의 요약은 구역 머리 메타 한 곳이고 0일인 항목은 쓰지 않는다(`90일`).
   await expect(uptime.getByRole('slider', { name: /최근 90일/ })).toBeVisible();
   await expect(uptime).not.toContainText('실패');
 });

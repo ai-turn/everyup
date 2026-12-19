@@ -2,7 +2,6 @@ import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useSetHeaderActionSlot } from '../../contexts/BreadcrumbContext';
 import { useLocationCrumbs } from './useLocationCrumbs';
-import { Bell } from 'lucide-react';
 import { Tooltip, Truncate } from '../common/Tooltip';
 
 // 데스크톱 전용 상단 줄(G안): 왼쪽은 경로, 오른쪽은 화면이 넣는 자리(갱신 상태·기간 선택)와 알림 링크.
@@ -46,12 +45,9 @@ export function AppHeader() {
           })}
         </ol>
       </nav>
-      {/* 화면이 PageHeader에서 포털로 넣는 자리: 메뉴 첫 화면의 갱신 상태, 상세의 기간 선택(DESIGN.md §3.4). */}
+      {/* 화면이 PageHeader에서 포털로 넣는 자리: 메뉴 첫 화면의 갱신 상태, 상세의 기간 선택(DESIGN.md §3.4). 줄의 오른쪽 끝이라 본문 머리말의 주 버튼과 같은 세로선에 선다.
+          종(발송 이력 링크)은 2026-12-19에 지웠다: 사이드바 `알림`과 같은 곳을 두 번 가리켰고 받은 알림함으로 오해됐다. */}
       <div ref={setActionSlot} className="flex shrink-0 items-center gap-3" />
-      {/* 종은 받은 알림함으로 읽히므로 규칙이 아니라 보낸 알림(발송 이력)으로 간다(UX 점검 L9). 모양은 조용한 아이콘 버튼과 같다(8px, 누름 바탕). */}
-      <Tooltip content="알림 발송 이력"><Link to="/alerts?tab=history" aria-label="알림 발송 이력" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active">
-        <Bell />
-      </Link></Tooltip>
       </div>
     </header>
   );

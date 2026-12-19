@@ -85,7 +85,8 @@ export function ServerTable({ rows, matches, buckets }: {
       <span className="flex items-center gap-lead">
         {strip(row, 'w-26.75')}
         {/* 숫자는 옆 열의 CPU·메모리와 같은 본문 글자다(작고 흐리면 기준선이 어긋나고 덜 중요해 보였다). */}
-        <Tooltip content={count > 1 ? `모니터 ${count}개 가운데 가장 낮은 업타임` : undefined}>
+        {/* 숫자는 90일(대표 업타임), 띠는 최근 24시간 체크다. 24시간 업타임은 보조라 툴팁이 말한다. */}
+        <Tooltip content={[row.uptime24h !== undefined ? `24시간 ${percent(row.uptime24h, 2)}` : '', count > 1 ? `모니터 ${count}개 가운데 가장 낮은 90일 업타임` : ''].filter(Boolean).join(', ') || undefined}>
           <span className="whitespace-nowrap tabular-nums">{percent(value, 2)}</span>
         </Tooltip>
       </span>
@@ -166,8 +167,8 @@ export function ServerTable({ rows, matches, buckets }: {
       { key: 'memory', label: '메모리', className: 'align-top w-34', hideBelow: '@2xl', render: usage('memory') },
       { key: 'disk', label: '디스크', className: 'align-top w-34', hideBelow: '@5xl', render: usage('disk') },
       { key: 'uptime', className: 'align-top w-50', hideBelow: '@4xl', render: uptime, label: (
-        <Tooltip content="모니터가 여럿이면 24시간 업타임이 가장 낮은 모니터의 값입니다. 띠의 칸은 그 시간에 가장 나빴던 모니터의 결과입니다." focusable>
-          <span className="cursor-help underline decoration-dotted underline-offset-4">업타임 · 24시간</span>
+        <Tooltip content="숫자는 90일 업타임이고, 모니터가 여럿이면 가장 낮은 모니터의 값입니다. 띠는 최근 24시간 체크이고, 칸은 그 시간에 가장 나빴던 모니터의 결과입니다." focusable>
+          <span className="cursor-help underline decoration-dotted underline-offset-4">업타임 · 90일</span>
         </Tooltip>
       ) },
       { key: 'errorLogs', label: '오류 로그', className: 'align-top w-20', hideBelow: '@lg', align: 'right', render: errorLogs },

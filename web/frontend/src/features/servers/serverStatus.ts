@@ -114,8 +114,10 @@ export interface ServerRow {
   /** 컨테이너 목록을 불러오지 못했다. 컨테이너 0개나 `발견한 컨테이너 없음`이 아니라 확인 불가다(§2.8). */
   containersUnknown: boolean;
   cpu?: number; memory?: number; disk?: number;
-  /** 소속 모니터들의 24시간 업타임 가운데 가장 낮은 값(띠도 같은 기준이다, `worstBuckets`) */
+  /** 소속 모니터들의 90일 업타임 가운데 가장 낮은 값. 대표 업타임이다(2026-12-19 오너 결정, DESIGN.md §4.7). */
   uptime?: number;
+  /** 소속 모니터들의 24시간 업타임 가운데 가장 낮은 값(보조, 24시간 띠와 같은 기준이다, `worstBuckets`) */
+  uptime24h?: number;
   /** 로그 신호를 가진 앱들의 24시간 오류 로그 합계 */
   errorLogs?: number;
   /** 값이 없는 까닭이 수집하지 않아서가 아니라 조회에 실패해서인 수치 */
@@ -392,7 +394,7 @@ export function buildServerRows(input: {
     const errorLogs = known.apps && input.logSummaries && logApps.length > 0
       ? logApps.reduce((sum, app) => sum + (input.logSummaries!.find((summary) => summary.serviceId === app.id)?.error ?? 0), 0)
       : undefined;
-    const uptimes = current.monitors.map((monitor) => monitor.uptime).filter((value): value is number => value !== undefined);
+    const lowest = (values: (number | undefined)[]) => { const known = values.filter((value): value is number => value !== undefined); return known.length ? Math.min(...known) : undefined; };
 
     return {
       server,
@@ -412,7 +414,8 @@ export function buildServerRows(input: {
       cpu: current.infrastructure?.cpuUsage,
       memory: current.infrastructure?.memoryUsage,
       disk: current.infrastructure?.diskUsage,
-      uptime: uptimes.length ? Math.min(...uptimes) : undefined,
+      uptime: lowest(current.monitors.map((monitor) => monitor.uptime90d)),
+      uptime24h: lowest(current.monitors.map((monitor) => monitor.uptime)),
       errorLogs,
       // 로그 요약만 실패했으면 로그 앱이 없는 서버는 여전히 수집 안 함이다.
       unavailable: [

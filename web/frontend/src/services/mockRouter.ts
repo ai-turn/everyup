@@ -1365,7 +1365,10 @@ function scenarioMonitors(scenario: MockScenario): UptimeMonitor[] {
     const current = snapshot(outageApplies(monitor.id, scenario)
       ? { ...monitor, status: 'unhealthy' as const, ...monitorStats(monitorChecks(monitor.id, scenario)) } : monitor);
     const maintenance = current.isActive ? mockActiveMaintenance(current) : undefined;
-    return maintenance ? { ...current, maintenance } : current;
+    // 백엔드처럼 90일 업타임은 켜진 모니터만, 90일 띠의 값과 같다(scenarioMonitorHistory).
+    const history = current.isActive ? scenarioMonitorHistory(monitor.id, scenario) : undefined;
+    const withHistory = history?.days.length ? { ...current, uptime90d: history.percentage } : current;
+    return maintenance ? { ...withHistory, maintenance } : withHistory;
   });
 }
 
@@ -1377,6 +1380,13 @@ function monitorChecks(monitorId: string, scenario: MockScenario): UptimeMonitor
   const monitor = mockUptimeMonitors.find(({ id }) => id === monitorId);
   return metrics.map(check => Date.parse(check.checkedAt) < outageStart ? check
     : { ...check, status: 'failure' as const, responseTime: monitor?.timeout ?? check.responseTime, statusCode: undefined, ...(monitor ? timeoutFailure(monitor) : { errorMessage: '시간 초과' }) });
+}
+
+// 모니터의 90일 이력. 장애 중이면 오늘 막대를 바뀐 체크에서 다시 낸다(목록의 uptime90d와 상세의 띠가 같은 값).
+function scenarioMonitorHistory(monitorId: string, scenario: MockScenario): UptimeMonitorHistory | undefined {
+  const data = monitorData.get(monitorId);
+  const today = outageApplies(monitorId, scenario) ? summarizeChecks(monitorId, monitorChecks(monitorId, scenario)) : undefined;
+  return today ? outageHistory(today, data?.history) : data?.history;
 }
 
 // 장애 중인 날(오늘)의 막대와 기간 업타임이 체크 요약과 같은 값을 보이게 한다.
@@ -2102,7 +2112,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const checks = monitorChecks(uptimeDataMatch[1], scenario);
     // 장애 중이면 오늘의 체크가 바뀌므로 오늘 막대·90일·30일 수치를 바뀐 체크에서 다시 낸다.
     const today = outageApplies(uptimeDataMatch[1], scenario) ? summarizeChecks(uptimeDataMatch[1], checks) : undefined;
-    const history = today ? outageHistory(today, data?.history) : data?.history;
+    const history = scenarioMonitorHistory(uptimeDataMatch[1], scenario);
     if (part === 'metrics/summary') return (!checks.length ? null : today && history ? monthSummary(today, history) : data?.summary) as T;
     if (part === 'metrics/history') return mockUptimeBuckets(new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '24h', checks) as T;
     if (part === 'metrics') return checks.slice(0, Number(new URLSearchParams(endpoint.split('?')[1]).get('limit') ?? 100)) as T;

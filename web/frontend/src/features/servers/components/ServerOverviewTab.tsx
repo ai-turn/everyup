@@ -158,7 +158,6 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
  */
 function Uptime90({ serverId, monitorIds, refreshToken }: { serverId: string; monitorIds: string[]; refreshToken: number }) {
   const [days, setDays] = useState<UptimeOverviewDay[]>([]);
-  const [pct, setPct] = useState<number | undefined>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -178,16 +177,14 @@ function Uptime90({ serverId, monitorIds, refreshToken }: { serverId: string; mo
       }
       setDays([...merged.values()]);
       setError(undefined);
-      const values = histories.map((history) => history?.percentage).filter((value): value is number => value !== undefined);
-      setPct(values.length ? Math.min(...values) : undefined);
     }, (cause: unknown) => { if (alive) setError(getErrorMessage(cause)); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [key, refreshToken, attempt, several, monitorIds.length]);
-  // 머리 메타가 띠의 요약이다(`90일 · 모니터 2개 중 최저 99.94% · 일부 실패 3일`). 띠 위 캡션 줄에 같은 `90일`을 또 쓰지 않고, 0일인 항목은 뺀다.
-  // 무엇의 최저인지는 지표 띠의 24시간 업타임 타일과 같은 말로 쓴다(`최저`만으로는 가장 나빴던 날로도 읽혔다).
+  // 머리 메타가 띠의 요약이다(`90일 · 일부 실패 3일`). 90일 업타임 수치는 바로 위 지표 띠의 `업타임 · 90일` 타일이 대표 수치로 보인다(2026-12-19).
+  // 띠 위 캡션 줄에 같은 `90일`을 또 쓰지 않고, 0일인 항목은 뺀다.
   const ready = !loading && !error;
   const { partialDays, downDays } = historySummary(historySlots(days));
-  const meta = ['90일', ready && pct !== undefined ? `${several ? `모니터 ${monitorIds.length}개 중 최저 ` : ''}${pct.toFixed(2)}%` : null,
+  const meta = ['90일',
     ready && partialDays > 0 ? `일부 실패 ${partialDays}일` : null, ready && downDays > 0 ? `절반 이상 실패 ${downDays}일` : null].filter(Boolean).join(' · ');
   return (
     <Section label="업타임 90일" title="업타임" meta={meta}
@@ -248,8 +245,9 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
       return [{ label: '네트워크', value: <><span className="type-caption text-text-faint">수신 </span>{inbound.value}</>, unit: inbound.unit, note: `송신 ${withUnit(outbound.value, outbound.unit)}` }];
     })() : []),
     // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
-    ...(row.uptime !== undefined ? [{ label: '업타임 · 24시간', value: row.uptime.toFixed(2), unit: '%',
-      note: row.targets.monitors.length > 1 ? `모니터 ${row.targets.monitors.length}개 중 최저` : '모니터 1개' }] : []),
+    // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간은 보조 줄에 둔다.
+    ...(row.uptime !== undefined ? [{ label: '업타임 · 90일', value: row.uptime.toFixed(2), unit: '%',
+      note: [row.uptime24h !== undefined ? `24시간 ${row.uptime24h.toFixed(2)}%` : null, row.targets.monitors.length > 1 ? `모니터 ${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
   ];
   // 이전에 불러온 대상 목록의 장애를 지금의 장애처럼 띄우지 않는다.
   const issues = row.issues.filter((issue) => issue.state === 'error' && !(issue.kind === 'monitor' && unknown('uptime'))).slice(0, 3);

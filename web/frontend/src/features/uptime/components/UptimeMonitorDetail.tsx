@@ -413,10 +413,10 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         <UptimeOverview
           stats={uptimeKpis({
             uptime24h: monitor.uptime, uptime30d: summary ? (summary.totalChecks > 0 ? summary.uptime : undefined) : errors.summary ? 'failed' : undefined,
+            uptime90d: history ? (history.days.length > 0 ? history.percentage : undefined) : errors.history ? 'failed' : monitor.uptime90d,
             certExpiresAt: monitor.certExpiresAt,
             certWarnDays: certWarnDaysOf(certRules),
           })}
-          historyUptime={history && history.days.length > 0 ? history.percentage : undefined}
           days={(history?.days ?? []).map((day) => {
             const runs = runsOnDate(maintenance ?? [], day.date);
             return { date: day.date, uptime: day.uptime, maintenance: runs.length > 0 || day.maintenance ? maintenanceDayLines(runs, day) : undefined };

@@ -220,6 +220,8 @@ export interface UptimeMonitor extends UptimeHttpOptions {
   lastCheckAt?: string;
   /** 최근 24시간. 체크가 없으면 없다 — 0은 모두 실패했다는 뜻이다. */
   uptime?: number;
+  /** 90일 업타임(대표 수치, 상세의 90일 띠와 같은 값). 체크가 없으면 없다. */
+  uptime90d?: number;
   /** 최근 24시간 성공한 체크의 평균(ms). 성공한 체크가 없으면 없다. */
   responseTime?: number;
   /** 최근 성공한 체크의 응답 시간(ms), 오래된 것부터. 목록 스파크라인용. */

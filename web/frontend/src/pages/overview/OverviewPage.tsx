@@ -17,6 +17,7 @@ import { UptimeStrip } from '../../features/uptime/components/UptimeStrip';
 import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, UPTIME_STATE_MARK, uptimeState } from '../../features/uptime/uptimeState';
+import { uptimeText } from '../../features/uptime/monitorKind';
 import { ChevronRight, CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
 import { LEVEL_MARK, levelRect } from '../../components/charts/levelMarks';
 
@@ -242,7 +243,7 @@ export function OverviewPage() {
                   </div>
                 </Section>
 
-                <Section title="업타임 모니터" meta={monitorsUnknown ? '24시간' : `24시간 · ${monitors.length}개`}>
+                <Section title="업타임 모니터" meta={monitorsUnknown ? '90일' : `90일 · ${monitors.length}개`}>
                   {monitorsUnknown && monitors.length === 0 ? <Unknown text="업타임 모니터를 불러오지 못해 확인할 수 없음" /> : monitors.length === 0 ? (
                     <p className="type-body text-text-muted">업타임 모니터 없음</p>
                   ) : (
@@ -330,8 +331,10 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
   monitorsUnknown: boolean;
   timelineFailed: boolean;
 }) {
-  const measured = monitors.filter((monitor) => monitor.uptime !== undefined);
-  const avgUptime = measured.length ? measured.reduce((sum, m) => sum + (m.uptime ?? 0), 0) / measured.length : undefined;
+  // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간 평균은 보조 줄에 둔다.
+  const average = (values: (number | undefined)[]) => { const known = values.filter((value): value is number => value !== undefined); return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : undefined; };
+  const avgUptime = average(monitors.map((monitor) => monitor.uptime90d));
+  const avgUptime24h = average(monitors.map((monitor) => monitor.uptime));
   const longest = activeEpisodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
   const errorTotal = logSummary?.reduce((sum, s) => sum + s.error, 0);
   const { counts: hourly, lastHour } = hourlyErrors(logSummary ?? []);
@@ -348,9 +351,9 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
     // 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 일부만 실패하면 확인된 수만 보인다.
     <ServersTile key="servers" rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />,
     // 선 그래프를 두지 않는다: 축 표시 없이 하한을 99%로 잡아 0.1%p 차이가 급락으로 그려졌다. 시간별 결과는 아래 업타임 모니터의 띠가 보인다.
-    <Tile key="uptime" label="평균 업타임"
+    <Tile key="uptime" label="평균 업타임 · 90일"
       value={monitorsUnknown || avgUptime === undefined ? '-' : avgUptime.toFixed(2)} unit={monitorsUnknown || avgUptime === undefined ? undefined : '%'}
-      foot={monitorsUnknown ? '확인 불가' : `24시간 · 모니터 ${monitors.length}개`}
+      foot={monitorsUnknown ? '확인 불가' : [avgUptime24h !== undefined ? `24시간 ${avgUptime24h.toFixed(2)}%` : null, `모니터 ${monitors.length}개`].filter(Boolean).join(' · ')}
     />,
     outage,
     // 링크의 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(서버 머리말의 원인 링크와 같은 ::before).
@@ -461,7 +464,7 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
         {/* 첫 머리는 상태 모양(20px) + 12px 뒤의 이름에 맞춘다. 숫자 열은 오른쪽 정렬이다. */}
         <span className="ps-8">서버</span><span>상태</span><span>원인</span><span className="text-right">경과</span>
         {/* 숫자와 띠 모두 가장 나쁜 모니터 기준이다(서버 상태와 같은 최악 기준). 무엇의 업타임인지 열 머리 글자가 말한다. */}
-        <span className="text-right">최저 업타임 · 24시간</span>
+        <span className="text-right">최저 업타임 · 90일</span>
       </div>
       <ul className="border-b border-border">
         {rows.map((row) => {
@@ -537,7 +540,7 @@ function MonitorRow({ monitor, row, buckets, bucketsFailed }: {
       // 숫자는 이름과 같은 기준선에 서고, 띠만 줄의 가운데에 선다.
       trailing={<span className="flex items-baseline gap-3">
         {hasStrip && <span className="hidden self-center sm:flex">{strip('w-36')}</span>}
-        <span className="min-w-14 text-right">{monitor.uptime === undefined ? '-' : `${monitor.uptime.toFixed(2)}%`}</span>
+        <span className="min-w-14 text-right">{uptimeText(monitor)}</span>
       </span>}
       detail={<>{row.server.name}{hasStrip && <span className="mt-intra flex sm:hidden">{strip('w-24')}</span>}</>} detailSize="caption"
       // 상태는 앞의 모양이 말한다. 정상 응답이 없으면(실패·일시정지·대기) `-`다.
