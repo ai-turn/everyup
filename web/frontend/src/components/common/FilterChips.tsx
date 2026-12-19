@@ -1,12 +1,13 @@
 import { StatusShape } from './StatusShape';
-import type { StatusTone } from './statusTone';
+import type { StatusMark, StatusTone } from './statusTone';
 
 export interface FilterChipOption<T extends string> {
   value: T;
   label: string;
   count: number;
-  /** 상태 필터의 점. 0건인 장애·확인 필요는 호출부가 idle로 넘긴다(DESIGN.md §5.4). */
+  /** 상태 필터의 모양. 0건이면 모양은 그대로 두고 흐린 색으로 그린다(DESIGN.md §5.4). */
   tone?: StatusTone;
+  mark?: StatusMark;
 }
 
 // 목록을 한 값으로 거르는 토글(DESIGN.md §4.1 FilterChips). 다시 누르면 해제한다. 선택은 aria-pressed가 말한다.
@@ -39,7 +40,7 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
           const selected = value === option.value;
           return (
             <button key={option.value} type="button" aria-pressed={selected} onClick={() => onChange(selected ? null : option.value)} className={tab(selected)}>
-              {option.tone && <StatusShape tone={option.tone} size={8} />}
+              {option.tone && <StatusShape tone={option.tone} mark={option.mark} muted={option.count === 0} size={8} />}
               <span>{option.label}</span>
               <span className="type-caption tabular-nums text-text-faint">{option.count}</span>
             </button>
@@ -57,7 +58,7 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
             className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 type-body transition-colors sm:h-10 sm:gap-1.5 sm:px-3 ${selected
               ? 'border-accent bg-surface-hover text-text forced-colors:border-[Highlight]'
               : 'border-border bg-surface text-text hover:bg-surface-hover hover:text-text'}`}>
-            {option.tone && <StatusShape tone={option.tone} size={8} />}
+            {option.tone && <StatusShape tone={option.tone} mark={option.mark} muted={option.count === 0} size={8} />}
             <span>{option.label}</span>
             <span className="font-medium tabular-nums text-text">{option.count}</span>
           </button>

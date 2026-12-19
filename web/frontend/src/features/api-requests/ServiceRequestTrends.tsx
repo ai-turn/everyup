@@ -21,7 +21,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatDuration, withUnit } from '../../utils/incidentFormat';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { RANGE_BUCKETS, RANGE_LABEL, RECENT_MINUTES, judgeRecent, type RequestIncident } from './requestInsights';
-import { Equal, TrendingUp } from 'lucide-react';
+import { Equal, TrendingUp, TriangleAlert } from 'lucide-react';
 import { loadRecentRequestStatus, type RecentRequestStatus, type SummaryFetch } from './recentRequestStatus';
 
 /**
@@ -390,7 +390,7 @@ function RequestNowLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFet
   const { verdict, errorRate } = judgeRecent(recent, baseline);
   const figures = recent.count === 0 ? ['요청 없음']
     : [recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRate}%`, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
-  const VerdictIcon = verdict === '평소보다 높음' ? TrendingUp : Equal;
+  const VerdictIcon = verdict === '평소보다 높음' ? TrendingUp : verdict === '오류율 높음' ? TriangleAlert : Equal;
   return (
     // 기간이 수치보다 먼저다: 아래 차트 머리의 `6시간 합계 · 오류율`과 기준이 다르다는 것을 숫자를 읽기 전에 안다.
     <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
@@ -422,7 +422,7 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
 function pointText(p: ChartPoint, pickable: boolean) {
   const classes = CLASSES.filter((cls) => p[cls.key] > 0).map((cls) => `${cls.label} ${p[cls.key]}건`);
   return [`${formatTimeLabel(p.t)}: 요청 ${p.count}건`, ...classes, `오류 ${p.errors}건${p.errorRate === null ? '' : ` (${p.errorRate}%)`}`,
-    ...(p.p95 === null ? [] : [`p95 ${p.p95}ms`]), ...(pickable ? ['Enter로 이 구간만 보기'] : [])].join(', ');
+    ...(p.p95 === null ? [] : [`p95 ${withUnit(String(p.p95), 'ms')}`]), ...(pickable ? ['Enter로 이 구간만 보기'] : [])].join(', ');
 }
 
 /** p95 단의 Y축: 눈금 셋. `niceYAxis`는 넷이라 92px 단에서 겹친다. */

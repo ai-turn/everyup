@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Truncate } from './Tooltip';
+import { unitGap } from '../../utils/incidentFormat';
 
 /**
  * 두 글자 이하 단위(`%`, `건`, `회`, `ms`)는 18/500, 그보다 긴 단위(`MB/s`, `일 남음`)는 12/400이다(DESIGN.md §2.2).
- * 한글 단위는 숫자에 붙이고(`8일 남음`) 영문 긴 단위만 4px 띄운다(`3.20 MB/s`).
+ * 간격은 앱 전체 규칙(unitGap)이다: `%`·한글 단위는 붙이고(`8일 남음`) 영문 단위는 4px 띄운다(`87 ms`, `3.20 MB/s`).
  */
-const statUnitClass = (unit: string) => unit.trim().length <= 2 ? 'type-stat text-text-faint'
-  : `${/^[A-Za-z]/.test(unit) ? 'ml-1 ' : ''}type-caption text-text-faint`;
+const statUnitClass = (unit: string) => `${unitGap(unit)} ${unit.trim().length <= 2 ? 'type-stat' : 'type-caption'} text-text-faint`;
 
 /**
  * 수치 타일의 글자(라벨 → 값 → 보조). 라벨 `type-caption` → 값 4px(DESIGN.md §3.7 V1), 값은 type-kpi(24/500)이고 단위는 `unit`이 길이로

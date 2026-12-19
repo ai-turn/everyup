@@ -60,7 +60,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
     }));
     const visible = metrics.filter(item => matches(item, search));
     const report = targetReport(metrics, meta => statuses.get(metricIdentity(meta))!,
-      { loading: state.loading, error: state.error, listed: !!state.health }, state.health ? visible.length : undefined);
+      { loading: state.loading, error: state.error, listed: !!state.health, now: state.health ? Date.parse(state.health.checkedAt) : undefined }, state.health ? visible.length : undefined);
     return [target.id, { state, alertTarget, rulesOf, reads, statuses, visible, report }];
   }));
   const live = Object.fromEntries(targets.map(t => [t.id, boards[t.id].report]));
@@ -73,6 +73,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
     {summary.count > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-text-muted" role="status">
       <strong className={`type-label ${HEADLINE_TONE[headline.tone]}`}>{headline.text}</strong>
       {summary.breached.length > 0 && <span className="wrap-anywhere">{listWithRest(summary.breached)}</span>}
+      {summary.stopped > 0 && <span>{summary.stopped}개 수집 중단</span>}
       {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 내 {summary.recovered}개 회복</span>}
       {summary.incomplete && <span>일부 지표 확인 중</span>}
       {rules === null && <span>기준 조회 실패 · 새로고침해 주세요</span>}

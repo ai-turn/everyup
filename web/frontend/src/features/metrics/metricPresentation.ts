@@ -37,10 +37,16 @@ export function metricGroup(metric: OtelMetricName) {
 
 export interface MetricStatus { tone: StatusTone; label: string }
 
+/** 마지막 수신이 이보다 오래되면 수집 중단이다. 차트 카드의 `마지막 수신`도 같은 기준이다. */
+export const STOPPED_MS = 300_000;
+/** 지표 하나가 수집 중단인가. 수신 기록이 없는 지표는 중단이 아니라 대기다. */
+export const metricStopped = (metric: Pick<OtelMetricName, 'lastReceivedAt'>, now: number) =>
+  !!metric.lastReceivedAt && now - Date.parse(metric.lastReceivedAt) > STOPPED_MS;
+
 function metricCollection(active: boolean, receivedAt?: string, measuredAt?: string, now = Date.now()): MetricStatus {
   if (!active) return { tone: 'idle', label: '수집 중지' };
   if (!receivedAt) return { tone: 'idle', label: measuredAt ? '수신 시각 미확인' : '수신 대기' };
-  if (now - Date.parse(receivedAt) > 300_000) return { tone: 'warn', label: '5분 이상 수신 없음' };
+  if (now - Date.parse(receivedAt) > STOPPED_MS) return { tone: 'warn', label: '수집 중단' };
   if (measuredAt && Date.parse(measuredAt) > now + 60_000) return { tone: 'warn', label: '측정 시각 확인 필요' };
   if (measuredAt && now - Date.parse(measuredAt) > 300_000) return { tone: 'warn', label: '측정 지연' };
   return { tone: 'healthy', label: '수집 중' };
@@ -52,7 +58,10 @@ const latest = (values: (string | undefined)[]) => values.filter((value): value 
 export function metricHealthCollection(health: OtelMetricHealth, active: boolean) {
   const now = Date.parse(health.checkedAt);
   const receivedAt = latest(health.metrics.map(item => item.lastReceivedAt));
-  return { now, receivedAt, collection: metricCollection(active, receivedAt, latest(health.metrics.map(item => item.lastAt)), now) };
+  const collection = metricCollection(active, receivedAt, latest(health.metrics.map(item => item.lastAt)), now);
+  // 가장 최근 수신만 보면 지표 하나가 끊겨도 `수집 중`이다. 카드는 `수집 중단`인데 머리가 수집 중이라 서로 어긋났다.
+  const stopped = health.metrics.filter(item => metricStopped(item, now)).length;
+  return { now, receivedAt, collection: collection.tone === 'healthy' && stopped > 0 ? { tone: 'warn' as const, label: `${stopped}개 지표 수집 중단` } : collection };
 }
 
 export function metricFlags(metric: OtelMetricName, now = Date.now()): MetricStatus[] {
@@ -98,6 +107,8 @@ export interface MetricReport {
   unset: number;
   /** 판정하지 못한 지표 수(판정 보류·기준 확인 불가). */
   unknown: number;
+  /** 수신이 끊긴 지표 수(`수집 중단`). */
+  stopped: number;
   /** 검색에 맞는 지표 수(목록을 아직 못 받았으면 없음). */
   visible?: number;
 }
@@ -126,11 +137,12 @@ export function boardSummary(targets: { id: string; name: string }[], reports: R
     incomplete: targets.some(t => !reports[t.id] || reports[t.id]!.incomplete),
     unset: targets.reduce((sum, t) => sum + (reports[t.id]?.unset ?? 0), 0),
     unknown: targets.reduce((sum, t) => sum + (reports[t.id]?.unknown ?? 0), 0),
+    stopped: targets.reduce((sum, t) => sum + (reports[t.id]?.stopped ?? 0), 0),
   };
 }
 
 /** 대상 하나의 보고 — 보드가 health와 판정(metricStatus)으로 계산한다. */
-export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, state: { loading: boolean; error: string | null; listed: boolean }, visible?: number): MetricReport {
+export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, state: { loading: boolean; error: string | null; listed: boolean; now?: number }, visible?: number): MetricReport {
   const judged = metrics.map(metric => ({ metric, ...judge(metric) }));
   return {
     count: metrics.length,
@@ -138,6 +150,7 @@ export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetr
     recovered: judged.filter(item => item.rank === 1).length,
     unset: judged.filter(item => item.label === '기준 미설정').length,
     unknown: judged.filter(item => item.rank < 0).length,
+    stopped: metrics.filter(metric => state.now !== undefined && metricStopped(metric, state.now)).length,
     incomplete: !state.listed || state.loading || !!state.error || judged.some(item => item.rank < 0),
     visible,
   };

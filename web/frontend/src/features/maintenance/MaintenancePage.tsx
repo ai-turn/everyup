@@ -119,7 +119,9 @@ export function MaintenancePage() {
         <div className="flex min-w-0 items-start gap-3">
           {/* 상태 모양은 첫 줄(20px)의 가운데에 선다(DESIGN.md §3.7). */}
           <span className="flex h-5 shrink-0 items-center">
-            <StatusShape tone="idle" label={w.state === 'active' ? '점검 중' : w.state === 'upcoming' ? '예정' : '지남'} />
+            {/* 점검 중은 90일 띠의 점검 칸과 같은 빗금 네모, 지난 점검은 같은 모양을 흐리게, 예정은 기다리는 것이라 대기 점선이다. */}
+            <StatusShape tone="idle" mark={w.state === 'upcoming' ? undefined : 'maintenance'} muted={w.state === 'past'}
+              label={w.state === 'active' ? '점검 중' : w.state === 'upcoming' ? '예정' : '지남'} />
           </span>
           <div className="min-w-0">
             {/* 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다. */}

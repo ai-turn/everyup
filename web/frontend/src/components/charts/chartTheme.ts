@@ -295,7 +295,9 @@ export function fillBuckets<T extends { t: number }>(rows: T[], [from, to]: [num
 
 export function formatAxisValue(value: number, unit?: string): string {
   if (unit === '%') return String(Math.round(value));
-  if (Math.abs(value) >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  // 네 자리까지는 그대로 쓴다(`1,000`). `1.0k`는 단위 옆에서 `1.0k ms`·`1.0k KiB/s`처럼 단위가 둘인 것으로 읽혔다.
+  if (Math.abs(value) >= 10_000) return `${(value / 1000).toFixed(Number.isInteger(value / 1000) ? 0 : 1)}k`;
+  if (Math.abs(value) >= 1000) return Math.round(value).toLocaleString('en-US');
   // nice tick은 대부분 정수다 — 0을 "0.00", 2를 "2.0"으로 쓰지 않는다.
   if (Number.isInteger(value)) return String(value);
   if (Math.abs(value) >= 100) return String(Math.round(value));
@@ -314,20 +316,25 @@ export function formatMetricValue(value: number): string {
  * OTel은 UCUM 기본 단위로 보낸다 — 시간은 s, 크기는 By. 그대로 그리면 0.05s 같은 소수가 되고,
  * 바이트는 10진 nice tick을 2진으로 찍어 95.4MB · 190.7MB 눈금이 된다. 값에 factor를 먼저 곱한 뒤
  * 눈금·통계·툴팁을 모두 표시 단위로 계산한다. */
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+// 바이트는 1024로 나누므로 이름도 2진(KiB·MiB·GiB)이다. 최댓값이 1000을 넘으면 다음 단위로 올린다:
+// 1,000~1,023 MiB를 MiB로 두면 축이 `1.0k`가 되어 `기준 1024 MiB` 이름표와 엇갈렸다.
+const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
 
 const EVENT_COUNTS = /^(request|message|job|command|event|error|call|operation|record|packet|span|log|task|retry|batch)s?$/;
 
 export function metricDisplayUnit(unit: string, max: number): { unit: string; factor: number } {
-  if (unit === 'By') {
-    const i = Math.min(BYTE_UNITS.length - 1, Math.floor(Math.log(Math.max(max, 1)) / Math.log(1024)));
-    return { unit: BYTE_UNITS[i], factor: 1024 ** -i };
+  const bytes = /^By(\/s)?$/.exec(unit);
+  if (bytes) {
+    let i = 0;
+    while (i < BYTE_UNITS.length - 1 && max / 1024 ** i >= 1000) i++;
+    return { unit: BYTE_UNITS[i] + (bytes[1] ?? ''), factor: 1024 ** -i };
   }
   if (unit === 's' && max < 1) return { unit: 'ms', factor: 1000 };
   if (unit === 'ms' && max >= 1000) return { unit: 's', factor: 0.001 };
-  // "1"은 무차원(비율)이라 단위가 없다. {message} 같은 중괄호는 UCUM 주석이고 무엇을 센 개수다 — 한국어 세는 말로 바꾼다.
+  // "1"은 무차원이다. 값이 0~1이면 비율(`process.cpu.utilization` 0.39)이라 %로 바꾼다(39%, 기준 90%). 1을 넘으면 그냥 수다.
+  // {message} 같은 중괄호는 UCUM 주석이고 무엇을 센 개수다 — 한국어 세는 말로 바꾼다.
   // 일어난 일(요청·메시지·작업)은 `건`, 놓여 있는 것(연결·스레드)은 `개`다. 이전에는 둘 다 지워 `260`처럼 숫자만 남았다.
-  if (unit === '1') return { unit: '', factor: 1 };
+  if (unit === '1') return max <= 1 ? { unit: '%', factor: 100 } : { unit: '', factor: 1 };
   const counted = /^\{(.*)\}$/.exec(unit);
   if (counted) return { unit: EVENT_COUNTS.test(counted[1]) ? '건' : '개', factor: 1 };
   return { unit, factor: 1 };

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Button, EmptyState, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, NoValue, Pagination, Tooltip, Truncate } from '../../components/common';
 import type { ApiRequest } from '../../services/api';
 import { statusClass } from './useRequestQuery';
-import { formatDateTime } from '../../utils/incidentFormat';
+import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Globe } from 'lucide-react';
 import { Skeleton } from '../../components/skeleton';
@@ -13,7 +13,7 @@ const NOT_MEASURED = '측정하지 않음';
 function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSelect: (traceId: string) => void }) {
   const traceId = req.traceId;
   const time = formatDateTime(req.createdAt);
-  const duration = req.durationMs > 0 ? `${req.durationMs.toLocaleString()}ms` : null;
+  const duration = req.durationMs > 0 ? withUnit(req.durationMs.toLocaleString(), 'ms') : null;
   // 칸은 위쪽 맞춤이다. 숫자는 첫 칸의 첫 줄(버튼 높이 32px)과 같은 높이의 줄 가운데에 서서 오류 문장이 붙은 행에서도 첫 줄이 한 높이다.
   const numberCell = 'hidden px-4 py-2 text-right tabular-nums @xl:table-cell';
   const firstLine = 'flex min-h-8 items-center justify-end';

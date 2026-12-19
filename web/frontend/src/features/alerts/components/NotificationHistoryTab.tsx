@@ -364,9 +364,9 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
         {/* 거를 것이 없으면(성공·실패 모두 0, 상태를 고르지 않음) 칩을 두지 않는다: `성공 0 · 실패 0`만 남았다. */}
         {counts && (counts.sent + counts.failed > 0 || statusFilter) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
           options={[
-            // 라벨과 점은 행의 상태(historyStatus)와 같다. 0건인 실패는 점을 중립색으로 둔다(§5.4).
+            // 라벨과 모양은 행의 상태(historyStatus)와 같다. 0건이면 FilterChips가 같은 모양을 흐리게 그린다(§5.4).
             { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },
-            { value: 'failed', label: historyStatus('failed').label, count: counts.failed, tone: counts.failed === 0 ? 'idle' : historyStatus('failed').tone },
+            { value: 'failed', label: historyStatus('failed').label, count: counts.failed, tone: historyStatus('failed').tone },
           ]} />}
       </div>
 

@@ -12,7 +12,7 @@ import { returnToWithQuery } from '../../../utils/listReturnTo';
 import { readLatest } from '../../../utils/readLatest';
 import { monitorInput } from '../monitorInput';
 import { matchesMonitorSearch } from '../monitorKind';
-import { UPTIME_STATE_LIGHT, uptimeState, type UptimeState } from '../uptimeState';
+import { UPTIME_STATE_LIGHT, UPTIME_STATE_MARK, uptimeState, type UptimeState } from '../uptimeState';
 import { UptimeTargets } from './UptimeTargets';
 import { Activity, Pause, Play, Trash2 } from 'lucide-react';
 
@@ -188,13 +188,13 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
       <ListToolbar search={controlsBesideSearch
         ? <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{search}</div>{controls}</div>
         : search}>
-        {/* 칩을 누르면 그 상태만 본다(다시 누르면 해제). 0건인 장애는 점을 중립색으로 둔다(DESIGN.md §5.4). */}
+        {/* 칩을 누르면 그 상태만 본다(다시 누르면 해제). 0건이면 같은 모양을 흐리게 그린다(DESIGN.md §5.4). */}
         {!stale && hasTargets && (
           <FilterChips ariaLabel="상태 필터" value={status} onChange={setStatus}
             // 점검 중은 그런 모니터가 있을 때만 칩으로 둔다(평소에는 늘 0이다).
             options={STATUS_FILTERS.filter((key) => key !== 'maintenance' || counts.maintenance > 0 || status === key).map((key) => {
               const [tone, label] = UPTIME_STATE_LIGHT[key];
-              return { value: key, label, count: counts[key], tone: key === 'down' && counts.down === 0 ? 'idle' : tone };
+              return { value: key, label, count: counts[key], tone, mark: UPTIME_STATE_MARK[key] };
             })} />
         )}
       </ListToolbar>

@@ -17,7 +17,7 @@ describe('metric labels', () => {
   });
 });
 
-const report = (over: Partial<MetricReport> = {}): MetricReport => ({ count: 2, breached: [], recovered: 0, incomplete: false, unset: 0, unknown: 0, ...over });
+const report = (over: Partial<MetricReport> = {}): MetricReport => ({ count: 2, breached: [], recovered: 0, incomplete: false, unset: 0, unknown: 0, stopped: 0, ...over });
 
 describe('metric board targets', () => {
   const apps = [{ id: 'a1', name: 'orders-api', isActive: true }] as ObservedService[];
@@ -60,7 +60,7 @@ describe('metric board order and summary', () => {
 
   it('counts metrics, names breached ones with their target and notes pending targets', () => {
     const summary = boardSummary(targets.slice(0, 2), { a: report({ count: 3, breached: ['CPU'], recovered: 2 }) });
-    expect(summary).toEqual({ count: 3, breached: ['A CPU'], recovered: 2, incomplete: true, unset: 0, unknown: 0 });
+    expect(summary).toEqual({ count: 3, breached: ['A CPU'], recovered: 2, incomplete: true, unset: 0, unknown: 0, stopped: 0 });
     // One target: the board already says whose metrics these are.
     expect(boardSummary([targets[0]], { a: report({ breached: ['CPU'] }) }).breached).toEqual(['CPU']);
   });

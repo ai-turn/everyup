@@ -1,4 +1,4 @@
-import type { StatusTone } from '../../components/common';
+import type { StatusMark, StatusTone } from '../../components/common';
 import type { AlertRule, OtelMetricName, OtelMetricPoint } from '../../services/api';
 import { pointIdentity } from './metricSeries';
 
@@ -27,6 +27,8 @@ export interface MetricJudgement {
   rank: 2 | 1 | 0 | -1;
   label: '기준 초과' | '회복' | '기준 이내' | '기준 미설정' | '판정 보류' | '기준 확인 불가';
   tone: StatusTone;
+  /** 회복은 정상 칸이지만 기준 이내와 다른 모양(초록 고리)이다. 차트에 지난 초과가 남아 있어 한 번 더 볼 상태다. */
+  mark?: StatusMark;
   /** 기간 안의 마지막 초과 표본 — 차트의 점과 이름표. */
   hit?: OtelMetricPoint;
 }
@@ -46,5 +48,5 @@ export function metricStatus(meta: Pick<OtelMetricName, 'breached' | 'conflictin
   const recovered = points.some(point => pointIdentity(point) === pointIdentity(hit) &&
     Date.parse(point.createdAt) > Date.parse(hit.createdAt) && !rules.some(rule => exceeds(point.value, rule)));
   // 마지막 표본이 아직 기준 밖인데 서버는 초과가 아니라고 한다(판정 시점 차이) — 어느 쪽으로도 단정하지 않는다.
-  return recovered ? { rank: 1, label: '회복', tone: 'healthy', hit } : { rank: -1, label: '판정 보류', tone: 'idle', hit };
+  return recovered ? { rank: 1, label: '회복', tone: 'healthy', mark: 'recovered', hit } : { rank: -1, label: '판정 보류', tone: 'idle', hit };
 }

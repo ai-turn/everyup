@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -75,8 +75,8 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 }
 
-const ROW_LIGHT = (row: HistoryRow): [StatusTone, string] =>
-  row.kind === 'maintenance' ? ['idle', row.active ? '점검 중' : '점검']
+const ROW_LIGHT = (row: HistoryRow): [StatusTone, string, StatusMark?] =>
+  row.kind === 'maintenance' ? ['idle', row.active ? '점검 중' : '점검', 'maintenance']
     : row.kind === 'failure' ? ['warn', '실패한 체크'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
 const durationText = (row: HistoryRow) => row.durationSec !== undefined ? formatDuration(row.durationSec) : row.kind === 'maintenance' && row.active ? '진행 중' : '-';
 
@@ -127,10 +127,10 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
             </thead>
             <tbody>
               {shown.map((row) => {
-                const [tone, label] = ROW_LIGHT(row);
+                const [tone, label, mark] = ROW_LIGHT(row);
                 return (
                   <tr key={row.key} className="align-top">
-                    <td className="px-4 cell"><StatusLight tone={tone} label={label} /></td>
+                    <td className="px-4 cell"><StatusLight tone={tone} mark={mark} label={label} /></td>
                     <Tooltip content={formatFullDateTime(row.at)}><td className="whitespace-nowrap px-4 cell tabular-nums text-text">
                       {formatIncidentTime(row.at)}
                       {durationText(row) !== '-' && <p className={`${FOLD_ABOVE['@lg']} type-caption text-text-muted`}>{durationText(row)}</p>}

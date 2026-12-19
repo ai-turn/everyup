@@ -5,6 +5,7 @@ import { ReferenceArea, ReferenceLine } from 'recharts';
 import type { LabelTone, LineLabel, SpanLabel } from './chartLabels';
 import { formatTimeTick } from './chartTheme';
 import { severityLabel } from '../../features/alerts/utils/severityLabel';
+import { withUnit } from '../../utils/incidentFormat';
 
 /* 차트 위 표시 — 컴포넌트가 아니라 요소 배열을 돌려준다: Recharts는 직계 자식만 읽으므로
  * 차트 안에 `{rangeAreas(...)}`처럼 직접 펼친다. */
@@ -56,7 +57,7 @@ const SEVERITY_TONE: Record<string, LabelTone> = { critical: 'crit', warning: 'a
  * 심각도를 글자로도 적어 선 색만으로 구분하지 않는다. 글자색은 선 색과 같은 뜻이다.
  */
 export const ruleLabel = (rule: Pick<ChartRule, 'operator' | 'threshold' | 'severity'>, unit = '', format: (n: number) => string = String) =>
-  `${rule.severity ? `${severityLabel(rule.severity)} ` : ''}알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${format(rule.threshold)}${unit}`;
+  `${rule.severity ? `${severityLabel(rule.severity)} ` : ''}알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${withUnit(format(rule.threshold), unit)}`;
 
 export const ruleLabels = (rules: ChartRule[], unit = '', format?: (n: number) => string): LineLabel[] =>
   rules.map((rule) => ({ id: rule.id, y: rule.threshold, text: ruleLabel(rule, unit, format), tone: SEVERITY_TONE[rule.severity ?? ''] ?? 'muted' }));

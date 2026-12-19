@@ -4,6 +4,7 @@ import { Button, ButtonLink, EmptyState, LoadErrorBanner, ResourceTable, Section
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type AgentServiceFlat, type LogServiceSummary, type ObservedService } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
+import { withUnit } from '../../../utils/incidentFormat';
 import { formatCapacity, formatCores, formatThroughput } from '../../../utils/systemTransform';
 import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { byContainerState, containerTone } from '../../docker/containerValues';
@@ -243,7 +244,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
       const inbound = formatThroughput(info.network.in);
       const outbound = formatThroughput(info.network.out);
       // 큰 숫자가 수신인지 합계인지 헷갈리지 않게 숫자 앞에 `수신`을, 옆에 `송신`을 쓴다(이전: `3.20 MB/s` 아래 `↓ 수신 · ↑ 1.40 MB/s`).
-      return [{ label: '네트워크', value: <><span className="type-caption text-text-faint">수신 </span>{inbound.value}</>, unit: inbound.unit, note: `송신 ${outbound.value} ${outbound.unit}` }];
+      return [{ label: '네트워크', value: <><span className="type-caption text-text-faint">수신 </span>{inbound.value}</>, unit: inbound.unit, note: `송신 ${withUnit(outbound.value, outbound.unit)}` }];
     })() : []),
     // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
     ...(row.uptime !== undefined ? [{ label: '업타임 · 24시간', value: row.uptime.toFixed(2), unit: '%',

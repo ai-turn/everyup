@@ -19,7 +19,7 @@ export { OptionText } from './OptionText';
 export { Stat } from './Stat';
 export { CopyButton, COPY_ACTION_MAIN, COPY_ACTION_PRIMARY, COPY_ACTION_SUBTLE } from './CopyButton';
 export { SecretBox, SecretCopyButton } from './SecretBox';
-export { StatusLight, type StatusTone } from './StatusLight';
+export { StatusLight, type StatusMark, type StatusTone } from './StatusLight';
 export { CollectionStatusBadge, type CollectionStatus } from './CollectionStatusBadge';
 export { COLLECTION_STATUS_LABEL } from './collectionStatus';
 export { Toggle } from './Toggle';

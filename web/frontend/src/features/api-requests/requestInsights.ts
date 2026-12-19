@@ -24,13 +24,18 @@ export interface RecentVerdict {
    * 평소(지난주 같은 시간)와 견준 판정. 임계 판정이 아니라 비교라 상태 모양(장애·정상)을 붙이지 않는다(DESIGN.md §5.2).
    * 비교할 평소 값이 없거나 요청이 없으면 비운다(모르는 것을 평소 수준이라 하지 않는다).
    */
-  verdict: '평소보다 높음' | '평소 수준' | null;
+  verdict: '평소보다 높음' | '오류율 높음' | '평소 수준' | null;
   errorRate: number | null;
 }
 
+/** 이 오류율(%) 이상이면 평소를 넘지 않아도 `평소 수준`이라 하지 않는다. */
+export const ABSOLUTE_HIGH_ERROR_RATE = 20;
+
 /**
  * 최근 10분을 평소와 견준다. 오류율이 1% 이상이면서 평소의 두 배 이상이거나, p95가 평소의 두 배 이상이면 평소보다 높음.
- * 평소 값이 없으면 오류율 1% 이상만 본다. 요청이 없으면 판정하지 않는다. 0건은 "이상 없음"이 아니다(DESIGN.md §2.8).
+ * 평소 값이 없으면 오류율 1% 이상만 본다.
+ * 평소를 넘지 않아도 오류율이 20% 이상이면 `오류율 높음`이다: 평소도 높았다는 것이 지금 괜찮다는 뜻은 아니다.
+ * 요청이 없으면 판정하지 않는다. 0건은 "이상 없음"이 아니다(DESIGN.md §2.8).
  */
 export function judgeRecent(recent: RecentStats, baseline: Baseline): RecentVerdict {
   if (recent.count === 0) return { verdict: null, errorRate: null };
@@ -38,6 +43,8 @@ export function judgeRecent(recent: RecentStats, baseline: Baseline): RecentVerd
   const errorsHigh = errorRate >= 1 && (baseline.errorRate === null || errorRate >= 2 * baseline.errorRate);
   const latencyHigh = recent.p95 !== null && baseline.p95 !== null && recent.p95 >= 2 * baseline.p95;
   if (errorsHigh || latencyHigh) return { verdict: '평소보다 높음', errorRate };
+  // 평소도 오류가 많았으면 2배 규칙이 성립하지 않는다(평소 60%면 100%도 2배가 아니다). 그래도 평소 수준이라 하지 않는다.
+  if (errorRate >= ABSOLUTE_HIGH_ERROR_RATE) return { verdict: '오류율 높음', errorRate };
   const known = baseline.errorRate !== null || baseline.p95 !== null;
   return { verdict: known ? '평소 수준' : null, errorRate };
 }

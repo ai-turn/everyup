@@ -6,3 +6,9 @@ export type StatusTone = 'healthy' | 'warn' | 'error' | 'idle';
  * 모두 같은 `text`면 예외(초대 만료, 비활성)가 정상 줄 사이에서 눈에 띄지 않는다.
  */
 export const STATUS_TEXT: Record<StatusTone, string> = { error: 'text-crit-text', warn: 'text-attn-text', healthy: 'text-text-muted', idle: 'text-text-faint' };
+
+/**
+ * 상태 모양 위에 덧붙는 뜻. 점선 동그라미(idle)는 `대기` 한 뜻이고, 같은 대기 칸에 드는 다른 사정은 각자의 모양이다(DESIGN.md §5.1).
+ * 정렬·합치기는 여전히 tone으로 하고, 모양만 바뀐다. recovered는 healthy 칸이다.
+ */
+export type StatusMark = 'paused' | 'maintenance' | 'recovered';

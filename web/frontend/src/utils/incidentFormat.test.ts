@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAgo, formatDate, formatDuration } from './incidentFormat';
+import { formatAgo, formatDate, formatDuration, withUnit } from './incidentFormat';
 
 describe('formatDuration', () => {
   it('uses at most two units and drops a zero second unit', () => {
@@ -19,5 +19,17 @@ describe('formatAgo', () => {
 describe('formatDate', () => {
   it('reads a date key as the local day', () => {
     expect(formatDate('2026-12-05')).toBe('12월 5일');
+  });
+});
+
+describe('withUnit', () => {
+  const nb = String.fromCharCode(160);
+  it('attaches % and Korean units, and spaces Latin units', () => {
+    expect(withUnit('72.8', '%')).toBe('72.8%');
+    expect(withUnit('584', '건')).toBe('584건');
+    expect(withUnit('0.33', '건/s')).toBe('0.33건/s');
+    expect(withUnit('120', 'ms')).toBe(`120${nb}ms`);
+    expect(withUnit('3.2', 'MiB/s')).toBe(`3.2${nb}MiB/s`);
+    expect(withUnit('7', '')).toBe('7');
   });
 });

@@ -1,4 +1,4 @@
-import type { StatusTone } from '../../components/common';
+import type { StatusMark, StatusTone } from '../../components/common';
 import type { UptimeMonitor, UptimeMonitorMetric } from '../../services/api';
 
 export type UptimeState = 'up' | 'down' | 'maintenance' | 'waiting' | 'paused';
@@ -20,6 +20,9 @@ export const UPTIME_STATE_LIGHT: Record<UptimeState, [StatusTone, string]> = {
   waiting: ['idle', '확인 대기'],
   paused: ['idle', '일시정지'],
 };
+
+/** 대기 칸 안의 다른 모양. 점선 동그라미는 확인 대기 하나만 뜻한다(DESIGN.md §5.1). */
+export const UPTIME_STATE_MARK: Partial<Record<UptimeState, StatusMark>> = { paused: 'paused', maintenance: 'maintenance' };
 
 /** 목록의 인라인 이력이 체크 대신 보이는 문구. 체크가 있으면 null. 기록을 받지 못한 것과 아직 체크가 없는 것을 구분한다. */
 export function checkHistoryNote(monitor: UptimeMonitor): string | null {

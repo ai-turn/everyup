@@ -10,7 +10,7 @@ import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
 import { statusClass } from '../../api-requests/useRequestQuery';
 import { SPAN_KIND_TEXT, spanBarColor } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';
-import { formatClock } from '../../../utils/incidentFormat';
+import { formatClock, withUnit } from '../../../utils/incidentFormat';
 import { containerPath } from '../../docker/dockerPaths';
 import { Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
 
@@ -36,9 +36,9 @@ function traceTargetPath(target: TraceTarget, tab: 'logs' | 'requests', traceId:
 }
 
 function formatDuration(ms: number): string {
-  if (ms < 1) return '<1ms';
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(2)}s`;
+  if (ms < 1) return `<${withUnit('1', 'ms')}`;
+  if (ms < 1000) return withUnit(String(ms), 'ms');
+  return withUnit((ms / 1000).toFixed(2), 's');
 }
 
 // span 상태는 글자색만: 오류만 빨강, 나머지는 muted. 틴트 배지는 surface-hover 행 위에서 4.5:1에 못 미쳤고,
