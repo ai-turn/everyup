@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
-import { Button, ButtonLink, DetailMeta, EmptyState, PageHeader, StatusLight } from '../../components/common';
+import { Button, ButtonLink, DetailMeta, EmptyState, PageHeader, StatusLight, type GlobalTimeRange } from '../../components/common';
+import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
+import { InfraTrends } from '../../features/infrastructure/components/InfraTrends';
+import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
+import { useInfraMetrics } from '../../hooks/useInfra';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type IncidentView } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
@@ -25,6 +29,8 @@ export function IncidentAckPage() {
   const ack = search.get('ack') === '1';
   const [state, setState] = useState<State>({ kind: 'loading' });
   const started = useRef(false);
+  // null = 장애가 시작한 때부터 지금까지 들어가는 가장 짧은 기간(rangeFor)
+  const [range, setRange] = useState<GlobalTimeRange | null>(null);
   // 알림 섹션의 화면이다(navSections의 aliases): 경로는 `알림 / 장애`, 사이드바는 알림을 고른다.
   useBreadcrumb([{ label: '장애' }]);
 
@@ -64,22 +70,48 @@ export function IncidentAckPage() {
       toast.error(getErrorMessage(error));
     }
   };
+  const chartRange = range ?? rangeFor(incident.startedAt);
   return (
-    <PageHeader
-      title={incident.targetName}
-      // 상태 줄: 상태와 맡은 사람, 그리고 시작·경과·규칙. 모니터 상세의 상태 줄과 같은 말(`맡은 사람 없음`, `…이 12:41에 확인`)이다.
-      meta={<DetailMeta
-        status={<>
-          <StatusLight tone={open ? 'error' : 'healthy'} label={open ? '장애' : '복구됨'} pulse={open} />
-          {incident.ack ? <span className="text-text">{ackLabel(incident.ack)}</span> : open && <span>맡은 사람 없음</span>}
-          {incidentFacts(incident).map((fact) => <span key={fact} className="tabular-nums">{fact}</span>)}
+    <div className="page-stack">
+      <PageHeader
+        title={incident.targetName}
+        // 상태 줄: 상태와 맡은 사람, 그리고 시작·경과·규칙. 모니터 상세의 상태 줄과 같은 말(`맡은 사람 없음`, `…이 12:41에 확인`)이다.
+        meta={<DetailMeta
+          status={<>
+            <StatusLight tone={open ? 'error' : 'healthy'} label={open ? '장애' : '복구됨'} pulse={open} />
+            {incident.ack ? <span className="text-text">{ackLabel(incident.ack)}</span> : open && <span>맡은 사람 없음</span>}
+            {incidentFacts(incident).map((fact) => <span key={fact} className="tabular-nums">{fact}</span>)}
+          </>}
+          fields={incident.message ? [{ label: '원인', value: incident.message }] : []}
+        />}
+        actions={<>
+          {open && !incident.ack && <Button variant="primary" onClick={() => void acknowledge()}><Check />장애 확인</Button>}
+          <ButtonLink variant="secondary" to={incident.targetPath}>{incident.targetPath.startsWith('/alerts') ? '발송 이력 보기' : '대상 보기'}</ButtonLink>
         </>}
-        fields={incident.message ? [{ label: '원인', value: incident.message }] : []}
-      />}
-      actions={<>
-        {open && !incident.ack && <Button variant="primary" onClick={() => void acknowledge()}><Check />장애 확인</Button>}
-        <ButtonLink variant="secondary" to={incident.targetPath}>{incident.targetPath.startsWith('/alerts') ? '발송 이력 보기' : '대상 보기'}</ButtonLink>
-      </>}
-    />
+      />
+      {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
+          업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세다. API 요청 규칙은 대상이 하나가 아니라 기록만 둔다. */}
+      <div className="space-y-section">
+        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} />
+        {incident.kind === 'outage'
+          ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
+              source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, active: true,
+              // 진행 중 구간의 띠는 지금까지 그린다. 차트는 지속 시간을 읽지 않는다.
+              durationSec: 0, message: incident.message,
+            }]} />
+          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} range={chartRange} />}
+      </div>
+    </div>
   );
+}
+
+/** 장애가 시작한 때가 들어가는 가장 짧은 기간. 하루를 넘으면 최근 24시간이다. */
+function rangeFor(startedAt: string): GlobalTimeRange {
+  const elapsed = Date.now() - Date.parse(startedAt);
+  return elapsed < 50 * 60_000 ? '1h' : elapsed < 5.5 * 3_600_000 ? '6h' : '24h';
+}
+
+function HostTrends({ hostId, range }: { hostId: string; range: GlobalTimeRange }) {
+  const { data, loading, error, retry } = useInfraMetrics(hostId, range);
+  return <InfraTrends hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
 }

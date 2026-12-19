@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, TimeRangePicker, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -13,7 +13,7 @@ import { TargetHeader } from '../../targets/TargetHeader';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import { monitorInput } from '../monitorInput';
 import { useUptimeMonitorDetail } from '../useUptimeMonitorDetail';
-import { BucketedResponseTimeChart } from './BucketedResponseTimeChart';
+import { MonitorResponseTimeChart } from './MonitorResponseTimeChart';
 import type { ResponseFailure } from './ResponseTimeCard';
 import { UptimeLatestCheck } from './UptimeLatestCheck';
 import { UptimeMonitorDialog } from './UptimeMonitorDialog';
@@ -32,17 +32,6 @@ import { IncidentTimeline } from '../../incidents/IncidentTimeline';
 import { objectParticle, repeatStatus } from '../../incidents/ackText';
 
 type ResponseRange = GlobalTimeRange;
-const RESPONSE_WINDOW = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 } as const;
-const RESPONSE_BUCKET = { '1h': 120_000, '6h': 300_000, '24h': 1_200_000 } as const;
-
-// 기간 선택은 응답 시간 카드 제목 줄의 오른쪽이다. 이 차트만 바꾸는 조작이라 머리말에 두면 위의 상태·업타임까지 바꾸는 것처럼 읽혔다(DESIGN.md §4.2).
-function ResponseTimeChart({ monitorId, incidents, failures, range, onRangeChange, refreshKey }: { monitorId: string; incidents: TimelineIncident[]; failures: ResponseFailure[]; range: ResponseRange; onRangeChange: (range: ResponseRange) => void; refreshKey: number }) {
-  const thresholds = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'response_time');
-  const loadBuckets = useCallback(() => api.getUptimeMonitorBuckets(monitorId, range), [monitorId, range]);
-  return <BucketedResponseTimeChart key={range} load={loadBuckets} windowMs={RESPONSE_WINDOW[range]} bucketMs={RESPONSE_BUCKET[range]}
-    caption={`${RESPONSE_BUCKET[range] / 60_000}분 평균`} incidents={incidents} failures={failures} thresholds={thresholds} refreshKey={refreshKey} headingLevel="h2"
-    controls={<TimeRangePicker value={range} onChange={onRangeChange} />} />;
-}
 
 const failureEvent = (failure: UptimeMonitorMetric): ResponseFailure => ({ at: Date.parse(failure.checkedAt), message: checkFailureText(failure) });
 
@@ -435,7 +424,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         </UptimeOverview>
         {push
           ? !pushFirst && pushSection
-          : <ResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}
+          : <MonitorResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}
       </div>
 
       {editing && <UptimeMonitorDialog monitor={monitor} onClose={() => setEditing(false)} onSave={updateMonitor} />}

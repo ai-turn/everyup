@@ -30,6 +30,7 @@ type incidentView struct {
 	ID         string                  `json:"id"`   // "12" outage, "b-5" breach (the alert link's ID)
 	Kind       string                  `json:"kind"` // "outage" | "breach"
 	TargetName string                  `json:"targetName"`
+	TargetID   string                  `json:"targetId"` // monitor ID; a breach's host (resource rule) or "-" (request rule)
 	TargetPath string                  `json:"targetPath"`
 	Message    string                  `json:"message,omitempty"`
 	Rule       string                  `json:"rule,omitempty"` // breaches only: the rule that fired
@@ -40,7 +41,7 @@ type incidentView struct {
 
 func (h *IncidentHandler) view(a *database.Acked) incidentView {
 	v := incidentView{
-		ID: alerter.AckLinkID(a), Kind: "outage", TargetName: a.TargetName, Message: a.Message,
+		ID: alerter.AckLinkID(a), Kind: "outage", TargetName: a.TargetName, TargetID: a.TargetID, Message: a.Message,
 		StartedAt: a.StartedAt, ResolvedAt: a.ResolvedAt, Ack: a.Ack,
 		TargetPath: "/uptime/" + url.PathEscape(a.TargetID),
 	}

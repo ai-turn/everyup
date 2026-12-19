@@ -93,3 +93,39 @@ func TestIncidentTimeline(t *testing.T) {
 		t.Fatalf("after recovery = %s", res.Data)
 	}
 }
+
+// A resource rule breach has a record too: its alerts carry the rule and the host, not a service.
+func TestIncidentTimeline_Breach(t *testing.T) {
+	ts := setupTestServer(t)
+	_, viewer := createUser(t, "kim@example.com", models.RoleViewer, "viewerpass1")
+	start := time.Now().Add(-20 * time.Minute)
+	if err := database.NewAlertRuleRepository().Create(&models.AlertRule{ID: "r-mem", Name: "메모리 80% 초과", Type: models.AlertRuleTypeResource,
+		Metric: models.AlertMetricMemory, Operator: models.AlertOperatorGT, Threshold: 80, Duration: 1, Severity: models.AlertSeverityWarning,
+		IsEnabled: true, Cooldown: 300, CreatedAt: start, UpdatedAt: start}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.DB.Exec(`INSERT INTO notification_channels (id, name, type, config, is_enabled) VALUES ('slack', 'slack 운영방', 'slack', '{}', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	b, err := database.NewIncidentRepository().OpenBreach("r-mem", "host-1", "db-01", "메모리 85%", start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule, host := "r-mem", "host-1"
+	if err := database.NewNotificationHistoryRepository().Create(&models.NotificationHistory{RuleID: &rule, HostID: &host, ChannelID: "slack", ChannelName: "slack 운영방",
+		ChannelType: "slack", AlertType: "resource", Severity: "warning", Message: "m", Status: "sent", Note: "최초", CreatedAt: start.Add(time.Second)}); err != nil {
+		t.Fatal(err)
+	}
+	resp, res := ts.doRequest(t, "GET", "/api/v1/incidents/b-"+strconv.FormatInt(b.ID, 10)+"/timeline", nil, authHeader(viewer)...)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("breach timeline = %d %+v", resp.StatusCode, res.Error)
+	}
+	var events []struct {
+		Kind string `json:"kind"`
+		Rule string `json:"rule"`
+	}
+	_ = json.Unmarshal(res.Data, &events)
+	if len(events) != 2 || events[0].Kind != "start" || events[1].Kind != "alert" || events[1].Rule != "메모리 80% 초과" {
+		t.Fatalf("breach timeline = %s", res.Data)
+	}
+}

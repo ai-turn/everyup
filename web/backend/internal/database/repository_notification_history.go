@@ -458,11 +458,22 @@ type Delivery struct {
 
 // ForTarget returns the sends about one target between from and to, oldest first.
 func (r *NotificationHistoryRepository) ForTarget(serviceID string, from, to time.Time, limit int) ([]Delivery, error) {
+	return deliveries("h.service_id", serviceID, from, to, limit)
+}
+
+// ForRule returns the sends of one rule between from and to, oldest first (a rule breach's record:
+// resource alerts carry the host, request alerts no target, both carry the rule).
+func (r *NotificationHistoryRepository) ForRule(ruleID string, from, to time.Time, limit int) ([]Delivery, error) {
+	return deliveries("h.rule_id", ruleID, from, to, limit)
+}
+
+// deliveries reads sends matching column = id. column is one of the two fixed names above, never input.
+func deliveries(column, id string, from, to time.Time, limit int) ([]Delivery, error) {
 	rows, err := DB.Query(`
 		SELECT COALESCE(ar.name, ''), h.channel_name, h.status, COALESCE(h.severity, ''), COALESCE(h.note, ''), h.created_at
 		FROM notification_history h LEFT JOIN alert_rules ar ON ar.id = h.rule_id
-		WHERE h.service_id = ? AND h.created_at >= ? AND h.created_at <= ?
-		ORDER BY h.created_at ASC LIMIT ?`, serviceID, from, to, limit)
+		WHERE `+column+` = ? AND h.created_at >= ? AND h.created_at <= ?
+		ORDER BY h.created_at ASC LIMIT ?`, id, from, to, limit)
 	if err != nil {
 		return nil, err
 	}
