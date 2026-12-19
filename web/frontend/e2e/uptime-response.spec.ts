@@ -143,8 +143,8 @@ test('failures in the window are listed with time, checks and message, and highl
   const labels = card.locator('[data-chart-label]');
   await expect(labels.filter({ hasText: /^장애 \d{2}:\d{2}–\d{2}:\d{2}$/ })).toHaveCount(1);
   await expect(labels.filter({ hasText: /^실패 \d+회$/ })).toHaveCount(1);
-  await card.getByRole('button', { name: '이 기간의 실패 2건 보기' }).click();
-  const list = card.getByRole('list', { name: '이 기간의 실패' });
+  await card.getByRole('button', { name: '장애 1건 · 장애 밖 실패 1회 보기' }).click();
+  const list = card.getByRole('list', { name: '장애 1건 · 장애 밖 실패 1회' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await expect(list.locator('[data-response-event="failure"]')).toContainText('HTTP 503, upstream connect error');
   await expect(list.locator('[data-response-event="outage"]')).toContainText('connection refused');

@@ -121,6 +121,10 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
     return map;
   }, new Map<string, FailureEvent>()).values()];
   const events = [...outages, ...grouped].sort((a, b) => b.from - a.from);
+  // 목록은 체크가 아니라 사건을 센다: 장애 구간은 건, 장애 밖의 실패는 체크 횟수다. 머리의 `실패 13회`는 장애 안의 실패까지 센 체크 수라
+  // `이 기간의 실패 1건`이라 부르면 같은 이름에 다른 수였다.
+  const isolatedChecks = grouped.reduce((sum, event) => sum + event.checks, 0);
+  const eventsName = [outages.length ? `장애 ${number(outages.length)}건` : '', isolatedChecks ? `장애 밖 실패 ${number(isolatedChecks)}회` : ''].filter(Boolean).join(' · ');
   const messagesAt = (point: ResponsePoint) => [...new Set(events
     .filter((event) => point.t <= event.to && point.end > event.from && event.message).map((event) => event.message))];
   // 겹친 표시의 이름표(범례 대신): 장애 띠 위쪽 안에 `장애 22:18~`, 실패한 체크 파선 묶음 위에 `실패 3회`, 가장 넓은 수집 공백에 시각.
@@ -195,9 +199,9 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
           {events.length > 0 && (
             <div className="mt-4 space-y-intra">
               <Button size="sm" variant="ghost" className="-ms-2" aria-expanded={showEvents} onClick={() => setShowEvents((value) => !value)}>
-                {showEvents ? '실패 목록 접기' : `이 기간의 실패 ${events.length}건 보기`}
+                {showEvents ? `${eventsName} 접기` : `${eventsName} 보기`}
               </Button>
-              {showEvents && <ul aria-label="이 기간의 실패">
+              {showEvents && <ul aria-label={eventsName}>
                 {events.map((event) => (
                   <li key={event.key} data-response-event={event.kind} tabIndex={0}
                     onMouseEnter={() => setFocused(event.key)} onMouseLeave={() => setFocused(null)} onFocus={() => setFocused(event.key)} onBlur={() => setFocused(null)}
