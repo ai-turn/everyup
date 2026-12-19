@@ -35,7 +35,7 @@ function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: bool
     <span className="inline-flex flex-wrap items-center gap-x-1">
       {error ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} />}
       {incident && <Tooltip content={`장애 시작 ${formatFullDateTime(incident.startedAt)}, ${formatDuration(incident.durationSec)} 지속${incident.message ? `. ${incident.message}` : ''}`} focusable>
-        <span className="type-caption tabular-nums text-crit-text">· {formatDuration(incident.durationSec)}</span>
+        <span className="type-caption tabular-nums text-crit-text">· {formatDuration(incident.durationSec)}<span className="sr-only"> 지속</span></span>
       </Tooltip>}
     </span>
   );
