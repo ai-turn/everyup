@@ -323,7 +323,7 @@ test('choosing the selected tab again opens its first screen without the query',
 
 test('a server whose only monitors could not be refreshed says uptime is unverified, in the header, the list and the overview', async ({ page }) => {
   const state = await uptimeFixture(page);
-  state.monitors[0].uptime = 99.5;
+  state.monitors[0].uptime90d = 99.5;
   await page.goto('./servers');
   const row = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr').filter({ hasText: 'web-01' });
   await expect(row).toContainText('99.50%');
