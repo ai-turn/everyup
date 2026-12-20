@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { LoadErrorBanner, Section, Stat } from '../../components/common';
+import { LoadErrorBanner, Section } from '../../components/common';
 import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../services/api';
-import { formatClock, formatDuration, hasDatedTimes } from '../../utils/incidentFormat';
+import { hasDatedTimes } from '../../utils/incidentFormat';
+import { IncidentFigures } from '../incidents/IncidentFigures';
 import { LogLine, LOG_LIST, LOG_ROW } from '../logs/components/LogLine';
 import { Skeleton } from '../../components/skeleton';
 
 /**
- * 장애 요약 띠: 컨테이너가 응답하지 않는 동안만 개요 맨 위에 둔다. 테두리 하나에 이번 장애의 두 값(응답 없음 지속 · 마지막 정상 응답)이 있고,
- * 재시작과 7일 장애 수는 그 아래 한 줄의 중립 메타다. 넷을 같은 무게의 상자로 두면 장애 지속과 재시작 횟수가 같은 급으로 읽혔다(DESIGN.md §4.8).
+ * 컨테이너의 장애 요약: 응답하지 않는 동안만 개요 맨 위에 둔다(`IncidentFigures`). 원인은 서버 배너와 같은 응답 없는 까닭(`lastError`)이고,
+ * 재시작과 7일 장애 수는 그 아래 중립 메타다.
  */
-export function IncidentFigures({ service, refreshKey }: { service: AgentServiceFlat; refreshKey: number }) {
+export function ContainerIncidentFigures({ service, refreshKey }: { service: AgentServiceFlat; refreshKey: number }) {
   const [incidents, setIncidents] = useState<AgentIncident[] | null>(null);
   useEffect(() => {
     let alive = true;
@@ -22,16 +23,7 @@ export function IncidentFigures({ service, refreshKey }: { service: AgentService
   const active = incidents?.find((incident) => incident.active);
   const resolved = (incidents ?? []).filter((incident) => !incident.active).length;
   const meta = [`재시작 ${service.restartCount ?? 0}회`, incidents ? `7일 장애 ${incidents.length}건 · 복구 ${resolved}건` : '7일 장애 확인 불가'];
-  return (
-    // 테두리 카드가 아니다: 카드 안쪽 16px 때문에 수치가 바로 아래 업타임 수치와 다른 세로선에 섰다(2026-12-19).
-    <section aria-label="장애 현황" className="flex flex-col gap-label">
-      <div className="flex flex-wrap gap-x-6 gap-y-label">
-        <Stat label="응답 없음 지속" value={<span className="tabular-nums text-crit-text">{active ? formatDuration(active.durationSec) : '-'}</span>} />
-        <Stat label="마지막 정상 응답" value={<span className="tabular-nums">{active ? formatClock(active.startedAt, true) : '-'}</span>} />
-      </div>
-      <p className="type-label tabular-nums text-text-muted">{meta.join(' · ')}</p>
-    </section>
-  );
+  return <IncidentFigures durationSec={active?.durationSec} startedAt={active?.startedAt} cause={service.lastError ? `응답 없음: ${service.lastError}` : undefined} meta={meta.join(' · ')} />;
 }
 
 /** 최근 로그(G안): 이 컨테이너의 마지막 로그 여덟 줄. 로그 탭과 같은 한 줄 행(LogLine)이다. */

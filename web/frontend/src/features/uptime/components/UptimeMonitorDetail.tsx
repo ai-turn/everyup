@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, NowBlock, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
@@ -29,6 +29,7 @@ import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-
 import { ViewerLock } from '../../../components/common/ViewerLock';
 import { AckControl } from '../../incidents/AckControl';
 import { IncidentTimeline } from '../../incidents/IncidentTimeline';
+import { IncidentFigures } from '../../incidents/IncidentFigures';
 import { objectParticle, repeatStatus } from '../../incidents/ackText';
 
 type ResponseRange = GlobalTimeRange;
@@ -350,6 +351,9 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   const pushFirst = push && !monitor.lastPushAt;
   // 머리말의 확인은 지금 진행 중인 장애 하나에만 둔다. 지난 장애는 이력 표에서 본다.
   const openIncident = monitor.isActive && !errors.incidents ? incidents?.find((incident) => incident.active && incident.id !== undefined) : undefined;
+  // 장애 요약: 머리말의 상태 줄이 장애 중 체크 결과를 쓰지 않는 조건(UptimeLatestCheck)과 같다. 원인은 마지막 실패한 체크의 문구다.
+  const down = monitor.isActive && monitor.status === 'unhealthy' && !errors.monitor && !errors.incidents ? incidents?.find((incident) => incident.active) : undefined;
+  const lastFailure = metrics?.reduce<UptimeMonitorMetric | undefined>((last, item) => item.status !== 'success' && (!last || item.checkedAt > last.checkedAt) ? item : last, undefined);
 
   return (
     <div className="page-stack">
@@ -401,39 +405,42 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           message="이전에 불러온 데이터가 있으면 그대로 둡니다." onRetry={() => { if (!processing) void load(); }} retrying={refreshing} />
       )}
 
-      {/* 이번 장애의 기록 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다.
+      {/* 장애 중이면 제목 없는 장애 요약(원인 한 번, 뒤 40px) → 이번 장애의 기록 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다.
           구역마다 제목이 보이므로 사이는 section(32px)이다. 업타임 제목을 숨겼을 때는 수치가 장애 기록의 마지막 줄처럼 읽혔다(DESIGN.md §3.7). */}
-      <div className="space-y-section">
-        {/* 진행 중 장애의 기록이 맨 앞이다(장애 우선 배치, DESIGN.md §4.7). 90일 이력 뒤에 두면 휴대폰에서 y≈960까지 내려갔다.
-            확인·해제와 새로 고침마다 다시 불러온다. */}
-        {openIncident?.id !== undefined && (
-          <IncidentTimeline incidentId={openIncident.id} reloadKey={`${refreshKey}-${token}-${ackOf(openIncident)?.at ?? ''}`} />
-        )}
-        {pushFirst && pushSection}
-        <UptimeOverview
-          stats={uptimeKpis({
-            uptime24h: monitor.uptime, uptime30d: summary ? (summary.totalChecks > 0 ? summary.uptime : undefined) : errors.summary ? 'failed' : undefined,
-            uptime90d: history ? (history.days.length > 0 ? history.percentage : undefined) : errors.history ? 'failed' : monitor.uptime90d,
-            certExpiresAt: monitor.certExpiresAt,
-            certWarnDays: certWarnDaysOf(certRules),
-          })}
-          days={(history?.days ?? []).map((day) => {
-            const runs = runsOnDate(maintenance ?? [], day.date);
-            return { date: day.date, uptime: day.uptime, maintenance: runs.length > 0 || day.maintenance ? maintenanceDayLines(runs, day) : undefined };
-          })}
-          error={!history ? errors.history : undefined}
-          selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
-          headingLevel="h2"
-          showTitle
-        >
-          <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
-            selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
-        </UptimeOverview>
-        {push
-          ? !pushFirst && pushSection
-          : <MonitorResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}
-      </div>
+      <NowBlock now={[down && <IncidentFigures key="incident" durationSec={down.durationSec} startedAt={down.startedAt}
+        cause={lastFailure ? checkFailureText(lastFailure) : down.message} />]}>
+        <div className="space-y-section">
+          {/* 진행 중 장애의 기록이 맨 앞이다(장애 우선 배치, DESIGN.md §4.7). 90일 이력 뒤에 두면 휴대폰에서 y≈960까지 내려갔다.
+              확인·해제와 새로 고침마다 다시 불러온다. */}
+          {openIncident?.id !== undefined && (
+            <IncidentTimeline incidentId={openIncident.id} reloadKey={`${refreshKey}-${token}-${ackOf(openIncident)?.at ?? ''}`} causeShown={Boolean(down)} />
+          )}
+          {pushFirst && pushSection}
+          <UptimeOverview
+            stats={uptimeKpis({
+              uptime24h: monitor.uptime, uptime30d: summary ? (summary.totalChecks > 0 ? summary.uptime : undefined) : errors.summary ? 'failed' : undefined,
+              uptime90d: history ? (history.days.length > 0 ? history.percentage : undefined) : errors.history ? 'failed' : monitor.uptime90d,
+              certExpiresAt: monitor.certExpiresAt,
+              certWarnDays: certWarnDaysOf(certRules),
+            })}
+            days={(history?.days ?? []).map((day) => {
+              const runs = runsOnDate(maintenance ?? [], day.date);
+              return { date: day.date, uptime: day.uptime, maintenance: runs.length > 0 || day.maintenance ? maintenanceDayLines(runs, day) : undefined };
+            })}
+            error={!history ? errors.history : undefined}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            headingLevel="h2"
+            showTitle
+          >
+            <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
+              selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
+          </UptimeOverview>
+          {push
+            ? !pushFirst && pushSection
+            : <MonitorResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}
+        </div>
+      </NowBlock>
 
       {editing && <UptimeMonitorDialog monitor={monitor} onClose={() => setEditing(false)} onSave={updateMonitor} />}
       <ConfirmDialog

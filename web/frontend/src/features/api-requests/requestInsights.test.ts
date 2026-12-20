@@ -11,25 +11,28 @@ test('error selection distinguishes messages, including an absent message', () =
 describe('judgeRecent', () => {
   const calm = { errorRate: 0.2, p95: 120 };
   test('errors well above last week read as higher than usual', () => {
-    expect(judgeRecent({ count: 60, errorCount: 20, p95: 130 }, calm)).toEqual({ verdict: '평소보다 높음', errorRate: 33.3 });
+    expect(judgeRecent({ count: 60, errorCount: 20, p95: 130 }, calm)).toEqual({ verdict: '평소보다 높음', on: 'errorRate', errorRate: 33.3, attention: true });
   });
   test('slow responses alone read as higher than usual', () => {
-    expect(judgeRecent({ count: 60, errorCount: 0, p95: 1032 }, calm)).toMatchObject({ verdict: '평소보다 높음', errorRate: 0 });
+    expect(judgeRecent({ count: 60, errorCount: 0, p95: 1032 }, calm)).toMatchObject({ verdict: '평소보다 높음', on: 'p95', errorRate: 0, attention: false });
   });
   test('a 1% error rate that last week also had is the usual level', () => {
-    expect(judgeRecent({ count: 200, errorCount: 2, p95: 118 }, { errorRate: 0.8, p95: 122 })).toEqual({ verdict: '평소 수준', errorRate: 1 });
+    expect(judgeRecent({ count: 200, errorCount: 2, p95: 118 }, { errorRate: 0.8, p95: 122 })).toEqual({ verdict: '평소 수준', on: 'errorRate', errorRate: 1, attention: false });
   });
   test('without last week only the absolute error rate decides, and the verdict stays silent', () => {
-    expect(judgeRecent({ count: 100, errorCount: 0, p95: 118 }, { errorRate: null, p95: null })).toEqual({ verdict: null, errorRate: 0 });
+    expect(judgeRecent({ count: 100, errorCount: 0, p95: 118 }, { errorRate: null, p95: null })).toEqual({ verdict: null, on: null, errorRate: 0, attention: false });
     expect(judgeRecent({ count: 100, errorCount: 3, p95: 118 }, { errorRate: null, p95: null })).toMatchObject({ verdict: '평소보다 높음' });
   });
-  test('a high error rate is never the usual level, even when last week was as bad', () => {
-    expect(judgeRecent({ count: 30, errorCount: 30, p95: 5001 }, { errorRate: 60, p95: 5000 })).toEqual({ verdict: '오류율 높음', errorRate: 100 });
-    expect(judgeRecent({ count: 100, errorCount: 19, p95: 118 }, { errorRate: 15, p95: 120 })).toMatchObject({ verdict: '평소 수준' });
+  test('an error rate over the line needs attention and is never the usual level, even when last week was as bad', () => {
+    expect(judgeRecent({ count: 30, errorCount: 30, p95: 5001 }, { errorRate: 60, p95: 5000 })).toEqual({ verdict: null, on: null, errorRate: 100, attention: true });
+    expect(judgeRecent({ count: 100, errorCount: 19, p95: 118 }, { errorRate: 15, p95: 120 })).toMatchObject({ verdict: '평소 수준', attention: false });
+    // 데모의 orders-api: 73건 중 30건(41.1%)은 지난주와 견준 판정과 별개로 확인 필요다(오너 결정 2026-12-20).
+    expect(judgeRecent({ count: 73, errorCount: 30, p95: 1032 }, { errorRate: 0.5, p95: 120 })).toMatchObject({ errorRate: 41.1, attention: true });
+    expect(judgeRecent({ count: 100, errorCount: 20, p95: 118 }, calm).attention).toBe(true);
   });
   test('a handful of requests gets no verdict, and its errors are counted, not rated', () => {
     // 1건 실패가 `오류율 100% · 오류율 높음`으로 장애처럼 읽혔다.
-    expect(judgeRecent({ count: 1, errorCount: 1, p95: 5001 }, { errorRate: null, p95: null })).toEqual({ verdict: null, errorRate: 100 });
+    expect(judgeRecent({ count: 1, errorCount: 1, p95: 5001 }, { errorRate: null, p95: null })).toEqual({ verdict: null, on: null, errorRate: 100, attention: false });
     expect(judgeRecent({ count: 19, errorCount: 10, p95: 100 }, calm).verdict).toBeNull();
     expect(judgeRecent({ count: 20, errorCount: 10, p95: 100 }, calm).verdict).toBe('평소보다 높음');
     expect(fewRequestsText(1, 1)).toBe('1건 중 1건 실패');
@@ -38,7 +41,7 @@ describe('judgeRecent', () => {
     expect(fewRequestsText(0, 0)).toBeNull();
   });
   test('no requests is unknown, not healthy', () => {
-    expect(judgeRecent({ count: 0, errorCount: 0, p95: null }, calm)).toEqual({ verdict: null, errorRate: null });
+    expect(judgeRecent({ count: 0, errorCount: 0, p95: null }, calm)).toEqual({ verdict: null, on: null, errorRate: null, attention: false });
   });
 });
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { StatusLight, type StatusTone } from './StatusLight';
 import { Truncate } from './Tooltip';
 import { unitGap } from '../../utils/incidentFormat';
 
@@ -13,9 +14,14 @@ const statUnitClass = (unit: string) => `${unitGap(unit)} ${unit.trim().length <
  * 크기를 정한다(`statUnitClass`). 타일 자체의 안쪽은 호출부가 p-4(16px)로 둔다. 2026-12-18까지 서버 개요는 `%`를 12/400, 개요는 18/500,
  * 인프라 게이지는 13/400으로 각자 그렸다. 보조 줄은 고정폭 숫자다: 30초마다 바뀌는 `최근 1시간 49건`이 갱신 때 흔들리지 않는다.
  */
-export function Stat({ label, value, unit, detail, chart, labelTone = 'muted', list = false, className = '' }: {
+export function Stat({ label, status, value, unit, detail, chart, labelTone = 'muted', list = false, className = '' }: {
   /** 문자열이면 좁은 칸에서 말줄임하고 잘렸을 때만 힌트를 단다. 노드(링크 등)는 자르지 않는다: 자르는 상자가 링크의 포커스 링을 잘랐다. */
   label: ReactNode;
+  /**
+   * 라벨 옆 상태 표시(`▲ 확인 필요`, `■ 장애`). 색만이 아니라 모양과 낱말로 말한다(DESIGN.md §5.1). 값의 색은 바꾸지 않는다:
+   * 90일 업타임은 장애 중에도 나쁜 값이 아니다. 좁으면 라벨 아래 줄로 내려간다.
+   */
+  status?: { tone: StatusTone; label: string };
   /** 값. 상태색이나 옆에 붙는 조작이 필요하면 노드로 넘긴다(크기·굵기는 type-kpi를 물려받는다). 숫자와 단위는 줄을 바꾸지 않는다. */
   value: ReactNode;
   /** 값 뒤의 단위. 값이 `-`처럼 숫자가 아니면 넘기지 않는다. */
@@ -39,7 +45,9 @@ export function Stat({ label, value, unit, detail, chart, labelTone = 'muted', l
   return (
     <Root className={`flex min-w-0 flex-col items-start gap-intra ${className}`}>
       {/* 목록 항목의 라벨은 자르지 않고 줄을 바꾼다(`24시간 업타임`처럼 짧다). */}
-      {typeof label === 'string' && !list ? <Truncate text={label} className={`max-w-full ${labelClass}`} /> : <Term className={labelClass}>{label}</Term>}
+      {status
+        ? <Term className={`flex flex-wrap items-center gap-x-2 gap-y-intra ${labelClass}`}>{label}<StatusLight tone={status.tone} label={status.label} /></Term>
+        : typeof label === 'string' && !list ? <Truncate text={label} className={`max-w-full ${labelClass}`} /> : <Term className={labelClass}>{label}</Term>}
       {chart
         // 좁은 칸(휴대폰의 2×2 요약 띠)에서는 그림이 값 아래 줄로 내려간다. 넘치면 옆 칸을 덮었다.
         ? <Desc className="flex flex-wrap items-baseline gap-x-tile gap-y-1">{valueText}{chart}</Desc>

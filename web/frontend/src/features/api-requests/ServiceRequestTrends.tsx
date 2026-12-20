@@ -14,15 +14,13 @@ import {
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
-import { Button, LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
-import { StatusShape } from '../../components/common/StatusShape';
-import { Skeleton } from '../../components/skeleton';
+import { LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatDuration, withUnit } from '../../utils/incidentFormat';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
-import { RANGE_BUCKETS, RANGE_LABEL, RECENT_MINUTES, fewRequestsText, judgeRecent, type RequestIncident } from './requestInsights';
-import { Equal, TrendingUp, TriangleAlert } from 'lucide-react';
-import { loadRecentRequestStatus, type RecentRequestStatus, type SummaryFetch } from './recentRequestStatus';
+import { RANGE_BUCKETS, RANGE_LABEL, fewRequestsText, type RequestIncident } from './requestInsights';
+import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
+import { RecentRequestStrip } from './RecentRequests';
 
 /**
  * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(info와 같은 `chart-1`), 3xx·기타 빗금(`wait`).
@@ -143,9 +141,8 @@ function ServiceRequestTrends({
     : serviceKey
       ? api.getAgentServiceRequestStats(agentId, serviceKey, params)
       : api.getAgentRequestStats(agentId, params)), [sourceKind, observedServiceId, serviceKey, agentId]);
-  const fetchSummary = useMemo<SummaryFetch>(() => (params) => sourceKind === 'direct'
-    ? api.getObservedServiceRequestStatusSummary(observedServiceId, params)
-    : api.getRequestStatusSummary(agentId, serviceKey, params), [sourceKind, observedServiceId, serviceKey, agentId]);
+  const fetchSummary = useMemo<SummaryFetch>(() => sourceKind === 'direct' ? directSummary(observedServiceId) : agentSummary(agentId, serviceKey),
+    [sourceKind, observedServiceId, serviceKey, agentId]);
 
   useEffect(() => {
     let active = true;
@@ -223,7 +220,7 @@ function ServiceRequestTrends({
     if (Number.isFinite(t) && t > 0) pick(t);
   });
 
-  const nowLine = <RequestNowLine fetchSummary={fetchSummary} refreshKey={refreshKey} />;
+  const nowLine = <RecentRequestStrip fetchSummary={fetchSummary} refreshKey={refreshKey} />;
   const title = '요청 추이';
   if (loading) {
     return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><ChartSkeleton /></ChartCard></div>;
@@ -259,7 +256,7 @@ function ServiceRequestTrends({
   const prevP95s = data.flatMap((d) => (d.prevP95 === null ? [] : [d.prevP95]));
   const maxCount = Math.max(0, ...data.map((d) => d.count), ...prevCounts);
   const maxLatency = Math.max(0, ...data.flatMap((d) => (d.p95 === null ? [] : [d.p95])), ...prevP95s);
-  // 기간 합계는 차트 머리의 통계다. 상태 줄의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다.
+  // 기간 합계는 차트 머리의 통계다. 위 띠의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다(띠는 24px, 이 줄은 13px).
   const stats = <ChartStats period={`${RANGE_LABEL[range]} 합계`} items={[
     { label: '요청', value: totalCount.toLocaleString(), unit: '건' },
     fewRequests ? { label: '오류', value: totalErrors.toLocaleString(), unit: '건' } : { label: '오류율', value: errorRate.toFixed(1), unit: '%' },
@@ -376,46 +373,6 @@ function ServiceRequestTrends({
         </div>
       </ChartCard>
     </div>
-  );
-}
-
-/**
- * "지금 이 API 서버가 정상인가" 한 줄. 기간 선택과 무관한 최근 10분의 오류율·p95와, 지난주 같은 시간과 견준 판정이다.
- * 업타임 장애는 여기 적지 않는다(머리말이 이미 말한다): 차트의 장애 띠가 요청 오류와 같은 축에서 잇는다.
- */
-function RequestNowLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFetch; refreshKey?: number }) {
-  const [result, setResult] = useState<RecentRequestStatus | null | 'failed'>(null);
-  const [retryKey, setRetryKey] = useState(0);
-  useEffect(() => {
-    let active = true;
-    loadRecentRequestStatus(fetchSummary)
-      .then((next) => { if (active) setResult(next); }, () => { if (active) setResult('failed'); });
-    return () => { active = false; };
-  }, [fetchSummary, refreshKey, retryKey]);
-
-  if (result === null) return <Skeleton className="h-6 w-72 max-w-full rounded-md" label="최근 10분 상태를 불러오는 중" />;
-  if (result === 'failed') {
-    return (
-      <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="inline-flex items-center gap-2"><StatusShape tone="idle" /><span className="type-label text-text">최근 10분 확인 불가</span></span>
-        <Button variant="ghost" size="sm" onClick={() => { setResult(null); setRetryKey((key) => key + 1); }}>다시 시도</Button>
-      </p>
-    );
-  }
-  const { recent, baseline } = result;
-  const { verdict, errorRate } = judgeRecent(recent, baseline);
-  // 요청이 적으면 오류율 대신 `1건 중 1건 실패`다(판정도 없다, judgeRecent).
-  const errors = fewRequestsText(recent.count, recent.errorCount) ?? (recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRate}%`);
-  const figures = recent.count === 0 ? ['요청 없음']
-    : [errors, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
-  const VerdictIcon = verdict === '평소보다 높음' ? TrendingUp : verdict === '오류율 높음' ? TriangleAlert : Equal;
-  return (
-    // 기간이 수치보다 먼저다: 아래 차트 머리의 `6시간 합계 · 오류율`과 기준이 다르다는 것을 숫자를 읽기 전에 안다.
-    <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="type-label tabular-nums text-text">{[`최근 ${RECENT_MINUTES}분`, ...figures].join(' · ')}</span>
-      {/* 평소와 견준 판정은 임계 판정이 아니라 상태 모양 대신 중립 아이콘이다. 초록 원이 오류율 25%를 정상처럼 보이게 했다(DESIGN.md §5.2). */}
-      {verdict && <span className="inline-flex items-center gap-1.5 type-body text-text-muted"><VerdictIcon aria-hidden="true" />{verdict}</span>}
-    </p>
   );
 }
 

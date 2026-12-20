@@ -154,6 +154,11 @@ export interface PanelStatus {
   detail?: string;
   /** 대상이 이전에 불러온 정보다. 상태는 확인 불가이고 마지막 수집 시각도 지금의 값처럼 보이지 않는다. */
   stale: boolean;
+  /**
+   * 앱이 데이터를 받고 있다는 것(`수집 중`)뿐이다. 수신 여부는 건강이 아니라 정상 모양(초록 동그라미)을 싣지 않는다: 오류율 41%인 앱이
+   * `● 수집 중`으로 정상처럼 읽혔다(2026-12-20). 앱의 건강은 최근 10분 요청(`RecentRequestLine`)이 말한다.
+   */
+  receiving?: true;
 }
 
 const UNVERIFIED: PanelStatus = { tone: 'idle', label: '확인 불가', stale: true };
@@ -161,7 +166,7 @@ const UNVERIFIED: PanelStatus = { tone: 'idle', label: '확인 불가', stale: t
 export function appPanelStatus(row: ServerRow, capability: 'logs' | 'api' | 'metrics', app: ObservedService, stale: boolean): PanelStatus {
   if (stale) return UNVERIFIED;
   const { state, label } = appCapabilityState(row, capability, app);
-  return { tone: state, label, stale: false };
+  return { tone: state, label, stale: false, ...(state === 'healthy' ? { receiving: true as const } : {}) };
 }
 
 export function infrastructurePanelStatus(resource: InfrastructureResource, stale: boolean): PanelStatus {
