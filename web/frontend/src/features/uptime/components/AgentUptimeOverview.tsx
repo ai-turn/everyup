@@ -44,7 +44,7 @@ export function AgentUptimeOverview({ agentId, serviceKey, refreshKey }: AgentUp
       <UptimeOverview
         loading={loading}
         error={!days && errors.includes('90일 이력') ? '조회 실패' : undefined}
-        stats={loading ? uptimeKpis({}) : uptimeKpis({ uptime24h, uptime30d, uptime90d })}
+        stats={loading ? uptimeKpis({ name: '응답률' }) : uptimeKpis({ uptime24h, uptime30d, uptime90d, name: '응답률' })}
         days={(days ?? []).filter((day) => day.totalChecks > 0).map((day) => ({
           date: day.date,
           uptime: day.uptimePct,

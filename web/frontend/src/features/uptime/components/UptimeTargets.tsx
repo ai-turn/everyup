@@ -4,9 +4,9 @@ import { useIsAdmin } from '../../../contexts/AuthContext';
 import type { UptimeMonitor } from '../../../services/api';
 import { formatDuration, formatFullDateTime } from '../../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
-import { HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
+import { CELL_SECONDARY, HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { checkHistoryNote, ongoingOutage, uptimeState } from '../uptimeState';
-import { formatSeconds, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptime24hText, uptimeText } from '../monitorKind';
+import { formatSeconds, formatUptimePair, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptimeText } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeTargetCard } from './UptimeTargetCard';
@@ -39,6 +39,17 @@ function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: bool
       </Tooltip>}
     </span>
   );
+}
+
+/** 대표 90일 업타임과 그 아래 보이는 24시간 보조 줄(DESIGN.md §2.7). 툴팁에 두면 키보드·터치로 열리지 않았다. */
+function UptimePair({ monitor }: { monitor: UptimeMonitor }) {
+  const { value, detail } = formatUptimePair(monitor.uptime90d, monitor.uptime);
+  return <>{value}{detail && <span className={`block ${CELL_SECONDARY} text-text-muted`}>{detail}</span>}</>;
+}
+
+/** 평균 응답(최근 24시간, 성공한 체크만). 진행 중 장애가 있으면 흐리게 둔다: 지금의 응답은 최근 체크 줄(`시간 초과…`)이 말하고, 이 값은 장애 전 기준값이다. */
+function Latency({ monitor, error }: { monitor: UptimeMonitor; error: boolean }) {
+  return <span className={ongoingOutage(monitor, error) ? 'text-text-faint' : undefined}>{latencyText(monitor)}</span>;
 }
 
 function CheckHistory({ monitor, error }: { monitor: UptimeMonitor; error: boolean }) {
@@ -93,13 +104,13 @@ export function UptimeTargets(props: Props) {
         meta={<div className="relative w-full space-y-heading">
           {/* 라벨은 12px 흐린 글자, 값은 13px 라벨 역할이라 둘이 한 덩어리로 읽히지 않는다. */}
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">
-            <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-label tabular-nums text-text"><Tooltip content={uptime24hText(monitor) || undefined}><span>{uptimeText(monitor)}</span></Tooltip></dd></div>
-            <div className="space-y-intra"><dt>평균 응답</dt><dd className="type-label tabular-nums text-text">{latencyText(monitor)}</dd></div>
+            <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-label tabular-nums text-text"><UptimePair monitor={monitor} /></dd></div>
+            <div className="space-y-intra"><dt>평균 응답 · 24시간</dt><dd className="type-label tabular-nums text-text"><Latency monitor={monitor} error={error} /></dd></div>
             <div className="space-y-intra"><dt>방식</dt><dd className="type-label text-text">{MONITOR_TYPE_LABEL[monitor.type]}</dd></div>
             <div className="space-y-intra"><dt>확인 주기</dt><dd className="type-label tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
           </dl>
           <div className="space-y-label">
-            <p className="type-caption text-text-muted">최근 체크{monitor.recentChecks?.length ? ` ${Math.min(monitor.recentChecks.length, 10)}회` : ''}</p>
+            <p className="type-caption text-text-muted">최근 체크{monitor.recentChecks?.length ? ` · ${Math.min(monitor.recentChecks.length, 10)}회` : ''}</p>
             <CheckHistory monitor={monitor} error={error} />
           </div>
         </div>}
@@ -126,8 +137,9 @@ export function UptimeTargets(props: Props) {
         <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL}`}><span>방식</span></th>
         <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL_END}`}><span>확인 주기</span></th>
         <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}><span>업타임 · 90일</span></th>
-        <th scope="col" className={`hidden w-24 @3xl:table-cell ${HEAD_CELL_END}`}><span>평균 응답</span></th>
-        <th scope="col" className={`hidden w-48 @2xl:table-cell @5xl:w-56 ${HEAD_CELL}`}><span>최근 체크</span></th>
+        {/* 열 이름이 기간을 말한다(§2.7 `이름 · 기간`): 막대는 최근 10회(약 5분)이고, 같은 모양이 서버 목록에서는 24시간이었다. */}
+        <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}><span>평균 응답 · 24시간</span></th>
+        <th scope="col" className={`hidden w-48 @2xl:table-cell @5xl:w-56 ${HEAD_CELL}`}><span>최근 체크 · 10회</span></th>
         {isAdmin && <th scope="col" className="w-14 px-1 pt-2.5 pb-2 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
       </tr></thead>
       <tbody>{targets.map((monitor) => (
@@ -153,9 +165,9 @@ export function UptimeTargets(props: Props) {
           </td>
           <td className="hidden px-4 py-3 @4xl:table-cell"><CheckMethod monitor={monitor} /></td>
           <td className="hidden px-4 py-3 text-right tabular-nums text-text-muted @4xl:table-cell">{formatSeconds(monitor.interval)}</td>
-          {/* 대표는 90일, 24시간은 툴팁(보조)이다(DESIGN.md §4.7). */}
-          <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell"><Tooltip content={uptime24hText(monitor) || undefined}><span>{uptimeText(monitor)}</span></Tooltip></td>
-          <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-text @3xl:table-cell">{latencyText(monitor)}</td>
+          {/* 대표는 90일, 24시간은 값 아래 보조 줄이다(DESIGN.md §2.7). 최근 체크 칸이 이미 두 줄이라 행이 늘지 않는다. */}
+          <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell"><UptimePair monitor={monitor} /></td>
+          <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-text @3xl:table-cell"><Latency monitor={monitor} error={error} /></td>
           <td className="hidden px-4 py-3 @2xl:table-cell"><CheckHistory monitor={monitor} error={error} /></td>
           {isAdmin && <td className="px-1 py-3 text-right">{action(monitor, '-my-3')}</td>}
         </tr>

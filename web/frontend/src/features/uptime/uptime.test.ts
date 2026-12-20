@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import { combineBuckets, mergeBuckets, slotKind, STRIP_SLOTS, stripLabel, stripSlots, worstBuckets, type SlotKind } from './uptimeBuckets';
-import { latencyText, matchesMonitorSearch, uptime24hText, uptimeText } from './monitorKind';
+import { formatUptimePair, latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
 import { certWarnDaysOf, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
 import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
 
@@ -106,14 +106,16 @@ describe('uptimeKpis', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-30T00:00:00Z')); });
   afterEach(() => { vi.useRealTimers(); });
 
-  const cert = (certExpiresAt: string) => uptimeKpis({ uptime24h: 99.5, certExpiresAt })[2];
+  const cert = (certExpiresAt: string) => uptimeKpis({ uptime24h: 99.5, certExpiresAt })[1];
 
-  it('shows a missing uptime as - and 0% as a real value', () => {
-    expect(uptimeKpis({ uptime24h: null, uptime30d: 0 }).map(s => `${s.value}${s.unit ?? ''}`)).toEqual(['-', '0.00%']);
+  it('makes 90 days the one headline and puts 30 days then 24 hours on the line below; 0% is a real value', () => {
+    expect(uptimeKpis({ uptime90d: 99.99, uptime30d: 0, uptime24h: 99.55 })).toEqual([{ label: '90일 업타임', value: '99.99', unit: '%', detail: '30일 0.00% · 24시간 99.55%' }]);
+    expect(uptimeKpis({ uptime24h: null })[0]).toMatchObject({ value: '-', detail: undefined });
+    expect(uptimeKpis({ uptime90d: 99.87, name: '응답률' })[0].label).toBe('90일 응답률');
   });
 
   it('shows a failed 30-day fetch as 확인 불가, not as - (no checks yet)', () => {
-    expect(uptimeKpis({ uptime24h: 99.5, uptime30d: 'failed' })[1].value).toBe('확인 불가');
+    expect(uptimeKpis({ uptime24h: 99.5, uptime30d: 'failed' })[0].detail).toBe('30일 확인 불가 · 24시간 99.50%');
   });
 
   it('warns 14 days before the certificate expires and errors after', () => {
@@ -125,12 +127,12 @@ describe('uptimeKpis', () => {
   });
 
   it('warns at the enabled certificate rule threshold instead of 14 days', () => {
-    expect(uptimeKpis({ certExpiresAt: '2026-12-15T00:00:00Z', certWarnDays: 30 })[2].tone).toBe('warn');
-    expect(uptimeKpis({ certExpiresAt: '2026-12-10T00:00:00Z', certWarnDays: 7 })[2].tone).toBeUndefined();
+    expect(uptimeKpis({ certExpiresAt: '2026-12-15T00:00:00Z', certWarnDays: 30 })[1].tone).toBe('warn');
+    expect(uptimeKpis({ certExpiresAt: '2026-12-10T00:00:00Z', certWarnDays: 7 })[1].tone).toBeUndefined();
   });
 
   it('has no certificate stat without a certificate', () => {
-    expect(uptimeKpis({ uptime24h: 1 })).toHaveLength(2);
+    expect(uptimeKpis({ uptime24h: 1 })).toHaveLength(1);
   });
 });
 
@@ -168,8 +170,8 @@ describe('list figures', () => {
     expect(uptimeText(probe({ uptime90d: 99.5, uptime: 10 }))).toBe('99.50%');
     expect(uptimeText(probe({ uptime90d: 0 }))).toBe('0.00%');
     expect(uptimeText(probe({ uptime: 99 }))).toBe('-');
-    expect(uptime24hText(probe({ uptime: 99.5 }))).toBe('24시간 99.50%');
-    expect(uptime24hText(probe({}))).toBe('');
+    expect(formatUptimePair(99.99, 99.5)).toEqual({ value: '99.99%', detail: '24시간 99.50%' });
+    expect(formatUptimePair(undefined, undefined)).toEqual({ value: '-', detail: undefined });
     expect(latencyText(probe({ responseTime: 1200 }))).toBe('1,200\u00a0ms');
     expect(latencyText(probe({}))).toBe('-');
   });

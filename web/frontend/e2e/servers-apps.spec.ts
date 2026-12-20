@@ -82,7 +82,7 @@ test('an address naming an app opens that app, and one this tab does not show fa
 
 test('requests and traces are two tabs of the app page, like a Docker service', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/apps/observed_mock_orders?tab=requests`);
-  await expect(appTabs(page).getByRole('tab')).toHaveText(['로그', 'API 요청', '트레이스', '메트릭']);
+  await expect(appTabs(page).getByRole('tab')).toHaveText(['API 요청', '트레이스', '로그', '메트릭']);
   await appTabs(page).getByRole('tab', { name: '트레이스' }).click();
   await expect(page).toHaveURL(/[?&]tab=traces/);
   await expect(page.getByRole('table', { name: '트레이스 목록' })).toBeVisible();

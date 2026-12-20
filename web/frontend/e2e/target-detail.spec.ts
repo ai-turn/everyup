@@ -18,10 +18,11 @@ test('a Docker service shows how it is connected and where to change it', async 
 
 test('an uptime monitor and a Docker service show the same uptime figures, in the same order', async ({ page }) => {
   await page.goto('./servers/server_mock_edge_host_01/uptime/uptime_mock_store');
-  // HTTPS 모니터만 인증서 칸이 더 붙는다.
-  await expect(kpiLabels(page)).toHaveText(['90일 업타임', '30일 업타임', '인증서 만료']);
+  // 큰 수치는 90일 하나다. HTTPS 모니터만 인증서 칸이 더 붙는다.
+  await expect(kpiLabels(page)).toHaveText(['90일 업타임', '인증서 만료']);
   await page.goto('./servers/agent_demo_01/containers/shop%3Aapi');
-  await expect(kpiLabels(page)).toHaveText(['90일 업타임', '30일 업타임']);
+  // 컨테이너 체크는 업타임 모니터와 다른 값이라 `응답률`이다(DESIGN.md §2.7). 30일·24시간은 큰 수치 아래 보조 줄이다.
+  await expect(kpiLabels(page)).toHaveText(['90일 응답률']);
   // 업타임(수치 + 90일 띠, 한 구역) → 체크 응답 시간 순서다. 평균 응답은 응답 시간 카드에만 있다.
   const order = await page.evaluate(() => ['업타임 현황', '체크 응답 시간'].map((name) =>
     [...document.querySelectorAll('h2, h3')].find((heading) => heading.textContent?.trim() === name)?.getBoundingClientRect().top ?? -1));

@@ -14,6 +14,7 @@ import { STATE_LABEL, withThreshold, type ServerRow } from '../../features/serve
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { SameHostSuggestions } from '../../features/servers/components/SameHostSuggestions';
 import { UptimeStrip } from '../../features/uptime/components/UptimeStrip';
+import { UptimePeriodHead } from '../../features/uptime/components/UptimePeriodHead';
 import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, UPTIME_STATE_MARK, uptimeState } from '../../features/uptime/uptimeState';
@@ -243,11 +244,13 @@ export function OverviewPage() {
                   </div>
                 </Section>
 
-                <Section title="업타임 모니터" meta={monitorsUnknown ? '90일' : `90일 · ${monitors.length}개`}>
+                <Section title="업타임 모니터" meta={monitorsUnknown ? null : `${monitors.length}개`}>
                   {monitorsUnknown && monitors.length === 0 ? <Unknown text="업타임 모니터를 불러오지 못해 확인할 수 없음" /> : monitors.length === 0 ? (
                     <p className="type-body text-text-muted">업타임 모니터 없음</p>
                   ) : (
                     <div>
+                      {/* 띠(24시간)와 숫자(90일)의 기간은 머리 줄이 말한다(§4.8). 띠가 셋째 줄로 내려가는 휴대폰에는 두지 않는다. */}
+                      <div aria-hidden="true" className="hidden pb-2 type-label-sm text-text-faint sm:block"><UptimePeriodHead label="90일" /></div>
                       <List label="업타임 모니터" wide>
                         {shownMonitors.map(({ monitor, row }) => (
                           <MonitorRow key={monitor.id} monitor={monitor} row={row} buckets={buckets[monitor.id]} bucketsFailed={bucketFailures.has(monitor.id)} />
@@ -463,8 +466,8 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
       <div aria-hidden="true" className={`hidden gap-4 pb-2 type-label-sm text-text-faint @4xl:grid ${COLS}`}>
         {/* 첫 머리는 상태 모양(20px) + 12px 뒤의 이름에 맞춘다. 숫자 열은 오른쪽 정렬이다. */}
         <span className="ps-8">서버</span><span>상태</span><span>원인</span><span className="text-right">경과</span>
-        {/* 숫자와 띠 모두 가장 나쁜 모니터 기준이다(서버 상태와 같은 최악 기준). 무엇의 업타임인지 열 머리 글자가 말한다. */}
-        <span className="text-right">최저 업타임 · 90일</span>
+        {/* 숫자와 띠 모두 가장 나쁜 모니터 기준이다(서버 상태와 같은 최악 기준). 띠와 숫자는 기간이 달라 머리가 각각의 기간을 말한다(§4.8). */}
+        <UptimePeriodHead label="최저 · 90일" />
       </div>
       <ul className="border-b border-border">
         {rows.map((row) => {

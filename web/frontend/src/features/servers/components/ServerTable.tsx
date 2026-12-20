@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { NoValue, ResourceTable, Tooltip, Truncate } from '../../../components/common';
+import { CELL_SECONDARY, NoValue, ResourceTable, Tooltip, Truncate } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { STATUS_TEXT } from '../../../components/common/statusTone';
 import type { ServiceHistoryPoint } from '../../../services/api';
 import { WARNING_PCT, overUsage, usageFill } from '../../infrastructure/usage';
 import { UptimeStrip } from '../../uptime/components/UptimeStrip';
 import { worstBuckets } from '../../uptime/uptimeBuckets';
+import { formatUptimePair, STRIP_PERIOD } from '../../uptime/monitorKind';
 import { serverPath, type ServerCapability } from '../serverPaths';
 import { connectionText, dockerLogsOnly, emptyReason, missingText } from '../serverText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
@@ -79,17 +80,20 @@ export function ServerTable({ rows, matches, buckets }: {
     const series = row.targets.monitors.map((monitor) => buckets[monitor.id]).filter(Boolean);
     return series.length > 0 ? <UptimeStrip buckets={worstBuckets(series)} className={className} /> : null;
   };
+  // 띠와 숫자는 기간이 달라 열을 가른다: `24시간` 열(띠 + 그 아래 24시간 업타임) | `업타임 · 90일` 열(대표 숫자, DESIGN.md §4.5).
+  // 한 머리 아래 두었을 때는 붉은 24시간 띠와 `99.94%`가 다른 기간을 말했고, 24시간 값은 숫자의 툴팁에만 있었다.
+  // 띠(14px)는 옆 열 숫자의 첫 줄(20px) 가운데에 선다. 24시간 값은 보이는 보조 줄이고, 이름 칸이 늘 두 줄이라 행이 늘지 않는다.
+  const stripCell = (row: ServerRow) => <>
+    <div className="flex h-5 items-center">{strip(row, 'w-26.75')}</div>
+    {row.uptime24h !== undefined && <p className={`${CELL_SECONDARY} tabular-nums text-text-muted`}>{percent(row.uptime24h, 2)}</p>}
+  </>;
   const uptime = (row: ServerRow) => {
     const count = row.targets.monitors.length;
     return <Value row={row} metric="uptime" render={(value) => (
-      <span className="flex items-center gap-lead">
-        {strip(row, 'w-26.75')}
-        {/* 숫자는 옆 열의 CPU·메모리와 같은 본문 글자다(작고 흐리면 기준선이 어긋나고 덜 중요해 보였다). */}
-        {/* 숫자는 90일(대표 업타임), 띠는 최근 24시간 체크다. 24시간 업타임은 보조라 툴팁이 말한다. */}
-        <Tooltip content={[row.uptime24h !== undefined ? `24시간 ${percent(row.uptime24h, 2)}` : '', count > 1 ? `모니터 ${count}개 가운데 가장 낮은 90일 업타임` : ''].filter(Boolean).join(', ') || undefined}>
-          <span className="whitespace-nowrap tabular-nums">{percent(value, 2)}</span>
-        </Tooltip>
-      </span>
+      // 숫자는 옆 열의 CPU·메모리와 같은 본문 글자다(작고 흐리면 기준선이 어긋나고 덜 중요해 보였다). 모니터가 여럿이면 가장 낮은 값이다.
+      <Tooltip content={count > 1 ? `모니터 ${count}개 가운데 가장 낮은 90일 업타임` : undefined}>
+        <span className="whitespace-nowrap tabular-nums">{formatUptimePair(value).value}</span>
+      </Tooltip>
     )} />;
   };
   // 값이 없는 칸은 셋이다(§2.8): 로그를 연결하지 않았으면 빈칸(이름 아래 `로그 미연결`), 받은 로그가 아직 없으면 `-`,
@@ -109,7 +113,7 @@ export function ServerTable({ rows, matches, buckets }: {
     row.issues.some((issue) => issue.kind === 'infrastructure' && issue.threshold !== undefined && issue.text === why);
 
   // 열은 뷰포트가 아니라 목록 폭에 맞춘다(DESIGN.md §4.5). 좁아지면 수치를 이름 아래 줄로 모은다.
-  // 숨는 차례는 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다. 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
+  // 숨는 차례는 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다(증상이 마지막). 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
   // 수집 열은 없앴다: `@6xl`(1152px)에서만 보였는데 본문 최대 폭 때문에 그 폭이 오지 않았다. 연결한 기능은 이름 아래 연결 줄과 상세 머리말이 말한다.
   // 휴대폰(@lg 미만)은 한 칸이고 세 줄이다: 이름 줄 오른쪽에 상태 단어, 그 아래 원인 한 줄, 업타임과 기준을 넘은 수치.
   // 연결 줄·기준 안의 수치·오류 로그는 상세로 보낸다(2026-12-18: 행마다 4~5줄이 쌓여 390px 첫 화면에 서버 두 대 반만 들어왔다).
@@ -142,12 +146,12 @@ export function ServerTable({ rows, matches, buckets }: {
             <div className={`mt-label flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint empty:hidden @5xl:hidden ${row.uptime === undefined && ![row.cpu, row.memory, row.disk].some((value) => value !== undefined && overUsage(value)) ? '@max-lg:hidden' : ''}`}>
               {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. */}
               {/* 이름 칸이 좁으면(밀기 패널을 연 1440) 띠가 줄어든다: 글자를 다음 칸(상태) 위로 밀어 겹쳤다. */}
-              {row.uptime !== undefined && <span className="flex min-w-0 flex-1 items-center gap-2 @4xl:hidden">
+              {row.uptime !== undefined && <span className="flex min-w-0 flex-1 items-center gap-2 @2xl:hidden">
                 <span className="flex min-w-0 max-w-26.75 flex-1">{strip(row, 'w-full')}</span>
                 <span className="shrink-0 whitespace-nowrap tabular-nums text-text-muted">업타임 {percent(row.uptime, 2)}</span>
               </span>}
-              {folded('CPU', row.cpu, '@2xl:hidden')}
-              {folded('메모리', row.memory, '@2xl:hidden')}
+              {folded('CPU', row.cpu, '@4xl:hidden')}
+              {folded('메모리', row.memory, '@4xl:hidden')}
               {/* 디스크 열만 숨은 폭(밀기 패널을 연 1440 등)에서는 기준을 넘은 디스크만 접어 쓴다: 늘 쓰면 업타임 띠와 한 줄에 들지 않아 행이 한 줄 더 늘었다. */}
               {row.disk !== undefined && overUsage(row.disk) && folded('디스크', row.disk, '@5xl:hidden')}
             </div>
@@ -163,14 +167,13 @@ export function ServerTable({ rows, matches, buckets }: {
           {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-2 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip>}
         </>;
       } },
-      { key: 'cpu', label: 'CPU', className: 'align-top w-34', hideBelow: '@2xl', render: usage('cpu') },
-      { key: 'memory', label: '메모리', className: 'align-top w-34', hideBelow: '@2xl', render: usage('memory') },
-      { key: 'disk', label: '디스크', className: 'align-top w-34', hideBelow: '@5xl', render: usage('disk') },
-      { key: 'uptime', className: 'align-top w-50', hideBelow: '@4xl', render: uptime, label: (
-        <Tooltip content="숫자는 90일 업타임이고, 모니터가 여럿이면 가장 낮은 모니터의 값입니다. 띠는 최근 24시간 체크이고, 칸은 그 시간에 가장 나빴던 모니터의 결과입니다." focusable>
-          <span className="cursor-help underline decoration-dotted underline-offset-4">업타임 · 90일</span>
-        </Tooltip>
-      ) },
+      // 증상(업타임·오류 로그)이 원인(CPU·메모리·디스크)보다 앞이고 더 오래 남는다(§4.5 열 역할과 우선순위).
+      // 띠 열은 띠 107px + 패딩 32px, 숫자 열은 머리 `업타임 · 90일`이 한 줄에 드는 폭이다.
+      { key: 'strip', label: STRIP_PERIOD, className: 'align-top w-35', hideBelow: '@2xl', render: stripCell },
+      { key: 'uptime', label: '업타임 · 90일', className: 'align-top w-26', hideBelow: '@2xl', align: 'right', render: uptime },
       { key: 'errorLogs', label: '오류 로그', className: 'align-top w-20', hideBelow: '@lg', align: 'right', render: errorLogs },
+      { key: 'cpu', label: 'CPU', className: 'align-top w-34', hideBelow: '@4xl', render: usage('cpu') },
+      { key: 'memory', label: '메모리', className: 'align-top w-34', hideBelow: '@4xl', render: usage('memory') },
+      { key: 'disk', label: '디스크', className: 'align-top w-34', hideBelow: '@5xl', render: usage('disk') },
     ]} />;
 }
