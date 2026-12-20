@@ -715,10 +715,11 @@ body {
 /* 메트릭 보드의 격자(DESIGN.md §4.2 메트릭 탐색): 열 수가 고정된 grid라 마지막 줄의 카드도 같은 폭이다(flex-wrap일 때는 남은 카드가
    줄을 채우려 1/2·전체 폭으로 늘어났다). 열 수는 뷰포트가 아니라 보드 폭으로 정한다: 본문 틀(1160px)은 탭과 무관하게 고정이다.
    예전에는 1700px 이상에서 메트릭 탭만 틀을 100rem으로 넓혀 탭을 바꿀 때 경로·h1·탭 줄이 220px 뛰었다.
-   검색에서 뺀 칸은 hidden이라 칸을 차지하지 않는다. 카드 높이는 내용대로다(align-items: start): 같은 줄의 가장 긴 카드(범례 세 줄)에
-   맞춰 늘이면 범례 없는 카드 아래가 160px 비었다. 플롯 높이는 카드마다 같다(CHART_HEIGHT). */
+   검색에서 뺀 칸은 hidden이라 칸을 차지하지 않는다(칸의 감싸개는 display: contents라 카드가 격자의 직접 자식이다).
+   카드는 행 두 칸(머리·본문)을 subgrid로 나눠 써 같은 줄 카드의 높이와 플롯 위아래 선이 같다(ChartCard alignRows, DESIGN.md §4.2).
+   예전에는 align-items: start로 카드 높이가 내용대로여서 범례 두 줄이 붙은 응답 시간 카드가 옆 카드보다 58px 길었다. */
 [data-metrics-board] { container-type: inline-size; }
-.metric-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-tile, 1rem); align-items: start; }
+.metric-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-tile, 1rem); }
 @container (min-width: 40rem) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

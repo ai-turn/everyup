@@ -135,139 +135,140 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const plotSeries = series.map((item, index) => ({ key: item.key, label: single ? title : item.label, color: seriesColors[index % seriesColors.length], dash: getSeriesDash(index) }));
 
   return (
-    <div className="min-w-0">
-      <ChartCard
-        as={headingAs}
-        // 카드 제목은 번역했든 못 했든 같은 글꼴의 표시 이름이다(metricTitle). 원래 이름은 상세 보기 머리에만 mono로 둔다.
-        // 상세 보기는 대화 상자 머리가 제목이고 틀이라, 카드는 제목·테두리·여백 없이 내용만 그린다(테두리와 여백이 두 겹이었다).
-        title={expanded ? undefined : title}
-        bare={expanded}
-        className="min-w-0"
-        description={valueLine}
-        rightOnTitleRow
-        // 휴대폰의 sm 버튼은 44px이라 제목 줄(40px)보다 높다. 2px씩 당겨 제목 → 현재 값 4px를 지킨다.
-        right={<div className={`flex items-center max-sm:-my-0.5 ${expanded ? 'gap-3' : 'gap-1'}`}>
-          {/* 상세 보기의 평균·최대는 현재 값 줄 오른쪽이다. 현재 값은 머리가 크게 보이니 다시 쓰지 않는다. */}
-          {expanded && single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={null} valueFormatter={formatValue} />}
-          {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
-          {onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
-        </div>}
-      >
-        {/* 카드 본문: 차트 위아래의 줄은 8px(label), 맨 아래 수집 정보는 24px(group)이다. 간격은 이 두 묶음이 갖는다. */}
-        <div className="page-stack">
-          <div className="space-y-label">
-        {expanded && <div className="space-y-label">
-          {meta.description && <p className="type-body text-text-muted">{meta.description}</p>}
-          {flags.length > 0 && <div className="flex flex-wrap gap-3">{flags.map(flag => <StatusLight key={flag.label} {...flag} />)}</div>}
-          <MetricExplorerControls data={read.options} pending={read.pending} sum={meta.metricType === 'sum'} mode={mode} />
-          <dl aria-label="메트릭 정보" className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-text-muted">
-            <div className="flex flex-wrap items-baseline gap-1.5">
-              <dt>마지막 측정</dt>
-              <dd><time dateTime={meta.lastAt}>{formatDateTime(meta.lastAt)}</time></dd>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-1.5">
-              <dt>마지막 수신</dt><dd>{meta.lastReceivedAt ? <time dateTime={meta.lastReceivedAt}>{formatDateTime(meta.lastReceivedAt)}</time> : '기록 없음'}</dd>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-1.5">
-              <dt>조회 구간</dt>
-              <dd>{formatTimeLabel(from)} ~ {formatTimeLabel(to)}</dd>
-            </div>
-          </dl>
-        </div>}
-        {/* 격자는 16개가 한꺼번에 새로고침한다 — 안내 줄이 카드마다 생겼다 사라지며 격자를 흔들지 않게 상세 보기에만 둔다. */}
-        {expanded && read.pending && read.data && <p role="status" className="type-body text-text-muted">메트릭을 새로고침하고 있습니다…</p>}
-        {quantiles?.truncated && <p role="status" className="type-body text-text-muted">분포 조회가 50,000개 포인트를 초과했습니다. 기간이나 Attribute 필터를 좁혀 주세요.</p>}
-        {expanded && histogram && !pointsError && read.data !== null && (quantilesLoading || quantilesError) && (
-          <div role={quantilesError ? 'alert' : 'status'} className="mb-4 flex flex-wrap items-center gap-3">
-            <p className="type-body text-text-muted">{quantilesError ? '선택한 시리즈의 기간 분포를 불러오지 못했습니다' : '선택한 시리즈의 기간 분포를 확인하고 있습니다…'}</p>
-            {quantilesError && <Button variant="secondary" size="sm" onClick={read.retry}>분포 다시 시도</Button>}
+    <ChartCard
+      as={headingAs}
+      // 카드 제목은 번역했든 못 했든 같은 글꼴의 표시 이름이다(metricTitle). 원래 이름은 상세 보기 머리에만 mono로 둔다.
+      // 상세 보기는 대화 상자 머리가 제목이고 틀이라, 카드는 제목·테두리·여백 없이 내용만 그린다(테두리와 여백이 두 겹이었다).
+      title={expanded ? undefined : title}
+      bare={expanded}
+      className="min-w-0"
+      // 격자의 카드끼리 머리 줄과 본문 줄을 나눠 갖는다: 현재 값 줄이 두 줄로 접힌 카드가 있어도 같은 줄 플롯의 위 선이 같고,
+      // 범례가 있는 카드(시리즈 여럿)와 없는 카드의 높이가 같다(남는 높이는 범례 없는 카드의 맨 아래).
+      alignRows={!expanded}
+      description={valueLine}
+      rightOnTitleRow
+      // 휴대폰의 sm 버튼은 44px이라 제목 줄(40px)보다 높다. 2px씩 당겨 제목 → 현재 값 4px를 지킨다.
+      right={<div className={`flex items-center max-sm:-my-0.5 ${expanded ? 'gap-3' : 'gap-1'}`}>
+        {/* 상세 보기의 평균·최대는 현재 값 줄 오른쪽이다. 현재 값은 머리가 크게 보이니 다시 쓰지 않는다. */}
+        {expanded && single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={null} valueFormatter={formatValue} />}
+        {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
+        {onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
+      </div>}
+    >
+      {/* 카드 본문: 차트 위아래의 줄은 8px(label), 맨 아래 수집 정보는 24px(group)이다. 간격은 이 두 묶음이 갖는다. */}
+      <div className="page-stack">
+        <div className="space-y-label">
+      {expanded && <div className="space-y-label">
+        {meta.description && <p className="type-body text-text-muted">{meta.description}</p>}
+        {flags.length > 0 && <div className="flex flex-wrap gap-3">{flags.map(flag => <StatusLight key={flag.label} {...flag} />)}</div>}
+        <MetricExplorerControls data={read.options} pending={read.pending} sum={meta.metricType === 'sum'} mode={mode} />
+        <dl aria-label="메트릭 정보" className="flex flex-wrap gap-x-5 gap-y-2 type-caption text-text-muted">
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <dt>마지막 측정</dt>
+            <dd><time dateTime={meta.lastAt}>{formatDateTime(meta.lastAt)}</time></dd>
           </div>
-        )}
-        {expanded && !pointsError && read.data !== null && quantiles && !quantiles.truncated && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md bg-surface-hover px-3 py-1.5">
-            <span className="type-caption text-text-muted">선택한 시리즈의 기간 분포</span>
-            <ChartStats items={[
-              { label: 'p50', value: formatValue(quantiles.p50 * factor), unit },
-              { label: 'p95', value: formatValue(quantiles.p95 * factor), unit },
-              { label: 'p99', value: formatValue(quantiles.p99 * factor), unit },
-              { label: '표본', value: quantiles.count.toLocaleString(), unit: '건' },
-            ]} />
-            {quantiles.exemplars && quantiles.exemplars.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="type-caption text-text-muted">느린 예시</span>
-                {quantiles.exemplars.map(exemplar => (
-                  <Button
-                    key={exemplar.traceId}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setActiveTraceId(exemplar.traceId)}
-                    title={`${exemplar.traceId} 트레이스 열기`}
-                  >
-                    <ChartGantt />
-                    {withUnit(formatValue(exemplar.value * factor), unit)}
-                  </Button>
-                ))}
-              </div>
-            )}
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <dt>마지막 수신</dt><dd>{meta.lastReceivedAt ? <time dateTime={meta.lastReceivedAt}>{formatDateTime(meta.lastReceivedAt)}</time> : '기록 없음'}</dd>
           </div>
-        )}
-
-        {pointsError ? (
-          <div role="alert" className="flex flex-col items-center justify-center gap-label rounded-lg bg-surface-hover px-4 text-center" style={{ height: CHART_HEIGHT }}>
-            <p className="type-label text-text">메트릭을 불러오지 못했습니다</p>
-            <p className="type-body text-text-muted">{pointsError}</p>
-            <Button variant="secondary" size="sm" onClick={read.retry}>다시 시도</Button>
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <dt>조회 구간</dt>
+            <dd>{formatTimeLabel(from)} ~ {formatTimeLabel(to)}</dd>
           </div>
-        ) : !read.data ? (
-          <ChartSkeleton />
-        ) : !hasData ? (
-          mode === 'rate' && points.length > 0 ? <div className="flex items-center justify-center text-center type-body text-text-muted" style={{ height: CHART_HEIGHT }}>초당 증가량을 계산할 수 없습니다. 단조 증가하는 sum의 누적 시작 정보와 연속된 포인트가 필요합니다.</div> : <ChartEmpty />
-        ) : (
-          // 차트 → 범례·시리즈 표·잘림 안내 8px(label).
-          <div className="space-y-label">
-            {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
-            <SharedTimeCursor inherit>
-              <MetricPlot title={title} rows={chartData} series={plotSeries} single={single} mode={mode} unit={unit} theme={theme}
-                window={[from, to]} maxValue={maxValue} thresholds={thresholds} breach={breach} />
-            </SharedTimeCursor>
-            {/* 시리즈는 최대 6개라 범례를 줄바꿈으로 모두 보인다(높이를 제한하면 키보드로 스크롤할 수 없다). */}
-            {!expanded && legend}
-            {expanded && !single && (
-              <div data-scroll-x className="overflow-x-auto">
-                <ChartStatsLegend
-                  currentLabel={mode === 'rate' ? '최근 계산값' : undefined}
-                  series={series.map((item, index) => ({
-                    label: item.label,
-                    color: seriesColors[index % seriesColors.length],
-                    dash: getSeriesDash(index),
-                    values: chartData.map(row => Number(row[item.key])),
-                  }))}
-                  unit={unit}
-                  valueFormatter={formatValue}
-                />
-              </div>
-            )}
-            {truncatedSeries > 0 && <p className="type-body text-text-muted">{`Attribute 조합이 많아 ${MAX_METRIC_SERIES}개 시리즈만 표시합니다. (+${truncatedSeries}개 생략)`}</p>}
-          </div>
-        )}
-
-        {/* A cumulative stream's first point never has a rate; only skips beyond that are worth a note. */}
-        {expanded && skippedRatePoints > streams && hasData && <p className="type-body text-text-muted">{`시작 정보 누락·재시작·겹친 구간 등 ${skippedRatePoints}개 포인트는 증가량을 계산하지 않았습니다.`}</p>}
-        {read.data?.pointsTruncated && <p role="status" className="type-body text-text-muted">{`선택한 시리즈의 최근 ${read.data.pointLimit.toLocaleString()}개 포인트만 표시합니다. 기간이나 Attribute 필터를 좁혀 주세요.${histogram ? ' 분포는 선택한 시리즈의 전체 조회 기간을 기준으로 합니다.' : ''}`}</p>}
-        {!expanded && read.data && (read.data.series.length > MAX_METRIC_SERIES || read.data.seriesTruncated) && <Button variant="ghost" size="sm" onClick={onExpand}>시리즈 선택하기 ({read.data.series.length}{read.data.seriesTruncated ? '+' : ''}개)</Button>}
-        {expanded && selected === '[]' && <p className="type-body text-text-muted">선택한 시리즈가 없습니다. 시리즈를 선택하거나 기본 선택으로 돌아가세요.</p>}
-          </div>
-        {expanded && points.length > 0 && <details className="group">
-          {/* 기본 ▶ 삼각형 대신 다른 접힘 줄(API 제외 경로 등)과 같은 공용 접힘 줄이다. */}
-          <summary className={FOLD_SUMMARY}>수집 정보<FoldChevron /></summary>
-          <p className="mb-3 type-caption text-text-muted">표시한 최신 포인트의 Resource와 Scope입니다.</p>
-          <dl className="space-y-label type-caption text-text-muted">{Object.entries(points[points.length - 1]?.resource ?? {}).map(([key, value]) => <div key={key} className="grid gap-1 sm:grid-cols-2"><dt className="break-all font-mono">{key}</dt><dd className="break-all">{value}</dd></div>)}</dl>
-          <p className="mt-3 break-all type-caption text-text-muted">Scope: {points[points.length - 1]?.scope?.name || '기록 없음'} {points[points.length - 1]?.scope?.version}</p>
-        </details>}
+        </dl>
+      </div>}
+      {/* 격자는 16개가 한꺼번에 새로고침한다 — 안내 줄이 카드마다 생겼다 사라지며 격자를 흔들지 않게 상세 보기에만 둔다. */}
+      {expanded && read.pending && read.data && <p role="status" className="type-body text-text-muted">메트릭을 새로고침하고 있습니다…</p>}
+      {quantiles?.truncated && <p role="status" className="type-body text-text-muted">분포 조회가 50,000개 포인트를 초과했습니다. 기간이나 Attribute 필터를 좁혀 주세요.</p>}
+      {expanded && histogram && !pointsError && read.data !== null && (quantilesLoading || quantilesError) && (
+        <div role={quantilesError ? 'alert' : 'status'} className="mb-4 flex flex-wrap items-center gap-3">
+          <p className="type-body text-text-muted">{quantilesError ? '선택한 시리즈의 기간 분포를 불러오지 못했습니다' : '선택한 시리즈의 기간 분포를 확인하고 있습니다…'}</p>
+          {quantilesError && <Button variant="secondary" size="sm" onClick={read.retry}>분포 다시 시도</Button>}
         </div>
-        {activeTraceId && <TracePanel traceId={activeTraceId} target={source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey }} onClose={() => setActiveTraceId(null)} />}
-      </ChartCard>
-    </div>
+      )}
+      {expanded && !pointsError && read.data !== null && quantiles && !quantiles.truncated && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md bg-surface-hover px-3 py-1.5">
+          <span className="type-caption text-text-muted">선택한 시리즈의 기간 분포</span>
+          <ChartStats items={[
+            { label: 'p50', value: formatValue(quantiles.p50 * factor), unit },
+            { label: 'p95', value: formatValue(quantiles.p95 * factor), unit },
+            { label: 'p99', value: formatValue(quantiles.p99 * factor), unit },
+            { label: '표본', value: quantiles.count.toLocaleString(), unit: '건' },
+          ]} />
+          {quantiles.exemplars && quantiles.exemplars.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="type-caption text-text-muted">느린 예시</span>
+              {quantiles.exemplars.map(exemplar => (
+                <Button
+                  key={exemplar.traceId}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTraceId(exemplar.traceId)}
+                  title={`${exemplar.traceId} 트레이스 열기`}
+                >
+                  <ChartGantt />
+                  {withUnit(formatValue(exemplar.value * factor), unit)}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {pointsError ? (
+        <div role="alert" className="flex flex-col items-center justify-center gap-label rounded-lg bg-surface-hover px-4 text-center" style={{ height: CHART_HEIGHT }}>
+          <p className="type-label text-text">메트릭을 불러오지 못했습니다</p>
+          <p className="type-body text-text-muted">{pointsError}</p>
+          <Button variant="secondary" size="sm" onClick={read.retry}>다시 시도</Button>
+        </div>
+      ) : !read.data ? (
+        <ChartSkeleton />
+      ) : !hasData ? (
+        mode === 'rate' && points.length > 0 ? <div className="flex items-center justify-center text-center type-body text-text-muted" style={{ height: CHART_HEIGHT }}>초당 증가량을 계산할 수 없습니다. 단조 증가하는 sum의 누적 시작 정보와 연속된 포인트가 필요합니다.</div> : <ChartEmpty />
+      ) : (
+        // 차트 → 범례·시리즈 표·잘림 안내 8px(label).
+        <div className="space-y-label">
+          {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
+          <SharedTimeCursor inherit>
+            <MetricPlot title={title} rows={chartData} series={plotSeries} single={single} mode={mode} unit={unit} theme={theme}
+              window={[from, to]} maxValue={maxValue} thresholds={thresholds} breach={breach} />
+          </SharedTimeCursor>
+          {/* 시리즈는 최대 6개라 범례를 줄바꿈으로 모두 보인다(높이를 제한하면 키보드로 스크롤할 수 없다). */}
+          {!expanded && legend}
+          {expanded && !single && (
+            <div data-scroll-x className="overflow-x-auto">
+              <ChartStatsLegend
+                currentLabel={mode === 'rate' ? '최근 계산값' : undefined}
+                series={series.map((item, index) => ({
+                  label: item.label,
+                  color: seriesColors[index % seriesColors.length],
+                  dash: getSeriesDash(index),
+                  values: chartData.map(row => Number(row[item.key])),
+                }))}
+                unit={unit}
+                valueFormatter={formatValue}
+              />
+            </div>
+          )}
+          {truncatedSeries > 0 && <p className="type-body text-text-muted">{`Attribute 조합이 많아 ${MAX_METRIC_SERIES}개 시리즈만 표시합니다. (+${truncatedSeries}개 생략)`}</p>}
+        </div>
+      )}
+
+      {/* A cumulative stream's first point never has a rate; only skips beyond that are worth a note. */}
+      {expanded && skippedRatePoints > streams && hasData && <p className="type-body text-text-muted">{`시작 정보 누락·재시작·겹친 구간 등 ${skippedRatePoints}개 포인트는 증가량을 계산하지 않았습니다.`}</p>}
+      {read.data?.pointsTruncated && <p role="status" className="type-body text-text-muted">{`선택한 시리즈의 최근 ${read.data.pointLimit.toLocaleString()}개 포인트만 표시합니다. 기간이나 Attribute 필터를 좁혀 주세요.${histogram ? ' 분포는 선택한 시리즈의 전체 조회 기간을 기준으로 합니다.' : ''}`}</p>}
+      {!expanded && read.data && (read.data.series.length > MAX_METRIC_SERIES || read.data.seriesTruncated) && <Button variant="ghost" size="sm" onClick={onExpand}>시리즈 선택하기 ({read.data.series.length}{read.data.seriesTruncated ? '+' : ''}개)</Button>}
+      {expanded && selected === '[]' && <p className="type-body text-text-muted">선택한 시리즈가 없습니다. 시리즈를 선택하거나 기본 선택으로 돌아가세요.</p>}
+        </div>
+      {expanded && points.length > 0 && <details className="group">
+        {/* 기본 ▶ 삼각형 대신 다른 접힘 줄(API 제외 경로 등)과 같은 공용 접힘 줄이다. */}
+        <summary className={FOLD_SUMMARY}>수집 정보<FoldChevron /></summary>
+        <p className="mb-3 type-caption text-text-muted">표시한 최신 포인트의 Resource와 Scope입니다.</p>
+        <dl className="space-y-label type-caption text-text-muted">{Object.entries(points[points.length - 1]?.resource ?? {}).map(([key, value]) => <div key={key} className="grid gap-1 sm:grid-cols-2"><dt className="break-all font-mono">{key}</dt><dd className="break-all">{value}</dd></div>)}</dl>
+        <p className="mt-3 break-all type-caption text-text-muted">Scope: {points[points.length - 1]?.scope?.name || '기록 없음'} {points[points.length - 1]?.scope?.version}</p>
+      </details>}
+      </div>
+      {activeTraceId && <TracePanel traceId={activeTraceId} target={source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey }} onClose={() => setActiveTraceId(null)} />}
+    </ChartCard>
   );
 }
 
@@ -307,6 +308,7 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
       role="group"
       aria-label={`${title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`}
       className="relative rounded-lg"
+      data-plot
       onKeyDown={kbd.onKeyDown}
       onBlur={kbd.onBlur}
       onPointerMove={event => {
