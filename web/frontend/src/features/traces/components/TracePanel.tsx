@@ -524,7 +524,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
               </div>
               {/* Waterfall track: bar positioned/sized by the span's time window */}
               {/* 강제 색상 모드: 트랙은 외곽선, 오류가 아닌 막대(chart-1)는 CanvasText로 남긴다. 오류 막대(bg-crit)는 index.css가 지킨다. */}
-              <div className="relative h-1.5 w-full rounded bg-border forced-colors:outline forced-colors:outline-1">
+              <div className="relative h-1.5 w-full rounded bg-border forced-colors:outline">
                 <div
                   className={`absolute top-0 h-full rounded ${spanBarColor(span.statusCode)} ${span.statusCode === 'ERROR' ? '' : 'forced-colors:bg-[CanvasText]'}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}

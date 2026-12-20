@@ -75,13 +75,13 @@ export function HistorySummary({ stats }: { stats: NotificationStats | null }) {
   const count = (n: number) => stats ? n.toLocaleString('ko-KR') : <NoValue reason="불러오는 중" focusable={false} />;
   return (
     <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface py-4">
-      <div className="min-w-0 px-3 sm:px-4">
+      <div data-layout-card className="min-w-0 px-3 sm:px-4">
         <Stat label="성공 (7일)" value={count(totalSent)} />
       </div>
-      <div className="min-w-0 px-3 sm:px-4">
+      <div data-layout-card className="min-w-0 px-3 sm:px-4">
         <Stat label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
       </div>
-      <div className="min-w-0 px-3 sm:px-4">
+      <div data-layout-card className="min-w-0 px-3 sm:px-4">
         <Stat label="성공률 (7일)" value={<>
           {successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)}
           {rateState && rateTone && <span className="ms-2 inline-flex self-center"><StatusShape tone={rateTone} label={rateState.label} size={10} /></span>}
@@ -158,7 +158,7 @@ function HistoryCards({ groups, rules }: { groups: HistoryGroup[]; rules: AlertR
 
 function HistoryCard({ item, rules }: { item: NotificationHistory; rules: AlertRule[] }) {
   const rule = ruleName(item, rules);
-  return <article aria-label={item.message} className="min-w-0 rounded-xl border border-border bg-surface p-4">
+  return <article data-layout-card aria-label={item.message} className="min-w-0 rounded-xl border border-border bg-surface p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><StatusLight {...historyStatus(item.status)} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
     <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && <span>{rule}</span>}<span>{item.channelName}</span><span>{typeLabel(item.alertType)}</span></p>
     <DeliveryNote item={item} /><FailureReason item={item} /></div>

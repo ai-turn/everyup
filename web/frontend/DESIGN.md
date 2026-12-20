@@ -1729,6 +1729,9 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 
 18. **표시 없는 스크롤바 금지** (2026-11-29, §3.9) — 표의 고정 최소 폭(`min-w-[1180px]`) + 가로 스크롤, `overflow-x-auto`만 준 탭 줄, 본문 안의 고정 높이 스크롤 영역. 표는 열 역할·우선순위(§4.5), 탭 줄은 `scroll-strip`, 넓은 기계 문자열만 `data-scroll-x`. `pnpm lint`와 e2e `no-overflow.spec.ts`가 잡는다.
 
+19. **같은 줄에서 어긋난 카드·플롯, 이름 없는 말줄임, 글자 단위로 쪼개진 낱말 금지** (2026-12-20 소유자 결정, §4.2) — e2e `no-overflow.spec.ts`가 넘침을 잰 같은 화면을 1440px로 넓혀 잰다(화면을 다시 열지 않는다). grid·flex-wrap 안에서 top이 같은 `data-layout-card`끼리 높이가 1px을 넘게 다르거나 상자가 겹치면, 그 카드들의 첫 `data-plot`의 top·높이가 1px을 넘게 다르면, 말줄임으로 실제 잘린 글자에 `title`·힌트(`Tooltip overflow`가 다는 `data-hint`)·링크/버튼 이름이 없으면, 4자 이상 글자가 글자 수/3보다 많은 줄로 쪼개지거나 폭이 1.5em보다 좁으면 실패한다. hover 때만 보이는 차트 값 상자는 앱 메트릭 탭의 시리즈 여럿인 차트 하나에서 한 번 잰다. 나란히 놓이는 공용 카드·타일에는 `data-layout-card`를 단다.
+20. **생성되지 않는 Tailwind 클래스와 서로 덮어쓰는 클래스 쌍 금지** (2026-12-20) — `pnpm lint`의 `eslint-plugin-better-tailwindcss`(`no-unknown-classes`, `no-conflicting-classes`)가 `className`·`clsx`와 `*Class`·`*_CLASS` 상수의 클래스를 `src/index.css` 기준으로 본다. 없는 토큰(`text-text-secondary`)과 같은 속성을 두 번 정하는 쌍(`outline outline-1`)을 막는다. `index.css`가 손으로 쓴 클래스(`modal-body` 등)는 `eslint.config.js`의 예외 목록에 있다.
+
 1~3, 12~13은 같은 취향의 계열이다: **색은 데이터와 액션에만, 컨테이너는 중립.**
 
 ---

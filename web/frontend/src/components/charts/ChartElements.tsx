@@ -295,7 +295,9 @@ export function ChartTooltip({
 
   return (
     <div
-      className={`rounded-lg border border-border bg-surface shadow-lg ${compact ? 'px-2 py-1.5 type-caption' : 'min-w-36 px-3 py-2 type-control'}`}
+      // 상자는 내용만큼 넓어지고 20rem에서 멈춘다. 시리즈 이름은 한 줄이고 넘치면 말줄임이다: 줄바꿈을 허용하면 값 칸에 밀린 이름 칸이
+      // 한 글자 폭까지 눌려 `/v1/orders`가 세로로 쪼개졌다(메트릭 보드의 좁은 카드).
+      className={`max-w-80 rounded-lg border border-border bg-surface shadow-lg ${compact ? 'px-2 py-1.5 type-caption' : 'min-w-36 px-3 py-2 type-control'}`}
     >
       <p className={`${compact ? 'mb-1' : 'mb-2'} type-caption tabular-nums`} style={{ color: theme.tickColor }}>
         {labelFormatter ? labelFormatter(label) : typeof label === 'number' ? formatTimeLabel(label) : label}
@@ -305,7 +307,7 @@ export function ChartTooltip({
           <div key={String(item.dataKey ?? item.name)} className={`flex items-center justify-between ${compact ? 'gap-3' : 'gap-5'}`}>
             <span className="inline-flex min-w-0 items-center gap-2 text-text-muted">
               <SeriesSwatch color={item.color} {...('dash' in item ? { dash: item.dash } : {})} />
-              <span className="min-w-0 wrap-anywhere">{item.name}</span>
+              <span className="min-w-0 truncate">{item.name}</span>
             </span>
             <span className="shrink-0 whitespace-nowrap tabular-nums text-text">
               {valueFormatter(Number(item.value) || 0)}

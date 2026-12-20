@@ -34,6 +34,8 @@ const ROUTES = [
   `./servers/server_mock_mail_relay/monitors/uptime_mock_smtp`,
 ];
 const DESKTOP = { width: 1280, height: 800 };
+// 같은 줄 정렬은 데스크톱 기준 폭에서 잰다. 넘침을 잰 같은 화면의 창만 넓힌다(화면을 다시 열지 않는다).
+const ALIGN = { width: 1440, height: 900 };
 // Phone: one smoke test over the representative screens (desktop-first product).
 const PHONE = { width: 390, height: 844 };
 const PHONE_ROUTES = ['./', './servers', `./servers/${EDGE}`, `./servers/${EDGE}/monitors/uptime_mock_store`, './alerts?tab=rules', './settings'];
@@ -96,6 +98,89 @@ test.describe('1280x768 sidebar', () => {
   });
 });
 
+/**
+ * 같은 줄 정렬(DESIGN.md §4.2 · §9 자동 검사). 공용 카드는 `data-layout-card`, 플롯 묶음은 `data-plot`을 단다.
+ * 1) grid·flex-wrap 안에서 top이 같은 카드끼리 높이가 1px 안에서 같다. 2) 그 카드들의 첫 플롯은 top·height가 1px 안에서 같다.
+ * 3) 형제 카드의 상자가 겹치지 않는다. 4) 말줄임으로 실제 잘린 글자는 title·힌트(Tooltip overflow → data-hint)·링크/버튼 이름이 있다.
+ * 5) 짧은 낱말이 글자 단위로 쪼개지지 않는다(줄 수 > 글자 수/3, 또는 폭 1.5em 미만에 4자 이상).
+ */
+function layoutProblems(page: Page) {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const visible = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+    const label = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
+    // 카드가 놓인 칸: grid·flex-wrap 컨테이너의 자식(display: contents 감싸개는 건너뛴다).
+    const groups = new Map<Element, Element[]>();
+    for (const card of document.querySelectorAll('#main-content [data-layout-card]')) {
+      if (!visible(card)) continue;
+      for (let parent = card.parentElement; parent && parent.id !== 'main-content'; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        if (style.display === 'contents') continue;
+        if (style.display.includes('grid') || (style.display.includes('flex') && style.flexWrap !== 'nowrap' && style.flexDirection.startsWith('row'))) {
+          groups.set(parent, [...(groups.get(parent) ?? []), card]);
+          break;
+        }
+      }
+    }
+    for (const cards of groups.values()) {
+      const rows: Element[][] = [];
+      for (const card of cards) {
+        const top = card.getBoundingClientRect().top;
+        const row = rows.find((r) => Math.abs(r[0].getBoundingClientRect().top - top) <= 1);
+        if (row) row.push(card); else rows.push([card]);
+      }
+      for (const row of rows.filter((r) => r.length > 1)) {
+        const heights = row.map((c) => c.getBoundingClientRect().height);
+        if (Math.max(...heights) - Math.min(...heights) > 1) found.push(`height ${row.map((c, i) => `${label(c)} ${heights[i].toFixed(1)}`).join(' | ')}`);
+        const plots = row.map((c) => c.querySelector('[data-plot]')?.getBoundingClientRect()).filter((r): r is DOMRect => !!r);
+        const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+        if (plots.length > 1 && (spread(plots.map((r) => r.top)) > 1 || spread(plots.map((r) => r.height)) > 1)) {
+          found.push(`plot ${row.map(label).join(' | ')}: top ${plots.map((r) => r.top.toFixed(1))} height ${plots.map((r) => r.height.toFixed(1))}`);
+        }
+      }
+      for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) {
+        const a = cards[i].getBoundingClientRect(), b = cards[j].getBoundingClientRect();
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) found.push(`overlap ${label(cards[i])} | ${label(cards[j])}`);
+      }
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('#main-content *')) {
+      if (!visible(el)) continue;
+      const style = getComputedStyle(el);
+      if (style.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth
+        // aria-hidden 오버레이(차트 커서 값 상자)는 같은 값을 키보드 줄이 읽는다.
+        && !el.closest('[title], [data-hint], [aria-hidden="true"]') && !el.closest('a[aria-label], button[aria-label]')) found.push(`truncated without name ${label(el)}`);
+      // 글자만 든 요소(자식 요소 없음). SVG 글자(축 눈금)는 보지 않는다.
+      const text = el.children.length === 0 ? (el.textContent ?? '').trim() : '';
+      if (text.length >= 4 && !(el instanceof SVGElement)) {
+        // 화면 낭독 전용(sr-only, 1×1로 잘라 둔 글자)은 뺀다. 줄 수는 글자 상자(Range)의 줄 top 개수다: 요소 높이는 최소 높이·여백을 포함한다.
+        const fontSize = parseFloat(style.fontSize);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+        const lines = new Set(boxes.map((box) => Math.round(box.top))).size;
+        const width = Math.max(0, ...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left));
+        if (style.clipPath === 'none' && style.clip === 'auto' && boxes.length > 0
+          && (lines > Math.max(1, text.length / 3) || width < fontSize * 1.5)) found.push(`split text ${label(el)}: ${width.toFixed(0)}px, ${lines} lines`);
+      }
+    }
+    return found;
+  });
+}
+
+// 시리즈가 여럿인 차트 하나의 커서 값 상자(hover 때만 보인다). 화면마다 하지 않고 이 화면에서 한 번 본다.
+const HOVER_ROUTE = `./servers/${EDGE}/apps/observed_mock_orders?tab=metrics`;
+
+async function expectAlignedRows(page: Page, route: string) {
+  await page.setViewportSize(ALIGN);
+  if (route === HOVER_ROUTE) {
+    const plot = page.locator('[data-layout-card]', { has: page.getByText('/v1/orders/:id') }).locator('[data-plot]');
+    const box = (await plot.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('[data-time-cursor]').first()).toBeVisible();
+  }
+  await expect.poll(() => layoutProblems(page), { timeout: 3000, message: `${route} ${ALIGN.width}px` }).toEqual([]);
+}
+
 async function expectNoOverflow(page: Page, route: string) {
   await page.goto(route);
   // 데이터가 그려진 뒤에 잰다: 제목이 있고, 불러오는 중인 자리(뼈대 SkeletonBase·aria-busy)가 없다.
@@ -108,7 +193,10 @@ async function expectNoOverflow(page: Page, route: string) {
 test.describe(`${DESKTOP.width}px`, () => {
   test.use({ viewport: DESKTOP, colorScheme: 'light' });
   for (const route of ROUTES) {
-    test(`${route} has no unplanned scrollbar`, async ({ page }) => expectNoOverflow(page, route));
+    test(`${route} has no unplanned scrollbar and aligned rows`, async ({ page }) => {
+      await expectNoOverflow(page, route);
+      await expectAlignedRows(page, route);
+    });
   }
 });
 
