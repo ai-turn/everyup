@@ -6,7 +6,7 @@ import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, Respo
 import type { TimelineIncident } from '../../../services/api';
 import {
   CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
-  OPERATOR_LABEL, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, lineProps,
+  OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, lineProps,
   niceTicks, plotInset, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
 import { Button, Stat } from '../../../components/common';
@@ -73,7 +73,7 @@ function ResponseTooltip({ point, color, messages, outage }: { point?: ResponseP
       {point.missing ? <p className="text-text">수집 데이터 없음</p> : (
         <>
           <div className="flex items-center justify-between gap-8">
-            <span className="inline-flex items-center gap-2 text-text-muted"><span className="h-2 w-2 rounded-full" style={{ background: color }} />평균 응답</span>
+            <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={color} indicator="line" />평균 응답</span>
             <span className="font-medium tabular-nums text-text">{point.latencyMs === null ? '응답 없음' : withUnit(number(point.latencyMs), 'ms')}</span>
           </div>
           {/* 장애 구간 안의 실패만 장애 빨강이다. 장애로 이어지지 않은 실패한 체크는 이력 표와 같은 주의 색이다. */}

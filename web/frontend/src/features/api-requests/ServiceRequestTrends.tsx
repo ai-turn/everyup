@@ -295,7 +295,7 @@ function ServiceRequestTrends({
           payload={bucketRows((payload?.[0] as { payload?: ChartPoint } | undefined)?.payload, theme)}
           unit=""
           theme={theme}
-          valueFormatter={(v) => String(Math.round(v * 10) / 10)}
+          valueFormatter={(v) => (Math.round(v * 10) / 10).toLocaleString('en-US')}
           footer={<>
             {deployFooter((payload?.[0] as { payload?: ChartPoint } | undefined)?.payload, deploys, bucketMs, !serviceKey)}
             {pick && <span className="block">{selectedAt === Number(label) ? '누르면 구간 선택을 풉니다' : '누르면 이 구간만 봅니다'}</span>}
@@ -338,7 +338,7 @@ function ServiceRequestTrends({
                 {tooltip('count')}
                 {marks}
                 {CLASSES.map((cls) => (
-                  // 막대는 상태 표지(STATUS_MARK)로 그리고 쌓인 칸 사이에 1px 틈이 있다(levelBarShape). fill은 툴팁 점의 색이다.
+                  // 막대는 상태 표지(STATUS_MARK)로 그리고 쌓인 칸 사이에 1px 틈이 있다(levelBarShape). 값 상자 견본도 같은 표지다(bucketRows).
                   <Bar key={cls.key} dataKey={cls.key} stackId="requests" name={cls.label} fill={STATUS_MARK[cls.key].color}
                     shape={levelBarShape(STATUS_MARK[cls.key], levelPatternId(patterns, cls.key))} isAnimationActive={false} />
                 ))}
@@ -458,17 +458,23 @@ function errorRatePct(b: ApiRequestStatBucket): number {
 }
 
 /** Every measure of the hovered bucket, whichever panel the pointer is on, plus last week's values. */
+/**
+ * 값 상자의 항목 — 견본은 그림의 표지다(DESIGN.md §7 차트 값 상자). 막대 단: 합계 `요청`·`오류`(그림에 그 표지가 없어 견본 없음),
+ * 상태 분류는 막대 표지(쌓인 순서대로 5xx가 위), `요청 · 지난주`는 파선. 헤어라인 뒤 지연 단: `p95` 실선, `p95 · 지난주` 파선.
+ */
 function bucketRows(row: ChartPoint | undefined, theme: ChartTheme): TooltipPayloadItem[] {
   if (!row) return [];
   const rows: TooltipPayloadItem[] = [
-    { name: '요청', value: row.count, unit: '건', color: theme.primaryColor },
-    ...CLASSES.filter((cls) => row[cls.key] > 0).map((cls) => ({ name: cls.label, value: row[cls.key], unit: '건', color: STATUS_MARK[cls.key].color })),
-    { name: '오류', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${row.errorRate}%`, color: theme.errorColor },
+    { name: '요청', value: row.count, unit: '건', indicator: 'none' },
+    { name: '오류', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${row.errorRate}%`, indicator: 'none' },
+    ...CLASSES.filter((cls) => row[cls.key] > 0).reverse().map((cls) => ({ name: cls.label, value: row[cls.key], unit: '건', mark: STATUS_MARK[cls.key] })),
   ];
-  if (row.p95 !== null) rows.push({ name: 'p95', value: row.p95, unit: 'ms', color: theme.primaryColor });
-  if (row.prevCount !== null) rows.push({ name: '요청 · 지난주', value: row.prevCount, unit: '건', color: theme.tickColor });
-  if (row.prevP95 !== null) rows.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: theme.tickColor });
-  return rows.map((item) => ({ ...item, dataKey: item.name }));
+  if (row.prevCount !== null) rows.push({ name: '요청 · 지난주', value: row.prevCount, unit: '건', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });
+  const latency: TooltipPayloadItem[] = [];
+  if (row.p95 !== null) latency.push({ name: 'p95', value: row.p95, unit: 'ms', color: theme.primaryColor, indicator: 'line' });
+  if (row.prevP95 !== null) latency.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });
+  if (latency.length) latency[0].divider = true;
+  return [...rows, ...latency].map((item) => ({ ...item, dataKey: item.name }));
 }
 
 export function AgentServiceRequestTrends({ agentId, serviceKey, ...props }: AgentProps) {

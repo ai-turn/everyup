@@ -27,7 +27,8 @@ const NO_POINTS: OtelMetricPoint[] = [];
 // 플롯 위 24px 줄은 마지막 초과 이름표 자리다. 이름표가 없는 카드도 비워 둬 한 행의 카드끼리 플롯 높이가 같다.
 const MARGIN = { ...CHART_MARGIN, top: 24 };
 const INSET = plotInset(MARGIN);
-const formatValue = (value: number) => String(value !== 0 && Math.abs(value) < 0.01 ? Number(value.toPrecision(2)) : Math.round(value * 100) / 100);
+// 천 단위 쉼표(축·값 상자와 같은 숫자). 0.01 아래는 유효 숫자 둘이다.
+const formatValue = (value: number) => (value !== 0 && Math.abs(value) < 0.01 ? Number(value.toPrecision(2)) : Math.round(value * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 20 });
 
 type Row = { t: number } & Record<string, number>;
 const hasFinite = (chartData: Row[], series: { key: string }[]) => chartData.some(row => series.some(item => Number.isFinite(row[item.key])));

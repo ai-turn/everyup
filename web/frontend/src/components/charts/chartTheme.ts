@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import type { LevelMark } from './levelMarks';
 
 export interface ChartTheme {
   gridColor: string;
@@ -24,7 +25,15 @@ export interface TooltipPayloadItem {
   type?: string;
   /** Line pattern swatch (getSeriesDash). Present (even undefined = solid) draws a line sample instead of a dot. */
   dash?: string;
+  /** 그림의 표지 모양(DESIGN.md §7 차트 값 상자). 없으면 `mark` → bar, `dash` 키 → line·dashed, 그 밖은 dot이다. 'none'은 합계 줄. */
+  indicator?: TooltipIndicator;
+  /** 막대 표지(levelMarks) 견본. 있으면 indicator는 bar다. */
+  mark?: LevelMark;
+  /** 이 항목 위에 헤어라인 — 묶음(두 단 차트의 단) 사이. */
+  divider?: boolean;
 }
+
+export type TooltipIndicator = 'dot' | 'line' | 'dashed' | 'bar' | 'none';
 
 // Recharts otherwise renders once with its -1×-1 sentinel before the first
 // ResizeObserver callback, which produces a console warning in lazy routes.
@@ -339,7 +348,7 @@ export function formatAxisValue(value: number, unit?: string): string {
 }
 
 export function formatMetricValue(value: number): string {
-  if (value >= 100) return String(Math.round(value));
+  if (value >= 100) return Math.round(value).toLocaleString('en-US');
   if (value >= 10) return value.toFixed(1);
   return value.toFixed(2);
 }
