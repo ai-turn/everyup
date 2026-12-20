@@ -289,6 +289,7 @@ func (m *Manager) sendToChannel(ch models.NotificationChannel, notification Noti
 		Message:     notification.Message,
 		Status:      "pending",
 		Note:        notification.Note,
+		IncidentID:  notification.AckID,
 		RetryCount:  0,
 		CreatedAt:   time.Now(),
 	}

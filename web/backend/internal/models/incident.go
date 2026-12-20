@@ -20,6 +20,9 @@ type IncidentSource string
 const (
 	IncidentSourceUptime IncidentSource = "uptime"
 	IncidentSourceDocker IncidentSource = "docker"
+	// IncidentSourceRule is a resource or request rule breach (alert_breaches). Its TargetPath is the
+	// incident page (/incidents/b-N), where it is acknowledged.
+	IncidentSourceRule IncidentSource = "rule"
 )
 
 // TimelineIncident is one outage episode in the cross-target timeline.
@@ -38,11 +41,16 @@ type TimelineIncident struct {
 	EndedAt     *time.Time `json:"endedAt,omitempty"` // nil while still down
 	DurationSec int64      `json:"durationSec"`
 	Active      bool       `json:"active"`
-	Message     string     `json:"message,omitempty"` // uptime episodes only
-	// ID and Ack are uptime episodes only: Docker episodes are derived and cannot be acknowledged.
+	Message     string     `json:"message,omitempty"` // uptime episodes and rule breaches
+	// ID is uptime episodes only. Ack is uptime episodes and rule breaches: Docker episodes are
+	// derived and cannot be acknowledged.
 	ID     int64            `json:"id,omitempty"`
 	Ack    *Acknowledgement `json:"ack,omitempty"`
 	Repeat *RepeatState     `json:"repeat,omitempty"` // open outage of a rule that repeats
+	// Rule and Severity are rule breaches only: the rule that fired and its severity
+	// (critical reads as 장애, warning as 확인 필요).
+	Rule     string `json:"rule,omitempty"`
+	Severity string `json:"severity,omitempty"`
 }
 
 // Acknowledgement says who took an open outage or rule breach ("확인"). It stops repeat alerts

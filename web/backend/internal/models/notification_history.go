@@ -22,6 +22,9 @@ type NotificationHistory struct {
 	CreatedAt    time.Time  `json:"createdAt"`
 	SentAt       *time.Time `json:"sentAt,omitempty"`
 	Note         string     `json:"note,omitempty"` // "반복 2/6", "확인 알림"; empty for a first alert
+	// IncidentID is the outage ("12") or rule breach ("b-5") the alert belongs to: the history row
+	// links to /incidents/<id>. Empty for recoveries, notices, system alerts and rows before v77.
+	IncidentID string `json:"incidentId,omitempty"`
 }
 
 // NotificationHistoryFilter represents query filters

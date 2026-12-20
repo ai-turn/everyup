@@ -56,11 +56,29 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '이번 장애의 기록' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '체크 응답 시간' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '대상 보기' })).toHaveAttribute('href', /\/monitors\/uptime_mock_checkout\?range=1h$/);
   // 자원 규칙 위반은 그 호스트의 인프라 추세다.
   await page.goto('./incidents/b-1');
   await expect(page.getByText('규칙 메모리 80% 초과')).toBeVisible();
+  await expect(page.getByText('확인 필요', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('기준 초과 시작')).toBeVisible();
   await expect(page.getByRole('heading', { name: '이번 장애의 기록' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '호스트 인프라' })).toBeVisible();
+});
+
+test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {
+  await page.goto('./alerts?tab=rules');
+  const firstRule = page.getByRole('table', { name: '알림 규칙 표' }).getByRole('row').nth(1);
+  await expect(firstRule).toContainText('메모리 80% 초과');
+  await expect(firstRule).toContainText('발동 중');
+  await expect(firstRule.getByRole('link', { name: /db-primary-01/ })).toHaveAttribute('href', /\/servers\/[^/]+\/infrastructure$/);
+
+  await page.getByRole('tab', { name: /^발송 이력/ }).click();
+  const incident = page.getByRole('link', { name: '메모리 80% 초과', exact: true }).first();
+  await expect(incident).toHaveAttribute('href', /\/incidents\/b-1$/);
+  await incident.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/incidents\/b-1$/);
 });
 
 test('an unknown incident link says so', async ({ page }) => {

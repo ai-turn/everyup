@@ -34,6 +34,10 @@ type incidentView struct {
 	TargetPath string                  `json:"targetPath"`
 	Message    string                  `json:"message,omitempty"`
 	Rule       string                  `json:"rule,omitempty"` // breaches only: the rule that fired
+	// Severity decides the page's status: an outage is critical, a breach has its rule's severity.
+	Severity   string                  `json:"severity"`
+	ServerID   string                  `json:"serverId,omitempty"` // the target's server, for the header's 서버 row
+	ServerName string                  `json:"serverName,omitempty"`
 	StartedAt  time.Time               `json:"startedAt"`
 	ResolvedAt *time.Time              `json:"resolvedAt,omitempty"`
 	Ack        *models.Acknowledgement `json:"ack,omitempty"`
@@ -43,23 +47,40 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 	v := incidentView{
 		ID: alerter.AckLinkID(a), Kind: "outage", TargetName: a.TargetName, TargetID: a.TargetID, Message: a.Message,
 		StartedAt: a.StartedAt, ResolvedAt: a.ResolvedAt, Ack: a.Ack,
-		TargetPath: "/uptime/" + url.PathEscape(a.TargetID),
+		TargetPath: "/uptime/" + url.PathEscape(a.TargetID), Severity: string(models.AlertSeverityCritical),
 	}
+	serverKey := a.TargetID
 	if !a.Breach {
 		if svc, err := h.serviceRepo.GetByID(a.TargetID); err == nil && svc != nil && svc.ServerID != "" {
 			v.TargetPath = "/servers/" + url.PathEscape(svc.ServerID) + "/monitors/" + url.PathEscape(a.TargetID)
 		}
-		return v
-	}
-	v.Kind = "breach"
-	v.TargetPath = "/alerts?tab=history"
-	if rule, err := h.ruleRepo.GetByID(a.RuleID); err == nil && rule != nil {
-		v.Rule = rule.Name
-		if rule.Type == models.AlertRuleTypeResource {
-			v.TargetPath = "/infrastructure/" + url.PathEscape(a.TargetID)
+	} else {
+		v.Kind = "breach"
+		v.TargetPath = "/alerts?tab=history"
+		if rule, err := h.ruleRepo.GetByID(a.RuleID); err == nil && rule != nil {
+			v.Rule = rule.Name
+			v.Severity = string(rule.Severity)
+			switch rule.Type {
+			case models.AlertRuleTypeResource:
+				v.TargetPath = "/infrastructure/" + url.PathEscape(a.TargetID)
+			case models.AlertRuleTypeRequest:
+				serverKey = ruleTargetKey(rule)
+			}
 		}
 	}
+	v.ServerID, v.ServerName = h.repo.ServerOf(serverKey)
 	return v
+}
+
+// ruleTargetKey is what a request rule watches, for ServerOf: its app, else its Docker Collector.
+func ruleTargetKey(rule *models.AlertRule) string {
+	if rule.ServiceID != nil && *rule.ServiceID != "" {
+		return *rule.ServiceID
+	}
+	if rule.AgentID != nil {
+		return *rule.AgentID
+	}
+	return ""
 }
 
 // load reads the :id outage or breach. On nil the error response is already written.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ackDetail, ackLabel, incidentFacts, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
+import { ackDetail, ackLabel, incidentFacts, incidentTone, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
 
 describe('subjectParticle', () => {
   it.each([
@@ -11,11 +11,21 @@ describe('incidentFacts', () => {
   const start = new Date();
   start.setHours(12, 0, 0, 0);
   const at = (min: number) => new Date(start.getTime() + min * 60_000);
-  it('says when it started, how long it has run, and which rule fired', () => {
-    expect(incidentFacts({ startedAt: start.toISOString(), rule: 'CPU 높음' }, at(45).getTime())).toEqual(['시작 12:00', '경과 45분', '규칙 CPU 높음']);
+  it('says how long it has run, when it started, and which rule fired', () => {
+    expect(incidentFacts({ startedAt: start.toISOString(), rule: 'CPU 높음' }, at(45).getTime())).toEqual({ elapsed: '45분째', start: '시작 12:00', rule: '규칙 CPU 높음' });
   });
   it('counts a recovered one up to its recovery, and an outage has no rule', () => {
-    expect(incidentFacts({ startedAt: start.toISOString(), resolvedAt: at(90).toISOString() }, at(600).getTime())).toEqual(['시작 12:00', '지속 1시간 30분']);
+    expect(incidentFacts({ startedAt: start.toISOString(), resolvedAt: at(90).toISOString() }, at(600).getTime())).toEqual({ elapsed: '지속 1시간 30분', start: '시작 12:00' });
+  });
+});
+
+describe('incidentTone', () => {
+  it('takes a breach status from its rule severity', () => {
+    expect(incidentTone({ severity: 'critical' })).toEqual({ tone: 'error', label: '장애', pulse: true });
+    expect(incidentTone({ severity: 'warning' })).toEqual({ tone: 'warn', label: '확인 필요', pulse: false });
+    expect(incidentTone({})).toMatchObject({ tone: 'error' });
+    expect(incidentTone({ severity: 'warning', resolvedAt: new Date().toISOString() })).toMatchObject({ tone: 'healthy', label: '복구됨' });
+    expect(incidentTone({ severity: 'critical', active: false })).toMatchObject({ tone: 'healthy' });
   });
 });
 
@@ -50,6 +60,7 @@ describe('timelineText', () => {
   const at = new Date().toISOString();
   it('words each kind of event', () => {
     expect(timelineText({ at, kind: 'start', message: 'HTTP 503' })).toEqual({ title: '장애 시작', detail: 'HTTP 503', tone: 'error' });
+    expect(timelineText({ at, kind: 'start', message: '메모리 84.6%' }, 'warn')).toEqual({ title: '기준 초과 시작', detail: '메모리 84.6%', tone: 'warn' });
     expect(timelineText({ at, kind: 'alert', rule: '결제 API 다운', channels: ['Slack #ops', 'Telegram 운영방'] }).detail)
       .toBe("Slack #ops, Telegram 운영방 · 규칙 ‘결제 API 다운’");
     expect(timelineText({ at, kind: 'repeat', note: '반복 2/6', channels: ['Slack #ops'], failed: ['Telegram 운영방'] }))

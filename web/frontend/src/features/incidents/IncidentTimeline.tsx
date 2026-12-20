@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { LoadErrorBanner, Tooltip } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
+import type { StatusTone } from '../../components/common';
 import { api, type IncidentEvent } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
@@ -13,7 +14,7 @@ import { Skeleton } from '../../components/skeleton';
  * 발송 이력(notification_history)과 장애(incidents)에서 서버가 만든다. reloadKey가 바뀌면(새로 고침, 확인·해제) 다시 불러온다.
  * causeShown: 같은 화면의 장애 요약이 원인을 이미 말한다. `장애 시작` 아래 원인 줄을 비운다(원인 문장은 화면에 한 번).
  */
-export function IncidentTimeline({ incidentId, reloadKey, causeShown = false }: { incidentId: number | string; reloadKey: string; causeShown?: boolean }) {
+export function IncidentTimeline({ incidentId, reloadKey, causeShown = false, startTone }: { incidentId: number | string; reloadKey: string; causeShown?: boolean; startTone?: StatusTone }) {
   const [events, setEvents] = useState<IncidentEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -41,7 +42,7 @@ export function IncidentTimeline({ incidentId, reloadKey, causeShown = false }: 
       ) : (
         <ol className="space-y-item">
           {events.map((event, index) => {
-            const { title, detail: text, tone } = timelineText(event);
+            const { title, detail: text, tone } = timelineText(event, startTone);
             const detail = causeShown && event.kind === 'start' ? '' : text;
             return (
               <li key={`${event.kind}-${event.at}-${index}`} className="grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] items-start gap-x-2">

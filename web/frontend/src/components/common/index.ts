@@ -30,7 +30,7 @@ export { NoValue } from './NoValue';
 export { ListRowError, LoadErrorBanner } from './LoadErrorBanner';
 export { ConfirmDialog } from './ConfirmDialog';
 export { TimeRangePicker, type GlobalTimeRange } from './TimeRangePicker';
-export { parseTimeRange } from './timeRange';
+export { parseTimeRange, withRange } from './timeRange';
 export { SegmentedControl } from './SegmentedControl';
 export { SELECTED_CELL } from './selectedCell';
 export { Tabs, type TabItem } from './Tabs';

@@ -18,6 +18,7 @@ import { UptimePeriodHead } from '../../features/uptime/components/UptimePeriodH
 import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, UPTIME_STATE_MARK, uptimeState } from '../../features/uptime/uptimeState';
+import { incidentTone } from '../../features/incidents/ackText';
 import { uptimeText } from '../../features/uptime/monitorKind';
 import { ChevronRight, CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
 import { LEVEL_MARK, levelRect } from '../../components/charts/levelMarks';
@@ -138,7 +139,8 @@ export function OverviewPage() {
     .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.server.name.localeCompare(b.server.name, 'ko')), [servers.rows]);
   // 장애 수는 사이드바 배지와 같은 판정이다(대상의 장애를 센다).
   const outageCount = servers.rows.reduce((sum, row) => sum + row.issues.filter((issue) => issue.state === 'error').length, 0);
-  const activeEpisodes = timeline.filter((episode) => episode.active);
+  // 규칙 위반(source `rule`)은 최근 장애 목록에만 든다. 요약 띠와 살펴볼 서버는 서버 판정(issues)이 이미 센다.
+  const activeEpisodes = timeline.filter((episode) => episode.active && episode.source !== 'rule');
 
   const sortedMonitors = useMemo(() => [...monitors].sort((a, b) =>
     STATE_ORDER[UPTIME_STATE_LIGHT[uptimeState(a.monitor)][0]] - STATE_ORDER[UPTIME_STATE_LIGHT[uptimeState(b.monitor)][0]]
@@ -229,16 +231,20 @@ export function OverviewPage() {
                     ) : (
                       // 시각은 둘째 줄 오른쪽에 고정한다. 줄 끝에 이어 붙였을 때는 좁은 화면의 말줄임이 시각부터 지웠다.
                       <List label="최근 장애" wide>
-                        {timeline.map((episode) => (
-                          <ListRow key={`${episode.source}-${episode.targetPath}-${episode.startedAt}`} to={episode.targetPath}
-                            marker={episode.active ? <StatusShape tone="error" /> : <ResolvedMark />}
-                            title={episode.active ? episodeTitle(episode) : <span className="text-text-muted">{episodeTitle(episode)}</span>}
-                            trailing={episode.active
-                              ? <span className="type-label-sm text-crit-text">진행 중 · {formatDuration(episode.durationSec)}</span>
-                              : `복구 · ${formatDuration(episode.durationSec)}`}
-                            detail={withParent(episode.targetName, episode.targetPath)} detailSize="caption"
-                            trailingDetail={formatIncidentTime(episode.startedAt)} />
-                        ))}
+                        {/* 규칙 위반도 든다: 행은 그 장애 화면(확인하는 곳)으로 가고, 모양은 규칙 심각도다(경고는 `확인 필요` 세모, incidentTone). */}
+                        {timeline.map((episode) => {
+                          const tone = incidentTone(episode).tone;
+                          return (
+                            <ListRow key={`${episode.source}-${episode.targetPath}-${episode.startedAt}`} to={episode.targetPath}
+                              marker={episode.active ? <StatusShape tone={tone} /> : <ResolvedMark />}
+                              title={episode.active ? episodeTitle(episode) : <span className="text-text-muted">{episodeTitle(episode)}</span>}
+                              trailing={episode.active
+                                ? <span className={`type-label-sm ${STATUS_TEXT[tone]}`}>진행 중 · {formatDuration(episode.durationSec)}</span>
+                                : `복구 · ${formatDuration(episode.durationSec)}`}
+                              detail={episode.rule ? `${episode.targetName} / ${episode.rule}` : withParent(episode.targetName, episode.targetPath)} detailSize="caption"
+                              trailingDetail={formatIncidentTime(episode.startedAt)} />
+                          );
+                        })}
                       </List>
                     )}
                   </div>

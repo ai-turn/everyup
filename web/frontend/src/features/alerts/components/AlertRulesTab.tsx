@@ -4,7 +4,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { Button, EmptyState, ConfirmDialog, FilterChips, SearchInput, ListToolbar, Select, LoadErrorBanner } from '../../../components/common';
 import { Truncate } from '../../../components/common/Tooltip';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
-import { alertTargetName, categoryChipOptions, ruleCategory, SEVERITY_ORDER, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { alertTargetName, categoryChipOptions, compareRuleSeverity, compareRuleStatus, ruleCategory, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import type { AlertRuleFormInitial } from './AlertRuleForm';
 import { useRuleFormPanel } from './RuleFormPanel';
 import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRulesList';
@@ -46,7 +46,8 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all');
   const [enabledFilter, setEnabledFilter] = useState<EnabledFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('severity');
+  // 기본은 발동 순이다: 지금 울리는 규칙이 맨 위다(DESIGN.md §4.5 알림 규칙 표).
+  const [sortKey, setSortKey] = useState<SortKey>('firing');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
 
   // 대상 필터는 주소(대상 화면의 `알림 규칙` 링크)에서 온다. 다른 필터와 따로 센다: 대상에 걸린 규칙이 없으면 빈 상태가 다르다.
@@ -68,7 +69,8 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
     const filtered = categoryFilter ? scopedRules.filter(r => ruleCategory(r) === categoryFilter) : [...scopedRules];
     return filtered.sort((a, b) => {
       let v = 0;
-      if (sortKey === 'severity') v = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
+      if (sortKey === 'firing') v = compareRuleStatus(a, b);
+      else if (sortKey === 'severity') v = compareRuleSeverity(a, b);
       else if (sortKey === 'name') v = a.name.localeCompare(b.name);
       else if (sortKey === 'target') v = targetLabel(a, names).localeCompare(targetLabel(b, names));
       else if (sortKey === 'category') v = ruleCategory(a).localeCompare(ruleCategory(b));

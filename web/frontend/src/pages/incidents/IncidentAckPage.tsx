@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
-import { Button, ButtonLink, DetailMeta, EmptyState, PageHeader, StatusLight, type GlobalTimeRange } from '../../components/common';
+import { Button, ButtonLink, DetailMeta, EmptyState, PageHeader, StatusLight, withRange, type GlobalTimeRange } from '../../components/common';
+import { STATUS_TEXT } from '../../components/common/statusTone';
+import { serverPath } from '../../features/servers/serverPaths';
 import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
 import { InfraTrends } from '../../features/infrastructure/components/InfraTrends';
 import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
@@ -10,7 +12,7 @@ import { useInfraMetrics } from '../../hooks/useInfra';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type IncidentView } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
-import { ackLabel, incidentFacts } from '../../features/incidents/ackText';
+import { ackLabel, incidentFacts, incidentTone } from '../../features/incidents/ackText';
 
 type State =
   | { kind: 'loading' }
@@ -71,28 +73,38 @@ export function IncidentAckPage() {
     }
   };
   const chartRange = range ?? rangeFor(incident.startedAt);
+  const status = incidentTone(incident);
+  const facts = incidentFacts(incident);
+  const toHistory = incident.targetPath.startsWith('/alerts');
+  // 대상이 곧 서버(호스트의 자원 규칙)면 서버 행을 두지 않는다. 같은 이름이 제목과 속성에 두 번 나온다.
+  const server = incident.serverId && incident.serverName && incident.serverName !== incident.targetName
+    ? { label: '서버', value: <Link to={serverPath(incident.serverId)} className="link-underline">{incident.serverName}</Link> } : null;
   return (
     <div className="page-stack">
       <PageHeader
         title={incident.targetName}
-        // 상태 줄: 상태와 맡은 사람, 그리고 시작·경과·규칙. 모니터 상세의 상태 줄과 같은 말(`맡은 사람 없음`, `…이 12:41에 확인`)이다.
+        // 상태 줄: 상태 → 경과(`6분째`, 모니터 상세와 같은 말과 색) → 시작 → 맡은 사람 → 규칙. 무엇이 얼마나 됐는지가 한 덩어리로 먼저 읽힌다.
+        // 상태는 규칙의 심각도에서 고른다: 경고 규칙의 위반은 `확인 필요`다(incidentTone, DESIGN.md §4.13).
         meta={<DetailMeta
           status={<>
-            <StatusLight tone={open ? 'error' : 'healthy'} label={open ? '장애' : '복구됨'} pulse={open} />
+            <StatusLight tone={status.tone} label={status.label} pulse={status.pulse} />
+            <span className={`tabular-nums ${open ? STATUS_TEXT[status.tone] : ''}`}>{facts.elapsed}</span>
+            <span className="tabular-nums">{facts.start}</span>
             {incident.ack ? <span className="text-text">{ackLabel(incident.ack)}</span> : open && <span>맡은 사람 없음</span>}
-            {incidentFacts(incident).map((fact) => <span key={fact} className="tabular-nums">{fact}</span>)}
+            {facts.rule && <span>{facts.rule}</span>}
           </>}
-          fields={incident.message ? [{ label: '원인', value: incident.message }] : []}
+          fields={[...(server ? [server] : []), ...(incident.message ? [{ label: '원인', value: incident.message }] : [])]}
         />}
         actions={<>
           {open && !incident.ack && <Button variant="primary" onClick={() => void acknowledge()}><Check />장애 확인</Button>}
-          <ButtonLink variant="secondary" to={incident.targetPath}>{incident.targetPath.startsWith('/alerts') ? '발송 이력 보기' : '대상 보기'}</ButtonLink>
+          {/* 대상은 이 화면의 기간으로 연다: 장애에 맞춘 1시간이 대상의 기본 6시간으로 바뀌었다(2026-12-20). */}
+          <ButtonLink variant="secondary" to={toHistory ? incident.targetPath : withRange(incident.targetPath, chartRange)}>{toHistory ? '발송 이력 보기' : '대상 보기'}</ButtonLink>
         </>}
       />
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
           업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세다. API 요청 규칙은 대상이 하나가 아니라 기록만 둔다. */}
       <div className="space-y-section">
-        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} />
+        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={incidentTone({ severity: incident.severity }).tone} />
         {incident.kind === 'outage'
           ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
               source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, active: true,

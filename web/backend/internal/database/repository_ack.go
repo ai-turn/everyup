@@ -173,3 +173,55 @@ func SetAckNotify(on bool) error {
 	_, err := DB.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, ackNotifyKey, v)
 	return err
 }
+
+// ServerOf is the server a target belongs to: an uptime monitor (services), an app (observed_services),
+// an infrastructure resource (hosts) or a Docker Collector (agents). Empty when it has none.
+func (r *IncidentRepository) ServerOf(targetID string) (id, name string) {
+	_ = DB.QueryRow(`SELECT id, name FROM servers WHERE id = COALESCE(
+		(SELECT server_id FROM services WHERE id = ?1),
+		(SELECT server_id FROM observed_services WHERE id = ?1),
+		(SELECT server_id FROM hosts WHERE id = ?1),
+		(SELECT server_id FROM agents WHERE id = ?1))`, targetID).Scan(&id, &name)
+	return id, name
+}
+
+// RuleBreach is a breach with the rule fields the overview timeline shows.
+type RuleBreach struct {
+	Acked
+	RuleName  string
+	Severity  string
+	ServerKey string // what ServerOf looks up: the host (resource rule) or the rule's app or Docker Collector (request rule)
+}
+
+// GetRecentBreaches returns resource and request rule breaches started within the window, newest
+// first. Open ones started earlier are included, like GetRecentUptimeIncidents.
+func (r *IncidentRepository) GetRecentBreaches(days, limit int) ([]RuleBreach, error) {
+	rows, err := DB.Query(`SELECT b.id, b.target_id, b.target_name, b.rule_id, b.message, b.started_at, b.resolved_at,
+		b.acknowledged_at, b.acknowledged_by, b.acknowledged_by_user_id, b.ack_source, r.name, r.severity,
+		CASE WHEN r.type = 'request' THEN COALESCE(NULLIF(r.service_id, ''), r.agent_id, '') ELSE b.target_id END
+		FROM alert_breaches b JOIN alert_rules r ON r.id = b.rule_id
+		WHERE b.started_at >= ? OR b.resolved_at IS NULL
+		ORDER BY b.started_at DESC LIMIT ?`, time.Now().UTC().AddDate(0, 0, -days), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []RuleBreach{}
+	for rows.Next() {
+		var b RuleBreach
+		var resolved, ackAt sql.NullTime
+		var by, source sql.NullString
+		var userID sql.NullInt64
+		if err := rows.Scan(&b.ID, &b.TargetID, &b.TargetName, &b.RuleID, &b.Message, &b.StartedAt, &resolved,
+			&ackAt, &by, &userID, &source, &b.RuleName, &b.Severity, &b.ServerKey); err != nil {
+			return nil, err
+		}
+		b.Breach = true
+		if resolved.Valid {
+			b.ResolvedAt = &resolved.Time
+		}
+		b.Ack = scanAck(ackAt, by, userID, source)
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}

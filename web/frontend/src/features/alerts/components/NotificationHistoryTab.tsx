@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, Stat, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
@@ -9,7 +10,9 @@ import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
 import { HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
-import { historyStatus, summarize } from '../ruleDisplay';
+import { historyStatus, summarize, useTargetNames, type TargetNames } from '../ruleDisplay';
+import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
+import { RuleTargetLink } from './RuleTargetName';
 import { format } from 'date-fns';
 import { useListView } from '../../../hooks/useListView';
 import { useIsMobile } from '../../../hooks/useMediaQuery';
@@ -143,23 +146,38 @@ function ruleName(item: NotificationHistory, rules: AlertRule[]): string | null 
   return rules.find(rule => rule.id === item.ruleId)?.name ?? '삭제된 규칙';
 }
 
+/**
+ * 발송 한 건이 무엇에 대한 것인가(DESIGN.md §4.5 발송 기록): 규칙이 있으면 그 대상(규칙 표와 같은 이름·링크), 없으면 응답의 호스트·서비스 이름.
+ * 대상이 곧 어디를 봐야 하는지라 유형(`인프라`) 자리를 대신한다. 둘 다 없으면 유형이다.
+ */
+function historyTarget(item: NotificationHistory, rules: AlertRule[], names: TargetNames): ReactNode {
+  const rule = item.ruleId ? rules.find(row => row.id === item.ruleId) : undefined;
+  if (rule) return <RuleTargetLink rule={rule} names={names} />;
+  return item.hostName ?? item.serviceName ?? typeLabel(item.alertType);
+}
+
+/** 이 알림을 만든 장애·규칙 위반의 화면. 행 전체가 여기로 간다. 복구·확인 알림과 시스템 알림은 없다. */
+const incidentPath = (item: NotificationHistory) => item.incidentId ? `/incidents/${encodeURIComponent(item.incidentId)}` : null;
+
 type HistoryGroup = { key: string; label: string; items: NotificationHistory[] };
 
-function HistoryCards({ groups, rules }: { groups: HistoryGroup[]; rules: AlertRule[] }) {
+function HistoryCards({ groups, rules, names }: { groups: HistoryGroup[]; rules: AlertRule[]; names: TargetNames }) {
   // 날짜 제목은 자기 묶음에 붙고(8px) 묶음끼리는 24px 떨어진다. 같은 간격이면 제목이 위아래 어느 묶음의 것인지 읽히지 않았다(alerts#54).
   return <div className="space-y-group">{groups.map(group => (
     <section key={group.key} aria-label={group.label} className="space-y-label">
       <h2 className="type-label text-text-muted">{group.label}</h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.items.map(item => <HistoryCard key={item.id} item={item} rules={rules} />)}</div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.items.map(item => <HistoryCard key={item.id} item={item} rules={rules} names={names} />)}</div>
     </section>
   ))}</div>;
 }
 
-function HistoryCard({ item, rules }: { item: NotificationHistory; rules: AlertRule[] }) {
+function HistoryCard({ item, rules, names }: { item: NotificationHistory; rules: AlertRule[]; names: TargetNames }) {
   const rule = ruleName(item, rules);
+  const incident = incidentPath(item);
   return <article data-layout-card aria-label={item.message} className="min-w-0 rounded-xl border border-border bg-surface p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><StatusLight {...historyStatus(item.status)} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
-    <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && <span>{rule}</span>}<span>{item.channelName}</span><span>{typeLabel(item.alertType)}</span></p>
+    {/* 규칙 이름이 그 알림의 장애 화면으로 가고, 대상은 그 규칙이 보는 차트로 간다(표와 같다). */}
+    <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && (incident ? <Link to={incident} className="link-underline">{rule}</Link> : <span>{rule}</span>)}<span>{historyTarget(item, rules, names)}</span><span>{item.channelName}</span></p>
     <DeliveryNote item={item} /><FailureReason item={item} /></div>
     <p className="mt-3 type-caption tabular-nums text-text-muted">{formatAgo(item.createdAt)} · {format(new Date(item.createdAt), 'M월 d일 HH:mm')}</p>
   </article>;
@@ -167,6 +185,8 @@ function HistoryCard({ item, rules }: { item: NotificationHistory; rules: AlertR
 
 export function NotificationHistoryTab({ channels, rules, noChannels, onAddChannel }: NotificationHistoryTabProps) {
   const { view } = useListView();
+  // 행의 대상 이름과 링크는 규칙 표와 같은 이름 목록에서 만든다.
+  const names = useTargetNames();
 
   const [history, setHistory] = useState<NotificationHistory[]>([]);
   const [counts, setCounts] = useState<Record<StatusFilter, number> | null>(null);
@@ -276,7 +296,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
 
   const body = loading ? <LoadingState label="발송 이력" />
     : history.length === 0 ? empty
-    : view === 'card' ? <HistoryCards groups={groups} rules={rules} /> : (
+    : view === 'card' ? <HistoryCards groups={groups} rules={rules} names={names} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
       // 휴대폰(@lg 미만)은 1열이다: 상태·심각도·시각이 메시지 위 한 줄, 메시지, 규칙·채널 줄. 상태 열(96px)을 두면 메시지가 x=112부터 시작했다(2026-12-18).
       <div className="@container table-bleed">
@@ -299,7 +319,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
                   {group.label}
                 </th>
               </tr>
-              {group.items.map(item => <HistoryRow key={item.id} item={item} rules={rules} />)}
+              {group.items.map(item => <HistoryRow key={item.id} item={item} rules={rules} names={names} />)}
             </tbody>
           ))}
         </table>
@@ -389,15 +409,21 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   );
 }
 
-function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRule[] }) {
+function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: AlertRule[]; names: TargetNames }) {
   const rule = ruleName(item, rules);
   const channelStyle = getChannelStyle(item.channelType);
   const created = new Date(item.createdAt);
+  const incident = incidentPath(item);
+  const title = rule ?? typeLabel(item.alertType);
+  // 행의 주 링크는 규칙 이름이고 그 알림의 장애 화면으로 간다(§4.5 상세로 이동하는 행). 좁은 표에서는 접힌 줄의 이름이 같은 링크다.
+  const titleLink = incident && <Link to={incident} data-row-link className="wrap-anywhere text-text">{title}</Link>;
   return (
     <tr
       // 실패는 상태 칸의 점·문구가 말한다 — 행 전체를 붉게 칠하지 않는다(DESIGN §9.3).
       // 칸은 위쪽 맞춤이다(§4.5): 메시지가 여러 줄이면 상태가 세로 가운데로 내려앉았다.
-      className="align-top transition-colors hover:bg-surface-hover"
+      // 장애로 이어지는 행만 hover 채움과 행 링크가 있다. 시스템 알림·복구 알림은 갈 곳이 없다.
+      {...(incident ? tableRowLinkHandlers : {})}
+      className={`align-top transition-colors ${incident ? 'table-row-link hover:bg-surface-hover' : ''}`}
     >
       <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
         <StatusLight {...historyStatus(item.status)} />
@@ -405,8 +431,9 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
       </td>
       <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
         {/* 잘린 이름·보조 줄은 잘렸을 때만 힌트가 생기고 키보드로도 열린다(alerts#1). */}
-        <Truncate as="p" text={rule ?? typeLabel(item.alertType)} className="type-body text-text" />
-        {rule && <Truncate as="p" text={typeLabel(item.alertType)} className={`${CELL_SECONDARY} text-text-muted`} />}
+        {titleLink ? <p className="type-body">{titleLink}</p> : <Truncate as="p" text={title} className="type-body text-text" />}
+        {/* 둘째 줄은 유형 대신 대상이다: 어느 서버·앱의 알림인지(유형은 유형 필터와 규칙 탭이 말한다). */}
+        <p className={`${CELL_SECONDARY} wrap-anywhere text-text-muted`}>{historyTarget(item, rules, names)}</p>
         <Truncate as="p" text={item.channelName} className={`${FOLD_ABOVE['@4xl']} ${CELL_SECONDARY} text-text-muted`} />
       </td>
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell`}>
@@ -429,7 +456,8 @@ function HistoryRow({ item, rules }: { item: NotificationHistory; rules: AlertRu
         <DeliveryNote item={item} />
         <FailureReason item={item} />
         <p className={`${FOLD_ABOVE['@lg']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}>
-          <span className="wrap-anywhere">{rule ?? typeLabel(item.alertType)}</span>
+          <span className="wrap-anywhere">{titleLink || title}</span>
+          <span className="wrap-anywhere">{historyTarget(item, rules, names)}</span>
           <span className="wrap-anywhere">{item.channelName}</span>
         </p>
       </td>

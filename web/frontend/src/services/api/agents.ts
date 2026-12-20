@@ -177,7 +177,7 @@ export interface AgentIncident {
 // Which subsystem recorded a timeline episode. `uptime` episodes come from the
 // checker with an explicit start/end; `docker` episodes are derived from health
 // samples, so their edges are only as precise as the sampling interval.
-export type IncidentSource = 'uptime' | 'docker';
+export type IncidentSource = 'uptime' | 'docker' | 'rule';
 
 /**
  * One outage episode in the cross-target overview timeline.
@@ -194,12 +194,15 @@ export interface TimelineIncident {
   endedAt?: string; // absent while still down
   durationSec: number;
   active: boolean;
-  message?: string; // uptime episodes only
+  message?: string; // uptime episodes and rule breaches
   /** 업타임 장애만. 확인 버튼과 알림 링크가 쓴다. */
   id?: number;
   ack?: import('./incidents').Acknowledgement;
   /** 진행 중이고 반복 알림이 켜진 규칙이 알렸을 때만 */
   repeat?: import('./incidents').RepeatState;
+  /** 규칙 위반(source `rule`)만: 알린 규칙과 그 심각도. targetPath는 `/incidents/b-N`, targetName은 서버 이름이다 */
+  rule?: string;
+  severity?: 'critical' | 'warning' | 'info';
 }
 
 export const agentsApi = {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule } from '../../services/api';
-import { alertRuleNewPath, alertRulesPath, alertTargetInitial, matchesAlertTarget, parseAlertTarget, thresholdRules, type AlertTarget } from './alertTarget';
+import { alertRuleNewPath, alertRulesPath, alertTargetInitial, alertTargetPath, matchesAlertTarget, parseAlertTarget, thresholdRules, type AlertTarget } from './alertTarget';
+import type { TargetNames } from './ruleDisplay';
 
 const targets: AlertTarget[] = [
   { kind: 'direct', serviceId: 'svc 1' },
@@ -81,5 +82,34 @@ describe('thresholdRules', () => {
   it('matches the metric name when one is given', () => {
     const rules = [rule('A', { serviceId: 'svc 1', metricName: 'a' }), rule('B', { serviceId: 'svc 1', metricName: 'b' })];
     expect(thresholdRules(rules, targets[0], responseTime, 'b').map((r) => r.id)).toEqual(['B']);
+  });
+});
+
+describe('alertTargetPath', () => {
+  const rule = (patch: Partial<AlertRule>): AlertRule => ({
+    id: '1', name: 'r', type: 'resource', metric: 'cpu', operator: 'gt', threshold: 80, duration: 5, severity: 'warning',
+    isEnabled: true, isSystem: false, cooldown: 300, channelIds: [], createdAt: '', updatedAt: '', ...patch,
+  });
+  const names = {
+    agentServices: [{ agentId: 'a1', key: 'shop:api', name: 'api', agentName: 'a1' }],
+    agents: [{ id: 'a1', name: 'a1', serverId: 'srv-1' }],
+    directServices: [{ id: 'app-1', name: 'orders', serverId: 'srv-2' }],
+    infrastructureResources: [{ id: 'res-1', name: 'db', serverId: 'srv-3' }],
+    uptimeMonitors: [{ id: 'mon-1', name: 'Checkout', serverId: 'srv-4' }],
+    servers: [], complete: true,
+  } as unknown as TargetNames;
+
+  it('opens the chart each rule watches', () => {
+    expect(alertTargetPath(rule({ agentId: 'res-1' }), names)).toBe('/servers/srv-3/infrastructure');
+    expect(alertTargetPath(rule({ type: 'service', metric: 'status_change', serviceId: 'mon-1' }), names)).toBe('/servers/srv-4/monitors/mon-1');
+    expect(alertTargetPath(rule({ type: 'request', metric: 'error_rate', serviceId: 'app-1' }), names)).toBe('/servers/srv-2/apps/app-1?tab=requests');
+    expect(alertTargetPath(rule({ type: 'service', metric: 'otel_metric', serviceId: 'app-1' }), names)).toBe('/servers/srv-2/apps/app-1?tab=metrics');
+    expect(alertTargetPath(rule({ type: 'log', metric: 'log_level', agentId: 'a1', serviceKey: 'shop:api' }), names)).toBe('/servers/srv-1/containers/shop%3Aapi?tab=logs');
+  });
+
+  it('has no link for every target, a system rule, or a deleted one', () => {
+    expect(alertTargetPath(rule({}), names)).toBeNull();
+    expect(alertTargetPath(rule({ isSystem: true, type: 'system' }), names)).toBeNull();
+    expect(alertTargetPath(rule({ type: 'request', metric: 'error_rate', serviceId: 'gone' }), names)).toBeNull();
   });
 });

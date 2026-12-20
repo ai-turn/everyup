@@ -26,6 +26,7 @@ import type {
   UpdateAlertRuleData,
   NotificationChannel,
   CreateNotificationChannelData,
+  NotificationHistory,
   NotificationHistoryResponse,
   NotificationStats,
   AppSettings,
@@ -197,8 +198,18 @@ const historyMessages: Record<string, string> = {
   'billing-queue': 'queue.messages.pending > 100 · 수신 즉시',
 };
 const sendingRules = mockAlertRules.filter(rule => rule.isEnabled && rule.channelIds.length > 0);
+// 진행 중인 규칙 위반(demoBreach, b-1)이 시작한 때. 그 첫 알림이 발송 이력의 맨 위 행이고 장애 화면으로 이어진다.
+const demoBreachStart = Date.now() - 25 * 60_000;
+const breachAlert = (): NotificationHistory => {
+  const channel = mockChannels.find(c => c.id === '1') ?? mockChannels[0];
+  return {
+    id: 33, ruleId: 'db-memory', channelId: channel.id, channelName: channel.name, channelType: channel.type, alertType: 'resource', severity: 'warning',
+    hostId: 'infra_mock_db_01', hostName: 'db-primary-01', message: historyMessages['db-memory'], status: 'sent', retryCount: 0, note: '최초', incidentId: 'b-1',
+    createdAt: new Date(demoBreachStart + 1000).toISOString(), sentAt: new Date(demoBreachStart + 1000).toISOString(),
+  };
+};
 const mockNotificationHistory: NotificationHistoryResponse = {
-  items: Array.from({ length: 32 }, (_, i) => {
+  items: [breachAlert(), ...Array.from({ length: 32 }, (_, i): NotificationHistory => {
     const rule = sendingRules[i % sendingRules.length];
     const channelId = rule.channelIds[Math.floor(i / sendingRules.length) % rule.channelIds.length];
     const channel = mockChannels.find(c => c.id === channelId) ?? mockChannels[0];
@@ -212,8 +223,8 @@ const mockNotificationHistory: NotificationHistoryResponse = {
       status: failed ? 'failed' : 'sent', retryCount: failed ? 3 : 0,
       errorMessage: failed ? 'Webhook delivery timeout' : undefined, createdAt, sentAt: failed ? undefined : createdAt,
     };
-  }),
-  total: 32, limit: 25, offset: 0,
+  })],
+  total: 33, limit: 25, offset: 0,
 };
 // 규칙 탭의 `최근 발동`은 발송 이력의 가장 최근 행과 같다(이력은 최신순).
 for (const rule of mockAlertRules) rule.lastTriggeredAt = mockNotificationHistory.items.find(row => row.ruleId === rule.id)?.createdAt;
@@ -1414,18 +1425,23 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
 }
 
 // 자원 규칙 위반 하나(attention): db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었다. 알림 링크 화면이 인프라 추세를 보이는 예다.
-const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: mockAlertRules.find((r) => r.id === 'db-memory')?.name ?? '', start: nowAgent - 25 * 60_000 };
+const demoBreachRule = mockAlertRules.find((r) => r.id === 'db-memory');
+const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: demoBreachRule?.name ?? '', severity: demoBreachRule?.severity, message: '메모리 사용률 84.6% (기준 80%)', start: demoBreachStart };
+// 알림 규칙 표의 `발동 중`: 진행 중 위반이 있는 시나리오에서만 그 규칙이 발동 중이다(백엔드 firingSince).
+const firingRules = (scenario: MockScenario): Record<string, string> => scenario === 'normal' || scenario === 'empty' ? {} : { 'db-memory': new Date(demoBreach.start).toISOString() };
 let breachAck: Acknowledgement | undefined;
 function breachAckMock(ack: boolean, method: string, scenario: MockScenario): IncidentView {
   if (scenario === 'normal' || scenario === 'empty') throw new ApiError('incident not found', 'NOT_FOUND', 404);
   if (ack && method === 'POST') breachAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source: 'screen' };
   if (ack && method === 'DELETE') breachAck = undefined;
+  const server = findServer(mockInfrastructureResources.find((row) => row.id === demoBreach.hostId)?.serverId);
   return { id: demoBreach.id, kind: 'breach', targetName: demoBreach.name, targetId: demoBreach.hostId, targetPath: `/infrastructure/${demoBreach.hostId}`,
-    message: '메모리 사용률 84.6% (기준 80%)', rule: demoBreach.rule, startedAt: new Date(demoBreach.start).toISOString(), ack: breachAck };
+    message: demoBreach.message, rule: demoBreach.rule, severity: demoBreach.severity, serverId: server?.id, serverName: server?.name,
+    startedAt: new Date(demoBreach.start).toISOString(), ack: breachAck };
 }
 function breachEventsMock(): IncidentEvent[] {
   return [
-    { at: new Date(demoBreach.start).toISOString(), kind: 'start', message: '메모리 사용률 84.6% (기준 80%)' },
+    { at: new Date(demoBreach.start).toISOString(), kind: 'start', message: demoBreach.message },
     { at: new Date(demoBreach.start + 1000).toISOString(), kind: 'alert', rule: demoBreach.rule, channels: ['Ops Telegram'], note: '최초' },
     ...(breachAck ? [{ at: breachAck.at, kind: 'ack' as const, ack: breachAck }] : []),
   ];
@@ -1455,7 +1471,9 @@ function incidentAckMock(id: string, ack: boolean, method: string, scenario: Moc
   if (ack && method === 'POST') outageAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source };
   if (ack && method === 'DELETE') outageAck = undefined;
   const incident = outageIncident(monitor);
-  return { id, kind: 'outage', targetName: monitor.name, targetId: monitor.id, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, ack: outageAck };
+  const server = findServer(monitor.serverId);
+  return { id, kind: 'outage', targetName: monitor.name, targetId: monitor.id, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, ack: outageAck,
+    severity: 'critical', serverId: server?.id, serverName: server?.name };
 }
 
 function scenarioServers(scenario: MockScenario): Server[] {
@@ -1481,7 +1499,11 @@ function scenarioTimeline(scenario: MockScenario): TimelineIncident[] {
     startedAt: fixtureTime(incident.startedAt), endedAt: incident.endedAt ? fixtureTime(incident.endedAt) : undefined,
     durationSec: incident.durationSec, active: incident.active,
   }));
-  return [...uptime, ...docker].filter(incident => new Date(incident.startedAt).getTime() >= nowAgent - 7 * 86_400_000)
+  const breaches: TimelineIncident[] = scenario === 'normal' ? [] : [{
+    source: 'rule', targetName: demoBreach.name, targetPath: `/incidents/${demoBreach.id}`, startedAt: new Date(demoBreach.start).toISOString(),
+    durationSec: Math.round((Date.now() - demoBreach.start) / 1000), active: true, message: demoBreach.message, ack: breachAck, rule: demoBreach.rule, severity: demoBreach.severity,
+  }];
+  return [...uptime, ...docker, ...breaches].filter(incident => new Date(incident.startedAt).getTime() >= nowAgent - 7 * 86_400_000)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
@@ -2244,7 +2266,11 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const rule = mockAlertRules.find(row => row.id === id);
     return (rule ? { ...rule } : null) as T;
   }
-  if (endpoint === '/alert-rules') return (scenario === 'empty' ? mockAlertRules.filter(rule => rule.isSystem || createdInSession.has(rule.id)) : mockAlertRules).map(rule => ({ ...rule })) as T;
+  if (endpoint === '/alert-rules') {
+    const firing = firingRules(scenario);
+    return (scenario === 'empty' ? mockAlertRules.filter(rule => rule.isSystem || createdInSession.has(rule.id)) : mockAlertRules)
+      .map(rule => ({ ...rule, firingSince: rule.isEnabled ? firing[rule.id] : undefined })) as T;
+  }
 
   if (endpoint.startsWith('/notification-history/stats')) return (scenario === 'empty' ? { totalSent: 0, totalFailed: 0, successRate: 0, byChannel: {}, byAlertType: {} } : mockNotificationStats) as T;
   if (endpoint.startsWith('/notification-history') && scenario === 'empty') return { items: [], total: 0, limit: 25, offset: 0 } as T;
@@ -2257,7 +2283,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       && (!query.get('q') || row.message.toLowerCase().includes(query.get('q')!.toLowerCase()))
       && (!query.get('from') || row.createdAt >= query.get('from')!)
       && (!query.get('to') || row.createdAt <= query.get('to')!));
-    const { data: items, total } = pageMockRows(rows, endpoint);
+    const { data, total } = pageMockRows(rows, endpoint);
+    // 정상 시나리오에는 진행 중인 위반이 없다(장애 화면이 404다): 행을 장애로 잇지 않는다.
+    const items = scenario === 'normal' ? data.map(({ incidentId: _incidentId, ...row }) => row) : data;
     return { items, total, limit: Number(query.get('limit') ?? 100), offset: Number(query.get('offset') ?? 0) } as T;
   }
 

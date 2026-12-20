@@ -23,8 +23,8 @@ func (r *NotificationHistoryRepository) Create(history *models.NotificationHisto
 			rule_id, channel_id, channel_name, channel_type,
 			alert_type, severity, host_id, host_name,
 			service_id, service_name, message, status,
-			error_message, retry_count, created_at, note
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			error_message, retry_count, created_at, note, incident_id
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))
 	`
 
 	result, err := DB.Exec(query,
@@ -44,6 +44,7 @@ func (r *NotificationHistoryRepository) Create(history *models.NotificationHisto
 		history.RetryCount,
 		history.CreatedAt,
 		history.Note,
+		history.IncidentID,
 	)
 	if err != nil {
 		return err
@@ -87,7 +88,7 @@ func (r *NotificationHistoryRepository) GetByID(id int) (*models.NotificationHis
 		SELECT id, rule_id, channel_id, channel_name, channel_type,
 		       alert_type, severity, host_id, host_name,
 		       service_id, service_name, message, status,
-		       error_message, retry_count, created_at, sent_at, COALESCE(note, '')
+		       error_message, retry_count, created_at, sent_at, COALESCE(note, ''), COALESCE(incident_id, '')
 		FROM notification_history
 		WHERE id = ?
 	`
@@ -115,6 +116,7 @@ func (r *NotificationHistoryRepository) GetByID(id int) (*models.NotificationHis
 		&history.CreatedAt,
 		&sentAt,
 		&history.Note,
+		&history.IncidentID,
 	)
 
 	if err != nil {
@@ -160,7 +162,7 @@ func (r *NotificationHistoryRepository) GetAll(filter *models.NotificationHistor
 		SELECT id, rule_id, channel_id, channel_name, channel_type,
 		       alert_type, severity, host_id, host_name,
 		       service_id, service_name, message, status,
-		       error_message, retry_count, created_at, sent_at, COALESCE(note, '')
+		       error_message, retry_count, created_at, sent_at, COALESCE(note, ''), COALESCE(incident_id, '')
 		FROM notification_history
 		WHERE 1=1
 	`
@@ -240,6 +242,7 @@ func (r *NotificationHistoryRepository) GetAll(filter *models.NotificationHistor
 			&history.CreatedAt,
 			&sentAt,
 			&history.Note,
+			&history.IncidentID,
 		)
 		if err != nil {
 			return nil, err

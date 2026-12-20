@@ -1,5 +1,4 @@
 import { useState, type KeyboardEvent } from 'react';
-import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, EmptyState, FilterChips, ListViewToggle, OverflowMenu, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
@@ -11,8 +10,9 @@ import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
 import type { NotificationChannel, NotificationChannelHealth, AlertRule, NotificationStats } from '../../../services/api';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
-import { alertTargetName, categoryChipOptions, categoryLabel, compactTrigger, ruleCategory, SEVERITY_ORDER, SYSTEM_RULE_CAPTION, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
-import { RuleTargetName } from './RuleTargetName';
+import { alertTargetName, categoryChipOptions, categoryLabel, compactTrigger, compareRuleStatus, ruleCategory, SYSTEM_RULE_CAPTION, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { RuleTargetLink } from './RuleTargetName';
+import { RuleFiring } from './AlertRulesList';
 import { ChannelAvatars } from './ChannelAvatars';
 import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
@@ -52,17 +52,14 @@ interface AlertsMobileViewProps {
   onRetry: { channels: () => void; rules: () => void; stats: () => void };
 }
 
-const ago = (at: string) => formatAgo(at);
-
 const TAB_PREFIX = 'alerts-mobile';
 
 export function AlertsMobileView(props: AlertsMobileViewProps) {
   const { channels, rules, alertTarget, stats, activeTab, setActiveTab, onAddChannel, onAddRule, errors, onRetry, isLoading, rulesLoading } = props;
   const { view, setView } = useListView();
 
-  // 데스크톱 표의 기본 정렬과 같게 심각도 순으로 둔다.
-  const targetRules = (alertTarget ? rules.filter((rule) => matchesAlertTarget(rule, alertTarget)) : rules)
-    .slice().sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3));
+  // 데스크톱 표의 기본 정렬과 같게 발동 순(발동 중 → 최근 발동 → 심각도 → 증상 먼저)으로 둔다.
+  const targetRules = (alertTarget ? rules.filter((rule) => matchesAlertTarget(rule, alertTarget)) : rules).slice().sort(compareRuleStatus);
   // 유형 칩은 데스크톱 규칙 탭과 같다. 개수는 대상 필터를 따르고 유형 선택은 따르지 않는다.
   // 선택은 탭을 오가도 남도록 여기서 갖는다.
   const [category, setCategory] = useState<Exclude<CategoryKey, 'all'> | null>(null);
@@ -281,7 +278,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
       {/* 작업 메뉴는 채널·최근 발동 줄의 끝에 둔다. 따로 한 줄을 차지하면 카드가 159px이라 첫 화면에 두 개만 들어왔다. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} />
-        <span className="type-caption tabular-nums text-text-muted">최근 발동 {rule.lastTriggeredAt ? ago(rule.lastTriggeredAt) : '없음'}</span>
+        <span className="type-caption"><RuleFiring rule={rule} inline /></span>
         <AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly>
       </div>
     </article>
@@ -301,5 +298,5 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
 
 function RuleMeta({ rule, names }: { rule: AlertRule; names: TargetNames }) {
   if (rule.isSystem) return <>{SYSTEM_RULE_CAPTION}</>;
-  return <>{categoryLabel(ruleCategory(rule))} · <RuleTargetName rule={rule} names={names} /></>;
+  return <>{categoryLabel(ruleCategory(rule))} · <RuleTargetLink rule={rule} names={names} /></>;
 }
