@@ -91,7 +91,7 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
   return <div className="space-y-heading">
     <div className="flex flex-wrap gap-2" role="group" aria-label="규칙 정렬">{CARD_SORTS.map(({ key, label }) => <Button key={key} variant={sortKey === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={sortKey === key} onClick={() => onSort(key)}>{label}{sortKey === key && <SortArrow dir={sortDir} />}</Button>)}</div>
     {rules.length === 0 ? <FilteredEmpty onClearFilters={onClearFilters} /> :
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} aria-label={rule.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} data-layout-card aria-label={rule.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
         {/* 이름은 이 카드의 주인공이라 자르지 않고 줄을 바꾼다. 꺼진 규칙은 흐린 이름과 토글이 말한다(내용에 opacity를 걸지 않는다). */}
         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className={`wrap-anywhere type-card-title ${rule.isEnabled ? 'text-text' : 'text-text-muted'}`}>{rule.name}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{rule.isSystem ? SYSTEM_RULE_CAPTION : categoryLabel(ruleCategory(rule))}</p></div><div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} /><RuleToggle rule={rule} actions={actions} /></div></div>
         <p className="mt-4 wrap-anywhere type-body text-text"><RuleTargetName rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 wrap-anywhere type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>

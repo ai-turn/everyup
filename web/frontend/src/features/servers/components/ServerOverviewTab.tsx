@@ -39,7 +39,7 @@ function KpiStrip({ cells }: { cells: Kpi[] }) {
     <section aria-label="주요 지표" className="@container rounded-lg border border-border bg-surface">
       <div className="grid grid-cols-2 @3xl:flex @3xl:divide-x @3xl:divide-border">
         {cells.map((cell) => (
-          <div key={cell.label} className="min-w-0 flex-1 border-border p-4 @max-3xl:even:border-l @max-3xl:[&:nth-child(n+3)]:border-t @max-3xl:last:odd:col-span-2">
+          <div key={cell.label} data-layout-card className="min-w-0 flex-1 border-border p-4 @max-3xl:even:border-l @max-3xl:[&:nth-child(n+3)]:border-t @max-3xl:last:odd:col-span-2">
             <Stat label={cell.warn ? <span className="flex flex-wrap items-center gap-x-2 gap-y-intra">{cell.label}<StatusLight tone="warn" label="확인 필요" /></span> : cell.label}
               value={cell.warn ? <span className="text-attn-text">{cell.value}</span> : cell.value} unit={cell.unit}
               detail={cell.note && <span className="whitespace-nowrap">{cell.note}</span>} />

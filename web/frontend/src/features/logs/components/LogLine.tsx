@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Tooltip } from '../../../components/common/Tooltip';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 
@@ -37,7 +38,9 @@ export function LogLine({ time, dated, level, source, message, wrap = false, chi
       <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[level] ?? LEVEL_TEXT.info}`}>{level}</span>
       {source && <span className="min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32">{source}</span>}
       {/* pre-wrap은 스택 트레이스의 줄을 지킨다. */}
-      <p className={`min-w-0 flex-1 font-mono text-sm text-text @max-lg:order-last @max-lg:basis-full ${wrap ? 'whitespace-pre-wrap wrap-break-word' : '@max-lg:line-clamp-2 @max-lg:wrap-anywhere @lg:truncate'}`}>{message}</p>
+      {wrap ? <p className="min-w-0 flex-1 font-mono text-sm text-text @max-lg:order-last @max-lg:basis-full whitespace-pre-wrap wrap-break-word">{message}</p>
+        // 잘린 메시지는 힌트로 전체를 보인다(잘렸을 때만 생긴다).
+        : <Tooltip content={message} overflow><p className="min-w-0 flex-1 font-mono text-sm text-text @max-lg:order-last @max-lg:basis-full @max-lg:line-clamp-2 @max-lg:wrap-anywhere @lg:truncate">{message}</p></Tooltip>}
       {children}
     </div>
   );

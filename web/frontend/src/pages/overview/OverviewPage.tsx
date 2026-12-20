@@ -400,7 +400,7 @@ function outageFoot(statusUnknown: boolean, outageCount: number, longest: number
 /** 요약 띠의 칸. 글자는 공용 Stat이다(라벨 → 값 4px, 보조 줄은 고정폭 숫자). */
 function Tile({ value, foot, ...stat }: Omit<Parameters<typeof Stat>[0], 'detail'> & { foot: Parameters<typeof Stat>[0]['detail'] }) {
   // 값과 단위(`99.80%`, `6 / 13`)는 한 덩어리다. Stat의 값 줄은 값과 옆 조작 사이를 띄우므로 하나로 감싼다.
-  return <div className={TILE}><Stat {...stat} value={<span className="tabular-nums">{value}</span>} detail={foot} /></div>;
+  return <div data-layout-card className={TILE}><Stat {...stat} value={<span className="tabular-nums">{value}</span>} detail={foot} /></div>;
 }
 
 /** 상태별 서버 수. 0이면 같은 모양을 흐린 색으로 그린다(FilterChips와 같은 규칙, §5.4): 0건인 장애를 빨간 모양으로 보이지 않고, 빈 자리만 남기지도 않는다. */

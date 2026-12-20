@@ -28,8 +28,9 @@ export function TimeReadout({ from, to, rows, series, theme, unit, format, inset
   const payload = row ? series.filter(s => Number.isFinite(row[s.key])).map(s => ({ name: s.label, value: row[s.key], color: s.color, dataKey: s.key, dash: s.dash })) : [];
   return <div aria-hidden="true" className="pointer-events-none absolute z-raised" style={inset}>
     <div data-time-cursor={time} className="absolute inset-y-0 border-l border-text-muted" style={{ left: `${at}%` }} />
-    <div className="absolute top-1 max-w-[calc(50%-0.5rem)] wrap-anywhere"
-      style={at > 50 ? { right: `calc(${100 - at}% + 0.5rem)` } : { left: `calc(${at}% + 0.5rem)` }}>
+    {/* 상자는 선 옆 넓은 쪽의 폭(최대 20rem)까지 내용만큼 넓어진다. 넘치는 시리즈 이름은 ChartTooltip이 말줄임한다. */}
+    <div className="absolute top-1 w-max"
+      style={{ maxWidth: `min(20rem, calc(${Math.max(at, 100 - at)}% - 0.5rem))`, ...(at > 50 ? { right: `calc(${100 - at}% + 0.5rem)` } : { left: `calc(${at}% + 0.5rem)` }) }}>
       {payload.length ? <ChartTooltip active label={row?.t} payload={payload} unit={unit} theme={theme} valueFormatter={format} labelFormatter={t => formatTimeTick(Number(t))} compact />
         : <span className="block rounded-md border border-border bg-surface px-2 py-1 type-caption tabular-nums text-text-muted shadow-lg">{formatTimeTick(time)} · 수집 기록 없음</span>}
     </div>

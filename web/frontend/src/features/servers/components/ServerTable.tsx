@@ -59,7 +59,7 @@ function Usage({ value }: { value: number }) {
         {percent(value, 1)}
         <span className="flex w-2 shrink-0">{over && <><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></>}</span>
       </span>
-      <span aria-hidden="true" className="relative h-1 min-w-0 flex-1 rounded-full bg-border-strong forced-colors:outline forced-colors:outline-1">
+      <span aria-hidden="true" className="relative h-1 min-w-0 flex-1 rounded-full bg-border-strong forced-colors:outline">
         <span className={`absolute inset-y-0 left-0 rounded-full ${usageFill(value)}`} style={{ width: `${Math.min(100, value)}%` }} />
       </span>
     </span>

@@ -4,7 +4,7 @@ import {
   useClick, useDelayGroup, useDismiss, useFloating, useFocus, useHover, useInteractions, useMergeRefs, useRole,
 } from '@floating-ui/react';
 
-type TriggerProps = HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement> };
+type TriggerProps = HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement>; 'data-hint'?: string };
 interface TooltipProps {
   content?: string;
   children: ReactElement<TriggerProps>;
@@ -140,6 +140,8 @@ function TooltipHint({ content, children, focusable, overflow }: Required<Omit<T
       ...referenceProps,
       ref,
       title: undefined,
+      // 잘린 글자의 전체가 힌트로 열린다는 표시(e2e no-overflow의 잘림 검사가 읽는다).
+      'data-hint': active ? '' : undefined,
       tabIndex: children.props.tabIndex ?? (hint ? 0 : undefined),
       'aria-describedby': describedBy,
     })}

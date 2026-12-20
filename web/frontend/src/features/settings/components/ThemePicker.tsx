@@ -27,7 +27,7 @@ function Choice({ label, checked, onChange, children }: { label: string; checked
   return (
     <label className="cursor-pointer">
       <input type="radio" name="theme" checked={checked} onChange={onChange} className="peer sr-only" />
-      <span className="flex flex-col gap-label rounded-lg border border-border p-2 transition-colors hover:border-border-strong peer-checked:border-accent peer-checked:bg-surface-hover peer-checked:shadow-[inset_0_0_0_1px_var(--accent)] forced-colors:peer-checked:border-[Highlight] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">
+      <span data-layout-card className="flex flex-col gap-label rounded-lg border border-border p-2 transition-colors hover:border-border-strong peer-checked:border-accent peer-checked:bg-surface-hover peer-checked:shadow-[inset_0_0_0_1px_var(--accent)] forced-colors:peer-checked:border-[Highlight] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">
         {children}
         <span className="flex items-center justify-between gap-2 type-label-sm text-text">
           {label}

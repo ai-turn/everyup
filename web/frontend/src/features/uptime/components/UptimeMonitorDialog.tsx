@@ -254,7 +254,7 @@ function HttpAdvanced({ draft, errors, fieldId, update, open, onOpenChange }: {
         {draft.keyword.trim() && (
           <label className="flex items-center gap-3">
             <input type="checkbox" checked={draft.keywordCaseSensitive} onChange={(event) => update('keywordCaseSensitive', event.target.checked)} className="h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-            <span className="type-body text-text-secondary">대소문자 구분</span>
+            <span className="type-body text-text-muted">대소문자 구분</span>
           </label>
         )}
         <Field label="메서드" htmlFor={fieldId('method')}>

@@ -275,7 +275,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
   // 꺼진 채널은 흐린 이름과 토글이 말한다. 행·카드 내용에 opacity를 걸지 않는다(alerts#8, DESIGN §4.1 비활성).
   const nameTone = (channel: NotificationChannel) => channel.isEnabled ? 'text-text' : 'text-text-muted';
 
-  if (view === 'card') return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{channels.map(channel => <article key={channel.id} aria-label={channel.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
+  if (view === 'card') return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{channels.map(channel => <article key={channel.id} data-layout-card aria-label={channel.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 id={channelNameId(channel.id)} className={`wrap-anywhere type-card-title ${nameTone(channel)}`}>{channel.name}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{getChannelSubtitle(channel.type)}</p></div><ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggle(channel.id)} busy={togglingIds.has(channel.id)} title={channel.isEnabled ? '끄기' : '켜기'} ariaLabel={channel.name} /></ViewerLock></div>
     <div className="mt-4 space-y-label"><ChannelHealthMeta health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}</div>

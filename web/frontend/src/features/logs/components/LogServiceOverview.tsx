@@ -119,7 +119,7 @@ function LogCard({ row, window: span, returnTo }: { row: StatusRow; window: [num
 
   return (
     // 이름은 두 줄까지 줄을 바꾸고, 그래도 잘리면 카드 링크가 포커스·hover로 전체 이름을 연다(data-overflow).
-    <Tooltip content={row.name} overflow><Link to={row.to} state={{ returnTo }} className="card-interactive group flex flex-col rounded-xl border border-border bg-surface p-4">
+    <Tooltip content={row.name} overflow><Link to={row.to} state={{ returnTo }} data-layout-card className="card-interactive group flex flex-col rounded-xl border border-border bg-surface p-4">
       <ResourceCardHeader
         title={<h3 data-overflow className="line-clamp-2 wrap-anywhere type-card-title text-text">{row.name}</h3>}
         subtitle={row.subtitle}
