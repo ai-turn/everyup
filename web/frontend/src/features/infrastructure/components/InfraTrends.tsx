@@ -17,7 +17,7 @@ import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_STRIP_HEIGHT, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartStats, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
   gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
-  type ChartTheme,
+  type ChartTheme, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import type { AlertRule } from '../../../services/api';
@@ -246,7 +246,9 @@ function TrendCard({
               <Tooltip
                 {...cardTooltipProps(theme)}
                 content={({ active, label, payload, coordinate }) => showTooltip && (
-                  <CardTooltip coordinate={coordinate}><ChartTooltip active={active} label={label} payload={payload as import('../../../components/charts').TooltipPayloadItem[]} unit={chart.unit} theme={theme} /></CardTooltip>
+                  <CardTooltip coordinate={coordinate}><ChartTooltip active={active} label={label} unit={chart.unit} theme={theme}
+                    // 견본은 그 시리즈의 선 모양이다(송신 파선, DESIGN.md §7 차트 값 상자).
+                    payload={(payload as TooltipPayloadItem[] | undefined)?.map((item) => ({ ...item, dash: chart.series.find((s) => s.key === item.dataKey)?.dash }))} /></CardTooltip>
                 )}
               />
               {single && <Area {...areaProps(gradientId)} dataKey={single.key} />}

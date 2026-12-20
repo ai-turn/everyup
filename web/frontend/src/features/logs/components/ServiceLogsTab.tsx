@@ -174,10 +174,12 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
               <CardTooltip coordinate={coordinate}><ChartTooltip
                 active={active}
                 label={label}
-                payload={(payload as TooltipPayloadItem[] | undefined)?.filter((item) => Number(item.value) > 0)}
+                // 견본은 막대와 같은 레벨 표지다(DESIGN.md §7 차트 값 상자).
+                payload={(payload as TooltipPayloadItem[] | undefined)?.filter((item) => Number(item.value) > 0)
+                  .map((item) => ({ ...item, mark: LEVEL_BAR.find((l) => l.key === item.dataKey)?.mark }))}
                 unit="건"
                 theme={theme}
-                valueFormatter={(v) => String(v)}
+                valueFormatter={(v) => v.toLocaleString('en-US')}
                 // The hint lives where the pointer already is, not as a sentence under the chart.
                 footer="누르면 이 구간 로그만 봅니다"
               /></CardTooltip>
@@ -189,7 +191,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
                 fill="var(--accent)" fillOpacity={0.12} stroke="var(--accent)" strokeWidth={1} />
             )}
             {LEVEL_BAR.map((l) => (
-              // fill은 툴팁 점의 색이다. 막대는 shape가 레벨 표지로 그리고, 쌓인 칸 사이에 1px 틈을 둔다.
+              // 막대는 shape가 레벨 표지로 그리고, 쌓인 칸 사이에 1px 틈을 둔다. 값 상자 견본도 같은 표지다.
               <Bar key={l.key} dataKey={l.key} stackId="lv" fill={l.mark.color} shape={levelBarShape(l.mark, levelPatternId(patterns, l.key))} name={l.name} isAnimationActive={false} />
             ))}
           </BarChart>

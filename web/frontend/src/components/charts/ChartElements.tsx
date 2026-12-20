@@ -3,7 +3,7 @@ import { Skeleton } from '../skeleton';
 import { LevelBlock } from './LevelBlock';
 import type { LevelMark } from './levelMarks';
 import {
-  CHART_HEIGHT, ChartTheme, TooltipPayloadItem, chartCardClass, formatMetricValue, formatTimeLabel,
+  CHART_HEIGHT, ChartTheme, TooltipIndicator, TooltipPayloadItem, chartCardClass, formatMetricValue, formatTimeLabel,
 } from './chartTheme';
 import { unitGap } from '../../utils/incidentFormat';
 
@@ -176,11 +176,30 @@ export function ChartSummary({
   return <ChartStats items={items.map(([label, value]) => ({ label, value: valueFormatter(value), unit }))} />;
 }
 
-/** 시리즈 견본. `dash` 키가 있으면 선 모양 견본(undefined는 실선), 없으면 점이다. 색만으로 시리즈를 가르지 않는다. */
-function SeriesSwatch({ color, ...rest }: { color?: string; dash?: string }) {
-  return 'dash' in rest
-    ? <svg aria-hidden="true" width="14" height="2" className="shrink-0"><line x1="0" y1="1" x2="14" y2="1" stroke={color} strokeWidth="2" strokeDasharray={rest.dash} /></svg>
-    : <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
+type SwatchSpec = { color?: string; dash?: string; indicator?: TooltipIndicator; mark?: LevelMark };
+
+/** 견본 모양: `mark`면 막대, `indicator`가 있으면 그것, `dash` 키가 있으면 선(undefined)·파선, 그 밖은 점. */
+function indicatorOf(item: SwatchSpec): TooltipIndicator {
+  if (item.mark) return 'bar';
+  if (item.indicator) return item.indicator;
+  if ('dash' in item) return item.dash ? 'dashed' : 'line';
+  return 'dot';
+}
+
+/**
+ * 시리즈 견본 — 그림의 표지와 같은 모양이다(DESIGN.md §7 차트 값 상자): 막대는 막대 표지(LevelBlock), 선은 선, 파선은 파선, 점은 점.
+ * 색만으로 시리즈를 가르지 않는다. 'none'은 그리지 않는다(합계 줄).
+ */
+export function SeriesSwatch(item: SwatchSpec) {
+  const indicator = indicatorOf(item);
+  if (indicator === 'none') return null;
+  if (indicator === 'bar') return <LevelBlock mark={item.mark ?? { shape: 'fill', color: item.color ?? 'currentColor' }} className="size-2.5 shrink-0" />;
+  if (indicator === 'dot') return <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />;
+  return (
+    <svg aria-hidden="true" width="14" height="2" className="shrink-0">
+      <line x1="0" y1="1" x2="14" y2="1" stroke={item.color} strokeWidth="2" strokeDasharray={indicator === 'dashed' ? item.dash ?? '4 3' : undefined} />
+    </svg>
+  );
 }
 
 /**
@@ -258,9 +277,7 @@ export function ChartLegend({ items, className = '' }: { items: ({ label: string
           className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-hover px-2 py-0.5 type-label-sm text-text-muted"
         >
           {/* dash: 같은 색 시리즈를 선 모양으로 가를 때(응답 시간 백분위) 견본도 그 선 모양이다. undefined는 실선. */}
-          {it.mark ? <LevelBlock mark={it.mark} className="size-2.5 shrink-0" />
-            : 'dash' in it
-            ? <SeriesSwatch color={it.color} dash={it.dash} />
+          {it.mark || 'dash' in it ? <SeriesSwatch {...it} />
             : <span className={`shrink-0 rounded-full ${it.shape === 'line' ? 'h-3 w-0.5' : 'h-1.5 w-1.5'}`} style={{ backgroundColor: it.color }} />}
           <span className="min-w-0 break-all">{it.label}</span>
           {it.value && <span className="shrink-0 tabular-nums text-text">{it.value}</span>}
@@ -302,11 +319,13 @@ export function ChartTooltip({
       <p className={`${compact ? 'mb-1' : 'mb-2'} type-caption tabular-nums`} style={{ color: theme.tickColor }}>
         {labelFormatter ? labelFormatter(label) : typeof label === 'number' ? formatTimeLabel(label) : label}
       </p>
+      {/* 항목은 label(위 시각)·indicator(견본)·name·value 네 부분이다(DESIGN.md §7 차트 값 상자). 견본은 14px 칸에 가운데 두어 이름의 시작이 맞고,
+          견본이 없는 합계 줄(indicator 'none')은 칸 없이 왼쪽 끝에서 시작해 그 아래 분류의 머리로 읽힌다. */}
       <div className="space-y-intra">
         {rows.map((item) => (
-          <div key={String(item.dataKey ?? item.name)} className={`flex items-center justify-between ${compact ? 'gap-3' : 'gap-5'}`}>
+          <div key={String(item.dataKey ?? item.name)} className={`flex items-center justify-between ${compact ? 'gap-3' : 'gap-5'} ${item.divider ? 'border-t border-border pt-1.5' : ''}`}>
             <span className="inline-flex min-w-0 items-center gap-2 text-text-muted">
-              <SeriesSwatch color={item.color} {...('dash' in item ? { dash: item.dash } : {})} />
+              {indicatorOf(item) !== 'none' && <span className="inline-flex w-3.5 shrink-0 justify-center"><SeriesSwatch {...item} /></span>}
               <span className="min-w-0 truncate">{item.name}</span>
             </span>
             <span className="shrink-0 whitespace-nowrap tabular-nums text-text">

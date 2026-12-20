@@ -1536,6 +1536,13 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 
 짧은 hover 힌트는 `Tooltip`을 쓴다. `Button`·`ButtonLink`·`CopyButton`·`Input`·`Select`·`Toggle`의 `title` prop과 `IconButton`의 `label`은 공통 툴팁으로 표시하며, DOM에 네이티브 `title`을 남기지 않는다. 요소에 직접 쓴 `title`은 `pnpm lint`(eslint `no-restricted-syntax`)가 막는다. 일반 요소는 `<Tooltip content="설명" focusable><span>값</span></Tooltip>`으로 연결한다. 독립된 읽기 전용 정보에는 `focusable`을 준다. 표 칸에서는 실패·빈 칸의 설명(`확인 불가`, `-`)에만 준다(§4.5). 버튼·링크 내부나 스파크라인의 각 막대에는 Tab 지점을 추가하지 않는다. 차트의 `ChartTooltip`은 데이터 탐색용으로 유지한다.
 
+**차트 값 상자는 네 부분이다** (2026-12-20, shadcn S17·S18). 맨 위 label(시각) 한 줄, 그 아래 항목마다 indicator(견본) · name · value다. 상자의 수와 자리는 §4.2 "차트 값 상자는 하나, 카드 안이다"가 정한다.
+- **indicator는 그림의 표지와 같은 모양이다** (`TooltipPayloadItem.indicator`: `dot`·`line`·`dashed`·`bar`·`none`). 막대는 막대 표지 견본(`mark`, `LevelBlock`: 5xx·error 채움, 4xx·warn 테두리, 2xx·info 옅은 채움, 빗금), 선은 실선, 파선 시리즈(`지난주`, 송신, 둘째 이후 메트릭 시리즈)는 파선, 점으로 그린 것만 점이다. `mark`가 있으면 `bar`, `dash` 키가 있으면 `line`(undefined)·`dashed`라 recharts가 넘긴 항목은 호출부가 시리즈 정의에서 `dash`·`mark`만 붙인다. 색은 시리즈 정의(차트 config)의 색 그대로다. 같은 파란 점이 `요청`과 `p95`를 함께 뜻하던 것, 테두리 막대 4xx와 파선 `지난주`가 점이던 것을 고쳤다.
+- **합계 줄은 견본이 없다** (`none`). 그림에 그 표지가 없는 값(요청 추이의 `요청`·`오류`)은 견본 칸 없이 왼쪽 끝에서 시작해 그 아래 분류의 머리로 읽힌다. 견본은 14px 칸 가운데라 견본이 있는 항목끼리는 이름의 시작이 맞는다.
+- **묶음 사이는 헤어라인** (`divider`). 두 단 차트는 단마다 한 묶음이다: 요청 추이는 `요청`·`오류`·상태 분류(5xx부터, 막대가 쌓인 위에서 아래 순)·`요청 · 지난주` | `p95`·`p95 · 지난주`.
+- **숫자는 천 단위 쉼표**(`1,032 ms`)다. 축·카드 머리와 같은 숫자다(`formatMetricValue`는 100 이상을 쉼표 정수로 쓴다).
+- 커서를 나눠 가진 다른 카드에 그 시각의 값을 점 옆에 띄우지 않는다: 값 상자는 하나이고 나머지는 세로 기준선만이다(§4.2, 2026-12-20 소유자 지시).
+
 **잘린 글자는 `overflow`로 되찾는다** (2026-12-05). `<Tooltip content={전체} overflow><span className="block truncate">…</span></Tooltip>`(`line-clamp-*`도 같다). 자식의 `scrollWidth`·`scrollHeight`를 크기 변화와 글꼴 로드 뒤마다 재서, 잘렸을 때만 힌트를 달고 그때만 Tab 지점을 더한다(링크·버튼은 자기 포커스로 연다). 다 보이는 이름에 같은 글자의 힌트가 뜨던 것(서버 목록 이름)과, 잘렸는데 키보드로 닿지 못하던 것(서버 설명, 감사 로그의 `누가`)을 함께 없앴다. 먼저 줄바꿈을 고른다: 행·화면의 주인공 이름은 잘라 두지 않는다(§4.5 글자 열).
 
 - **읽기 전용 글자는 `Truncate`다**: `<Truncate text lines?={1|2|3} as?>`가 한 줄이면 `block truncate`, 두세 줄이면 `line-clamp-n wrap-anywhere`로 자르고, 잘렸을 때만 힌트와 Tab 지점을 단다.
