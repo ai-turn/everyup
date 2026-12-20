@@ -9,7 +9,7 @@ import {
 } from 'recharts';
 import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
@@ -122,7 +122,9 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
     }
   };
   const peak = Math.max(0, ...data.map((b) => LEVEL_BAR.reduce((sum, l) => sum + b[l.key], 0)));
-  const legend = <ChartLegend items={totals.filter((l) => l.count > 0).map((l) => ({ label: `${l.name} ${l.count.toLocaleString()}`, mark: l.mark }))} />;
+  // 레벨별 기간 합계 — 요청 추이의 `6시간 합계`와 같은 글자 줄이다. 위 레벨 필터와 같은 낱말이라 칩이면 눌리는 것처럼 보였다.
+  const legend = <ChartStats period={`${Math.round((span[1] - span[0]) / 3_600_000)}시간 합계`}
+    items={totals.filter((l) => l.count > 0).map((l) => ({ label: l.name, value: l.count.toLocaleString(), mark: l.mark }))} />;
 
   // 휴대폰에서는 차트를 접어 둔다: 제목과 레벨별 합계 한 줄(카드 76px)이고, 누르면 펼친다. 펼쳐 두면 첫 로그가 첫 화면 아래(y≈950)로 밀렸다(2026-12-18 점검).
   // 고른 구간이 있으면 그 구간을 보여야 하므로 펼친다.
@@ -150,7 +152,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       as="h2"
       title={collapsible ? toggle(true) : '로그 발생량'}
       unit={`건 / ${bucketMs / 60_000}분`}
-      // 오른쪽은 범례(24px)뿐이라 40px 제목 줄이 필요 없다. 줄인 16px만큼 첫 로그가 첫 화면에 더 들어온다.
+      // 오른쪽은 기간 합계 한 줄뿐이라 40px 제목 줄이 필요 없다. 줄인 16px만큼 첫 로그가 첫 화면에 더 들어온다.
       compactHeader
       right={legend}
     >

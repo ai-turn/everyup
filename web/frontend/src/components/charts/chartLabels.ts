@@ -10,8 +10,11 @@ export type LabelTone = 'crit' | 'attn' | 'muted';
 export interface LineLabel { id: string; y: number; text: string; tone: LabelTone }
 /** 시각에 붙는 이름표 — 띠(`x2`가 있으면 띠 안 위쪽), 세로선(선 꼭대기 가운데), 공백. 플롯 맨 위 줄에 놓인다. */
 export interface SpanLabel { id: string; x1: number; x2?: number; text: string; tone: LabelTone; band?: boolean; to?: string; hint?: string }
-/** 선 하나의 이름표(지난주, 수신·송신) — 선 끝(안 되면 시작)에 단다. */
-export interface EndLabel { id: string; text: string; points: Point[]; tone?: LabelTone }
+/**
+ * 선 하나의 이름표(지난주, 수신·송신) — 선 끝(안 되면 시작)에 단다. `swatch`는 글자 앞에 그 선의 색·파선을 그린 견본이다:
+ * 120px 작은 차트에서는 이름표가 다른 선 옆에 놓이기도 해서, 선 모양으로 짝을 맞춘다. 끝 값은 `text`에 붙인다(`수신 3.20`).
+ */
+export interface EndLabel { id: string; text: string; points: Point[]; tone?: LabelTone; swatch?: { color: string; dash?: string } }
 export type Point = [t: number, value: number | null | undefined];
 
 export interface Box { left: number; top: number; width: number }
@@ -19,6 +22,8 @@ export interface Placed<T> extends Box { label: T }
 
 export const LABEL_H = 20;
 const PAD = 2;
+/** 끝 이름표 견본의 폭 + 글자와의 간격(px). */
+export const SWATCH_W = 16;
 
 // ponytail: 글자 폭은 어림한다(한글 12px 500 ≈ 11.5px, 그 밖 ≈ 7px, 좌우 여백 8px). 넉넉히 잡아 실제보다 좁아 겹치는 일은 없다.
 // 폭이 자주 어긋나면 canvas measureText로 바꾼다.
@@ -66,6 +71,17 @@ function hitsArea(box: Box, areas: [number, number][][]) {
   });
 }
 
+/** 꺾은선이 x에서 지나는 높이. 끝에서 12px 안이면 끝 높이(시리즈마다 마지막 표본이 몇 초씩 어긋난다), 더 멀면 undefined. */
+function yAt(run: [number, number][], x: number) {
+  for (let i = 1; i < run.length; i++) {
+    const [x0, y0] = run[i - 1];
+    const [x1, y1] = run[i];
+    if (x >= Math.min(x0, x1) && x <= Math.max(x0, x1)) return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  const end = [run[0], run[run.length - 1]].find((point) => point && Math.abs(point[0] - x) <= 12);
+  return end?.[1];
+}
+
 /** 데이터 점 → 픽셀 꺾은선. 값이 없는 점에서 선을 끊는다(차트가 그리는 것과 같다). */
 function toPixels(f: Frame, points: Point[]) {
   const runs: [number, number][][] = [[]];
@@ -90,9 +106,12 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
   // 맨 위 이름표는 플롯 위 여백(overflowTop)까지 올라갈 수 있다. 맨 위 눈금 바로 아래의 선(100% 축의 80%)도 위에 이름을 단다.
   const fits = (box: Box) => box.top >= -(frame.overflowTop ?? 0) && box.top + LABEL_H <= height && box.left >= 0 && box.left + box.width <= width;
   // 덮는 것의 무게: 다른 이름표 > 곡선 > 다른 가로선(70%·80% 두 선이 가까운 작은 차트). 아무것도 덮지 않는 첫 후보, 없으면 가장 가벼운 후보다.
+  // 곡선의 마지막 20%(가장 최근)를 덮으면 한 번 더 무겁다: 지금 값이 가려지는 것이 지난 구간보다 해롭다.
+  const recent = curves.map((run) => run.filter(([x]) => x >= width * 0.8));
   const cost = (box: Box, own?: string) =>
     (placed.some((other) => overlaps(box, other)) ? 100 : 0)
     + (hitsCurve(box, curves) || hitsArea(box, areas) ? 10 : 0)
+    + (hitsCurve(box, recent) ? 10 : 0)
     + (lineYs.some((line) => line.id !== own && line.y > box.top - PAD && line.y < box.top + LABEL_H + PAD) ? 1 : 0);
   const pick = (candidates: Box[], own?: string) => {
     const fitting = candidates.filter(fits);
@@ -140,14 +159,23 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
   const ends = (frame.ends ?? []).flatMap((label) => {
     const run = toPixels(frame, label.points).flat();
     if (!run.length) return [];
-    const w = Math.min(textWidth(label.text), width);
+    const w = Math.min(textWidth(label.text) + (label.swatch ? SWATCH_W : 0), width);
     const [ex, ey] = run[run.length - 1];
     const [sx, sy] = run[0];
+    // 다른 선: 그려진 곡선 중 이 이름표의 선이 아닌 것. 호출부는 자기 선에 `curves`와 같은 배열을 넘긴다.
+    const others = frame.curves.filter((points) => points !== label.points).flatMap((points) => toPixels(frame, points));
+    // 이름표의 세로 가운데가 자기 선 끝보다 다른 선에 더 가까우면 그 선의 이름으로 읽힌다(120px 네트워크 카드의 `송신`이 수신 실선 끝에 붙었다).
+    const ownNearest = (box: Box, x: number, y: number) => {
+      const mid = box.top + LABEL_H / 2;
+      return others.every((other) => { const oy = yAt(other, x); return oy === undefined || Math.abs(mid - y) <= Math.abs(mid - oy); });
+    };
     // 끝 위·아래, 시작 위·아래, 그래도 덮으면 한 칸씩 더 위(막대가 선 바로 아래까지 찬 요청 추이).
-    const box = { ...pick([0, 10, 20].flatMap((lift) => [
-      { left: ex - w, top: ey - LABEL_H - 3 - lift, width: w }, ...(lift ? [] : [{ left: ex - w, top: ey + 3, width: w }]),
-      { left: sx, top: sy - LABEL_H - 3 - lift, width: w }, ...(lift ? [] : [{ left: sx, top: sy + 3, width: w }]),
-    ]).map((b) => ({ ...b, left: Math.max(0, Math.min(width - w, b.left)) }))) };
+    const candidates = [0, 10, 20].flatMap((lift) => [
+      { at: [ex, ey], box: { left: ex - w, top: ey - LABEL_H - 3 - lift, width: w } }, ...(lift ? [] : [{ at: [ex, ey], box: { left: ex - w, top: ey + 3, width: w } }]),
+      { at: [sx, sy], box: { left: sx, top: sy - LABEL_H - 3 - lift, width: w } }, ...(lift ? [] : [{ at: [sx, sy], box: { left: sx, top: sy + 3, width: w } }]),
+    ]).map(({ at, box: b }) => ({ at, box: { ...b, left: Math.max(0, Math.min(width - w, b.left)) } }));
+    const own = candidates.filter(({ at: [x, y], box: b }) => ownNearest(b, x, y)).map(({ box: b }) => b);
+    const box = { ...pick(own.some(fits) ? own : candidates.map(({ box: b }) => b)) };
     placed.push(box);
     return [{ ...box, label }];
   });

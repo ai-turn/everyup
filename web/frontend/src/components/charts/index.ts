@@ -6,7 +6,7 @@ export {
 } from './chartTheme';
 export type { ChartTheme, TooltipIndicator, TooltipPayloadItem } from './chartTheme';
 export {
-  ChartTooltip, ChartLegend, ChartStatsLegend, ChartSummary, ChartStats, ChartCard, ChartEmpty, ChartSkeleton, ChartKeyboardReadout, SeriesSwatch,
+  ChartTooltip, ChartStatsLegend, ChartSummary, ChartStats, ChartCard, ChartEmpty, ChartSkeleton, ChartKeyboardReadout, SeriesSwatch,
 } from './ChartElements';
 export {
   rangeAreas, thresholdLines, ruleLabel, ruleLabels, ruleColor, areaGradient, OPERATOR_LABEL, edgeAnchor, gapNote,

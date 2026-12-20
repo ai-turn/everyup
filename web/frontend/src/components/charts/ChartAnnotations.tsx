@@ -48,7 +48,12 @@ export function ChartAnnotations({ inset, x, y, curves = [], areas, lines, spans
     {event && <div aria-hidden="true" className={`absolute top-0 truncate whitespace-nowrap px-1 pt-1 type-caption tabular-nums ${event.className}`}
       style={edgeAnchor((100 * (event.time - x[0])) / (x[1] - x[0]))}>{formatTimeTick(event.time)} {event.label}</div>}
     <div ref={ref} className="absolute inset-x-0 bottom-0" style={{ top: inset.top }}>
-      {placed && [...placed.spans, ...placed.lines, ...placed.ends].map((box) => <span key={box.label.id} {...chip(box, box.label)}>{box.label.text}</span>)}
+      {placed && [...placed.spans, ...placed.lines].map((box) => <span key={box.label.id} {...chip(box, box.label)}>{box.label.text}</span>)}
+      {/* 선 끝 이름표: 글자 앞에 그 선의 색·파선 견본(12px)을 둔다. 이름표가 다른 선 옆에 놓여도 선 모양으로 짝이 맞는다. */}
+      {placed?.ends.map(({ label, ...box }) => <span key={label.id} {...chip(box, label)}>
+        {label.swatch && <svg aria-hidden="true" width="12" height="2" className="mr-1 shrink-0"><line x1="0" y1="1" x2="12" y2="1" stroke={label.swatch.color} strokeWidth="2" strokeDasharray={label.swatch.dash} /></svg>}
+        <span className="truncate">{label.text}</span>
+      </span>)}
     </div>
   </div>;
 }

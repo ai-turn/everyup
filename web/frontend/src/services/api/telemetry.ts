@@ -44,6 +44,9 @@ export interface OtelMetricPoint {
   temporality?: number;
   isMonotonic?: boolean;
   startTimeUnixNano?: number;
+  /** 명시적 버킷 histogram만: N개의 상한과 N+1개의 버킷 건수(마지막은 +Inf). 격자 차트가 표본마다 p95를 계산한다. */
+  bucketBounds?: number[];
+  bucketCounts?: number[];
 }
 
 export interface MetricQuery {

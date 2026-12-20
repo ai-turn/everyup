@@ -183,7 +183,8 @@ func (r *OtelMetricRepository) listPoints(f *models.OtelMetricFilter, limit int)
 	rows, err := DB.Query(`
 		SELECT * FROM (
 			SELECT id, service_id, agent_id, service_name, metric_name, metric_type, unit,
-				attributes, value, count, total, time_unix_nano, created_at, temporality, start_time_unix_nano, is_monotonic, stream_key, stream_label, received_at, description, resource, scope
+				attributes, value, count, total, time_unix_nano, created_at, temporality, start_time_unix_nano, is_monotonic, stream_key, stream_label, received_at, description, resource, scope,
+				bucket_bounds, bucket_counts
 			FROM otel_metrics
 			WHERE `+where+`
 			ORDER BY created_at DESC, id DESC
@@ -199,11 +200,12 @@ func (r *OtelMetricRepository) listPoints(f *models.OtelMetricFilter, limit int)
 	for rows.Next() {
 		var m models.OtelMetric
 		var received int64
-		var resource, scope string
+		var resource, scope, bounds, counts string
 		var attributes sql.NullString
 		if err := rows.Scan(
 			&m.ID, &m.ServiceID, &m.AgentID, &m.ServiceName, &m.MetricName, &m.MetricType, &m.Unit,
 			&attributes, &m.Value, &m.Count, &m.Total, &m.TimeUnixNano, &m.CreatedAt, &m.Temporality, &m.StartTimeUnixNano, &m.IsMonotonic, &m.StreamKey, &m.StreamLabel, &received, &m.Description, &resource, &scope,
+			&bounds, &counts,
 		); err != nil {
 			return nil, err
 		}
@@ -216,6 +218,12 @@ func (r *OtelMetricRepository) listPoints(f *models.OtelMetricFilter, limit int)
 		}
 		if scope != "" {
 			m.Scope = json.RawMessage(scope)
+		}
+		// Explicit histogram buckets let the chart draw p95 per point instead of
+		// the average, which hides tail latency.
+		if bounds != "" && counts != "" {
+			m.BucketBounds = json.RawMessage(bounds)
+			m.BucketCounts = json.RawMessage(counts)
 		}
 		points = append(points, m)
 	}

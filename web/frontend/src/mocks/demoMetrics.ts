@@ -32,6 +32,21 @@ const histogram = (name: string, base: number, series: string[], extra: Partial<
 const memory = (name: string, mib: number, extra: Partial<MetricSpec> = {}): MetricSpec =>
   ({ name, type: 'gauge', unit: 'By', base: mib * MiB, swing: 0.05, ...extra });
 
+// histogram 표본 하나가 나타내는 관측 20건의 분포(표본 값 = 평균의 배수). 평균은 1이고 p95는 약 1.6배다:
+// 꼬리 지연이 있어 격자의 p95 선이 평균보다 높다. 분포 줄(telemetryQuantiles)도 같은 관측을 쓴다.
+const RAW_SPREAD = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.9, 0.95, 1, 1, 1.05, 1.1, 1.1, 1.15, 1.2, 1.3, 1.4, 1.8, 2.3];
+export const HISTOGRAM_SPREAD = RAW_SPREAD.map(m => m / (RAW_SPREAD.reduce((sum, v) => sum + v, 0) / RAW_SPREAD.length));
+/** 지표마다 고정된 버킷 상한: 평소 값(base)의 2^(k/8)배(약 9% 간격). 실제 SDK처럼 한 지표 안에서 상한이 바뀌지 않는다. */
+const bucketBounds = (base: number) => Array.from({ length: 49 }, (_, k) => Number((base * 2 ** ((k - 24) / 8)).toPrecision(4)));
+function histogramBuckets(bounds: number[], mean: number) {
+  const counts = Array<number>(bounds.length + 1).fill(0);
+  for (const m of HISTOGRAM_SPREAD) {
+    const i = bounds.findIndex(bound => mean * m <= bound);
+    counts[i < 0 ? bounds.length : i] += 1;
+  }
+  return counts;
+}
+
 // 서비스 ID(직접 연결 앱) 또는 컨테이너 키별 지표. 없으면 아래 defaultSpecs다.
 const specs: Record<string, MetricSpec[]> = {
   // db-primary-01(혼합): catalog-worker 응답 시간이 지금 기준(0.5초) 초과, JVM 메모리는 7분째 수신 없음.
@@ -110,6 +125,7 @@ export function createMetricTelemetry(
   for (const [metricIndex, spec] of list.entries()) {
     const episodes = (spec.episodes ?? []).filter(e => e.to > 0 || withIncident);
     const series = spec.series ?? [''];
+    const bounds = spec.type === 'histogram' ? bucketBounds(spec.base) : [];
     const points: OtelMetricPoint[] = [];
     for (const m of OFFSETS) {
       if (spec.gap && m <= spec.gap[0] && m > spec.gap[1]) continue;
@@ -129,7 +145,7 @@ export function createMetricTelemetry(
           id: id++, metricName: spec.name, metricType: spec.type, unit: spec.unit,
           attributes: name ? { [spec.seriesKey ?? 'operation.name']: name } : {},
           value,
-          ...(spec.type === 'histogram' ? { count: 20, total: value * 20 } : {}),
+          ...(spec.type === 'histogram' ? { count: 20, total: value * 20, bucketBounds: bounds, bucketCounts: histogramBuckets(bounds, value) } : {}),
           ...(spec.rate ? { temporality: 2, isMonotonic: true, startTimeUnixNano: (now - 1500 * 60_000) * 1_000_000 } : {}),
           createdAt,
         });

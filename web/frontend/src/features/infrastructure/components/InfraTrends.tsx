@@ -147,7 +147,8 @@ function TrendGrid({ hostId, charts, domain, busy, compact }: { hostId: string; 
           compact={compact}
           showTooltip={hovered === chart.title}
           onHover={setHovered}
-          thresholds={rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
+          // 요약 칸(120px)은 `확인 필요`를 만든 상태 기준선(70%) 하나만 긋는다. 알림 규칙선은 220px 플롯이 있는 인프라 탭 2×2에 있다.
+          thresholds={compact ? [] : rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
         />
       ))}
     </div>
@@ -199,13 +200,17 @@ function TrendCard({
     ...(baseLine ? [{ id: 'base', y: WARNING_PCT, text: `확인 필요 ${WARNING_PCT}%`, tone: 'attn' as const }] : []),
     ...ruleLabels(thresholds, chart.unit),
   ];
-  const endLabels = chart.series.map((s, i) => ({ id: s.key, text: s.label, points: curves[i] }));
+  // 선 끝 이름표는 선 모양 견본 + 이름 + 끝 값(`수신 3.20`)이다. 단위는 제목 옆에 한 번 쓴다.
+  const endLabels = chart.series.map((s, i) => {
+    const last = lastValue(chart.data, s.key);
+    return { id: s.key, text: Number.isFinite(last) ? `${s.label} ${formatMetricValue(last)}` : s.label, points: curves[i], swatch: { color: s.color, dash: s.dash } };
+  });
   const gap = gapNote(gaps, domain);
   const right = isEmpty
     ? null
-    // 요약 칸은 현재값을 바로 위 지표 띠가 말한다. 기준을 넘었는지만 둔다(선 이름은 선 끝 이름표다).
+    // 요약 칸은 현재값과 `확인 필요`를 바로 위 지표 띠가 말한다. 머리는 제목과 단위뿐이다(선 이름·끝 값은 선 끝 이름표다).
     : compact
-      ? (single && overBase ? <StatusLight tone="warn" label="확인 필요" /> : null)
+      ? null
     : single
       ? <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 @md:justify-end">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartSummary values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} /></div>
       : <ChartStats period="현재" items={chart.series.map((s) => ({ label: s.label, value: formatMetricValue(Number(lastValue(chart.data, s.key))), unit: chart.unit }))} />;

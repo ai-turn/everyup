@@ -17,7 +17,7 @@ test('a breached metric leads a large grid and pins survive reload', async ({ pa
   await expect(page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' })).toBeVisible();
   // 이름순으로 맨 끝인 custom.19가 기준을 넘어 맨 앞이고, 카드의 상태 표지와 맨 위 상태 줄이 그 지표를 말한다.
   await expect(unpinned.first()).toHaveAccessibleName('Custom 19 고정');
-  await expect(page.getByText('기준 초과', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('임계값 초과', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('status').filter({ hasText: /기준 있는 \d+개 중 1개 초과|22개 지표 중 1개 기준 초과/ })).toContainText('Custom 19');
   await page.getByRole('button', { name: 'Custom 19 고정', exact: true }).click();
   await page.reload();

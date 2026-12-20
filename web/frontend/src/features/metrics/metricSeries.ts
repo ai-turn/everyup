@@ -46,10 +46,51 @@ export function metricRates(points: OtelMetricPoint[]) {
   });
 }
 
+/** 버킷에서 분위수 하나 — 백엔드 `bucketQuantile`과 같은 버킷 안 선형 보간이다. 관측이 없으면 NaN. */
+export function bucketQuantile(bounds: number[], counts: number[], q: number) {
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  if (!total || !bounds.length) return Number.NaN;
+  const rank = q * total;
+  let below = 0;
+  for (const [i, count] of counts.entries()) {
+    if (!count) continue;
+    if (below + count < rank) { below += count; continue; }
+    if (i >= bounds.length) return bounds[bounds.length - 1];
+    const lower = i > 0 ? bounds[i - 1] : 0;
+    return lower + (bounds[i] - lower) * ((rank - below) / count);
+  }
+  return bounds[bounds.length - 1];
+}
+
+/** 모든 표본이 버킷을 가진 histogram이면 격자 선과 대표 수치는 평균이 아니라 p95다(평균은 꼬리 지연을 숨긴다). */
+export const hasBuckets = (points: OtelMetricPoint[]) =>
+  points.length > 0 && points.every(point => point.metricType === 'histogram' && point.bucketBounds?.length && point.bucketCounts?.length === point.bucketBounds.length + 1);
+
+/**
+ * 표본마다 그 구간의 p95. 누적(temporality 2)은 같은 스트림·같은 시작의 앞 표본을 빼서 그 구간의 분포를 얻는다.
+ * 앞 표본이 없거나 재시작(건수 감소)이면 NaN(선이 끊긴다), 그 구간에 관측이 없어도 NaN이다.
+ */
+export function histogramP95(points: OtelMetricPoint[]) {
+  const previous = new Map<string, OtelMetricPoint>();
+  return [...points].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id).map(point => {
+    const id = pointIdentity(point);
+    const last = previous.get(id);
+    previous.set(id, point);
+    let counts = point.bucketCounts ?? [];
+    if (point.temporality === 2) {
+      const before = last && last.startTimeUnixNano === point.startTimeUnixNano && last.bucketCounts?.length === counts.length ? last.bucketCounts : undefined;
+      counts = before ? counts.map((count, i) => count - before[i]) : [];
+      if (counts.some(count => count < 0)) counts = [];
+    }
+    return { ...point, value: bucketQuantile(point.bucketBounds ?? [], counts, 0.95) };
+  });
+}
+
 // Display labels are never data keys: dots, quotes and separators in attributes
 // must not merge different series or be interpreted as a Recharts object path.
 export function buildMetricSeries(points: OtelMetricPoint[], unit = '', mode: 'raw' | 'rate' = 'raw') {
-  const resolved = mode === 'rate' ? metricRates(points) : points;
+  const p95 = mode === 'raw' && hasBuckets(points);
+  const resolved = mode === 'rate' ? metricRates(points) : p95 ? histogramP95(points) : points;
   const display = metricDisplayUnit(unit, Math.max(0, ...resolved.map(point => Math.abs(point.value)).filter(Number.isFinite)));
   if (mode === 'rate') display.unit = display.unit ? `${display.unit}/s` : '/s';
   const examples = new Map(resolved.map(point => [pointIdentity(point), point]));
@@ -87,5 +128,7 @@ export function buildMetricSeries(points: OtelMetricPoint[], unit = '', mode: 'r
     gaps: splitGaps(chartData).gaps,
     display,
     skippedRatePoints: mode === 'rate' ? resolved.filter(point => !Number.isFinite(point.value)).length : 0,
+    /** 선이 무엇인가: 버킷 histogram은 p95, 버킷 없는 histogram은 수신 평균, 그 밖은 원값·초당 증가량. */
+    stat: p95 ? 'p95' as const : points[0]?.metricType === 'histogram' ? '평균' as const : undefined,
   };
 }
