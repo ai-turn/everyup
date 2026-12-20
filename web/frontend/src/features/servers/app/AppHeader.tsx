@@ -1,9 +1,12 @@
+import { useMemo } from 'react';
 import { Button, ButtonLink, NoValue, OverflowMenu, StatusLight, Truncate, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
 import type { ObservedService } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { alertRulesPath } from '../../alerts/alertTarget';
 import { SIGNAL_TARGET, connectAction } from '../../connections/connectCopy';
 import { LogIngestLevels } from '../../logs/components/LogIngestLevels';
+import { directSummary } from '../../api-requests/recentRequestStatus';
+import { RecentRequestLine } from '../../api-requests/RecentRequests';
 import { TargetHeader, type TargetConnection } from '../../targets/TargetHeader';
 import { signalList } from '../../telemetry/signals';
 import type { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
@@ -19,7 +22,7 @@ type HeaderProps = Parameters<typeof TargetHeader>[0];
  * 앱 페이지의 머리말(DESIGN.md §4.7 대상 상세). 상태 줄, 연결 줄(받지 않는 유형을 더한다), 연결 정보,
  * 알림 규칙과 더보기(옮기기, 연결 중지, 연결 해제·삭제).
  */
-export function AppHeader({ row, app, summary, connection, removalItem, back, range, onRangeChange, refresh, onStartSetup, onStartMove }: {
+export function AppHeader({ row, app, summary, connection, removalItem, back, range, onRangeChange, refresh, refreshKey, onStartSetup, onStartMove }: {
   row: ServerRow;
   app: ObservedService;
   summary: Pick<ReturnType<typeof appSummary>, 'status' | 'missing'>;
@@ -30,17 +33,23 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
   range?: GlobalTimeRange;
   onRangeChange: (range: GlobalTimeRange) => void;
   refresh: HeaderProps['refresh'];
+  /** 새로고침마다 바뀐다. 최근 10분 요청을 다시 불러온다. */
+  refreshKey: number;
   onStartSetup: (item: AppTabItem) => void;
   onStartMove: () => void;
 }) {
   const { status, missing } = summary;
+  const fetchSummary = useMemo(() => directSummary(app.id), [app.id]);
   return (
     <TargetHeader
       title={app.name}
       crumbs={[{ label: row.server.name, to: serverPath(row.server.id) }]}
       back={back}
+      // 상태 줄의 첫 항목은 앱의 건강(최근 10분 요청, 기준을 넘으면 `▲ 확인 필요`)이다. 수집 상태는 문제가 있을 때만 모양과 함께 남고,
+      // 수신 중이면 `마지막 수신`만 둔다(DESIGN.md §4.7 대상 상세의 틀).
       status={<>
-        <StatusLight tone={status.tone} label={status.label} />
+        {app.signals.includes('traces') && !status.stale && <RecentRequestLine fetchSummary={fetchSummary} refreshKey={refreshKey} />}
+        {!status.receiving && <StatusLight tone={status.tone} label={status.label} />}
         {status.detail && <span>{status.detail}</span>}
         {!status.stale && app.lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
       </>}

@@ -295,18 +295,19 @@ test('an error group failure keeps the app and its requests visible and retries 
   expect(state.queries.filter(url => url.pathname.endsWith('/requests')).length).toBe(requestReads);
 });
 
-// 상태 줄은 API 지표만 말한다(최근 10분). 업타임 장애는 차트의 띠가 잇는다(이 서버에는 모니터가 없어 띠도 없다).
-test('the status line judges the last ten minutes and the chart bucket narrows every block below', async ({ page }) => {
+// 최근 10분 띠는 API 지표만 말한다. 업타임 장애는 차트의 띠가 잇는다(이 서버에는 모니터가 없어 띠도 없다).
+test('the last-ten-minutes strip judges the last ten minutes and the chart bucket narrows every block below', async ({ page }) => {
   const state: ApiState = { requests: requestRows(), received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
   const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results).toContainText('전체 35건');
-  // 4건 중 2건 오류: 요청이 적어(MIN_RATE_REQUESTS 미만) 오류율 대신 건수로 쓰고 판정을 붙이지 않는다. 판정 규칙은 단위 테스트가 지킨다.
-  // 기간이 수치 앞이다.
-  const nowLine = page.getByRole('status').filter({ hasText: '최근 10분 · 4건 중 2건 실패 · p95 20 ms' });
-  await expect(nowLine).toBeVisible();
+  // 4건 중 2건 오류: 요청이 적어(MIN_RATE_REQUESTS 미만) 오류율 대신 건수로 쓰고 판정·확인 필요를 붙이지 않는다. 판정 규칙은 단위 테스트가 지킨다.
+  // R·E·D 세 칸: 요청 · 오류 · p95.
+  const nowLine = page.getByRole('region', { name: '최근 10분 요청' });
+  await expect(nowLine.locator('[data-layout-card]')).toHaveText([/요청 · 최근 10분\s*4건/, /오류\s*2건/, /p95\s*20\s*ms/]);
   await expect(nowLine).not.toContainText('평소보다 높음');
+  await expect(nowLine).not.toContainText('확인 필요');
   const summaryReads = state.queries.filter(url => url.pathname.endsWith('/request-status-summary')).length;
   for (const hours of [1, 24, 6]) {
     await page.getByRole('button', { name: `${hours}시간`, exact: true }).click();

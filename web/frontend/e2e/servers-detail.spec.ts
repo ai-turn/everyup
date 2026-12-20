@@ -80,6 +80,19 @@ test('an outage gets a banner on the overview that opens its target, above the k
   await expect(panel.getByRole('region', { name: '주요 지표' })).toContainText('CPU');
 });
 
+// 지표 띠는 증상 먼저(업타임 → API 오류율) 원인 뒤(CPU·메모리·디스크)이고, 상태는 라벨 옆 모양과 낱말이다(DESIGN.md §4.7·§5.2).
+test('the key figures put symptoms first and mark the outage and the error rate over the line', async ({ page }) => {
+  await page.goto(`./servers/${EDGE}`);
+  const cells = page.getByRole('tabpanel').getByRole('region', { name: '주요 지표' }).locator('[data-layout-card]');
+  await expect(cells).toHaveText([/^업타임 · 90일\s*장애/, /^API 오류율 · 10분\s*확인 필요\s*41\.1%/, /^CPU/, /^메모리/, /^디스크/]);
+  // 앱 머리말도 같은 기준이다: 수집 중이라는 초록 모양 대신 최근 10분과 확인 필요.
+  await page.goto(`./servers/${EDGE}/apps/observed_mock_orders`);
+  const status = page.locator('#main-content header').first();
+  await expect(status.getByText('확인 필요', { exact: true })).toBeVisible();
+  await expect(status.getByText(/^최근 10분 · 요청 \d+건 · 오류율 41\.1%/)).toBeVisible();
+  await expect(status.getByText('수집 중', { exact: true })).toHaveCount(0);
+});
+
 test('a server without targets offers to connect the first capability', async ({ page }) => {
   await page.goto('./servers/server_mock_staging_empty');
   const panel = page.getByRole('tabpanel');

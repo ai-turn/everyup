@@ -134,7 +134,7 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
     <div className="page-stack">
       <AppHeader row={row} app={app} summary={{ status, missing }} connection={connection} removalItem={removalItem} back={back}
         // 연결 전 탭에는 볼 데이터가 없어 기간 선택을 두지 않는다. 휴대폰에서 기간·갱신 줄이 빠져 연결 버튼이 첫 화면에 들어온다.
-        range={connected ? range : undefined} onRangeChange={setRange} refresh={refresh} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
+        range={connected ? range : undefined} onRangeChange={setRange} refresh={refresh} refreshKey={token} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
       {banner}
       <div className="page-stack">
         <div className="min-w-0"><Tabs items={tabs} active={tab} onChange={openTab} ariaLabel="앱 데이터" idPrefix={ID_PREFIX} /></div>

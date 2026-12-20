@@ -206,7 +206,8 @@ export function AppScopeBar({ serverId, capability, items, selected, onSelect, r
   const page = appPath(serverId, app.id, DEFAULT_APP_TAB[capability]);
   return (
     <ScopeBar range={range} onRangeChange={onRangeChange} action={action} meta={<>
-      <StatusLight tone={status.tone} label={status.label} />
+      {/* 수신만 확인한 `수집 중`은 모양 없는 글자다(PanelStatus.receiving). */}
+      {status.receiving ? <span className="type-caption text-text">{status.label}</span> : <StatusLight tone={status.tone} label={status.label} />}
       {!status.stale && app.lastSeenAt && <span className="tabular-nums text-text-muted">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}
       {items.length > 1 && <Link to={page} className="text-text link-underline max-sm:min-h-11 max-sm:content-center">앱 정보</Link>}
     </>}>
