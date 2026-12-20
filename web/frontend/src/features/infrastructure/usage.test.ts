@@ -29,7 +29,7 @@ describe('infraCollection', () => {
 // 사용률 기준은 70% 하나다. 85% 빨강 단계는 없앴다: 사용률은 장애가 아니다(DESIGN §5.4).
 describe('usageFill', () => {
   it('turns attention at 70% and never turns crit', () => {
-    expect(usageFill(69.9)).toBe('bg-ok');
+    expect(usageFill(69.9)).toBe('bg-fill-neutral');
     expect(usageFill(70)).toBe('bg-attn');
     expect(usageFill(99)).toBe('bg-attn');
   });

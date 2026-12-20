@@ -3,7 +3,6 @@ import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, Stat, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
 import { dateGroupLabel } from '../../../components/common/tableGroups';
-import { StatusShape } from '../../../components/common/StatusShape';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { api, type AlertRule, type NotificationChannel, type NotificationHistory, type NotificationStats } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
@@ -82,10 +81,10 @@ export function HistorySummary({ stats }: { stats: NotificationStats | null }) {
         <Stat label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
       </div>
       <div data-layout-card className="min-w-0 px-3 sm:px-4">
-        <Stat label="성공률 (7일)" value={<>
-          {successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)}
-          {rateState && rateTone && <span className="ms-2 inline-flex self-center"><StatusShape tone={rateTone} label={rateState.label} size={10} /></span>}
-        </>} />
+        {/* 상태 모양은 라벨 옆에 단어와 함께 둔다. 숫자 뒤의 `▲`는 대시보드에서 "올랐다"로 읽혀 `91% ▲`가 뜻과 반대로 읽혔다. */}
+        <Stat
+          label={rateState && rateTone ? <span className="inline-flex flex-wrap items-center gap-x-2">성공률 (7일)<StatusLight tone={rateTone} label={rateState.label} /></span> : '성공률 (7일)'}
+          value={successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)} />
       </div>
     </div>
   );

@@ -45,6 +45,7 @@
   --ok-text: #137548;
   --ok-bg: rgba(31, 143, 90, 0.1);
   --wait: #70707a;
+  --fill-neutral: #6a6a74;
   --chart-1: #1f5ce4;
   --chart-2: #1f8f5a;
   --chart-3: #a06e14;
@@ -57,7 +58,9 @@
   --uptime-no-data: #dfdfe3;
   /* 시안 밖의 보조 토큰. control-border: 입력·선택 상자에 마우스를 올렸을 때의 경계(쉴 때는 border-strong, index.css
      field). 표면 위 3:1(WCAG 1.4.11)로 둔다. ring(테마마다 --focus 바로 아래): 포커스된 입력의 3px 후광, focus 색을
-     밝은 테마 20%·어두운 테마 24%로 깐다. scrim: 모달 뒤를 어둡게 하는 막(useOverlay), blur와 함께 쓰므로 옅다. */
+     밝은 테마 20%·어두운 테마 24%로 깐다. scrim: 모달 뒤를 어둡게 하는 막(useOverlay), blur와 함께 쓰므로 옅다.
+     fill-neutral(테마마다 --wait 바로 아래): 기준 안의 사용률 막대처럼 상태를 말하지 않는 채움. 값은 text-faint와 같지만 글자
+     토큰을 채움으로 빌려 쓰지 않게(pnpm lint가 막는다) 역할 이름을 따로 둔다. 트랙(border-strong) 위 3:1. */
   --control-border: #8a8a94;
   --scrim: rgba(24, 24, 27, 0.4);
   color-scheme: light;
@@ -91,6 +94,7 @@
   --ok-text: #3fb57a;
   --ok-bg: rgba(63, 181, 122, 0.12);
   --wait: #80808a;
+  --fill-neutral: #8b8b94;
   --chart-1: #6b9dfb;
   --chart-2: #3fb57a;
   --chart-3: #d6a243;
@@ -140,6 +144,7 @@
   --ok-text: #236b16;
   --ok-bg: rgba(64, 160, 43, 0.1);
   --wait: #7b7e92;
+  --fill-neutral: #606279;
   --chart-1: #8839ef;
   --chart-2: #309218;
   --chart-3: #e34a00;
@@ -183,6 +188,7 @@
   --ok-text: #a6e3a1;
   --ok-bg: rgba(166, 227, 161, 0.12);
   --wait: #7f849c;
+  --fill-neutral: #a6adc8;
   --chart-1: #cba6f7;
   --chart-2: #a6e3a1;
   --chart-3: #fab387;
@@ -236,6 +242,7 @@
   --ok-text: #50fa7b;
   --ok-bg: rgba(80, 250, 123, 0.1);
   --wait: #6a7aad;
+  --fill-neutral: #97a3c4;
   --chart-1: #bd93f9;
   --chart-2: #50fa7b;
   --chart-3: #ffb86c;
@@ -284,6 +291,7 @@
   --ok-text: #9ece6a;
   --ok-bg: rgba(158, 206, 106, 0.12);
   --wait: #67709b;
+  --fill-neutral: #8e94b4;
   --chart-1: #7aa2f7;
   --chart-2: #9ece6a;
   --chart-3: #ff9e64;
@@ -333,6 +341,7 @@
   --ok-text: #b8bb26;
   --ok-bg: rgba(184, 187, 38, 0.12);
   --wait: #928374;
+  --fill-neutral: #aea08c;
   --chart-1: #83a598;
   --chart-2: #b8bb26;
   --chart-3: #fe8019;
@@ -388,6 +397,7 @@
   --ok-text: #1c6c66;
   --ok-bg: rgba(42, 161, 152, 0.12);
   --wait: #798686;
+  --fill-neutral: #566a71;
   --chart-1: #268bd2;
   --chart-2: #7b8e00;
   --chart-3: #cb4b16;

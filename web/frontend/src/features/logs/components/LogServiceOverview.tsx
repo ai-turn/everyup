@@ -63,12 +63,15 @@ function collectionOf(summary: LogServiceSummary | undefined, windowStart: numbe
   return Date.parse(lastReceived) >= windowStart ? 'collecting' : 'quiet';
 }
 
-/** `오류`·`경고` 라벨 앞에 스파크라인 막대와 같은 표지 견본을 둔다: 채움·테두리가 무엇인지 여기서 읽힌다. */
+/**
+ * `error`·`warn` 라벨 앞에 스파크라인 막대와 같은 표지 견본을 둔다: 채움·테두리가 무엇인지 여기서 읽힌다.
+ * 이름은 로그 행·필터와 같은 mono 소문자다(2026-12-20 소유자 결정): 표 머리만 `오류`·`경고`라 한 화면에 레벨 이름이 둘이었다.
+ */
 function LevelLabel({ level, className = '' }: { level: 'error' | 'warn'; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-mono ${className}`}>
       <LevelBlock mark={LEVEL_MARK[level]} className="size-2.5 shrink-0" />
-      {level === 'error' ? '오류' : '경고'}
+      {level}
     </span>
   );
 }
@@ -197,8 +200,10 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
             // 1920에서 이름은 340px 가운데 110px만 쓰고 메시지는 30자에서 잘렸다(2026-12-18 데스크톱 점검).
             { key: 'name', label: noun, className: '@4xl:w-56', render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>{row.subtitle && <Truncate as="p" text={row.subtitle} className="mt-1 type-caption text-text-muted" />}<div className="mt-2 @2xl:hidden"><LogStatus row={row} /></div><div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
             { key: 'collection', label: '수집', className: 'w-32', hideBelow: '@2xl', render: row => <LogStatus row={row} /> },
-            ...(['error', 'warn'] as const).map(level => ({ key: level, label: <LevelLabel level={level} />, className: 'w-20', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className={`tabular-nums ${row.summary?.[level] ? LEVEL_TEXT[level] : 'text-text'}`}>{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),
-            { key: 'trend', label: '오류·경고 추이', className: 'w-40', hideBelow: '@3xl', render: row => <LogSparkline buckets={row.summary?.buckets ?? []} window={span} /> },
+            // 열 96px: mono `error`(견본 포함 56px)가 80px 열의 48px 칸에서 `erro/r`로 꺾였다.
+            // 건수는 카드(LevelCount)처럼 중립이다: 일곱 행이 모두 빨강 `9`·노랑 `12`면 가장 나쁜 앱이 묻혔다. 레벨의 색과 모양은 머리 견본과 추이가 싣는다.
+            ...(['error', 'warn'] as const).map(level => ({ key: level, label: <LevelLabel level={level} />, className: 'w-24', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className="tabular-nums text-text">{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),
+            { key: 'trend', label: '추이', className: 'w-40', hideBelow: '@3xl', render: row => <LogSparkline buckets={row.summary?.buckets ?? []} window={span} /> },
             { key: 'latest', label: '최근 로그', hideBelow: '@4xl', render: row => <div className="flex min-w-0 items-baseline gap-2 type-caption"><LatestLine summary={row.summary} known={row.collection === 'collecting'} /></div> },
           ]} />}
       </Section>

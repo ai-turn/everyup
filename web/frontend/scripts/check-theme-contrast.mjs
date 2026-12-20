@@ -103,7 +103,8 @@ const TINTED = [['crit-text', 'crit-bg'], ['attn-text', 'attn-bg'], ['ok-text', 
 // 4.5:1까지 어둡게 하지 않으려는 것이라, hover 행 안에 강조 배지를 두지 않는다(span 종류 배지는 색 없는 글자).
 const ACCENT_ON = ['bg', 'bg-subtle', 'surface'];
 // 상태 채움(StatusShape·업타임 띠·차트 상태색·성공률 막대)은 글자 없이 혼자 상태를 말하는 그래픽이라 놓이는 면 위 3:1(WCAG 1.4.11).
-const FILLS = ['crit', 'attn', 'ok', 'wait', 'uptime-ok', 'uptime-fail'];
+// fill-neutral은 상태를 말하지 않는 채움(기준 안의 사용률 막대)이지만 같은 그래픽이라 같은 3:1이다.
+const FILLS = ['crit', 'attn', 'ok', 'wait', 'uptime-ok', 'uptime-fail', 'fill-neutral'];
 // 차트 시리즈 선·막대는 카드(surface)와 페이지(bg) 위에, 범례 점은 범례 칩(surface-hover) 위에 놓인다.
 const CHARTS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'];
 export const CHECKS = [
@@ -140,15 +141,18 @@ export const CHECKS = [
   ...['bg', 'bg-subtle', 'surface'].map((bg) => ['control-border', bg, 3]),
   ...['bg', 'surface'].map((bg) => ['focus', bg, 3]),
 ];
-// 로그 레벨 info·성공 요청의 옅은 채움(levelMarks.tsx 'tint', TINT_ALPHA)과 2xx 띠. 바탕과의 3:1 경계는 원색 윗변 1px이
-// 맡는다(위 CHARTS·FILLS의 chart-1·ok). 옅은 몸통은 바탕에서 보이되(MIN_TINT) 오류의 진한 채움과 명도로 갈려야 한다(MIN_TINT_VS_FILL).
+// 로그 레벨 info·성공 요청(2xx)의 옅은 채움(levelMarks.tsx 'tint', TINT_ALPHA). 둘 다 chart-1이다. 바탕과의 3:1 경계는 원색 윗변 1px이
+// 맡는다(위 CHARTS의 chart-1). 옅은 몸통은 바탕에서 보이되(MIN_TINT) 오류의 진한 채움과 명도로 갈려야 한다(MIN_TINT_VS_FILL).
 // ponytail: 두 하한은 0.35 알파에서 여덟 테마 최솟값(1.46, 2.33) 아래로 잡은 경험값이다.
 const MIN_TINT = 1.4;
 const MIN_TINT_VS_FILL = 2;
 export const tintChecks = (alpha) => [
-  ...['chart-1', 'ok'].flatMap((c) => SURFACES.map((bg) => [`${c}@${alpha}/${bg}`, bg, MIN_TINT])),
+  ...SURFACES.map((bg) => [`chart-1@${alpha}/${bg}`, bg, MIN_TINT]),
   ['crit', `chart-1@${alpha}/surface`, MIN_TINT_VS_FILL],
 ];
+// 평소 테마에서만 재는 쌍. 중립 사용률 막대(fill-neutral)는 트랙(border-strong) 위에 놓인다. 고대비에서는 트랙이 control-border로
+// 진해져 어떤 중간색도 트랙과 3:1이 되지 않는다(Latte는 text도 2.3:1). 그때는 트랙과 막대가 각각 바탕 위 3:1이라 둘 다 보인다.
+export const BASE_ONLY_CHECKS = [['fill-neutral', 'border-strong', 3]];
 // prefers-contrast: more(tokens.css 끝 블록). 보조 글자는 AAA 7:1, 경계는 입력란 쉴 때 경계(border-strong)까지 3:1.
 export const MORE_CHECKS = [
   ...['text-muted', 'text-faint'].flatMap((fg) => SURFACES.map((bg) => [fg, bg, 7])),
@@ -186,7 +190,7 @@ function main() {
   addMixes(more, indexCss);
   // 형식이 바뀌어 못 찾으면 NaN 알파가 되어 검사가 실패로 알린다.
   const tint = tintChecks(Number(/export const TINT_ALPHA = ([\d.]+);/.exec(read('src/components/charts/levelMarks.tsx'))?.[1]));
-  const errors = [...check(base, [...CHECKS, ...tint]), ...check(more, [...CHECKS, ...tint, ...MORE_CHECKS]).map((e) => `고대비 ${e}`)];
+  const errors = [...check(base, [...CHECKS, ...tint, ...BASE_ONLY_CHECKS]), ...check(more, [...CHECKS, ...tint, ...MORE_CHECKS]).map((e) => `고대비 ${e}`)];
   for (const [name, t] of Object.entries(base)) {
     // 라이트에 있는 토큰은 모든 테마에 있어야 한다. ring처럼 새 토큰을 한 테마에서 빠뜨리면 그 테마에서만 조용히 사라진다.
     const missing = Object.keys(base.light).filter((k) => !(k in t));

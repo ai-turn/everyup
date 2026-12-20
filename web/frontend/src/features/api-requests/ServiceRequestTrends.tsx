@@ -25,11 +25,12 @@ import { Equal, TrendingUp, TriangleAlert } from 'lucide-react';
 import { loadRecentRequestStatus, type RecentRequestStatus, type SummaryFetch } from './recentRequestStatus';
 
 /**
- * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(`ok`), 3xx·기타 빗금(`wait`).
+ * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(info와 같은 `chart-1`), 3xx·기타 빗금(`wait`).
+ * 2xx는 평소 요청이라 상태색(초록)이 아니다: 초록이면 차트 폭 전체가 초록 띠가 되어 끝의 5xx·4xx가 덜 튀었다.
  * 쌓은 막대와 툴팁이 같은 표지를 쓴다. 분류 이름은 범례 칩 대신 그 분류의 마지막 막대 위 이름표다(5xx·4xx는 그 상태색 글자).
  */
 const STATUS_MARK: Record<ClassKey, LevelMark> = {
-  c2: { ...LEVEL_MARK.info, color: 'var(--ok)' },
+  c2: LEVEL_MARK.info,
   c3: { ...LEVEL_MARK.debug, color: 'var(--wait)' },
   c4: LEVEL_MARK.warn,
   c5: LEVEL_MARK.error,

@@ -121,7 +121,8 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
               <p className="break-all font-mono text-text-muted @2xl:hidden"><span className="text-text-faint">{row.method}</span> {row.path}</p>
               <p className="tabular-nums text-text-muted @3xl:hidden">{first === last ? first : `${first} · ${last}`}</p>
             </td>
-            <td className={`px-4 cell text-right tabular-nums ${row.statusCode >= 500 ? 'text-crit-text' : 'text-text'}`}>{firstLine(row.count.toLocaleString())}</td>
+            {/* 건수는 중립이다. 상태색은 코드와 추이가 싣는다: 코드·건수·추이가 모두 빨강이면 빨강이 "0이 아님"을 뜻했다(DESIGN §5.3). */}
+            <td className="px-4 cell text-right tabular-nums text-text">{firstLine(row.count.toLocaleString())}</td>
             <td className="hidden whitespace-nowrap px-4 cell text-right tabular-nums text-text-muted @3xl:table-cell">
               {firstLine(<Tooltip content={`${formatFullDateTime(row.firstAt)} ~ ${formatFullDateTime(row.lastAt)}`}><span>{first === last ? first : `${first} · ${last}`}</span></Tooltip>)}
             </td>
