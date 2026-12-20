@@ -12,7 +12,7 @@ import { getChannelName } from '../utils/channelMeta';
 import { SEVERITY_LABELS, severityTone } from '../utils/severityLabel';
 import { SeverityBadge } from './SeverityBadge';
 import { api, type NotificationChannel } from '../../../services/api';
-import { containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
+import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
 import {
     ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, deliveredChannels, directSignalFor,
     isServiceCategory, messageVariables, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
@@ -256,11 +256,7 @@ function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & Field
                 value={values.threshold}
                 onChange={e => form.setValue('threshold', Number(e.target.value), revalidate)}
             >
-                <option value={4}>ERROR</option>
-                <option value={3}>WARN</option>
-                <option value={2}>INFO</option>
-                <option value={1}>DEBUG</option>
-                <option value={0}>TRACE</option>
+                {LOG_LEVEL_NAMES.map((name, level) => <option key={name} value={level}>{name}</option>).reverse()}
             </Select>
         );
     }
