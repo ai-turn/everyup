@@ -239,7 +239,7 @@ three steps:
 | --- | --- | --- |
 | **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire |
 | **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | A service's error rate crosses a threshold |
-| **로그** (Logs) | 로그 레벨 (log level), API 상태 코드 (API status code) | An ERROR log arrives |
+| **로그** (Logs) | 로그 레벨 (log level), API 상태 코드 (API status code) | An `error` log arrives |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold |
 | **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk) | Disk usage goes above 90% |
 

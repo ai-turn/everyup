@@ -57,6 +57,7 @@
   --color-ok-text: var(--ok-text);
   --color-ok-bg: var(--ok-bg);
   --color-wait: var(--wait);
+  --color-fill-neutral: var(--fill-neutral);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -636,7 +637,7 @@ body {
   :is(.bg-crit, .bg-attn, .bg-ok, .bg-wait, .bg-uptime-ok, .bg-uptime-fail, .bg-maintenance):not(button, a, [role=button], [role=switch]) {
     forced-color-adjust: none;
   }
-  :is(.bg-accent, .bg-chart-1):not(button, a, [role=button], [role=switch]) {
+  :is(.bg-accent, .bg-chart-1, .bg-fill-neutral):not(button, a, [role=button], [role=switch]) {
     forced-color-adjust: none;
     background-color: CanvasText;
   }

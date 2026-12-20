@@ -71,8 +71,8 @@ describe('ruleCategory', () => {
 
 describe('condition text', () => {
   it('writes log levels by name', () => {
-    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'eq', threshold: 4 }))).toBe('ERROR 로그\u00a0·\u00a0수신 즉시');
-    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'gte', threshold: 3 }))).toBe('WARN 이상\u00a0·\u00a0수신 즉시');
+    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'eq', threshold: 4 }))).toBe('error 로그\u00a0·\u00a0수신 즉시');
+    expect(compactTrigger(rule({ type: 'log', metric: 'log_level', operator: 'gte', threshold: 3 }))).toBe('warn 이상\u00a0·\u00a0수신 즉시');
   });
 
   it('adds the unit that belongs to the metric', () => {

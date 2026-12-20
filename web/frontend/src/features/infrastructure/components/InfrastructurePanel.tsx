@@ -130,8 +130,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
       <DirectConnectionMeta
         // 사용률이 원인이면 원인 글자가 그 차트로 옮겨 가는 링크다. 휴대폰에서 메모리 차트는 CPU 차트 아래(y≈990)라 원인과 차트를 잇기 어려웠다.
         status={causeChart ? { ...status, detail: undefined } : status}
-        // 사용률이 원인이면 서버 머리말이 같은 `▲ 확인 필요 메모리 84.6%(기준 70%)`를 이미 말한다. 여기서는 차트로 가는 원인 링크만 남긴다(2026-12-19).
-        showStatusLight={!causeChart}
+        // 상태 모양은 머리말과 상관없이 단다: 업타임 장애 서버는 머리말이 `■ 장애`를 말해 메모리 원인이 모양 없는 글자로만 남았다.
         statusDetail={<>
           {causeChart && <button type="button" onClick={() => goToInfraTrend(causeChart)}
             className="relative cursor-pointer text-text link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">{status.detail}</button>}

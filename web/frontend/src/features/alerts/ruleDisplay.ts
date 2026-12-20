@@ -216,8 +216,9 @@ function thresholdValue(rule: AlertRule): string {
   return withUnit(String(rule.threshold), unit);
 }
 
-// 로그 레벨은 숫자로 저장된다(0 TRACE … 4 ERROR). 목록에는 이름으로 쓴다(A-18).
-const LOG_LEVEL_NAMES = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
+// 로그 레벨은 숫자로 저장된다(0 trace … 4 error). 화면에는 이름으로 쓴다(A-18). 이름은 로그 행·필터와 같은 소문자다
+// (DESIGN §1.5, 2026-12-20). 규칙 목록·폼의 선택지·미리보기 문장이 이 목록 하나를 쓴다. 저장 값(숫자)은 그대로다.
+export const LOG_LEVEL_NAMES = ['trace', 'debug', 'info', 'warn', 'error'];
 
 function conditionExpr(rule: AlertRule): string {
   if (rule.metric === 'log_level') {

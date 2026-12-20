@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type { AlertRule, NotificationChannel, TelemetrySignal } from '../../services/api';
 import { SEVERITY_LABELS } from './utils/severityLabel';
-import { containerLabel, directTargetLabel, type TargetNames } from './ruleDisplay';
+import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } from './ruleDisplay';
 
 export const ruleSchema = z.object({
     name: z.string().trim().min(1, '규칙 이름을 입력하세요'),
@@ -201,7 +201,6 @@ export function deliveredChannels(channels: NotificationChannel[], channelIds: s
 }
 
 const OPERATOR_WORDS: Record<RuleFormValues['operator'], string> = { gt: '초과', gte: '이상', lt: '미만', lte: '이하', eq: '' };
-const LOG_LEVEL_NAMES = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
 
 /** 미리보기 문장(§3 대안 B). 평가 방식은 카테고리의 서버 평가기를 따른다. */
 export function previewSentence(values: RuleFormValues, targetLabel: string, channels: NotificationChannel[]): string {

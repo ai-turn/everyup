@@ -10,8 +10,11 @@ export const WARNING_PCT = 70;
 /** 사용률이 확인 필요 선 이상인가. */
 export const overUsage = (pct: number) => pct >= WARNING_PCT;
 
-/** 사용률 막대의 채움: 선 이상이면 확인 필요(attn), 아니면 정상(ok). */
-export const usageFill = (pct: number) => (overUsage(pct) ? 'bg-attn' : 'bg-ok');
+/**
+ * 사용률 막대의 채움: 선 이상이면 확인 필요(attn), 아니면 중립(fill-neutral). 정상을 초록으로 칠하면 표 아래쪽 정상 행의
+ * 초록 면적이 위쪽 문제 행보다 넓었다(DESIGN §5.3 "건수·사용률은 중립"). 색이 실린 막대는 기준을 넘은 것뿐이다.
+ */
+export const usageFill = (pct: number) => (overUsage(pct) ? 'bg-attn' : 'bg-fill-neutral');
 
 /** 목록 정렬 키 — 가장 높은 사용률. 값이 하나도 없으면 맨 뒤로. */
 export function peakUsage(resource: Pick<InfrastructureResource, 'cpuUsage' | 'memoryUsage' | 'diskUsage'>) {

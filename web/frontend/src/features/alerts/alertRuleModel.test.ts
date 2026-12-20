@@ -146,7 +146,7 @@ describe('previewSentence', () => {
         expect(previewSentence(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q', threshold: NaN }), 'T', [channel('a')]))
             .toBe('T에서 q 임계값 이상이면 수신 즉시 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(previewSentence(values({ ruleCategory: 'log', metric: 'log_level', threshold: 3 }), 'T', []))
-            .toBe('T에서 로그 레벨 WARN 이상이면 수신 즉시 등록된 채널이 없어 보내지 않습니다.');
+            .toBe('T에서 로그 레벨 warn 이상이면 수신 즉시 등록된 채널이 없어 보내지 않습니다.');
     });
 
     it('says nothing is sent when every channel is off', () => {
