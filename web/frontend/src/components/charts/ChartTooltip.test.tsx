@@ -4,7 +4,7 @@ import { ChartTooltip } from './ChartElements';
 import { LEVEL_MARK } from './levelMarks';
 import type { ChartTheme } from './chartTheme';
 
-const theme = { tickColor: '#888' } as ChartTheme;
+const theme = { tickColor: 'var(--text-faint)' } as ChartTheme;
 const rows = (html: string) => html.split('<div class="flex items-center justify-between').slice(1);
 
 describe('ChartTooltip indicator', () => {
