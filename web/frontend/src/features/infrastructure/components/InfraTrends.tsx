@@ -227,7 +227,7 @@ function TrendCard({
           onMouseLeave={() => onHover(null)}
         >
           {/* 그림의 눈금 숫자는 읽히지 않는다. 값은 아래 글 줄(방향키)이 읽는다. */}
-          <div aria-hidden="true">
+          <div aria-hidden="true" data-plot>
           <ResponsiveContainer width="100%" height={compact ? CHART_STRIP_HEIGHT : CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
             <ComposedChart data={rows} syncId="infra-trends" margin={CHART_MARGIN} accessibilityLayer={false}>
               <CartesianGrid {...gridProps(theme)} />

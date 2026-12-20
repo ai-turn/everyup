@@ -924,6 +924,8 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 
 **차트는 `ChartCard` 안에 넣고, 팩토리를 스프레드해서 쓴다. 개별 차트에서 카드 헤더·선 굵기·그리드·축을 다시 정의하지 않는다.**
 
+**같은 줄 카드는 높이가 같고, 같은 줄 차트의 플롯 위아래 선이 같다** (2026-12-20 소유자 지시). 격자에 나란히 놓인 차트 카드는 `ChartCard alignRows`로 행 두 칸(머리·본문)을 subgrid로 나눠 쓰고, 플롯은 고정 높이(`CHART_HEIGHT`)다. 범례·시리즈 표는 플롯 아래에 붙고 남는 높이는 카드 맨 아래가 갖는다: 범례 유무나 줄 수가 플롯을 밀거나 카드 높이를 바꾸지 않는다. 격자 칸을 감싸는 요소가 필요하면 `display: contents`다. 카드는 `data-layout-card`, 플롯 묶음은 `data-plot` 속성을 단다(정렬 검사의 기준).
+
 ```tsx
 const theme = useChartTheme();                       // 테마 전환 시 다시 그린다
 const gradientId = useId().replace(/[^\w-]/g, '');

@@ -159,6 +159,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
         role="group"
         aria-label="로그 발생량 차트. 좌우 화살표로 구간을 고르고 Enter로 그 구간 로그만 봅니다."
         className="rounded-lg"
+        data-plot
         onKeyDown={onKeyDown}
         onBlur={() => setKbd(null)}
       >

@@ -164,7 +164,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
             </dl>
             <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={!failed ? '' : outages.length ? 'font-medium text-crit-text' : 'font-medium text-attn-text'}>실패 {number(failed)}회</span></p>
           </div>
-          <figure aria-labelledby={`${id}-description`} className="relative">
+          <figure aria-labelledby={`${id}-description`} className="relative" data-plot>
             <figcaption id={`${id}-description`} className="sr-only">응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.</figcaption>
             <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={points} margin={MARGIN} accessibilityLayer aria-label="응답 시간 추이. 좌우 방향키로 시간대 이동">
