@@ -468,32 +468,34 @@ func (r *MetricRepository) DeleteOld(retention time.Duration) (int64, error) {
 }
 
 // GetHistoryBuckets groups a monitor's checks since `since` into bucketMins-minute
-// buckets, oldest first. The latency average covers successful checks only — a
+// buckets, oldest first. The latency average and p95 cover successful checks only — a
 // failed check's time is its timeout. Checks taken during maintenance are counted
-// apart (Maintenance) and left out of Total and UptimePct.
-func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, bucketMins int) ([]models.ServiceHistoryPoint, error) {
+// apart (Maintenance) and left out of Total, UptimePct and the p95s.
+func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, bucketMins int) (models.ResponseHistory, error) {
 	rows, err := DB.Query(`
 		SELECT status, response_time, checked_at, maintenance_id IS NOT NULL
 		FROM metrics
 		WHERE service_id = ? AND checked_at >= ?
 		ORDER BY checked_at`, serviceID, since)
 	if err != nil {
-		return nil, err
+		return models.ResponseHistory{}, err
 	}
 	defer rows.Close()
 
 	type bucket struct {
 		t                                  time.Time
 		total, success, sumMs, maintenance int
+		ms                                 []int
 	}
 	var buckets []*bucket
+	var all []int
 	for rows.Next() {
 		var status string
 		var ms int
 		var at time.Time
 		var inMaintenance bool
 		if err := rows.Scan(&status, &ms, &at, &inMaintenance); err != nil {
-			return nil, err
+			return models.ResponseHistory{}, err
 		}
 		t := at.Truncate(time.Duration(bucketMins) * time.Minute)
 		// Rows arrive in time order, so a bucket only ever extends the last one.
@@ -509,15 +511,17 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 		if status == string(models.CheckStatusSuccess) {
 			b.success++
 			b.sumMs += ms
+			b.ms = append(b.ms, ms)
+			all = append(all, ms)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return models.ResponseHistory{}, err
 	}
 
 	points := make([]models.ServiceHistoryPoint, 0, len(buckets))
 	for _, b := range buckets {
-		p := models.ServiceHistoryPoint{Time: b.t.UTC().Format(time.RFC3339), Total: b.total, Maintenance: b.maintenance}
+		p := models.ServiceHistoryPoint{Time: b.t.UTC().Format(time.RFC3339), Total: b.total, Maintenance: b.maintenance, P95Ms: checkP95(b.ms)}
 		if b.total > 0 {
 			p.UptimePct = float64(b.success) * 100 / float64(b.total)
 		}
@@ -526,7 +530,21 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 		}
 		points = append(points, p)
 	}
-	return points, nil
+	return models.ResponseHistory{Points: points, P95Ms: checkP95(all)}, nil
+}
+
+// minP95Checks: with fewer successful checks than this the p95 is in effect the
+// maximum (one slow check decides it), so it is left out.
+const minP95Checks = 20
+
+// checkP95 is the nearest-rank p95 of successful checks' response times, or nil
+// when there are fewer than minP95Checks of them.
+func checkP95(ms []int) *int {
+	if len(ms) < minP95Checks {
+		return nil
+	}
+	p95 := percentile(ms, 95)
+	return &p95
 }
 
 // GetFailuresSince returns a monitor's failed checks since `since`, newest first. Failures during

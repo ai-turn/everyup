@@ -179,13 +179,13 @@ test('inline history of a paused monitor does not invent a healthy check or an a
 
 test('failed bucket requests keep range controls available and another range can recover', async ({ page }) => {
   const state = await uptimeFixture(page);
-  state.failures.set('GET /services/http-monitor/metrics/history', 500);
+  state.failures.set('GET /services/http-monitor/metrics/response-history', 500);
   await page.goto('./servers/server-1/monitors/http-monitor');
   const ranges = page.getByRole('group', { name: '기간' });
   await ranges.getByRole('button', { name: '6시간', exact: true }).click();
   await expect(page.getByText('체크 이력을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(ranges.getByRole('button', { name: '6시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  state.failures.delete('GET /services/http-monitor/metrics/history');
+  state.failures.delete('GET /services/http-monitor/metrics/response-history');
   await ranges.getByRole('button', { name: '1시간', exact: true }).click();
   await expect(page.getByRole('application', { name: /응답 시간 추이/ })).toBeVisible();
   await expect(page.getByText('체크 이력을 불러오지 못했습니다', { exact: true })).toHaveCount(0);

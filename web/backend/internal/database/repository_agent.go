@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -705,7 +706,8 @@ ORDER BY a.name, s.name`)
 
 // GetServiceHistoryBuckets returns time-bucketed history points for response-time charts.
 // Records are fetched raw then bucketed in Go to avoid complex SQLite time math.
-func (r *AgentRepository) GetServiceHistoryBuckets(agentID, key string, since time.Time, bucketMins int) ([]models.ServiceHistoryPoint, error) {
+// The p95s come from the raw healthy checks, like the monitor's GetHistoryBuckets.
+func (r *AgentRepository) GetServiceHistoryBuckets(agentID, key string, since time.Time, bucketMins int) (models.ResponseHistory, error) {
 	rows, err := DB.Query(`
 SELECT healthy, latency_ms, recorded_at
 FROM agent_service_history
@@ -713,7 +715,7 @@ WHERE agent_id = ? AND key = ? AND recorded_at >= ?
 ORDER BY recorded_at`,
 		agentID, key, since)
 	if err != nil {
-		return nil, err
+		return models.ResponseHistory{}, err
 	}
 	defer rows.Close()
 
@@ -726,16 +728,16 @@ ORDER BY recorded_at`,
 	for rows.Next() {
 		var r raw
 		if err := rows.Scan(&r.healthy, &r.latencyMs, &r.recordedAt); err != nil {
-			return nil, err
+			return models.ResponseHistory{}, err
 		}
 		records = append(records, r)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return models.ResponseHistory{}, err
 	}
 
 	if len(records) == 0 {
-		return []models.ServiceHistoryPoint{}, nil
+		return models.ResponseHistory{Points: []models.ServiceHistoryPoint{}}, nil
 	}
 
 	// Bucket by truncating to the nearest N-minute interval.
@@ -744,7 +746,9 @@ ORDER BY recorded_at`,
 		sumLatency float64
 		healthy    int
 		total      int
+		ms         []int
 	}
+	var all []int
 	ordered := make([]time.Time, 0)
 	buckets := make(map[time.Time]*bucket)
 	for _, rec := range records {
@@ -760,6 +764,9 @@ ORDER BY recorded_at`,
 		// timeout), not a response time — keep it out of the average.
 		if rec.healthy == 1 {
 			b.sumLatency += rec.latencyMs
+			ms := int(math.Round(rec.latencyMs))
+			b.ms = append(b.ms, ms)
+			all = append(all, ms)
 		}
 	}
 
@@ -779,9 +786,10 @@ ORDER BY recorded_at`,
 			LatencyMs: avgLat,
 			UptimePct: uptimePct,
 			Total:     b.total,
+			P95Ms:     checkP95(b.ms),
 		})
 	}
-	return points, nil
+	return models.ResponseHistory{Points: points, P95Ms: checkP95(all)}, nil
 }
 
 // GetServiceUptimeByDay returns per-day uptime percentages for up to `days` days.

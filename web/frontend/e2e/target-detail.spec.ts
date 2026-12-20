@@ -22,8 +22,8 @@ test('an uptime monitor and a Docker service show the same uptime figures, in th
   await expect(kpiLabels(page)).toHaveText(['90일 업타임', '30일 업타임', '인증서 만료']);
   await page.goto('./servers/agent_demo_01/containers/shop%3Aapi');
   await expect(kpiLabels(page)).toHaveText(['90일 업타임', '30일 업타임']);
-  // 업타임(수치 + 90일 띠, 한 구역) → 응답 시간 순서다. 평균 응답은 응답 시간 카드에만 있다.
-  const order = await page.evaluate(() => ['업타임 현황', '응답 시간'].map((name) =>
+  // 업타임(수치 + 90일 띠, 한 구역) → 체크 응답 시간 순서다. 평균 응답은 응답 시간 카드에만 있다.
+  const order = await page.evaluate(() => ['업타임 현황', '체크 응답 시간'].map((name) =>
     [...document.querySelectorAll('h2, h3')].find((heading) => heading.textContent?.trim() === name)?.getBoundingClientRect().top ?? -1));
   expect(order.every((top, index) => top >= 0 && (index === 0 || top > order[index - 1]))).toBe(true);
 });

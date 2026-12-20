@@ -82,6 +82,7 @@ export type {
   AgentServiceFlat,
   AgentEvent,
   ServiceHistoryPoint,
+  ResponseHistory,
   ServiceUptimeDay,
   AgentIncident,
   IncidentSource,

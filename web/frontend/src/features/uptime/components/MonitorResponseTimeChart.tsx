@@ -17,7 +17,7 @@ export function MonitorResponseTimeChart({ monitorId, incidents, failures = [], 
   range: GlobalTimeRange; onRangeChange: (range: GlobalTimeRange) => void; refreshKey?: number;
 }) {
   const thresholds = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'response_time');
-  const loadBuckets = useCallback(() => api.getUptimeMonitorBuckets(monitorId, range), [monitorId, range]);
+  const loadBuckets = useCallback(() => api.getUptimeMonitorResponseHistory(monitorId, range), [monitorId, range]);
   return <BucketedResponseTimeChart key={range} load={loadBuckets} windowMs={RESPONSE_WINDOW[range]} bucketMs={RESPONSE_BUCKET[range]}
     caption={`${RESPONSE_BUCKET[range] / 60_000}분 평균`} incidents={incidents} failures={failures} thresholds={thresholds} refreshKey={refreshKey} headingLevel="h2"
     controls={<TimeRangePicker value={range} onChange={onRangeChange} />} />;

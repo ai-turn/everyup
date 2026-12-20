@@ -594,6 +594,16 @@ func (h *AgentHandler) GetAllServicesFlat(c *fiber.Ctx) error {
 
 // GetServiceHistory returns time-bucketed response-time history for one agent service.
 func (h *AgentHandler) GetServiceHistory(c *fiber.Ctx) error {
+	return h.serviceHistory(c, false)
+}
+
+// GetServiceResponseHistory is GetServiceHistory plus the window's p95 over the raw
+// checks, for the response-time card ({points, p95Ms}).
+func (h *AgentHandler) GetServiceResponseHistory(c *fiber.Ctx) error {
+	return h.serviceHistory(c, true)
+}
+
+func (h *AgentHandler) serviceHistory(c *fiber.Ctx, withP95 bool) error {
 	agentID := c.Params("agentId")
 	key := c.Params("key")
 
@@ -614,11 +624,14 @@ func (h *AgentHandler) GetServiceHistory(c *fiber.Ctx) error {
 		bucketMins = 20
 	}
 
-	points, err := h.repo.GetServiceHistoryBuckets(agentID, key, since, bucketMins)
+	hist, err := h.repo.GetServiceHistoryBuckets(agentID, key, since, bucketMins)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
-	return c.JSON(fiber.Map{"success": true, "data": points})
+	if withP95 {
+		return c.JSON(fiber.Map{"success": true, "data": hist})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": hist.Points})
 }
 
 // GetServiceUptime returns per-day uptime percentages for one agent service.

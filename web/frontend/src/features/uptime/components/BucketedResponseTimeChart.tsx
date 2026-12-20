@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { AlertRule, ServiceHistoryPoint, TimelineIncident } from '../../../services/api';
+import type { AlertRule, ResponseHistory, TimelineIncident } from '../../../services/api';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 import { ResponseTimeCard, type ResponseFailure } from './ResponseTimeCard';
 import { responseSlots } from '../responseSlots';
 
 interface BucketedResponseTimeChartProps {
   /** Memoize it: a new function reloads the chart. */
-  load: () => Promise<ServiceHistoryPoint[]>;
+  load: () => Promise<ResponseHistory>;
   windowMs: number;
   bucketMs: number;
   caption: string;
@@ -20,7 +20,7 @@ interface BucketedResponseTimeChartProps {
 
 // Docker 서비스 업타임 탭과 모니터 상세가 함께 쓰는 버킷 응답 시간 카드.
 export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, thresholds, refreshKey, controls, incidents, failures, headingLevel }: BucketedResponseTimeChartProps) {
-  const [points, setPoints] = useState<ServiceHistoryPoint[]>([]);
+  const [history, setHistory] = useState<ResponseHistory>({ points: [] });
   const [loadedAt, setLoadedAt] = useState(0);
   // First load only — a refresh keeps the previous chart instead of flashing the skeleton.
   const [loading, setLoading] = useState(true);
@@ -33,7 +33,7 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
       try {
         const data = await load();
         if (!active) return;
-        setPoints(data);
+        setHistory(data);
         setError(false);
         setLoadedAt(Date.now());
       } catch {
@@ -47,11 +47,12 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
   }, [load, refreshKey, attempt]);
 
   const windowStart = loadedAt - windowMs;
-  const slots = responseSlots(points, windowStart, loadedAt, bucketMs);
+  const slots = responseSlots(history.points, windowStart, loadedAt, bucketMs);
 
   return (
       <ResponseTimeCard
         slots={slots}
+        p95={history.p95Ms ?? null}
         caption={caption}
         window={[windowStart, loadedAt]}
         bucketMs={bucketMs}
