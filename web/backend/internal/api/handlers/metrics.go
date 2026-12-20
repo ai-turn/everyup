@@ -94,9 +94,20 @@ func (h *MetricHandler) GetSummary(c *fiber.Ctx) error {
 	})
 }
 
-// GetHistory returns an uptime monitor's checks bucketed for the response-time
-// chart, with the same ranges and bucket sizes as Docker service history.
+// GetHistory returns an uptime monitor's checks bucketed for the uptime strips.
 func (h *MetricHandler) GetHistory(c *fiber.Ctx) error {
+	return h.history(c, false)
+}
+
+// GetResponseHistory is GetHistory plus the window's p95 over the raw checks, for
+// the response-time card ({points, p95Ms}).
+func (h *MetricHandler) GetResponseHistory(c *fiber.Ctx) error {
+	return h.history(c, true)
+}
+
+// history buckets a monitor's checks with the same ranges and bucket sizes as
+// Docker service history.
+func (h *MetricHandler) history(c *fiber.Ctx, withP95 bool) error {
 	var since time.Duration
 	var bucketMins int
 	switch c.Query("range", "24h") {
@@ -107,11 +118,14 @@ func (h *MetricHandler) GetHistory(c *fiber.Ctx) error {
 	default: // 24h
 		since, bucketMins = 24*time.Hour, 20
 	}
-	points, err := h.repo.GetHistoryBuckets(c.Params("id"), time.Now().Add(-since), bucketMins)
+	hist, err := h.repo.GetHistoryBuckets(c.Params("id"), time.Now().Add(-since), bucketMins)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
-	return c.JSON(fiber.Map{"success": true, "data": points})
+	if withP95 {
+		return c.JSON(fiber.Map{"success": true, "data": hist})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": hist.Points})
 }
 
 // GetRecentChecks returns recent check results (success + failure) across all non-log services

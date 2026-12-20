@@ -82,11 +82,13 @@ export async function uptimeFixture(page: Page) {
     // 서버 화면이 서버 데이터와 함께 불러오는 다른 대상들. 이 fixture의 서버에는 앱, 인프라, 로그가 없다.
     else if (['/observed-services', '/infrastructure-resources', '/logs/summary', '/observed-services/metric-catalog'].includes(path)) data = [];
     else if (path === '/agents/services/all') data = state.services;
+    else if (/^\/agents\/[^/]+\/services\/[^/]+\/response-history$/.test(path)) data = { points: [] };
     else if (path === '/services') data = url.searchParams.get('include') === 'checks' ? state.monitors.map((item) => ({
       ...item, recentChecks: item.recentChecks ?? state.metrics.filter((metric) => metric.serviceId === item.id).slice(0, 10),
     })) : state.monitors;
     else if (/^\/services\/[^/]+\/metrics\/summary$/.test(path)) data = state.summary;
-    else if (/^\/services\/[^/]+\/metrics\/history$/.test(path)) {
+    // 응답 시간 카드는 `response-history`({ points, p95Ms })를, 목록의 띠는 `history`(버킷 배열)를 받는다.
+    else if (/^\/services\/[^/]+\/metrics\/(response-)?history$/.test(path)) {
       const range = url.searchParams.get('range');
       const hours = range === '1h' ? 1 : range === '6h' ? 6 : 24;
       const step = range === '1h' ? 120_000 : range === '6h' ? 300_000 : 1_200_000;
@@ -100,8 +102,9 @@ export async function uptimeFixture(page: Page) {
         if (metric.status === 'success') { bucket.success++; bucket.sum += metric.responseTime; }
         buckets.set(t, bucket);
       }
-      data = [...buckets].map(([t, bucket]) => ({ time: new Date(t).toISOString(), total: bucket.total,
+      const points = [...buckets].map(([t, bucket]) => ({ time: new Date(t).toISOString(), total: bucket.total,
         latencyMs: bucket.success ? bucket.sum / bucket.success : 0, uptimePct: bucket.success / bucket.total * 100 }));
+      data = path.endsWith('/response-history') ? { points } : points;
     }
     else if (/^\/services\/[^/]+\/metrics$/.test(path)) data = state.metrics;
     else if (/^\/services\/[^/]+\/uptime$/.test(path)) data = state.history;

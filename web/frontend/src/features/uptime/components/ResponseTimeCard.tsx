@@ -33,6 +33,8 @@ interface FailureEvent {
 
 interface ResponseTimeCardProps {
   slots: ResponseSlot[];
+  /** 기간 전체의 성공한 체크(원시 값) p95. 서버가 성공 20회 미만이면 주지 않는다(null). 버킷 평균에서 추정하지 않는다. */
+  p95?: number | null;
   caption: string;
   window: [number, number];
   bucketMs: number;
@@ -76,6 +78,13 @@ function ResponseTooltip({ point, color, messages, outage }: { point?: ResponseP
             <span className="inline-flex items-center gap-2 text-text-muted"><span className="h-2 w-2 rounded-full" style={{ background: color }} />평균 응답</span>
             <span className="font-medium tabular-nums text-text">{point.latencyMs === null ? '응답 없음' : withUnit(number(point.latencyMs), 'ms')}</span>
           </div>
+          {point.p95Ms !== null && (
+            <div className="mt-1 flex items-center justify-between gap-8">
+              {/* 견본은 선과 같은 `6 3` 파선이다(색만으로 평균과 가르지 않는다). */}
+              <span className="inline-flex items-center gap-2 text-text-muted"><svg aria-hidden="true" width="14" height="2" className="shrink-0"><line x1="0" y1="1" x2="14" y2="1" stroke={color} strokeWidth="2" strokeDasharray="6 3" /></svg>p95</span>
+              <span className="font-medium tabular-nums text-text">{withUnit(number(point.p95Ms), 'ms')}</span>
+            </div>
+          )}
           {/* 장애 구간 안의 실패만 장애 빨강이다. 장애로 이어지지 않은 실패한 체크는 이력 표와 같은 주의 색이다. */}
           <p className={`mt-2 type-caption ${!point.failedChecks ? 'text-text-muted' : outage ? 'text-crit-text' : 'text-attn-text'}`}>
             체크 {number(point.totalChecks)}회 중 실패 {number(point.failedChecks)}회
@@ -87,14 +96,18 @@ function ResponseTooltip({ point, color, messages, outage }: { point?: ResponseP
   );
 }
 
-export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents = [], failures = [], thresholds = [], loading = false, unavailable = false, notice, controls, headingLevel = 'h2' }: ResponseTimeCardProps) {
+export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs, incidents = [], failures = [], thresholds = [], loading = false, unavailable = false, notice, controls, headingLevel = 'h2' }: ResponseTimeCardProps) {
   const theme = useChartTheme();
   const id = useId();
   const [focused, setFocused] = useState<string | null>(null);
   const [showEvents, setShowEvents] = useState(false);
   const domain: [number, number] = [Math.floor(window[0] / bucketMs) * bucketMs, window[1]];
   const points = responsePoints(slots, domain, bucketMs);
-  const values = slots.flatMap((slot) => slot.latencyMs === null ? [] : [slot.latencyMs]);
+  const averageCurve = points.map((point): [number, number | null] => [point.t, point.latencyMs]);
+  const p95Curve = points.map((point): [number, number | null] => [point.t, point.p95Ms]);
+  // p95 선은 버킷에 성공한 체크가 20회 이상일 때만 서버가 준다(24시간의 20분 버킷). 1·6시간 버킷의 4~10회에서는 사실상 최대값이라 그리지 않는다.
+  const hasP95Line = slots.some((slot) => slot.p95Ms !== null);
+  const values = slots.flatMap((slot) => [slot.latencyMs, slot.p95Ms].filter((value): value is number => value !== null));
   const axis = responseAxis(values);
   const visibleThresholds = thresholds.filter((rule) => rule.threshold >= axis.domain[0] && rule.threshold <= axis.domain[1]);
   const outsideThresholds = thresholds.filter((rule) => !visibleThresholds.includes(rule));
@@ -151,23 +164,26 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
   const at = (t: number) => new Date(t).toDateString() === new Date(window[1]).toDateString() ? formatTimeTick(t) : formatDateTime(t);
 
   return (
-    <ChartCard as={headingLevel} title="응답 시간" unit={caption} right={controls}>
+    <ChartCard as={headingLevel} title="체크 응답 시간" unit={caption} right={controls}>
       {/* 조회 실패 안내 → 차트 16px */}
       <div className="space-y-heading">
       {notice}
       <div>
       {unavailable ? null : loading ? <ChartSkeleton /> : total === 0 ? <ChartEmpty /> : (
         <>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <dl data-response-average>
-              <Stat list label="선택 기간 평균" value={average === null ? '-' : number(average)} unit={average === null ? undefined : 'ms'} />
+          {/* 실패 왼쪽, 지연 오른쪽(RED: 오류 → 지연). 장애가 있으면 실패 수가 큰 수치로 맨 앞이고, 없으면 평균 · p95 아래에 체크 수가 붙는다. */}
+          <div className="mb-5 flex flex-col gap-intra">
+            <dl data-response-average className="flex flex-wrap items-end gap-x-6 gap-y-label">
+              {outages.length > 0 && <Stat list label={`체크 ${number(total)}회 중 실패`} value={<span data-response-failed className={failed ? 'text-crit-text' : ''}>{number(failed)}</span>} unit="회" />}
+              <Stat list label="성공한 응답 평균" value={average === null ? '-' : number(average)} unit={average === null ? undefined : 'ms'} />
+              {p95 !== null && <Stat list label="p95" value={number(p95)} unit="ms" />}
             </dl>
-            <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={!failed ? '' : outages.length ? 'font-medium text-crit-text' : 'font-medium text-attn-text'}>실패 {number(failed)}회</span></p>
+            {outages.length === 0 && <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={failed ? 'font-medium text-attn-text' : ''}>실패 {number(failed)}회</span></p>}
           </div>
           <figure aria-labelledby={`${id}-description`} className="relative" data-plot>
-            <figcaption id={`${id}-description`} className="sr-only">응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.</figcaption>
+            <figcaption id={`${id}-description`} className="sr-only">체크 응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.{p95 !== null && ` p95 ${withUnit(number(p95), 'ms')}.`}</figcaption>
             <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-              <ComposedChart data={points} margin={MARGIN} accessibilityLayer aria-label="응답 시간 추이. 좌우 방향키로 시간대 이동">
+              <ComposedChart data={points} margin={MARGIN} accessibilityLayer aria-label="체크 응답 시간 추이. 좌우 방향키로 시간대 이동">
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, domain)} minTickGap={40} interval="preserveStartEnd" />
                 <YAxis {...yAxisProps(theme)} {...axis} allowDataOverflow tickFormatter={(value) => formatAxisValue(value, 'ms')} />
@@ -178,6 +194,7 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
                     return point ? <ResponseTooltip point={point} color={theme.primaryColor} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
                   }} />
+                {hasP95Line && <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95Ms" name="p95" strokeDasharray="6 3" />}
                 <Line {...lineProps(theme.primaryColor, theme)} dataKey="latencyMs" name="평균 응답"
                   dot={(props) => {
                     const point = props.payload as ResponsePoint;
@@ -190,8 +207,9 @@ export function ResponseTimeCard({ slots, caption, window, bucketMs, incidents =
                 ))}
               </ComposedChart>
             </ResponsiveContainer>
-            <ChartAnnotations inset={INSET} x={domain} y={axis.domain} curves={[points.map((point) => [point.t, point.latencyMs])]}
-              lines={ruleLabels(visibleThresholds, 'ms', number)} spans={spans} />
+            <ChartAnnotations inset={INSET} x={domain} y={axis.domain} curves={[averageCurve, p95Curve]}
+              lines={ruleLabels(visibleThresholds, 'ms', number)} spans={spans}
+              ends={hasP95Line ? [{ id: 'avg', text: '평균', points: averageCurve }, { id: 'p95', text: 'p95', points: p95Curve }] : []} />
             {values.length === 0 && <p className="pointer-events-none absolute inset-x-12 top-1/2 -translate-y-1/2 text-center type-body text-text-muted">성공한 응답이 없습니다</p>}
           </figure>
           <p className="mt-3 text-right type-caption tabular-nums text-text-muted">{formatDateTime(window[0])} ~ {formatDateTime(window[1])} · {timezone}</p>

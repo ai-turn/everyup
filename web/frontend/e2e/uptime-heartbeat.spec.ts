@@ -43,7 +43,7 @@ test('heartbeat: add with interval and grace, then copy the signal URL and examp
   await expect(section.locator('pre')).toHaveText(/^curl -fsS -m 10 --retry 3 .*\/api\/v1\/push\/tok-first$/);
   await section.getByRole('button', { name: 'crontab' }).click();
   await expect(section.locator('pre')).toHaveText(/^0 3 \* \* \* \/backup\.sh && curl -fsS/);
-  await expect(page.getByRole('heading', { name: '응답 시간' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '체크 응답 시간' })).toHaveCount(0);
 
   // 주소를 다시 만들면 확인을 거쳐 새 주소로 바뀐다.
   await section.getByRole('button', { name: '주소 다시 만들기' }).click();

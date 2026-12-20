@@ -57,6 +57,16 @@ type ServiceHistoryPoint struct {
 	Total     int     `json:"total"`
 	// Checks taken during maintenance in the bucket. Total and UptimePct leave them out.
 	Maintenance int `json:"maintenance,omitempty"`
+	// Nearest-rank p95 over the bucket's healthy checks (raw, not from averages);
+	// omitted below 20 healthy checks, where it would just be the maximum.
+	P95Ms int `json:"p95Ms,omitempty"`
+}
+
+// ResponseHistory is the response-time card's data: the bucketed checks plus the
+// whole window's p95 over its raw healthy checks (omitted below 20 of them).
+type ResponseHistory struct {
+	Points []ServiceHistoryPoint `json:"points"`
+	P95Ms  int                   `json:"p95Ms,omitempty"`
 }
 
 // ServiceUptimeDay holds daily uptime stats for the 90-day calendar view.

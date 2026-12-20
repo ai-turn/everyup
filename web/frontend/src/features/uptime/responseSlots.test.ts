@@ -14,6 +14,11 @@ describe('responseSlots', () => {
     expect(slots.map((slot) => [slot.state, slot.failedChecks, slot.latencyMs])).toEqual([['partial', 5, 100], ['down', 1, null], ['up', 0, 80]]);
   });
 
+  it('passes the server p95 through and has none where the server gave none (under 20 successful checks)', () => {
+    const slots = responseSlots([{ ...point(10, 100, 100, 40), p95Ms: 180 }, point(5, 100, 100, 4)], loadedAt - 6 * 60 * MIN, loadedAt, 5 * MIN);
+    expect(slots.map((slot) => slot.p95Ms)).toEqual([180, null]);
+  });
+
   it('keeps only buckets with checks inside the chart window', () => {
     const slots = responseSlots([point(400, 100, 100, 1), point(10, 100, 100, 0), point(-1, 100, 100, 1), point(10, 120, 100, 2)], loadedAt - 6 * 60 * MIN, loadedAt, 5 * MIN);
     expect(slots.map((slot) => slot.totalChecks)).toEqual([2]);

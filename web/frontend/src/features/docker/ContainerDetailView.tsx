@@ -95,7 +95,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
     params.set('range', next);
     setSearchParams(params);
   };
-  // 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
+  // 마지막 체크 하나의 응답이라 `체크 응답`이다(요청 지연 `p95`와 가른다). 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
   const latency = containerLatency(service);
   // 탭(health/logs/metrics/…)은 위치가 아니라 하위 뷰이므로 크럼에 넣지 않는다. 담김 관계는 서버 › 컨테이너다(앱 페이지와 같다).
   const server = serverPath(serverId);
@@ -109,7 +109,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         back={props.back}
         status={<>
           <DockerUptimeStatus service={service} header />
-          {latency && <span className="tabular-nums">응답 시간 {latency}</span>}
+          {latency && <span className="tabular-nums">체크 응답 {latency}</span>}
           {service.observedAt && <span className="tabular-nums">마지막 체크 {formatDateTime(service.observedAt)}</span>}
           {(service.restartCount ?? 0) >= 3 && <span className="text-attn-text sm:hidden">재시작 {service.restartCount}회</span>}
         </>}

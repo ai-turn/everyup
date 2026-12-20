@@ -207,6 +207,46 @@ func TestUptimeMonitorHistoryRanges(t *testing.T) {
 	}
 }
 
+// The response card's p95 is nearest-rank over the window's raw successful checks: failures
+// (their timeout) and maintenance checks stay out, and fewer than 20 successes give no p95.
+func TestUptimeMonitorResponseHistoryP95(t *testing.T) {
+	ts := setupTestServer(t)
+	token := ts.setupAdmin(t, "admin", "uptime-p95-1")
+	now := time.Now()
+	seedMonitors(t, "mon-p", "mon-few")
+	metricRepo := database.NewMetricRepository()
+	seed := func(m models.Metric) {
+		if err := metricRepo.Create(&m); err != nil {
+			t.Fatalf("seed metric: %v", err)
+		}
+	}
+	// 1..40 ms: nearest-rank p95 of 40 values is the 38th, 38 ms.
+	for i := 1; i <= 40; i++ {
+		seed(models.Metric{ServiceID: "mon-p", Status: models.CheckStatusSuccess, ResponseTime: i, CheckedAt: now.Add(-time.Duration(i) * 10 * time.Second)})
+	}
+	seed(models.Metric{ServiceID: "mon-p", Status: models.CheckStatusFailure, ResponseTime: 5000, CheckedAt: now.Add(-30 * time.Second)})
+	for i := 0; i < 5; i++ {
+		seed(models.Metric{ServiceID: "mon-few", Status: models.CheckStatusSuccess, ResponseTime: 100, CheckedAt: now.Add(-time.Duration(i+1) * time.Minute)})
+	}
+
+	_, result := ts.doRequest(t, "GET", "/api/v1/services/mon-p/metrics/response-history?range=1h", nil, authHeader(token)...)
+	if !result.Success {
+		t.Fatalf("response-history failed: %+v", result.Error)
+	}
+	hist := decodeData[models.ResponseHistory](t, result.Data)
+	if hist.P95Ms != 38 {
+		t.Fatalf("window p95 = %d, want 38 (the 5000 ms failure must not count)", hist.P95Ms)
+	}
+	if len(hist.Points) == 0 {
+		t.Fatal("response-history should carry the buckets too")
+	}
+
+	_, result = ts.doRequest(t, "GET", "/api/v1/services/mon-few/metrics/response-history?range=1h", nil, authHeader(token)...)
+	if few := decodeData[models.ResponseHistory](t, result.Data); few.P95Ms != 0 {
+		t.Fatalf("5 checks should give no p95, got %d", few.P95Ms)
+	}
+}
+
 // Certificate expiry is recorded by the checker and returned with the monitor.
 func TestUptimeMonitorReturnsCertificateExpiry(t *testing.T) {
 	ts := setupTestServer(t)

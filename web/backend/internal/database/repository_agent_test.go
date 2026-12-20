@@ -169,9 +169,13 @@ func TestServiceHistoryLatencyAveragesHealthyChecksOnly(t *testing.T) {
 		t.Fatalf("UpsertServices: %v", err)
 	}
 
-	points, err := repo.GetServiceHistoryBuckets(agent.ID, "web", bucket.Add(-time.Minute), 20)
+	hist, err := repo.GetServiceHistoryBuckets(agent.ID, "web", bucket.Add(-time.Minute), 20)
 	if err != nil {
 		t.Fatalf("GetServiceHistoryBuckets: %v", err)
+	}
+	points := hist.Points
+	if hist.P95Ms != 0 || points[0].P95Ms != 0 {
+		t.Fatalf("p95 under 20 healthy checks: window=%d bucket=%d, want both omitted", hist.P95Ms, points[0].P95Ms)
 	}
 	if len(points) != 2 {
 		t.Fatalf("expected 2 buckets, got %+v", points)
