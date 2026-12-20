@@ -9,7 +9,7 @@ import {
 } from 'recharts';
 import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartLegend, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
@@ -169,8 +169,9 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
             <CartesianGrid {...gridProps(theme)} />
             <XAxis {...timeXAxisProps(theme, span)} padding={{ left: 6, right: 6 }} />
             <YAxis {...yAxisProps(theme, 36)} {...niceYAxis(peak, '건')} allowDecimals={false} />
-            <Tooltip isAnimationActive={false} content={({ active, label, payload }) => (
-              <ChartTooltip
+            {/* 막대 차트는 recharts 기본 커서(구간 채움)를 그대로 쓴다. */}
+            <Tooltip {...cardTooltipProps(theme)} cursor content={({ active, label, payload, coordinate }) => (
+              <CardTooltip coordinate={coordinate}><ChartTooltip
                 active={active}
                 label={label}
                 payload={(payload as TooltipPayloadItem[] | undefined)?.filter((item) => Number(item.value) > 0)}
@@ -179,7 +180,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
                 valueFormatter={(v) => String(v)}
                 // The hint lives where the pointer already is, not as a sentence under the chart.
                 footer="누르면 이 구간 로그만 봅니다"
-              />
+              /></CardTooltip>
             )} />
             <ActiveBucketSync onChange={syncHovered} />
             {/* 고른 구간은 강조색 바탕과 테두리로 감싼다. 다른 막대를 흐리게(0.35) 하던 때는 흐린 막대가 3:1 아래로 떨어져 읽히지 않았다. */}

@@ -9,7 +9,7 @@ import {
 import {
   CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
   fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
-  tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type EndLabel, type LevelMark, type TooltipPayloadItem,
+  cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type EndLabel, type LevelMark, type TooltipPayloadItem,
   plotInset, type Point, type SpanLabel,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
@@ -132,6 +132,7 @@ function ServiceRequestTrends({
   const bucketMs = bucketMins * 60_000;
   const patterns = useId().replace(/[^\w-]/g, '');
   const syncId = useId();
+  const hover = useHoverOwner<'count' | 'latency'>();
   const sourceKind = source.kind;
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : undefined;
@@ -282,12 +283,12 @@ function ServiceRequestTrends({
     })),
     ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time), text: '배포', tone: 'muted' as const })),
   ];
-  const tooltip = (
+  // 두 단은 syncId로 커서를 나눠 갖는다: 상자는 마우스가 올라간 단에만 하나, 다른 단은 세로 기준선만 그린다.
+  const tooltip = (pane: 'count' | 'latency') => (
     <Tooltip
-      isAnimationActive={false}
-      cursor={tooltipCursor(theme)}
-      content={({ active, label, payload }) => (
-        <ChartTooltip
+      {...cardTooltipProps(theme)}
+      content={({ active, label, payload, coordinate }) => hover.shows(pane) && (
+        <CardTooltip coordinate={coordinate}><ChartTooltip
           active={active}
           label={label}
           payload={bucketRows((payload?.[0] as { payload?: ChartPoint } | undefined)?.payload, theme)}
@@ -298,7 +299,7 @@ function ServiceRequestTrends({
             {deployFooter((payload?.[0] as { payload?: ChartPoint } | undefined)?.payload, deploys, bucketMs, !serviceKey)}
             {pick && <span className="block">{selectedAt === Number(label) ? '누르면 구간 선택을 풉니다' : '누르면 이 구간만 봅니다'}</span>}
           </>}
-        />
+        /></CardTooltip>
       )}
     />
   );
@@ -326,14 +327,14 @@ function ServiceRequestTrends({
           <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 봅니다.' : ''}`}
             className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
             {spans.length > 0 && <ChartSpanRow left={Y_WIDTH + BAR_MARGIN.left} right={BAR_MARGIN.right} x={timeWindow} spans={spans} />}
-            <div className="relative h-28 sm:h-[130px]" data-plot>
+            <div className="relative h-28 sm:h-[130px]" data-plot {...hover.bind('count')}>
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                 {levelPatterns(patterns, STATUS_MARK)}
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, timeWindow)} hide />
                 <YAxis {...yAxisProps(theme, Y_WIDTH)} {...countAxis} tickFormatter={(v) => formatAxisValue(v)} allowDecimals={false} />
-                {tooltip}
+                {tooltip('count')}
                 {marks}
                 {CLASSES.map((cls) => (
                   // 막대는 상태 표지(STATUS_MARK)로 그리고 쌓인 칸 사이에 1px 틈이 있다(levelBarShape). fill은 툴팁 점의 색이다.
@@ -347,7 +348,7 @@ function ServiceRequestTrends({
               areas={[data.map((d) => [d.t, d.count])]} ends={[...classEnds, ...(prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : [])]} />
             </div>
             {anyLatency && (
-              <div className="relative">
+              <div className="relative" {...hover.bind('latency')}>
               {/* 단 이름: 두 단의 눈금(건과 ms)이 이어 붙어 `0` 바로 아래 `10,000`이 같은 축처럼 읽혔다. 단위도 여기에 한 번 쓴다. */}
               <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>p95 응답 시간 · ms</p>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
@@ -357,7 +358,7 @@ function ServiceRequestTrends({
                   {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 글자가 겹쳤다.
                       눈금은 차트 머리의 `p95 최고 1,032ms`와 같은 쉼표 숫자이고 단위는 단 이름(`p95 응답 시간 · ms`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
                   <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v: number) => v.toLocaleString()} />
-                  {tooltip}
+                  {tooltip('latency')}
                   {marks}
                   {/* 앞뒤 구간에 요청이 없는 값은 선이 생기지 않는다 — 점을 찍는다(요청 1건의 p95 5,001ms가 보이지 않았다).
                       지난주는 고리이고 먼저 그린다: 같은 자리의 지금 값 점을 덮어 지난주 점만 보였다. */}

@@ -284,6 +284,8 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
   const gradientId = useId().replace(/[^\w-]/g, '');
   const setTime = useTimeCursor();
   const kbd = useChartKeyboard(rows.length);
+  // 보드의 차트는 커서 하나를 나눠 갖는다: 값 상자는 마우스·방향키가 있는 이 차트에만, 다른 차트는 세로선만 그린다.
+  const [pointer, setPointer] = useState(false);
   const kbdRow = kbd.index === null ? undefined : rows[kbd.index];
   const kbdT = kbdRow?.t;
   useEffect(() => {
@@ -312,10 +314,11 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
       onKeyDown={kbd.onKeyDown}
       onBlur={kbd.onBlur}
       onPointerMove={event => {
+        setPointer(true);
         const time = pointerTime(event, INSET, [from, to]);
         setTime(time === null ? null : nearestRow(rows, time, tolerance)?.t ?? time);
       }}
-      onPointerLeave={() => setTime(null)}
+      onPointerLeave={() => { setPointer(false); setTime(null); }}
     >
       <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
         <ComposedChart data={rows} margin={MARGIN} accessibilityLayer={false}>
@@ -337,7 +340,7 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
       <ChartAnnotations inset={INSET} x={[from, to]} y={yAxis.domain} event={breach?.event}
         curves={series.map(item => lineRows[series.indexOf(item)].map(row => [row.t, row[item.key]] as [number, number]))}
         lines={ruleLabels(thresholds, unit, formatValue)} spans={gap ? [gap] : []} />
-      <TimeReadout from={from} to={to} rows={rows} series={series} theme={theme} unit={unit} format={formatValue} inset={INSET} tolerance={tolerance} />
+      <TimeReadout from={from} to={to} rows={rows} series={series} theme={theme} unit={unit} format={formatValue} inset={INSET} tolerance={tolerance} showBox={pointer || kbd.index !== null} />
       <ChartKeyboardReadout srOnly>
         {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${item.label} ${Number.isFinite(kbdRow[item.key]) ? withUnit(formatValue(kbdRow[item.key]), unit) : '-'}`).join(', ')}`}
       </ChartKeyboardReadout>

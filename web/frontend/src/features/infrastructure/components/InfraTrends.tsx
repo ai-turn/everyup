@@ -16,7 +16,7 @@ import {
 import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_STRIP_HEIGHT, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartStats, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
-  gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
+  gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme,
 } from '../../../components/charts';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
@@ -244,10 +244,9 @@ function TrendCard({
               {baseLine && <ReferenceLine y={WARNING_PCT} stroke={theme.warnColor} />}
               {thresholdLines(thresholds)}
               <Tooltip
-                isAnimationActive={false}
-                cursor={tooltipCursor(theme)}
-                content={({ active, label, payload }) => showTooltip && (
-                  <ChartTooltip active={active} label={label} payload={payload as import('../../../components/charts').TooltipPayloadItem[]} unit={chart.unit} theme={theme} />
+                {...cardTooltipProps(theme)}
+                content={({ active, label, payload, coordinate }) => showTooltip && (
+                  <CardTooltip coordinate={coordinate}><ChartTooltip active={active} label={label} payload={payload as import('../../../components/charts').TooltipPayloadItem[]} unit={chart.unit} theme={theme} /></CardTooltip>
                 )}
               />
               {single && <Area {...areaProps(gradientId)} dataKey={single.key} />}

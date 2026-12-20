@@ -926,6 +926,8 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`은 쓰지 않는다 — �
 
 **같은 줄 카드는 높이가 같고, 같은 줄 차트의 플롯 위아래 선이 같다** (2026-12-20 소유자 지시). 격자에 나란히 놓인 차트 카드는 `ChartCard alignRows`로 행 두 칸(머리·본문)을 subgrid로 나눠 쓰고, 플롯은 고정 높이(`CHART_HEIGHT`)다. 범례·시리즈 표는 플롯 아래에 붙고 남는 높이는 카드 맨 아래가 갖는다: 범례 유무나 줄 수가 플롯을 밀거나 카드 높이를 바꾸지 않는다. 격자 칸을 감싸는 요소가 필요하면 `display: contents`다. 카드는 `data-layout-card`, 플롯 묶음은 `data-plot` 속성을 단다(정렬 검사의 기준).
 
+**차트 값 상자는 하나, 카드 안이다** (2026-12-20 소유자 지시). 커서를 나눠 가진 차트 묶음(메트릭 보드 `SharedTimeCursor`, recharts `syncId`의 요청 추이 두 단·인프라 추세)은 마우스·방향키가 있는 차트만 값 상자를 그리고 나머지는 세로 기준선만 그린다(`useHoverOwner`, `TimeReadout showBox`). 상자 자리는 `CardBoundBox`가 정한다: 기준점 오른쪽 아래, 카드를 넘으면 왼쪽·위로 뒤집고 그래도 넘치면 카드 안쪽 끝에 붙인다. 폭은 내용만큼, 최대 20rem이고 이름은 그 폭을 넘을 때만 말줄임이다. recharts `<Tooltip>`은 `cardTooltipProps`를 펼치고 내용을 `CardTooltip`으로 감싼다. e2e `no-overflow`가 메트릭 보드와 요청 추이 아래 단에 한 번씩 hover해 상자 수·카드 경계·잘린 이름을 잰다.
+
 ```tsx
 const theme = useChartTheme();                       // 테마 전환 시 다시 그린다
 const gradientId = useId().replace(/[^\w-]/g, '');

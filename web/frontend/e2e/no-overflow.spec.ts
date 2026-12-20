@@ -167,16 +167,43 @@ function layoutProblems(page: Page) {
   });
 }
 
-// 시리즈가 여럿인 차트 하나의 커서 값 상자(hover 때만 보인다). 화면마다 하지 않고 이 화면에서 한 번 본다.
-const HOVER_ROUTE = `./servers/${EDGE}/apps/observed_mock_orders?tab=metrics`;
+// hover 때만 보이는 차트 값 상자는 화면마다 하지 않고 두 곳에서 한 번씩 본다: 커서를 나눠 가진 메트릭 보드의 시리즈 여럿인 차트,
+// syncId로 묶인 요청 추이의 아래 단(p95). 값 상자(`data-chart-readout`)는 하나만 보이고, 카드 안에 있고, 최대 폭에 닿지 않았는데 이름이 잘리지 않는다.
+const HOVER: Record<string, (page: Page) => ReturnType<Page['locator']>> = {
+  [`./servers/${EDGE}/apps/observed_mock_orders?tab=metrics`]: (page) => page.locator('[data-layout-card]', { has: page.getByText('/v1/orders/:id') }).locator('[data-plot]'),
+  [`./servers/${EDGE}/api`]: (page) => page.locator('div', { has: page.getByText('p95 응답 시간 · ms', { exact: true }) }).last().locator('.recharts-wrapper'),
+};
+
+function readoutProblems(page: Page) {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const shown = [...document.querySelectorAll<HTMLElement>('[data-chart-readout]')].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && el.checkVisibility({ visibilityProperty: true });
+    });
+    if (shown.length !== 1) found.push(`${shown.length} readouts visible`);
+    for (const el of shown) {
+      const box = el.getBoundingClientRect();
+      const card = el.closest('[data-layout-card]')?.getBoundingClientRect();
+      if (!card) found.push('readout outside a card');
+      else if (box.left < card.left - 1 || box.right > card.right + 1 || box.top < card.top - 1 || box.bottom > card.bottom + 1) found.push(`readout leaves the card: box ${[box.left, box.top, box.right, box.bottom].map(Math.round)} card ${[card.left, card.top, card.right, card.bottom].map(Math.round)}`);
+      // 상자 최대 폭은 20rem(카드가 더 좁으면 카드 안쪽 폭)이다. 그보다 좁은 상자 안에서 잘린 이름은 상자가 넓어지지 못한 것이다.
+      const roomLeft = card !== undefined && Math.min(320, card.width - 16) - box.width > 1;
+      for (const name of el.querySelectorAll<HTMLElement>('*')) {
+        if (getComputedStyle(name).textOverflow === 'ellipsis' && name.scrollWidth > name.clientWidth && roomLeft) found.push(`name cut below the max width: "${name.textContent}" in ${Math.round(box.width)}px`);
+      }
+    }
+    return found;
+  });
+}
 
 async function expectAlignedRows(page: Page, route: string) {
   await page.setViewportSize(ALIGN);
-  if (route === HOVER_ROUTE) {
-    const plot = page.locator('[data-layout-card]', { has: page.getByText('/v1/orders/:id') }).locator('[data-plot]');
-    const box = (await plot.boundingBox())!;
+  const hover = HOVER[route];
+  if (hover) {
+    const box = (await hover(page).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.locator('[data-time-cursor]').first()).toBeVisible();
+    await expect.poll(() => readoutProblems(page), { timeout: 3000, message: `${route} readout` }).toEqual([]);
   }
   await expect.poll(() => layoutProblems(page), { timeout: 3000, message: `${route} ${ALIGN.width}px` }).toEqual([]);
 }

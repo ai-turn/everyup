@@ -15,6 +15,8 @@ export {
 export { ChartAnnotations, ChartSpanRow } from './ChartAnnotations';
 export { placeLabels, type LineLabel, type SpanLabel, type EndLabel, type Point } from './chartLabels';
 export { SharedTimeCursor, TimeReadout } from './SharedTimeCursor';
+export { CardBoundBox, CardTooltip } from './CardBoundBox';
+export { cardTooltipProps, useHoverOwner } from './cardTooltip';
 export { useTimeCursor, plotInset, pointerTime, nearestRow, type PlotInset } from './timeCursor';
 export { Sparkline } from './Sparkline';
 export { TrendCells } from './TrendCells';
