@@ -9,7 +9,7 @@ import {
 } from 'recharts';
 import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, formatTimeTick, gridProps,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
@@ -19,7 +19,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
 import { LogLine, LOG_DETAIL_INDENT, LOG_DETAIL_INDENT_DATED, LOG_LIST, LOG_ROW } from './LogLine';
 import { LogRangeControl } from '../logRangeControl';
-import { hasDatedTimes } from '../../../utils/incidentFormat';
+import { formatDateTimeRange, hasDatedTimes } from '../../../utils/incidentFormat';
 import { ChartGantt, ChevronDown, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { Skeleton } from '../../../components/skeleton';
@@ -201,7 +201,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       </div>
       {/* 키보드로 고른 구간 — 보이는 사용자와 스크린리더 모두에게 같은 문장 */}
       <p aria-live="polite" className="mt-1 type-caption text-text-faint tabular-nums">
-        {kbdBucket && `${formatTimeTick(kbdBucket.t)} ~ ${formatTimeTick(kbdBucket.t + bucketMs)} · ${
+        {kbdBucket && `${formatDateTimeRange(kbdBucket.t, kbdBucket.t + bucketMs)} · ${
           LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'}. Enter로 이 구간만 보기`}
       </p>
     </ChartCard>
@@ -525,7 +525,7 @@ function ServiceLogsPanel(props: Props) {
             className="max-sm:order-last"
             onClick={() => { setPicked(null); setPage(1); afterChipRemoved(); }}
           >
-            <span className="tabular-nums">{formatTimeTick(activeBucket)} ~ {formatTimeTick(activeBucket + bucketMs)}</span><span className="sr-only"> 구간 필터 해제</span>
+            <span className="tabular-nums">{formatDateTimeRange(activeBucket, activeBucket + bucketMs)}</span><span className="sr-only"> 구간 필터 해제</span>
             <X />
           </Button>
         )}

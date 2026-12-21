@@ -69,6 +69,14 @@ export function formatDateTime(value: string | number | Date): string {
   return isToday(d) ? formatClock(d, true) : `${monthDay(d)} ${formatClock(d, true)}`;
 }
 
+/** 조회 구간은 오늘과 무관하게 시작 날짜를 쓰고, 날짜가 바뀌면 끝에도 붙인다. */
+export function formatDateTimeRange(from: number, to: number, seconds = false): string {
+  const start = new Date(from);
+  const end = new Date(to);
+  const endDate = start.toDateString() === end.toDateString() ? '' : `${monthDay(end)} `;
+  return `${monthDay(start)} ${formatClock(start, seconds)} ~ ${endDate}${formatClock(end, seconds)}`;
+}
+
 /** 연도까지 쓴 전체 시각(`2026. 11. 19. 05:21:53`). 툴팁과 감사 기록처럼 정확한 시각이 필요한 자리. */
 export function formatFullDateTime(value: string | number | Date): string {
   return new Date(value).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', ...CLOCK, second: '2-digit' });

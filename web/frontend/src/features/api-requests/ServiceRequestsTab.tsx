@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Button, SearchInput, type GlobalTimeRange } from '../../components/common';
 import { api, type ApiRequest } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
-import { formatClock } from '../../utils/incidentFormat';
+import { formatDateTimeRange } from '../../utils/incidentFormat';
 import { TracePanel, type TraceTarget } from '../traces/components/TracePanel';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from './ServiceRequestTrends';
 import { ApiRequestResults } from './ApiRequestResults';
@@ -105,7 +105,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       {/* 차트에서 고른 구간은 아래 세 블록 모두에 걸린다. 칩이 그 구간을 말하고, 지우면 전체 기간으로 돌아간다. */}
       {selectedAt !== undefined && <div role="group" aria-label="고른 구간" className="flex flex-wrap items-center gap-2 type-caption text-text">
         <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border-strong bg-surface pl-2.5 pr-1 type-label-sm tabular-nums">
-          {formatClock(selectedAt)}~{formatClock(selectedAt + bucketMins * 60_000)}
+          {formatDateTimeRange(selectedAt, selectedAt + bucketMins * 60_000)}
           <button type="button" aria-label="구간 선택 해제" onClick={() => update({ at: null, page: null })}
             className="inline-flex size-5 items-center justify-center rounded-full text-text-faint hover:bg-surface-hover hover:text-text"><X className="size-3" /></button>
         </span>
@@ -137,7 +137,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       </form>
     </div>
     {filtered && <div role="group" aria-label="적용한 요청 필터" className="flex flex-wrap items-center gap-2 type-caption text-text">
-      {selectedAt !== undefined && <span className="tabular-nums">구간: {formatClock(selectedAt)}~{formatClock(selectedAt + bucketMins * 60_000)}</span>}
+      {selectedAt !== undefined && <span className="tabular-nums">구간: {formatDateTimeRange(selectedAt, selectedAt + bucketMins * 60_000)}</span>}
       {pathTemplate && <span className="break-all font-mono">Endpoint: {method} {pathTemplate}</span>}
       {search && <span className="wrap-anywhere">경로: {search}</span>}
       {status && <span>상태 코드: {status}</span>}

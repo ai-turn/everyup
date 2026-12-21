@@ -19,7 +19,7 @@ import { useMetricRead, type MetricRead, type MetricSource } from './useMetricRe
 import { MAX_PINS, STOPPED_MS, metricFlags, metricTitle } from './metricPresentation';
 import { exceeds, worstOf, type MetricJudgement } from './metricStatus';
 import { MetricExplorerControls } from './MetricExplorerControls';
-import { formatDateTime, unitGap, withUnit } from '../../utils/incidentFormat';
+import { formatDateTime, formatDateTimeRange, unitGap, withUnit } from '../../utils/incidentFormat';
 import { ChartGantt, Maximize2, Pin } from 'lucide-react';
 export type { MetricSource } from './useMetricRead';
 
@@ -204,7 +204,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
           </div>
           <div className="flex flex-wrap items-baseline gap-1.5">
             <dt>조회 구간</dt>
-            <dd>{formatTimeLabel(from)} ~ {formatTimeLabel(to)}</dd>
+            <dd>{formatDateTimeRange(from, to)}</dd>
           </div>
         </dl>
       </div>}
