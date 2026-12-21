@@ -29,7 +29,8 @@ interface Props {
 }
 
 /**
- * 상세 헤더 상태 줄(DetailMeta status)에 놓는 진행 중 장애와 최근 체크 결과.
+ * 상세 헤더 상태 줄(DetailMeta status)에 놓는 진행 중 장애와 최근 체크 결과. 장애 중에는 체크 결과(원인)를 쓰지 않는다: 본문 맨 위의
+ * 장애 요약(`IncidentFigures`)이 원인을 한 번, 더 진하게 말한다(DESIGN.md §4.7 장애 우선 배치).
  * 예전에는 "현재 상태" 카드가 따로 있었는데, 제목 둘(현재 상태·최근 체크 결과)에 헤더의 상태와
  * "마지막 확인"을 다시 말하고 있었다(2026-11-14). 조회 실패는 페이지의 실패 배너가 말한다.
  */
@@ -48,7 +49,7 @@ export function UptimeLatestCheck({ monitor, metrics, incidents, incidentsError 
           <span className="tabular-nums text-crit-text">{formatDuration(active.durationSec)}째</span>
         </Tooltip>
       )}
-      {latest && (
+      {latest && !active && (
         <span role="group" aria-label={push ? '최근 신호' : '최근 체크'} className="wrap-anywhere">
           {push ? '최근 신호' : '최근 체크'} {result}{' '}
           <Tooltip content={formatFullDateTime(latest.checkedAt)} focusable>

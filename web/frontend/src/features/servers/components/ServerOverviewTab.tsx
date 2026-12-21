@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, ResourceTable, Section, Stat, StatusLight } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, LoadErrorBanner, MetricStrip, NowBlock, ResourceTable, Section, StatusLight, type MetricCell } from '../../../components/common';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type AgentServiceFlat, type LogServiceSummary, type ObservedService } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { withUnit } from '../../../utils/incidentFormat';
-import { formatCapacity, formatCores, formatThroughput } from '../../../utils/systemTransform';
+import { formatCapacity, formatCores } from '../../../utils/systemTransform';
+import { agentSummary, ATTENTION_STATUS, directSummary, errorFigure, useRecentRequests, type RecentRequests } from '../../api-requests/recentRequestStatus';
 import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { byContainerState, containerTone } from '../../docker/containerValues';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
@@ -18,36 +19,25 @@ import { environmentState } from '../../services/environmentState';
 import { UptimeOverview } from '../../uptime/components/UptimeOverview';
 import { historySlots, historySummary, type UptimeOverviewDay } from '../../uptime/historyDays';
 import { appPath, CONNECT_STATE, SERVER_CAPABILITIES, serverPath, type ServerCapability } from '../serverPaths';
-import { capabilityTargets, capabilityUnverified, type ServerRow } from '../serverStatus';
+import { capabilityTargets, capabilityUnverified, dockerCollects, type ServerRow } from '../serverStatus';
 import { appSummary } from '../app/appTabs';
 import { IncidentBanners } from './IncidentBanners';
 import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 import { Server } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
 
-interface Kpi { label: string; value: ReactNode; unit?: string; note?: string; warn?: boolean }
-
 /**
- * 주요 지표 띠: 테두리 하나에 칸을 세로선으로 나눈다(개요의 요약 띠와 같은 틀). 칸의 글자는 공용 `Stat`, 칸 안쪽은 16px이다.
- * 기준을 넘은 칸은 색만이 아니라 라벨 옆 `▲ 확인 필요`로도 말한다(인프라 차트 머리와 같은 표시). 값과 단위는 한 덩어리로 줄을 바꾸지 않고,
- * 보조 글(코어 수, 용량)은 그 아래 자기 줄이다.
- * 한 줄로 펼칠지는 화면 폭이 아니라 띠가 놓인 자리의 폭으로 정한다(@container): 사이드바·확대에서도 칸 안의 값이 넘치지 않는다.
- * 좁으면 두 칸씩 놓고 칸 사이 선을 그리며, 홀수 개면 마지막 칸이 한 줄을 다 쓴다.
+ * 지표 띠의 `API 오류율 · 10분` 칸(요청 탭의 띠와 같은 조회·판정). 출처가 여럿이면 가장 나쁜 하나다. 요청이 적으면 오류율 대신 건수,
+ * 요청이 없으면 값이 없고, 기준을 넘으면 라벨 옆 `▲ 확인 필요`다(DESIGN.md §4.7 주요 지표 띠).
  */
-function KpiStrip({ cells }: { cells: Kpi[] }) {
-  return (
-    <section aria-label="주요 지표" className="@container rounded-lg border border-border bg-surface">
-      <div className="grid grid-cols-2 @3xl:flex @3xl:divide-x @3xl:divide-border">
-        {cells.map((cell) => (
-          <div key={cell.label} data-layout-card className="min-w-0 flex-1 border-border p-4 @max-3xl:even:border-l @max-3xl:[&:nth-child(n+3)]:border-t @max-3xl:last:odd:col-span-2">
-            <Stat label={cell.warn ? <span className="flex flex-wrap items-center gap-x-2 gap-y-intra">{cell.label}<StatusLight tone="warn" label="확인 필요" /></span> : cell.label}
-              value={cell.warn ? <span className="text-attn-text">{cell.value}</span> : cell.value} unit={cell.unit}
-              detail={cell.note && <span className="whitespace-nowrap">{cell.note}</span>} />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
+function apiCell(requests: RecentRequests): MetricCell {
+  const cell = { key: 'api', label: 'API 오류율 · 10분' };
+  if (requests.state !== 'ready') return { ...cell, value: '-', detail: requests.state === 'loading' ? '불러오는 중' : '확인 불가' };
+  const { recent, judged, of } = requests;
+  if (recent.count === 0) return { ...cell, value: '-', detail: '요청 없음' };
+  const { value, unit, few } = errorFigure(requests);
+  const detail = [`요청 ${recent.count.toLocaleString()}건`, recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`, of > 1 ? `${of}개 중 최고` : null];
+  return { ...cell, label: few ? 'API 오류 · 10분' : cell.label, status: judged.attention ? ATTENTION_STATUS : undefined, value, unit, detail: detail.filter(Boolean).join(' · ') };
 }
 
 const CONTAINER_PREVIEW = 6;
@@ -219,6 +209,11 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const offeredByGuide = (key: ServerCapability) => key !== 'uptime' && Boolean(row.targets.docker);
   const connectable = SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] === null && !unknown(key) && !offeredByGuide(key));
 
+  // 최근 10분 요청(지표 띠의 API 칸): 트레이스를 보내는 직접 연결 앱마다, Docker Collector가 요청을 모으면 그 합 하나(설치 전에는 받을 수 없다).
+  const apiIds = [...capabilityTargets(row.targets, 'api').map((app) => app.id), ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install' ? [`docker:${row.targets.docker.id}`] : [])].join(',');
+  const apiSources = useMemo(() => apiIds ? apiIds.split(',').map((id) => id.startsWith('docker:') ? agentSummary(id.slice(7)) : directSummary(id)) : [], [apiIds]);
+  const { result: requests } = useRecentRequests(apiSources, refreshToken);
+
   if (connected.length === 0 && row.containers === null) {
     return (
       // 시작점은 설치가 필요 없는 업타임 모니터와 한 번에 모으는 Docker Collector 둘이다. 나머지 기능은 바로 위 탭이 같은 일을 한다
@@ -234,20 +229,18 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   }
 
   const info = metrics?.info;
-  const cells: Kpi[] = [
-    ...(row.cpu !== undefined ? [{ label: 'CPU', value: row.cpu.toFixed(1), unit: '%', note: info ? formatCores(info.cpu.cores) || undefined : undefined, warn: row.cpu >= WARNING_PCT }] : []),
-    ...(row.memory !== undefined ? [{ label: '메모리', value: row.memory.toFixed(1), unit: '%', note: info ? formatCapacity(info.memory) || undefined : undefined, warn: row.memory >= WARNING_PCT }] : []),
-    ...(row.disk !== undefined ? [{ label: '디스크', value: row.disk.toFixed(1), unit: '%', note: info ? formatCapacity(info.disk) || undefined : undefined, warn: row.disk >= WARNING_PCT }] : []),
-    ...(info ? (() => {
-      const inbound = formatThroughput(info.network.in);
-      const outbound = formatThroughput(info.network.out);
-      // 큰 숫자가 수신인지 합계인지 헷갈리지 않게 숫자 앞에 `수신`을, 옆에 `송신`을 쓴다(이전: `3.20 MB/s` 아래 `↓ 수신 · ↑ 1.40 MB/s`).
-      return [{ label: '네트워크', value: <><span className="type-caption text-text-faint">수신 </span>{inbound.value}</>, unit: inbound.unit, note: `송신 ${withUnit(outbound.value, outbound.unit)}` }];
-    })() : []),
+  const warnAt = (pct: number) => pct >= WARNING_PCT ? { tone: 'warn' as const, label: '확인 필요' } : undefined;
+  const monitorDown = !unknown('uptime') && row.issues.some((issue) => issue.kind === 'monitor' && issue.state === 'error');
+  // 증상(RED) 먼저, 원인(USE) 뒤: 업타임 → API 오류율 → CPU → 메모리 → 디스크(DESIGN.md §4.7). 네트워크는 인프라 추세와 인프라 탭이 말한다.
+  const cells: MetricCell[] = [
     // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
-    // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간은 보조 줄에 둔다.
-    ...(row.uptime !== undefined ? [{ label: '업타임 · 90일', value: row.uptime.toFixed(2), unit: '%',
-      note: [row.uptime24h !== undefined ? `24시간 ${row.uptime24h.toFixed(2)}%` : null, row.targets.monitors.length > 1 ? `모니터 ${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
+    // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간은 보조 줄에 둔다. 진행 중 장애면 라벨 옆 `■ 장애`이고 값은 칠하지 않는다.
+    ...(row.uptime !== undefined ? [{ key: 'uptime', label: '업타임 · 90일', value: row.uptime.toFixed(2), unit: '%', status: monitorDown ? { tone: 'error' as const, label: '장애' } : undefined,
+      detail: [row.uptime24h !== undefined ? `24시간 ${row.uptime24h.toFixed(2)}%` : null, row.targets.monitors.length > 1 ? `모니터 ${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
+    ...(apiSources.length > 0 ? [apiCell(requests)] : []),
+    ...(row.cpu !== undefined ? [{ key: 'cpu', label: 'CPU', value: row.cpu.toFixed(1), unit: '%', detail: info ? formatCores(info.cpu.cores) : undefined, status: warnAt(row.cpu) }] : []),
+    ...(row.memory !== undefined ? [{ key: 'memory', label: '메모리', value: row.memory.toFixed(1), unit: '%', detail: info ? formatCapacity(info.memory) : undefined, status: warnAt(row.memory) }] : []),
+    ...(row.disk !== undefined ? [{ key: 'disk', label: '디스크', value: row.disk.toFixed(1), unit: '%', detail: info ? formatCapacity(info.disk) : undefined, status: warnAt(row.disk) }] : []),
   ];
   // 이전에 불러온 대상 목록의 장애를 지금의 장애처럼 띄우지 않는다.
   const issues = row.issues.filter((issue) => issue.state === 'error' && !(issue.kind === 'monitor' && unknown('uptime'))).slice(0, 3);
@@ -259,8 +252,8 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
 
   const guide = setupGuide ? [{ key: 'guide', node: setupGuide }] : [];
   const incident = issues.length > 0;
-  const banner = incident ? [{ key: 'incidents', node: <IncidentBanners issues={issues} /> }] : [];
-  const kpi = cells.length > 0 ? [{ key: 'kpi', node: <KpiStrip cells={cells} /> }] : [];
+  const banner = incident ? [<IncidentBanners key="incidents" issues={issues} />] : [];
+  const kpi = cells.length > 0 ? [<MetricStrip key="kpi" label="주요 지표" cells={cells} />] : [];
   const containers = row.containers !== null && (!dockerInstalling || row.targets.apps.length > 0) ? [{ key: 'containers', node: <ContainersSection row={row} onRetry={onRetry} /> }] : [];
   // 개요의 인프라는 120px 추세 네 칸 한 줄이다(요약). 기간 선택과 자세한 2×2 차트는 인프라 탭이고, 기간은 제목 옆 메타로 말한다.
   // 2×2 큰 차트를 두면 로그·업타임이 첫 화면 밖(y≈1190)으로 밀렸다(2026-12-18 데스크톱 점검).
@@ -278,9 +271,15 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
       </div>
     </div>
   ) }] : [];
-  // 장애 우선 배치(DESIGN.md §4.7): 장애가 있으면 배너 → 컨테이너(장애 행과 재시작) → 자원 띠, 정상이면 자원 띠 → 컨테이너다.
-  // 그 뒤는 늘 로그·업타임 → 자원 추세다: 원인을 확인할 로그와 업타임이 첫 화면 안에 있고, 추세는 자원 띠의 보조다.
-  const blocks = [...(incident ? [...banner, ...containers, ...kpi] : [...kpi, ...containers]), ...logsUptime, ...trends];
+  // 장애 우선 배치(DESIGN.md §4.7): 제목 없는 '지금 상태'(배너 → 지표 띠, 사이 16px, 뒤 40px)가 맨 위이고, 그 뒤는 상태와 상관없이
+  // 컨테이너 → 로그·업타임 → 자원 추세다. 장애 컨테이너는 배너가 `컨테이너 보기`로 가리킨다. 장애일 때 컨테이너를 띠 앞에 두었더니
+  // 제목 없는 띠가 컨테이너 표의 마지막 줄처럼 읽혔다(2026-12-20).
+  const rest = [...containers, ...logsUptime, ...trends];
+  const blocks = [{ key: 'body', node: (
+    <NowBlock now={[...banner, ...kpi]}>
+      {rest.length > 0 && <div className="flex flex-col gap-section">{rest.map(({ key, node }) => <div key={key} className="contents">{node}</div>)}</div>}
+    </NowBlock>
+  ) }];
   const connect = isAdmin && (connectable.length > 0 || onInstallDocker) ? [{ key: 'connect', node: (
     <section aria-labelledby="server-connectable" className="space-y-label">
       <h2 id="server-connectable" className="type-section-title text-text">연결할 수 있는 기능</h2>

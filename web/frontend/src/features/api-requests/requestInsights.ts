@@ -21,15 +21,22 @@ export function recentWindow(now = Date.now()): RequestWindow {
 
 export interface RecentVerdict {
   /**
-   * 평소(지난주 같은 시간)와 견준 판정. 임계 판정이 아니라 비교라 상태 모양(장애·정상)을 붙이지 않는다(DESIGN.md §5.2).
+   * 평소(지난주 같은 시간)와 견준 판정. 비교라 상태 모양을 붙이지 않고 중립 아이콘이다(DESIGN.md §4.2 요청 화면).
    * 비교할 평소 값이 없거나 요청이 없으면 비운다(모르는 것을 평소 수준이라 하지 않는다).
    */
-  verdict: '평소보다 높음' | '오류율 높음' | '평소 수준' | null;
+  verdict: '평소보다 높음' | '평소 수준' | null;
+  /** `평소보다 높음`의 까닭이 오류율이면 'errorRate', 응답 시간만이면 'p95'. 판정 글이 그 칸 아래에 선다. */
+  on: 'errorRate' | 'p95' | null;
   errorRate: number | null;
+  /** 기준 초과(`▲ 확인 필요`): 오류율이 `ATTENTION_ERROR_RATE` 이상이다(표본이 `MIN_RATE_REQUESTS`건 이상일 때만). */
+  attention: boolean;
 }
 
-/** 이 오류율(%) 이상이면 평소를 넘지 않아도 `평소 수준`이라 하지 않는다. */
-export const ABSOLUTE_HIGH_ERROR_RATE = 20;
+/**
+ * API 오류율의 기준(%). 넘으면 상태 모양 `▲ 확인 필요`다(오너 결정 2026-12-20, DESIGN.md §5.2). 서버 개요의 지표 띠, API 요청 탭의 띠,
+ * 앱 머리말이 이 값 하나를 쓴다. 평소와 견준 판정과 별개라 지난주도 높았어도 확인 필요다.
+ */
+export const ATTENTION_ERROR_RATE = 20;
 
 /**
  * 요청이 이보다 적으면 오류율(%)로 말하지 않고 건수로 말하며 판정을 붙이지 않는다.
@@ -46,21 +53,21 @@ export function fewRequestsText(count: number, errorCount: number): string | nul
 /**
  * 최근 10분을 평소와 견준다. 오류율이 1% 이상이면서 평소의 두 배 이상이거나, p95가 평소의 두 배 이상이면 평소보다 높음.
  * 평소 값이 없으면 오류율 1% 이상만 본다.
- * 평소를 넘지 않아도 오류율이 20% 이상이면 `오류율 높음`이다: 평소도 높았다는 것이 지금 괜찮다는 뜻은 아니다.
+ * 오류율이 기준(20%) 이상이면 판정과 별개로 확인 필요(`attention`)이고 `평소 수준`이라 하지 않는다: 평소도 높았다는 것이 지금 괜찮다는 뜻은 아니다.
  * 요청이 없으면 판정하지 않는다. 0건은 "이상 없음"이 아니다(DESIGN.md §2.8). 요청이 `MIN_RATE_REQUESTS`건 미만이어도 판정하지 않는다.
  */
 export function judgeRecent(recent: RecentStats, baseline: Baseline): RecentVerdict {
-  if (recent.count === 0) return { verdict: null, errorRate: null };
+  if (recent.count === 0) return { verdict: null, on: null, errorRate: null, attention: false };
   const errorRate = Math.round((recent.errorCount / recent.count) * 1000) / 10;
   // 표본이 적으면 판정하지 않는다: 몇 건으로는 평소보다 높은지도, 오류율이 높은지도 말할 수 없다(수치는 건수로 쓴다).
-  if (recent.count < MIN_RATE_REQUESTS) return { verdict: null, errorRate };
+  if (recent.count < MIN_RATE_REQUESTS) return { verdict: null, on: null, errorRate, attention: false };
+  const attention = errorRate >= ATTENTION_ERROR_RATE;
   const errorsHigh = errorRate >= 1 && (baseline.errorRate === null || errorRate >= 2 * baseline.errorRate);
   const latencyHigh = recent.p95 !== null && baseline.p95 !== null && recent.p95 >= 2 * baseline.p95;
-  if (errorsHigh || latencyHigh) return { verdict: '평소보다 높음', errorRate };
-  // 평소도 오류가 많았으면 2배 규칙이 성립하지 않는다(평소 60%면 100%도 2배가 아니다). 그래도 평소 수준이라 하지 않는다.
-  if (errorRate >= ABSOLUTE_HIGH_ERROR_RATE) return { verdict: '오류율 높음', errorRate };
-  const known = baseline.errorRate !== null || baseline.p95 !== null;
-  return { verdict: known ? '평소 수준' : null, errorRate };
+  if (errorsHigh || latencyHigh) return { verdict: '평소보다 높음', on: errorsHigh ? 'errorRate' : 'p95', errorRate, attention };
+  // 평소도 오류가 많았으면 2배 규칙이 성립하지 않는다(평소 60%면 100%도 2배가 아니다). 기준을 넘었으면 평소 수준이라 하지 않는다.
+  const known = !attention && (baseline.errorRate !== null || baseline.p95 !== null);
+  return { verdict: known ? '평소 수준' : null, on: known ? 'errorRate' : null, errorRate, attention };
 }
 
 /** 차트에서 고른 구간의 창. 아래 오류 묶음·Endpoint·요청 목록이 이 창으로 좁아진다. */

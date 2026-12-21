@@ -1,0 +1,74 @@
+import { useMemo } from 'react';
+import { Equal, TrendingUp } from 'lucide-react';
+import { Button, MetricStrip, StatusLight, type MetricCell } from '../../components/common';
+import { StatusShape } from '../../components/common/StatusShape';
+import { Skeleton } from '../../components/skeleton';
+import { withUnit } from '../../utils/incidentFormat';
+import { fewRequestsText, RECENT_MINUTES, type RecentVerdict } from './requestInsights';
+import { ATTENTION_STATUS, errorFigure, useRecentRequests, type SummaryFetch } from './recentRequestStatus';
+
+/** 지난주와 견준 판정(`평소보다 높음`·`평소 수준`). 비교라 상태 모양이 아니라 중립 아이콘이다. */
+function VerdictNote({ judged }: { judged: RecentVerdict }) {
+  if (!judged.verdict) return null;
+  const Icon = judged.verdict === '평소보다 높음' ? TrendingUp : Equal;
+  return <span className="inline-flex items-center gap-1.5"><Icon aria-hidden="true" />{judged.verdict}</span>;
+}
+
+function FailedLine({ retry }: { retry: () => void }) {
+  return (
+    <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="inline-flex items-center gap-2"><StatusShape tone="idle" /><span className="type-label text-text">최근 {RECENT_MINUTES}분 확인 불가</span></span>
+      <Button variant="ghost" size="sm" onClick={retry}>다시 시도</Button>
+    </p>
+  );
+}
+
+/**
+ * 최근 10분 요청(RED)의 지표 띠: 요청 · 오류율 · p95 세 칸(G19 순서). 기간 선택과 무관하고, 아래 차트 머리의 기간 합계와 무게를 가른다.
+ * 오류율이 기준을 넘으면 그 칸 라벨 옆에 `▲ 확인 필요`, 지난주와 견준 판정은 그 까닭의 칸 아래 줄이다(DESIGN.md §4.2 요청 화면).
+ * API 요청 탭(서버·앱·컨테이너)과 컨테이너 개요가 쓴다.
+ */
+export function RecentRequestStrip({ fetchSummary, refreshKey }: { fetchSummary: SummaryFetch; refreshKey?: number }) {
+  const fetches = useMemo(() => [fetchSummary], [fetchSummary]);
+  const { result, retry } = useRecentRequests(fetches, refreshKey);
+  return <RecentRequestCells result={result} retry={retry} />;
+}
+
+export function RecentRequestCells({ result, retry }: ReturnType<typeof useRecentRequests>) {
+  if (result.state === 'loading') return <Skeleton className="h-24 rounded-lg" label={`최근 ${RECENT_MINUTES}분 요청을 불러오는 중`} />;
+  if (result.state === 'failed') return <FailedLine retry={retry} />;
+  const { recent, judged } = result;
+  const errors = errorFigure(result);
+  const note = (on: RecentVerdict['on']) => judged.on === on ? <VerdictNote judged={judged} /> : undefined;
+  const cells: MetricCell[] = [
+    { key: 'count', label: `요청 · 최근 ${RECENT_MINUTES}분`, value: recent.count.toLocaleString(), unit: '건' },
+    { key: 'errors', label: errors.few ? '오류' : '오류율', status: judged.attention ? ATTENTION_STATUS : undefined, value: errors.value, unit: errors.unit, detail: note('errorRate') },
+    { key: 'p95', label: 'p95', value: recent.p95 === null ? '-' : recent.p95.toLocaleString(), unit: recent.p95 === null ? undefined : 'ms', detail: note('p95') },
+  ];
+  // 한 줄이던 때와 같이 갱신된 값을 화면 낭독기가 알린다(role=status).
+  return <div role="status"><MetricStrip label={`최근 ${RECENT_MINUTES}분 요청`} cells={cells} /></div>;
+}
+
+/**
+ * 앱 머리말 상태 줄의 RED 한 줄: `최근 10분 · 요청 73건 · 오류율 41.1% · p95 1,032 ms`. 오류율이 기준을 넘으면 앞에 `▲ 확인 필요`다.
+ * 수집 상태(`수집 중`)는 건강이 아니라 정상 모양을 싣지 않는다(DESIGN.md §4.7 대상 상세의 틀).
+ */
+export function RecentRequestLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFetch; refreshKey?: number }) {
+  const fetches = useMemo(() => [fetchSummary], [fetchSummary]);
+  const { result } = useRecentRequests(fetches, refreshKey);
+  if (result.state === 'loading') return null;
+  if (result.state === 'failed') return <span>최근 {RECENT_MINUTES}분 확인 불가</span>;
+  const { recent, judged } = result;
+  // 요청이 적으면 `3건 중 1건 실패`가 요청 수와 오류를 함께 말한다.
+  const few = fewRequestsText(recent.count, recent.errorCount);
+  const counts = few ? [few] : [`요청 ${recent.count.toLocaleString()}건`, recent.errorCount === 0 ? '오류 0건' : `오류율 ${judged.errorRate}%`];
+  const figures = recent.count === 0 ? ['요청 없음']
+    : [...counts, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
+  return (
+    <>
+      {judged.attention && <StatusLight {...ATTENTION_STATUS} />}
+      <span className="type-label tabular-nums text-text">{[`최근 ${RECENT_MINUTES}분`, ...figures].join(' · ')}</span>
+      <VerdictNote judged={judged} />
+    </>
+  );
+}

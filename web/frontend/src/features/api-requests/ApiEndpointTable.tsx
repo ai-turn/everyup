@@ -5,7 +5,7 @@ import { api, type ApiEndpointStat, type ApiEndpointStats } from '../../services
 import { getErrorMessage } from '../../utils/errors';
 import { formatFullDateTime, formatIncidentTime, withUnit } from '../../utils/incidentFormat';
 import type { TraceTarget } from '../traces/components/TracePanel';
-import { ABSOLUTE_HIGH_ERROR_RATE, fillSlots } from './requestInsights';
+import { ATTENTION_ERROR_RATE, fillSlots } from './requestInsights';
 import type { RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
 
@@ -113,7 +113,7 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
             </td>
             <td className={`${numberCell} text-text`}>{firstLine(row.count.toLocaleString())}</td>
             {/* 오류율은 높음 기준(최근 판정과 같은 20%) 이상일 때만 빨강이다. 오류가 있었다는 사실은 추이 칸이 말한다: 4.8%와 22.6%가 같은 빨강이면 급한 행을 고르지 못했다. */}
-            <td className={`${numberCell} ${rate(row) >= ABSOLUTE_HIGH_ERROR_RATE ? 'text-crit-text' : 'text-text'}`}>{firstLine(`${rate(row).toFixed(1)}%`)}</td>
+            <td className={`${numberCell} ${rate(row) >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}`}>{firstLine(`${rate(row).toFixed(1)}%`)}</td>
             <td className={`hidden ${numberCell} text-text @xl:table-cell`}>{firstLine(latency)}</td>
             <td className="hidden px-4 cell @3xl:table-cell">{firstLine(<TrendCells values={fillSlots(row.series, series, bucketMins, point => point.errorCount, 0)} mark={LEVEL_MARK.error} />)}</td>
             <td className="hidden px-4 cell @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, series, bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
