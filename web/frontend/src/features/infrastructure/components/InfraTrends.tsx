@@ -18,7 +18,7 @@ import {
 } from 'recharts';
 import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_STRIP_HEIGHT, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartStats, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
+  CHART_HEIGHT, CHART_MARGIN, CHART_STRIP_HEIGHT, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, ChartTooltip, areaGradient, areaProps, formatAxisValue,
   gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme, type TooltipPayloadItem,
 } from '../../../components/charts';
@@ -106,7 +106,8 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
   // 컨테이너 페이지에서만 제목을 둔다. 수치가 컨테이너가 아니라 그 호스트의 것이라 제목이 범위를 말한다.
   if (!showHeading) return content;
   const over = overUsage(charts);
-  return <Section title="호스트 인프라" meta={controls ?? rangeLabel[range]} description={over.length ? <OverUsage over={over} /> : undefined}>{content}</Section>;
+  return <Section title="호스트 인프라" meta={controls ? undefined : rangeLabel[range]} actions={controls}
+    description={over.length ? <OverUsage over={over} /> : undefined}>{content}</Section>;
 }
 
 /** 기준(70%)을 넘은 사용률. 제목 아래에 `메모리 72.8%`로 먼저 보이고, 누르면 그 차트로 간다(휴대폰에서 메모리 차트는 첫 화면 밖이다). */
@@ -216,6 +217,7 @@ function TrendCard({
   const peak = single && usage && maxVal > current ? curves[0].find(([, value]) => value === maxVal) : undefined;
   const peaks = peak ? [{ id: 'peak', text: `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)} · ${formatTimeTick(peak[0])}`, points: [peak] }] : [];
   const outages = incidentSpans(incidents, domain);
+  const inset = compact ? STRIP_INSET : INSET;
   const stroke = single && usage ? thresholdStroke(`${gradientId}-stroke`, allValues, [
     ...thresholds,
     { id: 'usage-warning', operator: 'gte', threshold: WARNING_PCT, severity: 'warning' },
@@ -251,8 +253,9 @@ function TrendCard({
           onMouseEnter={() => onHover(chart.title)}
           onMouseLeave={() => onHover(null)}
         >
+          {outages.length > 0 && <ChartSpanRow left={inset.left} right={inset.right} x={domain} spans={outages} />}
           {/* 그림의 눈금 숫자는 읽히지 않는다. 값은 아래 글 줄(방향키)이 읽는다. */}
-          <div aria-hidden="true" data-plot>
+          <div aria-hidden="true" className="relative" data-plot>
           <ResponsiveContainer width="100%" height={compact ? CHART_STRIP_HEIGHT : CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
             <ComposedChart data={rows} syncId="infra-trends" margin={CHART_MARGIN} accessibilityLayer={false}>
               <CartesianGrid {...gridProps(theme)} />
@@ -287,8 +290,8 @@ function TrendCard({
               {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke="var(--control-border)" strokeDasharray="3 3" />}
             </ComposedChart>
           </ResponsiveContainer>
+          <ChartAnnotations inset={inset} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single ? peaks : endLabels} spans={gap ? [gap] : []} />
           </div>
-          <ChartAnnotations inset={compact ? STRIP_INSET : INSET} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single ? peaks : endLabels} spans={[...outages, ...(gap ? [gap] : [])]} />
           <ChartKeyboardReadout>
             {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
           </ChartKeyboardReadout>

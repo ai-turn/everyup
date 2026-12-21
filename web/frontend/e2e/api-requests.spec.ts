@@ -82,7 +82,8 @@ async function mockApi(page: Page, state: ApiState) {
         && (!url.searchParams.get('minStatus') || row.statusCode >= Number(url.searchParams.get('minStatus')))
         && (!url.searchParams.get('maxStatus') || row.statusCode <= Number(url.searchParams.get('maxStatus'))));
       const offset = Number(url.searchParams.get('offset') ?? 0);
-      data = { data: rows.slice(offset, offset + 25), total: rows.length };
+      const limit = Number(url.searchParams.get('limit') ?? 25);
+      data = { data: rows.slice(offset, offset + limit), total: rows.length };
     }
     else if (path.endsWith('/setup-status')) {
       const receipt = (signal: string) => ({ serviceName: service.name, signal, firstReceivedAt: new Date().toISOString(), lastReceivedAt: new Date().toISOString() });

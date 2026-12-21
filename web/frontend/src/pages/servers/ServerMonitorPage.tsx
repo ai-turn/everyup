@@ -1,8 +1,6 @@
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { incidentRange } from '../../features/incidents/incidentRange';
-import { ongoingOutage } from '../../features/uptime/uptimeState';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadErrorBanner, parseTimeRange, type GlobalTimeRange } from '../../components/common';
 import { MoveTargetDialog } from '../../features/servers/components/MoveTargetDialog';
@@ -79,10 +77,7 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
   const serverId = row.server.id;
   const list = serverPath(serverId, 'uptime');
   // 기간은 주소에 둔다(앱 페이지와 같다).
-  const monitor = row.targets.monitors.find((item) => item.id === monitorId);
-  const outage = monitor && ongoingOutage(monitor);
-  const [openedAt] = useState(Date.now);
-  const range = parseTimeRange(searchParams.get('range')) ?? (outage ? incidentRange(outage.startedAt, openedAt) : '6h');
+  const range = parseTimeRange(searchParams.get('range'));
   const setRange = (next: GlobalTimeRange) => {
     const params = new URLSearchParams(searchParams);
     params.set('range', next);

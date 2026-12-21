@@ -50,11 +50,12 @@ const WEEK_MS = 7 * 24 * 3600_000;
  * p95 단이 92px일 때 플롯이 48px이라 급등이 납작했다(2026-12-19).
  */
 const LINE_HEIGHT = 120;
+const ERROR_HEIGHT = 72;
 /** 요청 수 축의 최소 상한(건). 1건이 플롯을 꽉 채운 막대가 되어 큰 사건처럼 보였다(표의 `TrendCells` minScale과 같은 생각). */
 const MIN_COUNT_SCALE = 4;
 /** 두 단의 Y축 폭. 같아야 두 플롯의 시간축이 한 줄에 선다(장애 띠 라벨의 위치 계산도 이 값을 쓴다). */
 const Y_WIDTH = 52;
-/** 위 단의 0 눈금과 아래 단의 맨 위 눈금 사이에는 아래 단 이름(`p95 응답 시간 · ms`) 줄이 선다. */
+/** 위 단의 0 눈금과 아래 단의 맨 위 눈금 사이에는 아래 단 이름(`응답 시간 · ms`) 줄이 선다. */
 const BAR_MARGIN = { ...CHART_MARGIN, bottom: 6 } as const;
 const LINE_MARGIN = CHART_MARGIN;
 const BAR_INSET = plotInset(BAR_MARGIN, Y_WIDTH, 0);
@@ -349,7 +350,7 @@ function ServiceRequestTrends({
             <div className="relative" {...hover.bind('errors')}>
               <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율 · %</p>
               <div className="relative" data-plot>
-                <ResponsiveContainer width="100%" height={anyLatency ? 72 : LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+                <ResponsiveContainer width="100%" height={anyLatency ? ERROR_HEIGHT : LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                   <ComposedChart data={data} margin={anyLatency ? BAR_MARGIN : LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                     <CartesianGrid {...gridProps(theme)} />
                     <XAxis {...timeXAxisProps(theme, timeWindow)} hide={anyLatency} />
@@ -364,7 +365,7 @@ function ServiceRequestTrends({
             </div>
             {anyLatency && (
               <div className="relative" {...hover.bind('latency')}>
-              {/* 단 이름: 두 단의 눈금(건과 ms)이 이어 붙어 `0` 바로 아래 `10,000`이 같은 축처럼 읽혔다. 단위도 여기에 한 번 쓴다. */}
+              {/* 단 이름: 서로 다른 단의 눈금이 이어 붙어 `0` 바로 아래 `10,000`이 같은 축처럼 읽혔다. 단위도 여기에 한 번 쓴다. */}
               <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간 · ms</p>
               <div className="relative" data-plot>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
@@ -372,7 +373,7 @@ function ServiceRequestTrends({
                   <CartesianGrid {...gridProps(theme)} />
                   <XAxis {...timeXAxisProps(theme, timeWindow)} />
                   {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 글자가 겹쳤다.
-                      눈금은 차트 머리의 `p95 최고 1,032ms`와 같은 쉼표 숫자이고 단위는 단 이름(`p95 응답 시간 · ms`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
+                      눈금은 차트 머리의 `p95 최고 1,032ms`와 같은 쉼표 숫자이고 단위는 단 이름(`응답 시간 · ms`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
                   <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v: number) => v.toLocaleString()} />
                   {tooltip('latency')}
                   {marks}
@@ -385,9 +386,9 @@ function ServiceRequestTrends({
               </ResponsiveContainer>
               <ChartAnnotations inset={LINE_INSET} x={timeWindow} y={latencyAxis(maxLatency).domain}
                 curves={[p50, p95, prevP95]} ends={[
-                  { id: 'p50', text: 'p50', points: p50 },
-                  { id: 'p95', text: 'p95', points: p95 },
-                  ...(prevP95s.length > 0 ? [{ id: 'prev', text: '지난주', points: prevP95 }] : []),
+                  { id: 'p95', text: 'p95', points: p95, swatch: { color: theme.primaryColor, dash: getSeriesDash(1) } },
+                  { id: 'p50', text: 'p50', points: p50, swatch: { color: theme.primaryColor } },
+                  ...(prevP95s.length > 0 ? [{ id: 'prev', text: '지난주', points: prevP95, swatch: { color: theme.tickColor, dash: '4 3' } }] : []),
                 ]} />
               </div>
               </div>

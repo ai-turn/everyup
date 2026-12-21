@@ -78,6 +78,7 @@ export function IncidentAckPage() {
   };
   const chartRange = range ?? incidentRange(incident.startedAt, openedAt);
   const status = incidentTone(incident);
+  const startTone = incidentTone({ severity: incident.severity }).tone;
   const facts = incidentFacts(incident);
   const toHistory = incident.targetPath.startsWith('/alerts');
   // 대상이 곧 서버(호스트의 자원 규칙)면 서버 행을 두지 않는다. 같은 이름이 제목과 속성에 두 번 나온다.
@@ -108,7 +109,7 @@ export function IncidentAckPage() {
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
           업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세다. API 요청 규칙은 대상이 하나가 아니라 기록만 둔다. */}
       <div className="space-y-section">
-        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={incidentTone({ severity: incident.severity }).tone} />
+        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={startTone} />
         {incident.kind === 'outage'
           ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
               source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, endedAt: incident.resolvedAt, active: open,
@@ -117,7 +118,7 @@ export function IncidentAckPage() {
             }]} />
           : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} range={chartRange} onRangeChange={setRange} incident={{
             id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
-            label: incident.severity === 'critical' ? '장애' : '기준 초과', tone: incident.severity === 'critical' ? 'crit' : 'attn',
+            label: startTone === 'warn' ? '기준 초과' : '장애', tone: startTone === 'warn' ? 'attn' : 'crit',
           }} />}
       </div>
     </div>
