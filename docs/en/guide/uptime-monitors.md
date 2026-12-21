@@ -80,8 +80,8 @@ HTTP or TCP method and check address. View Docker Collector response checks and 
 the server's **컨테이너** (Containers) tab.
 
 Counts for **장애** (down), **정상** (healthy), **확인 대기** (pending), and **일시정지** (paused) appear
-at the top. Click a count to filter by that state. Compare monitor names, check addresses, 24-hour
-uptime, and average response times in the list.
+at the top. Click a count to filter by that state. Compare monitor names, check addresses, 90-day
+uptime (24 hours on the line below), 24-hour average response times, and the last 10 checks in the list.
 
 The list and the monitor page refresh automatically every **30 seconds** by default. Check the last
 successful refresh time, turn automatic refresh off, or click **새로고침** (Refresh) to refresh manually.
@@ -97,9 +97,9 @@ Use **일시정지** (Pause) to stop checks and **재개** (Resume) to restart t
 **수정** (Edit) on the connection line, and the more (⋮) menu for **다른 서버로 옮기기** (Move to another server)
 or **삭제** (Delete).
 
-The monitor page's **응답 시간** (Response time) chart defaults to the last **6 hours**. Select
-**1h**, **6h**, or **24h** at the right of the page header for averages in 2-, 5-, or 20-minute buckets. Response times average
-successful checks only. The summary shows the selected period's average, total checks, and failed checks.
+The monitor page’s **체크 응답 시간** (Check response time) chart defaults to the last **6 hours**. Use the
+controls in the card to select **1 hour**, **6 hours**, or **24 hours** for averages in 2-, 5-, or 20-minute buckets.
+The summary shows failed checks out of the total, plus the mean and p95 for successful responses.
 
 Hover over the chart, or focus it and use the left and right arrow keys, to inspect a bucket's
 average and check/failure counts. Confirmed outages have a shaded background. Missing collection
@@ -111,8 +111,8 @@ is not represented as an outage or a 0ms response.
 Work that EveryUp cannot check from outside, such as backups and cron jobs, can report in instead: the
 job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp records an outage.
 
-![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 24-hour and 30-day uptime, 90-day bars with 4 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-light.webp){.only-light width=745 height=813}
-![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 24-hour and 30-day uptime, 90-day bars with 4 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=745 height=813}
+![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 90-day uptime (30 days and 24 hours below it), 90-day bars with 5 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-light.webp){.only-light width=745 height=873}
+![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 90-day uptime (30 days and 24 hours below it), 90-day bars with 5 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=745 height=873}
 
 1. In **업타임 모니터 추가** (Add uptime monitor), set **체크 방식** (Check type) to **하트비트 (작업이 신호를 보냄)** (Heartbeat).
 2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).
@@ -136,7 +136,7 @@ leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops worki
 - **When it is down**: if no signal arrives within last signal + job interval + grace period, EveryUp records one failure and opens an outage.
   While the job stays silent, another failure is recorded every job interval. The next signal recovers it.
 - After EveryUp restarts, the wait starts again from that moment, so signals sent while EveryUp was down do not count as missed.
-- Results are stored like any other uptime monitor's, so 24-hour and 30-day uptime, the 90-day bar, outage history, and uptime alert rules all work.
+- Results are stored like any other uptime monitor's, so 90-day uptime (with 30 days and 24 hours), the 90-day bar, outage history, and uptime alert rules all work.
   A heartbeat has no response time, so the response time chart is not shown.
 - Signals sent while the monitor is **일시정지** (Paused) get `200` and are not recorded, so the job does not fail.
 

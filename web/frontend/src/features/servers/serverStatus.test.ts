@@ -204,4 +204,12 @@ describe('Docker Collector capabilities and container failures', () => {
     expect(row.cause?.text).toBe('web 응답 없음: dial tcp: refused');
     expect(row.issues[0].detail).toBe('응답 없음');
   });
+
+  it('lists the outage before what only needs attention, whatever the target kind', () => {
+    // 종류 순(인프라 → 컨테이너)이면 개요 원인 칸이 `메모리 80.0%(기준 70%), web 응답 없음`으로 장애 까닭이 뒤였다.
+    const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], agents: [environment],
+      infrastructure: [host({ serverId: 'agent_1', memoryUsage: 80 })],
+      services: [{ agentId: 'agent_1', agentName: 'prod-server', key: 'web', name: 'web', checkType: 'http', endpoint: '', healthy: false, seen: true }] as never });
+    expect(row.issues.map((issue) => [issue.kind, issue.state])).toEqual([['container', 'error'], ['infrastructure', 'warn']]);
+  });
 });

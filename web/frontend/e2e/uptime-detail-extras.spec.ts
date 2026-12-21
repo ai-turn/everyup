@@ -68,12 +68,13 @@ test('a failed outage history or 30-day summary says so in place instead of look
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
   await expect(section.getByText('장애 이력을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(section.getByText('최근 90일 동안 기록된 장애가 없습니다')).toHaveCount(0);
-  await expect(section.locator('dl > div').filter({ hasText: '30일 업타임' }).locator('dd')).toContainText('확인 불가');
+  // 30일은 90일 업타임 아래 보조 줄이다.
+  await expect(section.locator('dl > div').filter({ hasText: '90일 업타임' })).toContainText('30일 확인 불가');
 
   state.failures.clear();
   await section.getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(section.getByText('최근 90일 동안 기록된 장애가 없습니다')).toBeVisible();
-  await expect(section.locator('dl > div').filter({ hasText: '30일 업타임' }).locator('dd')).toContainText('50.00%');
+  await expect(section.locator('dl > div').filter({ hasText: '90일 업타임' })).toContainText('30일 50.00%');
 });
 
 test('outage history merges outages with failures that never became one, and filters by kind and day', async ({ page }) => {

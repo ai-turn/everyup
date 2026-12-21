@@ -236,9 +236,9 @@ export const targetCountLabels = (counts: TargetCounts): string[] =>
   ([['업타임 모니터', counts.monitors], ['앱', counts.apps], ['인프라 리소스', counts.infrastructure]] as const)
     .filter(([, count]) => count > 0).map(([label, count]) => `${label} ${count}개`);
 
-// 앱 페이지의 첫 탭은 로그 > 메트릭 > API 요청 순서로 고른다.
+// 앱 페이지의 첫 탭은 API 요청 > 로그 > 메트릭 순서로 고른다(증상 먼저, DESIGN.md §4.7).
 export const appCapability = (app: ObservedService): 'logs' | 'api' | 'metrics' =>
-  app.signals.includes('logs') ? 'logs' : app.signals.includes('metrics') ? 'metrics' : 'api';
+  app.signals.includes('traces') ? 'api' : app.signals.includes('logs') ? 'logs' : app.signals.includes('metrics') ? 'metrics' : 'api';
 
 const SIGNAL_OF: Record<'logs' | 'api' | 'metrics', ObservedService['signals'][number]> = { logs: 'logs', api: 'traces', metrics: 'metrics' };
 
@@ -406,7 +406,9 @@ export function buildServerRows(input: {
       targets: { monitors, apps, infrastructure, docker, containers },
       state,
       cause: culprit && { text: culprit.text, to: culprit.to },
-      issues: candidates.filter((candidate): candidate is TargetIssue => candidate.state === 'error' || candidate.state === 'warn'),
+      // 장애 → 확인 필요 순, 같은 상태 안에서는 대상 종류 순(sort는 안정 정렬): 개요 원인 칸이 장애 까닭부터 읽힌다.
+      issues: candidates.filter((candidate): candidate is TargetIssue => candidate.state === 'error' || candidate.state === 'warn')
+        .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]),
       capabilities: {
         uptime: worst(current.monitors.map((monitor) => monitorState(monitor).state)),
         infrastructure: current.infrastructure ? infrastructureState(current.infrastructure).state : null,

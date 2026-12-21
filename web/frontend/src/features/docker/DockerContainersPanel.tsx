@@ -168,7 +168,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
 
       {shown && <>
         {/* 90일 체크 기록은 낮고 넓은 막대라 폭 전체 한 줄이다. */}
-        <Section title="컨테이너 응답률" meta="90일">
+        <Section title="컨테이너 응답률">
           <AgentCheckHistoryBar agentId={agentId} refreshKey={refreshToken} headingLevel="h3" />
         </Section>
 

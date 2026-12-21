@@ -73,7 +73,8 @@ test('[12] Docker data sources show loading until their own requests complete', 
   try {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'Docker API', exact: true })).toBeVisible();
-    await expect(kpis(page).locator('dd')).toHaveText(['-', '-']);
+    // 큰 수치는 90일 응답률 하나이고 30일·24시간은 그 아래 보조 줄이다(불러오는 동안은 줄이 없다).
+    await expect(kpis(page).locator('dd')).toHaveText(['-']);
     await expect(page.getByText('이벤트 없음', { exact: true })).toHaveCount(0);
     gate.resolve();
     await expect(kpis(page).locator('dd').first()).toHaveText('90.00%');

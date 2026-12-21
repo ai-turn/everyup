@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UptimeOverview } from './UptimeOverview';
+import { uptimeKpis } from '../uptimeKpis';
 import { api, type ServiceUptimeDay } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 
@@ -45,9 +46,9 @@ export function AgentCheckHistoryBar({ agentId, refreshKey, className, headingLe
       error={error}
       retrying={loading}
       onRetry={() => setAttempt((value) => value + 1)}
-      // 90일 업타임은 띠 머리글이고, 장애 일수는 머리글의 `일부 실패 N일, 절반 이상 실패 N일`이 말한다(DESIGN.md §4.7).
-      stats={[]}
-      historyUptime={uptime90d ?? undefined}
+      // 90일 응답률은 컨테이너 페이지와 같은 큰 수치(uptimeKpis)다. 띠 머리 캡션(`지난 90일 · 99.87%`)으로 두면 같은 값이 화면마다 이름과 크기가 달랐다(DESIGN.md §2.7).
+      // 이 API는 날짜별 값만 주므로 24시간 보조 줄은 없다. 장애 일수는 머리글의 `일부 실패 N일, 절반 이상 실패 N일`이 말한다(§4.7).
+      stats={error ? [] : uptimeKpis({ uptime90d, name: '응답률' })}
       days={overviewDays}
     />
   );

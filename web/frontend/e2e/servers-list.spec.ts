@@ -26,17 +26,18 @@ test('server list puts the failing server first with its cause', async ({ page }
   const empty = rowOf(page, 'staging-empty');
   await expect(empty.getByRole('cell').nth(1)).toContainText('대기');
   const blank = (cell: ReturnType<Page['locator']>) => cell.locator(':scope > :not(.sr-only)');
-  await expect(empty.getByRole('cell').nth(2)).toHaveText('미연결');
-  await expect(blank(empty.getByRole('cell').nth(2))).toHaveCount(0);
+  // 열: 서버 | 상태 | 24시간 | 업타임 · 90일 | 오류 로그 | CPU | 메모리 | 디스크(증상이 원인보다 앞, DESIGN.md §4.5).
+  await expect(empty.getByRole('cell').nth(5)).toHaveText('미연결');
+  await expect(blank(empty.getByRole('cell').nth(5))).toHaveCount(0);
   await expect(empty.getByText('연결 전')).toHaveCount(0);
 
   // 업타임만 쓰는 서버는 인프라·로그 칸을 비우고 이름 아래에 한 번만 적는다(칸마다 `연결 전` 상자를 두지 않는다).
   const mail = rowOf(page, 'Mail relay');
   await expect(mail.getByRole('cell').first()).toContainText('인프라·로그 미연결');
-  await expect(blank(mail.getByRole('cell').nth(2))).toHaveCount(0);
+  await expect(blank(mail.getByRole('cell').nth(5))).toHaveCount(0);
 
   // Docker 서버의 오류 로그는 `-`(값을 아직 모름)가 아니라 `집계 제외`다: 이 열은 직접 연결한 앱의 로그만 센다(§2.8). 숫자 열에 링크를 두지 않는다.
-  const dockerLogs = rowOf(page, 'prod-server').getByRole('cell').last();
+  const dockerLogs = rowOf(page, 'prod-server').getByRole('cell').nth(4);
   await expect(dockerLogs).toHaveText('집계 제외, Docker Collector 로그는 이 열에 세지 않습니다');
   await expect(dockerLogs.getByRole('link')).toHaveCount(0);
   await expect(rowOf(page, 'prod-server').getByText('-', { exact: true })).toHaveCount(0);
@@ -147,7 +148,7 @@ test('partial failure keeps the rows and says what is missing', async ({ page })
   const inventory = rowOf(page, 'inventory-api');
   await expect(inventory.getByRole('cell').nth(1)).toHaveText('대기앱 확인 불가');
   // 조회에 실패한 칸은 빈 칸(해당 없음)이나 `-`(데이터 없음)와 다른 표시다.
-  const failedCell = inventory.getByRole('cell').nth(5);
+  const failedCell = inventory.getByRole('cell').nth(4);
   await expect(failedCell).toHaveText('확인 불가');
   // 실패 칸은 Tab 지점이라 키보드·터치로도 까닭을 연다(값이 있는 칸은 아니다).
   await expect(failedCell.locator('[tabindex="0"]')).toHaveCount(1);

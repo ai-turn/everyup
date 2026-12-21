@@ -22,13 +22,13 @@ news:
 carousel:
   - title: Overview
     image: overview
-    alt: The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 196 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.
+    alt: EveryUp overview showing active outages, healthy servers, average 90-day uptime, and error logs. The servers to review show outage causes first, with separate columns for the 24-hour check strip and 90-day uptime.
   - title: Uptime
     image: uptime
-    alt: The Storefront uptime monitor on the edge-host-01 server. 24h uptime 99.41%, 30-day uptime 99.86%, certificate expiry in 82 days, the last 90 days as an uptime strip (99.94%, 3 days with some failures) with the incident history, and a response-time chart averaging 137 ms.
+    alt: Storefront uptime monitor showing 90-day uptime with 30-day and 24-hour figures below it, the 90-day check strip, outage history, failed checks, and the mean and p95 for successful responses.
   - title: Logs
     image: logs
-    alt: The app logs screen. For each of 7 apps, its collection status, error and warning counts and trends over the last 24 hours, and its latest log, followed by the frequent errors and warnings.
+    alt: App logs ordered by errors in the current hourly bucket, with each app’s collection status and 24-hour error and warning trends. Frequent errors and warnings appear below.
   - title: Infrastructure
     image: infra
     alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network received and sent. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.

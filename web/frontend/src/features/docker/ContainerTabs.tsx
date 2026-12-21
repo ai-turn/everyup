@@ -32,9 +32,9 @@ export type DetailTab = 'uptime' | 'logs' | 'requests' | 'traces' | 'metrics' | 
 const TABS: TabItem<DetailTab>[] = [
   // 첫 탭은 컨테이너의 개요다(G안): 장애 요약 → 업타임(수치 + 90일 띠) → API 요청 → 응답 시간 → 최근 로그 | 이벤트.
   { key: 'uptime',   label: '개요' },
-  { key: 'logs',     label: '로그' },
   { key: 'requests', label: 'API 요청' },
   { key: 'traces',   label: '트레이스' },
+  { key: 'logs',     label: '로그' },
   { key: 'metrics',  label: '메트릭' },
   { key: 'infra',    label: '호스트 인프라' },
 ];

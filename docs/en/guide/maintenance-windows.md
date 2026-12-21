@@ -35,7 +35,7 @@ a new window with the same targets and length.
   from there. An outage alerted before the window that recovers during it sends its recovery on the first check
   after the window ends.
 - **Outages**: consecutive failures during the window do not open an outage.
-- **Uptime**: the window's checks leave both the numerator and the denominator of uptime: the 24-hour and 30-day
+- **Uptime**: the window's checks leave both the numerator and the denominator of uptime: the 90-day, 30-day and 24-hour
   figures, the 90-day bar and the server's uptime all follow this. Windows that keep alerts on are also left out.
 
 ## On screen

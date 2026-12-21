@@ -25,10 +25,19 @@ export function monitorAddress(monitor: UptimeMonitor): string {
   return monitor.type === 'tcp' ? `${monitor.url}:${monitor.port}` : monitor.url;
 }
 
-/** 목록의 업타임(대표 수치, 90일). 값이 없으면 '-'이고, 0%는 데이터 없음이 아니라 실제 값이다. */
-export const uptimeText = (monitor: UptimeMonitor) => monitor.uptime90d === undefined ? '-' : `${monitor.uptime90d.toFixed(2)}%`;
-/** 보조 24시간 업타임. 없으면 빈 문자열. */
-export const uptime24hText = (monitor: UptimeMonitor) => monitor.uptime === undefined ? '' : `24시간 ${monitor.uptime.toFixed(2)}%`;
+/** 띠(체크 띠·최근 체크 막대)가 그리는 기간. 띠와 숫자가 나란하면 띠의 열 머리가 이 기간을 말한다(DESIGN.md §2.7). */
+export const STRIP_PERIOD = '24시간';
+
+/**
+ * 업타임 기간 쌍: 대표 90일 값과 그 아래 보조 줄(`24시간 99.55%`). 표·카드·수치 묶음이 같은 모양을 쓴다(DESIGN.md §2.7).
+ * 값이 없으면 '-'(0%는 데이터 없음이 아니라 실제 값), 24시간 값이 없으면 보조 줄이 없다.
+ */
+export const formatUptimePair = (uptime90d?: number | null, uptime24h?: number | null) => ({
+  value: uptime90d == null ? '-' : `${uptime90d.toFixed(2)}%`,
+  detail: uptime24h == null ? undefined : `${STRIP_PERIOD} ${uptime24h.toFixed(2)}%`,
+});
+/** 목록의 업타임(대표 수치, 90일). */
+export const uptimeText = (monitor: UptimeMonitor) => formatUptimePair(monitor.uptime90d).value;
 /** 목록의 평균 응답(천 단위 구분). */
 export const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : withUnit(Math.round(monitor.responseTime).toLocaleString(), 'ms');
 
