@@ -17,3 +17,18 @@ test('uptime response chart shows realistic samples, an outage and keyboard tool
   await expect(card.locator('[data-response-tooltip]')).toContainText('평균 응답');
   await expect(page.getByRole('heading', { name: '장애 이력', exact: true })).toBeVisible();
 });
+
+test('24-hour response chart shows the full p95 line label', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./servers/server_mock_edge_host_01/monitors/uptime_mock_checkout?range=24h');
+  const card = page.locator('section').filter({ has: page.getByRole('heading', { name: '체크 응답 시간', exact: true }) });
+  const label = card.locator('[data-chart-label] > span').filter({ hasText: /^p95$/ });
+  await expect(label).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const width = await label.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return { available: element.getBoundingClientRect().width, required: text.getBoundingClientRect().width };
+  });
+  expect(width.available).toBeGreaterThanOrEqual(width.required);
+});
