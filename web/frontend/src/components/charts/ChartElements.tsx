@@ -8,7 +8,7 @@ import {
 import { unitGap } from '../../utils/incidentFormat';
 
 /**
- * 차트 카드 표준 틀 (DESIGN.md §4.2) — 왼쪽 제목 + 단위, 오른쪽 칸 하나(요약 · 상태 · 범례 칩 ·
+ * 차트 카드 표준 틀 (DESIGN.md §4.2) — 왼쪽 제목 + 단위, 오른쪽 칸 하나(요약 · 상태 ·
  * 기간 선택 중 하나), 그 아래 본문. 메뉴마다 제목 크기 · 여백 · 헤더 배치가 달랐던 것을 여기서 고정한다.
  */
 export function ChartCard({
@@ -114,9 +114,12 @@ export function ChartSkeleton({ height = CHART_HEIGHT }: { height?: number }) {
   return <Skeleton className="w-full rounded-lg" height={`${height}px`} />;
 }
 
-/** 제목 줄 오른쪽 수치 목록 — `30일 99.98% · 90일 99.98%`처럼 이미 계산된 값. */
+/**
+ * 제목 줄 오른쪽 수치 목록 — `30일 99.98% · 90일 99.98%`처럼 이미 계산된 값. `mark`가 있으면 이름 앞에 막대와 같은 레벨 표지 견본을 둔다
+ * (로그 발생량 `6시간 합계 ■ error 9 □ warn 6`). 누르는 칩처럼 보이지 않게 테두리·바탕이 없는 글자다.
+ */
 export function ChartStats({ items, period }: {
-  items: { label: string; value: string; unit?: string }[];
+  items: { label: string; value: string; unit?: string; mark?: LevelMark }[];
   /** 수치가 무엇의 합계인지(`6시간 합계`). 수치보다 먼저 쓴다: 같은 화면의 다른 기간 수치(`최근 10분 · 오류율`)와 섞이지 않는다. */
   period?: string;
 }) {
@@ -126,7 +129,7 @@ export function ChartStats({ items, period }: {
       {period && <div><dt className="sr-only">기간</dt><dd className="type-label text-text">{period}</dd></div>}
       {items.map((item) => (
         <div key={item.label} className="flex items-baseline gap-1.5">
-          <dt className="type-caption text-text-muted">{item.label}</dt>
+          <dt className="type-caption text-text-muted">{item.mark && <LevelBlock mark={item.mark} className="mr-1.5 inline-block size-2.5" />}{item.label}</dt>
           <dd className="type-label tabular-nums text-text">
             {item.value}
             {item.unit && <span className={`${unitGap(item.unit)} type-caption text-text-faint`}>{item.unit}</span>}
@@ -259,31 +262,6 @@ export function ChartStatsLegend({
         })}
       </tbody>
     </table>
-  );
-}
-
-/** 공용 칩 범례 — recharts <Legend> 대신 차트 위/카드 헤더에 렌더. */
-/**
- * `shape: 'line'`은 세로 표시선(배포 등)의 범례다. 같은 색의 점이면 막대·선 계열과 구분되지 않는다.
- * `dash` 키가 있으면 선 견본이다(SVG strokeDasharray와 같은 값, undefined는 실선). 색만으로 시리즈를 가르지 않는다.
- * `mark`가 있으면 막대와 같은 레벨 표지(채움·테두리·옅은 채움·빗금, levelMarks) 견본이다.
- */
-export function ChartLegend({ items, className = '' }: { items: ({ label: string; value?: string; shape?: 'line'; dash?: string } & ({ color: string; mark?: never } | { mark: LevelMark; color?: never }))[]; className?: string }) {
-  return (
-    <div className={`flex flex-wrap gap-1.5 ${className}`}>
-      {items.map((it) => (
-        <span
-          key={it.label}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-hover px-2 py-0.5 type-label-sm text-text-muted"
-        >
-          {/* dash: 같은 색 시리즈를 선 모양으로 가를 때(응답 시간 백분위) 견본도 그 선 모양이다. undefined는 실선. */}
-          {it.mark || 'dash' in it ? <SeriesSwatch {...it} />
-            : <span className={`shrink-0 rounded-full ${it.shape === 'line' ? 'h-3 w-0.5' : 'h-1.5 w-1.5'}`} style={{ backgroundColor: it.color }} />}
-          <span className="min-w-0 break-all">{it.label}</span>
-          {it.value && <span className="shrink-0 tabular-nums text-text">{it.value}</span>}
-        </span>
-      ))}
-    </div>
   );
 }
 

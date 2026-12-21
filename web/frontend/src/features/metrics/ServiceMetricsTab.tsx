@@ -24,7 +24,8 @@ interface CommonProps { refreshKey?: number; range: GlobalTimeRange; active?: bo
 /** 보드의 대상. empty는 대상이 하나일 때 지표가 없으면 보일 안내다(앱 상세의 `메트릭 수신 대기`). */
 export interface MetricTarget extends MetricBoardTarget { empty?: ReactNode }
 
-const HEADLINE_TONE = { crit: 'text-crit-text', ok: 'text-ok-text', neutral: 'text-text' } as const;
+// 임계값 초과는 확인 필요(attn)다 — 서버 머리말·탭의 `▲ 확인 필요`와 같은 말이다. 장애의 붉은 글자는 쓰지 않는다.
+const HEADLINE_TONE = { attn: 'text-attn-text', ok: 'text-ok-text', neutral: 'text-text' } as const;
 const alertTargetOf = (source: MetricSource): AlertTarget => source.kind === 'direct'
   ? { kind: 'direct', serviceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
 const matches = (item: OtelMetricName, search: string) => `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search);
@@ -72,6 +73,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   return <SharedTimeCursor key={range}><div className="space-y-group" data-metrics-board>
     {summary.count > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-text-muted" role="status">
       <strong className={`type-label ${HEADLINE_TONE[headline.tone]}`}>{headline.text}</strong>
+      {headline.rest && <span>{headline.rest}</span>}
       {summary.breached.length > 0 && <span className="wrap-anywhere">{listWithRest(summary.breached)}</span>}
       {summary.stopped > 0 && <span>{summary.stopped}개 수집 중단</span>}
       {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 내 {summary.recovered}개 회복</span>}

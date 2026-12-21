@@ -1,4 +1,4 @@
-import { createMetricTelemetry } from './demoMetrics';
+import { HISTOGRAM_SPREAD, createMetricTelemetry } from './demoMetrics';
 import { filterMetricPoints } from './metricQuery';
 import type {
   ApiRequest, LogEntry, OtelHistogramQuantiles, OtelMetricName, OtelMetricPoint,
@@ -190,10 +190,10 @@ export function telemetryTraces(data: DemoTelemetry): TraceSummary[] {
 export function telemetryQuantiles(data: DemoTelemetry, name: string, query = new URLSearchParams()): OtelHistogramQuantiles | null {
   const metric = data.metricNames.find(row => row.metricName === name);
   if (metric?.metricType !== 'histogram') return null;
-  // Demo histograms represent 20 known observations per point, with a mean
-  // equal to the displayed point. Filtering must also filter the distribution.
+  // Demo histograms represent 20 known observations per point (HISTOGRAM_SPREAD), with a mean
+  // equal to the point's value — the same observations its buckets count. Filtering must also filter the distribution.
   const points = filterMetricPoints(data.metricPoints[name] ?? [], query);
-  const values = points.flatMap(point => [point.value * 0.5, ...Array<number>(18).fill(point.value), point.value * 1.5]).sort((a, b) => a - b);
+  const values = points.flatMap(point => HISTOGRAM_SPREAD.map(m => point.value * m)).sort((a, b) => a - b);
   if (!values.length) return null;
   const percentile = (p: number) => values[Math.max(0, Math.ceil(values.length * p) - 1)];
   return {

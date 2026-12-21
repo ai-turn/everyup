@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buildMetricSeries, metricRates } from './metricSeries';
+import { bucketQuantile, buildMetricSeries, metricRates } from './metricSeries';
 import type { OtelMetricPoint } from '../../services/api';
 
 function point(value: number, attributes: Record<string, unknown>, second = 0): OtelMetricPoint {
@@ -77,4 +77,28 @@ test('series split by one shared attribute are labelled by its value only', () =
   const point = (id: number, operation: string) => ({ id, metricName: 'm', metricType: 'gauge', unit: '', value: 1, attributes: { 'operation.name': operation }, createdAt: new Date(0).toISOString() }) as OtelMetricPoint;
   expect(buildMetricSeries([point(1, 'batch.commit'), point(2, 'batch.process')]).series.map(item => item.label)).toEqual(['batch.commit', 'batch.process']);
   expect(buildMetricSeries([point(1, 'batch.commit')]).series[0].label).toBe('operation.name="batch.commit"');
+});
+
+// 지연 histogram의 격자 선과 대표 수치는 평균이 아니라 p95다(평균 83 ms가 p95 1,032 ms를 숨겼다).
+test('bucket quantiles interpolate inside the bucket like the backend', () => {
+  // 0~0.1: 10건, 0.1~0.5: 8건, 0.5~1: 2건 → 19번째 관측은 셋째 버킷의 중간.
+  expect(bucketQuantile([0.1, 0.5, 1], [10, 8, 2, 0], 0.95)).toBeCloseTo(0.75);
+  expect(bucketQuantile([0.1, 0.5, 1], [0, 0, 0, 3], 0.95)).toBe(1);
+  expect(bucketQuantile([0.1], [0, 0], 0.95)).toBeNaN();
+});
+
+test('histograms with buckets draw p95; cumulative buckets use the interval since the previous point', () => {
+  const histogram = (second: number, counts: number[], temporality?: number): OtelMetricPoint => ({
+    ...point(0.2, { route: '/a' }, second), metricType: 'histogram', unit: 's', bucketBounds: [0.1, 0.5, 1], bucketCounts: counts, temporality, startTimeUnixNano: 1,
+  });
+  const delta = buildMetricSeries([histogram(0, [10, 8, 2, 0]), histogram(1, [20, 0, 0, 0])], 's');
+  expect(delta.stat).toBe('p95');
+  expect(delta.chartData.map(row => row[delta.series[0].key])).toEqual([750, 95]);
+  // 누적: 첫 표본은 앞 구간이 없어 끊기고, 둘째는 차이(10, 8, 2)의 p95다.
+  const cumulative = buildMetricSeries([histogram(0, [5, 0, 0, 0], 2), histogram(1, [15, 8, 2, 0], 2)], 's');
+  expect(cumulative.chartData.map(row => row[cumulative.series[0].key])).toEqual([Number.NaN, 750]);
+  // 버킷이 없으면 수신 평균 그대로다.
+  const mean = buildMetricSeries([{ ...point(0.2, {}), metricType: 'histogram', unit: 's' }], 's');
+  expect(mean.stat).toBe('평균');
+  expect(mean.chartData[0][mean.series[0].key]).toBe(200);
 });

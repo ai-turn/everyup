@@ -172,3 +172,27 @@ func TestHistogramQuantiles(t *testing.T) {
 		}
 	})
 }
+
+// The chart draws p95 per point from the stored buckets, so a query must hand
+// them back with each histogram point (gauges carry none).
+func TestMetricQueryReturnsHistogramBuckets(t *testing.T) {
+	openTestDB(t)
+	repo := database.NewOtelMetricRepository()
+	now := time.Now()
+	if _, err := repo.CreateBatch([]models.OtelMetric{histogramPoint(t, []uint64{12, 25, 18, 5, 1}, 1, `{}`, now.Add(-time.Minute))}); err != nil {
+		t.Fatalf("CreateBatch: %v", err)
+	}
+	result, err := repo.Query(&models.OtelMetricFilter{ServiceID: "svc-1", MetricName: "http.server.duration", From: now.Add(-time.Hour), To: now})
+	if err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	if len(result.Points) != 1 {
+		t.Fatalf("points = %d, want 1", len(result.Points))
+	}
+	if got := string(result.Points[0].BucketBounds); got != "[10,50,100,500]" {
+		t.Errorf("bucketBounds = %s", got)
+	}
+	if got := string(result.Points[0].BucketCounts); got != "[12,25,18,5,1]" {
+		t.Errorf("bucketCounts = %s", got)
+	}
+}

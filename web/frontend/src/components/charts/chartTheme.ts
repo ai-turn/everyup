@@ -65,7 +65,7 @@ export function getSeriesPalette(theme: ChartTheme): string[] {
 }
 
 /* 선 모양 — 둘째 시리즈부터 파선이다. 정지 화면에서 색을 구별하지 못해도 어느 선이 어느 시리즈인지 읽힌다
- * (2026-12-17 메트릭 점검 HIGH: 앞 세 선이 모두 실선이라 범례 점 색으로만 이어졌다). 범례 견본(ChartLegend `dash`)도 같은 값을 쓴다. */
+ * (2026-12-17 메트릭 점검 HIGH: 앞 세 선이 모두 실선이라 범례 점 색으로만 이어졌다). 선 끝 이름표·툴팁의 견본도 같은 값을 쓴다. */
 const DASH_PATTERNS = [undefined, '6 3', '2 2', '8 3 2 3', '12 4', '4 2 1 2'] as const;
 
 export function getSeriesDash(index: number): string | undefined {

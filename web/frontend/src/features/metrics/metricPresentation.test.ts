@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, ObservedService, OtelMetricName } from '../../services/api';
 import {
-  boardSummary, summaryHeadline, listWithRest, metricKind, metricTitle, orderMetrics, orderTargets, serverMetricTargets, targetFromParams, targetParams, type MetricReport,
+  boardSummary, summaryHeadline, listWithRest, metricKind, metricRole, metricTitle, orderMetrics, orderTargets, serverMetricTargets, targetFromParams, targetParams, type MetricReport,
 } from './metricPresentation';
 
 describe('metric labels', () => {
@@ -79,6 +79,15 @@ describe('metric board order and summary', () => {
     const order = orderMetrics(metrics, item => ranks[item.metricName], [JSON.stringify(['app.a', 'gauge', ''])]);
     expect(order.map(item => item.metricName)).toEqual(['queue.depth', 'app.z', 'app.a', 'http.server.duration', 'jvm.memory.used']);
   });
+
+  // 같은 분류 안은 이름이 아니라 신호 역할 순서다: 두 worker의 같은 지표가 같은 칸에 온다.
+  it('orders a group by signal role: throughput, latency, queue', () => {
+    const m = (metricName: string, metricType: string) => ({ metricName, metricType }) as OtelMetricName;
+    const order = orderMetrics([m('queue.messages.pending', 'gauge'), m('messaging.process.duration', 'histogram'), m('billing.jobs.completed', 'sum')], () => 0, []);
+    expect(order.map(item => item.metricName)).toEqual(['billing.jobs.completed', 'messaging.process.duration', 'queue.messages.pending']);
+    expect(metricRole(m('http.server.active_requests', 'sum'))).toBe(3);
+    expect(metricRole(m('app.errors', 'sum'))).toBe(1);
+  });
 });
 
 describe('summary headline counts only metrics that have a threshold', () => {
@@ -87,11 +96,12 @@ describe('summary headline counts only metrics that have a threshold', () => {
   });
   it('all within thresholds is green', () => {
     expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 0 })).toEqual({ text: '모든 지표 기준 이내', tone: 'ok' });
-    expect(summaryHeadline({ count: 5, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준 있는 3개 모두 기준 이내 · 2개 기준 미설정', tone: 'ok' });
+    expect(summaryHeadline({ count: 5, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준 있는 3개 모두 기준 이내', tone: 'ok', rest: '2개 기준 미설정' });
   });
+  // 임계값 초과는 서버 판정과 같은 확인 필요(attn)다. 기준 미설정 개수는 판정 글자에서 뗀다.
   it('breaches name the judged total and the unset rest', () => {
-    expect(summaryHeadline({ count: 9, breached: 1, unset: 5, unknown: 0 })).toEqual({ text: '기준 있는 4개 중 1개 초과 · 5개 기준 미설정', tone: 'crit' });
-    expect(summaryHeadline({ count: 4, breached: 2, unset: 0, unknown: 0 })).toEqual({ text: '4개 지표 중 2개 기준 초과', tone: 'crit' });
+    expect(summaryHeadline({ count: 9, breached: 1, unset: 5, unknown: 0 })).toEqual({ text: '기준 있는 4개 중 1개 초과', tone: 'attn', rest: '5개 기준 미설정' });
+    expect(summaryHeadline({ count: 4, breached: 2, unset: 0, unknown: 0 })).toEqual({ text: '4개 지표 중 2개 기준 초과', tone: 'attn' });
   });
   it('undecided metrics never read as all clear', () => {
     expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 1 }).tone).toBe('neutral');

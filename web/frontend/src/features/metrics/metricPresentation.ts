@@ -211,26 +211,40 @@ export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetr
 
 /**
  * 상태 한 줄의 첫 문장. 기준이 없는 지표를 `0개 기준 초과`로 세면 모두 괜찮다고 읽혀서, 기준이 있는 지표만 센다.
- * 초과 → 붉은 글자, 모두 기준 이내 → 초록, 그 밖(기준 없음·판정 중) → 중립.
+ * 초과 → 확인 필요(attn 글자, 서버 판정과 같은 말이다. 장애의 붉은 글자가 아니다), 모두 기준 이내 → 초록, 그 밖(기준 없음·판정 중) → 중립.
+ * `기준 미설정` 개수는 판정이 아니라 `rest`로 떼어 흐린 글자로 쓴다(붉게 칠하면 문제의 수가 부풀어 보였다).
  */
-export function summaryHeadline({ count, breached, unset, unknown }: { count: number; breached: number; unset: number; unknown: number }): { text: string; tone: 'crit' | 'ok' | 'neutral' } {
+export function summaryHeadline({ count, breached, unset, unknown }: { count: number; breached: number; unset: number; unknown: number }): { text: string; tone: 'attn' | 'ok' | 'neutral'; rest?: string } {
   const judged = count - unset;
   if (judged === 0) return { text: '기준이 설정된 지표 없음', tone: 'neutral' };
-  const rest = unset > 0 ? ` · ${unset}개 기준 미설정` : '';
-  if (breached > 0) return { text: `${unset > 0 ? `기준 있는 ${judged}개 중 ${breached}개 초과` : `${count}개 지표 중 ${breached}개 기준 초과`}${rest}`, tone: 'crit' };
-  if (unknown > 0) return { text: `기준 초과 없음${rest}`, tone: 'neutral' };
-  return unset > 0 ? { text: `기준 있는 ${judged}개 모두 기준 이내${rest}`, tone: 'ok' } : { text: '모든 지표 기준 이내', tone: 'ok' };
+  const rest = unset > 0 ? { rest: `${unset}개 기준 미설정` } : {};
+  if (breached > 0) return { text: unset > 0 ? `기준 있는 ${judged}개 중 ${breached}개 초과` : `${count}개 지표 중 ${breached}개 기준 초과`, tone: 'attn', ...rest };
+  if (unknown > 0) return { text: '기준 초과 없음', tone: 'neutral', ...rest };
+  return unset > 0 ? { text: `기준 있는 ${judged}개 모두 기준 이내`, tone: 'ok', ...rest } : { text: '모든 지표 기준 이내', tone: 'ok' };
 }
 
 const GROUP_ORDER = ['요청과 응답', '작업과 메시지', '런타임과 리소스', '사용자 정의 지표'];
 /**
- * 대상 안의 차트 순서: 기준 초과 → 회복 → 고정한 지표 → 분류 → 이름. rank는 보드가 계산한 판정(metricStatus, 2 초과·1 회복·0 이내·-1 보류)이다.
+ * 분류 안의 신호 역할 순서: 처리량(sum) → 오류 → 처리 시간(histogram·duration) → 대기열(대기·처리 중) → 그 밖(현재 값).
+ * 이름순이면 같은 지표가 worker마다 다른 칸에 놓여 두 대상을 세로로 견주지 못했다.
+ */
+export function metricRole(metric: Pick<OtelMetricName, 'metricName' | 'metricType'>) {
+  const name = metric.metricName;
+  if (/error|fail/.test(name)) return 1;
+  if (metric.metricType === 'histogram' || /duration|latency/.test(name)) return 2;
+  if (/pending|waiting|queue|active|backlog|lag/.test(name)) return 3;
+  return metric.metricType === 'sum' ? 0 : 4;
+}
+
+/**
+ * 대상 안의 차트 순서: 기준 초과 → 회복 → 고정한 지표 → 분류 → 신호 역할(`metricRole`) → 이름. rank는 보드가 계산한 판정(metricStatus, 2 초과·1 회복·0 이내·-1 보류)이다.
  */
 export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetricName) => number | undefined, pins: string[]): OtelMetricName[] {
   const priority = (m: OtelMetricName) => m.breached ? 2 : Math.max(0, rank(m) ?? 0);
   const pinned = (m: OtelMetricName) => Number(pins.includes(metricIdentity(m)));
   return [...metrics].sort((a, b) => priority(b) - priority(a) || pinned(b) - pinned(a)
     || GROUP_ORDER.indexOf(metricGroup(a)) - GROUP_ORDER.indexOf(metricGroup(b))
+    || metricRole(a) - metricRole(b)
     || a.metricName.localeCompare(b.metricName) || metricIdentity(a).localeCompare(metricIdentity(b)));
 }
 
