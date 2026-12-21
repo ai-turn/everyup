@@ -11,7 +11,7 @@ import {
 } from '../../../components/charts';
 import { Button, Stat } from '../../../components/common';
 import { Tooltip as HintTooltip } from '../../../components/common/Tooltip';
-import { formatDateTime, formatDuration, withUnit } from '../../../utils/incidentFormat';
+import { formatDateTime, formatDateTimeRange, formatDuration, withUnit } from '../../../utils/incidentFormat';
 import { responsePoints, responseSummary, type ResponsePoint, type ResponseSlot } from '../responseSlots';
 
 /** A failed check outside any incident — the incident list already covers the rest. */
@@ -212,7 +212,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
               ends={hasP95Line ? [{ id: 'avg', text: '평균', points: averageCurve }, { id: 'p95', text: 'p95', points: p95Curve }] : []} />
             {values.length === 0 && <p className="pointer-events-none absolute inset-x-12 top-1/2 -translate-y-1/2 text-center type-body text-text-muted">성공한 응답이 없습니다</p>}
           </figure>
-          <p className="mt-3 text-right type-caption tabular-nums text-text-muted">{formatDateTime(window[0])} ~ {formatDateTime(window[1])} · {timezone}</p>
+          <p className="mt-3 text-right type-caption tabular-nums text-text-muted">{formatDateTimeRange(window[0], window[1], true)} · {timezone}</p>
           {/* 띠·파선에 이름표가 있어 목록은 접어 둔다(장애는 바로 위 장애 이력 표와 같은 내용이다). 펼치면 행에 올린 포인터가 차트의 표시를 굵힌다. */}
           {events.length > 0 && (
             <div className="mt-4 space-y-intra">
