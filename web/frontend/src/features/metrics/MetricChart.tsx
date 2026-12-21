@@ -3,10 +3,10 @@ import { useEffect, useId, useMemo, useState } from 'react';
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, ReferenceDot, ReferenceLine } from 'recharts';
-import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight, Truncate } from '../../components/common';
+import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight } from '../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
-  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep,
+  areaGradient, areaProps, formatAxisValue, formatMetricValue as formatValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep,
   getSeriesDash, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
   ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, pointerTime, useTimeCursor,
   type ChartEvent, type ChartTheme,
@@ -28,7 +28,6 @@ const NO_POINTS: OtelMetricPoint[] = [];
 const MARGIN = { ...CHART_MARGIN, top: 24 };
 const INSET = plotInset(MARGIN);
 // 천 단위 쉼표(축·값 상자와 같은 숫자). 0.01 아래는 유효 숫자 둘이다.
-const formatValue = (value: number) => (value !== 0 && Math.abs(value) < 0.01 ? Number(value.toPrecision(2)) : Math.round(value * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 20 });
 
 type Row = { t: number } & Record<string, number>;
 const hasFinite = (chartData: Row[], series: { key: string }[]) => chartData.some(row => series.some(item => Number.isFinite(row[item.key])));
@@ -38,7 +37,8 @@ const lastRow = (chartData: Row[], key: string) => {
 };
 const EVENT_TEXT: Record<string, string> = { critical: 'text-crit-text', warning: 'text-attn-text' };
 
-export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, read: gridRead, status, headingAs, pinned, onPin, pinDisabled }: {
+export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, read: gridRead, status, headingAs, pinned, onPin, pinDisabled, id }: {
+  id?: string;
   window: MetricWindow;
   refreshKey?: number;
   source: MetricSource;
@@ -122,7 +122,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const low = rules.length > 0 && rules.every(rule => rule.operator === 'lt' || rule.operator === 'lte');
   const aggregate = single || !head ? undefined
     : additive ? (totalSeries > latest.length ? `${totalSeries}개 중 ${latest.length}개 합계` : '합계')
-    : `${low ? '최소' : '최대'} ·`;
+    : low ? '최소' : '최대';
   const stale = head && to - head.t > STOPPED_MS;
   const kindCaption = stat ?? (mode === 'rate' ? '초당 증가량' : undefined);
   const valueLine = (
@@ -132,13 +132,11 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         <span className={`type-kpi ${!head ? 'text-text-faint' : status.rank === 2 ? 'text-attn-text' : 'text-text'}`}>{head ? formatValue(head.value) : '–'}</span>
         {head && unit && <span className={`${unitGap(unit)} type-caption text-text-faint`}>{unit}</span>}
       </span>
-      {/* 무엇의 값인가: 시리즈 하나는 종류(p95·평균·초당 증가량), 여럿은 집계(`합계`, `p95 최대 · batch.process`). */}
-      {head && (single ? kindCaption && <span>{kindCaption}</span>
-        : !('item' in head) ? <span>{aggregate}</span>
-        : <span className="inline-flex min-w-0 items-baseline gap-1 whitespace-nowrap">{`${stat === 'p95' ? 'p95 ' : ''}${aggregate}`}<Truncate text={head.item.label} className="max-w-40" /></span>)}
+      {aggregate && <span>{aggregate}</span>}
+      {expanded && kindCaption && <span>{kindCaption}</span>}
       {/* 끊긴 지표는 판정보다 수집 중단이 먼저다(보드 머리·요약 줄과 같은 말). 기준 초과는 그대로 둔다. */}
-      {stale && status.rank < 2 ? <StatusLight tone="warn" label="수집 중단" /> : <StatusLight tone={status.tone} label={status.label} mark={status.mark} />}
-      {stale && head && <span className="whitespace-nowrap">마지막 수신 <time dateTime={meta.lastReceivedAt ?? new Date(head.t).toISOString()}>{formatTimeTick(meta.lastReceivedAt ? Date.parse(meta.lastReceivedAt) : head.t)}</time></span>}
+      {stale && status.rank < 2 ? <StatusLight tone="warn" label="수집 중단" /> : (expanded || status.label !== '기준 미설정') && <StatusLight tone={status.tone} label={status.label} mark={status.mark} />}
+      {expanded && stale && head && <span className="whitespace-nowrap">마지막 수신 <time dateTime={meta.lastReceivedAt ?? new Date(head.t).toISOString()}>{formatTimeTick(meta.lastReceivedAt ? Date.parse(meta.lastReceivedAt) : head.t)}</time></span>}
     </span>
   );
 
@@ -168,10 +166,12 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
 
   return (
     <ChartCard
+      id={id}
       as={headingAs}
       // 카드 제목은 번역했든 못 했든 같은 글꼴의 표시 이름이다(metricTitle). 원래 이름은 상세 보기 머리에만 mono로 둔다.
       // 상세 보기는 대화 상자 머리가 제목이고 틀이라, 카드는 제목·테두리·여백 없이 내용만 그린다(테두리와 여백이 두 겹이었다).
       title={expanded ? undefined : title}
+      unit={expanded ? undefined : kindCaption}
       bare={expanded}
       className="min-w-0"
       // 격자의 카드끼리 머리 줄과 본문 줄을 나눠 갖는다: 현재 값 줄이 두 줄로 접힌 카드가 있어도 같은 줄 플롯의 위 선이 같고,
@@ -184,7 +184,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         {/* 상세 보기의 평균·최대는 현재 값 줄 오른쪽이다. 현재 값은 머리가 크게 보이니 다시 쓰지 않는다. */}
         {expanded && single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={null} valueFormatter={formatValue} />}
         {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
-        {onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
+        {expanded && onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
+        {!expanded && pinned && <span className="inline-flex items-center text-text-muted"><Pin aria-hidden="true" className="size-4" /><span className="sr-only">고정됨</span></span>}
       </div>}
     >
       {/* 카드 본문: 차트 위아래의 줄은 8px(label), 맨 아래 수집 정보는 24px(group)이다. 간격은 이 두 묶음이 갖는다. */}

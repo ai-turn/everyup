@@ -3,6 +3,18 @@ import { API_URL } from './fixtures/ports';
 import { metricsFixture } from './fixtures/metrics';
 import { metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
 
+test('the metric judgement links its value and threshold to the chart', async ({ page }) => {
+  await page.goto('./servers/server_mock_batch_host_01/metrics');
+  const board = page.locator('[data-metrics-board]');
+  const breach = board.getByRole('link', { name: /billing-worker 프로세스 메모리 사용량 640\sMiB \(기준 512\sMiB\)/ });
+  await breach.focus();
+  await page.keyboard.press('Enter');
+  const card = board.locator('[data-layout-card]').filter({ has: board.getByRole('heading', { name: '프로세스 메모리 사용량', exact: true }) }).first();
+  await expect(card).toBeFocused();
+  await expect(card.getByText('임계값 초과', { exact: true })).toBeVisible();
+  await expect(board.locator('[data-layout-card]').getByText('기준 미설정', { exact: true })).toHaveCount(0);
+});
+
 // 데모: db-primary-01은 앱(catalog-worker)과 합친 Docker Collector의 컨테이너(pgbouncer, backup-runner)가 메트릭을 보낸다(SCENARIOS.md).
 // 서버의 메트릭 탭은 기본이 전체라 대상마다 묶어 차트를 바로 그린다. 컨테이너도 대표값 표를 거치지 않는다.
 test('the server metrics tab shows every target, narrows to one in the address and opens a metric in a dialog', async ({ page }) => {
@@ -13,7 +25,7 @@ test('the server metrics tab shows every target, narrows to one in the address a
   await expect(board.getByRole('heading', { level: 2, name: 'pgbouncer', exact: true })).toBeVisible();
   await expect(board.getByRole('button', { name: '처리 중인 요청 상세 보기', exact: true })).toBeVisible();
   await expect(board.getByRole('table')).toHaveCount(0);
-  await expect(board.getByRole('status').filter({ hasText: /^(\d+개 지표 중 \d+개 기준 초과|기준 있는 \d+개 중 \d+개 초과)/ })).toBeVisible();
+  await expect(board.getByRole('status').filter({ hasText: /^\d+개 임계값 초과$/ })).toBeVisible();
   // 지표가 12개 이하라 검색창이 없다.
   await expect(page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' })).toHaveCount(0);
 

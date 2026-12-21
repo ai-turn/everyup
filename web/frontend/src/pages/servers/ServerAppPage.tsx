@@ -5,6 +5,8 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LoadErrorBanner, Tabs, tabId, tabPanelId } from '../../components/common';
 import { AppHeader } from '../../features/servers/app/AppHeader';
 import { AppTabBody } from '../../features/servers/app/AppTabPanel';
+import { LogRangeControl } from '../../features/logs/logRangeControl';
+import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { appSummary } from '../../features/servers/app/appTabs';
 import { useAppTabState } from '../../features/servers/app/useAppTabState';
 import { useAttachSetup } from '../../features/servers/app/useAttachSetup';
@@ -87,6 +89,8 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
   const location = useLocation();
   const serverId = row.server.id;
   const { tab, current, range, setRange, openTab, traceId } = useAppTabState(app);
+  const wide = useBreakpoint('sm');
+  const logsRangeInFilters = wide && current.key === 'logs';
   const connected = app.signals.includes(current.signal);
   // 목록에서 열었으면 복귀 링크가 그 목록이다. 탭을 바꾸면 state가 사라지므로 처음 것을 기억한다.
   // 서버의 로그·API 요청·메트릭 탭은 앱 목록이 아니라 그 앱의 데이터라(크럼과 뒤로 가기가 돌아간다) 여기에 없다.
@@ -134,13 +138,15 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
     <div className="page-stack">
       <AppHeader row={row} app={app} summary={{ status, missing }} connection={connection} removalItem={removalItem} back={back}
         // 연결 전 탭에는 볼 데이터가 없어 기간 선택을 두지 않는다. 휴대폰에서 기간·갱신 줄이 빠져 연결 버튼이 첫 화면에 들어온다.
-        range={connected ? range : undefined} onRangeChange={setRange} refresh={refresh} refreshKey={token} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
+        range={connected && !logsRangeInFilters ? range : undefined} onRangeChange={setRange} refresh={refresh} refreshKey={token} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
       {banner}
       <div className="page-stack">
         <div className="min-w-0"><Tabs items={tabs} active={tab} onChange={openTab} ariaLabel="앱 데이터" idPrefix={ID_PREFIX} /></div>
         <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
-          <AppTabBody tab={current} connected={connected} onConnect={() => setup.openSetup(current)}
-            app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} monitors={row.targets.monitors} />
+          <LogRangeControl.Provider value={logsRangeInFilters ? setRange : null}>
+            <AppTabBody tab={current} connected={connected} onConnect={() => setup.openSetup(current)}
+              app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} monitors={row.targets.monitors} />
+          </LogRangeControl.Provider>
         </div>
       </div>
       {dialogs}

@@ -10,26 +10,37 @@ test('a breached metric leads a large grid and pins survive reload', async ({ pa
   const state = await metricsFixture(page);
   for (let i = 0; i < 20; i++) state.names.push({ metricName: `custom.${String(i).padStart(2, '0')}`, metricType: 'gauge', lastAt: state.service.createdAt, lastReceivedAt: state.service.createdAt, breached: i === 19 });
   await page.goto(detail);
-  // 패널(고정 버튼)로 센다. 차트 SVG 22개를 기다리면 CI 부하에서 느리다. 펼치기 단계 없이 모두 그린다.
-  const unpinned = page.getByRole('button', { name: / 고정$/ });
-  await expect(unpinned).toHaveCount(22);
+  const cards = page.locator('[data-metrics-board] [data-layout-card]');
+  await expect(cards).toHaveCount(22);
   // 지표가 12개를 넘으면 검색창이 있다.
   await expect(page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' })).toBeVisible();
   // 이름순으로 맨 끝인 custom.19가 기준을 넘어 맨 앞이고, 카드의 상태 표지와 맨 위 상태 줄이 그 지표를 말한다.
-  await expect(unpinned.first()).toHaveAccessibleName('Custom 19 고정');
+  await expect(cards.first().getByRole('heading')).toHaveText('Custom 19');
   await expect(page.getByText('임계값 초과', { exact: true })).toHaveCount(1);
-  await expect(page.getByRole('status').filter({ hasText: /기준 있는 \d+개 중 1개 초과|22개 지표 중 1개 기준 초과/ })).toContainText('Custom 19');
+  await page.getByRole('link', { name: 'Custom 19', exact: true }).click();
+  await expect(cards.first()).toBeFocused();
+  await expect(page.getByRole('button', { name: / 고정$/ })).toHaveCount(0);
+  await cards.first().getByRole('button', { name: 'Custom 19 상세 보기', exact: true }).click();
   await page.getByRole('button', { name: 'Custom 19 고정', exact: true }).click();
   await page.reload();
+  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Custom 19 고정 해제', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(cards.first().getByText('고정됨')).toBeAttached();
   // 한도는 늘 붙은 안내 문구가 아니라 다 찼을 때 꺼진 고정 버튼의 툴팁이 말한다.
-  for (let i = 0; i < 3; i++) await unpinned.first().click();
-  await expect(page.getByRole('button', { name: / 고정 해제$/ })).toHaveCount(4);
-  await expect(unpinned.first()).toHaveAttribute('aria-disabled', 'true');
-  await unpinned.first().hover();
+  for (const name of ['Custom 00', 'Custom 01', 'Custom 02']) {
+    await page.getByRole('button', { name: `${name} 상세 보기`, exact: true }).click();
+    await page.getByRole('button', { name: `${name} 고정`, exact: true }).click();
+    await page.keyboard.press('Escape');
+  }
+  await expect(cards.getByText('고정됨')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Custom 03 상세 보기', exact: true }).click();
+  const unpinned = page.getByRole('button', { name: 'Custom 03 고정', exact: true });
+  await expect(unpinned).toHaveAttribute('aria-disabled', 'true');
+  await unpinned.hover();
   await expect(page.getByRole('tooltip')).toHaveText('지표는 4개까지 고정할 수 있습니다');
-  await unpinned.first().click({ force: true });
-  await expect(page.getByRole('button', { name: / 고정 해제$/ })).toHaveCount(4);
+  await unpinned.click({ force: true });
+  await expect(unpinned).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('duplicate names require an explicit type and unit and preserve them in the URL', async ({ page }) => {
@@ -81,7 +92,7 @@ test('the metrics tab puts the app with a breached metric first and names it', a
   await expect(metricTargetPicker(page)).toHaveText('전체');
   const targets = page.getByRole('tabpanel').getByRole('heading', { level: 2 });
   await expect(targets).toHaveText(['zz-billing-api', 'waiting-worker']);
-  await expect(page.getByRole('status').filter({ hasText: /기준 있는 \d+개 중 1개 초과|2개 지표 중 1개 기준 초과/ })).toContainText('zz-billing-api 응답 시간');
+  await expect(page.locator('[data-metrics-board]').getByRole('link', { name: /^zz-billing-api 응답 시간/ })).toBeVisible();
   await targets.first().getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'zz-billing-api', exact: true })).toBeVisible();
 });

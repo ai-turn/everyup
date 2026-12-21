@@ -4,6 +4,7 @@ import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '.
 import { hasDatedTimes } from '../../utils/incidentFormat';
 import { IncidentFigures } from '../incidents/IncidentFigures';
 import { LogLine, LOG_LIST, LOG_ROW } from '../logs/components/LogLine';
+import { repeatLogs } from '../logs/repeatLogs';
 import { Skeleton } from '../../components/skeleton';
 
 /**
@@ -45,9 +46,9 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLog
         : logs === null ? <LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setLogs(undefined); setAttempt((n) => n + 1); }} />
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (
             <ol className={LOG_LIST}>
-              {logs.map((log) => (
+              {repeatLogs(logs).map(([log, ...repeats]) => (
                 <li key={log.id} className={LOG_ROW}>
-                  <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} />
+                  <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} repeat={repeats.length + 1} />
                 </li>
               ))}
             </ol>

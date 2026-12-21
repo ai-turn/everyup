@@ -10,7 +10,7 @@ import { appPath, SERVERS_PATH } from '../../features/servers/serverPaths';
 import { api } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { CircleAlert, ScrollText } from 'lucide-react';
-import { Skeleton } from '../../components/skeleton';
+import { LogOverviewSkeleton } from '../../features/logs/components/LogOverviewSkeleton';
 
 /**
  * 앱 로그: 여러 서버를 가로지르는 앱 로그 요약과 반복 패턴(설계 6.6). 장애가 어느 서버에서 났는지 모를 때 본다.
@@ -41,14 +41,18 @@ export function LogsPage() {
         if (!alive) return;
         const serverNames = new Map((servers ?? []).map(server => [server.id, server.name]));
         // 서버가 없는 앱은 열 화면이 없다. 백엔드는 모든 직접 연결 앱을 서버에 묶는다(설계 5.3).
-        const base: LogServiceRow[] = (apps ?? []).flatMap(app => app.serverId ? [{
-          key: logScopeKey({ serviceId: app.id }),
-          name: app.name,
-          subtitle: serverNames.get(app.serverId),
-          serverName: serverNames.get(app.serverId),
-          stopped: !app.isActive,
-          to: `${appPath(app.serverId, app.id, 'logs')}&range=24h`,
-        }] : []);
+        const base: LogServiceRow[] = (apps ?? []).flatMap(app => {
+          if (!app.serverId) return [];
+          const serverName = serverNames.get(app.serverId);
+          return [{
+            key: logScopeKey({ serviceId: app.id }),
+            name: app.name,
+            subtitle: serverName && serverName !== app.name ? `서버 ${serverName}` : undefined,
+            serverName,
+            stopped: !app.isActive,
+            to: `${appPath(app.serverId, app.id, 'logs')}&range=24h`,
+          }];
+        });
         const next = withLogSummaries(base, summaries ?? [], patternRows ?? []);
         setError(null);
         setUpdatedAt(new Date());
@@ -65,21 +69,20 @@ export function LogsPage() {
     <div>
       {/* 사이드바에 없는 화면이라 제목을 숨기지 않는다. 로그 연결은 서버의 로그 탭에서 한다.
           갱신 상태는 개요·서버 목록과 같은 RefreshStatus다: 데스크톱은 상단 줄 오른쪽(menu), 모바일은 제목 아래. */}
-      <PageHeader menu title="앱 로그"
+      <PageHeader menu title="앱 로그" count={!loading && !error ? rows.length : undefined}
         meta={loading ? undefined : <RefreshStatus updatedAt={updatedAt} failed={error !== null} onRefresh={handleRefresh} refreshing={spinning}
-          autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />} />
+          autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />}>
+        {!error && (loading || rows.length > 0) && <ListViewToggle view={view} onChange={setView} />}
+      </PageHeader>
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map(item => <Skeleton key={item} className="h-48 rounded-xl" />)}
-        </div>
+        <LogOverviewSkeleton label="앱 로그" view={view} />
       ) : error ? (
         <EmptyState icon={CircleAlert} title="로그를 불러오지 못했습니다" description={error} headingLevel="h2" action={{ label: '다시 시도', onClick: reload }} />
       ) : rows.length === 0 ? (
         <EmptyState icon={ScrollText} title="로그를 보내는 앱이 없습니다" description="서버 화면의 로그 탭에서 앱을 OpenTelemetry로 연결하면 여기에 모입니다." headingLevel="h2"
           action={{ label: '서버 목록 보기', to: SERVERS_PATH }} />
       ) : (
-        <LogServiceOverview rows={rows} patterns={patterns} span={span} view={view} returnTo={returnTo} title="앱" noun="앱" onRetryPatterns={reload}
-          viewToggle={<ListViewToggle view={view} onChange={setView} />} />
+        <LogServiceOverview rows={rows} patterns={patterns} span={span} view={view} returnTo={returnTo} title="앱" noun="앱" onRetryPatterns={reload} hideListHeader />
       )}
     </div>
   );

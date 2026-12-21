@@ -23,3 +23,11 @@ export const LEVEL_TEXT: Record<string, string> = {
   trace: 'text-text-faint',
 };
 
+export const MESSAGE_TEXT: Record<string, string> = {
+  error: 'text-text',
+  warn: 'text-text',
+  info: 'text-text-muted',
+  debug: 'text-text-muted',
+  trace: 'text-text-muted',
+};
+

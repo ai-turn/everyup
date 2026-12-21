@@ -20,12 +20,16 @@ test('a server with several log apps shows the first app\'s logs at once and off
   await page.goto(`./servers/${EDGE}/logs`);
   // 둘 다 수집 중이라 이름순이고, 맨 위 앱의 로그가 첫 화면이다.
   await expect(appPicker(page)).toHaveText('checkout-api');
-  await expect(logCount(page)).toBeVisible();
+  await expect(logCount(page)).toHaveText('50건 중 1~25');
+  await expect(panel(page).getByText(/^Connection timeout to upstream service:/)).toHaveCount(1);
+  await expect(panel(page).getByText('3회 반복', { exact: true })).toBeAttached();
+  await panel(page).getByRole('button', { name: '로그 상세 보기', exact: true }).first().click();
+  await expect(panel(page).getByText('3번째 로그', { exact: true })).toBeVisible();
   // 다른 서버의 앱은 고를 수 없다.
   expect(await appOptions(page)).toEqual(['checkout-api', 'orders-api']);
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
-  // 연결 버튼은 앱 범위 줄에 있다.
-  await expect(appScope(page).getByRole('button', { name: '로그 연결' })).toBeVisible();
+  // 연결은 탭 줄에, 조회 기간은 필터 줄에 한 번 둔다.
+  await expect(page.getByRole('group', { name: '로그 탭 조작' }).getByRole('button', { name: '로그 연결' })).toBeVisible();
   // 서버 이름이 유일한 h1이고, 새로고침은 머리말에만 있다.
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(panel(page).getByRole('button', { name: '새로고침' })).toHaveCount(0);
@@ -44,6 +48,9 @@ test('choosing another app shows its logs, and the app link opens its own page',
   await appScope(page).getByRole('link', { name: '앱 정보' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=logs$`));
   await expect(appTitle(page, 'orders-api')).toBeVisible();
+  const appRange = panel(page).getByRole('button', { name: '24시간', exact: true });
+  await expect(appRange).toBeVisible();
+  await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('orders-api');
   await page.goBack();
   await expect(appPicker(page)).toHaveText('orders-api');
@@ -57,7 +64,7 @@ test('connecting logs to an empty server keeps the key guidance open and the app
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/logs$`));
   await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 로그를 연결하세요' })).toBeVisible();
 
-  await panel(page).getByRole('button', { name: '로그 연결' }).click();
+  await page.getByRole('button', { name: '로그 연결', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '로그 연결' });
   // 다른 서버의 앱(catalog-worker)은 기존 앱 후보가 아니다.
   await expect(dialog.getByText('연결 정보를 불러오는 중…')).toHaveCount(0);
@@ -97,7 +104,7 @@ test('connecting logs to an empty server keeps the key guidance open and the app
 test('adding logs to an existing app offers only this server\'s apps and keeps the app here', async ({ page }) => {
   await page.goto(`./servers/${DB}/logs`);
   await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 로그를 연결하세요' })).toBeVisible();
-  await panel(page).getByRole('button', { name: '로그 연결' }).click();
+  await page.getByRole('button', { name: '로그 연결', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '로그 연결' });
   await dialog.getByRole('button', { name: '기존 앱', exact: true }).click();
   await dialog.getByRole('combobox', { name: '앱' }).click();
