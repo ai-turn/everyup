@@ -17,7 +17,7 @@ test('[15] agent thresholds include only enabled rules for the exact target and 
     rule('Global', 444), rule('Other target', 555, { agentId: 'other', serviceKey }),
     rule('Other metric', 666, { ...fields, metric: 'cpu' }),
   ]);
-  state.responses.set(`GET /agents/docker-host/services/${encodeURIComponent(serviceKey)}/history`, [{ time: new Date().toISOString(), latencyMs: 100, total: 1, uptimePct: 100 }]);
+  state.responses.set(`GET /agents/docker-host/services/${encodeURIComponent(serviceKey)}/response-history`, { points: [{ time: new Date().toISOString(), latencyMs: 100, total: 1, uptimePct: 100 }] });
   await page.goto(`./servers/docker-host/containers/${encodeURIComponent(serviceKey)}`);
   await expect(page.getByText('경고 알림 > 111\u00a0ms', { exact: true })).toBeVisible();
   for (const threshold of [333, 444, 555, 666]) await expect(page.getByText(`경고 알림 > ${threshold}\u00a0ms`, { exact: true })).toHaveCount(0);

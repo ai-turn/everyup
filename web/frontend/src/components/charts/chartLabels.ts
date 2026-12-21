@@ -25,11 +25,11 @@ const PAD = 2;
 /** 끝 이름표 견본의 폭 + 글자와의 간격(px). */
 export const SWATCH_W = 16;
 
-// ponytail: 글자 폭은 어림한다(한글 12px 500 ≈ 11.5px, 그 밖 ≈ 7px, 좌우 여백 8px). 넉넉히 잡아 실제보다 좁아 겹치는 일은 없다.
+// ponytail: 글자 폭은 어림한다(한글 12px 500 ≈ 11.5px, 그 밖 8px, 좌우 여백 8px). 고정폭 숫자가 든 p95도 잘리지 않도록 여유를 둔다.
 // 폭이 자주 어긋나면 canvas measureText로 바꾼다.
 export function textWidth(text: string) {
   let w = 8;
-  for (const ch of text) w += /[ㄱ-힝]/.test(ch) ? 11.5 : ch === ' ' ? 3.5 : 7;
+  for (const ch of text) w += /[ㄱ-힝]/.test(ch) ? 11.5 : ch === ' ' ? 3.5 : 8;
   return Math.ceil(w);
 }
 

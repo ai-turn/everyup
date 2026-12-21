@@ -145,6 +145,14 @@ export interface ServiceHistoryPoint {
   total: number;
   /** 업타임 모니터만. 그 구간의 점검 중 체크 수(업타임에 세지 않는다). */
   maintenance?: number;
+  /** 그 구간의 성공한 체크(원시 값)의 nearest-rank p95. 성공이 20회 미만이면 없다(사실상 최대값이라). */
+  p95Ms?: number;
+}
+
+/** 응답 시간 카드(`…/response-history`): 버킷과, 기간 전체의 성공한 체크 p95(20회 미만이면 없다). */
+export interface ResponseHistory {
+  points: ServiceHistoryPoint[];
+  p95Ms?: number;
 }
 
 // Per-day uptime for the 90-day calendar.
@@ -232,6 +240,8 @@ export const agentsApi = {
   getAllAgentServicesFlat: () => request<AgentServiceFlat[]>('/agents/services/all'),
   getAgentServiceHistory: (agentId: string, key: string, range = '24h') =>
     request<ServiceHistoryPoint[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/history?range=${range}`),
+  getAgentServiceResponseHistory: (agentId: string, key: string, range = '24h') =>
+    request<ResponseHistory>(`/agents/${agentId}/services/${encodeURIComponent(key)}/response-history?range=${range}`),
   getAgentServiceUptime: (agentId: string, key: string, days = 90) =>
     request<ServiceUptimeDay[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/uptime?days=${days}`),
   getAgentServiceKeyEvents: (agentId: string, key: string, limit = 50) =>

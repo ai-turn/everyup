@@ -36,6 +36,7 @@ import type {
   AgentServiceFlat,
   AgentEvent,
   ServiceHistoryPoint,
+  ResponseHistory,
   ServiceUptimeDay,
   AgentIncident,
   AgentProfile,
@@ -849,20 +850,29 @@ function demoMonitorMetrics(monitor: UptimeMonitor, seed = 0): UptimeMonitorMetr
 
 const mockUptimeMetrics = demoMonitorMetrics(mockUptimeMonitors[0]);
 
-// 응답 시간 6H·24H 버킷 — 실제 API처럼 성공한 체크만 평균한다.
-function mockUptimeBuckets(range: string, metrics = mockUptimeMetrics): ServiceHistoryPoint[] {
+// 실제 API(repository_metric.go checkP95)처럼 성공한 체크 20회 이상에서만 nearest-rank p95를 낸다.
+const checkP95 = (values: number[]) => {
+  if (values.length < 20) return undefined;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.ceil(values.length * 0.95) - 1];
+};
+
+// 응답 시간 6H·24H 버킷 — 실제 API처럼 성공한 체크만 평균하고, p95는 원시 체크에서 낸다.
+function mockResponseHistory(range: string, metrics = mockUptimeMetrics): ResponseHistory {
   const [hours, bucketMs] = range === '1h' ? [1, 120_000] : range === '6h' ? [6, 300_000] : [24, 1_200_000];
-  const buckets = new Map<number, ServiceHistoryPoint & { sum: number; ok: number }>();
+  const buckets = new Map<number, ServiceHistoryPoint & { sum: number; ok: number[] }>();
   for (const metric of [...metrics].reverse()) {
     const at = new Date(metric.checkedAt).getTime();
     if (at < nowAgent - hours * 3_600_000) continue;
     const t = at - (at % bucketMs);
-    const bucket = buckets.get(t) ?? { time: new Date(t).toISOString(), latencyMs: 0, uptimePct: 0, total: 0, sum: 0, ok: 0 };
+    const bucket = buckets.get(t) ?? { time: new Date(t).toISOString(), latencyMs: 0, uptimePct: 0, total: 0, sum: 0, ok: [] };
     bucket.total += 1;
-    if (metric.status === 'success') { bucket.ok += 1; bucket.sum += metric.responseTime; }
+    if (metric.status === 'success') { bucket.ok.push(metric.responseTime); bucket.sum += metric.responseTime; }
     buckets.set(t, bucket);
   }
-  return [...buckets.values()].map(({ sum, ok, ...point }) => ({ ...point, latencyMs: ok ? sum / ok : 0, uptimePct: (ok / point.total) * 100 }));
+  const points = [...buckets.values()].map(({ sum, ok, ...point }) => ({ ...point, latencyMs: ok.length ? sum / ok.length : 0,
+    uptimePct: (ok.length / point.total) * 100, p95Ms: checkP95(ok) }));
+  return { points, p95Ms: checkP95([...buckets.values()].flatMap((bucket) => bucket.ok)) };
 }
 
 // 8분간의 연속 실패. 수집 공백은 장애 이력으로 만들지 않는다.
@@ -1302,8 +1312,8 @@ function serviceChecks(agentId: string, key: string, start: number, end: number,
   return { totalChecks, healthyChecks: totalChecks - failedChecks, uptimePct: (totalChecks - failedChecks) / totalChecks * 100 };
 }
 
-function serviceHistory(endpoint: string, scenario: MockScenario): ServiceHistoryPoint[] {
-  if (scenario === 'empty') return [];
+function serviceHistory(endpoint: string, scenario: MockScenario): ResponseHistory {
+  if (scenario === 'empty') return { points: [] };
   const [, , agentId, , encodedKey] = endpoint.split('/');
   const key = decodeURIComponent(encodedKey);
   const range = new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '24h';
@@ -1312,13 +1322,17 @@ function serviceHistory(endpoint: string, scenario: MockScenario): ServiceHistor
   const now = Date.now();
   const since = now - hours * 3_600_000;
   const first = Math.floor(since / bucketMs) * bucketMs;
-  return Array.from({ length: Math.floor((now - first) / bucketMs) + 1 }, (_, i) => {
+  const points = Array.from({ length: Math.floor((now - first) / bucketMs) + 1 }, (_, i) => {
     const start = first + i * bucketMs;
     const checks = serviceChecks(agentId, key, Math.max(start, since), Math.min(start + bucketMs, now), scenario);
-    // 지연은 성공한 체크만 평균한다. 모두 실패한 버킷은 0이다.
-    return { time: new Date(start).toISOString(), latencyMs: checks.healthyChecks ? 30 + Math.sin(start / 3_600_000) * 5 : 0,
-      uptimePct: checks.uptimePct, total: checks.totalChecks };
+    // 지연은 성공한 체크만 평균한다. 모두 실패한 버킷은 0이다. 원시 체크가 없는 모형이라 p95는 평균의 1.6배로 둔다(실제 API처럼 20회 이상만).
+    const latencyMs = checks.healthyChecks ? 30 + Math.sin(start / 3_600_000) * 5 : 0;
+    return { time: new Date(start).toISOString(), latencyMs, uptimePct: checks.uptimePct, total: checks.totalChecks,
+      p95Ms: checks.healthyChecks >= 20 ? Math.round(latencyMs * 1.6) : undefined, healthy: checks.healthyChecks };
   });
+  const healthy = points.reduce((sum, point) => sum + point.healthy, 0);
+  return { points: points.map(({ healthy: _healthy, ...point }) => point),
+    p95Ms: healthy >= 20 ? Math.round(Math.max(...points.map((point) => point.latencyMs)) * 1.6) : undefined };
 }
 
 function serviceUptime(endpoint: string, scenario: MockScenario): ServiceUptimeDay[] {
@@ -2105,7 +2119,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const query = new URLSearchParams(endpoint.split('?')[1]);
     return mockLogPatterns(scenario, query.get('agentId') ?? '', query.get('serverId') ?? '') as T;
   }
-  const uptimeDataMatch = endpoint.match(/^\/services\/([^/]+)\/(metrics\/summary|metrics\/history|metrics|uptime|failures|incidents)(?:\?|$)/);
+  const uptimeDataMatch = endpoint.match(/^\/services\/([^/]+)\/(metrics\/summary|metrics\/history|metrics\/response-history|metrics|uptime|failures|incidents)(?:\?|$)/);
   if (uptimeDataMatch) {
     const data = monitorData.get(uptimeDataMatch[1]);
     const part = uptimeDataMatch[2];
@@ -2114,7 +2128,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const today = outageApplies(uptimeDataMatch[1], scenario) ? summarizeChecks(uptimeDataMatch[1], checks) : undefined;
     const history = scenarioMonitorHistory(uptimeDataMatch[1], scenario);
     if (part === 'metrics/summary') return (!checks.length ? null : today && history ? monthSummary(today, history) : data?.summary) as T;
-    if (part === 'metrics/history') return mockUptimeBuckets(new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '24h', checks) as T;
+    const range = new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '24h';
+    if (part === 'metrics/history') return mockResponseHistory(range, checks).points as T;
+    if (part === 'metrics/response-history') return mockResponseHistory(range, checks) as T;
     if (part === 'metrics') return checks.slice(0, Number(new URLSearchParams(endpoint.split('?')[1]).get('limit') ?? 100)) as T;
     if (part === 'uptime') return (history ?? { percentage: 100, days: [] }) as T;
     if (part === 'failures') return (data?.failures ?? []) as T;
@@ -2181,8 +2197,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // /agents/:agentId/services/:key/otel-metrics
   if (/^\/agents\/[^/]+\/services\/[^/]+\/otel-metrics/.test(endpoint))
     return (endpointTelemetry(endpoint)?.metricNames ?? []) as T;
-  // /agents/:agentId/services/:key/history
-  if (/^\/agents\/[^/]+\/services\/[^/]+\/history/.test(endpoint)) return serviceHistory(endpoint, scenario) as T;
+  // /agents/:agentId/services/:key/history · response-history
+  if (/^\/agents\/[^/]+\/services\/[^/]+\/history/.test(endpoint)) return serviceHistory(endpoint, scenario).points as T;
+  if (/^\/agents\/[^/]+\/services\/[^/]+\/response-history/.test(endpoint)) return serviceHistory(endpoint, scenario) as T;
   // /agents/:agentId/services/:key/uptime
   if (/^\/agents\/[^/]+\/services\/[^/]+\/uptime/.test(endpoint)) return serviceUptime(endpoint, scenario) as T;
   // /agents/:agentId/services/:key/events

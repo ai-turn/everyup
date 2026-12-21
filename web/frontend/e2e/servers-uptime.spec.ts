@@ -22,7 +22,7 @@ test('a server with several monitors lists only its own and opens one on its pag
   await rowNames(page).filter({ hasText: 'Storefront' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/monitors/uptime_mock_store$`));
   await expect(title(page, 'Storefront')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '체크 응답 시간', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^(장애 )?이력$/ })).toBeVisible();
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('edge-host-01');
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('Storefront');
@@ -139,7 +139,7 @@ test('status filter and bulk pause stay inside the server', async ({ page }) => 
 test('page sections sit one level below the monitor name', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/monitors/uptime_mock_store`);
   await expect(title(page, 'Storefront')).toBeVisible();
-  for (const name of ['업타임', '응답 시간']) {
+  for (const name of ['업타임', '체크 응답 시간']) {
     await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeAttached();
   }
   await expect(page.getByRole('heading', { level: 3, name: /^(장애 )?이력$/ })).toBeVisible();

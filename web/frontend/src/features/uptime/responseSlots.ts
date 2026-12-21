@@ -6,6 +6,8 @@ import type { ServiceHistoryPoint } from '../../services/api';
 export interface ResponseSlot {
   t: number;
   latencyMs: number | null;
+  /** 성공한 체크(원시 값)의 p95. 서버가 성공 20회 이상인 구간에만 준다. */
+  p95Ms: number | null;
   state: 'up' | 'partial' | 'down';
   totalChecks: number;
   failedChecks: number;
@@ -28,6 +30,7 @@ export function responseSlots(points: ServiceHistoryPoint[], windowStart: number
     .map(({ point, t, failed }) => ({
       t,
       latencyMs: point.total > failed ? point.latencyMs : null,
+      p95Ms: point.p95Ms ?? null,
       state: failed === 0 ? 'up' : point.uptimePct > 0 ? 'partial' : 'down',
       totalChecks: point.total,
       failedChecks: failed,
@@ -50,7 +53,7 @@ export function responsePoints(slots: ResponseSlot[], [from, to]: [number, numbe
   const points: ResponsePoint[] = [];
   for (let t = from; t <= to; t += step) {
     const slot = byTime.get(t);
-    points.push({ ...slot, t, end: Math.min(t + step, to), latencyMs: slot?.latencyMs ?? null,
+    points.push({ ...slot, t, end: Math.min(t + step, to), latencyMs: slot?.latencyMs ?? null, p95Ms: slot?.p95Ms ?? null,
       state: slot?.state ?? 'up', totalChecks: slot?.totalChecks ?? 0, failedChecks: slot?.failedChecks ?? 0,
       missing: !slot, isolated: false });
   }

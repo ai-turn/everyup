@@ -55,7 +55,7 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await page.goto('./incidents/1001');
   await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '이번 장애의 기록' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '응답 시간' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '체크 응답 시간' })).toBeVisible();
   // 자원 규칙 위반은 그 호스트의 인프라 추세다.
   await page.goto('./incidents/b-1');
   await expect(page.getByText('규칙 메모리 80% 초과')).toBeVisible();

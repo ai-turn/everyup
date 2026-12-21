@@ -143,13 +143,13 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
               <p className={`${CELL_SECONDARY} text-text-muted`}>{kindLabel(row)}</p>
               {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @3xl:hidden`} />}
               <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @2xl:hidden`}>
-                응답 시간 {containerLatency(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_LATENCY(row)} />} · 상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_STATUS_CODE} />}
+                체크 응답 {containerLatency(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_LATENCY(row)} />} · 상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_STATUS_CODE} />}
               </p>
             </> },
             { key: 'endpoint', label: '체크 주소', hideBelow: '@3xl', render: (row) => row.endpoint
               ? <Truncate as="p" text={row.endpoint} className="font-mono type-caption-stack text-text-muted" />
               : <NoValue className="text-text-faint" reason="Docker 상태 체크는 주소가 없습니다" /> },
-            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue className="text-text-faint" reason={NO_LATENCY(row)} />}</span> },
+            { key: 'latency', label: '체크 응답', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue className="text-text-faint" reason={NO_LATENCY(row)} />}</span> },
             { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerStatusCode(row) ?? <NoValue className="text-text-faint" reason={NO_STATUS_CODE} />}</span> },
             { key: 'metric', label: '메트릭', className: 'w-40', hideBelow: '@4xl', render: (row) => {
               const metric = metricOf[row.name];
