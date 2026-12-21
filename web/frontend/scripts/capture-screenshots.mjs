@@ -254,7 +254,7 @@ const GUIDE_SHOTS = [
   // 이번 장애의 기록 끝에서 자른다(`until`): 높이로 자르면 다음 구역의 머리가 걸쳐 보였다.
   { name: 'incident-ack', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout', clip: 'content', until: 'section[aria-labelledby="incident-timeline-title"]' },
   // 업타임 모니터: 하트비트(Nightly backup)
-  { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: 'content', maxHeight: 900 },
+  { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: '#push-signal' },
 ];
 
 async function captureGuides(browser, converter, scheme) {
@@ -269,6 +269,10 @@ async function captureGuides(browser, converter, scheme) {
     const content = shot.clip === 'content';
     const shell = shot.clip === 'shell';
     const el = page.locator(content ? '#main-content .p-4' : shell ? 'aside' : shot.clip).first();
+    if (shot.name === 'heartbeat-monitor') {
+      const examples = el.locator('details');
+      if ((await examples.getAttribute('open')) === null) await examples.locator('summary').click();
+    }
     await el.scrollIntoViewIfNeeded();
     const r = await el.evaluate((node, { content, shell }) => {
       if (shell) {

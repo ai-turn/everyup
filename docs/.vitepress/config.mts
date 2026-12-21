@@ -141,16 +141,21 @@ export default defineConfig({
             ],
           },
           {
-            text: '기능 가이드',
+            text: '모니터링',
             items: [
               { text: '업타임 모니터', link: '/guide/uptime-monitors' },
-              { text: '점검 시간', link: '/guide/maintenance-windows' },
-              { text: '사용자와 역할', link: '/guide/users-roles' },
-              { text: 'API 토큰', link: '/guide/api-tokens' },
-              { text: '감사 로그', link: '/guide/audit-log' },
               { text: '자동 eBPF Observer', link: '/guide/ebpf-observer' },
               { text: '헤더·바디 상세 수집', link: '/guide/otel-instrumentation' },
               { text: '알림', link: '/guide/notifications' },
+              { text: '점검 시간', link: '/guide/maintenance-windows' },
+            ],
+          },
+          {
+            text: '팀 관리',
+            items: [
+              { text: '사용자와 역할', link: '/guide/users-roles' },
+              { text: 'API 토큰', link: '/guide/api-tokens' },
+              { text: '감사 로그', link: '/guide/audit-log' },
             ],
           },
           {
@@ -173,7 +178,7 @@ export default defineConfig({
           },
         ],
         editLink: { pattern: `${GH}/edit/main/docs/:path`, text: 'GitHub에서 이 페이지 편집' },
-        outline: { label: '이 페이지에서' },
+        outline: { label: '이 페이지에서', level: [2, 3] },
         docFooter: { prev: '이전', next: '다음' },
         darkModeSwitchLabel: '테마',
         // 스위치(role=switch)의 이름은 상태와 함께 바뀌면 안 된다: "다크 테마, 켜짐/꺼짐"으로 읽힌다
@@ -214,16 +219,21 @@ export default defineConfig({
             ],
           },
           {
-            text: 'Feature Guides',
+            text: 'Monitoring',
             items: [
               { text: 'Uptime monitors', link: '/en/guide/uptime-monitors' },
-              { text: 'Maintenance windows', link: '/en/guide/maintenance-windows' },
-              { text: 'Users and roles', link: '/en/guide/users-roles' },
-              { text: 'API tokens', link: '/en/guide/api-tokens' },
-              { text: 'Audit log', link: '/en/guide/audit-log' },
               { text: 'Automatic eBPF Observer', link: '/en/guide/ebpf-observer' },
               { text: 'Header & body capture', link: '/en/guide/otel-instrumentation' },
               { text: 'Notifications', link: '/en/guide/notifications' },
+              { text: 'Maintenance windows', link: '/en/guide/maintenance-windows' },
+            ],
+          },
+          {
+            text: 'Team management',
+            items: [
+              { text: 'Users and roles', link: '/en/guide/users-roles' },
+              { text: 'API tokens', link: '/en/guide/api-tokens' },
+              { text: 'Audit log', link: '/en/guide/audit-log' },
             ],
           },
           {
@@ -246,6 +256,7 @@ export default defineConfig({
           },
         ],
         editLink: { pattern: `${GH}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
+        outline: { level: [2, 3] },
         darkModeSwitchTitle: 'Dark theme',
         lightModeSwitchTitle: 'Dark theme',
         lastUpdated: { formatOptions: { dateStyle: 'long' } },

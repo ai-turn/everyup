@@ -57,6 +57,7 @@ interface SetupStepProps {
 }
 
 interface Props {
+  overviewActions?: React.ReactNode;
   /** 부모가 설정 상태를 이미 조회하면 넘긴다(그러면 이 패널은 조회하지 않는다). 조회 실패 문구는 setupStatusError. */
   setupStatus?: CollectorSetupStatus | null;
   setupStatusError?: string;
@@ -136,7 +137,7 @@ function SetupStep({
   );
 }
 
-export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, foldWhenSettled = false, className = '', setupStatusError, collectedElsewhere = [] }: Props) {
+export function MonitoringSetupPanel({ overviewActions, agent, services, setupStatus, onInstall: install, onInstrument: instrument, onAddCapability: addCapability, compact = false, foldWhenSettled = false, className = '', setupStatusError, collectedElsewhere = [] }: Props) {
   // 설치·상세 수집 설정·기능 추가는 관리자 쓰기다(서버가 거절한다). 읽기 전용 계정에게는 단계와 상태만 보인다(DESIGN §4.11).
   const isAdmin = useIsAdmin();
   const onInstall = isAdmin ? install : undefined;
@@ -196,24 +197,30 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
   // 모달·패널(compact)은 그 창의 h2 아래라 h3이다. 서버 개요에서는 섹션(h2)이다.
   const Heading = compact ? 'h3' : 'h2';
   const stepHeading = compact ? 'h4' : 'h3';
+  const summarized = settled && !compact;
+  const toggle = <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpandedByUser(!expanded)}>
+    {expanded ? <ChevronUp /> : <ChevronDown />}{expanded ? '설정 단계 접기' : '설정 단계 보기'}
+  </Button>;
 
   return (
     <section className={`@container space-y-heading ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {/* 진행 수는 제목의 메타다 — 가운데가 아니라 기준선에 맞춘다(DESIGN.md §2.2). 배지 상자 없이 글자로 둔다. */}
-          <div className="flex items-baseline gap-2">
-            <Heading className={`${compact ? 'type-card-title' : 'type-section-title'} text-text`}>Docker Collector 설정 가이드</Heading>
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <Heading className={`${compact ? 'type-card-title' : 'type-section-title'} text-text`}>{summarized ? 'Docker Collector' : 'Docker Collector 설정 가이드'}</Heading>
             <span className={`whitespace-nowrap type-caption tabular-nums ${requiredComplete ? 'text-ok-text' : 'text-text-muted'}`}>
               필수 {requiredReady}/{requiredTotal}
+              {summarized && ` · 데이터 수신 ${receiving}/${expectedSignals.length}`}
+              {summarized && report && ` · ${formatDateTime(report.checkedAt)} 확인`}
             </span>
           </div>
-          <p className="mt-intra flex flex-wrap gap-x-4 type-body text-text-muted">
+          {(!summarized || expanded) && <p className="mt-intra flex flex-wrap gap-x-4 type-body text-text-muted">
             <span>수집 범위: {profileLabels[profile?.kind ?? 'all-in-one']}</span><span>사용: {enabledCapabilityLabels.join(', ')}</span>
             {/* 연결 버튼이 있으면 그 줄이 미선택 기능을 말한다. */}
             {!onAddCapability && unavailableCapabilities.length > 0 && <span>미선택: {unavailableCapabilities.map((item) => item.label).join(', ')}</span>}
-          </p>
-          {onAddCapability && unavailableCapabilities.length > 0 && (
+          </p>}
+          {(!summarized || expanded) && onAddCapability && unavailableCapabilities.length > 0 && (
             <div className="mt-label flex flex-wrap gap-2">
               {unavailableCapabilities.map((item) => (
                 <Button key={item.capability} variant="secondary" size="sm" onClick={() => onAddCapability(item.capability)}>
@@ -224,7 +231,8 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
             </div>
           )}
         </div>
-        {report && (
+        {summarized && toggle}
+        {report && (!summarized || expanded) && (
           <div className="space-y-intra text-right type-caption text-text-faint">
             <p>{host || '호스트 정보 확인 중'} · {report.host.btf ? 'BTF 있음' : 'BTF 없음'}</p>
             <p>
@@ -234,12 +242,11 @@ export function MonitoringSetupPanel({ agent, services, setupStatus, onInstall: 
         )}
       </div>
 
-      {settled && (
+      {summarized && overviewActions}
+      {settled && !summarized && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="type-body tabular-nums text-text-muted">{`데이터 수신 ${receiving}/${expectedSignals.length}`}</span>
-          <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpandedByUser(!expanded)}>
-            {expanded ? <ChevronUp /> : <ChevronDown />}{expanded ? '설정 단계 접기' : '설정 단계 보기'}
-          </Button>
+          {toggle}
         </div>
       )}
       {expanded && <div className="space-y-item">

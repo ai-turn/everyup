@@ -75,6 +75,8 @@ run ping monitors from the Docker image.
 
 ## Status and management
 
+### Monitor list
+
 A server's **업타임** (Uptime) tab lists the uptime monitors added to that server, even when there is one. Each target shows its
 HTTP or TCP method and check address. View Docker Collector response checks and container state in
 the server's **컨테이너** (Containers) tab.
@@ -83,19 +85,27 @@ Counts for **장애** (down), **정상** (healthy), **확인 대기** (pending),
 at the top. Click a count to filter by that state. Compare monitor names, check addresses, 90-day
 uptime (24 hours on the line below), 24-hour average response times, and the last 10 checks in the list.
 
+### Automatic refresh
+
 The list and the monitor page refresh automatically every **30 seconds** by default. Check the last
 successful refresh time, turn automatic refresh off, or click **새로고침** (Refresh) to refresh manually.
 Automatic requests pause in hidden browser tabs and resume with a refresh when the tab becomes visible.
 If a refresh fails, the screen keeps previously loaded data and labels it as prior information.
+
+### Recent checks and outages
 
 Both the table and cards show **최근 체크** (Recent checks): up to 10 check results and the latest outcome.
 Hover over the check strip, or focus it and use the arrow keys, to inspect an exact timestamp and
 the full message. An ongoing outage shows its duration below the status; hover over or focus the
 duration to inspect its start time. Click the target name for response trends and 90-day history.
 
+### Monitor settings
+
 Use **일시정지** (Pause) to stop checks and **재개** (Resume) to restart them. On the monitor's page, use
 **수정** (Edit) on the connection line, and the more (⋮) menu for **다른 서버로 옮기기** (Move to another server)
 or **삭제** (Delete).
+
+### Response times and outages
 
 The monitor page’s **체크 응답 시간** (Check response time) chart defaults to the last **6 hours**. Use the
 controls in the card to select **1 hour**, **6 hours**, or **24 hours** for averages in 2-, 5-, or 20-minute buckets.
@@ -111,12 +121,13 @@ is not represented as an outage or a 0ms response.
 Work that EveryUp cannot check from outside, such as backups and cron jobs, can report in instead: the
 job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp records an outage.
 
-![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 90-day uptime (30 days and 24 hours below it), 90-day bars with 5 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-light.webp){.only-light width=745 height=873}
-![The Nightly backup heartbeat monitor: healthy, with the last signal (backup 2.3GB), the next expected signal, a daily signal with a 30-minute grace period, 100.00% 90-day uptime (30 days and 24 hours below it), 90-day bars with 5 maintenance days hatched, the weekly-restart maintenance history, and the signal URL to copy with command examples.](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=745 height=873}
 
 1. In **업타임 모니터 추가** (Add uptime monitor), set **체크 방식** (Check type) to **하트비트 (작업이 신호를 보냄)** (Heartbeat).
 2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).
 3. Copy the **신호 주소** (Signal URL) from the monitor page and call it at the end of the job. **명령 예시** (Command examples) has ready-to-copy curl and crontab lines.
+
+![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-light.webp){.only-light width=745 height=268}
+![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=745 height=268}
 
 ```sh
 # Send a signal when the 03:00 backup succeeds

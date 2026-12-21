@@ -130,7 +130,7 @@ export function MaintenancePage() {
             {/* 좁으면 숨는 열의 값은 이름 아래로 접는다(DESIGN.md §4.5). */}
             <Truncate as="p" text={targetLines(w)[0]} className={`${FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} text-text-muted`} />
             <p className={`${FOLD_ABOVE['@lg']} ${CELL_SECONDARY} tabular-nums text-text-muted`}>{scheduleLabel(w)}</p>
-            {w.suppressAlerts && <p className={`${FOLD_ABOVE['@3xl']} ${CELL_SECONDARY} text-text-muted`}>알림 끔</p>}
+            {!w.suppressAlerts && <p className={`${CELL_SECONDARY} text-text-muted`}>알림 보냄</p>}
           </div>
         </div>
       ),
@@ -143,10 +143,9 @@ export function MaintenancePage() {
     },
     {
       key: 'schedule', label: '일정', hideBelow: '@lg', render: (w) => (
-        <div className="min-w-0"><p className="tabular-nums text-text">{scheduleLabel(w)}</p><p className={`${CELL_SECONDARY} text-text-muted`}>{w.repeat === 'once' ? '한 번' : '반복'}</p></div>
+        <p className="tabular-nums text-text">{scheduleLabel(w)}</p>
       ),
     },
-    { key: 'alerts', label: '알림', className: 'w-16', hideBelow: '@3xl', render: (w) => <span className="text-text-muted">{w.suppressAlerts ? '끔' : '보냄'}</span> },
     // 읽기 전용 계정에게는 더보기가 없으므로 열도 두지 않는다(빈 열과 `작업` 머리글만 남았다).
     ...(isAdmin ? [{
       key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16', align: 'right' as const, render: (w: MaintenanceWindow) => (
@@ -181,8 +180,7 @@ export function MaintenancePage() {
             ]} />
           </div>
           {rows.length === 0
-            ? <EmptyState icon={CalendarClock} title={EMPTY[current]} headingLevel="h2"
-                action={isAdmin && current !== 'past' ? { label: '점검 추가', icon: Plus, onClick: openAdd } : undefined} />
+            ? <EmptyState icon={CalendarClock} title={EMPTY[current]} headingLevel="h2" compact={windows.length > 0} />
             : <ResourceTable ariaLabel="점검 시간" rows={rows} rowKey={(w) => w.id} columns={columns} />}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Section } from '../../../components/common';
 import { api, type AgentEvent } from '../../../services/api';
@@ -44,22 +45,34 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
       {error && <UptimeFetchNotice source="이벤트" onRetry={() => setAttempt((value) => value + 1)} />}
       {events === null && !error ? <Skeleton className="h-32 rounded-md" label="이벤트를 불러오는 중…" />
         : shown.length === 0 && !error ? <p className="py-3 type-body text-text-muted">이벤트 없음</p> : (
-          <ol className="border-t border-border">
-            {shown.map((event) => {
-              const alert = event.type === 'alert_sent';
-              return (
-                <li key={event.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 border-b border-border px-3 cell">
-                  <span className="tabular-nums type-caption text-text-faint">{isToday(event.time) ? formatClock(event.time, true) : formatIncidentTime(event.time)}</span>
-                  <span className="min-w-0">
-                    <span className={`block type-label ${alert ? 'text-crit-text' : 'text-text'}`}>{EVENT_LABEL[event.type] ?? event.type}</span>
-                    {/* 원문(에이전트가 남긴 영어 문장)은 흐린 둘째 줄이다. 자르면 다시 읽을 방법이 없어 줄을 바꾼다. */}
-                    {event.message && <span className="block wrap-anywhere type-caption-stack text-text-faint">{event.message}</span>}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+          <AgentEventRows events={shown} />
         )}
     </Section>
+  );
+}
+
+
+export function AgentEventRows({ events, target }: {
+  events: AgentEvent[];
+  target?: (event: AgentEvent) => { name: string; to?: string } | undefined;
+}) {
+  return (
+    <ol className="border-t border-border">
+      {events.map((event) => {
+        const container = target?.(event);
+        return (
+          <li key={event.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b border-border px-3 cell">
+            <span className="tabular-nums type-caption text-text-faint">{isToday(event.time) ? formatClock(event.time, true) : formatIncidentTime(event.time)}</span>
+            <span className="min-w-0">
+              <span className={`block wrap-anywhere type-label ${event.type === 'alert_sent' ? 'text-crit-text' : 'text-text'}`}>
+                {container && <>{container.to ? <Link className="link-underline" to={container.to}>{container.name}</Link> : container.name} · </>}
+                {EVENT_LABEL[event.type] ?? event.type}
+              </span>
+              {event.message && <span className="block wrap-anywhere type-caption-stack text-text-faint">{event.message}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

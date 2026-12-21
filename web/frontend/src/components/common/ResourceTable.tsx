@@ -74,12 +74,12 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
       <thead className={`type-label-sm text-text-faint ${stacked ? STACKED_HEAD : ''}`}><tr>{columns.map((column) =>
         <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}><span>{column.label}</span></th>,
       )}</tr></thead>
-      {groupLabel ? groupRows(rows, groupLabel).map(({ label, rows: members }) =>
+      {groupLabel ? groupRows(rows, groupLabel).map(({ label, rows: members }, index) =>
         // 묶음은 tbody 하나이고 머리는 scope="rowgroup"인 th다: 낭독기가 묶음 안의 칸을 읽을 때 날짜를 같이 읽는다.
         // 그래서 hover 채움은 tbody가 아니라 행(과 바로 뒤 펼침 행)에 준다.
         <tbody key={`${label}:${rowKey(members[0])}`}>
           {/* 머리 모양은 발송 이력의 날짜 머리와 같다(DESIGN.md §4.5 날짜로 묶는 표). */}
-          <tr><th scope="rowgroup" colSpan={span} className="px-4 pt-4 pb-1.5 text-left type-caption text-text-muted @lg:pt-6">{label}</th></tr>
+          <tr><th scope="rowgroup" colSpan={span} className={`px-4 pb-1.5 text-left type-caption text-text-muted ${index === 0 ? 'pt-1.5' : 'pt-4 @lg:pt-6'}`}>{label}</th></tr>
           {members.map((row) => {
             const details = renderDetails?.(row);
             return <Fragment key={rowKey(row)}>

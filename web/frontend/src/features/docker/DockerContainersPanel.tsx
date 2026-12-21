@@ -1,3 +1,4 @@
+import { AgentEventRows } from '../uptime/components/AgentFailureHistory';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CELL_SECONDARY, EmptyState, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
@@ -201,17 +202,12 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
           </Section>
           <Section title="이벤트">
             <SideState value={events.value} error={events.error} label="이벤트" failTitle="이벤트를 불러오지 못했습니다" empty="이벤트 없음" onRetry={events.retry}>
-              {(rows) => (
-                <ul className="space-y-intra">
-                  {rows.map((event) => (
-                    <li key={event.id} className="flex items-baseline gap-2 py-1.5">
-                      {/* 오늘이 아닌 이벤트는 날짜를 쓴다(시각만 있으면 지난 이벤트가 오늘 것으로 읽혔다). */}
-                      <span className="min-w-10 shrink-0 whitespace-nowrap type-caption tabular-nums text-text-faint">{formatIncidentTime(event.time)}</span>
-                      <Truncate text={event.message || event.type} className="min-w-0 type-caption text-text-muted" />
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {(rows) => <AgentEventRows events={rows} target={(event) => {
+                const container = containers.find((item) => item.key === event.targetKey)
+                  ?? containers.find((item) => item.name === event.serviceName);
+                return container ? { name: container.name, to: to(container.key) }
+                  : event.serviceName ? { name: event.serviceName } : undefined;
+              }} />}
             </SideState>
           </Section>
         </div>
