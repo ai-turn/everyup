@@ -98,6 +98,9 @@ function useFocusMainOnNavigate(panelSlot: HTMLElement | null) {
 }
 
 export function MainLayout() {
+  const { pathname } = useLocation();
+  const width = pathname === '/servers' || pathname === '/servers/new' ? 'wide'
+    : pathname.startsWith('/settings/') ? 'settings' : undefined;
   const failureCount = useFailureCount();
   const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
   const mainRef = useFocusMainOnNavigate(panelSlot);
@@ -108,7 +111,7 @@ export function MainLayout() {
     <PanelSlotContext.Provider value={panelSlot}>
     <DocumentTitle failureCount={failureCount} />
     {/* safe-sheet: 노치·둥근 모서리 쪽(위·좌우)의 안전 영역만큼 셸 전체를 들인다(index.html의 viewport-fit=cover). 데스크톱에서는 0이다. */}
-    <div className="flex flex-col h-dvh overflow-hidden bg-bg safe-sheet">
+    <div data-page-width={width} className="flex flex-col h-dvh overflow-hidden bg-bg safe-sheet">
       {/* 본문 바로가기: 대상은 본문 스크롤러(<main tabIndex=-1>)라 포커스가 본문 랜드마크로 옮겨 가고, 방향키로 바로 스크롤된다. */}
       <a
         href="#main-content"
@@ -152,7 +155,7 @@ export function MainLayout() {
               className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(var(--bottom-nav)+1rem)] has-[[data-sticky-submit]]:scroll-pb-[calc(var(--bottom-nav)+5rem)] lg:scroll-p-1 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
             >
               <div className="flex flex-col min-h-full pb-safe-bottom lg:pb-0">
-                <div data-page-frame className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack flex-1 w-full max-w-290 mx-auto">
+                <div data-page-frame className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack flex-1 w-full page-frame mx-auto">
                   <Outlet />
                 </div>
                 <Footer />

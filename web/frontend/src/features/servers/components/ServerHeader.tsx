@@ -37,8 +37,14 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   // 원인 대상을 이미 보고 있으면 같은 화면으로 가는 링크를 두지 않는다.
   // 대상(모니터, 앱)은 자기 페이지가 있어 서버 화면에서 원인 대상을 보는 경우는 인프라 탭뿐이다. 그 탭에서는 링크를 두지 않는다.
   const causeLink = cause?.to && cause.to !== pathname ? cause.to : undefined;
-  const bannerTabs = [serverPath(row.server.id), ...(row.targets.docker ? [serverPath(row.server.id, 'containers')] : [])];
-  const causeAt = row.state === 'error' && !bannerTabs.includes(pathname) ? serverPath(row.server.id) : undefined;
+  const overview = serverPath(row.server.id);
+  const issueTabs: Partial<Record<(typeof row.issues)[number]['kind'], 'uptime' | 'infrastructure' | 'containers'>> = { monitor: 'uptime', infrastructure: 'infrastructure', container: 'containers' };
+  const incidents = row.issues.filter(issue => issue.state === 'error');
+  const causesHere = pathname === overview || (incidents.length > 0 && incidents.every(issue => {
+    const tab = issueTabs[issue.kind];
+    return tab !== undefined && pathname === serverPath(row.server.id, tab);
+  }));
+  const causeAt = row.state === 'error' && !causesHere ? overview : undefined;
   return (
     <header>
       {/* 넓은 화면의 갱신 상태는 상단 줄 오른쪽이다(G안, 메뉴 첫 화면과 같은 자리). */}

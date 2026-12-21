@@ -35,7 +35,7 @@ export function LogsPage() {
     let alive = true;
     Promise.all([
       // 패턴과 서버 이름은 보조 정보라, 실패해도 앱 목록은 그린다. 행의 링크는 앱의 serverId로 만든다.
-      api.getObservedServices('logs'), api.getServers({ includeDocker: true }).catch(() => null), api.getLogSummary(), api.getLogPatterns().catch(() => null),
+      api.getObservedServices('logs'), api.getServers({ includeDocker: true }).catch(() => null), api.getLogSummary(), api.getLogPatterns({ limit: 50 }).catch(() => null),
     ])
       .then(([apps, servers, summaries, patternRows]) => {
         if (!alive) return;

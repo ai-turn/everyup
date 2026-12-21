@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NowBlock, Section, Tabs, tabId, tabPanelId, type GlobalTimeRange, type TabItem } from '../../components/common';
-import { api, type AgentServiceFlat } from '../../services/api';
+import { api, type AgentServiceFlat, type InfrastructureResource } from '../../services/api';
 import type { RequestIncident } from '../api-requests/requestInsights';
 import { containerPath } from './dockerPaths';
 import { AgentUptimeOverview } from '../uptime/components/AgentUptimeOverview';
@@ -13,6 +13,10 @@ import { AgentServiceMetricsTab } from '../metrics/ServiceMetricsTab';
 import { ContainerInfraTab } from './ContainerInfraTab';
 import { ContainerIncidentFigures, RecentContainerLogs } from './ContainerOverview';
 import { agentSummary, useRecentRequests } from '../api-requests/recentRequestStatus';
+import { containerTone } from './containerValues';
+import { infrastructureState } from '../servers/serverStatus';
+import { ATTENTION_STATUS } from '../api-requests/recentRequestStatus';
+import { tabIssue } from '../servers/tabIssue';
 import { RecentRequestCells } from '../api-requests/RecentRequests';
 
 export interface ContainerTabsProps {
@@ -21,6 +25,7 @@ export interface ContainerTabsProps {
   serverId: string;
   agentId: string;
   serviceKey: string;
+  host?: InfrastructureResource;
   refreshKey: number;
   /** Shared chart time range picked in the page header. */
   range: GlobalTimeRange;
@@ -43,9 +48,7 @@ const TABS: TabItem<DetailTab>[] = [
  * 컨테이너 개요의 `API 요청`(요청 탭 맨 위와 같은 최근 10분 띠). 요청을 받는 컨테이너에만 둔다: 지금이나 지난주 같은 10분에 요청이 있었으면
  * 받는 것으로 본다(DB·캐시 컨테이너에 `요청 없음` 구역을 두지 않는다). 조회에 실패하면 실패를 보인다.
  */
-function ContainerRequests({ agentId, serviceKey, refreshKey, onOpen }: { agentId: string; serviceKey: string; refreshKey: number; onOpen: () => void }) {
-  const fetches = useMemo(() => [agentSummary(agentId, serviceKey)], [agentId, serviceKey]);
-  const recent = useRecentRequests(fetches, refreshKey);
+function ContainerRequests({ recent, onOpen }: { recent: ReturnType<typeof useRecentRequests>; onOpen: () => void }) {
   // ponytail: 받는지는 최근 10분과 지난주 같은 10분으로만 본다. 드물게 받는 컨테이너는 빠질 수 있다(수집 프로필에 요청 여부가 생기면 그것으로).
   const { result } = recent;
   if (result.state === 'loading' || (result.state === 'ready' && result.recent.count === 0 && result.baseline.errorRate === null)) return null;
@@ -57,7 +60,7 @@ function ContainerRequests({ agentId, serviceKey, refreshKey, onOpen }: { agentI
   );
 }
 
-function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenTab }: ContainerTabsProps & { onOpenTab: (tab: DetailTab) => void }) {
+function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenTab, recent }: ContainerTabsProps & { onOpenTab: (tab: DetailTab) => void; recent: ReturnType<typeof useRecentRequests> }) {
   // 제목 없는 '지금 상태' 덩어리(장애 요약 + 업타임 수치·90일 띠, 사이 16px) → 40px(summary) → 제목 있는 구역들
   // (API 요청 → 응답 시간 → 최근 로그 | 이벤트, 사이 32px). 요청(증상)이 체크 응답 시간보다 먼저다(DESIGN.md §3.7·§4.7).
   return (
@@ -66,7 +69,7 @@ function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpen
       <AgentUptimeOverview key="uptime" agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />,
     ]}>
       <div className="flex flex-col gap-section">
-        <ContainerRequests agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpen={() => onOpenTab('requests')} />
+        <ContainerRequests recent={recent} onOpen={() => onOpenTab('requests')} />
         <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />
         <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpenLogs={() => onOpenTab('logs')} />
@@ -97,7 +100,7 @@ function useContainerIncidents({ service, serverId, refreshKey }: Pick<Container
   return down ? incidents : [];
 }
 
-function TabContent({ tab, onOpenTab, ...props }: { tab: DetailTab; onOpenTab: (tab: DetailTab) => void } & ContainerTabsProps) {
+function TabContent({ tab, onOpenTab, recent, ...props }: { tab: DetailTab; recent: ReturnType<typeof useRecentRequests>; onOpenTab: (tab: DetailTab) => void } & ContainerTabsProps) {
   const { agentId, serviceKey, refreshKey, range, traceId, service } = props;
   const incidents = useContainerIncidents(props);
   if (tab === 'logs')     return <AgentServiceLogsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} incidents={incidents} />;
@@ -105,7 +108,7 @@ function TabContent({ tab, onOpenTab, ...props }: { tab: DetailTab; onOpenTab: (
   if (tab === 'traces')   return <AgentServiceTracesTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'infra')    return <ContainerInfraTab agentId={agentId} refreshKey={refreshKey} range={range} incidents={incidents} />;
-  return <UptimeContent {...props} onOpenTab={onOpenTab} />;
+  return <UptimeContent {...props} recent={recent} onOpenTab={onOpenTab} />;
 }
 
 // Tab bar + content for a single agent service. Resets to the uptime tab when
@@ -123,13 +126,24 @@ export function ContainerTabs({ initialTab = 'uptime', tab, onTabChange, ...prop
     if (tab === undefined) setUncontrolledTab(nextTab);
   };
   const idPrefix = `service-${props.serviceKey}`;
+  const { agentId, serviceKey, refreshKey } = props;
+  const fetches = useMemo(() => [agentSummary(agentId, serviceKey)], [agentId, serviceKey]);
+  const recent = useRecentRequests(fetches, refreshKey);
+  const tone = containerTone(props.service);
+  const host = props.host && infrastructureState(props.host);
+  const tabs = TABS.map(tab => ({ ...tab, ...(
+    tab.key === 'uptime' ? tabIssue(tone)
+      : tab.key === 'infra' ? tabIssue(host?.state, host?.detail)
+      : tab.key === 'requests' && recent.result.state === 'ready' && recent.result.judged.attention
+        ? tabIssue(ATTENTION_STATUS.tone) : undefined
+  ) }));
   return (
     // 탭 → 패널 24px(group).
     <div className="page-stack">
       {/* Tabs는 포커스 링 자리로 -m-1을 가져 부모의 간격이 닿지 않는다. 한 겹 감싸 page-stack이 간격을 준다. */}
-      <div className="min-w-0"><Tabs items={TABS} active={activeTab} onChange={changeTab} ariaLabel="컨테이너 데이터" idPrefix={idPrefix} /></div>
+      <div className="min-w-0"><Tabs items={tabs} active={activeTab} onChange={changeTab} ariaLabel="컨테이너 데이터" idPrefix={idPrefix} /></div>
       <div role="tabpanel" id={tabPanelId(idPrefix, activeTab)} aria-labelledby={tabId(idPrefix, activeTab)}>
-        <TabContent tab={activeTab} {...props} onOpenTab={changeTab} />
+        <TabContent tab={activeTab} recent={recent} {...props} onOpenTab={changeTab} />
       </div>
     </div>
   );
