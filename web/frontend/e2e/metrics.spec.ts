@@ -9,7 +9,7 @@ test('the metric judgement links its value and threshold to the chart', async ({
   const breach = board.getByRole('link', { name: /billing-worker 프로세스 메모리 사용량 640\sMiB \(기준 512\sMiB\)/ });
   await breach.focus();
   await page.keyboard.press('Enter');
-  const card = board.locator('[data-layout-card]').filter({ has: board.getByRole('heading', { name: '프로세스 메모리 사용량', exact: true }) }).first();
+  const card = board.locator('[data-layout-card]').filter({ has: page.getByRole('heading', { name: '프로세스 메모리 사용량', exact: true }) }).first();
   await expect(card).toBeFocused();
   await expect(card.getByText('임계값 초과', { exact: true })).toBeVisible();
   await expect(board.locator('[data-layout-card]').getByText('기준 미설정', { exact: true })).toHaveCount(0);
