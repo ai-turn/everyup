@@ -60,12 +60,15 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   if (shownSearch !== search) { setShownSearch(search); setDraft(search); }
   const searchRef = useRef<HTMLInputElement>(null);
 
+  const filtered = Boolean(search || errorsOnly || traceId || status || method || pathTemplate || errorMessage !== undefined || selectedAt !== undefined);
+  const pageSize = filtered ? 25 : 10;
+
   useEffect(() => {
     let active = true;
     const load = async () => {
       setResult(previous => ({ ...previous, loading: true, error: null }));
       try {
-        const params = { errorsOnly, search: search || undefined, traceId, method, pathTemplate, errorMessage, ...statusRange(status), ...scope, limit: 25, offset: (page - 1) * 25 };
+        const params = { errorsOnly, search: search || undefined, traceId, method, pathTemplate, errorMessage, ...statusRange(status), ...scope, limit: pageSize, offset: (page - 1) * pageSize };
         const response = sourceKind === 'direct'
           ? await api.getObservedServiceRequests(observedServiceId, params)
           : await api.getAgentServiceRequests(agentId, serviceKey, params);
@@ -81,9 +84,8 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     };
     void load();
     return () => { active = false; };
-  }, [sourceKind, agentId, serviceKey, observedServiceId, search, errorsOnly, traceId, method, pathTemplate, errorMessage, status, page, scope, refreshKey, retryKey, update]);
+  }, [sourceKind, agentId, serviceKey, observedServiceId, search, errorsOnly, traceId, method, pathTemplate, errorMessage, status, page, pageSize, scope, refreshKey, retryKey, update]);
 
-  const filtered = Boolean(search || errorsOnly || traceId || status || pathTemplate || errorMessage !== undefined || selectedAt !== undefined);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
   const clear = () => {
     update({ q: null, errorsOnly: null, traceId: null, status: null, method: null, pathTemplate: null, errorMessage: null, at: null, page: null });
@@ -121,7 +123,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       onSelect={endpoint => update({ method: endpoint?.method ?? null, pathTemplate: endpoint?.path ?? null, status: null, errorMessage: null, page: null })} />
 
     {/* 검색·필터는 그것이 거르는 "전체 요청" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
-    <ApiRequestResults toolbar={<>
+    <ApiRequestResults pageSize={pageSize} toolbar={<>
     <div className="flex flex-wrap items-center gap-3">
       {/* 눌림은 채움·안쪽 선과 아이콘(✓)으로 말한다. 빨간 글자만으로는 켜졌는지 갈리지 않았다(색만으로 전달). */}
       <Button variant="secondary" aria-pressed={errorsOnly}

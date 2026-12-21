@@ -49,8 +49,8 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
   </tr>;
 }
 
-export function ApiRequestResults({ requests, total, page, loading, error, filtered, waiting = false, period, toolbar, onRetry, onClear, onPageChange, onSelect }: {
-  requests: ApiRequest[]; total: number; page: number; loading: boolean; error: string | null; filtered: boolean;
+export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, waiting = false, period, toolbar, onRetry, onClear, onPageChange, onSelect }: {
+  requests: ApiRequest[]; total: number; page: number; pageSize: number; loading: boolean; error: string | null; filtered: boolean;
   /** traces를 한 번도 받지 않은 서비스. 한산한 서비스의 "이 기간에 없음"과 구분한다. */
   waiting?: boolean;
   /** 빈 상태가 말하는 기간(`최근 6시간`). */
@@ -59,7 +59,7 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
   toolbar?: ReactNode;
   onRetry: () => void; onClear: () => void; onPageChange: (page: number) => void; onSelect: (traceId: string) => void;
 }) {
-  const totalPages = Math.max(1, Math.ceil(total / 25));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   // 다시 불러오는 동안 이전 표를 흐리게 남긴다. 표를 뼈대로 바꾸면 행 안의 포커스가 body로 떨어지고 화면이 뛰었다.
   const refreshing = loading && requests.length > 0;
   let content: ReactNode;
@@ -85,7 +85,7 @@ export function ApiRequestResults({ requests, total, page, loading, error, filte
             <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} onSelect={onSelect} />)}</tbody>
           </table>
           {totalPages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <p className="type-caption tabular-nums text-text-muted">{total.toLocaleString()}건 중 {((page - 1) * 25 + 1).toLocaleString()}~{Math.min(page * 25, total).toLocaleString()}</p>
+            <p className="type-caption tabular-nums text-text-muted">{total.toLocaleString()}건 중 {((page - 1) * pageSize + 1).toLocaleString()}~{Math.min(page * pageSize, total).toLocaleString()}</p>
             <Pagination page={page} totalPages={totalPages} onChange={onPageChange} previousLabel="이전" nextLabel="다음" />
           </div>}
         </div>;

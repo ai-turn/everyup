@@ -96,6 +96,17 @@ export function rangeMs(range: string): number {
   return match ? Number(match[1]) * (match[2] === 'd' ? 86_400_000 : 3_600_000) : 21_600_000;
 }
 
+function caption(...parts: (string | { text: string; warning?: boolean; code?: boolean } | undefined | null)[]) {
+  return parts.flatMap(part => typeof part === 'string' ? (part ? [{ text: part }] : []) : part ?? []);
+}
+
+function swapText(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KiB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
+}
+
 // --- SystemMetricsHistory → ChartData[] ---
 export function historyToCharts(history: SystemMetricsHistory, currentInfo?: SystemInfo | null, range = history.range, now = Date.now()): ChartData[] {
   const points = history.points ?? [];
@@ -121,6 +132,16 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
   // 차트의 시간 창은 이 데이터를 조회한 기간이다. 기간을 바꾸는 중에 옛 데이터를 새 기간의 축에 늘어놓지 않는다.
   const window: [number, number] = [now - rangeMs(range), now];
 
+  const latest = points[points.length - 1];
+  const counter = (key: 'netErrors' | 'netDrops', label: string) => {
+    const counts = points.flatMap(point => point[key] ?? []);
+    if (!counts.length) return undefined;
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    return { text: `${label} ${total.toLocaleString()}`, warning: total > 0 };
+  };
+
+  const previousSwap = points.slice(0, -1).find(point => point.swapUsed !== undefined)?.swapUsed;
+
   // 세 사용률 차트는 같은 %라서 알림 규칙 임계선을 그대로 긋는다(InfraTrends).
   return [
     {
@@ -128,7 +149,9 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       unit: '%',
       yMax: 100,
       // Collector 경로는 코어 수를 모른다(0) — 빈 칸 대신 줄을 뺀다.
-      caption: currentInfo ? formatCores(currentInfo.cpu.cores) || undefined : undefined,
+      caption: caption(currentInfo && formatCores(currentInfo.cpu.cores) || undefined, latest?.loadAverage === undefined ? undefined : {
+        text: `load ${latest.loadAverage.toFixed(2)}`, warning: Boolean(currentInfo?.cpu.cores && latest.loadAverage >= currentInfo.cpu.cores),
+      }),
       window,
       data,
       series: [{ key: 'cpu', label: '사용률', color: SERIES.primary }],
@@ -137,7 +160,9 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '메모리',
       unit: '%',
       yMax: 100,
-      caption: currentInfo ? formatCapacity(currentInfo.memory) || undefined : undefined,
+      caption: caption(currentInfo && formatCapacity(currentInfo.memory) || undefined, latest?.swapUsed === undefined ? undefined : {
+        text: `스왑 ${swapText(latest.swapUsed)}`, warning: previousSwap !== undefined && latest.swapUsed > previousSwap,
+      }),
       window,
       data,
       series: [{ key: 'memUsage', label: '사용률', color: SERIES.primary }],
@@ -146,7 +171,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '디스크',
       unit: '%',
       yMax: 100,
-      caption: currentInfo ? formatCapacity(currentInfo.disk) || undefined : undefined,
+      caption: caption(latest?.diskMount ? { text: latest.diskMount, code: true } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
       window,
       data,
       series: [{ key: 'diskUsage', label: '사용률', color: SERIES.primary }],
@@ -154,6 +179,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
     {
       title: '네트워크',
       unit: kb ? 'KB/s' : 'MB/s',
+      caption: caption(counter('netErrors', '오류'), counter('netDrops', '드롭')),
       window,
       data,
       // 송신은 색만이 아니라 선 모양(파선)으로도 수신과 가른다. 범례 견본도 같은 선이다.

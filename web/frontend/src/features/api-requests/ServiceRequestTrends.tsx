@@ -1,3 +1,4 @@
+import { incidentBands, incidentSpans } from '../../components/charts/incidentSpans';
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
@@ -8,7 +9,7 @@ import {
 } from 'recharts';
 import {
   CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
-  fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
+  fillBuckets, formatAxisValue, formatTimeLabel, getSeriesDash, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
   cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type EndLabel, type LevelMark, type TooltipPayloadItem,
   plotInset, type Point, type SpanLabel,
 } from '../../components/charts';
@@ -16,7 +17,7 @@ import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats }
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import { LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { getErrorMessage } from '../../utils/errors';
-import { formatClock, formatDuration, withUnit } from '../../utils/incidentFormat';
+import { formatClock, withUnit } from '../../utils/incidentFormat';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { RANGE_BUCKETS, RANGE_LABEL, fewRequestsText, type RequestIncident } from './requestInsights';
 import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
@@ -97,6 +98,7 @@ interface ChartPoint {
   other: number;
   errors: number;
   errorRate: number | null; // percent; null when the bucket had no requests
+  p50: number | null;
   p95: number | null;
   // Same slot one week earlier.
   prevCount: number | null;
@@ -131,7 +133,7 @@ function ServiceRequestTrends({
   const bucketMs = bucketMins * 60_000;
   const patterns = useId().replace(/[^\w-]/g, '');
   const syncId = useId();
-  const hover = useHoverOwner<'count' | 'latency'>();
+  const hover = useHoverOwner<'count' | 'errors' | 'latency'>();
   const sourceKind = source.kind;
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : undefined;
@@ -191,11 +193,12 @@ function ServiceRequestTrends({
         other: Math.max(0, b.count - b.count2xx - b.count3xx - b.count4xx - b.count5xx),
         errors: b.errorCount,
         errorRate: b.count > 0 ? errorRatePct(b) : null,
+        p50: b.timed > 0 ? b.p50 : null,
         p95: b.timed > 0 ? b.p95 : null,
       })),
       timeWindow,
       bucketMs,
-      (t) => ({ t, count: 0, c2: 0, c3: 0, c4: 0, c5: 0, other: 0, errors: 0, errorRate: null, p95: null }),
+      (t) => ({ t, count: 0, c2: 0, c3: 0, c4: 0, c5: 0, other: 0, errors: 0, errorRate: null, p50: null, p95: null }),
     ).map((row) => {
       const prev = prevBySlot.get(row.t);
       return {
@@ -272,17 +275,18 @@ function ServiceRequestTrends({
       points: data.map((d): Point => [d.t, d[cls.key] > 0 ? below.reduce((sum, other) => sum + d[other.key], 0) : null]),
     };
   });
+  const p50 = data.map((d): Point => [d.t, d.p50]);
+  const p95 = data.map((d): Point => [d.t, d.p95]);
+  const errorAxis = niceTicks(Math.max(5, ...data.map((d) => d.errorRate ?? 0)));
+  const maxErrorRate = errorAxis[errorAxis.length - 1];
   const prevP95 = data.map((d): Point => [d.t, d.prevP95]);
+  const outages = incidentSpans(incidents, timeWindow);
   const spans: SpanLabel[] = [
-    ...incidents.map((incident) => ({
-      id: incident.id, x1: Math.max(timeWindow[0], Date.parse(incident.startedAt)), x2: timeWindow[1], tone: 'crit' as const, to: incident.to,
-      text: `업타임 장애 · ${formatDuration(Math.max(0, Math.round((timeWindow[1] - Date.parse(incident.startedAt)) / 1000)))}`,
-      hint: `${incident.name} 응답 없음 · ${formatClock(incident.startedAt)} 시작`,
-    })),
+    ...outages,
     ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time), text: '배포', tone: 'muted' as const })),
   ];
   // 두 단은 syncId로 커서를 나눠 갖는다: 상자는 마우스가 올라간 단에만 하나, 다른 단은 세로 기준선만 그린다.
-  const tooltip = (pane: 'count' | 'latency') => (
+  const tooltip = (pane: 'count' | 'errors' | 'latency') => (
     <Tooltip
       {...cardTooltipProps(theme)}
       content={({ active, label, payload, coordinate }) => hover.shows(pane) && (
@@ -303,10 +307,7 @@ function ServiceRequestTrends({
   );
   // 고른 구간은 강조색 바탕과 테두리로 감싼다(로그 발생량 차트와 같다). 장애 띠는 업타임 장애 구간이다.
   const marks = <>
-    {incidents.map((incident) => (
-      <ReferenceArea key={incident.id} x1={Math.max(timeWindow[0], Date.parse(incident.startedAt))} x2={timeWindow[1]} ifOverflow="hidden"
-        fill="var(--incident-band)" fillOpacity={1} strokeOpacity={0} />
-    ))}
+    {incidentBands(outages)}
     {selectedAt !== undefined && (
       <ReferenceArea x1={selectedAt} x2={selectedAt + bucketMs} ifOverflow="hidden" fill="var(--accent)" fillOpacity={0.12} stroke="var(--accent)" strokeWidth={1} />
     )}
@@ -345,10 +346,27 @@ function ServiceRequestTrends({
             <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={countAxis.domain} curves={prevCounts.length > 0 ? [prevCount] : []}
               areas={[data.map((d) => [d.t, d.count])]} ends={[...classEnds, ...(prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : [])]} />
             </div>
+            <div className="relative" {...hover.bind('errors')}>
+              <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율 · %</p>
+              <div className="relative" data-plot>
+                <ResponsiveContainer width="100%" height={anyLatency ? 72 : LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+                  <ComposedChart data={data} margin={anyLatency ? BAR_MARGIN : LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
+                    <CartesianGrid {...gridProps(theme)} />
+                    <XAxis {...timeXAxisProps(theme, timeWindow)} hide={anyLatency} />
+                    <YAxis {...yAxisProps(theme, Y_WIDTH)} domain={[0, maxErrorRate]} ticks={[0, maxErrorRate]} interval={0} />
+                    {tooltip('errors')}
+                    {marks}
+                    <Line {...lineProps(theme.errorColor, theme)} dataKey="errorRate" name="오류율"
+                      dot={lineDot(theme.errorColor, data.map((d) => d.errorRate))} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
             {anyLatency && (
               <div className="relative" {...hover.bind('latency')}>
               {/* 단 이름: 두 단의 눈금(건과 ms)이 이어 붙어 `0` 바로 아래 `10,000`이 같은 축처럼 읽혔다. 단위도 여기에 한 번 쓴다. */}
-              <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>p95 응답 시간 · ms</p>
+              <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간 · ms</p>
+              <div className="relative" data-plot>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                   <CartesianGrid {...gridProps(theme)} />
@@ -361,11 +379,17 @@ function ServiceRequestTrends({
                   {/* 앞뒤 구간에 요청이 없는 값은 선이 생기지 않는다 — 점을 찍는다(요청 1건의 p95 5,001ms가 보이지 않았다).
                       지난주는 고리이고 먼저 그린다: 같은 자리의 지금 값 점을 덮어 지난주 점만 보였다. */}
                   {prevP95s.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevP95" name="p95 · 지난주" strokeDasharray="4 3" dot={lineDot(theme.tickColor, data.map((d) => d.prevP95), { hollow: true })} />}
-                  <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95" name="p95" dot={lineDot(theme.primaryColor, data.map((d) => d.p95))} />
+                  <Line {...lineProps(theme.primaryColor, theme)} dataKey="p50" name="p50" dot={lineDot(theme.primaryColor, data.map((d) => d.p50))} />
+                  <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95" name="p95" strokeDasharray={getSeriesDash(1)} dot={lineDot(theme.primaryColor, data.map((d) => d.p95))} />
                 </ComposedChart>
               </ResponsiveContainer>
-              {prevP95s.length > 0 && <ChartAnnotations inset={LINE_INSET} x={timeWindow} y={latencyAxis(maxLatency).domain}
-                curves={[data.map((d) => [d.t, d.p95]), prevP95]} ends={[{ id: 'prev', text: '지난주', points: prevP95 }]} />}
+              <ChartAnnotations inset={LINE_INSET} x={timeWindow} y={latencyAxis(maxLatency).domain}
+                curves={[p50, p95, prevP95]} ends={[
+                  { id: 'p50', text: 'p50', points: p50 },
+                  { id: 'p95', text: 'p95', points: p95 },
+                  ...(prevP95s.length > 0 ? [{ id: 'prev', text: '지난주', points: prevP95 }] : []),
+                ]} />
+              </div>
               </div>
             )}
             <ChartKeyboardReadout>{kbdPoint && pointText(kbdPoint, Boolean(pick))}</ChartKeyboardReadout>
@@ -397,6 +421,7 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
 function pointText(p: ChartPoint, pickable: boolean) {
   const classes = CLASSES.filter((cls) => p[cls.key] > 0).map((cls) => `${cls.label} ${p[cls.key]}건`);
   return [`${formatTimeLabel(p.t)}: 요청 ${p.count}건`, ...classes, `오류 ${p.errors}건${p.errorRate === null ? '' : ` (${p.errorRate}%)`}`,
+    ...(p.p50 === null ? [] : [`p50 ${withUnit(String(p.p50), 'ms')}`]),
     ...(p.p95 === null ? [] : [`p95 ${withUnit(String(p.p95), 'ms')}`]), ...(pickable ? ['Enter로 이 구간만 보기'] : [])].join(', ');
 }
 
@@ -428,7 +453,8 @@ function bucketRows(row: ChartPoint | undefined, theme: ChartTheme): TooltipPayl
   ];
   if (row.prevCount !== null) rows.push({ name: '요청 · 지난주', value: row.prevCount, unit: '건', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });
   const latency: TooltipPayloadItem[] = [];
-  if (row.p95 !== null) latency.push({ name: 'p95', value: row.p95, unit: 'ms', color: theme.primaryColor, indicator: 'line' });
+  if (row.p50 !== null) latency.push({ name: 'p50', value: row.p50, unit: 'ms', color: theme.primaryColor, indicator: 'line' });
+  if (row.p95 !== null) latency.push({ name: 'p95', value: row.p95, unit: 'ms', color: theme.primaryColor, indicator: 'dashed', dash: getSeriesDash(1) });
   if (row.prevP95 !== null) latency.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });
   if (latency.length) latency[0].divider = true;
   return [...rows, ...latency].map((item) => ({ ...item, dataKey: item.name }));

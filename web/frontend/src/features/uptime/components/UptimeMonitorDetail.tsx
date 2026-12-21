@@ -355,6 +355,9 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   const down = monitor.isActive && monitor.status === 'unhealthy' && !errors.monitor && !errors.incidents ? incidents?.find((incident) => incident.active) : undefined;
   const lastFailure = metrics?.reduce<UptimeMonitorMetric | undefined>((last, item) => item.status !== 'success' && (!last || item.checkedAt > last.checkedAt) ? item : last, undefined);
 
+  const response = !push && <MonitorResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []}
+    failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />;
+
   return (
     <div className="page-stack">
       <TargetHeader
@@ -415,6 +418,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           {openIncident?.id !== undefined && (
             <IncidentTimeline incidentId={openIncident.id} reloadKey={`${refreshKey}-${token}-${ackOf(openIncident)?.at ?? ''}`} causeShown={Boolean(down)} />
           )}
+          {down && response}
           {pushFirst && pushSection}
           <UptimeOverview
             stats={uptimeKpis({
@@ -436,9 +440,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
               selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
           </UptimeOverview>
-          {push
-            ? !pushFirst && pushSection
-            : <MonitorResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}
+          {push ? !pushFirst && pushSection : !down && response}
         </div>
       </NowBlock>
 

@@ -1,8 +1,10 @@
+import { incidentBands, incidentSpans } from '../../../components/charts/incidentSpans';
+import { thresholdStroke } from '../../../components/charts/chartMarks';
 import { useId, useState, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
-import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { TimelineIncident } from '../../../services/api';
 import {
   CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
@@ -109,16 +111,22 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
   const hasP95Line = slots.some((slot) => slot.p95Ms !== null);
   const values = slots.flatMap((slot) => [slot.latencyMs, slot.p95Ms].filter((value): value is number => value !== null));
   const axis = responseAxis(values);
+  const averageStroke = thresholdStroke(`${id}-average`, averageCurve.flatMap(([, value]) => value ?? []), thresholds, theme.primaryColor);
+  const p95Stroke = thresholdStroke(`${id}-p95`, p95Curve.flatMap(([, value]) => value ?? []), thresholds, theme.primaryColor);
   const visibleThresholds = thresholds.filter((rule) => rule.threshold >= axis.domain[0] && rule.threshold <= axis.domain[1]);
   const outsideThresholds = thresholds.filter((rule) => !visibleThresholds.includes(rule));
   const { total, failed, average } = responseSummary(slots);
   const overlapping = (from: number, to: number) => points.filter((point) => !point.missing && point.t <= to && point.end > from);
-  const outages: FailureEvent[] = incidents.map((incident) => {
-    const from = Math.max(domain[0], Date.parse(incident.startedAt));
-    const to = Math.min(domain[1], incident.endedAt ? Date.parse(incident.endedAt) : domain[1]);
-    return { key: `outage-${incident.startedAt}`, kind: 'outage' as const, from, to, active: incident.active, message: incident.message ?? '',
-      checks: overlapping(from, to).reduce((sum, point) => sum + point.failedChecks, 0) };
-  }).filter((outage) => outage.to > outage.from);
+  const incidentLabels = incidentSpans(incidents.map((incident) => ({
+    id: `outage-${incident.startedAt}`, name: incident.targetName,
+    startedAt: incident.startedAt, endedAt: incident.endedAt,
+  })), domain);
+  const incidentsByKey = new Map(incidents.map((incident) => [`outage-${incident.startedAt}`, incident]));
+  const outages: FailureEvent[] = incidentLabels.map(({ id, x1, x2 }) => {
+    const incident = incidentsByKey.get(id);
+    return { key: id, kind: 'outage', from: x1, to: x2, active: incident?.active ?? false, message: incident?.message ?? '',
+      checks: overlapping(x1, x2).reduce((sum, point) => sum + point.failedChecks, 0) };
+  });
   // A bucket that touches an outage belongs to it, even when the outage starts mid-bucket.
   const inOutage = (point: ResponsePoint) => outages.some((outage) => point.t <= outage.to && point.end > outage.from);
   const bucketOf = (t: number) => Math.floor(t / bucketMs) * bucketMs;
@@ -154,8 +162,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
   }, []);
   const gap = gapNote(missingRuns, domain);
   const spans = [
-    ...outages.map((outage) => ({ id: outage.key, x1: outage.from, x2: outage.to, band: true, tone: 'crit' as const,
-      text: `장애 ${formatTimeTick(outage.from)}${outage.active ? '~' : `–${formatTimeTick(outage.to)}`}` })),
+    ...incidentLabels,
     ...clusters.map((group) => ({ id: `failure-${group[0].t}`, tone: 'attn' as const,
       x1: (group[0].t + group[group.length - 1].end) / 2, text: `실패 ${number(group.reduce((sum, point) => sum + point.failedChecks, 0))}회` })),
     ...(gap ? [gap] : []),
@@ -187,15 +194,17 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, domain)} minTickGap={40} interval="preserveStartEnd" />
                 <YAxis {...yAxisProps(theme)} {...axis} allowDataOverflow tickFormatter={(value) => formatAxisValue(value, 'ms')} />
-                {outages.map((outage) => <ReferenceArea key={outage.key} className="response-outage" x1={outage.from} x2={outage.to} fill={focused === outage.key ? theme.errorColor : 'var(--incident-band)'} fillOpacity={focused === outage.key ? 0.2 : 1} strokeOpacity={0} />)}
+                {incidentBands(incidentLabels, focused)}
                 {thresholdLines(visibleThresholds)}
+                {averageStroke.gradient}
+                {p95Stroke.gradient}
                 <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false}
                   content={({ active, label }) => {
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
                     return point ? <ResponseTooltip point={point} color={theme.primaryColor} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
                   }} />
-                {hasP95Line && <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95Ms" name="p95" strokeDasharray={P95_DASH} />}
-                <Line {...lineProps(theme.primaryColor, theme)} dataKey="latencyMs" name="평균 응답"
+                {hasP95Line && <Line {...lineProps(theme.primaryColor, theme)} stroke={p95Stroke.color} dataKey="p95Ms" name="p95" strokeDasharray={P95_DASH} />}
+                <Line {...lineProps(theme.primaryColor, theme)} stroke={averageStroke.color} dataKey="latencyMs" name="평균 응답"
                   dot={(props) => {
                     const point = props.payload as ResponsePoint;
                     return point.isolated ? <circle key={point.t} data-response-point cx={props.cx} cy={props.cy} r={3} fill={theme.primaryColor} /> : <g key={point.t} />;

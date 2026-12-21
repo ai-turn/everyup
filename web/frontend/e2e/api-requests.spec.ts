@@ -172,10 +172,11 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   await page.goto('./servers/server-1/api/api-test?range=24h&keep=yes');
   const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results.getByText('전체 35건', { exact: true })).toBeVisible();
+  await expect(results.locator('tbody tr')).toHaveCount(10);
   await results.getByRole('button', { name: '다음', exact: true }).click();
   await expect(page).toHaveURL(/page=2/);
   await page.reload();
-  await expect(results.getByText('/orders/25', { exact: true })).toBeVisible();
+  await expect(results.getByText('/orders/10', { exact: true })).toBeVisible();
   // 요청과 트레이스는 앱 페이지의 두 탭이다(Docker 서비스 상세와 같다). 주소의 tab=traces가 트레이스 탭이다.
   const tabs = page.getByRole('tablist', { name: '앱 데이터' });
   const requestsTab = tabs.getByRole('tab', { name: /^API 요청/ });
@@ -186,7 +187,7 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   await expect(tracesTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('button', { name: '느린순', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await requestsTab.click();
-  await expect(results.getByText('/orders/25', { exact: true })).toBeVisible();
+  await expect(results.getByText('/orders/10', { exact: true })).toBeVisible();
   // 키보드로도 전환한다. 탭 줄은 화살표 키로 옮긴다.
   await requestsTab.focus();
   await page.keyboard.press('ArrowRight');
@@ -205,6 +206,8 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   const statsQuery = state.queries.filter(url => url.pathname.endsWith('/request-stats')).find(url => url.searchParams.get('from') === listQuery.searchParams.get('from'));
   expect(statsQuery).toBeDefined();
   expect(listQuery.searchParams.get('to')).toBe(statsQuery!.searchParams.get('to'));
+  expect(listQuery.searchParams.get('limit')).toBe('10');
+  expect(state.queries.some(url => url.pathname.endsWith('/requests') && url.searchParams.get('limit') === '25')).toBe(true);
 });
 
 test('trace and path filters are visible, removable and preserve the range', async ({ page }) => {

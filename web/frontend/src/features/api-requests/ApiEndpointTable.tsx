@@ -5,7 +5,7 @@ import { api, type ApiEndpointStat, type ApiEndpointStats } from '../../services
 import { getErrorMessage } from '../../utils/errors';
 import { formatFullDateTime, formatIncidentTime, withUnit } from '../../utils/incidentFormat';
 import type { TraceTarget } from '../traces/components/TracePanel';
-import { ATTENTION_ERROR_RATE, fillSlots } from './requestInsights';
+import { ERROR_TREND_COLUMN, ATTENTION_ERROR_RATE, fillSlots } from './requestInsights';
 import type { RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
 
@@ -90,9 +90,9 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
           <th scope="col" className={`w-16 sm:w-20 ${HEAD_CELL_END}`}>요청</th>
           <th scope="col" className={`w-20 ${HEAD_CELL_END}`}>오류율</th>
           <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>p95</th>
-          <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}>오류 추이</th>
           <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}>p95 추이</th>
           <th scope="col" className={`hidden w-28 @4xl:table-cell ${HEAD_CELL_END}`}>마지막 오류</th>
+          <th scope="col" className={`${ERROR_TREND_COLUMN} ${HEAD_CELL_END}`}>오류 추이</th>
         </tr></thead>
         <tbody>{shown.map(row => {
           const active = isSelected(row);
@@ -115,13 +115,13 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
             {/* 오류율은 높음 기준(최근 판정과 같은 20%) 이상일 때만 빨강이다. 오류가 있었다는 사실은 추이 칸이 말한다: 4.8%와 22.6%가 같은 빨강이면 급한 행을 고르지 못했다. */}
             <td className={`${numberCell} ${rate(row) >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}`}>{firstLine(`${rate(row).toFixed(1)}%`)}</td>
             <td className={`hidden ${numberCell} text-text @xl:table-cell`}>{firstLine(latency)}</td>
-            <td className="hidden px-4 cell @3xl:table-cell">{firstLine(<TrendCells values={fillSlots(row.series, series, bucketMins, point => point.errorCount, 0)} mark={LEVEL_MARK.error} />)}</td>
             <td className="hidden px-4 cell @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, series, bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
             <td className={`hidden whitespace-nowrap ${numberCell} text-text-muted @4xl:table-cell`}>
               {firstLine(row.lastErrorAt
                 ? <Tooltip content={formatFullDateTime(row.lastErrorAt)}><span>{formatIncidentTime(row.lastErrorAt)}</span></Tooltip>
                 : <NoValue reason="이 기간에 오류 없음" />)}
             </td>
+            <td className="hidden px-4 cell @xl:table-cell">{firstLine(<TrendCells values={fillSlots(row.series, series, bucketMins, point => point.errorCount, 0)} mark={LEVEL_MARK.error} />)}</td>
           </tr>;
         })}</tbody>
       </table>

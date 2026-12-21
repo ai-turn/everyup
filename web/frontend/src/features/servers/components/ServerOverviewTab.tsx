@@ -281,7 +281,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     </NowBlock>
   ) }];
   const connect = isAdmin && (connectable.length > 0 || onInstallDocker) ? [{ key: 'connect', node: (
-    <section aria-labelledby="server-connectable" className="space-y-label">
+    <section aria-labelledby="server-connectable" className="space-y-lead">
       <h2 id="server-connectable" className="type-section-title text-text">연결할 수 있는 기능</h2>
       <div className="flex flex-wrap gap-x-4">
         {connectable.map(({ key }) => <Link key={key} className={CONNECT_LINK} {...connectTo(key)}>{connectAction(key)}</Link>)}

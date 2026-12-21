@@ -1,3 +1,4 @@
+import { monitorIncidents } from '../../api-requests/requestInsights';
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -109,9 +110,9 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
       );
     }
     // Docker Collector가 수집하는 호스트(ADR 0012)는 Docker Collector가 관리한다. 키·이동·연결 중지는 서버 머리말의 Docker 조작이다.
-    if (resource.adapter === 'everyup-agent') return <DockerHostInfra resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} refreshKey={refreshToken} />;
+    if (resource.adapter === 'everyup-agent') return <DockerHostInfra incidents={monitorIncidents(serverId, row.targets.monitors)} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} refreshKey={refreshToken} />;
     return (
-      <InfrastructurePanel key={resource.id} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} serverName={row.server.name} refreshToken={refreshToken}
+      <InfrastructurePanel incidents={monitorIncidents(serverId, row.targets.monitors)} key={resource.id} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} serverName={row.server.name} refreshToken={refreshToken}
         onChanged={onChanged} onDeleted={() => void removed(resource.id)}
         menuItems={[
           { label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(resource.id) },

@@ -22,11 +22,11 @@ func (r *SystemMetricRepository) Create(m *models.SystemMetric) error {
 	result, err := DB.Exec(`
 		INSERT INTO system_metrics (host_id, cpu_usage, mem_total, mem_used, mem_usage,
 		                            disk_total, disk_used, disk_usage,
-		                            disk_read, disk_write, net_in, net_out, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		                            disk_read, disk_write, net_in, net_out, created_at, load_average, swap_used, disk_mount, net_errors, net_drops)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, m.HostID, m.CPUUsage, m.MemTotal, m.MemUsed, m.MemUsage,
 		m.DiskTotal, m.DiskUsed, m.DiskUsage,
-		m.DiskRead, m.DiskWrite, m.NetIn, m.NetOut, m.CreatedAt)
+		m.DiskRead, m.DiskWrite, m.NetIn, m.NetOut, m.CreatedAt, m.LoadAverage, m.SwapUsed, m.DiskMount, m.NetErrors, m.NetDrops)
 	if err != nil {
 		return err
 	}
@@ -50,10 +50,10 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 	}
 
 	rows, err := DB.Query(`
-		SELECT created_at, cpu_usage, mem_usage, disk_usage, net_in, net_out
+		SELECT created_at, cpu_usage, mem_usage, disk_usage, net_in, net_out, load_average, swap_used, disk_mount, net_errors, net_drops
 		FROM system_metrics
 		WHERE host_id = ? AND created_at >= ?
-		ORDER BY created_at ASC
+		ORDER BY created_at ASC, id ASC
 	`, hostID, since)
 	if err != nil {
 		return nil, err
@@ -61,6 +61,7 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 	defer rows.Close()
 
 	type acc struct {
+		models.InfrastructureSignals
 		cpu, memUsage, diskUsage, netIn, netOut float64
 		n                                       int
 	}
@@ -73,7 +74,8 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 			createdAt                               time.Time
 			cpu, memUsage, diskUsage, netIn, netOut float64
 		)
-		if err := rows.Scan(&createdAt, &cpu, &memUsage, &diskUsage, &netIn, &netOut); err != nil {
+		var signals models.InfrastructureSignals
+		if err := rows.Scan(&createdAt, &cpu, &memUsage, &diskUsage, &netIn, &netOut, &signals.LoadAverage, &signals.SwapUsed, &signals.DiskMount, &signals.NetErrors, &signals.NetDrops); err != nil {
 			return nil, err
 		}
 		key := createdAt.UTC().Truncate(bucketDur)
@@ -88,6 +90,15 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 		a.diskUsage += diskUsage
 		a.netIn += netIn
 		a.netOut += netOut
+		if signals.LoadAverage != nil {
+			a.LoadAverage = signals.LoadAverage
+		}
+		if signals.SwapUsed != nil {
+			a.SwapUsed = signals.SwapUsed
+		}
+		a.DiskMount = signals.DiskMount
+		a.NetErrors = addSignal(a.NetErrors, signals.NetErrors)
+		a.NetDrops = addSignal(a.NetDrops, signals.NetDrops)
 		a.n++
 	}
 	if err := rows.Err(); err != nil {
@@ -99,15 +110,27 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 		a := groups[key]
 		n := float64(a.n)
 		points = append(points, models.SystemMetricPoint{
-			Timestamp: key.Format("2006-01-02T15:04:05Z"),
-			CPU:       roundTo(a.cpu/n, 1),
-			MemUsage:  roundTo(a.memUsage/n, 1),
-			DiskUsage: roundTo(a.diskUsage/n, 1),
-			NetIn:     roundTo(a.netIn/n, 3),
-			NetOut:    roundTo(a.netOut/n, 3),
+			InfrastructureSignals: a.InfrastructureSignals,
+			Timestamp:             key.Format("2006-01-02T15:04:05Z"),
+			CPU:                   roundTo(a.cpu/n, 1),
+			MemUsage:              roundTo(a.memUsage/n, 1),
+			DiskUsage:             roundTo(a.diskUsage/n, 1),
+			NetIn:                 roundTo(a.netIn/n, 3),
+			NetOut:                roundTo(a.netOut/n, 3),
 		})
 	}
 	return points, nil
+}
+
+func addSignal(total, sample *float64) *float64 {
+	if sample == nil {
+		return total
+	}
+	if total == nil {
+		return sample
+	}
+	sum := *total + *sample
+	return &sum
 }
 
 // roundTo rounds v to the given number of decimal places.
@@ -186,7 +209,7 @@ func (r *SystemMetricRepository) GetNetTrendByHosts(hostIDs []string, since time
 		SELECT host_id, net_in, net_out
 		FROM system_metrics
 		WHERE host_id IN (`+placeholders+`) AND created_at >= ?
-		ORDER BY created_at ASC
+		ORDER BY created_at ASC, id ASC
 	`, args...)
 	if err != nil {
 		return nil, err

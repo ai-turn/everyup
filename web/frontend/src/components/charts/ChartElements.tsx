@@ -165,17 +165,20 @@ export function ChartSummary({
   values,
   unit,
   currentLabel = '현재',
+  showMax = true,
   valueFormatter = formatMetricValue,
 }: {
   values: number[];
   unit: string;
   /** null이면 현재 값을 빼고 평균·최대만 — 머리가 이미 현재 값을 크게 보이는 카드(메트릭 상세 보기). */
   currentLabel?: string | null;
+  showMax?: boolean;
   valueFormatter?: (value: number) => string;
 }) {
   const v = finite(values);
   if (v.length === 0) return null;
-  const items: [string, number][] = [...(currentLabel === null ? [] : [[currentLabel, v[v.length - 1]] as [string, number]]), ['평균', average(v)], ['최대', Math.max(...v)]];
+  const items: [string, number][] = [...(currentLabel === null ? [] : [[currentLabel, v[v.length - 1]] as [string, number]]), ['평균', average(v)]];
+  if (showMax) items.push(['최대', Math.max(...v)]);
   return <ChartStats items={items.map(([label, value]) => ({ label, value: valueFormatter(value), unit }))} />;
 }
 

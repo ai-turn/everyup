@@ -1,3 +1,4 @@
+import { incidentBands, incidentSpans, type ChartIncident } from '../../../components/charts/incidentSpans';
 import { Fragment, useContext, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
@@ -9,7 +10,7 @@ import {
 } from 'recharts';
 import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
@@ -26,6 +27,7 @@ import { Skeleton } from '../../../components/skeleton';
 
 interface BaseProps {
   refreshKey: number;
+  incidents?: ChartIncident[];
   /** Shared range from the page-header picker — drives the list AND the histogram. */
   range: GlobalTimeRange;
   traceId?: string;
@@ -84,7 +86,8 @@ function ActiveBucketSync({ onChange }: { onChange: (t: number | undefined) => v
 }
 
 /** Stacked per-level log volume over the header range; a picked bar narrows the list to its bucket. */
-function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onPick }: {
+function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onPick, incidents = [] }: {
+  incidents?: ChartIncident[];
   buckets: LogHistogramBucket[];
   window: [number, number];
   bucketMs: number;
@@ -121,6 +124,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       setKbd(null);
     }
   };
+  const outages = incidentSpans(incidents, span);
   const peak = Math.max(0, ...data.map((b) => LEVEL_BAR.reduce((sum, l) => sum + b[l.key], 0)));
   // 레벨별 기간 합계 — 요청 추이의 `6시간 합계`와 같은 글자 줄이다. 위 레벨 필터와 같은 낱말이라 칩이면 눌리는 것처럼 보였다.
   const legend = <ChartStats period={`${Math.round((span[1] - span[0]) / 3_600_000)}시간 합계`}
@@ -156,6 +160,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       compactHeader
       right={legend}
     >
+      {outages.length > 0 && <ChartSpanRow left={CHART_MARGIN.left + 42} right={CHART_MARGIN.right + 6} x={span} spans={outages} />}
       <div
         tabIndex={0}
         role="group"
@@ -169,6 +174,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
           <BarChart data={data} margin={CHART_MARGIN} onClick={pick} style={{ cursor: 'pointer' }} accessibilityLayer={false}>
             {levelPatterns(patterns, LEVEL_MARK)}
             <CartesianGrid {...gridProps(theme)} />
+            {incidentBands(outages)}
             <XAxis {...timeXAxisProps(theme, span)} padding={{ left: 6, right: 6 }} />
             <YAxis {...yAxisProps(theme, 36)} {...niceYAxis(peak, '건')} allowDecimals={false} />
             {/* 막대 차트는 recharts 기본 커서(구간 채움)를 그대로 쓴다. */}
@@ -544,6 +550,7 @@ function ServiceLogsPanel(props: Props) {
       )}
       {histogram.buckets.length > 0 && (
         <LogVolumeHistogram
+          incidents={props.incidents}
           buckets={histogram.buckets}
           window={histogram.window}
           bucketMs={bucketMs}

@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { formatFullDateTime, formatIncidentTime } from '../../utils/incidentFormat';
 import type { TraceTarget } from '../traces/components/TracePanel';
-import { fillSlots, groupKey, type ErrorGroupKey } from './requestInsights';
+import { ERROR_TREND_COLUMN, fillSlots, groupKey, type ErrorGroupKey } from './requestInsights';
 import { statusClass, type RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
 
@@ -92,11 +92,11 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
       <table aria-label="오류 묶음 목록" className="w-full table-fixed type-caption">
         <thead className="border-b border-border"><tr>
           <th scope="col" className={`w-20 ${HEAD_CELL}`}>코드</th>
-          <th scope="col" className={`hidden w-[28%] @2xl:table-cell ${HEAD_CELL}`}>Endpoint</th>
+          <th scope="col" className={`hidden w-44 @2xl:table-cell ${HEAD_CELL}`}>Endpoint</th>
           <th scope="col" className={HEAD_CELL}>메시지</th>
           <th scope="col" className={`w-16 sm:w-20 ${HEAD_CELL_END}`}>건수</th>
           <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}>처음 · 마지막</th>
-          <th scope="col" className={`hidden w-32 @xl:table-cell ${HEAD_CELL_END}`}>추이</th>
+          <th scope="col" className={`${ERROR_TREND_COLUMN} ${HEAD_CELL_END}`}>오류 추이</th>
         </tr></thead>
         <tbody>{shown.map(row => {
           const active = isSelected(row);

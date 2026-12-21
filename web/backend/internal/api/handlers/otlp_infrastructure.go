@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	"math"
 	"strings"
 	"sync"
@@ -12,8 +13,10 @@ import (
 )
 
 type filesystemUsage struct {
-	used  float64
-	total float64
+	mount   string
+	percent *float64
+	used    float64
+	total   float64
 }
 
 // system.network.io is a running byte total, so a rate needs the previous batch's total.
@@ -27,6 +30,7 @@ type networkCounter struct {
 var (
 	networkCountersMu sync.Mutex
 	networkCounters   = map[string]networkCounter{}
+	packetCounters    = map[packetCounterKey]models.OtelMetric{}
 )
 
 func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceRequest, resourceID string) (*models.SystemMetric, int) {
@@ -37,7 +41,7 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 	cpuBusyByCore := make(map[string]float64)
 	memStates := make(map[string]float64)
 	filesystems := make(map[string]*filesystemUsage)
-	var cpuDirect, memPercent, diskPercent *float64
+	var cpuDirect, memPercent *float64
 	var network *networkCounter
 	recognized := 0
 
@@ -80,21 +84,50 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 					case "system.memory.usage":
 						recognized++
 						memStates[state] += row.Value
-					case "system.filesystem.utilization":
+					case "system.cpu.load_average.1m":
 						recognized++
-						if state == "used" || state == "" {
-							value := ratioPercent(row.Value)
-							if diskPercent == nil || value > *diskPercent {
-								diskPercent = &value
+						metric.LoadAverage = &row.Value
+					case "system.paging.usage":
+						recognized++
+						if state == "used" {
+							if metric.SwapUsed == nil {
+								metric.SwapUsed = new(float64)
 							}
+							*metric.SwapUsed += row.Value
 						}
-					case "system.filesystem.usage":
+					case "system.network.errors", "system.network.dropped":
 						recognized++
-						key := firstMetricAttribute(attrs, "mountpoint", "device")
+						if firstMetricAttribute(attrs, "network.interface.name", "device") == "lo" {
+							continue
+						}
+						if delta, ok := packetDelta(resourceID, row); ok {
+							target := &metric.NetErrors
+							if row.MetricName == "system.network.dropped" {
+								target = &metric.NetDrops
+							}
+							if *target == nil {
+								*target = new(float64)
+							}
+							**target += delta
+						}
+					case "system.filesystem.utilization", "system.filesystem.usage":
+						recognized++
+						mount := firstMetricAttribute(attrs, "mountpoint", "system.filesystem.mountpoint")
+						key := mount
+						if key == "" {
+							key = firstMetricAttribute(attrs, "device")
+						}
 						usage := filesystems[key]
 						if usage == nil {
-							usage = &filesystemUsage{}
+							usage = &filesystemUsage{mount: mount}
 							filesystems[key] = usage
+						}
+						if row.MetricName == "system.filesystem.utilization" {
+							if state == "used" || state == "" {
+								value := ratioPercent(row.Value)
+								usage.percent = &value
+							}
+							break
 						}
 						usage.total += row.Value
 						if state == "used" {
@@ -164,24 +197,54 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 		metric.MemUsage = clampPercent(*memPercent)
 	}
 
-	for _, usage := range filesystems {
-		if usage.total <= 0 {
+	var selectedDisk string
+	var hasDisk bool
+	for key, usage := range filesystems {
+		if usage.total <= 0 && usage.percent == nil {
 			continue
 		}
-		percent := clampPercent(usage.used / usage.total * 100)
-		if percent >= metric.DiskUsage {
+		var percent float64
+		if usage.total > 0 {
+			percent = usage.used / usage.total * 100
+		}
+		if usage.percent != nil {
+			percent = math.Max(percent, *usage.percent)
+		}
+		percent = clampPercent(percent)
+		if !hasDisk || percent > metric.DiskUsage || (percent == metric.DiskUsage && key < selectedDisk) {
+			selectedDisk, hasDisk = key, true
 			metric.DiskUsage = percent
 			metric.DiskTotal = bytesToGiB(usage.total)
 			metric.DiskUsed = bytesToGiB(usage.used)
+			metric.DiskMount = usage.mount
 		}
-	}
-	if diskPercent != nil && *diskPercent > metric.DiskUsage {
-		metric.DiskUsage = clampPercent(*diskPercent)
 	}
 	if network != nil {
 		metric.NetIn, metric.NetOut = networkRate(resourceID, *network)
 	}
 	return metric, recognized
+}
+
+type packetCounterKey struct{ host, metric, attributes string }
+
+// OTLP cumulative counters are differenced per interface and direction. Baselines
+// without an earlier sample have no interval count to contribute.
+func packetDelta(host string, row models.OtelMetric) (float64, bool) {
+	key := packetCounterKey{host, row.MetricName, string(row.Attributes)}
+	networkCountersMu.Lock()
+	defer networkCountersMu.Unlock()
+	previous, exists := packetCounters[key]
+	if exists && !row.CreatedAt.After(previous.CreatedAt) {
+		return 0, false
+	}
+	packetCounters[key] = row
+	if row.Temporality == int(metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA) {
+		return row.Value, true
+	}
+	if !exists || row.StartTimeUnixNano != previous.StartTimeUnixNano || row.Value < previous.Value {
+		return 0, false
+	}
+	return row.Value - previous.Value, true
 }
 
 // networkRate turns two consecutive byte totals into MB/s. A first batch or a counter
@@ -217,6 +280,7 @@ func fillMissingInfrastructureValues(metric, previous *models.SystemMetric) {
 		metric.DiskTotal, metric.DiskUsed = previous.DiskTotal, previous.DiskUsed
 		if metric.DiskUsage == 0 {
 			metric.DiskUsage = previous.DiskUsage
+			metric.DiskMount = previous.DiskMount
 		}
 	}
 }

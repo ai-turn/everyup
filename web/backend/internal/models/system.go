@@ -45,7 +45,16 @@ type DiskInfo struct {
 }
 
 // SystemMetric represents a stored system metric point (1-minute aggregate)
+type InfrastructureSignals struct {
+	LoadAverage *float64 `json:"loadAverage,omitempty"`
+	SwapUsed    *float64 `json:"swapUsed,omitempty"` // bytes
+	DiskMount   string   `json:"diskMount,omitempty"`
+	NetErrors   *float64 `json:"netErrors,omitempty"` // increments in the sample
+	NetDrops    *float64 `json:"netDrops,omitempty"`
+}
+
 type SystemMetric struct {
+	InfrastructureSignals
 	ID        int64     `json:"id"`
 	HostID    string    `json:"hostId"`
 	CPUUsage  float64   `json:"cpu"`
@@ -64,6 +73,7 @@ type SystemMetric struct {
 
 // SystemMetricPoint represents a time-series point for chart rendering
 type SystemMetricPoint struct {
+	InfrastructureSignals
 	Timestamp string  `json:"timestamp"`
 	CPU       float64 `json:"cpu"`
 	MemUsage  float64 `json:"memUsage"`

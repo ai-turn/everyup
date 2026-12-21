@@ -46,6 +46,39 @@ export const ruleColor = (rule: Pick<ChartRule, 'severity'>) => SEVERITY_STROKE[
  * 알림 규칙 임계값 — 점선. 점선은 그리드(실선)와 구분돼 "선을 넘으면 알림"으로 읽힌다.
  * 이름은 선 위 이름표다(`ruleLabels` → `ChartAnnotations`). 자리는 곡선·다른 선을 피해 고른다(chartLabels `placeLabels`).
  */
+export function thresholdStroke(id: string, values: number[], rules: ChartRule[], fallback: string) {
+  if (!values.length || !rules.length) return { color: fallback, gradient: null };
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const ordered = [...rules].sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'));
+  const colorAt = (value: number) => {
+    const rule = ordered.find(({ operator, threshold }) => {
+      switch (operator) {
+        case 'gte': return value >= threshold;
+        case 'lt': return value < threshold;
+        case 'lte': return value <= threshold;
+        case 'eq': return value === threshold;
+        default: return value > threshold;
+      }
+    });
+    return rule ? ruleColor(rule) : fallback;
+  };
+  if (min === max) return { color: colorAt(min), gradient: null };
+  const boundaries = [...new Set([max, min, ...rules.map((rule) => rule.threshold).filter((value) => value > min && value < max)])]
+    .sort((a, b) => b - a);
+  return {
+    color: `url(#${id})`,
+    gradient: <defs><linearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
+      {boundaries.slice(1).flatMap((bottom, index) => {
+        const top = boundaries[index];
+        const color = colorAt((top + bottom) / 2);
+        return [top, bottom].map((value, edge) => <stop key={`${index}-${edge}`}
+          offset={`${100 * (max - value) / (max - min)}%`} stopColor={color} />);
+      })}
+    </linearGradient></defs>,
+  };
+}
+
 export function thresholdLines(rules: ChartRule[]) {
   return rules.map((rule) => <ReferenceLine key={rule.id} y={rule.threshold} stroke={ruleColor(rule)} strokeDasharray="5 4" />);
 }

@@ -171,7 +171,7 @@ function layoutProblems(page: Page) {
 // syncId로 묶인 요청 추이의 아래 단(p95). 값 상자(`data-chart-readout`)는 하나만 보이고, 카드 안에 있고, 최대 폭에 닿지 않았는데 이름이 잘리지 않는다.
 const HOVER: Record<string, (page: Page) => ReturnType<Page['locator']>> = {
   [`./servers/${EDGE}/apps/observed_mock_orders?tab=metrics`]: (page) => page.locator('[data-layout-card]', { has: page.getByText('/v1/orders/:id') }).locator('[data-plot]'),
-  [`./servers/${EDGE}/api`]: (page) => page.locator('div', { has: page.getByText('p95 응답 시간 · ms', { exact: true }) }).last().locator('.recharts-wrapper'),
+  [`./servers/${EDGE}/api`]: (page) => page.locator('div', { has: page.getByText('응답 시간 · ms', { exact: true }) }).last().locator('.recharts-wrapper'),
 };
 
 function readoutProblems(page: Page) {
