@@ -29,6 +29,11 @@ export interface IncidentView {
   message?: string;
   /** 규칙 위반만: 알린 규칙의 이름 */
   rule?: string;
+  /** 업타임 장애는 critical, 규칙 위반은 그 규칙의 심각도. 상태 줄의 `장애`·`확인 필요`를 고른다(incidentTone) */
+  severity?: 'critical' | 'warning' | 'info';
+  /** 대상이 속한 서버. 머리말의 `서버` 행이 링크한다 */
+  serverId?: string;
+  serverName?: string;
   startedAt: string;
   resolvedAt?: string;
   ack?: Acknowledgement;

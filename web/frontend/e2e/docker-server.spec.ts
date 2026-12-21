@@ -37,7 +37,7 @@ test.describe('docker server', () => {
 
     await tabs.getByRole('tab', { name: /^로그/ }).click();
     const logs = page.locator('section', { has: page.getByRole('heading', { name: '컨테이너 로그', exact: true }) });
-    await expect(logs.getByRole('link').first()).toHaveText('payment-worker');
+    await expect(logs.getByRole('link', { name: 'payment-worker', exact: true })).toBeVisible();
     await page.getByRole('link', { name: /Payment gateway timeout after 5000ms.*24회/ }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Apayment-worker\?tab=logs&range=24h&pattern=/);
   });

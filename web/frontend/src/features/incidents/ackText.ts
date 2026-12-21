@@ -37,17 +37,33 @@ export function ackLabel(ack: Acknowledgement): string {
 }
 
 /**
- * 알림 링크 화면(`/incidents/:id`)의 상태 줄 뒤 사실들: `시작 12:41`, `경과 45분`(복구됐으면 `지속 1시간`), `규칙 CPU 높음`.
+ * 장애·규칙 위반의 상태(DESIGN.md §4.13): 업타임 장애와 심각 규칙은 `장애`(펄스), 경고 규칙은 `확인 필요`, 복구됐으면 `복구됨`.
+ * 같은 서버가 차트와 개요에서 `확인 필요`인데 이 화면만 빨간 `장애`였다(2026-12-20). 심각도를 모르면(옛 서버) 장애로 본다.
+ */
+export function incidentTone(incident: { resolvedAt?: string; severity?: string; active?: boolean }): { tone: StatusTone; label: string; pulse: boolean } {
+  if (incident.resolvedAt || incident.active === false) return { tone: 'healthy', label: '복구됨', pulse: false };
+  return incident.severity === 'warning' || incident.severity === 'info'
+    ? { tone: 'warn', label: '확인 필요', pulse: false }
+    : { tone: 'error', label: '장애', pulse: true };
+}
+
+/** 진행 중인 것의 경과: `6분째`(모니터 상세·장애 화면·알림 규칙 표의 발동 칸이 같은 말이다). */
+export function elapsedSince(startedAt: string, now = Date.now()): string {
+  return `${formatDuration(Math.max(0, Math.round((now - Date.parse(startedAt)) / 1000)))}째`;
+}
+
+/**
+ * 알림 링크 화면(`/incidents/:id`)의 상태 줄 사실들. 상태 바로 뒤에 경과(`6분째`, 복구됐으면 `지속 1시간`), 그 뒤 시작과 규칙이다.
  * 시각은 다른 화면처럼 오늘이면 시:분, 그 전이면 날짜를 붙인다.
  */
-export function incidentFacts(incident: Pick<IncidentView, 'startedAt' | 'resolvedAt' | 'rule'>, now = Date.now()): string[] {
+export function incidentFacts(incident: Pick<IncidentView, 'startedAt' | 'resolvedAt' | 'rule'>, now = Date.now()): { elapsed: string; start: string; rule?: string } {
   const end = incident.resolvedAt ? Date.parse(incident.resolvedAt) : now;
   const seconds = Math.max(0, Math.round((end - Date.parse(incident.startedAt)) / 1000));
-  return [
-    `시작 ${ackTime(incident.startedAt)}`,
-    `${incident.resolvedAt ? '지속' : '경과'} ${formatDuration(seconds)}`,
-    ...(incident.rule ? [`규칙 ${incident.rule}`] : []),
-  ];
+  return {
+    elapsed: incident.resolvedAt ? `지속 ${formatDuration(seconds)}` : elapsedSince(incident.startedAt, now),
+    start: `시작 ${ackTime(incident.startedAt)}`,
+    ...(incident.rule ? { rule: `규칙 ${incident.rule}` } : {}),
+  };
 }
 
 /** 장애 이력 행의 둘째 줄: "12:41, 알림 링크" */
@@ -79,13 +95,13 @@ const channelText = (event: IncidentEvent) => [
 ].filter(Boolean).join(' · ');
 
 /**
- * "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 표시(시작은 장애, 확인·복구는 정상 모양, 발송은 종 아이콘).
- * 발송은 상태가 아니라 한 일이라 상태 모양(대기 점선)을 쓰지 않는다.
+ * "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 표시(시작은 그 장애의 상태 모양, 확인·복구는 정상 모양, 발송은 종 아이콘).
+ * 발송은 상태가 아니라 한 일이라 상태 모양(대기 점선)을 쓰지 않는다. 경고 규칙의 위반은 시작도 `확인 필요` 세모다(startTone).
  */
-export function timelineText(event: IncidentEvent): { title: string; detail: string; tone: StatusTone | 'sent' } {
+export function timelineText(event: IncidentEvent, startTone: StatusTone = 'error'): { title: string; detail: string; tone: StatusTone | 'sent' } {
   switch (event.kind) {
     case 'start':
-      return { title: '장애 시작', detail: event.message ?? '', tone: 'error' };
+      return { title: startTone === 'warn' ? '기준 초과 시작' : '장애 시작', detail: event.message ?? '', tone: startTone };
     case 'ack':
       return {
         title: event.ack ? `${event.ack.by}${subjectParticle(event.ack.by)} 확인` : '확인',

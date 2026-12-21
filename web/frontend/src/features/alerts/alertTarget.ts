@@ -1,5 +1,8 @@
 import type { AlertMetric, AlertRule } from '../../services/api';
 import type { AlertRuleFormInitial } from './components/AlertRuleForm';
+import { appPath, monitorPath, serverPath, type AppTab } from '../servers/serverPaths';
+import { containerPath } from '../docker/dockerPaths';
+import { ruleCategory, type TargetNames } from './ruleDisplay';
 
 export type AlertTarget =
   | { kind: 'direct'; serviceId: string }
@@ -29,6 +32,40 @@ export function alertRulesPath(target: AlertTarget): string {
     params.set('serviceKey', target.serviceKey);
   }
   return `/alerts?${params.toString()}`;
+}
+
+/** 규칙 유형마다 그 지표를 그리는 탭. 업타임은 모니터 페이지, 인프라는 서버 탭이라 따로 간다. */
+const RULE_TAB: Partial<Record<ReturnType<typeof ruleCategory>, AppTab>> = { request: 'requests', metric: 'metrics', log: 'logs' };
+
+/**
+ * 규칙이 보는 차트로 가는 주소(`alertRulesPath`의 반대, DESIGN.md §4.5 알림 규칙 표). 업타임은 모니터, API 요청·메트릭·로그는
+ * 앱(또는 컨테이너)의 그 탭, 인프라는 서버의 인프라 탭이다. 대상이 전체이거나 이름 목록에서 찾지 못하면(지워짐) null이다.
+ */
+export function alertTargetPath(rule: AlertRule, names: TargetNames): string | null {
+  if (rule.isSystem) return null;
+  const category = ruleCategory(rule);
+  const tab = RULE_TAB[category];
+  // Docker 서버는 Docker Collector와 ID가 같지만, 직접 연결 서버에 합친 Collector는 그 서버를 따른다(ADR 0012).
+  const agentServer = (agentId: string) => names.agents.find((agent) => agent.id === agentId)?.serverId || agentId;
+  if (category === 'resource') {
+    if (!rule.agentId) return null;
+    const resource = names.infrastructureResources.find((row) => row.id === rule.agentId);
+    if (resource?.serverId) return serverPath(resource.serverId, 'infrastructure');
+    return names.agents.some((agent) => agent.id === rule.agentId) ? serverPath(agentServer(rule.agentId), 'infrastructure') : null;
+  }
+  if (rule.serviceId) {
+    const monitor = names.uptimeMonitors.find((row) => row.id === rule.serviceId);
+    if (monitor?.serverId) return monitorPath(monitor.serverId, monitor.id);
+    const app = names.directServices.find((row) => row.id === rule.serviceId);
+    return app ? appPath(app.serverId, app.id, tab) : null;
+  }
+  if (rule.agentId && rule.serviceKey) {
+    if (!names.agentServices.some((row) => row.agentId === rule.agentId && row.key === rule.serviceKey)) return null;
+    return `${containerPath(agentServer(rule.agentId), rule.serviceKey)}${tab ? `?tab=${tab}` : ''}`;
+  }
+  // Docker 환경 전체를 보는 API 요청 규칙(API로만 만든다)은 그 서버의 API 요청 탭이다.
+  if (rule.agentId && category === 'request' && names.agents.some((agent) => agent.id === rule.agentId)) return serverPath(agentServer(rule.agentId), 'api');
+  return null;
 }
 
 /** 대상 필터가 걸린 목록에서 `추가`할 때 폼에 넘길 대상(A-09). 직접 연결 서비스의 카테고리는 폼이 서비스 신호를 보고 고른다. */

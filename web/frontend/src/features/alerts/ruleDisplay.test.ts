@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, AlertRule, ConnectedAgent, Server } from '../../services/api';
 import {
   alertTargetName, categoryChipOptions, compactTrigger, containerLabel, directTargetLabel, evaluationSummary,
-  historyStatus, joinTargetParts, ruleCategory, summarize, targetParts, type TargetNames,
+  compareRuleStatus, historyStatus, joinTargetParts, ruleCategory, summarize, targetParts, type TargetNames,
 } from './ruleDisplay';
 
 const rule = (patch: Partial<AlertRule>): AlertRule => ({
@@ -116,5 +116,19 @@ describe('historyStatus', () => {
     // 대기는 문제가 아니다: 확인 필요(warn)가 아니라 대기 모양이다.
     expect(historyStatus('pending')).toEqual({ tone: 'idle', label: '대기' });
     expect(historyStatus('throttled')).toEqual({ tone: 'idle', label: 'throttled' });
+  });
+});
+
+describe('rule order', () => {
+  it('puts firing rules first, then the most recently fired, then severity with symptoms before causes', () => {
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const rules = [
+      rule({ id: 'infra-crit', name: 'a', severity: 'critical' }),
+      rule({ id: 'uptime-crit', name: 'b', severity: 'critical', type: 'service', metric: 'status_change' }),
+      rule({ id: 'recent', name: 'c', lastTriggeredAt: ago(5) }),
+      rule({ id: 'firing', name: 'd', firingSince: ago(30), lastTriggeredAt: ago(30) }),
+      rule({ id: 'older', name: 'e', lastTriggeredAt: ago(60) }),
+    ];
+    expect(rules.slice().sort(compareRuleStatus).map((r) => r.id)).toEqual(['firing', 'recent', 'older', 'uptime-crit', 'infra-crit']);
   });
 });

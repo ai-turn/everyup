@@ -207,6 +207,23 @@ export const categoryChipOptions = (rules: AlertRule[]) => RULE_CATEGORIES.map((
   value, label: CATEGORY_LABELS[value], count: rules.filter((rule) => ruleCategory(rule) === value).length,
 }));
 
+/**
+ * 규칙 목록의 기본 순서(DESIGN.md §4.5 알림 규칙 표): 발동 중 → 최근에 발동한 것 → 심각도 → 증상(업타임·API 요청) → 원인(로그·메트릭·인프라) → 이름.
+ * 유형 순서는 `CATEGORY_LABELS`의 키 순서가 곧 증상 → 원인이다. 데스크톱 표·카드와 모바일 목록이 같이 쓴다.
+ */
+export function compareRuleStatus(a: AlertRule, b: AlertRule): number {
+  const recent = (rule: AlertRule) => Date.parse(rule.firingSince ?? rule.lastTriggeredAt ?? '') || 0;
+  return Number(!!b.firingSince) - Number(!!a.firingSince)
+    || recent(b) - recent(a)
+    || compareRuleSeverity(a, b)
+    || a.name.localeCompare(b.name);
+}
+
+/** 심각도 순, 같은 심각도 안에서는 증상 규칙이 먼저다(심각도 정렬의 동점 기준). */
+export function compareRuleSeverity(a: AlertRule, b: AlertRule): number {
+  return SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || RULE_CATEGORIES.indexOf(ruleCategory(a)) - RULE_CATEGORIES.indexOf(ruleCategory(b));
+}
+
 function metricLabel(metric: string): string {
   return METRIC_LABELS[metric] ?? metric;
 }

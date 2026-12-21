@@ -103,35 +103,73 @@ func (r *AlertRuleRepository) GetAll() ([]models.AlertRule, error) {
 	}
 	rules = loadChannelIDsAll(rules)
 	loadLastTriggeredAll(rules)
+	loadFiringSinceAll(rules)
 	return rules, nil
+}
+
+// loadFiringSinceAll fills FiringSince for enabled rules from the open breaches (resource, request)
+// and open uptime outages (status-change rules: one monitor, or every monitor when unscoped).
+// ponytail: Docker service, log and metric rules keep no open state in the database, so they never
+// show as firing; add a breach row for them if the list needs it.
+func loadFiringSinceAll(rules []models.AlertRule) {
+	breaches := timeByKey(`SELECT rule_id, MIN(started_at), started_at FROM alert_breaches WHERE resolved_at IS NULL GROUP BY rule_id`)
+	outages := timeByKey(`SELECT service_id, MIN(started_at), started_at FROM incidents WHERE resolved_at IS NULL GROUP BY service_id`)
+	for i := range rules {
+		r := &rules[i]
+		if !r.IsEnabled {
+			continue
+		}
+		var since time.Time
+		var ok bool
+		switch {
+		case r.Type == models.AlertRuleTypeResource || r.Type == models.AlertRuleTypeRequest:
+			since, ok = breaches[r.ID]
+		case r.Type == models.AlertRuleTypeService && r.Metric == models.AlertMetricStatusChange && (r.AgentID == nil || *r.AgentID == ""):
+			if r.ServiceID != nil && *r.ServiceID != "" {
+				since, ok = outages[*r.ServiceID]
+				break
+			}
+			for _, t := range outages {
+				if !ok || t.Before(since) {
+					since, ok = t, true
+				}
+			}
+		}
+		if ok {
+			t := since
+			r.FiringSince = &t
+		}
+	}
+}
+
+// timeByKey reads "key, MIN(t) or MAX(t), t" rows into a map. The bare t column is the chosen row's
+// value and keeps its DATETIME type: the driver returns the aggregate itself as text, which does not
+// scan into a time (lastTriggeredAt was always empty until 2026-12-20 because of this).
+func timeByKey(query string) map[string]time.Time {
+	out := map[string]time.Time{}
+	rows, err := DB.Query(query)
+	if err != nil {
+		return out // display-only, like last-triggered
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		var agg interface{}
+		var at time.Time
+		if rows.Scan(&key, &agg, &at) == nil {
+			out[key] = at
+		}
+	}
+	return out
 }
 
 // loadLastTriggeredAll fills LastTriggeredAt from notification_history
 // (separate query after the rules rows are closed — single-connection SQLite).
 func loadLastTriggeredAll(rules []models.AlertRule) {
-	rows, err := DB.Query(`
-		SELECT rule_id, MAX(created_at)
-		FROM notification_history
-		WHERE rule_id IS NOT NULL AND rule_id != ''
-		GROUP BY rule_id
-	`)
-	if err != nil {
-		return // last-triggered is display-only; rules list still works without it
-	}
-	defer rows.Close()
-
-	lastByRule := make(map[string]time.Time)
-	for rows.Next() {
-		var ruleID string
-		var last time.Time
-		if err := rows.Scan(&ruleID, &last); err != nil {
-			return
-		}
-		lastByRule[ruleID] = last
-	}
+	last := timeByKey(`SELECT rule_id, MAX(created_at), created_at FROM notification_history
+		WHERE rule_id IS NOT NULL AND rule_id != '' GROUP BY rule_id`)
 	for i := range rules {
-		if last, ok := lastByRule[rules[i].ID]; ok {
-			t := last
+		if t, ok := last[rules[i].ID]; ok {
 			rules[i].LastTriggeredAt = &t
 		}
 	}

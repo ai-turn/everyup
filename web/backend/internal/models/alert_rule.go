@@ -112,6 +112,9 @@ type AlertRule struct {
 	// Populated by JOIN queries, not stored in alert_rules table
 	ChannelIDs      []string   `json:"channelIds,omitempty"`
 	LastTriggeredAt *time.Time `json:"lastTriggeredAt,omitempty"`
+	// FiringSince is when the rule's oldest open breach or outage started; nil when it is not firing.
+	// Resource and request rules read alert_breaches, uptime status rules read incidents.
+	FiringSince *time.Time `json:"firingSince,omitempty"`
 }
 
 // AlertRuleCreateRequest is the API request to create a rule

@@ -52,9 +52,9 @@ func (h *IncidentHandler) GetAll(c *fiber.Ctx) error {
 	})
 }
 
-// GetTimeline merges outage episodes from the two subsystems that keep history
-// — uptime monitors (`incidents`) and Docker services (`agent_service_history`)
-// — into one newest-first list.
+// GetTimeline merges outage episodes from the subsystems that keep history
+// — uptime monitors (`incidents`), Docker services (`agent_service_history`) and
+// resource/request rule breaches (`alert_breaches`) — into one newest-first list.
 //
 // Direct-connection services are not represented: they store only a last-seen
 // timestamp, so no episode can be derived. See models.TimelineIncident.
@@ -74,8 +74,13 @@ func (h *IncidentHandler) GetTimeline(c *fiber.Ctx) error {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 
+	breaches, err := h.repo.GetRecentBreaches(days, limit)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+
 	now := time.Now()
-	out := make([]models.TimelineIncident, 0, len(uptime)+len(docker))
+	out := make([]models.TimelineIncident, 0, len(uptime)+len(docker)+len(breaches))
 	for _, in := range uptime {
 		out = append(out, uptimeEpisode(in, now))
 	}
@@ -96,6 +101,32 @@ func (h *IncidentHandler) GetTimeline(c *fiber.Ctx) error {
 			EndedAt:     in.EndedAt,
 			DurationSec: in.DurationSec,
 			Active:      in.Active,
+		})
+	}
+
+	// A breach opens on its incident page, where it is acknowledged. The name is its server's when
+	// the target has one (a request rule's target name is the rule's), so the row reads "server / rule".
+	for _, b := range breaches {
+		end := now
+		if b.ResolvedAt != nil {
+			end = *b.ResolvedAt
+		}
+		name := b.TargetName
+		if _, server := h.repo.ServerOf(b.ServerKey); server != "" {
+			name = server
+		}
+		out = append(out, models.TimelineIncident{
+			Source:      models.IncidentSourceRule,
+			TargetName:  name,
+			TargetPath:  "/incidents/" + alerter.AckLinkID(&b.Acked),
+			StartedAt:   b.StartedAt,
+			EndedAt:     b.ResolvedAt,
+			DurationSec: int64(end.Sub(b.StartedAt).Seconds()),
+			Active:      b.ResolvedAt == nil,
+			Message:     b.Message,
+			Ack:         b.Ack,
+			Rule:        b.RuleName,
+			Severity:    b.Severity,
 		})
 	}
 

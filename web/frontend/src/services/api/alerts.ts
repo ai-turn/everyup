@@ -33,6 +33,8 @@ export interface AlertRule {
   /** 반복 최대 횟수. 0이면 복구될 때까지 */
   repeatMax?: number;
   lastTriggeredAt?: string;
+  /** 지금 발동 중이면 가장 오래된 열린 위반·장애의 시작. 인프라·API 요청 규칙과 업타임 상태 규칙만 서버가 안다 */
+  firingSince?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -168,6 +170,8 @@ export interface NotificationHistory {
   sentAt?: string;
   /** `최초`, `반복 2/6`, `확인 알림`, `확인으로 중지 (반복 1/6 뒤)`. 반복이 꺼진 규칙의 첫 알림은 없다 */
   note?: string;
+  /** 이 알림을 만든 장애(`12`)나 규칙 위반(`b-5`). 행이 `/incidents/:id`로 간다. 복구·확인 알림과 시스템 알림은 없다 */
+  incidentId?: string;
 }
 
 export interface NotificationHistoryFilter {
