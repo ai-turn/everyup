@@ -204,7 +204,7 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
 
   return (
     <section className={`@container space-y-heading ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={`flex flex-wrap justify-between gap-3 ${summarized && !expanded ? 'items-center' : 'items-start'}`}>
         <div className="min-w-0">
           {/* 진행 수는 제목의 메타다 — 가운데가 아니라 기준선에 맞춘다(DESIGN.md §2.2). 배지 상자 없이 글자로 둔다. */}
           <div className="flex flex-wrap items-baseline gap-x-2">

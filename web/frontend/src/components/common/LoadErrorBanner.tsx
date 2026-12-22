@@ -84,7 +84,8 @@ export function ListRowError({ title, onRetry, retryLabel = '다시 시도', ret
 }) {
   const ref = useFocusRegionOnRemoval();
   return (
-    <li>
+    // 줄 사이 선은 ListRow와 같다.
+    <li className="relative [&+&]:before:absolute [&+&]:before:inset-x-3 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border">
       <div ref={ref} role="status" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-label px-3 py-2.5">
         <span className="flex h-5 min-w-5 items-center justify-center"><RefreshCwOff className="text-attn-text" /></span>
         <p className="type-label text-text">{title}</p>

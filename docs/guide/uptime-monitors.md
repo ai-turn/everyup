@@ -116,8 +116,8 @@ Windows에서 바이너리를 직접 실행하면 운영체제가 이 소켓을 
 2. **작업 주기**(작업이 도는 간격, 30초~31일)와 **유예 시간**(작업이 늦어져도 기다릴 시간)을 입력하고 **추가**를 누릅니다.
 3. 모니터 페이지의 **신호 주소**를 복사해 작업 끝에 붙입니다. **명령 예시**에서 curl과 crontab 한 줄을 바로 복사할 수 있습니다.
 
-![하트비트 모니터의 신호 주소 복사 버튼과 curl 명령 예시](/images/guide/heartbeat-monitor-light.webp){.only-light width=745 height=268}
-![하트비트 모니터의 신호 주소 복사 버튼과 curl 명령 예시](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=745 height=268}
+![하트비트 모니터의 신호 주소 복사 버튼과 curl 명령 예시](/images/guide/heartbeat-monitor-light.webp){.only-light width=713 height=268}
+![하트비트 모니터의 신호 주소 복사 버튼과 curl 명령 예시](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=713 height=268}
 
 ```sh
 # 매일 03:00 백업이 성공하면 신호를 보낸다

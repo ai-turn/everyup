@@ -124,7 +124,7 @@ export function UsersPage() {
         return (
           <div className="flex min-w-0 items-start gap-3">
             <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-hover type-label-sm text-text-muted">{initial(u.name)}</span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               {/* 1열(@lg 미만)에서는 상태가 이름 줄 오른쪽이다: 행은 이름·상태 / 이메일 / 역할·마지막 로그인 세 줄(DESIGN.md §4.5 1열 모드). */}
               <div className="flex items-start gap-3">
                 {/* 이름과 `나` 사이는 진짜 공백이다: 없으면 낭독이 `데모 관리자나`로 붙었다. */}

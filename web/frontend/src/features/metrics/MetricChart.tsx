@@ -100,7 +100,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   // 마지막 초과 표본: 원본 선일 때만 점을 찍는다(buildMetricSeries와 같은 초 단위 시각). 초당 증가량 선 위에 원본 값을 찍으면 축이 맞지 않는다.
   const hit = status.hit;
   const hitRule = hit && rules.find(rule => exceeds(hit.value, rule));
-  const hitTime = hit && Math.round(Date.parse(hit.createdAt) / 1000) * 1000;
+  const hitTime = hit && Math.min(Math.round(Date.parse(hit.createdAt) / 1000) * 1000, to);
   const breach = hit && hitTime && raw ? {
     value: hit.value * factor,
     color: ruleColor(hitRule ?? {}),
@@ -331,8 +331,8 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
     return () => setTime(null);
   }, [kbdT, setTime]);
   const times = rows.map(row => row.t);
-  // 표본 간격의 2배 안에 값이 없으면 그 시각은 수집 공백이다(splitGaps·windowGaps와 같은 기준).
-  const tolerance = 2 * (medianStep(times) || (to - from) / 60);
+  // 이 거리 안에 값이 없으면 그 시각은 수집 공백이다(windowGaps와 같은 기준).
+  const tolerance = Math.max(2 * (medianStep(times) || (to - from) / 60), (to - from) / 50);
   const gaps = windowGaps(times, [from, to]);
   const yAxis = niceYAxis(maxValue);
   const yMax = yAxis.domain[1];

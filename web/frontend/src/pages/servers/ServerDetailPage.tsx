@@ -153,7 +153,7 @@ export function ServerDetailPage() {
         // 서버 목록의 자리 표시(ServerListSkeleton)와 같은 방식: 머리말, 탭 줄, 행 몇 개.
         <div role="status" className="space-y-group">
           <span className="sr-only">서버 정보를 불러오는 중…</span>
-          <Skeleton className="h-8 w-48 rounded-lg" />
+          <div className="space-y-label"><Skeleton className="h-9 w-48 rounded-lg" /><Skeleton className="h-5 w-72 rounded-lg" /></div>
           <Skeleton className="h-10 rounded-lg" />
           <div className="space-y-label">
             {[0, 1, 2].map((item) => <Skeleton key={item} className="h-14 rounded-lg" />)}

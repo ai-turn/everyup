@@ -45,15 +45,13 @@ for (const [path, label] of [['/uptime', '90일 이력']]) {
     state.failures.set(`GET ${source}${path}`, 500);
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'Docker API', exact: true })).toBeVisible();
-    await expect(page.getByRole('alert').filter({ hasText: label }).first()).toBeVisible();
+    // 처음부터 실패하면 띠 자리 한 곳에서만 말한다(위 배너와 두 번 쓰지 않는다).
+    const failure = page.getByText(`${label}을 불러오지 못했습니다`);
+    await expect(failure).toHaveCount(1);
     await expect(page.getByText('장애 기록이 없습니다', { exact: true })).toHaveCount(0);
     state.failures.clear();
-    const alerts = page.getByRole('alert').filter({ hasText: label });
-    const alertCount = await alerts.count();
-    await page.getByRole('button', { name: '다시 시도', exact: true }).first().click();
-    await expect(alerts).toHaveCount(alertCount - 1);
-    if (alertCount > 1) await alerts.getByRole('button', { name: '다시 시도', exact: true }).click();
-    await expect(alerts).toHaveCount(0);
+    await page.getByRole('button', { name: '다시 시도', exact: true }).click();
+    await expect(failure).toHaveCount(0);
     await expect(page.getByText('90.00%', { exact: true }).first()).toBeVisible();
     state.failures.set(`GET ${source}${path}`, 500);
     await page.getByRole('button', { name: '새로고침', exact: true }).click();

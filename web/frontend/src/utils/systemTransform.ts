@@ -100,7 +100,7 @@ export function rangeMs(range: string): number {
   return match ? Number(match[1]) * (match[2] === 'd' ? 86_400_000 : 3_600_000) : 21_600_000;
 }
 
-function caption(...parts: (string | { text: string; warning?: boolean; code?: boolean } | undefined | null)[]) {
+function caption(...parts: (string | { text: string; warning?: boolean; code?: string } | undefined | null)[]) {
   return parts.flatMap(part => typeof part === 'string' ? (part ? [{ text: part }] : []) : part ?? []);
 }
 
@@ -175,7 +175,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '디스크',
       unit: '%',
       yMax: 100,
-      caption: caption(latest?.diskMount ? { text: `마운트 ${latest.diskMount}`, code: true } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
+      caption: caption(latest?.diskMount ? { text: '마운트', code: latest.diskMount } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
       window,
       data,
       series: [{ key: 'diskUsage', label: '사용률', color: LINE }],

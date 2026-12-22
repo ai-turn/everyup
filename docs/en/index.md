@@ -22,25 +22,25 @@ news:
 carousel:
   - title: Overview
     image: overview
-    alt: EveryUp overview showing active outages, healthy servers, average 90-day uptime, and error logs. The servers to review show outage causes first, with separate columns for the 24-hour check strip and 90-day uptime.
+    alt: EveryUp overview. Tiles at the top show ongoing outages, healthy servers, the lowest 90-day uptime, and error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the outage in red.
   - title: Uptime
     image: uptime
-    alt: Storefront uptime monitor showing 90-day uptime with 30-day and 24-hour figures below it, the 90-day check strip, outage history, failed checks, and the mean and p95 for successful responses.
+    alt: Storefront uptime monitor showing 90-day uptime with 30-day and 24-hour figures below it and the days left on its certificate, followed by the 90-day check history and the outage history table.
   - title: Logs
     image: logs
-    alt: App logs ordered by errors in the current hourly bucket, with each app’s collection status and 24-hour error and warning trends. Frequent errors and warnings appear below.
+    alt: App logs ordered by errors, with each app’s 24-hour error and warning counts and trend and its latest error message.
   - title: Infrastructure
     image: infra
     alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network received and sent. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.
   - title: API requests
     image: api
-    alt: The API requests tab of the api container on the prod-server server. A status code mix bar, request count, error rate and p95 response time tiles, a trend chart with request and error bars per 10 minutes and a deploy marker, and a per-endpoint table of requests, error rate, p95 and last error.
+    alt: The API requests tab of the api container on the prod-server server. Tiles compare requests, errors, and p95 response time in the last 10 minutes with last week. The trend below draws requests by status code, error rate, and response time on one time axis and marks a deploy.
   - title: Traces
     image: trace
-    alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout, certificate validation failed), a masked request JSON and an upstream_timeout response, and links to the related logs and API request.
+    alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout, certificate validation failed) with their attributes and masked request and response events, and links to the related logs and API request at the top.
   - title: Alerts
     image: alerts
-    alt: The alert rules tab of the alerts screen. 9 rules that can be filtered by uptime, API requests, logs, metrics, infrastructure and system, each with its severity, target, condition, channels and last trigger.
+    alt: The alert rules tab of the alerts screen. Rules can be filtered by severity, on or off state, and type, and are listed with firing rules first, each with its last trigger, severity, target, and condition.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'

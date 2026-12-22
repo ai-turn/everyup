@@ -168,7 +168,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   // 대상 머리 → 차트 격자 12px(title, 구역 제목 → 내용).
   if (!health) {
     return <section className="space-y-title">{header}{loading
-      ? <div aria-label="메트릭 상태 조회 중" className="metric-grid" data-sparse>{[1, 2].map(item => <div key={item}><Skeleton className="h-80 w-full rounded-xl" /></div>)}</div>
+      ? <div aria-label="메트릭 상태 조회 중" className="metric-grid" data-sparse>{[1, 2].map(item => <div key={item}><Skeleton className="h-89 w-full rounded-card" /></div>)}</div>
       : <EmptyState icon={CircleAlert} title="메트릭 목록을 불러오지 못했습니다" description={error ?? undefined} action={{ label: '다시 시도', onClick: retry }} />}</section>;
   }
   // 메트릭을 보내지 않는 컨테이너, 검색에 맞는 지표가 없는 대상은 전체 보기에서 묶음을 만들지 않는다.
@@ -229,7 +229,7 @@ function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }
           {/* 원래 OTel 이름은 여기 한 곳에만 mono로 보인다(카드 제목은 표시 이름). */}
           <p className="mt-intra type-caption text-text-muted wrap-anywhere">{targetName && `${targetName} · `}<span className="font-mono">{opened?.metricName ?? query.metric}</span></p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full">
           {/* 보드와 같은 기간(주소의 range). 바꾸면 뒤의 보드도 같은 기간으로 바뀐다. */}
           <TimeRangePicker size="sm" value={range} onChange={next => query.update({ range: next }, true)} />
           {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
@@ -239,7 +239,7 @@ function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }
       </div>
       <div className="modal-body p-4 sm:p-6">
         {opened ? chart(opened, true) : matches.length > 1
-          ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택하세요.</p>{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => onOpen(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div>
+          ? <div className="space-y-label"><p className="type-body text-text-muted">같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택하세요.</p><div className="flex flex-wrap gap-2">{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => onOpen(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div></div>
           : <EmptyState icon={Search} title="메트릭을 찾을 수 없습니다" description="선택한 메트릭이 이 대상의 저장된 목록에 없습니다." action={{ label: '닫기', onClick: close }} />}
       </div>
     </dialog>

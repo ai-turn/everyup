@@ -17,7 +17,7 @@ test('a server with infrastructure shows usage trends and connection info', asyn
   const memory = panel(page).locator('section', { has: page.getByRole('heading', { name: '메모리', exact: true }) });
   await expect(memory.getByRole('group', { name: /메모리 추이/ })).toBeVisible();
   const disk = panel(page).locator('section', { has: page.getByRole('heading', { name: '디스크', exact: true }) });
-  await expect(disk.getByText('마운트 /', { exact: true })).toBeVisible();
+  await expect(disk.getByText('마운트 /')).toBeVisible();
   // 연결 정보는 접혀 있다.
   await panel(page).locator('summary', { hasText: '연결 정보' }).click();
   await expect(panel(page).getByText('API Key', { exact: true })).toBeVisible();

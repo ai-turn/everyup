@@ -16,8 +16,8 @@ Collector로 보냅니다. Linux Docker 호스트라면 그 서버에 선택 통
 | **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크를 Web으로 전송 | 모니터링할 각 서버 |
 | **Docker Collector** (선택) | Docker 컨테이너 자동 발견, 컨테이너 상태, 로그, 호스트 메트릭 | 모니터링할 각 Docker 호스트 |
 
-![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 196건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
-![EveryUp 개요 화면. 정상 서버 6/13, 평균 업타임 99.80%, 활성 장애 2건, 오류 로그 196건의 요약 띠, 살펴볼 서버 5대(edge-host-01과 prod-server 장애, 확인 필요 3대)와 업타임 체크 띠, 최근 장애와 업타임 모니터 목록.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
+![EveryUp 개요 화면. 위쪽 타일 네 개에 진행 중 장애 2건, 정상 서버 6/13대, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 196건이 보인다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시한다.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
+![EveryUp 개요 화면. 위쪽 타일 네 개에 진행 중 장애 2건, 정상 서버 6/13대, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 196건이 보인다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시한다.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
 ## 핵심 기능
 
@@ -28,7 +28,7 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 
 | 기능 | 확인할 내용 | 필요한 설정 |
 | --- | --- | --- |
-| 개요 | 요약 띠, 살펴볼 서버와 업타임, 최근 장애, 업타임 모니터 | 모니터링 대상 연결 |
+| 개요 | 진행 중인 장애와 정상 서버 수, 체크 응답 시간, 업타임 모니터, 살펴볼 서버, 최근 장애 | 모니터링 대상 연결 |
 | 업타임 | 직접 등록한 업타임 모니터의 HTTP·TCP 응답 체크 | [업타임 모니터 추가](./uptime-monitors) |
 | 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
 | 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 직접 OTLP 로그 전송 또는 Docker Collector의 stdout/stderr 수집 |
@@ -45,8 +45,8 @@ API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 �
 
 화면 테마는 **환경 설정**의 **테마**에서 고릅니다. **시스템 설정**은 운영체제 설정에 따라 라이트와 다크를 바꾸고, 그 밖에 8종이 있습니다.
 
-![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light가 색 견본 칩 9개으로 보인다.](/images/guide/settings-theme-light.webp){.only-light width=592 height=104}
-![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light가 색 견본 칩 9개으로 보인다.](/images/guide/settings-theme-dark.webp){.only-dark width=592 height=104}
+![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-light.webp){.only-light width=592 height=144}
+![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-dark.webp){.only-dark width=592 height=144}
 
 ## 수집되는 데이터
 

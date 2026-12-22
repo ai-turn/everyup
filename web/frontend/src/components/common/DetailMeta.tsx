@@ -66,9 +66,9 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
       ) : fieldList);
   return (
     <div className="space-y-label">
-      {status && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 type-caption text-text-muted">{status}</div>}
+      {status && <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-2 type-caption text-text-muted">{status}</div>}
       {inlineSummary
-        ? <div className="flex flex-wrap items-baseline gap-x-4">{connection}{fieldsContent}</div>
+        ? <div className="flex flex-wrap items-center gap-x-4">{connection}{fieldsContent}</div>
         : <>{connection}{fieldsContent}</>}
 
     </div>

@@ -241,7 +241,7 @@ export function Sidebar() {
       {/* 아바타는 환경 설정의 계정 줄과 같은 모양(둥근 중립색)이다. 20px이라 이름이 nav 글자와 같은 세로선(50px)에서 시작한다. */}
       {user && (
         <div className="flex shrink-0 items-center gap-2 border-t border-border px-5.5 py-4">
-          <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-raised type-caption text-text-muted">
+          <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-hover type-caption text-text-muted">
             {initial(user.name || user.username)}
           </span>
           <span className="min-w-0 flex-1">

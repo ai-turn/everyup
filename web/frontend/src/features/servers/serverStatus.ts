@@ -3,7 +3,7 @@ import type { StatusTone } from '../../components/common/statusTone';
 import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
 import { formatDateTime, formatDuration } from '../../utils/incidentFormat';
 import { isCollectorFresh } from '../../utils/operationalStatus';
-import { infraCollection, peakUsage, WARNING_PCT } from '../infrastructure/usage';
+import { infraCollection, peakSeries, peakUsage, WARNING_PCT } from '../infrastructure/usage';
 import { metricTitle } from '../metrics/metricPresentation';
 import { environmentState } from '../services/environmentState';
 import { containerPath } from '../docker/dockerPaths';
@@ -71,6 +71,10 @@ export function infrastructureState(resource: InfrastructureResource): TargetSta
   }
   return { state: 'healthy', detail: '데이터 유입 중' };
 }
+
+/** 기준을 넘은 사용률이 상태의 원인이면 그 차트의 시리즈. 인프라 탭의 원인 글자가 그 차트로 가는 링크가 된다. */
+export const causeSeries = (resource: InfrastructureResource, status: PanelStatus): string | undefined =>
+  !status.stale && status.detail && infrastructureState(resource).threshold !== undefined ? peakSeries(resource) : undefined;
 
 export interface ServerTargets {
   monitors: UptimeMonitor[]; apps: ObservedService[]; infrastructure?: InfrastructureResource;

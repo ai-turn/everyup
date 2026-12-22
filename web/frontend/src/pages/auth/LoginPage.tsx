@@ -36,9 +36,10 @@ export function LoginPage() {
   const [showForgot, setShowForgot] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({})
 
-  // 복구 안내는 카드 아래에 열린다. 200% 확대·휴대폰 가로에서는 그 자리가 화면 밖이라, 열 때 보이는 곳까지 스크롤한다.
+  // 복구 안내는 카드 아래에 열린다. 200% 확대·휴대폰 가로에서는 그 자리가 화면 밖이라, 열 때 제목이 보이는 곳까지만 스크롤한다
+  // (패널 전체를 들이면 로그인 칸이 위로 밀려 나갔다).
   useEffect(() => {
-    if (showForgot) document.getElementById(RECOVERY_ID)?.scrollIntoView({ block: 'nearest' })
+    if (showForgot) document.getElementById(`${RECOVERY_ID}-title`)?.scrollIntoView({ block: 'nearest' })
   }, [showForgot])
 
   // 렌더 중에 navigate()를 부르면 렌더 단계 부작용이라 내비게이션 루프를 만들 수 있다.

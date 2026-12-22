@@ -65,12 +65,12 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
                 {/* 제목·부제 → 아래 메타 줄 8px(label). */}
                 <div className="min-w-0 flex-1 space-y-label">
                 <div>
-                    {/* 제목 줄에 조작이 있으면 줄 높이를 버튼 높이(40px)로 두고 가운데를 맞춘다. aside는 넓은 화면에서
+                    {/* 제목 줄에 조작이 있으면 줄 높이를 제목 높이(36px)로 두고 가운데를 맞춘다: 조작의 유무나 자리와 상관없이 제목이 같은 자리에 선다. aside는 넓은 화면에서
                         제목 옆 위쪽에 붙으므로 같은 높이의 줄을 두어 첫 조작 줄과 가운데가 맞게 한다(32px 제목 + 40px 조작은 4px 어긋났다). */}
                     {/* 메뉴 첫 화면(모바일)은 조작이 제목 줄 오른쪽이고, 자리가 없으면 다음 줄 오른쪽으로 접힌다(DESIGN.md §3.4). */}
                     <div className={menu ? 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2'
                         : compactActions ? 'flex items-start justify-between gap-3'
-                        : actions ? 'flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2'
+                        : actions ? 'flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2'
                         : aside ? 'xl:flex xl:min-h-10 xl:items-center' : ''}>
                         {/* 제목 옆 요약은 제목과 같은 기준선에 선다(가운데 맞춤이면 13px 글자가 24px 제목보다 4px 위에 떴다). */}
                         {titleNote
@@ -79,9 +79,9 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
                                 <span className="type-body tabular-nums text-text-faint">{titleNote}</span>
                             </div>
                             : <h1 className={titleClass}>{heading}</h1>}
-                        {/* compactActions는 제목이 여러 줄이어도 조작을 첫 줄 가운데에 둔다: 제목 줄 높이(32px) 상자 안에서 가운데를 맞춘다.
-                            터치 화면의 44px 버튼은 그 상자 위아래로 6px씩 나온다. */}
-                        {inlineRow && inlineChildren && <div className={`ml-auto flex shrink-0 items-center gap-2 ${compactActions && !menu ? 'h-8' : ''}`}>{inlineChildren}</div>}
+                        {/* compactActions는 제목이 여러 줄이어도 조작을 첫 줄 가운데에 둔다: 제목 줄 높이(36px) 상자 안에서 가운데를 맞춘다.
+                            터치 화면의 44px 버튼은 그 상자 위아래로 4px씩 나온다. */}
+                        {inlineRow && inlineChildren && <div className={`ml-auto flex shrink-0 items-center gap-2 ${compactActions && !menu ? 'h-9' : ''}`}>{inlineChildren}</div>}
                         {/* 상세의 조작은 넓은 화면에서 32px(G안 테두리 버튼). */}
                         {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-2"><ControlDefaultsContext.Provider value={desktop ? DESKTOP_HEADER : MOBILE_MENU}>{actions}</ControlDefaultsContext.Provider></div>}
                     </div>

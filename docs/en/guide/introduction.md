@@ -18,8 +18,8 @@ container state, logs, and host resources in one install without changing your a
 | **Standard OpenTelemetry Collector** | Sends server CPU, memory, disk, and network to Web | Each server you monitor |
 | **Docker Collector** (optional) | Docker discovery, container state, logs, host metrics | Each Docker host you monitor |
 
-![The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 196 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
-![The EveryUp overview. A summary strip (6 of 13 servers healthy, 99.80% average uptime, 2 active outages, 196 error logs), 5 servers to look at (outages on edge-host-01 and prod-server, 3 that need a check) with 24-hour uptime check bars, recent incidents and uptime monitors.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
+![The EveryUp overview. Four tiles show 2 ongoing outages, 6 of 13 servers healthy, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
+![The EveryUp overview. Four tiles show 2 ongoing outages, 6 of 13 servers healthy, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
 ::: info
 The dashboard interface is Korean only. These docs cover setup and
@@ -36,7 +36,7 @@ own page. Overview and alerts cover both paths per server.
 
 | Feature | What you can inspect | Required setup |
 | --- | --- | --- |
-| Overview | Summary strip, servers to look at with uptime, recent incidents, uptime monitors | Connect monitoring targets |
+| Overview | Active outages and healthy servers, check response times, uptime monitors, servers to look at, recent incidents | Connect monitoring targets |
 | Uptime | HTTP and TCP response checks from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
 | Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
 | Logs | Error and warning trends, recurring messages, search | Export OTLP logs directly or collect stdout/stderr with the Docker Collector |
@@ -53,8 +53,8 @@ that time. A **span** records one operation in a request's trace.
 
 Pick a theme under **테마** (Theme) in **환경 설정** (Settings). **시스템 설정** (System setting) follows your OS light or dark setting, and eight more themes are available.
 
-![The theme choice in 환경 설정 (Settings): nine choices with color swatches, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){.only-light width=592 height=104}
-![The theme choice in 환경 설정 (Settings): nine choices with color swatches, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-dark.webp){.only-dark width=592 height=104}
+![The theme choice in 환경 설정 (Settings): nine choices with color swatches, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){.only-light width=592 height=144}
+![The theme choice in 환경 설정 (Settings): nine choices with color swatches, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-dark.webp){.only-dark width=592 height=144}
 
 ## What Gets Collected
 

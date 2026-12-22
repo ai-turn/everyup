@@ -215,8 +215,8 @@ With [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) set, tapping the notificati
 
 ## Managing channels
 
-![The alert channel list. Four channels, Ops Telegram, #alerts Discord, #incidents Slack and #backoffice Slack, are on, each with its 7-day sent and failed counts, linked rules, last delivery time and 테스트 (Test) button.](/images/guide/notification-channels-light.webp){.only-light width=1001 height=427}
-![The alert channel list. Four channels, Ops Telegram, #alerts Discord, #incidents Slack and #backoffice Slack, are on, each with its 7-day sent and failed counts, linked rules, last delivery time and 테스트 (Test) button.](/images/guide/notification-channels-dark.webp){.only-dark width=1001 height=427}
+![The alert channel list. Four channels, Ops Telegram, #alerts Discord, #incidents Slack and #backoffice Slack, are on, each with its 7-day sent and failed counts, linked rules, last delivery time and 테스트 (Test) button.](/images/guide/notification-channels-light.webp){.only-light width=969 height=451}
+![The alert channel list. Four channels, Ops Telegram, #alerts Discord, #incidents Slack and #backoffice Slack, are on, each with its 7-day sent and failed counts, linked rules, last delivery time and 테스트 (Test) button.](/images/guide/notification-channels-dark.webp){.only-dark width=969 height=451}
 
 - Send a test notification with **테스트 전송** (Send test) before adding a channel, or with the **테스트** (Test) button in the channel list afterwards.
 - To pause a channel without deleting it, turn it off with its toggle in the channel list.
@@ -258,15 +258,15 @@ uptime, log, and infrastructure rules use different evaluation paths.
 
 ## Acknowledging an outage {#acknowledge}
 
-**장애 확인** (Acknowledge) tells the team that someone has taken an open outage. Click **장애 확인** on the status line of an
-uptime monitor's header or in the **확인** column of its **장애 이력** (Outage history): the spot changes to
+**장애 확인** (Acknowledge) tells the team that someone has taken an open outage. Click **장애 확인** to the right of an
+uptime monitor's title or in the **확인** column of its **장애 이력** (Outage history): the page then shows
 `김민준이 12:41에 확인` (“Kim Minjun acknowledged at 12:41”) and the outage's [repeat alerts](#repeat) stop.
 The history keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
 without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **살펴볼 서버** (Servers to check)
 list shows `맡은 사람 없음` (no one on it) or `<name> 확인` in faint text only; the button lives on the detail page
 so nobody acknowledges by accident from a list.
 
-While an outage is open, the monitor page shows **이번 장애의 기록** (This outage's record) under the outage history:
+While an outage is open, the monitor page shows **이번 장애의 기록** (This outage's record) above the outage history:
 the start (with its cause), each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
 from where, the acknowledgement notice, and the recovery, one line each in time order. It is built from the delivery
 history and the outage itself, so there is nothing to set up.
@@ -293,8 +293,8 @@ When someone acknowledges, the channels that got the alert receive `박지호가
 once. Turn it off with **확인 알림** under **환경 설정 › 장애 판정과 확인** (Settings, global, on by default).
 Repeats stop either way.
 
-![The Checkout API uptime monitor during an outage. The header status line shows 장애 6분째 (down for 6 minutes), 맡은 사람 없음 (no one on it) and the 장애 확인 (Acknowledge) button. Below, 이번 장애의 기록 (This outage) shows the start, the alert sent to Ops Telegram and #incidents Slack, and that a recovery alert goes out once it recovers.](/images/guide/incident-ack-light.webp){.only-light width=745 height=364}
-![The Checkout API uptime monitor during an outage. The header status line shows 장애 6분째 (down for 6 minutes), 맡은 사람 없음 (no one on it) and the 장애 확인 (Acknowledge) button. Below, 이번 장애의 기록 (This outage) shows the start, the alert sent to Ops Telegram and #incidents Slack, and that a recovery alert goes out once it recovers.](/images/guide/incident-ack-dark.webp){.only-dark width=745 height=364}
+![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){.only-light width=713 height=470}
+![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-dark.webp){.only-dark width=713 height=470}
 
 ## Repeat alerts {#repeat}
 

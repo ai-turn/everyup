@@ -14,7 +14,7 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   await expect(installer.getByText('적용 명령 실행을 기다리는 중', { exact: true })).toBeVisible();
   await expect(installer.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
   await expect(installer.getByLabel('EveryUp 외부 연결 주소')).toHaveValue('https://monitor.example.com');
-  await expect(installer.getByRole('button', { name: '설치 명령 복사' })).toBeEnabled();
+  await expect(installer.getByRole('button', { name: '적용 명령 복사' })).toBeEnabled();
   await expect(installer.getByText('Docker Collector 연결을 확인했습니다', { exact: true })).toHaveCount(0);
   await installer.getByRole('button', { name: '나중에 확인' }).click();
   await expect(guide.getByRole('button', { name: 'Docker로 메트릭 수집', exact: true })).toHaveCount(0);

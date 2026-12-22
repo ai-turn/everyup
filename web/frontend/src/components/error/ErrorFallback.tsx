@@ -32,7 +32,7 @@ export function ErrorFallback({ error, onReset }: ErrorFallbackProps) {
           </pre>
         )}
 
-        <div className="flex gap-4 justify-center">
+        <div className="flex gap-2 justify-center">
           <Button variant="secondary" onClick={onReset}>
             다시 시도
           </Button>

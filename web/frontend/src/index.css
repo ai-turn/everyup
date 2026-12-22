@@ -261,6 +261,7 @@
 @utility table-bleed {
   margin-block-start: -0.625rem;
   & :is(th, td):first-child { padding-inline-start: 0; }
+  @container (width < 42rem) { & :is(th, td):nth-child(1 of :not([class~='@6xl:table-cell'], [class~='@5xl:table-cell'], [class~='@4xl:table-cell'], [class~='@3xl:table-cell'], [class~='@2xl:table-cell'])) { padding-inline-start: 0; } }
   @container (width < 32rem) { & :is(th, td):nth-child(1 of :not([class*=':table-cell'])) { padding-inline-start: 0; } }
   & :is(th, td):last-child { padding-inline-end: 0; }
   @container (width < 72rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'])) { padding-inline-end: 0; } }
@@ -409,6 +410,8 @@ a.flex[data-row-link]::after {
      배경 이미지를 쓰므로 bg-[url]·그라데이션 배경을 가진 요소에는 달지 않는다.
    - 넘치지 않으면 스크롤 타임라인이 없어 흐림 0, 꺾쇠 투명(초기값)이다. 타임라인을 모르는 브라우저는 표식 없이 스크롤한다. */
 @utility scroll-fade-y {
+  /* 키보드로 고른 줄이 흐려지는 16px 안에 멈추지 않는다(scrollIntoView nearest). 고른 줄의 아래 선이 지워지고 꺾쇠가 글자를 덮었다. */
+  scroll-padding-block: 1rem;
   @supports (animation-timeline: scroll()) {
     --fade-ink: color-mix(in srgb, var(--text-muted) calc(var(--fade-more) * 100%), transparent);
     background-image: linear-gradient(var(--fade-ink), var(--fade-ink));

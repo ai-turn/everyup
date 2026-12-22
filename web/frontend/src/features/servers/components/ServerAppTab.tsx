@@ -129,7 +129,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
         );
       }
       if (dockerSection) return dockerSection;
-      return <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>{!logsRangeInFilters && connectButton()}</ConnectPrompt>;
+      return <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>{connectButton()}</ConnectPrompt>;
     }
     return (
       <div className="space-y-section">
@@ -150,7 +150,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   return (
     <>
       {content()}
-      {!unknown && !(stale && !selected) && capability === 'logs' && (wide || (!selected && docker)) && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
+      {!unknown && !(stale && !selected) && capability === 'logs' && (selected ? wide : docker) && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
       {adding && <DirectTelemetrySetupDialog signal={SIGNAL[capability]} serverName={row.server.name}
         serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
         onCreated={(service) => void finishCreate(service.id)} />}

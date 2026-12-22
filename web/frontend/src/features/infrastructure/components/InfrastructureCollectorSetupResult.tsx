@@ -88,7 +88,7 @@ export function InfrastructureCollectorSetupResult({
         <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
         <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={onKeyCopied} copyable={false} />
       </div>
-      <ConnectionAddressField address={address} />
+      <ConnectionAddressField address={address} hint="OpenTelemetry Collector가 접속할 EveryUp 주소입니다. 다른 기기에서 열리는 주소를 입력하세요." />
       <div className="space-y-label">
         <p className="type-label text-text">실행 방법</p>
         <SegmentedControl options={RUN_MODES} value={mode} onChange={setMode} ariaLabel="OpenTelemetry Collector 실행 방법" />

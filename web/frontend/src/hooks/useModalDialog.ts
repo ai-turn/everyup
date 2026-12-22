@@ -41,6 +41,7 @@ export function restoreFocus(trigger: HTMLElement | null) {
 
 /**
  * Keep native modal keyboard navigation inside the dialog and restore its trigger.
+ * 처음 포커스는 `initialFocusRef`, 없으면 `data-autofocus`가 붙은 칸이다(useOverlay와 같은 약속). 둘 다 없으면 브라우저가 첫 버튼(닫기 ✕)을 고른다.
  * Escape(`onCancel`)와 배경 클릭(`backdropDismiss`, useOverlay.ts)은 대화 상자마다 붙인다.
  */
 export function useModalDialog(open: boolean, dialogRef: RefObject<HTMLDialogElement | null>, initialFocusRef?: RefObject<HTMLElement | null>) {
@@ -49,7 +50,7 @@ export function useModalDialog(open: boolean, dialogRef: RefObject<HTMLDialogEle
     if (!open || !dialog) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.showModal();
-    initialFocusRef?.current?.focus();
+    (initialFocusRef?.current ?? dialog.querySelector<HTMLElement>('[data-autofocus]'))?.focus();
     const trapFocus = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;
       const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]'))

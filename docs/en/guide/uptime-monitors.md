@@ -126,8 +126,8 @@ job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp
 2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).
 3. Copy the **신호 주소** (Signal URL) from the monitor page and call it at the end of the job. **명령 예시** (Command examples) has ready-to-copy curl and crontab lines.
 
-![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-light.webp){.only-light width=745 height=268}
-![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=745 height=268}
+![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-light.webp){.only-light width=713 height=268}
+![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=713 height=268}
 
 ```sh
 # Send a signal when the 03:00 backup succeeds

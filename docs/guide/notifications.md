@@ -212,8 +212,8 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 
 ## 채널 관리
 
-![알림 채널 목록. Ops Telegram, #alerts Discord, #incidents Slack, #backoffice Slack 네 채널이 켜져 있고, 채널마다 7일 발송·실패 수, 연결 규칙 수, 최근 발송 시각, 테스트 버튼이 보인다.](/images/guide/notification-channels-light.webp){.only-light width=1001 height=427}
-![알림 채널 목록. Ops Telegram, #alerts Discord, #incidents Slack, #backoffice Slack 네 채널이 켜져 있고, 채널마다 7일 발송·실패 수, 연결 규칙 수, 최근 발송 시각, 테스트 버튼이 보인다.](/images/guide/notification-channels-dark.webp){.only-dark width=1001 height=427}
+![알림 채널 목록. Ops Telegram, #alerts Discord, #incidents Slack, #backoffice Slack 네 채널이 켜져 있고, 채널마다 7일 발송·실패 수, 연결 규칙 수, 최근 발송 시각, 테스트 버튼이 보인다.](/images/guide/notification-channels-light.webp){.only-light width=969 height=451}
+![알림 채널 목록. Ops Telegram, #alerts Discord, #incidents Slack, #backoffice Slack 네 채널이 켜져 있고, 채널마다 7일 발송·실패 수, 연결 규칙 수, 최근 발송 시각, 테스트 버튼이 보인다.](/images/guide/notification-channels-dark.webp){.only-dark width=969 height=451}
 
 - 채널을 추가하기 전에는 입력 화면의 **테스트 전송**으로, 추가한 뒤에는 채널 목록의 **테스트** 버튼으로 테스트 알림을 보냅니다.
 - 채널을 지우지 않고 잠시 멈추려면 채널 목록의 토글로 끕니다.
@@ -250,13 +250,13 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 
 ## 장애 확인 {#acknowledge}
 
-진행 중인 장애를 누군가 맡았다고 알리는 것이 **장애 확인**입니다. 업타임 모니터 화면의 머리말 상태 줄과
-**장애 이력**의 **확인** 열에 있는 **장애 확인** 버튼을 누르면 그 자리가 `김민준이 12:41에 확인`으로 바뀌고,
+진행 중인 장애를 누군가 맡았다고 알리는 것이 **장애 확인**입니다. 업타임 모니터 화면의 제목 오른쪽과
+**장애 이력**의 **확인** 열에 있는 **장애 확인** 버튼을 누르면 `김민준이 12:41에 확인`이 표시되고,
 그 장애의 [반복 알림](#repeat)이 멈춥니다. 이력에는 누가, 언제, 어디서(화면에서 또는 알림 링크)
 확인했는지 남고, 확인 없이 끝난 장애는 `확인 없이 복구`로 보입니다. 개요의 **살펴볼 서버** 목록에는
 `맡은 사람 없음` 또는 `박지호 확인`이 흐린 글자로만 보입니다(목록에서 실수로 누르지 않게 버튼은 상세에만 둡니다).
 
-진행 중인 장애가 있으면 모니터 화면의 장애 이력 아래에 **이번 장애의 기록**이 보입니다. 장애 시작(원인),
+진행 중인 장애가 있으면 모니터 화면의 장애 이력 위에 **이번 장애의 기록**이 보입니다. 장애 시작(원인),
 보낸 알림(받은 채널과 규칙, 보내지 못한 채널), 반복 알림 n회째, 누가 어디서 확인했는지, 확인 알림, 복구를
 시간순으로 한 줄씩 보여 줍니다. 발송 이력과 장애 기록에서 만들므로 따로 설정할 것은 없습니다.
 
@@ -281,8 +281,8 @@ Webhook의 `ackUrl`, 이메일, ntfy의 버튼)에 **확인하기** 링크가 �
 누군가 확인하면 그 장애를 알린 채널에 `박지호가 확인했습니다`를 한 번 보냅니다. **환경 설정 › 장애 판정과 확인**의
 **확인 알림**으로 끌 수 있습니다(전역 설정, 기본 켬). 꺼도 반복 알림은 멈춥니다.
 
-![장애 중인 Checkout API 업타임 모니터. 머리말 상태 줄에 장애 6분째, 맡은 사람 없음, 장애 확인 버튼이 있다. 그 아래 이번 장애의 기록은 장애 시작과 Ops Telegram·#incidents Slack으로 보낸 알림, 복구되면 복구 알림을 보낸다는 안내를 보여 준다.](/images/guide/incident-ack-light.webp){.only-light width=745 height=364}
-![장애 중인 Checkout API 업타임 모니터. 머리말 상태 줄에 장애 6분째, 맡은 사람 없음, 장애 확인 버튼이 있다. 그 아래 이번 장애의 기록은 장애 시작과 Ops Telegram·#incidents Slack으로 보낸 알림, 복구되면 복구 알림을 보낸다는 안내를 보여 준다.](/images/guide/incident-ack-dark.webp){.only-dark width=745 height=364}
+![장애 중인 Checkout API 업타임 모니터. 제목 오른쪽에 장애 확인 버튼이 있고, 상태 줄에 장애 6분째와 맡은 사람 없음이 보인다. 그 아래에 장애 지속 시간, 마지막 정상 응답, 실패 원인이 있고, 이번 장애의 기록은 장애 시작과 Ops Telegram·#incidents Slack으로 보낸 알림을 보여 준다.](/images/guide/incident-ack-light.webp){.only-light width=713 height=470}
+![장애 중인 Checkout API 업타임 모니터. 제목 오른쪽에 장애 확인 버튼이 있고, 상태 줄에 장애 6분째와 맡은 사람 없음이 보인다. 그 아래에 장애 지속 시간, 마지막 정상 응답, 실패 원인이 있고, 이번 장애의 기록은 장애 시작과 Ops Telegram·#incidents Slack으로 보낸 알림을 보여 준다.](/images/guide/incident-ack-dark.webp){.only-dark width=713 height=470}
 
 ## 반복 알림 {#repeat}
 

@@ -69,7 +69,7 @@ export function usePasswordForm({ id, onDone }: { id: string; onDone: () => void
           <Input id={`${id}-confirm`} name="confirm-password" type="password" autoComplete="new-password" value={confirm} invalid={Boolean(errors.confirm)}
             onChange={(e) => { setConfirm(e.target.value); setErrors({ ...errors, confirm: undefined }); }} />
         </Field>
-        <label className="flex min-h-11 cursor-pointer items-start gap-3">
+        <label className="flex max-sm:min-h-11 cursor-pointer items-start gap-3">
           <input type="checkbox" name="logout-others" checked={logoutOthers} onChange={(e) => setLogoutOthers(e.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
           <span className="type-label text-text">이 브라우저 말고 모든 곳에서 로그아웃</span>
         </label>

@@ -175,7 +175,11 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
       // 시간 오류는 비어 있는 칸(시작이 있으면 종료)으로 간다.
       const start = draft.repeat === 'once' ? draft.startsAt : draft.startTime;
       const target = first === 'time' && start ? 'end' : first;
-      requestAnimationFrame(() => document.getElementById(`${id}-${target}`)?.focus());
+      requestAnimationFrame(() => {
+        document.getElementById(`${id}-${target}`)?.focus();
+        // 대상 목록이 길면 그 아래의 오류 문장이 스크롤 밖에 남는다.
+        document.getElementById(`${id}-${target}-error`)?.scrollIntoView({ block: 'nearest' });
+      });
       return;
     }
     setSaving(true);
@@ -206,12 +210,12 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
         {/* 알림을 끄는 설명은 머리말과 아래 체크에 있다. 창 부제로 한 번 더 말하지 않는다. */}
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <h2 id={`${id}-title`} className="type-section-title text-text">{TITLE[mode]}</h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} disabled={saving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={() => leave.dismiss(onClose)} disabled={saving} />
         </div>
         <div className="modal-body">
         <fieldset className="@container min-w-0 space-y-heading p-6">
           <Field label="이름" htmlFor={`${id}-name`} required error={errors.name}>
-            <Input id={`${id}-name`} maxLength={100} invalid={Boolean(errors.name)} value={draft.name} placeholder="예: DB 엔진 업그레이드"
+            <Input id={`${id}-name`} data-autofocus maxLength={100} invalid={Boolean(errors.name)} value={draft.name} placeholder="예: DB 엔진 업그레이드"
               onChange={(event) => update({ name: event.target.value }, ['name'])} />
           </Field>
           <TargetsField id={`${id}-targets`} targets={targets} error={errors.targets} draft={draft} onRetry={onRetryTargets}

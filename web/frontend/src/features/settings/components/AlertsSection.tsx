@@ -1,6 +1,6 @@
 import { SegmentedControl, Toggle } from '../../../components/common';
 import { SectionCard } from './SectionCard';
-import { ControlSkeleton, SettingRow, SettingsUnavailable } from './SettingRow';
+import { SEGMENT_ROW, ControlSkeleton, SettingRow, SettingsUnavailable } from './SettingRow';
 
 const OPTIONS = [1, 2, 3, 5];
 
@@ -28,12 +28,13 @@ export function AlertsSection({ alerts, loading, onChange, onAckNotifyChange }: 
         description={`HTTP·TCP·ICMP 체크가 ${value === undefined ? '이 횟수만큼' : `${value}회`} 연속 실패하면 장애로 기록합니다`}
       >
         {alerts ? (
-          <SegmentedControl
+          <div className={SEGMENT_ROW}><SegmentedControl
             size="md"
+            fill
             options={options.map((n) => ({ value: String(n), label: `${n}회` }))}
             value={String(value)}
             onChange={(v) => onChange(Number(v))}
-          />
+          /></div>
         ) : <ControlSkeleton />}
       </SettingRow>
       <SettingRow label="확인 알림" description={`장애를 확인하면 그 장애의 알림을 보낸 채널에 확인한 사람을 한\u00a0번 알립니다`}>

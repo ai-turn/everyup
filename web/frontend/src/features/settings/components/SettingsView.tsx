@@ -9,6 +9,7 @@ import { ControlSkeleton, SettingRow, SettingsUnavailable } from './SettingRow';
 import { AccountSection } from './AccountSection';
 import { AlertsSection } from './AlertsSection';
 import { AuditLogRow } from './AuditLogSection';
+import { SEGMENT_ROW } from './SettingRow';
 import { MaintenanceRow } from './MaintenanceSection';
 import { UsersRow, ViewerNotice } from '../../users/UsersSection';
 import { ApiTokensRow } from '../../api-tokens/ApiTokensSection';
@@ -21,8 +22,6 @@ import { env } from '../../../config/env';
 const METRICS_RETENTION_OPTIONS = ['7d', '30d', '90d', '1y'];
 const LOGS_RETENTION_OPTIONS = ['1d', '3d', '7d', '30d'];
 const COLLECT_INTERVAL_OPTIONS = [15, 30, 60, 300];
-// 수집·보존의 세그먼트는 같은 폭(256px)에 칸을 고르게 나눠 왼쪽 끝도 한 선이다. 글자 폭대로면 네 줄의 왼쪽 끝이 784~809px로 계단이었다(2026-12-18).
-const SEGMENT_ROW = 'w-64 max-w-full';
 /** 계정 초기화 확인 창에 직접 입력해야 하는 낱말. 모든 계정을 지우는 일이라 버튼 한 번으로 끝나지 않게 한다. */
 const RESET_WORD = '초기화';
 
@@ -198,7 +197,7 @@ function ResetAccountDialog({ busy, onClose, onConfirm }: { busy: boolean; onClo
       </>}>
       <p className="type-body text-text-muted">내 계정을 포함한 모든 계정과 API 토큰을 삭제하고, 접속한 사람은 모두 로그아웃됩니다. 모니터와 수집한 데이터는 남습니다. 되돌릴 수 없습니다.</p>
       <Field label={`확인하려면 "${RESET_WORD}"를 입력하세요`} htmlFor={`${id}-word`}>
-        <Input id={`${id}-word`} autoComplete="off" spellCheck={false} value={typed} placeholder={RESET_WORD} onChange={(event) => setTyped(event.target.value)} />
+        <Input id={`${id}-word`} data-autofocus autoComplete="off" spellCheck={false} value={typed} placeholder={RESET_WORD} onChange={(event) => setTyped(event.target.value)} />
       </Field>
     </UserDialog>
   );

@@ -47,7 +47,7 @@ export interface ChartData {
   unit: string;
   yMax?: number;
   /** 제목 아래 보조 줄 — 용량(11.7 GB / 16.0 GB)·코어 수처럼 현재 값을 읽는 단서. */
-  caption?: { text: string; warning?: boolean; code?: boolean }[];
+  caption?: { text: string; warning?: boolean; code?: string }[];
   /** 이 데이터를 조회한 시간 창(epoch ms). 차트의 X축 도메인이다. */
   window?: [number, number];
   /** 행마다 `t`(epoch ms) + 시리즈 key별 값. */
