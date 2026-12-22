@@ -241,7 +241,7 @@ export function ServerDetailPage() {
           // Docker 설정 가이드는 서버 전체의 일이다. 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤로 내려가 한 줄로 접힌다(소유자 결정 4).
           ? <ServerOverviewTab row={row} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)}
               setupSettled={guideSettled}
-              setupGuide={row.targets.docker && <MonitoringSetupPanel agent={row.targets.docker} services={row.targets.containers} setupStatus={setup.data} setupStatusError={setup.error}
+              setupGuide={(actions) => row.targets.docker && <MonitoringSetupPanel overviewActions={actions} agent={row.targets.docker} services={row.targets.containers} setupStatus={setup.data} setupStatusError={setup.error}
                 onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability}
                 collectedElsewhere={DIRECT_CAPABILITIES.filter((key) => capabilityTargets(row.targets, key).length > 0)} />} />
           : active === 'containers' ? (row.targets.docker ? <DockerContainersPanel serverId={row.server.id} agentId={row.targets.docker.id} containers={row.targets.containers}

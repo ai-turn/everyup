@@ -5,7 +5,7 @@ import { uptimeFixture } from './fixtures/uptime';
 test.use({ baseURL: API_URL });
 
 const cardFor = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: '체크 응답 시간', exact: true }) });
-const stat = (card: Locator, label: string) => card.locator('[data-response-average] > div').filter({ has: card.page().locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd');
+const stat = (card: Locator, label: string) => card.locator('[data-response-average] > div').filter({ has: card.page().locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd').first();
 const step = 300_000;
 const bucket = (t: number, latencyMs: number, uptimePct = 100, total = 1) => ({ time: new Date(t).toISOString(), latencyMs, uptimePct, total });
 
@@ -34,7 +34,7 @@ test('weighted summary and tooltips preserve partial failures, all-failed bucket
   const card = cardFor(page);
   await expect(stat(card, '성공한 응답 평균')).toHaveText('87ms');
   // 장애가 없으면 체크 수는 평균 바로 아래 줄이다. p95는 서버가 주지 않았으니(성공 20회 미만) 없다.
-  await expect(card.locator('[data-response-counts]')).toHaveText('체크 10회 중 실패 4회');
+  await expect(card.locator('[data-response-average] > div').filter({ has: page.locator('dt', { hasText: /^성공한 응답 평균$/ }) }).locator('[data-response-counts]')).toHaveText('체크 10회 중 실패 4회');
   await expect(stat(card, 'p95')).toHaveCount(0);
   await expect(card.locator('.response-failure')).toHaveCount(2);
   await expect(card.locator('[data-response-point]')).toHaveCount(1);

@@ -1,3 +1,4 @@
+import { Disclosure } from '../../components/common/Disclosure';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -11,7 +12,7 @@ import { withWordBreaks } from '../../utils/wordBreaks';
 import { EXPIRY_TEXT } from '../../features/users/userDisplay';
 import { CreatedTokenDialog, CreateTokenDialog, RenameTokenDialog } from '../../features/api-tokens/TokenDialogs';
 import { EMPTY_TOKEN, expiryLine, isExpired, lastUsedLabel, SCOPE_LABEL, serversUrl, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
-import { Ban, ChevronDown, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Ban, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 type Dialog =
   | { kind: 'create'; initial: TokenDraft }
@@ -148,16 +149,12 @@ export function ApiTokensPage() {
                 action={{ label: '토큰 추가', icon: Plus, onClick: () => create() }} />
             ) : <ResourceTable ariaLabel="API 토큰 목록" rows={tokens} rowKey={(t) => String(t.id)} columns={columns} />}
         </div>
-        <details className="group">
-          <summary className="-mx-3 flex w-fit min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 type-control text-text transition-colors hover:bg-surface-hover sm:min-h-9">
-            사용 예
-            <ChevronDown className="shrink-0 text-text-faint transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="max-w-3xl space-y-label pt-3">
+        <Disclosure label="사용 예">
+          <div className="max-w-3xl space-y-label">
             <SecretBox value={`curl -H "Authorization: Bearer $EVERYUP_TOKEN" ${exampleUrl}`} label="curl 명령" toastMessage="명령을 복사했습니다" />
             <p className="max-w-2xl type-body text-text-muted">토큰을 만든 사람이 비활성화되거나 삭제되면 그 사람이 만든 토큰도 함께 폐기됩니다.</p>
           </div>
-        </details>
+        </Disclosure>
       </div>
 
       {dialog?.kind === 'create' && (

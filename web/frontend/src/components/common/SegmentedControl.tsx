@@ -24,6 +24,7 @@ interface SegmentedOption<T extends string> {
    *  정상이 아니면 toneLabel을 글자로도 보인다(터치 화면에는 툴팁이 없다). 정상은 점과 툴팁만 둔다(§5.1, 색을 덜 쓴다). */
   tone?: StatusTone;
   toneLabel?: string;
+  disabledReason?: string;
 }
 
 // 트랙을 포함한 바깥 높이가 같은 행의 Button·입력과 같아야 한다(DESIGN.md §4.1): sm 32 = Button sm,
@@ -66,13 +67,14 @@ export function SegmentedControl<T extends string>({
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Tooltip key={o.value} content={o.icon ? o.label : o.tone === 'healthy' ? o.toneLabel : undefined}><button
+          <Tooltip key={o.value} content={o.disabledReason ?? (o.icon ? o.label : o.tone === 'healthy' ? o.toneLabel : undefined)}><button
             aria-label={o.icon ? o.label : undefined}
             type="button"
             aria-pressed={active}
-            onClick={() => onChange(o.value)}
-            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 tabular-nums ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-lg sm:rounded-md transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint ${
-            active ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-surface-active'
+            aria-disabled={Boolean(o.disabledReason) || undefined}
+            onClick={() => { if (!o.disabledReason) onChange(o.value); }}
+            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 tabular-nums ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-lg sm:rounded-md transition-[color,background-color,box-shadow] aria-disabled:cursor-not-allowed aria-disabled:text-text-faint ${
+            active ? SELECTED_CELL : 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:active:bg-surface-active'
             }`}
           >
             {o.icon ? <o.icon /> : <span className="truncate">{o.label}</span>}

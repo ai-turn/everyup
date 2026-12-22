@@ -19,6 +19,8 @@ const ROUTES = [
   `./servers/${EDGE}/apps/observed_mock_orders?tab=requests`,
   `./servers/${EDGE}/apps/observed_mock_orders?tab=metrics`,
   './servers/agent_demo_01',
+  './servers/agent_demo_01/containers',
+  './incidents/b-1',
   './servers/agent_demo_01/containers/shop%3Aapi',
   './logs',
   './alerts?tab=rules',

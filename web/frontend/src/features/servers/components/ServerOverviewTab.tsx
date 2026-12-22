@@ -19,6 +19,7 @@ import { WARNING_PCT } from '../../infrastructure/usage';
 import { LogLine, LOG_LIST, LOG_ROW } from '../../logs/components/LogLine';
 import { hasDatedTimes } from '../../../utils/incidentFormat';
 import { environmentState } from '../../services/environmentState';
+import { useAgentCheckHistory } from '../../uptime/useAgentCheckHistory';
 import { UptimeOverview } from '../../uptime/components/UptimeOverview';
 import { historySlots, historySummary, type UptimeOverviewDay } from '../../uptime/historyDays';
 import { appPath, CONNECT_STATE, SERVER_CAPABILITIES, serverPath, type ServerCapability } from '../serverPaths';
@@ -201,7 +202,7 @@ function Uptime90({ serverId, monitorIds, refreshToken }: { serverId: string; mo
  * 자리를 옮겨도 다시 그리지 않도록 같은 목록 안에서 키로 순서만 바꾼다(펼침 상태와 설정 상태 요청이 이어진다).
  */
 export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken = 0, setupGuide, setupSettled = false }: {
-  row: ServerRow; onInstallDocker?: () => void; onRetry: () => void; refreshToken?: number; setupGuide?: ReactNode; setupSettled?: boolean;
+  row: ServerRow; onInstallDocker?: () => void; onRetry: () => void; refreshToken?: number; setupGuide?: (actions?: ReactNode) => ReactNode; setupSettled?: boolean;
 }) {
   const infra = row.targets.infrastructure;
   // 개요의 추세는 6시간 고정이다. 기간을 바꾸며 보는 곳은 인프라 탭이다(개요는 요약만, DESIGN.md §4.7).
@@ -221,6 +222,11 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const apiIds = [...capabilityTargets(row.targets, 'api').map((app) => app.id), ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install' ? [`docker:${row.targets.docker.id}`] : [])].join(',');
   const apiSources = useMemo(() => apiIds ? apiIds.split(',').map((id) => id.startsWith('docker:') ? agentSummary(id.slice(7)) : directSummary(id)) : [], [apiIds]);
   const { result: requests } = useRecentRequests(apiSources, refreshToken);
+
+  const docker = row.targets.docker;
+  const dockerInstalling = Boolean(docker && environmentState(docker) === 'install');
+  const hasDockerHistory = Boolean(docker && !dockerInstalling && row.containers !== null);
+  const dockerHistory = useAgentCheckHistory(hasDockerHistory ? docker?.id : undefined, refreshToken);
 
   if (connected.length === 0 && row.containers === null) {
     return (
@@ -245,6 +251,11 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간은 보조 줄에 둔다. 진행 중 장애면 라벨 옆 `■ 장애`이고 값은 칠하지 않는다.
     ...(row.uptime !== undefined ? [{ key: 'uptime', label: '업타임 · 90일', value: row.uptime.toFixed(2), unit: '%', status: monitorDown ? { tone: 'error' as const, label: '장애' } : undefined,
       detail: [row.uptime24h !== undefined ? `24시간 ${row.uptime24h.toFixed(2)}%` : null, row.targets.monitors.length > 1 ? `모니터 ${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
+    ...(hasDockerHistory ? [{
+      key: 'container-response', label: '컨테이너 응답률 · 90일',
+      value: dockerHistory.uptime90d?.toFixed(2) ?? '-', unit: dockerHistory.uptime90d === null ? undefined : '%',
+      detail: dockerHistory.error ? '확인 불가' : dockerHistory.loading ? '불러오는 중' : row.containersUnknown ? undefined : `컨테이너 ${row.targets.containers.length}개`,
+    }] : []),
     ...(apiSources.length > 0 ? [apiCell(requests)] : []),
     ...(row.cpu !== undefined ? [{ key: 'cpu', label: 'CPU', value: row.cpu.toFixed(1), unit: '%', detail: info ? formatCores(info.cpu.cores) : undefined, status: warnAt(row.cpu) }] : []),
     ...(row.memory !== undefined ? [{ key: 'memory', label: '메모리', value: row.memory.toFixed(1), unit: '%', detail: info ? formatCapacity(info.memory) : undefined, status: warnAt(row.memory) }] : []),
@@ -254,11 +265,9 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const issues = row.issues.filter((issue) => issue.state === 'error' && !(issue.kind === 'monitor' && unknown('uptime')));
   // Docker Collector 설치 전에는 컨테이너도 로그도 아직 받을 수 없다. 빈 구역 둘을 두면 가이드의 `수신 대기`와 같은 말을 세 번 했다.
   // 직접 연결한 앱의 로그는 설치와 무관하게 보인다.
-  const dockerInstalling = Boolean(row.targets.docker && environmentState(row.targets.docker) === 'install');
   const hasLogs = row.capabilities.logs !== null && (!dockerInstalling || capabilityTargets(row.targets, 'logs').length > 0);
   const hasMonitors = row.targets.monitors.length > 0;
 
-  const guide = setupGuide ? [{ key: 'guide', node: setupGuide }] : [];
   const incident = issues.length > 0;
   const banner = incident ? [<IncidentBanners key="incidents" issues={issues} />] : [];
   const kpi = cells.length > 0 ? [<MetricStrip key="kpi" label="주요 지표" cells={cells} />] : [];
@@ -271,12 +280,25 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
         range="6h" incidents={monitorIncidents(row.server.id, row.targets.monitors)} showHeading={false} compact />
     </Section>
   ) }] : [];
-  const logsUptime = hasLogs || hasMonitors ? [{ key: 'logs-uptime', node: (
-    // 3:2는 두 섹션이 다 있을 때만이다. 하나뿐이면 전체 폭을 쓴다(`로그 열기`가 화면 가운데에 떠 있었다). 나란히 놓을지는 놓인 자리의 폭으로 정한다.
+  const dockerDays = historySummary(historySlots(dockerHistory.days));
+  const dockerMeta = ['90일',
+    !dockerHistory.loading && !dockerHistory.error && dockerDays.partialDays > 0 ? `일부 실패 ${dockerDays.partialDays}일` : null,
+    !dockerHistory.loading && !dockerHistory.error && dockerDays.downDays > 0 ? `절반 이상 실패 ${dockerDays.downDays}일` : null,
+  ].filter(Boolean).join(' · ');
+  const logsUptime = hasLogs || hasMonitors || hasDockerHistory ? [{ key: 'logs-uptime', node: (
     <div className="@container">
-      <div className={`grid gap-x-10 gap-y-section ${hasLogs && hasMonitors ? '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
+      <div className={`grid gap-x-10 gap-y-section ${hasLogs && (hasMonitors || hasDockerHistory) ? '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
         {hasLogs && <RecentErrorLogs row={row} refreshToken={refreshToken} />}
-        {hasMonitors && <Uptime90 serverId={row.server.id} monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />}
+        {(hasMonitors || hasDockerHistory) && <div className="space-y-section">
+          {hasMonitors && <Uptime90 serverId={row.server.id} monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />}
+          {hasDockerHistory && <Section title="컨테이너 응답률" meta={dockerMeta}
+            actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>컨테이너 열기</Link>}>
+            <div className="border-t border-border pt-3">
+              <UptimeOverview stats={[]} days={dockerHistory.days} loading={dockerHistory.loading && !dockerHistory.error} error={dockerHistory.error}
+                retrying={dockerHistory.loading} onRetry={dockerHistory.retry} headingLevel="h3" summary={false} />
+            </div>
+          </Section>}
+        </div>}
       </div>
     </div>
   ) }] : [];
@@ -289,12 +311,16 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
       {rest.length > 0 && <div className="flex flex-col gap-section">{rest.map(({ key, node }) => <div key={key} className="contents">{node}</div>)}</div>}
     </NowBlock>
   ) }];
-  const connect = isAdmin && (connectable.length > 0 || onInstallDocker) ? [{ key: 'connect', node: (
+  const connectionActions = isAdmin && (connectable.length > 0 || onInstallDocker) ? (
+    <div className="flex flex-wrap gap-x-4">
+      {connectable.map(({ key }) => <Link key={key} className={CONNECT_LINK} {...connectTo(key)}>{connectAction(key)}</Link>)}
+      {onInstallDocker && <button type="button" className={CONNECT_LINK} onClick={onInstallDocker}>{DOCKER_INSTALL}</button>}
+    </div>
+  ) : null;
+  const guide = setupGuide ? [{ key: 'guide', node: setupGuide(setupSettled ? connectionActions : undefined) }] : [];
+  const connect = connectionActions && !setupSettled ? [{ key: 'connect', node: (
     <Section id="server-connectable" title="연결할 수 있는 기능">
-      <div className="flex flex-wrap gap-x-4">
-        {connectable.map(({ key }) => <Link key={key} className={CONNECT_LINK} {...connectTo(key)}>{connectAction(key)}</Link>)}
-        {onInstallDocker && <button type="button" className={CONNECT_LINK} onClick={onInstallDocker}>{DOCKER_INSTALL}</button>}
-      </div>
+      {connectionActions}
     </Section>
   ) }] : [];
   const ordered = setupSettled ? [...blocks, ...guide, ...connect] : [...guide, ...blocks, ...connect];

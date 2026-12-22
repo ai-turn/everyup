@@ -44,7 +44,7 @@ const lastWord = (text: string) => {
 /* 폭·좌우 여백·위 간격은 .home-section (custom.css) */
 .home-features-grid {
   display: grid;
-  gap: var(--home-gap-sm);
+  gap: var(--home-gap-md);
   padding: 0;
   list-style: none;
 }
@@ -59,15 +59,13 @@ const lastWord = (text: string) => {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-/* 표면은 구성도 노드와 같은 bg-alt + 헤어라인. 아래 여백 12px + 링크 높이 44px */
+/* 위쪽 선과 열 사이 간격으로 기능을 구분한다. */
 .home-feature {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 24px 24px 12px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 8px; /* 제품 상자와 같다(DESIGN.md §3.2) */
-  background-color: var(--vp-c-bg-alt);
+  padding-top: var(--home-gap-sm);
+  border-top: 1px solid var(--vp-c-divider);
 }
 .home-feature-icon {
   display: flex;

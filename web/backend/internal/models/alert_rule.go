@@ -94,6 +94,7 @@ type AlertRule struct {
 	ServiceID  *string       `json:"serviceId"`
 	Metric     AlertMetric   `json:"metric"`
 	MetricName string        `json:"metricName,omitempty"` // OTLP metric name when Metric == otel_metric
+	MetricUnit string        `json:"metricUnit,omitempty"` // Display metadata from the metric catalog
 	Operator   AlertOperator `json:"operator"`
 	Threshold  float64       `json:"threshold"`
 	Duration   int           `json:"duration"` // minutes of consecutive breach
@@ -126,6 +127,7 @@ type AlertRuleCreateRequest struct {
 	ServiceID      *string       `json:"serviceId"`
 	Metric         AlertMetric   `json:"metric"`
 	MetricName     string        `json:"metricName"`
+	MetricUnit     string        `json:"metricUnit"`
 	Operator       AlertOperator `json:"operator"`
 	Threshold      float64       `json:"threshold"`
 	Duration       int           `json:"duration"`
@@ -172,6 +174,7 @@ func (r *AlertRuleCreateRequest) ToAlertRule(id string) *AlertRule {
 		ServiceID:      r.ServiceID,
 		Metric:         r.Metric,
 		MetricName:     r.MetricName,
+		MetricUnit:     r.MetricUnit,
 		Operator:       r.Operator,
 		Threshold:      r.Threshold,
 		Duration:       r.Duration,
@@ -193,6 +196,7 @@ type AlertRuleUpdateRequest struct {
 	ServiceID      *string        `json:"serviceId"`
 	Metric         *AlertMetric   `json:"metric"`
 	MetricName     *string        `json:"metricName"`
+	MetricUnit     *string        `json:"metricUnit"`
 	Operator       *AlertOperator `json:"operator"`
 	Threshold      *float64       `json:"threshold"`
 	Duration       *int           `json:"duration"`

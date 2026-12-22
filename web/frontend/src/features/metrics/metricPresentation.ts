@@ -74,7 +74,7 @@ const readable = (name: string) => {
   return words ? words[0].toUpperCase() + words.slice(1) : name;
 };
 
-export const metricTitle = (metric: Pick<OtelMetricName, 'metricName'>) => TITLES[metric.metricName] ?? readable(metric.metricName);
+export const metricTitle = (metric: Pick<OtelMetricName, 'metricName'>, fallback = readable(metric.metricName)) => TITLES[metric.metricName] ?? fallback;
 
 // OTel 유형 이름(gauge·sum·histogram)은 화면에 쓰지 않는다. 사용자가 알아야 할 것은 값이 무엇인지다.
 // sum은 누적 카운터와 증감 카운터(처리 중인 요청 등)를 함께 덮으므로 '누적'이라 하지 않는다.

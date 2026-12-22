@@ -1,3 +1,5 @@
+import { Select } from '../../../components/common';
+import { useListSearch } from '../../../hooks/useListSearch';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { TabItem } from '../../../components/common/Tabs';
 import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
@@ -13,9 +15,10 @@ import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
 import type { NotificationChannel, NotificationChannelHealth, AlertRule, NotificationStats } from '../../../services/api';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
-import { alertTargetName, categoryChipOptions, categoryLabel, compactTrigger, compareRuleStatus, ruleCategory, SYSTEM_RULE_CAPTION, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { alertTargetName, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, categoryLabel, compactTrigger, compareRuleStatus, ruleCategory, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import { RuleTargetLink } from './RuleTargetName';
 import { RuleFiring } from './AlertRulesList';
+import { SystemRuleLock } from './AlertRulesList';
 import { ChannelAvatars } from './ChannelAvatars';
 import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
@@ -171,7 +174,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
   // 읽기 전용 계정: 테스트·수정·삭제는 숨기고(서버가 거절한다), 켜짐·꺼짐을 보이는 스위치는 꺼진 채 이유를 말한다(DESIGN §4.11).
   const toggle = (channel: NotificationChannel) => <ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} busy={togglingIds.has(channel.id)} title={channel.isEnabled ? '끄기' : '켜기'} ariaLabel={channel.name} /></ViewerLock>;
   const health = (channel: NotificationChannel) => <>
-    <ChannelHealthMeta health={channelHealth[channel.id]} compact />
+    <ChannelHealthMeta channelId={channel.id} health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}
   </>;
   // 꺼진 채널은 흐린 이름과 토글, `꺼짐` 표시가 말한다. 아이콘·이름에 opacity를 걸지 않는다(alerts#8).
@@ -237,7 +240,13 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   setCategory: (category: Exclude<CategoryKey, 'all'> | null) => void;
 }) {
   const names = useTargetNames();
-  const visibleRules = category ? targetRules.filter((rule) => ruleCategory(rule) === category) : targetRules;
+  const { params, setParam } = useListSearch();
+  const channelId = params.get('channel');
+  const channel = channels.find((item) => item.id === channelId);
+  const [status, setStatus] = useState<RuleStatus | null>(null);
+  const scopedRules = targetRules.filter((rule) => (!category || ruleCategory(rule) === category)
+    && (!channelId || (rule.isEnabled && rule.channelIds?.includes(channelId))));
+  const visibleRules = status ? scopedRules.filter((rule) => ruleStatus(rule) === status) : scopedRules;
   const targetDescription = alertTarget ? alertTargetName(alertTarget, names) : undefined;
   const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} busy={togglingIds.has(rule.id)} title={rule.isEnabled ? '끄기' : '켜기'} ariaLabel={rule.name} /></ViewerLock>;
   // 행마다 44px 작업 메뉴 하나(채널과 같다). 시스템 규칙의 삭제는 꺼진 채 이유를 말한다.
@@ -250,7 +259,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   let body;
   if (rulesLoading) body = <LoadingState label="알림 규칙" />;
   else if (targetRules.length > 0 && visibleRules.length === 0) body = (
-    <EmptyState icon={Funnel} title="조건에 맞는 규칙이 없습니다" headingLevel="h2" action={{ label: '필터 해제', icon: X, onClick: () => setCategory(null) }} />
+    <EmptyState icon={Funnel} title="조건에 맞는 규칙이 없습니다" headingLevel="h2" action={{ label: '필터 해제', icon: X, onClick: () => { setCategory(null); setStatus(null); setParam('channel', null); } }} />
   );
   else if (visibleRules.length === 0) body = errors.rules ? null
     // 대상에 걸린 규칙이 없는 것과 규칙이 아예 없는 것은 다르다(alerts#19): 앞의 것은 대상 해제를 준다.
@@ -292,16 +301,23 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   return (
     <>
       {targetDescription && <TargetFilterLine label={targetDescription} onClear={onClearTarget} />}
+      {channelId && <TargetFilterLine axis="채널" label={channel?.name ?? channelId} onClear={() => setParam('channel', null)} />}
       {errors.rules && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={errors.rules} onRetry={onRetry.rules} />}
       {errors.channels && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={errors.channels} onRetry={onRetry.channels} retryLabel="채널 다시 시도" />}
       {!isLoading && !errors.channels && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
-      {!rulesLoading && targetRules.length > 0 && <FilterChips ariaLabel="유형 필터" value={category} onChange={setCategory} options={categoryChipOptions(targetRules)} />}
+      {!rulesLoading && targetRules.length > 0 && <div className="space-y-label">
+        <Select aria-label="유형" value={category ?? ''} onChange={(event) => setCategory((event.target.value || null) as Exclude<CategoryKey, 'all'> | null)}>
+          <option value="">전체 유형</option>
+          {RULE_CATEGORIES.map((type) => <option key={type} value={type}>{categoryLabel(type)}</option>)}
+        </Select>
+        <FilterChips ariaLabel="상태 필터" value={status} onChange={setStatus} options={ruleStatusOptions(scopedRules)} />
+      </div>}
       {body}
     </>
   );
 }
 
 function RuleMeta({ rule, names }: { rule: AlertRule; names: TargetNames }) {
-  if (rule.isSystem) return <>{SYSTEM_RULE_CAPTION}</>;
+  if (rule.isSystem) return <>시스템 <SystemRuleLock /></>;
   return <>{categoryLabel(ruleCategory(rule))} · <RuleTargetLink rule={rule} names={names} /></>;
 }

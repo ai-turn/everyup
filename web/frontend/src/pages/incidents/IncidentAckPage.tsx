@@ -4,10 +4,11 @@ import { incidentRange } from '../../features/incidents/incidentRange';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
-import { Button, ButtonLink, DetailMeta, EmptyState, PageHeader, StatusLight, withRange, type GlobalTimeRange } from '../../components/common';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, withRange, type GlobalTimeRange } from '../../components/common';
 import { STATUS_TEXT } from '../../components/common/statusTone';
 import { serverPath } from '../../features/servers/serverPaths';
+import { AckControl } from '../../features/incidents/AckControl';
 import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
 import { InfraTrends } from '../../features/infrastructure/components/InfraTrends';
 import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
@@ -20,7 +21,8 @@ import { ackLabel, incidentFacts, incidentTone } from '../../features/incidents/
 type State =
   | { kind: 'loading' }
   | { kind: 'done'; incident: IncidentView }
-  | { kind: 'error'; title: string; message?: string; incident?: IncidentView };
+  | { kind: 'missing' }
+  | { kind: 'error'; message: string };
 
 /**
  * 알림 메시지의 `확인하기` 링크(`/incidents/:id?ack=1`). 로그인이 필요하고, 로그인돼 있지 않으면 로그인 뒤 이리로 돌아온다.
@@ -32,8 +34,21 @@ export function IncidentAckPage() {
   const { id = '' } = useParams();
   const [search] = useSearchParams();
   const ack = search.get('ack') === '1';
+  return <IncidentAckView key={`${id}:${ack}`} id={id} ack={ack} />;
+}
+
+async function fetchIncident(id: string, acknowledge: boolean) {
+  const incident = await api.getIncident(id);
+  if (!acknowledge || incident.ack || incident.resolvedAt) return { incident, acknowledged: false };
+  const next = await api.ackIncident(id, 'link');
+  return { incident: next, acknowledged: Boolean(next.ack) };
+}
+
+function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
-  const started = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+  const request = useRef<{ attempt: number; result: ReturnType<typeof fetchIncident> }>(null);
+  const [actionHost, setActionHost] = useState<HTMLSpanElement | null>(null);
   const [openedAt] = useState(Date.now);
   // null = 장애가 시작한 때부터 지금까지 들어가는 가장 짧은 기간
   const [range, setRange] = useState<GlobalTimeRange | null>(null);
@@ -41,41 +56,44 @@ export function IncidentAckPage() {
   useBreadcrumb([{ label: '장애' }]);
 
   useEffect(() => {
-    // 개발 모드의 StrictMode는 effect를 두 번 부른다. 확인은 먼저 한 사람이 남으므로 두 번 보내도 같지만 토스트가 둘이 된다.
-    if (started.current) return;
-    started.current = true;
-    (async () => {
-      try {
-        const before = ack ? await api.getIncident(id) : undefined;
-        const incident = ack && !before?.ack && !before?.resolvedAt ? await api.ackIncident(id, 'link') : before ?? await api.getIncident(id);
-        setState({ kind: 'done', incident });
-        if (ack && !before?.ack && incident.ack) toast.success('확인했습니다. 반복 알림을 멈춥니다');
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) setState({ kind: 'error', title: '장애를 찾을 수 없습니다', message: '삭제된 모니터나 규칙의 장애일 수 있습니다.' });
-        else setState({ kind: 'error', title: '장애를 확인하지 못했습니다', message: getErrorMessage(error) });
-      }
-    })();
-  }, [ack, id]);
+    // 개발 모드에서 effect를 다시 연결해도 한 시도에 한 번만 요청한다.
+    if (request.current?.attempt !== attempt) request.current = { attempt, result: fetchIncident(id, ack) };
+    let active = true;
+    request.current.result.then(({ incident, acknowledged }) => {
+      if (!active) return;
+      setState({ kind: 'done', incident });
+      if (acknowledged) toast.success('확인했습니다. 반복 알림을 멈춥니다');
+    }, (error: unknown) => {
+      if (!active) return;
+      setState(error instanceof ApiError && error.status === 404
+        ? { kind: 'missing' } : { kind: 'error', message: getErrorMessage(error) });
+    });
+    return () => { active = false; };
+  }, [ack, id, attempt]);
 
   if (state.kind === 'loading') {
-    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin" />{ack ? '확인하는 중' : '불러오는 중'}</div>;
+    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" />{ack ? '확인하는 중' : '불러오는 중'}</div>;
+  }
+  if (state.kind === 'missing') {
+    return <EmptyState icon={CircleAlert} title="장애를 찾을 수 없습니다" headingLevel="h1">
+      <div className="flex flex-wrap gap-2">
+        <ButtonLink variant="secondary" to="/alerts?tab=history">발송 이력 보기</ButtonLink>
+        <ButtonLink variant="quiet" to="/">개요로</ButtonLink>
+      </div>
+    </EmptyState>;
   }
   if (state.kind === 'error') {
-    return <EmptyState icon={CircleAlert} title={state.title} description={state.message} headingLevel="h1"><ButtonLink variant="secondary" to="/">개요로</ButtonLink></EmptyState>;
+    return <div className="space-y-heading">
+      <LoadErrorBanner title={ack ? '장애를 확인하지 못했습니다' : '장애를 불러오지 못했습니다'} message={state.message}
+        onRetry={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }} />
+      <ButtonLink variant="quiet" to="/alerts?tab=history">발송 이력 보기</ButtonLink>
+    </div>;
   }
   const { incident } = state;
   // 업타임 장애는 모니터 화면이 확인 상태를 보인다. 거기로 보낸다.
   if (incident.kind === 'outage' && (incident.ack || incident.resolvedAt)) return <Navigate to={incident.targetPath} replace />;
 
   const open = !incident.resolvedAt;
-  const acknowledge = async () => {
-    try {
-      setState({ kind: 'done', incident: await api.ackIncident(id) });
-      toast.success('확인했습니다. 반복 알림을 멈춥니다');
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    }
-  };
   const chartRange = range ?? incidentRange(incident.startedAt, openedAt);
   const status = incidentTone(incident);
   const startTone = incidentTone({ severity: incident.severity }).tone;
@@ -95,13 +113,15 @@ export function IncidentAckPage() {
             <StatusLight tone={status.tone} label={status.label} pulse={status.pulse} />
             <span className={`tabular-nums ${open ? STATUS_TEXT[status.tone] : ''}`}>{facts.elapsed}</span>
             <span className="tabular-nums">{facts.start}</span>
-            {incident.ack ? <span className="text-text">{ackLabel(incident.ack)}</span> : open && <span>맡은 사람 없음</span>}
+            {open ? <AckControl incidentId={id} ack={incident.ack} actionHost={actionHost}
+              onChange={(next) => setState({ kind: 'done', incident: { ...incident, ack: next } })} />
+              : incident.ack && <span className="text-text">{ackLabel(incident.ack)}</span>}
             {facts.rule && <span>{facts.rule}</span>}
           </>}
           fields={[...(server ? [server] : []), ...(incident.message ? [{ label: '원인', value: incident.message }] : [])]}
         />}
         actions={<>
-          {open && !incident.ack && <Button variant="primary" onClick={() => void acknowledge()}><Check />장애 확인</Button>}
+          {open && !incident.ack && <span ref={setActionHost} className="contents" />}
           {/* 대상은 이 화면의 기간으로 연다: 장애에 맞춘 1시간이 대상의 기본 6시간으로 바뀌었다(2026-12-20). */}
           <ButtonLink variant="secondary" to={toHistory ? incident.targetPath : withRange(incident.targetPath, chartRange)}>{toHistory ? '발송 이력 보기' : '대상 보기'}</ButtonLink>
         </>}
@@ -109,7 +129,7 @@ export function IncidentAckPage() {
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
           업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세다. API 요청 규칙은 대상이 하나가 아니라 기록만 둔다. */}
       <div className="space-y-section">
-        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={startTone} />
+        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} compactStart causeShown startTone={startTone} />
         {incident.kind === 'outage'
           ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
               source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, endedAt: incident.resolvedAt, active: open,

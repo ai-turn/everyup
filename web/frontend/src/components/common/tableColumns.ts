@@ -40,6 +40,9 @@ export const LEAD_COLUMN_FEW = '@xl:w-1/3';
  */
 export const CELL_SECONDARY = 'mt-intra type-caption-stack';
 
+/** 날짜로 묶은 표의 첫 묶음은 열 이름 가까이에 둔다. */
+export const GROUP_HEADER_CELL = 'px-4 pt-4 pb-1.5 text-left type-caption text-text-muted @lg:pt-6 in-[tbody:first-of-type]:pt-1.5';
+
 /**
  * 손으로 만든 표의 `colSpan`이 보이는 열 수를 따르게 한다. 숨은 열(`hideBelow`)까지 걸치면 table-fixed가 폭 없는 숨은 열에
  * 남는 폭을 나눠 준다. 첫 머리 줄에서 `display: none`이 아닌 칸을 센다.

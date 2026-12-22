@@ -3,9 +3,9 @@
 :root {
   /* 제품 --font-sans와 같은 스택. Pretendard(index.ts에서 동적 서브셋을 싣는다)가 한글·라틴·숫자를 모두 그린다. */
   --vp-font-family-base: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  /* Pretendard가 둘째인 이유: JetBrains Mono에는 한글이 없어,
+  /* Pretendard가 둘째인 이유: Geist Mono에는 한글이 없어,
      빠지면 `<Web 주소>`·명령 주석의 한글이 Windows에서 굴림체로 그려졌다. */
-  --vp-font-family-mono: 'JetBrains Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --vp-font-family-mono: 'Geist Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* 색은 제품 기본 라이트 테마(web/frontend/src/tokens.css [data-theme='light'])와 같다. 앱 테마를 바꾸면 함께 고친다.
      bg-alt = 사이드바·카드, bg-soft = hover·캐러셀 바탕 */
@@ -51,12 +51,9 @@
   /* 코드 블록 언어 라벨: 기본 text-3은 2.9:1 */
   --vp-code-lang-color: var(--vp-c-text-2);
   /* 흰 바탕이어야 github-light-default 토큰이 전부 4.5:1을 넘는다(주석 #6e7781 = 4.55). 경계는 아래 보더가 맡는다. */
-  --vp-code-block-bg: #ffffff;
+  --vp-code-block-bg: var(--vp-c-bg-soft);
 }
 
-.vp-doc div[class*='language-'] {
-  border: 1px solid var(--vp-c-divider);
-}
 /* 코드 블록은 overflow로 잘려 바깥 포커스 링이 보이지 않았다. 안쪽에 그린다 */
 .vp-doc div[class*='language-'] > pre:focus-visible {
   outline-offset: -3px;
@@ -150,7 +147,7 @@
   --vp-c-danger-soft: rgba(239, 100, 97, 0.12);
   --docs-focus: #6b9dfb;
   --image-outline: rgba(255, 255, 255, 0.1);
-  --vp-code-block-bg: var(--vp-c-bg-alt);
+  --vp-code-block-bg: var(--vp-c-bg-soft);
   /* 다크의 accent는 밝은 파랑이라 채움 위 글자가 검정(accent-text)이다. hover는 text 쪽으로 섞어 더 밝아진다 */
   --vp-c-brand-1: #6b9dfb;
   --vp-c-brand-2: #88aff8;
@@ -806,12 +803,11 @@ html:not(.dark) .only-dark {
   }
 }
 .home-install-line {
+  background: var(--vp-code-block-bg);
   display: flex;
   align-items: center;
   max-width: 100%;
-  border: 1px solid var(--vp-c-divider);
   border-radius: 8px;
-  background-color: var(--vp-c-bg-alt);
 }
 .home-install-line code {
   min-width: 0;
@@ -1266,6 +1262,13 @@ html {
   padding-inline: 8px;
   border-radius: 6px;
   background-color: var(--vp-c-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--vp-c-brand-1);
+}
+@media (forced-colors: active) {
+  .VPSidebar .VPSidebarItem.level-1.is-active > .item {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }
 @media (hover: hover) {
   .VPSidebar .VPSidebarItem.level-1.is-link:not(.is-active) > .item > .link:hover .text {
@@ -1396,9 +1399,17 @@ html:lang(en) .vp-doc :is(p, ul, ol, blockquote) {
     display: table;
     width: 100%;
   }
-  /* 짝수 행 바탕이 인라인 코드 바탕과 같은 회색이라 칩 경계가 사라졌다. 줄무늬 색은 두고 칩에 선만 긋는다(휴대폰은 줄무늬가 없다) */
-  .vp-doc tr:nth-child(2n) :not(pre) > code {
-    box-shadow: inset 0 0 0 1px var(--vp-c-divider);
+  .vp-doc table {
+    border-bottom: 1px solid var(--vp-c-divider);
+  }
+  .vp-doc :is(th, td) {
+    border: 0;
+  }
+  .vp-doc :is(th, tr, tr:nth-child(2n)) {
+    background: transparent;
+  }
+  .vp-doc thead tr {
+    border-top: 0;
   }
 }
 /* 좁은 화면: 열을 나란히 두면 칸마다 몇 글자씩만 들어가 한 행이 화면의 3분의 1을 넘었다.

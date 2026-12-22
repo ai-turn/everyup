@@ -10,10 +10,11 @@ const MAX_CHANNEL_AVATARS = 4;
 export function ChannelAvatars({ rule, channels, failed }: { rule: AlertRule; channels: NotificationChannel[]; failed?: boolean }) {
   if (failed) return <span className="type-control text-text-faint">확인 불가</span>;
 
+  const defaults = !rule.channelIds?.length;
   // 채널을 고르지 않은 규칙은 켜진 채널 전부로 보낸다. 고른 채널도 꺼져 있으면 서버가 건너뛴다(alerter/manager.go).
-  const ruleChannels = !rule.channelIds || rule.channelIds.length === 0
+  const ruleChannels = defaults
     ? channels
-    : rule.channelIds
+    : (rule.channelIds ?? [])
         .map(cid => channels.find(c => c.id === cid))
         .filter((c): c is NotificationChannel => !!c);
 
@@ -35,6 +36,16 @@ export function ChannelAvatars({ rule, channels, failed }: { rule: AlertRule; ch
         <span className="truncate">보낼 채널 없음</span>
       </span>
     );
+  }
+
+  if (defaults) return <span className="type-control text-text-muted">켜진 채널 전체</span>;
+  if (ruleChannels.length === 1) {
+    const channel = ruleChannels[0];
+    const style = getChannelStyle(channel.type);
+    return <div className="flex min-w-0 max-w-full items-center gap-1.5 type-control text-text-muted">
+      <ChannelIcon type={channel.type} size={13} className={`shrink-0 ${style.text}`} />
+      <Tooltip content={channel.name} overflow><span className="min-w-0 truncate">{channel.name}</span></Tooltip>
+    </div>;
   }
 
   // 꺼진 채널은 아바타를 흐리게 그리지 않고 줄에서 뺀 뒤 수만 글로 붙인다. 반투명 아이콘은 테마마다 1.7~2.4:1이었다(alerts#8).

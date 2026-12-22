@@ -83,7 +83,6 @@ function DataSection({ settings, loading: loadingRows, onCollectIntervalChange, 
               value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />)}</div>
           </SettingRow>
           {/* 정리는 매일 자정에 돈다(checker/scheduler.go). 줄일 때는 저장 전에 한 번 묻는다(SettingsPage). */}
-          <p className="type-body text-text-muted">보존 기간을 줄이면 그보다 오래된 데이터는 자정에 삭제됩니다</p>
         </>
       )}
     </SectionCard>

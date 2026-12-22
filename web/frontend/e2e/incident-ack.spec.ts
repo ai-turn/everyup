@@ -9,16 +9,16 @@ const MONITOR = './servers/server_mock_edge_host_01/monitors/uptime_mock_checkou
 const header = (page: Page) => page.getByRole('main');
 const history = (page: Page) => page.locator('table').filter({ has: page.getByRole('columnheader', { name: '확인' }) });
 
-test('the monitor header and the outage history acknowledge the open outage and withdraw it', async ({ page }) => {
+test('one monitor header action acknowledges the outage and focuses the withdrawal action', async ({ page }) => {
   await page.goto(MONITOR);
-  await expect(header(page).getByText('맡은 사람 없음')).toBeVisible();
+  await expect(header(page).getByText('맡은 사람 없음').first()).toBeVisible();
   // 반복 알림 상태는 상태 줄이 아니라 접힌 모니터 정보에 있다.
   await header(page).locator('summary', { hasText: '모니터 정보' }).click();
   await expect(header(page).getByText('10분마다, 0/6회 보냄')).toBeVisible();
-  // 진행 중 장애 행에도 같은 버튼이 있다.
-  await expect(history(page).getByRole('button', { name: '확인' })).toBeVisible();
+  await expect(history(page).getByText('맡은 사람 없음')).toBeVisible();
+  await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toHaveCount(1);
 
-  await header(page).getByRole('button', { name: '확인' }).first().click();
+  await header(page).getByRole('button', { name: '장애 확인', exact: true }).click();
   // "데모 관리자"는 받침이 없어 "가"다.
   await expect(header(page).getByText(/^데모 관리자가 \d{2}:\d{2}에 확인$/)).toBeVisible();
   await expect(header(page).getByText('맡은 사람 없음')).toHaveCount(0);
@@ -26,8 +26,11 @@ test('the monitor header and the outage history acknowledge the open outage and 
   const row = history(page).getByRole('row').filter({ hasText: '장애 진행 중' });
   await expect(row).toContainText('데모 관리자');
   await expect(row).toContainText('화면에서');
-  await header(page).getByRole('button', { name: '해제' }).click();
-  await expect(header(page).getByText('맡은 사람 없음')).toBeVisible();
+  const withdraw = header(page).getByRole('button', { name: '해제', exact: true });
+  await expect(withdraw).toBeFocused();
+  await withdraw.click();
+  await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toBeFocused();
+  await expect(header(page).getByText('맡은 사람 없음').first()).toBeVisible();
 });
 
 test('the open outage shows its record: start, the alert sent, then who acknowledged it', async ({ page }) => {
@@ -36,7 +39,7 @@ test('the open outage shows its record: start, the alert sent, then who acknowle
   await expect(record.getByText('장애 시작')).toBeVisible();
   await expect(record.getByText('알림 보냄')).toBeVisible();
   await expect(record.getByText(/Ops Telegram, #incidents Slack · 규칙/)).toBeVisible();
-  await header(page).getByRole('button', { name: '확인' }).first().click();
+  await header(page).getByRole('button', { name: '장애 확인', exact: true }).click();
   await expect(record.getByText('데모 관리자가 확인')).toBeVisible();
   await expect(record.getByText('화면에서, 반복 알림 중지')).toBeVisible();
   await expect(record.getByText('확인 알림 보냄')).toBeVisible();
@@ -87,6 +90,7 @@ test('a firing rule and its delivery link to the target and the incident', async
 test('an unknown incident link says so', async ({ page }) => {
   await page.goto('./incidents/999?ack=1');
   await expect(page.getByRole('heading', { name: '장애를 찾을 수 없습니다' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '발송 이력 보기' })).toHaveAttribute('href', /alerts\?tab=history$/);
 });
 
 test('the rule form folds repeat alerts under step 3 with a one-line summary', async ({ page }) => {

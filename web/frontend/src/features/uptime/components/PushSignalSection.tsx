@@ -55,7 +55,7 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
   };
 
   return (
-    <Section title="신호 주소" meta={monitor.lastPushAt ? undefined : '첫 신호 대기'}
+    <Section id="push-signal" title="신호 주소" meta={monitor.lastPushAt ? undefined : '첫 신호 대기'}
       // 줄 끝의 글자 버튼은 여백만큼 바깥으로 내어 글자 끝이 아래 내용의 오른쪽 끝과 맞는다.
       actions={<Button size="sm" variant="ghost" className="-me-2" disabled={disabled || working} onClick={() => setConfirming(true)}><RefreshCw />주소 다시 만들기</Button>}>
       <div className="space-y-heading">

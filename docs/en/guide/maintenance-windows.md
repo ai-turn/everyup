@@ -23,8 +23,8 @@ An end earlier than the start ends the next day (for example 23:30 to 00:30).
 A window cannot end in the past. Past windows are read-only; **다시 만들기** (Make again) in the row menu creates
 a new window with the same targets and length.
 
-![The maintenance list. Tabs 예정 1 (Upcoming), 진행 중 0 (Ongoing) and 지난 30일 1 (Last 30 days) and the 점검 추가 (Add maintenance) button; the upcoming 주간 재시작 (weekly restart) covers server batch-host-01 (its 2 monitors) every Sunday 03:00 to 03:30.](/images/guide/maintenance-windows-light.webp){.only-light width=745 height=249}
-![The maintenance list. Tabs 예정 1 (Upcoming), 진행 중 0 (Ongoing) and 지난 30일 1 (Last 30 days) and the 점검 추가 (Add maintenance) button; the upcoming 주간 재시작 (weekly restart) covers server batch-host-01 (its 2 monitors) every Sunday 03:00 to 03:30.](/images/guide/maintenance-windows-dark.webp){.only-dark width=745 height=249}
+![The maintenance list. Tabs 예정 1 (Upcoming), 진행 중 0 (Ongoing) and 지난 30일 1 (Last 30 days) and the 점검 추가 (Add maintenance) button; the upcoming 주간 재시작 (weekly restart) covers server batch-host-01 (its 2 monitors) every Sunday 03:00 to 03:30.](/images/guide/maintenance-windows-light.webp){.only-light width=745 height=227}
+![The maintenance list. Tabs 예정 1 (Upcoming), 진행 중 0 (Ongoing) and 지난 30일 1 (Last 30 days) and the 점검 추가 (Add maintenance) button; the upcoming 주간 재시작 (weekly restart) covers server batch-host-01 (its 2 monitors) every Sunday 03:00 to 03:30.](/images/guide/maintenance-windows-dark.webp){.only-dark width=745 height=227}
 
 ## What changes during a window
 

@@ -2,7 +2,7 @@ import { Fragment, useRef, type ReactNode } from 'react';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Skeleton } from '../skeleton/SkeletonBase';
 import { groupRows } from './tableGroups';
-import { HIDE_BELOW, STACKED_HEAD, isStacked, useVisibleColumnCount, type HideBelow } from './tableColumns';
+import { GROUP_HEADER_CELL, HIDE_BELOW, STACKED_HEAD, isStacked, useVisibleColumnCount, type HideBelow } from './tableColumns';
 
 /** 표를 불러오는 동안의 자리. 머리 줄과 행 높이가 실제 표와 같아 다 불러온 뒤 아래 내용이 밀리지 않고, 화면 낭독기에는 불러오는 중이라고 알린다. */
 export function ResourceTableSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
@@ -79,7 +79,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
         // 그래서 hover 채움은 tbody가 아니라 행(과 바로 뒤 펼침 행)에 준다.
         <tbody key={`${label}:${rowKey(members[0])}`}>
           {/* 머리 모양은 발송 이력의 날짜 머리와 같다(DESIGN.md §4.5 날짜로 묶는 표). */}
-          <tr><th scope="rowgroup" colSpan={span} className="px-4 pt-4 pb-1.5 text-left type-caption text-text-muted @lg:pt-6">{label}</th></tr>
+          <tr><th scope="rowgroup" colSpan={span} className={GROUP_HEADER_CELL}>{label}</th></tr>
           {members.map((row) => {
             const details = renderDetails?.(row);
             return <Fragment key={rowKey(row)}>

@@ -18,7 +18,7 @@ import { UptimePeriodHead } from '../../features/uptime/components/UptimePeriodH
 import { worstBuckets } from '../../features/uptime/uptimeBuckets';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, UPTIME_STATE_MARK, uptimeState } from '../../features/uptime/uptimeState';
-import { incidentTone } from '../../features/incidents/ackText';
+import { ackNote, incidentTone } from '../../features/incidents/ackText';
 import { uptimeText } from '../../features/uptime/monitorKind';
 import { ChevronRight, CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
 import { LEVEL_MARK, levelRect } from '../../components/charts/levelMarks';
@@ -493,8 +493,8 @@ function AttentionTable({ rows, timeline, buckets, bucketFailures }: {
           // 진행 중 업타임 장애를 누가 맡았는지 흐린 글자로만 보인다. 확인 버튼은 상세에만 둔다(목록에서 실수로 누르지 않게).
           // 맡지 않은 장애는 `확인 안 됨`이 아니라 `맡은 사람 없음`이다: 바로 옆 상태 열의 `확인 필요`와 같은 상태로 읽혔다(DESIGN.md §4.13).
           const outages = episodes.filter((episode) => episode.id !== undefined);
-          const ackNote = outages.length === 0 ? '' : outages.every((episode) => episode.ack) ? `${outages[0].ack?.by} 확인` : '맡은 사람 없음';
-          const ack = ackNote && <span className="text-text-faint"> · {ackNote}</span>;
+          const owner = outages.length > 0 ? ackNote(outages.every((episode) => episode.ack) ? outages[0].ack : undefined) : '';
+          const ack = owner && <span className="text-text-faint"> · {owner}</span>;
           const series = row.targets.monitors.map((monitor) => buckets[monitor.id]).filter(Boolean);
           const seriesFailed = row.targets.monitors.some((monitor) => bucketFailures.has(monitor.id));
           const hasUptime = seriesFailed || series.length > 0 || row.uptime !== undefined;

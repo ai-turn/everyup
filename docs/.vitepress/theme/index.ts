@@ -13,7 +13,7 @@ import HomeInstall from './HomeInstall.vue'
 import HomeNews from './HomeNews.vue'
 import Topology from './Topology.vue'
 // 코드 글꼴(custom.css의 --vp-font-family-mono). 제품과 같은 패키지이고, unicode-range라 화면에 있는 글자의 subset만 받는다.
-import '@fontsource-variable/jetbrains-mono'
+import '@fontsource-variable/geist-mono'
 // 본문 글꼴(--vp-font-family-base). 제품과 같은 Pretendard 동적 서브셋: 화면에 나온 글자가 든 조각만 받는다.
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './custom.css'

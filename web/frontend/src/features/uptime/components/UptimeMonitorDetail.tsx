@@ -1,3 +1,4 @@
+import { ackDetail, ackNote } from '../../incidents/ackText';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -242,13 +243,14 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   // 확인·해제 결과는 다시 불러오기 전에 바로 보인다. 다시 불러온 값도 같다.
   const [acks, setAcks] = useState<Record<number, Acknowledgement | null>>({});
   const ackOf = (incident: TimelineIncident) => incident.id !== undefined && incident.id in acks ? acks[incident.id] ?? undefined : incident.ack;
-  const ackControl = (incident: TimelineIncident, variant: 'header' | 'row') => incident.id === undefined ? null : (
-    <AckControl incidentId={incident.id} ack={ackOf(incident)} variant={variant} at={incident.startedAt}
-      onChange={(ack) => { setAcks((current) => ({ ...current, [incident.id!]: ack ?? null })); void load(); }} />
-  );
-  const ackCell = (incident: TimelineIncident) => incident.active || ackOf(incident)
-    ? ackControl(incident, 'row')
-    : <span className="text-text-faint">확인 없이 복구</span>;
+  const [ackActionHost, setAckActionHost] = useState<HTMLSpanElement | null>(null);
+  const ackCell = (incident: TimelineIncident) => {
+    const ack = ackOf(incident);
+    return ack ? <span className="block min-w-0">
+      <span className="block wrap-anywhere text-text">{ack.by}</span>
+      <span className="block type-caption-stack tabular-nums text-text-muted">{ackDetail(ack)}</span>
+    </span> : <span className="text-text-faint">{incident.active ? ackNote() : '확인 없이 복구'}</span>;
+  };
   // 이 모니터에 걸리는 켜진 인증서 규칙(전체 대상 포함). 남은 날이 그 기준 이하면 주의 색이다.
   const certRules = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'cert_days_left', undefined, true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -376,7 +378,10 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
               incidentsError={errors.monitor ? '모니터 상태를 갱신한 뒤 다시 확인하세요.' : errors.incidents} />
           </span>
           {/* 반복 알림 상태는 모니터 정보에 있다. 상태 줄에는 지금 할 일(장애 확인)만 남긴다. */}
-          {openIncident && <span className="inline-flex sm:ml-3">{ackControl(openIncident, 'header')}</span>}
+          {openIncident?.id !== undefined && <span className="inline-flex sm:ml-3">
+            <AckControl incidentId={openIncident.id} ack={ackOf(openIncident)} actionHost={ackActionHost}
+              onChange={(ack) => { setAcks((current) => ({ ...current, [openIncident.id!]: ack ?? null })); void load(); }} />
+          </span>}
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}
           <span className="inline-flex sm:ml-3">
             <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
@@ -392,9 +397,10 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         }}
         fieldsLabel="모니터 정보"
         fields={[...metaFields(monitor), ...(openIncident?.repeat ? [{ label: '반복 알림', value: repeatStatus(openIncident.repeat) }] : [])]}
-        // 주 조작은 다른 대상과 같은 알림 규칙이다. 옮기기와 삭제는 더보기다(DESIGN.md §4.1 상세 헤더).
+        // 확인할 장애가 있으면 장애 확인이 먼저다. 옮기기와 삭제는 더보기다(DESIGN.md §4.13).
         actions={<>
-          <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
+          {openIncident?.id !== undefined && !ackOf(openIncident) && <span ref={setAckActionHost} className="contents" />}
+          <ButtonLink collapseLabel variant={openIncident?.id !== undefined && !ackOf(openIncident) ? 'secondary' : 'primary'} to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
             <Bell />알림 규칙
           </ButtonLink>
           <OverflowMenu items={[

@@ -1,10 +1,11 @@
+import { useListSearch } from '../../../hooks/useListSearch';
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
 import { Button, EmptyState, ConfirmDialog, FilterChips, SearchInput, ListToolbar, Select, LoadErrorBanner } from '../../../components/common';
 import { Truncate } from '../../../components/common/Tooltip';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
-import { alertTargetName, categoryChipOptions, compareRuleSeverity, compareRuleStatus, ruleCategory, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { alertTargetName, categoryLabel, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, compareRuleSeverity, compareRuleStatus, ruleCategory, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import type { AlertRuleFormInitial } from './AlertRuleForm';
 import { useRuleFormPanel } from './RuleFormPanel';
 import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRulesList';
@@ -40,9 +41,10 @@ interface AlertRulesTabProps {
 type SeverityFilter = 'all' | 'critical' | 'warning' | 'info';
 type EnabledFilter = 'all' | 'on' | 'off';
 
-/** 검색·심각도·켜짐·유형 필터와 정렬. 유형 칩의 개수는 유형 선택을 뺀 나머지 필터를 따른다. */
-function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTarget | null) {
+/** 검색·심각도·켜짐·유형·상태 필터와 정렬. 상태 칩의 개수는 다른 필터를 따른다. */
+function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTarget | null, channelId?: string | null) {
   const [categoryFilter, setCategoryFilter] = useState<Exclude<CategoryKey, 'all'> | null>(null);
+  const [status, setStatus] = useState<RuleStatus | null>(null);
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all');
   const [enabledFilter, setEnabledFilter] = useState<EnabledFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,8 +55,10 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
   // 대상 필터는 주소(대상 화면의 `알림 규칙` 링크)에서 온다. 다른 필터와 따로 센다: 대상에 걸린 규칙이 없으면 빈 상태가 다르다.
   const targetRules = useMemo(() => target ? rules.filter(r => matchesAlertTarget(r, target)) : rules, [rules, target]);
 
-  // 유형 칩의 개수는 다른 필터(대상, 심각도, 켜짐, 검색)를 따르고 유형 선택은 따르지 않는다(서버 목록의 상태 칩과 같다).
+  // 상태 칩의 개수는 대상·채널·유형·심각도·켜짐·검색을 적용한 목록에서 센다.
   const scopedRules = useMemo(() => targetRules.filter(r => {
+      if (channelId && !(r.isEnabled && r.channelIds?.includes(channelId))) return false;
+      if (categoryFilter && ruleCategory(r) !== categoryFilter) return false;
       if (severityFilter !== 'all' && r.severity !== severityFilter) return false;
       if (enabledFilter !== 'all' && (enabledFilter === 'on' ? !r.isEnabled : r.isEnabled)) return false;
       if (searchQuery) {
@@ -63,10 +67,10 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
         if (!r.name.toLowerCase().includes(q) && !target.includes(q)) return false;
       }
       return true;
-    }), [targetRules, severityFilter, enabledFilter, searchQuery, names]);
+    }), [targetRules, categoryFilter, channelId, severityFilter, enabledFilter, searchQuery, names]);
 
   const filteredRules = useMemo(() => {
-    const filtered = categoryFilter ? scopedRules.filter(r => ruleCategory(r) === categoryFilter) : [...scopedRules];
+    const filtered = status ? scopedRules.filter(r => ruleStatus(r) === status) : [...scopedRules];
     return filtered.sort((a, b) => {
       let v = 0;
       if (sortKey === 'firing') v = compareRuleStatus(a, b);
@@ -76,7 +80,7 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
       else if (sortKey === 'category') v = ruleCategory(a).localeCompare(ruleCategory(b));
       return sortDir === 'asc' ? v : -v;
     });
-  }, [scopedRules, categoryFilter, sortKey, sortDir, names]);
+  }, [scopedRules, status, sortKey, sortDir, names]);
 
   const onSort = (key: SortKey) => {
     if (sortKey === key) setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
@@ -84,6 +88,7 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
   };
 
   const clearFilters = () => {
+    setStatus(null);
     setCategoryFilter(null);
     setSeverityFilter('all');
     setEnabledFilter('all');
@@ -91,7 +96,7 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
   };
 
   return {
-    categoryFilter, setCategoryFilter, severityFilter, setSeverityFilter, enabledFilter, setEnabledFilter, searchQuery, setSearchQuery,
+    categoryFilter, setCategoryFilter, status, setStatus, severityFilter, setSeverityFilter, enabledFilter, setEnabledFilter, searchQuery, setSearchQuery,
     sortKey, sortDir, onSort, clearFilters, targetRules, scopedRules, filteredRules,
   };
 }
@@ -114,13 +119,13 @@ export function NoChannelsNotice({ onAddChannel }: { onAddChannel: () => void })
  * 대상 필터 줄. 상자로 감싸지 않은 한 줄이다(목록 위의 상태 줄, alerts#93). 대상 이름은 잘리면 힌트로 끝까지 읽힌다.
  * 데스크톱 규칙 탭과 모바일 규칙 패널이 같이 쓴다.
  */
-export function TargetFilterLine({ label, onClear }: { label: string; onClear?: () => void }) {
+export function TargetFilterLine({ label, onClear, axis = '대상' }: { label: string; onClear?: () => void; axis?: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2 type-control text-text" role="status">
       <Funnel className="shrink-0 text-text-muted" />
-      <span className="shrink-0 text-text-muted">대상:</span>
+      <span className="shrink-0 text-text-muted">{axis}:</span>
       <Truncate text={label} />
-      {onClear && <Button variant="ghost" size="sm" className="shrink-0" onClick={onClear}><X />대상 해제</Button>}
+      {onClear && <Button variant="ghost" size="sm" className="shrink-0" onClick={onClear}><X />{axis} 해제</Button>}
     </div>
   );
 }
@@ -155,7 +160,7 @@ export function DeleteRuleDialog({ rule, onClose, onConfirm, isProcessing }: {
   );
 }
 
-// 검색 → 심각도·켜짐 선택, 그 아래 줄에 유형 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
+// 검색 → 심각도·켜짐·유형 선택, 그 아래 줄에 상태 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
 // 선택 상자의 이름은 지금 값이 아니라 무엇을 고르는지다: `전체 심각도`라는 이름은 `심각`을 고른 뒤에도 그대로 읽혔다(alerts#17).
 function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> }) {
   return (
@@ -183,17 +188,21 @@ function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> 
         </Select>
 
         <Select
-          aria-label="상태"
+          aria-label="켜짐"
           value={filters.enabledFilter}
           onChange={e => filters.setEnabledFilter(e.target.value as EnabledFilter)}
           wrapperClassName="w-36"
         >
-          <option value="all">전체 상태</option>
+          <option value="all">전체 켜짐 상태</option>
           <option value="on">켜짐</option>
           <option value="off">꺼짐</option>
         </Select>
+        <Select aria-label="유형" wrapperClassName="w-36" value={filters.categoryFilter ?? ''} onChange={e => filters.setCategoryFilter((e.target.value || null) as Exclude<CategoryKey, 'all'> | null)}>
+          <option value="">전체 유형</option>
+          {RULE_CATEGORIES.map((type) => <option key={type} value={type}>{categoryLabel(type)}</option>)}
+        </Select>
       </ListToolbar>
-      <FilterChips ariaLabel="유형 필터" value={filters.categoryFilter} onChange={filters.setCategoryFilter} options={categoryChipOptions(filters.scopedRules)} />
+      <FilterChips ariaLabel="상태 필터" value={filters.status} onChange={filters.setStatus} options={ruleStatusOptions(filters.scopedRules)} />
     </div>
   );
 }
@@ -201,7 +210,11 @@ function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> 
 export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onReloadRules, channelsLoading, channelsError, onRetryChannels, onAddChannel, onToggleRule, togglingIds, addRequest, onAddRequestHandled, target, onClearTarget }: AlertRulesTabProps) {
   const { view } = useListView();
   const names = useTargetNames();
-  const filters = useRuleFilters(rules, names, target);
+  const { params, setParam } = useListSearch();
+  const channelId = params.get('channel');
+  const channel = channels.find((item) => item.id === channelId);
+  const filters = useRuleFilters(rules, names, target, channelId);
+  const channelNotice = channelId && <TargetFilterLine axis="채널" label={channel?.name ?? channelId} onClear={() => setParam('channel', null)} />;
   const isAdmin = useIsAdmin();
   const form = useRuleFormPanel({ channels, target, onSaved: onReloadRules });
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -248,6 +261,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
       <>
         {form.panel}
         {targetNotice}
+      {channelNotice}
         {errorBanner}
         {!rulesError && (rules.length > 0
           ? <TargetRulesEmpty onAddRule={() => form.openAdd()} onClearTarget={onClearTarget} />
@@ -264,7 +278,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
 
   const listProps = {
     rules: filters.filteredRules, channels, channelsFailed: !!channelsError, names,
-    sortKey: filters.sortKey, sortDir: filters.sortDir, onSort: filters.onSort, onClearFilters: filters.clearFilters,
+    sortKey: filters.sortKey, sortDir: filters.sortDir, onSort: filters.onSort, onClearFilters: () => { filters.clearFilters(); setParam('channel', null); },
     actions: { onToggle: onToggleRule, togglingIds, onEdit: (rule: AlertRule) => void form.openEdit(rule), onDelete: setDeleteTargetId, isDeleting },
   };
 
@@ -272,6 +286,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
     <>
       {form.panel}
       {targetNotice}
+      {channelNotice}
       {errorBanner}
       <RulesToolbar filters={filters} />
       {view === 'card' ? <RulesCards {...listProps} /> : <RulesTable {...listProps} />}

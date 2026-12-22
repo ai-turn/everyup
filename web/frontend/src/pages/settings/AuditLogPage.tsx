@@ -204,6 +204,13 @@ export function AuditLogPage() {
   ];
 
   const events = page?.events ?? null;
+  const periodOptions = AUDIT_PERIODS.map((option) => ({
+    ...option,
+    disabledReason: retentionDays !== null && Number.parseInt(option.value, 10) > retentionDays
+      ? `보존 기간은 ${retentionDays}일입니다` : undefined,
+  }));
+  const longerPeriod = [...periodOptions].reverse().find((option) =>
+    !option.disabledReason && Number.parseInt(option.value, 10) > Number.parseInt(period, 10));
   const periodLabel = AUDIT_PERIODS.find((p) => p.value === period)?.label ?? '7일';
   const shown = events?.length ?? 0;
   const total = page?.total ?? 0;
@@ -248,7 +255,7 @@ export function AuditLogPage() {
             {Object.entries(AUDIT_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
           <div className="col-span-2">
-            <SegmentedControl ariaLabel="기간" options={AUDIT_PERIODS} value={period} onChange={(next) => setParam('period', next === '7d' ? '' : next)} />
+            <SegmentedControl ariaLabel="기간" options={periodOptions} value={period} onChange={(next) => setParam('period', next === '7d' ? '' : next)} />
           </div>
         </ListToolbar>
 
@@ -257,11 +264,10 @@ export function AuditLogPage() {
           {events ? (
             events.length === 0
               ? filtered
-                ? <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 ${conditions}에 맞는 기록이 없습니다`}
-                  description={period === '90d' ? '검색어나 필터를 지워 보세요.' : '검색어나 필터를 지우거나 기간을 늘려 보세요.'}
+                ? <EmptyState icon={ScrollText} headingLevel="h2" compact title={`지난 ${periodLabel} 동안 ${conditions}에 맞는 기록이 없습니다`}
                   action={{ label: '필터 해제', onClick: clearFilters }} />
                 : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`}
-                  action={period === '90d' ? undefined : { label: '90일 보기', onClick: () => setParam('period', '90d') }} />
+                  action={longerPeriod ? { label: `${longerPeriod.label} 보기`, onClick: () => setParam('period', longerPeriod.value) } : undefined} />
               : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns} groupLabel={(e) => dateGroupLabel(new Date(e.createdAt))}
                 renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} actors={actors} units={e.targetId ? units?.get(e.targetId) : undefined} /> : null} />
           ) : !error && <ResourceTableSkeleton label="감사 로그" />}
@@ -272,7 +278,6 @@ export function AuditLogPage() {
             {page && more > 0 && limit < MAX_SHOWN && (
               <Button size="sm" variant="quiet" onClick={() => { setLimit(MAX_SHOWN); countRef.current?.focus(); }} disabled={loading}>{more.toLocaleString()}건 더 보기</Button>
             )}
-            {page && retentionDays !== null && <span className="ml-auto type-caption text-text-muted">{`보존 ${retentionDays}일, 그 전 기록은 지워집니다`}</span>}
           </div>
         </div>
       </div>

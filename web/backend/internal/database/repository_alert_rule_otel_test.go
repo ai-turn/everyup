@@ -54,7 +54,7 @@ func TestGetEnabledOtelMetricRules_Scoping(t *testing.T) {
 		rule := &models.AlertRule{
 			ID: scoped.id, Name: scoped.id, Type: models.AlertRuleTypeService,
 			AgentID: &agentA, ServiceKey: scoped.key,
-			Metric: models.AlertMetricOtelMetric, MetricName: "gc.pause", Operator: models.AlertOperatorGT,
+			Metric: models.AlertMetricOtelMetric, MetricName: "gc.pause", MetricUnit: "s", Operator: models.AlertOperatorGT,
 			Threshold: 1, Duration: 1, Severity: models.AlertSeverityWarning, IsEnabled: true,
 		}
 		if err := repo.Create(rule); err != nil {
@@ -76,10 +76,13 @@ func TestGetEnabledOtelMetricRules_Scoping(t *testing.T) {
 	if got["agentB"] || got["billing-service"] || got["disabled"] || got["cpu"] {
 		t.Fatalf("scoping leaked non-matching rules: %v", got)
 	}
-	// metricName round-trips through the query.
+	// Metric metadata round-trips through the query.
 	for _, r := range rules {
 		if r.ID == "global" && r.MetricName != "jvm.memory.used" {
 			t.Fatalf("global metricName = %q", r.MetricName)
+		}
+		if r.ID == "checkout-service" && r.MetricUnit != "s" {
+			t.Fatalf("checkout service metricUnit = %q", r.MetricUnit)
 		}
 	}
 }

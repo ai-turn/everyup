@@ -19,6 +19,7 @@ export interface AlertRule {
   serviceId?: string | null;
   metric: AlertMetric;
   metricName?: string;
+  metricUnit?: string;
   operator: AlertOperator;
   threshold: number;
   duration: number;
@@ -47,6 +48,7 @@ export interface CreateAlertRuleData {
   serviceId?: string | null;
   metric: AlertMetric;
   metricName?: string;
+  metricUnit?: string;
   operator?: AlertOperator;
   threshold: number;
   duration?: number;
@@ -66,6 +68,7 @@ export interface UpdateAlertRuleData {
   serviceId?: string | null;
   metric?: AlertMetric;
   metricName?: string;
+  metricUnit?: string;
   operator?: AlertOperator;
   threshold?: number;
   duration?: number;
