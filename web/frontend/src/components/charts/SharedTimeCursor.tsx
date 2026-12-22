@@ -35,7 +35,7 @@ export function TimeReadout({ from, to, rows, series, theme, unit, format, inset
     {showBox && <div className="absolute top-1 w-0" style={{ left: `${at}%` }}>
       <CardBoundBox x={0}>
         {payload.length ? <ChartTooltip active label={row?.t} payload={payload} unit={unit} theme={theme} valueFormatter={format} labelFormatter={t => formatTimeTick(Number(t))} compact />
-          : <span className="block rounded-md border border-border bg-surface px-2 py-1 type-caption tabular-nums text-text-muted shadow-lg">{formatTimeTick(time)} · 수집 기록 없음</span>}
+          : <span className="block rounded-lg surface-float px-2 py-1 type-caption tabular-nums text-text-muted">{formatTimeTick(time)} · 수집 기록 없음</span>}
       </CardBoundBox>
     </div>}
   </div>;

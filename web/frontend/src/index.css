@@ -307,6 +307,14 @@
     background-color: CanvasText;
   }
 }
+/* 상태 모양·레벨과 이름을 나란히 놓은 flex 링크: 꺾쇠도 flex 칸이라 gap이 이미 8px이고 vertical-align이 듣지 않는다.
+   여백을 빼고 다른 표의 꺾쇠와 같은 높이로 첫 줄에 세운다. 그대로 두면 간격이 16px이고 꺾쇠가 글자 기준선 위로 떴다. */
+a.flex[data-row-link]::after {
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: 1px;
+  margin-inline-start: 0;
+}
 
 /* 업타임 띠의 점검 칸(DESIGN.md §4.9). 회색 빗금이라 상태색 셋과 겹치지 않고, 흑백에서도 무늬로 갈린다.
    빗금은 wait 색이다: uptime-no-data로 그리면 바탕(surface-hover)과 1.2~1.4:1이라 무늬가 보이지 않았다(검사기가 3:1을 잰다). */
