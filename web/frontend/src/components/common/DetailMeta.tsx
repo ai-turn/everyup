@@ -54,7 +54,7 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
   const fieldsContent = fieldList && (collapsed || (collapseOnMobile && narrow) ? (
         // 접힌 속성은 요약 줄의 높이(32px)가 이미 상태 줄과 띄운다. 거기에 8px을 더하면 상태 줄 → 요약 → 본문 간격이 비슷해져
         // 요약 줄이 어느 쪽에 속하는지 읽히지 않았다.
-        <details className={`group ${inlineSummary ? 'min-w-0' : status && collapsed ? '-mt-label' : ''}`}>
+        <details className={`group ${inlineSummary ? 'min-w-0 max-w-full open:grow open:basis-72' : status && collapsed ? '-mt-label' : ''}`}>
           <summary className={`${FOLD_SUMMARY} max-w-full ${inlineSummary ? "sm:min-h-5 type-caption text-text-muted" : ""}`}>
             <span className="shrink-0">{collapseLabel}</span>
             {/* 접힌 동안만 속성 이름을 적는다. 펼치면 바로 아래 라벨이 같은 말을 한다. 한 줄을 넘으면 자른다. */}
