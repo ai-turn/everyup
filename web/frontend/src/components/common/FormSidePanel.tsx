@@ -57,9 +57,9 @@ function useDismiss(onClose: () => void, onDismiss?: () => void) {
 function PanelChrome({ titleId, title, dismiss, footer, children, guardRef, push = false }: Pick<FormSidePanelProps, 'title' | 'footer' | 'children'> & { titleId: string; dismiss: () => void; guardRef: RefObject<DismissGuard | null>; push?: boolean }) {
     return (
         <DismissGuardContext.Provider value={guardRef}>
-            {/* 밀기 패널의 머리 줄은 옆 상단 바(AppHeader)와 같은 52px이라 두 줄의 아래 선이 이어진다. */}
-            <div className={`flex-none flex items-center gap-3 px-5 border-b border-border ${push ? 'h-16 xl:h-13' : 'h-16'}`}>
-                <h2 id={titleId} className="flex-1 min-w-0 truncate type-card-title text-text">{title}</h2>
+            {/* 머리 줄은 밀기·오버레이 모두 상단 바(AppHeader)와 같은 64px이다. */}
+            <div className="flex-none flex h-16 items-center gap-3 px-5 border-b border-border">
+                <h2 id={titleId} className="flex-1 min-w-0 truncate type-section-title text-text">{title}</h2>
                 {/* 아이콘의 X가 글자 열의 오른쪽 끝(20px)에 서도록 버튼의 안쪽 여백만큼 당긴다. */}
                 {/* ×는 Escape·스크림과 같은 길(dismiss)이다. 바로 닫으면 같은 입력이 ×에서만 확인 없이 사라졌다. */}
                 <IconButton icon={X} label="닫기" tone="quiet" onClick={dismiss} className="-mr-3" />
@@ -105,7 +105,7 @@ function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<F
             aria-labelledby={titleId}
             tabIndex={-1}
             // 전면 시트는 노치·홈 표시줄을 피한다(index.html의 viewport-fit=cover). 밀기 패널은 본문 옆이라 필요 없다.
-            className={`fixed inset-0 z-overlay flex flex-col bg-surface xl:static xl:z-auto xl:w-110 2xl:w-140 xl:flex-none xl:border-l xl:border-border ${pushes ? '' : 'safe-sheet'}`}
+            className={`fixed inset-0 z-overlay flex flex-col bg-card xl:static xl:z-auto xl:w-110 2xl:w-140 xl:flex-none xl:border-l xl:border-edge ${pushes ? '' : 'safe-sheet'}`}
         >
             <PanelChrome titleId={titleId} title={title} dismiss={dismiss} footer={footer} guardRef={guardRef} push>{children}</PanelChrome>
         </div>,
@@ -137,7 +137,7 @@ function OverlayPanel({ open, title, onClose, onDismiss, footer, children }: Omi
                 aria-modal="true"
                 aria-labelledby={titleId}
                 tabIndex={-1}
-                className="safe-sheet fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
+                className="safe-sheet fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] surface-float sm:rounded-l-card flex flex-col animate-slide-in-right"
             >
                 <PanelChrome titleId={titleId} title={title} dismiss={dismiss} footer={footer} guardRef={guardRef}>{children}</PanelChrome>
             </div>

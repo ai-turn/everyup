@@ -112,12 +112,12 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
       aria-labelledby="merge-server-title"
       onCancel={(event) => { event.preventDefault(); if (!merging) onClose(); }}
       {...backdropDismiss(() => { if (!merging) onClose(); })}
-      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           {/* 머리는 제목만 둔다: 다른 창과 같은 65px이라 서버 설정에서 넘어와도 제목 자리가 그대로다. 결과 문장은 본문 첫 줄이다. */}
-          <h2 id="merge-server-title" className="type-card-title text-text">다른 서버 합치기</h2>
+          <h2 id="merge-server-title" className="type-section-title text-text">다른 서버 합치기</h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={merging} />
         </div>
         <div className="modal-body">
@@ -136,7 +136,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
                   const disabled = Boolean(reason);
                   return (
                     <li key={candidate.server.id}>
-                      <label className={`flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 sm:min-h-9 sm:py-1.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface-hover'}`}>
+                      <label className={`flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 sm:min-h-9 sm:py-1.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-hover-fill'}`}>
                         <input type="checkbox" checked={checked.has(candidate.server.id)} disabled={disabled} onChange={() => toggle(candidate.server.id)}
                           className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />
                         <OptionText title={candidate.server.name} disabled={disabled}

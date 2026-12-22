@@ -99,7 +99,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
           const disabled = choices.taken.has(server.id);
           return (
             <li key={server.id}>
-              <label className={`flex min-h-11 items-start gap-3 rounded-md px-2 py-2 sm:min-h-9 sm:py-1.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface-hover'}`}>
+              <label className={`flex min-h-11 items-start gap-3 rounded-md px-2 py-2 sm:min-h-9 sm:py-1.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-hover-fill'}`}>
                 <input type="radio" name="move-target-server" value={server.id} checked={selected === server.id} disabled={disabled}
                   onChange={() => setSelected(server.id)} aria-describedby={disabled ? `move-target-taken-${server.id}` : undefined}
                   className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />
@@ -120,12 +120,12 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
       aria-labelledby="move-target-title"
       onCancel={(event) => { event.preventDefault(); if (!moving) onClose(); }}
       {...backdropDismiss(() => { if (!moving) onClose(); })}
-      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <div className="min-w-0">
-            <h2 id="move-target-title" className="type-card-title text-text">다른 서버로 옮기기</h2>
+            <h2 id="move-target-title" className="type-section-title text-text">다른 서버로 옮기기</h2>
             {/* 이름 뒤에 조사를 붙이지 않는다(받침에 따라 을/를이 갈린다). */}
             <p className="mt-intra break-words type-body text-text-muted">옮길 {KIND_NOUN[kind]}: <strong className="font-medium text-text">{targetName}</strong></p>
           </div>

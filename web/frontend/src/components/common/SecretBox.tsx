@@ -22,10 +22,10 @@ export function SecretBox({ value, label, toastMessage, autoFocus, onCopied, cop
     toast.success(toastMessage);
   };
   return (
-    <div role="group" aria-label={label} className={`flex items-start gap-2 rounded-lg border border-border-strong bg-surface-hover py-1 pl-3 ${copyable ? 'pr-1' : 'pr-3'}`}>
+    <div role="group" aria-label={label} className={`flex items-start gap-2 surface-sunken py-1 pl-3 ${copyable ? 'pr-1' : 'pr-3'}`}>
       <code onCopy={onCopied} className="min-w-0 flex-1 py-1.5 font-mono type-caption-stack whitespace-pre-wrap wrap-anywhere text-text">{value}</code>
-      {/* 상자(8px)에서 4px 들어온 버튼이라 모서리는 4px이다. 바탕이 surface-hover라 hover 채움은 글자색 틴트(action)다. */}
-      {copyable && <IconButton icon={Copy} label={`${label} 복사`} size="sm" className="rounded-sm" data-autofocus={autoFocus || undefined} onClick={() => void copy()} />}
+      {/* 상자(10px)에서 4px 들어온 버튼이라 모서리는 6px이다. 바탕이 눌린 면(sunken)이라 hover 채움은 글자색 틴트(action)다. */}
+      {copyable && <IconButton icon={Copy} label={`${label} 복사`} size="sm" className="rounded-md" data-autofocus={autoFocus || undefined} onClick={() => void copy()} />}
     </div>
   );
 }

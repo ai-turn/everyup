@@ -55,7 +55,7 @@ export function SetupGuide({ type }: SetupGuideProps) {
                 ))}
             </ol>
             {tip && (
-                <div className="flex gap-2 px-2.5 py-2 rounded-md bg-surface-hover">
+                <div className="flex gap-2 px-2.5 py-2 surface-sunken">
                     <Lightbulb className="text-text-muted icon-lead" />
                     <p className="type-body text-text">{tip}</p>
                 </div>

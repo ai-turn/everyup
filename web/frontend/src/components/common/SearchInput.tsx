@@ -59,9 +59,9 @@ export function SearchInput({ wrapperClassName = '', className = '', onClear, re
           {hasValue ? (typeof resultCount === 'number' ? `${resultCount.toLocaleString()}개` : resultCount) : ''}
         </span>
       )}
-      {/* 32px 상자(sm)에서는 지우기를 24px로 줄여 사방 4px 안쪽에 둔다. 모서리도 바깥(8px)에서 4px 들어간 4px이다. */}
+      {/* 32px 상자(sm)에서는 지우기를 24px로 줄여 사방 4px 안쪽에 둔다. 모서리도 바깥(10px)에서 4px 들어간 6px이다. */}
       {onClear && hasValue && (
-        <IconButton icon={X} label="검색어 지우기" tone="quiet" size="sm" className={size === 'sm' ? 'sm:h-6 sm:w-6 sm:rounded-sm' : ''}
+        <IconButton icon={X} label="검색어 지우기" tone="quiet" size="sm" className={size === 'sm' ? 'sm:h-6 sm:w-6 sm:rounded-md' : ''}
           onClick={() => { onClear(); inputRef.current?.focus(); }} />
       )}
     </div>

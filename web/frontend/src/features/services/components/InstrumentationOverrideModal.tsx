@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CopyButton, COPY_ACTION_PRIMARY } from '../../../components/common/CopyButton';
 import { ICON_ACTION_SM, IconButton } from '../../../components/common/IconButton';
 import { OptionText } from '../../../components/common/OptionText';
+import { SELECTED_CELL } from '../../../components/common/selectedCell';
 import { Field } from '../../alerts/components/FormLayout';
 import { Input } from '../../../components/common/Input';
 import { Select } from '../../../components/common/Select';
@@ -75,7 +76,7 @@ function CommandRow({
   onCopy: (value: string) => Promise<boolean>;
 }) {
   return (
-    <div className="rounded-md bg-surface-hover px-3 py-2">
+    <div className="surface-sunken px-3 py-2">
       <div className="mb-1 flex items-center justify-between gap-2">
         <span className="type-label-sm text-text-muted">{label}</span>
         <CopyButton
@@ -161,10 +162,10 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
       aria-labelledby="instrumentation-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       {...backdropDismiss(onClose)}
-      className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-2xl rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-          <h2 id="instrumentation-title" className="type-card-title text-text">상세 수집 설정</h2>
+          <h2 id="instrumentation-title" className="type-section-title text-text">상세 수집 설정</h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
@@ -194,7 +195,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     return (
                       <label
                         key={target.composeService}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 type-label-sm ${checked ? 'border-accent/20 bg-accent-bg text-text' : 'border-border text-text hover:bg-surface-hover'}`}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 type-label-sm ${checked ? `border-transparent ${SELECTED_CELL}` : 'border-border text-text hover:bg-hover-fill'}`}
                       >
                         <input type="checkbox" aria-label={`${target.name} 상세 수집`} checked={checked} onChange={event => {
                           setSelectedKeys(current => event.target.checked ? [...current, key] : current.filter(item => item !== key));
@@ -209,7 +210,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               </div>
 
               {/* 바디 옵션은 대상 바로 뒤다. 지원 런타임이 대상의 런타임 표시와 함께 보인다. */}
-              <label className="-mx-3 flex cursor-pointer items-start gap-3 rounded-md p-3 transition-colors hover:bg-surface-hover">
+              <label className="-mx-3 flex cursor-pointer items-start gap-3 rounded-md p-3 transition-colors hover:bg-hover-fill">
                 <input
                   type="checkbox"
                   checked={captureBodies}
@@ -271,7 +272,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     <span>복사</span>
                   </CopyButton>
                 </div>
-                <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono text-xs text-text">
+                <pre className="whitespace-pre-wrap break-all surface-sunken px-4 py-3 font-mono text-xs text-text">
                   {applyCommand}
                 </pre>
               </div>}
@@ -279,7 +280,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               <InstrumentationRunStatus agentId={agentId} runId={prepared?.run.id} />
 
               <details>
-                <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 type-label text-text transition-colors hover:bg-surface-hover">
+                <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 type-label text-text transition-colors hover:bg-hover-fill">
                   적용 후 관리 명령
                   <ChevronDown className="ml-auto text-text-faint" />
                 </summary>

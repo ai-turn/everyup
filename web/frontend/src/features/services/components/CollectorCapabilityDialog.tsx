@@ -39,9 +39,9 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
     } catch (error) { toast.error(getErrorMessage(error)); }
     finally { setSaving(false); }
   };
-  return <dialog ref={ref} aria-labelledby="collector-capability-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
+  return <dialog ref={ref} aria-labelledby="collector-capability-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}>
     <div className="border-b border-border px-6 py-4">
-      <h2 id="collector-capability-title" className="type-card-title text-text">{labels[capability]} 연결<span className="text-text-muted"> · {agent.name}</span></h2>
+      <h2 id="collector-capability-title" className="type-section-title text-text">{labels[capability]} 연결<span className="text-text-muted"> · {agent.name}</span></h2>
     </div>
     <div className="modal-body space-y-label p-6">
       <ApplyScope scope={APPLY_SCOPE.dockerCapability} />

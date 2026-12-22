@@ -149,7 +149,7 @@ function TooltipHint({ content, children, focusable, overflow }: Required<Omit<T
       <div
         ref={setFloating}
         style={{ ...floatingStyles, visibility: middlewareData.hide?.referenceHidden ? 'hidden' : undefined }}
-        className="z-tooltip max-h-[calc(100dvh-16px)] w-max max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg border border-border bg-surface px-3 py-2 type-caption-stack text-text shadow-lg"
+        className="z-tooltip max-h-[calc(100dvh-16px)] w-max max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg surface-float px-3 py-2 type-caption-stack text-text"
         {...getFloatingProps({ onClick: (event: React.MouseEvent) => event.stopPropagation() })}
       >{content}</div>
     </FloatingPortal>}

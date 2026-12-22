@@ -273,7 +273,7 @@ function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & Field
             />
             {/* 단위 칸은 입력과 같은 높이·같은 경계색이다. 높이가 자유로우면 입력보다 커지고 `ms`가 줄을 바꿨다(alerts#57). */}
             {unit && (
-                <span aria-hidden="true" className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-r-lg border border-l-0 border-border-strong bg-surface-hover px-3 type-body text-text-muted sm:h-10">
+                <span aria-hidden="true" className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-r-control border border-l-0 border-border-strong bg-surface-hover px-3 type-body text-text-muted sm:h-10">
                     {unit}
                 </span>
             )}
@@ -505,7 +505,7 @@ export function RulePreview({ values, channels, customMessage, sentence }: {
                 {/* 메시지 미리보기만 상자다(알림이 도착하는 모양). 나머지는 상자 없이 줄로 둔다(alerts#56). */}
                 <div>
                     <p className="type-label-sm text-text-muted mb-label">메시지</p>
-                    <div className="rounded-xl bg-surface-hover px-3 py-3">
+                    <div className="surface-sunken px-3 py-3">
                         <div className="flex min-w-0 items-center gap-2 mb-label">
                             <SeverityBadge severity={values.severity} />
                             {values.name

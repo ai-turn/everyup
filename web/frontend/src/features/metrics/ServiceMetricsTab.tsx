@@ -221,11 +221,11 @@ function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }
       onCancel={(event) => { event.preventDefault(); event.stopPropagation(); close(); }}
       onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
       {...backdropDismiss(close)}
-      className={`m-auto w-full max-w-6xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}>
+      className={`m-auto w-full max-w-6xl rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}>
       {/* 좁으면 기간·알림 추가·닫기가 제목 아래 줄로 간다(제목이 50px로 눌리지 않게). */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
         <div className="min-w-0 flex-1 basis-60">
-          <h2 id={titleId} className="type-card-title text-text wrap-anywhere">{opened ? metricTitle(opened) : query.metric}</h2>
+          <h2 id={titleId} className="type-section-title text-text wrap-anywhere">{opened ? metricTitle(opened) : query.metric}</h2>
           {/* 원래 OTel 이름은 여기 한 곳에만 mono로 보인다(카드 제목은 표시 이름). */}
           <p className="mt-intra type-caption text-text-muted wrap-anywhere">{targetName && `${targetName} · `}<span className="font-mono">{opened?.metricName ?? query.metric}</span></p>
         </div>

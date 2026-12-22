@@ -61,12 +61,12 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
       ref={dialogRef}
       aria-labelledby="agent-api-key-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
-      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
       {...backdropDismiss(onClose)}
     >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-border">
-          <h2 id="agent-api-key-title" className="min-w-0 break-words type-card-title text-text">
+          <h2 id="agent-api-key-title" className="min-w-0 break-words type-section-title text-text">
             {agentName} · API Key
           </h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onClose} />
@@ -82,7 +82,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
               <SecretBox value={`EVERYUP_AGENT_API_KEY=${apiKey}`} label="Docker Collector 환경 변수" toastMessage="환경 변수를 복사했습니다" />
             </div>
           ) : (
-            <div className="flex items-start gap-3 p-4 rounded-md bg-surface-hover">
+            <div className="flex items-start gap-3 p-4 surface-sunken">
               <Info className="text-attn-text icon-lead" />
               <p className="type-body text-text-muted">
                 이 Docker Collector는 키 저장 기능 이전에 생성되어 기존 키를 조회할 수 없습니다. 재발급하면 새 키가 발급됩니다.

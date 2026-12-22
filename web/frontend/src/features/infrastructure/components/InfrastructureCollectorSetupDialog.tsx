@@ -79,10 +79,10 @@ export function InfrastructureCollectorSetupDialog({
       onCancel={event => { event.preventDefault(); if (!submitting) close(); }}
       // ×·Escape·바깥 클릭은 같은 길이다(close): 키를 복사하기 전이면 먼저 묻는다(DESIGN.md §6). 창 안에서 끌다 밖에서 놓아도 닫지 않는다.
       {...backdropDismiss(() => { if (!submitting) close(); })}
-      className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-2xl rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-        <h2 id="infrastructure-collector-dialog-title" className="type-card-title text-text">{connectAction('infrastructure')}</h2>
+        <h2 id="infrastructure-collector-dialog-title" className="type-section-title text-text">{connectAction('infrastructure')}</h2>
         <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} disabled={submitting} />
       </div>
       {setup ? (

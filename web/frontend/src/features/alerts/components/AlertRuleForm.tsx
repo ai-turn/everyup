@@ -124,7 +124,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                             </div>
                             <div>
                                 <dt className="type-label-sm text-text-muted">메시지</dt>
-                                <dd className="mt-label rounded-xl bg-surface-hover px-3 py-3 wrap-anywhere text-text">
+                                <dd className="mt-label surface-sunken px-3 py-3 wrap-anywhere text-text">
                                     {message || 'EveryUp이 시작되었습니다'}
                                 </dd>
                             </div>

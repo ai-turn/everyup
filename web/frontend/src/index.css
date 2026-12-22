@@ -190,6 +190,14 @@
   }
 }
 
+/* 눌린 상자: 코드 블록, 안내·상태 상자, 복사할 값(DESIGN.md §1.8). 어두운 테마의 sunken은 본문 바탕과 같은 색이라
+   안쪽 1px edge가 바탕 위에서도 떠 있는 면 위에서도 윤곽을 남긴다. surface-hover로 칠하면 떠 있는 면과 명도가 같아 사라졌다. */
+@utility surface-sunken {
+  background-color: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  border-radius: var(--radius-control);
+}
+
 @utility table-row-link {
   &:has(:is(a, button)[data-row-link]) {
     cursor: pointer;
