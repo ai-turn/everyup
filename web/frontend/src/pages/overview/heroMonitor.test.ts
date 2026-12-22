@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
-import { averageLatency, pickCompares, pickHero } from './heroMonitor';
+import { averageLatency, pickCompares, pickHero, stackLabels } from './heroMonitor';
 
 const monitor = (id: string, extra: Partial<UptimeMonitor> = {}) =>
   ({ id, name: id, isActive: true, status: 'healthy', ...extra }) as UptimeMonitor;
@@ -33,5 +33,17 @@ describe('개요 주인공 차트의 대상', () => {
     const monitors = ['h', 'a', 'b', 'c', 'd', 'e'].map((id) => monitor(id));
     const buckets = { h: [point(900)], a: [point(10)], b: [point(40)], c: [point(30)], d: [point(20)] };
     expect(pickCompares(monitors, 'h', buckets).map(({ id }) => id)).toEqual(['b', 'c', 'd']);
+  });
+});
+
+describe('stackLabels', () => {
+  it('keeps labels at their line ends when apart', () => {
+    expect(stackLabels([10, 100], 200, 20)).toEqual([10, 100]);
+  });
+  it('pushes close labels apart in value order and keeps input order', () => {
+    expect(stackLabels([105, 100, 98], 200, 20)).toEqual([142, 120, 98]);
+  });
+  it('pushes labels back up from the bottom', () => {
+    expect(stackLabels([190, 195], 200, 20)).toEqual([158, 180]);
   });
 });

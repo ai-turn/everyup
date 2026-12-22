@@ -262,9 +262,10 @@ export function OverviewPage() {
                               <Link to={episode.targetPath} className={`${ROW} grid-cols-[auto_minmax(0,1fr)_auto]`}>
                                 <span className="flex h-5 min-w-5 items-center justify-center">{episode.active ? <StatusShape tone={tone} /> : <ResolvedMark />}</span>
                                 <span className={`min-w-0 wrap-anywhere ${episode.active ? 'type-label text-text' : 'type-body text-text-muted'}`}>{target}</span>
+                                {/* 오른쪽 12/16 글자를 2px 내려 이름(13/20)과 기준선을 맞춘다(행은 위 정렬). */}
                                 {episode.active
-                                  ? <span className={`whitespace-nowrap type-label-sm tabular-nums ${STATUS_TEXT[tone]}`}>진행 중 {formatDuration(episode.durationSec)}</span>
-                                  : <span className="whitespace-nowrap type-caption tabular-nums text-text-faint">{formatIncidentTime(episode.startedAt)}, {formatDuration(episode.durationSec)}</span>}
+                                  ? <span className={`whitespace-nowrap pt-0.5 type-label-sm tabular-nums ${STATUS_TEXT[tone]}`}>진행 중 {formatDuration(episode.durationSec)}</span>
+                                  : <span className="whitespace-nowrap pt-0.5 type-caption tabular-nums text-text-faint">{formatIncidentTime(episode.startedAt)}, {formatDuration(episode.durationSec)}</span>}
                               </Link>
                             </li>
                           );

@@ -77,3 +77,22 @@ test('a failed response-time query is reported inside the hero card, not drawn a
   await expect(hero(page)).toContainText('응답 시간을 불러오지 못했습니다');
   await expect(hero(page)).not.toContainText('이 기간에 데이터 없음');
 });
+
+test('line names stand in a column right of the plot at their line ends, apart when values are close, long names cut with a hint', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  const long = 'Very long monitor name for the payment gateway';
+  state.monitors = [monitor('http-monitor', { uptime90d: 99.5 }), monitor('tcp-monitor', { name: long, type: 'tcp', uptime90d: 99.9 })];
+  state.responses.set('GET /metrics/history', { 'http-monitor': points([100, 100, 100]), 'tcp-monitor': points([101, 101, 101]) });
+  await page.goto('./');
+  const labels = hero(page).locator('figure > [data-chart-label]');
+  await expect(labels).toHaveCount(2);
+  const boxes = await labels.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON() as DOMRect));
+  // 같은 왼쪽 정렬선, 겹치지 않는다.
+  expect(boxes[0].left).toBe(boxes[1].left);
+  expect(Math.abs(boxes[0].top - boxes[1].top)).toBeGreaterThanOrEqual(20);
+  // 긴 이름은 말줄임이고 hover하면 전체 이름이 툴팁으로 나온다.
+  const cut = labels.filter({ hasText: long });
+  expect(await cut.locator('[data-overflow]').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await cut.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(long);
+});
