@@ -164,9 +164,10 @@ test.describe('desktop', () => {
     await page.goto('./logs');
     const grid = page.getByRole('table', { name: '앱 표' });
     await expect(grid.getByRole('columnheader', { name: '앱', exact: true })).toBeVisible();
-    await expect(page.getByText(/최근 24시간 · 앱 \d+개/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /앱 로그 \d+개/ })).toBeVisible();
+    await expect(grid.getByRole('columnheader', { name: '24시간 추이' })).toBeVisible();
     const row = grid.locator('tbody tr').filter({ has: page.getByRole('link', { name: 'checkout-api', exact: true }) });
-    await expect(row).toContainText('edge-host-01');
+    await expect(row).toContainText('서버 edge-host-01');
     await row.getByRole('link', { name: 'checkout-api', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_checkout\\?tab=logs&range=24h$`));
     await expect(page.getByRole('heading', { level: 1, name: 'checkout-api' })).toBeVisible();

@@ -5,6 +5,8 @@ import { LogIngestLevels } from '../logs/components/LogIngestLevels';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import type { AgentServiceFlat, ConnectedAgent } from '../../services/api';
 import { ContainerTabs, type DetailTab } from './ContainerTabs';
+import { LogRangeControl } from '../logs/logRangeControl';
+import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { alertRulesPath } from '../alerts/alertTarget';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
@@ -85,6 +87,8 @@ function collected(agent: ConnectedAgent): string {
 }
 
 export function ContainerDetailView(props: ContainerDetailViewProps) {
+  const wide = useBreakpoint('sm');
+  const logsRangeInFilters = wide && props.tab === 'logs';
   const { service, agent, serverId, serviceKey } = props;
   const agentId = agent.id;
   // 모든 탭이 같은 기간을 쓴다. 기간은 주소(`?range=`)에 있다: 앱 상세·서버 탭과 같고, 메트릭 상세 대화 상자의 기간 선택이 주소를 바꾸면 차트도 따라간다.
@@ -125,22 +129,24 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
           </ButtonLink>
           {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>오류 확인</Button>}
         </>}
-        range={range}
+        range={logsRangeInFilters ? undefined : range}
         onRangeChange={setRange}
         refresh={refresh}
       />
-      <ContainerTabs
-        key={`${agentId}/${serviceKey}`}
-        service={service}
-        serverId={serverId}
-        agentId={agentId}
-        serviceKey={serviceKey}
-        refreshKey={props.refreshKey}
-        range={range}
-        tab={props.tab}
-        traceId={props.traceId}
-        onTabChange={props.onTabChange}
-      />
+      <LogRangeControl.Provider value={logsRangeInFilters ? setRange : null}>
+        <ContainerTabs
+          key={`${agentId}/${serviceKey}`}
+          service={service}
+          serverId={serverId}
+          agentId={agentId}
+          serviceKey={serviceKey}
+          refreshKey={props.refreshKey}
+          range={range}
+          tab={props.tab}
+          traceId={props.traceId}
+          onTabChange={props.onTabChange}
+        />
+      </LogRangeControl.Provider>
     </>
   );
 }

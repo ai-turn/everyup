@@ -61,16 +61,17 @@ test.describe('at 1440x1000', () => {
     await expect(settings).toHaveText('');
   });
 
-  test('the tab row holds the add action of the open tab, the app scope holds the connect action', async ({ page }) => {
+  test('server actions appear once in their tab or scope', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/uptime`);
     await expect(actionSlot(page).getByRole('button', { name: '업타임 모니터 추가', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '업타임 모니터 추가', exact: true })).toHaveCount(1);
-    // 로그·API 요청·메트릭 탭의 연결 버튼은 앱의 상태와 같은 줄(앱 범위 줄)이다. 같은 버튼을 두 번 두지 않는다.
+    // 로그는 탭 줄, API 요청·메트릭은 앱 범위 줄에 연결 버튼을 한 번 둔다.
     for (const [path, label] of [['logs', '로그 연결'], ['api', 'API 요청 연결'], ['metrics', '메트릭 연결']] as const) {
       await page.goto(`./servers/${EDGE}/${path}`);
-      await expect(panel(page).locator('[data-app-scope]').getByRole('button', { name: label, exact: true })).toBeVisible();
+      const action = path === 'logs' ? actionSlot(page) : panel(page).locator('[data-app-scope]');
+      await expect(action.getByRole('button', { name: label, exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(1);
-      await expect(actionSlot(page)).toBeHidden();
+      if (path !== 'logs') await expect(actionSlot(page)).toBeHidden();
     }
     // 업타임 목록의 보기 전환도 이 자리다.
     await page.goto(`./servers/${EDGE}/uptime`);
@@ -83,10 +84,10 @@ test.describe('at 1440x1000', () => {
     }
   });
 
-  test('a capability without targets has no tab action and its prompt uses the same words', async ({ page }) => {
+  test('a capability without targets has one add or connect action', async ({ page }) => {
     for (const [path, label] of [['uptime', '업타임 모니터 추가'], ['infrastructure', '인프라 연결'], ['logs', '로그 연결'], ['api', 'API 요청 연결'], ['metrics', '메트릭 연결']] as const) {
       await page.goto(`./servers/${EMPTY}/${path}`);
-      await expect(panel(page).getByRole('button', { name: label, exact: true })).toBeVisible();
+      await expect((path === 'logs' ? actionSlot(page) : panel(page)).getByRole('button', { name: label, exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(1);
     }
   });

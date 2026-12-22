@@ -2,6 +2,8 @@ import { useId, type ReactNode } from 'react';
 
 interface SectionProps {
   title: ReactNode;
+  /** 제목 탐색에만 남기는 섹션 제목. */
+  hideHeader?: boolean;
   /** 제목 바로 뒤의 짧은 보조 정보(개수, 기간). 제목과 같은 기준선에 놓인다. */
   meta?: ReactNode;
   /** 제목 아래 한 줄 설명. */
@@ -24,11 +26,11 @@ interface SectionProps {
 // 설명은 둘째 행이라 조작의 세로 위치를 끌어내리지 않는다(이전에는 제목+설명 두 줄의 가운데에 맞아 12px 내려갔다).
 // 본문은 블록 하나로 감싸므로 그 안의 쌓기는 호출부가 정한다. 두 줄 목록은 list-bleed로 행 패딩을 거둬 그대로 12px로 보인다.
 // 제목 → 내용(12px)은 구역 사이(32px)보다 훨씬 좁아 제목이 자기 내용에 붙는다. 16px일 때는 구역 사이와 차이가 작아 제목이 떠 보였다.
-export function Section({ title, meta, description, actions, id, label, className = '', children }: SectionProps) {
+export function Section({ title, hideHeader, meta, description, actions, id, label, className = '', children }: SectionProps) {
   const headingId = useId();
   return (
     <section id={id} aria-label={label} aria-labelledby={label ? undefined : headingId} className={`flex flex-col gap-title ${className}`}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+      {hideHeader ? <h2 id={headingId} className="sr-only">{title}</h2> : <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
           <h2 id={headingId} className="min-w-0 wrap-anywhere type-section-title text-text">{title}</h2>
           {/* 개수 0도 메타다. `meta &&`는 0을 제목 크기의 날 글자로 그렸다. */}
@@ -36,7 +38,7 @@ export function Section({ title, meta, description, actions, id, label, classNam
         </div>
         {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
         {description && <p className="col-span-2 mt-intra type-body text-text-muted">{description}</p>}
-      </div>
+      </div>}
       <div className="min-w-0">{children}</div>
     </section>
   );

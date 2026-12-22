@@ -348,8 +348,10 @@ export function formatAxisValue(value: number, unit?: string): string {
 }
 
 export function formatMetricValue(value: number): string {
-  if (value >= 100) return Math.round(value).toLocaleString('en-US');
-  if (value >= 10) return value.toFixed(1);
+  const magnitude = Math.abs(value);
+  if (magnitude >= 100) return Math.round(value).toLocaleString('en-US');
+  if (magnitude >= 10) return value.toFixed(1);
+  if (magnitude > 0 && magnitude < 0.01) return Number(value.toPrecision(2)).toString();
   return value.toFixed(2);
 }
 

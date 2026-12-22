@@ -20,6 +20,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { TracePanel } from '../../traces/components/TracePanel';
 import { LogLine, LOG_DETAIL_INDENT, LOG_DETAIL_INDENT_DATED, LOG_LIST, LOG_ROW } from './LogLine';
 import { LogRangeControl } from '../logRangeControl';
+import { repeatLogs } from '../repeatLogs';
 import { formatDateTimeRange, hasDatedTimes } from '../../../utils/incidentFormat';
 import { ChartGantt, ChevronDown, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
@@ -57,6 +58,7 @@ const RANGE_BUCKET: Record<GlobalTimeRange, { hours: number; bucketMins: number 
 };
 
 // 쌓는 순서(아래부터). 이름은 서버의 소문자 레벨 토큰이고, 표지는 LEVEL_MARK(채움·테두리·옅은 채움·빗금, DESIGN.md §1.5)다.
+// 오류를 공통 기준선에 놓아 기간별 높이를 비교한다. 다른 레벨은 필터로 떼어 본다(DESIGN.md §1.5).
 const LEVEL_BAR = (['error', 'warn', 'info', 'debug', 'trace'] as const).map((key) => ({ key, name: key, mark: LEVEL_MARK[key] }));
 
 const LOG_LEVELS: { value: LogLevel | ''; label: string }[] = [
@@ -224,29 +226,28 @@ function scalarEntries(log: LogEntry, section: 'attributes' | 'resource'): [stri
     .map(([key, value]) => [key, String(value)]);
 }
 
-function LogRow({ log, dated, onOpenTrace, onFilterAttribute }: {
-  log: LogEntry;
+function LogRow({ logs, dated, onOpenTrace, onFilterAttribute }: {
+  logs: [LogEntry, ...LogEntry[]];
   dated: boolean;
   onOpenTrace: (traceId: string) => void;
   onFilterAttribute: (key: string, value: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  // !! 필수 — undefined면 activatable의 기본 파라미터가 발동해 비활성 행까지 버튼이 된다.
-  const hasMeta = !!log.metadata && Object.keys(log.metadata).length > 0;
-  const attributes = scalarEntries(log, 'attributes');
-  const resource = scalarEntries(log, 'resource');
+  const [log] = logs;
+  const repeated = logs.length > 1;
+  const canExpand = repeated || Boolean(log.metadata && Object.keys(log.metadata).length);
 
   // 행 전체를 role=button으로 두면 안의 트레이스 버튼이 중첩 인터랙티브가 된다(axe nested-interactive).
   // 마우스는 행 어디를 눌러도 펼치고, 키보드·스크린리더는 끝의 펼침 버튼을 쓴다.
   // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자가 같은 surface-hover라, 행이 채워지면 그 경계와 hover가 사라졌다.
   return (
     <div
-      className={`${LOG_ROW} ${hasMeta ? 'cursor-pointer' : ''} ${hasMeta && !expanded ? 'hover:bg-surface-hover' : ''}`}
-      onClick={hasMeta ? () => setExpanded(v => !v) : undefined}
+      className={`${LOG_ROW} ${canExpand ? 'cursor-pointer' : ''} ${canExpand && !expanded ? 'hover:bg-surface-hover' : ''}`}
+      onClick={canExpand ? () => setExpanded(v => !v) : undefined}
     >
       {/* 시각이 앞서 목록이 시간순으로 읽힌다. 개요의 최근 로그와 같은 한 줄 행이다(LogLine). 줄 끝의 트레이스·펼침 자리는
           펼칠 것이 없는 행도 비워 두어 열이 맞는다. */}
-      <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} wrap>
+      <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} repeat={logs.length} wrap>
         <span className="ml-auto flex shrink-0 items-start justify-end gap-1 @lg:min-w-8">
           {log.traceId && (
             <Button
@@ -262,58 +263,74 @@ function LogRow({ log, dated, onOpenTrace, onFilterAttribute }: {
               트레이스
             </Button>
           )}
-          {hasMeta && (
+          {canExpand && (
             <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 pressable:hover:bg-text/10 max-sm:-my-3"
               onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }} />
           )}
         </span>
       </LogLine>
-      {expanded && hasMeta && (
+      {expanded && (
         // Clicks and keys inside stay here — only the summary line collapses the row.
         // 요약 줄 → 펼친 내용 8px(label), 묶음 사이 8px(label), 묶음 라벨 → 내용 4px(intra).
         <div className={`mt-label cursor-auto space-y-label ${dated ? LOG_DETAIL_INDENT_DATED : LOG_DETAIL_INDENT}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          {attributes.length > 0 && (
-            <div className="space-y-intra">
-            <p className="type-caption text-text-faint">Attributes</p>
-            <div className="flex flex-wrap gap-1.5">
-              {attributes.map(([key, value]) => (
-                <Button
-                  key={key}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onFilterAttribute(key, value)}
-                  title={`${key}=${value}인 로그만 보기`}
-                  // 긴 키도 칩 안에서 줄을 바꾼다(320px에서 키가 칩 밖으로 넘쳤다). 키 → = → 값 순서는 그대로다.
-                  className="h-auto min-h-8 max-w-full flex-wrap justify-start gap-x-0 py-1 text-left font-mono"
-                >
-                  <span className="max-w-full wrap-anywhere text-text-faint">{key}</span>
-                  <span>=</span>
-                  <span className="min-w-0 break-all">{value}</span>
-                </Button>
-              ))}
+          {repeated ? <ol className="space-y-label">{logs.map((entry, index) => <li key={entry.id} className="space-y-intra border-t border-border pt-label">
+            <div className="flex flex-wrap items-center gap-inline">
+              <span className="type-caption tabular-nums text-text-muted">{index + 1}번째 로그</span>
+              {entry.traceId && <Button variant="ghost" size="sm" onClick={() => onOpenTrace(entry.traceId!)}><ChartGantt />트레이스</Button>}
             </div>
-            </div>
-          )}
-          {resource.length > 0 && (
-            <div className="space-y-intra">
-            <p className="type-caption text-text-faint">Resource</p>
-            <dl className="grid gap-x-4 gap-y-1 font-mono text-xs/5 sm:grid-cols-[max-content_1fr]">
-              {resource.map(([key, value]) => (
-                <Fragment key={key}><dt className="text-text-faint">{key}</dt><dd className="break-all text-text">{value}</dd></Fragment>
-              ))}
-            </dl>
-            </div>
-          )}
-          {/* The same fields again plus anything nested — closed, since the lists above already read it. */}
-          <details>
-            <summary className="cursor-pointer py-1 type-caption text-text-faint max-sm:py-3">원본 JSON</summary>
-            <pre className="mt-intra text-xs/5 font-mono text-text-muted bg-surface-hover rounded-md px-3 cell whitespace-pre-wrap break-all">
-              {JSON.stringify(log.metadata, null, 2)}
-            </pre>
-          </details>
+            <LogDetails log={entry} onFilterAttribute={onFilterAttribute} />
+          </li>)}</ol> : <LogDetails log={log} onFilterAttribute={onFilterAttribute} />}
         </div>
       )}
     </div>
+  );
+}
+
+function LogDetails({ log, onFilterAttribute }: { log: LogEntry; onFilterAttribute: (key: string, value: string) => void }) {
+  const attributes = scalarEntries(log, 'attributes');
+  const resource = scalarEntries(log, 'resource');
+  return (
+    <>
+      {attributes.length > 0 && (
+        <div className="space-y-intra">
+        <p className="type-caption text-text-faint">Attributes</p>
+        <div className="flex flex-wrap gap-1.5">
+          {attributes.map(([key, value]) => (
+            <Button
+              key={key}
+              variant="secondary"
+              size="sm"
+              onClick={() => onFilterAttribute(key, value)}
+              title={`${key}=${value}인 로그만 보기`}
+              // 긴 키도 칩 안에서 줄을 바꾼다(320px에서 키가 칩 밖으로 넘쳤다). 키 → = → 값 순서는 그대로다.
+              className="h-auto min-h-8 max-w-full flex-wrap justify-start gap-x-0 py-1 text-left font-mono"
+            >
+              <span className="max-w-full wrap-anywhere text-text-faint">{key}</span>
+              <span>=</span>
+              <span className="min-w-0 break-all">{value}</span>
+            </Button>
+          ))}
+        </div>
+        </div>
+      )}
+      {resource.length > 0 && (
+        <div className="space-y-intra">
+        <p className="type-caption text-text-faint">Resource</p>
+        <dl className="grid gap-x-4 gap-y-1 font-mono text-xs/5 sm:grid-cols-[max-content_1fr]">
+          {resource.map(([key, value]) => (
+            <Fragment key={key}><dt className="text-text-faint">{key}</dt><dd className="break-all text-text">{value}</dd></Fragment>
+          ))}
+        </dl>
+        </div>
+      )}
+      {/* The same fields again plus anything nested — closed, since the lists above already read it. */}
+      {log.metadata && <details>
+        <summary className="cursor-pointer py-1 type-caption text-text-faint max-sm:py-3">원본 JSON</summary>
+        <pre className="mt-intra text-xs/5 font-mono text-text-muted bg-surface-hover rounded-md px-3 cell whitespace-pre-wrap break-all">
+          {JSON.stringify(log.metadata, null, 2)}
+        </pre>
+      </details>}
+    </>
   );
 }
 
@@ -561,61 +578,63 @@ function ServiceLogsPanel(props: Props) {
 
       {/* 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 줄을 상태마다 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
           빈 결과와 실패는 아래 빈 상태·배너가 말한다. */}
-      <p role="status" className={`type-caption tabular-nums text-text-faint ${!loading && total > 0 ? '' : 'sr-only'}`}>
-        {loading
-          ? '로그를 불러오는 중…'
-          : total > 0
-            ? `${total.toLocaleString()}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString()}~${Math.min(page * PAGE_SIZE, total).toLocaleString()}`
-            : ''}
-      </p>
+      <div className="space-y-label">
+        <p role="status" className={`type-caption tabular-nums text-text-faint ${!loading && total > 0 ? '' : 'sr-only'}`}>
+          {loading
+            ? '로그를 불러오는 중…'
+            : total > 0
+              ? `${total.toLocaleString()}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString()}~${Math.min(page * PAGE_SIZE, total).toLocaleString()}`
+              : ''}
+        </p>
 
-      {/* Live refresh failed — keep the rows, say they are no longer current */}
-      {loadError?.stale && logs.length > 0 && (
-        <LoadErrorBanner role="status" title="최신 로그를 불러오지 못했습니다" message="아래는 이전 조회 결과입니다." onRetry={() => void fetch()} />
-      )}
+        {/* Live refresh failed — keep the rows, say they are no longer current */}
+        {loadError?.stale && logs.length > 0 && (
+          <LoadErrorBanner role="status" title="최신 로그를 불러오지 못했습니다" message="아래는 이전 조회 결과입니다." onRetry={() => void fetch()} />
+        )}
 
-      {/* List */}
-      {loading ? (
-        <div aria-hidden="true" className="space-y-label">
-          {[1, 2, 3, 4].map(i => (
-            <Skeleton key={i} className="h-12 rounded-md" />
-          ))}
-        </div>
-      ) : logs.length === 0 && loadError ? (
-        <LoadErrorBanner title="로그를 불러오지 못했습니다" message={loadError.message} onRetry={() => void fetch()} />
-      ) : logs.length === 0 && !hasConditions && props.emptyState ? (
-        props.emptyState
-      ) : logs.length === 0 ? (
-        <EmptyState icon={ScrollText}
-          title={search ? `'${search}'에 맞는 로그가 없습니다` : hasConditions ? '조건에 맞는 로그가 없습니다' : '이 기간에 받은 로그가 없습니다'}
-          description={hasConditions ? undefined : '기간을 바꾸거나 앱의 로그 전송 설정을 확인하세요.'}
-          action={hasConditions ? { label: '필터 해제', onClick: clearConditions } : undefined} />
-      ) : (
-        // 개요의 최근 로그와 같은 목록 틀이다(LogLine): 행 사이 선, 글자는 본문 정렬선에서 시작한다.
-        <div className={LOG_LIST}>
-          {logs.map(log => (
-            <LogRow
-              key={log.id}
-              log={log}
-              dated={dated}
-              onOpenTrace={setActiveTraceId}
-              onFilterAttribute={(key, value) => { setAttrFilter({ key, value }); setPage(1); }}
-            />
-          ))}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-end cell">
-              {/* Live tail only ever shows the newest page, so leaving page 1 turns it off. */}
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onChange={p => { setPage(p); if (p > 1) setLive(false); }}
-                previousLabel="이전"
-                nextLabel="다음"
+        {/* List */}
+        {loading ? (
+          <div aria-hidden="true" className="space-y-label">
+            {[1, 2, 3, 4].map(i => (
+              <Skeleton key={i} className="h-12 rounded-md" />
+            ))}
+          </div>
+        ) : logs.length === 0 && loadError ? (
+          <LoadErrorBanner title="로그를 불러오지 못했습니다" message={loadError.message} onRetry={() => void fetch()} />
+        ) : logs.length === 0 && !hasConditions && props.emptyState ? (
+          props.emptyState
+        ) : logs.length === 0 ? (
+          <EmptyState icon={ScrollText}
+            title={search ? `'${search}'에 맞는 로그가 없습니다` : hasConditions ? '조건에 맞는 로그가 없습니다' : '이 기간에 받은 로그가 없습니다'}
+            description={hasConditions ? undefined : '기간을 바꾸거나 앱의 로그 전송 설정을 확인하세요.'}
+            action={hasConditions ? { label: '필터 해제', onClick: clearConditions } : undefined} />
+        ) : (
+          // 개요의 최근 로그와 같은 목록 틀이다(LogLine): 행 사이 선, 글자는 본문 정렬선에서 시작한다.
+          <div className={LOG_LIST}>
+            {repeatLogs(logs).map(group => (
+              <LogRow
+                key={group[0].id}
+                logs={group}
+                dated={dated}
+                onOpenTrace={setActiveTraceId}
+                onFilterAttribute={(key, value) => { setAttrFilter({ key, value }); setPage(1); }}
               />
-            </div>
-          )}
-        </div>
-      )}
+            ))}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-end cell">
+                {/* Live tail only ever shows the newest page, so leaving page 1 turns it off. */}
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  onChange={p => { setPage(p); if (p > 1) setLive(false); }}
+                  previousLabel="이전"
+                  nextLabel="다음"
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
       {activeTraceId && (
         <TracePanel traceId={activeTraceId} target={props.observedServiceId ? { kind: 'direct', observedServiceId: props.observedServiceId } : { kind: 'agent', agentId: props.agentId!, serviceKey: props.serviceKey! }} onClose={() => setActiveTraceId(null)} />
       )}

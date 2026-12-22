@@ -153,9 +153,20 @@ export function targetParams(current: URLSearchParams, key: string | null): URLS
   return next;
 }
 
-/** 대상 하나가 보드에 알리는 판정. breached는 지표 표시 이름이다. */
+export interface MetricBreach {
+  name: string;
+  anchor: string;
+  value?: string;
+  threshold?: string;
+}
+
+export function metricCardId(targetId: string, metric: OtelMetricName) {
+  return `metric-${encodeURIComponent(JSON.stringify([targetId, metricIdentity(metric)]))}`;
+}
+
+/** 대상 하나가 보드에 알리는 판정. */
 export interface MetricReport {
-  count: number; breached: string[]; recovered: number; incomplete: boolean;
+  count: number; breached: MetricBreach[]; recovered: number; incomplete: boolean;
   /** 알림 기준이 없는 지표 수(`기준 미설정`). */
   unset: number;
   /** 판정하지 못한 지표 수(판정 보류·기준 확인 불가). */
@@ -174,18 +185,15 @@ export function orderTargets<T extends { id: string }>(targets: T[], reports: Re
   return [...targets].sort((a, b) => reportPriority(reports[b.id]) - reportPriority(reports[a.id]));
 }
 
-/** `a · b · c 외 n개` */
-export function listWithRest(items: string[], max = 3): string {
-  return items.slice(0, max).join(' · ') + (items.length > max ? ` 외 ${items.length - max}개` : '');
-}
-
 /** 맨 위 상태 한 줄의 값. 대상이 여럿이면 초과 지표 이름 앞에 대상 이름을 붙인다. */
 export function boardSummary(targets: { id: string; name: string }[], reports: Record<string, MetricReport | undefined>) {
   const multi = targets.length > 1;
   const ordered = orderTargets(targets, reports);
   return {
     count: targets.reduce((sum, t) => sum + (reports[t.id]?.count ?? 0), 0),
-    breached: ordered.flatMap(t => (reports[t.id]?.breached ?? []).map(name => multi && t.name ? `${t.name} ${name}` : name)),
+    breached: ordered.flatMap(t => (reports[t.id]?.breached ?? []).map(item => ({
+      ...item, name: multi && t.name ? `${t.name} ${item.name}` : item.name,
+    }))),
     recovered: targets.reduce((sum, t) => sum + (reports[t.id]?.recovered ?? 0), 0),
     incomplete: targets.some(t => !reports[t.id] || reports[t.id]!.incomplete),
     unset: targets.reduce((sum, t) => sum + (reports[t.id]?.unset ?? 0), 0),
@@ -195,11 +203,11 @@ export function boardSummary(targets: { id: string; name: string }[], reports: R
 }
 
 /** 대상 하나의 보고 — 보드가 health와 판정(metricStatus)으로 계산한다. */
-export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, state: { loading: boolean; error: string | null; listed: boolean; now?: number }, visible?: number): MetricReport {
+export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, breach: (metric: OtelMetricName) => MetricBreach, state: { loading: boolean; error: string | null; listed: boolean; now?: number }, visible?: number): MetricReport {
   const judged = metrics.map(metric => ({ metric, ...judge(metric) }));
   return {
     count: metrics.length,
-    breached: judged.filter(item => item.rank === 2).map(item => metricTitle(item.metric)),
+    breached: judged.filter(item => item.rank === 2).map(item => breach(item.metric)),
     recovered: judged.filter(item => item.rank === 1).length,
     unset: judged.filter(item => item.label === '기준 미설정').length,
     unknown: judged.filter(item => item.rank < 0).length,
@@ -218,7 +226,7 @@ export function summaryHeadline({ count, breached, unset, unknown }: { count: nu
   const judged = count - unset;
   if (judged === 0) return { text: '기준이 설정된 지표 없음', tone: 'neutral' };
   const rest = unset > 0 ? { rest: `${unset}개 기준 미설정` } : {};
-  if (breached > 0) return { text: unset > 0 ? `기준 있는 ${judged}개 중 ${breached}개 초과` : `${count}개 지표 중 ${breached}개 기준 초과`, tone: 'attn', ...rest };
+  if (breached > 0) return { text: `${breached}개 임계값 초과`, tone: 'attn', ...rest };
   if (unknown > 0) return { text: '기준 초과 없음', tone: 'neutral', ...rest };
   return unset > 0 ? { text: `기준 있는 ${judged}개 모두 기준 이내`, tone: 'ok', ...rest } : { text: '모든 지표 기준 이내', tone: 'ok' };
 }

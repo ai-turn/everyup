@@ -26,7 +26,7 @@ const LOGS_TAB = './servers/server_mock_db_primary_01/logs';
 
 test('direct setup uses an external endpoint and waits for actual data', async ({ page }) => {
   await page.goto(LOGS_TAB);
-  await page.getByRole('tabpanel').getByRole('button', { name: '로그 연결', exact: true }).click();
+  await page.getByRole('button', { name: '로그 연결', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('앱 이름').fill('new-log-service');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
@@ -68,7 +68,7 @@ test('the connection dialogs of a Docker server point at its own Docker Collecto
 
 test('server connection offers direct targets only', async ({ page }) => {
   await page.goto(LOGS_TAB);
-  await page.getByRole('tabpanel').getByRole('button', { name: '로그 연결', exact: true }).click();
+  await page.getByRole('button', { name: '로그 연결', exact: true }).click();
   const dialog = page.getByRole('dialog');
   // Container stdout logs are the Docker Collector's job, not this dialog's. db-primary-01 already has one (agent_demo_05),
   // so the dialog names it instead of linking to the install.

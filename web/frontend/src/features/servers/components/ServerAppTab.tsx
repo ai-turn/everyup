@@ -99,8 +99,8 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   const connectButton = (variant?: 'secondary', collapseLabel = false) => <AdminOnly><Button variant={variant} collapseLabel={collapseLabel} onClick={openSetup}><Plus />{label}</Button></AdminOnly>;
   // 휴대폰의 앱 범위 줄에서는 연결을 더보기에 둔다. 기간 옆의 `+` 아이콘만으로는 무엇을 더하는지 알 수 없었다(2026-12-18 점검).
   const wide = useBreakpoint('sm');
-  const scopeAction = wide ? connectButton('secondary', true) : <OverflowMenu items={[{ label, icon: Plus, onSelect: openSetup }]} />;
   const logsRangeInFilters = wide && capability === 'logs';
+  const scopeAction = wide ? (logsRangeInFilters ? null : connectButton('secondary', true)) : <OverflowMenu items={[{ label, icon: Plus, onSelect: openSetup }]} />;
   // Docker Collector가 컨테이너의 로그·요청·메트릭을 모으면 그것도 이 탭의 본문이다(ADR 0012). 앱 데이터 아래에 둔다.
   // 탭의 상태·낭독 개수와 같은 판정(dockerCollects)이라, 탭은 수집 중인데 본문은 `연결하세요`인 일이 없다.
   const docker = dockerCollects(row.targets, capability) ? row.targets.docker : undefined;
@@ -129,12 +129,11 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
         );
       }
       if (dockerSection) return dockerSection;
-      return <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>{connectButton()}</ConnectPrompt>;
+      return <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>{!logsRangeInFilters && connectButton()}</ConnectPrompt>;
     }
     return (
       <div className="space-y-section">
-        <div className="space-y-heading">
-          {/* 넓은 화면의 로그 탭은 기간을 로그 필터 줄의 `실시간` 앞에 둔다(LogRangeControl). 범위 줄에는 앱·상태·연결만 남는다. */}
+        <div className={capability === 'logs' ? 'space-y-group' : 'space-y-heading'}>
           <AppScopeBar serverId={serverId} capability={capability} items={items} selected={selected} onSelect={selectApp}
             range={range} onRangeChange={logsRangeInFilters ? undefined : setRange} action={scopeAction} />
           <LogRangeControl.Provider value={logsRangeInFilters ? setRange : null}>
@@ -151,8 +150,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   return (
     <>
       {content()}
-      {/* 앱이 있으면 연결 버튼은 앱 범위 줄에 있다. Docker 로그만 있을 때는 탭 줄의 조작 자리다(로그 요약은 기간이 없어 범위 줄이 없다). */}
-      {!unknown && !selected && docker && capability === 'logs' && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
+      {!unknown && !(stale && !selected) && capability === 'logs' && (wide || (!selected && docker)) && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
       {adding && <DirectTelemetrySetupDialog signal={SIGNAL[capability]} serverName={row.server.name}
         serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
         onCreated={(service) => void finishCreate(service.id)} />}
@@ -213,7 +211,7 @@ export function AppScopeBar({ serverId, capability, items, selected, onSelect, r
     </>}>
       {items.length > 1
         ? (
-          <Select aria-label="앱" value={app.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-56">
+          <Select aria-label="앱" value={app.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-56" className="font-medium">
             {/* 선택지는 이름만이다. 상태를 붙이면 닫힌 상자가 옆의 상태를 한 번 더 말했다. 문제가 있는 앱은 맨 위라 처음에 보인다. */}
             {items.map((item) => <option key={item.app.id} value={item.app.id}>{item.app.name}</option>)}
           </Select>

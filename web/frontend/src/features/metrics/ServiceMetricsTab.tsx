@@ -3,18 +3,20 @@ import { Link } from 'react-router-dom';
 import { Button, ButtonLink, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
+import { formatMetricValue, metricDisplayUnit } from '../../components/charts';
+import { StatusShape } from '../../components/common/StatusShape';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { alertRuleNewPath, thresholdRules, type AlertTarget } from '../alerts/alertTarget';
 import { api, type AlertRule, type OtelMetricName } from '../../services/api';
-import { formatClock } from '../../utils/incidentFormat';
+import { formatClock, withUnit } from '../../utils/incidentFormat';
 import { MetricChart, type MetricSource } from './MetricChart';
 import { useMetricQuery, useMetricWindow, type MetricWindow } from './useMetricQuery';
 import {
-  MAX_PINS, TARGET_NOUN, boardSummary, listWithRest, metricHealthCollection, metricIdentity, metricKind, metricTitle, orderMetrics, orderTargets,
+  MAX_PINS, TARGET_NOUN, boardSummary, metricCardId, metricHealthCollection, metricIdentity, metricKind, metricTitle, orderMetrics, orderTargets,
   summaryHeadline, targetReport, type MetricBoardTarget,
 } from './metricPresentation';
-import { metricStatus, type MetricJudgement } from './metricStatus';
+import { exceeds, metricStatus, type MetricJudgement } from './metricStatus';
 import { useMetricBoardData, type TargetHealth } from './useMetricBoardData';
 import type { MetricRead } from './useMetricRead';
 import { Bell, ChartLine, CircleAlert, Search, X } from 'lucide-react';
@@ -38,6 +40,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   const query = useMetricQuery();
   const window = useMetricWindow(range, refreshKey);
   const [rules, setRules] = useState<AlertRule[] | null>();
+  const pendingAnchor = useRef<string | null>(null);
   useEffect(() => {
     let live = true;
     api.getAlertRules().then(rows => { if (live) setRules(rows ?? []); }, () => { if (live) setRules(null); });
@@ -46,6 +49,11 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   const data = useMetricBoardData(targets, window, refreshKey);
   const multi = targets.length > 1;
   const search = query.search.trim().toLowerCase();
+  useEffect(() => {
+    if (search || !pendingAnchor.current) return;
+    document.getElementById(pendingAnchor.current)?.focus();
+    pendingAnchor.current = null;
+  }, [search]);
   // 판정은 여기서 한 번 계산한다. 상태 한 줄·정렬·차트가 같은 값을 읽는다(이전에는 차트가 판정해 effect로 올렸다).
   const boards = Object.fromEntries(targets.map(target => {
     const state = data.health(target);
@@ -60,7 +68,16 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
       return [metricIdentity(meta), metricStatus(meta, read.data && !read.error ? read.data.points : null, rulesOf(meta), rules !== null)];
     }));
     const visible = metrics.filter(item => matches(item, search));
-    const report = targetReport(metrics, meta => statuses.get(metricIdentity(meta))!,
+    const report = targetReport(metrics, meta => statuses.get(metricIdentity(meta))!, meta => {
+      const entry = { name: metricTitle(meta), anchor: metricCardId(target.id, meta) };
+      const lead = statuses.get(metricIdentity(meta))?.lead;
+      if (!lead) return entry;
+      const rule = rulesOf(meta).find(rule => exceeds(lead.value, rule));
+      if (!rule) return entry;
+      // 판정은 p95나 증가량이 아닌 원본 표본을 기준과 비교한다.
+      const { unit, factor } = metricDisplayUnit(meta.unit ?? '', Math.max(Math.abs(lead.value), Math.abs(rule.threshold)));
+      return { ...entry, value: withUnit(formatMetricValue(lead.value * factor), unit), threshold: withUnit(formatMetricValue(rule.threshold * factor), unit) };
+    },
       { loading: state.loading, error: state.error, listed: !!state.health, now: state.health ? Date.parse(state.health.checkedAt) : undefined }, state.health ? visible.length : undefined);
     return [target.id, { state, alertTarget, rulesOf, reads, statuses, visible, report }];
   }));
@@ -70,13 +87,30 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   const detail = query.metric === null ? undefined : query.metricTarget ? targets.find(t => t.id === query.metricTarget) : multi ? undefined : targets[0];
   const searching = search !== '';
   const noMatch = searching && targets.every(t => live[t.id].visible === 0);
+  const unsetTarget = summary.count === summary.unset && targets.find(target => boards[target.id].state.health?.metrics.some(meta => !meta.conflicting));
+  const unsetMetric = unsetTarget ? boards[unsetTarget.id].state.health?.metrics.find(meta => !meta.conflicting) : undefined;
   return <SharedTimeCursor key={range}><div className="space-y-group" data-metrics-board>
-    {summary.count > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 type-caption text-text-muted" role="status">
-      <strong className={`type-label ${HEADLINE_TONE[headline.tone]}`}>{headline.text}</strong>
-      {headline.rest && <span>{headline.rest}</span>}
-      {summary.breached.length > 0 && <span className="wrap-anywhere">{listWithRest(summary.breached)}</span>}
+    {summary.count > 0 && <p className="flex flex-wrap items-baseline gap-x-4 gap-y-intra type-body text-text-muted">
+      <strong role="status" className={`inline-flex items-center gap-pair type-label ${HEADLINE_TONE[headline.tone]}`}>
+        {headline.tone !== 'neutral' && <StatusShape tone={headline.tone === 'attn' ? 'warn' : 'healthy'} size={8} />}
+        {headline.text}
+      </strong>
+      {summary.breached.map(({ anchor, name, value, threshold }) => (
+        <a key={anchor} href={`#${encodeURIComponent(anchor)}`} className="link-underline wrap-anywhere text-text" onClick={event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const card = document.getElementById(anchor);
+          if (card?.getClientRects().length) card.focus();
+          else if (searching) {
+            pendingAnchor.current = anchor;
+            query.update({ metricSearch: null }, true);
+          }
+        }}>{name}{value && <> <span className="tabular-nums">{value} <span className="text-text-muted">(기준 {threshold})</span></span></>}</a>
+      ))}
+      {unsetTarget && unsetMetric && <Link className="link-underline" to={alertRuleNewPath(alertTargetOf(unsetTarget.source), { category: 'metric', metricName: unsetMetric.metricName })}>알림 규칙 추가</Link>}
       {summary.stopped > 0 && <span>{summary.stopped}개 수집 중단</span>}
       {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 내 {summary.recovered}개 회복</span>}
+      {headline.rest && <span>{headline.rest}</span>}
       {summary.incomplete && <span>일부 지표 확인 중</span>}
       {rules === null && <span>기준 조회 실패 · 새로고침해 주세요</span>}
     </p>}
@@ -143,6 +177,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   const names = orderMetrics(items, item => statuses.get(metricIdentity(item))?.rank, pins);
   const pinned = new Set(pins);
   const chart = (meta: OtelMetricName, expanded = false) => <MetricChart key={metricIdentity(meta)} source={source} meta={meta} window={window} refreshKey={refreshKey}
+    id={expanded ? undefined : metricCardId(target.id, meta)}
     rules={rulesOf(meta)} expanded={expanded} onExpand={() => openMetric(meta)} read={reads.get(metricIdentity(meta))} status={statuses.get(metricIdentity(meta))!}
     // 대상 머리(h2)가 없으면(앱·컨테이너 상세) 카드 제목이 h2다. 탭 h1 아래가 h3로 건너뛰었다.
     headingAs={expanded || target.to ? 'h3' : 'h2'}

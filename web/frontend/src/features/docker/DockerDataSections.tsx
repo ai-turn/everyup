@@ -14,23 +14,13 @@ import { fewRequestsText } from '../api-requests/requestInsights';
 import { useRequestWindow } from '../api-requests/useRequestQuery';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
 import { LogServiceOverview } from '../logs/components/LogServiceOverview';
+import { LogOverviewSkeleton } from '../logs/components/LogOverviewSkeleton';
 import { logScopeKey, withLogSummaries } from '../logs/logServiceRows';
 import { containerPath } from './dockerPaths';
 import { Bell, ChartLine, Gauge } from 'lucide-react';
-import { Skeleton } from '../../components/skeleton';
 
 // 서버 탭 안에서 Docker Collector가 수집한 데이터를 그리는 구역들(ADR 0012). 옛 Docker 환경 화면의 인프라·로그·API 요청 탭과 같다.
 // 값이 없는 까닭은 셋이다(DESIGN.md §2.8): 불러오는 중(자리 표시 + role=status), 실패(다시 시도), 받은 것이 없음(안내).
-
-/** 표 모양의 자리 표시. 앱 로그의 앱 요약(LogsPage)과 같은 모양과 낭독이다. */
-function RowsSkeleton({ label }: { label: string }) {
-  return (
-    <div role="status" className="space-y-label">
-      <span className="sr-only">{label} 불러오는 중…</span>
-      {[0, 1, 2].map((item) => <Skeleton key={item} className="h-14 rounded-lg" />)}
-    </div>
-  );
-}
 
 /**
  * Docker Collector가 수집한 호스트 지표. 일반 서버의 인프라 탭과 같은 상태 줄(상태 · 마지막 수신 | 기간 · 알림 규칙)과 2×2 추세다
@@ -88,7 +78,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
   ), [data, containers, agentId, serverId]);
   if (!overview) {
     if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} />;
-    return <RowsSkeleton label="컨테이너 로그 요약" />;
+    return <LogOverviewSkeleton label="컨테이너 로그 요약" view={view} />;
   }
   return (
     <div className="space-y-heading">

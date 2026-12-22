@@ -116,7 +116,7 @@ function LogStatus({ row }: { row: StatusRow }) {
   return row.stopped ? <StatusLight tone="idle" label="연결 중지됨" /> : <CollectionStatusBadge status={row.collection} />;
 }
 
-function LogCard({ row, window: span, returnTo }: { row: StatusRow; window: [number, number]; returnTo: string }) {
+function LogCard({ row, window: span, returnTo, reserveSubtitle }: { row: StatusRow; window: [number, number]; returnTo: string; reserveSubtitle: boolean }) {
   const summary = row.summary;
   const known = row.collection === 'collecting';
 
@@ -126,6 +126,7 @@ function LogCard({ row, window: span, returnTo }: { row: StatusRow; window: [num
       <ResourceCardHeader
         title={<h3 data-overflow className="line-clamp-2 wrap-anywhere type-card-title text-text">{row.name}</h3>}
         subtitle={row.subtitle}
+        reserveSubtitle={reserveSubtitle}
         status={<LogStatus row={row} />}
       />
       <div className="mt-5 grid grid-cols-2 gap-3">
@@ -170,7 +171,7 @@ function PatternRow({ pattern, row, windowStart }: { pattern: LogPattern; row: L
 
 const PATTERN_PREVIEW = 5;
 
-export function LogServiceOverview({ rows, patterns, span, view, returnTo, title, noun, viewToggle, onRetryPatterns }: {
+export function LogServiceOverview({ rows, patterns, span, view, returnTo, title, noun, viewToggle, hideListHeader, onRetryPatterns }: {
   rows: LogServiceRow[];
   /** null이면 패턴만 불러오지 못한 상태 — 서비스 목록은 그대로 그린다. */
   patterns: LogPatternRow[] | null;
@@ -182,18 +183,19 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
   noun: string;
   /** 보기 전환 — 제목 줄 오른쪽에 둔다. */
   viewToggle?: ReactNode;
+  hideListHeader?: boolean;
   /** 패턴만 불러오지 못했을 때 다시 시도 */
   onRetryPatterns?: () => void;
 }) {
   const statusRows = rows.map(row => ({ ...row, collection: collectionOf(row.summary, span[0]) }));
+  const reserveSubtitle = statusRows.some(row => Boolean(row.subtitle));
   // 패턴은 상위 몇 개만 먼저 — 20행이 이어지면 페이지 대부분을 차지해 위의 서비스 목록이 묻혔다.
   const [showAllPatterns, setShowAllPatterns] = useState(false);
   const shownPatterns = patterns && !showAllPatterns ? patterns.slice(0, PATTERN_PREVIEW) : patterns;
   return (
-    // 서비스 목록과 반복 패턴은 성격이 다른 두 섹션이라 개요처럼 section-stack(32px + 옅은 선)으로 나눈다.
-    <div className="section-stack">
-      <Section title={title} meta={`최근 24시간 · ${noun} ${rows.length}개`} actions={viewToggle}>
-        {view === 'card' ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{statusRows.map(row => <LogCard key={row.key} row={row} window={span} returnTo={returnTo} />)}</div> :
+    <div className="flex flex-col gap-section">
+      <Section title={title} hideHeader={hideListHeader} meta={`최근 24시간 · ${noun} ${rows.length}개`} actions={viewToggle}>
+        {view === 'card' ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{statusRows.map(row => <LogCard key={row.key} row={row} window={span} returnTo={returnTo} reserveSubtitle={reserveSubtitle} />)}</div> :
           <ResourceTable rows={statusRows} rowKey={row => row.key} ariaLabel={`${title} 표`} columns={[
             // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5 글자 열). 부제(런타임 등)는 한 줄로 두고 잘리면 힌트.
             // 최근 로그 열이 보이는 폭(@4xl)에서는 이름 열을 224px로 두고 남는 폭을 메시지에 준다. 둘 다 auto일 때는 반씩 나눠,
@@ -203,7 +205,7 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
             // 열 96px: mono `error`(견본 포함 56px)가 80px 열의 48px 칸에서 `erro/r`로 꺾였다.
             // 건수는 카드(LevelCount)처럼 중립이다: 일곱 행이 모두 빨강 `9`·노랑 `12`면 가장 나쁜 앱이 묻혔다. 레벨의 색과 모양은 머리 견본과 추이가 싣는다.
             ...(['error', 'warn'] as const).map(level => ({ key: level, label: <LevelLabel level={level} />, className: 'w-24', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className="tabular-nums text-text">{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),
-            { key: 'trend', label: '추이', className: 'w-40', hideBelow: '@3xl', render: row => <LogSparkline buckets={row.summary?.buckets ?? []} window={span} /> },
+            { key: 'trend', label: '24시간 추이', className: 'w-40', hideBelow: '@3xl', render: row => <LogSparkline buckets={row.summary?.buckets ?? []} window={span} /> },
             { key: 'latest', label: '최근 로그', hideBelow: '@4xl', render: row => <div className="flex min-w-0 items-baseline gap-2 type-caption"><LatestLine summary={row.summary} known={row.collection === 'collecting'} /></div> },
           ]} />}
       </Section>
