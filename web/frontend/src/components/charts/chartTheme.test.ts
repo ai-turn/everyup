@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { compareTier, edgeTickAnchor, getChartTheme, tierLabel, tierLine, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, niceTicks, niceYAxis, windowGaps } from './chartTheme';
+import { compareTier, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, niceTicks, niceYAxis, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -49,13 +49,13 @@ test('a slower collection interval is not a gap: 5-minute samples before 1-minut
   expect(windowGaps(times, [0, 360 * minute])).toEqual([]);
 });
 
-describe('edgeTickAnchor', () => {
+describe('tickFits', () => {
   const window: [number, number] = [0, 600];
   it('keeps a tick near either end inside the plot and centers the rest', () => {
-    expect(edgeTickAnchor(590, window, 600)).toBe('end');
-    expect(edgeTickAnchor(5, window, 600)).toBe('start');
-    expect(edgeTickAnchor(300, window, 600)).toBe('middle');
-    expect(edgeTickAnchor(300, [5, 5], 600)).toBe('middle');
+    expect(tickFits(590, window, 600)).toBe(false);
+    expect(tickFits(5, window, 600)).toBe(false);
+    expect(tickFits(300, window, 600)).toBe(true);
+    expect(tickFits(300, [5, 5], 600)).toBe(true);
   });
 });
 

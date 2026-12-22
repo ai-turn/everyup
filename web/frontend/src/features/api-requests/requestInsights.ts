@@ -12,7 +12,7 @@ export const RANGE_LABEL: Record<GlobalTimeRange, string> = { '1h': '1시간', '
 export const RECENT_MINUTES = 10;
 
 export interface RecentStats { count: number; errorCount: number; p95: number | null }
-export interface Baseline { errorRate: number | null; p95: number | null }
+export interface Baseline { count: number | null; errorCount: number | null; errorRate: number | null; p95: number | null }
 
 /** 차트의 선택 기간과 무관한 최근 10분 창. */
 export function recentWindow(now = Date.now()): RequestWindow {
@@ -56,7 +56,7 @@ export function fewRequestsText(count: number, errorCount: number): string | nul
  * 오류율이 기준(20%) 이상이면 판정과 별개로 확인 필요(`attention`)이고 `평소 수준`이라 하지 않는다: 평소도 높았다는 것이 지금 괜찮다는 뜻은 아니다.
  * 요청이 없으면 판정하지 않는다. 0건은 "이상 없음"이 아니다(DESIGN.md §2.8). 요청이 `MIN_RATE_REQUESTS`건 미만이어도 판정하지 않는다.
  */
-export function judgeRecent(recent: RecentStats, baseline: Baseline): RecentVerdict {
+export function judgeRecent(recent: RecentStats, baseline: Pick<Baseline, 'errorRate' | 'p95'>): RecentVerdict {
   if (recent.count === 0) return { verdict: null, on: null, errorRate: null, attention: false };
   const errorRate = Math.round((recent.errorCount / recent.count) * 1000) / 10;
   // 표본이 적으면 판정하지 않는다: 몇 건으로는 평소보다 높은지도, 오류율이 높은지도 말할 수 없다(수치는 건수로 쓴다).
