@@ -115,7 +115,7 @@ export function MainLayout() {
       {/* 본문 바로가기: 대상은 본문 스크롤러(<main tabIndex=-1>)라 포커스가 본문 랜드마크로 옮겨 가고, 방향키로 바로 스크롤된다. */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-skip focus:px-4 focus:py-2 focus:bg-accent focus:text-accent-text focus:rounded-lg focus:text-sm focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-skip focus:px-4 focus:py-2 focus:bg-accent focus:text-accent-text focus:rounded-lg focus:text-sm focus:shadow-float"
       >
         본문 바로가기
       </a>

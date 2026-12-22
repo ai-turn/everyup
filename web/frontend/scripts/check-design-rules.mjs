@@ -25,7 +25,19 @@ const RULES = [
   { name: '§1.1 dark: 변형', re: /(?<![\w-])dark:/g, skip: /ChannelPreview\.tsx$/ },
   { name: '§3.2 rounded-2xl 이상', re: /\brounded-(?:2xl|3xl)\b/g },
   { name: '§2.4 400/500/700 외 굵기', re: /\bfont-(?:thin|light|semibold|extrabold|black)\b/g },
-  { name: '§3.5 shadow-sm/lg 외 그림자', re: /\bshadow-(?:md|xl|2xl)\b/g },
+  // 그림자는 면이 정한다: shadow-card·raised·float. 크기 이름 그림자는 §9-24에서 금지했다.
+  { name: '§9.24 크기 이름 그림자 (shadow-card·raised·float 사용)', re: /(?<![\w-])(?:[\w-]+:)*(?:drop-)?shadow-(?:2xs|xs|sm|md|lg|xl|2xl)(?![\w-])/g },
+  { name: '§9.25 font-bold (400·500·600만)', re: /(?<![\w-])font-bold(?![\w-])/g },
+  // 유리 효과·색 번짐(§1.8). 반투명은 면 토큰만 센다: 상태 바탕(crit/15)과 조용한 hover(text/10)는 면이 아니다.
+  { name: '§9.21 backdrop-filter', css: true, re: /(?<![\w-])backdrop-(?:filter|blur|brightness|contrast|saturate|opacity)/g },
+  { name: '§9.21 반투명 면', re: /(?<![\w-])bg-(?:bg|bg-subtle|surface|card|raised|float|sunken)\/[\d[(]/g },
+  // 안쪽 1px 상태 테두리(inset_0_0_0_1px, 요일 칸의 오류)는 번지지 않으므로 세지 않는다.
+  { name: '§9.21 유채색 그림자', re: /(?<![\w-])(?:drop-)?shadow-(?:(?:accent|focus|crit|attn|ok|wait|chart)(?![\w])|\[(?!inset_0_0_0_)[^\]]*var\(--(?:accent|focus|crit|attn|ok|wait|chart))/g },
+  // 선택은 중립 면(SELECTED_CELL)이나 text 밑줄이다(§1.4). 상태 변형과 `selected ? '…accent'` 꼴의 조건식을 본다.
+  // 켜진 토글(Toggle)은 강조색을 쓰는 네 자리의 하나이고, 설치 단계 표시(AddServiceModal)는 고르는 칸이 아니라 진행 위치다.
+  { name: '§9.22 선택을 강조색으로 (SELECTED_CELL 사용)', re: /(?<![\w-])(?:[\w-]+:)*(?:aria-(?:selected|pressed|current|checked)(?:-[\w]+)?|aria-\[[^\]]+\]|data-(?:active|selected|current)|(?:has-|peer-|group-)?checked|has-\[[^\]]*checked[^\]]*\]):(?:[\w-]+:)*(?:bg|border(?:-[trblxyse])?|text|ring|outline|shadow|decoration)-accent(?![\w])|\b(?:is)?(?:[aA]ctive|[sS]elected|[cC]urrent|[cC]hecked)\b[^?:'"`]*\?\s*['"`][^'"`]*(?<![\w-])(?:bg|border(?:-[trblxyse])?|text|ring|decoration)-accent(?![\w])/g, skip: /components[\\/]common[\\/]Toggle\.tsx$|AddServiceModal\.tsx$/ },
+  // accent-bg는 차트 주인공 선 아래 채움의 시작색이다(§1.2). 차트는 var(--accent-bg)로 읽으므로 클래스로는 쓰지 않는다.
+  { name: '§9.22 bg-accent-bg', re: /(?<![\w-])bg-accent-bg(?![\w-])/g },
   { name: '§9.8 confirm()', re: /\bconfirm\(/g },
   // 겹침 순서는 index.css의 --z-index-* 이름(z-overlay, z-popover …) 하나로 정한다(§7). 숫자·임의값 z는 순서를 다시 흩뜨린다.
   { name: '§7 숫자 z-index (z-overlay 등 이름 사용)', re: /(?<![\w-])(?:[\w-]+:)*-?z-(?:\d+|\[[^\]]+\])(?![\w-])/g },
@@ -60,9 +72,8 @@ const RULES = [
   // 표는 고정 최소 폭 + 가로 스크롤 대신 열 역할·우선순위(§4.5)로 목록 폭에 맞춘다. e2e no-overflow가 화면에서 같은 것을 잰다.
   { name: '§3.9 data-scroll-x 없는 가로 스크롤', re: /^(?!.*data-scroll-x).*(?<![\w-])overflow-(?:x-)?auto(?![\w-])/g },
   { name: '§3.9 표의 고정 최소 폭', re: /<table[^>]*(?<![\w-])min-w-/g },
-  // 부채 — 현재 건수가 상한 (§10)
-  // 18px 이상 원시 크기: 모바일 헤더 로고 워드마크·로그인 워드마크·모바일 설정 h1·404 숫자만. 숫자는 type-kpi/stat(§2.2)
-  { name: '§2.2 text-lg 이상 원시 크기', re: /\btext-(?:lg|xl|[2-6]xl)\b/g, max: 2 },
+  // 18px 이상 글자는 역할(type-page-title, type-kpi)로만 쓴다(§2.2).
+  { name: '§2.2 text-lg 이상 원시 크기', re: /\btext-(?:lg|xl|[2-6]xl)\b/g },
   // 간격 체계(§3.7, §10) — 2026-11-21 P0~P5에서 래칫으로 0건까지 내리고 P6에서 금지로 옮겼다.
   // S1 임의값 간격. 뷰포트 비율(명령 팔레트의 pt-[18vh])만 허용한다.
   { name: '§3.7 S1 임의값 간격', re: /(?<![\w-])-?(?:m[trblxyse]?|p[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[/g, skip: /CommandPalette\.tsx$/ },
@@ -126,10 +137,39 @@ function rootMargins(file, text) {
   return hits;
 }
 
+// 요소의 안팎을 보는 규칙. 한 파일의 JSX 중첩만 본다: 카드 안에 그린 컴포넌트가 제 파일에서 또 카드를 그리는 것은 잡지 못한다.
+const NESTED_CARD = { name: '§9.23 카드 안 카드·카드로 감싼 표' };
+// 이전 개요(OverviewPage의 오류 로그 막대)가 아직 main에 있다. 새 개요가 머지되면 pending을 지워 켠다.
+const STAT_PICTURE = { pending: true, name: '§9.26 수치 카드 안 그림 (업타임 띠만)' };
+const CARDS = new Set(['StatCard', 'ChartCard']);
+const TABLES = new Set(['table', 'ResourceTable']);
+function nesting(file, text) {
+  const found = { card: [], picture: [] };
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const attrOf = (el, name) => el.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === name);
+  const walk = (node, inCard, inStat) => {
+    const el = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : null;
+    if (el) {
+      const tag = el.tagName.getText(sf);
+      const at = `${file}:${sf.getLineAndCharacterOfPosition(el.getStart(sf)).line + 1}`;
+      const card = CARDS.has(tag) || /(?<![\w-])surface-card(?![\w-])/.test(attrOf(el, 'className')?.initializer?.getText(sf) ?? '');
+      if (inCard && (card || TABLES.has(tag))) found.card.push(at);
+      const chart = attrOf(el, 'chart');
+      const stat = tag === 'Stat' || tag === 'StatCard' || tag === 'Tile';
+      if ((stat && chart && !/<UptimeStrip\b/.test(chart.getText(sf))) || (inStat && /^(?:svg|Bars|Sparkline\w*|\w+Chart)$/.test(tag))) found.picture.push(at);
+      inCard ||= card;
+      inStat ||= tag === 'StatCard';
+    }
+    ts.forEachChild(node, (child) => walk(child, inCard, inStat));
+  };
+  walk(sf, false, false);
+  return found;
+}
+
 const files = readdirSync(src, { recursive: true }).filter((f) => /\.(?:tsx?|css)$/.test(f));
 const hits = new Map(RULES.map((r) => [r, []]));
 
-hits.set(S5, []);
+for (const rule of [S5, NESTED_CARD, STAT_PICTURE]) hits.set(rule, []);
 for (const file of files) {
   const text = readFileSync(path.join(src, file), 'utf8');
   text.split('\n').forEach((line, i) => {
@@ -144,12 +184,22 @@ for (const file of files) {
       }
     }
   });
-  if (file.endsWith('.tsx')) hits.get(S5).push(...rootMargins(file, text));
+  if (file.endsWith('.tsx')) {
+    hits.get(S5).push(...rootMargins(file, text));
+    const found = nesting(file, text);
+    hits.get(NESTED_CARD).push(...found.card);
+    hits.get(STAT_PICTURE).push(...found.picture);
+  }
 }
 
 let failed = false;
 for (const [rule, at] of hits) {
   const max = rule.max ?? 0;
+  if (rule.pending) {
+    if (at.length) console.log(`… ${rule.name}: ${at.length}건 (아직 실패시키지 않음)\n    ${at.join('\n    ')}`);
+    else console.log(`↓ ${rule.name}: 0건 — check-design-rules.mjs의 pending을 지워 켤 것`);
+    continue;
+  }
   if (at.length > max) {
     failed = true;
     console.error(`✗ ${rule.name}: ${at.length}건 (상한 ${max})`);

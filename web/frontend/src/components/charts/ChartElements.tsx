@@ -93,7 +93,7 @@ export function ChartKeyboardReadout({ children, srOnly = false }: { children?: 
   return (
     // srOnly: 동시 커서(TimeReadout)가 같은 값을 화면에 띄우는 차트는 낭독만 한다 — 상자가 둘 겹치지 않게.
     <p aria-live="polite" className={children && !srOnly
-      ? 'pointer-events-none absolute top-0 right-2 max-w-[calc(100%-3.5rem)] rounded-lg border border-border bg-surface px-2 py-1 type-caption tabular-nums text-text-muted shadow-lg'
+      ? 'pointer-events-none absolute top-0 right-2 max-w-[calc(100%-3.5rem)] rounded-lg surface-float px-2 py-1 type-caption tabular-nums text-text-muted'
       : 'sr-only'}>
       {children}
     </p>
@@ -295,7 +295,7 @@ export function ChartTooltip({
     <div
       // 상자는 내용만큼 넓어지고 20rem에서 멈춘다. 시리즈 이름은 한 줄이고 넘치면 말줄임이다: 줄바꿈을 허용하면 값 칸에 밀린 이름 칸이
       // 한 글자 폭까지 눌려 `/v1/orders`가 세로로 쪼개졌다(메트릭 보드의 좁은 카드).
-      className={`max-w-80 rounded-lg border border-border bg-surface shadow-lg ${compact ? 'px-2 py-1.5 type-caption' : 'min-w-36 px-3 py-2 type-control'}`}
+      className={`max-w-80 rounded-lg surface-float ${compact ? 'px-2 py-1.5 type-caption' : 'min-w-36 px-3 py-2 type-control'}`}
     >
       <p className={`${compact ? 'mb-1' : 'mb-2'} type-caption tabular-nums`} style={{ color: theme.tickColor }}>
         {labelFormatter ? labelFormatter(label) : typeof label === 'number' ? formatTimeLabel(label) : label}
