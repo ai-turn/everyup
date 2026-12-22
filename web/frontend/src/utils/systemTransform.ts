@@ -171,7 +171,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '디스크',
       unit: '%',
       yMax: 100,
-      caption: caption(latest?.diskMount ? { text: latest.diskMount, code: true } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
+      caption: caption(latest?.diskMount ? { text: `마운트 ${latest.diskMount}`, code: true } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
       window,
       data,
       series: [{ key: 'diskUsage', label: '사용률', color: SERIES.primary }],
