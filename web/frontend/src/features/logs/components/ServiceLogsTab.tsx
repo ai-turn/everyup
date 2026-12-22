@@ -11,7 +11,7 @@ import {
 import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
-  levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, type TooltipPayloadItem,
+  levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, SELECTED_AREA, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
 import { useBreakpoint } from '../../../hooks/useMediaQuery';
@@ -195,10 +195,9 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
               /></CardTooltip>
             )} />
             <ActiveBucketSync onChange={syncHovered} />
-            {/* 고른 구간은 강조색 바탕과 테두리로 감싼다. 다른 막대를 흐리게(0.35) 하던 때는 흐린 막대가 3:1 아래로 떨어져 읽히지 않았다. */}
+            {/* 고른 구간은 중립 채움과 테두리로 감싼다(SELECTED_AREA). 다른 막대를 흐리게(0.35) 하던 때는 흐린 막대가 3:1 아래로 떨어져 읽히지 않았다. */}
             {emphasized !== null && emphasized !== undefined && (
-              <ReferenceArea x1={emphasized - bucketMs / 2} x2={emphasized + bucketMs / 2} ifOverflow="hidden"
-                fill="var(--accent)" fillOpacity={0.12} stroke="var(--accent)" strokeWidth={1} />
+              <ReferenceArea x1={emphasized - bucketMs / 2} x2={emphasized + bucketMs / 2} ifOverflow="hidden" {...SELECTED_AREA} />
             )}
             {LEVEL_BAR.map((l) => (
               // 막대는 shape가 레벨 표지로 그리고, 쌓인 칸 사이에 1px 틈을 둔다. 값 상자 견본도 같은 표지다.

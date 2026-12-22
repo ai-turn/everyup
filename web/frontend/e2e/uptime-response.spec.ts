@@ -60,7 +60,7 @@ test('collection gaps break the line and only confirmed incidents receive outage
   }]);
   await page.goto('./servers/server-1/monitors/http-monitor');
   const card = cardFor(page);
-  const curve = card.locator('.recharts-line-curve');
+  const curve = card.locator('.recharts-line:not(.chart-hero-glow) .recharts-line-curve');
   await expect(curve).toBeVisible();
   expect(((await curve.getAttribute('d')) ?? '').match(/M/g)).toHaveLength(2);
   await expect(card.locator('.response-outage')).toHaveCount(1);
