@@ -86,17 +86,23 @@ test.describe(`${DESKTOP.width}px server add panel`, () => {
   });
 });
 
-// 사이드바의 환경 설정 하위 항목은 하위 페이지에서 저절로 펼쳐진다. 펼친 채로도 낮은 노트북 화면(1280×768, 데모 상자 포함)에서 nav가 스크롤하지 않는다(DESIGN.md §3.4).
+// 낮은 노트북 화면(1280×768, 데모 상자 포함)에서 메뉴와 서버 상태는 스크롤 없이 보인다. 하위 페이지에서 환경 설정이 저절로 펼쳐지면
+// 서버 상태 묶음의 끝만 스크롤로 밀리고, 메뉴는 마지막 하위 항목까지 모두 보인다(DESIGN.md §3.4).
 test.describe('1280x768 sidebar', () => {
   test.use({ viewport: { width: 1280, height: 768 }, colorScheme: 'light' });
 
-  test('the menu with the settings sub-items fits without scrolling', async ({ page }) => {
+  test('the menu and server states fit without scrolling, and expanded sub-items stay in view', async ({ page }) => {
+    await page.goto('./servers');
+    await expect(page.getByRole('navigation', { name: '서버 상태' }).getByRole('link').last()).toHaveText('대기2대');
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.locator('aside [data-scroll-y]').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+
     await page.goto('./settings/audit');
     const nav = page.getByRole('navigation', { name: '주 메뉴' });
     await expect(nav.getByRole('link', { name: '감사 로그', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('#main-content :is(h1, h2)').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    expect(await nav.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+    await expect(nav.getByRole('link', { name: '점검 시간', exact: true })).toBeInViewport({ ratio: 1 });
     await expect.poll(() => overflowing(page), { timeout: 3000 }).toEqual([]);
   });
 });

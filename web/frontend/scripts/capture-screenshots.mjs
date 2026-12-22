@@ -94,16 +94,14 @@ async function captureHero(browser) {
     const footerHeight = footer ? footer.getBoundingClientRect().height : 0;
     const mainHeight = bottom + 20 /* sm:py-5 */ + footerHeight;
 
-    // nav는 flex-1이라 늘어나므로 항목의 실제 끝을 재고, 그 아래 고정 블록만 더한다.
+    // 스크롤 영역은 flex-1이라 늘어나므로 그 안 블록의 실제 끝을 재고, 그 아래 고정 블록만 더한다.
     const aside = document.querySelector('aside');
-    const nav = aside?.querySelector('nav');
+    const nav = aside?.querySelector('[data-scroll-y]');
     const navItems = nav ? [...nav.children] : [];
     const navBottom = navItems.length
       ? Math.max(...navItems.map((el) => el.getBoundingClientRect().bottom))
       : 0;
-    const tail = aside && aside.lastElementChild !== nav
-      ? aside.lastElementChild.getBoundingClientRect().height
-      : 0;
+    const tail = nav ? aside.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom : 0;
     const asideHeight = navBottom ? navBottom + tail : 0;
 
     return Math.ceil(Math.max(mainHeight, asideHeight));

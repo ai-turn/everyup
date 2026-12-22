@@ -6,7 +6,7 @@ export function BrandMark() {
   return (
     <span className="inline-flex items-center gap-1 text-text">
       <img src={logo} alt="" className="h-6 w-6 object-contain" />
-      <span className="type-card-title">EveryUp</span>
+      <span className="type-section-title">EveryUp</span>
     </span>
   );
 }

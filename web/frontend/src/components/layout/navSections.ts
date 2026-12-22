@@ -2,7 +2,7 @@
 // AppHeader의 첫 크럼이 모두 이 표를 읽는다(DESIGN.md §3.4).
 //
 // 예전에는 다섯 곳이 각자 목록을 갖고 있어서 라벨이 갈렸다(`환경설정`·`설정`·`환경 설정`).
-// 화면마다 다른 표현(사이드바의 개요 배지와 `/#attention` 링크, 팔레트의 "홈" 표시)은 각 컴포넌트가 가진다.
+// 화면마다 다른 표현(사이드바의 서버 수, 팔레트의 "홈" 표시)은 각 컴포넌트가 가진다.
 import { Bell, Ellipsis, LayoutDashboard, Server, Settings, type LucideIcon } from 'lucide-react';
 
 export interface NavTarget {
