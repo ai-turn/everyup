@@ -18,13 +18,13 @@ export function UptimeTargetCard({
 }: UptimeTargetCardProps) {
   return (
     // ponytail: stretched link — 카드 전체가 링크지만 상태 토글은 <a> 밖에 둔다
-    // 선택한 카드는 체크 상자만이 아니라 테두리와 바탕으로도 보인다.
-    <article data-layout-card className="card-interactive relative flex flex-col gap-heading rounded-xl border border-border bg-surface p-4 has-[input:checked]:border-accent has-[input:checked]:bg-surface-hover">
+    // 선택한 카드는 체크 상자만이 아니라 올라온 면과 3:1 선으로도 보인다(card-interactive의 :has(input:checked)).
+    <article data-layout-card className="card-interactive relative flex flex-col gap-heading surface-card p-5">
       <ResourceCardHeader
         title={
           // 이름은 자르지 않고 줄을 바꾼다. 잘린 제목 상자가 링크의 포커스 링도 함께 잘랐다.
           <h3 className="type-card-title text-text wrap-anywhere">
-            <Link to={to} state={returnTo ? { returnTo } : undefined} className="after:absolute after:inset-0 after:rounded-xl">{title}</Link>
+            <Link to={to} state={returnTo ? { returnTo } : undefined} className="after:absolute after:inset-0 after:rounded-card">{title}</Link>
           </h3>
         }
         subtitle={subtitle}

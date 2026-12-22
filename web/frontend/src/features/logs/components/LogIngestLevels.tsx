@@ -82,11 +82,11 @@ export function LogIngestLevels(source: Source) {
     // data-editing: DetailMeta가 이 행을 전체 폭으로 펴고 라벨을 위에 둔다.
     <div data-editing className="flex flex-col gap-label">
       {/* 여러 개를 고르는 칸은 체크박스다(DESIGN.md §4.1 다중 선택). 강조색 채움은 저장 한 곳에만 쓴다: 고른 레벨까지
-          채우면 저장과 같은 모양이라 무엇이 주 버튼인지 읽히지 않았다(디자인 점검 K). 고른 칸은 체크와 1px 강조선이 말한다. */}
+          채우면 저장과 같은 모양이라 무엇이 주 버튼인지 읽히지 않았다(디자인 점검 K). 고른 칸은 체크와 3:1 중립 선이 말한다(선택은 강조색이 아니다, §1.4). */}
       <fieldset className="flex flex-wrap gap-1.5">
         <legend className="sr-only">수집할 로그 레벨</legend>
         {LEVELS.map(l => (
-          <label key={l} className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 font-mono text-xs text-text transition-colors hover:bg-surface-hover has-checked:border-accent max-sm:h-11">
+          <label key={l} className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-border px-3 font-mono text-xs text-text-muted transition-colors hover:border-border-strong hover:text-text has-checked:border-control has-checked:bg-raised has-checked:text-text max-sm:h-11">
             <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={draft.includes(l)}
               onChange={(event) => setDraft(event.target.checked ? [...draft, l] : draft.filter(x => x !== l))} />
             {l}

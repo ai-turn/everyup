@@ -62,9 +62,9 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
         {(!address.valid || edited) && <ConnectionAddressField address={addressField}
           hint="신호를 보낼 서버에서 닿는 주소입니다. EVERYUP_PUBLIC_URL을 설정하면 입력하지 않아도 됩니다." />}
         {/* 안쪽 버튼은 작은 크기와 작은 모서리다. 상자 안의 상자가 바깥 상자보다 더 둥글지 않게 한다. */}
-        <div className="flex items-center gap-2 rounded-md bg-surface-hover py-1.5 pr-1.5 pl-3">
+        <div className="flex items-center gap-2 surface-sunken py-1.5 pr-1.5 pl-3">
           <code data-push-url className="min-w-0 flex-1 break-all font-mono text-xs text-text">{url}</code>
-          <CopyButton onCopy={() => copy(url)} title="신호 주소 복사" className={`${ICON_ACTION_SM} rounded-sm`} />
+          <CopyButton onCopy={() => copy(url)} title="신호 주소 복사" className={`${ICON_ACTION_SM} rounded-md`} />
         </div>
         <details open={!monitor.lastPushAt} className="group">
           {/* 브라우저 기본 삼각형 대신 다른 접힘(DetailMeta)과 같은 회전 화살표와 hover다. */}
@@ -77,7 +77,7 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
               <SegmentedControl options={EXAMPLES} value={example} onChange={setExample} ariaLabel="명령 예시" />
               <CopyButton onCopy={() => copy(command)} title="명령 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
             </div>
-            <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{command}</pre>
+            <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono text-xs text-text">{command}</pre>
           </div>
         </details>
       </div>

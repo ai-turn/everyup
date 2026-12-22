@@ -87,7 +87,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
 
   let content;
   if (loading && !refreshing) {
-    content = <Skeleton className="h-64 rounded-xl" />;
+    content = <Skeleton className="h-64" />;
   } else if (error) {
     content = <LoadErrorBanner inline title="트레이스를 불러오지 못했습니다" message={error} onRetry={() => setRetryKey(key => key + 1)} />;
   } else if (!traces || traces.length === 0) {
@@ -98,7 +98,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
     content = (
       <div aria-busy={refreshing} className={`@container table-bleed transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
         {/* 좁은 화면에서는 이름 열만 두고 소요·Span·시작을 이름 아래로 내린다(요청 표와 같은 방식). 537px 표가 잘렸다. */}
-        <table aria-label="트레이스 목록" className="w-full table-fixed type-control">
+        <table aria-label="트레이스 목록" className="w-full table-fixed border-b border-border type-control">
           <thead>
             <tr className="border-b border-border">
               <th scope="col" className={HEAD_CELL}>트레이스</th>
@@ -112,8 +112,8 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
             {traces.map(trace => (
               // 행을 여는 것은 첫 칸의 버튼(data-row-link)이다. 행 빈 곳을 눌러도 그 버튼을 누른다(§4.5).
               // 예전의 tr tabIndex는 키보드로 닿아도 버튼으로 읽히지 않아, 상세 패널이 열린다는 것을 알 수 없었다.
-              <tr key={trace.traceId} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover">
-                <td className="min-w-0 px-4 cell">
+              <tr key={trace.traceId} {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover">
+                <td className="min-w-0 px-4 cell [&_button]:-my-1.5 max-sm:[&_button]:-my-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Tooltip content={trace.name} overflow>
                       <Button type="button" variant="text" size="sm" data-row-link aria-haspopup="dialog"

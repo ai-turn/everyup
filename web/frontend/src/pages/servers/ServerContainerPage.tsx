@@ -105,8 +105,8 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
       <div role="status" className="space-y-group">
         <span className="sr-only">컨테이너 정보를 불러오는 중…</span>
         <Skeleton className="h-8 w-48 rounded-lg" />
-        <Skeleton className="h-10 rounded-lg" />
-        <Skeleton className="h-64 rounded-lg" />
+        <Skeleton className="h-10 rounded-control" />
+        <Skeleton className="h-64 rounded-card" />
       </div>
     );
   }

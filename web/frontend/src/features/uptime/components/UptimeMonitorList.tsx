@@ -43,7 +43,7 @@ function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, 
 }) {
   const busy = (action: string) => disabled && verb !== action;
   return (
-    <div ref={barRef} role="region" aria-label="선택한 대상 작업" className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2">
+    <div ref={barRef} role="region" aria-label="선택한 대상 작업" className="flex flex-wrap items-center gap-2 surface-card px-5 py-2">
       <p className="mr-auto type-body text-text"><span className="font-medium tabular-nums">{count}</span>개 선택</p>
       <Button size="sm" variant="secondary" disabled={busy('일시정지') || !canPause} loading={verb === '일시정지'} onClick={onPause}>
         <Pause />일시정지

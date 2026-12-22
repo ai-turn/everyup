@@ -132,7 +132,7 @@ export function UptimeTargets(props: Props) {
   // 이전에는 다섯 열이 @3xl 한 지점에서 함께 사라졌다. @lg 미만(1열)에서는 상태 열도 이름 줄 오른쪽으로 접고, 행은 세 줄이다:
   // 이름·상태 / 체크 주소 / 업타임·응답. 방식·확인 주기와 최근 체크는 상세가 말한다(2026-12-18: 다섯 줄이 쌓여 390px에 대상 하나만 읽혔다).
   return <div className="@container table-bleed">
-    <table aria-label="업타임 모니터" className="w-full table-fixed text-left type-control">
+    <table aria-label="업타임 모니터" className="w-full table-fixed border-b border-border text-left type-control">
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
       <thead className={`border-b border-border ${STACKED_HEAD}`}><tr>
         {isAdmin && <th scope="col" className="w-10 pt-2.5 pb-2 pl-4"><span className="sr-only">선택</span></th>}
@@ -145,7 +145,7 @@ export function UptimeTargets(props: Props) {
         {isAdmin && <th scope="col" className="w-14 px-1 pt-2.5 pb-2 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
       </tr></thead>
       <tbody>{targets.map((monitor) => (
-        <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover has-[input:checked]:bg-surface-hover">
+        <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover has-[input:checked]:bg-surface-hover">
           {/* 체크 상자는 첫 줄 글자(20px 줄)의 가운데에 선다. 칸 전체가 누르는 자리다. */}
           {isAdmin && <td className="p-0"><label className="flex cursor-pointer py-3.5 pl-4">{checkbox(monitor)}</label></td>}
           <td className="min-w-0 px-4 py-3">
