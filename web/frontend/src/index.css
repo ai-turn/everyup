@@ -72,6 +72,22 @@
   --color-scrim: var(--scrim);
   /* 중립 버튼(secondary·quiet·IconButton)의 누름 채움. 값은 border와 같지만 경계선 토큰을 채움으로 빌려 쓰지 않게 역할 이름을 따로 둔다. */
   --color-surface-active: var(--border);
+  /* 면의 네 단(DESIGN.md §1.8). 값은 tokens.css 끝의 두 묶음이 테마 토큰에서 계산한다.
+     bg-card·bg-raised·bg-float는 단색이다. 카드·올라온 면의 위→아래 명암과 테두리까지 한 번에 쓰려면 surface-card·surface-raised·surface-float다. */
+  --color-card: var(--card);
+  --color-card-top: var(--card-top);
+  --color-raised: var(--raised);
+  --color-raised-top: var(--raised-top);
+  --color-float: var(--float);
+  --color-sunken: var(--sunken);
+  --color-edge: var(--edge);
+  --color-highlight: var(--highlight);
+  --color-hover-fill: var(--hover-fill);
+  /* 그림자는 단을 말할 뿐이다(DESIGN.md §3.5). 카드·올라온 면은 안쪽 1px edge(레이아웃을 밀지 않는 테두리) + 안쪽 위쪽 1px highlight + 바깥 그림자,
+     떠 있는 면은 바깥 1px edge + 그림자다. Tailwind의 크기 이름(shadow-sm·md·lg)은 쓰지 않는다. */
+  --shadow-card: inset 0 0 0 1px var(--edge), inset 0 1px 0 0 var(--highlight), var(--card-drop);
+  --shadow-raised: inset 0 0 0 1px var(--edge), inset 0 1px 0 0 var(--highlight), var(--raised-drop);
+  --shadow-float: 0 0 0 1px var(--edge), var(--float-drop);
 }
 
 @theme {
@@ -105,14 +121,18 @@
     50% { opacity: 0.5; }
   }
 
-  /* 모서리(G안): 패널·카드도 8px이다. rounded-xl(원래 12px)을 8px로 낮춰 카드와 버튼의 모서리가 같은 계열이 되게 한다. */
+  /* 모서리(DESIGN.md §3.2, 2026-12-22): 카드·대화 상자 16px(rounded-card), 버튼·입력·메뉴 10px(rounded-control).
+     그 안의 칸은 안쪽 반경 = 바깥 반경 − 간격으로 rounded-lg(8)·rounded-md(6)를 쓴다.
+     rounded-xl은 옛 카드(8px)가 아직 쓰고 있어 8px로 남긴다. 화면을 옮기면서 rounded-card로 바꾼다. */
   --radius-xl: 0.5rem;
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
 
   /* 본문 크기는 13px이다(G안). text-sm을 다시 정의하므로 type-body·type-label·type-control·버튼이 함께 13px이 된다. */
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
 
-  /* 굵기는 normal 400 / medium 500 / bold 700, 그리고 제목 역할 유틸리티 안의 600이다(DESIGN.md §2.4). 400 아래는 쓰지 않는다. */
+  /* 굵기는 400 / 500 / 600 세 단계다(DESIGN.md §2.4, 2026-12-22). 700과 400 아래는 쓰지 않는다. */
 
   /* 9. 간격 관계 토큰(DESIGN.md §3.7). 숫자 스케일(gap-4 등)은 그대로 두고 관계 이름을 덧붙인다 — 숫자 스케일은
      w-*·h-*·inset-*도 쓰므로 지우면 크기 클래스가 깨진다. gap-heading, space-y-label, mt-intra처럼 쓴다.
@@ -135,12 +155,39 @@
 }
 
 /* 크기·행간·굵기를 역할별로 묶는다. 색·여백·정렬은 컨테이너에서 정한다. */
-/* G안 제목은 600이다. Pretendard는 가변이라 한글·라틴 모두 600을 그대로 그린다. */
+/* 페이지 제목 28/36/500(DESIGN.md §2.2, 2026-12-22, 그전 24/600). 크기가 섹션 제목(16/600)보다 커서 500으로도 무겁다. */
 @utility type-page-title {
-  font-size: var(--text-2xl);
-  line-height: 2rem;
-  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 2.25rem;
+  font-weight: var(--font-weight-medium);
   letter-spacing: -0.02em;
+}
+
+/* 면 세 단의 정본(DESIGN.md §1.8·§3.5). 카드는 반경까지 정하고, 올라온 면·떠 있는 면은 놓이는 자리가 반경을 정한다.
+   카드·올라온 면은 위→아래로 아주 약한 명암이 있다(밝은 테마는 같은 색이라 없다). 강제 색상 모드는 바탕과 그림자를 지우므로
+   카드·떠 있는 면은 글자색 1px 외곽선으로 윤곽을 남긴다(올라온 면은 SELECTED_CELL·버튼이 각자 강제 색상 모양을 갖는다). */
+@utility surface-card {
+  background-color: var(--card);
+  background-image: linear-gradient(var(--card-top), var(--card));
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+@utility surface-raised {
+  background-color: var(--raised);
+  background-image: linear-gradient(var(--raised-top), var(--raised));
+  box-shadow: var(--shadow-raised);
+}
+@utility surface-float {
+  background-color: var(--float);
+  box-shadow: var(--shadow-float);
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
 }
 
 @utility table-row-link {
@@ -397,17 +444,18 @@
   margin-top: 0.125rem;
 }
 
-/* 본문 섹션 제목(h2): 16px 600. 그 안의 카드·차트 제목(h3, type-card-title 16px 500)과 크기가 같고 굵기가 한 단계 위다.
-   2026-12-05까지 14px라 h2가 그 아래 h3보다 작아 위계가 뒤집혀 있었다(서버 개요의 인프라 → CPU). */
+/* 본문 섹션 제목(h2)·대화 상자·패널 제목: 16px 600. 카드 머리(type-card-title 13/500 text-muted)보다 크고 굵다. */
 @utility type-section-title {
   font-size: var(--text-base);
   line-height: 1.5rem;
   font-weight: 600;
 }
 
+/* 카드 머리(수치·차트·업타임 카드의 이름), 카드 안 하위 제목: 13/20/500(2026-12-22, 그전 16/500). 카드 머리의 색은 text-muted이고
+   호출부(StatCard·ChartCard·Stat)가 정한다: 이 유틸리티는 크기·굵기만 묶는다. */
 @utility type-card-title {
-  font-size: var(--text-base);
-  line-height: 1.5rem;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
   font-weight: var(--font-weight-medium);
 }
 
@@ -456,9 +504,10 @@
 /* 숫자 표시(DESIGN.md §2.2). KPI 카드·요약 줄의 대표 수치는 kpi, 목록 카드 안의 작은 통계는 stat.
    둘 다 500 + 고정폭 숫자 — 화면마다 16~30px, 400~700으로 갈라져 있던 것을 둘로 모았다. */
 @utility type-kpi {
-  font-size: var(--text-2xl);
-  line-height: 2rem;
+  font-size: 1.75rem;
+  line-height: 2.25rem;
   font-weight: var(--font-weight-medium);
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -643,20 +692,23 @@ body {
   }
 }
 
-/* 클릭 가능한 카드 hover (정본) — 상세는 DESIGN.md §3.6. 테두리와 바탕만 바꾼다.
-   2026-12-07까지 2px 들어 올렸는데, 뜻 없는 움직임이라 뺐다.
+/* 클릭 가능한 카드(카드 보기의 항목) hover (정본) — 상세는 DESIGN.md §3.6. 카드 면(surface-card)과 함께 쓰고,
+   hover에는 테두리를 control-border로, 채움을 올라온 면으로 한 단 올린다. 들어 올리지 않는다(뜻 없는 움직임, 2026-12-07).
+   옛 카드처럼 border를 가진 요소에서는 테두리 색도 같이 올린다(화면을 옮기기 전까지).
    Tailwind hover: 변형과 동일하게 (hover: hover) 안에 둬서 터치 기기에 hover가 눌러붙지 않게 한다. */
 @layer utilities {
   .card-interactive {
-    transition-property: border-color, background-color;
+    transition-property: border-color, background-color, box-shadow;
     transition-duration: 150ms;
     transition-timing-function: var(--default-transition-timing-function);
   }
 
   @media (hover: hover) {
     .card-interactive:hover {
-      border-color: color-mix(in oklab, var(--accent) 40%, transparent);
-      background-color: var(--surface-hover);
+      border-color: var(--control-border);
+      background-color: var(--raised);
+      background-image: linear-gradient(var(--raised-top), var(--raised));
+      box-shadow: inset 0 0 0 1px var(--control-border), inset 0 1px 0 0 var(--highlight), var(--raised-drop);
     }
   }
 }

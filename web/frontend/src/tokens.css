@@ -413,6 +413,43 @@
   color-scheme: light;
 }
 
+/* 면의 네 단(DESIGN.md §1.8): 바탕 → 카드 → 올라온 면 → 떠 있는 면, 그리고 눌린 바탕. 테마마다 새 색을 정하지 않고
+   위 테마 블록의 bg·text·surface·border·scrim에서 계산한다. 밝은 계열과 어두운 계열의 두 묶음만 있고, 새 테마는 이 규칙을 물려받는다.
+   - 선택자는 :where()라 명시도가 0이다. 밝은 묶음(:root 포함)을 먼저, 어두운 묶음을 뒤에 두어 어두운 테마에서 뒤 묶음이 이긴다.
+     [data-theme='이름'] { 꼴로 쓰지 않는다: check-theme-contrast.mjs가 그 꼴을 테마 블록으로 읽는다.
+   - 카드는 surface가 아니라 bg에서 계산한다: Mocha·Tokyo Night·Gruvbox Dark는 surface가 bg보다 어둡다.
+   - 밝은 계열은 흰 면이 더 밝아질 수 없어 명암 대신 선(edge = border)과 옅은 그림자로 깊이를 낸다. 위쪽 밝은 선은 없다.
+   - *-drop은 바깥 그림자만이다. index.css의 shadow-card·shadow-raised·shadow-float가 여기에 테두리(edge)와 위쪽 밝은 선(highlight)을 안쪽 그림자로 더한다.
+   check-theme-contrast.mjs가 이 두 묶음을 읽어 여덟 테마의 새 면 위 대비를 잰다. */
+:where(:root, [data-theme='light'], [data-theme='latte'], [data-theme='solarized-light']) {
+  --card: var(--surface);
+  --card-top: var(--surface);
+  --raised: var(--surface);
+  --raised-top: var(--surface);
+  --float: var(--surface);
+  --sunken: var(--surface-hover);
+  --edge: var(--border);
+  --highlight: transparent;
+  --hover-fill: var(--surface-hover);
+  --card-drop: 0 1px 2px color-mix(in oklab, var(--text) 6%, transparent);
+  --raised-drop: 0 1px 2px color-mix(in oklab, var(--text) 10%, transparent);
+  --float-drop: 0 8px 24px color-mix(in oklab, var(--text) 12%, transparent);
+}
+:where([data-theme='dark'], [data-theme='mocha'], [data-theme='dracula'], [data-theme='tokyo-night'], [data-theme='gruvbox-dark']) {
+  --card: color-mix(in oklab, var(--bg), var(--text) 5%);
+  --card-top: color-mix(in oklab, var(--bg), var(--text) 7%);
+  --raised: color-mix(in oklab, var(--bg), var(--text) 8%);
+  --raised-top: color-mix(in oklab, var(--bg), var(--text) 10%);
+  --float: color-mix(in oklab, var(--bg), var(--text) 7%);
+  --sunken: var(--bg);
+  --edge: color-mix(in oklab, var(--text) 9%, transparent);
+  --highlight: color-mix(in oklab, var(--text) 6%, transparent);
+  --hover-fill: color-mix(in oklab, var(--text) 4%, transparent);
+  --card-drop: 0 1px 3px var(--scrim);
+  --raised-drop: 0 1px 2px var(--scrim);
+  --float-drop: 0 12px 32px var(--scrim);
+}
+
 /* 고대비 설정(prefers-contrast: more). 글자·경계 토큰만 테마마다 올리고 색(강조·상태·차트)은 그대로 둔다.
    - text-muted는 놓이는 모든 면(bg·bg-subtle·surface·surface-hover) 위 7:1(AAA)까지 명도만 옮겼다. 이미 넘는 테마는 그대로다.
      text-faint는 text-muted와 같게 둔다: 고대비에서는 글자 위계를 두 단(text, 보조)으로 줄인다.

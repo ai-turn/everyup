@@ -60,7 +60,7 @@ export function ChartCard({
     // 폭 기준(@container)은 카드가 아니라 머리와 본문 칸이 갖는다: 컨테이너는 레이아웃을 격리해 subgrid를 끈다.
     // 카드에 두었을 때 alignRows가 동작하지 않아, 설명 줄이 없는 네트워크 카드의 플롯이 옆 카드보다 11px 높았다.
     // 같은 줄 카드는 높이가 같다(DESIGN.md §4.2): 격자 칸을 채운다(h-full, alignRows는 subgrid 두 칸). 범례·표는 플롯 아래에 붙고 남는 높이는 카드 맨 아래가 갖는다.
-    <section id={id} tabIndex={id ? -1 : undefined} data-layout-card={bare ? undefined : ''} className={`scroll-mt-5 ${bare ? '' : `p-4 sm:p-6 ${chartCardClass}`} ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex h-full flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${className}`}>
+    <section id={id} tabIndex={id ? -1 : undefined} data-layout-card={bare ? undefined : ''} className={`scroll-mt-5 ${bare ? '' : `p-4 sm:p-5 ${chartCardClass}`} ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex h-full flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
@@ -70,7 +70,7 @@ export function ChartCard({
       <div className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
         {title !== undefined && <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : ''}`}>
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
-            <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text ${titleClassName}`}>{title}</Heading>
+            <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text-muted ${titleClassName}`}>{title}</Heading>
             {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
           </div>
         </div>}

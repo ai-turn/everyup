@@ -118,7 +118,7 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
             className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 type-label transition-colors sm:min-h-0 ${
               // 강제 색상 모드는 투명한 밑줄까지 글자색으로 칠해 모든 탭에 밑줄이 생긴다. 시스템 색으로 선택만 남긴다.
               selected
-                ? 'border-accent text-text forced-colors:border-[Highlight]'
+                ? 'border-text text-text forced-colors:border-[Highlight]'
                 : `border-transparent hover:text-text forced-colors:border-[Canvas] ${item.muted ? 'text-text-faint' : 'text-text-muted'}`
             }`}
           >

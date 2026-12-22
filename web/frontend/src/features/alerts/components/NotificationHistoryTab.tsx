@@ -2,7 +2,7 @@ import { useListSearch } from '../../../hooks/useListSearch';
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAgo } from '../../../utils/incidentFormat';
-import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, Stat, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, StatCard, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
 import { dateGroupLabel } from '../../../components/common/tableGroups';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
@@ -67,7 +67,8 @@ const PERIOD_LABELS: Record<PeriodDays, string> = { 1: '최근 24시간', 7: '�
 const RATE_STATE = { warn: { label: '확인 필요', text: 'text-attn-text' }, error: { label: '장애', text: 'text-crit-text' } } as const;
 
 /**
- * 7일 발송 요약 띠: 테두리 하나를 세로선으로 나눈 세 칸(DESIGN.md §3.1 요약 띠). 데스크톱과 모바일이 같이 쓴다.
+ * 7일 발송 요약: 수치 카드 셋(StatCard, DESIGN.md §3.1, 2026-12-22. 그전에는 테두리 하나를 세로선으로 나눈 띠였다). 데스크톱과 모바일이 같이 쓰고,
+ * sm 미만에서는 한 줄에 하나씩 쌓는다(28px 값이 세 칸에 들어가지 않는다).
  * 예전 모바일은 카드 셋이라 320px에서 `1284`가 `128 / 4`로 쪼개졌고, `(7일)`과 실패 보기가 빠져 있었다(alerts#3).
  * 수는 성공만 센다: `발송 (7일)`이라 부르면 발송 이력 탭의 건수(성공 + 실패)와 달라 보였다(alerts#48).
  */
@@ -77,19 +78,13 @@ export function HistorySummary({ stats }: { stats: NotificationStats | null }) {
   const rateState = rateTone === 'warn' || rateTone === 'error' ? RATE_STATE[rateTone] : null;
   const count = (n: number) => stats ? n.toLocaleString('ko-KR') : <NoValue reason="불러오는 중" focusable={false} />;
   return (
-    <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface py-4">
-      <div data-layout-card className="min-w-0 px-3 sm:px-4">
-        <Stat label="성공 (7일)" value={count(totalSent)} />
-      </div>
-      <div data-layout-card className="min-w-0 px-3 sm:px-4">
-        <Stat label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
-      </div>
-      <div data-layout-card className="min-w-0 px-3 sm:px-4">
-        {/* 상태 모양은 라벨 옆에 단어와 함께 둔다. 숫자 뒤의 `▲`는 대시보드에서 "올랐다"로 읽혀 `91% ▲`가 뜻과 반대로 읽혔다. */}
-        <Stat
-          label={rateState && rateTone ? <span className="inline-flex flex-wrap items-center gap-x-2">성공률 (7일)<StatusLight tone={rateTone} label={rateState.label} /></span> : '성공률 (7일)'}
-          value={successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)} />
-      </div>
+    <div className="grid gap-tile sm:grid-cols-3">
+      <StatCard label="성공 (7일)" value={count(totalSent)} />
+      <StatCard label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
+      {/* 상태 모양은 라벨 옆에 단어와 함께 둔다. 숫자 뒤의 `▲`는 대시보드에서 "올랐다"로 읽혀 `91% ▲`가 뜻과 반대로 읽혔다. */}
+      <StatCard
+        label={rateState && rateTone ? <span className="inline-flex flex-wrap items-center gap-x-2">성공률 (7일)<StatusLight tone={rateTone} label={rateState.label} /></span> : '성공률 (7일)'}
+        value={successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)} />
     </div>
   );
 }

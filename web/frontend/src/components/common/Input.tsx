@@ -17,7 +17,7 @@ import { Tooltip } from './Tooltip';
  * 실제 입력(input·textarea)은 sm 미만에서 `max-sm:text-base`(16px)를 덧붙인다. iOS Safari는 16px 미만
  * 입력에 포커스하면 화면을 확대한다. 셸에 넣지 않는 이유: Select 트리거는 버튼이라 확대와 무관하고,
  * 호출부가 넘기는 `text-xs`를 sm 이상에서 덮어쓰게 된다. */
-export const FIELD_SHELL = 'field w-full rounded-lg px-3 text-sm text-text';
+export const FIELD_SHELL = 'field w-full rounded-control px-3 text-sm text-text';
 
 // 터치 화면(sm 미만)에서 44px — Button md와 같은 규칙이라 나란히 놓여도 밑변이 맞는다.
 export const FIELD_HEIGHT = 'h-11 sm:h-10';

@@ -48,7 +48,7 @@ type SelectProps = Omit<ComponentPropsWithoutRef<'select'>, 'size'> & {
 // 꺾쇠 쪽(끝) 여백은 글자 쪽보다 2px 좁다(Button의 아이콘 쪽 여백과 같은 규칙): 16px 아이콘 상자 안의 빈 칸 때문에 같으면 넓어 보였다.
 const TRIGGER_SIZE = {
   md: `${FIELD_SHELL} ${FIELD_HEIGHT} pe-2.5`,
-  sm: 'field w-full rounded-lg px-2.5 pe-2 h-11 sm:h-8 text-xs text-text',
+  sm: 'field w-full rounded-control px-2.5 pe-2 h-11 sm:h-8 text-xs text-text',
 } as const;
 
 /** App-styled listbox that preserves native option and change-event semantics. */
