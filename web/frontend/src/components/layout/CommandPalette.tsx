@@ -13,7 +13,7 @@ import { Activity, AppWindow, ScrollText, Search, ServerIcon, type LucideIcon } 
 export const OPEN_PALETTE_EVENT = 'everyup:command-palette';
 
 /** 셸의 키 표시(사이드바 검색 버튼의 Ctrl K, 팔레트의 Esc)는 이 모양 하나다. */
-export const KBD = 'shrink-0 whitespace-nowrap rounded-md px-1.5 font-sans surface-raised forced-colors:border type-label-sm text-text-faint';
+export const KBD = 'shrink-0 whitespace-nowrap rounded-md surface-raised px-1.5 font-sans type-label-sm text-text-faint';
 
 interface PaletteItem {
   id: string;
