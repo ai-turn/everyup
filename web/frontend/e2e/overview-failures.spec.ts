@@ -44,13 +44,13 @@ test('a request with no answer ends in a retryable failure instead of an endless
   await expect(page.getByRole('link', { name: 'web-01', exact: true })).toBeVisible();
 });
 
-test('a monitor whose 24-hour record fails says so in place of its strip', async ({ page }) => {
+test('a failed 24-hour record query says so in place of every strip (one batch request for all monitors)', async ({ page }) => {
   const state = await uptimeFixture(page);
-  state.failures.set('GET /services/tcp-monitor/metrics/history', 500);
+  state.failures.set('GET /metrics/history', 500);
   await page.goto('./');
   const monitors = page.getByRole('region', { name: '업타임 모니터' });
   await expect(monitors.getByRole('link', { name: /Database/ })).toContainText('기록 확인 불가');
-  await expect(monitors.getByRole('link', { name: /Public API/ })).not.toContainText('기록 확인 불가');
+  await expect(monitors.getByRole('link', { name: /Public API/ })).toContainText('기록 확인 불가');
   await expect(page.getByText(/업타임 기록[^.]* 정보는/)).toBeVisible();
   await expect(refresh(page)).toContainText('갱신 실패');
   // 다시 시도해 성공하면 실패 표시가 사라지고 갱신 시각이 돌아온다.

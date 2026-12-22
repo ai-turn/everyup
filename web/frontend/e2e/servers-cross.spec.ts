@@ -43,8 +43,9 @@ test('the overview and the server list agree on which servers need attention', a
   const rows = attention(page).getByRole('listitem');
   await expect(rows.first()).toBeVisible();
   const listed = await rows.evaluateAll((items) => items.map((item) => ({
-    name: item.querySelector('a > span:first-child span span')?.textContent?.trim() ?? '',
-    state: item.querySelector('a > span:nth-child(2)')?.textContent ?? '',
+    name: item.querySelector('a > span:nth-child(2) > span:first-child')?.textContent?.trim() ?? '',
+    // 상태 단어 열은 없다. 상태는 모양의 접근 이름이 말한다(DESIGN.md §4.8).
+    state: item.querySelector('a [role="img"]')?.getAttribute('aria-label') ?? '',
   })));
   const servers = listed.map((item) => item.name);
   // 장애·확인 필요 서버만 나온다. 대기는 할 일이 있어도 넣지 않는다(상태 칩의 `확인 필요` 수와 어긋나지 않게).
@@ -59,7 +60,7 @@ test('the overview counts servers once, Docker hosts included, and links to the 
   await expect(page.getByText('서버 13대', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '요약' })).toContainText('/ 13');
   await expect(page.locator('main').getByRole('link', { name: '서버 전체 보기' })).toHaveAttribute('href', /\/servers$/);
-  await page.getByRole('region', { name: '요약' }).getByRole('link', { name: '오류 로그', exact: true }).click();
+  await page.getByRole('region', { name: '요약' }).getByRole('link', { name: '오류 로그 · 24시간', exact: true }).click();
   await expect(page).toHaveURL(/\/logs$/);
 });
 

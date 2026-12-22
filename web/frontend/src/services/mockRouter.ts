@@ -2146,6 +2146,12 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const query = new URLSearchParams(endpoint.split('?')[1]);
     return mockLogPatterns(scenario, query.get('agentId') ?? '', query.get('serverId') ?? '') as T;
   }
+  if (/^\/metrics\/history\?/.test(endpoint)) {
+    const query = new URLSearchParams(endpoint.split('?')[1]);
+    const range = query.get('range') ?? '24h';
+    return Object.fromEntries((query.get('ids') ?? '').split(',').filter(Boolean)
+      .map((id) => [id, mockResponseHistory(range, monitorChecks(id, scenario)).points])) as T;
+  }
   const uptimeDataMatch = endpoint.match(/^\/services\/([^/]+)\/(metrics\/summary|metrics\/history|metrics\/response-history|metrics|uptime|failures|incidents)(?:\?|$)/);
   if (uptimeDataMatch) {
     const data = monitorData.get(uptimeDataMatch[1]);

@@ -369,3 +369,35 @@ func TestUptimeHistoryGroupsChecksByDay(t *testing.T) {
 		t.Fatalf("list 24h uptime=%v, want 50", monitors[0].Uptime)
 	}
 }
+
+// The batch history gives every asked monitor its own buckets in one response, the same
+// buckets as the single-monitor history, and an empty list for a monitor without checks.
+func TestUptimeMonitorHistoryBatch(t *testing.T) {
+	ts := setupTestServer(t)
+	token := ts.setupAdmin(t, "admin", "uptime-batch-1")
+	now := time.Now()
+	seedMonitors(t, "mon-a", "mon-b")
+	metricRepo := database.NewMetricRepository()
+	for _, m := range []models.Metric{
+		{ServiceID: "mon-a", Status: models.CheckStatusSuccess, ResponseTime: 100, CheckedAt: now.Add(-3 * time.Minute)},
+		{ServiceID: "mon-a", Status: models.CheckStatusSuccess, ResponseTime: 300, CheckedAt: now.Add(-50 * time.Minute)},
+	} {
+		m := m
+		if err := metricRepo.Create(&m); err != nil {
+			t.Fatalf("seed metric: %v", err)
+		}
+	}
+	_, result := ts.doRequest(t, "GET", "/api/v1/metrics/history?range=1h&ids=mon-a,mon-b", nil, authHeader(token)...)
+	if !result.Success {
+		t.Fatalf("batch history failed: %+v", result.Error)
+	}
+	got := decodeData[map[string][]models.ServiceHistoryPoint](t, result.Data)
+	_, single := ts.doRequest(t, "GET", "/api/v1/services/mon-a/metrics/history?range=1h", nil, authHeader(token)...)
+	want := decodeData[[]models.ServiceHistoryPoint](t, single.Data)
+	if len(got["mon-a"]) != 2 || len(got["mon-a"]) != len(want) {
+		t.Fatalf("mon-a should have the single history's 2 buckets: got %+v want %+v", got["mon-a"], want)
+	}
+	if b, ok := got["mon-b"]; !ok || len(b) != 0 {
+		t.Fatalf("mon-b without checks should be an empty list: %+v", got)
+	}
+}

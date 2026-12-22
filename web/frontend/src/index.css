@@ -74,6 +74,8 @@
   /* 면의 네 단(DESIGN.md §1.8). 값은 tokens.css 끝의 두 묶음이 테마 토큰에서 계산한다.
      bg-card·bg-raised·bg-float는 단색이다. 카드·올라온 면의 위→아래 명암과 테두리까지 한 번에 쓰려면 surface-card·surface-raised·surface-float다. */
   --color-card: var(--card);
+  /* 차트가 놓인 면(카드 또는 떠 있는 면). 이름표 바탕·활성 점 테두리가 쓴다. surface-card·surface-float가 정한다. */
+  --color-chart-surface: var(--chart-surface, var(--card));
   --color-card-top: var(--card-top);
   --color-raised: var(--raised);
   --color-raised-top: var(--raised-top);
@@ -166,6 +168,7 @@
    카드·올라온 면은 위→아래로 아주 약한 명암이 있다(밝은 테마는 같은 색이라 없다). 강제 색상 모드는 바탕과 그림자를 지우므로
    카드·떠 있는 면은 글자색 1px 외곽선으로 윤곽을 남긴다(올라온 면은 SELECTED_CELL·버튼이 각자 강제 색상 모양을 갖는다). */
 @utility surface-card {
+  --chart-surface: var(--card);
   background-color: var(--card);
   background-image: linear-gradient(var(--card-top), var(--card));
   box-shadow: var(--shadow-card);
@@ -181,6 +184,7 @@
   box-shadow: var(--shadow-raised);
 }
 @utility surface-float {
+  --chart-surface: var(--float);
   background-color: var(--float);
   box-shadow: var(--shadow-float);
   @media (forced-colors: active) {

@@ -320,6 +320,9 @@ export const servicesApi = {
   // Docker 서비스 이력과 같은 범위·버킷이다(1h 2분 · 6h 5분 · 24h 20분).
   getUptimeMonitorBuckets: (id: string, range: '1h' | '6h' | '24h') =>
     request<ServiceHistoryPoint[]>(`/services/${id}/metrics/history?range=${range}`),
+  // 여러 모니터의 버킷을 한 번에({id: 버킷}). 개요의 띠와 주인공 차트가 갱신마다 모니터 수만큼 요청하지 않게 한다.
+  getUptimeBucketsBatch: (ids: string[], range: '1h' | '6h' | '24h') =>
+    request<Record<string, ServiceHistoryPoint[]>>(`/metrics/history?range=${range}&ids=${ids.map(encodeURIComponent).join(',')}`),
   getUptimeMonitorResponseHistory: (id: string, range: '1h' | '6h' | '24h') =>
     request<ResponseHistory>(`/services/${id}/metrics/response-history?range=${range}`),
 

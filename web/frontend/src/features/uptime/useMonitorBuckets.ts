@@ -2,35 +2,47 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type ServiceHistoryPoint } from '../../services/api';
 
 /**
- * 모니터마다 최근 24시간 버킷(20분)을 불러온다. 개요의 업타임 띠가 쓴다. 실패한 모니터는 값이 없고 failed에 든다
- * (띠 자리에 "불러오지 못함"을 보인다. 조용히 띠만 사라지면 기록이 없는 모니터와 구분되지 않는다).
- * ponytail: 모니터마다 요청 하나다. 모니터가 수백 개가 되면 서버에 묶음 조회를 만든다.
+ * 모니터들의 최근 버킷(24h 20분 · 6h 5분 · 1h 2분)을 묶음 조회 한 번으로 불러온다. 개요·서버 목록의 업타임 띠와 개요의 주인공 차트가 쓴다.
+ * 조회가 실패하면 모든 모니터가 failed에 든다(띠 자리에 "기록 확인 불가"를 보인다. 조용히 띠만 사라지면 기록이 없는 모니터와 구분되지 않는다).
+ * 2026-12-22 전에는 모니터마다 요청 하나라 30초 자동 갱신마다 모니터 수만큼 요청했다.
  */
-export function useMonitorBuckets(ids: string[]) {
+export function useMonitorBuckets(ids: string[], range: '1h' | '6h' | '24h' = '24h') {
   const [buckets, setBuckets] = useState<Record<string, ServiceHistoryPoint[]>>({});
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   // 모든 모니터의 기록을 마지막으로 불러온 시각(개요 머리글의 갱신 표시). 실패하면 바뀌지 않는다.
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  // 지금 들고 있는 버킷의 기간. 기간을 바꾼 직후 옛 기간의 버킷을 새 기간으로 그리지 않게 쓰는 쪽이 견준다.
+  const [loadedRange, setLoadedRange] = useState<string | null>(null);
   const key = [...ids].sort().join(',');
   const latest = useRef(0);
 
   const reload = useCallback(async () => {
     const list = key ? key.split(',') : [];
     const id = ++latest.current;
-    const results = await Promise.allSettled(list.map((monitor) => api.getUptimeMonitorBuckets(monitor, '24h')));
-    if (id !== latest.current) return;
-    const next: Record<string, ServiceHistoryPoint[]> = {};
-    results.forEach((result, i) => { if (result.status === 'fulfilled' && result.value) next[list[i]] = result.value; });
-    setBuckets(next);
-    const failures = new Set(list.filter((_, i) => results[i].status === 'rejected'));
-    setFailed(failures);
-    if (failures.size === 0) setUpdatedAt(new Date());
-  }, [key]);
+    if (list.length === 0) {
+      setBuckets({});
+      setFailed(new Set());
+      setUpdatedAt(new Date());
+      setLoadedRange(range);
+      return;
+    }
+    try {
+      const result = await api.getUptimeBucketsBatch(list, range);
+      if (id !== latest.current) return;
+      setBuckets(result ?? {});
+      setFailed(new Set());
+      setUpdatedAt(new Date());
+      setLoadedRange(range);
+    } catch {
+      if (id !== latest.current) return;
+      setFailed(new Set(list));
+    }
+  }, [key, range]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void reload(), 0);
     return () => window.clearTimeout(timer);
   }, [reload]);
 
-  return { buckets, failed, updatedAt, reload };
+  return { buckets, failed, updatedAt, reload, loadedRange };
 }

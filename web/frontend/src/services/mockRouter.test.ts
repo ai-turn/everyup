@@ -55,6 +55,8 @@ test('every API client call the UI can make has a demo mock route', async () => 
 
   const clients: Record<string, (...args: never[]) => unknown> = {
     ...api,
+    // 묶음 조회는 ID 배열을 받는다(아래 두 인자 모양으로는 부를 수 없다).
+    getUptimeBucketsBatch: () => api.getUptimeBucketsBatch(['demo-id'], '1h'),
     createInstrumentationRun: () => createInstrumentationRun('agent-1', 'demo', [], false),
     // request를 바로 부르는 화면(useSetupStatus, useConnectionAddress, LoginPage)
     instrumentationRun: () => request('/agents/agent-1/instrumentation-runs/latest'),

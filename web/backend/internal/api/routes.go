@@ -154,6 +154,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Get("/services/:id/metrics/history", metricHandler.GetHistory)
 	local.Get("/services/:id/metrics/response-history", metricHandler.GetResponseHistory)
 	local.Get("/services/:id/uptime", metricHandler.GetUptime)
+	local.Get("/metrics/history", metricHandler.GetHistoryBatch)
 	local.Get("/metrics/recent", metricHandler.GetRecentChecks)
 	local.Get("/metrics/failures", metricHandler.GetAllFailures)
 	local.Get("/metrics/uptime-summary", metricHandler.GetUptimeSummaryAll)

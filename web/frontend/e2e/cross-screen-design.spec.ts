@@ -26,7 +26,7 @@ test.describe('demo', () => {
     await page.goto('./');
     // 요약 띠의 장애·확인 필요 서버 수는 사이드바의 서버 상태와 같은 수다.
     await expect(summary(page)).toContainText(/진행 중 장애2건/);
-    await expect(summary(page)).toContainText(/장애 2대확인 필요 3대/);
+    await expect(summary(page)).toContainText(/장애 2대, 확인 필요 3대/);
     await expect(page.getByRole('navigation', { name: '서버 상태' }).getByRole('link')).toHaveText(['장애2대', '확인 필요3대', '정상6대', '대기2대']);
 
     // 살펴볼 서버는 서버 단위다(G안): 장애 → 확인 필요 순이고(대기는 넣지 않는다), 행은 서버 화면으로 간다.
@@ -37,14 +37,15 @@ test.describe('demo', () => {
     await expect(rows.nth(1)).toContainText('payment-worker');
     await expect(rows.first().getByRole('link')).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
     const order = { 장애: 0, '확인 필요': 1 } as const;
-    const states = await rows.evaluateAll((items) => items.map((item) => item.querySelector('a > span:nth-child(2)')?.textContent ?? ''));
+    const states = await rows.evaluateAll((items) => items.map((item) => item.querySelector('a [role="img"]')?.getAttribute('aria-label') ?? ''));
     const ranks = states.map((state) => order[state as keyof typeof order]);
+    expect(ranks.every((rank) => rank !== undefined)).toBe(true);
     expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
     // 원인은 그 서버의 이상을 모두 잇는다. 사용률은 기준과 함께 적는다.
     await expect(rows.filter({ hasText: 'db-primary-01' })).toContainText('메모리 84.6%(기준 70%)');
 
     // 앱 로그는 요약 띠의 오류 로그 제목에서 간다.
-    await expect(summary(page).getByRole('link', { name: '오류 로그', exact: true })).toHaveAttribute('href', /\/logs$/);
+    await expect(summary(page).getByRole('link', { name: '오류 로그 · 24시간', exact: true })).toHaveAttribute('href', /\/logs$/);
 
     // 최근 장애의 행에도 부모(서버)의 이름이 있다.
     const history = page.getByRole('region', { name: '최근 장애' });
@@ -195,7 +196,7 @@ test.describe('fixtures', () => {
     await expect(summary(page)).not.toContainText('확인 불가');
     const rows = attention(page).getByRole('listitem');
     await expect(rows).toHaveCount(5);
-    for (const text of await rows.allInnerTexts()) expect(text).toContain('확인 필요');
+    await expect(rows.getByRole('img', { name: '확인 필요' })).toHaveCount(5);
     // 인프라를 거둔 서버는 연결한 대상이 없는 대기가 되어 목록에서 빠진다.
     state.count = 2;
     await page.getByRole('button', { name: '새로고침', exact: true }).click();

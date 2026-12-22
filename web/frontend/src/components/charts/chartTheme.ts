@@ -190,7 +190,7 @@ const CHART_THEME: ChartTheme = {
   gridColor: 'var(--border)',
   tickColor: 'var(--text-muted)',
   // 차트가 놓이는 카드 면. 누적 막대 사이 틈과 활성 점 테두리가 카드와 같은 색이어야 틈으로 보인다.
-  surfaceColor: 'var(--card)',
+  surfaceColor: 'var(--chart-surface, var(--card))',
   primaryColor: SERIES.primary,
   errorColor: 'var(--crit)',
   warnColor: 'var(--attn)',

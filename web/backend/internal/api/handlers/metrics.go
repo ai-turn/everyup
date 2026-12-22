@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aiturn/everyup/internal/database"
@@ -108,16 +109,7 @@ func (h *MetricHandler) GetResponseHistory(c *fiber.Ctx) error {
 // history buckets a monitor's checks with the same ranges and bucket sizes as
 // Docker service history.
 func (h *MetricHandler) history(c *fiber.Ctx, withP95 bool) error {
-	var since time.Duration
-	var bucketMins int
-	switch c.Query("range", "24h") {
-	case "1h":
-		since, bucketMins = time.Hour, 2
-	case "6h":
-		since, bucketMins = 6*time.Hour, 5
-	default: // 24h
-		since, bucketMins = 24*time.Hour, 20
-	}
+	since, bucketMins := historyRange(c.Query("range", "24h"))
 	hist, err := h.repo.GetHistoryBuckets(c.Params("id"), time.Now().Add(-since), bucketMins)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
@@ -126,6 +118,48 @@ func (h *MetricHandler) history(c *fiber.Ctx, withP95 bool) error {
 		return c.JSON(fiber.Map{"success": true, "data": hist})
 	}
 	return c.JSON(fiber.Map{"success": true, "data": hist.Points})
+}
+
+// historyRange maps a range query to its window and bucket size (1h 2분 · 6h 5분 · 24h 20분).
+func historyRange(r string) (time.Duration, int) {
+	switch r {
+	case "1h":
+		return time.Hour, 2
+	case "6h":
+		return 6 * time.Hour, 5
+	default: // 24h
+		return 24 * time.Hour, 20
+	}
+}
+
+// maxHistoryBatch caps how many monitors one batch request may ask for.
+const maxHistoryBatch = 500
+
+// GetHistoryBatch returns the GetHistory buckets of several monitors at once
+// ({id: points}), so the overview's strips and hero chart cost one request per
+// refresh instead of one per monitor. Unknown IDs come back as empty lists.
+func (h *MetricHandler) GetHistoryBatch(c *fiber.Ctx) error {
+	ids := strings.Split(c.Query("ids"), ",")
+	if len(ids) > maxHistoryBatch {
+		return agentBadRequest(c, ErrCodeValidation, "too many ids")
+	}
+	since, bucketMins := historyRange(c.Query("range", "24h"))
+	from := time.Now().Add(-since)
+	out := make(map[string][]models.ServiceHistoryPoint, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		hist, err := h.repo.GetHistoryBuckets(id, from, bucketMins)
+		if err != nil {
+			return internalError(c, "DATABASE_ERROR", err)
+		}
+		if hist.Points == nil {
+			hist.Points = []models.ServiceHistoryPoint{}
+		}
+		out[id] = hist.Points
+	}
+	return c.JSON(fiber.Map{"success": true, "data": out})
 }
 
 // GetRecentChecks returns recent check results (success + failure) across all non-log services
