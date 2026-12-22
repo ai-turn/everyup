@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
 // recharts는 상세 화면과 개요의 라우트 lazy 청크(App.tsx)에만 들어간다. 개요는 주인공 차트가 첫 화면이다(DESIGN.md §4.8).
 // react-doctor-disable-next-line prefer-dynamic-import
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -9,9 +9,10 @@ import {
   type ChartTheme, type Point,
 } from '../../components/charts';
 import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
-import { LoadErrorBanner, SegmentedControl } from '../../components/common';
+import { LABEL_H } from '../../components/charts/chartLabels';
+import { LoadErrorBanner, SegmentedControl, Tooltip as Hint } from '../../components/common';
 import { formatClock, formatDuration, withUnit } from '../../utils/incidentFormat';
-import { averageLatency, bucketLatency, pickCompares } from './heroMonitor';
+import { averageLatency, bucketLatency, pickCompares, stackLabels } from './heroMonitor';
 
 export type HeroPeriod = '1h' | '6h' | '24h';
 
@@ -21,8 +22,10 @@ const PERIODS: { value: HeroPeriod; label: string; ms: number; step: number }[] 
   { value: '24h', label: '24시간', ms: 24 * 3_600_000, step: 1_200_000 },
 ];
 const MARGIN = { ...CHART_MARGIN, top: 12, right: 12 };
-// 선 끝 이름표(모니터 이름)가 플롯 오른쪽 밖에 놓일 자리. 이름표 자리 계산(placeLabels)은 이 여백 안에서도 고른다.
-const INSET = plotInset(MARGIN);
+/** 넓은 화면에서 플롯 오른쪽에 따로 두는 이름표 자리(px, 플롯과의 간격 8px 포함). 이보다 긴 이름은 말줄임 + 툴팁이다. */
+const GUTTER = 152;
+/** 이름표 자리를 두는 차트 폭. 이보다 좁으면 이름표를 플롯 안 선 옆에 단다(placeLabels). */
+const GUTTER_MIN_WIDTH = 560;
 const ms = (value: number) => withUnit(Math.round(value).toLocaleString(), 'ms');
 
 /**
@@ -69,7 +72,7 @@ export function HeroResponseCard({ hero, monitors, period, onPeriodChange, bucke
         {!hero ? <ChartEmpty text="모든 모니터가 일시정지 중입니다. 체크를 다시 시작하면 응답 시간이 보입니다." />
           : !buckets ? !failed && <ChartSkeleton />
           : <HeroPlot id={id} hero={hero} compares={compares} rows={rows} curves={curves} yAxis={yAxis} spans={spans} ends={ends} domain={domain}
-            caption={`${hero.name} 체크 응답 시간, ${periodLabel}. ${value}.`} sparse={sparse && `${periodLabel} 동안 체크 기록이 부족해 추이를 그릴 수 없습니다.`} />}
+            caption={`${hero.name} 체크 응답 시간, ${periodLabel}. ${value}.`} down={down} sparse={sparse && `${periodLabel} 동안 체크 기록이 부족해 추이를 그릴 수 없습니다.`} />}
       </div>
     </ChartCard>
   );
@@ -107,7 +110,7 @@ function headSub(hero: UptimeMonitor | undefined, down: boolean, last: number | 
 }
 
 /** 주인공 차트의 플롯: 장애 띠와 시작 파선, 비교 선(중립 단계), 주인공 채움·번짐·선, 선 끝 이름표. */
-function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain, caption, sparse }: {
+function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain, caption, down, sparse }: {
   id: string;
   hero: UptimeMonitor;
   compares: UptimeMonitor[];
@@ -118,20 +121,36 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
   ends: ComponentProps<typeof ChartAnnotations>['ends'];
   domain: [number, number];
   caption: string;
+  /** 주인공이 장애 중이다: 선이 먼저 끊겨 이름표를 오른쪽 자리가 아니라 선 끝에 단다. */
+  down: boolean;
   /** 체크 기록이 부족하면 그 까닭(선 대신 이 문장). */
   sparse: string | false;
 }) {
   const theme = useChartTheme();
+  const [ref, size] = useBox<HTMLElement>();
   if (sparse) return <ChartEmpty text={sparse} />;
+  // 넓으면 오른쪽 이름표 자리에 선 끝 높이로 왼쪽 정렬해 둔다(시안). 장애로 먼저 끊긴 선은 그 자리에서 멀어 선 위에 그대로 단다.
+  const wide = size.width >= GUTTER_MIN_WIDTH;
+  const margin = wide ? { ...MARGIN, right: GUTTER } : MARGIN;
+  const inset = plotInset(margin);
+  const valued = (points: Point[]) => points.filter((point): point is [number, number] => point[1] !== null && point[1] !== undefined);
+  const last = (points: Point[]) => valued(points)[valued(points).length - 1] as [number, number] | undefined;
+  const inGutter = (id: string) => wide && !(down && id === hero.id);
+  const gutter = (ends ?? []).filter((end) => inGutter(end.id));
+  const onPlot = (ends ?? []).filter((end) => !inGutter(end.id));
+  const plotHeight = size.height - inset.top - inset.bottom;
+  const [y0, y1] = yAxis.domain;
+  const lastValue = (points: Point[]) => last(points)?.[1] ?? y0;
+  const tops = stackLabels(gutter.map((end) => plotHeight * (1 - (lastValue(end.points) - y0) / (y1 - y0 || 1)) - LABEL_H / 2), plotHeight, LABEL_H);
   return (
-  <figure className="relative flex-1" style={{ minHeight: CHART_HEIGHT }} aria-labelledby={`${id}-caption`}>
+  <figure ref={ref} className="relative flex-1" style={{ minHeight: CHART_HEIGHT }} aria-labelledby={`${id}-caption`}>
     <figcaption id={`${id}-caption`} className="sr-only">
       {caption}
       {compares.length > 0 && ` 비교: ${compares.map((monitor) => monitor.name).join(', ')}.`}
       {spans.length > 0 && ` 장애 ${spans.length}건.`}
     </figcaption>
     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-      <ComposedChart data={rows} margin={MARGIN} accessibilityLayer aria-label={`${hero.name} 체크 응답 시간 추이. 좌우 방향키로 시간대 이동`}>
+      <ComposedChart data={rows} margin={margin} accessibilityLayer aria-label={`${hero.name} 체크 응답 시간 추이. 좌우 방향키로 시간대 이동`}>
         {areaGradient(`${id}-fill`, tierStyle('hero').color)}
         <CartesianGrid {...gridProps(theme)} />
         <XAxis {...timeXAxisProps(theme, domain)} />
@@ -153,7 +172,31 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
         <Line {...tierLine('hero', theme)} dataKey="s0" name={hero.name} />
       </ComposedChart>
     </ResponsiveContainer>
-    <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} spans={spans} ends={ends} />
+    <ChartAnnotations inset={inset} x={domain} y={yAxis.domain} curves={curves} spans={spans} ends={onPlot} />
+    {gutter.map((end, i) => (
+      <Hint key={end.id} content={end.text} overflow>
+        <span data-chart-label="" className={`absolute flex items-center type-label-sm ${end.tone === 'strong' ? 'text-text' : 'text-text-muted'}`}
+          style={{ left: size.width - GUTTER + 8, width: GUTTER - 8, top: inset.top + tops[i], height: LABEL_H }}>
+          {end.swatch && <svg aria-hidden="true" width="12" height="2" className="mr-1 shrink-0"><line x1="0" y1="1" x2="12" y2="1" stroke={end.swatch.color} strokeWidth="2" strokeDasharray={end.swatch.dash} /></svg>}
+          <span data-overflow className="truncate">{end.text}</span>
+        </span>
+      </Hint>
+    ))}
   </figure>
   );
+}
+
+/** 요소의 크기(px). 처음 그릴 때는 0이다. 콜백 ref라 요소가 나중에 생기거나 바뀌어도(기록 부족 → 차트) 다시 잰다. */
+function useBox<T extends HTMLElement>() {
+  const [el, ref] = useState<T | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    if (!el) return;
+    const update = () => setSize((prev) => prev.width === el.clientWidth && prev.height === el.clientHeight ? prev : { width: el.clientWidth, height: el.clientHeight });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return [ref, size] as const;
 }
