@@ -17,7 +17,7 @@ export { ResourceCardHeader } from './ResourceCardHeader';
 export { Section } from './Section';
 export { List, ListGroup, ListMore, ListRow, SUBGROUP_LABEL } from './ListRow';
 export { OptionText } from './OptionText';
-export { Stat } from './Stat';
+export { Stat, StatCard } from './Stat';
 export { MetricStrip, NowBlock, type MetricCell } from './MetricStrip';
 export { CopyButton, COPY_ACTION_MAIN, COPY_ACTION_PRIMARY, COPY_ACTION_SUBTLE } from './CopyButton';
 export { SecretBox, SecretCopyButton } from './SecretBox';

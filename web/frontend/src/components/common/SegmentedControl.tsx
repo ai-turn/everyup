@@ -12,8 +12,8 @@ import { type LucideIcon } from 'lucide-react';
 // necessarily reveal a separate tabpanel, and callers should not inherit the
 // keyboard contract of a document-tab interface by accident.
 //
-// Track = hairline border without a fill, active segment = SELECTED_CELL (selectedCell.ts):
-// surface-hover plus an inset control-border line, and Highlight in forced colors.
+// Track = sunken base with an inset edge line (radius 10), active segment = SELECTED_CELL (selectedCell.ts):
+// a raised surface plus an inset control-border line, and Highlight in forced colors (DESIGN.md §4.1).
 
 interface SegmentedOption<T extends string> {
   label: string;
@@ -30,8 +30,8 @@ interface SegmentedOption<T extends string> {
 // 트랙을 포함한 바깥 높이가 같은 행의 Button·입력과 같아야 한다(DESIGN.md §4.1): sm 32 = Button sm,
 // md 40(sm 이상) = Button md. 모바일(sm 미만)은 두 크기 모두 선택 버튼이 44px(터치 영역)이다. 트랙의 패딩·테두리가
 // 높이를 더하면 48px로 옆 버튼보다 4px 커지므로, 모바일 트랙은 패딩·테두리 대신 높이를 차지하지 않는 안쪽 1px 외곽선을 쓴다.
-// 그림자가 아니라 외곽선인 이유: 강제 색상 모드는 그림자를 지워 트랙 경계가 사라졌다.
-// 모바일 트랙은 안쪽 여백이 0이라 선택 칸의 모서리도 트랙과 같은 rounded-lg이고, sm 이상은 2px 안쪽이라 rounded-md다.
+// 경계는 안쪽 그림자(edge)이고, 강제 색상 모드는 그림자를 지우므로 투명 외곽선을 함께 둔다(시스템 색으로 그려진다).
+// 모바일 트랙은 안쪽 여백이 0이라 선택 칸의 모서리도 트랙과 같은 10px이고, sm 이상은 2px 안쪽이라 8px이다(안쪽 = 바깥 − 간격, §3.2).
 const SIZES = {
   sm: 'h-11 px-3 type-label sm:h-7 sm:type-label-sm',
   md: 'h-11 px-3 type-label sm:h-9',
@@ -42,7 +42,7 @@ const ICON_SIZES = {
   md: 'h-11 w-11 sm:h-9 sm:w-9',
 } as const;
 
-const TRACK = 'border-border outline-1 -outline-offset-1 outline-border sm:outline-none sm:p-px sm:border';
+const TRACK = 'bg-sunken shadow-[inset_0_0_0_1px_var(--edge)] outline-1 -outline-offset-1 outline-transparent sm:p-0.5';
 
 export function SegmentedControl<T extends string>({
   options, value, onChange, size, ariaLabel, fill = false,
@@ -62,7 +62,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`${fill ? 'grid w-full grid-flow-col auto-cols-fr' : 'inline-flex max-w-full flex-wrap'} items-center gap-0.5 rounded-lg ${TRACK}`}
+      className={`${fill ? 'grid w-full grid-flow-col auto-cols-fr' : 'inline-flex max-w-full flex-wrap'} items-center gap-0.5 rounded-control ${TRACK}`}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -73,7 +73,7 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             aria-disabled={Boolean(o.disabledReason) || undefined}
             onClick={() => { if (!o.disabledReason) onChange(o.value); }}
-            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 tabular-nums ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-lg sm:rounded-md transition-[color,background-color,box-shadow] aria-disabled:cursor-not-allowed aria-disabled:text-text-faint ${
+            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 tabular-nums ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-control sm:rounded-lg transition-[color,background-color,box-shadow] aria-disabled:cursor-not-allowed aria-disabled:text-text-faint ${
             active ? SELECTED_CELL : 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:active:bg-surface-active'
             }`}
           >

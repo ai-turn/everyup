@@ -49,6 +49,44 @@ export function addMixes(themes, indexCss) {
   }
 }
 
+// 면의 네 단(tokens.css 끝의 :where 두 묶음, DESIGN.md §1.8)을 테마마다 계산해 더한다. 밝은 묶음은 :root를 포함하고 어두운 묶음은
+// [data-theme='dark']를 포함한다. 테마는 color-scheme으로 묶음을 고른다. 값 꼴은 var(--x), transparent,
+// color-mix(in oklab, var(--a), var(--b) N%), color-mix(in oklab, var(--a) N%, transparent) 넷이다. 그림자(*-drop)는 재지 않는다.
+// 형식이 바뀌어 못 읽으면 토큰이 빠져 아래 CHECKS가 토큰 없음으로 실패한다.
+const toOklab = (c) => oklab(c);
+const fromOklab = ([L, a, b]) => {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const delin = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+    .map((v) => Math.min(255, Math.max(0, delin(v) * 255)));
+};
+export function addSurfaces(themes, tokensCss) {
+  const groups = [...tokensCss.matchAll(/:where\(([^)]*)\)\s*\{([^}]*)\}/g)]
+    .filter(([, , body]) => /--card:/.test(body))
+    .map(([, sel, body]) => ({ dark: /data-theme='dark'/.test(sel), decls: [...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]) }));
+  const byScheme = { dark: groups.find((x) => x.dark), light: groups.find((x) => !x.dark) };
+  for (const t of Object.values(themes)) {
+    const g = byScheme[t['color-scheme'] === 'dark' ? 'dark' : 'light'];
+    if (!g) continue;
+    const get = (k) => (Array.isArray(t[k]) ? t[k] : hex(t[k]));
+    for (const [k, v] of g.decls) {
+      let m;
+      if (k.endsWith('-drop')) continue;
+      if (v === 'transparent') t[k] = 'rgba(0, 0, 0, 0)';
+      else if ((m = /^var\(--([\w-]+)\)$/.exec(v))) t[k] = t[m[1]];
+      else if ((m = /^color-mix\(in oklab, var\(--([\w-]+)\), var\(--([\w-]+)\) (\d+)%\)$/.exec(v))) {
+        const p = Number(m[3]) / 100;
+        const [a, b] = [toOklab(get(m[1])), toOklab(get(m[2]))];
+        t[k] = fromOklab(a.map((x, i) => x * (1 - p) + b[i] * p));
+      } else if ((m = /^color-mix\(in oklab, var\(--([\w-]+)\) (\d+)%, transparent\)$/.exec(v))) {
+        t[k] = `rgba(${get(m[1]).map(Math.round).join(', ')}, ${Number(m[2]) / 100})`;
+      }
+    }
+  }
+}
+
 // 'crit-bg/surface' → crit-bg(rgba)를 surface 위에 합성한 색. 'a/b/c'처럼 여러 겹이면 오른쪽(불투명한 면)부터 쌓는다.
 // 'attn@0.15'는 Tailwind의 bg-attn/15처럼 불투명 토큰에 알파를 준 겹이다.
 // 알파는 브라우저처럼 8비트로 양자화한다: 0.1은 실제로 26/255(0.102)다. 실수 그대로 섞으면 4.49가 4.50으로 통과했다.
@@ -62,6 +100,11 @@ export function color(t, name) {
   for (const layer of layers.reverse()) {
     const [k, alpha] = layer.split('@');
     let rgb, a;
+    // 불투명한 겹(밝은 테마의 hover-fill = surface-hover처럼 hex·계산된 색)은 아래를 덮는다.
+    if (!alpha && (Array.isArray(t[k]) || /^#/.test(t[k] ?? ''))) {
+      out = resolve(k);
+      continue;
+    }
     if (alpha) [rgb, a] = [resolve(k), Number(alpha)];
     else {
       const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(t[k]);
@@ -96,6 +139,9 @@ const lightness = (c) => oklab(c)[0];
 // 글자가 실제로 놓이는 면. bg-subtle은 사이드바, surface-hover는 hover된 행·선택 목록이면서 늘 깔린 바탕이기도 하다
 // (설정 가이드 카드·범례 칩·성공률 막대 트랙·업타임 점검 칸). 입력 바탕은 surface, placeholder는 text-faint다.
 const SURFACES = ['bg', 'bg-subtle', 'surface', 'surface-hover'];
+// 새 면(DESIGN.md §1.8): 카드(위쪽 끝색 포함), 올라온 면(SELECTED_CELL·보조 버튼·사이드바 현재 위치), 떠 있는 면(메뉴·툴팁·대화 상자),
+// 카드·사이드바 위 hover(hover-fill은 반투명이라 카드 위에 합성한다). 글자는 이 면들 위에서도 4.5:1, 그래픽은 3:1이다.
+const PLANES = ['card', 'card-top', 'raised', 'raised-top', 'float', 'hover-fill/card'];
 const TEXT = ['text', 'text-muted', 'text-faint', 'crit-text', 'attn-text', 'ok-text'];
 // 옅은 바탕 배지(bg-crit-bg text-crit-text 등). 반투명 바탕을 놓이는 면 위에 합성해 잰다. hover 행 안의 배지가 있어 surface-hover도 잰다.
 const TINTED = [['crit-text', 'crit-bg'], ['attn-text', 'attn-bg'], ['ok-text', 'ok-bg']];
@@ -109,6 +155,10 @@ const FILLS = ['crit', 'attn', 'ok', 'wait', 'uptime-ok', 'uptime-fail', 'fill-n
 const CHARTS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'];
 export const CHECKS = [
   ...TEXT.flatMap((fg) => SURFACES.map((bg) => [fg, bg, 4.5])),
+  ...[...TEXT, 'accent'].flatMap((fg) => PLANES.map((bg) => [fg, bg, 4.5])),
+  // 카드 위의 그래픽(상태 모양·차트 선·사용률 막대)과 컨트롤 안 선택의 3:1 선(SELECTED_CELL은 올라온 면, 트랙은 눌린 바탕).
+  ...[...FILLS, 'chart-1'].map((fg) => [fg, 'card', 3]),
+  ...['card', 'sunken', 'raised'].map((bg) => ['control-border', bg, 3]),
   ...TINTED.flatMap(([fg, tint]) => SURFACES.map((bg) => [fg, `${tint}/${bg}`, 4.5])),
   ...ACCENT_ON.flatMap((bg) => [['accent', bg, 4.5], ['accent', `accent-bg/${bg}`, 4.5]]),
   // 강조 틴트 위 글자: 사이드바 현재 위치 줄 안의 장애 수(crit-text), 명령 팔레트 선택 줄의 글자, 설정 가이드 카드의 대기 단계 번호.
@@ -188,6 +238,8 @@ function main() {
   const { base, more, over } = parseThemes(tokensCss);
   addMixes(base, indexCss);
   addMixes(more, indexCss);
+  addSurfaces(base, tokensCss);
+  addSurfaces(more, tokensCss);
   // 형식이 바뀌어 못 찾으면 NaN 알파가 되어 검사가 실패로 알린다.
   const tint = tintChecks(Number(/export const TINT_ALPHA = ([\d.]+);/.exec(read('src/components/charts/levelMarks.tsx'))?.[1]));
   const errors = [...check(base, [...CHECKS, ...tint, ...BASE_ONLY_CHECKS]), ...check(more, [...CHECKS, ...tint, ...MORE_CHECKS]).map((e) => `고대비 ${e}`)];

@@ -24,7 +24,7 @@ const SIZES = {
 } as const;
 
 const BASE =
-  'inline-flex shrink-0 items-center justify-center rounded-lg transition-colors cursor-pointer ' +
+  'inline-flex shrink-0 items-center justify-center rounded-control transition-colors cursor-pointer ' +
   // 네이티브 disabled만 있는 버튼은 fieldset(설정 섹션의 권한 잠금 등)이 끈 경우다. IconButton은 disabled에도 aria-disabled를 함께 단다.
   'disabled:text-text-faint disabled:cursor-not-allowed ' +
   // 비활성 이유를 키보드로도 확인해야 하면 aria-disabled를 쓴다. 꺼진 아이콘은 text-faint다(opacity를 쓰지 않는다, §4.1 상태).

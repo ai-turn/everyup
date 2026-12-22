@@ -59,7 +59,7 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
   }
   return (
     // 좁으면(글자 칸이 12rem 아래로 줄면) 다시 시도가 다음 줄 오른쪽으로 내려간다. 390px에서 제목이 두세 글자씩 꺾였다.
-    <div ref={ref} role={role} className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-border bg-surface px-4 py-3">
+    <div ref={ref} role={role} className="surface-card flex flex-wrap items-start gap-x-3 gap-y-2 p-4">
       <RefreshCwOff className="icon-lead text-attn-text" />
       <div className="min-w-0 flex-1 basis-48">
         <p className="type-label text-text">{title}</p>

@@ -343,6 +343,8 @@ debug와 trace 막대는 나란히 놓이므로 서로 갈리는 색이어야 �
 | `shadow-raised` | `0 1px 2px` `scrim` | `0 1px 2px` `text` 10% |
 | `shadow-float` | `0 0 0 1px` `edge`, `0 12px 32px` `scrim` | `0 0 0 1px` `edge`, `0 8px 24px` `text` 12% |
 
+**유틸리티**(`index.css`, 2026-12-22 구현). 면 하나를 한 번에 그리는 것은 `surface-card`(카드: 위→아래 명암 + `shadow-card` + 반경 16px + 강제 색상 외곽선), `surface-raised`(올라온 면: 명암 + `shadow-raised`, 반경은 자리가 정한다), `surface-float`(떠 있는 면: `float` + `shadow-float` + 강제 색상 외곽선)이다. 단색만 필요하면 `bg-card`·`bg-raised`·`bg-float`·`bg-sunken`, 카드·사이드바 위 hover는 `hover:bg-hover-fill`이다. `shadow-card`·`shadow-raised`는 안쪽 1px `edge` + 안쪽 위쪽 1px `highlight` + 바깥 그림자(`tokens.css`의 `--card-drop`·`--raised-drop`)를, `shadow-float`는 바깥 1px `edge` + `--float-drop`을 한 값으로 묶는다. 반경은 `rounded-card`(16)·`rounded-control`(10)이다. 옛 카드가 쓰는 `rounded-xl`은 화면을 옮길 때까지 8px로 남긴다.
+
 - **카드는 바탕보다 밝다.** 그래서 `surface`가 아니라 `bg`에서 계산한다: Mocha·Tokyo Night·Gruvbox Dark는 `surface`가 `bg`보다 어둡다(공식 팔레트의 mantle). `surface`는 입력 바탕으로 남아, 카드 위의 입력은 한 단 눌려 보인다.
 - **라이트 계열은 명암이 아니라 선과 그림자로 깊이를 낸다.** 바탕과 카드가 같은 색(`bg` = `surface`)이고 흰색은 더 밝아질 수 없다. 카드는 `border` 테두리와 2px 안의 옅은 그림자로, 올라온 면은 회색 바탕(`bg-subtle`·`sunken`) 위의 흰 면 + 테두리 + 그림자로 선다. 위쪽 밝은 선과 그라데이션은 없다: 흰 면 위에서는 보이지 않거나 얼룩이 된다.
 - **유리 효과와 색 번짐은 없다.** `backdrop-filter`(blur 포함), 반투명 면, 유채색 그림자, 면의 색 테두리 빛을 쓰지 않는다. 대화 상자 뒤 스크림도 blur 없이 `scrim`만이다. 예외는 차트 주인공 선의 번짐 하나다(§4.2).

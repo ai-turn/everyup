@@ -80,9 +80,8 @@ export const CHART_STRIP_HEIGHT = 120;
  * 걸린다 — 위 여백이 4px이면 12px 라벨의 윗부분이 잘렸다. */
 export const CHART_MARGIN = { top: 8, right: 8, left: 0, bottom: 0 } as const;
 
-/** 차트 카드 공통 클래스 — 패딩(p-4/p-6)은 소비처에서 붙인다. */
-export const chartCardClass =
-  'rounded-xl border border-border bg-surface';
+/** 차트 카드 공통 클래스: 카드 면(surface-card, 반경 16, DESIGN.md §1.8·§3.1). 패딩(p-4 sm:p-5)은 소비처에서 붙인다. */
+export const chartCardClass = 'surface-card';
 
 export function gridProps(theme: ChartTheme) {
   return { stroke: theme.gridColor, strokeOpacity: 0.55, vertical: false } as const;
@@ -151,7 +150,8 @@ export function areaProps(gradientId: string) {
 const CHART_THEME: ChartTheme = {
   gridColor: 'var(--border)',
   tickColor: 'var(--text-muted)',
-  surfaceColor: 'var(--surface)',
+  // 차트가 놓이는 카드 면. 누적 막대 사이 틈과 활성 점 테두리가 카드와 같은 색이어야 틈으로 보인다.
+  surfaceColor: 'var(--card)',
   primaryColor: SERIES.primary,
   errorColor: 'var(--crit)',
   warnColor: 'var(--attn)',

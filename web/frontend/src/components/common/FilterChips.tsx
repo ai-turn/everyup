@@ -1,3 +1,4 @@
+import { SELECTED_CELL } from './selectedCell';
 import { StatusShape } from './StatusShape';
 import type { StatusMark, StatusTone } from './statusTone';
 
@@ -23,7 +24,7 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
 }) {
   if (variant === 'tabs') {
     const tab = (selected: boolean) => `inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 type-label transition-colors sm:h-9.5 ${selected
-      ? 'border-accent text-text forced-colors:border-[Highlight]'
+      ? 'border-text text-text forced-colors:border-[Highlight]'
       : 'border-transparent text-text-muted hover:text-text'}`;
     return (
       // 상태 탭은 줄을 바꾼다(DESIGN.md §3.9). 320px에서 가로로 밀었더니 `대기`·`정상`이 흐린 가장자리 너머에 숨어, 개수를 한눈에 볼 수 없었다.
@@ -56,7 +57,7 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
         return (
           <button key={option.value} type="button" aria-pressed={selected} onClick={() => onChange(selected ? null : option.value)}
             className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 type-body transition-colors sm:h-10 sm:gap-1.5 sm:px-3 ${selected
-              ? 'border-accent bg-surface-hover text-text forced-colors:border-[Highlight]'
+              ? `border-transparent bg-clip-padding ${SELECTED_CELL}`
               : 'border-border bg-surface text-text hover:bg-surface-hover hover:text-text'}`}>
             {option.tone && <StatusShape tone={option.tone} mark={option.mark} muted={option.count === 0} size={8} />}
             <span>{option.label}</span>
