@@ -37,13 +37,18 @@ export function RecentRequestStrip({ fetchSummary, refreshKey }: { fetchSummary:
 export function RecentRequestCells({ result, retry }: ReturnType<typeof useRecentRequests>) {
   if (result.state === 'loading') return <Skeleton className="h-24 rounded-lg" label={`최근 ${RECENT_MINUTES}분 요청을 불러오는 중`} />;
   if (result.state === 'failed') return <FailedLine retry={retry} />;
-  const { recent, judged } = result;
+  const { recent, baseline, judged } = result;
   const errors = errorFigure(result);
-  const note = (on: RecentVerdict['on']) => judged.on === on ? <VerdictNote judged={judged} /> : undefined;
+  // 보조 줄은 지난주 같은 10분의 값이다. 받지 못했거나 견줄 요청이 없었으면 쓰지 않는다. 판정은 그 까닭의 칸에서 앞에 선다.
+  const note = (on: RecentVerdict['on'] | 'count', lastWeek: string | null) => {
+    const verdict = judged.verdict !== null && judged.on === on;
+    if (!verdict && lastWeek === null) return undefined;
+    return <span className="inline-flex flex-wrap items-center gap-x-2">{verdict && <VerdictNote judged={judged} />}{lastWeek !== null && <span>지난주 {lastWeek}</span>}</span>;
+  };
   const cells: MetricCell[] = [
-    { key: 'count', label: `요청 · 최근 ${RECENT_MINUTES}분`, value: recent.count.toLocaleString(), unit: '건' },
-    { key: 'errors', label: errors.few ? '오류' : '오류율', status: judged.attention ? ATTENTION_STATUS : undefined, value: errors.value, unit: errors.unit, detail: note('errorRate') },
-    { key: 'p95', label: 'p95', value: recent.p95 === null ? '-' : recent.p95.toLocaleString(), unit: recent.p95 === null ? undefined : 'ms', detail: note('p95') },
+    { key: 'count', label: `요청 · 최근 ${RECENT_MINUTES}분`, value: recent.count.toLocaleString(), unit: '건', detail: note('count', baseline.count === null ? null : `${baseline.count.toLocaleString()}건`) },
+    { key: 'errors', label: errors.few ? '오류' : '오류율', status: judged.attention ? ATTENTION_STATUS : undefined, value: errors.value, unit: errors.unit, detail: note('errorRate', baseline.errorRate === null ? null : errors.few ? `${baseline.errorCount}건` : `${Math.round(baseline.errorRate * 10) / 10}%`) },
+    { key: 'p95', label: 'p95', value: recent.p95 === null ? '-' : recent.p95.toLocaleString(), unit: recent.p95 === null ? undefined : 'ms', detail: note('p95', baseline.p95 === null ? null : withUnit(baseline.p95.toLocaleString(), 'ms')) },
   ];
   // 한 줄이던 때와 같이 갱신된 값을 화면 낭독기가 알린다(role=status).
   return <div role="status"><MetricStrip label={`최근 ${RECENT_MINUTES}분 요청`} cells={cells} /></div>;

@@ -17,7 +17,7 @@ import {
 } from 'recharts';
 import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_STRIP_HEIGHT, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, ChartTooltip, formatAxisValue,
+  CHART_HEIGHT, CHART_MARGIN, CHART_STRIP_HEIGHT, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, SeriesSwatch, ChartTooltip, formatAxisValue,
   gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme, type TooltipPayloadItem,
 } from '../../../components/charts';
@@ -82,7 +82,7 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
           {SKELETON_TITLES.map((title) => (
             <div key={title} aria-hidden="true" className="contents">
               {compact
-                ? <ChartCard title={title} compactHeader><ChartSkeleton height={CHART_STRIP_HEIGHT} /></ChartCard>
+                ? <ChartCard title={title} compactHeader description={<span>&nbsp;</span>}><ChartSkeleton height={CHART_STRIP_HEIGHT} /></ChartCard>
                 : <ChartCard title={title} description={<span>&nbsp;</span>}><ChartSkeleton /></ChartCard>}
             </div>
           ))}
@@ -215,6 +215,11 @@ function TrendCard({
   });
   const peak = single && usage && maxVal > current ? curves[0].find(([, value]) => value === maxVal) : undefined;
   const peaks = peak ? [{ id: 'peak', text: `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)} · ${formatTimeTick(peak[0])}`, points: [peak] }] : [];
+  // 요약 칸(120px)은 이름표가 선을 가려 끊긴 것처럼 보였다. 최대와 선 이름·끝 값을 제목 아래 한 줄로 옮긴다(네 칸 모두 한 줄이라 플롯 높이가 같다).
+  const maxT = single && curves[0].find(([, value]) => value === maxVal)?.[0];
+  const compactNote = isEmpty ? <>&nbsp;</> : single
+    ? `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)}${maxT ? ` · ${formatTimeTick(maxT)}` : ''}`
+    : <span className="flex flex-wrap gap-x-3">{endLabels.map(({ id, text, swatch }) => <span key={id} className="inline-flex items-center gap-1 whitespace-nowrap"><SeriesSwatch {...swatch} />{text}</span>)}</span>;
   const outages = incidentSpans(incidents, domain);
   const inset = compact ? STRIP_INSET : INSET;
   const stroke = single && usage ? thresholdStroke(`${gradientId}-stroke`, allValues, [
@@ -224,7 +229,7 @@ function TrendCard({
   const gap = gapNote(gaps, domain);
   const right = isEmpty
     ? null
-    // 요약 칸은 현재값과 `확인 필요`를 바로 위 지표 띠가 말한다. 머리는 제목과 단위뿐이다(선 이름·끝 값은 선 끝 이름표다).
+    // 요약 칸은 현재값과 `확인 필요`를 바로 위 지표 띠가 말한다. 머리는 제목과 단위, 그 아래 한 줄(compactNote)이다.
     : compact
       ? null
     : single
@@ -233,7 +238,7 @@ function TrendCard({
 
   return (
     <ChartCard alignRows={!compact} compactHeader={compact} id={compact ? undefined : infraTrendId(chart.series[0]?.key ?? chart.title)} title={chart.title} unit={chart.unit} right={right}
-      description={compact || !chart.caption?.length ? undefined : chart.caption.map(({ text, warning, code }, index) => (
+      description={compact ? compactNote : !chart.caption?.length ? undefined : chart.caption.map(({ text, warning, code }, index) => (
         <Fragment key={text}>
           {index > 0 && ' · '}
           {warning ? <StatusLight tone="warn" label={text} /> : code ? <code className="wrap-anywhere">{text}</code> : text}
@@ -287,7 +292,7 @@ function TrendCard({
               {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke="var(--control-border)" strokeDasharray="3 3" />}
             </ComposedChart>
           </ResponsiveContainer>
-          <ChartAnnotations inset={inset} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single ? peaks : endLabels} spans={gap ? [gap] : []} />
+          <ChartAnnotations inset={inset} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={compact ? [] : single ? peaks : endLabels} spans={gap ? [gap] : []} />
           </div>
           <ChartKeyboardReadout>
             {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}

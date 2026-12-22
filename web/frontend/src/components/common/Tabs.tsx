@@ -97,10 +97,10 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
   return (
     // 탭 아래 전폭 기준선은 두지 않고 선택 밑줄만 남긴다(DESIGN.md §3.1).
     // 넘침은 scroll-strip이 맡는다(§3.9): 좁을 때만 가로로 밀고, 세로 스크롤바·스크롤바 막대는 없고, 링이 들어갈 여백을 둔다.
-    // 탭의 px-4만큼 줄을 왼쪽으로 펼쳐 첫 탭의 글자가 제목·본문과 같은 세로선에 선다(table-bleed와 같은 규칙).
-    // scroll-strip의 -4px 끌어당김에 16px을 더한 값이다.
+    // 탭에 좌우 패딩이 없어 첫 탭의 글자와 밑줄이 제목·본문과 같은 세로선에서 시작한다(목록의 상태 탭 FilterChips와 같다).
+    // 사이 간격은 탭의 누르는 영역(before)이 반씩 채운다. 양 끝은 넓히지 않는다: 탭 줄이 넘친 것으로 계산된다.
     <div className="relative">
-    <div ref={listRef} role="tablist" aria-label={ariaLabel} data-scroll-x className="scroll-strip -ms-5 flex gap-1">
+    <div ref={listRef} role="tablist" aria-label={ariaLabel} data-scroll-x className="scroll-strip flex gap-6 sm:gap-7">
       {items.map((item, index) => {
         const selected = active === item.key;
         return (
@@ -115,7 +115,7 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
             aria-controls={selected ? tabPanelId(idPrefix, item.key) : undefined}
             onClick={() => onChange(item.key)}
             onKeyDown={event => onKeyDown(event, index)}
-            className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 type-label transition-colors sm:min-h-0 ${
+            className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 py-2.5 type-label transition-colors before:absolute before:inset-y-0 before:-inset-x-3 sm:min-h-0 sm:before:-inset-x-3.5 ${index === 0 ? 'before:left-0! ' : ''}${index === items.length - 1 ? 'before:right-0! ' : ''}${
               // 강제 색상 모드는 투명한 밑줄까지 글자색으로 칠해 모든 탭에 밑줄이 생긴다. 시스템 색으로 선택만 남긴다.
               selected
                 ? 'border-text text-text forced-colors:border-[Highlight]'
@@ -138,7 +138,7 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
         );
       })}
     </div>
-    {more.start && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-5 flex items-center bg-bg pr-1 text-text-muted"><ChevronLeft /></span>}
+    {more.start && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1 flex items-center bg-bg pr-1 text-text-muted"><ChevronLeft /></span>}
     {more.end && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -right-1 flex items-center bg-bg pl-1 text-text-muted"><ChevronRight /></span>}
     </div>
   );

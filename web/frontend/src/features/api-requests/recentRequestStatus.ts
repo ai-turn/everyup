@@ -27,7 +27,7 @@ export async function loadRecentRequestStatus(fetch: SummaryFetch, now = Date.no
   const prior = previous.status === 'fulfilled' ? toStats(previous.value) : null;
   return {
     recent: toStats(current.value),
-    baseline: { errorRate: prior && prior.count > 0 ? prior.errorCount / prior.count * 100 : null, p95: prior?.p95 ?? null },
+    baseline: { count: prior && prior.count, errorCount: prior && prior.errorCount, errorRate: prior && prior.count > 0 ? prior.errorCount / prior.count * 100 : null, p95: prior?.p95 ?? null },
   };
 }
 

@@ -13,12 +13,12 @@ test('uses whole-window percentiles and the same ten minutes last week, independ
     [{ from: '2026-12-13T05:53:00.000Z', to: '2026-12-13T06:03:00.000Z' }],
     [{ from: '2026-12-06T05:53:00.000Z', to: '2026-12-06T06:03:00.000Z' }],
   ]);
-  expect(result).toEqual({ recent: { count: 100, errorCount: 0, p95: 240 }, baseline: { errorRate: 0, p95: 120 } });
+  expect(result).toEqual({ recent: { count: 100, errorCount: 0, p95: 240 }, baseline: { count: 100, errorCount: 0, errorRate: 0, p95: 120 } });
 });
 
 test('missing comparison data does not discard the recent status, and unknown durations stay unknown', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(summary({ timed: 0 })).mockRejectedValueOnce(new Error('unavailable'));
-  expect(await loadRecentRequestStatus(fetch)).toEqual({ recent: { count: 100, errorCount: 0, p95: null }, baseline: { errorRate: null, p95: null } });
+  expect(await loadRecentRequestStatus(fetch)).toEqual({ recent: { count: 100, errorCount: 0, p95: null }, baseline: { count: null, errorCount: null, errorRate: null, p95: null } });
 });
 
 test('a recent summary failure can be retried instead of claiming zero requests', async () => {
