@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New version
-  text: v1.6.5 · Check recent API health and trends, then investigate grouped errors
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.6.5
+  text: v1.7.0 · See outages first in the redesigned screens, then follow the charts to the cause
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.0
 
 carousel:
   - title: Overview
