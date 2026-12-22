@@ -10,7 +10,7 @@ export const hasDirectTargets = ({ targets }: ServerRow) =>
   targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure && targets.infrastructure.adapter !== 'everyup-agent');
 
 /**
- * 이름 아래 줄: 연결 방식과 대상 수(G안 `Docker Collector · 컨테이너 6개`, `직접 연결 · 업타임 모니터 2개`).
+ * 서버 상세 머리말의 연결 줄: 연결 방식과 대상 수(G안 `Docker Collector · 컨테이너 6개`, `직접 연결 · 업타임 모니터 2개`).
  * 두 출처가 섞인 서버는 빠짐없이 쓴다(`직접 연결 · Docker Collector · 컨테이너 2개`): Docker만 쓰면 목록의 `직접 연결` 필터가
  * 고른 행에 직접 연결이 보이지 않았다. 순서는 직접 연결 → Docker Collector → 업타임 모니터 수다.
  */
@@ -21,6 +21,18 @@ export function connectionText(row: ServerRow): string {
     : `Docker Collector${containers.length && !row.containersUnknown ? ` · 컨테이너 ${containers.length}개` : ''}`);
   const parts = [hasDirectTargets(row) ? '직접 연결' : null, dockerText, monitors.length ? `업타임 모니터 ${monitors.length}개` : null].filter(Boolean);
   return parts.join(' · ') || '연결한 대상 없음';
+}
+
+/**
+ * 서버 목록의 이름 아래 한 줄: 연결 방식 → 미연결 기능(`컨테이너 3개 · 업타임 미연결`, `직접 연결 · 인프라·로그 미연결`).
+ * 1440px 이름 칸(약 220px)에서 잘리지 않게 겹치는 말을 뺀다: 컨테이너는 Docker Collector만 모으므로 개수가 연결 방식을 말하고,
+ * 업타임 모니터 수는 서버 상세 머리말(`connectionText`)이 말한다. 개수를 모르거나 0이면 `Docker Collector`라고 쓴다.
+ */
+export function connectionLine(row: ServerRow): string {
+  const { docker, containers } = row.targets;
+  const dockerText = docker && (environmentState(docker) === 'install' ? 'Docker Collector 설치 대기'
+    : containers.length && !row.containersUnknown ? `컨테이너 ${containers.length}개` : 'Docker Collector');
+  return [hasDirectTargets(row) ? '직접 연결' : null, dockerText, missingText(row)].filter(Boolean).join(' · ') || '연결한 대상 없음';
 }
 
 /** 수집 중인 기능(G안 마지막 열). 컨테이너가 먼저, 나머지는 기능 탭 순서다. Docker Collector를 설치하기 전에는 아직 아무것도 수집하지 않는다. */

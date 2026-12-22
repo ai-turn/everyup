@@ -9,7 +9,7 @@ import { UptimeStrip } from '../../uptime/components/UptimeStrip';
 import { worstBuckets } from '../../uptime/uptimeBuckets';
 import { formatUptimePair, STRIP_PERIOD } from '../../uptime/monitorKind';
 import { serverPath, type ServerCapability } from '../serverPaths';
-import { connectionText, dockerLogsOnly, emptyReason, missingText } from '../serverText';
+import { connectionLine, dockerLogsOnly, emptyReason } from '../serverText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
 import { RefreshCwOff } from 'lucide-react';
 
@@ -108,7 +108,7 @@ export function ServerTable({ rows, matches, buckets }: {
   const folded = (label: string, value: number | undefined, hiddenFrom: string) => value !== undefined && (
     <span className={`whitespace-nowrap ${hiddenFrom} ${overUsage(value) ? '' : '@max-lg:hidden'}`}>{label} <span className={`tabular-nums ${overUsage(value) ? 'text-attn-text' : 'text-text-muted'}`}>{percent(value, 1)}<OverWarning value={value} /></span></span>
   );
-  const cause = (row: ServerRow) => row.cause && row.cause.text !== connectionText(row) ? row.cause.text : undefined;
+  const cause = (row: ServerRow) => row.cause && row.cause.text !== connectionLine(row) ? row.cause.text : undefined;
   // 휴대폰에서 사용률 원인(`CPU 76.1%(기준 70%)`)은 바로 아래 접은 수치 줄이 같은 값을 주의 색과 세모로 다시 쓴다. 그때는 원인 줄을 두지 않는다.
   const foldedCause = (row: ServerRow, why: string) =>
     row.issues.some((issue) => issue.kind === 'infrastructure' && issue.threshold !== undefined && issue.text === why);
@@ -123,7 +123,7 @@ export function ServerTable({ rows, matches, buckets }: {
   return <ResourceTable rows={rows} rowKey={(row) => row.server.id} ariaLabel="서버 목록" columns={[
       { key: 'server', label: '서버', className: 'align-top', render: (row) => {
         const matched = matches.get(row.server.id) ?? [];
-        const connection = [missingText(row), connectionText(row)].filter(Boolean).join(' · ');
+        const connection = connectionLine(row);
         return <div className="flex min-w-0 gap-lead">
           {/* 모양은 이름 첫 줄의 가운데에 선다(20px 줄). */}
           <span className="flex h-5 shrink-0 items-center"><StatusShape tone={row.state} /></span>
@@ -161,7 +161,7 @@ export function ServerTable({ rows, matches, buckets }: {
       } },
       // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄까지 보이고, 더 길면 툴팁이 전체를 보인다.
       // 읽는 문장이라 흐린 글자(faint)가 아니라 muted다. @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
-      { key: 'status', label: '상태', className: 'align-top w-40 @5xl:w-56 @6xl:w-68', hideBelow: '@lg', render: (row) => {
+      { key: 'status', label: '상태', className: 'align-top w-40 @5xl:w-48 @6xl:w-68', hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
