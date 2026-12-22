@@ -39,7 +39,7 @@ const VARIANTS = {
   text: 'text-text',
   // secondary와 같은 모양에 글자·아이콘만 빨갛게 — 툴바에 나란히 놓였을 때 모양으로 튀지 않는다.
   destructive: `${RAISED} text-crit-text pressable:hover:bg-crit-bg pressable:active:bg-crit/15`,
-  quiet: 'text-text-muted pressable:hover:text-text pressable:hover:bg-surface-hover pressable:active:bg-surface-active',
+  quiet: 'text-text-muted pressable:hover:text-text pressable:hover:bg-text/10 pressable:active:bg-text/15',
   // hover·누름은 crit을 글자색 쪽으로 섞은 불투명 crit-hover·crit-active(index.css)다. 예전의 bg-crit/90·/80은 반투명이라
   // 바탕이 비쳐 글자 대비가 4.5:1 아래로 떨어졌다. 대비는 check-theme-contrast가 잰다.
   danger: `border border-transparent bg-crit text-bg pressable:hover:bg-crit-hover pressable:active:bg-crit-active ${OFF_FILL}`,
