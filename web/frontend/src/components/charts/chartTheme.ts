@@ -60,9 +60,9 @@ export const SERIES = {
   deploy: 'var(--text-muted)',
 } as const;
 
-/** 다중 시리즈 순환 팔레트 — 첫 슬롯은 항상 chart-1. crit은 넣지 않는다: 여섯째 시리즈가 장애 빨강으로 읽혔다. */
+/** 다중 시리즈 순환 팔레트(메트릭 상세 보기) — chart-1 → chart-5 → chart-4. chart-2·chart-3은 여러 테마에서 ok·attn과 같은 값이라 뺀다. crit은 넣지 않는다: 여섯째 시리즈가 장애 빨강으로 읽혔다. */
 export function getSeriesPalette(theme: ChartTheme): string[] {
-  return [theme.primaryColor, SERIES.second, SERIES.third, SERIES.fourth, SERIES.neutral];
+  return [theme.primaryColor, SERIES.fourth, SERIES.neutral];
 }
 
 /* 선 모양 — 둘째 시리즈부터 파선이다. 정지 화면에서 색을 구별하지 못해도 어느 선이 어느 시리즈인지 읽힌다

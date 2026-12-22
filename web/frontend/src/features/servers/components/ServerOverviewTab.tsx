@@ -40,7 +40,9 @@ function apiCell(requests: RecentRequests): MetricCell {
   const { recent, judged, of } = requests;
   if (recent.count === 0) return { ...cell, value: '-', detail: '요청 없음' };
   const { value, unit, few } = errorFigure(requests);
-  const detail = [`요청 ${recent.count.toLocaleString()}건`, recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`, of > 1 ? `${of}개 중 최고` : null];
+  const detail = [`요청 ${recent.count.toLocaleString()}건`, 
+    // 1440px 칸에서 한 줄이다. 출처가 여럿이면 p95 대신 무엇의 값인지를 말한다(p95는 API 요청 탭에 있다).
+    of > 1 ? `${of}개 중 최고` : recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`];
   return { ...cell, label: few ? 'API 오류 · 10분' : cell.label, status: judged.attention ? ATTENTION_STATUS : undefined, value, unit, detail: detail.filter(Boolean).join(' · ') };
 }
 
@@ -250,7 +252,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
     // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간은 보조 줄에 둔다. 진행 중 장애면 라벨 옆 `■ 장애`이고 값은 칠하지 않는다.
     ...(row.uptime !== undefined ? [{ key: 'uptime', label: '업타임 · 90일', value: row.uptime.toFixed(2), unit: '%', status: monitorDown ? { tone: 'error' as const, label: '장애' } : undefined,
-      detail: [row.uptime24h !== undefined ? `24시간 ${row.uptime24h.toFixed(2)}%` : null, row.targets.monitors.length > 1 ? `모니터 ${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
+      detail: [row.uptime24h !== undefined ? `24시간 ${row.uptime24h.toFixed(2)}%` : null, row.targets.monitors.length > 1 ? `${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
     ...(hasDockerHistory ? [{
       key: 'container-response', label: '컨테이너 응답률 · 90일',
       value: dockerHistory.uptime90d?.toFixed(2) ?? '-', unit: dockerHistory.uptime90d === null ? undefined : '%',

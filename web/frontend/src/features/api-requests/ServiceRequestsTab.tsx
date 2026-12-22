@@ -106,10 +106,10 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       {trends}
       {/* 차트에서 고른 구간은 아래 세 블록 모두에 걸린다. 칩이 그 구간을 말하고, 지우면 전체 기간으로 돌아간다. */}
       {selectedAt !== undefined && <div role="group" aria-label="고른 구간" className="flex flex-wrap items-center gap-2 type-caption text-text">
-        <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border-strong bg-surface pl-2.5 pr-1 type-label-sm tabular-nums">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full surface-raised pl-2.5 pr-1 type-label-sm tabular-nums">
           {formatDateTimeRange(selectedAt, selectedAt + bucketMins * 60_000)}
           <button type="button" aria-label="구간 선택 해제" onClick={() => update({ at: null, page: null })}
-            className="inline-flex size-5 items-center justify-center rounded-full text-text-faint hover:bg-surface-hover hover:text-text"><X className="size-3" /></button>
+            className="inline-flex size-5 items-center justify-center rounded-full text-text-faint hover:bg-hover-fill hover:text-text"><X className="size-3" /></button>
         </span>
       </div>}
     </div>

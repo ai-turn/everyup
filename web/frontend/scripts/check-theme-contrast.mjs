@@ -193,15 +193,15 @@ export const CHECKS = [
   ...['bg', 'bg-subtle', 'surface'].map((bg) => ['control-border', bg, 3]),
   ...['bg', 'surface'].map((bg) => ['focus', bg, 3]),
 ];
-// 로그 레벨 info·성공 요청(2xx)의 옅은 채움(levelMarks.tsx 'tint', TINT_ALPHA). 둘 다 chart-1이다. 바탕과의 3:1 경계는 원색 윗변 1px이
+// 로그 레벨 info(chart-1)와 성공 요청 2xx(fill-neutral)의 옅은 채움(levelMarks.tsx 'tint', TINT_ALPHA). 바탕과의 3:1 경계는 원색 윗변 1px이
 // 맡는다(위 CHARTS의 chart-1). 옅은 몸통은 바탕에서 보이되(MIN_TINT) 오류의 진한 채움과 명도로 갈려야 한다(MIN_TINT_VS_FILL).
 // ponytail: 두 하한은 0.35 알파에서 여덟 테마 최솟값(1.46, 2.33) 아래로 잡은 경험값이다.
 const MIN_TINT = 1.4;
 const MIN_TINT_VS_FILL = 2;
-export const tintChecks = (alpha) => [
-  ...SURFACES.map((bg) => [`chart-1@${alpha}/${bg}`, bg, MIN_TINT]),
-  ['crit', `chart-1@${alpha}/surface`, MIN_TINT_VS_FILL],
-];
+export const tintChecks = (alpha) => ['chart-1', 'fill-neutral'].flatMap((fg) => [
+  ...SURFACES.map((bg) => [`${fg}@${alpha}/${bg}`, bg, MIN_TINT]),
+  ['crit', `${fg}@${alpha}/surface`, MIN_TINT_VS_FILL],
+]);
 // 평소 테마에서만 재는 쌍. 중립 사용률 막대(fill-neutral)는 트랙(border-strong) 위에 놓인다. 고대비에서는 트랙이 control-border로
 // 진해져 어떤 중간색도 트랙과 3:1이 되지 않는다(Latte는 text도 2.3:1). 그때는 트랙과 막대가 각각 바탕 위 3:1이라 둘 다 보인다.
 export const BASE_ONLY_CHECKS = [['fill-neutral', 'border-strong', 3]];

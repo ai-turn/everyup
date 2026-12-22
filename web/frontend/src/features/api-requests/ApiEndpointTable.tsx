@@ -80,11 +80,11 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   const pick = (row: ApiEndpointStat) => onSelect(isSelected(row) ? null : { method: row.method, path: row.path });
 
   // 칸은 위쪽 맞춤이고 숫자는 첫 칸의 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다: 접힌 p95 줄이 붙은 행에서도 첫 줄이 한 높이다.
-  const numberCell = 'px-4 cell text-right tabular-nums';
+  const numberCell = 'px-4 py-1.5 text-right tabular-nums';
   const firstLine = (value: ReactNode) => <span className="flex min-h-8 items-center justify-end max-sm:min-h-11">{value}</span>;
   return frame(`${rows.length}개, 오류 많은 순`, <div className="@container table-bleed">
-      <table aria-label="Endpoint 목록" className="w-full table-fixed type-caption">
-        <thead className="border-b border-border"><tr>
+      <table aria-label="Endpoint 목록" className="w-full table-fixed border-b border-border type-caption">
+        <thead><tr>
           {/* 섹션 제목이 이미 `Endpoint`라 첫 열 머리는 내용 이름(경로)이다. */}
           <th scope="col" className={HEAD_CELL}>경로</th>
           <th scope="col" className={`w-16 sm:w-20 ${HEAD_CELL_END}`}>요청</th>
@@ -97,8 +97,8 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
         <tbody>{shown.map(row => {
           const active = isSelected(row);
           const latency = p95(row) ?? <NoValue reason="측정하지 않음" />;
-          return <tr key={`${row.method} ${row.path}`} className={`align-top transition-colors ${active ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}>
-            <td className="min-w-0 px-4 cell">
+          return <tr key={`${row.method} ${row.path}`} className={`border-t border-border align-top transition-colors ${active ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}>
+            <td className="min-w-0 px-4 py-1.5">
               {/* 고른 행은 채움만이 아니라 경로의 밑줄과 굵기로도 말한다: 채움은 hover와 같고 강제 색상 모드에서 지워진다. */}
               <Tooltip content={`${row.method} ${row.path}`} overflow>
                 <Button type="button" variant="text" size="sm" aria-pressed={active}
@@ -109,19 +109,19 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
                   <span data-overflow className={`truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline ${active ? 'underline decoration-2' : ''}`}>{row.path}</span>
                 </Button>
               </Tooltip>
-              <p className="tabular-nums text-text-muted @xl:hidden">p95 {latency}</p>
+              <p className="pb-1.5 tabular-nums text-text-muted @xl:hidden">p95 {latency}</p>
             </td>
             <td className={`${numberCell} text-text`}>{firstLine(row.count.toLocaleString())}</td>
             {/* 오류율은 높음 기준(최근 판정과 같은 20%) 이상일 때만 빨강이다. 오류가 있었다는 사실은 추이 칸이 말한다: 4.8%와 22.6%가 같은 빨강이면 급한 행을 고르지 못했다. */}
             <td className={`${numberCell} ${rate(row) >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}`}>{firstLine(`${rate(row).toFixed(1)}%`)}</td>
             <td className={`hidden ${numberCell} text-text @xl:table-cell`}>{firstLine(latency)}</td>
-            <td className="hidden px-4 cell @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, series, bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
+            <td className="hidden px-4 py-1.5 @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, series, bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
             <td className={`hidden whitespace-nowrap ${numberCell} text-text-muted @4xl:table-cell`}>
               {firstLine(row.lastErrorAt
                 ? <Tooltip content={formatFullDateTime(row.lastErrorAt)}><span>{formatIncidentTime(row.lastErrorAt)}</span></Tooltip>
                 : <NoValue reason="이 기간에 오류 없음" />)}
             </td>
-            <td className="hidden px-4 cell @xl:table-cell">{firstLine(<TrendCells values={fillSlots(row.series, series, bucketMins, point => point.errorCount, 0)} mark={LEVEL_MARK.error} />)}</td>
+            <td className="hidden px-4 py-1.5 @xl:table-cell">{firstLine(<TrendCells values={fillSlots(row.series, series, bucketMins, point => point.errorCount, 0)} mark={LEVEL_MARK.error} />)}</td>
           </tr>;
         })}</tbody>
       </table>
