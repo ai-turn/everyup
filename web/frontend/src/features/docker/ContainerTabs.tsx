@@ -97,18 +97,14 @@ function useContainerIncidents({ service, serverId, refreshKey }: Pick<Container
   return down ? incidents : [];
 }
 
-function RequestsContent({ service, serverId, agentId, serviceKey, refreshKey, range, traceId }: ContainerTabsProps) {
-  const incidents = useContainerIncidents({ service, serverId, refreshKey });
-  return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} incidents={incidents} />;
-}
-
 function TabContent({ tab, onOpenTab, ...props }: { tab: DetailTab; onOpenTab: (tab: DetailTab) => void } & ContainerTabsProps) {
-  const { agentId, serviceKey, refreshKey, range, traceId } = props;
-  if (tab === 'logs')     return <AgentServiceLogsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} />;
-  if (tab === 'requests') return <RequestsContent {...props} />;
+  const { agentId, serviceKey, refreshKey, range, traceId, service } = props;
+  const incidents = useContainerIncidents(props);
+  if (tab === 'logs')     return <AgentServiceLogsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} incidents={incidents} />;
+  if (tab === 'requests') return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} incidents={incidents} />;
   if (tab === 'traces')   return <AgentServiceTracesTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
-  if (tab === 'infra')    return <ContainerInfraTab agentId={agentId} refreshKey={refreshKey} range={range} />;
+  if (tab === 'infra')    return <ContainerInfraTab agentId={agentId} refreshKey={refreshKey} range={range} incidents={incidents} />;
   return <UptimeContent {...props} onOpenTab={onOpenTab} />;
 }
 

@@ -77,7 +77,7 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
   const serverId = row.server.id;
   const list = serverPath(serverId, 'uptime');
   // 기간은 주소에 둔다(앱 페이지와 같다).
-  const range: GlobalTimeRange = parseTimeRange(searchParams.get('range')) ?? '6h';
+  const range = parseTimeRange(searchParams.get('range'));
   const setRange = (next: GlobalTimeRange) => {
     const params = new URLSearchParams(searchParams);
     params.set('range', next);

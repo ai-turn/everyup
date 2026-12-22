@@ -360,6 +360,24 @@ func migrate() error {
 		return fmt.Errorf("v77 migration failed: %w", err)
 	}
 
+	if err := migrateInfrastructureSignals(); err != nil {
+		return fmt.Errorf("infrastructure signals migration failed: %w", err)
+	}
+	return nil
+}
+
+func migrateInfrastructureSignals() error {
+	for _, statement := range []string{
+		"ALTER TABLE system_metrics ADD COLUMN load_average REAL",
+		"ALTER TABLE system_metrics ADD COLUMN swap_used REAL",
+		"ALTER TABLE system_metrics ADD COLUMN disk_mount TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE system_metrics ADD COLUMN net_errors REAL",
+		"ALTER TABLE system_metrics ADD COLUMN net_drops REAL",
+	} {
+		if _, err := DB.Exec(statement); err != nil && !isDuplicateColumnError(err) {
+			return err
+		}
+	}
 	return nil
 }
 

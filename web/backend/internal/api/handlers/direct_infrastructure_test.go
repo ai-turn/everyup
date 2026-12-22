@@ -201,6 +201,10 @@ func TestDirectInfrastructureNetworkRateRoundingAndUsageHistory(t *testing.T) {
 		stamp := uint64(at.UnixNano())
 		request := &collectormetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{
 			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{
+				hostGauge("system.cpu.load_average.1m", "1", 2.5, stamp),
+				hostGauge("system.paging.usage", "By", 128*mib, stamp, "state", "used"),
+				hostSum("system.network.errors", "{error}", received/mib, stamp, "device", "eth0", "direction", "receive"),
+				hostSum("system.network.dropped", "{packet}", transmitted/mib, stamp, "device", "eth0", "direction", "transmit"),
 				hostGauge("system.memory.usage", "By", 6.123456*1024*mib, stamp, "state", "used"),
 				hostGauge("system.memory.usage", "By", 2*1024*mib, stamp, "state", "free"),
 				hostGauge("system.filesystem.usage", "By", 40*1024*mib, stamp, "type", "used", "mountpoint", "/"),
@@ -242,6 +246,21 @@ func TestDirectInfrastructureNetworkRateRoundingAndUsageHistory(t *testing.T) {
 	}
 	if len(history.Points) == 0 || history.Points[0].DiskUsage != 40 || history.Points[0].MemUsage == 0 {
 		t.Fatalf("history lacks usage percents: %+v", history.Points)
+	}
+	var netErrors, netDrops float64
+	for _, point := range history.Points {
+		if point.LoadAverage == nil || *point.LoadAverage != 2.5 || point.SwapUsed == nil || *point.SwapUsed != 128*mib || point.DiskMount != "/" {
+			t.Fatalf("history lacks saturation fields: %+v", point)
+		}
+		if point.NetErrors != nil {
+			netErrors += *point.NetErrors
+		}
+		if point.NetDrops != nil {
+			netDrops += *point.NetDrops
+		}
+	}
+	if netErrors != 60 || netDrops != 30 {
+		t.Fatalf("history network errors=%v drops=%v, want 60 and 30", netErrors, netDrops)
 	}
 }
 

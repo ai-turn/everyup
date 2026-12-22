@@ -1,3 +1,6 @@
+import { TimeRangePicker } from '../../components/common/TimeRangePicker';
+import type { ChartIncident } from '../../components/charts/incidentSpans';
+import { incidentRange } from '../../features/incidents/incidentRange';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -31,7 +34,8 @@ export function IncidentAckPage() {
   const ack = search.get('ack') === '1';
   const [state, setState] = useState<State>({ kind: 'loading' });
   const started = useRef(false);
-  // null = 장애가 시작한 때부터 지금까지 들어가는 가장 짧은 기간(rangeFor)
+  const [openedAt] = useState(Date.now);
+  // null = 장애가 시작한 때부터 지금까지 들어가는 가장 짧은 기간
   const [range, setRange] = useState<GlobalTimeRange | null>(null);
   // 알림 섹션의 화면이다(navSections의 aliases): 경로는 `알림 / 장애`, 사이드바는 알림을 고른다.
   useBreadcrumb([{ label: '장애' }]);
@@ -72,8 +76,9 @@ export function IncidentAckPage() {
       toast.error(getErrorMessage(error));
     }
   };
-  const chartRange = range ?? rangeFor(incident.startedAt);
+  const chartRange = range ?? incidentRange(incident.startedAt, openedAt);
   const status = incidentTone(incident);
+  const startTone = incidentTone({ severity: incident.severity }).tone;
   const facts = incidentFacts(incident);
   const toHistory = incident.targetPath.startsWith('/alerts');
   // 대상이 곧 서버(호스트의 자원 규칙)면 서버 행을 두지 않는다. 같은 이름이 제목과 속성에 두 번 나온다.
@@ -104,26 +109,25 @@ export function IncidentAckPage() {
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
           업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세다. API 요청 규칙은 대상이 하나가 아니라 기록만 둔다. */}
       <div className="space-y-section">
-        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={incidentTone({ severity: incident.severity }).tone} />
+        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={startTone} />
         {incident.kind === 'outage'
           ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
-              source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, active: true,
+              source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, endedAt: incident.resolvedAt, active: open,
               // 진행 중 구간의 띠는 지금까지 그린다. 차트는 지속 시간을 읽지 않는다.
               durationSec: 0, message: incident.message,
             }]} />
-          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} range={chartRange} />}
+          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} range={chartRange} onRangeChange={setRange} incident={{
+            id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
+            label: startTone === 'warn' ? '기준 초과' : '장애', tone: startTone === 'warn' ? 'attn' : 'crit',
+          }} />}
       </div>
     </div>
   );
 }
 
-/** 장애가 시작한 때가 들어가는 가장 짧은 기간. 하루를 넘으면 최근 24시간이다. */
-function rangeFor(startedAt: string): GlobalTimeRange {
-  const elapsed = Date.now() - Date.parse(startedAt);
-  return elapsed < 50 * 60_000 ? '1h' : elapsed < 5.5 * 3_600_000 ? '6h' : '24h';
-}
-
-function HostTrends({ hostId, range }: { hostId: string; range: GlobalTimeRange }) {
+function HostTrends({ hostId, range, onRangeChange, incident }: {
+  hostId: string; range: GlobalTimeRange; onRangeChange: (value: GlobalTimeRange) => void; incident: ChartIncident;
+}) {
   const { data, loading, error, retry } = useInfraMetrics(hostId, range);
-  return <InfraTrends hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
+  return <InfraTrends controls={<TimeRangePicker value={range} onChange={onRangeChange} />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
 }

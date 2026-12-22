@@ -13,7 +13,7 @@ test('visitor can explore service-specific telemetry', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'inventory-api' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^\/v1\/inventory\/4200 트레이스 상세 열기, GET 200$/ })).toBeVisible();
   await page.getByRole('button', { name: '다음', exact: true }).click();
-  await expect(page.getByText('48건 중 26~48', { exact: true })).toBeVisible();
+  await expect(page.getByText('48건 중 11~20', { exact: true })).toBeVisible();
   await page.goto('./servers/server_mock_staging_host_01/monitors/uptime_mock_docs');
   await expect(page.getByRole('heading', { level: 1, name: 'Documentation' })).toBeVisible();
   expect(errors).toEqual([]);

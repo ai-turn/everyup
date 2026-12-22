@@ -1244,6 +1244,11 @@ function mockHostMetrics(id: string, endpoint: string) {
     cpu: Math.max(0, Math.min(100, info.cpu.usage + Math.sin((i - 71) / 8) * 12)),
     memUsage: Math.max(0, Math.min(100, info.memory.usage + Math.sin((i - 71) / 10) * 4)),
     diskUsage: info.disk.usage - (71 - i) * 0.008,
+    loadAverage: info.cpu.cores * info.cpu.usage / 100,
+    swapUsed: info.memory.usage > 70 ? 128 * 1024 ** 2 : 0,
+    diskMount: '/',
+    netErrors: 0,
+    netDrops: info.memory.usage > 70 && i % 24 === 0 ? 1 : 0,
     // 끝점이 현재 값(info)과 이어지게 — 차트는 마지막에 info를 덧붙인다.
     netIn: info.network.in + Math.sin((i - 71) / 7), netOut: info.network.out + Math.sin((i - 71) / 9) * 0.4,
   })) };

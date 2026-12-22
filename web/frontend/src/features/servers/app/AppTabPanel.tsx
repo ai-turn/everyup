@@ -37,7 +37,7 @@ export function AppTabBody({ tab, connected, onConnect, ...panel }: PanelProps &
 
 /** 데이터 화면은 Docker 서비스 상세와 같은 컴포넌트다(소스만 앱이다). 탭마다 필요한 조회만 한다. */
 export function AppTabPanel({ tab, app, range, token, traceId, onRotateKey, onChanged, monitors }: PanelProps & { tab: AppTabItem['key'] }) {
-  if (tab === 'logs') return <AppLogs app={app} range={range} token={token} traceId={traceId} onRotateKey={onRotateKey} />;
+  if (tab === 'logs') return <AppLogs app={app} range={range} token={token} traceId={traceId} onRotateKey={onRotateKey} monitors={monitors ?? []} />;
   if (tab === 'traces') return <AppTraces app={app} range={range} token={token} />;
   if (tab === 'requests') return <AppRequests app={app} range={range} token={token} traceId={traceId} onChanged={onChanged} monitors={monitors ?? []} />;
   return <AppMetrics app={app} range={range} token={token} onRotateKey={onRotateKey} />;
@@ -61,12 +61,12 @@ function AwaitingData({ noun, arrival, onRotateKey }: { noun: string; arrival: s
   );
 }
 
-function AppLogs({ app, range, token, traceId, onRotateKey }: { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onRotateKey: () => void }) {
+function AppLogs({ app, range, token, traceId, onRotateKey, monitors }: { monitors: UptimeMonitor[]; app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onRotateKey: () => void }) {
   // 앱이 아무것도 받은 적이 없으면(lastSeenAt 없음) 빈 목록의 `이 기간에 받은 로그가 없습니다` 대신 무엇을 하면 들어오는지 말한다.
   // 목록은 그대로 불러온다: 판정이 틀려도 받은 로그를 가리지 않고, 실패는 실패로 보인다.
   const awaiting = app.isActive && !app.lastSeenAt
     ? <AwaitingData noun="로그" arrival="앱을 다시 시작한 뒤 로그를 남기면 바로 들어옵니다." onRotateKey={onRotateKey} /> : undefined;
-  return <DirectServiceLogsTab observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} emptyState={awaiting} />;
+  return <DirectServiceLogsTab incidents={monitorIncidents(app.serverId, monitors)} observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} emptyState={awaiting} />;
 }
 
 function AppRequests({ app, range, token, traceId, onChanged, monitors }: { app: ObservedService; range: GlobalTimeRange; token: number; traceId?: string; onChanged: () => Promise<void>; monitors: UptimeMonitor[] }) {

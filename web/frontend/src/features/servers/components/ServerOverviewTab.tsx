@@ -12,6 +12,7 @@ import { byContainerState, containerTone } from '../../docker/containerValues';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
 import { containerPath } from '../../docker/dockerPaths';
 import { InfraTrends } from '../../infrastructure/components/InfraTrends';
+import { monitorIncidents } from '../../api-requests/requestInsights';
 import { WARNING_PCT } from '../../infrastructure/usage';
 import { LogLine, LOG_LIST, LOG_ROW } from '../../logs/components/LogLine';
 import { hasDatedTimes } from '../../../utils/incidentFormat';
@@ -259,7 +260,8 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   // 2×2 큰 차트를 두면 로그·업타임이 첫 화면 밖(y≈1190)으로 밀렸다(2026-12-18 데스크톱 점검).
   const trends = infra ? [{ key: 'infra', node: (
     <Section label="인프라 추세" title="인프라" meta="6시간" actions={<Link to={serverPath(row.server.id, 'infrastructure')} className={OPEN_LINK}>인프라 열기</Link>}>
-      <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} onRetry={retryMetrics} range="6h" showHeading={false} compact />
+      <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} onRetry={retryMetrics}
+        range="6h" incidents={monitorIncidents(row.server.id, row.targets.monitors)} showHeading={false} compact />
     </Section>
   ) }] : [];
   const logsUptime = hasLogs || hasMonitors ? [{ key: 'logs-uptime', node: (
@@ -281,13 +283,12 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     </NowBlock>
   ) }];
   const connect = isAdmin && (connectable.length > 0 || onInstallDocker) ? [{ key: 'connect', node: (
-    <section aria-labelledby="server-connectable" className="space-y-label">
-      <h2 id="server-connectable" className="type-section-title text-text">연결할 수 있는 기능</h2>
+    <Section id="server-connectable" title="연결할 수 있는 기능">
       <div className="flex flex-wrap gap-x-4">
         {connectable.map(({ key }) => <Link key={key} className={CONNECT_LINK} {...connectTo(key)}>{connectAction(key)}</Link>)}
         {onInstallDocker && <button type="button" className={CONNECT_LINK} onClick={onInstallDocker}>{DOCKER_INSTALL}</button>}
       </div>
-    </section>
+    </Section>
   ) }] : [];
   const ordered = setupSettled ? [...blocks, ...guide, ...connect] : [...guide, ...blocks, ...connect];
 

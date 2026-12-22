@@ -1,3 +1,4 @@
+import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ButtonLink, DetailMeta, EmptyState, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange } from '../../components/common';
@@ -35,7 +36,7 @@ function RowsSkeleton({ label }: { label: string }) {
  * Docker Collector가 수집한 호스트 지표. 일반 서버의 인프라 탭과 같은 상태 줄(상태 · 마지막 수신 | 기간 · 알림 규칙)과 2×2 추세다
  * (DESIGN.md §4.7). 수치 타일만 두면 같은 이름의 탭이 서버 종류에 따라 다른 화면이었다. 키·이동·연결 중지는 서버 머리말의 Docker 조작이다.
  */
-export function DockerHostInfra({ resource, status, refreshKey }: { resource: InfrastructureResource; status: PanelStatus; refreshKey: number }) {
+export function DockerHostInfra({ resource, status, refreshKey, incidents }: { resource: InfrastructureResource; status: PanelStatus; refreshKey: number; incidents?: ChartIncident[] }) {
   // 기간은 주소(range)에 둔다(일반 서버의 인프라 탭과 같다).
   const [searchParams, setSearchParams] = useSearchParams();
   const range = parseTimeRange(searchParams.get('range')) ?? '6h';
@@ -55,7 +56,7 @@ export function DockerHostInfra({ resource, status, refreshKey }: { resource: In
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'infrastructure', resourceId: resource.id })}><Bell />알림 규칙</ButtonLink>
         </div>
       </>} />
-      <InfraTrends hostId={resource.id} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} showHeading={false}
+      <InfraTrends incidents={incidents} hostId={resource.id} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} showHeading={false}
         empty={<EmptyState icon={Gauge} headingLevel="h2" title="아직 받은 호스트 지표가 없습니다" description="Docker Collector가 호스트 지표를 보내면 CPU, 메모리, 디스크가 여기에 나타납니다." />} />
     </div>
   );

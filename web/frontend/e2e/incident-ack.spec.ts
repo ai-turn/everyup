@@ -64,6 +64,9 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await expect(page.getByText('기준 초과 시작')).toBeVisible();
   await expect(page.getByRole('heading', { name: '이번 장애의 기록' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '호스트 인프라' })).toBeVisible();
+  await expect(page.locator('.response-outage')).toHaveCount(4);
+  await page.getByRole('button', { name: '24시간', exact: true }).click();
+  await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {

@@ -22,6 +22,11 @@ export interface SystemMetricPoint {
   diskUsage: number;
   netIn: number;
   netOut: number;
+  loadAverage?: number;
+  swapUsed?: number;
+  diskMount?: string;
+  netErrors?: number;
+  netDrops?: number;
 }
 
 export interface SystemMetricsHistory {

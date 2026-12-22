@@ -14,6 +14,7 @@ import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import { monitorInput } from '../monitorInput';
 import { useUptimeMonitorDetail } from '../useUptimeMonitorDetail';
 import { MonitorResponseTimeChart } from './MonitorResponseTimeChart';
+import { incidentRange } from '../../incidents/incidentRange';
 import type { ResponseFailure } from './ResponseTimeCard';
 import { UptimeLatestCheck } from './UptimeLatestCheck';
 import { UptimeMonitorDialog } from './UptimeMonitorDialog';
@@ -221,7 +222,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   back?: { label: string; to: string };
   /** 머리말의 갱신 상태(서버 데이터와 이 모니터의 데이터를 함께 다시 불러온다) */
   refresh: Parameters<typeof TargetHeader>[0]['refresh'];
-  range: ResponseRange;
+  range?: ResponseRange;
   onRangeChange: (range: ResponseRange) => void;
   /** 머리말 바로 아래의 안내(서버 데이터를 불러오지 못했을 때의 배너) */
   notice?: ReactNode;
@@ -237,6 +238,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   autoRefresh?: boolean;
 }) {
   const { monitor, metrics, summary, history, incidents, failures, maintenance, loading, refreshing, errors, notFound, load } = useUptimeMonitorDetail(monitorId);
+  const [openedAt] = useState(Date.now);
   // 확인·해제 결과는 다시 불러오기 전에 바로 보인다. 다시 불러온 값도 같다.
   const [acks, setAcks] = useState<Record<number, Acknowledgement | null>>({});
   const ackOf = (incident: TimelineIncident) => incident.id !== undefined && incident.id in acks ? acks[incident.id] ?? undefined : incident.ack;
@@ -355,6 +357,10 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   const down = monitor.isActive && monitor.status === 'unhealthy' && !errors.monitor && !errors.incidents ? incidents?.find((incident) => incident.active) : undefined;
   const lastFailure = metrics?.reduce<UptimeMonitorMetric | undefined>((last, item) => item.status !== 'success' && (!last || item.checkedAt > last.checkedAt) ? item : last, undefined);
 
+  const response = !push && <MonitorResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []}
+    failures={(failures ?? []).map(failureEvent)} range={range ?? (down ? incidentRange(down.startedAt, openedAt) : '6h')}
+    onRangeChange={onRangeChange} refreshKey={refreshKey + token} />;
+
   return (
     <div className="page-stack">
       <TargetHeader
@@ -405,7 +411,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           message="이전에 불러온 데이터가 있으면 그대로 둡니다." onRetry={() => { if (!processing) void load(); }} retrying={refreshing} />
       )}
 
-      {/* 장애 중이면 제목 없는 장애 요약(원인 한 번, 뒤 40px) → 이번 장애의 기록 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) → 응답 추이 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다.
+      {/* 장애 중이면 제목 없는 장애 요약(원인 한 번, 뒤 40px) → 이번 장애의 기록 → 응답 추이 → 업타임(기간별 수치 + 90일 띠 + 장애 이력) 순서. 모니터 이름이 h1이고 구역 제목은 그 아래 h2다.
           구역마다 제목이 보이므로 사이는 section(32px)이다. 업타임 제목을 숨겼을 때는 수치가 장애 기록의 마지막 줄처럼 읽혔다(DESIGN.md §3.7). */}
       <NowBlock now={[down && <IncidentFigures key="incident" durationSec={down.durationSec} startedAt={down.startedAt}
         cause={lastFailure ? checkFailureText(lastFailure) : down.message} />]}>
@@ -415,6 +421,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           {openIncident?.id !== undefined && (
             <IncidentTimeline incidentId={openIncident.id} reloadKey={`${refreshKey}-${token}-${ackOf(openIncident)?.at ?? ''}`} causeShown={Boolean(down)} />
           )}
+          {down && response}
           {pushFirst && pushSection}
           <UptimeOverview
             stats={uptimeKpis({
@@ -436,9 +443,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             <OutageHistory rows={incidents && failures ? historyRows(incidents, failures, maintenance ?? []) : null}
               selectedDate={selectedDate} onClearDate={() => setSelectedDate(null)} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
           </UptimeOverview>
-          {push
-            ? !pushFirst && pushSection
-            : <MonitorResponseTimeChart monitorId={monitor.id} incidents={incidents ?? []} failures={(failures ?? []).map(failureEvent)} range={range} onRangeChange={onRangeChange} refreshKey={refreshKey + token} />}
+          {push ? !pushFirst && pushSection : !down && response}
         </div>
       </NowBlock>
 
