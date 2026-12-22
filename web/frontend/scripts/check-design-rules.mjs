@@ -38,7 +38,8 @@ const RULES = [
   { name: '§6 focus:outline-none', re: /focus:outline-none/g },
   // 필드의 바탕·경계·포커스는 index.css `field` 유틸리티 하나다(§6 필드 모양). 손으로 쓴 경계(border-control)는 쉴 때
   // 경계·후광 포커스·상태 색에서 어긋난다. 주 버튼은 강조색이다(§1.4) — 무채색 채움을 손으로 만들지 않는다.
-  { name: '§6 필드 경계를 손으로 (field 사용)', re: /(?<![\w-])(?:[\w-]+:)*border-control(?![\w-])/g },
+  // 고른 체크박스 칸의 has-checked:border-control은 DESIGN.md §4.1 다중 선택이 정한 선택 표시라 세지 않는다.
+  { name: '§6 필드 경계를 손으로 (field 사용)', re: /(?<![\w-])(?<!has-checked:)border-control(?![\w-])/g },
   { name: '§1.4 무채색 주 버튼 (Button primary 사용)', re: /(?<![\w-])bg-text(?:\/\d+)?(?![\w-])(?=.*(?<![\w-])text-bg(?![\w-]))/g },
   { name: '§3.7 스케일 밖 간격 gap-2.5·3.5', re: /\bgap-(?:2|3)\.5\b/g },
   { name: '§2.5 uppercase (채널 미리보기만 허용)', re: /\buppercase\b/g, skip: /ChannelPreview\.tsx$/ },

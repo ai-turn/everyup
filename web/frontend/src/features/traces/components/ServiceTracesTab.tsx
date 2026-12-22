@@ -30,7 +30,7 @@ type TraceSource =
   | { kind: 'direct'; observedServiceId: string };
 
 const LIMIT = 50;
-const FIRST_LINE = 'flex min-h-8 items-center justify-end';
+const FIRST_LINE = '-my-1.5 flex min-h-8 items-center justify-end';
 
 const SORTS = [
   { value: 'recent' as const, label: '최신순' },
@@ -87,7 +87,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
 
   let content;
   if (loading && !refreshing) {
-    content = <Skeleton className="h-64 rounded-xl" />;
+    content = <Skeleton className="h-64" />;
   } else if (error) {
     content = <LoadErrorBanner inline title="트레이스를 불러오지 못했습니다" message={error} onRetry={() => setRetryKey(key => key + 1)} />;
   } else if (!traces || traces.length === 0) {
@@ -98,7 +98,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
     content = (
       <div aria-busy={refreshing} className={`@container table-bleed transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
         {/* 좁은 화면에서는 이름 열만 두고 소요·Span·시작을 이름 아래로 내린다(요청 표와 같은 방식). 537px 표가 잘렸다. */}
-        <table aria-label="트레이스 목록" className="w-full table-fixed type-control">
+        <table aria-label="트레이스 목록" className="w-full table-fixed border-b border-border type-control">
           <thead>
             <tr className="border-b border-border">
               <th scope="col" className={HEAD_CELL}>트레이스</th>
@@ -112,8 +112,8 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
             {traces.map(trace => (
               // 행을 여는 것은 첫 칸의 버튼(data-row-link)이다. 행 빈 곳을 눌러도 그 버튼을 누른다(§4.5).
               // 예전의 tr tabIndex는 키보드로 닿아도 버튼으로 읽히지 않아, 상세 패널이 열린다는 것을 알 수 없었다.
-              <tr key={trace.traceId} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover">
-                <td className="min-w-0 px-4 cell">
+              <tr key={trace.traceId} {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover">
+                <td className="min-w-0 px-4 cell [&_button]:-my-1.5 max-sm:[&_button]:-my-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Tooltip content={trace.name} overflow>
                       <Button type="button" variant="text" size="sm" data-row-link aria-haspopup="dialog"
@@ -134,9 +134,9 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                     <span>{formatDateTime(trace.startTime)}</span>
                   </div>
                 </td>
-                {/* 칸은 위쪽 맞춤이고, 값은 첫 칸의 버튼(32px)과 같은 높이의 줄 가운데에 선다: 첫 줄이 한 높이다. */}
+                {/* 칸은 위쪽 맞춤이고, 값은 첫 칸의 버튼(32px)과 같은 높이의 줄 가운데에 선다: 첫 줄이 한 높이다. -my-1.5로 한 줄 행을 44px에 둔다(DESIGN.md §3.1). */}
                 <td className="hidden px-4 cell @xl:table-cell">
-                  <span className={`flex min-h-8 items-center ${SPAN_KIND_TEXT}`}>{trace.kind}</span>
+                  <span className={`-my-1.5 flex min-h-8 items-center ${SPAN_KIND_TEXT}`}>{trace.kind}</span>
                 </td>
                 <td className="hidden px-4 cell text-right type-caption tabular-nums text-text @xl:table-cell"><span className={FIRST_LINE}>{formatDuration(trace.durationMs)}</span></td>
                 <td className="hidden px-4 cell text-right type-caption tabular-nums text-text-muted @xl:table-cell"><span className={FIRST_LINE}>{trace.spanCount}</span></td>

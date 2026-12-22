@@ -101,7 +101,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
   // 오늘이 아닌 행이 있으면 모든 행에 날짜를 붙인다(`오늘 20:16`, `11월 12일 14:02`). 시각과 날짜만 있는 칸이 섞였다.
   const dated = hasDatedTimes(shown.map((row) => row.at));
   return (
-    // 이력 → 더 보기 8px. 위 90일 막대와의 구분선은 UptimeOverview가 둔다.
+    // 이력 → 더 보기 8px. 표는 업타임 묶음 카드 밖, 바탕 위에 선다(DESIGN.md §4.14).
     <div className="space-y-label">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {/* 점검은 장애가 아니라 제목이 `이력`이다. */}
@@ -124,7 +124,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
       ) : (
         // 가로 스크롤 대신 좁으면 지속 시간을 시각 아래로 접는다(DESIGN.md §4.5). 예전에는 min-w-2xl이라 휴대폰에서 표가 밀렸다.
         <div className="@container table-bleed">
-          <table aria-labelledby={headingId} className="w-full table-fixed type-control">
+          <table aria-labelledby={headingId} className="w-full table-fixed border-b border-border type-control">
             <thead>
               <tr className="border-b border-border">
                 <th scope="col" className={`w-28 @lg:w-32 ${HEAD_CELL}`}>상태</th>
@@ -138,7 +138,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
               {shown.map((row) => {
                 const [tone, label, mark] = ROW_LIGHT(row);
                 return (
-                  <tr key={row.key} className="align-top">
+                  <tr key={row.key} className="border-t border-border align-top">
                     <td className="px-4 cell"><StatusLight tone={tone} mark={mark} label={label} /></td>
                     <Tooltip content={formatFullDateTime(row.at)}><td className="px-4 cell tabular-nums text-text">
                       {formatTableTime(row.at, dated)}
@@ -379,7 +379,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           </span>
           {/* 반복 알림 상태는 모니터 정보에 있다. 상태 줄에는 지금 할 일(장애 확인)만 남긴다. */}
           {openIncident?.id !== undefined && <span className="inline-flex sm:ml-3">
-            <AckControl incidentId={openIncident.id} ack={ackOf(openIncident)} actionHost={ackActionHost}
+            <AckControl incidentId={openIncident.id} ack={ackOf(openIncident)} actionHost={ackActionHost} actionSize="sm"
               onChange={(ack) => { setAcks((current) => ({ ...current, [openIncident.id!]: ack ?? null })); void load(); }} />
           </span>}
           {/* 상태와 그 상태를 바꾸는 액션을 붙여 둔다. */}

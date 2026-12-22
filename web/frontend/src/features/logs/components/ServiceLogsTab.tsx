@@ -238,7 +238,7 @@ function LogRow({ logs, dated, onOpenTrace, onFilterAttribute }: {
 
   // 행 전체를 role=button으로 두면 안의 트레이스 버튼이 중첩 인터랙티브가 된다(axe nested-interactive).
   // 마우스는 행 어디를 눌러도 펼치고, 키보드·스크린리더는 끝의 펼침 버튼을 쓴다.
-  // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자가 같은 surface-hover라, 행이 채워지면 그 경계와 hover가 사라졌다.
+  // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자는 자기 면이 있어, 행까지 채우면 라이트에서 그 경계와 hover가 사라진다.
   return (
     <div
       className={`${LOG_ROW} ${canExpand ? 'cursor-pointer' : ''} ${canExpand && !expanded ? 'hover:bg-surface-hover' : ''}`}
@@ -325,7 +325,7 @@ function LogDetails({ log, onFilterAttribute }: { log: LogEntry; onFilterAttribu
       {/* The same fields again plus anything nested — closed, since the lists above already read it. */}
       {log.metadata && <details>
         <summary className="cursor-pointer py-1 type-caption text-text-faint max-sm:py-3">원본 JSON</summary>
-        <pre className="mt-intra text-xs/5 font-mono text-text-muted bg-surface-hover rounded-md px-3 cell whitespace-pre-wrap break-all">
+        <pre className="mt-intra text-xs/5 font-mono text-text-muted surface-sunken px-3 cell whitespace-pre-wrap break-all">
           {JSON.stringify(log.metadata, null, 2)}
         </pre>
       </details>}

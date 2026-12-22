@@ -51,3 +51,21 @@ test('a crowded plot merges the lowest priority labels into the existing remaind
   });
   expect(ends.map(box => box.label.text)).toEqual(['Lowest value is the priority', '그 밖 6개']);
 });
+
+test('an outage label sits fully inside its band or fully outside it', () => {
+  const place = (x1: number, x2: number, curves: Point[][] = []) =>
+    placeLabels({ ...frame, width: 600, curves, spans: [{ id: 'o', x1, x2, text: '업타임 장애 · 6분', tone: 'crit', band: true }] }).spans[0];
+  const edge = (t: number) => t * 60;
+  const wide = place(8, 10);
+  expect(wide.left).toBeGreaterThanOrEqual(edge(8));
+  expect(wide.left + wide.width).toBeLessThanOrEqual(edge(10));
+  expect(wide.label.band).toBe(true);
+  // 오른쪽 끝의 좁은 띠(진행 중 장애)는 왼쪽 바깥이고 카드 바탕을 깐다.
+  const ongoing = place(9.5, 10);
+  expect(ongoing.left + ongoing.width).toBeLessThanOrEqual(edge(9.5));
+  expect(ongoing.label.band).toBe(false);
+  // 가운데의 좁은 띠는 곡선을 덮지 않는 쪽이다.
+  expect(place(5, 5.2).left).toBeGreaterThanOrEqual(edge(5.2));
+  const left = place(5, 5.2, [[[5.3, 9.5], [7, 9.5]]]);
+  expect(left.left + left.width).toBeLessThanOrEqual(edge(5));
+});

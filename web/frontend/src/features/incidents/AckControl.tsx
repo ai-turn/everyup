@@ -16,10 +16,12 @@ function useCanWithdraw(ack?: Acknowledgement): boolean {
 }
 
 /** 머리말 조작과 상태 줄 사이에서 확인·해제 뒤 포커스를 이어 준다. */
-export function AckControl({ incidentId, ack, actionHost, onChange }: {
+export function AckControl({ incidentId, ack, actionHost, actionSize, onChange }: {
   incidentId: number | string;
   ack?: Acknowledgement;
   actionHost: HTMLElement | null;
+  /** 머리말의 32px 조작 옆이면 sm. 포털은 놓인 자리의 ControlDefaultsContext를 받지 못한다. */
+  actionSize?: 'sm' | 'md';
   onChange: (ack?: Acknowledgement) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -56,7 +58,7 @@ export function AckControl({ incidentId, ack, actionHost, onChange }: {
       <span ref={root} className="text-text-faint">
         {ackNote()}
         {actionHost && createPortal(
-          <Button ref={confirm} loading={busy} onClick={() => void acknowledge()}><Check />장애 확인</Button>,
+          <Button ref={confirm} size={actionSize} loading={busy} onClick={() => void acknowledge()}><Check />장애 확인</Button>,
           actionHost,
         )}
       </span>

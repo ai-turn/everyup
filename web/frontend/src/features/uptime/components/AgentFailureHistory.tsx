@@ -61,7 +61,7 @@ export function AgentEventRows({ events, target }: {
       {events.map((event) => {
         const container = target?.(event);
         return (
-          <li key={event.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b border-border px-3 cell">
+          <li key={event.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b border-border cell">
             <span className="tabular-nums type-caption text-text-faint">{isToday(event.time) ? formatClock(event.time, true) : formatIncidentTime(event.time)}</span>
             <span className="min-w-0">
               <span className={`block wrap-anywhere type-label ${event.type === 'alert_sent' ? 'text-crit-text' : 'text-text'}`}>

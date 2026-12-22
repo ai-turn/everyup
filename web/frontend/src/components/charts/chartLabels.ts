@@ -29,7 +29,7 @@ export const SWATCH_W = 16;
 // 폭이 자주 어긋나면 canvas measureText로 바꾼다.
 export function textWidth(text: string) {
   let w = 8;
-  for (const ch of text) w += /[ㄱ-힝]/.test(ch) ? 11.5 : ch === ' ' ? 3.5 : 8;
+  for (const ch of text) w += /[ㄱ-힝]/.test(ch) ? 11.5 : ch === ' ' || ch === '·' ? 3.5 : 8;
   return Math.ceil(w);
 }
 
@@ -125,13 +125,21 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     const w = Math.min(textWidth(label.text), width);
     const a = px(frame, label.x1);
     const b = px(frame, label.x2 ?? label.x1);
+    // 플롯 안의 장애 띠 이름표는 띠 경계에 걸치지 않는다: 띠에 들어가면 안쪽 왼 끝, 띠가 더 좁으면 바깥 양쪽 중 덜 덮는 쪽이고 카드 바탕을 깐다.
+    // 어림 폭(textWidth)은 실제보다 10%쯤 넓다. 띠에 들어가는지는 그만큼 줄여 본다. 플롯 위 줄(ChartSpanRow, height 0)은 띠와 겹치지 않아 아래 규칙 그대로다.
+    const tight = Math.ceil(w * 0.9);
+    const band = label.band && height > 0;
+    const inside = band && b - a >= tight + 2 * PAD;
+    const outside = band && !inside ? [b + PAD, a - tight - PAD].map((left) => ({ left, top: PAD, width: tight })).filter(fits) : [];
     // 띠·공백은 시작점에서 안쪽으로, 오른쪽 끝에 붙은 띠(진행 중 장애)는 끝에 맞춘다. 세로선은 선 가운데다.
     const left = label.x2 === undefined ? a - w / 2 : a + w + PAD > width ? b - w - PAD : a + PAD;
-    const box = { left: Math.max(0, Math.min(width - w, left)), top: PAD, width: w };
+    const box = inside ? { left: a + PAD, top: PAD, width: Math.min(w, b - a - 2 * PAD) }
+      : outside.length ? { ...pick(outside) }
+        : { left: Math.max(0, Math.min(width - w, left)), top: PAD, width: w };
     // 같은 이름이 붙어 있으면(몇 분 간격의 배포 둘) 하나만 단다. 다른 이름이면 다음 줄로 내린다.
     if (done.some((other) => other.label.text === label.text && overlaps(box, other))) return [];
     while (placed.some((other) => overlaps(box, other))) box.top += LABEL_H + PAD;
-    const item = { ...box, label };
+    const item = { ...box, label: outside.length ? { ...label, band: false } : label };
     placed.push(item);
     done.push(item);
     return [item];
