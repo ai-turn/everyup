@@ -25,8 +25,8 @@ export function TargetMissing({ row, loading, error, unverified, onRetry, copy }
       <div role="status" className="space-y-group">
         <span className="sr-only">불러오는 중…</span>
         <Skeleton className="h-8 w-48 rounded-lg" />
-        <Skeleton className="h-10 rounded-lg" />
-        <Skeleton className="h-96 rounded-xl" />
+        <Skeleton className="h-10 rounded-control" />
+        <Skeleton className="h-96 rounded-card" />
       </div>
     );
   }

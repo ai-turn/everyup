@@ -31,7 +31,7 @@ interface UptimeOverviewProps {
   /** 주면 띠의 날짜를 눌러(Enter) 고를 수 있다. 같은 날을 다시 누르면 해제. */
   selectedDate?: string | null;
   onSelectDate?: (date: string | null) => void;
-  /** 띠 아래 같은 카드에 붙는 내용 — 모니터 상세의 장애 이력. */
+  /** 카드 아래 같은 구역에 붙는 내용(모니터 상세의 장애 이력 표). 표는 카드로 감싸지 않는다. */
   children?: ReactNode;
   /** 화면 낭독기용 제목의 단계. 상세 패널처럼 h2 아래에 놓이면 h3를 넘긴다. */
   headingLevel?: 'h2' | 'h3';
@@ -99,6 +99,8 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
         {showTitle
           ? <Heading className="mb-title type-section-title text-text">업타임</Heading>
           : <Heading className="sr-only">업타임 현황</Heading>}
+        {/* 수치와 90일 띠는 업타임 묶음 카드 하나다(DESIGN.md §3.1). 수치가 없는 자리(서버 개요)는 놓인 구역의 틀을 쓴다. */}
+        <div className={stats.length > 0 ? 'surface-card p-5' : ''}>
         {stats.length > 0 && <UptimeStats stats={stats} />}
 
         {/* 머리글: 기간과 업타임은 왼쪽, 개수는 한 묶음으로 오른쪽(가운데 항목이 떠 있지 않게). */}
@@ -158,6 +160,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
             <span className="shrink-0">오늘</span>
           </div>
         )}
+        </div>
       </div>
       {children}
     </section>

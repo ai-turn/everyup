@@ -8,7 +8,7 @@ import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer,
 import type { TimelineIncident } from '../../../services/api';
 import {
   CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
-  OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, HeroGlow, tierLine, tierStyle,
+  OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, HeroGlow, tierLabel, tierLine, tierStyle,
   niceTicks, plotInset, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
 import { Button, Stat } from '../../../components/common';
@@ -75,7 +75,7 @@ function responseAxis(values: number[]) {
 function ResponseTooltip({ point, messages, outage }: { point?: ResponsePoint; messages: string[]; outage: boolean }) {
   if (!point) return null;
   return (
-    <div data-response-tooltip role="status" className="max-w-64 rounded-lg border border-border bg-surface px-3.5 py-3 type-control shadow-lg">
+    <div data-response-tooltip role="status" className="max-w-64 rounded-lg surface-float px-3.5 py-3 type-control">
       <p className="mb-2 type-caption tabular-nums text-text-muted">{formatTimeLabel(point.t)} ~ {formatTimeTick(point.end)}</p>
       {point.missing ? <p className="text-text">수집 데이터 없음</p> : (
         <>
@@ -220,7 +220,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
             </ResponsiveContainer>
             <ChartAnnotations inset={INSET} x={domain} y={axis.domain} curves={[averageCurve, p95Curve]}
               lines={ruleLabels(visibleThresholds, 'ms', number)} spans={spans}
-              ends={hasP95Line ? [{ id: 'avg', text: '평균', points: averageCurve }, { id: 'p95', text: 'p95', points: p95Curve }] : []} />
+              ends={hasP95Line ? [{ id: 'avg', text: '평균', points: averageCurve, ...tierLabel('hero') }, { id: 'p95', text: 'p95', points: p95Curve, ...tierLabel(1, P95.dash) }] : []} />
             {values.length === 0 && <p className="pointer-events-none absolute inset-x-12 top-1/2 -translate-y-1/2 text-center type-body text-text-muted">성공한 응답이 없습니다</p>}
           </figure>
           <p className="mt-3 text-right type-caption tabular-nums text-text-muted">{formatDateTimeRange(window[0], window[1], true)} · {timezone}</p>
@@ -234,7 +234,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
                 {events.map((event) => (
                   <li key={event.key} data-response-event={event.kind} tabIndex={0}
                     onMouseEnter={() => setFocused(event.key)} onMouseLeave={() => setFocused(null)} onFocus={() => setFocused(event.key)} onBlur={() => setFocused(null)}
-                    className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3 rounded-md px-2 py-1.5 hover:bg-surface-hover focus-visible:bg-surface-hover sm:grid-cols-[5.5rem_12rem_minmax(0,1fr)]">
+                    className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3 rounded-md px-2 py-1.5 hover:bg-hover-fill focus-visible:bg-hover-fill sm:grid-cols-[5.5rem_12rem_minmax(0,1fr)]">
                     <span className={`type-label-sm ${event.kind === 'outage' ? 'text-crit-text' : 'text-attn-text'}`}>
                       {event.kind === 'outage' ? (event.active ? '장애 진행 중' : '장애') : '실패한 체크'}
                     </span>

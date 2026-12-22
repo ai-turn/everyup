@@ -643,7 +643,7 @@ function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: Co
               )}
               {copyButton(() => onCopy(formatCapturedBodyCopy(item)), '캡처된 바디 복사')}
             </div>
-            <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all font-mono text-xs text-text">{item.body}</pre>
+            <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all border-t border-border pt-2 font-mono text-xs text-text">{item.body}</pre>
           </li>
         ))}
       </ul>

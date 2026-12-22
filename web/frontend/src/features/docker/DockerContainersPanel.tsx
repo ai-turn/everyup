@@ -44,7 +44,7 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
   return (
     <Link to={containerPath(serverId, service.key)} state={{ returnTo }} aria-labelledby={`${nameId} ${statusId}`}
       data-layout-card
-      className="card-interactive bg-surface border border-border rounded-xl p-4 flex flex-col gap-heading">
+      className="card-interactive surface-card p-5 flex flex-col gap-heading">
       <ResourceCardHeader
         title={<h3 id={nameId} className="wrap-anywhere type-card-title text-text">{service.name}</h3>}
         subtitle={kindLabel(service)}
