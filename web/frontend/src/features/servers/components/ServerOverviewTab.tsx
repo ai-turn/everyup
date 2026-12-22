@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, MetricStrip, NowBlock, ResourceTable, Section, StatusLight, type MetricCell } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, LoadErrorBanner, MetricStrip, NowBlock, ResourceTable, Section, StatusLight, Truncate, type MetricCell } from '../../../components/common';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type AgentServiceFlat, type LogServiceSummary, type ObservedService } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
@@ -8,7 +8,9 @@ import { withUnit } from '../../../utils/incidentFormat';
 import { formatCapacity, formatCores } from '../../../utils/systemTransform';
 import { agentSummary, ATTENTION_STATUS, directSummary, errorFigure, useRecentRequests, type RecentRequests } from '../../api-requests/recentRequestStatus';
 import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
-import { byContainerState, containerTone } from '../../docker/containerValues';
+import { byContainerState, containerCounts, containerTone } from '../../docker/containerValues';
+import { StatusShape } from '../../../components/common/StatusShape';
+import { containerStatusColumns } from '../../docker/containerColumns';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
 import { containerPath } from '../../docker/dockerPaths';
 import { InfraTrends } from '../../infrastructure/components/InfraTrends';
@@ -58,7 +60,6 @@ const CONNECT_LINK = 'inline-flex min-h-11 cursor-pointer items-center type-body
 function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => void }) {
   // 볼 것이 먼저다. 컨테이너 탭의 목록과 같은 순서(byContainerState)다.
   const all = [...row.targets.containers].sort(byContainerState);
-  const running = all.filter((container) => containerTone(container) === 'healthy').length;
   // 설치 전에는 컨테이너가 없는지 아직 모른다(§4.7 모르는 것을 단정하지 않는다).
   const installing = row.targets.docker && environmentState(row.targets.docker) === 'install';
   const failed = row.containersUnknown;
@@ -68,8 +69,8 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
     ...apps.map((app) => ({ kind: 'app' as const, app })),
     ...all.slice(0, CONTAINER_PREVIEW).map((container) => ({ kind: 'container' as const, container })),
   ];
-  // 컨테이너 탭과 같은 메타(`3개 · 실행 중 2`)다. 앱이 섞이면 무엇의 개수인지 붙인다.
-  const containerCount = failed ? null : `${apps.length ? '컨테이너 ' : ''}${all.length}개 · 실행 중 ${running}`;
+  // 컨테이너 탭과 같은 상태별 개수다. 앱이 섞이면 무엇의 개수인지 붙인다.
+  const containerCount = failed ? null : `${apps.length ? '컨테이너 ' : ''}${containerCounts(all)}`;
   const meta = [apps.length ? `앱 ${apps.length}개` : null, containerCount].filter(Boolean).join(' · ');
   return (
     <Section label={title} title={title} meta={meta || undefined}
@@ -78,22 +79,22 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
         : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{installing ? '아직 받은 데이터 없음' : '발견한 컨테이너 없음'}</p> : (
         <div className="space-y-label">
         <ResourceTable rows={lines} rowKey={(line) => line.kind === 'app' ? `app:${line.app.id}` : line.container.key} ariaLabel={`${title} 요약`} columns={[
-          // 행의 주인공 이름은 자르지 않고 줄을 바꾼다(§4.5 글자 열). 상태는 컨테이너 탭과 같이 끝 열의 모양과 낱말이다.
-          { key: 'name', label: apps.length ? '이름' : '컨테이너', className: '@2xl:w-48', render: (line) => line.kind === 'app'
+          { key: 'name', label: apps.length ? '이름' : '컨테이너', className: '@4xl:w-76', render: (line) => line.kind === 'app'
             ? <Link data-row-link to={appPath(row.server.id, line.app.id)} className="block min-w-0 wrap-anywhere type-label text-text">{line.app.name}</Link>
-            : <Link data-row-link to={containerPath(row.server.id, line.container.key)} className="block min-w-0 wrap-anywhere type-label text-text">{line.container.name}</Link> },
-          { key: 'image', label: apps.length ? '출처' : '이미지', hideBelow: '@2xl', render: (line) => line.kind === 'app'
-            ? <span className="type-caption text-text-faint">직접 연결 앱</span>
-            : <span className="block wrap-anywhere font-mono type-caption text-text-faint">{line.container.image ?? '-'}</span> },
-          { key: 'restarts', label: '재시작', className: 'w-20', align: 'right', render: (line) => line.kind === 'app' ? null : (
-            <span className={`tabular-nums ${(line.container.restartCount ?? 0) > 0 ? 'text-attn-text' : 'text-text-muted'}`}>{line.container.restartCount ?? 0}</span>
-          ) },
-          { key: 'state', label: '상태', className: 'w-28', render: (line) => {
+            : <Link data-row-link to={containerPath(row.server.id, line.container.key)} className="flex min-w-0 items-baseline gap-2 wrap-anywhere type-label text-text">
+                <StatusShape tone={containerTone(line.container)} />{line.container.name}
+              </Link> },
+          ...containerStatusColumns<TargetLine>(line => line.kind === 'container' ? line.container : undefined, line => {
             if (line.kind === 'container') return <DockerUptimeStatus service={line.container} />;
             const { tone, label } = appSummary(row, line.app, false).status;
             return <StatusLight tone={tone} label={label} />;
-          } },
+          }),
+          { key: 'image', label: '이미지', hideBelow: '@4xl', render: line => line.kind === 'container' && line.container.image
+            ? <Truncate text={line.container.image} className="block font-mono type-caption text-text-muted" /> : null },
         ]} />
+        {all.length > CONTAINER_PREVIEW && <Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>
+          컨테이너 {all.length - CONTAINER_PREVIEW}개 더 보기
+        </Link>}
         {failed && <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />}
         </div>
       )}
@@ -116,6 +117,7 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
   }, [serverId, refreshToken, attempt]);
   const lines = (summary ?? []).filter((s) => s.latest).sort((a, b) => Date.parse(b.latest!.createdAt) - Date.parse(a.latest!.createdAt)).slice(0, 5);
   const errors = (summary ?? []).reduce((sum, s) => sum + s.error, 0);
+  const extra = (summary ?? []).reduce((sum, s) => sum + s.error + s.warn, 0) - lines.length;
   const dated = hasDatedTimes(lines.map((s) => s.latest!.createdAt));
   // 컨테이너 로그는 그 컨테이너의 로그 탭으로 간다. 목록에 없는 컨테이너(지워진 것)는 서버의 로그 탭으로 간다.
   const target = (s: LogServiceSummary) => {
@@ -124,7 +126,7 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
     return container ? `${containerPath(serverId, container.key)}?tab=logs&range=24h` : serverPath(serverId, 'logs');
   };
   return (
-    <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · ${errors}건` : undefined}
+    <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · 오류 ${errors}건 · 대상 ${(summary ?? []).filter(service => service.latest).length}개` : undefined}
       actions={<Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>로그 열기</Link>}>
       {summary === undefined ? <Skeleton className="h-24 rounded-md" label="최근 오류 로그 불러오는 중…" />
         : summary === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setSummary(undefined); setAttempt((n) => n + 1); }} /></div>
@@ -134,12 +136,17 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
               {lines.map((s) => (
                 <li key={`${s.serviceId ?? s.agentId}-${s.serviceName}`}>
                   <Link to={target(s)} className={`${LOG_ROW} hover:bg-surface-hover`}>
-                    <LogLine time={s.latest!.createdAt} dated={dated} level={s.latest!.level} source={s.serviceName} message={s.latest!.message} />
+                    <LogLine time={s.latest!.createdAt} dated={dated} level={s.latest!.level} source={s.serviceName} message={s.latest!.message} previewLines={2} />
                   </Link>
                 </li>
               ))}
             </ul>
           )}
+      {summary && lines.length > 0 && extra > 0 && (
+        <Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>
+          오류·경고 {extra}건 더 보기
+        </Link>
+      )}
     </Section>
   );
 }
@@ -255,7 +262,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     ...(row.disk !== undefined ? [{ key: 'disk', label: '디스크', value: row.disk.toFixed(1), unit: '%', detail: info ? formatCapacity(info.disk) : undefined, status: warnAt(row.disk) }] : []),
   ];
   // 이전에 불러온 대상 목록의 장애를 지금의 장애처럼 띄우지 않는다.
-  const issues = row.issues.filter((issue) => issue.state === 'error' && !(issue.kind === 'monitor' && unknown('uptime'))).slice(0, 3);
+  const issues = row.issues.filter((issue) => issue.state === 'error' && !(issue.kind === 'monitor' && unknown('uptime')));
   // Docker Collector 설치 전에는 컨테이너도 로그도 아직 받을 수 없다. 빈 구역 둘을 두면 가이드의 `수신 대기`와 같은 말을 세 번 했다.
   // 직접 연결한 앱의 로그는 설치와 무관하게 보인다.
   const hasLogs = row.capabilities.logs !== null && (!dockerInstalling || capabilityTargets(row.targets, 'logs').length > 0);

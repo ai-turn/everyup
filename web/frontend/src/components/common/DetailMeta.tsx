@@ -14,7 +14,8 @@ export interface DetailMetaField {
 }
 
 interface DetailMetaProps {
-  status: ReactNode;
+  status?: ReactNode;
+  inlineSummary?: boolean;
   /** 대상의 연결 방식 한 줄(대상 상세, DESIGN.md §4.7). 상태 줄 바로 아래, 접히는 속성 위라 좁은 화면에서도 늘 보인다. */
   connection?: ReactNode;
   fields?: DetailMetaField[];
@@ -28,7 +29,7 @@ interface DetailMetaProps {
 const TOUCH_CONTROLS = {};
 const COMPACT_CONTROLS = { size: 'sm' } as const;
 
-export function DetailMeta({ status, connection, fields = [], collapseOnMobile = false, collapseLabel = '정보', collapsed = false }: DetailMetaProps) {
+export function DetailMeta({ status, connection, fields = [], collapseOnMobile = false, collapseLabel = '정보', collapsed = false, inlineSummary = false }: DetailMetaProps) {
   // 조작 크기(터치 44px)는 화면 폭으로 고른다. 2열 배치는 놓인 자리의 폭(@container)으로 고른다: 머리말 오른쪽 칸(aside)이 폭을 나눠 쓴다.
   const narrow = !useBreakpoint('sm');
   const fieldList = fields.length > 0 ? (
@@ -50,23 +51,26 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
     </div>
     </ControlDefaultsContext.Provider>
   ) : null;
-  return (
-    <div className="space-y-label">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 type-caption text-text-muted">{status}</div>
-      {connection}
-      {fieldList && (collapsed || (collapseOnMobile && narrow) ? (
+  const fieldsContent = fieldList && (collapsed || (collapseOnMobile && narrow) ? (
         // 접힌 속성은 요약 줄의 높이(32px)가 이미 상태 줄과 띄운다. 거기에 8px을 더하면 상태 줄 → 요약 → 본문 간격이 비슷해져
         // 요약 줄이 어느 쪽에 속하는지 읽히지 않았다.
-        <details className={`group ${collapsed ? '-mt-label' : ''}`}>
-          <summary className={`${FOLD_SUMMARY} max-w-full`}>
+        <details className={`group ${inlineSummary ? 'min-w-0 max-w-full open:grow open:basis-72' : status && collapsed ? '-mt-label' : ''}`}>
+          <summary className={`${FOLD_SUMMARY} max-w-full ${inlineSummary ? "sm:min-h-5 type-caption text-text-muted" : ""}`}>
             <span className="shrink-0">{collapseLabel}</span>
             {/* 접힌 동안만 속성 이름을 적는다. 펼치면 바로 아래 라벨이 같은 말을 한다. 한 줄을 넘으면 자른다. */}
-            {collapsed && <span className="min-w-0 truncate type-caption text-text-muted group-open:hidden"><span className="sr-only">: </span>{fields.map(field => field.label).join(', ')}</span>}
+            {collapsed && !inlineSummary && <span className="min-w-0 truncate type-caption text-text-muted group-open:hidden"><span className="sr-only">: </span>{fields.map(field => field.label).join(', ')}</span>}
             <FoldChevron />
           </summary>
           {fieldList}
         </details>
-      ) : fieldList)}
+      ) : fieldList);
+  return (
+    <div className="space-y-label">
+      {status && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 type-caption text-text-muted">{status}</div>}
+      {inlineSummary
+        ? <div className="flex flex-wrap items-baseline gap-x-4">{connection}{fieldsContent}</div>
+        : <>{connection}{fieldsContent}</>}
+
     </div>
   );
 }

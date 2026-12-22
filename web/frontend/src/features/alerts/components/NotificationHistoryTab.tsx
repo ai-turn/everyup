@@ -10,7 +10,7 @@ import { api, type AlertRule, type NotificationChannel, type NotificationHistory
 import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
-import { GROUP_HEADER_CELL, HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
+import { GROUP_HEADER_CELL, HEAD_CELL, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { historyStatus, summarize, useTargetNames, type TargetNames } from '../ruleDisplay';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { RuleTargetLink } from './RuleTargetName';
@@ -176,7 +176,7 @@ function HistoryCard({ item, rules, names }: { item: NotificationHistory; rules:
   const rule = ruleName(item, rules);
   const incident = incidentPath(item);
   return <article data-layout-card aria-label={item.message} className="min-w-0 rounded-xl border border-border bg-surface p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><StatusLight {...historyStatus(item.status)} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><DeliveryStatus status={item.status} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
     {/* 규칙 이름이 그 알림의 장애 화면으로 가고, 대상은 그 규칙이 보는 차트로 간다(표와 같다). */}
     <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && (incident ? <Link to={incident} className="link-underline">{rule}</Link> : <span>{rule}</span>)}<span>{historyTarget(item, rules, names)}</span><span>{item.channelName}</span></p>
     <DeliveryNote item={item} /><FailureReason item={item} /></div>
@@ -306,12 +306,12 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
         <table ref={tableRef} aria-label="발송 이력 표" className="w-full table-fixed">
           <thead className={STACKED_HEAD}>
             <tr className="border-b border-border">
+              <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']} w-32`}><span>시각</span></th>
               <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']} w-24`}><span>상태</span></th>
               <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']}`}><span>규칙</span></th>
               <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@4xl']} w-40 @5xl:w-52`}><span>채널</span></th>
               <th scope="col" className={HEAD_CELL}><span>메시지</span></th>
               <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@3xl']} w-20`}><span>심각도</span></th>
-              <th scope="col" className={`${HEAD_CELL_END} ${HIDE_BELOW['@lg']} w-40`}><span>시간</span></th>
             </tr>
           </thead>
           {groups.map(group => (
@@ -412,6 +412,11 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   );
 }
 
+function DeliveryStatus({ status }: { status: NotificationHistory['status'] }) {
+  const display = historyStatus(status);
+  return status === 'failed' ? <StatusLight {...display} /> : <span className="type-label-sm text-text-muted">{display.label}</span>;
+}
+
 function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: AlertRule[]; names: TargetNames }) {
   const rule = ruleName(item, rules);
   const channelStyle = getChannelStyle(item.channelType);
@@ -428,8 +433,11 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
       {...(incident ? tableRowLinkHandlers : {})}
       className={`align-top transition-colors ${incident ? 'table-row-link hover:bg-surface-hover' : ''}`}
     >
+      <td className={`${HIDE_BELOW['@lg']} px-4 cell type-control tabular-nums text-text-muted`}>
+        <time dateTime={item.createdAt}>{format(created, 'HH:mm')}</time>
+      </td>
       <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
-        <StatusLight {...historyStatus(item.status)} />
+        <DeliveryStatus status={item.status} />
         {item.severity && <div className={`${FOLD_ABOVE['@3xl']} mt-intra`}><SeverityBadge severity={item.severity} /></div>}
       </td>
       <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
@@ -450,7 +458,7 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
       <td className="space-y-intra px-4 cell">
         {/* 1열: 상태·심각도는 메시지 위 한 줄이고 시각은 그 줄 오른쪽이다. */}
         <div className={`${FOLD_ABOVE['@lg']} flex items-center gap-2`}>
-          <StatusLight {...historyStatus(item.status)} />
+          <DeliveryStatus status={item.status} />
           {item.severity && <SeverityBadge severity={item.severity} />}
           <span className="ml-auto whitespace-nowrap type-caption tabular-nums text-text-muted">{formatAgo(created)} · {format(created, 'HH:mm')}</span>
         </div>
@@ -468,10 +476,6 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
         {item.severity && (
           <SeverityBadge severity={item.severity} />
         )}
-      </td>
-      <td className={`${HIDE_BELOW['@lg']} px-4 cell text-right type-control tabular-nums text-text-muted whitespace-nowrap`}>
-        {formatAgo(created)}
-        <span className="text-text-faint"> · {format(created, 'HH:mm')}</span>
       </td>
     </tr>
   );

@@ -147,7 +147,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
         lastSeenAt={resource.lastSeenAt}
         detail={{ label: '연결 방식', value: 'OpenTelemetry Collector' }}
         onRotateKey={() => setConfirmAction('rotate')}
-      />
+      >
 
       {/* 현재 값·위험 표시는 차트 머리에 있다. 같은 지표를 게이지 줄로 한 번 더 그리지 않는다. */}
       <InfraTrends incidents={incidents}
@@ -168,6 +168,8 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
           />
         )}
       />
+
+      </DirectConnectionMeta>
 
       <ConfirmDialog
         isOpen={Boolean(selectedConfirm)}

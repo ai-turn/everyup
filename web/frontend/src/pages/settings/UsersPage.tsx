@@ -182,7 +182,7 @@ export function UsersPage() {
       </PageHeader>
       {/* section-stack의 구분선은 표의 맨 아래 선과 겹쳐 두 줄이 된다. 표가 이미 경계를 그린다.
           표는 960px까지만 넓어진다: 1920에서 사용자 열이 680px로 늘어 이름에서 역할까지 480px 넘게 비었다. */}
-      <div className="max-w-240 space-y-section">
+      <div className="space-y-section">
         <div className="space-y-heading">
           {error && <LoadErrorBanner title="사용자를 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
           {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />

@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ButtonLink, EmptyState, LoadErrorBanner } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
-import { api, type AgentServiceFlat, type ConnectedAgent } from '../../services/api';
+import { api, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource } from '../../services/api';
 import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
 import type { DetailTab } from '../../features/docker/ContainerTabs';
 import { listBack } from '../../features/targets/listBack';
@@ -20,6 +20,7 @@ function serviceKeyFromPath(pathname: string): string | null {
 }
 
 interface Found {
+  host?: InfrastructureResource;
   service: AgentServiceFlat;
   agent: ConnectedAgent;
   /** 서버 이름. 서버를 불러오지 못하면 Docker Collector 이름이다(만들 때 같은 이름이다). */
@@ -70,11 +71,11 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
     try {
       if (serviceKey === null) { setFound(null); return; }
       // 서버 이름은 크럼에만 쓴다. 서버를 불러오지 못해도 컨테이너는 보인다.
-      const [all, agents, server] = await Promise.all([api.getAllAgentServicesFlat(), api.getAgents(), api.getServer(serverId).catch(() => null)]);
+      const [all, agents, server, hosts] = await Promise.all([api.getAllAgentServicesFlat(), api.getAgents(), api.getServer(serverId).catch(() => null), api.getInfrastructureResources().catch(() => [])]);
       // 이 서버의 Docker Collector. 합쳐서 사라진 Docker 서버의 주소는 아래 useMergedServerRedirect가 합친 서버로 옮긴다.
       const agent = agents.find((candidate) => candidate.serverId === serverId);
       const service = agent && all.find((s) => s.agentId === agent.id && s.key === serviceKey);
-      setFound(agent && service ? { agent, service, serverName: server?.name ?? agent.name } : null);
+      setFound(agent && service ? { agent, service, host: hosts?.find(host => host.id === agent.id && host.adapter === 'everyup-agent'), serverName: server?.name ?? agent.name } : null);
       setLoadError(null);
       setUpdatedAt(new Date());
     } catch (error) {
@@ -127,6 +128,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
     {/* 간격은 본문의 page-stack이 준다. */}
     {loadError && <LoadErrorBanner role="status" title="컨테이너 정보를 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${loadError}`} onRetry={handleRefresh} retrying={refreshing} />}
     <ContainerDetailView
+      host={found.host}
       service={found.service}
       agent={found.agent}
       serverId={serverId}

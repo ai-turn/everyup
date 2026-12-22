@@ -2,10 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { Link } from 'react-router-dom';
-import { CollectionStatusBadge, LoadErrorBanner, NoValue, ResourceCardHeader, List, ListMore, ListRow, ResourceTable, Section, StatusLight, Truncate, type CollectionStatus } from '../../../components/common';
+import { CollectionStatusBadge, LoadErrorBanner, NoValue, ResourceCardHeader, ListMore, ResourceTable, Section, StatusLight, Truncate, type CollectionStatus } from '../../../components/common';
 import { LEVEL_MARK, LevelBlock, fillBuckets, formatTimeTick } from '../../../components/charts';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
-import type { LogHistogramBucket, LogPattern, LogServiceSummary } from '../../../services/api';
+import type { LogHistogramBucket, LogServiceSummary } from '../../../services/api';
 import type { LogPatternRow, LogServiceRow } from '../logServiceRows';
 
 // 앱 로그, 서버 로그 탭, Docker 환경 상세가 같은 서비스별 24시간 요약·반복 패턴을 그린다.
@@ -145,28 +145,20 @@ function LogCard({ row, window: span, returnTo, reserveSubtitle }: { row: Status
   );
 }
 
-function PatternRow({ pattern, row, windowStart }: { pattern: LogPattern; row: LogServiceRow; windowStart: number }) {
+function PatternCell({ pattern, row, windowStart, returnTo }: LogPatternRow & { windowStart: number; returnTo: string }) {
   const isNew = Date.parse(pattern.firstSeen) >= windowStart;
-  return (
-    // 패턴 메시지는 두 줄까지 보이고, 잘리면 행 링크가 포커스·hover로 전체 메시지를 연다(ListRow overflowText).
-    <ListRow
-      to={`${row.to}&pattern=${encodeURIComponent(pattern.fingerprint)}`}
-      marker={<span className={`${LEVEL_BASE} ${LEVEL_TEXT[pattern.level] ?? LEVEL_TEXT.info}`}>{pattern.level}</span>}
-      title={<span data-overflow className="line-clamp-2 wrap-anywhere font-mono font-normal">{pattern.message}</span>}
-      overflowText={pattern.message}
-      detailSize="caption"
-      detail={
-        // 줄바꿈은 항목 사이에서만 — "처음 2일 / 전"처럼 시간 표현이 갈라지지 않게
-        <span className="flex flex-wrap gap-x-3">
-          <span>{row.name}</span>{row.serverName && row.serverName !== row.name && <span>서버 {row.serverName}</span>}<span className="whitespace-nowrap">마지막 {ago(pattern.lastSeen)}</span>
-          {isNew
-            ? <strong className="whitespace-nowrap font-medium text-text">신규 · 처음 {ago(pattern.firstSeen)}</strong>
-            : <span className="whitespace-nowrap">처음 {ago(pattern.firstSeen)}</span>}
-        </span>
-      }
-      trailing={<span className="type-control tabular-nums text-text">{pattern.count.toLocaleString()}회</span>}
-    />
-  );
+  return <>
+    <Link to={`${row.to}&pattern=${encodeURIComponent(pattern.fingerprint)}`} state={{ returnTo }} data-row-link className="flex items-start gap-2">
+      <span className={`${LEVEL_BASE} ${LEVEL_TEXT[pattern.level] ?? LEVEL_TEXT.info}`}>{pattern.level}</span>
+      <Tooltip content={pattern.message} overflow><span className="line-clamp-2 wrap-anywhere font-mono">{pattern.message}</span></Tooltip>
+    </Link>
+    <p className="mt-intra flex flex-wrap gap-x-3 type-caption text-text-muted">
+      <span>{row.name}</span>
+      {row.serverName && row.serverName !== row.name && <span>서버 {row.serverName}</span>}
+      <span className="whitespace-nowrap">마지막 {ago(pattern.lastSeen)}</span>
+      <span className="whitespace-nowrap">{isNew && '신규 · '}처음 {ago(pattern.firstSeen)}</span>
+    </p>
+  </>;
 }
 
 const PATTERN_PREVIEW = 5;
@@ -200,8 +192,7 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
             // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5 글자 열). 부제(런타임 등)는 한 줄로 두고 잘리면 힌트.
             // 최근 로그 열이 보이는 폭(@4xl)에서는 이름 열을 224px로 두고 남는 폭을 메시지에 준다. 둘 다 auto일 때는 반씩 나눠,
             // 1920에서 이름은 340px 가운데 110px만 쓰고 메시지는 30자에서 잘렸다(2026-12-18 데스크톱 점검).
-            { key: 'name', label: noun, className: '@4xl:w-56', render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>{row.subtitle && <Truncate as="p" text={row.subtitle} className="mt-1 type-caption text-text-muted" />}<div className="mt-2 @2xl:hidden"><LogStatus row={row} /></div><div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
-            { key: 'collection', label: '수집', className: 'w-32', hideBelow: '@2xl', render: row => <LogStatus row={row} /> },
+            { key: 'name', label: noun, className: '@4xl:w-56', render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>{row.subtitle && <Truncate as="p" text={row.subtitle} className="mt-1 type-caption text-text-muted" />}{(row.collection !== 'collecting' || row.stopped) && <span className="mt-2 block"><LogStatus row={row} /></span>}<div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
             // 열 96px: mono `error`(견본 포함 56px)가 80px 열의 48px 칸에서 `erro/r`로 꺾였다.
             // 건수는 카드(LevelCount)처럼 중립이다: 일곱 행이 모두 빨강 `9`·노랑 `12`면 가장 나쁜 앱이 묻혔다. 레벨의 색과 모양은 머리 견본과 추이가 싣는다.
             ...(['error', 'warn'] as const).map(level => ({ key: level, label: <LevelLabel level={level} />, className: 'w-24', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className="tabular-nums text-text">{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),
@@ -212,21 +203,20 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
       {/* 오류가 없으면 섹션째 숨긴다 — 위 카드가 이미 0건이라고 말한다. 실패는 숨기지 않는다 — "패턴 없음"으로 읽힌다. */}
       {(patterns === null || patterns.length > 0) && (
         // 집계 방식(숫자·ID만 다른 메시지는 하나로 센다)은 제목의 툴팁 대신 메타의 기간만 둔다(G안: 설명 문장을 두지 않는다).
-        <Section title="자주 발생한 오류·경고" meta="최근 24시간">
+        <Section title="자주 발생한 오류·경고" meta={patterns?.length === 50 ? '최근 24시간 · 상위 50개' : '최근 24시간'}>
           {patterns === null ? (
             <LoadErrorBanner title="반복 패턴을 불러오지 못했습니다" retryLabel="패턴 다시 시도" onRetry={onRetryPatterns} />
           ) : (
-            // 위 앱 표와 오른쪽 끝을 맞춘다(wide): 720px로 묶였을 때 횟수가 본문 가운데(x≈990)에 떠 있었다.
-            <List wide>
-              {shownPatterns!.map(({ pattern, row }) => (
-                <PatternRow key={`${row.key}|${pattern.fingerprint}`} pattern={pattern} row={row} windowStart={span[0]} />
-              ))}
-            </List>
+            <ResourceTable rows={shownPatterns ?? []} rowKey={({ row, pattern }) => `${row.key}|${pattern.fingerprint}`}
+              ariaLabel="자주 발생한 오류·경고" columns={[
+                { key: 'pattern', label: '패턴', render: item => <PatternCell {...item} windowStart={span[0]} returnTo={returnTo} /> },
+                { key: 'count', label: '횟수', align: 'right', className: 'w-18 align-top', render: ({ pattern }) => <span className="tabular-nums">{pattern.count.toLocaleString()}회</span> },
+              ]} />
           )}
           {patterns && patterns.length > PATTERN_PREVIEW && (
             // 목록 끝 조작의 공용 자리(list-more)와 버튼(ListMore). 따로 만든 ghost 버튼은 행의 글자 정렬선에서 벗어났다.
             <div className="list-more">
-              <ListMore expanded={showAllPatterns} label={showAllPatterns ? '접기' : `전체 보기 (${patterns.length})`} onToggle={() => setShowAllPatterns(value => !value)} />
+              <ListMore expanded={showAllPatterns} label={showAllPatterns ? '접기' : `${patterns.length - PATTERN_PREVIEW}개 더 보기`} onToggle={() => setShowAllPatterns(value => !value)} />
             </div>
           )}
         </Section>

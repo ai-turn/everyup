@@ -55,3 +55,16 @@ export function formatMetricValue(v: number, unit = ''): string {
 
 /** 메트릭 탭 카드 제목과 같은 표시 이름이다(사전에 없는 이름도 metricTitle이 읽을 수 있는 형태로 바꾼다). */
 export const metricLabel = (name: string) => metricTitle({ metricName: name });
+
+export function containerCounts(containers: AgentServiceFlat[]): string {
+  const counts = containers.reduce((result, container) => {
+    result[containerTone(container)]++;
+    return result;
+  }, { error: 0, warn: 0, idle: 0, healthy: 0 });
+  return [`${containers.length}개`,
+    counts.error && `장애 ${counts.error}`,
+    counts.warn && `확인 필요 ${counts.warn}`,
+    counts.idle && `대기 ${counts.idle}`,
+    counts.healthy && `실행 중 ${counts.healthy}`,
+  ].filter(Boolean).join(' · ');
+}

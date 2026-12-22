@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -99,9 +100,9 @@ export function AlertsDesktopView({
 
   // 공용 Tabs(DESIGN.md §4.6): ←/→·Home·End, 선택된 탭 하나만 Tab 순서에 있다. 예전에는 role=tab만 있고 키보드 모델이 없었다(alerts#24).
   const tabs = [
-    { key: 'rules' as const, label: '알림 규칙', srDetail: tabCountDetail(rulesLoading ? undefined : rules.length, !!rulesError) },
+    { key: 'rules' as const, label: '알림 규칙', ...ruleTabIssue(rules), srDetail: tabCountDetail(rulesLoading ? undefined : rules.length, !!rulesError) },
     { key: 'history' as const, label: '발송 이력' },
-    { key: 'channels' as const, label: '알림 채널', srDetail: tabCountDetail(isLoading ? undefined : channels.length, !!channelsError) },
+    { key: 'channels' as const, label: '알림 채널', ...channelTabIssue(channels, channelHealth), srDetail: tabCountDetail(isLoading ? undefined : channels.length, !!channelsError) },
   ];
 
   return (

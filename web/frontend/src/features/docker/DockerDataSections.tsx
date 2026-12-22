@@ -60,7 +60,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    Promise.all([api.getLogSummary(serverId), api.getLogPatterns({ agentId }).catch(() => null)])
+    Promise.all([api.getLogSummary(serverId), api.getLogPatterns({ agentId, limit: 50 }).catch(() => null)])
       .then(([summaries, patterns]) => { if (alive) { setData({ summaries: summaries ?? [], patterns: patterns ?? null }); setError(null); } },
         (cause: unknown) => { if (alive) setError(getErrorMessage(cause)); });
     return () => { alive = false; };

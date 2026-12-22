@@ -1,3 +1,4 @@
+import { tabIssue } from '../tabIssue';
 import type { TabItem } from '../../../components/common';
 import type { ObservedService, TelemetrySignal } from '../../../services/api';
 import type { AppTab } from '../serverPaths';
@@ -25,7 +26,7 @@ export function appSummary(row: ServerRow, app: ObservedService, stale: boolean)
   const tabs: TabItem<AppTab>[] = APP_TABS.map((item) => {
     if (!connected(item.signal)) return { key: item.key, label: item.label, muted: true, caption: '연결 전' };
     const itemStatus = appPanelStatus(row, item.capability, app, stale);
-    return { key: item.key, label: item.label, ...(itemStatus.tone === 'error' || itemStatus.tone === 'warn' ? { tone: itemStatus.tone, toneLabel: itemStatus.label } : {}) };
+    return { key: item.key, label: item.label, ...tabIssue(itemStatus.tone, itemStatus.label) };
   });
   // 받지 않는 데이터 유형마다 그 유형의 첫 탭(traces는 API 요청 탭). 같은 유형의 탭은 하나로 센다.
   const missing = APP_TABS.filter((item, index) => !connected(item.signal) && APP_TABS.findIndex((other) => other.signal === item.signal) === index);

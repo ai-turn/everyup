@@ -234,14 +234,15 @@ export function OverviewPage() {
                         {/* 규칙 위반도 든다: 행은 그 장애 화면(확인하는 곳)으로 가고, 모양은 규칙 심각도다(경고는 `확인 필요` 세모, incidentTone). */}
                         {timeline.map((episode) => {
                           const tone = incidentTone(episode).tone;
+                          const target = episode.rule ? episode.targetName : withParent(episode.targetName, episode.targetPath);
                           return (
                             <ListRow key={`${episode.source}-${episode.targetPath}-${episode.startedAt}`} to={episode.targetPath}
                               marker={episode.active ? <StatusShape tone={tone} /> : <ResolvedMark />}
-                              title={episode.active ? episodeTitle(episode) : <span className="text-text-muted">{episodeTitle(episode)}</span>}
+                              title={<span className={episode.active ? undefined : "text-text-muted"}>{target}</span>}
                               trailing={episode.active
                                 ? <span className={`type-label-sm ${STATUS_TEXT[tone]}`}>진행 중 · {formatDuration(episode.durationSec)}</span>
                                 : `복구 · ${formatDuration(episode.durationSec)}`}
-                              detail={episode.rule ? `${episode.targetName} / ${episode.rule}` : withParent(episode.targetName, episode.targetPath)} detailSize="caption"
+                              detail={[episode.rule, episodeTitle(episode)].filter(Boolean).join(" · ")} detailSize="caption"
                               trailingDetail={formatIncidentTime(episode.startedAt)} />
                           );
                         })}
@@ -265,7 +266,7 @@ export function OverviewPage() {
                       {sortedMonitors.length > MONITOR_PREVIEW && (
                         <div className="list-more">
                           <ListMore expanded={showAllMonitors} onToggle={() => setShowAllMonitors((value) => !value)}
-                            label={showAllMonitors ? '접기' : `모니터 ${sortedMonitors.length}개 모두 보기`} />
+                            label={showAllMonitors ? '접기' : `모니터 ${sortedMonitors.length - MONITOR_PREVIEW}개 더 보기`} />
                         </div>
                       )}
                     </div>
@@ -340,10 +341,15 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
   monitorsUnknown: boolean;
   timelineFailed: boolean;
 }) {
-  // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간 평균은 보조 줄에 둔다.
-  const average = (values: (number | undefined)[]) => { const known = values.filter((value): value is number => value !== undefined); return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : undefined; };
-  const avgUptime = average(monitors.map((monitor) => monitor.uptime90d));
-  const avgUptime24h = average(monitors.map((monitor) => monitor.uptime));
+  // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간 최저은 보조 줄에 둔다.
+  const minimum = (values: (number | undefined)[]) => {
+    const known = values.filter((value): value is number => value !== undefined);
+    return known.length ? Math.min(...known) : undefined;
+  };
+  const lowestMonitor = monitors.reduce<UptimeMonitor | undefined>((lowest, monitor) =>
+    monitor.uptime90d !== undefined && (lowest?.uptime90d === undefined || monitor.uptime90d < lowest.uptime90d) ? monitor : lowest, undefined);
+  const minUptime = lowestMonitor?.uptime90d;
+  const minUptime24h = minimum(monitors.map((monitor) => monitor.uptime));
   const longest = activeEpisodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
   const errorTotal = logSummary?.reduce((sum, s) => sum + s.error, 0);
   const { counts: hourly, lastHour } = hourlyErrors(logSummary ?? []);
@@ -360,9 +366,9 @@ function SummaryStrip({ rows, monitors, outageCount, activeEpisodes, logSummary,
     // 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 일부만 실패하면 확인된 수만 보인다.
     <ServersTile key="servers" rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />,
     // 선 그래프를 두지 않는다: 축 표시 없이 하한을 99%로 잡아 0.1%p 차이가 급락으로 그려졌다. 시간별 결과는 아래 업타임 모니터의 띠가 보인다.
-    <Tile key="uptime" label="평균 업타임 · 90일"
-      value={monitorsUnknown || avgUptime === undefined ? '-' : avgUptime.toFixed(2)} unit={monitorsUnknown || avgUptime === undefined ? undefined : '%'}
-      foot={monitorsUnknown ? '확인 불가' : [avgUptime24h !== undefined ? `24시간 ${avgUptime24h.toFixed(2)}%` : null, `모니터 ${monitors.length}개`].filter(Boolean).join(' · ')}
+    <Tile key="uptime" label="최저 업타임 · 90일"
+      value={monitorsUnknown || minUptime === undefined ? '-' : minUptime.toFixed(2)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
+      foot={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, minUptime24h !== undefined ? `24시간 ${minUptime24h.toFixed(2)}%` : null].filter(Boolean).join(' · ')}
     />,
     outage,
     // 링크의 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(서버 머리말의 원인 링크와 같은 ::before).
@@ -416,7 +422,7 @@ function Tile({ value, foot, ...stat }: Omit<Parameters<typeof Stat>[0], 'detail
 function ToneCount({ tone, n }: { tone: StatusTone; n: number }) {
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${n > 0 ? STATUS_TEXT[tone] : 'text-text-faint'}`}>
-      <StatusShape tone={tone} muted={n === 0} size={8} />{STATE_LABEL[tone]} {n}
+      <StatusShape tone={tone} muted={n === 0} size={8} />{STATE_LABEL[tone]} {n}대
     </span>
   );
 }

@@ -1,5 +1,8 @@
 import { Select } from '../../../components/common';
 import { useListSearch } from '../../../hooks/useListSearch';
+import { StatusShape } from '../../../components/common/StatusShape';
+import type { TabItem } from '../../../components/common/Tabs';
+import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
 import { useState, type KeyboardEvent } from 'react';
 import { Button, EmptyState, FilterChips, ListViewToggle, OverflowMenu, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
@@ -68,10 +71,10 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
   const [category, setCategory] = useState<Exclude<CategoryKey, 'all'> | null>(null);
 
   // 개수는 화면에 그리지 않고 탭 이름에만 담는다(데스크톱과 같다, DESIGN.md §4.6). 조회 실패는 0이 아니라 확인 불가다(H5).
-  const tabs: { key: MobileTab; label: string; srDetail?: string }[] = [
-    { key: 'rules', label: '알림 규칙', srDetail: tabCountDetail(rulesLoading ? undefined : targetRules.length, !!errors.rules) },
+  const tabs: TabItem<MobileTab>[] = [
+    { key: 'rules', label: '알림 규칙', ...ruleTabIssue(targetRules), srDetail: tabCountDetail(rulesLoading ? undefined : targetRules.length, !!errors.rules) },
     { key: 'history', label: '발송 이력' },
-    { key: 'channels', label: '알림 채널', srDetail: tabCountDetail(isLoading ? undefined : channels.length, !!errors.channels) },
+    { key: 'channels', label: '알림 채널', ...channelTabIssue(channels, props.channelHealth), srDetail: tabCountDetail(isLoading ? undefined : channels.length, !!errors.channels) },
   ];
 
   // 탭 키보드(DESIGN.md §4.6): 선택된 탭 하나만 Tab 순서에 있고 ←/→로 옮긴다(끝에서 반대쪽으로 돈다), Home·End는 처음과 끝(alerts#24).
@@ -125,6 +128,8 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
               >
                 {/* 380px보다 좁으면 앞의 `알림`을 화면에서만 숨긴다(이름은 그대로). 다 보이면 320px에서 세 탭 글자가 겹쳤다. */}
                 {tab.label.startsWith('알림 ') ? <span><span className="max-[23.75rem]:sr-only">알림 </span>{tab.label.slice(3)}</span> : tab.label}
+                {tab.tone && <StatusShape tone={tab.tone} size={8} />}
+                {tab.toneLabel && <span className="sr-only">{tab.toneLabel}</span>}
                 {tab.srDetail && <span className="sr-only">{tab.srDetail}</span>}
               </button>
             );

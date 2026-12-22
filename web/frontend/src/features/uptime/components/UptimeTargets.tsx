@@ -128,7 +128,7 @@ export function UptimeTargets(props: Props) {
     </div></div>;
   }
 
-  // 열은 중요한 순서로 한 단계씩 접힌다(업타임 @xl → 최근 체크 @2xl → 평균 응답 @3xl → 방식·확인 주기 @4xl). 접힌 값은 이름 아래 줄로 간다.
+  // 열은 중요한 순서로 한 단계씩 접힌다(업타임 @xl → 최근 체크 @2xl → 평균 응답 @3xl). 접힌 값은 이름 아래 줄로 간다.
   // 이전에는 다섯 열이 @3xl 한 지점에서 함께 사라졌다. @lg 미만(1열)에서는 상태 열도 이름 줄 오른쪽으로 접고, 행은 세 줄이다:
   // 이름·상태 / 체크 주소 / 업타임·응답. 방식·확인 주기와 최근 체크는 상세가 말한다(2026-12-18: 다섯 줄이 쌓여 390px에 대상 하나만 읽혔다).
   return <div className="@container table-bleed">
@@ -136,10 +136,8 @@ export function UptimeTargets(props: Props) {
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
       <thead className={`border-b border-border ${STACKED_HEAD}`}><tr>
         {isAdmin && <th scope="col" className="w-10 pt-2.5 pb-2 pl-4"><span className="sr-only">선택</span></th>}
-        <th scope="col" className={`hidden w-28 @lg:table-cell ${HEAD_CELL}`}><span>상태</span></th>
         <th scope="col" className={HEAD_CELL}><span>대상 · 체크 주소</span></th>
-        <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL}`}><span>방식</span></th>
-        <th scope="col" className={`hidden w-20 @4xl:table-cell ${HEAD_CELL_END}`}><span>확인 주기</span></th>
+        <th scope="col" className={`hidden w-28 @lg:table-cell ${HEAD_CELL}`}><span>상태</span></th>
         <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}><span>업타임 · 90일</span></th>
         {/* 열 이름이 기간을 말한다(§2.7 `이름 · 기간`): 막대는 최근 10회(약 5분)이고, 같은 모양이 서버 목록에서는 24시간이었다. */}
         <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}><span>평균 응답 · 24시간</span></th>
@@ -150,7 +148,6 @@ export function UptimeTargets(props: Props) {
         <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover has-[input:checked]:bg-surface-hover">
           {/* 체크 상자는 첫 줄 글자(20px 줄)의 가운데에 선다. 칸 전체가 누르는 자리다. */}
           {isAdmin && <td className="p-0"><label className="flex cursor-pointer py-3.5 pl-4">{checkbox(monitor)}</label></td>}
-          <td className="hidden px-4 py-3 @lg:table-cell"><MonitorStatus monitor={monitor} error={error} /></td>
           <td className="min-w-0 px-4 py-3">
             {/* 이름은 이 행의 주인공이라 자르지 않고 줄을 바꾼다(DESIGN.md §4.5). 주소는 보조 값이라 한 줄로 자르고, 잘렸을 때만 힌트를 둔다. */}
             <div className="flex items-start gap-3">
@@ -158,17 +155,16 @@ export function UptimeTargets(props: Props) {
               <div className="shrink-0 text-right @lg:hidden"><MonitorStatus monitor={monitor} error={error} /></div>
             </div>
             <Tooltip content={address(monitor)} overflow><p className={`mt-1 truncate text-xs text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
-            <div className="mt-2 space-y-label @4xl:hidden">
+            <div className="mt-2 space-y-label">
               <p className="flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted">
-                <span className="whitespace-nowrap @max-lg:hidden">{MONITOR_TYPE_LABEL[monitor.type]}, 확인 주기 {formatSeconds(monitor.interval)}</span>
+                <span className="whitespace-nowrap @max-lg:hidden"><CheckMethod monitor={monitor} /> · 확인 주기 {formatSeconds(monitor.interval)}</span>
                 <span className="whitespace-nowrap @xl:hidden">업타임 {uptimeText(monitor)}</span>
                 {monitor.type !== 'push' && <span className="whitespace-nowrap @3xl:hidden">응답 {latencyText(monitor)}</span>}
               </p>
               <div className="hidden @lg:block @2xl:hidden"><CheckHistory monitor={monitor} error={error} /></div>
             </div>
           </td>
-          <td className="hidden px-4 py-3 @4xl:table-cell"><CheckMethod monitor={monitor} /></td>
-          <td className="hidden px-4 py-3 text-right tabular-nums text-text-muted @4xl:table-cell">{formatSeconds(monitor.interval)}</td>
+          <td className="hidden px-4 py-3 @lg:table-cell"><MonitorStatus monitor={monitor} error={error} /></td>
           {/* 대표는 90일, 24시간은 값 아래 보조 줄이다(DESIGN.md §2.7). 최근 체크 칸이 이미 두 줄이라 행이 늘지 않는다. */}
           <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell"><UptimePair monitor={monitor} /></td>
           <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-text @3xl:table-cell"><Latency monitor={monitor} error={error} /></td>
