@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { THEMES, type Theme } from '../../../contexts/themes';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { Check } from 'lucide-react';
+import { SELECTED_CELL } from '../../../components/common/selectedCell';
 
 // 견본은 테마의 배경과 강조색 토큰을 그대로 읽는다.
 function Swatch({ theme }: { theme: Theme }) {
@@ -16,12 +17,13 @@ function Choice({ label, checked, onChange, children }: { label: string; checked
   return (
     <label className="cursor-pointer">
       <input type="radio" name="theme" checked={checked} onChange={onChange} className="peer sr-only" />
-      <span data-layout-card className="flex min-h-11 items-center gap-1.5 rounded-lg border border-border px-1.5 sm:min-h-8 transition-colors hover:border-border-strong peer-checked:border-accent peer-checked:bg-surface-hover peer-checked:shadow-[inset_0_0_0_1px_var(--accent)] forced-colors:peer-checked:border-[Highlight] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus">
+      <span data-layout-card className={`flex min-h-11 items-center gap-1.5 rounded-control border px-2 sm:min-h-8 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
+        checked ? `border-transparent bg-clip-padding ${SELECTED_CELL}` : 'border-border hover:border-border-strong'}`}>
         {children}
         <span className="flex-1 type-label-sm text-text">
           {label}
         </span>
-        {checked && <Check size={12} aria-hidden="true" className="shrink-0 text-accent forced-colors:text-[Highlight]" />}
+        {checked && <Check size={12} aria-hidden="true" className="shrink-0 text-text" />}
       </span>
     </label>
   );

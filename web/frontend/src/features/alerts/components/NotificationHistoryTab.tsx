@@ -170,7 +170,7 @@ function HistoryCards({ groups, rules, names }: { groups: HistoryGroup[]; rules:
 function HistoryCard({ item, rules, names }: { item: NotificationHistory; rules: AlertRule[]; names: TargetNames }) {
   const rule = ruleName(item, rules);
   const incident = incidentPath(item);
-  return <article data-layout-card aria-label={item.message} className="min-w-0 rounded-xl border border-border bg-surface p-4">
+  return <article data-layout-card aria-label={item.message} className="min-w-0 surface-card p-5">
     <div className="flex flex-wrap items-center justify-between gap-2"><DeliveryStatus status={item.status} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
     {/* 규칙 이름이 그 알림의 장애 화면으로 가고, 대상은 그 규칙이 보는 차트로 간다(표와 같다). */}
     <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && (incident ? <Link to={incident} className="link-underline">{rule}</Link> : <span>{rule}</span>)}<span>{historyTarget(item, rules, names)}</span><span>{item.channelName}</span></p>
@@ -298,7 +298,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
       // 휴대폰(@lg 미만)은 1열이다: 상태·심각도·시각이 메시지 위 한 줄, 메시지, 규칙·채널 줄. 상태 열(96px)을 두면 메시지가 x=112부터 시작했다(2026-12-18).
       <div className="@container table-bleed">
-        <table ref={tableRef} aria-label="발송 이력 표" className="w-full table-fixed">
+        <table ref={tableRef} aria-label="발송 이력 표" className="w-full table-fixed border-b border-border">
           <thead className={STACKED_HEAD}>
             <tr className="border-b border-border">
               <th scope="col" className={`${HEAD_CELL} ${HIDE_BELOW['@lg']} w-32`}><span>시각</span></th>
@@ -426,7 +426,7 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
       // 칸은 위쪽 맞춤이다(§4.5): 메시지가 여러 줄이면 상태가 세로 가운데로 내려앉았다.
       // 장애로 이어지는 행만 hover 채움과 행 링크가 있다. 시스템 알림·복구 알림은 갈 곳이 없다.
       {...(incident ? tableRowLinkHandlers : {})}
-      className={`align-top transition-colors ${incident ? 'table-row-link hover:bg-surface-hover' : ''}`}
+      className={`border-t border-border align-top transition-colors ${incident ? 'table-row-link hover:bg-surface-hover' : ''}`}
     >
       <td className={`${HIDE_BELOW['@lg']} px-4 cell type-control tabular-nums text-text-muted`}>
         <time dateTime={item.createdAt}>{format(created, 'HH:mm')}</time>

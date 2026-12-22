@@ -32,7 +32,7 @@ export function AuthCard({ title, subtitle, children, after, alert = false }: {
         </div>
         {/* 할 일이 없는 화면(만료된 링크)은 카드 없이 제목과 부제만이다. */}
         {children && <div className="relative">
-          <div className="flex flex-col gap-heading rounded-xl border border-border bg-surface p-6">{children}</div>
+          <div className="flex flex-col gap-heading surface-card p-6">{children}</div>
           {after && <div className="absolute inset-x-0 top-full pt-heading pb-4">{after}</div>}
         </div>}
       </div>
@@ -60,7 +60,7 @@ export function AuthLoader({ label }: { label: string }) {
 /** 폼 위의 실패 문단. 아이콘에만 색을 싣는다(§5.3). */
 export function AuthAlert({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-md bg-surface-hover px-3 py-2.5 type-body text-text">
+    <div role="alert" className="flex items-start gap-3 surface-sunken px-3 py-2.5 type-body text-text">
       <CircleAlert className="icon-lead text-crit-text" />
       <span>{children}</span>
     </div>
