@@ -155,7 +155,8 @@ export function MainLayout() {
               className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(var(--bottom-nav)+1rem)] has-[[data-sticky-submit]]:scroll-pb-[calc(var(--bottom-nav)+5rem)] lg:scroll-p-1 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
             >
               <div className="flex flex-col min-h-full pb-safe-bottom lg:pb-0">
-                <div data-page-frame className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-7 lg:pb-10 page-stack flex-1 w-full page-frame mx-auto">
+                {/* 제목은 상단 띠(64px) 바로 아래 4px에서 시작한다(2026-12-22 시안, DESIGN.md §3.3). */}
+                <div data-page-frame className="p-4 sm:px-6 sm:py-6 lg:px-8 lg:pt-1 lg:pb-10 page-stack flex-1 w-full page-frame mx-auto">
                   <Outlet />
                 </div>
                 <Footer />
