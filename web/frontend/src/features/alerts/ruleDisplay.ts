@@ -1,3 +1,5 @@
+import { metricDisplayUnit } from '../../components/charts/chartTheme';
+import { metricTitle } from '../metrics/metricPresentation';
 // 규칙 목록(데스크톱 표·카드, 모바일 카드)이 같이 쓰는 표시 규칙.
 import { useEffect, useState } from 'react';
 import type { AlertTarget } from './alertTarget';
@@ -195,14 +197,22 @@ const OPERATOR_WORDS: Record<string, string> = {
 };
 
 /** 시스템 규칙의 보조 줄. 데스크톱 표·카드와 모바일이 같은 말을 쓴다(alerts#50). */
-export const SYSTEM_RULE_CAPTION = '시스템 규칙: 메시지와 채널만 수정';
+export const SYSTEM_RULE_HINT = '메시지와 채널만 바꿀 수 있습니다';
 
 export function categoryLabel(category: Exclude<CategoryKey, 'all'>): string {
   return CATEGORY_LABELS[category];
 }
 
 /** 규칙 유형 칩(DESIGN.md §4.1 FilterChips). 데스크톱 표와 모바일 목록이 같은 순서·개수를 쓴다. 0건인 유형도 자리를 지킨다. */
-const RULE_CATEGORIES = Object.keys(CATEGORY_LABELS) as Exclude<CategoryKey, 'all'>[];
+export const RULE_CATEGORIES = Object.keys(CATEGORY_LABELS) as Exclude<CategoryKey, 'all'>[];
+export type RuleStatus = 'firing' | 'quiet' | 'off';
+export const ruleStatus = (rule: AlertRule): RuleStatus => !rule.isEnabled ? 'off' : rule.firingSince ? 'firing' : 'quiet';
+export const ruleStatusOptions = (rules: AlertRule[]) => ([
+  { value: 'firing', label: '발동 중', tone: 'error' },
+  { value: 'quiet', label: '조용함', tone: 'healthy' },
+  { value: 'off', label: '꺼짐', tone: 'idle' },
+] as const).map((option) => ({ ...option, count: rules.filter((rule) => ruleStatus(rule) === option.value).length }));
+
 export const categoryChipOptions = (rules: AlertRule[]) => RULE_CATEGORIES.map((value) => ({
   value, label: CATEGORY_LABELS[value], count: rules.filter((rule) => ruleCategory(rule) === value).length,
 }));
@@ -268,7 +278,7 @@ function formatSeconds(seconds: number): string {
 
 export function evaluationSummary(rule: AlertRule): string {
   if (rule.metric === 'otel_metric') {
-    return `메트릭을 수신할 때마다 평가${DOT}같은 시리즈는 일정 시간에 한 번만 발송`;
+    return [rule.metricName, '메트릭을 수신할 때마다 평가', '같은 시리즈는 일정 시간에 한 번만 발송'].filter(Boolean).join(DOT);
   }
   if (rule.type === 'service') {
     return '체크할 때마다 평가';
@@ -289,9 +299,11 @@ export function compactTrigger(rule: AlertRule): string {
   if (rule.isSystem) {
     return '시스템에서 자동 평가';
   }
-  // OTel 메트릭은 단위를 모르므로 붙이지 않는다.
   if (rule.metric === 'otel_metric') {
-    return `${rule.metricName || '메트릭'} ${OPERATOR_SYMBOLS[rule.operator] ?? rule.operator} ${rule.threshold}${DOT}수신 즉시`;
+    const name = rule.metricName ? metricTitle({ metricName: rule.metricName }, rule.metricName) : '메트릭';
+    const { unit, factor } = metricDisplayUnit(rule.metricUnit ?? '', Math.abs(rule.threshold));
+    const value = (rule.threshold * factor).toLocaleString('ko-KR', { maximumSignificantDigits: 15 });
+    return `${name} ${OPERATOR_SYMBOLS[rule.operator] ?? rule.operator} ${withUnit(value, unit)}${DOT}수신 즉시`;
   }
   if (rule.type === 'log') {
     return `${conditionExpr(rule)}${DOT}수신 즉시`;

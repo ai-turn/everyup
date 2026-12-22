@@ -179,14 +179,12 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
       {unavailable ? null : loading ? <ChartSkeleton /> : total === 0 ? <ChartEmpty /> : (
         <>
           {/* 실패 왼쪽, 지연 오른쪽(RED: 오류 → 지연). 장애가 있으면 실패 수가 큰 수치로 맨 앞이고, 없으면 평균 · p95 아래에 체크 수가 붙는다. */}
-          <div className="mb-5 flex flex-col gap-intra">
-            <dl data-response-average className="flex flex-wrap items-end gap-x-6 gap-y-label">
+          <dl data-response-average className="mb-5 flex flex-wrap items-start gap-x-6 gap-y-label">
               {outages.length > 0 && <Stat list label={`체크 ${number(total)}회 중 실패`} value={<span data-response-failed className={failed ? 'text-crit-text' : ''}>{number(failed)}</span>} unit="회" />}
-              <Stat list label="성공한 응답 평균" value={average === null ? '-' : number(average)} unit={average === null ? undefined : 'ms'} />
+              <Stat list label="성공한 응답 평균" value={average === null ? '-' : number(average)} unit={average === null ? undefined : 'ms'}
+                detail={outages.length === 0 && <span data-response-counts>체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={failed ? 'font-medium text-attn-text' : ''}>실패 {number(failed)}회</span></span>} />
               {p95 !== null && <Stat list label="p95" value={number(p95)} unit="ms" />}
-            </dl>
-            {outages.length === 0 && <p data-response-counts className="type-caption tabular-nums text-text-muted">체크 <span className="tabular-nums text-text">{number(total)}회</span> 중 <span className={failed ? 'font-medium text-attn-text' : ''}>실패 {number(failed)}회</span></p>}
-          </div>
+          </dl>
           <figure aria-labelledby={`${id}-description`} className="relative" data-plot>
             <figcaption id={`${id}-description`} className="sr-only">체크 응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.{p95 !== null && ` p95 ${withUnit(number(p95), 'ms')}.`}</figcaption>
             <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>

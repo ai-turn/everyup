@@ -8,7 +8,7 @@ import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { ViewerLock } from '../../../components/common/ViewerLock';
 import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 import type { AlertRule, NotificationChannel } from '../../../services/api';
-import { categoryLabel, compactTrigger, evaluationSummary, ruleCategory, SYSTEM_RULE_CAPTION, type TargetNames } from '../ruleDisplay';
+import { categoryLabel, compactTrigger, evaluationSummary, ruleCategory, SYSTEM_RULE_HINT, type TargetNames } from '../ruleDisplay';
 import { RuleTargetLink } from './RuleTargetName';
 import { ChannelAvatars } from './ChannelAvatars';
 import { SeverityBadge } from './SeverityBadge';
@@ -111,7 +111,7 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
     {rules.length === 0 ? <FilteredEmpty onClearFilters={onClearFilters} /> :
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} data-layout-card aria-label={rule.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
         {/* 이름은 이 카드의 주인공이라 자르지 않고 줄을 바꾼다. 꺼진 규칙은 흐린 이름과 토글이 말한다(내용에 opacity를 걸지 않는다). */}
-        <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className={`wrap-anywhere type-card-title ${rule.isEnabled ? 'text-text' : 'text-text-muted'}`}>{rule.name}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{rule.isSystem ? SYSTEM_RULE_CAPTION : categoryLabel(ruleCategory(rule))}</p></div><div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} /><RuleToggle rule={rule} actions={actions} /></div></div>
+        <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className={`wrap-anywhere type-card-title ${rule.isEnabled ? 'text-text' : 'text-text-muted'}`}>{rule.name}{rule.isSystem && <SystemRuleLock />}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{categoryLabel(ruleCategory(rule))}</p></div><div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} /><RuleToggle rule={rule} actions={actions} /></div></div>
         <p className="mt-4 wrap-anywhere type-body text-text"><RuleTargetLink rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 wrap-anywhere type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>
         <div className="mt-3 space-y-label"><ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} /><p className="type-caption"><RuleFiring rule={rule} inline /></p></div>
         <AdminOnly><div className="mt-4 flex items-center justify-end gap-2"><RuleActions rule={rule} actions={actions} /></div></AdminOnly>
@@ -168,12 +168,12 @@ function RuleRow({ rule, channels, channelsFailed, names, actions, isAdmin }: { 
             {rule.name}
           </span>
           {rule.isSystem && (
-            <Lock className="text-text-faint" />
+            <SystemRuleLock />
           )}
         </div>
         {/* 보조 줄의 사실은 가운뎃점 대신 간격으로 나눈다(한 줄에 가운뎃점은 하나까지, DESIGN §2.5). */}
         <p className={`${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-muted`}>
-          <span>{rule.isSystem ? SYSTEM_RULE_CAPTION : categoryLabel(ruleCategory(rule))}</span>
+          <span>{categoryLabel(ruleCategory(rule))}</span>
           {(rule.firingSince || rule.lastTriggeredAt) && <span className={FOLD_ABOVE['@xl']}><RuleFiring rule={rule} inline /></span>}
         </p>
       </td>
@@ -229,4 +229,10 @@ function SortableTH({ label, active, dir, onClick, className = '' }: { label: st
       </button>
     </th>
   );
+}
+
+export function SystemRuleLock() {
+  return <Tooltip content={SYSTEM_RULE_HINT} focusable>
+    <span className="ms-1 inline-flex align-middle text-text-faint" aria-label="시스템 규칙"><Lock size={12} aria-hidden="true" /></span>
+  </Tooltip>;
 }

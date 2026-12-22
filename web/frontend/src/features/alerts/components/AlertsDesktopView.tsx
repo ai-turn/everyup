@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -6,6 +7,7 @@ import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggl
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { useListView } from '../../../hooks/useListView';
+import { channelAlertsPath } from '../alertPaths';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { AlertRulesTab, type RuleAddRequest } from './AlertRulesTab';
@@ -277,7 +279,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
 
   if (view === 'card') return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{channels.map(channel => <article key={channel.id} data-layout-card aria-label={channel.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 id={channelNameId(channel.id)} className={`wrap-anywhere type-card-title ${nameTone(channel)}`}>{channel.name}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{getChannelSubtitle(channel.type)}</p></div><ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggle(channel.id)} busy={togglingIds.has(channel.id)} title={channel.isEnabled ? '끄기' : '켜기'} ariaLabel={channel.name} /></ViewerLock></div>
-    <div className="mt-4 space-y-label"><ChannelHealthMeta health={channelHealth[channel.id]} compact />
+    <div className="mt-4 space-y-label"><ChannelHealthMeta channelId={channel.id} health={channelHealth[channel.id]} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}</div>
     <AdminOnly><div className="mt-4 flex items-center justify-end gap-2">{actions(channel)}</div></AdminOnly>
   </article>)}</div>;
@@ -305,6 +307,10 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
             const sent = health?.successCount ?? 0;
             const failed = health?.failedCount ?? 0;
             const total = sent + failed;
+            const failures = failed > 0 && <Link className="link-underline text-crit-text" to={channelAlertsPath('history', channel.id, 'failed')}>실패 {failed.toLocaleString('ko-KR')}</Link>;
+            const ruleCount = health?.ruleCount ?? 0;
+            const ruleCountLabel = `규칙 ${ruleCount}개`;
+            const rulesLink = ruleCount > 0 ? <Link className="link-underline" to={channelAlertsPath('rules', channel.id)}>{ruleCountLabel}</Link> : ruleCountLabel;
             const lastSent = health?.lastSentAt ? new Date(health.lastSentAt) : null;
 
             return (
@@ -323,8 +329,8 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                       {/* 좁을 때 접힌 값은 말줄임에 묻히지 않게 줄을 바꾸고, 사실마다 간격으로 나눈다(alerts#6, #63). */}
                       <p className={`${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-muted`}>
                         <span>{getChannelSubtitle(channel.type)}</span>
-                        <span className={`${FOLD_ABOVE['@3xl']} tabular-nums`}>{`7일 ${total > 0 ? `${sent.toLocaleString('ko-KR')}건${failed > 0 ? `, 실패 ${failed.toLocaleString('ko-KR')}` : ''}` : '이력 없음'}`}</span>
-                        <span className={`${FOLD_ABOVE['@3xl']} tabular-nums`}>{`규칙 ${health?.ruleCount ?? 0}개`}</span>
+                        <span className={`${FOLD_ABOVE['@3xl']} tabular-nums`}>{`7일 ${total > 0 ? `${sent.toLocaleString('ko-KR')}건` : '이력 없음'}`}{failures && <> · {failures}</>}</span>
+                        <span className={`${FOLD_ABOVE['@3xl']} tabular-nums`}>{rulesLink}</span>
                       </p>
                     </div>
                   </div>
@@ -342,16 +348,14 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                   {total > 0 ? (
                     <span className="text-text">
                       {sent.toLocaleString('ko-KR')}
-                      {failed > 0 && (
-                        <span className="text-crit-text"> · {`실패 ${failed.toLocaleString('ko-KR')}`}</span>
-                      )}
+                      {failures && <> · {failures}</>}
                     </span>
                   ) : (
                     <span className="text-text-muted">이력 없음</span>
                   )}
                 </td>
                 <td className={`${HIDE_BELOW['@3xl']} px-4 cell type-control tabular-nums text-text`}>
-                  {`규칙 ${health?.ruleCount ?? 0}개`}
+                  {rulesLink}
                 </td>
                 <td className="px-4 cell type-control tabular-nums text-text-muted">
                   {lastSent

@@ -1,3 +1,4 @@
+import { useListSearch } from '../../../hooks/useListSearch';
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAgo } from '../../../utils/incidentFormat';
@@ -9,7 +10,7 @@ import { api, type AlertRule, type NotificationChannel, type NotificationHistory
 import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
-import { HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
+import { GROUP_HEADER_CELL, HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { historyStatus, summarize, useTargetNames, type TargetNames } from '../ruleDisplay';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { RuleTargetLink } from './RuleTargetName';
@@ -195,9 +196,12 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter | null>(null);
+  const { params, setParam, clearFilters: clearListFilters } = useListSearch();
+  const status = params.get('status');
+  const statusFilter: StatusFilter | null = status === 'sent' || status === 'failed' ? status : null;
+  const setStatusFilter = (status: StatusFilter | null) => setParam('status', status);
   const [typeFilter, setTypeFilter] = useState('all');
-  const [channelFilter, setChannelFilter] = useState('all');
+  const channelFilter = params.get('channel') ?? 'all';
   const [periodDays, setPeriodDays] = useState<PeriodDays>(7);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -284,9 +288,8 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   // 채널이 있으면 남긴다: 7일 동안 없어도 기간을 30일로 넓혀 볼 길이 있어야 한다. 보기 전환도 같은 조건으로 숨는다(AlertsDesktopView).
   const nothingSent = noChannels && counts !== null && counts.sent + counts.failed === 0 && !filtered && periodDays === 7;
   const clearFilters = () => {
-    setStatusFilter(null);
+    clearListFilters(['status', 'channel']);
     setTypeFilter('all');
-    setChannelFilter('all');
     setSearch('');
     setDebouncedSearch('');
   };
@@ -315,7 +318,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
             <tbody key={group.key}>
               <tr>
                 {/* 날짜 머리는 자기 행들에 붙는다: 위 24px, 아래 6px(alerts#54). 1열에서는 위 16px: 행이 촘촘해 24px이면 날짜 줄이 행보다 넓게 떴다. */}
-                <th scope="rowgroup" colSpan={span} className="px-4 pt-4 pb-1.5 text-left type-caption text-text-muted @lg:pt-6">
+                <th scope="rowgroup" colSpan={span} className={GROUP_HEADER_CELL}>
                   {group.label}
                 </th>
               </tr>
@@ -356,7 +359,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
           <Select
             aria-label="채널"
             value={channelFilter}
-            onChange={e => setChannelFilter(e.target.value)}
+            onChange={e => setParam('channel', e.target.value === 'all' ? null : e.target.value)}
             wrapperClassName="w-full @xl:w-36"
           >
             <option value="all">전체 채널</option>

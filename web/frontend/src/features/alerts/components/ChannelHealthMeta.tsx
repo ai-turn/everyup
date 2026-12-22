@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { channelAlertsPath } from '../alertPaths';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { StatusLight } from '../../../components/common';
@@ -19,13 +21,12 @@ export function ChannelTestResult({ result }: { result?: ChannelTestOutcome }) {
 }
 
 interface Props {
+  channelId: string;
   health?: NotificationChannelHealth;
   compact?: boolean;
 }
 
-export function ChannelHealthMeta({ health, compact = false }: Props) {
-
-
+export function ChannelHealthMeta({ channelId, health, compact = false }: Props) {
 
   const sent = health?.successCount ?? 0;
   const failed = health?.failedCount ?? 0;
@@ -67,10 +68,14 @@ export function ChannelHealthMeta({ health, compact = false }: Props) {
         </span></Tooltip>
       )}
 
-      <Tooltip content="연결된 활성 규칙" focusable><span className="inline-flex items-center gap-1.5">
+      {failed > 0 && <Link className="link-underline text-crit-text" to={channelAlertsPath('history', channelId, 'failed')}>실패 {failed}</Link>}
+
+      <span className="inline-flex items-center gap-1.5">
         <ListChecks />
-        {`규칙 ${ruleCount}개`}
-      </span></Tooltip>
+        {ruleCount > 0
+          ? <Link className="link-underline" to={channelAlertsPath('rules', channelId)} aria-label={`연결된 활성 규칙 ${ruleCount}개`}>규칙 {ruleCount}개</Link>
+          : '규칙 0개'}
+      </span>
     </div>
   );
 }

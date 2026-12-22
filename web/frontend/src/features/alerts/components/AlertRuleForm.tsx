@@ -232,11 +232,20 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
         onSubmittingChange?.(true);
         try {
             const payload = toRulePayload(data, customMessage);
+            const sameSeries = rule?.metricName === payload.metricName && (rule?.serviceId ?? null) === payload.serviceId
+                && (rule?.agentId ?? null) === payload.agentId && (rule?.serviceKey ?? null) === payload.serviceKey;
+            const catalog = payload.metricName && (payload.serviceId
+                ? api.getObservedServiceOtelMetricNames(payload.serviceId)
+                : payload.agentId && payload.serviceKey ? api.getAgentServiceOtelMetricNames(payload.agentId, payload.serviceKey) : null);
+            const metrics = catalog ? await catalog.catch(() => []) : [];
+            const metricUnit = metrics.find((metric) => metric.metricName === payload.metricName)?.unit
+                ?? (payload.metricName && sameSeries ? rule?.metricUnit : undefined);
+            const request = { ...payload, metricUnit: metricUnit ?? '' };
             if (isEdit && rule) {
-                await api.updateAlertRule(rule.id, payload);
+                await api.updateAlertRule(rule.id, request);
                 toast.success('규칙을 저장했습니다');
             } else {
-                await api.createAlertRule(payload);
+                await api.createAlertRule(request);
                 toast.success('규칙을 추가했습니다');
             }
             onSuccess();

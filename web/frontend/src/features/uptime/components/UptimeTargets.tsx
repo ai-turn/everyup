@@ -1,3 +1,4 @@
+import { ackNote } from '../../incidents/ackText';
 import { Link } from 'react-router-dom';
 import { Button, StatusLight, Tooltip } from '../../../components/common';
 import { useIsAdmin } from '../../../contexts/AuthContext';
@@ -32,11 +33,14 @@ function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: bool
   const incident = ongoingOutage(monitor, error);
   // 지속 시간은 상태와 같은 줄이다(`장애 · 6분`). 아래 줄에 두면 장애 카드만 주소 줄이 내려가 옆 카드와 줄이 어긋났다.
   return (
+    <span>
     <span className="inline-flex flex-wrap items-center gap-x-1">
       {error ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} />}
       {incident && <Tooltip content={`장애 시작 ${formatFullDateTime(incident.startedAt)}, ${formatDuration(incident.durationSec)} 지속${incident.message ? `. ${incident.message}` : ''}`} focusable>
         <span className="type-caption tabular-nums text-crit-text">· {formatDuration(incident.durationSec)}<span className="sr-only"> 지속</span></span>
       </Tooltip>}
+    </span>
+      {incident && <span className={`block ${CELL_SECONDARY} ${incident.ack ? 'text-text-muted' : 'text-text-faint'}`}>{ackNote(incident.ack)}</span>}
     </span>
   );
 }
@@ -104,8 +108,8 @@ export function UptimeTargets(props: Props) {
         meta={<div className="relative w-full space-y-heading">
           {/* 라벨은 12px 흐린 글자, 값은 13px 라벨 역할이라 둘이 한 덩어리로 읽히지 않는다. */}
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">
-            <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-label tabular-nums text-text"><UptimePair monitor={monitor} /></dd></div>
-            <div className="space-y-intra"><dt>평균 응답 · 24시간</dt><dd className="type-label tabular-nums text-text"><Latency monitor={monitor} error={error} /></dd></div>
+            <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-stat tabular-nums text-text"><UptimePair monitor={monitor} /></dd></div>
+            <div className="space-y-intra"><dt>평균 응답 · 24시간</dt><dd className="type-stat tabular-nums text-text"><Latency monitor={monitor} error={error} /></dd></div>
             <div className="space-y-intra"><dt>방식</dt><dd className="type-label text-text">{MONITOR_TYPE_LABEL[monitor.type]}</dd></div>
             <div className="space-y-intra"><dt>확인 주기</dt><dd className="type-label tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
           </dl>

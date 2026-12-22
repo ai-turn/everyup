@@ -14,7 +14,7 @@ import { Skeleton } from '../../components/skeleton';
  * 발송 이력(notification_history)과 장애(incidents)에서 서버가 만든다. reloadKey가 바뀌면(새로 고침, 확인·해제) 다시 불러온다.
  * causeShown: 같은 화면의 장애 요약이 원인을 이미 말한다. `장애 시작` 아래 원인 줄을 비운다(원인 문장은 화면에 한 번).
  */
-export function IncidentTimeline({ incidentId, reloadKey, causeShown = false, startTone }: { incidentId: number | string; reloadKey: string; causeShown?: boolean; startTone?: StatusTone }) {
+export function IncidentTimeline({ incidentId, reloadKey, causeShown = false, compactStart = false, startTone }: { incidentId: number | string; reloadKey: string; causeShown?: boolean; compactStart?: boolean; startTone?: StatusTone }) {
   const [events, setEvents] = useState<IncidentEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -32,7 +32,7 @@ export function IncidentTimeline({ incidentId, reloadKey, causeShown = false, st
     <section aria-labelledby="incident-timeline-title">
       <div className="mb-3 flex items-baseline gap-2">
         <h2 id="incident-timeline-title" className="type-section-title text-text">이번 장애의 기록</h2>
-        {events?.[0] && <span className="type-caption text-text-muted tabular-nums">{formatClock(events[0].at)}부터</span>}
+        {!compactStart && events?.[0] && <span className="type-caption text-text-muted tabular-nums">{formatClock(events[0].at)}부터</span>}
       </div>
       {error && !events ? (
         <LoadErrorBanner inline title="이번 장애의 기록을 불러오지 못했습니다" message={error} retrying={retrying}
@@ -58,11 +58,7 @@ export function IncidentTimeline({ incidentId, reloadKey, causeShown = false, st
             );
           })}
           {/* 복구된 장애(알림 링크로 늦게 연 규칙 위반)는 마지막 줄이 복구다. */}
-          {events[events.length - 1]?.kind !== 'recovered' && (
-            <li className="grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] gap-x-2 type-caption text-text-faint">
-              <span>진행 중</span><span /><span>복구되면 복구 알림을 보냅니다</span>
-            </li>
-          )}
+          {events[events.length - 1]?.kind !== 'recovered' && <li className="type-caption text-text-faint">진행 중</li>}
         </ol>
       )}
     </section>

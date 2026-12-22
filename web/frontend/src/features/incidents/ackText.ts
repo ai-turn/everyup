@@ -121,3 +121,8 @@ export function timelineText(event: IncidentEvent, startTone: StatusTone = 'erro
       return { title: '알림 보냄', detail: channelText(event), tone: 'sent' };
   }
 }
+
+/** 장애 목록에서 담당자를 한 줄로 표시한다. */
+export function ackNote(ack?: Acknowledgement): string {
+  return ack ? `${ack.by} 확인` : '맡은 사람 없음';
+}

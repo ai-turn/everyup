@@ -24,16 +24,18 @@ test.describe('the title of a menu screen is said once', () => {
 });
 
 test.describe('summaries are filter chips whose counts follow the other filters', () => {
-  test('alert rules: type chips follow the severity filter', async ({ page }) => {
+  test('alert rules: the status chips follow the selected rule type', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./alerts?tab=rules');
-    const types = chips(page, '유형 필터');
-    await expect(types.getByRole('button', { name: /^인프라/ })).toHaveText(/인프라\s*4$/);
-    await page.getByRole('combobox', { name: '심각도' }).click();
-    await page.getByRole('option', { name: '심각', exact: true }).click();
-    await expect(types.getByRole('button', { name: /^인프라/ })).toHaveText(/인프라\s*1$/);
-    await types.getByRole('button', { name: /^API 요청/ }).click();
-    await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(2);
+    const status = chips(page);
+    await expect(status.getByRole('button', { name: /^발동 중/ })).toBeVisible();
+    await page.getByRole('combobox', { name: '유형', exact: true }).click();
+    await page.getByRole('option', { name: '인프라', exact: true }).click();
+    await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(4);
+    const firing = status.getByRole('button', { name: /^발동 중/ });
+    const count = Number((await firing.textContent())!.match(/(\d+)$/)![1]);
+    await firing.click();
+    await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(count);
   });
 
   test('notification history: status chips count the filtered history', async ({ page }) => {
@@ -48,4 +50,21 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     const rows = page.getByRole('table', { name: '발송 이력 표' }).locator('tbody tr').filter({ hasText: '실패' });
     await expect(rows).toHaveCount(count);
   });
+});
+
+
+test('channel counts open the matching rules and failed deliveries', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./alerts?tab=channels');
+  const channel = page.getByRole('row').filter({ hasText: 'Ops Telegram' });
+  const rules = channel.getByRole('link', { name: /^규칙 / });
+  const count = Number((await rules.textContent())!.match(/\d+/)![0]);
+  await rules.click();
+  await expect(page).toHaveURL(/tab=rules&channel=/);
+  await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(count);
+
+  await page.goto('./alerts?tab=channels');
+  await channel.getByRole('link', { name: /^실패 / }).click();
+  await expect(page).toHaveURL(/tab=history&channel=.*&status=failed/);
+  await expect(chips(page).getByRole('button', { name: /^실패/ })).toHaveAttribute('aria-pressed', 'true');
 });

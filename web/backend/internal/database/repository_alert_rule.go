@@ -17,7 +17,7 @@ func NewAlertRuleRepository() *AlertRuleRepository {
 
 // alertRuleSelectColumns is the column list for alert rule queries.
 const alertRuleSelectColumns = `id, name, type, agent_id, service_key, service_id, metric,
-	COALESCE(metric_name, '') as metric_name, operator,
+	COALESCE(metric_name, '') as metric_name, metric_unit, operator,
 	threshold, duration, severity, is_enabled, cooldown, COALESCE(message, '') as message,
 	COALESCE(is_system, 0) as is_system, created_at, updated_at, repeat_interval, repeat_max`
 
@@ -28,7 +28,7 @@ func scanAlertRuleFields(scan func(dest ...interface{}) error) (models.AlertRule
 	var agentID, serviceKey, serviceID sql.NullString
 
 	err := scan(
-		&r.ID, &r.Name, &r.Type, &agentID, &serviceKey, &serviceID, &r.Metric, &r.MetricName, &r.Operator,
+		&r.ID, &r.Name, &r.Type, &agentID, &serviceKey, &serviceID, &r.Metric, &r.MetricName, &r.MetricUnit, &r.Operator,
 		&r.Threshold, &r.Duration, &r.Severity, &isEnabled, &r.Cooldown, &r.Message,
 		&isSystem, &r.CreatedAt, &r.UpdatedAt, &r.RepeatInterval, &r.RepeatMax,
 	)
@@ -472,12 +472,12 @@ func (r *AlertRuleRepository) Create(rule *models.AlertRule) error {
 		}
 
 		_, err := tx.Exec(`
-			INSERT INTO alert_rules (id, name, type, agent_id, service_key, service_id, metric, metric_name, operator,
+			INSERT INTO alert_rules (id, name, type, agent_id, service_key, service_id, metric, metric_name, metric_unit, operator,
 			                         threshold, duration, severity, is_enabled, cooldown,
 			                         message, is_system, created_at, updated_at, repeat_interval, repeat_max)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		`, rule.ID, rule.Name, rule.Type, rule.AgentID, rule.ServiceKey, rule.ServiceID,
-			rule.Metric, rule.MetricName, rule.Operator, rule.Threshold, rule.Duration,
+			rule.Metric, rule.MetricName, rule.MetricUnit, rule.Operator, rule.Threshold, rule.Duration,
 			rule.Severity, isEnabled, rule.Cooldown, rule.Message, isSystem, rule.CreatedAt, rule.UpdatedAt,
 			rule.RepeatInterval, rule.RepeatMax)
 		if err != nil {
@@ -518,6 +518,13 @@ func (r *AlertRuleRepository) Update(id string, req *models.AlertRuleUpdateReque
 		if req.MetricName != nil {
 			setClauses = append(setClauses, "metric_name = ?")
 			args = append(args, *req.MetricName)
+		}
+		if req.MetricUnit != nil {
+			setClauses = append(setClauses, "metric_unit = ?")
+			args = append(args, *req.MetricUnit)
+		} else if req.MetricName != nil || req.Metric != nil {
+			// Old clients can change the condition without sending new display metadata.
+			setClauses = append(setClauses, "metric_unit = ''")
 		}
 		if req.Operator != nil {
 			setClauses = append(setClauses, "operator = ?")
