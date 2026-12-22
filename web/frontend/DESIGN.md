@@ -265,7 +265,7 @@ Dracula는 선명한 공식 색을 상태·차트에만 싣고, 표면은 공식
 
 ### 1.5 로그 레벨
 
-[`logLevelStyle.ts`](src/features/logs/logLevelStyle.ts)의 `LEVEL_TEXT`(행 글자)·`LEVEL_BASE`와 [`levelMarks.tsx`](src/components/charts/levelMarks.tsx)의 `LEVEL_MARK`(막대·범례 표지)가 SSOT다. 알림 severity(`SEVERITY_TONE`)는 심각 `crit`, 경고 `attn`이고 정보는 중립(`surface-hover` 바탕 + `text-muted`, 점은 `fill-neutral`)이다: 규칙의 정보 임계선과 같고, 강조색은 §1.4의 자리에만 쓴다(2026-12-22 소유자 결정, 그전 `accent-bg` + `accent`). 메시지는 error·warn에 본문색, info·debug·trace에 보조색을 쓴다(`MESSAGE_TEXT`). 같은 초의 같은 레벨·메시지가 연속되면 한 행에 `×N`을 쓴다. 펼친 행 안에서 각 로그의 트레이스와 속성을 순서대로 볼 수 있다. 출처가 다르면 별도 행이다. 차트·건수·페이지는 원본 로그를 센다. 로그 레벨 필터는 중립 `SegmentedControl`이다. `LEVEL_CHIP`은 없앴다: 트레이스·요청의 `오류만`은 `Button secondary` + `aria-pressed` 토글이다(§4.1 눌린 버튼).
+[`logLevelStyle.ts`](src/features/logs/logLevelStyle.ts)의 `LEVEL_TEXT`(행 글자)·`LEVEL_BASE`와 [`levelMarks.tsx`](src/components/charts/levelMarks.tsx)의 `LEVEL_MARK`(막대·범례 표지)가 SSOT다. 알림 severity(`SEVERITY_TONE`)는 심각 `crit`, 경고 `attn`이고 정보는 중립(`surface-hover` 바탕 + `text-muted`, 점은 `fill-neutral`)이다: 규칙의 정보 임계선과 같고, 강조색은 §1.4의 자리에만 쓴다(2026-12-22, §1.4에 따름. 그전 `accent-bg` + `accent`). 메시지는 error·warn에 본문색, info·debug·trace에 보조색을 쓴다(`MESSAGE_TEXT`). 같은 초의 같은 레벨·메시지가 연속되면 한 행에 `×N`을 쓴다. 펼친 행 안에서 각 로그의 트레이스와 속성을 순서대로 볼 수 있다. 출처가 다르면 별도 행이다. 차트·건수·페이지는 원본 로그를 센다. 로그 레벨 필터는 중립 `SegmentedControl`이다. `LEVEL_CHIP`은 없앴다: 트레이스·요청의 `오류만`은 `Button secondary` + `aria-pressed` 토글이다(§4.1 눌린 버튼).
 
 **레벨 표지**(2026-12-10 소유자 승인, info는 2026-12-11 변경): 레벨을 색만으로 가르지 않는다(WCAG 1.4.1). 오류는 **진한 채움**, 경고는 **테두리**(속 빔, 1px), info는 **옅은 채움**(같은 색 35% + 윗변 1px 원색), debug·trace는 **빗금**(4px 주기 1.5px 줄 + 윗변 1px)이다. info는 평소 로그의 대부분이라 조용해야 한다: 빗금이면 가장 큰 막대가 가장 시끄러웠다. 옅은 채움·진한 채움·테두리는 색 없이도 명도와 모양으로 갈리고, 빗금 방향이 debug `\`, trace `|`로 달라 색이 모두 같아지는 강제 색상 모드에서도 갈린다. 옅은 몸통은 바탕 위 3:1이 되지 않는다(3:1이면 옅지 않다): 바탕과의 경계는 원색 윗변이 3:1을 맡고(차트 색·상태 채움의 3:1 규칙), 몸통은 바탕 네 면 위 1.4:1 이상, 오류의 진한 채움과 2:1 이상이다(`TINT_ALPHA`를 검사기가 읽어 `chart-1`·`fill-neutral` 틴트를 잰다, §1.3). 로그 레벨을 그리는 모든 그림이 이 정의를 쓴다: 로그 발생량 히스토그램(`ServiceLogsTab`, 서버 로그 탭), 카드·표의 오류·경고 추이(`LogServiceOverview`, `/logs`·Docker 환경), 개요의 시간별 오류 막대. 요청 상태도 같은 문법이다: 요청 추이의 쌓은 막대와 범례, 오류 묶음·Endpoint 표의 추이 칸(`TrendCells`)이 5xx(채움)·4xx(테두리)·2xx(옅은 채움, `fill-neutral`)·3xx·기타(빗금, `wait`)다. 2xx는 평소 요청이라 초록도 파랑도 아닌 중립색이다(2026-12-22, 그전 2026-12-20에는 `chart-1`): 유채색이면 정상 트래픽이 화면에서 가장 넓은 유채색 면이 되어 5xx·4xx가 덜 튀고, 파랑은 아래 단의 p95 주인공 선과 경쟁했다. 초록은 업타임·상태 모양처럼 판정이 있는 자리에만 남는다. 그리는 쪽은 recharts 막대 `levelBarShape`(+ 차트 안 `levelPatterns`), HTML 칸 `LevelBlock`, SVG 좌표 `levelRect`다. **범례는 막대와 같은 모양**이다: `ChartStats`의 `mark` 견본, 카드의 `error`·`warn` 라벨과 표 머리, 상태 코드 글자 앞의 견본. 쌓인 칸은 칸마다 윗변 1px을 비워 맞닿는 자리에 바탕이 보인다(예전의 `surface` 색 테두리는 경고의 테두리와 겹친다). 2px 아래로 짧은 칸은 모양이 서지 않아 채움으로 그린다. 강제 색상 모드에서는 표지가 직접 칠한다(`forced-color-adjust: none`): 오류·경고는 상태 채움처럼 원래 색, 옅은 채움·빗금은 `CanvasText`다. 트레이스의 span 막대(오류 `crit`)와 업타임 띠(높이로 상태를 말한다)는 이 문법 밖이다: span은 같은 줄의 `ERROR` 글자가 상태를 말한다.
 
@@ -1555,7 +1555,7 @@ Docker 서버 개요에는 컨테이너 응답률의 90일 대표 수치와 일�
 | API 요청 탭 | 요청 추이 두 단 카드 하나, 엔드포인트 표는 카드 없음 | 지연 단의 p95가 주인공(§4.2 지연 백분위) | 요청 단의 막대는 `fill-neutral`, 5xx·4xx 구간만 상태색 |
 | 메트릭 탭 | 보드의 카드(판정이 갈린 것만 상태 모양) | 없음: 보드는 격자다 | 상세 대화 상자 하나만 팔레트를 쓴다(§1.6) |
 | 업타임 모니터 | 업타임 묶음 카드, 응답 시간 차트 카드 | 응답 시간 차트의 평균 선 | 장애 요약(`IncidentFigures`)은 카드 없는 '지금 상태' 덩어리, 장애 이력 표는 카드 없음 |
-| 로그 | 발생량 차트. 요약 수치 카드는 두지 않는다(2026-12-22 소유자 결정), 패턴 목록은 카드 없음 | 없음 | 로그 줄 목록은 바탕 위 선 목록이고 펼친 줄 안의 원문은 `bg-sunken` 코드 블록. 레벨 색은 데이터 분류다(§1.4) |
+| 로그 | 발생량 차트. 요약 수치 카드는 두지 않는다(2026-12-22), 패턴 목록은 카드 없음 | 없음 | 로그 줄 목록은 바탕 위 선 목록이고 펼친 줄 안의 원문은 `bg-sunken` 코드 블록. 레벨 색은 데이터 분류다(§1.4) |
 | 알림 | 7일 발송 요약은 수치 카드 셋, 규칙·채널·발송 이력은 카드 없음 | 없음 | 탭은 `text` 밑줄(§4.6) |
 | 설정 | 없음: `section-stack`의 섹션 제목과 선 | 없음 | 행은 이름·설명 \| 컨트롤. 위험한 조작도 중립 섹션 + 붉은 글자 버튼(§9-2) |
 | 폼 | 없음(밀기 패널·대화 상자가 이미 면이다) | 주 버튼 하나 | 입력 반경 10px, 고르는 카드는 `SELECTED_CELL`(§6) |
@@ -1948,7 +1948,7 @@ Docker 서버 개요에는 컨테이너 응답률의 90일 대표 수치와 일�
 20. **생성되지 않는 Tailwind 클래스와 서로 덮어쓰는 클래스 쌍 금지** (2026-12-20) — `pnpm lint`의 `eslint-plugin-better-tailwindcss`(`no-unknown-classes`, `no-conflicting-classes`)가 `className`·`clsx`와 `*Class`·`*_CLASS` 상수의 클래스를 `src/index.css` 기준으로 본다. 없는 토큰(`text-text-secondary`)과 같은 속성을 두 번 정하는 쌍(`outline outline-1`)을 막는다. `index.css`가 손으로 쓴 클래스(`modal-body` 등)는 `eslint.config.js`의 예외 목록에 있다.
 
 21. **유리 효과·색 번짐 금지** (2026-12-22, §1.8) — `backdrop-filter`, 반투명 면, 유채색 그림자, 색 테두리 빛. 예외는 주인공 차트의 주인공 선 번짐 하나다(§4.2).
-22. **선택을 강조색으로 표시하기 금지** (2026-12-22, §1.4) — 사이드바 현재 위치, 세그먼트, 필터 칩, 고르는 카드, 탭 밑줄. 선택은 `SELECTED_CELL`이나 `text` 밑줄이다. 강조색은 주 버튼·켜진 토글·포커스 링·차트 주인공 선 네 자리다.
+22. **선택을 강조색으로 표시하기 금지** (2026-12-22, §1.4) — 사이드바 현재 위치, 세그먼트, 필터 칩, 고르는 카드, 탭 밑줄. 선택은 `SELECTED_CELL`이나 `text` 밑줄이다. 강조색은 주 버튼·켜진 토글·포커스 링·차트 주인공 선 네 자리다. 설치 단계의 현재 단계 원도 `SELECTED_CELL`이다(2026-12-22, §1.4에 따름. 그전 `bg-accent`).
 23. **카드 안 카드, 표를 카드로 감싸기 금지** (2026-12-22, §3.1) — 카드 안의 묶음은 선과 간격으로 나눈다. 표·목록은 바탕 위에 선으로 선다.
 24. **`rounded-2xl`과 크기 이름 그림자(`shadow-sm`·`shadow-md`·`shadow-lg`) 금지** (2026-12-22, §3.2·§3.5) — 반경은 `rounded-card`(16)·`rounded-control`(10)과 §3.2 표의 값, 그림자는 `shadow-card`·`shadow-raised`·`shadow-float`만 쓴다.
 25. **`font-bold`(700) 금지** (2026-12-22, §2.4, 진단 D3) — 굵기는 400·500·600 세 단계다.

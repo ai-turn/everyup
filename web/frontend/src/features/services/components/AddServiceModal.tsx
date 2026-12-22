@@ -15,7 +15,7 @@ import {
 } from '../../../services/api';
 import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { useActiveOtelInfrastructure } from '../../servers/useInfrastructureSources';
-import { COPY_ACTION_PRIMARY, OptionText } from '../../../components/common';
+import { COPY_ACTION_PRIMARY, OptionText, SELECTED_CELL } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
@@ -70,7 +70,7 @@ export function SetupProgress({ step, connected, diagnosed }: { step: Step; conn
             <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full type-label-sm ${
               item.complete
                 ? 'bg-ok text-bg'
-                : item.active ? 'bg-accent text-accent-text forced-colors:border forced-colors:border-[CanvasText]' : 'bg-surface-hover text-text-muted'
+                : item.active ? SELECTED_CELL : 'bg-surface-hover text-text-muted'
             }`}>
               {item.complete ? <Check /> : index + 1}
             </span>
