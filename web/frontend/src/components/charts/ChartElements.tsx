@@ -24,6 +24,7 @@ export function ChartCard({
   compactHeader = false,
   rightOnTitleRow = false,
   bare = false,
+  fill = false,
   id,
   children,
 }: {
@@ -50,6 +51,8 @@ export function ChartCard({
   rightOnTitleRow?: boolean;
   /** 테두리·바탕·안쪽 여백 없이 내용만 — 이미 틀이 있는 대화 상자 안(테두리와 여백이 겹쳤다). */
   bare?: boolean;
+  /** 본문이 카드의 남는 높이를 채운다(같은 줄의 옆 카드가 더 높을 때 플롯이 늘어난다, 개요 주인공 차트). */
+  fill?: boolean;
   /** 다른 자리에서 이 카드로 옮겨 올 때의 기준(인프라 상태 줄의 `메모리 72.8%` → 메모리 차트). */
   id?: string;
   children: ReactNode;
@@ -79,7 +82,7 @@ export function ChartCard({
         {description && <div className={`type-caption-stack text-text-muted ${title === undefined ? 'min-w-0 flex-1' : `basis-full ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}`}>{description}</div>}
         {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
       </div>
-      <div className="@container min-w-0">{children}</div>
+      <div className={`@container min-w-0 ${fill ? 'flex flex-1 flex-col' : ''}`}>{children}</div>
     </section>
   );
 }
@@ -100,11 +103,11 @@ export function ChartKeyboardReadout({ children, srOnly = false }: { children?: 
   );
 }
 
-/** 빈 상태 — 차트와 같은 높이, 문구 하나. */
-export function ChartEmpty({ height = CHART_HEIGHT }: { height?: number }) {
+/** 빈 상태 — 차트와 같은 높이, 문구 하나. 왜 비었는지 아는 자리(모두 일시정지, 체크 기록 부족)는 `text`로 그 까닭을 말한다. */
+export function ChartEmpty({ height = CHART_HEIGHT, text = '이 기간에 데이터 없음' }: { height?: number; text?: string }) {
   return (
-    <div className="flex items-center justify-center rounded-lg bg-surface-hover type-body text-text-muted" style={{ height }}>
-      이 기간에 데이터 없음
+    <div className="flex items-center justify-center rounded-lg bg-surface-hover px-4 text-center type-body text-text-muted" style={{ height }}>
+      {text}
     </div>
   );
 }

@@ -88,7 +88,7 @@ export async function uptimeFixture(page: Page) {
     })) : state.monitors;
     else if (/^\/services\/[^/]+\/metrics\/summary$/.test(path)) data = state.summary;
     // 응답 시간 카드는 `response-history`({ points, p95Ms })를, 목록의 띠는 `history`(버킷 배열)를 받는다.
-    else if (/^\/services\/[^/]+\/metrics\/(response-)?history$/.test(path)) {
+    else if (path === '/metrics/history' || /^\/services\/[^/]+\/metrics\/(response-)?history$/.test(path)) {
       const range = url.searchParams.get('range');
       const hours = range === '1h' ? 1 : range === '6h' ? 6 : 24;
       const step = range === '1h' ? 120_000 : range === '6h' ? 300_000 : 1_200_000;
@@ -104,7 +104,9 @@ export async function uptimeFixture(page: Page) {
       }
       const points = [...buckets].map(([t, bucket]) => ({ time: new Date(t).toISOString(), total: bucket.total,
         latencyMs: bucket.success ? bucket.sum / bucket.success : 0, uptimePct: bucket.success / bucket.total * 100 }));
-      data = path.endsWith('/response-history') ? { points } : points;
+      // 묶음 조회(개요)는 모니터마다 같은 버킷을 준다. 이 fixture의 체크는 모니터를 가리지 않는다.
+      data = path === '/metrics/history' ? Object.fromEntries((url.searchParams.get('ids') ?? '').split(',').filter(Boolean).map((id) => [id, points]))
+        : path.endsWith('/response-history') ? { points } : points;
     }
     else if (/^\/services\/[^/]+\/metrics$/.test(path)) data = state.metrics;
     else if (/^\/services\/[^/]+\/uptime$/.test(path)) data = state.history;

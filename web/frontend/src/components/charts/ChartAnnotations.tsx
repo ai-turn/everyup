@@ -23,11 +23,11 @@ function useSize<T extends HTMLElement>() {
   return [ref, size] as const;
 }
 
-/** 이름표 한 칸 — 12/500, 높이 20px. 띠 안의 이름표는 띠 색이 비치게 바탕을 두지 않고, 나머지는 카드 바탕으로 격자·선을 가린다. */
+/** 이름표 한 칸 — 12/500, 높이 20px. 띠 안의 이름표는 띠 색이 비치게 바탕을 두지 않고, 나머지는 차트가 놓인 면(카드·대화 상자)의 바탕으로 격자·선을 가린다. */
 function chip(box: Box, label: { text: string; tone?: LabelTone; band?: boolean }) {
   return {
     'data-chart-label': '',
-    className: `absolute inline-flex items-center truncate whitespace-nowrap rounded-sm px-1 type-label-sm tabular-nums ${label.band ? '' : 'bg-card'} ${TONE[label.tone ?? 'muted']}`,
+    className: `absolute inline-flex items-center truncate whitespace-nowrap rounded-sm px-1 type-label-sm tabular-nums ${label.band ? '' : 'bg-chart-surface'} ${TONE[label.tone ?? 'muted']}`,
     style: { left: box.left, top: box.top, maxWidth: box.width + 1, height: LABEL_H } satisfies CSSProperties,
   };
 }
