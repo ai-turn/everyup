@@ -3,29 +3,27 @@ import { restoreFocus } from './useModalDialog';
 
 /* 오버레이 배경(scrim) — 역할별 2단.
  *
- * 농도가 Material Design 3(32%)이나 shadcn(80%)과 다른 이유는 **blur를 같이 걸기 때문**이다.
- * scrim만 쓰는 시스템은 배경을 읽지 못하게 하려고 60~80%가 필요하지만, backdrop-blur가
- * 판독을 이미 막으므로 scrim은 명도만 낮추면 된다 — 그 구간이 30~40%다.
+ * 뒤 화면은 어둡게만 내린다. blur는 걸지 않는다(유리 효과 금지, DESIGN.md §1.8·§7): 창은 떠 있는 면의 테두리와 그림자로 갈린다.
  *
  * 색은 테마마다 tokens.css의 --scrim이다(다크 계열은 더 짙다). 패널은 그보다 옅게 쓴다. */
 
 /** 배경만 패널이 미끄러져 들어오는 시간(220ms) 동안 옅게 들어온다. 배경을 칠한 상자가 패널을 품기도 하므로
- *  불투명도가 아니라 바탕색과 흐림만 바꾼다(패널 글자는 처음부터 또렷하다). */
-const SCRIM_FADE = 'transition-[background-color,backdrop-filter] duration-220 ease-out starting:bg-transparent starting:backdrop-blur-none';
+ *  불투명도가 아니라 바탕색만 바꾼다(패널 글자는 처음부터 또렷하다). */
+const SCRIM_FADE = 'transition-[background-color] duration-220 ease-out starting:bg-transparent';
 
 /** 모달·다이얼로그 — 배경과 무관한 작업이라 맥락을 끊는다. */
-export const SCRIM_MODAL = `bg-scrim backdrop-blur-sm ${SCRIM_FADE}`;
+export const SCRIM_MODAL = `bg-scrim ${SCRIM_FADE}`;
 
 /** 사이드패널·팔레트 — 배경 목록을 보면서 상세를 확인하는 맥락이라 옅게. */
-export const SCRIM_PANEL = `bg-scrim/70 backdrop-blur-sm ${SCRIM_FADE}`;
+export const SCRIM_PANEL = `bg-scrim/70 ${SCRIM_FADE}`;
 
 /** 네이티브 `<dialog>`의 ::backdrop용 — SCRIM_MODAL과 같은 값이다.
  *  유틸리티마다 `backdrop:` 접두가 필요하고 Tailwind JIT는 런타임 조합을 못 읽어서
  *  문자열을 따로 둔다. 값을 바꿀 때 위와 함께 고칠 것. */
-export const SCRIM_MODAL_DIALOG = 'backdrop:bg-scrim backdrop:backdrop-blur-sm';
+export const SCRIM_MODAL_DIALOG = 'backdrop:bg-scrim';
 
 /** 네이티브 `<dialog>`인 명령 팔레트의 ::backdrop용 — SCRIM_PANEL과 같은 농도다. */
-export const SCRIM_PANEL_DIALOG = 'backdrop:bg-scrim/70 backdrop:backdrop-blur-sm';
+export const SCRIM_PANEL_DIALOG = 'backdrop:bg-scrim/70';
 
 // 배경 클릭으로 닫기: 누르기(pointerdown)와 클릭이 모두 배경일 때만 닫는다. 클릭 이벤트는 누른 곳과 뗀 곳의 공통 조상에서 나므로,
 // 창 안에서 글자를 끌어 선택하다 바깥에서 떼면 배경(=<dialog> 자신, 또는 패널을 감싼 바깥 상자)이 클릭된 것으로 보였다.

@@ -244,7 +244,7 @@ function AgentInstallCommand({
     : expiryLabel ? `${expiryLabel}까지 한 번만 쓸 수 있습니다.` : '발급 후 10분 동안 한 번만 쓸 수 있습니다.';
   return (
     <details open={expanded} className="group">
-      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-label text-text transition-colors hover:bg-surface-hover">
+      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-label text-text transition-colors hover:bg-hover-fill">
         <Terminal className="text-text" />
         {title}
         <span className="ml-auto type-caption text-text-faint">
@@ -282,7 +282,7 @@ function AgentInstallCommand({
             </CopyButton>
           </div>
           {/* 3줄 넘게 접히는 명령이라 행간은 쌓이는 12px 줄(12/18)이다. */}
-          <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover px-4 py-3 font-mono type-caption-stack text-text">
+          <pre className="whitespace-pre-wrap break-all surface-sunken px-4 py-3 font-mono type-caption-stack text-text">
             {codeUnavailable ? '새 코드를 받으면 설치 명령이 여기에 나옵니다.' : installCommand}
           </pre>
         </div>
@@ -318,7 +318,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
   return (
     <>
       {env.isDemoMode && (
-        <div className="space-y-label rounded-md bg-surface-hover p-4">
+        <div className="space-y-label surface-sunken p-4">
           <p className="type-body text-text">예시 설치 화면입니다. 이 데모에서는 서버를 연결할 수 없습니다.</p>
           <p className="type-body text-text-muted">추가한 예시 환경은 새로고침하면 초기화됩니다.</p>
           {/* 누르는 자리는 44px로 두되 상자의 위아래 여백은 고르게(-my-3). 문장 밖의 링크도 밑줄로 드러낸다(DESIGN §1.4). */}
@@ -332,7 +332,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
         {setupError && <p className="type-body text-crit-text">{setupError}</p>}
         {/* 상태 상자는 한 문법이다: 제목은 type-label, 설명은 4px 아래 muted, 아이콘·점은 첫 줄에 맞춘다. 대기는 중립 바탕이다. */}
         {connected ? (
-          <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
+          <div className="flex items-start gap-3 surface-sunken p-4">
             <CircleCheck className="icon-lead text-ok-text" />
             <div className="min-w-0">
               <p className="type-label text-text">Docker Collector 연결을 확인했습니다</p>
@@ -341,7 +341,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
           </div>
         ) : (
           // 확인은 바닥 줄의 `연결 확인` 하나다. 본문에 같은 동작의 버튼(`지금 확인`)을 또 두지 않는다.
-          <div className="flex items-start gap-3 rounded-md bg-surface-hover p-4">
+          <div className="flex items-start gap-3 surface-sunken p-4">
             <span className="flex h-5 shrink-0 items-center"><StatusShape tone="idle" /></span>
             <div className="min-w-0">
               {/* 이미 있는 Collector는 지금 연결이 끊긴 것이 아니라 새 명령을 기다린다. 두 상태를 같은 말로 쓰지 않는다. */}
@@ -440,14 +440,14 @@ export function AddServiceModal({
   return (
     <dialog
       ref={dialogRef}
-      className={`m-auto w-full ${step === 'install' ? 'max-w-2xl' : 'max-w-lg'} rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full ${step === 'install' ? 'max-w-2xl' : 'max-w-lg'} rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
       aria-label={title}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
     >
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-border">
         {/* 설치할 서버는 제목 옆 메타다. 본문에 `서버 …에 설치합니다` 문장을 또 두지 않는다. */}
-        <h2 className="type-card-title text-text">
+        <h2 className="type-section-title text-text">
           {title}{name && <span className="text-text-muted"> · {name}</span>}
         </h2>
         <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />

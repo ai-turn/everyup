@@ -28,7 +28,7 @@ function ToastIcon({ type }: { type: Toast['type'] }) {
 /** 떠 있는 토스트 한 장. 읽기는 아래의 늘 있는 상태 영역이 맡으므로 카드 자체에는 역할을 두지 않는다. */
 function ToastCard({ toast }: { toast: Toast }) {
   return (
-    <div className={`flex w-[min(24rem,calc(100vw-2rem))] items-start gap-2 rounded-lg border border-border bg-surface py-2.5 pl-3 shadow-lg type-body text-text transition-[opacity,translate] ease-out starting:translate-y-2 starting:opacity-0 ${
+    <div className={`flex w-[min(24rem,calc(100vw-2rem))] items-start gap-2 rounded-control surface-float py-2.5 pl-3 type-body text-text transition-[opacity,translate] ease-out starting:translate-y-2 starting:opacity-0 ${
       toast.type === 'error' ? 'pr-1.5' : 'pr-3'
     } ${toast.visible ? 'duration-200' : 'pointer-events-none translate-y-2 opacity-0 duration-150'}`}>
       <ToastIcon type={toast.type} />
@@ -36,7 +36,7 @@ function ToastCard({ toast }: { toast: Toast }) {
       {/* 실패는 저절로 사라지지 않는다(WCAG 2.2.1, DESIGN.md §7). 툴팁은 popover 밑에 깔리므로 IconButton 대신 맨 버튼이다. */}
       {toast.type === 'error' && (
         <button type="button" aria-label="메시지 닫기" onClick={() => toastApi.dismiss(toast.id)}
-          className="-my-1.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active">
+          className="-my-1.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-hover-fill hover:text-text active:bg-surface-active">
           <X aria-hidden="true" />
         </button>
       )}

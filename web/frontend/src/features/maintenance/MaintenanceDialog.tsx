@@ -46,7 +46,7 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
     servers.length === 0 || (draft.serverIds.length === 0 && draft.monitorIds.length > 0 && monitors.length > 0) ? 'monitor' : 'server');
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const countOf = (serverId: string) => monitors.filter((monitor) => monitor.serverId === serverId).length;
-  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-surface-hover sm:min-h-9 sm:py-1.5';
+  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-hover-fill sm:min-h-9 sm:py-1.5';
   const chosenServers = new Set(draft.serverIds);
   const chosenMonitors = new Set(draft.monitorIds);
   const selectedServers = servers.filter((server) => chosenServers.has(server.id)).length;
@@ -62,7 +62,7 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
       </div>
       {/* 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 목록은 높이를 자르지 않는다: 창 본문(modal-body) 하나만
           스크롤한다(DESIGN.md §7). 256px에서 잘라 스크롤 안에 스크롤이 겹쳤고, 1920에서도 대상이 6줄만 보였다. */}
-      <div className={`field overflow-hidden rounded-lg ${invalid ? '[--field-border:var(--crit)]' : ''}`}>
+      <div className={`field overflow-hidden rounded-control ${invalid ? '[--field-border:var(--crit)]' : ''}`}>
       <div>
       {kind === 'server' && servers.map((server) => (
         <label key={server.id} className={row}>
@@ -128,13 +128,13 @@ function WeekdayField({ id, value, error, onChange }: { id: string; value: numbe
       <div id={id} tabIndex={-1} role="group" aria-label="요일" aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         // 터치 화면(sm 미만)은 일곱 칸을 한 줄 격자로 나눈다: 44px 고정 폭이면 390px 창에서 일요일만 다음 줄로 내려갔다.
-        className={`grid w-full grid-cols-7 gap-0.5 rounded-lg border p-px sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap sm:items-center ${error ? 'border-crit' : 'border-border'}`}>
+        className={`grid w-full grid-cols-7 gap-0.5 rounded-control bg-sunken sm:inline-flex sm:p-0.5 sm:w-auto sm:max-w-full sm:flex-wrap sm:items-center ${error ? 'shadow-[inset_0_0_0_1px_var(--crit)]' : 'shadow-[inset_0_0_0_1px_var(--edge)]'} outline-1 -outline-offset-1 outline-transparent`}>
         {WEEKDAY_ORDER.map((day) => {
           const on = value.includes(day);
           return (
             <button key={day} type="button" aria-pressed={on}
               onClick={() => onChange(on ? value.filter((item) => item !== day) : [...value, day])}
-              className={`inline-flex h-11 min-w-0 items-center justify-center rounded-lg type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-md ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-surface-active'}`}>
+              className={`inline-flex h-11 min-w-0 items-center justify-center rounded-control type-label transition-[color,background-color,box-shadow] disabled:cursor-not-allowed disabled:text-text-faint sm:h-9 sm:w-9 sm:rounded-lg ${on ? SELECTED_CELL : 'text-text-muted enabled:hover:text-text enabled:active:bg-surface-active'}`}>
               {WEEKDAYS[day]}
             </button>
           );
@@ -200,12 +200,12 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
       aria-labelledby={`${id}-title`}
       onCancel={(event) => { event.preventDefault(); if (!saving) leave.dismiss(onClose); }}
       {...backdropDismiss(() => { if (!saving) leave.dismiss(onClose); })}
-      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
         {/* 알림을 끄는 설명은 머리말과 아래 체크에 있다. 창 부제로 한 번 더 말하지 않는다. */}
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-          <h2 id={`${id}-title`} className="type-card-title text-text">{TITLE[mode]}</h2>
+          <h2 id={`${id}-title`} className="type-section-title text-text">{TITLE[mode]}</h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} disabled={saving} />
         </div>
         <div className="modal-body">

@@ -29,10 +29,10 @@ export function InfrastructureCollectorKeyDialog({
       onCancel={event => { event.preventDefault(); close(); }}
       // 바깥 클릭도 ×·Escape와 같은 길이다: 키를 복사하기 전이면 먼저 묻는다(DESIGN.md §6).
       {...backdropDismiss(close)}
-      className={`m-auto w-full max-w-2xl rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-2xl rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
-        <h2 id="collector-key-dialog-title" className="type-card-title text-text">API Key 재발급</h2>
+        <h2 id="collector-key-dialog-title" className="type-section-title text-text">API Key 재발급</h2>
         <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />
       </div>
       <InfrastructureCollectorSetupResult setup={setup} title="새 API Key를 발급했습니다" doneLabel="닫기" onDone={close} onKeyCopied={key.markCopied} />

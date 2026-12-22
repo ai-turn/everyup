@@ -293,10 +293,10 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
         ref={panelRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[720px] 2xl:w-[min(960px,50vw)] bg-surface border-l border-border shadow-lg flex flex-col animate-slide-in-right"
+        className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[720px] 2xl:w-[min(960px,50vw)] surface-float sm:rounded-l-card flex flex-col animate-slide-in-right"
       >
         <div className="flex-none flex items-center gap-3 px-5 h-16 border-b border-border">
-          <h3 className="type-card-title text-text shrink-0">트레이스</h3>
+          <h3 className="type-section-title text-text shrink-0">트레이스</h3>
           <Truncate text={traceId} className="flex-1 font-mono text-xs text-text-faint" />
           <CopyButton
             onCopy={() => copy(traceId)}

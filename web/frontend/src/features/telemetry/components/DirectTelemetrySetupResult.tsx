@@ -40,7 +40,7 @@ export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabe
       <p className="type-label text-text">OpenTelemetry 환경 변수</p>
       <CopyButton onCopy={() => copyKey(configuration)} disabled={!address.valid} title="환경 변수 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
     </div>
-    <pre onCopy={onKeyCopied} className="whitespace-pre-wrap break-all rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{address.valid ? configuration : '접근 가능한 서버 주소를 입력하세요.'}</pre>
+    <pre onCopy={onKeyCopied} className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono text-xs text-text">{address.valid ? configuration : '접근 가능한 서버 주소를 입력하세요.'}</pre>
   </div> : undefined;
 
   // 본문 순서는 답 먼저다: 제목 → 한 번만 보이는 키 → 수신 확인 → (펼침) 설정 방법. 주소·적용 안내를 앞에 두었을 때는

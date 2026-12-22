@@ -170,12 +170,12 @@ export function UptimeMonitorDialog({
       aria-labelledby="uptime-monitor-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!saving) leave.dismiss(onClose); }}
       {...backdropDismiss(() => { if (!saving) leave.dismiss(onClose); })}
-      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <div>
-            <h2 id="uptime-monitor-dialog-title" className="type-card-title text-text">
+            <h2 id="uptime-monitor-dialog-title" className="type-section-title text-text">
               {monitor ? '업타임 모니터 수정' : connectAction('uptime')}
             </h2>
           </div>
@@ -236,7 +236,7 @@ function HttpAdvanced({ draft, errors, fieldId, update, open, onOpenChange }: {
   const summary = advancedSummary(draft);
   return (
     <details open={open} onToggle={(event) => onOpenChange(event.currentTarget.open)} className="group">
-      <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 type-control text-text transition-colors hover:bg-surface-hover sm:min-h-9">
+      <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 type-control text-text transition-colors hover:bg-hover-fill sm:min-h-9">
         고급
         {summary && <span className="min-w-0 truncate type-caption text-text-muted">{summary}</span>}
         <ChevronDown className="ml-auto shrink-0 text-text-faint transition-transform group-open:rotate-180" />

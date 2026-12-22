@@ -234,12 +234,12 @@ export function Select({
         <ChevronDown className={`${disabled ? 'text-text-faint' : 'text-text-muted'} transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button></Tooltip>
       {open && createPortal(
-        // 바깥은 불투명한 표면(테두리·바탕·그림자), 안쪽이 스크롤 영역이다. 끝 표식(scroll-fade-y)의 흐림이 표면까지 걸리면
-        // 목록 가장자리가 투명해져 뒤의 글자가 비쳤다(감사 로그 종류 필터). 바깥 모서리 8px - 안쪽 여백 4px = 선택지 모서리 4px.
+        // 바깥은 떠 있는 면(surface-float), 안쪽이 스크롤 영역이다. 끝 표식(scroll-fade-y)의 흐림이 표면까지 걸리면
+        // 목록 가장자리가 투명해져 뒤의 글자가 비쳤다(감사 로그 종류 필터). 바깥 모서리 10px - 안쪽 여백 4px = 선택지 모서리 6px.
         <div ref={menuRef} style={position}
           // 선택지를 눌러도 포커스가 트리거에 남아야 한다(포커스가 떠나면 목록이 닫혀 클릭이 닿지 않는다). 브라우저마다 포커스를 옮기는 이벤트가 달라 둘 다 막는다.
           onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}
-          className="fixed z-popover flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-lg">
+          className="fixed z-popover flex flex-col overflow-hidden rounded-control surface-float">
         {/* 목록 끝에서 휠이 뒤의 화면까지 굴리지 않는다(overscroll-contain). */}
         <div id={menuId} role="listbox" aria-label={ariaLabel} data-scroll-y className="scroll-fade-y min-h-0 overflow-y-auto overscroll-contain p-1">
           {sectionsOf(options).map((section) => {
@@ -247,7 +247,7 @@ export function Select({
               const index = options.indexOf(option);
               const isSelected = option.value === selectedValue;
               const pointed = index === active.index;
-              // 모바일에서 누르는 높이 44px. 데스크톱은 36px 그대로다. 고른 값은 강조 틴트와 체크, 가리킨 값은 hover 채움(키보드면 포커스 링도)이다.
+              // 모바일에서 누르는 높이 44px. 데스크톱은 36px 그대로다. 고른 값은 500 굵기와 체크, 가리킨 값은 hover 채움(키보드면 포커스 링도)이다.
               return (
                 // react-doctor-disable-next-line no-static-element-interactions
                 <div key={option.value} id={optionId(index)} role="option" aria-selected={isSelected} aria-disabled={option.disabled || undefined}
@@ -255,7 +255,7 @@ export function Select({
                   // 포인터가 실제로 움직였을 때만 가리킨다. 목록이 멈춘 포인터 아래에 열리거나 키보드로 목록을 밀면 브라우저가 움직임 0의
                   // pointermove를 보내, 키보드로 가리킨 선택지를 포인터 아래 것으로 바꿔 Enter가 다른 값을 골랐다.
                   onPointerMove={(event) => { if (!option.disabled && !pointed && (event.movementX || event.movementY)) setActive({ index, keyboard: false }); }}
-                  className={`flex min-h-11 w-full items-center rounded-sm px-3 py-2 text-left text-sm sm:min-h-0 ${option.disabled ? 'cursor-not-allowed text-text-faint' : `cursor-pointer ${isSelected ? 'bg-accent-bg font-medium text-text' : pointed ? 'bg-surface-hover text-text' : 'text-text'}`} ${pointed && active.keyboard ? 'outline-2 -outline-offset-2 outline-focus' : ''}`}>
+                  className={`flex min-h-11 w-full items-center rounded-md px-3 py-2 text-left text-sm sm:min-h-0 ${option.disabled ? 'cursor-not-allowed text-text-faint' : `cursor-pointer text-text ${isSelected ? 'font-medium' : ''} ${pointed ? 'bg-hover-fill' : ''}`} ${pointed && active.keyboard ? 'outline-2 -outline-offset-2 outline-focus' : ''}`}>
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   {isSelected && <Check className="ml-2 shrink-0" />}
                 </div>

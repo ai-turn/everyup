@@ -155,7 +155,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
               <div className="-my-2">
                 {CONNECTIONS.map((option) => (
                   <div key={option.value}>
-                    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-surface-hover">
+                    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-hover-fill">
                       {/* 이름은 제목만, 설명은 따로 읽는다(설명 전체가 이름이면 낭독이 길다). */}
                       <input type="radio" name="server-connection" value={option.value} checked={connection === option.value} onChange={() => setConnection(option.value)}
                         aria-labelledby={`${optionId}-${option.value}`} aria-describedby={`${optionId}-${option.value}-description`}
@@ -187,7 +187,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
             message={<><span className="font-medium">{server?.name}</span> 서버는 추가했습니다. {collectorError} 닫으면 서버 화면의 개요에서 설치할 수 있습니다.</>} />
         </div>
       ) : (
-        <div ref={bodyRef} tabIndex={-1} role="status" className="outline-none flex items-start gap-3 rounded-md bg-surface-hover p-4">
+        <div ref={bodyRef} tabIndex={-1} role="status" className="outline-none flex items-start gap-3 surface-sunken p-4">
           <CircleCheck className="icon-lead text-ok-text" />
           <div className="min-w-0">
             <p className="type-label text-text">{server?.name} 서버를 추가했습니다</p>

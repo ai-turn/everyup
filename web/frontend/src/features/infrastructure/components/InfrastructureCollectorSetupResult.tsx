@@ -108,7 +108,7 @@ export function InfrastructureCollectorSetupResult({
           <p className="type-label text-text">otelcol-contrib.yaml</p>
           <CopyButton disabled={!address.valid} onCopy={() => copyKey(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
-        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto overscroll-x-contain whitespace-pre rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{config}</pre>
+        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto overscroll-x-contain whitespace-pre surface-sunken p-4 font-mono text-xs text-text">{config}</pre>
       </div>
       <div className="space-y-label">
         <div className="flex items-center justify-between gap-2">
@@ -116,7 +116,7 @@ export function InfrastructureCollectorSetupResult({
           <CopyButton onCopy={() => copy(RUN_COMMAND[mode])} title="실행 명령 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
         {/* 명령은 줄을 바꿔 다 보인다(320px에서 가로 스크롤 없이, DESIGN.md §3.9). 설정 파일은 들여쓰기가 뜻이라 가로로 둔다. */}
-        <pre className="whitespace-pre-wrap break-all rounded-md bg-surface-hover p-4 font-mono text-xs text-text">{RUN_COMMAND[mode]}</pre>
+        <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono text-xs text-text">{RUN_COMMAND[mode]}</pre>
       </div>
       <TelemetryReceiptStatus
         path={`/infrastructure-resources/${setup.id}/setup-status`}

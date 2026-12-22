@@ -4,6 +4,7 @@ import { SCRIM_PANEL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { api, type AgentServiceFlat, type ConnectedAgent, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 import { StatusShape } from '../common/StatusShape';
+import { SELECTED_CELL } from '../common/selectedCell';
 import { NAV_SECTIONS } from './navSections';
 import { ALL_LOGS_PATH, appPath, monitorPath, serverPath } from '../../features/servers/serverPaths';
 import { containerPath } from '../../features/docker/dockerPaths';
@@ -13,7 +14,7 @@ import { Activity, AppWindow, ScrollText, Search, ServerIcon, type LucideIcon } 
 export const OPEN_PALETTE_EVENT = 'everyup:command-palette';
 
 /** 셸의 키 표시(사이드바 검색 버튼의 Ctrl K, 팔레트의 Esc)는 이 모양 하나다. */
-export const KBD = 'shrink-0 whitespace-nowrap rounded-sm border border-border px-1.5 font-sans type-label-sm text-text-faint';
+export const KBD = 'shrink-0 whitespace-nowrap rounded-md surface-raised px-1.5 font-sans type-label-sm text-text-faint';
 
 interface PaletteItem {
   id: string;
@@ -181,10 +182,10 @@ export function CommandPalette() {
       onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}
       {...backdropDismiss(closePalette)}
       // 위에서 18vh(가운데보다 위, 결과가 아래로 늘어날 자리. 모달 <dialog>는 fixed라 top으로 둔다). 좌우 16px 여백. 배경은 패널과 같은 옅은 scrim이다.
-      className={`inset-x-0 top-[18vh] bottom-auto mx-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-xl border border-border bg-surface p-0 text-text shadow-lg ${SCRIM_PANEL_DIALOG}`}
+      className={`inset-x-0 top-[18vh] bottom-auto mx-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card surface-float p-0 text-text ${SCRIM_PANEL_DIALOG}`}
     >
-      {/* Search input. 포커스는 늘 이 칸에 있어 윤곽선을 두지 않는다(캐럿과 바닥 헤어라인). 파란 윤곽선은 고른 결과 줄 하나다:
-          둘 다 그리면 6px 사이로 파란 상자 두 개가 겹쳐 어느 쪽이 지금 선택인지 다퉜다(2026-12-18 데스크톱 점검). */}
+      {/* Search input. 포커스는 늘 이 칸에 있어 윤곽선을 두지 않는다(캐럿과 바닥 헤어라인).
+          윤곽이 있는 것은 고른 결과 줄 하나다: 둘 다 그리면 어느 쪽이 지금 선택인지 다퉜다(2026-12-18 데스크톱 점검). */}
       <div className="flex items-center gap-2 border-b border-border px-4">
         <Search className="text-text-faint" />
         <input
@@ -217,7 +218,7 @@ export function CommandPalette() {
           role="listbox"
           aria-label="검색 결과"
           data-scroll-y
-          className="scroll-fade-y max-h-[min(19rem,calc(82dvh-7rem))] overflow-y-auto overscroll-contain py-1.5 sm:max-h-[min(20rem,calc(82dvh-7rem))]"
+          className="scroll-fade-y max-h-[min(19rem,calc(82dvh-7rem))] overflow-y-auto overscroll-contain p-2 sm:max-h-[min(20rem,calc(82dvh-7rem))]"
         >
           {filtered.map((item, i) => (
             <div
@@ -228,9 +229,9 @@ export function CommandPalette() {
               aria-selected={i === index}
               onClick={() => go(item)}
               onMouseMove={() => setIndex(i)}
-              // 고른 줄은 옅은 강조 바탕 + 포커스 링 모양의 안쪽 윤곽선이다. 틴트만으로는 어느 줄인지 말하지 못한다(고대비 모드에서는 바탕이 지워진다).
-              className={`flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 text-text sm:min-h-0 ${
-                i === index ? 'bg-accent-bg outline-2 -outline-offset-2 outline-focus' : ''
+              // 고른 줄은 다른 선택과 같은 한 단 올라온 면(SELECTED_CELL)이다. 선택은 강조색이 아니고, 3:1 선과 강제 색상 Highlight가 어느 줄인지 말한다.
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-text sm:min-h-0 ${
+                i === index ? SELECTED_CELL : ''
               }`}
             >
               {item.icon ? (

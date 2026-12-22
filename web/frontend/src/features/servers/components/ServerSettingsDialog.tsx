@@ -48,11 +48,11 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
       aria-labelledby="server-settings-title"
       onCancel={(event) => { event.preventDefault(); dismiss(); }}
       {...backdropDismiss(dismiss)}
-      className={`m-auto w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg ${SCRIM_MODAL_DIALOG}`}
+      className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={submit} noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-          <h2 id="server-settings-title" className="type-card-title text-text">서버 설정</h2>
+          <h2 id="server-settings-title" className="type-section-title text-text">서버 설정</h2>
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={dismiss} disabled={saving} />
         </div>
         <div className="modal-body">
