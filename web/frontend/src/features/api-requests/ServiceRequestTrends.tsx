@@ -45,17 +45,15 @@ const CLASSES: { key: ClassKey; label: string }[] = [
 // against the same hours last week. A week is a whole number of buckets for every
 // range, so shifted buckets land on the same slots.
 const WEEK_MS = 7 * 24 * 3600_000;
-/**
- * 두 단의 높이: 요청 수 막대(130px)가 주인공이고 p95 선(120px, 시간 눈금 포함)은 그 아래 보조 단이다.
- * p95 단이 92px일 때 플롯이 48px이라 급등이 납작했다(2026-12-19).
- */
+/** 응답 시간 단은 공용 시간 눈금까지 포함한다. */
 const LINE_HEIGHT = 120;
-const ERROR_HEIGHT = 72;
+const ERROR_HEIGHT = 76;
+const PANE_TITLE_CLASS = 'mb-intra type-label-sm text-text-muted';
 /** 요청 수 축의 최소 상한(건). 1건이 플롯을 꽉 채운 막대가 되어 큰 사건처럼 보였다(표의 `TrendCells` minScale과 같은 생각). */
 const MIN_COUNT_SCALE = 4;
-/** 두 단의 Y축 폭. 같아야 두 플롯의 시간축이 한 줄에 선다(장애 띠 라벨의 위치 계산도 이 값을 쓴다). */
+/** 모든 단의 시간축과 장애 띠를 같은 X 위치에 맞춘다. */
 const Y_WIDTH = 52;
-/** 위 단의 0 눈금과 아래 단의 맨 위 눈금 사이에는 아래 단 이름(`응답 시간 · ms`) 줄이 선다. */
+/** 위 두 단은 공용 시간 눈금 없이 그린다. */
 const BAR_MARGIN = { ...CHART_MARGIN, bottom: 6 } as const;
 const LINE_MARGIN = CHART_MARGIN;
 const BAR_INSET = plotInset(BAR_MARGIN, Y_WIDTH, 0);
@@ -327,7 +325,7 @@ function ServiceRequestTrends({
           <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 봅니다.' : ''}`}
             className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
             {spans.length > 0 && <ChartSpanRow left={Y_WIDTH + BAR_MARGIN.left} right={BAR_MARGIN.right} x={timeWindow} spans={spans} />}
-            <div className="relative h-28 sm:h-[130px]" data-plot {...hover.bind('count')}>
+            <div className="relative h-28 sm:h-[120px]" data-plot {...hover.bind('count')}>
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                 {levelPatterns(patterns, STATUS_MARK)}
@@ -347,8 +345,8 @@ function ServiceRequestTrends({
             <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={countAxis.domain} curves={prevCounts.length > 0 ? [prevCount] : []}
               areas={[data.map((d) => [d.t, d.count])]} ends={[...classEnds, ...(prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : [])]} />
             </div>
-            <div className="relative" {...hover.bind('errors')}>
-              <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율 · %</p>
+            <div className="relative mt-heading" {...hover.bind('errors')}>
+              <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율 · %</p>
               <div className="relative" data-plot>
                 <ResponsiveContainer width="100%" height={anyLatency ? ERROR_HEIGHT : LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                   <ComposedChart data={data} margin={anyLatency ? BAR_MARGIN : LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
@@ -364,9 +362,8 @@ function ServiceRequestTrends({
               </div>
             </div>
             {anyLatency && (
-              <div className="relative" {...hover.bind('latency')}>
-              {/* 단 이름: 서로 다른 단의 눈금이 이어 붙어 `0` 바로 아래 `10,000`이 같은 축처럼 읽혔다. 단위도 여기에 한 번 쓴다. */}
-              <p className="type-label-sm text-text-muted" style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간 · ms</p>
+              <div className="relative mt-heading" {...hover.bind('latency')}>
+              <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간 · ms</p>
               <div className="relative" data-plot>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
