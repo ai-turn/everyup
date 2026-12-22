@@ -66,7 +66,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await expect(sidebar.getByText('읽기 전용')).toBeVisible();
 
   // 목록의 추가 버튼과 행 메뉴는 없다.
-  await sidebar.getByRole('link', { name: /^서버/ }).click();
+  await sidebar.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /서버/ })).toBeVisible();
   await expect(page.getByRole('link', { name: '서버 추가' })).toHaveCount(0);
 

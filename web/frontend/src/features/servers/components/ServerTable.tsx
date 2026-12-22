@@ -53,6 +53,7 @@ function OverWarning({ value }: { value: number }) {
 function Usage({ value }: { value: number }) {
   const over = overUsage(value);
   // 열 136px = 패딩 32 + 수치 60 + 간격 8 + 막대 36. 2026-12-18까지 막대가 20px이라 25%와 41%가 5px 차이로만 보였다.
+  // @5xl 미만(1280 화면)은 막대 없이 수치만이다: 이름 칸이 149px만 남아 행마다 꺾쇠가 다음 줄로 밀렸다.
   // 열을 더 넓히면 이름 칸이 줄어 연결 줄(`Docker Collector · 컨테이너 3개`)이 잘린다.
   return (
     <span className="flex items-center gap-2">
@@ -60,7 +61,7 @@ function Usage({ value }: { value: number }) {
         {percent(value, 1)}
         <span className="flex w-2 shrink-0">{over && <><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></>}</span>
       </span>
-      <span aria-hidden="true" className="relative h-1 min-w-0 flex-1 rounded-full bg-border-strong forced-colors:outline">
+      <span aria-hidden="true" className="relative h-1 min-w-0 flex-1 rounded-full @max-5xl:hidden bg-border-strong forced-colors:outline">
         <span className={`absolute inset-y-0 left-0 rounded-full ${usageFill(value)}`} style={{ width: `${Math.min(100, value)}%` }} />
       </span>
     </span>
@@ -136,14 +137,14 @@ export function ServerTable({ rows, matches, buckets }: {
             {row.cause && !foldedCause(row, row.cause.text) && <div className="@lg:hidden"><Tooltip content={row.cause.text} overflow><p className="mt-intra line-clamp-1 wrap-anywhere type-caption-stack text-text-muted">{row.cause.text}</p></Tooltip></div>}
             {matched.length > 0 && <Truncate as="p" text={matched.join(', ')} className="mt-intra type-caption-stack text-text" />}
             {/* 연결 줄과 접은 수치는 다른 정보라 두 묶음이다: 연결(방식, 미연결 기능)은 이름 아래 4px, 수치는 그 아래 8px.
-                한 묶음에 4px로 쌓으면 원인·연결·수치가 한 덩어리로 읽혔다. 모든 열이 보이는 폭(@5xl)에서는 수치 묶음이 없다. */}
+                한 묶음에 4px로 쌓으면 원인·연결·수치가 한 덩어리로 읽혔다. 접은 값이 없는 폭에서는 묶음째 숨긴다: 빈 묶음의 위 여백 8px이 행 높이를 59·67px로 갈랐다. */}
             {/* 연결 방식과 미연결 기능은 한 줄이다: 두 줄로 나누면 행 높이가 59·77px로 섞여 목록의 줄 리듬이 흔들렸다(2026-12-19). 넘치면 자르고 툴팁이 전체를 보인다. */}
             <div className="@max-lg:hidden"><Tooltip content={connection} overflow>
               <p className="mt-intra truncate type-caption-stack text-text-faint">{connection}</p>
             </Tooltip></div>
             {/* div다: 업타임 띠(div)가 들어가므로 p면 중첩이 잘못된다. */}
             {/* 1열에서 보일 값(업타임, 기준을 넘은 수치)이 없으면 묶음째 숨긴다: 숨은 칸만 남은 묶음이 8px 위 여백을 남겼다. */}
-            <div className={`mt-label flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint empty:hidden @6xl:hidden ${row.uptime === undefined && ![row.cpu, row.memory, row.disk].some((value) => value !== undefined && overUsage(value)) ? '@max-lg:hidden' : ''}`}>
+            <div className={`mt-label flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint empty:hidden ${row.disk !== undefined && overUsage(row.disk) ? '@6xl:hidden' : '@4xl:hidden'} ${row.uptime === undefined && ![row.cpu, row.memory, row.disk].some((value) => value !== undefined && overUsage(value)) ? '@max-lg:hidden' : ''}`}>
               {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. */}
               {/* 이름 칸이 좁으면(밀기 패널을 연 1440) 띠가 줄어든다: 글자를 다음 칸(상태) 위로 밀어 겹쳤다. */}
               {row.uptime !== undefined && <span className="flex min-w-0 flex-1 items-center gap-2 @2xl:hidden">
@@ -160,7 +161,7 @@ export function ServerTable({ rows, matches, buckets }: {
       } },
       // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄까지 보이고, 더 길면 툴팁이 전체를 보인다.
       // 읽는 문장이라 흐린 글자(faint)가 아니라 muted다. @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
-      { key: 'status', label: '상태', className: 'align-top w-40 @5xl:w-68 @6xl:w-68', hideBelow: '@lg', render: (row) => {
+      { key: 'status', label: '상태', className: 'align-top w-40 @5xl:w-56 @6xl:w-68', hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
@@ -172,8 +173,8 @@ export function ServerTable({ rows, matches, buckets }: {
       { key: 'strip', label: STRIP_PERIOD, className: 'align-top w-35', hideBelow: '@2xl', render: stripCell },
       { key: 'uptime', label: '업타임 · 90일', className: 'align-top w-26', hideBelow: '@2xl', align: 'right', render: uptime },
       { key: 'errorLogs', label: <span className="whitespace-nowrap">오류 로그 · 24시간</span>, className: 'align-top w-32', hideBelow: '@lg', align: 'right', render: errorLogs },
-      { key: 'cpu', label: 'CPU', className: 'align-top w-34', hideBelow: '@4xl', render: usage('cpu') },
-      { key: 'memory', label: '메모리', className: 'align-top w-34', hideBelow: '@4xl', render: usage('memory') },
+      { key: 'cpu', label: 'CPU', className: 'align-top w-24 @5xl:w-34', hideBelow: '@4xl', render: usage('cpu') },
+      { key: 'memory', label: '메모리', className: 'align-top w-24 @5xl:w-34', hideBelow: '@4xl', render: usage('memory') },
       { key: 'disk', label: '디스크', className: 'align-top w-34', hideBelow: '@6xl', render: usage('disk') },
     ]} />;
 }

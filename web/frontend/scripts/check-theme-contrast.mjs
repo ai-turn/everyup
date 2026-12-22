@@ -145,7 +145,7 @@ const PLANES = ['card', 'card-top', 'raised', 'raised-top', 'float', 'hover-fill
 const TEXT = ['text', 'text-muted', 'text-faint', 'crit-text', 'attn-text', 'ok-text'];
 // 옅은 바탕 배지(bg-crit-bg text-crit-text 등). 반투명 바탕을 놓이는 면 위에 합성해 잰다. hover 행 안의 배지가 있어 surface-hover도 잰다.
 const TINTED = [['crit-text', 'crit-bg'], ['attn-text', 'attn-bg'], ['ok-text', 'ok-bg']];
-// accent 글자는 링크·사이드바 현재 위치(accent-bg 위)다. hover 면에는 쓰지 않는다: 승인된 강조색(DESIGN §1.4)을 hover 틴트 위
+// accent 글자는 링크와 옅은 강조 배지(accent-bg 위)다. hover 면에는 쓰지 않는다: 승인된 강조색(DESIGN §1.4)을 hover 틴트 위
 // 4.5:1까지 어둡게 하지 않으려는 것이라, hover 행 안에 강조 배지를 두지 않는다(span 종류 배지는 색 없는 글자).
 const ACCENT_ON = ['bg', 'bg-subtle', 'surface'];
 // 상태 채움(StatusShape·업타임 띠·차트 상태색·성공률 막대)은 글자 없이 혼자 상태를 말하는 그래픽이라 놓이는 면 위 3:1(WCAG 1.4.11).
@@ -159,10 +159,12 @@ export const CHECKS = [
   // 카드 위의 그래픽(상태 모양·차트 선·사용률 막대)과 컨트롤 안 선택의 3:1 선(SELECTED_CELL은 올라온 면, 트랙은 눌린 바탕).
   ...[...FILLS, 'chart-1'].map((fg) => [fg, 'card', 3]),
   ...['card', 'sunken', 'raised'].map((bg) => ['control-border', bg, 3]),
+  // 사이드바(bg-subtle) 줄의 hover 바탕과 그 위의 글자·상태 모양.
+  ...['text', 'text-muted', 'text-faint'].map((fg) => [fg, 'hover-fill/bg-subtle', 4.5]),
+  ...['crit', 'attn', 'ok', 'wait'].map((fg) => [fg, 'hover-fill/bg-subtle', 3]),
   ...TINTED.flatMap(([fg, tint]) => SURFACES.map((bg) => [fg, `${tint}/${bg}`, 4.5])),
   ...ACCENT_ON.flatMap((bg) => [['accent', bg, 4.5], ['accent', `accent-bg/${bg}`, 4.5]]),
-  // 강조 틴트 위 글자: 사이드바 현재 위치 줄 안의 장애 수(crit-text), 명령 팔레트 선택 줄의 글자, 설정 가이드 카드의 대기 단계 번호.
-  ...['bg', 'bg-subtle'].map((bg) => ['crit-text', `accent-bg/${bg}`, 4.5]),
+  // 강조 틴트 위 글자: 명령 팔레트 선택 줄의 글자, 설정 가이드 카드의 대기 단계 번호.
   ...['text', 'text-muted', 'text-faint'].map((fg) => [fg, 'accent-bg/surface', 4.5]),
   ['text', 'accent-bg/surface-hover', 4.5],
   // Tailwind 알파 바탕 위 글자: 파괴 보조 버튼 누름(bg-crit/15), 설정 가이드 카드(surface-hover) 안의 단계 배지·문단.

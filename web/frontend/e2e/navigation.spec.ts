@@ -23,14 +23,32 @@ test.describe('desktop', () => {
   test('the sidebar lists servers instead of the capability menus and Docker environments', async ({ page }) => {
     await page.goto('./');
     const links = mainNav(page).getByRole('link');
-    // 개요 링크의 이름에는 장애 배지가 붙을 수 있다. Docker 환경은 서버다(ADR 0012). 환경 설정의 하위 항목은 접혀 있다.
-    await expect(links).toHaveText([/^개요/, '서버', '알림', '환경 설정']);
+    // 서버 링크의 이름에는 서버 수가 붙는다. 장애 수는 서버 상태 묶음이 말하므로 개요에는 배지가 없다. Docker 환경은 서버다(ADR 0012). 환경 설정의 하위 항목은 접혀 있다.
+    await expect(links).toHaveText(['개요', /^서버(13대)?$/, '알림', '환경 설정']);
     for (const menu of OLD_MENUS) await expect(mainNav(page).getByRole('link', { name: menu, exact: true })).toHaveCount(0);
-    // G안은 그룹 헤더 없이 항목만 늘어놓는다.
+    // 묶음 이름은 `메뉴` 하나다(DESIGN.md §3.4).
     await expect(mainNav(page).getByText('모니터링 대상', { exact: true })).toHaveCount(0);
     await expect(mainNav(page).getByText('관리', { exact: true })).toHaveCount(0);
-    await expect(mainNav(page).getByText('메뉴', { exact: true })).toHaveCount(0);
+    await expect(mainNav(page).getByText('메뉴', { exact: true })).toBeVisible();
     await expect(mainNav(page).getByText('모아 보기', { exact: true })).toHaveCount(0);
+  });
+
+  test('the sidebar counts servers by state like the list, and each count opens the filtered list', async ({ page }) => {
+    // 서버 데이터를 읽지 않는 화면에서도 센다.
+    await page.goto('./settings');
+    const states = page.getByRole('navigation', { name: '서버 상태' }).getByRole('link');
+    await expect(states).toHaveText(['장애2대', '확인 필요3대', '정상6대', '대기2대']);
+    await expect(mainNav(page).getByRole('link', { name: /^서버/ })).toHaveText('서버13대');
+    for (const [index, label] of ['장애', '확인 필요', '정상', '대기'].entries()) {
+      await states.nth(index).click();
+      const tab = page.getByRole('group', { name: '상태 필터' }).getByRole('button', { name: new RegExp(`^${label}`) });
+      await expect(tab).toHaveAttribute('aria-pressed', 'true');
+      const count = (await tab.innerText()).match(/\d+/)![0];
+      await expect(states.nth(index)).toHaveText(`${label}${count}대`);
+      await expect(page.getByRole('table', { name: '서버 목록' }).locator('tbody tr')).toHaveCount(Number(count));
+      // 거른 목록도 위치는 `서버`다.
+      await expect(page.locator('aside a[aria-current="page"]')).toHaveText('서버13대');
+    }
   });
 
   test('the settings sub-items are collapsed until the chevron expands them, and the choice is remembered', async ({ page }) => {
@@ -63,7 +81,7 @@ test.describe('desktop', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: '본문 바로가기' })).toBeFocused();
 
-    await mainNav(page).getByRole('link', { name: '서버', exact: true }).focus();
+    await mainNav(page).getByRole('link', { name: /^서버/ }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/servers$/);
     await expect(body).toBeFocused();
@@ -135,13 +153,13 @@ test.describe('desktop', () => {
 
   test('a Docker service detail is inside the servers section', async ({ page }) => {
     await page.goto('./servers/agent_demo_01/containers/shop%3Aapi');
-    await expect(mainNav(page).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNav(page).getByRole('link', { name: /^서버/ })).toHaveAttribute('aria-current', 'page');
     await expect(crumbs(page).getByRole('listitem').first()).toHaveText('서버');
   });
 
   test('a server detail is inside the servers section', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/uptime/uptime_mock_checkout`);
-    await expect(mainNav(page).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNav(page).getByRole('link', { name: /^서버/ })).toHaveAttribute('aria-current', 'page');
     await expect(mainNav(page).locator('a[aria-current="page"]')).toHaveCount(1);
     await expect(crumbs(page).getByRole('listitem').first()).toHaveText('서버');
     await expect(crumbs(page)).toHaveText(/^서버.*edge-host-01.*Checkout API$/);
@@ -154,7 +172,7 @@ test.describe('desktop', () => {
     await page.getByRole('link', { name: '앱 로그', exact: true }).click();
     await expect(page).toHaveURL(/\/logs$/);
     await expect(page.getByRole('heading', { level: 1, name: '앱 로그' })).toBeVisible();
-    await expect(mainNav(page).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNav(page).getByRole('link', { name: /^서버/ })).toHaveAttribute('aria-current', 'page');
     await expect(crumbs(page)).toHaveText(/^서버.*앱 로그$/);
     // 로그 연결은 서버의 로그 탭에서 한다.
     await expect(page.getByRole('button', { name: '로그 연결', exact: true })).toHaveCount(0);
@@ -179,7 +197,7 @@ test.describe('desktop', () => {
     const trace = page.getByRole('dialog', { name: '트레이스 상세' });
     await trace.getByRole('button', { name: /^API 요청 \d+건 보기$/ }).click();
     await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=requests&traceId=[0-9a-f]+$`));
-    await expect(mainNav(page).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNav(page).getByRole('link', { name: /^서버/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('all logs names the server of each recurring pattern', async ({ page }) => {
@@ -240,7 +258,7 @@ test.describe('Docker-only setup', () => {
     state.responses.set('GET /servers', []);
     // 개발 서버는 /api를 백엔드로 넘기므로 클라이언트 라우팅으로 들어간다.
     await page.goto('./');
-    await mainNav(page).getByRole('link', { name: '서버', exact: true }).click();
+    await mainNav(page).getByRole('link', { name: /^서버/ }).click();
     await expect(page.getByRole('heading', { name: '아직 서버가 없습니다' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Docker API', exact: true })).toHaveCount(0);
 
@@ -257,13 +275,25 @@ test.describe('Docker-only setup', () => {
 test.describe('all logs without server names', () => {
   test.use({ baseURL: API_URL, viewport: { width: 1440, height: 900 } });
 
+  test('the sidebar shows unknown server counts when the servers cannot be loaded, and follows the list when it recovers', async ({ page }) => {
+    const state = await uptimeFixture(page);
+    state.failures.set('GET /servers', 500);
+    await page.goto('./servers');
+    const states = page.getByRole('navigation', { name: '서버 상태' }).getByRole('link');
+    await expect(states).toHaveText(['장애-확인 불가', '확인 필요-확인 불가', '정상-확인 불가', '대기-확인 불가']);
+    state.failures.clear();
+    await page.getByRole('button', { name: '다시 시도', exact: true }).click();
+    await expect(states.first()).toHaveText(/^장애\d+대$/);
+    await expect(mainNav(page).getByRole('link', { name: /^서버/ })).toHaveText('서버2대');
+  });
+
   test('a failed server lookup leaves the app list and its server links', async ({ page }) => {
     const state = await uptimeFixture(page);
     const at = new Date().toISOString();
     state.responses.set('GET /observed-services', [{ id: 'app-1', name: 'billing-api', serverId: 'server-1', signals: ['logs'], isActive: true, logLevelFilter: ['error', 'warn', 'info'], lastSeenAt: at, createdAt: at, updatedAt: at }]);
     state.failures.set('GET /servers', 500);
     await page.goto('./');
-    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
+    await mainNav(page).getByRole('link', { name: /^서버/ }).click();
     // 서버 목록이 비었거나 불러오지 못해도 머리말에 앱 로그가 있다. 명령 팔레트로도 들어간다.
     await page.getByRole('button', { name: /^검색/ }).first().click();
     await page.getByRole('dialog', { name: '검색' }).getByRole('option', { name: /^앱 로그/ }).click();

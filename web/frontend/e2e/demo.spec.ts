@@ -17,7 +17,7 @@ test.describe('live demo', () => {
     await page.goto('./');
 
     // Docker 호스트도 서버다(ADR 0012). 컨테이너는 그 서버의 컨테이너 탭에 있다.
-    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
+    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ }).click();
     await page.getByRole('link', { name: 'prod-server', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'prod-server' })).toBeVisible();
     await page.getByRole('tab', { name: /^컨테이너/ }).click();
@@ -25,7 +25,7 @@ test.describe('live demo', () => {
     await page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'api', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'api' })).toBeVisible();
     // 상세 경로도 담긴 섹션에 속한다(navSections.ts) — 사이드바 활성 항목과 첫 크럼이 같은 섹션이다.
-    await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('navigation', { name: '현재 위치' }).getByRole('link', { name: '서버', exact: true })).toBeVisible();
 
     await page.getByRole('tab', { name: '로그', exact: true }).click();
@@ -83,7 +83,7 @@ test.describe('live demo', () => {
 
     await expect(page.getByText('장애·확인 필요 없음', { exact: true })).toBeVisible();
     // 서버 목록도 같은 판정이다. 장애나 확인 필요인 서버가 없다.
-    await page.getByRole('link', { name: '서버', exact: true }).first().click();
+    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ }).click();
     const rows = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');
     await expect(rows.first()).toBeVisible();
     await expect(rows.filter({ hasText: /장애|확인 필요/ })).toHaveCount(0);

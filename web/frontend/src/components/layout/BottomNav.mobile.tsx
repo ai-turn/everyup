@@ -20,10 +20,10 @@ export function BottomNavMobile() {
     <nav aria-label="하단 메뉴" className="fixed inset-x-0 bottom-0 z-nav flex h-(--bottom-nav) items-stretch border-t border-border bg-surface px-safe-1 pt-1 pb-safe-1 lg:hidden">
       {navItems.map((item) => (
         <Link key={item.to} to={item.to} aria-current={isActive(item.to) ? 'page' : undefined} className={`relative flex flex-1 flex-col items-center justify-center gap-intra rounded-lg transition-colors active:bg-surface-hover ${isActive(item.to) ? 'text-text' : 'text-text-muted'}`}>
-          <item.icon size={20} />
+          <item.icon size={18} />
           <span className="whitespace-nowrap type-control">{item.label}</span>
           {/* 현재 위치 점은 아이콘 위 빈자리에 둔다(아이콘에 붙으면 안 읽은 알림 배지로 읽혔다). 고대비 모드에서는 글자색으로 칠한다. */}
-          {isActive(item.to) && <span aria-hidden="true" className="absolute top-0.5 h-1 w-1 rounded-full bg-accent forced-colors:bg-[CanvasText]" />}
+          {isActive(item.to) && <span aria-hidden="true" className="absolute top-0.5 h-1 w-1 rounded-full bg-text forced-colors:bg-[CanvasText]" />}
         </Link>
       ))}
     </nav>

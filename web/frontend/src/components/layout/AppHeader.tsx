@@ -1,10 +1,11 @@
 import { Fragment } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useSetHeaderActionSlot } from '../../contexts/BreadcrumbContext';
+import { sectionFor } from './navSections';
 import { useLocationCrumbs } from './useLocationCrumbs';
 import { Tooltip, Truncate } from '../common/Tooltip';
 
-// 데스크톱 전용 상단 줄(G안): 왼쪽은 경로, 오른쪽은 화면이 넣는 자리(갱신 상태·기간 선택)와 알림 링크.
+// 데스크톱 전용 상단 줄(64px): 왼쪽은 경로, 오른쪽은 화면이 넣는 자리(갱신 상태·기간 선택)와 알림 링크.
 // 페이지 제목은 본문의 h1이 맡고 여기서는 13px 경로만 그린다. 메뉴 첫 화면은 크럼이 하나라 앞에 EveryUp을 붙인다.
 // 뒤로가기 버튼을 따로 두지 않는다 (DESIGN.md §3.4) — 첫 크럼이 목록 링크다.
 // 크럼이 없는 화면(찾을 수 없는 주소)도 상단 줄을 그린다: 알림 링크와 갱신 자리가 화면마다 사라지지 않게.
@@ -12,14 +13,16 @@ export function AppHeader() {
   const crumbs = useLocationCrumbs();
   const setActionSlot = useSetHeaderActionSlot();
 
+  const Icon = sectionFor(useLocation().pathname)?.icon;
   const trail = crumbs.length <= 1 ? [{ label: 'EveryUp', to: '/' }, ...crumbs] : crumbs;
 
   return (
-    // 선은 header가 전체 폭에 긋고, 내용은 본문과 같은 틀(page-frame, px-8)이라 경로가 h1과, 오른쪽 끝이 머리말 주 버튼과 같은 선에 선다.
+    // 바탕도 아래 선도 없다. 내용은 본문과 같은 틀(page-frame, px-8)이라 경로가 h1과, 오른쪽 끝이 머리말 주 버튼과 같은 선에 선다.
     // 본문 스크롤 영역의 [scrollbar-gutter:stable]을 여기도 걸어 막대 폭만큼의 어긋남까지 없앤다(overflow-hidden이라 막대는 그리지 않는다).
-    <header className="hidden h-13 shrink-0 overflow-hidden border-b border-border [scrollbar-gutter:stable] lg:block">
+    <header className="hidden h-16 shrink-0 overflow-hidden [scrollbar-gutter:stable] lg:block">
       <div data-page-frame className="mx-auto flex h-full w-full page-frame items-center gap-6 px-8">
-      <nav aria-label="현재 위치" className="min-w-0 flex-1">
+      <nav aria-label="현재 위치" className="flex min-w-0 flex-1 items-center gap-2">
+        {Icon && <Icon size={18} aria-hidden="true" className="shrink-0 text-text-faint" />}
         {/* 좁아지면 현재 위치(마지막)만 줄어든다. 조상은 192px까지만 쓰고, 잘린 이름은 hover·포커스 힌트로 다시 읽는다. */}
         <ol className="flex min-w-0 items-center gap-2 type-control">
           {trail.map((crumb, i) => {

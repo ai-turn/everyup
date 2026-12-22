@@ -42,7 +42,7 @@ test('an empty server uptime tab shows its add prompt and the server list still 
   const state = await uptimeFixture(page); state.monitors = [];
   await page.goto('./servers/server-1/uptime');
   await expect(page.getByRole('heading', { name: '외부 업타임 모니터를 추가하세요' })).toBeVisible();
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
+  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ }).click();
   await expect(page.getByRole('table', { name: '서버 목록' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
 });
 
