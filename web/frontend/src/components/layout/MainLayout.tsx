@@ -128,7 +128,7 @@ export function MainLayout() {
       {/* Content area: 좌측 Sidebar(lg+) + 우측 본문 */}
       <div className="flex flex-1 overflow-hidden relative">
         {/* Sidebar: lg 이상 데스크톱 전용 내비게이션 */}
-        <Sidebar failureCount={failureCount} />
+        <Sidebar />
 
         {/* Right column: 모바일 Header + 본문 */}
         <div className="flex flex-1 flex-col overflow-hidden min-w-0">
@@ -137,7 +137,7 @@ export function MainLayout() {
             <Header />
           </div>
 
-          {/* AppHeader: 데스크톱 전용 위치 표시(breadcrumb). 높이 52px(G안) */}
+          {/* AppHeader: 데스크톱 전용 위치 표시(breadcrumb). 높이 64px */}
           <AppHeader />
 
           <div className="flex flex-1 overflow-hidden relative">

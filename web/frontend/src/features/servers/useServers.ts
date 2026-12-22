@@ -7,6 +7,7 @@ const BUSY_AFTER_MS = 300;
 const ABANDON_AFTER_MS = 30_000;
 import { getErrorMessage } from '../../utils/errors';
 import { buildServerRows, type ServerRow } from './serverStatus';
+import { publishServerStates } from './useServerStates';
 
 const settled = <T,>(result: PromiseSettledResult<T[] | null>): T[] | null => result.status === 'fulfilled' ? result.value ?? [] : null;
 
@@ -174,6 +175,11 @@ export function useServers({ logSummary = true, includeDocker = false }: {
     const timer = window.setTimeout(() => void reload(), 0);
     return () => window.clearTimeout(timer);
   }, [reload]);
+
+  // 사이드바의 서버 수와 상태별 수는 이 행을 센다. Docker 서버를 뺀 목록은 전체가 아니라 알리지 않는다.
+  useEffect(() => {
+    if (includeDocker && (loaded || error)) publishServerStates(loaded ? rows.map((row) => row.state) : null);
+  }, [includeDocker, loaded, error, rows]);
 
   // 이전 목록과 지금의 행에 함께 반영한다. 행은 같은 함수로 다시 만들어 상태, 원인, 수치가 목록과 어긋나지 않게 한다.
   const forget = useCallback((kind: keyof LastLists, id: string, next?: { id: string }) => {

@@ -13,7 +13,7 @@ for (const scenario of ['정상 운영', '장애 있음']) {
     await page.clock.fastForward(180_000);
     await page.getByRole('button', { name: '새로고침', exact: true }).click();
     await expect(status).toBeVisible();
-    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '서버', exact: true }).click();
+    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ }).click();
     await page.getByRole('link', { name: /^개요/ }).click();
     await expect(status).toBeVisible();
   });

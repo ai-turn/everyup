@@ -27,16 +27,16 @@ export function MorePage() {
           return (
             <div key={link.to}>
               <Link to={link.to} className="flex items-center gap-3 rounded-md px-3 py-3 transition-colors hover:bg-surface-hover active:bg-surface-active">
-                <link.icon size={20} className="text-text" />
+                <link.icon size={18} className="text-text" />
                 <h2 className="min-w-0 type-card-title text-text">{link.label}</h2>
                 <ChevronRight className="ml-auto text-text-faint" />
               </Link>
-              {/* 44px 줄(손가락 영역), 글자는 섹션 제목과 맞춘다(px-3 + 아이콘 20 + gap-3 = 44px). */}
+              {/* 44px 줄(손가락 영역), 글자는 섹션 제목과 맞춘다(px-3 + 아이콘 18 + gap-3 = 42px). */}
               {children.length > 0 && (
                 <ul aria-label={`${link.label} 하위 메뉴`}>
                   {children.map((c) => (
                     <li key={c.to}>
-                      <Link to={c.to} className="flex h-11 items-center justify-between rounded-md pr-3 pl-11 type-control text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active">
+                      <Link to={c.to} className="flex h-11 items-center justify-between rounded-md pr-3 pl-10.5 type-control text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active">
                         {c.label}
                         <ChevronRight className="text-text-faint" />
                       </Link>

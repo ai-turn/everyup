@@ -316,7 +316,7 @@ export function buildServerRows(input: {
     const dockerState = docker ? environmentState(docker) : undefined;
     const dockerTone: StatusTone | null = dockerState === undefined ? null : dockerState === 'install' ? 'idle' : dockerState === 'delayed' ? 'warn' : 'healthy';
     const dockerCollectsHere = (capability: 'logs' | 'api' | 'metrics') => dockerCollects({ docker }, capability);
-    // 개요와 사이드바 장애 수(useFailureCount)와 같은 기준이다: 알림을 꺼도 응답하지 않는 컨테이너는 장애다.
+    // 개요와 탭 제목의 장애 수(useFailureCount)와 같은 기준이다: 알림을 꺼도 응답하지 않는 컨테이너는 장애다.
     const containerTone = (service: AgentServiceFlat): StatusTone => service.healthy ? 'healthy' : 'error';
     // 상태, 원인, 수치는 지금 불러온 대상으로만 정한다.
     const current = {

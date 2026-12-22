@@ -21,13 +21,13 @@ async function expectHeadingOutline(scope: Locator) {
 test.describe('demo', () => {
   test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 1000 }); });
 
-  test('the overview lists the servers that need attention and counts outages like the sidebar badge', async ({ page }) => {
+  test('the overview lists the servers that need attention and counts servers like the sidebar', async ({ page }) => {
     const payment = mockRouter<AgentServiceFlat[]>('/agents/services/all').find((service) => service.name === 'payment-worker')!;
     await page.goto('./');
-    // 요약 띠의 진행 중 장애는 사이드바의 배지와 같은 수다(링크 이름은 "개요 장애 2건").
+    // 요약 띠의 장애·확인 필요 서버 수는 사이드바의 서버 상태와 같은 수다.
     await expect(summary(page)).toContainText(/진행 중 장애2건/);
     await expect(summary(page)).toContainText(/장애 2대확인 필요 3대/);
-    await expect(page.locator('aside').getByRole('link', { name: /^개요/ })).toHaveAccessibleName(/^개요 장애 2\s*건$/);
+    await expect(page.getByRole('navigation', { name: '서버 상태' }).getByRole('link')).toHaveText(['장애2대', '확인 필요3대', '정상6대', '대기2대']);
 
     // 살펴볼 서버는 서버 단위다(G안): 장애 → 확인 필요 순이고(대기는 넣지 않는다), 행은 서버 화면으로 간다.
     const rows = attention(page).getByRole('listitem');
