@@ -25,3 +25,29 @@ test('when every spot covers the curve, a line label covers an older part rather
   const placed = placeLabels({ ...frame, curves: [curve], lines: [{ id: 'base', y: 7, text: '확인 필요 70%', tone: 'attn' }] });
   expect(placed.lines[0].left + placed.lines[0].width).toBeLessThanOrEqual(frame.width * 0.8);
 });
+
+test('nearby end labels leave a gap and follow the order of the end values', () => {
+  const curves = [line(3.3, 3.3), line(3, 3), line(2.7, 2.7), line(2.3, 2.3)];
+  const { ends } = placeLabels({
+    ...frame, width: 250, y: [0, 4], curves,
+    ends: [0, 2, 1, 3].map(i => ({ id: String(i), text: `worker-${i + 1}`, points: curves[i], swatch: { color: 'green' } })),
+  });
+  const ordered = ['0', '1', '2', '3'].map(id => ends.find(box => box.label.id === id)!);
+  for (let i = 1; i < ordered.length; i++) {
+    expect(ordered[i].top - ordered[i - 1].top).toBeGreaterThanOrEqual(LABEL_H + 2);
+  }
+});
+
+test('a crowded plot merges the lowest priority labels into the existing remainder', () => {
+  const curves = [line(1, 1), line(3, 3), line(2, 2), line(0.5, 0.5)];
+  const { ends } = placeLabels({
+    ...frame, height: LABEL_H * 2 + 2, curves,
+    ends: [
+      { id: 'priority', text: 'Lowest value is the priority', points: curves[0] },
+      { id: 'other-high', text: 'High value', points: curves[1] },
+      { id: 'other-low', text: 'Middle value', points: curves[2] },
+      { id: 'rest', text: '그 밖 4개', points: curves[3], collapsedCount: 4 },
+    ],
+  });
+  expect(ends.map(box => box.label.text)).toEqual(['Lowest value is the priority', '그 밖 6개']);
+});

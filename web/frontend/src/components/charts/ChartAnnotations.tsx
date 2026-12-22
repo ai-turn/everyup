@@ -47,7 +47,7 @@ export function ChartAnnotations({ inset, x, y, curves = [], areas, lines, spans
   return <div className="pointer-events-none absolute" style={{ ...inset, top: 0 }}>
     {event && <div aria-hidden="true" className={`absolute top-0 truncate whitespace-nowrap px-1 pt-1 type-caption tabular-nums ${event.className}`}
       style={edgeAnchor((100 * (event.time - x[0])) / (x[1] - x[0]))}>{formatTimeTick(event.time)} {event.label}</div>}
-    <div ref={ref} className="absolute inset-x-0 bottom-0" style={{ top: inset.top }}>
+    <div ref={ref} data-chart-annotations className="absolute inset-x-0 bottom-0" style={{ top: inset.top }}>
       {placed && [...placed.spans, ...placed.lines].map((box) => <span key={box.label.id} {...chip(box, box.label)}>{box.label.text}</span>)}
       {/* 선 끝 이름표: 글자 앞에 그 선의 색·파선 견본(12px)을 둔다. 이름표가 다른 선 옆에 놓여도 선 모양으로 짝이 맞는다. */}
       {placed?.ends.map(({ label, ...box }) => <span key={label.id} {...chip(box, label)}>
@@ -67,7 +67,7 @@ export function ChartSpanRow({ left, right, x, spans }: { left: number; right: n
   const placed = width > 0 ? placeLabels({ width, height: 0, x, y: [0, 1], curves: [], spans }) : null;
   return (
     <div className="relative" style={{ marginLeft: left, marginRight: right, height: (placed?.rows ?? 1) * (LABEL_H + 2) }}>
-      <div ref={ref} className="absolute inset-0">
+      <div ref={ref} data-chart-annotations className="absolute inset-0">
         {placed?.spans.map(({ label, ...box }) => {
           const props = chip(box, label);
           const node = label.to
