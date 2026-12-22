@@ -5,7 +5,7 @@ test('uptime response chart shows realistic samples, an outage and keyboard tool
   const card = page.locator('section').filter({ has: page.getByRole('heading', { name: '체크 응답 시간', exact: true }) });
   // 기간은 머리말의 기간 선택이 정한다(대상 상세의 틀).
   await expect(page.getByRole('group', { name: '기간' }).getByRole('button', { name: '6시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(card.locator('.recharts-line-curve')).toBeVisible();
+  await expect(card.locator('.recharts-line:not(.chart-hero-glow) .recharts-line-curve')).toBeVisible();
   await expect(card.locator('.response-outage')).toHaveCount(1);
   // 장애가 있으면 실패 수가 왼쪽 큰 수치이고, 성공한 응답 평균과 p95가 그 오른쪽이다(실패 왼쪽, 지연 오른쪽).
   const terms = card.locator('[data-response-average] dt');

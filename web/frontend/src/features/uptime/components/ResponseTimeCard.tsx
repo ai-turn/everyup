@@ -8,7 +8,7 @@ import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer,
 import type { TimelineIncident } from '../../../services/api';
 import {
   CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
-  OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, lineProps,
+  OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, HeroGlow, tierLine, tierStyle,
   niceTicks, plotInset, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
 import { Button, Stat } from '../../../components/common';
@@ -54,7 +54,9 @@ interface ResponseTimeCardProps {
 const number = (value: number) => Math.round(value).toLocaleString();
 const MARGIN = { ...CHART_MARGIN, top: 12, right: 12 };
 const INSET = plotInset(MARGIN);
-const P95_DASH = '6 3';
+// 평균이 주인공, p95는 1단 중립색 `6 3` 파선이다(DESIGN.md §4.2 지연 백분위).
+const HERO = tierStyle('hero');
+const P95 = tierStyle(1, '6 3');
 
 function responseAxis(values: number[]) {
   if (!values.length) return { domain: [0, 100] as [number, number], ticks: [0, 25, 50, 75, 100], interval: 0 };
@@ -70,7 +72,7 @@ function responseAxis(values: number[]) {
   return { domain: [low, high] as [number, number], ticks, interval: 0 };
 }
 
-function ResponseTooltip({ point, color, messages, outage }: { point?: ResponsePoint; color: string; messages: string[]; outage: boolean }) {
+function ResponseTooltip({ point, messages, outage }: { point?: ResponsePoint; messages: string[]; outage: boolean }) {
   if (!point) return null;
   return (
     <div data-response-tooltip role="status" className="max-w-64 rounded-lg border border-border bg-surface px-3.5 py-3 type-control shadow-lg">
@@ -78,12 +80,12 @@ function ResponseTooltip({ point, color, messages, outage }: { point?: ResponseP
       {point.missing ? <p className="text-text">수집 데이터 없음</p> : (
         <>
           <div className="flex items-center justify-between gap-8">
-            <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={color} indicator="line" />평균 응답</span>
+            <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={HERO.color} indicator="line" />평균 응답</span>
             <span className="font-medium tabular-nums text-text">{point.latencyMs === null ? '응답 없음' : withUnit(number(point.latencyMs), 'ms')}</span>
           </div>
           {point.p95Ms !== null && (
             <div className="mt-1 flex items-center justify-between gap-8">
-              <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={color} dash={P95_DASH} />p95</span>
+              <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={P95.color} dash={P95.dash} />p95</span>
               <span className="font-medium tabular-nums text-text">{withUnit(number(point.p95Ms), 'ms')}</span>
             </div>
           )}
@@ -111,8 +113,8 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
   const hasP95Line = slots.some((slot) => slot.p95Ms !== null);
   const values = slots.flatMap((slot) => [slot.latencyMs, slot.p95Ms].filter((value): value is number => value !== null));
   const axis = responseAxis(values);
-  const averageStroke = thresholdStroke(`${id}-average`, averageCurve.flatMap(([, value]) => value ?? []), thresholds, theme.primaryColor);
-  const p95Stroke = thresholdStroke(`${id}-p95`, p95Curve.flatMap(([, value]) => value ?? []), thresholds, theme.primaryColor);
+  const averageStroke = thresholdStroke(`${id}-average`, averageCurve.flatMap(([, value]) => value ?? []), thresholds, HERO.color);
+  const p95Stroke = thresholdStroke(`${id}-p95`, p95Curve.flatMap(([, value]) => value ?? []), thresholds, P95.color);
   const visibleThresholds = thresholds.filter((rule) => rule.threshold >= axis.domain[0] && rule.threshold <= axis.domain[1]);
   const outsideThresholds = thresholds.filter((rule) => !visibleThresholds.includes(rule));
   const { total, failed, average } = responseSummary(slots);
@@ -199,13 +201,15 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
                 <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false}
                   content={({ active, label }) => {
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
-                    return point ? <ResponseTooltip point={point} color={theme.primaryColor} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
+                    return point ? <ResponseTooltip point={point} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
                   }} />
-                {hasP95Line && <Line {...lineProps(theme.primaryColor, theme)} stroke={p95Stroke.color} dataKey="p95Ms" name="p95" strokeDasharray={P95_DASH} />}
-                <Line {...lineProps(theme.primaryColor, theme)} stroke={averageStroke.color} dataKey="latencyMs" name="평균 응답"
+                {hasP95Line && <Line {...tierLine(1, theme, P95.dash)} stroke={p95Stroke.color} dataKey="p95Ms" name="p95" />}
+                {/* 번짐은 선이 상태색으로 바뀐 구간이 없을 때만이다(§4.2). */}
+                {averageStroke.color === HERO.color && <HeroGlow id={`${id}-glow`} dataKey="latencyMs" />}
+                <Line {...tierLine('hero', theme)} stroke={averageStroke.color} dataKey="latencyMs" name="평균 응답"
                   dot={(props) => {
                     const point = props.payload as ResponsePoint;
-                    return point.isolated ? <circle key={point.t} data-response-point cx={props.cx} cy={props.cy} r={3} fill={theme.primaryColor} /> : <g key={point.t} />;
+                    return point.isolated ? <circle key={point.t} data-response-point cx={props.cx} cy={props.cy} r={3} fill={HERO.color} /> : <g key={point.t} />;
                   }} />
                 {failureBuckets.map((point) => (
                   // 장애로 이어지지 않은 실패한 체크는 주의 색 파선이다(이력 표의 `실패한 체크`와 같은 색). 옅게 두면 3:1에 못 미쳐 굵기로만 강조한다.

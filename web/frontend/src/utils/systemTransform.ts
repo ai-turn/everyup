@@ -1,6 +1,10 @@
 import type { SystemInfo, SystemMetricsHistory } from '../services/api';
 import type { GaugeData, ChartData, Resource } from '../types/infra';
-import { SERIES } from '../components/charts/chartTheme';
+import { tierStyle } from '../components/charts/chartTheme';
+
+// 인프라 2×2는 격자 화면이라 주인공이 없다: 모든 선이 중립 1단이고, 네트워크 송신만 2단 `6 3` 파선이다(DESIGN.md §1.6).
+const LINE = tierStyle(1).color;
+const NET_OUT = tierStyle(2, '6 3');
 
 // --- SystemInfo → Resource[] (legacy, kept for backward compatibility) ---
 export function systemInfoToResources(info: SystemInfo): Resource[] {
@@ -154,7 +158,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       }),
       window,
       data,
-      series: [{ key: 'cpu', label: '사용률', color: SERIES.primary }],
+      series: [{ key: 'cpu', label: '사용률', color: LINE }],
     },
     {
       title: '메모리',
@@ -165,7 +169,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       }),
       window,
       data,
-      series: [{ key: 'memUsage', label: '사용률', color: SERIES.primary }],
+      series: [{ key: 'memUsage', label: '사용률', color: LINE }],
     },
     {
       title: '디스크',
@@ -174,7 +178,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       caption: caption(latest?.diskMount ? { text: `마운트 ${latest.diskMount}`, code: true } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
       window,
       data,
-      series: [{ key: 'diskUsage', label: '사용률', color: SERIES.primary }],
+      series: [{ key: 'diskUsage', label: '사용률', color: LINE }],
     },
     {
       title: '네트워크',
@@ -182,10 +186,10 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       caption: caption(counter('netErrors', '오류'), counter('netDrops', '드롭')),
       window,
       data,
-      // 송신은 색만이 아니라 선 모양(파선)으로도 수신과 가른다. 범례 견본도 같은 선이다.
+      // 송신은 명도만이 아니라 선 모양(파선)으로도 수신과 가른다. 선 끝 이름표 견본도 같은 선이다.
       series: [
-        { key: 'netIn', label: '수신', color: SERIES.primary },
-        { key: 'netOut', label: '송신', color: SERIES.fourth, dash: '6 3' },
+        { key: 'netIn', label: '수신', color: LINE },
+        { key: 'netOut', label: '송신', color: NET_OUT.color, dash: NET_OUT.dash },
       ],
     },
   ];

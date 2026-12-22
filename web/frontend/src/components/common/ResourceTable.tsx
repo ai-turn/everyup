@@ -13,7 +13,7 @@ export function ResourceTableSkeleton({ label, rows = 3 }: { label: string; rows
         {/* 좁은 폭에서는 1열 표처럼 머리 줄이 위 패딩 10px만 남는다(STACKED_HEAD). */}
         <div className="h-9 @max-lg:h-2.5" />
         {Array.from({ length: rows }, (_, index) => (
-          <div key={index} className="flex h-14 items-center border-t border-border"><Skeleton className="h-3 w-2/5" /></div>
+          <div key={index} className="flex h-16 items-center border-t border-border"><Skeleton className="h-3 w-2/5" /></div>
         ))}
       </div>
     </div>
@@ -65,7 +65,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   // 1열 모드면 좁은 폭에서 머리 줄을 낭독기에만 남긴다(DESIGN.md §4.5).
   const stacked = isStacked(columns);
   const cells = (row: T) => columns.map((column) =>
-    <td key={column.key} className={`min-w-0 px-4 py-2 ${CONTROL} ${column.align ? 'text-right tabular-nums' : 'text-left'} ${cls(column)}`}>{column.render(row)}</td>,
+    <td key={column.key} className={`min-w-0 px-4 py-3 ${CONTROL} ${column.align ? 'text-right tabular-nums' : 'text-left'} ${cls(column)}`}>{column.render(row)}</td>,
   );
   // 행마다 tbody 하나: 펼친 상세 줄이 제 행과 함께 hover로 채워진다. 채움은 행 링크(`data-row-link`)가 있는 행에만 준다 —
   // 이동하지 않는 행이 누를 수 있어 보였다. 칸은 위쪽 맞춤이다: 줄을 바꾼 칸 옆의 값이 가운데로 내려앉아 첫 줄끼리 어긋났다.

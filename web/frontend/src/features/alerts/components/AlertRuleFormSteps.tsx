@@ -388,7 +388,7 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
     return (
         <FormStep n={3} title="알림">
             <Field label="심각도">
-                {/* 선택은 다른 고르는 카드와 같은 강조색 테두리다. 심각도의 색은 점에만 싣는다. */}
+                {/* 선택은 다른 고르는 카드와 같은 중립 면(SELECTED_CELL)이다. 심각도의 색은 점에만 싣는다. */}
                 <div role="group" aria-label="심각도" className="grid grid-cols-3 gap-2">
                     {SEVERITIES.map(s => (
                         <button

@@ -63,7 +63,6 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --color-deploy-marker: var(--deploy-marker);
   --color-incident-band: var(--incident-band);
   --color-uptime-ok: var(--uptime-ok);
   --color-uptime-fail: var(--uptime-fail);
@@ -440,10 +439,10 @@
   margin: 0.625rem -0.75rem -0.625rem;
 }
 
-/* 조밀한 표 칸·코드 블록의 세로 안쪽 10px(DESIGN.md §4.5). 손으로 만든 표(알림 이력·규칙, Endpoint, 트레이스)와 코드 블록이
+/* 표 칸·코드 블록의 세로 안쪽 12px(DESIGN.md §4.5, 2026-12-22 그전 10px). 한 줄 칸이 44px가 된다. 손으로 만든 표(알림 이력·규칙, Endpoint, 트레이스)와 코드 블록이
    같은 밀도를 쓴다. 간격 관계(§3.7)가 아니라 칸의 밀도라 이 유틸리티가 값을 갖는다. 가로 안쪽은 호출부가 정한다(px-4 등). */
 @utility cell {
-  padding-block: 0.625rem;
+  padding-block: 0.75rem;
 }
 
 /* 16px 아이콘(LucideProvider 기본값)·16px 체크박스를 옆 글의 20px 첫 줄 가운데에 맞추는 2px(items-start 행의 배너·안내 문구).
@@ -698,6 +697,14 @@ body {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
+}
+
+/* 주인공 선의 번짐(정본, DESIGN.md §4.2, charts/HeroGlow) — 어두운 테마에서만 그린다. 밝은 테마에서는 얼룩이 되고,
+   투명도 줄이기·강제 색상에서는 그리지 않는다. 어두운 테마 목록은 tokens.css의 어두운 면 묶음과 같다. */
+@utility chart-hero-glow {
+  display: none;
+  :where([data-theme='dark'], [data-theme='mocha'], [data-theme='dracula'], [data-theme='tokyo-night'], [data-theme='gruvbox-dark']) & { display: inline; }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) { display: none !important; }
 }
 
 /* 클릭 가능한 카드(카드 보기의 항목) hover (정본) — 상세는 DESIGN.md §3.6. 카드 면(surface-card)과 함께 쓰고,

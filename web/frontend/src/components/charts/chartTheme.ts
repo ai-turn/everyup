@@ -56,7 +56,8 @@ export const SERIES = {
   third: 'var(--chart-3)',
   fourth: 'var(--chart-5)',
   neutral: 'var(--chart-4)',
-  deploy: 'var(--deploy-marker)',
+  /** 배포선 — 강조색은 주인공 선 몫이라 중립색이다(§1.6). */
+  deploy: 'var(--text-muted)',
 } as const;
 
 /** 다중 시리즈 순환 팔레트 — 첫 슬롯은 항상 chart-1. crit은 넣지 않는다: 여섯째 시리즈가 장애 빨강으로 읽혔다. */
@@ -71,6 +72,44 @@ const DASH_PATTERNS = [undefined, '6 3', '2 2', '8 3 2 3', '12 4', '4 2 1 2'] as
 export function getSeriesDash(index: number): string | undefined {
   return DASH_PATTERNS[index % DASH_PATTERNS.length];
 }
+
+/* ── 선 단계 (DESIGN.md §1.6) ─────────────────────────────────────
+ * 화면마다 주인공 선은 하나(accent 2px)이고 나머지는 중립색 단계다. 화면 코드는 색·굵기를 정하지 않고 단계만 고른다:
+ *   <Line {...tierLine('hero', theme)} dataKey="p95" />          주인공
+ *   <Line {...tierLine(compareTier(i), theme)} dataKey={key} />  i번째 비교 선(0부터): 1단 → 2단 → 3단 → 나머지 묶음
+ *   ends={[{ id, text, points, ...tierLabel('hero') }]}           선 끝 이름표(주인공만 text 글자, 견본은 같은 선 모양)
+ * 같은 단에 다른 모양이 필요하면 dash를 넘긴다(p99 `2 2`, 업타임 p95 `6 3`, 인프라 송신 `6 3`).
+ * 격자 화면(인프라 2×2, 메트릭 보드)에는 주인공이 없다: 1단부터 쓴다. */
+export type LineTier = 'hero' | 1 | 2 | 3 | 'rest';
+
+const TIERS: Record<LineTier, { color: string; width: number; dash?: string }> = {
+  hero: { color: 'var(--accent)', width: 2 },
+  1: { color: 'var(--text-muted)', width: 1.5 },
+  2: { color: 'var(--text-faint)', width: 1.5 },
+  3: { color: 'var(--text-faint)', width: 1.5, dash: '4 3' },
+  rest: { color: 'color-mix(in oklab, var(--text-faint) 50%, transparent)', width: 1 },
+};
+
+/** 단계의 색·굵기·파선. 툴팁 견본(`indicator`·`dash`)이나 막대처럼 Line이 아닌 곳에서 쓴다. */
+export const tierStyle = (tier: LineTier, dash?: string) => ({ ...TIERS[tier], dash: dash ?? TIERS[tier].dash });
+
+/** index번째(0부터) 비교 선의 단계 — 셋째까지 1~3단, 넷째부터는 나머지 묶음(이름표 `그 밖 N개` 하나). */
+export const compareTier = (index: number): LineTier => (index < 3 ? ((index + 1) as 1 | 2 | 3) : 'rest');
+
+/** 단계별 `<Line>` 속성. `lineProps`에 단계의 색·굵기·파선을 얹는다. */
+export function tierLine(tier: LineTier, theme: ChartTheme, dash?: string) {
+  const { color, width, dash: d } = tierStyle(tier, dash);
+  return { ...lineProps(color, theme), strokeWidth: width, strokeDasharray: d };
+}
+
+/** 선 끝 이름표(`EndLabel`)의 글자색과 견본. 주인공만 `text`, 나머지는 `text-muted`(둘 다 500). */
+export function tierLabel(tier: LineTier, dash?: string) {
+  const { color, dash: d } = tierStyle(tier, dash);
+  return { tone: tier === 'hero' ? 'strong' : 'muted', swatch: { color, dash: d } } as const;
+}
+
+/** 고른 구간(`ReferenceArea`) — `text` 8% 채움 + 1px `control-border`. 강조색이 아니다(§1.6). */
+export const SELECTED_AREA = { fill: 'var(--text)', fillOpacity: 0.08, stroke: 'var(--control-border)', strokeWidth: 1 } as const;
 
 /** 차트 높이는 두 가지뿐 — 일반 차트, 그리고 목록 위에 붙는 막대 띠(로그 발생량). */
 export const CHART_HEIGHT = 220;
@@ -133,7 +172,7 @@ export function lineProps(color: string, theme: ChartTheme) {
 }
 
 /**
- * 라인 아래 채움 — 선은 별도 Line으로 그린다. 위 18%에서 바닥 0%로 옅어진다(`areaGradient`와 짝):
+ * 라인 아래 채움 — 선은 별도 Line으로 그린다. 위 20%에서 바닥 0%로 옅어진다(`areaGradient`와 짝):
  * 평면 채움은 값이 높을수록 차트 전체를 덮는 파란 판이 됐다. 시리즈가 2개 이상이면 쓰지 않는다.
  */
 export function areaProps(gradientId: string) {
