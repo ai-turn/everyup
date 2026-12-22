@@ -64,7 +64,7 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
         ? <button ref={setReference} type="button" className={`${textTrigger} cursor-pointer`} {...getReferenceProps()}>{label}</button>
         : <Tooltip content={label}>
           <button ref={setReference} type="button" aria-label={label}
-            className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active aria-expanded:bg-surface-hover aria-expanded:text-text ${size === 'sm' ? 'h-8 w-8 max-sm:h-11 max-sm:w-11' : 'h-11 w-11 sm:h-10 sm:w-10'}`}
+            className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control text-text-muted transition-colors hover:bg-text/10 hover:text-text active:bg-text/15 aria-expanded:bg-text/10 aria-expanded:text-text ${size === 'sm' ? 'h-8 w-8 max-sm:h-11 max-sm:w-11' : 'h-11 w-11 sm:h-10 sm:w-10'}`}
             {...getReferenceProps()}>
             <EllipsisVertical />
           </button>

@@ -12,7 +12,7 @@ const TONES = {
   // 파괴 아이콘은 쉴 때 중립(muted)이고 hover·포커스에서만 붉다. 행마다 반복되는 붉은 휴지통이 목록의 오른쪽 끝에 색 기둥을
   // 만들어 시선이 이름보다 거기서 먼저 멈췄다(2026-11-20 시각 점검 3.2, DESIGN.md §4.1).
   danger: 'text-text-muted pressable:hover:text-crit-text pressable:hover:bg-crit-bg pressable:focus-visible:text-crit-text pressable:active:bg-crit/15',
-  quiet: 'text-text-muted pressable:hover:text-text pressable:hover:bg-surface-hover pressable:active:bg-surface-active',
+  quiet: 'text-text-muted pressable:hover:text-text pressable:hover:bg-text/10 pressable:active:bg-text/15',
 } as const;
 
 // md는 터치 화면(sm 미만)에서 44px — Button md와 같은 규칙.
