@@ -252,16 +252,23 @@
    전에는 표 전체를 -mx-4로 펼쳐 행 구분선이 정렬선 밖으로 16px씩 나가, 같은 화면의 띠·로그 목록과 끝선이 둘이었다.
    위로는 머리 칸의 위 패딩(HEAD_CELL pt-2.5)만큼 당겨 제목 → 표가 간격 토큰 그대로 보인다(list-bleed와 같은 원리, §4.5).
    그래서 첫 줄이 머리 칸인 표만 쓴다: 머리 없는 목록(로그)은 list-bleed다.
-   ponytail: 끝 칸은 :last-child다. 그 칸이 hideBelow로 숨는 폭에서는 보이는 끝 칸의 오른쪽 패딩이 남는다(지금 표는 끝 열을 숨기지 않는다). */
+   끝 열이 hideBelow로 숨는 폭에서는 그때 보이는 끝 칸의 패딩을 거둔다(폭은 tableColumns.ts HIDE_BELOW와 같다). 채움은 양쪽 모두 첫 칸에
+   그린다(오른쪽은 표 너비만큼 떨어뜨린다): 끝 칸이 숨어도 같이 나간다. 행(tr)의 가상 요소는 익명 칸을 만들어 열을 밀어낸다. */
 @utility table-bleed {
   margin-block-start: -0.625rem;
   & :is(th, td):first-child { padding-inline-start: 0; }
   & :is(th, td):last-child { padding-inline-end: 0; }
-  & :where(td) { background-color: inherit; }
-  & :where(td:first-child, td:last-child) { position: relative; }
+  @container (width < 72rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'])) { padding-inline-end: 0; } }
+  @container (width < 64rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'], [class~='@5xl:table-cell'])) { padding-inline-end: 0; } }
+  @container (width < 56rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'], [class~='@5xl:table-cell'], [class~='@4xl:table-cell'])) { padding-inline-end: 0; } }
+  @container (width < 48rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'], [class~='@5xl:table-cell'], [class~='@4xl:table-cell'], [class~='@3xl:table-cell'])) { padding-inline-end: 0; } }
+  @container (width < 42rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'], [class~='@5xl:table-cell'], [class~='@4xl:table-cell'], [class~='@3xl:table-cell'], [class~='@2xl:table-cell'])) { padding-inline-end: 0; } }
+  @container (width < 36rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'], [class~='@5xl:table-cell'], [class~='@4xl:table-cell'], [class~='@3xl:table-cell'], [class~='@2xl:table-cell'], [class~='@xl:table-cell'])) { padding-inline-end: 0; } }
+  @container (width < 32rem) { & :is(th, td):nth-last-child(1 of :not([class*=':table-cell'])) { padding-inline-end: 0; } }
+  & :where(td:first-child) { position: relative; background-color: inherit; }
   /* 채워진 행(hover·고른 행)에만 그린다. 늘 두면 보이지 않아도 표의 넘침 폭(scrollWidth)이 16px 늘었다. */
-  & :where(tr:hover, tbody:hover > tr, tr.bg-surface-hover) > :where(td:first-child)::before,
-  & :where(tr:hover, tbody:hover > tr, tr.bg-surface-hover) > :where(td:last-child)::after {
+  & :where(tr:hover, tbody:hover > tr, tr.bg-surface-hover, tr:has(> td:first-child input:checked)) > :where(td:first-child)::before,
+  & :where(tr:hover, tbody:hover > tr, tr.bg-surface-hover, tr:has(> td:first-child input:checked)) > :where(td:first-child)::after {
     content: '';
     position: absolute;
     inset-block: 0;
@@ -270,7 +277,7 @@
     pointer-events: none;
   }
   & :where(td:first-child)::before { inset-inline-end: 100%; }
-  & :where(td:last-child)::after { inset-inline-start: 100%; }
+  & :where(td:first-child)::after { inset-inline-start: 100cqw; }
 }
 
 /* 행(목록 항목·그리드 행)의 hover·누름 채움만 양옆 16px 바깥으로 잇는다. 행 자체와 구분선은 본문 폭 안에 있고 글자는 정렬선에 선다.
@@ -306,6 +313,11 @@
     forced-color-adjust: none;
     background-color: CanvasText;
   }
+}
+/* 꺾쇠의 나아가는 폭을 0으로 만들고 그 자리(24px)를 링크의 패딩으로 비운다: 이름이 줄을 꽉 채우면 꺾쇠만 다음 줄로 떨어졌다. */
+a[data-row-link]:not(.flex) {
+  padding-inline-end: 1.5rem;
+  &::after { margin-inline-end: -1.5rem; }
 }
 /* 상태 모양·레벨과 이름을 나란히 놓은 flex 링크: 꺾쇠도 flex 칸이라 gap이 이미 8px이고 vertical-align이 듣지 않는다.
    여백을 빼고 다른 표의 꺾쇠와 같은 높이로 첫 줄에 세운다. 그대로 두면 간격이 16px이고 꺾쇠가 글자 기준선 위로 떴다. */

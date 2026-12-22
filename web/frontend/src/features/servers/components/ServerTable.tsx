@@ -28,13 +28,7 @@ const METRIC_SOURCE: Record<ServerMetric, ServerCapability> = {
 function Value({ row, metric, render }: { row: ServerRow; metric: ServerMetric; render: (value: number) => ReactNode }) {
   const value = row[metric];
   if (value !== undefined) return render(value);
-  if (row.unavailable.includes(metric)) {
-    return (
-      <Tooltip content="확인 불가" focusable>
-        <span className="inline-flex align-middle text-text-muted"><RefreshCwOff aria-hidden="true" /><span className="sr-only">확인 불가</span></span>
-      </Tooltip>
-    );
-  }
+  if (row.unavailable.includes(metric)) return UNAVAILABLE;
   if (row.capabilities[METRIC_SOURCE[metric]] === null) return <span className="sr-only">미연결</span>;
   return <NoValue reason={emptyReason(row, metric)} className="text-text-faint" />;
 }
@@ -61,24 +55,34 @@ function Usage({ value }: { value: number }) {
         {percent(value, 1)}
         <span className="flex w-2 shrink-0">{over && <><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></>}</span>
       </span>
-      <span aria-hidden="true" className="relative h-1 min-w-0 flex-1 rounded-full @max-5xl:hidden bg-border-strong forced-colors:outline">
+      <span aria-hidden="true" className="relative h-1 w-9 shrink-0 rounded-full @max-5xl:hidden bg-border-strong forced-colors:outline">
         <span className={`absolute inset-y-0 left-0 rounded-full ${usageFill(value)}`} style={{ width: `${Math.min(100, value)}%` }} />
       </span>
     </span>
   );
 }
 
-export function ServerTable({ rows, matches, buckets }: {
+/** 불러오지 못한 칸: 빈 칸(연결하지 않음)·`-`(아직 없음)와 갈리는 표시. */
+const UNAVAILABLE = (
+  <Tooltip content="확인 불가" focusable>
+    <span className="inline-flex align-middle text-text-muted"><RefreshCwOff aria-hidden="true" /><span className="sr-only">확인 불가</span></span>
+  </Tooltip>
+);
+
+export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
   rows: ServerRow[];
   /** 서버 이름이 아니라 소속 대상이 검색어와 일치한 경우, 일치한 대상의 이름 */
   matches: ReadonlyMap<string, string[]>;
   /** 모니터별 24시간 버킷(업타임 띠). 없으면 띠 없이 업타임만 보인다. */
   buckets: Record<string, ServiceHistoryPoint[]>;
+  /** 버킷을 불러오지 못한 모니터. 띠 자리에 `확인 불가`를 둔다: 말없이 사라지면 연결하지 않은 서버와 같아 보였다. */
+  bucketsFailed: ReadonlySet<string>;
 }) {
   const usage = (metric: 'cpu' | 'memory' | 'disk') => (row: ServerRow) => <Value row={row} metric={metric} render={(value) => <Usage value={value} />} />;
   // 숫자와 띠 모두 가장 낮은(나빴던) 모니터 기준이다. 서버 상태가 가장 나쁜 대상을 따르는 것과 같다.
   const strip = (row: ServerRow, className: string) => {
     const series = row.targets.monitors.map((monitor) => buckets[monitor.id]).filter(Boolean);
+    if (row.targets.monitors.some((monitor) => bucketsFailed.has(monitor.id))) return UNAVAILABLE;
     return series.length > 0 ? <UptimeStrip buckets={worstBuckets(series)} className={className} /> : null;
   };
   // 띠와 숫자는 기간이 달라 열을 가른다: `24시간` 열(띠 + 그 아래 24시간 업타임) | `업타임 · 90일` 열(대표 숫자, DESIGN.md §4.5).
@@ -124,6 +128,9 @@ export function ServerTable({ rows, matches, buckets }: {
       { key: 'server', label: '서버', className: 'align-top', render: (row) => {
         const matched = matches.get(row.server.id) ?? [];
         const connection = connectionLine(row);
+        const foldedWhy = row.cause?.text ?? (row.state === 'idle' ? connection : undefined);
+        // 접은 수치가 업타임뿐이면 업타임 열이 보이는 폭(@2xl)부터 묶음도 숨는다: 빈 묶음의 위 여백 8px이 남아 행 높이가 갈렸다.
+        const foldedUntil = row.disk !== undefined && overUsage(row.disk) ? '@6xl:hidden' : row.cpu === undefined && row.memory === undefined ? '@2xl:hidden' : '@4xl:hidden';
         return <div className="flex min-w-0 gap-lead">
           {/* 모양은 이름 첫 줄의 가운데에 선다(20px 줄). */}
           <span className="flex h-5 shrink-0 items-center"><StatusShape tone={row.state} /></span>
@@ -133,8 +140,8 @@ export function ServerTable({ rows, matches, buckets }: {
               <Link data-row-link to={serverPath(row.server.id)} className="block min-w-0 flex-1 wrap-anywhere type-label text-text">{row.server.name}</Link>
               <span className={`shrink-0 type-label @lg:hidden ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
             </div>
-            {/* 연결 줄이 숨는 폭이라 연결 줄과 같은 말(`연결한 대상 없음`)이어도 원인으로 쓴다: 대기의 까닭이 이 줄뿐이다. */}
-            {row.cause && !foldedCause(row, row.cause.text) && <div className="@lg:hidden"><Tooltip content={row.cause.text} overflow><p className="mt-intra line-clamp-1 wrap-anywhere type-caption-stack text-text-muted">{row.cause.text}</p></Tooltip></div>}
+            {/* 연결 줄이 숨는 폭이라 원인이 없는 대기는 연결 줄(`연결한 대상 없음`, `Docker Collector 설치 대기`)을 까닭으로 쓴다. */}
+            {foldedWhy && !foldedCause(row, foldedWhy) && <div className="@lg:hidden"><Tooltip content={foldedWhy} overflow><p className="mt-intra line-clamp-1 wrap-anywhere type-caption-stack text-text-muted">{foldedWhy}</p></Tooltip></div>}
             {matched.length > 0 && <Truncate as="p" text={matched.join(', ')} className="mt-intra type-caption-stack text-text" />}
             {/* 연결 줄과 접은 수치는 다른 정보라 두 묶음이다: 연결(방식, 미연결 기능)은 이름 아래 4px, 수치는 그 아래 8px.
                 한 묶음에 4px로 쌓으면 원인·연결·수치가 한 덩어리로 읽혔다. 접은 값이 없는 폭에서는 묶음째 숨긴다: 빈 묶음의 위 여백 8px이 행 높이를 59·67px로 갈랐다. */}
@@ -144,12 +151,14 @@ export function ServerTable({ rows, matches, buckets }: {
             </Tooltip></div>
             {/* div다: 업타임 띠(div)가 들어가므로 p면 중첩이 잘못된다. */}
             {/* 1열에서 보일 값(업타임, 기준을 넘은 수치)이 없으면 묶음째 숨긴다: 숨은 칸만 남은 묶음이 8px 위 여백을 남겼다. */}
-            <div className={`mt-label flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint empty:hidden ${row.disk !== undefined && overUsage(row.disk) ? '@6xl:hidden' : '@4xl:hidden'} ${row.uptime === undefined && ![row.cpu, row.memory, row.disk].some((value) => value !== undefined && overUsage(value)) ? '@max-lg:hidden' : ''}`}>
+            <div className={`mt-label flex flex-wrap items-center gap-x-3 gap-y-1 type-caption-stack text-text-faint empty:hidden ${foldedUntil} ${row.uptime === undefined && ![row.cpu, row.memory, row.disk].some((value) => value !== undefined && overUsage(value)) ? '@max-lg:hidden' : ''}`}>
               {/* 띠는 칸 36개와 1px 간격이라 72px보다 좁아지지 않는다. */}
-              {/* 이름 칸이 좁으면(밀기 패널을 연 1440) 띠가 줄어든다: 글자를 다음 칸(상태) 위로 밀어 겹쳤다. */}
-              {row.uptime !== undefined && <span className="flex min-w-0 flex-1 items-center gap-2 @2xl:hidden">
-                <span className="flex min-w-0 max-w-26.75 flex-1">{strip(row, 'w-full')}</span>
-                <span className="shrink-0 whitespace-nowrap tabular-nums text-text-muted">업타임 {percent(row.uptime, 2)}</span>
+              {/* 묶음의 기준 폭은 제 내용이라 자리가 없으면 옆 수치가 다음 줄로 내려간다(기준 폭이 0일 때는 `CPU`와 겹쳤다).
+                  한 줄을 다 써도 좁은 이름 칸(밀기 패널을 연 1440)에서만 띠가 줄어든다. */}
+              {row.uptime !== undefined && <span className="flex max-w-full min-w-0 items-center gap-2 @2xl:hidden">
+                <span className="flex w-26.75 min-w-0">{strip(row, 'w-full')}</span>
+                {/* 24시간 띠 옆이라 숫자도 24시간이다(§4.8). 24시간 값이 없을 때만 90일 값을 기간과 함께 쓴다. */}
+                <span className="shrink-0 whitespace-nowrap tabular-nums text-text-muted">{row.uptime24h !== undefined ? `업타임 ${percent(row.uptime24h, 2)}` : `90일 업타임 ${percent(row.uptime, 2)}`}</span>
               </span>}
               {folded('CPU', row.cpu, '@4xl:hidden')}
               {folded('메모리', row.memory, '@4xl:hidden')}
