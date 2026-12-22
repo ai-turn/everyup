@@ -145,8 +145,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const flags = metricFlags(meta);
   // 격자의 다중 시리즈는 선 끝 이름표다(칩 범례는 플롯 높이의 35%를 차지했다). 넷 이상이면 가장 나쁜(규칙이 없으면 가장 큰) 셋만
   // 팔레트 색과 이름표로 그리고, 나머지는 회색 가는 선 묶음에 `그 밖 N개` 하나다. 시리즈별 값은 상세 보기의 표가 맡는다.
-  const named = expanded || series.length <= 3 ? series
-    : [...latest].sort((a, b) => (worstOf([a, b], rules) === a ? -1 : 1)).slice(0, 3).map(entry => entry.item);
+  const ranked = [...latest].sort((a, b) => (worstOf([a, b], rules) === a ? -1 : 1));
+  const named = expanded || series.length <= 3 ? series : ranked.slice(0, 3).map(entry => entry.item);
   const plotSeries = series.map((item, index) => {
     const rank = named.indexOf(item);
     const slot = expanded ? index : rank;
@@ -157,11 +157,11 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const rest = totalSeries - named.length;
   const restKey = plotSeries.find(item => item.muted)?.key;
   const ends = single || expanded ? [] : [
-    ...plotSeries.filter(item => !item.muted).map(item => {
-      const value = latest.find(entry => entry.item.key === item.key)?.value;
-      return { key: item.key, text: value === undefined ? item.label : `${item.label} ${formatValue(value)}`, swatch: { color: item.color, dash: item.dash } };
+    ...ranked.flatMap(({ item, value }) => {
+      const plotted = plotSeries.find(series => series.key === item.key);
+      return plotted && !plotted.muted ? [{ key: plotted.key, text: `${plotted.label} ${formatValue(value)}`, swatch: { color: plotted.color, dash: plotted.dash } }] : [];
     }),
-    ...(rest > 0 && restKey ? [{ key: restKey, text: `그 밖 ${rest}개`, swatch: { color: theme.tickColor } }] : []),
+    ...(rest > 0 && restKey ? [{ key: restKey, text: `그 밖 ${rest}개`, swatch: { color: theme.tickColor }, collapsedCount: rest }] : []),
   ];
 
   return (
@@ -311,7 +311,7 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
   unit: string; theme: ChartTheme; window: [number, number]; maxValue: number;
   thresholds: AlertRule[]; breach?: { value: number; color: string; event: ChartEvent };
   /** 선 끝 이름표(격자의 다중 시리즈). key는 이름표가 붙을 시리즈다. */
-  ends: { key: string; text: string; swatch: { color: string; dash?: string } }[];
+  ends: { key: string; text: string; swatch: { color: string; dash?: string }; collapsedCount?: number }[];
 }) {
   const gradientId = useId().replace(/[^\w-]/g, '');
   const setTime = useTimeCursor();
@@ -374,7 +374,7 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
       </ResponsiveContainer>
       <ChartAnnotations inset={INSET} x={[from, to]} y={yAxis.domain} event={breach?.event}
         curves={curves} lines={ruleLabels(thresholds, unit, formatValue)} spans={gap ? [gap] : []}
-        ends={ends.map(end => ({ id: end.key, text: end.text, swatch: end.swatch, points: curves[series.findIndex(item => item.key === end.key)] }))} />
+        ends={ends.map(({ key, ...label }) => ({ ...label, id: key, points: curves[series.findIndex(item => item.key === key)] }))} />
       <TimeReadout from={from} to={to} rows={rows} series={series} theme={theme} unit={unit} format={formatValue} inset={INSET} tolerance={tolerance} showBox={pointer || kbd.index !== null} />
       <ChartKeyboardReadout srOnly>
         {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${item.label} ${Number.isFinite(kbdRow[item.key]) ? withUnit(formatValue(kbdRow[item.key]), unit) : '-'}`).join(', ')}`}

@@ -14,6 +14,7 @@ const ROUTES = [
   `./servers/${EDGE}/logs`,
   `./servers/${EDGE}/api`,
   `./servers/${EDGE}/metrics`,
+  './servers/server_mock_batch_host_01/metrics',
   `./servers/${EDGE}/monitors/uptime_mock_store`,
   `./servers/${EDGE}/apps/observed_mock_orders?tab=logs`,
   `./servers/${EDGE}/apps/observed_mock_orders?tab=requests`,
@@ -105,6 +106,7 @@ test.describe('1280x768 sidebar', () => {
  * 1) grid·flex-wrap 안에서 top이 같은 카드끼리 높이가 1px 안에서 같다. 2) 그 카드들의 첫 플롯은 top·height가 1px 안에서 같다.
  * 3) 형제 카드의 상자가 겹치지 않는다. 4) 말줄임으로 실제 잘린 글자는 title·힌트(Tooltip overflow → data-hint)·링크/버튼 이름이 있다.
  * 5) 짧은 낱말이 글자 단위로 쪼개지지 않는다(줄 수 > 글자 수/3, 또는 폭 1.5em 미만에 4자 이상).
+ * 6) 한 차트의 이름표 상자끼리 겹치지 않는다.
  */
 function layoutProblems(page: Page) {
   return page.evaluate(() => {
@@ -143,6 +145,16 @@ function layoutProblems(page: Page) {
       for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) {
         const a = cards[i].getBoundingClientRect(), b = cards[j].getBoundingClientRect();
         if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) found.push(`overlap ${label(cards[i])} | ${label(cards[j])}`);
+      }
+    }
+    for (const chart of document.querySelectorAll('#main-content [data-chart-annotations]')) {
+      const labels = [...chart.querySelectorAll('[data-chart-label]')].filter(visible);
+      const boxes = labels.map(el => el.getBoundingClientRect());
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        if (Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top)) {
+          found.push(`chart label overlap ${label(labels[i])} | ${label(labels[j])}`);
+        }
       }
     }
     for (const el of document.querySelectorAll<HTMLElement>('#main-content *')) {

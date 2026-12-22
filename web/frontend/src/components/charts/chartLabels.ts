@@ -14,7 +14,7 @@ export interface SpanLabel { id: string; x1: number; x2?: number; text: string; 
  * 선 하나의 이름표(지난주, 수신·송신) — 선 끝(안 되면 시작)에 단다. `swatch`는 글자 앞에 그 선의 색·파선을 그린 견본이다:
  * 120px 작은 차트에서는 이름표가 다른 선 옆에 놓이기도 해서, 선 모양으로 짝을 맞춘다. 끝 값은 `text`에 붙인다(`수신 3.20`).
  */
-export interface EndLabel { id: string; text: string; points: Point[]; tone?: LabelTone; swatch?: { color: string; dash?: string } }
+export interface EndLabel { id: string; text: string; points: Point[]; tone?: LabelTone; swatch?: { color: string; dash?: string }; collapsedCount?: number }
 export type Point = [t: number, value: number | null | undefined];
 
 export interface Box { left: number; top: number; width: number }
@@ -156,9 +156,9 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     return { ...box, label };
   });
 
-  const ends = (frame.ends ?? []).flatMap((label) => {
+  const endAnchor = (label: EndLabel) => {
     const run = toPixels(frame, label.points).flat();
-    if (!run.length) return [];
+    if (!run.length) return null;
     const w = Math.min(textWidth(label.text) + (label.swatch ? SWATCH_W : 0), width);
     const [ex, ey] = run[run.length - 1];
     const [sx, sy] = run[0];
@@ -174,11 +174,64 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
       { at: [ex, ey], box: { left: ex - w, top: ey - LABEL_H - 3 - lift, width: w } }, ...(lift ? [] : [{ at: [ex, ey], box: { left: ex - w, top: ey + 3, width: w } }]),
       { at: [sx, sy], box: { left: sx, top: sy - LABEL_H - 3 - lift, width: w } }, ...(lift ? [] : [{ at: [sx, sy], box: { left: sx, top: sy + 3, width: w } }]),
     ]).map(({ at, box: b }) => ({ at, box: { ...b, left: Math.max(0, Math.min(width - w, b.left)) } }));
-    const own = candidates.filter(({ at: [x, y], box: b }) => ownNearest(b, x, y)).map(({ box: b }) => b);
-    const box = { ...pick(own.some(fits) ? own : candidates.map(({ box: b }) => b)) };
-    placed.push(box);
-    return [{ ...box, label }];
-  });
+    const [endAbove, , startAbove] = candidates;
+    return { label, candidates, edges: [endAbove, startAbove], ownNearest, ey };
+  };
 
-  return { spans, lines, ends, rows: Math.max(1, ...spans.map((s) => Math.round((s.top - PAD) / (LABEL_H + PAD)) + 1)) };
+  // 아래 이름표부터 위로 가며 놓을 수 있는 가장 낮은 자리를 잡아 둔 뒤, 위에서부터 자리를 고른다.
+  // 먼저 고른 이름표가 아래 이름표의 자리를 빼앗지 않는다. 모두 놓을 수 없으면 undefined다.
+  const placeEnds = (labels: EndLabel[]): Placed<EndLabel>[] | undefined => {
+    const anchors = labels.flatMap((label) => {
+      const anchor = endAnchor(label);
+      return anchor ? [anchor] : [];
+    }).sort((a, b) => a.ey - b.ey);
+    const gap = LABEL_H + PAD;
+    const topLimit = -(frame.overflowTop ?? 0);
+    const free = (box: Box) => fits(box) && !placed.some((other) => overlaps(box, other));
+    const atTop = ({ edges }: typeof anchors[number], top: number) =>
+      edges.map(({ at, box }) => ({ at, box: { ...box, top } }))
+        .filter(({ box }) => free(box));
+    const latest = new Map<string, number>();
+    let ceiling = height - LABEL_H;
+    for (const anchor of [...anchors].reverse()) {
+      while (ceiling >= topLimit && !atTop(anchor, ceiling).length) ceiling--;
+      if (ceiling < topLimit) return undefined;
+      latest.set(anchor.label.id, ceiling);
+      ceiling -= gap;
+    }
+
+    let floor = topLimit;
+    return anchors.map(anchor => {
+      const { label, candidates, ownNearest } = anchor;
+      const maxTop = latest.get(label.id)!;
+      const available = candidates.filter(({ box }) => box.top >= floor && box.top <= maxTop && free(box));
+      if (!available.length) {
+        // 선 끝에서 가장 가까운 높이부터 한 칸씩 멀어지며 찾는다.
+        const desired = Math.max(Math.ceil(floor), Math.min(maxTop, Math.round(candidates[0].box.top)));
+        for (let offset = 0; !available.length && offset <= maxTop - floor; offset++) {
+          if (desired - offset >= floor) available.push(...atTop(anchor, desired - offset));
+          if (offset > 0 && desired + offset <= maxTop) available.push(...atTop(anchor, desired + offset));
+        }
+        if (!available.length) available.push(...atTop(anchor, maxTop));
+      }
+      const own = available.filter(({ at: [x, y], box }) => ownNearest(box, x, y));
+      const box = pick((own.length ? own : available).map(({ box }) => box));
+      floor = box.top + gap;
+      return { ...box, label };
+    });
+  };
+
+  // 호출부는 우선순위가 높은 것부터 넘긴다. 위아래 순서와는 별개다: `미만` 규칙에서는 낮은 값이 먼저다.
+  // 하나뿐인 이름표는 합칠 것이 없으므로 `그 밖 1개`로 바꾸지 않는다.
+  const endLabels = frame.ends ?? [];
+  const named = endLabels.filter(label => !label.collapsedCount);
+  const remainder = endLabels.find(label => label.collapsedCount);
+  let ends = placeEnds(endLabels);
+  for (let count = named.length - 1; !ends && endLabels.length > 1 && count >= 0; count--) {
+    const collapsedCount = (remainder?.collapsedCount ?? 0) + named.length - count;
+    const summary = { ...(remainder ?? named[count]), id: 'remainder', text: `그 밖 ${collapsedCount}개`, swatch: remainder?.swatch, collapsedCount };
+    ends = placeEnds([...named.slice(0, count), summary]);
+  }
+
+  return { spans, lines, ends: ends ?? [], rows: Math.max(1, ...spans.map((s) => Math.round((s.top - PAD) / (LABEL_H + PAD)) + 1)) };
 }
