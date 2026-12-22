@@ -29,7 +29,6 @@ colors:
   chart-3: "#a06e14"
   chart-4: "#6a6a74"
   chart-5: "#1d7fa3"
-  deploy-marker: "#1f5ce4"
   uptime-ok: "#1f8f5a"
   uptime-fail: "#cf3a3a"
   uptime-no-data: "#dfdfe3"
@@ -196,7 +195,6 @@ React 19 · Tailwind v4 · Recharts 3. 이 문서가 **디자인 규약의 SSOT*
 | wait | `bg-wait` | 대기·일시 중지·모름, 사용자가 멈춘 대상의 채움 | `#70707a` | `#80808a` |
 | fill-neutral | `bg-fill-neutral` | 상태를 말하지 않는 채움: 기준 안의 사용률 막대(§5.3, 2026-12-20). 값은 `text-faint`와 같지만 글자 토큰을 채움으로 빌려 쓰지 않게 이름을 따로 둔다. 트랙 `border-strong` 위 3:1 | `#6a6a74` | `#8b8b94` |
 | chart-1 ~ chart-5 | `var(--chart-N)` | 차트 시리즈(§1.6) | | |
-| deploy-marker | `var(--deploy-marker)` | 차트의 배포 표시선. 강조색은 주인공 선 몫이라 구현 때 `text-muted` 값으로 옮긴다(§10) | accent | accent |
 | incident-band | `bg-incident-band` | 차트의 장애 구간 띠(안의 이름표 `crit-text` 4.5:1, 띠는 카드 위 1.15:1) | crit 14% | crit 18% |
 | uptime-ok · uptime-fail · uptime-no-data | | 업타임 체크 막대 | ok · crit · `#dfdfe3` | ok · crit · `#34343a` |
 
@@ -1107,8 +1105,10 @@ const { rows, gaps } = splitGaps(data);              // 행마다 t(epoch ms)
 | `splitGaps` `fillBuckets` | 공백·빈 버킷 |
 | `rangeAreas` `thresholdLines` `ruleLabels` `gapNote` `areaGradient` `OPERATOR_LABEL` | 공백 음영, 알림 임계값 점선(색은 규칙 심각도), 알림 규칙선 이름표(`경고 알림 > 80%`), 수집 공백 이름표, 채움 그라데이션, 임계값 연산자 기호 |
 | `ChartAnnotations` `ChartSpanRow` `placeLabels` | 겹친 표시의 이름표 층(플롯 위 HTML), 플롯 위 줄의 시각 이름표(링크 가능), 이름표 자리 계산(곡선·막대·다른 선·다른 이름표를 피한다, 단위 테스트) |
-| `lineProps(color, theme)` `areaProps(gradientId)` | 시리즈 |
-| `SERIES` `getSeriesPalette` | 색 |
+| `tierLine(tier, theme, dash?)` `tierLabel(tier, dash?)` `tierStyle(tier, dash?)` `compareTier(i)` | 선 단계(§1.6). `tier`는 `'hero'` · `1` · `2` · `3` · `'rest'`이고 화면 코드는 색·굵기를 정하지 않는다. `tierLine`은 `<Line>` 속성, `tierLabel`은 선 끝 이름표의 글자색(주인공만 `strong` = `text`)과 견본, `tierStyle`은 툴팁 견본처럼 Line 밖에서 쓰는 색·파선, `compareTier(i)`는 i번째 비교 선의 단계(넷째부터 `'rest'`) |
+| `HeroGlow` `SELECTED_AREA` | 주인공 선의 번짐(아래 "주인공 선의 번짐"), 고른 구간 `ReferenceArea` 속성(`text` 8% + `control-border`) |
+| `lineProps(color, theme)` `areaProps(gradientId)` | 시리즈(단계 밖의 선: 오류율 등) |
+| `SERIES` `getSeriesPalette` | 색(`getSeriesPalette`는 메트릭 상세 보기의 여러 시리즈에만) |
 | `getSeriesDash` `medianStep` | 네 번째 시리즈부터 선 모양, 표본 간격 중앙값 |
 | `useChartKeyboard` | 차트 Tab 진입 + 좌우·Home·End 시점 선택 |
 | `CHART_INITIAL_DIMENSION` | ResponsiveContainer 첫 그림 크기(경고 방지) |
@@ -1120,7 +1120,7 @@ const { rows, gaps } = splitGaps(data);              // 행마다 t(epoch ms)
 **룩 (Grafana풍 2026-07-10 확정, 2026-09-24 개정)**
 - `monotoneX` 라인(굵기는 §1.6), 둥근 캡, dot 없음. monotoneX는 모든 표본점을 정확히 지나고 점 사이에서 튀어나가지 않는다. 2026-09-24에 잠깐 직선(`linear`)으로 바꿨다가 되돌렸다 — 30분 간격처럼 성긴 표본에서 각진 꺾은선이 되어 *"초등학생이 그린 것 같다"*는 피드백을 받았다
 - 라인 아래 채움은 **위 20% → 바닥 0% 그라데이션**(`areaGradient`), **주인공 선에만**(2026-12-22, 그전 "시리즈가 1개일 때만"). 평면 10% 채움은 값이 높을수록 차트 전체를 덮는 파란 판이 됐고, 채움이 겹치면 탁해진다(Read 파랑 + Write 주황 = 갈색). 중립 선에는 채움이 없다
-- **주인공 선의 번짐** (2026-12-22, 유리 효과·색 번짐 금지의 유일한 예외). 조건을 모두 갖출 때만 그린다: 그 화면의 주인공 차트의 주인공 선이다 · 어두운 테마다(밝은 테마에서는 번짐이 얼룩이 된다) · 실선이다(파선·스파크라인·표 칸 추이에는 없다) · 선이 상태색으로 바뀐 구간이 아니다. 모양은 같은 경로를 4px 굵기, 불투명도 45%, `feGaussianBlur stdDeviation 7`로 선 아래에 한 번 더 그린다. 카드 밖으로 번지지 않게 플롯 안에서 자른다. `prefers-reduced-transparency`·강제 색상 모드에서는 그리지 않는다
+- **주인공 선의 번짐** (2026-12-22, 유리 효과·색 번짐 금지의 유일한 예외). 조건을 모두 갖출 때만 그린다: 그 화면의 주인공 차트의 주인공 선이다 · 어두운 테마다(밝은 테마에서는 번짐이 얼룩이 된다) · 실선이다(파선·스파크라인·표 칸 추이에는 없다) · 선이 상태색으로 바뀐 구간이 아니다. 모양은 같은 경로를 4px 굵기, 불투명도 45%, `feGaussianBlur stdDeviation 7`로 선 아래에 한 번 더 그린다. 카드 밖으로 번지지 않게 플롯 안에서 자른다. `prefers-reduced-transparency`·강제 색상 모드에서는 그리지 않는다. 구현은 `<HeroGlow id dataKey />`(`charts/HeroGlow.tsx`)다: 주인공 `<Line>` 바로 앞에 두면 필터 영역을 플롯(`usePlotArea`)으로 잡은 흐린 선을 그리고, 테마·접근성 조건은 `index.css`의 `chart-hero-glow` 유틸리티가 맡는다
 - 주인공 선은 2px, 나머지는 1.5px이다(§1.6)
 - 수평 실선 그리드만 (`vertical: false`, opacity 0.55)
 - 눈금은 `0.75rem`(12px, 브라우저 글자 크기 설정을 따른다) medium + `tabular-nums`, 축선·틱선 없음
@@ -1143,7 +1143,7 @@ const { rows, gaps } = splitGaps(data);              // 행마다 t(epoch ms)
 - **나란한 차트는 크로스헤어를 공유한다** (`syncId`). 툴팁 상자는 마우스가 있는 차트에만 띄운다
 - **지연 백분위는 주인공 하나와 중립 단계로 가른다** (2026-12-22, 그전에는 모두 `chart-1`에 선 모양만 달랐다): p95가 주인공(`accent` 2px 실선), p50은 `text-muted` 1.5px 실선, p99는 `text-faint` `2 2` 파선이다(요청 추이는 p50과 p95에 선 끝 이름표를 달고 지난주 p95를 `text-faint` `4 3` 파선으로 함께 표시한다). 업타임 응답 시간은 평균이 주인공이고 p95가 `text-muted` `6 3` 파선이다. 같은 측정의 백분위이고, chart-2·3은 상태색과 닮았다(§1.6). 지난주 선(회색 `4 3`)과도 모양이 다르다. 선 끝 이름표·툴팁·상세 보기 표의 견본이 같은 선 모양을 그린다. p99는 꼬리 지연, 장애 전조가 가장 먼저 보이는 선이다
 - **지난주 같은 시간은 회색 점선이다** (`tickColor`, `strokeDasharray="4 3"`, 요청 추이 2026-09-30) — 지금 그리는 지표의 7일 전 값(지연은 p99)을 겹친다. 알림을 넘지 않고 서서히 나빠진 것을 드러내는 선이다. 선 끝 이름표 `지난주`(두 단 각각, 막대를 덮지 않는 자리), 툴팁에 한 줄. 7일 전 데이터가 없으면 선도 이름표도 없다
-- **배포는 세로 실선이다** (`SERIES.deploy`(`deploy-marker`, 구현 때 `text-muted` 값) 1.5px, 요청 추이 2026-09-30) — "배포 전이냐 후냐"를 한눈에 가르는 선. 무엇이 바뀌었는지는 그 버킷 툴팁의 `footer`가 말한다(`17:47 api · 배포 api:1.4.1 → api:1.4.2`, 이미지가 같으면 `재시작`) — 선이 가늘어 따로 hover할 수 없다. 이름은 플롯 위 줄의 선 꼭대기 이름표 `배포`다(라벨 없이 범례 칩만 있을 때 고른 구간이나 커서처럼 보였다). Docker 서비스만 — Direct 서비스는 배포를 알 수 없다
+- **배포는 세로 실선이다** (`SERIES.deploy` = `text-muted` 1.5px, 2026-12-22 `deploy-marker` 토큰 삭제, 요청 추이 2026-09-30) — "배포 전이냐 후냐"를 한눈에 가르는 선. 무엇이 바뀌었는지는 그 버킷 툴팁의 `footer`가 말한다(`17:47 api · 배포 api:1.4.1 → api:1.4.2`, 이미지가 같으면 `재시작`) — 선이 가늘어 따로 hover할 수 없다. 이름은 플롯 위 줄의 선 꼭대기 이름표 `배포`다(라벨 없이 범례 칩만 있을 때 고른 구간이나 커서처럼 보였다). Docker 서비스만 — Direct 서비스는 배포를 알 수 없다
 - ~~**기준선의 이름은 그림 밖, 카드 머리 둘째 줄이다**~~ (`thresholdKey`, 2026-12-05~2026-12-17) → 위 "겹친 표시에는 표시 위에 이름표". 이름표는 상태 기준 `확인 필요 70%`, 알림 규칙 `경고 알림 > 80%`(`ruleLabels`)다. 알림 규칙 이름표는 심각도가 있으면 글자로 적는다: 선 색만으로 심각도를 가르지 않는다. 메트릭 차트도 같은 이름표다(전에는 `기준 512MB`). 머리 둘째 줄에는 코어 수·용량만 남는다
 - **알림 임계값은 점선이다** (`thresholdLines`, 이름은 선 위 이름표). 색은 규칙의 심각도다: critical은 `crit`, warning은 `attn`. 경고 규칙과 70% 기준선은 같은 `attn`이지만 점선과 실선, 이름표 글자로 갈린다. 대상에 걸린 규칙만 — 전역 규칙은 어느 차트에서 왔는지 말할 수 없다. 단위가 맞는 차트에만 긋는다(인프라의 CPU·메모리·디스크 차트는 규칙과 같은 사용률 %라 긋고, 네트워크(MB/s)에는 규칙이 없다). Y 스케일에 임계값을 포함해 데이터보다 높아도 보이게 한다
 - **새로고침은 이전 차트를 유지한다.** 스켈레톤은 첫 로드와 보는 대상이 바뀔 때만
@@ -1962,8 +1962,8 @@ Docker 서버 개요에는 컨테이너 응답률의 90일 대표 수치와 일�
 
 `pnpm lint`(`scripts/check-design-rules.mjs`)가 금지 규칙을 0건으로, 부채 규칙을 래칫(현재 건수가 상한)으로 센다. 해결한 항목의 기록은 git 이력에 있다(2026-11-29 G안 재작성 전의 이 절).
 
-- **Linear 개정 구현** (2026-12-22): 이 문서는 개정했지만 코드는 아직 옛 모양이다. 구현 순서는 ① `tokens.css` 파생 토큰(§1.8 표)과 `index.css` 유틸리티(`bg-card`·`bg-raised`·`bg-float`·`bg-sunken`, `rounded-card`·`rounded-control`, `shadow-card`·`shadow-raised`·`shadow-float`, `hover-fill`) + `check-theme-contrast.mjs`에 새 면 추가 → ② `SELECTED_CELL`·`Button secondary`·`SegmentedControl`·`Tabs`·`FilterChips`·`choiceClass` → ③ `StatCard`·`ChartCard`·장애 배너·`HistorySummary` → ④ 사이드바(서버 상태 묶음 공용 훅, 서버 수)·`AppHeader` → ⑤ 차트 주인공·중립 단계(`chartTheme`, 선 속성, 번짐 필터) → ⑥ 표 행 44px(`ResourceTable`, `cell`, `ListRow`) → ⑦ 개요 재배치(§4.8) → ⑧ 나머지 화면(§4.14) → ⑨ `pnpm lint` 규칙(§9-21~26)이다. 단계마다 8개 테마 캡처와 `pnpm lint`를 함께 본다.
-- **`deploy-marker`·`accent-bg` 사용처**: 배포선은 `text-muted`로, `accent-bg`는 주인공 선 아래 채움으로만 줄인다(§1.2). 지금 코드의 다른 사용처는 ②·⑤ 단계에서 옮긴다.
+- **Linear 개정 구현** (2026-12-22): 이 문서는 개정했지만 코드는 아직 옛 모양이다. 구현 순서는 ① `tokens.css` 파생 토큰(§1.8 표)과 `index.css` 유틸리티(`bg-card`·`bg-raised`·`bg-float`·`bg-sunken`, `rounded-card`·`rounded-control`, `shadow-card`·`shadow-raised`·`shadow-float`, `hover-fill`) + `check-theme-contrast.mjs`에 새 면 추가 → ② `SELECTED_CELL`·`Button secondary`·`SegmentedControl`·`Tabs`·`FilterChips`·`choiceClass` → ③ `StatCard`·`ChartCard`·장애 배너·`HistorySummary` → ④ 사이드바(서버 상태 묶음 공용 훅, 서버 수)·`AppHeader` → ⑤ 차트 주인공·중립 단계(`chartTheme`, 선 속성, 번짐 필터) → ⑥ 표 행 44px(`ResourceTable`, `cell`, `ListRow`) → ⑦ 개요 재배치(§4.8) → ⑧ 나머지 화면(§4.14) → ⑨ `pnpm lint` 규칙(§9-21~26)이다. 단계마다 8개 테마 캡처와 `pnpm lint`를 함께 본다. ①~③은 #372, ⑤·⑥은 공용 2 PR에서 들어갔다. ⑤의 화면 적용은 요청 추이·업타임 응답 시간·인프라 2×2까지이고, 메트릭 격자의 중립 단계와 개요 주인공 차트는 ⑦·⑧에서 `tierLine`으로 옮긴다.
+- **`accent-bg` 사용처**: `accent-bg`는 주인공 선 아래 채움으로만 줄인다(§1.2). 배포선은 `text-muted`로 옮기고 `deploy-marker` 토큰을 지웠다(⑤). `accent-bg`의 다른 사용처(사이드바 현재 위치, `Select` 고른 항목, 명령 팔레트, 심각도 `정보` 배지 등)는 그 화면 단계에서 옮긴다.
 - **차트 패널 크기**: G안 시안의 차트는 축을 줄인 120px 패널이지만 지금은 모든 차트가 `ChartCard`(220px, 요약·범례 포함)다. 차트를 가볍게 바꿀 때 한꺼번에 바꾼다(§4.2).
 - **서버 단위 조작**: 시안의 `테스트 알림`·`장애 기록`·`일시 중지`(서버), `재시작`·`중지`(컨테이너)는 기능이 없어 두지 않았다.
 - **시안 기간 `7일`**: 차트 API가 1시간·6시간·24시간만 받는다.

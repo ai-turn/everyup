@@ -51,7 +51,6 @@
   --chart-3: #a06e14;
   --chart-4: #6a6a74;
   --chart-5: #1d7fa3;
-  --deploy-marker: #1f5ce4;
   --incident-band: rgba(207, 58, 58, 0.14);
   --uptime-ok: #1f8f5a;
   --uptime-fail: #cf3a3a;
@@ -100,7 +99,6 @@
   --chart-3: #d6a243;
   --chart-4: #8a8a93;
   --chart-5: #40b7cc;
-  --deploy-marker: #6b9dfb;
   --incident-band: rgba(239, 100, 97, 0.18);
   --uptime-ok: #3fb57a;
   --uptime-fail: #ef6461;
@@ -150,7 +148,6 @@
   --chart-3: #e34a00;
   --chart-4: #7b7e92;
   --chart-5: #0087c5;
-  --deploy-marker: #1e66f5;
   --incident-band: rgba(210, 15, 57, 0.14);
   --uptime-ok: #208500;
   --uptime-fail: #d20f39;
@@ -194,7 +191,6 @@
   --chart-3: #fab387;
   --chart-4: #9399b2;
   --chart-5: #89dceb;
-  --deploy-marker: #89b4fa;
   --incident-band: rgba(243, 139, 168, 0.2);
   --uptime-ok: #a6e3a1;
   --uptime-fail: #f38ba8;
@@ -207,7 +203,7 @@
 /* Dracula(공식 스펙, draculatheme.com/spec · dracula/visual-studio-code의 BGDark/BGDarker):
    bg=BGDark #21222c, bg-subtle=BGDarker #191a21, surface=Background #282a36, surface-hover·border=BGLight #343746,
    border-strong=Current Line #44475a, text=Foreground, wait=Comment, accent=Purple,
-   crit=Red, attn=Orange, ok=Green, chart-5·deploy-marker=Cyan. Pink·Yellow는 쓰지 않는다.
+   crit=Red, attn=Orange, ok=Green, chart-5=Cyan. Pink·Yellow는 쓰지 않는다.
    표면은 어두운 공식 배경 단계만 쓰고, 선명한 색은 상태·차트에만 둔다.
    보정: Comment(#6272a4)는 글자로 3.0:1이라 text-faint는 Comment를 밝힌 #94a0c1(hover 바탕 BGLight 위 4.5:1), text-muted는 Comment와 Foreground의 중간 #b1b9d2.
    text-faint는 명령 팔레트 선택 줄(accent-bg/surface) 위 4.5:1을 위해 한 단 더 밝혀 #97a3c4.
@@ -248,7 +244,6 @@
   --chart-3: #ffb86c;
   --chart-4: #8592b8;
   --chart-5: #8be9fd;
-  --deploy-marker: #8be9fd;
   --incident-band: rgba(255, 85, 85, 0.2);
   --uptime-ok: #50fa7b;
   --uptime-fail: #ff5555;
@@ -261,7 +256,7 @@
 /* Tokyo Night(night, folke/tokyonight.nvim): bg=bg #1a1b26, bg-subtle·surface=bg_dark #16161e(Mocha처럼 카드가 한 단 어둡다),
    surface-hover·border=bg_highlight #292e42, border-strong=fg_gutter #3b4261, text=fg, text-muted=fg_dark,
    wait=comment, control-border·chart-4=dark5 #737aa2, accent·focus=blue, crit=red, attn=yellow, ok=green,
-   chart-3=orange, chart-5=magenta, deploy-marker=cyan.
+   chart-3=orange, chart-5=magenta.
    보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 밝힌 #8e94b4(hover 바탕 bg_highlight 위 4.5:1).
    wait은 comment를 hover 바탕(surface-hover) 위 3:1까지 밝힌 #67709b(업타임 점검 칸 빗금이 그 위에 놓인다).
    surface-hover는 bg_highlight가 border와 같아 hover한 행의 경계가 사라져 border와 surface 사이 #242839로 낮췄다. */
@@ -297,7 +292,6 @@
   --chart-3: #ff9e64;
   --chart-4: #737aa2;
   --chart-5: #bb9af7;
-  --deploy-marker: #7dcfff;
   --incident-band: rgba(247, 118, 142, 0.2);
   --uptime-ok: #9ece6a;
   --uptime-fail: #f7768e;
@@ -310,7 +304,7 @@
 /* Gruvbox Dark(medium, morhetz/gruvbox): bg=bg0 #282828, bg-subtle·surface=bg0_h #1d2021, surface-hover·border=bg1 #3c3836,
    border-strong=bg2 #504945, text=fg1 #ebdbb2, text-muted=fg3 #bdae93, text-faint=fg4 #a89984를 밝힌 #aea08c,
    wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 hover 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598를 밝힌 #88a99c,
-   crit=bright red, attn=bright yellow, ok=bright green, chart-3=orange, chart-5=purple, deploy-marker=aqua.
+   crit=bright red, attn=bright yellow, ok=bright green, chart-3=orange, chart-5=purple. 
    보정: bright red(#fb4934)는 바탕 위 4.3:1이고 파괴 버튼(bg-crit text-bg)도 같은 쌍이라 crit·crit-text 둘 다 #fb5844로 밝혔다.
    fg4·bright blue·crit-text는 hover 바탕과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #ff8070).
    surface-hover는 bg1이 border와 같아 hover한 행의 경계가 사라져 border와 surface 사이 #363332로 낮췄다.
@@ -347,7 +341,6 @@
   --chart-3: #fe8019;
   --chart-4: #928374;
   --chart-5: #d3869b;
-  --deploy-marker: #8ec07c;
   --incident-band: rgba(251, 73, 52, 0.2);
   --uptime-ok: #b8bb26;
   --uptime-fail: #fb5844;
@@ -359,7 +352,7 @@
 
 /* Solarized Light(altercation/solarized): bg·surface=base3 #fdf6e3, bg-subtle=base2 #eee8d5, surface-hover=base3과 base2 사이 #f5efdc,
    text=base02 #073642, text-muted=base01 #586e75를 어둡게 한 #465b61(text-faint와 명도 0.03 이상 떨어지게), wait=base1, control-border=base00 #657b83,
-   crit=red, attn=yellow, ok=cyan, chart-1=blue, chart-2=green, chart-3=orange, chart-5=cyan, deploy-marker=violet.
+   crit=red, attn=yellow, ok=cyan, chart-1=blue, chart-2=green, chart-3=orange, chart-5=cyan. 
    ok가 green이 아닌 cyan인 이유: Solarized green(#859900)은 올리브색이라 yellow(#b58900)와 OKLab 거리 0.08로 상태 구분이 안 된다.
    보정(공식 강조·상태색이 base3 위 3~4.3:1이라 글자 역할만 어둡게 했다):
    text는 base01 대신 base02 — base01·base00·base1이 모두 4.5:1 언저리라 세 단 위계가 생기지 않는다.
@@ -403,7 +396,6 @@
   --chart-3: #cb4b16;
   --chart-4: #798686;
   --chart-5: #13958c;
-  --deploy-marker: #6c71c4;
   --incident-band: rgba(220, 50, 47, 0.14);
   --uptime-ok: #00857d;
   --uptime-fail: #d3302d;

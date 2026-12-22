@@ -3,8 +3,8 @@
  * 범례 칩 대신 표시 바로 위에 이름을 단다(2026-12-18 데스크톱 점검 P). 자리는 플롯 픽셀 좌표(왼쪽 위가 0,0)다.
  */
 
-/** 이름표 글자색. 선·띠의 색과 같은 뜻이다(심각=crit, 경고·확인 필요=attn, 나머지=muted). */
-export type LabelTone = 'crit' | 'attn' | 'muted';
+/** 이름표 글자색. 선·띠의 색과 같은 뜻이다(심각=crit, 경고·확인 필요=attn, 주인공 선=strong, 나머지=muted). */
+export type LabelTone = 'crit' | 'attn' | 'strong' | 'muted';
 
 /** 가로선(기준선·알림 규칙선) 이름표. `y`는 데이터 값이다. */
 export interface LineLabel { id: string; y: number; text: string; tone: LabelTone }

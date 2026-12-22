@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { edgeTickAnchor, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, niceTicks, niceYAxis, windowGaps } from './chartTheme';
+import { compareTier, edgeTickAnchor, getChartTheme, tierLabel, tierLine, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, niceTicks, niceYAxis, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -75,4 +75,15 @@ test('lineDots marks values a line cannot show, and the latest value', () => {
   expect(lineDots([1, 2, null, 3])).toEqual([null, null, null, 'isolated']);
   expect(lineDots([1, 2, 3, null])).toEqual([null, null, 'last', null]);
   expect(lineDots([null, null])).toEqual([null, null]);
+});
+
+describe('선 단계', () => {
+  it('주인공은 강조색 2px, 비교 선은 중립 1~3단을 거쳐 나머지 묶음이 된다', () => {
+    expect(tierLine('hero', getChartTheme())).toMatchObject({ stroke: 'var(--accent)', strokeWidth: 2, strokeDasharray: undefined });
+    expect([0, 1, 2, 3, 7].map(compareTier)).toEqual([1, 2, 3, 'rest', 'rest']);
+    expect(tierLine(3, getChartTheme())).toMatchObject({ stroke: 'var(--text-faint)', strokeWidth: 1.5, strokeDasharray: '4 3' });
+    expect(tierLine(3, getChartTheme(), '2 2').strokeDasharray).toBe('2 2');
+    expect(tierLabel('hero').tone).toBe('strong');
+    expect(tierLabel(1)).toEqual({ tone: 'muted', swatch: { color: 'var(--text-muted)', dash: undefined } });
+  });
 });

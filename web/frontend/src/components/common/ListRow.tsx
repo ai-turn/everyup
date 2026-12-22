@@ -5,7 +5,7 @@ import { Tooltip } from './Tooltip';
 
 // 두 줄 목록 — 개요의 현재 확인 필요·최근 장애 이력, Docker 환경의 장애 이력, 로그의 반복 패턴이 같이 쓴다.
 // 세로 위계(DESIGN.md §3.7): 항목 안 4 < 라벨 → 항목 8 < 제목 → 내용 16 < 항목 사이 20 ≤ 그룹 사이 24.
-// 행은 hover 채움 때문에 px-3 py-2.5를 갖고, 목록(`List`)이 그만큼 사방으로 펼쳐져(list-bleed) 글자는 본문 정렬선에,
+// 행은 hover 채움 때문에 px-3 py-2.5(한 줄 행은 py-3, 44px)를 갖고, 목록(`List`)이 그만큼 사방으로 펼쳐져(list-bleed) 글자는 본문 정렬선에,
 // 앞뒤 간격은 토큰 값 그대로 보인다. 누름은 버튼과 같은 surface-active다(터치에는 hover가 없다). 이전에는 화면마다 따로 만들어 항목 안 1~2px, 항목 사이 7~24px로 갈렸다.
 
 /**
@@ -37,7 +37,7 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
 }) {
   // 표지는 그리드로 앞 칸에 세우고 문서 순서는 제목 뒤에 둔다. 링크의 이름이 상태 단어(`장애 api-server …`)가 아니라 대상 이름으로 시작한다.
   const link = (
-    <Link to={to} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-md px-3 py-2.5 transition-colors hover:bg-surface-hover active:bg-surface-active">
+    <Link to={to} className={`-mx-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-3 ${detail == null ? 'py-3' : 'py-2.5'} transition-colors hover:bg-surface-hover active:bg-surface-active`}>
       <span className="col-start-2 row-start-1 flex items-baseline gap-3">
         <span className="min-w-0 flex-1 wrap-anywhere type-label text-text">{title}</span>
         {trailing != null && <span className="shrink-0 whitespace-nowrap type-caption tabular-nums text-text-muted has-[>svg]:-me-1.5 has-[>svg]:flex has-[>svg]:h-5 has-[>svg]:items-center has-[>svg]:self-start">{trailing}</span>}
@@ -52,7 +52,8 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
       )}
     </Link>
   );
-  return <li>{overflowText ? <Tooltip content={overflowText} overflow>{link}</Tooltip> : link}</li>;
+  // 행 사이는 표처럼 위 1px 선이다(§4.5). 선은 글자 정렬선 안(좌우 12px 들인 ::before)이고 hover 채움(네모)만 바깥 12px까지 나간다. 한 줄 행은 44px(py-3).
+  return <li className="relative px-3 [&+&]:before:absolute [&+&]:before:inset-x-3 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border">{overflowText ? <Tooltip content={overflowText} overflow>{link}</Tooltip> : link}</li>;
 }
 
 /**
