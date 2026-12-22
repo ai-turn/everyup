@@ -5,7 +5,7 @@ import { formatTimeTick } from './chartTheme';
 import { edgeAnchor, type ChartEvent } from './chartMarks';
 import { LABEL_H, placeLabels, type EndLabel, type LabelTone, type Box, type LineLabel, type Point, type SpanLabel } from './chartLabels';
 
-const TONE: Record<LabelTone, string> = { crit: 'text-crit-text', attn: 'text-attn-text', muted: 'text-text-muted' };
+const TONE: Record<LabelTone, string> = { crit: 'text-crit-text', attn: 'text-attn-text', strong: 'text-text', muted: 'text-text-muted' };
 
 /** 요소의 크기(px). 처음 그릴 때는 0이라 이름표를 그리지 않는다(자리를 잴 수 없다). */
 function useSize<T extends HTMLElement>() {
@@ -27,7 +27,7 @@ function useSize<T extends HTMLElement>() {
 function chip(box: Box, label: { text: string; tone?: LabelTone; band?: boolean }) {
   return {
     'data-chart-label': '',
-    className: `absolute inline-flex items-center truncate whitespace-nowrap rounded-sm px-1 type-label-sm tabular-nums ${label.band ? '' : 'bg-surface'} ${TONE[label.tone ?? 'muted']}`,
+    className: `absolute inline-flex items-center truncate whitespace-nowrap rounded-sm px-1 type-label-sm tabular-nums ${label.band ? '' : 'bg-card'} ${TONE[label.tone ?? 'muted']}`,
     style: { left: box.left, top: box.top, maxWidth: box.width + 1, height: LABEL_H } satisfies CSSProperties,
   };
 }

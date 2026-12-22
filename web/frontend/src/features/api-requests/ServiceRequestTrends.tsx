@@ -9,9 +9,9 @@ import {
 } from 'recharts';
 import {
   CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
-  fillBuckets, formatAxisValue, formatTimeLabel, getSeriesDash, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
+  fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
   cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type EndLabel, type LevelMark, type TooltipPayloadItem,
-  plotInset, type Point, type SpanLabel,
+  plotInset, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
@@ -304,11 +304,11 @@ function ServiceRequestTrends({
       )}
     />
   );
-  // 고른 구간은 강조색 바탕과 테두리로 감싼다(로그 발생량 차트와 같다). 장애 띠는 업타임 장애 구간이다.
+  // 고른 구간은 중립 채움과 테두리로 감싼다(SELECTED_AREA, 로그 발생량 차트와 같다). 장애 띠는 업타임 장애 구간이다.
   const marks = <>
     {incidentBands(outages)}
     {selectedAt !== undefined && (
-      <ReferenceArea x1={selectedAt} x2={selectedAt + bucketMs} ifOverflow="hidden" fill="var(--accent)" fillOpacity={0.12} stroke="var(--accent)" strokeWidth={1} />
+      <ReferenceArea x1={selectedAt} x2={selectedAt + bucketMs} ifOverflow="hidden" {...SELECTED_AREA} />
     )}
     {kbdPoint && <ReferenceLine x={kbdPoint.t + bucketMs / 2} stroke={theme.tickColor} strokeDasharray="3 3" />}
     {deploys.map((d) => (
@@ -376,16 +376,17 @@ function ServiceRequestTrends({
                   {marks}
                   {/* 앞뒤 구간에 요청이 없는 값은 선이 생기지 않는다 — 점을 찍는다(요청 1건의 p95 5,001ms가 보이지 않았다).
                       지난주는 고리이고 먼저 그린다: 같은 자리의 지금 값 점을 덮어 지난주 점만 보였다. */}
-                  {prevP95s.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevP95" name="p95 · 지난주" strokeDasharray="4 3" dot={lineDot(theme.tickColor, data.map((d) => d.prevP95), { hollow: true })} />}
-                  <Line {...lineProps(theme.primaryColor, theme)} dataKey="p50" name="p50" dot={lineDot(theme.primaryColor, data.map((d) => d.p50))} />
-                  <Line {...lineProps(theme.primaryColor, theme)} dataKey="p95" name="p95" strokeDasharray={getSeriesDash(1)} dot={lineDot(theme.primaryColor, data.map((d) => d.p95))} />
+                  {prevP95s.length > 0 && <Line {...tierLine(3, theme)} dataKey="prevP95" name="p95 · 지난주" dot={lineDot(tierStyle(3).color, data.map((d) => d.prevP95), { hollow: true })} />}
+                  <Line {...tierLine(1, theme)} dataKey="p50" name="p50" dot={lineDot(tierStyle(1).color, data.map((d) => d.p50))} />
+                  <HeroGlow id={`${patterns}-glow`} dataKey="p95" />
+                  <Line {...tierLine('hero', theme)} dataKey="p95" name="p95" dot={lineDot(tierStyle('hero').color, data.map((d) => d.p95))} />
                 </ComposedChart>
               </ResponsiveContainer>
               <ChartAnnotations inset={LINE_INSET} x={timeWindow} y={latencyAxis(maxLatency).domain}
                 curves={[p50, p95, prevP95]} ends={[
-                  { id: 'p95', text: 'p95', points: p95, swatch: { color: theme.primaryColor, dash: getSeriesDash(1) } },
-                  { id: 'p50', text: 'p50', points: p50, swatch: { color: theme.primaryColor } },
-                  ...(prevP95s.length > 0 ? [{ id: 'prev', text: '지난주', points: prevP95, swatch: { color: theme.tickColor, dash: '4 3' } }] : []),
+                  { id: 'p95', text: 'p95', points: p95, ...tierLabel('hero') },
+                  { id: 'p50', text: 'p50', points: p50, ...tierLabel(1) },
+                  ...(prevP95s.length > 0 ? [{ id: 'prev', text: '지난주', points: prevP95, ...tierLabel(3) }] : []),
                 ]} />
               </div>
               </div>
@@ -451,9 +452,9 @@ function bucketRows(row: ChartPoint | undefined, theme: ChartTheme): TooltipPayl
   ];
   if (row.prevCount !== null) rows.push({ name: '요청 · 지난주', value: row.prevCount, unit: '건', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });
   const latency: TooltipPayloadItem[] = [];
-  if (row.p50 !== null) latency.push({ name: 'p50', value: row.p50, unit: 'ms', color: theme.primaryColor, indicator: 'line' });
-  if (row.p95 !== null) latency.push({ name: 'p95', value: row.p95, unit: 'ms', color: theme.primaryColor, indicator: 'dashed', dash: getSeriesDash(1) });
-  if (row.prevP95 !== null) latency.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });
+  if (row.p50 !== null) latency.push({ name: 'p50', value: row.p50, unit: 'ms', color: tierStyle(1).color, indicator: 'line' });
+  if (row.p95 !== null) latency.push({ name: 'p95', value: row.p95, unit: 'ms', color: tierStyle('hero').color, indicator: 'line' });
+  if (row.prevP95 !== null) latency.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: tierStyle(3).color, indicator: 'dashed', dash: tierStyle(3).dash });
   if (latency.length) latency[0].divider = true;
   return [...rows, ...latency].map((item) => ({ ...item, dataKey: item.name }));
 }
