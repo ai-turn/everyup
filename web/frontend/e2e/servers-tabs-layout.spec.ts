@@ -121,13 +121,13 @@ test.describe('at 1440x1000', () => {
     await expect(dialog).not.toContainText('서비스');
   });
 
-  // 장애의 원인은 개요의 배너 한 곳이다. 다른 탭에서는 탭의 장애 표시가 그 기능을 가리키고, 머리말은 같은 원인을 되풀이하지 않는다.
+  // 원인 대상이 현재 탭에 있을 때는 머리말에서 다른 탭으로 보내지 않는다.
   test('the outage cause is written once, in the overview banner', async ({ page }) => {
     for (const path of ['', '/uptime', '/logs']) {
       await page.goto(`./servers/${EDGE}${path}`);
       await expect(serverHeader(page).getByRole('link', { name: /Checkout API 응답 없음/ })).toHaveCount(0);
-      // 다른 탭에서는 머리말의 `장애`가 배너로 가는 링크다. 배너가 바로 아래인 개요에는 두지 않는다.
-      await expect(serverHeader(page).getByRole('link', { name: '장애 원인 보기' })).toHaveCount(path ? 1 : 0);
+      // 개요 배너와 업타임 목록은 같은 모니터 장애를 보여 준다.
+      await expect(serverHeader(page).getByRole('link', { name: '장애 원인 보기' })).toHaveCount(path === '/logs' ? 1 : 0);
     }
     await serverHeader(page).getByRole('link', { name: '장애 원인 보기' }).click();
     await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}$`));

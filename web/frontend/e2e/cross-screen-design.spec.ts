@@ -26,7 +26,7 @@ test.describe('demo', () => {
     await page.goto('./');
     // 요약 띠의 진행 중 장애는 사이드바의 배지와 같은 수다(링크 이름은 "개요 장애 2건").
     await expect(summary(page)).toContainText(/진행 중 장애2건/);
-    await expect(summary(page)).toContainText(/장애 2확인 필요 3/);
+    await expect(summary(page)).toContainText(/장애 2대확인 필요 3대/);
     await expect(page.locator('aside').getByRole('link', { name: /^개요/ })).toHaveAccessibleName(/^개요 장애 2\s*건$/);
 
     // 살펴볼 서버는 서버 단위다(G안): 장애 → 확인 필요 순이고(대기는 넣지 않는다), 행은 서버 화면으로 간다.

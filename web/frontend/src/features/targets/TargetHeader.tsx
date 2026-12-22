@@ -86,6 +86,7 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
           <DetailMeta
             collapsed
             collapseLabel={fieldsLabel}
+            inlineSummary={connection.kind === 'otel'}
             status={status}
             // 좁은 화면에서 복귀 링크 줄에 연결 방식이 있으면(기간 선택이 있는 대상) 여기에는 세부(모니터 주소, 환경 이름)만 둔다.
             // 세부를 빼면 1024px 아래에서 모니터 주소를 볼 곳이 없었다. 복귀 링크 줄이 갱신 상태를 갖는 대상은 연결 줄 전체를 둔다.

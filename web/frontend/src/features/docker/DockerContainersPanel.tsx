@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { CELL_SECONDARY, EmptyState, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CELL_SECONDARY, EmptyState, FilterChips, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
@@ -13,8 +13,11 @@ import { serverPath } from '../servers/serverPaths';
 import { runtimeLabel } from '../services/runtimeLabels';
 import type { TargetIssue } from '../servers/serverStatus';
 import { containerPath } from './dockerPaths';
-import { byContainerState, containerTone, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_METRIC, NO_STATUS_CODE } from './containerValues';
+import { byContainerState, containerCounts, containerTone, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_STATUS_CODE } from './containerValues';
 import { Container } from 'lucide-react';
+import { ContainerRestarts, RESTART_LABEL } from './ContainerRestarts';
+import { containerStatusColumns } from './containerColumns';
+import { stateChipOptions } from '../servers/serverStatus';
 import { Skeleton } from '../../components/skeleton';
 
 /** 컨테이너의 둘째 줄: 감지한 언어 런타임(`Node.js`), 모르면 검사 방식(`HTTP`). 컨테이너 상세의 Runtime과 같은 이름이다. */
@@ -47,6 +50,10 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
         status={<span id={statusId}><DockerUptimeStatus service={service} /></span>}
       />
       <dl className="grid grid-cols-3 gap-3 type-control">
+        <div className="min-w-0 space-y-intra">
+          <dt className="type-caption text-text-faint">{RESTART_LABEL}</dt>
+          <dd><ContainerRestarts service={service} /></dd>
+        </div>
         <div className="min-w-0 space-y-intra">
           <dt className="type-caption text-text-faint">응답 시간</dt>
           <dd className="font-medium tabular-nums text-text">{latency ?? empty(NO_LATENCY(service))}</dd>
@@ -114,50 +121,56 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
   const key = `${agentId}:${refreshToken}`;
   const incidents = useSide<AgentIncident>(() => api.getAgentIncidents(agentId, 30, HISTORY_LIMIT), key);
   const events = useSide<AgentEvent>(() => api.getAgentEvents(agentId, 8), key);
-  const metrics = useSide<OtelServiceMetric>(() => api.getAgentServiceMetrics(agentId), key);
+  const metrics = useSide<OtelServiceMetric>(() => view === 'card' ? api.getAgentServiceMetrics(agentId) : Promise.resolve([]), `${key}:${view}`);
   const metricOf = Object.fromEntries((metrics.value ?? []).map((m) => [m.serviceName, m]));
   const metricsFailed = metrics.value === null;
   const [allHistory, setAllHistory] = useState(false);
   const to = (key: string) => containerPath(serverId, key);
-  const sorted = [...containers].sort(byContainerState);
+  const [search, setSearch] = useSearchParams();
+  const options = stateChipOptions(containers.map(containerTone));
+  const showFilter = containers.length > 10 || search.has('status');
+  const status = options.find(option => option.value === search.get('status'))?.value ?? null;
+  const sorted = containers.filter(container => !status || containerTone(container) === status).sort(byContainerState);
   const shown = !failed && containers.length > 0;
 
   const historyCount = incidents.value ? `${incidents.value.length}${incidents.value.length >= HISTORY_LIMIT ? '건 이상' : '건'}` : undefined;
 
   return (
     <div className="@container space-y-section">
-      <IncidentBanners issues={issues} />
+      <IncidentBanners issues={issues} limit={1} />
 
-      <Section title="컨테이너" meta={shown ? `${containers.length}개 · 실행 중 ${containers.filter((container) => containerTone(container) === 'healthy').length}` : undefined} actions={shown && <ListViewToggle view={view} onChange={setView} />}>
+      <Section title="컨테이너" meta={shown ? containerCounts(containers) : undefined} actions={shown && <ListViewToggle view={view} onChange={setView} />}>
+        {shown && showFilter && <FilterChips variant="tabs" ariaLabel="컨테이너 상태 필터" value={status}
+          total={containers.length} options={options} onChange={next => setSearch(previous => {
+            const params = new URLSearchParams(previous);
+            if (next) params.set('status', next);
+            else params.delete('status');
+            return params;
+          }, { replace: true, preventScrollReset: true })} />}
         {failed ? (
           <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />
         ) : containers.length === 0 ? (
           installing ? <p className="py-3 type-body text-text-muted">아직 받은 데이터 없음</p>
             : <EmptyState icon={Container} title="발견한 컨테이너가 없습니다" description="Docker Collector가 실행 중인 컨테이너를 찾으면 여기에 나타납니다."
               action={{ to: serverPath(serverId), label: '설정 가이드 보기' }} />
-        ) : view === 'grid' ? (
+        ) : sorted.length === 0 ? <p className="py-3 type-body text-text-muted">이 상태의 컨테이너 없음</p> : view === 'grid' ? (
           <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 표" columns={[
-            // 이름이 첫 열이다(행의 주인공, 줄을 바꾼다). 상태는 끝 열에서 모양과 낱말로 말한다: 일시정지·확인 대기·수집 지연을 가른다.
-            { key: 'name', label: '컨테이너', render: (row) => <>
-              <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>
-              <p className={`${CELL_SECONDARY} text-text-muted`}>{kindLabel(row)}</p>
-              {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @3xl:hidden`} />}
+            { key: 'name', label: '컨테이너', className: '@4xl:w-76', render: (row) => <>
+              <Link to={to(row.key)} state={{ returnTo }} data-row-link className="flex items-baseline gap-2 wrap-anywhere font-medium text-text">
+                <StatusShape tone={containerTone(row)} />{row.name}
+              </Link>
+              {row.image && <Truncate as="p" text={row.image} className={`${CELL_SECONDARY} font-mono text-text-muted`} />}
+              {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @4xl:hidden`} />}
               <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @2xl:hidden`}>
-                체크 응답 {containerLatency(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_LATENCY(row)} />} · 상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} className="text-text-faint" reason={NO_STATUS_CODE} />}
+                상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} reason={NO_STATUS_CODE} />} · 응답 시간 {containerLatency(row) ?? <NoValue focusable={false} reason={NO_LATENCY(row)} />}
               </p>
             </> },
-            { key: 'endpoint', label: '체크 주소', hideBelow: '@3xl', render: (row) => row.endpoint
-              ? <Truncate as="p" text={row.endpoint} className="font-mono type-caption-stack text-text-muted" />
-              : <NoValue className="text-text-faint" reason="Docker 상태 체크는 주소가 없습니다" /> },
-            { key: 'latency', label: '체크 응답', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue className="text-text-faint" reason={NO_LATENCY(row)} />}</span> },
-            { key: 'status', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerStatusCode(row) ?? <NoValue className="text-text-faint" reason={NO_STATUS_CODE} />}</span> },
-            { key: 'metric', label: '메트릭', className: 'w-40', hideBelow: '@4xl', render: (row) => {
-              const metric = metricOf[row.name];
-              if (metricsFailed) return <span className="type-caption text-text-faint">{METRIC_FAILED}</span>;
-              if (!metric) return <NoValue className="text-text-faint" reason={NO_METRIC} />;
-              return <div className="space-y-intra"><Truncate as="p" text={metricLabel(metric.metricName)} className="type-caption-stack text-text-muted" /><p className="tabular-nums">{formatMetricValue(metric.value, metric.unit)}</p></div>;
-            } },
-            { key: 'state', label: '상태', className: 'w-24 @sm:w-28', render: (row) => <DockerUptimeStatus service={row} /> },
+            ...containerStatusColumns<AgentServiceFlat>(row => row, row => <DockerUptimeStatus service={row} />),
+            { key: 'code', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerStatusCode(row) ?? <NoValue reason={NO_STATUS_CODE} />}</span> },
+            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue reason={NO_LATENCY(row)} />}</span> },
+            { key: 'endpoint', label: '체크 주소', hideBelow: '@4xl', render: row => row.endpoint
+              ? <Truncate text={row.endpoint} className="block font-mono type-caption-stack text-text-muted" />
+              : <NoValue reason="Docker 상태 체크는 주소가 없습니다" /> },
           ]} />
         ) : (
           <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @6xl:grid-cols-3">

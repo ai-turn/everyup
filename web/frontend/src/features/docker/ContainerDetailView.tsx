@@ -3,7 +3,7 @@ import { Button, ButtonLink, parseTimeRange, type DetailMetaField, type GlobalTi
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
-import type { AgentServiceFlat, ConnectedAgent } from '../../services/api';
+import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource } from '../../services/api';
 import { ContainerTabs, type DetailTab } from './ContainerTabs';
 import { LogRangeControl } from '../logs/logRangeControl';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
@@ -16,6 +16,7 @@ import { containerLatency } from './containerValues';
 import { Bell } from 'lucide-react';
 
 export interface ContainerDetailViewProps {
+  host?: InfrastructureResource;
   service: AgentServiceFlat;
   /** 이 컨테이너를 발견한 Docker Collector. 데이터는 이 ID로 조회한다. */
   agent: ConnectedAgent;
@@ -137,6 +138,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         <ContainerTabs
           key={`${agentId}/${serviceKey}`}
           service={service}
+          host={props.host}
           serverId={serverId}
           agentId={agentId}
           serviceKey={serviceKey}

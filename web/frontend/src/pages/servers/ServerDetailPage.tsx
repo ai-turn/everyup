@@ -1,3 +1,4 @@
+import { tabIssue } from '../../features/servers/tabIssue';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ButtonLink, EmptyState, LoadErrorBanner, Tabs, tabId, tabPanelId, type TabItem } from '../../components/common';
@@ -181,7 +182,7 @@ export function ServerDetailPage() {
     { key: 'overview', label: '개요' },
     ...(containersTone === null ? [] : dockerInstalling ? [{ key: 'containers' as const, label: '컨테이너', muted: true, caption: '설치 대기' }] : row.containersUnknown ? [{ key: 'containers' as const, label: '컨테이너', caption: '확인 불가' }] : [{
       key: 'containers' as const, label: '컨테이너', srDetail: `, ${row.targets.containers.length}개`,
-      ...(containersTone === 'error' || containersTone === 'warn' ? { tone: containersTone, toneLabel: containersTone === 'error' ? '장애' : '확인 필요' } : {}),
+      ...tabIssue(containersTone),
     }]),
     ...SERVER_CAPABILITIES.map(({ key, label }): TabItem<ServerTab> => {
       const state = row.capabilities[key];
@@ -192,7 +193,7 @@ export function ServerDetailPage() {
       return {
         key, label,
         srDetail: capabilityCount(row, key),
-        ...(state === 'error' || state === 'warn' ? { tone: state, toneLabel: capabilityLabel(row, key, state) } : {}),
+        ...tabIssue(state, capabilityLabel(row, key, state)),
       };
     }),
   ];

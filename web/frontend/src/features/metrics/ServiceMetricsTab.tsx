@@ -168,7 +168,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   // 대상 머리 → 차트 격자 12px(title, 구역 제목 → 내용).
   if (!health) {
     return <section className="space-y-title">{header}{loading
-      ? <div aria-label="메트릭 상태 조회 중" className="metric-grid">{[1, 2].map(item => <div key={item}><Skeleton className="h-80 w-full rounded-xl" /></div>)}</div>
+      ? <div aria-label="메트릭 상태 조회 중" className="metric-grid" data-sparse>{[1, 2].map(item => <div key={item}><Skeleton className="h-80 w-full rounded-xl" /></div>)}</div>
       : <EmptyState icon={CircleAlert} title="메트릭 목록을 불러오지 못했습니다" description={error ?? undefined} action={{ label: '다시 시도', onClick: retry }} />}</section>;
   }
   // 메트릭을 보내지 않는 컨테이너, 검색에 맞는 지표가 없는 대상은 전체 보기에서 묶음을 만들지 않는다.
@@ -190,7 +190,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
     {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title={source.kind === 'direct' ? '메트릭 수신 대기' : '수신한 메트릭이 없습니다'} description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
       // 검색에 맞는 지표가 없으면 묶음을 숨긴다. 모든 대상이 비면 보드가 빈 상태를 한 번 보인다(대상마다 같은 안내가 겹쳤다).
       : visible.length === 0 ? null
-        : <div className="metric-grid">{names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(meta)} className="contents">{chart(meta)}</div>)}</div>}
+        : <div className="metric-grid" data-sparse={visible.length <= 2 || undefined}>{names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(meta)} className="contents">{chart(meta)}</div>)}</div>}
     {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} range={window.range} />}
   </section>;
 }

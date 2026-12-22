@@ -14,7 +14,8 @@ test('grid is the default and switching views preserves search and reload', asyn
   await expect(targets.getByRole('table', { name: '업타임 모니터' })).toBeVisible();
   // 표에도 카드처럼 선택 칸이 있다(맨 앞, 머리글은 낭독 전용 `선택`).
   await expect(targets.getByRole('checkbox')).toHaveCount(2);
-  await expect(targets.getByRole('columnheader').nth(1)).toHaveText('상태');
+  await expect(targets.getByRole('columnheader').nth(1)).toHaveText('대상 · 체크 주소');
+  await expect(targets.getByRole('columnheader').nth(2)).toHaveText('상태');
   await search.fill('api');
   await expect(targets.getByRole('link')).toHaveCount(1);
   const names = await targets.getByRole('link').allTextContents();

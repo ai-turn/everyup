@@ -61,7 +61,6 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
           {connection.apiKeyMasked ? <Truncate text={connection.apiKeyMasked} className="font-mono" /> : <NoValue reason="저장된 키 없음" />}
           <span className="shrink-0"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />API Key 재발급</Button></ViewerLock></span>
         </> },
-        { label: '수집 데이터', value: signalList(app.signals) },
         ...(app.signals.includes('logs') ? [{ label: '수집 레벨', value: <LogIngestLevels observedServiceId={app.id} /> }] : []),
       ]}
       actions={<>

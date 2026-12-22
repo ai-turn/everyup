@@ -7,7 +7,7 @@ test.describe('docker server', () => {
     await page.goto('./servers');
     const grid = page.getByRole('table', { name: '서버 목록' });
     const row = grid.getByRole('row').filter({ has: page.getByRole('link', { name: 'prod-server', exact: true }) });
-    await expect(row.getByText(/^Docker Collector · 컨테이너 \d+개/)).toBeVisible();
+    await expect(row.getByText(/Docker Collector · 컨테이너 \d+개/)).toBeVisible();
     await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('payment-worker');
     await expect(grid.getByRole('link', { name: 'prod-server', exact: true })).toBeVisible();
   });
@@ -38,7 +38,9 @@ test.describe('docker server', () => {
     await tabs.getByRole('tab', { name: /^로그/ }).click();
     const logs = page.locator('section', { has: page.getByRole('heading', { name: '컨테이너 로그', exact: true }) });
     await expect(logs.getByRole('link', { name: 'payment-worker', exact: true })).toBeVisible();
-    await page.getByRole('link', { name: /Payment gateway timeout after 5000ms.*24회/ }).click();
+    const pattern = page.getByRole('table', { name: '자주 발생한 오류·경고' }).getByRole('row').filter({ hasText: 'Payment gateway timeout after 5000ms' });
+    await expect(pattern.getByRole('cell', { name: '24회' })).toBeVisible();
+    await pattern.getByRole('link', { name: /Payment gateway timeout after 5000ms/ }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Apayment-worker\?tab=logs&range=24h&pattern=/);
   });
 

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ListMore } from '../../../components/common';
 import { Link } from 'react-router-dom';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { TargetIssue } from '../serverStatus';
@@ -10,11 +12,13 @@ const ISSUE_LINK: Record<TargetIssue['kind'], string> = { monitor: '모니터 �
  * 서버 개요와 컨테이너 탭이 같은 배너를 쓴다. 글자는 서버 머리말의 원인과 같은 문장(TargetIssue.text)이다.
  * hover는 채움이 아니라 `모니터 보기`의 밑줄이다. 채움(`crit/15`)을 겹치면 12px `crit-text`가 라이트 4.47:1, Latte 4.31:1로 떨어졌다.
  */
-export function IncidentBanners({ issues }: { issues: TargetIssue[] }) {
+export function IncidentBanners({ issues, limit = 3 }: { issues: TargetIssue[]; limit?: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const hidden = issues.length - limit;
   if (issues.length === 0) return null;
   return (
     <section aria-label="진행 중 장애" className="flex flex-col gap-label">
-      {issues.map((issue) => (
+      {(expanded ? issues : issues.slice(0, limit)).map((issue) => (
         <Link key={`${issue.kind}-${issue.id}`} to={issue.to}
           className="group flex min-h-11.5 items-center gap-lead rounded-lg border border-crit-border bg-crit-bg px-3.5 py-2.5 text-text">
           <StatusShape tone="error" />
@@ -23,6 +27,8 @@ export function IncidentBanners({ issues }: { issues: TargetIssue[] }) {
           <span className="-mr-1 ml-auto inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap type-label-sm text-crit-text underline-offset-3 group-hover:underline">{ISSUE_LINK[issue.kind]}<ChevronRight /></span>
         </Link>
       ))}
+      {hidden > 0 && <ListMore expanded={expanded} onToggle={() => setExpanded(value => !value)}
+        label={expanded ? '접기' : `장애 ${hidden}건 더 보기`} />}
     </section>
   );
 }

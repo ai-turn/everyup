@@ -26,6 +26,8 @@ interface DirectConnectionMetaProps {
   statusAside?: ReactNode;
   /** 탭이 정한 상태(탭의 상태 점과 같은 판정). 이전 정보이면 마지막 수집 시각을 숨긴다. */
   status: PanelStatus;
+  /** 차트 등 상태 줄과 연결 속성 사이에 놓일 본문 */
+  children?: ReactNode;
 }
 
 export function DirectConnectionMeta({
@@ -40,13 +42,9 @@ export function DirectConnectionMeta({
   statusDetail,
   statusAside,
   status,
+  children,
 }: DirectConnectionMetaProps) {
-  return (
-    <DetailMeta
-      collapseOnMobile={collapseOnMobile}
-      collapseLabel={collapseLabel}
-      collapsed={collapsed}
-      status={
+  const statusLine = (
         <>
           {/* 상태 묶음과 조작 묶음을 나눈다. 한 줄의 flex-wrap에 섞여 있으면 폭에 따라 `마지막 수신`과 버튼이 아무 데서나 꺾였다. */}
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -60,8 +58,8 @@ export function DirectConnectionMeta({
           {/* 기간 선택과 `알림 규칙`·⋮은 한 묶음으로 오른쪽 끝에 선다. 좁으면 다음 줄 전체 폭으로 내려간다. */}
           {statusAside && <div className="ml-auto flex flex-wrap items-center justify-end gap-lead max-sm:w-full">{statusAside}</div>}
         </>
-      }
-      fields={[
+  );
+  const fields = [
         {
           label: 'API Key',
           value: (
@@ -77,7 +75,12 @@ export function DirectConnectionMeta({
         // 복사해 쓰는 코드가 아니라 읽는 값이다. 코드인 수집 키만 mono로 둔다.
         { label: detail.label, value: detail.value },
         ...extraFields,
-      ]}
-    />
-  );
+  ];
+  const foldProps = { collapseOnMobile, collapseLabel, collapsed };
+  if (children) return <>
+    <DetailMeta status={statusLine} />
+    {children}
+    <DetailMeta fields={fields} {...foldProps} />
+  </>;
+  return <DetailMeta status={statusLine} fields={fields} {...foldProps} />;
 }
