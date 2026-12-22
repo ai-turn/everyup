@@ -45,3 +45,17 @@ export function pickCompares(monitors: readonly UptimeMonitor[], heroId: string,
     .slice(0, limit)
     .map((item) => item.monitor);
 }
+
+/**
+ * 오른쪽 이름표 자리에서 이름표 위치(px)를 고른다. `wanted`는 선 끝 높이에 맞춘 위쪽 좌표이고, 결과는 같은 순서다.
+ * 값이 비슷한 선은 `gap`만큼 아래로 띄우고, 바닥(`height - size`)을 넘으면 위로 되민다. 자리가 모자라면 위에서부터 붙인다.
+ */
+export function stackLabels(wanted: number[], height: number, size: number, gap = 2): number[] {
+  const order = wanted.map((top, i) => [top, i] as const).sort((a, b) => a[0] - b[0]);
+  const tops = new Array<number>(wanted.length);
+  let prev = -Infinity;
+  for (const [top, i] of order) prev = tops[i] = Math.max(0, top, prev + size + gap);
+  let next = Infinity;
+  for (const [, i] of [...order].reverse()) next = tops[i] = Math.max(0, Math.min(tops[i], height - size, next - size - gap));
+  return tops;
+}
