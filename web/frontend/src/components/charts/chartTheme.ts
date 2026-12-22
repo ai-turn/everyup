@@ -279,20 +279,18 @@ export const formatTimeLabel = (t: number) =>
   new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', ...TICK_FORMAT });
 
 /** 시간축 XAxis — 데이터 행의 `t`를 쓴다. domain은 조회한 창([from, to])이다. */
-/** 눈금 글자의 가운데가 플롯 끝에서 이만큼(px) 안이면 가운데 정렬로는 글자 반쪽(`21:00` 약 34px)이 카드 밖으로 나간다. */
+/** 눈금 글자의 가운데가 플롯 끝에서 이만큼(px) 안이면 글자 반쪽(`21:00` 약 34px)이 플롯 밖으로 나간다. */
 const EDGE_TICK_PX = 20;
 
 /**
- * 시간 눈금 글자의 정렬. 플롯 오른쪽 끝 가까이의 눈금은 글자 끝을, 왼쪽 끝 가까이는 글자 시작을 눈금에 맞춘다.
- * 가운데 정렬이면 지금(창 끝) 바로 앞의 `21:00`이 카드 오른쪽에서 `21:0`으로 잘렸다. 위치는 눈금 시각과 축 폭으로 계산한다
- * (recharts가 눈금 함수에 넘기는 x는 눈금 자리이고 축의 시작은 넘기지 않는다).
+ * 시간 눈금을 그릴 자리가 있는가. 플롯 끝에 걸리는 눈금은 그리지 않는다: 가운데 정렬이면 잘리고(`21:0`), 글자를 안쪽으로 밀면
+ * 그 눈금만 옆 눈금과 가까워 간격이 고르지 않았다(120px 추세의 17:00 · 19:00이 55px, 19:00 · 21:00이 71px). 위치는 눈금 시각과
+ * 축 폭으로 계산한다(recharts가 눈금 함수에 넘기는 x는 눈금 자리이고 축의 시작은 넘기지 않는다).
  */
-export function edgeTickAnchor(t: number, [from, to]: [number, number], width: number): 'start' | 'middle' | 'end' {
-  if (!(to > from) || !(width > 0)) return 'middle';
+export function tickFits(t: number, [from, to]: [number, number], width: number): boolean {
+  if (!(to > from) || !(width > 0)) return true;
   const ratio = (t - from) / (to - from);
-  if ((1 - ratio) * width < EDGE_TICK_PX) return 'end';
-  if (ratio * width < EDGE_TICK_PX) return 'start';
-  return 'middle';
+  return Math.min(ratio, 1 - ratio) * width >= EDGE_TICK_PX;
 }
 
 interface TimeTickProps { x?: number | string; y?: number | string; width?: number | string; payload: { value: unknown } }
@@ -301,9 +299,9 @@ export function timeXAxisProps(theme: ChartTheme, [from, to]: [number, number]) 
   const style = tickStyle(theme);
   return {
     ...xAxisProps(theme),
-    // 모든 시간 축(API 요청·메트릭·인프라·업타임·로그)이 이 눈금을 쓴다. 끝 눈금이 카드 밖으로 잘리지 않는다.
-    tick: ({ x, y, width, payload }: TimeTickProps) => createElement('text', {
-      x, y, dy: '0.71em', textAnchor: edgeTickAnchor(Number(payload.value), [from, to], Number(width)), ...style,
+    // 모든 시간 축(API 요청·메트릭·인프라·업타임·로그)이 이 눈금을 쓴다. 끝에 걸리는 눈금은 뺀다(tickFits).
+    tick: ({ x, y, width, payload }: TimeTickProps) => !tickFits(Number(payload.value), [from, to], Number(width)) ? createElement('g') : createElement('text', {
+      x, y, dy: '0.71em', textAnchor: 'middle', ...style,
       // recharts 기본 눈금(Text)과 같은 이름이라 눈금을 찾는 검사와 스타일이 그대로 통한다.
       className: `recharts-cartesian-axis-tick-value ${style.className}`,
     }, formatTimeTick(Number(payload.value))),
