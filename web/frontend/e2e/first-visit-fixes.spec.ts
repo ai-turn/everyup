@@ -8,7 +8,7 @@ for (const scenario of ['정상 운영', '장애 있음']) {
     await page.goto('./');
     await page.getByRole('combobox', { name: '데모 시나리오' }).click();
     await page.getByRole('option', { name: scenario, exact: true }).click();
-    const status = scenario === '정상 운영' ? page.getByText('장애·확인 필요 없음', { exact: true }) : page.getByRole('region', { name: '요약' }).filter({ hasText: /장애 2대확인 필요 3대/ });
+    const status = scenario === '정상 운영' ? page.getByRole('region', { name: '요약' }).filter({ hasText: /진행 중 장애0건/ }).filter({ hasNotText: /장애 \d+대|확인 필요/ }) : page.getByRole('region', { name: '요약' }).filter({ hasText: /장애 2대, 확인 필요 3대/ });
     await expect(status).toBeVisible();
     await page.clock.fastForward(180_000);
     await page.getByRole('button', { name: '새로고침', exact: true }).click();

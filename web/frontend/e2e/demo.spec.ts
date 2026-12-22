@@ -97,7 +97,8 @@ test.describe('live demo', () => {
 
     // An ongoing Docker outage and a resolved uptime episode, newest first.
     await expect(timeline.getByRole('link', { name: /payment-worker/ })).toBeVisible();
-    await expect(timeline.getByText('시간 초과: 5000ms 안에 응답이 없습니다').first()).toBeVisible();
+    // 끝난 장애는 시작 시각과 길이를 쓴다. 장애 메시지는 행에 쓰지 않고 대상 페이지가 말한다(DESIGN.md §4.8).
+    await expect(timeline.getByRole('link').filter({ hasText: /\d{2}:\d{2}, / }).first()).toBeVisible();
 
     // The server builds targetPath; following it must land on the real target.
     await timeline.getByRole('link', { name: /payment-worker/ }).click();
