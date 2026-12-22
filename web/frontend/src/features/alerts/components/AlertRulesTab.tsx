@@ -104,7 +104,7 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
 /** 채널이 0개면 규칙이 발동해도 아무 데도 보내지 않는다 — 규칙 목록 위에서 먼저 말한다(H4). 경고색은 아이콘에만 싣는다. */
 export function NoChannelsNotice({ onAddChannel }: { onAddChannel: () => void }) {
   return (
-    <div role="status" className="flex flex-wrap items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+    <div role="status" className="flex flex-wrap items-start gap-3 surface-card px-5 py-4">
       <BellOff className="icon-lead text-attn-text" />
       <div className="min-w-0 flex-1 space-y-intra">
         <p className="type-label text-text">알림 채널이 없어 알림을 보내지 않습니다</p>

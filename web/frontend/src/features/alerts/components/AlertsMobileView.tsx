@@ -105,8 +105,8 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
 
       {/* Tab Bar — 탭 줄이 목록 제목 줄이다. 보기 전환은 데스크톱처럼 오른쪽 끝에 둔다. */}
       <div className="flex items-center gap-2">
-        {/* 세그먼트 모양 탭(DESIGN.md §4.6): 트랙은 채움 없는 테두리, 선택 칸은 SegmentedControl과 같은 SELECTED_CELL이다. */}
-        <div role="tablist" aria-label="알림" className="flex min-w-0 flex-1 gap-0.5 rounded-lg border border-border p-px">
+        {/* 세그먼트 모양 탭(DESIGN.md §4.6): 트랙과 선택 칸(SELECTED_CELL)은 SegmentedControl과 같다. */}
+        <div role="tablist" aria-label="알림" className="flex min-w-0 flex-1 gap-0.5 rounded-control bg-sunken p-0.5 shadow-[inset_0_0_0_1px_var(--edge)] outline-1 -outline-offset-1 outline-transparent">
           {tabs.map((tab, index) => {
             const selected = activeTab === tab.key;
             return (
@@ -120,7 +120,7 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
                 aria-controls={selected ? tabPanelId(TAB_PREFIX, tab.key) : undefined}
                 onClick={() => setActiveTab(tab.key)}
                 onKeyDown={event => onTabKeyDown(event, index)}
-                className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2.5 type-label transition-[color,background-color,box-shadow] ${
+                className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2.5 type-label transition-[color,background-color,box-shadow] ${
                   selected
                     ? SELECTED_CELL
                     : 'text-text-muted hover:text-text active:bg-surface-active'
@@ -197,7 +197,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
       <article
         key={channel.id}
         aria-label={channel.name}
-        className="bg-surface border border-border rounded-xl p-4"
+        className="surface-card p-4"
       >
         <div className="flex items-center gap-3">
           <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${meta.bg}`}>
@@ -277,7 +277,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
     <article
       key={rule.id}
       aria-label={rule.name}
-      className="bg-surface border border-border rounded-xl p-4"
+      className="surface-card p-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

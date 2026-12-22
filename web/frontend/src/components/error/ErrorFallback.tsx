@@ -27,7 +27,7 @@ export function ErrorFallback({ error, onReset }: ErrorFallbackProps) {
         </p>
 
         {import.meta.env.DEV && error && (
-          <pre data-scroll-x data-scroll-y className="text-left type-caption bg-surface-hover p-4 rounded-lg mb-4 overflow-auto max-h-32">
+          <pre data-scroll-x data-scroll-y className="text-left type-caption surface-sunken p-4 mb-4 overflow-auto max-h-32">
             {error.message}
           </pre>
         )}

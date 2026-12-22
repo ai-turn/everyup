@@ -220,5 +220,5 @@ docker compose up -d`}
 
 /** 복구 명령. 좁은 화면에서는 가로 스크롤 대신 줄을 바꾼다(DESIGN §3.9): 잘리던 곳이 바꿔 넣을 `<새 비밀번호>` 자리였다. 복사한 글자는 그대로다. */
 function RecoveryCommand({ children }: { children: string }) {
-  return <pre className="font-mono type-caption-stack bg-surface-hover rounded-md p-2.5 text-text whitespace-pre-wrap break-all">{children}</pre>
+  return <pre className="font-mono type-caption-stack surface-sunken p-2.5 text-text whitespace-pre-wrap break-all">{children}</pre>
 }

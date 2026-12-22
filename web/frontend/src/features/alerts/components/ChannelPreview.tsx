@@ -156,7 +156,7 @@ export function WebhookPreview(_props: { name: string }) {
         time: new Date().toISOString().slice(0, 19) + 'Z',
     };
     return (
-        <pre className="rounded-xl border border-border bg-surface-hover/50 p-3 font-mono text-xs leading-relaxed text-text-muted whitespace-pre-wrap break-all">
+        <pre className="surface-sunken p-3 font-mono text-xs leading-relaxed text-text-muted whitespace-pre-wrap break-all">
             {JSON.stringify(payload, null, 2)}
         </pre>
     );
@@ -164,7 +164,7 @@ export function WebhookPreview(_props: { name: string }) {
 
 export function EmailPreview(_props: { name: string }) {
     return (
-        <div className="rounded-xl border border-border bg-surface text-xs">
+        <div className="rounded-control border border-border bg-surface text-xs">
             <p className="border-b border-border px-3 py-2.5 text-text">{TEST_TITLE}</p>
             <div className="space-y-2 px-3 py-2.5 leading-relaxed">
                 <p className="text-text-muted">{TEST_MESSAGE}</p>
@@ -176,9 +176,9 @@ export function EmailPreview(_props: { name: string }) {
 
 export function NtfyPreview(_props: { name: string }) {
     return (
-        <div className="flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-xs">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-bg">
-                <Bell size={14} className="text-accent" />
+        <div className="flex items-start gap-2 rounded-control border border-border bg-surface px-3 py-2.5 text-xs">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-hover">
+                <Bell size={14} className="text-text-muted" />
             </div>
             <div className="min-w-0 space-y-0.5 leading-relaxed">
                 <p className="text-text">🔔 {TEST_TITLE}</p>

@@ -109,7 +109,7 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
   return <div className="space-y-heading">
     <div className="flex flex-wrap gap-2" role="group" aria-label="규칙 정렬">{CARD_SORTS.map(({ key, label }) => <Button key={key} variant={sortKey === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={sortKey === key} onClick={() => onSort(key)}>{label}{sortKey === key && <SortArrow dir={sortDir} />}</Button>)}</div>
     {rules.length === 0 ? <FilteredEmpty onClearFilters={onClearFilters} /> :
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} data-layout-card aria-label={rule.name} className="min-w-0 rounded-xl border border-border bg-surface p-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} data-layout-card aria-label={rule.name} className="min-w-0 surface-card p-5">
         {/* 이름은 이 카드의 주인공이라 자르지 않고 줄을 바꾼다. 꺼진 규칙은 흐린 이름과 토글이 말한다(내용에 opacity를 걸지 않는다). */}
         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className={`wrap-anywhere type-card-title ${rule.isEnabled ? 'text-text' : 'text-text-muted'}`}>{rule.name}{rule.isSystem && <SystemRuleLock />}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{categoryLabel(ruleCategory(rule))}</p></div><div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} /><RuleToggle rule={rule} actions={actions} /></div></div>
         <p className="mt-4 wrap-anywhere type-body text-text"><RuleTargetLink rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 wrap-anywhere type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>
@@ -149,7 +149,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
             </th>}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="border-b border-border">
           {rules.map(rule => <RuleRow key={rule.id} rule={rule} channels={channels} channelsFailed={channelsFailed} names={names} actions={actions} isAdmin={isAdmin} />)}
         </tbody>
       </table>
@@ -160,7 +160,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
 function RuleRow({ rule, channels, channelsFailed, names, actions, isAdmin }: { rule: AlertRule; channels: NotificationChannel[]; channelsFailed?: boolean; names: TargetNames; actions: RuleRowActions; isAdmin: boolean }) {
   return (
     // 꺼진 규칙은 흐린 이름과 토글이 말한다. 행 전체를 회색으로 칠하면 그 위의 배지 글자 대비가 떨어졌다(alerts#7).
-    <tr className="transition-colors hover:bg-surface-hover">
+    <tr className="border-t border-border">
       <td className="px-4 cell align-middle">
         {/* 규칙 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(alerts#1). */}
         <div className="flex min-w-0 items-center gap-2">
