@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { ConnectedAgent, InfrastructureResource, ObservedService, Server, UptimeMonitor } from '../../services/api';
 import { buildServerRows, type ServerRow } from './serverStatus';
-import { connectionText, dockerLogsOnly, emptyReason, missingText } from './serverText';
+import { connectionLine, connectionText, dockerLogsOnly, emptyReason, missingText } from './serverText';
 
 // 서버 목록은 연결하지 않은 기능의 칸을 비우고 이름 아래에 한 번만 적는다. `-`는 연결했지만 값이 아직 없다는 뜻이고 툴팁이 까닭을 말한다.
 const at = '2026-12-02T00:00:00Z';
@@ -41,6 +41,17 @@ test('the connection line names every source of a mixed server', () => {
   expect(connectionText(rowOf('mixed'))).toBe('직접 연결 · Docker Collector');
   expect(connectionText(rowOf('docker'))).toBe('Docker Collector');
   expect(connectionText(rowOf('uptime-only'))).toBe('직접 연결 · 업타임 모니터 1개');
+});
+
+test('the list line keeps the connection first and drops what other columns already say', () => {
+  const container = { id: 'c' } as unknown as ServerRow['targets']['containers'][number];
+  const withContainers = (id: string): ServerRow => ({ ...rowOf(id), targets: { ...rowOf(id).targets, containers: [container, container] } });
+  expect(connectionLine(rowOf('uptime-only'))).toBe('직접 연결 · 인프라·로그 미연결');
+  expect(connectionLine(withContainers('mixed'))).toBe('직접 연결 · 컨테이너 2개 · 업타임 미연결');
+  // 개수를 모르면 0개로 읽히지 않게 연결 방식을 쓴다.
+  expect(connectionLine({ ...withContainers('mixed'), containersUnknown: true })).toBe('직접 연결 · Docker Collector · 업타임 미연결');
+  expect(connectionLine(rowOf('installing'))).toBe('Docker Collector 설치 대기');
+  expect(connectionLine(rowOf('empty'))).toBe('연결한 대상 없음');
 });
 
 test('does not call a feature unconnected when its list failed to load', () => {
