@@ -98,9 +98,9 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
     content = (
       <div aria-busy={refreshing} className={`@container table-bleed transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
         {/* 좁은 화면에서는 이름 열만 두고 소요·Span·시작을 이름 아래로 내린다(요청 표와 같은 방식). 537px 표가 잘렸다. */}
-        <table aria-label="트레이스 목록" className="w-full table-fixed type-control">
+        <table aria-label="트레이스 목록" className="w-full table-fixed border-b border-border type-control">
           <thead>
-            <tr className="border-b border-border">
+            <tr>
               <th scope="col" className={HEAD_CELL}>트레이스</th>
               <th scope="col" className={`hidden w-28 @xl:table-cell ${HEAD_CELL}`}>종류</th>
               <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>
@@ -112,8 +112,8 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
             {traces.map(trace => (
               // 행을 여는 것은 첫 칸의 버튼(data-row-link)이다. 행 빈 곳을 눌러도 그 버튼을 누른다(§4.5).
               // 예전의 tr tabIndex는 키보드로 닿아도 버튼으로 읽히지 않아, 상세 패널이 열린다는 것을 알 수 없었다.
-              <tr key={trace.traceId} {...tableRowLinkHandlers} className="table-row-link align-top transition-colors hover:bg-surface-hover">
-                <td className="min-w-0 px-4 cell">
+              <tr key={trace.traceId} {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover">
+                <td className="min-w-0 px-4 py-1.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <Tooltip content={trace.name} overflow>
                       <Button type="button" variant="text" size="sm" data-row-link aria-haspopup="dialog"
@@ -127,7 +127,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                       <span className="shrink-0 type-caption tabular-nums text-crit-text">오류 {trace.errorCount}</span>
                     )}
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
+                  <div className="pb-1.5 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
                     <span className="@xl:hidden">{trace.kind}</span>
                     <span className="@xl:hidden">{formatDuration(trace.durationMs)}</span>
                     <span className="@xl:hidden">Span {trace.spanCount}</span>
@@ -135,12 +135,12 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                   </div>
                 </td>
                 {/* 칸은 위쪽 맞춤이고, 값은 첫 칸의 버튼(32px)과 같은 높이의 줄 가운데에 선다: 첫 줄이 한 높이다. */}
-                <td className="hidden px-4 cell @xl:table-cell">
+                <td className="hidden px-4 py-1.5 @xl:table-cell">
                   <span className={`flex min-h-8 items-center ${SPAN_KIND_TEXT}`}>{trace.kind}</span>
                 </td>
-                <td className="hidden px-4 cell text-right type-caption tabular-nums text-text @xl:table-cell"><span className={FIRST_LINE}>{formatDuration(trace.durationMs)}</span></td>
-                <td className="hidden px-4 cell text-right type-caption tabular-nums text-text-muted @xl:table-cell"><span className={FIRST_LINE}>{trace.spanCount}</span></td>
-                <td className="hidden whitespace-nowrap px-4 cell text-right type-caption tabular-nums text-text-faint @3xl:table-cell"><span className={FIRST_LINE}>{formatDateTime(trace.startTime)}</span></td>
+                <td className="hidden px-4 py-1.5 text-right type-caption tabular-nums text-text @xl:table-cell"><span className={FIRST_LINE}>{formatDuration(trace.durationMs)}</span></td>
+                <td className="hidden px-4 py-1.5 text-right type-caption tabular-nums text-text-muted @xl:table-cell"><span className={FIRST_LINE}>{trace.spanCount}</span></td>
+                <td className="hidden whitespace-nowrap px-4 py-1.5 text-right type-caption tabular-nums text-text-faint @3xl:table-cell"><span className={FIRST_LINE}>{formatDateTime(trace.startTime)}</span></td>
               </tr>
             ))}
           </tbody>

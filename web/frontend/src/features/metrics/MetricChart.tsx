@@ -7,7 +7,7 @@ import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight } from '../.
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
   areaGradient, areaProps, formatAxisValue, formatMetricValue as formatValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep,
-  getSeriesDash, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
+  HeroGlow, compareTier, tierStyle, getSeriesDash, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
   ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, pointerTime, useTimeCursor,
   type ChartEvent, type ChartTheme,
 } from '../../components/charts';
@@ -144,15 +144,18 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const streams = new Set(points.map(pointIdentity)).size;
   const flags = metricFlags(meta);
   // 격자의 다중 시리즈는 선 끝 이름표다(칩 범례는 플롯 높이의 35%를 차지했다). 넷 이상이면 가장 나쁜(규칙이 없으면 가장 큰) 셋만
-  // 팔레트 색과 이름표로 그리고, 나머지는 회색 가는 선 묶음에 `그 밖 N개` 하나다. 시리즈별 값은 상세 보기의 표가 맡는다.
+  // 중립 1~3단(§1.6)과 이름표로 그리고, 나머지는 회색 가는 선 묶음에 `그 밖 N개` 하나다. 시리즈별 값은 상세 보기의 표가 맡는다.
   const ranked = [...latest].sort((a, b) => (worstOf([a, b], rules) === a ? -1 : 1));
-  const named = expanded || series.length <= 3 ? series : ranked.slice(0, 3).map(entry => entry.item);
-  const plotSeries = series.map((item, index) => {
+  // 상세 보기는 시리즈가 하나면 주인공 선이고, 둘 이상이면 팔레트다(가장 나쁜 시리즈가 첫 색).
+  const named = expanded ? [...ranked.map(entry => entry.item), ...series.filter(item => !ranked.some(entry => entry.item === item))]
+    : series.length <= 3 ? series : ranked.slice(0, 3).map(entry => entry.item);
+  const plotSeries = series.map(item => {
     const rank = named.indexOf(item);
-    const slot = expanded ? index : rank;
-    return rank < 0
-      ? { key: item.key, label: item.label, color: theme.tickColor, muted: true }
-      : { key: item.key, label: single ? title : item.label, color: seriesColors[slot % seriesColors.length], dash: getSeriesDash(slot) };
+    const style = rank < 0 ? tierStyle('rest')
+      : !expanded ? tierStyle(compareTier(rank))
+      : single ? tierStyle('hero')
+      : { color: seriesColors[rank % seriesColors.length], dash: getSeriesDash(rank), width: 1.5 };
+    return { key: item.key, label: single ? title : item.label, muted: rank < 0, ...style };
   });
   const rest = totalSeries - named.length;
   const restKey = plotSeries.find(item => item.muted)?.key;
@@ -161,7 +164,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
       const plotted = plotSeries.find(series => series.key === item.key);
       return plotted && !plotted.muted ? [{ key: plotted.key, text: `${plotted.label} ${formatValue(value)}`, swatch: { color: plotted.color, dash: plotted.dash } }] : [];
     }),
-    ...(rest > 0 && restKey ? [{ key: restKey, text: `그 밖 ${rest}개`, swatch: { color: theme.tickColor }, collapsedCount: rest }] : []),
+    ...(rest > 0 && restKey ? [{ key: restKey, text: `그 밖 ${rest}개`, swatch: { color: tierStyle('rest').color }, collapsedCount: rest }] : []),
   ];
 
   return (
@@ -219,7 +222,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         </div>
       )}
       {expanded && !pointsError && read.data !== null && quantiles && !quantiles.truncated && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md bg-surface-hover px-3 py-1.5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 surface-sunken px-3 py-1.5">
           <span className="type-caption text-text-muted">선택한 시리즈의 기간 분포</span>
           <ChartStats items={[
             { label: 'p50', value: formatValue(quantiles.p50 * factor), unit },
@@ -248,7 +251,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
       )}
 
       {pointsError ? (
-        <div role="alert" className="flex flex-col items-center justify-center gap-label rounded-lg bg-surface-hover px-4 text-center" style={{ height: CHART_HEIGHT }}>
+        <div role="alert" className="flex flex-col items-center justify-center gap-label surface-sunken px-4 text-center" style={{ height: CHART_HEIGHT }}>
           <p className="type-label text-text">메트릭을 불러오지 못했습니다</p>
           <p className="type-body text-text-muted">{pointsError}</p>
           <Button variant="secondary" size="sm" onClick={read.retry}>다시 시도</Button>
@@ -262,7 +265,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         <div className="space-y-label">
           {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
           <SharedTimeCursor inherit>
-            <MetricPlot title={title} rows={chartData} series={plotSeries} single={single} mode={mode} unit={unit} theme={theme}
+            <MetricPlot title={title} rows={chartData} series={plotSeries} hero={expanded && single} mode={mode} unit={unit} theme={theme}
               window={[from, to]} maxValue={maxValue} thresholds={thresholds} breach={breach} ends={ends} />
           </SharedTimeCursor>
           {expanded && !single && (
@@ -271,8 +274,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
                 currentLabel={mode === 'rate' ? '최근 계산값' : undefined}
                 series={series.map((item, index) => ({
                   label: item.label,
-                  color: seriesColors[index % seriesColors.length],
-                  dash: getSeriesDash(index),
+                  color: plotSeries[index].color,
+                  dash: plotSeries[index].dash,
                   values: chartData.map(row => Number(row[item.key])),
                 }))}
                 unit={unit}
@@ -306,8 +309,10 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
  * 플롯 하나 — 커서 범위(SharedTimeCursor) 안에서 그려야 해서 따로 둔다. Recharts 툴팁·syncId는 쓰지 않는다:
  * 포인터와 방향키가 고른 시각을 보드 전체에 나누고, 각 차트의 TimeReadout이 그 시각의 선과 값을 그린다.
  */
-function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [from, to], maxValue, thresholds, breach, ends }: {
-  title: string; rows: Row[]; series: { key: string; label: string; color: string; dash?: string; muted?: boolean }[]; single: boolean; mode: 'raw' | 'rate';
+function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [from, to], maxValue, thresholds, breach, ends }: {
+  title: string; rows: Row[]; series: { key: string; label: string; color: string; width: number; dash?: string; muted: boolean }[];
+  /** 상세 보기의 시리즈 하나: 주인공 선(채움·번짐). 격자에는 주인공이 없다. */
+  hero: boolean; mode: 'raw' | 'rate';
   unit: string; theme: ChartTheme; window: [number, number]; maxValue: number;
   thresholds: AlertRule[]; breach?: { value: number; color: string; event: ChartEvent };
   /** 선 끝 이름표(격자의 다중 시리즈). key는 이름표가 붙을 시리즈다. */
@@ -356,16 +361,17 @@ function MetricPlot({ title, rows, series, single, mode, unit, theme, window: [f
     >
       <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
         <ComposedChart data={rows} margin={MARGIN} accessibilityLayer={false}>
-          {single && areaGradient(gradientId, series[0].color)}
+          {hero && areaGradient(gradientId, series[0].color)}
           <CartesianGrid {...gridProps(theme)} />
           <XAxis {...timeXAxisProps(theme, [from, to])} />
           <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={value => formatAxisValue(value, unit)} />
           {rangeAreas(gaps, theme.tickColor, 0.06)}
           {thresholdLines(thresholds)}
-          {single && <Area {...areaProps(gradientId)} data={lineRows[0]} dataKey={series[0].key} />}
+          {hero && <Area {...areaProps(gradientId)} data={lineRows[0]} dataKey={series[0].key} />}
+          {hero && <HeroGlow id={`${gradientId}-glow`} data={lineRows[0]} dataKey={series[0].key} />}
           {/* 이름 없는 회색 묶음(`그 밖 N개`)을 먼저 그려 이름 있는 선이 위에 온다. */}
-          {[true, false].flatMap(muted => series.map((item, index) => !!item.muted === muted && (
-            <Line key={item.key} {...lineProps(item.color, theme)} {...(muted ? { strokeWidth: 1 } : {})} data={lineRows[index]} strokeDasharray={item.dash} dataKey={item.key} name={item.label} />
+          {[true, false].flatMap(muted => series.map((item, index) => item.muted === muted && (
+            <Line key={item.key} {...lineProps(item.color, theme)} strokeWidth={item.width} data={lineRows[index]} strokeDasharray={item.dash} dataKey={item.key} name={item.label} />
           )))}
           {/* 마지막 초과: 점에서 플롯 위 이름표까지 점선으로 잇는다. */}
           {breach && <ReferenceLine segment={[{ x: breach.event.time, y: breach.value }, { x: breach.event.time, y: yMax }]} stroke={breach.color} strokeDasharray="2 2" />}

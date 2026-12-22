@@ -45,7 +45,7 @@ function worse(a: Extract<RecentRequests, { state: 'ready' }>, b: Extract<Recent
 
 /**
  * 최근 10분 요청(RED) 하나. 서버 개요의 지표 띠·API 요청 탭의 띠·앱 머리말이 같은 조회와 판정을 쓴다.
- * 출처가 여럿(서버의 앱들)이면 가장 나쁜 하나를 보인다(업타임 칸의 `모니터 N개 중 최저`와 같다). 일부만 실패하면 나머지로 판정한다.
+ * 출처가 여럿(서버의 앱들)이면 가장 나쁜 하나를 보인다(업타임 칸의 `N개 중 최저`와 같다). 일부만 실패하면 나머지로 판정한다.
  * fetches는 호출부가 useMemo로 고정한다(바뀌면 다시 조회한다).
  */
 export function useRecentRequests(fetches: readonly SummaryFetch[], refreshKey = 0) {

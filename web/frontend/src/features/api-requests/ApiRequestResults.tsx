@@ -15,11 +15,11 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
   const time = formatDateTime(req.createdAt);
   const duration = req.durationMs > 0 ? withUnit(req.durationMs.toLocaleString(), 'ms') : null;
   // 칸은 위쪽 맞춤이다. 숫자는 첫 칸의 첫 줄(버튼 높이 32px)과 같은 높이의 줄 가운데에 서서 오류 문장이 붙은 행에서도 첫 줄이 한 높이다.
-  const numberCell = 'hidden px-4 py-2 text-right tabular-nums @xl:table-cell';
+  const numberCell = 'hidden px-4 py-1.5 text-right tabular-nums @xl:table-cell';
   const firstLine = 'flex min-h-8 items-center justify-end';
   // 트레이스가 있는 행만 행 어디를 눌러도 트레이스를 연다(§4.5 data-row-link). 없는 행은 hover 채움도 두지 않는다.
-  return <tr {...(traceId ? tableRowLinkHandlers : {})} className={`align-top ${traceId ? 'table-row-link transition-colors hover:bg-surface-hover' : ''}`}>
-    <td className="min-w-0 px-4 py-2">
+  return <tr {...(traceId ? tableRowLinkHandlers : {})} className={`border-t border-border align-top ${traceId ? 'table-row-link transition-colors hover:bg-surface-hover' : ''}`}>
+    <td className="min-w-0 px-4 py-1.5">
       {/* 트레이스 링크(버튼 높이)가 없는 행도 같은 높이 — 행마다 높이가 달라 목록이 들쭉날쭉했다. */}
       <div className="flex min-h-8 min-w-0 items-center gap-2 max-sm:min-h-11">
         <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
@@ -36,8 +36,8 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
           : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}
       </div>
       {/* 실패 원인(span status message). 두 줄까지 보이고, 잘리면 포커스·hover·탭으로 전체 문장을 읽는다. */}
-      {req.error && <Truncate as="p" lines={2} text={req.error} className="mt-1 font-mono text-text" />}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
+      {req.error && <Truncate as="p" lines={2} text={req.error} className="pb-1.5 font-mono text-text" />}
+      <div className="pb-1.5 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
         <span className={`@xl:hidden ${statusClass(req.statusCode)}`}>{req.statusCode}</span>
         <span className="@xl:hidden">응답 시간 {duration ?? <NoValue reason={NOT_MEASURED} />}</span>
         <span>{time}</span>
@@ -45,7 +45,7 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
     </td>
     <td className={`${numberCell} ${statusClass(req.statusCode)}`}><span className={firstLine}>{req.statusCode}</span></td>
     <td className={`${numberCell} text-text`}><span className={firstLine}>{duration ?? <NoValue reason={NOT_MEASURED} />}</span></td>
-    <td className="hidden whitespace-nowrap px-4 py-2 text-right tabular-nums text-text-muted @3xl:table-cell"><span className={firstLine}>{time}</span></td>
+    <td className="hidden whitespace-nowrap px-4 py-1.5 text-right tabular-nums text-text-muted @3xl:table-cell"><span className={firstLine}>{time}</span></td>
   </tr>;
 }
 
@@ -75,8 +75,8 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
         />;
   } else {
     content = <div aria-busy={refreshing} className={`@container table-bleed transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
-          <table aria-label="API 요청 목록" className="w-full table-fixed type-caption">
-            <thead className="border-b border-border"><tr>
+          <table aria-label="API 요청 목록" className="w-full table-fixed border-b border-border type-caption">
+            <thead><tr>
               <th scope="col" className={HEAD_CELL}>요청</th>
               <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>상태</th>
               <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>

@@ -8,9 +8,9 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea, ReferenceLine,
 } from 'recharts';
 import {
-  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, SERIES,
+  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, LevelBlock, SERIES,
   fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
-  cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type EndLabel, type LevelMark, type TooltipPayloadItem,
+  cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type LevelMark, type TooltipPayloadItem,
   plotInset, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
@@ -24,12 +24,12 @@ import { agentSummary, directSummary, type SummaryFetch } from './recentRequestS
 import { RecentRequestStrip } from './RecentRequests';
 
 /**
- * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(info와 같은 `chart-1`), 3xx·기타 빗금(`wait`).
- * 2xx는 평소 요청이라 상태색(초록)이 아니다: 초록이면 차트 폭 전체가 초록 띠가 되어 끝의 5xx·4xx가 덜 튀었다.
- * 쌓은 막대와 툴팁이 같은 표지를 쓴다. 분류 이름은 범례 칩 대신 그 분류의 마지막 막대 위 이름표다(5xx·4xx는 그 상태색 글자).
+ * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(`fill-neutral`), 3xx·기타 빗금(`wait`).
+ * 2xx는 평소 요청이라 중립색이다: 상태색이면 5xx·4xx가 덜 튀고, 차트 색(파랑)이면 아래 p95 주인공 선과 경쟁했다.
+ * 쌓은 막대와 툴팁이 같은 표지를 쓴다. 분류 이름은 플롯 위 단 이름 줄에 견본과 함께 둔다: 막대 위 이름표는 오류 구간을 가렸다.
  */
 const STATUS_MARK: Record<ClassKey, LevelMark> = {
-  c2: LEVEL_MARK.info,
+  c2: { ...LEVEL_MARK.info, color: 'var(--fill-neutral)' },
   c3: { ...LEVEL_MARK.debug, color: 'var(--wait)' },
   c4: LEVEL_MARK.warn,
   c5: LEVEL_MARK.error,
@@ -253,7 +253,8 @@ function ServiceRequestTrends({
   // 요청이 적으면 오류율 대신 오류 건수다(상태 줄과 같은 기준, `fewRequestsText`). 1건 중 1건이 `오류율 100.0%`로 읽혔다.
   const fewRequests = fewRequestsText(totalCount, totalErrors) !== null;
   const maxP95 = Math.max(0, ...buckets.filter((b) => b.timed > 0).map((b) => b.p95));
-  const classTotals = CLASSES.map((cls) => ({ ...cls, total: data.reduce((sum, row) => sum + row[cls.key], 0) })).filter((cls) => cls.total > 0);
+  // 막대에 쌓인 순서대로 위(5xx)부터.
+  const shownClasses = CLASSES.filter((cls) => data.some((row) => row[cls.key] > 0)).reverse();
   const prevCounts = data.flatMap((d) => (d.prevCount === null ? [] : [d.prevCount]));
   const prevP95s = data.flatMap((d) => (d.prevP95 === null ? [] : [d.prevP95]));
   const maxCount = Math.max(0, ...data.map((d) => d.count), ...prevCounts);
@@ -265,15 +266,8 @@ function ServiceRequestTrends({
     ...(anyLatency ? [{ label: 'p95 최고', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
   ]} />;
   const countAxis = niceYAxis(Math.max(maxCount, MIN_COUNT_SCALE), '건');
-  // 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포, 지난주 점선 끝에 `지난주`, 상태 분류는 그 분류가 있는 마지막 막대 위.
+  // 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포, 지난주 점선 끝에 `지난주`. 상태 분류는 단 이름 줄에 있다.
   const prevCount = data.map((d): Point => [d.t, d.prevCount]);
-  const classEnds: EndLabel[] = classTotals.map((cls) => {
-    const below = CLASSES.slice(0, CLASSES.findIndex((other) => other.key === cls.key) + 1);
-    return {
-      id: cls.key, text: cls.label, tone: cls.key === 'c5' ? 'crit' : cls.key === 'c4' ? 'attn' : 'muted',
-      points: data.map((d): Point => [d.t, d[cls.key] > 0 ? below.reduce((sum, other) => sum + d[other.key], 0) : null]),
-    };
-  });
   const p50 = data.map((d): Point => [d.t, d.p50]);
   const p95 = data.map((d): Point => [d.t, d.p95]);
   const errorAxis = niceTicks(Math.max(5, ...data.map((d) => d.errorRate ?? 0)));
@@ -324,6 +318,12 @@ function ServiceRequestTrends({
         <div className="space-y-label">
           <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 봅니다.' : ''}`}
             className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
+            <div className={`${PANE_TITLE_CLASS} flex flex-wrap gap-x-3`} style={{ marginLeft: Y_WIDTH + BAR_MARGIN.left }}>
+              <p>요청 · 건</p>
+              {shownClasses.map((cls) => <span key={cls.key} className={`inline-flex items-center gap-1 ${cls.key === 'c5' ? 'text-crit-text' : cls.key === 'c4' ? 'text-attn-text' : ''}`}>
+                <LevelBlock mark={STATUS_MARK[cls.key]} className="size-2.5" />{cls.label}
+              </span>)}
+            </div>
             {spans.length > 0 && <ChartSpanRow left={Y_WIDTH + BAR_MARGIN.left} right={BAR_MARGIN.right} x={timeWindow} spans={spans} />}
             <div className="relative h-28 sm:h-[120px]" data-plot {...hover.bind('count')}>
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
@@ -343,7 +343,7 @@ function ServiceRequestTrends({
               </ComposedChart>
             </ResponsiveContainer>
             <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={countAxis.domain} curves={prevCounts.length > 0 ? [prevCount] : []}
-              areas={[data.map((d) => [d.t, d.count])]} ends={[...classEnds, ...(prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : [])]} />
+              areas={[data.map((d) => [d.t, d.count])]} ends={prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : []} />
             </div>
             <div className="relative mt-heading" {...hover.bind('errors')}>
               <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율 · %</p>

@@ -41,7 +41,7 @@ function formatDuration(ms: number): string {
   return withUnit((ms / 1000).toFixed(2), 's');
 }
 
-// span 상태는 글자색만: 오류만 빨강, 나머지는 muted. 틴트 배지는 surface-hover 행 위에서 4.5:1에 못 미쳤고,
+// span 상태는 글자색만: 오류만 빨강, 나머지는 muted. 틴트 배지는 눌린 상자(surface-sunken) 안에 두지 않고,
 // OK를 정상 초록으로 칠하면 span 하나의 결과가 대상의 상태처럼 읽혔다(DESIGN §5.3).
 const spanStatusText = (code: string | undefined) => (code === 'ERROR' ? 'text-crit-text' : 'text-text-muted');
 
@@ -489,7 +489,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
           return (
             <li
               key={`${span.traceId}-${span.spanId}`}
-              className="px-3 py-2 rounded-md bg-surface-hover type-control"
+              className="surface-sunken px-3 py-2 type-control"
             >
               {/* 이름 줄 → 막대 4px(intra), 막대 → 상세 8px(label). */}
               <div className="space-y-label">
@@ -523,7 +523,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
                 </div>
               </div>
               {/* Waterfall track: bar positioned/sized by the span's time window */}
-              {/* 강제 색상 모드: 트랙은 외곽선, 오류가 아닌 막대(chart-1)는 CanvasText로 남긴다. 오류 막대(bg-crit)는 index.css가 지킨다. */}
+              {/* 강제 색상 모드: 트랙은 외곽선, 오류가 아닌 막대(fill-neutral)는 CanvasText로 남긴다. 오류 막대(bg-crit)는 index.css가 지킨다. */}
               <div className="relative h-1.5 w-full rounded bg-border forced-colors:outline">
                 <div
                   className={`absolute top-0 h-full rounded ${spanBarColor(span.statusCode)} ${span.statusCode === 'ERROR' ? '' : 'forced-colors:bg-[CanvasText]'}`}
@@ -568,7 +568,7 @@ function CapturedHeadersList({ items, onCopy }: { items: CapturedHeaders[]; onCo
         {items.map((item) => (
           <li
             key={item.id}
-            className="rounded-md bg-surface-hover px-3 py-2 type-control"
+            className="surface-sunken px-3 py-2 type-control"
           >
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {item.serviceName && (
@@ -594,7 +594,7 @@ function RestrictedBodyNotice({ count }: { count: number }) {
 
   return (
     <PanelSection title="캡처된 바디" count={count}>
-      <div className="flex items-center gap-3 rounded-md bg-surface-hover px-4 py-3 type-control">
+      <div className="flex items-center gap-3 surface-sunken px-4 py-3 type-control">
         <Lock className="text-attn-text" />
         <div>
           <p className="font-medium text-text">관리자 전용</p>
@@ -619,10 +619,10 @@ function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: Co
         {items.map((item) => (
           <li
             key={item.id}
-            className="rounded-md bg-surface-hover px-3 py-2 type-control"
+            className="surface-sunken px-3 py-2 type-control"
           >
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded bg-accent-bg px-1.5 py-0.5 type-caption text-text">
+              <span className="shrink-0 type-label-sm text-text">
                 {item.label}
               </span>
               {item.serviceName && (
@@ -637,13 +637,13 @@ function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: Co
                 </span>
               )}
               {item.truncated && (
-                <span className="rounded bg-attn-bg px-1.5 py-0.5 type-caption text-attn-text">
+                <span className="type-caption text-attn-text">
                   잘림
                 </span>
               )}
               {copyButton(() => onCopy(formatCapturedBodyCopy(item)), '캡처된 바디 복사')}
             </div>
-            <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all rounded bg-surface p-2 font-mono text-xs text-text">{item.body}</pre>
+            <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all font-mono text-xs text-text">{item.body}</pre>
           </li>
         ))}
       </ul>
@@ -659,10 +659,10 @@ function ApiRequestList({ items, onCopy }: { items: ApiRequest[]; onCopy: CopyFn
         {items.map((req) => (
           <li
             key={req.id}
-            className="px-3 py-2 rounded-md bg-surface-hover type-control"
+            className="surface-sunken px-3 py-2 type-control"
           >
             <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded type-caption bg-border text-text shrink-0">
+              <span className="shrink-0 font-mono text-text-muted">
                 {req.method}
               </span>
               <Truncate text={req.path} className="flex-1 font-mono text-text" />
@@ -691,7 +691,7 @@ function LogList({ logs, onCopy }: { logs: LogEntry[]; onCopy: CopyFn }) {
         {logs.map((log) => (
           <li
             key={log.id}
-            className="flex items-start gap-2 px-3 py-2 rounded-md bg-surface-hover type-control"
+            className="flex items-start gap-2 surface-sunken px-3 py-2 type-control"
           >
             <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
               {log.level}

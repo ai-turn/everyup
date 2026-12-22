@@ -66,5 +66,5 @@ test('sum rate mode survives reload, shows gaps for resets and explains legacy m
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/초당 증가량을 계산할 수 없습니다/)).toBeVisible();
   await dialog.getByRole('button', { name: '원값', exact: true }).click();
-  await expect(dialog.locator('.recharts-line')).toHaveCount(1);
+  await expect(dialog.locator('.recharts-line:not(.chart-hero-glow)')).toHaveCount(1);
 });
