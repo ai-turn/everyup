@@ -55,7 +55,7 @@ function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, 
         <Trash2 />삭제
       </Button>
       {/* 줄 끝의 글자 버튼은 여백만큼 바깥으로 내어 글자가 상자 안쪽 끝에 맞는다. */}
-      <Button size="sm" variant="ghost" className="-me-2" disabled={verb !== null} onClick={onClear}>선택 해제</Button>
+      <Button size="sm" variant="ghost" className="-me-3" disabled={verb !== null} onClick={onClear}>선택 해제</Button>
     </div>
   );
 }

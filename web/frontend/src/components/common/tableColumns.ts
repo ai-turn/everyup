@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { isValidElement, useLayoutEffect, useState, type RefObject } from 'react';
 
 /**
  * 열 우선순위(DESIGN.md §4.5 "열 역할과 우선순위"). 목록 컨테이너(`@container`)가 이 폭보다 좁으면 열을 숨긴다.
@@ -41,7 +41,7 @@ export const LEAD_COLUMN_FEW = '@xl:w-1/3';
 export const CELL_SECONDARY = 'mt-intra type-caption-stack';
 
 /** 날짜로 묶은 표의 첫 묶음은 열 이름 가까이에 둔다. */
-export const GROUP_HEADER_CELL = 'px-4 pt-4 pb-1.5 text-left type-caption text-text-muted @lg:pt-6 in-[tbody:first-of-type]:pt-1.5';
+export const GROUP_HEADER_CELL = 'px-4 pb-1.5 text-left type-caption text-text-muted in-[tbody:first-of-type]:pt-1.5 not-in-[tbody:first-of-type]:pt-4 @lg:not-in-[tbody:first-of-type]:pt-6';
 
 /**
  * 손으로 만든 표의 `colSpan`이 보이는 열 수를 따르게 한다. 숨은 열(`hideBelow`)까지 걸치면 table-fixed가 폭 없는 숨은 열에
@@ -78,7 +78,7 @@ export const STACKED_HEAD = '@max-lg:[&_th]:pb-0 @max-lg:[&_th>span]:sr-only';
 
 /**
  * `ResourceTable`이 1열 모드인가. `@lg`보다 좁으면 `hideBelow`가 있는 열은 모두 숨는다(가장 작은 단계가 `@lg`). 남는 열 가운데 이름이
- * 글자인 열이 하나뿐이면 행이 카드처럼 쌓인다. 작업 열은 이름이 sr-only 요소라 세지 않는다. 글자 열이 둘 남는 표(역할별 권한)는 머리를 둔다.
+ * 보이는 열이 하나뿐이면 행이 카드처럼 쌓인다. 작업 열은 이름이 sr-only 요소라 세지 않는다. 이름이 요소여도 보이면 센다(로그 표의 error·warn). 글자 열이 둘 남는 표(역할별 권한)는 머리를 둔다.
  */
 export const isStacked = (columns: ReadonlyArray<{ label: unknown; hideBelow?: HideBelow }>) =>
-  columns.filter((column) => !column.hideBelow && typeof column.label === 'string').length <= 1;
+  columns.filter(({ hideBelow, label }) => !hideBelow && !(isValidElement<{ className?: string }>(label) && label.props.className === 'sr-only')).length <= 1;

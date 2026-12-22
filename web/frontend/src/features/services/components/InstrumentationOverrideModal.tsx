@@ -195,7 +195,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     return (
                       <label
                         key={target.composeService}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 type-label-sm ${checked ? `border-transparent ${SELECTED_CELL}` : 'border-border text-text hover:bg-hover-fill'}`}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full forced-colors:border px-2.5 py-1 type-label-sm ${checked ? SELECTED_CELL : 'inset-ring inset-ring-border text-text hover:bg-hover-fill'}`}
                       >
                         <input type="checkbox" aria-label={`${target.name} 상세 수집`} checked={checked} onChange={event => {
                           setSelectedKeys(current => event.target.checked ? [...current, key] : current.filter(item => item !== key));
@@ -272,17 +272,17 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     <span>복사</span>
                   </CopyButton>
                 </div>
-                <pre className="whitespace-pre-wrap break-all surface-sunken px-4 py-3 font-mono text-xs text-text">
+                <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono type-caption-stack text-text">
                   {applyCommand}
                 </pre>
               </div>}
 
               <InstrumentationRunStatus agentId={agentId} runId={prepared?.run.id} />
 
-              <details>
+              <details className="group">
                 <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 type-label text-text transition-colors hover:bg-hover-fill">
                   적용 후 관리 명령
-                  <ChevronDown className="ml-auto text-text-faint" />
+                  <ChevronDown className="ml-auto text-text-faint transition-transform group-open:rotate-180" />
                 </summary>
                 <div className="space-y-label pt-2">
                   <CommandRow label="상태 확인" command={statusCommand} onCopy={copy} />
@@ -302,7 +302,8 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose}>닫기</Button>
           {candidates.length > 0 && (
-            <Button onClick={() => void prepare()} disabled={targets.length === 0 || webAddressMissing || composePathMissing} loading={preparing}>변경 사항 확인</Button>
+            // 계획이 나온 뒤의 주 동작은 명령 복사다. 주 버튼은 한 번에 하나다.
+            <Button variant={plan ? 'secondary' : 'primary'} onClick={() => void prepare()} disabled={targets.length === 0 || webAddressMissing || composePathMissing} loading={preparing}>변경 사항 확인</Button>
           )}
         </div>
     </dialog>

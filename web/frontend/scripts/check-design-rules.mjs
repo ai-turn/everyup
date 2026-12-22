@@ -139,8 +139,7 @@ function rootMargins(file, text) {
 
 // 요소의 안팎을 보는 규칙. 한 파일의 JSX 중첩만 본다: 카드 안에 그린 컴포넌트가 제 파일에서 또 카드를 그리는 것은 잡지 못한다.
 const NESTED_CARD = { name: '§9.23 카드 안 카드·카드로 감싼 표' };
-// 이전 개요(OverviewPage의 오류 로그 막대)가 아직 main에 있다. 새 개요가 머지되면 pending을 지워 켠다.
-const STAT_PICTURE = { pending: true, name: '§9.26 수치 카드 안 그림 (업타임 띠만)' };
+const STAT_PICTURE = { name: '§9.26 수치 카드 안 그림 (업타임 띠만)' };
 const CARDS = new Set(['StatCard', 'ChartCard']);
 const TABLES = new Set(['table', 'ResourceTable']);
 function nesting(file, text) {

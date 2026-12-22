@@ -11,10 +11,10 @@ export const STEP_NUMBER = 'flex h-6 w-6 shrink-0 items-center justify-center ro
 const CHOICE_SIZE = 'flex items-center gap-2 min-h-11 sm:min-h-10 px-3 py-1.5';
 
 /**
- * 고르는 카드·칩(채널 유형, 규칙 카테고리·지표·심각도, 채널 토글)의 한 가지 모양. 테두리 두께는 고르기 전후가 같아 글자가 움직이지 않고,
+ * 고르는 카드·칩(채널 유형, 규칙 카테고리·지표·심각도, 채널 토글)의 한 가지 모양. 테두리는 안쪽 선이라 고르기 전후에 크기가 같고 글자가 움직이지 않는다.
  * 선택은 올라온 면 + 3:1 선(SELECTED_CELL, 강조색이 아니다, DESIGN.md §1.4)과 `aria-pressed`(또는 라디오의 checked)가 함께 말한다.
  * 강제 색상 모드에서는 SELECTED_CELL의 Highlight가 남는다.
  */
-export const choiceClass = (selected: boolean) => `${CHOICE_SIZE} border rounded-control transition-colors ${selected
-    ? `border-transparent bg-clip-padding ${SELECTED_CELL}`
-    : 'border-border text-text-muted hover:border-border-strong hover:text-text'}`;
+export const choiceClass = (selected: boolean) => `${CHOICE_SIZE} forced-colors:border rounded-control transition-colors ${selected
+    ? SELECTED_CELL
+    : 'inset-ring inset-ring-border text-text-muted hover:inset-ring-border-strong hover:text-text'}`;

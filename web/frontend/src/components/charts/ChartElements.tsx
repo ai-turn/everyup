@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Tooltip } from '../common/Tooltip';
 import { Skeleton } from '../skeleton';
 import { LevelBlock } from './LevelBlock';
 import type { LevelMark } from './levelMarks';
@@ -71,16 +72,17 @@ export function ChartCard({
           제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
       {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). */}
       <div className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
-        {title !== undefined && <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : ''}`}>
+        {title !== undefined && <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : description && right ? '@md:min-w-40 @md:flex-1' : ''}`}>
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
-            <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text-muted ${titleClassName}`}>{title}</Heading>
+            {/* 잘린 제목은 hover·포커스로 전체를 읽는다(§9.19). */}
+            <Tooltip content={!wrapTitle && typeof title === 'string' ? title : undefined} overflow><Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text-muted ${titleClassName}`}>{title}</Heading></Tooltip>
             {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
           </div>
         </div>}
         {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다.
             제목이 없으면 설명이 첫 줄이고 오른쪽 값이 그 옆이다. */}
         {description && <div className={`type-caption-stack text-text-muted ${title === undefined ? 'min-w-0 flex-1' : `basis-full ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}`}>{description}</div>}
-        {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
+        {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full max-sm:mt-label @md:basis-auto' : ''}`}>{right}</div>}
       </div>
       <div className={`@container min-w-0 ${fill ? 'flex flex-1 flex-col' : ''}`}>{children}</div>
     </section>

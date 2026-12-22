@@ -10,7 +10,7 @@ import { alertRulesPath } from '../alerts/alertTarget';
 import type { PanelStatus } from '../servers/serverStatus';
 import { getErrorMessage } from '../../utils/errors';
 import { AgentServiceRequestTrends } from '../api-requests/ServiceRequestTrends';
-import { fewRequestsText } from '../api-requests/requestInsights';
+import { ATTENTION_ERROR_RATE, fewRequestsText } from '../api-requests/requestInsights';
 import { useRequestWindow } from '../api-requests/useRequestQuery';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
 import { LogServiceOverview } from '../logs/components/LogServiceOverview';
@@ -140,7 +140,9 @@ function ContainerRequestTable({ agentId, serverId, containers, refreshKey, rang
       // 요청이 적으면 오류율 대신 건수다(`1건 중 1건 실패`, 상태 줄과 같은 기준).
       { key: 'errors', label: '오류율', className: 'w-36', align: 'right', render: (row) => {
         const few = fewRequestsText(row.count, row.summary.errorCount);
-        return <span className={row.summary.errorCount > 0 ? 'text-crit-text' : 'text-text'}>{few ?? `${((row.summary.errorCount / row.count) * 100).toFixed(1)}%`}</span>;
+        const rate = (row.summary.errorCount / row.count) * 100;
+        // Endpoint 표와 같은 기준(20%)이다. 요청이 적으면 비율로 판단하지 않으므로 중립이다.
+        return <span className={few === null && rate >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}>{few ?? `${rate.toFixed(1)}%`}</span>;
       } },
       { key: 'p95', label: 'p95', className: 'w-24', align: 'right', hideBelow: '@xl', render: (row) => row.summary.timed > 0
         ? <span className="text-text">{withUnit(row.summary.p95.toLocaleString(), 'ms')}</span> : <NoValue reason="측정하지 않음" /> },

@@ -4,6 +4,7 @@ import { LEVEL_MARK, Sparkline, TrendCells } from '../../components/charts';
 import { api, type ApiEndpointStat, type ApiEndpointStats } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatFullDateTime, formatIncidentTime, withUnit } from '../../utils/incidentFormat';
+import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import type { TraceTarget } from '../traces/components/TracePanel';
 import { ERROR_TREND_COLUMN, ATTENTION_ERROR_RATE, fillSlots } from './requestInsights';
 import type { RequestWindow } from './useRequestQuery';
@@ -80,14 +81,14 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   const pick = (row: ApiEndpointStat) => onSelect(isSelected(row) ? null : { method: row.method, path: row.path });
 
   // 칸은 위쪽 맞춤이고 숫자는 첫 칸의 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다: 접힌 p95 줄이 붙은 행에서도 첫 줄이 한 높이다.
-  const numberCell = 'px-4 py-1.5 text-right tabular-nums';
+  const numberCell = 'whitespace-nowrap px-4 py-1.5 text-right tabular-nums';
   const firstLine = (value: ReactNode) => <span className="flex min-h-8 items-center justify-end max-sm:min-h-11">{value}</span>;
   return frame(`${rows.length}개, 오류 많은 순`, <div className="@container table-bleed">
       <table aria-label="Endpoint 목록" className="w-full table-fixed border-b border-border type-caption">
         <thead><tr>
           {/* 섹션 제목이 이미 `Endpoint`라 첫 열 머리는 내용 이름(경로)이다. */}
           <th scope="col" className={HEAD_CELL}>경로</th>
-          <th scope="col" className={`w-16 sm:w-20 ${HEAD_CELL_END}`}>요청</th>
+          <th scope="col" className={`w-20 sm:w-24 ${HEAD_CELL_END}`}>요청</th>
           <th scope="col" className={`w-20 ${HEAD_CELL_END}`}>오류율</th>
           <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>p95</th>
           <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}>p95 추이</th>
@@ -97,15 +98,15 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
         <tbody>{shown.map(row => {
           const active = isSelected(row);
           const latency = p95(row) ?? <NoValue reason="측정하지 않음" />;
-          return <tr key={`${row.method} ${row.path}`} className={`border-t border-border align-top transition-colors ${active ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}>
+          return <tr key={`${row.method} ${row.path}`} {...tableRowLinkHandlers} className={`table-row-link border-t border-border align-top transition-colors ${active ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}>
             <td className="min-w-0 px-4 py-1.5">
               {/* 고른 행은 채움만이 아니라 경로의 밑줄과 굵기로도 말한다: 채움은 hover와 같고 강제 색상 모드에서 지워진다. */}
               <Tooltip content={`${row.method} ${row.path}`} overflow>
-                <Button type="button" variant="text" size="sm" aria-pressed={active}
+                <Button type="button" variant="text" size="sm" data-row-link aria-pressed={active}
                   aria-label={`${row.method} ${row.path} 요청만 보기`}
                   onClick={() => pick(row)}
-                  className="group -ml-3 min-w-0 max-w-full">
-                  <span className="shrink-0 font-mono text-text-muted">{row.method}</span>
+                  className="group -ml-3 min-w-0 max-w-full gap-2">
+                  <span className="shrink-0 font-mono font-normal text-text-muted">{row.method}</span>
                   <span data-overflow className={`truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline ${active ? 'underline decoration-2' : ''}`}>{row.path}</span>
                 </Button>
               </Tooltip>

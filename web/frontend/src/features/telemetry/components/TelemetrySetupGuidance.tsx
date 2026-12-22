@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { SegmentedControl, Select } from '../../../components/common';
+import { FOLD_SUMMARY, FoldChevron, SegmentedControl, Select } from '../../../components/common';
 import { signalList } from '../signals';
 
 // 링크 글자는 가는 곳을 말한다(`Java agent 시작 안내`). 예전에는 셋 다 `… SDK 설정 예제`라 Java agent 안내로 가는 링크도 SDK라고 불렀다.
@@ -29,8 +29,8 @@ export function TelemetrySetupGuidance({ signals, appConfiguration }: { signals:
       <p className="type-body text-text-muted">{guide.text} 환경 변수만 추가해서는 데이터가 수집되지 않습니다.</p>
       <a className="block w-fit type-body text-text link-underline" href={guide.url} target="_blank" rel="noreferrer">{guide.link}</a>
     </>}
-    {appConfiguration && (experience === 'new' ? appConfiguration : <details>
-      <summary className="cursor-pointer type-label text-text">앱에서 직접 전송할 때의 환경 변수</summary>
+    {appConfiguration && (experience === 'new' ? appConfiguration : <details className="group">
+      <summary className={FOLD_SUMMARY}>앱에서 직접 전송할 때의 환경 변수<FoldChevron /></summary>
       {/* 펼친 내용의 안쪽 여백(닫혔을 때 높이를 더하지 않는다) */}
       <div className="pt-3">{appConfiguration}</div>
     </details>)}

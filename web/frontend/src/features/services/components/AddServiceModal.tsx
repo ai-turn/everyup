@@ -15,7 +15,7 @@ import {
 } from '../../../services/api';
 import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { useActiveOtelInfrastructure } from '../../servers/useInfrastructureSources';
-import { COPY_ACTION_PRIMARY, OptionText, SELECTED_CELL } from '../../../components/common';
+import { COPY_ACTION_PRIMARY, LoadErrorBanner, OptionText, SELECTED_CELL } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
@@ -145,8 +145,9 @@ export function DockerProfileFields({
       {profileKind === 'basic' && (
         <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker 소켓은 읽기 전용으로 씁니다.</p>
       )}
+      {emptyError && <p id={errorId} role="alert" className="type-body text-crit-text">수집할 기능을 하나 이상 켜세요</p>}
       {profileKind === 'custom' && (
-        <div role="group" data-capability-toggles aria-label="사용자 지정 수집 기능" aria-describedby={emptyError ? errorId : undefined} className="-mx-3">
+        <div role="group" data-capability-toggles aria-label="사용자 지정 수집 기능" aria-describedby={emptyError ? errorId : undefined} className="-mx-3 [&_[role=switch]]:scroll-mt-16">
           {CAPABILITY_OPTIONS.map((option) => {
             const checked = customCapabilities.includes(option.capability);
             const disabled = option.capability === 'uptime' && uptimeRequired;
@@ -166,7 +167,6 @@ export function DockerProfileFields({
           })}
         </div>
       )}
-      {emptyError && <p id={errorId} role="alert" className="type-body text-crit-text">수집할 기능을 하나 이상 켜세요</p>}
     </div>
   );
 }
@@ -216,7 +216,7 @@ function AgentForm({
 }
 
 function AgentInstallCommand({
-  title,
+  applying,
   connected,
   expanded,
   expiryLabel,
@@ -227,7 +227,8 @@ function AgentInstallCommand({
   codeUnavailable,
   onRefreshCode,
 }: {
-  title: string;
+  /** 이미 있는 Collector에 바뀐 설정을 적용하는 명령이다(설치가 아니다). */
+  applying: boolean;
   connected: boolean;
   expanded: boolean;
   expiryLabel: string;
@@ -246,7 +247,7 @@ function AgentInstallCommand({
     <details open={expanded} className="group">
       <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-label text-text transition-colors hover:bg-hover-fill">
         <Terminal className="text-text" />
-        {title}
+        {applying ? '적용 명령' : 'Docker Collector 설치 명령'}
         <span className="ml-auto type-caption text-text-faint">
           {env.isDemoMode ? '실행할 수 없는 예시 명령' : connected ? '다시 설치할 때 사용' : 'Linux Docker 서버에서 실행'}
         </span>
@@ -268,13 +269,13 @@ function AgentInstallCommand({
         <div className="space-y-label">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="type-label text-text">설치 명령</p>
+              <p className="type-label text-text">{applying ? '적용 명령' : '설치 명령'}</p>
               <p className="mt-intra type-body text-text-muted">검사, 설정 백업, Docker Collector·eBPF 시작을 한 번에 처리합니다.</p>
             </div>
             <CopyButton
               onCopy={() => copyOrWarn(installCommand)}
-              title={env.isDemoMode ? '예시 설치 명령 복사' : '설치 명령 복사'}
-              disabledReason={address.valid ? undefined : '연결 주소를 먼저 입력하세요'}
+              title={`${env.isDemoMode ? '예시 ' : ''}${applying ? '적용' : '설치'} 명령 복사`}
+              disabledReason={!address.valid ? '연결 주소를 먼저 입력하세요' : codeUnavailable ? '새 코드를 먼저 받으세요' : undefined}
               disabled={!address.valid || codeUnavailable}
               className={COPY_ACTION_PRIMARY}
             >
@@ -282,9 +283,9 @@ function AgentInstallCommand({
             </CopyButton>
           </div>
           {/* 3줄 넘게 접히는 명령이라 행간은 쌓이는 12px 줄(12/18)이다. */}
-          <pre className="whitespace-pre-wrap break-all surface-sunken px-4 py-3 font-mono type-caption-stack text-text">
-            {codeUnavailable ? '새 코드를 받으면 설치 명령이 여기에 나옵니다.' : installCommand}
-          </pre>
+          {codeUnavailable
+            ? <p className="surface-sunken p-4 type-body text-text-muted">{`새 코드를 받으면 ${applying ? '적용' : '설치'} 명령이 여기에 나옵니다.`}</p>
+            : <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono type-caption-stack text-text">{installCommand}</pre>}
         </div>
       </div>
     </details>
@@ -303,7 +304,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
   const { connected, connectedAgent, detectedServices, setupStatus, setupError, codeExpired } = install;
   const command = (
     <AgentInstallCommand
-      title={purpose === 'apply' ? '적용 명령' : 'Docker Collector 설치 명령'}
+      applying={purpose === 'apply'}
       connected={connected}
       expanded={!connected || install.existing}
       expiryLabel={install.expiresAt ? formatClock(install.expiresAt) : ''}
@@ -329,7 +330,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
       )}
       {/* 연결 상태는 바뀔 때 화면 낭독기에도 알린다(자동 확인). 상태 확인 실패도 급한 일이 아니라 같은 자리에서 알린다(5초 뒤 다시 확인). */}
       <div role="status" className="space-y-label">
-        {setupError && <p className="type-body text-crit-text">{setupError}</p>}
+        {setupError && <LoadErrorBanner inline role="status" title="연결 상태를 확인하지 못했습니다" message={`${setupError} 5초마다 다시 확인합니다.`} />}
         {/* 상태 상자는 한 문법이다: 제목은 type-label, 설명은 4px 아래 muted, 아이콘·점은 첫 줄에 맞춘다. 대기는 중립 바탕이다. */}
         {connected ? (
           <div className="flex items-start gap-3 surface-sunken p-4">

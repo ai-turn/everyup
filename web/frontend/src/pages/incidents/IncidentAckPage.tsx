@@ -113,7 +113,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
             <StatusLight tone={status.tone} label={status.label} pulse={status.pulse} />
             <span className={`tabular-nums ${open ? STATUS_TEXT[status.tone] : ''}`}>{facts.elapsed}</span>
             <span className="tabular-nums">{facts.start}</span>
-            {open ? <AckControl incidentId={id} ack={incident.ack} actionHost={actionHost}
+            {open ? <AckControl incidentId={id} ack={incident.ack} actionHost={actionHost} actionSize="sm"
               onChange={(next) => setState({ kind: 'done', incident: { ...incident, ack: next } })} />
               : incident.ack && <span className="text-text">{ackLabel(incident.ack)}</span>}
             {facts.rule && <span>{facts.rule}</span>}

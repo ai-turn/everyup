@@ -44,7 +44,7 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
     <Section label="이벤트" title="이벤트" meta={events ? `최근 ${shown.length}건` : undefined}>
       {error && <UptimeFetchNotice source="이벤트" onRetry={() => setAttempt((value) => value + 1)} />}
       {events === null && !error ? <Skeleton className="h-32 rounded-md" label="이벤트를 불러오는 중…" />
-        : shown.length === 0 && !error ? <p className="py-3 type-body text-text-muted">이벤트 없음</p> : (
+        : shown.length === 0 ? !error && <p className="py-3 type-body text-text-muted">이벤트 없음</p> : (
           <AgentEventRows events={shown} />
         )}
     </Section>
@@ -57,11 +57,12 @@ export function AgentEventRows({ events, target }: {
   target?: (event: AgentEvent) => { name: string; to?: string } | undefined;
 }) {
   return (
-    <ol className="border-t border-border">
+    // 시각 열의 폭은 목록이 나눠 갖는다(subgrid): 행마다 따로 재면 날짜가 붙은 행의 본문만 밀렸다.
+    <ol className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
       {events.map((event) => {
         const container = target?.(event);
         return (
-          <li key={event.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-b border-border cell">
+          <li key={event.id} className="col-span-2 grid grid-cols-subgrid border-border cell not-first:border-t">
             <span className="tabular-nums type-caption text-text-faint">{isToday(event.time) ? formatClock(event.time, true) : formatIncidentTime(event.time)}</span>
             <span className="min-w-0">
               <span className={`block wrap-anywhere type-label ${event.type === 'alert_sent' ? 'text-crit-text' : 'text-text'}`}>

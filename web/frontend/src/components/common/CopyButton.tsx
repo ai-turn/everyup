@@ -12,7 +12,7 @@ import { Tooltip } from './Tooltip';
 // 비활성은 aria-disabled다: 포커스가 남아 툴팁으로 이유를 읽을 수 있다. 모양은 Button과 같다: 글자·아이콘은 text-faint이고
 // 강조색 채움은 surface-hover로 바뀐다(강조색 위 text-faint는 읽히지 않는다). opacity는 테마마다 대비가 달라져 쓰지 않는다(DESIGN.md §4.1 비활성).
 // 라벨이 있으면(data-label) 아이콘 쪽(앞) 여백이 2px 좁다(Button의 ICON_SIDE와 같다). 아이콘만 있는 버튼은 정사각에 가깝게 둔다.
-export const COPY_ACTION_PRIMARY = 'inline-flex h-8 max-sm:h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-transparent bg-accent px-3 data-label:ps-2.5 type-label text-accent-text transition-colors pressable:hover:bg-accent-hover pressable:active:bg-accent-active aria-disabled:cursor-not-allowed aria-disabled:bg-surface-hover aria-disabled:text-text-faint';
+export const COPY_ACTION_PRIMARY = 'inline-flex h-8 max-sm:h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-transparent bg-accent px-3 data-label:ps-2.5 type-label text-accent-text transition-colors [&_.lucide]:stroke-3 pressable:hover:bg-accent-hover pressable:active:bg-accent-active aria-disabled:cursor-not-allowed aria-disabled:bg-surface-hover aria-disabled:text-text-faint';
 /** Quiet copy action beside a field or code block. */
 // 터치 화면에서는 Button sm·IconButton sm처럼 44px이다.
 export const COPY_ACTION_SUBTLE = "inline-flex h-8 max-sm:h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 data-label:ps-1.5 type-label text-text transition-colors pressable:hover:bg-text/10 pressable:active:bg-text/15 aria-disabled:cursor-not-allowed aria-disabled:text-text-faint";

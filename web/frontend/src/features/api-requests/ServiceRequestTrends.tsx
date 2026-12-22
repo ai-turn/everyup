@@ -52,7 +52,7 @@ const PANE_TITLE_CLASS = 'mb-intra type-label-sm text-text-muted';
 /** 요청 수 축의 최소 상한(건). 1건이 플롯을 꽉 채운 막대가 되어 큰 사건처럼 보였다(표의 `TrendCells` minScale과 같은 생각). */
 const MIN_COUNT_SCALE = 4;
 /** 모든 단의 시간축과 장애 띠를 같은 X 위치에 맞춘다. */
-const Y_WIDTH = 52;
+const Y_WIDTH = 60;
 /** 위 두 단은 공용 시간 눈금 없이 그린다. */
 const BAR_MARGIN = { ...CHART_MARGIN, bottom: 6 } as const;
 const LINE_MARGIN = CHART_MARGIN;
@@ -273,10 +273,10 @@ function ServiceRequestTrends({
   const errorAxis = niceTicks(Math.max(5, ...data.map((d) => d.errorRate ?? 0)));
   const maxErrorRate = errorAxis[errorAxis.length - 1];
   const prevP95 = data.map((d): Point => [d.t, d.prevP95]);
-  const outages = incidentSpans(incidents, timeWindow);
+  const outages = incidentSpans(incidents, timeWindow, -bucketMs / 2);
   const spans: SpanLabel[] = [
     ...outages,
-    ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time), text: '배포', tone: 'muted' as const })),
+    ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time) - bucketMs / 2, text: '배포', tone: 'muted' as const })),
   ];
   // 두 단은 syncId로 커서를 나눠 갖는다: 상자는 마우스가 올라간 단에만 하나, 다른 단은 세로 기준선만 그린다.
   const tooltip = (pane: 'count' | 'errors' | 'latency') => (
@@ -286,27 +286,28 @@ function ServiceRequestTrends({
         <CardTooltip coordinate={coordinate}><ChartTooltip
           active={active}
           label={label}
-          payload={bucketRows((payload?.[0] as { payload?: ChartPoint } | undefined)?.payload, theme)}
+          payload={bucketRows(point(payload), theme)}
           unit=""
           theme={theme}
           valueFormatter={(v) => (Math.round(v * 10) / 10).toLocaleString('en-US')}
-          footer={<>
-            {deployFooter((payload?.[0] as { payload?: ChartPoint } | undefined)?.payload, deploys, bucketMs, !serviceKey)}
+          footer={(pick || deployFooter(point(payload), deploys, bucketMs, !serviceKey)) && <>
+            {deployFooter(point(payload), deploys, bucketMs, !serviceKey)}
             {pick && <span className="block">{selectedAt === Number(label) ? '누르면 구간 선택을 풉니다' : '누르면 이 구간만 봅니다'}</span>}
           </>}
         /></CardTooltip>
       )}
     />
   );
+  // 막대와 점은 구간의 시작 시각에 선다. 띠·배포 선·고른 구간도 같은 만큼(구간의 절반) 옮겨 그 막대를 감싼다(incidentSpans shift).
   // 고른 구간은 중립 채움과 테두리로 감싼다(SELECTED_AREA, 로그 발생량 차트와 같다). 장애 띠는 업타임 장애 구간이다.
   const marks = <>
     {incidentBands(outages)}
     {selectedAt !== undefined && (
-      <ReferenceArea x1={selectedAt} x2={selectedAt + bucketMs} ifOverflow="hidden" {...SELECTED_AREA} />
+      <ReferenceArea x1={selectedAt - bucketMs / 2} x2={selectedAt + bucketMs / 2} ifOverflow="hidden" {...SELECTED_AREA} />
     )}
-    {kbdPoint && <ReferenceLine x={kbdPoint.t + bucketMs / 2} stroke={theme.tickColor} strokeDasharray="3 3" />}
+    {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke={theme.tickColor} strokeDasharray="3 3" />}
     {deploys.map((d) => (
-      <ReferenceLine key={d.id} x={Date.parse(d.time)} stroke={SERIES.deploy} strokeWidth={1.5} ifOverflow="hidden" />
+      <ReferenceLine key={d.id} x={Date.parse(d.time) - bucketMs / 2} stroke={SERIES.deploy} strokeWidth={1.5} ifOverflow="hidden" />
     ))}
   </>;
 
@@ -400,6 +401,9 @@ function ServiceRequestTrends({
 }
 
 /** Rollouts inside the hovered bucket — the marker line is too thin to hover on its own. */
+/** recharts 값 상자의 payload에서 그 시점의 행. */
+const point = (payload: unknown) => (payload as { payload?: ChartPoint }[] | undefined)?.[0]?.payload;
+
 function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucketMs: number, withService: boolean) {
   if (!row) return null;
   const hits = deploys.filter((d) => {

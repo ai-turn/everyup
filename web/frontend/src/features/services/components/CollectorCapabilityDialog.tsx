@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button } from '../../../components/common';
+import { X } from 'lucide-react';
+import { Button, IconButton, LoadErrorBanner } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type AgentCollectionCapability, type ConnectedAgent } from '../../../services/api';
@@ -39,9 +40,13 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
     } catch (error) { toast.error(getErrorMessage(error)); }
     finally { setSaving(false); }
   };
+  // 이미 고른 기능이라도 설정이 다 맞기 전까지는 적용 명령을 받을 수 있다.
+  const enabled = status?.profile.capabilities.includes(capability) ?? false;
+  const needsApply = !statusError && status && (!enabled || !status.configApplied || !status.connected);
   return <dialog ref={ref} aria-labelledby="collector-capability-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}>
-    <div className="border-b border-border px-6 py-4">
-      <h2 id="collector-capability-title" className="type-section-title text-text">{labels[capability]} 연결<span className="text-text-muted"> · {agent.name}</span></h2>
+    <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
+      <h2 id="collector-capability-title" className="min-w-0 type-section-title text-text">{labels[capability]} 연결<span className="text-text-muted"> · {agent.name}</span></h2>
+      <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onClose} disabled={saving} />
     </div>
     <div className="modal-body space-y-label p-6">
       <ApplyScope scope={APPLY_SCOPE.dockerCapability} />
@@ -49,25 +54,22 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
         // 결과가 달라지는 문장이라 접지 않는다(DESIGN.md §9.17). 서버의 호스트 지표 출처는 하나다(ADR 0012).
         <p className="type-label text-text">인프라를 더하면 OpenTelemetry Collector 연결을 중지합니다. 수집한 기록은 남습니다.</p>
       )}
-      <CapabilityStatus status={status} statusError={statusError} capability={capability} saving={saving} onApply={() => void apply()}
-        applyLabel={otelInfrastructure ? 'Docker Collector로 바꾸고 적용 명령 받기' : undefined} />
+      <CapabilityStatus status={status} statusError={statusError} capability={capability} />
     </div>
-    <div className="flex justify-end border-t border-border px-6 py-4">
+    <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
       <Button variant="quiet" onClick={onClose} disabled={saving}>닫기</Button>
+      {needsApply && <Button onClick={() => void apply()} loading={saving}>{!enabled && otelInfrastructure ? 'Docker Collector로 바꾸고 적용 명령 받기' : '적용 명령 받기'}</Button>}
     </div>
   </dialog>;
 }
 
-/** 수집 설정을 불러온 결과에 따라: 오류, 확인 중, 이미 선택된 기능(수신 기록), 아직 고르지 않은 기능. 적용 명령은 설정이 다 맞기 전까지 받을 수 있다. */
-function CapabilityStatus({ status, statusError, capability, saving, onApply, applyLabel = '적용 명령 받기' }: {
+/** 수집 설정을 불러온 결과에 따라: 오류, 확인 중, 이미 선택된 기능(수신 기록), 아직 고르지 않은 기능. */
+function CapabilityStatus({ status, statusError, capability }: {
   status: CollectorSetupStatus | null | undefined;
   statusError: string | null | undefined;
   capability: AgentCollectionCapability;
-  saving: boolean;
-  onApply: () => void;
-  applyLabel?: string;
 }) {
-  if (statusError) return <p role="alert" className="type-body text-attn-text">{statusError}</p>;
+  if (statusError) return <LoadErrorBanner inline title="수집 설정을 불러오지 못했습니다" message={`${statusError} 5초마다 다시 확인합니다.`} />;
   if (!status) return <p className="type-body text-text-muted">수집 설정 확인 중…</p>;
   const enabled = status.profile.capabilities.includes(capability);
   return <>
@@ -76,6 +78,5 @@ function CapabilityStatus({ status, statusError, capability, saving, onApply, ap
       <p className="type-body text-text">이미 선택된 기능입니다. 데이터 수신 기록을 확인하세요.</p>
       <ReceiptPanel signals={status.signals} expected={[capability === 'api' ? 'traces' : capability]} />
     </> : (capability === 'api' ? <p className="type-body text-text-muted">API 요청 수집은 eBPF Observer와 호스트 권한을 추가합니다.</p> : null)}
-    {(!enabled || !status.configApplied || !status.connected) && <Button onClick={onApply} loading={saving}>{enabled ? '적용 명령 받기' : applyLabel}</Button>}
   </>;
 }

@@ -6,7 +6,7 @@ import { ConnectionAddressField } from '../../services/components/ConnectionAddr
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { InfrastructureResourceSetup } from '../../../services/api';
-import { Check, TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from 'lucide-react';
 
 type RunMode = 'docker' | 'binary';
 const RUN_MODES = [{ label: 'Docker', value: 'docker' }, { label: '바이너리', value: 'binary' }] as const;
@@ -81,12 +81,7 @@ export function InfrastructureCollectorSetupResult({
   return (
     <>
     <div className="modal-body space-y-item p-6">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok-text"><Check /></span>
-        <div>
-          <h3 className="type-card-title text-text">{title}</h3>
-        </div>
-      </div>
+      <h3 className="flex items-start gap-2 type-card-title text-text"><CircleCheck className="icon-lead text-ok-text" />{title}</h3>
       {/* 한 번만 보이는 값(DESIGN.md §6): 경고와 키를 주소보다 먼저 두고, 복사는 바닥의 주 버튼이다. */}
       <div className="space-y-label">
         <p className="type-label text-text">API Key</p>
@@ -108,7 +103,7 @@ export function InfrastructureCollectorSetupResult({
           <p className="type-label text-text">otelcol-contrib.yaml</p>
           <CopyButton disabled={!address.valid} onCopy={() => copyKey(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
-        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto overscroll-x-contain whitespace-pre surface-sunken p-4 font-mono text-xs text-text">{config}</pre>
+        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto overscroll-x-contain whitespace-pre surface-sunken p-4 font-mono type-caption-stack text-text">{config}</pre>
       </div>
       <div className="space-y-label">
         <div className="flex items-center justify-between gap-2">
@@ -116,7 +111,7 @@ export function InfrastructureCollectorSetupResult({
           <CopyButton onCopy={() => copy(RUN_COMMAND[mode])} title="실행 명령 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
         </div>
         {/* 명령은 줄을 바꿔 다 보인다(320px에서 가로 스크롤 없이, DESIGN.md §3.9). 설정 파일은 들여쓰기가 뜻이라 가로로 둔다. */}
-        <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono text-xs text-text">{RUN_COMMAND[mode]}</pre>
+        <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono type-caption-stack text-text">{RUN_COMMAND[mode]}</pre>
       </div>
       <TelemetryReceiptStatus
         path={`/infrastructure-resources/${setup.id}/setup-status`}

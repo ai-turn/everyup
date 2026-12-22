@@ -12,7 +12,7 @@ import { Skeleton } from '../../components/skeleton';
  * 재시작과 7일 장애 수는 그 아래 중립 메타다.
  */
 export function ContainerIncidentFigures({ service, refreshKey }: { service: AgentServiceFlat; refreshKey: number }) {
-  const [incidents, setIncidents] = useState<AgentIncident[] | null>(null);
+  const [incidents, setIncidents] = useState<AgentIncident[] | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
     api.getAgentIncidents(service.agentId, 7, 50)
@@ -23,7 +23,7 @@ export function ContainerIncidentFigures({ service, refreshKey }: { service: Age
   if (service.healthy || !service.seen) return null;
   const active = incidents?.find((incident) => incident.active);
   const resolved = (incidents ?? []).filter((incident) => !incident.active).length;
-  const meta = [`재시작 ${service.restartCount ?? 0}회`, incidents ? `7일 장애 ${incidents.length}건 · 복구 ${resolved}건` : '7일 장애 확인 불가'];
+  const meta = [`재시작 ${(service.restartCount ?? 0).toLocaleString()}회`, incidents === undefined ? '7일 장애 확인 중' : incidents ? `7일 장애 ${incidents.length}건 · 복구 ${resolved}건` : '7일 장애 확인 불가'];
   return <IncidentFigures durationSec={active?.durationSec} startedAt={active?.startedAt} cause={service.lastError ? `응답 없음: ${service.lastError}` : undefined} meta={meta.join(' · ')} />;
 }
 

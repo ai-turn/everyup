@@ -15,13 +15,13 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
   const time = formatDateTime(req.createdAt);
   const duration = req.durationMs > 0 ? withUnit(req.durationMs.toLocaleString(), 'ms') : null;
   // 칸은 위쪽 맞춤이다. 숫자는 첫 칸의 첫 줄(버튼 높이 32px)과 같은 높이의 줄 가운데에 서서 오류 문장이 붙은 행에서도 첫 줄이 한 높이다.
-  const numberCell = 'hidden px-4 py-1.5 text-right tabular-nums @xl:table-cell';
+  const numberCell = 'hidden whitespace-nowrap px-4 py-1.5 text-right tabular-nums @xl:table-cell';
   const firstLine = 'flex min-h-8 items-center justify-end';
   // 트레이스가 있는 행만 행 어디를 눌러도 트레이스를 연다(§4.5 data-row-link). 없는 행은 hover 채움도 두지 않는다.
   return <tr {...(traceId ? tableRowLinkHandlers : {})} className={`border-t border-border align-top ${traceId ? 'table-row-link transition-colors hover:bg-surface-hover' : ''}`}>
     <td className="min-w-0 px-4 py-1.5">
       {/* 트레이스 링크(버튼 높이)가 없는 행도 같은 높이 — 행마다 높이가 달라 목록이 들쭉날쭉했다. */}
-      <div className="flex min-h-8 min-w-0 items-center gap-2 max-sm:min-h-11">
+      <div className="flex min-h-8 min-w-0 items-baseline gap-2 pt-1.5 max-sm:min-h-11 max-sm:pt-3 [&_button]:-my-1.5 max-sm:[&_button]:-my-3">
         <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
         {/* 긴 경로는 말줄임하고, 잘렸을 때만 버튼 자기 포커스·hover로 전체 경로를 읽는다(Tooltip overflow). */}
         {/* 경로 뒤 `오류` 글자는 없앴다: 오류 묶음은 4xx도 세는데 이 글자는 5xx에만 붙어 엇갈렸다. 상태 코드 색이 4xx·5xx를 가른다(2026-12-19).
@@ -36,7 +36,7 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
           : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}
       </div>
       {/* 실패 원인(span status message). 두 줄까지 보이고, 잘리면 포커스·hover·탭으로 전체 문장을 읽는다. */}
-      {req.error && <Truncate as="p" lines={2} text={req.error} className="pb-1.5 font-mono text-text" />}
+      {req.error && <div className="pb-1.5"><Truncate as="p" lines={2} text={req.error} className="font-mono text-text" /></div>}
       <div className="pb-1.5 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
         <span className={`@xl:hidden ${statusClass(req.statusCode)}`}>{req.statusCode}</span>
         <span className="@xl:hidden">응답 시간 {duration ?? <NoValue reason={NOT_MEASURED} />}</span>

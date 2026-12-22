@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Button, ButtonLink, parseTimeRange, type DetailMetaField, type GlobalTimeRange } from '../../components/common';
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
+import { RESTART_ATTENTION } from './ContainerRestarts';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource } from '../../services/api';
 import { ContainerTabs, type DetailTab } from './ContainerTabs';
@@ -64,7 +65,7 @@ function checkFields(service: AgentServiceFlat): DetailMetaField[] {
 }
 
 // Container provenance line (image · restarts · uptime). Non-container services
-// have no image → renders nothing. A restart count ≥3 is highlighted as a
+// have no image → renders nothing. A restart count ≥RESTART_ATTENTION is highlighted as a
 // possible crash/restart loop.
 function containerFields(service: AgentServiceFlat): DetailMetaField[] {
   if (!service.image) return [];
@@ -74,7 +75,7 @@ function containerFields(service: AgentServiceFlat): DetailMetaField[] {
     { label: 'Image', value: <span className="wrap-anywhere font-mono">{service.image}</span> },
     ...(runTime ? [{ label: '실행 시간', value: runTime }] : []),
     ...(restarts > 0
-      ? [{ label: '재시작', value: <span className={restarts >= 3 ? 'text-attn-text' : ''}>{restarts}회</span> }]
+      ? [{ label: '재시작', value: <span className={restarts >= RESTART_ATTENTION ? 'text-attn-text' : ''}>{restarts.toLocaleString()}회</span> }]
       : []),
   ];
 }
@@ -116,7 +117,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
           <DockerUptimeStatus service={service} header />
           {latency && <span className="tabular-nums">체크 응답 {latency}</span>}
           {service.observedAt && <span className="tabular-nums">마지막 체크 {formatDateTime(service.observedAt)}</span>}
-          {(service.restartCount ?? 0) >= 3 && <span className="text-attn-text sm:hidden">재시작 {service.restartCount}회</span>}
+          {(service.restartCount ?? 0) >= RESTART_ATTENTION && <span className="text-attn-text sm:hidden">재시작 {service.restartCount?.toLocaleString()}회</span>}
         </>}
         // 수집 방식은 서버 단위다: 기능을 더하거나 연결을 고치는 곳은 서버 개요의 설정 가이드다. 서버 이름은 크럼에 있으므로
         // 세부는 Docker Collector가 모으는 데이터 유형이다.

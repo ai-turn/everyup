@@ -26,6 +26,15 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // 기간·대상이 바뀌면 처음부터 불러온다. key로 새로 만들면 카드 안의 기간 선택이 포커스를 잃었다.
+  const [source, setSource] = useState(() => load);
+  if (source !== load) {
+    setSource(() => load);
+    setHistory({ points: [] });
+    setLoadedAt(0);
+    setLoading(true);
+    setError(false);
+  }
 
   useEffect(() => {
     let active = true;
@@ -63,7 +72,7 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
         controls={controls}
         headingLevel={headingLevel}
         unavailable={error && loadedAt === 0}
-        notice={error && <UptimeFetchNotice source="체크 이력" onRetry={() => setAttempt((value) => value + 1)} />}
+        notice={error && <UptimeFetchNotice source="체크 이력" kept={loadedAt > 0} onRetry={() => setAttempt((value) => value + 1)} />}
       />
   );
 }

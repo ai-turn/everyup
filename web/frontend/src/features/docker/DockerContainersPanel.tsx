@@ -48,12 +48,12 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
       <ResourceCardHeader
         title={<h3 id={nameId} className="wrap-anywhere type-card-title text-text">{service.name}</h3>}
         subtitle={kindLabel(service)}
-        status={<span id={statusId}><DockerUptimeStatus service={service} /></span>}
+        status={<span id={statusId} className="flex"><DockerUptimeStatus service={service} /></span>}
       />
       <dl className="grid grid-cols-3 gap-3 type-control">
         <div className="min-w-0 space-y-intra">
           <dt className="type-caption text-text-faint">{RESTART_LABEL}</dt>
-          <dd><ContainerRestarts service={service} /></dd>
+          <dd className="font-medium"><ContainerRestarts service={service} /></dd>
         </div>
         <div className="min-w-0 space-y-intra">
           <dt className="type-caption text-text-faint">응답 시간</dt>
@@ -141,13 +141,13 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
       <IncidentBanners issues={issues} limit={1} />
 
       <Section title="컨테이너" meta={shown ? containerCounts(containers) : undefined} actions={shown && <ListViewToggle view={view} onChange={setView} />}>
-        {shown && showFilter && <FilterChips variant="tabs" ariaLabel="컨테이너 상태 필터" value={status}
+        {shown && showFilter && <div className="mb-6 border-b border-border"><FilterChips variant="tabs" ariaLabel="컨테이너 상태 필터" value={status}
           total={containers.length} options={options} onChange={next => setSearch(previous => {
             const params = new URLSearchParams(previous);
             if (next) params.set('status', next);
             else params.delete('status');
             return params;
-          }, { replace: true, preventScrollReset: true })} />}
+          }, { replace: true, preventScrollReset: true })} /></div>}
         {failed ? (
           <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />
         ) : containers.length === 0 ? (

@@ -58,7 +58,7 @@ function ToastCard({ toast }: { toast: Toast }) {
 export function ToastLayer(props: ComponentProps<typeof Toaster>) {
   const layer = useRef<HTMLDivElement>(null);
   // 자리는 주 조작이 없는 곳이다(DESIGN.md §7 토스트). 주 액션은 언제나 오른쪽 끝(머리말, 대화 상자·패널 바닥, 고정 제출 바)이라
-  // 넓은 화면은 본문 왼쪽 아래(사이드바 w-58 다음), 하단 내비가 있는 lg 미만은 위 가운데다. 오른쪽 위는 머리말의 주 버튼을 덮었다.
+  // 넓은 화면은 본문 왼쪽 아래(사이드바 w-66 다음), 하단 내비가 있는 lg 미만은 위 가운데다. 오른쪽 위는 머리말의 주 버튼을 덮었다.
   // 글자 확대를 따르도록 rem으로 잰다(CSS의 lg와 같은 기준).
   const wide = useMediaQuery('(min-width: 64rem)');
   const { toasts } = useToasterStore();
@@ -134,7 +134,7 @@ export function ToastLayer(props: ComponentProps<typeof Toaster>) {
   return (
     <>
       <div ref={layer} popover="manual" className="z-toast" style={POPOVER_RESET}>
-        <Toaster position={wide ? 'bottom-left' : 'top-center'} containerClassName="lg:!left-[calc(var(--spacing)*58+1rem)]" {...props}>
+        <Toaster position={wide ? 'bottom-left' : 'top-center'} containerClassName="lg:!left-[calc(var(--spacing)*66+1rem)]" {...props}>
           {(toast) => (hosts.has(toast.id) ? <span hidden /> : <ToastCard toast={toast} />)}
         </Toaster>
         <div role="status" className="sr-only">{announcement}</div>

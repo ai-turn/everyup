@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Button, SearchInput, type GlobalTimeRange } from '../../components/common';
+import { Button, FOLD_SUMMARY, FoldChevron, SearchInput, type GlobalTimeRange } from '../../components/common';
 import { api, type ApiRequest } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatDateTimeRange } from '../../utils/incidentFormat';
@@ -152,8 +152,8 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       filtered={filtered} waiting={awaitingData} period={`최근 ${range.slice(0, -1)}시간`} onClear={clear} onRetry={() => setRetryKey(key => key + 1)}
       onPageChange={value => update({ page: value === 1 ? null : String(value) })} onSelect={setActiveTraceId} />
     {/* 상자를 두르지 않는다: 안의 수신 확인이 이미 상자라 카드 속 카드가 되었다. */}
-    {!result.loading && !result.error && !filtered && result.rows.length === 0 && <details open={awaitingData}>
-      <summary className="cursor-pointer type-label text-text">수집 설정 안내</summary>
+    {!result.loading && !result.error && !filtered && result.rows.length === 0 && <details open={awaitingData} className="group">
+      <summary className={FOLD_SUMMARY}>수집 설정 안내<FoldChevron /></summary>
       <div className="mt-4 max-w-2xl space-y-heading">
         <p className="type-body text-text-muted">API 요청은 method와 HTTP 상태 코드가 있는 SERVER span에서 만듭니다. 다른 span을 받아도 이 목록은 비어 있을 수 있습니다.</p>
         {source.kind === 'direct' ? <><TelemetrySetupGuidance signals={['traces']} /><TelemetryReceiptStatus path={`/observed-services/${source.observedServiceId}/setup-status`} expected={['traces']} /></>

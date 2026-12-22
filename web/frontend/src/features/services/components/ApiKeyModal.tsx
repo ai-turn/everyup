@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, ConfirmDialog, IconButton, SecretBox } from '../../../components/common';
+import { Button, ConfirmDialog, IconButton, LoadErrorBanner, SecretBox } from '../../../components/common';
 import { api } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
@@ -23,6 +23,8 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
   const [loading, setLoading] = useState(true);
   const [apiKey, setApiKey] = useState('');
   const [available, setAvailable] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [rotating, setRotating] = useState(false);
 
@@ -34,10 +36,11 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
         setApiKey(res.apiKey);
         setAvailable(res.available);
       })
-      .catch((err) => { if (active) toast.error(getErrorMessage(err)); })
+      .catch((err) => { if (active) setError(getErrorMessage(err)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [agentId]);
+  }, [agentId, attempt]);
+  const retry = () => { setError(''); setLoading(true); setAttempt((n) => n + 1); };
 
   const handleRotate = async () => {
     setConfirmRotate(false);
@@ -46,6 +49,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
       const res = await api.rotateAgentKey(agentId);
       setApiKey(res.apiKey);
       setAvailable(true);
+      setError('');
       toast.success('새 API Key가 발급됐습니다');
       onRotated?.();
     } catch (err) {
@@ -75,6 +79,9 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
         <div className="modal-body p-6 space-y-item">
           {loading ? (
             <Skeleton className="h-16 rounded-lg" />
+          ) : error ? (
+            // 조회 실패를 `저장된 키 없음`으로 말하면 멀쩡한 키를 재발급하게 된다. 둘을 가른다.
+            <LoadErrorBanner inline title="API Key를 불러오지 못했습니다" message={error} onRetry={retry} />
           ) : available ? (
             // Docker Collector에 넣는 값은 환경 변수 줄이다. 키만 따로 보이던 상자는 같은 64자를 두 번 늘어놓아 어느 쪽을 복사할지 고르게 했다.
             <div className="space-y-label">
@@ -99,7 +106,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
               API Key 재발급
             </Button>
           )}
-          <Button onClick={onClose}>닫기</Button>
+          <Button variant="quiet" onClick={onClose}>닫기</Button>
         </div>
     </dialog>
       {/* 확인 창은 바깥 창의 형제다: 안에 두면 확인 창의 Escape·클릭이 바깥 창의 닫기로도 전해질 수 있다. */}

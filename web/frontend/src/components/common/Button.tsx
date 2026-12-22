@@ -19,11 +19,11 @@ import { LoaderCircle } from 'lucide-react';
 // 파괴적 액션은 variant로 고른다.
 // hover·누름은 pressable:(index.css, 네이티브 disabled도 aria-disabled도 아님)로만 건다. fieldset이 끈 버튼도 hover에 반응하지 않는다.
 const OFF_FILL = 'aria-disabled:not-aria-busy:bg-surface-hover disabled:bg-surface-hover';
-// 보조 버튼의 올라온 면(DESIGN.md §1.8·§4.1). 테두리는 안쪽 그림자(edge)라 투명 테두리 1px은 강제 색상 모드의 윤곽용이고,
-// 바탕을 패딩 상자까지만 칠해(bg-clip-padding) 그 1px에 면 색이 비치지 않게 한다. hover는 edge를 control-border로 올리고,
+// 보조 버튼의 올라온 면(DESIGN.md §1.8·§4.1). 테두리는 안쪽 그림자(edge)이고, 진짜 테두리는 강제 색상 모드에서만 둔다
+// (늘 투명한 1px을 두면 그 안쪽만 칠해져 옆의 주 버튼보다 2px 작아 보였다). hover는 edge를 control-border로 올리고,
 // 누름·hover 채움은 명암(bg-linear)을 걷고 단색으로 칠한다.
 const RAISED =
-  'border border-transparent bg-clip-padding bg-raised bg-linear-to-b from-raised-top to-raised ' +
+  'forced-colors:border bg-raised bg-linear-to-b from-raised-top to-raised ' +
   'shadow-[inset_0_0_0_1px_var(--edge),inset_0_1px_0_0_var(--highlight),var(--raised-drop)] ' +
   'pressable:hover:shadow-[inset_0_0_0_1px_var(--control-border),inset_0_1px_0_0_var(--highlight),var(--raised-drop)] ' +
   'pressable:hover:bg-none pressable:active:bg-none pressable:active:bg-surface-active';
@@ -48,7 +48,7 @@ const VARIANTS = {
 // 눌린 토글 버튼(aria-pressed)은 세그먼트 선택 칸과 같은 모양이다(SELECTED_CELL: 채움 + 3:1 안쪽 선, 강제 색상에서는 Highlight).
 // 중립 variant(secondary·ghost·quiet)만 바꾼다: 그 셋은 눌림을 채움 색 차이로만 말해서, 로그의 `실시간`처럼 variant를 바꾸지 않는
 // 토글은 점 색 말고는 눌렸는지 보이지 않았다. primary·destructive로 눌림을 말하는 호출부는 그대로 둔다.
-const PRESSED = `border border-transparent ${SELECTED_CELL} pressable:active:bg-surface-active`;
+const PRESSED = `forced-colors:border ${SELECTED_CELL} pressable:active:bg-surface-active`;
 const PRESSABLE: ReadonlySet<Variant> = new Set(['secondary', 'ghost', 'quiet']);
 
 // md는 터치 화면(sm 미만)에서 44px — Apple 44pt·Material 48dp 권장 터치 영역에 맞춘다.

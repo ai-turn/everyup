@@ -20,7 +20,7 @@ export function ResourceCardHeader({ title, badge, subtitle, reserveSubtitle, st
           <div className="min-w-0">{title}</div>
           {badge}
         </div>
-        {status && <div className="relative shrink-0">{status}</div>}
+        {status && <div className="relative shrink-0 text-right">{status}</div>}
       </div>
       {/* 제목 아래 쌓이는 12px 줄이다(12/18). 잘리면 힌트로 전체를 읽는다. */}
       {subtitle ? <Truncate as="p" text={subtitle} className="mt-intra type-caption-stack text-text-muted" />

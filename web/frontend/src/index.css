@@ -261,6 +261,7 @@
 @utility table-bleed {
   margin-block-start: -0.625rem;
   & :is(th, td):first-child { padding-inline-start: 0; }
+  @container (width < 32rem) { & :is(th, td):nth-child(1 of :not([class*=':table-cell'])) { padding-inline-start: 0; } }
   & :is(th, td):last-child { padding-inline-end: 0; }
   @container (width < 72rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'])) { padding-inline-end: 0; } }
   @container (width < 64rem) { & :is(th, td):nth-last-child(1 of :not([class~='@6xl:table-cell'], [class~='@5xl:table-cell'])) { padding-inline-end: 0; } }
@@ -308,6 +309,7 @@
   display: inline-block;
   width: 1rem;
   height: 1rem;
+  flex: none;
   margin-inline-start: 0.5rem;
   vertical-align: -0.1875rem;
   background-color: var(--text-faint);
@@ -325,6 +327,8 @@ a[data-row-link]:not(.flex) {
 }
 /* 상태 모양·레벨과 이름을 나란히 놓은 flex 링크: 꺾쇠도 flex 칸이라 gap이 이미 8px이고 vertical-align이 듣지 않는다.
    여백을 빼고 다른 표의 꺾쇠와 같은 높이로 첫 줄에 세운다. 그대로 두면 간격이 16px이고 꺾쇠가 글자 기준선 위로 떴다. */
+/* Button sm은 gap이 4px이라 나머지 4px만 더한다. */
+button[data-row-link][aria-haspopup='dialog']::after { margin-inline-start: 0.25rem; }
 a.flex[data-row-link]::after {
   flex: none;
   align-self: flex-start;
@@ -581,6 +585,12 @@ a.flex[data-row-link]::after {
   transition-property: color, background-color, border-color, box-shadow;
   transition-duration: 150ms;
   transition-timing-function: var(--default-transition-timing-function);
+  /* 꺼진 칸은 채움과 옅은 선으로 말한다. 글자만 흐리면 켜진 빈 칸과 같아 보였다. */
+  &:disabled,
+  &:has(> input:disabled) {
+    background-color: var(--surface-hover);
+    --field-border: var(--border);
+  }
   &[aria-invalid='true'] {
     --field-border: var(--crit);
   }
