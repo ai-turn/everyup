@@ -74,7 +74,7 @@ test('keyboard picks a histogram slice; rows expand without nested buttons', asy
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: /\d{2}:\d{2} ~ \d{2}:\d{2}/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /\d{2}:\d{2} ~ (\d+월 \d+일 )?\d{2}:\d{2}/ })).toBeVisible();
 
   await expect(page.locator('main div[role="button"]')).toHaveCount(0);
   const toggle = page.getByRole('button', { name: '로그 상세 보기', expanded: false });

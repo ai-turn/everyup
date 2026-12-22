@@ -181,8 +181,8 @@ export function CommandPalette() {
       onCancel={(e) => { e.preventDefault(); closePalette(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}
       {...backdropDismiss(closePalette)}
-      // 위에서 18vh(가운데보다 위, 결과가 아래로 늘어날 자리. 모달 <dialog>는 fixed라 top으로 둔다). 좌우 16px 여백. 배경은 패널과 같은 옅은 scrim이다.
-      className={`inset-x-0 top-[18vh] bottom-auto mx-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card surface-float p-0 text-text ${SCRIM_PANEL_DIALOG}`}
+      // 위에서 18vh(가운데보다 위, 결과가 아래로 늘어날 자리). 공용 창의 위 여백 변수만 바꿔 최대 높이도 함께 맞는다. 좌우 16px 여백. 배경은 패널과 같은 옅은 scrim이다.
+      className={`mx-auto [--dialog-top:18vh]! w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card surface-float p-0 text-text ${SCRIM_PANEL_DIALOG}`}
     >
       {/* Search input. 포커스는 늘 이 칸에 있어 윤곽선을 두지 않는다(캐럿과 바닥 헤어라인).
           윤곽이 있는 것은 고른 결과 줄 하나다: 둘 다 그리면 어느 쪽이 지금 선택인지 다퉜다(2026-12-18 데스크톱 점검). */}

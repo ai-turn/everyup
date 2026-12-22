@@ -400,7 +400,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         // 확인할 장애가 있으면 장애 확인이 먼저다. 옮기기와 삭제는 더보기다(DESIGN.md §4.13).
         actions={<>
           {openIncident?.id !== undefined && !ackOf(openIncident) && <span ref={setAckActionHost} className="contents" />}
-          <ButtonLink collapseLabel variant={openIncident?.id !== undefined && !ackOf(openIncident) ? 'secondary' : 'primary'} to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
+          <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
             <Bell />알림 규칙
           </ButtonLink>
           <OverflowMenu items={[

@@ -59,7 +59,7 @@ export function LoadErrorBanner({ title, message, onRetry, retryLabel = '다시 
   }
   return (
     // 좁으면(글자 칸이 12rem 아래로 줄면) 다시 시도가 다음 줄 오른쪽으로 내려간다. 390px에서 제목이 두세 글자씩 꺾였다.
-    <div ref={ref} role={role} className="surface-card flex flex-wrap items-start gap-x-3 gap-y-2 p-4">
+    <div ref={ref} role={role} className="surface-card flex flex-wrap items-start gap-x-3 gap-y-2 p-4 not-has-[p+*]:items-center">
       <RefreshCwOff className="icon-lead text-attn-text" />
       <div className="min-w-0 flex-1 basis-48">
         <p className="type-label text-text">{title}</p>
@@ -84,7 +84,8 @@ export function ListRowError({ title, onRetry, retryLabel = '다시 시도', ret
 }) {
   const ref = useFocusRegionOnRemoval();
   return (
-    <li>
+    // 줄 사이 선은 ListRow와 같다.
+    <li className="relative [&+&]:before:absolute [&+&]:before:inset-x-3 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border">
       <div ref={ref} role="status" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-label px-3 py-2.5">
         <span className="flex h-5 min-w-5 items-center justify-center"><RefreshCwOff className="text-attn-text" /></span>
         <p className="type-label text-text">{title}</p>

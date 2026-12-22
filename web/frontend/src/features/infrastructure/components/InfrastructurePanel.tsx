@@ -10,10 +10,10 @@ import { getErrorMessage } from '../../../utils/errors';
 import { useIsAdmin } from '../../../contexts/AuthContext';
 import { alertRulesPath, matchesAlertTarget, type AlertTarget } from '../../alerts/alertTarget';
 import { InfrastructureCollectorKeyDialog } from './InfrastructureCollectorKeyDialog';
-import { infrastructureState, type PanelStatus } from '../../servers/serverStatus';
+import { causeSeries, type PanelStatus } from '../../servers/serverStatus';
 import { DirectConnectionMeta } from '../../telemetry/components/DirectConnectionMeta';
 import { InfraTrends } from './InfraTrends';
-import { goToInfraTrend, peakSeries } from '../usage';
+import { InfraCauseLink } from './InfraCauseLink';
 import { Ban, Bell, Clock, Trash2 } from 'lucide-react';
 
 type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
@@ -122,7 +122,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
   // 휴대폰에서는 기간이 줄 왼쪽, 알림 규칙과 더보기가 오른쪽이다(다른 상세의 기간 줄과 같다).
   const rangePicker = <div className="max-sm:mr-auto"><TimeRangePicker value={range} onChange={setRange} /></div>;
   // 수집 지연·연결 중지가 원인이면 옮겨 갈 차트가 없다. 사용률이 기준을 넘은 때만이다(상태 줄과 같은 판정).
-  const causeChart = !status.stale && status.detail && infrastructureState(resource).threshold !== undefined ? peakSeries(resource) : undefined;
+  const causeChart = causeSeries(resource, status);
   const isAdmin = useIsAdmin();
   return (
     <div className="page-stack">
@@ -134,8 +134,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
         status={causeChart ? { ...status, detail: undefined } : status}
         // 상태 모양은 머리말과 상관없이 단다: 업타임 장애 서버는 머리말이 `■ 장애`를 말해 메모리 원인이 모양 없는 글자로만 남았다.
         statusDetail={<>
-          {causeChart && <button type="button" onClick={() => goToInfraTrend(causeChart)}
-            className="relative cursor-pointer text-text link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">{status.detail}</button>}
+          {causeChart && <InfraCauseLink chart={causeChart}>{status.detail}</InfraCauseLink>}
           {resource.name !== serverName && <span className="text-text-faint">{resource.name}</span>}
         </>}
         statusAside={<>{rangePicker}{actions}</>}

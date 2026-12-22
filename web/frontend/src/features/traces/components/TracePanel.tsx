@@ -326,7 +326,7 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
 
           {!loading && !error && (logs.length > 0 || apiRequests.length > 0) && (
             // 버튼 이름이 동작을 말한다(`로그 3건 보기`). 앞의 `탭에서 보기:` 라벨과 명사 버튼(`로그 (3)`)은 무엇이 일어나는지 말하지 않았다.
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="-ms-2.5 flex flex-wrap items-center gap-2">
               {logs.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={() => jumpTo('logs')}>
                   <ScrollText />
@@ -417,7 +417,7 @@ function AttributeRows({ attrs }: { attrs: Record<string, unknown> }) {
       {Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => (
         <div key={key} className="flex flex-wrap gap-x-2 font-mono type-caption-stack">
           <dt className="max-w-full wrap-anywhere text-text-muted">{key}:</dt>
-          <dd className="min-w-0 break-all text-text">{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
+          <dd className="min-w-0 whitespace-pre-wrap break-all text-text">{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
         </div>
       ))}
     </dl>
@@ -507,9 +507,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
                 <Truncate text={spanTitle(span.name)} className="flex-1 font-mono text-text" />
                 <div className="flex items-center gap-2 max-sm:basis-full max-sm:ps-8 sm:contents">
                   {span.serviceName && (
-                    <span className="text-text-muted shrink-0">
-                      {span.serviceName}
-                    </span>
+                    <Truncate text={span.serviceName} className="max-w-40 text-text-muted" />
                   )}
                   {span.statusCode && span.statusCode !== 'UNSET' && (
                     <span className={`shrink-0 type-label-sm ${spanStatusText(span.statusCode)}`}>
@@ -696,7 +694,7 @@ function LogList({ logs, onCopy }: { logs: LogEntry[]; onCopy: CopyFn }) {
             <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
               {log.level}
             </span>
-            <span className="text-text-muted shrink-0 icon-lead tabular-nums">
+            <span className="icon-lead shrink-0 font-mono type-caption-stack tabular-nums text-text-muted">
               {formatClock(log.createdAt, true)}
             </span>
             <span className="font-mono type-caption-stack text-text wrap-anywhere flex-1 min-w-0">

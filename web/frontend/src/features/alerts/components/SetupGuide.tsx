@@ -8,7 +8,7 @@ interface SetupGuideProps {
 
 // 토글 이름은 질문이 아니라 무엇이 펼쳐지는지다. Bot Token·Webhook URL을 `API Key`라 부르지 않는다(DESIGN.md §2.7).
 const GUIDE_TITLES: Record<SetupGuideProps['type'], string> = {
-    telegram: 'Bot Token과 Chat ID 받는 방법',
+    telegram: 'Bot Token과 채팅 ID 받는 방법',
     discord: 'Discord Webhook URL 만드는 방법',
     slack: 'Slack Webhook URL 만드는 방법',
 };
@@ -19,7 +19,7 @@ const GUIDE_STEPS: Record<SetupGuideProps['type'], string[]> = {
         '텔레그램에서 @BotFather를 검색하세요',
         '/newbot 명령어를 보내고 안내에 따라 봇을 만드세요',
         'BotFather가 준 Bot Token을 복사하세요',
-        '봇에게 아무 메시지를 보낸 뒤 https://api.telegram.org/bot<TOKEN>/getUpdates 에 접속해 Chat ID를 확인하세요',
+        '봇에게 아무 메시지를 보낸 뒤 https://api.telegram.org/bot<TOKEN>/getUpdates 에 접속해 채팅 ID를 확인하세요',
     ],
     discord: [
         '디스코드 서버 설정 → 연동 → 웹후크로 이동하세요',
@@ -34,7 +34,7 @@ const GUIDE_STEPS: Record<SetupGuideProps['type'], string[]> = {
 };
 
 const GUIDE_TIPS: Record<SetupGuideProps['type'], string> = {
-    telegram: '그룹 채팅의 Chat ID는 마이너스(-)로 시작합니다(예: -100123456789). 봇을 먼저 그룹에 추가한 뒤 getUpdates를 확인하세요.',
+    telegram: '그룹 채팅의 채팅 ID는 마이너스(-)로 시작합니다(예: -100123456789). 봇을 먼저 그룹에 추가한 뒤 getUpdates를 확인하세요.',
     discord: 'Webhook 하나는 채널 하나에 연결됩니다. 여러 채널에 보내려면 채널마다 Webhook을 따로 만드세요.',
     slack: 'Webhook 하나는 채널 하나에 연결됩니다. 같은 Slack 앱에서 채널마다 Webhook을 만들 수 있습니다.',
 };

@@ -104,7 +104,7 @@ export function UptimeTargets(props: Props) {
   if (view === 'card') {
     return <div className="@container"><div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
       {targets.map((monitor) => <UptimeTargetCard key={monitor.id} to={hrefFor(monitor)} returnTo={returnTo}
-        title={monitor.name} status={<MonitorStatus monitor={monitor} error={error} />} endpoint={address(monitor)}
+        title={monitor.name} status={<MonitorStatus monitor={monitor} error={error} />} endpoint={address(monitor)} endpointMono={monitor.type !== 'push'}
         meta={<div className="relative w-full space-y-heading">
           {/* 라벨은 12px 흐린 글자, 값은 13px 라벨 역할이라 둘이 한 덩어리로 읽히지 않는다. */}
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">

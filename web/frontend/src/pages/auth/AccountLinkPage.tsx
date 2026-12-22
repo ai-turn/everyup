@@ -42,7 +42,7 @@ export function AuthCard({ title, subtitle, children, after, alert = false }: {
 
 /** 인증 화면의 바깥 틀: `main` 랜드마크, 휴대폰 도구 막대를 뺀 높이(`dvh`, 앱 셸과 같다). */
 function AuthFrame({ children }: { children: ReactNode }) {
-  return <main className="flex min-h-dvh items-center justify-center bg-bg p-4">{children}</main>;
+  return <main className="flex min-h-full items-center justify-center bg-bg p-4">{children}</main>;
 }
 
 /** 인증 화면 전체를 기다리는 동안의 표시. 400ms 안에 끝나면 나타나지 않는다(`appear-delayed`). */

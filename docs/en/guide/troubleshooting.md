@@ -60,7 +60,7 @@ ls -l /var/run/docker.sock
 **Symptom**: `Exchanging the one-time EveryUp join code...` is followed by
 `curl: (22) The requested URL returned error: 401`.
 
-**Fix**: a connection code works once, within 10 minutes of being issued. Click **새 코드** (new
+**Fix**: a connection code works once, within 10 minutes of being issued. Click **새 코드 받기** (get a new
 code) on the install screen to generate a new command and run it. Re-running the old command
 gives the same error.
 

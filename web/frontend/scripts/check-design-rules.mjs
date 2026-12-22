@@ -34,8 +34,8 @@ const RULES = [
   // 안쪽 1px 상태 테두리(inset_0_0_0_1px, 요일 칸의 오류)는 번지지 않으므로 세지 않는다.
   { name: '§9.21 유채색 그림자', re: /(?<![\w-])(?:drop-)?shadow-(?:(?:accent|focus|crit|attn|ok|wait|chart)(?![\w])|\[(?!inset_0_0_0_)[^\]]*var\(--(?:accent|focus|crit|attn|ok|wait|chart))/g },
   // 선택은 중립 면(SELECTED_CELL)이나 text 밑줄이다(§1.4). 상태 변형과 `selected ? '…accent'` 꼴의 조건식을 본다.
-  // 켜진 토글(Toggle)은 강조색을 쓰는 네 자리의 하나이고, 설치 단계 표시(AddServiceModal)는 고르는 칸이 아니라 진행 위치다.
-  { name: '§9.22 선택을 강조색으로 (SELECTED_CELL 사용)', re: /(?<![\w-])(?:[\w-]+:)*(?:aria-(?:selected|pressed|current|checked)(?:-[\w]+)?|aria-\[[^\]]+\]|data-(?:active|selected|current)|(?:has-|peer-|group-)?checked|has-\[[^\]]*checked[^\]]*\]):(?:[\w-]+:)*(?:bg|border(?:-[trblxyse])?|text|ring|outline|shadow|decoration)-accent(?![\w])|\b(?:is)?(?:[aA]ctive|[sS]elected|[cC]urrent|[cC]hecked)\b[^?:'"`]*\?\s*['"`][^'"`]*(?<![\w-])(?:bg|border(?:-[trblxyse])?|text|ring|decoration)-accent(?![\w])/g, skip: /components[\\/]common[\\/]Toggle\.tsx$|AddServiceModal\.tsx$/ },
+  // 켜진 토글(Toggle)은 강조색을 쓰는 네 자리의 하나다. 설치 단계의 현재 단계도 중립 면이다.
+  { name: '§9.22 선택을 강조색으로 (SELECTED_CELL 사용)', re: /(?<![\w-])(?:[\w-]+:)*(?:aria-(?:selected|pressed|current|checked)(?:-[\w]+)?|aria-\[[^\]]+\]|data-(?:active|selected|current)|(?:has-|peer-|group-)?checked|has-\[[^\]]*checked[^\]]*\]):(?:[\w-]+:)*(?:bg|border(?:-[trblxyse])?|text|ring|outline|shadow|decoration)-accent(?![\w])|\b(?:is)?(?:[aA]ctive|[sS]elected|[cC]urrent|[cC]hecked)\b[^?:'"`]*\?\s*['"`][^'"`]*(?<![\w-])(?:bg|border(?:-[trblxyse])?|text|ring|decoration)-accent(?![\w])/g, skip: /components[\\/]common[\\/]Toggle\.tsx$/ },
   // accent-bg는 차트 주인공 선 아래 채움의 시작색이다(§1.2). 차트는 var(--accent-bg)로 읽으므로 클래스로는 쓰지 않는다.
   { name: '§9.22 bg-accent-bg', re: /(?<![\w-])bg-accent-bg(?![\w-])/g },
   { name: '§9.8 confirm()', re: /\bconfirm\(/g },
@@ -139,8 +139,7 @@ function rootMargins(file, text) {
 
 // 요소의 안팎을 보는 규칙. 한 파일의 JSX 중첩만 본다: 카드 안에 그린 컴포넌트가 제 파일에서 또 카드를 그리는 것은 잡지 못한다.
 const NESTED_CARD = { name: '§9.23 카드 안 카드·카드로 감싼 표' };
-// 이전 개요(OverviewPage의 오류 로그 막대)가 아직 main에 있다. 새 개요가 머지되면 pending을 지워 켠다.
-const STAT_PICTURE = { pending: true, name: '§9.26 수치 카드 안 그림 (업타임 띠만)' };
+const STAT_PICTURE = { name: '§9.26 수치 카드 안 그림 (업타임 띠만)' };
 const CARDS = new Set(['StatCard', 'ChartCard']);
 const TABLES = new Set(['table', 'ResourceTable']);
 function nesting(file, text) {

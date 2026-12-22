@@ -71,6 +71,6 @@ export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus |
 export const noCapabilitySelected = (profileKind: AgentProfileKind, customCapabilities: AgentCollectionCapability[]) =>
   profileKind === 'custom' && customCapabilities.length === 0;
 
-/** 그 오류를 보일 때 포커스를 첫 기능 스위치로 옮긴다. 휴대폰에서는 오류가 화면 밖이라 눌러도 아무 일이 없는 것처럼 보였다. */
+/** 그 오류를 보일 때 포커스를 첫 기능 스위치로 옮긴다. 오류는 스위치들 바로 위에 있고 스위치의 scroll-mt가 그 자리를 남긴다: 오류가 화면 밖이면 눌러도 아무 일이 없는 것처럼 보였다. */
 export const focusFirstCapability = (form: HTMLFormElement) =>
   form.querySelector<HTMLElement>('[data-capability-toggles] [role="switch"]')?.focus();

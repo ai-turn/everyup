@@ -57,12 +57,12 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
   return (
     <Section id="push-signal" title="신호 주소" meta={monitor.lastPushAt ? undefined : '첫 신호 대기'}
       // 줄 끝의 글자 버튼은 여백만큼 바깥으로 내어 글자 끝이 아래 내용의 오른쪽 끝과 맞는다.
-      actions={<Button size="sm" variant="ghost" className="-me-2" disabled={disabled || working} onClick={() => setConfirming(true)}><RefreshCw />주소 다시 만들기</Button>}>
+      actions={<Button size="sm" variant="ghost" className="-me-3" disabled={disabled || working} onClick={() => setConfirming(true)}><RefreshCw />주소 다시 만들기</Button>}>
       <div className="space-y-heading">
         {(!address.valid || edited) && <ConnectionAddressField address={addressField}
           hint="신호를 보낼 서버에서 닿는 주소입니다. EVERYUP_PUBLIC_URL을 설정하면 입력하지 않아도 됩니다." />}
         {/* 안쪽 버튼은 작은 크기와 작은 모서리다. 상자 안의 상자가 바깥 상자보다 더 둥글지 않게 한다. */}
-        <div className="flex items-center gap-2 surface-sunken py-1.5 pr-1.5 pl-3">
+        <div className="flex items-center gap-2 surface-sunken py-1.5 pr-1.5 pl-4">
           <code data-push-url className="min-w-0 flex-1 break-all font-mono text-xs text-text">{url}</code>
           <CopyButton onCopy={() => copy(url)} title="신호 주소 복사" className={`${ICON_ACTION_SM} rounded-md`} />
         </div>

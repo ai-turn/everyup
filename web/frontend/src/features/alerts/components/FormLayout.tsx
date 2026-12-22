@@ -22,7 +22,7 @@ export function FormStep({ n, title, subtitle, children, heading: Heading = 'h3'
             <div className="flex items-start gap-3 mb-heading">
                 {/* 단계 번호는 순서일 뿐이라 강조색을 싣지 않는다(설정 가이드의 번호와 같은 모양). */}
                 <span className={STEP_NUMBER}>{n}</span>
-                <div>
+                <div className="pt-0.5">
                     {/* 단계 제목은 그 안의 칸 이름(type-label)보다 한 단계 무겁다. */}
                     <Heading className="type-card-title text-text">{title}</Heading>
                     {subtitle && <p className="mt-intra type-body text-text-muted">{subtitle}</p>}

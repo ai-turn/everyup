@@ -87,7 +87,7 @@ test.describe('at 1440x1000', () => {
   test('a capability without targets has one add or connect action', async ({ page }) => {
     for (const [path, label] of [['uptime', '업타임 모니터 추가'], ['infrastructure', '인프라 연결'], ['logs', '로그 연결'], ['api', 'API 요청 연결'], ['metrics', '메트릭 연결']] as const) {
       await page.goto(`./servers/${EMPTY}/${path}`);
-      await expect((path === 'logs' ? actionSlot(page) : panel(page)).getByRole('button', { name: label, exact: true })).toBeVisible();
+      await expect(panel(page).getByRole('button', { name: label, exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(1);
     }
   });

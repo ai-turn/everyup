@@ -111,7 +111,7 @@ export function MainLayout() {
     <PanelSlotContext.Provider value={panelSlot}>
     <DocumentTitle failureCount={failureCount} />
     {/* safe-sheet: 노치·둥근 모서리 쪽(위·좌우)의 안전 영역만큼 셸 전체를 들인다(index.html의 viewport-fit=cover). 데스크톱에서는 0이다. */}
-    <div data-page-width={width} className="flex flex-col h-dvh overflow-hidden bg-bg safe-sheet">
+    <div data-page-width={width} className="flex flex-col h-full overflow-hidden bg-bg safe-sheet">
       {/* 본문 바로가기: 대상은 본문 스크롤러(<main tabIndex=-1>)라 포커스가 본문 랜드마크로 옮겨 가고, 방향키로 바로 스크롤된다. */}
       <a
         href="#main-content"

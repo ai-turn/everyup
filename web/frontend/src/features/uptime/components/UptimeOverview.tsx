@@ -39,6 +39,8 @@ interface UptimeOverviewProps {
   showTitle?: boolean;
   /** 띠 머리글(기간·업타임·날 수). 서버 개요처럼 구역 머리의 메타가 같은 요약을 말하는 자리에서는 끈다(같은 `90일`을 세 번 썼다). */
   summary?: boolean;
+  /** 띠가 그리는 비율의 이름. 컨테이너는 `응답률`이다(DESIGN.md §2.7). */
+  name?: string;
 }
 
 const STAT_TONE = { error: { text: 'text-crit-text', label: '장애' }, warn: { text: 'text-attn-text', label: '확인 필요' } } as const;
@@ -58,14 +60,14 @@ function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
 }
 
 
-function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null }) {
+function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null }, name: string) {
   const reading = day === null ? DAY_KIND_LABEL.none
     : day.uptime === undefined && day.maintenance ? day.maintenance.join('. ')
-      : `업타임 ${(day.uptime ?? 0).toFixed(1)}%${day.maintenance ? `. ${day.maintenance.join('. ')}` : ''}`;
+      : `${name} ${(day.uptime ?? 0).toFixed(1)}%${day.maintenance ? `. ${day.maintenance.join('. ')}` : ''}`;
   return `${formatDate(date)} ${reading}${day?.detail ? ` (${day.detail})` : ''}`;
 }
 
-export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2', showTitle = false, summary = true }: UptimeOverviewProps) {
+export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2', showTitle = false, summary = true, name = '업타임' }: UptimeOverviewProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const slots = useMemo(() => historySlots(days), [days]);
   const hovered = hoveredIndex === null ? null : slots[hoveredIndex];
@@ -100,7 +102,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
           ? <Heading className="mb-title type-section-title text-text">업타임</Heading>
           : <Heading className="sr-only">업타임 현황</Heading>}
         {/* 수치와 90일 띠는 업타임 묶음 카드 하나다(DESIGN.md §3.1). 수치가 없는 자리(서버 개요)는 놓인 구역의 틀을 쓴다. */}
-        <div className={stats.length > 0 ? 'surface-card p-5' : ''}>
+        <div className={stats.length > 0 ? 'surface-card p-4 sm:p-5' : ''}>
         {stats.length > 0 && <UptimeStats stats={stats} />}
 
         {/* 머리글: 기간과 업타임은 왼쪽, 개수는 한 묶음으로 오른쪽(가운데 항목이 떠 있지 않게). */}
@@ -124,11 +126,11 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
             className="flex h-7 items-end gap-px sm:gap-0.5"
             role="slider"
             tabIndex={0}
-            aria-label={onSelectDate ? '최근 90일 일별 업타임. 방향키로 날짜를 옮기고 Enter로 그날 이력만 봅니다' : '최근 90일 일별 업타임. 방향키로 날짜를 옮깁니다'}
+            aria-label={onSelectDate ? `최근 90일 일별 ${name}. 방향키로 날짜를 옮기고 Enter로 그날 이력만 봅니다` : `최근 90일 일별 ${name}. 방향키로 날짜를 옮깁니다`}
             aria-valuemin={0}
             aria-valuemax={last}
             aria-valuenow={current}
-            aria-valuetext={`${dayText(slots[current])}${slots[current].date === selectedDate ? ', 선택됨' : ''}`}
+            aria-valuetext={`${dayText(slots[current], name)}${slots[current].date === selectedDate ? ', 선택됨' : ''}`}
             onKeyDown={moveFocus}
             onFocus={() => setHoveredIndex((index) => index ?? last)}
             onBlur={() => setHoveredIndex(null)}
@@ -156,7 +158,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
         {ready && (
           <div className="mt-2 flex items-baseline gap-3 type-caption text-text-faint" aria-hidden="true">
             <span className="shrink-0">90일 전</span>
-            <span data-day-caption className="min-w-0 flex-1 truncate text-center tabular-nums text-text">{hovered && dayText(hovered)}</span>
+            <span data-day-caption className="min-w-0 flex-1 truncate text-center tabular-nums text-text">{hovered && dayText(hovered, name)}</span>
             <span className="shrink-0">오늘</span>
           </div>
         )}

@@ -7,7 +7,6 @@ import { useState, type KeyboardEvent } from 'react';
 import { Button, EmptyState, FilterChips, ListViewToggle, OverflowMenu, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
-import { Truncate } from '../../../components/common/Tooltip';
 import { useListView } from '../../../hooks/useListView';
 import type { ListView } from '../../../components/common/ListViewToggle';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
@@ -188,7 +187,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
     </EmptyState>
   );
   else if (view === 'grid') body = <ResourceTable rows={channels} rowKey={row => row.id} ariaLabel="알림 채널 표" columns={[
-    { key: 'name', label: '채널', render: channel => <><Truncate as="p" text={channel.name} className={`type-label ${nameTone(channel)}`} /><p className={`${CELL_SECONDARY} text-text-muted`}>{getChannelName(channel.type)}</p><div className="mt-3 space-y-label">{health(channel)}</div><AdminOnly><div className="mt-3 flex items-center justify-end gap-2">{testButton(channel)}{editDelete(channel)}</div></AdminOnly></> },
+    { key: 'name', label: '채널', render: channel => <><p className={`wrap-anywhere type-label ${nameTone(channel)}`}>{channel.name}</p><p className={`${CELL_SECONDARY} text-text-muted`}>{getChannelName(channel.type)}</p><div className="mt-3 space-y-label">{health(channel)}</div><AdminOnly><div className="mt-3 flex items-center justify-end gap-2">{testButton(channel)}{editDelete(channel)}</div></AdminOnly></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
   else body = <div className="space-y-tile">{channels.map(channel => {
@@ -270,7 +269,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
       </EmptyState>
     );
   else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 표" columns={[
-    { key: 'name', label: '규칙', render: rule => <><Truncate as="p" text={rule.name} className={`type-label ${nameTone(rule)}`} /><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /><AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly></div></> },
+    { key: 'name', label: '규칙', render: rule => <><p className={`wrap-anywhere type-label ${nameTone(rule)}`}>{rule.name}</p><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /><AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly></div></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
   else body = <div className="space-y-tile">{visibleRules.map(rule => (

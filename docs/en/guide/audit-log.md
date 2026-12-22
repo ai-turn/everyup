@@ -16,8 +16,8 @@ summary row on the settings page shows the last 24 hours and the number of faile
 | **무엇을** (What) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
 | **출처** (Source) | The IP the request came from |
 
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an outage acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-light.webp){.only-light width=745 height=620}
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an outage acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-dark.webp){.only-dark width=745 height=620}
+![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an outage acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
+![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an outage acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
 
 Rows with changed fields expand on click and show **only the changed fields** as field, before and after.
 

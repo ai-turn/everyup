@@ -198,7 +198,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
                 {thresholdLines(visibleThresholds)}
                 {averageStroke.gradient}
                 {p95Stroke.gradient}
-                <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false}
+                <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false} wrapperStyle={{ zIndex: 1 }}
                   content={({ active, label }) => {
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
                     return point ? <ResponseTooltip point={point} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
@@ -227,10 +227,10 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
           {/* 띠·파선에 이름표가 있어 목록은 접어 둔다(장애는 바로 위 장애 이력 표와 같은 내용이다). 펼치면 행에 올린 포인터가 차트의 표시를 굵힌다. */}
           {events.length > 0 && (
             <div className="mt-4 space-y-intra">
-              <Button size="sm" variant="ghost" className="-ms-2" aria-expanded={showEvents} onClick={() => setShowEvents((value) => !value)}>
+              <Button size="sm" variant="ghost" className="-ms-3" aria-expanded={showEvents} onClick={() => setShowEvents((value) => !value)}>
                 {showEvents ? `${eventsName} 접기` : `${eventsName} 보기`}
               </Button>
-              {showEvents && <ul aria-label={eventsName}>
+              {showEvents && <ul aria-label={eventsName} className="-mx-2">
                 {events.map((event) => (
                   <li key={event.key} data-response-event={event.kind} tabIndex={0}
                     onMouseEnter={() => setFocused(event.key)} onMouseLeave={() => setFocused(null)} onFocus={() => setFocused(event.key)} onBlur={() => setFocused(null)}

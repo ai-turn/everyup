@@ -67,14 +67,15 @@ function ProtectedRoute() {
 /** 앱의 바깥 틀: 네트워크 배너와 지연 로딩 경계. 경로가 바뀌면 Outlet만 바뀐다. */
 function Root() {
   return (
-    <>
+    // 배너는 화면 위에 겹치지 않고 자리를 차지한다. 겹치면 상단 줄의 경로·검색·새로고침을 가려 누를 수 없었다.
+    <div className="flex h-dvh flex-col bg-bg text-text">
       <NetworkStatusBanner />
-      <div className="bg-bg text-text">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <Suspense fallback={<PageLoader />}>
           <Outlet />
         </Suspense>
       </div>
-    </>
+    </div>
   );
 }
 

@@ -197,8 +197,8 @@ async function captureOgCards(browser) {
 }
 
 async function captureQuickstart(browser, converter, scheme) {
-  // 1024px에서는 목록 표가 문서 본문 폭(약 690px)과 비슷해져, 줄이지 않아도 상태 배지가 읽힌다.
-  const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, colorScheme: scheme });
+  // 1024px에서는 서버 이름 아래의 구성과 상태 원인이 말줄임되어, CPU·메모리 열까지 다 보이는 1280px로 찍는다.
+  const page = await browser.newPage({ viewport: { width: 1280, height: 768 }, deviceScaleFactor: 2, colorScheme: scheme });
   // Docker Collector가 있는 서버만 거른 서버 목록(ADR 0012). Quick Start는 연결된 서버와 `Docker Collector 설치 대기`를 비교한다.
   await open(page, '/servers?connection=docker');
   await page.mouse.move(0, 0);
@@ -212,7 +212,8 @@ async function captureQuickstart(browser, converter, scheme) {
   const pad = 16;
   const left = Math.max(r.x - pad, r.left);
   const right = Math.min(r.x + r.width + pad, r.right);
-  const box = { x: left, y: r.y - pad, width: Math.round(right - left), height: Math.round(r.height) + pad * 2 };
+  // 표 바로 위 16px에는 상태 탭의 밑줄이 있어 위쪽 여백은 절반만 둔다.
+  const box = { x: left, y: r.y - pad / 2, width: Math.round(right - left), height: Math.round(r.height) + pad * 1.5 };
   const png = await page.screenshot({ clip: box });
   await writeWebp(converter, png, `quickstart-docker-servers-${scheme}.webp`, box.width * 2, 0.88);
   await page.close();
@@ -245,7 +246,7 @@ const GUIDE_SHOTS = [
   { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
   { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
   { name: 'users-roles', url: '/settings/users', clip: 'content' },
-  { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 520 },
+  { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 560 },
   { name: 'audit-log', url: '/settings/audit', clip: 'content', maxHeight: 620 },
   // 알림: 채널 목록, 그리고 장애 중인 Checkout API의 확인 버튼·반복 알림·이번 장애의 기록
   { name: 'notification-channels', url: '/alerts?tab=channels', clip: 'content', width: 1280 },
@@ -270,6 +271,8 @@ async function captureGuides(browser, converter, scheme) {
     if (shot.name === 'heartbeat-monitor') {
       const examples = el.locator('details');
       if ((await examples.getAttribute('open')) === null) await examples.locator('summary').click();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(400); // 펼침 화살표와 hover 바탕이 멈춘 뒤에 찍는다
     }
     await el.scrollIntoViewIfNeeded();
     const r = await el.evaluate((node, { content, shell }) => {
@@ -322,11 +325,13 @@ try {
     for (const scheme of ['light', 'dark']) {
       await captureSlides(browser, probe, scheme);
       await captureSlidesMobile(browser, probe, scheme);
-      await captureQuickstart(browser, probe, scheme);
-      await captureConnectDialog(browser, probe, scheme);
     }
   }
-  for (const scheme of ['light', 'dark']) await captureGuides(browser, probe, scheme);
+  for (const scheme of ['light', 'dark']) {
+    await captureQuickstart(browser, probe, scheme);
+    await captureConnectDialog(browser, probe, scheme);
+    await captureGuides(browser, probe, scheme);
+  }
 } finally {
   await browser?.close();
   // shell: true라 Windows에서는 kill()이 셸만 끝내고 vite는 남는다.

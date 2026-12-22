@@ -183,7 +183,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
         </div>
       ) : step === 'collector-failed' ? (
         <div ref={bodyRef} tabIndex={-1} className="outline-none">
-          <LoadErrorBanner title="Docker Collector를 만들지 못했습니다"
+          <LoadErrorBanner inline title="Docker Collector를 만들지 못했습니다"
             message={<><span className="font-medium">{server?.name}</span> 서버는 추가했습니다. {collectorError} 닫으면 서버 화면의 개요에서 설치할 수 있습니다.</>} />
         </div>
       ) : (

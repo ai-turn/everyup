@@ -22,25 +22,25 @@ news:
 carousel:
   - title: 개요
     image: overview
-    alt: EveryUp 개요 화면. 위쪽에는 진행 중인 장애, 정상 서버, 90일 평균 업타임, 오류 로그를 요약합니다. 살펴볼 서버 목록은 장애 원인을 먼저 보여 주고, 24시간 체크 띠와 90일 업타임을 나란히 표시합니다.
+    alt: EveryUp 개요 화면. 위쪽 타일에 진행 중 장애, 정상 서버, 90일 최저 업타임, 24시간 오류 로그가 보입니다. 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 장애 구간을 붉게 표시합니다.
   - title: 업타임
     image: uptime
-    alt: Storefront 업타임 모니터 상세 화면. 90일 업타임 아래에 30일과 24시간 업타임이 표시됩니다. 이어서 90일 체크 이력, 장애 이력, 실패한 체크 수와 성공한 응답의 평균·p95, 응답 시간 추이를 볼 수 있습니다.
+    alt: Storefront 업타임 모니터 상세 화면. 90일 업타임 아래에 30일과 24시간 업타임이 있고, 옆에 인증서 만료까지 남은 날이 표시됩니다. 이어서 90일 체크 이력과 장애 이력 표를 볼 수 있습니다.
   - title: 로그
     image: logs
-    alt: 앱 로그 화면. 이번 시간대에 오류가 가장 많은 앱부터 수집 상태와 24시간 오류·경고 추이를 보여 줍니다. 아래에는 자주 발생한 오류와 경고가 표시됩니다.
+    alt: 앱 로그 화면. 오류가 많은 앱부터 24시간 오류·경고 건수와 추이를 보여 주고, 앱마다 마지막 오류 메시지를 함께 표시합니다.
   - title: 인프라
     image: infra
     alt: edge-host-01 서버의 인프라 탭. CPU 67.4%, 메모리 72.8%(기준 70%를 넘어 확인 필요), 디스크 41.2% 사용률과 네트워크 수신·송신 추이 차트가 있습니다. 사용률 차트마다 확인 필요 기준선(70%)이 그어져 있고, CPU 차트에는 알림 규칙 선(80%)도 있습니다.
   - title: API 요청
     image: api
-    alt: prod-server 서버에 있는 api 컨테이너의 API 요청 탭. 위쪽에 상태 코드 비율 띠와 요청 수·오류율·응답 시간 p95 지표가 있고, 가운데 추이 차트는 요청과 오류를 10분 단위 막대로 보여 주며 배포 시점을 표시합니다. 맨 아래 표에는 Endpoint마다 요청 수, 오류율, p95, 마지막 오류가 나옵니다.
+    alt: prod-server 서버에 있는 api 컨테이너의 API 요청 탭. 위쪽 타일은 최근 10분의 요청 수, 오류 수, 응답 시간 p95를 지난주와 비교합니다. 그 아래 요청 추이는 상태 코드별 요청 막대, 오류율, 응답 시간을 같은 시간 축에 그리고 배포 시점을 표시합니다.
   - title: 트레이스
     image: trace
-    alt: 결제 요청의 트레이스 패널. SERVER·CLIENT span에서 난 오류(payment gateway timeout, certificate validation failed), 마스킹된 요청 JSON, upstream_timeout 응답이 보이고, 로그·API 요청 탭으로 가는 링크가 있습니다.
+    alt: 결제 요청의 트레이스 패널. SERVER와 CLIENT span에서 난 오류(payment gateway timeout, certificate validation failed)와 속성, 마스킹된 요청·응답 이벤트가 보이고, 위쪽에 관련 로그와 API 요청으로 가는 링크가 있습니다.
   - title: 알림
     image: alerts
-    alt: 알림 화면의 알림 규칙 탭. 규칙 9개를 업타임·API 요청·로그·메트릭·인프라·시스템 유형으로 걸러 볼 수 있고, 규칙마다 심각도, 대상, 발생 조건, 채널, 최근 발동 시각이 나옵니다.
+    alt: 알림 화면의 알림 규칙 탭. 심각도, 켜짐 상태, 유형으로 규칙을 거르고, 발동 중인 규칙부터 최근 발동, 심각도, 대상, 발생 조건을 확인할 수 있습니다.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'

@@ -103,8 +103,8 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
             <tr className="border-b border-border">
               <th scope="col" className={HEAD_CELL}>트레이스</th>
               <th scope="col" className={`hidden w-28 @xl:table-cell ${HEAD_CELL}`}>종류</th>
-              <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>
-              <th scope="col" className={`hidden w-16 @xl:table-cell ${HEAD_CELL_END}`}>Span</th>
+              <th scope="col" className={`hidden w-28 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>
+              <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>Span</th>
               <th scope="col" className={`hidden w-44 @3xl:table-cell ${HEAD_CELL_END}`}>시작</th>
             </tr>
           </thead>
@@ -115,14 +115,14 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
               <tr key={trace.traceId} {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover">
                 <td className="min-w-0 px-4 cell [&_button]:-my-1.5 max-sm:[&_button]:-my-3">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Tooltip content={trace.name} overflow>
+                    <div className="-ml-3 min-w-0"><Tooltip content={trace.name} overflow>
                       <Button type="button" variant="text" size="sm" data-row-link aria-haspopup="dialog"
                         aria-label={`${trace.name} 트레이스 상세 열기`}
                         onClick={() => setActiveTraceId(trace.traceId)}
-                        className="group -ml-3 min-w-0 max-w-full">
+                        className="group min-w-0 max-w-full">
                         <span data-overflow className="truncate font-mono font-normal text-text underline-offset-2 group-hover:underline group-focus-visible:underline">{trace.name}</span>
                       </Button>
-                    </Tooltip>
+                    </Tooltip></div>
                     {trace.errorCount > 0 && (
                       <span className="shrink-0 type-caption tabular-nums text-crit-text">오류 {trace.errorCount}</span>
                     )}

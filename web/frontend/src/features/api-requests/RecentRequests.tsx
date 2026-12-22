@@ -35,7 +35,9 @@ export function RecentRequestStrip({ fetchSummary, refreshKey }: { fetchSummary:
 }
 
 export function RecentRequestCells({ result, retry }: ReturnType<typeof useRecentRequests>) {
-  if (result.state === 'loading') return <Skeleton className="h-24 rounded-lg" label={`최근 ${RECENT_MINUTES}분 요청을 불러오는 중`} />;
+  if (result.state === 'loading') return <div className="@container"><div className="grid grid-cols-2 gap-tile @3xl:grid-cols-3">
+    <Skeleton className="h-30 rounded-card" label={`최근 ${RECENT_MINUTES}분 요청을 불러오는 중`} /><Skeleton className="h-30 rounded-card" /><Skeleton className="h-30 rounded-card @max-3xl:col-span-2" />
+  </div></div>;
   if (result.state === 'failed') return <FailedLine retry={retry} />;
   const { recent, baseline, judged } = result;
   const errors = errorFigure(result);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ButtonLink, EmptyState, LoadErrorBanner, PageHeader, RefreshStatus, Section, StatCard } from '../../components/common';
+import { ButtonLink, EmptyState, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, StatCard } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { STATUS_TEXT, type StatusTone } from '../../components/common/statusTone';
@@ -21,8 +21,10 @@ import { HeroResponseCard, type HeroPeriod } from './HeroResponseCard';
 import { MonitorsCard } from './MonitorsCard';
 import { pickHero } from './heroMonitor';
 
-/** 최근 장애를 한 번에 받는 수. 이만큼 왔으면 7일 동안 더 있을 수 있다. */
+/** 최근 장애 목록에 보이는 수. */
 const TIMELINE_LIMIT = 6;
+/** 이력을 한 번에 받는 수. 보이는 여섯 건만 받으면 오래 이어지는 장애가 새 장애에 밀려 경과 시간과 목록에서 사라졌다. 이만큼 왔으면 더 있을 수 있다. */
+const TIMELINE_FETCH = 100;
 
 const SOURCE_LABELS: Record<string, string> = { timeline: '장애 이력', logs: '오류 로그' };
 const STATE_ORDER: Record<StatusTone, number> = { error: 0, warn: 1, idle: 2, healthy: 3 };
@@ -30,7 +32,7 @@ const MONITOR_ORDER: Record<StatusTone, number> = { error: 0, warn: 1, healthy: 
 
 const serverPrefix = (id: string) => `${serverPath(id)}/`;
 /** 모두 있을 때 가장 이른 시각. 하나라도 없으면 null(아직 다 불러온 적이 없다). */
-const earliest = (...times: (Date | null)[]) => (times.every(Boolean) ? (times as Date[]).reduce((a, b) => (a < b ? a : b)) : null);
+const earliest = (times: (Date | null)[]) => (times.every(Boolean) ? (times as Date[]).reduce((a, b) => (a < b ? a : b)) : null);
 
 /** 수치 카드 줄: 카드 넷, 휴대폰부터 2×2, `xl`부터 한 줄(DESIGN.md §4.8). */
 const CARDS = 'grid grid-cols-2 gap-tile xl:grid-cols-4';
@@ -71,7 +73,7 @@ export function OverviewPage() {
     // 다시 시도와 수동·자동 갱신이 겹쳐도 같은 조회가 끝나기를 기다린다.
     if (pendingLoad.current) return pendingLoad.current;
     pendingLoad.current = (async () => {
-      const [timelineResult, logResult] = await Promise.allSettled([api.getIncidentTimeline(7, TIMELINE_LIMIT), api.getLogSummary()]);
+      const [timelineResult, logResult] = await Promise.allSettled([api.getIncidentTimeline(7, TIMELINE_FETCH), api.getLogSummary()]);
       const failed: string[] = [];
       if (timelineResult.status === 'fulfilled') setTimeline(timelineResult.value ?? []); else failed.push('timeline');
       if (logResult.status === 'fulfilled') setLogSummary(logResult.value ?? []); else failed.push('logs');
@@ -118,7 +120,8 @@ export function OverviewPage() {
   const monitorsUnknown = noServerList || servers.failed.some((item) => item.label === '업타임' && !item.stale);
   const timelineFailed = failedSources.includes('timeline');
   // 머리글의 갱신 표시는 모두 성공한 마지막 시각이다. 하나라도 실패하면 `갱신 실패`를 보인다.
-  const refreshedAt = earliest(okAt, servers.updatedAt, bucketsAt, heroData.updatedAt);
+  // 모니터가 없으면 기록 조회도 없다.
+  const refreshedAt = earliest([okAt, servers.updatedAt, ...(monitors.length > 0 ? [bucketsAt] : []), ...(period !== '24h' && activeIds.length > 0 ? [heroData.updatedAt] : [])]);
 
   // 실패 배너는 첫 조회와 사람이 누른 새로고침·다시 시도에서만 새로 생긴다. 자동 갱신이 실패하면 머리말의 `갱신 실패`가 알리고,
   // 본문을 92px 밀어내는 배너를 30초마다 끼워 넣지 않는다. 한 번 생긴 배너는 실패가 풀릴 때까지 남는다.
@@ -140,7 +143,17 @@ export function OverviewPage() {
   // 장애 수는 사이드바 배지와 같은 판정이다(대상의 장애를 센다).
   const outageCount = servers.rows.reduce((sum, row) => sum + row.issues.filter((issue) => issue.state === 'error').length, 0);
   // 규칙 위반(source `rule`)은 최근 장애 목록에만 든다. 요약 띠와 살펴볼 서버는 서버 판정(issues)이 이미 센다.
-  const activeEpisodes = timeline.filter((episode) => episode.active && episode.source !== 'rule');
+  // 경과 시간은 센 장애(위 outageCount)의 것만 쓴다: 세지 않은 장애의 시간이 붙으면 수와 시간이 서로 다른 장애를 말한다.
+  const outagePaths = new Set(servers.rows.flatMap((row) => row.issues.filter((issue) => issue.state === 'error').map((issue) => issue.to)));
+  const activeEpisodes = [
+    ...timeline.filter((episode) => episode.source !== 'rule'),
+    // 이력이 실패했거나 받은 범위 밖이면 모니터 목록이 가진 진행 중 장애로 채운다.
+    ...monitors.flatMap(({ monitor, row }) => monitor.activeIncident ? [{ ...monitor.activeIncident, targetPath: monitorPath(row.server.id, monitor.id) }] : [])
+      .filter((incident) => !timeline.some((episode) => episode.active && episode.targetPath === incident.targetPath)),
+  ].filter((episode) => episode.active && outagePaths.has(episode.targetPath));
+  // 목록은 진행 중 장애를 먼저 담고 남는 줄을 끝난 장애로 채운다. 순서는 받은 그대로 새것부터다.
+  const shownEpisodes = new Set([...timeline.filter((episode) => episode.active), ...timeline.filter((episode) => !episode.active)].slice(0, TIMELINE_LIMIT));
+  const recent = timeline.filter((episode) => shownEpisodes.has(episode));
 
   // 업타임 모니터 카드: 장애가 먼저, 지금 체크하지 않는 모니터(일시정지·점검·대기)가 맨 뒤, 같은 칸 안은 이름순.
   const sortedMonitors = useMemo(() => [...monitors].sort((a, b) =>
@@ -211,14 +224,14 @@ export function OverviewPage() {
               <div className="flex flex-col gap-tile">
                 <SummaryCards rows={servers.rows} monitors={monitors.map(({ monitor }) => monitor)}
                   outageCount={outageCount} activeEpisodes={activeEpisodes} logSummary={logSummary} statusUnknown={statusUnknown}
-                  noServerList={noServerList} monitorsUnknown={monitorsUnknown} timelineFailed={timelineFailed} />
+                  noServerList={noServerList} monitorsUnknown={monitorsUnknown} />
                 {/* 모니터가 하나도 없으면 주인공 줄을 그리지 않는다. 모니터 목록을 모르면 업타임 카드가 그렇다고 말한다. */}
                 {(monitors.length > 0 || monitorsUnknown) && (
                   <div className={`${COLUMNS} gap-tile`}>
                     {monitors.length > 0 ? (
                       <HeroResponseCard hero={hero} monitors={monitors.map(({ monitor }) => monitor)} period={period} onPeriodChange={setPeriod}
-                        buckets={heroBuckets} failed={heroFailed} incidents={heroIncidents} now={heroAt?.getTime() ?? 0} />
-                    ) : <div className="p-4 surface-card sm:p-5"><Unknown text="업타임 모니터를 불러오지 못해 응답 시간을 확인할 수 없음" /></div>}
+                        buckets={heroBuckets} failed={heroFailed} incidents={heroIncidents} now={(heroAt ?? loadedAt)?.getTime() ?? 0} />
+                    ) : <div className="p-4 surface-card sm:p-5"><h2 className="mb-label flex min-h-10 items-center type-card-title text-text-muted">체크 응답 시간</h2><Unknown text="업타임 모니터를 불러오지 못해 응답 시간을 확인할 수 없음" /></div>}
                     <MonitorsCard monitors={sortedMonitors.map(({ monitor, row }) => ({ monitor, serverId: row.server.id }))}
                       buckets={buckets} failed={bucketFailures} unknown={monitorsUnknown} />
                   </div>
@@ -229,8 +242,8 @@ export function OverviewPage() {
               <div className={`${COLUMNS} gap-x-summary gap-y-section`}>
                 <Section id="attention" className="scroll-mt-5" title="살펴볼 서버" meta={statusUnknown ? null : `${attention.length}대`}>
                   {/* 장애·확인 필요가 없으면 그것을 말한다. 상태를 모르면 "없음"이라고 하지 않는다. */}
-                  {noServerList ? <Unknown text="서버 상태를 불러오지 못해 확인할 수 없음" />
-                    : attention.length === 0 && (statusUnknown ? <Unknown text="불러온 영역에서는 장애·확인 필요 없음" /> : (
+                  {noServerList ? <Unknown row text="서버 상태를 불러오지 못해 확인할 수 없음" />
+                    : attention.length === 0 && (statusUnknown ? <Unknown row text="불러온 영역에서는 장애·확인 필요 없음" /> : (
                       <div className="flex items-center gap-3 border-t border-border py-3">
                         <CircleCheck className="text-ok-text" />
                         <p className="type-body text-text-muted">장애·확인 필요 없음</p>
@@ -241,7 +254,7 @@ export function OverviewPage() {
 
                 <Section title="최근 장애"
                   meta={<><span aria-hidden="true">7일</span><span className="sr-only">{timelineFailed ? '7일, 확인 불가'
-                    : `7일간 ${timeline.length >= TIMELINE_LIMIT ? '최근 ' : ''}${timeline.length}건`}</span></>}>
+                    : `7일간 ${timeline.length > recent.length ? '최근 ' : ''}${recent.length}건`}</span></>}>
                   <div className="space-y-heading">
                     {/* 다시 시도는 페이지 위 배너 하나가 맡는다(같은 버튼이 둘이었다). 기록이 없으면 제목만으로 충분하다. */}
                     {timelineFailed && (
@@ -254,7 +267,7 @@ export function OverviewPage() {
                       <ul aria-label="최근 장애">
                         {/* 규칙 위반도 든다: 행은 그 장애 화면(확인하는 곳)으로 가고, 모양은 규칙 심각도다(경고는 `확인 필요` 세모, incidentTone).
                             장애 메시지는 행에 쓰지 않는다: 행이 가는 대상 페이지가 말한다(§4.8). */}
-                        {timeline.map((episode) => {
+                        {recent.map((episode) => {
                           const tone = incidentTone(episode).tone;
                           const target = episode.rule ? `${episode.targetName} / ${episode.rule}` : withParent(episode.targetName, episode.targetPath);
                           return (
@@ -296,7 +309,7 @@ function OverviewSkeleton() {
       <div className="flex flex-col gap-tile">
         <div className={CARDS}>
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex flex-col gap-intra p-4 surface-card sm:p-5"><Skeleton className="h-3 w-16" /><Skeleton className="h-7 w-14" /><Skeleton className="h-3 w-24 max-w-full" /></div>
+            <div key={i} className="flex flex-col gap-intra p-4 surface-card sm:p-5"><Skeleton className="my-1 h-3 w-16" /><Skeleton className="my-1 h-7 w-14" /><Skeleton className="my-0.75 h-3 w-24 max-w-full" /></div>
           ))}
         </div>
         <div className={`${COLUMNS} gap-tile`}>
@@ -312,16 +325,16 @@ function OverviewSkeleton() {
 }
 
 /** 조회 실패로 판단할 수 없는 자리. 다시 시도는 페이지 위 배너가 맡는다. 색은 아이콘에만 싣는다(§5.3). */
-function Unknown({ text }: { text: string }) {
+function Unknown({ text, row = false }: { text: string; /** 목록 자리: 첫 행과 같은 위 선과 여백을 둔다. */ row?: boolean }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className={`flex items-center gap-3 ${row ? 'border-t border-border py-3' : ''}`}>
       <RefreshCwOff className="text-attn-text" />
       <p className="type-body text-text-muted">{text}</p>
     </div>
   );
 }
 
-function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary, statusUnknown, noServerList, monitorsUnknown, timelineFailed }: {
+function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary, statusUnknown, noServerList, monitorsUnknown }: {
   rows: ServerRow[];
   monitors: UptimeMonitor[];
   outageCount: number;
@@ -331,7 +344,6 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
   statusUnknown: boolean;
   noServerList: boolean;
   monitorsUnknown: boolean;
-  timelineFailed: boolean;
 }) {
   // 대표 업타임은 90일이다(DESIGN.md §4.7). 보조 줄은 그 모니터의 이름과 24시간 업타임이다.
   const lowestMonitor = monitors.reduce<UptimeMonitor | undefined>((lowest, monitor) =>
@@ -348,10 +360,10 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
       <StatCard label="진행 중 장애"
         value={statusUnknown && outageCount === 0 ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}</span>}
         unit={statusUnknown && outageCount === 0 ? undefined : '건'}
-        detail={outageFoot(statusUnknown, outageCount, longest, timelineFailed)} />
+        detail={outageFoot(statusUnknown, outageCount, longest)} />
       <ServersCard rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />
       <StatCard label="최저 업타임 · 90일"
-        value={monitorsUnknown || minUptime === undefined ? '-' : minUptime.toFixed(2)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
+        value={monitorsUnknown ? '-' : minUptime === undefined ? <NoValue reason={monitors.length === 0 ? '업타임 모니터 없음' : '아직 체크 기록 없음'} /> : minUptime.toFixed(2)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
         detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${lowestMonitor.uptime.toFixed(2)}%` : null].filter(Boolean).join(' · ') || undefined} />
       {/* 라벨이 앱 로그로 가는 링크다. 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(::before).
           시간별 막대는 없다: 수치 카드에는 그림을 넣지 않고, 정상 화면에서 유일한 빨강이 그 막대였다(§4.8, 진단 F3). */}
@@ -376,9 +388,9 @@ function ServersCard({ rows, statusUnknown, noServerList }: { rows: ServerRow[];
 }
 
 /** 진행 중 장애 카드의 보조 줄. 0건이면 값이 말하므로 비운다. 상태를 모르면 "없음"이라 하지 않고, 확인된 장애가 있으면 그 수 옆에 `일부 확인 불가`를 붙인다. */
-function outageFoot(statusUnknown: boolean, outageCount: number, longest: number, timelineFailed: boolean): ReactNode {
+function outageFoot(statusUnknown: boolean, outageCount: number, longest: number): ReactNode {
   if (outageCount === 0) return statusUnknown ? '확인 불가' : undefined;
-  return [longest > 0 ? `최장 ${formatDuration(longest)} 경과` : timelineFailed ? '경과 시간 확인 불가' : '', statusUnknown ? '일부 확인 불가' : ''].filter(Boolean).join(', ') || undefined;
+  return [longest > 0 ? `최장 ${formatDuration(longest)} 경과` : '경과 시간 확인 불가', statusUnknown ? '일부 확인 불가' : ''].filter(Boolean).join(', ') || undefined;
 }
 
 const HOUR = 3_600_000;

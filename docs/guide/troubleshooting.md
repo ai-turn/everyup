@@ -60,7 +60,7 @@ ls -l /var/run/docker.sock
 **증상**: `Exchanging the one-time EveryUp join code...` 다음에
 `curl: (22) The requested URL returned error: 401`이 나옵니다.
 
-**해결**: 연결 코드는 발급 후 10분 동안 한 번만 쓸 수 있습니다. 설치 화면에서 **새 코드**를 눌러
+**해결**: 연결 코드는 발급 후 10분 동안 한 번만 쓸 수 있습니다. 설치 화면에서 **새 코드 받기**를 눌러
 명령을 다시 만들고 실행하세요. 이전 명령을 다시 실행하면 같은 오류가 납니다.
 
 ## 모니터링할 서버에서 Web에 접속하지 못합니다 {#web-unreachable-from-target}

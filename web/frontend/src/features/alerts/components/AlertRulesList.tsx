@@ -46,7 +46,7 @@ const lastTriggered = (at: string) => formatAgo(at);
  * 아니면 흐린 `45분 전`, 발동한 적 없으면 `-`. inline은 좁은 표의 규칙 아래 줄·카드처럼 한 줄에 둔다.
  */
 export function RuleFiring({ rule, inline = false }: { rule: AlertRule; inline?: boolean }) {
-  if (rule.firingSince) {
+  if (rule.firingSince && rule.isEnabled) {
     const tone = incidentTone({ severity: rule.severity }).tone;
     return <span className={inline ? 'inline-flex items-center gap-2' : 'block'}>
       <StatusLight tone={tone} label="발동 중" />
@@ -141,7 +141,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
             <th scope="col" className={`${HIDE_BELOW['@3xl']} ${HEAD_CELL}`}>
               발생 조건
             </th>
-            <th scope="col" className={`${HIDE_BELOW['@4xl']} w-28 ${HEAD_CELL}`}>
+            <th scope="col" className={`${HIDE_BELOW['@4xl']} w-36 @6xl:w-48 ${HEAD_CELL}`}>
               채널
             </th>
             {isAdmin && <th scope="col" className={`w-20 ${HEAD_CELL_END}`}>

@@ -336,7 +336,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
                     label="채팅 ID"
                     required
                     error={errors.chatId?.message}
-                    hint="채팅방 또는 채널의 Chat ID"
+                    hint="채팅방 또는 채널의 채팅 ID"
                 >
                     <Input
                         id="channel-chat-id"
@@ -477,14 +477,14 @@ function summaryRows(v: ChannelFormValues, keepsSecret: boolean): (SummaryRow & 
     const rows: SummaryRow[] = (() => {
         switch (v.type) {
             case 'telegram':
-                return [{ label: 'Bot Token', value: maskToken(v.botToken ?? ''), secret: true }, { label: 'Chat ID', value: v.chatId ?? '' }];
+                return [{ label: 'Bot Token', value: maskToken(v.botToken ?? ''), secret: true }, { label: '채팅 ID', value: v.chatId ?? '' }];
             case 'webhook':
                 return [{ label: 'URL', value: shortUrl(v.url ?? ''), secret: true }];
             case 'email': {
                 const host = v.host?.trim();
                 return [
                     { label: 'SMTP', value: host ? `${host}:${v.port?.trim() || defaultPort(v.security)}` : '' },
-                    { label: '받는 사람', value: (() => { const to = splitRecipients(v.to); return to.length > 1 ? `${to[0]} 외 ${to.length - 1}명` : to[0] ?? ''; })() },
+                    { label: '받는 주소', value: (() => { const to = splitRecipients(v.to); return to.length > 1 ? `${to[0]} 외 ${to.length - 1}명` : to[0] ?? ''; })() },
                 ];
             }
             case 'ntfy':

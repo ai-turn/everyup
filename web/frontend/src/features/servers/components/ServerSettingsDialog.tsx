@@ -69,7 +69,7 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
           </div>
           {/* Docker Collector가 있는 서버는 삭제하지 않는다(백엔드 409). 서버는 Docker Collector를 비활성화할 때 함께 사라진다. */}
           {row.targets.docker ? (
-            <p className="type-body text-text-muted">Docker Collector가 있는 서버는 삭제할 수 없습니다. 더보기의 Docker Collector 비활성화로 수집을 멈춥니다.</p>
+            <p className="type-body text-text-muted">Docker Collector가 있는 서버는 삭제할 수 없습니다. Docker Collector 관리 메뉴의 비활성화로 수집을 멈춥니다.</p>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="min-w-0 flex-1 basis-56 type-body text-text-muted">연결된 대상과 수집된 데이터를 함께 삭제합니다.</p>

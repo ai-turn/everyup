@@ -34,9 +34,9 @@ function ServerListSkeleton() {
         <div className="@4xl:pb-1.5"><Skeleton className="h-11 w-full sm:h-8 @4xl:w-56" /></div>
       </div>
     </div>
-    <div className="pt-8">
+    <div className="pt-6">
       {/* 글자 자리는 상태 모양(10px) + 12px 뒤의 이름에서 시작한다. */}
-      {[0, 1, 2, 3].map((item) => <div key={item} className="space-y-label border-t border-border py-3 ps-5.5 last:border-b">
+      {[0, 1, 2, 3].map((item) => <div key={item} className="space-y-label border-t border-border py-4 ps-5.5 last:border-b">
         <Skeleton className="h-3.5 w-32" />
         <Skeleton className="h-3 w-48 max-w-full" />
       </div>)}
@@ -76,7 +76,7 @@ export function ServersPage() {
   const scrolledTo = useRef<string | null>(null);
   const onCreated = useCallback((id: string) => { setCreatedId(id); void reload(); }, [reload]);
   // 업타임 띠(모니터별 24시간 버킷). 서버 데이터와 같은 30초 주기로 다시 불러온다. 자동 갱신은 끌 수 있다(WCAG 2.2.2, §4.5).
-  const { buckets, reload: reloadBuckets } = useMonitorBuckets(rows.flatMap((row) => row.targets.monitors.map((monitor) => monitor.id)));
+  const { buckets, failed: bucketsFailed, reload: reloadBuckets } = useMonitorBuckets(rows.flatMap((row) => row.targets.monitors.map((monitor) => monitor.id)));
   const [autoRefresh, setAutoRefresh] = useState(true);
   useAutoRefresh(() => { poll(); void reloadBuckets(); }, 30_000, autoRefresh);
   const { spinning, trigger: handleRefresh } = useSpinAction(() => void joinRefresh());
@@ -143,7 +143,7 @@ export function ServersPage() {
         {/* 여러 서버를 가로지르는 로그 요약(설계 6.6)은 사이드바에 없어 여기서 들어간다. 보조 이동이라 quiet이고 `서버 추가` 왼쪽이다.
             상단 줄의 갱신 묶음 뒤에 붙어 있을 때는 `자동 갱신 ◯ 앱 로그`가 스위치의 이름처럼 읽혔고, 갱신 묶음이 다른 화면보다
             58px 왼쪽으로 밀렸다(2026-12-18 데스크톱 점검). */}
-        <ButtonLink to={ALL_LOGS_PATH} variant="quiet">앱 로그</ButtonLink>
+        <ButtonLink to={ALL_LOGS_PATH} variant="quiet" className={firstRun ? '-me-4' : undefined}>앱 로그</ButtonLink>
         {!firstRun && addButton}
       </PageHeader>
 
@@ -199,7 +199,7 @@ export function ServersPage() {
           ) : (
             <section aria-labelledby="servers-list-title" aria-busy={loading || undefined}>
               <h2 id="servers-list-title" tabIndex={-1} className="sr-only">서버 목록</h2>
-              {visible.length > 0 ? <ServerTable rows={visible} matches={matches} buckets={buckets} />
+              {visible.length > 0 ? <ServerTable rows={visible} matches={matches} buckets={buckets} bucketsFailed={bucketsFailed} />
                 : <EmptyState icon={Search} title={emptyTitle(query.trim(), status ? STATE_LABEL[status] : null)}
                   action={{ label: '필터 해제', onClick: () => { clearFilters(['status', 'connection']); keepFocus(); } }} />}
             </section>

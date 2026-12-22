@@ -39,7 +39,7 @@ latest installation command.
 ## Connecting capabilities to a Docker Collector
 
 On the **개요** (Overview) tab of a server with a Docker Collector, use the buttons in its setup guide,
-such as **인프라 연결** (Connect infrastructure) or **메트릭 연결** (Connect metrics), to connect a capability
+such as **Docker로 인프라 수집** (Collect infrastructure with Docker) or **Docker로 메트릭 수집** (Collect metrics with Docker), to connect a capability
 that is not selected yet. In the dialog, click **적용 명령 받기** (Get apply command) for a new apply
 command. The Docker Collector keeps its ID, key, and collection history. Run the
 command on the host to enable the capability across that server's Docker Collector; apps do not need
@@ -83,10 +83,10 @@ versions are gone. Servers that shared a name across groups are renamed during t
 merged: the oldest keeps its name, and the others get their old group's name appended, such as
 `api-server (Staging)`. If that name is taken too, ` (2)` is added.
 
-When two servers share a name, the overview shows **같은 호스트인가요?** (Same host?), ignoring
+When two servers share a name, the bottom of the overview lists them under **같은 호스트 후보** (Possible same host), ignoring
 suffixes such as ` (2)`. **합치기** (Merge) opens the directly registered server with the
 **다른 서버 합치기** (Merge another server) dialog and the other server already selected. If they are
-different hosts, click **아님** (No); the answer applies to every user, so it is not asked again.
+different hosts, click **다른 호스트** (Different hosts); the answer applies to every user, so it is not asked again.
 Servers with different names can be merged too: click **서버 설정** (Server settings, ⚙) in the server
 header, then **다른 서버 합치기**.
 
@@ -123,8 +123,8 @@ has to do. If this server has a Docker Collector, connect containerized apps thr
 dialog suggests. If the same host's Docker Collector is installed on another server,
 [merge the two servers](#same-host-merge) first.
 
-![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=396}
-![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection applies to this one app and that the app needs the address and API Key in its settings and a restart. Below are the Docker Collector note, the new or existing app choice, the app name field, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=396}
+![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection covers this one app and needs an app restart, and expands for details. Below are the new or existing app choice, the app name field, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=410}
+![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection covers this one app and needs an app restart, and expands for details. Below are the new or existing app choice, the app name field, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=410}
 
 Connecting an app shows its export address and API Key. If you are new to OpenTelemetry, follow the
 Java, Node.js, or Go guidance to connect the SDK and exporters. Environment variables alone do not
@@ -140,20 +140,20 @@ interval, and check **데이터 수신 확인** for receipt.
 
 ## Explore metrics
 
-Open an app from a server's **메트릭** (Metrics) tab to view its metrics on the app page's **메트릭** tab, alphabetically, 12 panels at a time. Click
-**메트릭 12개 더 보기** (Show 12 more metrics) for more. Metrics collected by a Docker Collector
-are on a container's **메트릭** tab: open the container from the server's **컨테이너** (Containers) tab.
+A server's **메트릭** (Metrics) tab charts every metric its apps and containers send, grouped by target. Metrics over
+their threshold come first. Pick an app or container in the select box at the top left to narrow the tab to it.
+Each app and container page also has its own **메트릭** tab.
 
-Click a metric title to open its individual view and adjust these controls:
+Click the expand button at the top right of a chart to open that metric on its own and adjust these controls:
 
 - **Attribute 필터** (Attribute filters): enter a key, value and value type, then click **필터 적용** (Apply filter). All conditions must match, with up to eight conditions. String `"1"` and number `1` are distinct.
 - **시리즈 선택** (Series selection): search attribute combinations and select up to six series. The list shows the first 200 matches; narrow the attribute filters to find others. **기본 선택** (Default selection) selects the first six series matching the current filters.
-- **초당 증가량** (Increase per second): available in the individual view of a sum. Only monotonic sums are calculated. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
+- **원값** (Raw value) and **초당 증가량** (Increase per second): available in the individual view of a sum, which opens with the increase per second. Only monotonic sums are calculated. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
 
-The period, metric search, individual view, filters, series selection and value mode are stored in the URL.
+The period, target, individual view, filters, series selection and value mode are stored in the URL.
 Periods are relative to the time the page opens. A histogram's **선택한 시리즈의 기간 분포**
 (Selected series distribution over the period) uses the same filters, series and time window as the chart.
-The line shows each received point's mean; distribution p50, p95 and p99 come from stored buckets.
+The line shows the p95 of each received point; distribution p50, p95 and p99 come from stored buckets.
 Chart summary averages are averages of the displayed points.
 
 Rate calculation requires the SDK's aggregation temporality, monotonic flag and start timestamp.

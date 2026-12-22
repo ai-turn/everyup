@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, IconButton, OptionText, SecretBox, SecretCopyButton } from '../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
@@ -27,12 +27,8 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
 }) {
   const dismissable = !busy;
   const ref = useRef<HTMLDialogElement>(null);
-  const initialFocus = useRef<HTMLElement | null>(null);
   const id = useId();
-  // 처음 포커스는 `data-autofocus`가 붙은 칸이다(패널의 useOverlay와 같은 약속). 없으면 브라우저가 첫 버튼(닫기 ✕)을 골라
-  // 창을 열자마자 닫기 툴팁이 떴다. layout effect라 useModalDialog의 effect보다 먼저 찾는다.
-  useLayoutEffect(() => { initialFocus.current = ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? null; }, []);
-  useModalDialog(true, ref, initialFocus);
+  useModalDialog(true, ref);
   const body = <>
     <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
       <h2 id={`${id}-title`} className="type-section-title text-text">{title}</h2>

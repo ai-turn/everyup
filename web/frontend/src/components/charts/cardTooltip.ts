@@ -11,6 +11,8 @@ export function cardTooltipProps(theme: ChartTheme) {
     cursor: tooltipCursor(theme),
     position: { x: 0, y: 0 },
     allowEscapeViewBox: { x: true, y: true },
+    // 차트 위 이름표 층(ChartAnnotations)보다 위. 이름표가 값 상자의 글자를 덮었다.
+    wrapperStyle: { zIndex: 1 },
   } as const;
 }
 

@@ -46,8 +46,8 @@ before sending it.
 
 ## Managing users
 
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-light.webp){.only-light width=745 height=417}
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-dark.webp){.only-dark width=745 height=417}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-light.webp){.only-light width=713 height=453}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-dark.webp){.only-dark width=713 height=453}
 
 From a row's **More** menu:
 
@@ -66,7 +66,7 @@ Rules that always hold:
 ## Changing your password
 
 In **환경 설정** (Settings) › **계정 · 인증** (Account), click **비밀번호 변경** (Change password). Enter the
-current password and a new one (8+ characters). **다른 기기에서 로그아웃** (Sign out other devices) ends every
+current password and a new one (8+ characters). **이 브라우저 말고 모든 곳에서 로그아웃** (Sign out everywhere except this browser) ends every
 session except this browser. Read-only accounts can change their own password.
 
 ## Failed login lockout

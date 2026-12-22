@@ -139,6 +139,13 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     // 같은 이름이 붙어 있으면(몇 분 간격의 배포 둘) 하나만 단다. 다른 이름이면 다음 줄로 내린다.
     if (done.some((other) => other.label.text === label.text && overlaps(box, other))) return [];
     while (placed.some((other) => overlaps(box, other))) box.top += LABEL_H + PAD;
+    // 띠 안의 이름표는 바탕이 없어 기준선이 글자를 지나간다. 선을 피할 때까지 내린다(더 내릴 자리가 없으면 그대로 둔다).
+    if (inside) {
+      const crossed = (top: number) => lineYs.some((line) => line.y > top - PAD && line.y < top + LABEL_H + PAD);
+      let top = box.top;
+      while (crossed(top) && top + LABEL_H <= height) top += PAD;
+      if (top + LABEL_H <= height) box.top = top;
+    }
     const item = { ...box, label: outside.length ? { ...label, band: false } : label };
     placed.push(item);
     done.push(item);
@@ -221,6 +228,12 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
           if (offset > 0 && desired + offset <= maxTop) available.push(...atTop(anchor, desired + offset));
         }
         if (!available.length) available.push(...atTop(anchor, maxTop));
+      }
+      // 선 옆 자리가 모두 곡선을 덮으면 세 줄 안에서 곡선을 덮지 않는 자리를 더 찾는다.
+      if (available.every(({ box }) => hitsCurve(box, curves))) {
+        for (const base of [candidates[0], candidates[2]]) for (let offset = PAD; offset <= 3 * gap; offset += PAD) for (const top of [base.box.top + offset, base.box.top - offset]) {
+          if (top >= floor && top <= maxTop) available.push(...atTop(anchor, top).filter(({ box }) => !hitsCurve(box, curves)));
+        }
       }
       const own = available.filter(({ at: [x, y], box }) => ownNearest(box, x, y));
       const box = pick((own.length ? own : available).map(({ box }) => box));

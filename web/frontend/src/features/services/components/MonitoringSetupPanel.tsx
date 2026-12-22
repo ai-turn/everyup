@@ -89,12 +89,12 @@ function capabilityDetail(status?: AgentCapabilityStatus): string | undefined {
 }
 
 // 단계 표시는 설치 진행 표시(SetupProgress)와 같은 20px 원이다. 상태는 원 모양과 글자로도 말한다(채움만으로 가르지 않는다).
-// 대기·선택은 상태가 아니라 아직이라 중립 테두리다: 강조색은 현재 위치·선택에만 쓴다(DESIGN §1.4).
+// 대기·선택은 상태가 아니라 아직이라 남은 단계와 같은 중립 채움이다: 강조색은 현재 위치·선택에만 쓴다(DESIGN §1.4).
 const APPEARANCE: Record<SetupState, { circle: string; badge: string }> = {
   ready: { circle: 'bg-ok text-bg', badge: 'text-ok-text' },
-  waiting: { circle: 'border border-border-strong text-text-muted', badge: 'text-text-muted' },
+  waiting: { circle: 'bg-surface-hover text-text-muted', badge: 'text-text-muted' },
   issue: { circle: 'border border-attn text-attn-text', badge: 'text-attn-text' },
-  optional: { circle: 'border border-border-strong text-text-muted', badge: 'text-text-muted' },
+  optional: { circle: 'bg-surface-hover text-text-muted', badge: 'text-text-muted' },
 };
 
 function SetupStep({
@@ -204,7 +204,7 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
 
   return (
     <section className={`@container space-y-heading ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={`flex flex-wrap justify-between gap-3 ${summarized && !expanded ? 'items-center' : 'items-start'}`}>
         <div className="min-w-0">
           {/* 진행 수는 제목의 메타다 — 가운데가 아니라 기준선에 맞춘다(DESIGN.md §2.2). 배지 상자 없이 글자로 둔다. */}
           <div className="flex flex-wrap items-baseline gap-x-2">
@@ -233,7 +233,7 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
         </div>
         {summarized && toggle}
         {report && (!summarized || expanded) && (
-          <div className="space-y-intra text-right type-caption text-text-faint">
+          <div className="space-y-intra type-caption text-text-faint sm:text-right">
             <p>{host || '호스트 정보 확인 중'} · {report.host.btf ? 'BTF 있음' : 'BTF 없음'}</p>
             <p>
               {formatDateTime(report.checkedAt)} 확인

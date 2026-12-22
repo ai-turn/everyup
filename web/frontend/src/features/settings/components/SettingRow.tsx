@@ -30,11 +30,15 @@ export function SettingRow({
   );
 }
 
+/** 설정의 세그먼트는 같은 폭(256px)에 칸을 고르게 나눠 왼쪽 끝도 한 선이다. 글자 폭대로면 줄마다 왼쪽 끝이 계단이었다(2026-12-18). */
+// react-doctor-disable-next-line only-export-components
+export const SEGMENT_ROW = 'w-64 max-w-full';
+
 /** 값을 불러오는 동안 조작이 놓일 자리. 다 불러와도 줄 높이가 같아 아래 섹션이 밀리지 않는다. */
 export function ControlSkeleton({ kind = 'segments' }: { kind?: 'segments' | 'toggle' }) {
   return kind === 'toggle'
     ? <Skeleton className="h-5 w-9 rounded-full" />
-    : <Skeleton className="h-11 w-56 rounded-lg sm:h-10" />;
+    : <Skeleton className="h-11 w-64 rounded-lg sm:h-10" />;
 }
 
 /** 서버 값을 받지 못한 섹션. 기본값으로 조작부를 그리면 그 값이 저장돼 실제 설정을 덮어쓰므로 조작부 대신 이 줄을 둔다. */

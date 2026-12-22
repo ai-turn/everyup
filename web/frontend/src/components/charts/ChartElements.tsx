@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Tooltip } from '../common/Tooltip';
 import { Skeleton } from '../skeleton';
 import { LevelBlock } from './LevelBlock';
 import type { LevelMark } from './levelMarks';
@@ -63,7 +64,7 @@ export function ChartCard({
     // 폭 기준(@container)은 카드가 아니라 머리와 본문 칸이 갖는다: 컨테이너는 레이아웃을 격리해 subgrid를 끈다.
     // 카드에 두었을 때 alignRows가 동작하지 않아, 설명 줄이 없는 네트워크 카드의 플롯이 옆 카드보다 11px 높았다.
     // 같은 줄 카드는 높이가 같다(DESIGN.md §4.2): 격자 칸을 채운다(h-full, alignRows는 subgrid 두 칸). 범례·표는 플롯 아래에 붙고 남는 높이는 카드 맨 아래가 갖는다.
-    <section id={id} tabIndex={id ? -1 : undefined} data-layout-card={bare ? undefined : ''} className={`scroll-mt-5 ${bare ? '' : `p-4 sm:p-5 ${chartCardClass}`} ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex h-full flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${className}`}>
+    <section id={id} tabIndex={id ? -1 : undefined} data-layout-card className={`scroll-mt-5 ${bare ? '' : `p-4 sm:p-5 ${chartCardClass}`} ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex h-full flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
@@ -71,16 +72,17 @@ export function ChartCard({
           제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
       {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). */}
       <div className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
-        {title !== undefined && <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : ''}`}>
+        {title !== undefined && <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : description && right ? '@md:min-w-40 @md:flex-1' : ''}`}>
           <div className={`flex min-w-0 items-baseline gap-2 ${wrapTitle ? 'flex-wrap' : ''}`}>
-            <Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text-muted ${titleClassName}`}>{title}</Heading>
+            {/* 잘린 제목은 hover·포커스로 전체를 읽는다(§9.19). */}
+            <Tooltip content={!wrapTitle && typeof title === 'string' ? title : undefined} overflow><Heading className={`${wrapTitle ? 'break-all' : 'truncate'} type-card-title text-text-muted ${titleClassName}`}>{title}</Heading></Tooltip>
             {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
           </div>
         </div>}
         {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다.
             제목이 없으면 설명이 첫 줄이고 오른쪽 값이 그 옆이다. */}
         {description && <div className={`type-caption-stack text-text-muted ${title === undefined ? 'min-w-0 flex-1' : `basis-full ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}`}>{description}</div>}
-        {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full @md:basis-auto' : ''}`}>{right}</div>}
+        {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full max-sm:mt-label @md:basis-auto' : ''}`}>{right}</div>}
       </div>
       <div className={`@container min-w-0 ${fill ? 'flex flex-1 flex-col' : ''}`}>{children}</div>
     </section>
@@ -106,7 +108,7 @@ export function ChartKeyboardReadout({ children, srOnly = false }: { children?: 
 /** 빈 상태 — 차트와 같은 높이, 문구 하나. 왜 비었는지 아는 자리(모두 일시정지, 체크 기록 부족)는 `text`로 그 까닭을 말한다. */
 export function ChartEmpty({ height = CHART_HEIGHT, text = '이 기간에 데이터 없음' }: { height?: number; text?: string }) {
   return (
-    <div className="flex items-center justify-center rounded-lg bg-surface-hover px-4 text-center type-body text-text-muted" style={{ height }}>
+    <div className="flex items-center justify-center surface-sunken px-4 text-center type-body text-text-muted" style={{ height }}>
       {text}
     </div>
   );
@@ -254,11 +256,11 @@ export function ChartStatsLegend({
               <td className="py-0.5 pr-4">
                 <span className="inline-flex items-center gap-1.5">
                   <SeriesSwatch color={s.color} {...('dash' in s ? { dash: s.dash } : {})} />
-                  {s.label}
+                  <span className="min-w-24 wrap-break-word">{s.label}</span>
                 </span>
               </td>
               {stats.map(([key, v]) => (
-                <td key={key} className="pl-5 text-right tabular-nums text-text">
+                <td key={key} className="pl-5 text-right whitespace-nowrap tabular-nums text-text">
                   {valueFormatter(v)}
                   <span className={`${unitGap(unit)} text-text-faint`}>{unit}</span>
                 </td>

@@ -94,7 +94,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
           <th scope="col" className={`w-20 ${HEAD_CELL}`}>코드</th>
           <th scope="col" className={`hidden w-44 @2xl:table-cell @4xl:w-72 ${HEAD_CELL}`}>Endpoint</th>
           <th scope="col" className={HEAD_CELL}>메시지</th>
-          <th scope="col" className={`w-16 sm:w-20 ${HEAD_CELL_END}`}>건수</th>
+          <th scope="col" className={`w-20 sm:w-24 ${HEAD_CELL_END}`}>건수</th>
           <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}>처음 · 마지막</th>
           <th scope="col" className={`${ERROR_TREND_COLUMN} ${HEAD_CELL_END}`}>오류 추이</th>
         </tr></thead>
@@ -122,7 +122,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
               <p className="pb-1.5 tabular-nums text-text-muted @3xl:hidden">{first === last ? first : `${first} · ${last}`}</p>
             </td>
             {/* 건수는 중립이다. 상태색은 코드와 추이가 싣는다: 코드·건수·추이가 모두 빨강이면 빨강이 "0이 아님"을 뜻했다(DESIGN §5.3). */}
-            <td className="px-4 py-1.5 text-right tabular-nums text-text">{firstLine(row.count.toLocaleString())}</td>
+            <td className="whitespace-nowrap px-4 py-1.5 text-right tabular-nums text-text">{firstLine(row.count.toLocaleString())}</td>
             <td className="hidden whitespace-nowrap px-4 py-1.5 text-right tabular-nums text-text-muted @3xl:table-cell">
               {firstLine(<Tooltip content={`${formatFullDateTime(row.firstAt)} ~ ${formatFullDateTime(row.lastAt)}`}><span>{first === last ? first : `${first} · ${last}`}</span></Tooltip>)}
             </td>

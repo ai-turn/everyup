@@ -240,8 +240,8 @@ function TrendCard({
     <ChartCard alignRows={!compact} compactHeader={compact} id={compact ? undefined : infraTrendId(chart.series[0]?.key ?? chart.title)} title={chart.title} unit={chart.unit} right={right}
       description={compact ? compactNote : !chart.caption?.length ? undefined : chart.caption.map(({ text, warning, code }, index) => (
         <Fragment key={text}>
-          {index > 0 && ' · '}
-          {warning ? <StatusLight tone="warn" label={text} /> : code ? <code className="wrap-anywhere">{text}</code> : text}
+          {index > 0 && <span className="whitespace-pre"> · </span>}
+          {warning ? <StatusLight tone="warn" label={text} /> : text}{code && <> <code className="wrap-anywhere">{code}</code></>}
         </Fragment>
       ))}>
       {isEmpty ? (

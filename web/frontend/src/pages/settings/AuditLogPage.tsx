@@ -35,10 +35,10 @@ function Sentence({ event }: { event: AuditEvent }) {
 function Changes({ event, actors, units }: { event: AuditEvent & { changes: NonNullable<AuditEvent['changes']> }; actors: AuditActorOption[]; units?: RuleUnits }) {
   const value = (field: string, v: unknown) => withRuleUnit(field, formatAuditValue(field, v, actors), units);
   return (
-    // 항목 열을 위 행의 시각·누가 두 열(320px, @4xl부터 352px)과 같은 폭으로 둬, 넓은 화면에서 이전 값이 `무엇을` 열과 같은 선에서 시작한다.
+    // 항목 열을 위 행의 시각·누가 두 열(칸 사이 여백을 더해 336px, @4xl부터 368px)과 같은 폭으로 둬, 넓은 화면에서 이전 값이 `무엇을` 열과 같은 선에서 시작한다.
     <table aria-label="바뀐 항목" className="w-full max-w-3xl table-fixed type-body">
       <thead className="type-label-sm text-text-faint">
-        <tr><th scope="col" className="w-1/4 pb-1.5 text-left font-medium @2xl:w-80 @4xl:w-88">항목</th><th scope="col" className="pb-1.5 text-left font-medium">이전</th><th scope="col" className="pb-1.5 text-left font-medium">이후</th></tr>
+        <tr><th scope="col" className="w-1/4 pb-1.5 text-left font-medium @2xl:w-84 @4xl:w-92">항목</th><th scope="col" className="pb-1.5 text-left font-medium">이전</th><th scope="col" className="pb-1.5 text-left font-medium">이후</th></tr>
       </thead>
       <tbody>{event.changes.map((c) => (
         <tr key={c.field} className="align-top">

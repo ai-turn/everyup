@@ -20,6 +20,7 @@ import { createServiceTelemetry, telemetryTraces, telemetryQuantiles, type DemoT
 import type {
   LogEntry,
   LogPattern,
+  LogHistogramBucket,
   LogServiceSummary,
   AlertRule,
   CreateAlertRuleData,
@@ -659,7 +660,7 @@ function mockBucketStart(endpoint: string, fallbackMins: number) {
   const mins = Number(query.get('bucketMins')) || fallbackMins;
   const width = mins * 60_000;
   const to = Date.parse(query.get('to') ?? '') || nowAgent;
-  return { width, last: Math.floor(to / width) * width, count: Math.round((6 * 60) / mins) };
+  return { width, last: Math.floor(to / width) * width, count: Math.round((to - (Date.parse(query.get('from') ?? '') || to - 6 * 3_600_000)) / width) };
 }
 
 // Derive chart buckets from the same requests shown in the detail list.
@@ -714,9 +715,10 @@ function mockRequestErrors(endpoint: string) {
 // Use the service's own logs for its volume histogram — filtered like the list,
 // so a level or search narrows the chart and its totals too.
 function mockLogHistogram(endpoint: string) {
-  const buckets = [];
+  const buckets: LogHistogramBucket[] = [];
   const { width, last, count: n } = mockBucketStart(endpoint, 10);
   const rows = filterMockLogs(endpointTelemetry(endpoint)?.logs ?? [], endpoint);
+  if (rows.length === 0) return buckets;
   for (let i = n; i >= 0; i -= 1) {
     const time = new Date(last - i * width).toISOString();
     const bucket = { time, error: 0, warn: 0, info: 0, debug: 0, trace: 0 };

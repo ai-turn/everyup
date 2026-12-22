@@ -208,7 +208,8 @@ export const RULE_CATEGORIES = Object.keys(CATEGORY_LABELS) as Exclude<CategoryK
 export type RuleStatus = 'firing' | 'quiet' | 'off';
 export const ruleStatus = (rule: AlertRule): RuleStatus => !rule.isEnabled ? 'off' : rule.firingSince ? 'firing' : 'quiet';
 export const ruleStatusOptions = (rules: AlertRule[]) => ([
-  { value: 'firing', label: '발동 중', tone: 'error' },
+  // 행·탭과 같은 판정이다: 심각 규칙이 발동했을 때만 장애 모양이고, 경고뿐이면 확인 필요다(DESIGN.md §4.13).
+  { value: 'firing', label: '발동 중', tone: rules.some((rule) => ruleStatus(rule) === 'firing' && rule.severity === 'critical') ? 'error' : 'warn' },
   { value: 'quiet', label: '조용함', tone: 'healthy' },
   { value: 'off', label: '꺼짐', tone: 'idle' },
 ] as const).map((option) => ({ ...option, count: rules.filter((rule) => ruleStatus(rule) === option.value).length }));
@@ -222,8 +223,9 @@ export const categoryChipOptions = (rules: AlertRule[]) => RULE_CATEGORIES.map((
  * 유형 순서는 `CATEGORY_LABELS`의 키 순서가 곧 증상 → 원인이다. 데스크톱 표·카드와 모바일 목록이 같이 쓴다.
  */
 export function compareRuleStatus(a: AlertRule, b: AlertRule): number {
-  const recent = (rule: AlertRule) => Date.parse(rule.firingSince ?? rule.lastTriggeredAt ?? '') || 0;
-  return Number(!!b.firingSince) - Number(!!a.firingSince)
+  const recent = (rule: AlertRule) => Date.parse((rule.isEnabled ? rule.firingSince : undefined) ?? rule.lastTriggeredAt ?? '') || 0;
+  const firing = (rule: AlertRule) => Number(ruleStatus(rule) === 'firing');
+  return firing(b) - firing(a)
     || recent(b) - recent(a)
     || compareRuleSeverity(a, b)
     || a.name.localeCompare(b.name);

@@ -14,7 +14,7 @@ export function Footer() {
     <footer>
       {/* 본문 컨테이너(p-4 sm:px-6)와 동일 패딩. 위 선은 본문 정렬선 안에만 긋는다(2026-12-19): 화면 끝까지 그으면 본문 스크롤 막대 자리에서 끊겨
           상단 줄 선(화면 끝까지)과 오른쪽 끝이 달랐다. 바닥글은 스크롤 영역 안이라 막대 자리 너머로 그을 수 없다. */}
-      <div className="mx-auto page-frame px-4 sm:px-6 lg:px-8 pb-3">
+      <div data-page-frame className="mx-auto page-frame px-4 sm:px-6 lg:px-8 pb-3">
         <div className="flex flex-col md:flex-row items-center justify-between gap-label border-t border-border pt-3 type-caption text-text-faint">
           <span>© {currentYear} EveryUp</span>
 

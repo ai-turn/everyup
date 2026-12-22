@@ -111,7 +111,7 @@ export function gapNote(gaps: [number, number][], [from, to]: [number, number]):
   if (!widest || widest[1] - widest[0] <= (to - from) * 0.15) return null;
   const [a, b] = widest;
   const when = a <= from ? `${formatTimeTick(b)}까지` : b >= to ? `${formatTimeTick(a)}부터` : `${formatTimeTick(a)}–${formatTimeTick(b)}`;
-  return { id: 'gap', x1: a, x2: b, text: `${when} 수집 기록 없음`, tone: 'muted' };
+  return { id: 'gap', x1: a, x2: b, text: `${when} 수집 기록 없음`, tone: 'muted', band: true };
 }
 
 export interface ChartEvent { time: number; label: string; className: string }

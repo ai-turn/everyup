@@ -82,7 +82,9 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
         <div className="space-y-label">
         <ResourceTable rows={lines} rowKey={(line) => line.kind === 'app' ? `app:${line.app.id}` : line.container.key} ariaLabel={`${title} 요약`} columns={[
           { key: 'name', label: apps.length ? '이름' : '컨테이너', className: '@4xl:w-76', render: (line) => line.kind === 'app'
-            ? <Link data-row-link to={appPath(row.server.id, line.app.id)} className="block min-w-0 wrap-anywhere type-label text-text">{line.app.name}</Link>
+            ? <Link data-row-link to={appPath(row.server.id, line.app.id)} className="flex min-w-0 items-baseline gap-2 wrap-anywhere type-label text-text">
+                <StatusShape tone={appSummary(row, line.app, false).status.tone} />{line.app.name}
+              </Link>
             : <Link data-row-link to={containerPath(row.server.id, line.container.key)} className="flex min-w-0 items-baseline gap-2 wrap-anywhere type-label text-text">
                 <StatusShape tone={containerTone(line.container)} />{line.container.name}
               </Link> },
@@ -145,9 +147,9 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
             </ul>
           )}
       {summary && lines.length > 0 && extra > 0 && (
-        <Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>
+        <div className="pt-label"><Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>
           오류·경고 {extra}건 더 보기
-        </Link>
+        </Link></div>
       )}
     </Section>
   );
@@ -308,7 +310,8 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   // 컨테이너 → 로그·업타임 → 자원 추세다. 장애 컨테이너는 배너가 `컨테이너 보기`로 가리킨다. 장애일 때 컨테이너를 띠 앞에 두었더니
   // 제목 없는 띠가 컨테이너 표의 마지막 줄처럼 읽혔다(2026-12-20).
   const rest = [...containers, ...logsUptime, ...trends];
-  const blocks = [{ key: 'body', node: (
+  // 보여 줄 것이 없으면(설치 전) 빈 구역이 간격만 한 번 더 만들지 않게 뺀다.
+  const blocks = banner.length + kpi.length + rest.length === 0 ? [] : [{ key: 'body', node: (
     <NowBlock now={[...banner, ...kpi]}>
       {rest.length > 0 && <div className="flex flex-col gap-section">{rest.map(({ key, node }) => <div key={key} className="contents">{node}</div>)}</div>}
     </NowBlock>

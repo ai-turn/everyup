@@ -7,17 +7,18 @@ import { useListView } from '../../hooks/useListView';
 import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource, type LogPattern, type LogServiceSummary } from '../../services/api';
 import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { alertRulesPath } from '../alerts/alertTarget';
-import type { PanelStatus } from '../servers/serverStatus';
+import { causeSeries, type PanelStatus } from '../servers/serverStatus';
+import { InfraCauseLink } from '../infrastructure/components/InfraCauseLink';
 import { getErrorMessage } from '../../utils/errors';
 import { AgentServiceRequestTrends } from '../api-requests/ServiceRequestTrends';
-import { fewRequestsText } from '../api-requests/requestInsights';
+import { ATTENTION_ERROR_RATE, fewRequestsText } from '../api-requests/requestInsights';
 import { useRequestWindow } from '../api-requests/useRequestQuery';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
 import { LogServiceOverview } from '../logs/components/LogServiceOverview';
 import { LogOverviewSkeleton } from '../logs/components/LogOverviewSkeleton';
 import { logScopeKey, withLogSummaries } from '../logs/logServiceRows';
 import { containerPath } from './dockerPaths';
-import { Bell, ChartLine, Gauge } from 'lucide-react';
+import { Bell, ChartLine, Gauge, ScrollText } from 'lucide-react';
 
 // 서버 탭 안에서 Docker Collector가 수집한 데이터를 그리는 구역들(ADR 0012). 옛 Docker 환경 화면의 인프라·로그·API 요청 탭과 같다.
 // 값이 없는 까닭은 셋이다(DESIGN.md §2.8): 불러오는 중(자리 표시 + role=status), 실패(다시 시도), 받은 것이 없음(안내).
@@ -32,13 +33,14 @@ export function DockerHostInfra({ resource, status, refreshKey, incidents }: { r
   const range = parseTimeRange(searchParams.get('range')) ?? '6h';
   const setRange = (value: GlobalTimeRange) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set('range', value); return next; });
   const { data, loading, error, retry } = useInfraMetrics(resource.id, range, refreshKey);
+  const causeChart = causeSeries(resource, status);
   return (
     <div className="page-stack">
       <h2 className="sr-only">인프라</h2>
       <DetailMeta status={<>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <StatusLight tone={status.tone} label={status.label} />
-          {status.detail && <span>{status.detail}</span>}
+          {causeChart ? <InfraCauseLink chart={causeChart}>{status.detail}</InfraCauseLink> : status.detail && <span>{status.detail}</span>}
           {!status.stale && resource.lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(resource.lastSeenAt)}</span>}
         </span>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-lead max-sm:w-full">
@@ -76,6 +78,8 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
     data.summaries,
     data.patterns ?? [],
   ), [data, containers, agentId, serverId]);
+  // 컨테이너가 없으면(설치 전) 열 이름만 남은 표 대신 기다리는 것을 말한다.
+  if (containers.length === 0) return <EmptyState icon={ScrollText} title="아직 받은 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 발견하면 로그가 여기에 나타납니다." headingLevel="h2" />;
   if (!overview) {
     if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} />;
     return <LogOverviewSkeleton label="컨테이너 로그 요약" view={view} />;
@@ -140,7 +144,9 @@ function ContainerRequestTable({ agentId, serverId, containers, refreshKey, rang
       // 요청이 적으면 오류율 대신 건수다(`1건 중 1건 실패`, 상태 줄과 같은 기준).
       { key: 'errors', label: '오류율', className: 'w-36', align: 'right', render: (row) => {
         const few = fewRequestsText(row.count, row.summary.errorCount);
-        return <span className={row.summary.errorCount > 0 ? 'text-crit-text' : 'text-text'}>{few ?? `${((row.summary.errorCount / row.count) * 100).toFixed(1)}%`}</span>;
+        const rate = (row.summary.errorCount / row.count) * 100;
+        // Endpoint 표와 같은 기준(20%)이다. 요청이 적으면 비율로 판단하지 않으므로 중립이다.
+        return <span className={few === null && rate >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}>{few ?? `${rate.toFixed(1)}%`}</span>;
       } },
       { key: 'p95', label: 'p95', className: 'w-24', align: 'right', hideBelow: '@xl', render: (row) => row.summary.timed > 0
         ? <span className="text-text">{withUnit(row.summary.p95.toLocaleString(), 'ms')}</span> : <NoValue reason="측정하지 않음" /> },

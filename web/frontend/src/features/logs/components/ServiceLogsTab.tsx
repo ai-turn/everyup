@@ -8,9 +8,9 @@ import {
   ResponsiveContainer, BarChart, Bar, ReferenceArea,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, Truncate, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartSkeleton, formatAxisValue, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, SELECTED_AREA, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
@@ -126,7 +126,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       setKbd(null);
     }
   };
-  const outages = incidentSpans(incidents, span);
+  const outages = incidentSpans(incidents, span, -bucketMs / 2);
   const peak = Math.max(0, ...data.map((b) => LEVEL_BAR.reduce((sum, l) => sum + b[l.key], 0)));
   // 레벨별 기간 합계 — 요청 추이의 `6시간 합계`와 같은 글자 줄이다. 위 레벨 필터와 같은 낱말이라 칩이면 눌리는 것처럼 보였다.
   const legend = <ChartStats period={`${Math.round((span[1] - span[0]) / 3_600_000)}시간 합계`}
@@ -162,7 +162,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       compactHeader
       right={legend}
     >
-      {outages.length > 0 && <ChartSpanRow left={CHART_MARGIN.left + 42} right={CHART_MARGIN.right + 6} x={span} spans={outages} />}
+      {outages.length > 0 && <ChartSpanRow left={CHART_MARGIN.left + 50} right={CHART_MARGIN.right + 6} x={span} spans={outages} />}
       <div
         tabIndex={0}
         role="group"
@@ -178,9 +178,9 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
             <CartesianGrid {...gridProps(theme)} />
             {incidentBands(outages)}
             <XAxis {...timeXAxisProps(theme, span)} padding={{ left: 6, right: 6 }} />
-            <YAxis {...yAxisProps(theme, 36)} {...niceYAxis(peak, '건')} allowDecimals={false} />
-            {/* 막대 차트는 recharts 기본 커서(구간 채움)를 그대로 쓴다. */}
-            <Tooltip {...cardTooltipProps(theme)} cursor content={({ active, label, payload, coordinate }) => (
+            <YAxis {...yAxisProps(theme)} {...niceYAxis(peak, '건')} tickFormatter={(v) => formatAxisValue(v)} allowDecimals={false} />
+            {/* 막대의 커서는 고른 구간(SELECTED_AREA)과 같은 옅은 채움이다. recharts 기본 회색은 불투명해 격자를 가렸다. */}
+            <Tooltip {...cardTooltipProps(theme)} cursor={{ fill: SELECTED_AREA.fill, fillOpacity: SELECTED_AREA.fillOpacity, stroke: 'none' }} content={({ active, label, payload, coordinate }) => (
               <CardTooltip coordinate={coordinate}><ChartTooltip
                 active={active}
                 label={label}
@@ -207,7 +207,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
         </ResponsiveContainer>
       </div>
       {/* 키보드로 고른 구간 — 보이는 사용자와 스크린리더 모두에게 같은 문장 */}
-      <p aria-live="polite" className="mt-1 type-caption text-text-faint tabular-nums">
+      <p aria-live="polite" className="mt-1 min-h-4 type-caption text-text-faint tabular-nums">
         {kbdBucket && `${formatDateTimeRange(kbdBucket.t, kbdBucket.t + bucketMs)} · ${
           LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'}. Enter로 이 구간만 보기`}
       </p>
@@ -302,7 +302,7 @@ function LogDetails({ log, onFilterAttribute }: { log: LogEntry; onFilterAttribu
               onClick={() => onFilterAttribute(key, value)}
               title={`${key}=${value}인 로그만 보기`}
               // 긴 키도 칩 안에서 줄을 바꾼다(320px에서 키가 칩 밖으로 넘쳤다). 키 → = → 값 순서는 그대로다.
-              className="h-auto min-h-8 max-w-full flex-wrap justify-start gap-x-0 py-1 text-left font-mono"
+              className="h-auto min-h-8 max-w-full flex-wrap max-sm:h-auto max-sm:min-h-11 justify-start gap-x-0 py-1 text-left font-mono"
             >
               <span className="max-w-full wrap-anywhere text-text-faint">{key}</span>
               <span>=</span>
@@ -515,10 +515,10 @@ function ServiceLogsPanel(props: Props) {
           <Button
             variant="ghost"
             size="sm"
-            className="font-mono max-sm:order-last"
+            className="max-w-full min-w-0 font-mono max-sm:order-last"
             onClick={() => { setAttrFilter(null); setPage(1); afterChipRemoved(); }}
           >
-            <span>{attrFilter.key}={attrFilter.value}</span><span className="sr-only"> 필터 해제</span>
+            <Truncate text={`${attrFilter.key}=${attrFilter.value}`} /><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
         )}
@@ -564,6 +564,10 @@ function ServiceLogsPanel(props: Props) {
       {histogramFailed && (
         <LoadErrorBanner role="status" title="로그 발생량을 불러오지 못했습니다" retryLabel="발생량 다시 시도" onRetry={fetchHistogram} />
       )}
+      {/* 첫 로드: 차트 자리를 미리 둔다. 휴대폰은 접힌 한 줄이라 두지 않는다. */}
+      {histogram.window[0] === 0 && !histogramFailed && !traceId && (
+        <div aria-hidden="true" className="max-sm:hidden"><ChartCard as="h2" title="로그 발생량" compactHeader><ChartSkeleton height={CHART_STRIP_HEIGHT + 20} /></ChartCard></div>
+      )}
       {histogram.buckets.length > 0 && (
         <LogVolumeHistogram
           incidents={props.incidents}
@@ -595,7 +599,7 @@ function ServiceLogsPanel(props: Props) {
         {loading ? (
           <div aria-hidden="true" className="space-y-label">
             {[1, 2, 3, 4].map(i => (
-              <Skeleton key={i} className="h-12 rounded-md" />
+              <Skeleton key={i} className="h-10 rounded-md" />
             ))}
           </div>
         ) : logs.length === 0 && loadError ? (

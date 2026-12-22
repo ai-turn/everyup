@@ -20,10 +20,11 @@ export function useMonitorBuckets(ids: string[], range: '1h' | '6h' | '24h' = '2
     const list = key ? key.split(',') : [];
     const id = ++latest.current;
     if (list.length === 0) {
+      // 물을 모니터가 없다(목록이 아직 오지 않았거나 하나도 없다). 불러온 것으로 치면 목록이 온 직후 첫 조회가 끝날 때까지 `기록 없음`이라고 말한다.
       setBuckets({});
       setFailed(new Set());
-      setUpdatedAt(new Date());
-      setLoadedRange(range);
+      setUpdatedAt(null);
+      setLoadedRange(null);
       return;
     }
     try {
