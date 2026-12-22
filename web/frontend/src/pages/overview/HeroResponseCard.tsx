@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 // recharts는 상세 화면과 개요의 라우트 lazy 청크(App.tsx)에만 들어간다. 개요는 주인공 차트가 첫 화면이다(DESIGN.md §4.8).
 // react-doctor-disable-next-line prefer-dynamic-import
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -41,78 +41,20 @@ export function HeroResponseCard({ hero, monitors, period, onPeriodChange, bucke
   incidents: ChartIncident[];
   now: number;
 }) {
-  const theme = useChartTheme();
   const id = useId().replace(/[^\w-]/g, '');
   const { label: periodLabel, ms: periodMs, step } = PERIODS.find((item) => item.value === period) ?? PERIODS[0];
   const domain: [number, number] = [now - periodMs, now];
-  const outage = hero?.isActive && hero.status === 'unhealthy' && !hero.maintenance ? hero.activeIncident : undefined;
-  const down = Boolean(hero?.isActive && hero.status === 'unhealthy' && !hero.maintenance);
+  const down = isDown(hero);
 
-  const heroPoints = hero && buckets ? buckets[hero.id] ?? [] : [];
-  const compares = hero && buckets ? pickCompares(monitors, hero.id, buckets) : [];
-  const series = hero ? [hero, ...compares] : [];
-  // 버킷 칸을 모두 깐다: 버킷이 빠진 시간(체크 없음)에 선이 이어지지 않고 끊긴다.
-  const values = series.map((monitor) => new Map((buckets?.[monitor.id] ?? []).map((point) => [Math.floor(Date.parse(point.time) / step) * step, bucketLatency(point)])));
-  const start = Math.floor(domain[0] / step) * step;
-  const rows = Array.from({ length: Math.floor((now - start) / step) + 1 }, (_, i) => {
-    const t = start + i * step;
-    return Object.fromEntries([['t', t], ...series.map((_, s) => [`s${s}`, values[s].get(t) ?? null])]) as Record<string, number | null>;
-  });
-  const curves: Point[][] = series.map((_, s) => rows.map((row) => [row.t as number, row[`s${s}`]]));
-  const heroValues = curves[0]?.map(([, value]) => value).filter((value): value is number => value !== null && value !== undefined) ?? [];
-  const max = Math.max(1, ...curves.flat().map(([, value]) => value ?? 0));
-  const yAxis = niceYAxis(max);
-
+  const { compares, series, rows, curves, heroValues, yAxis } = chartSeries(hero, monitors, buckets, domain, step);
   const last = heroValues[heroValues.length - 1];
-  const average = averageLatency(heroPoints);
-  const value = !hero ? '-' : down ? '응답 없음' : last === undefined ? '-' : ms(last);
-  const elapsed = outage ? Math.max(0, Math.round((now - Date.parse(outage.startedAt)) / 1000)) : undefined;
-  const sub = !hero ? '모든 모니터가 일시정지 중입니다'
-    : down ? <>{outage && <span className="text-crit-text">{formatClock(outage.startedAt)}부터 {formatDuration(elapsed ?? 0)}째</span>}{last !== undefined && <>{outage && ', '}직전 {ms(last)}</>}</>
-    : average === undefined ? `${periodLabel} 체크 기록 없음` : `${periodLabel} 평균 ${ms(average)}`;
+  const value = headValue(hero, down, last);
+  const sub = headSub(hero, down, last, averageLatency(hero && buckets ? buckets[hero.id] ?? [] : []), periodLabel, now);
 
   const spans = incidentSpans(incidents.map((incident) => ({ ...incident, label: '장애' })), domain);
   const ends = series.map((monitor, s) => ({ id: monitor.id, text: monitor.name, points: curves[s], ...tierLabel(s === 0 ? 'hero' : compareTier(s - 1)) }));
   // 체크 기록이 부족하다: 주인공 선이 그려지려면 성공한 버킷이 둘 이상 있어야 한다. 장애 중이면 끊긴 선과 장애 띠가 그 자체로 말한다.
   const sparse = !down && heroValues.length < 2;
-
-  const body = !hero ? <ChartEmpty text="모든 모니터가 일시정지 중입니다. 체크를 다시 시작하면 응답 시간이 보입니다." />
-    : failed && !buckets ? null
-    : !buckets ? <ChartSkeleton />
-    : sparse ? <ChartEmpty text={`${periodLabel} 동안 체크 기록이 부족해 추이를 그릴 수 없습니다.`} />
-    : (
-      <figure className="relative flex-1" style={{ minHeight: CHART_HEIGHT }} aria-labelledby={`${id}-caption`}>
-        <figcaption id={`${id}-caption`} className="sr-only">
-          {`${hero.name} 체크 응답 시간, ${periodLabel}. ${typeof value === 'string' ? value : ''}.`}
-          {compares.length > 0 && ` 비교: ${compares.map((monitor) => monitor.name).join(', ')}.`}
-          {spans.length > 0 && ` 장애 ${spans.length}건.`}
-        </figcaption>
-        <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-          <ComposedChart data={rows} margin={MARGIN} accessibilityLayer aria-label={`${hero.name} 체크 응답 시간 추이. 좌우 방향키로 시간대 이동`}>
-            {areaGradient(`${id}-fill`, tierStyle('hero').color)}
-            <CartesianGrid {...gridProps(theme)} />
-            <XAxis {...timeXAxisProps(theme, domain)} />
-            <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={(tick: number) => formatAxisValue(tick, 'ms')} />
-            {incidentBands(spans)}
-            {/* 장애 시작은 crit 파선이다(띠만으로는 시작 시각이 흐리다). */}
-            {spans.filter((span) => span.x1 > domain[0]).map((span) => (
-              <ReferenceLine key={`${span.id}-start`} x={span.x1} stroke="var(--crit)" strokeDasharray="3 3" ifOverflow="hidden" />
-            ))}
-            <Tooltip cursor={tooltipCursor(theme)} isAnimationActive={false}
-              content={(props) => <ChartTooltip {...(props as object)} unit="ms" theme={theme as ChartTheme} valueFormatter={(v) => Math.round(v).toLocaleString()} />} />
-            {/* 뒤에 그린 선이 위에 온다: 비교 선 → 번짐 → 주인공. */}
-            {[...compares.keys()].reverse().map((k) => (
-              <Line key={compares[k].id} {...tierLine(compareTier(k), theme)} dataKey={`s${k + 1}`} name={compares[k].name} />
-            ))}
-            {/* 주인공 선만 아래 채움(accent 20% → 0)과 번짐이 있다(§1.6). 장애 중에도 선은 상태색이 아니라 강조색이라 번짐을 그대로 둔다. */}
-            <Area {...areaProps(`${id}-fill`)} dataKey="s0" />
-            <HeroGlow id={`${id}-glow`} dataKey="s0" />
-            <Line {...tierLine('hero', theme)} dataKey="s0" name={hero.name} />
-          </ComposedChart>
-        </ResponsiveContainer>
-        <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} spans={spans} ends={ends} />
-      </figure>
-    );
 
   return (
     <ChartCard as="h2" fill title={hero ? `${hero.name} 체크 응답 시간` : '체크 응답 시간'}
@@ -124,8 +66,94 @@ export function HeroResponseCard({ hero, monitors, period, onPeriodChange, bucke
       <div className="flex flex-1 flex-col gap-heading">
         {failed && <LoadErrorBanner inline role="status" title="응답 시간을 불러오지 못했습니다"
           message={buckets ? '이전에 불러온 기록입니다.' : undefined} />}
-        {body}
+        {!hero ? <ChartEmpty text="모든 모니터가 일시정지 중입니다. 체크를 다시 시작하면 응답 시간이 보입니다." />
+          : !buckets ? !failed && <ChartSkeleton />
+          : <HeroPlot id={id} hero={hero} compares={compares} rows={rows} curves={curves} yAxis={yAxis} spans={spans} ends={ends} domain={domain}
+            caption={`${hero.name} 체크 응답 시간, ${periodLabel}. ${value}.`} sparse={sparse && `${periodLabel} 동안 체크 기록이 부족해 추이를 그릴 수 없습니다.`} />}
       </div>
     </ChartCard>
+  );
+}
+
+/** 장애 중: 켜져 있고 unhealthy이며 점검 중이 아니다. */
+const isDown = (hero?: UptimeMonitor) => Boolean(hero?.isActive && hero.status === 'unhealthy' && !hero.maintenance);
+
+/** 대표 값: 장애 중이면 `응답 없음`, 아니면 마지막 값. */
+const headValue = (hero: UptimeMonitor | undefined, down: boolean, last: number | undefined) => !hero || (!down && last === undefined) ? '-' : down ? '응답 없음' : ms(last!);
+
+/** 주인공과 비교 선의 행. 버킷 칸을 모두 깐다: 버킷이 빠진 시간(체크 없음)에 선이 이어지지 않고 끊긴다. */
+function chartSeries(hero: UptimeMonitor | undefined, monitors: readonly UptimeMonitor[], buckets: Record<string, ServiceHistoryPoint[]> | undefined, domain: [number, number], step: number) {
+  const compares = hero && buckets ? pickCompares(monitors, hero.id, buckets) : [];
+  const series = hero ? [hero, ...compares] : [];
+  const values = series.map((monitor) => new Map((buckets?.[monitor.id] ?? []).map((point) => [Math.floor(Date.parse(point.time) / step) * step, bucketLatency(point)])));
+  const start = Math.floor(domain[0] / step) * step;
+  const rows = Array.from({ length: Math.floor((domain[1] - start) / step) + 1 }, (_, i) => {
+    const t = start + i * step;
+    return Object.fromEntries([['t', t], ...series.map((_, s) => [`s${s}`, values[s].get(t) ?? null])]) as Record<string, number | null>;
+  });
+  const curves: Point[][] = series.map((_, s) => rows.map((row) => [row.t as number, row[`s${s}`]]));
+  const heroValues = curves[0]?.map(([, value]) => value).filter((value): value is number => value !== null && value !== undefined) ?? [];
+  const yAxis = niceYAxis(Math.max(1, ...curves.flat().map(([, value]) => value ?? 0)));
+  return { compares, series, rows, curves, heroValues, yAxis };
+}
+
+/** 대표 값 아래 보조 줄: 장애 중이면 `21:05부터 6분째, 직전 382 ms`, 아니면 `1시간 평균 210 ms`, 일시정지만이면 그 까닭. */
+function headSub(hero: UptimeMonitor | undefined, down: boolean, last: number | undefined, average: number | undefined, periodLabel: string, now: number): ReactNode {
+  if (!hero) return '모든 모니터가 일시정지 중입니다';
+  if (!down) return average === undefined ? `${periodLabel} 체크 기록 없음` : `${periodLabel} 평균 ${ms(average)}`;
+  const outage = hero.activeIncident;
+  const elapsed = outage ? Math.max(0, Math.round((now - Date.parse(outage.startedAt)) / 1000)) : 0;
+  return <>{outage && <span className="text-crit-text">{formatClock(outage.startedAt)}부터 {formatDuration(elapsed)}째</span>}{last !== undefined && <>{outage && ', '}직전 {ms(last)}</>}</>;
+}
+
+/** 주인공 차트의 플롯: 장애 띠와 시작 파선, 비교 선(중립 단계), 주인공 채움·번짐·선, 선 끝 이름표. */
+function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain, caption, sparse }: {
+  id: string;
+  hero: UptimeMonitor;
+  compares: UptimeMonitor[];
+  rows: Record<string, number | null>[];
+  curves: Point[][];
+  yAxis: ReturnType<typeof niceYAxis>;
+  spans: ReturnType<typeof incidentSpans>;
+  ends: ComponentProps<typeof ChartAnnotations>['ends'];
+  domain: [number, number];
+  caption: string;
+  /** 체크 기록이 부족하면 그 까닭(선 대신 이 문장). */
+  sparse: string | false;
+}) {
+  const theme = useChartTheme();
+  if (sparse) return <ChartEmpty text={sparse} />;
+  return (
+  <figure className="relative flex-1" style={{ minHeight: CHART_HEIGHT }} aria-labelledby={`${id}-caption`}>
+    <figcaption id={`${id}-caption`} className="sr-only">
+      {caption}
+      {compares.length > 0 && ` 비교: ${compares.map((monitor) => monitor.name).join(', ')}.`}
+      {spans.length > 0 && ` 장애 ${spans.length}건.`}
+    </figcaption>
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+      <ComposedChart data={rows} margin={MARGIN} accessibilityLayer aria-label={`${hero.name} 체크 응답 시간 추이. 좌우 방향키로 시간대 이동`}>
+        {areaGradient(`${id}-fill`, tierStyle('hero').color)}
+        <CartesianGrid {...gridProps(theme)} />
+        <XAxis {...timeXAxisProps(theme, domain)} />
+        <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={(tick: number) => formatAxisValue(tick, 'ms')} />
+        {incidentBands(spans)}
+        {/* 장애 시작은 crit 파선이다(띠만으로는 시작 시각이 흐리다). */}
+        {spans.filter((span) => span.x1 > domain[0]).map((span) => (
+          <ReferenceLine key={`${span.id}-start`} x={span.x1} stroke="var(--crit)" strokeDasharray="3 3" ifOverflow="hidden" />
+        ))}
+        <Tooltip cursor={tooltipCursor(theme)} isAnimationActive={false}
+          content={(props) => <ChartTooltip {...(props as object)} unit="ms" theme={theme as ChartTheme} valueFormatter={(v) => Math.round(v).toLocaleString()} />} />
+        {/* 뒤에 그린 선이 위에 온다: 비교 선 → 번짐 → 주인공. */}
+        {[...compares.keys()].reverse().map((k) => (
+          <Line key={compares[k].id} {...tierLine(compareTier(k), theme)} dataKey={`s${k + 1}`} name={compares[k].name} />
+        ))}
+        {/* 주인공 선만 아래 채움(accent 20% → 0)과 번짐이 있다(§1.6). 장애 중에도 선은 상태색이 아니라 강조색이라 번짐을 그대로 둔다. */}
+        <Area {...areaProps(`${id}-fill`)} dataKey="s0" />
+        <HeroGlow id={`${id}-glow`} dataKey="s0" />
+        <Line {...tierLine('hero', theme)} dataKey="s0" name={hero.name} />
+      </ComposedChart>
+    </ResponsiveContainer>
+    <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} spans={spans} ends={ends} />
+  </figure>
   );
 }
