@@ -1963,7 +1963,7 @@ Docker 서버 개요에는 컨테이너 응답률의 90일 대표 수치와 일�
 `pnpm lint`(`scripts/check-design-rules.mjs`)가 금지 규칙을 0건으로, 부채 규칙을 래칫(현재 건수가 상한)으로 센다. 해결한 항목의 기록은 git 이력에 있다(2026-11-29 G안 재작성 전의 이 절).
 
 - **Linear 개정 구현** (2026-12-22): 이 문서는 개정했지만 코드는 아직 옛 모양이다. 구현 순서는 ① `tokens.css` 파생 토큰(§1.8 표)과 `index.css` 유틸리티(`bg-card`·`bg-raised`·`bg-float`·`bg-sunken`, `rounded-card`·`rounded-control`, `shadow-card`·`shadow-raised`·`shadow-float`, `hover-fill`) + `check-theme-contrast.mjs`에 새 면 추가 → ② `SELECTED_CELL`·`Button secondary`·`SegmentedControl`·`Tabs`·`FilterChips`·`choiceClass` → ③ `StatCard`·`ChartCard`·장애 배너·`HistorySummary` → ④ 사이드바(서버 상태 묶음 공용 훅, 서버 수)·`AppHeader` → ⑤ 차트 주인공·중립 단계(`chartTheme`, 선 속성, 번짐 필터) → ⑥ 표 행 44px(`ResourceTable`, `cell`, `ListRow`) → ⑦ 개요 재배치(§4.8) → ⑧ 나머지 화면(§4.14) → ⑨ `pnpm lint` 규칙(§9-21~26)이다. 단계마다 8개 테마 캡처와 `pnpm lint`를 함께 본다. ①~③은 #372, ⑤·⑥은 공용 2 PR에서 들어갔다. ⑤의 화면 적용은 요청 추이·업타임 응답 시간·인프라 2×2까지이고, 메트릭 격자의 중립 단계와 개요 주인공 차트는 ⑦·⑧에서 `tierLine`으로 옮긴다.
-- **`accent-bg` 사용처**: `accent-bg`는 주인공 선 아래 채움으로만 줄인다(§1.2). 배포선은 `text-muted`로 옮기고 `deploy-marker` 토큰을 지웠다(⑤). `accent-bg`의 다른 사용처(사이드바 현재 위치, `Select` 고른 항목, 명령 팔레트, 심각도 `정보` 배지 등)는 그 화면 단계에서 옮긴다.
+- **`accent-bg` 사용처**: `accent-bg`는 주인공 선 아래 채움으로만 줄인다(§1.2). 배포선은 `text-muted`로 옮기고 `deploy-marker` 토큰을 지웠다(⑤). `accent-bg`의 남은 사용처(사이드바 현재 위치, 트레이스 패널의 표시)는 그 화면 단계에서 옮긴다.
 - **차트 패널 크기**: G안 시안의 차트는 축을 줄인 120px 패널이지만 지금은 모든 차트가 `ChartCard`(220px, 요약·범례 포함)다. 차트를 가볍게 바꿀 때 한꺼번에 바꾼다(§4.2).
 - **서버 단위 조작**: 시안의 `테스트 알림`·`장애 기록`·`일시 중지`(서버), `재시작`·`중지`(컨테이너)는 기능이 없어 두지 않았다.
 - **시안 기간 `7일`**: 차트 API가 1시간·6시간·24시간만 받는다.
