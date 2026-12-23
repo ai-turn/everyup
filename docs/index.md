@@ -40,7 +40,7 @@ carousel:
     alt: 결제 요청의 트레이스 패널. SERVER와 CLIENT span에서 난 오류(payment gateway timeout, certificate validation failed)와 속성, 마스킹된 요청·응답 이벤트가 보이고, 위쪽에 관련 로그와 API 요청으로 가는 링크가 있습니다.
   - title: 알림
     image: alerts
-    alt: 알림 화면의 알림 규칙 탭. 심각도, 켜짐 상태, 유형으로 규칙을 거르고, 발동 중인 규칙부터 최근 발동, 심각도, 대상, 발생 조건을 확인할 수 있습니다.
+    alt: 알림 화면의 알림 규칙 탭. 심각도, 켜짐 상태, 유형, 발동 상태로 규칙을 거를 수 있습니다. 발동 중인 규칙 3개가 이어진 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 발생 조건이 보입니다.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'

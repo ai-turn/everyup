@@ -242,6 +242,18 @@ Three infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모�
 Turn them on with their toggles in the rule list if you want them. For the certificate rule, see
 [Certificate expiry alerts](./uptime-monitors#cert-expiry).
 
+### Uptime rule targets
+
+Leaving **대상** (Target) empty applies the rule to every uptime monitor and container; picking one monitor or container
+applies it to that target only. For containers without an HTTP check, HTTP status rules follow whether the container is
+healthy. Containers that have not been checked yet are not evaluated.
+
+### Firing state in the rule list
+
+Uptime, infrastructure, and API request rules show **발동 중** (Firing) from their first alert until the recovery, with the
+elapsed time below. Log and metric rules are evaluated each time matching data arrives, so they never show
+**발동 중**; the list shows only when they last fired.
+
 ### API request rule evaluation
 
 Error-rate, p95, and p99 rules check the requests in the rule's **평가 구간** (evaluation window) **once a minute**.
