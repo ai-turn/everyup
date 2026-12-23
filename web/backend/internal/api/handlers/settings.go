@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"fmt"
+
 	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -20,7 +22,7 @@ func auditDaysOf(cfg *config.Config) int {
 // settingsData is the GET/PUT /settings payload.
 func settingsData(consecutiveFailures int, metrics, logs string, auditDays, collectInterval int) fiber.Map {
 	return fiber.Map{
-		// ackNotify lives in app_settings, not config.json, so it saves even without a config file.
+		// ackNotify is read from app_settings directly; the others go through config.
 		"alerts":    fiber.Map{"consecutiveFailures": consecutiveFailures, "ackNotify": database.AckNotifyEnabled()},
 		"retention": fiber.Map{"metrics": metrics, "logs": logs, "auditDays": auditDays},
 		"system":    fiber.Map{"collectInterval": collectInterval},
@@ -132,19 +134,23 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
-	if err := config.UpdateSettings(consecutiveFailures, metricsRetention, logsRetention, collectInterval, auditDays); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    ErrCodeUpdateFailed,
-				"message": genericMessage(ErrCodeUpdateFailed),
-			},
-		})
-	}
-
 	after := settingsData(consecutiveFailures, metricsRetention, logsRetention, auditDays, collectInterval)
-	// Flatten one level so the log reads "retention.auditDays 90 → 30"; shrinking retention is a change like any other.
-	recordAuditUpdate(c, models.AuditSettings, "settings.update", "환경 설정", "", flatSettings(before), flatSettings(after))
+	was, now := flatSettings(before), flatSettings(after)
+	// Store only what changed: a client that sends the whole payload back must not pin the defaults
+	// and environment values it echoes.
+	changed := map[string]string{}
+	for k, v := range now {
+		if k != "alerts.ackNotify" && was[k] != v {
+			changed[k] = fmt.Sprint(v)
+		}
+	}
+	if err := database.SaveSettings(changed); err != nil {
+		return internalError(c, ErrCodeUpdateFailed, err)
+	}
+	config.ApplySettings(changed)
+
+	// Flattened one level so the log reads "retention.auditDays 90 → 30"; shrinking retention is a change like any other.
+	recordAuditUpdate(c, models.AuditSettings, "settings.update", "환경 설정", "", was, now)
 
 	return c.JSON(fiber.Map{"success": true, "data": after})
 }

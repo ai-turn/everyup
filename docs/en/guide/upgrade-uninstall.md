@@ -24,6 +24,20 @@ you cannot go back to v1.0.0 or earlier; to go back, restore a [backup](./backup
 before the upgrade.
 :::
 
+::: warning Upgrading from v1.7.0 or earlier: write down your settings first {#keep-settings}
+Up to v1.7.0, the retention periods, consecutive failure count, and collection interval changed on the **환경 설정**
+(Settings) screen are stored only inside the container. Upgrading recreates the container, which resets them to the
+defaults. Values set with environment variables are kept.
+
+1. Before you upgrade, open **환경 설정** (Settings) and write the values down.
+2. Right after the upgrade, select the same values again. If your retention periods were longer than the defaults, do this
+   before the next midnight, when EveryUp deletes data past its retention period. Midnight follows the container's time
+   zone, which is UTC by default.
+3. If you changed the collection interval, run `docker compose restart` to apply it.
+
+From v1.7.1, these values are stored in the database, so later upgrades do not need this step.
+:::
+
 **On the dashboard server**, go to the `everyup` directory you created in the Quick Start:
 
 ```bash

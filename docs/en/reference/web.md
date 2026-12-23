@@ -28,12 +28,16 @@ monitor as described in the [Quick Start](../guide/quickstart#docker).
 
 Web runs with working defaults and needs no env vars for a basic setup. The ones
 below matter for production, networking, and automation. Precedence is env var >
-`config.json` > default.
+value changed on the **환경 설정** (Settings) screen > `config.json` > default.
 
 You can also change the retention of metrics (uptime check records), logs, and the audit log, the consecutive failure
-count, and the collection interval on the **환경 설정** (Settings) screen. Those changes are saved to `config.json` inside the
-container. A matching environment variable therefore takes over again on restart, and recreating the container, as an
-upgrade does, resets them to the image defaults. Use environment variables for values you want to keep.
+count, and the collection interval on the **환경 설정** (Settings) screen. Those changes are saved in the
+database, so they survive the container being recreated during an upgrade. If a matching environment variable is set, it
+takes over again on restart. If you mount your own `config.json`, a value changed on the screen is used even if you later edit
+that item in the file.
+
+Up to v1.7.0, the changes were saved inside the container and were lost when it was recreated. If you are upgrading from
+v1.7.0 or earlier, [write the values down before you upgrade](../guide/upgrade-uninstall#keep-settings).
 
 ### How to set them {#how-to-set}
 

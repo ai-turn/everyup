@@ -66,6 +66,13 @@ func main() {
 	defer database.Close()
 	log.Printf("Database connected: %s", cfg.Database.Path)
 
+	// Settings saved on the screen. Falling back to defaults here could shorten retention, so fail instead.
+	saved, err := database.SavedSettings()
+	if err != nil {
+		log.Fatalf("Failed to load saved settings: %v", err)
+	}
+	config.ApplySavedSettings(saved)
+
 	// Initialize encryption — loads key from env var, file, or DB (in priority order)
 	if err := crypto.InitFromDB(database.DB); err != nil {
 		log.Fatalf("Encryption init failed: %v", err)
