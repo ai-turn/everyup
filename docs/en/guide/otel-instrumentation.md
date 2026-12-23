@@ -133,8 +133,10 @@ request span:
 - The event names are `request_body_masked` and `response_body_masked`. You can send just one.
 - Each event carries a `body` attribute holding the body text **you have already
   masked**. Strip secrets, tokens, and PII in your instrumentation before
-  export. Mask first and truncate afterwards, and do not send a body you could not mask: a truncated body no longer
-  parses as JSON, so the fields to mask cannot be found. Optional attributes: `body_size` (int), `body_truncated` (bool).
+  export. Mask first and truncate afterwards: a truncated body no longer
+  parses as JSON, so the fields to mask cannot be found.
+- For a body you could not mask, leave out `body` and send only the reason in `body_omitted`. The bundle and the
+  examples below also send `body_size` (int), `body_truncated` (bool), and `mask_applied` (bool).
 - Keep bodies small (the bundle default is 8KiB). Web stores up to 64KiB,
   cuts off the rest, and marks the body as truncated.
 
@@ -152,11 +154,28 @@ sends only the beginning, without the last item that was cut off. It does not se
 mask, such as form data, plain text, compressed responses, or broken JSON. For those, the event in the trace panel
 shows only the size and `body_omitted: not_json`.
 
+Fields to mask are matched by their whole name.
+
+- **Default list**: `password`, `token`, `secret`, `access_token`, `refresh_token`, and `api_key`. Case, hyphens (`-`), and
+  underscores (`_`) are ignored, so `accessToken` and `api-key` are masked too. `tokenCount` and `passwordHint` are
+  different names and are not masked.
+- **A list set with `EVERYUP_MASKED_BODY_FIELDS`**: replaces the default list and ignores only case. With `card_no`,
+  `CARD_NO` is masked but `cardNo` is not. To keep masking the default fields, include every spelling you need
+  (for example, `password,token,secret,access_token,accessToken,refresh_token,refreshToken,api_key,apiKey,card_no,cardNo`).
+
+::: warning JSON inside a string is not masked
+When a JSON string value contains JSON again, as in `{"payload": "{\"password\": \"...\"}"}`, the fields inside it are
+sent unmasked. If your app exchanges such bodies, add the outer field (`payload`) to the masked fields.
+:::
+
 ### Java (Spring Boot example)
 
 The OTel Java agent does not capture bodies, so add a class that puts them on the current span.
-The class below reads a JSON body, masks its fields, and then truncates it to 8,192 characters. It does not send bodies
-that cannot be read as a JSON object or array, or request bodies over 256 KiB. The response the client receives is unchanged.
+The class below reads a JSON body, masks its fields, and then truncates it to 8,192 characters. Bodies that
+cannot be read as a JSON object or array, such as form data, plain text, or broken JSON, are recorded as
+`body_omitted: not_json`, and bodies over 256 KiB as `body_omitted: too_large`, without their content.
+The default list of masked fields and the matching rule are the same as in the Node.js bundle, and JSON inside a string is
+not masked here either. The response the client receives is unchanged.
 
 It needs the `io.opentelemetry:opentelemetry-api` dependency. On Spring Boot 4, change the three imports starting with
 `com.fasterxml.jackson.databind` to `tools.jackson.databind`.
@@ -165,7 +184,6 @@ It needs the `io.opentelemetry:opentelemetry-api` dependency. On Spring Boot 4, 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import jakarta.servlet.FilterChain;
@@ -173,6 +191,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Set;
@@ -188,11 +207,11 @@ import org.springframework.web.util.ContentCachingRequestWrapper;
 
 @ControllerAdvice
 public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdvice<Object> {
-    private static final int MAX_READ = 256 * 1024; // larger request bodies are not sent
+    private static final int MAX_READ = 256 * 1024; // the content of larger bodies is not sent
     private static final int MAX_SEND = 8192;       // truncate to this length after masking
     // Compared in lowercase without '_' and '-'. Add your own field names.
     private static final Set<String> MASKED = Set.of(
-        "password", "token", "accesstoken", "refreshtoken", "secret", "apikey", "authorization");
+        "password", "token", "secret", "accesstoken", "refreshtoken", "apikey");
 
     private final ObjectMapper mapper;
 
@@ -203,11 +222,12 @@ public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdv
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
-        var cached = new ContentCachingRequestWrapper(req, MAX_READ);
+        var cached = new ContentCachingRequestWrapper(req, MAX_READ + 1);
         try {
             chain.doFilter(cached, res);
         } finally {
-            record("request_body_masked", cached.getContentAsByteArray());
+            byte[] raw = cached.getContentAsByteArray();
+            record("request_body_masked", raw, Math.max(raw.length, req.getContentLengthLong()));
         }
     }
 
@@ -219,26 +239,41 @@ public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdv
     @Override
     public Object beforeBodyWrite(Object body, MethodParameter type, MediaType contentType,
             Class<? extends HttpMessageConverter<?>> converter, ServerHttpRequest req, ServerHttpResponse res) {
-        if (body != null && contentType.getSubtype().endsWith("json")) {
-            record("response_body_masked", body);
+        try {
+            byte[] raw = body instanceof byte[] bytes ? bytes
+                : body instanceof String text ? text.getBytes(StandardCharsets.UTF_8)
+                : body != null && contentType.getSubtype().endsWith("json") ? mapper.writeValueAsBytes(body)
+                : new byte[0]; // files and streams are not recorded
+            record("response_body_masked", raw, raw.length);
+        } catch (Exception e) {
+            // a recording failure never affects the response
         }
-        return body; // the response itself is unchanged
+        return body;
     }
 
-    private void record(String event, Object body) {
+    private void record(String event, byte[] raw, long size) {
         Span span = Span.current();
-        if (!span.isRecording()) return;
+        if (raw.length == 0 || !span.isRecording()) return;
+        boolean tooLarge = raw.length > MAX_READ;
+        String text = tooLarge ? null : maskJson(raw);
+        boolean truncated = text != null && text.length() > MAX_SEND;
+        var attributes = Attributes.builder()
+            .put("body_size", size)
+            .put("body_truncated", truncated)
+            .put("mask_applied", text != null);
+        if (text == null) attributes.put("body_omitted", tooLarge ? "too_large" : "not_json");
+        else attributes.put("body", truncated ? text.substring(0, MAX_SEND) : text);
+        span.addEvent(event, attributes.build());
+    }
+
+    private String maskJson(byte[] raw) {
         try {
-            JsonNode json = body instanceof byte[] raw ? mapper.readTree(raw) : mapper.valueToTree(body);
-            if (json == null || !(json.isObject() || json.isArray())) return;
+            JsonNode json = mapper.readTree(raw);
+            if (json == null || !(json.isObject() || json.isArray())) return null;
             mask(json);
-            String text = json.toString();
-            boolean truncated = text.length() > MAX_SEND;
-            span.addEvent(event, Attributes.of(
-                AttributeKey.stringKey("body"), truncated ? text.substring(0, MAX_SEND) : text,
-                AttributeKey.booleanKey("body_truncated"), truncated));
+            return json.toString();
         } catch (Exception e) {
-            // Not readable as JSON, so it cannot be masked: do not send it
+            return null; // not readable as JSON, so it cannot be masked: do not send the content
         }
     }
 
@@ -258,17 +293,17 @@ public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdv
 
 ### Python (FastAPI/Starlette example)
 
-This masks request bodies before truncating them, by the same rules as the Java example. `app` is your FastAPI or Starlette app.
+This records request bodies with the same rules and event format as the Java example. `app` is your FastAPI or Starlette app.
 
 ```python
 import json
 
 from opentelemetry import trace
 
-MAX_READ = 256 * 1024  # larger bodies are not sent
+MAX_READ = 256 * 1024  # the content of larger bodies is not sent
 MAX_SEND = 8192        # truncate to this length after masking
 # Compared in lowercase without '_' and '-'. Add your own field names.
-MASKED = {"password", "token", "accesstoken", "refreshtoken", "secret", "apikey", "authorization"}
+MASKED = {"password", "token", "secret", "accesstoken", "refreshtoken", "apikey"}
 
 
 def mask(value):
@@ -282,27 +317,35 @@ def mask(value):
     return value
 
 
-def record_request_body(raw):
-    if len(raw) > MAX_READ:
-        return
+def mask_json(raw):
     try:
         doc = json.loads(raw)
         if not isinstance(doc, (dict, list)):
-            return
-        text = json.dumps(mask(doc), ensure_ascii=False)
+            return None
+        return json.dumps(mask(doc), ensure_ascii=False).encode("utf-8", "replace").decode()
     except (ValueError, RecursionError):
-        return  # not readable as JSON, so it cannot be masked: do not send it
-    trace.get_current_span().add_event(
-        "request_body_masked",
-        {"body": text[:MAX_SEND], "body_truncated": len(text) > MAX_SEND},
-    )
+        return None  # not readable as JSON, so it cannot be masked: do not send the content
 
 
 @app.middleware("http")
 async def capture_request_body(request, call_next):
+    size = int(request.headers.get("content-length") or 0)
+    text, reason = None, "not_json"
     if "json" in request.headers.get("content-type", ""):
-        # Starlette caches it; handlers can still read it
-        record_request_body(await request.body())
+        raw = await request.body()  # Starlette caches it; handlers can still read it
+        size = len(raw)
+        if size > MAX_READ:
+            reason = "too_large"
+        else:
+            text = mask_json(raw)
+    if size:
+        content = {"body_omitted": reason} if text is None else {"body": text[:MAX_SEND]}
+        trace.get_current_span().add_event("request_body_masked", {
+            **content,
+            "body_size": size,
+            "body_truncated": text is not None and len(text) > MAX_SEND,
+            "mask_applied": text is not None,
+        })
     return await call_next(request)
 ```
 

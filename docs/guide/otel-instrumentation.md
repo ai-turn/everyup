@@ -123,8 +123,10 @@ duration을 그대로 쓰며, 1ms 미만은 1ms로 올립니다.
 
 - 이벤트 이름은 `request_body_masked`와 `response_body_masked`입니다. 둘 중 하나만 보내도 됩니다.
 - 각 이벤트의 `body` attribute에는 **이미 마스킹한** 본문을 담습니다. 시크릿, 토큰, 개인정보는
-  export하기 전에 앱에서 제거하세요. 먼저 마스킹한 뒤에 자르고, 마스킹하지 못한 바디는 보내지 마세요. 자른 뒤에는
-  JSON으로 읽을 수 없어 마스킹할 필드를 찾지 못합니다. 선택 attribute로 `body_size`(int)와 `body_truncated`(bool)를 쓸 수 있습니다.
+  export하기 전에 앱에서 제거하세요. 먼저 마스킹한 뒤에 자르세요. 자른 뒤에는
+  JSON으로 읽을 수 없어 마스킹할 필드를 찾지 못합니다.
+- 마스킹하지 못한 바디는 `body`를 빼고 `body_omitted`에 이유만 담아 보냅니다. 번들과 아래 예시는
+  `body_size`(int), `body_truncated`(bool), `mask_applied`(bool)도 함께 보냅니다.
 - 바디는 작게 유지하세요(번들 기본값 8KiB). Web은 64KiB까지만 저장하고, 넘는 부분은 잘라서
   truncated로 표시합니다.
 
@@ -142,11 +144,27 @@ EveryUp 번들이 처리하므로 코드를 고칠 필요가 없습니다. `EVER
 보내고, 잘린 마지막 항목은 뺍니다. 폼 데이터, 일반 텍스트, 압축된 응답, 깨진 JSON처럼 마스킹할 수 없는
 바디는 내용을 보내지 않습니다. 이때 트레이스 패널의 이벤트에는 크기와 `body_omitted: not_json`만 표시됩니다.
 
+마스킹할 필드는 이름 전체를 비교해 찾습니다.
+
+- **기본 목록**: `password`, `token`, `secret`, `access_token`, `refresh_token`, `api_key`입니다. 대소문자, 하이픈(`-`),
+  언더스코어(`_`)는 무시하므로 `accessToken`과 `api-key`도 마스킹합니다. `tokenCount`와 `passwordHint`는 다른
+  이름이므로 마스킹하지 않습니다.
+- **`EVERYUP_MASKED_BODY_FIELDS`로 지정한 목록**: 기본 목록을 대체하며 대소문자만 무시합니다. `card_no`를 지정하면
+  `CARD_NO`는 마스킹하지만 `cardNo`는 마스킹하지 않습니다. 기본 필드도 계속 마스킹하려면 필요한 표기를 모두 함께
+  적으세요(예: `password,token,secret,access_token,accessToken,refresh_token,refreshToken,api_key,apiKey,card_no,cardNo`).
+
+::: warning 문자열 안의 JSON은 마스킹하지 않습니다
+`{"payload": "{\"password\": \"...\"}"}`처럼 JSON 문자열 값 안에 다시 JSON이 들어 있으면 그 안의 필드는 마스킹하지
+않고 그대로 보냅니다. 이런 바디를 주고받는다면 바깥 필드(`payload`)를 마스킹할 필드로 지정하세요.
+:::
+
 ### Java (Spring Boot 예시)
 
 OTel Java agent는 바디를 캡처하지 않으므로, 바디를 현재 span에 넣는 클래스를 추가합니다.
-아래 클래스는 JSON 바디를 읽어 필드를 마스킹한 다음 8,192자로 자릅니다. JSON 객체나 배열로 읽지 못한 바디와
-256KiB를 넘는 요청 바디는 보내지 않습니다. 클라이언트가 받는 응답은 바뀌지 않습니다.
+아래 클래스는 JSON 바디를 읽어 필드를 마스킹한 다음 8,192자로 자릅니다. 폼, 일반 텍스트, 깨진 JSON처럼
+JSON 객체나 배열로 읽지 못한 바디는 `body_omitted: not_json`으로, 256KiB를 넘는 바디는
+`body_omitted: too_large`로 기록하고 내용은 보내지 않습니다. 마스킹할 필드의 기본 목록과 비교 규칙은 Node.js 번들과 같고, 문자열 안의 JSON도
+마찬가지로 마스킹하지 않습니다. 클라이언트가 받는 응답은 바뀌지 않습니다.
 
 `io.opentelemetry:opentelemetry-api` 의존성이 필요합니다. Spring Boot 4에서는 `com.fasterxml.jackson.databind`로
 시작하는 import 세 줄을 `tools.jackson.databind`로 바꾸세요.
@@ -155,7 +173,6 @@ OTel Java agent는 바디를 캡처하지 않으므로, 바디를 현재 span에
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import jakarta.servlet.FilterChain;
@@ -163,6 +180,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Set;
@@ -178,11 +196,11 @@ import org.springframework.web.util.ContentCachingRequestWrapper;
 
 @ControllerAdvice
 public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdvice<Object> {
-    private static final int MAX_READ = 256 * 1024; // 이보다 큰 요청 바디는 보내지 않음
+    private static final int MAX_READ = 256 * 1024; // 이보다 큰 바디는 내용을 보내지 않음
     private static final int MAX_SEND = 8192;       // 마스킹한 뒤 이 길이로 자름
     // 소문자로, '_'와 '-'를 빼고 비교합니다. 앱에서 쓰는 필드 이름을 추가하세요.
     private static final Set<String> MASKED = Set.of(
-        "password", "token", "accesstoken", "refreshtoken", "secret", "apikey", "authorization");
+        "password", "token", "secret", "accesstoken", "refreshtoken", "apikey");
 
     private final ObjectMapper mapper;
 
@@ -193,11 +211,12 @@ public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdv
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
-        var cached = new ContentCachingRequestWrapper(req, MAX_READ);
+        var cached = new ContentCachingRequestWrapper(req, MAX_READ + 1);
         try {
             chain.doFilter(cached, res);
         } finally {
-            record("request_body_masked", cached.getContentAsByteArray());
+            byte[] raw = cached.getContentAsByteArray();
+            record("request_body_masked", raw, Math.max(raw.length, req.getContentLengthLong()));
         }
     }
 
@@ -209,26 +228,41 @@ public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdv
     @Override
     public Object beforeBodyWrite(Object body, MethodParameter type, MediaType contentType,
             Class<? extends HttpMessageConverter<?>> converter, ServerHttpRequest req, ServerHttpResponse res) {
-        if (body != null && contentType.getSubtype().endsWith("json")) {
-            record("response_body_masked", body);
+        try {
+            byte[] raw = body instanceof byte[] bytes ? bytes
+                : body instanceof String text ? text.getBytes(StandardCharsets.UTF_8)
+                : body != null && contentType.getSubtype().endsWith("json") ? mapper.writeValueAsBytes(body)
+                : new byte[0]; // 파일과 스트림은 기록하지 않음
+            record("response_body_masked", raw, raw.length);
+        } catch (Exception e) {
+            // 기록에 실패해도 응답은 그대로 보냄
         }
-        return body; // 응답은 그대로 둡니다
+        return body;
     }
 
-    private void record(String event, Object body) {
+    private void record(String event, byte[] raw, long size) {
         Span span = Span.current();
-        if (!span.isRecording()) return;
+        if (raw.length == 0 || !span.isRecording()) return;
+        boolean tooLarge = raw.length > MAX_READ;
+        String text = tooLarge ? null : maskJson(raw);
+        boolean truncated = text != null && text.length() > MAX_SEND;
+        var attributes = Attributes.builder()
+            .put("body_size", size)
+            .put("body_truncated", truncated)
+            .put("mask_applied", text != null);
+        if (text == null) attributes.put("body_omitted", tooLarge ? "too_large" : "not_json");
+        else attributes.put("body", truncated ? text.substring(0, MAX_SEND) : text);
+        span.addEvent(event, attributes.build());
+    }
+
+    private String maskJson(byte[] raw) {
         try {
-            JsonNode json = body instanceof byte[] raw ? mapper.readTree(raw) : mapper.valueToTree(body);
-            if (json == null || !(json.isObject() || json.isArray())) return;
+            JsonNode json = mapper.readTree(raw);
+            if (json == null || !(json.isObject() || json.isArray())) return null;
             mask(json);
-            String text = json.toString();
-            boolean truncated = text.length() > MAX_SEND;
-            span.addEvent(event, Attributes.of(
-                AttributeKey.stringKey("body"), truncated ? text.substring(0, MAX_SEND) : text,
-                AttributeKey.booleanKey("body_truncated"), truncated));
+            return json.toString();
         } catch (Exception e) {
-            // JSON으로 읽지 못하면 마스킹할 수 없으므로 보내지 않습니다
+            return null; // JSON으로 읽지 못하면 마스킹할 수 없으므로 내용을 보내지 않음
         }
     }
 
@@ -248,17 +282,17 @@ public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdv
 
 ### Python (FastAPI/Starlette 예시)
 
-Java 예시와 같은 규칙으로 요청 바디를 마스킹한 뒤에 자릅니다. `app`은 FastAPI나 Starlette 앱입니다.
+Java 예시와 같은 규칙과 이벤트 형식으로 요청 바디를 기록합니다. `app`은 FastAPI나 Starlette 앱입니다.
 
 ```python
 import json
 
 from opentelemetry import trace
 
-MAX_READ = 256 * 1024  # 이보다 큰 바디는 보내지 않음
+MAX_READ = 256 * 1024  # 이보다 큰 바디는 내용을 보내지 않음
 MAX_SEND = 8192        # 마스킹한 뒤 이 길이로 자름
 # 소문자로, '_'와 '-'를 빼고 비교합니다. 앱에서 쓰는 필드 이름을 추가하세요.
-MASKED = {"password", "token", "accesstoken", "refreshtoken", "secret", "apikey", "authorization"}
+MASKED = {"password", "token", "secret", "accesstoken", "refreshtoken", "apikey"}
 
 
 def mask(value):
@@ -272,27 +306,35 @@ def mask(value):
     return value
 
 
-def record_request_body(raw):
-    if len(raw) > MAX_READ:
-        return
+def mask_json(raw):
     try:
         doc = json.loads(raw)
         if not isinstance(doc, (dict, list)):
-            return
-        text = json.dumps(mask(doc), ensure_ascii=False)
+            return None
+        return json.dumps(mask(doc), ensure_ascii=False).encode("utf-8", "replace").decode()
     except (ValueError, RecursionError):
-        return  # JSON으로 읽지 못하면 마스킹할 수 없으므로 보내지 않음
-    trace.get_current_span().add_event(
-        "request_body_masked",
-        {"body": text[:MAX_SEND], "body_truncated": len(text) > MAX_SEND},
-    )
+        return None  # JSON으로 읽지 못하면 마스킹할 수 없으므로 내용을 보내지 않음
 
 
 @app.middleware("http")
 async def capture_request_body(request, call_next):
+    size = int(request.headers.get("content-length") or 0)
+    text, reason = None, "not_json"
     if "json" in request.headers.get("content-type", ""):
-        # Starlette이 캐시하므로 핸들러도 계속 읽을 수 있음
-        record_request_body(await request.body())
+        raw = await request.body()  # Starlette이 캐시하므로 핸들러도 계속 읽을 수 있음
+        size = len(raw)
+        if size > MAX_READ:
+            reason = "too_large"
+        else:
+            text = mask_json(raw)
+    if size:
+        content = {"body_omitted": reason} if text is None else {"body": text[:MAX_SEND]}
+        trace.get_current_span().add_event("request_body_masked", {
+            **content,
+            "body_size": size,
+            "body_truncated": text is not None and len(text) > MAX_SEND,
+            "mask_applied": text is not None,
+        })
     return await call_next(request)
 ```
 
