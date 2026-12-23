@@ -291,6 +291,7 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
     >
       <div
         ref={panelRef}
+        data-modal-panel
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[720px] 2xl:w-[min(960px,50vw)] surface-float sm:rounded-l-card flex flex-col animate-slide-in-right"

@@ -102,6 +102,7 @@ function PushPanel({ open, title, onClose, onDismiss, footer, children }: Omit<F
             role="dialog"
             aria-modal={pushes ? undefined : true}
             data-push-panel
+            data-modal-panel={pushes ? undefined : ''}
             aria-labelledby={titleId}
             tabIndex={-1}
             // 전면 시트는 노치·홈 표시줄을 피한다(index.html의 viewport-fit=cover). 밀기 패널은 본문 옆이라 필요 없다.
@@ -130,11 +131,12 @@ function OverlayPanel({ open, title, onClose, onDismiss, footer, children }: Omi
             <div className={`absolute inset-0 ${SCRIM_PANEL}`} aria-hidden="true" onClick={dismiss} />
             <div
                 ref={panelRef}
-                // 네이티브 <dialog>의 showModal()은 패널을 top layer로 올려 오른쪽 위 토스트(저장 실패 안내)를
-                // 불투명한 패널 뒤로 숨긴다. 포커스 가두기·Escape·포커스 복귀는 useOverlay가 한다.
+                // 네이티브 <dialog>가 아니다: 포커스 가두기·Escape·포커스 복귀는 useOverlay가 하고, 저장 실패는 ToastLayer가
+                // 이 요소(data-modal-panel)의 맨 아래 문단으로 그린다.
                 // react-doctor-disable-next-line prefer-html-dialog
                 role="dialog"
                 aria-modal="true"
+                data-modal-panel
                 aria-labelledby={titleId}
                 tabIndex={-1}
                 className="safe-sheet fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[820px] xl:w-[980px] surface-float sm:rounded-l-card flex flex-col animate-slide-in-right"

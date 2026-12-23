@@ -13,7 +13,7 @@ export const ruleSchema = z.object({
     serviceKey: z.string().optional(),
     serviceId: z.string().optional(),
     operator: z.enum(['gt', 'gte', 'lt', 'lte', 'eq']),
-    // 빈 칸은 valueAsNumber가 NaN으로 넘긴다. 숫자가 아니면 이 메시지가 나온다.
+    // 빈 칸은 null이다(numberField). 숫자가 아니면 이 메시지가 나온다.
     threshold: z.number({ error: '임계값을 입력하세요' }).min(0, '0 이상으로 입력하세요'),
     duration: z.number({ error: '1~60 사이로 입력하세요' }).min(1, '1~60 사이로 입력하세요').max(60, '1~60 사이로 입력하세요'),
     severity: z.enum(['critical', 'warning', 'info']),
@@ -36,11 +36,22 @@ export const ruleSchema = z.object({
     .refine(data => data.ruleCategory !== 'endpoint' || !(data.duration > 20), { path: ['duration'], message: '1~20 사이로 입력하세요', when: () => true });
 
 /** 반복 주기(초). 꺼져 있으면 0. */
-export function repeatIntervalSec(data: { repeatOn: boolean; repeatEvery: number; repeatUnit: 'min' | 'hour' }): number {
-    return data.repeatOn ? data.repeatEvery * (data.repeatUnit === 'hour' ? 3600 : 60) : 0;
+export function repeatIntervalSec(data: { repeatOn: boolean; repeatEvery: number | null; repeatUnit: 'min' | 'hour' }): number {
+    return data.repeatOn ? (data.repeatEvery ?? 0) * (data.repeatUnit === 'hour' ? 3600 : 60) : 0;
 }
 
-export type RuleFormValues = z.infer<typeof ruleSchema>;
+/** 검증을 통과한 값. 저장(toRulePayload)은 이것만 받는다. */
+export type ValidRuleValues = z.infer<typeof ruleSchema>;
+type NumberField = 'threshold' | 'duration' | 'cooldown' | 'repeatEvery' | 'repeatMax';
+/** 고치는 중인 값. 숫자 칸은 비어 있을 수 있다(null). */
+export type RuleFormValues = Omit<ValidRuleValues, NumberField> & Record<NumberField, number | null>;
+
+/**
+ * 숫자 칸의 register 옵션: 빈 칸은 null이다. valueAsNumber는 빈 칸을 NaN으로 넘겨, 그 값을 입력에 다시 쓸 때 브라우저가 콘솔에
+ * 경고하고 미리보기 문장에는 `NaN회`가 보였다.
+ */
+export const numberField = { setValueAs: (value: unknown) => (value === '' || value == null ? null : Number(value)) };
+
 export type RuleCategory = RuleFormValues['ruleCategory'];
 export type RuleMetric = RuleFormValues['metric'];
 
@@ -86,14 +97,14 @@ export function categoryForSignals(signals: readonly TelemetrySignal[]): RuleCat
 }
 
 // 지표별 권장 조건. 문제가 생겼을 때 참이 되는 조건만 둔다. 평소에 참인 "정상" 조건은 늘 발동하므로 두지 않는다(A-08).
-export function recommendedValues(metric: RuleMetric): { operator: RuleFormValues['operator']; threshold: number; duration?: number } {
+export function recommendedValues(metric: RuleMetric): { operator: RuleFormValues['operator']; threshold: number | null; duration?: number } {
     if (metric === 'http_status') return { operator: 'gte', threshold: 400 };
     if (metric === 'response_time') return { operator: 'gt', threshold: 3000 };
     if (metric === 'cert_days_left') return { operator: 'lte', threshold: 14 };
     if (metric === 'log_level') return { operator: 'gte', threshold: 3 };
     if (metric === 'api_status_code') return { operator: 'gte', threshold: 500 };
-    // 메트릭은 공통 기본값이 없다. 임계값을 비워 두고 사용자가 정하게 한다(빈 칸이면 NaN이라 검증에 걸린다).
-    if (metric === 'otel_metric') return { operator: 'gt', threshold: NaN };
+    // 메트릭은 공통 기본값이 없다. 임계값을 비워 두고 사용자가 정하게 한다(빈 칸은 검증에 걸린다).
+    if (metric === 'otel_metric') return { operator: 'gt', threshold: null };
     if (metric === 'error_rate') return { operator: 'gt', threshold: 5, duration: 5 };
     if (metric === 'latency_p95') return { operator: 'gt', threshold: 1000, duration: 5 };
     if (metric === 'latency_p99') return { operator: 'gt', threshold: 2000, duration: 5 };
@@ -147,7 +158,7 @@ function repeatFields(intervalSec: number, repeatMax: number): Pick<RuleFormValu
 }
 
 /** 폼 값을 API 저장 형태로. */
-export function toRulePayload(data: RuleFormValues, customMessage: string) {
+export function toRulePayload(data: ValidRuleValues, customMessage: string) {
     const isEndpoint = data.ruleCategory === 'endpoint';
     const isLog = data.ruleCategory === 'log';
     const isMetric = data.ruleCategory === 'metric';
@@ -208,14 +219,14 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
     const metricLabel = category === 'metric' ? (values.metricName || '메트릭') : METRIC_LABELS[metric];
     // 업타임 외의 API 요청 규칙은 대상이 있어야 한다. 대상 없이 이어 붙이면 `대상 선택 필요에서 …`처럼 문장이 깨졌다(alerts#33).
     if (category === 'request' && !values.serviceKey && !values.serviceId) return '대상을 고르면 조건이 여기에 보입니다.';
-    const thresholdText = Number.isNaN(threshold) ? '임계값'
+    const thresholdText = threshold === null ? '임계값'
         : metric === 'log_level' ? (LOG_LEVEL_NAMES[threshold] ?? String(threshold))
         : `${threshold}${thresholdUnit(category, metric)}`;
     const operatorWord = OPERATOR_WORDS[operator];
     const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
-    const evaluationText = category === 'endpoint' ? `${conditionText}인 체크가 ${duration}회 연속이면`
-        : category === 'request' ? `최근 ${duration}분 ${conditionText}이면`
-        : category === 'resource' ? `${conditionText} 상태로 ${duration}분 지속되면`
+    const evaluationText = category === 'endpoint' ? `${conditionText}인 체크가 ${duration ?? 'N'}회 연속이면`
+        : category === 'request' ? `최근 ${duration ?? 'N'}분 ${conditionText}이면`
+        : category === 'resource' ? `${conditionText} 상태로 ${duration ?? 'N'}분 지속되면`
         : `${conditionText}이면 수신 즉시`;
     const delivered = deliveredChannels(channels, channelIds);
     const channelText = channels.length === 0 ? '등록된 채널이 없어 보내지 않습니다'
