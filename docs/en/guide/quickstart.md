@@ -90,14 +90,14 @@ Internal addresses such as `localhost` and private networks are rejected by defa
 
 ## 3. Connect capabilities directly (optional)
 
-Apps send logs, API requests, and metrics to Web directly through OpenTelemetry, and server resources
+Apps send API requests, logs, and metrics to Web directly through OpenTelemetry, and server resources
 come from a standard OpenTelemetry Collector. No Docker is required, and you connect only the
 capabilities you need. On the **서버** (Servers) screen, open a server and use the button in one of these tabs.
 
 | Data | Tab and button |
 | --- | --- |
-| Logs | **로그** (Logs) tab › **로그 연결** (Connect logs) |
 | API requests and traces | **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
+| Logs | **로그** (Logs) tab › **로그 연결** (Connect logs) |
 | App metrics | **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
 | Server resources | **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 

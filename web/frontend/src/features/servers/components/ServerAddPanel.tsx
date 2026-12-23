@@ -22,7 +22,7 @@ const CONNECTIONS: { value: Connection; title: string; description: string }[] =
   // 목록의 연결 방식 필터와 같은 이름(`직접 연결`)을 쓴다. 지금은 서버만 만들고 연결은 각 탭에서 한다.
   // 업타임 모니터는 `추가`, 나머지는 `연결`이다(connectCopy.ts 머리 규칙).
   { value: 'later', title: '직접 연결', description: '서버만 추가하고, 기능은 서버의 탭에서 하나씩 연결합니다.' },
-  { value: 'docker', title: DOCKER_INSTALL, description: '설치 한 번으로 컨테이너 상태·로그·인프라·API 요청을 수집합니다.' },
+  { value: 'docker', title: DOCKER_INSTALL, description: '설치 한 번으로 컨테이너 상태·API 요청·로그·인프라를 수집합니다.' },
 ];
 
 /**
