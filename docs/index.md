@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.7.0 · 화면 전체를 새로 구성하고 대표 업타임을 90일 기준으로 바꿨습니다
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.0
+  text: v1.7.1 · Node.js 바디 수집의 마스킹 결함을 고쳤습니다. 업그레이드 전에 확인하세요
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.1
 
 carousel:
   - title: 개요
