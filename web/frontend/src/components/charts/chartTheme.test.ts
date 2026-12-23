@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { compareTier, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, niceTicks, niceYAxis, windowGaps } from './chartTheme';
+import { compareTier, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -26,6 +26,19 @@ test('axis ticks keep four digits whole and shorten only from ten thousand', () 
   expect(formatAxisValue(7500, '')).toBe('7,500');
   expect(formatAxisValue(10_000, '')).toBe('10k');
   expect(formatAxisValue(12_500, '')).toBe('12.5k');
+});
+
+test('one chart writes every number with the same digits: counts stay whole, mixed values share decimals', () => {
+  // `20건`이 이름표에서는 `20.0건`, 기준에서는 `100`이던 어긋남.
+  const count = metricValueFormatter([1, 20, 1200, 100, NaN]);
+  expect([1, 20, 1200].map(count)).toEqual(['1', '20', '1,200']);
+  expect(count(17.25)).toBe('17.3'); // 정수 차트의 평균
+  expect([90, 45.26, 8].map(metricValueFormatter([45.26, 8.1, 90]))).toEqual(['90.0', '45.3', '8.0']);
+  expect([500, 318.4].map(metricValueFormatter([318.4, 500]))).toEqual(['500', '318']);
+  expect(metricValueFormatter([0.5, 0.004])(0.004)).toBe('0.004');
+  const ticks = [0, 0.5, 1, 1.5];
+  expect(ticks.map(tick => formatAxisValue(tick, 'ms', ticks))).toEqual(['0', '0.5', '1.0', '1.5']);
+  expect([0, 50, 100].map(tick => formatAxisValue(tick, '%', [0, 50, 100]))).toEqual(['0', '50', '100']);
 });
 
 test('series differ by line pattern from the second one, so lines and legend match without color', () => {

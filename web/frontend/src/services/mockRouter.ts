@@ -127,6 +127,8 @@ const mockAlertRules: AlertRule[] = [
   },
   // 장애 확인·발송 이력의 자원 규칙 위반(demoBreach)이 가리키는 규칙. 이름이 같아야 알림 규칙 목록에서 찾을 수 있다.
   { id: 'db-memory', name: '메모리 80% 초과', type: 'resource', agentId: 'infra_mock_db_01', metric: 'memory', operator: 'gt', threshold: 80, duration: 5, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['1'], createdAt: new Date(Date.now() - 10 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 10 * 86_400_000).toISOString() },
+  // Checkout API 장애의 기록(incidentEventsMock)이 가리키는 규칙. 서버의 createMonitorDownRule과 같은 모양이다.
+  { id: 'rule_uptime_mock_checkout', name: 'Checkout API 다운', type: 'service', serviceId: 'uptime_mock_checkout', metric: 'http_status', operator: 'gte', threshold: 400, duration: 3, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['1', '3'], createdAt: new Date(Date.now() - 12 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 12 * 86_400_000).toISOString() },
   {
     id: '2',
     name: 'Service Down',
@@ -164,7 +166,7 @@ const mockAlertRules: AlertRule[] = [
   },
   { id: 'orders-errors', name: 'Order API error rate', type: 'request', serviceId: 'observed_mock_orders', metric: 'error_rate', operator: 'gt', threshold: 5, duration: 5, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['3'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   { id: 'billing-queue', name: 'Billing queue backlog', type: 'service', serviceId: 'observed_mock_billing', metric: 'otel_metric', metricName: 'queue.messages.pending', metricUnit: '{message}', operator: 'gt', threshold: 100, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
-  // 데모 메트릭 기준(규칙 단위는 OTel 원본 단위: 초, 바이트, 비율). 판정은 표본으로 한다(metricHealth). 채널이 없어 발송 이력은 없다.
+  // 데모 메트릭 기준(규칙 단위는 OTel 원본 단위: 초, 바이트, 비율). 판정은 표본으로 한다(metricHealth).
   ...([
     ['catalog-latency', 'catalog-worker 응답 시간', { serviceId: 'observed_mock_catalog' }, 'http.server.request.duration', 's', 0.5, 'warning'],
     ['catalog-active', 'catalog-worker 처리 중인 요청', { serviceId: 'observed_mock_catalog' }, 'http.server.active_requests', '{request}', 50, 'warning'],
@@ -177,7 +179,7 @@ const mockAlertRules: AlertRule[] = [
     ['pgbouncer-waiting', 'pgbouncer 대기 연결', { agentId: 'agent_demo_05', serviceKey: 'db:pgbouncer' }, 'pgbouncer.pools.client.waiting', '{connection}', 20, 'warning'],
   ] as const).map(([id, name, target, metricName, metricUnit, threshold, severity]): AlertRule => ({
     id, name, type: 'service', ...target, metric: 'otel_metric', metricName, metricUnit, operator: 'gt', threshold, duration: 1, severity,
-    isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+    isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
   })),
   { id: 'system-boot', name: 'EveryUp 시작 알림', type: 'system', metric: 'status_change', operator: 'gt', threshold: 0, duration: 0, severity: 'info', isEnabled: true, isSystem: true, cooldown: 0, message: 'EveryUp이 시작되었습니다', channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
   { id: 'search-logs', name: 'Search indexing errors', type: 'log', serviceId: 'observed_mock_search', metric: 'log_level', operator: 'gte', threshold: 1, duration: 5, severity: 'warning', isEnabled: false, isSystem: false, cooldown: 300, channelIds: ['2'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
@@ -185,48 +187,54 @@ const mockAlertRules: AlertRule[] = [
 
 // ?? Notification History ??????????????????????????????????????????????????????
 
-// 보낼 곳이 있는 켜진 규칙만 발송 이력을 남긴다. 메시지는 규칙 탭과 같은 조건 문구다(UX 점검 M16:
+// 메시지는 규칙 탭과 같은 조건 문구다(UX 점검 M16:
 // 이전에는 `cpu gt 80 — 5분 지속` 같은 내부 표기였고, 채널 없는 규칙도 발송한 것처럼 보였다).
 // ruleDisplay를 import하지 않는다: e2e(cross-screen-design)가 Node에서 이 파일을 불러오는데 ruleDisplay는 import.meta.env를 읽는다.
 const historyMessages: Record<string, string> = {
   'direct-infra-cpu': 'CPU 80% 초과 · 5분 지속',
-  'api-p99': '응답 시간 p99 800ms 초과 · 최근 5분',
+  'api-p99': '응답 시간 p99 800 ms 초과 · 최근 5분',
   '1': 'CPU 85% 초과 · 5분 지속',
   'db-memory': '메모리 80% 초과 · 5분 지속',
   '2': 'HTTP 상태 400 이상 · 3회 연속',
   '3': '메모리 90% 초과 · 3분 지속',
   'orders-errors': '오류율 5% 초과 · 최근 5분',
-  'billing-queue': 'queue.messages.pending > 100 · 수신 즉시',
+  'rule_uptime_mock_checkout': 'HTTP 상태 400 이상 · 3회 연속',
+  'billing-queue': '대기 중인 메시지 > 100건 · 수신 즉시',
+  'catalog-latency': '응답 시간 > 500 ms · 수신 즉시',
+  'billing-memory': '프로세스 메모리 사용량 > 512 MiB · 수신 즉시',
+  'worker-queue': '대기 중인 메시지 > 200건 · 수신 즉시',
+  'redis-memory': 'Redis 메모리 사용량 > 256 MiB · 수신 즉시',
+  'pgbouncer-waiting': 'PgBouncer 대기 클라이언트 > 20개 · 수신 즉시',
 };
-const sendingRules = mockAlertRules.filter(rule => rule.isEnabled && rule.channelIds.length > 0);
-// 진행 중인 규칙 위반(demoBreach, b-1)이 시작한 때. 그 첫 알림이 발송 이력의 맨 위 행이고 장애 화면으로 이어진다.
+// 진행 중인 규칙 위반(demoBreach, b-1)이 시작한 때. 그 첫 알림이 장애 화면으로 이어진다.
 const demoBreachStart = Date.now() - 25 * 60_000;
-const breachAlert = (): NotificationHistory => {
-  const channel = mockChannels.find(c => c.id === '1') ?? mockChannels[0];
-  return {
-    id: 33, ruleId: 'db-memory', channelId: channel.id, channelName: channel.name, channelType: channel.type, alertType: 'resource', severity: 'warning',
-    hostId: 'infra_mock_db_01', hostName: 'db-primary-01', message: historyMessages['db-memory'], status: 'sent', retryCount: 0, note: '최초', incidentId: 'b-1',
-    createdAt: new Date(demoBreachStart + 1000).toISOString(), sentAt: new Date(demoBreachStart + 1000).toISOString(),
-  };
-};
-const mockNotificationHistory: NotificationHistoryResponse = {
-  items: [breachAlert(), ...Array.from({ length: 32 }, (_, i): NotificationHistory => {
-    const rule = sendingRules[i % sendingRules.length];
-    const channelId = rule.channelIds[Math.floor(i / sendingRules.length) % rule.channelIds.length];
+// 발송한 [규칙, 몇 분 전]. 최근 24시간은 차트의 초과 시각·장애 시작과 같아야 한다(메트릭은 demoData.test.ts가 표본과 비교한다).
+// 차트가 보이지 않는 하루 전부터는 나머지 규칙이 다섯 시간마다 돌아가며 발송한다.
+const olderRules = ['direct-infra-cpu', 'api-p99', '1', 'db-memory', '3', 'orders-errors', 'billing-queue'];
+const demoSends: [ruleId: string, minutesAgo: number, failed?: boolean][] = [
+  ['rule_uptime_mock_checkout', 6 - 1 / 60], ['worker-queue', 22], ['orders-errors', 24], ['catalog-latency', 25], ['db-memory', 25 - 1 / 60],
+  ['billing-memory', 35], ['pgbouncer-waiting', 170], ['billing-queue', 250], ['redis-memory', 815], ['2', 3 * 1440 - 1],
+  ...Array.from({ length: 24 }, (_, i): [string, number, boolean] => [olderRules[i % olderRules.length], 26 * 60 + i * 300, i % 11 === 0]),
+];
+const demoSendIncidents: Record<string, string> = { 'db-memory': 'b-1', rule_uptime_mock_checkout: '1001' };
+const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<NotificationHistory, 'id'>[] => {
+  const rule = mockAlertRules.find(row => row.id === ruleId)!;
+  const createdAt = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const incidentId = minutesAgo < 60 ? demoSendIncidents[ruleId] : undefined;
+  return rule.channelIds.map(channelId => {
     const channel = mockChannels.find(c => c.id === channelId) ?? mockChannels[0];
-    const failed = i % 11 === 0;
-    const createdAt = new Date(Date.now() - (i + 1) * 45 * 60_000).toISOString();
     return {
-      id: i + 1, ruleId: rule.id, channelId: channel.id, channelName: channel.name, channelType: channel.type,
-      alertType: rule.metric === 'otel_metric' ? 'otel_metric' : rule.type === 'request' ? 'api_request' : rule.type === 'resource' ? 'resource' : rule.type === 'log' ? 'log' : rule.type === 'system' ? 'system' : 'endpoint',
+      ruleId, channelId: channel.id, channelName: channel.name, channelType: channel.type,
+      alertType: rule.metric === 'otel_metric' ? 'otel_metric' : rule.type === 'request' ? 'api_request' : rule.type === 'resource' ? 'resource' : 'endpoint',
       severity: rule.severity, serviceId: rule.serviceId ?? undefined,
-      message: historyMessages[rule.id] ?? rule.name,
-      status: failed ? 'failed' : 'sent', retryCount: failed ? 3 : 0,
+      ...(ruleId === 'db-memory' ? { hostId: 'infra_mock_db_01', hostName: 'db-primary-01' } : {}),
+      message: historyMessages[ruleId], status: failed ? 'failed' : 'sent', retryCount: failed ? 3 : 0,
+      ...(incidentId ? { note: '최초', incidentId } : {}),
       errorMessage: failed ? 'Webhook delivery timeout' : undefined, createdAt, sentAt: failed ? undefined : createdAt,
     };
-  })],
-  total: 33, limit: 25, offset: 0,
-};
+  });
+}).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((row, i, rows): NotificationHistory => ({ ...row, id: rows.length - i }));
+const mockNotificationHistory: NotificationHistoryResponse = { items: historyItems, total: historyItems.length, limit: 25, offset: 0 };
 // 규칙 탭의 `최근 발동`은 발송 이력의 가장 최근 행과 같다(이력은 최신순).
 for (const rule of mockAlertRules) rule.lastTriggeredAt = mockNotificationHistory.items.find(row => row.ruleId === rule.id)?.createdAt;
 
@@ -263,7 +271,7 @@ const mockApiRequests: ApiRequest[] = [
   { id: 3, serviceId: '1', requestId: '01HV8QZXKAD3', method: 'PUT',    path: '/api/v1/users/7/profile',   pathTemplate: '/api/v1/users/:id/profile', statusCode: 422, durationMs: 35,   clientIp: '10.0.0.7',  isError: false, createdAt: s(200) },
   { id: 4, serviceId: '1', requestId: '01HV8QZXKAE4', method: 'DELETE', path: '/api/v1/orders/1a2b3c4d',  pathTemplate: '/api/v1/orders/:id',        statusCode: 500, durationMs: 312,  clientIp: '10.0.0.3',  isError: true,  error: 'deadlock detected', createdAt: s(400) },
   { id: 5, serviceId: '1', requestId: '01HV8QZXKAF5', method: 'GET',    path: '/api/v1/products',         pathTemplate: '/api/v1/products',          statusCode: 200, durationMs: 67,   clientIp: '10.0.0.9',  isError: false, createdAt: s(600) },
-  { id: 6, serviceId: '5', requestId: '01HV8QZXKAG6', method: 'POST',   path: '/api/v1/payments',         pathTemplate: '/api/v1/payments',          statusCode: 503, durationMs: 5001, clientIp: '10.0.0.15', isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, spanId: '7ad6b7169203331b', createdAt: s(900) },
+  { id: 6, serviceId: '5', requestId: '01HV8QZXKAG6', method: 'POST',   path: '/api/v1/payments',         pathTemplate: '/api/v1/payments',          statusCode: 503, durationMs: 5001, clientIp: '10.0.0.15', isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, spanId: '7ad6b7169203331b', createdAt: s(400) },
 ];
 
 const ns = (secondsAgo: number, offsetMs = 0) => (now2 - secondsAgo * 1000 + offsetMs) * 1_000_000;
@@ -396,8 +404,8 @@ const mockTraceDetails: Record<string, TraceDetail> = {
         spanId: '7ad6b7169203331b',
         name: 'POST /api/v1/payments',
         kind: 'SERVER',
-        startUnixNano: ns(900),
-        endUnixNano: ns(900, 5001),
+        startUnixNano: ns(400),
+        endUnixNano: ns(400, 5001),
         durationMs: 5001,
         statusCode: 'ERROR',
         statusMessage: 'payment gateway timeout',
@@ -409,17 +417,17 @@ const mockTraceDetails: Record<string, TraceDetail> = {
         events: [
           {
             name: 'request_body_masked',
-            timeUnixNano: ns(900),
+            timeUnixNano: ns(400),
             attributes: { body: '{"orderId":"ord_1a2b3c","amount":48000,"currency":"KRW","card":"***"}', body_size: 69, body_truncated: false, mask_applied: true },
           },
           {
             name: 'response_body_masked',
-            timeUnixNano: ns(900, 5001),
+            timeUnixNano: ns(400, 5001),
             attributes: { body: '{"error":"upstream_timeout","gateway":"payments.partner.io"}', body_size: 60, body_truncated: false, mask_applied: true },
           },
         ],
         resource: { 'service.name': 'payment-worker', 'deployment.environment': 'demo' },
-        createdAt: s(900),
+        createdAt: s(400),
       },
       {
         id: 4,
@@ -430,8 +438,8 @@ const mockTraceDetails: Record<string, TraceDetail> = {
         parentSpanId: '7ad6b7169203331b',
         name: 'POST payments.partner.io/charge',
         kind: 'CLIENT',
-        startUnixNano: ns(900, 15),
-        endUnixNano: ns(900, 4990),
+        startUnixNano: ns(400, 15),
+        endUnixNano: ns(400, 4990),
         durationMs: 4975,
         statusCode: 'ERROR',
         statusMessage: 'certificate validation failed',
@@ -440,7 +448,7 @@ const mockTraceDetails: Record<string, TraceDetail> = {
           'error.type': 'tls_certificate',
         },
         resource: { 'service.name': 'payment-worker', 'service.version': '2.4.1' },
-        createdAt: s(900),
+        createdAt: s(400),
       },
     ],
     logs: allMockLogs.filter((log) => log.traceId === mockTraceIds.paymentWebhook),
@@ -516,13 +524,6 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
 
 const nowAgent = Date.now();
 
-const mockAgentUptime: ServiceUptimeDay[] = Array.from({ length: 90 }, (_, i) => ({
-  date: new Date(nowAgent - (89 - i) * 86_400_000).toISOString().slice(0, 10),
-  uptimePct: i === 42 || i === 77 ? 94 : 100,
-  healthyChecks: i === 42 || i === 77 ? 282 : 300,
-  totalChecks: 300,
-}));
-
 const mockAgentIncidents: AgentIncident[] = [
   {
     agentId: 'agent_demo_01', key: 'shop:payment-worker', serviceName: 'payment-worker',
@@ -545,21 +546,22 @@ const mockAgentIncidents: AgentIncident[] = [
   { agentId: 'agent_demo_04', key: 'edge:search-api', serviceName: 'search-api', startedAt: new Date(nowAgent - 4 * 86_400_000).toISOString(), endedAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), durationSec: 180, active: false },
 ];
 
+// 상태 변경 시각은 mockAgentIncidents의 시작(unhealthy)·종료(recovered) 시각과 같다.
 const mockAgentEvents: AgentEvent[] = [
   {
-    id: 1, agentId: 'agent_demo_01', time: new Date(nowAgent - 2 * 3_600_000).toISOString(),
+    id: 1, agentId: 'agent_demo_01', time: new Date(nowAgent - 12 * 60_000).toISOString(),
     type: 'status_change', targetKey: 'payment-worker', serviceName: 'payment-worker',
     message: 'payment-worker became unhealthy: 503 Service Unavailable',
-    createdAt: new Date(nowAgent - 2 * 3_600_000).toISOString(),
+    createdAt: new Date(nowAgent - 12 * 60_000).toISOString(),
   },
   {
-    id: 2, agentId: 'agent_demo_01', time: new Date(nowAgent - 5 * 3_600_000).toISOString(),
+    id: 2, agentId: 'agent_demo_01', time: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
     type: 'status_change', targetKey: 'api', serviceName: 'api',
     message: 'api recovered: 200 OK (42ms)',
-    createdAt: new Date(nowAgent - 5 * 3_600_000).toISOString(),
+    createdAt: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
   },
-  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000).toISOString(), type: 'status_change', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'catalog-worker recovered after a database failover', createdAt: new Date(nowAgent - 2 * 86_400_000).toISOString() },
-  { id: 5, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000).toISOString(), type: 'status_change', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'search-api recovered after index refresh', createdAt: new Date(nowAgent - 4 * 86_400_000).toISOString() },
+  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'status_change', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'catalog-worker recovered after a database failover', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
+  { id: 5, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), type: 'status_change', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'search-api recovered after index refresh', createdAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString() },
 ];
 
 // Rollouts give each Docker environment a deployment marker in its history.
@@ -608,10 +610,10 @@ function filterMockLogs(rows: LogEntry[], endpoint: string): LogEntry[] {
 }
 
 const mockAgentServiceLogs: LogEntry[] = [
-  { id: 101, serviceId: '', serviceName: 'api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.route': '/orders', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 60_000).toISOString() },
+  { id: 101, serviceId: '', serviceName: 'api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.route': '/orders', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 30_000).toISOString() },
   { id: 102, serviceId: '', serviceName: 'api', level: 'warn',  message: 'Rate limit exceeded for client IP 203.0.113.42 — throttling to 10 req/s', source: 'otlp', metadata: { attributes: { 'http.route': '/users/:id', 'http.status_code': 429, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 180_000).toISOString() },
   { id: 103, serviceId: '', serviceName: 'api', level: 'info',  message: 'Server listening on :8080', source: 'otlp', metadata: { attributes: { 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 600_000).toISOString() },
-  { id: 104, serviceId: '', serviceName: 'api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.route': '/orders', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 720_000).toISOString() },
+  { id: 104, serviceId: '', serviceName: 'api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.route': '/orders', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 395_000).toISOString() },
 ];
 
 // limit/offset window the real handlers apply; total stays the unpaged count.
@@ -1337,6 +1339,9 @@ function serviceHistory(endpoint: string, scenario: MockScenario): ResponseHisto
   const range = new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '24h';
   // 실제 API(handlers/agents.go)처럼 1h·6h·24h를 2·5·20분 버킷으로 자르고 버킷 시작 시각을 돌려준다.
   const [hours, bucketMs] = range === '1h' ? [1, 120_000] : range === '6h' ? [6, 300_000] : [24, 1_200_000];
+  // 표의 응답 시간과 같은 값 둘레에서 흔들린다. 지금 실패 중이면 마지막 지연은 시간 초과라 평소 값(42ms)을 쓴다.
+  const service = scenarioServices(scenario).find(row => row.agentId === agentId && row.key === key);
+  const usualMs = service?.healthy ? parseFloat(service.lastLatency ?? '') || 42 : 42;
   const now = Date.now();
   const since = now - hours * 3_600_000;
   const first = Math.floor(since / bucketMs) * bucketMs;
@@ -1344,7 +1349,7 @@ function serviceHistory(endpoint: string, scenario: MockScenario): ResponseHisto
     const start = first + i * bucketMs;
     const checks = serviceChecks(agentId, key, Math.max(start, since), Math.min(start + bucketMs, now), scenario);
     // 지연은 성공한 체크만 평균한다. 모두 실패한 버킷은 0이다. 원시 체크가 없는 모형이라 p95는 평균의 1.6배로 둔다(실제 API처럼 20회 이상만).
-    const latencyMs = checks.healthyChecks ? 30 + Math.sin(start / 3_600_000) * 5 : 0;
+    const latencyMs = checks.healthyChecks ? usualMs * (1 + Math.sin(start / 3_600_000) * 0.15) : 0;
     return { time: new Date(start).toISOString(), latencyMs, uptimePct: checks.uptimePct, total: checks.totalChecks,
       p95Ms: checks.healthyChecks >= 20 ? Math.round(latencyMs * 1.6) : undefined, healthy: checks.healthyChecks };
   });
@@ -1363,6 +1368,19 @@ function serviceUptime(endpoint: string, scenario: MockScenario): ServiceUptimeD
     const start = today - (days - i - 1) * 86_400_000;
     return { date: new Date(start).toISOString().slice(0, 10),
       ...serviceChecks(agentId, decodeURIComponent(encodedKey), start, Math.min(start + 86_400_000, now), scenario) };
+  });
+}
+
+// 서버의 컨테이너 응답률은 그 Docker Collector의 컨테이너별 일별 체크 합이다(백엔드 GetAgentUptimeByDay와 같다).
+function agentUptime(endpoint: string, scenario: MockScenario): ServiceUptimeDay[] {
+  const [path, query = ''] = endpoint.split('?');
+  const agentId = path.split('/')[2];
+  const perService = scenarioServices(scenario).filter(service => service.agentId === agentId)
+    .map(service => serviceUptime(`/agents/${agentId}/services/${encodeURIComponent(service.key)}/uptime?${query}`, scenario));
+  return (perService[0] ?? []).map(({ date }, i) => {
+    const totalChecks = perService.reduce((sum, days) => sum + days[i].totalChecks, 0);
+    const healthyChecks = perService.reduce((sum, days) => sum + days[i].healthyChecks, 0);
+    return { date, uptimePct: healthyChecks / totalChecks * 100, healthyChecks, totalChecks };
   });
 }
 
@@ -2250,7 +2268,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // /agents/:agentId/deploys
   if (/^\/agents\/[^/]+\/deploys/.test(endpoint)) return mockDeploys.filter(row => row.agentId === endpoint.split('/')[2]) as T;
   // /agents/:agentId/uptime — project-level rollup
-  if (/^\/agents\/[^/]+\/uptime/.test(endpoint)) return mockAgentUptime as T;
+  if (/^\/agents\/[^/]+\/uptime/.test(endpoint)) return agentUptime(endpoint, scenario) as T;
   // /agents/:agentId/incidents
   if (/^\/agents\/[^/]+\/incidents/.test(endpoint)) return mockAgentIncidents
     .filter(row => row.agentId === endpoint.split('/')[2] && (scenario !== 'normal' || !row.active))

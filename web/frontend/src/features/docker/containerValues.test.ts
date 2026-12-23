@@ -21,9 +21,9 @@ describe('formatMetricValue', () => {
   const nb = String.fromCharCode(160);
   it('uses the chart display unit instead of raw OTel annotations', () => {
     expect(formatMetricValue(20, '{message}')).toBe('20건');
-    expect(formatMetricValue(512 * 1024 ** 2, 'By')).toBe(`512.0${nb}MiB`);
+    expect(formatMetricValue(512 * 1024 ** 2, 'By')).toBe(`512${nb}MiB`);
     expect(formatMetricValue(0.39, '1')).toBe('39%');
-    expect(formatMetricValue(12.345, 'ms')).toBe(`12.35${nb}ms`);
+    expect(formatMetricValue(12.345, 'ms')).toBe(`12.3${nb}ms`);
     expect(formatMetricValue(7)).toBe('7');
   });
 });
