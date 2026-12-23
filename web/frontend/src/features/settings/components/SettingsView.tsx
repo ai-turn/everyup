@@ -92,7 +92,7 @@ function DataSection({ settings, loading: loadingRows, onCollectIntervalChange, 
  * 환경 설정 홈. 휴대폰과 데스크톱이 같은 뷰다: SettingRow가 좁으면 라벨 아래로 조작을 내린다.
  * 2026-12-05 전에는 휴대폰 뷰를 따로 그려 설명 캡션·오류 문구·간격이 폭마다 달랐다.
  * 기둥은 560px(max-w-140)이다: 설정 이름과 조작이 한눈에 짝으로 읽히는 폭이다. 720px일 때는 이름과 스위치 사이가 600px 넘게 벌어졌다.
- * 공용 List의 구분선과 hover 채움도 이 폭에서 끝난다.
+ * 왼쪽 시작점과 섹션 사이(32px, 선 없음)는 다른 메뉴와 같다. 줄 사이 선과 hover 채움이 이 폭에서 끝나고 글자·조작은 안쪽 16px에 선다.
  */
 export function SettingsView({
   theme,
@@ -121,7 +121,7 @@ export function SettingsView({
     <div className="page-stack">
       <PageHeader menu title="환경 설정" />
 
-      <div className="min-w-0 w-full max-w-140 section-stack">
+      <div className="min-w-0 w-full max-w-140 space-y-section">
         {settingsError && <LoadErrorBanner title="일부 설정을 불러오지 못했습니다" message={settingsError} onRetry={onRetryLoad} retrying={backendLoading} />}
         {user && (
           <div id="sec-account" className="scroll-mt-4">
@@ -169,7 +169,7 @@ export function SettingsView({
         {/* 계정 초기화: 중립 섹션 + 붉은 글자 버튼(DESIGN.md §9 위험 구역 스타일 금지) */}
         {isAdmin && <section id="sec-danger" className="scroll-mt-4">
           <SectionCard title="계정 초기화">
-            <div className="flex flex-col gap-label sm:flex-row sm:items-center sm:justify-between sm:gap-group">
+            <div className="flex flex-col gap-label px-4 sm:flex-row sm:items-center sm:justify-between sm:gap-group">
               <p className="type-body text-text-muted">
                 {env.useMock ? '모든 계정과 API 토큰을 지우고 초기 설정 화면으로 돌아갑니다. 데모에서는 쓸 수 없습니다.' : '모든 계정과 API 토큰을 지우고 초기 설정 화면으로 돌아갑니다'}
               </p>

@@ -168,24 +168,24 @@ export function MaintenancePage() {
         <AdminOnly><Button onClick={openAdd} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
       {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
-      {windows && (
-        <div className="space-y-heading">
+      {/* 탭은 불러오는 동안에도 서 있다(서버 목록과 같다): 나중에 끼어들면 표가 55px 내려갔다. 탭 → 표는 다른 메뉴처럼 24px(page-stack)이다. */}
+      {(windows || !error) && (
+        <div className="page-stack">
           {/* 상태로 목록을 나누는 줄은 서버 목록과 같은 밑줄 탭이다(DESIGN.md §4.1 FilterChips). 세그먼트는 값 하나를 고르는 설정에만 쓴다.
               개수는 흐린 숫자라 기간이 든 이름 `지난 30일 1`은 숫자가 기간에 붙어 읽혔다. 기간은 빈 상태 문장이 말한다. */}
           {/* 표가 1열이면(sm 미만) 머리 줄이 없어 탭 밑줄과 첫 행의 선이 17px 사이로 겹쳐 보인다. 선은 행의 것 하나만 둔다. */}
-          <div className={rows.length > 0 ? 'border-border sm:border-b' : 'border-b border-border'}>
+          <div className={!windows || rows.length > 0 ? 'border-border sm:border-b' : 'border-b border-border'}>
             <FilterChips variant="tabs" ariaLabel="점검 구분" value={current} onChange={(next) => next && setTab(next)} options={[
-              { value: 'upcoming', label: '예정', count: tabs.upcoming.length },
-              { value: 'active', label: '진행 중', count: tabs.active.length },
-              { value: 'past', label: '지난 점검', count: tabs.past.length },
+              { value: 'upcoming', label: '예정', count: windows ? tabs.upcoming.length : undefined },
+              { value: 'active', label: '진행 중', count: windows ? tabs.active.length : undefined },
+              { value: 'past', label: '지난 점검', count: windows ? tabs.past.length : undefined },
             ]} />
           </div>
-          {rows.length === 0
+          {!windows ? <ResourceTableSkeleton label="점검 시간" /> : rows.length === 0
             ? <EmptyState icon={CalendarClock} title={EMPTY[current]} headingLevel="h2" compact={windows.length > 0} />
             : <ResourceTable ariaLabel="점검 시간" rows={rows} rowKey={(w) => w.id} columns={columns} />}
         </div>
       )}
-      {!windows && !error && <ResourceTableSkeleton label="점검 시간" />}
 
       {dialog && <MaintenanceDialog initial={dialog.initial} mode={dialog.mode} targets={targets} onRetryTargets={() => void loadTargets()}
         onClose={() => setDialog(null)} onSave={save} />}

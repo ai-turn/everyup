@@ -5,7 +5,8 @@ import type { StatusMark, StatusTone } from './statusTone';
 export interface FilterChipOption<T extends string> {
   value: T;
   label: string;
-  count: number;
+  /** 아직 불러오는 중이면 주지 않는다(숫자 자리만 비운다). */
+  count?: number;
   /** 상태 필터의 모양. 0건이면 모양은 그대로 두고 흐린 색으로 그린다(DESIGN.md §5.4). */
   tone?: StatusTone;
   mark?: StatusMark;

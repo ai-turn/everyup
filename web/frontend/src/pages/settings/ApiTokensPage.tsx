@@ -1,8 +1,7 @@
-import { Disclosure } from '../../components/common/Disclosure';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, CELL_SECONDARY, ConfirmDialog, SecretBox, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Truncate, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { Button, CELL_SECONDARY, ConfirmDialog, SecretBox, EmptyState, FOLD_ABOVE, FOLD_SUMMARY, FoldChevron, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, Truncate, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
@@ -81,6 +80,7 @@ export function ApiTokensPage() {
       { label: '폐기', icon: Ban, danger: true, onSelect: () => setDialog({ kind: 'revoke', token }) },
     ];
 
+  // 본문 폭을 다 쓰는 표에서는 남는 폭을 짧은 열이 나눠 갖는다(@4xl, 사용자 표와 같다).
   const columns: ResourceColumn<ApiToken>[] = [
     {
       key: 'name', label: '이름', render: (t) => {
@@ -105,10 +105,10 @@ export function ApiTokensPage() {
         );
       },
     },
-    { key: 'scope', label: '범위', className: 'w-24', hideBelow: '@lg', render: (t) => <span className={isExpired(t) ? 'text-text-muted' : 'text-text'}>{SCOPE_LABEL[t.scope]}</span> },
+    { key: 'scope', label: '범위', className: 'w-24 @4xl:w-32', hideBelow: '@lg', render: (t) => <span className={isExpired(t) ? 'text-text-muted' : 'text-text'}>{SCOPE_LABEL[t.scope]}</span> },
     {
       // 휴대폰(@lg 미만)에서는 이름 아래 줄로 접는다: 144px 고정 열이 이름 칸을 짓눌렀다. 날짜는 자르지 않고 낱말 사이에서 줄을 바꾼다.
-      key: 'expiry', label: '만료', className: 'w-36', hideBelow: '@lg', align: 'right', render: (t) => {
+      key: 'expiry', label: '만료', className: 'w-36 @4xl:w-44', hideBelow: '@lg', align: 'right', render: (t) => {
         const e = tokenExpiry(t);
         return (
           <div className="min-w-0">
@@ -119,14 +119,14 @@ export function ApiTokensPage() {
       },
     },
     {
-      key: 'used', label: '마지막 사용', className: 'w-36', align: 'right', hideBelow: '@3xl', render: (t) => (
+      key: 'used', label: '마지막 사용', className: 'w-36 @4xl:w-44', align: 'right', hideBelow: '@3xl', render: (t) => (
         <div className="min-w-0">
           <p className="tabular-nums text-text-muted">{lastUsedLabel(t)}</p>
           {t.last_used_ip && <Truncate text={t.last_used_ip} className={`${CELL_SECONDARY} tabular-nums text-text-faint`} />}
         </div>
       ),
     },
-    { key: 'creator', label: '만든 사람', className: 'w-28', hideBelow: '@3xl', render: (t) => <Truncate text={t.creator_name || '-'} className="text-text-muted" /> },
+    { key: 'creator', label: '만든 사람', className: 'w-28 @4xl:w-40', hideBelow: '@3xl', render: (t) => <Truncate text={t.creator_name || '-'} className="text-text-muted" /> },
     // 더보기 단추(44px)만 들어가면 된다. 휴대폰에서 80px이면 이름 칸이 16px 줄었다.
     { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16 @lg:w-20', align: 'right', render: (t) => <OverflowMenu label={`${t.name} 더보기`} items={menuFor(t)} /> },
   ];
@@ -149,12 +149,13 @@ export function ApiTokensPage() {
                 action={{ label: '토큰 추가', icon: Plus, onClick: () => create() }} />
             ) : <ResourceTable ariaLabel="API 토큰 목록" rows={tokens} rowKey={(t) => String(t.id)} columns={columns} />}
         </div>
-        <Disclosure label="사용 예">
-          <div className="max-w-3xl space-y-label">
+        <details className="group">
+          <summary className={FOLD_SUMMARY}>사용 예<FoldChevron /></summary>
+          <div className="mt-heading max-w-3xl space-y-label">
             <SecretBox value={`curl -H "Authorization: Bearer $EVERYUP_TOKEN" ${exampleUrl}`} label="curl 명령" toastMessage="명령을 복사했습니다" />
             <p className="max-w-2xl type-body text-text-muted">토큰을 만든 사람이 비활성화되거나 삭제되면 그 사람이 만든 토큰도 함께 폐기됩니다.</p>
           </div>
-        </Disclosure>
+        </details>
       </div>
 
       {dialog?.kind === 'create' && (
