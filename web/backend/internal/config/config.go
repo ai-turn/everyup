@@ -94,11 +94,9 @@ type RetentionConfig struct {
 // Global config instance
 var cfg *Config
 
-// configFilePath is the file Load resolved; UpdateSettings persists back to it.
-var configFilePath string
-
 // Load loads configuration from file and environment variables.
-// Precedence: env (EVERYUP_ prefix) > config file > defaults.
+// Precedence: env (EVERYUP_ prefix) > settings saved on the screen (ApplySavedSettings, once the
+// database is open) > config file > defaults.
 func Load(configPath string) (*Config, error) {
 	c := &Config{
 		Server: ServerConfig{
@@ -132,9 +130,7 @@ func Load(configPath string) (*Config, error) {
 
 	// Resolve config file: explicit path must exist; otherwise probe the same
 	// locations viper searched ("config.json" in "." and "./config").
-	configFilePath = ""
 	if configPath != "" {
-		configFilePath = configPath
 		data, err := os.ReadFile(configPath)
 		if err != nil {
 			return nil, fmt.Errorf("error reading config file: %w", err)
@@ -151,7 +147,6 @@ func Load(configPath string) (*Config, error) {
 			if err := json.Unmarshal(data, c); err != nil {
 				return nil, fmt.Errorf("error reading config file: %w", err)
 			}
-			configFilePath = p
 			break
 		}
 	}
@@ -172,22 +167,18 @@ func Load(configPath string) (*Config, error) {
 		}
 	}
 	envStr("EVERYUP_DATABASE_PATH", &c.Database.Path)
-	envInt("EVERYUP_ALERTS_CONSECUTIVEFAILURES", &c.Alerts.ConsecutiveFailures)
+	settingsEnv(c)
 	envInt("EVERYUP_ALERTS_LOGALERTCOOLDOWN", &c.Alerts.LogAlertCooldown)
 	envBool("EVERYUP_SYSTEM_ENABLED", &c.System.Enabled)
-	envInt("EVERYUP_SYSTEM_COLLECTINTERVAL", &c.System.CollectInterval)
 	envInt("EVERYUP_SYSTEM_STOREINTERVAL", &c.System.StoreInterval)
 	if v := os.Getenv("EVERYUP_SYSTEM_LOGGING_ALLOWEDLEVELS"); v != "" {
 		c.System.Logging.AllowedLevels = strings.Split(v, ",")
 	}
-	envStr("EVERYUP_RETENTION_METRICS", &c.Retention.Metrics)
-	envStr("EVERYUP_RETENTION_LOGS", &c.Retention.Logs)
 	envStr("EVERYUP_RETENTION_SYSTEMMETRICS", &c.Retention.SystemMetrics)
 	envInt("EVERYUP_RETENTION_APIREQUESTSDAYS", &c.Retention.ApiRequestsDays)
 	envInt("EVERYUP_RETENTION_SPANSDAYS", &c.Retention.SpansDays)
 	envInt("EVERYUP_RETENTION_BODYCAPTUREDAYS", &c.Retention.BodyCaptureDays)
 	envInt("EVERYUP_RETENTION_OTELMETRICSDAYS", &c.Retention.OtelMetricsDays)
-	envInt("EVERYUP_RETENTION_AUDITDAYS", &c.Retention.AuditDays)
 	envBool("EVERYUP_ALLOW_PRIVATE_NETWORKS", &c.AllowPrivateNetworks)
 
 	// Set default values for services
@@ -237,26 +228,40 @@ func Get() *Config {
 	return cfg
 }
 
-// UpdateSettings updates mutable config fields in memory and persists to config.json.
-// collectInterval is applied on next process start (collector/evaluator read it once).
-func UpdateSettings(consecutiveFailures int, metricsRetention, logsRetention string, collectInterval, auditDays int) error {
-	if cfg == nil {
-		return fmt.Errorf("config not initialized")
+// ApplySettings sets the values the settings screen can change, keyed like its payload
+// ("retention.metrics"). collectInterval takes effect on the next start (collector/evaluator read it once).
+func ApplySettings(values map[string]string) {
+	str := func(key string, dst *string) {
+		if v := values[key]; v != "" {
+			*dst = v
+		}
 	}
-	cfg.Alerts.ConsecutiveFailures = consecutiveFailures
-	cfg.Retention.Metrics = metricsRetention
-	cfg.Retention.Logs = logsRetention
-	cfg.Retention.AuditDays = auditDays
-	cfg.System.CollectInterval = collectInterval
+	num := func(key string, dst *int) {
+		if n, err := strconv.Atoi(values[key]); err == nil && n > 0 {
+			*dst = n
+		}
+	}
+	num("alerts.consecutiveFailures", &cfg.Alerts.ConsecutiveFailures)
+	str("retention.metrics", &cfg.Retention.Metrics)
+	str("retention.logs", &cfg.Retention.Logs)
+	num("retention.auditDays", &cfg.Retention.AuditDays)
+	num("system.collectInterval", &cfg.System.CollectInterval)
+}
 
-	if configFilePath == "" {
-		return fmt.Errorf("no config file loaded; settings applied in memory only")
-	}
-	data, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(configFilePath, append(data, '\n'), 0644)
+// ApplySavedSettings applies the values saved in the database at startup: they win over the config
+// file, and environment variables win over them.
+func ApplySavedSettings(saved map[string]string) {
+	ApplySettings(saved)
+	settingsEnv(cfg)
+}
+
+// settingsEnv applies the environment variables of the fields in ApplySettings.
+func settingsEnv(c *Config) {
+	envInt("EVERYUP_ALERTS_CONSECUTIVEFAILURES", &c.Alerts.ConsecutiveFailures)
+	envInt("EVERYUP_SYSTEM_COLLECTINTERVAL", &c.System.CollectInterval)
+	envStr("EVERYUP_RETENTION_METRICS", &c.Retention.Metrics)
+	envStr("EVERYUP_RETENTION_LOGS", &c.Retention.Logs)
+	envInt("EVERYUP_RETENTION_AUDITDAYS", &c.Retention.AuditDays)
 }
 
 // GetRetentionDuration parses retention string to duration
