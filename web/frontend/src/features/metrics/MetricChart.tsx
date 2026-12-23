@@ -6,7 +6,7 @@ import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Cartesian
 import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight } from '../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
-  areaGradient, areaProps, formatAxisValue, formatMetricValue as formatValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep,
+  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep, metricValueFormatter,
   HeroGlow, compareTier, tierStyle, getSeriesDash, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
   ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, pointerTime, useTimeCursor,
   type ChartEvent, type ChartTheme,
@@ -90,6 +90,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const raw = mode === 'raw' && stat !== 'p95';
   const thresholds = (raw ? rules : []).map(rule => ({ ...rule, threshold: Number((rule.threshold * factor).toPrecision(12)) }));
   const maxValue = Math.max(0, ...thresholds.map(rule => rule.threshold), ...chartData.flatMap(row => series.map(item => row[item.key]).filter(Number.isFinite)));
+  // 이 카드의 모든 숫자(현재 값·이름표·표·툴팁·임계선)가 같은 서식을 쓴다.
+  const formatValue = metricValueFormatter([...thresholds.map(rule => rule.threshold), ...chartData.flatMap(row => series.map(item => row[item.key]))]);
   const single = series.length === 1;
   const hasData = hasFinite(chartData, series);
   const title = metricTitle(meta);
@@ -266,7 +268,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
           {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
           <SharedTimeCursor inherit>
             <MetricPlot title={title} rows={chartData} series={plotSeries} hero={expanded && single} mode={mode} unit={unit} theme={theme}
-              window={[from, to]} maxValue={maxValue} thresholds={thresholds} breach={breach} ends={ends} />
+              window={[from, to]} maxValue={maxValue} formatValue={formatValue} thresholds={thresholds} breach={breach} ends={ends} />
           </SharedTimeCursor>
           {expanded && !single && (
             <div data-scroll-x className="overflow-x-auto">
@@ -309,11 +311,11 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
  * 플롯 하나 — 커서 범위(SharedTimeCursor) 안에서 그려야 해서 따로 둔다. Recharts 툴팁·syncId는 쓰지 않는다:
  * 포인터와 방향키가 고른 시각을 보드 전체에 나누고, 각 차트의 TimeReadout이 그 시각의 선과 값을 그린다.
  */
-function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [from, to], maxValue, thresholds, breach, ends }: {
+function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [from, to], maxValue, formatValue, thresholds, breach, ends }: {
   title: string; rows: Row[]; series: { key: string; label: string; color: string; width: number; dash?: string; muted: boolean }[];
   /** 상세 보기의 시리즈 하나: 주인공 선(채움·번짐). 격자에는 주인공이 없다. */
   hero: boolean; mode: 'raw' | 'rate';
-  unit: string; theme: ChartTheme; window: [number, number]; maxValue: number;
+  unit: string; theme: ChartTheme; window: [number, number]; maxValue: number; formatValue: (value: number) => string;
   thresholds: AlertRule[]; breach?: { value: number; color: string; event: ChartEvent };
   /** 선 끝 이름표(격자의 다중 시리즈). key는 이름표가 붙을 시리즈다. */
   ends: { key: string; text: string; swatch: { color: string; dash?: string }; collapsedCount?: number }[];
@@ -364,7 +366,7 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
           {hero && areaGradient(gradientId, series[0].color)}
           <CartesianGrid {...gridProps(theme)} />
           <XAxis {...timeXAxisProps(theme, [from, to])} />
-          <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={value => formatAxisValue(value, unit)} />
+          <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={value => formatAxisValue(value, unit, yAxis.ticks)} />
           {rangeAreas(gaps, theme.tickColor, 0.06)}
           {thresholdLines(thresholds)}
           {hero && <Area {...areaProps(gradientId)} data={lineRows[0]} dataKey={series[0].key} />}

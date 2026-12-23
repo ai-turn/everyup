@@ -56,4 +56,6 @@ App and container metrics are 24 hours of samples (`demoMetrics.ts`): 1-minute p
 
 The metrics capability of `db-primary-01` is 확인 필요 with the reason 임계값 초과 (metrics tab dot, overview row, app selector); batch-host-01 also has a breached app. Both servers stay 확인 필요 with their infrastructure cause (`메모리 84.6%`, `CPU 76.1%`), because infrastructure comes before apps among causes of the same state. `normal` uses samples without the ongoing episodes, so no metric is breached or stopped; the past recoveries remain.
 
+Alert deliveries (`demoSends` in `mockRouter.ts`) follow the same data: in the last 24 hours only rules whose chart or outage crossed have a delivery, at the time it crossed; the other rules' deliveries start 26 hours ago. Container events use the start and end of `mockAgentIncidents`, a container's response history swings around its current response time, and a server's container uptime is the sum of its containers' daily checks. `demoData.test.ts` checks these.
+
 Scenarios return copied read data where they need a variation. The base fixtures remain mutable for normal demo create, update, and delete flows. Legacy `mockScenario` URL links still work, but the selector is the intended UX.

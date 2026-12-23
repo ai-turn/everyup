@@ -1113,7 +1113,7 @@ const { rows, gaps } = splitGaps(data);              // 행마다 t(epoch ms)
 | `useChartKeyboard` | 차트 Tab 진입 + 좌우·Home·End 시점 선택 |
 | `CHART_INITIAL_DIMENSION` | ResponsiveContainer 첫 그림 크기(경고 방지) |
 | `ChartCard` `ChartEmpty` `ChartSkeleton` `CHART_HEIGHT` `CHART_STRIP_HEIGHT` `CHART_MARGIN` | 카드 틀 · 빈 상태 · 로딩 · 높이 · 여백(위 8px — niceYAxis의 맨 위 눈금 라벨이 플롯 위 끝에 걸려, 4px이면 윗부분이 잘렸다) |
-| `formatAxisValue` `formatMetricValue` `metricDisplayUnit` | 포맷 · OTel 단위 → 표시 단위 환산 |
+| `formatAxisValue` `formatMetricValue` `metricValueFormatter` `metricDisplayUnit` | 포맷 · OTel 단위 → 표시 단위 환산. 한 차트의 값과 기준이 모두 정수이면 이름표·표·툴팁·임계선을 모두 정수로 쓰고(`20건`), 실수가 섞이면 최댓값에 맞춘 한 가지 자릿수를 함께 쓴다(`metricValueFormatter`). 눈금도 한 축 안에서 자릿수가 같다(`0 · 0.5 · 1.0`) |
 | `ChartTooltip` `ChartSummary` `ChartStats` `ChartStatsLegend` | 툴팁·요약·기간 합계·상세 보기 시리즈 표 |
 | `Sparkline` | 축 없는 32px 추세선, 중립 1단(`tierLine(1)`)에 채움 없음(표 칸은 주인공이 아니다, §1.6)(표 칸의 추이: Endpoint). 장식이라 `aria-hidden` + `accessibilityLayer={false}`. 값만 받으므로 시간 위치가 중요한 자리에는 쓰지 않는다. 앞뒤가 빈 값은 짧은 수평선 + 점, 마지막 값은 점이다(`lineDot`, 2026-12-19: 값이 하나면 2px 점 하나라 보이지 않았다). 표 칸의 막대 추이 `TrendCells`는 바닥선을 깐다(막대 하나가 3px 조각으로 떠 있었다) |
 

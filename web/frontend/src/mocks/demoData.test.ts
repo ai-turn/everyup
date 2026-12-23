@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { mockRouter } from '../services/mockRouter';
 import type {
-  AlertRule, ApiRequest, ApiRequestStats, ApiRequestStatusSummary, InfrastructureResource, LogEntry, LogPattern,
-  LogServiceSummary, NotificationHistoryResponse, ObservedService, OtelHistogramQuantiles,
-  OtelMetricName, ServiceHistoryPoint, TraceDetail, TraceSummary, UptimeMonitor, UptimeMonitorMetric,
+  AgentEvent, AgentIncident, AgentServiceFlat, AlertRule, ApiRequest, ApiRequestStats, ApiRequestStatusSummary, InfrastructureResource, LogEntry, LogPattern,
+  LogServiceSummary, MetricQueryResult, NotificationHistoryResponse, ObservedService, OtelHistogramQuantiles,
+  OtelMetricName, ServiceHistoryPoint, ServiceUptimeDay, TraceDetail, TraceSummary, UptimeMonitor, UptimeMonitorMetric,
 } from '../services/api';
 
 // 데모 mock의 응답끼리 서로 맞는지 본다. 화면은 e2e(demo-data.spec.ts, first-visit-fixes.spec.ts)가 본다.
@@ -132,5 +132,41 @@ test('demo alert history speaks like the rules tab and matches each rule', () =>
   for (const rule of rules) {
     const latest = rows.find(row => row.ruleId === rule.id);
     expect(rule.lastTriggeredAt).toBe(latest?.createdAt);
+  }
+});
+
+test('a metric rule fired exactly when its samples crossed the threshold in the last 24 hours', () => {
+  const from = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  for (const rule of mockRouter<AlertRule[]>('/alert-rules').filter(row => row.metric === 'otel_metric')) {
+    const base = rule.serviceId ? `/observed-services/${rule.serviceId}` : `/agents/${rule.agentId}/services/${encodeURIComponent(rule.serviceKey!)}`;
+    const crossed = mockRouter<MetricQueryResult>(`${base}/otel-metrics/query?name=${rule.metricName}&from=${from}`).points.find(point => point.value > rule.threshold);
+    const fired = rule.lastTriggeredAt && rule.lastTriggeredAt >= from ? rule.lastTriggeredAt : undefined;
+    expect(!!fired, rule.name).toBe(!!crossed);
+    if (crossed) expect(Math.abs(Date.parse(fired!) - Date.parse(crossed.createdAt)), rule.name).toBeLessThan(2 * 60_000);
+  }
+});
+
+test('container rollup, response time and events agree with each container', () => {
+  const containers = mockRouter<AgentServiceFlat[]>('/agents/services/all');
+  for (const agentId of new Set(containers.map(row => row.agentId))) {
+    const mine = containers.filter(row => row.agentId === agentId);
+    const days = mine.map(row => mockRouter<ServiceUptimeDay[]>(`/agents/${agentId}/services/${encodeURIComponent(row.key)}/uptime?days=90`));
+    const rollup = mockRouter<ServiceUptimeDay[]>(`/agents/${agentId}/uptime?days=90`);
+    expect(rollup).toHaveLength(90);
+    rollup.forEach((day, i) => {
+      expect(day.date).toBe(days[0][i].date);
+      expect(day.totalChecks - day.healthyChecks).toBe(days.reduce((sum, rows) => sum + rows[i].totalChecks - rows[i].healthyChecks, 0));
+    });
+    for (const row of mine.filter(service => service.healthy)) {
+      const points = mockRouter<ServiceHistoryPoint[]>(`/agents/${agentId}/services/${encodeURIComponent(row.key)}/history?range=24h`).filter(point => point.latencyMs > 0);
+      const mean = points.reduce((sum, point) => sum + point.latencyMs, 0) / points.length;
+      expect(Math.abs(mean / parseFloat(row.lastLatency!) - 1), row.name).toBeLessThan(0.15);
+    }
+    const incidents = mockRouter<AgentIncident[]>(`/agents/${agentId}/incidents`);
+    for (const event of mockRouter<AgentEvent[]>(`/agents/${agentId}/events`)) {
+      const at = Date.parse(event.time);
+      const times = incidents.filter(row => row.serviceName === event.serviceName).map(row => Date.parse(event.message?.includes('unhealthy') ? row.startedAt : row.endedAt ?? ''));
+      expect(times.some(time => Math.abs(time - at) < 5000), event.message).toBe(true);
+    }
   }
 });

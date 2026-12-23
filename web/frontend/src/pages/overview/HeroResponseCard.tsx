@@ -157,7 +157,7 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
         {areaGradient(`${id}-fill`, tierStyle('hero').color)}
         <CartesianGrid {...gridProps(theme)} />
         <XAxis {...timeXAxisProps(theme, domain)} />
-        <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={(tick: number) => formatAxisValue(tick, 'ms')} />
+        <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={(tick: number) => formatAxisValue(tick, 'ms', yAxis.ticks)} />
         {incidentBands(spans)}
         {/* 장애 시작은 crit 파선이다(띠만으로는 시작 시각이 흐리다). */}
         {spans.filter((span) => span.x1 > domain[0]).map((span) => (

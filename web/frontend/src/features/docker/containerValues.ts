@@ -1,7 +1,7 @@
 import type { StatusTone } from '../../components/common/statusTone';
 import type { AgentServiceFlat } from '../../services/api';
 import { dockerUptimeState } from '../../utils/operationalStatus';
-import { metricDisplayUnit } from '../../components/charts/chartTheme';
+import { metricDisplayUnit, metricValueFormatter } from '../../components/charts/chartTheme';
 import { withUnit } from '../../utils/incidentFormat';
 import { metricTitle } from '../metrics/metricPresentation';
 
@@ -44,13 +44,11 @@ export const NO_METRIC = '이 컨테이너에서 받은 메트릭이 없습니�
 /** 상태 코드는 HTTP 체크에만 있다. TCP·Docker 체크는 0을 보내므로 값이 없는 것으로 쓴다. */
 export const containerStatusCode = (container: AgentServiceFlat) => container.lastStatus || undefined;
 
-/** 대표 메트릭 값: 차트와 같은 표시 단위(`metricDisplayUnit`)로 쓴다(`20 건`, `512.0 MiB`, `39%`). OTel 주석 `{message}`를 그대로 내보이지 않는다. */
+/** 대표 메트릭 값: 차트와 같은 표시 단위(`metricDisplayUnit`)와 자릿수(`metricValueFormatter`)로 쓴다(`20건`, `512 MiB`, `39%`). OTel 주석 `{message}`를 그대로 내보이지 않는다. */
 export function formatMetricValue(v: number, unit = ''): string {
   const display = metricDisplayUnit(unit, Math.abs(v));
   const scaled = v * display.factor;
-  // 바이트는 소수 한 자리(`1.5 GiB`), 그 밖은 소수 둘째 자리까지 반올림한다.
-  const text = display.unit.includes('iB') ? scaled.toFixed(1) : String(Math.round(scaled * 100) / 100);
-  return withUnit(text, display.unit);
+  return withUnit(metricValueFormatter([scaled])(scaled), display.unit);
 }
 
 /** 메트릭 탭 카드 제목과 같은 표시 이름이다(사전에 없는 이름도 metricTitle이 읽을 수 있는 형태로 바꾼다). */

@@ -268,7 +268,7 @@ function TrendCard({
                 {...yAxisProps(theme, compact ? 0 : 42)}
                 hide={compact}
                 {...yAxis}
-                tickFormatter={(value) => formatAxisValue(Number(value), chart.unit)}
+                tickFormatter={(value) => formatAxisValue(Number(value), chart.unit, yAxis.ticks)}
               />
               {rangeAreas(gaps, theme.tickColor, 0.06)}
               {incidentBands(outages)}
