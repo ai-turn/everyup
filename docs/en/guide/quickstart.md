@@ -96,10 +96,10 @@ capabilities you need. On the **서버** (Servers) screen, open a server and use
 
 | Data | Tab and button |
 | --- | --- |
-| Logs |  **로그** (Logs) tab › **로그 연결** (Connect logs) |
-| API requests and traces |  **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
-| App metrics |  **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
-| Server resources |  **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
+| Logs | **로그** (Logs) tab › **로그 연결** (Connect logs) |
+| API requests and traces | **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
+| App metrics | **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
+| Server resources | **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
 The same buttons on the server's **개요** (Overview) tab open the same dialog in that tab. The dialog's
 first line, **적용 범위** (Scope), says what the connection applies to and what the app or server has to
@@ -140,27 +140,12 @@ The collection scope is one of:
 
 | Scope | Collection and reception | Installs |
 |---|---|---|
-| **전체** (All) | Container state, logs, infrastructure, API requests, and OTLP metric reception | Docker Collector, eBPF Observer |
+| **전체** (All) | Container state, logs, infrastructure, API requests, and OTLP metric reception | Docker Collector, [eBPF Observer](./ebpf-observer) |
 | **기본** (Basic) | Container state, logs | Docker Collector |
 | **사용자 지정** (Custom) | Only what you select (and only the permissions it needs) | Docker Collector, plus the eBPF Observer if you select API requests |
 
-To see app metrics, enable reception and configure the app or an OpenTelemetry Collector to export
-them. Selecting logs or API requests also enables the container state capability required for Docker discovery.
-
-If the server already sends infrastructure through an OpenTelemetry Collector, the dialog asks you to
-pick a **호스트 지표 출처** (Host metrics source) so the same host's CPU, memory, and disk are not
-collected twice. See [Host metrics source](./monitoring-setup#host-metrics-source).
-
-The [eBPF Observer](./ebpf-observer) records API latency and traces without changing your
-application. It runs with permissions separate from the Docker Collector and discovers container
-processes automatically, so there is no port list to maintain.
-
-::: details Custom profiles without container state
-If a custom profile omits container state collection (for example, a metrics-only profile), apps
-sending telemetry to the Docker Collector's OTLP gateway (`:4318`) need a service-scoped bearer token.
-Generate a token for each app and set its `Authorization` header. See the
-[Collector networking notes](../reference/collector#networking) for the command and exporter settings.
-:::
+If you choose **사용자 지정**, or the server already sends infrastructure through an OpenTelemetry Collector, first read
+[Before you choose a collection scope](./monitoring-setup#collection-scope).
 
 EveryUp then shows an installation command like this:
 

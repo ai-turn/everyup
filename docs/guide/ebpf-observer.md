@@ -3,8 +3,7 @@
 Docker Collector 설치에서 API 수집을 선택하면 번들 Compose가 `everyup-ebpf`를 실행해 API 요청의 실제
 응답 시간과 트레이스를 수집합니다. 앱 코드, Dockerfile, 앱 컨테이너는 바꾸지 않습니다.
 
-- **Linux 호스트**: 컨테이너마다 응답 시간과 트레이스가 자동으로 연결됩니다. 커널 5.8 이상과
-  `privileged`·`pid: host` 권한이 필요합니다.
+- **Linux 호스트**: 컨테이너마다 응답 시간과 트레이스가 자동으로 연결됩니다.
 - **Docker Desktop**: PID 변환 제약 때문에 서비스에 자동으로 연결되지 않을 수 있습니다. 이때는
   [앱 측 OpenTelemetry 연동](./otel-instrumentation)을 쓰세요.
 
@@ -39,7 +38,7 @@ Collector는 계측된 프로세스의 PID를 Docker로 확인해 span을 서비
 목록에 생기지 않게 합니다. 실제 span이 들어오는 서비스는 access log로 만든 합성 span을 더 이상
 받지 않으므로 중복 집계되지 않습니다.
 
-## 서비스 간 트레이스 연결
+## 서비스 간 트레이스 연결 {#correlation}
 
 API 요청의 span을 수집하는 것과 여러 서비스의 호출을 하나의 분산 트레이스로 연결하는 것은 별개입니다.
 설치기가 만드는 번들은 고급 서비스 간 연결 옵션을 기본으로 끕니다.

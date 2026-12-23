@@ -7,8 +7,7 @@ pageClass: reference-page
 
 EveryUp Web is the dashboard and API server. It stores monitoring history,
 manages users, receives Docker Collector and OTLP data, and sends notifications
-based on the alert rules you configure. This page covers [installation](#install),
-[environment variables](#env) and the [API overview](#api).
+based on the alert rules you configure.
 
 ## Install {#install}
 
@@ -30,6 +29,11 @@ monitor as described in the [Quick Start](../guide/quickstart#docker).
 Web runs with working defaults and needs no env vars for a basic setup. The ones
 below matter for production, networking, and automation. Precedence is env var >
 `config.json` > default.
+
+You can also change the retention of metrics (uptime check records), logs, and the audit log, the consecutive failure
+count, and the collection interval on the **환경 설정** (Settings) screen. Those changes are saved to `config.json` inside the
+container. A matching environment variable therefore takes over again on restart, and recreating the container, as an
+upgrade does, resets them to the image defaults. Use environment variables for values you want to keep.
 
 ### How to set them {#how-to-set}
 
@@ -57,17 +61,17 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
 ### Server
 
 - **`EVERYUP_PUBLIC_URL`**\
-  External address users and monitored servers use to reach Web. Used in invite and password reset links, the target and acknowledge links in alert messages, Docker installation commands, direct OTLP setup, and infrastructure Collector configuration. It does not publish any page without sign-in. Must be an absolute http(s) URL without credentials, query, or fragment
+  External address users and monitored servers use to reach Web. Used in invite and password reset links, the target and acknowledge links in alert messages, Docker installation commands, direct OTLP setup, and infrastructure Collector configuration. Must be an absolute http(s) URL without credentials, query, or fragment.
 - **`EVERYUP_SERVER_HOST`** · default `0.0.0.0`\
   Bind address
 - **`EVERYUP_SERVER_PORT`** · default `3001`\
   Dashboard/API port
 - **`EVERYUP_SERVER_MODE`** · default `production`\
-  Keep `production` in production. `development` does not block weak admin passwords or a CORS `*` origin
+  Keep `production` in production. `development` does not block weak admin passwords or a CORS `*` origin.
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
-  CORS allowed origins; set when the frontend is served from another domain (e.g. `https://app.example.com`)
+  CORS allowed origins. Set this when the frontend is served from another domain (e.g. `https://app.example.com`).
 - **`EVERYUP_TRUSTED_PROXIES`**\
-  IPs or CIDRs (comma-separated) of the reverse proxies trusted to report the client IP. If empty, client IP headers are ignored. Examples are in [Reverse proxy](../guide/reverse-proxy.md)
+  IPs or CIDRs (comma-separated) of the reverse proxies trusted to report the client IP. If empty, client IP headers are ignored. Examples are in [Reverse proxy](../guide/reverse-proxy.md).
 - **`EVERYUP_PROXY_HEADER`** · default `X-Forwarded-For`\
   The header a trusted proxy puts the client IP in (`X-Forwarded-For` or `X-Real-IP`)
 - **`EVERYUP_DATABASE_PATH`** · default `./data/monitoring.db`\
@@ -76,14 +80,14 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
 ### Security and accounts
 
 - **`EVERYUP_ENCRYPTION_KEY`** · default auto-generated\
-  64-char hex (32 bytes) AES key for secrets (Docker Collector API keys, notification channels, monitor request headers). **Set this in production**; otherwise a key is generated into the data directory and a database restore alone cannot decrypt secrets ([Backup and restore](../guide/backup-restore))
+  64-char hex (32 bytes) AES key for secrets (Docker Collector API keys, notification channels, monitor request headers). **Set this in production**; otherwise a key is generated into the data directory and a database restore alone cannot decrypt secrets ([Backup and restore](../guide/backup-restore)).
 - **`EVERYUP_ADMIN_USERNAME`**\
   Create an admin account with this name on startup without the setup UI (headless provisioning).
   If the account already exists, its password is reset to `EVERYUP_ADMIN_PASSWORD` on every startup, and it
-  becomes an active, unlocked admin again (admin recovery, [Users and roles](../guide/users-roles))
+  becomes an active, unlocked admin again (admin recovery, [Users and roles](../guide/users-roles)).
 - **`EVERYUP_ADMIN_PASSWORD`**\
   Required with `EVERYUP_ADMIN_USERNAME`. In `production` mode (the default), Web refuses to start
-  if it is shorter than 8 characters or is `admin`, `password`, or `changeme`
+  if it is shorter than 8 characters or is `admin`, `password`, or `changeme`.
 
 ### Retention
 
@@ -102,9 +106,9 @@ value is read as days.
 - **`EVERYUP_RETENTION_SPANSDAYS`** · default `7`\
   Traces (days)
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · default `7`\
-  Captured request/response bodies (days). Expiry strips the bodies and keeps the traces
+  Captured request/response bodies (days). Expiry strips the bodies and keeps the traces.
 - **`EVERYUP_RETENTION_AUDITDAYS`** · default `90`\
-  Audit log (days). Settings offers 30, 90, 180 or 365
+  Audit log (days). Settings offers 30, 90, 180 or 365.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · default `7`\
   OTLP metrics (days)
 
@@ -121,7 +125,7 @@ value is read as days.
   When `true`, uptime monitors (HTTP, TCP, ping) and the webhook, email (SMTP), and ntfy addresses
   of notification channels can use `localhost` and private network addresses. Link-local and cloud metadata addresses are always
   rejected. Telegram, Discord, and Slack accept only their official addresses regardless
-  ([Checking internal addresses](../guide/uptime-monitors#private-addresses))
+  ([Checking internal addresses](../guide/uptime-monitors#private-addresses)).
 
 ### Web host metrics
 
@@ -131,7 +135,7 @@ Collector or a [directly connected standard OpenTelemetry Collector](../guide/mo
 - **`EVERYUP_SYSTEM_ENABLED`** · default `true`\
   Collect host metrics
 - **`EVERYUP_SYSTEM_COLLECTINTERVAL`** · default `5`\
-  Collection interval (seconds); also editable on the **환경 설정** (Settings) screen
+  Collection interval (seconds)
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · default `60`\
   Storage interval (seconds)
 

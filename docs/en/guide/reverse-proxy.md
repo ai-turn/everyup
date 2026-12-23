@@ -19,7 +19,7 @@ services:
 ```
 
 - **`EVERYUP_TRUSTED_PROXIES`** · default empty\
-  IPs or CIDRs of the proxies whose header EveryUp trusts (`10.0.0.0/8, 172.18.0.2`). If empty, no header is trusted
+  IPs or CIDRs of the proxies whose header EveryUp trusts (`10.0.0.0/8, 172.18.0.2`). If empty, no header is trusted.
 - **`EVERYUP_PROXY_HEADER`** · default `X-Forwarded-For`\
   The header the proxy puts the client IP in: `X-Forwarded-For` or `X-Real-IP`
 

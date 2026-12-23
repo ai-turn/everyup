@@ -97,8 +97,9 @@ sudo grep EVERYUP_WEB_BASE_URL /opt/everyup-agent/compose.yaml
 
 **Fix**: the Collector connects to Web through `EVERYUP_WEB_BASE_URL`, so the address must be
 reachable from inside the Collector container. Even on the same server, `localhost` inside the
-container points to the Collector itself, not Web. In compose.yaml, change it to a Compose service name
-or the dashboard server's IP, then restart:
+container points to the Collector itself, not Web. Web and the Docker Collector are also on separate Compose
+networks, so Web's service name (`http://everyup:3001`) does not resolve either. In compose.yaml, change the address to the
+dashboard server's IP or domain (for example `http://<dashboard server IP>:3001`), then restart:
 
 ```bash
 sudo docker compose \

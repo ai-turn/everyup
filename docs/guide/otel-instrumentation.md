@@ -11,8 +11,8 @@ Node.js 부트스트랩)이 함께 준비됩니다. 자동 적용 대상은 Comp
 
 | 언어 | 헤더 수집 | 바디 수집 |
 | --- | --- | --- |
-| Java | 번들로 설정 | 필터 코드 추가 필요 |
-| Node.js | 번들로 설정 | 기본 꺼짐. **요청·응답 바디도 수집**을 선택하면 활성화 |
+| Java | 번들로 설정 | 코드 추가 필요 |
+| Node.js | 번들로 설정 | 기본은 꺼져 있고, **요청·응답 바디도 수집**을 선택하면 켜집니다. |
 
 지원 버전은 JVM 8+, Node.js 18.19+ 또는 20.6+입니다. 설정을 적용하면 선택한 컨테이너를 재시작합니다.
 Java 바디 수집이나 다른 언어의 수동 설정은 아래의 헤더·바디 예시를 참고하세요.
@@ -45,13 +45,25 @@ sudo everyup-otel verify ./docker-compose.yml
 sudo everyup-otel rollback ./docker-compose.yml
 ```
 
-::: details 실행 기록과 명령의 동작
-`everyup-otel plan ./docker-compose.yml --project=shop api=node`는 실행 상태, Compose 프로젝트와
-생성할 설정을 검증합니다. 앱 설정·컨테이너·볼륨·네트워크는 바꾸지 않습니다.
+::: details `everyup-otel`의 동작과 실행 기록
+`everyup-otel` 헬퍼는 한 줄 설치기로 Docker Collector를 설치할 때 `/usr/local/bin/everyup-otel`에 함께 설치됩니다.
+
+미리보기 명령(`everyup-otel plan ./docker-compose.yml --project=shop api=node`)은 실행 상태, Compose 프로젝트와
+생성할 설정을 검증하고, 앱 설정·컨테이너·볼륨·네트워크는 바꾸지 않습니다. 적용 명령은 다음 순서로 동작합니다.
 여러 CLI가 같은 Compose를 동시에 변경하지 못하도록 잠금을 겁니다.
 
-적용할 때는 `docker-compose.everyup.yml`을 생성하고 기존 `JAVA_TOOL_OPTIONS`/`NODE_OPTIONS`,
-번들 볼륨, Collector 네트워크와 컨테이너 health를 검증합니다. 선택하지 않은 컨테이너의 기존 설정은 유지됩니다.
+- 바꾸기 전에 Linux, Docker, 기본 Compose 파일, 대상 런타임, 실행 중인 컨테이너를 검증합니다.
+- 공유 네트워크 `everyup-monitoring`을 만들고, Docker Collector 이미지에서
+  `everyup-instrumentation` 볼륨을 채웁니다.
+- 기존 `JAVA_TOOL_OPTIONS`·`NODE_OPTIONS` 값 뒤에 EveryUp 옵션을 한 번만 덧붙이고, 원본 Compose 옆에 관리용
+  `docker-compose.everyup.yml`을 씁니다.
+- 선택한 서비스만 다시 만들고 health, 주입 옵션, 읽기 전용 `/everyup` 마운트, Collector
+  네트워크 연결을 확인합니다. 선택하지 않은 컨테이너의 기존 설정은 유지됩니다.
+- 재시작이나 검증이 실패하면 이전 설정으로 자동 복구하고 다시 만듭니다.
+
+롤백 정보는 앱 Compose 디렉터리의 `.everyup` 폴더에 보관합니다. 헬퍼가 앱과 Docker
+Collector를 `everyup-monitoring` 네트워크에 연결하므로 OTLP 포트를 외부에 열지 않아도
+`everyup-agent:4318`로 접근할 수 있습니다.
 
 Web에서 만든 적용 명령에는 `--report=<Docker Collector ID>/<실행 ID>`가 들어 있어 실행 결과가
 Web으로 전송됩니다. 실행 계획은 발급 후 1시간 안에 시작해야 하며, 이미 완료된 계획으로는
@@ -61,26 +73,6 @@ Web 주소와 API Key를 사용하므로, 키가 브라우저에 표시되는 �
 CLI 출력을 확인하세요.
 
 자동·수동 롤백의 성공 여부도 실행 기록에 남으며, 최근 실행 기록은 화면을 다시 열어도 볼 수 있습니다.
-:::
-
-### 헬퍼가 하는 일
-
-::: details 설치·검증·복구의 내부 동작
-`everyup-otel` 헬퍼는 Docker Collector를 한 줄 설치기로 설치할 때 `/usr/local/bin/everyup-otel`에
-함께 설치됩니다. 적용 명령을 실행하면 헬퍼는 다음 순서로 동작합니다.
-
-- 바꾸기 전에 Linux, Docker, 기본 Compose 파일, 대상 런타임, 실행 중인 컨테이너를 검증합니다.
-- 공유 네트워크 `everyup-monitoring`을 만들고, Docker Collector 이미지에서
-  `everyup-instrumentation` 볼륨을 채웁니다.
-- 기존 `JAVA_TOOL_OPTIONS`·`NODE_OPTIONS` 값 뒤에 EveryUp 옵션을 한 번만 덧붙이고, 원본 Compose 옆에 관리용
-  `docker-compose.everyup.yml`을 씁니다.
-- 선택한 서비스만 다시 만들고 health, 주입 옵션, 읽기 전용 `/everyup` 마운트, Collector
-  네트워크 연결을 확인합니다.
-- 재시작이나 검증이 실패하면 이전 설정으로 자동 복구하고 다시 만듭니다.
-
-롤백 정보는 앱 Compose 디렉터리의 `.everyup` 폴더에 보관합니다. 헬퍼가 앱과 Docker
-Collector를 `everyup-monitoring` 네트워크에 연결하므로 OTLP 포트를 외부에 열지 않아도
-`everyup-agent:4318`로 접근할 수 있습니다.
 :::
 
 아래 내용은 다른 언어를 쓰거나, SDK를 직접 설정하거나, 번들이 만드는 span의 형식을
@@ -100,11 +92,11 @@ Docker 탐지가 꺼진 Collector 프로필에서는 앱마다 서비스별 bear
 
 | Attribute | 타입 | 용도 |
 | --- | --- | --- |
-| `http.request.method` (또는 `http.method`) | string | 필수. 요청 메서드 |
-| `http.response.status_code` (또는 `http.status_code`) | int | 필수. 상태 코드 |
+| `http.request.method` (또는 `http.method`) | string | 요청 메서드(필수) |
+| `http.response.status_code` (또는 `http.status_code`) | int | 상태 코드(필수) |
 | `url.path` (또는 `http.target`) | string | 요청 경로 |
-| `http.route` | string | 선택. 경로 템플릿 (예: `/users/:id`) |
-| `client.address` (또는 `net.peer.ip`) | string | 선택. 클라이언트 IP |
+| `http.route` | string | 경로 템플릿(선택, 예: `/users/:id`) |
+| `client.address` (또는 `net.peer.ip`) | string | 클라이언트 IP(선택) |
 
 메서드나 상태 코드가 없는 span은 API 요청으로 집계하지 않습니다. 요청의 응답 시간은 span
 duration을 그대로 쓰며, 1ms 미만은 1ms로 올립니다.
@@ -131,7 +123,8 @@ duration을 그대로 쓰며, 1ms 미만은 1ms로 올립니다.
 
 - 이벤트 이름은 `request_body_masked`와 `response_body_masked`입니다. 둘 중 하나만 보내도 됩니다.
 - 각 이벤트의 `body` attribute에는 **이미 마스킹한** 본문을 담습니다. 시크릿, 토큰, 개인정보는
-  export하기 전에 앱에서 제거하세요. 선택 attribute로 `body_size`(int)와 `body_truncated`(bool)를 쓸 수 있습니다.
+  export하기 전에 앱에서 제거하세요. 먼저 마스킹한 뒤에 자르고, 마스킹하지 못한 바디는 보내지 마세요. 자른 뒤에는
+  JSON으로 읽을 수 없어 마스킹할 필드를 찾지 못합니다. 선택 attribute로 `body_size`(int)와 `body_truncated`(bool)를 쓸 수 있습니다.
 - 바디는 작게 유지하세요(번들 기본값 8KiB). Web은 64KiB까지만 저장하고, 넘는 부분은 잘라서
   truncated로 표시합니다.
 
@@ -147,65 +140,156 @@ EveryUp 번들이 처리하므로 코드를 고칠 필요가 없습니다. `EVER
 
 ### Java (Spring Boot 예시)
 
-OTel Java agent는 바디를 캡처하지 않으므로, 바디를 현재 span에 넣는 작은 필터를 추가합니다.
+OTel Java agent는 바디를 캡처하지 않으므로, 바디를 현재 span에 넣는 클래스를 추가합니다.
+아래 클래스는 JSON 바디를 읽어 필드를 마스킹한 다음 8,192자로 자릅니다. JSON 객체나 배열로 읽지 못한 바디와
+256KiB를 넘는 요청 바디는 보내지 않습니다. 클라이언트가 받는 응답은 바뀌지 않습니다.
+
+`io.opentelemetry:opentelemetry-api` 의존성이 필요합니다. Spring Boot 4에서는 `com.fasterxml.jackson.databind`로
+시작하는 import 세 줄을 `tools.jackson.databind`로 바꾸세요.
 
 ```java
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Set;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 import org.springframework.web.util.ContentCachingRequestWrapper;
-import org.springframework.web.util.ContentCachingResponseWrapper;
 
-@Component
-public class BodyCaptureFilter extends OncePerRequestFilter {
-    private static final int MAX = 8192;
-    private static final AttributeKey<String> BODY = AttributeKey.stringKey("body");
+@ControllerAdvice
+public class BodyCapture extends OncePerRequestFilter implements ResponseBodyAdvice<Object> {
+    private static final int MAX_READ = 256 * 1024; // 이보다 큰 요청 바디는 보내지 않음
+    private static final int MAX_SEND = 8192;       // 마스킹한 뒤 이 길이로 자름
+    // 소문자로, '_'와 '-'를 빼고 비교합니다. 앱에서 쓰는 필드 이름을 추가하세요.
+    private static final Set<String> MASKED = Set.of(
+        "password", "token", "accesstoken", "refreshtoken", "secret", "apikey", "authorization");
+
+    private final ObjectMapper mapper;
+
+    public BodyCapture(ObjectMapper mapper) {
+        this.mapper = mapper;
+    }
 
     @Override
-    protected void doFilterInternal(
-            HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
-        var reqW = new ContentCachingRequestWrapper(req, MAX);
-        var resW = new ContentCachingResponseWrapper(res);
+        var cached = new ContentCachingRequestWrapper(req, MAX_READ);
         try {
-            chain.doFilter(reqW, resW);
+            chain.doFilter(cached, res);
         } finally {
-            Span span = Span.current();
-            span.addEvent("request_body_masked",
-                Attributes.of(BODY, mask(reqW.getContentAsByteArray())));
-            span.addEvent("response_body_masked",
-                Attributes.of(BODY, mask(resW.getContentAsByteArray())));
-            resW.copyBodyToResponse();
+            record("request_body_masked", cached.getContentAsByteArray());
         }
     }
 
-    // export 전에 시크릿을 마스킹 — 필요한 필드명으로 확장하세요.
-    private String mask(byte[] bytes) {
-        String body = new String(bytes, StandardCharsets.UTF_8);
-        return body.replaceAll(
-            "(\"(?:password|token|secret|apiKey)\"\\s*:\\s*\")[^\"]*", "$1***");
+    @Override
+    public boolean supports(MethodParameter type, Class<? extends HttpMessageConverter<?>> converter) {
+        return true;
+    }
+
+    @Override
+    public Object beforeBodyWrite(Object body, MethodParameter type, MediaType contentType,
+            Class<? extends HttpMessageConverter<?>> converter, ServerHttpRequest req, ServerHttpResponse res) {
+        if (body != null && contentType.getSubtype().endsWith("json")) {
+            record("response_body_masked", body);
+        }
+        return body; // 응답은 그대로 둡니다
+    }
+
+    private void record(String event, Object body) {
+        Span span = Span.current();
+        if (!span.isRecording()) return;
+        try {
+            JsonNode json = body instanceof byte[] raw ? mapper.readTree(raw) : mapper.valueToTree(body);
+            if (json == null || !(json.isObject() || json.isArray())) return;
+            mask(json);
+            String text = json.toString();
+            boolean truncated = text.length() > MAX_SEND;
+            span.addEvent(event, Attributes.of(
+                AttributeKey.stringKey("body"), truncated ? text.substring(0, MAX_SEND) : text,
+                AttributeKey.booleanKey("body_truncated"), truncated));
+        } catch (Exception e) {
+            // JSON으로 읽지 못하면 마스킹할 수 없으므로 보내지 않습니다
+        }
+    }
+
+    private static void mask(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            for (var field : new ArrayList<>(object.properties())) {
+                String name = field.getKey().replaceAll("[_-]", "").toLowerCase(Locale.ROOT);
+                if (MASKED.contains(name)) object.put(field.getKey(), "***");
+                else mask(field.getValue());
+            }
+        } else {
+            node.forEach(BodyCapture::mask);
+        }
     }
 }
 ```
 
 ### Python (FastAPI/Starlette 예시)
 
+Java 예시와 같은 규칙으로 요청 바디를 마스킹한 뒤에 자릅니다. `app`은 FastAPI나 Starlette 앱입니다.
+
 ```python
-import re
+import json
+
 from opentelemetry import trace
 
-MASKED = re.compile(r'("(?:password|token|secret|api_key)"\s*:\s*")[^"]*')
+MAX_READ = 256 * 1024  # 이보다 큰 바디는 보내지 않음
+MAX_SEND = 8192        # 마스킹한 뒤 이 길이로 자름
+# 소문자로, '_'와 '-'를 빼고 비교합니다. 앱에서 쓰는 필드 이름을 추가하세요.
+MASKED = {"password", "token", "accesstoken", "refreshtoken", "secret", "apikey", "authorization"}
+
+
+def mask(value):
+    if isinstance(value, dict):
+        return {
+            k: "***" if k.replace("_", "").replace("-", "").lower() in MASKED else mask(v)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [mask(v) for v in value]
+    return value
+
+
+def record_request_body(raw):
+    if len(raw) > MAX_READ:
+        return
+    try:
+        doc = json.loads(raw)
+        if not isinstance(doc, (dict, list)):
+            return
+        text = json.dumps(mask(doc), ensure_ascii=False)
+    except (ValueError, RecursionError):
+        return  # JSON으로 읽지 못하면 마스킹할 수 없으므로 보내지 않음
+    trace.get_current_span().add_event(
+        "request_body_masked",
+        {"body": text[:MAX_SEND], "body_truncated": len(text) > MAX_SEND},
+    )
+
 
 @app.middleware("http")
 async def capture_request_body(request, call_next):
-    # Starlette이 캐시하므로 핸들러도 계속 읽을 수 있음
-    body = await request.body()
-    response = await call_next(request)
-    span = trace.get_current_span()
-    if span.is_recording() and body:
-        text = body[:8192].decode("utf-8", "replace")
-        span.add_event("request_body_masked", {"body": MASKED.sub(r"\1***", text)})
-    return response
+    if "json" in request.headers.get("content-type", ""):
+        # Starlette이 캐시하므로 핸들러도 계속 읽을 수 있음
+        record_request_body(await request.body())
+    return await call_next(request)
 ```
 
 Starlette에서 스트리밍 응답의 바디를 캡처하는 것은 더 복잡하므로, 요청 바디부터 수집하세요.

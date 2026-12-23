@@ -96,7 +96,9 @@ sudo grep EVERYUP_WEB_BASE_URL /opt/everyup-agent/compose.yaml
 
 **해결**: Collector는 `EVERYUP_WEB_BASE_URL`로 Web에 접속합니다. 이 주소는 Collector 컨테이너
 안에서 접근할 수 있어야 합니다. 같은 서버라도 컨테이너 안의 `localhost`는 Web이 아니라 Collector
-자신을 가리킵니다. compose.yaml의 주소를 Compose 서비스명이나 대시보드 서버 IP로 고친 뒤 다시 시작하세요.
+자신을 가리킵니다. Web과 Docker Collector는 Compose 네트워크도 서로 달라, `http://everyup:3001`처럼 Web의 서비스 이름을 써도
+접속하지 못합니다. compose.yaml의 주소를 대시보드 서버의 IP나 도메인(예: `http://<대시보드 서버 IP>:3001`)으로 고친 뒤
+다시 시작하세요.
 
 ```bash
 sudo docker compose \

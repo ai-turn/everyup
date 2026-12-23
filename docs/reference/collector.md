@@ -92,24 +92,24 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 ### Web 연결 (connected mode)
 
 - **`EVERYUP_WEB_SYNC_ENABLED`** · **필수**, 기본값 `false`\
-  Web 등록과 동기화를 켭니다
+  Web 등록과 동기화를 켭니다.
 - **`EVERYUP_WEB_BASE_URL`** · **필수**\
   Docker 호스트에서 접근 가능한 EveryUp Web 주소
 - **`EVERYUP_AGENT_API_KEY`** · **필수**\
-  Docker Collector의 API Key. Web에서 그 서버를 열고 머리말의 **Docker Collector 관리**(⋮) 메뉴에서 **API Key 보기**를 누르면 확인하거나 재발급할 수 있습니다 (이전 이름: `EVERYUP_WEB_ENROLLMENT_TOKEN`)
+  Docker Collector의 API Key. Web에서 그 서버를 열고 머리말의 **Docker Collector 관리**(⋮) 메뉴에서 **API Key 보기**를 누르면 확인하거나 재발급할 수 있습니다 (이전 이름: `EVERYUP_WEB_ENROLLMENT_TOKEN`).
 - **`EVERYUP_WEB_AGENT_ID`**\
-  Web 쪽 agent id. 등록할 때 자동으로 설정됩니다
+  Web 쪽 agent id. 등록할 때 자동으로 설정됩니다.
 - **`EVERYUP_WEB_SYNC_INTERVAL_SECONDS`** · 기본값 `30`\
   서비스·이벤트·호스트 메트릭을 Web에 동기화하는 주기(초)
 - **`EVERYUP_WEB_OTLP_ENDPOINT`**\
-  생성하는 OTel Collector 설정에 넣을 Web의 OTLP 주소(예: `https://everyup.example.com/api/v1/otlp`). `EVERYUP_OTEL_CONFIG_ENABLED`를 켤 때 지정합니다
+  생성하는 OTel Collector 설정에 넣을 Web의 OTLP 주소(예: `https://everyup.example.com/api/v1/otlp`). `EVERYUP_OTEL_CONFIG_ENABLED`를 켤 때 지정합니다.
 
 ### 일반
 
 - **`TZ`** · 기본값 `UTC`\
-  Collector 자체 로그의 시간대(예: `Asia/Seoul`). 동기화되는 데이터에는 항상 시간대 정보가 포함됩니다
+  Collector 자체 로그의 시간대(예: `Asia/Seoul`). 동기화되는 데이터에는 항상 시간대 정보가 포함됩니다.
 - **`EVERYUP_AGENT_NAME`** · 기본값 `everyup-agent`\
-  Docker Collector 이름. 설치기는 Web에 등록된 이름을 넣습니다
+  Docker Collector 이름. 설치기는 Web에 등록된 이름을 넣습니다.
 - **`EVERYUP_SERVICE_NAME`** · 기본값 `local-service`\
   `EVERYUP_HEALTH_URL`로 확인하는 대상과 Collector 자체 이벤트에 붙는 서비스 이름
 - **`EVERYUP_DATA_DIR`** · 기본값 `/data`\
@@ -119,9 +119,9 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 - **`EVERYUP_HTTP_TIMEOUT_SECONDS`** · 기본값 `5`\
   HTTP 요청 timeout(초)
 - **`EVERYUP_ALERT_COOLDOWN_SECONDS`** · 기본값 `300`\
-  같은 대상의 실패를 `audit.jsonl`에 다시 기록하기까지의 최소 간격(초). Web 알림의 반복 간격과는 관계없습니다
+  같은 대상의 실패를 `audit.jsonl`에 다시 기록하기까지의 최소 간격(초). Web 알림의 반복 간격과는 관계없습니다.
 - **`EVERYUP_HEALTH_URL`**\
-  응답을 확인할 절대 URL(단일 대상 모드. 보통은 Docker 탐지를 사용합니다)
+  응답을 확인할 절대 URL. 단일 대상 모드에서 쓰며, 보통은 Docker 탐지를 사용합니다.
 
 ### Docker 탐지와 로그
 
@@ -132,9 +132,11 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 - **`EVERYUP_DOCKER_LOGS_ENABLED`** · 기본값 `true`\
   컨테이너 stdout/stderr 로그를 Web으로 전달
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · 기본값 `100`\
-  컨테이너를 처음 수집할 때 읽는 과거 로그 줄 수. 이후에는 읽지 않은 로그를 모두 읽습니다
+  컨테이너를 처음 수집할 때 읽는 과거 로그 줄 수. 이후에는 읽지 않은 로그를 모두 읽습니다.
 - **`EVERYUP_EXCLUDE`**\
-  탐지에서 제외할 서비스 이름(쉼표로 구분). Compose 서비스 이름, 없으면 컨테이너 이름에 이 값이 들어 있으면 제외합니다
+  탐지에서 제외할 서비스 이름(쉼표로 구분). Compose 서비스 이름, 없으면 컨테이너 이름에 이 값이 들어 있으면 제외합니다.
+- **`EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED`** · 기본값 `false`\
+  [서비스 간 트레이스 연결](../guide/ebpf-observer#correlation) 옵션이 켜져 있다고 진단에 표시합니다. 이 값만으로 기능이 켜지지는 않으므로, eBPF Observer의 `OTEL_EBPF_BPF_CONTEXT_PROPAGATION`과 함께 맞추세요.
 
 ### 호스트 메트릭 (CPU·메모리·디스크·네트워크)
 
@@ -145,11 +147,11 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 - **`EVERYUP_HOST_DISK_PATH`** · 기본값 `/hostfs`\
   디스크 사용량을 계산할 경로
 - **`EVERYUP_HOST_CPU_PERCENT`** · 기본값 `0`\
-  호스트 CPU%가 이 값 이상이면 Collector가 `audit.jsonl`에 기록합니다. 알림은 보내지 않습니다. `0`이면 끕니다(수집에는 영향 없음)
+  호스트 CPU%가 이 값 이상이면 Collector가 `audit.jsonl`에 기록합니다. 알림은 보내지 않습니다. `0`이면 끕니다(수집에는 영향 없음).
 - **`EVERYUP_HOST_MEMORY_PERCENT`** · 기본값 `0`\
-  호스트 메모리%의 기록 임계값. `0`이면 끕니다
+  호스트 메모리%의 기록 임계값. `0`이면 끕니다.
 - **`EVERYUP_HOST_DISK_PERCENT`** · 기본값 `0`\
-  호스트 디스크%의 기록 임계값. `0`이면 끕니다
+  호스트 디스크%의 기록 임계값. `0`이면 끕니다.
 
 호스트 자원 알림은 Web의 [인프라 알림 규칙](/guide/notifications#rules)으로 받습니다.
 
@@ -160,7 +162,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 - **`EVERYUP_OTEL_CONFIG_PATH`** · 기본값 `/etc/everyup/generated/otel-config.yaml`\
   생성한 OTel 설정 파일 위치
 - **`EVERYUP_OTEL_CONF_DIR`** · 기본값 `/etc/everyup/conf.d`\
-  사용자 OTel 설정용으로 예약된 디렉터리. 아직 생성한 설정에 합치지 않습니다
+  사용자 OTel 설정용으로 예약된 디렉터리. 아직 생성한 설정에 합치지 않습니다.
 - **`EVERYUP_OTEL_FILELOG_PATHS`**\
   OTel filelog receiver가 읽을 파일 경로(쉼표로 구분)
 - **`EVERYUP_TELEMETRY_GATEWAY_ENABLED`** · 기본값 `true`\

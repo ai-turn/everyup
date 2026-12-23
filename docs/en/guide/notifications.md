@@ -167,11 +167,11 @@ While `version` is `1`, field names and meanings do not change. Fields may be ad
 | `status` | `firing`, `resolved` (recovery), or `acknowledged` (the [acknowledgement notice](#acknowledge)) |
 | `alertType` | `endpoint` (uptime), `resource` (infrastructure), `log`, `api_request`, `otel_metric`, `system`, `test` |
 | `severity` | `critical`, `warning`, `info` (recoveries are `info`) |
-| `target` | What the alert is about. `type` is `service`, `host`, or `system` |
+| `target` | What the alert is about. `type` is `service`, `host`, or `system`. |
 | `metric`, `value`, `threshold` | Metric name, current value, and threshold for metric rules |
 | `logLevel`, `metadata` | Level and extra details for log and API request alerts |
-| `url` | The EveryUp page for the target. Present only when [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set |
-| `ackUrl` | The page that [acknowledges](#acknowledge) this outage (login required). Present only when there is something to acknowledge and `EVERYUP_PUBLIC_URL` is set |
+| `url` | The EveryUp page for the target. Present only when [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set. |
+| `ackUrl` | The page that [acknowledges](#acknowledge) this outage (login required). Present only when there is something to acknowledge and `EVERYUP_PUBLIC_URL` is set. |
 | `note` | Which send this is in a [repeat](#repeat) series: `최초` (first), `반복 2/6` (repeat 2 of 6), `확인 알림` (acknowledgement notice) |
 
 ## Email (SMTP) {#email}
@@ -187,9 +187,9 @@ carries plain text and a simple HTML version.
 
 | Connection security | Default port | Notes |
 | --- | --- | --- |
-| STARTTLS | 587 | Connects in plain text, then upgrades to TLS. Nothing is sent if the server doesn't offer STARTTLS |
-| TLS | 465 | Encrypted from the start |
-| 암호화 안 함 (No encryption) | 587 | A password is not allowed. Only for relays that accept mail without authentication |
+| STARTTLS | 587 | Connects in plain text, then upgrades to TLS. Nothing is sent if the server doesn't offer STARTTLS. |
+| TLS | 465 | Encrypted from the start. |
+| 암호화 안 함 (No encryption) | 587 | A password is not allowed. Only for relays that accept mail without authentication. |
 
 The password is stored as a secret and masked. One SMTP conversation must finish within 20 seconds, and a slow mail
 server never delays alerts to other channels. Like webhooks, SMTP relays on internal addresses are accepted only with `EVERYUP_ALLOW_PRIVATE_NETWORKS=true`.
@@ -231,11 +231,11 @@ three steps:
 
 | Category | Metrics | Example |
 | --- | --- | --- |
-| **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire |
-| **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold |
-| **로그** (Logs) | 로그 레벨 (log level), API 요청 (API requests, by status code) | An `error` log arrives |
-| **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold |
-| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk) | Disk usage goes above 90% |
+| **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
+| **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold. |
+| **로그** (Logs) | 로그 레벨 (log level), API 요청 (API requests, by status code) | An `error` log arrives. |
+| **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold. |
+| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk) | Disk usage goes above 90%. |
 
 Three infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space)) and the uptime rule
 **인증서 만료 14일 이내** (Certificate expires within 14 days) exist from the start but are turned off.
@@ -262,6 +262,9 @@ While an outage is open, the monitor page shows **이번 장애의 기록** (Thi
 the start (with its cause), each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
 from where, the acknowledgement notice, and the recovery, one line each in time order. There is nothing to set up.
 
+![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){.only-light width=713 height=470}
+![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-dark.webp){.only-dark width=713 height=470}
+
 - **Read-only accounts can acknowledge** ([Users and roles](./users-roles)).
   An acknowledgement made with an API token is recorded as `토큰 <name>` (token &lt;name&gt;).
 - Only the person who acknowledged and admins see **해제** (Withdraw), which undoes the acknowledgement
@@ -285,9 +288,6 @@ When someone acknowledges, the channels that got the alert receive `박지호가
 once. It is on by default; turn it off for all rules with **확인 알림** (Acknowledgement notice) under **환경 설정 › 장애 판정과 확인** (Settings › Outage detection and acknowledgement).
 Repeats stop either way.
 
-![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){.only-light width=713 height=470}
-![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-dark.webp){.only-dark width=713 height=470}
-
 ## Repeat alerts {#repeat}
 
 An uptime rule alerts once when an outage starts and stays quiet until it recovers. To keep alerting until someone
@@ -296,8 +296,8 @@ acknowledges, open the folded **반복 알림** (Repeat alerts) section in step 
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| **주기** (Interval) | 10 minutes | Resend once this long has passed since the last send (1 minute to 24 hours) |
-| **최대 횟수** (Max count) | 6 | How many repeats at most. `0` repeats until recovery |
+| **주기** (Interval) | 10 minutes | Resend once this long has passed since the last send (1 minute to 24 hours). |
+| **최대 횟수** (Max count) | 6 | How many repeats at most. `0` repeats until recovery. |
 
 The folded line reads `확인할 때까지 10분마다, 최대 6회` (“every 10 minutes until acknowledged, at most 6”) or `끔` (off).
 A repeat is the first message with `반복 2/6, 확인 안 됨` (“repeat 2/6, not acknowledged”) in front, sent to the same channels.
@@ -316,8 +316,8 @@ Repeats stop when any of these happens:
 | Note | Meaning |
 | --- | --- |
 | `최초` | First alert of a rule that repeats |
-| `반복 2/6` | Repeat 2 (of at most 6). The last one adds `, 최대 횟수 도달` (max count reached) |
-| `박지호 확인으로 중지 (반복 1/6 뒤)` | Acknowledgement notice: stopped by Park Jiho's acknowledgement after repeat 1/6. With the notice turned off, this is added to the last send's note |
+| `반복 2/6` | Repeat 2 (of at most 6). The last one adds `, 최대 횟수 도달` (max count reached). |
+| `박지호 확인으로 중지 (반복 1/6 뒤)` | Acknowledgement notice: stopped by Park Jiho's acknowledgement after repeat 1/6. With the notice turned off, this is added to the last send's note. |
 | `복구로 중지 (반복 2/6 뒤)` | The recovery alert: stopped by recovery |
 | `점검으로 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
 | `확인 알림` | Acknowledgement notice for a rule that does not repeat |

@@ -18,9 +18,9 @@ straight into the optional header and body capture setup.
 
 | Status | Meaning |
 | --- | --- |
-| **설치 대기** (awaiting install) | The Docker Collector has never reported. Shown in the server list and the setup guide alike |
-| **수신 대기** (waiting) | Nothing has been received yet |
-| **수집 지연** (delayed) | More than ten minutes have passed since the latest receipt |
+| **설치 대기** (awaiting install) | The Docker Collector has never reported. Shown in the server list and the setup guide alike. |
+| **수신 대기** (waiting) | Nothing has been received yet. |
+| **수집 지연** (delayed) | More than ten minutes have passed since the latest receipt. |
 
 After installation, a connection is current when the Docker Collector contacted Web within the last two
 minutes. Configuration is applied when the settings the Docker Collector reports match the requested
@@ -51,6 +51,19 @@ is installed. To reinstall later, use **다시 설치** (Reinstall) in the heade
 The connect buttons on a server's **로그** (Logs), **API 요청** (API requests), **메트릭** (Metrics), and
 **인프라** (Infrastructure) tabs, such as **로그 연결** (Connect logs), handle direct connections only. Connect a
 new app or add data to an app already connected to that server. When you finish, EveryUp opens the app's page.
+
+### Before you choose a collection scope {#collection-scope}
+
+This applies both when you install the Docker Collector and when you connect a capability later.
+
+- **App metrics**: after enabling reception, configure the app or an OpenTelemetry Collector to export them.
+- **Logs and API requests**: selecting either also enables container state collection, which Docker discovery needs.
+- **API requests**: this also installs the [eBPF Observer](./ebpf-observer), which collects response times and traces. It runs
+  with permissions separate from the Docker Collector and finds container processes automatically, so there is no port list to maintain.
+- **Infrastructure**: if the server already sends infrastructure through an OpenTelemetry Collector, you pick one
+  [host metrics source](#host-metrics-source).
+- **Without container state**: apps sending data to the Docker Collector's OTLP gateway (`:4318`) each need a bearer token in their
+  `Authorization` header. See the [Collector networking notes](../reference/collector#networking) for the command and exporter settings.
 
 ## Host metrics source {#host-metrics-source}
 
@@ -144,6 +157,8 @@ A server's **메트릭** (Metrics) tab charts every metric its apps and containe
 their threshold come first. Pick an app or container in the select box at the top left to narrow the tab to it.
 Each app and container page also has its own **메트릭** tab.
 
+### Look at one metric closely
+
 Click the expand button at the top right of a chart to open that metric on its own and adjust these controls:
 
 - **Attribute 필터** (Attribute filters): enter a key, value and value type, then click **필터 적용** (Apply filter). All conditions must match, with up to eight conditions. String `"1"` and number `1` are distinct.
@@ -151,17 +166,24 @@ Click the expand button at the top right of a chart to open that metric on its o
 - **원값** (Raw value) and **초당 증가량** (Increase per second): available in the individual view of a sum, which opens with the increase per second. The increase is calculated only for monotonic sums. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
 
 The period, target, individual view, filters, series selection and value mode are stored in the URL.
-Periods are relative to the time the page opens. A histogram's **선택한 시리즈의 기간 분포**
+Periods are relative to the time the page opens.
+
+### Histogram distributions
+
+A histogram's **선택한 시리즈의 기간 분포**
 (Selected series distribution over the period) uses the same filters, series and time window as the chart.
 The line shows the p95 of each received point; distribution p50, p95 and p99 come from stored buckets.
-Chart summary averages are averages of the displayed points.
+
+### When the increase per second is available
 
 Rate calculation requires the SDK's aggregation temporality, monotonic flag and start timestamp.
 Instances must identify distinct resources, for example with `service.instance.id`. Use raw values for sums received by earlier versions, which did not store these fields.
 Points with missing starts, detected resets or overlaps have no rate. Alert thresholds remain based on raw values.
 See the [OpenTelemetry metrics data model](https://opentelemetry.io/docs/specs/otel/metrics/data-model/) for the underlying semantics.
 
-Charts show the latest 5,000 points of the selected series. Narrow the period or attribute filters when
+### Display limits
+
+Charts show the latest 5,000 points of the selected series, and summary averages are based on the displayed points. Narrow the period or attribute filters when
 this limit is exceeded. Distributions cover the selected series over the full query period, but show a
 limit message instead of statistics when more than 50,000 points match.
 

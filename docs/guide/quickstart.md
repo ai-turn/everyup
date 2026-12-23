@@ -92,10 +92,10 @@ Collector로 보냅니다. Docker를 쓰지 않아도 연결할 수 있고, 필�
 
 | 데이터 | 탭과 버튼 |
 | --- | --- |
-| 로그 |  **로그** 탭 › **로그 연결** |
-| API 요청·트레이스 |  **API 요청** 탭 › **API 요청 연결** |
-| 앱 메트릭 |  **메트릭** 탭 › **메트릭 연결** |
-| 서버 자원 |  **인프라** 탭 › **인프라 연결** |
+| 로그 | **로그** 탭 › **로그 연결** |
+| API 요청·트레이스 | **API 요청** 탭 › **API 요청 연결** |
+| 앱 메트릭 | **메트릭** 탭 › **메트릭 연결** |
+| 서버 자원 | **인프라** 탭 › **인프라 연결** |
 
 서버의 **개요** 탭에 있는 같은 이름의 버튼을 눌러도 그 탭으로 옮기면서 같은 대화 상자가 열립니다. 대화 상자의 첫 줄
 **적용 범위**에는 연결이 어디에 적용되고 앱이나 서버에서 무엇을 해야 하는지가 적혀 있습니다. 연결하면 데이터 전송 주소와
@@ -130,27 +130,12 @@ Linux Docker 호스트에 모니터링 번들(Docker Collector와 필요한 구�
 
 | 수집 범위 | 수집·수신 기능 | 설치되는 구성 요소 |
 |---|---|---|
-| **전체** | 컨테이너 상태·로그·인프라·API 요청 수집, OTLP 메트릭 수신 | Docker Collector, eBPF Observer |
+| **전체** | 컨테이너 상태·로그·인프라·API 요청 수집, OTLP 메트릭 수신 | Docker Collector, [eBPF Observer](./ebpf-observer) |
 | **기본** | 컨테이너 상태, 로그 | Docker Collector |
-| **사용자 지정** | 고른 기능만 (권한도 그만큼만) | Docker Collector. API 요청을 고르면 eBPF Observer도 |
+| **사용자 지정** | 고른 기능만 (권한도 그만큼만) | Docker Collector(API 요청을 고르면 eBPF Observer 포함) |
 
-앱 메트릭은 수신 기능을 켠 뒤 앱이나 OpenTelemetry Collector에서 전송하도록 설정해야 합니다.
-로그나 API 요청을 선택하면 Docker 탐색에 필요한 컨테이너 상태 수집도 함께 켜집니다.
-
-서버에 이미 OpenTelemetry Collector로 인프라를 연결했다면, 설치 창이 **호스트 지표 출처**를 하나 고르게 합니다.
-같은 호스트의 CPU·메모리·디스크를 두 번 수집하지 않기 위해서입니다. 자세한 내용은
-[호스트 지표 출처](./monitoring-setup#host-metrics-source)에 있습니다.
-
-[eBPF Observer](./ebpf-observer)는 앱을 고치지 않고 API 요청의 응답 시간과 트레이스를 수집하는
-구성 요소입니다. Docker Collector와 권한이 분리되어 실행되고, 컨테이너 프로세스를 자동으로
-찾으므로 포트 목록을 관리할 필요가 없습니다.
-
-::: details 사용자 지정 프로필에서 컨테이너 상태를 빼는 경우
-컨테이너 상태 수집을 선택하지 않은 프로필(예: 메트릭 전용)에서 앱 데이터를 Docker Collector의
-OTLP 게이트웨이(`:4318`)로 보낸다면 서비스별 bearer 토큰이 필요합니다. 앱마다 토큰을 발급해
-`Authorization` 헤더에 설정하세요. 발급 명령과 설정 예시는
-[Collector 네트워킹 안내](../reference/collector#networking)에 있습니다.
-:::
+**사용자 지정**을 고르거나 이미 OpenTelemetry Collector로 인프라를 연결한 서버라면
+[수집 범위를 고를 때 알아 둘 것](./monitoring-setup#collection-scope)을 먼저 확인하세요.
 
 선택을 마치면 다음과 같은 설치 명령이 표시됩니다.
 
