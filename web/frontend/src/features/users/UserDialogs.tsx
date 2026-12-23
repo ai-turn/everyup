@@ -33,7 +33,7 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
     <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
       <h2 id={`${id}-title`} className="type-section-title text-text">{title}</h2>
       {/* ✕의 글리프가 본문 글자 열 끝에 오도록 버튼의 안쪽 여백만큼 밖으로 뺀다. */}
-      <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onDismiss} disabled={busy} />
+      <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onDismiss} disabled={busy} />
     </div>
     <div className="modal-body">
     <fieldset className="min-w-0 space-y-heading p-6">
@@ -79,7 +79,7 @@ export function RadioOption({ name, value, checked, onChange, title, description
 }) {
   const id = useId();
   return (
-    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-hover-fill">
+    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-hover-fill active:bg-press-fill">
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
         data-autofocus={autoFocus && checked ? true : undefined} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
       <OptionText title={<span id={`${id}-title`}>{title}</span>} description={description} descriptionId={`${id}-description`} />

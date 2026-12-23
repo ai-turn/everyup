@@ -73,7 +73,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
           <h2 id="agent-api-key-title" className="min-w-0 break-words type-section-title text-text">
             {agentName} · API Key
           </h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onClose} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
         </div>
 
         <div className="modal-body p-6 space-y-item">

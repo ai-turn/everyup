@@ -144,7 +144,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
                 onClick={onSelectDate ? () => select(index) : undefined}
                 onMouseEnter={() => setHoveredIndex(index)}
                 className={`flex h-full min-w-0 flex-1 items-end rounded-xs ${onSelectDate ? 'cursor-pointer' : 'cursor-default'} ${
-                  date === selectedDate ? 'outline-2 outline-offset-1 outline-text' : index === hoveredIndex ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`}
+                  date === selectedDate ? 'outline-2 outline-offset-0 outline-text' : index === hoveredIndex ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`}
               >
                 <span className={`w-full rounded-xs ${SLOT_CLASS[kinds[index]]}`} />
               </div>

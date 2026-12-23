@@ -45,6 +45,9 @@
      글자 대비가 4.5:1 아래로 떨어졌다. 누름(active)은 버튼 안에서 한 단 더 간다. */
   --color-crit-hover: color-mix(in srgb, var(--crit) 88%, var(--text));
   --color-crit-active: color-mix(in srgb, var(--crit) 78%, var(--text));
+  /* 꺼진 스위치 트랙(bg-control)의 hover·누름. 켜진 트랙은 위의 accent-hover·accent-active다. */
+  --color-control-hover: color-mix(in srgb, var(--control-border) 88%, var(--text));
+  --color-control-active: color-mix(in srgb, var(--control-border) 78%, var(--text));
   --color-focus: var(--focus);
   --color-crit: var(--crit);
   --color-crit-text: var(--crit-text);
@@ -84,6 +87,7 @@
   --color-edge: var(--edge);
   --color-highlight: var(--highlight);
   --color-hover-fill: var(--hover-fill);
+  --color-press-fill: var(--press-fill);
   /* 그림자는 단을 말할 뿐이다(DESIGN.md §3.5). 카드·올라온 면은 안쪽 1px edge(레이아웃을 밀지 않는 테두리) + 안쪽 위쪽 1px highlight + 바깥 그림자,
      떠 있는 면은 바깥 1px edge + 그림자다. Tailwind의 크기 이름(shadow-sm·md·lg)은 쓰지 않는다. */
   --shadow-card: inset 0 0 0 1px var(--edge), inset 0 1px 0 0 var(--highlight), var(--card-drop);
@@ -204,6 +208,10 @@
 @utility table-row-link {
   &:has(:is(a, button)[data-row-link]) {
     cursor: pointer;
+    /* 누름은 두 줄 목록·로그 행과 같은 surface-active다. 행 안의 다른 조작(체크 상자, 버튼, 링크)을 누를 때는 행이 반응하지 않는다. */
+    &:active:not(:has(:is(a, button, label, input):not([data-row-link]):active)) {
+      background-color: var(--color-surface-active) !important;
+    }
   }
   /* Button의 pointer-events:none이 비활성 영역의 클릭을 행에 넘기지 않게 한다. */
   & button:disabled {
@@ -558,7 +566,8 @@ a.flex[data-row-link]::after {
     background-color: var(--surface-hover);
     --field-border: var(--border);
   }
-  &[aria-invalid='true'] {
+  &[aria-invalid='true'],
+  &:has(> input[aria-invalid='true']) {
     --field-border: var(--crit);
   }
   &[data-warn] {
@@ -600,6 +609,12 @@ body {
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+
+  /* 누를 수 있는 것은 손가락 커서다(Tailwind 4의 기본은 화살표). 컴포넌트마다 cursor-pointer를 붙인 버튼과 아닌 버튼이 섞여 있었다.
+     이미 고른 탭·칸처럼 눌러도 바뀌지 않는 것은 컴포넌트가 cursor-default로 돌린다. */
+  :where(button, summary, [role='button'], [role='option'], label:has(input:is([type='checkbox'], [type='radio']):enabled)):not(:disabled, [aria-disabled='true']) {
+    cursor: pointer;
   }
 
   /* 링 색을 처음부터 focus로 둔다. 기본값(currentColor)이면 transition-colors(outline-color 포함)가 포커스 순간 링을
@@ -732,6 +747,12 @@ body {
       background-image: linear-gradient(var(--raised-top), var(--raised));
       box-shadow: inset 0 0 0 1px var(--control-border), inset 0 1px 0 0 var(--highlight), var(--raised-drop);
     }
+  }
+
+  /* 누름. 카드 안의 다른 조작(체크 상자, 버튼)을 누를 때는 카드가 반응하지 않는다. */
+  .card-interactive:active:not(:has(:is(button, label, input, [role='slider']):active)) {
+    background-color: var(--color-surface-active);
+    background-image: none;
   }
 }
 

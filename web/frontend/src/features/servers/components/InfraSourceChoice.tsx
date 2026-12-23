@@ -24,14 +24,14 @@ export function InfraSourceChoice({ value, onChange, descriptions, error, curren
       <legend className="type-label text-text">호스트 지표 출처</legend>
       {/* 제출할 때 생기는 문장이라 바로 알린다(role=alert). 첫 선택지로 옮긴 포커스에서는 묶음의 설명으로 다시 읽힌다. */}
       {error && <p id={errorId} role="alert" className="type-body text-crit-text">{error}</p>}
-      {(['docker', 'otel'] as const).map((source) => (
-        <label key={source} className="-mx-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-3 py-2 hover:bg-hover-fill">
+      <div>{(['docker', 'otel'] as const).map((source) => (
+        <label key={source} className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-hover-fill active:bg-press-fill">
           <input type="radio" name="infrastructure-source" value={source} checked={value === source} onChange={() => onChange(source)}
             className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
           <OptionText title={!current ? NAME[source] : source === current ? `${NAME[source]} 유지` : `${NAME[source]}로 변경`}
             description={descriptions[source]} />
         </label>
-      ))}
+      ))}</div>
     </fieldset>
   );
 }

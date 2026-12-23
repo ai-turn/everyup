@@ -17,6 +17,8 @@ interface TooltipProps {
    * 글자만 자를 때는 아래 `Truncate`가 이 모드를 감싼다.
    */
   overflow?: boolean;
+  /** 위에 두면 이웃을 가리는 자리(메뉴 항목)만 옆으로 연다. */
+  placement?: 'top' | 'left';
 }
 
 export function TooltipProvider({ children }: { children: ReactNode }) {
@@ -24,8 +26,8 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
 }
 
 /** DOM 래퍼를 추가하지 않아 표 셀·말줄임·flex 배치를 유지한다. */
-export function Tooltip({ content, children, focusable = false, overflow = false }: TooltipProps) {
-  return content ? <TooltipHint content={content} focusable={focusable} overflow={overflow}>{children}</TooltipHint> : children;
+export function Tooltip({ content, children, focusable = false, overflow = false, placement = 'top' }: TooltipProps) {
+  return content ? <TooltipHint content={content} focusable={focusable} overflow={overflow} placement={placement}>{children}</TooltipHint> : children;
 }
 
 const CLAMP = { 1: 'block truncate', 2: 'line-clamp-2 wrap-anywhere', 3: 'line-clamp-3 wrap-anywhere' } as const;
@@ -80,7 +82,7 @@ function focusEnteredModal(event?: Event) {
   return modal !== null && !(event.relatedTarget instanceof Node && modal.contains(event.relatedTarget));
 }
 
-function TooltipHint({ content, children, focusable, overflow }: Required<Omit<TooltipProps, 'content'>> & { content: string }) {
+function TooltipHint({ content, children, focusable, overflow, placement }: Required<Omit<TooltipProps, 'content'>> & { content: string }) {
   const [open, setOpen] = useState(false);
   const { refs: { setReference, setFloating }, elements, floatingStyles, context, middlewareData } = useFloating<HTMLElement>({
     open,
@@ -92,7 +94,7 @@ function TooltipHint({ content, children, focusable, overflow }: Required<Omit<T
       if (!nextOpen && event instanceof KeyboardEvent && event.key === 'Escape') event.preventDefault();
       setOpen(nextOpen);
     },
-    placement: 'top',
+    placement,
     strategy: 'fixed',
     middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 }), hide()],
     whileElementsMounted: autoUpdate,

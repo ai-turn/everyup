@@ -8,7 +8,7 @@ import {
   ResponsiveContainer, BarChart, Bar, ReferenceArea,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, EmptyState, ExpandToggle, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, Truncate, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, ExpandToggle, FOLD_SUMMARY, FoldChevron, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, Truncate, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartSkeleton, formatAxisValue, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, SELECTED_AREA, type TooltipPayloadItem,
@@ -167,7 +167,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
         tabIndex={0}
         role="group"
         aria-label="로그 발생량 차트. 좌우 화살표로 구간을 고르고 Enter로 그 구간 로그만 봅니다."
-        className="rounded-lg"
+        className="rounded-lg focus-visible:-outline-offset-2"
         data-plot
         onKeyDown={onKeyDown}
         onBlur={() => setKbd(null)}
@@ -241,7 +241,7 @@ function LogRow({ logs, dated, onOpenTrace, onFilterAttribute }: {
   // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자는 자기 면이 있어, 행까지 채우면 라이트에서 그 경계와 hover가 사라진다.
   return (
     <div
-      className={`${LOG_ROW} ${canExpand ? 'cursor-pointer' : ''} ${canExpand && !expanded ? 'hover:bg-surface-hover' : ''}`}
+      className={`${LOG_ROW} ${canExpand ? 'cursor-pointer' : ''} ${canExpand && !expanded ? 'hover:bg-surface-hover active:not-has-[:is(a,button):active]:bg-surface-active' : ''}`}
       onClick={canExpand ? () => setExpanded(v => !v) : undefined}
     >
       {/* 시각이 앞서 목록이 시간순으로 읽힌다. 개요의 최근 로그와 같은 한 줄 행이다(LogLine). 줄 끝의 트레이스·펼침 자리는
@@ -323,8 +323,8 @@ function LogDetails({ log, onFilterAttribute }: { log: LogEntry; onFilterAttribu
         </div>
       )}
       {/* The same fields again plus anything nested — closed, since the lists above already read it. */}
-      {log.metadata && <details>
-        <summary className="cursor-pointer py-1 type-caption text-text-faint max-sm:py-3">원본 JSON</summary>
+      {log.metadata && <details className="group">
+        <summary className={FOLD_SUMMARY}>원본 JSON<FoldChevron /></summary>
         <pre className="mt-intra text-xs/5 font-mono text-text-muted surface-sunken px-3 cell whitespace-pre-wrap break-all">
           {JSON.stringify(log.metadata, null, 2)}
         </pre>
