@@ -26,10 +26,12 @@ func parseLatencyMs(s string) float64 {
 	return float64(d) / float64(time.Millisecond)
 }
 
-type AgentRepository struct{}
+type AgentRepository struct {
+	closedDays *closedDayCache
+}
 
 func NewAgentRepository() *AgentRepository {
-	return &AgentRepository{}
+	return &AgentRepository{closedDays: &closedDayCache{agents: map[string]*closedDays{}}}
 }
 
 func (r *AgentRepository) UpsertAgent(agent models.Agent) error {
@@ -363,6 +365,8 @@ func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, s
 	if observedAt.IsZero() {
 		observedAt = time.Now()
 	}
+	// After the commit, also on error: forgetting a count is always safe.
+	defer r.closedDays.forgetIfClosed(agentID, observedAt)
 	return Transaction(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`UPDATE agents SET last_seen_at = ?, updated_at = ? WHERE id = ?`, observedAt, time.Now(), agentID); err != nil {
 			return err
@@ -840,78 +844,6 @@ ORDER BY recorded_at`,
 	return models.ResponseHistory{Points: points, P95Ms: checkP95(all)}, nil
 }
 
-// GetServiceUptimeByDay returns per-day uptime percentages for up to `days` days.
-// Day grouping is done in Go, not SQL: recorded_at is stored as an RFC3339 string
-// with a timezone offset, which SQLite's date() can't parse (returns NULL, so a
-// SQL date() filter drops every row). Scanning time.Time and bucketing by local
-// calendar date here matches how the bar chart reads days.
-func (r *AgentRepository) GetServiceUptimeByDay(agentID, key string, days int) ([]models.ServiceUptimeDay, error) {
-	since := time.Now().AddDate(0, 0, -days)
-	return uptimeByDay(`
-SELECT healthy, recorded_at
-FROM agent_service_history
-WHERE agent_id = ? AND key = ? AND recorded_at >= ?
-ORDER BY recorded_at`,
-		agentID, key, since)
-}
-
-// GetAgentUptimeByDay rolls daily uptime up across every service of one agent
-// (project dashboard: 30-day uptime KPI + 90-day calendar).
-func (r *AgentRepository) GetAgentUptimeByDay(agentID string, days int) ([]models.ServiceUptimeDay, error) {
-	since := time.Now().AddDate(0, 0, -days)
-	return uptimeByDay(`
-SELECT healthy, recorded_at
-FROM agent_service_history
-WHERE agent_id = ? AND recorded_at >= ?
-ORDER BY recorded_at`,
-		agentID, since)
-}
-
-func uptimeByDay(query string, args ...interface{}) ([]models.ServiceUptimeDay, error) {
-	rows, err := DB.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	type acc struct {
-		healthy int
-		total   int
-	}
-	byDay := make(map[string]*acc)
-	order := make([]string, 0)
-	for rows.Next() {
-		var healthy int
-		var recordedAt time.Time
-		if err := rows.Scan(&healthy, &recordedAt); err != nil {
-			return nil, err
-		}
-		day := recordedAt.Format("2006-01-02")
-		a, ok := byDay[day]
-		if !ok {
-			a = &acc{}
-			byDay[day] = a
-			order = append(order, day)
-		}
-		a.total++
-		a.healthy += healthy
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	out := make([]models.ServiceUptimeDay, 0, len(order))
-	for _, day := range order {
-		a := byDay[day]
-		d := models.ServiceUptimeDay{Date: day, HealthyChecks: a.healthy, TotalChecks: a.total}
-		if a.total > 0 {
-			d.UptimePct = float64(a.healthy) * 100.0 / float64(a.total)
-		}
-		out = append(out, d)
-	}
-	return out, nil
-}
-
 // GetAgentIncidents derives unhealthy episodes per service from
 // agent_service_history: a run of healthy=0 checks is one incident, closed by
 // the first healthy check after it. Newest first, capped at limit. An open episode
@@ -936,76 +868,91 @@ func (r *AgentRepository) agentIncidents(agentID string, days, limit int) ([]mod
 	if err != nil {
 		return nil, err
 	}
+	targets, args := checkTargets(agentID, "")
 	since := time.Now().AddDate(0, 0, -days)
-	query := `
-SELECT h.agent_id, COALESCE(a.server_id, ''), h.key, COALESCE(s.name, h.key), h.healthy, h.recorded_at
-FROM agent_service_history h
-LEFT JOIN agent_services s ON s.agent_id = h.agent_id AND s.key = h.key
-LEFT JOIN agents a ON a.id = h.agent_id
-WHERE h.recorded_at >= ?`
-	args := []any{since}
-	if agentID != "" {
-		query += ` AND h.agent_id = ?`
-		args = append(args, agentID)
-	}
-	query += ` ORDER BY h.agent_id, h.key, h.recorded_at`
-
-	rows, err := DB.Query(query, args...)
+	// Only failed checks are read; next_id tells whether the check after one failed too. An open
+	// outage can hold months of failures, so it contributes just its latest one (down_since has its start).
+	rows, err := DB.Query(targets+`,
+f(agent_id, key, name, id, recorded_at) AS (
+	SELECT k.agent_id, k.key, s.name, h.id, h.recorded_at
+	FROM k LEFT JOIN agent_services s ON s.agent_id = k.agent_id AND s.key = k.key
+	CROSS JOIN agent_service_history h INDEXED BY idx_ash_failed
+	WHERE h.healthy = 0 AND h.agent_id = k.agent_id AND h.key = k.key
+	  AND h.recorded_at >= ? AND h.recorded_at < COALESCE(s.down_since, '~')
+	UNION ALL
+	SELECT s.agent_id, s.key, s.name, h.id, h.recorded_at
+	FROM agent_services s CROSS JOIN agent_service_history h ON h.id = (
+		SELECT l.id FROM agent_service_history l INDEXED BY idx_ash_failed
+		WHERE l.healthy = 0 AND l.agent_id = s.agent_id AND l.key = s.key
+		ORDER BY l.recorded_at DESC, l.id LIMIT 1)
+	WHERE s.down_since IS NOT NULL AND s.agent_id IN (SELECT agent_id FROM k) AND h.recorded_at >= ?
+)
+SELECT f.agent_id, COALESCE(a.server_id, ''), f.key, COALESCE(f.name, f.key), f.id, f.recorded_at, (
+	SELECT n.id FROM agent_service_history n INDEXED BY idx_ash_agent_key_time
+	WHERE n.agent_id = f.agent_id AND n.key = f.key AND n.recorded_at > f.recorded_at
+	ORDER BY n.recorded_at, n.id DESC LIMIT 1)
+FROM f LEFT JOIN agents a ON a.id = f.agent_id
+ORDER BY f.agent_id, f.key, f.recorded_at, f.id DESC`, append(args, since, since)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	incidents := make([]models.AgentIncident, 0)
-	var open *models.AgentIncident
-	prevAgent, prevKey := "", ""
+	// episode is one run of failed checks; endID is the healthy check that closed it.
+	type episode struct {
+		models.AgentIncident
+		endID sql.NullInt64
+	}
+	incidents := make([]episode, 0)
 	for rows.Next() {
-		var agent, serverID, key, name string
-		var healthy int
-		var recordedAt time.Time
-		if err := rows.Scan(&agent, &serverID, &key, &name, &healthy, &recordedAt); err != nil {
+		var in models.AgentIncident
+		var id int64
+		var next sql.NullInt64
+		if err := rows.Scan(&in.AgentID, &in.ServerID, &in.Key, &in.ServiceName, &id, &in.StartedAt, &next); err != nil {
 			return nil, err
 		}
-		if agent != prevAgent || key != prevKey {
-			// group boundary: an episode still open for the previous one stays active
-			if open != nil {
-				incidents = append(incidents, *open)
-				open = nil
+		if n := len(incidents) - 1; n >= 0 {
+			last := &incidents[n]
+			// The same run: this is the check after the last one, or a duplicate report of it.
+			if last.AgentID == in.AgentID && last.Key == in.Key && (!last.endID.Valid || last.endID.Int64 == id || last.endID == next) {
+				last.endID = next
+				continue
 			}
-			prevAgent, prevKey = agent, key
 		}
-		switch {
-		case healthy == 0 && open == nil:
-			open = &models.AgentIncident{AgentID: agent, ServerID: serverID, Key: key, ServiceName: name, StartedAt: recordedAt, Active: true}
-		case healthy == 1 && open != nil:
-			ended := recordedAt
-			open.EndedAt = &ended
-			open.DurationSec = int64(ended.Sub(open.StartedAt).Seconds())
-			open.Active = false
-			incidents = append(incidents, *open)
-			open = nil
-		}
+		incidents = append(incidents, episode{in, next})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if open != nil {
-		incidents = append(incidents, *open)
-	}
+	rows.Close()
 	now := time.Now()
 	for i := range incidents {
-		if incidents[i].Active {
-			if start, ok := outages[[2]string{incidents[i].AgentID, incidents[i].Key}]; ok {
-				incidents[i].StartedAt = start
-			}
-			incidents[i].DurationSec = int64(now.Sub(incidents[i].StartedAt).Seconds())
+		if incidents[i].endID.Valid {
+			continue
 		}
+		incidents[i].Active = true
+		if start, ok := outages[[2]string{incidents[i].AgentID, incidents[i].Key}]; ok {
+			incidents[i].StartedAt = start
+		}
+		incidents[i].DurationSec = int64(now.Sub(incidents[i].StartedAt).Seconds())
 	}
 	sort.Slice(incidents, func(i, j int) bool { return incidents[i].StartedAt.After(incidents[j].StartedAt) })
 	if len(incidents) > limit {
 		incidents = incidents[:limit]
 	}
-	return incidents, nil
+	out := make([]models.AgentIncident, 0, len(incidents))
+	for _, in := range incidents {
+		if in.endID.Valid {
+			var ended time.Time
+			if err := DB.QueryRow(`SELECT recorded_at FROM agent_service_history WHERE id = ?`, in.endID.Int64).Scan(&ended); err != nil {
+				return nil, err
+			}
+			in.EndedAt = &ended
+			in.DurationSec = int64(ended.Sub(in.StartedAt).Seconds())
+		}
+		out = append(out, in.AgentIncident)
+	}
+	return out, nil
 }
 
 // GetServiceKeyEvents returns agent_events filtered to a specific service key.
