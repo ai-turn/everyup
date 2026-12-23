@@ -27,8 +27,8 @@ next to the list.
 
 | Field | Description |
 | --- | --- |
-| **이름** (Name) | Shown to other users. The invitee can change it when accepting |
-| **이메일** (Email) | Used as the login ID. No email is sent |
+| **이름** (Name) | Shown to other users. The invitee can change it when accepting. |
+| **이메일** (Email) | Used as the login ID. No email is sent. |
 | **역할** (Role) | Defaults to **읽기 전용** (Read-only) |
 | **초대 방식** (Invite method) | **초대 링크** (Invite link, recommended) or **임시 비밀번호** (Temporary password) |
 

@@ -29,7 +29,7 @@ In **환경 설정** (Settings), open **API 토큰** (API tokens) and click **�
 
 | Field | Description |
 | --- | --- |
-| **이름** (Name) | Where it is used (e.g. `ci-deploy`). The audit log shows it as `토큰 ci-deploy` |
+| **이름** (Name) | Where it is used (e.g. `ci-deploy`). The audit log shows it as `토큰 ci-deploy`. |
 | **범위** (Scope) | **읽기** (Read) by default |
 | **만료** (Expiry) | 7 days, 30 days, **90 days** (default), 1 year, none |
 

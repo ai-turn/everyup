@@ -9,19 +9,29 @@ containers again as uptime monitors.
 
 Open a server from **서버** (Servers), click **업타임 모니터 추가** (Add uptime monitor) on its **업타임** (Uptime) tab, fill in the fields below, and click **추가** (Add).
 On a server with nothing connected yet, the same button is on its **개요** (Overview) tab. Nothing is installed on the server.
+Tick **장애가 생기면 알림** (Alert on outage) to create an [alert rule](#alerts) for this monitor too. It is off by default.
 
 | Field | Description |
 | --- | --- |
 | **이름** (Name) | Shown on screen and in alerts |
-| **방식** (Type) | **HTTP**, **TCP**, **Ping (ICMP)**, or [**하트비트** (Heartbeat)](#heartbeat). It cannot be changed later |
+| **방식** (Type) | **HTTP**, **TCP**, **Ping (ICMP)**, or [**하트비트** (Heartbeat)](#heartbeat). It cannot be changed later. |
 | **URL** | For HTTP, the full address to check (e.g. `https://api.example.com/health`) |
-| **호스트** (Host), **포트** (Port) | For TCP, the host and port to connect to (default 443). Ping takes only a host |
-| **확인 주기** (Check interval) | In seconds. Default 30, minimum 5 |
-| **기대 상태 코드** (Expected status code) | An HTTP response passes when its code matches this value. Default 200 |
-| **타임아웃** (Timeout) | A check fails if there is no response in this time. Default 5 seconds |
+| **호스트** (Host), **포트** (Port) | For TCP, the host and port to connect to (default 443). Ping takes only a host. |
+| **확인 주기** (Check interval) | In seconds. Default 30, minimum 5. |
+| **기대 상태 코드** (Expected status code) | An HTTP response passes when its code matches this value. Default 200. |
+| **타임아웃** (Timeout) | A check fails if there is no response in this time. Default 5 seconds. |
 
 A TCP check passes when the connection succeeds.
 A ping check passes when one echo request gets a reply within the timeout.
+
+::: tip If Ping fails, check socket permissions
+Ping uses an unprivileged ICMP socket, so it needs no root. Docker 20.10 and later allow this socket
+in containers, so it works in the shipped image without extra setup. If another runtime such as
+Kubernetes reports **Ping을 보낼 권한이 없습니다** (Not permitted to send pings), include the container's group (GID 1000 in the
+default image) in the kernel setting `net.ipv4.ping_group_range`. Windows offers no such socket, so a
+binary run directly on Windows fails with **이 환경에서는 Ping을 보낼 수 없습니다** (Ping is not available here);
+run ping monitors from the Docker image.
+:::
 
 ### HTTP advanced settings {#http-advanced}
 
@@ -30,7 +40,7 @@ setting that differs from the default is summarized next to **고급**.
 
 | Field | Description |
 | --- | --- |
-| **응답 키워드** (Response keyword) | The response body **있어야 함** (must contain) or **없어야 함** (must not contain) this text |
+| **응답 키워드** (Response keyword) | The response body **있어야 함** (must contain) or **없어야 함** (must not contain) this text. |
 | **메서드** (Method) | `GET` (default), `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
 | **헤더** (Headers) | One `Name: value` per line (e.g. `Authorization: Bearer …`) |
 | **본문** (Body) | Request body sent with `POST`, `PUT`, `PATCH`, or `DELETE` |
@@ -65,15 +75,6 @@ Link-local addresses
 `100.100.100.200`) are always rejected. Without the setting, entering an internal address makes the
 add form explain how to enable it. Monitor internal services that the Web container cannot reach
 with the [Docker Collector](./quickstart#docker).
-
-::: tip If Ping fails, check socket permissions
-Ping uses an unprivileged ICMP socket, so it needs no root. Docker 20.10 and later allow this socket
-in containers, so it works in the shipped image without extra setup. If another runtime such as
-Kubernetes reports **Ping을 보낼 권한이 없습니다** (Not permitted to send pings), include the container's group (GID 1000 in the
-default image) in the kernel setting `net.ipv4.ping_group_range`. Windows offers no such socket, so a
-binary run directly on Windows fails with **이 환경에서는 Ping을 보낼 수 없습니다** (Ping is not available here);
-run ping monitors from the Docker image.
-:::
 
 ## Status and management
 
@@ -126,8 +127,8 @@ job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp
 2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).
 3. Copy the **신호 주소** (Signal URL) from the monitor page and call it at the end of the job. **명령 예시** (Command examples) has ready-to-copy curl and crontab lines.
 
-![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-light.webp){.only-light width=713 height=268}
-![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=713 height=268}
+![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-light.webp){.only-light width=713 height=280}
+![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=713 height=280}
 
 ```sh
 # Send a signal when the 03:00 backup succeeds
@@ -136,9 +137,9 @@ job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp
 
 | Call | Meaning |
 | --- | --- |
-| `…/push/<token>` | The job finished normally |
-| `…/push/<token>/fail` or `?status=fail` | The job failed. An outage is recorded at once |
-| `?msg=backup%202GB` | Attach a short message (up to 200 characters), shown with the latest signal and in the outage history |
+| `…/push/<token>` | The job finished normally. |
+| `…/push/<token>/fail` or `?status=fail` | The job failed. An outage is recorded at once. |
+| `?msg=backup%202GB` | Attach a short message (up to 200 characters), shown with the latest signal and in the outage history. |
 
 Both GET and POST work. The token in the URL is the only credential, so keep it private. If it
 leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops working at once. Each URL accepts up to 30 calls a minute.
@@ -151,10 +152,13 @@ leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops worki
   response time chart is missing, since a heartbeat has no response time.
 - Signals sent while the monitor is **일시정지** (Paused) get `200` and are not recorded, so the job does not fail.
 
-## Getting outage alerts
+## Getting outage alerts {#alerts}
 
 An uptime monitor that goes down sends nothing unless an [alert rule](./notifications#rules)
-matches it. A rule with the **업타임** (Uptime) category and an empty **대상** (Target)
+matches it. Ticking **장애가 생기면 알림** (Alert on outage) when you add a monitor creates a rule for it that
+alerts every enabled channel once when it goes down and once when it recovers.
+
+You do not need a rule per monitor. A rule with the **업타임** (Uptime) category and an empty **대상** (Target)
 applies to every uptime monitor and container.
 
 ## Certificate expiry alerts {#cert-expiry}

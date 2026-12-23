@@ -11,13 +11,13 @@ summary row on the settings page shows how many events the last 24 hours had, an
 
 | Column | Content |
 | --- | --- |
-| **시각** (Time) | Hours, minutes and seconds. Rows are grouped under their date; hover for the full timestamp |
+| **시각** (Time) | Hours, minutes and seconds. Rows are grouped under their date; hover for the full timestamp. |
 | **누가** (Who) | A user's name, `토큰 <name>` (an API token, with its creator below), or `시스템` (system) |
 | **무엇을** (What) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
 | **출처** (Source) | The IP the request came from |
 
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
+![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
+![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
 
 Rows with changed fields expand on click and show **only the changed fields** as field, before and after.
 

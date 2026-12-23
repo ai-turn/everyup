@@ -3,18 +3,15 @@
 EveryUp은 서비스 상태, 로그, API 요청, 서버 자원을 한곳에서 확인하는 셀프호스팅 모니터링 도구입니다.
 장애가 난 대상과 수집이 지연된 대상을 먼저 확인하고, 반복 오류와 요청 추이를 따라 문제를 조사할 수 있습니다.
 
-대시보드 서버에서 **Web**을 실행한 뒤, 필요한 기능마다 모니터링 대상을 직접 연결하세요.
-공개 URL·TCP 포트는 [업타임 모니터](./uptime-monitors)로 확인하고, 앱의 로그·API 요청·메트릭은
-[OpenTelemetry로 직접 연결](./monitoring-setup#direct-otel)합니다. 서버 자원은 표준 OpenTelemetry
-Collector로 보냅니다. Linux Docker 호스트라면 그 서버에 선택 통합인 **Docker Collector**를 설치해, 앱을 고치지 않고
-컨테이너 상태·로그·호스트 자원을 한 번에 수집할 수도 있습니다.
+대시보드 서버에서 **Web**을 실행한 뒤, 필요한 기능만 골라 모니터링 대상을 연결하세요. 앱의 로그·트레이스·메트릭은
+표준 도구인 OpenTelemetry(OTel)로 수집해 OTLP 프로토콜로 Web에 보냅니다.
 
 | 구성 | 역할 | 실행 위치 |
 | --- | --- | --- |
 | **Web** | 대시보드, 업타임 체크, OTLP 수신, 알림 규칙·채널, 이력 | 대시보드 서버 |
 | **OpenTelemetry SDK** | 앱의 로그·트레이스·메트릭을 Web으로 직접 전송 | 각 앱 |
 | **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크를 Web으로 전송 | 모니터링할 각 서버 |
-| **Docker Collector** (선택) | Docker 컨테이너 자동 발견, 컨테이너 상태, 로그, 호스트 메트릭 | 모니터링할 각 Docker 호스트 |
+| **Docker Collector** (선택) | 앱을 고치지 않고 Docker 컨테이너의 상태와 로그, 호스트 메트릭을 수집 | 모니터링할 각 Docker 호스트 |
 
 ![EveryUp 개요 화면. 위쪽 타일 네 개에 진행 중 장애 2건, 정상 서버 6/13대, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 196건이 보인다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시한다.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
 ![EveryUp 개요 화면. 위쪽 타일 네 개에 진행 중 장애 2건, 정상 서버 6/13대, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 196건이 보인다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시한다.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
@@ -36,7 +33,7 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 | 앱 메트릭 | 앱이 보낸 메트릭별 수치와 추이 | 앱이나 OpenTelemetry Collector의 OTLP 메트릭 전송 설정 |
 | 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 응답 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
 | API 상태 | access log에서 추출한 요청 메서드·경로·상태 코드 | Docker Collector가 있는 서버에서 앱이나 프록시의 access log 출력 |
-| 헤더·바디 상세 수집 | 요청 진단 정보와 캡처된 바디 | [언어별 계측](./otel-instrumentation). 바디 자동 수집은 Node.js에서 따로 켭니다 |
+| 헤더·바디 상세 수집 | 요청 진단 정보와 캡처된 바디 | [언어별 계측](./otel-instrumentation). 바디 자동 수집은 Node.js에서 따로 켭니다. |
 | 알림 | 규칙·채널·발송 결과 | [알림 채널과 활성 규칙 설정](./notifications) |
 
 API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 있습니다. 컨테이너는 배포·재시작
@@ -99,8 +96,7 @@ method, path, status와 실제 응답 시간을 트레이스로 남깁니다. Go
 | 요청/응답 바디 | `*_body_masked` span event |
 | 앱 메트릭(JVM 메모리, GC, 커스텀 카운터 등) | 앱 OTel → Web OTLP Endpoint 또는 Docker Collector `:4318` |
 
-OpenTelemetry(OTel)는 앱의 로그·트레이스·메트릭을 수집하고 전송하는 도구입니다.
-이 데이터는 OTLP 프로토콜로 보냅니다. 메트릭 수신을 켜는 것만으로 앱 메트릭이 생성되지는 않습니다.
+메트릭 수신을 켜는 것만으로 앱 메트릭이 생성되지는 않습니다.
 Java·Node.js의 헤더 수집은 번들로 설정할 수 있고, 바디 자동 수집은 Node.js에서 별도로 켭니다.
 Java 바디 수집에는 코드 추가가 필요합니다.
 

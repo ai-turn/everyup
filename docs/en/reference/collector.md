@@ -105,20 +105,20 @@ Only the three variables marked **required** must be set; everything else has a 
   EveryUp Web base URL reachable from the Docker host
 - **`EVERYUP_AGENT_API_KEY`** · **required**\
   The Docker Collector's API key. In Web, open its server and click **API Key 보기** (View API Key) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮)
-  menu to view or reissue it (deprecated alias: `EVERYUP_WEB_ENROLLMENT_TOKEN`)
+  menu to view or reissue it (deprecated alias: `EVERYUP_WEB_ENROLLMENT_TOKEN`).
 - **`EVERYUP_WEB_AGENT_ID`**\
   Web-side agent id; set automatically on enrollment
 - **`EVERYUP_WEB_SYNC_INTERVAL_SECONDS`** · default `30`\
   How often (seconds) services, events, and host metrics sync to Web
 - **`EVERYUP_WEB_OTLP_ENDPOINT`**\
-  Web OTLP endpoint written into the generated OTel Collector config (e.g. `https://everyup.example.com/api/v1/otlp`). Set it when you turn on `EVERYUP_OTEL_CONFIG_ENABLED`
+  Web OTLP endpoint written into the generated OTel Collector config (e.g. `https://everyup.example.com/api/v1/otlp`). Set it when you turn on `EVERYUP_OTEL_CONFIG_ENABLED`.
 
 ### General
 
 - **`TZ`** · default `UTC`\
-  Timezone for the Collector's own log lines (e.g. `Asia/Seoul`); synced data always carries zone info regardless
+  Timezone for the Collector's own log lines (e.g. `Asia/Seoul`); synced data always carries zone info regardless.
 - **`EVERYUP_AGENT_NAME`** · default `everyup-agent`\
-  Docker Collector name. The installer sets the name registered in Web
+  Docker Collector name. The installer sets the name registered in Web.
 - **`EVERYUP_SERVICE_NAME`** · default `local-service`\
   Service name for the `EVERYUP_HEALTH_URL` target and the Collector's own events
 - **`EVERYUP_DATA_DIR`** · default `/data`\
@@ -128,7 +128,7 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_HTTP_TIMEOUT_SECONDS`** · default `5`\
   HTTP request timeout (seconds)
 - **`EVERYUP_ALERT_COOLDOWN_SECONDS`** · default `300`\
-  Minimum seconds before the same target's failure is written to `audit.jsonl` again; unrelated to Web's repeat alerts
+  Minimum seconds before the same target's failure is written to `audit.jsonl` again; unrelated to Web's repeat alerts.
 - **`EVERYUP_HEALTH_URL`**\
   Absolute URL whose response to check (single-target mode; usually Docker discovery is used instead)
 
@@ -141,9 +141,11 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_DOCKER_LOGS_ENABLED`** · default `true`\
   Forward containers' stdout/stderr logs to Web
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · default `100`\
-  Historical lines read on a container's first collection; subsequent reads drain all unread logs
+  Historical lines read on a container's first collection; subsequent reads drain all unread logs.
 - **`EVERYUP_EXCLUDE`**\
-  Comma-separated service names to exclude from discovery. Matches any part of the Compose service name, or of the container name if there is none
+  Comma-separated service names to exclude from discovery. Matches any part of the Compose service name, or of the container name if there is none.
+- **`EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED`** · default `false`\
+  Makes the diagnostic report [cross-service trace correlation](../guide/ebpf-observer#correlation) as turned on. It does not turn the feature on by itself; keep it in line with the eBPF Observer's `OTEL_EBPF_BPF_CONTEXT_PROPAGATION`.
 
 ### Host metrics (CPU, memory, disk, network)
 
@@ -154,11 +156,11 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_HOST_DISK_PATH`** · default `/hostfs`\
   Path used for disk usage stats
 - **`EVERYUP_HOST_CPU_PERCENT`** · default `0`\
-  When host CPU% reaches this value, the Collector writes an entry to `audit.jsonl`. No alert is sent. `0` turns it off (does not affect collection)
+  When host CPU% reaches this value, the Collector writes an entry to `audit.jsonl`. No alert is sent. `0` turns it off (does not affect collection).
 - **`EVERYUP_HOST_MEMORY_PERCENT`** · default `0`\
-  Host memory% threshold for the same entry; `0` turns it off
+  Host memory% threshold for the same entry; `0` turns it off.
 - **`EVERYUP_HOST_DISK_PERCENT`** · default `0`\
-  Host disk% threshold for the same entry; `0` turns it off
+  Host disk% threshold for the same entry; `0` turns it off.
 
 For host resource alerts, use Web's [infrastructure alert rules](/en/guide/notifications#rules).
 

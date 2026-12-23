@@ -5,7 +5,6 @@ When you select API collection while installing the Docker Collector, the bundle
 and app containers stay unchanged.
 
 - **Native Linux host**: response times and traces are attributed to each container automatically.
-  Requires kernel 5.8 or later and `privileged` and `pid: host`.
 - **Docker Desktop**: the PID-translation limitation can prevent automatic service attribution. Use
   [app-side OpenTelemetry](./otel-instrumentation) there.
 
@@ -43,7 +42,7 @@ cannot match, such as those from host processes, the Observer itself, or stale P
 so they never appear as phantom services. Services covered by real spans stop
 receiving synthetic access-log spans, so requests are not counted twice.
 
-## Cross-service trace correlation
+## Cross-service trace correlation {#correlation}
 
 Collecting API spans and connecting calls across services into one distributed trace are separate
 capabilities. The installer-generated bundle disables the advanced cross-service option by default.

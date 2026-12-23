@@ -6,7 +6,7 @@ pageClass: reference-page
 # Web 설정
 
 EveryUp Web은 대시보드이자 API 서버입니다. 모니터링 이력을 저장하고, 사용자를 관리하며,
-Docker Collector 데이터와 OTLP 데이터를 받고, 설정한 알림 규칙에 따라 알림을 보냅니다. [설치](#install), [환경변수](#env), [API 개요](#api) 순서로 이어집니다.
+Docker Collector 데이터와 OTLP 데이터를 받고, 설정한 알림 규칙에 따라 알림을 보냅니다.
 
 ## 설치 {#install}
 
@@ -27,6 +27,11 @@ Docker Collector를 설치하세요.
 
 기본 구성은 환경변수 없이 동작합니다. 아래 변수는 운영 배포, 네트워크, 자동화에 필요할 때
 지정합니다. 우선순위는 환경변수 > `config.json` > 기본값입니다.
+
+메트릭(업타임 체크 기록)·로그·감사 로그의 보존 기간, 연속 실패 횟수, 수집 주기는 **환경 설정** 화면에서도 바꿀 수 있습니다.
+화면에서 바꾼 값은 컨테이너 안의 `config.json`에 저장됩니다. 그래서 같은 항목의 환경변수가 있으면 다시 시작할 때
+환경변수 값으로 되돌아가고, 업그레이드처럼 컨테이너를 다시 만들면 이미지의 기본값으로 되돌아갑니다. 계속 유지할 값은
+환경변수로 지정하세요.
 
 ### 설정하는 방법 {#how-to-set}
 
@@ -53,33 +58,33 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 ### 서버
 
 - **`EVERYUP_PUBLIC_URL`**\
-  사용자와 모니터링 대상 서버가 Web에 접속하는 외부 주소. 초대·비밀번호 재설정 링크, 알림 메시지의 대상 링크와 장애 확인 링크, Docker 설치 명령, 직접 OTLP 연결, 인프라 Collector 설정에 사용합니다. 로그인 없이 여는 공개 화면을 만드는 설정은 아닙니다. 자격증명·쿼리·fragment가 없는 절대 http(s) 주소여야 합니다
+  사용자와 모니터링 대상 서버가 Web에 접속하는 외부 주소. 초대·비밀번호 재설정 링크, 알림 메시지의 대상 링크와 장애 확인 링크, Docker 설치 명령, 직접 OTLP 연결, 인프라 Collector 설정에 사용합니다. 자격증명·쿼리·fragment가 없는 절대 http(s) 주소여야 합니다.
 - **`EVERYUP_SERVER_HOST`** · 기본값 `0.0.0.0`\
   바인딩 주소
 - **`EVERYUP_SERVER_PORT`** · 기본값 `3001`\
   대시보드·API 포트
 - **`EVERYUP_SERVER_MODE`** · 기본값 `production`\
-  운영 환경에서는 `production`을 유지하세요. `development`에서는 약한 관리자 비밀번호와 CORS `*`를 막지 않습니다
+  운영 환경에서는 `production`을 유지하세요. `development`에서는 약한 관리자 비밀번호와 CORS `*`를 막지 않습니다.
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
-  CORS 허용 origin. 프론트엔드를 다른 도메인에서 제공할 때 지정합니다(예: `https://app.example.com`)
+  CORS 허용 origin. 프론트엔드를 다른 도메인에서 제공할 때 지정합니다(예: `https://app.example.com`).
 - **`EVERYUP_TRUSTED_PROXIES`**\
-  접속자 IP 헤더를 믿을 리버스 프록시의 IP·CIDR(쉼표로 여러 개). 비어 있으면 헤더를 믿지 않습니다. 설정 예시는 [리버스 프록시](../guide/reverse-proxy.md)에 있습니다
+  접속자 IP 헤더를 믿을 리버스 프록시의 IP·CIDR(쉼표로 여러 개). 비어 있으면 헤더를 믿지 않습니다. 설정 예시는 [리버스 프록시](../guide/reverse-proxy.md)에 있습니다.
 - **`EVERYUP_PROXY_HEADER`** · 기본값 `X-Forwarded-For`\
   신뢰 프록시가 접속자 IP를 넣는 헤더(`X-Forwarded-For` 또는 `X-Real-IP`)
 - **`EVERYUP_DATABASE_PATH`** · 기본값 `./data/monitoring.db`\
-  SQLite 파일 경로. Docker 이미지는 `/app/data`를 보존합니다
+  SQLite 파일 경로. Docker 이미지는 `/app/data`를 보존합니다.
 
 ### 보안과 계정
 
 - **`EVERYUP_ENCRYPTION_KEY`** · 기본값 자동 생성\
-  비밀값(Docker Collector API Key, 알림 채널, 모니터 요청 헤더)을 암호화하는 64자 hex(32바이트) AES 키. **운영 환경에서는 지정하세요.** 지정하지 않으면 키를 생성해 데이터 디렉터리에 저장하므로, DB만 복원하면 비밀값을 복호화할 수 없습니다 ([백업·복원](../guide/backup-restore)). 이미 운영 중인 설치에서는 새 키를 만들지 말고 데이터 디렉터리(`EVERYUP_DATABASE_PATH`의 DB 파일과 같은 위치, Docker 이미지는 `/app/data`)에 있는 `.encryption_key`의 값을 그대로 지정하세요. 다른 키를 지정하면 이미 저장한 비밀값을 읽지 못합니다
+  비밀값(Docker Collector API Key, 알림 채널, 모니터 요청 헤더)을 암호화하는 64자 hex(32바이트) AES 키. **운영 환경에서는 지정하세요.** 지정하지 않으면 키를 생성해 데이터 디렉터리에 저장하므로, DB만 복원하면 비밀값을 복호화할 수 없습니다 ([백업·복원](../guide/backup-restore)). 이미 운영 중인 설치에서는 새 키를 만들지 말고 데이터 디렉터리(`EVERYUP_DATABASE_PATH`의 DB 파일과 같은 위치, Docker 이미지는 `/app/data`)에 있는 `.encryption_key`의 값을 그대로 지정하세요. 다른 키를 지정하면 이미 저장한 비밀값을 읽지 못합니다.
 - **`EVERYUP_ADMIN_USERNAME`**\
   시작할 때 설정 화면 없이 이 이름으로 관리자 계정을 만듭니다(headless 프로비저닝). 이미 있는 계정이면
   시작할 때마다 비밀번호를 `EVERYUP_ADMIN_PASSWORD` 값으로 다시 설정하고, 관리자 역할·활성 상태로 되돌리며 로그인 잠금을 풉니다
-  (관리자 계정 복구, [사용자와 역할](../guide/users-roles))
+  (관리자 계정 복구, [사용자와 역할](../guide/users-roles)).
 - **`EVERYUP_ADMIN_PASSWORD`**\
   `EVERYUP_ADMIN_USERNAME`과 함께 필요합니다. `production` 모드(기본값)에서는 8자 미만이거나
-  `admin`·`password`·`changeme`이면 Web이 시작되지 않습니다
+  `admin`·`password`·`changeme`이면 Web이 시작되지 않습니다.
 
 ### 보존 기간 {#retention}
 
@@ -97,9 +102,9 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 - **`EVERYUP_RETENTION_SPANSDAYS`** · 기본값 `7`\
   트레이스(일)
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · 기본값 `7`\
-  캡처한 요청/응답 바디(일). 기간이 지나면 바디만 지우고 트레이스는 남깁니다
+  캡처한 요청/응답 바디(일). 기간이 지나면 바디만 지우고 트레이스는 남깁니다.
 - **`EVERYUP_RETENTION_AUDITDAYS`** · 기본값 `90`\
-  감사 로그(일). 환경 설정에서 30·90·180·365일 중에 고릅니다
+  감사 로그(일). 환경 설정에서 30·90·180·365일 중에 고릅니다.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · 기본값 `7`\
   OTLP 메트릭(일)
 
@@ -116,7 +121,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
   `true`면 업타임 모니터(HTTP·TCP·Ping)와 알림 채널의 Webhook·이메일(SMTP)·ntfy 주소에
   `localhost`와 사설망 주소를 쓸 수 있습니다. 링크 로컬과 클라우드
   메타데이터 주소는 켜도 항상 거부합니다. Telegram·Discord·Slack은 이 설정과 관계없이 공식 주소만 받습니다
-  ([내부 주소 확인하기](../guide/uptime-monitors#private-addresses))
+  ([내부 주소 확인하기](../guide/uptime-monitors#private-addresses)).
 
 ### Web 호스트 메트릭
 
@@ -126,7 +131,7 @@ Web이 실행 중인 호스트 자체의 메트릭 수집 설정입니다. 다�
 - **`EVERYUP_SYSTEM_ENABLED`** · 기본값 `true`\
   수집 여부
 - **`EVERYUP_SYSTEM_COLLECTINTERVAL`** · 기본값 `5`\
-  수집 주기(초). **환경 설정** 화면에서도 바꿀 수 있습니다
+  수집 주기(초)
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · 기본값 `60`\
   저장 주기(초)
 
