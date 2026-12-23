@@ -10,10 +10,13 @@ const POPOVER_RESET = { inset: 0, margin: 0, width: 0, height: 0, overflow: 'vis
 /** 한 번에 띄우는 토스트 수. 넘치면 오래된 것부터 닫는다. */
 const MAX_SHOWN = 3;
 
-function topModal(): HTMLDialogElement | null {
-  const open = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
-  return open[open.length - 1] ?? null;
+// 네이티브 <dialog>는 언제나 비네이티브 모달 패널(FormSidePanel 오버레이·시트, TracePanel)보다 위다(DESIGN.md §7 겹침 순서).
+function topModal(): HTMLElement | null {
+  const last = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].pop() ?? null;
+  return last('dialog[open]') ?? last('[data-modal-panel]');
 }
+
+const isOpen = (host: HTMLElement) => host.isConnected && (host instanceof HTMLDialogElement ? host.open : host.matches('[data-modal-panel]'));
 
 function messageOf(toast: Toast) {
   return resolveValue(toast.message, toast);
@@ -53,6 +56,9 @@ function ToastCard({ toast }: { toast: Toast }) {
  * inert라 떠 있는 토스트는 화면 낭독기가 읽지 못하고 닫기 버튼도 누를 수 없었으며, 창의 제목·체크박스를 덮었다.
  * 창이 닫히면 그 문단도 닫는다(사용자가 창 안에서 이미 보았다). 같은 틱에 창을 닫으며 띄운 토스트는 창이 이미 없으므로 떠 있다.
  *
+ * 비네이티브 모달 패널(`data-modal-panel`)도 같다: 패널 안의 결과는 패널 맨 아래 문단이고, 패널을 열기 전부터 떠 있던 토스트는
+ * 패널이 열린 동안 숨었다가 닫으면 다시 보인다(index.css `toast-layer`). 떠 있으면 넓은 패널의 왼쪽 아래 입력 칸을 덮었다.
+ *
  * 떠 있는 토스트의 낭독은 늘 그려 둔 상태 영역(role=status) 하나가 맡는다. 토스트마다 새로 생기는 영역은 읽히지 않는 일이 많다.
  */
 export function ToastLayer(props: ComponentProps<typeof Toaster>) {
@@ -62,7 +68,7 @@ export function ToastLayer(props: ComponentProps<typeof Toaster>) {
   // 글자 확대를 따르도록 rem으로 잰다(CSS의 lg와 같은 기준).
   const wide = useMediaQuery('(min-width: 64rem)');
   const { toasts } = useToasterStore();
-  const [hosts, setHosts] = useState<ReadonlyMap<string, HTMLDialogElement>>(new Map());
+  const [hosts, setHosts] = useState<ReadonlyMap<string, HTMLElement>>(new Map());
   const seen = useRef(new Set<string>());
   const [announcement, setAnnouncement] = useState('');
 
@@ -88,16 +94,18 @@ export function ToastLayer(props: ComponentProps<typeof Toaster>) {
   useEffect(() => {
     if (hosts.size === 0) return;
     const check = () => {
-      const closed = new Set([...hosts].filter(([, dialog]) => !dialog.isConnected || !dialog.open).map(([id]) => id));
+      const closed = new Set([...hosts].filter(([, host]) => !isOpen(host)).map(([id]) => id));
       if (closed.size === 0) return;
-      closed.forEach((id) => toastApi.dismiss(id));
+      // 패널은 저장에 성공한 뒤 주소를 바꾸며 한 박자 늦게 닫히기도 한다. 그 성공은 닫지 않고 떠 있는 토스트로 돌려 둔다.
+      toasts.filter((toast) => closed.has(toast.id) && (toast.type === 'error' || hosts.get(toast.id) instanceof HTMLDialogElement))
+        .forEach((toast) => toastApi.dismiss(toast.id));
       setHosts((current) => new Map([...current].filter(([id]) => !closed.has(id))));
     };
     const observer = new MutationObserver(check);
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'data-modal-panel'] });
     check();
     return () => observer.disconnect();
-  }, [hosts]);
+  }, [hosts, toasts]);
 
   const floating = toasts.filter((toast) => toast.visible && !hosts.has(toast.id));
   const newest = floating[0];
@@ -125,7 +133,7 @@ export function ToastLayer(props: ComponentProps<typeof Toaster>) {
     return () => { window.clearTimeout(clear); window.clearTimeout(timer); };
   }, [newest?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const byDialog = new Map<HTMLDialogElement, Toast[]>();
+  const byDialog = new Map<HTMLElement, Toast[]>();
   toasts.forEach((toast) => {
     const dialog = hosts.get(toast.id);
     if (dialog && toast.visible) byDialog.set(dialog, [...(byDialog.get(dialog) ?? []), toast]);
@@ -133,14 +141,14 @@ export function ToastLayer(props: ComponentProps<typeof Toaster>) {
 
   return (
     <>
-      <div ref={layer} popover="manual" className="z-toast" style={POPOVER_RESET}>
+      <div ref={layer} popover="manual" className="z-toast toast-layer" style={POPOVER_RESET}>
         <Toaster position={wide ? 'bottom-left' : 'top-center'} containerClassName="lg:!left-[calc(var(--spacing)*66+1rem)]" {...props}>
           {(toast) => (hosts.has(toast.id) ? <span hidden /> : <ToastCard toast={toast} />)}
         </Toaster>
         <div role="status" className="sr-only">{announcement}</div>
       </div>
       {[...byDialog].map(([dialog, list], index) => createPortal(
-        <div className="flex-none space-y-label border-t border-border px-6 py-3">
+        <div className={`flex-none space-y-label border-t border-border py-3 ${dialog instanceof HTMLDialogElement ? 'px-6' : 'px-5'}`}>
           {list.map((toast) => (
             <p key={toast.id} role={toast.type === 'error' ? 'alert' : 'status'} className="flex items-start gap-1.5 type-body text-text">
               <ToastIcon type={toast.type} />

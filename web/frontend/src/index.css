@@ -478,6 +478,13 @@ a.flex[data-row-link]::after {
 
 /* 16px 아이콘(LucideProvider 기본값)·16px 체크박스를 옆 글의 20px 첫 줄 가운데에 맞추는 2px(items-start 행의 배너·안내 문구).
    간격이 아니라 정렬이다(DESIGN.md §3.7, §4.1 아이콘). */
+@utility toast-layer {
+  /* 모달 패널이 열리면 그 전부터 떠 있던 토스트를 숨긴다(닫으면 다시 보인다). 패널 안의 결과는 패널이 보인다(ToastLayer). */
+  :root:has([data-modal-panel]) & {
+    visibility: hidden;
+  }
+}
+
 @utility icon-lead {
   margin-top: 0.125rem;
 }

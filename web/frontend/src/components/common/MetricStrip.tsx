@@ -9,13 +9,14 @@ export type MetricCell = Pick<ComponentProps<typeof Stat>, 'label' | 'status' | 
  * 상태는 라벨 옆 모양과 낱말(`Stat status`)이 말하고, 확인 필요(warn)는 값도 `attn-text`다(색만으로 말하지 않는다). 장애 표시는 값을
  * 칠하지 않는다: 업타임 칸의 90일 값은 장애 중에도 나쁜 값이 아니다. 보조 글은 값 아래에서 칸 너비에 맞춰 줄을 바꾼다.
  * 한 줄로 펼칠지는 화면 폭이 아니라 줄이 놓인 자리의 폭으로 정한다(@container): 좁으면 두 칸씩 놓고, 홀수 개면 마지막 칸이 한 줄을 다 쓴다.
+ * 숫자와 단위는 줄을 바꾸지 않으므로 반 칸에 들지 않는 값(휴대폰의 `1,234,567건`)은 그 칸이 한 줄을 다 쓴다.
  */
 export function MetricStrip({ label, cells }: { label: string; cells: MetricCell[] }) {
   return (
     <section aria-label={label} className="@container">
-      <div className="grid grid-cols-2 gap-tile @3xl:flex">
+      <div className="flex flex-wrap gap-tile @3xl:flex-nowrap">
         {cells.map(({ key, value, detail, status, ...cell }) => (
-          <StatCard key={key} {...cell} status={status} className="flex-1 @max-3xl:last:odd:col-span-2"
+          <StatCard key={key} {...cell} status={status} className="min-w-min flex-[1_1_calc(50%-0.5rem)] @3xl:flex-[1_1_0%]"
             value={status?.tone === 'warn' ? <span className="text-attn-text">{value}</span> : value}
             detail={detail ? <span className="wrap-anywhere">{detail}</span> : undefined} />
         ))}

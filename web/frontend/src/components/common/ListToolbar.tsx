@@ -20,10 +20,11 @@ export function ListToolbar({ search, children, inline = false, foldActiveCount 
   return (
     // 툴바 → 목록 24px(group)은 부모(page-stack)가 갖는다(DESIGN.md §3.7 부모가 간격을 정한다).
     // 가로 배치는 툴바가 놓인 폭(@container)으로 정한다: 밀기 패널·사이드바가 폭을 나눠 쓴다. 검색창은 320px까지 늘고 224px까지 줄어,
-    // 고정 320px일 때 필터 칩 하나만 다음 줄로 떨어지던 것을 막는다.
+    // 고정 320px일 때 필터 칩 하나만 다음 줄로 떨어지던 것을 막는다. 필터의 기준 폭은 제 내용(flex-auto)이다: 0이면 검색창이 먼저 320px을
+    // 차지해 768px에서 셋째 선택 상자가 다음 줄로 떨어졌다. 224px로 줄여도 모자라면 필터 묶음이 통째로 다음 줄에 선다.
     <div className="@container">
     <div className={`flex ${fold ? 'gap-label @xl:gap-lead' : 'gap-lead'} ${inline ? 'items-start' : 'flex-col @xl:flex-row @xl:flex-wrap @xl:items-start'}`}>
-      <div className={inline ? 'min-w-0 flex-1 @xl:max-w-80' : 'w-full min-w-0 @xl:w-auto @xl:min-w-56 @xl:max-w-80 @xl:flex-1'}>
+      <div className={inline ? 'min-w-0 flex-1 @xl:max-w-80' : 'w-full min-w-0 @xl:w-auto @xl:min-w-56 @xl:max-w-80 @xl:flex-[99_1_0%]'}>
         {fold ? (
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">{search}</div>
@@ -35,8 +36,8 @@ export function ListToolbar({ search, children, inline = false, foldActiveCount 
       </div>
       {children && (
         <div id={fold ? foldId : undefined} className={fold
-          ? `${open ? 'grid' : 'hidden'} min-w-0 grid-cols-2 gap-2 @xl:flex @xl:flex-1 @xl:flex-wrap @xl:items-center @xl:gap-lead`
-          : `flex min-w-0 flex-wrap items-center gap-lead ${inline ? 'ml-auto shrink-0' : 'flex-1'}`}>
+          ? `${open ? 'grid' : 'hidden'} min-w-0 grid-cols-2 gap-2 @xl:flex @xl:flex-auto @xl:flex-wrap @xl:items-center @xl:gap-lead`
+          : `flex min-w-0 flex-wrap items-center gap-lead ${inline ? 'ml-auto shrink-0' : '@xl:flex-auto'}`}>
           {children}
         </div>
       )}
