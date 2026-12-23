@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, ButtonLink, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
-import { formatMetricValue, metricDisplayUnit } from '../../components/charts';
+import { metricDisplayUnit, metricValueFormatter } from '../../components/charts';
 import { StatusShape } from '../../components/common/StatusShape';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
@@ -76,7 +76,8 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
       if (!rule) return entry;
       // 판정은 p95나 증가량이 아닌 원본 표본을 기준과 비교한다.
       const { unit, factor } = metricDisplayUnit(meta.unit ?? '', Math.max(Math.abs(lead.value), Math.abs(rule.threshold)));
-      return { ...entry, value: withUnit(formatMetricValue(lead.value * factor), unit), threshold: withUnit(formatMetricValue(rule.threshold * factor), unit) };
+      const format = metricValueFormatter([lead.value * factor, rule.threshold * factor]);
+      return { ...entry, value: withUnit(format(lead.value * factor), unit), threshold: withUnit(format(rule.threshold * factor), unit) };
     },
       { loading: state.loading, error: state.error, listed: !!state.health, now: state.health ? Date.parse(state.health.checkedAt) : undefined }, state.health ? visible.length : undefined);
     return [target.id, { state, alertTarget, rulesOf, reads, statuses, visible, report }];

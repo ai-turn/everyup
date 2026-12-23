@@ -53,7 +53,7 @@ const specs: Record<string, MetricSpec[]> = {
   observed_mock_catalog: [
     histogram('http.server.request.duration', 0.32, ['batch.process', 'batch.commit'], { episodes: [{ from: 30, to: 0, peak: 0.9 }] }),
     memory('jvm.memory.used', 410, { stale: 7 }),
-    { name: 'http.server.active_requests', type: 'sum', unit: '1', base: 14, swing: 0.4 },
+    { name: 'http.server.active_requests', type: 'sum', unit: '{request}', base: 14, swing: 0.4 },
   ],
   // db-primary-01의 Docker 컨테이너: 대기 연결이 기준(20)을 넘었다가 회복, backup-runner에는 기준이 없다.
   'db:pgbouncer': [

@@ -371,7 +371,10 @@ export function fillBuckets<T extends { t: number }>(rows: T[], [from, to]: [num
   return out;
 }
 
-export function formatAxisValue(value: number, unit?: string): string {
+/** ticks를 넘기면 한 축의 눈금을 같은 소수 자릿수로 쓴다(`0 · 0.5 · 1.0 · 1.5`). 0은 언제나 `0`이다. */
+export function formatAxisValue(value: number, unit?: string, ticks: readonly number[] = []): string {
+  const digits = Math.max(0, ...ticks.map((tick) => String(tick).split('.')[1]?.length ?? 0));
+  if (digits > 0 && value !== 0 && Math.abs(value) < 1000) return value.toFixed(digits);
   if (unit === '%') return String(Math.round(value));
   // 네 자리까지는 그대로 쓴다(`1,000`). `1.0k`는 단위 옆에서 `1.0k ms`·`1.0k KiB/s`처럼 단위가 둘인 것으로 읽혔다.
   if (Math.abs(value) >= 10_000) return `${(value / 1000).toFixed(Number.isInteger(value / 1000) ? 0 : 1)}k`;
@@ -390,6 +393,20 @@ export function formatMetricValue(value: number): string {
   if (magnitude >= 10) return value.toFixed(1);
   if (magnitude > 0 && magnitude < 0.01) return Number(value.toPrecision(2)).toString();
   return value.toFixed(2);
+}
+
+/**
+ * 한 화면(차트 하나)에 함께 놓이는 값으로 서식을 고른다. 모두 정수면(건수·개수) 어디서나 정수이고(`20건`이 자리에 따라 `20.0건`이 되지 않는다),
+ * 실수가 섞이면 가장 큰 값에 맞춘 한 자릿수를 이름표·표·툴팁·임계선이 함께 쓴다. 정수 차트의 평균은 소수일 수 있어 formatMetricValue를 쓴다.
+ */
+export function metricValueFormatter(values: readonly number[]): (value: number) => string {
+  const finite = values.filter(Number.isFinite);
+  if (finite.every(Number.isInteger)) return (value) => Number.isInteger(value) ? value.toLocaleString('en-US') : formatMetricValue(value);
+  const max = finite.reduce((top, value) => Math.max(top, Math.abs(value)), 0);
+  const digits = max >= 100 ? 0 : max >= 10 ? 1 : 2;
+  const format = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  // 이 자릿수로 0이 되는 작은 값은 0으로 보이지 않게 자기 서식을 쓴다.
+  return (value) => value !== 0 && Math.abs(value) < 0.5 / 10 ** digits ? formatMetricValue(value) : format.format(value);
 }
 
 /* ── OTel 단위 → 표시 단위 ─────────────────────────────────────

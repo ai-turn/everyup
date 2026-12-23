@@ -1,5 +1,5 @@
 export {
-  useChartTheme, formatAxisValue, formatMetricValue, metricDisplayUnit, CHART_HEIGHT, CHART_STRIP_HEIGHT, CHART_MARGIN,
+  useChartTheme, formatAxisValue, formatMetricValue, metricValueFormatter, metricDisplayUnit, CHART_HEIGHT, CHART_STRIP_HEIGHT, CHART_MARGIN,
   CHART_INITIAL_DIMENSION, SERIES, getSeriesPalette, getSeriesDash,
   tierLine, tierLabel, tierStyle, compareTier, SELECTED_AREA,
   gridProps, xAxisProps, yAxisProps, tooltipCursor, lineProps, areaProps,

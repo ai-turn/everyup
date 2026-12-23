@@ -62,6 +62,7 @@ const TITLES: Record<string, string> = {
   'billing.jobs.completed': '완료된 작업',
   'backup.bytes.written': '백업 기록량',
   'backup.duration': '백업 소요 시간',
+  'redis.memory.used': 'Redis 메모리 사용량',
   'redis.clients.connected': 'Redis 연결 클라이언트',
   'redis.commands.processed': 'Redis 처리 명령',
   'pgbouncer.pools.client.active': 'PgBouncer 활성 클라이언트',
