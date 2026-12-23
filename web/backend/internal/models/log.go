@@ -98,6 +98,9 @@ type LogServiceSummary struct {
 	ServiceName string `json:"serviceName"`
 	Error       int    `json:"error"`
 	Warn        int    `json:"warn"`
+	// ErrorLastHour is the errors of the last 60 minutes. The hourly buckets cannot tell: they start on
+	// the hour.
+	ErrorLastHour int `json:"errorLastHour"`
 	// Latest is the newest error in the window, else the newest warn.
 	Latest *LogSample `json:"latest,omitempty"`
 	// LastReceivedAt is when logs last arrived, from any level and at any time —

@@ -30,6 +30,8 @@ export interface LogServiceSummary {
   serviceName: string;
   error: number;
   warn: number;
+  /** Errors in the last 60 minutes. The hourly buckets start on the hour, so they cannot tell. */
+  errorLastHour: number;
   /** Newest error in the window, else the newest warn. */
   latest?: LogSample;
   /** When logs of any level last arrived — also for services quiet all day. */

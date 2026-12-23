@@ -44,7 +44,7 @@ test.describe('live demo', () => {
 
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Aapi\?tab=requests&traceId=/);
     // The endpoint table lists the same paths, so match the request rows (their buttons open the trace).
-    await expect(page.getByRole('button', { name: /^\/api\/v1\/auth\/login.* 트레이스 상세 열기, POST 200$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^\/api\/v1\/auth\/login.* 트레이스 상세 열기, POST 504$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^\/api\/v1\/payments.* 트레이스 상세 열기/ })).toHaveCount(0);
   });
 

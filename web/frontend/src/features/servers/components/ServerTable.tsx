@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CELL_SECONDARY, NoValue, ResourceTable, Tooltip, Truncate } from '../../../components/common';
+import { CELL_SECONDARY, NoValue, ResourceTable, Tooltip, Truncate, type ResourceColumn } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { STATUS_TEXT } from '../../../components/common/statusTone';
 import type { ServiceHistoryPoint } from '../../../services/api';
@@ -123,6 +123,10 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
   // 휴대폰(@lg 미만)은 한 칸이고 세 줄이다: 이름 줄 오른쪽에 상태 단어, 그 아래 원인 한 줄, 업타임과 기준을 넘은 수치.
   // 연결 줄·기준 안의 수치·오류 로그는 상세로 보낸다(2026-12-18: 행마다 4~5줄이 쌓여 390px 첫 화면에 서버 두 대 반만 들어왔다).
   // 상태 칸을 옆에 두었을 때는 이름 칸이 좁아 수치가 한 줄에 하나씩 쌓여 행 하나가 화면 높이의 절반을 넘었다.
+  // 보이는 행 가운데 연결한 대상이 하나도 없는 수치는 열째 뺀다: Docker만 거른 목록에서 빈 `24시간`·`업타임` 열이 244px을 차지해
+  // 원인이 160px 칸에서 세 줄로 꺾이고 연결 줄이 잘렸다. 업타임 두 열이 빠진 자리는 상태(원인)와 이름이 나눠 쓴다.
+  const connected = (metric: ServerMetric) => rows.some((row) => row[metric] !== undefined || row.unavailable.includes(metric) || row.capabilities[METRIC_SOURCE[metric]] !== null);
+  const hasUptime = connected('uptime');
   // 행의 칸은 위에 맞춘다(align-top): 원인이 두 줄인 행에서 이름·상태·수치의 첫 줄이 한 높이에 선다.
   return <ResourceTable rows={rows} rowKey={(row) => row.server.id} ariaLabel="서버 목록" columns={[
       { key: 'server', label: '서버', className: 'align-top', render: (row) => {
@@ -170,7 +174,7 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
       } },
       // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄(열이 160px인 @5xl 미만은 세 줄)까지 보이고, 더 길면 툴팁이 전체를 보인다.
       // 읽는 문장이라 흐린 글자(faint)가 아니라 muted다. @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
-      { key: 'status', label: '상태', className: 'align-top w-40 @5xl:w-48 @6xl:w-68', hideBelow: '@lg', render: (row) => {
+      { key: 'status', label: '상태', className: `align-top w-40 ${hasUptime ? '@5xl:w-48' : '@2xl:w-64'} @6xl:w-68`, hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
@@ -179,8 +183,8 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
       } },
       // 증상(업타임·오류 로그)이 원인(CPU·메모리·디스크)보다 앞이고 더 오래 남는다(§4.5 열 역할과 우선순위).
       // 띠 열은 띠 107px + 패딩 32px, 숫자 열은 머리 `업타임 · 90일`이 한 줄에 드는 폭이다.
-      { key: 'strip', label: STRIP_PERIOD, className: 'align-top w-35', hideBelow: '@2xl', render: stripCell },
-      { key: 'uptime', label: '업타임 · 90일', className: 'align-top w-26', hideBelow: '@2xl', align: 'right', render: uptime },
+      ...(hasUptime ? [{ key: 'strip', label: STRIP_PERIOD, className: 'align-top w-35', hideBelow: '@2xl', render: stripCell },
+      { key: 'uptime', label: '업타임 · 90일', className: 'align-top w-26', hideBelow: '@2xl', align: 'right', render: uptime }] satisfies ResourceColumn<ServerRow>[] : []),
       { key: 'errorLogs', label: <span className="whitespace-nowrap">오류 로그 · 24시간</span>, className: 'align-top w-32', hideBelow: '@lg', align: 'right', render: errorLogs },
       { key: 'cpu', label: 'CPU', className: 'align-top w-24 @5xl:w-34', hideBelow: '@4xl', render: usage('cpu') },
       { key: 'memory', label: '메모리', className: 'align-top w-24 @5xl:w-34', hideBelow: '@4xl', render: usage('memory') },

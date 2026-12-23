@@ -351,7 +351,7 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
   const minUptime = lowestMonitor?.uptime90d;
   const longest = activeEpisodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
   const errorTotal = logSummary?.reduce((sum, s) => sum + s.error, 0);
-  const lastHour = lastHourErrors(logSummary ?? []);
+  const lastHour = logSummary?.reduce((sum, s) => sum + s.errorLastHour, 0) ?? 0;
 
   // 순서는 늘 진행 중 장애 → 정상 서버 → 최저 업타임 → 오류 로그다(2026-12-22, 칸 순서가 상태에 따라 바뀌지 않는다).
   // 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 확인된 장애는 일부 목록을 불러오지 못해도 센다(§2.8).
@@ -391,15 +391,6 @@ function ServersCard({ rows, statusUnknown, noServerList }: { rows: ServerRow[];
 function outageFoot(statusUnknown: boolean, outageCount: number, longest: number): ReactNode {
   if (outageCount === 0) return statusUnknown ? '확인 불가' : undefined;
   return [longest > 0 ? `최장 ${formatDuration(longest)} 경과` : '경과 시간 확인 불가', statusUnknown ? '일부 확인 불가' : ''].filter(Boolean).join(', ') || undefined;
-}
-
-const HOUR = 3_600_000;
-
-/** 최근 1시간(지금 시각이 든 시간 칸)의 오류 로그 수. 서버는 시간별 버킷을 준다. */
-function lastHourErrors(summaries: LogServiceSummary[]): number {
-  const now = Math.floor(Date.now() / HOUR) * HOUR;
-  return summaries.reduce((sum, summary) => sum + summary.buckets
-    .filter((bucket) => Math.floor(Date.parse(bucket.time) / HOUR) * HOUR === now).reduce((n, bucket) => n + bucket.error, 0), 0);
 }
 
 /** 두 목록의 행: 위 1px 선, 한 줄 44px, 글자와 선은 본문 정렬선 안이고 hover 채움만 16px 바깥(fill-bleed), 칸은 위에 맞춘다. */
