@@ -286,7 +286,7 @@ export function evaluationSummary(rule: AlertRule): string {
     return '체크할 때마다 평가';
   }
   if (rule.type === 'log') {
-    return '로그·API 요청을 수신할 때마다 평가';
+    return 'API 요청·로그를 수신할 때마다 평가';
   }
   if (rule.type === 'request') {
     return `최근 ${formatMinutes(rule.duration)} 구간을 1분마다 평가${DOT}${formatSeconds(rule.cooldown)} 쿨다운`;
