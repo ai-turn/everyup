@@ -84,7 +84,7 @@ export function Select({
   // 키보드로 옮겼을 때만 포커스 링을 그린다. 포인터가 지나가며 가리킨 것은 hover와 같은 채움이다.
   const [active, setActive] = useState({ index: -1, keyboard: false });
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>({ top: 0, left: 0, width: 0, maxHeight: MENU_MAX_HEIGHT });
+  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; minWidth: number; maxWidth: number; maxHeight: number }>({ top: 0, left: 0, minWidth: 0, maxWidth: 0, maxHeight: MENU_MAX_HEIGHT });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const nativeRef = useRef<HTMLSelectElement>(null);
@@ -105,8 +105,8 @@ export function Select({
       const above = rect.top - MENU_GAP * 2;
       const up = below < MENU_MAX_HEIGHT && above > below;
       setPosition(up
-        ? { bottom: window.innerHeight - rect.top + MENU_GAP, left: rect.left, width: rect.width, maxHeight: Math.min(MENU_MAX_HEIGHT, above) }
-        : { top: rect.bottom + MENU_GAP, left: rect.left, width: rect.width, maxHeight: Math.min(MENU_MAX_HEIGHT, below) });
+        ? { bottom: window.innerHeight - rect.top + MENU_GAP, left: rect.left, minWidth: rect.width, maxWidth: Math.max(rect.width, window.innerWidth - rect.left - 8), maxHeight: Math.min(MENU_MAX_HEIGHT, above) }
+        : { top: rect.bottom + MENU_GAP, left: rect.left, minWidth: rect.width, maxWidth: Math.max(rect.width, window.innerWidth - rect.left - 8), maxHeight: Math.min(MENU_MAX_HEIGHT, below) });
     };
     const closeOnOutside = (event: PointerEvent) => {
       const target = event.target as Node;

@@ -43,7 +43,7 @@ function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, 
 }) {
   const busy = (action: string) => disabled && verb !== action;
   return (
-    <div ref={barRef} role="region" aria-label="선택한 대상 작업" className="flex flex-wrap items-center gap-2 surface-card px-5 py-2">
+    <div ref={barRef} role="region" aria-label="선택한 대상 작업" className="sticky bottom-[calc(var(--bottom-nav)+1rem)] z-raised flex flex-wrap items-center gap-2 rounded-card surface-float px-5 py-2 lg:bottom-4">
       <p className="mr-auto type-body text-text"><span className="font-medium tabular-nums">{count}</span>개 선택</p>
       <Button size="sm" variant="secondary" disabled={busy('일시정지') || !canPause} loading={verb === '일시정지'} onClick={onPause}>
         <Pause />일시정지
@@ -180,7 +180,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
   const counts = Object.fromEntries(STATUS_FILTERS.map((key) => [key, searchedMonitors.filter((monitor) => uptimeState(monitor) === key).length])) as Record<UptimeState, number>;
 
   return (
-    // 툴바 → 선택 작업 줄 → 목록의 간격(group)은 이 묶음이 갖는다. 작업 줄은 자기 바깥 여백을 두지 않는다(§3.7 S5).
+    // 툴바 → 목록 → 선택 작업 줄의 간격(group)은 이 묶음이 갖는다. 작업 줄은 자기 바깥 여백을 두지 않는다(§3.7 S5).
     <div className="page-stack">
       {!controlsBesideSearch && controls}
 
@@ -199,18 +199,9 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
         )}
       </ListToolbar>
 
-      {selectedMonitors.length > 0 && (
-        <BulkBar barRef={barRef} count={selectedMonitors.length} verb={bulkVerb} disabled={bulkDisabled}
-          canPause={toPause.length > 0} canResume={toResume.length > 0}
-          onPause={() => void runBulk(toPause, (monitor) => updateActive(monitor, false), '일시정지')}
-          onResume={() => void runBulk(toResume, (monitor) => updateActive(monitor, true), '재개')}
-          onDelete={() => setConfirmingDelete(true)}
-          onClear={() => { keepFocusInList(); setSelected(new Set()); }} />
-      )}
-
       {/* 대상이 있으면 검색·필터로 비어도 목록 제목 줄(보기 전환)은 남는다 — 빈 결과에서도 보기를 바꿀 수 있게. */}
       {hasTargets && (
-        <section ref={listRef} aria-labelledby={headingId}>
+        <section ref={listRef} aria-labelledby={headingId} className={selectedMonitors.length > 0 ? '[&_:is(a,button,input,[tabindex])]:scroll-mb-48 lg:[&_:is(a,button,input,[tabindex])]:scroll-mb-28' : undefined}>
           <h2 id={headingId} className="sr-only">업타임 모니터</h2>
           {/* 걸러서 비었으면 무엇으로 걸렀는지 말하고, 검색어와 상태 필터를 함께 지우는 `필터 해제`를 둔다(DESIGN.md §2.7). */}
           {empty ? (!stale && (
@@ -221,6 +212,16 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
             returnTo={returnTo} loading={bulkWorking} changingMonitor={changingMonitor} onSetActive={(monitor) => void setActive(monitor)}
             selected={visibleSelection} onSelect={select} />}
         </section>
+      )}
+
+      {/* 목록 뒤에서 화면 아래에 붙는다. 목록 위에 두면 체크하는 순간 목록이 한 줄 밀려 누르던 체크 상자가 달아났다. */}
+      {selectedMonitors.length > 0 && (
+        <BulkBar barRef={barRef} count={selectedMonitors.length} verb={bulkVerb} disabled={bulkDisabled}
+          canPause={toPause.length > 0} canResume={toResume.length > 0}
+          onPause={() => void runBulk(toPause, (monitor) => updateActive(monitor, false), '일시정지')}
+          onResume={() => void runBulk(toResume, (monitor) => updateActive(monitor, true), '재개')}
+          onDelete={() => setConfirmingDelete(true)}
+          onClear={() => { keepFocusInList(); setSelected(new Set()); }} />
       )}
 
       <ConfirmDialog

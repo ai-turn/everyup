@@ -44,7 +44,7 @@ export function MonitorsCard({ monitors, buckets, failed, unknown }: {
           return (
             <li key={monitor.id}>
               {/* 행 전체가 모니터 상세로 가는 링크다. hover 채움은 카드 위라 hover-fill이다(§1.8). */}
-              <Tooltip content={monitor.name} overflow><Link to={monitorPath(serverId, monitor.id)} className="-mx-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-label rounded-md px-2 py-1 transition-colors hover:bg-hover-fill">
+              <Tooltip content={monitor.name} overflow><Link to={monitorPath(serverId, monitor.id)} className="-mx-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-label rounded-md px-2 py-1 transition-colors hover:bg-hover-fill active:bg-surface-active">
                 <span className="flex h-5 min-w-5 items-center justify-center"><StatusShape tone={tone} mark={UPTIME_STATE_MARK[state]} label={label} /></span>
                 <span data-overflow className="min-w-0 truncate type-label text-text">{monitor.name}</span>
                 <span className="type-label tabular-nums text-text">{state === 'paused' ? '일시정지' : uptimeText(monitor)}</span>

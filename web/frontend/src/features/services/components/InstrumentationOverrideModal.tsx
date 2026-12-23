@@ -195,7 +195,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                     return (
                       <label
                         key={target.composeService}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full forced-colors:border px-2.5 py-1 type-label-sm ${checked ? SELECTED_CELL : 'inset-ring inset-ring-border text-text hover:bg-hover-fill'}`}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full forced-colors:border px-2.5 py-1 type-label-sm ${checked ? SELECTED_CELL : 'inset-ring inset-ring-border text-text hover:bg-hover-fill active:bg-surface-active'}`}
                       >
                         <input type="checkbox" aria-label={`${target.name} 상세 수집`} checked={checked} onChange={event => {
                           setSelectedKeys(current => event.target.checked ? [...current, key] : current.filter(item => item !== key));
@@ -210,7 +210,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               </div>
 
               {/* 바디 옵션은 대상 바로 뒤다. 지원 런타임이 대상의 런타임 표시와 함께 보인다. */}
-              <label className="-mx-3 flex cursor-pointer items-start gap-3 rounded-md p-3 transition-colors hover:bg-hover-fill">
+              <label className="-mx-3 flex cursor-pointer items-start gap-3 rounded-md p-3 transition-colors hover:bg-hover-fill active:bg-surface-active">
                 <input
                   type="checkbox"
                   checked={captureBodies}
@@ -280,7 +280,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
               <InstrumentationRunStatus agentId={agentId} runId={prepared?.run.id} />
 
               <details className="group">
-                <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 type-label text-text transition-colors hover:bg-hover-fill">
+                <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 type-label text-text transition-colors hover:bg-hover-fill active:bg-surface-active">
                   적용 후 관리 명령
                   <ChevronDown className="ml-auto text-text-faint transition-transform group-open:rotate-180" />
                 </summary>

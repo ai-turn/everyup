@@ -151,7 +151,7 @@ export function Sidebar() {
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
           aria-label={`검색 (${mac ? '⌘K' : 'Ctrl K'})`}
-          className="flex h-9 items-center gap-2 rounded-control border border-edge bg-card ps-2.25 pe-2 text-text-muted transition-colors hover:bg-raised hover:text-text active:bg-surface-active"
+          className="flex h-9 items-center gap-2 rounded-control border border-edge bg-card ps-2.25 pe-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-text active:bg-surface-active"
         >
           <span className="flex w-5 shrink-0 justify-center"><Search /></span>
           <span className="flex-1 text-left type-control">검색</span>

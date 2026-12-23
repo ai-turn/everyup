@@ -37,7 +37,7 @@ export function Toggle({ checked, onChange, disabled: disabledProp = false, busy
       // 비활성은 Canvas 트랙에 GrayText 선과 손잡이다.
       data-disabled={disabled || undefined}
       className={`relative block w-9 h-5 shrink-0 rounded-full transition-colors cursor-pointer aria-disabled:cursor-not-allowed before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] forced-colors:forced-color-adjust-none forced-colors:outline-[CanvasText] forced-colors:shadow-[inset_0_0_0_1px_CanvasText] ${
-      checked ? 'bg-accent forced-colors:bg-[Highlight]' : 'bg-control forced-colors:bg-[Canvas]'
+      checked ? 'bg-accent pressable:hover:bg-accent-hover pressable:active:bg-accent-active forced-colors:bg-[Highlight]' : 'bg-control pressable:hover:bg-control-hover pressable:active:bg-control-active forced-colors:bg-[Canvas]'
       } [&:is(:disabled,[data-disabled])]:bg-border-strong forced-colors:[&:is(:disabled,[data-disabled])]:bg-[Canvas] forced-colors:[&:is(:disabled,[data-disabled])]:shadow-[inset_0_0_0_1px_GrayText] [&:is(:disabled,[data-disabled])>span]:bg-control [&:is(:disabled,[data-disabled])>span]:shadow-none forced-colors:[&:is(:disabled,[data-disabled])>span]:bg-[GrayText]`}
     >
       <span

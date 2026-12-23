@@ -6,7 +6,7 @@
 // alerts 밖에서 쓰는 곳이 생기면 그때 components/common으로 올린다.
 
 import { cloneElement, Fragment, isValidElement, useId, type ReactNode } from 'react';
-import { Button } from '../../../components/common';
+import { Button, FOLD_SUMMARY } from '../../../components/common';
 import { ChevronRight, Plus } from 'lucide-react';
 import { STEP_NUMBER } from './alertStyles';
 
@@ -116,7 +116,7 @@ export function Advanced({ title, summary, hasError, children }: { title: string
     return (
         <details open={hasError || undefined} className="group">
             {/* 브라우저 기본 표식 대신 Lucide 꺾쇠 하나로 연다/닫는다를 말한다(설정 가이드와 같은 아이콘). */}
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 type-label text-text [&::-webkit-details-marker]:hidden">
+            <summary className={`${FOLD_SUMMARY} -my-1.5`}>
                 <ChevronRight className="shrink-0 text-text-muted transition-transform group-open:rotate-90" />
                 {title}
                 {summary && <span className="ml-2 type-caption text-text-muted">{summary}</span>}

@@ -46,7 +46,7 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
     servers.length === 0 || (draft.serverIds.length === 0 && draft.monitorIds.length > 0 && monitors.length > 0) ? 'monitor' : 'server');
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const countOf = (serverId: string) => monitors.filter((monitor) => monitor.serverId === serverId).length;
-  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-hover-fill sm:min-h-9 sm:py-1.5';
+  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-hover-fill active:bg-surface-active sm:min-h-9 sm:py-1.5';
   const chosenServers = new Set(draft.serverIds);
   const chosenMonitors = new Set(draft.monitorIds);
   const selectedServers = servers.filter((server) => chosenServers.has(server.id)).length;
@@ -212,7 +212,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
         {/* 알림을 끄는 설명은 머리말과 아래 체크에 있다. 창 부제로 한 번 더 말하지 않는다. */}
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           <h2 id={`${id}-title`} className="type-section-title text-text">{TITLE[mode]}</h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={() => leave.dismiss(onClose)} disabled={saving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} disabled={saving} />
         </div>
         <div className="modal-body">
         <fieldset className="@container min-w-0 space-y-heading p-6">

@@ -57,8 +57,8 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
         return (
           <button key={option.value} type="button" aria-pressed={selected} onClick={() => onChange(selected ? null : option.value)}
             className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full forced-colors:border px-2.5 type-body transition-colors sm:h-10 sm:gap-1.5 sm:px-3 ${selected
-              ? SELECTED_CELL
-              : 'inset-ring inset-ring-border bg-surface text-text hover:bg-surface-hover hover:text-text'}`}>
+              ? `${SELECTED_CELL} not-forced-colors:hover:bg-none not-forced-colors:hover:bg-surface-hover not-forced-colors:active:bg-surface-active`
+              : 'inset-ring inset-ring-border bg-surface text-text hover:bg-surface-hover active:bg-surface-active'}`}>
             {option.tone && <StatusShape tone={option.tone} mark={option.mark} muted={option.count === 0} size={8} />}
             <span>{option.label}</span>
             <span className="font-medium tabular-nums text-text">{option.count}</span>

@@ -107,9 +107,9 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
               <Button type="button" variant="text" size="sm" data-row-link aria-pressed={active}
                 aria-label={`${row.statusCode} ${row.message || row.method + ' ' + row.path}, ${row.method} ${row.path}, ${row.count}건, 이 묶음만 보기`}
                 onClick={() => pick(row)}
-                className={`group -ml-3 font-mono tabular-nums underline-offset-2 hover:underline focus-visible:underline ${active ? 'underline decoration-2' : ''}`}>
+                className="group -ml-3 font-mono tabular-nums">
                 {/* 색은 안쪽 span에: Button의 text-text가 className의 색을 이긴다(Button.tsx). */}
-                <span className={statusClass(row.statusCode)}>{row.statusCode}</span>
+                <span className={`underline-offset-2 group-hover:underline group-focus-visible:underline ${active ? 'underline decoration-2' : ''} ${statusClass(row.statusCode)}`}>{row.statusCode}</span>
               </Button>
             </td>
             <td className="hidden min-w-0 px-4 py-1.5 @2xl:table-cell">
