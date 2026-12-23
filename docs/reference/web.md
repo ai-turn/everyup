@@ -72,7 +72,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 ### 보안과 계정
 
 - **`EVERYUP_ENCRYPTION_KEY`** · 기본값 자동 생성\
-  비밀값(Docker Collector API Key, 알림 채널, 모니터 요청 헤더)을 암호화하는 64자 hex(32바이트) AES 키. **운영 환경에서는 지정하세요.** 지정하지 않으면 키를 생성해 데이터 디렉터리에 저장하므로, DB만 복원하면 비밀값을 복호화할 수 없습니다 ([백업·복원](../guide/backup-restore))
+  비밀값(Docker Collector API Key, 알림 채널, 모니터 요청 헤더)을 암호화하는 64자 hex(32바이트) AES 키. **운영 환경에서는 지정하세요.** 지정하지 않으면 키를 생성해 데이터 디렉터리에 저장하므로, DB만 복원하면 비밀값을 복호화할 수 없습니다 ([백업·복원](../guide/backup-restore)). 이미 운영 중인 설치에서는 새 키를 만들지 말고 데이터 디렉터리(`EVERYUP_DATABASE_PATH`의 DB 파일과 같은 위치, Docker 이미지는 `/app/data`)에 있는 `.encryption_key`의 값을 그대로 지정하세요. 다른 키를 지정하면 이미 저장한 비밀값을 읽지 못합니다
 - **`EVERYUP_ADMIN_USERNAME`**\
   시작할 때 설정 화면 없이 이 이름으로 관리자 계정을 만듭니다(headless 프로비저닝). 이미 있는 계정이면
   시작할 때마다 비밀번호를 `EVERYUP_ADMIN_PASSWORD` 값으로 다시 설정하고, 관리자 역할·활성 상태로 되돌리며 로그인 잠금을 풉니다

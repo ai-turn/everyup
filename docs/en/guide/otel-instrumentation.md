@@ -155,6 +155,11 @@ bodies after `EVERYUP_RETENTION_BODYCAPTUREDAYS` days (default 7); the traces st
 The EveryUp bundle handles this without code changes. Set `EVERYUP_CAPTURE_BODIES=true`, and use
 `EVERYUP_BODY_MAX_BYTES` and `EVERYUP_MASKED_BODY_FIELDS` to adjust the size limit and the masked fields.
 
+The bundle masks the configured fields in JSON objects and arrays. For JSON over the size limit, it masks and
+sends only the beginning, without the last item that was cut off. It does not send the content of bodies it cannot
+mask, such as form data, plain text, compressed responses, or broken JSON. For those, the event in the trace panel
+shows only the size and `body_omitted: not_json`.
+
 ### Java (Spring Boot example)
 
 The OTel Java agent does not capture bodies; add a small filter that feeds the
