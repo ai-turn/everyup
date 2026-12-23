@@ -2,6 +2,8 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,5 +61,15 @@ func TestNotificationHistory_AlertTypeList(t *testing.T) {
 		if len(page.Items) != tc.want || page.Total != tc.want {
 			t.Errorf("alert_type=%q: items=%d total=%d, want %d", tc.query, len(page.Items), page.Total, tc.want)
 		}
+	}
+}
+
+// A new install has sent nothing: the stats are zeros, not a 500 from an unencodable NaN.
+func TestNotificationHistory_StatsWithoutHistory(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
+	resp, got := ts.doRequest(t, "GET", "/api/v1/notification-history/stats", nil, auth...)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(got.Data), `"successRate":0`) {
+		t.Fatalf("status=%d body=%s", resp.StatusCode, got.Data)
 	}
 }

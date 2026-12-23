@@ -387,10 +387,16 @@ func (r *NotificationHistoryRepository) GetStats(days int) (map[string]interface
 		byAlertType[canonicalAlertType(alertType)] += count
 	}
 
+	// Nothing sent: 0, not 0/0. NaN cannot be encoded as JSON, so the request failed with a 500.
+	successRate := 0.0
+	if total := totalSent + totalFailed; total > 0 {
+		successRate = float64(totalSent) / float64(total) * 100
+	}
+
 	return map[string]interface{}{
 		"totalSent":   totalSent,
 		"totalFailed": totalFailed,
-		"successRate": float64(totalSent) / float64(totalSent+totalFailed) * 100,
+		"successRate": successRate,
 		"byChannel":   byChannel,
 		"byAlertType": byAlertType,
 	}, nil
