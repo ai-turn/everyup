@@ -228,6 +228,108 @@ async function expectAlignedRows(page: Page, route: string) {
   await expect.poll(() => layoutProblems(page), { timeout: 3000, message: `${route} ${ALIGN.width}px` }).toEqual([]);
 }
 
+// 행의 조작 상태(DESIGN.md §4.5): hover·포커스가 그리는 것의 좌우 끝이 그 표의 구분선·머리 줄과 같고, 상태가 바뀌어도 자리와 크기가 그대로다.
+// 행 스타일은 공용(ResourceTable, 손으로 만든 표, ListRow, row-inset)이라 종류마다 대표 화면 하나에서만 본다.
+const ROW_STATES = new Set([
+  './', // 살펴볼 서버, 최근 장애(row-inset)
+  './servers', // ResourceTable
+  `./servers/${EDGE}`, // 로그 행 링크
+  `./servers/${EDGE}/uptime`, // 손으로 만든 표 + 체크 상자 열
+  `./servers/${EDGE}/logs`, // 펼치는 로그 행
+  `./servers/${EDGE}/api`, // 고르는 행
+  './servers/agent_demo_01/containers', // ListRow
+  './alerts?tab=history', // 묶음 표
+]);
+const ROW = 'tr:has(td [data-row-link]), li > a, div.cursor-pointer';
+
+/** 선이 있는 표·목록마다 첫 행을 골라 번호를 단다. 선이 없는 메뉴·카드 안 목록은 뺀다. */
+function markRows(page: Page) {
+  return page.evaluate((selector) => {
+    const lists = new Set<Element>();
+    for (const row of document.querySelectorAll(`#main-content :is(${selector})`)) {
+      const list = row.closest('table') ?? row.closest('ul, ol') ?? row.parentElement!;
+      if (lists.has(list) || !row.getBoundingClientRect().width) continue;
+      const lined = [...list.querySelectorAll('*')].some((el) => ['', '::before'].some((pseudo) => {
+        const style = getComputedStyle(el, pseudo || undefined);
+        return style.content !== 'none' && parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) > 0 && el.getBoundingClientRect().width > list.getBoundingClientRect().width * 0.9;
+      }));
+      if (!lined) continue;
+      row.setAttribute('data-e2e-row', String(lists.size));
+      list.setAttribute('data-e2e-list', String(lists.size));
+      lists.add(list);
+    }
+    return lists.size;
+  }, ROW);
+}
+
+/** 한 목록의 지금 모습: 선의 좌우 끝, 행이 칠한 바탕의 좌우 끝(가상 요소 포함), 포커스 링의 좌우 끝, 모든 요소의 상자. */
+function rowState(page: Page, index: number) {
+  return page.evaluate((i) => {
+    const list = document.querySelector(`[data-e2e-list="${i}"]`)!;
+    const row = document.querySelector<HTMLElement>(`[data-e2e-row="${i}"]`)!;
+    const wide = list.getBoundingClientRect().width * 0.9;
+    const edges = (left: number, right: number) => `${left.toFixed(1)}~${right.toFixed(1)}`;
+    /** 요소와, 바탕·선을 그리는 절대 위치 가상 요소의 상자. */
+    const boxes = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      return [{ style: getComputedStyle(el), left: box.left, right: box.right }, ...['::before', '::after'].flatMap((pseudo) => {
+        const style = getComputedStyle(el, pseudo);
+        if (style.content === 'none' || style.position !== 'absolute') return [];
+        const left = box.left + parseFloat(style.left);
+        return [{ style, left, right: left + parseFloat(style.width) }];
+      })];
+    };
+    const lines = new Set<string>();
+    for (const el of [list, ...list.querySelectorAll('*')]) {
+      for (const { style, left, right } of boxes(el)) {
+        if (right - left > wide && parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) > 0) lines.add(edges(left, right));
+      }
+    }
+    const filled = [row, ...(row.tagName === 'TR' ? row.children : [])].flatMap(boxes).filter(({ style }) => !/^rgba\(.*, 0\)$|^transparent$/.test(style.backgroundColor));
+    const outline = getComputedStyle(row);
+    const ring = row.matches(':focus-visible') ? parseFloat(outline.outlineWidth) + parseFloat(outline.outlineOffset) : null;
+    const box = row.getBoundingClientRect();
+    return {
+      lines: [...lines],
+      fill: filled.length ? edges(Math.min(...filled.map((b) => b.left)), Math.max(...filled.map((b) => b.right))) : null,
+      ring: ring === null ? null : edges(box.left - ring, box.right + ring),
+      layout: [list, ...list.querySelectorAll('*')].map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y + document.querySelector('#main-content')!.scrollTop, r.width, r.height].map((v) => v.toFixed(1)).join(','); }).join(' '),
+    };
+  }, index);
+}
+
+async function expectRowStates(page: Page, route: string) {
+  // 꺾쇠 회전 같은 전환이 끝나기를 기다리지 않는다.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const count = await markRows(page);
+  expect(count, `${route} rows`).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const row = page.locator(`[data-e2e-row="${i}"]`);
+    const name = `${route} list ${i}`;
+    await row.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await expect.poll(async () => (await rowState(page, i)).fill, { message: `${name} rest` }).toBeNull();
+    const rest = await rowState(page, i);
+    expect(rest.lines, `${name} lines`).toHaveLength(1);
+    // 행 안의 링크·버튼이 아니라 행의 빈 자리에 올린다.
+    const box = (await row.boundingBox())!;
+    await page.mouse.move(box.x + 4, box.y + box.height - 4);
+    await expect.poll(async () => (await rowState(page, i)).fill, { message: `${name} hover` }).not.toBeNull();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const hovered = await rowState(page, i);
+    expect(hovered.fill, `${name} hover`).toBe(rest.lines[0]);
+    expect(hovered.layout, `${name} hover layout`).toBe(rest.layout);
+    await page.mouse.move(0, 0);
+    // 행 전체가 링크면 행이, 아니면 행 안의 링크가 포커스를 받는다. 키보드를 먼저 눌러야 :focus-visible이다.
+    await page.keyboard.press('Shift');
+    await row.evaluate((el: HTMLElement) => (el.matches('a') ? el : el.querySelector<HTMLElement>('a, button'))!.focus({ preventScroll: true }));
+    const focused = await rowState(page, i);
+    if (focused.ring) expect(focused.ring, `${name} focus ring`).toBe(rest.lines[0]);
+    expect(focused.layout, `${name} focus layout`).toBe(rest.layout);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  }
+}
+
 async function expectNoOverflow(page: Page, route: string) {
   await page.goto(route);
   // 데이터가 그려진 뒤에 잰다: 제목이 있고, 불러오는 중인 자리(뼈대 SkeletonBase·aria-busy)가 없다.
@@ -243,6 +345,7 @@ test.describe(`${DESKTOP.width}px`, () => {
     test(`${route} has no unplanned scrollbar and aligned rows`, async ({ page }) => {
       await expectNoOverflow(page, route);
       await expectAlignedRows(page, route);
+      if (ROW_STATES.has(route)) await expectRowStates(page, route);
     });
   }
 });

@@ -207,7 +207,7 @@ async function captureQuickstart(browser, converter, scheme) {
   await page.waitForTimeout(800);
   const r = await page.locator('#main-content table').first().evaluate((el) => {
     const { x, y, width, height } = el.getBoundingClientRect();
-    // 표는 행 hover가 본문 여백까지 닿도록 좌우로 넓어진다(list-bleed). 여백을 더하면 사이드바 경계선이 찍히므로 본문 안에서 자른다.
+    // 표 바깥에 여백을 더하면 사이드바 경계선이 찍히므로 본문 안에서 자른다.
     const main = el.closest('main')?.getBoundingClientRect() ?? { left: 0, right: innerWidth };
     return { x, y, width, height, left: main.left + 1, right: main.right - 1 };
   });

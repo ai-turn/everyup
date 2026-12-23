@@ -170,7 +170,7 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
         </div>
       )}
       {visible.length > HISTORY_ROWS && (
-        <Button size="sm" variant="ghost" className="-ml-3" onClick={() => setExpanded((value) => !value)}>
+        <Button size="sm" variant="ghost" className="px-4" onClick={() => setExpanded((value) => !value)}>
           {expanded ? '접기' : `${visible.length - HISTORY_ROWS}개 더 보기`}
         </Button>
       )}

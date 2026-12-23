@@ -133,7 +133,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
         })}</tbody>
       </table>
       {rows.length > LIMIT && selectedIndex < LIMIT && <div className="py-2">
-        <Button variant="ghost" size="sm" aria-expanded={expanded} className="-ml-3" onClick={() => setExpanded(value => !value)}>{expanded ? `상위 ${LIMIT}개만 보기` : `모두 보기 (${rows.length}개)`}</Button>
+        <Button variant="ghost" size="sm" aria-expanded={expanded} className="px-4" onClick={() => setExpanded(value => !value)}>{expanded ? `상위 ${LIMIT}개만 보기` : `모두 보기 (${rows.length}개)`}</Button>
       </div>}
     </div>);
 }

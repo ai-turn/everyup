@@ -13,7 +13,7 @@ export function ResourceTableSkeleton({ label, rows = 3 }: { label: string; rows
         {/* 좁은 폭에서는 1열 표처럼 머리 줄이 위 패딩 10px만 남는다(STACKED_HEAD). */}
         <div className="h-9 @max-lg:h-2.5" />
         {Array.from({ length: rows }, (_, index) => (
-          <div key={index} className="flex h-16 items-center border-t border-border"><Skeleton className="h-3 w-2/5" /></div>
+          <div key={index} className="flex h-16 items-center border-t border-border px-4"><Skeleton className="h-3 w-2/5" /></div>
         ))}
       </div>
     </div>
@@ -53,7 +53,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
 }) {
   // G안 목록: 카드 셸·헤더 배경 없이 흐린 12px 열 이름, 행마다 위 헤어라인, 맨 아래 선 하나(DESIGN.md §3.1). 행은 hover 채움으로 드러난다.
   // 장애 행을 채우지 않는다 — 상태는 행 앞의 모양과 상태 단어가 말한다.
-  // table-bleed: 양 끝 칸의 바깥 패딩을 거둬 글자와 행 구분선을 본문 정렬선 안에 둔다. hover 채움만 16px 바깥으로 나간다(§4.5).
+  // 머리 줄·행 구분선·hover 채움이 모두 표 폭에서 끝나고, 글자는 칸 패딩(px-4)만큼 안에 선다(§4.5).
   // 가로 스크롤 감싸개는 두지 않는다(§3.9): table-fixed + 우선순위로 어느 폭에서나 목록 폭 안에 맞는다.
   const cls = (column: ResourceColumn<T>) => `${column.hideBelow ? HIDE_BELOW[column.hideBelow] : ''} ${column.className ?? ''}`;
   // 칸은 위쪽 맞춤이라, 칸에 바로 놓인 아이콘 버튼(더보기·펼치기, 28~44px)은 첫 줄(20px) 높이만큼만 자리를 차지하게 위아래를 당긴다.
