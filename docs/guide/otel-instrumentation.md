@@ -138,6 +138,10 @@ EveryUp 번들이 처리하므로 코드를 고칠 필요가 없습니다. `EVER
 설정하면 되고, `EVERYUP_BODY_MAX_BYTES`와 `EVERYUP_MASKED_BODY_FIELDS`로 최대 크기와
 마스킹할 필드를 조정할 수 있습니다.
 
+번들은 JSON 객체와 배열에서 지정한 필드를 마스킹해 보냅니다. 최대 크기를 넘는 JSON은 앞부분만 마스킹해
+보내고, 잘린 마지막 항목은 뺍니다. 폼 데이터, 일반 텍스트, 압축된 응답, 깨진 JSON처럼 마스킹할 수 없는
+바디는 내용을 보내지 않습니다. 이때 트레이스 패널의 이벤트에는 크기와 `body_omitted: not_json`만 표시됩니다.
+
 ### Java (Spring Boot 예시)
 
 OTel Java agent는 바디를 캡처하지 않으므로, 바디를 현재 span에 넣는 클래스를 추가합니다.

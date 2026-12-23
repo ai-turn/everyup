@@ -101,6 +101,9 @@ jobs:
           go test ./...
           go vet ./...
           go build ./...
+      # Body masking in the Node bundle; uses the runner's Node and needs no packages.
+      - name: Test the Node instrumentation bundle
+        run: node --test agent/instrumentation/node/register.test.js
 
   frontend:
     needs: changes

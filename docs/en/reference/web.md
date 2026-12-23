@@ -80,7 +80,7 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
 ### Security and accounts
 
 - **`EVERYUP_ENCRYPTION_KEY`** · default auto-generated\
-  64-char hex (32 bytes) AES key for secrets (Docker Collector API keys, notification channels, monitor request headers). **Set this in production**; otherwise a key is generated into the data directory and a database restore alone cannot decrypt secrets ([Backup and restore](../guide/backup-restore)).
+  64-char hex (32 bytes) AES key for secrets (Docker Collector API keys, notification channels, monitor request headers). **Set this in production**; otherwise a key is generated into the data directory and a database restore alone cannot decrypt secrets ([Backup and restore](../guide/backup-restore)). On an existing installation, do not generate a new key: set this to the value in `.encryption_key` in the data directory (next to the database file at `EVERYUP_DATABASE_PATH`; `/app/data` in the Docker image). With a different key, Web cannot read the secrets it already stored.
 - **`EVERYUP_ADMIN_USERNAME`**\
   Create an admin account with this name on startup without the setup UI (headless provisioning).
   If the account already exists, its password is reset to `EVERYUP_ADMIN_PASSWORD` on every startup, and it

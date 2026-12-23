@@ -151,8 +151,8 @@ function extractCapturedBodies(spans: TraceSpan[]): CapturedBody[] {
   );
 }
 
-// Non-admins get captured bodies stripped server-side (body deleted,
-// body_redacted=true). Count them so the panel can show an access notice
+// Every signed-in role may read captured bodies. Callers without a user session get
+// them stripped server-side (body deleted, body_redacted=true). Count them so the panel can show an access notice
 // instead of silently hiding the section.
 function countRedactedBodies(spans: TraceSpan[]): number {
   return spans.reduce(
@@ -587,20 +587,17 @@ function CapturedHeadersList({ items, onCopy }: { items: CapturedHeaders[]; onCo
   );
 }
 
-// Captured request/response bodies are admin-only; the backend audit-logs every
-// admin view on fetch. Non-admins never reach this list (see RestrictedBodyNotice).
+// Shown when the backend stripped the bodies (see countRedactedBodies). It audit-logs
+// every view it does allow, viewers included.
 function RestrictedBodyNotice({ count }: { count: number }) {
 
   return (
     <PanelSection title="캡처된 바디" count={count}>
       <div className="flex items-center gap-3 surface-sunken px-4 py-3 type-control">
         <Lock className="text-attn-text" />
-        <div>
-          <p className="font-medium text-text">관리자 전용</p>
-          <p className="text-text-muted">
-            캡처된 바디를 볼 권한이 없습니다.
-          </p>
-        </div>
+        <p className="text-text-muted">
+          캡처된 바디를 볼 권한이 없습니다.
+        </p>
       </div>
     </PanelSection>
   );
@@ -612,7 +609,7 @@ function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: Co
     <PanelSection title="캡처된 바디" count={items.length}>
       <p className="mb-2 flex items-center gap-1.5 type-caption text-text-faint">
         <ShieldCheck className="size-3.5" />
-        관리자 전용 · 모든 열람은 감사 로그에 기록됩니다
+        모든 열람은 감사 로그에 기록됩니다
       </p>
       <ul className="space-y-label">
         {items.map((item) => (
