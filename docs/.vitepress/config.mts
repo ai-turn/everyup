@@ -88,7 +88,7 @@ export default defineConfig({
   ],
 
   themeConfig: {
-    logo: '/images/logo.webp',
+    logo: '/images/logo-mark.webp',
     search: {
       provider: 'local',
       options: {

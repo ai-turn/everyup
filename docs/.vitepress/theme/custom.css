@@ -1020,7 +1020,7 @@ html:not(.dark) .only-dark {
 }
 
 /* 도구가 모두 펼쳐지는 폭부터 검색을 바 가운데에 고정한다.
-   1280px에서 360px 검색창의 왼쪽 끝(460px)은 영문 메뉴 끝(≈452px)과도 겹치지 않는다. */
+   1280px에서 360px 검색창의 왼쪽 끝(460px)은 영문 메뉴 끝(≈456px)과도 겹치지 않는다. */
 @media (min-width: 1280px) {
   .VPNav .VPNavBar .search {
     position: absolute;
