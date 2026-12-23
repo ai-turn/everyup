@@ -3,6 +3,7 @@ set -euo pipefail
 
 kind=${1:?image kind is required}
 image=${2:?image reference is required}
+version=${3:?expected version is required}
 name="everyup-smoke-${kind}-${RANDOM}"
 cleanup() {
   docker logs "$name" 2>&1 || true
@@ -14,7 +15,9 @@ case "$kind" in
   web)
     docker run -d --name "$name" -p 127.0.0.1::3001 "$image"
     port=$(docker port "$name" 3001/tcp | head -1 | cut -d: -f2)
-    curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --retry-max-time 60 --max-time 2 "http://127.0.0.1:$port/api/v1/health"
+    health=$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --retry-max-time 60 --max-time 2 "http://127.0.0.1:$port/api/v1/health")
+    echo "$health"
+    grep -qF "\"version\":\"$version\"" <<< "$health" || { echo "Health does not report version $version" >&2; exit 1; }
     curl -fsS "http://127.0.0.1:$port/" | grep -q '<div id="root">'
     ;;
   agent)

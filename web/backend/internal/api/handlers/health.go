@@ -9,8 +9,8 @@ import (
 )
 
 var (
-	// Version is set at build time
-	Version   = "1.0.0"
+	// Version is the release version, set by the image build via -ldflags -X. Any other build is "dev".
+	Version   = "dev"
 	startTime = time.Now()
 )
 

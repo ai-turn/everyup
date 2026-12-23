@@ -290,9 +290,11 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: everyup-smoke:${{ matrix.kind }}
-          build-args: EVERYUP_AGENT_IMAGE=aiturn/everyup-agent:smoke
+          build-args: |
+            EVERYUP_AGENT_IMAGE=aiturn/everyup-agent:smoke
+            EVERYUP_VERSION=0.0.0-smoke
           cache-from: type=gha,scope=${{ matrix.kind }}
           cache-to: type=gha,mode=max,scope=${{ matrix.kind }}
       - name: Check startup, HTTP responses, and packaged files
-        run: bash .github/scripts/smoke-image.sh '${{ matrix.kind }}' 'everyup-smoke:${{ matrix.kind }}'
+        run: bash .github/scripts/smoke-image.sh '${{ matrix.kind }}' 'everyup-smoke:${{ matrix.kind }}' 0.0.0-smoke
 

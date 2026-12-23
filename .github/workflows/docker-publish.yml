@@ -7,6 +7,10 @@ on:
         description: Full SHA of the verified commit to build
         type: string
         required: true
+      version:
+        description: Release version without the leading v, reported by /api/v1/health
+        type: string
+        required: true
     secrets:
       DOCKERHUB_USERNAME:
         required: true
@@ -53,11 +57,19 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ inputs.commit }}
-          build-args: EVERYUP_AGENT_IMAGE=aiturn/everyup-agent:sha-${{ inputs.commit }}
+          build-args: |
+            EVERYUP_AGENT_IMAGE=aiturn/everyup-agent:sha-${{ inputs.commit }}
+            EVERYUP_VERSION=${{ inputs.version }}
           sbom: true
           provenance: mode=max
           cache-from: type=gha,scope=${{ matrix.kind }}
           cache-to: type=gha,mode=max,scope=${{ matrix.kind }}
+      # Runs before promote, so an image that reports the wrong version never gets a release tag.
+      - name: Check the published image and its version
+        env:
+          IMAGE: ${{ matrix.image }}@${{ steps.build.outputs.digest }}
+          VERSION: ${{ inputs.version }}
+        run: bash .github/scripts/smoke-image.sh '${{ matrix.kind }}' "$IMAGE" "$VERSION"
       - name: Record the exact image digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}

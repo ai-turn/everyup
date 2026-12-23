@@ -48,7 +48,7 @@ reset-password: ## Reset admin password: make reset-password USER=admin PASS=new
 # =============================================================================
 
 docker-build: ## Build Docker image for current platform
-	docker build -t $(DOCKER_REPO):$(VERSION) -f Dockerfile .
+	docker build --build-arg EVERYUP_VERSION=$(VERSION) -t $(DOCKER_REPO):$(VERSION) -f Dockerfile .
 	docker tag $(DOCKER_REPO):$(VERSION) $(DOCKER_REPO):latest
 
 docker-run: ## Run Docker container
@@ -71,6 +71,7 @@ docker-buildx-setup: ## Setup docker buildx for multi-arch builds
 docker-buildx: docker-buildx-setup ## Build multi-arch image (amd64 + arm64)
 	docker buildx build \
 		--platform $(PLATFORMS) \
+		--build-arg EVERYUP_VERSION=$(VERSION) \
 		-t $(DOCKER_REPO):$(VERSION) \
 		-t $(DOCKER_REPO):latest \
 		-f Dockerfile \
@@ -79,6 +80,7 @@ docker-buildx: docker-buildx-setup ## Build multi-arch image (amd64 + arm64)
 docker-buildx-local: docker-buildx-setup ## Build multi-arch image and load locally
 	docker buildx build \
 		--platform linux/amd64 \
+		--build-arg EVERYUP_VERSION=$(VERSION) \
 		-t $(DOCKER_REPO):$(VERSION) \
 		-t $(DOCKER_REPO):latest \
 		-f Dockerfile \
@@ -91,6 +93,7 @@ docker-buildx-local: docker-buildx-setup ## Build multi-arch image and load loca
 docker-full: docker-buildx-setup ## Build full stack image (frontend + backend)
 	docker buildx build \
 		--platform $(PLATFORMS) \
+		--build-arg EVERYUP_VERSION=$(VERSION) \
 		-t $(DOCKER_REPO):$(VERSION)-full \
 		-t $(DOCKER_REPO):full \
 		-f ../Dockerfile \
