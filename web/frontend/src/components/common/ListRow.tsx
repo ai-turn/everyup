@@ -37,7 +37,7 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
 }) {
   // 표지는 그리드로 앞 칸에 세우고 문서 순서는 제목 뒤에 둔다. 링크의 이름이 상태 단어(`장애 api-server …`)가 아니라 대상 이름으로 시작한다.
   const link = (
-    <Link to={to} className={`row-inset grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 ${detail == null ? 'py-3' : 'py-2.5'} transition-colors hover:bg-surface-hover active:bg-surface-active`}>
+    <Link to={to} className={`row-inset grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 ${detail == null ? 'py-3' : 'py-2.5'} transition-colors hover:bg-surface-hover active:bg-surface-active focus-visible:relative`}>
       <span className="col-start-2 row-start-1 flex items-baseline gap-3">
         <span className="min-w-0 flex-1 wrap-anywhere type-label text-text">{title}</span>
         {trailing != null && <span className="shrink-0 whitespace-nowrap type-caption tabular-nums text-text-muted has-[>svg]:-me-1.5 has-[>svg]:flex has-[>svg]:h-5 has-[>svg]:items-center has-[>svg]:self-start">{trailing}</span>}

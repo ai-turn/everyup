@@ -280,22 +280,20 @@ function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & Field
         );
     }
     const unit = thresholdUnit(values.ruleCategory, values.metric);
+    if (!unit) return <Input {...aria} type="number" step="any" invalid={!!errors.threshold} {...form.register('threshold', numberField)} />;
     return (
-        <div className="flex">
-            <Input
+        // 입력과 단위가 한 칸(field)이다: hover·포커스·오류 경계가 단위까지 함께 두른다. 입력에만 두면 단위 칸이 후광의 오른쪽을 덮었다.
+        <div className="flex h-11 w-full min-w-0 rounded-control field sm:h-10">
+            <input
                 {...aria}
                 type="number"
                 step="any"
-                invalid={!!errors.threshold}
+                aria-invalid={errors.threshold ? true : undefined}
                 {...form.register('threshold', numberField)}
-                className={unit ? 'min-w-0 flex-1 rounded-r-none' : ''}
+                className="min-w-0 flex-1 bg-transparent px-3 type-body text-text focus-visible:outline-none max-sm:text-base"
             />
-            {/* 단위 칸은 입력과 같은 높이·같은 경계색이다. 높이가 자유로우면 입력보다 커지고 `ms`가 줄을 바꿨다(alerts#57). */}
-            {unit && (
-                <span aria-hidden="true" className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-r-control border border-l-0 border-border-strong bg-surface-hover px-3 type-body text-text-muted sm:h-10">
-                    {unit}
-                </span>
-            )}
+            {/* 안쪽 모서리 = 바깥 10px - 테두리 1px. */}
+            <span aria-hidden="true" className="flex shrink-0 items-center whitespace-nowrap rounded-r-[calc(var(--radius-control)-1px)] border-l border-border-strong bg-surface-hover px-3 type-body text-text-muted">{unit}</span>
         </div>
     );
 }

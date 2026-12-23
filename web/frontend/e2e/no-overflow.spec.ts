@@ -376,6 +376,36 @@ test.describe(`${DESKTOP.width}px`, () => {
   }
 });
 
+// 고르거나 정렬해도 누른 것과 그 주변이 움직이지 않는다(DESIGN.md §4.1 조작 상태). 옆으로 밀리기 쉬운 두 곳만 본다.
+test.describe('state changes keep the layout', () => {
+  test.use({ viewport: ALIGN, colorScheme: 'light' });
+
+  test('selecting a monitor does not move the list', async ({ page }) => {
+    await page.goto(`./servers/${EDGE}/uptime`);
+    const box = page.locator('#main-content').getByRole('checkbox').first();
+    await expect(box).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await box.boundingBox();
+    await box.check();
+    await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toBeInViewport({ ratio: 1 });
+    expect(await box.boundingBox()).toEqual(before);
+  });
+
+  test('sorting the rule cards does not resize the sort buttons', async ({ page }) => {
+    await page.goto('./alerts?tab=rules');
+    await page.getByRole('button', { name: '카드', exact: true }).click();
+    const buttons = page.getByRole('group', { name: '규칙 정렬' }).getByRole('button');
+    await expect(buttons.first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const boxes = () => buttons.evaluateAll((all) => all.map((el) => { const { x, width } = el.getBoundingClientRect(); return [x, width]; }));
+    const before = await boxes();
+    for (const button of await buttons.all()) {
+      await button.click();
+      expect(await boxes()).toEqual(before);
+    }
+  });
+});
+
 test.describe(`${PHONE.width}px`, () => {
   test.use({ viewport: PHONE, colorScheme: 'light' });
   test('representative screens have no unplanned scrollbar', async ({ page }) => {

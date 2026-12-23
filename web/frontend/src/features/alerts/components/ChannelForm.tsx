@@ -211,7 +211,6 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange, 
 
         setTestState('loading');
         setTestError('');
-        onSubmittingChange?.(true);
         try {
             await api.testNotificationChannelConfig(buildPayload(getValues()), channel?.id);
             setTestState('success');
@@ -219,8 +218,6 @@ export function ChannelForm({ onSuccess, onCancel, channel, onSubmittingChange, 
         } catch (error) {
             setTestState('error');
             setTestError(getErrorMessage(error));
-        } finally {
-            onSubmittingChange?.(false);
         }
     };
 

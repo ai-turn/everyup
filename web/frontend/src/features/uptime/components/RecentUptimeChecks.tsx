@@ -31,7 +31,7 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
   // 체크 하나를 고르는 막대라 slider다. 옮길 때마다 화면 낭독기가 aria-valuetext(그 체크의 결과)를 읽는다.
   return (
     <Tooltip content={detail}>
-    <div className="min-w-0" role="slider" tabIndex={0} aria-label={`최근 체크 ${checks.length}회. 방향키로 체크를 옮깁니다`}
+    <div className="relative min-w-0" role="slider" tabIndex={0} aria-label={`최근 체크 ${checks.length}회. 방향키로 체크를 옮깁니다`}
       aria-valuemin={1} aria-valuemax={checks.length} aria-valuenow={index + 1} aria-valuetext={summary}
       onKeyDown={move} onMouseLeave={() => setSelected(null)} onBlur={() => setSelected(null)}>
       {/* G안 체크 막대: 업타임 띠와 같은 높이 문법(SLOT_CLASS) — 실패는 높은 빨강, 성공은 낮은 초록. 고른 칸은 윤곽선이다.

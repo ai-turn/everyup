@@ -57,7 +57,7 @@ export function Pagination({
             // 현재 페이지는 세그먼트 선택 칸과 같은 모양이다(채움 + 3:1 안쪽 선, 강제 색상에서는 Highlight). 채움만으로는 hover와 같았다.
             className={`flex h-11 min-w-11 sm:h-8 sm:min-w-8 items-center justify-center rounded-control px-1 type-label-sm ${
               p === page
-                ? SELECTED_CELL
+                ? `cursor-default ${SELECTED_CELL}`
                 : 'border border-border text-text-muted hover:bg-surface-hover active:bg-surface-active'
             }`}
           >

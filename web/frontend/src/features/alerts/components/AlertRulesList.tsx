@@ -101,13 +101,14 @@ function FilteredEmpty({ onClearFilters }: { onClearFilters: () => void }) {
 
 const CARD_SORTS = [{ key: 'firing', label: '발동' }, { key: 'name', label: '이름' }, { key: 'severity', label: '심각도' }, { key: 'target', label: '대상' }] as const;
 
+/** 고르지 않은 정렬도 화살표 자리를 비워 둔다(표 머리글과 같다). 고를 때 버튼 폭이 바뀌어 옆 버튼이 밀리지 않는다. */
 function SortArrow({ dir }: { dir: SortDir }) {
   return <>{dir === 'asc' ? <ArrowUp /> : <ArrowDown />}<span className="sr-only">{dir === 'asc' ? ' 오름차순' : ' 내림차순'}</span></>;
 }
 
 export function RulesCards({ rules, channels, channelsFailed, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
   return <div className="space-y-heading">
-    <div className="flex flex-wrap gap-2" role="group" aria-label="규칙 정렬">{CARD_SORTS.map(({ key, label }) => <Button key={key} variant={sortKey === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={sortKey === key} onClick={() => onSort(key)}>{label}{sortKey === key && <SortArrow dir={sortDir} />}</Button>)}</div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="규칙 정렬">{CARD_SORTS.map(({ key, label }) => <Button key={key} variant={sortKey === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={sortKey === key} onClick={() => onSort(key)}>{label}{sortKey === key ? <SortArrow dir={sortDir} /> : <ArrowUp aria-hidden="true" className="invisible" />}</Button>)}</div>
     {rules.length === 0 ? <FilteredEmpty onClearFilters={onClearFilters} /> :
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} data-layout-card aria-label={rule.name} className="min-w-0 surface-card p-5">
         {/* 이름은 이 카드의 주인공이라 자르지 않고 줄을 바꾼다. 꺼진 규칙은 흐린 이름과 토글이 말한다(내용에 opacity를 걸지 않는다). */}

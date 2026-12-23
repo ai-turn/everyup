@@ -274,8 +274,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
 
   // 날짜 머리 칸이 보이는 열에만 걸친다. 숨은 열까지 걸치면 table-fixed가 폭을 숨은 열에 나눠 줬다(alerts#36).
   const tableRef = useRef<HTMLTableElement>(null);
-  // 불러오는 동안 표가 사라졌다 다시 생긴다. 그때 다시 세지 않으면 숨은 열까지 걸쳐(6) 휴대폰에서 메시지 열이 56px로 줄었다.
-  const span = useVisibleColumnCount(tableRef, 6, !loading && view !== 'card' && history.length > 0);
+  const span = useVisibleColumnCount(tableRef, 6, view !== 'card' && history.length > 0);
 
   // 필터를 건 빈 결과는 "보낸 적이 없다"가 아니다. 기간만 걸렸으면 그 기간 동안 없다고 말한다.
   const filtered = statusFilter !== null || typeFilter !== 'all' || channelFilter !== 'all' || debouncedSearch !== '';
@@ -292,7 +291,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
     ? <EmptyState icon={Funnel} title="조건에 맞는 발송 이력이 없습니다" headingLevel="h2" action={{ label: '필터 해제', icon: X, onClick: clearFilters }} />
     : <HistoryEmpty title={`${PERIOD_LABELS[periodDays]} 동안 보낸 알림이 없습니다`} noChannels={noChannels} onAddChannel={onAddChannel} />;
 
-  const body = loading ? <LoadingState label="발송 이력" />
+  const body = loading && history.length === 0 ? <LoadingState label="발송 이력" />
     : history.length === 0 ? empty
     : view === 'card' ? <HistoryCards groups={groups} rules={rules} names={names} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
@@ -384,11 +383,12 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
       </div>}
 
       {error && <LoadErrorBanner title="발송 이력을 불러오지 못했습니다" message={error} onRetry={() => setReloadKey(key => key + 1)} />}
-      {!error && <div>
+      {/* 쪽·필터를 바꾸는 동안 앞 목록을 흐리게 남긴다(API 요청과 같다). 지우면 누른 쪽 버튼이 사라져 포커스를 잃고 화면이 위로 튀었다. */}
+      {!error && <div aria-busy={loading} className={`transition-opacity ${loading && history.length > 0 ? 'opacity-60' : ''}`}>
         {body}
 
         {/* Pagination. 글자는 표의 칸처럼 16px 안에 선다. */}
-        {!loading && total > 0 && (
+        {total > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
             <p className="type-caption tabular-nums text-text-muted">
               {`총 ${total.toLocaleString('ko-KR')}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString('ko-KR')}~${Math.min(page * PAGE_SIZE, total).toLocaleString('ko-KR')}`}

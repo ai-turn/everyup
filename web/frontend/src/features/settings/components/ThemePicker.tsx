@@ -18,7 +18,7 @@ function Choice({ label, checked, onChange, children }: { label: string; checked
     <label className="cursor-pointer">
       <input type="radio" name="theme" checked={checked} onChange={onChange} className="peer sr-only" />
       <span data-layout-card className={`flex min-h-11 items-center gap-1.5 rounded-control forced-colors:border px-2 sm:min-h-8 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
-        checked ? SELECTED_CELL : 'inset-ring inset-ring-border hover:inset-ring-border-strong'}`}>
+        checked ? SELECTED_CELL : 'inset-ring inset-ring-border hover:inset-ring-border-strong hover:bg-surface-hover active:bg-surface-active'}`}>
         {children}
         <span className="flex-1 type-label-sm text-text">
           {label}

@@ -136,7 +136,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
                   const disabled = Boolean(reason);
                   return (
                     <li key={candidate.server.id}>
-                      <label className={`flex min-h-11 items-start gap-3 rounded-md px-2 py-2 sm:min-h-9 sm:py-1.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-hover-fill'}`}>
+                      <label className={`flex min-h-11 items-start gap-3 rounded-md px-2 py-2 sm:min-h-9 sm:py-1.5 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-hover-fill active:bg-press-fill'}`}>
                         <input type="checkbox" checked={checked.has(candidate.server.id)} disabled={disabled} onChange={() => toggle(candidate.server.id)}
                           className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />
                         <OptionText title={candidate.server.name} disabled={disabled}

@@ -392,7 +392,8 @@ ON CONFLICT(agent_id, key) DO UPDATE SET
 	last_status = excluded.last_status,
 	last_latency = excluded.last_latency,
 	updated_at = excluded.updated_at,
-	observed_at = excluded.observed_at`,
+	observed_at = excluded.observed_at,
+	down_since = CASE WHEN excluded.healthy = 1 THEN NULL ELSE agent_services.down_since END`,
 				agentID, service.Key, service.Name, service.CheckType, service.Endpoint, service.Runtime, service.Image, service.RestartCount, nullableTime(service.StartedAt), boolInt(service.Healthy), boolInt(service.Seen),
 				boolInt(service.Silenced), service.LastError, service.LastStatus, service.LastLatency, service.UpdatedAt, observedAt); err != nil {
 				return err
@@ -404,6 +405,9 @@ VALUES (?, ?, ?, ?, ?)`,
 				agentID, service.Key, boolInt(service.Healthy), parseLatencyMs(service.LastLatency), observedAt); err != nil {
 				return err
 			}
+		}
+		if _, err := tx.Exec(fillDownSince+` AND agent_id = ?`, agentID); err != nil {
+			return err
 		}
 		// Remove services that are no longer in the agent's current list.
 		if len(services) > 0 {
@@ -668,20 +672,22 @@ FROM agent_events WHERE agent_id = ? ORDER BY time DESC LIMIT ?`, agentID, limit
 	return events, rows.Err()
 }
 
-// openOutageStarts returns when each currently unhealthy service went down, keyed by
-// (agent_id, key): its first check after the last healthy one, however long ago.
-// ponytail: walks back over the whole outage per down service; store the start on
-// agent_services if months-long outages make this slow.
-func (r *AgentRepository) openOutageStarts() (map[[2]string]time.Time, error) {
-	rows, err := DB.Query(`
-SELECT s.agent_id, s.key, (
+// fillDownSince sets the start of each outage that has none yet: the first check after the last
+// healthy one, however long ago. It reads the outage's checks, so it runs once per outage
+// (on the sync that reports it, or on upgrade), never when the list is read.
+const fillDownSince = `
+UPDATE agent_services SET down_since = (
 	SELECT h.recorded_at FROM agent_service_history h
-	WHERE h.agent_id = s.agent_id AND h.key = s.key AND h.recorded_at > COALESCE((
+	WHERE h.agent_id = agent_services.agent_id AND h.key = agent_services.key AND h.recorded_at > COALESCE((
 		SELECT ok.recorded_at FROM agent_service_history ok
-		WHERE ok.agent_id = s.agent_id AND ok.key = s.key AND ok.healthy = 1
+		WHERE ok.agent_id = agent_services.agent_id AND ok.key = agent_services.key AND ok.healthy = 1
 		ORDER BY ok.recorded_at DESC LIMIT 1), '')
 	ORDER BY h.recorded_at LIMIT 1)
-FROM agent_services s WHERE s.healthy = 0`)
+WHERE healthy = 0 AND down_since IS NULL`
+
+// openOutageStarts returns when each currently unhealthy service went down, keyed by (agent_id, key).
+func (r *AgentRepository) openOutageStarts() (map[[2]string]time.Time, error) {
+	rows, err := DB.Query(`SELECT agent_id, key, down_since FROM agent_services WHERE healthy = 0`)
 	if err != nil {
 		return nil, err
 	}

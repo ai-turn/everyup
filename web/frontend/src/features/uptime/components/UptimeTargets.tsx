@@ -87,7 +87,7 @@ export function UptimeTargets(props: Props) {
   const action = (monitor: UptimeMonitor, className = '') => {
     const verb = monitor.isActive ? '일시정지' : '재개';
     return (
-      <Tooltip content={verb}>
+      <Tooltip content={verb} overflow>
         <Button size="sm" variant="quiet" className={`min-h-11 min-w-11 px-2 ${className}`}
           loading={props.changingMonitor === monitor.id}
           disabled={props.loading || error || props.changingMonitor !== null}
@@ -95,7 +95,7 @@ export function UptimeTargets(props: Props) {
           onClick={() => props.onSetActive(monitor)}>
           {/* 재생 삼각형은 무게중심이 왼쪽에 있어 아이콘만 있을 때 1px 오른쪽으로 옮긴다. */}
           {monitor.isActive ? <Pause /> : <Play className="translate-x-px @5xl:translate-x-0" />}
-          <span className="hidden @5xl:inline">{verb}</span>
+          <span data-overflow className="@max-5xl:sr-only">{verb}</span>
         </Button>
       </Tooltip>
     );
@@ -105,7 +105,7 @@ export function UptimeTargets(props: Props) {
     return <div className="@container"><div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
       {targets.map((monitor) => <UptimeTargetCard key={monitor.id} to={hrefFor(monitor)} returnTo={returnTo}
         title={monitor.name} status={<MonitorStatus monitor={monitor} error={error} />} endpoint={address(monitor)} endpointMono={monitor.type !== 'push'}
-        meta={<div className="relative w-full space-y-heading">
+        meta={<div className="w-full space-y-heading">
           {/* 라벨은 12px 흐린 글자, 값은 13px 라벨 역할이라 둘이 한 덩어리로 읽히지 않는다. */}
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">
             <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-stat tabular-nums text-text"><UptimePair monitor={monitor} /></dd></div>

@@ -139,7 +139,7 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
             <ul className={LOG_LIST}>
               {lines.map((s) => (
                 <li key={`${s.serviceId ?? s.agentId}-${s.serviceName}`}>
-                  <Link to={target(s)} className={`${LOG_ROW} hover:bg-surface-hover`}>
+                  <Link to={target(s)} className={`${LOG_ROW} hover:bg-surface-hover active:bg-surface-active`}>
                     <LogLine time={s.latest!.createdAt} dated={dated} level={s.latest!.level} source={s.serviceName} message={s.latest!.message} previewLines={2} />
                   </Link>
                 </li>

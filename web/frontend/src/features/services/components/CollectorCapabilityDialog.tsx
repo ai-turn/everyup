@@ -47,7 +47,7 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
   return <dialog ref={ref} aria-labelledby="collector-capability-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}>
     <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
       <h2 id="collector-capability-title" className="min-w-0 type-section-title text-text">{labels[capability]} 연결<span className="text-text-muted"> · {agent.name}</span></h2>
-      <IconButton icon={X} label="닫기" tone="quiet" size="sm" className="-mr-2" onClick={onClose} disabled={saving} />
+      <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={saving} />
     </div>
     <div className="modal-body space-y-label p-6">
       <ApplyScope scope={APPLY_SCOPE.dockerCapability} />

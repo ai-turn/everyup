@@ -29,7 +29,7 @@ const BASE =
   'disabled:text-text-faint disabled:cursor-not-allowed ' +
   // 비활성 이유를 키보드로도 확인해야 하면 aria-disabled를 쓴다. 꺼진 아이콘은 text-faint다(opacity를 쓰지 않는다, §4.1 상태).
   // 진행 중(aria-busy)은 흐리게 하지 않는다. hover·누름 반응은 TONES가 pressable:(index.css)로만 건다.
-  'aria-disabled:cursor-not-allowed aria-disabled:not-aria-busy:text-text-faint aria-busy:cursor-progress';
+  'aria-disabled:not-aria-busy:cursor-not-allowed aria-disabled:not-aria-busy:text-text-faint aria-busy:cursor-progress';
 
 /** className을 받는 자리(CopyButton 등)에서 쓰는 조합. 같은 줄의 크기를 따르지 않으니 자리에 맞는 쪽을 고른다. */
 export const ICON_ACTION = `${BASE} ${TONES.action} ${SIZES.md}`;

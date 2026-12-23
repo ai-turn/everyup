@@ -1,4 +1,4 @@
-import { Button, COPY_ACTION_SUBTLE, CopyButton, SecretBox, SecretCopyButton } from '../../../components/common';
+import { Button, COPY_ACTION_SUBTLE, CopyButton, FOLD_SUMMARY, SecretBox, SecretCopyButton } from '../../../components/common';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
@@ -59,7 +59,7 @@ export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabe
     </div>}
     <TelemetryReceiptStatus path={`/observed-services/${service.id}/setup-status`} expected={signals} note={appReceiptNote(signals, connection.kind === 'attached')} />
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 type-label text-text [&::-webkit-details-marker]:hidden">
+      <summary className={`${FOLD_SUMMARY} -my-1.5`}>
         <ChevronRight className="shrink-0 text-text-muted transition-transform group-open:rotate-90" />앱에 설정하는 방법
       </summary>
       <div className="mt-4 space-y-item">

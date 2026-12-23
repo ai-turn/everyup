@@ -68,7 +68,7 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
         </div>
         <details open={!monitor.lastPushAt} className="group">
           {/* 브라우저 기본 삼각형 대신 다른 접힘(DetailMeta)과 같은 회전 화살표와 hover다. */}
-          <summary className="-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-label text-text transition-colors hover:bg-surface-hover sm:min-h-8 [&::-webkit-details-marker]:hidden">
+          <summary className="-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-label text-text transition-colors hover:bg-hover-fill active:bg-press-fill sm:min-h-8 [&::-webkit-details-marker]:hidden">
             명령 예시
             <ChevronDown className="text-text-faint transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>

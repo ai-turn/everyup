@@ -337,6 +337,7 @@ debug와 trace 막대는 나란히 놓이므로 서로 갈리는 색이어야 �
 | `edge` (면의 1px 테두리) | `text` 9% 투명 | `border` |
 | `highlight` (위쪽 밝은 선, 안쪽 1px) | `text` 6% 투명 | 없음(`transparent`) |
 | `hover-fill` (카드·사이드바 위 hover) | `text` 4% 투명 | `surface-hover` |
+| `press-fill` (`hover-fill`의 누름) | `text` 10% 투명 | `border` |
 | `shadow-card` | `0 1px 3px` `scrim` | `0 1px 2px` `text` 6% |
 | `shadow-raised` | `0 1px 2px` `scrim` | `0 1px 2px` `text` 10% |
 | `shadow-float` | `0 0 0 1px` `edge`, `0 12px 32px` `scrim` | `0 0 0 1px` `edge`, `0 8px 24px` `text` 12% |
@@ -960,12 +961,18 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`(1536)은 화면 틀이 �
 
 아이콘 전용 `md`도 모바일에서 **버튼 자체를 44×44px**로 둔다(트랙은 안쪽 1px 선이라 바깥도 44px). `sm` 이상은 36×36px(트랙 포함 40px)다. 아이콘은 16px이고, `label`을 `aria-label`과 공통 툴팁으로 제공한다. `aria-pressed` 선택 표현과 전역 포커스 링은 텍스트형과 같다.
 
-**눌린 버튼(`aria-pressed="true"`)** 은 중립 variant(`secondary`·`ghost`·`quiet`)에서 세그먼트 선택 칸과 같은 `SELECTED_CELL`이고 누름은 `surface-active`다. `primary`·`destructive`로 눌림을 말하는 호출부(로그의 `실시간`)는 그대로 둔다. 켜고 끄는 필터 토글(`오류만`, 로그의 `실시간`)은 `secondary` + `aria-pressed`이고 상태를 말하는 아이콘·모양을 함께 둔다(`오류만`: 켜짐 `Check` / 꺼짐 `CircleAlert`, `실시간`: 정상 동그라미 / 점선 동그라미). 색만 바꾸는 `destructive` 전환이나 손으로 만든 칩을 쓰지 않는다.
+**눌린 버튼(`aria-pressed="true"`)** 은 중립 variant(`secondary`·`ghost`·`quiet`)에서 세그먼트 선택 칸과 같은 `SELECTED_CELL`이고 hover는 `surface-hover`, 누름은 `surface-active`다(다시 눌러 풀 수 있으므로 고른 필터 칩도 같다). `primary`·`destructive`로 눌림을 말하는 호출부(로그의 `실시간`)는 그대로 둔다. 켜고 끄는 필터 토글(`오류만`, 로그의 `실시간`)은 `secondary` + `aria-pressed`이고 상태를 말하는 아이콘·모양을 함께 둔다(`오류만`: 켜짐 `Check` / 꺼짐 `CircleAlert`, `실시간`: 정상 동그라미 / 점선 동그라미). 색만 바꾸는 `destructive` 전환이나 손으로 만든 칩을 쓰지 않는다.
 
 **상태**
 - **진행 중** — `loading` prop. 네이티브 `disabled`를 걸지 않고 `aria-disabled` + `aria-busy`로 표시한다: `disabled`가 되면 포커스가 `body`로 떨어졌다. 반복 입력은 `Button`이 막는다: 진행 중 클릭은 `preventDefault`로 무시하고, Enter의 암묵 제출도 기본 버튼 클릭을 거치므로 함께 막힌다. 호출부가 따로 막지 않는다. `loading`과 `disabled`를 함께 받아도 진행 중에는 `disabled`를 걸지 않는다. 저장 중인 대화 상자·패널은 `fieldset disabled`로 입력을 끄지 않는다: Enter로 제출한 뒤 포커스를 잃었다. 스피너는 라벨 자리에 겹치고 라벨은 투명하게 남겨 버튼 폭이 그대로다. 진행 중에는 흐리게 하지 않는다. `저장 중…`처럼 라벨을 바꾸지 않는다 — 버튼 폭이 흔들리고 화면마다 문구가 갈렸다.
 - **비활성** — 글자·아이콘은 `text-faint`이고(§1.2) 테두리·채움은 쉴 때 모양 그대로, hover와 누름이 없다. 예외는 채움 버튼(`primary`·`danger`·`COPY_ACTION_PRIMARY`)이다: 강조·`crit` 채움 위의 `text-faint`는 읽히지 않으므로 꺼지면 채움이 `surface-hover`가 된다(진행 중 `aria-busy`일 때는 바꾸지 않는다). 비활성에 `opacity-*`를 거는 클래스는 `pnpm lint`가 막는다. `secondary`는 고정한 아이콘색도 `text-faint`로 내린다. 내용에 `opacity`를 걸지 않는다: 반투명은 테마마다 대비가 달라지고 위아래 색이 비친다(버튼·아이콘 버튼·입력·`Select`·`SegmentedControl`·`Toggle`·`Pagination`·`CopyButton`, 비활성 채널·규칙 카드까지 같다). 2026-12-07까지는 `opacity-50` 하나였다. `disabled`에서도 공통 툴팁의 hover는 유지한다. **키보드로도 이유를 확인해야 하면 `aria-disabled`** 를 쓴다. `aria-disabled`가 있으면 `Button`·`IconButton`이 스스로 클릭을 무시하므로 호출부 핸들러에서 막지 않아도 된다(예: 꺼진 채널의 `테스트`는 `aria-disabled` + 툴팁 `채널을 켜야 테스트할 수 있습니다`, 삭제 중인 규칙의 삭제 아이콘). 네이티브 `disabled`는 Tab 순서에서 제외되고, 쓸 때도 `aria-disabled`를 함께 단다.
 - **누름** — 색 변화만. `active:scale-95` 같은 축소 애니메이션은 쓰지 않는다(주요 디자인 시스템 공통, `transition-colors`로 충분). 누름은 hover보다 한 단계 진하다: 채움은 `accent-active`(파괴 채움은 `crit-active`), 테두리 버튼(`secondary`)은 `bg-surface-active`, 투명 버튼(`ghost`·`quiet`, `IconButton`의 기본·`quiet`, 더보기 버튼, 토스트 닫기)은 `text/15`, 붉은 글자 버튼(`destructive`, `IconButton tone="danger"`)은 `crit/15`다. **터치에는 hover가 없다** — Tailwind v4의 `hover:`는 `@media (hover: hover)` 안에서만 걸리므로, `active:`가 없으면 터치 화면에서 버튼을 눌러도 아무 변화가 없었다(2026-11-13까지 코드 전체에 `active:` 0건). 비활성(`disabled`·`aria-disabled`)은 hover와 누름을 모두 막는다. `Button`·`IconButton`·`CopyButton`의 hover·누름은 `pressable:` 변형(`index.css`의 `@custom-variant`, `:not(:disabled, [aria-disabled='true'])`)으로만 건다: `aria-disabled`만 보면 `fieldset`이 끈 버튼(설정의 권한 잠금)이 꺼진 글자인데도 hover에 반응했다. 링크(`ButtonLink`의 `<a>`)에도 맞도록 `:enabled`가 아니라 `:not(:disabled)`다. 경계선 토큰을 누름 채움으로 쓰는 `active:bg-border`는 `pnpm lint`가 막는다.
+- **모든 조작에 공통인 규칙** (2026-12-23)
+  - **누를 수 있으면 반응한다**: 손가락 커서(`index.css` base가 버튼·`summary`·선택지·체크 상자 라벨에 준다), hover 채움, 한 단계 진한 누름. 짝은 `surface-hover` → `surface-active`(표 행, 카드), `hover-fill` → `press-fill`(사이드바, 메뉴, 접힘 줄, 선택지)이다. 불투명한 `surface-active`는 어두운 테마의 떠 있는 면에서 `hover-fill`과 1.01~1.04:1이라 구분되지 않았다. 행·접힘 줄·라디오 선택지도 같다. 눌러도 바뀌지 않는 것(이미 고른 탭·세그먼트·쪽 번호)은 `cursor-default`이고 반응하지 않는다.
+  - **상태가 바뀌어도 자리와 크기는 그대로다**: 정렬 화살표처럼 고를 때 생기는 표시는 자리를 비워 두고, 고르면 나타나는 작업 막대는 목록을 밀지 않게 목록 뒤에서 화면 아래에 붙인다. 쪽·필터를 바꾸는 동안 이전 내용을 흐리게 남긴다.
+  - **채움과 링의 끝은 그 요소의 끝이다**: 행의 채움은 구분선과 같은 좌우 끝(§4.5), 이어 붙은 칸(값 + 단위)의 경계와 링은 `field` 하나가 전체를 두른다.
+  - **포커스 링은 잘리거나 옆 내용을 덮지 않는다**: 스크롤 영역은 링 4px만큼 안쪽 여백을 두거나(`-m-1 p-1`) 링을 안쪽(`-outline-offset-2`)으로 그린다.
+  - e2e `no-overflow.spec`이 행의 채움·링 끝과 상태 전후의 자리를 대표 화면에서 잰다.
 
 **이동은 링크다.** 다른 화면으로 가는 버튼은 `<ButtonLink to>`(같은 모양의 `<a href>`)를 쓴다. `<Button onClick={() => navigate(…)}>`은 새 탭 열기·주소 미리보기가 안 되고 스크린리더가 "링크"로 읽지 않는다. `EmptyState`의 `action`도 `{ label, to }`를 받는다. 같은 화면 안에서 상태만 바꾸는 것(탭 전환 등)은 버튼이다.
 
@@ -1308,7 +1315,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 
 목록은 `GET /services?type=http,tcp&include=checks`로 최근 체크와 진행 중인 장애를 함께 받는다. 대상마다 이력 API를 추가로 호출하지 않는다. 일반 목록 호출은 이 상세 필드를 생략한다. 체크 없음은 빈 배열, 확인할 수 없는 이력은 필드 생략으로 구분한다. 실패한 체크의 대기 시간을 응답 시간으로 표시하지 않는다. 모니터 상세(`UptimeMonitorDetail`, `ServerMonitorPage`)는 상태 줄(`UptimeMonitorStatusBadge` + 최근 체크 `UptimeLatestCheck` + `일시정지`)이 현재 체크를 설명하고, 화면은 현재 체크 상태 → (진행 중 장애가 있을 때만) 장애 요약과 이번 장애의 기록 → 업타임(기간별 수치 + 90일 이력 + 장애 이력) → 체크 응답 시간 순서다. 장애 여부로 업타임과 응답 시간이 자리를 바꾸지 않는다(§3.11).
 
-요약 숫자는 **상태 필터**이기도 하다. 누르면 그 상태만(`?status=`, `aria-pressed`), 다시 누르면 해제한다. 표는 행마다 일시정지·재개를 제공한다. **일괄 작업**은 체크박스로 고르고(카드·표 두 보기 같음, 2026-12-19: 기본 보기인 표에 선택이 없어 일괄 작업이 숨어 있었다), 목록 위 `N개 선택 · 일시정지 · 재개 · 삭제 · 선택 해제` 막대로 실행한다. 보기 방식을 바꿔도 선택은 남는다. 카드의 체크 상자에는 보이는 `선택`(12px)이 붙고, 표는 맨 앞 칸(24px, 본문 정렬선에 서고 누르는 자리는 이름 칸의 왼쪽 여백까지 40px, 머리글은 낭독 전용 `선택`)이며 고른 행은 `surface-hover` 바탕이다. 검색·필터로 가려진 대상은 작업에서 빠진다. 실패한 대상만 선택에 남아 다시 시도할 수 있다. 누른 동작의 버튼만 진행 중으로 돌고, 작업 막대가 사라지면 포커스는 목록의 첫 체크 상자로 간다. 삭제 확인은 `모니터 N개를 삭제할까요?` / `모니터 삭제`, 실패 토스트는 `모니터 N개를 {동작}하지 못했습니다.`다(모니터 상세의 단건 삭제는 `{이름} 모니터를 삭제할까요?`). 고른 카드는 테두리와 바탕이 바뀌고(`border-accent bg-surface-hover`), 카드 제목은 줄을 바꾸고 주소는 `Truncate`이며, 값(`dd`)은 `type-label`이라 라벨(`type-caption`)과 갈린다. 행의 일시정지·재개 버튼과 카드 선택 상자(곧 일괄 작업)는 읽기 전용 계정에게 두지 않는다(§4.11). 일괄 작업은 서버 하나의 업타임 탭 안에서만 동작한다(여러 서버에 걸친 일괄 작업은 없다, 설계 문서 10절 4).
+요약 숫자는 **상태 필터**이기도 하다. 누르면 그 상태만(`?status=`, `aria-pressed`), 다시 누르면 해제한다. 표는 행마다 일시정지·재개를 제공한다. **일괄 작업**은 체크박스로 고르고(카드·표 두 보기 같음, 2026-12-19: 기본 보기인 표에 선택이 없어 일괄 작업이 숨어 있었다), 목록 뒤에서 화면 아래에 붙는 `N개 선택 · 일시정지 · 재개 · 삭제 · 선택 해제` 막대(`surface-float`, sticky)로 실행한다. 목록 위에 두었을 때는 체크하는 순간 목록이 72px 밀렸다(2026-12-23). 보기 방식을 바꿔도 선택은 남는다. 카드의 체크 상자에는 보이는 `선택`(12px)이 붙고, 표는 맨 앞 칸(`w-10`, 체크 상자는 칸 안쪽 16px에 서고 누르는 자리는 칸보다 넓다, 머리글은 낭독 전용 `선택`)이며 고른 행은 `surface-hover` 바탕이다. 검색·필터로 가려진 대상은 작업에서 빠진다. 실패한 대상만 선택에 남아 다시 시도할 수 있다. 누른 동작의 버튼만 진행 중으로 돌고, 작업 막대가 사라지면 포커스는 목록의 첫 체크 상자로 간다. 삭제 확인은 `모니터 N개를 삭제할까요?` / `모니터 삭제`, 실패 토스트는 `모니터 N개를 {동작}하지 못했습니다.`다(모니터 상세의 단건 삭제는 `{이름} 모니터를 삭제할까요?`). 고른 카드는 테두리와 바탕이 바뀌고(`border-accent bg-surface-hover`), 카드 제목은 줄을 바꾸고 주소는 `Truncate`이며, 값(`dd`)은 `type-label`이라 라벨(`type-caption`)과 갈린다. 행의 일시정지·재개 버튼과 카드 선택 상자(곧 일괄 작업)는 읽기 전용 계정에게 두지 않는다(§4.11). 일괄 작업은 서버 하나의 업타임 탭 안에서만 동작한다(여러 서버에 걸친 일괄 작업은 없다, 설계 문서 10절 4).
 
 **~~메트릭 목록~~** (2026-11-07 ~ 2026-11-18) — 메뉴와 함께 없어졌다. 당시의 열은 `서비스 | 수집 | 확인 필요 | 메트릭 | 확인할 지표`였다. 판정은 서버로 옮겨 남았다: 임계값을 넘은 지표가 있는 앱은 서버의 메트릭 기능에서 확인 필요(`임계값 초과`)이고, 원인 문구는 이 목록의 `확인할 지표` 표현(`임계값 초과 <첫 지표> 외 N개`)을 이어 쓴다(§5.4).
 
@@ -1734,7 +1741,7 @@ Docker 서버 개요에는 컨테이너 응답률의 90일 대표 수치와 일�
 
 > Tailwind v4의 `transition-colors`는 **`outline-color`를 포함**한다. 그래서 `index.css`가 모든 요소의 `outline-color`를 처음부터 `focus`로 둔다(2026-12-05): 기본값 `currentColor`에서 출발하면 포커스 순간 링이 글자색·바탕색에서 파랑으로 150ms 동안 바뀌었고, 스크립트로 `.focus()` 직후 재면 링이 검게 잡혔다.
 
-**폼의 접힘 영역(`고급`)** (2026-11-30, 업타임 모니터 폼) — 대부분 기본값으로 충분한 칸은 `<details className="group">`에 접어 둔다. `summary`는 `-mx-3 flex min-h-11 sm:min-h-9 … rounded-md px-3 hover:bg-surface-hover`에 오른쪽 `ChevronDown`(`group-open:rotate-180`)이고(`AddServiceModal`의 설치 명령과 같은 모양, 브라우저 기본 ▶ 표지는 쓰지 않는다), 제목은 `type-label`이고, 라벨 바로 옆에 **기본값과 다른 설정만** `type-caption text-text-muted`로 요약한다(`키워드 있어야 함, POST, 헤더 2개`, 같은 종류의 목록이라 `, `로 잇는다, §2.5). 접힌 채로도 무엇이 바뀌었는지 보이므로 열지 않고 확인할 수 있다. 검증 오류가 접힌 칸에 있으면 영역을 열고 그 칸에 포커스한다. 카드로 감싸지 않는다.
+**폼의 접힘 영역(`고급`)** (2026-11-30, 업타임 모니터 폼) — 대부분 기본값으로 충분한 칸은 `<details className="group">`에 접어 둔다. `summary`는 `-mx-3 flex min-h-11 sm:min-h-9 … rounded-md px-3 hover:bg-hover-fill active:bg-surface-active`에 오른쪽 `ChevronDown`(`group-open:rotate-180`)이고(`AddServiceModal`의 설치 명령과 같은 모양, 브라우저 기본 ▶ 표지는 쓰지 않는다), 제목은 `type-label`이고, 라벨 바로 옆에 **기본값과 다른 설정만** `type-caption text-text-muted`로 요약한다(`키워드 있어야 함, POST, 헤더 2개`, 같은 종류의 목록이라 `, `로 잇는다, §2.5). 접힌 채로도 무엇이 바뀌었는지 보이므로 열지 않고 확인할 수 있다. 검증 오류가 접힌 칸에 있으면 영역을 열고 그 칸에 포커스한다. 카드로 감싸지 않는다.
 
 **목록 툴바 필터도 `Select`를 사용한다.** 같은 줄 검색창과 같은 `size`를 준다(서버 목록·감사 로그는 `sm` 32px, 그 밖은 40px, 터치 화면은 44px), 시각 라벨이 없으면 `aria-label`을 지정한다. 필터 폭은 `wrapperClassName`으로 바깥 래퍼에 지정한다. 조회 제어의 위치와 폭은 §4.1을 따른다.
 
