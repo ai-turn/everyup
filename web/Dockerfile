@@ -8,7 +8,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build React Frontend
 # -----------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:24-alpine3.23@sha256:3946fb783fdce8a2812136ea694bc95c698c4f4096f3fd18568dc27a8ac389dc AS frontend
+FROM --platform=$BUILDPLATFORM node:24-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS frontend
 
 WORKDIR /build/frontend
 
@@ -59,7 +59,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 # -----------------------------------------------------------------------------
 # Stage 3: Final minimal image
 # -----------------------------------------------------------------------------
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # Essential packages only
 RUN apk add --no-cache ca-certificates tzdata
