@@ -46,7 +46,7 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
     servers.length === 0 || (draft.serverIds.length === 0 && draft.monitorIds.length > 0 && monitors.length > 0) ? 'monitor' : 'server');
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const countOf = (serverId: string) => monitors.filter((monitor) => monitor.serverId === serverId).length;
-  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-hover-fill active:bg-surface-active sm:min-h-9 sm:py-1.5';
+  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-hover-fill active:bg-press-fill sm:min-h-9 sm:py-1.5';
   const chosenServers = new Set(draft.serverIds);
   const chosenMonitors = new Set(draft.monitorIds);
   const selectedServers = servers.filter((server) => chosenServers.has(server.id)).length;

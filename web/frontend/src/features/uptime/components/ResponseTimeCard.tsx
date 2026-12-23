@@ -234,7 +234,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
                 {events.map((event) => (
                   <li key={event.key} data-response-event={event.kind} tabIndex={0}
                     onMouseEnter={() => setFocused(event.key)} onMouseLeave={() => setFocused(null)} onFocus={() => setFocused(event.key)} onBlur={() => setFocused(null)}
-                    className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3 rounded-md px-2 py-1.5 hover:bg-hover-fill active:bg-surface-active focus-visible:bg-hover-fill sm:grid-cols-[5.5rem_12rem_minmax(0,1fr)]">
+                    className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3 rounded-md px-2 py-1.5 hover:bg-hover-fill active:bg-press-fill focus-visible:bg-hover-fill sm:grid-cols-[5.5rem_12rem_minmax(0,1fr)]">
                     <span className={`type-label-sm ${event.kind === 'outage' ? 'text-crit-text' : 'text-attn-text'}`}>
                       {event.kind === 'outage' ? (event.active ? '장애 진행 중' : '장애') : '실패한 체크'}
                     </span>

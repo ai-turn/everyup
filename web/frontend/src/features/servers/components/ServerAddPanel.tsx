@@ -155,7 +155,7 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
               <div className="-my-2">
                 {CONNECTIONS.map((option) => (
                   <div key={option.value}>
-                    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-hover-fill active:bg-surface-active">
+                    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-hover-fill active:bg-press-fill">
                       {/* 이름은 제목만, 설명은 따로 읽는다(설명 전체가 이름이면 낭독이 길다). */}
                       <input type="radio" name="server-connection" value={option.value} checked={connection === option.value} onChange={() => setConnection(option.value)}
                         aria-labelledby={`${optionId}-${option.value}`} aria-describedby={`${optionId}-${option.value}-description`}

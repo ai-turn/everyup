@@ -231,15 +231,16 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
             </div>
           )}
         </div>
-        {summarized && toggle}
         {report && (!summarized || expanded) && (
-          <div className="space-y-intra type-caption text-text-faint sm:text-right">
+          <div className="space-y-intra type-caption text-text-faint sm:ml-auto sm:text-right">
             <p>{host || '호스트 정보 확인 중'} · {report.host.btf ? 'BTF 있음' : 'BTF 없음'}</p>
             <p>
               {formatDateTime(report.checkedAt)} 확인
             </p>
           </div>
         )}
+        {/* 맨 끝에 둔다. 펼치면 생기는 호스트 정보가 뒤에 오면 버튼이 가운데로 밀려 같은 자리에서 다시 접을 수 없었다. */}
+        {summarized && toggle}
       </div>
 
       {summarized && overviewActions}

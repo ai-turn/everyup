@@ -337,6 +337,7 @@ debug와 trace 막대는 나란히 놓이므로 서로 갈리는 색이어야 �
 | `edge` (면의 1px 테두리) | `text` 9% 투명 | `border` |
 | `highlight` (위쪽 밝은 선, 안쪽 1px) | `text` 6% 투명 | 없음(`transparent`) |
 | `hover-fill` (카드·사이드바 위 hover) | `text` 4% 투명 | `surface-hover` |
+| `press-fill` (`hover-fill`의 누름) | `text` 10% 투명 | `border` |
 | `shadow-card` | `0 1px 3px` `scrim` | `0 1px 2px` `text` 6% |
 | `shadow-raised` | `0 1px 2px` `scrim` | `0 1px 2px` `text` 10% |
 | `shadow-float` | `0 0 0 1px` `edge`, `0 12px 32px` `scrim` | `0 0 0 1px` `edge`, `0 8px 24px` `text` 12% |
@@ -968,7 +969,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`(1536)은 화면 틀이 �
 - **비활성** — 글자·아이콘은 `text-faint`이고(§1.2) 테두리·채움은 쉴 때 모양 그대로, hover와 누름이 없다. 예외는 채움 버튼(`primary`·`danger`·`COPY_ACTION_PRIMARY`)이다: 강조·`crit` 채움 위의 `text-faint`는 읽히지 않으므로 꺼지면 채움이 `surface-hover`가 된다(진행 중 `aria-busy`일 때는 바꾸지 않는다). 비활성에 `opacity-*`를 거는 클래스는 `pnpm lint`가 막는다. `secondary`는 고정한 아이콘색도 `text-faint`로 내린다. 내용에 `opacity`를 걸지 않는다: 반투명은 테마마다 대비가 달라지고 위아래 색이 비친다(버튼·아이콘 버튼·입력·`Select`·`SegmentedControl`·`Toggle`·`Pagination`·`CopyButton`, 비활성 채널·규칙 카드까지 같다). 2026-12-07까지는 `opacity-50` 하나였다. `disabled`에서도 공통 툴팁의 hover는 유지한다. **키보드로도 이유를 확인해야 하면 `aria-disabled`** 를 쓴다. `aria-disabled`가 있으면 `Button`·`IconButton`이 스스로 클릭을 무시하므로 호출부 핸들러에서 막지 않아도 된다(예: 꺼진 채널의 `테스트`는 `aria-disabled` + 툴팁 `채널을 켜야 테스트할 수 있습니다`, 삭제 중인 규칙의 삭제 아이콘). 네이티브 `disabled`는 Tab 순서에서 제외되고, 쓸 때도 `aria-disabled`를 함께 단다.
 - **누름** — 색 변화만. `active:scale-95` 같은 축소 애니메이션은 쓰지 않는다(주요 디자인 시스템 공통, `transition-colors`로 충분). 누름은 hover보다 한 단계 진하다: 채움은 `accent-active`(파괴 채움은 `crit-active`), 테두리 버튼(`secondary`)은 `bg-surface-active`, 투명 버튼(`ghost`·`quiet`, `IconButton`의 기본·`quiet`, 더보기 버튼, 토스트 닫기)은 `text/15`, 붉은 글자 버튼(`destructive`, `IconButton tone="danger"`)은 `crit/15`다. **터치에는 hover가 없다** — Tailwind v4의 `hover:`는 `@media (hover: hover)` 안에서만 걸리므로, `active:`가 없으면 터치 화면에서 버튼을 눌러도 아무 변화가 없었다(2026-11-13까지 코드 전체에 `active:` 0건). 비활성(`disabled`·`aria-disabled`)은 hover와 누름을 모두 막는다. `Button`·`IconButton`·`CopyButton`의 hover·누름은 `pressable:` 변형(`index.css`의 `@custom-variant`, `:not(:disabled, [aria-disabled='true'])`)으로만 건다: `aria-disabled`만 보면 `fieldset`이 끈 버튼(설정의 권한 잠금)이 꺼진 글자인데도 hover에 반응했다. 링크(`ButtonLink`의 `<a>`)에도 맞도록 `:enabled`가 아니라 `:not(:disabled)`다. 경계선 토큰을 누름 채움으로 쓰는 `active:bg-border`는 `pnpm lint`가 막는다.
 - **모든 조작에 공통인 규칙** (2026-12-23)
-  - **누를 수 있으면 반응한다**: 손가락 커서(`index.css` base가 버튼·`summary`·선택지·체크 상자 라벨에 준다), hover 채움, 한 단계 진한 누름(`surface-active`). 행·접힘 줄·라디오 선택지도 같다. 눌러도 바뀌지 않는 것(이미 고른 탭·세그먼트·쪽 번호)은 `cursor-default`이고 반응하지 않는다.
+  - **누를 수 있으면 반응한다**: 손가락 커서(`index.css` base가 버튼·`summary`·선택지·체크 상자 라벨에 준다), hover 채움, 한 단계 진한 누름. 짝은 `surface-hover` → `surface-active`(표 행, 카드), `hover-fill` → `press-fill`(사이드바, 메뉴, 접힘 줄, 선택지)이다. 불투명한 `surface-active`는 어두운 테마의 떠 있는 면에서 `hover-fill`과 1.01~1.04:1이라 구분되지 않았다. 행·접힘 줄·라디오 선택지도 같다. 눌러도 바뀌지 않는 것(이미 고른 탭·세그먼트·쪽 번호)은 `cursor-default`이고 반응하지 않는다.
   - **상태가 바뀌어도 자리와 크기는 그대로다**: 정렬 화살표처럼 고를 때 생기는 표시는 자리를 비워 두고, 고르면 나타나는 작업 막대는 목록을 밀지 않게 목록 뒤에서 화면 아래에 붙인다. 쪽·필터를 바꾸는 동안 이전 내용을 흐리게 남긴다.
   - **채움과 링의 끝은 그 요소의 끝이다**: 행의 채움은 구분선과 같은 좌우 끝(§4.5), 이어 붙은 칸(값 + 단위)의 경계와 링은 `field` 하나가 전체를 두른다.
   - **포커스 링은 잘리거나 옆 내용을 덮지 않는다**: 스크롤 영역은 링 4px만큼 안쪽 여백을 두거나(`-m-1 p-1`) 링을 안쪽(`-outline-offset-2`)으로 그린다.

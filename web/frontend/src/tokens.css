@@ -423,6 +423,7 @@
   --edge: var(--border);
   --highlight: transparent;
   --hover-fill: var(--surface-hover);
+  --press-fill: var(--border);
   --card-drop: 0 1px 2px color-mix(in oklab, var(--text) 6%, transparent);
   --raised-drop: 0 1px 2px color-mix(in oklab, var(--text) 10%, transparent);
   --float-drop: 0 8px 24px color-mix(in oklab, var(--text) 12%, transparent);
@@ -437,6 +438,7 @@
   --edge: color-mix(in oklab, var(--text) 9%, transparent);
   --highlight: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-fill: color-mix(in oklab, var(--text) 4%, transparent);
+  --press-fill: color-mix(in oklab, var(--text) 10%, transparent);
   --card-drop: 0 1px 3px var(--scrim);
   --raised-drop: 0 1px 2px var(--scrim);
   --float-drop: 0 12px 32px var(--scrim);

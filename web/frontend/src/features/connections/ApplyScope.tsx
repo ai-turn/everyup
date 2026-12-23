@@ -8,7 +8,7 @@ import { ChevronDown } from 'lucide-react';
 export function ApplyScope({ scope, children }: { scope: { summary: string; detail: string }; children?: ReactNode }) {
   return (
     <details className="group">
-      <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-x-2 rounded-md px-3 py-1 type-label text-text transition-colors hover:bg-hover-fill active:bg-surface-active sm:min-h-9 [&::-webkit-details-marker]:hidden">
+      <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-x-2 rounded-md px-3 py-1 type-label text-text transition-colors hover:bg-hover-fill active:bg-press-fill sm:min-h-9 [&::-webkit-details-marker]:hidden">
         <span className="shrink-0">적용 범위</span>
         <span className="min-w-0 type-caption text-text-muted">{scope.summary.split(' · ').map((part, index) => <span key={part}>{index > 0 && ' · '}<span className="inline-block">{part}</span></span>)}</span>
         <ChevronDown className="ml-auto shrink-0 text-text-faint transition-transform group-open:rotate-180" />

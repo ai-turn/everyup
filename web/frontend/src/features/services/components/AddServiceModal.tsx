@@ -243,7 +243,7 @@ function AgentInstallCommand({
     : expiryLabel ? `${expiryLabel}까지 한 번만 쓸 수 있습니다.` : '발급 후 10분 동안 한 번만 쓸 수 있습니다.';
   return (
     <details open={expanded} className="group">
-      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-label text-text transition-colors hover:bg-hover-fill active:bg-surface-active">
+      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-3 type-label text-text transition-colors hover:bg-hover-fill active:bg-press-fill">
         <Terminal className="text-text" />
         {applying ? '적용 명령' : 'Docker Collector 설치 명령'}
         <span className="ml-auto type-caption text-text-faint">

@@ -79,7 +79,7 @@ export function RadioOption({ name, value, checked, onChange, title, description
 }) {
   const id = useId();
   return (
-    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-hover-fill active:bg-surface-active">
+    <label className="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-hover-fill active:bg-press-fill">
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
         data-autofocus={autoFocus && checked ? true : undefined} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
       <OptionText title={<span id={`${id}-title`}>{title}</span>} description={description} descriptionId={`${id}-description`} />

@@ -23,7 +23,7 @@ import { ChevronRight, Search } from 'lucide-react';
 // 현재 위치: 한 단 올라온 면(DESIGN.md §1.8·§3.4). 강조색을 쓰지 않는다. 강제 색상 모드는 바탕과 그림자를 지우므로 Highlight 윤곽선을 남긴다
 // (포커스가 오면 포커스 링이 그 자리를 대신한다: utilities가 base의 :focus-visible 링을 덮지 않게 not-focus-visible로 건다).
 const CURRENT = 'surface-raised text-text forced-colors:not-focus-visible:outline-1 forced-colors:not-focus-visible:-outline-offset-1 forced-colors:not-focus-visible:outline-[Highlight]';
-const REST = 'text-text-muted hover:bg-hover-fill hover:text-text active:bg-surface-active';
+const REST = 'text-text-muted hover:bg-hover-fill hover:text-text active:bg-press-fill';
 
 /** 블록(메뉴, 서버 상태, 데모, 계정): 위아래 16px·좌우 12px, 블록 사이는 1px 선이다. */
 const BLOCK = 'px-3 py-4';

@@ -57,7 +57,7 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
   // 항목 모서리는 메뉴 상자(10px)에서 안쪽 여백(4px)을 뺀 6px이다(겹친 모서리가 나란하다).
   // 비활성은 흐린 글자(text-faint, 4.5:1) 하나다. 투명도를 낮추면 붉은 파괴 항목이 2.3:1까지 떨어져 이름부터 읽기 어려웠다.
   const itemClass = (item: OverflowMenuItem) => `flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left type-control transition-colors sm:min-h-9 focus-visible:bg-hover-fill ${
-    item.disabled ? 'cursor-not-allowed text-text-faint' : `hover:bg-hover-fill active:bg-surface-active ${item.danger ? 'text-crit-text' : 'text-text'}`}`;
+    item.disabled ? 'cursor-not-allowed text-text-faint' : `hover:bg-hover-fill ${item.danger ? 'text-crit-text active:bg-crit/10' : 'text-text active:bg-press-fill'}`}`;
   return (
     <>
       {textTrigger !== undefined
@@ -91,7 +91,7 @@ export function OverflowMenu({ items, label = '더보기', textTrigger }: {
                   ? <Link key={item.label} ref={setItem} to={item.to} className={itemClass(item)} {...props}>{body}</Link>
                   : <button key={item.label} ref={setItem} type="button" className={itemClass(item)} {...props}>{body}</button>;
                 return item.disabled && item.disabledReason
-                  ? <Tooltip key={item.label} content={item.disabledReason}>{node}</Tooltip>
+                  ? <Tooltip key={item.label} content={item.disabledReason} placement="left">{node}</Tooltip>
                   : node;
               })}
             </div>
