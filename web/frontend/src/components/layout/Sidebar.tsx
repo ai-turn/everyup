@@ -48,18 +48,16 @@ interface NavItemProps {
   active?: boolean;
   /** 오른쪽 끝의 값 */
   value?: ReactNode;
-  onClick?: () => void;
   /** 줄 오른쪽 끝의 버튼(하위 항목 펼치기). 링크 안에 버튼을 넣을 수 없어서 줄이 둘을 나란히 담는다 */
   trailing?: ReactNode;
 }
 
 // 사이드바 항목: 36px 줄, 20px 칸의 18px 아이콘 → 글자 8px(DESIGN.md §3.4). 메뉴와 서버 상태가 같이 쓴다.
-function NavItem({ to, icon, label, active = false, value, onClick, trailing }: NavItemProps) {
+function NavItem({ to, icon, label, active = false, value, trailing }: NavItemProps) {
   const tone = active ? CURRENT : REST;
   const link = (
     <Link
       to={to}
-      onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex h-9 items-center gap-2 rounded-control px-2.5 type-label transition-colors ${trailing ? 'min-w-0 flex-1' : tone}`}
     >
@@ -114,20 +112,14 @@ function SubNavItem({ to, label, active }: { to: string; label: string; active: 
   );
 }
 
-// 하위 항목을 펼쳐 둘지: 사용자가 마지막으로 고른 값을 브라우저에 남긴다. 저장소를 못 쓰면 접힌 채로 시작한다.
-const SUBNAV_KEY = 'everyup:sidebar-subnav-open';
-function readSubnavOpen(): boolean {
-  try { return localStorage.getItem(SUBNAV_KEY) === '1'; } catch { return false; }
-}
-function writeSubnavOpen(open: boolean) {
-  try { localStorage.setItem(SUBNAV_KEY, open ? '1' : '0'); } catch { /* 이 탭 안에서는 그대로 동작한다 */ }
-}
+/** 하위 항목이 있는 섹션(환경 설정) 안의 경로인지. 하위 페이지와 그 아래 경로도 섹션 안이다. */
+const inSubnavSection = (pathname: string) => NAV_SECTIONS.some((section) => section.children && section === sectionFor(pathname));
 
 export function Sidebar() {
   const { user, isAdmin } = useAuth();
 
   // 활성 항목 = 첫 크럼과 같은 섹션(담김 관계, DESIGN.md §3.4) — 컨테이너·앱 상세는 서버다.
-  // 하위 페이지에 있으면 하위 항목만 현재 위치다(섹션 항목은 첫 화면에서만).
+  // 하위 페이지에 있으면 하위 항목만 현재 위치다. 하위 항목이 접혀 보이지 않으면 섹션 항목이 대신한다.
   const { pathname } = useLocation();
   const current = sectionFor(pathname);
   const states = useServerStates();
@@ -136,18 +128,15 @@ export function Sidebar() {
   const mac = navigator.platform.toLowerCase().includes('mac');
 
   // ponytail: 하위 항목이 있는 섹션은 환경 설정 하나라 펼침 상태도 하나다. 둘이 되면 섹션별로 나눈다.
-  const onSubPage = NAV_SECTIONS.some((section) => section.children?.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`)));
-  const [subnavOpen, setSubnavOpen] = useState(() => onSubPage || readSubnavOpen());
-  // 하위 페이지로 들어오면 현재 위치가 보이게 펼친다. 사용자가 고른 값이 아니라서 저장하지 않고, 거기서 다시 접을 수 있다.
+  // 펼침은 현재 위치가 정하고 저장하지 않는다(DESIGN.md §3.4): 섹션에 들어오면 펼치고, 섹션 밖에서는 화면을 옮길 때마다 접는다.
+  // 섹션 안에서 옮길 때는 그대로 두어 사용자가 접은 것을 지킨다.
+  const inSection = inSubnavSection(pathname);
+  const [subnavOpen, setSubnavOpen] = useState(inSection);
   const [seenPath, setSeenPath] = useState(pathname);
   if (seenPath !== pathname) {
     setSeenPath(pathname);
-    if (onSubPage) setSubnavOpen(true);
+    if (!inSection || !inSubnavSection(seenPath)) setSubnavOpen(inSection);
   }
-  const chooseSubnav = (open: boolean) => {
-    setSubnavOpen(open);
-    writeSubnavOpen(open);
-  };
 
   return (
     // 위 여백 16px: 로고 줄(32px)의 가운데가 상단 줄(AppHeader 64px)의 가운데와 같은 높이다.
@@ -177,7 +166,7 @@ export function Sidebar() {
           <div className="flex flex-col gap-nav">
             {NAV_SECTIONS.map((section) => {
               const children = visibleChildren(section, isAdmin);
-              const child = children.find((c) => pathname === c.to || pathname.startsWith(`${c.to}/`));
+              const child = subnavOpen ? children.find((c) => pathname === c.to || pathname.startsWith(`${c.to}/`)) : undefined;
               const subnavId = `subnav-${section.to.slice(1)}`;
               return (
                 <Fragment key={section.to}>
@@ -187,12 +176,10 @@ export function Sidebar() {
                     label={section.label}
                     active={current?.to === section.to && !child}
                     value={section.to === SERVERS_PATH ? <ServerCount count={states && states.length} /> : undefined}
-                    // 라벨을 누르면 설정 홈으로 가면서 하위 항목도 펼친다.
-                    onClick={children.length > 0 ? () => chooseSubnav(true) : undefined}
                     trailing={children.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => chooseSubnav(!subnavOpen)}
+                        onClick={() => setSubnavOpen(!subnavOpen)}
                         aria-expanded={subnavOpen}
                         aria-controls={subnavId}
                         aria-label={`${section.label} 하위 메뉴`}
@@ -203,7 +190,7 @@ export function Sidebar() {
                       </button>
                     )}
                   />
-                  {/* 기본은 접혀 있다(DESIGN.md §3.4). 높이는 grid 행 0fr↔1fr로 움직이고, 접히면 invisible이 링크를 탭 순서와 접근성 트리에서 뺀다
+                  {/* 높이는 grid 행 0fr↔1fr로 움직이고, 접히면 invisible이 링크를 탭 순서와 접근성 트리에서 뺀다
                       (접을 때만 visibility도 전환해 접히는 동안 보이고, 펼칠 때는 바로 보여 곧장 Tab으로 들어갈 수 있다). 모션 최소화 설정에서는 index.css의 전역 규칙이 전환을 없앤다.
                       -mx-1 px-1과 -my-1 py-1은 overflow-hidden 안에서 하위 항목의 포커스 링이 들어갈 자리다. */}
                   {children.length > 0 && (

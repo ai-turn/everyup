@@ -51,8 +51,8 @@ test.describe('desktop', () => {
     }
   });
 
-  test('the settings sub-items are collapsed until the chevron expands them, and the choice is remembered', async ({ page }) => {
-    await page.goto('./servers');
+  test('the settings sub-items expand elsewhere from the chevron, and collapse on moving to another menu or reloading', async ({ page }) => {
+    await page.goto('./');
     const toggle = mainNav(page).getByRole('button', { name: '환경 설정 하위 메뉴' });
     const subItems = page.locator(`#${await toggle.getAttribute('aria-controls')}`).getByRole('link');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -62,15 +62,54 @@ test.describe('desktop', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(subItems).toHaveText(SETTINGS_PAGES.map(([label]) => label));
     // 펼치기는 이동이 아니다.
-    await expect(page).toHaveURL(/\/servers$/);
+    await expect(mainNav(page).locator('a[aria-current="page"]')).toHaveText('개요');
 
-    // 새로 열어도 마지막에 고른 대로다.
-    await page.reload();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await toggle.click();
+    await mainNav(page).getByRole('link', { name: '알림', exact: true }).click();
+    await expect(page).toHaveURL(/\/alerts/);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(subItems).toHaveCount(0);
+
+    // 펼친 것은 남기지 않는다: 새로 열면 주소가 정한다.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await page.reload();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    // 다른 화면에서 펼쳐 하위 페이지로 바로 가면 펼친 채이고, 뒤로 나오면 접히며 포커스는 접힌 링크에 남지 않는다.
+    await toggle.click();
+    await subItems.filter({ hasText: 'API 토큰' }).click();
+    await expect(page).toHaveURL(/\/settings\/api-tokens$/);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await subItems.filter({ hasText: 'API 토큰' }).focus();
+    await page.goBack();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#main-content')).toBeFocused();
+  });
+
+  test('sub-items collapsed inside settings stay collapsed there, and settings is marked as current', async ({ page }) => {
+    await page.goto('./settings/users');
+    const toggle = mainNav(page).getByRole('button', { name: '환경 설정 하위 메뉴' });
+    const settings = mainNav(page).getByRole('link', { name: '환경 설정', exact: true });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(settings).not.toHaveAttribute('aria-current');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(settings).toHaveAttribute('aria-current', 'page');
+
+    await settings.click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await page.locator('#main-content').getByRole('link', { name: /^감사 로그/ }).click();
+    await expect(page).toHaveURL(/\/settings\/audit$/);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(settings).toHaveAttribute('aria-current', 'page');
+
+    // 나갔다 들어오면 다시 펼친다.
+    await mainNav(page).getByRole('link', { name: '개요', exact: true }).click();
+    await expect(mainNav(page).locator('a[aria-current="page"]')).toHaveText('개요');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await settings.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('moving to another screen from the sidebar puts focus on the body, but a focused tab keeps it', async ({ page }) => {
@@ -129,16 +168,12 @@ test.describe('desktop', () => {
     await page.goto('./settings/api-tokens');
     await expect(mainNav(page).getByRole('button', { name: '환경 설정 하위 메뉴' })).toHaveAttribute('aria-expanded', 'true');
     await expect(mainNav(page).getByRole('link', { name: 'API 토큰', exact: true })).toHaveAttribute('aria-current', 'page');
-    // 고른 값이 아니라서 남기지 않는다: 하위 페이지 밖에서 다시 열면 접혀 있다.
-    await page.goto('./servers');
-    await expect(mainNav(page).getByRole('button', { name: '환경 설정 하위 메뉴' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('each settings page opens from the sidebar, which marks only that sub-item as current', async ({ page }) => {
     await page.goto('./settings');
     const settings = mainNav(page).getByRole('link', { name: '환경 설정', exact: true });
     await expect(settings).toHaveAttribute('aria-current', 'page');
-    await mainNav(page).getByRole('button', { name: '환경 설정 하위 메뉴' }).click();
     for (const [label, url] of SETTINGS_PAGES) {
       await mainNav(page).getByRole('link', { name: label, exact: true }).click();
       await expect(page).toHaveURL(url);
