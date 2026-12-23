@@ -217,8 +217,34 @@ function readoutProblems(page: Page) {
   });
 }
 
+/**
+ * 본문의 시작점(DESIGN.md §3.3): 경로·제목·본문이 어느 화면에서나 같은 자리에서 시작한다. 기준은 1160px 가운데 정렬 틀의 안쪽(32px)이고,
+ * 밀기 패널이 열려 있으면 닫혀 있을 때의 자리다. 화면마다 따로 여는 시험이라 다른 화면이 아니라 이 식과 견준다.
+ */
+function frameProblems(page: Page) {
+  return page.evaluate(() => {
+    const main = document.querySelector<HTMLElement>('#main-content')!;
+    const panel = document.querySelector<HTMLElement>('[data-push-panel]')?.offsetWidth ?? 0;
+    const start = main.getBoundingClientRect().left + Math.max(0, (main.clientWidth + panel - 1160) / 2) + 32;
+    const title = main.querySelector('h1')!.getBoundingClientRect();
+    // 본문의 바깥선: 섹션 제목·표·폼·카드. 화면 낭독 전용 제목(1px)은 뺀다.
+    const blocks = [...main.querySelectorAll('h2, table, form, [data-layout-card]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 1);
+    const found: string[] = [];
+    const at = (name: string, value: number, expected: number) => { if (Math.abs(value - expected) > 1) found.push(`${name} ${value.toFixed(1)}, expected ${expected.toFixed(1)}`); };
+    at('breadcrumb left', document.querySelector('[data-page-frame] nav')!.getBoundingClientRect().left, start);
+    at('title left', title.left, start);
+    at('title top', title.top + main.scrollTop - main.getBoundingClientRect().top, 4);
+    if (blocks.length) at('body left', Math.min(...blocks.map((box) => box.left)), start);
+    return found;
+  });
+}
+
 async function expectAlignedRows(page: Page, route: string) {
-  await page.setViewportSize(ALIGN);
+  // 1920px에서는 시작점만 본다. 틀이 넓어지는 화면(서버 목록)이 여기서 갈렸다.
+  for (const viewport of [{ width: 1920, height: 1080 }, ALIGN]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(() => frameProblems(page), { timeout: 3000, message: `${route} ${viewport.width}px page frame` }).toEqual([]);
+  }
   const hover = HOVER[route];
   if (hover) {
     const box = (await hover(page).boundingBox())!;

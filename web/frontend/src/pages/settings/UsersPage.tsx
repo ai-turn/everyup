@@ -1,8 +1,7 @@
-import { Disclosure } from '../../components/common/Disclosure';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { ButtonLink, CELL_SECONDARY, ConfirmDialog, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { ButtonLink, CELL_SECONDARY, ConfirmDialog, FOLD_ABOVE, FOLD_SUMMARY, FoldChevron, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { STATUS_TEXT } from '../../components/common/statusTone';
 import { useAuth } from '../../contexts/AuthContext';
@@ -117,6 +116,7 @@ export function UsersPage() {
     </>;
   };
 
+  // 본문 폭을 다 쓰는 표에서는 남는 폭을 짧은 열이 나눠 갖는다(@4xl): 이름 열이 다 받으면 이름에서 역할까지 480px 넘게 비었다.
   const columns: ResourceColumn<TeamUser>[] = [
     {
       key: 'user', label: '사용자', render: (u) => {
@@ -143,9 +143,9 @@ export function UsersPage() {
         );
       },
     },
-    { key: 'role', label: '역할', className: 'w-24', hideBelow: '@2xl', render: (u) => <span className="text-text">{ROLE_LABEL[u.role]}</span> },
-    { key: 'login', label: '마지막 로그인', className: 'w-36', hideBelow: '@2xl', align: 'right', render: (u) => <span className="tabular-nums text-text-muted">{lastLoginLabel(u.last_login_at)}</span> },
-    { key: 'status', label: '상태', className: 'w-32', hideBelow: '@lg', render: statusOf },
+    { key: 'role', label: '역할', className: 'w-24 @4xl:w-40', hideBelow: '@2xl', render: (u) => <span className="text-text">{ROLE_LABEL[u.role]}</span> },
+    { key: 'login', label: '마지막 로그인', className: 'w-36 @4xl:w-44', hideBelow: '@2xl', align: 'right', render: (u) => <span className="tabular-nums text-text-muted">{lastLoginLabel(u.last_login_at)}</span> },
+    { key: 'status', label: '상태', className: 'w-32 @4xl:w-52', hideBelow: '@lg', render: statusOf },
     { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16 @lg:w-20', align: 'right', render: (u) => <OverflowMenu label={`${u.name} 더보기`} items={menuFor(u)} /> },
   ];
 
@@ -180,15 +180,15 @@ export function UsersPage() {
         {/* 초대 패널이 열려 있으면 패널의 `초대`가 주 버튼이다. 채운 버튼이 둘 보이지 않게 이쪽을 내린다. */}
         <ButtonLink to={NEW_USER_PATH} state={{ fromList: true }} aria-expanded={inviting} variant={inviting ? 'secondary' : 'primary'}><UserPlus />사용자 초대</ButtonLink>
       </PageHeader>
-      {/* section-stack의 구분선은 표의 맨 아래 선과 겹쳐 두 줄이 된다. 표가 이미 경계를 그린다.
-          표는 960px까지만 넓어진다: 1920에서 사용자 열이 680px로 늘어 이름에서 역할까지 480px 넘게 비었다. */}
+      {/* section-stack의 구분선은 표의 맨 아래 선과 겹쳐 두 줄이 된다. 표가 이미 경계를 그린다. */}
       <div className="space-y-section">
         <div className="space-y-heading">
           {error && <LoadErrorBanner title="사용자를 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
           {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />
             : !error && <ResourceTableSkeleton label="사용자 목록" />}
         </div>
-        <Disclosure label="역할별 권한">
+        <details className="group open:space-y-heading">
+          <summary className={FOLD_SUMMARY}>역할별 권한<FoldChevron /></summary>
           {/* 역할 열이 주 값이라 숨기지 않는다. 좁으면 할 수 없는 일을 할 수 있는 일 아래로 접는다. */}
           <ResourceTable ariaLabel="역할별 권한" rowKey={(r) => r.role} rows={(['admin', 'viewer'] as const).map((role) => ({ role: ROLE_LABEL[role], ...ROLE_PERMISSIONS[role] }))} columns={[
             { key: 'role', label: '역할', className: 'w-24', render: (r) => <span className="text-text">{r.role}</span> },
@@ -200,7 +200,7 @@ export function UsersPage() {
             },
             { key: 'cannot', label: '할 수 없는 일', hideBelow: '@lg', render: (r) => <span className="text-text-muted">{r.cannot}</span> },
           ]} />
-        </Disclosure>
+        </details>
       </div>
 
       <InvitePanel open={inviting} onClose={closeInvite} onInvited={() => void load()} />

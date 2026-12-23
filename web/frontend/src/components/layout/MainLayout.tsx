@@ -99,8 +99,7 @@ function useFocusMainOnNavigate(panelSlot: HTMLElement | null) {
 
 export function MainLayout() {
   const { pathname } = useLocation();
-  const width = pathname === '/servers' || pathname === '/servers/new' ? 'wide'
-    : pathname.startsWith('/settings/') ? 'settings' : undefined;
+  const width = pathname === '/servers' || pathname === '/servers/new' ? 'wide' : undefined;
   const failureCount = useFailureCount();
   const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
   const mainRef = useFocusMainOnNavigate(panelSlot);

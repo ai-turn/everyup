@@ -25,7 +25,7 @@ export function ViewerNotice() {
   return (
     <SectionCard title="권한">
       {/* 역할은 사이드바 계정 줄이 늘 말한다(DESIGN.md §4.11). 여기서는 누구에게 요청할지만 말한다. */}
-      <p className="type-body text-text-muted">사용자 관리와 설정 변경은 {admins}에게 요청하세요.</p>
+      <p className="px-4 type-body text-text-muted">사용자 관리와 설정 변경은 {admins}에게 요청하세요.</p>
     </SectionCard>
   );
 }
