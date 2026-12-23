@@ -61,7 +61,7 @@ export function MonitorsCard({ monitors, buckets, failed, unknown }: {
       {/* 띠의 기간 축. 숫자 열의 기간은 머리의 `90일`이 말한다(§2.7). */}
       {monitors.length > 0 && <p aria-hidden="true" className="mt-label flex justify-between ps-8 type-caption text-text-faint"><span>{STRIP_PERIOD} 전</span><span>지금</span></p>}
       {hidden > 0 && (
-        <div className="mt-label -mx-3">
+        <div className="mt-label -mx-2 [&>button]:px-2">
           <ListMore expanded={expanded} onToggle={() => setExpanded((value) => !value)} label={expanded ? '접기' : `${hidden}개 더 보기`} />
         </div>
       )}

@@ -387,9 +387,9 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
       {!error && <div>
         {body}
 
-        {/* Pagination. 표의 글자 정렬선(table-bleed 안쪽)에 맞춰 안쪽 여백을 두지 않는다(alerts#71). */}
+        {/* Pagination. 글자는 표의 칸처럼 16px 안에 선다. */}
         {!loading && total > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
             <p className="type-caption tabular-nums text-text-muted">
               {`총 ${total.toLocaleString('ko-KR')}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString('ko-KR')}~${Math.min(page * PAGE_SIZE, total).toLocaleString('ko-KR')}`}
             </p>

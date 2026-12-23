@@ -144,7 +144,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
             <th scope="col" className={`${HIDE_BELOW['@4xl']} w-36 @6xl:w-48 ${HEAD_CELL}`}>
               채널
             </th>
-            {isAdmin && <th scope="col" className={`w-20 ${HEAD_CELL_END}`}>
+            {isAdmin && <th scope="col" className={`w-25 ${HEAD_CELL_END}`}>
               작업
             </th>}
           </tr>

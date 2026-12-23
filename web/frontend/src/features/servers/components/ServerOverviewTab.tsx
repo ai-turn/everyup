@@ -147,7 +147,7 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
             </ul>
           )}
       {summary && lines.length > 0 && extra > 0 && (
-        <div className="pt-label"><Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>
+        <div className="px-4 pt-label"><Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>
           오류·경고 {extra}건 더 보기
         </Link></div>
       )}

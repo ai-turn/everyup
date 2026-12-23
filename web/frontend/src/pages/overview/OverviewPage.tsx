@@ -393,8 +393,8 @@ function outageFoot(statusUnknown: boolean, outageCount: number, longest: number
   return [longest > 0 ? `최장 ${formatDuration(longest)} 경과` : '경과 시간 확인 불가', statusUnknown ? '일부 확인 불가' : ''].filter(Boolean).join(', ') || undefined;
 }
 
-/** 두 목록의 행: 위 1px 선, 한 줄 44px, 글자와 선은 본문 정렬선 안이고 hover 채움만 16px 바깥(fill-bleed), 칸은 위에 맞춘다. */
-const ROW = 'fill-bleed grid items-start gap-x-3 border-t border-border py-3 text-text transition-colors hover:bg-surface-hover active:bg-surface-active';
+/** 두 목록의 행: 위 1px 선, 한 줄 44px, hover 채움과 선이 같은 x에서 끝나고 글자는 16px 안(row-inset), 칸은 위에 맞춘다. */
+const ROW = 'row-inset grid items-start gap-x-3 border-t border-border py-3 text-text transition-colors hover:bg-surface-hover active:bg-surface-active';
 
 /**
  * 살펴볼 서버(DESIGN.md §4.8): 상태 모양 · 이름 · 원인 · 경과. 상태 단어와 업타임 띠 열은 없다(상태는 모양과 그 접근 이름이, 업타임은 위 카드가 말한다).
