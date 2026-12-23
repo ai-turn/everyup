@@ -24,7 +24,7 @@ interface SectionProps {
 // 자식이 정했다(부모가 간격을 정한다는 §3.7 원칙의 예외였다).
 // 제목·메타는 items-baseline으로 한 기준선에, 조작은 제목 줄과 같은 grid 행에서 items-center로 가운데를 맞춘다.
 // 설명은 둘째 행이라 조작의 세로 위치를 끌어내리지 않는다(이전에는 제목+설명 두 줄의 가운데에 맞아 12px 내려갔다).
-// 본문은 블록 하나로 감싸므로 그 안의 쌓기는 호출부가 정한다. 두 줄 목록은 list-bleed로 행 패딩을 거둬 그대로 12px로 보인다.
+// 본문은 블록 하나로 감싸므로 그 안의 쌓기는 호출부가 정한다.
 // 제목 → 내용(12px)은 구역 사이(32px)보다 훨씬 좁아 제목이 자기 내용에 붙는다. 16px일 때는 구역 사이와 차이가 작아 제목이 떠 보였다.
 export function Section({ title, hideHeader, meta, description, actions, id, label, className = '', children }: SectionProps) {
   const headingId = useId();

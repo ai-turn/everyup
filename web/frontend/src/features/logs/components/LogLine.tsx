@@ -4,11 +4,11 @@ import { formatDateTime } from '../../../utils/incidentFormat';
 import { LEVEL_BASE, LEVEL_TEXT, MESSAGE_TEXT } from '../logLevelStyle';
 
 /**
- * 로그 목록의 행 틀: 행 사이 선, 높이 40px(한 줄), 글자는 본문 정렬선에서 시작한다(패딩으로 밖에 펼치지 않는다). hover 채움만 표의 행처럼 양옆 16px 바깥으로 잇는다(`fill-bleed`).
+ * 로그 목록의 행 틀: 행 사이 선, 높이 40px(한 줄), 가로 안쪽 16px(`row-inset`, 표의 칸과 같다). hover 채움과 구분선이 같은 x에서 끝난다.
  * 서버 개요의 최근 오류 로그, 컨테이너 개요의 최근 로그, 로그 탭이 같은 틀이다(DESIGN.md §4.5 로그 행).
  */
 export const LOG_LIST = '@container border-t border-border';
-export const LOG_ROW = 'fill-bleed block border-b border-border py-2.5 transition-[background-color]';
+export const LOG_ROW = 'row-inset block border-b border-border py-2.5 transition-[background-color]';
 
 /**
  * 행을 펼친 내용(속성·원본 JSON)의 들여쓰기: 메시지 열 시작에 맞춘다. 시각 칸(64·128px) + 간격 12 + 레벨 48 + 간격 12.

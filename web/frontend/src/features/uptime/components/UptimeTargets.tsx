@@ -135,19 +135,19 @@ export function UptimeTargets(props: Props) {
     <table aria-label="업타임 모니터" className="w-full table-fixed border-b border-border text-left type-control">
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
       <thead className={`border-b border-border ${STACKED_HEAD}`}><tr>
-        {isAdmin && <th scope="col" className="w-6 pt-2.5 pb-2"><span className="sr-only">선택</span></th>}
+        {isAdmin && <th scope="col" className="w-10 pt-2.5 pb-2"><span className="sr-only">선택</span></th>}
         <th scope="col" className={HEAD_CELL}><span>대상 · 체크 주소</span></th>
         <th scope="col" className={`hidden w-28 @lg:table-cell ${HEAD_CELL}`}><span>상태</span></th>
         <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}><span>업타임 · 90일</span></th>
         {/* 열 이름이 기간을 말한다(§2.7 `이름 · 기간`): 막대는 최근 10회(약 5분)이고, 같은 모양이 서버 목록에서는 24시간이었다. */}
         <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}><span>평균 응답 · 24시간</span></th>
         <th scope="col" className={`hidden w-48 @2xl:table-cell @5xl:w-56 ${HEAD_CELL}`}><span>최근 체크 · 10회</span></th>
-        {isAdmin && <th scope="col" className="w-14 px-1 pt-2.5 pb-2 @5xl:w-28"><span className="sr-only">모니터 상태 변경</span></th>}
+        {isAdmin && <th scope="col" className="w-18 pr-4 pl-1 pt-2.5 pb-2 @5xl:w-31"><span className="sr-only">모니터 상태 변경</span></th>}
       </tr></thead>
       <tbody>{targets.map((monitor) => (
         <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover has-[input:checked]:bg-surface-hover">
-          {/* 체크 상자는 첫 줄 글자(20px 줄)의 가운데, 본문 정렬선에 선다. 누르는 자리는 이름 칸의 왼쪽 여백까지 40px이다. */}
-          {isAdmin && <td className="p-0"><label className="-mr-4 flex cursor-pointer py-3.5 pr-4">{checkbox(monitor)}</label></td>}
+          {/* 체크 상자는 첫 줄 글자(20px 줄)의 가운데에 선다. 누르는 자리는 행 왼쪽 끝부터 이름 칸의 왼쪽 여백까지 56px이다. */}
+          {isAdmin && <td className="p-0"><label className="-mr-4 flex cursor-pointer px-4 py-3.5">{checkbox(monitor)}</label></td>}
           <td className="min-w-0 px-4 py-3">
             {/* 이름은 이 행의 주인공이라 자르지 않고 줄을 바꾼다(DESIGN.md §4.5). 주소는 보조 값이라 한 줄로 자르고, 잘렸을 때만 힌트를 둔다. */}
             <div className="flex items-start gap-3">
@@ -169,7 +169,7 @@ export function UptimeTargets(props: Props) {
           <td className="hidden px-4 py-3 text-right tabular-nums text-text @xl:table-cell"><UptimePair monitor={monitor} /></td>
           <td className="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums text-text @3xl:table-cell"><Latency monitor={monitor} error={error} /></td>
           <td className="hidden px-4 py-3 @2xl:table-cell"><CheckHistory monitor={monitor} error={error} /></td>
-          {isAdmin && <td className="px-1 py-3 text-right">{action(monitor, '-my-3')}</td>}
+          {isAdmin && <td className="py-3 pr-4 pl-1 text-right">{action(monitor, '-my-3')}</td>}
         </tr>
       ))}</tbody>
     </table>

@@ -92,7 +92,7 @@ function DataSection({ settings, loading: loadingRows, onCollectIntervalChange, 
  * 환경 설정 홈. 휴대폰과 데스크톱이 같은 뷰다: SettingRow가 좁으면 라벨 아래로 조작을 내린다.
  * 2026-12-05 전에는 휴대폰 뷰를 따로 그려 설명 캡션·오류 문구·간격이 폭마다 달랐다.
  * 기둥은 560px(max-w-140)이다: 설정 이름과 조작이 한눈에 짝으로 읽히는 폭이다. 720px일 때는 이름과 스위치 사이가 600px 넘게 벌어졌다.
- * 공용 List는 행 패딩만큼 양옆으로 12px씩 펼쳐(list-bleed) 584px이 되므로, 링크 줄의 꺾쇠와 세그먼트의 오른쪽 끝이 한 정렬선에 선다.
+ * 공용 List의 구분선과 hover 채움도 이 폭에서 끝난다.
  */
 export function SettingsView({
   theme,

@@ -207,7 +207,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
                   ))}
                 </List>
                 {rows.length > HISTORY_PREVIEW && (
-                  <div className="list-more max-w-186">
+                  <div className="list-more max-w-180">
                     <ListMore expanded={allHistory} onToggle={() => setAllHistory((value) => !value)}
                       label={allHistory ? '접기' : `장애 ${rows.length - HISTORY_PREVIEW}건 더 보기`} />
                   </div>
