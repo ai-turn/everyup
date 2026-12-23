@@ -1,6 +1,5 @@
 # Troubleshooting
 
-Each entry follows **symptom → check → fix**, and every command says which server it runs on.
 To start the installation over from scratch, see [Upgrade and uninstall](./upgrade-uninstall#reinstall).
 
 ## The dashboard does not open {#web-not-reachable}
@@ -60,8 +59,7 @@ ls -l /var/run/docker.sock
 **Symptom**: `Exchanging the one-time EveryUp join code...` is followed by
 `curl: (22) The requested URL returned error: 401`.
 
-**Fix**: a connection code works once, within 10 minutes of being issued. Click **새 코드 받기** (get a new
-code) on the install screen to generate a new command and run it. Re-running the old command
+**Fix**: a connection code works once, within 10 minutes of being issued. Click **새 코드 받기** (Get a new code) on the install screen to generate a new command and run it. Re-running the old command
 gives the same error.
 
 ## The monitored server cannot reach Web {#web-unreachable-from-target}
@@ -71,7 +69,7 @@ gives the same error.
 **Check** (on the monitored server, with the Web address from the install command):
 
 ```bash
-curl -fsS https://<Web address>/api/v1/health
+curl -fsS '<Web address in the install command>/api/v1/health'
 ```
 
 **Fix**:
@@ -99,8 +97,8 @@ sudo grep EVERYUP_WEB_BASE_URL /opt/everyup-agent/compose.yaml
 
 **Fix**: the Collector connects to Web through `EVERYUP_WEB_BASE_URL`, so the address must be
 reachable from inside the Collector container. Even on the same server, `localhost` inside the
-container points to the Collector itself, not Web. Change it to a Compose service name or a
-host-reachable IP, then restart:
+container points to the Collector itself, not Web. In compose.yaml, change it to a Compose service name
+or the dashboard server's IP, then restart:
 
 ```bash
 sudo docker compose \
@@ -111,25 +109,23 @@ sudo docker compose \
 
 ## The Docker Collector cannot read the Docker socket {#docker-socket}
 
-**Symptom**: the `everyup-agent` logs show `query docker socket … permission denied` and no
-services appear.
+**Symptom**: the `everyup-agent` logs show `query docker socket … permission denied` and no containers appear.
 
 **Fix**: the one-line installer detects the Docker socket group ID and writes
 `EVERYUP_DOCKER_GID` automatically. For a manual deployment, set that value to
-`stat -c '%g' /var/run/docker.sock` and add it through `group_add`. Use `user: "0:0"` only as a
-short-lived diagnostic fallback. To narrow socket access in production, use the
+`stat -c '%g' /var/run/docker.sock` and add it through `group_add`. Use `user: "0:0"` only for a quick diagnosis. To narrow socket access in production, use the
 [Docker socket proxy guide](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md).
 
 ## Logs are not showing up {#no-logs}
 
-**Symptom**: the service appears, but its **로그** (Logs) tab is empty.
+**Symptom**: the container appears, but its **로그** (Logs) tab is empty.
 
 **Check** (on the monitored server):
 
 ```bash
-docker logs <app container> --tail 20
+sudo docker logs <app container> --tail 20
 ```
 
 **Fix**: send a request to the app and check `docker logs` again. If it is still empty, check the
 app and proxy log-output settings. If they only write to files inside the container, configure
-stdout/stderr output. This collection path cannot read content absent from Docker logs.
+stdout/stderr output. The Docker Collector only collects what appears in `docker logs`.

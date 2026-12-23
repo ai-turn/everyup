@@ -29,12 +29,12 @@ In **환경 설정** (Settings), open **API 토큰** (API tokens) and click **�
 
 | Field | Description |
 | --- | --- |
-| **이름** (Name) | Where it is used (e.g. `ci-deploy`). The list and the audit log show it as `토큰 ci-deploy` |
+| **이름** (Name) | Where it is used (e.g. `ci-deploy`). The audit log shows it as `토큰 ci-deploy` |
 | **범위** (Scope) | **읽기** (Read) by default |
 | **만료** (Expiry) | 7 days, 30 days, **90 days** (default), 1 year, none |
 
 The token is shown **once**. The server keeps only its hash, so it cannot be shown again after the window
-closes. The window closes only with its **닫기** (Close) button, and right below the token is a `curl`
+closes. If you close it before copying, it asks first. Below the token is a `curl`
 command with the real token in it, ready to copy and try.
 
 ```bash
@@ -54,8 +54,7 @@ find it by that prefix. If you lose a token, revoke it and create a new one.
 The list shows the name and prefix (`eu_a1b2…9xyz`), scope, expiry, last use (time and IP) and creator.
 
 - **Expiry**: within 7 days of expiry the remaining days are shown; afterwards `만료됨` (Expired). An expired
-  token is refused with 401 but stays in the list, so **같은 설정으로 다시 만들기** (Create again with the same
-  settings) in its **More** menu makes a new token with the same name and scope. **목록에서 지우기** (Remove
+  token is refused with 401 but stays in the list, so **다시 만들기** (Create again) in its **More** menu makes a new token with the same name and scope. **목록에서 지우기** (Remove
   from list) clears it.
 - **Last use** is recorded when a request arrives with the token, at most **once a minute** to keep writes
   down.
@@ -68,16 +67,12 @@ The list shows the name and prefix (`eu_a1b2…9xyz`), scope, expiry, last use (
   many. Enabling the user again does not bring the tokens back.
 - **계정 초기화** (Account reset) deletes every token.
 
-## Upgrading
-
-The upgraded Web creates the tables it needs on start. Operators have nothing to do.
-
 ## Security notes
 
 - A token is 40 base62 characters from `crypto/rand` (about 238 bits). The server stores only its SHA-256
   hash and a display prefix (the first and last four characters); the raw value is in the create response
   once.
-- Scopes are enforced by the server on every request, not by the UI. Read-only accounts cannot
+- The server checks the scope on every request. Read-only accounts cannot
   use this page or the `/api-tokens` API.
 - Tokens are accepted only in the `Authorization: Bearer` header, never from a cookie or query string.
 - Creating, renaming, revoking and expiry, and requests made with a revoked or expired token, are

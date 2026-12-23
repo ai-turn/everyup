@@ -32,12 +32,12 @@ Java 바디 수집이나 다른 언어의 수동 설정은 아래의 헤더·바
 
 앱에 요청을 보낸 뒤 **상세 수집 적용 결과**를 확인하세요.
 Web은 **설정 적용 검증 완료**와 **실행 시작 이후 새 트레이스 수신**을 따로 표시합니다.
-새 트레이스에는 eBPF 같은 다른 경로로 들어온 것도 섞여 있으므로, 수신만으로 헤더·바디 수집이
-성공했다고 판단하지 않습니다. 트레이스에서 헤더를 확인하고, 바디 수집을 켰다면 캡처된 바디도
+새 트레이스에는 eBPF 같은 다른 경로로 들어온 것도 섞여 있으므로, 트레이스가 들어왔다고 해서
+헤더·바디 수집까지 성공한 것은 아닙니다. 트레이스에서 헤더를 확인하고, 바디 수집을 켰다면 캡처된 바디도
 확인하세요. 트래픽이 없어 트레이스가 들어오지 않더라도 자동 복구는 하지 않습니다.
 
-애플리케이션 Compose가 있는 서버에서 상태를 확인하거나 직전 설정으로 되돌릴 수 있습니다.
-아래 `status`·`verify` 명령은 로컬 상태를 확인합니다.
+애플리케이션 Compose가 있는 서버에서 아래 명령으로 상태를 확인하거나 직전 설정으로 되돌립니다.
+`status`와 `verify`는 이 서버의 상태만 확인하고 결과를 Web으로 보내지 않습니다.
 
 ```bash
 sudo everyup-otel status ./docker-compose.yml
@@ -72,7 +72,7 @@ CLI 출력을 확인하세요.
 - 바꾸기 전에 Linux, Docker, 기본 Compose 파일, 대상 런타임, 실행 중인 컨테이너를 검증합니다.
 - 공유 네트워크 `everyup-monitoring`을 만들고, Docker Collector 이미지에서
   `everyup-instrumentation` 볼륨을 채웁니다.
-- 기존 `JAVA_TOOL_OPTIONS`·`NODE_OPTIONS`를 유지한 채 원본 Compose 옆에 관리용
+- 기존 `JAVA_TOOL_OPTIONS`·`NODE_OPTIONS` 값 뒤에 EveryUp 옵션을 한 번만 덧붙이고, 원본 Compose 옆에 관리용
   `docker-compose.everyup.yml`을 씁니다.
 - 선택한 서비스만 다시 만들고 health, 주입 옵션, 읽기 전용 `/everyup` 마운트, Collector
   네트워크 연결을 확인합니다.
@@ -80,8 +80,7 @@ CLI 출력을 확인하세요.
 
 롤백 정보는 앱 Compose 디렉터리의 `.everyup` 폴더에 보관합니다. 헬퍼가 앱과 Docker
 Collector를 `everyup-monitoring` 네트워크에 연결하므로 OTLP 포트를 외부에 열지 않아도
-`everyup-agent:4318`로 접근할 수 있습니다. 기존 `JAVA_TOOL_OPTIONS`·`NODE_OPTIONS` 값은
-유지되고 EveryUp 옵션은 한 번만 덧붙습니다.
+`everyup-agent:4318`로 접근할 수 있습니다.
 :::
 
 아래 내용은 다른 언어를 쓰거나, SDK를 직접 설정하거나, 번들이 만드는 span의 형식을
@@ -94,7 +93,7 @@ Docker Collector의 게이트웨이(`http://everyup-agent:4318`)에 보내거나
 `/api/v1/otlp/v1/traces`로 직접 보냅니다. 게이트웨이로 보내면 Collector가 span을
 알맞은 서비스에 연결해 Web으로 전달합니다. 직접 연결은 [모니터링 설정](./monitoring-setup#direct-otel)을 참고하세요.
 Docker 탐지가 꺼진 Collector 프로필에서는 앱마다 서비스별 bearer 토큰을
-보내야 합니다. 발급 방법은 [네트워킹 안내](../reference/collector#networking)를 참고하세요.
+보내야 합니다. 발급 방법은 [네트워킹](../reference/collector#networking)을 참고하세요.
 
 앱의 **API 요청** 탭에 요청이 표시되려면, 요청마다 **SERVER** 종류의 span에 아래 attribute를
 담아 보내야 합니다.
@@ -192,7 +191,7 @@ public class BodyCaptureFilter extends OncePerRequestFilter {
 ### Python (FastAPI/Starlette 예시)
 
 ```python
-import json, re
+import re
 from opentelemetry import trace
 
 MASKED = re.compile(r'("(?:password|token|secret|api_key)"\s*:\s*")[^"]*')
@@ -223,7 +222,7 @@ Starlette에서 스트리밍 응답의 바디를 캡처하는 것은 더 복잡�
   트레이스 패널에 자동 연결되지는 않습니다.
 
 서비스 로그에 요청·응답 바디가 이미 기록되어 있다면 같은 ID로 검색해 기록된 내용을 확인할 수 있습니다.
-공통 ID는 기록하지 않은 바디를 복구하지는 않습니다.
+로그에 남기지 않은 바디는 ID로 검색해도 나오지 않습니다.
 
 ## 중복 집계
 

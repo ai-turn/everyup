@@ -3,7 +3,7 @@ outline: [2, 3]
 pageClass: reference-page
 ---
 
-# Docker Collector Configuration
+# Docker Collector configuration
 
 Run the EveryUp Docker Collector on each Docker host you want to monitor. It collects container
 state, stdout/stderr logs, and host metrics according to your selected scope and sends them to Web.
@@ -17,7 +17,7 @@ variables, storage paths, and compatibility API retain the internal `agent` name
 Installation is in the [Quick Start](../guide/quickstart#docker), ports and tokens are under
 [Networking](#networking), and settings are under [Compose environment variables](#compose-environment-variables).
 
-## Logs and API Requests
+## Logs and API requests
 
 ### Logs
 
@@ -31,13 +31,12 @@ docker logs <container-name> --tail 100
 The first read of a new container uses `EVERYUP_DOCKER_LOGS_TAIL_LINES` (default
 100) to bound historical logs. Once a cursor exists, every remaining line is
 read from Docker without a tail limit. Each replica has its own persisted cursor.
-Collection streams records in bounded batches; outbound log requests are split
-below the Web request-size limit. Log bodies retain a UTF-8-safe prefix of about
-8 KiB. See [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)
+Logs are sent in batches that stay under Web's request-size limit. Only the first 8 KiB
+or so of each log body is kept, never cut in the middle of a character. See [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)
 for restart and retention behavior.
 
-If logs are written only to files inside the container, Docker cannot show them
-and the Docker Collector cannot collect them in compose-only mode. Configure the application
+Logs written only to files inside the container do not appear in `docker logs`, and the
+Docker Collector cannot collect them. Configure the application
 or reverse proxy to write logs to stdout.
 
 ### API requests
@@ -47,7 +46,8 @@ logs (Nginx, Apache, structured JSON) are emitted as synthetic OTel SERVER
 spans, which Web projects into the **API 요청** (API requests) tab. The current parser only extracts
 method, path, and status code. Response times in a log are not used as API latency through this path.
 Without access logs, this path produces no API rows, but regular logs and configured metric
-collection continue. Requests sent through eBPF or app instrumentation are displayed separately.
+collection continue. While a service sends real spans through the gateway, from eBPF or app instrumentation, its access logs are
+not turned into requests, so nothing is counted twice.
 
 For real latency without touching your apps, use the
 [automatic eBPF Observer](../guide/ebpf-observer) included in the monitoring bundle.
@@ -93,7 +93,7 @@ the payload. Keep the token with that application's credentials; generate a
 different token for each service. Rotating the Collector API key invalidates
 all service tokens.
 
-## Compose Environment Variables
+## Compose environment variables
 
 Only the three variables marked **required** must be set; everything else has a working default.
 
@@ -109,9 +109,9 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_WEB_AGENT_ID`**\
   Web-side agent id; set automatically on enrollment
 - **`EVERYUP_WEB_SYNC_INTERVAL_SECONDS`** · default `30`\
-  How often services, events, and host metrics sync to Web
+  How often (seconds) services, events, and host metrics sync to Web
 - **`EVERYUP_WEB_OTLP_ENDPOINT`**\
-  OTLP endpoint advertised for telemetry push
+  Web OTLP endpoint written into the generated OTel Collector config (e.g. `https://everyup.example.com/api/v1/otlp`). Set it when you turn on `EVERYUP_OTEL_CONFIG_ENABLED`
 
 ### General
 
@@ -120,13 +120,13 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_AGENT_NAME`** · default `everyup-agent`\
   Docker Collector name. The installer sets the name registered in Web
 - **`EVERYUP_SERVICE_NAME`** · default `local-service`\
-  Default service name for the Collector's own checks
+  Service name for the `EVERYUP_HEALTH_URL` target and the Collector's own events
 - **`EVERYUP_DATA_DIR`** · default `/data`\
   Where Collector state (`agent-state.json`, `audit.jsonl`) is stored
 - **`EVERYUP_CHECK_INTERVAL_SECONDS`** · default `30`\
   How often (seconds) the Collector checks container state
 - **`EVERYUP_HTTP_TIMEOUT_SECONDS`** · default `5`\
-  HTTP request timeout
+  HTTP request timeout (seconds)
 - **`EVERYUP_ALERT_COOLDOWN_SECONDS`** · default `300`\
   Minimum seconds before the same target's failure is written to `audit.jsonl` again; unrelated to Web's repeat alerts
 - **`EVERYUP_HEALTH_URL`**\
@@ -143,14 +143,14 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · default `100`\
   Historical lines read on a container's first collection; subsequent reads drain all unread logs
 - **`EVERYUP_EXCLUDE`**\
-  Comma-separated container names to exclude from discovery
+  Comma-separated service names to exclude from discovery. Matches any part of the Compose service name, or of the container name if there is none
 
 ### Host metrics (CPU, memory, disk, network)
 
 - **`EVERYUP_HOST_METRICS_ENABLED`** · default `true`\
   Collect host CPU/memory/disk/network from the `/hostfs` mount
 - **`EVERYUP_HOST_METRICS_ROOT`** · default `/hostfs`\
-  Mount point of the host filesystem (reads `/proc`, `/proc/net/dev`)
+  Mount point of the host filesystem (reads `/proc` under it)
 - **`EVERYUP_HOST_DISK_PATH`** · default `/hostfs`\
   Path used for disk usage stats
 - **`EVERYUP_HOST_CPU_PERCENT`** · default `0`\
@@ -169,7 +169,7 @@ For host resource alerts, use Web's [infrastructure alert rules](/en/guide/notif
 - **`EVERYUP_OTEL_CONFIG_PATH`** · default `/etc/everyup/generated/otel-config.yaml`\
   Where the generated OTel config is written
 - **`EVERYUP_OTEL_CONF_DIR`** · default `/etc/everyup/conf.d`\
-  Directory scanned for OTel config fragments
+  Directory reserved for your OTel config overrides; not merged into the generated config yet
 - **`EVERYUP_OTEL_FILELOG_PATHS`**\
   Comma-separated file paths for the OTel filelog receiver
 - **`EVERYUP_TELEMETRY_GATEWAY_ENABLED`** · default `true`\
@@ -184,4 +184,4 @@ For host resource alerts, use Web's [infrastructure alert rules](/en/guide/notif
 - **`EVERYUP_HEARTBEAT_TOKEN`**\
   Token sent with the heartbeat ping
 - **`EVERYUP_HEARTBEAT_INTERVAL_SECONDS`** · default `60`\
-  Heartbeat ping interval
+  Heartbeat ping interval (seconds)

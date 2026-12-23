@@ -19,7 +19,7 @@ groups must first be started once with `aiturn/everyup:1.0.0`, which converts th
 upgrade to the latest version. If you skip that step, Web does not start and logs
 `this database still has groups`.
 
-The release after v1.0.0 removes the leftover group data from the database. After upgrading to it,
+Starting with v1.1.0, EveryUp removes the leftover group data from the database. After upgrading to v1.1.0 or later,
 you cannot go back to v1.0.0 or earlier; to go back, restore a [backup](./backup-restore) taken
 before the upgrade.
 :::

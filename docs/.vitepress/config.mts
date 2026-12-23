@@ -83,8 +83,8 @@ export default defineConfig({
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     // 모바일 브라우저 주소창 색 = 페이지 바탕(custom.css --vp-c-bg). 사이트의 테마 전환을 따르도록 theme/index.ts가 바꾼다
     ['meta', { name: 'theme-color', content: '#ffffff' }],
-    // 한국어는 어절 단위로 줄바꿈 ("모니터/링" 방지)
-    ['style', {}, 'html:lang(ko) { word-break: keep-all; }'],
+    // 한국어는 어절 단위로 줄바꿈 ("모니터/링" 방지). 영어 문서도 한국어 화면 이름을 함께 적으므로 두 언어 모두에 건다
+    ['style', {}, 'html { word-break: keep-all; }'],
   ],
 
   themeConfig: {
@@ -185,8 +185,8 @@ export default defineConfig({
         darkModeSwitchTitle: '다크 테마',
         lightModeSwitchTitle: '다크 테마',
         skipToContentLabel: '본문으로 건너뛰기',
-        // 기본 형식은 '26. 10. 4. 오후 8:09'처럼 연도가 두 자리라 모호하다
-        lastUpdated: { text: '마지막 수정', formatOptions: { dateStyle: 'long' } },
+        // 기본 형식은 '26. 10. 4. 오후 8:09'처럼 연도가 두 자리라 모호하다. forceLocale: 없으면 문서 언어가 아니라 브라우저 언어로 쓴다
+        lastUpdated: { text: '마지막 수정', formatOptions: { dateStyle: 'long', forceLocale: true } },
         // 아이콘 링크의 이름. 기본값은 영어 'github'
         socialLinks: [{ icon: 'github', link: GH, ariaLabel: 'GitHub 저장소' }],
         sidebarMenuLabel: '메뉴',
@@ -211,7 +211,7 @@ export default defineConfig({
         ],
         sidebar: [
           {
-            text: 'Getting Started',
+            text: 'Getting started',
             items: [
               { text: 'Introduction', link: '/en/guide/introduction' },
               { text: 'Quick Start', link: '/en/guide/quickstart' },
@@ -259,7 +259,7 @@ export default defineConfig({
         outline: { level: [2, 3] },
         darkModeSwitchTitle: 'Dark theme',
         lightModeSwitchTitle: 'Dark theme',
-        lastUpdated: { formatOptions: { dateStyle: 'long' } },
+        lastUpdated: { formatOptions: { dateStyle: 'long', forceLocale: true } },
         socialLinks: [{ icon: 'github', link: GH, ariaLabel: 'GitHub repository' }],
         footer: { message: footer('/everyup/en/guide/introduction', 'Guide', 'Changelog', 'GitHub Issues', 'MIT License') },
       },

@@ -23,8 +23,8 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
     </p>
     <!-- VPButton은 href에 base를 직접 붙인다: withBase를 거친 link()를 넘기면 /everyup/everyup/이 된다 -->
     <VPButton tag="a" size="medium" theme="brand" :text="ko ? '시작하기' : 'Get started'" :href="(ko ? '' : '/en') + '/guide/quickstart'" />
-    <nav class="home-closing-links" :aria-label="ko ? 'Docker 없이 시작하기' : 'Start without Docker'">
-      <span>{{ ko ? 'Docker가 없다면:' : 'Without Docker:' }}</span>
+    <nav class="home-closing-links" :aria-label="ko ? '모니터링할 서버에 Docker가 없을 때' : 'No Docker on the monitored server'">
+      <span>{{ ko ? '모니터링할 서버에 Docker가 없다면:' : 'No Docker on the monitored server:' }}</span>
       <a :href="link('/guide/uptime-monitors')">{{ ko ? '공개 URL·TCP 포트 체크' : 'Public URLs and TCP ports' }}</a>
       <a :href="link('/guide/monitoring-setup') + '#direct-otel'">{{ ko ? 'Docker 밖의 앱 연결' : 'Apps outside Docker' }}</a>
     </nav>
@@ -56,7 +56,7 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
   line-height: 1.6;
   color: var(--vp-c-text-2);
 }
-/* 휴대폰에서는 "Docker가 없다면:"을 한 줄로 두고 링크 둘을 그 아래 한 줄에 둔다 (링크 하나만 홀로 다음 줄로 떨어졌다) */
+/* 휴대폰에서는 "모니터링할 서버에 Docker가 없다면:"을 한 줄로 두고 링크 둘을 그 아래 한 줄에 둔다 (링크 하나만 홀로 다음 줄로 떨어졌다) */
 @media (max-width: 639px) {
   .home-closing-links > span {
     flex-basis: 100%;

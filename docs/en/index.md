@@ -16,7 +16,7 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New version
-  text: v1.7.0 · See outages first in the redesigned screens, then follow the charts to the cause
+  text: v1.7.0 · Redesigned screens, and the headline uptime now covers 90 days
   link: https://github.com/ai-turn/everyup/releases/tag/v1.7.0
 
 carousel:
@@ -57,20 +57,20 @@ cards:
     title: Slow APIs, failed requests
     details: The eBPF Observer collects response times and traces without app changes.
     link: /en/guide/ebpf-observer#notes
-    linkText: See automatic API request collection requirements
+    linkText: See eBPF Observer requirements
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>'
     title: Recurring error logs
-    details: Container and app logs in one place, with similar messages grouped.
+    details: Collects container and app logs, and groups messages that differ only in numbers or IDs.
     link: /en/guide/introduction#features
     linkText: See the feature table
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>'
     title: Missed outages
-    details: Slack, Telegram, email, and more. Acknowledging an outage stops repeats.
+    details: Alerts go to Slack, Telegram, email, and more. Acknowledging an outage stops repeat alerts.
     link: /en/guide/notifications
     linkText: Set up notifications
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>'
     title: Changes no one can trace
-    details: Admin and read-only roles, API tokens, and an audit log of every change.
+    details: There are two roles, admin and read-only, and the audit log records who changed what.
     link: /en/guide/users-roles
     linkText: See users and roles
 ---

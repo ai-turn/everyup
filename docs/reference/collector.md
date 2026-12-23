@@ -29,14 +29,12 @@ docker logs <container-name> --tail 100
 
 새 컨테이너를 처음 읽을 때는 `EVERYUP_DOCKER_LOGS_TAIL_LINES`(기본 100)만큼만 과거 로그를
 가져옵니다. 커서가 생긴 뒤에는 남은 줄을 제한 없이 모두 읽습니다. 커서는 replica마다 따로
-저장됩니다. 수집한 로그는 크기가 제한된 배치 단위로 전송하고, Web으로 보내는 로그 요청은 Web의 요청
-크기 제한보다 작게 나눕니다. 로그 본문은 UTF-8이 깨지지 않는 선에서 앞쪽 약 8 KiB만
-보관합니다. 재시작과 보존 동작은
+저장됩니다. 수집한 로그는 Web의 요청 크기 제한을 넘지 않게 나눠 보냅니다. 로그 한 건의 본문은 앞쪽 약 8 KiB만
+보관하며, 글자 중간에서 자르지 않습니다. 재시작과 보존 동작은
 [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)를
 참고하세요.
 
-로그를 컨테이너 안의 파일에만 쓰면 Docker가 보여줄 수 없으므로 Compose 전용 모드의 Docker
-Collector도 수집할 수 없습니다. 앱이나 리버스 프록시가 로그를 stdout으로 쓰도록 설정하세요.
+로그를 컨테이너 안의 파일에만 쓰면 `docker logs`에 나오지 않고 Docker Collector도 수집하지 못합니다. 앱이나 리버스 프록시가 로그를 stdout으로 쓰도록 설정하세요.
 
 ### API 요청
 
@@ -44,7 +42,7 @@ API 상태 코드는 같은 로그에서 추출합니다. access log(Nginx, Apac
 줄은 합성 OTel SERVER span이 되고, Web이 이를 **API 요청** 탭에 표시합니다.
 현재 파서는 메서드·경로·상태 코드만 추출하므로, 로그에 응답 시간이 있어도 이 수집 경로에서는
 API 응답 시간으로 반영하지 않습니다. access log가 없으면 이 경로의 API 요청은 표시되지 않지만,
-일반 로그와 설정한 메트릭 수집은 계속됩니다. eBPF·앱 계측으로 보내는 요청은 별도로 표시됩니다.
+일반 로그와 설정한 메트릭 수집은 계속됩니다. eBPF나 앱 계측으로 실제 span을 게이트웨이에 보내는 서비스는 중복 집계를 막기 위해 access log에서 요청을 추출하지 않습니다.
 
 앱 코드 변경 없이 실제 응답 시간을 보려면 모니터링 번들에 포함된
 [자동 eBPF Observer](../guide/ebpf-observer)를 사용하세요. 요청/응답 **헤더·바디**가
@@ -74,13 +72,13 @@ sudo docker compose \
 ```
 
 해당 앱의 OTLP exporter가 `http://everyup-agent:4318`로
-`Authorization: Bearer <발급한 토큰>`을 보내도록 설정합니다. OTLP/HTTP를 쓰는
+`Authorization: Bearer <토큰>`을 보내도록 설정합니다. OTLP/HTTP를 쓰는
 OpenTelemetry SDK라면 다음과 같이 지정합니다.
 
 ```text
 OTEL_EXPORTER_OTLP_ENDPOINT=http://everyup-agent:4318
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 ```
 
 게이트웨이는 데이터에 담긴 이름과 상관없이 토큰에서 `service.name`을 정합니다. 토큰은 해당
@@ -104,7 +102,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_WEB_SYNC_INTERVAL_SECONDS`** · 기본값 `30`\
   서비스·이벤트·호스트 메트릭을 Web에 동기화하는 주기(초)
 - **`EVERYUP_WEB_OTLP_ENDPOINT`**\
-  텔레메트리 전송에 안내할 OTLP endpoint
+  생성하는 OTel Collector 설정에 넣을 Web의 OTLP 주소(예: `https://everyup.example.com/api/v1/otlp`). `EVERYUP_OTEL_CONFIG_ENABLED`를 켤 때 지정합니다
 
 ### 일반
 
@@ -113,7 +111,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_AGENT_NAME`** · 기본값 `everyup-agent`\
   Docker Collector 이름. 설치기는 Web에 등록된 이름을 넣습니다
 - **`EVERYUP_SERVICE_NAME`** · 기본값 `local-service`\
-  Collector 자체 점검에 쓰는 기본 서비스 이름
+  `EVERYUP_HEALTH_URL`로 확인하는 대상과 Collector 자체 이벤트에 붙는 서비스 이름
 - **`EVERYUP_DATA_DIR`** · 기본값 `/data`\
   Collector 상태(`agent-state.json`, `audit.jsonl`) 저장 위치
 - **`EVERYUP_CHECK_INTERVAL_SECONDS`** · 기본값 `30`\
@@ -136,14 +134,14 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · 기본값 `100`\
   컨테이너를 처음 수집할 때 읽는 과거 로그 줄 수. 이후에는 읽지 않은 로그를 모두 읽습니다
 - **`EVERYUP_EXCLUDE`**\
-  탐지에서 제외할 컨테이너 이름(쉼표로 구분)
+  탐지에서 제외할 서비스 이름(쉼표로 구분). Compose 서비스 이름, 없으면 컨테이너 이름에 이 값이 들어 있으면 제외합니다
 
 ### 호스트 메트릭 (CPU·메모리·디스크·네트워크)
 
 - **`EVERYUP_HOST_METRICS_ENABLED`** · 기본값 `true`\
   `/hostfs` 마운트에서 호스트 CPU·메모리·디스크·네트워크 수집
 - **`EVERYUP_HOST_METRICS_ROOT`** · 기본값 `/hostfs`\
-  호스트 파일시스템 마운트 위치(`/proc`, `/proc/net/dev`를 읽음)
+  호스트 파일시스템 마운트 위치(이 아래의 `/proc`를 읽음)
 - **`EVERYUP_HOST_DISK_PATH`** · 기본값 `/hostfs`\
   디스크 사용량을 계산할 경로
 - **`EVERYUP_HOST_CPU_PERCENT`** · 기본값 `0`\
@@ -162,7 +160,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<generated-token>
 - **`EVERYUP_OTEL_CONFIG_PATH`** · 기본값 `/etc/everyup/generated/otel-config.yaml`\
   생성한 OTel 설정 파일 위치
 - **`EVERYUP_OTEL_CONF_DIR`** · 기본값 `/etc/everyup/conf.d`\
-  OTel 설정 조각을 읽을 디렉터리
+  사용자 OTel 설정용으로 예약된 디렉터리. 아직 생성한 설정에 합치지 않습니다
 - **`EVERYUP_OTEL_FILELOG_PATHS`**\
   OTel filelog receiver가 읽을 파일 경로(쉼표로 구분)
 - **`EVERYUP_TELEMETRY_GATEWAY_ENABLED`** · 기본값 `true`\

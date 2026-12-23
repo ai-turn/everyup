@@ -4,8 +4,7 @@ EveryUp is a self-hosted tool for viewing service health, logs, API requests, an
 in one place. Start with failing targets and delayed collection, then investigate recurring errors
 and request trends.
 
-Run **Web** on a dashboard server, then connect monitoring targets directly for each capability you
-need. Check public URLs and TCP ports with [uptime monitors](./uptime-monitors), and
+Run **Web** on a dashboard server, then connect what you want to monitor. Check public URLs and TCP ports with [uptime monitors](./uptime-monitors), and
 [connect apps directly through OpenTelemetry](./monitoring-setup#direct-otel) for logs, API requests,
 and metrics. Server resources come from a standard OpenTelemetry Collector. On a Linux Docker host
 you can also install the **Docker Collector** on its server, an optional integration that collects
@@ -21,23 +20,20 @@ container state, logs, and host resources in one install without changing your a
 ![The EveryUp overview. Four tiles show 2 ongoing outages, 6 of 13 servers healthy, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
 ![The EveryUp overview. Four tiles show 2 ongoing outages, 6 of 13 servers healthy, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
-::: info
-The dashboard interface is Korean only. These docs cover setup and
-configuration in English; the running UI looks like the screenshot above.
-:::
+The dashboard interface is Korean only, as in the screenshot above.
 
 ## Features
 
-Every monitored host is a **server**. A server's Infrastructure, Logs, and API requests tabs show the
+Every monitored host is a **server**. A server's Infrastructure, Logs, API requests, and Metrics tabs show the
 targets you configure directly on that server together with the data its Docker Collector collects. The
 Uptime tab shows only the uptime monitors you add, and a server with a Docker Collector also has a
-**컨테이너** (Containers) tab. Container response checks and metrics are on that tab and on each container's
+**컨테이너** (Containers) tab. Container state and metrics are on that tab and on each container's
 own page. Overview and alerts cover both paths per server.
 
 | Feature | What you can inspect | Required setup |
 | --- | --- | --- |
 | Overview | Active outages and healthy servers, check response times, uptime monitors, servers to look at, recent incidents | Connect monitoring targets |
-| Uptime | HTTP and TCP response checks from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
+| Uptime | HTTP, TCP, and Ping checks and heartbeats from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
 | Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
 | Logs | Error and warning trends, recurring messages, search | Export OTLP logs directly or collect stdout/stderr with the Docker Collector |
 | API response times and traces | Request count, error rate, response time trends, spans | [Connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel) or the [eBPF Observer](./ebpf-observer) installed with the Docker Collector |
@@ -56,13 +52,13 @@ Pick a theme under **테마** (Theme) in **환경 설정** (Settings). **시스�
 ![The theme choice in 환경 설정 (Settings): nine choices with color swatches, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-light.webp){.only-light width=592 height=144}
 ![The theme choice in 환경 설정 (Settings): nine choices with color swatches, 시스템 설정 (System setting, selected), 다크 (Dark), 라이트 (Light), Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark and Solarized Light.](/images/guide/settings-theme-dark.webp){.only-dark width=592 height=144}
 
-## What Gets Collected
+## What gets collected
 
 ### Direct connections
 
 | Data | Source |
 | --- | --- |
-| HTTP and TCP check results and response times | Uptime monitor checks run by Web |
+| HTTP, TCP, and Ping check results and response times | Uptime monitor checks run by Web |
 | App logs, traces, metrics | App OpenTelemetry SDK → Web OTLP Endpoint |
 | Host CPU, memory, disk, network | Standard OpenTelemetry Collector |
 
@@ -71,20 +67,18 @@ targets itself, so the dashboard server must be able to reach the target address
 
 ### Optional: Docker Collector
 
-The Docker Collector is an optional integration: install the monitoring bundle on a server's Linux
-Docker host to collect per container without changing your apps. A server can have one, and a host's
+The Docker Collector installs as a monitoring bundle on a server's Linux Docker host and collects data per container.
+Each server can have only one, and a host's
 metrics come from either the Docker Collector or an OpenTelemetry Collector, never both
-([host metrics source](./monitoring-setup#host-metrics-source)). The Docker Collector follows your
-selected collection scope. The **기본** (Basic) profile collects container state and logs. **전체**
-(All) also enables host resources, API tracing, and OTLP metric reception.
+([host metrics source](./monitoring-setup#host-metrics-source)). The **기본** (Basic) collection scope covers container state and logs. **전체** (All) also collects host resources
+and API requests and accepts OTLP metrics.
 
 <Topology />
 
-#### Docker Collector
+#### What it collects {#docker-collector}
 
-The following data is collected without app changes in the **전체** (All) profile. The
-installer mounts the Docker socket and `/hostfs` read-only only when the
-selected collection scope needs them.
+The following data is collected without app changes in the **전체** (All) profile. The installer mounts the Docker socket and `/hostfs` only when the
+selected collection scope needs them, and always read-only.
 
 | Data | Source |
 | --- | --- |
@@ -100,13 +94,9 @@ metrics are still collected.
 
 #### Automatic eBPF Observer in the monitoring bundle
 
-| Data | Source |
-| --- | --- |
-| API traces with real latency | `everyup-ebpf` eBPF Observer (OBI) |
-| method, path, status, duration | Host process observation |
-| Many languages including Go, and HTTPS services | OpenTelemetry eBPF Instrumentation |
-
-See the [eBPF guide](./ebpf-observer) for supported hosts, runtimes, and cross-service trace correlation requirements.
+The `everyup-ebpf` container uses OpenTelemetry eBPF Instrumentation (OBI) to observe host processes and records
+each API request's method, path, status, and actual response time as a trace. It covers many languages, including
+Go, and HTTPS services. See the [eBPF guide](./ebpf-observer) for supported hosts, runtimes, and cross-service trace correlation requirements.
 
 ### Optional: app-side OpenTelemetry instrumentation
 

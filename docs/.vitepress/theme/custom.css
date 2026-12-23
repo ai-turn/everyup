@@ -17,8 +17,8 @@
   --vp-c-text-3: #6a6a74; /* text-faint, 흰 바탕 5.4:1 */
   --vp-c-divider: #e4e4e7; /* border */
   --vp-c-gutter: #f1f1f3; /* surface-hover */
-  --vp-c-warning-1: #8d6110; /* attn-text */
-  --vp-c-danger-1: #c13232; /* crit-text */
+  --vp-c-warning-1: #855900; /* attn-text */
+  --vp-c-danger-1: #bd2d2e; /* crit-text */
   /* VitePress가 쓰는 나머지 역할도 앱 값으로 맞춘다. 비워 두면 VitePress의 푸른 회색이 섞였다.
      border = 입력·스위치 테두리(control-border, 3:1), default-soft = 인라인 코드·info 바탕(surface-hover) */
   --vp-c-border: #8a8a94; /* control-border */
@@ -30,6 +30,9 @@
   --vp-local-search-bg: var(--vp-c-bg);
   /* 포커스 링(앱 --focus). 홈과 문서의 모든 조작이 같은 2px 링을 쓴다 */
   --docs-focus: #1f5ce4;
+  /* 사이드바 현재 위치의 면, 현재 위치와 검색 상자(쉴 때)의 경계(border-strong) */
+  --docs-selected: #ffffff;
+  --docs-field-border: #d4d4d8;
   /* 스크린샷·화면 무대의 테두리: 회색 틴트가 아니라 검정 10%라 어느 바탕 위에서도 같은 무게다 */
   --image-outline: rgba(0, 0, 0, 0.1);
 
@@ -136,7 +139,7 @@
   --vp-c-bg-elv: #141416; /* 메뉴·드롭다운 */
   --vp-c-text-1: #ededef; /* text */
   --vp-c-text-2: #a3a3ab; /* text-muted */
-  --vp-c-text-3: #8a8a93; /* text-faint */
+  --vp-c-text-3: #8b8b94; /* text-faint */
   --vp-c-divider: #27272a; /* border */
   --vp-c-gutter: #1c1c20;
   --vp-c-warning-1: #d6a243; /* attn-text */
@@ -146,6 +149,8 @@
   --vp-c-warning-soft: rgba(214, 162, 67, 0.12);
   --vp-c-danger-soft: rgba(239, 100, 97, 0.12);
   --docs-focus: #6b9dfb;
+  --docs-selected: #1c1c20;
+  --docs-field-border: #34343a;
   --image-outline: rgba(255, 255, 255, 0.1);
   --vp-code-block-bg: var(--vp-c-bg-soft);
   /* 다크의 accent는 밝은 파랑이라 채움 위 글자가 검정(accent-text)이다. hover는 text 쪽으로 섞어 더 밝아진다 */
@@ -255,7 +260,7 @@ html:not(.dark) .only-dark {
 .home-section.home-carousel {
   padding-top: var(--home-gap-md);
 }
-/* 화면 이름 탭: 스크린샷 바로 위, 왼쪽 끝을 스크린샷과 맞춘다. 선택 탭은 앱 탭처럼 강조색 밑줄.
+/* 화면 이름 탭: 스크린샷 바로 위, 왼쪽 끝을 스크린샷과 맞춘다. 선택 탭은 앱 탭처럼 글자색 밑줄(DESIGN.md: 선택은 강조색이 아니다).
    넘치면 줄을 바꾼다: 가로로 밀면 휴대폰에서 끝 탭이 보이는 단서 없이 화면 밖에 숨었다. 누르는 영역은 44px (WCAG 2.5.8) */
 .home-carousel-tabs {
   display: flex;
@@ -305,7 +310,7 @@ html:not(.dark) .only-dark {
   inset: auto 0 0;
   height: 2px;
   border-radius: 1px;
-  background-color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-text-1);
 }
 /* 강제 색상 모드는 배경색을 지워 밑줄이 사라졌다 */
 @media (forced-colors: active) {
@@ -1015,7 +1020,7 @@ html:not(.dark) .only-dark {
 }
 
 /* 도구가 모두 펼쳐지는 폭부터 검색을 바 가운데에 고정한다.
-   1280px에서 360px 검색창의 왼쪽 끝(≈452px)은 영문 메뉴 끝(≈403px)과도 겹치지 않는다. */
+   1280px에서 360px 검색창의 왼쪽 끝(460px)은 영문 메뉴 끝(≈452px)과도 겹치지 않는다. */
 @media (min-width: 1280px) {
   .VPNav .VPNavBar .search {
     position: absolute;
@@ -1133,6 +1138,10 @@ html {
   }
 }
 
+/* 이전/다음 상자의 바깥 링크: 제목이 block이라 화살표만 홀로 다음 줄로 떨어졌다 */
+.VPDocFooter .pager-link.vp-external-link-icon .title {
+  display: inline;
+}
 /* 바깥 링크 표시: 앱과 같은 Lucide arrow-up-right(선 1.75), 글자 크기를 따른다 */
 :is(.vp-external-link-icon, .vp-doc a[href*='://'], .vp-doc a[target='_blank']):not(:is(.no-icon, svg a, :has(img, svg)))::after {
   width: 0.8em;
@@ -1170,10 +1179,13 @@ html {
     border-radius: 0;
   }
 }
-/* 상단 바 검색 상자: 바탕이 바와 같아 경계가 보이지 않았다. 768px 미만은 아이콘 버튼이라 테두리를 두지 않는다 */
+/* 상단 바 검색 상자: 앱 입력(field)과 같이 쉴 때는 옅은 경계, 마우스를 올리면 진한 경계. 768px 미만은 아이콘 버튼이라 테두리를 두지 않는다 */
 @media (min-width: 768px) {
   .VPNav .DocSearch-Button {
-    border: 1px solid var(--vp-c-border);
+    border: 1px solid var(--docs-field-border);
+  }
+  .VPNav .DocSearch-Button:hover {
+    border-color: var(--vp-c-border);
   }
 }
 
@@ -1251,18 +1263,25 @@ html {
   font-weight: 600;
 }
 
-/* 안내 상자 안의 인라인 코드: 상자 글자색(경고 갈색 등)을 겹친 틴트 위에 써서 대비가 모자랐다 */
+/* 안내 상자 안의 인라인 코드: 상자 바탕과 코드 바탕이 같은 값이라 코드 표면이 사라지고 여백만 남았다. 페이지 바탕을 깐다 */
+.vp-doc .custom-block :not(pre) > code {
+  background-color: var(--vp-c-bg);
+}
+/* 글자는 상자 글자색(경고 갈색 등)이 아니라 코드 글자색 */
 .vp-doc .custom-block :not(a) > code {
   color: var(--vp-code-color);
 }
 
-/* 현재 페이지: 글자색만으로는 hover와 구분되지 않았다. 옅은 강조색 채움을 더한다(세로 막대는 쓰지 않는다, DESIGN.md §9) */
+/* 현재 페이지: 앱 사이드바와 같이 한 단 올라온 중립 면이다. 강조색은 누를 수 있는 것에만 쓴다(DESIGN.md: 선택은 강조색이 아니다) */
 .VPSidebar .VPSidebarItem.level-1.is-active > .item {
   margin-inline: -8px;
   padding-inline: 8px;
   border-radius: 6px;
-  background-color: var(--vp-c-brand-soft);
-  box-shadow: inset 0 0 0 1px var(--vp-c-brand-1);
+  background-color: var(--docs-selected);
+  box-shadow: inset 0 0 0 1px var(--docs-field-border);
+}
+.VPSidebar .VPSidebarItem.level-1.is-active > .item > .link > .text {
+  color: var(--vp-c-text-1);
 }
 @media (forced-colors: active) {
   .VPSidebar .VPSidebarItem.level-1.is-active > .item {
@@ -1276,6 +1295,7 @@ html {
   }
 }
 .VPNav .VPNavBarMenuLink.active {
+  color: var(--vp-c-text-1);
   text-decoration: underline 2px;
   text-underline-offset: 8px;
 }
@@ -1293,8 +1313,12 @@ html {
     padding: 0 max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2));
   }
 }
-/* 홈에는 사이드바가 없고 본문이 1152px 기둥(.home-section)이다. 위 공식이면 로고가 본문보다 112px 왼쪽에 섰다 */
+/* 홈에는 사이드바가 없고 본문이 1152px 기둥(.home-section)이다. 위 공식이면 로고가 본문보다 112px 왼쪽에 섰다.
+   로고가 안쪽으로 들어온 만큼 검색 상자를 줄인다: 360px이면 영어 메뉴 끝의 버전을 24px 덮었다 */
 @media (min-width: 1440px) {
+  .VPNav .VPNavBar.home .search .DocSearch-Button {
+    width: 280px;
+  }
   .VPNav .VPNavBar.home .wrapper {
     padding: 0 max(var(--home-gutter), calc((100% - var(--home-width)) / 2));
   }
@@ -1374,16 +1398,20 @@ body {
 .vp-doc :is(th, td) {
   font-size: 0.875rem;
 }
-/* 코드 블록을 소개하는 문단은 위 블록보다 아래 블록에 가깝게 */
+/* 코드 블록을 소개하는 문단은 위 블록보다 아래 블록에 가깝게. 문단과 코드의 여백은 겹치면 큰 쪽이 이기므로 양쪽을 함께 줄인다 */
 .vp-doc p:has(+ div[class*='language-']) {
   margin-bottom: 8px;
+}
+.vp-doc p + div[class*='language-'] {
+  margin-top: 8px;
 }
 /* 인라인 코드 여백을 글자 크기에 맞춰 값이 앞뒤 글과 떨어져 보이지 않게 */
 .vp-doc :not(pre) > code {
   padding: 0.15em 0.3em;
 }
-/* 영어는 한 줄이 75자를 넘었다 */
-html:lang(en) .vp-doc :is(p, ul, ol, blockquote) {
+/* 영어는 한 줄이 75자를 넘었다. 스크린샷을 담은 문단, 구성도의 목록, 코드가 든 목록은 글줄이 아니라 본문 폭을 쓴다:
+   같이 묶으면 이미지와 코드가 표·코드 블록보다 160px 좁았다 */
+html:lang(en) .vp-doc :is(p:not(:has(img)), ul:not(.topology-channels, :has(pre)), ol:not(:has(pre)), blockquote) {
   max-width: 33rem;
 }
 /* 표: 긴 값(환경 변수 이름, 경로)은 칸에 안 들어갈 때만 줄을 바꾼다. anywhere는 열의 최소 폭까지 줄여

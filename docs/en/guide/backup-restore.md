@@ -8,12 +8,13 @@ That directory includes:
 - `monitoring.db`, the SQLite database
 - `.encryption_key`, the generated encryption key file for installations that do not set `EVERYUP_ENCRYPTION_KEY`
 
-If you set `EVERYUP_ENCRYPTION_KEY`, keep that key separately along with the data directory backup.
-Without the same key, restoring the database cannot decrypt stored Bot Tokens, Webhook URLs, and other secrets.
+If you set `EVERYUP_ENCRYPTION_KEY`, store that key separately; it is not in the data directory.
+Without the same key, EveryUp cannot decrypt the stored Bot Tokens, Webhook URLs,
+and other secrets, even after you restore the database.
 
 ## Backup
 
-Stop the container before copying the data directory so the SQLite files are copied together.
+Stop the container before copying the data directory so the database does not change during the copy.
 The backup is saved to `everyup-data-backup` under the directory where you run the command.
 
 ```bash
@@ -24,7 +25,7 @@ docker cp \
 docker start everyup
 ```
 
-For Docker Compose, the default service name and container name are also `everyup`, so the same commands work with the checked-in compose file.
+If you installed with the [Quick Start](./quickstart) Compose file, the container is named `everyup`, so these commands work as they are.
 
 ## Restore
 

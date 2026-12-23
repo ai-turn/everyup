@@ -11,16 +11,16 @@ Docker Collector 설치에서 API 수집을 선택하면 번들 Compose가 `ever
 ## 요구 사항과 제약 {#notes}
 
 - Docker Collector의 호스트 진단은 amd64·arm64, Linux 커널 5.8 이상과 BTF(`/sys/kernel/btf/vmlinux`)를
-  확인합니다. RHEL 계열은 4.18 이상 backport도 진단 대상으로 포함합니다.
+  확인합니다. RHEL 계열은 커널 4.18 이상이면 됩니다.
   Docker Desktop VM에서 커널 조건을 만족해도 앞서 설명한 PID 연결 제약이 있습니다.
 - 현재 eBPF 배포 방식은 `privileged`와 `pid: host` 권한이 필요합니다. 높은 권한의 Observer는
   일반 Docker Collector와 분리되어 있습니다. 호스트에서 허용할 수 없다면 제거하세요. 나머지
   기능은 그대로 동작합니다.
-- 기본 OBI 정책은 헤더와 바디를 캡처하지 않습니다. 헤더와 바디가 필요하면
+- 기본 설정의 Observer는 헤더와 바디를 캡처하지 않습니다. 헤더와 바디가 필요하면
   [앱 측 OpenTelemetry](./otel-instrumentation)를 사용하세요.
 - 새로 시작하거나 재시작한 서비스는 Collector가 PID 정보를 갱신할 때까지(Collector 체크 주기 1회)
   처음 몇 초의 span이 빠질 수 있습니다.
-- OBI는 Compose 파일에 검증된 릴리스로 고정되어 있습니다. 대상 커널과 PID 연결 동작을
+- Observer 이미지는 Compose 파일에 검증된 릴리스로 고정되어 있습니다. 대상 커널과 PID 연결 동작을
   검증한 뒤에만 올리세요.
 
 ## 동작 방식
@@ -43,8 +43,9 @@ Collector는 계측된 프로세스의 PID를 Docker로 확인해 span을 서비
 
 API 요청의 span을 수집하는 것과 여러 서비스의 호출을 하나의 분산 트레이스로 연결하는 것은 별개입니다.
 설치기가 만드는 번들은 고급 서비스 간 연결 옵션을 기본으로 끕니다.
-**서버** › Docker Collector가 있는 서버 › **개요** › **Docker Collector 설정 가이드**에서 **API 요청 자동 수집**과 서비스 간
-트레이스 연결 상태를 따로 확인하세요.
+상태는 Docker Collector가 있는 서버의 **개요** 탭, **Docker Collector 설정 가이드**의 **API 요청 자동 수집**
+단계에서 확인하세요. 서비스 간 연결은 그 안에 **앱 간 트레이스 연결**로 나옵니다. 설정을 마쳐 가이드가 접혀 있으면
+**설정 단계 보기**를 누르세요.
 
-Docker Collector의 연결 가능 진단은 옵션 활성화 여부, Linux 5.17 이상, 커널 Lockdown 상태 등을 추가로
-확인합니다. 이 진단 조건을 만족한다는 사실만으로 모든 런타임의 호출이 연결된다고 보장하지는 않습니다.
+Docker Collector는 서비스 간 연결을 진단할 때 옵션이 켜져 있는지, Linux 5.17 이상인지, 커널 Lockdown 상태가
+어떤지를 추가로 확인합니다. 진단을 통과해도 런타임에 따라 호출이 연결되지 않을 수 있습니다.

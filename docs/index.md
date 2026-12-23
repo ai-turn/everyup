@@ -16,7 +16,7 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.7.0 · 새로 구성한 화면에서 장애를 먼저 보고 차트로 원인을 찾습니다
+  text: v1.7.0 · 화면 전체를 새로 구성하고 대표 업타임을 90일 기준으로 바꿨습니다
   link: https://github.com/ai-turn/everyup/releases/tag/v1.7.0
 
 carousel:
@@ -61,7 +61,7 @@ cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>'
     title: 반복되는 오류 로그
     details: 컨테이너와 앱 로그를 모으고, 숫자나 ID만 다른 메시지는 패턴 하나로 묶습니다.
-    link: /guide/introduction#핵심-기능
+    link: /guide/introduction#features
     linkText: 핵심 기능 표 보기
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>'
     title: 놓친 장애
@@ -70,7 +70,7 @@ cards:
     linkText: 알림 설정하기
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>'
     title: 누가 바꿨는지 모르는 설정
-    details: 관리자와 읽기 전용 두 권한이 있고, 누가 무엇을 바꿨는지 감사 로그에 남습니다.
+    details: 관리자와 읽기 전용 두 역할이 있고, 누가 무엇을 바꿨는지 감사 로그에 남습니다.
     link: /guide/users-roles
     linkText: 사용자와 역할 보기
 ---

@@ -3,7 +3,7 @@ outline: [2, 3]
 pageClass: reference-page
 ---
 
-# Web Configuration
+# Web configuration
 
 EveryUp Web is the dashboard and API server. It stores monitoring history,
 manages users, receives Docker Collector and OTLP data, and sends notifications
@@ -25,7 +25,7 @@ Open `http://<dashboard server IP>:3001` (or `http://localhost:3001` on the same
 file runs Web only; install the Docker Collector on each Docker host you want to
 monitor as described in the [Quick Start](../guide/quickstart#docker).
 
-## Environment Variables {#env}
+## Environment variables {#env}
 
 Web runs with working defaults and needs no env vars for a basic setup. The ones
 below matter for production, networking, and automation. Precedence is env var >
@@ -63,11 +63,11 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
 - **`EVERYUP_SERVER_PORT`** · default `3001`\
   Dashboard/API port
 - **`EVERYUP_SERVER_MODE`** · default `production`\
-  `development` enables verbose errors and stack traces
+  Keep `production` in production. `development` does not block weak admin passwords or a CORS `*` origin
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
   CORS allowed origins; set when the frontend is served from another domain (e.g. `https://app.example.com`)
 - **`EVERYUP_TRUSTED_PROXIES`**\
-  IPs or CIDRs (comma-separated) of reverse proxies whose client IP header is believed. Empty: no header is believed. Examples are in [Reverse proxy](../guide/reverse-proxy.md)
+  IPs or CIDRs (comma-separated) of the reverse proxies trusted to report the client IP. If empty, client IP headers are ignored. Examples are in [Reverse proxy](../guide/reverse-proxy.md)
 - **`EVERYUP_PROXY_HEADER`** · default `X-Forwarded-For`\
   The header a trusted proxy puts the client IP in (`X-Forwarded-For` or `X-Real-IP`)
 - **`EVERYUP_DATABASE_PATH`** · default `./data/monitoring.db`\
@@ -76,7 +76,7 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
 ### Security and accounts
 
 - **`EVERYUP_ENCRYPTION_KEY`** · default auto-generated\
-  64-char hex (32 bytes) AES key for secrets (Docker Collector API keys, notification channels). **Set this in production**; otherwise a key is generated into the data directory and a database restore alone cannot decrypt secrets ([Backup and restore](../guide/backup-restore))
+  64-char hex (32 bytes) AES key for secrets (Docker Collector API keys, notification channels, monitor request headers). **Set this in production**; otherwise a key is generated into the data directory and a database restore alone cannot decrypt secrets ([Backup and restore](../guide/backup-restore))
 - **`EVERYUP_ADMIN_USERNAME`**\
   Create an admin account with this name on startup without the setup UI (headless provisioning).
   If the account already exists, its password is reset to `EVERYUP_ADMIN_PASSWORD` on every startup, and it
@@ -118,9 +118,8 @@ value is read as days.
 ### Internal addresses
 
 - **`EVERYUP_ALLOW_PRIVATE_NETWORKS`** · default `false`\
-  When `true`, the two places where the server connects on a user's behalf accept `localhost` and
-  private network addresses: uptime monitors (HTTP, TCP, ping) and the webhook, email (SMTP), and
-  ntfy addresses of notification channels. Link-local and cloud metadata addresses are always
+  When `true`, uptime monitors (HTTP, TCP, ping) and the webhook, email (SMTP), and ntfy addresses
+  of notification channels can use `localhost` and private network addresses. Link-local and cloud metadata addresses are always
   rejected. Telegram, Discord, and Slack accept only their official addresses regardless
   ([Checking internal addresses](../guide/uptime-monitors#private-addresses))
 
@@ -136,7 +135,7 @@ Collector or a [directly connected standard OpenTelemetry Collector](../guide/mo
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · default `60`\
   Storage interval (seconds)
 
-## API Overview {#api}
+## API overview {#api}
 
 Default prefix: `/api/v1`.
 
@@ -153,7 +152,7 @@ Default prefix: `/api/v1`.
 
 Scripts and CI use the same API with an [API token](../guide/api-tokens) in an `Authorization: Bearer eu_…` header.
 
-Docker Collector sync and OTLP export use a per-Docker-Collector API key. It is issued when you
+Each Docker Collector has its own API key for sync and OTLP export. The key is issued when you
 create the installation command with **Docker Collector 설치** (Install Docker Collector), and the installer
 delivers it to the target host directly. For a manual install, open the server and click **API Key 보기** (View API Key) in
 the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu to view it. Merging servers does not change the key. Keep this key in the Collector rather than configuring it in monitored apps.

@@ -77,28 +77,29 @@ If it does not open, see [The dashboard does not open](./troubleshooting#web-not
 ## 2. Add an uptime monitor (browser)
 
 On the **서버** (Servers) screen, click **서버 추가** (Add server) to create a server; a name is all it needs. When
-the server opens, click **업타임 모니터 추가** (Add uptime monitor). Leave **체크 방식** (Check type) at
+the server opens, click **업타임 모니터 추가** (Add uptime monitor). Leave **방식** (Type) at
 **HTTP**, enter a **이름** (Name) and the public **URL** to check (for example
 `https://api.example.com/health`), and click **추가** (Add). The other fields can keep their defaults.
 
 Web runs the check, so nothing is installed on the target. The first check runs as soon as you add
-the monitor and repeats every 30 seconds. On a 2xx response the monitor shows **정상** (Healthy).
+the monitor and repeats every 30 seconds. On a 200 response the monitor shows **정상** (Healthy).
 
-Internal addresses such as `localhost` and private networks can't be checked. See
+Internal addresses such as `localhost` and private networks are rejected by default; to allow them, see
+[Checking internal addresses](./uptime-monitors#private-addresses). See
 [Uptime monitors](./uptime-monitors) for every field and TCP checks.
 
 ## 3. Connect capabilities directly (optional)
 
 Apps send logs, API requests, and metrics to Web directly through OpenTelemetry, and server resources
 come from a standard OpenTelemetry Collector. No Docker is required, and you connect only the
-capabilities you need.
+capabilities you need. On the **서버** (Servers) screen, open a server and use the button in one of these tabs.
 
-| Data | Dashboard path |
+| Data | Tab and button |
 | --- | --- |
-| Logs | **서버** (Servers) › a server › **로그** (Logs) tab › **로그 연결** (Connect logs) |
-| API requests and traces | **서버** (Servers) › a server › **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
-| App metrics | **서버** (Servers) › a server › **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
-| Server resources | **서버** (Servers) › a server › **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
+| Logs |  **로그** (Logs) tab › **로그 연결** (Connect logs) |
+| API requests and traces |  **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
+| App metrics |  **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
+| Server resources |  **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
 The same buttons on the server's **개요** (Overview) tab open the same dialog in that tab. The dialog's
 first line, **적용 범위** (Scope), says what the connection applies to and what the app or server has to
@@ -110,7 +111,7 @@ how to confirm receipt.
 
 Installing the monitoring bundle (the Docker Collector plus the components it needs) on a Linux
 Docker host collects container state, logs, host resources, and API requests in one install,
-without changing your apps. The Docker Collector is installed on a server, one per server. Its data
+without changing your apps. Each server can have one Docker Collector. Its data
 appears in that server's **컨테이너** (Containers) tab and in its Infrastructure, Logs, and API requests
 tabs. With a single server you can install it next to Web.
 
@@ -123,7 +124,7 @@ The monitored server needs:
 
 ### Create the installation command (browser)
 
-**In the browser**, open the installation command:
+Where you start depends on whether the server is already in EveryUp:
 
 - **New server**: on the **서버** (Servers) screen, click **서버 추가** (Add server). A panel opens beside the
   list. Enter a name, pick **Docker Collector 설치** (Install Docker Collector) as the **연결 방식** (Connection
@@ -139,12 +140,12 @@ The collection scope is one of:
 
 | Scope | Collection and reception | Installs |
 |---|---|---|
-| **전체** (All) | Container state, logs, infrastructure, API tracing, and OTLP metric reception | Docker Collector, eBPF Observer |
+| **전체** (All) | Container state, logs, infrastructure, API requests, and OTLP metric reception | Docker Collector, eBPF Observer |
 | **기본** (Basic) | Container state, logs | Docker Collector |
-| **사용자 지정** (Custom) | Only what you select (and only the permissions it needs) | Docker Collector, plus the eBPF Observer if you select API tracing |
+| **사용자 지정** (Custom) | Only what you select (and only the permissions it needs) | Docker Collector, plus the eBPF Observer if you select API requests |
 
 To see app metrics, enable reception and configure the app or an OpenTelemetry Collector to export
-them. Selecting logs or API tracing also enables the container state capability required for Docker discovery.
+them. Selecting logs or API requests also enables the container state capability required for Docker discovery.
 
 If the server already sends infrastructure through an OpenTelemetry Collector, the dialog asks you to
 pick a **호스트 지표 출처** (Host metrics source) so the same host's CPU, memory, and disk are not
@@ -161,7 +162,7 @@ Generate a token for each app and set its `Authorization` header. See the
 [Collector networking notes](../reference/collector#networking) for the command and exporter settings.
 :::
 
-The connection flow then shows an installation command shaped like this:
+EveryUp then shows an installation command like this:
 
 ```bash
 curl -fsSL 'https://<Web address>/api/v1/agents/install.sh' |
@@ -179,7 +180,7 @@ delivered directly to the target server during installation.
 Copy the displayed command and run it **on the monitored Linux Docker server**.
 
 The installer checks Docker and Compose, writes the bundle under `/opt/everyup-agent`, backs up
-any previous configuration as `compose.yaml.bak.<timestamp>`, and starts only the components
+any previous configuration as `compose.yaml.bak.<timestamp>` before overwriting it, and starts only the components
 required by the selected scope. Your application Compose file, images, ports, and containers are
 left unchanged. The `everyup-agent` in the path and container name is the Docker Collector's
 internal name.
@@ -214,16 +215,14 @@ server's **컨테이너** (Containers) tab.
 
 If the server stays at **설치 대기**, see [Troubleshooting](./troubleshooting#not-collecting).
 
-Connected means the Docker Collector is reporting. Open **Docker Collector 설정 가이드** (Docker Collector
-setup guide) on the server's **개요** (Overview) tab and check configuration application and
-**데이터 수신 확인** (data receipt) too. Generate app
+A connected Docker Collector does not mean all the data you selected is arriving. Open **Docker Collector 설정 가이드** (Docker Collector
+setup guide) on the server's **개요** (Overview) tab and check that the settings are applied and that **데이터 수신 확인** (Data receipt) shows data. Generate app
 requests to produce logs and traces. For app metrics, apply export settings and wait for a collection
 interval before checking receipt.
 
 ## Next steps
 
-Once your monitoring targets are connected, set up [Notifications](./notifications). Connect a Telegram, Discord,
-or Slack channel and enable alert rules to receive notifications when their conditions are met.
+Once your monitoring targets are connected, set up [Notifications](./notifications). Connect a channel such as Telegram, Slack, or email, then enable alert rules to be notified when a condition is met.
 
 Other guides:
 
