@@ -9,8 +9,8 @@ export function ApplyScope({ scope, children }: { scope: { summary: string; deta
   return (
     <details className="group">
       <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-x-2 rounded-md px-3 py-1 type-label text-text transition-colors hover:bg-hover-fill sm:min-h-9 [&::-webkit-details-marker]:hidden">
-        적용 범위
-        <span className="min-w-0 type-caption text-text-muted">{scope.summary}</span>
+        <span className="shrink-0">적용 범위</span>
+        <span className="min-w-0 type-caption text-text-muted">{scope.summary.split(' · ').map((part, index) => <span key={part}>{index > 0 && ' · '}<span className="inline-block">{part}</span></span>)}</span>
         <ChevronDown className="ml-auto shrink-0 text-text-faint transition-transform group-open:rotate-180" />
       </summary>
       {/* 펼친 문장은 선택지 설명과 같은 캡션 단계다: 본문(13px)이면 하위 안내가 위 선택지 설명(12px)보다 먼저 읽혔다(2026-12-19). */}

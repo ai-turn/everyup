@@ -156,21 +156,23 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
               action={{ to: serverPath(serverId), label: '설정 가이드 보기' }} />
         ) : sorted.length === 0 ? <p className="py-3 type-body text-text-muted">이 상태의 컨테이너 없음</p> : view === 'grid' ? (
           <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 표" columns={[
-            { key: 'name', label: '컨테이너', className: '@4xl:w-76', render: (row) => <>
-              <Link to={to(row.key)} state={{ returnTo }} data-row-link className="flex items-baseline gap-2 wrap-anywhere font-medium text-text">
-                <StatusShape tone={containerTone(row)} />{row.name}
-              </Link>
+            { key: 'name', label: '컨테이너', className: '@4xl:w-76', render: (row) => <div className="flex min-w-0 gap-2">
+              {/* 모양은 이름 첫 줄의 가운데에 서고, 이미지·주소는 이름과 같은 x에서 시작한다(서버 목록과 같다). */}
+              <span className="flex h-5 shrink-0 items-center"><StatusShape tone={containerTone(row)} /></span>
+              <div className="min-w-0 flex-1">
+              <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>
               {row.image && <Truncate as="p" text={row.image} className={`${CELL_SECONDARY} font-mono text-text-muted`} />}
               {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @4xl:hidden`} />}
               <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @2xl:hidden`}>
                 상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} reason={NO_STATUS_CODE} />} · 응답 시간 {containerLatency(row) ?? <NoValue focusable={false} reason={NO_LATENCY(row)} />}
               </p>
-            </> },
+              </div>
+            </div> },
             ...containerStatusColumns<AgentServiceFlat>(row => row, row => <DockerUptimeStatus service={row} />),
             { key: 'code', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerStatusCode(row) ?? <NoValue reason={NO_STATUS_CODE} />}</span> },
             { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue reason={NO_LATENCY(row)} />}</span> },
             { key: 'endpoint', label: '체크 주소', hideBelow: '@4xl', render: row => row.endpoint
-              ? <Truncate text={row.endpoint} className="block font-mono type-caption-stack text-text-muted" />
+              ? <Truncate text={row.endpoint} className="block font-mono text-xs/5 text-text-muted" />
               : <NoValue reason="Docker 상태 체크는 주소가 없습니다" /> },
           ]} />
         ) : (

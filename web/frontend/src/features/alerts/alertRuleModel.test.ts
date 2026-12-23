@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule, NotificationChannel } from '../../services/api';
 import {
-    categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues,
-    previewSentence, ruleSchema, ruleToFormValues, thresholdUnit, toRulePayload, type RuleFormValues,
+    categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues, numberField,
+    previewSentence, ruleSchema, ruleToFormValues, thresholdUnit, toRulePayload, type RuleFormValues, type ValidRuleValues,
 } from './alertRuleModel';
 import type { TargetNames } from './ruleDisplay';
 
@@ -12,6 +12,8 @@ const channel = (id: string, isEnabled = true): NotificationChannel =>
     ({ id, name: `ch-${id}`, type: 'slack', config: '{}', isEnabled, createdAt: '' });
 
 const noNames: TargetNames = { agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], servers: [], complete: true };
+
+const payloadOf = (input: RuleFormValues, message = '') => toRulePayload(input as ValidRuleValues, message);
 
 const issuesOf = (input: RuleFormValues) => {
     const result = ruleSchema.safeParse(input);
@@ -35,8 +37,8 @@ describe('ruleSchema', () => {
         expect(issuesOf(values({ ...request, serviceKey: 'web' }))).toEqual({});
     });
 
-    it('treats an empty number input (NaN) as missing', () => {
-        expect(issuesOf(values({ threshold: NaN }))).toEqual({ threshold: '임계값을 입력하세요' });
+    it('treats an empty number input as missing', () => {
+        expect(issuesOf(values({ threshold: null }))).toEqual({ threshold: '임계값을 입력하세요' });
     });
 
     it('bounds duration and cooldown', () => {
@@ -57,10 +59,17 @@ describe('initialFormValues', () => {
         expect(initialFormValues()).toMatchObject({ ruleCategory: 'endpoint', metric: 'http_status', operator: 'gte', threshold: 400, duration: 1, cooldown: 300 });
     });
 
+    // 빈 숫자 칸이 NaN이면 입력에 다시 쓸 때 브라우저가 경고하고 미리보기에 `NaN회`가 보였다.
+    it('reads an empty number input as null, never NaN', () => {
+        expect(numberField.setValueAs('')).toBeNull();
+        expect(numberField.setValueAs('0')).toBe(0);
+        expect(previewSentence(values({ duration: null }), 'T', [])).not.toContain('NaN');
+    });
+
     it('leaves the metric threshold empty so the user has to choose one', () => {
         const form = initialFormValues({ ruleCategory: 'metric', metricName: 'queue_depth' });
         expect(form.metric).toBe('otel_metric');
-        expect(form.threshold).toBeNaN();
+        expect(form.threshold).toBeNull();
         expect(form.metricName).toBe('queue_depth');
     });
 
@@ -71,17 +80,17 @@ describe('initialFormValues', () => {
 
 describe('toRulePayload', () => {
     it('stores metric rules as service rules and keeps the metric name', () => {
-        const payload = toRulePayload(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q' }), '');
+        const payload = payloadOf(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q' }), '');
         expect(payload).toMatchObject({ type: 'service', metricName: 'q', cooldown: 0 });
     });
 
     it('drops service scope and metric name from infrastructure rules', () => {
-        const payload = toRulePayload(values({ ruleCategory: 'resource', metric: 'cpu', agentId: 'res-1', serviceKey: 'stale', serviceId: 'stale', metricName: 'stale', cooldown: 600 }), '');
+        const payload = payloadOf(values({ ruleCategory: 'resource', metric: 'cpu', agentId: 'res-1', serviceKey: 'stale', serviceId: 'stale', metricName: 'stale', cooldown: 600 }), '');
         expect(payload).toMatchObject({ type: 'resource', agentId: 'res-1', serviceKey: null, serviceId: null, metricName: '', cooldown: 600 });
     });
 
     it('zeroes the cooldown only for ingest-time rules', () => {
-        const cooldown = (patch: Partial<RuleFormValues>) => toRulePayload(values({ cooldown: 900, serviceId: 's', ...patch }), '').cooldown;
+        const cooldown = (patch: Partial<RuleFormValues>) => payloadOf(values({ cooldown: 900, serviceId: 's', ...patch }), '').cooldown;
         expect(cooldown({ ruleCategory: 'endpoint' })).toBe(0);
         expect(cooldown({ ruleCategory: 'log', metric: 'log_level' })).toBe(0);
         expect(cooldown({ ruleCategory: 'request', metric: 'error_rate' })).toBe(900);
@@ -89,11 +98,11 @@ describe('toRulePayload', () => {
     });
 
     it('sends empty ids as null and trims the custom message', () => {
-        expect(toRulePayload(values(), '  hi  ')).toMatchObject({ agentId: null, serviceKey: null, serviceId: null, message: 'hi' });
+        expect(payloadOf(values(), '  hi  ')).toMatchObject({ agentId: null, serviceKey: null, serviceId: null, message: 'hi' });
     });
 
     it('reopens an ingest-time rule (stored cooldown 0) with a cooldown the form accepts', () => {
-        const saved = { ...toRulePayload(values({ ruleCategory: 'endpoint' }), ''), id: '1', isEnabled: true, isSystem: false, createdAt: '', updatedAt: '' } as AlertRule;
+        const saved = { ...payloadOf(values({ ruleCategory: 'endpoint' }), ''), id: '1', isEnabled: true, isSystem: false, createdAt: '', updatedAt: '' } as AlertRule;
         expect(saved.cooldown).toBe(0);
         const form = ruleToFormValues(saved);
         expect(form.cooldown).toBe(300);
@@ -109,7 +118,7 @@ describe('toRulePayload', () => {
             { ruleCategory: 'resource', metric: 'disk' },
         ];
         for (const patch of cases) {
-            const saved = { ...toRulePayload(values(patch), ''), id: '1', isEnabled: true, isSystem: false, createdAt: '', updatedAt: '' } as AlertRule;
+            const saved = { ...payloadOf(values(patch), ''), id: '1', isEnabled: true, isSystem: false, createdAt: '', updatedAt: '' } as AlertRule;
             expect(ruleToFormValues(saved)).toMatchObject({ ruleCategory: patch.ruleCategory, metric: patch.metric });
         }
     });
@@ -143,7 +152,7 @@ describe('deliveredChannels', () => {
 
 describe('previewSentence', () => {
     it('shows a missing threshold as ? and log levels by name', () => {
-        expect(previewSentence(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q', threshold: NaN }), 'T', [channel('a')]))
+        expect(previewSentence(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q', threshold: null }), 'T', [channel('a')]))
             .toBe('T에서 q 임계값 이상이면 수신 즉시 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(previewSentence(values({ ruleCategory: 'log', metric: 'log_level', threshold: 3 }), 'T', []))
             .toBe('T에서 로그 레벨 warn 이상이면 수신 즉시 등록된 채널이 없어 보내지 않습니다.');
@@ -188,13 +197,13 @@ describe('repeat alerts', () => {
     });
 
     it('is off by default and saves as 0', () => {
-        expect(toRulePayload(values(), '')).toMatchObject({ repeatInterval: 0, repeatMax: 6 });
+        expect(payloadOf(values(), '')).toMatchObject({ repeatInterval: 0, repeatMax: 6 });
     });
 
     it('saves minutes and hours as seconds, for uptime rules only', () => {
-        expect(toRulePayload(values({ repeatOn: true, repeatEvery: 10 }), '')).toMatchObject({ repeatInterval: 600 });
-        expect(toRulePayload(values({ repeatOn: true, repeatEvery: 2, repeatUnit: 'hour', repeatMax: 0 }), '')).toMatchObject({ repeatInterval: 7200, repeatMax: 0 });
-        expect(toRulePayload(values({ ruleCategory: 'resource', metric: 'cpu', repeatOn: true }), '')).toMatchObject({ repeatInterval: 0 });
+        expect(payloadOf(values({ repeatOn: true, repeatEvery: 10 }), '')).toMatchObject({ repeatInterval: 600 });
+        expect(payloadOf(values({ repeatOn: true, repeatEvery: 2, repeatUnit: 'hour', repeatMax: 0 }), '')).toMatchObject({ repeatInterval: 7200, repeatMax: 0 });
+        expect(payloadOf(values({ ruleCategory: 'resource', metric: 'cpu', repeatOn: true }), '')).toMatchObject({ repeatInterval: 0 });
     });
 
     it('reads a saved rule back into the same fields', () => {

@@ -431,7 +431,8 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
       <td className={`${HIDE_BELOW['@lg']} px-4 cell type-control tabular-nums text-text-muted`}>
         <time dateTime={item.createdAt}>{format(created, 'HH:mm')}</time>
       </td>
-      <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
+      {/* 상태·심각도·채널은 행의 첫 줄(20px)에 선다: 12px 글자와 24px 배지가 각자 줄 높이를 만들면 첫 줄이 3px씩 내려앉았다. */}
+      <td className={`${HIDE_BELOW['@lg']} px-4 cell type-control`}>
         <DeliveryStatus status={item.status} />
         {item.severity && <div className={`${FOLD_ABOVE['@3xl']} mt-intra`}><SeverityBadge severity={item.severity} /></div>}
       </td>
@@ -443,7 +444,7 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
         <Truncate as="p" text={item.channelName} className={`${FOLD_ABOVE['@4xl']} ${CELL_SECONDARY} text-text-muted`} />
       </td>
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell`}>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex h-5 min-w-0 items-center gap-2">
           <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${channelStyle.bg}`}>
             <ChannelIcon type={item.channelType} size={13} className={channelStyle.text} />
           </div>
@@ -468,9 +469,7 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
         </p>
       </td>
       <td className={`${HIDE_BELOW['@3xl']} px-4 cell`}>
-        {item.severity && (
-          <SeverityBadge severity={item.severity} />
-        )}
+        {item.severity && <div className="flex h-5 items-center"><SeverityBadge severity={item.severity} /></div>}
       </td>
     </tr>
   );

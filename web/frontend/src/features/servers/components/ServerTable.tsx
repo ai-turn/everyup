@@ -168,13 +168,13 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
           </div>
         </div>;
       } },
-      // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄까지 보이고, 더 길면 툴팁이 전체를 보인다.
+      // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄(열이 160px인 @5xl 미만은 세 줄)까지 보이고, 더 길면 툴팁이 전체를 보인다.
       // 읽는 문장이라 흐린 글자(faint)가 아니라 muted다. @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
       { key: 'status', label: '상태', className: 'align-top w-40 @5xl:w-48 @6xl:w-68', hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
-          {why && <Tooltip content={why} overflow><p className={`mt-intra line-clamp-2 ${foldedCause(row, why) ? '@4xl:hidden' : ''} wrap-anywhere type-caption-stack text-text-muted`}>{why}</p></Tooltip>}
+          {why && <Tooltip content={why} overflow><p className={`mt-intra line-clamp-3 @5xl:line-clamp-2 ${foldedCause(row, why) ? '@4xl:hidden' : ''} wrap-anywhere type-caption-stack text-text-muted`}>{why}</p></Tooltip>}
         </>;
       } },
       // 증상(업타임·오류 로그)이 원인(CPU·메모리·디스크)보다 앞이고 더 오래 남는다(§4.5 열 역할과 우선순위).

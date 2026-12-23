@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
@@ -9,7 +9,7 @@ import { api, type AlertRule, type NotificationChannel } from '../../../services
 import { useTargetNames } from '../ruleDisplay';
 import {
     CATEGORY_METRIC, categoryForSignals, directSignalFor, formTargetLabel, initialFormValues, previewSentence, recommendedValues,
-    ruleSchema, ruleToFormValues, toRulePayload, type AlertRuleFormInitial, type RuleCategory, type RuleFormValues, type RuleMetric,
+    ruleSchema, ruleToFormValues, toRulePayload, type AlertRuleFormInitial, type RuleCategory, type RuleFormValues, type RuleMetric, type ValidRuleValues,
 } from '../alertRuleModel';
 import { ChannelToggleList, ConditionStep, NotifyStep, RulePreview, TargetStep } from './AlertRuleFormSteps';
 import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
@@ -148,8 +148,9 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
     const names = useTargetNames();
     const [customMessage, setCustomMessage] = useState(rule?.message ?? '');
 
-    const form = useForm<RuleFormValues>({
-        resolver: zodResolver(ruleSchema),
+    const form = useForm<RuleFormValues, unknown, ValidRuleValues>({
+        // 스키마는 빈 숫자 칸(null)을 오류로 돌려준다. 폼 값의 형만 그것을 허용한다.
+        resolver: zodResolver(ruleSchema) as unknown as Resolver<RuleFormValues, unknown, ValidRuleValues>,
         // 첫 오류 칸은 아래 onInvalid가 칸 순서대로 고른다. RHF가 따로 포커스를 옮기면 register한 칸(규칙 이름)이 먼저 잡혔다(alerts#30).
         shouldFocusError: false,
         defaultValues: initialFormValues(initial),
@@ -228,7 +229,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
         if (m === 'cert_days_left' && values.agentId) { setValue('agentId', ''); setValue('serviceKey', ''); }
     };
 
-    const onSubmit = async (data: RuleFormValues) => {
+    const onSubmit = async (data: ValidRuleValues) => {
         onSubmittingChange?.(true);
         try {
             const payload = toRulePayload(data, customMessage);

@@ -15,7 +15,7 @@ import { api, type NotificationChannel } from '../../../services/api';
 import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
 import {
     ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, deliveredChannels, directSignalFor,
-    isServiceCategory, messageVariables, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
+    isServiceCategory, messageVariables, numberField, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
 } from '../alertRuleModel';
 
 interface StepProps {
@@ -253,7 +253,7 @@ function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & Field
             // 로그 레벨은 숫자로 저장된다. 이름으로 고르게 한다.
             <Select
                 {...aria}
-                value={values.threshold}
+                value={values.threshold ?? undefined}
                 onChange={e => form.setValue('threshold', Number(e.target.value), revalidate)}
             >
                 {LOG_LEVEL_NAMES.map((name, level) => <option key={name} value={level}>{name}</option>).reverse()}
@@ -268,7 +268,7 @@ function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & Field
                 type="number"
                 step="any"
                 invalid={!!errors.threshold}
-                {...form.register('threshold', { valueAsNumber: true })}
+                {...form.register('threshold', numberField)}
                 className={unit ? 'min-w-0 flex-1 rounded-r-none' : ''}
             />
             {/* 단위 칸은 입력과 같은 높이·같은 경계색이다. 높이가 자유로우면 입력보다 커지고 `ms`가 줄을 바꿨다(alerts#57). */}
@@ -305,7 +305,7 @@ function DurationField({ form, values }: StepProps) {
                 id="rule-duration"
                 type="number"
                 invalid={!!errors.duration}
-                {...form.register('duration', { valueAsNumber: true })}
+                {...form.register('duration', numberField)}
             />
         </Field>
     );
@@ -368,7 +368,7 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                             id="rule-cooldown"
                             type="number"
                             invalid={!!errors.cooldown}
-                            {...form.register('cooldown', { valueAsNumber: true })}
+                            {...form.register('cooldown', numberField)}
                         />
                     </div>
                 </Field>
@@ -449,12 +449,12 @@ function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
     const setRepeatOn = (on: boolean) => {
         form.setValue('repeatOn', on, { shouldDirty: true });
         if (on) return;
-        if (!(values.repeatEvery >= 1)) form.setValue('repeatEvery', 10);
-        if (!(values.repeatMax >= 0 && values.repeatMax <= 100)) form.setValue('repeatMax', 6);
+        if (!((values.repeatEvery ?? 0) >= 1)) form.setValue('repeatEvery', 10);
+        if (values.repeatMax === null || values.repeatMax < 0 || values.repeatMax > 100) form.setValue('repeatMax', 6);
         form.clearErrors(['repeatEvery', 'repeatMax']);
     };
     return (
-        <Advanced title="반복 알림" summary={repeatSummary(repeatIntervalSec(values), values.repeatMax)} hasError={hasError}>
+        <Advanced title="반복 알림" summary={repeatSummary(repeatIntervalSec(values), values.repeatMax ?? 0)} hasError={hasError}>
             <label className="flex items-center gap-3 type-control text-text">
                 <Toggle checked={values.repeatOn} onChange={setRepeatOn} ariaLabel="확인될 때까지 다시 보내기" />
                 확인될 때까지 다시 보내기
@@ -464,7 +464,7 @@ function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
                     <Field htmlFor="rule-repeat-every" label="주기" error={errors.repeatEvery?.message}>
                         <div className="flex gap-2">
                             <Input id="rule-repeat-every" type="number" className="w-24" invalid={!!errors.repeatEvery}
-                                {...form.register('repeatEvery', { valueAsNumber: true })} />
+                                {...form.register('repeatEvery', numberField)} />
                             <Select aria-label="주기 단위" value={values.repeatUnit} className="w-24"
                                 onChange={e => form.setValue('repeatUnit', e.target.value as RuleFormValues['repeatUnit'], { shouldDirty: true })}>
                                 <option value="min">분</option>
@@ -474,7 +474,7 @@ function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
                     </Field>
                     <Field htmlFor="rule-repeat-max" label="최대 횟수" hint="0~100회. 0이면 복구될 때까지" error={errors.repeatMax?.message}>
                         <Input id="rule-repeat-max" type="number" invalid={!!errors.repeatMax}
-                            {...form.register('repeatMax', { valueAsNumber: true })} />
+                            {...form.register('repeatMax', numberField)} />
                     </Field>
                 </div>
             )}

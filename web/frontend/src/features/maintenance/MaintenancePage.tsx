@@ -172,7 +172,8 @@ export function MaintenancePage() {
         <div className="space-y-heading">
           {/* 상태로 목록을 나누는 줄은 서버 목록과 같은 밑줄 탭이다(DESIGN.md §4.1 FilterChips). 세그먼트는 값 하나를 고르는 설정에만 쓴다.
               개수는 흐린 숫자라 기간이 든 이름 `지난 30일 1`은 숫자가 기간에 붙어 읽혔다. 기간은 빈 상태 문장이 말한다. */}
-          <div className="border-b border-border">
+          {/* 표가 1열이면(sm 미만) 머리 줄이 없어 탭 밑줄과 첫 행의 선이 17px 사이로 겹쳐 보인다. 선은 행의 것 하나만 둔다. */}
+          <div className={rows.length > 0 ? 'border-border sm:border-b' : 'border-b border-border'}>
             <FilterChips variant="tabs" ariaLabel="점검 구분" value={current} onChange={(next) => next && setTab(next)} options={[
               { value: 'upcoming', label: '예정', count: tabs.upcoming.length },
               { value: 'active', label: '진행 중', count: tabs.active.length },

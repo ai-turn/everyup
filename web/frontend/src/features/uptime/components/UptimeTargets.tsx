@@ -135,7 +135,7 @@ export function UptimeTargets(props: Props) {
     <table aria-label="업타임 모니터" className="w-full table-fixed border-b border-border text-left type-control">
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
       <thead className={`border-b border-border ${STACKED_HEAD}`}><tr>
-        {isAdmin && <th scope="col" className="w-10 pt-2.5 pb-2 pl-4"><span className="sr-only">선택</span></th>}
+        {isAdmin && <th scope="col" className="w-6 pt-2.5 pb-2"><span className="sr-only">선택</span></th>}
         <th scope="col" className={HEAD_CELL}><span>대상 · 체크 주소</span></th>
         <th scope="col" className={`hidden w-28 @lg:table-cell ${HEAD_CELL}`}><span>상태</span></th>
         <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}><span>업타임 · 90일</span></th>
@@ -146,15 +146,15 @@ export function UptimeTargets(props: Props) {
       </tr></thead>
       <tbody>{targets.map((monitor) => (
         <tr key={monitor.id} {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover has-[input:checked]:bg-surface-hover">
-          {/* 체크 상자는 첫 줄 글자(20px 줄)의 가운데에 선다. 칸 전체가 누르는 자리다. */}
-          {isAdmin && <td className="p-0"><label className="flex cursor-pointer py-3.5 pl-4">{checkbox(monitor)}</label></td>}
+          {/* 체크 상자는 첫 줄 글자(20px 줄)의 가운데, 본문 정렬선에 선다. 누르는 자리는 이름 칸의 왼쪽 여백까지 40px이다. */}
+          {isAdmin && <td className="p-0"><label className="-mr-4 flex cursor-pointer py-3.5 pr-4">{checkbox(monitor)}</label></td>}
           <td className="min-w-0 px-4 py-3">
             {/* 이름은 이 행의 주인공이라 자르지 않고 줄을 바꾼다(DESIGN.md §4.5). 주소는 보조 값이라 한 줄로 자르고, 잘렸을 때만 힌트를 둔다. */}
             <div className="flex items-start gap-3">
               <Link data-row-link to={hrefFor(monitor)} state={{ returnTo }} className="block min-w-0 flex-1 font-medium text-text wrap-anywhere">{monitor.name}</Link>
               <div className="shrink-0 text-right @lg:hidden"><MonitorStatus monitor={monitor} error={error} /></div>
             </div>
-            <Tooltip content={address(monitor)} overflow><p className={`mt-1 truncate text-xs text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
+            <Tooltip content={address(monitor)} overflow><p className={`${CELL_SECONDARY} truncate text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
             <div className="mt-2 space-y-label">
               <p className="flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted">
                 <span className="whitespace-nowrap @max-lg:hidden"><CheckMethod monitor={monitor} /> · 확인 주기 {formatSeconds(monitor.interval)}</span>
