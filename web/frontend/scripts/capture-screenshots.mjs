@@ -23,6 +23,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const IMAGES = path.resolve(here, '../../../docs/public/images');
 const PORT = 4319; // playwright(4173)/vite dev(5173)와 겹치지 않게
 const BASE = `http://127.0.0.1:${PORT}/everyup/demo`;
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length).split(',');
+const wanted = (name) => !only || only.includes(name);
 
 // 캐러셀 순서·이름은 docs/index.md의 carousel과 같다. 알트 텍스트도 거기 있으니
 // 화면 내용이 바뀌면 함께 고친다.
@@ -226,6 +228,8 @@ async function captureConnectDialog(browser, converter, scheme) {
   await page.getByRole('tabpanel').getByRole('button', { name: 'API 요청 연결', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
   await dialog.getByText('적용 범위').waitFor();
+  // 둥근 모서리 밖으로 뒤 배경(어두운 막)이 회색 쐐기로 찍혔다. 네모로 찍고 모서리는 문서의 이미지 스타일이 둥글린다.
+  await dialog.evaluate((el) => { el.style.borderRadius = '0'; });
   await page.mouse.move(0, 0);
   await page.waitForTimeout(800);
   const box = await dialog.boundingBox();
@@ -237,7 +241,7 @@ async function captureConnectDialog(browser, converter, scheme) {
 // 가이드 본문 화면(docs/guide, docs/en/guide). Quick Start 표와 같은 1024px @2x로 라이트·다크 두 벌을 찍는다.
 // 문서는 두 벌을 `{.only-light}`·`{.only-dark}` 짝으로 싣는다(라이트판만 있으면 다크 문서에서 눈부셨다).
 // `clip`은 잘라 낼 요소('content'는 본문 내용, 'shell'은 사이드바 오른쪽 전체), `maxHeight`는 긴 목록을 자르는 높이,
-// `width`는 1024px에서 한 칸으로 접히는 화면의 뷰포트 폭이다. 알트 텍스트가 화면 내용을
+// `width`는 1024px에서 한 칸으로 접히는 화면의 뷰포트 폭, `height`는 요소가 1000px 창의 아래로 넘칠 때의 창 높이다. 알트 텍스트가 화면 내용을
 // 설명하므로 데모 데이터나 문구가 바뀌면 함께 고친다.
 const GUIDE_SHOTS = [
   // 소개: 환경 설정의 화면 테마 8종
@@ -253,13 +257,13 @@ const GUIDE_SHOTS = [
   // 이번 장애의 기록 끝에서 자른다(`until`): 높이로 자르면 다음 구역의 머리가 걸쳐 보였다.
   { name: 'incident-ack', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout', clip: 'content', until: 'section[aria-labelledby="incident-timeline-title"]' },
   // 업타임 모니터: 하트비트(Nightly backup)
-  { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: '#push-signal' },
+  { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: '#push-signal', height: 1400 },
 ];
 
 async function captureGuides(browser, converter, scheme) {
   const page = await browser.newPage({ viewport: { width: 1024, height: 1000 }, deviceScaleFactor: 2, colorScheme: scheme });
-  for (const shot of GUIDE_SHOTS) {
-    await page.setViewportSize({ width: shot.width ?? 1024, height: 1000 });
+  for (const shot of GUIDE_SHOTS.filter((s) => wanted(s.name))) {
+    await page.setViewportSize({ width: shot.width ?? 1024, height: shot.height ?? 1000 });
     await open(page, shot.url);
     await page.mouse.move(0, 0);
     await page.waitForTimeout(900);
@@ -292,6 +296,8 @@ async function captureGuides(browser, converter, scheme) {
     const top = Math.max(r.y - pad, 0);
     const untilBottom = shot.until ? await page.locator(shot.until).first().evaluate((node) => node.getBoundingClientRect().bottom) : Infinity;
     const height = Math.min(r.height + pad * 2, shot.maxHeight ?? Infinity, r.bottom - top, untilBottom + pad - top);
+    // 아래쪽 여백이 창 밖이면 이미지 끝이 잘린다. 일부러 자르는 화면(maxHeight·until)은 빼고 멈춘다.
+    if (!shell && !shot.maxHeight && !shot.until && r.y + r.height + pad > r.bottom) throw new Error(`${shot.name}: 창 높이가 모자라 아래쪽이 잘립니다. height를 늘리세요`);
     const box = { x: left, y: top, width: Math.round(right - left), height: Math.round(height) };
     const png = await page.screenshot({ clip: box });
     await writeWebp(converter, png, `guide/${shot.name}-${scheme}.webp`, box.width * 2, 0.88);
@@ -319,7 +325,8 @@ try {
   await probe.goto('about:blank'); // 이후 WebP 인코딩 전용
 
   // `node scripts/capture-screenshots.mjs --guides`는 가이드 화면만 다시 찍는다.
-  if (!process.argv.includes('--guides')) {
+  // `--only=heartbeat-monitor,monitoring-setup-connect`는 적은 이미지만 다시 찍는다(가이드 화면·Quick Start 표·연결 대화 상자).
+  if (!only && !process.argv.includes('--guides')) {
     await captureHero(browser);
     await captureOgCards(browser);
     for (const scheme of ['light', 'dark']) {
@@ -328,8 +335,8 @@ try {
     }
   }
   for (const scheme of ['light', 'dark']) {
-    await captureQuickstart(browser, probe, scheme);
-    await captureConnectDialog(browser, probe, scheme);
+    if (wanted('quickstart-docker-servers')) await captureQuickstart(browser, probe, scheme);
+    if (wanted('monitoring-setup-connect')) await captureConnectDialog(browser, probe, scheme);
     await captureGuides(browser, probe, scheme);
   }
 } finally {
