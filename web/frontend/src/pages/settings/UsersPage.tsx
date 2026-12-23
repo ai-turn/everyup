@@ -187,9 +187,8 @@ export function UsersPage() {
           {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />
             : !error && <ResourceTableSkeleton label="사용자 목록" />}
         </div>
-        <details className="group">
+        <details className="group open:space-y-heading">
           <summary className={FOLD_SUMMARY}>역할별 권한<FoldChevron /></summary>
-          <div className="mt-heading">
           {/* 역할 열이 주 값이라 숨기지 않는다. 좁으면 할 수 없는 일을 할 수 있는 일 아래로 접는다. */}
           <ResourceTable ariaLabel="역할별 권한" rowKey={(r) => r.role} rows={(['admin', 'viewer'] as const).map((role) => ({ role: ROLE_LABEL[role], ...ROLE_PERMISSIONS[role] }))} columns={[
             { key: 'role', label: '역할', className: 'w-24', render: (r) => <span className="text-text">{r.role}</span> },
@@ -201,7 +200,6 @@ export function UsersPage() {
             },
             { key: 'cannot', label: '할 수 없는 일', hideBelow: '@lg', render: (r) => <span className="text-text-muted">{r.cannot}</span> },
           ]} />
-          </div>
         </details>
       </div>
 

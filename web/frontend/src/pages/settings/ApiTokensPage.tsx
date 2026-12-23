@@ -149,9 +149,9 @@ export function ApiTokensPage() {
                 action={{ label: '토큰 추가', icon: Plus, onClick: () => create() }} />
             ) : <ResourceTable ariaLabel="API 토큰 목록" rows={tokens} rowKey={(t) => String(t.id)} columns={columns} />}
         </div>
-        <details className="group">
+        <details className="group open:space-y-heading">
           <summary className={FOLD_SUMMARY}>사용 예<FoldChevron /></summary>
-          <div className="mt-heading max-w-3xl space-y-label">
+          <div className="max-w-3xl space-y-label">
             <SecretBox value={`curl -H "Authorization: Bearer $EVERYUP_TOKEN" ${exampleUrl}`} label="curl 명령" toastMessage="명령을 복사했습니다" />
             <p className="max-w-2xl type-body text-text-muted">토큰을 만든 사람이 비활성화되거나 삭제되면 그 사람이 만든 토큰도 함께 폐기됩니다.</p>
           </div>
