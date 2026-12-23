@@ -47,10 +47,13 @@ RUN go mod download
 # Copy source code
 COPY web/backend/ ./
 
+# Release version /api/v1/health reports, passed by docker-publish.yml
+ARG EVERYUP_VERSION=dev
+
 # Cross-compile for target platform
 # CGO_ENABLED=0: pure Go SQLite driver (modernc.org/sqlite)
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -ldflags="-w -s -X github.com/aiturn/everyup/internal/api/handlers.defaultAgentImage=${EVERYUP_AGENT_IMAGE}" \
+    go build -ldflags="-w -s -X github.com/aiturn/everyup/internal/api/handlers.defaultAgentImage=${EVERYUP_AGENT_IMAGE} -X github.com/aiturn/everyup/internal/api/handlers.Version=${EVERYUP_VERSION}" \
     -o server ./cmd/server
 
 # -----------------------------------------------------------------------------

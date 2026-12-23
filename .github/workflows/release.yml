@@ -27,6 +27,7 @@ jobs:
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       commit: ${{ steps.resolve.outputs.commit }}
+      version: ${{ steps.resolve.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Resolve the tag to a commit and validate its name
@@ -38,7 +39,8 @@ jobs:
           planned=$(node .github/scripts/release-tags.mjs "$TAG")
           git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"
           commit=$(git rev-parse "refs/tags/$TAG^{commit}")
-          { echo "tag=$TAG"; echo "commit=$commit"; } >> "$GITHUB_OUTPUT"
+          # The first planned image tag is the full version (1.2.3).
+          { echo "tag=$TAG"; echo "commit=$commit"; echo "version=$(head -1 <<< "$planned")"; } >> "$GITHUB_OUTPUT"
           printf '### Release %s\n\nCommit: `%s`\n\nImage tags if it publishes now: %s\n' \
             "$TAG" "$commit" "$(echo "$planned" | sed 's/.*/`&`/' | paste -sd, -)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -57,6 +59,7 @@ jobs:
     uses: ./.github/workflows/docker-publish.yml
     with:
       commit: ${{ needs.resolve.outputs.commit }}
+      version: ${{ needs.resolve.outputs.version }}
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

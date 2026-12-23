@@ -21,8 +21,9 @@ RUN go mod download
 
 COPY . .
 
+ARG EVERYUP_VERSION=dev
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -ldflags="-w -s" -o server ./cmd/server
+    go build -ldflags="-w -s -X github.com/aiturn/everyup/internal/api/handlers.Version=${EVERYUP_VERSION}" -o server ./cmd/server
 
 # Final image
 FROM alpine:3.19
