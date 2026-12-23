@@ -5,19 +5,19 @@ channels, monitors and servers, settings, captured body views and incident ackno
 here. **Admins only**, and nothing in the UI deletes it.
 
 Open it from **환경 설정** (Settings) › **감사 로그** (Audit log), at `/settings/audit`. The
-summary row on the settings page shows the last 24 hours and the number of failed sign-ins.
+summary row on the settings page shows how many events the last 24 hours had, and how many were failed sign-ins.
 
 ## The list
 
 | Column | Content |
 | --- | --- |
-| **시각** (Time) | Time only for today, date and time before that. Hover for the full timestamp |
+| **시각** (Time) | Hours, minutes and seconds. Rows are grouped under their date; hover for the full timestamp |
 | **누가** (Who) | A user's name, `토큰 <name>` (an API token, with its creator below), or `시스템` (system) |
 | **무엇을** (What) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
 | **출처** (Source) | The IP the request came from |
 
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an outage acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an outage acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
+![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
+![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view, a sign-in and failed sign-ins.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
 
 Rows with changed fields expand on click and show **only the changed fields** as field, before and after.
 
@@ -63,29 +63,28 @@ expiry is written by the daily cleanup or when the expired token is used, dated 
 
 ## CSV export
 
-**CSV 내보내기** follows the current filters (period, who, kind, search), up to 10,000 rows. Columns:
+**CSV 내보내기** (Export CSV) follows the current filters (period, who, kind, search), up to 10,000 rows. Columns:
 time (ISO), actor type, who, kind, action, target, target ID, changes (JSON), IP, trace ID. A UTF-8 BOM
 keeps Korean readable in Excel. The export itself is recorded.
 
 ## Retention
 
-Pick 30, **90** (default), 180 or 365 days under **환경 설정 › 데이터 수집 및 보존** › **감사 로그 보존
-기간**. Older rows are deleted by the nightly cleanup. Shortening the period is itself recorded. The
+Pick 30, **90** (default), 180 or 365 days under **환경 설정** (Settings) › **수집과 보존** (Collection and retention) ›
+**감사 로그 보존 기간** (Audit log retention). Older rows are deleted by the nightly cleanup. The
 environment variable `EVERYUP_RETENTION_AUDITDAYS` sets it too.
 
 ## Upgrade
 
-The upgraded Web moves the earlier records here on start. Existing body-view and sign-in
-rows show up here. The old **요청·응답 본문 열람 기록** (body view log) section in settings moved to this
-page as the kind **바디 열람** (body views).
+After an upgrade, earlier body-view and sign-in records show up here too. What used to be
+**요청·응답 본문 열람 기록** (body view log) in settings is now the kind **바디 열람** (body views).
 
 ## Security notes
 
-- Only an admin's **signed-in** session reads it. Viewers and API tokens (even an admin's read-write
+- Only an admin's **signed-in** session reads it. Read-only accounts and API tokens (even an admin's read-and-write
   token) get 403 from `/api/v1/audit`.
-- Nothing in the UI or API deletes audit rows. Retention can only be shortened, and that is recorded.
-- Passwords are never recorded. A failed sign-in keeps the typed identifier (up to 100 characters) and
-  the IP.
+- Nothing in the UI or API deletes audit rows. Shortening the retention period removes older rows, but the change itself is recorded.
+- Passwords are never recorded. A failed sign-in keeps the typed identifier (up to 100 characters), the IP
+  and the reason.
 - CSV cells starting with `=`, `+`, `-` or `@` get a leading `'`. Anyone can type a sign-in ID, so this
   keeps spreadsheet formulas from running.
 - The source IP is the address of the connection EveryUp received. Behind a reverse proxy, set

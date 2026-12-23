@@ -50,9 +50,9 @@ const t = computed(() => {
         channels: '알림 채널',
         email: '이메일',
         heading: '어떻게 연결되나요',
-        intro: '모니터링할 서버에서는 대시보드 서버로 나가는 연결만 생깁니다.',
+        intro: 'Docker Collector는 대시보드 서버로 나가는 연결만 쓰므로, 모니터링할 서버에 포트를 새로 열지 않습니다.',
         caption:
-          '모니터링할 서버마다 설치한 Collector는 수집하기로 고른 데이터를 Web으로 보냅니다. 켜 둔 규칙의 조건이 맞으면 Web이 연결된 채널로 알림을 보냅니다. 모니터링할 서버에는 인바운드 포트를 열지 않아도 됩니다.',
+          '모니터링할 서버마다 설치한 Collector는 수집하기로 고른 데이터를 Web으로 보냅니다. 켜 둔 규칙의 조건이 맞으면 Web이 연결된 채널로 알림을 보냅니다.',
       }
     : {
         host: 'Monitored server',
@@ -77,9 +77,9 @@ const t = computed(() => {
         channels: 'Notification channels',
         email: 'Email',
         heading: 'How it connects',
-        intro: 'Monitored servers only open outbound connections to the dashboard server.',
+        intro: 'The Docker Collector only makes outbound connections to the dashboard server, so monitored servers open no new ports.',
         caption:
-          'The Collector on each monitored server sends the selected data to Web. Web notifies your connected channels when enabled rule conditions are met. Monitored servers need no inbound ports.',
+          'The Collector on each monitored server sends the selected data to Web. Web notifies your connected channels when enabled rule conditions are met.',
       }
   return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, glue(v)])) as typeof s
 })
@@ -144,7 +144,7 @@ const t = computed(() => {
 
       <div class="topology-edge">
         <svg class="topology-arrow" aria-hidden="true"><line x1="0" y1="6" x2="100%" y2="6" /><svg x="100%" overflow="visible"><path d="M-6 1l6 5-6 5" /></svg></svg>
-        <p><code>HTTPS</code>{{ t.alert }}</p>
+        <p><code>HTTPS · SMTP</code>{{ t.alert }}</p>
       </div>
 
       <div class="topology-zone">

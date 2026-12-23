@@ -8,7 +8,7 @@
 - SQLite 데이터베이스인 `monitoring.db`
 - `EVERYUP_ENCRYPTION_KEY`를 지정하지 않은 설치에서 자동 생성되는 암호화 키 파일 `.encryption_key`
 
-`EVERYUP_ENCRYPTION_KEY`를 설정했다면 데이터 디렉터리와 함께 해당 키도 별도로 보관하세요.
+`EVERYUP_ENCRYPTION_KEY`를 설정했다면 그 키는 데이터 디렉터리에 없으니 따로 보관하세요.
 같은 키가 없으면 데이터베이스를 복원해도 저장된 Bot Token·Webhook URL 등을 복호화할 수 없습니다.
 
 ## 백업
@@ -24,7 +24,7 @@ docker cp \
 docker start everyup
 ```
 
-저장소에 포함된 Docker Compose 파일도 기본 서비스와 컨테이너 이름이 `everyup`이므로 같은 명령을 사용할 수 있습니다.
+[Quick Start](./quickstart)의 Compose 파일로 설치했다면 컨테이너 이름이 `everyup`이므로 이 명령을 그대로 쓰면 됩니다.
 
 ## 복원
 

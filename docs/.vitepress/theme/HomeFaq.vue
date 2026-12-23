@@ -10,7 +10,7 @@ import { glue } from './glue'
 // CPU·메모리 최소 사양은 정해 두거나 측정한 값이 없어서 넣지 않았다.
 // 답의 문자열은 v-html로 그린다(<code>만 쓴다). 링크는 base와 언어 경로를 붙이도록 따로 둔다.
 // 배치: 넓은 화면에서는 왼쪽 1/3에 제목, 오른쪽 2/3에 질문 목록. 위 섹션들과 같은 1152px 폭·왼쪽 정렬을 지키면서
-// 답의 한 줄 길이(약 750px)는 읽기 좋은 폭으로 둔다. 예전에는 768px 목록만 왼쪽에 붙어 오른쪽 1/3이 비었다.
+// 답의 한 줄 길이(최대 34em, 약 510px)는 읽기 좋은 폭으로 둔다. 예전에는 768px 목록만 왼쪽에 붙어 오른쪽 1/3이 비었다.
 interface Item {
   q: string
   a: string[]
@@ -29,7 +29,7 @@ const items = computed<Item[]>(() =>
           q: 'Docker 없이도 쓸 수 있나요?',
           a: [
             'Web을 컨테이너로 실행하므로 대시보드 서버에는 Docker가 필요합니다. 모니터링할 서버에는 Docker가 없어도 됩니다.',
-            '웹사이트와 포트는 Web만 있어도 HTTP·TCP·Ping 체크로 지켜보고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 로그와 트레이스를 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector로 보냅니다.',
+            '웹사이트와 포트는 Web만 있어도 HTTP·TCP·Ping 체크로 지켜보고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector가 보냅니다.',
           ],
           links: [
             { text: '업타임 모니터 추가하기', href: '/guide/uptime-monitors' },
@@ -62,7 +62,7 @@ const items = computed<Item[]>(() =>
           ],
           links: [
             { text: '백업·복원 방법', href: '/guide/backup-restore' },
-            { text: '보존 기간 환경변수', href: '/reference/web#보존-기간' },
+            { text: '보존 기간 환경변수', href: '/reference/web#retention' },
           ],
         },
       ]
@@ -71,7 +71,7 @@ const items = computed<Item[]>(() =>
           q: 'Can I use it without Docker?',
           a: [
             'The dashboard server needs Docker, because Web runs as a container. The servers you monitor do not need Docker.',
-            'Web alone checks sites and ports over HTTP, TCP, or Ping, and watches scheduled jobs with heartbeats. Apps outside Docker send data to Web directly with OpenTelemetry, and an OpenTelemetry Collector sends a server’s CPU, memory, and disk.',
+            'Web alone checks sites and ports over HTTP, TCP, or Ping, and watches scheduled jobs with heartbeats. Apps outside Docker send logs, traces, and metrics to Web directly with OpenTelemetry, and an OpenTelemetry Collector sends a server’s CPU, memory, and disk.',
           ],
           links: [
             { text: 'Add an uptime monitor', href: '/guide/uptime-monitors' },
@@ -139,7 +139,7 @@ const items = computed<Item[]>(() =>
   .home-faq-inner {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: var(--home-gap-sm);
+    column-gap: var(--home-gap-md);
     align-items: start;
   }
   .home-faq-inner > .home-head {

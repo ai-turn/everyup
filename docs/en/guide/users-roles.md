@@ -9,7 +9,7 @@ and hands it over.
 | Role | Can | Cannot |
 | --- | --- | --- |
 | **관리자** (Admin) | Every screen and setting, user management | - |
-| **읽기 전용** (Read-only) | View every screen, [acknowledge incidents](./notifications#acknowledge), read captured request/response bodies (each view is recorded), change their own password | Add, edit or delete anything, change settings, manage users, reveal Docker Collector API keys |
+| **읽기 전용** (Read-only) | View every other screen, [acknowledge incidents](./notifications#acknowledge), read captured request/response bodies (each view is recorded), change their own password | Add, edit or delete anything, change settings, open the users, API tokens or audit log pages, reveal Docker Collector API keys |
 
 The server enforces roles, not the UI. If a read-only account calls the API directly, every changing
 request is refused with `403 READ_ONLY`. Changing a role or disabling an account applies **from that
@@ -52,20 +52,20 @@ before sending it.
 From a row's **More** menu:
 
 - **역할 바꾸기** (Change role)
-- **비밀번호 재설정 링크** (Password reset link): a link that works **once, within 24 hours**. When the user
+- **비밀번호 재설정 링크 만들기** (Create password reset link): the link works **once, within 24 hours**. When the user
   resets their password with it, all of their existing sessions end.
 - **비활성화** (Disable) / **다시 활성화** (Enable again): disabling blocks login at once and ends open sessions.
 - **삭제** (Delete): the user leaves the list and cannot log in. The account row is kept so names in records
-  stay readable, and the same email can be invited again. A pending invite shows **초대 취소** (Cancel invite).
+  stay readable, and the same email can be invited again. A pending invite shows **초대 취소** (Cancel invite) instead.
 
-Rules that always hold:
+Even an admin cannot do these:
 
-- At least one active admin remains. Demoting, disabling or deleting the last one is refused.
-- You cannot change your own role, disable or delete yourself; another admin has to.
+- Demote, disable or delete the last active admin. At least one must remain.
+- Change their own role, or disable or delete their own account. Another admin has to.
 
 ## Changing your password
 
-In **환경 설정** (Settings) › **계정 · 인증** (Account), click **비밀번호 변경** (Change password). Enter the
+In **환경 설정** (Settings) › **계정과 인증** (Account and sign-in), click **비밀번호 변경** (Change password). Enter the
 current password and a new one (8+ characters). **이 브라우저 말고 모든 곳에서 로그아웃** (Sign out everywhere except this browser) ends every
 session except this browser. Read-only accounts can change their own password.
 
@@ -79,8 +79,7 @@ unlocked admin.
 
 ## Upgrading
 
-The upgraded Web updates its tables automatically on start. The existing admin and signed-in
-sessions keep working, and first-run setup is unchanged. Nothing to do.
+The existing admin and signed-in sessions keep working after an upgrade.
 
 ## Security notes
 

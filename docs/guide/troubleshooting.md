@@ -1,6 +1,5 @@
 # 문제 해결
 
-각 항목은 **증상 → 확인 → 해결** 순서입니다. 명령마다 어느 서버에서 실행하는지 적어 두었습니다.
 설치를 처음부터 다시 하고 싶다면 [업그레이드·제거](./upgrade-uninstall#reinstall)를 참고하세요.
 
 ## 대시보드가 열리지 않습니다 {#web-not-reachable}
@@ -70,7 +69,7 @@ ls -l /var/run/docker.sock
 **확인** (모니터링할 서버에서, 설치 명령에 들어 있는 Web 주소로):
 
 ```bash
-curl -fsS https://<Web 주소>/api/v1/health
+curl -fsS '<설치 명령에 있는 Web 주소>/api/v1/health'
 ```
 
 **해결**:
@@ -97,7 +96,7 @@ sudo grep EVERYUP_WEB_BASE_URL /opt/everyup-agent/compose.yaml
 
 **해결**: Collector는 `EVERYUP_WEB_BASE_URL`로 Web에 접속합니다. 이 주소는 Collector 컨테이너
 안에서 접근할 수 있어야 합니다. 같은 서버라도 컨테이너 안의 `localhost`는 Web이 아니라 Collector
-자신을 가리킵니다. Compose 서비스명이나 호스트에서 접근 가능한 IP로 고친 뒤 다시 시작하세요.
+자신을 가리킵니다. compose.yaml의 주소를 Compose 서비스명이나 대시보드 서버 IP로 고친 뒤 다시 시작하세요.
 
 ```bash
 sudo docker compose \
@@ -118,14 +117,14 @@ sudo docker compose \
 
 ## 로그가 보이지 않습니다 {#no-logs}
 
-**증상**: 컨테이너는 보이지만 로그 탭이 비어 있습니다.
+**증상**: 컨테이너는 보이지만 **로그** 탭이 비어 있습니다.
 
 **확인** (모니터링할 서버에서):
 
 ```bash
-docker logs <앱 컨테이너> --tail 20
+sudo docker logs <앱 컨테이너> --tail 20
 ```
 
 **해결**: 앱에 요청을 보낸 뒤 `docker logs`를 다시 확인하세요. 계속 비어 있다면 앱과 프록시의
 로그 출력 설정을 확인하세요. 컨테이너 내부 파일에만 기록한다면 stdout/stderr로 출력하도록 설정하세요.
-Docker 로그에 없는 내용은 이 수집 경로로 가져올 수 없습니다.
+Docker Collector는 `docker logs`에 나오는 내용만 수집합니다.

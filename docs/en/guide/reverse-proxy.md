@@ -19,7 +19,7 @@ services:
 ```
 
 - **`EVERYUP_TRUSTED_PROXIES`** · default empty\
-  IPs or CIDRs of proxies whose header is believed (`10.0.0.0/8, 172.18.0.2`). Empty: no header is believed
+  IPs or CIDRs of the proxies whose header EveryUp trusts (`10.0.0.0/8, 172.18.0.2`). If empty, no header is trusted
 - **`EVERYUP_PROXY_HEADER`** · default `X-Forwarded-For`\
   The header the proxy puts the client IP in: `X-Forwarded-For` or `X-Real-IP`
 
@@ -33,7 +33,7 @@ invalid value stops EveryUp at start with the reason in the log.
   `X-Real-IP` sent by anyone else is ignored, so the header cannot be used to fake an IP.
 - `X-Forwarded-For` is read **from the right**, skipping listed proxies. The leftmost value is whatever the
   client wrote. With two layers (CDN → nginx), list both.
-- An unreadable value stops the walk; the last trustworthy address is used.
+- If a value cannot be read, EveryUp stops there and uses the last address it could trust.
 
 The proxy **must set** the chosen header itself. Otherwise the client's own header passes through.
 
@@ -66,5 +66,5 @@ Caddy fills in `X-Forwarded-For` itself.
 
 ## Public URL
 
-Put the address behind the proxy (`https://everyup.example.com`) in `EVERYUP_PUBLIC_URL`. Invite links,
+Put the external address people open (`https://everyup.example.com`) in `EVERYUP_PUBLIC_URL`. Invite links,
 the acknowledge links in alerts, the Docker install command and the OTLP setup use it. See [Web environment variables](../reference/web.md).

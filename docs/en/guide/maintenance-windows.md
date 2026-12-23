@@ -28,28 +28,29 @@ a new window with the same targets and length.
 
 ## What changes during a window
 
-- **Status**: a monitor reads **점검 중** (Under maintenance, the dashed idle circle) even when it does not answer.
+- **Status**: a monitor reads **점검 중** (Under maintenance, a grey striped square) even when it does not answer.
   The server status counts it as idle, so one monitor in maintenance does not make its server look down.
-- **Alerts**: with **Silence alerts** on, alert rules do not see the window's checks. An outage during the window
+- **Alerts**: with **점검 중 알림 끄기** (Silence alerts) on, alert rules do not see the window's checks. An outage during the window
   is not alerted, and no "recovered" follows it. If the target is still down after the window, alerts resume
   from there. An outage alerted before the window that recovers during it sends its recovery on the first check
   after the window ends.
 - **Outages**: consecutive failures during the window do not open an outage.
-- **Uptime**: the window's checks leave both the numerator and the denominator of uptime: the 90-day, 30-day and 24-hour
-  figures, the 90-day bar and the server's uptime all follow this. Windows that keep alerts on are also left out.
+- **Uptime**: checks taken during the window are excluded from uptime. This applies to the 90-day, 30-day and 24-hour
+  figures, the 90-day bar and the server's uptime, even if the window keeps alerts on.
 
 ## On screen
 
 - **Monitor page**: during a window the status line shows the run and its name (for example
-  `02:00 ~ 04:00, DB 엔진 업그레이드`), an **수정** (Edit) link to the window and, if it silences alerts,
+  `02:00 ~ 04:00, DB 엔진 업그레이드`), a **점검 수정** (Edit maintenance) link to the window and, if it silences alerts,
   **알림 꺼짐** (Alerts off).
-- **Outage history**: windows appear as rows next to outages and failures. Failures during the window are noted,
+- **Outage history**: windows appear as rows next to outages and failures, and the table title changes to **이력** (History). Failures during the window are noted,
   for example `점검 중 실패 7회, 업타임에 세지 않음` (7 failures during maintenance, not counted).
 - **90-day and 24-hour bars**: days (or slots) with maintenance show grey diagonal stripes. If checks outside the
-  window failed, the failure colour wins. Hovering a maintenance day shows the run and how the rest of the day went
+  window failed, the failure colour wins. Hovering a maintenance day shows the run
+  (`점검 02:00 ~ 04:00, DB 엔진 업그레이드`) and how the rest of the day went
   (`그 밖의 시간 정상 288/288`, all 288 other checks succeeded).
 
 ::: tip A window only applies to checks after it is created
-A window applies to checks taken after it is created. Deleting a window keeps the checks taken during it out of
+Deleting a window keeps the checks taken during it out of
 uptime.
 :::

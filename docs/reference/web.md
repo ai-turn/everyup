@@ -59,7 +59,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 - **`EVERYUP_SERVER_PORT`** · 기본값 `3001`\
   대시보드·API 포트
 - **`EVERYUP_SERVER_MODE`** · 기본값 `production`\
-  `development`로 설정하면 상세 오류와 스택 트레이스를 반환합니다
+  운영 환경에서는 `production`을 유지하세요. `development`에서는 약한 관리자 비밀번호와 CORS `*`를 막지 않습니다
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
   CORS 허용 origin. 프론트엔드를 다른 도메인에서 제공할 때 지정합니다(예: `https://app.example.com`)
 - **`EVERYUP_TRUSTED_PROXIES`**\
@@ -72,7 +72,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 ### 보안과 계정
 
 - **`EVERYUP_ENCRYPTION_KEY`** · 기본값 자동 생성\
-  secret(Docker Collector API Key, 알림 채널)을 암호화하는 64자 hex(32바이트) AES 키. **운영 환경에서는 지정하세요.** 지정하지 않으면 키를 생성해 데이터 디렉터리에 저장하므로, DB만 복원하면 secret을 풀 수 없습니다 ([백업·복원](../guide/backup-restore))
+  비밀값(Docker Collector API Key, 알림 채널, 모니터 요청 헤더)을 암호화하는 64자 hex(32바이트) AES 키. **운영 환경에서는 지정하세요.** 지정하지 않으면 키를 생성해 데이터 디렉터리에 저장하므로, DB만 복원하면 비밀값을 복호화할 수 없습니다 ([백업·복원](../guide/backup-restore))
 - **`EVERYUP_ADMIN_USERNAME`**\
   시작할 때 설정 화면 없이 이 이름으로 관리자 계정을 만듭니다(headless 프로비저닝). 이미 있는 계정이면
   시작할 때마다 비밀번호를 `EVERYUP_ADMIN_PASSWORD` 값으로 다시 설정하고, 관리자 역할·활성 상태로 되돌리며 로그인 잠금을 풉니다
@@ -81,7 +81,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
   `EVERYUP_ADMIN_USERNAME`과 함께 필요합니다. `production` 모드(기본값)에서는 8자 미만이거나
   `admin`·`password`·`changeme`이면 Web이 시작되지 않습니다
 
-### 보존 기간
+### 보존 기간 {#retention}
 
 값의 형식은 변수 이름에 따라 다릅니다. 이름이 `DAYS`로 끝나는 변수는 일 수를 정수로 받고(`14`),
 나머지 세 변수는 `7d`, `12h`, `30m`처럼 단위를 붙여 받습니다. 단위를 생략하면 일로 해석합니다.
@@ -113,8 +113,8 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 ### 내부 주소
 
 - **`EVERYUP_ALLOW_PRIVATE_NETWORKS`** · 기본값 `false`\
-  `true`면 서버가 사용자 대신 연결하는 두 곳에서 `localhost`와 사설망 주소를 허용합니다:
-  업타임 모니터(HTTP·TCP·Ping)와 알림 채널의 Webhook·이메일(SMTP)·ntfy 주소. 링크 로컬과 클라우드
+  `true`면 업타임 모니터(HTTP·TCP·Ping)와 알림 채널의 Webhook·이메일(SMTP)·ntfy 주소에
+  `localhost`와 사설망 주소를 쓸 수 있습니다. 링크 로컬과 클라우드
   메타데이터 주소는 켜도 항상 거부합니다. Telegram·Discord·Slack은 이 설정과 관계없이 공식 주소만 받습니다
   ([내부 주소 확인하기](../guide/uptime-monitors#private-addresses))
 
@@ -149,8 +149,8 @@ Web이 실행 중인 호스트 자체의 메트릭 수집 설정입니다. 다�
 
 Docker Collector의 동기화와 OTLP 전송에는 Docker Collector마다 발급되는 API Key를 사용합니다. 키는
 **Docker Collector 설치**로 설치 명령을 만들 때 발급되고, 설치기가 대상 호스트에 직접 전달합니다. 수동으로 설치할 때는
-그 서버를 열고 머리말의 **Docker Collector 관리**(⋮) 메뉴에서 **API Key 보기**를 눌러 확인하세요. 서버를 합쳐도 키는 바뀌지 않습니다. 이 키는 Collector가 보관하며, 모니터링 대상
-앱에 이 Collector 키를 설정하지 마세요.
+그 서버를 열고 머리말의 **Docker Collector 관리**(⋮) 메뉴에서 **API Key 보기**를 눌러 확인하세요. 서버를 합쳐도 키는 바뀌지 않습니다. 이 키는 Collector에만 두고, 모니터링 대상
+앱에는 설정하지 마세요.
 
 [직접 연결한 앱](../guide/monitoring-setup#direct-otel)은 그 앱의 API Key를 사용합니다.
 Docker 탐색 없이 Collector 게이트웨이로 보내는 앱은 [서비스별 bearer 토큰](./collector#networking)을 사용합니다.

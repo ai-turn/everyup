@@ -11,15 +11,13 @@ Alerts need two things: a **channel** to receive them ([Telegram](#telegram), [D
 2. Send `/newbot` to start the bot creation wizard.
 3. Enter a **display name** for your bot (e.g., `EveryUp Alerts`).
 4. Enter a **username**. It must be unique and end with `bot` (e.g., `everyup_alerts_bot`).
-5. BotFather will respond with your **Bot Token**. Save it; you'll need it in EveryUp.
-
-> **Example Token:** `123456789:ABCdefGHIjklMNOpqrSTUvwxYZ`
+5. BotFather will respond with your **Bot Token**. Save it; it looks like `123456789:ABCdefGHIjklMNOpqrSTUvwxYZ`.
 
 ### 2. Get the Chat ID
 
 The Chat ID tells EveryUp where to deliver messages. It works for private chats, groups, and channels.
 
-#### Private Chat (1:1 with your bot)
+#### Private chat (1:1 with your bot)
 
 1. Find your bot in Telegram and send it any message (e.g., `/start`).
 2. In your browser, open:
@@ -28,12 +26,12 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
    ```
 3. Find `"chat":{"id": 123456789}` in the JSON. That number is your Chat ID.
 
-#### Group Chat
+#### Group chat
 
 1. Add your bot to the group.
 2. Send any message in the group.
 3. Visit the `getUpdates` URL above.
-4. Find `"chat":{"id": -100123456789}`. Group IDs always start with `-100`.
+4. Find `"chat":{"id": -100123456789}`. Group IDs are negative, so copy the minus sign too.
 
 #### Channel
 
@@ -52,7 +50,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 | Symptom | Cause & Fix |
 |---------|-------------|
 | `getUpdates` returns empty `[]` | The bot hasn't received any messages yet. Send it a message and try again. |
-| Bot doesn't respond in a group | Enable group access: in BotFather, send `/mybots`, select your bot, then Bot Settings › Group Privacy › Turn off. |
+| Group messages don't show up in `getUpdates` | Turn off group privacy: in BotFather, send `/mybots`, select your bot, then Bot Settings › Group Privacy › Turn off. |
 | `401 Unauthorized` | Bot Token is invalid or revoked. Generate a new one via `/token` in BotFather. |
 | Test notification not delivered | Double-check the Chat ID. For groups/channels, make sure the bot has been added and has send permission. After updating the settings, use the **테스트** (Test) button in the channel list to retry. |
 
@@ -63,12 +61,11 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 1. In your Discord server, go to **Server Settings** › **Integrations** › **Webhooks**.
 2. Click **New Webhook**.
 3. Give it a name (e.g., `EveryUp Alerts`) and select the **target channel**.
-4. Optionally upload a custom avatar.
-5. Click **Copy Webhook URL** and save it.
+4. Click **Copy Webhook URL**. The URL looks like `https://discord.com/api/webhooks/1234567890/ABCdefGHIjklMNOpqrSTUvwxYZ`.
 
-> **Example URL:** `https://discord.com/api/webhooks/1234567890/ABCdefGHIjklMNOpqrSTUvwxYZ`
-
-> **Tip:** You don't need server-wide admin rights; the **Manage Webhooks** permission on a channel is enough to create a webhook there.
+::: tip You don't need to be a server admin
+The **Manage Webhooks** permission on a channel is enough to create a webhook there.
+:::
 
 ### 2. Add the channel in EveryUp
 
@@ -80,11 +77,10 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 
 | Symptom | Cause & Fix |
 |---------|-------------|
-| `Invalid Webhook Token` error | The URL is incomplete or malformed. Paste the full URL starting with `https://discord.com/api/webhooks/`. |
-| Test notification not received | The webhook may have been deleted. Verify it still exists under Server Settings › Integrations › Webhooks. |
-| `404 Unknown Webhook` | Webhook was deleted. Create a new one and update the URL in EveryUp. |
-| `Webhook URL must use HTTPS` or domain validation error | EveryUp only accepts official Discord HTTPS Webhook URLs on allowed Discord domains. |
-| Rate limited | Discord enforces per-webhook rate limits. This is temporary, and EveryUp retries automatically. |
+| `채널이 인증을 거절했습니다(HTTP 401)` (channel rejected the credentials) | The URL is incomplete or malformed. Paste the full URL starting with `https://discord.com/api/webhooks/`. |
+| `채널 주소를 찾을 수 없습니다(HTTP 404)` (channel address not found) | The webhook was deleted. Create a new one under Server Settings › Integrations › Webhooks and update the URL in EveryUp. |
+| `discord.com으로 시작하는 Discord Webhook URL을 입력하세요` (enter a Discord webhook URL) | EveryUp only accepts official Discord HTTPS Webhook URLs on allowed Discord domains. |
+| `채널이 요청이 많다며 거절했습니다(HTTP 429)` (too many requests) | Discord enforces per-webhook rate limits. This is temporary, and EveryUp retries automatically. |
 
 ## Slack
 
@@ -100,11 +96,11 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 2. Toggle **Activate Incoming Webhooks** to **On**.
 3. Click **Add New Webhook to Workspace** at the bottom of the page.
 4. Select the **channel** where you want alerts to appear and click **Allow**.
-5. Copy the **Webhook URL** that appears.
+5. Copy the **Webhook URL** that appears. It looks like `https://hooks.slack.com/services/T.../B.../xxxx...`.
 
-> **Example URL:** `https://hooks.slack.com/services/T.../B.../xxxx...`
-
-> **Tip:** One Slack app can have several webhooks, each posting to a different channel. No permissions are needed beyond the initial app installation.
+::: tip One webhook per channel
+One Slack app can have several webhooks, each posting to a different channel. No permissions are needed beyond the initial app installation.
+:::
 
 ### 3. Add the channel in EveryUp
 
@@ -116,11 +112,9 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 
 | Symptom | Cause & Fix |
 |---------|-------------|
-| `404` or `invalid_payload` error | The Webhook URL is invalid or the app was uninstalled. Re-create the webhook from your Slack app settings. |
+| `채널 주소를 찾을 수 없습니다(HTTP 404)` (channel address not found) | The webhook URL is wrong, or the app or channel was deleted. Re-create the webhook for the right channel in your Slack app settings. |
 | Test notification not received | Make sure the bot hasn't been removed from the channel. Check the channel's **Integrations** tab. |
-| `channel_not_found` | The target channel was deleted or renamed. Add a new webhook pointing to the correct channel. |
-| `Webhook URL must use HTTPS` or domain validation error | EveryUp only accepts official Slack HTTPS Webhook URLs on `hooks.slack.com`. |
-| Messages delayed | Slack may occasionally queue messages during high traffic. EveryUp will retry automatically with exponential backoff. |
+| `hooks.slack.com으로 시작하는 Slack Webhook URL을 입력하세요` (enter a Slack webhook URL) | EveryUp only accepts official Slack HTTPS Webhook URLs on `hooks.slack.com`. |
 
 ## Webhook
 
@@ -229,7 +223,7 @@ three steps:
 
 1. **대상** (Target): pick a **카테고리** (category) and a **지표** (metric), and name the rule in
    **규칙 이름** (rule name). Leaving **대상** empty applies the rule to every target in the category.
-   The **API 요청** (API requests) category requires a service.
+   The **API 요청** (API requests) category requires a target.
 2. **조건** (Condition): set the **연산자** (operator) and **임계값** (threshold). Click
    **권장값 채우기** (Fill recommended) to use the category’s recommended values.
 3. **알림** (Notify): set the **심각도** (severity) and choose the **알림 채널** (channels). Several
@@ -238,8 +232,8 @@ three steps:
 | Category | Metrics | Example |
 | --- | --- | --- |
 | **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire |
-| **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | A service's error rate crosses a threshold |
-| **로그** (Logs) | 로그 레벨 (log level), API 상태 코드 (API status code) | An `error` log arrives |
+| **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold |
+| **로그** (Logs) | 로그 레벨 (log level), API 요청 (API requests, by status code) | An `error` log arrives |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold |
 | **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk) | Disk usage goes above 90% |
 
@@ -250,30 +244,28 @@ Turn them on with their toggles in the rule list if you want them. For the certi
 
 ### API request rule evaluation
 
-Error-rate, p95, and p99 rules evaluate the configured recent time window **once a minute**.
+Error-rate, p95, and p99 rules check the requests in the rule's **평가 구간** (evaluation window) **once a minute**.
 Error-rate rules need at least 20 requests in that window; p95 and p99 rules need at least 20
 requests with measured response times. With fewer requests, these rules do not send an alert
-even if individual requests cross a threshold. This cadence applies only to API request rules;
-uptime, log, and infrastructure rules use different evaluation paths.
+even if individual requests cross a threshold.
 
 ## Acknowledging an outage {#acknowledge}
 
 **장애 확인** (Acknowledge) tells the team that someone has taken an open outage. Click **장애 확인** to the right of an
-uptime monitor's title or in the **확인** column of its **장애 이력** (Outage history): the page then shows
+uptime monitor's title: the page then shows
 `김민준이 12:41에 확인` (“Kim Minjun acknowledged at 12:41”) and the outage's [repeat alerts](#repeat) stop.
-The history keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
+The **장애 이력** (Outage history) keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
 without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **살펴볼 서버** (Servers to check)
-list shows `맡은 사람 없음` (no one on it) or `<name> 확인` in faint text only; the button lives on the detail page
-so nobody acknowledges by accident from a list.
+list shows `맡은 사람 없음` (no one on it) or `<name> 확인`. Acknowledge from the monitor page.
 
 While an outage is open, the monitor page shows **이번 장애의 기록** (This outage's record) above the outage history:
 the start (with its cause), each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
-from where, the acknowledgement notice, and the recovery, one line each in time order. It is built from the delivery
-history and the outage itself, so there is nothing to set up.
+from where, the acknowledgement notice, and the recovery, one line each in time order. There is nothing to set up.
 
-- **Read-only accounts can acknowledge.** It is one of the few writes a viewer may make ([Users and roles](./users-roles)).
+- **Read-only accounts can acknowledge** ([Users and roles](./users-roles)).
   An acknowledgement made with an API token is recorded as `토큰 <name>` (token &lt;name&gt;).
-- **Withdrawing** an acknowledgement (**해제**) is limited to the person who made it and admins. Repeats resume.
+- Only the person who acknowledged and admins see **해제** (Withdraw), which undoes the acknowledgement
+  and restarts the repeats.
 - An outage that has recovered cannot be acknowledged.
 
 ### The 확인하기 link in alert messages
@@ -290,7 +282,7 @@ once acknowledged they **stay quiet until it recovers**. Log and metric rules ha
 ### Acknowledgement notice
 
 When someone acknowledges, the channels that got the alert receive `박지호가 확인했습니다` (“Park Jiho acknowledged”)
-once. Turn it off with **확인 알림** under **환경 설정 › 장애 판정과 확인** (Settings, global, on by default).
+once. It is on by default; turn it off for all rules with **확인 알림** (Acknowledgement notice) under **환경 설정 › 장애 판정과 확인** (Settings › Outage detection and acknowledgement).
 Repeats stop either way.
 
 ![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){.only-light width=713 height=470}
@@ -309,7 +301,7 @@ acknowledges, open the folded **반복 알림** (Repeat alerts) section in step 
 
 The folded line reads `확인할 때까지 10분마다, 최대 6회` (“every 10 minutes until acknowledged, at most 6”) or `끔` (off).
 A repeat is the first message with `반복 2/6, 확인 안 됨` (“repeat 2/6, not acknowledged”) in front, sent to the same channels.
-The monitor's status line shows `반복 알림: 10분마다, 2/6회 보냄` (“repeat alerts: every 10 minutes, 2/6 sent”).
+On the monitor page, expand **모니터 정보** (Monitor info): **반복 알림** (Repeat alerts) reads `10분마다, 2/6회 보냄` (“every 10 minutes, 2/6 sent”).
 
 Repeats stop when any of these happens:
 

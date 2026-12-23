@@ -9,9 +9,9 @@ To install your first Docker Collector, follow the [Quick Start](./quickstart#do
 
 ## Docker Collector setup guide {#collector-guide}
 
-A server with a Docker Collector shows **Docker Collector 설정 가이드** (Docker Collector setup guide) at the
-top of its **개요** (Overview) tab. It checks Docker Collector installation, baseline collection, and
-automatic API tracing in order. When Java or Node.js containers are discovered, the same guide leads
+A server with a Docker Collector shows **Docker Collector 설정 가이드** (Docker Collector setup guide) on
+its **개요** (Overview) tab: at the top until setup is complete, then folded further down. It checks Docker Collector
+installation, baseline collection, and automatic API request collection in order. When Java or Node.js containers are discovered, the same guide leads
 straight into the optional header and body capture setup.
 
 ## Reading collection status
@@ -32,8 +32,8 @@ settings in the app or Collector, then check **데이터 수신 확인** (data r
 describe receipt history; they do not mean the connection is healthy right now.
 
 ::: tip Contacting Web but still waiting?
-Older Collectors may stay in the waiting state even while communicating. Update them with the
-latest installation command.
+With an older Docker Collector, the configuration check may keep waiting even while it contacts Web. Update the
+Docker Collector with the latest installation command.
 :::
 
 ## Connecting capabilities to a Docker Collector
@@ -83,8 +83,8 @@ versions are gone. Servers that shared a name across groups are renamed during t
 merged: the oldest keeps its name, and the others get their old group's name appended, such as
 `api-server (Staging)`. If that name is taken too, ` (2)` is added.
 
-When two servers share a name, the bottom of the overview lists them under **같은 호스트 후보** (Possible same host), ignoring
-suffixes such as ` (2)`. **합치기** (Merge) opens the directly registered server with the
+When a server with a Docker Collector and a directly registered server have the same name apart from a suffix
+such as ` (2)`, the bottom of the **개요** (Overview) page in the sidebar lists them under **같은 호스트 후보** (Possible same host). **합치기** (Merge) opens the directly registered server with the
 **다른 서버 합치기** (Merge another server) dialog and the other server already selected. If they are
 different hosts, click **다른 호스트** (Different hosts); the answer applies to every user, so it is not asked again.
 Servers with different names can be merged too: click **서버 설정** (Server settings, ⚙) in the server
@@ -148,7 +148,7 @@ Click the expand button at the top right of a chart to open that metric on its o
 
 - **Attribute 필터** (Attribute filters): enter a key, value and value type, then click **필터 적용** (Apply filter). All conditions must match, with up to eight conditions. String `"1"` and number `1` are distinct.
 - **시리즈 선택** (Series selection): search attribute combinations and select up to six series. The list shows the first 200 matches; narrow the attribute filters to find others. **기본 선택** (Default selection) selects the first six series matching the current filters.
-- **원값** (Raw value) and **초당 증가량** (Increase per second): available in the individual view of a sum, which opens with the increase per second. Only monotonic sums are calculated. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
+- **원값** (Raw value) and **초당 증가량** (Increase per second): available in the individual view of a sum, which opens with the increase per second. The increase is calculated only for monotonic sums. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
 
 The period, target, individual view, filters, series selection and value mode are stored in the URL.
 Periods are relative to the time the page opens. A histogram's **선택한 시리즈의 기간 분포**
@@ -157,8 +157,7 @@ The line shows the p95 of each received point; distribution p50, p95 and p99 com
 Chart summary averages are averages of the displayed points.
 
 Rate calculation requires the SDK's aggregation temporality, monotonic flag and start timestamp.
-Instances must identify distinct resources, for example with `service.instance.id`. These fields are saved
-for newly received data after the metadata preservation feature is applied. Use raw values for older sums.
+Instances must identify distinct resources, for example with `service.instance.id`. Use raw values for sums received by earlier versions, which did not store these fields.
 Points with missing starts, detected resets or overlaps have no rate. Alert thresholds remain based on raw values.
 See the [OpenTelemetry metrics data model](https://opentelemetry.io/docs/specs/otel/metrics/data-model/) for the underlying semantics.
 

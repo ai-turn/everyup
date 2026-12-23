@@ -43,7 +43,7 @@ alone does not prove header and body capture works. Inspect headers in the trace
 body capture, inspect the captured bodies too. A lack of traces due to no traffic does not trigger a rollback.
 
 Run the following on the server with the application's Compose file to check status or restore the
-previous settings. The `status` and `verify` commands below check local state.
+previous settings. `status` and `verify` check this server only and send nothing to Web.
 
 ```bash
 sudo everyup-otel status ./docker-compose.yml
@@ -80,7 +80,7 @@ When you run the apply command, the helper:
   currently running containers before changing anything;
 - creates a shared `everyup-monitoring` network and populates the
   `everyup-instrumentation` volume from the Docker Collector image;
-- preserves existing `JAVA_TOOL_OPTIONS` or `NODE_OPTIONS` and writes a managed
+- appends the EveryUp option once to existing `JAVA_TOOL_OPTIONS` or `NODE_OPTIONS` and writes a managed
   `docker-compose.everyup.yml` next to the original Compose file;
 - recreates only the selected services, then checks health, injection options,
   the read-only `/everyup` mount, and Collector network connectivity;
@@ -90,12 +90,10 @@ When you run the apply command, the helper:
 The helper keeps rollback metadata in the app Compose directory's `.everyup`
 folder. It attaches the app and Docker Collector to the shared `everyup-monitoring`
 network so `everyup-agent:4318` resolves without publishing an OTLP port.
-Existing `JAVA_TOOL_OPTIONS` / `NODE_OPTIONS` values are retained and the
-EveryUp option is appended once.
 :::
 
-Everything below is for **other languages, manual SDK setups, or understanding
-the span contract** the bundle produces.
+Read on if you use another language, configure the SDK yourself, or want to know
+the format of the spans the bundle produces.
 
 ## What EveryUp reads from a span
 
@@ -104,26 +102,26 @@ Collector's gateway at `http://everyup-agent:4318`, which attributes them to the
 and forwards them to Web, or directly to Web at `/api/v1/otlp/v1/traces`.
 For direct connections, see [Monitoring setup](./monitoring-setup#direct-otel).
 If the Docker Collector profile disables Docker discovery, each app must send its
-service-scoped bearer token; see [Networking Notes](../reference/collector#networking).
+service-scoped bearer token. To issue one, see [Networking](../reference/collector#networking).
 
 To appear in a service's **API 요청** (API requests) tab, emit a **SERVER**-kind span per request with:
 
 | Attribute | Type | Purpose |
 | --- | --- | --- |
-| `http.request.method` (or `http.method`) | string | required — request method |
-| `http.response.status_code` (or `http.status_code`) | int | required — status code |
-| `url.path` (or `http.target`) | string | request path |
-| `http.route` | string | optional path template (e.g. `/users/:id`) |
-| `client.address` (or `net.peer.ip`) | string | optional client IP |
+| `http.request.method` (or `http.method`) | string | Required. Request method |
+| `http.response.status_code` (or `http.status_code`) | int | Required. Status code |
+| `url.path` (or `http.target`) | string | Request path |
+| `http.route` | string | Optional. Path template (e.g. `/users/:id`) |
+| `client.address` (or `net.peer.ip`) | string | Optional. Client IP |
 
-A span missing method or status is ignored (not projected as an API request).
+A span without a method or status code is not counted as an API request.
 Span duration becomes the request latency (sub-millisecond rounds up to 1ms).
 
 ## Headers
 
-Headers ride on the standard OTel span attributes
-`http.request.header.<name>` / `http.response.header.<name>` and show up in the
-trace panel’s **헤더** (Headers) section. Capture is allowlist-based per language:
+Headers are stored in the standard OTel span attributes
+`http.request.header.<name>` and `http.response.header.<name>` and shown in the
+trace panel's **헤더** (Headers) section. List the headers to capture for each language:
 
 | Language | How |
 | --- | --- |
@@ -132,21 +130,21 @@ trace panel’s **헤더** (Headers) section. Capture is allowlist-based per lan
 | Python (`opentelemetry-instrument`) | `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST=content-type,user-agent` |
 | Other or manual SDK | set the attributes yourself on the SERVER span |
 
-Sensitive headers (`authorization`, `cookie`, `set-cookie`, `x-api-key`, ...)
-are masked at ingest **regardless of what you capture** — both dash and
-underscore spellings.
+Sensitive headers such as `authorization`, `cookie`, `set-cookie`, and `x-api-key`
+are masked at ingest **regardless of what you capture**. Both dash and
+underscore spellings are recognized.
 
-## Request/response bodies (the event contract)
+## Request/response bodies (span events)
 
-Bodies are not a standard span attribute, so they ride as span **events** on the
+There is no standard span attribute for bodies, so send them as **events** on the
 request span:
 
-- Event name **`request_body_masked`** and/or **`response_body_masked`**.
+- The event names are `request_body_masked` and `response_body_masked`. You can send just one.
 - Each event carries a `body` attribute holding the body text **you have already
-  masked** — strip secrets, tokens, and PII in your instrumentation before
+  masked**. Strip secrets, tokens, and PII in your instrumentation before
   export. Optional attributes: `body_size` (int), `body_truncated` (bool).
-- Keep bodies small (the bundle default is 8KiB). Web enforces a 64KiB
-  server-side cap and flags anything above it as truncated.
+- Keep bodies small (the bundle default is 8KiB). Web stores up to 64KiB,
+  cuts off the rest, and marks the body as truncated.
 
 Any signed-in user can read captured bodies, whatever their role, and so can API tokens.
 Every view is recorded in the [audit log](./audit-log) as a body view. Web strips the
@@ -154,8 +152,8 @@ bodies after `EVERYUP_RETENTION_BODYCAPTUREDAYS` days (default 7); the traces st
 
 ### Node.js
 
-Covered by the EveryUp bundle — set `EVERYUP_CAPTURE_BODIES=true`
-(`EVERYUP_BODY_MAX_BYTES`, `EVERYUP_MASKED_BODY_FIELDS` to tune). No code.
+The EveryUp bundle handles this without code changes. Set `EVERYUP_CAPTURE_BODIES=true`, and use
+`EVERYUP_BODY_MAX_BYTES` and `EVERYUP_MASKED_BODY_FIELDS` to adjust the size limit and the masked fields.
 
 ### Java (Spring Boot example)
 
@@ -204,7 +202,7 @@ public class BodyCaptureFilter extends OncePerRequestFilter {
 ### Python (FastAPI/Starlette example)
 
 ```python
-import json, re
+import re
 from opentelemetry import trace
 
 MASKED = re.compile(r'("(?:password|token|secret|api_key)"\s*:\s*")[^"]*')
@@ -236,7 +234,7 @@ To associate your application logs with a request:
   alone does not attach the log to the trace panel automatically.
 
 If your service already logs request or response bodies, search those logs by the shared ID to
-inspect the recorded content. A shared ID does not recover bodies that were never logged.
+inspect the recorded content. Bodies that were never logged cannot be found this way.
 
 ## Double-counting
 
