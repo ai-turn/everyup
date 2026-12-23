@@ -9,7 +9,8 @@ containers again as uptime monitors.
 
 Open a server from **서버** (Servers), click **업타임 모니터 추가** (Add uptime monitor) on its **업타임** (Uptime) tab, fill in the fields below, and click **추가** (Add).
 On a server with nothing connected yet, the same button is on its **개요** (Overview) tab. Nothing is installed on the server.
-Tick **장애가 생기면 알림** (Alert on outage) to create an [alert rule](#alerts) for this monitor too. It is off by default.
+Tick **장애가 생기면 알림** (Alert on outage) to create an [alert rule](#alerts) for this monitor too.
+It is on by default if at least one alert channel is enabled, and off otherwise.
 
 | Field | Description |
 | --- | --- |

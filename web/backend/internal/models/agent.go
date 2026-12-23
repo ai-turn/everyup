@@ -47,6 +47,9 @@ func (p AgentProfile) Has(capability string) bool {
 type AgentServiceFlat struct {
 	AgentService
 	AgentName string `json:"agentName"`
+	// OutageSec is how long the service has been unhealthy, from the same start as its active
+	// AgentIncident. Nil when it is healthy or has no recorded check.
+	OutageSec *int64 `json:"outageSec,omitempty"`
 }
 
 // ServiceHistoryPoint is one time-bucketed data point for response-time charts.

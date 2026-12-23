@@ -63,6 +63,7 @@ describe('other legacy addresses', () => {
 
 describe('signalList', () => {
   it('names every signal that moves with an app', () => {
-    expect(signalList(['logs', 'traces', 'metrics'])).toBe('로그, API 요청, 메트릭');
+    // 저장된 순서와 상관없이 화면 순서다.
+    expect(signalList(['logs', 'metrics', 'traces'])).toBe('API 요청, 로그, 메트릭');
   });
 });

@@ -105,7 +105,7 @@ API Key가 나옵니다. 이 값을 앱이나 OpenTelemetry Collector에 적용�
 ## 4. Docker Collector 설치 (선택) {#docker}
 
 Linux Docker 호스트에 모니터링 번들(Docker Collector와 필요한 구성 요소)을 설치하면, 앱을 고치지 않고
-컨테이너 상태·로그·호스트 자원·API 요청을 한 번에 수집합니다. Docker Collector는 서버 하나에 하나만 둘 수 있습니다. 수집한 데이터는 그 서버의 **컨테이너** 탭과 인프라·로그·API 요청 탭에
+컨테이너 상태·API 요청·로그·호스트 자원을 한 번에 수집합니다. Docker Collector는 서버 하나에 하나만 둘 수 있습니다. 수집한 데이터는 그 서버의 **컨테이너** 탭과 API 요청·로그·인프라 탭에
 표시됩니다. 서버가 한 대라면 Web과 같은 서버에 설치해도 됩니다.
 
 모니터링할 서버에는 다음이 필요합니다.
@@ -130,7 +130,7 @@ Linux Docker 호스트에 모니터링 번들(Docker Collector와 필요한 구�
 
 | 수집 범위 | 수집·수신 기능 | 설치되는 구성 요소 |
 |---|---|---|
-| **전체** | 컨테이너 상태·로그·인프라·API 요청 수집, OTLP 메트릭 수신 | Docker Collector, [eBPF Observer](./ebpf-observer) |
+| **전체** | 컨테이너 상태·API 요청·로그·인프라 수집, OTLP 메트릭 수신 | Docker Collector, [eBPF Observer](./ebpf-observer) |
 | **기본** | 컨테이너 상태, 로그 | Docker Collector |
 | **사용자 지정** | 고른 기능만 (권한도 그만큼만) | Docker Collector(API 요청을 고르면 eBPF Observer 포함) |
 

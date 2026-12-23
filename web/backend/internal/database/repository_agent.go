@@ -668,8 +668,46 @@ FROM agent_events WHERE agent_id = ? ORDER BY time DESC LIMIT ?`, agentID, limit
 	return events, rows.Err()
 }
 
+// openOutageStarts returns when each currently unhealthy service went down, keyed by
+// (agent_id, key): its first check after the last healthy one, however long ago.
+// ponytail: walks back over the whole outage per down service; store the start on
+// agent_services if months-long outages make this slow.
+func (r *AgentRepository) openOutageStarts() (map[[2]string]time.Time, error) {
+	rows, err := DB.Query(`
+SELECT s.agent_id, s.key, (
+	SELECT h.recorded_at FROM agent_service_history h
+	WHERE h.agent_id = s.agent_id AND h.key = s.key AND h.recorded_at > COALESCE((
+		SELECT ok.recorded_at FROM agent_service_history ok
+		WHERE ok.agent_id = s.agent_id AND ok.key = s.key AND ok.healthy = 1
+		ORDER BY ok.recorded_at DESC LIMIT 1), '')
+	ORDER BY h.recorded_at LIMIT 1)
+FROM agent_services s WHERE s.healthy = 0`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	starts := map[[2]string]time.Time{}
+	for rows.Next() {
+		var id [2]string
+		var start sql.NullTime
+		if err := rows.Scan(&id[0], &id[1], &start); err != nil {
+			return nil, err
+		}
+		if start.Valid {
+			starts[id] = start.Time
+		}
+	}
+	return starts, rows.Err()
+}
+
 // GetAllServicesFlat returns all agent services joined with agent name for list views.
 func (r *AgentRepository) GetAllServicesFlat() ([]models.AgentServiceFlat, error) {
+	// Read before the list query: never query inside an open rows loop (SetMaxOpenConns(1)).
+	outages, err := r.openOutageStarts()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
 	rows, err := DB.Query(`
 SELECT s.agent_id, s.key, s.name, s.check_type, s.endpoint, s.runtime, s.image, s.restart_count, s.started_at, s.healthy, s.seen, s.silenced,
        s.last_error, s.last_status, s.last_latency, s.updated_at, s.observed_at, a.name
@@ -699,6 +737,10 @@ ORDER BY a.name, s.name`)
 		f.Healthy = healthy == 1
 		f.Seen = seen == 1
 		f.Silenced = silenced == 1
+		if start, ok := outages[[2]string{f.AgentID, f.Key}]; ok && !f.Healthy {
+			sec := int64(now.Sub(start).Seconds())
+			f.OutageSec = &sec
+		}
 		out = append(out, f)
 	}
 	return out, rows.Err()
@@ -866,7 +908,8 @@ func uptimeByDay(query string, args ...interface{}) ([]models.ServiceUptimeDay, 
 
 // GetAgentIncidents derives unhealthy episodes per service from
 // agent_service_history: a run of healthy=0 checks is one incident, closed by
-// the first healthy check after it. Newest first, capped at limit.
+// the first healthy check after it. Newest first, capped at limit. An open episode
+// that began before the window keeps its real start, like uptime incidents do.
 func (r *AgentRepository) GetAgentIncidents(agentID string, days, limit int) ([]models.AgentIncident, error) {
 	return r.agentIncidents(agentID, days, limit)
 }
@@ -882,6 +925,10 @@ func (r *AgentRepository) GetAllAgentIncidents(days, limit int) ([]models.AgentI
 func (r *AgentRepository) agentIncidents(agentID string, days, limit int) ([]models.AgentIncident, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
+	}
+	outages, err := r.openOutageStarts()
+	if err != nil {
+		return nil, err
 	}
 	since := time.Now().AddDate(0, 0, -days)
 	query := `
@@ -942,6 +989,9 @@ WHERE h.recorded_at >= ?`
 	now := time.Now()
 	for i := range incidents {
 		if incidents[i].Active {
+			if start, ok := outages[[2]string{incidents[i].AgentID, incidents[i].Key}]; ok {
+				incidents[i].StartedAt = start
+			}
 			incidents[i].DurationSec = int64(now.Sub(incidents[i].StartedAt).Seconds())
 		}
 	}

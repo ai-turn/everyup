@@ -79,12 +79,12 @@ export function HistorySummary({ stats }: { stats: NotificationStats | null }) {
   const count = (n: number) => stats ? n.toLocaleString('ko-KR') : <NoValue reason="불러오는 중" focusable={false} />;
   return (
     <div className="grid gap-tile sm:grid-cols-3">
-      <StatCard label="성공 (7일)" value={count(totalSent)} />
-      <StatCard label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
       {/* 상태 모양은 라벨 옆에 단어와 함께 둔다. 숫자 뒤의 `▲`는 대시보드에서 "올랐다"로 읽혀 `91% ▲`가 뜻과 반대로 읽혔다. */}
       <StatCard
         label={rateState && rateTone ? <span className="inline-flex flex-wrap items-center gap-x-2">성공률 (7일)<StatusLight tone={rateTone} label={rateState.label} /></span> : '성공률 (7일)'}
         value={successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)} />
+      <StatCard label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
+      <StatCard label="성공 (7일)" value={count(totalSent)} />
     </div>
   );
 }
@@ -378,8 +378,8 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
         {counts && (counts.sent + counts.failed > 0 || statusFilter) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
           options={[
             // 라벨과 모양은 행의 상태(historyStatus)와 같다. 0건이면 FilterChips가 같은 모양을 흐리게 그린다(§5.4).
-            { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },
             { value: 'failed', label: historyStatus('failed').label, count: counts.failed, tone: historyStatus('failed').tone },
+            { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },
           ]} />}
       </div>}
 

@@ -12,6 +12,7 @@ import { alertRulesPath } from '../alerts/alertTarget';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
 import { DOCKER_CAPABILITY_NAME } from '../connections/connectCopy';
+import { enabledCapabilities } from '../services/setupGuide';
 import { formatDateTime } from '../../utils/incidentFormat';
 import { containerLatency } from './containerValues';
 import { Bell } from 'lucide-react';
@@ -80,13 +81,8 @@ function containerFields(service: AgentServiceFlat): DetailMetaField[] {
   ];
 }
 
-// Docker Collector가 모으는 데이터 유형(수집 프로필). 프로필이 비어 있으면 모두 모은다(MonitoringSetupPanel과 같다).
-const DOCKER_CAPABILITY_ORDER = ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] as const;
-function collected(agent: ConnectedAgent): string {
-  const enabled = new Set<string>(agent.profile?.capabilities ?? []);
-  return DOCKER_CAPABILITY_ORDER.filter((capability) => enabled.size === 0 || enabled.has(capability))
-    .map((capability) => DOCKER_CAPABILITY_NAME[capability]).join('·');
-}
+// Docker Collector가 모으는 데이터 유형(수집 프로필).
+const collected = (agent: ConnectedAgent) => enabledCapabilities(agent).map((capability) => DOCKER_CAPABILITY_NAME[capability]).join('·');
 
 export function ContainerDetailView(props: ContainerDetailViewProps) {
   const wide = useBreakpoint('sm');

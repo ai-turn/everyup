@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule, NotificationChannel } from '../../services/api';
 import {
-    categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues, numberField,
+    canKeepTarget, categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues, numberField,
     previewSentence, ruleSchema, ruleToFormValues, thresholdUnit, toRulePayload, type RuleFormValues, type ValidRuleValues,
 } from './alertRuleModel';
 import type { TargetNames } from './ruleDisplay';
@@ -138,6 +138,49 @@ describe('signals', () => {
     });
 });
 
+// 빈 대상은 `전체`로 저장된다. 고른 대상이 새 선택과 맞지 않을 때 비우기만 하면 규칙의 범위가 모르게 커졌다.
+describe('a target that no longer fits', () => {
+    const names = {
+        ...noNames,
+        uptimeMonitors: [{ id: 'web', type: 'http' }, { id: 'db', type: 'tcp' }, { id: 'gw', type: 'icmp' }],
+        directServices: [{ id: 'app', signals: ['logs'] }],
+    } as unknown as TargetNames;
+    const container = { agentId: 'a1', serviceKey: 'api' };
+
+    it('keeps only HTTP monitors for certificate rules', () => {
+        const keeps = (patch: Partial<RuleFormValues>) => canKeepTarget(values(patch), 'endpoint', 'cert_days_left', names);
+        expect(keeps({ serviceId: 'web' })).toBe(true);
+        expect(keeps({ serviceId: 'db' })).toBe(false);
+        expect(keeps({ serviceId: 'gw' })).toBe(false);
+        expect(keeps(container)).toBe(false);
+    });
+
+    it('follows the target across categories', () => {
+        expect(canKeepTarget(values(container), 'log', 'log_level', names)).toBe(true);
+        expect(canKeepTarget(values(container), 'resource', 'cpu', names)).toBe(false);
+        expect(canKeepTarget(values({ ruleCategory: 'resource', metric: 'cpu', agentId: 'host' }), 'endpoint', 'http_status', names)).toBe(false);
+        expect(canKeepTarget(values({ serviceId: 'web' }), 'log', 'log_level', names)).toBe(false);
+        // 로그만 보내는 앱은 API 상태 코드 규칙의 대상이 아니다.
+        expect(canKeepTarget(values({ ruleCategory: 'log', metric: 'log_level', serviceId: 'app' }), 'log', 'api_status_code', names)).toBe(false);
+    });
+
+    it('keeps the target when the choices stay the same, even without the name lists', () => {
+        expect(canKeepTarget(values({ serviceId: 'db' }), 'endpoint', 'response_time', noNames)).toBe(true);
+        expect(canKeepTarget(values({ ruleCategory: 'resource', metric: 'cpu', agentId: 'host' }), 'resource', 'disk', noNames)).toBe(true);
+    });
+
+    it('blocks saving and never reads as the whole scope until a target is chosen', () => {
+        for (const patch of [{}, { ruleCategory: 'resource', metric: 'cpu' }, { ruleCategory: 'log', metric: 'log_level' }] as Partial<RuleFormValues>[]) {
+            const unset = values({ ...patch, targetUnset: true });
+            expect(issuesOf(unset)).toEqual({ serviceKey: '대상을 선택하세요' });
+            expect(formTargetLabel(unset, names)).toBe('대상 선택 필요');
+            expect(previewSentence(unset, formTargetLabel(unset, names), [])).toBe('대상을 고르면 조건이 여기에 보입니다.');
+            expect(issuesOf(values(patch))).toEqual({});
+        }
+        expect(payloadOf(values())).not.toHaveProperty('targetUnset');
+    });
+});
+
 describe('deliveredChannels', () => {
     const channels = [channel('a'), channel('b', false), channel('c')];
 
@@ -187,6 +230,8 @@ describe('formTargetLabel', () => {
 
     it('shows the raw service key when the container is not in the list', () => {
         expect(formTargetLabel(values({ ruleCategory: 'log', agentId: 'a1', serviceKey: 'web' }), noNames)).toBe('web');
+        // 지워진 모니터의 규칙도 그 모니터 하나만 본다.
+        expect(formTargetLabel(values({ serviceId: 'gone' }), noNames)).toBe('gone');
     });
 });
 

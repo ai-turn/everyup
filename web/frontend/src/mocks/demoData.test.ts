@@ -163,6 +163,8 @@ test('container rollup, response time and events agree with each container', () 
       expect(Math.abs(mean / parseFloat(row.lastLatency!) - 1), row.name).toBeLessThan(0.15);
     }
     const incidents = mockRouter<AgentIncident[]>(`/agents/${agentId}/incidents`);
+    // 배너의 경과(outageSec)와 컨테이너 상세의 `장애 지속`이 같은 장애를 말한다.
+    for (const row of mine) expect(row.outageSec, row.name).toBe(incidents.find(incident => incident.active && incident.key === row.key)?.durationSec);
     for (const event of mockRouter<AgentEvent[]>(`/agents/${agentId}/events`)) {
       const at = Date.parse(event.time);
       const times = incidents.filter(row => row.serviceName === event.serviceName).map(row => Date.parse(event.message?.includes('unhealthy') ? row.startedAt : row.endedAt ?? ''));

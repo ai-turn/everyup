@@ -18,7 +18,7 @@ EveryUp은 서비스 상태, 로그, API 요청, 서버 자원을 한곳에서 �
 
 ## 핵심 기능 {#features}
 
-모니터링하는 호스트는 모두 **서버**입니다. 서버의 인프라·로그·API 요청·메트릭 탭은 그 서버에 직접 설정한 대상과
+모니터링하는 호스트는 모두 **서버**입니다. 서버의 API 요청·로그·메트릭·인프라 탭은 그 서버에 직접 설정한 대상과
 Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭은 직접 추가한 업타임 모니터만 보여주고, Docker Collector가 있는
 서버에는 **컨테이너** 탭이 더 있습니다. 컨테이너 상태와 메트릭은 컨테이너 탭과 컨테이너마다 있는 페이지에서 확인하세요.
 개요와 알림도 두 경로의 대상을 서버 단위로 함께 다룹니다.
@@ -27,13 +27,13 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 | --- | --- | --- |
 | 개요 | 진행 중인 장애와 정상 서버 수, 체크 응답 시간, 업타임 모니터, 살펴볼 서버, 최근 장애 | 모니터링 대상 연결 |
 | 업타임 | 직접 등록한 업타임 모니터의 HTTP·TCP·Ping 응답 체크와 하트비트 | [업타임 모니터 추가](./uptime-monitors) |
-| 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
-| 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 직접 OTLP 로그 전송 또는 Docker Collector의 stdout/stderr 수집 |
 | API 응답 시간·트레이스 | 요청 수·오류율·응답 시간 추이와 span | 앱의 [OpenTelemetry 직접 연결](./monitoring-setup#direct-otel) 또는 Docker Collector와 함께 설치되는 [eBPF Observer](./ebpf-observer) |
-| 앱 메트릭 | 앱이 보낸 메트릭별 수치와 추이 | 앱이나 OpenTelemetry Collector의 OTLP 메트릭 전송 설정 |
-| 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 응답 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
 | API 상태 | access log에서 추출한 요청 메서드·경로·상태 코드 | Docker Collector가 있는 서버에서 앱이나 프록시의 access log 출력 |
 | 헤더·바디 상세 수집 | 요청 진단 정보와 캡처된 바디 | [언어별 계측](./otel-instrumentation). 바디 자동 수집은 Node.js에서 따로 켭니다. |
+| 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 직접 OTLP 로그 전송 또는 Docker Collector의 stdout/stderr 수집 |
+| 앱 메트릭 | 앱이 보낸 메트릭별 수치와 추이 | 앱이나 OpenTelemetry Collector의 OTLP 메트릭 전송 설정 |
+| 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
+| 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 응답 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
 | 알림 | 규칙·채널·발송 결과 | [알림 채널과 활성 규칙 설정](./notifications) |
 
 API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 있습니다. 컨테이너는 배포·재시작

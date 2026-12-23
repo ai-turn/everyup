@@ -116,3 +116,33 @@ test('a rule saved without its required target ties the error to the target box 
   await expect(target).toHaveAttribute('aria-invalid', 'true');
   await expect(target).toHaveAccessibleDescription('대상을 선택하세요');
 });
+
+test('a container dropped by the certificate metric asks for a target instead of widening to every monitor', async ({ page }) => {
+  const state = await alerts(page, { channels: [channel] });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./alerts?tab=rules');
+  await page.getByRole('button', { name: '규칙 추가', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: '알림 규칙 추가' });
+  const target = panel.getByRole('combobox', { name: '대상' });
+  const save = page.locator('button[type="submit"][form="alert-rule-form"]');
+  await target.click();
+  await page.getByRole('option', { name: 'Production Docker / Docker API' }).click();
+  await panel.getByLabel('규칙 이름').fill('인증서');
+  await panel.getByRole('button', { name: '인증서 남은 기간', exact: true }).click();
+  await expect(target).toHaveText('대상 선택');
+  await expect(panel.getByText('대상을 고르면 조건이 여기에 보입니다.')).toBeVisible();
+  // 지표를 되돌려도 `전체`가 되지 않는다.
+  await panel.getByRole('button', { name: 'HTTP 상태', exact: true }).click();
+  await expect(target).toHaveText('대상 선택');
+  await save.click();
+  await expect(target).toBeFocused();
+  await expect(target).toHaveAccessibleDescription('대상을 선택하세요');
+  expect(state.requests.filter((request) => request.method === 'POST' && request.path === '/alert-rules')).toHaveLength(0);
+  // `전체`를 직접 고르면 그대로 저장한다.
+  await target.click();
+  await page.getByRole('option', { name: '전체 업타임 대상' }).click();
+  await expect(target).not.toHaveAttribute('aria-invalid', 'true');
+  await save.click();
+  await expect.poll(() => state.requests.find((request) => request.method === 'POST' && request.path === '/alert-rules')?.body)
+    .toMatchObject({ agentId: null, serviceKey: null, serviceId: null });
+});

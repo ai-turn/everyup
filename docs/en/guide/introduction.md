@@ -21,7 +21,7 @@ The dashboard interface is Korean only, as in the screenshot above.
 
 ## Features
 
-Every monitored host is a **server**. A server's Infrastructure, Logs, API requests, and Metrics tabs show the
+Every monitored host is a **server**. A server's API requests, Logs, Metrics, and Infrastructure tabs show the
 targets you configure directly on that server together with the data its Docker Collector collects. The
 Uptime tab shows only the uptime monitors you add, and a server with a Docker Collector also has a
 **컨테이너** (Containers) tab. Container state and metrics are on that tab and on each container's
@@ -31,13 +31,13 @@ own page. Overview and alerts cover both paths per server.
 | --- | --- | --- |
 | Overview | Active outages and healthy servers, check response times, uptime monitors, servers to look at, recent incidents | Connect monitoring targets |
 | Uptime | HTTP, TCP, and Ping checks and heartbeats from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
-| Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
-| Logs | Error and warning trends, recurring messages, search | Export OTLP logs directly or collect stdout/stderr with the Docker Collector |
 | API response times and traces | Request count, error rate, response time trends, spans | [Connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel) or the [eBPF Observer](./ebpf-observer) installed with the Docker Collector |
-| Application metrics | Values and trends for metrics your app exports | Configure OTLP metric export in the app or an OpenTelemetry Collector |
-| Container state | Discovered containers, their running state and check results | Enable the Docker Collector's container state collection |
 | API status | Request method, path, and status code parsed from access logs | App or proxy access-log output on a server with a Docker Collector |
 | Header and body capture | Request details and captured bodies | [Language-specific instrumentation](./otel-instrumentation). Automatic body capture is opt-in for Node.js. |
+| Logs | Error and warning trends, recurring messages, search | Export OTLP logs directly or collect stdout/stderr with the Docker Collector |
+| Application metrics | Values and trends for metrics your app exports | Configure OTLP metric export in the app or an OpenTelemetry Collector |
+| Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
+| Container state | Discovered containers, their running state and check results | Enable the Docker Collector's container state collection |
 | Notifications | Rules, channels, delivery results | [Configure channels and enabled rules](./notifications) |
 
 Compare API request trends with last week when historical data exists. Containers also

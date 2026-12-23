@@ -105,7 +105,8 @@ function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
   else if (targets === null) body = <LoadErrorBanner inline title="대상 목록을 불러오지 못했습니다" onRetry={onRetry} retryLabel="대상 목록 다시 시도" />;
   else if (noTargets) {
     body = (
-      <p className="type-body text-text-muted">
+      // 대상이 창 아래쪽이라, 제출하면 포커스가 이 문장으로 와서 보이게 한다.
+      <p id={id} tabIndex={-1} className="type-body text-text-muted">
         점검을 걸 서버나 업타임 모니터가 없습니다. 먼저 <Link to={NEW_SERVER_PATH} className="link-underline">서버를 추가</Link>하거나 업타임 모니터를 추가하세요
       </p>
     );
@@ -170,7 +171,8 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
     event.preventDefault();
     const found = validateDraft(draft);
     setErrors(found);
-    const first = (['name', 'targets', 'weekdays', 'time'] as const).find((key) => found[key]);
+    // 화면에 놓인 순서와 같다.
+    const first = (['name', 'weekdays', 'time', 'targets'] as const).find((key) => found[key]);
     if (first) {
       // 시간 오류는 비어 있는 칸(시작이 있으면 종료)으로 간다.
       const start = draft.repeat === 'once' ? draft.startsAt : draft.startTime;
@@ -218,8 +220,6 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
             <Input id={`${id}-name`} data-autofocus maxLength={100} invalid={Boolean(errors.name)} value={draft.name} placeholder="예: DB 엔진 업그레이드"
               onChange={(event) => update({ name: event.target.value }, ['name'])} />
           </Field>
-          <TargetsField id={`${id}-targets`} targets={targets} error={errors.targets} draft={draft} onRetry={onRetryTargets}
-            onChange={(next) => update(next, ['targets'])} />
           <Field label="반복">
             <SegmentedControl ariaLabel="반복" options={REPEAT_OPTIONS} value={draft.repeat}
               onChange={(repeat: MaintenanceRepeat) => update({ repeat }, ['time', 'weekdays'])} />
@@ -249,6 +249,9 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
               ? <p role="alert" className="mt-intra type-body text-crit-text">{errors.time}</p>
               : <p className="mt-intra type-body tabular-nums text-text-muted">{help}{draft.repeat === 'weekly' && '. 지우기 전까지 반복합니다.'}</p>}
           </div>
+          {/* 대상 목록은 길어질 수 있어 필수 칸(시작·종료)을 창 밖으로 밀지 않게 그 뒤에 둔다. */}
+          <TargetsField id={`${id}-targets`} targets={targets} error={errors.targets} draft={draft} onRetry={onRetryTargets}
+            onChange={(next) => update(next, ['targets'])} />
           <label className="flex items-start gap-3 pt-1">
             <input type="checkbox" checked={draft.suppressAlerts} onChange={(event) => update({ suppressAlerts: event.target.checked }, [])} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
             <OptionText title="점검 중 알림 끄기" description="대상의 장애·복구 알림을 보내지 않습니다" />

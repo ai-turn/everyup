@@ -22,6 +22,8 @@ export interface TabItem<T extends string> {
   muted?: boolean;
 }
 
+/** 꺾쇠가 덮는 폭. 상태 모양이 이 안에 들면 가려진 것으로 본다. */
+const EDGE = 20;
 
 export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idPrefix }: {
   items: readonly TabItem<T>[];
@@ -65,13 +67,20 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
 
   // 탭 줄이 넘치면 가려진 쪽에 꺾쇠를 보인다. 줄 끝이 탭의 빈 좌우 여백에서 끊기면 흐림(scroll-strip)이 빈칸에 걸려
   // 뒤에 탭이 더 있는지 보이지 않았다(320px 서버 상세). 꺾쇠는 표시일 뿐이고 이동은 스와이프·화살표 키가 맡는다.
-  const [more, setMore] = useState({ start: false, end: false });
+  // 가려진 탭에 문제가 있으면 꺾쇠 옆에 가장 나쁜 상태 모양을 둔다: 좁은 화면에서 줄 끝의 인프라 탭이 밀려도 `확인 필요`를 알아본다.
+  const [more, setMore] = useState<Record<'start' | 'end', StatusTone | boolean>>({ start: false, end: false });
+  const tones = items.map(item => item.tone ?? '').join();
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
     const check = () => {
-      const start = list.scrollLeft > 1;
-      const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      const box = list.getBoundingClientRect();
+      const worst = (hidden: (mark: DOMRect) => boolean): StatusTone | true => {
+        const marks = [...list.querySelectorAll<HTMLElement>('[data-tone]')].filter(mark => hidden(mark.getBoundingClientRect())).map(mark => mark.dataset.tone);
+        return marks.includes('error') ? 'error' : marks.includes('warn') ? 'warn' : true;
+      };
+      const start = list.scrollLeft > 1 && worst(mark => mark.left < box.left + EDGE);
+      const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1 && worst(mark => mark.right > box.right - EDGE);
       setMore(prev => prev.start === start && prev.end === end ? prev : { start, end });
     };
     check();
@@ -79,7 +88,7 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
     const observer = new ResizeObserver(check);
     observer.observe(list);
     return () => { list.removeEventListener('scroll', check); observer.disconnect(); };
-  }, []);
+  }, [tones]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = items.length - 1;
@@ -130,6 +139,7 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
             {item.caption && <><span className="sr-only">, </span><span className={`type-caption text-text-faint ${item.muted ? 'max-sm:sr-only' : ''}`}>{item.caption}</span></>}
             {item.tone && (
               <span
+                data-tone={item.tone}
                 {...(item.toneLabel ? { role: 'img', 'aria-label': item.toneLabel } : { 'aria-hidden': true })}
                 className="inline-flex shrink-0"
               ><StatusShape tone={item.tone} size={8} /></span>
@@ -138,8 +148,8 @@ export function Tabs<T extends string>({ items, active, onChange, ariaLabel, idP
         );
       })}
     </div>
-    {more.start && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1 flex items-center bg-bg pr-1 text-text-muted"><ChevronLeft /></span>}
-    {more.end && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -right-1 flex items-center bg-bg pl-1 text-text-muted"><ChevronRight /></span>}
+    {more.start && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1 flex items-center gap-0.5 bg-bg pr-1 text-text-muted"><ChevronLeft />{more.start !== true && <StatusShape tone={more.start} size={8} />}</span>}
+    {more.end && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -right-1 flex items-center gap-0.5 bg-bg pl-1 text-text-muted">{more.end !== true && <StatusShape tone={more.end} size={8} />}<ChevronRight /></span>}
     </div>
   );
 }

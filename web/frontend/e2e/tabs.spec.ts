@@ -4,7 +4,8 @@ test.describe('shared tabs', () => {
   test('arrow, Home and End keys move focus and selection', async ({ page }) => {
     await page.goto('./servers/agent_demo_01/containers/shop%3Aapi');
     const tabs = page.getByRole('tablist', { name: '컨테이너 데이터' }).getByRole('tab');
-    await expect(tabs).toHaveCount(6);
+    // 데이터 종류는 서버 탭과 같은 순서다(DESIGN.md §3.11).
+    await expect(tabs).toHaveText([/^개요/, /^API 요청/, /^트레이스/, /^로그/, /^메트릭/, /^호스트 인프라/]);
     const last = tabs.nth(5);
 
     await tabs.first().click();

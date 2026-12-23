@@ -289,27 +289,23 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     !dockerHistory.loading && !dockerHistory.error && dockerDays.partialDays > 0 ? `일부 실패 ${dockerDays.partialDays}일` : null,
     !dockerHistory.loading && !dockerHistory.error && dockerDays.downDays > 0 ? `절반 이상 실패 ${dockerDays.downDays}일` : null,
   ].filter(Boolean).join(' · ');
-  const logsUptime = hasLogs || hasMonitors || hasDockerHistory ? [{ key: 'logs-uptime', node: (
-    <div className="@container">
-      <div className={`grid gap-x-10 gap-y-section ${hasLogs && (hasMonitors || hasDockerHistory) ? '@5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
-        {hasLogs && <RecentErrorLogs row={row} refreshToken={refreshToken} />}
-        {(hasMonitors || hasDockerHistory) && <div className="space-y-section">
-          {hasMonitors && <Uptime90 serverId={row.server.id} monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />}
-          {hasDockerHistory && <Section title="컨테이너 응답률" meta={dockerMeta}
-            actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>컨테이너 열기</Link>}>
-            <div className="border-t border-border pt-3">
-              <UptimeOverview stats={[]} days={dockerHistory.days} loading={dockerHistory.loading && !dockerHistory.error} error={dockerHistory.error}
-                retrying={dockerHistory.loading} onRetry={dockerHistory.retry} headingLevel="h3" summary={false} />
-            </div>
-          </Section>}
-        </div>}
-      </div>
-    </div>
+  const uptime = hasMonitors ? [{ key: 'uptime', node: (
+    <Uptime90 serverId={row.server.id} monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />
   ) }] : [];
+  const containerUptime = hasDockerHistory ? [{ key: 'container-uptime', node: (
+    <Section title="컨테이너 응답률" meta={dockerMeta}
+      actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>컨테이너 열기</Link>}>
+      <div className="border-t border-border pt-3">
+        <UptimeOverview stats={[]} days={dockerHistory.days} loading={dockerHistory.loading && !dockerHistory.error} error={dockerHistory.error}
+          retrying={dockerHistory.loading} onRetry={dockerHistory.retry} headingLevel="h3" summary={false} />
+      </div>
+    </Section>
+  ) }] : [];
+  const logs = hasLogs ? [{ key: 'logs', node: <RecentErrorLogs row={row} refreshToken={refreshToken} /> }] : [];
   // 장애 우선 배치(DESIGN.md §4.7): 제목 없는 '지금 상태'(배너 → 지표 띠, 사이 16px, 뒤 40px)가 맨 위이고, 그 뒤는 상태와 상관없이
-  // 컨테이너 → 로그·업타임 → 자원 추세다. 장애 컨테이너는 배너가 `컨테이너 보기`로 가리킨다. 장애일 때 컨테이너를 띠 앞에 두었더니
+  // 컨테이너 → 업타임 → 로그 → 자원 추세의 한 열이다(탭과 같은 순서, DESIGN.md §3.11). 장애 컨테이너는 배너가 `컨테이너 보기`로 가리킨다. 장애일 때 컨테이너를 띠 앞에 두었더니
   // 제목 없는 띠가 컨테이너 표의 마지막 줄처럼 읽혔다(2026-12-20).
-  const rest = [...containers, ...logsUptime, ...trends];
+  const rest = [...containers, ...uptime, ...containerUptime, ...logs, ...trends];
   // 보여 줄 것이 없으면(설치 전) 빈 구역이 간격만 한 번 더 만들지 않게 뺀다.
   const blocks = banner.length + kpi.length + rest.length === 0 ? [] : [{ key: 'body', node: (
     <NowBlock now={[...banner, ...kpi]}>

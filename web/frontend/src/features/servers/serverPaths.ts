@@ -8,18 +8,13 @@ export const NEW_SERVER_PATH = '/servers/new';
 /** 여러 서버를 가로지르는 로그 요약. 사이드바에서는 서버 섹션에 속한다(설계 6.6). */
 export const ALL_LOGS_PATH = '/logs';
 
-import type { ConnectTarget } from '../connections/connectCopy';
+import { connectName, DATA_ORDER, type ConnectTarget } from '../connections/connectCopy';
 
 /** 서버의 기능 탭. 연결 문구의 대상과 같은 키다(`connectAction`). */
 export type ServerCapability = ConnectTarget;
 
-export const SERVER_CAPABILITIES: readonly { key: ServerCapability; label: string }[] = [
-  { key: 'uptime', label: '업타임' },
-  { key: 'infrastructure', label: '인프라' },
-  { key: 'logs', label: '로그' },
-  { key: 'api', label: 'API 요청' },
-  { key: 'metrics', label: '메트릭' },
-];
+export const SERVER_CAPABILITIES: readonly { key: ServerCapability; label: string }[] =
+  DATA_ORDER.map((key) => ({ key, label: key === 'uptime' ? '업타임' : connectName(key) }));
 
 /** 개요의 연결 버튼이 기능 탭으로 옮기면서 넘기는 router state의 키. 탭이 연결(업타임은 추가) 대화 상자를 한 번 연다(`useConnectRequested`). */
 export const CONNECT_STATE = 'connect';

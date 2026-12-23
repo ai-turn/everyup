@@ -8,6 +8,12 @@
 /** 서버가 갖는 기능(서버 탭의 키). */
 export type ConnectTarget = 'uptime' | 'infrastructure' | 'logs' | 'api' | 'metrics';
 
+/**
+ * 데이터 종류의 순서는 어디서나 이 하나다(DESIGN.md §3.11 규칙 2): 사용자가 겪는 증상에서 앱 안, 호스트 순으로 들어간다.
+ * 서버 탭, 미연결 문구, 연결 링크, Docker 수집 목록이 이 배열을 쓴다. 수집 프로필은 순서에 뜻이 없다(백엔드가 정렬해 비교한다).
+ */
+export const DATA_ORDER: readonly ConnectTarget[] = ['uptime', 'api', 'logs', 'metrics', 'infrastructure'];
+
 const NAME: Record<ConnectTarget, string> = {
   uptime: '업타임 모니터', infrastructure: '인프라', logs: '로그', api: 'API 요청', metrics: '메트릭',
 };
