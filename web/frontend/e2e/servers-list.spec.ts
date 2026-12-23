@@ -164,3 +164,16 @@ test('empty scenario guides adding a server', async ({ page }) => {
   // 첫 서버는 안내 바로 아래에서 추가한다. 머리말의 버튼이 이 자리로 옮겨 와 추가 버튼은 여전히 하나다.
   await expect(page.getByRole('link', { name: '서버 추가', exact: true })).toHaveAttribute('href', /\/servers\/new$/);
 });
+
+// 연결한 대상이 없는 열은 자리를 차지하지 않는다: Docker만 거르면 업타임 열이 빠지고 원인과 연결 줄이 잘리지 않는다.
+test('a column no listed server uses gives its room to the cause', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto('./servers');
+  await expect(table(page).getByRole('columnheader', { name: '업타임 · 90일' })).toBeVisible();
+  await page.goto('./servers?connection=docker');
+  await expect(rowOf(page, 'prod-server')).toBeVisible();
+  await expect(table(page).getByRole('columnheader')).toHaveText(['서버', '상태', '오류 로그 · 24시간']);
+  await expect(rowOf(page, 'prod-server').getByRole('cell').nth(1)).toContainText('payment-worker 응답 없음');
+  const cut = await table(page).locator('p.truncate:visible').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth).length);
+  expect(cut).toBe(0);
+});

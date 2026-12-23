@@ -2,8 +2,7 @@ import type { LogPattern, LogServiceSummary } from '../../services/api';
 
 // "지금 이상이 있는가"에 답하는 창 — 보존 기간 전체를 세면 끝난 사고가 계속 빨갛게 남는다.
 // /logs/summary·/logs/patterns도 서버에서 같은 24시간을 센다.
-const HOUR_MS = 60 * 60 * 1000;
-const WINDOW_MS = 24 * HOUR_MS;
+const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // 수집은 Docker 서비스를 에이전트+이름으로, 직접 연결을 id로 묶는다 — 요약·패턴도 같은 키다.
 export const logScopeKey = (scope: { serviceId?: string; agentId?: string; serviceName?: string }) =>
@@ -33,8 +32,7 @@ export function withLogSummaries(baseRows: LogServiceRow[], summaries: LogServic
   const rows = baseRows.map(row => ({ ...row, summary: summaryByKey.get(row.key) }));
   // 지금 오류를 내는 앱이 먼저다: 최근 1시간 오류 → 24시간 오류 → 24시간 경고(DESIGN.md §4.2 로그 요약).
   // 24시간 합계만 보면 20시간 전에 오류를 내고 조용해진 앱이 지금 막 오류를 내는 앱보다 위였다. 정렬은 안정적이라 같은 건수끼리는 목록 순서를 지킨다.
-  const hour = Math.floor(Date.now() / HOUR_MS);
-  const lastHour = (row: LogServiceRow) => row.summary?.buckets.reduce((sum, bucket) => sum + (Math.floor(Date.parse(bucket.time) / HOUR_MS) === hour ? bucket.error : 0), 0) ?? 0;
+  const lastHour = (row: LogServiceRow) => row.summary?.errorLastHour ?? 0;
   rows.sort((a, b) => lastHour(b) - lastHour(a) || (b.summary?.error ?? 0) - (a.summary?.error ?? 0) || (b.summary?.warn ?? 0) - (a.summary?.warn ?? 0));
   const rowByKey = new Map(rows.map(row => [row.key, row]));
   const patterns = patternRows.flatMap(pattern => {
