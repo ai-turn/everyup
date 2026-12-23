@@ -48,7 +48,7 @@ a restart.
 The **설치 명령 보기** (View install command) button in the server's header shows only before the Docker Collector
 is installed. To reinstall later, use **다시 설치** (Reinstall) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu.
 
-The connect buttons on a server's **로그** (Logs), **API 요청** (API requests), **메트릭** (Metrics), and
+The connect buttons on a server's **API 요청** (API requests), **로그** (Logs), **메트릭** (Metrics), and
 **인프라** (Infrastructure) tabs, such as **로그 연결** (Connect logs), handle direct connections only. Connect a
 new app or add data to an app already connected to that server. When you finish, EveryUp opens the app's page.
 
@@ -57,7 +57,7 @@ new app or add data to an app already connected to that server. When you finish,
 This applies both when you install the Docker Collector and when you connect a capability later.
 
 - **App metrics**: after enabling reception, configure the app or an OpenTelemetry Collector to export them.
-- **Logs and API requests**: selecting either also enables container state collection, which Docker discovery needs.
+- **API requests and logs**: selecting either also enables container state collection, which Docker discovery needs.
 - **API requests**: this also installs the [eBPF Observer](./ebpf-observer), which collects response times and traces. It runs
   with permissions separate from the Docker Collector and finds container processes automatically, so there is no port list to maintain.
 - **Infrastructure**: if the server already sends infrastructure through an OpenTelemetry Collector, you pick one
