@@ -107,40 +107,49 @@ func (r *AlertRuleRepository) GetAll() ([]models.AlertRule, error) {
 	return rules, nil
 }
 
-// loadFiringSinceAll fills FiringSince for enabled rules from the open breaches (resource, request)
-// and open uptime outages (status-change rules: one monitor, or every monitor when unscoped).
-// ponytail: Docker service, log and metric rules keep no open state in the database, so they never
-// show as firing; add a breach row for them if the list needs it.
+// loadFiringSinceAll fills FiringSince for enabled rules. Resource and request rules read their open
+// breaches. Uptime rules (monitors and Docker services) read the state their evaluator saves after
+// every check: alerting from the alert until the recovery. Resource rules fall back to that state too,
+// because startup closes every breach and the next one opens only after the cooldown.
+// Log, per-request and OTLP metric rules alert on single events and never recover, so they have no
+// firing state; the list shows when they last alerted.
 func loadFiringSinceAll(rules []models.AlertRule) {
 	breaches := timeByKey(`SELECT rule_id, MIN(started_at), started_at FROM alert_breaches WHERE resolved_at IS NULL GROUP BY rule_id`)
-	outages := timeByKey(`SELECT service_id, MIN(started_at), started_at FROM incidents WHERE resolved_at IS NULL GROUP BY service_id`)
+	alerting := timeByKey(alertingRulesQuery)
 	for i := range rules {
 		r := &rules[i]
 		if !r.IsEnabled {
 			continue
 		}
-		var since time.Time
-		var ok bool
-		switch {
-		case r.Type == models.AlertRuleTypeResource || r.Type == models.AlertRuleTypeRequest:
-			since, ok = breaches[r.ID]
-		case r.Type == models.AlertRuleTypeService && r.Metric == models.AlertMetricStatusChange && (r.AgentID == nil || *r.AgentID == ""):
-			if r.ServiceID != nil && *r.ServiceID != "" {
-				since, ok = outages[*r.ServiceID]
-				break
-			}
-			for _, t := range outages {
-				if !ok || t.Before(since) {
-					since, ok = t, true
-				}
-			}
+		since, ok := breaches[r.ID]
+		if !ok {
+			since, ok = alerting[r.ID]
 		}
 		if ok {
-			t := since
-			r.FiringSince = &t
+			r.FiringSince = &since
 		}
 	}
 }
+
+// alertingRulesQuery is each rule's earliest alert that has not recovered. Nothing clears a state row
+// when its target is deleted or paused, or the rule moves to another target, so only rows whose
+// target the rule still judges count.
+const alertingRulesQuery = `
+	SELECT s.rule_id, MIN(s.last_alerted_at), s.last_alerted_at
+	FROM alert_rule_state s JOIN alert_rules r ON r.id = s.rule_id
+	WHERE s.is_alerting = 1 AND s.last_alerted_at IS NOT NULL AND (
+		(r.type = 'resource' AND COALESCE(r.agent_id, '') IN ('', s.host_id) AND (
+			EXISTS (SELECT 1 FROM hosts h WHERE h.id = s.host_id AND h.is_active = 1)
+			OR EXISTS (SELECT 1 FROM agents a WHERE a.id = s.host_id)))
+		OR (r.type = 'service' AND r.metric IN ('http_status', 'response_time', 'cert_days_left') AND (
+			(COALESCE(r.agent_id, '') = '' AND COALESCE(r.service_id, '') IN ('', s.host_id)
+				AND EXISTS (SELECT 1 FROM services m WHERE m.id = s.host_id AND m.is_active = 1))
+			OR (COALESCE(r.service_id, '') = '' AND EXISTS (
+				SELECT 1 FROM agent_services c WHERE c.agent_id || '/' || c.key = s.host_id
+				AND (COALESCE(r.agent_id, '') = '' OR (r.agent_id = c.agent_id AND r.service_key = c.key))))
+		))
+	)
+	GROUP BY s.rule_id`
 
 // timeByKey reads "key, MIN(t) or MAX(t), t" rows into a map. The bare t column is the chosen row's
 // value and keeps its DATETIME type: the driver returns the aggregate itself as text, which does not
@@ -222,6 +231,7 @@ func (r *AlertRuleRepository) GetEnabledByAgentID(agentID string) ([]models.Aler
 }
 
 // GetEnabledByAgentService returns enabled service rules for a given agent service (or global rules).
+// A rule for one uptime monitor (service_id) is not global and never judges containers.
 // Called by ServiceRuleEvaluator after each agent service sync.
 func (r *AlertRuleRepository) GetEnabledByAgentService(agentID, serviceKey string) ([]models.AlertRule, error) {
 	rows, err := DB.Query(`
@@ -230,7 +240,7 @@ func (r *AlertRuleRepository) GetEnabledByAgentService(agentID, serviceKey strin
 		WHERE is_enabled = 1 AND type = 'service'
 		  AND (
 		    (agent_id = ? AND service_key = ?)
-		    OR (agent_id IS NULL OR agent_id = '')
+		    OR ((agent_id IS NULL OR agent_id = '') AND (service_id IS NULL OR service_id = ''))
 		  )
 		ORDER BY severity DESC
 	`, agentID, serviceKey)

@@ -17,9 +17,13 @@
 
 const BODY_CAPTURE = process.env.EVERYUP_CAPTURE_BODIES === 'true';
 const MAX_BODY_BYTES = clampInt(process.env.EVERYUP_BODY_MAX_BYTES, 8192, 256, 65536);
-const MASKED_FIELDS = (process.env.EVERYUP_MASKED_BODY_FIELDS ||
-  'password,token,secret,access_token,refresh_token,apiKey,api_key')
-  .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+// A custom list replaces the defaults and matches as written, ignoring case. The
+// defaults also ignore - and _, so access_token covers accessToken and Access-Token.
+// Whole names only: token does not match tokenCount.
+const CUSTOM_MASKED_FIELDS = process.env.EVERYUP_MASKED_BODY_FIELDS;
+const fieldName = (s) => (CUSTOM_MASKED_FIELDS ? s : s.replace(/[-_]/g, '')).toLowerCase();
+const MASKED_FIELDS = (CUSTOM_MASKED_FIELDS || 'password,token,secret,access_token,refresh_token,api_key')
+  .split(',').map((s) => fieldName(s.trim())).filter(Boolean);
 
 // The Node http instrumentation has no built-in env support for header
 // capture (unlike the Java agent), so we wire these ourselves. Produces the
@@ -85,7 +89,7 @@ function maskInPlace(node) {
   }
   if (node === null || typeof node !== 'object') return;
   for (const key of Object.keys(node)) {
-    if (MASKED_FIELDS.includes(key.toLowerCase())) {
+    if (MASKED_FIELDS.includes(fieldName(key))) {
       node[key] = '***';
     } else {
       maskInPlace(node[key]);

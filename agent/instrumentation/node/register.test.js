@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('node:events');
+const { execFileSync } = require('node:child_process');
 const { captureRequestBody, captureResponseBody } = require('./register.js');
 
 const LIMIT = 8192; // EVERYUP_BODY_MAX_BYTES default
@@ -102,4 +103,29 @@ for (const [direction, send] of [['request', sendRequest], ['response', sendResp
 test('nesting deep enough to overflow the stack is withheld, not thrown', () => {
   const text = '[' .repeat(8000) + `{"password":"${SECRET}"}` + ']'.repeat(8000);
   assert.ok(!JSON.stringify(sendRequest(text)).includes(SECRET));
+});
+
+const SPELLINGS = ['password', 'PASSWORD', 'token', 'Secret', 'access_token', 'accessToken', 'access-token', 'ACCESS_TOKEN',
+  'refresh_token', 'refreshToken', 'Refresh-Token', 'api_key', 'apiKey', 'api-key', 'APIKey'];
+const NOT_SECRET = ['tokenCount', 'token_count', 'tokens', 'passwordHint', 'secretary', 'accessTokenExpiresIn', 'key'];
+
+test('default fields match in any spelling, but only as whole names', () => {
+  const body = Object.fromEntries([...SPELLINGS, ...NOT_SECRET].map((key) => [key, 'v']));
+  const [{ attributes }] = sendRequest(JSON.stringify(body));
+  const masked = JSON.parse(attributes.body);
+  assert.deepStrictEqual(Object.keys(masked).filter((key) => masked[key] === '***'), SPELLINGS);
+});
+
+test('EVERYUP_MASKED_BODY_FIELDS replaces the defaults and ignores only case', () => {
+  const script = `
+    const { EventEmitter } = require('node:events');
+    const req = new EventEmitter();
+    require('./register.js').captureRequestBody({ addEvent: (_, a) => console.log(a.body) }, req);
+    req.emit('data', Buffer.from('{"card_no":1,"CARD_NO":1,"cardNo":1,"password":1}'));
+    req.emit('end');`;
+  const out = execFileSync(process.execPath, ['-e', script], {
+    cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, EVERYUP_MASKED_BODY_FIELDS: ' card_no ' },
+  });
+  assert.deepStrictEqual(JSON.parse(out), { card_no: '***', CARD_NO: '***', cardNo: 1, password: 1 });
 });
