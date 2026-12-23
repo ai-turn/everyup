@@ -170,3 +170,47 @@ test('container rollup, response time and events agree with each container', () 
     }
   }
 });
+
+// 발동 중인 규칙은 실제로 기준을 넘은 규칙이고, 정상 시나리오에는 발동도 그 알림도 없다.
+test('firing rules, their incidents and the history tell one story', () => {
+  const firing = () => mockRouter<AlertRule[]>('/alert-rules').filter(rule => rule.firingSince);
+  const recent = () => mockRouter<NotificationHistoryResponse>('/notification-history?limit=100').items.filter(row => Date.parse(row.createdAt) > Date.now() - 3_600_000);
+  expect(firing().map(rule => rule.id).sort()).toEqual(['db-memory', 'orders-errors', 'rule_uptime_mock_checkout']);
+  for (const rule of firing()) {
+    const sent = recent().find(row => row.ruleId === rule.id)!;
+    expect(Math.abs(Date.parse(sent.createdAt) - Date.parse(rule.firingSince!)), rule.name).toBeLessThan(2000);
+    expect(mockRouter<{ rule?: string; targetName: string }>(`/incidents/${sent.incidentId}`).targetName, rule.name).toBeTruthy();
+  }
+  // 백엔드 평가기처럼 5분 창에 요청이 20건 이상일 때만 판정한다(request_evaluator.go).
+  const orders = firing().find(rule => rule.id === 'orders-errors')!;
+  const requests = mockRouter<{ data: ApiRequest[] }>('/observed-services/observed_mock_orders/requests?limit=200').data;
+  const breachedAt = (at: number) => {
+    const rows = requests.filter(row => Date.parse(row.createdAt) <= at && Date.parse(row.createdAt) > at - 5 * 60_000);
+    return rows.length >= 20 && rows.filter(row => row.isError).length / rows.length * 100 > orders.threshold;
+  };
+  const since = Date.parse(orders.firingSince!);
+  expect(breachedAt(since - 90_000)).toBe(false);
+  for (let at = since; at <= Date.now(); at += 60_000) expect(breachedAt(at)).toBe(true);
+
+  const global = globalThis as { window?: unknown };
+  global.window = { sessionStorage: { getItem: () => 'normal' }, location: { search: '' } };
+  try {
+    expect(firing()).toEqual([]);
+    expect(recent()).toEqual([]);
+    expect(mockRouter<NotificationHistoryResponse>('/notification-history?limit=100').total).toBeGreaterThan(0);
+  } finally { delete global.window; }
+});
+
+test('a timeout log agrees with the duration of its trace', () => {
+  for (const service of ['shop%3Aapi', 'shop%3Apayment-worker']) {
+    const base = `/agents/agent_demo_01/services/${service}`;
+    const log = mockRouter<{ data: LogEntry[] }>(`${base}/logs?limit=100`).data.find(row => row.traceId && /after 5000ms/.test(row.message))!;
+    const trace = mockRouter<TraceDetail>(`/traces/${log.traceId}`);
+    expect(trace.apiRequests.length).toBeGreaterThan(0);
+    for (const request of trace.apiRequests) {
+      expect(request.durationMs).toBeGreaterThanOrEqual(5000);
+      expect(request.statusCode).toBe((log.metadata as { attributes: Record<string, unknown> }).attributes['http.status_code']);
+      expect((log.metadata as { attributes: Record<string, unknown> }).attributes['http.route']).toBe(request.pathTemplate);
+    }
+  }
+});

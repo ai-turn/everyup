@@ -51,7 +51,8 @@ func TestLogSummaryAndPatterns(t *testing.T) {
 			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{
 				// Outside the window: not counted, but it dates the pattern.
 				record(30*time.Hour, errorLevel, "user 1 not found"),
-				record(50*time.Minute, errorLevel, "user 123 not found"),
+				// Errors in the last hour count on their own, whatever hour they fall in.
+				record(70*time.Minute, errorLevel, "user 123 not found"),
 				record(40*time.Minute, errorLevel, "user 456 not found"),
 				record(30*time.Minute, errorLevel, "payment gateway timeout after 5000ms"),
 				// Newer than every error, yet the card should still quote the error.
@@ -89,6 +90,9 @@ func TestLogSummaryAndPatterns(t *testing.T) {
 	checkout := find(func(s models.LogServiceSummary) bool { return s.AgentID == agent.ID && s.ServiceName == svcName })
 	if checkout.Error != 3 || checkout.Warn != 1 {
 		t.Errorf("checkout counts = %d error / %d warn, want 3 / 1", checkout.Error, checkout.Warn)
+	}
+	if checkout.ErrorLastHour != 2 {
+		t.Errorf("checkout errors in the last hour = %d, want 2", checkout.ErrorLastHour)
 	}
 	if checkout.Latest == nil || checkout.Latest.Level != models.LogLevelError || checkout.Latest.Message != "payment gateway timeout after 5000ms" {
 		t.Errorf("checkout latest = %+v, want the newest error", checkout.Latest)

@@ -120,6 +120,7 @@ func newLogServiceKey(serviceID, agentID, serviceName string) logServiceKey {
 // ponytail: one pass over the window's error/warn rows per call; pre-aggregate at ingest if error volume makes it slow.
 func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string) ([]models.LogServiceSummary, error) {
 	bucketDur := time.Duration(bucketMins) * time.Minute
+	hourAgo := time.Now().Add(-time.Hour)
 
 	type newest struct {
 		id int64
@@ -181,6 +182,9 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 		if level == models.LogLevelError {
 			s.summary.Error++
 			b.Error++
+			if !createdAt.Before(hourAgo) {
+				s.summary.ErrorLastHour++
+			}
 		} else {
 			s.summary.Warn++
 			b.Warn++

@@ -28,7 +28,6 @@ import type {
   NotificationChannel,
   CreateNotificationChannelData,
   NotificationHistory,
-  NotificationHistoryResponse,
   NotificationStats,
   AppSettings,
   ApiRequest,
@@ -125,7 +124,7 @@ const mockAlertRules: AlertRule[] = [
     createdAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
     updatedAt: new Date(Date.now() - 86_400_000).toISOString(),
   },
-  // 장애 확인·발송 이력의 자원 규칙 위반(demoBreach)이 가리키는 규칙. 이름이 같아야 알림 규칙 목록에서 찾을 수 있다.
+  // 장애 확인·발송 이력의 자원 규칙 위반(demoBreaches)이 가리키는 규칙. 이름이 같아야 알림 규칙 목록에서 찾을 수 있다.
   { id: 'db-memory', name: '메모리 80% 초과', type: 'resource', agentId: 'infra_mock_db_01', metric: 'memory', operator: 'gt', threshold: 80, duration: 5, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['1'], createdAt: new Date(Date.now() - 10 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 10 * 86_400_000).toISOString() },
   // Checkout API 장애의 기록(incidentEventsMock)이 가리키는 규칙. 서버의 createMonitorDownRule과 같은 모양이다.
   { id: 'rule_uptime_mock_checkout', name: 'Checkout API 다운', type: 'service', serviceId: 'uptime_mock_checkout', metric: 'http_status', operator: 'gte', threshold: 400, duration: 3, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['1', '3'], createdAt: new Date(Date.now() - 12 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 12 * 86_400_000).toISOString() },
@@ -206,17 +205,20 @@ const historyMessages: Record<string, string> = {
   'redis-memory': 'Redis 메모리 사용량 > 256 MiB · 수신 즉시',
   'pgbouncer-waiting': 'PgBouncer 대기 클라이언트 > 20개 · 수신 즉시',
 };
-// 진행 중인 규칙 위반(demoBreach, b-1)이 시작한 때. 그 첫 알림이 장애 화면으로 이어진다.
-const demoBreachStart = Date.now() - 25 * 60_000;
+// 진행 중인 규칙 위반(demoBreaches)이 시작한 때. 그 첫 알림이 장애 화면으로 이어진다.
+// orders-api는 26분 전부터 실패가 늘고, 요청이 20건 쌓인 23분 전에 오류율이 처음 기준을 넘는다(demoData.test.ts가 요청과 비교한다).
+const BREACH_MINUTES = { 'db-memory': 25, 'orders-errors': 23 };
+const breachStart = (ruleId: keyof typeof BREACH_MINUTES) => Date.now() - BREACH_MINUTES[ruleId] * 60_000;
+const dbBreachStart = breachStart('db-memory'), ordersBreachStart = breachStart('orders-errors');
 // 발송한 [규칙, 몇 분 전]. 최근 24시간은 차트의 초과 시각·장애 시작과 같아야 한다(메트릭은 demoData.test.ts가 표본과 비교한다).
 // 차트가 보이지 않는 하루 전부터는 나머지 규칙이 다섯 시간마다 돌아가며 발송한다.
 const olderRules = ['direct-infra-cpu', 'api-p99', '1', 'db-memory', '3', 'orders-errors', 'billing-queue'];
 const demoSends: [ruleId: string, minutesAgo: number, failed?: boolean][] = [
-  ['rule_uptime_mock_checkout', 6 - 1 / 60], ['worker-queue', 22], ['orders-errors', 24], ['catalog-latency', 25], ['db-memory', 25 - 1 / 60],
+  ['rule_uptime_mock_checkout', 6 - 1 / 60], ['worker-queue', 22], ['orders-errors', 23 - 1 / 60], ['catalog-latency', 25], ['db-memory', 25 - 1 / 60],
   ['billing-memory', 35], ['pgbouncer-waiting', 170], ['billing-queue', 250], ['redis-memory', 815], ['2', 3 * 1440 - 1],
   ...Array.from({ length: 24 }, (_, i): [string, number, boolean] => [olderRules[i % olderRules.length], 26 * 60 + i * 300, i % 11 === 0]),
 ];
-const demoSendIncidents: Record<string, string> = { 'db-memory': 'b-1', rule_uptime_mock_checkout: '1001' };
+const demoSendIncidents: Record<string, string> = { 'db-memory': 'b-1', 'orders-errors': 'b-2', rule_uptime_mock_checkout: '1001' };
 const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<NotificationHistory, 'id'>[] => {
   const rule = mockAlertRules.find(row => row.id === ruleId)!;
   const createdAt = new Date(Date.now() - minutesAgo * 60_000).toISOString();
@@ -234,24 +236,32 @@ const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<Noti
     };
   });
 }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((row, i, rows): NotificationHistory => ({ ...row, id: rows.length - i }));
-const mockNotificationHistory: NotificationHistoryResponse = { items: historyItems, total: historyItems.length, limit: 25, offset: 0 };
-// 규칙 탭의 `최근 발동`은 발송 이력의 가장 최근 행과 같다(이력은 최신순).
-for (const rule of mockAlertRules) rule.lastTriggeredAt = mockNotificationHistory.items.find(row => row.ruleId === rule.id)?.createdAt;
+// 첫 시작(empty)은 이력이 없다. 정상 시나리오에는 진행 중인 장애와 위반이 없으므로 그것이 보낸 최근 1시간 발송도 없다.
+function scenarioHistory(scenario: MockScenario): NotificationHistory[] {
+  if (scenario === 'empty') return [];
+  const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+  return scenario === 'normal' ? historyItems.filter(row => row.createdAt < hourAgo) : historyItems;
+}
 
-const mockNotificationStats: NotificationStats = {
-  totalSent: mockNotificationHistory.items.filter(row => row.status === 'sent').length,
-  totalFailed: mockNotificationHistory.items.filter(row => row.status === 'failed').length,
-  successRate: mockNotificationHistory.items.filter(row => row.status === 'sent').length / mockNotificationHistory.total * 100,
-  byChannel: Object.fromEntries(mockChannels.map(channel => [channel.name, mockNotificationHistory.items.filter(row => row.channelId === channel.id && row.status === 'sent').length])),
-  byAlertType: Object.fromEntries(['resource', 'endpoint', 'api_request', 'otel_metric', 'log', 'system'].map(type => [type, mockNotificationHistory.items.filter(row => row.alertType === type && row.status === 'sent').length])),
-};
+function mockNotificationStats(scenario: MockScenario): NotificationStats {
+  const rows = scenarioHistory(scenario);
+  const sent = rows.filter(row => row.status === 'sent');
+  return {
+    totalSent: sent.length,
+    totalFailed: rows.length - sent.length,
+    successRate: rows.length ? sent.length / rows.length * 100 : 0,
+    byChannel: rows.length ? Object.fromEntries(mockChannels.map(channel => [channel.name, sent.filter(row => row.channelId === channel.id).length])) : {},
+    byAlertType: rows.length ? Object.fromEntries(['resource', 'endpoint', 'api_request', 'otel_metric', 'log', 'system'].map(type => [type, sent.filter(row => row.alertType === type).length])) : {},
+  };
+}
 
 // ?? API Requests ??????????????????????????????????????????????????????????????
 
 // 채널별 7일 발송·실패·최근 발송과 연결 규칙 수 — 서버의 /notifications/health와 같은 모양.
-function mockChannelHealth() {
+function mockChannelHealth(scenario: MockScenario) {
+  const history = scenarioHistory(scenario);
   return mockChannels.map(channel => {
-    const rows = mockNotificationHistory.items.filter(row => row.channelId === channel.id);
+    const rows = history.filter(row => row.channelId === channel.id);
     return {
       channelId: channel.id,
       lastSentAt: rows.find(row => row.status === 'sent')?.createdAt,
@@ -266,7 +276,7 @@ const now2 = Date.now();
 const s = (secondsAgo: number) => new Date(now2 - secondsAgo * 1000).toISOString();
 
 const mockApiRequests: ApiRequest[] = [
-  { id: 1, serviceId: '1', requestId: '01HV8QZXKAB1', method: 'POST',   path: '/api/v1/auth/login',        pathTemplate: '/api/v1/auth/login',        statusCode: 200, durationMs: 42,   clientIp: '10.0.0.5',  isError: false, traceId: mockTraceIds.apiGatewayAuth, spanId: '00f067aa0ba902b7', createdAt: s(30) },
+  { id: 1, serviceId: '1', requestId: '01HV8QZXKAB1', method: 'POST',   path: '/api/v1/auth/login',        pathTemplate: '/api/v1/auth/login',        statusCode: 504, durationMs: 5012, clientIp: '10.0.0.5',  isError: true,  error: 'upstream timeout', traceId: mockTraceIds.apiGatewayAuth, spanId: '00f067aa0ba902b7', createdAt: s(30) },
   { id: 2, serviceId: '1', requestId: '01HV8QZXKAC2', method: 'GET',    path: '/api/v1/users/42',          pathTemplate: '/api/v1/users/:id',         statusCode: 200, durationMs: 18,   clientIp: '10.0.0.12', isError: false, createdAt: s(90) },
   { id: 3, serviceId: '1', requestId: '01HV8QZXKAD3', method: 'PUT',    path: '/api/v1/users/7/profile',   pathTemplate: '/api/v1/users/:id/profile', statusCode: 422, durationMs: 35,   clientIp: '10.0.0.7',  isError: false, createdAt: s(200) },
   { id: 4, serviceId: '1', requestId: '01HV8QZXKAE4', method: 'DELETE', path: '/api/v1/orders/1a2b3c4d',  pathTemplate: '/api/v1/orders/:id',        statusCode: 500, durationMs: 312,  clientIp: '10.0.0.3',  isError: true,  error: 'deadlock detected', createdAt: s(400) },
@@ -293,18 +303,18 @@ const mockTraceDetails: Record<string, TraceDetail> = {
         name: 'POST /api/v1/auth/login',
         kind: 'SERVER',
         startUnixNano: ns(30),
-        endUnixNano: ns(30, 42),
-        durationMs: 42,
-        statusCode: 'OK',
+        endUnixNano: ns(30, 5012),
+        durationMs: 5012,
+        statusCode: 'ERROR',
+        statusMessage: 'upstream timeout',
         attributes: {
           'http.request.method': 'POST',
           'url.path': '/api/v1/auth/login',
-          'http.response.status_code': 200,
+          'http.response.status_code': 504,
           'http.request.header.content-type': ['application/json'],
           'http.request.header.user-agent': ['Mozilla/5.0 (demo)'],
           'http.request.header.authorization': '***',
           'http.response.header.content-type': ['application/json; charset=utf-8'],
-          'http.response.header.set-cookie': '***',
         },
         events: [
           {
@@ -314,8 +324,8 @@ const mockTraceDetails: Record<string, TraceDetail> = {
           },
           {
             name: 'response_body_masked',
-            timeUnixNano: ns(30, 42),
-            attributes: { body: '{"token":"***","expiresIn":3600,"role":"admin"}', body_size: 47, body_truncated: false, mask_applied: true },
+            timeUnixNano: ns(30, 5012),
+            attributes: { body: '{"error":"upstream_timeout","upstream":"auth.internal"}', body_size: 55, body_truncated: false, mask_applied: true },
           },
         ],
         resource: { 'service.name': 'api-gateway', 'deployment.environment': 'demo' },
@@ -331,8 +341,8 @@ const mockTraceDetails: Record<string, TraceDetail> = {
         name: 'POST auth.internal:8080/session',
         kind: 'CLIENT',
         startUnixNano: ns(30, 8),
-        endUnixNano: ns(30, 40),
-        durationMs: 32,
+        endUnixNano: ns(30, 5008),
+        durationMs: 5000,
         statusCode: 'ERROR',
         statusMessage: 'upstream timeout',
         attributes: {
@@ -610,10 +620,10 @@ function filterMockLogs(rows: LogEntry[], endpoint: string): LogEntry[] {
 }
 
 const mockAgentServiceLogs: LogEntry[] = [
-  { id: 101, serviceId: '', serviceName: 'api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.route': '/orders', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 30_000).toISOString() },
+  { id: 101, serviceId: '', serviceName: 'api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.route': '/api/v1/auth/login', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 25_000).toISOString() },
   { id: 102, serviceId: '', serviceName: 'api', level: 'warn',  message: 'Rate limit exceeded for client IP 203.0.113.42 — throttling to 10 req/s', source: 'otlp', metadata: { attributes: { 'http.route': '/users/:id', 'http.status_code': 429, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 180_000).toISOString() },
   { id: 103, serviceId: '', serviceName: 'api', level: 'info',  message: 'Server listening on :8080', source: 'otlp', metadata: { attributes: { 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 600_000).toISOString() },
-  { id: 104, serviceId: '', serviceName: 'api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.route': '/orders', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 395_000).toISOString() },
+  { id: 104, serviceId: '', serviceName: 'api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.route': '/api/v1/payments', 'http.status_code': 503, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 395_000).toISOString() },
 ];
 
 // limit/offset window the real handlers apply; total stays the unpaged count.
@@ -650,7 +660,7 @@ function filterMockRequests(rows: ApiRequest[], endpoint: string): ApiRequest[] 
 }
 
 const mockAgentServiceRequests: ApiRequest[] = [
-  { id: 201, serviceId: '', serviceName: 'api', requestId: 'r01', method: 'POST',   path: '/api/v1/auth/login',      pathTemplate: '/api/v1/auth/login',  statusCode: 200, durationMs: 42,  isError: false, traceId: mockTraceIds.apiGatewayAuth, createdAt: new Date(nowAgent - 30_000).toISOString() },
+  { id: 201, serviceId: '', serviceName: 'api', requestId: 'r01', method: 'POST',   path: '/api/v1/auth/login',      pathTemplate: '/api/v1/auth/login',  statusCode: 504, durationMs: 5012, isError: true, error: 'upstream timeout', traceId: mockTraceIds.apiGatewayAuth, createdAt: new Date(nowAgent - 30_000).toISOString() },
   { id: 202, serviceId: '', serviceName: 'api', requestId: 'r02', method: 'GET',    path: '/api/v1/users/42',        pathTemplate: '/api/v1/users/:id',   statusCode: 200, durationMs: 18,  isError: false, createdAt: new Date(nowAgent - 90_000).toISOString() },
   { id: 203, serviceId: '', serviceName: 'api', requestId: 'r03', method: 'POST',   path: '/api/v1/payments',        pathTemplate: '/api/v1/payments',    statusCode: 503, durationMs: 5001, isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, createdAt: new Date(nowAgent - 400_000).toISOString() },
   { id: 204, serviceId: '', serviceName: 'api', requestId: 'r04', method: 'GET',    path: '/api/v1/products',        pathTemplate: '/api/v1/products',    statusCode: 200, durationMs: 67,  isError: false, createdAt: new Date(nowAgent - 600_000).toISOString() },
@@ -762,6 +772,7 @@ function mockLogSummary(scenario: MockScenario, serverId = ''): LogServiceSummar
       ...scope,
       error: recent.filter(log => log.level === 'error').length,
       warn: recent.filter(log => log.level === 'warn').length,
+      errorLastHour: recent.filter(log => log.level === 'error' && Date.parse(log.createdAt) >= Date.now() - 3_600_000).length,
       latest: recent.find(log => log.level === 'error') ?? recent.find(log => log.level === 'warn'),
       lastReceivedAt: rows[0]?.createdAt,
       buckets: [...buckets.values()].sort((a, b) => a.time.localeCompare(b.time)),
@@ -1449,26 +1460,38 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
   return incidents.map(incident => ({ ...incident, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}` }));
 }
 
-// 자원 규칙 위반 하나(attention): db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었다. 알림 링크 화면이 인프라 추세를 보이는 예다.
-const demoBreachRule = mockAlertRules.find((r) => r.id === 'db-memory');
-const demoBreach = { id: 'b-1', hostId: 'infra_mock_db_01', name: 'db-primary-01', rule: demoBreachRule?.name ?? '', severity: demoBreachRule?.severity, message: '메모리 사용률 84.6% (기준 80%)', start: demoBreachStart };
-// 알림 규칙 표의 `발동 중`: 진행 중 위반이 있는 시나리오에서만 그 규칙이 발동 중이다(백엔드 firingSince).
-const firingRules = (scenario: MockScenario): Record<string, string> => scenario === 'normal' || scenario === 'empty' ? {} : { 'db-memory': new Date(demoBreach.start).toISOString() };
-let breachAck: Acknowledgement | undefined;
-function breachAckMock(ack: boolean, method: string, scenario: MockScenario): IncidentView {
-  if (scenario === 'normal' || scenario === 'empty') throw new ApiError('incident not found', 'NOT_FOUND', 404);
-  if (ack && method === 'POST') breachAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source: 'screen' };
-  if (ack && method === 'DELETE') breachAck = undefined;
-  const server = findServer(mockInfrastructureResources.find((row) => row.id === demoBreach.hostId)?.serverId);
-  return { id: demoBreach.id, kind: 'breach', targetName: demoBreach.name, targetId: demoBreach.hostId, targetPath: `/infrastructure/${demoBreach.hostId}`,
-    message: demoBreach.message, rule: demoBreach.rule, severity: demoBreach.severity, serverId: server?.id, serverName: server?.name,
-    startedAt: new Date(demoBreach.start).toISOString(), ack: breachAck };
+// 진행 중인 규칙 위반 둘(attention). db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었고(장애 화면이 인프라 추세를 보이는 예),
+// orders-api 오류율이 5%를 넘었다. 백엔드처럼 자원 규칙은 호스트로, API 요청 규칙은 규칙 이름과 발송 이력으로 잇는다(incident_ack.go).
+interface DemoBreach { id: string; ruleId: string; serverId?: string; targetId: string; targetName: string; targetPath: string; message: string; start: number; channels: string[]; ack?: Acknowledgement }
+const demoBreaches: DemoBreach[] = [
+  { id: 'b-1', ruleId: 'db-memory', serverId: mockInfrastructureResources.find(row => row.id === 'infra_mock_db_01')?.serverId, targetId: 'infra_mock_db_01', targetName: 'db-primary-01', targetPath: '/infrastructure/infra_mock_db_01', message: '메모리 사용률 84.6% (기준 80%)', start: dbBreachStart, channels: ['Ops Telegram'] },
+  { id: 'b-2', ruleId: 'orders-errors', serverId: mockObservedServices.find(row => row.id === 'observed_mock_orders')?.serverId, targetId: '-', targetName: 'Order API error rate', targetPath: '/alerts?tab=history', message: '오류율 11.5% (기준 5%)', start: ordersBreachStart, channels: ['#incidents Slack'] },
+];
+const activeBreaches = (scenario: MockScenario) => scenario === 'normal' || scenario === 'empty' ? [] : demoBreaches;
+const breachRule = (breach: DemoBreach) => mockAlertRules.find(rule => rule.id === breach.ruleId);
+
+// 알림 규칙 표의 `발동 중`(백엔드 firingSince): 진행 중 위반과, 복구 전인 업타임 규칙은 첫 알림부터다.
+function firingRules(scenario: MockScenario): Record<string, string> {
+  const outage = scenario !== 'empty' && outageApplies(outageMonitorId, scenario) && mockUptimeMonitors.some(monitor => monitor.id === outageMonitorId && monitor.isActive);
+  return Object.fromEntries([
+    ...activeBreaches(scenario).map(breach => [breach.ruleId, new Date(breach.start).toISOString()]),
+    ...(outage ? [['rule_uptime_mock_checkout', new Date(outageStart).toISOString()]] : []),
+  ]);
 }
-function breachEventsMock(): IncidentEvent[] {
+
+function breachAckMock(breach: DemoBreach, ack: boolean, method: string): IncidentView {
+  if (ack && method === 'POST') breach.ack ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source: 'screen' };
+  if (ack && method === 'DELETE') breach.ack = undefined;
+  const server = findServer(breach.serverId), rule = breachRule(breach);
+  return { id: breach.id, kind: 'breach', targetName: breach.targetName, targetId: breach.targetId, targetPath: breach.targetPath,
+    message: breach.message, rule: rule?.name ?? '', severity: rule?.severity, serverId: server?.id, serverName: server?.name,
+    startedAt: new Date(breach.start).toISOString(), ack: breach.ack };
+}
+function breachEventsMock(breach: DemoBreach): IncidentEvent[] {
   return [
-    { at: new Date(demoBreach.start).toISOString(), kind: 'start', message: demoBreach.message },
-    { at: new Date(demoBreach.start + 1000).toISOString(), kind: 'alert', rule: demoBreach.rule, channels: ['Ops Telegram'], note: '최초' },
-    ...(breachAck ? [{ at: breachAck.at, kind: 'ack' as const, ack: breachAck }] : []),
+    { at: new Date(breach.start).toISOString(), kind: 'start', message: breach.message },
+    { at: new Date(breach.start + 1000).toISOString(), kind: 'alert', rule: breachRule(breach)?.name, channels: breach.channels, note: '최초' },
+    ...(breach.ack ? [{ at: breach.ack.at, kind: 'ack' as const, ack: breach.ack }] : []),
   ];
 }
 
@@ -1489,7 +1512,8 @@ function incidentEventsMock(scenario: MockScenario): IncidentEvent[] {
 }
 
 function incidentAckMock(id: string, ack: boolean, method: string, scenario: MockScenario, body?: BodyInit | null): IncidentView {
-  if (id === demoBreach.id) return breachAckMock(ack, method, scenario);
+  const breach = activeBreaches(scenario).find(row => row.id === id);
+  if (breach) return breachAckMock(breach, ack, method);
   const monitor = scenarioMonitors(scenario).find(({ id: monitorId }) => monitorId === outageMonitorId);
   if (id !== String(outageIncidentId) || !monitor || monitor.status !== 'unhealthy') throw new ApiError('incident not found', 'NOT_FOUND', 404);
   const source = typeof body === 'string' && (JSON.parse(body) as { source?: string }).source === 'link' ? 'link' : 'screen';
@@ -1524,10 +1548,10 @@ function scenarioTimeline(scenario: MockScenario): TimelineIncident[] {
     startedAt: fixtureTime(incident.startedAt), endedAt: incident.endedAt ? fixtureTime(incident.endedAt) : undefined,
     durationSec: incident.durationSec, active: incident.active,
   }));
-  const breaches: TimelineIncident[] = scenario === 'normal' ? [] : [{
-    source: 'rule', targetName: demoBreach.name, targetPath: `/incidents/${demoBreach.id}`, startedAt: new Date(demoBreach.start).toISOString(),
-    durationSec: Math.round((Date.now() - demoBreach.start) / 1000), active: true, message: demoBreach.message, ack: breachAck, rule: demoBreach.rule, severity: demoBreach.severity,
-  }];
+  const breaches = activeBreaches(scenario).map((breach): TimelineIncident => ({
+    source: 'rule', targetName: findServer(breach.serverId)?.name ?? breach.targetName, targetPath: `/incidents/${breach.id}`, startedAt: new Date(breach.start).toISOString(),
+    durationSec: Math.round((Date.now() - breach.start) / 1000), active: true, message: breach.message, ack: breach.ack, rule: breachRule(breach)?.name, severity: breachRule(breach)?.severity,
+  }));
   return [...uptime, ...docker, ...breaches].filter(incident => new Date(incident.startedAt).getTime() >= nowAgent - 7 * 86_400_000)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
@@ -1681,7 +1705,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/api-tokens')) return apiTokensMock(endpoint, method, body) as T;
   if (endpoint.startsWith('/audit')) return auditMock(endpoint) as T;
   const timelineRoute = endpoint.match(/^\/incidents\/([^/?]+)\/timeline$/);
-  if (timelineRoute) return (timelineRoute[1] === String(outageIncidentId) ? incidentEventsMock(scenario) : timelineRoute[1] === demoBreach.id ? breachEventsMock() : []) as T;
+  if (timelineRoute) {
+    const breach = activeBreaches(scenario).find(row => row.id === timelineRoute[1]);
+    return (timelineRoute[1] === String(outageIncidentId) ? incidentEventsMock(scenario) : breach ? breachEventsMock(breach) : []) as T;
+  }
   const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
   if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
@@ -2283,7 +2310,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/agents')) return scenarioAgents(scenario) as T;
 
   // 첫 시작(empty)은 채널·이력이 없고 규칙은 시드되는 시스템 규칙 하나다(A-20).
-  if (endpoint.startsWith('/notifications/health')) return (scenario === 'empty' ? [] : mockChannelHealth()) as T;
+  if (endpoint.startsWith('/notifications/health')) return (scenario === 'empty' ? [] : mockChannelHealth(scenario)) as T;
   if (endpoint.startsWith('/notifications')) return (scenario === 'empty' ? mockChannels.filter(channel => createdInSession.has(channel.id)) : mockChannels).map(channel => ({ ...channel })) as T;
 
   // /hosts/:id/system/info
@@ -2298,25 +2325,24 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     return (rule ? { ...rule } : null) as T;
   }
   if (endpoint === '/alert-rules') {
-    const firing = firingRules(scenario);
+    const firing = firingRules(scenario), history = scenarioHistory(scenario);
     return (scenario === 'empty' ? mockAlertRules.filter(rule => rule.isSystem || createdInSession.has(rule.id)) : mockAlertRules)
-      .map(rule => ({ ...rule, firingSince: rule.isEnabled ? firing[rule.id] : undefined })) as T;
+      .map(rule => ({ ...rule, firingSince: rule.isEnabled ? firing[rule.id] : undefined,
+        // 규칙 탭의 `최근 발동`은 발송 이력의 가장 최근 행과 같다(이력은 최신순).
+        lastTriggeredAt: history.find(row => row.ruleId === rule.id)?.createdAt })) as T;
   }
 
-  if (endpoint.startsWith('/notification-history/stats')) return (scenario === 'empty' ? { totalSent: 0, totalFailed: 0, successRate: 0, byChannel: {}, byAlertType: {} } : mockNotificationStats) as T;
-  if (endpoint.startsWith('/notification-history') && scenario === 'empty') return { items: [], total: 0, limit: 25, offset: 0 } as T;
+  if (endpoint.startsWith('/notification-history/stats')) return mockNotificationStats(scenario) as T;
   if (endpoint.startsWith('/notification-history')) {
     const query = new URLSearchParams(endpoint.split('?')[1]);
-    const rows = mockNotificationHistory.items.filter(row =>
+    const rows = scenarioHistory(scenario).filter(row =>
       (!query.get('channel_id') || row.channelId === query.get('channel_id'))
       && (!query.get('alert_type') || query.get('alert_type')!.split(',').includes(row.alertType))
       && (!query.get('status') || row.status === query.get('status'))
       && (!query.get('q') || row.message.toLowerCase().includes(query.get('q')!.toLowerCase()))
       && (!query.get('from') || row.createdAt >= query.get('from')!)
       && (!query.get('to') || row.createdAt <= query.get('to')!));
-    const { data, total } = pageMockRows(rows, endpoint);
-    // 정상 시나리오에는 진행 중인 위반이 없다(장애 화면이 404다): 행을 장애로 잇지 않는다.
-    const items = scenario === 'normal' ? data.map(({ incidentId: _incidentId, ...row }) => row) : data;
+    const { data: items, total } = pageMockRows(rows, endpoint);
     return { items, total, limit: Number(query.get('limit') ?? 100), offset: Number(query.get('offset') ?? 0) } as T;
   }
 

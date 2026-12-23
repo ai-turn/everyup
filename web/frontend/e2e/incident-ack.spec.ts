@@ -74,10 +74,14 @@ test('the alert link page shows how it went wrong: the record and the trend', as
 
 test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {
   await page.goto('./alerts?tab=rules');
-  const firstRule = page.getByRole('table', { name: '알림 규칙 표' }).getByRole('row').nth(1);
-  await expect(firstRule).toContainText('메모리 80% 초과');
-  await expect(firstRule).toContainText('발동 중');
-  await expect(firstRule.getByRole('link', { name: /db-primary-01/ })).toHaveAttribute('href', /\/servers\/[^/]+\/infrastructure$/);
+  const rules = page.getByRole('table', { name: '알림 규칙 표' });
+  // 발동 중인 규칙이 맨 위이고 최근에 발동한 것부터다: 업타임 다운 → 오류율 → 메모리.
+  for (const [index, name] of ['Checkout API 다운', 'Order API error rate', '메모리 80% 초과'].entries()) {
+    await expect(rules.getByRole('row').nth(index + 1)).toContainText(name);
+    await expect(rules.getByRole('row').nth(index + 1)).toContainText('발동 중');
+  }
+  await expect(rules.getByRole('row').nth(4)).not.toContainText('발동 중');
+  await expect(rules.getByRole('row').nth(3).getByRole('link', { name: /db-primary-01/ })).toHaveAttribute('href', /\/servers\/[^/]+\/infrastructure$/);
 
   await page.getByRole('tab', { name: /^발송 이력/ }).click();
   const incident = page.getByRole('link', { name: '메모리 80% 초과', exact: true }).first();
