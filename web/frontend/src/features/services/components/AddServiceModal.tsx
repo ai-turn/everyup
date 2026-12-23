@@ -29,7 +29,7 @@ import { QUICKSTART_URL } from '../../../components/layout/DemoHelpLinks';
 import { formatClock } from '../../../utils/incidentFormat';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { focusFirstCapability, noCapabilitySelected } from '../setupGuide';
-import { APPLY_SCOPE, DOCKER_CAPABILITY_NAME, DOCKER_INSTALL } from '../../connections/connectCopy';
+import { APPLY_SCOPE, DATA_ORDER, DOCKER_CAPABILITY_NAME, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { Check, ChevronDown, CircleCheck, Plus, RefreshCw, Terminal, Timer, X } from 'lucide-react';
 
 interface Props {
@@ -93,13 +93,13 @@ const PROFILE_OPTIONS: { label: string; value: AgentProfileKind }[] = [
   { label: '사용자 지정', value: 'custom' },
 ];
 
-const CAPABILITY_OPTIONS: { capability: AgentCollectionCapability; label: string; description: string }[] = [
-  { capability: 'uptime', label: DOCKER_CAPABILITY_NAME.uptime, description: '컨테이너 실행 상태와 응답 확인 결과를 수집합니다.' },
-  { capability: 'logs', label: DOCKER_CAPABILITY_NAME.logs, description: 'Docker stdout·stderr 로그를 읽습니다.' },
-  { capability: 'infrastructure', label: DOCKER_CAPABILITY_NAME.infrastructure, description: '호스트 CPU·메모리·디스크를 수집합니다.' },
-  { capability: 'api', label: DOCKER_CAPABILITY_NAME.api, description: 'eBPF Observer(privileged 컨테이너)로 API 요청을 수집합니다.' },
-  { capability: 'metrics', label: DOCKER_CAPABILITY_NAME.metrics, description: 'OpenTelemetry 메트릭을 받을 수 있게 합니다.' },
-];
+const CAPABILITY_DESCRIPTION: Record<AgentCollectionCapability, string> = {
+  uptime: '컨테이너 실행 상태와 응답 확인 결과를 수집합니다.',
+  api: 'eBPF Observer(privileged 컨테이너)로 API 요청을 수집합니다.',
+  logs: 'Docker stdout·stderr 로그를 읽습니다.',
+  metrics: 'OpenTelemetry 메트릭을 받을 수 있게 합니다.',
+  infrastructure: '호스트 CPU·메모리·디스크를 수집합니다.',
+};
 
 /** 수집 범위(전체·기본·사용자 지정). 설치 대화 상자와 서버 추가 패널이 같은 선택을 쓴다. */
 export function DockerProfileFields({
@@ -123,9 +123,7 @@ export function DockerProfileFields({
     if (enabled) next.add(capability);
     else next.delete(capability);
     if (capability === 'logs' || capability === 'api') next.add('uptime');
-    onCustomCapabilitiesChange(CAPABILITY_OPTIONS
-      .map((option) => option.capability)
-      .filter((option) => next.has(option)));
+    onCustomCapabilitiesChange(DATA_ORDER.filter((option) => next.has(option)));
   };
   const uptimeRequired = customCapabilities.includes('logs') || customCapabilities.includes('api');
 
@@ -148,20 +146,20 @@ export function DockerProfileFields({
       {emptyError && <p id={errorId} role="alert" className="type-body text-crit-text">수집할 기능을 하나 이상 켜세요</p>}
       {profileKind === 'custom' && (
         <div role="group" data-capability-toggles aria-label="사용자 지정 수집 기능" aria-describedby={emptyError ? errorId : undefined} className="-mx-3 [&_[role=switch]]:scroll-mt-16">
-          {CAPABILITY_OPTIONS.map((option) => {
-            const checked = customCapabilities.includes(option.capability);
-            const disabled = option.capability === 'uptime' && uptimeRequired;
+          {DATA_ORDER.map((capability) => {
+            const checked = customCapabilities.includes(capability);
+            const disabled = capability === 'uptime' && uptimeRequired;
             // 토글(20px)이 제목 줄 높이(20px)와 같아 위로 맞추면 첫 줄에 선다. 제목 → 설명은 OptionText의 4px.
             return (
-              <div key={option.capability} className="flex items-start gap-3 px-3 py-2.5">
+              <div key={capability} className="flex items-start gap-3 px-3 py-2.5">
                 <Toggle
                   checked={checked}
-                  onChange={(enabled) => toggleCapability(option.capability, enabled)}
+                  onChange={(enabled) => toggleCapability(capability, enabled)}
                   disabled={disabled}
-                  ariaLabel={`${option.label} 수집`}
+                  ariaLabel={`${DOCKER_CAPABILITY_NAME[capability]} 수집`}
                   title={disabled ? '로그 또는 API 요청 수집에 필요합니다' : undefined}
                 />
-                <OptionText title={option.label} description={option.description} />
+                <OptionText title={DOCKER_CAPABILITY_NAME[capability]} description={CAPABILITY_DESCRIPTION[capability]} />
               </div>
             );
           })}

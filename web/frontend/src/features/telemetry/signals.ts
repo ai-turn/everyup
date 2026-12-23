@@ -1,10 +1,14 @@
 import type { CollectionStatus } from '../../components/common';
 import type { ObservedService, SignalReceipt, TelemetrySignal } from '../../services/api';
-import { SIGNAL_TARGET, connectName } from '../connections/connectCopy';
+import { DATA_ORDER, SIGNAL_TARGET, connectName } from '../connections/connectCopy';
 
 /** 화면에 쓰는 데이터 유형 이름 (DESIGN.md §9: signal → 데이터 유형). 연결 버튼과 같은 이름이다: traces는 `API 요청`. */
 export const signalLabel = (signal: string) => signal in SIGNAL_TARGET ? connectName(SIGNAL_TARGET[signal as keyof typeof SIGNAL_TARGET]) : signal;
-export const signalList = (signals: string[]) => signals.map(signalLabel).join(', ');
+/** 여러 데이터 유형의 이름. 저장된 순서와 상관없이 화면 순서(DATA_ORDER)다. */
+export const signalList = (signals: string[]) => {
+  const rank = (signal: string) => DATA_ORDER.indexOf(SIGNAL_TARGET[signal as keyof typeof SIGNAL_TARGET]);
+  return [...signals].sort((a, b) => rank(a) - rank(b)).map(signalLabel).join(', ');
+};
 
 /**
  * 서버 탭의 앱 제거 액션. 다른 데이터 유형도 받는 앱이라면 이 탭의 연결만 끊는다 —

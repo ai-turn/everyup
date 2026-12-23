@@ -198,11 +198,18 @@ describe('Docker Collector capabilities and container failures', () => {
     expect(loaded.containersUnknown).toBe(false);
   });
 
-  it('keeps the container name apart from the raw Docker error', () => {
+  // 배너 문장이다. 경과는 백엔드가 준 값만 쓰고, 개요 표는 원인(detail)과 경과(elapsed)를 따로 쓴다.
+  it.each([
+    [{ lastError: 'dial tcp: refused', outageSec: 720 }, 'web 응답 없음, 12분째: dial tcp: refused', '12분'],
+    [{ outageSec: 720 }, 'web 응답 없음, 12분째', '12분'],
+    [{ lastError: 'dial tcp: refused' }, 'web 응답 없음: dial tcp: refused', undefined],
+    [{}, 'web 응답 없음', undefined],
+  ])('names a container outage with its duration and raw error: %o', (changes, text, elapsed) => {
     const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment],
-      services: [{ agentId: 'agent_1', agentName: 'prod-server', key: 'web', name: 'web', checkType: 'http', endpoint: '', healthy: false, seen: true, lastError: 'dial tcp: refused' }] as never });
-    expect(row.cause?.text).toBe('web 응답 없음: dial tcp: refused');
-    expect(row.issues[0].detail).toBe('응답 없음');
+      services: [{ agentId: 'agent_1', agentName: 'prod-server', key: 'web', name: 'web', checkType: 'http', endpoint: '', healthy: false, seen: true, ...changes }] as never });
+    expect(row.cause?.text).toBe(text);
+    expect(row.issues[0]).toMatchObject({ text, detail: '응답 없음' });
+    expect(row.issues[0].elapsed).toBe(elapsed);
   });
 
   it('lists the outage before what only needs attention, whatever the target kind', () => {

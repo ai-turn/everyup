@@ -7,6 +7,7 @@ import { useModalDialog } from '../../../hooks/useModalDialog';
 import { api, type AgentCollectionCapability, type ConnectedAgent } from '../../../services/api';
 import type { CollectorSetupStatus } from '../../../services/api/agents';
 import { getErrorMessage } from '../../../utils/errors';
+import { enabledCapabilities } from '../setupGuide';
 import { useSetupStatus } from '../useSetupStatus';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
@@ -73,7 +74,7 @@ function CapabilityStatus({ status, statusError, capability }: {
   if (!status) return <p className="type-body text-text-muted">수집 설정 확인 중…</p>;
   const enabled = status.profile.capabilities.includes(capability);
   return <>
-    <p className="type-body text-text-muted">{status.connected ? '최근 Docker Collector 통신 확인됨' : '최근 Docker Collector 통신 없음'} · 현재 선택: {status.profile.capabilities.map(item => labels[item]).join(', ')}</p>
+    <p className="type-body text-text-muted">{status.connected ? '최근 Docker Collector 통신 확인됨' : '최근 Docker Collector 통신 없음'} · 현재 선택: {enabledCapabilities(status).map(item => labels[item]).join(', ')}</p>
     {enabled ? <>
       <p className="type-body text-text">이미 선택된 기능입니다. 데이터 수신 기록을 확인하세요.</p>
       <ReceiptPanel signals={status.signals} expected={[capability === 'api' ? 'traces' : capability]} />

@@ -12,6 +12,8 @@ export const ruleSchema = z.object({
     agentId: z.string().optional(),
     serviceKey: z.string().optional(),
     serviceId: z.string().optional(),
+    // 고른 대상이 새 카테고리·지표와 맞지 않아 비워진 상태. 빈 대상은 `전체`라는 뜻이라 따로 둔다. 저장하지 않는다.
+    targetUnset: z.boolean(),
     operator: z.enum(['gt', 'gte', 'lt', 'lte', 'eq']),
     // 빈 칸은 null이다(numberField). 숫자가 아니면 이 메시지가 나온다.
     threshold: z.number({ error: '임계값을 입력하세요' }).min(0, '0 이상으로 입력하세요'),
@@ -29,11 +31,16 @@ export const ruleSchema = z.object({
     // 교차 필드 검사는 다른 칸이 틀려도 함께 돌린다(when). 그래야 첫 제출에서 모든 인라인 오류가 한 번에 보인다.
     .refine(data => data.ruleCategory !== 'metric' || !!data.metricName?.trim(), { path: ['metricName'], message: '메트릭 이름을 입력하세요', when: () => true })
     // A window over every service at once would let one noisy service hide another.
-    .refine(data => data.ruleCategory !== 'request' || !!data.serviceKey || !!data.serviceId, { path: ['serviceKey'], message: '대상을 선택하세요', when: () => true })
+    .refine(data => !targetMissing(data), { path: ['serviceKey'], message: '대상을 선택하세요', when: () => true })
     // 서버와 같은 범위: 1분~24시간(models.RepeatError).
     .refine(data => !data.repeatOn || data.ruleCategory !== 'endpoint' || repeatIntervalSec(data) <= 86400, { path: ['repeatEvery'], message: '24시간 이하로 입력하세요', when: () => true })
     // 업타임의 연속 체크 횟수는 1~20이다(서버 범위). 다른 규칙의 1~60과 같은 메시지를 쓰면 21을 넣고도 이유를 알 수 없었다(alerts#29).
     .refine(data => data.ruleCategory !== 'endpoint' || !(data.duration > 20), { path: ['duration'], message: '1~20 사이로 입력하세요', when: () => true });
+
+/** 대상을 아직 골라야 하는가. 비워진 상태(targetUnset)는 대상이나 `전체`를 고르면 풀린다. */
+export function targetMissing(data: { ruleCategory: string; targetUnset: boolean; serviceKey?: string; serviceId?: string }): boolean {
+    return data.targetUnset || (data.ruleCategory === 'request' && !data.serviceKey && !data.serviceId);
+}
 
 /** 반복 주기(초). 꺼져 있으면 0. */
 export function repeatIntervalSec(data: { repeatOn: boolean; repeatEvery: number | null; repeatUnit: 'min' | 'hour' }): number {
@@ -91,6 +98,18 @@ export function directSignalFor(category: RuleCategory, metric: RuleMetric): Tel
     return null;
 }
 
+/** 지금 고른 대상을 새 카테고리·지표에서도 고를 수 있는가. 대상 선택지(ServiceTargetSelect)와 같은 조건이다. */
+export function canKeepTarget(values: RuleFormValues, category: RuleCategory, metric: RuleMetric, names: TargetNames): boolean {
+    const certOnly = metric === 'cert_days_left';
+    const signal = directSignalFor(category, metric);
+    // 선택지가 그대로면 이름 목록을 보지 않는다. 목록을 받지 못했어도 고른 대상을 지우지 않는다.
+    if (category === values.ruleCategory && (metric === values.metric || (!certOnly && signal === directSignalFor(values.ruleCategory, values.metric)))) return true;
+    if (category === 'resource' || values.ruleCategory === 'resource') return false;
+    if (!values.serviceId) return !!values.serviceKey && !certOnly;
+    if (category === 'endpoint') return names.uptimeMonitors.some(monitor => monitor.id === values.serviceId && (!certOnly || monitor.type === 'http'));
+    return !!signal && !!names.directServices.find(service => service.id === values.serviceId)?.signals.includes(signal);
+}
+
 /** 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 카테고리를 고른다. */
 export function categoryForSignals(signals: readonly TelemetrySignal[]): RuleCategory {
     return signals.includes('metrics') ? 'metric' : signals.includes('traces') ? 'request' : 'log';
@@ -116,7 +135,7 @@ export function initialFormValues(initial?: AlertRuleFormInitial): RuleFormValue
     const metric = CATEGORY_METRIC[ruleCategory];
     const preset = recommendedValues(metric);
     return {
-        name: '', ruleCategory, metric, metricName: '', agentId: '', serviceKey: '', serviceId: '',
+        name: '', ruleCategory, metric, metricName: '', agentId: '', serviceKey: '', serviceId: '', targetUnset: false,
         operator: preset.operator, threshold: preset.threshold, duration: preset.duration ?? 1,
         severity: 'warning', cooldown: 300, channelIds: [],
         repeatOn: false, repeatEvery: 10, repeatUnit: 'min', repeatMax: 6,
@@ -138,6 +157,7 @@ export function ruleToFormValues(rule: AlertRule): RuleFormValues {
         agentId: rule.agentId ?? '',
         serviceKey: rule.serviceKey ?? '',
         serviceId: rule.serviceId ?? '',
+        targetUnset: false,
         operator: rule.operator,
         threshold: rule.threshold,
         duration: rule.duration,
@@ -217,8 +237,8 @@ const OPERATOR_WORDS: Record<RuleFormValues['operator'], string> = { gt: '초과
 export function previewSentence(values: RuleFormValues, targetLabel: string, channels: NotificationChannel[]): string {
     const { ruleCategory: category, metric, threshold, duration, operator, channelIds } = values;
     const metricLabel = category === 'metric' ? (values.metricName || '메트릭') : METRIC_LABELS[metric];
-    // 업타임 외의 API 요청 규칙은 대상이 있어야 한다. 대상 없이 이어 붙이면 `대상 선택 필요에서 …`처럼 문장이 깨졌다(alerts#33).
-    if (category === 'request' && !values.serviceKey && !values.serviceId) return '대상을 고르면 조건이 여기에 보입니다.';
+    // API 요청 규칙과 대상이 비워진 규칙은 대상을 골라야 한다. 대상 없이 이어 붙이면 `대상 선택 필요에서 …`처럼 문장이 깨졌다(alerts#33).
+    if (targetMissing(values)) return '대상을 고르면 조건이 여기에 보입니다.';
     const thresholdText = threshold === null ? '임계값'
         : metric === 'log_level' ? (LOG_LEVEL_NAMES[threshold] ?? String(threshold))
         : `${threshold}${thresholdUnit(category, metric)}`;
@@ -239,18 +259,21 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
 /** 미리보기 문장의 주어인 대상 이름. 대상 선택지와 같은 라벨을 쓴다. */
 export function formTargetLabel(values: RuleFormValues, names: TargetNames): string {
     const { ruleCategory: category, agentId, serviceKey, serviceId } = values;
+    if (targetMissing(values)) return '대상 선택 필요';
     if (category === 'resource') {
         if (!agentId) return ALL_TARGETS_LABEL.resource;
         const resource = names.infrastructureResources.find(row => row.id === agentId);
         return resource ? directTargetLabel(resource, names.servers) : names.agents.find(a => a.id === agentId)?.name ?? agentId;
     }
-    const direct = category === 'endpoint'
-        ? names.uptimeMonitors.find(monitor => monitor.id === serviceId)
-        : names.directServices.find(service => service.id === serviceId);
-    if (direct) return directTargetLabel(direct, names.servers);
+    if (serviceId) {
+        const direct = names.uptimeMonitors.find(monitor => monitor.id === serviceId) ?? names.directServices.find(service => service.id === serviceId);
+        // 이름을 찾지 못해도 `전체`라고 하지 않는다. 저장되는 범위는 이 대상 하나다.
+        return direct ? directTargetLabel(direct, names.servers) : serviceId;
+    }
     if (agentId && serviceKey) {
         const container = names.agentServices.find(s => s.agentId === agentId && s.key === serviceKey);
         return container ? containerLabel(container, names.agents, names.servers) : serviceKey;
     }
-    return category === 'request' ? '대상 선택 필요' : ALL_TARGETS_LABEL[category];
+    // 대상이 필수인 API 요청은 위(targetMissing)에서 끝났다.
+    return category === 'request' ? '' : ALL_TARGETS_LABEL[category];
 }

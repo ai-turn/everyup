@@ -14,7 +14,7 @@ import { SeverityBadge } from './SeverityBadge';
 import { api, type NotificationChannel } from '../../../services/api';
 import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
 import {
-    ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, deliveredChannels, directSignalFor,
+    ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, deliveredChannels, directSignalFor, formTargetLabel,
     isServiceCategory, messageVariables, numberField, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
 } from '../alertRuleModel';
 
@@ -65,6 +65,9 @@ const CATEGORIES = [
     { value: 'resource' as const, label: '인프라', icon: Cpu },
 ];
 
+/** 고른 대상이 비워진 상태의 선택지 값. 빈 값은 `전체`다. */
+const UNSET = ':::unset';
+
 type TargetOption = { value: string; label: string };
 const byLabel = (a: TargetOption, b: TargetOption) => a.label.localeCompare(b.label, 'ko');
 
@@ -76,6 +79,12 @@ function targetGroups(docker: TargetOption[], direct: TargetOption[]) {
             {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
         </optgroup>
     ));
+}
+
+// 고른 대상이 선택지에 없으면(지워짐, 목록 조회 실패) 그 대상을 선택지로 더한다. 없으면 공용 Select가 첫 선택지(`전체`)를 보인다.
+function currentOption(value: string, options: TargetOption[], values: RuleFormValues, names: TargetNames) {
+    if (!value || value === UNSET || options.some(option => option.value === value)) return null;
+    return <option value={value}>{formTargetLabel(values, names)}</option>;
 }
 
 /** 서비스 대상(업타임·API 요청·로그·메트릭) 선택. 값은 `agentId:::serviceKey` 또는 `direct:::serviceId`다. */
@@ -92,7 +101,12 @@ function ServiceTargetSelect({ form, values, revalidate, names, ...aria }: StepP
     const direct = [...(signal ? names.directServices.filter(service => service.signals.includes(signal)) : []), ...monitors]
         .map(target => ({ value: `direct:::${target.id}`, label: directTargetLabel(target, names.servers) })).sort(byLabel);
 
+    const unset = values.targetUnset && category !== 'request';
+    const value = unset ? UNSET : serviceId ? `direct:::${serviceId}` : agentId && serviceKey ? `${agentId}:::${serviceKey}` : '';
+
     const select = (val: string) => {
+        // API 요청의 빈 선택지는 `대상 선택`이다. 카테고리를 바꿔도 `전체`가 되지 않게 한다.
+        setValue('targetUnset', !val && category === 'request');
         if (!val) { setValue('agentId', ''); setValue('serviceId', ''); setValue('serviceKey', '', revalidate); return; }
         const [scope, key] = val.split(':::');
         if (scope === 'direct') { setValue('serviceId', key); setValue('agentId', ''); setValue('serviceKey', '', revalidate); }
@@ -102,26 +116,31 @@ function ServiceTargetSelect({ form, values, revalidate, names, ...aria }: StepP
     return (
         <Select
             {...aria}
-            value={serviceId ? `direct:::${serviceId}` : agentId && serviceKey ? `${agentId}:::${serviceKey}` : ''}
+            value={value}
             onChange={e => select(e.target.value)}
         >
+            {unset && <option value={UNSET}>대상 선택</option>}
             <option value="">{category === 'request' ? '대상 선택' : ALL_TARGETS_LABEL[category]}</option>
+            {currentOption(value, [...docker, ...direct], values, names)}
             {targetGroups(docker, direct)}
         </Select>
     );
 }
 
-function ResourceTargetSelect({ form, values, names, ...aria }: StepProps & { names: TargetNames } & FieldAria) {
+function ResourceTargetSelect({ form, values, revalidate, names, ...aria }: StepProps & { names: TargetNames } & FieldAria) {
     const option = (resource: TargetNames['infrastructureResources'][number]) => ({ value: resource.id, label: directTargetLabel(resource, names.servers) });
     const docker = names.infrastructureResources.filter(resource => resource.adapter !== 'otel-collector').map(option).sort(byLabel);
     const direct = names.infrastructureResources.filter(resource => resource.adapter === 'otel-collector').map(option).sort(byLabel);
+    const value = values.targetUnset ? UNSET : values.agentId ?? '';
     return (
         <Select
             {...aria}
-            value={values.agentId ?? ''}
-            onChange={e => { form.setValue('agentId', e.target.value); form.setValue('serviceKey', ''); }}
+            value={value}
+            onChange={e => { form.setValue('targetUnset', false); form.setValue('agentId', e.target.value); form.setValue('serviceKey', '', revalidate); }}
         >
+            {values.targetUnset && <option value={UNSET}>대상 선택</option>}
             <option value="">{ALL_TARGETS_LABEL.resource}</option>
+            {currentOption(value, [...docker, ...direct], values, names)}
             {targetGroups(docker, direct)}
         </Select>
     );
@@ -188,7 +207,7 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
     const { errors } = form.formState;
     const category = values.ruleCategory;
     const isMetric = category === 'metric';
-    const isRequest = category === 'request';
+    const targetRequired = category === 'request' || values.targetUnset;
     return (
         <FormStep n={1} title="대상">
             <Field label="카테고리">
@@ -214,9 +233,9 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
                 <Field
                     htmlFor="rule-target"
                     label="대상"
-                    required={isRequest}
+                    required={targetRequired}
                     error={errors.serviceKey?.message}
-                    hint={isRequest ? null : !values.agentId && !values.serviceId ? '비우면 모든 대상에 적용합니다' : null}
+                    hint={targetRequired ? null : !values.agentId && !values.serviceId ? '비우면 모든 대상에 적용합니다' : null}
                 >
                     {isServiceCategory(category) ? <ServiceTargetSelect {...props} id="rule-target" /> : <ResourceTargetSelect {...props} id="rule-target" />}
                 </Field>

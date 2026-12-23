@@ -326,3 +326,79 @@ func TestAllAgentIncidentsGroupByAgentAndKey(t *testing.T) {
 		t.Fatalf("scoped query leaked other agents: %+v", scoped)
 	}
 }
+
+// The service list, the timeline and the container page must name one outage length:
+// the first failed check after the last healthy one, even when it began before the window.
+func TestServiceListOutageMatchesActiveIncident(t *testing.T) {
+	openTestDB(t)
+
+	repo := database.NewAgentRepository()
+	now := time.Now()
+	for _, id := range []string{"agent-a", "agent-b"} {
+		if err := repo.CreateAgent(models.Agent{ID: id, Name: id, LastSeenAt: now}, "hash-"+id, "enc"); err != nil {
+			t.Fatalf("CreateAgent %s: %v", id, err)
+		}
+	}
+	day := 24 * time.Hour
+	// down and flap share the check times; agent-b has the same key and stays healthy.
+	for _, s := range []struct {
+		ago                time.Duration
+		down, flap, silent bool
+	}{
+		{11 * day, true, false, false},
+		{10 * day, false, false, false},
+		{3 * time.Hour, false, true, false},
+		{2 * time.Hour, false, false, false},
+		{time.Minute, false, false, false},
+	} {
+		at := now.Add(-s.ago)
+		if err := repo.UpsertServices("agent-a", at, []models.AgentService{
+			{Key: "down", Name: "down", Healthy: s.down}, {Key: "flap", Name: "flap", Healthy: s.flap}, {Key: "never", Name: "never", Healthy: s.silent},
+		}); err != nil {
+			t.Fatalf("UpsertServices agent-a: %v", err)
+		}
+		if err := repo.UpsertServices("agent-b", at, []models.AgentService{{Key: "down", Name: "down", Healthy: true}}); err != nil {
+			t.Fatalf("UpsertServices agent-b: %v", err)
+		}
+	}
+	// No recorded check: the start is unknown, not guessed.
+	if _, err := database.DB.Exec(`DELETE FROM agent_service_history WHERE key = 'never'`); err != nil {
+		t.Fatalf("delete history: %v", err)
+	}
+
+	services, err := repo.GetAllServicesFlat()
+	if err != nil {
+		t.Fatalf("GetAllServicesFlat: %v", err)
+	}
+	got := map[string]*int64{}
+	for _, s := range services {
+		got[s.AgentID+"/"+s.Key] = s.OutageSec
+	}
+	if len(got) != 4 || got["agent-b/down"] != nil || got["agent-a/never"] != nil {
+		t.Fatalf("a healthy service or one without checks has an outage: %+v", services)
+	}
+	for key, want := range map[string]time.Duration{"down": 10 * day, "flap": 2 * time.Hour} {
+		sec := got["agent-a/"+key]
+		if sec == nil || *sec < int64(want.Seconds()) || *sec > int64(want.Seconds())+60 {
+			t.Fatalf("%s outage = %v, want about %v", key, sec, want)
+		}
+	}
+
+	incidents, err := repo.GetAllAgentIncidents(7, 20)
+	if err != nil {
+		t.Fatalf("GetAllAgentIncidents: %v", err)
+	}
+	active := 0
+	for _, in := range incidents {
+		if !in.Active {
+			continue
+		}
+		active++
+		if sec := got[in.AgentID+"/"+in.Key]; sec == nil || in.DurationSec < *sec || in.DurationSec > *sec+60 {
+			t.Fatalf("%s incident lasts %d, the list says %v", in.Key, in.DurationSec, sec)
+		}
+	}
+	if active != 2 {
+		t.Fatalf("active incidents = %d, want 2: %+v", active, incidents)
+	}
+}

@@ -8,7 +8,7 @@ import { Textarea } from '../../../components/common';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
 import { useTargetNames } from '../ruleDisplay';
 import {
-    CATEGORY_METRIC, categoryForSignals, directSignalFor, formTargetLabel, initialFormValues, previewSentence, recommendedValues,
+    CATEGORY_METRIC, canKeepTarget, categoryForSignals, formTargetLabel, initialFormValues, previewSentence, recommendedValues,
     ruleSchema, ruleToFormValues, toRulePayload, type AlertRuleFormInitial, type RuleCategory, type RuleFormValues, type RuleMetric, type ValidRuleValues,
 } from '../alertRuleModel';
 import { ChannelToggleList, ConditionStep, NotifyStep, RulePreview, TargetStep } from './AlertRuleFormSteps';
@@ -155,7 +155,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
         shouldFocusError: false,
         defaultValues: initialFormValues(initial),
     });
-    const { handleSubmit, reset, setValue, watch, getValues, formState: { isSubmitted, defaultValues } } = form;
+    const { handleSubmit, reset, setValue, trigger, watch, getValues, formState: { isSubmitted, defaultValues } } = form;
     const values = watch();
     const leave = useLeaveGuard(hasChanges(values, defaultValues) || customMessage !== (rule?.message ?? ''));
 
@@ -197,27 +197,25 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
         if (vals.duration != null) setValue('duration', vals.duration);
     };
 
-    // 대상 필터에서 넘어온 대상은 새 카테고리도 그 대상을 고를 수 있으면 유지한다.
-    const canKeepTarget = (cat: RuleCategory) => {
-        if (cat === 'resource' || values.ruleCategory === 'resource') return false;
-        const serviceId = values.serviceId;
-        if (!serviceId) return true;
-        if (cat === 'endpoint') return names.uptimeMonitors.some(monitor => monitor.id === serviceId);
-        const signal = directSignalFor(cat, CATEGORY_METRIC[cat]);
-        return !!signal && !!names.directServices.find(service => service.id === serviceId)?.signals.includes(signal);
+    // 고른 대상이 새 선택과 맞지 않으면 `대상 선택`으로 돌린다. 빈 값은 `전체`라서 비우기만 하면 규칙의 범위가 모르게 커진다.
+    const dropUnfitTarget = (category: RuleCategory, metric: RuleMetric) => {
+        const picked = !!values.agentId || !!values.serviceId;
+        if (picked && !canKeepTarget(values, category, metric, names)) {
+            setValue('targetUnset', true);
+            setValue('agentId', '');
+            setValue('serviceId', '');
+            setValue('serviceKey', '');
+        }
+        // 카테고리가 바뀌면 대상이 필수인지도 바뀐다. 제출한 뒤라면 대상 오류를 다시 맞춘다.
+        if (isSubmitted) void trigger('serviceKey');
     };
 
     const handleCategoryChange = (cat: RuleCategory) => {
         const newMetric = CATEGORY_METRIC[cat];
-        const keepTarget = canKeepTarget(cat);
         setValue('ruleCategory', cat);
-        if (!keepTarget) {
-            setValue('agentId', '');
-            setValue('serviceKey', '');
-            setValue('serviceId', '');
-        }
         setValue('metricName', '');
         setValue('metric', newMetric);
+        dropUnfitTarget(cat, newMetric);
         // 메트릭은 권장값이 없다. 임계값 칸이 빈 채로 직접 입력하게 된다.
         applyRecommended(newMetric);
     };
@@ -225,8 +223,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
     const handleMetricChange = (m: RuleMetric) => {
         setValue('metric', m);
         applyRecommended(m);
-        // 인증서는 HTTP 업타임 모니터만 본다. 고른 컨테이너는 대상이 될 수 없다.
-        if (m === 'cert_days_left' && values.agentId) { setValue('agentId', ''); setValue('serviceKey', ''); }
+        dropUnfitTarget(values.ruleCategory, m);
     };
 
     const onSubmit = async (data: ValidRuleValues) => {

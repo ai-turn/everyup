@@ -110,9 +110,9 @@ how to confirm receipt.
 ## 4. Install the Docker Collector (optional) {#docker}
 
 Installing the monitoring bundle (the Docker Collector plus the components it needs) on a Linux
-Docker host collects container state, logs, host resources, and API requests in one install,
+Docker host collects container state, API requests, logs, and host resources in one install,
 without changing your apps. Each server can have one Docker Collector. Its data
-appears in that server's **컨테이너** (Containers) tab and in its Infrastructure, Logs, and API requests
+appears in that server's **컨테이너** (Containers) tab and in its API requests, Logs, and Infrastructure
 tabs. With a single server you can install it next to Web.
 
 The monitored server needs:
@@ -140,7 +140,7 @@ The collection scope is one of:
 
 | Scope | Collection and reception | Installs |
 |---|---|---|
-| **전체** (All) | Container state, logs, infrastructure, API requests, and OTLP metric reception | Docker Collector, [eBPF Observer](./ebpf-observer) |
+| **전체** (All) | Container state, API requests, logs, infrastructure, and OTLP metric reception | Docker Collector, [eBPF Observer](./ebpf-observer) |
 | **기본** (Basic) | Container state, logs | Docker Collector |
 | **사용자 지정** (Custom) | Only what you select (and only the permissions it needs) | Docker Collector, plus the eBPF Observer if you select API requests |
 

@@ -358,10 +358,11 @@ export function buildServerRows(input: {
             text: `${service.name} ${detail}`, to: `${containerPath(server.id, service.key)}?tab=metrics`, observedAt: service.observedAt };
         }
         const state = containerTone(service);
-        // 이름과 원인이 붙어 읽히지 않게 `응답 없음:` 뒤에 Docker가 보낸 오류 원문을 둔다. 개요 표의 원인 칸(detail)은 `응답 없음`만이다.
+        // 이름과 원인이 붙어 읽히지 않게 `응답 없음, 12분째:` 뒤에 Docker가 보낸 오류 원문을 둔다. 개요 표의 원인 칸(detail)은 `응답 없음`만이다.
         const detail = state === 'error' ? '응답 없음' : '정상';
-        return { kind: 'container' as const, id: service.key, name: service.name, state, detail,
-          text: state === 'error' && service.lastError ? `${service.name} 응답 없음: ${service.lastError}` : `${service.name} ${detail}`,
+        const elapsed = state === 'error' && service.outageSec !== undefined ? formatDuration(service.outageSec) : undefined;
+        return { kind: 'container' as const, id: service.key, name: service.name, state, detail, elapsed,
+          text: `${service.name} ${detail}${elapsed ? `, ${elapsed}째` : ''}${state === 'error' && service.lastError ? `: ${service.lastError}` : ''}`,
           to: containerPath(server.id, service.key), observedAt: service.observedAt };
       }),
       ...current.apps.map((app) => {

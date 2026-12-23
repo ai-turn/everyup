@@ -19,7 +19,7 @@ test('failing server shows its name and state, and the cause once in the banner'
 test('tabs come in order and name the failing capability', async ({ page }) => {
   await page.goto(`./servers/${EDGE}`);
   const tabs = tablist(page).getByRole('tab');
-  await expect(tabs).toHaveText([/^개요/, /^업타임/, /^인프라/, /^로그/, /^API 요청/, /^메트릭/]);
+  await expect(tabs).toHaveText([/^개요/, /^업타임/, /^API 요청/, /^로그/, /^메트릭/, /^인프라/]);
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
   // 대상 수는 화면에 숫자로 두지 않고 접근 가능한 이름에만 담는다.
   await expect(tablist(page).getByRole('tab', { name: /업타임.*모니터 2개.*장애/ })).toBeVisible();
@@ -34,6 +34,34 @@ test('tabs come in order and name the failing capability', async ({ page }) => {
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', await tabs.first().getAttribute('id') ?? '');
 });
 
+// 순서 규칙(DESIGN.md §3.11): 섹션은 탭과 같은 순서이고 장애 여부에 따라 바뀌지 않는다. Docker 서버는 컨테이너가 업타임 앞이다.
+for (const [server, sections] of [
+  [EDGE, ['업타임', '최근 오류 로그', '인프라', '연결할 수 있는 기능']],
+  ['agent_demo_01', ['컨테이너', '컨테이너 응답률', '최근 오류 로그', '인프라', 'Docker Collector']],
+] as const) {
+  test(`overview sections keep their order in every state: ${server}`, async ({ page }) => {
+    for (const scenario of ['attention', 'normal']) {
+      await page.goto('./');
+      await page.evaluate((value) => sessionStorage.setItem('everyup_demo_scenario', value), scenario);
+      await page.goto(`./servers/${server}`);
+      await expect(page.getByRole('region', { name: '진행 중 장애' })).toHaveCount(scenario === 'attention' ? 1 : 0);
+      await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2 })).toContainText([...sections]);
+    }
+  });
+}
+
+test('a problem on a tab scrolled out of the strip still shows at its edge', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('./servers/server_mock_batch_host_01');
+  const strip = tablist(page);
+  // 가려진 인프라 탭의 `확인 필요` 세모를 꺾쇠 옆에 둔다. 끝까지 밀면 탭이 스스로 말하므로 없어진다.
+  const edge = strip.locator('xpath=following-sibling::span').last();
+  await expect(edge.locator('svg')).toHaveCount(2);
+  await strip.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+  await expect(tablist(page).getByRole('tab', { name: /^인프라/ })).toBeInViewport();
+  await expect(edge.locator('svg').nth(1)).toHaveCount(0);
+});
+
 test('capabilities without targets read as not connected yet', async ({ page }) => {
   // payments-api: 업타임, 로그, API 요청만 있다.
   await page.goto('./servers/server_mock_payments_api');
@@ -43,7 +71,7 @@ test('capabilities without targets read as not connected yet', async ({ page }) 
   const connectable = page.getByRole('region', { name: '연결할 수 있는 기능' });
   // Docker Collector가 없는 서버는 설치를 마지막에 더한다(ADR 0012).
   // 기능 탭으로 옮기는 것은 링크, 설치 창을 여는 것은 버튼이다.
-  await expect(connectable.locator('a, button')).toHaveText(['인프라 연결', '메트릭 연결', 'Docker Collector 설치']);
+  await expect(connectable.locator('a, button')).toHaveText(['메트릭 연결', '인프라 연결', 'Docker Collector 설치']);
   // 연결은 데이터가 보일 탭에서 시작한다: 그 탭으로 옮기면서 대화 상자를 연다. 새로고침하면 다시 열리지 않는다.
   await connectable.getByRole('link', { name: '메트릭 연결' }).click();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/metrics$/);

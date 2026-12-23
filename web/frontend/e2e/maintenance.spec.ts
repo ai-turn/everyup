@@ -31,8 +31,13 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog.getByText('이름을 입력하세요', { exact: true })).toBeVisible();
   await expect(dialog.getByText('대상을 하나 이상 선택하세요', { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('이름')).toBeFocused();
 
   await dialog.getByLabel('이름').fill('DB 엔진 업그레이드');
+  // 이름을 채우면 다음 오류는 창 아래쪽의 대상이다. 포커스가 그 묶음으로 가고 오류 문장이 보인다.
+  await dialog.getByRole('button', { name: '추가' }).click();
+  await expect(dialog.getByRole('group', { name: '대상', exact: true })).toBeFocused();
+  await expect(dialog.getByText('대상을 하나 이상 선택하세요', { exact: true })).toBeInViewport();
   // 대상은 그룹 전환으로 한 그룹씩 보인다. 처음은 서버다.
   const kinds = dialog.getByRole('group', { name: '대상 종류' });
   await expect(kinds.getByRole('button', { name: /^서버 \d+$/ })).toHaveAttribute('aria-pressed', 'true');

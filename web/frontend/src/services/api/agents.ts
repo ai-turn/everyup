@@ -122,6 +122,8 @@ export interface AgentServiceSnapshot {
 // AgentServiceFlat adds agentName from the joined agents table.
 export interface AgentServiceFlat extends AgentServiceSnapshot {
   agentName: string;
+  /** 응답하지 않은 시간(초). 진행 중 장애(AgentIncident.durationSec)와 같은 시작에서 잰다. 정상이거나 체크 기록이 없으면 없다. */
+  outageSec?: number;
 }
 
 export interface AgentEvent {

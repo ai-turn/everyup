@@ -4,9 +4,9 @@ import { useSetupStatus } from '../useSetupStatus';
 import { useIsAdmin } from '../../../contexts/AuthContext';
 import { useState } from 'react';
 import { ReceiptPanel } from './TelemetryReceiptStatus';
-import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
+import { DATA_ORDER, DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
 import { environmentState } from '../environmentState';
-import { ALL_CAPABILITIES, setupGuide, type SetupState } from '../setupGuide';
+import { setupGuide, type SetupState } from '../setupGuide';
 import type {
   AgentCollectionCapability,
   AgentCapabilityStatus,
@@ -16,7 +16,7 @@ import type {
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { Check, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 
-const PROFILE_CAPABILITIES = ALL_CAPABILITIES.map((capability) => ({ capability, label: DOCKER_CAPABILITY_NAME[capability] }));
+const PROFILE_CAPABILITIES = DATA_ORDER.map((capability) => ({ capability, label: DOCKER_CAPABILITY_NAME[capability] }));
 
 // 수집 범위 선택(SegmentedControl)과 같은 이름이다.
 const profileLabels = {

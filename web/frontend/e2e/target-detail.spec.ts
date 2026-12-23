@@ -10,7 +10,7 @@ test('a Docker service shows how it is connected and where to change it', async 
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toHaveText(/^서버.*prod-server.*api$/);
   const connection = page.locator('[data-connection="docker"]:visible');
   await expect(connection).toContainText('연결 Docker Collector');
-  await expect(connection).toContainText('컨테이너 상태·로그·인프라·API 요청·메트릭');
+  await expect(connection).toContainText('컨테이너 상태·API 요청·로그·메트릭·인프라');
   await expect(connection).not.toContainText('prod-server');
   await connection.getByRole('link', { name: '설정 가이드' }).click();
   await expect(page).toHaveURL(/\/servers\/agent_demo_01$/);
@@ -27,4 +27,14 @@ test('an uptime monitor and a Docker service show the same uptime figures, in th
   const order = await page.evaluate(() => ['업타임 현황', '체크 응답 시간'].map((name) =>
     [...document.querySelectorAll('h2, h3')].find((heading) => heading.textContent?.trim() === name)?.getBoundingClientRect().top ?? -1));
   expect(order.every((top, index) => top >= 0 && (index === 0 || top > order[index - 1]))).toBe(true);
+});
+
+test('a monitor keeps the same section order while it is down', async ({ page }) => {
+  // 장애일 때는 맨 앞에 이번 장애의 기록이 더해질 뿐, 업타임과 체크 응답 시간은 자리를 바꾸지 않는다.
+  const sections = page.getByRole('main').getByRole('heading', { name: /^(이번 장애의 기록|업타임|장애 이력|체크 응답 시간)$/ });
+  const order = ['업타임', '장애 이력', '체크 응답 시간'];
+  await page.goto('./servers/server_mock_edge_host_01/monitors/uptime_mock_store');
+  await expect(sections).toHaveText(order);
+  await page.goto('./servers/server_mock_edge_host_01/monitors/uptime_mock_checkout');
+  await expect(sections).toHaveText(['이번 장애의 기록', ...order]);
 });

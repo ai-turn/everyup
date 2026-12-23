@@ -1,14 +1,14 @@
 import type { AgentCapabilityState, AgentCapabilityStatus, AgentCollectionCapability, AgentProfileKind, ConnectedAgent } from '../../services/api';
 import type { CollectorSetupStatus } from '../../services/api/agents';
+import { DATA_ORDER } from '../connections/connectCopy';
 import { lastReceipt, receiptState } from '../telemetry/signals';
-
-export const ALL_CAPABILITIES: readonly AgentCollectionCapability[] = ['uptime', 'logs', 'infrastructure', 'api', 'metrics'];
 
 export type SetupState = 'ready' | 'waiting' | 'issue' | 'optional';
 
-/** 수집 범위 `전체`는 capabilities가 빈 배열이다. 빈 배열을 "할 일 없음"으로 읽으면 진행 표시가 곧바로 완료가 됐다. */
+/** 켠 기능을 화면 순서(DATA_ORDER)로. 저장된 순서는 켠 차례라 화면마다 달랐다. 수집 범위 `전체`는 capabilities가 빈 배열이다. 빈 배열을 "할 일 없음"으로 읽으면 진행 표시가 곧바로 완료가 됐다. */
 export function enabledCapabilities(agent: Pick<ConnectedAgent, 'profile'>): AgentCollectionCapability[] {
-  return agent.profile?.capabilities.length ? agent.profile.capabilities : [...ALL_CAPABILITIES];
+  const enabled = agent.profile?.capabilities ?? [];
+  return DATA_ORDER.filter((capability) => enabled.length === 0 || enabled.includes(capability));
 }
 
 export function capabilityState(status?: AgentCapabilityStatus): SetupState {

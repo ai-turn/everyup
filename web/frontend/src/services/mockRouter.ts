@@ -1406,6 +1406,8 @@ function scenarioAgents(scenario: MockScenario): ConnectedAgent[] {
 function scenarioServices(scenario: MockScenario): AgentServiceFlat[] {
   if (scenario === 'empty') return [];
   if (scenario !== 'normal') return mockAgentServicesFlat.map(service => ({ ...service,
+    // 백엔드처럼 진행 중 장애와 같은 길이다.
+    outageSec: service.healthy ? undefined : mockAgentIncidents.find(row => row.active && row.agentId === service.agentId && row.key === service.key)?.durationSec,
     observedAt: fixtureTime(service.observedAt),
     updatedAt: service.updatedAt ? fixtureTime(service.updatedAt) : undefined }));
   const fresh = new Date(Date.now() - 20_000).toISOString();

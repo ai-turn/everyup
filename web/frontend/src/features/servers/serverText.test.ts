@@ -21,7 +21,7 @@ const rows = buildServerRows({
 const rowOf = (id: string) => rows.find((row) => row.server.id === id)!;
 
 test('names the features a server has not connected, once per row', () => {
-  expect(missingText(rowOf('uptime-only'))).toBe('인프라·로그 미연결');
+  expect(missingText(rowOf('uptime-only'))).toBe('로그·인프라 미연결');
   expect(missingText(rowOf('infra-only'))).toBe('업타임·로그 미연결');
   expect(missingText(rowOf('everything'))).toBe('');
   // 아무것도 연결하지 않은 서버는 연결 줄(`연결한 대상 없음`)이 이미 말한다.
@@ -46,7 +46,7 @@ test('the connection line names every source of a mixed server', () => {
 test('the list line keeps the connection first and drops what other columns already say', () => {
   const container = { id: 'c' } as unknown as ServerRow['targets']['containers'][number];
   const withContainers = (id: string): ServerRow => ({ ...rowOf(id), targets: { ...rowOf(id).targets, containers: [container, container] } });
-  expect(connectionLine(rowOf('uptime-only'))).toBe('직접 연결 · 인프라·로그 미연결');
+  expect(connectionLine(rowOf('uptime-only'))).toBe('직접 연결 · 로그·인프라 미연결');
   expect(connectionLine(withContainers('mixed'))).toBe('직접 연결 · 컨테이너 2개 · 업타임 미연결');
   // 개수를 모르면 0개로 읽히지 않게 연결 방식을 쓴다.
   expect(connectionLine({ ...withContainers('mixed'), containersUnknown: true })).toBe('직접 연결 · Docker Collector · 업타임 미연결');
