@@ -361,9 +361,21 @@ func TestServiceListOutageMatchesActiveIncident(t *testing.T) {
 			t.Fatalf("UpsertServices agent-b: %v", err)
 		}
 	}
+	// An upgraded database has no stored starts: the next sync derives them from the history.
+	if _, err := database.DB.Exec(`UPDATE agent_services SET down_since = NULL`); err != nil {
+		t.Fatalf("clear starts: %v", err)
+	}
+	if err := repo.UpsertServices("agent-a", now, []models.AgentService{
+		{Key: "down", Name: "down"}, {Key: "flap", Name: "flap"}, {Key: "never", Name: "never"},
+	}); err != nil {
+		t.Fatalf("UpsertServices after upgrade: %v", err)
+	}
 	// No recorded check: the start is unknown, not guessed.
 	if _, err := database.DB.Exec(`DELETE FROM agent_service_history WHERE key = 'never'`); err != nil {
 		t.Fatalf("delete history: %v", err)
+	}
+	if _, err := database.DB.Exec(`UPDATE agent_services SET down_since = NULL WHERE key = 'never'`); err != nil {
+		t.Fatalf("clear start: %v", err)
 	}
 
 	services, err := repo.GetAllServicesFlat()
@@ -400,5 +412,22 @@ func TestServiceListOutageMatchesActiveIncident(t *testing.T) {
 	}
 	if active != 2 {
 		t.Fatalf("active incidents = %d, want 2: %+v", active, incidents)
+	}
+
+	// Recovery clears the start, so the next outage counts from its own first failure.
+	for i, healthy := range []bool{true, false} {
+		at := now.Add(time.Duration(i+1) * time.Millisecond)
+		if err := repo.UpsertServices("agent-a", at, []models.AgentService{{Key: "down", Name: "down", Healthy: healthy}}); err != nil {
+			t.Fatalf("UpsertServices recovery: %v", err)
+		}
+	}
+	services, err = repo.GetAllServicesFlat()
+	if err != nil {
+		t.Fatalf("GetAllServicesFlat after recovery: %v", err)
+	}
+	for _, s := range services {
+		if s.AgentID == "agent-a" && s.Key == "down" && (s.OutageSec == nil || *s.OutageSec > 60) {
+			t.Fatalf("a new outage kept the old start: %v", s.OutageSec)
+		}
 	}
 }
