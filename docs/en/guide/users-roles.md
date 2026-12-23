@@ -46,8 +46,8 @@ before sending it.
 
 ## Managing users
 
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-light.webp){.only-light width=713 height=453}
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-dark.webp){.only-dark width=713 height=453}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-light.webp){.only-light width=713 height=449}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-dark.webp){.only-dark width=713 height=449}
 
 From a row's **More** menu:
 
