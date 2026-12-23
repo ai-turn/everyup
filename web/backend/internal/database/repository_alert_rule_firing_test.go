@@ -8,14 +8,14 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// The rules list says which rules fire now (an open breach or outage) and when each last alerted.
+// The rules list says which rules fire now (an open breach or an alert not yet recovered) and when each last alerted.
 func TestAlertRuleList_FiringSinceAndLastTriggered(t *testing.T) {
 	openTestDB(t)
 	repo := database.NewAlertRuleRepository()
 	mon := "mon-1"
 	for _, r := range []models.AlertRule{
 		{ID: "mem", Name: "mem", Type: models.AlertRuleTypeResource, Metric: models.AlertMetricMemory, Severity: models.AlertSeverityWarning, IsEnabled: true, Cooldown: 60},
-		{ID: "down", Name: "down", Type: models.AlertRuleTypeService, ServiceID: &mon, Metric: models.AlertMetricStatusChange, Severity: models.AlertSeverityCritical, IsEnabled: true},
+		{ID: "down", Name: "down", Type: models.AlertRuleTypeService, ServiceID: &mon, Metric: models.AlertMetricHTTPStatus, Severity: models.AlertSeverityCritical, IsEnabled: true},
 		{ID: "off", Name: "off", Type: models.AlertRuleTypeResource, Metric: models.AlertMetricCPU, Severity: models.AlertSeverityWarning, IsEnabled: false, Cooldown: 60},
 	} {
 		r.Operator, r.Threshold, r.Duration = models.AlertOperatorGT, 1, 1
@@ -34,7 +34,7 @@ func TestAlertRuleList_FiringSinceAndLastTriggered(t *testing.T) {
 	if _, err := database.DB.Exec(`INSERT INTO services (id, name, type) VALUES (?, 'Checkout', 'http')`, mon); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.DB.Exec(`INSERT INTO incidents (service_id, type, message, started_at) VALUES (?, 'down', 'timeout', ?)`, mon, start.Add(time.Minute)); err != nil {
+	if _, err := database.DB.Exec(`INSERT INTO alert_rule_state (rule_id, host_id, is_alerting, last_alerted_at) VALUES ('down', ?, 1, ?), ('off', 'x', 1, ?)`, mon, start.Add(time.Minute), start); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := database.DB.Exec(`INSERT INTO notification_channels (id, name, type, config, is_enabled) VALUES ('c', 'c', 'slack', '{}', 1)`); err != nil {

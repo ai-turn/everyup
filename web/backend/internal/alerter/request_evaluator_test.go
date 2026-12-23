@@ -79,6 +79,9 @@ func TestRequestRuleEvaluator_ErrorRate(t *testing.T) {
 	if len(sent) != 1 || sent[0].Severity != "critical" || sent[0].ServiceName != "api" {
 		t.Fatalf("want one critical alert for api, got %+v", sent)
 	}
+	if ruleFiringSince(t, "r-err") == nil {
+		t.Error("the rules list shows the breached rule as quiet")
+	}
 
 	e.EvaluateAll(now.Add(time.Minute)) // still breached, inside cooldown
 	if len(sent) != 1 {
@@ -90,5 +93,8 @@ func TestRequestRuleEvaluator_ErrorRate(t *testing.T) {
 	e.EvaluateAll(later)
 	if len(sent) != 2 || sent[1].Severity != "info" {
 		t.Fatalf("want a recovery, got %+v", sent)
+	}
+	if ruleFiringSince(t, "r-err") != nil {
+		t.Error("the rules list shows the recovered rule as firing")
 	}
 }

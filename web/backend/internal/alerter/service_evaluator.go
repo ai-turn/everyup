@@ -94,6 +94,9 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 	serviceID, serviceName string,
 	statusCode, ruleStatus, responseTimeMs int,
 ) {
+	if !rule.Metric.IsUptime() {
+		return // OTLP metric rules share the service type; ingest judges them
+	}
 	value := extractServiceMetricValue(rule.Metric, ruleStatus, responseTimeMs)
 	breached := compareValue(value, rule.Operator, rule.Threshold)
 	ruleKey := e.ruleKey(rule.ID, serviceID)
@@ -207,18 +210,22 @@ func (e *ServiceRuleEvaluator) linkOutage(n *Notification) (acked bool) {
 
 // EvaluateAgent checks enabled service rules for an agent service after a sync.
 // Uses GetEnabledByAgentService which matches on agent_id + service_key.
-func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName string, statusCode, responseTimeMs int) {
+// A Docker liveness check has no HTTP status, so 0 follows healthy: a running container passes.
+func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName string, healthy bool, statusCode, responseTimeMs int) {
 	rules, err := e.repo.GetEnabledByAgentService(agentID, serviceKey)
 	if err != nil {
 		log.Printf("[ServiceEvaluator] Failed to get rules for agent service %s/%s: %v", agentID, serviceKey, err)
 		return
 	}
+	ruleStatus := statusCode
+	if statusCode == 0 && healthy {
+		ruleStatus = 200
+	}
 	for _, rule := range rules {
 		if rule.Metric == models.AlertMetricCertDaysLeft {
 			continue // container checks report no certificate
 		}
-		// Agent syncs report only an HTTP status; the rule compares it as is (0 = no response).
-		e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, statusCode, responseTimeMs)
+		e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, ruleStatus, responseTimeMs)
 	}
 }
 
@@ -228,7 +235,8 @@ func (e *ServiceRuleEvaluator) loadState() {
 	// In-memory only — no cross-restart persistence for service rule states
 }
 
-// saveState persists current alerting state to database.
+// saveState persists current alerting state to database. The rules list reads it to show the rule
+// as firing since its first alert (loadFiringSinceAll).
 // ServiceID is stored in the HostID field for reuse of existing schema.
 func (e *ServiceRuleEvaluator) saveState(ruleID, serviceID string) {
 	key := e.ruleKey(ruleID, serviceID)
@@ -238,6 +246,10 @@ func (e *ServiceRuleEvaluator) saveState(ruleID, serviceID string) {
 		RuleID:     ruleID,
 		HostID:     serviceID, // serviceID stored in host_id column
 		IsAlerting: e.wasAlerting[key],
+	}
+	if f := e.firings[key]; f != nil {
+		first := f.n.Time
+		state.LastAlertedAt = &first
 	}
 	e.mu.Unlock()
 
