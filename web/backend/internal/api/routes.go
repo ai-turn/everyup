@@ -16,7 +16,7 @@ import (
 // SetupRoutes configures all API routes
 func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *collector.CollectorManager, ruleEvaluator *alerter.RuleEvaluator, serviceEvaluator *alerter.ServiceRuleEvaluator, allowOrigins string, serverMode string) {
 	// Apply global middleware
-	app.Use(middleware.Recovery())
+	app.Use(middleware.Recovery(serverMode))
 	app.Use(middleware.Logger())
 	app.Use(middleware.CORS(allowOrigins, serverMode))
 	app.Use(middleware.SecurityHeaders(serverMode))

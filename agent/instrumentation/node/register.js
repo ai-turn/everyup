@@ -10,7 +10,8 @@
  *   OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST: "content-type,user-agent"
  * Bodies (opt-in): EVERYUP_CAPTURE_BODIES=true emits the EveryUp span-event
  * contract (`request_body_masked` / `response_body_masked` with a `body`
- * attribute) — masked and truncated HERE, before anything leaves the app.
+ * attribute) — truncated and masked HERE, before anything leaves the app. A body
+ * that cannot be masked is not sent: the event carries `body_omitted` instead.
  */
 'use strict';
 
@@ -36,16 +37,45 @@ function clampInt(raw, fallback, min, max) {
   return Math.min(Math.max(n, min), max);
 }
 
-// Masks configured field names anywhere in a JSON document. Non-JSON bodies
-// pass through untouched (size-capped only).
-function maskBody(text) {
+// Masks configured field names anywhere in a JSON object or array. Returns null
+// for anything else (broken JSON, forms, plain text, compressed bytes): without
+// field names there is nothing to mask by, so the caller must not send it.
+function maskBody(text, truncated) {
   try {
-    const doc = JSON.parse(text);
+    const doc = JSON.parse(truncated ? closeCutJson(text) : text);
+    if (doc === null || typeof doc !== 'object') return null;
     maskInPlace(doc);
     return JSON.stringify(doc);
   } catch {
-    return text;
+    return null;
   }
+}
+
+// Only the first MAX_BODY_BYTES are kept in memory, so a longer JSON body ends
+// mid-value. Drops the unfinished tail and closes the open brackets; JSON.parse
+// then validates the result, so a mistake here withholds the body, never leaks it.
+function closeCutJson(text) {
+  let closers = '';
+  let safe = null; // [end of the last complete element, brackets still open there]
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = true;
+    } else if (c === '{' || c === '[') {
+      closers = (c === '{' ? '}' : ']') + closers;
+      safe = [i + 1, closers];
+    } else if (c === '}' || c === ']') {
+      closers = closers.slice(1);
+      safe = [i + 1, closers];
+    } else if (c === ',') {
+      safe = [i, closers];
+    }
+  }
+  return safe ? text.slice(0, safe[0]) + safe[1] : text;
 }
 
 function maskInPlace(node) {
@@ -64,13 +94,14 @@ function maskInPlace(node) {
 }
 
 function addBodyEvent(span, eventName, chunks, totalBytes) {
-  if (chunks.length === 0) return;
-  const raw = Buffer.concat(chunks).toString('utf8');
+  if (totalBytes === 0) return;
+  const truncated = totalBytes > MAX_BODY_BYTES;
+  const body = maskBody(Buffer.concat(chunks).toString('utf8'), truncated);
   span.addEvent(eventName, {
-    body: maskBody(raw),
+    ...(body === null ? { body_omitted: 'not_json' } : { body }),
     body_size: totalBytes,
-    body_truncated: totalBytes > MAX_BODY_BYTES,
-    mask_applied: true,
+    body_truncated: truncated,
+    mask_applied: body !== null,
   });
 }
 
@@ -165,3 +196,6 @@ try {
   // eslint-disable-next-line no-console
   console.error('[everyup] OTel bootstrap failed (app continues uninstrumented):', err && err.message);
 }
+
+// For register.test.js; `node --require` ignores exports.
+module.exports = { captureRequestBody, captureResponseBody };
