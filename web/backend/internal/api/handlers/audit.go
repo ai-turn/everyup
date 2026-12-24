@@ -90,6 +90,7 @@ var auditIgnored = map[string]bool{
 	"id": true, "createdAt": true, "updatedAt": true, "created_at": true, "updated_at": true,
 	"status": true, "uptime": true, "responseTime": true, "latencyHistory": true, "recentChecks": true,
 	"activeIncident": true, "maintenance": true, "certExpiresAt": true, "apiKeyMasked": true,
+	"uptime90d": true, "firingSince": true,
 }
 
 // isSecretField: credentials, channel configs (webhook URLs, bot tokens, SMTP passwords), request
