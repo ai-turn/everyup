@@ -94,7 +94,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
 
   // 환경 설정: 사용자 관리 대신 권한 안내, 설정 컨트롤은 꺼지고 계정 초기화는 없다.
   await sidebar.getByRole('link', { name: /환경 설정/ }).click();
-  await expect(page.getByText(/설정 변경은 .*에게 요청하세요/)).toBeVisible();
+  await expect(page.getByRole('group', { name: '사용자 관리와 설정 변경' })).toContainText(/관리자.*에게 요청하세요/);
   await expect(page.locator('#main-content').getByRole('link', { name: /^사용자/ })).toHaveCount(0);
   await expect(page.locator('#main-content').getByRole('link', { name: /^API 토큰/ })).toHaveCount(0);
   await expect(page.locator('#main-content').getByRole('link', { name: /^감사 로그/ })).toHaveCount(0);

@@ -22,7 +22,7 @@ test('failed settings lookups say so instead of looking empty, and recover on re
   await page.goto('./settings');
 
   for (const title of ['점검 시간을 불러오지 못했습니다', '감사 로그를 불러오지 못했습니다', '사용자를 불러오지 못했습니다']) {
-    // 관리 줄의 실패는 ListRowError(role=status)다: 네 줄이 한꺼번에 alert로 끼어들지 않는다.
+    // 관리 줄의 실패는 role=status다: 네 줄이 한꺼번에 alert로 끼어들지 않는다.
     await expect(page.getByRole('status').filter({ hasText: title })).toBeVisible();
   }
   await expect(page.getByText('지난 24시간 0건', { exact: true })).toHaveCount(0);

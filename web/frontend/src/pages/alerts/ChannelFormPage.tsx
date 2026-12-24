@@ -72,9 +72,12 @@ export function ChannelFormPage() {
       {/* data-sticky-submit: 본문 스크롤러(MainLayout)가 이 줄 높이만큼 scroll-padding을 더 둔다. Tab으로 내려간 칸이 이 줄 밑에 숨지 않는다. */}
       <footer
         data-sticky-submit
-        className="sticky bottom-(--bottom-nav) z-raised -mx-4 -mb-4 flex flex-none items-center justify-end gap-2 border-t border-border bg-bg px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6 lg:bottom-0 lg:-mx-8 lg:-mb-10 lg:px-8"
+        className="sticky bottom-(--bottom-nav) z-raised -mx-4 -mb-4 flex-none bg-bg px-4 sm:-mx-6 sm:-mb-6 sm:px-6 lg:bottom-0 lg:-mx-8 lg:-mb-10 lg:px-8"
       >
-        <FormActions formId="channel-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={goBack} />
+        {/* 바탕은 틀의 여백까지 덮고, 위 선은 다른 구분선처럼 본문 틀의 양 끝에서 끝난다(DESIGN.md §3.3). */}
+        <div className="flex items-center justify-end gap-2 border-t border-border py-3">
+          <FormActions formId="channel-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={goBack} />
+        </div>
       </footer>
     </div>
   );

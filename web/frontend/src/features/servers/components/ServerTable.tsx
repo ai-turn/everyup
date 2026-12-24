@@ -46,16 +46,15 @@ function OverWarning({ value }: { value: number }) {
  */
 function Usage({ value }: { value: number }) {
   const over = overUsage(value);
-  // 열 136px = 패딩 32 + 수치 60 + 간격 8 + 막대 36. 2026-12-18까지 막대가 20px이라 25%와 41%가 5px 차이로만 보였다.
-  // @5xl 미만(1280 화면)은 막대 없이 수치만이다: 이름 칸이 149px만 남아 행마다 꺾쇠가 다음 줄로 밀렸다.
-  // 열을 더 넓히면 이름 칸이 줄어 연결 줄(`Docker Collector · 컨테이너 3개`)이 잘린다.
+  // 열 88px = 패딩 32 + 수치 56. 막대는 수치 아래 같은 폭이다(이름 칸이 늘 두 줄이라 행이 늘지 않는다). 막대가 수치 옆(열 136px)이던
+  // 2026-12-24까지는 1096px 틀에 디스크 열이 들어가지 않아, 1440에서 디스크가 숨고 1920에서는 이 화면만 틀을 넓혔다.
   return (
-    <span className="flex items-center gap-2">
-      <span className={`flex w-15 shrink-0 items-center justify-end gap-1 whitespace-nowrap tabular-nums ${over ? 'text-attn-text' : 'text-text'}`}>
+    <span className="block w-14">
+      <span className={`flex items-center justify-end gap-1 whitespace-nowrap tabular-nums ${over ? 'text-attn-text' : 'text-text'}`}>
         {percent(value, 1)}
         <span className="flex w-2 shrink-0">{over && <><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></>}</span>
       </span>
-      <span aria-hidden="true" className="relative h-1 w-9 shrink-0 rounded-full @max-5xl:hidden bg-border-strong forced-colors:outline">
+      <span aria-hidden="true" className="relative mt-label block h-1 rounded-full bg-border-strong forced-colors:outline">
         <span className={`absolute inset-y-0 left-0 rounded-full ${usageFill(value)}`} style={{ width: `${Math.min(100, value)}%` }} />
       </span>
     </span>
@@ -134,7 +133,7 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
         const connection = connectionLine(row);
         const foldedWhy = row.cause?.text ?? (row.state === 'idle' ? connection : undefined);
         // 접은 수치가 업타임뿐이면 업타임 열이 보이는 폭(@2xl)부터 묶음도 숨는다: 빈 묶음의 위 여백 8px이 남아 행 높이가 갈렸다.
-        const foldedUntil = row.disk !== undefined && overUsage(row.disk) ? '@6xl:hidden' : row.cpu === undefined && row.memory === undefined ? '@2xl:hidden' : '@4xl:hidden';
+        const foldedUntil = row.disk !== undefined && overUsage(row.disk) ? '@5xl:hidden' : row.cpu === undefined && row.memory === undefined ? '@2xl:hidden' : '@4xl:hidden';
         return <div className="flex min-w-0 gap-lead">
           {/* 모양은 이름 첫 줄의 가운데에 선다(20px 줄). */}
           <span className="flex h-5 shrink-0 items-center"><StatusShape tone={row.state} /></span>
@@ -167,14 +166,14 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
               {folded('CPU', row.cpu, '@4xl:hidden')}
               {folded('메모리', row.memory, '@4xl:hidden')}
               {/* 디스크 열만 숨은 폭(밀기 패널을 연 1440 등)에서는 기준을 넘은 디스크만 접어 쓴다: 늘 쓰면 업타임 띠와 한 줄에 들지 않아 행이 한 줄 더 늘었다. */}
-              {row.disk !== undefined && overUsage(row.disk) && folded('디스크', row.disk, '@6xl:hidden')}
+              {row.disk !== undefined && overUsage(row.disk) && folded('디스크', row.disk, '@5xl:hidden')}
             </div>
           </div>
         </div>;
       } },
       // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄(열이 160px인 @5xl 미만은 세 줄)까지 보이고, 더 길면 툴팁이 전체를 보인다.
       // 읽는 문장이라 흐린 글자(faint)가 아니라 muted다. @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
-      { key: 'status', label: '상태', className: `align-top w-40 ${hasUptime ? '@5xl:w-48' : '@2xl:w-64'} @6xl:w-68`, hideBelow: '@lg', render: (row) => {
+      { key: 'status', label: '상태', className: `align-top w-40 ${hasUptime ? '@5xl:w-48' : '@2xl:w-64'}`, hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
@@ -184,10 +183,10 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
       // 증상(업타임·오류 로그)이 원인(CPU·메모리·디스크)보다 앞이고 더 오래 남는다(§4.5 열 역할과 우선순위).
       // 띠 열은 띠 107px + 패딩 32px, 숫자 열은 머리 `업타임 · 90일`이 한 줄에 드는 폭이다.
       ...(hasUptime ? [{ key: 'strip', label: STRIP_PERIOD, className: 'align-top w-35', hideBelow: '@2xl', render: stripCell },
-      { key: 'uptime', label: '업타임 · 90일', className: 'align-top w-26', hideBelow: '@2xl', align: 'right', render: uptime }] satisfies ResourceColumn<ServerRow>[] : []),
-      { key: 'errorLogs', label: <span className="whitespace-nowrap">오류 로그 · 24시간</span>, className: 'align-top w-32', hideBelow: '@lg', align: 'right', render: errorLogs },
-      { key: 'cpu', label: 'CPU', className: 'align-top w-24 @5xl:w-34', hideBelow: '@4xl', render: usage('cpu') },
-      { key: 'memory', label: '메모리', className: 'align-top w-24 @5xl:w-34', hideBelow: '@4xl', render: usage('memory') },
-      { key: 'disk', label: '디스크', className: 'align-top w-34', hideBelow: '@6xl', render: usage('disk') },
+      { key: 'uptime', label: '업타임 · 90일', className: 'align-top w-25', hideBelow: '@2xl', align: 'right', render: uptime }] satisfies ResourceColumn<ServerRow>[] : []),
+      { key: 'errorLogs', label: <span className="whitespace-nowrap">오류 로그 · 24시간</span>, className: 'align-top w-31', hideBelow: '@lg', align: 'right', render: errorLogs },
+      { key: 'cpu', label: 'CPU', className: 'align-top w-22', hideBelow: '@4xl', render: usage('cpu') },
+      { key: 'memory', label: '메모리', className: 'align-top w-22', hideBelow: '@4xl', render: usage('memory') },
+      { key: 'disk', label: '디스크', className: 'align-top w-22', hideBelow: '@5xl', render: usage('disk') },
     ]} />;
 }

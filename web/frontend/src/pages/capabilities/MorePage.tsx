@@ -20,8 +20,8 @@ export function MorePage() {
     <div>
       <PageHeader title="더보기" />
       {/* 줄의 hover 바탕은 본문 폭에서 끝난다(§4.5). 묶음 사이(16px)는 줄 안 간격보다 넓어 묶음이 갈린다. */}
-      {/* 한 열, 최대 560px다. 두 열이면 넓은 화면에서 왼쪽 열은 `앱 로그` 한 줄, 오른쪽 열은 다섯 줄이라 높이가 크게 어긋났다(2026-12-18). */}
-      <div className="grid max-w-140 grid-cols-1 gap-y-heading">
+      {/* 한 열이다. 두 열이면 넓은 화면에서 왼쪽 열은 `앱 로그` 한 줄, 오른쪽 열은 다섯 줄이라 높이가 크게 어긋났다(2026-12-18). */}
+      <div className="grid grid-cols-1 gap-y-heading">
         {LINKS.map((link) => {
           const children = visibleChildren(link, isAdmin);
           return (
