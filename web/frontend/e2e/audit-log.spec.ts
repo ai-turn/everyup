@@ -45,7 +45,10 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   // 검색과 기간.
   await page.getByRole('combobox', { name: '종류' }).click();
   await page.getByRole('option', { name: '모든 종류' }).click();
-  await page.getByRole('group', { name: '기간' }).getByRole('button', { name: '30일' }).click();
+  await page.getByRole('combobox', { name: '기간' }).click();
+  // 데모의 보존 기간은 90일이라 그보다 긴 기간은 없다.
+  await expect(page.getByRole('option')).toHaveText(['지난 24시간', '지난 7일', '지난 30일', '지난 90일']);
+  await page.getByRole('option', { name: '지난 30일' }).click();
   await expect(table.getByText('Slack #old-alerts')).toBeVisible();
   await page.getByLabel('감사 로그 검색').fill('Storefront');
   await expect(table.getByRole('row')).toHaveCount(3); // 머리 줄 + 날짜 묶음 머리 + 기록 1건
@@ -58,4 +61,19 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   expect(csv.startsWith('﻿시각,')).toBe(true);
   expect(csv).toContain('monitor.pause');
   expect(csv).not.toContain('alert_rule.update');
+});
+
+test('the words on the screen find the row: failed sign-ins, the system, a verb with a target', async ({ page }) => {
+  await page.goto('./settings/audit');
+  const table = page.getByRole('table', { name: '감사 로그' });
+  const search = page.getByLabel('감사 로그 검색');
+  await search.fill('로그인 실패');
+  await expect(page.getByText('지난 7일 2건')).toBeVisible();
+  await expect(table.getByRole('row', { name: /로그인 실패/ })).toHaveCount(2);
+  await search.fill('시스템');
+  await expect(page.getByText('지난 7일 1건')).toBeVisible();
+  await expect(table).toContainText('edge-host-01');
+  await search.fill('Storefront 일시정지');
+  await expect(page.getByText('지난 7일 1건')).toBeVisible();
+  await expect(table).toContainText('Storefront');
 });

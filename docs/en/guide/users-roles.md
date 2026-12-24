@@ -22,8 +22,8 @@ reason on hover. The account line at the bottom of the sidebar shows the current
 
 ## Inviting a user
 
-In **환경 설정** (Settings), open **사용자** (Users). **사용자 초대** (Invite user) opens a panel
-next to the list.
+In **환경 설정** (Settings), open **사용자** (Users). **사용자 초대** (Invite user) opens the
+invite window.
 
 | Field | Description |
 | --- | --- |
@@ -35,19 +35,20 @@ next to the list.
 - **Invite link**: the invitee opens the link, sets a name and password, and is signed in. The link works
   **once, within 72 hours**. The list shows `초대됨` (Invited) and the time left; **초대 링크 다시 만들기**
   (Recreate invite link) in the row menu issues a new link and voids the old one.
-- **Temporary password**: the panel shows the password once. The user must choose a new password at the first
+- **Temporary password**: the window shows the password once. The user must choose a new password at the first
   login and cannot use any other screen until then.
 
-::: warning Without EVERYUP_PUBLIC_URL, invite links lack the address
-The start of the invite link (`https://…`) comes from `EVERYUP_PUBLIC_URL` (the same setting alert messages
-use for links). Without it only the path (`/invite/…`) is shown, with a warning; prepend your EveryUp address
-before sending it.
+::: tip The address in the link
+The start of invite and password reset links (`https://…`) comes from `EVERYUP_PUBLIC_URL` (the same setting
+alert messages use for links). Without it, links use the address the admin has open in the browser. Before
+copying, check that the recipient can reach that address too. If it only opens on that computer, such as
+`localhost`, the window says so.
 :::
 
 ## Managing users
 
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-light.webp){.only-light width=713 height=449}
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right, and the disclosure below the list shows each role’s permissions.](/images/guide/users-roles-dark.webp){.only-dark width=713 height=449}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right.](/images/guide/users-roles-light.webp){.only-light width=713 height=449}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right.](/images/guide/users-roles-dark.webp){.only-dark width=713 height=449}
 
 From a row's **More** menu:
 

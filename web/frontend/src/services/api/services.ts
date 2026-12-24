@@ -167,11 +167,21 @@ export interface AuditActorOption {
 }
 
 export interface AuditQuery {
-  period: '24h' | '7d' | '30d' | '90d';
+  period: '24h' | '7d' | '30d' | '90d' | '180d' | '365d';
   kind?: string;
   actor?: string;
-  q?: string;
+  /** 검색 낱말. 모두 맞아야 한다(features/audit/auditDisplay의 auditTerms). */
+  terms?: AuditTerm[];
   limit?: number;
+}
+
+/** 검색 낱말 하나와, 화면에서 그 말로 보이는 기록의 코드들. 원문이나 코드 중 하나만 맞으면 된다. */
+export interface AuditTerm {
+  q: string;
+  actions?: string[];
+  actors?: string[];
+  fields?: string[];
+  parts?: string[];
 }
 
 export interface AuditPage {
@@ -184,7 +194,7 @@ export function auditQueryString(params: AuditQuery): string {
   const query = new URLSearchParams({ period: params.period });
   if (params.kind) query.set('kind', params.kind);
   if (params.actor) query.set('actor', params.actor);
-  if (params.q?.trim()) query.set('q', params.q.trim());
+  if (params.terms?.length) query.set('terms', JSON.stringify(params.terms));
   if (params.limit) query.set('limit', String(params.limit));
   return query.toString();
 }
@@ -363,14 +373,14 @@ export const servicesApi = {
     request<AuditPage>(`/audit?${auditQueryString(params)}&with=actors`),
 
   /**
-   * 지금 거르기 그대로 CSV(최대 10,000행). 내보내기 자체도 감사 로그에 남는다. `count`는 파일에 든 행 수,
-   * `total`은 잘렸을 때만 오는 전체 건수(`X-Audit-Truncated`)다. 화면이 몇 건을 받았는지, 다 받았는지 말한다.
+   * 지금 거르기에 맞는 기록 전부를 CSV로. 내보내기 자체도 감사 로그에 남는다. `count`는 파일에 든 행 수다.
+   * 서버가 나눠 보내는 도중에 실패하면 연결이 끊겨 여기서 오류가 난다(잘린 파일을 다 받은 것처럼 저장하지 않는다).
    */
-  exportAuditCsv: async (params: AuditQuery): Promise<{ blob: Blob; count: number | null; total: number | null }> => {
+  exportAuditCsv: async (params: AuditQuery): Promise<{ blob: Blob; count: number | null }> => {
     const path = `/audit/export?${auditQueryString(params)}`;
     if (env.useMock) {
       const text = await request<string>(path);
-      return { blob: new Blob([text], { type: 'text/csv' }), count: text.trim().split('\n').length - 1, total: null };
+      return { blob: new Blob([text], { type: 'text/csv' }), count: text.trim().split('\n').length - 1 };
     }
     const response = await fetch(`${env.apiBaseUrl}${path}`, { credentials: 'include' });
     if (!response.ok) {
@@ -378,7 +388,11 @@ export const servicesApi = {
       const code = response.status === 401 ? 'UNAUTHORIZED' : response.status === 403 ? 'FORBIDDEN' : '';
       throw new ApiError('CSV를 내보내지 못했습니다. 잠시 후 다시 시도하세요.', code, response.status);
     }
-    const header = (name: string) => { const v = response.headers.get(name); return v === null ? null : Number(v); };
-    return { blob: await response.blob(), count: header('X-Audit-Count'), total: header('X-Audit-Truncated') };
+    const count = response.headers.get('X-Audit-Count');
+    try {
+      return { blob: await response.blob(), count: count === null ? null : Number(count) };
+    } catch {
+      throw new ApiError('CSV를 끝까지 받지 못했습니다. 잠시 후 다시 시도하세요.', '', response.status);
+    }
   },
 };

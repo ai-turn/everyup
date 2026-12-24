@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolbar, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, dateGroupLabel, SearchInput, SegmentedControl, Select, Truncate, type ResourceColumn } from '../../components/common';
+import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolbar, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, dateGroupLabel, SearchInput, Select, Truncate, type ResourceColumn } from '../../components/common';
 import { Tooltip } from '../../components/common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
 import { withWordBreaks } from '../../utils/wordBreaks';
 import {
-  AUDIT_KIND_LABEL, AUDIT_PERIODS, auditActor, auditFieldLabel, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit, type RuleUnits,
+  AUDIT_KIND_LABEL, AUDIT_PERIODS, auditActor, auditFieldLabel, auditPeriods, auditTerms, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit, type RuleUnits,
 } from '../../features/audit/auditDisplay';
 import { Download, ScrollText } from 'lucide-react';
 
@@ -103,7 +103,7 @@ export function AuditLogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setParam은 매 렌더 새로 만들어지지만 하는 일은 같다
   }, [query]);
 
-  const filter: AuditQuery = { period, kind: kind || undefined, actor: actor || undefined, q: q || undefined };
+  const filter: AuditQuery = { period, kind: kind || undefined, actor: actor || undefined, terms: auditTerms(q) };
   const load = useCallback(async (next: AuditQuery) => {
     setLoading(true);
     try {
@@ -121,7 +121,7 @@ export function AuditLogPage() {
   }, []);
   const key = `${period}|${kind}|${actor}|${q}|${limit}`;
   useEffect(() => {
-    if (isAdmin) void load({ period, kind: kind || undefined, actor: actor || undefined, q: q || undefined, limit });
+    if (isAdmin) void load({ ...filter, limit });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key가 거르기 전체다
   }, [key, isAdmin, load]);
   useEffect(() => { setLimit(PAGE); setOpen(new Set()); }, [period, kind, actor, q]);
@@ -135,12 +135,10 @@ export function AuditLogPage() {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const { blob, count, total } = await api.exportAuditCsv(filter);
+      const { blob, count } = await api.exportAuditCsv(filter);
       download(blob, `everyup-audit-${new Date().toISOString().slice(0, 10)}.csv`);
-      // 몇 건이 파일에 들었는지 말한다. 서버 상한(10,000건)에서 잘렸으면 잘렸다고 말한다.
-      toast.success(count === null ? 'CSV를 내려받았습니다'
-        : total !== null ? `감사 로그 ${total.toLocaleString()}건 중 최근 ${count.toLocaleString()}건만 CSV로 내보냈습니다. 나머지는 기간을 좁혀 내보내세요.`
-          : `감사 로그 ${count.toLocaleString()}건을 CSV로 내보냈습니다`);
+      // 몇 건이 파일에 들었는지 말한다.
+      toast.success(count === null ? 'CSV를 내려받았습니다' : `감사 로그 ${count.toLocaleString()}건을 CSV로 내보냈습니다`);
       void load({ ...filter, limit });
     } catch (cause) {
       toast.error(getErrorMessage(cause));
@@ -204,13 +202,9 @@ export function AuditLogPage() {
   ];
 
   const events = page?.events ?? null;
-  const periodOptions = AUDIT_PERIODS.map((option) => ({
-    ...option,
-    disabledReason: retentionDays !== null && Number.parseInt(option.value, 10) > retentionDays
-      ? `보존 기간은 ${retentionDays}일입니다` : undefined,
-  }));
-  const longerPeriod = [...periodOptions].reverse().find((option) =>
-    !option.disabledReason && Number.parseInt(option.value, 10) > Number.parseInt(period, 10));
+  const periods = auditPeriods(retentionDays, period);
+  // 24h는 시간이라 날 수와 견주지 않는다. 목록은 짧은 기간부터라 지금 것 뒤의 마지막이 가장 길다.
+  const longerPeriod = periods.slice(periods.findIndex((p) => p.value === period) + 1).pop();
   const periodLabel = AUDIT_PERIODS.find((p) => p.value === period)?.label ?? '7일';
   const shown = events?.length ?? 0;
   const total = page?.total ?? 0;
@@ -244,7 +238,7 @@ export function AuditLogPage() {
             넓으면 조작 사이가 모두 12px이다. 기간을 오른쪽 끝(ml-auto)에 두었을 때는 선택 상자와 사이가 294px 비었다(2026-12 디자인 점검). */}
         <ListToolbar foldActiveCount={activeFilters} search={
           <SearchInput ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')}
-            placeholder="사용자, 대상, IP 검색" aria-label="감사 로그 검색" />
+            placeholder="사용자, 동작, 대상, IP 검색" aria-label="감사 로그 검색" />
         }>
           <Select aria-label="누가" wrapperClassName="w-full @xl:w-44" value={actor} onChange={(event) => setParam('actor', event.target.value)}>
             <option value="">모든 사용자·토큰</option>
@@ -254,9 +248,9 @@ export function AuditLogPage() {
             <option value="">모든 종류</option>
             {Object.entries(AUDIT_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
-          <div className="col-span-2">
-            <SegmentedControl ariaLabel="기간" options={periodOptions} value={period} onChange={(next) => setParam('period', next === '7d' ? '' : next)} />
-          </div>
+          <Select aria-label="기간" wrapperClassName="w-full @xl:w-32" value={period} onChange={(event) => setParam('period', event.target.value === '7d' ? '' : event.target.value)}>
+            {periods.map((p) => <option key={p.value} value={p.value}>지난 {p.label}</option>)}
+          </Select>
         </ListToolbar>
 
         <div className="space-y-heading" aria-busy={loading || undefined}>

@@ -48,6 +48,7 @@ export type {
   AuditChange,
   AuditActorOption,
   AuditQuery,
+  AuditTerm,
   AuditPage,
   UptimeMonitor,
   UptimeMonitorInput,

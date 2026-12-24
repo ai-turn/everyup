@@ -134,10 +134,9 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/alerts/channels/:id/edit" element={<ChannelFormPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/settings/maintenance" element={<MaintenancePage />} />
-        {/* `/settings/users/new`는 초대 패널이 열린 사용자 목록이다(서버 추가와 같다). */}
-        <Route path="/settings/users" element={<UsersPage />}>
-          <Route path="new" element={null} />
-        </Route>
+        <Route path="/settings/users" element={<UsersPage />} />
+        {/* v1.7까지 초대 패널의 주소였다. 초대는 이제 목록 위의 대화 상자다. */}
+        <Route path="/settings/users/new" element={<Navigate to="/settings/users" replace />} />
         <Route path="/settings/api-tokens" element={<ApiTokensPage />} />
         <Route path="/settings/audit" element={<AuditLogPage />} />
         <Route path="*" element={<NotFoundPage />} />

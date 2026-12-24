@@ -10,7 +10,7 @@ import { formatDateTime } from '../../utils/incidentFormat';
 import { linkCopy, ROLE_DESCRIPTION, ROLE_LABEL } from './userDisplay';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePasswordForm } from './usePasswordForm';
-import { X } from 'lucide-react';
+import { TriangleAlert, X } from 'lucide-react';
 
 /** 한 칸짜리 결정의 대화 상자 틀(역할 바꾸기, 링크, 비밀번호 변경). 점검 시간 창과 같은 모양이다. */
 export function UserDialog({ title, description, onClose, onDismiss = onClose, busy, footer, children, onSubmit }: {
@@ -55,15 +55,12 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
   );
 }
 
-/**
- * 초대·재설정 링크 본문. 복사는 바닥의 `SecretCopyButton`이 한다. 공개 주소가 없어 경로만 보이면, 받는 사람이 그대로 열 수 없으니
- * 무엇을 해야 하는지를 상자 바로 위 한 문장으로 말한다(설정 방법은 문서의 몫이다).
- */
+/** 초대·재설정 링크 본문. 복사는 바닥의 `SecretCopyButton`이 한다. 받는 사람이 열 수 없는 주소면 상자 바로 위에서 알린다(설정 방법은 문서의 몫이다). */
 export function LinkBox({ link, onCopied }: { link: UserLink; onCopied: () => void }) {
-  const { text, relative, noun } = linkCopy(link);
+  const { text, localOnly, noun } = linkCopy(link);
   return (
     <div className="space-y-label">
-      {relative && <p className="type-body text-text">이 EveryUp 주소 뒤에 경로를 붙여 전달하세요.</p>}
+      {localOnly && <p className="flex items-start gap-1.5 type-body text-text"><TriangleAlert className="icon-lead text-attn-text" />이 컴퓨터에서만 열리는 주소입니다. 받는 사람이 접속할 주소로 바꿔 전달하세요.</p>}
       <SecretBox value={text} label={noun} toastMessage="링크를 복사했습니다" onCopied={onCopied} copyable={false} />
       <p className="type-caption-stack text-text-muted">{formatDateTime(link.expires_at)}까지 유효하고, 한 번 쓰면 만료됩니다.</p>
     </div>
@@ -87,7 +84,7 @@ export function RadioOption({ name, value, checked, onChange, title, description
   );
 }
 
-/** 역할 고르기(초대 패널과 역할 바꾸기가 같이 쓴다). 감싸는 fieldset의 legend가 묶음 이름이다. */
+/** 역할 고르기(초대와 역할 바꾸기가 같이 쓴다). 감싸는 fieldset의 legend가 묶음 이름이다. */
 export function RoleOptions({ name, value, onChange, autoFocus }: { name: string; value: UserRole; onChange: (role: UserRole) => void; autoFocus?: boolean }) {
   return (
     <div className="-my-2">
