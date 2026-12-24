@@ -80,6 +80,8 @@ test.describe('desktop', () => {
     await subItems.filter({ hasText: 'API 토큰' }).click();
     await expect(page).toHaveURL(/\/settings\/api-tokens$/);
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // 주소는 화면보다 먼저 바뀐다. 화면이 옮겨 가기 전에 뒤로 가면 `알림`을 떠난 적이 없어 펼친 채로 남는다(그게 맞다).
+    await expect(subItems.filter({ hasText: 'API 토큰' })).toHaveAttribute('aria-current', 'page');
     await subItems.filter({ hasText: 'API 토큰' }).focus();
     await page.goBack();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MaintenanceInput, MaintenanceWindow, MonitorMaintenance } from '../../services/api';
 import { slotKind } from '../uptime/uptimeBuckets';
 import { draftOf, maintenanceTabs, validateDraft } from './maintenanceDraft';
-import { browserTimezone, durationHelp, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, silenceScope, spanLabel, stateLine, targetLines } from './maintenanceText';
+import { browserTimezone, durationHelp, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, silenceScope, spanLabel, stateLine, targetLines, untilLabel } from './maintenanceText';
 
 // 시각은 모두 브라우저(실행 환경) 시간대의 달력으로 만든다. CI(UTC)와 로컬(KST)에서 같은 결과가 나온다.
 const local = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi).toISOString();
@@ -22,6 +22,12 @@ describe('maintenance text', () => {
     expect(rangeLabel(local(2026, 12, 2, 2), local(2026, 12, 2, 4))).toBe('02:00 ~ 04:00');
     expect(rangeLabel(local(2026, 12, 2, 2), local(2026, 12, 2, 4), true)).toBe('12월 2일 02:00 ~ 04:00');
     expect(rangeLabel(local(2026, 12, 2, 23), local(2026, 12, 3, 1))).toBe('23:00 ~ 12월 3일 01:00');
+  });
+
+  it('says when a run ends, with the date unless it ends today', () => {
+    const now = new Date(2026, 11, 2, 23);
+    expect(untilLabel(local(2026, 12, 2, 23, 30), now)).toBe('23:30까지');
+    expect(untilLabel(local(2026, 12, 3, 1), now)).toBe('12월 3일 01:00까지');
   });
 
   it('labels weekly schedules by weekday, Monday first', () => {

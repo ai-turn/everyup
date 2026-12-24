@@ -1527,6 +1527,9 @@ function incidentAckMock(id: string, ack: boolean, method: string, scenario: Moc
     severity: 'critical', serverId: server?.id, serverName: server?.name };
 }
 
+/** 서버 응답에 지금 진행 중인 점검을 붙인다(백엔드 ServerHandler와 같다). */
+const withMaintenance = (server: Server): Server => ({ ...server, maintenance: mockActiveMaintenance({ id: '', serverId: server.id }) });
+
 function scenarioServers(scenario: MockScenario): Server[] {
   return scenario === 'empty' ? mockServers.filter(server => !initialServerIds.has(server.id)) : mockServers;
 }
@@ -2098,12 +2101,12 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   }
 
   // /traces/:traceId
-  if (endpoint === '/servers') return scenarioServers(scenario).map(server => ({ ...server })) as T;
+  if (endpoint === '/servers') return scenarioServers(scenario).map(withMaintenance) as T;
   if (endpoint === '/servers?include=docker') {
-    return [...scenarioServers(scenario), ...scenarioDockerServers(scenario)].sort((a, b) => a.name.localeCompare(b.name)).map(server => ({ ...server })) as T;
+    return [...scenarioServers(scenario), ...scenarioDockerServers(scenario)].sort((a, b) => a.name.localeCompare(b.name)).map(withMaintenance) as T;
   }
   const serverDetailMatch = endpoint.match(/^\/servers\/([^/?]+)$/);
-  if (serverDetailMatch) return { ...([...scenarioServers(scenario), ...scenarioDockerServers(scenario)].find(server => server.id === serverDetailMatch[1]) ?? serverNotFound()) } as T;
+  if (serverDetailMatch) return withMaintenance([...scenarioServers(scenario), ...scenarioDockerServers(scenario)].find(server => server.id === serverDetailMatch[1]) ?? serverNotFound()) as T;
   if (endpoint === '/infrastructure-resources') {
     const agentResources: InfrastructureResource[] = scenarioAgents(scenario)
       .filter(agent => agent.version && agent.profile?.capabilities.includes('infrastructure'))

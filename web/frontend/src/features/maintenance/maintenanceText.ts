@@ -30,6 +30,15 @@ export function rangeLabel(startsAt: string, endsAt: string, withDate = false): 
   return `${head} ~ ${sameDay(start, end) ? '' : `${monthDay(end)} `}${formatClock(end)}`;
 }
 
+/** 지금 점검이 끝나는 때: `04:00까지`, 오늘이 아니면 `12월 25일 04:00까지`. */
+export function untilLabel(endsAt: string, now = new Date()): string {
+  const end = new Date(endsAt);
+  return `${sameDay(now, end) ? '' : `${monthDay(end)} `}${formatClock(end)}까지`;
+}
+
+/** 점검 중 알림이 오는지. 점검 목록·모니터·서버가 같은 말을 쓴다. */
+export const alertsLabel = (suppressAlerts: boolean) => suppressAlerts ? '알림 꺼짐' : '알림 보냄';
+
 /** 요일 묶음: `일요일`, `월·수`, `매일`. */
 function weekdayLabel(days: number[]): string {
   if (days.length === 7) return '매일';
@@ -61,7 +70,7 @@ export function stateLine(window: Pick<MaintenanceWindow, 'state' | 'occurrence'
 export function targetLines(window: Pick<MaintenanceWindow, 'targets' | 'suppressAlerts'>): [string, string] {
   if (window.targets.length === 0) return ['삭제된 대상', '대상을 다시 선택하거나 점검을 삭제하세요'];
   const names = window.targets.map((target) => target.kind === 'server' ? `${target.name} (서버)` : target.name).join(', ');
-  if (!window.suppressAlerts) return [names, '알림 보냄'];
+  if (!window.suppressAlerts) return [names, alertsLabel(false)];
   const servers = window.targets.filter((target) => target.kind === 'server').length;
   const monitors = window.targets.length - servers;
   const scope = [servers > 0 && '서버의 모든 알림', monitors > 0 && `모니터 ${monitors}개의 알림`].filter(Boolean).join(', ');

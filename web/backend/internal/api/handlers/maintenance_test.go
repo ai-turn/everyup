@@ -166,3 +166,61 @@ func TestMaintenanceIsReadOnlyForViewers(t *testing.T) {
 		t.Errorf("viewer list = %d", resp.StatusCode)
 	}
 }
+
+// A server in maintenance says so with or without monitors: its alerts are off, so the screens must be
+// able to tell why. A window that picked only some monitors is not the server's.
+func TestServersCarryTheirActiveMaintenance(t *testing.T) {
+	ts := setupTestServer(t)
+	ts.setupAdmin(t, "admin", "maintenance-server-1")
+	_, token := createUser(t, "viewer@example.com", models.RoleViewer, "viewerpass1")
+	viewer := authHeader(token)
+	now := time.Now()
+	seedMonitors(t, "api")
+	for _, id := range []string{"silent", "loud", "ended", "monitor-only"} {
+		if err := database.NewServerRepository().Create(&models.Server{ID: id, Name: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := database.DB.Exec(`UPDATE services SET server_id = 'monitor-only' WHERE id = 'api'`); err != nil {
+		t.Fatal(err)
+	}
+	add := func(id string, servers, monitors []string, end time.Time, suppress bool) {
+		start := now.Add(-2 * time.Hour)
+		if err := database.NewMaintenanceRepository().Create(&models.MaintenanceWindow{ID: id, Name: id, ServerIDs: servers, MonitorIDs: monitors,
+			Repeat: "once", StartsAt: &start, EndsAt: &end, Timezone: "UTC", SuppressAlerts: suppress, CreatedAt: start, UpdatedAt: start}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("w-silent", []string{"silent"}, nil, now.Add(time.Hour), true)
+	add("w-loud", []string{"loud"}, nil, now.Add(time.Hour), false)
+	add("w-ended", []string{"ended"}, nil, now.Add(-time.Hour), true)
+	add("w-monitor", nil, []string{"api"}, now.Add(time.Hour), true)
+
+	check := func(from string, s models.Server) {
+		t.Helper()
+		want := map[string]string{"silent": "w-silent", "loud": "w-loud"}[s.ID]
+		if want == "" {
+			if s.Maintenance != nil {
+				t.Errorf("%s: %s shows maintenance %+v", from, s.ID, s.Maintenance)
+			}
+			return
+		}
+		if s.Maintenance == nil || s.Maintenance.ID != want || s.Maintenance.SuppressAlerts != (s.ID == "silent") || !s.Maintenance.EndsAt.After(now) {
+			t.Errorf("%s: %s maintenance = %+v", from, s.ID, s.Maintenance)
+		}
+	}
+	for _, path := range []string{"/api/v1/servers", "/api/v1/servers?include=docker"} {
+		_, list := ts.doRequest(t, "GET", path, nil, viewer...)
+		servers := decodeData[[]models.Server](t, list.Data)
+		if len(servers) < 4 {
+			t.Fatalf("%s: %d servers", path, len(servers))
+		}
+		for _, s := range servers {
+			check(path, s)
+		}
+	}
+	for _, id := range []string{"silent", "loud", "ended", "monitor-only"} {
+		_, one := ts.doRequest(t, "GET", "/api/v1/servers/"+id, nil, viewer...)
+		check("single", decodeData[models.Server](t, one.Data))
+	}
+}
