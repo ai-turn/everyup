@@ -30,8 +30,8 @@ interface SettingsViewProps {
   onRetryLoad: () => void;
   /** 저장에 성공하면 끝나고, 실패하면 던진다. 성공한 뒤에만 `settings`가 바뀐다. */
   onSave: SaveSetting;
-  /** 실패하면 false. */
-  onReset: () => Promise<boolean>;
+  /** 실패는 스스로 알린다(던지지 않는다). */
+  onReset: () => Promise<void>;
 }
 
 /** 저장했지만 다시 시작하기 전이라 아직 쓰이지 않는 수집 주기. */
@@ -191,7 +191,7 @@ export function SettingsView({ settings, loading, loadError, onRetryLoad, onSave
 }
 
 /** 계정 초기화 확인. 되돌릴 수 없고 모든 계정을 지우므로 `초기화`를 직접 입력해야 버튼이 켜진다. */
-function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => Promise<boolean> }) {
+function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => Promise<void> }) {
   const id = useId();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -199,7 +199,7 @@ function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onCon
   const submit = async () => {
     if (!confirmed) return;
     setBusy(true);
-    if (!await onConfirm()) setBusy(false);
+    try { await onConfirm(); } finally { setBusy(false); }
   };
   return (
     <UserDialog title="모든 계정을 삭제할까요?" onClose={onClose} busy={busy} onSubmit={() => void submit()}

@@ -50,11 +50,9 @@ export function SettingsPage() {
       toast.success('모든 계정을 삭제했습니다. 관리자 계정을 새로 만드세요.');
       logout();
       navigate('/login');
-      return true;
     } catch (error) {
       // 창이 열린 채의 실패는 ToastLayer가 창 안 role=alert 문단으로 그린다(DESIGN.md §7 토스트).
       toast.error(getErrorMessage(error));
-      return false;
     }
   };
 
