@@ -47,8 +47,8 @@ copying, check that the recipient can reach that address too. If it only opens o
 
 ## Managing users
 
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right.](/images/guide/users-roles-light.webp){.only-light width=713 height=449}
-![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right.](/images/guide/users-roles-dark.webp){.only-dark width=713 height=449}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right.](/images/guide/users-roles-light.webp){.only-light width=713 height=385}
+![The user list. 데모 관리자 (you) and 이서연 are admins, 박지호 and 한예린 are read-only, and 한예린 is inactive. The 사용자 초대 (Invite user) button is at the top right.](/images/guide/users-roles-dark.webp){.only-dark width=713 height=385}
 
 From a row's **More** menu:
 

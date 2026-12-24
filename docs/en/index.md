@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New version
-  text: v1.7.4 · On v1.7.0 or earlier? Read the body capture security notice before upgrading
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.4
+  text: v1.7.5 · Before upgrading, read about old history deletion and, on v1.7.0 or earlier, the body capture security notice
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.5
 
 carousel:
   - title: Overview

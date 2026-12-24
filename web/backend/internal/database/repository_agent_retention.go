@@ -10,7 +10,8 @@ import (
 const ServiceHistoryRetention = 100 * 24 * time.Hour
 
 // Small on purpose: with 500 rows, a commit on a busy disk held up syncs and screens for a second or
-// more; with 100 the slowest 5% took about twice as long as without the cleanup, still under 0.6s.
+// more. With 100, the slowest 5% of syncs and overview loads took about twice as long as without the
+// cleanup (under 0.6s), and those of the server screen three times as long (0.9s).
 const historyDeleteBatch = 100
 
 // deleteDueHistory seeks one service's oldest checks in idx_ash_agent_key_time. '2000-' skips
