@@ -34,8 +34,8 @@ In **환경 설정** (Settings), open **API 토큰** (API tokens) and click **�
 | **만료** (Expiry) | 7 days, 30 days, **90 days** (default), 1 year, none |
 
 The token is shown **once**. The server keeps only its hash, so it cannot be shown again after the window
-closes. If you close it before copying, it asks first. Below the token is a `curl`
-command with the real token in it, ready to copy and try.
+closes. If you close it before copying, it asks first. To try it, use the
+`curl` command under **사용 예** (Usage example) below the list.
 
 ```bash
 curl \
@@ -53,9 +53,10 @@ find it by that prefix. If you lose a token, revoke it and create a new one.
 
 The list shows the name and prefix (`eu_a1b2…9xyz`), scope, expiry, last use (time and IP) and creator.
 
-- **Expiry**: within 7 days of expiry the remaining days are shown; afterwards `만료됨` (Expired). An expired
-  token is refused with 401 but stays in the list, so **다시 만들기** (Create again) in its **More** menu makes a new token with the same name and scope. **목록에서 지우기** (Remove
-  from list) clears it.
+- **Expiry**: within 7 days of expiry the remaining days are shown; afterwards `만료됨` (Expired). From then on,
+  **다시 만들기** (Create again) in the **More** menu makes a new token with the same name and scope. The old token
+  is not cut off: it works until its own expiry, so switch to the new one before then. An expired token is refused
+  with 401 but stays in the list; **목록에서 지우기** (Remove from list) clears it.
 - **Last use** is recorded when a request arrives with the token, at most **once a minute** to keep writes
   down.
 - **이름 바꾸기** (Rename) keeps the token value, scope and expiry; later records show the new name.

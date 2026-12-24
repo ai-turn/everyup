@@ -10,11 +10,11 @@ import { ApiError, getErrorMessage } from '../../utils/errors';
 import { withWordBreaks } from '../../utils/wordBreaks';
 import { EXPIRY_TEXT } from '../../features/users/userDisplay';
 import { CreatedTokenDialog, CreateTokenDialog, RenameTokenDialog } from '../../features/api-tokens/TokenDialogs';
-import { EMPTY_TOKEN, expiryLine, isExpired, lastUsedLabel, SCOPE_LABEL, serversUrl, tokenExpiry, type TokenDraft } from '../../features/api-tokens/tokenDisplay';
+import { curlLine, expiryLine, isExpired, lastUsedLabel, SCOPE_LABEL, serversUrl, tokenExpiry } from '../../features/api-tokens/tokenDisplay';
 import { Ban, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 type Dialog =
-  | { kind: 'create'; initial: TokenDraft }
+  | { kind: 'create'; replacing?: ApiToken }
   | { kind: 'created'; created: CreatedApiToken }
   | { kind: 'rename' | 'revoke'; token: ApiToken }
   | null;
@@ -47,7 +47,7 @@ export function ApiTokensPage() {
 
   if (!isAdmin) return <Navigate to="/settings" replace />;
 
-  const create = (initial: TokenDraft = EMPTY_TOKEN) => setDialog({ kind: 'create', initial });
+  const create = (replacing?: ApiToken) => setDialog({ kind: 'create', replacing });
 
   const revoke = async (token: ApiToken) => {
     setProcessing(true);
@@ -70,12 +70,15 @@ export function ApiTokensPage() {
     }
   };
 
+  // 만료가 가까우면(목록이 `5일 남음`이라고 알릴 때부터) 그 행에서 바로 새 토큰을 만든다.
+  const recreate = (token: ApiToken): OverflowMenuItem => ({ label: '다시 만들기', icon: RotateCcw, onSelect: () => create(token) });
   const menuFor = (token: ApiToken): OverflowMenuItem[] => isExpired(token)
     ? [
-      { label: '다시 만들기', icon: RotateCcw, onSelect: () => create({ name: token.name, scope: token.scope }) },
+      recreate(token),
       { label: '목록에서 지우기', icon: Trash2, danger: true, onSelect: () => void revoke(token) },
     ]
     : [
+      ...(tokenExpiry(token).state === 'soon' ? [recreate(token)] : []),
       { label: '이름 바꾸기', icon: Pencil, onSelect: () => setDialog({ kind: 'rename', token }) },
       { label: '폐기', icon: Ban, danger: true, onSelect: () => setDialog({ kind: 'revoke', token }) },
     ];
@@ -152,14 +155,14 @@ export function ApiTokensPage() {
         <details className="group open:space-y-heading">
           <summary className={FOLD_SUMMARY}>사용 예<FoldChevron /></summary>
           <div className="max-w-3xl space-y-label">
-            <SecretBox value={`curl -H "Authorization: Bearer $EVERYUP_TOKEN" ${exampleUrl}`} label="curl 명령" toastMessage="명령을 복사했습니다" />
+            <SecretBox value={curlLine('$EVERYUP_TOKEN', exampleUrl)} label="curl 명령" toastMessage="명령을 복사했습니다" />
             <p className="max-w-2xl type-body text-text-muted">토큰을 만든 사람이 비활성화되거나 삭제되면 그 사람이 만든 토큰도 함께 폐기됩니다.</p>
           </div>
         </details>
       </div>
 
       {dialog?.kind === 'create' && (
-        <CreateTokenDialog initial={dialog.initial} onClose={() => setDialog(null)}
+        <CreateTokenDialog replacing={dialog.replacing} onClose={() => setDialog(null)}
           onCreated={(created) => { setDialog({ kind: 'created', created }); void load(); }} />
       )}
       {dialog?.kind === 'created' && <CreatedTokenDialog created={dialog.created} onClose={() => setDialog(null)} />}

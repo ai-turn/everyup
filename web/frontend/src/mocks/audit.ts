@@ -1,4 +1,4 @@
-import type { AuditActorOption, AuditEvent, AuditPage } from '../services/api';
+import type { AuditActorOption, AuditEvent, AuditPage, AuditTerm } from '../services/api';
 
 // 데모의 감사 로그. 데모 사용자(src/mocks/users.ts)가 한 일처럼 보이는 고정 기록이다. 데모에서 바꾼 것은 여기에 쌓이지 않는다.
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -34,7 +34,7 @@ const EVENTS: AuditEvent[] = [
 ];
 EVENTS.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-const PERIOD_MINUTES: Record<string, number> = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30, '90d': 60 * 24 * 90 };
+const PERIOD_MINUTES: Record<string, number> = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30, '90d': 60 * 24 * 90, '180d': 60 * 24 * 180, '365d': 60 * 24 * 365 };
 
 function matches(e: AuditEvent, p: URLSearchParams): boolean {
   const since = Date.now() - (PERIOD_MINUTES[p.get('period') ?? '7d'] ?? PERIOD_MINUTES['7d']) * 60_000;
@@ -42,9 +42,13 @@ function matches(e: AuditEvent, p: URLSearchParams): boolean {
   if (p.get('kind') && e.kind !== p.get('kind')) return false;
   const actor = p.get('actor');
   if (actor && actorValue(e) !== actor) return false;
-  const q = p.get('q')?.toLowerCase();
-  if (q && ![e.username, e.target, e.ip, e.traceId, JSON.stringify(e.changes ?? [])].some((v) => v?.toLowerCase().includes(q))) return false;
-  return true;
+  // 서버(database.AuditTerm)와 같은 규칙: 낱말마다 원문이나 코드 중 하나가 맞아야 한다.
+  const changes = JSON.stringify((e.changes ?? []).map((c) => ({ field: c.field, before: c.before ?? null, after: c.after ?? null })));
+  return (JSON.parse(p.get('terms') ?? '[]') as AuditTerm[]).every((t) =>
+    [e.username, e.ownerName, e.target, e.ip, e.traceId, changes].some((v) => v?.toLowerCase().includes(t.q.toLowerCase()))
+    || t.actions?.includes(e.action) || t.actors?.includes(e.actorKind)
+    || t.fields?.some((f) => changes.includes(`"field":"${f}"`))
+    || t.parts?.some((part) => changes.includes(part) || e.metadata?.includes(part)));
 }
 
 const actorValue = (e: AuditEvent) => e.actorKind === 'user' ? `user:${e.userId}` : e.actorKind === 'token' ? `token:${e.username}` : e.actorKind;

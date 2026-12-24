@@ -5,11 +5,14 @@ export function connectionBaseUrl(publicUrl: string, apiBaseUrl: string, origin:
   } catch { return ''; }
 }
 
+/** 이 컴퓨터에서만 열리는 주소. */
+export const isLoopbackHost = (hostname: string) => /^(localhost|.+\.localhost|127(\.\d+){3}|\[?::1\]?|0\.0\.0\.0)$/i.test(hostname);
+
 export function validConnectionUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return ['http:', 'https:'].includes(url.protocol) && Boolean(url.hostname)
       && !url.username && !url.password && !url.search && !url.hash
-      && !['localhost', '127.0.0.1', '[::1]', '::1'].includes(url.hostname);
+      && !isLoopbackHost(url.hostname);
   } catch { return false; }
 }
