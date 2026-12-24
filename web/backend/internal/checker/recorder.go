@@ -185,4 +185,11 @@ func (s *Scheduler) cleanup() {
 	} else {
 		log.Printf("Failed to clean up otel metrics: %v", err)
 	}
+
+	// Last, because the first run after an upgrade can take minutes.
+	if deleted, err := database.NewAgentRepository().DeleteServiceHistoryBefore(time.Now().Add(-database.ServiceHistoryRetention)); err == nil {
+		log.Printf("Cleaned up %d old container checks", deleted)
+	} else {
+		log.Printf("Failed to clean up container checks after %d: %v", deleted, err)
+	}
 }

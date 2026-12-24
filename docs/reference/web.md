@@ -117,6 +117,13 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · 기본값 `7`\
   OTLP 메트릭(일)
 
+컨테이너 상태 기록은 100일 동안 보관하며, 이 기간은 바꿀 수 없습니다. 컨테이너 응답률과 장애 이력을 이 기록으로
+계산합니다. 화면에서 사라진 컨테이너와 연결을 해제한 Docker 환경의 기록도 100일이 지나면 지웁니다.
+
+기간이 지난 데이터는 매일 자정(컨테이너의 시간대, 기본값 UTC)에 지우며 되돌릴 수 없습니다. 더 오래 보관하려면
+[백업](../guide/backup-restore)해 두세요. 데이터를 지워도 데이터베이스 파일 크기는 줄지 않고, 비워진 공간을 새 기록이
+다시 씁니다.
+
 ### 알림
 
 - **`EVERYUP_ALERTS_CONSECUTIVEFAILURES`** · 기본값 `3`\
