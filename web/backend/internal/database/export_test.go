@@ -17,3 +17,6 @@ var (
 
 // MigrateV54ForTest re-runs the fingerprint backfill once its marker is cleared.
 var MigrateV54ForTest = migrateV54
+
+// DeleteDueHistoryForTest lets a test check the query plan of the statement that really runs.
+const DeleteDueHistoryForTest = deleteDueHistory
