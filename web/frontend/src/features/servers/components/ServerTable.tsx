@@ -42,7 +42,7 @@ function OverWarning({ value }: { value: number }) {
 
 /**
  * 수치 + 얇은 막대(G안, Beszel). 막대 색은 사용률 기준(usage.ts) 하나를 따른다.
- * 수치는 오른쪽 정렬이고 세모 자리(8px)는 늘 비워 둔다: 세모가 있는 행과 없는 행의 소수점이 한 세로줄에 선다.
+ * 머리글, 수치, 막대가 같은 왼쪽 끝에서 시작하고 세모는 수치 뒤에 붙는다. 수치를 오른쪽으로 맞추면 막대와 5px 어긋나 보였다.
  */
 function Usage({ value }: { value: number }) {
   const over = overUsage(value);
@@ -50,9 +50,9 @@ function Usage({ value }: { value: number }) {
   // 2026-12-24까지는 1096px 틀에 디스크 열이 들어가지 않아, 1440에서 디스크가 숨고 1920에서는 이 화면만 틀을 넓혔다.
   return (
     <span className="block w-14">
-      <span className={`flex items-center justify-end gap-1 whitespace-nowrap tabular-nums ${over ? 'text-attn-text' : 'text-text'}`}>
+      <span className={`flex items-center gap-0.5 whitespace-nowrap tabular-nums ${over ? 'text-attn-text' : 'text-text'}`}>
         {percent(value, 1)}
-        <span className="flex w-2 shrink-0">{over && <><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></>}</span>
+        {over && <><StatusShape tone="warn" size={8} /><span className="sr-only">, 기준 {WARNING_PCT}% 이상</span></>}
       </span>
       <span aria-hidden="true" className="relative mt-label block h-1 rounded-full bg-border-strong forced-colors:outline">
         <span className={`absolute inset-y-0 left-0 rounded-full ${usageFill(value)}`} style={{ width: `${Math.min(100, value)}%` }} />
@@ -171,13 +171,14 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
           </div>
         </div>;
       } },
-      // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 두 줄(열이 160px인 @5xl 미만은 세 줄)까지 보이고, 더 길면 툴팁이 전체를 보인다.
+      // 상태 단어 아래 글이 원인이다(장애·확인 필요·대기의 까닭). 이 표에서 가장 중요한 정보라 세 줄까지 보이고, 더 길면 툴팁이 전체를 보인다.
+      // 폭은 이름 열과 나눈다: 원인이 두 줄에 드는 212px를 주되, 디스크 열이 생기는 @5xl(1440)부터는 연결 줄이 잘리지 않게 192px로 돌아간다.
       // 읽는 문장이라 흐린 글자(faint)가 아니라 muted다. @lg 미만에서는 이름 칸으로 접힌다(위). 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`) 한 번만 쓴다.
-      { key: 'status', label: '상태', className: `align-top w-40 ${hasUptime ? '@5xl:w-48' : '@2xl:w-64'}`, hideBelow: '@lg', render: (row) => {
+      { key: 'status', label: '상태', className: `align-top w-40 ${hasUptime ? '@4xl:w-47 @min-[62rem]:w-53 @5xl:w-48' : '@2xl:w-64'}`, hideBelow: '@lg', render: (row) => {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
-          {why && <Tooltip content={why} overflow><p className={`mt-intra line-clamp-3 @5xl:line-clamp-2 ${foldedCause(row, why) ? '@4xl:hidden' : ''} wrap-anywhere type-caption-stack text-text-muted`}>{why}</p></Tooltip>}
+          {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-3 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip>}
         </>;
       } },
       // 증상(업타임·오류 로그)이 원인(CPU·메모리·디스크)보다 앞이고 더 오래 남는다(§4.5 열 역할과 우선순위).
