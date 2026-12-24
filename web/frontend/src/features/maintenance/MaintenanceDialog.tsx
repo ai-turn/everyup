@@ -10,7 +10,7 @@ import { Field } from '../alerts/components/FormLayout';
 import { monitorAddress } from '../uptime/monitorKind';
 import { NEW_SERVER_PATH } from '../servers/serverPaths';
 import { validateDraft, type DraftErrors } from './maintenanceDraft';
-import { durationHelp, fromLocalInput, toLocalInput, WEEKDAY_ORDER, WEEKDAYS } from './maintenanceText';
+import { durationHelp, fromLocalInput, silenceScope, toLocalInput, WEEKDAY_ORDER, WEEKDAYS } from './maintenanceText';
 import { Plus, X } from 'lucide-react';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { hasChanges } from '../../utils/hasChanges';
@@ -34,7 +34,7 @@ function selectionSummary(serverCount: number, monitorCount: number) {
 
 /**
  * 서버와 업타임 모니터를 그룹 전환(SegmentedControl)으로 한 그룹씩 보인다. 한 상자에 머리글로 이어 두었을 때는
- * 390px 창에서 서버 다섯 줄 아래 내부 스크롤에 `업타임 모니터`가 숨었다. 서버를 고르면 그 서버의 모니터 전부(나중에 추가된 것도)가 대상이다.
+ * 390px 창에서 서버 다섯 줄 아래 내부 스크롤에 `업타임 모니터`가 숨었다. 서버를 고르면 그 서버 전체(나중에 추가한 것도)가 대상이다. 모니터 수는 적지 않는다: 모니터가 없는 서버도 끌 알림이 있어 `모니터 0개`가 끌 것이 없다고 읽혔다.
  * 오류 때 포커스가 이 묶음으로 온다: 이름(`대상`)과 오류 문장이 묶음 자신에 걸려 있어 함께 읽힌다.
  */
 function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, invalid }: {
@@ -45,7 +45,6 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
   const [kind, setKind] = useState<TargetKind>(() =>
     servers.length === 0 || (draft.serverIds.length === 0 && draft.monitorIds.length > 0 && monitors.length > 0) ? 'monitor' : 'server');
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  const countOf = (serverId: string) => monitors.filter((monitor) => monitor.serverId === serverId).length;
   const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-hover-fill active:bg-press-fill sm:min-h-9 sm:py-1.5';
   const chosenServers = new Set(draft.serverIds);
   const chosenMonitors = new Set(draft.monitorIds);
@@ -69,7 +68,6 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
           <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={chosenServers.has(server.id)}
             onChange={() => onChange({ serverIds: toggle(draft.serverIds, server.id), monitorIds: draft.monitorIds })} />
           <span className="min-w-0 wrap-anywhere">{server.name}</span>
-          <span className="ml-auto shrink-0 type-caption tabular-nums text-text-muted">모니터 {countOf(server.id)}개</span>
         </label>
       ))}
       {kind === 'monitor' && monitors.map((monitor) => (
@@ -115,7 +113,7 @@ function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
       draft={draft} invalid={Boolean(shown)} onChange={onChange} />;
   }
   return (
-    <Field label="대상" required hint={targets && !noTargets && !shown ? '서버를 고르면 그 서버의 모니터 전부가 대상입니다. 나중에 추가한 모니터도 포함됩니다.' : null}>
+    <Field label="대상" required hint={targets && !noTargets && !shown ? '서버를 고르면 나중에 그 서버에 추가한 모니터와 앱도 포함됩니다.' : null}>
       {body}
       {shown && <p id={`${id}-error`} className="mt-intra type-body text-crit-text">{shown}</p>}
     </Field>
@@ -254,7 +252,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
             onChange={(next) => update(next, ['targets'])} />
           <label className="flex items-start gap-3 pt-1">
             <input type="checkbox" checked={draft.suppressAlerts} onChange={(event) => update({ suppressAlerts: event.target.checked }, [])} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-            <OptionText title="점검 중 알림 끄기" description="대상의 장애·복구 알림을 보내지 않습니다" />
+            <OptionText title="점검 중 알림 끄기" description={silenceScope(draft)} />
           </label>
         </fieldset>
         </div>

@@ -145,3 +145,24 @@ func TestMaintenancePastIsReadOnly(t *testing.T) {
 		t.Fatalf("past window edited: %d", resp.StatusCode)
 	}
 }
+
+// The screen hides the controls from a read-only account; the server is what refuses.
+func TestMaintenanceIsReadOnlyForViewers(t *testing.T) {
+	ts := setupTestServer(t)
+	admin := authHeader(ts.setupAdmin(t, "admin", "maintenance-viewer-1"))
+	_, token := createUser(t, "viewer@example.com", models.RoleViewer, "viewerpass1")
+	viewer := authHeader(token)
+	seedMonitors(t, "api")
+	body := map[string]any{"name": "x", "monitorIds": []string{"api"}, "repeat": "once",
+		"startsAt": time.Now(), "endsAt": time.Now().Add(time.Hour), "timezone": "UTC"}
+	_, created := ts.doRequest(t, "POST", "/api/v1/maintenance-windows", body, admin...)
+	path := "/api/v1/maintenance-windows/" + decodeData[handlers.MaintenanceView](t, created.Data).ID
+	for _, r := range [][2]string{{"POST", "/api/v1/maintenance-windows"}, {"PUT", path}, {"DELETE", path}} {
+		if resp, _ := ts.doRequest(t, r[0], r[1], body, viewer...); resp.StatusCode != http.StatusForbidden {
+			t.Errorf("viewer %s = %d, want 403", r[0], resp.StatusCode)
+		}
+	}
+	if resp, _ := ts.doRequest(t, "GET", "/api/v1/maintenance-windows", nil, viewer...); resp.StatusCode != http.StatusOK {
+		t.Errorf("viewer list = %d", resp.StatusCode)
+	}
+}

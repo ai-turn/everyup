@@ -23,6 +23,7 @@ type ServiceRuleEvaluator struct {
 	wasAlerting map[string]bool    // ruleKey → whether currently alerting (for recovery detection)
 	breachCount map[string]int     // ruleKey → consecutive breaching checks
 	firings     map[string]*firing // ruleKey → alert sent and not yet recovered (repeat.go)
+	held        map[string]bool    // ruleKey → silenced by maintenance and not judged afresh since (silence.go)
 
 	dispatch func(Notification, []string) // test seam; defaults to manager.DispatchToChannels
 }
@@ -36,6 +37,7 @@ func NewServiceRuleEvaluator(manager *Manager) *ServiceRuleEvaluator {
 		wasAlerting: make(map[string]bool),
 		breachCount: make(map[string]int),
 		firings:     make(map[string]*firing),
+		held:        make(map[string]bool),
 	}
 	// Sending must not hold up the checker loop on a slow channel (Telegram, Slack).
 	evaluator.dispatch = func(n Notification, channelIDs []string) { go manager.DispatchToChannels(n, channelIDs) }
@@ -58,26 +60,31 @@ func (e *ServiceRuleEvaluator) SetDispatch(fn func(Notification, []string)) { e.
 // The rule sees 999 for a failed check and 200 for a passing one; the notification
 // keeps the real code.
 // certExpiresAt is the certificate the check saw; certificate rules skip checks without one.
-func (e *ServiceRuleEvaluator) Evaluate(serviceID, serviceName string, statusCode, responseTimeMs int, checkOK bool, certExpiresAt *time.Time) {
+// checkedAt decides whether the check fell in maintenance: it can finish after the window ended.
+func (e *ServiceRuleEvaluator) Evaluate(checkedAt time.Time, serviceID, serviceName string, statusCode, responseTimeMs int, checkOK bool, certExpiresAt *time.Time) {
 	rules, err := e.repo.GetEnabledByServiceID(serviceID)
 	if err != nil {
 		log.Printf("[ServiceEvaluator] Failed to get rules for service %s: %v", serviceID, err)
 		return
 	}
 
+	if len(rules) == 0 {
+		return
+	}
 	ruleStatus := 200
 	if !checkOK {
 		ruleStatus = 999
 	}
+	silent := silencedAt(serviceID, checkedAt)
 	for _, rule := range rules {
 		if rule.Metric == models.AlertMetricCertDaysLeft {
 			// No certificate (plain HTTP, TCP, failed request): nothing to judge, keep the state.
 			if certExpiresAt != nil {
-				e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, CertDaysLeft(*certExpiresAt, time.Now()))
+				e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, CertDaysLeft(*certExpiresAt, time.Now()), silent)
 			}
 			continue
 		}
-		e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, responseTimeMs)
+		e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, responseTimeMs, silent)
 	}
 }
 
@@ -93,6 +100,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 	rule models.AlertRule,
 	serviceID, serviceName string,
 	statusCode, ruleStatus, responseTimeMs int,
+	silent bool,
 ) {
 	if !rule.Metric.IsUptime() {
 		return // OTLP metric rules share the service type; ingest judges them
@@ -111,6 +119,14 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		need = 1
 	}
 
+	if silent {
+		e.mu.Lock()
+		e.held[ruleKey] = true
+		e.breachCount[ruleKey] = 0 // the consecutive count starts over after the window
+		e.mu.Unlock()
+		return
+	}
+
 	// ── critical section: read/write in-memory state ───────────────────────
 	e.mu.Lock()
 
@@ -124,8 +140,10 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		// until recovery. Paging on every check of a down monitor was noise.
 		e.breachCount[ruleKey]++
 	}
-	if breached && !e.wasAlerting[ruleKey] && e.breachCount[ruleKey] >= need {
+	resent := e.wasAlerting[ruleKey] // held: alerted before a maintenance window and still (or again) down after it
+	if breached && (!resent || e.held[ruleKey]) && e.breachCount[ruleKey] >= need {
 		e.wasAlerting[ruleKey] = true
+		delete(e.held, ruleKey)
 
 		n := Notification{
 			RuleID:      rule.ID,
@@ -143,6 +161,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		toDispatch = &n
 	} else if !breached {
 		e.breachCount[ruleKey] = 0
+		delete(e.held, ruleKey)
 		recoveredFiring := e.firings[ruleKey]
 		delete(e.firings, ruleKey)
 		if e.wasAlerting[ruleKey] {
@@ -183,6 +202,9 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		}
 		if !toDispatch.Recovered {
 			acked := e.linkOutage(toDispatch)
+			if resent && acked {
+				return // someone is already on the outage the maintenance interrupted
+			}
 			if rule.RepeatInterval > 0 {
 				toDispatch.Note = NoteFirst
 			}
@@ -217,6 +239,10 @@ func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName st
 		log.Printf("[ServiceEvaluator] Failed to get rules for agent service %s/%s: %v", agentID, serviceKey, err)
 		return
 	}
+	if len(rules) == 0 {
+		return
+	}
+	silent := silencedAt(agentID+"/"+serviceKey, time.Now())
 	ruleStatus := statusCode
 	if statusCode == 0 && healthy {
 		ruleStatus = 200
@@ -225,7 +251,7 @@ func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName st
 		if rule.Metric == models.AlertMetricCertDaysLeft {
 			continue // container checks report no certificate
 		}
-		e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, ruleStatus, responseTimeMs)
+		e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, ruleStatus, responseTimeMs, silent)
 	}
 }
 
@@ -248,7 +274,7 @@ func (e *ServiceRuleEvaluator) saveState(ruleID, serviceID string) {
 		IsAlerting: e.wasAlerting[key],
 	}
 	if f := e.firings[key]; f != nil {
-		first := f.n.Time
+		first := f.since
 		state.LastAlertedAt = &first
 	}
 	e.mu.Unlock()

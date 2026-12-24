@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MaintenanceInput, MaintenanceWindow, MonitorMaintenance } from '../../services/api';
 import { slotKind } from '../uptime/uptimeBuckets';
 import { draftOf, maintenanceTabs, validateDraft } from './maintenanceDraft';
-import { browserTimezone, durationHelp, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, spanLabel, stateLine, targetLines } from './maintenanceText';
+import { browserTimezone, durationHelp, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, silenceScope, spanLabel, stateLine, targetLines } from './maintenanceText';
 
 // 시각은 모두 브라우저(실행 환경) 시간대의 달력으로 만든다. CI(UTC)와 로컬(KST)에서 같은 결과가 나온다.
 const local = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi).toISOString();
@@ -40,10 +40,19 @@ describe('maintenance text', () => {
     expect(stateLine({ state: 'upcoming', occurrence: { startsAt: local(2026, 12, 7, 3), endsAt: local(2026, 12, 7, 3, 30) } }, now)).toBe('다음 12월 7일 03:00');
   });
 
-  it('names targets and counts the monitors they cover', () => {
-    expect(targetLines({ targets: [{ kind: 'monitor', id: 'a', name: '결제 API' }, { kind: 'monitor', id: 'b', name: '알림 서버' }], monitorCount: 2 }))
-      .toEqual(['결제 API, 알림 서버', '모니터 2개']);
-    expect(targetLines({ targets: [{ kind: 'server', id: 's', name: 'web-01', monitorCount: 3 }], monitorCount: 3 })).toEqual(['web-01 (서버)', '서버의 모니터 3개']);
+  it('names targets and says which alerts are off, whether or not the server has monitors', () => {
+    const monitors = [{ kind: 'monitor' as const, id: 'a', name: '결제 API' }, { kind: 'monitor' as const, id: 'b', name: '알림 서버' }];
+    const server = { kind: 'server' as const, id: 's', name: 'web-01', monitorCount: 0 };
+    expect(targetLines({ targets: monitors, suppressAlerts: true })).toEqual(['결제 API, 알림 서버', '모니터 2개의 알림 끔']);
+    expect(targetLines({ targets: [server], suppressAlerts: true })).toEqual(['web-01 (서버)', '서버의 모든 알림 끔']);
+    expect(targetLines({ targets: [server, monitors[0]], suppressAlerts: true })).toEqual(['web-01 (서버), 결제 API', '서버의 모든 알림, 모니터 1개의 알림 끔']);
+    expect(targetLines({ targets: [server], suppressAlerts: false })).toEqual(['web-01 (서버)', '알림 보냄']);
+  });
+
+  it('spells out the alerts a server silences in the dialog', () => {
+    for (const kind of ['업타임', '컨테이너', 'CPU·메모리·디스크', '로그', 'API 요청', '메트릭']) expect(silenceScope({ serverIds: ['s'], monitorIds: [] })).toContain(kind);
+    expect(silenceScope({ serverIds: [], monitorIds: ['m'] })).toBe('선택한 업타임 모니터의 알림만 끕니다');
+    expect(silenceScope({ serverIds: ['s'], monitorIds: ['m'] })).toMatch(/서버의 모든 알림과/);
   });
 
   it('gives the dialog help with the next weekly run', () => {
@@ -111,8 +120,8 @@ describe('maintenance draft', () => {
     const now = Date.parse(local(2026, 12, 2, 12));
     const w = (id: string, state: MaintenanceWindow['state'], endsAt: string) =>
       ({ id, state, occurrence: { startsAt: endsAt, endsAt } }) as MaintenanceWindow;
-    const tabs = maintenanceTabs([w('a', 'active', local(2026, 12, 2, 13)), w('u', 'upcoming', local(2026, 12, 9)), w('p', 'past', local(2026, 11, 20)), w('old', 'past', local(2026, 10, 1))], now);
-    expect([tabs.active, tabs.upcoming, tabs.past].map((list) => list.map(({ id }) => id))).toEqual([['a'], ['u'], ['p']]);
+    const tabs = maintenanceTabs([w('u', 'upcoming', local(2026, 12, 9)), w('a', 'active', local(2026, 12, 2, 13)), w('p', 'past', local(2026, 11, 20)), w('old', 'past', local(2026, 10, 1))], now);
+    expect([tabs.current, tabs.past].map((list) => list.map(({ id }) => id))).toEqual([['a', 'u'], ['p']]);
   });
 });
 

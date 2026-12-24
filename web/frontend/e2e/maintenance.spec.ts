@@ -21,7 +21,9 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '점검 시간', exact: true }).click();
   await expect(page.getByRole('heading', { name: '점검 시간', level: 1 })).toBeVisible();
   const tabs = page.getByRole('group', { name: '점검 구분' });
-  await expect(tabs.getByRole('button', { name: /^예정\s*1$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.getByRole('button', { name: /^진행 중·예정\s*1$/ })).toHaveAttribute('aria-pressed', 'true');
+  // 꺼지는 알림의 범위를 말하고 모니터 수는 적지 않는다: 모니터가 없는 서버도 끌 알림이 있다.
+  await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('서버의 모든 알림 끔');
   await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('주간 재시작');
   await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('매주 일요일 03:00 ~ 03:30');
 
@@ -41,6 +43,10 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   // 대상은 그룹 전환으로 한 그룹씩 보인다. 처음은 서버다.
   const kinds = dialog.getByRole('group', { name: '대상 종류' });
   await expect(kinds.getByRole('button', { name: /^서버 \d+$/ })).toHaveAttribute('aria-pressed', 'true');
+  const silence = dialog.getByRole('checkbox', { name: /점검 중 알림 끄기/ });
+  await dialog.getByRole('checkbox', { name: 'batch-host-01' }).check();
+  await expect(silence).toHaveAccessibleName(/선택한 서버의 업타임, 컨테이너, CPU·메모리·디스크, 로그, API 요청, 메트릭 알림을 모두 끕니다/);
+  await dialog.getByRole('checkbox', { name: 'batch-host-01' }).uncheck();
   await kinds.getByRole('button', { name: /^업타임 모니터 \d+$/ }).click();
   await dialog.getByRole('checkbox', { name: /Storefront/ }).check();
   await expect(dialog.getByText('업타임 모니터 1개 선택', { exact: true })).toBeVisible();
@@ -48,12 +54,23 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await dialog.getByLabel('시작').fill(localInput(new Date(now.getTime() - 20 * 60_000)));
   await dialog.getByLabel('종료').fill(localInput(new Date(now.getTime() + 100 * 60_000)));
   await expect(dialog.getByText(/, 2시간/)).toBeVisible();
-  await expect(dialog.getByRole('checkbox', { name: /점검 중 알림 끄기/ })).toBeChecked();
+  await expect(silence).toBeChecked();
+  await expect(silence).toHaveAccessibleName(/선택한 업타임 모니터의 알림만 끕니다/);
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog).toBeHidden();
 
-  await tabs.getByRole('button', { name: /^진행 중\s*1$/ }).click();
+  // 결과는 창이 닫힌 뒤에도 읽을 만큼 떠 있다(전에는 창과 함께 0.2초 만에 사라졌다).
+  const toast = page.locator('.toast-layer').getByText('점검을 추가했습니다').first();
+  await expect(toast).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(toast).toBeVisible();
+
+  // 진행 중과 예정은 한 표이고 진행 중이 먼저다.
+  await expect(tabs.getByRole('button', { name: /^진행 중·예정\s*2$/ })).toHaveAttribute('aria-pressed', 'true');
   const table = page.getByRole('table', { name: '점검 시간' });
+  await expect(table.locator('tbody tr')).toHaveCount(2);
+  await expect(table.locator('tbody tr').first()).toContainText('DB 엔진 업그레이드');
+  await expect(table.locator('tbody tr').first()).toContainText('모니터 1개의 알림 끔');
   await expect(table).toContainText('DB 엔진 업그레이드');
   await expect(table).toContainText(/진행 중, \d\d:\d\d부터 \(남은 시간/);
   await expect(table).toContainText('Storefront');
@@ -88,7 +105,7 @@ test('past windows are read-only and can be made again; weekly windows show the 
   await expect(dialog.getByText('업타임 모니터 1개 선택', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: /Mail relay smtp/ })).toBeChecked();
   await dialog.getByRole('group', { name: '대상 종류' }).getByRole('button', { name: /^서버 \d+$/ }).click();
-  await expect(dialog.getByRole('checkbox', { name: /Mail relay 모니터/ })).not.toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Mail relay', exact: true })).not.toBeChecked();
   await expect(dialog.getByText(/, 30분$/)).toBeVisible();
 
   await dialog.getByRole('group', { name: '반복' }).getByRole('button', { name: '매주' }).click();
@@ -103,6 +120,17 @@ test('past windows are read-only and can be made again; weekly windows show the 
   await dialog.getByLabel('종료').fill('04:00');
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog).toBeHidden();
-  await tabs.getByRole('button', { name: /예정/ }).click();
+  // 지난 탭에서 만들어도 새 점검이 있는 탭으로 간다.
+  await expect(tabs.getByRole('button', { name: /^진행 중·예정/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('table', { name: '점검 시간' }).getByRole('row').filter({ hasText: '메일 릴레이 인증서 교체' })).toContainText('매주 일요일 03:00 ~ 04:00');
+});
+
+test('a read-only account cannot open the edit dialog from a link', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('everyup_user', JSON.stringify({ user_id: 2, username: 'viewer@example.com', name: '정도윤', role: 'viewer' })));
+  await page.goto('./settings/maintenance?edit=maintenance_mock_weekly');
+  await expect(page.getByRole('table', { name: '점검 시간' })).toContainText('주간 재시작');
+  await expect(page.getByText('읽기 전용 계정은 점검을 수정할 수 없습니다. 관리자에게 요청하세요.').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/maintenance$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /점검 추가|더보기/ })).toHaveCount(0);
 });

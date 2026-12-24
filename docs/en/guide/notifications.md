@@ -321,7 +321,7 @@ Repeats stop when any of these happens:
 - the outage recovers
 - the max count is reached
 - the rule, or its repeat setting, is turned off
-- a [maintenance window](./maintenance-windows) that silences alerts starts
+- a [maintenance window](./maintenance-windows) that silences alerts starts (if the outage is still there afterwards, it alerts again and the repeats start over)
 
 **알림 › 발송 이력** (Delivery history) shows under each message which send it was and why repeats stopped:
 

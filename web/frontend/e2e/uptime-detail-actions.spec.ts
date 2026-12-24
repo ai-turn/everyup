@@ -108,6 +108,9 @@ test('pause and edit are built from the monitor as it is now, not as the panel l
   await dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)' }).fill('60');
   await dialog.getByRole('button', { name: '저장', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // 창이 열린 채 알린 성공은 창과 함께 사라지지 않고 떠 있는 토스트로 남는다(ToastLayer).
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.toast-layer').getByText('업타임 모니터를 수정했습니다').first()).toBeVisible();
   // 사용자가 입력한 값(이름, 주기, 대화 상자의 타임아웃)이 다시 읽은 값 위에 덮인다. 서버는 다시 읽은 값이다.
   expect(puts()[0].body).toEqual({
     name: 'Renamed', serverId: 'server-2', type: 'http', url: 'https://api.example.com/health', method: 'GET', expectedStatus: 200, timeout: 5000, interval: 60, isActive: true,
