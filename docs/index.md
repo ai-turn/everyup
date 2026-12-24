@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.7.3 · v1.7.0 이하를 쓴다면 업그레이드 전에 바디 수집 보안 안내를 확인하세요
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.3
+  text: v1.7.4 · v1.7.0 이하를 쓴다면 업그레이드 전에 바디 수집 보안 안내를 확인하세요
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.4
 
 carousel:
   - title: 개요
