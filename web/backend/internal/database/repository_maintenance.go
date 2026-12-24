@@ -129,13 +129,32 @@ func (r *MaintenanceRepository) Delete(id string) error {
 	return nil
 }
 
-// ActiveFor is the window the monitor is in at now, nil when none.
-func (r *MaintenanceRepository) ActiveFor(monitorID, serverID string, now time.Time) (*models.ActiveMaintenance, error) {
+// ActiveFor is the window the target is in at now, nil when none: an uptime monitor, or anything else
+// that belongs to the server.
+func (r *MaintenanceRepository) ActiveFor(targetID, serverID string, now time.Time) (*models.ActiveMaintenance, error) {
 	windows, err := r.List()
 	if err != nil {
 		return nil, err
 	}
-	return models.ActiveMaintenanceFor(windows, monitorID, serverID, now), nil
+	return models.ActiveMaintenanceFor(windows, targetID, serverID, now), nil
+}
+
+// LastSilentEnd is when the latest run that silenced the target's alerts between from and now ended;
+// zero when there was none. Rules that judge a span of time look only at what came after it.
+func (r *MaintenanceRepository) LastSilentEnd(targetID, serverID string, from, now time.Time) (time.Time, error) {
+	windows, err := r.List()
+	var last time.Time
+	for _, w := range windows {
+		if !w.SuppressAlerts || !w.Covers(targetID, serverID) {
+			continue
+		}
+		for _, o := range w.Occurrences(from, now) {
+			if !o.End.After(now) && o.End.After(last) {
+				last = o.End
+			}
+		}
+	}
+	return last, err
 }
 
 // MonitorMaintenance is one run of a window over one monitor, for its outage history and 90-day bar.

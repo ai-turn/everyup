@@ -31,6 +31,12 @@ type RequestRuleEvaluator struct {
 	// ponytail: in memory — a restart mid-incident re-alerts once and never sends
 	// the recovery; persist in alert_rule_states if that matters.
 	alerting map[string]time.Time
+	held     map[string]requestHold // ruleID → last maintenance that silenced the rule (silence.go)
+}
+
+type requestHold struct {
+	at      time.Time // last evaluation inside the window
+	pending bool      // not judged afresh since
 }
 
 // NewRequestRuleEvaluator creates an evaluator that sends through manager.
@@ -41,6 +47,7 @@ func NewRequestRuleEvaluator(manager *Manager) *RequestRuleEvaluator {
 		agents:   database.NewAgentRepository(),
 		dispatch: manager.DispatchToChannels,
 		alerting: make(map[string]time.Time),
+		held:     make(map[string]requestHold),
 	}
 }
 
@@ -79,7 +86,31 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 	}
 	window := time.Duration(max(rule.Duration, 1)) * time.Minute
 	// UTC: OTLP rows are stored in UTC and SQLite compares times as text.
-	filter.From = now.Add(-window).UTC()
+	from := now.Add(-window)
+	targetID := filter.ServiceID
+	if targetID == "" {
+		targetID = filter.AgentID
+	}
+	silent := silencedAt(targetID, now)
+	e.mu.Lock()
+	if silent {
+		e.held[rule.ID] = requestHold{at: now, pending: true}
+	}
+	hold := e.held[rule.ID]
+	e.mu.Unlock()
+	if !silent {
+		// Requests that failed during maintenance must not alert once it is over.
+		end, err := database.NewMaintenanceRepository().LastSilentEnd(targetID, serverOf(targetID), from, now)
+		if err != nil {
+			return err
+		}
+		for _, t := range []time.Time{hold.at, end} {
+			if t.After(from) {
+				from = t
+			}
+		}
+	}
+	filter.From = from.UTC()
 	stats, err := e.requests.WindowStats(filter)
 	if err != nil {
 		return err
@@ -89,12 +120,17 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 		return nil // too few requests to judge — keep the current state
 	}
 	breached := compareValue(value, rule.Operator, rule.Threshold)
+	if silent {
+		recordSilentBreach(rule.ID, "-", target, requestRuleMessage(rule, target, value, window), breached, now)
+		return nil
+	}
 
 	e.mu.Lock()
+	e.held[rule.ID] = requestHold{at: hold.at}
 	last, wasAlerting := e.alerting[rule.ID]
 	var n *Notification
 	switch {
-	case breached && (!wasAlerting || now.Sub(last) >= time.Duration(rule.Cooldown)*time.Second):
+	case breached && (!wasAlerting || hold.pending || now.Sub(last) >= time.Duration(rule.Cooldown)*time.Second):
 		e.alerting[rule.ID] = now
 		n = &Notification{
 			Severity: string(rule.Severity),
@@ -122,6 +158,9 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 		if gateBreach(n, "-") { // one breach per rule: a request rule judges one window
 			e.dispatch(*n, rule.ChannelIDs)
 		}
+	} else if hold.pending && !breached {
+		// A breach recorded during maintenance and gone after it: nobody was told, so just close it.
+		recordSilentBreach(rule.ID, "-", target, "", false, now)
 	}
 	return nil
 }

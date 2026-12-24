@@ -16,8 +16,7 @@ import { CalendarClock, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { AdminOnly, useAuth } from '../../contexts/AuthContext';
 
 const EMPTY: Record<Tab, string> = {
-  upcoming: '예정된 점검이 없습니다',
-  active: '진행 중인 점검이 없습니다',
+  current: '진행 중이거나 예정된 점검이 없습니다',
   past: `지난 ${PAST_DAYS}일 동안 끝난 점검이 없습니다`,
 };
 
@@ -32,7 +31,7 @@ type DialogState = { initial: MaintenanceInput; mode: DialogMode; editing?: Main
 /** 추가 창의 대상 목록. undefined = 불러오는 중, null = 실패. 점검 목록과 따로 받는다: 대상 목록이 실패해도 점검 목록은 보인다. */
 type Targets = { servers: Server[]; monitors: UptimeMonitor[] } | null | undefined;
 
-/** 환경 설정 › 점검 시간(목업 §2.1). 예정·진행 중·지난 30일 탭과 표, 추가·수정 창. 지난 점검은 수정 대신 `다시 만들기`다. */
+/** 환경 설정 › 점검 시간(목업 §2.1). `진행 중·예정`과 지난 30일 탭, 표, 추가·수정 창. 지난 점검은 수정 대신 `다시 만들기`다. */
 export function MaintenancePage() {
   useBreadcrumb([{ label: '점검 시간' }]);
   const { isAdmin } = useAuth();
@@ -41,7 +40,7 @@ export function MaintenancePage() {
   const [targets, setTargets] = useState<Targets>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTab] = useState<Tab>('current');
   const [dialog, setDialog] = useState<DialogState>(null);
   const [deleting, setDeleting] = useState<MaintenanceWindow | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -69,8 +68,6 @@ export function MaintenancePage() {
   useEffect(() => { void load(); void loadTargets(); }, [load, loadTargets]);
 
   const tabs = useMemo(() => maintenanceTabs(windows ?? []), [windows]);
-  // 처음에는 진행 중인 점검이 있으면 그 탭, 없으면 예정이다.
-  const current: Tab = tab ?? (tabs.active.length > 0 ? 'active' : 'upcoming');
   // 저장한 점검에 남은 삭제된 대상은 창을 열 때 뺀다(maintenanceDraft.draftOf).
   const known: KnownTargets = useMemo(() => targets ? {
     serverIds: new Set(targets.servers.map((server) => server.id)),
@@ -83,15 +80,21 @@ export function MaintenancePage() {
   useEffect(() => {
     if (!editId || !windows || targets === undefined) return;
     const target = windows.find((w) => w.id === editId);
-    if (!target) toast.error('점검을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
+    // 수정 버튼과 메뉴는 읽기 전용 계정에게 없다. 주소로 와도 같다(서버도 저장을 막는다, RoleGuard).
+    if (!isAdmin) toast.error('읽기 전용 계정은 점검을 수정할 수 없습니다. 관리자에게 요청하세요.');
+    else if (!target) toast.error('점검을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
     else if (target.state === 'past') toast.error('이미 끝난 점검이라 수정할 수 없습니다. 지난 탭의 더보기에서 다시 만드세요.');
     else openEdit(target);
     setParams((next) => { next.delete('edit'); return next; }, { replace: true });
-  }, [editId, windows, targets, openEdit, setParams]);
+  }, [editId, windows, targets, isAdmin, openEdit, setParams]);
 
   const save = async (input: MaintenanceInput) => {
     if (dialog?.editing) await api.updateMaintenanceWindow(dialog.editing.id, input);
     else await api.createMaintenanceWindow(input);
+    // 창을 먼저 닫고 알린다. 목록을 다시 받는 동안 창이 열려 있으면 결과가 창 안에 떴다가 바로 닫혔다.
+    // 저장한 점검은 언제나 진행 중이거나 예정이다(끝난 시간으로는 저장되지 않는다). 지난 탭에서 만들어도 보이게 그 탭으로 간다.
+    setDialog(null);
+    setTab('current');
     toast.success(dialog?.editing ? '점검을 저장했습니다' : '점검을 추가했습니다');
     await load();
   };
@@ -129,16 +132,16 @@ export function MaintenancePage() {
             <p className={`${CELL_SECONDARY} tabular-nums text-text-muted`}>{stateLine(w)}</p>
             {/* 좁으면 숨는 열의 값은 이름 아래로 접는다(DESIGN.md §4.5). */}
             <Truncate as="p" text={targetLines(w)[0]} className={`${FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} text-text-muted`} />
+            <p className={`${FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} text-text-muted`}>{targetLines(w)[1]}</p>
             <p className={`${FOLD_ABOVE['@lg']} ${CELL_SECONDARY} tabular-nums text-text-muted`}>{scheduleLabel(w)}</p>
-            {!w.suppressAlerts && <p className={`${CELL_SECONDARY} text-text-muted`}>알림 보냄</p>}
           </div>
         </div>
       ),
     },
     {
       key: 'targets', label: '대상', hideBelow: '@2xl', render: (w) => {
-        const [names, count] = targetLines(w);
-        return <div className="min-w-0"><Truncate as="p" text={names} className="text-text" /><p className={`${CELL_SECONDARY} text-text-muted`}>{count}</p></div>;
+        const [names, scope] = targetLines(w);
+        return <div className="min-w-0"><Truncate as="p" text={names} className="text-text" /><p className={`${CELL_SECONDARY} text-text-muted`}>{scope}</p></div>;
       },
     },
     {
@@ -159,12 +162,12 @@ export function MaintenancePage() {
     }] : []),
   ];
 
-  const rows = tabs[current];
+  const rows = tabs[tab];
   return (
     <div className="page-stack">
       {/* 주 버튼은 다른 목록 화면(서버·사용자·API 토큰)처럼 제목 줄에 선다(compactActions). 설명 줄 아래에 두면 혼자 떠 있었다. */}
-      {/* 다른 설정 목록(사용자·API 토큰·감사 로그)처럼 제목 옆에 개수를 둔다: 예정·진행 중·지난 30일을 합친 수다. */}
-      <PageHeader title="점검 시간" count={windows?.length ?? null} compactActions>
+      {/* 제목 옆에 개수를 달지 않는다: 탭이 목록을 나누므로 탭의 개수가 말한다(DESIGN.md §4.1 PageHeader). */}
+      <PageHeader title="점검 시간" compactActions>
         <AdminOnly><Button onClick={openAdd} disabled={!windows}><Plus />점검 추가</Button></AdminOnly>
       </PageHeader>
       {error && <LoadErrorBanner title="점검 시간을 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
@@ -175,14 +178,13 @@ export function MaintenancePage() {
               개수는 흐린 숫자라 기간이 든 이름 `지난 30일 1`은 숫자가 기간에 붙어 읽혔다. 기간은 빈 상태 문장이 말한다. */}
           {/* 표가 1열이면(sm 미만) 머리 줄이 없어 탭 밑줄과 첫 행의 선이 17px 사이로 겹쳐 보인다. 선은 행의 것 하나만 둔다. */}
           <div className={!windows || rows.length > 0 ? 'border-border sm:border-b' : 'border-b border-border'}>
-            <FilterChips variant="tabs" ariaLabel="점검 구분" value={current} onChange={(next) => next && setTab(next)} options={[
-              { value: 'upcoming', label: '예정', count: windows ? tabs.upcoming.length : undefined },
-              { value: 'active', label: '진행 중', count: windows ? tabs.active.length : undefined },
+            <FilterChips variant="tabs" ariaLabel="점검 구분" value={tab} onChange={(next) => next && setTab(next)} options={[
+              { value: 'current', label: '진행 중·예정', count: windows ? tabs.current.length : undefined },
               { value: 'past', label: '지난 점검', count: windows ? tabs.past.length : undefined },
             ]} />
           </div>
           {!windows ? <ResourceTableSkeleton label="점검 시간" /> : rows.length === 0
-            ? <EmptyState icon={CalendarClock} title={EMPTY[current]} headingLevel="h2" compact={windows.length > 0} />
+            ? <EmptyState icon={CalendarClock} title={EMPTY[tab]} headingLevel="h2" compact={windows.length > 0} />
             : <ResourceTable ariaLabel="점검 시간" rows={rows} rowKey={(w) => w.id} columns={columns} />}
         </div>
       )}

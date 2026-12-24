@@ -22,6 +22,10 @@ type RuleEvaluator struct {
 	breachCounts map[string]int       // ruleKey → consecutive breach count
 	lastAlerted  map[string]time.Time // ruleKey → last alert time (for cooldown)
 	wasAlerting  map[string]bool      // ruleKey → whether an alert was fired (for recovery)
+	held         map[string]bool      // ruleKey → silenced by maintenance and not judged afresh since (silence.go)
+	silentCounts map[string]int       // ruleKey → consecutive breach count inside the window, for the breach record
+
+	dispatch func(Notification, []string) // test seam; defaults to manager.DispatchToChannels
 }
 
 // NewRuleEvaluator creates a new evaluator.
@@ -37,6 +41,9 @@ func NewRuleEvaluator(manager *Manager, collectInterval int) *RuleEvaluator {
 		breachCounts:    make(map[string]int),
 		lastAlerted:     make(map[string]time.Time),
 		wasAlerting:     make(map[string]bool),
+		held:            make(map[string]bool),
+		silentCounts:    make(map[string]int),
+		dispatch:        manager.DispatchToChannels,
 	}
 
 	// Load persisted state
@@ -58,8 +65,16 @@ func (e *RuleEvaluator) Evaluate(hostID, hostName string, metric *models.SystemM
 		return
 	}
 
+	e.evaluateRules(rules, hostID, hostName, metric)
+}
+
+func (e *RuleEvaluator) evaluateRules(rules []models.AlertRule, hostID, hostName string, metric *models.SystemMetric) {
+	if len(rules) == 0 {
+		return
+	}
+	silent := silencedAt(hostID, time.Now())
 	for _, rule := range rules {
-		e.evaluateRule(rule, hostID, hostName, metric)
+		e.evaluateRule(rule, hostID, hostName, metric, silent)
 	}
 }
 
@@ -67,26 +82,44 @@ func (e *RuleEvaluator) Evaluate(hostID, hostName string, metric *models.SystemM
 // Pattern: all shared-state mutations happen under the lock, then the lock is released
 // before launching goroutines — minimising lock-hold time and avoiding confusing
 // "goroutine launched while defer'd unlock is pending" patterns.
-func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName string, metric *models.SystemMetric) {
+func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName string, metric *models.SystemMetric, silent bool) {
 	value := extractMetricValue(rule.Metric, metric)
 	breached := compareValue(value, rule.Operator, rule.Threshold)
 	ruleKey := e.ruleKey(rule.ID, hostID)
+	requiredCount := (rule.Duration * 60) / e.collectInterval
+	if requiredCount < 1 {
+		requiredCount = 1
+	}
+
+	if silent {
+		e.mu.Lock()
+		e.held[ruleKey] = true
+		e.breachCounts[ruleKey] = 0 // the rule's duration starts over after the window
+		if breached {
+			e.silentCounts[ruleKey]++
+		} else {
+			e.silentCounts[ruleKey] = 0
+		}
+		lasted := e.silentCounts[ruleKey] >= requiredCount
+		e.mu.Unlock()
+		if lasted || !breached {
+			recordSilentBreach(rule.ID, hostID, hostName, resourceAlertMessage(rule, value, hostName), breached, time.Now())
+		}
+		return
+	}
 
 	// ── critical section: read/write in-memory state ───────────────────────
 	e.mu.Lock()
 
 	var toDispatch *Notification // non-nil when we need to send an alert/recovery
+	held := e.held[ruleKey]
+	delete(e.silentCounts, ruleKey)
 
 	if breached {
 		e.breachCounts[ruleKey]++
-		requiredCount := (rule.Duration * 60) / e.collectInterval
-		if requiredCount < 1 {
-			requiredCount = 1
-		}
-
 		if e.breachCounts[ruleKey] >= requiredCount {
 			// Still in cooldown? Skip alert but keep state dirty for SaveState below.
-			if last, ok := e.lastAlerted[ruleKey]; ok {
+			if last, ok := e.lastAlerted[ruleKey]; ok && !held {
 				if time.Since(last) < time.Duration(rule.Cooldown)*time.Second {
 					e.mu.Unlock()
 					return // Still in cooldown — no dispatch, no state save needed
@@ -95,20 +128,8 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 
 			e.lastAlerted[ruleKey] = time.Now()
 			e.wasAlerting[ruleKey] = true
+			delete(e.held, ruleKey)
 
-			alertMsg := rule.Message
-			if alertMsg == "" {
-				alertMsg = fmt.Sprintf("%s usage %.1f%% exceeds threshold %.1f%% for %d min on %s",
-					strings.ToUpper(string(rule.Metric)), value, rule.Threshold, rule.Duration, hostName)
-			} else {
-				alertMsg = strings.NewReplacer(
-					"{host_name}", hostName,
-					"{value}", fmt.Sprintf("%.1f", value),
-					"{threshold}", fmt.Sprintf("%.1f", rule.Threshold),
-					"{metric}", strings.ToUpper(string(rule.Metric)),
-					"{duration}", fmt.Sprintf("%d", rule.Duration),
-				).Replace(alertMsg)
-			}
 			n := Notification{
 				RuleID:    rule.ID,
 				AlertType: AlertTypeResource,
@@ -118,12 +139,13 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 				Value:     value,
 				Threshold: rule.Threshold,
 				Severity:  string(rule.Severity),
-				Message:   alertMsg,
+				Message:   resourceAlertMessage(rule, value, hostName),
 				Time:      time.Now(),
 			}
 			toDispatch = &n
 		}
 	} else {
+		delete(e.held, ruleKey)
 		if e.wasAlerting[ruleKey] {
 			e.wasAlerting[ruleKey] = false
 
@@ -166,11 +188,28 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 				rule.Severity, rule.Metric, value, rule.Threshold, hostName, rule.Name)
 		}
 		if gateBreach(toDispatch, hostID) {
-			go e.manager.DispatchToChannels(*toDispatch, rule.ChannelIDs)
+			go e.dispatch(*toDispatch, rule.ChannelIDs)
 		}
+	} else if held && !breached {
+		// A breach recorded during maintenance and gone after it: nobody was told, so just close it.
+		recordSilentBreach(rule.ID, hostID, hostName, "", false, time.Now())
 	}
 
 	go e.SaveState(rule.ID, hostID)
+}
+
+func resourceAlertMessage(rule models.AlertRule, value float64, hostName string) string {
+	if rule.Message == "" {
+		return fmt.Sprintf("%s usage %.1f%% exceeds threshold %.1f%% for %d min on %s",
+			strings.ToUpper(string(rule.Metric)), value, rule.Threshold, rule.Duration, hostName)
+	}
+	return strings.NewReplacer(
+		"{host_name}", hostName,
+		"{value}", fmt.Sprintf("%.1f", value),
+		"{threshold}", fmt.Sprintf("%.1f", rule.Threshold),
+		"{metric}", strings.ToUpper(string(rule.Metric)),
+		"{duration}", fmt.Sprintf("%d", rule.Duration),
+	).Replace(rule.Message)
 }
 
 // EvaluateAgent checks all enabled resource rules for an agent after a metric sync.
@@ -184,9 +223,7 @@ func (e *RuleEvaluator) EvaluateAgent(agentID, agentName string, metric *models.
 		log.Printf("[Evaluator] Failed to get rules for agent %s: %v", agentID, err)
 		return
 	}
-	for _, rule := range rules {
-		e.evaluateRule(rule, agentID, agentName, metric)
-	}
+	e.evaluateRules(rules, agentID, agentName, metric)
 }
 
 // LoadState loads persisted state from database on startup
