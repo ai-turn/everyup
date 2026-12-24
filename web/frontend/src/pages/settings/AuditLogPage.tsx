@@ -93,10 +93,14 @@ export function AuditLogPage() {
 
   // 검색은 입력이 멈춘 뒤 한 번 묻는다.
   useEffect(() => {
-    const id = setTimeout(() => { setQ(query); setParam('q', query.trim()); }, 300);
+    const id = setTimeout(() => setQ(query), 300);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setParam은 매 렌더 새로 만들어지지만 하는 일은 같다
   }, [query]);
+  // 주소는 타이머 안에서 바꾸지 않는다: 타이머가 든 옛 주소로 그사이 고른 기간·종류를 되돌렸다.
+  useEffect(() => {
+    if (q.trim() !== (params.get('q') ?? '')) setParam('q', q.trim());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 검색어가 바뀔 때만 주소에 적는다
+  }, [q]);
 
   const filter: AuditQuery = { period, kind: kind || undefined, actor: actor || undefined, terms: auditTerms(q, refs?.names) };
   const load = useCallback(async (next: AuditQuery) => {

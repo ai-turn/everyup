@@ -193,7 +193,7 @@ export function describeAudit(e: AuditEvent): AuditSentence {
     s.note = [role && formatAuditValue('role', role), how && formatAuditValue('inviteMethod', how)].filter(Boolean).join(', ') || undefined;
   }
   // 환경 설정은 바뀐 칸 하나면 그 칸 이름이 대상이다(`환경 설정 로그 보존 기간 변경`).
-  if (e.action === 'settings.update' && e.changes?.length === 1) s.target = auditFieldLabel(e.changes[0].field);
+  if (e.action === 'settings.update') s.target = e.changes?.length === 1 ? auditFieldLabel(e.changes[0].field) : undefined;
   return s;
 }
 
