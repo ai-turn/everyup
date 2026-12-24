@@ -815,13 +815,9 @@ body {
    카드는 행 두 칸(머리·본문)을 subgrid로 나눠 써 같은 줄 카드의 높이와 플롯 위아래 선이 같다(ChartCard alignRows, DESIGN.md §4.2).
    예전에는 align-items: start로 카드 높이가 내용대로여서 범례 두 줄이 붙은 응답 시간 카드가 옆 카드보다 58px 길었다. */
 [data-metrics-board] { container-type: inline-size; }
-/* 본문 틀은 모든 메뉴가 하나다: 1160px 가운데 정렬(DESIGN.md §3.3). 서버 목록만 넓은 화면에서 오른쪽으로 더 쓴다. 왼쪽 끝은 1160px 틀과
-   같은 자리라 메뉴를 옮겨도 경로·제목·본문이 옆으로 움직이지 않는다(e2e no-overflow). 설정 하위 화면만 1024px이던 때는 68px,
-   서버 목록이 1536px 가운데 정렬이던 때는 1920에서 188px 움직였다. */
+/* 본문 틀은 모든 메뉴가 하나다: 1160px 가운데 정렬(DESIGN.md §3.3). 화면마다 다른 폭을 주지 않는다: 왼쪽·오른쪽 끝과 좌우 여백이
+   어느 메뉴에서나 같다(e2e no-overflow). 넓은 표는 틀이 아니라 열 폭으로 맞춘다. */
 @utility page-frame { max-width: 72.5rem; }
-@media (min-width: 96rem) {
-  [data-page-width="wide"] [data-page-frame] { width: auto; max-width: 96rem; margin-inline: max(0px, calc((100% - 72.5rem) / 2)) 0; }
-}
 
 .metric-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-tile, 1rem); }
 @container (min-width: 40rem) {

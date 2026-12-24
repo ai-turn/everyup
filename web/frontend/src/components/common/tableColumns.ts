@@ -12,7 +12,6 @@ export const HIDE_BELOW = {
   '@3xl': 'hidden @3xl:table-cell', // 768
   '@4xl': 'hidden @4xl:table-cell', // 896
   '@5xl': 'hidden @5xl:table-cell', // 1024
-  '@6xl': 'hidden @6xl:table-cell', // 1152
 } as const;
 export type HideBelow = keyof typeof HIDE_BELOW;
 
@@ -24,7 +23,6 @@ export const FOLD_ABOVE: Record<HideBelow, string> = {
   '@3xl': '@3xl:hidden',
   '@4xl': '@4xl:hidden',
   '@5xl': '@5xl:hidden',
-  '@6xl': '@6xl:hidden',
 };
 
 /**

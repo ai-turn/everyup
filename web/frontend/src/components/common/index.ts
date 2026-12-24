@@ -27,7 +27,7 @@ export { COLLECTION_STATUS_LABEL } from './collectionStatus';
 export { Toggle } from './Toggle';
 export { EmptyState } from './EmptyState';
 export { NoValue } from './NoValue';
-export { ListRowError, LoadErrorBanner } from './LoadErrorBanner';
+export { LoadErrorBanner } from './LoadErrorBanner';
 export { ConfirmDialog } from './ConfirmDialog';
 export { TimeRangePicker, type GlobalTimeRange } from './TimeRangePicker';
 export { parseTimeRange, withRange } from './timeRange';
