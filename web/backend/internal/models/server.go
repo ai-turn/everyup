@@ -10,4 +10,7 @@ type Server struct {
 	Description string    `json:"description,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
+	// Maintenance is the window that covers the whole server right now (점검 중), if any. Only the read
+	// handlers fill it. A window that picked just some of the server's monitors is not here.
+	Maintenance *ActiveMaintenance `json:"maintenance,omitempty"`
 }

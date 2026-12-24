@@ -5,6 +5,7 @@ import { DetailMeta, HeaderSlot, IconButton, OverflowMenu, PageHeader, RefreshSt
 import { SERVERS_PATH, serverPath } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
 import { ArrowLeft, ChevronRight, Settings } from 'lucide-react';
+import { MaintenanceNote } from '../../maintenance/MaintenanceNote';
 import { ViewerLock } from '../../../components/common/ViewerLock';
 
 // 넓은 화면은 세로선으로 나눈 한 줄이고 줄을 바꾸지 않는다(줄이 넘치면 세로선이 다음 줄 맨 앞에 남았다). 좁은 화면은 항목마다 한 줄이다.
@@ -86,6 +87,11 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
               </Link>}
             </span>}
           />
+          {/* 서버 상태(장애·정상)를 바꾸지 않고 따로 한 줄이다: 장애인데 알림이 오지 않는 까닭을 말한다. 상태 줄에 넣으면 원인이 먼저 잘렸다. */}
+          {row.server.maintenance && <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-text-muted">
+            <StatusLight tone="idle" mark="maintenance" label="점검 중" />
+            <MaintenanceNote maintenance={row.server.maintenance} />
+          </p>}
         </>}
       >
         {/* 누구나 아는 아이콘이라 라벨 없이 둔다. 이름은 툴팁과 aria-label이 맡는다. 새로고침은 상태 줄의 갱신 시각 옆에 있다. */}

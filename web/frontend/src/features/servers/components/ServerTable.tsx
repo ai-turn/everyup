@@ -10,6 +10,7 @@ import { worstBuckets } from '../../uptime/uptimeBuckets';
 import { formatUptimePair, STRIP_PERIOD } from '../../uptime/monitorKind';
 import { serverPath, type ServerCapability } from '../serverPaths';
 import { connectionLine, dockerLogsOnly, emptyReason } from '../serverText';
+import { alertsLabel, untilLabel } from '../../maintenance/maintenanceText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
 import { RefreshCwOff } from 'lucide-react';
 
@@ -116,6 +117,17 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
   const foldedCause = (row: ServerRow, why: string) =>
     row.issues.some((issue) => issue.kind === 'infrastructure' && issue.threshold !== undefined && issue.text === why);
 
+  // 서버의 점검은 상태를 바꾸지 않고 원인 아래에 더한다: 장애인데 알림이 오지 않는 까닭이다. 칸이 좁으면 두 조각이 줄을 나눈다.
+  const maintenance = ({ server: { maintenance: run } }: ServerRow, className = '') => run && (
+    <div className={`mt-label flex gap-1.5 type-caption-stack text-text-muted ${className}`}>
+      <span className="flex h-lh shrink-0 items-center"><StatusShape tone="idle" mark="maintenance" size={8} /></span>
+      <p className="flex min-w-0 flex-wrap gap-x-2">
+        <span className="whitespace-nowrap">점검 중, {untilLabel(run.endsAt)}</span>
+        <span className="whitespace-nowrap text-text-faint">{alertsLabel(run.suppressAlerts)}</span>
+      </p>
+    </div>
+  );
+
   // 열은 뷰포트가 아니라 목록 폭에 맞춘다(DESIGN.md §4.5). 좁아지면 수치를 이름 아래 줄로 모은다.
   // 숨는 차례는 디스크 → CPU·메모리 → 업타임 → 상태·오류 로그다(증상이 마지막). 업타임은 서버 목록에서 늘 보인다(§0): 열이 숨으면 띠와 함께 이름 아래로 접힌다.
   // 수집 열은 없앴다: `@6xl`(1152px)에서만 보였는데 본문 최대 폭 때문에 그 폭이 오지 않았다. 연결한 기능은 이름 아래 연결 줄과 상세 머리말이 말한다.
@@ -145,6 +157,7 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
             </div>
             {/* 연결 줄이 숨는 폭이라 원인이 없는 대기는 연결 줄(`연결한 대상 없음`, `Docker Collector 설치 대기`)을 까닭으로 쓴다. */}
             {foldedWhy && !foldedCause(row, foldedWhy) && <div className="@lg:hidden"><Tooltip content={foldedWhy} overflow><p className="mt-intra line-clamp-1 wrap-anywhere type-caption-stack text-text-muted">{foldedWhy}</p></Tooltip></div>}
+            {maintenance(row, '@lg:hidden')}
             {matched.length > 0 && <Truncate as="p" text={matched.join(', ')} className="mt-intra type-caption-stack text-text" />}
             {/* 연결 줄과 접은 수치는 다른 정보라 두 묶음이다: 연결(방식, 미연결 기능)은 이름 아래 4px, 수치는 그 아래 8px.
                 한 묶음에 4px로 쌓으면 원인·연결·수치가 한 덩어리로 읽혔다. 접은 값이 없는 폭에서는 묶음째 숨긴다: 빈 묶음의 위 여백 8px이 행 높이를 59·67px로 갈랐다. */}
@@ -179,6 +192,7 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
           {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-3 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip>}
+          {maintenance(row)}
         </>;
       } },
       // 증상(업타임·오류 로그)이 원인(CPU·메모리·디스크)보다 앞이고 더 오래 남는다(§4.5 열 역할과 우선순위).

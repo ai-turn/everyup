@@ -59,9 +59,13 @@ Problems that cross the edge of a window are handled the same way for every rule
 
 ## On screen
 
+- **Server list and server page**: while a window that covers the server is running, the server shows **점검 중** (Under
+  maintenance), even if it has no uptime monitor. The list gives the end time (`점검 중, 04:00까지`, until 04:00); the server
+  page gives the run and its name. **알림 꺼짐** (Alerts off) means no alerts are sent for this server; a window that keeps
+  alerts on reads **알림 보냄** (Alerts on). An outage or a warning stays visible during the window.
 - **Monitor page**: during a window the status line shows the run and its name (for example
-  `02:00 ~ 04:00, DB 엔진 업그레이드`), a **점검 수정** (Edit maintenance) link to the window and, if it silences alerts,
-  **알림 꺼짐** (Alerts off).
+  `02:00 ~ 04:00, DB 엔진 업그레이드`), a **점검 수정** (Edit maintenance) link to the window and
+  **알림 꺼짐** (Alerts off) or **알림 보냄** (Alerts on). A window that covers only monitors is not shown on the server.
 - **Outage history**: windows appear as rows next to outages and failures, and the table title changes to **이력** (History). Failures during the window are noted,
   for example `점검 중 실패 7회, 업타임에 세지 않음` (7 failures during maintenance, not counted).
 - **90-day and 24-hour bars**: days (or slots) with maintenance show grey diagonal stripes. If checks outside the

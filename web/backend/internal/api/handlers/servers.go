@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/aiturn/everyup/internal/checker"
@@ -34,6 +35,14 @@ func (h *ServerHandler) GetAll(c *fiber.Ctx) error {
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
+	windows, err := database.NewMaintenanceRepository().List()
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	now := time.Now()
+	for i := range servers {
+		servers[i].Maintenance = models.ActiveMaintenanceFor(windows, "", servers[i].ID, now)
+	}
 	return c.JSON(fiber.Map{"success": true, "data": servers})
 }
 
@@ -44,6 +53,9 @@ func (h *ServerHandler) GetByID(c *fiber.Ctx) error {
 	}
 	if server == nil {
 		return serverNotFound(c)
+	}
+	if server.Maintenance, err = database.NewMaintenanceRepository().ActiveFor("", server.ID, time.Now()); err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": server})
 }

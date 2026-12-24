@@ -54,8 +54,8 @@ function view(w: Stored, servers: Server[], monitors: UptimeMonitor[]): Maintena
   return { ...w, state, occurrence, targets, monitorCount: monitors.filter((m) => covers(w, m)).length };
 }
 
-/** 지금 이 모니터가 들어 있는 점검(알림을 끄는 것이 먼저). */
-export function mockActiveMaintenance(monitor: UptimeMonitor): ActiveMaintenance | undefined {
+/** 지금 이 모니터가 들어 있는 점검(알림을 끄는 것이 먼저). 서버는 `{ id: '', serverId }`로 묻는다. */
+export function mockActiveMaintenance(monitor: Pick<UptimeMonitor, 'id' | 'serverId'>): ActiveMaintenance | undefined {
   const runs = windows.filter((w) => covers(w, monitor)).flatMap((w) => {
     const run = activeRun(w);
     return run ? [{ id: w.id, name: w.name, startsAt: run.startsAt, endsAt: run.endsAt, suppressAlerts: w.suppressAlerts }] : [];
