@@ -12,7 +12,8 @@ import (
 // Repeat alerts for uptime (service) rules. A rule alerts once when its breach starts and stays
 // quiet until recovery; with repeat on, the alert goes out again every RepeatInterval until someone
 // acknowledges the outage, it recovers, RepeatMax is reached, the rule is turned off, or a
-// maintenance window that silences alerts starts.
+// maintenance window that silences alerts starts. After the window an outage that is still there alerts
+// again (silence.go), which starts its repeats over.
 //
 // ponytail: firings live in memory like the evaluator's own state; after a restart the next
 // breaching check alerts afresh, so nothing is lost but the repeat count.
@@ -30,6 +31,7 @@ type firing struct {
 	n        Notification // the first alert; repeats resend it with a prefix
 	channels []string
 	sent     time.Time // last send
+	since    time.Time // first alert of the outage, kept when it is sent again after maintenance
 	repeats  int
 	max      int
 	repeat   bool // the rule repeats; only then do stops leave a reason in the history
@@ -53,11 +55,14 @@ func noteLastSend(f *firing, note string) {
 
 // track records a first alert. acked says the outage was acknowledged before the rule alerted.
 func (e *ServiceRuleEvaluator) track(ruleKey string, n Notification, channels []string, max int, repeat, acked bool) {
-	f := &firing{n: n, channels: channels, sent: n.Time, max: max, repeat: repeat}
+	f := &firing{n: n, channels: channels, sent: n.Time, since: n.Time, max: max, repeat: repeat}
 	if acked {
 		f.stopped = stopAcked
 	}
 	e.mu.Lock()
+	if prev := e.firings[ruleKey]; prev != nil {
+		f.since = prev.since
+	}
 	e.firings[ruleKey] = f
 	e.mu.Unlock()
 }
@@ -102,7 +107,7 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 			continue
 		case rule.RepeatMax > 0 && f.repeats >= rule.RepeatMax:
 			stop = stopMax
-		case e.inSilentMaintenance(f.n.ServiceID, now):
+		case silencedAt(f.n.ServiceID, now):
 			stop = stopMaintenance
 		}
 		// An uptime rule can alert before the outage opens (its own count is lower than the
@@ -125,6 +130,11 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 		if stop != "" {
 			f.stopped = stop
 			f.repeat = stop != stopOff
+			if stop == stopMaintenance {
+				// Still down after the window: the next check alerts again and the repeats start over,
+				// even when no check fell inside the window.
+				e.held[e.ruleKey(f.n.RuleID, f.n.ServiceID)] = true
+			}
 			e.mu.Unlock()
 			if stop == stopMaintenance && f.repeat {
 				noteLastSend(f, stopNote("점검으로 중지", f))
@@ -153,20 +163,6 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 		log.Printf("[ServiceEvaluator] repeat %s for %s (rule %s)", note, n.ServiceName, rule.Name)
 		e.dispatch(n, rule.ChannelIDs)
 	}
-}
-
-// inSilentMaintenance reports whether an uptime monitor is inside a maintenance window that
-// silences alerts. Docker services ("agent/key") have no maintenance windows.
-func (e *ServiceRuleEvaluator) inSilentMaintenance(serviceID string, now time.Time) bool {
-	if strings.Contains(serviceID, "/") {
-		return false
-	}
-	svc, err := database.NewServiceRepository().GetByID(serviceID)
-	if err != nil || svc == nil {
-		return false
-	}
-	m, err := database.NewMaintenanceRepository().ActiveFor(svc.ID, svc.ServerID, now)
-	return err == nil && m != nil && m.SuppressAlerts
 }
 
 // RepeatStateFor reports the repeats of the rules alerting on serviceID that repeat, or nil.

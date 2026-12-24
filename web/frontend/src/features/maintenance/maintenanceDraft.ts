@@ -55,15 +55,14 @@ export function validateDraft(draft: MaintenanceInput, now = Date.now()): DraftE
   return errors;
 }
 
-export type MaintenanceTab = 'upcoming' | 'active' | 'past';
+export type MaintenanceTab = 'current' | 'past';
 export const PAST_DAYS = 30;
 
-/** 탭마다의 점검. 지난 점검은 끝난 지 30일 안의 것만 보인다(그보다 오래된 것도 업타임 띠와 장애 이력에는 남는다). */
+/** 탭마다의 점검. 진행 중과 예정은 한 목록이고 진행 중이 먼저다. 지난 점검은 끝난 지 30일 안의 것만 보인다(그보다 오래된 것도 업타임 띠와 장애 이력에는 남는다). */
 export function maintenanceTabs(windows: MaintenanceWindow[], now = Date.now()): Record<MaintenanceTab, MaintenanceWindow[]> {
   const soonest = (a: MaintenanceWindow, b: MaintenanceWindow) => Date.parse(a.occurrence?.startsAt ?? '') - Date.parse(b.occurrence?.startsAt ?? '');
   return {
-    upcoming: windows.filter((w) => w.state === 'upcoming').sort(soonest),
-    active: windows.filter((w) => w.state === 'active').sort(soonest),
+    current: [...windows.filter((w) => w.state === 'active').sort(soonest), ...windows.filter((w) => w.state === 'upcoming').sort(soonest)],
     past: windows.filter((w) => w.state === 'past' && w.occurrence && now - Date.parse(w.occurrence.endsAt) <= PAST_DAYS * 86_400_000)
       .sort((a, b) => soonest(b, a)),
   };

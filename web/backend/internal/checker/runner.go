@@ -55,9 +55,9 @@ func (s *Scheduler) checkService(svc *models.Service) {
 // the live update.
 //
 // A check taken during maintenance is tagged so uptime leaves it out. It opens no incident, and when
-// the window silences alerts the rules do not see it at all: their state stays as it was before the
-// window, so a failure during maintenance is never alerted and no "recovered" follows for it, while an
-// outage already alerted before the window still gets its recovery once the window ends.
+// the window silences alerts the rules keep the state they had before it (alerter/silence.go), so a
+// failure during maintenance is never alerted and no "recovered" follows for it, while an outage already
+// alerted before the window still gets its recovery once the window ends.
 func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 	metric := result.ToMetric(service.ID)
 	maintenance, err := s.maintenanceRepo.ActiveFor(service.ID, service.ServerID, result.CheckedAt)
@@ -85,10 +85,10 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 	}
 
 	// Evaluate endpoint alert rules after the incident is opened or resolved, so an alert sent on
-	// the check that opens the outage already links to it (확인하기). The maintenance check sits
-	// right before it so a window that starts between checks applies to the very next one.
-	if s.serviceEvaluator != nil && (maintenance == nil || !maintenance.SuppressAlerts) {
-		s.serviceEvaluator.Evaluate(service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
+	// the check that opens the outage already links to it (확인하기). It decides itself whether
+	// maintenance silences the check.
+	if s.serviceEvaluator != nil {
+		s.serviceEvaluator.Evaluate(result.CheckedAt, service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
 	}
 
 	// Broadcast update

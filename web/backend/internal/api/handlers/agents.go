@@ -154,7 +154,8 @@ func (h *AgentHandler) SyncServices(c *fiber.Ctx) error {
 	if authorized, err := h.requireAgentKey(c); !authorized || err != nil {
 		return err
 	}
-	agentID := c.Params("agentId")
+	// Clone: Fiber reuses the request buffer, and the evaluators below keep the ID after the response.
+	agentID := strings.Clone(c.Params("agentId"))
 	var req agentServicesRequest
 	if err := c.BodyParser(&req); err != nil {
 		return agentBadRequest(c, "INVALID_REQUEST", err.Error())
@@ -214,7 +215,8 @@ func (h *AgentHandler) SyncMetrics(c *fiber.Ctx) error {
 	if authorized, err := h.requireAgentKey(c); !authorized || err != nil {
 		return err
 	}
-	agentID := c.Params("agentId")
+	// Clone: see SyncServices.
+	agentID := strings.Clone(c.Params("agentId"))
 	var req agentMetricsRequest
 	if err := c.BodyParser(&req); err != nil {
 		return agentBadRequest(c, "INVALID_REQUEST", err.Error())

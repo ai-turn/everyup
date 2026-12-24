@@ -57,12 +57,23 @@ export function stateLine(window: Pick<MaintenanceWindow, 'state' | 'occurrence'
   return `${monthDay(new Date(o.endsAt))} 끝남`;
 }
 
-/** 목록의 대상 칸: 이름들(서버는 `(서버)`를 붙인다)과 둘째 줄의 모니터 수. */
-export function targetLines(window: Pick<MaintenanceWindow, 'targets' | 'monitorCount'>): [string, string] {
+/** 목록의 대상 칸: 이름들(서버는 `(서버)`를 붙인다)과, 둘째 줄에 점검 중 꺼지는 알림(alerter/silence.go와 같은 범위). */
+export function targetLines(window: Pick<MaintenanceWindow, 'targets' | 'suppressAlerts'>): [string, string] {
   if (window.targets.length === 0) return ['삭제된 대상', '대상을 다시 선택하거나 점검을 삭제하세요'];
   const names = window.targets.map((target) => target.kind === 'server' ? `${target.name} (서버)` : target.name).join(', ');
-  const onlyServers = window.targets.every((target) => target.kind === 'server');
-  return [names, `${onlyServers ? '서버의 ' : ''}모니터 ${window.monitorCount}개`];
+  if (!window.suppressAlerts) return [names, '알림 보냄'];
+  const servers = window.targets.filter((target) => target.kind === 'server').length;
+  const monitors = window.targets.length - servers;
+  const scope = [servers > 0 && '서버의 모든 알림', monitors > 0 && `모니터 ${monitors}개의 알림`].filter(Boolean).join(', ');
+  return [names, `${scope} 끔`];
+}
+
+/** 추가 창의 `점검 중 알림 끄기` 설명: 고른 대상에서 꺼지는 알림. */
+export function silenceScope({ serverIds, monitorIds }: Pick<MaintenanceInput, 'serverIds' | 'monitorIds'>): string {
+  if (serverIds.length > 0 && monitorIds.length > 0) return '선택한 서버의 모든 알림과 선택한 업타임 모니터의 알림을 끕니다';
+  if (serverIds.length > 0) return '선택한 서버의 업타임, 컨테이너, CPU·메모리·디스크, 로그, API 요청, 메트릭 알림을 모두 끕니다';
+  if (monitorIds.length > 0) return '선택한 업타임 모니터의 알림만 끕니다';
+  return '서버를 고르면 그 서버의 모든 알림을, 업타임 모니터를 고르면 그 모니터의 알림만 끕니다';
 }
 
 /** 추가 창의 시간 도움말: `Asia/Seoul, 2시간` 또는 매주면 `…, 30분. 다음 점검 12월 7일 03:00`. */

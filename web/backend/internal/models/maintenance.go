@@ -14,7 +14,8 @@ const (
 )
 
 // MaintenanceWindow is a time when its targets are expected to be down (점검 시간). A server target
-// covers every uptime monitor on that server, including ones added later.
+// covers every uptime monitor on that server, including ones added later, and with SuppressAlerts every
+// alert about that server (alerter/silence.go). A monitor target covers that monitor only.
 //
 // A one-time window runs StartsAt..EndsAt. A weekly window runs StartTime..EndTime (HH:MM in Timezone)
 // on each of Weekdays (0 = Sunday) until deleted; an end at or before the start ends the next day.
@@ -109,9 +110,10 @@ func (w *MaintenanceWindow) Validate(now time.Time) error {
 	return nil
 }
 
-// Covers reports whether the window applies to a monitor on the given server.
-func (w *MaintenanceWindow) Covers(monitorID, serverID string) bool {
-	return slices.Contains(w.MonitorIDs, monitorID) || (serverID != "" && slices.Contains(w.ServerIDs, serverID))
+// Covers reports whether the window applies to a target (an uptime monitor, app, Collector, …) on the
+// given server.
+func (w *MaintenanceWindow) Covers(targetID, serverID string) bool {
+	return slices.Contains(w.MonitorIDs, targetID) || (serverID != "" && slices.Contains(w.ServerIDs, serverID))
 }
 
 // Occurrences lists the runs that overlap [from, to), oldest first. A weekly window has no runs that
