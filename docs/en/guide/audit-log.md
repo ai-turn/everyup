@@ -16,8 +16,8 @@ summary row on the settings page shows how many events the last 24 hours had, an
 | **무엇을** (What) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
 | **출처** (Source) | The IP the request came from |
 
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
-![The audit log. Below the search box, user and type filters, the 24-hour, 7-day, 30-day and 90-day ranges and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
+![The audit log. Below the search box, the user, type and period filters and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
+![The audit log. Below the search box, the user, type and period filters and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
 
 Rows with changed fields expand on click and show **only the changed fields** as field, before and after.
 
@@ -32,11 +32,13 @@ Rows with changed fields expand on click and show **only the changed fields** as
 
 ## Filters
 
-- **Search**: user, target, changed values, IP and trace ID.
+- **Search**: user, target, changed values, IP and trace ID, plus the words shown in the list, such as
+  `로그인 실패` (failed sign-in), `일시정지` (paused) or `시스템` (system). Separate words must all match
+  (`Storefront 일시정지`). Numbers the screen works out, such as counts and times, are not searched.
 - **Who**: users, tokens and the system that appear in the period.
 - **Kind**: sign-in, users, API tokens, alert rules and channels, monitors and servers, settings, body
   views, incident acknowledgements.
-- **Period**: 24 hours, 7 days (default), 30 days, 90 days.
+- **Period**: 24 hours, 7 days (default), 30 days, 90 days, 180 days or 1 year, up to the [retention period](#retention).
 
 Filters live in the address (`?kind=body&period=30d`), so you can bookmark or share them. The latest 200
 rows show at once; **더 보기** (More) shows up to 500. Beyond that, export CSV.
@@ -63,7 +65,7 @@ expiry is written by the daily cleanup or when the expired token is used, dated 
 
 ## CSV export
 
-**CSV 내보내기** (Export CSV) follows the current filters (period, who, kind, search), up to 10,000 rows. Columns:
+**CSV 내보내기** (Export CSV) downloads every row that matches the current filters (period, who, kind, search). Columns:
 time (ISO), actor type, who, kind, action, target, target ID, changes (JSON), IP, trace ID. A UTF-8 BOM
 keeps Korean readable in Excel. The export itself is recorded.
 

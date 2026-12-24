@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"reflect"
 	"sort"
 	"strings"
@@ -234,17 +235,47 @@ var auditPeriods = map[string]time.Duration{
 	"90d": 90 * 24 * time.Hour, "180d": 180 * 24 * time.Hour, "365d": 365 * 24 * time.Hour,
 }
 
-// filter reads ?period= (24h·7d·30d·90d·180d·365d, default 7d), ?kind=, ?actor=, ?action=, ?q=.
-func (h *AuditHandler) filter(c *fiber.Ctx) (database.AuditFilter, string) {
+// maxAuditTerms bounds one search. The screen sends five at most.
+const maxAuditTerms = 10
+
+// auditTerms reads ?terms= (JSON, see database.AuditTerm) or, without it, ?q= as one plain term.
+func auditTerms(c *fiber.Ctx) ([]database.AuditTerm, error) {
+	raw := c.Query("terms")
+	if raw == "" {
+		if q := strings.TrimSpace(c.Query("q")); q != "" {
+			return []database.AuditTerm{{Text: q}}, nil
+		}
+		return nil, nil
+	}
+	var terms []database.AuditTerm
+	if err := json.Unmarshal([]byte(raw), &terms); err != nil {
+		return nil, err
+	}
+	if len(terms) > maxAuditTerms {
+		return nil, fmt.Errorf("at most %d terms", maxAuditTerms)
+	}
+	for _, t := range terms {
+		// The word goes into the export's own record, so codes without a word are not accepted.
+		if strings.TrimSpace(t.Text) == "" || len(t.Actions)+len(t.Actors)+len(t.Fields)+len(t.Parts) > 200 {
+			return nil, fmt.Errorf("invalid term")
+		}
+	}
+	return terms, nil
+}
+
+// filter reads ?period= (24h·7d·30d·90d·180d·365d, default 7d), ?kind=, ?actor=, ?action= and the
+// search (auditTerms).
+func (h *AuditHandler) filter(c *fiber.Ctx) (database.AuditFilter, string, error) {
 	period := c.Query("period", "7d")
 	d, ok := auditPeriods[period]
 	if !ok {
 		period, d = "7d", auditPeriods["7d"]
 	}
+	terms, err := auditTerms(c)
 	return database.AuditFilter{
 		Since: time.Now().Add(-d), Kind: c.Query("kind"), Actor: c.Query("actor"),
-		Action: c.Query("action"), Query: c.Query("q"), Limit: c.QueryInt("limit", 200),
-	}, period
+		Action: c.Query("action"), Terms: terms, Limit: c.QueryInt("limit", 200),
+	}, period, err
 }
 
 // GetAll handles GET /api/v1/audit: {events (newest first), total, actors}. actors (who appears in
@@ -253,9 +284,9 @@ func (h *AuditHandler) GetAll(c *fiber.Ctx) error {
 	if !adminSession(c) {
 		return forbidAudit(c)
 	}
-	f, _ := h.filter(c)
-	if f.Limit > 500 {
-		f.Limit = 500
+	f, _, err := h.filter(c)
+	if err != nil {
+		return fail(c, fiber.StatusBadRequest, ErrCodeInvalidInput, "invalid search terms")
 	}
 	events, total, err := h.auditRepo.List(f)
 	if err != nil {
@@ -272,50 +303,84 @@ func (h *AuditHandler) GetAll(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": data})
 }
 
-// Export handles GET /api/v1/audit/export: the current filter as CSV (UTF-8 with BOM so Excel reads
-// Korean). The export itself is recorded.
+// Export handles GET /api/v1/audit/export: every row the current filter matches as CSV (UTF-8 with
+// BOM so Excel reads Korean), sent a page at a time. The export itself is recorded.
 func (h *AuditHandler) Export(c *fiber.Ctx) error {
 	if !adminSession(c) {
 		return forbidAudit(c)
 	}
-	f, period := h.filter(c)
-	f.Limit = 10000
-	events, total, err := h.auditRepo.List(f)
+	f, period, err := h.filter(c)
+	if err != nil {
+		return fail(c, fiber.StatusBadRequest, ErrCodeInvalidInput, "invalid search terms")
+	}
+	ids, err := h.auditRepo.MatchingIDs(f)
 	if err != nil {
 		return internalError(c, ErrCodeFetch, err)
 	}
 
-	var buf bytes.Buffer
-	buf.WriteString("\xEF\xBB\xBF") // UTF-8 BOM
-	w := csv.NewWriter(&buf)
-	_ = w.Write([]string{"시각", "주체 유형", "누가", "종류", "동작", "대상", "대상 ID", "변경", "IP", "Trace ID"})
-	for _, e := range events {
-		changes := ""
-		if len(e.Changes) > 0 {
-			b, _ := json.Marshal(e.Changes)
-			changes = string(b)
-		}
-		_ = w.Write(csvSafe([]string{e.CreatedAt.Format(time.RFC3339), e.ActorKind, e.Username, e.Kind, e.Action,
-			e.Target, e.TargetID, changes, e.IP, e.TraceID}))
+	words := make([]string, len(f.Terms))
+	for i, t := range f.Terms {
+		words[i] = t.Text
 	}
-	w.Flush()
-
 	filters := []models.AuditChange{{Field: "period", After: period}}
-	for _, kv := range [][2]string{{"kind", f.Kind}, {"actor", f.Actor}, {"q", f.Query}} {
+	for _, kv := range [][2]string{{"kind", f.Kind}, {"actor", f.Actor}, {"q", strings.Join(words, " ")}} {
 		if kv[1] != "" {
 			filters = append(filters, models.AuditChange{Field: kv[0], After: kv[1]})
 		}
 	}
-	recordAudit(c, models.AuditSettings, "audit.export", fmt.Sprintf("%d건", len(events)), "", filters)
+	recordAudit(c, models.AuditSettings, "audit.export", fmt.Sprintf("%d건", len(ids)), "", filters)
 
-	// The screen says how many rows the file holds; X-Audit-Truncated adds how many matched in all.
-	c.Set("X-Audit-Count", fmt.Sprint(len(events)))
-	if total > len(events) {
-		c.Set("X-Audit-Truncated", fmt.Sprint(total))
-	}
+	c.Set("X-Audit-Count", fmt.Sprint(len(ids))) // the screen says how many rows the file holds
 	c.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
 	c.Set(fiber.HeaderContentDisposition, fmt.Sprintf(`attachment; filename="everyup-audit-%s.csv"`, time.Now().Format("20060102-1504")))
-	return c.Send(buf.Bytes())
+	return c.SendStream(newAuditCSV(h.auditRepo, ids))
+}
+
+// auditCSV is the export as a reader: it fetches the next page only when the client has taken the
+// last one, so a year of log never sits in memory and a slow download does not hold the DB. A
+// failed page is a read error, which drops the connection: the browser reports a failed download
+// instead of saving a file that silently ends early.
+type auditCSV struct {
+	repo *database.AuditRepository
+	ids  []int64
+	buf  bytes.Buffer
+}
+
+const auditCSVPage = 1000
+
+func newAuditCSV(repo *database.AuditRepository, ids []int64) *auditCSV {
+	r := &auditCSV{repo: repo, ids: ids}
+	r.buf.WriteString("\xEF\xBB\xBF") // UTF-8 BOM
+	w := csv.NewWriter(&r.buf)
+	_ = w.Write([]string{"시각", "주체 유형", "누가", "종류", "동작", "대상", "대상 ID", "변경", "IP", "Trace ID"})
+	w.Flush()
+	return r
+}
+
+func (r *auditCSV) Read(p []byte) (int, error) {
+	for r.buf.Len() == 0 {
+		if len(r.ids) == 0 {
+			return 0, io.EOF
+		}
+		page := r.ids[:min(auditCSVPage, len(r.ids))]
+		events, err := r.repo.ByIDs(page)
+		if err != nil {
+			return 0, err
+		}
+		r.ids = r.ids[len(page):]
+		w := csv.NewWriter(&r.buf)
+		for _, e := range events {
+			changes := ""
+			if len(e.Changes) > 0 {
+				b, _ := json.Marshal(e.Changes)
+				changes = string(b)
+			}
+			_ = w.Write(csvSafe([]string{e.CreatedAt.Format(time.RFC3339), e.ActorKind, e.Username, e.Kind, e.Action,
+				e.Target, e.TargetID, changes, e.IP, e.TraceID}))
+		}
+		w.Flush()
+	}
+	return r.buf.Read(p)
 }
 
 // csvSafe stops spreadsheet formula injection: a failed login stores whatever identifier was

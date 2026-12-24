@@ -27,7 +27,8 @@ func NewUsersHandler() *UsersHandler { return &UsersHandler{repo: database.NewUs
 func validRole(r string) bool { return r == models.RoleAdmin || r == models.RoleViewer }
 
 // linkResponse builds the URL handed to the admin. Without EVERYUP_PUBLIC_URL only the path is
-// known (the server cannot tell its own public address); the UI then shows a warning.
+// known: the server cannot tell its own public address and must not trust the Host header for it.
+// The UI puts the address the admin has open in front and shows the result before it is copied.
 func linkResponse(purpose, token string, expires time.Time) fiber.Map {
 	path := "/invite/" + token
 	if purpose == database.LinkReset {

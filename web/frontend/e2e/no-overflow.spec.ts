@@ -31,7 +31,6 @@ const ROUTES = [
   './settings',
   './settings/maintenance',
   './settings/users',
-  './settings/users/new',
   './settings/api-tokens',
   './settings/audit',
   './more',

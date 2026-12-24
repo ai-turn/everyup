@@ -1,37 +1,26 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Input, SecretBox, SecretCopyButton } from '../../components/common';
-import { FormSidePanel } from '../../components/common/FormSidePanel';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUncopiedKeyGuard } from '../../hooks/useUncopiedKeyGuard';
 import { api, type InviteInput, type InviteResult } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
-import { LinkBox, RadioOption, RoleOptions } from './UserDialogs';
+import { LinkBox, RadioOption, RoleOptions, UserDialog } from './UserDialogs';
 import { linkCopy } from './userDisplay';
 import { UserPlus } from 'lucide-react';
 
 const METHODS: { value: InviteInput['method']; title: string; description: string }[] = [
-  { value: 'link', title: '초대 링크(권장)', description: '링크를 전달하면 본인이 비밀번호를 정합니다. 72시간 동안 한 번만 쓸 수 있습니다.' },
-  { value: 'password', title: '임시 비밀번호', description: '지금 만든 비밀번호를 전달합니다. 첫 로그인 때 반드시 바꿉니다.' },
+  { value: 'link', title: '초대 링크(권장)', description: '받는 사람이 비밀번호를 정합니다. 72시간 동안 한 번만 쓸 수 있습니다.' },
+  { value: 'password', title: '임시 비밀번호', description: '만든 비밀번호를 전달합니다. 첫 로그인 때 바꿔야 합니다.' },
 ];
 
 const EMPTY: InviteInput = { name: '', username: '', role: 'viewer', method: 'link' };
 
 /**
- * 사용자 초대(밀기 패널, DESIGN.md §7). 제출하면 목록에 `초대됨` 행이 바로 생기고, 패널은 링크나 임시 비밀번호를 한 번 보인다.
- * 메일은 보내지 않는다. 열 때마다 빈 폼에서 시작한다(새 key).
+ * 사용자 초대. 짧은 입력이라 토큰·점검 추가와 같은 대화 상자다. 제출하면 목록에 `초대됨` 행이 바로 생기고, 창은 링크나
+ * 임시 비밀번호를 한 번 보인다. 메일은 보내지 않는다.
  */
-export function InvitePanel({ open, onClose, onInvited }: { open: boolean; onClose: () => void; onInvited: () => void }) {
-  const [generation, setGeneration] = useState(0);
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setGeneration((value) => value + 1);
-  }
-  return <InviteFlow key={generation} open={open} onClose={onClose} onInvited={onInvited} />;
-}
-
-function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () => void; onInvited: () => void }) {
+export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onInvited: () => void }) {
   const formId = useId();
   const [draft, setDraft] = useState<InviteInput>(EMPTY);
   const [errors, setErrors] = useState<{ username?: string; form?: string }>({});
@@ -39,7 +28,7 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
   const [result, setResult] = useState<InviteResult | null>(null);
   const resultRef = useRef<HTMLElement>(null);
   const dirty = !result && Boolean(draft.name.trim() || draft.username.trim());
-  const leave = useLeaveGuard(open && dirty);
+  const leave = useLeaveGuard(dirty);
   // 바닥의 취소는 묻지 않는다. ×·Escape는 입력이 남았으면 묻는다(leave.dismiss).
   const close = () => { leave.release(); onClose(); };
   // 결과(링크·임시 비밀번호)는 한 번만 보인다. 복사하기 전에 닫으면 ×·Escape·닫기 모두 한 번 묻는다(DESIGN.md §6).
@@ -54,8 +43,7 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
     document.getElementById(`${formId}-email`)?.focus();
   };
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     const username = draft.username.trim();
     if (!username) { emailError('이메일을 입력하세요'); return; }
     // 서버는 #이 든 로그인 ID를 받지 않는다(handlers/users.go). 보내기 전에 칸에서 알린다.
@@ -79,12 +67,13 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
     ? <><Button variant="secondary" onClick={closeResult}>닫기</Button><SecretCopyButton value={secret.text} label={secret.label} onCopied={key.markCopied} /></>
     : <>
       <Button type="button" variant="secondary" onClick={close} disabled={saving}>취소</Button>
-      <Button type="submit" form={formId} loading={saving}><UserPlus />초대</Button>
+      <Button type="submit" loading={saving}><UserPlus />초대</Button>
     </>;
 
   const name = result?.user.name;
   return (
-    <FormSidePanel mode="push" open={open} title="사용자 초대" onClose={close} onDismiss={result ? closeResult : () => leave.dismiss(close)} footer={footer}>
+    <UserDialog title="사용자 초대" onClose={close} onDismiss={result ? closeResult : () => leave.dismiss(close)} busy={saving} footer={footer}
+      onSubmit={result ? undefined : () => void submit()}>
       {leave.dialog}
       {key.confirm}
       {result ? (
@@ -100,34 +89,32 @@ function InviteFlow({ open, onClose, onInvited }: { open: boolean; onClose: () =
           </>}
         </section>
       ) : (
-        <form id={formId} onSubmit={(event) => void submit(event)} noValidate>
-          <fieldset className="space-y-group">
-            {errors.form && <p role="alert" className="type-body text-crit-text">{errors.form}</p>}
-            <div className="space-y-heading">
-              <Field label="이름" htmlFor={`${formId}-name`}>
-                <Input id={`${formId}-name`} data-autofocus maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-              </Field>
-              <Field label="이메일" htmlFor={`${formId}-email`} required error={errors.username} hint="로그인 ID로 씁니다. 메일은 보내지 않습니다.">
-                <Input id={`${formId}-email`} name="email" type="email" autoComplete="off" spellCheck={false} maxLength={200} value={draft.username} invalid={Boolean(errors.username)}
-                  onChange={(e) => { setDraft({ ...draft, username: e.target.value }); setErrors({}); }} />
-              </Field>
-            </div>
-            <fieldset>
-              <legend className="mb-label type-label text-text-muted">역할</legend>
-              <RoleOptions name="invite-role" value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />
-            </fieldset>
-            <fieldset>
-              <legend className="mb-label type-label text-text-muted">초대 방식</legend>
-              <div className="-my-2">
-                {METHODS.map((option) => (
-                  <RadioOption key={option.value} name="invite-method" value={option.value} checked={draft.method === option.value}
-                    onChange={() => setDraft({ ...draft, method: option.value })} title={option.title} description={option.description} />
-                ))}
-              </div>
-            </fieldset>
+        <div className="space-y-group">
+          {errors.form && <p role="alert" className="type-body text-crit-text">{errors.form}</p>}
+          <div className="space-y-heading">
+            <Field label="이름" htmlFor={`${formId}-name`}>
+              <Input id={`${formId}-name`} data-autofocus maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            </Field>
+            <Field label="이메일" htmlFor={`${formId}-email`} required error={errors.username} hint="로그인 ID로 씁니다. 메일은 보내지 않습니다.">
+              <Input id={`${formId}-email`} name="email" type="email" autoComplete="off" spellCheck={false} maxLength={200} value={draft.username} invalid={Boolean(errors.username)}
+                onChange={(e) => { setDraft({ ...draft, username: e.target.value }); setErrors({}); }} />
+            </Field>
+          </div>
+          <fieldset>
+            <legend className="mb-label type-label text-text-muted">역할</legend>
+            <RoleOptions name="invite-role" value={draft.role} onChange={(role) => setDraft({ ...draft, role })} />
           </fieldset>
-        </form>
+          <fieldset>
+            <legend className="mb-label type-label text-text-muted">초대 방식</legend>
+            <div className="-my-2">
+              {METHODS.map((option) => (
+                <RadioOption key={option.value} name="invite-method" value={option.value} checked={draft.method === option.value}
+                  onChange={() => setDraft({ ...draft, method: option.value })} title={option.title} description={option.description} />
+              ))}
+            </div>
+          </fieldset>
+        </div>
       )}
-    </FormSidePanel>
+    </UserDialog>
   );
 }
