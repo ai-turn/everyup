@@ -30,8 +30,10 @@ Web runs with working defaults and needs no env vars for a basic setup. The ones
 below matter for production, networking, and automation. Precedence is env var >
 value changed on the **환경 설정** (Settings) screen > `config.json` > default.
 
-You can also change the retention of metrics (uptime check records), logs, and the audit log, the consecutive failure
-count, and the collection interval on the **환경 설정** (Settings) screen. Those changes are saved in the
+You can also change the retention of uptime check records, logs, and the audit log, the consecutive failure
+count, and the collection interval of the EveryUp host on the **환경 설정** (Settings) screen. Retention of host metrics,
+API requests, traces, bodies, and OTLP metrics is not on the screen; set it with [environment variables](#retention) or
+`config.json`. Changes made on the screen are saved in the
 database, so they survive the container being recreated during an upgrade. If a matching environment variable is set, it
 takes over again on restart. If you mount your own `config.json`, a value changed on the screen is used even if you later edit
 that item in the file.
@@ -93,14 +95,18 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
   Required with `EVERYUP_ADMIN_USERNAME`. In `production` mode (the default), Web refuses to start
   if it is shorter than 8 characters or is `admin`, `password`, or `changeme`.
 
-### Retention
+### Retention {#retention}
 
 The value format depends on the variable name. Variables ending in `DAYS` take a whole number of
-days (`14`); the other three take a unit suffix such as `7d`, `12h`, or `30m`. Without a unit, the
+days (`14`); the other three take a unit suffix such as `7d`, `12h`, `30m`, or `1y`. Without a unit, the
 value is read as days.
 
+Expired data is deleted every day at midnight. Midnight follows the container's time zone (`TZ`), which is UTC by default.
+When you shorten a retention period, older data is deleted at the next midnight and cannot be recovered.
+
 - **`EVERYUP_RETENTION_METRICS`** · default `7d`\
-  Uptime check records
+  Uptime check records. Despite its name, this does not apply to metrics; their retention is
+  `SYSTEMMETRICS` and `OTELMETRICSDAYS` below.
 - **`EVERYUP_RETENTION_LOGS`** · default `3d`\
   Logs
 - **`EVERYUP_RETENTION_SYSTEMMETRICS`** · default `7d`\
@@ -112,7 +118,7 @@ value is read as days.
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · default `7`\
   Captured request/response bodies (days). Expiry strips the bodies and keeps the traces.
 - **`EVERYUP_RETENTION_AUDITDAYS`** · default `90`\
-  Audit log (days). Settings offers 30, 90, 180 or 365.
+  Audit log (days). Settings offers 30, 90, and 180 days, and 1 year.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · default `7`\
   OTLP metrics (days)
 
@@ -139,7 +145,7 @@ Collector or a [directly connected standard OpenTelemetry Collector](../guide/mo
 - **`EVERYUP_SYSTEM_ENABLED`** · default `true`\
   Collect host metrics
 - **`EVERYUP_SYSTEM_COLLECTINTERVAL`** · default `5`\
-  Collection interval (seconds)
+  Collection interval (seconds). A value changed on the screen applies after Web restarts.
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · default `60`\
   Storage interval (seconds)
 

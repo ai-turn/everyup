@@ -33,7 +33,7 @@ function Choice({ label, checked, onChange, children }: { label: string; checked
 export function ThemePicker({ value, onChange }: { value: Theme; onChange: (theme: Theme) => void }) {
   const { followsSystem, setTheme } = useTheme();
   return (
-    <div role="radiogroup" aria-label="테마" className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label="테마" className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
       <Choice label="시스템 설정" checked={followsSystem} onChange={() => setTheme('system')}>
         {/* OS가 고르는 라이트와 다크 견본을 나란히 보인다. */}
         <span className="flex gap-0.5">

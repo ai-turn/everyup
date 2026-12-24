@@ -197,8 +197,8 @@ const FIELD_LABEL: Record<string, string> = {
   published: '공개', slug: '주소', theme: '테마', entries: '모니터', hasLogo: '로고',
   showUptime: '업타임 표시', showIncidents: '장애 표시', showMaintenance: '점검 시간 표시', showResponseTime: '응답 시간 표시',
   showOnStatusPage: '상태 페이지에 표시',
-  'retention.metrics': '메트릭 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
-  'system.collectInterval': '수집 주기', 'alerts.consecutiveFailures': '연속 실패 횟수',
+  'retention.metrics': '업타임 체크 기록 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
+  'system.collectInterval': 'EveryUp 서버 수집 주기', 'alerts.consecutiveFailures': '장애로 기록할 연속 실패', 'alerts.ackNotify': '장애를 확인하면 채널에 알리기',
   period: '기간', kind: '종류', actor: '누가', q: '검색', scope: '범위', expiresAt: '만료', reason: '사유',
 };
 
@@ -209,13 +209,8 @@ export function auditFieldLabel(field: string): string {
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 초 단위 값(확인 주기, 제한 시간, 유예 시간): `30초`, `5분`, `1분 30초`. 단위 없는 숫자로 보이던 것을 화면의 단위로 읽는다. */
-function secondsLabel(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return m === 0 ? `${s}초` : s === 0 ? `${m}분` : `${m}분 ${s}초`;
-}
-const SECONDS_FIELDS = new Set(['interval', 'timeout', 'gracePeriod']);
+/** 초 단위 값. 단위 없는 숫자로 보이던 것을 화면의 단위로 읽는다. */
+const SECONDS_FIELDS = new Set(['interval', 'timeout', 'gracePeriod', 'system.collectInterval']);
 
 /**
  * 이전·이후 칸의 값. 없으면 `-`(DESIGN.md §2.8), 비밀값은 서버가 이미 `(바뀜)`으로 바꿔 보낸다.
@@ -231,7 +226,6 @@ export function formatAuditValue(field: string, value: unknown, actors?: AuditAc
   if (field === 'reason' && value === 'owner_disabled') return '만든 사람이 비활성화·삭제됨';
   if (field === 'retention.auditDays' && typeof value === 'number') return `${value}일`;
   if ((field === 'retention.metrics' || field === 'retention.logs') && typeof value === 'string') return retentionLabel(value);
-  if (field === 'system.collectInterval' && typeof value === 'number') return intervalLabel(value);
   if (field === 'alerts.consecutiveFailures' && typeof value === 'number') return `${value}회`;
   if (field === 'period') return AUDIT_PERIODS.find((p) => p.value === value)?.label ?? String(value);
   if (field === 'kind') return AUDIT_KIND_LABEL[value as AuditKind] ?? String(value);
@@ -240,7 +234,7 @@ export function formatAuditValue(field: string, value: unknown, actors?: AuditAc
     if (a) return a.kind === 'token' ? `토큰 ${a.name}` : a.kind === 'system' ? '시스템' : a.name;
     return String(value);
   }
-  if (SECONDS_FIELDS.has(field) && typeof value === 'number') return secondsLabel(value);
+  if (SECONDS_FIELDS.has(field) && typeof value === 'number') return intervalLabel(value);
   if (field === 'signals' && Array.isArray(value)) return value.length === 0 ? '-' : signalList(value.map(String));
   if (field === 'weekdays' && Array.isArray(value)) return value.map((d) => WEEKDAY[Number(d)] ?? d).join(', ') || '-';
   if (Array.isArray(value)) {
@@ -278,9 +272,3 @@ export function withRuleUnit(field: string, text: string, units?: RuleUnits): st
 
 /** 펼침이 있는 행: 바뀐 칸이 있을 때만. */
 export const hasAuditDetails = (e: AuditEvent): e is AuditEvent & { changes: AuditChange[] } => (e.changes?.length ?? 0) > 0;
-
-/** 환경 설정 홈의 요약 줄: `지난 24시간 17건, 로그인 실패 2건`. 받은 건이 전체보다 적으면 센 실패 수는 최소값이라 `이상`을 붙인다. */
-export function auditSummary(events: AuditEvent[], total: number): string {
-  const failed = events.filter((e) => e.action === 'auth.login.failed').length;
-  return [`지난 24시간 ${total.toLocaleString()}건`, failed > 0 && `로그인 실패 ${failed.toLocaleString()}건${total > events.length ? ' 이상' : ''}`].filter(Boolean).join(', ');
-}

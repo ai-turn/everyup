@@ -1,198 +1,208 @@
-import { useId, useState } from 'react';
-import type { Theme } from '../../../contexts/themes';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { AppSettings } from '../../../services/api';
-import { ThemePicker } from './ThemePicker';
-import { Button, Input, List, LoadErrorBanner, PageHeader, SegmentedControl } from '../../../components/common';
+import { Button, Input, LoadErrorBanner, PageHeader, Section } from '../../../components/common';
 import { useAuth } from '../../../contexts/AuthContext';
-import { SectionCard } from './SectionCard';
-import { ControlSkeleton, SEGMENT_ROW, SETTING_ROW, SettingRow, SettingsUnavailable } from './SettingRow';
-import { AccountSection } from './AccountSection';
-import { AlertsSection } from './AlertsSection';
-import { AuditLogRow } from './AuditLogSection';
-import { MaintenanceRow } from './MaintenanceSection';
-import { UsersRow, ViewerNotice } from '../../users/UsersSection';
-import { ApiTokensRow } from '../../api-tokens/ApiTokensSection';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
+import { env } from '../../../config/env';
+import { getErrorMessage } from '../../../utils/errors';
 import { UserDialog } from '../../users/UserDialogs';
 import { Field } from '../../alerts/components/FormLayout';
-import { retentionLabel, intervalLabel } from '../retentionLabel';
-import { AUDIT_RETENTION_DAYS } from '../../audit/auditDisplay';
-import { env } from '../../../config/env';
+import { intervalLabel } from '../retentionLabel';
+import { readSetting, SETTING_LABEL, settingName, settingValueLabel, shortenWarning, type ChoiceKey, type SettingKey, type SettingValues } from '../settingsSave';
+import { AccountSection } from './AccountSection';
+import { ChoiceEditor, SwitchRow, ValueRow, type Draft } from './SettingRow';
 
-const METRICS_RETENTION_OPTIONS = ['7d', '30d', '90d', '1y'];
-const LOGS_RETENTION_OPTIONS = ['1d', '3d', '7d', '30d'];
-const COLLECT_INTERVAL_OPTIONS = [15, 30, 60, 300];
 /** 계정 초기화 확인 창에 직접 입력해야 하는 낱말. 모든 계정을 지우는 일이라 버튼 한 번으로 끝나지 않게 한다. */
 const RESET_WORD = '초기화';
 
+const GROUPS: { title: string; keys: SettingKey[] }[] = [
+  { title: '모니터링', keys: ['collectInterval', 'consecutiveFailures', 'ackNotify'] },
+  { title: '데이터 보존', keys: ['metrics', 'logs', 'auditDays'] },
+];
+
+export type SaveSetting = <K extends SettingKey>(key: K, value: SettingValues[K]) => Promise<void>;
+
 interface SettingsViewProps {
-  theme: Theme;
   /** null = 서버 값을 받지 못했다(불러오는 중이거나 실패). 이때는 조작부를 그리지 않는다. */
   settings: AppSettings | null;
-  backendLoading: boolean;
-  settingsError: string | null;
-  showResetConfirm: boolean;
-  resetting: boolean;
-  onThemeChange: (theme: Theme) => void;
-  onMetricsRetentionChange: (value: string) => void;
-  onLogsRetentionChange: (value: string) => void;
-  onAuditDaysChange: (days: number) => void;
-  onCollectIntervalChange: (seconds: number) => void;
-  onConsecutiveFailuresChange: (n: number) => void;
-  onAckNotifyChange: (on: boolean) => void;
-  onResetClick: () => void;
-  onResetConfirm: () => void;
-  onResetCancel: () => void;
+  loading: boolean;
+  loadError: string | null;
   onRetryLoad: () => void;
+  /** 저장에 성공하면 끝나고, 실패하면 던진다. 성공한 뒤에만 `settings`가 바뀐다. */
+  onSave: SaveSetting;
+  /** 실패하면 false. */
+  onReset: () => Promise<boolean>;
 }
 
-/** 수집 주기와 보존 기간. 값을 못 받았으면 조작 대신 SettingsUnavailable, 처음 불러오는 중이면 라벨과 조작 자리. */
-function DataSection({ settings, loading: loadingRows, onCollectIntervalChange, onMetricsRetentionChange, onLogsRetentionChange, onAuditDaysChange }: Pick<SettingsViewProps,
-  'settings' | 'onCollectIntervalChange' | 'onMetricsRetentionChange' | 'onLogsRetentionChange' | 'onAuditDaysChange'> & { loading: boolean }) {
-  const collectInterval = settings?.system.collectInterval;
-  const collectOptions = collectInterval === undefined || COLLECT_INTERVAL_OPTIONS.includes(collectInterval)
-    ? COLLECT_INTERVAL_OPTIONS
-    : [...COLLECT_INTERVAL_OPTIONS, collectInterval].sort((a, b) => a - b);
-  const control = (node: React.ReactNode) => settings ? node : <ControlSkeleton />;
+/** 저장했지만 다시 시작하기 전이라 아직 쓰이지 않는 수집 주기. */
+function pendingInterval({ system }: AppSettings): string | undefined {
+  const running = system.runningCollectInterval;
+  if (!running || running === system.collectInterval) return undefined;
+  return `지금은 ${intervalLabel(running)} 간격입니다. EveryUp을 다시 시작하면 바뀝니다.`;
+}
+
+/**
+ * 모두에게 적용되는 값. 평소에는 지금 값만 보이고, 줄을 누르면 그 자리에서 펼쳐 바꾸고 저장한다. 한 번에 한 줄만 펼친다.
+ * 고르기만 하고 저장하지 않은 채 다른 줄을 열거나 화면을 떠나면 먼저 묻는다(useLeaveGuard).
+ */
+function useSettingEditor(settings: AppSettings | null, onSave: SaveSetting) {
+  const rowId = useId();
+  const [open, setOpen] = useState<ChoiceKey | 'theme' | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [ack, setAck] = useState<{ to: boolean; saving: boolean; error?: string } | null>(null);
+  const [saved, setSaved] = useState<SettingKey | null>(null);
+  const editing = open !== 'theme' ? open : null;
+  const leave = useLeaveGuard(Boolean(settings && editing && draft && draft.value !== readSetting(settings, editing)));
+
+  // 저장·취소·Escape로 접으면 누른 버튼이 함께 사라진다. 포커스를 그 줄로 돌려보낸다.
+  const focusRow = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (open || !focusRow.current) return;
+    document.getElementById(focusRow.current)?.focus();
+    focusRow.current = null;
+  }, [open]);
+
+  const show = (next: ChoiceKey | 'theme' | null) => {
+    if (!next) focusRow.current = `${rowId}-${open}`;
+    setSaved(null);
+    setDraft(settings && next && next !== 'theme' ? { value: readSetting(settings, next), saving: false } : null);
+    setOpen(next);
+  };
+  /** 버리는 뜻이 이름에 없는 길(다른 줄 열기, 같은 줄 다시 누르기, Escape)은 묻고, `취소`는 묻지 않는다(DESIGN.md §6). */
+  const request = (next: ChoiceKey | 'theme' | null) => { if (!draft?.saving) leave.dismiss(() => show(next)); };
+
+  const save = async () => {
+    if (!editing || !draft) return;
+    setDraft({ value: draft.value, saving: true });
+    try {
+      await onSave(editing, draft.value as never);
+      show(null);
+      setSaved(editing);
+    } catch (error) {
+      setDraft({ value: draft.value, saving: false, error: getErrorMessage(error) });
+    }
+  };
+  const saveAck = async (to: boolean) => {
+    setSaved(null);
+    setAck({ to, saving: true, error: ack?.error });
+    try {
+      await onSave('ackNotify', to);
+      setAck(null);
+      setSaved('ackNotify');
+    } catch (error) {
+      setAck({ to, saving: false, error: getErrorMessage(error) });
+    }
+  };
+
+  const status = !settings ? undefined
+    : editing && draft ? shortenWarning(editing, readSetting(settings, editing), draft.value)
+      : saved ? `저장했습니다: ${settingName(saved)} ${settingValueLabel(saved, readSetting(settings, saved))}` : undefined;
+  return {
+    open, draft, ack, saved, status, leave, save, saveAck,
+    idOf: (key: ChoiceKey | 'theme') => `${rowId}-${key}`,
+    setDraft: (value: Draft['value']) => setDraft({ value, saving: false }),
+    toggle: (key: ChoiceKey | 'theme') => request(open === key ? null : key),
+    cancel: () => show(null),
+    onKeyDown: (event: KeyboardEvent) => {
+      // 힌트를 닫은 Escape는 그대로 둔다. 기본 동작도 막아야 한다: 같은 키가 방금 연 확인 창까지 닫는다.
+      if (event.key !== 'Escape' || !open || event.defaultPrevented) return;
+      event.preventDefault();
+      request(null);
+    },
+  };
+}
+
+function SystemRow({ setting, settings, editor }: { setting: SettingKey; settings: AppSettings | null; editor: ReturnType<typeof useSettingEditor> }) {
+  const { isAdmin } = useAuth();
+  const label = SETTING_LABEL[setting];
+  const saved = editor.saved === setting;
+  if (!settings) return <ValueRow label={label} chevronSpace={isAdmin} />;
+  const value = readSetting(settings, setting);
+  const note = setting === 'collectInterval' ? pendingInterval(settings) : undefined;
+  if (!isAdmin) return <ValueRow label={label} value={settingValueLabel(setting, value)} note={note} />;
+  if (setting === 'ackNotify') {
+    const { ack } = editor;
+    // 저장하는 동안은 누른 쪽을, 실패하면 이전 값을 보인다.
+    return <SwitchRow label={label} checked={ack?.saving ? ack.to : Boolean(value)} saving={ack?.saving ?? false} saved={saved} error={ack?.error}
+      onChange={(on) => void editor.saveAck(on)} onRetry={() => void editor.saveAck(ack?.to ?? !value)} />;
+  }
+  const id = editor.idOf(setting);
   return (
-    <SectionCard title="수집과 보존">
-      {!settings && !loadingRows ? (
-        <SettingsUnavailable />
-      ) : (
-        <>
-          <SettingRow label="수집 주기" description="EveryUp을 다시 시작하면 적용됩니다">
-            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
-              options={collectOptions.map((sec) => ({ value: String(sec), label: intervalLabel(sec) }))}
-              value={String(settings.system.collectInterval)} onChange={(v) => onCollectIntervalChange(Number(v))} />)}</div>
-          </SettingRow>
-          <SettingRow label="메트릭 보존 기간">
-            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
-              options={METRICS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-              value={settings.retention.metrics} onChange={onMetricsRetentionChange} />)}</div>
-          </SettingRow>
-          <SettingRow label="로그 보존 기간">
-            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
-              options={LOGS_RETENTION_OPTIONS.map((opt) => ({ value: opt, label: retentionLabel(opt) }))}
-              value={settings.retention.logs} onChange={onLogsRetentionChange} />)}</div>
-          </SettingRow>
-          {/* 줄인 것 자체도 감사 로그에 남는다(서버가 기록). */}
-          <SettingRow label="감사 로그 보존 기간">
-            <div className={SEGMENT_ROW}>{control(settings && <SegmentedControl size="md" fill
-              options={AUDIT_RETENTION_DAYS.map((days) => ({ value: String(days), label: retentionLabel(days) }))}
-              value={String(settings.retention.auditDays)} onChange={(v) => onAuditDaysChange(Number(v))} />)}</div>
-          </SettingRow>
-          {/* 정리는 매일 자정에 돈다(checker/scheduler.go). 줄일 때는 저장 전에 한 번 묻는다(SettingsPage). */}
-        </>
-      )}
-    </SectionCard>
+    <ValueRow id={id} label={label} note={note} value={settingValueLabel(setting, value)} saved={saved} open={editor.open === setting} onToggle={() => editor.toggle(setting)}>
+      {editor.draft && <ChoiceEditor id={id} setting={setting} value={readSetting(settings, setting)} draft={editor.draft}
+        onChange={editor.setDraft} onSave={() => void editor.save()} onCancel={editor.cancel} />}
+    </ValueRow>
   );
 }
 
 /**
- * 환경 설정 홈. 휴대폰과 데스크톱이 같은 뷰다: SettingRow가 좁으면 라벨 아래로 조작을 내린다.
- * 2026-12-05 전에는 휴대폰 뷰를 따로 그려 설명 캡션·오류 문구·간격이 폭마다 달랐다.
- * 폭은 다른 메뉴와 같은 본문 틀이고, 모든 줄이 두 열(SETTING_ROW)이다. 2026-12-24까지는 560px 기둥이라 이 화면만 오른쪽 절반이 비었다.
- * 줄 사이 선과 hover 채움은 틀의 양 끝까지 가고 글자는 안쪽 16px에 선다.
+ * 환경 설정 첫 화면(DESIGN.md §3.12). 왼쪽은 모두에게 적용되는 값, 오른쪽은 나에게만 적용되는 값이다. 좁으면 왼쪽 다음에 오른쪽이 온다.
+ * 하위 화면(사용자, API 토큰, 감사 로그, 점검 시간)은 사이드바와 모바일 더보기에서 간다. 여기서 다시 늘어놓지 않는다.
  */
-export function SettingsView({
-  theme,
-  settings,
-  backendLoading,
-  settingsError,
-  showResetConfirm,
-  resetting,
-  onThemeChange,
-  onMetricsRetentionChange,
-  onLogsRetentionChange,
-  onAuditDaysChange,
-  onCollectIntervalChange,
-  onConsecutiveFailuresChange,
-  onAckNotifyChange,
-  onResetClick,
-  onResetConfirm,
-  onResetCancel,
-  onRetryLoad,
-}: SettingsViewProps) {
+export function SettingsView({ settings, loading, loadError, onRetryLoad, onSave, onReset }: SettingsViewProps) {
   const { user, isAdmin } = useAuth();
-  // 처음 불러오는 동안은 줄의 라벨을 그리고 조작 자리만 비운다. 다시 시도하는 동안에는 받아 둔 값이 있으면 조작을 그대로 둔다.
-  const loadingRows = backendLoading && !settings;
+  const [resetOpen, setResetOpen] = useState(false);
+  const editor = useSettingEditor(settings, onSave);
+  const admins = user?.admins?.length ? `관리자(${user.admins.join(', ')})` : '관리자';
 
   return (
-    <div className="page-stack">
+    // Escape는 펼친 줄 어디에 있든 접는다. 안의 버튼이 조작이고 이 div는 키를 받기만 한다.
+    // react-doctor-disable-next-line no-static-element-interactions
+    <div className="page-stack" onKeyDown={editor.onKeyDown}>
       <PageHeader menu title="환경 설정" />
+      <p role="status" className="sr-only">{editor.status}</p>
 
-      <div className="min-w-0 space-y-section">
-        {settingsError && <LoadErrorBanner title="일부 설정을 불러오지 못했습니다" message={settingsError} onRetry={onRetryLoad} retrying={backendLoading} />}
-        {user && (
-          <div id="sec-account" className="scroll-mt-4">
-            <AccountSection />
+      {/* 둘째 행이 남는 높이를 갖는다: 오른쪽 카드가 길어져도 왼쪽 두 구역이 벌어지지 않는다. */}
+      <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]">
+        {loadError && !settings ? (
+          <Section title="모니터링과 데이터 보존">
+            <LoadErrorBanner title="설정을 불러오지 못했습니다" message={loadError} onRetry={onRetryLoad} retrying={loading} />
+          </Section>
+        ) : (
+          <div className="min-w-0 space-y-section" aria-busy={!settings}>
+            {!settings && <span className="sr-only">불러오는 중…</span>}
+            {GROUPS.map(({ title, keys }) => (
+              <Section key={title} title={title}>
+                <ul className="border-b border-border">
+                  {keys.map((key) => <li key={key} className="border-t border-border"><SystemRow setting={key} settings={settings} editor={editor} /></li>)}
+                </ul>
+              </Section>
+            ))}
           </div>
         )}
-
-        {/* 하위 화면으로 가는 줄은 한 목록이다. 줄마다 제목·설명을 단 섹션을 따로 두었을 때는 같은 이름을 세 번 읽었다. */}
-        {!isAdmin && <ViewerNotice />}
-        <section id="sec-manage" className="scroll-mt-4">
-          <SectionCard title="관리">
-            <List label="관리" wide>
-              {isAdmin && <UsersRow />}
-              {isAdmin && <ApiTokensRow />}
-              {isAdmin && <AuditLogRow />}
-              <MaintenanceRow />
-            </List>
-          </SectionCard>
-        </section>
-
-        {/* 읽기 전용 계정은 설정을 보기만 한다(서버도 막는다). fieldset이 안의 컨트롤을 한 번에 끈다. */}
-        <section id="sec-data" className="scroll-mt-4">
-          <fieldset disabled={!isAdmin} aria-busy={loadingRows} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
-            <DataSection settings={settings} loading={loadingRows} onCollectIntervalChange={onCollectIntervalChange}
-              onMetricsRetentionChange={onMetricsRetentionChange} onLogsRetentionChange={onLogsRetentionChange} onAuditDaysChange={onAuditDaysChange} />
-            {loadingRows && <span className="sr-only">불러오는 중…</span>}
-          </fieldset>
-        </section>
-
-        {/* Alert threshold — 선택 즉시 저장 */}
-        <section id="sec-alert" className="scroll-mt-4">
-          <fieldset disabled={!isAdmin} aria-busy={loadingRows} className="min-w-0 [&:disabled_button]:cursor-not-allowed">
-            <AlertsSection alerts={settings?.alerts ?? null} loading={loadingRows} onChange={onConsecutiveFailuresChange}
-              onAckNotifyChange={onAckNotifyChange} />
-          </fieldset>
-        </section>
-
-        {/* 개인 취향 설정이라 조직 설정(수집·장애 판정) 뒤에 둔다. 페이지에서 가장 큰 블록이 첫 화면을 차지했다. */}
-        <section id="sec-ui" className="scroll-mt-4">
-          <SectionCard title="테마">
-            <div className={SETTING_ROW}>
-              <p className="type-body text-text-muted">고른 테마는 이 브라우저에만 저장됩니다</p>
-              <ThemePicker value={theme} onChange={onThemeChange} />
-            </div>
-          </SectionCard>
-        </section>
-
-        {/* 계정 초기화: 중립 섹션 + 붉은 글자 버튼(DESIGN.md §9 위험 구역 스타일 금지) */}
-        {isAdmin && <section id="sec-danger" className="scroll-mt-4">
-          <SectionCard title="계정 초기화">
-            <div className={SETTING_ROW}>
-              <p className="type-body text-text-muted">
-                {env.useMock ? '모든 계정과 API 토큰을 지우고 초기 설정 화면으로 돌아갑니다. 데모에서는 쓸 수 없습니다.' : '모든 계정과 API 토큰을 지우고 초기 설정 화면으로 돌아갑니다'}
+        <AccountSection themeId={editor.idOf('theme')} themeOpen={editor.open === 'theme'} onThemeToggle={() => editor.toggle('theme')} />
+        {isAdmin ? (
+          // 중립 섹션 + 붉은 글자 버튼(DESIGN.md §9 위험 구역 스타일 금지)
+          <Section title="계정 초기화">
+            <div className="flex flex-wrap items-center justify-between gap-heading border-y border-border px-4 py-3">
+              <p className="min-w-0 flex-1 basis-64 type-body text-pretty text-text-muted">
+                {env.useMock ? '모든 계정과 API 토큰을 지우고 초기 설정으로 돌아갑니다. 데모에서는 쓸 수 없습니다.' : '모든 계정과 API 토큰을 지우고 초기 설정으로 돌아갑니다'}
               </p>
-              <Button variant="destructive" className="justify-self-start" onClick={onResetClick} disabled={env.useMock}>모든 계정 삭제</Button>
+              <Button variant="destructive" size="sm" onClick={() => setResetOpen(true)} disabled={env.useMock}>모든 계정 삭제</Button>
             </div>
-          </SectionCard>
-        </section>}
+          </Section>
+        ) : <p className="px-4 wrap-anywhere type-body text-text-muted">설정을 바꾸려면 {admins}에게 요청하세요</p>}
       </div>
 
-      {showResetConfirm && <ResetAccountDialog busy={resetting} onClose={onResetCancel} onConfirm={onResetConfirm} />}
+      {editor.leave.dialog}
+      {resetOpen && <ResetAccountDialog onClose={() => setResetOpen(false)} onConfirm={onReset} />}
     </div>
   );
 }
 
 /** 계정 초기화 확인. 되돌릴 수 없고 모든 계정을 지우므로 `초기화`를 직접 입력해야 버튼이 켜진다. */
-function ResetAccountDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: () => void; onConfirm: () => void }) {
+function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => Promise<boolean> }) {
   const id = useId();
   const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
   const confirmed = typed.trim() === RESET_WORD;
+  const submit = async () => {
+    if (!confirmed) return;
+    setBusy(true);
+    if (!await onConfirm()) setBusy(false);
+  };
   return (
-    <UserDialog title="모든 계정을 삭제할까요?" onClose={onClose} busy={busy} onSubmit={() => { if (confirmed) onConfirm(); }}
+    <UserDialog title="모든 계정을 삭제할까요?" onClose={onClose} busy={busy} onSubmit={() => void submit()}
       footer={<>
         <Button type="button" variant="secondary" onClick={onClose}>취소</Button>
         <Button type="submit" variant="danger" disabled={!confirmed} loading={busy}>모든 계정 삭제</Button>

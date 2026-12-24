@@ -40,7 +40,7 @@ API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 �
 이벤트도 함께 표시합니다. **응답 시간 p95**는 측정한 요청의 95%가 이 시간 안에 끝났다는 뜻입니다.
 트레이스의 **span**은 요청 처리 과정의 한 작업을 기록한 데이터입니다.
 
-화면 테마는 **환경 설정**의 **테마**에서 고릅니다. **시스템 설정**은 운영체제 설정에 따라 라이트와 다크를 바꾸고, 그 밖에 8종이 있습니다.
+화면 테마는 **환경 설정 › 내 계정**의 **테마**를 펼쳐 고릅니다. 고른 테마는 지금 브라우저에만 저장됩니다. **시스템 설정**은 운영체제 설정에 따라 라이트와 다크를 바꾸고, 그 밖에 8종이 있습니다.
 
 ![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-light.webp){.only-light width=389 height=184}
 ![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-dark.webp){.only-dark width=389 height=184}

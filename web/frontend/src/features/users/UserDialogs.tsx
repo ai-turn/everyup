@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { Button, IconButton, OptionText, SecretBox, SecretCopyButton } from '../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUncopiedKeyGuard } from '../../hooks/useUncopiedKeyGuard';
 import { api, type TeamUser, type UserLink, type UserRole } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
@@ -147,12 +148,14 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
   const id = useId();
   const { user } = useAuth();
   const form = usePasswordForm({ id, onDone: onClose });
+  const leave = useLeaveGuard(form.dirty);
   return (
-    <UserDialog title="비밀번호 변경" onClose={onClose} busy={form.busy} onSubmit={form.submit}
+    <UserDialog title="비밀번호 변경" onClose={onClose} onDismiss={() => leave.dismiss(onClose)} busy={form.busy} onSubmit={form.submit}
       footer={<><Button type="button" variant="secondary" onClick={onClose}>취소</Button><Button type="submit" loading={form.busy}>비밀번호 변경</Button></>}>
       {/* 비밀번호 관리자가 어느 계정의 비밀번호인지 알도록 로그인 ID를 숨겨 둔다. */}
       <input type="text" name="username" autoComplete="username" value={user?.username ?? ''} readOnly hidden />
       {form.fields}
+      {leave.dialog}
     </UserDialog>
   );
 }

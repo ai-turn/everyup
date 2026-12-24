@@ -1,56 +1,97 @@
-import { useId } from 'react';
+import type { ReactNode } from 'react';
+import { Check, ChevronRight } from 'lucide-react';
+import { Button, LoadErrorBanner, SegmentedControl, Toggle } from '../../../components/common';
 import { Skeleton } from '../../../components/skeleton/SkeletonBase';
+import {
+  settingName, settingOptions, settingValueLabel, shortenWarning, type ChoiceKey, type ChoiceValue,
+} from '../settingsSave';
+
+const LINE = 'flex min-h-13 w-full items-center gap-heading py-2 text-start';
+
+const CHEVRON_SPACE = <span aria-hidden="true" className="w-4 shrink-0" />;
+
+/** 저장한 줄에 남는 표시. 낭독은 화면의 role=status 하나가 맡아(SettingsView) 여기서는 숨긴다: 줄 버튼의 이름에 섞이지 않는다. */
+const Saved = () => <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-1 type-caption text-text-muted"><Check size={14} />저장됨</span>;
 
 /**
- * 환경 설정 홈의 모든 줄이 쓰는 두 열: 첫째 열은 이름과 설명, 둘째 열은 값이나 조작이다. 본문 틀 전체 폭이고, 둘째 열은 사용자 표의 둘째 열
- * (1096px에서 약 470px)과 같은 자리에서 시작한다. 조작이 줄의 오른쪽 끝에 서면 이름에서 600px 넘게 떨어진다(DESIGN.md §3.3).
- * 줄마다 열을 따로 정하지 않는다: 섹션을 넘어 둘째 열이 한 세로선이어야 한다.
+ * 값 한 줄: 이름과 지금 값. `onToggle`이 있으면 줄 전체가 펼침 버튼이고, 없으면(읽기 전용, 불러오는 중) 값만 보인다.
+ * 환경 설정 첫 화면의 모든 값이 이 모양이다(DESIGN.md §3.12). 펼친 조작은 `children`으로 줄 바로 아래에 둔다.
  */
-// react-doctor-disable-next-line only-export-components
-export const SETTING_ROW = 'grid gap-x-group gap-y-label px-4 py-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,4fr)] sm:items-center';
-
-/**
- * 설정 한 줄. 줄이 라벨과 설명을 이름·설명으로 갖는 묶음이라, 안의 조작(세그먼트)에 다시 이름을 주지 않는다.
- * 포커스 모드 낭독기도 `수집 주기, EveryUp을 다시 시작하면 적용됩니다`를 함께 듣는다.
- * 줄 모양은 표·두 줄 목록과 같다(DESIGN.md §4.5): 줄 사이 1px 선, 글자와 조작은 그 안쪽 16px. 같은 화면의 `관리` 목록과 두 열이 한 선이다.
- */
-export function SettingRow({
-  label,
-  description,
-  children,
-}: {
+export function ValueRow({ id, label, scope, note, value, saved = false, open = false, chevronSpace = false, onToggle, inset = 'px-4', children }: {
+  id?: string;
   label: string;
-  description?: string;
-  children: React.ReactNode;
+  /** 이름 옆의 흐린 글자: 값이 적용되는 범위(`이 브라우저`). */
+  scope?: string;
+  /** 이름 아래 한 줄: 저장했지만 아직 적용되지 않은 값처럼 지금 값만으로는 알 수 없는 사실. */
+  note?: string;
+  /** undefined = 불러오는 중. */
+  value?: string;
+  saved?: boolean;
+  open?: boolean;
+  /** 불러오는 동안 꺾쇠 자리를 비워 둔다. 값이 오며 옆으로 밀리지 않는다. */
+  chevronSpace?: boolean;
+  onToggle?: () => void;
+  inset?: 'px-4' | 'px-5';
+  children?: ReactNode;
 }) {
-  const id = useId();
+  const body = <>
+    <span className="min-w-0 flex-1">
+      <span className="block type-label text-text">{label}{scope && <span className="ms-2 type-caption text-text-faint">{scope}</span>}</span>
+      {note && <span className="mt-intra block type-caption-stack text-text-muted">{note}</span>}
+    </span>
+    {saved && <Saved />}
+    {value === undefined ? <Skeleton className="h-4 w-10" /> : <span className="shrink-0 type-body tabular-nums text-text-muted">{value}</span>}
+  </>;
+  if (!onToggle) return <div className={`${LINE} ${inset}`}>{body}{chevronSpace && CHEVRON_SPACE}</div>;
+  return <>
+    <button type="button" id={id} aria-expanded={open} aria-controls={`${id}-edit`} onClick={onToggle}
+      className={`${LINE} ${inset} row-inset cursor-pointer transition-colors hover:bg-surface-hover active:bg-surface-active focus-visible:relative`}>
+      {body}
+      <ChevronRight className={`text-text-faint transition-transform ${open ? 'rotate-90' : ''}`} />
+    </button>
+    {open && <div id={`${id}-edit`} className={`${inset} pt-2 pb-4`}>{children}</div>}
+  </>;
+}
+
+export interface Draft { value: ChoiceValue; saving: boolean; error?: string }
+
+/** 펼친 줄의 조작: 고르고, 저장하거나 취소한다. 줄이는 저장은 무엇이 지워지는지 말하고 버튼 이름이 결과를 말한다. */
+export function ChoiceEditor({ id, setting, value, draft, onChange, onSave, onCancel }: {
+  id: string; setting: ChoiceKey; value: ChoiceValue; draft: Draft; onChange: (value: ChoiceValue) => void; onSave: () => void; onCancel: () => void;
+}) {
+  const options = settingOptions(setting, value);
+  const warning = shortenWarning(setting, value, draft.value);
+  const to = settingValueLabel(setting, draft.value);
   return (
-    <div role="group" aria-labelledby={`${id}-label`} aria-describedby={description ? `${id}-description` : undefined}
-      className={`${SETTING_ROW} border-border not-first:border-t`}>
-      <div className="min-w-0">
-        <p id={`${id}-label`} className="type-label text-text">{label}</p>
-        {/* 라벨 → 설명 4px, 모바일에서 설명 → 조작 8px(DESIGN.md §6 폼 리듬) */}
-        {description && <p id={`${id}-description`} className="mt-intra type-body text-text-muted">{description}</p>}
+    <div className="space-y-heading">
+      <SegmentedControl ariaLabel={settingName(setting)} value={String(draft.value)}
+        options={options.map((v) => ({ value: String(v), label: settingValueLabel(setting, v) }))}
+        onChange={(picked) => { const next = options.find((v) => String(v) === picked); if (next !== undefined && !draft.saving) onChange(next); }} />
+      {warning && <p id={`${id}-warning`} className="type-body text-pretty text-text">{warning}</p>}
+      {setting === 'collectInterval' && <p className="type-body text-text-muted">EveryUp을 다시 시작하면 적용됩니다.</p>}
+      {draft.error && <LoadErrorBanner inline title="저장하지 못했습니다" message={draft.error} />}
+      <div className="flex gap-2">
+        <Button size="sm" variant={warning ? 'danger' : 'primary'} disabled={draft.value === value} loading={draft.saving}
+          aria-describedby={warning ? `${id}-warning` : undefined} onClick={onSave}>
+          {warning ? `${to}${to.endsWith('일') ? '로' : '으로'} 줄이기` : draft.error ? '다시 시도' : '저장'}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={draft.saving} onClick={onCancel}>취소</Button>
       </div>
-      {/* flex: 토글이 줄 상자 기준선에 앉아 세그먼트보다 3.5px 떠 있었다.
-          세그먼트 칸은 같은 최소 폭(64px, `180일`이 들어간다)이다: 칸 폭이 글자를 따라가 줄마다 왼쪽 끝이 계단처럼 어긋났다. */}
-      <div className="flex min-w-0 sm:[&_button[aria-pressed]]:min-w-16">{children}</div>
     </div>
   );
 }
 
-/** 설정의 세그먼트는 같은 폭(256px)에 칸을 고르게 나눠 왼쪽 끝도 한 선이다. 글자 폭대로면 줄마다 왼쪽 끝이 계단이었다(2026-12-18). */
-// react-doctor-disable-next-line only-export-components
-export const SEGMENT_ROW = 'w-64 max-w-full';
-
-/** 값을 불러오는 동안 조작이 놓일 자리. 다 불러와도 줄 높이가 같아 아래 섹션이 밀리지 않는다. */
-export function ControlSkeleton({ kind = 'segments' }: { kind?: 'segments' | 'toggle' }) {
-  return kind === 'toggle'
-    ? <Skeleton className="h-5 w-9 rounded-full" />
-    : <Skeleton className="h-11 w-64 rounded-lg sm:h-10" />;
-}
-
-/** 서버 값을 받지 못한 섹션. 기본값으로 조작부를 그리면 그 값이 저장돼 실제 설정을 덮어쓰므로 조작부 대신 이 줄을 둔다. */
-export function SettingsUnavailable() {
-  return <p className="px-4 py-3 type-body text-text-muted">지금 값을 불러오지 못해 바꿀 수 없습니다. 페이지 위쪽의 다시 시도를 누르세요.</p>;
+/** 켜고 끄는 값은 펼치지 않고 줄의 스위치로 바꾼다. 스위치의 오른쪽 끝은 다른 줄의 값과 같은 자리다(꺾쇠 폭 16px + 간격만큼 안쪽). */
+export function SwitchRow({ label, checked, saving, saved, error, onChange, onRetry }: {
+  label: string; checked: boolean; saving: boolean; saved: boolean; error?: string; onChange: (on: boolean) => void; onRetry: () => void;
+}) {
+  return <>
+    <div className={`${LINE} px-4`}>
+      <span className="min-w-0 flex-1 type-label text-text">{label}</span>
+      {saved && <Saved />}
+      <Toggle checked={checked} busy={saving} onChange={onChange} ariaLabel={label} />
+      {CHEVRON_SPACE}
+    </div>
+    {error && <div className="px-4 pt-2 pb-4"><LoadErrorBanner inline title="저장하지 못했습니다" message={error} onRetry={onRetry} retrying={saving} /></div>}
+  </>;
 }

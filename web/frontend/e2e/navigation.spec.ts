@@ -99,8 +99,8 @@ test.describe('desktop', () => {
     await settings.click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page.locator('#main-content').getByRole('link', { name: /^감사 로그/ }).click();
-    await expect(page).toHaveURL(/\/settings\/audit$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/settings\/users$/);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(settings).toHaveAttribute('aria-current', 'page');
 
