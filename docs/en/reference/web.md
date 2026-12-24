@@ -116,6 +116,14 @@ value is read as days.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · default `7`\
   OTLP metrics (days)
 
+Container status history is kept for 100 days, and this period cannot be changed. Container uptime and outage history are
+calculated from it. The history of containers that no longer exist and of disconnected Docker environments is also
+deleted after 100 days.
+
+Expired data is deleted every day at midnight in the container's time zone (UTC by default) and cannot be recovered. To
+keep it longer, take a [backup](../guide/backup-restore). The database file does not shrink; new records reuse the freed
+space.
+
 ### Alerts
 
 - **`EVERYUP_ALERTS_CONSECUTIVEFAILURES`** · default `3`\
