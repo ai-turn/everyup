@@ -1,0 +1,390 @@
+{
+  "actions": [
+    "alert_rule.create",
+    "alert_rule.delete",
+    "alert_rule.disable",
+    "alert_rule.enable",
+    "alert_rule.update",
+    "app.create",
+    "app.delete",
+    "app.update",
+    "audit.export",
+    "auth.invite.accept",
+    "auth.login",
+    "auth.login.failed",
+    "auth.login.locked",
+    "auth.password.change",
+    "auth.reset",
+    "auth.reset.accept",
+    "auth.setup",
+    "channel.create",
+    "channel.delete",
+    "channel.disable",
+    "channel.enable",
+    "channel.test",
+    "channel.update",
+    "collector.create",
+    "collector.disconnect",
+    "collector.join",
+    "incident.ack",
+    "incident.unack",
+    "maintenance.create",
+    "maintenance.delete",
+    "maintenance.update",
+    "monitor.create",
+    "monitor.delete",
+    "monitor.move",
+    "monitor.pause",
+    "monitor.resume",
+    "monitor.update",
+    "otel.create",
+    "otel.delete",
+    "otel.update",
+    "server.create",
+    "server.delete",
+    "server.merge",
+    "server.update",
+    "settings.update",
+    "token.create",
+    "token.expire",
+    "token.rejected",
+    "token.rename",
+    "token.revoke",
+    "trace.body.view",
+    "user.delete",
+    "user.disable",
+    "user.enable",
+    "user.invite",
+    "user.invite.cancel",
+    "user.link.invite",
+    "user.link.reset",
+    "user.role"
+  ],
+  "reasons": [
+    "disabled",
+    "expired",
+    "locked",
+    "password",
+    "revoked",
+    "unknown_account"
+  ],
+  "fields": {
+    "actor": {
+      "kind": "string"
+    },
+    "adapter": {
+      "kind": "string",
+      "values": [
+        "everyup-agent",
+        "otel-collector"
+      ]
+    },
+    "agentId": {
+      "kind": "string"
+    },
+    "alerts.ackNotify": {
+      "kind": "bool"
+    },
+    "alerts.consecutiveFailures": {
+      "kind": "number"
+    },
+    "apiExcludePaths": {
+      "kind": "list"
+    },
+    "apiKey": {
+      "kind": "string",
+      "secret": true
+    },
+    "body": {
+      "kind": "string",
+      "secret": true
+    },
+    "channelIds": {
+      "kind": "list"
+    },
+    "config": {
+      "kind": "string",
+      "secret": true
+    },
+    "cooldown": {
+      "kind": "number"
+    },
+    "cpuUsage": {
+      "kind": "number"
+    },
+    "cronExpression": {
+      "kind": "string"
+    },
+    "description": {
+      "kind": "string"
+    },
+    "diskUsage": {
+      "kind": "number"
+    },
+    "duration": {
+      "kind": "number"
+    },
+    "endTime": {
+      "kind": "string"
+    },
+    "endsAt": {
+      "kind": "time"
+    },
+    "expectedStatus": {
+      "kind": "number"
+    },
+    "expiresAt": {
+      "kind": "string"
+    },
+    "gracePeriod": {
+      "kind": "number"
+    },
+    "headers": {
+      "kind": "object",
+      "secret": true
+    },
+    "interval": {
+      "kind": "number"
+    },
+    "inviteExpiresAt": {
+      "kind": "string"
+    },
+    "inviteMethod": {
+      "kind": "string",
+      "values": [
+        "link",
+        "password"
+      ]
+    },
+    "isActive": {
+      "kind": "bool"
+    },
+    "isEnabled": {
+      "kind": "bool"
+    },
+    "isSystem": {
+      "kind": "bool"
+    },
+    "keyword": {
+      "kind": "string"
+    },
+    "keywordCaseSensitive": {
+      "kind": "bool"
+    },
+    "keywordMode": {
+      "kind": "string",
+      "values": [
+        "absent",
+        "contains"
+      ]
+    },
+    "kind": {
+      "kind": "string"
+    },
+    "logLevelFilter": {
+      "kind": "list",
+      "values": [
+        "debug",
+        "error",
+        "info",
+        "trace",
+        "warn"
+      ]
+    },
+    "memoryUsage": {
+      "kind": "number"
+    },
+    "mergedInto": {
+      "kind": "string"
+    },
+    "message": {
+      "kind": "string"
+    },
+    "method": {
+      "kind": "string"
+    },
+    "metric": {
+      "kind": "string",
+      "values": [
+        "api_status_code",
+        "cert_days_left",
+        "cpu",
+        "disk",
+        "error_rate",
+        "http_status",
+        "latency_p95",
+        "latency_p99",
+        "log_level",
+        "memory",
+        "otel_metric",
+        "response_time",
+        "status_change"
+      ]
+    },
+    "metricName": {
+      "kind": "string"
+    },
+    "metricUnit": {
+      "kind": "string"
+    },
+    "monitorIds": {
+      "kind": "list"
+    },
+    "name": {
+      "kind": "string"
+    },
+    "operator": {
+      "kind": "string",
+      "values": [
+        "eq",
+        "gt",
+        "gte",
+        "lt",
+        "lte"
+      ]
+    },
+    "period": {
+      "kind": "string"
+    },
+    "port": {
+      "kind": "number"
+    },
+    "pushToken": {
+      "kind": "string",
+      "secret": true
+    },
+    "q": {
+      "kind": "string"
+    },
+    "reason": {
+      "kind": "string",
+      "values": [
+        "owner_disabled"
+      ]
+    },
+    "repeat": {
+      "kind": "string",
+      "values": [
+        "once",
+        "weekly"
+      ]
+    },
+    "repeatInterval": {
+      "kind": "number"
+    },
+    "repeatMax": {
+      "kind": "number"
+    },
+    "retention.auditDays": {
+      "kind": "number"
+    },
+    "retention.logs": {
+      "kind": "string"
+    },
+    "retention.metrics": {
+      "kind": "string"
+    },
+    "role": {
+      "kind": "string",
+      "values": [
+        "admin",
+        "viewer"
+      ]
+    },
+    "scheduleType": {
+      "kind": "string",
+      "values": [
+        "cron",
+        "interval"
+      ]
+    },
+    "scope": {
+      "kind": "string",
+      "values": [
+        "read",
+        "write"
+      ]
+    },
+    "serverId": {
+      "kind": "string"
+    },
+    "serverIds": {
+      "kind": "list"
+    },
+    "serviceId": {
+      "kind": "string"
+    },
+    "serviceKey": {
+      "kind": "string"
+    },
+    "severity": {
+      "kind": "string",
+      "values": [
+        "critical",
+        "info",
+        "warning"
+      ]
+    },
+    "signals": {
+      "kind": "list",
+      "values": [
+        "logs",
+        "metrics",
+        "traces"
+      ]
+    },
+    "startTime": {
+      "kind": "string"
+    },
+    "startsAt": {
+      "kind": "time"
+    },
+    "suppressAlerts": {
+      "kind": "bool"
+    },
+    "system.collectInterval": {
+      "kind": "number"
+    },
+    "tags": {
+      "kind": "list"
+    },
+    "threshold": {
+      "kind": "number"
+    },
+    "timeout": {
+      "kind": "number"
+    },
+    "timezone": {
+      "kind": "string"
+    },
+    "type": {
+      "kind": "string",
+      "values": [
+        "discord",
+        "email",
+        "http",
+        "icmp",
+        "log",
+        "ntfy",
+        "push",
+        "request",
+        "resource",
+        "service",
+        "slack",
+        "system",
+        "tcp",
+        "telegram",
+        "webhook"
+      ]
+    },
+    "url": {
+      "kind": "string"
+    },
+    "username": {
+      "kind": "string"
+    },
+    "weekdays": {
+      "kind": "list"
+    }
+  }
+}
