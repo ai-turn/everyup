@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test('an admin creates a token, sees it once with a curl line, renames and revokes it', async ({ page }) => {
+test('an admin creates a token, sees it exactly once, renames and revokes it', async ({ page }) => {
   await page.goto('./settings');
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: 'API 토큰', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/api-tokens$/);
@@ -23,12 +23,12 @@ test('an admin creates a token, sees it once with a curl line, renames and revok
   await expect(create.getByText(/에 만료됩니다\.$/)).toBeVisible();
   await create.getByRole('button', { name: '추가', exact: true }).click();
 
-  // 결과 창: 토큰은 한 번만, 바로 써 볼 curl 한 줄에 같은 토큰이 들어 있다. 공개 데모는 정적 호스트라 주소 자리를 비워 둔다.
+  // 결과 창: 토큰은 창에 한 번만 나온다.
   // 주 버튼은 `토큰 복사`이고, 복사하기 전에 닫으면(Escape든 닫기든) 한 번 묻는다.
   const created = page.getByRole('dialog', { name: 'ci-nightly 토큰' });
   const secret = (await created.getByLabel('토큰', { exact: true }).textContent())!;
   expect(secret).toMatch(/^eu_[0-9A-Za-z]{40}$/);
-  await expect(created.getByLabel('curl 명령', { exact: true })).toHaveText(`curl -H "Authorization: Bearer ${secret}" <EveryUp 주소>/api/v1/servers`);
+  await expect(created.getByText(secret)).toHaveCount(1);
   await expect(created.getByRole('button', { name: '토큰 복사' })).toBeFocused();
   await page.keyboard.press('Escape');
   const uncopied = page.getByRole('dialog', { name: '토큰을 복사하지 않았습니다' });
@@ -66,6 +66,23 @@ test('an admin creates a token, sees it once with a curl line, renames and revok
   const recreate = page.getByRole('dialog', { name: '토큰 다시 만들기' });
   await expect(recreate.getByLabel('이름')).toHaveValue('terraform-staging');
   await expect(recreate.getByRole('radio', { name: /읽기·쓰기/ })).toBeChecked();
+  await expect(recreate.getByText(/만료되어 이미 쓸 수 없습니다/)).toBeVisible();
+  await recreate.getByRole('button', { name: '취소' }).click();
+
+  // 만료가 가까운 토큰에도 있다. 기존 토큰이 언제 끊기는지 말하고, 새로 만들어도 기존 토큰은 남는다.
+  await table.getByRole('button', { name: 'ci-deploy 더보기' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['이름 바꾸기', '폐기']);
+  await page.keyboard.press('Escape');
+  await table.getByRole('button', { name: 'backup-report 더보기' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['다시 만들기', '이름 바꾸기', '폐기']);
+  await page.getByRole('menuitem', { name: '다시 만들기' }).click();
+  await expect(recreate).toHaveAccessibleDescription(/바로 끊기지 않고 .+에 만료됩니다/);
+  await recreate.getByRole('button', { name: '새 토큰 만들기' }).click();
+  const remade = page.getByRole('dialog', { name: 'backup-report 토큰' });
+  await remade.getByRole('button', { name: '토큰 복사' }).click();
+  await remade.getByRole('button', { name: '닫기', exact: true }).last().click();
+  await expect(table.getByRole('row', { name: /backup-report/ })).toHaveCount(2);
+  await expect(table.getByRole('row', { name: /5일 남음/ })).toHaveCount(1);
 });
 
 test('disabling a user says their tokens are revoked too, and the tokens leave the list', async ({ page }) => {

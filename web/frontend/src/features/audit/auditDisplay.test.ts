@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule, AuditEvent } from '../../services/api';
-import { auditActor, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit } from './auditDisplay';
+import { auditActor, auditPeriods, auditTerms, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit } from './auditDisplay';
 
 const base: AuditEvent = { id: 1, actorKind: 'user', userId: 1, username: '김민준', kind: 'alert', action: 'alert_rule.update', createdAt: '2026-12-02T02:00:00Z' };
 
@@ -62,6 +62,48 @@ describe('describeAudit', () => {
 
   it('falls back to the action for one it does not know', () => {
     expect(describeAudit({ ...base, action: 'future.thing' }).verb).toBe('future.thing');
+  });
+});
+
+describe('auditPeriods', () => {
+  const values = (days: number | null, current: '7d' | '365d' = '7d') => auditPeriods(days, current).map((p) => p.value);
+  it('offers periods up to what is kept', () => {
+    expect(values(30)).toEqual(['24h', '7d', '30d']);
+    expect(values(90)).toEqual(['24h', '7d', '30d', '90d']);
+    expect(values(365)).toEqual(['24h', '7d', '30d', '90d', '180d', '365d']);
+  });
+  it('offers all when retention is unknown, and keeps a bookmarked longer one', () => {
+    expect(values(null)).toHaveLength(6);
+    expect(values(30, '365d')).toEqual(['24h', '7d', '30d', '365d']);
+  });
+});
+
+describe('auditTerms', () => {
+  const actions = (q: string) => {
+    const lists = auditTerms(q).map((t) => t.actions ?? []);
+    return lists.reduce((all, list) => all.filter((a) => list.includes(a)));
+  };
+  it('turns the words on the screen into the codes the server stores', () => {
+    expect(actions('로그인 실패')).toEqual(['auth.login.failed']);
+    expect(actions('API 토큰 폐기')).toEqual(['token.revoke']);
+    expect(actions('캡처된 바디 열람')).toEqual(['trace.body.view']);
+    expect(auditTerms('시스템')[0].actors).toEqual(['system']);
+    expect(auditTerms('임계값')[0].fields).toEqual(['threshold']);
+    expect(auditTerms('없는 계정').map((t) => t.parts)).toEqual([['"reason":"unknown_account"'], expect.arrayContaining(['"reason":"unknown_account"'])]);
+  });
+  it('sends an unknown word as plain text, and keeps the address short', () => {
+    expect(auditTerms(' ci-deploy ')).toEqual([{ q: 'ci-deploy' }]);
+    expect(auditTerms('')).toEqual([]);
+    expect(auditTerms('a b c d e f g').map((t) => t.q)).toEqual(['a', 'b', 'c', 'd', 'e f g']);
+    // nginx의 기본 머리글 버퍼(8KB)에 들어간다. `이`·`시`처럼 흔한 글자를 이어 써도.
+    expect(encodeURIComponent(JSON.stringify(auditTerms('알림 시 이 상 만'))).length).toBeLessThan(6000);
+  });
+  // 새 동작을 더하면 문장과 검색이 함께 움직인다: 화면이 보이는 모든 동사는 그 동작을 찾는다.
+  it('finds every action by its own sentence', () => {
+    for (const action of ['alert_rule.enable', 'incident.unack', 'maintenance.create', 'auth.login.locked', 'user.link.reset', 'audit.export', 'collector.join']) {
+      const s = describeAudit({ ...base, action });
+      expect(actions([s.subject, s.verb].filter(Boolean).join(' ')), action).toContain(action);
+    }
   });
 });
 

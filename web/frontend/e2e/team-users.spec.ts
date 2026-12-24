@@ -23,26 +23,25 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   const table = page.getByRole('table', { name: '사용자 목록' });
   await expect(table.getByText('데모 관리자')).toBeVisible();
 
-  // 초대는 밀기 패널(`/settings/users/new`). 링크는 한 번 보이고, 목록에 `초대됨` 행이 바로 생긴다.
-  await page.getByRole('link', { name: '사용자 초대' }).click();
-  await expect(page).toHaveURL(/\/settings\/users\/new$/);
+  // 초대는 대화 상자다. 링크는 한 번 보이고, 목록에 `초대됨` 행이 바로 생긴다.
+  await page.getByRole('button', { name: '사용자 초대' }).click();
   await panel(page).getByLabel('이름').fill('정도윤');
   await panel(page).getByLabel('이메일').fill('doyun@example.com');
   await expect(panel(page).getByRole('radio', { name: /읽기 전용/ })).toBeChecked();
   await panel(page).getByRole('button', { name: '초대' }).click();
   const link = panel(page).getByLabel('초대 링크', { exact: true });
-  await expect(link).toHaveText(/^\/invite\/demo-invite-/);
-  // 데모에는 공개 주소가 없다: 경로만 보이고, 주소 뒤에 붙이라고 말하며, 주 버튼은 `경로 복사`다.
-  await expect(panel(page).getByText('이 EveryUp 주소 뒤에 경로를 붙여 전달하세요.')).toBeVisible();
+  // 데모에는 공개 주소가 없다: 지금 연 주소(하위 경로 포함)를 붙이고, 127.0.0.1이라 남이 열 수 없다고 말한다.
+  await expect(link).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/everyup\/demo\/invite\/demo-invite-/);
+  await expect(panel(page).getByText('이 컴퓨터에서만 열리는 주소입니다.', { exact: false })).toBeVisible();
   const row = table.getByRole('row', { name: /정도윤/ });
   await expect(row).toContainText('초대됨');
   await expect(row).toContainText('3일 남음');
-  const path = (await link.textContent())!;
+  const path = `/invite/${(await link.textContent())!.split('/invite/')[1]}`;
   // 복사하기 전에 닫으면 한 번 묻는다(× 닫기도 같은 길이다).
   await panel(page).getByRole('button', { name: '닫기' }).first().click();
   const uncopied = page.getByRole('dialog', { name: '초대 링크를 복사하지 않았습니다' });
   await uncopied.getByRole('button', { name: '돌아가기' }).click();
-  await panel(page).getByRole('button', { name: '경로 복사' }).click();
+  await panel(page).getByRole('button', { name: '링크 복사' }).click();
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
   await expect(panel(page)).toHaveCount(0);
 
@@ -141,12 +140,12 @@ test('row menus follow the account state, and the admin cannot lock themself out
   await dialog.getByRole('button', { name: '저장' }).click();
   await expect(table.getByRole('row', { name: /박지호/ })).toContainText('관리자');
 
-  // 재설정 링크는 24시간짜리 경로로 나온다.
+  // 재설정 링크는 24시간짜리다.
   await table.getByRole('button', { name: '박지호 더보기' }).click();
   await page.getByRole('menuitem', { name: '비밀번호 재설정 링크 만들기' }).click();
-  await expect(page.getByLabel('재설정 링크', { exact: true })).toHaveText(/^\/reset\//);
+  await expect(page.getByLabel('재설정 링크', { exact: true })).toHaveText(/^http.*\/everyup\/demo\/reset\//);
   const reset = page.getByRole('dialog', { name: '비밀번호 재설정 링크' });
-  await reset.getByRole('button', { name: '경로 복사' }).click();
+  await reset.getByRole('button', { name: '링크 복사' }).click();
   await reset.getByRole('button', { name: '닫기' }).last().click();
   await expect(reset).toHaveCount(0);
 

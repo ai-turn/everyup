@@ -1,21 +1,17 @@
 import type { StatusTone } from '../../components/common/statusTone';
 import type { TeamUser, UserLink, UserRole } from '../../services/api/users';
 import { formatAgo, formatIncidentTime } from '../../utils/incidentFormat';
+import { isLoopbackHost } from '../services/connectionAddress';
 
 export const ROLE_LABEL: Record<UserRole, string> = { admin: '관리자', viewer: '읽기 전용' };
 
 /** 모르는 값은 읽기 전용으로 읽는다(서버도 admin이 아니면 읽기 전용으로 막는다). */
 export const roleLabel = (role: string | undefined) => ROLE_LABEL[role === 'admin' ? 'admin' : 'viewer'];
 
-/** 역할 표(사용자 화면)의 할 수 있는 일·없는 일. 초대 창의 설명(ROLE_DESCRIPTION)과 같은 내용이다. */
-export const ROLE_PERMISSIONS: Record<UserRole, { can: string; cannot: string }> = {
-  admin: { can: '모든 화면과 설정, 사용자·API 토큰 관리', cannot: '없음' },
-  viewer: { can: '모든 화면 보기, 장애 확인, 캡처된 바디 열람(기록됨)', cannot: '추가·수정·삭제, 환경 설정 변경, 사용자·API 토큰 관리' },
-};
-
+/** 역할 설명의 단일 출처. 역할을 고르는 자리(초대, 역할 바꾸기)에서만 보인다. */
 export const ROLE_DESCRIPTION: Record<UserRole, string> = {
-  viewer: '모든 화면을 보고 장애를 확인할 수 있습니다. 추가·수정·삭제, 환경 설정 변경, 사용자·API 토큰 관리는 할 수 없습니다.',
-  admin: '사용자·API 토큰 관리를 포함해 모든 화면과 설정을 바꿀 수 있습니다.',
+  viewer: '캡처된 바디를 포함해 모니터링 화면을 보고 장애를 확인합니다. 설정은 바꿀 수 없습니다.',
+  admin: '모든 설정을 바꾸고 사용자와 API 토큰을 관리합니다.',
 };
 
 /**
@@ -38,8 +34,11 @@ export function remainingLabel(expiresAt: string, now = Date.now()): string {
   return hours >= 1 ? `${hours}시간 남음` : '1시간 미만 남음';
 }
 
-/** 목록의 상태 칸: 모양(StatusShape) + 글자 + 덧붙임(초대 남은 시간)과 덧붙임의 만료 상태. */
-export function userStatus(user: TeamUser, now = Date.now()): { tone: StatusTone; label: string; detail?: string; expiry?: ExpiryState } {
+/**
+ * 목록의 상태 칸: 모양(StatusShape) + 글자 + 덧붙임(초대 남은 시간)과 덧붙임의 만료 상태.
+ * 평범한 `활성`에는 모양이 없다: 거의 모든 행에 초록 점이 찍히면 비활성·초대됨 같은 예외가 묻힌다.
+ */
+export function userStatus(user: TeamUser, now = Date.now()): { tone?: StatusTone; label: string; detail?: string; expiry?: ExpiryState } {
   switch (user.status) {
     case 'invited': {
       const left = user.invite_expires_at ? new Date(user.invite_expires_at).getTime() - now : 0;
@@ -52,7 +51,7 @@ export function userStatus(user: TeamUser, now = Date.now()): { tone: StatusTone
       // 관리자가 멈춘 계정은 장애가 아니다. 대기와 같은 중립 모양이다(소유자 결정 2).
       return { tone: 'idle', label: '비활성' };
     default:
-      return { tone: 'healthy', label: '활성' };
+      return { label: '활성' };
   }
 }
 
@@ -66,14 +65,11 @@ export function lastLoginLabel(at: string | null, now = Date.now()): string {
 export const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
 
 /**
- * 건넬 링크. EVERYUP_PUBLIC_URL이 없으면 서버가 자기 공개 주소를 몰라 경로만 온다. 그때는 경로를 보이고 경고한다
- * (브라우저의 지금 주소는 프록시 뒤의 내부 주소일 수 있어 대신 붙이지 않는다).
+ * 건넬 링크와 그 이름. EVERYUP_PUBLIC_URL이 있으면 그 주소다. 없으면 서버는 자기 공개 주소를 모르고(요청의 Host는 보낸 쪽이
+ * 정하는 값이라 믿지 않는다) 경로만 주므로, 관리자가 지금 열어 둔 주소(`appUrl`: origin + 하위 경로)를 브라우저에서 붙인다.
+ * 그 주소가 받는 사람에게도 열리는지는 관리자가 상자의 전체 주소를 보고 판단하고, 이 컴퓨터에서만 열리는 주소는 `localOnly`로 알린다.
  */
-export const linkText = (link: UserLink) => ({ text: link.url || link.path, relative: !link.url });
-
-/** 링크의 이름과 바닥 복사 버튼의 이름. 공개 주소(EVERYUP_PUBLIC_URL)가 없으면 경로만 있어 `경로 복사`다. */
-export function linkCopy(link: UserLink) {
-  const { text, relative } = linkText(link);
-  const noun = link.kind === 'invite' ? '초대 링크' : '재설정 링크';
-  return { text, relative, noun, label: relative ? '경로 복사' : '링크 복사' };
+export function linkCopy(link: UserLink, appUrl = new URL(import.meta.env.BASE_URL, window.location.origin).href) {
+  const text = link.url || new URL(link.path.replace(/^\/+/, ''), appUrl).href;
+  return { text, noun: link.kind === 'invite' ? '초대 링크' : '재설정 링크', label: '링크 복사', localOnly: isLoopbackHost(new URL(text).hostname) };
 }

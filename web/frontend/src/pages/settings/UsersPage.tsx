@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { ButtonLink, CELL_SECONDARY, ConfirmDialog, FOLD_ABOVE, FOLD_SUMMARY, FoldChevron, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
+import { Button, CELL_SECONDARY, ConfirmDialog, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton, type OverflowMenuItem, type ResourceColumn } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
-import { STATUS_TEXT } from '../../components/common/statusTone';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { env } from '../../config/env';
@@ -11,13 +10,13 @@ import { api, type ApiToken, type TeamUser, type UserLink } from '../../services
 import { isExpired } from '../../features/api-tokens/tokenDisplay';
 import { getErrorMessage } from '../../utils/errors';
 import { withWordBreaks } from '../../utils/wordBreaks';
-import { InvitePanel } from '../../features/users/InvitePanel';
+import { InviteDialog } from '../../features/users/InviteDialog';
 import { LinkDialog, RoleDialog } from '../../features/users/UserDialogs';
-import { EXPIRY_TEXT, initial, lastLoginLabel, ROLE_LABEL, ROLE_PERMISSIONS, userStatus } from '../../features/users/userDisplay';
-import { USERS_PATH, NEW_USER_PATH } from '../../features/users/userPaths';
+import { EXPIRY_TEXT, initial, lastLoginLabel, ROLE_LABEL, userStatus } from '../../features/users/userDisplay';
 import { Ban, CircleCheck, KeyRound, Link2, Trash2, UserCog, UserPlus } from 'lucide-react';
 
 type Pending =
+  | { kind: 'invite' }
   | { kind: 'role'; user: TeamUser }
   | { kind: 'link'; user: TeamUser; link: UserLink }
   | { kind: 'disable' | 'delete'; user: TeamUser }
@@ -25,13 +24,16 @@ type Pending =
 
 const SELF = '내 역할과 상태는 다른 관리자만 바꿀 수 있습니다';
 
+/** 상태 모양 + 라벨. 예외(비활성, 초대됨, 첫 로그인 전)만 모양이 있고 진하다. 평범한 `활성`은 흐린 글자다. */
+function StatusLabel({ user }: { user: TeamUser }) {
+  const { tone, label } = userStatus(user);
+  return tone ? <><StatusShape tone={tone} /><span className="font-medium text-text">{label}</span></> : <span className="text-text-faint">{label}</span>;
+}
+
 /** 환경 설정 › 사용자(목업 §1). 관리자만 들어온다(읽기 전용은 서버가 403, 화면은 환경 설정으로 돌려보낸다). */
 export function UsersPage() {
   useBreadcrumb([{ label: '사용자' }]);
   const { user: me, isAdmin } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const inviting = useMatch(NEW_USER_PATH) !== null;
   const [users, setUsers] = useState<TeamUser[] | null>(null);
   // 비활성화·삭제하면 그 사람이 만든 API 토큰도 폐기된다. 확인 창이 몇 개인지 말한다(못 불러오면 말하지 않는다).
   const [tokens, setTokens] = useState<ApiToken[]>([]);
@@ -55,13 +57,6 @@ export function UsersPage() {
     }
   }, []);
   useEffect(() => { if (isAdmin) void load(); }, [load, isAdmin]);
-
-  // 목록에서 열었으면 뒤로 가기로 닫는다(서버 추가 패널과 같다). 주소로 왔으면 목록으로 바꾼다.
-  const openedFromList = (location.state as { fromList?: boolean } | null)?.fromList === true;
-  const closeInvite = useCallback(() => {
-    if (openedFromList) navigate(-1);
-    else navigate(USERS_PATH, { replace: true });
-  }, [openedFromList, navigate]);
 
   if (!isAdmin) return <Navigate to="/settings" replace />;
 
@@ -111,7 +106,7 @@ export function UsersPage() {
   const statusOf = (u: TeamUser) => {
     const s = userStatus(u);
     return <>
-      <span className="flex items-center gap-2 whitespace-nowrap"><StatusShape tone={s.tone} /><span className={STATUS_TEXT[s.tone]}>{s.label}</span></span>
+      <span className="flex items-center gap-2 whitespace-nowrap"><StatusLabel user={u} /></span>
       {s.detail && <span className={`${CELL_SECONDARY} block tabular-nums ${s.expiry ? EXPIRY_TEXT[s.expiry] : 'text-text-faint'}`}>{s.detail}</span>}
     </>;
   };
@@ -129,7 +124,7 @@ export function UsersPage() {
               <div className="flex items-start gap-3">
                 {/* 이름과 `나` 사이는 진짜 공백이다: 없으면 낭독이 `데모 관리자나`로 붙었다. */}
                 <p className="min-w-0 flex-1 wrap-anywhere type-label text-text">{u.name}{u.id === myId && <>{' '}<span className="type-caption text-text-faint">나</span></>}</p>
-                <span className={`${FOLD_ABOVE['@lg']} flex shrink-0 items-center gap-2 whitespace-nowrap type-control`}><StatusShape tone={st.tone} /><span className={STATUS_TEXT[st.tone]}>{st.label}</span></span>
+                <span className={`${FOLD_ABOVE['@lg']} flex shrink-0 items-center gap-2 whitespace-nowrap type-control`}><StatusLabel user={u} /></span>
               </div>
               <p className={`${CELL_SECONDARY} wrap-break-word text-text-muted`}>{withWordBreaks(u.username)}</p>
               {/* 좁으면 역할·마지막 로그인(@2xl)과 상태(@lg) 열이 숨으므로 아래로 접는다. 320px에서 고정 열이 폭을 다 가져가 이름이 글자마다 줄을 바꿨다.
@@ -177,33 +172,15 @@ export function UsersPage() {
   return (
     <div>
       <PageHeader title="사용자" countUnit="명" count={users?.length ?? null} compactActions>
-        {/* 초대 패널이 열려 있으면 패널의 `초대`가 주 버튼이다. 채운 버튼이 둘 보이지 않게 이쪽을 내린다. */}
-        <ButtonLink to={NEW_USER_PATH} state={{ fromList: true }} aria-expanded={inviting} variant={inviting ? 'secondary' : 'primary'}><UserPlus />사용자 초대</ButtonLink>
+        <Button onClick={() => setPending({ kind: 'invite' })}><UserPlus />사용자 초대</Button>
       </PageHeader>
-      {/* section-stack의 구분선은 표의 맨 아래 선과 겹쳐 두 줄이 된다. 표가 이미 경계를 그린다. */}
-      <div className="space-y-section">
-        <div className="space-y-heading">
-          {error && <LoadErrorBanner title="사용자를 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
-          {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />
-            : !error && <ResourceTableSkeleton label="사용자 목록" />}
-        </div>
-        <details className="group open:space-y-heading">
-          <summary className={FOLD_SUMMARY}>역할별 권한<FoldChevron /></summary>
-          {/* 역할 열이 주 값이라 숨기지 않는다. 좁으면 할 수 없는 일을 할 수 있는 일 아래로 접는다. */}
-          <ResourceTable ariaLabel="역할별 권한" rowKey={(r) => r.role} rows={(['admin', 'viewer'] as const).map((role) => ({ role: ROLE_LABEL[role], ...ROLE_PERMISSIONS[role] }))} columns={[
-            { key: 'role', label: '역할', className: 'w-24', render: (r) => <span className="text-text">{r.role}</span> },
-            {
-              key: 'can', label: '할 수 있는 일', render: (r) => <>
-                <span className="text-text-muted">{r.can}</span>
-                <p className={`${FOLD_ABOVE['@lg']} ${CELL_SECONDARY} text-text-faint`}>할 수 없는 일: {r.cannot}</p>
-              </>,
-            },
-            { key: 'cannot', label: '할 수 없는 일', hideBelow: '@lg', render: (r) => <span className="text-text-muted">{r.cannot}</span> },
-          ]} />
-        </details>
+      <div className="space-y-heading">
+        {error && <LoadErrorBanner title="사용자를 불러오지 못했습니다" message={error} onRetry={() => void load()} retrying={loading} />}
+        {users ? <ResourceTable ariaLabel="사용자 목록" rows={users} rowKey={(u) => String(u.id)} columns={columns} />
+          : !error && <ResourceTableSkeleton label="사용자 목록" />}
       </div>
 
-      <InvitePanel open={inviting} onClose={closeInvite} onInvited={() => void load()} />
+      {pending?.kind === 'invite' && <InviteDialog onClose={() => setPending(null)} onInvited={() => void load()} />}
       {pending?.kind === 'role' && <RoleDialog user={pending.user} onClose={() => setPending(null)} onDone={() => { setPending(null); void load(); }} />}
       {pending?.kind === 'link' && <LinkDialog user={pending.user} link={pending.link} onClose={() => setPending(null)} />}
       <ConfirmDialog

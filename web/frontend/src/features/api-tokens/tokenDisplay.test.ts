@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curlLine, expiryHint, expiryLine, serversUrl, tokenExpiry } from './tokenDisplay';
+import { curlLine, expiryHint, expiryLine, oldTokenNote, serversUrl, tokenExpiry } from './tokenDisplay';
 
 const NOW = new Date('2026-12-02T03:00:00Z').getTime();
 const inDays = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
@@ -25,6 +25,15 @@ describe('expiryLine', () => {
     expect(expiryLine({ expires_at: inDays(90) }, NOW)).toBe('2027년 3월 2일 만료');
     expect(expiryLine({ expires_at: inDays(3) }, NOW)).toBe('3일 남음');
     expect(expiryLine({ expires_at: inDays(-1) }, NOW)).toBe('만료됨');
+  });
+});
+
+describe('oldTokenNote', () => {
+  it('says when the old token stops, and that making a new one does not stop it', () => {
+    const soon = oldTokenNote({ expires_at: inDays(5) }, NOW);
+    expect(soon).toContain('바로 끊기지 않고');
+    expect(soon).toMatch(/2026\. 12\. 7\. .*에 만료됩니다/);
+    expect(oldTokenNote({ expires_at: inDays(-1) }, NOW)).toMatch(/2026\. 12\. 1\. .*에 만료되어 이미 쓸 수 없습니다/);
   });
 });
 

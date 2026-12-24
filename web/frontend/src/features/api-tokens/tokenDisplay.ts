@@ -1,4 +1,5 @@
 import type { ApiToken, ApiTokenScope } from '../../services/api/apiTokens';
+import { formatFullDateTime } from '../../utils/incidentFormat';
 import { lastLoginLabel, remainingLabel } from '../users/userDisplay';
 
 export const API_TOKENS_PATH = '/settings/api-tokens';
@@ -9,11 +10,11 @@ export const EMPTY_TOKEN: TokenDraft = { name: '', scope: 'read' };
 
 export const SCOPE_LABEL: Record<ApiTokenScope, string> = { read: '읽기', write: '읽기·쓰기' };
 
-// 범위 설명의 단일 출처(만들기 창). 서버 규칙(middleware/jwtauth.go tokenGuard)과 같은 말이다:
-// 어느 범위든 사용자·토큰·감사 로그에는 닿지 않고, 쓰기는 만든 사람이 지금 관리자일 때만 된다.
+// 범위 설명의 단일 출처(만들기 창). 한 구절만 쓰고, 나머지 규칙(만든 사람의 지금 역할까지만 된다)은 문서에 둔다.
+// 서버(middleware/jwtauth.go tokenGuard)는 어느 범위든 사용자·토큰·감사 로그를 막는다.
 export const SCOPE_DESCRIPTION: Record<ApiTokenScope, string> = {
-  read: '조회(GET)만 합니다. 사용자·토큰·감사 로그는 볼 수 없습니다. 대시보드·리포트 스크립트에 맞습니다.',
-  write: '조회에 더해 사용자·토큰·감사 로그를 뺀 모든 설정을 만들고 바꾸고 지웁니다. 쓰기는 만든 사람이 관리자일 때만 됩니다.',
+  read: '사용자·API 토큰·감사 로그를 뺀 조회',
+  write: '조회에 더해 설정 추가·수정·삭제',
 };
 
 /** 한 번도 쓰지 않은 토큰의 마지막 사용. 목록의 열, 좁은 폭의 접은 줄, 폐기 확인이 같은 말을 쓴다. */
@@ -37,6 +38,15 @@ const SOON_MS = 7 * 86_400_000;
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 // 월과 일은 줄바꿈 없는 공백으로 묶는다: 좁은 만료 칸에서 `2027년 3월` / `7일`로 끊겼다. 끊긴다면 `2027년` / `3월 7일`이다.
 export const formatDate = (at: string | Date) => dateFormat.format(new Date(at)).replace(/월 /, '월 ');
+
+/** 다시 만들기 창의 첫 문장: 기존 토큰이 언제 끊기는지. 새로 만들어도 기존 토큰은 폐기되지 않는다. */
+export function oldTokenNote(token: Pick<ApiToken, 'expires_at'>, now = Date.now()): string {
+  if (!token.expires_at) return '기존 토큰은 폐기하기 전까지 계속 쓸 수 있습니다.';
+  const at = formatFullDateTime(token.expires_at);
+  return isExpired(token, now)
+    ? `기존 토큰은 ${at}에 만료되어 이미 쓸 수 없습니다.`
+    : `새 토큰을 만들어도 기존 토큰은 바로 끊기지 않고 ${at}에 만료됩니다. 그 전에 새 토큰으로 바꾸세요.`;
+}
 
 /** 만들기 창의 만료 안내. */
 export function expiryHint(days: number, now = Date.now()): string {

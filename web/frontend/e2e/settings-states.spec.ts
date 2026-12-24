@@ -158,3 +158,66 @@ test('the password dialog asks before dropping typed text on Escape', async ({ p
   await discard(page).getByRole('button', { name: '버리고 닫기' }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+// 1년을 보관해도 화면과 CSV는 90일까지만 꺼낼 수 있었다.
+test('a year of retention can be viewed and exported, and a broken download says so', async ({ page }) => {
+  const asked: string[] = [];
+  let broken = true;
+  await page.addInitScript(() => localStorage.setItem('everyup_user', JSON.stringify({ user_id: 1, username: 'admin', role: 'admin' })));
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace('/api/v1', '');
+    if (path.startsWith('/audit')) asked.push(`${path} ${url.searchParams.get('period')}`);
+    if (path === '/audit/export') {
+      if (broken) await route.abort('connectionreset');
+      else await route.fulfill({ status: 200, contentType: 'text/csv', headers: { 'X-Audit-Count': '12345' }, body: '\uFEFF시각\n' });
+      return;
+    }
+    const data = path === '/settings' ? { alerts: {}, retention: { metrics: '30d', logs: '7d', auditDays: 365 }, system: {} }
+      : path === '/audit' ? { events: [{ id: 1, actorKind: 'user', userId: 1, username: 'admin', kind: 'auth', action: 'auth.login', createdAt: new Date().toISOString() }], total: 12345, actors: [] } : [];
+    await route.fulfill({ json: { success: true, data } });
+  });
+  await page.goto('./settings/audit');
+  await page.getByRole('combobox', { name: '기간' }).click();
+  await page.getByRole('option', { name: '지난 1년' }).click();
+  await expect(page).toHaveURL(/period=365d/);
+  await expect(page.getByText(/지난 1년 12,345건 중/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'CSV 내보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'EveryUp 서버에 연결하지 못했습니다' })).toHaveCount(1);
+  await expect(page.getByText('감사 로그 12,345건을 CSV로 내보냈습니다')).toHaveCount(0);
+  broken = false;
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV 내보내기' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^everyup-audit-/);
+  await expect(page.getByText('감사 로그 12,345건을 CSV로 내보냈습니다').first()).toBeVisible();
+  expect(asked).toContain('/audit/export 365d');
+});
+
+// EVERYUP_PUBLIC_URL이 비면 경로만 복사됐다. 지금 접속한 주소를 붙이고, 설정값이 있으면 그것을 쓴다.
+test('an invite link carries the address the admin is on, unless a public address is configured', async ({ page }) => {
+  let url = '';
+  await page.addInitScript(() => localStorage.setItem('everyup_user', JSON.stringify({ user_id: 1, username: 'admin', role: 'admin' })));
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+    const user = { id: 2, username: 'b@acme.dev', name: 'B', role: 'viewer', status: 'invited', last_login_at: null, invite_expires_at: null, created_at: '' };
+    const data = path === '/users/2/link' ? { kind: 'invite', path: '/invite/tok', url, expires_at: new Date(Date.now() + 72 * 3_600_000).toISOString() }
+      : path === '/users' ? [user] : [];
+    await route.fulfill({ json: { success: true, data } });
+  });
+  await page.goto('./settings/users');
+  const dialog = page.getByRole('dialog', { name: '초대 링크', exact: true });
+  const reissue = async () => {
+    await page.getByRole('button', { name: 'B 더보기' }).click();
+    await page.getByRole('menuitem', { name: '초대 링크 다시 만들기' }).click();
+  };
+  await reissue();
+  await expect(dialog.getByLabel('초대 링크', { exact: true })).toHaveText(new URL('/invite/tok', page.url()).href);
+  await expect(dialog.getByText('이 컴퓨터에서만 열리는 주소입니다.', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: '링크 복사' }).click();
+  await dialog.getByRole('button', { name: '닫기' }).last().click();
+
+  url = 'https://up.acme.dev/invite/tok';
+  await reissue();
+  await expect(dialog.getByLabel('초대 링크', { exact: true })).toHaveText(url);
+  await expect(dialog.getByText('이 컴퓨터에서만 열리는 주소입니다.', { exact: false })).toHaveCount(0);
+});

@@ -1,8 +1,8 @@
-import type { AlertRule, AuditActorOption, AuditChange, AuditEvent, AuditKind } from '../../services/api';
+import type { AlertRule, AuditActorOption, AuditChange, AuditEvent, AuditKind, AuditQuery, AuditTerm } from '../../services/api';
 import { thresholdUnit, type RuleMetric } from '../alerts/alertRuleModel';
 import { ruleCategory } from '../alerts/ruleDisplay';
 import { formatFullDateTime } from '../../utils/incidentFormat';
-import { intervalLabel, retentionLabel } from '../settings/retentionLabel';
+import { intervalLabel, retentionDays, retentionLabel } from '../settings/retentionLabel';
 import { signalLabel, signalList } from '../telemetry/signals';
 
 export const AUDIT_PATH = '/settings/audit';
@@ -24,9 +24,16 @@ export const AUDIT_PERIODS = [
   { value: '7d', label: '7일' },
   { value: '30d', label: '30일' },
   { value: '90d', label: '90일' },
-] as const;
+  { value: '180d', label: '180일' },
+  { value: '365d', label: '1년' },
+] as const satisfies { value: AuditQuery['period']; label: string }[];
 
 export const AUDIT_RETENTION_DAYS = [30, 90, 180, 365] as const;
+
+/** 기간 선택지: 보관하는 날까지만. 보존 기간을 모르면(조회 전·실패) 모두 보인다. 주소로 연 지금 기간은 보존 기간보다 길어도 남긴다. */
+export function auditPeriods(retained: number | null, current: AuditQuery['period']) {
+  return AUDIT_PERIODS.filter((p) => p.value === '24h' || p.value === current || retained === null || retentionDays(p.value) <= retained);
+}
 
 /** 행의 `누가`. 로그인 실패의 주체는 입력한 아이디일 뿐이라 흐리게 보인다(faint). */
 export function auditActor(e: AuditEvent): { name: string; faint: boolean; sub?: string } {
@@ -51,6 +58,7 @@ export interface AuditSentence {
 
 const VERBS: Record<string, [subject: string, verb: string]> = {
   'auth.login': ['', '로그인'],
+  'auth.login.failed': ['', '로그인 실패'],
   'auth.login.locked': ['계정', '잠금'],
   'auth.password.change': ['', '비밀번호 변경'],
   'auth.invite.accept': ['', '초대 수락'],
@@ -114,12 +122,14 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'audit.export': ['감사 로그', 'CSV 내보내기'],
   'incident.ack': ['장애', '확인'],
   'incident.unack': ['장애', '확인 해제'],
+  'trace.body.view': ['트레이스', '캡처된 바디 열람'],
 };
 
 const FAIL_REASON: Record<string, string> = {
   unknown_account: '없는 계정',
   locked: '잠긴 계정',
   disabled: '비활성 계정',
+  password: '비밀번호 불일치',
 };
 
 function meta(e: AuditEvent): Record<string, unknown> {
@@ -131,30 +141,28 @@ const changed = (e: AuditEvent, field: string) => e.changes?.find((c) => c.field
 
 export function describeAudit(e: AuditEvent): AuditSentence {
   const m = meta(e);
+  const [subject, verb] = VERBS[e.action] ?? ['', e.action];
   if (e.action === 'trace.body.view') {
     const n = m.capturedBodyEvents;
-    return { subject: '트레이스', target: (e.traceId ?? '').slice(0, 12), mono: true, verb: '캡처된 바디 열람', note: typeof n === 'number' ? `${n}건` : undefined };
+    return { subject, target: (e.traceId ?? '').slice(0, 12), mono: true, verb, note: typeof n === 'number' ? `${n}건` : undefined };
   }
   if (e.action === 'auth.login.failed') {
-    const note = m.reason === 'password'
-      ? `비밀번호 불일치${typeof m.attempt === 'number' ? `, ${m.attempt}회째` : ''}`
-      : FAIL_REASON[String(m.reason)];
-    return { verb: '로그인 실패', note, tone: 'crit' };
+    const attempt = m.reason === 'password' && typeof m.attempt === 'number' ? `, ${m.attempt}회째` : '';
+    const reason = FAIL_REASON[String(m.reason)];
+    return { verb, note: reason && `${reason}${attempt}`, tone: 'crit' };
   }
   if (e.action.startsWith('api.')) {
     // 핸들러가 직접 남기지 않은 쓰기(누락 방지 기록): 요청 그대로 보인다. `변경 상세 없음`은 기록을 빠뜨린
     // 핸들러를 찾는 표시다(DESIGN.md §4.12).
     return { subject: e.action.slice(4).toUpperCase(), target: e.target, mono: true, verb: '', note: '변경 상세 없음' };
   }
-  const [subject, verb] = VERBS[e.action] ?? ['', e.action];
   const s: AuditSentence = { subject: subject || undefined, target: e.target || undefined, verb };
   if (e.action === 'auth.login.locked') {
     s.tone = 'crit';
     // 잠금 시간은 서버가 metadata.minutes로 남긴다(handlers/auth.go). 값이 바뀌어도 옛 기록이 옛 시간을 말한다.
     if (typeof m.minutes === 'number') s.note = `${m.minutes}분`;
   }
-  if (e.action === 'auth.setup') s.note = '관리자 계정 만듦';
-  if (e.action === 'collector.create') s.note = '연결 코드 발급';
+  if (ACTION_NOTE[e.action]) s.note = ACTION_NOTE[e.action];
   if (e.action === 'auth.password.change' && m.logoutOthers) s.note = '다른 곳에서 모두 로그아웃';
   // 앱의 신호 하나를 끊으면 앱은 남고 신호 목록만 줄어든다. 화면에서 고른 말(`연결 해제`)과 끊은 신호로 읽는다.
   if (e.action === 'app.update') {
@@ -204,6 +212,50 @@ const FIELD_LABEL: Record<string, string> = {
 
 export function auditFieldLabel(field: string): string {
   return FIELD_LABEL[field] ?? field;
+}
+
+// 문장의 보충과 바뀐 값처럼 동작 코드만으로는 알 수 없는 화면 문구. 서버 기록의 JSON 조각으로 찾는다.
+const PART_TEXT: [text: string, part: string][] = [
+  ...Object.entries(FAIL_REASON).map(([reason, text]): [string, string] => [text, `"reason":"${reason}"`]),
+  ['만료된 토큰', '"reason":"expired"'],
+  ['폐기된 토큰', '"reason":"revoked"'],
+  ['만든 사람이 비활성화·삭제됨', '"owner_disabled"'],
+  ['다른 곳에서 모두 로그아웃', '"logoutOthers":true'],
+  ['만료 없음', '"field":"expiresAt","before":null,"after":null'],
+  ['관리자', '"admin"'],
+  ['읽기 전용', '"viewer"'],
+  ['초대 링크', '"after":"link"'],
+  ['임시 비밀번호', '"after":"password"'],
+  ['읽기', '"after":"read"'],
+  ['읽기·쓰기', '"after":"write"'],
+];
+const ACTION_NOTE: Record<string, string> = { 'auth.setup': '관리자 계정 만듦', 'collector.create': '연결 코드 발급' };
+const ACTION_TEXT: [text: string, action: string][] = [
+  ...Object.entries(VERBS).map(([action, words]): [string, string] => [[...words, ACTION_NOTE[action]].join(' '), action]),
+  ...['post', 'put', 'patch', 'delete'].map((method): [string, string] => [`${method} 변경 상세 없음`, `api.${method}`]),
+];
+// `신호`만 줄어든 앱 수정은 화면에서 `연결 해제`로 읽힌다(describeAudit).
+const FIELD_TEXT = Object.entries(FIELD_LABEL).map(([field, label]): [string, string] => [field === 'signals' ? `${label} 연결 해제` : label, field]);
+const ACTOR_TEXT: [text: string, actor: string][] = [['시스템', 'system'], ['토큰 만든 사람', 'token']];
+
+/** 낱말이 이보다 많으면 나머지는 한 덩어리로 찾는다(주소 길이). */
+const MAX_TERMS = 5;
+
+/**
+ * 검색어 → 서버 검색 조건. 화면은 `로그인 실패`라고 쓰지만 기록에는 `auth.login.failed`만 있어, 낱말마다 그 말이 가리키는
+ * 코드를 함께 보낸다. 서버는 낱말이 원문(사용자, 대상, 바뀐 값, IP, trace ID)에 있거나 코드가 맞는 기록을 찾고, 낱말은 모두 맞아야 한다.
+ */
+export function auditTerms(query: string): AuditTerm[] {
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  const terms = words.length > MAX_TERMS ? [...words.slice(0, MAX_TERMS - 1), words.slice(MAX_TERMS - 1).join(' ')] : words;
+  return terms.map((q) => {
+    const word = q.toLowerCase();
+    const codes = (table: [string, string][]) => {
+      const found = table.filter(([text]) => text.toLowerCase().includes(word)).map(([, code]) => code);
+      return found.length > 0 ? found : undefined;
+    };
+    return { q, actions: codes(ACTION_TEXT), actors: codes(ACTOR_TEXT), fields: codes(FIELD_TEXT), parts: codes(PART_TEXT) };
+  });
 }
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
