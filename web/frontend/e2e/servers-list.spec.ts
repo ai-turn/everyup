@@ -177,3 +177,16 @@ test('a column no listed server uses gives its room to the cause', async ({ page
   const cut = await table(page).locator('p.truncate:visible').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth).length);
   expect(cut).toBe(0);
 });
+
+// 원인은 상태 열이 있는 폭에서 늘 끝까지 읽힌다: 1280·1366에서 사용률 원인이 사라졌고, 1440·1920에서 긴 원인이 두 줄에서 잘렸다.
+test('the status column tells the whole cause at every desktop width', async ({ page }) => {
+  await page.goto('./servers');
+  for (const width of [1280, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [server, cause] of [['batch-host-01', 'CPU 76.1%(기준 70%)'], ['db-primary-01', '메모리 84.6%(기준 70%)'], ['prod-server', /payment-worker 응답 없음, .*payment gateway timeout/]] as const) {
+      const text = rowOf(page, server).getByRole('cell').nth(1).getByText(cause);
+      await expect(text, `${server} at ${width}px`).toBeVisible();
+      await expect.poll(() => text.evaluate((el) => el.scrollHeight - el.clientHeight), { message: `${server} cut at ${width}px` }).toBe(0);
+    }
+  }
+});
