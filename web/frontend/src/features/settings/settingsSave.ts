@@ -29,6 +29,9 @@ export function readSetting<K extends SettingKey>(settings: AppSettings, key: K)
   return (settings[GROUP[key]] as unknown as Record<string, unknown>)[key] as SettingValues[K];
 }
 
+/** 환경변수가 정한 값인지. 화면에서 바꿔도 다시 시작하면 되돌아가므로 값만 보인다. */
+export const isFromEnv = (settings: AppSettings, key: SettingKey) => settings.fromEnv?.includes(`${GROUP[key]}.${key}`) ?? false;
+
 /**
  * 값 하나를 바꿀 때 보낼 패치와, 저장된 뒤 화면에 그릴 값.
  * 패치에는 바꾼 필드만 든다: 옆 필드를 화면 값으로 함께 보내면, 그 값이 서버와 다를 때(조회 실패 뒤 기본값 등) 실제 설정을 덮어쓴다.

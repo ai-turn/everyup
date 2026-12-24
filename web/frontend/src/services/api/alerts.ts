@@ -222,10 +222,12 @@ export interface AppSettings {
     /** 지금 쓰는 수집 주기(초). 수집기는 시작할 때만 설정을 읽어, 바꾼 값과 다르면 다시 시작해야 적용된다. 읽기 전용 */
     runningCollectInterval?: number;
   };
+  /** 환경변수가 정한 값의 이름(`retention.metrics`). 바꿔 저장해도 다시 시작하면 환경변수 값이다. 읽기 전용 */
+  fromEnv?: string[];
 }
 
 /** PUT /settings 본문. 서버는 보낸 필드만 바꾸므로 바꾼 필드만 담는다. */
-export type SettingsPatch = { [G in keyof AppSettings]?: Partial<AppSettings[G]> };
+export type SettingsPatch = { [G in Exclude<keyof AppSettings, 'fromEnv'>]?: Partial<AppSettings[G]> };
 
 // --- API ---
 

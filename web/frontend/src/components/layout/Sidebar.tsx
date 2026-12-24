@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { env } from '../../config/env';
@@ -120,7 +120,7 @@ export function Sidebar() {
 
   // 활성 항목 = 첫 크럼과 같은 섹션(담김 관계, DESIGN.md §3.4) — 컨테이너·앱 상세는 서버다.
   // 하위 페이지에 있으면 하위 항목만 현재 위치다. 하위 항목이 접혀 보이지 않으면 섹션 항목이 대신한다.
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const current = sectionFor(pathname);
   const states = useServerStates();
   // lg 미만에서는 사이드바가 보이지 않으므로(CSS) 조회도 하지 않는다.
@@ -132,11 +132,21 @@ export function Sidebar() {
   // 섹션 안에서 옮길 때는 그대로 두어 사용자가 접은 것을 지킨다.
   const inSection = inSubnavSection(pathname);
   const [subnavOpen, setSubnavOpen] = useState(inSection);
-  const [seenPath, setSeenPath] = useState(pathname);
-  if (seenPath !== pathname) {
-    setSeenPath(pathname);
-    if (!inSection || !inSubnavSection(seenPath)) setSubnavOpen(inSection);
+  const [seen, setSeen] = useState({ pathname, key });
+  if (seen.key !== key) {
+    setSeen({ pathname, key });
+    if (!inSection || !inSubnavSection(seen.pathname)) setSubnavOpen(inSection);
   }
+  // 라우터는 화면을 다 불러온 뒤에야 위치를 바꾼다. 그 전에 뒤로 가면 위치가 바뀐 적이 없어 위에서 접지 못하므로 주소를 직접 본다.
+  // 안에 있을 때는 맡지 않는다: 이탈 확인이 뒤로 가기를 되돌릴 수 있다.
+  useEffect(() => {
+    if (inSection) return;
+    const onPopState = () => {
+      if (!inSubnavSection(window.location.pathname.slice(import.meta.env.BASE_URL.length - 1))) setSubnavOpen(false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [inSection]);
 
   return (
     // 위 여백 16px: 로고 줄(32px)의 가운데가 상단 줄(AppHeader 64px)의 가운데와 같은 높이다.

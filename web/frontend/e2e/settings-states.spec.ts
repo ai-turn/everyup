@@ -12,7 +12,7 @@ const SETTINGS = {
 const REFUSED = { status: 500, json: { success: false, error: { code: 'INTERNAL_ERROR' } } };
 
 /** `fail.get`·`fail.put`을 켜면 그 요청이 실패한다. `puts`는 보낸 본문이다. */
-async function open(page: Page, { role = 'admin', admins }: { role?: string; admins?: string[] } = {}, fail = { get: false, put: false }) {
+async function open(page: Page, { role = 'admin', admins, settings = SETTINGS }: { role?: string; admins?: string[]; settings?: object } = {}, fail = { get: false, put: false }) {
   const puts: unknown[] = [];
   await page.addInitScript((user) => localStorage.setItem('everyup_user', JSON.stringify(user)), { user_id: 1, username: 'admin', role, admins });
   await page.route('**/api/v1/**', async (route) => {
@@ -21,7 +21,7 @@ async function open(page: Page, { role = 'admin', admins }: { role?: string; adm
     const put = route.request().method() === 'PUT';
     if (put) puts.push(route.request().postDataJSON());
     if (put ? fail.put : fail.get) await route.fulfill(REFUSED);
-    else await route.fulfill({ json: { success: true, data: SETTINGS } });
+    else await route.fulfill({ json: { success: true, data: settings } });
   });
   await page.goto('./settings');
   return { puts, fail };
@@ -70,6 +70,21 @@ test('shortening a retention period says what is deleted before it saves; cancel
   await page.getByRole('button', { name: '90일로 줄이기' }).click();
   await expect(row(page, /^감사 로그 90일$/)).toBeVisible();
   expect(puts).toEqual([{ retention: { auditDays: 90 } }]);
+});
+
+// 환경변수로 정한 값은 바꿔 저장해도 다시 시작하면 되돌아간다. 값만 보이고 `다시 시작하면 바뀝니다`라고 말하지 않는다.
+test('a value set by an environment variable is shown but cannot be changed', async ({ page }) => {
+  // API로 60초를 저장했지만 지금도, 다시 시작한 뒤에도 환경변수의 45초다.
+  await open(page, { settings: { ...SETTINGS, system: { collectInterval: 60, runningCollectInterval: 45 }, fromEnv: ['system.collectInterval', 'retention.logs'] } });
+  const item = (name: string) => page.locator('#main-content').getByRole('listitem').filter({ hasText: name });
+  await expect(item('EveryUp 서버 수집 주기')).toHaveText('EveryUp 서버 수집 주기환경변수로 정함45초');
+  await expect(item('로그환경변수로')).toHaveText('로그환경변수로 정함14일');
+  await expect(item('환경변수로 정함').getByRole('button')).toHaveCount(0);
+  await expect(page.getByText('다시 시작하면')).toHaveCount(0);
+  // 나머지는 그대로 바꾼다. 값의 오른쪽 끝은 한 줄에 선다.
+  await expect(row(page, /^업타임 체크 기록 30일$/)).toBeVisible();
+  const right = async (text: string) => { const box = await page.getByText(text, { exact: true }).boundingBox(); return box!.x + box!.width; };
+  expect(await right('14일')).toBeCloseTo(await right('30일'), 0);
 });
 
 test('only one row is open, and an unsaved choice is not dropped without asking', async ({ page }) => {

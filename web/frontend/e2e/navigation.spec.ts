@@ -80,12 +80,30 @@ test.describe('desktop', () => {
     await subItems.filter({ hasText: 'API 토큰' }).click();
     await expect(page).toHaveURL(/\/settings\/api-tokens$/);
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    // 화면이 뜨기 전에 뒤로 가면 앱은 알림을 떠난 적이 없어 펼친 채로 남는다. 주소가 아니라 화면을 기다린다.
+    // 화면이 뜨기 전에 뒤로 가는 경우는 다음 테스트가 본다.
     await expect(page.locator('#main-content').getByRole('heading', { name: 'API 토큰', level: 1 })).toBeVisible();
     await subItems.filter({ hasText: 'API 토큰' }).focus();
     await page.goBack();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#main-content')).toBeFocused();
+  });
+
+  // 라우터는 화면을 다 불러온 뒤에야 위치를 바꾼다. 그 전에 돌아오면 앱에게는 떠난 적이 없어 하위 메뉴가 펼친 채 남았다.
+  test('going back, or on to the same menu, before a settings page has loaded collapses the sub-items', async ({ page }) => {
+    await page.route(/\/ApiTokensPage-[^/]*\.js/, () => { /* 끝내 오지 않는 화면 */ });
+    await page.goto('./alerts');
+    const toggle = mainNav(page).getByRole('button', { name: '환경 설정 하위 메뉴' });
+    const alerts = mainNav(page).getByRole('link', { name: '알림', exact: true });
+    for (const leave of [() => page.goBack(), () => alerts.click()]) {
+      await toggle.click();
+      await mainNav(page).getByRole('link', { name: 'API 토큰' }).click();
+      await expect(page).toHaveURL(/\/settings\/api-tokens$/);
+      await expect(alerts).toHaveAttribute('aria-current', 'page');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await leave();
+      await expect(page).toHaveURL(/\/alerts$/);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    }
   });
 
   test('sub-items collapsed inside settings stay collapsed there, and settings is marked as current', async ({ page }) => {

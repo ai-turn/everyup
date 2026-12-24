@@ -76,7 +76,7 @@ keeps Korean readable in Excel. The export itself is recorded.
 
 Pick 30, **90** (default), or 180 days, or 1 year, under **환경 설정** (Settings) › **데이터 보존** (Data retention) ›
 **감사 로그** (Audit log). Older rows are deleted by the cleanup at midnight, server time. The
-environment variable `EVERYUP_RETENTION_AUDITDAYS` sets it too.
+environment variable `EVERYUP_RETENTION_AUDITDAYS` sets it too; it then cannot be changed on the screen.
 
 ## Upgrade
 
