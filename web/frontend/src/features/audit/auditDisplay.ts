@@ -1,7 +1,12 @@
 import type { AlertRule, AuditActorOption, AuditChange, AuditEvent, AuditKind, AuditQuery, AuditTerm } from '../../services/api';
-import { thresholdUnit, type RuleMetric } from '../alerts/alertRuleModel';
-import { ruleCategory } from '../alerts/ruleDisplay';
-import { formatFullDateTime } from '../../utils/incidentFormat';
+import { metricDisplayUnit } from '../../components/charts/chartTheme';
+import { METRIC_LABELS, thresholdUnit, type RuleMetric } from '../alerts/alertRuleModel';
+import { categoryLabel, LOG_LEVEL_NAMES, OPERATOR_WORDS, ruleCategory } from '../alerts/ruleDisplay';
+import { CHANNEL_TYPES } from '../alerts/channelSchema';
+import { getChannelName } from '../alerts/utils/channelMeta';
+import { SEVERITY_LABELS } from '../alerts/utils/severityLabel';
+import { formatSeconds, MONITOR_TYPE_LABEL } from '../uptime/monitorKind';
+import { formatFullDateTime, withUnit } from '../../utils/incidentFormat';
 import { intervalLabel, retentionDays, retentionLabel } from '../settings/retentionLabel';
 import { signalLabel, signalList } from '../telemetry/signals';
 
@@ -193,20 +198,24 @@ export function describeAudit(e: AuditEvent): AuditSentence {
 }
 
 const FIELD_LABEL: Record<string, string> = {
-  name: '이름', description: '설명', threshold: '임계값', duration: '지속 시간', operator: '비교', severity: '심각도',
-  cooldown: '재알림 간격', message: '메시지', isEnabled: '켬', channelIds: '알림 채널', metric: '지표', metricName: '메트릭 이름',
-  type: '종류', url: 'URL', port: '포트', method: 'HTTP 메서드', headers: '헤더', body: '요청 본문', interval: '확인 주기', timeout: '제한 시간',
-  expectedStatus: '기대 상태 코드', keyword: '키워드', keywordMode: '키워드 조건', isActive: '확인 중', serverId: '서버',
+  name: '이름', description: '설명', threshold: '임계값', duration: '지속 시간', operator: '연산자', severity: '심각도',
+  cooldown: '쿨다운', repeatInterval: '반복 알림 주기', repeatMax: '반복 알림 최대 횟수', message: '알림 메시지', isEnabled: '켬', isSystem: '시스템 규칙',
+  channelIds: '알림 채널', metric: '지표', metricName: '메트릭 이름', metricUnit: '메트릭 단위',
+  agentId: '대상 서버', serviceKey: '대상 컨테이너', serviceId: '대상 앱·모니터',
+  type: '종류', url: 'URL', port: '포트', method: 'HTTP 메서드', headers: '헤더', body: '요청 본문', interval: '확인 주기', timeout: '타임아웃',
+  expectedStatus: '기대 상태 코드', keyword: '키워드', keywordMode: '키워드 조건', keywordCaseSensitive: '대소문자 구분', isActive: '확인 중', serverId: '서버',
   tags: '태그', gracePeriod: '유예 시간', scheduleType: '일정 방식', cronExpression: 'Cron 식', config: '채널 설정',
+  apiKey: 'API Key', pushToken: '신호 주소', logLevelFilter: '저장할 로그 레벨', apiExcludePaths: 'API 제외 경로', adapter: '연결 방식',
+  cpuUsage: 'CPU 사용률', memoryUsage: '메모리 사용률', diskUsage: '디스크 사용률',
   username: '이메일', role: '역할', inviteMethod: '초대 방식', inviteExpiresAt: '초대 만료', mergedInto: '합친 서버',
-  timezone: '시간대', repeat: '반복', startsAt: '시작', endsAt: '끝', weekdays: '요일', startTime: '시작 시각', endTime: '끝 시각',
-  suppressAlerts: '알림 멈춤', serverIds: '서버', monitorIds: '모니터', signals: '신호',
+  timezone: '시간대', repeat: '반복', startsAt: '시작', endsAt: '종료', weekdays: '요일', startTime: '시작 시각', endTime: '종료 시각',
+  suppressAlerts: '점검 중 알림 끄기', serverIds: '서버', monitorIds: '업타임 모니터', signals: '신호',
   // v1.5.0의 상태 페이지 감사 기록(위 status_page.*)과 점검 시간의 옛 `showOnStatusPage` 변경을 읽기 위한 이름이다.
   published: '공개', slug: '주소', theme: '테마', entries: '모니터', hasLogo: '로고',
   showUptime: '업타임 표시', showIncidents: '장애 표시', showMaintenance: '점검 시간 표시', showResponseTime: '응답 시간 표시',
   showOnStatusPage: '상태 페이지에 표시',
-  'retention.metrics': '메트릭 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
-  'system.collectInterval': '수집 주기', 'alerts.consecutiveFailures': '연속 실패 횟수',
+  'retention.metrics': '업타임 체크 기록 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
+  'system.collectInterval': 'EveryUp 서버 수집 주기', 'alerts.consecutiveFailures': '장애로 기록할 연속 실패', 'alerts.ackNotify': '장애를 확인하면 채널에 알리기',
   period: '기간', kind: '종류', actor: '누가', q: '검색', scope: '범위', expiresAt: '만료', reason: '사유',
 };
 
@@ -214,20 +223,39 @@ export function auditFieldLabel(field: string): string {
   return FIELD_LABEL[field] ?? field;
 }
 
+/**
+ * 정해진 값의 화면 이름. 서버는 코드로 저장하고(옛 기록도 같다) 여기서 읽는다. 여기 없는 값은 저장된 그대로 보인다.
+ * 서버가 남길 수 있는 항목과 값의 목록은 `auditCodes.json`이고, 서버 코드와 어긋나거나 번역이 빠지면 테스트가 실패한다.
+ */
+const VALUE_LABEL: Record<string, Record<string, string>> = {
+  role: { admin: '관리자', viewer: '읽기 전용' },
+  inviteMethod: { link: '초대 링크', password: '임시 비밀번호' },
+  scope: { read: '읽기', write: '읽기·쓰기' },
+  reason: { owner_disabled: '만든 사람이 비활성화·삭제됨' },
+  repeat: { once: '한 번', weekly: '매주' },
+  severity: SEVERITY_LABELS,
+  operator: OPERATOR_WORDS,
+  metric: { ...METRIC_LABELS, status_change: '상태 변경' },
+  type: {
+    ...MONITOR_TYPE_LABEL, ...Object.fromEntries(CHANNEL_TYPES.map((type) => [type, getChannelName(type)])),
+    log: categoryLabel('log'), service: categoryLabel('endpoint'), request: categoryLabel('request'), resource: categoryLabel('resource'), system: categoryLabel('system'),
+  },
+  keywordMode: { contains: '있어야 함', absent: '없어야 함' },
+  scheduleType: { interval: '일정 간격', cron: 'Cron 식' },
+  adapter: { 'everyup-agent': 'Docker Collector', 'otel-collector': 'OpenTelemetry Collector' },
+  // 상태 페이지(v1.5.0)의 옛 기록
+  theme: { visitor: '방문자 설정', light: '라이트', 'dark': '다크' },
+};
+
 // 문장의 보충과 바뀐 값처럼 동작 코드만으로는 알 수 없는 화면 문구. 서버 기록의 JSON 조각으로 찾는다.
 const PART_TEXT: [text: string, part: string][] = [
   ...Object.entries(FAIL_REASON).map(([reason, text]): [string, string] => [text, `"reason":"${reason}"`]),
   ['만료된 토큰', '"reason":"expired"'],
   ['폐기된 토큰', '"reason":"revoked"'],
-  ['만든 사람이 비활성화·삭제됨', '"owner_disabled"'],
   ['다른 곳에서 모두 로그아웃', '"logoutOthers":true'],
   ['만료 없음', '"field":"expiresAt","before":null,"after":null'],
-  ['관리자', '"admin"'],
-  ['읽기 전용', '"viewer"'],
-  ['초대 링크', '"after":"link"'],
-  ['임시 비밀번호', '"after":"password"'],
-  ['읽기', '"after":"read"'],
-  ['읽기·쓰기', '"after":"write"'],
+  ...['logs', 'traces', 'metrics'].map((signal): [string, string] => [signalLabel(signal), `"${signal}"`]),
+  ...Object.values(VALUE_LABEL).flatMap((labels) => Object.entries(labels).flatMap(([code, text]): [string, string][] => [[text, `"before":"${code}"`], [text, `"after":"${code}"`]])),
 ];
 const ACTION_NOTE: Record<string, string> = { 'auth.setup': '관리자 계정 만듦', 'collector.create': '연결 코드 발급' };
 const ACTION_TEXT: [text: string, action: string][] = [
@@ -240,12 +268,17 @@ const ACTOR_TEXT: [text: string, actor: string][] = [['시스템', 'system'], ['
 
 /** 낱말이 이보다 많으면 나머지는 한 덩어리로 찾는다(주소 길이). */
 const MAX_TERMS = 5;
+/** 한 낱말이 가리키는 대상 이름의 상한. 그보다 흔한 낱말은 이름으로 좁힐 수 없다(주소 길이). */
+const MAX_NAMED = 20;
+
+/** 바뀐 값에 든 내부 ID → 화면의 이름(서버, 모니터, 앱, 채널). */
+export type AuditNames = ReadonlyMap<string, string>;
 
 /**
  * 검색어 → 서버 검색 조건. 화면은 `로그인 실패`라고 쓰지만 기록에는 `auth.login.failed`만 있어, 낱말마다 그 말이 가리키는
- * 코드를 함께 보낸다. 서버는 낱말이 원문(사용자, 대상, 바뀐 값, IP, trace ID)에 있거나 코드가 맞는 기록을 찾고, 낱말은 모두 맞아야 한다.
+ * 코드를 함께 보낸다. 바뀐 값이 내부 ID인 대상은 `names`에서 이름으로 찾는다. 서버는 낱말이 원문(사용자, 대상, 바뀐 값, IP, trace ID)에 있거나 코드가 맞는 기록을 찾고, 낱말은 모두 맞아야 한다.
  */
-export function auditTerms(query: string): AuditTerm[] {
+export function auditTerms(query: string, names?: AuditNames): AuditTerm[] {
   const words = query.trim().split(/\s+/).filter(Boolean);
   const terms = words.length > MAX_TERMS ? [...words.slice(0, MAX_TERMS - 1), words.slice(MAX_TERMS - 1).join(' ')] : words;
   return terms.map((q) => {
@@ -254,37 +287,55 @@ export function auditTerms(query: string): AuditTerm[] {
       const found = table.filter(([text]) => text.toLowerCase().includes(word)).map(([, code]) => code);
       return found.length > 0 ? found : undefined;
     };
-    return { q, actions: codes(ACTION_TEXT), actors: codes(ACTOR_TEXT), fields: codes(FIELD_TEXT), parts: codes(PART_TEXT) };
+    const named = [...names ?? []].filter(([, name]) => name.toLowerCase().includes(word)).slice(0, MAX_NAMED).map(([id]) => JSON.stringify(id));
+    const parts = [...codes(PART_TEXT) ?? [], ...named];
+    return { q, actions: codes(ACTION_TEXT), actors: codes(ACTOR_TEXT), fields: codes(FIELD_TEXT), parts: parts.length > 0 ? parts : undefined };
   });
 }
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 초 단위 값(확인 주기, 제한 시간, 유예 시간): `30초`, `5분`, `1분 30초`. 단위 없는 숫자로 보이던 것을 화면의 단위로 읽는다. */
-function secondsLabel(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return m === 0 ? `${s}초` : s === 0 ? `${m}분` : `${m}분 ${s}초`;
-}
-const SECONDS_FIELDS = new Set(['interval', 'timeout', 'gracePeriod']);
+/** 숫자 값의 단위. 모니터와 규칙 화면이 쓰는 단위다. 임계값·지속 시간의 단위는 규칙에 달려 있다(formatRuleValue). */
+const NUMBER_LABEL: Record<string, (value: number) => string> = {
+  interval: formatSeconds,
+  gracePeriod: (v) => v === 0 ? '없음' : formatSeconds(v),
+  cooldown: (v) => v === 0 ? '없음' : formatSeconds(v),
+  repeatInterval: (v) => v === 0 ? '끔' : formatSeconds(v),
+  repeatMax: (v) => v === 0 ? '복구될 때까지' : `${v}회`,
+  // 밀리초로 저장하고 화면은 초로 입력받는다(monitorDraft.ts).
+  timeout: (v) => `${v / 1000}초`,
+  cpuUsage: (v) => `${Math.round(v * 10) / 10}%`,
+  memoryUsage: (v) => `${Math.round(v * 10) / 10}%`,
+  diskUsage: (v) => `${Math.round(v * 10) / 10}%`,
+  'retention.auditDays': (v) => `${v}일`,
+  'system.collectInterval': intervalLabel,
+  'alerts.consecutiveFailures': (v) => `${v}회`,
+};
+const NAMED_FIELDS = new Set(['serverId', 'serverIds', 'monitorIds', 'channelIds', 'agentId', 'serviceKey', 'serviceId']);
+
+const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 
 /**
  * 이전·이후 칸의 값. 없으면 `-`(DESIGN.md §2.8), 비밀값은 서버가 이미 `(바뀜)`으로 바꿔 보낸다.
- * `actors`(목록 응답의 누가 선택지)가 있으면 CSV 내보내기 거르기의 `user:2` 같은 내부 값을 이름으로 읽는다.
+ * `actors`(목록 응답의 누가 선택지)가 있으면 CSV 내보내기 거르기의 `user:2` 같은 내부 값을, `names`가 있으면 대상의 내부 ID를
+ * 이름으로 읽는다. 찾지 못한 값(지운 대상, 모르는 코드)은 저장된 그대로다.
  */
-export function formatAuditValue(field: string, value: unknown, actors?: AuditActorOption[]): string {
-  if (field === 'expiresAt' && (value === null || value === undefined)) return '만료 없음';
+export function formatAuditValue(field: string, value: unknown, { actors, names }: { actors?: AuditActorOption[]; names?: AuditNames } = {}): string {
+  if (value === null || value === undefined) {
+    if (field === 'expiresAt') return '만료 없음';
+    if (field === 'channelIds') return '켜진 채널 전체';
+  }
   if (value === null || value === undefined || value === '') return '-';
   if (typeof value === 'boolean') return value ? '켬' : '끔';
-  if (field === 'role') return value === 'admin' ? '관리자' : value === 'viewer' ? '읽기 전용' : String(value);
-  if (field === 'inviteMethod') return value === 'password' ? '임시 비밀번호' : '초대 링크';
-  if (field === 'scope') return value === 'write' ? '읽기·쓰기' : value === 'read' ? '읽기' : String(value);
-  if (field === 'reason' && value === 'owner_disabled') return '만든 사람이 비활성화·삭제됨';
-  if (field === 'retention.auditDays' && typeof value === 'number') return `${value}일`;
+  const labels = VALUE_LABEL[field];
+  if (labels && typeof value === 'string' && hasOwn(labels, value)) return labels[value];
+  if (typeof value === 'number' && hasOwn(NUMBER_LABEL, field)) return NUMBER_LABEL[field](value);
+  if (names && NAMED_FIELDS.has(field)) {
+    const name = (id: unknown) => names.get(String(id)) ?? String(id);
+    return Array.isArray(value) ? value.map(name).join(', ') || '-' : name(value);
+  }
   if ((field === 'retention.metrics' || field === 'retention.logs') && typeof value === 'string') return retentionLabel(value);
-  if (field === 'system.collectInterval' && typeof value === 'number') return intervalLabel(value);
-  if (field === 'alerts.consecutiveFailures' && typeof value === 'number') return `${value}회`;
   if (field === 'period') return AUDIT_PERIODS.find((p) => p.value === value)?.label ?? String(value);
   if (field === 'kind') return AUDIT_KIND_LABEL[value as AuditKind] ?? String(value);
   if (field === 'actor') {
@@ -292,7 +343,6 @@ export function formatAuditValue(field: string, value: unknown, actors?: AuditAc
     if (a) return a.kind === 'token' ? `토큰 ${a.name}` : a.kind === 'system' ? '시스템' : a.name;
     return String(value);
   }
-  if (SECONDS_FIELDS.has(field) && typeof value === 'number') return secondsLabel(value);
   if (field === 'signals' && Array.isArray(value)) return value.length === 0 ? '-' : signalList(value.map(String));
   if (field === 'weekdays' && Array.isArray(value)) return value.map((d) => WEEKDAY[Number(d)] ?? d).join(', ') || '-';
   if (Array.isArray(value)) {
@@ -307,25 +357,27 @@ export function formatAuditValue(field: string, value: unknown, actors?: AuditAc
 }
 
 /**
- * 알림 규칙의 임계값·지속 시간 단위. 감사 기록은 바뀐 칸만 가져 지표를 모르므로, 화면이 규칙을 찾아 넘긴다.
- * 단위가 없으면 `5 → 3`, `800 → 500`만 보여 무엇을 바꾼 것인지 읽히지 않았다(2026-12 디자인 점검). 지속 시간은 규칙 폼과 같이
- * 업타임이면 연속 체크 횟수, 그 밖에는 분이다.
+ * 알림 규칙의 임계값·지속 시간. 감사 기록은 바뀐 칸만 가져 지표를 모르므로, 화면이 규칙을 찾아 넘긴다. 단위가 없으면 `5 → 3`,
+ * `800 → 500`만 보여 무엇을 바꾼 것인지 읽히지 않았다(2026-12 디자인 점검). 지속 시간은 규칙 폼과 같이 업타임이면 연속 체크 횟수,
+ * 그 밖에는 분이고, 로그 레벨의 임계값은 레벨 이름이다. 규칙을 모르거나 다른 칸이면 undefined.
  */
-export interface RuleUnits { threshold: string; duration: string }
-
-export function ruleUnits(rule: AlertRule): RuleUnits {
+export function formatRuleValue(field: string, value: unknown, rule: AlertRule | undefined): string | undefined {
+  if (!rule || typeof value !== 'number') return undefined;
   const category = ruleCategory(rule);
-  return {
-    threshold: category === 'system' ? '' : thresholdUnit(category, rule.metric as RuleMetric),
-    duration: category === 'endpoint' ? '회' : '분',
-  };
+  if (field === 'duration') return `${value}${category === 'endpoint' ? '회' : '분'}`;
+  if (field !== 'threshold' || category === 'system') return undefined;
+  if (rule.metric === 'log_level') return LOG_LEVEL_NAMES[value];
+  if (category === 'metric') {
+    const { unit, factor } = metricDisplayUnit(rule.metricUnit ?? '', Math.abs(value));
+    return withUnit((value * factor).toLocaleString('ko-KR', { maximumSignificantDigits: 15 }), unit);
+  }
+  return withUnit(String(value), thresholdUnit(category, rule.metric as RuleMetric));
 }
 
-/** 바뀐 칸 값에 규칙 단위를 붙인다. `ms`는 띄어 쓰고(`500 ms`) `%`·`분`·`회`·`일`은 붙여 쓴다. */
-export function withRuleUnit(field: string, text: string, units?: RuleUnits): string {
-  const unit = field === 'threshold' ? units?.threshold : field === 'duration' ? units?.duration : undefined;
-  if (!unit || text === '-') return text;
-  return unit === 'ms' ? `${text} ${unit}` : `${text}${unit}`;
+/** 그 기록의 이전·이후 시점의 규칙: 지표를 함께 바꿨으면 이전 임계값은 이전 지표의 단위다(`80%` → `3000 ms`). */
+export function ruleAt(rule: AlertRule | undefined, changes: AuditChange[], side: 'before' | 'after'): AlertRule | undefined {
+  const past = changes.filter((c) => c.field === 'metric' || c.field === 'metricUnit').map((c) => [c.field, c[side] ?? undefined]);
+  return rule && { ...rule, ...Object.fromEntries(past) };
 }
 
 /** 펼침이 있는 행: 바뀐 칸이 있을 때만. */

@@ -20,6 +20,9 @@ summary row on the settings page shows how many events the last 24 hours had, an
 ![The audit log. Below the search box, the user, type and period filters and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
 
 Rows with changed fields expand on click and show **only the changed fields** as field, before and after.
+Values use the words and units of the settings screens, such as `매주` (weekly), `5분` (5 minutes) or `심각` (critical).
+Servers, monitors, apps and channels appear under their current names; a deleted one keeps its internal ID. The CSV
+holds the stored values (`weekly`, seconds or milliseconds, IDs).
 
 - **Secrets** (passwords, tokens, notification channel settings, monitor headers and request bodies) are
   stored as `(바뀜)` (changed), never their values.
@@ -32,8 +35,8 @@ Rows with changed fields expand on click and show **only the changed fields** as
 
 ## Filters
 
-- **Search**: user, target, changed values, IP and trace ID, plus the words shown in the list, such as
-  `로그인 실패` (failed sign-in), `일시정지` (paused) or `시스템` (system). Separate words must all match
+- **Search**: user, target, changed values, IP and trace ID, plus the words shown on the screen, such as
+  `로그인 실패` (failed sign-in), `일시정지` (paused) or `매주` (weekly). Separate words must all match
   (`Storefront 일시정지`). Numbers the screen works out, such as counts and times, are not searched.
 - **Who**: users, tokens and the system that appear in the period.
 - **Kind**: sign-in, users, API tokens, alert rules and channels, monitors and servers, settings, body

@@ -35,6 +35,16 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   await table.getByRole('row', { name: /Slack #ops/ }).getByRole('button', { name: 'Slack #ops 바뀐 항목' }).click();
   await expect(page.getByRole('table', { name: '바뀐 항목' }).getByRole('row', { name: /채널 설정/ })).toContainText('(바뀜)');
 
+  // 저장된 코드와 ID는 화면의 말과 이름으로 읽히고, 그 말로 찾는다.
+  await page.getByLabel('감사 로그 검색').fill('매주');
+  await expect(table.getByRole('row')).toHaveCount(3); // 머리 줄 + 날짜 묶음 머리 + 기록 1건
+  await table.getByRole('button', { name: '주간 재시작 바뀐 항목' }).click();
+  await expect(changes.getByRole('row', { name: /반복/ })).toContainText('한 번매주');
+  await expect(changes.getByRole('row', { name: /^서버/ })).toContainText('batch-host-01');
+  await page.getByLabel('감사 로그 검색').fill('batch-host');
+  await expect(table.getByRole('row', { name: /주간 재시작/ })).toBeVisible();
+  await page.getByLabel('감사 로그 검색').fill('');
+
   // 종류: 바디 열람(예전 섹션이 보여 주던 것).
   await page.getByRole('combobox', { name: '종류' }).click();
   await page.getByRole('option', { name: '바디 열람' }).click();

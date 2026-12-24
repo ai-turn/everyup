@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule, AuditEvent } from '../../services/api';
-import { auditActor, auditPeriods, auditSummary, auditTerms, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit } from './auditDisplay';
+import { auditActor, auditPeriods, auditSummary, auditTerms, describeAudit, formatAuditValue, formatRuleValue, hasAuditDetails, ruleAt } from './auditDisplay';
 
 const base: AuditEvent = { id: 1, actorKind: 'user', userId: 1, username: '김민준', kind: 'alert', action: 'alert_rule.update', createdAt: '2026-12-02T02:00:00Z' };
 
@@ -118,9 +118,11 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('weekdays', [1, 3])).toBe('월, 수');
     expect(formatAuditValue('entries', [{ name: 'API' }, { name: 'Web' }])).toBe('API, Web');
     expect(formatAuditValue('config', '(바뀜)')).toBe('(바뀜)');
-    expect(formatAuditValue('interval', 90)).toBe('1분 30초');
-    expect(formatAuditValue('timeout', 10)).toBe('10초');
-    expect(formatAuditValue('actor', 'user:2', [{ value: 'user:2', kind: 'user', name: '이서연' }])).toBe('이서연');
+    expect(formatAuditValue('interval', 90)).toBe('90초');
+    // 밀리초로 저장된다. 초로 읽어 5초가 `83분 20초`로 보였다.
+    expect(formatAuditValue('timeout', 5000)).toBe('5초');
+    expect(formatAuditValue('timeout', 2550)).toBe('2.55초');
+    expect(formatAuditValue('actor', 'user:2', { actors: [{ value: 'user:2', kind: 'user', name: '이서연' }] })).toBe('이서연');
     expect(formatAuditValue('actor', 'user:9')).toBe('user:9');
   });
 });
@@ -139,18 +141,49 @@ describe('summary and details', () => {
   });
 });
 
-describe('rule units', () => {
+describe('codes the server stores', () => {
+  const names = new Map([['srv_1', 'edge-host-01'], ['ch_1', 'Slack #ops']]);
+  it('reads them in the words of the screen', () => {
+    expect(formatAuditValue('repeat', 'weekly')).toBe('매주');
+    expect(formatAuditValue('operator', 'gte')).toBe('이상');
+    expect(formatAuditValue('severity', 'critical')).toBe('심각');
+    expect(formatAuditValue('metric', 'latency_p95')).toBe('응답 시간 p95');
+    expect(formatAuditValue('cooldown', 300)).toBe('5분');
+    expect(formatAuditValue('repeatInterval', 0)).toBe('끔');
+    expect(formatAuditValue('repeatMax', 0)).toBe('복구될 때까지');
+    expect(formatAuditValue('serverIds', ['srv_1'], { names })).toBe('edge-host-01');
+    expect(formatAuditValue('channelIds', null)).toBe('켜진 채널 전체');
+  });
+  it('keeps what it does not know as it was stored', () => {
+    expect(formatAuditValue('repeat', 'monthly')).toBe('monthly');
+    expect(formatAuditValue('inviteMethod', 'sso')).toBe('sso');
+    expect(formatAuditValue('repeat', 'constructor')).toBe('constructor');
+    expect(formatAuditValue('serverIds', ['srv_1', 'srv_gone'], { names })).toBe('edge-host-01, srv_gone');
+    expect(formatAuditValue('futureField', 'x')).toBe('x');
+  });
+  it('finds a target by the name the screen shows for its ID', () => {
+    expect(auditTerms('slack', names)[0].parts).toContain('"ch_1"');
+    expect(auditTerms('edge-host', names)[0].parts).toEqual(['"srv_1"']);
+  });
+});
+
+describe('formatRuleValue', () => {
   const rule = (over: Partial<AlertRule>) => ({ type: 'request', metric: 'latency_p95', isSystem: false, ...over }) as AlertRule;
   it('reads threshold and duration in the rule form units', () => {
-    const p95 = ruleUnits(rule({}));
-    expect(withRuleUnit('threshold', '800', p95)).toBe('800 ms');
-    expect(withRuleUnit('duration', '5', p95)).toBe('5분');
-    expect(withRuleUnit('threshold', '85', ruleUnits(rule({ type: 'resource', metric: 'cpu' })))).toBe('85%');
-    expect(withRuleUnit('duration', '3', ruleUnits(rule({ type: 'service', metric: 'http_status' })))).toBe('3회');
+    expect(formatRuleValue('threshold', 800, rule({}))).toBe('800\u00a0ms');
+    expect(formatRuleValue('duration', 5, rule({}))).toBe('5분');
+    expect(formatRuleValue('threshold', 85, rule({ type: 'resource', metric: 'cpu' }))).toBe('85%');
+    expect(formatRuleValue('duration', 3, rule({ type: 'service', metric: 'http_status' }))).toBe('3회');
+    expect(formatRuleValue('threshold', 3, rule({ type: 'log', metric: 'log_level' }))).toBe('warn');
   });
-  it('leaves values bare without a rule, and never units a dash', () => {
-    expect(withRuleUnit('threshold', '800', undefined)).toBe('800');
-    expect(withRuleUnit('threshold', '-', ruleUnits(rule({})))).toBe('-');
-    expect(withRuleUnit('name', 'x', ruleUnits(rule({})))).toBe('x');
+  it('leaves the rest to formatAuditValue', () => {
+    expect(formatRuleValue('threshold', 800, undefined)).toBeUndefined();
+    expect(formatRuleValue('threshold', null, rule({}))).toBeUndefined();
+    expect(formatRuleValue('cooldown', 300, rule({}))).toBeUndefined();
+  });
+  it('uses the metric each side had', () => {
+    const changes = [{ field: 'metric', before: 'error_rate', after: 'latency_p95' }, { field: 'threshold', before: 5, after: 800 }];
+    expect(formatRuleValue('threshold', 5, ruleAt(rule({}), changes, 'before'))).toBe('5%');
+    expect(formatRuleValue('threshold', 800, ruleAt(rule({}), changes, 'after'))).toBe('800\u00a0ms');
   });
 });

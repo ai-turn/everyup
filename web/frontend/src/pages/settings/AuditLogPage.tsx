@@ -5,13 +5,14 @@ import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolb
 import { Tooltip } from '../../components/common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
-import { api, type AuditActorOption, type AuditEvent, type AuditKind, type AuditPage, type AuditQuery } from '../../services/api';
+import { api, type AuditActorOption, type AuditChange, type AuditEvent, type AuditKind, type AuditPage, type AuditQuery } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
 import { withWordBreaks } from '../../utils/wordBreaks';
 import {
-  AUDIT_KIND_LABEL, AUDIT_PERIODS, auditActor, auditFieldLabel, auditPeriods, auditTerms, describeAudit, formatAuditValue, hasAuditDetails, ruleUnits, withRuleUnit, type RuleUnits,
+  AUDIT_KIND_LABEL, AUDIT_PERIODS, auditActor, auditFieldLabel, auditPeriods, auditTerms, describeAudit, formatAuditValue, formatRuleValue, hasAuditDetails, ruleAt,
 } from '../../features/audit/auditDisplay';
+import { useAuditRefs, type AuditRefs } from '../../features/audit/useAuditRefs';
 import { Download, ScrollText } from 'lucide-react';
 
 const PAGE = 200;
@@ -32,8 +33,10 @@ function Sentence({ event }: { event: AuditEvent }) {
   );
 }
 
-function Changes({ event, actors, units }: { event: AuditEvent & { changes: NonNullable<AuditEvent['changes']> }; actors: AuditActorOption[]; units?: RuleUnits }) {
-  const value = (field: string, v: unknown) => withRuleUnit(field, formatAuditValue(field, v, actors), units);
+function Changes({ event, actors, refs }: { event: AuditEvent & { changes: NonNullable<AuditEvent['changes']> }; actors: AuditActorOption[]; refs: AuditRefs | null }) {
+  const rule = event.action.startsWith('alert_rule.') ? refs?.rules.get(event.targetId ?? '') : undefined;
+  const value = (c: AuditChange, side: 'before' | 'after') =>
+    formatRuleValue(c.field, c[side], ruleAt(rule, event.changes, side)) ?? formatAuditValue(c.field, c[side], { actors, names: refs?.names });
   return (
     // 항목 열을 위 행의 시각·누가 두 열(칸 사이 여백을 더해 336px, @4xl부터 368px)과 같은 폭으로 둬, 넓은 화면에서 이전 값이 `무엇을` 열과 같은 선에서 시작한다.
     <table aria-label="바뀐 항목" className="w-full max-w-3xl table-fixed type-body">
@@ -43,9 +46,9 @@ function Changes({ event, actors, units }: { event: AuditEvent & { changes: NonN
       <tbody>{event.changes.map((c) => (
         <tr key={c.field} className="align-top">
           <td className="py-1 pr-4 text-text-muted">{auditFieldLabel(c.field)}</td>
-          <td className="py-1 pr-4 wrap-anywhere tabular-nums text-text-muted line-through decoration-text-faint">{value(c.field, c.before)}</td>
+          <td className="py-1 pr-4 wrap-anywhere tabular-nums text-text-muted line-through decoration-text-faint">{value(c, 'before')}</td>
           {/* 지금 값은 500이다: 이전 값과 굵기가 같아 취소선만으로 갈렸다. */}
-          <td className="py-1 wrap-anywhere tabular-nums font-medium text-text">{value(c.field, c.after)}</td>
+          <td className="py-1 wrap-anywhere tabular-nums font-medium text-text">{value(c, 'after')}</td>
         </tr>
       ))}</tbody>
     </table>
@@ -78,15 +81,7 @@ export function AuditLogPage() {
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [retentionDays, setRetentionDays] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
-  // 열어 본 알림 규칙 기록의 임계값·지속 시간 단위(규칙 id → 단위). 처음 펼칠 때 규칙 목록을 한 번 받는다. 실패하거나 지운 규칙이면 숫자만 보인다.
-  const [units, setUnits] = useState<Map<string, RuleUnits> | null>(null);
-  const wantsUnits = units === null && (page?.events ?? []).some((e) => open.has(e.id) && e.action.startsWith('alert_rule.'));
-  useEffect(() => {
-    if (!wantsUnits) return;
-    let live = true;
-    api.getAlertRules().then((rules) => { if (live) setUnits(new Map(rules.map((rule) => [rule.id, ruleUnits(rule)]))); }, () => { if (live) setUnits(new Map()); });
-    return () => { live = false; };
-  }, [wantsUnits]);
+  const refs = useAuditRefs(isAdmin && (open.size > 0 || q.trim() !== ''));
   const searchRef = useRef<HTMLInputElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
 
@@ -103,7 +98,7 @@ export function AuditLogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setParam은 매 렌더 새로 만들어지지만 하는 일은 같다
   }, [query]);
 
-  const filter: AuditQuery = { period, kind: kind || undefined, actor: actor || undefined, terms: auditTerms(q) };
+  const filter: AuditQuery = { period, kind: kind || undefined, actor: actor || undefined, terms: auditTerms(q, refs?.names) };
   const load = useCallback(async (next: AuditQuery) => {
     setLoading(true);
     try {
@@ -119,7 +114,8 @@ export function AuditLogPage() {
       setLoading(false);
     }
   }, []);
-  const key = `${period}|${kind}|${actor}|${q}|${limit}`;
+  // 이름을 받은 뒤에도 검색 조건이 그대로면 다시 묻지 않는다.
+  const key = `${period}|${kind}|${actor}|${JSON.stringify(filter.terms)}|${limit}`;
   useEffect(() => {
     if (isAdmin) void load({ ...filter, limit });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key가 거르기 전체다
@@ -212,7 +208,7 @@ export function AuditLogPage() {
   const filtered = Boolean(q || actor || kind);
   // 기간도 접힌 필터 안에 있어 기본값(7일)이 아니면 센다(DESIGN.md §4.12).
   const activeFilters = [actor, kind, period !== '7d'].filter(Boolean).length;
-  const conditions = [q && `‘${q}’`, actor && formatAuditValue('actor', actor, actors), kind && AUDIT_KIND_LABEL[kind as AuditKind]].filter(Boolean).join(', ');
+  const conditions = [q && `‘${q}’`, actor && formatAuditValue('actor', actor, { actors }), kind && AUDIT_KIND_LABEL[kind as AuditKind]].filter(Boolean).join(', ');
   // 검색어·누가·종류를 한 번에 지운다. setParams를 여러 번 부르면 마지막 호출만 남는다. 버튼이 사라지므로 포커스는 검색창으로 간다.
   const clearFilters = () => {
     setQuery('');
@@ -242,7 +238,7 @@ export function AuditLogPage() {
         }>
           <Select aria-label="누가" wrapperClassName="w-full @xl:w-44" value={actor} onChange={(event) => setParam('actor', event.target.value)}>
             <option value="">모든 사용자·토큰</option>
-            {actors.map((a) => <option key={a.value} value={a.value}>{formatAuditValue('actor', a.value, actors)}</option>)}
+            {actors.map((a) => <option key={a.value} value={a.value}>{formatAuditValue('actor', a.value, { actors })}</option>)}
           </Select>
           <Select aria-label="종류" wrapperClassName="w-full @xl:w-36" value={kind} onChange={(event) => setParam('kind', event.target.value)}>
             <option value="">모든 종류</option>
@@ -263,7 +259,7 @@ export function AuditLogPage() {
                 : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`}
                   action={longerPeriod ? { label: `${longerPeriod.label} 보기`, onClick: () => setParam('period', longerPeriod.value) } : undefined} />
               : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns} groupLabel={(e) => dateGroupLabel(new Date(e.createdAt))}
-                renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} actors={actors} units={e.targetId ? units?.get(e.targetId) : undefined} /> : null} />
+                renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} actors={actors} refs={refs} /> : null} />
           ) : !error && <ResourceTableSkeleton label="감사 로그" />}
           {/* 건수 줄은 늘 있는 상태 영역이다: 거르기를 바꿔 결과 수가 바뀌면 화면 낭독기가 읽는다. 빈 상태 아래에는 `0건`을 되풀이하지 않는다.
               `더 보기`를 누르면 버튼이 사라지므로 포커스를 이 줄로 옮긴다. */}

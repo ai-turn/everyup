@@ -28,8 +28,8 @@ const EVENTS: AuditEvent[] = [
   { id: 15, actorKind: 'token', userId: 1, username: 'old-cron', ownerName: '데모 관리자', kind: 'token', action: 'token.rejected', target: 'old-cron', metadata: '{"reason":"revoked","count":12}', ip: '10.0.9.14', createdAt: ago(60 * 26) },
   { id: 16, ...admin, kind: 'token', action: 'token.create', target: 'grafana-readonly', ip: '10.0.4.21', createdAt: ago(60 * 27),
     changes: [{ field: 'scope', after: 'read' }, { field: 'expiresAt', after: null }] },
-  { id: 2, ...admin, kind: 'settings', action: 'maintenance.create', target: '주간 재시작', targetId: 'maintenance_mock_weekly', ip: '10.0.4.21', createdAt: ago(60 * 24 * 3),
-    changes: [{ field: 'repeat', after: 'weekly' }, { field: 'suppressAlerts', after: true }] },
+  { id: 2, ...admin, kind: 'settings', action: 'maintenance.update', target: '주간 재시작', targetId: 'maintenance_mock_weekly', ip: '10.0.4.21', createdAt: ago(60 * 24 * 3),
+    changes: [{ field: 'repeat', before: 'once', after: 'weekly' }, { field: 'serverIds', before: null, after: ['server_mock_batch_host_01'] }, { field: 'suppressAlerts', before: false, after: true }, { field: 'weekdays', before: null, after: [0] }] },
   { id: 1, ...admin, kind: 'alert', action: 'channel.delete', target: 'Slack #old-alerts', ip: '10.0.4.21', createdAt: ago(60 * 24 * 12) },
 ];
 EVENTS.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

@@ -188,7 +188,7 @@ const METRIC_LABELS: Record<string, string> = {
 };
 
 // 연산자별 서술어. 없는 연산자는 기호 표기로 폴백한다.
-const OPERATOR_WORDS: Record<string, string> = {
+export const OPERATOR_WORDS: Record<string, string> = {
   gt: '초과',
   gte: '이상',
   lt: '미만',
