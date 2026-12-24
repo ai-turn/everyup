@@ -54,7 +54,8 @@ function ToastCard({ toast }: { toast: Toast }) {
  *
  * 모달 대화 상자가 열려 있는 동안 생긴 토스트는 띄우지 않고 그 창 맨 아래에 문단으로 넣는다(실패는 role=alert). 모달 밖은
  * inert라 떠 있는 토스트는 화면 낭독기가 읽지 못하고 닫기 버튼도 누를 수 없었으며, 창의 제목·체크박스를 덮었다.
- * 창이 닫히면 그 문단도 닫는다(사용자가 창 안에서 이미 보았다). 같은 틱에 창을 닫으며 띄운 토스트는 창이 이미 없으므로 떠 있다.
+ * 창이 닫히면 실패 문단도 닫는다(사용자가 창 안에서 이미 보았다). 성공은 닫지 않고 떠 있는 토스트로 돌린다: 저장에 성공한 창은 알린 직후
+ * 닫히는 일이 많아(목록을 다시 받은 뒤 등), 함께 닫으면 결과를 읽을 새가 없었다. 같은 틱에 창을 닫으며 띄운 토스트는 처음부터 떠 있다.
  *
  * 비네이티브 모달 패널(`data-modal-panel`)도 같다: 패널 안의 결과는 패널 맨 아래 문단이고, 패널을 열기 전부터 떠 있던 토스트는
  * 패널이 열린 동안 숨었다가 닫으면 다시 보인다(index.css `toast-layer`). 떠 있으면 넓은 패널의 왼쪽 아래 입력 칸을 덮었다.
@@ -96,8 +97,7 @@ export function ToastLayer(props: ComponentProps<typeof Toaster>) {
     const check = () => {
       const closed = new Set([...hosts].filter(([, host]) => !isOpen(host)).map(([id]) => id));
       if (closed.size === 0) return;
-      // 패널은 저장에 성공한 뒤 주소를 바꾸며 한 박자 늦게 닫히기도 한다. 그 성공은 닫지 않고 떠 있는 토스트로 돌려 둔다.
-      toasts.filter((toast) => closed.has(toast.id) && (toast.type === 'error' || hosts.get(toast.id) instanceof HTMLDialogElement))
+      toasts.filter((toast) => closed.has(toast.id) && toast.type === 'error')
         .forEach((toast) => toastApi.dismiss(toast.id));
       setHosts((current) => new Map([...current].filter(([id]) => !closed.has(id))));
     };

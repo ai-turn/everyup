@@ -102,8 +102,8 @@ func (m *Manager) Dispatch(notification Notification) {
 func (m *Manager) DispatchLogAlert(serviceID, serviceName, level, message string, metadata map[string]interface{}) {
 	fingerprint := GenerateFingerprint(serviceID, level, message)
 
-	if !m.dedup.ShouldAlert(fingerprint) {
-		log.Printf("Dedup: suppressed duplicate log alert for service %s [%s]", serviceName, level)
+	if !m.admit(serviceID, fingerprint) {
+		log.Printf("Suppressed (duplicate or maintenance) log alert for service %s [%s]", serviceName, level)
 		return
 	}
 
@@ -124,8 +124,8 @@ func (m *Manager) DispatchLogAlert(serviceID, serviceName, level, message string
 func (m *Manager) DispatchLogAlertForRule(rule models.AlertRule, serviceID, serviceName, level, message string, metadata map[string]interface{}) {
 	fingerprint := GenerateFingerprint(rule.ID+":"+serviceID, level, message)
 
-	if !m.dedup.ShouldAlert(fingerprint) {
-		log.Printf("Dedup: suppressed duplicate log rule alert for service %s [%s]", serviceName, level)
+	if !m.admit(serviceID, fingerprint) {
+		log.Printf("Suppressed (duplicate or maintenance) log rule alert for service %s [%s]", serviceName, level)
 		return
 	}
 
@@ -163,8 +163,8 @@ func (m *Manager) DispatchOtelMetricAlertForRule(rule models.AlertRule, serviceI
 	}
 	fpKey := rule.ID + ":" + targetID + ":" + serviceName
 	fingerprint := GenerateFingerprint(fpKey, metricName, seriesKey)
-	if !m.dedup.ShouldAlert(fingerprint) {
-		log.Printf("Dedup: suppressed duplicate metric alert for %s/%s [%s=%.2f]", serviceName, metricName, seriesKey, value)
+	if !m.admit(targetID, fingerprint) {
+		log.Printf("Suppressed (duplicate or maintenance) metric alert for %s/%s [%s=%.2f]", serviceName, metricName, seriesKey, value)
 		return
 	}
 
@@ -208,8 +208,8 @@ func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, serviceI
 	fpDetail := method + " " + path
 	fingerprint := GenerateFingerprint(fpKey, fmt.Sprintf("%d", statusCode), fpDetail)
 
-	if !m.dedup.ShouldAlert(fingerprint) {
-		log.Printf("Dedup: suppressed duplicate API request alert for service %s [%d %s %s]", serviceName, statusCode, method, path)
+	if !m.admit(serviceID, fingerprint) {
+		log.Printf("Suppressed (duplicate or maintenance) API request alert for service %s [%d %s %s]", serviceName, statusCode, method, path)
 		return
 	}
 

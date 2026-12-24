@@ -29,6 +29,7 @@ import { maintenanceDayLines, rangeLabel, runsOnDate } from '../../maintenance/m
 import { maintenanceEditPath } from '../../maintenance/maintenancePaths';
 import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
 import { ViewerLock } from '../../../components/common/ViewerLock';
+import { AdminOnly } from '../../../contexts/AuthContext';
 import { AckControl } from '../../incidents/AckControl';
 import { IncidentTimeline } from '../../incidents/IncidentTimeline';
 import { IncidentFigures } from '../../incidents/IncidentFigures';
@@ -181,8 +182,8 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
 /** 머리말 상태 줄의 점검: 지금 회차와 이름, 수정 링크, 알림을 끄는 점검이면 `알림 꺼짐`(목업 §2.4). */
 function MaintenanceNote({ maintenance }: { maintenance: ActiveMaintenance }) {
   return <>
-    <span>{rangeLabel(maintenance.startsAt, maintenance.endsAt)}, {maintenance.name}{' '}
-      <Link to={maintenanceEditPath(maintenance.id)} className="text-text-muted link-underline">점검 수정</Link>
+    <span>{rangeLabel(maintenance.startsAt, maintenance.endsAt)}, {maintenance.name}
+      <AdminOnly>{' '}<Link to={maintenanceEditPath(maintenance.id)} className="text-text-muted link-underline">점검 수정</Link></AdminOnly>
     </span>
     {maintenance.suppressAlerts && <span className="text-text-faint">알림 꺼짐</span>}
   </>;

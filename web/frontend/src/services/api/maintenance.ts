@@ -3,7 +3,7 @@ import { request } from './base';
 export type MaintenanceRepeat = 'once' | 'weekly';
 export type MaintenanceState = 'upcoming' | 'active' | 'past';
 
-/** 점검 시간 입력. 서버를 고르면 그 서버의 모니터 전부(나중에 추가된 것도)가 대상이다. */
+/** 점검 시간 입력. 서버를 고르면 그 서버 전체(나중에 추가한 것도)가 대상이다: 알림은 모든 종류를 끄고, 모니터의 체크는 업타임에서 뺀다. */
 export interface MaintenanceInput {
   name: string;
   serverIds: string[];

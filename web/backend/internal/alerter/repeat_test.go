@@ -44,7 +44,7 @@ func setupRepeat(t *testing.T, interval, max int) (*ServiceRuleEvaluator, *[]Not
 // maximum; the first alert links to the outage and the history notes say which send it was.
 func TestRepeat_UntilMax(t *testing.T) {
 	e, sent := setupRepeat(t, 600, 2)
-	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	if len(*sent) != 1 || (*sent)[0].AckID == "" || (*sent)[0].Note != NoteFirst {
 		t.Fatalf("first alert = %+v", *sent)
 	}
@@ -64,7 +64,7 @@ func TestRepeat_UntilMax(t *testing.T) {
 		t.Fatalf("state = %+v", st)
 	}
 	// Recovery forgets the firing.
-	e.Evaluate("mon-1", "결제 API", 200, 10, true, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 200, 10, true, nil)
 	if e.RepeatStateFor("mon-1") != nil {
 		t.Fatal("firing kept after recovery")
 	}
@@ -74,7 +74,7 @@ func TestRepeat_UntilMax(t *testing.T) {
 // resumes them.
 func TestRepeat_StopsOnAck(t *testing.T) {
 	e, sent := setupRepeat(t, 600, 0)
-	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	start := time.Now()
 	e.repeatDue(start.Add(11 * time.Minute))
 	open, _ := database.NewIncidentRepository().OpenForService("mon-1")
@@ -108,7 +108,7 @@ func TestRepeat_AckNoticeOff(t *testing.T) {
 	if err := database.SetAckNotify(false); err != nil {
 		t.Fatal(err)
 	}
-	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	open, _ := database.NewIncidentRepository().OpenForService("mon-1")
 	e.Acknowledged(open, "김민준")
 	e.repeatDue(time.Now().Add(11 * time.Minute))
@@ -120,7 +120,7 @@ func TestRepeat_AckNoticeOff(t *testing.T) {
 // Turning the rule's repeat off, or a maintenance window that silences alerts, stops the repeats.
 func TestRepeat_StopsWhenOffOrMaintenance(t *testing.T) {
 	e, sent := setupRepeat(t, 600, 6)
-	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	off := 0
 	if err := database.NewAlertRuleRepository().Update("r-down", &models.AlertRuleUpdateRequest{ServiceID: strPtr("mon-1"), RepeatInterval: &off}); err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestRepeat_StopsWhenOffOrMaintenance(t *testing.T) {
 	}
 
 	e2, sent2 := setupRepeat(t, 600, 6)
-	e2.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e2.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	now := time.Now()
 	start, end := now.Add(-time.Minute), now.Add(time.Hour)
 	if err := database.NewMaintenanceRepository().Create(&models.MaintenanceWindow{
@@ -219,15 +219,15 @@ func noteOf(t *testing.T, id int) string {
 // acknowledgement with the notice off) is appended to the last send.
 func TestRepeat_StopReasonsInHistory(t *testing.T) {
 	e, sent := setupRepeat(t, 600, 6)
-	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	e.repeatDue(time.Now().Add(11 * time.Minute))
-	e.Evaluate("mon-1", "결제 API", 200, 10, true, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 200, 10, true, nil)
 	if last := (*sent)[len(*sent)-1]; !last.Recovered || last.Note != "복구로 중지 (반복 1/6 뒤)" {
 		t.Fatalf("recovery note = %q", last.Note)
 	}
 
 	e, _ = setupRepeat(t, 600, 6)
-	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	row := sentRow(t, time.Now().Add(time.Second))
 	now := time.Now()
 	start, end := now.Add(-time.Minute), now.Add(time.Hour)
@@ -246,7 +246,7 @@ func TestRepeat_StopReasonsInHistory(t *testing.T) {
 	if err := database.SetAckNotify(false); err != nil {
 		t.Fatal(err)
 	}
-	e.Evaluate("mon-1", "결제 API", 503, 10, false, nil)
+	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil)
 	row = sentRow(t, time.Now().Add(time.Second))
 	open, _ := database.NewIncidentRepository().OpenForService("mon-1")
 	e.Acknowledged(open, "박지호")
