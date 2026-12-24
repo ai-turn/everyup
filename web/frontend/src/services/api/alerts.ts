@@ -219,6 +219,8 @@ export interface AppSettings {
   };
   system: {
     collectInterval: number; // seconds
+    /** 지금 쓰는 수집 주기(초). 수집기는 시작할 때만 설정을 읽어, 바꾼 값과 다르면 다시 시작해야 적용된다. 읽기 전용 */
+    runningCollectInterval?: number;
   };
 }
 

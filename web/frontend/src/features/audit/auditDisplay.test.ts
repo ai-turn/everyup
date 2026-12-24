@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule, AuditEvent } from '../../services/api';
-import { auditActor, auditPeriods, auditSummary, auditTerms, describeAudit, formatAuditValue, formatRuleValue, hasAuditDetails, ruleAt } from './auditDisplay';
+import { auditActor, auditPeriods, auditTerms, describeAudit, formatAuditValue, formatRuleValue, hasAuditDetails, ruleAt } from './auditDisplay';
 
 const base: AuditEvent = { id: 1, actorKind: 'user', userId: 1, username: '김민준', kind: 'alert', action: 'alert_rule.update', createdAt: '2026-12-02T02:00:00Z' };
 
@@ -130,14 +130,7 @@ describe('formatAuditValue', () => {
   });
 });
 
-describe('summary and details', () => {
-  it('counts failed logins', () => {
-    const failed = { ...base, action: 'auth.login.failed' };
-    expect(auditSummary([base, failed, failed], 3)).toBe('지난 24시간 3건, 로그인 실패 2건');
-    // 받은 건(3)이 전체(17)보다 적으면 센 실패 수는 최소값이다.
-    expect(auditSummary([base, failed, failed], 17)).toBe('지난 24시간 17건, 로그인 실패 2건 이상');
-    expect(auditSummary([base], 1)).toBe('지난 24시간 1건');
-  });
+describe('details', () => {
   it('expands only rows with changes', () => {
     expect(hasAuditDetails(base)).toBe(false);
     expect(hasAuditDetails({ ...base, changes: [{ field: 'name', before: 'a', after: 'b' }] })).toBe(true);

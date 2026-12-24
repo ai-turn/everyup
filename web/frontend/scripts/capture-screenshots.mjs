@@ -245,7 +245,7 @@ async function captureConnectDialog(browser, converter, scheme) {
 // 설명하므로 데모 데이터나 문구가 바뀌면 함께 고친다.
 const GUIDE_SHOTS = [
   // 소개: 환경 설정의 화면 테마 8종
-  { name: 'settings-theme', url: '/settings', clip: '[role="radiogroup"][aria-label="테마"]' },
+  { name: 'settings-theme', url: '/settings', expand: /^테마/, clip: '[role="radiogroup"][aria-label="테마"]' },
   // Quick Start: 서버 추가 밀기 패널(목록 옆에 열린다)
   { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
   { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
@@ -265,6 +265,8 @@ async function captureGuides(browser, converter, scheme) {
   for (const shot of GUIDE_SHOTS.filter((s) => wanted(s.name))) {
     await page.setViewportSize({ width: shot.width ?? 1024, height: shot.height ?? 1000 });
     await open(page, shot.url);
+    // `expand`: 접힌 채 열리는 줄을 펼친다.
+    if (shot.expand) await page.getByRole('button', { name: shot.expand }).click();
     await page.mouse.move(0, 0);
     await page.waitForTimeout(900);
     // 'content'는 본문 영역(머리 띠·바닥글 제외)의 실제 내용 높이까지다.

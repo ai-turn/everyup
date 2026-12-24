@@ -30,11 +30,26 @@ func settingsData(consecutiveFailures int, metrics, logs string, auditDays, coll
 }
 
 // SettingsHandler handles system settings requests
-type SettingsHandler struct{}
+type SettingsHandler struct {
+	// runningCollectInterval is the interval the collector started with. The collector reads the
+	// setting once at startup, so a saved change stays pending until the next start.
+	runningCollectInterval int
+}
 
-// NewSettingsHandler creates a new settings handler
+// NewSettingsHandler creates a new settings handler. Call it at startup, after the saved settings are applied.
 func NewSettingsHandler() *SettingsHandler {
-	return &SettingsHandler{}
+	h := &SettingsHandler{}
+	if cfg := config.Get(); cfg != nil {
+		h.runningCollectInterval = cfg.System.CollectInterval
+	}
+	return h
+}
+
+// withRunning adds the read-only interval in use. It is not a setting, so it stays out of the audit
+// diff and the stored values.
+func (h *SettingsHandler) withRunning(data fiber.Map) fiber.Map {
+	data["system"].(fiber.Map)["runningCollectInterval"] = h.runningCollectInterval
+	return data
 }
 
 // Get returns the current mutable system settings
@@ -51,7 +66,7 @@ func (h *SettingsHandler) Get(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    settingsData(cfg.Alerts.ConsecutiveFailures, cfg.Retention.Metrics, cfg.Retention.Logs, auditDaysOf(cfg), cfg.System.CollectInterval),
+		"data":    h.withRunning(settingsData(cfg.Alerts.ConsecutiveFailures, cfg.Retention.Metrics, cfg.Retention.Logs, auditDaysOf(cfg), cfg.System.CollectInterval)),
 	})
 }
 
@@ -152,7 +167,7 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	// Flattened one level so the log reads "retention.auditDays 90 → 30"; shrinking retention is a change like any other.
 	recordAuditUpdate(c, models.AuditSettings, "settings.update", "환경 설정", "", was, now)
 
-	return c.JSON(fiber.Map{"success": true, "data": after})
+	return c.JSON(fiber.Map{"success": true, "data": h.withRunning(after)})
 }
 
 func flatSettings(m fiber.Map) map[string]any {

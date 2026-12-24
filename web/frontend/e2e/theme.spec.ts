@@ -24,6 +24,10 @@ test('settings switches every theme by radio and the choice survives a reload', 
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('./settings');
   const picker = page.getByRole('radiogroup', { name: '테마', exact: true });
+  // 평소에는 지금 테마 이름만 보이고, 줄을 누르면 펼친다.
+  const themeRow = page.getByRole('button', { name: /^테마/ });
+  await expect(themeRow).toHaveText('테마이 브라우저시스템 설정');
+  await themeRow.click();
   // 첫 선택지는 `시스템 설정`(OS를 따른다)이고, 고른 적이 없으니 그것이 선택되어 있다.
   await expect(picker.getByRole('radio')).toHaveCount(THEMES.length + 1);
   await expect(picker.getByRole('radio', { name: '시스템 설정', exact: true })).toBeChecked();
@@ -46,6 +50,8 @@ test('settings switches every theme by radio and the choice survives a reload', 
   await picker.getByText('Catppuccin Mocha', { exact: true }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'mocha');
+  await expect(themeRow).toContainText('Catppuccin Mocha');
+  await themeRow.click();
   await expect(picker.getByRole('radio', { name: 'Catppuccin Mocha', exact: true })).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('mocha');
 

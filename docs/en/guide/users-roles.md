@@ -66,7 +66,7 @@ Even an admin cannot do these:
 
 ## Changing your password
 
-In **환경 설정** (Settings) › **계정과 인증** (Account and sign-in), click **비밀번호 변경** (Change password). Enter the
+In **환경 설정** (Settings) › **내 계정** (My account), click **변경** (Change) next to **비밀번호** (Password). Enter the
 current password and a new one (8+ characters). **이 브라우저 말고 모든 곳에서 로그아웃** (Sign out everywhere except this browser) ends every
 session except this browser. Read-only accounts can change their own password.
 

@@ -35,7 +35,7 @@ export const NAV_SECTIONS: NavSection[] = [
   // 알림 링크의 장애 확인 화면(/incidents/:id)은 알림 섹션에 담긴다.
   { to: '/alerts', label: '알림', icon: Bell, mobile: 'bottom', aliases: ['/incidents'] },
   { to: '/settings', label: '환경 설정', icon: Settings, mobile: 'more',
-    // 순서는 환경 설정 홈의 `관리` 목록과 같다(사용자 → API 토큰 → 감사 로그 → 점검 시간).
+    // 하위 화면으로 가는 유일한 길이다(사이드바, 휴대폰은 더보기). 환경 설정 첫 화면은 이 목록을 되풀이하지 않는다.
     children: [
       { to: '/settings/users', label: '사용자', adminOnly: true },
       { to: '/settings/api-tokens', label: 'API 토큰', adminOnly: true },

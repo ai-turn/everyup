@@ -382,9 +382,3 @@ export function ruleAt(rule: AlertRule | undefined, changes: AuditChange[], side
 
 /** 펼침이 있는 행: 바뀐 칸이 있을 때만. */
 export const hasAuditDetails = (e: AuditEvent): e is AuditEvent & { changes: AuditChange[] } => (e.changes?.length ?? 0) > 0;
-
-/** 환경 설정 홈의 요약 줄: `지난 24시간 17건, 로그인 실패 2건`. 받은 건이 전체보다 적으면 센 실패 수는 최소값이라 `이상`을 붙인다. */
-export function auditSummary(events: AuditEvent[], total: number): string {
-  const failed = events.filter((e) => e.action === 'auth.login.failed').length;
-  return [`지난 24시간 ${total.toLocaleString()}건`, failed > 0 && `로그인 실패 ${failed.toLocaleString()}건${total > events.length ? ' 이상' : ''}`].filter(Boolean).join(', ');
-}

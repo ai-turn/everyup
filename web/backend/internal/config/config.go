@@ -274,6 +274,10 @@ func GetRetentionDuration(retention string) time.Duration {
 	if strings.HasSuffix(retention, "d") {
 		multiplier = 24 * time.Hour
 		fmt.Sscanf(retention, "%dd", &value)
+	} else if strings.HasSuffix(retention, "y") {
+		// The settings screen offers "1y". Without this branch it fell through to days and kept one day.
+		multiplier = 365 * 24 * time.Hour
+		fmt.Sscanf(retention, "%dy", &value)
 	} else if strings.HasSuffix(retention, "h") {
 		multiplier = time.Hour
 		fmt.Sscanf(retention, "%dh", &value)

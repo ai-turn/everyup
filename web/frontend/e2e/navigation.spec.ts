@@ -80,6 +80,8 @@ test.describe('desktop', () => {
     await subItems.filter({ hasText: 'API 토큰' }).click();
     await expect(page).toHaveURL(/\/settings\/api-tokens$/);
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // 화면이 뜨기 전에 뒤로 가면 앱은 알림을 떠난 적이 없어 펼친 채로 남는다. 주소가 아니라 화면을 기다린다.
+    await expect(page.locator('#main-content').getByRole('heading', { name: 'API 토큰', level: 1 })).toBeVisible();
     await subItems.filter({ hasText: 'API 토큰' }).focus();
     await page.goBack();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -99,8 +101,8 @@ test.describe('desktop', () => {
     await settings.click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page.locator('#main-content').getByRole('link', { name: /^감사 로그/ }).click();
-    await expect(page).toHaveURL(/\/settings\/audit$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/settings\/users$/);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(settings).toHaveAttribute('aria-current', 'page');
 
