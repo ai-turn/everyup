@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aiturn/everyup/internal/config"
@@ -24,6 +25,7 @@ type settingsBody struct {
 		CollectInterval        int `json:"collectInterval"`
 		RunningCollectInterval int `json:"runningCollectInterval"`
 	} `json:"system"`
+	FromEnv []string `json:"fromEnv"`
 }
 
 // PUT /settings is a merge: a field the body leaves out keeps its stored value.
@@ -52,6 +54,11 @@ func TestSettings_PartialUpdateKeepsOtherFields(t *testing.T) {
 	ts := setupTestServer(t)
 	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
 
+	// The screen locks what an environment variable sets; a value that does not parse sets nothing.
+	t.Setenv("EVERYUP_RETENTION_METRICS", "90d")
+	t.Setenv("EVERYUP_SYSTEM_COLLECTINTERVAL", "90")
+	t.Setenv("EVERYUP_RETENTION_AUDITDAYS", "ninety")
+
 	put := func(body map[string]any) {
 		t.Helper()
 		if resp, got := ts.doRequest(t, "PUT", "/api/v1/settings", body, auth...); resp.StatusCode != http.StatusOK {
@@ -74,6 +81,10 @@ func TestSettings_PartialUpdateKeepsOtherFields(t *testing.T) {
 	if err := json.Unmarshal(got.Data, &s); err != nil {
 		t.Fatal(err)
 	}
+	if got := strings.Join(s.FromEnv, " "); got != "system.collectInterval retention.metrics" {
+		t.Fatalf("fromEnv = %q", got)
+	}
+	// Saving through the API still works for them.
 	if s.Retention.Metrics != "90d" || s.Retention.Logs != "30d" || s.Retention.AuditDays != 365 {
 		t.Fatalf("retention after partial updates: %+v", s.Retention)
 	}

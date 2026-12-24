@@ -34,8 +34,9 @@ You can also change the retention of uptime check records, logs, and the audit l
 count, and the collection interval of the EveryUp host on the **환경 설정** (Settings) screen. Retention of host metrics,
 API requests, traces, bodies, and OTLP metrics is not on the screen; set it with [environment variables](#retention) or
 `config.json`. Changes made on the screen are saved in the
-database, so they survive the container being recreated during an upgrade. If a matching environment variable is set, it
-takes over again on restart. If you mount your own `config.json`, a value changed on the screen is used even if you later edit
+database, so they survive the container being recreated during an upgrade. An item set by an environment
+variable is marked `환경변수로 정함` (Set by environment variable) and cannot be changed on the screen. Changing it through the
+API lasts only until the next restart. If you mount your own `config.json`, a value changed on the screen is used even if you later edit
 that item in the file.
 
 Up to v1.7.0, the changes were saved inside the container and were lost when it was recreated. If you are upgrading from
@@ -153,7 +154,7 @@ Collector or a [directly connected standard OpenTelemetry Collector](../guide/mo
 - **`EVERYUP_SYSTEM_ENABLED`** · default `true`\
   Collect host metrics
 - **`EVERYUP_SYSTEM_COLLECTINTERVAL`** · default `5`\
-  Collection interval (seconds). A value changed on the screen applies after Web restarts.
+  Collection interval (seconds). Without this variable, a value changed on the screen applies after Web restarts.
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · default `60`\
   Storage interval (seconds)
 

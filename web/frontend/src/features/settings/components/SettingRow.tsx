@@ -14,13 +14,13 @@ const CHEVRON_SPACE = <span aria-hidden="true" className="w-4 shrink-0" />;
 const Saved = () => <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-1 type-caption text-text-muted"><Check size={14} />저장됨</span>;
 
 /**
- * 값 한 줄: 이름과 지금 값. `onToggle`이 있으면 줄 전체가 펼침 버튼이고, 없으면(읽기 전용, 불러오는 중) 값만 보인다.
+ * 값 한 줄: 이름과 지금 값. `onToggle`이 있으면 줄 전체가 펼침 버튼이고, 없으면(읽기 전용, 환경변수가 정한 값, 불러오는 중) 값만 보인다.
  * 환경 설정 첫 화면의 모든 값이 이 모양이다(DESIGN.md §3.12). 펼친 조작은 `children`으로 줄 바로 아래에 둔다.
  */
 export function ValueRow({ id, label, scope, note, value, saved = false, open = false, chevronSpace = false, onToggle, inset = 'px-4', children }: {
   id?: string;
   label: string;
-  /** 이름 옆의 흐린 글자: 값이 적용되는 범위(`이 브라우저`). */
+  /** 이름 옆의 흐린 글자: 값이 적용되는 범위(`이 브라우저`)나 값을 정한 곳(`환경변수로 정함`). */
   scope?: string;
   /** 이름 아래 한 줄: 저장했지만 아직 적용되지 않은 값처럼 지금 값만으로는 알 수 없는 사실. */
   note?: string;
@@ -28,7 +28,7 @@ export function ValueRow({ id, label, scope, note, value, saved = false, open = 
   value?: string;
   saved?: boolean;
   open?: boolean;
-  /** 불러오는 동안 꺾쇠 자리를 비워 둔다. 값이 오며 옆으로 밀리지 않는다. */
+  /** 꺾쇠 없는 줄에도 그 자리를 비워 둔다. 값의 오른쪽 끝이 다른 줄과 맞고, 불러온 값이 옆으로 밀리지 않는다. */
   chevronSpace?: boolean;
   onToggle?: () => void;
   inset?: 'px-4' | 'px-5';
@@ -49,7 +49,7 @@ export function ValueRow({ id, label, scope, note, value, saved = false, open = 
       {body}
       <ChevronRight className={`text-text-faint transition-transform ${open ? 'rotate-90' : ''}`} />
     </button>
-    {open && <div id={`${id}-edit`} className={`${inset} pt-2 pb-4`}>{children}</div>}
+    {open && <div id={`${id}-edit`} className={`${inset} pt-lead pb-4`}>{children}</div>}
   </>;
 }
 

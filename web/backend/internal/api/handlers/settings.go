@@ -45,9 +45,10 @@ func NewSettingsHandler() *SettingsHandler {
 	return h
 }
 
-// withRunning adds the read-only interval in use. It is not a setting, so it stays out of the audit
-// diff and the stored values.
-func (h *SettingsHandler) withRunning(data fiber.Map) fiber.Map {
+// withReadOnly adds what the screen shows but cannot change: the interval in use and the keys set by
+// environment variables. They are not settings, so they stay out of the audit diff and the stored values.
+func (h *SettingsHandler) withReadOnly(data fiber.Map) fiber.Map {
+	data["fromEnv"] = config.EnvSettings()
 	data["system"].(fiber.Map)["runningCollectInterval"] = h.runningCollectInterval
 	return data
 }
@@ -66,7 +67,7 @@ func (h *SettingsHandler) Get(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"success": true,
-		"data":    h.withRunning(settingsData(cfg.Alerts.ConsecutiveFailures, cfg.Retention.Metrics, cfg.Retention.Logs, auditDaysOf(cfg), cfg.System.CollectInterval)),
+		"data":    h.withReadOnly(settingsData(cfg.Alerts.ConsecutiveFailures, cfg.Retention.Metrics, cfg.Retention.Logs, auditDaysOf(cfg), cfg.System.CollectInterval)),
 	})
 }
 
@@ -167,7 +168,7 @@ func (h *SettingsHandler) Update(c *fiber.Ctx) error {
 	// Flattened one level so the log reads "retention.auditDays 90 → 30"; shrinking retention is a change like any other.
 	recordAuditUpdate(c, models.AuditSettings, "settings.update", "환경 설정", "", was, now)
 
-	return c.JSON(fiber.Map{"success": true, "data": h.withRunning(after)})
+	return c.JSON(fiber.Map{"success": true, "data": h.withReadOnly(after)})
 }
 
 func flatSettings(m fiber.Map) map[string]any {

@@ -201,18 +201,21 @@ func Load(configPath string) (*Config, error) {
 	return cfg, nil
 }
 
-func envStr(key string, dst *string) {
-	if v := os.Getenv(key); v != "" {
+// envStr and envInt report whether the variable set the value: an unparsable number does not.
+func envStr(key string, dst *string) bool {
+	v := os.Getenv(key)
+	if v != "" {
 		*dst = v
 	}
+	return v != ""
 }
 
-func envInt(key string, dst *int) {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			*dst = n
-		}
+func envInt(key string, dst *int) bool {
+	n, err := strconv.Atoi(os.Getenv(key))
+	if err == nil {
+		*dst = n
 	}
+	return err == nil
 }
 
 func envBool(key string, dst *bool) {
@@ -255,13 +258,26 @@ func ApplySavedSettings(saved map[string]string) {
 	settingsEnv(cfg)
 }
 
-// settingsEnv applies the environment variables of the fields in ApplySettings.
-func settingsEnv(c *Config) {
-	envInt("EVERYUP_ALERTS_CONSECUTIVEFAILURES", &c.Alerts.ConsecutiveFailures)
-	envInt("EVERYUP_SYSTEM_COLLECTINTERVAL", &c.System.CollectInterval)
-	envStr("EVERYUP_RETENTION_METRICS", &c.Retention.Metrics)
-	envStr("EVERYUP_RETENTION_LOGS", &c.Retention.Logs)
-	envInt("EVERYUP_RETENTION_AUDITDAYS", &c.Retention.AuditDays)
+// EnvSettings returns the keys ("retention.metrics") whose value an environment variable sets. A
+// change saved for one of them lasts only until the next start.
+func EnvSettings() []string {
+	return settingsEnv(&Config{})
+}
+
+// settingsEnv applies the environment variables of the fields in ApplySettings and returns the keys they set.
+func settingsEnv(c *Config) []string {
+	keys := []string{}
+	add := func(key string, set bool) {
+		if set {
+			keys = append(keys, key)
+		}
+	}
+	add("alerts.consecutiveFailures", envInt("EVERYUP_ALERTS_CONSECUTIVEFAILURES", &c.Alerts.ConsecutiveFailures))
+	add("system.collectInterval", envInt("EVERYUP_SYSTEM_COLLECTINTERVAL", &c.System.CollectInterval))
+	add("retention.metrics", envStr("EVERYUP_RETENTION_METRICS", &c.Retention.Metrics))
+	add("retention.logs", envStr("EVERYUP_RETENTION_LOGS", &c.Retention.Logs))
+	add("retention.auditDays", envInt("EVERYUP_RETENTION_AUDITDAYS", &c.Retention.AuditDays))
+	return keys
 }
 
 // GetRetentionDuration parses retention string to duration

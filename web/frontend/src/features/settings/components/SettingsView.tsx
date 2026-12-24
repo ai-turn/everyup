@@ -8,7 +8,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { UserDialog } from '../../users/UserDialogs';
 import { Field } from '../../alerts/components/FormLayout';
 import { intervalLabel } from '../retentionLabel';
-import { readSetting, SETTING_LABEL, settingName, settingValueLabel, shortenWarning, type ChoiceKey, type SettingKey, type SettingValues } from '../settingsSave';
+import { isFromEnv, readSetting, SETTING_LABEL, settingName, settingValueLabel, shortenWarning, type ChoiceKey, type SettingKey, type SettingValues } from '../settingsSave';
 import { AccountSection } from './AccountSection';
 import { ChoiceEditor, SwitchRow, ValueRow, type Draft } from './SettingRow';
 
@@ -117,6 +117,11 @@ function SystemRow({ setting, settings, editor }: { setting: SettingKey; setting
   const label = SETTING_LABEL[setting];
   const saved = editor.saved === setting;
   if (!settings) return <ValueRow label={label} chevronSpace={isAdmin} />;
+  if (isFromEnv(settings, setting)) {
+    // 수집 주기는 지금 쓰는 값이 환경변수 값이다. API로 저장한 값은 쓰이지 않는다.
+    const value = (setting === 'collectInterval' && settings.system.runningCollectInterval) || readSetting(settings, setting);
+    return <ValueRow label={label} scope="환경변수로 정함" value={settingValueLabel(setting, value)} chevronSpace={isAdmin} />;
+  }
   const value = readSetting(settings, setting);
   const note = setting === 'collectInterval' ? pendingInterval(settings) : undefined;
   if (!isAdmin) return <ValueRow label={label} value={settingValueLabel(setting, value)} note={note} />;
