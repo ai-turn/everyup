@@ -21,7 +21,8 @@ type settingsBody struct {
 		AuditDays int    `json:"auditDays"`
 	} `json:"retention"`
 	System struct {
-		CollectInterval int `json:"collectInterval"`
+		CollectInterval        int `json:"collectInterval"`
+		RunningCollectInterval int `json:"runningCollectInterval"`
 	} `json:"system"`
 }
 
@@ -79,7 +80,8 @@ func TestSettings_PartialUpdateKeepsOtherFields(t *testing.T) {
 	if s.Alerts.ConsecutiveFailures != 5 || !s.Alerts.AckNotify {
 		t.Fatalf("alerts after partial updates: %+v", s.Alerts)
 	}
-	if s.System.CollectInterval != 15 {
+	// The collector still runs with the interval it started with (default 5) until the next start.
+	if s.System.CollectInterval != 15 || s.System.RunningCollectInterval != 5 {
 		t.Fatalf("system after partial updates: %+v", s.System)
 	}
 }

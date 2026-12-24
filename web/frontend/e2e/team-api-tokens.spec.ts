@@ -6,7 +6,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test('an admin creates a token, sees it exactly once, renames and revokes it', async ({ page }) => {
   await page.goto('./settings');
-  await page.locator('#main-content').getByRole('link', { name: /^API 토큰/ }).click();
+  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: 'API 토큰', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/api-tokens$/);
   const table = page.getByRole('table', { name: 'API 토큰 목록' });
   // 7일 안에 만료되는 토큰은 남은 날을, 지난 토큰은 `만료됨`을 말한다.
@@ -97,6 +97,6 @@ test('disabling a user says their tokens are revoked too, and the tokens leave t
 
   // 앱 안에서 옮겨 가야 데모의 메모리 목록이 남는다.
   await page.getByRole('link', { name: '환경 설정', exact: true }).first().click();
-  await page.locator('#main-content').getByRole('link', { name: /^API 토큰/ }).click();
+  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: 'API 토큰', exact: true }).click();
   await expect(page.getByRole('table', { name: 'API 토큰 목록' }).getByRole('row', { name: /grafana-readonly/ })).toHaveCount(0);
 });

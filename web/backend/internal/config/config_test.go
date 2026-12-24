@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestLoadFileAndEnvOverride verifies precedence: env > config file > defaults. Settings saved on
@@ -45,5 +46,18 @@ func TestLoadFileAndEnvOverride(t *testing.T) {
 	}
 	if c.Retention.Metrics != "14d" || c.Retention.Logs != "3d" {
 		t.Errorf("retention = %q/%q, want 14d (file) / 3d (default)", c.Retention.Metrics, c.Retention.Logs)
+	}
+}
+
+// Every retention value the settings screen offers, plus the units docs/reference/web.md lists.
+func TestGetRetentionDuration(t *testing.T) {
+	day := 24 * time.Hour
+	for in, want := range map[string]time.Duration{
+		"1d": day, "7d": 7 * day, "90d": 90 * day, "1y": 365 * day, "2Y": 730 * day,
+		"12h": 12 * time.Hour, "30m": 30 * time.Minute, "14": 14 * day, "": 7 * day,
+	} {
+		if got := GetRetentionDuration(in); got != want {
+			t.Errorf("GetRetentionDuration(%q) = %v, want %v", in, got, want)
+		}
 	}
 }

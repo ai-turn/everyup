@@ -54,6 +54,8 @@ export function usePasswordForm({ id, onDone }: { id: string; onDone: () => void
 
   return {
     busy,
+    /** 입력한 것이 있다. 창이 묻지 않고 닫히지 않게 한다(useLeaveGuard). */
+    dirty: Boolean(current || next || confirm || logoutOthers),
     submit: () => void submit(),
     fields: (
       <>
