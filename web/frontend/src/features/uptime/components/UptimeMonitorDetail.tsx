@@ -1,11 +1,10 @@
 import { ackDetail, ackNote } from '../../incidents/ackText';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, NowBlock, OverflowMenu, SegmentedControl, StatusLight, Tooltip, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
-import { api, type Acknowledgement, type ActiveMaintenance, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
+import { api, type Acknowledgement, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { formatDate, formatDuration, formatFullDateTime, formatTableTime, hasDatedTimes } from '../../../utils/incidentFormat';
@@ -25,11 +24,10 @@ import { certWarnDaysOf, uptimeKpis } from '../uptimeKpis';
 import { checkFailureText, withRawError } from '../uptimeState';
 import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
 import { PushSignalSection } from './PushSignalSection';
-import { maintenanceDayLines, rangeLabel, runsOnDate } from '../../maintenance/maintenanceText';
-import { maintenanceEditPath } from '../../maintenance/maintenancePaths';
+import { maintenanceDayLines, runsOnDate } from '../../maintenance/maintenanceText';
+import { MaintenanceNote } from '../../maintenance/MaintenanceNote';
 import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
 import { ViewerLock } from '../../../components/common/ViewerLock';
-import { AdminOnly } from '../../../contexts/AuthContext';
 import { AckControl } from '../../incidents/AckControl';
 import { IncidentTimeline } from '../../incidents/IncidentTimeline';
 import { IncidentFigures } from '../../incidents/IncidentFigures';
@@ -177,16 +175,6 @@ function OutageHistory({ rows, selectedDate, onClearDate, onRetry, retrying, ack
       )}
     </div>
   );
-}
-
-/** 머리말 상태 줄의 점검: 지금 회차와 이름, 수정 링크, 알림을 끄는 점검이면 `알림 꺼짐`(목업 §2.4). */
-function MaintenanceNote({ maintenance }: { maintenance: ActiveMaintenance }) {
-  return <>
-    <span>{rangeLabel(maintenance.startsAt, maintenance.endsAt)}, {maintenance.name}
-      <AdminOnly>{' '}<Link to={maintenanceEditPath(maintenance.id)} className="text-text-muted link-underline">점검 수정</Link></AdminOnly>
-    </span>
-    {maintenance.suppressAlerts && <span className="text-text-faint">알림 꺼짐</span>}
-  </>;
 }
 
 // 확인 대상은 제목 아래에 따로 보이므로 접힌 속성에는 넣지 않는다.

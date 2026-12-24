@@ -1,4 +1,5 @@
 import { request } from './base';
+import type { ActiveMaintenance } from './maintenance';
 
 export interface Server {
   id: string;
@@ -6,6 +7,8 @@ export interface Server {
   description?: string;
   createdAt: string;
   updatedAt: string;
+  /** 서버를 고른 점검이 지금 진행 중이면 그 회차. 모니터만 고른 점검은 모니터에만 있다. */
+  maintenance?: ActiveMaintenance;
 }
 
 export interface ServerInput {
