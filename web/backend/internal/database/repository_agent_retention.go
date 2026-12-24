@@ -9,7 +9,9 @@ import (
 // and the rest leaves room for day boundaries and Collector time zones.
 const ServiceHistoryRetention = 100 * 24 * time.Hour
 
-const historyDeleteBatch = 500
+// Small on purpose: with 500 rows, a commit on a busy disk held up syncs and screens for a second or
+// more; with 100 they are about as fast as without the cleanup.
+const historyDeleteBatch = 100
 
 // deleteDueHistory seeks one service's oldest checks in idx_ash_agent_key_time. '2000-' skips
 // clocks that were never set (not '2000': the column's numeric affinity would compare it as a number),
@@ -41,8 +43,9 @@ func (r *AgentRepository) DeleteServiceHistoryBefore(cutoff time.Time) (int64, e
 		limit := int64(historyDeleteBatch / len(batch))
 		again := make([][2]string, 0, len(batch))
 		var removed int64
-		start := time.Now()
+		var start time.Time
 		err := Transaction(func(tx *sql.Tx) error {
+			start = time.Now() // not the wait for the connection
 			stmt, err := tx.Prepare(deleteDueHistory)
 			if err != nil {
 				return err
