@@ -42,8 +42,8 @@ API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 �
 
 화면 테마는 **환경 설정**의 **테마**에서 고릅니다. **시스템 설정**은 운영체제 설정에 따라 라이트와 다크를 바꾸고, 그 밖에 8종이 있습니다.
 
-![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-light.webp){.only-light width=592 height=144}
-![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-dark.webp){.only-dark width=592 height=144}
+![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-light.webp){.only-light width=389 height=184}
+![환경 설정의 화면 테마 선택. 시스템 설정(선택됨), 다크, 라이트, Catppuccin Latte, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Light까지 색 견본이 붙은 선택지가 9개 있다.](/images/guide/settings-theme-dark.webp){.only-dark width=389 height=184}
 
 ## 수집되는 데이터
 
