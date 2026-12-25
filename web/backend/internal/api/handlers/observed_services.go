@@ -159,7 +159,9 @@ func (h *ObservedServiceHandler) RevokeKey(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": service})
 }
 
-func directLogFilter(c *fiber.Ctx) models.LogFilter {
+// logFilterFromQuery reads the log conditions of a request. The log list and its histogram both use
+// it, for apps and containers alike, so the two always count the same logs. The caller adds whose logs.
+func logFilterFromQuery(c *fiber.Ctx) models.LogFilter {
 	limit, _ := strconv.Atoi(c.Query("limit", "100"))
 	if limit <= 0 {
 		limit = 100
@@ -172,7 +174,6 @@ func directLogFilter(c *fiber.Ctx) models.LogFilter {
 		offset = 0
 	}
 	return models.LogFilter{
-		ServiceID:   c.Params("id"),
 		Level:       models.LogLevel(c.Query("level")),
 		Search:      c.Query("search"),
 		TraceID:     c.Query("traceId"),
@@ -184,6 +185,12 @@ func directLogFilter(c *fiber.Ctx) models.LogFilter {
 		Limit:       limit,
 		Offset:      offset,
 	}
+}
+
+func directLogFilter(c *fiber.Ctx) models.LogFilter {
+	filter := logFilterFromQuery(c)
+	filter.ServiceID = c.Params("id")
+	return filter
 }
 
 func (h *ObservedServiceHandler) GetLogs(c *fiber.Ctx) error {

@@ -282,7 +282,7 @@ For HTTP status and response time rules, leaving **대상** (Target) empty appli
 applies it to that target only. For containers without an HTTP check, HTTP status rules follow whether the container is
 healthy. Containers that have not been checked yet are not evaluated.
 
-### Duration of CPU, memory, and disk rules
+### Duration of CPU, memory, and disk rules {#resource-duration}
 
 The alert goes out with the first report that arrives once the set time has passed since the first report over the
 threshold, whatever the report interval. One normal value in between starts the count over, and gaps of more than

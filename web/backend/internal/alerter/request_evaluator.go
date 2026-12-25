@@ -74,10 +74,43 @@ func (e *RequestRuleEvaluator) EvaluateAll(now time.Time) {
 		log.Printf("[RequestEvaluator] Failed to load rules: %v", err)
 		return
 	}
+	judged := make(map[string]bool)
 	for _, rule := range rules {
+		if rule.AgentID != nil {
+			if active, err := database.ResourceTargetActive(*rule.AgentID); err == nil && !active {
+				continue
+			}
+		}
+		judged[rule.ID] = true
 		if err := e.evaluate(rule, now); err != nil {
 			log.Printf("[RequestEvaluator] Rule %s: %v", rule.Name, err)
 		}
+	}
+	e.closeOrphans(judged, now)
+}
+
+// closeOrphans closes the open outage, without a message, of a rule that was turned off or deleted, or
+// whose server was deleted or disconnected: nothing will report the recovery.
+func (e *RequestRuleEvaluator) closeOrphans(judged map[string]bool, now time.Time) {
+	e.mu.Lock()
+	var gone []string
+	for id := range e.alerting {
+		if !judged[id] {
+			gone = append(gone, id)
+		}
+	}
+	for id, hold := range e.held {
+		if _, alerting := e.alerting[id]; !judged[id] && !alerting && hold.pending {
+			gone = append(gone, id)
+		}
+	}
+	for _, id := range gone {
+		delete(e.alerting, id)
+		delete(e.held, id)
+	}
+	e.mu.Unlock()
+	for _, id := range gone {
+		recordSilentBreach(id, "-", "", "", false, now)
 	}
 }
 
@@ -121,7 +154,7 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 	if !ok {
 		return nil // too few requests to judge — keep the current state
 	}
-	breached := compareValue(value, rule.Operator, rule.Threshold)
+	breached := CompareValue(value, rule.Operator, rule.Threshold)
 	if silent {
 		recordSilentBreach(rule.ID, "-", target, requestRuleMessage(rule, target, value, window), breached, now)
 		return nil

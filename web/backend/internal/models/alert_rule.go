@@ -95,6 +95,15 @@ const (
 	AlertOperatorEQ  AlertOperator = "eq"
 )
 
+// Valid reports whether the evaluators know the operator.
+func (o AlertOperator) Valid() bool {
+	switch o {
+	case AlertOperatorGT, AlertOperatorLT, AlertOperatorGTE, AlertOperatorLTE, AlertOperatorEQ:
+		return true
+	}
+	return false
+}
+
 // AlertSeverity defines alert severity levels
 type AlertSeverity string
 

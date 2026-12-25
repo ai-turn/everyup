@@ -1,6 +1,7 @@
 package alerter
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -71,6 +72,74 @@ func NewRuleEvaluator(manager *Manager, collectInterval int) *RuleEvaluator {
 	return evaluator
 }
 
+// Run closes the outages nothing will report the recovery of, until ctx is cancelled.
+func (e *RuleEvaluator) Run(ctx context.Context) {
+	ticker := time.NewTicker(reportCheckInterval)
+	defer ticker.Stop()
+	e.closeOrphans(time.Now())
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			e.closeOrphans(now)
+		}
+	}
+}
+
+// closeOrphans closes the open outage, without a message, of a rule that was turned off, deleted or
+// moved, or of a server that was deleted or disconnected. ReportEvaluator does the same for its rules.
+func (e *RuleEvaluator) closeOrphans(now time.Time) {
+	// Collect the keys before reading the rules: a rule added in between is then not taken for a missing one.
+	e.mu.Lock()
+	var keys []string
+	for key, on := range e.wasAlerting {
+		if on {
+			keys = append(keys, key)
+		}
+	}
+	for key := range e.held {
+		if !e.wasAlerting[key] {
+			keys = append(keys, key)
+		}
+	}
+	e.mu.Unlock()
+
+	for _, key := range keys {
+		ruleID, hostID, _ := strings.Cut(key, ":")
+		rule, err := e.repo.GetByID(ruleID)
+		if err != nil {
+			log.Printf("[Evaluator] Failed to read rule %s: %v", ruleID, err)
+			continue
+		}
+		active, err := database.ResourceTargetActive(hostID)
+		if err != nil {
+			log.Printf("[Evaluator] Failed to read host %s: %v", hostID, err)
+			continue
+		}
+		if active && rule != nil && rule.IsEnabled && judgesUsage(*rule) && (rule.AgentID == nil || *rule.AgentID == hostID) {
+			continue
+		}
+		e.mu.Lock()
+		delete(e.breaches, key)
+		delete(e.lastAlerted, key)
+		delete(e.wasAlerting, key)
+		delete(e.held, key)
+		delete(e.silentBreaches, key)
+		e.mu.Unlock()
+		recordSilentBreach(ruleID, hostID, "", "", false, now)
+		if rule != nil { // a deleted rule took its state row along
+			e.SaveState(ruleID, hostID)
+		}
+	}
+}
+
+// judgesUsage tells this evaluator's rules (CPU, memory, disk) from those of the others, which share
+// the state table.
+func judgesUsage(rule models.AlertRule) bool {
+	return rule.Type == models.AlertRuleTypeResource && rule.Metric != models.AlertMetricNoReport
+}
+
 // Evaluate checks all enabled rules for a host against the given metric snapshot.
 // This is called by CollectorManager after each metric collection.
 func (e *RuleEvaluator) Evaluate(hostID, hostName string, metric *models.SystemMetric) {
@@ -107,7 +176,7 @@ func (e *RuleEvaluator) evaluateRules(rules []models.AlertRule, hostID, hostName
 // "goroutine launched while defer'd unlock is pending" patterns.
 func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName string, metric *models.SystemMetric, silent bool, maxGap time.Duration) {
 	value := extractMetricValue(rule.Metric, metric)
-	breached := compareValue(value, rule.Operator, rule.Threshold)
+	breached := CompareValue(value, rule.Operator, rule.Threshold)
 	ruleKey := e.ruleKey(rule.ID, hostID)
 	required := time.Duration(rule.Duration) * time.Minute
 	// The report's own time: a batch that arrives late still counts for when it was measured.
@@ -246,10 +315,23 @@ func (e *RuleEvaluator) LoadState() {
 		return
 	}
 
+	rules, err := e.repo.GetAll()
+	if err != nil {
+		log.Printf("[Evaluator] Failed to load rules: %v", err)
+		return
+	}
+	own := make(map[string]bool)
+	for _, rule := range rules {
+		own[rule.ID] = judgesUsage(rule)
+	}
+
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
 	for _, state := range states {
+		if !own[state.RuleID] {
+			continue
+		}
 		key := e.ruleKey(state.RuleID, state.HostID)
 		e.breaches[key] = breachTimer{lasted: time.Duration(state.BreachCount) * time.Second}
 		if state.LastAlertedAt != nil {
@@ -304,8 +386,8 @@ func extractMetricValue(metric models.AlertMetric, m *models.SystemMetric) float
 	}
 }
 
-// compareValue evaluates: value <operator> threshold
-func compareValue(value float64, operator models.AlertOperator, threshold float64) bool {
+// CompareValue evaluates: value <operator> threshold
+func CompareValue(value float64, operator models.AlertOperator, threshold float64) bool {
 	switch operator {
 	case models.AlertOperatorGT:
 		return value > threshold

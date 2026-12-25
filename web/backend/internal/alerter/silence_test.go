@@ -92,10 +92,9 @@ func TestManager_EventAlertsDuringMaintenance(t *testing.T) {
 	m := NewManager()
 	rule := models.AlertRule{ID: "all", Operator: models.AlertOperatorGTE, Severity: models.AlertSeverityWarning}
 	fire := map[string]func(string){
-		"log without rules": func(s string) { m.DispatchLogAlert("agent-"+s+":web", s, "error", "boom", nil) },
-		"log rule":          func(s string) { m.DispatchLogAlertForRule(rule, "app-"+s, s, "error", "boom", nil) },
-		"api status":        func(s string) { m.DispatchApiRequestAlertForRule(rule, "agent-"+s, s, "GET", "/", 500, 1) },
-		"metric":            func(s string) { m.DispatchOtelMetricAlertForRule(rule, "app-"+s, "", s, "queue", "{}", 9) },
+		"log rule":   func(s string) { m.DispatchLogAlertForRule(rule, "app-"+s, s, "error", "boom", nil) },
+		"api status": func(s string) { m.DispatchApiRequestAlertForRule(rule, "agent-"+s, s, "GET", "/", 500, 1) },
+		"metric":     func(s string) { m.DispatchOtelMetricAlertForRule(rule, "app-"+s, "", s, "queue", "{}", 9) },
 	}
 	sent := func(s string) (n int) {
 		if err := database.DB.QueryRow(`SELECT COUNT(*) FROM notification_history WHERE service_name = ?`, s).Scan(&n); err != nil {

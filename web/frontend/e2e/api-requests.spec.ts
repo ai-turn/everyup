@@ -301,6 +301,8 @@ test('an error group failure keeps the app and its requests visible and retries 
 
 // 최근 10분 띠는 API 지표만 말한다. 업타임 장애는 차트의 띠가 잇는다(이 서버에는 모니터가 없어 띠도 없다).
 test('the last-ten-minutes strip judges the last ten minutes and the chart bucket narrows every block below', async ({ page }) => {
+  // 이 파일을 읽은 뒤 10분 경계를 넘으면 화면의 마지막 구간이 BUCKET_START가 아니게 된다. 화면의 시각을 그 구간 안에 둔다.
+  await page.clock.setFixedTime(BUCKET_START + BUCKET_MS / 2);
   const state: ApiState = { requests: requestRows(), received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');

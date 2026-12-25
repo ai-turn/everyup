@@ -68,30 +68,14 @@ func NewOTLPIngestHandler(evaluators ...*alerter.RuleEvaluator) *OTLPIngestHandl
 // per-datapoint evaluation, mirroring api_status alerts; dedup/cooldown in the
 // manager collapses repeats per (rule, service, metric, attribute series).
 func (h *OTLPIngestHandler) evaluateOtelMetricAlerts(principal *middleware.IngestPrincipal, rows []models.OtelMetric) {
-	if len(rows) == 0 {
-		return
-	}
-	serviceName := rows[0].ServiceName
-	rules, err := h.ruleRepo.GetEnabledOtelMetricRules(principal.ServiceID, principal.AgentID, serviceName)
-	if err != nil {
-		log.Printf("[OTLP] failed to load metric alert rules for %s: %v", serviceName, err)
-		return
-	}
-	if len(rules) == 0 {
-		return
-	}
-	for _, row := range rows {
-		for _, rule := range rules {
-			if rule.MetricName != row.MetricName {
-				continue
-			}
-			if !compareAlertValue(row.Value, rule.Operator, rule.Threshold) {
-				continue
-			}
+	forEachRule(rows, func(m models.OtelMetric) string { return m.ServiceName }, func(name string) ([]models.AlertRule, error) {
+		return h.ruleRepo.GetEnabledOtelMetricRules(principal.ServiceID, principal.AgentID, name)
+	}, func(row models.OtelMetric, rule models.AlertRule) {
+		if rule.MetricName == row.MetricName && alerter.CompareValue(row.Value, rule.Operator, rule.Threshold) {
 			h.alertManager.DispatchOtelMetricAlertForRule(
 				rule, principal.ServiceID, principal.AgentID, row.ServiceName, row.MetricName, string(row.Attributes), row.Value)
 		}
-	}
+	})
 }
 
 // IngestLogs handles POST /api/v1/otlp/v1/logs.
@@ -181,8 +165,8 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 	receivedServices := make(map[string]bool)
-	for i, entry := range pendingLogs {
-		h.logHandler.triggerAlertIfNeeded(principal.ServiceID, principal.AgentID, entry.ServiceName, entry, pendingMetadata[i])
+	h.logHandler.evaluateLogAlerts(principal.ServiceID, principal.AgentID, pendingLogs, pendingMetadata)
+	for _, entry := range pendingLogs {
 		receivedServices[entry.ServiceName] = true
 	}
 	for name := range receivedServices {
@@ -260,8 +244,7 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 	if insertedRequests > 0 {
-		h.apiRequestHandler.evaluateApiRequestAlerts(
-			principal.ServiceID, principal.AgentID, requests[0].ServiceName, requests)
+		h.apiRequestHandler.evaluateApiRequestAlerts(principal.ServiceID, principal.AgentID, requests)
 	}
 
 	receivedServices := make(map[string]bool)

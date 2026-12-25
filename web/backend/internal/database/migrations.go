@@ -552,6 +552,10 @@ func migrateV5() error {
 // migrateV6 creates the alert rules system tables and seeds default presets.
 // Added: 2024-02 — alert rules + notification channels.
 func migrateV6() error {
+	var tables int
+	if err := DB.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'alert_rules'`).Scan(&tables); err != nil {
+		return err
+	}
 	_, err := DB.Exec(`CREATE TABLE IF NOT EXISTS alert_rules (
 		id          TEXT PRIMARY KEY,
 		name        TEXT NOT NULL,
@@ -586,7 +590,10 @@ func migrateV6() error {
 	DB.Exec("CREATE INDEX IF NOT EXISTS idx_alert_rules_host ON alert_rules(host_id, is_enabled)")
 	DB.Exec("CREATE INDEX IF NOT EXISTS idx_alert_rules_service ON alert_rules(service_id, is_enabled)")
 
-	seedDefaultAlertRules()
+	// Only along with the table: a rule the user deleted must not come back on the next start.
+	if tables == 0 {
+		seedDefaultAlertRules()
+	}
 	return nil
 }
 
@@ -1746,15 +1753,8 @@ func migrateConfigData() error {
 	return nil
 }
 
-// seedDefaultAlertRules seeds the default preset alert rules (disabled by default).
-// Idempotent — skips if any preset rules already exist.
+// seedDefaultAlertRules seeds the default preset alert rules (disabled by default) of a new install.
 func seedDefaultAlertRules() {
-	var count int
-	DB.QueryRow("SELECT COUNT(*) FROM alert_rules WHERE id LIKE 'preset-%'").Scan(&count)
-	if count > 0 {
-		return
-	}
-
 	presets := []struct {
 		id, name, metric, severity string
 		threshold                  float64

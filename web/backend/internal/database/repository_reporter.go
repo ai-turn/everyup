@@ -15,6 +15,14 @@ type Reporter struct {
 	LastSeen time.Time
 }
 
+// ResourceTargetActive reports whether a resource rule's target is still there: a connected Docker
+// Collector, an OpenTelemetry Collector or the Web's own host.
+func ResourceTargetActive(id string) (active bool, err error) {
+	err = DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM agents WHERE id = ?1 AND COALESCE(status, 'active') = 'active')
+		OR EXISTS (SELECT 1 FROM hosts WHERE id = ?1 AND is_active = 1)`, id).Scan(&active)
+	return active, err
+}
+
 // GetReporters lists the connected Collectors that have reported. One that never did is left out: a
 // Docker Collector has no version until then (its last_seen_at is the creation time), an
 // OpenTelemetry Collector no last_seen_at.

@@ -100,7 +100,8 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 - **`EVERYUP_WEB_AGENT_ID`**\
   Web 쪽 agent id. 등록할 때 자동으로 설정됩니다.
 - **`EVERYUP_WEB_SYNC_INTERVAL_SECONDS`** · 기본값 `30`\
-  서비스·이벤트·호스트 메트릭을 Web에 동기화하는 주기(초)
+  서비스·이벤트·호스트 메트릭을 Web에 동기화하는 주기(초). 120 이하로 두세요. 더 길면 CPU·메모리·디스크 알림 규칙의
+  [지속 시간](../guide/notifications#resource-duration)이 쌓이지 않아 알림이 오지 않고, 서버가 **확인 필요**로 보입니다.
 - **`EVERYUP_WEB_OTLP_ENDPOINT`**\
   생성하는 OTel Collector 설정에 넣을 Web의 OTLP 주소(예: `https://everyup.example.com/api/v1/otlp`). `EVERYUP_OTEL_CONFIG_ENABLED`를 켤 때 지정합니다.
 
