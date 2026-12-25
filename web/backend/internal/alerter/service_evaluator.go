@@ -196,7 +196,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 				Severity:    "info",
 				Recovered:   true,
 				StatusCode:  statusCode,
-				Message:     uptimeRecoverySentence(rule.Metric, reported, statusCode),
+				Message:     uptimeRecoverySentence(rule.Metric, reported, statusCode, reason),
 				Criterion:   condition,
 				Time:        time.Now(),
 			}

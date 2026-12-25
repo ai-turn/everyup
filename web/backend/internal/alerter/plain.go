@@ -328,9 +328,12 @@ func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason
 	return "체크에 실패했습니다"
 }
 
-func uptimeRecoverySentence(metric models.AlertMetric, value float64, statusCode int) string {
+func uptimeRecoverySentence(metric models.AlertMetric, value float64, statusCode int, reason string) string {
 	switch metric {
 	case models.AlertMetricContainerDown:
+		if models.ExitedNormally(reason) { // the outage is over, but the container is not running
+			return "컨테이너가 종료됐습니다(종료 코드 0)"
+		}
 		return "컨테이너가 정상으로 돌아왔습니다"
 	case models.AlertMetricResponseTime:
 		return fmt.Sprintf("응답 시간이 %.0fms로 돌아왔습니다", value)

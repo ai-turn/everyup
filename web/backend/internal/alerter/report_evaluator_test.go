@@ -373,7 +373,13 @@ func TestContainerDown_LeavesOutOrdinaryRestarts(t *testing.T) {
 	f.restarts("migrate", 0, 1, 2, 3, 4, 5)
 	f.want("migration keeps failing", "컨테이너가 재시작을 반복합니다(15분 동안 5번)")
 	f.sync("migrate", "Exited (0) 5 seconds ago", 1)
-	f.want("migration finished", "컨테이너가 재시작을 반복합니다(15분 동안 5번)", "컨테이너가 정상으로 돌아왔습니다")
+	f.want("migration finished", "컨테이너가 재시작을 반복합니다(15분 동안 5번)", "컨테이너가 종료됐습니다(종료 코드 0)")
+
+	f.sent = nil
+	f.sync("sick", "", 1)
+	f.sync("sick", "Up 8 minutes (unhealthy)", 3)
+	f.sync("sick", "Exited (0) 5 seconds ago", 3)
+	f.want("failing its health check, then docker stop", "컨테이너 상태가 비정상입니다: Up 8 minutes (unhealthy)", "컨테이너가 종료됐습니다(종료 코드 0)")
 }
 
 // One outage, one alert: the rule leaves monitors to their own rules, and containers that an HTTP

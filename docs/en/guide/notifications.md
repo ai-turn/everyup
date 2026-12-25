@@ -296,11 +296,12 @@ in any of these cases:
 | --- | --- | --- |
 | Stopped | The container is not running. | `Exited (137) About a minute ago (OOMKilled)` |
 | Failing health check | The `HEALTHCHECK` set in the image or in Compose fails and Docker marks the container `unhealthy`. It counts as healthy during `start_period`. | `Up 8 minutes (unhealthy)` |
-| Restart loop | At least 3 checks within 15 minutes find that the restart policy started it again. | `컨테이너가 재시작을 반복합니다(15분 동안 6번)` (keeps restarting, 6 times in 15 minutes) |
+| Restart loop | In 15 minutes, at least 3 checks saw the restart count rise. Only restarts by the restart policy count. | `컨테이너가 재시작을 반복합니다(15분 동안 6번)` (keeps restarting, 6 times in 15 minutes) |
 
 - `(OOMKilled)` at the end of the reason means the container ran out of memory. Exit code 137 alone does not tell it from `docker kill`.
 - After a restart loop stops, the recovery follows within 15 minutes. Recreating the container or running `docker restart` starts the count
-  over, so the next check sends the recovery. Deploys and restarts by hand are not counted.
+  over, so the next check sends the recovery. 
+- If a container that alerted ends with exit code 0, the message is `컨테이너가 종료됐습니다(종료 코드 0)` (exited with code 0) instead of a recovery.
 - Failing health checks and `(OOMKilled)` need a Docker Collector version that has this feature. After you upgrade Web,
   [upgrade the Docker Collector](./upgrade-uninstall#upgrade-bundle) too.
 
