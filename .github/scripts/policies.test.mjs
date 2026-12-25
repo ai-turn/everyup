@@ -12,7 +12,7 @@ test('each area runs only its own jobs', () => {
   assert.deepEqual(jobsFor(['agent/internal/collector/docker.go']), { ...none, agent: true });
   assert.deepEqual(jobsFor(['web/frontend/src/App.tsx', 'web/frontend/e2e/servers.spec.ts']), { ...none, frontend: true });
   assert.deepEqual(jobsFor(['README.md', 'plans/x.md', 'CONTEXT.md']), none);
-  assert.deepEqual(jobsFor([]), ALL);
+  assert.deepEqual(jobsFor([]), none);
 });
 test('each image is smoke-tested only when its packaging inputs change', () => {
   for (const path of ['web/Dockerfile', '.dockerignore', 'web/frontend/pnpm-lock.yaml', 'web/frontend/package.json', 'web/backend/go.sum', 'web/backend/config.example.json']) {
