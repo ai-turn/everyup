@@ -19,7 +19,7 @@ import { LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, withUnit } from '../../utils/incidentFormat';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
-import { RANGE_BUCKETS, RANGE_LABEL, fewRequestsText, type RequestIncident } from './requestInsights';
+import { RANGE_BUCKETS, RANGE_LABEL, errorRateFigure, errorRateText, fewRequestsText, type RequestIncident } from './requestInsights';
 import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
 import { RecentRequestStrip } from './RecentRequests';
 
@@ -249,7 +249,6 @@ function ServiceRequestTrends({
   const anyLatency = buckets.some((b) => b.timed > 0);
   const totalCount = buckets.reduce((sum, b) => sum + b.count, 0);
   const totalErrors = buckets.reduce((sum, b) => sum + b.errorCount, 0);
-  const errorRate = totalCount > 0 ? (totalErrors / totalCount) * 100 : 0;
   // 요청이 적으면 오류율 대신 오류 건수다(상태 줄과 같은 기준, `fewRequestsText`). 1건 중 1건이 `오류율 100.0%`로 읽혔다.
   const fewRequests = fewRequestsText(totalCount, totalErrors) !== null;
   const maxP95 = Math.max(0, ...buckets.filter((b) => b.timed > 0).map((b) => b.p95));
@@ -262,7 +261,7 @@ function ServiceRequestTrends({
   // 기간 합계는 차트 머리의 통계다. 위 띠의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다(띠는 24px, 이 줄은 13px).
   const stats = <ChartStats period={`${RANGE_LABEL[range]} 합계`} items={[
     { label: '요청', value: totalCount.toLocaleString(), unit: '건' },
-    fewRequests ? { label: '오류', value: totalErrors.toLocaleString(), unit: '건' } : { label: '오류율', value: errorRate.toFixed(1), unit: '%' },
+    fewRequests ? { label: '오류', value: totalErrors.toLocaleString(), unit: '건' } : { label: '오류율', ...errorRateFigure(totalErrors, totalCount) },
     ...(anyLatency ? [{ label: 'p95 최고', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
   ]} />;
   const countAxis = niceYAxis(Math.max(maxCount, MIN_COUNT_SCALE), '건');
@@ -423,7 +422,7 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
 /** 키보드로 고른 구간의 값. 가운뎃점 대신 쉼표로 잇는다(ADR 0009). */
 function pointText(p: ChartPoint, pickable: boolean) {
   const classes = CLASSES.filter((cls) => p[cls.key] > 0).map((cls) => `${cls.label} ${p[cls.key]}건`);
-  return [`${formatTimeLabel(p.t)}: 요청 ${p.count}건`, ...classes, `오류 ${p.errors}건${p.errorRate === null ? '' : ` (${p.errorRate}%)`}`,
+  return [`${formatTimeLabel(p.t)}: 요청 ${p.count}건`, ...classes, `오류 ${p.errors}건${p.errorRate === null ? '' : ` (${errorRateText(p.errors, p.count)})`}`,
     ...(p.p50 === null ? [] : [`p50 ${withUnit(String(p.p50), 'ms')}`]),
     ...(p.p95 === null ? [] : [`p95 ${withUnit(String(p.p95), 'ms')}`]), ...(pickable ? ['Enter로 이 구간만 보기'] : [])].join(', ');
 }
@@ -451,7 +450,7 @@ function bucketRows(row: ChartPoint | undefined, theme: ChartTheme): TooltipPayl
   if (!row) return [];
   const rows: TooltipPayloadItem[] = [
     { name: '요청', value: row.count, unit: '건', indicator: 'none' },
-    { name: '오류', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${row.errorRate}%`, indicator: 'none' },
+    { name: '오류', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${errorRateText(row.errors, row.count)}`, indicator: 'none' },
     ...CLASSES.filter((cls) => row[cls.key] > 0).reverse().map((cls) => ({ name: cls.label, value: row[cls.key], unit: '건', mark: STATUS_MARK[cls.key] })),
   ];
   if (row.prevCount !== null) rows.push({ name: '요청 · 지난주', value: row.prevCount, unit: '건', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });

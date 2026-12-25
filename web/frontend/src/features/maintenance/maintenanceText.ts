@@ -1,5 +1,6 @@
 import type { MaintenanceInput, MaintenanceWindow, MonitorMaintenance } from '../../services/api';
 import { formatClock, formatDuration } from '../../utils/incidentFormat';
+import { uptimeFigure } from '../uptime/monitorKind';
 
 // 점검 시간의 문구(DESIGN.md §4.9). 목록·추가 창·띠 툴팁·모니터 상세가 같은 표기를 쓴다.
 // 시각은 브라우저 시간대다. 매주 반복은 저장한 시간대의 HH:MM을 그대로 쓰고, 브라우저와 다르면 시간대를 덧붙인다.
@@ -130,7 +131,7 @@ export function runsOnDate(runs: MonitorMaintenance[], date: string): MonitorMai
 export function maintenanceDayLines(runs: MonitorMaintenance[], day?: { checks?: number; success?: number; uptime?: number; maintenanceFailures?: number }): string[] {
   const lines = runs.map((run) => `점검 ${rangeLabel(run.startsAt, run.endsAt)}, ${run.name}`);
   if (day?.checks) {
-    lines.push(day.success === day.checks ? `그 밖의 시간 정상 ${day.success}/${day.checks}` : `그 밖의 시간 업타임 ${(day.uptime ?? 0).toFixed(1)}%`);
+    lines.push(day.success === day.checks ? `그 밖의 시간 정상 ${day.success}/${day.checks}` : `그 밖의 시간 업타임 ${uptimeFigure(day.uptime ?? 0)}%`);
   }
   if (day?.maintenanceFailures) lines.push(`점검 중 실패 ${day.maintenanceFailures}회는 업타임에 세지 않음`);
   return lines;

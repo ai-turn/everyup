@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type ApiRequestStatusSummary } from '../../services/api';
 import type { MetricCell } from '../../components/common';
-import { fewRequestsText, judgeRecent, recentWindow, type Baseline, type RecentStats, type RecentVerdict } from './requestInsights';
+import { errorRateFigure, fewRequestsText, judgeRecent, recentWindow, type Baseline, type RecentStats, type RecentVerdict } from './requestInsights';
 import type { RequestWindow } from './useRequestQuery';
 
 export type SummaryFetch = (window: RequestWindow) => Promise<ApiRequestStatusSummary>;
@@ -69,8 +69,8 @@ export function useRecentRequests(fetches: readonly SummaryFetch[], refreshKey =
 export const ATTENTION_STATUS = { tone: 'warn', label: '확인 필요' } as const;
 
 /** 오류 칸의 값: 요청이 적으면 오류율 대신 건수다(`fewRequestsText`와 같은 기준). 요청이 없으면 값이 없다. */
-export function errorFigure({ recent, judged }: Extract<RecentRequests, { state: 'ready' }>): Pick<MetricCell, 'value' | 'unit'> & { few: boolean } {
+export function errorFigure({ recent }: Extract<RecentRequests, { state: 'ready' }>): Pick<MetricCell, 'value' | 'unit'> & { few: boolean } {
   if (recent.count === 0) return { value: '-', few: false };
   const few = fewRequestsText(recent.count, recent.errorCount) !== null;
-  return few ? { value: recent.errorCount.toLocaleString(), unit: '건', few } : { value: String(judged.errorRate), unit: '%', few };
+  return few ? { value: recent.errorCount.toLocaleString(), unit: '건', few } : { ...errorRateFigure(recent.errorCount, recent.count), few };
 }

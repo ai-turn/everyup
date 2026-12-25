@@ -3,6 +3,7 @@ import { LoadErrorBanner, Stat } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { formatDate } from '../../../utils/incidentFormat';
 import { DAY_KIND_LABEL, dayKind, historySlots, historySummary, HISTORY_DAYS, SLOT_CLASS, type UptimeOverviewDay } from '../historyDays';
+import { uptimeFigure } from '../monitorKind';
 import { Skeleton } from '../../../components/skeleton';
 
 export interface UptimeOverviewStat {
@@ -63,7 +64,7 @@ function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
 function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null }, name: string) {
   const reading = day === null ? DAY_KIND_LABEL.none
     : day.uptime === undefined && day.maintenance ? day.maintenance.join('. ')
-      : `${name} ${(day.uptime ?? 0).toFixed(1)}%${day.maintenance ? `. ${day.maintenance.join('. ')}` : ''}`;
+      : `${name} ${uptimeFigure(day.uptime ?? 0)}%${day.maintenance ? `. ${day.maintenance.join('. ')}` : ''}`;
   return `${formatDate(date)} ${reading}${day?.detail ? ` (${day.detail})` : ''}`;
 }
 
@@ -107,7 +108,7 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
 
         {/* 머리글: 기간과 업타임은 왼쪽, 개수는 한 묶음으로 오른쪽(가운데 항목이 떠 있지 않게). */}
         {summary && <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted`}>
-          <span>지난 90일{historyUptime !== undefined && ready && <> · <span className="font-medium tabular-nums text-text">{historyUptime.toFixed(2)}%</span></>}</span>
+          <span>지난 90일{historyUptime !== undefined && ready && <> · <span className="font-medium tabular-nums text-text">{uptimeFigure(historyUptime)}%</span></>}</span>
           {ready && <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums sm:ml-auto">
             <span>기록 {recordedDays}/90일</span>
             <span>

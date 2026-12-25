@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import type { UptimeMonitor } from '../../services/api';
-import { bucketWindow, fewRequestsText, fillSlots, groupKey, judgeRecent, monitorIncidents } from './requestInsights';
+import { bucketWindow, errorRateText, fewRequestsText, fillSlots, groupKey, judgeRecent, monitorIncidents } from './requestInsights';
 
 test('error selection distinguishes messages, including an absent message', () => {
   const endpoint = { method: 'POST', path: '/v1/orders', statusCode: 503 };
   expect(groupKey({ ...endpoint, message: 'timeout' })).not.toBe(groupKey({ ...endpoint, message: 'refused' }));
   expect(groupKey({ ...endpoint, message: '' })).not.toBe(groupKey({ ...endpoint, message: 'timeout' }));
 });
+
+test.each([[1, 5000, '0.1% 미만'], [1, 2000, '0.1%'], [0, 5000, '0.0%'], [0, 0, '0.0%'], [30, 73, '41.1%'], [20, 20, '100.0%']])(
+  'the error rate of %i in %i requests reads %s', (errors, count, text) => { expect(errorRateText(errors, count)).toBe(text); });
 
 describe('judgeRecent', () => {
   const calm = { errorRate: 0.2, p95: 120 };

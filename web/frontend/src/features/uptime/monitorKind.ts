@@ -24,12 +24,18 @@ export function monitorAddress(monitor: UptimeMonitor): string {
 export const STRIP_PERIOD = '24시간';
 
 /**
+ * 업타임과 응답률의 수치(% 없이). 둘째 자리 아래는 반올림하지 않고 버린다: 99.997%가 `100.00%`면 장애가 없었던 것으로 읽힌다.
+ * 더하는 작은 값은 부동소수 오차(8.2 * 100 = 819.9999…)를 메울 뿐, 실제 실패를 100으로 올리지는 못한다.
+ */
+export const uptimeFigure = (percent: number) => (Math.floor(percent * 100 + 1e-7) / 100).toFixed(2);
+
+/**
  * 업타임 기간 쌍: 대표 90일 값과 그 아래 보조 줄(`24시간 99.55%`). 표·카드·수치 묶음이 같은 모양을 쓴다(DESIGN.md §2.7).
  * 값이 없으면 '-'(0%는 데이터 없음이 아니라 실제 값), 24시간 값이 없으면 보조 줄이 없다.
  */
 export const formatUptimePair = (uptime90d?: number | null, uptime24h?: number | null) => ({
-  value: uptime90d == null ? '-' : `${uptime90d.toFixed(2)}%`,
-  detail: uptime24h == null ? undefined : `${STRIP_PERIOD} ${uptime24h.toFixed(2)}%`,
+  value: uptime90d == null ? '-' : `${uptimeFigure(uptime90d)}%`,
+  detail: uptime24h == null ? undefined : `${STRIP_PERIOD} ${uptimeFigure(uptime24h)}%`,
 });
 /** 목록의 업타임(대표 수치, 90일). */
 export const uptimeText = (monitor: UptimeMonitor) => formatUptimePair(monitor.uptime90d).value;

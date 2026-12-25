@@ -665,12 +665,16 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 	})
 }
 
-// notRepeatedAlert leaves out the alert_sent events a Docker Collector writes again and again (every
+// containerEvents keeps what happened to the containers and leaves out what a Docker Collector writes
+// about itself (agent_started, web_services_sync_failed and so on): the lists show the last eight, and
+// those would fill them.
+//
+// It also leaves out the alert_sent events a Docker Collector writes again and again (every
 // EVERYUP_ALERT_COOLDOWN_SECONDS) while a container stays down: those with nothing healthy since the
 // previous one. Leaving them out in the query keeps the start of a long outage within the limit. The
 // healthy check covers a container that was removed while down and came back: it gets no recovery_sent.
 // Both times are the Collector's clock.
-const notRepeatedAlert = ` AND NOT (e.type = 'alert_sent' AND e.target_key <> 'host:metrics' AND EXISTS (
+const containerEvents = ` AND e.type IN ('alert_sent', 'recovery_sent', 'deploy') AND NOT (e.type = 'alert_sent' AND e.target_key <> 'host:metrics' AND EXISTS (
 	SELECT 1 FROM agent_events p
 	WHERE p.id = (SELECT id FROM agent_events
 			WHERE agent_id = e.agent_id AND target_key = e.target_key AND type IN ('alert_sent', 'recovery_sent') AND time < e.time
@@ -685,7 +689,7 @@ func (r *AgentRepository) GetEvents(agentID string, limit int) ([]models.AgentEv
 	}
 	rows, err := DB.Query(`
 SELECT id, agent_id, time, type, service_name, target_key, message, metadata_json, created_at
-FROM agent_events e WHERE agent_id = ?`+notRepeatedAlert+` ORDER BY time DESC LIMIT ?`, agentID, limit)
+FROM agent_events e WHERE agent_id = ?`+containerEvents+` ORDER BY time DESC LIMIT ?`, agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1007,7 +1011,7 @@ func (r *AgentRepository) GetServiceKeyEvents(agentID, key string, limit int) ([
 	rows, err := DB.Query(`
 SELECT id, agent_id, time, type, service_name, target_key, message, metadata_json, created_at
 FROM agent_events e
-WHERE agent_id = ? AND target_key = ?`+notRepeatedAlert+`
+WHERE agent_id = ? AND target_key = ?`+containerEvents+`
 ORDER BY time DESC LIMIT ?`,
 		agentID, key, limit)
 	if err != nil {
