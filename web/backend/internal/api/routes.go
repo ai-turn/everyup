@@ -20,6 +20,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	app.Use(middleware.Logger())
 	app.Use(middleware.CORS(allowOrigins, serverMode))
 	app.Use(middleware.SecurityHeaders(serverMode))
+	app.Use(middleware.RefuseCompressedBodies("/api/v1/otlp/"))
 
 	// API routes
 	api := app.Group("/api/v1")

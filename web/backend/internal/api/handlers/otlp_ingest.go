@@ -28,6 +28,8 @@ import (
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // OTLPIngestHandler receives OpenTelemetry OTLP/HTTP protobuf payloads.
@@ -104,13 +106,7 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 	var req collectorlogspb.ExportLogsServiceRequest
 	body, readErr := readOTLPBody(c)
 	if readErr != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    ErrCodeInvalidRequest,
-				"message": readErr.Error(),
-			},
-		})
+		return otlpBodyError(c, readErr)
 	}
 
 	if err := proto.Unmarshal(body, &req); err != nil {
@@ -178,7 +174,7 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 
 	if err := h.logHandler.logRepo.CreateBatch(pendingLogs); err != nil {
 		log.Printf("[OTLP] failed to store log batch for %s: %v", principal.Name, err)
-		return internalError(c, ErrCodeDatabase, err)
+		return storeError(c, err)
 	}
 	receivedServices := make(map[string]bool)
 	for i, entry := range pendingLogs {
@@ -209,13 +205,7 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 	var req collectortracepb.ExportTraceServiceRequest
 	body, readErr := readOTLPBody(c)
 	if readErr != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    ErrCodeInvalidRequest,
-				"message": readErr.Error(),
-			},
-		})
+		return otlpBodyError(c, readErr)
 	}
 
 	if err := proto.Unmarshal(body, &req); err != nil {
@@ -251,13 +241,13 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 	insertedSpans, err := h.spanRepo.CreateBatch(spans)
 	if err != nil {
 		log.Printf("[OTLP] failed to store spans for %s: %v", principal.Name, err)
-		return internalError(c, ErrCodeDatabase, err)
+		return storeError(c, err)
 	}
 
 	insertedRequests, err := h.reqRepo.CreateBatch(requests)
 	if err != nil {
 		log.Printf("[OTLP] failed to store API request projections for %s: %v", principal.Name, err)
-		return internalError(c, ErrCodeDatabase, err)
+		return storeError(c, err)
 	}
 	if insertedRequests > 0 {
 		h.apiRequestHandler.evaluateApiRequestAlerts(
@@ -292,13 +282,7 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 	var req collectormetricspb.ExportMetricsServiceRequest
 	body, readErr := readOTLPBody(c)
 	if readErr != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    ErrCodeInvalidRequest,
-				"message": readErr.Error(),
-			},
-		})
+		return otlpBodyError(c, readErr)
 	}
 
 	if err := proto.Unmarshal(body, &req); err != nil {
@@ -318,7 +302,7 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 				fillMissingInfrastructureValues(metric, previous)
 			}
 			if err := h.systemMetricRepo.Create(metric); err != nil {
-				return internalError(c, ErrCodeDatabase, err)
+				return storeError(c, err)
 			}
 			recordReceipt(principal, principal.Name, "infrastructure")
 			if h.ruleEvaluator != nil {
@@ -380,7 +364,7 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 	inserted, err := h.metricRepo.CreateBatch(rows)
 	if err != nil {
 		log.Printf("[OTLP] failed to store metrics for %s: %v", principal.Name, err)
-		return internalError(c, ErrCodeDatabase, err)
+		return storeError(c, err)
 	}
 
 	h.evaluateOtelMetricAlerts(principal, rows)
@@ -668,13 +652,13 @@ func spanToModel(serviceID, agentID, serviceName string, resource json.RawMessag
 		TraceID:       bytesToHex(span.GetTraceId()),
 		SpanID:        bytesToHex(span.GetSpanId()),
 		ParentSpanID:  bytesToHex(span.GetParentSpanId()),
-		Name:          span.GetName(),
+		Name:          maskSecrets(span.GetName()),
 		Kind:          spanKindString(span.GetKind()),
 		StartUnixNano: start,
 		EndUnixNano:   end,
 		DurationMs:    durationMs,
 		StatusCode:    spanStatusCodeString(span.GetStatus().GetCode()),
-		StatusMessage: span.GetStatus().GetMessage(),
+		StatusMessage: maskSecrets(span.GetStatus().GetMessage()),
 		Attributes:    mustJSON(attrs),
 		Events:        mustJSON(spanEventsToSlice(span.GetEvents())),
 		Links:         mustJSON(spanLinksToSlice(span.GetLinks())),
@@ -720,7 +704,7 @@ func spanToAPIRequest(serviceID, agentID, serviceName string, apiExcludePaths []
 
 	path := firstString(attrs, "url.path", "http.target", "http.route")
 	if path == "" {
-		path = span.GetName()
+		path = maskSecrets(span.GetName())
 	}
 	if pathExcluded(path, apiExcludePaths) {
 		return models.ApiRequest{}, false
@@ -744,7 +728,7 @@ func spanToAPIRequest(serviceID, agentID, serviceName string, apiExcludePaths []
 		}
 	}
 
-	errMsg := span.GetStatus().GetMessage()
+	errMsg := maskSecrets(span.GetStatus().GetMessage())
 	isError := statusCode >= 500 || span.GetStatus().GetCode() == tracepb.Status_STATUS_CODE_ERROR
 
 	return models.ApiRequest{
@@ -779,7 +763,7 @@ func attrsToMap(attrs []*commonpb.KeyValue) map[string]interface{} {
 func anyValueToInterface(v *commonpb.AnyValue) interface{} {
 	switch val := v.GetValue().(type) {
 	case *commonpb.AnyValue_StringValue:
-		return val.StringValue
+		return maskSecrets(val.StringValue)
 	case *commonpb.AnyValue_BoolValue:
 		return val.BoolValue
 	case *commonpb.AnyValue_IntValue:
@@ -833,7 +817,7 @@ func spanEventsToSlice(events []*tracepb.Span_Event) []map[string]interface{} {
 			}
 		}
 		out = append(out, map[string]interface{}{
-			"name":         event.GetName(),
+			"name":         maskSecrets(event.GetName()),
 			"timeUnixNano": event.GetTimeUnixNano(),
 			"attributes":   attrs,
 		})
@@ -930,17 +914,50 @@ func unauthorizedOTLP(c *fiber.Ctx) error {
 // is rejected before it can pressure memory.
 const maxOTLPDecodedSize = 16 << 20 // 16 MiB
 
+var (
+	errOTLPTooLarge = fmt.Errorf("gzip OTLP payload exceeds %d bytes after decompression", maxOTLPDecodedSize)
+	errOTLPEncoding = errors.New("unsupported Content-Encoding: OTLP payloads may be uncompressed or gzip")
+)
+
+// readOTLPBody returns the payload, decompressed. It must not call c.Body(), which decompresses
+// without a limit.
 func readOTLPBody(c *fiber.Ctx) ([]byte, error) {
-	body := c.Body()
-	if !strings.EqualFold(c.Get("Content-Encoding"), "gzip") {
+	switch body := c.Request().Body(); strings.ToLower(c.Get(fiber.HeaderContentEncoding)) {
+	case "", "identity":
 		return body, nil
+	case "gzip":
+		return decodeGzipOTLP(body)
+	default:
+		return nil, errOTLPEncoding
 	}
-	if len(body) < 2 || body[0] != 0x1f || body[1] != 0x8b {
-		// fasthttp may already decode compressed request bodies while leaving
-		// the header intact; treat a non-gzip byte stream as already decoded.
-		return body, nil
+}
+
+func otlpBodyError(c *fiber.Ctx, err error) error {
+	status := fiber.StatusBadRequest
+	switch {
+	case errors.Is(err, errOTLPTooLarge):
+		status = fiber.StatusRequestEntityTooLarge
+	case errors.Is(err, errOTLPEncoding):
+		status = fiber.StatusUnsupportedMediaType
 	}
-	return decodeGzipOTLP(body)
+	return c.Status(status).JSON(fiber.Map{
+		"success": false,
+		"error":   fiber.Map{"code": ErrCodeInvalidRequest, "message": err.Error()},
+	})
+}
+
+// storeError answers a payload that could not be stored. OTLP senders keep and resend it after a 503
+// and drop it after a 500, so only what would fail again the same way is a 500.
+func storeError(c *fiber.Ctx, err error) error {
+	var dbErr *sqlite.Error
+	if errors.As(err, &dbErr) && dbErr.Code()&0xff == sqlite3.SQLITE_CONSTRAINT {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	log.Printf("[ERROR] %s: %v", ErrCodeDatabase, err)
+	return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+		"success": false,
+		"error":   fiber.Map{"code": ErrCodeDatabase, "message": genericMessage(ErrCodeDatabase)},
+	})
 }
 
 func decodeGzipOTLP(body []byte) ([]byte, error) {
@@ -957,7 +974,7 @@ func decodeGzipOTLP(body []byte) ([]byte, error) {
 		return nil, fmt.Errorf("failed to read gzip OTLP payload: %w", err)
 	}
 	if len(decoded) > maxOTLPDecodedSize {
-		return nil, fmt.Errorf("gzip OTLP payload exceeds %d bytes after decompression", maxOTLPDecodedSize)
+		return nil, errOTLPTooLarge
 	}
 	return decoded, nil
 }

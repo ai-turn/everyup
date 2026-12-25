@@ -21,7 +21,7 @@ func RegisterIngestRoutes(api fiber.Router, ruleEvaluator *alerter.RuleEvaluator
 func otlpBodyLimit() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		const maxBody = 4 * 1024 * 1024 // 4 MiB
-		if len(c.Body()) > maxBody {
+		if len(c.Request().Body()) > maxBody { // not c.Body(): it decompresses without a limit
 			return c.Status(fiber.StatusRequestEntityTooLarge).JSON(fiber.Map{
 				"success": false,
 				"error": fiber.Map{

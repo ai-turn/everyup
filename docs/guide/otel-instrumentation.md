@@ -114,8 +114,9 @@ duration을 그대로 쓰며, 1ms 미만은 1ms로 올립니다.
 | Python (`opentelemetry-instrument`) | `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST=content-type,user-agent` |
 | 기타, 수동 SDK | SERVER span에 attribute를 직접 설정 |
 
-민감한 헤더(`authorization`, `cookie`, `set-cookie`, `x-api-key` 등)는 **어떤 설정으로
-캡처하든** 수집 단계에서 마스킹합니다. 하이픈(`-`)과 언더스코어(`_`) 표기를 모두 인식합니다.
+민감한 헤더(`authorization`, `cookie`, `set-cookie`, `x-api-key`, `x-custom-token` 등)는 **어떤 설정으로
+캡처하든** 수집 단계에서 마스킹합니다. 헤더 밖의 값까지 포함한 전체 규칙은 [비밀값 가리기](../reference/web#masking)에
+있습니다.
 
 ## 요청/응답 바디 (span 이벤트)
 

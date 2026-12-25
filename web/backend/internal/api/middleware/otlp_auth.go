@@ -60,7 +60,7 @@ func OTLPAuth(signal models.TelemetrySignal) fiber.Handler {
 		// indexed. Add a cache like apiKeyCache if OTLP volume ever makes this hot.
 		agent, found, err := agentRepo.FindAgentByKeyHash(hash)
 		if err != nil {
-			return otlpAuthError(c, 500, "INTERNAL_ERROR", "Failed to validate API key")
+			return otlpAuthError(c, 503, "INTERNAL_ERROR", "Failed to validate API key")
 		}
 		if found {
 			c.Locals("ingestPrincipal", &IngestPrincipal{
@@ -79,7 +79,7 @@ func OTLPAuth(signal models.TelemetrySignal) fiber.Handler {
 			case errors.Is(err, directtelemetry.ErrSignalDenied):
 				return otlpAuthError(c, 403, "FORBIDDEN", "API key is not allowed for this telemetry signal")
 			default:
-				return otlpAuthError(c, 500, "INTERNAL_ERROR", "Failed to validate API key")
+				return otlpAuthError(c, 503, "INTERNAL_ERROR", "Failed to validate API key")
 			}
 		}
 		if directService != nil {
@@ -104,7 +104,7 @@ func OTLPAuth(signal models.TelemetrySignal) fiber.Handler {
 			case errors.Is(err, infrastructure.ErrSignalDenied):
 				return otlpAuthError(c, 403, "FORBIDDEN", "Infrastructure collector key only accepts metrics")
 			default:
-				return otlpAuthError(c, 500, "INTERNAL_ERROR", "Failed to validate API key")
+				return otlpAuthError(c, 503, "INTERNAL_ERROR", "Failed to validate API key")
 			}
 		}
 		if infrastructureResource != nil {
@@ -118,7 +118,7 @@ func OTLPAuth(signal models.TelemetrySignal) fiber.Handler {
 		// 4. Legacy log-service key.
 		service, err := serviceRepo.GetByApiKeyHash(hash)
 		if err != nil {
-			return otlpAuthError(c, 500, "INTERNAL_ERROR", "Failed to validate API key")
+			return otlpAuthError(c, 503, "INTERNAL_ERROR", "Failed to validate API key")
 		}
 		if service == nil {
 			return otlpAuthError(c, 401, "UNAUTHORIZED", "Invalid API key")

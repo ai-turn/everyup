@@ -121,9 +121,9 @@ trace panel's **헤더** (Headers) section. List the headers to capture for each
 | Python (`opentelemetry-instrument`) | `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST=content-type,user-agent` |
 | Other or manual SDK | Set the attributes yourself on the SERVER span. |
 
-Sensitive headers such as `authorization`, `cookie`, `set-cookie`, and `x-api-key`
-are masked at ingest **regardless of what you capture**. Both dash and
-underscore spellings are recognized.
+Sensitive headers such as `authorization`, `cookie`, `set-cookie`, `x-api-key`, and
+`x-custom-token` are masked at ingest **regardless of what you capture**. See
+[Masking secrets](../reference/web#masking) for all the rules, including values outside headers.
 
 ## Request/response bodies (span events)
 
