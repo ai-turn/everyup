@@ -3,7 +3,7 @@
 업타임 모니터로 공개 URL이나 TCP 포트, 호스트의 Ping 응답을 주기적으로 확인할 수 있습니다. 체크는 Web에서 수행하므로
 대상에 Collector를 설치할 필요가 없습니다. 컨테이너 상태는
 [Docker Collector](./quickstart#docker)가 수집해 그 서버의 **컨테이너** 탭에 표시하므로, 업타임 모니터로 다시
-추가하지 않아도 됩니다. 컨테이너가 멈추면 처음부터 켜져 있는 [컨테이너 중지](./notifications#container-down) 규칙이 알립니다.
+추가하지 않아도 됩니다. 컨테이너가 멈추면 처음부터 켜져 있는 [컨테이너 장애](./notifications#container-down) 규칙이 알립니다.
 
 ## 추가하기
 

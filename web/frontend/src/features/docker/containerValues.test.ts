@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerLatency, formatMetricValue } from './containerValues';
+import { containerLatency, containerOutage, formatMetricValue } from './containerValues';
 
 describe('containerLatency', () => {
   it('rounds Go durations to whole milliseconds', () => {
@@ -26,4 +26,17 @@ describe('formatMetricValue', () => {
     expect(formatMetricValue(12.345, 'ms')).toBe(`12.3${nb}ms`);
     expect(formatMetricValue(7)).toBe('7');
   });
+});
+
+// 이름은 알림 문장(백엔드 plain.go)과 문서가 부르는 말과 같다.
+it.each([
+  ['docker', 'Exited (137) 2 minutes ago (OOMKilled)', '멈춤', 'Exited (137) 2 minutes ago (OOMKilled)'],
+  ['docker', 'Dead', '멈춤', 'Dead'],
+  ['docker', 'Up 8 minutes (unhealthy)', '상태 확인 실패', 'Up 8 minutes (unhealthy)'],
+  ['docker', '컨테이너가 재시작을 반복합니다(15분 동안 6번)', '재시작 반복', '15분 동안 6번'],
+  ['docker', 'Up 8 minutes (Paused)', '비정상', 'Up 8 minutes (Paused)'],
+  ['docker', undefined, '비정상', undefined],
+  ['http', 'dial tcp: refused', '응답 없음', 'dial tcp: refused'],
+])('names an outage of a %s check: %s', (checkType, lastError, label, reason) => {
+  expect(containerOutage({ checkType, lastError })).toEqual({ label, reason });
 });

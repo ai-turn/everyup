@@ -6,9 +6,10 @@ import { IncidentFigures } from '../incidents/IncidentFigures';
 import { LogLine, LOG_LIST, LOG_ROW } from '../logs/components/LogLine';
 import { repeatLogs } from '../logs/repeatLogs';
 import { Skeleton } from '../../components/skeleton';
+import { containerOutage } from './containerValues';
 
 /**
- * 컨테이너의 장애 요약: 응답하지 않는 동안만 개요 맨 위에 둔다(`IncidentFigures`). 원인은 서버 배너와 같은 응답 없는 까닭(`lastError`)이고,
+ * 컨테이너의 장애 요약: 응답하지 않는 동안만 개요 맨 위에 둔다(`IncidentFigures`). 원인은 서버 배너와 같은 이름과 까닭(`containerOutage`)이고,
  * 재시작과 7일 장애 수는 그 아래 중립 메타다.
  */
 export function ContainerIncidentFigures({ service, refreshKey }: { service: AgentServiceFlat; refreshKey: number }) {
@@ -24,7 +25,8 @@ export function ContainerIncidentFigures({ service, refreshKey }: { service: Age
   const active = incidents?.find((incident) => incident.active);
   const resolved = (incidents ?? []).filter((incident) => !incident.active).length;
   const meta = [`재시작 ${(service.restartCount ?? 0).toLocaleString()}회`, incidents === undefined ? '7일 장애 확인 중' : incidents ? `7일 장애 ${incidents.length}건 · 복구 ${resolved}건` : '7일 장애 확인 불가'];
-  return <IncidentFigures durationSec={active?.durationSec} startedAt={active?.startedAt} cause={service.lastError ? `응답 없음: ${service.lastError}` : undefined} meta={meta.join(' · ')} />;
+  const { label, reason } = containerOutage(service);
+  return <IncidentFigures durationSec={active?.durationSec} startedAt={active?.startedAt} cause={reason && `${label}: ${reason}`} meta={meta.join(' · ')} />;
 }
 
 /** 최근 로그(G안): 이 컨테이너의 마지막 로그 여덟 줄. 로그 탭과 같은 한 줄 행(LogLine)이다. */

@@ -25,7 +25,7 @@ func migrateV81() error {
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO alert_rules
 			(id, name, type, metric, operator, threshold, duration, severity, is_enabled, cooldown, created_at, updated_at)
 			VALUES ('preset-no-report', '서버 보고 끊김', 'resource', 'no_report', 'gte', 1, 5, 'critical', 1, 300, ?, ?),
-			       ('preset-container-down', '컨테이너 중지', 'service', 'container_down', 'gte', 1, 3, 'critical', 1, 0, ?, ?)`,
+			       ('preset-container-down', '컨테이너 장애', 'service', 'container_down', 'gte', 1, 3, 'critical', 1, 0, ?, ?)`,
 			now, now, now, now); err != nil {
 			return err
 		}

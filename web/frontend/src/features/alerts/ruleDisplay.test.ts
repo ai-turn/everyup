@@ -63,7 +63,7 @@ describe('target labels', () => {
 
   it('writes the condition of an outage rule without an operator or a threshold', () => {
     expect(compactTrigger(rule({ metric: 'no_report', operator: 'gte', threshold: 1 }))).toMatch(/^보고 끊김.*5분 지속$/);
-    expect(compactTrigger(rule({ type: 'service', metric: 'container_down', operator: 'gte', threshold: 1, duration: 3 }))).toMatch(/^컨테이너 중지.*3회 연속$/);
+    expect(compactTrigger(rule({ type: 'service', metric: 'container_down', operator: 'gte', threshold: 1, duration: 3 }))).toMatch(/^컨테이너 장애.*3회 연속$/);
   });
 
   it('names a filter row for a missing container by its key', () => {

@@ -303,6 +303,8 @@ func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason
 		text := "컨테이너 상태가 비정상입니다"
 		if strings.HasPrefix(reason, "Exited") || strings.HasPrefix(reason, "Dead") {
 			text = "컨테이너가 멈췄습니다"
+		} else if strings.HasSuffix(reason, "(unhealthy)") {
+			text = "컨테이너가 상태 확인에 실패했습니다"
 		}
 		if reason == "" {
 			return text
