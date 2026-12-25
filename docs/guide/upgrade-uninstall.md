@@ -1,11 +1,11 @@
 # 업그레이드·제거
 
-Web과 Docker Collector는 `latest` 태그 이미지를 사용합니다. `latest`는 가장 최근 정식 릴리스를
+Web은 `latest` 태그 이미지를 사용합니다. `latest`는 가장 최근 정식 릴리스를
 가리키며, 특정 버전에 고정하려면 `aiturn/everyup:1.2.0`처럼 버전 태그를 씁니다. 업그레이드는 새 이미지를 받아
 컨테이너를 다시 만드는 것이고, 수집한 데이터와 설정은 그대로 유지됩니다.
 
-번들의 eBPF Observer(`everyup-ebpf`)는 검증된 버전에 고정되어 있어 `pull`로는 바뀌지 않습니다.
-Web을 업그레이드한 뒤 그 Web에서 설치 명령을 다시 만들어 실행하면, 새 Web이 검증한 버전으로 바뀝니다.
+모니터링 번들(Docker Collector와 eBPF Observer)은 설치 명령을 만든 Web과 맞는 버전에 고정됩니다. `docker compose pull`로는
+바뀌지 않으므로, Web을 업그레이드한 뒤 [그 Web에서 설치 명령을 다시 만들어](#upgrade-bundle) 실행해야 합니다.
 
 ## Web 업그레이드 {#upgrade-web}
 
@@ -49,23 +49,20 @@ docker compose up -d
 
 ## 모니터링 번들 업그레이드 {#upgrade-bundle}
 
-**모니터링할 서버에서** 실행합니다. 설치기가 만든 설정 파일은 root만 읽을 수 있으므로 `sudo`가
-필요합니다.
+먼저 [Web을 업그레이드](#upgrade-web)한 뒤 서버마다 다음을 합니다.
+
+1. Web에서 그 서버를 열고 머리말의 **Docker Collector 관리**(⋮) 메뉴에서 **다시 설치**를 누릅니다.
+2. 나온 설치 명령을 **모니터링할 서버에서** 실행합니다. 명령은 10분 동안 한 번만 쓸 수 있습니다.
+
+새 Web과 맞는 버전의 이미지로 바뀌고, 수집 범위와 이미 수집한 데이터는 그대로입니다. [헤더·바디 상세 수집](./otel-instrumentation)을
+적용한 앱은 다시 시작해야 새 버전의 수집 코드를 쓰고, 다른 앱은 다시 시작하지 않아도 됩니다.
+설치기는 기존 `compose.yaml`을 `compose.yaml.bak.<날짜시각>`으로 백업한 뒤 덮어쓰므로, 이 파일을 직접 고쳤다면 고친 내용을 옮겨 적으세요.
+
+바뀐 버전은 다음 명령으로 확인합니다. 이미지 태그가 설치하기 전과 달라야 합니다.
 
 ```bash
-cd /opt/everyup-agent
-sudo docker compose \
-  --env-file .env \
-  -f compose.yaml \
-  pull
-sudo docker compose \
-  --env-file .env \
-  -f compose.yaml \
-  up -d
+sudo docker inspect -f '{{.Config.Image}}' everyup-agent
 ```
-
-수집 범위를 바꾸거나 설정을 새로 받고 싶다면 Web에서 설치 명령을 다시 만들어 실행해도 됩니다.
-설치기는 기존 `compose.yaml`을 `compose.yaml.bak.<날짜시각>`으로 백업한 뒤 덮어씁니다.
 
 ## 모니터링 번들 제거 {#uninstall-bundle}
 

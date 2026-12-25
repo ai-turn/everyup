@@ -39,6 +39,9 @@ EVERYUP_TRUSTED_PROXIES=172.18.0.0/16
 ### nginx
 
 ```nginx
+# 앱과 Collector가 보내는 데이터. 기본값 1MB로는 큰 요청이 413으로 거절됩니다.
+client_max_body_size 4m;
+
 location / {
     proxy_pass http://everyup:3001;
     proxy_set_header Host $host;
@@ -50,6 +53,8 @@ location / {
     proxy_set_header Connection "upgrade";
 }
 ```
+
+EveryUp이 받는 요청 하나의 크기는 4MiB까지입니다(압축해서 보내면 압축한 크기). `client_max_body_size`를 더 크게 정해도 이 한도는 늘지 않습니다.
 
 `X-Real-IP`를 쓰려면 `proxy_set_header X-Real-IP $remote_addr;`를 넣고 `EVERYUP_PROXY_HEADER=X-Real-IP`로
 정합니다.
@@ -63,6 +68,48 @@ everyup.example.com {
 ```
 
 Caddy는 `X-Forwarded-For`를 스스로 채웁니다.
+
+## 사설 인증서로 HTTPS 쓰기 {#private-ca}
+
+모든 서버가 이미 믿는 인증 기관(예: Let's Encrypt)의 인증서를 쓰면 따로 할 일이 없습니다. 회사 안에서만 쓰는 인증 기관의
+인증서라면, 모니터링할 서버와 Docker Collector 컨테이너가 모두 그 인증 기관을 믿어야 합니다. 둘은 신뢰 목록이 따로 있습니다.
+
+| 믿지 않는 곳 | 나타나는 증상 |
+| --- | --- |
+| 모니터링할 서버 | 설치 명령이 `curl: (60) SSL certificate …`로 끝나고 아무것도 설치되지 않습니다. |
+| Collector 컨테이너 | 설치는 끝나지만 데이터가 오지 않습니다. `sudo docker logs everyup-agent`에 `x509: certificate signed by unknown authority`가 나옵니다. |
+
+**모니터링할 서버에서** 다음 순서로 합니다. 인증 기관의 인증서 파일이 `company-ca.crt`일 때의 예입니다.
+
+1. 서버의 신뢰 목록에 추가합니다. Ubuntu와 Debian의 명령입니다.
+
+   ```bash
+   sudo cp company-ca.crt /usr/local/share/ca-certificates/
+   sudo update-ca-certificates
+   ```
+
+2. Web에서 만든 설치 명령을 실행합니다.
+3. Collector 컨테이너에 인증서를 넣는 파일을 만들고 다시 시작합니다.
+
+   ```bash
+   sudo cp company-ca.crt /opt/everyup-agent/ca.crt
+   sudo chmod 644 /opt/everyup-agent/ca.crt
+   sudo tee /opt/everyup-agent/ca.yaml > /dev/null <<'EOF'
+   services:
+     everyup-agent:
+       environment:
+         SSL_CERT_FILE: /ca.crt
+       volumes:
+         - /opt/everyup-agent/ca.crt:/ca.crt:ro
+   EOF
+   sudo docker compose \
+     --env-file /opt/everyup-agent/.env \
+     -f /opt/everyup-agent/compose.yaml \
+     -f /opt/everyup-agent/ca.yaml \
+     up -d
+   ```
+
+설치 명령을 다시 실행하면 3번의 설정이 빠지므로, 다시 설치하거나 업그레이드한 뒤에는 3번의 마지막 명령을 한 번 더 실행하세요.
 
 ## 공개 주소
 
