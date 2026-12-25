@@ -38,6 +38,9 @@ type firing struct {
 	stopped  string
 }
 
+// restored says the firing was read at startup (loadState): only which rule and target, no message to repeat.
+func (f *firing) restored() bool { return f.n.Message == "" }
+
 // stopNote is the history remark for a stop: "복구로 중지", or "… (반복 2/6 뒤)" after repeats.
 func stopNote(reason string, f *firing) string {
 	if f.repeats == 0 {
@@ -171,7 +174,7 @@ func (e *ServiceRuleEvaluator) RepeatStateFor(serviceID string) *models.RepeatSt
 	e.mu.Lock()
 	var best *firing
 	for _, f := range e.firings {
-		if f.n.ServiceID == serviceID && (best == nil || f.repeats > best.repeats) {
+		if f.n.ServiceID == serviceID && !f.restored() && (best == nil || f.repeats > best.repeats) {
 			best = f
 		}
 	}

@@ -166,9 +166,8 @@ func main() {
 	localCollector := collector.NewLocalCollector(localHostID)
 	collectorMgr.Register(localCollector)
 
-	// Rule breaches open before a restart cannot be tracked to recovery (request rules keep their
-	// state in memory): close them, and the next alert opens a fresh one.
-	if err := database.NewIncidentRepository().ResolveAllBreaches(time.Now()); err != nil {
+	// The evaluators below follow the outages people were told about to their recovery. Close the rest.
+	if err := database.NewIncidentRepository().ResolveUntrackedBreaches(time.Now()); err != nil {
 		log.Printf("Failed to close open alert breaches: %v", err)
 	}
 
@@ -176,6 +175,9 @@ func main() {
 	alertMgr := alerter.NewManager()
 	evaluator := alerter.NewRuleEvaluator(alertMgr, cfg.System.CollectInterval)
 	collectorMgr.SetOnMetricCollected(evaluator.Evaluate)
+	if !cfg.System.Enabled {
+		evaluator.SetUnmeasured(localHostID)
+	}
 
 	// Wire up ServiceRuleEvaluator for endpoint alert rules
 	serviceEvaluator := alerter.NewServiceRuleEvaluator(alertMgr)

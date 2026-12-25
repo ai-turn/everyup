@@ -40,6 +40,7 @@ type RuleEvaluator struct {
 	repo        *database.AlertRuleRepository
 	stateRepo   *database.AlertRuleStateRepository
 	localMaxGap time.Duration // maxReportGap for the Web's own host, which may be set to collect less often than that
+	unmeasured  string        // the Web's own host when its collection is off (EVERYUP_SYSTEM_ENABLED)
 
 	mu             sync.Mutex
 	breaches       map[string]breachTimer // ruleKey → how long the breach has lasted
@@ -72,6 +73,10 @@ func NewRuleEvaluator(manager *Manager, collectInterval int) *RuleEvaluator {
 	return evaluator
 }
 
+// SetUnmeasured names the host the Web no longer measures: an outage of it that is still open closes.
+// Call before Run.
+func (e *RuleEvaluator) SetUnmeasured(hostID string) { e.unmeasured = hostID }
+
 // Run closes the outages nothing will report the recovery of, until ctx is cancelled.
 func (e *RuleEvaluator) Run(ctx context.Context) {
 	ticker := time.NewTicker(reportCheckInterval)
@@ -88,7 +93,7 @@ func (e *RuleEvaluator) Run(ctx context.Context) {
 }
 
 // closeOrphans closes the open outage, without a message, of a rule that was turned off, deleted or
-// moved, or of a server that was deleted or disconnected. ReportEvaluator does the same for its rules.
+// moved, or of a server that was deleted, disconnected or is not measured. ReportEvaluator does the same for its rules.
 func (e *RuleEvaluator) closeOrphans(now time.Time) {
 	// Collect the keys before reading the rules: a rule added in between is then not taken for a missing one.
 	e.mu.Lock()
@@ -117,7 +122,7 @@ func (e *RuleEvaluator) closeOrphans(now time.Time) {
 			log.Printf("[Evaluator] Failed to read host %s: %v", hostID, err)
 			continue
 		}
-		if active && rule != nil && rule.IsEnabled && judgesUsage(*rule) && (rule.AgentID == nil || *rule.AgentID == hostID) {
+		if active && hostID != e.unmeasured && rule != nil && rule.IsEnabled && judgesUsage(*rule) && (rule.AgentID == nil || *rule.AgentID == hostID) {
 			continue
 		}
 		e.mu.Lock()

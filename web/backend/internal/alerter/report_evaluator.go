@@ -178,7 +178,7 @@ func (e *ReportEvaluator) evaluate(rule models.AlertRule, r database.Reporter, n
 		delete(e.held, key)
 		e.save(key, now)
 	case silence >= limit:
-		// Already alerted. A restart closed the record; keep it open without sending again.
+		// Already alerted. Up to v1.8.0 a restart closed the record: open it again without sending.
 		recordSilentBreach(rule.ID, r.ID, r.Server, n.Message, true, now)
 		return
 	case held && s.since.After(hold):
