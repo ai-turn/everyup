@@ -95,14 +95,16 @@ test.describe('live demo', () => {
     const timeline = page.getByRole('region', { name: '최근 장애' });
     await expect(timeline).toBeVisible();
 
-    // An ongoing Docker outage and a resolved uptime episode, newest first.
-    await expect(timeline.getByRole('link', { name: /payment-worker/ })).toBeVisible();
+    // A resolved uptime episode and a resolved Docker outage. The ongoing payment-worker outage is told by 살펴볼 서버 above.
+    await expect(timeline.getByRole('link', { name: /edge-host-01 \/ Storefront/ })).toBeVisible();
+    await expect(page.locator('#attention')).toContainText('payment-worker');
+    await expect(timeline).not.toContainText('payment-worker');
     // 끝난 장애는 시작 시각(오늘이 아니면 날짜)과 길이를 쓴다. 장애 메시지는 행에 쓰지 않고 대상 페이지가 말한다(DESIGN.md §4.8).
     await expect(timeline.getByRole('link').filter({ hasText: /(\d{2}:\d{2}|\d+일), / }).first()).toBeVisible();
 
     // The server builds targetPath; following it must land on the real target.
-    await timeline.getByRole('link', { name: /payment-worker/ }).click();
-    await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('payment-worker');
+    await timeline.getByRole('link', { name: /notification-worker/ }).click();
+    await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('notification-worker');
   });
 
   test('partial failure preserves successful overview regions', async ({ page }) => {

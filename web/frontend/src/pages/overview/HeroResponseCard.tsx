@@ -54,7 +54,8 @@ export function HeroResponseCard({ hero, monitors, period, onPeriodChange, bucke
   const value = headValue(hero, down, last);
   const sub = !buckets && !down ? `${periodLabel} 평균 ${failed ? '확인 불가' : '불러오는 중'}` : headSub(hero, down, last, averageLatency(hero && buckets ? buckets[hero.id] ?? [] : []), periodLabel, now);
 
-  const spans = incidentSpans(incidents.map((incident) => ({ ...incident, label: '장애' })), domain);
+  // 경과는 바로 위 보조 줄이 말하므로 이름표는 `장애`뿐이다.
+  const spans = incidentSpans(incidents, domain).map((span) => ({ ...span, text: '장애' }));
   const ends = series.map((monitor, s) => ({ id: monitor.id, text: monitor.name, points: curves[s], ...tierLabel(s === 0 ? 'hero' : compareTier(s - 1)) }));
   // 체크 기록이 부족하다: 주인공 선이 그려지려면 성공한 버킷이 둘 이상 있어야 한다. 장애 중이면 끊긴 선과 장애 띠가 그 자체로 말한다.
   const sparse = !down && heroValues.length < 2;
