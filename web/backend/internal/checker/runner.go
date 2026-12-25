@@ -88,7 +88,7 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 	// the check that opens the outage already links to it (확인하기). It decides itself whether
 	// maintenance silences the check.
 	if s.serviceEvaluator != nil {
-		s.serviceEvaluator.Evaluate(result.CheckedAt, service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt)
+		s.serviceEvaluator.Evaluate(result.CheckedAt, service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt, result.ErrorMessage)
 	}
 
 	// Broadcast update

@@ -149,8 +149,8 @@ While `version` is `1`, field names and meanings do not change. Fields may be ad
   "status": "firing",
   "alertType": "endpoint",
   "severity": "critical",
-  "title": "[심각] api-server",
-  "message": "Response time 1520ms on api-server",
+  "title": "[심각] prod-server / api-server",
+  "message": "응답 시간이 1520ms입니다",
   "ruleId": "6f1c…",
   "target": { "type": "service", "id": "svc-1", "name": "api-server" },
   "metric": "response_time",
@@ -206,6 +206,28 @@ Get push notifications on your phone or desktop with the [ntfy](https://ntfy.sh)
 
 Priority follows severity: **심각** (critical) is 5 (max), **경고** (warning) is 4 (high), everything else and recoveries are 3 (default).
 With [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) set, tapping the notification opens the matching EveryUp page.
+
+## Alert message {#message}
+
+Alerts carry the same title, sentence, criterion, time, and links in every channel. The text is Korean:
+
+```
+[심각] docker-host / orders-api
+최근 5분의 오류율이 12.0%입니다
+
+기준: 5% 초과
+시각: 2026-12-25 11:20:03 KST
+EveryUp에서 보기: https://monitor.example.com/alerts?tab=history
+확인하기: https://monitor.example.com/incidents/b-7?ack=1
+```
+
+This one reads: “[Critical] docker-host / orders-api. The error rate over the last 5 minutes is 12.0%. Criterion: over 5%.”
+
+- The title starts with `심각` (critical), `경고` (warning), `정보` (info), `복구` (recovered), `error 로그` or `warn 로그` (error or warn log), followed by `server / target` as on the screens.
+- A rule's own **알림 메시지** (Alert message) replaces the sentence only.
+- The links **EveryUp에서 보기** (Open in EveryUp) and **확인하기** (Acknowledge) need [`EVERYUP_PUBLIC_URL`](./quickstart#public-url). The second one appears only when there is an [outage to acknowledge](#acknowledge).
+- A long log is cut to the length the channel accepts and ends with `…`. Email and the [webhook](#webhook-payload) carry all of it.
+- A log's metadata goes to the webhook only.
 
 ## Managing channels
 
@@ -287,6 +309,10 @@ healthy. Containers that have not been checked yet are not evaluated.
 The alert goes out with the first report that arrives once the set time has passed since the first report over the
 threshold, whatever the report interval. One normal value in between starts the count over, and gaps of more than
 2 minutes between reports are not counted. The alert carries the server name shown on screen.
+
+With an empty **대상** (Target), the rule also judges the server EveryUp Web runs on, and those alerts name it `EveryUp 서버` (EveryUp server).
+If a Collector is installed on that server too, two alerts can arrive for it: one as `EveryUp 서버` and one with the server's name.
+Pick a single server as the rule's **대상** to get only one.
 
 ### Firing state in the rule list
 

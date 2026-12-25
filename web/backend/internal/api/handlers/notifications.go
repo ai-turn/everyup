@@ -27,17 +27,6 @@ func NewNotificationHandler() *NotificationHandler {
 	}
 }
 
-func testNotificationPayload() alerter.Notification {
-	return alerter.Notification{
-		AlertType:   alerter.AlertTypeTest,
-		ServiceID:   "test",
-		ServiceName: "Notification Test",
-		Status:      models.StatusHealthy,
-		Message:     "This is a test notification. Your EVERYUP notification channel is connected correctly.",
-		Time:        time.Now(),
-	}
-}
-
 // validateNotificationChannelRequest checks the name and builds the provider;
 // every type's required fields, URL guards and SSRF checks live in
 // alerter.NewProvider so sending and validation cannot drift apart.
@@ -53,7 +42,7 @@ func validateNotificationChannelRequest(req models.NotificationChannelCreateRequ
 }
 
 func sendTestNotification(c *fiber.Ctx, provider alerter.AlertProvider) error {
-	if err := provider.Send(testNotificationPayload()); err != nil {
+	if err := provider.Send(alerter.TestNotification()); err != nil {
 		return c.Status(500).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{

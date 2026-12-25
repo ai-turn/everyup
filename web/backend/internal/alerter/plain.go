@@ -2,15 +2,52 @@ package alerter
 
 import (
 	"fmt"
+	"math"
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// Plain-text Korean wording shared by the webhook, email and ntfy channels.
-// The older chat providers (Telegram, Discord, Slack) keep their own formats.
+// The wording of every alert: title, sentence, rows and links. The channel files only draw it, so all
+// channels say the same. Names, units and operator words are the screen's (web/frontend
+// features/alerts/ruleDisplay.ts).
+
+// ── title ────────────────────────────────────────────────────────────────
 
 var severityLabels = map[string]string{"critical": "심각", "warning": "경고", "info": "정보"}
+
+// tone is how a chat channel marks an alert.
+type tone struct {
+	emoji string
+	color int // 0xRRGGBB
+}
+
+var (
+	recoveredTone  = tone{"✅", 0x10b981}
+	infoTone       = tone{"ℹ️", 0x3b82f6}
+	severityTones  = map[string]tone{"critical": {"🔴", 0xef4444}, "warning": {"🟡", 0xf59e0b}, "info": infoTone}
+	systemName     = "EveryUp"
+	webHostName    = "EveryUp 서버" // its own hostname is a container ID under Docker
+	testAlertTitle = "[EveryUp] 테스트 알림"
+)
+
+// webHostID is the host the Web measures itself (registered in cmd/server).
+const webHostID = "local"
+
+func toneOf(n Notification) tone {
+	if n.Recovered {
+		return recoveredTone
+	}
+	if t, ok := severityTones[n.Severity]; ok {
+		return t
+	}
+	return infoTone
+}
 
 // notificationTarget is what the alert is about, for titles and payloads.
 func notificationTarget(n Notification) (kind, id, name string) {
@@ -23,62 +60,289 @@ func notificationTarget(n Notification) (kind, id, name string) {
 	return "system", "", ProductName
 }
 
-// plainTitle is a one-line subject, e.g. "[심각] api-server" or "[복구] api-server".
+// plainTitle is a one-line subject, e.g. "[심각] docker-host / orders-api". The target reads as on the
+// screens (directTargetLabel, containerLabel): its server first, unless both have the same name.
 func plainTitle(n Notification) string {
-	_, _, name := notificationTarget(n)
-	var tag string
+	if n.AlertType == AlertTypeTest {
+		return testAlertTitle
+	}
+	kind, _, name := notificationTarget(n)
+	if kind == "system" {
+		name = systemName
+	} else if n.ServerName != "" && n.ServerName != name {
+		name = n.ServerName + " / " + name
+	}
+	tag := severityLabels[n.Severity]
 	switch {
-	case n.AlertType == AlertTypeTest:
-		return "[EveryUp] 테스트 알림"
 	case n.Recovered:
 		tag = "복구"
 	case n.AlertType == AlertTypeLog && n.LogLevel != "":
-		tag = strings.ToUpper(n.LogLevel) + " 로그"
-	case severityLabels[n.Severity] != "":
-		tag = severityLabels[n.Severity]
-	default:
+		tag = strings.ToLower(n.LogLevel) + " 로그"
+	case tag == "":
 		tag = "알림"
 	}
 	return fmt.Sprintf("[%s] %s", tag, name)
 }
 
-// plainLines is the body as label/value rows after the message. The link is
-// left out; each channel places it its own way.
+// ── body ─────────────────────────────────────────────────────────────────
+
+// plainLines is the label/value rows after the sentence.
 func plainLines(n Notification) [][2]string {
-	_, _, name := notificationTarget(n)
-	rows := [][2]string{{"대상", name}}
-	if n.Metric != "" {
-		rows = append(rows, [2]string{"지표", n.Metric})
-		if n.AlertType != AlertTypeLog && n.Metric != string(models.AlertMetricContainerDown) { // down is not a number
-			rows = append(rows, [2]string{"현재 값", formatValue(n.Value)}, [2]string{"기준", formatValue(n.Threshold)})
-		}
-	}
-	if n.LogLevel != "" {
-		rows = append(rows, [2]string{"레벨", strings.ToUpper(n.LogLevel)})
+	var rows [][2]string
+	if n.Criterion != "" {
+		rows = append(rows, [2]string{"기준", n.Criterion})
 	}
 	return append(rows, [2]string{"시각", n.Time.Format("2006-01-02 15:04:05 MST")})
 }
 
+// plainLinks is the label/URL pairs after the rows.
+func plainLinks(n Notification) [][2]string {
+	var links [][2]string
+	if link := targetLink(n); link != "" {
+		links = append(links, [2]string{"EveryUp에서 보기", link})
+	}
+	if ack := ackLink(n); ack != "" {
+		links = append(links, [2]string{"확인하기", ack})
+	}
+	return links
+}
+
+// plainText renders sentence, rows and links as plain text. Given a limit, it shortens the sentence so
+// that the whole text fits; size is how the channel counts.
+func plainText(n Notification, limit int, size func(string) int) string {
+	var tail strings.Builder
+	for _, r := range append(plainLines(n), plainLinks(n)...) {
+		fmt.Fprintf(&tail, "\n%s: %s", r[0], r[1])
+	}
+	message := n.Message
+	if size != nil {
+		message = clip(message, limit-size("\n"+tail.String()), size)
+	}
+	return message + "\n" + tail.String()
+}
+
+// clip cuts text that is longer than limit and ends it with "…". A log message has no length limit of
+// its own, and a channel refuses a message over its limit.
+func clip(text string, limit int, size func(string) int) string {
+	if size(text) <= limit {
+		return text
+	}
+	used, end := size("…"), 0
+	for i, r := range text {
+		if used += size(string(r)); used > limit {
+			break
+		}
+		end = i + utf8.RuneLen(r)
+	}
+	return text[:min(end, len(text))] + "…"
+}
+
+// utf16Len counts as Telegram and Discord do.
+func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
+
+func byteLen(s string) int { return len(s) }
+
+// ── criterion ────────────────────────────────────────────────────────────
+
+var operatorWords = map[models.AlertOperator]string{
+	models.AlertOperatorGT:  "초과",
+	models.AlertOperatorGTE: "이상",
+	models.AlertOperatorLT:  "미만",
+	models.AlertOperatorLTE: "이하",
+	models.AlertOperatorEQ:  "같음",
+}
+
+func operatorWord(op models.AlertOperator) string {
+	if word := operatorWords[op]; word != "" {
+		return word
+	}
+	return operatorWords[models.AlertOperatorGT] // CompareValue judges an unknown operator so
+}
+
+// criterion is what the rule compares with: "3분 동안 85% 초과", "3회 연속 3000ms 초과", "5% 초과".
+// Empty when the sentence already says it (no report, container down) or there is no number (log).
+func criterion(rule models.AlertRule) string {
+	unit := ""
+	switch rule.Metric {
+	case models.AlertMetricNoReport, models.AlertMetricContainerDown, models.AlertMetricLogLevel:
+		return ""
+	case models.AlertMetricCPU, models.AlertMetricMemory, models.AlertMetricDisk, models.AlertMetricErrorRate:
+		unit = "%"
+	case models.AlertMetricResponseTime, models.AlertMetricLatencyP95, models.AlertMetricLatencyP99:
+		unit = "ms"
+	case models.AlertMetricCertDaysLeft:
+		unit = "일"
+	}
+	text := strconv.FormatFloat(rule.Threshold, 'f', -1, 64) + unit + " " + operatorWord(rule.Operator)
+	switch {
+	case rule.Type == models.AlertRuleTypeResource && rule.Duration > 0:
+		return fmt.Sprintf("%d분 동안 %s", rule.Duration, text)
+	case rule.Metric.IsUptime() && rule.Duration > 1:
+		return fmt.Sprintf("%d회 연속 %s", rule.Duration, text)
+	}
+	return text
+}
+
+// ── sentences ────────────────────────────────────────────────────────────
+// Used when the rule has no message of its own. They leave the target out: the title names it.
+
+var metricLabels = map[models.AlertMetric]string{
+	models.AlertMetricCPU:        "CPU",
+	models.AlertMetricMemory:     "메모리",
+	models.AlertMetricDisk:       "디스크",
+	models.AlertMetricErrorRate:  "오류율",
+	models.AlertMetricLatencyP95: "응답 시간 p95",
+	models.AlertMetricLatencyP99: "응답 시간 p99",
+}
+
+const (
+	testSentence = "이 채널로 알림을 받을 수 있습니다"
+	bootSentence = "EveryUp이 시작됐습니다"
+)
+
+func usageSentence(metric models.AlertMetric, value float64, recovered bool) string {
+	if recovered {
+		return fmt.Sprintf("%s 사용률이 %.1f%%로 돌아왔습니다", metricLabels[metric], value)
+	}
+	return fmt.Sprintf("%s 사용률이 %.1f%%입니다", metricLabels[metric], value)
+}
+
+func noReportSentence(minutes int, source string, recovered bool) string {
+	if recovered {
+		return fmt.Sprintf("다시 보고하고 있습니다(%s)", source)
+	}
+	return fmt.Sprintf("%d분째 보고가 없습니다(%s)", minutes, source)
+}
+
+func requestSentence(metric models.AlertMetric, value float64, window time.Duration, recovered bool) string {
+	label, particle := metricLabels[metric], "가" // p95, p99
+	if metric == models.AlertMetricErrorRate {
+		particle = "이"
+	}
+	if recovered {
+		return fmt.Sprintf("%s%s %s로 돌아왔습니다", label, particle, formatRequestValue(metric, value))
+	}
+	return fmt.Sprintf("최근 %.0f분의 %s%s %s입니다", window.Minutes(), label, particle, formatRequestValue(metric, value))
+}
+
+func formatRequestValue(metric models.AlertMetric, v float64) string {
+	if metric == models.AlertMetricErrorRate {
+		return fmt.Sprintf("%.1f%%", v)
+	}
+	return fmt.Sprintf("%.0fms", v)
+}
+
+func apiRequestSentence(method, path string, statusCode int, durationMs float64) string {
+	text := fmt.Sprintf("%s %s → %d", method, path, statusCode)
+	if durationMs <= 0 { // an access log without a duration
+		return text
+	}
+	return fmt.Sprintf("%s(%.0fms)", text, durationMs)
+}
+
+// otelMetricWording is the sentence and the criterion of a metric rule, in the unit the metric screens
+// show (chartTheme.ts metricDisplayUnit): bytes as MiB, short seconds as ms, a ratio as a percentage.
+func otelMetricWording(rule models.AlertRule, name string, value float64) (sentence, limit string) {
+	unit, factor := metricDisplayUnit(rule.MetricUnit, max(math.Abs(value), math.Abs(rule.Threshold)))
+	show := func(v float64) string { return formatValue(v*factor) + unit }
+	return fmt.Sprintf("%s 값이 %s입니다", name, show(value)), show(rule.Threshold) + " " + operatorWord(rule.Operator)
+}
+
+// Things that happen are counted as 건, things that are there as 개.
+var eventCounts = regexp.MustCompile(`^\{(request|message|job|command|event|error|call|operation|record|packet|span|log|task|retry|batch)s?\}$`)
+
+func metricDisplayUnit(unit string, largest float64) (string, float64) {
+	switch {
+	case unit == "By" || unit == "By/s":
+		factor, names := 1.0, []string{"B", "KiB", "MiB", "GiB", "TiB"}
+		for len(names) > 1 && largest*factor >= 1000 {
+			factor, names = factor/1024, names[1:]
+		}
+		return " " + names[0] + strings.TrimPrefix(unit, "By"), factor
+	case unit == "s" && largest < 1:
+		return "ms", 1000
+	case unit == "ms" && largest >= 1000:
+		return "s", 0.001
+	case unit == "1" && largest <= 1:
+		return "%", 100
+	case unit == "1" || unit == "":
+		return "", 1
+	case eventCounts.MatchString(unit):
+		return "건", 1
+	case strings.HasPrefix(unit, "{"):
+		return "개", 1
+	case unit == "%" || unit == "s" || unit == "ms":
+		return unit, 1
+	}
+	return " " + unit, 1
+}
+
 func formatValue(v float64) string {
-	if v == float64(int64(v)) {
+	switch {
+	case v == float64(int64(v)):
 		return fmt.Sprintf("%d", int64(v))
+	case v > -1 && v < 1:
+		return fmt.Sprintf("%.3g", v)
 	}
 	return fmt.Sprintf("%.2f", v)
 }
 
-// plainText renders message, rows and link as plain text.
-func plainText(n Notification, link string) string {
-	var b strings.Builder
-	b.WriteString(n.Message)
-	b.WriteString("\n\n")
-	for _, r := range plainLines(n) {
-		fmt.Fprintf(&b, "%s: %s\n", r[0], r[1])
+// uptimeSentence is about one failing check. named says the status code itself breaks the rule; a check
+// can also fail with a code that does not (a redirect, a missing keyword) or without one (TCP, a
+// missed heartbeat, a timeout), and then the reason is what went wrong.
+func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason string) string {
+	switch metric {
+	case models.AlertMetricContainerDown:
+		text := "컨테이너 상태가 비정상입니다"
+		if strings.HasPrefix(reason, "Exited") || strings.HasPrefix(reason, "Dead") {
+			text = "컨테이너가 멈췄습니다"
+		}
+		if reason == "" {
+			return text
+		}
+		return text + ": " + reason
+	case models.AlertMetricResponseTime:
+		return fmt.Sprintf("응답 시간이 %.0fms입니다", value)
+	case models.AlertMetricCertDaysLeft:
+		switch {
+		case value < 0:
+			return "TLS 인증서가 만료됐습니다"
+		case value == 0:
+			return "TLS 인증서가 오늘 만료됩니다"
+		}
+		return fmt.Sprintf("TLS 인증서가 %.0f일 뒤에 만료됩니다", value)
 	}
-	if link != "" {
-		fmt.Fprintf(&b, "\nEveryUp에서 보기: %s\n", link)
+	switch {
+	case named:
+		return fmt.Sprintf("HTTP %.0f 응답을 받았습니다", value)
+	case reason != "":
+		return fmt.Sprintf("체크에 실패했습니다(%s)", reason)
 	}
-	if ack := ackLink(n); ack != "" {
-		fmt.Fprintf(&b, "확인하기: %s\n", ack)
+	return "체크에 실패했습니다"
+}
+
+func uptimeRecoverySentence(metric models.AlertMetric, value float64, statusCode int) string {
+	switch metric {
+	case models.AlertMetricContainerDown:
+		return "컨테이너가 정상으로 돌아왔습니다"
+	case models.AlertMetricResponseTime:
+		return fmt.Sprintf("응답 시간이 %.0fms로 돌아왔습니다", value)
+	case models.AlertMetricCertDaysLeft:
+		return fmt.Sprintf("TLS 인증서가 갱신됐습니다(%.0f일 남음)", value)
 	}
-	return b.String()
+	if statusCode == 0 {
+		return "정상으로 돌아왔습니다"
+	}
+	return fmt.Sprintf("정상으로 돌아왔습니다(HTTP %d)", statusCode)
+}
+
+// TestNotification is what the channel form's test sends.
+func TestNotification() Notification {
+	return Notification{
+		AlertType:   AlertTypeTest,
+		ServiceID:   "test",
+		ServiceName: "Notification Test",
+		Message:     testSentence,
+		Time:        time.Now(),
+	}
 }

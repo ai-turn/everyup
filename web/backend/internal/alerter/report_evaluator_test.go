@@ -72,8 +72,8 @@ func openBreaches(t *testing.T) (n int) {
 }
 
 const (
-	silentA = "srv-a has not reported for 5 min (Docker Collector)"
-	backA   = "srv-a is reporting again (Docker Collector)"
+	silentA = "5분째 보고가 없습니다(Docker Collector)"
+	backA   = "다시 보고하고 있습니다(Docker Collector)"
 )
 
 func TestNoReport_AlertsOnceAndRecovers(t *testing.T) {
@@ -118,7 +118,7 @@ func TestNoReport_OTelCollector(t *testing.T) {
 	f := newReportFixture(t)
 	exec(t, `UPDATE hosts SET last_seen_at = ? WHERE id = 'host-b'`, f.now)
 	f.pass(6 * time.Minute)
-	f.want("OpenTelemetry Collector silent", "srv-b has not reported for 5 min (OpenTelemetry Collector)")
+	f.want("OpenTelemetry Collector silent", "5분째 보고가 없습니다(OpenTelemetry Collector)")
 	exec(t, `UPDATE hosts SET is_active = 0 WHERE id = 'host-b'`)
 	f.pass(time.Minute)
 	if len(f.sent) != 1 || openBreaches(t) != 0 {
@@ -161,7 +161,7 @@ func TestNoReport_RuleChanges(t *testing.T) {
 	f.pass(9 * time.Minute)
 	f.want("10 minute rule")
 	f.pass(time.Minute)
-	f.want("10 minute rule", "srv-a has not reported for 10 min (Docker Collector)")
+	f.want("10 minute rule", "10분째 보고가 없습니다(Docker Collector)")
 
 	exec(t, `UPDATE alert_rules SET duration = 60 WHERE id = 'preset-no-report'`)
 	f.pass(time.Minute)
@@ -248,7 +248,7 @@ func (f *containerFixture) sync(name, status string, n int) {
 		if err := database.NewAgentRepository().UpsertServices("agent-a", f.at, []models.AgentService{svc}); err != nil {
 			f.t.Fatal(err)
 		}
-		f.e.EvaluateAgent("agent-a", svc.Key, name, svc.Healthy, 0, 0)
+		f.e.EvaluateAgent("agent-a", svc.Key, name, svc.Healthy, 0, 0, "")
 	}
 }
 
@@ -258,8 +258,8 @@ func (f *containerFixture) want(what string, messages ...string) {
 }
 
 const (
-	webDown = "Container web is down: Exited (137) 1 minute ago"
-	webUp   = "Container web is up again"
+	webDown = "컨테이너가 멈췄습니다: Exited (137) 1 minute ago"
+	webUp   = "컨테이너가 정상으로 돌아왔습니다"
 )
 
 func TestContainerDown_AlertsOnceAndRecovers(t *testing.T) {
@@ -285,7 +285,7 @@ func TestContainerDown_LeavesOutWhatIsNotAnOutage(t *testing.T) {
 	f.want("already stopped when first seen")
 	f.sync("old", "", 1)
 	f.sync("old", "Exited (1) 1 second ago", 3)
-	f.want("started since, then stopped", "Container old is down: Exited (1) 1 second ago")
+	f.want("started since, then stopped", "컨테이너가 멈췄습니다: Exited (1) 1 second ago")
 
 	f.sent = nil
 	f.sync("migrate", "", 1)
@@ -293,7 +293,7 @@ func TestContainerDown_LeavesOutWhatIsNotAnOutage(t *testing.T) {
 	f.want("a one-off container that finished")
 	f.sync("migrate", "", 1)
 	f.sync("migrate", "Exited (1) 5 seconds ago", 3)
-	f.want("a one-off container that failed", "Container migrate is down: Exited (1) 5 seconds ago")
+	f.want("a one-off container that failed", "컨테이너가 멈췄습니다: Exited (1) 5 seconds ago")
 
 	// An upgrade adds the rule to a Web that already knows stopped containers.
 	f.sent = nil
@@ -309,7 +309,7 @@ func TestContainerDown_LeavesOutWhatIsNotAnOutage(t *testing.T) {
 func TestContainerDown_DoesNotRepeatOtherRules(t *testing.T) {
 	f := newContainerFixture(t)
 	for i := 0; i < 5; i++ {
-		f.e.Evaluate(time.Now(), "mon-a", "mon-a", 503, 10, false, nil)
+		f.e.Evaluate(time.Now(), "mon-a", "mon-a", 503, 10, false, nil, "")
 	}
 	f.want("monitor down")
 

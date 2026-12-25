@@ -26,7 +26,8 @@ import (
 // targetID is a monitor, app, infrastructure resource or Docker Collector ID, or a container of a
 // Collector as the alerts name it: "collector/key" (checks) or "collector:name" (logs).
 func silencedAt(targetID string, at time.Time) bool {
-	m, err := database.NewMaintenanceRepository().ActiveFor(targetID, serverOf(targetID), at)
+	serverID, _ := serverOf(targetID)
+	m, err := database.NewMaintenanceRepository().ActiveFor(targetID, serverID, at)
 	if err != nil {
 		log.Printf("[Maintenance] windows for %s: %v", targetID, err)
 		return false
@@ -34,13 +35,13 @@ func silencedAt(targetID string, at time.Time) bool {
 	return m != nil && m.SuppressAlerts
 }
 
-func serverOf(targetID string) string {
+func serverOf(targetID string) (id, name string) {
 	repo := database.NewIncidentRepository()
-	id, _ := repo.ServerOf(targetID)
+	id, name = repo.ServerOf(targetID)
 	if i := strings.IndexAny(targetID, "/:"); id == "" && i > 0 {
-		id, _ = repo.ServerOf(targetID[:i])
+		id, name = repo.ServerOf(targetID[:i])
 	}
-	return id
+	return id, name
 }
 
 // admit decides whether an alert on a single event goes out. The maintenance check comes first: a

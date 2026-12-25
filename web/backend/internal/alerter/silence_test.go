@@ -133,7 +133,7 @@ func TestRules_ThroughMaintenance(t *testing.T) {
 			e := NewServiceRuleEvaluator(NewManager())
 			e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
 			return rig{judge: func(s string, bad bool) {
-				e.Evaluate(time.Now(), "mon-"+s, s, map[bool]int{true: 503, false: 200}[bad], 1, !bad, nil)
+				e.Evaluate(time.Now(), "mon-"+s, s, map[bool]int{true: 503, false: 200}[bad], 1, !bad, nil, "")
 			}, sent: &sent}
 		},
 		"container": func(t *testing.T) rig {
@@ -141,7 +141,7 @@ func TestRules_ThroughMaintenance(t *testing.T) {
 			var sent []Notification
 			e := NewServiceRuleEvaluator(NewManager())
 			e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
-			return rig{judge: func(s string, bad bool) { e.EvaluateAgent("agent-"+s, "compose:web", s, !bad, 0, 0) }, sent: &sent}
+			return rig{judge: func(s string, bad bool) { e.EvaluateAgent("agent-"+s, "compose:web", s, !bad, 0, 0, "") }, sent: &sent}
 		},
 		"resource": func(t *testing.T) rig {
 			createRule(t, models.AlertRule{ID: "r", Type: models.AlertRuleTypeResource, Metric: models.AlertMetricCPU, Operator: models.AlertOperatorGT, Threshold: 90, Cooldown: 86400})
@@ -305,7 +305,7 @@ func TestAcknowledgedOutageStaysQuietAfterMaintenance(t *testing.T) {
 	if err := incidents.Create(&models.Incident{ServiceID: "mon-a", Type: models.IncidentTypeDown, StartedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	fail := func() { e.Evaluate(time.Now(), "mon-a", "a", 503, 1, false, nil) }
+	fail := func() { e.Evaluate(time.Now(), "mon-a", "a", 503, 1, false, nil, "") }
 	fail()
 	outage, _ := incidents.OpenForService("mon-a")
 	if _, err := incidents.Acknowledge(outage.ID, false, models.Acknowledgement{By: "김민준", At: time.Now(), Source: models.AckSourceScreen}); err != nil {
@@ -329,12 +329,12 @@ func TestRepeatsStartOverAfterMaintenance(t *testing.T) {
 	var sent []Notification
 	e := NewServiceRuleEvaluator(NewManager())
 	e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
-	e.Evaluate(time.Now(), "mon-a", "a", 503, 1, false, nil)
+	e.Evaluate(time.Now(), "mon-a", "a", 503, 1, false, nil, "")
 	first := e.firings["r:mon-a"].since
 	open()
 	e.repeatDue(time.Now().Add(11 * time.Minute))
 	end()
-	e.Evaluate(time.Now(), "mon-a", "a", 503, 1, false, nil)
+	e.Evaluate(time.Now(), "mon-a", "a", 503, 1, false, nil, "")
 	if len(sent) != 2 || sent[1].Note != NoteFirst {
 		t.Fatalf("after the window: %+v", sent)
 	}

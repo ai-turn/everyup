@@ -23,7 +23,7 @@ const ProductName = "EVERYUP"
 
 // Alert types
 const (
-	AlertTypeUptime     = "uptime" // "healthcheck" before v1.2.0; providers fall back to the uptime message for it
+	AlertTypeUptime     = "uptime" // "healthcheck" before v1.2.0
 	AlertTypeLog        = "log"
 	AlertTypeResource   = "resource"
 	AlertTypeEndpoint   = "endpoint"
@@ -152,22 +152,20 @@ func ackLink(n Notification) string {
 	return strings.TrimRight(cfg.Server.PublicURL, "/") + "/incidents/" + url.PathEscape(n.AckID) + "?ack=1"
 }
 
-// withAckLink appends the 확인하기 link to the message in the channel's own link markup.
-func withAckLink(n Notification, markup func(link string) string) Notification {
-	if link := ackLink(n); link != "" {
-		n.Message += "\n" + markup(link)
-	}
-	return n
-}
-
 // Notification represents an alert notification
 type Notification struct {
 	RuleID      string // alert rule ID that triggered this notification (empty for non-rule alerts)
 	ServiceID   string
 	ServiceName string
-	Status      models.ServiceStatus // "healthy" | "unhealthy"
-	Message     string
+	Message     string // the sentence, without the target's name; history and webhooks carry it as is
 	Time        time.Time
+
+	// ServerKey is what ServerOf looks up when neither HostID nor ServiceID belongs to the server.
+	ServerKey string
+	// ServerName goes before the target's name in the title. The manager fills it in.
+	ServerName string
+	// Criterion is the rule's condition as every channel shows it (plain.go).
+	Criterion string
 
 	// Log alert fields
 	AlertType string // "uptime" | "log" | "resource" | "endpoint" | ...

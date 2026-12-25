@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strings"
+)
 
-	"github.com/aiturn/everyup/internal/models"
+// Embed limits (docs.discord.com/developers/resources/message, "Embed Limits").
+const (
+	discordTitleLimit       = 256
+	discordDescriptionLimit = 4096
 )
 
 // DiscordProvider sends alerts to Discord via webhook
@@ -23,24 +26,16 @@ func NewDiscordProvider(webhookURL string) *DiscordProvider {
 }
 
 // Send sends a notification to Discord
-func (p *DiscordProvider) Send(notification Notification) error {
-	notification = withAckLink(notification, func(link string) string { return "[확인하기](" + link + ")" })
-	var embed map[string]interface{}
-
-	switch notification.AlertType {
-	case AlertTypeLog:
-		embed = p.buildLogEmbed(notification)
-	case AlertTypeResource:
-		embed = p.buildResourceEmbed(notification)
-	case AlertTypeEndpoint:
-		embed = p.buildEndpointEmbed(notification)
-	case AlertTypeSystem:
-		embed = p.buildSystemEmbed(notification)
-	default:
-		embed = p.buildUptimeEmbed(notification)
-	}
-
-	payload, err := json.Marshal(embed)
+func (p *DiscordProvider) Send(n Notification) error {
+	t := toneOf(n)
+	payload, err := json.Marshal(map[string]interface{}{
+		"username": ProductName,
+		"embeds": []map[string]interface{}{{
+			"title":       clip(t.emoji+" "+plainTitle(n), discordTitleLimit, utf16Len),
+			"description": plainText(n, discordDescriptionLimit, utf16Len),
+			"color":       t.color,
+		}},
+	})
 	if err != nil {
 		return fmt.Errorf("failed to marshal Discord payload: %w", err)
 	}
@@ -56,212 +51,4 @@ func (p *DiscordProvider) Send(notification Notification) error {
 	}
 
 	return nil
-}
-
-// buildUptimeEmbed creates an uptime Discord embed
-func (p *DiscordProvider) buildUptimeEmbed(n Notification) map[string]interface{} {
-	color := 15158332 // Red for DOWN
-	statusEmoji := "🚨"
-	if n.Status == models.StatusHealthy {
-		color = 3066993 // Green for UP
-		statusEmoji = "✅"
-	}
-
-	return map[string]interface{}{
-		"username": ProductName,
-		"embeds": []map[string]interface{}{
-			{
-				"title":       fmt.Sprintf("%s Service %s: %s", statusEmoji, n.Status, n.ServiceName),
-				"description": n.Message,
-				"color":       color,
-				"timestamp":   n.Time.Format("2006-01-02T15:04:05Z07:00"),
-				"fields": []map[string]interface{}{
-					{
-						"name":   "Service ID",
-						"value":  n.ServiceID,
-						"inline": true,
-					},
-					{
-						"name":   "Status",
-						"value":  string(n.Status),
-						"inline": true,
-					},
-				},
-			},
-		},
-	}
-}
-
-// buildLogEmbed creates a log alert Discord embed
-func (p *DiscordProvider) buildLogEmbed(n Notification) map[string]interface{} {
-	color := 15158332 // Red — error (default)
-	levelEmoji := "🔴"
-	switch strings.ToLower(n.LogLevel) {
-	case "warn":
-		color = 16776960 // Yellow
-		levelEmoji = "🟡"
-	case "info":
-		color = 3447003 // Blue
-		levelEmoji = "🔵"
-	case "debug":
-		color = 10132122 // Slate
-		levelEmoji = "⚪"
-	case "trace":
-		color = 12566463 // Light slate
-		levelEmoji = "⚫"
-	}
-
-	fields := []map[string]interface{}{
-		{
-			"name":   "Service",
-			"value":  n.ServiceName,
-			"inline": true,
-		},
-		{
-			"name":   "Level",
-			"value":  strings.ToUpper(n.LogLevel),
-			"inline": true,
-		},
-	}
-
-	// Add metadata as fields
-	for k, v := range n.Metadata {
-		fields = append(fields, map[string]interface{}{
-			"name":   k,
-			"value":  fmt.Sprintf("%v", v),
-			"inline": true,
-		})
-	}
-
-	return map[string]interface{}{
-		"username": ProductName,
-		"embeds": []map[string]interface{}{
-			{
-				"title":       fmt.Sprintf("%s Log Alert [%s] — %s", levelEmoji, strings.ToUpper(n.LogLevel), n.ServiceName),
-				"description": n.Message,
-				"color":       color,
-				"timestamp":   n.Time.Format("2006-01-02T15:04:05Z07:00"),
-				"fields":      fields,
-			},
-		},
-	}
-}
-
-// buildEndpointEmbed creates an endpoint health alert Discord embed
-func (p *DiscordProvider) buildEndpointEmbed(n Notification) map[string]interface{} {
-	color := 3447003 // Blue for info (recovery)
-	severityEmoji := "ℹ️"
-	switch strings.ToLower(n.Severity) {
-	case "critical":
-		color = 15158332 // Red
-		severityEmoji = "🔴"
-	case "warning":
-		color = 16776960 // Yellow
-		severityEmoji = "🟡"
-	}
-
-	metricLabel, currentValue, thresholdValue := endpointMetricDisplay(n)
-
-	return map[string]interface{}{
-		"username": ProductName,
-		"embeds": []map[string]interface{}{
-			{
-				"title":       fmt.Sprintf("%s Endpoint Alert [%s] — %s", severityEmoji, strings.ToUpper(n.Severity), n.ServiceName),
-				"description": n.Message,
-				"color":       color,
-				"timestamp":   n.Time.Format("2006-01-02T15:04:05Z07:00"),
-				"fields": []map[string]interface{}{
-					{
-						"name":   "Service",
-						"value":  n.ServiceName,
-						"inline": true,
-					},
-					{
-						"name":   "Metric",
-						"value":  metricLabel,
-						"inline": true,
-					},
-					{
-						"name":   "Current",
-						"value":  currentValue,
-						"inline": true,
-					},
-					{
-						"name":   "Threshold",
-						"value":  thresholdValue,
-						"inline": true,
-					},
-				},
-			},
-		},
-	}
-}
-
-// buildSystemEmbed creates a system event Discord embed (e.g. server boot)
-func (p *DiscordProvider) buildSystemEmbed(n Notification) map[string]interface{} {
-	return map[string]interface{}{
-		"username": ProductName,
-		"embeds": []map[string]interface{}{
-			{
-				"title":       "🟢 System Notification",
-				"description": n.Message,
-				"color":       3066993, // Green
-				"timestamp":   n.Time.Format("2006-01-02T15:04:05Z07:00"),
-			},
-		},
-	}
-}
-
-// buildResourceEmbed creates a resource threshold alert Discord embed
-func (p *DiscordProvider) buildResourceEmbed(n Notification) map[string]interface{} {
-	color := 3447003 // Blue for info
-	severityEmoji := "ℹ️"
-	switch strings.ToLower(n.Severity) {
-	case "critical":
-		color = 15158332 // Red
-		severityEmoji = "🔴"
-	case "warning":
-		color = 16776960 // Yellow
-		severityEmoji = "🟡"
-	}
-
-	metricLabel, currentValue, thresholdValue := resourceMetricDisplay(n)
-	return map[string]interface{}{
-		"username": ProductName,
-		"embeds": []map[string]interface{}{
-			{
-				"title":       fmt.Sprintf("%s Resource Alert [%s] — %s", severityEmoji, strings.ToUpper(n.Severity), n.HostName),
-				"description": n.Message,
-				"color":       color,
-				"timestamp":   n.Time.Format("2006-01-02T15:04:05Z07:00"),
-				"fields": []map[string]interface{}{
-					{
-						"name":   "Host",
-						"value":  n.HostName,
-						"inline": true,
-					},
-					{
-						"name":   "Metric",
-						"value":  metricLabel,
-						"inline": true,
-					},
-					{
-						"name":   "Current",
-						"value":  currentValue,
-						"inline": true,
-					},
-					{
-						"name":   "Threshold",
-						"value":  thresholdValue,
-						"inline": true,
-					},
-					{
-						"name":   "Severity",
-						"value":  strings.ToUpper(n.Severity),
-						"inline": true,
-					},
-				},
-			},
-		},
-	}
 }

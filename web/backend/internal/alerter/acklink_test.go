@@ -19,11 +19,8 @@ func TestAckLink(t *testing.T) {
 	if got := ackLink(n); got != want {
 		t.Fatalf("ackLink = %q", got)
 	}
-	if !strings.Contains(plainText(n, ""), "확인하기: "+want) {
-		t.Fatalf("plain text lacks the link:\n%s", plainText(n, ""))
-	}
-	if got := withAckLink(n, func(l string) string { return "<" + l + "|확인하기>" }).Message; got != "down\n<"+want+"|확인하기>" {
-		t.Fatalf("slack message = %q", got)
+	if !strings.Contains(plainText(n, 0, nil), "확인하기: "+want) {
+		t.Fatalf("plain text lacks the link:\n%s", plainText(n, 0, nil))
 	}
 	if p := buildWebhookPayload(n); p.AckURL != want {
 		t.Fatalf("webhook ackUrl = %q", p.AckURL)

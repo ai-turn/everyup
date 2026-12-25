@@ -11,7 +11,7 @@ import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
 import { GROUP_HEADER_CELL, HEAD_CELL, STACKED_HEAD } from '../../../components/common/tableColumns';
-import { historyStatus, summarize, useTargetNames, type TargetNames } from '../ruleDisplay';
+import { historyStatus, ruleOfAlert, summarize, targetParts, useTargetNames, type TargetNames } from '../ruleDisplay';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { RuleTargetLink } from './RuleTargetName';
 import { format } from 'date-fns';
@@ -144,12 +144,17 @@ function ruleName(item: NotificationHistory, rules: AlertRule[]): string | null 
 
 /**
  * 발송 한 건이 무엇에 대한 것인가(DESIGN.md §4.5 발송 기록): 규칙이 있으면 그 대상(규칙 표와 같은 이름·링크), 없으면 응답의 호스트·서비스 이름.
+ * 전체 대상 규칙은 실제로 알린 대상 하나를 보인다. 알림 문장에는 대상 이름이 없다.
  * 대상이 곧 어디를 봐야 하는지라 유형(`인프라`) 자리를 대신한다. 둘 다 없으면 유형이다.
  */
 function historyTarget(item: NotificationHistory, rules: AlertRule[], names: TargetNames): ReactNode {
   const rule = item.ruleId ? rules.find(row => row.id === item.ruleId) : undefined;
-  if (rule) return <RuleTargetLink rule={rule} names={names} />;
-  return item.hostName ?? item.serviceName ?? typeLabel(item.alertType);
+  const name = item.hostName ?? item.serviceName;
+  if (!rule) return name ?? typeLabel(item.alertType);
+  if (rule.isSystem || rule.serviceId || rule.agentId) return <RuleTargetLink rule={rule} names={names} />;
+  const sent = ruleOfAlert(rule, item);
+  if (sent && !targetParts(sent, names).missingId) return <RuleTargetLink rule={sent} names={names} />;
+  return name ?? <RuleTargetLink rule={rule} names={names} />;
 }
 
 /** 이 알림을 만든 장애·규칙 위반의 화면. 행 전체가 여기로 간다. 복구·확인 알림과 시스템 알림은 없다. */
