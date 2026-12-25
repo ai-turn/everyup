@@ -314,10 +314,9 @@ func (e *ServiceRuleEvaluator) containerOutage(rule models.AlertRule, rules []mo
 	return reason, true
 }
 
-// loadState restores which containers a container_down rule has already alerted on. That rule is on
-// from the start and judges every container, so without it each restart would alert again for every
-// container left stopped. Everything else stays in memory and alerts afresh after a restart; so does
-// a rule that repeats, because its repeats start over.
+// loadState restores which targets the rules have already alerted on. Without it a restart during an
+// outage would alert again, and a target that recovered around the restart would send no recovery.
+// A rule that repeats alerts afresh instead, because its repeats start over.
 func (e *ServiceRuleEvaluator) loadState() {
 	states, err := e.stateRepo.GetAll()
 	if err != nil {
@@ -329,7 +328,8 @@ func (e *ServiceRuleEvaluator) loadState() {
 			continue
 		}
 		rule, err := e.repo.GetByID(s.RuleID)
-		if err != nil || rule == nil || rule.Metric != models.AlertMetricContainerDown || rule.RepeatInterval > 0 {
+		if err != nil || rule == nil || rule.RepeatInterval > 0 ||
+			(!rule.Metric.IsUptime() && rule.Metric != models.AlertMetricContainerDown) { // the table also holds the resource rules (evaluator.go)
 			continue
 		}
 		key, at := e.ruleKey(s.RuleID, s.HostID), *s.LastAlertedAt
