@@ -153,7 +153,7 @@ test('a read-only account sees values without controls, and who to ask', async (
   const main = page.locator('#main-content');
   await expect(main.getByRole('listitem').filter({ hasText: '업타임 체크 기록' })).toContainText('30일');
   await expect(main.getByRole('listitem').filter({ hasText: '누가 장애를 확인했는지 채널에 알리기' })).toContainText('켜짐');
-  await expect(main.getByText('설정을 바꾸려면 관리자(이서연)에게 요청하세요')).toBeVisible();
+  await expect(main.getByText('설정을 바꾸려면 관리자(이서연)에게 요청하세요.')).toBeVisible();
   await expect(main.getByRole('switch')).toHaveCount(0);
   // 남는 조작은 내 것 셋뿐이다.
   await expect(main.getByRole('button')).toHaveText(['로그아웃', '변경', /^테마/]);

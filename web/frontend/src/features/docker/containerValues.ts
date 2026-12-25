@@ -30,12 +30,23 @@ export function containerOutage({ checkType, lastError }: Pick<AgentServiceFlat,
 }
 
 /**
+ * 컨테이너가 다시 뜬 기록(`deploy`)의 이름: 이미지가 바뀌었으면 `배포`, 그대로면 `재시작`. 같은 태그로 다시 받은 이미지는 기록만으로 가릴 수 없어 `재시작`이다.
+ * 차트의 이름표·값 상자와 이벤트 목록이 함께 쓴다.
+ */
+export function deployEvent({ message = '', metadata }: Pick<AgentEvent, 'message' | 'metadata'>): { label: '배포' | '재시작'; detail: string } {
+  const previous = metadata?.previousImage;
+  return typeof previous === 'string' && previous && previous !== message
+    ? { label: '배포', detail: `${previous} → ${message}` }
+    : { label: '재시작', detail: message };
+}
+
+/**
  * Collector의 기록(`agent.go`의 auditEvent)을 일어난 일로 읽은 이름과 까닭. `alert_sent`·`recovery_sent`는 Collector가 상태 변화를 적은 것이고
  * 알림은 Web이 따로 보내므로 `알림`이라 부르지 않는다. 서버는 이 둘과 `deploy`만 준다. 영어 문장은 까닭만 꺼내 `containerOutage`의 말로 쓴다.
  */
-export function containerEvent({ type, targetKey, message = '' }: Pick<AgentEvent, 'type' | 'targetKey' | 'message'>): { label: string; detail?: string } {
+export function containerEvent({ type, targetKey, message = '', metadata }: Pick<AgentEvent, 'type' | 'targetKey' | 'message' | 'metadata'>): { label: string; detail?: string } {
   if (type === 'recovery_sent') return { label: '복구' };
-  if (type === 'deploy') return { label: '배포', detail: message };
+  if (type === 'deploy') return { label: deployEvent({ message, metadata }).label, detail: message };
   // 컨테이너가 아니라 호스트다(EVERYUP_HOST_*_PERCENT를 정한 Collector만).
   if (targetKey === 'host:metrics') {
     const over = [...message.matchAll(/host (cpu|memory|disk) ([\d.]+%) >= ([\d.]+%)/g)];

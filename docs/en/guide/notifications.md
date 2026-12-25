@@ -379,8 +379,9 @@ once acknowledged they **stay quiet until it recovers**. Log and metric rules ha
 
 ### Acknowledgement notice
 
-When someone acknowledges, the channels that got the alert receive `박지호가 확인했습니다` (“Park Jiho acknowledged”)
-once. It is on by default; turn it off for all rules with **누가 장애를 확인했는지 채널에 알리기** (Tell the channels who acknowledged an outage) under **환경 설정 › 모니터링** (Settings › Monitoring).
+When someone acknowledges, each channel that got the alert receives `박지호가 확인했습니다` (“Park Jiho acknowledged”)
+once, even when the rule does not repeat, its repeats are over, a maintenance window is on, or EveryUp restarted after the
+alert. It is on by default; turn it off for all rules with **누가 장애를 확인했는지 채널에 알리기** (Tell the channels who acknowledged an outage) under **환경 설정 › 모니터링** (Settings › Monitoring).
 Repeats stop either way.
 
 ## Repeat alerts {#repeat}
@@ -412,10 +413,10 @@ Repeats stop when any of these happens:
 | --- | --- |
 | `최초` | First alert of a rule that repeats |
 | `반복 2/6` | Repeat 2 (of at most 6). The last one adds `, 최대 횟수 도달` (max count reached). |
-| `박지호 확인으로 중지 (반복 1/6 뒤)` | Acknowledgement notice: stopped by Park Jiho's acknowledgement after repeat 1/6. With the notice turned off, this is added to the last send's note. |
+| `박지호 확인으로 중지 (반복 1/6 뒤)` | Acknowledgement notice: stopped by Park Jiho's acknowledgement after repeat 1/6. With the notice turned off, or when another rule already told the same channels, this is added to the last send's note. |
 | `복구로 중지 (반복 2/6 뒤)` | The recovery alert: stopped by recovery |
 | `점검으로 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
-| `확인 알림` | Acknowledgement notice for a rule that does not repeat |
+| `확인 알림` | Acknowledgement notice when the rule does not repeat or its repeats had already stopped |
 
 Only uptime rules repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report rule
 alerts once, and log and metric rules send the same content at most once per window.

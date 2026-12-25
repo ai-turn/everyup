@@ -18,6 +18,7 @@ import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import { LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, withUnit } from '../../utils/incidentFormat';
+import { deployEvent } from '../docker/containerValues';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { RANGE_BUCKETS, RANGE_LABEL, errorRateFigure, errorRateText, fewRequestsText, type RequestIncident } from './requestInsights';
 import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
@@ -265,7 +266,7 @@ function ServiceRequestTrends({
     ...(anyLatency ? [{ label: 'p95 최고', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
   ]} />;
   const countAxis = niceYAxis(Math.max(maxCount, MIN_COUNT_SCALE), '건');
-  // 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포, 지난주 점선 끝에 `지난주`. 상태 분류는 단 이름 줄에 있다.
+  // 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포·재시작, 지난주 점선 끝에 `지난주`. 상태 분류는 단 이름 줄에 있다.
   const prevCount = data.map((d): Point => [d.t, d.prevCount]);
   const p50 = data.map((d): Point => [d.t, d.p50]);
   const p95 = data.map((d): Point => [d.t, d.p95]);
@@ -275,7 +276,7 @@ function ServiceRequestTrends({
   const outages = incidentSpans(incidents, timeWindow, -bucketMs / 2);
   const spans: SpanLabel[] = [
     ...outages,
-    ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time) - bucketMs / 2, text: '배포', tone: 'muted' as const })),
+    ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time) - bucketMs / 2, text: deployEvent(d).label, tone: 'muted' as const })),
   ];
   // 두 단은 syncId로 커서를 나눠 갖는다: 상자는 마우스가 올라간 단에만 하나, 다른 단은 세로 기준선만 그린다.
   const tooltip = (pane: 'count' | 'errors' | 'latency') => (
@@ -412,10 +413,8 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
   if (hits.length === 0) return null;
   return hits.map((d) => {
     const at = formatClock(d.time);
-    const previous = typeof d.metadata?.previousImage === 'string' ? d.metadata.previousImage : '';
-    // Same image ref = recreated on the same tag or restarted by hand.
-    const what = previous && previous !== d.message ? `배포 ${previous} → ${d.message}` : `재시작 ${d.message ?? ''}`;
-    return <span key={d.id} className="block">{at} {withService && d.serviceName ? `${d.serviceName} · ` : ''}{what}</span>;
+    const { label, detail } = deployEvent(d);
+    return <span key={d.id} className="block">{at} {withService && d.serviceName ? `${d.serviceName} · ` : ''}{label} {detail}</span>;
   });
 }
 

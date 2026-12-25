@@ -1,6 +1,7 @@
 package alerter
 
 import (
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,7 @@ func setupRepeat(t *testing.T, interval, max int) (*ServiceRuleEvaluator, *[]Not
 	if err := database.NewIncidentRepository().Create(&models.Incident{ServiceID: "mon-1", Type: models.IncidentTypeDown, StartedAt: now}); err != nil {
 		t.Fatal(err)
 	}
+	exec(t, `INSERT INTO notification_channels (id, name, type, config, is_enabled) VALUES ('ch-1', 'Slack #ops', 'slack', '{}', 1)`)
 	var sent []Notification
 	e := NewServiceRuleEvaluator(NewManager())
 	e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
@@ -193,9 +195,6 @@ func TestGateBreach(t *testing.T) {
 // sentRow stands in for the history row the manager writes for a send at the given time.
 func sentRow(t *testing.T, at time.Time) int {
 	t.Helper()
-	if _, err := database.DB.Exec(`INSERT OR IGNORE INTO notification_channels (id, name, type, config, is_enabled) VALUES ('ch-1', 'Slack #ops', 'slack', '{}', 1)`); err != nil {
-		t.Fatal(err)
-	}
 	rule, svc := "r-down", "mon-1"
 	h := &models.NotificationHistory{RuleID: &rule, ServiceID: &svc, ChannelID: "ch-1", ChannelName: "Slack #ops", ChannelType: "slack",
 		AlertType: AlertTypeEndpoint, Message: "down", Status: "sent", Note: NoteFirst, CreatedAt: at}
@@ -252,5 +251,167 @@ func TestRepeat_StopReasonsInHistory(t *testing.T) {
 	e.Acknowledged(open, "박지호")
 	if got := noteOf(t, row); got != "최초, 박지호 확인으로 중지" {
 		t.Fatalf("silent ack note = %q", got)
+	}
+}
+
+// Whoever acknowledges, and whenever: the channels that got the alert hear it once each, and only repeats
+// that were still running say in the history that the acknowledgement stopped them.
+func TestAcknowledged_TellsEveryAlertedChannelOnce(t *testing.T) {
+	type rig struct {
+		e        *ServiceRuleEvaluator
+		sent     []Notification
+		channels [][]string
+	}
+	take := func(r *rig) func(Notification, []string) {
+		return func(n Notification, ch []string) { r.sent, r.channels = append(r.sent, n), append(r.channels, ch) }
+	}
+	fail := func(r *rig) { r.e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil, "") }
+	restart := func(t *testing.T, r *rig) {
+		eventually(t, "state saved", func() bool { return ruleFiringSince(t, "r-down") != nil })
+		r.e = NewServiceRuleEvaluator(NewManager())
+		r.e.dispatch = take(r)
+	}
+	later := func(r *rig, minutes int) { r.e.repeatDue(time.Now().Add(time.Duration(minutes) * time.Minute)) }
+	setRepeat := func(t *testing.T, interval int) {
+		exec(t, `UPDATE alert_rules SET repeat_interval = ? WHERE id = 'r-down'`, interval)
+	}
+	window := func(t *testing.T) {
+		now := time.Now()
+		start, end := now.Add(-time.Minute), now.Add(time.Hour)
+		if err := database.NewMaintenanceRepository().Create(&models.MaintenanceWindow{
+			ID: "mw-1", Name: "DB 업그레이드", Repeat: models.MaintenanceRepeatOnce, StartsAt: &start, EndsAt: &end, Timezone: "Asia/Seoul",
+			MonitorIDs: []string{"mon-1"}, SuppressAlerts: true, CreatedAt: now, UpdatedAt: now,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	second := func(t *testing.T, id string, interval int, channels ...string) {
+		createRule(t, models.AlertRule{ID: id, Type: models.AlertRuleTypeService, ServiceID: strPtr("mon-1"), Metric: models.AlertMetricHTTPStatus,
+			Operator: models.AlertOperatorGTE, Threshold: 500, Severity: models.AlertSeverityWarning, RepeatInterval: interval, RepeatMax: 6, ChannelIDs: channels})
+	}
+	const stopped = "박지호 확인으로 중지"
+
+	for _, tc := range []struct {
+		name          string
+		interval, max int
+		noticeOff     bool
+		before        func(*testing.T, *rig)
+		want          []string // "channels: note" of each notice, in order
+		withdrawn     func(*testing.T, *rig)
+		history       string // note on the history row of r-down's last send
+	}{
+		{name: "right away", want: []string{"ch-1: 확인 알림"}},
+		{name: "no repeats, after a minute", before: func(_ *testing.T, r *rig) { later(r, 2) }, want: []string{"ch-1: 확인 알림"}},
+		{name: "after a restart", before: restart, want: []string{"ch-1: 확인 알림"}},
+		{name: "after a restart, repeating", interval: 600, max: 6, before: restart, want: []string{"ch-1: 확인 알림"}},
+		{name: "after a restart, rule deleted", before: func(t *testing.T, r *rig) {
+			restart(t, r)
+			exec(t, `DELETE FROM alert_rules WHERE id = 'r-down'`)
+		}},
+		{name: "after a restart, repeat turned on and withdrawn", before: restart, want: []string{"ch-1: 확인 알림"},
+			withdrawn: func(t *testing.T, r *rig) {
+				setRepeat(t, 600)
+			}},
+		{name: "repeats running", interval: 600, max: 6, before: func(_ *testing.T, r *rig) { later(r, 11) }, want: []string{"ch-1: " + stopped + " (반복 1/6 뒤)"}},
+		{name: "after the last repeat", interval: 600, max: 1, before: func(_ *testing.T, r *rig) { later(r, 11); later(r, 22) }, want: []string{"ch-1: 확인 알림"}},
+		{name: "during maintenance", interval: 600, max: 6, before: func(t *testing.T, r *rig) { window(t); later(r, 11) }, want: []string{"ch-1: 확인 알림"}},
+		{name: "two rules, one channel", before: func(t *testing.T, r *rig) { second(t, "r-a", 0, "ch-1"); fail(r); later(r, 2) }, want: []string{"ch-1: 확인 알림"}},
+		{name: "two rules, one more channel", before: func(t *testing.T, r *rig) { second(t, "r-z", 0, "ch-1", "ch-2"); fail(r) },
+			want: []string{"ch-1: 확인 알림", "ch-2: 확인 알림"}},
+		{name: "the repeating rule speaks for both", before: func(t *testing.T, r *rig) { second(t, "r-z", 600, "ch-1"); fail(r); later(r, 2) },
+			want: []string{"ch-1: " + stopped}},
+		{name: "two repeating rules", interval: 600, max: 6, before: func(t *testing.T, r *rig) { second(t, "r-a", 600, "ch-1"); fail(r) },
+			want: []string{"ch-1: " + stopped}, history: "최초, " + stopped},
+		{name: "notice off, repeats running", interval: 600, max: 6, noticeOff: true, history: "최초, " + stopped},
+		{name: "notice off, repeats over", noticeOff: true, before: func(_ *testing.T, r *rig) { later(r, 2) }, history: "최초"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, _ := setupRepeat(t, tc.interval, tc.max)
+			r := &rig{e: e}
+			e.dispatch = take(r)
+			exec(t, `INSERT INTO notification_channels (id, name, type, config, is_enabled) VALUES ('ch-2', 'Slack #dev', 'slack', '{}', 1)`)
+			if err := database.NewAlertRuleRepository().Update("r-down", &models.AlertRuleUpdateRequest{ServiceID: strPtr("mon-1"), ChannelIDs: &[]string{"ch-1"}}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.noticeOff {
+				if err := database.SetAckNotify(database.DB, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fail(r)
+			row := sentRow(t, time.Now().Add(time.Second))
+			if tc.before != nil {
+				tc.before(t, r)
+			}
+			r.sent, r.channels = nil, nil
+			incidents := database.NewIncidentRepository()
+			open, _ := incidents.OpenForService("mon-1")
+			if _, err := incidents.Acknowledge(open.ID, false, models.Acknowledgement{By: "박지호", At: time.Now(), Source: models.AckSourceScreen}); err != nil {
+				t.Fatal(err)
+			}
+			r.e.Acknowledged(open, "박지호")
+			var got []string
+			for i, n := range r.sent {
+				got = append(got, strings.Join(r.channels[i], ",")+": "+n.Note)
+				if n.Message != "박지호가 확인했습니다" || n.ServiceName != "결제 API" || n.ServiceID != "mon-1" || n.AlertType != AlertTypeEndpoint || !n.Acknowledged {
+					t.Errorf("notice = %+v", n)
+				}
+			}
+			sort.Strings(got)
+			if strings.Join(got, "\n") != strings.Join(tc.want, "\n") {
+				t.Errorf("notices = %q, want %q", got, tc.want)
+			}
+			if tc.history != "" {
+				if note := noteOf(t, row); note != tc.history {
+					t.Errorf("history note = %q, want %q", note, tc.history)
+				}
+			}
+			if tc.withdrawn != nil {
+				tc.withdrawn(t, r)
+				if err := incidents.Unacknowledge(open.ID, false); err != nil {
+					t.Fatal(err)
+				}
+				r.e.Unacknowledged(open)
+				r.sent = nil
+				later(r, 11)
+				if len(r.sent) != 0 {
+					t.Errorf("a restored alert was repeated without its message: %+v", r.sent)
+				}
+			}
+		})
+	}
+}
+
+// Withdrawing an acknowledgement made during maintenance lets the repeats go on after the window.
+func TestUnacknowledged_ResumesAfterMaintenance(t *testing.T) {
+	open, end := maintenanceFixture(t)
+	createRule(t, models.AlertRule{ID: "r", Type: models.AlertRuleTypeService, Metric: models.AlertMetricHTTPStatus, Operator: models.AlertOperatorGTE, Threshold: 400,
+		RepeatInterval: 600, RepeatMax: 6})
+	var sent []Notification
+	e := NewServiceRuleEvaluator(NewManager())
+	e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
+	incidents := database.NewIncidentRepository()
+	if err := incidents.Create(&models.Incident{ServiceID: "mon-a", Type: models.IncidentTypeDown, StartedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	fail := func() { e.Evaluate(time.Now(), "mon-a", "a", 503, 1, false, nil, "") }
+	fail()
+	open()
+	e.repeatDue(time.Now().Add(11 * time.Minute))
+	outage, _ := incidents.OpenForService("mon-a")
+	if _, err := incidents.Acknowledge(outage.ID, false, models.Acknowledgement{By: "김민준", At: time.Now(), Source: models.AckSourceScreen}); err != nil {
+		t.Fatal(err)
+	}
+	e.Acknowledged(outage, "김민준")
+	end()
+	fail()
+	if err := incidents.Unacknowledge(outage.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	e.Unacknowledged(outage)
+	sent = nil
+	e.repeatDue(time.Now().Add(11 * time.Minute))
+	if len(sent) != 1 || sent[0].Note != "반복 1/6" {
+		t.Fatalf("after withdrawing: %+v, want the repeats to go on", sent)
 	}
 }

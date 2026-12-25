@@ -17,7 +17,7 @@ import { ChoiceEditor, SwitchRow, ValueRow, type Draft } from './SettingRow';
 const RESET_WORD = '삭제';
 
 /** 무엇이 지워지고 무엇이 남는지. 구역과 확인 창이 같은 말을 쓴다. */
-const RESET_SCOPE = '모든 계정과 API 토큰을 지웁니다. 서버, 알림, 설정, 수집한 데이터는 남습니다';
+const RESET_SCOPE = '모든 계정과 API 토큰을 지웁니다. 서버, 알림, 설정, 수집한 데이터는 남습니다.';
 
 const GROUPS: { title: string; keys: readonly SettingKey[] }[] = [
   { title: '모니터링', keys: ['consecutiveFailures', 'ackNotify', 'collectInterval'] },
@@ -190,12 +190,12 @@ export function SettingsView({ settings, loading, loadError, onRetryLoad, onSave
           <Section title="모든 계정 삭제">
             <div className="flex flex-wrap items-center justify-between gap-heading border-y border-border px-4 py-3">
               <p className="min-w-0 flex-1 basis-64 type-body text-pretty text-text-muted">
-                {env.useMock ? `${RESET_SCOPE}. 데모에서는 쓸 수 없습니다.` : RESET_SCOPE}
+                {env.useMock ? `${RESET_SCOPE} 데모에서는 쓸 수 없습니다.` : RESET_SCOPE}
               </p>
               <Button variant="destructive" size="sm" onClick={() => setResetOpen(true)} disabled={env.useMock}>모든 계정 삭제</Button>
             </div>
           </Section>
-        ) : <p className="px-4 wrap-anywhere type-body text-text-muted">설정을 바꾸려면 {admins}에게 요청하세요</p>}
+        ) : <p className="px-4 wrap-anywhere type-body text-text-muted">설정을 바꾸려면 {admins}에게 요청하세요.</p>}
       </div>
 
       {editor.leave.dialog}
@@ -216,7 +216,7 @@ function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onCon
     try { await onConfirm(); } finally { setBusy(false); }
   };
   return (
-    <UserDialog danger title="모든 계정을 삭제할까요?" description={`되돌릴 수 없습니다. ${RESET_SCOPE}.`} onClose={onClose} busy={busy} onSubmit={() => void submit()}
+    <UserDialog danger title="모든 계정을 삭제할까요?" description={`되돌릴 수 없습니다. ${RESET_SCOPE}`} onClose={onClose} busy={busy} onSubmit={() => void submit()}
       footer={<>
         <Button type="button" variant="secondary" onClick={onClose}>취소</Button>
         <Button type="submit" variant="danger" disabled={!confirmed} loading={busy}>모든 계정 삭제</Button>

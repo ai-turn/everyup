@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerEvent, containerLatency, containerOutage, formatMetricValue } from './containerValues';
+import { containerEvent, containerLatency, containerOutage, deployEvent, formatMetricValue } from './containerValues';
 
 describe('containerLatency', () => {
   it('rounds Go durations to whole milliseconds', () => {
@@ -52,9 +52,17 @@ it.each([
   ['alert_sent', 'http://api:8080/health returned status 500 in 12ms', '장애 시작', '응답 없음: HTTP 500'],
   ['alert_sent', undefined, '장애 시작', '응답 없음'],
   ['recovery_sent', 'service recovered', '복구', undefined],
-  ['deploy', 'registry.local/api:1.4.2', '배포', 'registry.local/api:1.4.2'],
 ])('reads a Collector event as what happened: %s %s', (type, message, label, detail) => {
   expect(containerEvent({ type, message })).toEqual({ label, detail });
+});
+
+it.each([
+  ['registry.local/api:1.4.1', '배포', 'registry.local/api:1.4.1 → registry.local/api:1.4.2'],
+  ['registry.local/api:1.4.2', '재시작', 'registry.local/api:1.4.2'],
+])('calls a container that came back a deployment only when its image changed: from %s', (previousImage, label, detail) => {
+  const event = { type: 'deploy', message: 'registry.local/api:1.4.2', metadata: { previousImage } };
+  expect(deployEvent(event)).toEqual({ label, detail });
+  expect(containerEvent(event)).toEqual({ label, detail: 'registry.local/api:1.4.2' });
 });
 
 it('reads the host event of a Collector with its own limits', () => {

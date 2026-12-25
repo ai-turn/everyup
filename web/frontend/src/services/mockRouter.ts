@@ -597,8 +597,8 @@ const mockDeploys: AgentEvent[] = [
     metadata: { image: 'registry.local/api:1.4.2', previousImage: 'registry.local/api:1.4.1' },
     createdAt: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
   },
-  { id: 6, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'ghcr.io/shop/catalog:3.2.0', createdAt: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString() },
-  { id: 7, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'ghcr.io/shop/search:2.1.0', createdAt: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString() },
+  { id: 6, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'ghcr.io/shop/catalog:3.2.0', metadata: { image: 'ghcr.io/shop/catalog:3.2.0', previousImage: 'ghcr.io/shop/catalog:3.2.0' }, createdAt: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString() },
+  { id: 7, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'ghcr.io/shop/search:2.1.0', metadata: { image: 'ghcr.io/shop/search:2.1.0', previousImage: 'ghcr.io/shop/search:2.0.3' }, createdAt: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString() },
 ];
 
 // Level + message with the digits masked, like the server's pattern grouping.
