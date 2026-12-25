@@ -233,8 +233,6 @@ export const agentsApi = {
   getAgents: () => request<ConnectedAgent[]>('/agents'),
   // Home project cards: per-agent KPI rollup in one call (no N+1).
   getAgentServices: (agentId: string) => request<AgentServiceSnapshot[]>(`/agents/${agentId}/services`),
-  getAgentEvents: (agentId: string, limit = 100) =>
-    request<AgentEvent[]>(`/agents/${agentId}/events?limit=${limit}`),
   // Container rollouts since `from` (chart markers). Omit key for every service.
   getAgentDeploys: (agentId: string, params: { from: string; key?: string }) => {
     const p = new URLSearchParams({ from: params.from });

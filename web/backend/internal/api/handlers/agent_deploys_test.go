@@ -22,6 +22,7 @@ func TestAgentDeploysFromServiceSync(t *testing.T) {
 		t.Fatalf("seed agent: %v", err)
 	}
 	t0 := time.Now().Add(-time.Hour).Truncate(time.Second)
+	elsewhere := time.FixedZone("", -5*60*60) // a Collector and a browser in another zone than Web
 	sync := func(image string, started time.Time, restarts int) {
 		t.Helper()
 		err := repo.UpsertServices("agent-dep", time.Now(), []models.AgentService{{
@@ -33,11 +34,11 @@ func TestAgentDeploysFromServiceSync(t *testing.T) {
 		}
 	}
 
-	sync("api:1.0", t0, 0)                     // first sight
-	sync("api:1.0", t0, 0)                     // unchanged
-	sync("api:1.1", t0.Add(10*time.Minute), 0) // new image → deploy
-	sync("api:1.1", t0.Add(20*time.Minute), 1) // crash restart
-	sync("api:1.1", t0.Add(30*time.Minute), 0) // recreated on the same tag → deploy
+	sync("api:1.0", t0, 0)                                   // first sight
+	sync("api:1.0", t0, 0)                                   // unchanged
+	sync("api:1.1", t0.Add(10*time.Minute), 0)               // new image → deploy
+	sync("api:1.1", t0.Add(20*time.Minute), 1)               // crash restart
+	sync("api:1.1", t0.Add(30*time.Minute).In(elsewhere), 0) // recreated on the same tag → deploy
 
 	_, result := ts.doRequest(t, "GET", "/api/v1/agents/agent-dep/deploys?key=k-api&from="+t0.Add(-time.Minute).UTC().Format(time.RFC3339), nil, auth...)
 	if !result.Success {
@@ -58,7 +59,7 @@ func TestAgentDeploysFromServiceSync(t *testing.T) {
 	}
 
 	// The window bound excludes older deploys.
-	_, result = ts.doRequest(t, "GET", "/api/v1/agents/agent-dep/deploys?from="+t0.Add(15*time.Minute).UTC().Format(time.RFC3339), nil, auth...)
+	_, result = ts.doRequest(t, "GET", "/api/v1/agents/agent-dep/deploys?from="+t0.Add(15*time.Minute).In(elsewhere).Format(time.RFC3339), nil, auth...)
 	json.Unmarshal(result.Data, &deploys)
 	if len(deploys) != 1 {
 		t.Errorf("deploys since t0+15m = %d, want 1", len(deploys))

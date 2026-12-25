@@ -581,8 +581,8 @@ const mockAgentEvents: AgentEvent[] = [
 const mockDeploys: AgentEvent[] = [
   {
     id: 3, agentId: 'agent_demo_01', time: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
-    type: 'deploy', targetKey: 'api', serviceName: 'api', message: 'registry.local/api:1.4.2',
-    metadata: { image: 'registry.local/api:1.4.2', previousImage: 'registry.local/api:1.4.1' },
+    type: 'deploy', targetKey: 'api', serviceName: 'api', message: 'ghcr.io/shop/api:2.4.1',
+    metadata: { image: 'ghcr.io/shop/api:2.4.1', previousImage: 'ghcr.io/shop/api:2.4.0' },
     createdAt: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
   },
   { id: 6, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'ghcr.io/shop/catalog:3.2.0', metadata: { image: 'ghcr.io/shop/catalog:3.2.0', previousImage: 'ghcr.io/shop/catalog:3.2.0' }, createdAt: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString() },
@@ -2328,8 +2328,6 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const requestedAgentId = decodeURIComponent(agentServicesMatch[1]);
     return scenarioServices(scenario).filter((service) => service.agentId === requestedAgentId) as T;
   }
-  // /agents/:agentId/events
-  if (/^\/agents\/[^/]+\/events/.test(endpoint)) return mockAgentEvents.filter(row => row.agentId === endpoint.split('/')[2]) as T;
   // /agents/:agentId/deploys
   if (/^\/agents\/[^/]+\/deploys/.test(endpoint)) return mockDeploys.filter(row => row.agentId === endpoint.split('/')[2]) as T;
   // /agents/:agentId/uptime — project-level rollup

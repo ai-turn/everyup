@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -469,12 +470,12 @@ func recordDeploy(tx *sql.Tx, agentID string, cur models.AgentService) error {
 		return nil
 	}
 	metadata, _ := json.Marshal(map[string]string{"image": cur.Image, "previousImage": prevImage})
-	// UTC: chart windows bind UTC bounds and SQLite compares times as text.
-	at := cur.StartedAt.UTC()
+	// Local, like every other event: SQLite compares times as text, so mixed zones would sort hours apart.
+	at := cur.StartedAt.Local()
 	_, err = tx.Exec(`
 INSERT INTO agent_events(agent_id, time, type, service_name, target_key, message, metadata_json, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		agentID, at, AgentEventDeploy, cur.Name, cur.Key, cur.Image, string(metadata), time.Now().UTC())
+		agentID, at, AgentEventDeploy, cur.Name, cur.Key, cur.Image, string(metadata), time.Now())
 	return err
 }
 
@@ -493,18 +494,18 @@ func isDeploy(prevImage string, prevStarted time.Time, prevRestarts int, cur mod
 	return restarted && cur.RestartCount <= prevRestarts
 }
 
-// GetDeploys returns deploy events since from, oldest first. An empty key
-// covers every service of the agent.
+// GetDeploys returns deploy events since from, oldest first; beyond 500 the
+// most recent ones are kept. An empty key covers every service of the agent.
 func (r *AgentRepository) GetDeploys(agentID, key string, from time.Time) ([]models.AgentEvent, error) {
 	query := `
 SELECT id, agent_id, time, type, service_name, target_key, message, metadata_json, created_at
 FROM agent_events WHERE agent_id = ? AND type = ? AND time >= ?`
-	args := []interface{}{agentID, AgentEventDeploy, from.UTC()}
+	args := []interface{}{agentID, AgentEventDeploy, from.Local()}
 	if key != "" {
 		query += " AND target_key = ?"
 		args = append(args, key)
 	}
-	rows, err := DB.Query(query+" ORDER BY time LIMIT 500", args...)
+	rows, err := DB.Query(query+" ORDER BY time DESC, id DESC LIMIT 500", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -521,6 +522,7 @@ FROM agent_events WHERE agent_id = ? AND type = ? AND time >= ?`
 		}
 		events = append(events, event)
 	}
+	slices.Reverse(events)
 	return events, rows.Err()
 }
 

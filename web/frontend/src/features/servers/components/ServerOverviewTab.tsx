@@ -101,9 +101,8 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
     ...apps.map((app) => ({ kind: 'app' as const, app })),
     ...all.slice(0, CONTAINER_PREVIEW).map((container) => ({ kind: 'container' as const, container })),
   ];
-  // 컨테이너 탭과 같은 상태별 개수다. 앱이 섞이면 무엇의 개수인지 붙인다.
-  const containerCount = failed ? null : `${apps.length ? '컨테이너 ' : ''}${containerCounts(all)}`;
-  const meta = [apps.length ? `앱 ${apps.length}개` : null, containerCount].filter(Boolean).join(' · ');
+  // 컨테이너 탭과 같은 상태별 개수다. 앱이 섞이면 무엇의 개수인지 총수로 말한다.
+  const meta = [apps.length ? `앱 ${apps.length}개` : null, !failed && apps.length ? `컨테이너 ${all.length}개` : null, failed ? null : containerCounts(all)].filter(Boolean).join(' · ');
   return (
     <Section label={title} title={title} meta={meta || undefined}
       // 탭으로 가는 링크는 이것 하나다. 목록이 잘렸으면 링크가 전체 개수를 말한다.
