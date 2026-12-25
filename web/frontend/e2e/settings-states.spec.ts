@@ -106,7 +106,7 @@ test('only one row is open, and an unsaved choice is not dropped without asking'
   await expect(logs).toHaveCount(0);
   const failures = page.getByRole('group', { name: '업타임 장애로 기록할 연속 실패' });
   await failures.getByRole('button', { name: '2회' }).click();
-  await expect(page.getByText('같은 횟수를 쓰는 알림 규칙 7개도 함께 바뀝니다')).toBeVisible();
+  await expect(page.getByText('같은 횟수를 쓰는 알림 규칙 7개도 함께 바뀝니다.')).toBeVisible();
 
   // 골랐으면 다른 줄, Escape, 화면 이동이 모두 먼저 묻는다.
   await row(page, /^테마/).click();

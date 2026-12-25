@@ -80,7 +80,8 @@ EVERYUP_RETENTION_LOGS=7d
 - **`EVERYUP_ADMIN_USERNAME`**\
   시작할 때 설정 화면 없이 이 이름으로 관리자 계정을 만듭니다(headless 프로비저닝). 이미 있는 계정이면
   시작할 때마다 비밀번호를 `EVERYUP_ADMIN_PASSWORD` 값으로 다시 설정하고, 관리자 역할·활성 상태로 되돌리며 로그인 잠금을 풉니다
-  (관리자 계정 복구, [사용자와 역할](../guide/users-roles)).
+  (관리자 계정 복구, [사용자와 역할](../guide/users-roles)). 저장된 비밀번호가 이 값과 다르거나 계정이 비활성화되어 있었으면
+  예전 로그인과 쓰지 않은 초대·재설정 링크도 끊깁니다. 비밀번호가 같은 활성 계정은 다시 시작해도 로그인이 유지됩니다.
 - **`EVERYUP_ADMIN_PASSWORD`**\
   `EVERYUP_ADMIN_USERNAME`과 함께 필요합니다. `production` 모드(기본값)에서는 8자 미만이거나
   `admin`·`password`·`changeme`이면 Web이 시작되지 않습니다.

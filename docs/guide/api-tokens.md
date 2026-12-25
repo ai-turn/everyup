@@ -47,8 +47,8 @@ curl \
 
 ## 목록
 
-![API 토큰 목록. ci-deploy(읽기·쓰기, 약 석 달 뒤 만료), backup-report(읽기, 5일 남음), grafana-readonly(읽기, 만료 없음), 만료된 terraform-staging이 접두어, 마지막 사용 시각과 IP, 만든 사람과 함께 보인다.](/images/guide/api-tokens-light.webp){.only-light width=713 height=537}
-![API 토큰 목록. ci-deploy(읽기·쓰기, 약 석 달 뒤 만료), backup-report(읽기, 5일 남음), grafana-readonly(읽기, 만료 없음), 만료된 terraform-staging이 접두어, 마지막 사용 시각과 IP, 만든 사람과 함께 보인다.](/images/guide/api-tokens-dark.webp){.only-dark width=713 height=537}
+![API 토큰 목록. ci-deploy(읽기·쓰기, 약 석 달 뒤 만료), backup-report(읽기, 5일 남음), staging-deploy(만든 사람이 읽기 전용이라 읽기), grafana-readonly(읽기, 만료 없음), 만료된 terraform-staging이 접두어, 마지막 사용 시각과 IP, 만든 사람과 함께 보인다.](/images/guide/api-tokens-light.webp){.only-light width=713 height=560}
+![API 토큰 목록. ci-deploy(읽기·쓰기, 약 석 달 뒤 만료), backup-report(읽기, 5일 남음), staging-deploy(만든 사람이 읽기 전용이라 읽기), grafana-readonly(읽기, 만료 없음), 만료된 terraform-staging이 접두어, 마지막 사용 시각과 IP, 만든 사람과 함께 보인다.](/images/guide/api-tokens-dark.webp){.only-dark width=713 height=560}
 
 목록에는 이름과 접두어(`eu_a1b2…9xyz`), 범위, 만료, 마지막 사용(시각과 IP), 만든 사람이 보입니다.
 

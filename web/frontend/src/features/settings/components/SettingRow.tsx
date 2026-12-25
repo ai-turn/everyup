@@ -71,7 +71,7 @@ export function ChoiceEditor({ id, setting, settings, draft, onChange, onSave, o
         options={options.map((v) => ({ value: String(v), label: settingValueLabel(setting, v) }))}
         onChange={(picked) => { const next = options.find((v) => String(v) === picked); if (next !== undefined && !draft.saving) onChange(next); }} />
       {warning && <p id={`${id}-warning`} className="type-body text-pretty text-text">{warning}</p>}
-      {setting === 'consecutiveFailures' && following > 0 && <p className="type-body text-text-muted">같은 횟수를 쓰는 알림 규칙 {following}개도 함께 바뀝니다</p>}
+      {setting === 'consecutiveFailures' && following > 0 && <p className="type-body text-text-muted">같은 횟수를 쓰는 알림 규칙 {following}개도 함께 바뀝니다.</p>}
       {setting === 'collectInterval' && draft.value !== settings.system.runningCollectInterval && <p className="type-body text-text-muted">EveryUp을 다시 시작하면 적용됩니다.</p>}
       {draft.error && <LoadErrorBanner inline title="저장하지 못했습니다" message={draft.error} />}
       <div className="flex gap-2">

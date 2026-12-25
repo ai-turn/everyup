@@ -85,7 +85,8 @@ To sign out of this browser, click **로그아웃** (Sign out) next to your name
 meanwhile. Separately, login attempts from one IP are limited to 5 per 15 minutes. If an admin account is
 locked or the password is lost, restart Web with `EVERYUP_ADMIN_USERNAME` and `EVERYUP_ADMIN_PASSWORD` (see
 [Web configuration](../reference/web.md)): that account gets the new password and comes back as an active,
-unlocked admin.
+unlocked admin. If the password changed or the account was disabled, its earlier sessions and unused invite and reset
+links also end. API tokens it created are not affected.
 
 ## Upgrading
 

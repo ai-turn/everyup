@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/aiturn/everyup/internal/models"
 )
 
@@ -249,10 +251,16 @@ func (r *UserRepository) SoftDelete(id int64, now time.Time) error {
 
 // dropAccess removes the open links and API tokens of a user who was disabled or deleted.
 func dropAccess(id int64, now time.Time) error {
-	if _, err := DB.Exec(`DELETE FROM user_links WHERE user_id = ? AND used_at IS NULL`, id); err != nil {
+	if err := dropLinks(id); err != nil {
 		return err
 	}
 	return revokeAllBy(id, now)
+}
+
+// dropLinks removes the user's unused invite and reset links.
+func dropLinks(id int64) error {
+	_, err := DB.Exec(`DELETE FROM user_links WHERE user_id = ? AND used_at IS NULL`, id)
+	return err
 }
 
 // DeleteAll removes all users from the database (used for account reset). API tokens go first:
@@ -268,19 +276,32 @@ func (r *UserRepository) DeleteAll() error {
 }
 
 // Upsert is the EVERYUP_ADMIN_* break-glass path: it creates the admin, or resets the password
-// and makes the account a usable admin again (role, disabled, lockout, forced change).
-func (r *UserRepository) Upsert(username, passwordHash, role string) (*models.User, error) {
+// and makes the account a usable admin again (role, disabled, lockout, forced change). It runs on
+// every start, so earlier sessions and open links end only when the stored password differs or the
+// account was disabled: a plain restart must not sign the admin out.
+func (r *UserRepository) Upsert(username, password, role string) (*models.User, error) {
 	existing, err := r.FindByUsername(username)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
+	hash, hashErr := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if hashErr != nil {
+		return nil, fmt.Errorf("hash password: %w", hashErr)
+	}
 	if err == sql.ErrNoRows {
-		return r.Create(username, passwordHash, role)
+		return r.Create(username, string(hash), role)
+	}
+	bump := 0
+	if existing.DisabledAt != nil || bcrypt.CompareHashAndPassword([]byte(existing.PasswordHash), []byte(password)) != nil {
+		bump = 1
+		if err := dropLinks(existing.ID); err != nil {
+			return nil, err
+		}
 	}
 	_, err = DB.Exec(
 		`UPDATE users SET password_hash = ?, role = ?, disabled_at = NULL, must_change_password = 0,
-			failed_logins = 0, locked_until = NULL WHERE id = ?`,
-		passwordHash, role, existing.ID,
+			token_version = token_version + ?, failed_logins = 0, locked_until = NULL WHERE id = ?`,
+		string(hash), role, bump, existing.ID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("update password: %w", err)

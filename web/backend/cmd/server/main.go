@@ -23,7 +23,6 @@ import (
 	"github.com/aiturn/everyup/internal/netguard"
 	"github.com/gofiber/fiber/v2"
 	"github.com/joho/godotenv"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func main() {
@@ -245,13 +244,8 @@ func initAdminAccount(cfg *config.Config) {
 			"Set EVERYUP_ADMIN_PASSWORD to a strong password (at least 8 characters).")
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(adminPass), bcrypt.DefaultCost)
-	if err != nil {
-		log.Fatalf("Failed to hash admin password: %v", err)
-	}
-
 	userRepo := database.NewUserRepository()
-	if _, err := userRepo.Upsert(adminUser, string(hash), "admin"); err != nil {
+	if _, err := userRepo.Upsert(adminUser, adminPass, "admin"); err != nil {
 		log.Fatalf("Failed to initialize admin user: %v", err)
 	}
 	log.Printf("Admin account initialized: %s", adminUser)
