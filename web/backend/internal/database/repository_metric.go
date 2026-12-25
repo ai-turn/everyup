@@ -1,8 +1,8 @@
 package database
 
 import (
+	"context"
 	"database/sql"
-	"fmt"
 	"sort"
 	"time"
 
@@ -17,19 +17,21 @@ func NewMetricRepository() *MetricRepository {
 	return &MetricRepository{}
 }
 
-// Create creates a new metric
+// Create stores a check and counts it in its hour (metric_hours).
 func (r *MetricRepository) Create(m *models.Metric) error {
-	result, err := DB.Exec(`
+	return Transaction(func(tx *sql.Tx) error {
+		result, err := tx.Exec(`
 		INSERT INTO metrics (service_id, status, response_time, status_code, error_message, error_detail, checked_at, maintenance_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`, m.ServiceID, m.Status, m.ResponseTime, m.StatusCode, m.ErrorMessage, nullableID(m.ErrorDetail), m.CheckedAt, nullableID(m.MaintenanceID))
-	if err != nil {
-		return err
-	}
-
-	id, _ := result.LastInsertId()
-	m.ID = id
-	return nil
+		if err != nil {
+			return err
+		}
+		if m.ID, err = result.LastInsertId(); err != nil {
+			return err
+		}
+		return addMetricHours(tx, `id = ?`, m.ID)
+	})
 }
 
 // GetByServiceID returns metrics for a service
@@ -115,16 +117,11 @@ func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) 
 	summary.ServiceID = serviceID
 
 	err := DB.QueryRow(`
-		SELECT
-			COUNT(*) as total,
-			COALESCE(SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END), 0) as success,
-			-- A failed check's response_time is its timeout, not a response.
-			COALESCE(AVG(CASE WHEN status = 'success' AND response_time > 0 THEN response_time END), 0) as avg_rt,
-			COALESCE(MIN(CASE WHEN status = 'success' AND response_time > 0 THEN response_time END), 0) as min_rt,
-			COALESCE(MAX(CASE WHEN status = 'success' THEN response_time END), 0) as max_rt
-		FROM metrics
-		WHERE service_id = ? AND checked_at >= ? AND maintenance_id IS NULL
-	`, serviceID, since).Scan(
+		SELECT COALESCE(SUM(checks), 0), COALESCE(SUM(success), 0),
+			COALESCE(CAST(SUM(rt_sum) AS REAL) / NULLIF(SUM(rt_count), 0), 0),
+			COALESCE(MIN(rt_min), 0), COALESCE(MAX(rt_max), 0)
+		FROM (`+metricHoursSince+`)
+	`, metricHoursSinceArgs(serviceID, since)...).Scan(
 		&summary.TotalChecks,
 		&summary.SuccessfulChecks,
 		&summary.AvgResponseTime,
@@ -144,25 +141,12 @@ func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) 
 }
 
 // GetUptimeData returns daily uptime for the last `days` days, newest first, with days cut in loc.
-//
-// checked_at is stored as Go's time.String() ("2026-12-01 22:00:12.27 +0900 KST"), which SQLite's DATE()
-// cannot parse: it returned NULL and this query used to return no day at all, so every 90-day bar was empty.
-// Grouping by the stored hour text keeps the scan in SQL; Go folds the hours into days. The checker writes
-// time.Now(), so the hour text is read back in the server's zone.
 // Checks/Success leave out checks taken during maintenance; Maintenance counts them, so a day spent in
 // maintenance has Checks 0.
-// ponytail: hour granularity, so a zone with a half-hour offset shifts by 30 minutes at the day edge.
+// ponytail: hour granularity, so a loc offset from the server's zone by half an hour shifts by 30 minutes at the day edge.
 func (r *MetricRepository) GetUptimeData(serviceID string, days int, loc *time.Location) ([]models.UptimeData, error) {
-	rows, err := DB.Query(`
-		SELECT substr(checked_at, 1, 13),
-			SUM(CASE WHEN maintenance_id IS NULL THEN 1 ELSE 0 END),
-			SUM(CASE WHEN maintenance_id IS NULL AND status = 'success' THEN 1 ELSE 0 END),
-			SUM(CASE WHEN maintenance_id IS NOT NULL THEN 1 ELSE 0 END),
-			SUM(CASE WHEN maintenance_id IS NOT NULL AND status != 'success' THEN 1 ELSE 0 END)
-		FROM metrics
-		WHERE service_id = ? AND checked_at >= ?
-		GROUP BY 1
-	`, serviceID, time.Now().AddDate(0, 0, -days))
+	rows, err := DB.Query(`SELECT hour, checks, success, maintenance, maintenance_failures FROM (`+metricHoursSince+`)
+		WHERE checks + maintenance > 0`, metricHoursSinceArgs(serviceID, time.Now().AddDate(0, 0, -days))...)
 	if err != nil {
 		return nil, err
 	}
@@ -170,16 +154,12 @@ func (r *MetricRepository) GetUptimeData(serviceID string, days int, loc *time.L
 
 	byDay := make(map[string]*models.UptimeData)
 	for rows.Next() {
-		var hour string
+		var hour int64
 		var checks, success, maintenance, maintenanceFailures int
 		if err := rows.Scan(&hour, &checks, &success, &maintenance, &maintenanceFailures); err != nil {
 			return nil, err
 		}
-		at, err := time.ParseInLocation("2006-01-02 15", hour, time.Local)
-		if err != nil {
-			continue
-		}
-		date := at.In(loc).Format("2006-01-02")
+		date := time.Unix(hour, 0).In(loc).Format("2006-01-02")
 		d, ok := byDay[date]
 		if !ok {
 			d = &models.UptimeData{Date: date}
@@ -299,17 +279,17 @@ func (r *MetricRepository) GetUptimeSummaryAll(days int) ([]models.ServiceUptime
 		days = 90
 	}
 
+	// From the start of the day N days before today's UTC date.
+	y, m, d := time.Now().UTC().Date()
 	rows, err := DB.Query(`
-		SELECT m.service_id, COALESCE(s.name, m.service_id),
-		       COUNT(*) as total,
-		       SUM(CASE WHEN m.status = 'success' THEN 1 ELSE 0 END) as success
-		FROM metrics m
-		LEFT JOIN services s ON s.id = m.service_id
-		WHERE m.checked_at >= DATE('now', ?)
-		  AND s.type != 'log' AND m.maintenance_id IS NULL
-		GROUP BY m.service_id
-		ORDER BY COALESCE(s.name, m.service_id) ASC
-	`, fmt.Sprintf("-%d days", days))
+		SELECT h.service_id, s.name, SUM(h.checks) AS total, SUM(h.success)
+		FROM metric_hours h
+		JOIN services s ON s.id = h.service_id
+		WHERE h.hour >= ? AND s.type != 'log'
+		GROUP BY h.service_id
+		HAVING total > 0
+		ORDER BY s.name ASC
+	`, time.Date(y, m, d-days, 0, 0, 0, 0, time.Local).Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -456,11 +436,14 @@ func (r *MetricRepository) GetKpiSummary() (*models.UptimeKpiSummary, error) {
 	return &kpi, nil
 }
 
-// DeleteOld deletes metrics older than the specified duration
-func (r *MetricRepository) DeleteOld(retention time.Duration) (int64, error) {
-	result, err := DB.Exec(`
-		DELETE FROM metrics WHERE checked_at < ?
-	`, time.Now().Add(-retention))
+// DeleteOld deletes checks older than the specified duration. Their hours in metric_hours stay.
+func (r *MetricRepository) DeleteOld(ctx context.Context, retention time.Duration) (int64, error) {
+	return deleteBefore(ctx, "metrics", "checked_at", time.Now().Add(-retention))
+}
+
+// DeleteHoursBefore deletes the hourly counts that started before cutoff.
+func (r *MetricRepository) DeleteHoursBefore(cutoff time.Time) (int64, error) {
+	result, err := DB.Exec(`DELETE FROM metric_hours WHERE hour < ?`, cutoff.Unix())
 	if err != nil {
 		return 0, err
 	}

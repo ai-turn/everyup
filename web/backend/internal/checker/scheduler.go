@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"sync"
@@ -41,11 +42,18 @@ type Scheduler struct {
 
 	// Broadcast function for WebSocket
 	broadcast func(interface{})
+
+	// Canceled by Stop, so a running cleanup ends between two batches.
+	ctx  context.Context
+	stop context.CancelFunc
 }
 
 // NewScheduler creates a new scheduler
 func NewScheduler() *Scheduler {
+	ctx, stop := context.WithCancel(context.Background())
 	return &Scheduler{
+		ctx:             ctx,
+		stop:            stop,
 		cron:            cron.New(cron.WithSeconds()),
 		entries:         make(map[string]cron.EntryID),
 		httpChecker:     NewHTTPChecker(),
@@ -102,6 +110,7 @@ func (s *Scheduler) Start(services []config.ServiceConfig) error {
 
 // Stop stops the scheduler
 func (s *Scheduler) Stop() {
+	s.stop()
 	s.cron.Stop()
 	log.Println("Scheduler stopped")
 }

@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"sort"
@@ -294,12 +295,8 @@ func (r *OtelMetricRepository) LatestValuesByObservedService(since time.Time) ([
 }
 
 // DeleteOlderThan removes metric points older than the cutoff.
-func (r *OtelMetricRepository) DeleteOlderThan(cutoff time.Time) (int64, error) {
-	result, err := DB.Exec(`DELETE FROM otel_metrics WHERE created_at < ?`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+func (r *OtelMetricRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	return deleteBefore(ctx, "otel_metrics", "created_at", cutoff)
 }
 
 func otelMetricScope(f *models.OtelMetricFilter) (string, []interface{}) {

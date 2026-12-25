@@ -345,7 +345,7 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
   noServerList: boolean;
   monitorsUnknown: boolean;
 }) {
-  // 대표 업타임은 90일이다(DESIGN.md §4.7). 보조 줄은 그 모니터의 이름과 24시간 업타임이다.
+  // 대표 업타임은 90일이다(DESIGN.md §4.7). 보조 줄은 그 모니터의 이름과 24시간 업타임이고, 기록이 90일보다 짧으면 며칠의 값인지도 적는다.
   const lowestMonitor = monitors.reduce<UptimeMonitor | undefined>((lowest, monitor) =>
     monitor.uptime90d !== undefined && (lowest?.uptime90d === undefined || monitor.uptime90d < lowest.uptime90d) ? monitor : lowest, undefined);
   const minUptime = lowestMonitor?.uptime90d;
@@ -364,7 +364,8 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
       <ServersCard rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />
       <StatCard label="최저 업타임 · 90일"
         value={monitorsUnknown ? '-' : minUptime === undefined ? <NoValue reason={monitors.length === 0 ? '업타임 모니터 없음' : '아직 체크 기록 없음'} /> : minUptime.toFixed(2)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
-        detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${lowestMonitor.uptime.toFixed(2)}%` : null].filter(Boolean).join(' · ') || undefined} />
+        detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${lowestMonitor.uptime.toFixed(2)}%` : null,
+          lowestMonitor?.uptimeDays !== undefined && lowestMonitor.uptimeDays < 90 ? `기록 ${lowestMonitor.uptimeDays}/90일` : null].filter(Boolean).join(' · ') || undefined} />
       {/* 라벨이 앱 로그로 가는 링크다. 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(::before).
           시간별 막대는 없다: 수치 카드에는 그림을 넣지 않고, 정상 화면에서 유일한 빨강이 그 막대였다(§4.8, 진단 F3). */}
       <StatCard label={<Link to={ALL_LOGS_PATH} className="relative inline-flex items-center gap-0.5 hover:text-text hover:underline hover:underline-offset-4 before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그 · 24시간<ChevronRight aria-hidden="true" className="size-3.5" /></Link>}

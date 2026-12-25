@@ -98,8 +98,8 @@ Expired data is deleted every day at midnight UTC.
 When you shorten a retention period, older data is deleted at the next midnight and cannot be recovered.
 
 - **`EVERYUP_RETENTION_METRICS`** · default `7d`\
-  Uptime check records. Despite its name, this does not apply to metrics; their retention is
-  `SYSTEMMETRICS` and `OTELMETRICSDAYS` below.
+  Individual uptime check records. Despite its name, this does not apply to metrics; their retention is
+  `SYSTEMMETRICS` and `OTELMETRICSDAYS` below. Uptime is calculated for up to 90 days regardless of this setting.
 - **`EVERYUP_RETENTION_LOGS`** · default `3d`\
   Logs
 - **`EVERYUP_RETENTION_SYSTEMMETRICS`** · default `7d`\
@@ -114,6 +114,10 @@ When you shorten a retention period, older data is deleted at the next midnight 
   Audit log (days). Settings offers 30, 90, and 180 days, and 1 year.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · default `7`\
   OTLP metrics (days)
+
+Each uptime monitor's check count, success count, and response times are combined per hour and kept for 100 days, and this
+period cannot be changed. The 30- and 90-day uptime and the 90-day bars are calculated from these hourly values, so uptime
+stays the same after the individual records are deleted. Deleting a monitor deletes its hourly values too.
 
 Container status history is kept for 100 days, and this period cannot be changed. Container uptime and outage history are
 calculated from it. The history of containers that no longer exist and of disconnected Docker environments is also

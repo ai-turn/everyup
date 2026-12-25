@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -105,7 +106,7 @@ func TestServiceHistoryRetentionBoundary(t *testing.T) {
 			}
 			addCheck(t, agent, key, at)
 		}
-		deleted, err := repo.DeleteServiceHistoryBefore(cutoff)
+		deleted, err := repo.DeleteServiceHistoryBefore(context.Background(), cutoff)
 		if err != nil {
 			t.Fatalf("DeleteServiceHistoryBefore: %v", err)
 		}
@@ -199,7 +200,7 @@ func TestServiceHistoryRetentionKeepsScreens(t *testing.T) {
 		return out
 	}
 	before := screens(repo)
-	deleted, err := repo.DeleteServiceHistoryBefore(now.Add(-database.ServiceHistoryRetention))
+	deleted, err := repo.DeleteServiceHistoryBefore(context.Background(), now.Add(-database.ServiceHistoryRetention))
 	if err != nil || deleted == 0 {
 		t.Fatalf("deleted %d, err %v", deleted, err)
 	}
@@ -261,18 +262,18 @@ func TestServiceHistoryRetentionResumes(t *testing.T) {
 		WHEN (SELECT COUNT(*) FROM agent_service_history) <= 700 BEGIN SELECT RAISE(ABORT, 'disk trouble'); END`); err != nil {
 		t.Fatal(err)
 	}
-	first, err := repo.DeleteServiceHistoryBefore(cutoff)
+	first, err := repo.DeleteServiceHistoryBefore(context.Background(), cutoff)
 	if err == nil || first == 0 || first >= old {
 		t.Fatalf("interrupted run deleted %d, err %v", first, err)
 	}
 	if _, err := database.DB.Exec(`DROP TRIGGER stop`); err != nil {
 		t.Fatal(err)
 	}
-	second, err := repo.DeleteServiceHistoryBefore(cutoff)
+	second, err := repo.DeleteServiceHistoryBefore(context.Background(), cutoff)
 	if err != nil || first+second != old {
 		t.Fatalf("runs deleted %d + %d of %d, err %v", first, second, old, err)
 	}
-	if again, err := repo.DeleteServiceHistoryBefore(cutoff); err != nil || again != 0 {
+	if again, err := repo.DeleteServiceHistoryBefore(context.Background(), cutoff); err != nil || again != 0 {
 		t.Fatalf("third run deleted %d, err %v", again, err)
 	}
 }

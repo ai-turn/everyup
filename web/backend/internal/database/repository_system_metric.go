@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"math"
 	"strings"
@@ -256,12 +257,6 @@ func (r *SystemMetricRepository) GetLatestByHost(hostID string) (*models.SystemM
 }
 
 // DeleteOld deletes system metrics older than the specified duration
-func (r *SystemMetricRepository) DeleteOld(retention time.Duration) (int64, error) {
-	result, err := DB.Exec(`
-		DELETE FROM system_metrics WHERE created_at < ?
-	`, time.Now().Add(-retention))
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+func (r *SystemMetricRepository) DeleteOld(ctx context.Context, retention time.Duration) (int64, error) {
+	return deleteBefore(ctx, "system_metrics", "created_at", time.Now().Add(-retention))
 }

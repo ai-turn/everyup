@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ func TestApiRequestRetention_14Days(t *testing.T) {
 	repo := database.NewApiRequestRepository()
 
 	now := time.Now()
-	old := now.Add(-15 * 24 * time.Hour) // 15 days ago — must be deleted
+	old := now.Add(-15 * 24 * time.Hour)   // 15 days ago — must be deleted
 	recent := now.Add(-1 * 24 * time.Hour) // 1 day ago  — must survive
 
 	reqs := []models.ApiRequest{
@@ -30,7 +31,7 @@ func TestApiRequestRetention_14Days(t *testing.T) {
 
 	// Apply 14-day cutoff (same formula as the cleanup worker).
 	cutoff := now.Add(-14 * 24 * time.Hour)
-	affected, err := repo.DeleteOlderThan(cutoff)
+	affected, err := repo.DeleteOlderThan(context.Background(), cutoff)
 	if err != nil {
 		t.Fatalf("DeleteOlderThan: %v", err)
 	}
