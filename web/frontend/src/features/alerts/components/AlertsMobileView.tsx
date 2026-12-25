@@ -12,7 +12,7 @@ import type { ListView } from '../../../components/common/ListViewToggle';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
-import type { NotificationChannel, NotificationChannelHealth, AlertRule, NotificationStats } from '../../../services/api';
+import type { NotificationChannel, NotificationChannelHealth, AlertRule } from '../../../services/api';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
 import { alertTargetName, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, categoryLabel, compactTrigger, compareRuleStatus, ruleCategory, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import { RuleTargetLink } from './RuleTargetName';
@@ -23,7 +23,7 @@ import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
 import { NoChannelsNotice, TargetFilterLine, TargetRulesEmpty } from './AlertRulesTab';
-import { HistorySummary, NotificationHistoryTab } from './NotificationHistoryTab';
+import { NotificationHistoryTab } from './NotificationHistoryTab';
 import { BellOff, Funnel, ListChecks, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 import { ViewerLock } from '../../../components/common/ViewerLock';
@@ -35,7 +35,6 @@ interface AlertsMobileViewProps {
   channelHealth: Record<string, NotificationChannelHealth>;
   rules: AlertRule[];
   alertTarget?: AlertTarget | null;
-  stats: NotificationStats | null;
   isLoading: boolean;
   rulesLoading: boolean;
   activeTab: MobileTab;
@@ -53,14 +52,14 @@ interface AlertsMobileViewProps {
   togglingIds: Set<string>;
   testingIds: Set<string>;
   testResults: Record<string, ChannelTestOutcome>;
-  errors: { channels: string | null; rules: string | null; stats: string | null };
-  onRetry: { channels: () => void; rules: () => void; stats: () => void };
+  errors: { channels: string | null; rules: string | null };
+  onRetry: { channels: () => void; rules: () => void };
 }
 
 const TAB_PREFIX = 'alerts-mobile';
 
 export function AlertsMobileView(props: AlertsMobileViewProps) {
-  const { channels, rules, alertTarget, stats, activeTab, setActiveTab, onAddChannel, onAddRule, errors, onRetry, isLoading, rulesLoading } = props;
+  const { channels, rules, alertTarget, activeTab, setActiveTab, onAddChannel, onAddRule, errors, isLoading, rulesLoading } = props;
   const { view, setView } = useListView();
 
   // 데스크톱 표의 기본 정렬과 같게 발동 순(발동 중 → 최근 발동 → 심각도 → 증상 먼저)으로 둔다.
@@ -138,11 +137,6 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
       </div>
 
       <div role="tabpanel" id={tabPanelId(TAB_PREFIX, activeTab)} aria-labelledby={tabId(TAB_PREFIX, activeTab)} className="page-stack">
-        {/* 7일 발송 요약 — 발송 이력 탭의 머리다(데스크톱과 같은 띠). */}
-        {activeTab === 'history' && errors.stats && <LoadErrorBanner title="7일 발송 요약을 불러오지 못했습니다" message={errors.stats} onRetry={onRetry.stats} retryLabel="요약 다시 시도" />}
-        {/* 요약에는 `실패만 보기`를 두지 않는다: 바로 아래 `실패` 칩이 같은 일을 하는 44px 조작이다(디자인 점검 K). */}
-        {activeTab === 'history' && !errors.stats && <HistorySummary stats={stats} />}
-
         {activeTab === 'channels' && <MobileChannelsPanel {...props} view={view} />}
         {activeTab === 'rules' && <MobileRulesPanel {...props} view={view} targetRules={targetRules} category={category} setCategory={setCategory} />}
         {/* 발송 이력은 데스크톱과 같은 목록이다: 검색·유형·채널·기간(필터 버튼 아래로 접힘), 상태 칩, 쪽 넘김. 예전 모바일은 최근 30건만 보였다. */}

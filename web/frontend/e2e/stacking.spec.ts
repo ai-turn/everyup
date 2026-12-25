@@ -73,7 +73,6 @@ test.describe('toasts', () => {
     const state = await uptimeFixture(page);
     const rule = { id: 'r1', name: 'CPU 과부하', type: 'resource', metric: 'cpu', operator: 'gt', threshold: 90, duration: 5, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 300, channelIds: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     state.responses.set('GET /alert-rules', [rule]);
-    state.responses.set('GET /notification-history/stats', null);
     state.failures.set('GET /alert-rules/r1', 500);
     state.failures.set('POST /alert-rules', 500);
     await page.goto('./alerts?tab=rules');

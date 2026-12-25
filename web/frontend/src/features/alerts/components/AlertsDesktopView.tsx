@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
+import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
 import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
@@ -15,7 +15,7 @@ import { AlertRulesTab, type RuleAddRequest } from './AlertRulesTab';
 import { ChannelForm } from './ChannelForm';
 import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
-import { HistorySummary, NotificationHistoryTab } from './NotificationHistoryTab';
+import { NotificationHistoryTab } from './NotificationHistoryTab';
 import { LoadingState } from './LoadingState';
 import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { LoadErrorBanner } from '../../../components/common';
@@ -23,7 +23,6 @@ import type {
   NotificationChannel,
   NotificationChannelHealth,
   AlertRule,
-  NotificationStats,
 } from '../../../services/api';
 import { getChannelStyle, getChannelSubtitle } from '../utils/channelMeta';
 import type { AlertTarget } from '../alertTarget';
@@ -38,13 +37,10 @@ interface AlertsDesktopViewProps {
   channels: NotificationChannel[];
   channelHealth: Record<string, NotificationChannelHealth>;
   rules: AlertRule[];
-  stats: NotificationStats | null;
   isLoading: boolean;
   rulesLoading: boolean;
   channelsError: string | null;
   rulesError: string | null;
-  statsError: string | null;
-  onRetryStats: () => void;
   onRetryChannels: () => void;
   onReloadRules: () => void;
   onToggleRule: (id: string) => void;
@@ -68,13 +64,10 @@ export function AlertsDesktopView({
   channels,
   channelHealth,
   rules,
-  stats,
   isLoading,
   rulesLoading,
   channelsError,
   rulesError,
-  statsError,
-  onRetryStats,
   onRetryChannels,
   onReloadRules,
   onToggleRule,
@@ -94,6 +87,7 @@ export function AlertsDesktopView({
   onAddRule,
 }: AlertsDesktopViewProps) {
   const { view, setView } = useListView();
+  const [nothingSent, setNothingSent] = useState(false);
   const channelForm = useChannelFormPanel(onChannelsChanged, isLoading ? null : channels, Boolean(channelsError));
 
   const selectTab = setActiveTab;
@@ -123,23 +117,17 @@ export function AlertsDesktopView({
         <div className="min-w-0 flex-1">
           <Tabs items={tabs} active={activeTab} onChange={selectTab} ariaLabel="알림" idPrefix="alerts" />
         </div>
-        {/* 바꿀 목록이 없으면(규칙·채널 0개, 7일 발송 0건) 보기 전환을 두지 않는다. 이력은 이력 탭이 검색 줄을 숨기는 조건과 같다. */}
+        {/* 바꿀 목록이 없으면(규칙·채널 0개, 7일 발송 0건) 보기 전환을 두지 않는다. 이력은 이력 탭이 검색 줄을 숨길 때 알려 준다. */}
         {!(activeTab === 'channels' && !isLoading && channels.length === 0) && !(activeTab === 'rules' && !rulesLoading && rules.length === 0)
-          && !(activeTab === 'history' && !isLoading && channels.length === 0 && stats && stats.totalSent + stats.totalFailed === 0) && <ListViewToggle view={view} onChange={setView} />}
+          && !(activeTab === 'history' && nothingSent) && <ListViewToggle view={view} onChange={setView} />}
       </div>
 
       {/* Tab Content. 채널 폼은 규칙·이력 탭의 `채널 추가`도 연다. */}
       {channelForm.panel}
       <div role="tabpanel" id={tabPanelId('alerts', activeTab)} aria-labelledby={tabId('alerts', activeTab)} className="page-stack">
         {activeTab === 'history' ? (
-          <>
-            {/* 7일 발송 요약은 발송 이력의 머리다 — 탭 위에 있으면 규칙·채널 탭에서도 표보다 먼저, 더 크게 섰다. */}
-            {statsError
-              ? <LoadErrorBanner title="7일 발송 요약을 불러오지 못했습니다" message={statsError} onRetry={onRetryStats} retryLabel="요약 다시 시도" />
-              : <HistorySummary stats={stats} />}
-            <NotificationHistoryTab channels={channels} rules={rules}
-              noChannels={!isLoading && !channelsError && channels.length === 0} onAddChannel={() => channelForm.open()} />
-          </>
+          <NotificationHistoryTab channels={channels} rules={rules} onNothingSentChange={setNothingSent}
+            noChannels={!isLoading && !channelsError && channels.length === 0} onAddChannel={() => channelForm.open()} />
         ) : activeTab === 'channels' ? (
           <>
             {channelsError && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channelsError} onRetry={onRetryChannels} />}
@@ -175,7 +163,7 @@ function useChannelFormPanel(onSaved: () => void, channels: NotificationChannel[
   const [submitting, setSubmitting] = useState(false);
 
   // 주소의 채널은 상태로 옮기지 않고 그대로 연다(닫을 때 주소에서 지운다).
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const editId = params.get('edit');
   const urlChannel = editId && channels ? channels.find(channel => channel.id === editId) : undefined;
   const clearEdit = () => setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });

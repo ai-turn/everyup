@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../utils/errors';
-import { api, type NotificationChannel, type AlertRule, type NotificationStats, type NotificationChannelHealth } from '../../services/api';
+import { api, type NotificationChannel, type AlertRule, type NotificationChannelHealth } from '../../services/api';
 import { AlertsDesktopView } from '../../features/alerts/components/AlertsDesktopView';
 import { AlertsMobileView } from '../../features/alerts/components/AlertsMobileView';
 import { useIsMobile } from '../../hooks/useMediaQuery';
@@ -49,7 +49,6 @@ export function AlertsPage() {
   const [activeTab, setActiveTab] = useState<TabType>(() => parseTabParam(searchParams.get('tab')));
   const [channels, setChannels] = useState<NotificationChannel[]>([]);
   const [rules, setRules] = useState<AlertRule[]>([]);
-  const [stats, setStats] = useState<NotificationStats | null>(null);
   const [channelHealth, setChannelHealth] = useState<Record<string, NotificationChannelHealth>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [rulesLoading, setRulesLoading] = useState(true);
@@ -61,7 +60,6 @@ export function AlertsPage() {
   const [testResults, setTestResults] = useState<Record<string, ChannelTestOutcome>>({});
   const [channelsError, setChannelsError] = useState<string | null>(null);
   const [rulesError, setRulesError] = useState<string | null>(null);
-  const [statsError, setStatsError] = useState<string | null>(null);
   const [ruleAddRequest, setRuleAddRequest] = useState<RuleAddRequest | null>(null);
   const [mobileRuleInitial, setMobileRuleInitial] = useState<AlertRuleFormInitial | undefined>(undefined);
   // 모바일 규칙 카드의 수정·삭제(A-06). 수정은 목록 행에 없는 channelIds까지 받으려고 규칙을 다시 읽는다.
@@ -106,23 +104,10 @@ export function AlertsPage() {
     }
   };
 
-  // 발송 요약을 못 읽으면 0건이라고 말하지 않는다 — 탭 수와 요약 자리에 실패를 보인다(H5).
-  const loadStats = async () => {
-    setStatsError(null);
-    try {
-      const data = await api.getNotificationHistoryStats(7);
-      setStats(data);
-    } catch (error) {
-      setStats(null);
-      setStatsError(getErrorMessage(error));
-    }
-  };
-
   useEffect(() => {
     loadChannels();
     loadChannelHealth();
     loadRules();
-    loadStats();
   }, []);
 
   useEffect(() => {
@@ -302,7 +287,6 @@ export function AlertsPage() {
           channelHealth={channelHealth}
           rules={rules}
           alertTarget={alertTarget}
-          stats={stats}
           isLoading={isLoading}
           rulesLoading={rulesLoading}
           activeTab={activeTab}
@@ -320,8 +304,8 @@ export function AlertsPage() {
           togglingIds={togglingIds}
           testingIds={testingIds}
           testResults={testResults}
-          errors={{ channels: channelsError, rules: rulesError, stats: statsError }}
-          onRetry={{ channels: refreshChannels, rules: loadRules, stats: loadStats }}
+          errors={{ channels: channelsError, rules: rulesError }}
+          onRetry={{ channels: refreshChannels, rules: loadRules }}
         />
         <FormSidePanel
           open={mobileRuleFormOpen}
@@ -355,13 +339,10 @@ export function AlertsPage() {
         channels={channels}
         channelHealth={channelHealth}
         rules={rules}
-        stats={stats}
         isLoading={isLoading}
         rulesLoading={rulesLoading}
         channelsError={channelsError}
         rulesError={rulesError}
-        statsError={statsError}
-        onRetryStats={() => void loadStats()}
         onRetryChannels={refreshChannels}
         onReloadRules={() => void loadRules()}
         onToggleRule={handleToggleRule}

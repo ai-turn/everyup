@@ -28,7 +28,6 @@ import type {
   NotificationChannel,
   CreateNotificationChannelData,
   NotificationHistory,
-  NotificationStats,
   AppSettings,
   ApiRequest,
   ApiRequestCount,
@@ -254,18 +253,6 @@ function scenarioHistory(scenario: MockScenario): NotificationHistory[] {
   if (scenario === 'empty') return [];
   const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
   return scenario === 'normal' ? historyItems.filter(row => row.createdAt < hourAgo) : historyItems;
-}
-
-function mockNotificationStats(scenario: MockScenario): NotificationStats {
-  const rows = scenarioHistory(scenario);
-  const sent = rows.filter(row => row.status === 'sent');
-  return {
-    totalSent: sent.length,
-    totalFailed: rows.length - sent.length,
-    successRate: rows.length ? sent.length / rows.length * 100 : 0,
-    byChannel: rows.length ? Object.fromEntries(mockChannels.map(channel => [channel.name, sent.filter(row => row.channelId === channel.id).length])) : {},
-    byAlertType: rows.length ? Object.fromEntries(['resource', 'endpoint', 'api_request', 'otel_metric', 'log', 'system'].map(type => [type, sent.filter(row => row.alertType === type).length])) : {},
-  };
 }
 
 // ?? API Requests ??????????????????????????????????????????????????????????????
@@ -2383,7 +2370,6 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         lastTriggeredAt: history.find(row => row.ruleId === rule.id)?.createdAt })) as T;
   }
 
-  if (endpoint.startsWith('/notification-history/stats')) return mockNotificationStats(scenario) as T;
   if (endpoint.startsWith('/notification-history')) {
     const query = new URLSearchParams(endpoint.split('?')[1]);
     const rows = scenarioHistory(scenario).filter(row =>

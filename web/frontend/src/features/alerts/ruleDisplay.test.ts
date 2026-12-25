@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, AlertRule, ConnectedAgent, Server } from '../../services/api';
 import {
   alertTargetName, categoryChipOptions, compactTrigger, containerLabel, directTargetLabel, evaluationSummary,
-  compareRuleStatus, historyStatus, joinTargetParts, ruleCategory, ruleOfAlert, summarize, targetParts, type TargetNames,
+  compareRuleStatus, historyStatus, joinTargetParts, ruleCategory, ruleOfAlert, targetParts, type TargetNames,
 } from './ruleDisplay';
 
 const rule = (patch: Partial<AlertRule>): AlertRule => ({
@@ -105,25 +105,6 @@ describe('condition text', () => {
     expect(evaluationSummary(rule({ type: 'request', metric: 'error_rate', duration: 60, cooldown: 90 })))
       .toBe('최근 1시간 구간을 1분마다 평가\u00a0·\u00a01분 30초 쿨다운');
     expect(evaluationSummary(rule({ duration: 5, cooldown: 3600 }))).toBe('5분 동안 지속\u00a0·\u00a01시간 쿨다운');
-  });
-});
-
-describe('summarize', () => {
-  it('has no rate and no bar before stats arrive', () => {
-    expect(summarize(null)).toEqual({ totalSent: 0, totalFailed: 0, successRate: null, rateTone: null });
-  });
-
-  it('has no rate when nothing was sent, instead of 0%', () => {
-    expect(summarize({ totalSent: 0, totalFailed: 0, successRate: 0, byChannel: {}, byAlertType: {} }).successRate).toBeNull();
-  });
-
-  it('grades the rounded rate', () => {
-    const tone = (successRate: number) => summarize({ totalSent: 1, totalFailed: 0, successRate, byChannel: {}, byAlertType: {} }).rateTone;
-    expect(tone(94.5)).toBe('healthy');
-    expect(tone(94.4)).toBe('warn');
-    expect(tone(80)).toBe('warn');
-    expect(tone(79.4)).toBe('error');
-    expect(tone(0)).toBe('error');
   });
 });
 

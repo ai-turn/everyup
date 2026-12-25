@@ -24,8 +24,7 @@ for (const width of [1440]) {
     page.on('pageerror', error => errors.push(error.message));
     for (const [route, title, label] of menus) {
       await page.goto(`./${route}${route.includes('?') ? '&' : '?'}view=unexpected`);
-      // 목록 메뉴의 제목은 개수를 단다(`서버 13`, DESIGN.md §3.4).
-      await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${title}( \\d+)?$`) })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
       const toggle = page.getByRole('group', { name: '보기 방식', exact: true });
       const table = page.getByRole('table', { name: label, exact: true });
       const main = page.locator('main');
@@ -84,7 +83,7 @@ test('notification cards preserve the current page and filter without fetching a
       const offset = Number(url.searchParams.get('offset') ?? 0);
       const limit = Number(url.searchParams.get('limit') ?? 25);
       data = { total: 60, items: Array.from({ length: Math.min(limit, 60 - offset) }, (_, index) => ({ id: offset + index + 1, channelId: 'channel-1', channelName: 'Test Slack', channelType: 'slack', alertType: 'system', message: `Record #${offset + index + 1}`, status: 'sent', severity: 'info', retryCount: 0, createdAt: new Date().toISOString() })) };
-    } else if (path === '/notification-history/stats') data = { totalSent: 60, totalFailed: 0, successRate: 100 };
+    }
     await route.fulfill({ json: { success: true, data } });
   });
   await page.goto(`${API_URL}alerts?tab=history`);
@@ -95,7 +94,7 @@ test('notification cards preserve the current page and filter without fetching a
   const requests = historyRequests.length;
   await page.getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
   await expect(page.getByText('Record #26', { exact: true })).toBeVisible();
-  await expect(page.getByText('총 60건 중 26~50', { exact: true })).toBeVisible();
+  await expect(page.getByText('발송 60건 중 26~50', { exact: true })).toBeVisible();
   expect(historyRequests.length).toBe(requests);
   await page.getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '표', exact: true }).click();
   await expect(table.getByText('Record #26', { exact: true })).toBeVisible();
