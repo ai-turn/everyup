@@ -14,8 +14,8 @@ import { SeverityBadge } from './SeverityBadge';
 import { api, type NotificationChannel } from '../../../services/api';
 import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
 import {
-    ALL_TARGETS_LABEL, CATEGORY_METRIC_CHOICES, METRIC_LABELS, deliveredChannels, directSignalFor, formTargetLabel,
-    isServiceCategory, messageVariables, numberField, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
+    CATEGORY_METRIC_CHOICES, METRIC_LABELS, allTargetsLabel, deliveredChannels, directSignalFor, formTargetLabel,
+    isOutageMetric, isServiceCategory, messageVariables, numberField, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
 } from '../alertRuleModel';
 
 interface StepProps {
@@ -97,7 +97,7 @@ function ServiceTargetSelect({ form, values, revalidate, names, ...aria }: StepP
     const certOnly = metric === 'cert_days_left';
     // Docker 호스트도 서버라(ADR 0012) 컨테이너 앞의 이름도 서버 이름이다.
     const docker = certOnly ? [] : names.agentServices.map(svc => ({ value: `${svc.agentId}:::${svc.key}`, label: containerLabel(svc, names.agents, names.servers) })).sort(byLabel);
-    const monitors = isEndpoint ? names.uptimeMonitors.filter(monitor => !certOnly || monitor.type === 'http') : [];
+    const monitors = isEndpoint && metric !== 'container_down' ? names.uptimeMonitors.filter(monitor => !certOnly || monitor.type === 'http') : [];
     const direct = [...(signal ? names.directServices.filter(service => service.signals.includes(signal)) : []), ...monitors]
         .map(target => ({ value: `direct:::${target.id}`, label: directTargetLabel(target, names.servers) })).sort(byLabel);
 
@@ -120,7 +120,7 @@ function ServiceTargetSelect({ form, values, revalidate, names, ...aria }: StepP
             onChange={e => select(e.target.value)}
         >
             {unset && <option value={UNSET}>대상 선택</option>}
-            <option value="">{category === 'request' ? '대상 선택' : ALL_TARGETS_LABEL[category]}</option>
+            <option value="">{category === 'request' ? '대상 선택' : allTargetsLabel(category, metric)}</option>
             {currentOption(value, [...docker, ...direct], values, names)}
             {targetGroups(docker, direct)}
         </Select>
@@ -139,7 +139,7 @@ function ResourceTargetSelect({ form, values, revalidate, names, ...aria }: Step
             onChange={e => { form.setValue('targetUnset', false); form.setValue('agentId', e.target.value); form.setValue('serviceKey', '', revalidate); }}
         >
             {values.targetUnset && <option value={UNSET}>대상 선택</option>}
-            <option value="">{ALL_TARGETS_LABEL.resource}</option>
+            <option value="">{allTargetsLabel('resource', values.metric)}</option>
             {currentOption(value, [...docker, ...direct], values, names)}
             {targetGroups(docker, direct)}
         </Select>
@@ -310,13 +310,14 @@ function DurationField({ form, values }: StepProps) {
         );
     }
     const isEndpoint = category === 'endpoint';
+    const noReport = values.metric === 'no_report';
     return (
         <Field
             htmlFor="rule-duration"
-            label={isEndpoint ? '연속 체크 횟수' : category === 'request' ? '평가 구간 (분)' : '지속 시간 (분)'}
+            label={noReport ? '보고가 없는 시간 (분)' : isEndpoint ? '연속 체크 횟수' : category === 'request' ? '평가 구간 (분)' : '지속 시간 (분)'}
             error={errors.duration?.message}
             // 범위는 입력하기 전에 보인다. 틀린 뒤의 오류로 처음 알게 하지 않는다.
-            hint={isEndpoint ? '1~20회 연속으로 맞으면 보냅니다' : '1~60분'}
+            hint={isEndpoint ? '1~20회 연속으로 맞으면 보냅니다' : noReport ? '2~60분' : '1~60분'}
         >
             <Input
                 id="rule-duration"
@@ -333,6 +334,19 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
     const { form, values, onApplyRecommended } = props;
     const { errors } = form.formState;
     const category = values.ruleCategory;
+    // 견줄 값이 없는 지표는 시간·횟수 하나만 정한다. 알리지 않는 경우는 고를 수 없으므로 문장으로 말한다.
+    if (isOutageMetric(values.metric)) {
+        return (
+            <FormStep n={2} title="조건">
+                <div className="max-w-60"><DurationField {...props} /></div>
+                <p className="type-body text-text-muted">
+                    {values.metric === 'no_report'
+                        ? '한 번 알리고, 다시 보고하면 복구를 알립니다. 한 번도 보고하지 않은 서버는 알리지 않습니다.'
+                        : '한 번 알리고, 다시 실행되면 복구를 알립니다. 처음부터 멈춰 있던 컨테이너와 정상 종료한 컨테이너(종료 코드 0)는 알리지 않습니다.'}
+                </p>
+            </FormStep>
+        );
+    }
     return (
         <FormStep n={2} title="조건">
             {/* 연산자는 80px, 값은 남는 폭이다. 횟수·기간은 좁으면 다음 줄 전체를 쓴다. 첫 열이 auto면 아래 줄의 횟수 칸
@@ -457,6 +471,7 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
  */
 function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
     const { errors } = form.formState;
+    if (values.metric === 'no_report') return null;
     if (values.ruleCategory === 'resource' || values.ruleCategory === 'request') {
         return <p className="type-caption text-text-muted">장애를 확인하면 복구될 때까지 쿨다운마다 다시 보내지 않습니다.</p>;
     }

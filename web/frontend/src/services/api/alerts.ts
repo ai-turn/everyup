@@ -6,7 +6,7 @@ const TEST_SEND_TIMEOUT_MS = 30_000;
 // --- Alert Rule Types ---
 
 export type AlertRuleType = 'resource' | 'service' | 'log' | 'system' | 'request';
-export type AlertMetric = 'cpu' | 'memory' | 'disk' | 'status_change' | 'http_status' | 'response_time' | 'log_level' | 'api_status_code' | 'otel_metric' | 'error_rate' | 'latency_p95' | 'latency_p99' | 'cert_days_left';
+export type AlertMetric = 'cpu' | 'memory' | 'disk' | 'status_change' | 'http_status' | 'response_time' | 'log_level' | 'api_status_code' | 'otel_metric' | 'error_rate' | 'latency_p95' | 'latency_p99' | 'cert_days_left' | 'no_report' | 'container_down';
 export type AlertOperator = 'gt' | 'lt' | 'gte' | 'lte' | 'eq';
 export type AlertSeverity = 'critical' | 'warning' | 'info';
 

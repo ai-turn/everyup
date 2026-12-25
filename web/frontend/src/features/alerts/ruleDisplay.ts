@@ -119,10 +119,10 @@ export function targetParts(rule: AlertRule, names: TargetNames): TargetParts {
     }
     // Request rules can also watch a whole Docker environment (API-created).
     if (rule.type === 'request' && rule.agentId) return found(agents.find(a => a.id === rule.agentId)?.name) ?? missingTarget(rule.agentId, names);
-    return { label: rule.type === 'log' ? '로그를 보내는 모든 대상' : rule.metric === 'otel_metric' ? '모든 대상' : '전체 업타임 대상' };
+    return { label: rule.type === 'log' ? '로그를 보내는 모든 대상' : rule.metric === 'otel_metric' ? '모든 대상' : rule.metric === 'container_down' ? '모든 컨테이너' : '전체 업타임 대상' };
   }
   if (rule.agentId) return found(infrastructureName(rule.agentId, names) ?? agents.find(a => a.id === rule.agentId)?.name) ?? missingTarget(rule.agentId, names);
-  return { label: '전체 인프라' };
+  return { label: rule.metric === 'no_report' ? '모든 서버' : '전체 인프라' };
 }
 
 /** 대상 필터 줄의 이름. */
@@ -185,6 +185,8 @@ const METRIC_LABELS: Record<string, string> = {
   error_rate: '오류율',
   latency_p95: '응답 시간 p95',
   latency_p99: '응답 시간 p99',
+  no_report: '보고 끊김',
+  container_down: '컨테이너 중지',
 };
 
 // 연산자별 서술어. 없는 연산자는 기호 표기로 폴백한다.
@@ -255,6 +257,8 @@ function conditionExpr(rule: AlertRule): string {
     return rule.operator === 'eq' ? `${level} 로그` : `${level} ${OPERATOR_WORDS[rule.operator] ?? rule.operator}`;
   }
   const metric = metricLabel(rule.metric);
+  // 끊겼는지, 멈췄는지만 보는 지표라 견주는 값이 없다.
+  if (rule.metric === 'no_report' || rule.metric === 'container_down') return metric;
   const value = thresholdValue(rule);
   const word = OPERATOR_WORDS[rule.operator];
   if (word) return `${metric} ${value} ${word}`;
@@ -293,6 +297,9 @@ export function evaluationSummary(rule: AlertRule): string {
   }
   if (rule.isSystem) {
     return '시스템에서 자동 평가';
+  }
+  if (rule.metric === 'no_report') {
+    return `${formatMinutes(rule.duration)} 동안 보고가 없으면 한 번 발송`;
   }
   return `${formatMinutes(rule.duration)} 동안 지속${DOT}${formatSeconds(rule.cooldown)} 쿨다운`;
 }

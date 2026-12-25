@@ -3,6 +3,8 @@ package alerter
 import (
 	"fmt"
 	"strings"
+
+	"github.com/aiturn/everyup/internal/models"
 )
 
 // Plain-text Korean wording shared by the webhook, email and ntfy channels.
@@ -47,7 +49,7 @@ func plainLines(n Notification) [][2]string {
 	rows := [][2]string{{"대상", name}}
 	if n.Metric != "" {
 		rows = append(rows, [2]string{"지표", n.Metric})
-		if n.AlertType != AlertTypeLog {
+		if n.AlertType != AlertTypeLog && n.Metric != string(models.AlertMetricContainerDown) { // down is not a number
 			rows = append(rows, [2]string{"현재 값", formatValue(n.Value)}, [2]string{"기준", formatValue(n.Threshold)})
 		}
 	}

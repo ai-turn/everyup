@@ -31,7 +31,7 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     await expect(status.getByRole('button', { name: /^발동 중/ })).toBeVisible();
     await page.getByRole('combobox', { name: '유형', exact: true }).click();
     await page.getByRole('option', { name: '인프라', exact: true }).click();
-    await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(4);
+    await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(5);
     const firing = status.getByRole('button', { name: /^발동 중/ });
     const count = Number((await firing.textContent())!.match(/(\d+)$/)![1]);
     await firing.click();

@@ -208,6 +208,7 @@
       "values": [
         "api_status_code",
         "cert_days_left",
+        "container_down",
         "cpu",
         "disk",
         "error_rate",
@@ -216,6 +217,7 @@
         "latency_p99",
         "log_level",
         "memory",
+        "no_report",
         "otel_metric",
         "response_time",
         "status_change"

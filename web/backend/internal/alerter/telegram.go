@@ -199,22 +199,21 @@ func (p *TelegramProvider) buildResourceMessage(n Notification) string {
 		severityText = "Warning"
 	}
 
-	metricName := strings.ToUpper(n.Metric)
-
+	metricLabel, currentValue, thresholdValue := resourceMetricDisplay(n)
 	return fmt.Sprintf(
 		"%s *Resource Alert \\[%s\\]*\n\n"+
 			"Host: %s\n"+
 			"Metric: %s\n"+
-			"Current: %.1f%%\n"+
-			"Threshold: %.1f%%\n"+
+			"Current: %s\n"+
+			"Threshold: %s\n"+
 			"Time: %s\n"+
 			"Message: %s",
 		severityEmoji,
 		severityText,
 		n.HostName,
-		metricName,
-		n.Value,
-		n.Threshold,
+		metricLabel,
+		currentValue,
+		thresholdValue,
 		n.Time.Format("2006-01-02 15:04:05"),
 		n.Message,
 	)

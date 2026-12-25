@@ -312,6 +312,7 @@ func (p *SlackProvider) buildResourcePayload(n Notification) map[string]interfac
 		severityEmoji = ":large_yellow_circle:"
 	}
 
+	metricLabel, currentValue, thresholdValue := resourceMetricDisplay(n)
 	return map[string]interface{}{
 		"username": ProductName,
 		"attachments": []map[string]interface{}{
@@ -341,15 +342,15 @@ func (p *SlackProvider) buildResourcePayload(n Notification) map[string]interfac
 							},
 							{
 								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Metric*\n%s", strings.ToUpper(n.Metric)),
+								"text": fmt.Sprintf("*Metric*\n%s", metricLabel),
 							},
 							{
 								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Current*\n%.1f%%", n.Value),
+								"text": fmt.Sprintf("*Current*\n%s", currentValue),
 							},
 							{
 								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Threshold*\n%.1f%%", n.Threshold),
+								"text": fmt.Sprintf("*Threshold*\n%s", thresholdValue),
 							},
 							{
 								"type": "mrkdwn",

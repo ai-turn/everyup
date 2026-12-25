@@ -145,4 +145,22 @@ test('a container dropped by the certificate metric asks for a target instead of
   await save.click();
   await expect.poll(() => state.requests.find((request) => request.method === 'POST' && request.path === '/alert-rules')?.body)
     .toMatchObject({ agentId: null, serviceKey: null, serviceId: null });
+
+  // 서버 보고 끊김은 연산자·임계값·쿨다운 없이 시간만 정한다.
+  await page.getByRole('button', { name: '규칙 추가' }).first().click();
+  await panel.getByRole('button', { name: '인프라', exact: true }).click();
+  await panel.getByRole('button', { name: '보고 끊김', exact: true }).click();
+  await expect(target).toHaveText('모든 서버');
+  await expect(panel.getByLabel('임계값')).toHaveCount(0);
+  await expect(panel.getByLabel('쿨다운 (초)')).toHaveCount(0);
+  await panel.getByLabel('규칙 이름').fill('서버 끊김');
+  const minutes = panel.getByLabel('보고가 없는 시간 (분)');
+  await expect(minutes).toHaveValue('5');
+  await minutes.fill('1');
+  await save.click();
+  await expect(minutes).toHaveAccessibleDescription(/2~60 사이로 입력하세요/);
+  await minutes.fill('10');
+  await save.click();
+  await expect.poll(() => state.requests.filter((request) => request.method === 'POST' && request.path === '/alert-rules')[1]?.body)
+    .toMatchObject({ type: 'resource', metric: 'no_report', duration: 10, agentId: null });
 });

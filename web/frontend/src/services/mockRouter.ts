@@ -163,6 +163,14 @@ const mockAlertRules: AlertRule[] = [
     createdAt: new Date(Date.now() - 14 * 86_400_000).toISOString(),
     updatedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
   },
+  // 처음부터 켜져 있는 두 규칙(백엔드 migrateV81).
+  ...([
+    ['preset-no-report', '서버 보고 끊김', 'resource', 'no_report', 5, 300],
+    ['preset-container-down', '컨테이너 중지', 'service', 'container_down', 3, 0],
+  ] as const).map(([id, name, type, metric, duration, cooldown]): AlertRule => ({
+    id, name, type, metric, operator: 'gte', threshold: 1, duration, severity: 'critical', isEnabled: true, isSystem: false, cooldown,
+    channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+  })),
   { id: 'orders-errors', name: 'Order API error rate', type: 'request', serviceId: 'observed_mock_orders', metric: 'error_rate', operator: 'gt', threshold: 5, duration: 5, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['3'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   { id: 'billing-queue', name: 'Billing queue backlog', type: 'service', serviceId: 'observed_mock_billing', metric: 'otel_metric', metricName: 'queue.messages.pending', metricUnit: '{message}', operator: 'gt', threshold: 100, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   // 데모 메트릭 기준(규칙 단위는 OTel 원본 단위: 초, 바이트, 비율). 판정은 표본으로 한다(metricHealth).
@@ -198,6 +206,7 @@ const historyMessages: Record<string, string> = {
   '3': '메모리 90% 초과 · 3분 지속',
   'orders-errors': '오류율 5% 초과 · 최근 5분',
   'rule_uptime_mock_checkout': 'HTTP 상태 400 이상 · 3회 연속',
+  'preset-container-down': '컨테이너 중지 · 3회 연속',
   'billing-queue': '대기 중인 메시지 > 100건 · 수신 즉시',
   'catalog-latency': '응답 시간 > 500 ms · 수신 즉시',
   'billing-memory': '프로세스 메모리 사용량 > 512 MiB · 수신 즉시',
@@ -210,11 +219,13 @@ const historyMessages: Record<string, string> = {
 const BREACH_MINUTES = { 'db-memory': 25, 'orders-errors': 23 };
 const breachStart = (ruleId: keyof typeof BREACH_MINUTES) => Date.now() - BREACH_MINUTES[ruleId] * 60_000;
 const dbBreachStart = breachStart('db-memory'), ordersBreachStart = breachStart('orders-errors');
+// payment-worker는 12분 전에 멈췄고(mockAgentIncidents), 30초마다 하는 체크가 3회 연속 실패한 때 알렸다.
+const CONTAINER_DOWN_MINUTES = 11;
 // 발송한 [규칙, 몇 분 전]. 최근 24시간은 차트의 초과 시각·장애 시작과 같아야 한다(메트릭은 demoData.test.ts가 표본과 비교한다).
 // 차트가 보이지 않는 하루 전부터는 나머지 규칙이 다섯 시간마다 돌아가며 발송한다.
 const olderRules = ['direct-infra-cpu', 'api-p99', '1', 'db-memory', '3', 'orders-errors', 'billing-queue'];
 const demoSends: [ruleId: string, minutesAgo: number, failed?: boolean][] = [
-  ['rule_uptime_mock_checkout', 6 - 1 / 60], ['worker-queue', 22], ['orders-errors', 23 - 1 / 60], ['catalog-latency', 25], ['db-memory', 25 - 1 / 60],
+  ['rule_uptime_mock_checkout', 6 - 1 / 60], ['preset-container-down', CONTAINER_DOWN_MINUTES], ['worker-queue', 22], ['orders-errors', 23 - 1 / 60], ['catalog-latency', 25], ['db-memory', 25 - 1 / 60],
   ['billing-memory', 35], ['pgbouncer-waiting', 170], ['billing-queue', 250], ['redis-memory', 815], ['2', 3 * 1440 - 1],
   ...Array.from({ length: 24 }, (_, i): [string, number, boolean] => [olderRules[i % olderRules.length], 26 * 60 + i * 300, i % 11 === 0]),
 ];
@@ -223,7 +234,8 @@ const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<Noti
   const rule = mockAlertRules.find(row => row.id === ruleId)!;
   const createdAt = new Date(Date.now() - minutesAgo * 60_000).toISOString();
   const incidentId = minutesAgo < 60 ? demoSendIncidents[ruleId] : undefined;
-  return rule.channelIds.map(channelId => {
+  // 채널을 고르지 않은 규칙은 켜진 채널 전체로 보낸다.
+  return (rule.channelIds.length ? rule.channelIds : mockChannels.filter(c => c.isEnabled).map(c => c.id)).map(channelId => {
     const channel = mockChannels.find(c => c.id === channelId) ?? mockChannels[0];
     return {
       ruleId, channelId: channel.id, channelName: channel.name, channelType: channel.type,
@@ -1477,6 +1489,7 @@ function firingRules(scenario: MockScenario): Record<string, string> {
   const outage = scenario !== 'empty' && outageApplies(outageMonitorId, scenario) && mockUptimeMonitors.some(monitor => monitor.id === outageMonitorId && monitor.isActive);
   return Object.fromEntries([
     ...activeBreaches(scenario).map(breach => [breach.ruleId, new Date(breach.start).toISOString()]),
+    ...(scenario !== 'normal' && scenario !== 'empty' ? [['preset-container-down', new Date(Date.now() - CONTAINER_DOWN_MINUTES * 60_000).toISOString()]] : []),
     ...(outage ? [['rule_uptime_mock_checkout', new Date(outageStart).toISOString()]] : []),
   ]);
 }

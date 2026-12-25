@@ -127,7 +127,7 @@ test('demo alert history speaks like the rules tab and matches each rule', () =>
     expect(row.message).not.toMatch(/\b(gt|gte|lt|lte)\b/);
     // 켜져 있고 그 채널로 보내는 규칙만 발송 기록을 남긴다.
     expect(rule.isEnabled).toBe(true);
-    expect(rule.channelIds).toContain(row.channelId);
+    if (rule.channelIds.length) expect(rule.channelIds).toContain(row.channelId);
   }
   for (const rule of rules) {
     const latest = rows.find(row => row.ruleId === rule.id);
@@ -177,10 +177,12 @@ test('container rollup, response time and events agree with each container', () 
 test('firing rules, their incidents and the history tell one story', () => {
   const firing = () => mockRouter<AlertRule[]>('/alert-rules').filter(rule => rule.firingSince);
   const recent = () => mockRouter<NotificationHistoryResponse>('/notification-history?limit=100').items.filter(row => Date.parse(row.createdAt) > Date.now() - 3_600_000);
-  expect(firing().map(rule => rule.id).sort()).toEqual(['db-memory', 'orders-errors', 'rule_uptime_mock_checkout']);
+  expect(firing().map(rule => rule.id).sort()).toEqual(['db-memory', 'orders-errors', 'preset-container-down', 'rule_uptime_mock_checkout']);
   for (const rule of firing()) {
     const sent = recent().find(row => row.ruleId === rule.id)!;
     expect(Math.abs(Date.parse(sent.createdAt) - Date.parse(rule.firingSince!)), rule.name).toBeLessThan(2000);
+    // 컨테이너의 장애는 컨테이너 상세가 보인다. 확인하는 화면이 없다.
+    if (rule.metric === 'container_down') continue;
     expect(mockRouter<{ rule?: string; targetName: string }>(`/incidents/${sent.incidentId}`).targetName, rule.name).toBeTruthy();
   }
   // 백엔드 평가기처럼 5분 창에 요청이 20건 이상일 때만 판정한다(request_evaluator.go).
