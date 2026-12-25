@@ -1,6 +1,6 @@
 import type { InviteInput, SessionUser, TeamUser, UserLink } from '../services/api/users';
 import { ApiError } from '../utils/errors';
-import { revokeDemoTokensOf } from './apiTokens';
+import { revokeDemoTokensOf, setDemoTokenCreatorRole } from './apiTokens';
 
 // 데모의 사용자 목록. 데모에는 로그인이 없어 보는 사람은 늘 첫 줄의 관리자다. 초대 링크(`/invite/demo-…`)는 이 탭 안에서만
 // 열리고, 수락하면 그 계정(대개 읽기 전용)으로 들어가 화면이 어떻게 달라지는지 볼 수 있다. 새로 고치면 처음으로 돌아간다.
@@ -32,12 +32,16 @@ const guardLastAdmin = (user: TeamUser) => {
   if (user.role === 'admin' && user.status === 'active' && activeAdmins(user.id) === 0) throw new ApiError('last admin', 'LAST_ADMIN', 409);
 };
 
+const dropLinks = (user: TeamUser, kind?: UserLink['kind']) => {
+  for (const [token, link] of links) if (link.userId === user.id && (!kind || link.kind === kind)) links.delete(token);
+};
+
 function issue(user: TeamUser, kind: UserLink['kind']): UserLink {
-  for (const [token, link] of links) if (link.userId === user.id && link.kind === kind) links.delete(token);
+  dropLinks(user, kind);
   const token = `demo-${kind}-${user.id}-${Math.random().toString(36).slice(2, 10)}`;
   links.set(token, { userId: user.id, kind });
   const expires = new Date(Date.now() + (kind === 'invite' ? 72 : 24) * 3_600_000).toISOString();
-  if (kind === 'invite') user.invite_expires_at = expires;
+  user[kind === 'invite' ? 'invite_expires_at' : 'reset_expires_at'] = expires;
   // 데모에는 EVERYUP_PUBLIC_URL이 없다. 실제 서버처럼 경로만 돌려준다.
   return { kind, path: `/${kind === 'invite' ? 'invite' : 'reset'}/${token}`, url: '', expires_at: expires };
 }
@@ -60,7 +64,7 @@ export function usersMock(endpoint: string, method: string, body: BodyInit | nul
     if (!input.password || input.password.length < 8) throw new ApiError('short', 'INVALID_INPUT', 400);
     links.delete(token);
     if (kind === 'invite' && input.name?.trim()) user.name = input.name.trim();
-    Object.assign(user, { status: 'active', invite_expires_at: null, last_login_at: new Date().toISOString() });
+    Object.assign(user, { status: 'active', invite_expires_at: null, reset_expires_at: null, last_login_at: new Date().toISOString() });
     return session(user);
   }
   if (endpoint === '/auth/password') return session(users[0]);
@@ -74,7 +78,7 @@ export function usersMock(endpoint: string, method: string, body: BodyInit | nul
       status: how === 'password' ? 'pending' : 'invited', must_change_password: how === 'password', last_login_at: null, created_at: new Date().toISOString(),
     };
     users.push(user);
-    return how === 'password' ? { user, temporary_password: 'demo-temporary-pw' } : { user, link: issue(user, 'invite') };
+    return how === 'password' ? { user, temporary_password: 'demo-temporary-pw', login_url: '' } : { user, link: issue(user, 'invite') };
   }
 
   const match = endpoint.match(/^\/users\/(\d+)(?:\/(role|disable|enable|link))?$/);
@@ -84,10 +88,12 @@ export function usersMock(endpoint: string, method: string, body: BodyInit | nul
     case 'role':
       if (input.role !== 'admin') guardLastAdmin(user);
       user.role = input.role;
+      setDemoTokenCreatorRole(user.id, user.role);
       return undefined;
     case 'disable':
       guardLastAdmin(user);
-      user.status = 'disabled';
+      Object.assign(user, { status: 'disabled', invite_expires_at: null, reset_expires_at: null });
+      dropLinks(user);
       revokeDemoTokensOf(user.id);
       return undefined;
     case 'enable':

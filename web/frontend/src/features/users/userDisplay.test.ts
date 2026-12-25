@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamUser } from '../../services/api/users';
-import { lastLoginLabel, linkCopy, remainingLabel, roleLabel, userStatus } from './userDisplay';
+import { hasOpenLink, lastLoginLabel, linkCopy, loginInfoCopy, remainingLabel, roleLabel, userStatus } from './userDisplay';
 
 const now = Date.parse('2026-12-02T12:00:00Z');
 const hoursFromNow = (h: number) => new Date(now + h * 3_600_000).toISOString();
@@ -35,6 +35,24 @@ describe('userDisplay', () => {
     expect(userStatus(user({ status: 'invited', invite_expires_at: hoursFromNow(5) }), now).expiry).toBe('soon');
     expect(userStatus(user({ status: 'invited', invite_expires_at: hoursFromNow(-1) }), now)).toMatchObject({ detail: '링크 만료됨', expiry: 'expired' });
     expect(userStatus(user({}), now)).toEqual({ label: '활성' }); // 평범한 상태에는 모양이 없다
+  });
+
+  it('knows whether a link already sent would be cut off', () => {
+    expect(hasOpenLink(user({ status: 'invited', invite_expires_at: hoursFromNow(5) }), now)).toBe(true);
+    expect(hasOpenLink(user({ status: 'invited', invite_expires_at: hoursFromNow(-1) }), now)).toBe(false);
+    expect(hasOpenLink(user({ reset_expires_at: hoursFromNow(5) }), now)).toBe(true);
+    expect(hasOpenLink(user({ reset_expires_at: hoursFromNow(-1) }), now)).toBe(false);
+    expect(hasOpenLink(user({}), now)).toBe(false);
+  });
+
+  it('copies the address, login ID and temporary password together', () => {
+    const result = { user: user({}), temporary_password: 'tmp-pw', login_url: '' };
+    expect(loginInfoCopy(result, 'http://localhost:3001/')).toMatchObject({
+      text: '접속 주소: http://localhost:3001/\n이메일: a@example.com\n임시 비밀번호: tmp-pw', localOnly: true,
+    });
+    expect(loginInfoCopy({ ...result, login_url: 'https://up.acme.dev' }, 'http://localhost:3001/')).toMatchObject({
+      text: expect.stringContaining('접속 주소: https://up.acme.dev\n'), localOnly: false,
+    });
   });
 
   it('shows recent logins as ago and older ones as a date', () => {

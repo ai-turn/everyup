@@ -30,6 +30,7 @@ type User struct {
 	LockedUntil        *time.Time `json:"-"`
 	LastLoginAt        *time.Time `json:"last_login_at"`
 	InviteExpiresAt    *time.Time `json:"invite_expires_at,omitempty"`
+	ResetExpiresAt     *time.Time `json:"reset_expires_at,omitempty"` // open password reset link
 	DisabledAt         *time.Time `json:"-"`
 	DeletedAt          *time.Time `json:"-"`
 	CreatedAt          time.Time  `json:"created_at"`

@@ -21,7 +21,8 @@ token from minting another token or changing accounts. A write from a read token
 `403 READ_ONLY_TOKEN`.
 
 A token acts for the person who created it and never exceeds that person's **current role**. If the admin
-who created a read-and-write token becomes read-only, the token only reads.
+who created a read-and-write token becomes read-only, the token only reads, and the list shows its scope as
+**읽기** (Read) with `만든 사람이 읽기 전용` (Creator is read-only).
 
 ## Creating a token
 
@@ -54,13 +55,14 @@ find it by that prefix. If you lose a token, revoke it and create a new one.
 The list shows the name and prefix (`eu_a1b2…9xyz`), scope, expiry, last use (time and IP) and creator.
 
 - **Expiry**: within 7 days of expiry the remaining days are shown; afterwards `만료됨` (Expired). From then on,
-  **다시 만들기** (Create again) in the **More** menu makes a new token with the same name and scope. The old token
+  **다시 만들기** (Create again) in the **More** menu makes a new token with the same name and scope, and preselects the expiry closest to the old token's. The old token
   is not cut off: it works until its own expiry, so switch to the new one before then. An expired token is refused
   with 401 but stays in the list; **목록에서 지우기** (Remove from list) clears it.
 - **Last use** is recorded when a request arrives with the token, at most **once a minute** to keep writes
   down.
 - **이름 바꾸기** (Rename) keeps the token value, scope and expiry; later records show the new name.
-- **폐기** (Revoke) refuses every request with the token at once (401). It cannot be undone.
+- **폐기** (Revoke) refuses every request with the token at once (401). It cannot be undone. If two tokens share a name,
+  tell them apart by the prefix in the confirmation.
 
 ## Automatic revocation
 

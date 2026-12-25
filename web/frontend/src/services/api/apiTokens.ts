@@ -12,6 +12,8 @@ export interface ApiToken {
   scope: ApiTokenScope;
   created_by: number;
   creator_name: string;
+  /** 만든 사람의 지금 역할. 읽기 전용이면 쓰기 토큰도 읽기만 된다. */
+  creator_role: string;
   /** null이면 만료되지 않는다. */
   expires_at: string | null;
   last_used_at: string | null;

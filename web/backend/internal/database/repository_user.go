@@ -40,17 +40,18 @@ const otherActiveAdmins = `(SELECT COUNT(*) FROM users o WHERE o.role = 'admin' 
 	AND o.disabled_at IS NULL AND o.password_hash != '' AND o.id != ?)`
 
 const userColumns = `u.id, u.username, u.name, u.password_hash, u.role, u.must_change_password, u.token_version,
-	u.failed_logins, u.locked_until, u.last_login_at, u.disabled_at, u.deleted_at, u.created_at, l.expires_at`
+	u.failed_logins, u.locked_until, u.last_login_at, u.disabled_at, u.deleted_at, u.created_at, l.expires_at, rl.expires_at`
 
-// The join adds the open invite's expiry; CreateLink keeps at most one open link per purpose.
+// The joins add when the open invite and reset links expire; CreateLink keeps at most one open link per purpose.
 const userFrom = ` FROM users u LEFT JOIN user_links l
-	ON l.user_id = u.id AND l.purpose = 'invite' AND l.used_at IS NULL`
+	ON l.user_id = u.id AND l.purpose = 'invite' AND l.used_at IS NULL
+	LEFT JOIN user_links rl ON rl.user_id = u.id AND rl.purpose = 'reset' AND rl.used_at IS NULL`
 
 func scanUser(row interface{ Scan(...any) error }) (*models.User, error) {
 	u := &models.User{}
-	var locked, lastLogin, disabled, deleted, inviteExp sql.NullTime
+	var locked, lastLogin, disabled, deleted, inviteExp, resetExp sql.NullTime
 	if err := row.Scan(&u.ID, &u.Username, &u.Name, &u.PasswordHash, &u.Role, &u.MustChangePassword, &u.TokenVersion,
-		&u.FailedLogins, &locked, &lastLogin, &disabled, &deleted, &u.CreatedAt, &inviteExp); err != nil {
+		&u.FailedLogins, &locked, &lastLogin, &disabled, &deleted, &u.CreatedAt, &inviteExp, &resetExp); err != nil {
 		return nil, err
 	}
 	ptr := func(t sql.NullTime) *time.Time {
@@ -59,8 +60,8 @@ func scanUser(row interface{ Scan(...any) error }) (*models.User, error) {
 		}
 		return &t.Time
 	}
-	u.LockedUntil, u.LastLoginAt, u.DisabledAt, u.DeletedAt, u.InviteExpiresAt =
-		ptr(locked), ptr(lastLogin), ptr(disabled), ptr(deleted), ptr(inviteExp)
+	u.LockedUntil, u.LastLoginAt, u.DisabledAt, u.DeletedAt, u.InviteExpiresAt, u.ResetExpiresAt =
+		ptr(locked), ptr(lastLogin), ptr(disabled), ptr(deleted), ptr(inviteExp), ptr(resetExp)
 	switch {
 	case u.DisabledAt != nil:
 		u.Status = models.UserDisabled
@@ -212,10 +213,13 @@ func (r *UserRepository) SetRole(id int64, role string) error {
 }
 
 // SetDisabled blocks or restores login. Disabling the last active admin returns ErrLastAdmin.
-// Disabling also revokes the user's API tokens; enabling does not bring them back.
+// Disabling also ends every session (token_version), drops open links and revokes the user's API
+// tokens; enabling brings none of them back. Enabling a disabled account bumps token_version too:
+// versions up to 1.8.0 did not when disabling, and their sessions live for 7 days.
 func (r *UserRepository) SetDisabled(id int64, disabled bool, now time.Time) error {
 	if !disabled {
-		res, err := DB.Exec(`UPDATE users SET disabled_at = NULL WHERE id = ? AND deleted_at IS NULL`, id)
+		res, err := DB.Exec(`UPDATE users SET token_version = token_version + (disabled_at IS NOT NULL), disabled_at = NULL
+			WHERE id = ? AND deleted_at IS NULL`, id)
 		if err != nil {
 			return err
 		}
@@ -224,10 +228,10 @@ func (r *UserRepository) SetDisabled(id int64, disabled bool, now time.Time) err
 		}
 		return nil
 	}
-	if err := guardedUpdate(id, `disabled_at = ?`, now); err != nil {
+	if err := guardedUpdate(id, `disabled_at = ?, token_version = token_version + 1`, now); err != nil {
 		return err
 	}
-	return revokeAllBy(id, now)
+	return dropAccess(id, now)
 }
 
 // SoftDelete hides the user and frees the login ID for a new invite. The row stays, so the audit
@@ -236,6 +240,11 @@ func (r *UserRepository) SoftDelete(id int64, now time.Time) error {
 	if err := guardedUpdate(id, `deleted_at = ?, username = username || '#deleted-' || id`, now); err != nil {
 		return err
 	}
+	return dropAccess(id, now)
+}
+
+// dropAccess removes the open links and API tokens of a user who was disabled or deleted.
+func dropAccess(id int64, now time.Time) error {
 	if _, err := DB.Exec(`DELETE FROM user_links WHERE user_id = ? AND used_at IS NULL`, id); err != nil {
 		return err
 	}

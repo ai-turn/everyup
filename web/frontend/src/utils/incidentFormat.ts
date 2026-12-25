@@ -86,6 +86,15 @@ export function formatDateTimeRange(from: number, to: number, seconds = false): 
   return `${monthDay(start)} ${formatClock(start, seconds)} ~ ${endDate}${formatClock(end, seconds)}`;
 }
 
+const LONG_DATE = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+/**
+ * 연도까지 쓴 날짜(`2027년 3월 25일`). 토큰의 만료일.
+ * 월과 일은 줄바꿈 없는 공백으로 묶는다: 좁은 칸에서 `2027년 3월` / `7일`로 끊겼다. 끊긴다면 `2027년` / `3월 7일`이다.
+ */
+export const formatLongDate = (value: string | Date) => LONG_DATE.format(new Date(value)).replace(/월 /, '월\u00a0');
+/** 연도까지 쓴 날짜와 시:분(`2026년 12월 30일 13:35`). 링크와 토큰의 만료처럼 문장에서 말하는 앞날의 시각. */
+export const formatLongDateTime = (value: string | Date) => `${formatLongDate(value)} ${formatClock(value)}`;
+
 /** 연도까지 쓴 전체 시각(`2026. 11. 19. 05:21:53`). 툴팁과 감사 기록처럼 정확한 시각이 필요한 자리. */
 export function formatFullDateTime(value: string | number | Date): string {
   return new Date(value).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', ...CLOCK, second: '2-digit' });
