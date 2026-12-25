@@ -33,3 +33,29 @@ test('[15] agent thresholds include only enabled rules for the exact target and 
   await expect(page.getByText('Exact', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Other target', { exact: true })).toHaveCount(0);
 });
+
+// 채널보다 먼저 추가했거나 규칙을 지운 모니터는 장애가 나도 조용하다. 상세가 그 사실을 말하고 그 자리에서 켠다.
+test('a monitor no enabled rule covers says so and turns its alert on', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  const monitor = state.monitors[0];
+  const off = rule('Off', 400, { metric: 'http_status', operator: 'gte', serviceId: monitor.id, isEnabled: false });
+  state.responses.set('GET /alert-rules', [off]);
+  await page.goto(`./servers/server-1/monitors/${monitor.id}`);
+  await expect(page.getByText('장애 알림 없음', { exact: true })).toBeVisible();
+  // 꺼 둔 규칙이 있으면 새로 만들지 않고 그 규칙을 켠다.
+  state.responses.set('POST /alert-rules/Off/toggle', { id: 'Off', isEnabled: true });
+  await page.route('**/alert-rules/Off/toggle', async (route) => { state.responses.set('GET /alert-rules', [{ ...off, isEnabled: true }]); await route.fallback(); });
+  await page.getByRole('button', { name: '알림 켜기', exact: true }).click();
+  await expect(page.getByText('장애 알림 없음', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeFocused();
+  expect(state.requests.filter((request) => request.method === 'POST').map((request) => request.path)).toEqual(['/alert-rules/Off/toggle']);
+});
+
+test('the add dialog keeps the outage alert on without a channel and says when alerts start', async ({ page }) => {
+  await uptimeFixture(page);
+  await page.goto('./servers/server-1/uptime');
+  await page.getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
+  const box = page.getByRole('dialog', { name: '업타임 모니터 추가' }).getByRole('checkbox', { name: /장애가 생기면 알림/ });
+  await expect(box).toBeChecked();
+  await expect(page.getByText('켜진 알림 채널이 없습니다. 채널을 추가하면 그때부터 알림이 옵니다.', { exact: true })).toBeVisible();
+});

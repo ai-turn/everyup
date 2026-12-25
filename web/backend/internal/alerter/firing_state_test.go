@@ -151,6 +151,7 @@ func TestFiringSince_ResourceRuleAfterRestart(t *testing.T) {
 	newDownRuleEvaluator(t, "web", 1)
 	createRule(t, models.AlertRule{ID: "mem", Type: models.AlertRuleTypeResource,
 		Metric: models.AlertMetricMemory, Operator: models.AlertOperatorGT, Threshold: 80, Cooldown: 3600})
+	exec(t, `UPDATE alert_rules SET duration = 0 WHERE id = 'mem'`) // one report decides
 	exec(t, `INSERT INTO hosts (id, name) VALUES ('db', 'db')`)
 	high, low := &models.SystemMetric{MemUsage: 90}, &models.SystemMetric{MemUsage: 10}
 

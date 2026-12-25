@@ -146,6 +146,7 @@ func TestRules_ThroughMaintenance(t *testing.T) {
 		},
 		"resource": func(t *testing.T) rig {
 			createRule(t, models.AlertRule{ID: "r", Type: models.AlertRuleTypeResource, Metric: models.AlertMetricCPU, Operator: models.AlertOperatorGT, Threshold: 90, Cooldown: 86400})
+			exec(t, `UPDATE alert_rules SET duration = 0`) // one report decides, like the other kinds
 			sent := make(chan Notification, 10)
 			var got []Notification
 			e := NewRuleEvaluator(NewManager(), 60)

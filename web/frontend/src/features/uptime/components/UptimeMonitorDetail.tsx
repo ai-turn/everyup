@@ -16,6 +16,7 @@ import { useUptimeMonitorDetail } from '../useUptimeMonitorDetail';
 import { MonitorResponseTimeChart } from './MonitorResponseTimeChart';
 import { incidentRange } from '../../incidents/incidentRange';
 import type { ResponseFailure } from './ResponseTimeCard';
+import { OutageAlertOff } from './OutageAlertOff';
 import { UptimeLatestCheck } from './UptimeLatestCheck';
 import { UptimeMonitorDialog } from './UptimeMonitorDialog';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
@@ -375,6 +376,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           <span className="inline-flex sm:ml-3">
             <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
           </span>
+          {monitor.isActive && <span className="inline-flex empty:hidden sm:ml-3"><OutageAlertOff key={monitor.id} monitor={monitor} /></span>}
         </>}
         // 업타임 모니터는 EveryUp이 직접 확인한다: 연결 방식은 확인 대상과 간격이고, 그것을 바꾸는 곳은 수정이다.
         connection={{

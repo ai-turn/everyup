@@ -248,6 +248,12 @@ Leaving **대상** (Target) empty applies the rule to every uptime monitor and c
 applies it to that target only. For containers without an HTTP check, HTTP status rules follow whether the container is
 healthy. Containers that have not been checked yet are not evaluated.
 
+### Duration of infrastructure rules
+
+The alert goes out with the first report that arrives once the set time has passed since the first report over the
+threshold, whatever the report interval. One normal value in between starts the count over, and gaps of more than
+2 minutes between reports are not counted. The alert carries the server name shown on screen.
+
 ### Firing state in the rule list
 
 Uptime, infrastructure, and API request rules show **발동 중** (Firing) from their first alert until the recovery, with the

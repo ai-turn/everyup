@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule } from '../../services/api';
-import { alertRuleNewPath, alertRulesPath, alertTargetInitial, alertTargetPath, matchesAlertTarget, parseAlertTarget, thresholdRules, type AlertTarget } from './alertTarget';
+import { alertRuleNewPath, alertRulesPath, alertTargetInitial, alertTargetPath, coversOutage, matchesAlertTarget, parseAlertTarget, thresholdRules, type AlertTarget } from './alertTarget';
 import type { TargetNames } from './ruleDisplay';
 
 const targets: AlertTarget[] = [
@@ -111,5 +111,18 @@ describe('alertTargetPath', () => {
     expect(alertTargetPath(rule({}), names)).toBeNull();
     expect(alertTargetPath(rule({ isSystem: true, type: 'system' }), names)).toBeNull();
     expect(alertTargetPath(rule({ type: 'request', metric: 'error_rate', serviceId: 'gone' }), names)).toBeNull();
+  });
+});
+
+describe('coversOutage', () => {
+  const rule = (fields: Partial<AlertRule> = {}): AlertRule => ({ id: 'r', name: 'r', type: 'service', metric: 'http_status', operator: 'gte', threshold: 400, duration: 3, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: '', updatedAt: '', ...fields });
+  it('takes the rule of this monitor and the rule for every target', () => {
+    expect(coversOutage(rule({ serviceId: 'm1' }), 'm1')).toBe(true);
+    expect(coversOutage(rule(), 'm1')).toBe(true);
+  });
+  it('leaves out rules that never see this outage', () => {
+    for (const fields of [{ serviceId: 'm2' }, { agentId: 'a', serviceKey: 'web' }, { metric: 'cert_days_left' }, { metric: 'response_time' }, { operator: 'lt' }] as Partial<AlertRule>[]) {
+      expect(coversOutage(rule(fields), 'm1')).toBe(false);
+    }
   });
 });
