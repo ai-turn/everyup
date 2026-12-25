@@ -48,7 +48,7 @@ describe('describeAudit', () => {
 
   it('says what a token was made with, and folds repeated rejections', () => {
     expect(describeAudit({ ...base, kind: 'token', action: 'token.create', target: 'grafana', changes: [{ field: 'scope', after: 'read' }, { field: 'expiresAt', after: null }] }))
-      .toMatchObject({ subject: 'API 토큰', target: 'grafana', verb: '만듦', note: '읽기, 만료 없음' });
+      .toMatchObject({ subject: 'API 토큰', target: 'grafana', verb: '추가', note: '읽기, 만료 없음' });
     expect(describeAudit({ ...base, kind: 'token', action: 'token.rejected', target: 'ci', metadata: '{"reason":"revoked","count":42}' }))
       .toMatchObject({ verb: '요청 거부', note: '폐기된 토큰, 1시간 안에 42회', tone: 'crit' });
   });

@@ -32,6 +32,8 @@ const EVENTS: AuditEvent[] = [
     changes: [{ field: 'repeat', before: 'once', after: 'weekly' }, { field: 'serverIds', before: null, after: ['server_mock_batch_host_01'] }, { field: 'suppressAlerts', before: false, after: true }, { field: 'weekdays', before: null, after: [0] }] },
   { id: 1, ...admin, kind: 'alert', action: 'channel.delete', target: 'Slack #old-alerts', ip: '10.0.4.21', createdAt: ago(60 * 24 * 12) },
 ];
+/** CSV의 `보충`(기록 번호별). 화면 코드에서 가져오지 않는다: e2e가 Node에서 이 파일을 읽어 Vite의 env가 없다. 화면과 같은 말인지는 audit.test.ts가 본다. */
+const NOTES: Record<number, string> = { 7: '없는 계정', 8: '비밀번호 불일치, 3회째', 10: '2건', 15: '폐기된 토큰, 1시간 안에 12회' };
 EVENTS.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 const PERIOD_MINUTES: Record<string, number> = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30, '90d': 60 * 24 * 90, '180d': 60 * 24 * 180, '365d': 60 * 24 * 365 };
@@ -60,8 +62,9 @@ export function auditMock(endpoint: string): AuditPage | string | undefined {
   const events = EVENTS.filter((e) => matches(e, params));
   if (path === '/audit/export') {
     const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = events.map((e) => [e.createdAt, e.actorKind, e.username, e.kind, e.action, e.target, e.targetId, e.changes ? JSON.stringify(e.changes) : '', e.ip, e.traceId].map(cell).join(','));
-    return ['﻿시각,주체 유형,누가,종류,동작,대상,대상 ID,변경,IP,Trace ID', ...rows].join('\n');
+    const rows = events.map((e) => [e.createdAt, e.actorKind, e.username, e.kind, e.action, e.target, e.targetId, e.changes ? JSON.stringify(e.changes) : '', e.ip, e.traceId,
+      NOTES[e.id], e.ownerName].map(cell).join(','));
+    return ['﻿시각,주체 유형,누가,종류,동작,대상,대상 ID,변경,IP,Trace ID,보충,토큰을 만든 사람', ...rows].join('\n');
   }
   const actors = new Map<string, AuditActorOption>();
   for (const e of EVENTS.filter((ev) => matches(ev, new URLSearchParams({ period: params.get('period') ?? '7d' })))) {

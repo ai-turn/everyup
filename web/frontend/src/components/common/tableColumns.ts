@@ -38,8 +38,12 @@ export const LEAD_COLUMN_FEW = '@xl:w-1/3';
  */
 export const CELL_SECONDARY = 'mt-intra type-caption-stack';
 
-/** 날짜로 묶은 표의 첫 묶음은 열 이름 가까이에 둔다. */
-export const GROUP_HEADER_CELL = 'px-4 pb-1.5 text-left type-caption text-text-muted in-[tbody:first-of-type]:pt-1.5 not-in-[tbody:first-of-type]:pt-4 @lg:not-in-[tbody:first-of-type]:pt-6';
+/**
+ * 날짜로 묶은 표의 머리 칸. 첫 묶음은 열 이름 가까이에 둔다. 내려가는 동안 지금 날짜가 본문 스크롤러의 맨 위에 붙고 다음 날짜가 덮는다.
+ * 첫 묶음은 1px 위에 붙는다: 병합 테두리만큼 배경이 아래에서 시작해 지나가는 글자가 비쳤다. 둘째 묶음부터는 위 여백에서 6px만 남기고 붙는다. 그래서 붙은 띠는 늘 28px이고, 포커스가 그 밑에 숨지 않게
+ * `MainLayout`의 scroll-padding이 `data-sticky-head`를 보고 그만큼 비켜 둔다.
+ */
+export const GROUP_HEADER_CELL = 'sticky z-raised bg-bg px-4 pb-1.5 text-left type-caption text-text-muted in-[tbody:first-of-type]:-top-px in-[tbody:first-of-type]:pt-1.5 not-in-[tbody:first-of-type]:-top-2.5 not-in-[tbody:first-of-type]:pt-4 @lg:not-in-[tbody:first-of-type]:-top-4.5 @lg:not-in-[tbody:first-of-type]:pt-6';
 
 /**
  * 손으로 만든 표의 `colSpan`이 보이는 열 수를 따르게 한다. 숨은 열(`hideBelow`)까지 걸치면 table-fixed가 폭 없는 숨은 열에

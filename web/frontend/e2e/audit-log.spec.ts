@@ -66,6 +66,21 @@ test('an admin finds who changed what, expands the change, filters, and exports 
   expect(csv.startsWith('﻿시각,')).toBe(true);
   expect(csv).toContain('monitor.pause');
   expect(csv).not.toContain('alert_rule.update');
+
+  // 조건에 맞는 기록이 없으면 조건을 둔 채 기간부터 넓힌다.
+  await page.getByRole('combobox', { name: '기간' }).click();
+  await page.getByRole('option', { name: '지난 24시간' }).click();
+  await page.getByLabel('감사 로그 검색').fill('old-alerts');
+  await page.getByRole('button', { name: '90일 보기' }).click();
+  await expect(page.getByText('지난 90일 1건')).toBeVisible();
+  await expect(page.getByLabel('감사 로그 검색')).toHaveValue('old-alerts');
+
+  // 출처를 누르면 그 주소로 찾고, 찾는 동안에는 글자만 남는다.
+  await page.getByLabel('감사 로그 검색').fill('root');
+  await table.getByRole('button', { name: '185.220.101.4 검색' }).click();
+  await expect(page.getByText('지난 90일 2건')).toBeVisible();
+  await expect(page.getByLabel('감사 로그 검색')).toHaveValue('185.220.101.4');
+  await expect(table.getByRole('button', { name: '185.220.101.4 검색' })).toHaveCount(0);
 });
 
 test('the words on the screen find the row: failed sign-ins, the system, a verb with a target', async ({ page }) => {

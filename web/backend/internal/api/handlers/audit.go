@@ -353,7 +353,7 @@ func newAuditCSV(repo *database.AuditRepository, ids []int64) *auditCSV {
 	r := &auditCSV{repo: repo, ids: ids}
 	r.buf.WriteString("\xEF\xBB\xBF") // UTF-8 BOM
 	w := csv.NewWriter(&r.buf)
-	_ = w.Write([]string{"시각", "주체 유형", "누가", "종류", "동작", "대상", "대상 ID", "변경", "IP", "Trace ID"})
+	_ = w.Write([]string{"시각", "주체 유형", "누가", "종류", "동작", "대상", "대상 ID", "변경", "IP", "Trace ID", "보충", "토큰을 만든 사람"})
 	w.Flush()
 	return r
 }
@@ -377,11 +377,63 @@ func (r *auditCSV) Read(p []byte) (int, error) {
 				changes = string(b)
 			}
 			_ = w.Write(csvSafe([]string{e.CreatedAt.Format(time.RFC3339), e.ActorKind, e.Username, e.Kind, e.Action,
-				e.Target, e.TargetID, changes, e.IP, e.TraceID}))
+				e.Target, e.TargetID, changes, e.IP, e.TraceID, auditNote(e), e.OwnerName}))
 		}
 		w.Flush()
 	}
 	return r.buf.Read(p)
+}
+
+// auditNote is what the screen says in parentheses after the sentence, when no other column holds it:
+// why a sign-in failed, how many times. describeAudit (auditDisplay.ts) says the same words;
+// auditNotes.json holds both to them.
+func auditNote(e models.AuditEvent) string {
+	var m struct {
+		Reason             string `json:"reason"`
+		Attempt            int    `json:"attempt"`
+		Minutes            int    `json:"minutes"`
+		Count              int    `json:"count"`
+		CapturedBodyEvents *int   `json:"capturedBodyEvents"`
+		LogoutOthers       bool   `json:"logoutOthers"`
+	}
+	_ = json.Unmarshal([]byte(e.Metadata), &m) // a row without metadata leaves it empty
+	switch e.Action {
+	case "auth.login.failed":
+		note := map[string]string{"unknown_account": "없는 계정", "locked": "잠긴 계정", "disabled": "비활성 계정", "password": "비밀번호 불일치"}[m.Reason]
+		if m.Reason == "password" && m.Attempt > 0 {
+			note += fmt.Sprintf(", %d회째", m.Attempt)
+		}
+		return note
+	case "auth.login.locked":
+		if m.Minutes > 0 {
+			return fmt.Sprintf("%d분", m.Minutes)
+		}
+	case "auth.password.change":
+		if m.LogoutOthers {
+			return "다른 곳에서 모두 로그아웃"
+		}
+	case "auth.setup":
+		return "관리자 계정 만듦"
+	case "collector.create":
+		return "연결 코드 발급"
+	case "token.rejected":
+		note := "폐기된 토큰"
+		if m.Reason == "expired" {
+			note = "만료된 토큰"
+		}
+		if m.Count > 1 {
+			note += fmt.Sprintf(", 1시간 안에 %d회", m.Count)
+		}
+		return note
+	case "trace.body.view":
+		if m.CapturedBodyEvents != nil {
+			return fmt.Sprintf("%d건", *m.CapturedBodyEvents)
+		}
+	}
+	if strings.HasPrefix(e.Action, "api.") {
+		return "변경 상세 없음"
+	}
+	return ""
 }
 
 // csvSafe stops spreadsheet formula injection: a failed login stores whatever identifier was

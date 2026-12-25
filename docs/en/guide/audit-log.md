@@ -14,7 +14,7 @@ summary row on the settings page shows how many events the last 24 hours had, an
 | **시각** (Time) | Hours, minutes and seconds. Rows are grouped under their date; hover for the full timestamp. |
 | **누가** (Who) | A user's name, `토큰 <name>` (an API token, with its creator below), or `시스템` (system) |
 | **무엇을** (What) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
-| **출처** (Source) | The IP the request came from |
+| **출처** (Source) | The IP the request came from. Click it to search for that address. |
 
 ![The audit log. Below the search box, the user, type and period filters and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
 ![The audit log. Below the search box, the user, type and period filters and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
@@ -44,7 +44,7 @@ holds the stored values (`weekly`, seconds or milliseconds, IDs).
 - **Period**: 24 hours, 7 days (default), 30 days, 90 days, 180 days or 1 year, up to the [retention period](#retention).
 
 Filters live in the address (`?kind=body&period=30d`), so you can bookmark or share them. The latest 200
-rows show at once; **더 보기** (More) shows up to 500. Beyond that, export CSV.
+rows show at once; **더 보기** (More) shows up to 500. For older rows, search or export CSV.
 
 ## What is recorded
 
@@ -52,7 +52,7 @@ rows show at once; **더 보기** (More) shows up to 500. Beyond that, export CS
 | --- | --- |
 | Sign-in | Success, failure (reason and attempt), lockout, password change, sign out other devices, invite accepted, reset link used, first setup, deletion of all accounts |
 | Users | Invite and cancel, new link, role change, disable and enable, delete |
-| API tokens | Create, rename, revoke (including the automatic revoke when the creator is disabled), expiry, requests with a revoked or expired token |
+| API tokens | Add, rename, revoke (including the automatic revoke when the creator is disabled), expiry, requests with a revoked or expired token |
 | Alert rules and channels | Add, edit, delete, enable or disable, test send |
 | Monitors and servers | Add, edit, delete, pause, move to another server, merge servers, Docker Collector add, join and disconnect, app and OTel infrastructure connections |
 | Settings | Retention, collect interval, consecutive failures (with the number of alert rules changed along), maintenance windows, audit log exports |
@@ -69,7 +69,8 @@ expiry is written by the daily cleanup or when the expired token is used, dated 
 ## CSV export
 
 **CSV 내보내기** (Export CSV) downloads every row that matches the current filters (period, who, kind, search). Columns:
-time (ISO), actor type, who, kind, action, target, target ID, changes (JSON), IP, trace ID. A UTF-8 BOM
+time (ISO), actor type, who, kind, action, target, target ID, changes (JSON), IP, trace ID, note (`보충`), token creator (`토큰을 만든 사람`). The note is what the screen adds
+after the sentence and no other column holds, such as `비밀번호 불일치, 3회째` (wrong password, 3rd attempt). A UTF-8 BOM
 keeps Korean readable in Excel. The export itself is recorded.
 
 ## Retention

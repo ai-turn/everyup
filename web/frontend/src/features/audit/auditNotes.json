@@ -1,0 +1,16 @@
+[
+  { "action": "auth.login.failed", "metadata": { "reason": "password", "attempt": 3 }, "note": "비밀번호 불일치, 3회째" },
+  { "action": "auth.login.failed", "metadata": { "reason": "unknown_account" }, "note": "없는 계정" },
+  { "action": "auth.login.failed", "metadata": { "reason": "locked" }, "note": "잠긴 계정" },
+  { "action": "auth.login.failed", "metadata": { "reason": "disabled" }, "note": "비활성 계정" },
+  { "action": "auth.login.locked", "metadata": { "minutes": 15 }, "note": "15분" },
+  { "action": "auth.password.change", "metadata": { "logoutOthers": true }, "note": "다른 곳에서 모두 로그아웃" },
+  { "action": "auth.password.change", "metadata": { "logoutOthers": false }, "note": "" },
+  { "action": "auth.setup", "note": "관리자 계정 만듦" },
+  { "action": "collector.create", "note": "연결 코드 발급" },
+  { "action": "token.rejected", "metadata": { "reason": "revoked", "count": 1 }, "note": "폐기된 토큰" },
+  { "action": "token.rejected", "metadata": { "reason": "expired", "count": 12 }, "note": "만료된 토큰, 1시간 안에 12회" },
+  { "action": "trace.body.view", "metadata": { "capturedBodyEvents": 2 }, "note": "2건" },
+  { "action": "api.post", "note": "변경 상세 없음" },
+  { "action": "auth.login", "note": "" }
+]

@@ -452,6 +452,24 @@ func TestEnableDoesNotReviveSessionsOrLinks(t *testing.T) {
 	}
 }
 
+// Whoever changes their own password closes the reset link an admin made earlier: the link would
+// still replace the new password.
+func TestChangePasswordClosesResetLink(t *testing.T) {
+	ts := setupTestServer(t)
+	ts.setupAdmin(t, "admin", "testpass123")
+	id, session := createUser(t, "self@example.com", models.RoleViewer, "selfpass12")
+	reset, _, err := database.NewUserRepository().CreateLink(id, database.LinkReset, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, _ := ts.doRequest(t, "POST", "/api/v1/auth/password", map[string]any{"current_password": "selfpass12", "new_password": "selfpass34"}, authHeader(session)...); resp.StatusCode != http.StatusOK {
+		t.Fatalf("change password = %d", resp.StatusCode)
+	}
+	if resp, _ := ts.doRequest(t, "POST", "/api/v1/auth/reset-link/"+reset, map[string]string{"password": "linkpass12"}); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("reset link after the change = %d, want 404", resp.StatusCode)
+	}
+}
+
 // The role of an invited person can be corrected; the link already sent keeps working with the new role.
 func TestInvitedRoleChangeKeepsLink(t *testing.T) {
 	ts := setupTestServer(t)

@@ -168,10 +168,14 @@ func (r *UserRepository) RecordLoginSuccess(id int64, now time.Time) error {
 }
 
 // SetPassword stores a new hash. endSessions bumps token_version so every JWT issued before stops working.
+// An unused reset link dies first: it would still replace the new password.
 func (r *UserRepository) SetPassword(id int64, hash string, mustChange, endSessions bool) error {
 	bump := 0
 	if endSessions {
 		bump = 1
+	}
+	if _, err := DB.Exec(`DELETE FROM user_links WHERE user_id = ? AND purpose = ? AND used_at IS NULL`, id, LinkReset); err != nil {
+		return err
 	}
 	_, err := DB.Exec(`UPDATE users SET password_hash = ?, must_change_password = ?, token_version = token_version + ?,
 		failed_logins = 0, locked_until = NULL WHERE id = ?`, hash, mustChange, bump, id)

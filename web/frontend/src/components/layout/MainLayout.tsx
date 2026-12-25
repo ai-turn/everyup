@@ -143,13 +143,14 @@ export function MainLayout() {
                 포커스를 받으면 본문 랜드마크로 낭독되고 방향키·Space로 바로 스크롤된다. 영역 전체를 감싸므로 링을 그리지 않는다.
                 scroll-padding: 하단 내비·safe area(pb-safe-bottom과 같은 값)와 역방향 탐색의 상단 포커스 링을 비켜 둔다. 고정 저장 줄(data-sticky-submit)이
                 있는 화면은 그 높이만큼 더 비켜, Tab으로 내려간 칸이 저장 줄 밑에 숨지 않는다.
+                날짜 머리가 맨 위에 붙는 표(data-sticky-head)는 위도 그 띠(28px)만큼 비킨다.
                 스크롤은 즉시 움직인다: Tab마다 부드러운 스크롤(약 370ms)이 따라와 포커스가 화면을 늦게 쫓아갔다. */}
             <main
               id="main-content"
               ref={mainRef}
               tabIndex={-1}
               data-scroll-y
-              className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(var(--bottom-nav)+1rem)] has-[[data-sticky-submit]]:scroll-pb-[calc(var(--bottom-nav)+5rem)] lg:scroll-p-1 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
+              className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(var(--bottom-nav)+1rem)] has-[[data-sticky-submit]]:scroll-pb-[calc(var(--bottom-nav)+5rem)] lg:scroll-p-1 has-[[data-sticky-head]]:scroll-pt-8 lg:has-[[data-sticky-head]]:scroll-pt-8 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
             >
               <div className="flex flex-col min-h-full pb-safe-bottom lg:pb-0">
                 {/* 제목은 상단 띠(64px) 바로 아래 4px에서 시작한다(2026-12-22 시안, DESIGN.md §3.3). */}
