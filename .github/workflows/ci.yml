@@ -135,7 +135,6 @@ jobs:
         if: needs.changes.outputs.e2e-reuse == 'true'
         run: pnpm --dir web/frontend build:demo
   # Playwright split across parallel runners (one runner took ~13 min for ~630 tests; ~430 after the 2026-12 layout and phone test cut). Runs beside
-  # Playwright split across parallel runners (one runner took ~13 min for ~630 tests; ~430 since PR 2 of the CI diet). Runs beside
   # the frontend job, not after it; e2e-report merges the shards' results.
   e2e:
     needs: changes
