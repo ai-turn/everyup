@@ -166,7 +166,7 @@ const mockAlertRules: AlertRule[] = [
   // 처음부터 켜져 있는 두 규칙(백엔드 migrateV81).
   ...([
     ['preset-no-report', '서버 보고 끊김', 'resource', 'no_report', 5, 300],
-    ['preset-container-down', '컨테이너 중지', 'service', 'container_down', 3, 0],
+    ['preset-container-down', '컨테이너 장애', 'service', 'container_down', 3, 0],
   ] as const).map(([id, name, type, metric, duration, cooldown]): AlertRule => ({
     id, name, type, metric, operator: 'gte', threshold: 1, duration, severity: 'critical', isEnabled: true, isSystem: false, cooldown,
     channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),

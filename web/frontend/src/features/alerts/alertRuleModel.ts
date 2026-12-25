@@ -85,7 +85,7 @@ export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, re
 export const METRIC_LABELS: Record<RuleMetric, string> = {
     cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
     api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '오류율', latency_p95: '응답 시간 p95', latency_p99: '응답 시간 p99',
-    no_report: '보고 끊김', container_down: '컨테이너 중지',
+    no_report: '보고 끊김', container_down: '컨테이너 장애',
 };
 
 /** 대상을 고르지 않았을 때 규칙이 보는 범위. 대상이 필수인 API 요청은 없다. */
@@ -258,7 +258,7 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
     const operatorWord = OPERATOR_WORDS[operator];
     const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
     const evaluationText = metric === 'no_report' ? `${duration ?? 'N'}분 동안 보고가 없으면`
-        : metric === 'container_down' ? `중지된 상태가 체크 ${duration ?? 'N'}회 연속이면`
+        : metric === 'container_down' ? `장애가 체크 ${duration ?? 'N'}회 연속이면`
         : category === 'endpoint' ? `${conditionText}인 체크가 ${duration ?? 'N'}회 연속이면`
         : category === 'request' ? `최근 ${duration ?? 'N'}분 ${conditionText}이면`
         : category === 'resource' ? `${conditionText} 상태로 ${duration ?? 'N'}분 지속되면`

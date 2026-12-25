@@ -143,6 +143,12 @@ Connecting an app shows its export address and API Key. If you are new to OpenTe
 Java, Node.js, or Go guidance to connect the SDK and exporters. Environment variables alone do not
 send data. Direct OTLP logs also need the logging library's OTel bridge or appender.
 
+EveryUp accepts OTLP/HTTP with **protobuf** only. It rejects JSON with `400` and does not accept gRPC. If you create
+the exporters in Node.js code, use the packages that end in `-proto`, such as `@opentelemetry/exporter-trace-otlp-proto`,
+not `@opentelemetry/exporter-trace-otlp-http`: the `-http` packages send JSON even with
+`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`. Automatic instrumentation, where your code creates no exporter,
+sends protobuf with the environment variables shown on the screen.
+
 If you already use OpenTelemetry and want to keep the existing destination, add an EveryUp exporter
 to your OpenTelemetry Collector. Changing the app's shared OTLP address can replace the existing destination.
 

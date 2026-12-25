@@ -200,15 +200,16 @@ describe('Docker Collector capabilities and container failures', () => {
 
   // 배너 문장이다. 경과는 백엔드가 준 값만 쓰고, 개요 표는 원인(detail)과 경과(elapsed)를 따로 쓴다.
   it.each([
-    [{ lastError: 'dial tcp: refused', outageSec: 720 }, 'web 응답 없음, 12분째: dial tcp: refused', '12분'],
-    [{ outageSec: 720 }, 'web 응답 없음, 12분째', '12분'],
-    [{ lastError: 'dial tcp: refused' }, 'web 응답 없음: dial tcp: refused', undefined],
-    [{}, 'web 응답 없음', undefined],
-  ])('names a container outage with its duration and raw error: %o', (changes, text, elapsed) => {
+    [{ lastError: 'dial tcp: refused', outageSec: 720 }, 'web 응답 없음, 12분째: dial tcp: refused', '응답 없음', '12분'],
+    [{ outageSec: 720 }, 'web 응답 없음, 12분째', '응답 없음', '12분'],
+    [{ lastError: 'dial tcp: refused' }, 'web 응답 없음: dial tcp: refused', '응답 없음', undefined],
+    [{}, 'web 응답 없음', '응답 없음', undefined],
+    [{ checkType: 'docker', lastError: '컨테이너가 재시작을 반복합니다(15분 동안 6번)', outageSec: 720 }, 'web 재시작 반복, 12분째: 15분 동안 6번', '재시작 반복', '12분'],
+  ])('names a container outage with its duration and reason: %o', (changes, text, detail, elapsed) => {
     const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment],
       services: [{ agentId: 'agent_1', agentName: 'prod-server', key: 'web', name: 'web', checkType: 'http', endpoint: '', healthy: false, seen: true, ...changes }] as never });
     expect(row.cause?.text).toBe(text);
-    expect(row.issues[0]).toMatchObject({ text, detail: '응답 없음' });
+    expect(row.issues[0]).toMatchObject({ text, detail });
     expect(row.issues[0].elapsed).toBe(elapsed);
   });
 

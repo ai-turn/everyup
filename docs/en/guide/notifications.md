@@ -243,7 +243,7 @@ An alert is sent when an enabled rule's condition is met. Two rules are on from 
 server and add one channel, alerts arrive without creating a rule:
 
 - **서버 보고 끊김** (Server stopped reporting): a server's Collector has not reported for 5 minutes. [Details](#no-report)
-- **컨테이너 중지** (Container down): a running container stopped or became unhealthy. [Details](#container-down)
+- **컨테이너 장애** (Container down): a running container stopped, fails its health check, or keeps restarting. [Details](#container-down)
 
 Outages of an uptime monitor are sent by [the monitor's own rule](./uptime-monitors#alerts), created along with it.
 
@@ -260,7 +260,7 @@ To be alerted on other conditions, open the **알림 규칙** (Alert rules) tab 
 
 | Category | Metrics | Example |
 | --- | --- | --- |
-| **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left), 컨테이너 중지 (container down) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
+| **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left), 컨테이너 장애 (container down) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
 | **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold. |
 | **로그** (Logs) | 로그 레벨 (log level), API 요청 (API requests, by status code) | An `error` log arrives. |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold. |
@@ -289,9 +289,26 @@ The server screen changes to **확인 필요** (Needs attention) earlier, after 
 ### Container down {#container-down}
 
 The rule alerts once when a container shown as **장애** (Down) on screen stays that way for 3 checks in a row, and sends a
-recovery when it is healthy again. You can change the count in the rule. It does not apply to uptime monitors. These do not alert:
+recovery when it is healthy again. You can change the count in the rule. It does not apply to uptime monitors. A container is down
+in any of these cases, and the screens use the same names:
 
-- Containers that were already stopped when first connected, or that stopped before the rule was created
+| Down | How it is judged | Example of the reason in the alert |
+| --- | --- | --- |
+| **멈춤** (Stopped) | The container is not running. | `Exited (137) About a minute ago (OOMKilled)` |
+| **상태 확인 실패** (Failing health check) | The `HEALTHCHECK` set in the image or in Compose fails and Docker marks the container `unhealthy`. It counts as healthy during `start_period`. | `Up 8 minutes (unhealthy)` |
+| **재시작 반복** (Restart loop) | In 15 minutes, at least 3 checks saw the restart count rise. Only restarts by the restart policy count. | `컨테이너가 재시작을 반복합니다(15분 동안 6번)` (keeps restarting, 6 times in 15 minutes) |
+| **비정상** (Abnormal) | Any other state that is not running, such as paused (`Paused`) or created but never started (`Created`). | `Up 8 minutes (Paused)` |
+
+- `(OOMKilled)` at the end of the reason means the container ran out of memory. Exit code 137 alone does not tell it from `docker kill`. It is missing when Docker itself did not record the out-of-memory kill.
+- After a restart loop stops, the recovery follows within 15 minutes. Recreating the container or running `docker restart` starts the count
+  over, so the next check sends the recovery.
+- If a container that alerted ends with exit code 0, the message is `컨테이너가 종료됐습니다(종료 코드 0)` (exited with code 0) instead of a recovery.
+- Failing health checks and `(OOMKilled)` need a Docker Collector version that has this feature. After you upgrade Web,
+  [upgrade the Docker Collector](./upgrade-uninstall#upgrade-bundle) too.
+
+These do not alert:
+
+- Containers that have never been healthy since they were first connected or started, or that stopped before the rule was created
 - Containers that ended with exit code 0 (`Exited (0)`), such as a migration that finished its job. A server program you
   stop by hand can also exit with 0; to be alerted on that too, create an **HTTP 상태** (HTTP status) rule for that container.
 - Containers that are gone from the list (removed)

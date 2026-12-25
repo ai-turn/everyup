@@ -16,6 +16,19 @@ const ORDER: Record<StatusTone, number> = { error: 0, warn: 1, idle: 2, healthy:
 export const byContainerState = (a: AgentServiceFlat, b: AgentServiceFlat) =>
   ORDER[containerTone(a)] - ORDER[containerTone(b)] || a.name.localeCompare(b.name);
 
+/**
+ * 장애의 이름과 까닭. 이름은 알림 문장(백엔드 `uptimeSentence`)과 문서(notifications.md)가 부르는 말과 같다. 재시작 반복의 문장은 이름과 겹치는 앞부분을 뺀다.
+ * HTTP·TCP로 체크하는 컨테이너는 `응답 없음`이다.
+ */
+export function containerOutage({ checkType, lastError }: Pick<AgentServiceFlat, 'checkType' | 'lastError'>): { label: string; reason?: string } {
+  const reason = lastError || undefined;
+  if (checkType !== 'docker') return { label: '응답 없음', reason };
+  const loop = reason?.match(/^컨테이너가 재시작을 반복합니다\((.+)\)$/);
+  if (loop) return { label: '재시작 반복', reason: loop[1] };
+  if (/^(Exited|Dead)/.test(reason ?? '')) return { label: '멈춤', reason };
+  return { label: reason?.endsWith('(unhealthy)') ? '상태 확인 실패' : '비정상', reason };
+}
+
 const UNIT_MS: Record<string, number> = { h: 3_600_000, m: 60_000, s: 1000, ms: 1, us: 0.001, 'µs': 0.001, 'μs': 0.001, ns: 0.000001 };
 
 /**

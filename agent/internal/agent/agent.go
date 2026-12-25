@@ -355,6 +355,10 @@ func (a *Agent) flushWebServices(ctx context.Context) {
 	services := make([]webclient.ServiceSnapshot, 0, len(snapshot.Services))
 	for _, service := range snapshot.Services {
 		m := meta[service.Key]
+		lastError := service.LastError
+		if m.OOMKilled && !service.Healthy && lastError != "" {
+			lastError += " (OOMKilled)" // exit code 137 alone also means docker kill
+		}
 		services = append(services, webclient.ServiceSnapshot{
 			Key:          service.Key,
 			Name:         service.Name,
@@ -367,7 +371,7 @@ func (a *Agent) flushWebServices(ctx context.Context) {
 			Healthy:      service.Healthy,
 			Seen:         service.Seen,
 			Silenced:     service.Silenced,
-			LastError:    service.LastError,
+			LastError:    lastError,
 			LastStatus:   service.LastStatus,
 			LastLatency:  service.LastLatency,
 			UpdatedAt:    service.UpdatedAt,
@@ -492,7 +496,7 @@ func (a *Agent) startDockerLogCollector(ctx context.Context) {
 	}()
 }
 
-// Keep stable service health while collecting every replica's logs. Any stopped
+// Keep stable service health while collecting every replica's logs. Any stopped or failing
 // replica makes the group unhealthy, independent of Docker's listing order.
 func uptimeTargets(targets []discovery.Target) []discovery.Target {
 	checks := make([]discovery.Target, 0, len(targets))
@@ -500,7 +504,7 @@ func uptimeTargets(targets []discovery.Target) []discovery.Target {
 	for _, target := range targets {
 		key := targetKey(target)
 		if index, exists := indexes[key]; exists {
-			if target.HealthType == "docker" && target.State != "running" {
+			if target.HealthType == "docker" && target.Down() {
 				checks[index] = target
 			}
 			continue
@@ -676,7 +680,7 @@ func (a *Agent) runCheck(ctx context.Context, target discovery.Target) {
 // anything else (exited, dead, created, etc.) = down, with the Docker status line
 // as the reason.
 func (a *Agent) runDockerLivenessCheck(target discovery.Target) {
-	healthy := target.State == "running"
+	healthy := !target.Down()
 	log.Printf("docker liveness: service=%s state=%s healthy=%t", target.ServiceName, target.State, healthy)
 
 	now := time.Now()
@@ -702,7 +706,7 @@ func (a *Agent) runDockerLivenessCheck(target discovery.Target) {
 	shouldAlert := !state.seenResult || state.wasHealthy || now.Sub(state.lastAlertAt) >= a.cfg.AlertCooldown
 	lastAlertAt := state.lastAlertAt
 	if shouldAlert {
-		body := fmt.Sprintf("%s is not running (%s)", target.ServiceName, errText)
+		body := fmt.Sprintf("%s is down (%s)", target.ServiceName, errText)
 		a.auditEvent("alert_sent", target.ServiceName, targetKey(target), body, map[string]interface{}{
 			"state":  target.State,
 			"status": target.StatusText,

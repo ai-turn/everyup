@@ -1,12 +1,12 @@
 # Upgrade and uninstall
 
-Web and the Docker Collector use `latest` images. `latest` is the newest stable release; to pin a
+Web uses the `latest` image. `latest` is the newest stable release; to pin a
 version, use its tag, such as `aiturn/everyup:1.2.0`. Upgrading means pulling the new images and
 recreating the containers; collected data and settings are kept.
 
-The bundle's eBPF Observer (`everyup-ebpf`) is pinned to a tested version, so `pull` does not change
-it. After upgrading Web, generate the install command again from that Web and run it to move to
-the version the new Web was tested with.
+The monitoring bundle (Docker Collector and eBPF Observer) is pinned to the versions that match the Web that
+made the install command. `docker compose pull` does not change them, so after upgrading Web,
+[generate the install command again from that Web](#upgrade-bundle) and run it.
 
 ## Upgrade Web {#upgrade-web}
 
@@ -54,24 +54,20 @@ and the Docker Collector does not need a reinstall. If the same host was also re
 
 ## Upgrade the monitoring bundle {#upgrade-bundle}
 
-**On the monitored server.** The installer's configuration files are readable by root only, so
-`sudo` is required.
+[Upgrade Web](#upgrade-web) first, then do this for each server:
+
+1. In Web, open the server and click **다시 설치** (Reinstall) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu.
+2. Run the install command it shows **on the monitored server**. The command works once, within 10 minutes.
+
+The images change to the versions that match the new Web. The collection scope and the data already collected stay the
+same. Apps with [header and body capture](./otel-instrumentation) use the new capture code after a restart; other apps need none. The installer backs up the existing `compose.yaml` as `compose.yaml.bak.<timestamp>`
+before overwriting it, so copy over any edits you made to that file.
+
+Check the new version with this command. The image tag must differ from the one before the reinstall.
 
 ```bash
-cd /opt/everyup-agent
-sudo docker compose \
-  --env-file .env \
-  -f compose.yaml \
-  pull
-sudo docker compose \
-  --env-file .env \
-  -f compose.yaml \
-  up -d
+sudo docker inspect -f '{{.Config.Image}}' everyup-agent
 ```
-
-To change the collection scope or fetch fresh settings, you can also generate a new install
-command in Web and run it. The installer backs up the existing `compose.yaml` as
-`compose.yaml.bak.<timestamp>` before overwriting it.
 
 ## Uninstall the monitoring bundle {#uninstall-bundle}
 

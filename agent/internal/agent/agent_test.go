@@ -258,6 +258,23 @@ func TestRunDockerLivenessCheck(t *testing.T) {
 	if st.lastError != "Exited (137) 2m ago" {
 		t.Fatalf("lastError = %q, want the docker status line", st.lastError)
 	}
+
+	for status, healthy := range map[string]bool{
+		"Up 8 minutes (unhealthy)":        false,
+		"Up 8 minutes (healthy)":          true,
+		"Up 2 seconds (health: starting)": true,
+	} {
+		target := discovery.Target{ID: "c3", Key: "c3", ServiceName: "web", HealthType: "docker", State: "running", StatusText: status}
+		a.runDockerLivenessCheck(target)
+		if st := a.states["c3"]; st.wasHealthy != healthy || (st.lastError == status) == healthy {
+			t.Errorf("%s: healthy = %t, lastError = %q", status, st.wasHealthy, st.lastError)
+		}
+		// The failing replica speaks for its service, wherever Docker lists it.
+		up := discovery.Target{ID: "c4", Key: "c3", HealthType: "docker", State: "running", StatusText: "Up 1 hour"}
+		if got := uptimeTargets([]discovery.Target{up, target}); (got[0].ID == "c3") == healthy {
+			t.Errorf("%s: service judged by %s", status, got[0].ID)
+		}
+	}
 }
 
 func TestHostResourceViolations(t *testing.T) {
