@@ -17,7 +17,7 @@ optional.
 ```bash
 mkdir everyup && cd everyup
 BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
-curl -O "$BASE/web/docker-compose.yml"
+curl -fO "$BASE/web/docker-compose.yml"
 ```
 
 ### Set the public address and encryption key {#public-url}
@@ -184,12 +184,15 @@ interval before checking receipt.
 
 ## Next steps
 
-Once your monitoring targets are connected, set up [Notifications](./notifications). Connect a channel such as Telegram, Slack, or email, then enable alert rules to be notified when a condition is met.
+Once your monitoring targets are connected, add a [notification channel](./notifications) such as Telegram, Slack, or email. You
+are then alerted when a server stops reporting or a container stops, fails its health check, or keeps restarting, without creating a
+rule. To be alerted on other
+conditions, add [alert rules](./notifications#rules).
 
 Other guides:
 
 - [Decide before you connect servers](./before-connecting): what to settle before connecting real servers, and why
-- [Uptime monitors](./uptime-monitors): check URLs and TCP ports, pause monitors, read check history
+- [Uptime monitors](./uptime-monitors): HTTP, TCP, and Ping checks and heartbeats, pause monitors, read check history
 - [Monitoring setup](./monitoring-setup): connect OpenTelemetry directly, diagnose collection, add capabilities to a Docker Collector
 - [Header & body capture](./otel-instrumentation): see why a request failed
 - [Automatic eBPF Observer](./ebpf-observer): API latency and traces on a Docker host

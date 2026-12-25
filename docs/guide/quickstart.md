@@ -16,7 +16,7 @@ Docker Collector도 설치할 수 있습니다. 두 단계 모두 선택입니�
 ```bash
 mkdir everyup && cd everyup
 BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
-curl -O "$BASE/web/docker-compose.yml"
+curl -fO "$BASE/web/docker-compose.yml"
 ```
 
 ### 공개 주소와 암호화 키 정하기 {#public-url}
@@ -169,12 +169,13 @@ Docker Collector가 있는 서버만 보입니다. 약 30초 안에 그 서버�
 
 ## 다음 단계
 
-모니터링 대상을 연결했다면 [알림](./notifications)을 설정하세요. Telegram, Slack, 이메일 같은 채널을 연결하고 알림 규칙을 켜 두면 조건에 맞을 때 알림이 옵니다.
+모니터링 대상을 연결했다면 Telegram, Slack, 이메일 같은 [알림 채널](./notifications)을 추가하세요. 서버의 보고가 끊기거나 컨테이너에
+장애가 생기면 규칙을 만들지 않아도 알림이 옵니다. 다른 조건으로도 알림을 받으려면 [알림 규칙](./notifications#rules)을 추가하세요.
 
 그 밖의 가이드:
 
 - [처음 연결하기 전에 정할 것](./before-connecting): 실제 서버를 연결하기 전에 정할 값과 이유
-- [업타임 모니터](./uptime-monitors): URL·TCP 포트 확인, 일시정지와 체크 기록
+- [업타임 모니터](./uptime-monitors): HTTP·TCP·Ping 확인과 하트비트, 일시정지와 체크 기록
 - [모니터링 설정](./monitoring-setup): OpenTelemetry 직접 연결, 수집 상태 진단, Docker Collector에 기능 추가
 - [헤더·바디 상세 수집](./otel-instrumentation): 요청이 실패한 이유까지 진단
 - [자동 eBPF Observer](./ebpf-observer): Docker 호스트에서 API 응답 시간과 트레이스 수집

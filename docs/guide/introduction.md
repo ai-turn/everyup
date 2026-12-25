@@ -34,7 +34,7 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 | 앱 메트릭 | 앱이 보낸 메트릭별 수치와 추이 | 앱이나 OpenTelemetry Collector의 OTLP 메트릭 전송 설정 |
 | 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
 | 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 응답 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
-| 알림 | 규칙·채널·발송 결과 | [알림 채널과 활성 규칙 설정](./notifications) |
+| 알림 | 규칙·채널·발송 결과 | [알림 채널 추가](./notifications). 서버 보고 끊김과 컨테이너 장애 규칙은 처음부터 켜져 있습니다. |
 
 API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 있습니다. 컨테이너는 배포·재시작
 이벤트도 함께 표시합니다. **응답 시간 p95**는 측정한 요청의 95%가 이 시간 안에 끝났다는 뜻입니다.

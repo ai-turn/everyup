@@ -58,9 +58,11 @@ cd web/frontend
 pnpm lint
 pnpm typecheck   # `pnpm build` does not type-check
 pnpm build
+pnpm test
 ```
 
-If you changed the UI, also run `pnpm test:e2e` before merging. The demo e2e runs in PR CI, in the
+If you changed the UI, run only the specs for the screens you touched, such as
+`pnpm test:e2e e2e/uptime-create.spec.ts`. The full e2e suite runs in PR CI when `web/frontend` changed, in the
 Release workflow, and in Deploy demo (see the root README). A push to main reuses the result when a
 PR run already passed e2e on the identical git tree, and runs e2e otherwise; to force it on main, use
 **Run workflow** on the Verify workflow in Actions. If screens look different, regenerate the
@@ -75,15 +77,15 @@ The sidebar, mobile navigation, command palette, and breadcrumbs all read their 
 | Route | Section | Purpose |
 | --- | --- | --- |
 | `/` | 개요 (Overview) | What needs attention now, monitoring scope, recent incidents |
-| `/projects` | 그룹 (Groups) | Separately registered targets collected into groups |
-| `/environments` | Docker 환경 (Docker environments) | Connected environments; `/agents/:id` is an environment, `/services/:agentId/:key` a service |
-| `/uptime` | 업타임 (Uptime) | Docker services and HTTP/TCP uptime monitors |
-| `/logs` | 로그 (Logs) | Error and warning counts per service, frequent errors |
-| `/infrastructure` | 인프라 (Infrastructure) | Host CPU, memory, disk, and network |
-| `/api` | API 요청 (API requests) | Request count, error rate, and latency per service |
-| `/metrics` | 메트릭 (Metrics) | OpenTelemetry metrics apps send |
+| `/servers` | 서버 (Servers) | Every monitored host. `/servers/:serverId/:capability` opens a tab: uptime, containers, API requests, logs, metrics, or infrastructure |
 | `/alerts` | 알림 (Alerts) | Notification channels, alert rules, and delivery history |
-| `/settings` | 환경 설정 (Settings) | Retention, failure threshold, collection interval, theme |
+| `/settings` | 환경 설정 (Settings) | Retention, failure threshold, collection interval, theme. Below it: `/settings/users`, `/settings/api-tokens`, and `/settings/audit` (admins only), and `/settings/maintenance` |
+
+An app, an uptime monitor, and a container each have their own page under the server: `/servers/:serverId/apps/:appId`,
+`/servers/:serverId/monitors/:monitorId`, and `/servers/:serverId/containers/:key`. `/logs` lists app logs across servers and
+belongs to the Servers section; `/incidents/:id`, where an alert link opens an outage to acknowledge, belongs to Alerts. Routes
+from before servers became the main unit (such as `/environments`, `/uptime`, and `/projects`) redirect to the matching server
+page.
 
 ## Notes
 

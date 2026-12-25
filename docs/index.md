@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.7.5 · 업그레이드 전에 오래된 기록 삭제와 v1.7.0 이하의 바디 수집 보안 안내를 확인하세요
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.7.5
+  text: v1.8.0 · 채널만 추가하면 장애를 알립니다. 업그레이드하기 전에 .env와 로그 알림 규칙을 확인하세요
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.8.0
 
 carousel:
   - title: 개요
@@ -40,7 +40,7 @@ carousel:
     alt: 결제 요청의 트레이스 패널. SERVER와 CLIENT span에서 난 오류(payment gateway timeout, certificate validation failed)와 속성, 마스킹된 요청·응답 이벤트가 보이고, 위쪽에 관련 로그와 API 요청으로 가는 링크가 있습니다.
   - title: 알림
     image: alerts
-    alt: 알림 화면의 알림 규칙 탭. 심각도, 켜짐 상태, 유형, 발동 상태로 규칙을 거를 수 있습니다. 발동 중인 규칙 3개가 이어진 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 발생 조건이 보입니다.
+    alt: 알림 화면의 알림 규칙 탭. 심각도, 켜짐 상태, 유형, 발동 상태로 규칙을 거를 수 있습니다. 발동 중인 규칙 4개가 이어진 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 발생 조건이 보입니다.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'
