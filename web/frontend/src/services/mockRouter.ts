@@ -583,10 +583,10 @@ const mockAgentEvents: AgentEvent[] = [
     message: 'service recovered',
     createdAt: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
   },
-  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'service recovered', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
   { id: 5, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'service recovered', createdAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString() },
   { id: 8, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:notification-worker', serviceName: 'notification-worker', message: 'service recovered', createdAt: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString() },
   { id: 9, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000).toISOString(), type: 'alert_sent', targetKey: 'jobs:notification-worker', serviceName: 'notification-worker', message: 'notification-worker is down (Exited (137) 2 seconds ago (OOMKilled))', createdAt: new Date(nowAgent - 5 * 3_600_000).toISOString() },
+  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'service recovered', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
 ];
 
 // Rollouts give each Docker environment a deployment marker in its history.

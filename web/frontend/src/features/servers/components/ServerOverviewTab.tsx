@@ -19,6 +19,7 @@ import { WARNING_PCT } from '../../infrastructure/usage';
 import { LogLine, LOG_LIST, LOG_ROW } from '../../logs/components/LogLine';
 import { hasDatedTimes } from '../../../utils/incidentFormat';
 import { environmentState } from '../../services/environmentState';
+import { uptimeFigure } from '../../uptime/monitorKind';
 import { useAgentCheckHistory } from '../../uptime/useAgentCheckHistory';
 import { UptimeOverview } from '../../uptime/components/UptimeOverview';
 import { historySlots, historySummary, type UptimeOverviewDay } from '../../uptime/historyDays';
@@ -253,11 +254,11 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const cells: MetricCell[] = [
     // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
     // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간은 보조 줄에 둔다. 진행 중 장애면 라벨 옆 `■ 장애`이고 값은 칠하지 않는다.
-    ...(row.uptime !== undefined ? [{ key: 'uptime', label: '업타임 · 90일', value: row.uptime.toFixed(2), unit: '%', status: monitorDown ? { tone: 'error' as const, label: '장애' } : undefined,
-      detail: [row.uptime24h !== undefined ? `24시간 ${row.uptime24h.toFixed(2)}%` : null, row.targets.monitors.length > 1 ? `${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
+    ...(row.uptime !== undefined ? [{ key: 'uptime', label: '업타임 · 90일', value: uptimeFigure(row.uptime), unit: '%', status: monitorDown ? { tone: 'error' as const, label: '장애' } : undefined,
+      detail: [row.uptime24h !== undefined ? `24시간 ${uptimeFigure(row.uptime24h)}%` : null, row.targets.monitors.length > 1 ? `${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
     ...(hasDockerHistory ? [{
       key: 'container-response', label: '컨테이너 응답률 · 90일',
-      value: dockerHistory.uptime90d?.toFixed(2) ?? '-', unit: dockerHistory.uptime90d === null ? undefined : '%',
+      value: dockerHistory.uptime90d == null ? '-' : uptimeFigure(dockerHistory.uptime90d), unit: dockerHistory.uptime90d === null ? undefined : '%',
       detail: dockerHistory.error ? '확인 불가' : dockerHistory.loading ? '불러오는 중' : row.containersUnknown ? undefined : `컨테이너 ${row.targets.containers.length}개`,
     }] : []),
     ...(apiSources.length > 0 ? [apiCell(requests)] : []),

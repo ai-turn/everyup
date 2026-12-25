@@ -4,7 +4,7 @@ import { Button, MetricStrip, StatusLight, type MetricCell } from '../../compone
 import { StatusShape } from '../../components/common/StatusShape';
 import { Skeleton } from '../../components/skeleton';
 import { withUnit } from '../../utils/incidentFormat';
-import { fewRequestsText, RECENT_MINUTES, type RecentVerdict } from './requestInsights';
+import { errorRateText, fewRequestsText, RECENT_MINUTES, type RecentVerdict } from './requestInsights';
 import { ATTENTION_STATUS, errorFigure, useRecentRequests, type SummaryFetch } from './recentRequestStatus';
 
 /** 지난주와 견준 판정(`평소보다 높음`·`평소 수준`). 비교라 상태 모양이 아니라 중립 아이콘이다. */
@@ -49,7 +49,7 @@ export function RecentRequestCells({ result, retry }: ReturnType<typeof useRecen
   };
   const cells: MetricCell[] = [
     { key: 'count', label: `요청 · 최근 ${RECENT_MINUTES}분`, value: recent.count.toLocaleString(), unit: '건', detail: note('count', baseline.count === null ? null : `${baseline.count.toLocaleString()}건`) },
-    { key: 'errors', label: errors.few ? '오류' : '오류율', status: judged.attention ? ATTENTION_STATUS : undefined, value: errors.value, unit: errors.unit, detail: note('errorRate', baseline.errorRate === null ? null : errors.few ? `${baseline.errorCount}건` : `${Math.round(baseline.errorRate * 10) / 10}%`) },
+    { key: 'errors', label: errors.few ? '오류' : '오류율', status: judged.attention ? ATTENTION_STATUS : undefined, value: errors.value, unit: errors.unit, detail: note('errorRate', baseline.errorCount === null || !baseline.count ? null : errors.few ? `${baseline.errorCount}건` : errorRateText(baseline.errorCount, baseline.count)) },
     { key: 'p95', label: 'p95', value: recent.p95 === null ? '-' : recent.p95.toLocaleString(), unit: recent.p95 === null ? undefined : 'ms', detail: note('p95', baseline.p95 === null ? null : withUnit(baseline.p95.toLocaleString(), 'ms')) },
   ];
   // 한 줄이던 때와 같이 갱신된 값을 화면 낭독기가 알린다(role=status).
@@ -68,7 +68,7 @@ export function RecentRequestLine({ fetchSummary, refreshKey }: { fetchSummary: 
   const { recent, judged } = result;
   // 요청이 적으면 `3건 중 1건 실패`가 요청 수와 오류를 함께 말한다.
   const few = fewRequestsText(recent.count, recent.errorCount);
-  const counts = few ? [few] : [`요청 ${recent.count.toLocaleString()}건`, recent.errorCount === 0 ? '오류 0건' : `오류율 ${judged.errorRate}%`];
+  const counts = few ? [few] : [`요청 ${recent.count.toLocaleString()}건`, recent.errorCount === 0 ? '오류 0건' : `오류율 ${errorRateText(recent.errorCount, recent.count)}`];
   const figures = recent.count === 0 ? ['요청 없음']
     : [...counts, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
   return (

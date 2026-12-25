@@ -31,18 +31,18 @@ export function containerOutage({ checkType, lastError }: Pick<AgentServiceFlat,
 
 /**
  * Collector의 기록(`agent.go`의 auditEvent)을 일어난 일로 읽은 이름과 까닭. `alert_sent`·`recovery_sent`는 Collector가 상태 변화를 적은 것이고
- * 알림은 Web이 따로 보내므로 `알림`이라 부르지 않는다. 영어 문장은 까닭만 꺼내 `containerOutage`의 말로 쓴다.
+ * 알림은 Web이 따로 보내므로 `알림`이라 부르지 않는다. 서버는 이 둘과 `deploy`만 준다. 영어 문장은 까닭만 꺼내 `containerOutage`의 말로 쓴다.
  */
 export function containerEvent({ type, targetKey, message = '' }: Pick<AgentEvent, 'type' | 'targetKey' | 'message'>): { label: string; detail?: string } {
   if (type === 'recovery_sent') return { label: '복구' };
   if (type === 'deploy') return { label: '배포', detail: message };
-  if (type !== 'alert_sent') return { label: type, detail: message };
   // 컨테이너가 아니라 호스트다(EVERYUP_HOST_*_PERCENT를 정한 Collector만).
   if (targetKey === 'host:metrics') {
     const over = [...message.matchAll(/host (cpu|memory|disk) ([\d.]+%) >= ([\d.]+%)/g)];
     return { label: '임계값 초과', detail: over.map(([, metric, value, limit]) => `${HOST_METRIC[metric]} ${value}(기준 ${limit})`).join(', ') };
   }
-  const state = message.match(/ is down \((.*)\)$/)?.[1];
+  // Docker의 `2 seconds ago`는 기록할 때의 시각이라 뺀다: 이벤트 줄에는 제 시각이 있고, 다섯 시간 뒤에도 `2 seconds ago`로 읽혔다.
+  const state = message.match(/ is down \((.*)\)$/)?.[1].replace(/ (?:Less than a|About an?|\d+) \w+ ago/, '');
   const lastError = state ?? message.match(/ failed: (.*)$/s)?.[1] ?? message.match(/ returned status (\d+) in /)?.[1].replace(/^/, 'HTTP ');
   const { label, reason } = containerOutage({ checkType: state === undefined ? 'http' : 'docker', lastError });
   return { label: '장애 시작', detail: reason ? `${label}: ${reason}` : label };

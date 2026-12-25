@@ -13,14 +13,11 @@ interface AgentFailureHistoryProps {
   refreshKey?: number;
 }
 
-// agent.go의 auditEvent 가운데 에이전트 자신의 동작(하트비트, Web 등록·동기화, OTel 설정·게이트웨이).
-const AGENT_INTERNAL = /^(heartbeat|web|otel|telemetry)_/;
-
-const isToday =(iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 /**
  * 컨테이너의 이벤트 타임라인(G안 `장애 타임라인`): 장애 시작, 복구, 배포를 새것부터. 한 줄이 시각 · 이름 · 까닭이다(`containerEvent`).
- * 장애가 이어지는 동안 Collector가 되풀이한 기록은 서버가 뺀다. 보낸 알림은 여기 없다: 알림의 발송 이력에 있다.
+ * 장애가 이어지는 동안 Collector가 되풀이한 기록과 Collector 자신의 기록은 서버가 뺀다. 보낸 알림은 여기 없다: 알림의 발송 이력에 있다.
  */
 export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFailureHistoryProps) {
   const [events, setEvents] = useState<AgentEvent[] | null>(null);
@@ -29,14 +26,13 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
 
   useEffect(() => {
     let active = true;
-    api.getAgentServiceKeyEvents(agentId, serviceKey, 20)
+    api.getAgentServiceKeyEvents(agentId, serviceKey, 8)
       .then((data) => { if (active) { setEvents(data); setError(false); } })
       .catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, [agentId, serviceKey, refreshKey, attempt]);
 
-  // 에이전트 자신의 기록(heartbeat_started, web_enrolled 같은 내부 이벤트)은 이 컨테이너에서 일어난 일이 아니라 보이지 않는다.
-  const shown = (events ?? []).filter((event) => !AGENT_INTERNAL.test(event.type)).slice(0, 8);
+  const shown = events ?? [];
   return (
     <Section label="이벤트" title="이벤트" meta={events ? `최근 ${shown.length}건` : undefined}>
       {error && <UptimeFetchNotice source="이벤트" onRetry={() => setAttempt((value) => value + 1)} />}

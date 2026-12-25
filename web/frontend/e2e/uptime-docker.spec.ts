@@ -81,15 +81,14 @@ test('[12] Docker data sources show loading until their own requests complete', 
 });
 
 // 24시간·30일·90일 업타임의 가중 계산은 uptimeKpis의 dockerUptimeFigures 단위 테스트가 본다.
-test('[12] the event timeline names what happened and keeps other container events', async ({ page }) => {
+test('[12] the event timeline names what happened', async ({ page }) => {
   const state = await seed(page);
-  state.responses.set(`GET ${source}/events`, ['alert_sent', 'recovery_sent', 'container_started'].map((type, id) => ({ id, agentId: 'docker-host', type, time: new Date().toISOString(), createdAt: new Date().toISOString(), message: type })));
+  state.responses.set(`GET ${source}/events`, ['alert_sent', 'recovery_sent'].map((type, id) => ({ id, agentId: 'docker-host', type, time: new Date().toISOString(), createdAt: new Date().toISOString(), message: type })));
   await page.goto(url);
-  // Collector의 `alert_sent`·`recovery_sent`는 상태 변화의 기록이라 `장애 시작`·`복구`이고, 이름을 모르는 이벤트는 그 종류 그대로 보인다.
+  // Collector의 `alert_sent`·`recovery_sent`는 상태 변화의 기록이라 `장애 시작`·`복구`다.
   const events = page.getByRole('region', { name: '이벤트' });
   await expect(events.getByText('장애 시작', { exact: true })).toBeVisible();
   await expect(events.getByText('복구', { exact: true })).toBeVisible();
-  await expect(events.getByText('container_started', { exact: true }).first()).toBeVisible();
 });
 
 test('a container checked by its Docker state only has no response time card, nor a range that only the card uses', async ({ page }) => {

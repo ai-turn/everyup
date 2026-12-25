@@ -73,6 +73,7 @@ describe('maintenance text', () => {
     expect(runsOnDate([late], '2026-12-01')).toHaveLength(0);
     const day = run(local(2026, 11, 30, 2), local(2026, 11, 30, 4));
     expect(maintenanceDayLines([day], { checks: 288, success: 288 })).toEqual(['점검 02:00 ~ 04:00, DB 엔진 업그레이드', '그 밖의 시간 정상 288/288']);
+    expect(maintenanceDayLines([day], { checks: 1440, success: 1439, uptime: 1439 / 1440 * 100 })[1]).toBe('그 밖의 시간 업타임 99.93%');
     expect(maintenanceDayLines([day], { maintenanceFailures: 4 })).toEqual(['점검 02:00 ~ 04:00, DB 엔진 업그레이드', '점검 중 실패 4회는 업타임에 세지 않음']);
   });
 });

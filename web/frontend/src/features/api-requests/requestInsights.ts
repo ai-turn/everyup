@@ -50,6 +50,17 @@ export function fewRequestsText(count: number, errorCount: number): string | nul
   return errorCount === 0 ? `요청 ${count}건 · 실패 없음` : `${count}건 중 ${errorCount}건 실패`;
 }
 
+/** 오류율의 수치와 단위. 오류가 있는데 반올림해 0이 되면 `0.1% 미만`이다: `0.0%`는 오류가 없었던 것으로 읽힌다. */
+export function errorRateFigure(errorCount: number, count: number): { value: string; unit: string } {
+  const value = (count > 0 ? errorCount / count * 100 : 0).toFixed(1);
+  return errorCount > 0 && value === '0.0' ? { value: '0.1', unit: '% 미만' } : { value, unit: '%' };
+}
+/** 문장과 표 안의 오류율(`41.1%`, `0.1% 미만`). */
+export function errorRateText(errorCount: number, count: number): string {
+  const { value, unit } = errorRateFigure(errorCount, count);
+  return value + unit;
+}
+
 /**
  * 최근 10분을 평소와 견준다. 오류율이 1% 이상이면서 평소의 두 배 이상이거나, p95가 평소의 두 배 이상이면 평소보다 높음.
  * 평소 값이 없으면 오류율 1% 이상만 본다.

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import { combineBuckets, mergeBuckets, slotKind, STRIP_SLOTS, stripLabel, stripSlots, worstBuckets, type SlotKind } from './uptimeBuckets';
-import { formatUptimePair, latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
+import { formatUptimePair, latencyText, matchesMonitorSearch, uptimeFigure, uptimeText } from './monitorKind';
 import { certWarnDaysOf, dockerCheckShare, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
 import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
 
@@ -163,6 +163,11 @@ describe('matchesMonitorSearch', () => {
     for (const query of ['db.example.com:5432', '5432']) expect(matchesMonitorSearch(tcp, query), query).toBe(true);
     expect(matchesMonitorSearch(probe({}), 'docker-api:8080')).toBe(false);
   });
+});
+
+describe('uptimeFigure', () => {
+  it.each([[99.997, '99.99'], [7_775_999 / 7_776_000 * 100, '99.99'], [100, '100.00'], [0, '0.00'], [8.2, '8.20'], [57 / 100 * 100, '57.00'], [99.5, '99.50']])(
+    'cuts %s to %s, so an outage never reads as 100.00', (percent, text) => { expect(uptimeFigure(percent)).toBe(text); });
 });
 
 describe('list figures', () => {

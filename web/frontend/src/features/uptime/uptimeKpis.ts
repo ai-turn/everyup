@@ -1,6 +1,6 @@
 import type { AlertRule, ServiceHistoryPoint, ServiceUptimeDay } from '../../services/api';
 import type { UptimeOverviewStat } from './components/UptimeOverview';
-import { formatUptimePair } from './monitorKind';
+import { formatUptimePair, uptimeFigure } from './monitorKind';
 
 /** 인증서 알림 규칙이 없을 때 주의 색을 칠하는 기준(기본 규칙 "인증서 만료 14일 이내"와 같다). */
 const CERT_WARN_DAYS = 14;
@@ -26,8 +26,8 @@ export function uptimeKpis({ uptime24h, uptime30d, uptime90d, certExpiresAt, cer
   /** 수치의 이름. Docker 컨테이너 체크는 `응답률`이다. */
   name?: '업타임' | '응답률';
 }): UptimeOverviewStat[] {
-  const percent = (value?: number | null | 'failed') => value === 'failed' ? { value: '확인 불가' } : value == null ? { value: '-' } : { value: value.toFixed(2), unit: '%' };
-  const month = uptime30d === 'failed' ? '30일 확인 불가' : uptime30d == null ? undefined : `30일 ${uptime30d.toFixed(2)}%`;
+  const percent = (value?: number | null | 'failed') => value === 'failed' ? { value: '확인 불가' } : value == null ? { value: '-' } : { value: uptimeFigure(value), unit: '%' };
+  const month = uptime30d === 'failed' ? '30일 확인 불가' : uptime30d == null ? undefined : `30일 ${uptimeFigure(uptime30d)}%`;
   const certDays = certExpiresAt ? certDaysLeft(certExpiresAt) : null;
   return [
     { label: `90일 ${name}`, ...percent(uptime90d), detail: [month, formatUptimePair(null, uptime24h).detail].filter(Boolean).join(' · ') || undefined },

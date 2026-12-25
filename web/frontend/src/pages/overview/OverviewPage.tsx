@@ -13,6 +13,7 @@ import { ALL_LOGS_PATH, NEW_SERVER_PATH, SERVERS_PATH, monitorPath, serverPath }
 import { STATE_LABEL, withThreshold, type ServerRow } from '../../features/servers/serverStatus';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { SameHostSuggestions } from '../../features/servers/components/SameHostSuggestions';
+import { uptimeFigure } from '../../features/uptime/monitorKind';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
 import { ackNote, incidentTone } from '../../features/incidents/ackText';
@@ -363,8 +364,8 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
         detail={outageFoot(statusUnknown, outageCount, longest)} />
       <ServersCard rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} />
       <StatCard label="최저 업타임 · 90일"
-        value={monitorsUnknown ? '-' : minUptime === undefined ? <NoValue reason={monitors.length === 0 ? '업타임 모니터 없음' : '아직 체크 기록 없음'} /> : minUptime.toFixed(2)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
-        detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${lowestMonitor.uptime.toFixed(2)}%` : null,
+        value={monitorsUnknown ? '-' : minUptime === undefined ? <NoValue reason={monitors.length === 0 ? '업타임 모니터 없음' : '아직 체크 기록 없음'} /> : uptimeFigure(minUptime)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
+        detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${uptimeFigure(lowestMonitor.uptime)}%` : null,
           lowestMonitor?.uptimeDays !== undefined && lowestMonitor.uptimeDays < 90 ? `기록 ${lowestMonitor.uptimeDays}/90일` : null].filter(Boolean).join(' · ') || undefined} />
       {/* 라벨이 앱 로그로 가는 링크다. 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(::before).
           시간별 막대는 없다: 수치 카드에는 그림을 넣지 않고, 정상 화면에서 유일한 빨강이 그 막대였다(§4.8, 진단 F3). */}

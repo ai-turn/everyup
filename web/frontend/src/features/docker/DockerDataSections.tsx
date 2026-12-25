@@ -11,7 +11,7 @@ import { causeSeries, type PanelStatus } from '../servers/serverStatus';
 import { InfraCauseLink } from '../infrastructure/components/InfraCauseLink';
 import { getErrorMessage } from '../../utils/errors';
 import { AgentServiceRequestTrends } from '../api-requests/ServiceRequestTrends';
-import { ATTENTION_ERROR_RATE, fewRequestsText } from '../api-requests/requestInsights';
+import { ATTENTION_ERROR_RATE, errorRateText, fewRequestsText } from '../api-requests/requestInsights';
 import { useRequestWindow } from '../api-requests/useRequestQuery';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
 import { LogServiceOverview } from '../logs/components/LogServiceOverview';
@@ -146,7 +146,7 @@ function ContainerRequestTable({ agentId, serverId, containers, refreshKey, rang
         const few = fewRequestsText(row.count, row.summary.errorCount);
         const rate = (row.summary.errorCount / row.count) * 100;
         // Endpoint 표와 같은 기준(20%)이다. 요청이 적으면 비율로 판단하지 않으므로 중립이다.
-        return <span className={few === null && rate >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}>{few ?? `${rate.toFixed(1)}%`}</span>;
+        return <span className={few === null && rate >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}>{few ?? errorRateText(row.summary.errorCount, row.count)}</span>;
       } },
       { key: 'p95', label: 'p95', className: 'w-24', align: 'right', hideBelow: '@xl', render: (row) => row.summary.timed > 0
         ? <span className="text-text">{withUnit(row.summary.p95.toLocaleString(), 'ms')}</span> : <NoValue reason="측정하지 않음" /> },

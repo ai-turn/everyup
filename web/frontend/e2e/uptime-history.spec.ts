@@ -29,16 +29,16 @@ for (const timezoneId of ['Asia/Seoul']) {
       // 화면 낭독기는 slider의 aria-valuetext로, 눈은 띠 아래 줄로 같은 날을 읽는다.
       const caption = overview.locator('[data-day-caption]');
       await strip.focus(); await strip.press('Home');
-      await expect(strip).toHaveAttribute('aria-valuetext', '2월 1일 업타임 0.0%');
-      await expect(caption).toHaveText('2월 1일 업타임 0.0%');
+      await expect(strip).toHaveAttribute('aria-valuetext', '2월 1일 업타임 0.00%');
+      await expect(caption).toHaveText('2월 1일 업타임 0.00%');
       await strip.press('ArrowRight');
       await expect(strip).toHaveAttribute('aria-valuetext', '2월 2일 기록 없음');
       await strip.press('End');
-      await expect(strip).toHaveAttribute('aria-valuetext', '5월 1일 업타임 100.0%');
+      await expect(strip).toHaveAttribute('aria-valuetext', '5월 1일 업타임 100.00%');
       await strip.press('ArrowLeft');
-      await expect(strip).toHaveAttribute('aria-valuetext', '4월 30일 업타임 50.0%');
+      await expect(strip).toHaveAttribute('aria-valuetext', '4월 30일 업타임 50.00%');
       await days.nth(28).hover();
-      await expect(caption).toHaveText('3월 1일 업타임 99.4%');
+      await expect(caption).toHaveText('3월 1일 업타임 99.40%');
     });
   });
 }
