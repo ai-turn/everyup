@@ -24,6 +24,7 @@ type RequestRuleEvaluator struct {
 	rules    *database.AlertRuleRepository
 	requests *database.ApiRequestRepository
 	agents   *database.AgentRepository
+	apps     *database.ObservedServiceRepository
 	dispatch func(Notification, []string)
 
 	mu sync.Mutex
@@ -45,6 +46,7 @@ func NewRequestRuleEvaluator(manager *Manager) *RequestRuleEvaluator {
 		rules:    database.NewAlertRuleRepository(),
 		requests: database.NewApiRequestRepository(),
 		agents:   database.NewAgentRepository(),
+		apps:     database.NewObservedServiceRepository(),
 		dispatch: manager.DispatchToChannels,
 		alerting: make(map[string]time.Time),
 		held:     make(map[string]requestHold),
@@ -170,7 +172,11 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 func (e *RequestRuleEvaluator) scope(rule models.AlertRule) (*models.ApiRequestFilter, string, error) {
 	switch {
 	case rule.ServiceID != nil && *rule.ServiceID != "":
-		return &models.ApiRequestFilter{ServiceID: *rule.ServiceID}, rule.Name, nil
+		name := rule.Name
+		if app, err := e.apps.GetByID(*rule.ServiceID); err == nil && app != nil {
+			name = app.Name
+		}
+		return &models.ApiRequestFilter{ServiceID: *rule.ServiceID}, name, nil
 	case rule.AgentID != nil && *rule.AgentID != "" && rule.ServiceKey != nil && *rule.ServiceKey != "":
 		svc, err := e.agents.GetServiceByKey(*rule.AgentID, *rule.ServiceKey)
 		if err != nil || svc == nil {
@@ -178,7 +184,11 @@ func (e *RequestRuleEvaluator) scope(rule models.AlertRule) (*models.ApiRequestF
 		}
 		return &models.ApiRequestFilter{AgentID: *rule.AgentID, ServiceName: svc.Name}, svc.Name, nil
 	case rule.AgentID != nil && *rule.AgentID != "":
-		return &models.ApiRequestFilter{AgentID: *rule.AgentID}, rule.Name, nil
+		_, name := database.NewIncidentRepository().ServerOf(*rule.AgentID)
+		if name == "" {
+			name = rule.Name
+		}
+		return &models.ApiRequestFilter{AgentID: *rule.AgentID}, name, nil
 	}
 	return nil, "", nil // unscoped — rejected at create time
 }

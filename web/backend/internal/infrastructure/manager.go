@@ -110,7 +110,11 @@ func (m *Manager) GetAll() ([]models.InfrastructureResource, error) {
 		if !agent.Profile.Has(models.AgentCapabilityInfrastructure) {
 			continue
 		}
-		seen := agent.LastSeenAt
+		// A Collector that never reported has no version; last_seen_at is then its creation time.
+		var seen *time.Time
+		if agent.Version != "" {
+			seen = &agent.LastSeenAt
+		}
 		resources = append(resources, models.InfrastructureResource{
 			ID:   agent.ID,
 			Name: agent.Name,
@@ -118,7 +122,7 @@ func (m *Manager) GetAll() ([]models.InfrastructureResource, error) {
 			ServerID:   agent.ServerID,
 			Adapter:    models.InfrastructureAdapterAgent,
 			IsActive:   agent.Status == "active",
-			LastSeenAt: &seen,
+			LastSeenAt: seen,
 			CreatedAt:  agent.CreatedAt,
 			UpdatedAt:  agent.UpdatedAt,
 		})

@@ -10,7 +10,7 @@ containers again as uptime monitors.
 Open a server from **서버** (Servers), click **업타임 모니터 추가** (Add uptime monitor) on its **업타임** (Uptime) tab, fill in the fields below, and click **추가** (Add).
 On a server with nothing connected yet, the same button is on its **개요** (Overview) tab. Nothing is installed on the server.
 Tick **장애가 생기면 알림** (Alert on outage) to create an [alert rule](#alerts) for this monitor too.
-It is on by default if at least one alert channel is enabled, and off otherwise.
+It is on by default. If no alert channel is enabled yet, alerts start once you add one.
 
 | Field | Description |
 | --- | --- |
@@ -158,6 +158,8 @@ leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops worki
 An uptime monitor that goes down sends nothing unless an [alert rule](./notifications#rules)
 matches it. Ticking **장애가 생기면 알림** (Alert on outage) when you add a monitor creates a rule for it that
 alerts every enabled channel once when it goes down and once when it recovers.
+A monitor whose outages no enabled rule covers shows **장애 알림 없음** (No outage alert) in the status line at the top
+of its page. Click **알림 켜기** (Turn on alerts) next to it to create the rule or turn it back on.
 
 You do not need a rule per monitor. A rule with the **업타임** (Uptime) category and an empty **대상** (Target)
 applies to every uptime monitor and container.

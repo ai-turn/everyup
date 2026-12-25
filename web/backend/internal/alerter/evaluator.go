@@ -11,39 +11,58 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
+// maxReportGap is the longest silence between two reports that still counts toward a rule's duration.
+// Past it nobody knows what the value was. The screens call a server stale after the same 2 minutes.
+const maxReportGap = 2 * time.Minute
+
+// breachTimer adds up how long a value has stayed over the threshold, by the times of the reports.
+type breachTimer struct {
+	lasted time.Duration
+	last   time.Time // previous breaching report
+}
+
+// next takes in a report. A normal one starts the time over; a silence longer than maxGap adds nothing.
+func (t breachTimer) next(breached bool, at time.Time, maxGap time.Duration) breachTimer {
+	if !breached {
+		return breachTimer{}
+	}
+	if gap := at.Sub(t.last); !t.last.IsZero() && gap > 0 && gap <= maxGap {
+		t.lasted += gap
+	}
+	t.last = at
+	return t
+}
+
 // RuleEvaluator evaluates alert rules against incoming metrics.
 type RuleEvaluator struct {
-	manager         *Manager
-	repo            *database.AlertRuleRepository
-	stateRepo       *database.AlertRuleStateRepository
-	collectInterval int // seconds
+	manager     *Manager
+	repo        *database.AlertRuleRepository
+	stateRepo   *database.AlertRuleStateRepository
+	localMaxGap time.Duration // maxReportGap for the Web's own host, which may be set to collect less often than that
 
-	mu           sync.Mutex
-	breachCounts map[string]int       // ruleKey → consecutive breach count
-	lastAlerted  map[string]time.Time // ruleKey → last alert time (for cooldown)
-	wasAlerting  map[string]bool      // ruleKey → whether an alert was fired (for recovery)
-	held         map[string]bool      // ruleKey → silenced by maintenance and not judged afresh since (silence.go)
-	silentCounts map[string]int       // ruleKey → consecutive breach count inside the window, for the breach record
+	mu             sync.Mutex
+	breaches       map[string]breachTimer // ruleKey → how long the breach has lasted
+	lastAlerted    map[string]time.Time   // ruleKey → last alert time (for cooldown)
+	wasAlerting    map[string]bool        // ruleKey → whether an alert was fired (for recovery)
+	held           map[string]bool        // ruleKey → silenced by maintenance and not judged afresh since (silence.go)
+	silentBreaches map[string]breachTimer // ruleKey → how long it has lasted inside the window, for the breach record
 
 	dispatch func(Notification, []string) // test seam; defaults to manager.DispatchToChannels
 }
 
-// NewRuleEvaluator creates a new evaluator.
+// NewRuleEvaluator creates a new evaluator. collectInterval is the Web's own collection interval in seconds.
 func NewRuleEvaluator(manager *Manager, collectInterval int) *RuleEvaluator {
-	if collectInterval <= 0 {
-		collectInterval = 5
-	}
 	evaluator := &RuleEvaluator{
-		manager:         manager,
-		repo:            database.NewAlertRuleRepository(),
-		stateRepo:       database.NewAlertRuleStateRepository(),
-		collectInterval: collectInterval,
-		breachCounts:    make(map[string]int),
-		lastAlerted:     make(map[string]time.Time),
-		wasAlerting:     make(map[string]bool),
-		held:            make(map[string]bool),
-		silentCounts:    make(map[string]int),
-		dispatch:        manager.DispatchToChannels,
+		manager:        manager,
+		repo:           database.NewAlertRuleRepository(),
+		stateRepo:      database.NewAlertRuleStateRepository(),
+		localMaxGap:    max(maxReportGap, 2*time.Duration(collectInterval)*time.Second),
+		breaches:       make(map[string]breachTimer),
+		lastAlerted:    make(map[string]time.Time),
+		wasAlerting:    make(map[string]bool),
+		held:           make(map[string]bool),
+		silentBreaches: make(map[string]breachTimer),
+		dispatch:       manager.DispatchToChannels,
 	}
 
 	// Load persisted state
@@ -65,16 +84,20 @@ func (e *RuleEvaluator) Evaluate(hostID, hostName string, metric *models.SystemM
 		return
 	}
 
-	e.evaluateRules(rules, hostID, hostName, metric)
+	e.evaluateRules(rules, hostID, hostName, metric, e.localMaxGap)
 }
 
-func (e *RuleEvaluator) evaluateRules(rules []models.AlertRule, hostID, hostName string, metric *models.SystemMetric) {
+func (e *RuleEvaluator) evaluateRules(rules []models.AlertRule, hostID, hostName string, metric *models.SystemMetric, maxGap time.Duration) {
 	if len(rules) == 0 {
 		return
 	}
+	// The alert names the server as the screens do; the caller may only know an internal ID.
+	if _, name := database.NewIncidentRepository().ServerOf(hostID); name != "" {
+		hostName = name
+	}
 	silent := silencedAt(hostID, time.Now())
 	for _, rule := range rules {
-		e.evaluateRule(rule, hostID, hostName, metric, silent)
+		e.evaluateRule(rule, hostID, hostName, metric, silent, maxGap)
 	}
 }
 
@@ -82,25 +105,23 @@ func (e *RuleEvaluator) evaluateRules(rules []models.AlertRule, hostID, hostName
 // Pattern: all shared-state mutations happen under the lock, then the lock is released
 // before launching goroutines — minimising lock-hold time and avoiding confusing
 // "goroutine launched while defer'd unlock is pending" patterns.
-func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName string, metric *models.SystemMetric, silent bool) {
+func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName string, metric *models.SystemMetric, silent bool, maxGap time.Duration) {
 	value := extractMetricValue(rule.Metric, metric)
 	breached := compareValue(value, rule.Operator, rule.Threshold)
 	ruleKey := e.ruleKey(rule.ID, hostID)
-	requiredCount := (rule.Duration * 60) / e.collectInterval
-	if requiredCount < 1 {
-		requiredCount = 1
+	required := time.Duration(rule.Duration) * time.Minute
+	// The report's own time: a batch that arrives late still counts for when it was measured.
+	at := metric.CreatedAt
+	if at.IsZero() {
+		at = time.Now()
 	}
 
 	if silent {
 		e.mu.Lock()
 		e.held[ruleKey] = true
-		e.breachCounts[ruleKey] = 0 // the rule's duration starts over after the window
-		if breached {
-			e.silentCounts[ruleKey]++
-		} else {
-			e.silentCounts[ruleKey] = 0
-		}
-		lasted := e.silentCounts[ruleKey] >= requiredCount
+		delete(e.breaches, ruleKey) // the rule's duration starts over after the window
+		e.silentBreaches[ruleKey] = e.silentBreaches[ruleKey].next(breached, at, maxGap)
+		lasted := e.silentBreaches[ruleKey].lasted >= required
 		e.mu.Unlock()
 		if lasted || !breached {
 			recordSilentBreach(rule.ID, hostID, hostName, resourceAlertMessage(rule, value, hostName), breached, time.Now())
@@ -113,11 +134,11 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 
 	var toDispatch *Notification // non-nil when we need to send an alert/recovery
 	held := e.held[ruleKey]
-	delete(e.silentCounts, ruleKey)
+	delete(e.silentBreaches, ruleKey)
+	e.breaches[ruleKey] = e.breaches[ruleKey].next(breached, at, maxGap)
 
 	if breached {
-		e.breachCounts[ruleKey]++
-		if e.breachCounts[ruleKey] >= requiredCount {
+		if e.breaches[ruleKey].lasted >= required {
 			// Still in cooldown? Skip alert but keep state dirty for SaveState below.
 			if last, ok := e.lastAlerted[ruleKey]; ok && !held {
 				if time.Since(last) < time.Duration(rule.Cooldown)*time.Second {
@@ -164,15 +185,6 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 				Time: time.Now(),
 			}
 			toDispatch = &n
-		}
-
-		// Reset breach count only when NOT in cooldown.
-		inCooldown := false
-		if last, ok := e.lastAlerted[ruleKey]; ok {
-			inCooldown = time.Since(last) < time.Duration(rule.Cooldown)*time.Second
-		}
-		if !inCooldown {
-			e.breachCounts[ruleKey] = 0
 		}
 	}
 
@@ -223,7 +235,7 @@ func (e *RuleEvaluator) EvaluateAgent(agentID, agentName string, metric *models.
 		log.Printf("[Evaluator] Failed to get rules for agent %s: %v", agentID, err)
 		return
 	}
-	e.evaluateRules(rules, agentID, agentName, metric)
+	e.evaluateRules(rules, agentID, agentName, metric, maxReportGap)
 }
 
 // LoadState loads persisted state from database on startup
@@ -239,7 +251,7 @@ func (e *RuleEvaluator) LoadState() {
 
 	for _, state := range states {
 		key := e.ruleKey(state.RuleID, state.HostID)
-		e.breachCounts[key] = state.BreachCount
+		e.breaches[key] = breachTimer{lasted: time.Duration(state.BreachCount) * time.Second}
 		if state.LastAlertedAt != nil {
 			e.lastAlerted[key] = *state.LastAlertedAt
 		}
@@ -259,7 +271,7 @@ func (e *RuleEvaluator) SaveState(ruleID, hostID string) {
 	state := &models.AlertRuleState{
 		RuleID:      ruleID,
 		HostID:      hostID,
-		BreachCount: e.breachCounts[key],
+		BreachCount: int(e.breaches[key].lasted.Seconds()),
 		IsAlerting:  e.wasAlerting[key],
 	}
 	if t, ok := e.lastAlerted[key]; ok {

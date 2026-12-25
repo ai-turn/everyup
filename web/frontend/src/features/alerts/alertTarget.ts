@@ -90,6 +90,11 @@ export function matchesAlertTarget(rule: AlertRule, target: AlertTarget): boolea
   return rule.agentId === target.agentId && rule.serviceKey === target.serviceKey;
 }
 
+/** 이 업타임 모니터의 장애(실패한 체크)를 알리는 규칙인가. 켜졌는지는 보지 않는다. 실패는 상태 코드 999로 판정한다(service_evaluator.go). */
+export const coversOutage = (rule: AlertRule, monitorId: string): boolean =>
+  rule.type === 'service' && rule.metric === 'http_status' && (rule.operator === 'gte' || rule.operator === 'gt')
+  && !rule.agentId && (!rule.serviceId || rule.serviceId === monitorId);
+
 /**
  * 대상의 차트에 기준선으로 그릴 켜진 규칙. 이 대상과 이 지표(메트릭 이름까지)를 겨눈 규칙만 고른다.
  * 대상이 없는 전체 규칙은 모든 차트에 출처 없이 같은 선을 그리므로 뺀다. includeGlobal은 전체 규칙으로도 판정하는 값(인증서 남은 날)에 쓴다.

@@ -97,7 +97,7 @@ type AlertRule struct {
 	MetricUnit string        `json:"metricUnit,omitempty"` // Display metadata from the metric catalog
 	Operator   AlertOperator `json:"operator"`
 	Threshold  float64       `json:"threshold"`
-	Duration   int           `json:"duration"` // minutes of consecutive breach
+	Duration   int           `json:"duration"` // minutes the breach lasts (resource), window minutes (request), consecutive checks (uptime)
 	Severity   AlertSeverity `json:"severity"`
 	IsEnabled  bool          `json:"isEnabled"`
 	IsSystem   bool          `json:"isSystem"` // system rules cannot be deleted

@@ -33,6 +33,15 @@ func TestDockerEnvironmentIsAHiddenServerUntilTheScreensShowIt(t *testing.T) {
 		t.Fatalf("agents = %+v (%v), want serverId %s", agents, err, created.ID)
 	}
 
+	// Nothing has reported yet: the host must not carry the creation time as its last report.
+	_, result = ts.doRequest(t, "GET", "/api/v1/infrastructure-resources", nil, auth...)
+	var hosts []struct {
+		LastSeenAt *string `json:"lastSeenAt"`
+	}
+	if err := json.Unmarshal(result.Data, &hosts); err != nil || len(hosts) != 1 || hosts[0].LastSeenAt != nil {
+		t.Fatalf("infrastructure before the first report = %s (%v), want no lastSeenAt", result.Data, err)
+	}
+
 	// Hidden from the server list; the old screens would show it as an empty server.
 	_, result = ts.doRequest(t, "GET", "/api/v1/servers", nil, auth...)
 	var servers []serverResponse

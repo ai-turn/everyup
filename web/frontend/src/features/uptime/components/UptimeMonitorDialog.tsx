@@ -17,6 +17,7 @@ import { ChevronDown, Plus, X } from 'lucide-react';
 const ALERT_ON_DOWN = {
   check: '장애와 복구 때 한 번씩, 켜진 모든 채널로 보냅니다.',
   push: '신호가 늦거나 실패를 알릴 때와 다시 올 때 한 번씩, 켜진 모든 채널로 보냅니다.',
+  noChannel: '켜진 알림 채널이 없습니다. 채널을 추가하면 그때부터 알림이 옵니다.',
 };
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 /** 서버가 인증류 헤더 값을 가리는 표시. 그대로 저장하면 원래 값이 유지된다. */
@@ -115,14 +116,16 @@ export function UptimeMonitorDialog({
   const [errors, setErrors] = useState<DraftErrors>({});
   const id = useId();
   const fieldId = (key: keyof MonitorDraft) => `${id}-${key}`;
-  // 추가할 때만 묻는다. 켜진 채널이 있으면 기본으로 켠다 — 모니터는 "다운되면 알려 달라"가 존재 이유다.
-  const [alertOnDown, setAlertOnDown] = useState(false);
+  // 추가할 때만 묻고 채널이 없어도 기본으로 켠다: 규칙은 켜진 모든 채널로 보내므로 나중에 채널을 추가하면 그때부터 알림이 온다.
+  // 예전에는 채널이 없으면 꺼져서, 채널보다 먼저 추가한 모니터의 장애를 아무도 듣지 못했다.
+  const [alertOnDown, setAlertOnDown] = useState(true);
+  const [noChannel, setNoChannel] = useState(false);
   useEffect(() => {
     if (monitor) return;
     let active = true;
     api.getNotificationChannels()
-      .then(channels => { if (active) setAlertOnDown(channels.some(channel => channel.isEnabled)); })
-      .catch(() => { /* 채널을 못 읽으면 꺼 둔다. 사용자가 직접 켤 수 있다. */ });
+      .then(channels => { if (active) setNoChannel(!channels.some(channel => channel.isEnabled)); })
+      .catch(() => { /* 채널을 못 읽으면 없다고 단정하지 않는다. */ });
     return () => { active = false; };
   }, [monitor]);
 
@@ -203,7 +206,7 @@ export function UptimeMonitorDialog({
           {!monitor && (
             <label className="flex min-h-11 cursor-pointer items-start gap-3 sm:min-h-9">
               <input type="checkbox" checked={alertOnDown} onChange={(event) => setAlertOnDown(event.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-              <OptionText title="장애가 생기면 알림" description={push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
+              <OptionText title="장애가 생기면 알림" description={noChannel ? ALERT_ON_DOWN.noChannel : push ? ALERT_ON_DOWN.push : ALERT_ON_DOWN.check} />
             </label>
           )}
           {draft.type === 'http' && (

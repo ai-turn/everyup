@@ -162,5 +162,5 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   await expect(card.getByText('db.example.com:5432', { exact: true })).toBeVisible();
   const writes = state.requests.filter((request) => request.method === 'POST');
   expect(writes).toHaveLength(2);
-  expect(writes[1].body).toEqual({ name: 'TCP Probe', type: 'tcp', host: 'db.example.com', port: 5432, interval: 5, timeout: 1000, serverId: 'server-1' });
+  expect(writes[1].body).toEqual({ name: 'TCP Probe', type: 'tcp', host: 'db.example.com', port: 5432, interval: 5, timeout: 1000, serverId: 'server-1', alertOnDown: true });
 });

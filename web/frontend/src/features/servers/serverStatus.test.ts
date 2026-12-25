@@ -220,3 +220,13 @@ describe('Docker Collector capabilities and container failures', () => {
     expect(row.issues.map((issue) => [issue.kind, issue.state])).toEqual([['container', 'error'], ['infrastructure', 'warn']]);
   });
 });
+
+test('a Docker server waiting for its first report is idle, host included', () => {
+  const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], services: [], agents: [{ ...environment, version: undefined }],
+    infrastructure: [host({ id: 'agent_1', serverId: 'agent_1', adapter: 'everyup-agent', lastSeenAt: undefined })] });
+  expect(row.state).toBe('idle');
+  // 이름 아래 연결 줄이 `Docker Collector 설치 대기`로 이미 말한다.
+  expect(row.cause).toBeUndefined();
+  expect(row.capabilities.infrastructure).toBe('idle');
+  expect(row.issues).toEqual([]);
+});

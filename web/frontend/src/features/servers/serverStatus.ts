@@ -63,6 +63,8 @@ const USAGE = [['cpuUsage', 'CPU'], ['memoryUsage', '메모리'], ['diskUsage', 
 // 사용률만으로는 장애가 되지 않는다. 인프라 화면이 주의로 칠하는 선(WARNING_PCT)부터 확인 필요다.
 export function infrastructureState(resource: InfrastructureResource): TargetState {
   if (!resource.isActive) return { state: 'idle', detail: '연결 중지됨' };
+  // 설치 전인 Docker Collector의 호스트. 이상이 아니라 아직 시작하지 않은 것이라 Collector와 같이 대기다(environmentState).
+  if (resource.adapter === 'everyup-agent' && !resource.lastSeenAt) return { state: 'idle', detail: '설치 대기' };
   if (!isCollectorFresh(resource.lastSeenAt)) return { state: 'warn', detail: '데이터 확인 필요' };
   const peak = peakUsage(resource);
   if (peak >= WARNING_PCT) {
@@ -339,7 +341,8 @@ export function buildServerRows(input: {
         return { kind: 'monitor' as const, id: monitor.id, name: monitor.name, state: result.state, detail, elapsed,
           text: `${monitor.name} ${detail}${elapsed ? `, ${elapsed}째` : ''}`, to: monitorPath(server.id, monitor.id), observedAt: monitor.lastCheckAt };
       }),
-      ...(current.infrastructure ? [current.infrastructure].map((resource) => {
+      // 설치를 기다리는 Docker Collector의 호스트는 아래 Docker 후보가 이미 말한다.
+      ...(current.infrastructure && !(dockerState === 'install' && current.infrastructure.id === docker?.id) ? [current.infrastructure].map((resource) => {
         const result = infrastructureState(resource);
         return { kind: 'infrastructure' as const, id: resource.id, name: resource.name, state: result.state, detail: result.detail, text: withThreshold(result.detail, result.threshold), to: serverPath(server.id, 'infrastructure'), observedAt: resource.lastSeenAt, threshold: result.threshold };
       }) : []),
