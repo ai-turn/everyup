@@ -59,7 +59,7 @@ function useSettingEditor(settings: AppSettings | null, onSave: SaveSetting) {
   // 입력한 것도 닫는 것도 없는 화면이라, 공용 문구 대신 무엇이 그대로 남는지 묻는다.
   const name = editing ? settingName(editing) : '';
   const leave = useLeaveGuard(Boolean(settings && editing && draft && draft.value !== readSetting(settings, editing)), undefined, {
-    title: `${name}${objectParticle(name)} 바꾸지 않을까요?`, message: '저장하지 않은 값은 사라집니다', confirmLabel: '바꾸지 않기', cancelLabel: '계속 고르기',
+    title: `${name}${objectParticle(name)} 바꾸지 않을까요?`, message: '저장하지 않은 값은 사라집니다.', confirmLabel: '바꾸지 않기', cancelLabel: '계속 고르기',
   });
 
   // 저장·취소·Escape로 접으면 누른 버튼이 함께 사라진다. 포커스를 그 줄로 돌려보낸다.

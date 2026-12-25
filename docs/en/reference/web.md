@@ -83,7 +83,9 @@ Variables you leave out or leave empty use their defaults. Put values that conta
 - **`EVERYUP_ADMIN_USERNAME`**\
   Create an admin account with this name on startup without the setup UI (headless provisioning).
   If the account already exists, its password is reset to `EVERYUP_ADMIN_PASSWORD` on every startup, and it
-  becomes an active, unlocked admin again (admin recovery, [Users and roles](../guide/users-roles)).
+  becomes an active, unlocked admin again (admin recovery, [Users and roles](../guide/users-roles)). If the stored password was different or the account was
+  disabled, its earlier sessions and unused invite and reset links also end. An active account whose password already
+  matches stays signed in across restarts.
 - **`EVERYUP_ADMIN_PASSWORD`**\
   Required with `EVERYUP_ADMIN_USERNAME`. In `production` mode (the default), Web refuses to start
   if it is shorter than 8 characters or is `admin`, `password`, or `changeme`.

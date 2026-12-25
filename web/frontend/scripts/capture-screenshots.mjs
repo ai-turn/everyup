@@ -245,7 +245,7 @@ async function captureConnectDialog(browser, converter, scheme) {
 // 설명하므로 데모 데이터나 문구가 바뀌면 함께 고친다.
 const GUIDE_SHOTS = [
   // 소개: 환경 설정의 화면 테마 8종
-  { name: 'settings-theme', url: '/settings', expand: /^테마/, clip: '[role="radiogroup"][aria-label="테마"]' },
+  { name: 'settings-theme', url: '/settings', expand: /^테마/, clip: '[role="radiogroup"][aria-label="테마"]', height: 1400 },
   // Quick Start: 서버 추가 밀기 패널(목록 옆에 열린다)
   { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
   { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
