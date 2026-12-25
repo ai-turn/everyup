@@ -171,3 +171,47 @@ func TestFiringSince_ResourceRuleAfterRestart(t *testing.T) {
 	restarted.EvaluateAgent("db", "db", low)
 	eventually(t, "recovers", func() bool { return ruleFiringSince(t, "mem") == nil })
 }
+
+// A Web restart during an outage must not page again, and the recovery still comes, also when the
+// target recovered while the Web was away.
+func TestUptimeRule_AlertSurvivesRestart(t *testing.T) {
+	e, sent := newDownRuleEvaluator(t, "web", 2)
+	exec(t, `INSERT INTO services (id, name, type) VALUES ('web', 'web', 'http')`)
+	check := func(ok bool, times int) {
+		for range times {
+			code := 503
+			if ok {
+				code = 200
+			}
+			e.Evaluate(time.Now(), "web", "web", code, 40, ok, nil, "")
+		}
+	}
+	saved := func(alerting bool) {
+		t.Helper()
+		eventually(t, "state saved", func() bool { return (ruleFiringSince(t, "r-web") != nil) == alerting })
+	}
+	restart := func() {
+		e = NewServiceRuleEvaluator(NewManager())
+		e.dispatch = func(n Notification, _ []string) { *sent = append(*sent, n) }
+	}
+
+	check(false, 2)
+	saved(true)
+	restart()
+	check(false, 3)
+	if len(*sent) != 1 {
+		t.Fatalf("restarted while down: %d alerts, want 1", len(*sent))
+	}
+	restart()
+	check(true, 2)
+	if len(*sent) != 2 || !(*sent)[1].Recovered {
+		t.Fatalf("recovered after the restart: %+v, want one recovery", *sent)
+	}
+	saved(false)
+	restart()
+	check(true, 1)
+	check(false, 2)
+	if len(*sent) != 3 || (*sent)[2].Recovered {
+		t.Fatalf("next outage: %+v, want one new alert", *sent)
+	}
+}
