@@ -23,8 +23,9 @@ func Connect(dbPath string) error {
 
 	var err error
 	// modernc.org/sqlite uses "sqlite" as driver name
-	// Connection string format: file:path?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)
-	connStr := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)", dbPath)
+	// busy_timeout: a write waits this long (ms) for another process that has the database open,
+	// such as the backup command, instead of failing at once.
+	connStr := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)", dbPath)
 	DB, err = sql.Open("sqlite", connStr)
 	if err != nil {
 		return fmt.Errorf("failed to open database: %w", err)

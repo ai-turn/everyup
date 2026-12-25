@@ -159,6 +159,39 @@ Collector or a [directly connected standard OpenTelemetry Collector](../guide/mo
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · default `60`\
   Storage interval (seconds)
 
+## Masking secrets {#masking}
+
+Web replaces secrets with `***` before it stores logs, traces, API requests, and metric attributes. This applies equally to data
+from the Docker Collector and data your apps send directly, and logs quoted in alerts are masked too. It cannot be turned off.
+
+**A value is masked when its name ends in one of these.** Letter case and `-`, `_`, and `.` are ignored, so `DB_PASSWORD`,
+`clientSecret`, and `x-custom-token` are masked as well.
+
+- `password`, `passwd`, `passphrase`, `pwd`, `secret`, `token`, `credential`, `credentials`
+- `authorization`, `cookie`
+- `apikey`, `authkey`, `accesskey`, `secretkey`, `privatekey`, `signingkey`, `encryptionkey`, `masterkey`, `accountkey`,
+  `subscriptionkey`
+- `X-Amz-Signature`, `X-Goog-Signature`, and `sig` in signed URLs
+
+| Where | What is stored |
+| --- | --- |
+| Attributes and headers | `http.request.header.x-custom-token` → `***` |
+| Log bodies and error messages | `password=***`, `token: ***`, `Authorization: Bearer ***` |
+| JSON | `{"user":"kim","password":"***"}` |
+| URL queries and passwords | `/callback?access_token=***&page=2`, `postgres://app:***@db/shop` |
+| SQL | `SET password = '***' WHERE id = 3` |
+
+The following are not masked. If they can appear in your logs, remove them in the app.
+
+- Values under common names such as `key`, `auth`, and `session`, and names that do not end in a secret name, such as
+  `tokenCount` and `passwordHint`
+- Values written without `=` or `:`, such as `the password is abc` and `--password abc`, and SQL values away from their name,
+  such as `VALUES ('abc')`
+- The rest of an unquoted value after a space, comma, `;`, or `&`
+- Sentences where a short lowercase word follows the name, such as `invalid token: expired` (password names are still masked)
+- Personal data such as email addresses, phone numbers, and card numbers
+- Records already stored by a version without this feature
+
 ## API overview {#api}
 
 Default prefix: `/api/v1`.

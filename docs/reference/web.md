@@ -153,6 +153,37 @@ Web이 실행 중인 호스트 자체의 메트릭 수집 설정입니다. 다�
 - **`EVERYUP_SYSTEM_STOREINTERVAL`** · 기본값 `60`\
   저장 주기(초)
 
+## 비밀값 가리기 {#masking}
+
+Web은 로그, 트레이스, API 요청, 메트릭의 속성을 저장하기 전에 비밀값을 `***`로 바꿉니다. Docker Collector가 보낸 데이터와
+앱이 직접 보낸 데이터에 똑같이 적용하고, 알림에 들어가는 로그도 가린 값입니다. 끄는 설정은 없습니다.
+
+**이름이 다음으로 끝나면 그 값을 가립니다.** 대소문자와 `-`, `_`, `.`는 구분하지 않으므로 `DB_PASSWORD`, `clientSecret`,
+`x-custom-token`도 가립니다.
+
+- `password`, `passwd`, `passphrase`, `pwd`, `secret`, `token`, `credential`, `credentials`
+- `authorization`, `cookie`
+- `apikey`, `authkey`, `accesskey`, `secretkey`, `privatekey`, `signingkey`, `encryptionkey`, `masterkey`, `accountkey`,
+  `subscriptionkey`
+- 서명된 주소의 `X-Amz-Signature`, `X-Goog-Signature`, `sig`
+
+| 가리는 곳 | 저장되는 모습 |
+| --- | --- |
+| 속성과 헤더 | `http.request.header.x-custom-token` → `***` |
+| 로그 본문과 오류 메시지 | `password=***`, `token: ***`, `Authorization: Bearer ***` |
+| JSON | `{"user":"kim","password":"***"}` |
+| 주소의 쿼리와 비밀번호 | `/callback?access_token=***&page=2`, `postgres://app:***@db/shop` |
+| SQL | `SET password = '***' WHERE id = 3` |
+
+다음은 가리지 않습니다. 이런 값이 로그에 남는다면 앱에서 먼저 지우세요.
+
+- `key`, `auth`, `session`처럼 흔한 이름과 `tokenCount`, `passwordHint`처럼 비밀값 이름으로 끝나지 않는 이름의 값
+- `the password is abc`, `--password abc`처럼 `=`나 `:` 없이 적은 값과 `VALUES ('abc')`처럼 이름이 떨어져 있는 SQL 값
+- 따옴표 없이 적은 값에서 공백, 쉼표, `;`, `&` 뒤에 이어지는 부분
+- `invalid token: expired`처럼 이름 뒤에 짧은 영어 소문자 낱말이 오는 문장(비밀번호 이름은 이때도 가립니다)
+- 이메일, 전화번호, 카드 번호 같은 개인정보
+- 이 기능이 없는 버전에서 이미 저장한 기록
+
 ## API 개요 {#api}
 
 기본 prefix는 `/api/v1`입니다.
