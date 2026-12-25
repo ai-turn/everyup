@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { toast } from 'react-hot-toast';
 import {
   Button, CELL_SECONDARY, ConfirmDialog, EmptyState, FOLD_ABOVE, LoadErrorBanner, OverflowMenu, PageHeader, ResourceTable, ResourceTableSkeleton,
@@ -29,7 +29,7 @@ type Targets = { servers: Server[]; monitors: UptimeMonitor[] } | null | undefin
 export function MaintenancePage() {
   useBreadcrumb([{ label: '점검 시간' }]);
   const { isAdmin } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const [windows, setWindows] = useState<MaintenanceWindow[] | null>(null);
   const [targets, setTargets] = useState<Targets>(undefined);
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,7 @@
 import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { ButtonLink, DetailMeta, EmptyState, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange } from '../../components/common';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
@@ -29,7 +30,7 @@ import { Bell, ChartLine, Gauge, ScrollText } from 'lucide-react';
  */
 export function DockerHostInfra({ resource, status, refreshKey, incidents }: { resource: InfrastructureResource; status: PanelStatus; refreshKey: number; incidents?: ChartIncident[] }) {
   // 기간은 주소(range)에 둔다(일반 서버의 인프라 탭과 같다).
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const range = parseTimeRange(searchParams.get('range')) ?? '6h';
   const setRange = (value: GlobalTimeRange) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set('range', value); return next; });
   const { data, loading, error, retry } = useInfraMetrics(resource.id, range, refreshKey);

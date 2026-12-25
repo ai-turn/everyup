@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { parseTimeRange, type GlobalTimeRange } from '../../components/common';
 
 export interface MetricWindow {
@@ -24,7 +25,7 @@ type MetricChanges = { range?: GlobalTimeRange; metricTarget?: string | null; me
 const DETAIL_KEYS = ['metricTarget', 'metric', 'metricType', 'metricUnit', 'metricAttributes', 'metricSeries', 'metricMode'] as const;
 
 export function useMetricQuery() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const navigate = useNavigate();
   // 상세 보기를 연 뒤 쌓은 기록 수(router state). 닫기는 그만큼 뒤로 가서, 닫은 뒤 뒤로 가기가 상세를 다시 열지 않는다.
   // 링크로 바로 연 상세는 0이라 지표 조건만 지운다(replace).

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
+import { useLiveSearchParams } from './useLiveSearchParams';
 
 /**
  * 목록 화면의 검색어와 필터를 주소(`?q=`, `?status=` 등)에 둔다(DESIGN.md §4.5 목록 필터).
@@ -11,7 +12,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router-do
  * @param alsoClear 필터를 바꿀 때 함께 지울 매개변수(업타임 탭의 열린 패널 `inspect` 등)
  */
 export function useListSearch(alsoClear: readonly string[] = []) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const [query, setQueryInput] = useState(() => params.get('q') ?? '');
   const location = useLocation();
   const navigationType = useNavigationType();

@@ -1,8 +1,9 @@
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useLiveSearchParams } from './useLiveSearchParams';
 import type { ListView } from '../components/common/ListViewToggle';
 
 export function useListView() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const location = useLocation();
   const view: ListView = params.get('view') === 'card' ? 'card' : 'grid';
   const setView = (value: ListView) => setParams((current) => {
