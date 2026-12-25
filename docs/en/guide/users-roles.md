@@ -27,20 +27,23 @@ invite window.
 
 | Field | Description |
 | --- | --- |
-| **이름** (Name) | Shown to other users. The invitee can change it when accepting. |
+| **이름** (Name) | Shown to other users. The invitee can change it when accepting. Required with a **임시 비밀번호** (Temporary password). |
 | **이메일** (Email) | Used as the login ID. No email is sent. |
 | **역할** (Role) | Defaults to **읽기 전용** (Read-only) |
 | **초대 방식** (Invite method) | **초대 링크** (Invite link, recommended) or **임시 비밀번호** (Temporary password) |
 
 - **Invite link**: the invitee opens the link, sets a name and password, and is signed in. The link works
   **once, within 72 hours**. The list shows `초대됨` (Invited) and the time left; **초대 링크 다시 만들기**
-  (Recreate invite link) in the row menu issues a new link and voids the old one.
-- **Temporary password**: the window shows the password once. The user must choose a new password at the first
+  (Recreate invite link) in the row menu issues a new link and voids the old one. If the old link is still
+  valid, it asks first.
+- **Temporary password**: the window shows the sign-in address, email and temporary password once.
+  **로그인 정보 복사** (Copy login details) copies all three lines to hand over. The user must choose a new password at the first
   login and cannot use any other screen until then.
 
 ::: tip The address in the link
-The start of invite and password reset links (`https://…`) comes from `EVERYUP_PUBLIC_URL` (the same setting
-alert messages use for links). Without it, links use the address the admin has open in the browser. Before
+The start of invite and password reset links (`https://…`), and the sign-in address handed over with a temporary
+password, come from `EVERYUP_PUBLIC_URL` (the same setting
+alert messages use for links). Without it, EveryUp uses the address the admin has open in the browser. Before
 copying, check that the recipient can reach that address too. If it only opens on that computer, such as
 `localhost`, the window says so.
 :::
@@ -52,10 +55,13 @@ copying, check that the recipient can reach that address too. If it only opens o
 
 From a row's **More** menu:
 
-- **역할 바꾸기** (Change role)
+- **역할 바꾸기** (Change role): also works for someone who has not accepted yet; the invite link already sent keeps
+  working. When a user becomes read-only, the read-and-write tokens they created only read.
 - **비밀번호 재설정 링크 만들기** (Create password reset link): the link works **once, within 24 hours**. When the user
-  resets their password with it, all of their existing sessions end.
-- **비활성화** (Disable) / **다시 활성화** (Enable again): disabling blocks login at once and ends open sessions.
+  resets their password with it, all of their existing sessions end. If an earlier link is still valid, it asks before
+  creating a new one, because the new link voids the old one.
+- **비활성화** (Disable) / **다시 활성화** (Enable again): disabling blocks login at once, ends open
+  sessions and voids unused reset links. Enabling the account again does not bring them back; the user signs in again.
 - **삭제** (Delete): the user leaves the list and cannot log in. The account row is kept so names in records
   stay readable, and the same email can be invited again. A pending invite shows **초대 취소** (Cancel invite) instead.
 

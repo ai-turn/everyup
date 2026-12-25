@@ -15,6 +15,8 @@ export interface TeamUser {
   must_change_password: boolean;
   last_login_at: string | null;
   invite_expires_at?: string | null;
+  /** 아직 쓰지 않은 비밀번호 재설정 링크의 만료 시각. 없으면 그런 링크가 없다. */
+  reset_expires_at?: string | null;
   created_at: string;
 }
 
@@ -37,6 +39,8 @@ export interface InviteResult {
   user: TeamUser;
   link?: UserLink;
   temporary_password?: string;
+  /** 임시 비밀번호와 함께 건넬 접속 주소. 링크의 `url`처럼 EVERYUP_PUBLIC_URL이 있을 때만 채워진다. */
+  login_url?: string;
 }
 
 /** 로그인·/auth/me가 돌려주는 지금 사용자. `admins`는 읽기 전용 계정에만 온다(누구에게 요청할지). */

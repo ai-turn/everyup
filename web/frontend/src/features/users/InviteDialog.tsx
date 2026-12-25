@@ -5,8 +5,8 @@ import { useUncopiedKeyGuard } from '../../hooks/useUncopiedKeyGuard';
 import { api, type InviteInput, type InviteResult } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
-import { LinkBox, RadioOption, RoleOptions, UserDialog } from './UserDialogs';
-import { linkCopy } from './userDisplay';
+import { LinkBox, LocalOnlyNote, RadioOption, RoleOptions, UserDialog } from './UserDialogs';
+import { linkCopy, loginInfoCopy } from './userDisplay';
 import { UserPlus } from 'lucide-react';
 
 const METHODS: { value: InviteInput['method']; title: string; description: string }[] = [
@@ -23,7 +23,7 @@ const EMPTY: InviteInput = { name: '', username: '', role: 'viewer', method: 'li
 export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onInvited: () => void }) {
   const formId = useId();
   const [draft, setDraft] = useState<InviteInput>(EMPTY);
-  const [errors, setErrors] = useState<{ username?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; username?: string; form?: string }>({});
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<InviteResult | null>(null);
   const resultRef = useRef<HTMLElement>(null);
@@ -32,22 +32,37 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
   // 바닥의 취소는 묻지 않는다. ×·Escape는 입력이 남았으면 묻는다(leave.dismiss).
   const close = () => { leave.release(); onClose(); };
   // 결과(링크·임시 비밀번호)는 한 번만 보인다. 복사하기 전에 닫으면 ×·Escape·닫기 모두 한 번 묻는다(DESIGN.md §6).
-  const secret = result?.link ? linkCopy(result.link) : result ? { text: result.temporary_password ?? '', noun: '임시 비밀번호', label: '임시 비밀번호 복사' } : null;
+  const secret = result?.link ? linkCopy(result.link) : result ? loginInfoCopy(result) : null;
   const key = useUncopiedKeyGuard(Boolean(secret), secret?.noun);
   const closeResult = key.guard(close);
   // 결과가 폼을 바꿔 끼우면 포커스가 있던 `초대` 버튼이 사라진다. 결과 묶음으로 옮겨 결과 문장을 바로 읽게 한다.
   useEffect(() => { if (result) resultRef.current?.focus(); }, [result]);
 
+  // 초대 링크는 받는 사람이 이름을 넣는다. 임시 비밀번호는 나중에 이름을 넣을 곳이 없어 여기서 받는다.
+  const nameRequired = draft.method === 'password';
+  const emailInput = () => document.getElementById(`${formId}-email`) as HTMLInputElement | null;
   const emailError = (message: string) => {
     setErrors({ username: message });
-    document.getElementById(`${formId}-email`)?.focus();
+    emailInput()?.focus();
+  };
+  const emailProblem = (username: string) => {
+    if (!username) return '이메일을 입력하세요';
+    // 서버는 #이 든 로그인 ID를 받지 않는다(handlers/users.go). 보내기 전에 칸에서 알린다.
+    if (username.includes('#')) return '#이 없는 이메일을 입력하세요';
+    // 형식은 이 창만 본다: 서버와 로그인은 `admin` 같은 ID를 계속 받는다.
+    return emailInput()?.validity.typeMismatch ? '이메일 주소를 확인하세요' : undefined;
   };
 
   const submit = async () => {
-    const username = draft.username.trim();
-    if (!username) { emailError('이메일을 입력하세요'); return; }
-    // 서버는 #이 든 로그인 ID를 받지 않는다(handlers/users.go). 보내기 전에 칸에서 알린다.
-    if (username.includes('#')) { emailError('#이 없는 이메일을 입력하세요'); return; }
+    const invalid = {
+      name: nameRequired && !draft.name.trim() ? '이름을 입력하세요' : undefined,
+      username: emailProblem(draft.username.trim()),
+    };
+    if (invalid.name || invalid.username) {
+      setErrors(invalid);
+      (invalid.name ? document.getElementById(`${formId}-name`) : emailInput())?.focus();
+      return;
+    }
     setSaving(true);
     setErrors({});
     try {
@@ -56,7 +71,7 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code === 'USERNAME_TAKEN') emailError(getErrorMessage(error));
-      else if (code === 'INVALID_INPUT') emailError('이메일 형식을 확인하세요');
+      else if (code === 'INVALID_INPUT') emailError('이메일 주소를 확인하세요');
       else setErrors({ form: getErrorMessage(error) });
     } finally {
       setSaving(false);
@@ -83,8 +98,11 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
             <LinkBox link={result.link} onCopied={key.markCopied} />
             <p className="type-caption-stack text-text-muted">링크를 잃어버리면 목록의 메뉴에서 다시 만드세요.</p>
           </> : <>
-            <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 임시 비밀번호는 지금만 보입니다.</p>
-            <SecretBox value={result.temporary_password ?? ''} label="임시 비밀번호" toastMessage="임시 비밀번호를 복사했습니다" onCopied={key.markCopied} copyable={false} />
+            <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 로그인 정보를 전달하세요. 임시 비밀번호는 지금만 보입니다.</p>
+            <div className="space-y-label">
+              {secret?.localOnly && <LocalOnlyNote />}
+              <SecretBox value={secret?.text ?? ''} label="로그인 정보" toastMessage="로그인 정보를 복사했습니다" onCopied={key.markCopied} copyable={false} />
+            </div>
             <p className="type-caption-stack text-text-muted">첫 로그인 때 새 비밀번호로 바꾸게 됩니다. 잊으면 목록의 메뉴에서 재설정 링크를 만드세요.</p>
           </>}
         </section>
@@ -92,12 +110,13 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
         <div className="space-y-group">
           {errors.form && <p role="alert" className="type-body text-crit-text">{errors.form}</p>}
           <div className="space-y-heading">
-            <Field label="이름" htmlFor={`${formId}-name`}>
-              <Input id={`${formId}-name`} data-autofocus maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <Field label="이름" htmlFor={`${formId}-name`} required={nameRequired} error={errors.name}>
+              <Input id={`${formId}-name`} data-autofocus maxLength={100} value={draft.name} invalid={Boolean(errors.name)}
+                onChange={(e) => { setDraft({ ...draft, name: e.target.value }); setErrors({ ...errors, name: undefined }); }} />
             </Field>
             <Field label="이메일" htmlFor={`${formId}-email`} required error={errors.username} hint="로그인 ID로 씁니다. 메일은 보내지 않습니다.">
               <Input id={`${formId}-email`} name="email" type="email" autoComplete="off" spellCheck={false} maxLength={200} value={draft.username} invalid={Boolean(errors.username)}
-                onChange={(e) => { setDraft({ ...draft, username: e.target.value }); setErrors({}); }} />
+                onChange={(e) => { setDraft({ ...draft, username: e.target.value }); setErrors({ name: errors.name }); }} />
             </Field>
           </div>
           <fieldset>
@@ -109,7 +128,7 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
             <div className="-my-2">
               {METHODS.map((option) => (
                 <RadioOption key={option.value} name="invite-method" value={option.value} checked={draft.method === option.value}
-                  onChange={() => setDraft({ ...draft, method: option.value })} title={option.title} description={option.description} />
+                  onChange={() => { setDraft({ ...draft, method: option.value }); setErrors({ ...errors, name: undefined }); }} title={option.title} description={option.description} />
               ))}
             </div>
           </fieldset>

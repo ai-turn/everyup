@@ -18,6 +18,7 @@ type APIToken struct {
 	Scope       string     `json:"scope"`
 	CreatedBy   int64      `json:"created_by"`
 	CreatorName string     `json:"creator_name"`
+	CreatorRole string     `json:"creator_role"` // current role: a write token of a viewer only reads
 	ExpiresAt   *time.Time `json:"expires_at"`
 	LastUsedAt  *time.Time `json:"last_used_at"`
 	LastUsedIP  string     `json:"last_used_ip"`

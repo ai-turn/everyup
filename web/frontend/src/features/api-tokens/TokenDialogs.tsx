@@ -7,7 +7,7 @@ import { api, type ApiToken, type CreatedApiToken } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
 import { RadioOption, UserDialog } from '../users/UserDialogs';
-import { DEFAULT_EXPIRY_DAYS, EMPTY_TOKEN, EXPIRY_OPTIONS, expiryHint, oldTokenNote, SCOPE_DESCRIPTION, SCOPE_LABEL, tokenExpiry, type TokenDraft } from './tokenDisplay';
+import { DEFAULT_EXPIRY_DAYS, EMPTY_TOKEN, EXPIRY_OPTIONS, expiryHint, oldTokenNote, originalExpiryDays, SCOPE_DESCRIPTION, SCOPE_LABEL, tokenExpiry, type TokenDraft } from './tokenDisplay';
 import { Plus } from 'lucide-react';
 
 const NAME_MAX = 64;
@@ -19,14 +19,14 @@ function nameError(name: string): string | undefined {
   return undefined;
 }
 
-/** 토큰 추가(오버레이, 목업 §2): 이름·범위·만료 셋. 추가하면 결과 창(CreatedTokenDialog)으로 넘어간다. 기존 토큰(`replacing`)을 받아 열면 그 이름·범위를 채운 다시 만들기다. */
+/** 토큰 추가(오버레이, 목업 §2): 이름·범위·만료 셋. 추가하면 결과 창(CreatedTokenDialog)으로 넘어간다. 기존 토큰(`replacing`)을 받아 열면 그 이름·범위·기간을 채운 다시 만들기다. */
 export function CreateTokenDialog({ replacing, onClose, onCreated }: {
   replacing?: ApiToken; onClose: () => void; onCreated: (created: CreatedApiToken) => void;
 }) {
   const id = useId();
   const [initial] = useState<TokenDraft>(replacing ? { name: replacing.name, scope: replacing.scope } : EMPTY_TOKEN);
   const [draft, setDraft] = useState(initial);
-  const [days, setDays] = useState<number>(DEFAULT_EXPIRY_DAYS);
+  const [days, setDays] = useState<number>(replacing ? originalExpiryDays(replacing) : DEFAULT_EXPIRY_DAYS);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const leave = useLeaveGuard(draft.name !== initial.name || draft.scope !== initial.scope);
@@ -53,7 +53,7 @@ export function CreateTokenDialog({ replacing, onClose, onCreated }: {
       footer={<><Button type="button" variant="secondary" onClick={close}>취소</Button><Button type="submit" loading={busy}><Plus />{replacing ? '새 토큰 만들기' : '추가'}</Button></>}>
       {leave.dialog}
       <Field label="이름" htmlFor={`${id}-name`} required error={error}>
-        <Input id={`${id}-name`} name="token-name" data-autofocus autoComplete="off" spellCheck={false} value={draft.name} invalid={Boolean(error)} placeholder="ci-deploy"
+        <Input id={`${id}-name`} name="token-name" data-autofocus autoComplete="off" spellCheck={false} value={draft.name} invalid={Boolean(error)} placeholder="예: ci-deploy"
           onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setError(undefined); }} />
       </Field>
       <fieldset>
@@ -132,7 +132,7 @@ export function RenameTokenDialog({ token, onClose, onDone }: { token: ApiToken;
     <UserDialog title={`${token.name} 토큰 이름 바꾸기`} onClose={close} onDismiss={() => leave.dismiss(close)} busy={busy} onSubmit={() => void save()}
       footer={<><Button type="button" variant="secondary" onClick={close}>취소</Button><Button type="submit" loading={busy}>저장</Button></>}>
       {leave.dialog}
-      <Field label="이름" htmlFor={`${id}-name`} required error={error} hint="토큰 값은 그대로이고, 이후 감사 로그에 새 이름이 남습니다.">
+      <Field label="이름" htmlFor={`${id}-name`} required error={error} hint={`토큰 값(${token.prefix})은 그대로이고, 이후 감사 로그에 새 이름이 남습니다.`}>
         <Input id={`${id}-name`} name="token-name" data-autofocus autoComplete="off" spellCheck={false} value={name} invalid={Boolean(error)}
           onChange={(event) => { setName(event.target.value); setError(undefined); }} />
       </Field>

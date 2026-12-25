@@ -26,6 +26,14 @@ func NewUsersHandler() *UsersHandler { return &UsersHandler{repo: database.NewUs
 
 func validRole(r string) bool { return r == models.RoleAdmin || r == models.RoleViewer }
 
+// publicURL is EVERYUP_PUBLIC_URL without a trailing slash, or "" when it is not set.
+func publicURL() string {
+	if cfg := config.Get(); cfg != nil {
+		return cfg.Server.PublicURL
+	}
+	return ""
+}
+
 // linkResponse builds the URL handed to the admin. Without EVERYUP_PUBLIC_URL only the path is
 // known: the server cannot tell its own public address and must not trust the Host header for it.
 // The UI puts the address the admin has open in front and shows the result before it is copied.
@@ -34,9 +42,9 @@ func linkResponse(purpose, token string, expires time.Time) fiber.Map {
 	if purpose == database.LinkReset {
 		path = "/reset/" + token
 	}
-	url := ""
-	if cfg := config.Get(); cfg != nil && cfg.Server.PublicURL != "" {
-		url = cfg.Server.PublicURL + path
+	url := publicURL()
+	if url != "" {
+		url += path
 	}
 	return fiber.Map{"kind": purpose, "path": path, "url": url, "expires_at": expires}
 }
@@ -81,7 +89,8 @@ func (h *UsersHandler) List(c *fiber.Ctx) error {
 }
 
 // Invite handles POST /users. method "link" (default) returns a 72-hour single-use invite link;
-// "password" returns a temporary password that must be changed at first login.
+// "password" returns a temporary password that must be changed at first login, and the address to
+// log in at (empty without EVERYUP_PUBLIC_URL, like the link's url).
 func (h *UsersHandler) Invite(c *fiber.Ctx) error {
 	var body struct {
 		Name     string `json:"name"`
@@ -121,7 +130,7 @@ func (h *UsersHandler) Invite(c *fiber.Ctx) error {
 			{Field: "username", After: user.Username}, {Field: "role", After: user.Role}, {Field: "inviteMethod", After: "password"},
 		})
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": fiber.Map{
-			"user": user, "temporary_password": temp,
+			"user": user, "temporary_password": temp, "login_url": publicURL(),
 		}})
 	}
 

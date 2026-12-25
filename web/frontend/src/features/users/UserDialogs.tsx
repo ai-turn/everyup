@@ -7,7 +7,7 @@ import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUncopiedKeyGuard } from '../../hooks/useUncopiedKeyGuard';
 import { api, type TeamUser, type UserLink, type UserRole } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
-import { formatDateTime } from '../../utils/incidentFormat';
+import { formatLongDateTime } from '../../utils/incidentFormat';
 import { linkCopy, ROLE_DESCRIPTION, ROLE_LABEL } from './userDisplay';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePasswordForm } from './usePasswordForm';
@@ -61,14 +61,19 @@ export function UserDialog({ title, danger, description, onClose, onDismiss = on
   );
 }
 
+/** 건넬 주소를 받는 사람이 열 수 없다(초대·재설정 링크, 임시 비밀번호의 접속 주소). 값 상자 바로 위에 둔다. */
+export const LocalOnlyNote = () => (
+  <p className="flex items-start gap-1.5 type-body text-text"><TriangleAlert className="icon-lead text-attn-text" />이 컴퓨터에서만 열리는 주소입니다. 받는 사람이 접속할 주소로 바꿔 전달하세요.</p>
+);
+
 /** 초대·재설정 링크 본문. 복사는 바닥의 `SecretCopyButton`이 한다. 받는 사람이 열 수 없는 주소면 상자 바로 위에서 알린다(설정 방법은 문서의 몫이다). */
 export function LinkBox({ link, onCopied }: { link: UserLink; onCopied: () => void }) {
   const { text, localOnly, noun } = linkCopy(link);
   return (
     <div className="space-y-label">
-      {localOnly && <p className="flex items-start gap-1.5 type-body text-text"><TriangleAlert className="icon-lead text-attn-text" />이 컴퓨터에서만 열리는 주소입니다. 받는 사람이 접속할 주소로 바꿔 전달하세요.</p>}
+      {localOnly && <LocalOnlyNote />}
       <SecretBox value={text} label={noun} toastMessage="링크를 복사했습니다" onCopied={onCopied} copyable={false} />
-      <p className="type-caption-stack text-text-muted">{formatDateTime(link.expires_at)}까지 유효하고, 한 번 쓰면 만료됩니다.</p>
+      <p className="type-caption-stack text-text-muted">{formatLongDateTime(link.expires_at)}까지 유효하고, 한 번 쓰면 만료됩니다.</p>
     </div>
   );
 }
@@ -102,7 +107,8 @@ export function RoleOptions({ name, value, onChange, autoFocus }: { name: string
   );
 }
 
-export function RoleDialog({ user, onClose, onDone }: { user: TeamUser; onClose: () => void; onDone: () => void }) {
+/** `writeTokens`는 이 사용자가 만든, 만료되지 않은 쓰기 토큰의 수다. 읽기 전용이 되면 그 토큰도 읽기만 된다. */
+export function RoleDialog({ user, writeTokens, onClose, onDone }: { user: TeamUser; writeTokens: number; onClose: () => void; onDone: () => void }) {
   const [role, setRole] = useState<UserRole>(user.role);
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -125,6 +131,10 @@ export function RoleDialog({ user, onClose, onDone }: { user: TeamUser; onClose:
         <legend className="sr-only">역할</legend>
         <RoleOptions name="role-change" value={role} onChange={setRole} autoFocus />
       </fieldset>
+      {/* 고른 뒤에 나타나므로 자리(status)는 늘 두어 낭독기가 읽게 한다. */}
+      <p role="status" className="type-body text-text empty:hidden">
+        {role === 'viewer' && user.role !== 'viewer' && writeTokens > 0 && `이 사용자의 쓰기 토큰 ${writeTokens}개도 읽기만 됩니다`}
+      </p>
     </UserDialog>
   );
 }

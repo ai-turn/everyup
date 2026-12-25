@@ -10,7 +10,7 @@ import { ApiError, getErrorMessage } from '../../utils/errors';
 import { withWordBreaks } from '../../utils/wordBreaks';
 import { EXPIRY_TEXT } from '../../features/users/userDisplay';
 import { CreatedTokenDialog, CreateTokenDialog, RenameTokenDialog } from '../../features/api-tokens/TokenDialogs';
-import { curlLine, expiryLine, isExpired, lastUsedLabel, SCOPE_LABEL, serversUrl, tokenExpiry } from '../../features/api-tokens/tokenDisplay';
+import { curlLine, effectiveScopeLabel, expiryLine, isExpired, lastUsedLabel, LIMITED_BY_CREATOR, limitedByCreator, serversUrl, tokenExpiry } from '../../features/api-tokens/tokenDisplay';
 import { Ban, KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 type Dialog =
@@ -94,7 +94,7 @@ export function ApiTokensPage() {
             <p className={`wrap-anywhere type-label ${expired ? 'text-text-muted' : 'text-text'}`}>{t.name}</p>
             {/* 좁으면 숨는 열을 이름 아래로 접는다(DESIGN.md §4.5). 1열(@lg 미만)은 세 줄이다: 이름 / 접두어 · 범위 / 만료 · 마지막 사용.
                 IP와 만든 사람은 @lg~@3xl에서만 접어 보이고, 1열에서는 뺀다(행마다 4~5줄이 쌓였다, 2026-12-18). 접두어와 범위는 낱말 안에서 끊지 않는다. */}
-            <p className={`${CELL_SECONDARY} text-text-muted`}><span className="whitespace-nowrap font-mono">{t.prefix}</span><span className={`${FOLD_ABOVE['@lg']} whitespace-nowrap`}> · {SCOPE_LABEL[t.scope]}</span></p>
+            <p className={`${CELL_SECONDARY} text-text-muted`}><span className="whitespace-nowrap font-mono">{t.prefix}</span><span className={`${FOLD_ABOVE['@lg']} whitespace-nowrap`}> · {effectiveScopeLabel(t)}</span>{limitedByCreator(t) && <span className={FOLD_ABOVE['@lg']}> · {LIMITED_BY_CREATOR}</span>}</p>
             <p className={`${FOLD_ABOVE['@lg']} ${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-muted`}>
               <span className={`tabular-nums ${state === 'soon' || state === 'expired' ? EXPIRY_TEXT[state] : ''}`}>{expiryLine(t)}</span>
               <span className="tabular-nums text-text-faint">마지막 사용 {lastUsedLabel(t)}</span>
@@ -108,7 +108,15 @@ export function ApiTokensPage() {
         );
       },
     },
-    { key: 'scope', label: '범위', className: 'w-24 @4xl:w-32', hideBelow: '@lg', render: (t) => <span className={isExpired(t) ? 'text-text-muted' : 'text-text'}>{SCOPE_LABEL[t.scope]}</span> },
+    {
+      // 실제로 되는 범위다. 만든 사람이 읽기 전용이 된 쓰기 토큰은 `읽기`이고, 까닭을 아래 줄이 말한다.
+      key: 'scope', label: '범위', className: 'w-28 @4xl:w-44', hideBelow: '@lg', render: (t) => (
+        <div className="min-w-0">
+          <p className={isExpired(t) ? 'text-text-muted' : 'text-text'}>{effectiveScopeLabel(t)}</p>
+          {limitedByCreator(t) && <p className={`${CELL_SECONDARY} text-text-muted`}>{LIMITED_BY_CREATOR}</p>}
+        </div>
+      ),
+    },
     {
       // 휴대폰(@lg 미만)에서는 이름 아래 줄로 접는다: 144px 고정 열이 이름 칸을 짓눌렀다. 날짜는 자르지 않고 낱말 사이에서 줄을 바꾼다.
       key: 'expiry', label: '만료', className: 'w-36 @4xl:w-44', hideBelow: '@lg', align: 'right', render: (t) => {
@@ -173,7 +181,8 @@ export function ApiTokensPage() {
         onConfirm={() => { if (revoking) void revoke(revoking); }}
         title={`${revoking?.name} 토큰을 폐기할까요?`}
         message="폐기하면 되돌릴 수 없습니다. 이 토큰을 쓰는 요청은 바로 401로 거부됩니다."
-        description={revoking ? `마지막 사용: ${[lastUsedLabel(revoking), revoking.last_used_ip].filter(Boolean).join(', ')}` : undefined}
+        // 다시 만든 토큰은 이름이 같다. 접두어가 어느 쪽을 폐기하는지 가른다.
+        description={revoking ? `${revoking.prefix} · 마지막 사용: ${[lastUsedLabel(revoking), revoking.last_used_ip].filter(Boolean).join(', ')}` : undefined}
         confirmLabel="토큰 폐기"
         isProcessing={processing}
       />
