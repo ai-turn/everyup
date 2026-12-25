@@ -156,12 +156,12 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   };
   const openMetric = (meta: OtelMetricName) => query.update({ metricTarget: multi ? target.id : null, metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
 
-  // 대상 이름(h2 링크) · 앱/컨테이너 · 수집 상태 · 마지막 수신. 앱·컨테이너 상세는 머리말이 상태를 보여 두지 않는다
+  // 대상 이름(h2 링크) · 앱/컨테이너 · 정상이 아닌 수집 상태 · 마지막 수신. 앱·컨테이너 상세는 머리말이 상태를 보여 두지 않는다
   // (컨테이너 상세에만 `수집 중` 줄이 남아 머리말의 `장애`와 엇갈렸다).
   const { receivedAt, collection } = health ? metricHealthCollection(health, active) : { receivedAt: undefined, collection: undefined };
   const header = target.to ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-text-muted" aria-label={`${target.name || noun} 메트릭 수집 현황`}>
     <h2 className="type-section-title text-text wrap-anywhere"><Link className="link-underline" to={target.to}>{target.name}</Link></h2><span>{noun}</span>
-    {collection && <StatusLight {...collection} />}
+    {collection && collection.tone !== 'healthy' && <StatusLight {...collection} />}
     {receivedAt && <span>마지막 수신 <time dateTime={receivedAt}>{formatClock(receivedAt, true)}</time></span>}
     {loading && health && <span role="status">상태 갱신 중…</span>}
   </div> : null;

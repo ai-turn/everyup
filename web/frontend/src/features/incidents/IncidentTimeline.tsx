@@ -33,8 +33,8 @@ export function IncidentEventList({ events, startTone }: { events: IncidentEvent
   );
 }
 
-/** 알림 링크로 여는 장애 화면(`IncidentAckPage`)의 `이번 장애의 기록`. 이 화면에서는 늘 펼쳐 둔다. */
-export function IncidentTimeline({ incidentId, reloadKey, startTone }: { incidentId: number | string; reloadKey: string; startTone?: StatusTone }) {
+/** 알림 링크로 여는 장애 화면(`IncidentAckPage`)의 `이번 장애의 기록`. 이 화면에서는 늘 펼쳐 둔다. 규칙 위반은 규칙이 하나이고 상태 줄이 이름을 말하므로 `hideRule`로 줄마다 되풀이하지 않는다. */
+export function IncidentTimeline({ incidentId, reloadKey, startTone, hideRule = false }: { incidentId: number | string; reloadKey: string; startTone?: StatusTone; hideRule?: boolean }) {
   const { events, error, retrying, retry } = useIncidentEvents(incidentId, reloadKey);
   return (
     <section aria-labelledby="incident-timeline-title">
@@ -43,7 +43,7 @@ export function IncidentTimeline({ incidentId, reloadKey, startTone }: { inciden
         <LoadErrorBanner inline title="이번 장애의 기록을 불러오지 못했습니다" message={error} retrying={retrying} onRetry={retry} />
       ) : !events ? (
         <Skeleton className="h-24 rounded-lg" label="이번 장애의 기록을 불러오는 중…" />
-      ) : <IncidentEventList events={events} startTone={startTone} />}
+      ) : <IncidentEventList events={hideRule ? events.map((event) => ({ ...event, rule: undefined })) : events} startTone={startTone} />}
     </section>
   );
 }

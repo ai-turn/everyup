@@ -1,6 +1,6 @@
 import { incidentBands, incidentSpans, type ChartIncident } from '../../../components/charts/incidentSpans';
 import { Fragment, useContext, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 import { Button, EmptyState, ExpandToggle, FOLD_SUMMARY, FoldChevron, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, Truncate, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartSkeleton, formatAxisValue, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartKeyboardReadout, ChartSkeleton, formatAxisValue, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, SELECTED_AREA, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
@@ -167,7 +167,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
         tabIndex={0}
         role="group"
         aria-label="로그 발생량 차트. 좌우 화살표로 구간을 고르고 Enter로 그 구간 로그만 봅니다."
-        className="rounded-lg focus-visible:-outline-offset-2"
+        className="relative rounded-lg focus-visible:-outline-offset-2"
         data-plot
         onKeyDown={onKeyDown}
         onBlur={() => setKbd(null)}
@@ -205,12 +205,12 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
             ))}
           </BarChart>
         </ResponsiveContainer>
+        {/* 키보드로 고른 구간 — 보이는 사용자와 스크린리더 모두에게 같은 문장 */}
+        <ChartKeyboardReadout>
+          {kbdBucket && `${formatDateTimeRange(kbdBucket.t, kbdBucket.t + bucketMs)} · ${
+            LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'}. Enter로 이 구간만 보기`}
+        </ChartKeyboardReadout>
       </div>
-      {/* 키보드로 고른 구간 — 보이는 사용자와 스크린리더 모두에게 같은 문장 */}
-      <p aria-live="polite" className="mt-1 min-h-4 type-caption text-text-faint tabular-nums">
-        {kbdBucket && `${formatDateTimeRange(kbdBucket.t, kbdBucket.t + bucketMs)} · ${
-          LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'}. Enter로 이 구간만 보기`}
-      </p>
     </ChartCard>
   );
 }
@@ -348,7 +348,7 @@ function ServiceLogsPanel(props: Props) {
   // Exact match on one structured attribute, set by clicking it on a row.
   const [attrFilter, setAttrFilter] = useState<{ key: string; value: string } | null>(null);
   // One recurring error, set by following it from the logs page (?pattern=).
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const pattern = searchParams.get('pattern') ?? undefined;
   const clearParam = (name: 'pattern' | 'traceId') => {
     setSearchParams(params => { params.delete(name); return params; }, { replace: true });
@@ -575,7 +575,7 @@ function ServiceLogsPanel(props: Props) {
       )}
       {/* 첫 로드: 차트 자리를 미리 둔다. 휴대폰은 접힌 한 줄이라 두지 않는다. */}
       {histogram.window[0] === 0 && !histogramFailed && !traceId && (
-        <div aria-hidden="true" className="max-sm:hidden"><ChartCard as="h2" title="로그 발생량" compactHeader><ChartSkeleton height={CHART_STRIP_HEIGHT + 20} /></ChartCard></div>
+        <div aria-hidden="true" className="max-sm:hidden"><ChartCard as="h2" title="로그 발생량" compactHeader><ChartSkeleton height={CHART_STRIP_HEIGHT} /></ChartCard></div>
       )}
       {histogram.buckets.length > 0 && (
         <LogVolumeHistogram

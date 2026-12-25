@@ -27,13 +27,14 @@ func requestActor(c *fiber.Ctx) (name string, userID *int64) {
 
 // incidentView is one outage or rule breach for the acknowledgement page and the monitor header.
 type incidentView struct {
-	ID         string                  `json:"id"`   // "12" outage, "b-5" breach (the alert link's ID)
-	Kind       string                  `json:"kind"` // "outage" | "breach"
-	TargetName string                  `json:"targetName"`
-	TargetID   string                  `json:"targetId"` // monitor ID; a breach's host (resource rule) or "-" (request rule)
-	TargetPath string                  `json:"targetPath"`
-	Message    string                  `json:"message,omitempty"`
-	Rule       string                  `json:"rule,omitempty"` // breaches only: the rule that fired
+	ID         string `json:"id"`   // "12" outage, "b-5" breach (the alert link's ID)
+	Kind       string `json:"kind"` // "outage" | "breach"
+	TargetName string `json:"targetName"`
+	TargetID   string `json:"targetId"` // monitor ID; a breach's host (resource rule) or "-" (request rule)
+	TargetPath string `json:"targetPath"`
+	Message    string `json:"message,omitempty"`
+	Rule       string `json:"rule,omitempty"`   // breaches only: the rule that fired
+	Metric     string `json:"metric,omitempty"` // breaches only: what it watches
 	// Severity decides the page's status: an outage is critical, a breach has its rule's severity.
 	Severity   string                  `json:"severity"`
 	ServerID   string                  `json:"serverId,omitempty"` // the target's server, for the header's 서버 row
@@ -59,6 +60,7 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 		v.TargetPath = alerter.HistoryPath
 		if rule, err := h.ruleRepo.GetByID(a.RuleID); err == nil && rule != nil {
 			v.Rule = rule.Name
+			v.Metric = string(rule.Metric)
 			v.Severity = string(rule.Severity)
 			switch rule.Type {
 			case models.AlertRuleTypeResource:

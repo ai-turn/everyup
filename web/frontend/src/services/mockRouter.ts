@@ -1504,7 +1504,7 @@ function breachAckMock(breach: DemoBreach, ack: boolean, method: string): Incide
   if (ack && method === 'DELETE') breach.ack = undefined;
   const server = findServer(breach.serverId), rule = breachRule(breach);
   return { id: breach.id, kind: 'breach', targetName: breach.targetName, targetId: breach.targetId, targetPath: breach.targetPath,
-    message: breach.message, rule: rule?.name ?? '', severity: rule?.severity, serverId: server?.id, serverName: server?.name,
+    message: breach.message, rule: rule?.name ?? '', metric: rule?.metric, severity: rule?.severity, serverId: server?.id, serverName: server?.name,
     startedAt: new Date(breach.start).toISOString(), ack: breach.ack };
 }
 function breachEventsMock(breach: DemoBreach): IncidentEvent[] {
