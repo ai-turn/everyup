@@ -18,7 +18,7 @@
   <a href="https://ai-turn.github.io/everyup/"><img src="https://img.shields.io/badge/docs-ai--turn.github.io-blue" alt="Docs"></a>
   <a href="https://ai-turn.github.io/everyup/demo/"><img src="https://img.shields.io/badge/Demo-live-brightgreen" alt="Live demo"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
-  <img src="https://img.shields.io/badge/Go-1.24%2F1.25-00ADD8?logo=go" alt="Go 1.24 / 1.25">
+  <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go" alt="Go 1.27">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react" alt="React 19">
   <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker" alt="Docker ready">
 </p>
@@ -32,9 +32,10 @@
 선택한 범위의 컨테이너 상태·로그·호스트 자원을 수집하고, eBPF Observer로 API 응답 시간과 트레이스를
 수집할 수 있습니다. 앱 메트릭은 별도로 전송하도록 설정해야 합니다.
 
-공개 URL·TCP 포트는 [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)로 확인하세요.
+사이트와 포트는 [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)가 HTTP·TCP·Ping으로, 정기 작업은 하트비트로 확인합니다.
 Docker 밖의 앱과 서버는 [OpenTelemetry로 직접 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#direct-otel)할 수 있습니다.
-알림을 받으려면 채널과 활성 규칙을 설정하세요.
+[알림 채널](https://ai-turn.github.io/everyup/guide/notifications)을 하나 추가하면 서버의 보고가 끊기거나 컨테이너가 멈출 때 바로 알림이 옵니다. 다른 조건으로도
+알림을 받으려면 규칙을 추가하세요.
 
 | 구성 | 역할 | 실행 위치 |
 | --- | --- | --- |
@@ -46,11 +47,17 @@ Docker 밖의 앱과 서버는 [OpenTelemetry로 직접 연결](https://ai-turn.
 ```bash
 mkdir everyup && cd everyup
 curl -O https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
+echo 'EVERYUP_PUBLIC_URL=http://<대시보드 서버 IP>:3001' > .env
+echo "EVERYUP_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+chmod 600 .env
 docker compose up -d
 ```
 
-`http://<대시보드 서버 IP>:3001`에서 첫 관리자 계정을 만든 뒤, **서버** 화면의 **추가**에서
-연결 방식으로 **Docker Collector 설치**를 골라 Docker Collector를 설치합니다. 외부 접속 주소 지정과 Docker Collector 설치는
+`<대시보드 서버 IP>`는 모니터링할 서버에서도 접속할 수 있는 실제 주소로 바꾸세요. 만들어진 암호화 키는 대시보드 서버 밖에도
+저장해 둡니다. 실제 서버를 연결할 계획이라면 [처음 연결하기 전에 정할 것](https://ai-turn.github.io/everyup/guide/before-connecting)을 먼저 확인하세요.
+
+`http://<대시보드 서버 IP>:3001`에서 첫 관리자 계정을 만든 뒤, **서버** 화면의 **서버 추가**에서
+연결 방식으로 **Docker Collector 설치**를 골라 Docker Collector를 설치합니다. 자세한 순서는
 [Quick Start 문서](https://ai-turn.github.io/everyup/guide/quickstart)를 참고하세요.
 
 ## 문서
@@ -59,25 +66,28 @@ docker compose up -d
 | --- | --- |
 | [소개](https://ai-turn.github.io/everyup/guide/introduction) | 핵심 기능과 수집되는 데이터 |
 | [Quick Start](https://ai-turn.github.io/everyup/guide/quickstart) | Web 실행, 업타임 모니터 추가, Docker Collector 설치 |
+| [처음 연결하기 전에 정할 것](https://ai-turn.github.io/everyup/guide/before-connecting) | 암호화 키, 공개 주소와 HTTPS, 보존 기간, 백업처럼 나중에 바꾸기 어려운 항목 |
 | [모니터링 설정](https://ai-turn.github.io/everyup/guide/monitoring-setup) | 수집 상태 진단, 기능 추가, 호스트 지표 출처, 같은 호스트 합치기, OpenTelemetry 직접 연결 |
-| [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors) | 공개 URL·TCP 포트 응답 확인 |
+| [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors) | HTTP·TCP·Ping 응답 확인, 정기 작업의 하트비트 |
 | [자동 eBPF Observer](https://ai-turn.github.io/everyup/guide/ebpf-observer) | 앱 수정 없이 API 응답 시간·트레이스 수집, 지원 조건 확인 |
 | [헤더·바디 상세 수집](https://ai-turn.github.io/everyup/guide/otel-instrumentation) | OpenTelemetry로 요청/응답 헤더·바디 수집 |
 | [알림](https://ai-turn.github.io/everyup/guide/notifications) | Telegram / Discord / Slack / Webhook / 이메일 / ntfy 채널과 알림 규칙 |
-| [업그레이드·제거](https://ai-turn.github.io/everyup/guide/upgrade-uninstall) · [백업·복원](https://ai-turn.github.io/everyup/guide/backup-restore) · [트러블슈팅](https://ai-turn.github.io/everyup/guide/troubleshooting) | 운영 |
+| [점검 시간](https://ai-turn.github.io/everyup/guide/maintenance-windows) | 예정된 작업 동안 알림을 끄고 업타임에서 제외 |
+| [사용자와 역할](https://ai-turn.github.io/everyup/guide/users-roles) · [API 토큰](https://ai-turn.github.io/everyup/guide/api-tokens) · [감사 로그](https://ai-turn.github.io/everyup/guide/audit-log) | 팀 관리 |
+| [업그레이드·제거](https://ai-turn.github.io/everyup/guide/upgrade-uninstall) · [리버스 프록시](https://ai-turn.github.io/everyup/guide/reverse-proxy) · [백업·복원](https://ai-turn.github.io/everyup/guide/backup-restore) · [문제 해결](https://ai-turn.github.io/everyup/guide/troubleshooting) | 운영 |
 | [Web 설정](https://ai-turn.github.io/everyup/reference/web) · [Docker Collector 설정](https://ai-turn.github.io/everyup/reference/collector) | 환경변수·네트워킹 레퍼런스 |
 
 ## 개발
 
 ```text
 web/
-  backend/                 # Go 1.24 API 서버, SQLite migration, OTLP ingest
+  backend/                 # Go API 서버, SQLite migration, OTLP ingest
   frontend/                # React 19 / Vite 대시보드
-agent/                     # Docker Collector (Go 1.25)
+agent/                     # Docker Collector (Go)
 docs/                      # 문서 사이트 (VitePress) — ai-turn.github.io/everyup
 ```
 
-소스 개발 사전 요구사항: Docker, pnpm, Web용 Go 1.24, Docker Collector용 Go 1.25.
+소스 개발 사전 요구사항: Docker, Go 1.27, Node.js 24, pnpm.
 
 ```bash
 cd web/backend && go test ./...                               # 백엔드 테스트
@@ -86,8 +96,8 @@ cd agent && go test ./...                                     # Docker Collector
 pnpm docs:dev                                                 # 문서 사이트 로컬 실행
 ```
 
-`pnpm build`는 타입을 검사하지 않으므로 `typecheck`를 따로 돌립니다. UI를 바꿨다면 머지 전에
-`web/frontend`에서 `pnpm test:e2e`를 실행하세요. 화면 모습이 바뀌었다면 `pnpm screenshot`으로
+`pnpm build`는 타입을 검사하지 않으므로 `typecheck`를 따로 돌립니다. UI를 바꿨다면 `web/frontend`에서
+`pnpm test:e2e e2e/uptime-create.spec.ts`처럼 바꾼 화면의 spec만 실행하세요. 전체 e2e는 PR의 CI가 실행합니다. 화면 모습이 바뀌었다면 `pnpm screenshot`으로
 문서와 README의 스크린샷을 다시 만듭니다.
 
 프론트엔드 테스트는 두 가지입니다. 화면 없이 입력과 출력만으로 확인되는 규칙(검증 스키마, 저장 형태 변환,
@@ -115,9 +125,12 @@ GitHub Actions 워크플로는 세 개이고, 서로를 기다리지 않습니�
 
 | 워크플로 | 언제 실행되나 | 하는 일 |
 | --- | --- | --- |
-| **Verify** (`ci.yml`) | PR, main 푸시 | 검사만 합니다. 이미지 발행이나 Pages 배포는 하지 않습니다. |
+| **Verify** (`ci.yml`) | PR, main 푸시 | 바뀐 부분의 검사만 합니다. 이미지 발행이나 Pages 배포는 하지 않습니다. |
 | **Release** (`release.yml`) | `v*` 태그 푸시, 수동 실행(기존 태그 지정) | 태그 커밋에서 Verify 검사를 모두 다시 돌리고, 통과하면 Docker 이미지 두 개를 발행합니다. |
 | **Deploy demo** (`deploy-pages.yml`) | 수동 실행(ref 지정, 기본 main), `v*` 태그 푸시 | 그 ref로 문서와 데모를 빌드하고 데모 e2e를 통과하면 GitHub Pages에 배포합니다. |
+
+Verify는 바뀐 파일을 보고 필요한 검사만 실행합니다(`.github/scripts/changes.mjs`). 예를 들어 `docs/`만 바꾸면 문서 빌드만
+실행하고, 워크플로나 루트의 의존성 파일을 바꾸면 모두 실행합니다. 릴리스와 수동 실행도 모두 실행합니다.
 
 main 푸시는 같은 git 트리가 PR 실행에서 이미 e2e를 통과했으면 그 결과를 재사용하고, 그렇지 않으면
 e2e를 다시 실행합니다. main에서 e2e를 강제로 다시 돌리려면 Actions의 Verify에서 **Run workflow**를

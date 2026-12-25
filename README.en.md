@@ -18,7 +18,7 @@
   <a href="https://ai-turn.github.io/everyup/en/"><img src="https://img.shields.io/badge/docs-ai--turn.github.io-blue" alt="Docs"></a>
   <a href="https://ai-turn.github.io/everyup/demo/"><img src="https://img.shields.io/badge/Demo-live-brightgreen" alt="Live demo"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
-  <img src="https://img.shields.io/badge/Go-1.24%2F1.25-00ADD8?logo=go" alt="Go 1.24 / 1.25">
+  <img src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go" alt="Go 1.27">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react" alt="React 19">
   <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker" alt="Docker ready">
 </p>
@@ -34,9 +34,10 @@ trends. Run **Web** on a dashboard server and install a Docker Collector on the 
 Choose which container state, logs, and host resources to collect, and use the eBPF Observer for API
 response times and traces. Application metrics require a separate export configuration.
 
-Check public URLs and TCP ports with [uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors).
+[Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check sites and ports over HTTP, TCP, or Ping, and scheduled jobs with heartbeats.
 Apps and servers outside Docker can [connect directly through OpenTelemetry](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#direct-otel).
-To receive alerts, configure notification channels and enabled rules.
+Add one [notification channel](https://ai-turn.github.io/everyup/en/guide/notifications) and you are alerted when a server stops reporting or a container
+goes down. Add rules only for other conditions.
 
 | Part | What it does | Where it runs |
 | --- | --- | --- |
@@ -48,12 +49,19 @@ To receive alerts, configure notification channels and enabled rules.
 ```bash
 mkdir everyup && cd everyup
 curl -O https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
+echo 'EVERYUP_PUBLIC_URL=http://<dashboard server IP>:3001' > .env
+echo "EVERYUP_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+chmod 600 .env
 docker compose up -d
 ```
 
-Open `http://<dashboard server IP>:3001`, create the first admin account, then choose **추가** (Add) on the
+Replace `<dashboard server IP>` with an address the monitored servers can also reach, and store the generated
+encryption key somewhere outside the dashboard server. If you plan to connect real servers, read
+[Decide before you connect servers](https://ai-turn.github.io/everyup/en/guide/before-connecting) first.
+
+Open `http://<dashboard server IP>:3001`, create the first admin account, then click **서버 추가** (Add server) on the
 **서버** (Servers) screen and pick **Docker Collector 설치** (Install Docker Collector) as the connection
-method. For setting the public address and installing the Docker Collector, see the
+method. For the full steps, see the
 [Quick Start docs](https://ai-turn.github.io/everyup/en/guide/quickstart).
 
 ## Documentation
@@ -62,26 +70,28 @@ method. For setting the public address and installing the Docker Collector, see 
 | --- | --- |
 | [Introduction](https://ai-turn.github.io/everyup/en/guide/introduction) | Features and what gets collected |
 | [Quick Start](https://ai-turn.github.io/everyup/en/guide/quickstart) | Start Web, add an uptime monitor, install the Docker Collector |
+| [Decide before you connect servers](https://ai-turn.github.io/everyup/en/guide/before-connecting) | Settings that are hard to change later: encryption key, public address and HTTPS, retention, backups |
 | [Monitoring setup](https://ai-turn.github.io/everyup/en/guide/monitoring-setup) | Diagnose collection, add capabilities, host metrics source, same-host merge, connect OpenTelemetry directly |
-| [Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) | Check responses from public URLs and TCP ports |
+| [Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) | HTTP, TCP, and Ping checks, and heartbeats for scheduled jobs |
 | [Automatic eBPF Observer](https://ai-turn.github.io/everyup/en/guide/ebpf-observer) | API response times and traces without app changes, with host requirements |
 | [Header & body capture](https://ai-turn.github.io/everyup/en/guide/otel-instrumentation) | Request/response headers and bodies via OpenTelemetry |
 | [Notifications](https://ai-turn.github.io/everyup/en/guide/notifications) | Telegram / Discord / Slack / webhook / email / ntfy channels and alert rules |
-| [Upgrade and uninstall](https://ai-turn.github.io/everyup/en/guide/upgrade-uninstall) · [Backup and restore](https://ai-turn.github.io/everyup/en/guide/backup-restore) · [Troubleshooting](https://ai-turn.github.io/everyup/en/guide/troubleshooting) | Operations |
+| [Maintenance windows](https://ai-turn.github.io/everyup/en/guide/maintenance-windows) | Silence alerts during planned work and leave it out of uptime |
+| [Users and roles](https://ai-turn.github.io/everyup/en/guide/users-roles) · [API tokens](https://ai-turn.github.io/everyup/en/guide/api-tokens) · [Audit log](https://ai-turn.github.io/everyup/en/guide/audit-log) | Team management |
+| [Upgrade and uninstall](https://ai-turn.github.io/everyup/en/guide/upgrade-uninstall) · [Reverse proxy](https://ai-turn.github.io/everyup/en/guide/reverse-proxy) · [Backup and restore](https://ai-turn.github.io/everyup/en/guide/backup-restore) · [Troubleshooting](https://ai-turn.github.io/everyup/en/guide/troubleshooting) | Operations |
 | [Web configuration](https://ai-turn.github.io/everyup/en/reference/web) · [Docker Collector configuration](https://ai-turn.github.io/everyup/en/reference/collector) | Environment variable and networking reference |
 
 ## Development
 
 ```text
 web/
-  backend/                 # Go 1.24 API server, SQLite migrations, OTLP ingest
+  backend/                 # Go API server, SQLite migrations, OTLP ingest
   frontend/                # React 19 / Vite dashboard
-agent/                     # Docker Collector (Go 1.25)
+agent/                     # Docker Collector (Go)
 docs/                      # Docs site (VitePress) — ai-turn.github.io/everyup
 ```
 
-Prerequisites for source development: Docker, pnpm, Go 1.24 for Web, and Go
-1.25 for the Docker Collector.
+Prerequisites for source development: Docker, Go 1.27, Node.js 24, and pnpm.
 
 ```bash
 cd web/backend && go test ./...                               # backend tests
@@ -90,9 +100,9 @@ cd agent && go test ./...                                     # Docker Collector
 pnpm docs:dev                                                 # run the docs site locally
 ```
 
-`pnpm build` does not type-check, so run `typecheck` separately. If you changed the UI, run
-`pnpm test:e2e` in `web/frontend` before merging. If screens look different, regenerate the docs
-and README screenshots with `pnpm screenshot`.
+`pnpm build` does not type-check, so run `typecheck` separately. If you changed the UI, run only the specs
+for the screens you touched in `web/frontend`, such as `pnpm test:e2e e2e/uptime-create.spec.ts`; the PR's CI runs
+the full e2e suite. If screens look different, regenerate the docs and README screenshots with `pnpm screenshot`.
 
 The frontend has two kinds of tests. Rules you can check from input and output alone (validation
 schemas, payload conversion, display text, numeric calculations) get a unit test in a `*.test.ts` next
@@ -121,9 +131,13 @@ There are three GitHub Actions workflows, and none waits on another.
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| **Verify** (`ci.yml`) | PRs, pushes to main | Checks only. Never publishes images or deploys Pages. |
+| **Verify** (`ci.yml`) | PRs, pushes to main | Checks only what changed. Never publishes images or deploys Pages. |
 | **Release** (`release.yml`) | `v*` tag pushes, manual runs (name an existing tag) | Reruns every Verify check on the tagged commit, then publishes both Docker images. |
 | **Deploy demo** (`deploy-pages.yml`) | Manual runs (pick a ref, default main), `v*` tag pushes | Builds the docs and demo from that ref, runs the demo e2e, and deploys to GitHub Pages. |
+
+Verify looks at the changed files and runs only the checks they need (`.github/scripts/changes.mjs`). A change under `docs/`
+alone runs only the docs build; a change to the workflows or the root dependency files runs everything. Releases and manual
+runs also run everything.
 
 A push to main reuses the e2e result when a PR run already passed e2e on the identical git tree, and
 runs e2e otherwise; to force it on main, use **Run workflow** on Verify. Merging to main changes no

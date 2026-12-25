@@ -38,6 +38,17 @@ Integrity check: ok
 On failure it prints an error starting with `Backup failed:`, exits with a non-zero code, and removes the unfinished file. It
 never overwrites: if the file already exists, it fails. A backup needs about as much free space as the database.
 
+::: warning On v1.7.5 or earlier, stop the container to back up {#backup-before-1-8}
+v1.7.5 and earlier have no `backup` command. Running the commands above makes no backup and tries to start a second Web on the
+same database. Before upgrading to v1.8.0, back up like this instead. It also copies the automatically generated encryption key.
+
+```bash
+docker stop everyup
+docker cp everyup:/app/data/. ./everyup-data-backup
+docker start everyup
+```
+:::
+
 ::: warning Do not copy the database file directly
 Copying `monitoring.db` with `cp` or `docker cp` while Web is running can produce a corrupt backup.
 :::

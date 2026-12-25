@@ -36,6 +36,17 @@ Integrity check: ok
 실패하면 `Backup failed:`로 시작하는 오류를 출력하고 0이 아닌 코드로 끝나며, 만들던 파일은 지웁니다. 같은 이름의 파일이 이미
 있으면 덮어쓰지 않고 실패합니다. 백업하는 동안 데이터베이스와 비슷한 크기의 빈 공간이 필요합니다.
 
+::: warning v1.7.5 이하에서는 컨테이너를 멈추고 백업하세요 {#backup-before-1-8}
+v1.7.5 이하에는 `backup` 명령이 없습니다. 위 명령을 실행하면 백업이 만들어지지 않고, 같은 데이터베이스로 Web을 하나 더
+시작하려고 합니다. v1.8.0으로 업그레이드하기 전에는 다음처럼 백업하세요. 자동으로 생성된 암호화 키도 함께 복사됩니다.
+
+```bash
+docker stop everyup
+docker cp everyup:/app/data/. ./everyup-data-backup
+docker start everyup
+```
+:::
+
 ::: warning 데이터베이스 파일을 직접 복사하지 마세요
 실행 중인 `monitoring.db`를 `cp`나 `docker cp`로 복사하면 손상된 백업이 만들어질 수 있습니다.
 :::
