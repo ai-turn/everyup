@@ -87,16 +87,13 @@ func plainTitle(n Notification) string {
 
 // ── body ─────────────────────────────────────────────────────────────────
 
-// kst is the zone of every time in an alert. The container runs in UTC, and the wording is Korean only.
-var kst = time.FixedZone("KST", 9*60*60)
-
 // plainLines is the label/value rows after the sentence.
 func plainLines(n Notification) [][2]string {
 	var rows [][2]string
 	if n.Criterion != "" {
 		rows = append(rows, [2]string{"기준", n.Criterion})
 	}
-	return append(rows, [2]string{"시각", n.Time.In(kst).Format("2006-01-02 15:04:05 MST")})
+	return append(rows, [2]string{"시각", n.Time.In(models.KST).Format("2006-01-02 15:04:05 MST")})
 }
 
 // plainLinks is the label/URL pairs after the rows.

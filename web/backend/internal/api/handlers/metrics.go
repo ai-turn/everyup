@@ -252,7 +252,7 @@ func (h *MetricHandler) GetUptime(c *fiber.Ctx) error {
 		}
 	}
 
-	data, err := h.repo.GetUptimeData(serviceID, days, time.Local)
+	data, err := h.repo.GetUptimeData(serviceID, days, models.KST)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}

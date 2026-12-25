@@ -73,11 +73,11 @@ export function UptimeOverview({ label, stat, days, loading = false, error, onRe
   };
 
   const kinds = slots.map(({ day }) => dayKind(day));
-  const { partialDays, downDays, maintenanceDays, recordedDays } = historySummary(slots);
+  const { partialDays, downDays, maintenanceDays, recordedDays, complete } = historySummary(slots);
   const ready = !loading && !error;
-  // 90일이 다 차지 않았으면 며칠 치로 계산한 값인지 말한다. 다 찼으면 라벨의 `90일`과 같은 말이라 쓰지 않는다.
+  // 90일이 다 차지 않았으면 며칠 치로 계산한 값인지 말한다. 오늘만 비었거나 다 찼으면 라벨의 `90일`과 같은 말이라 쓰지 않는다.
   const counts: ReactNode[] = [
-    recordedDays < HISTORY_DAYS && (recordedDays > 0 ? `기록 ${recordedDays}일` : '기록 없음'),
+    !complete && (recordedDays > 0 ? `기록 ${recordedDays}일` : '기록 없음'),
     partialDays > 0 && `${DAY_KIND_LABEL.partial} ${partialDays}일`,
     downDays > 0 && `${DAY_KIND_LABEL.fail} ${downDays}일`,
     // 점검 칸의 색은 이름표가 없으면 뜻을 알 수 없다.

@@ -943,10 +943,13 @@ const mockUptimeFailures: UptimeMonitorMetric[] = [
 const historyOf = (days: UptimeMonitorHistory['days']): UptimeMonitorHistory =>
   ({ percentage: days.length ? days.reduce((sum, day) => sum + (day.uptime ?? 100), 0) / days.length : 100, days });
 
+// 백엔드의 하루는 한국 시각이고 90일 띠의 칸은 브라우저의 날짜다. 데모는 어디서 열어도 오늘 칸이 차도록 브라우저의 날짜를 쓴다.
+const localDate = (at: number) => new Date(at).toLocaleDateString('sv-SE');
+
 // 오늘 막대는 오늘 체크(mockUptimeMetrics)에서 나온다.
 const mockStoreToday = summarizeChecks('uptime_mock_store', mockUptimeMetrics);
 const mockUptimeHistory = historyOf(Array.from({ length: 90 }, (_, index) => {
-  const date = new Date(nowAgent - index * 86_400_000).toISOString().slice(0, 10);
+  const date = localDate(nowAgent - index * 86_400_000);
   const uptime = index === 0 ? mockStoreToday.uptime : index === 12 ? 96.4 : index === 37 ? 99.2 : 100;
   return { date, uptime, status: uptime === 100 ? 'up' as const : uptime >= 50 ? 'partial' as const : 'down' as const };
 }));
@@ -1300,7 +1303,7 @@ const monitorData = new Map(mockUptimeMonitors.map((monitor, index) => {
   }] as const;
   const metrics = demoMonitorMetrics(monitor, index);
   const today = summarizeChecks(monitor.id, metrics);
-  const history = historyOf(!metrics.length ? [] : Array.from({ length: 90 }, (_, i) => ({ date: new Date(nowAgent - i * 86_400_000).toISOString().slice(0, 10), uptime: i === 0 ? today.uptime : 100, status: i === 0 && today.failedChecks ? 'partial' as const : 'up' as const })));
+  const history = historyOf(!metrics.length ? [] : Array.from({ length: 90 }, (_, i) => ({ date: localDate(nowAgent - i * 86_400_000), uptime: i === 0 ? today.uptime : 100, status: i === 0 && today.failedChecks ? 'partial' as const : 'up' as const })));
   const summary = monthSummary(today, history);
   const incidents: TimelineIncident[] = today.failedChecks ? [{ source: 'uptime', targetName: monitor.name, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}`, startedAt: new Date(nowAgent - 128 * 60_000).toISOString(), endedAt: new Date(nowAgent - 120 * 60_000).toISOString(), durationSec: 480, active: false, message: timeoutMessage(monitor) }] : [];
   return [monitor.id, { metrics, summary, history, incidents, failures: [] as UptimeMonitorMetric[] }] as const;
@@ -1400,10 +1403,10 @@ function serviceUptime(endpoint: string, scenario: MockScenario): ServiceUptimeD
   const [, , agentId, , encodedKey] = endpoint.split('/');
   const days = Math.min(90, Math.max(1, Number(new URLSearchParams(endpoint.split('?')[1]).get('days')) || 90));
   const now = Date.now();
-  const today = Math.floor(now / 86_400_000) * 86_400_000;
+  const today = new Date(now).setHours(0, 0, 0, 0);
   return Array.from({ length: days }, (_, i) => {
     const start = today - (days - i - 1) * 86_400_000;
-    return { date: new Date(start).toISOString().slice(0, 10),
+    return { date: localDate(start),
       ...serviceChecks(agentId, decodeURIComponent(encodedKey), start, Math.min(start + 86_400_000, now), scenario) };
   });
 }

@@ -279,8 +279,8 @@ func (r *MetricRepository) GetUptimeSummaryAll(days int) ([]models.ServiceUptime
 		days = 90
 	}
 
-	// From the start of the day N days before today's UTC date.
-	y, m, d := time.Now().UTC().Date()
+	// From the start of the day N days before today, in the same zone as the daily uptime.
+	y, m, d := time.Now().In(models.KST).Date()
 	rows, err := DB.Query(`
 		SELECT h.service_id, s.name, SUM(h.checks) AS total, SUM(h.success)
 		FROM metric_hours h
@@ -289,7 +289,7 @@ func (r *MetricRepository) GetUptimeSummaryAll(days int) ([]models.ServiceUptime
 		GROUP BY h.service_id
 		HAVING total > 0
 		ORDER BY s.name ASC
-	`, time.Date(y, m, d-days, 0, 0, 0, 0, time.Local).Unix())
+	`, time.Date(y, m, d-days, 0, 0, 0, 0, models.KST).Unix())
 	if err != nil {
 		return nil, err
 	}

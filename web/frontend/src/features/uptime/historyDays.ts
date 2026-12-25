@@ -63,5 +63,7 @@ export function historySummary(slots: { day: UptimeOverviewDay | null }[]) {
     downDays: kinds.filter((kind) => kind === 'fail').length,
     maintenanceDays: kinds.filter((kind) => kind === 'maintenance').length,
     recordedDays: slots.filter(({ day }) => day !== null).length,
+    /** 지난 날이 모두 찼다. 오늘은 첫 체크 전이라 비어 있을 수 있다(하루에 한 번 신호를 보내는 모니터, 자정 직후). */
+    complete: slots.slice(0, -1).every(({ day }) => day !== null),
   };
 }

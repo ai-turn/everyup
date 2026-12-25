@@ -135,6 +135,7 @@ space.
 
 Do not set `TZ` on the Web or Docker Collector container; keep the default, UTC. If the two containers use different time zones,
 ongoing outages and chart times no longer line up. The screens show times in the browser's time zone, and alerts show them in Korean time (KST).
+Uptime days also run from midnight to midnight in Korean time.
 
 ### Alerts
 
