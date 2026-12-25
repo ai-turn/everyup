@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -48,5 +49,89 @@ func TestAgentSyncKeepsTheServerIDAfterTheResponse(t *testing.T) {
 	}
 	if len(seen) != 2 || !seen[agentID] || !seen[agentID+"/ctr"] {
 		t.Fatalf("rules judged %v, want only %s and its container", seen, agentID)
+	}
+}
+
+// A Collector with TZ set sends its times in that zone. They are stored in the server's zone: the driver
+// cannot read back a zone without a name, and one such row broke every screen that lists containers.
+func TestAgentSyncAcceptsAnotherTimeZone(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "agent-sync-zone-1"))
+	_, created := ts.doRequest(t, "POST", "/api/v1/agents", map[string]any{"name": "srv"}, auth...)
+	agentID := decodeData[struct{ ID string }](t, created.Data).ID
+	_, rotated := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+"/rotate-key", nil, auth...)
+	key := authHeader(decodeData[struct{ ApiKey string }](t, rotated.Data).ApiKey)
+
+	now := time.Now().Truncate(time.Second).In(time.FixedZone("", -5*3600))
+	up, down, still := now.Add(-15*time.Minute), now.Add(-10*time.Minute), now.Add(-5*time.Minute)
+	started := now.Add(-3 * time.Hour)
+	send := func(path string, body map[string]any) {
+		t.Helper()
+		if resp, res := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+path, body, key...); resp.StatusCode != 204 {
+			t.Errorf("POST %s: %d %+v", path, resp.StatusCode, res.Error)
+		}
+	}
+	for _, at := range []time.Time{up, down, still} {
+		send("/services", map[string]any{"observedAt": at, "services": []map[string]any{{"key": "ctr", "name": "ctr", "checkType": "http",
+			"seen": true, "healthy": at.Equal(up), "lastLatency": "12ms", "startedAt": started, "updatedAt": at}}})
+	}
+	send("/events", map[string]any{"events": []map[string]any{{"type": "alert_sent", "time": down, "serviceName": "ctr", "targetKey": "ctr", "message": "ctr is down (Exited (1))"}}})
+	send("/metrics", map[string]any{"cpuUsage": 42, "recordedAt": still})
+
+	get := func(path string) json.RawMessage {
+		t.Helper()
+		resp, res := ts.doRequest(t, "GET", "/api/v1"+path, nil, auth...)
+		if resp.StatusCode != 200 {
+			t.Errorf("GET %s: %d %+v", path, resp.StatusCode, res.Error)
+			return json.RawMessage("null")
+		}
+		return res.Data
+	}
+	same := func(what string, got []time.Time, want ...time.Time) {
+		t.Helper()
+		ok := len(got) == len(want)
+		for i := 0; ok && i < len(want); i++ {
+			ok = got[i].Equal(want[i])
+		}
+		if !ok {
+			t.Errorf("%s: got %v, want %v", what, got, want)
+		}
+	}
+	var got []time.Time
+	for _, path := range []string{"/agents/services/all", "/agents/" + agentID + "/services"} {
+		got = nil
+		for _, s := range decodeData[[]struct{ UpdatedAt, StartedAt time.Time }](t, get(path)) {
+			got = append(got, s.UpdatedAt, s.StartedAt)
+		}
+		same(path, got, still, started)
+	}
+	got = nil
+	for _, in := range decodeData[[]struct {
+		StartedAt time.Time
+		Active    bool
+	}](t, get("/agents/"+agentID+"/incidents?days=7")) {
+		if in.Active {
+			got = append(got, in.StartedAt)
+		}
+	}
+	same("ongoing outages", got, down)
+	got = nil
+	for _, e := range decodeData[[]struct{ Time time.Time }](t, get("/agents/"+agentID+"/services/ctr/events")) {
+		got = append(got, e.Time)
+	}
+	same("events", got, down)
+
+	// Buckets start at or before their checks, so count the checks of the last hour instead.
+	checks := 0
+	for _, p := range decodeData[struct{ Points []struct{ Total int } }](t, get("/agents/"+agentID+"/services/ctr/response-history?range=1h")).Points {
+		checks += p.Total
+	}
+	if checks != 3 {
+		t.Errorf("the last hour has %d checks, want 3", checks)
+	}
+	// Points are 2-minute buckets named by their start.
+	points := decodeData[struct{ Points []struct{ Timestamp time.Time } }](t, get("/hosts/"+agentID+"/system/metrics?range=1h")).Points
+	if len(points) != 1 || still.Sub(points[0].Timestamp).Abs() > 2*time.Minute {
+		t.Errorf("host metrics of the last hour: %v, want one point at %v", points, still)
 	}
 }

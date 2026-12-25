@@ -367,6 +367,9 @@ func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, s
 	if observedAt.IsZero() {
 		observedAt = time.Now()
 	}
+	// The Collector sends times in its own zone. Times are stored as text and compared with text in the
+	// server's zone, and the driver cannot read back a zone without a name ("+0900 +0900").
+	observedAt = observedAt.Local()
 	// After the commit, also on error: forgetting a count is always safe.
 	defer r.closedDays.forgetIfClosed(agentID, observedAt)
 	return Transaction(func(tx *sql.Tx) error {
@@ -382,6 +385,7 @@ func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, s
 			if service.UpdatedAt.IsZero() {
 				service.UpdatedAt = observedAt
 			}
+			service.UpdatedAt, service.StartedAt = service.UpdatedAt.Local(), service.StartedAt.Local()
 			if err := recordDeploy(tx, agentID, service); err != nil {
 				return err
 			}
@@ -657,7 +661,7 @@ func (r *AgentRepository) InsertEvents(agentID string, events []models.AgentEven
 			if _, err := tx.Exec(`
 INSERT INTO agent_events(agent_id, time, type, service_name, target_key, message, metadata_json, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				agentID, event.Time, event.Type, event.ServiceName, event.TargetKey, event.Message, string(metadata), now); err != nil {
+				agentID, event.Time.Local(), event.Type, event.ServiceName, event.TargetKey, event.Message, string(metadata), now); err != nil {
 				return err
 			}
 		}

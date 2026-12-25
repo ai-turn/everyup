@@ -18,7 +18,8 @@ func NewSystemMetricRepository() *SystemMetricRepository {
 	return &SystemMetricRepository{}
 }
 
-// Create stores a 1-minute aggregate system metric
+// Create stores a 1-minute aggregate system metric. created_at is compared as text and the range
+// queries bind local time, so every row is written in the server's zone, whatever zone the source sent.
 func (r *SystemMetricRepository) Create(m *models.SystemMetric) error {
 	result, err := DB.Exec(`
 		INSERT INTO system_metrics (host_id, cpu_usage, mem_total, mem_used, mem_usage,
@@ -27,7 +28,7 @@ func (r *SystemMetricRepository) Create(m *models.SystemMetric) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, m.HostID, m.CPUUsage, m.MemTotal, m.MemUsed, m.MemUsage,
 		m.DiskTotal, m.DiskUsed, m.DiskUsage,
-		m.DiskRead, m.DiskWrite, m.NetIn, m.NetOut, m.CreatedAt, m.LoadAverage, m.SwapUsed, m.DiskMount, m.NetErrors, m.NetDrops)
+		m.DiskRead, m.DiskWrite, m.NetIn, m.NetOut, m.CreatedAt.Local(), m.LoadAverage, m.SwapUsed, m.DiskMount, m.NetErrors, m.NetDrops)
 	if err != nil {
 		return err
 	}
