@@ -34,10 +34,11 @@ trends. Run **Web** on a dashboard server and install a Docker Collector on the 
 Choose which container state, logs, and host resources to collect, and use the eBPF Observer for API
 response times and traces. Application metrics require a separate export configuration.
 
-[Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check sites and ports over HTTP, TCP, or Ping, and scheduled jobs with heartbeats.
+[Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check sites and ports over HTTP, TCP, or Ping, and use
+heartbeats to check that scheduled jobs ran on time.
 Apps and servers outside Docker can [connect directly through OpenTelemetry](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#direct-otel).
 Add one [notification channel](https://ai-turn.github.io/everyup/en/guide/notifications) and you are alerted when a server stops reporting or a container
-goes down. Add rules only for other conditions.
+stops, fails its health check, or keeps restarting. Add rules only for other conditions.
 
 | Part | What it does | Where it runs |
 | --- | --- | --- |
@@ -48,7 +49,7 @@ goes down. Add rules only for other conditions.
 
 ```bash
 mkdir everyup && cd everyup
-curl -O https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
+curl -fO https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
 echo 'EVERYUP_PUBLIC_URL=http://<dashboard server IP>:3001' > .env
 echo "EVERYUP_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
 chmod 600 .env

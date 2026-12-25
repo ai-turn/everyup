@@ -16,7 +16,7 @@ Docker Collector도 설치할 수 있습니다. 두 단계 모두 선택입니�
 ```bash
 mkdir everyup && cd everyup
 BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
-curl -O "$BASE/web/docker-compose.yml"
+curl -fO "$BASE/web/docker-compose.yml"
 ```
 
 ### 공개 주소와 암호화 키 정하기 {#public-url}
@@ -169,8 +169,8 @@ Docker Collector가 있는 서버만 보입니다. 약 30초 안에 그 서버�
 
 ## 다음 단계
 
-모니터링 대상을 연결했다면 Telegram, Slack, 이메일 같은 [알림 채널](./notifications)을 추가하세요. 서버의 보고가 끊기거나 컨테이너가
-멈추면 규칙을 만들지 않아도 알림이 옵니다. 다른 조건으로도 알림을 받으려면 [알림 규칙](./notifications#rules)을 추가하세요.
+모니터링 대상을 연결했다면 Telegram, Slack, 이메일 같은 [알림 채널](./notifications)을 추가하세요. 서버의 보고가 끊기거나 컨테이너에
+장애가 생기면 규칙을 만들지 않아도 알림이 옵니다. 다른 조건으로도 알림을 받으려면 [알림 규칙](./notifications#rules)을 추가하세요.
 
 그 밖의 가이드:
 

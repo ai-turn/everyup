@@ -40,7 +40,7 @@ carousel:
     alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout, certificate validation failed) with their attributes and masked request and response events, and links to the related logs and API request at the top.
   - title: Alerts
     image: alerts
-    alt: The alert rules tab of the alerts screen. Rules can be filtered by severity, on or off state, type, and firing state. Three firing rules are at the top with how long they have been firing, and each rule shows its severity, target, and condition.
+    alt: The alert rules tab of the alerts screen. Rules can be filtered by severity, on or off state, type, and firing state. Four firing rules are at the top with how long they have been firing, and each rule shows its severity, target, and condition.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'

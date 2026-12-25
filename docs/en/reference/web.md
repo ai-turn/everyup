@@ -15,7 +15,7 @@ Run the dashboard without cloning the repository:
 
 ```bash
 mkdir everyup && cd everyup
-curl -O \
+curl -fO \
 https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
 docker compose up -d
 ```

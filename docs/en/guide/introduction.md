@@ -38,7 +38,7 @@ own page. Overview and alerts cover both paths per server.
 | Application metrics | Values and trends for metrics your app exports | Configure OTLP metric export in the app or an OpenTelemetry Collector |
 | Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
 | Container state | Discovered containers, their running state and check results | Enable the Docker Collector's container state collection |
-| Notifications | Rules, channels, delivery results | [Add a notification channel](./notifications). The rules for a server that stops reporting and a container that goes down are on from the start. |
+| Notifications | Rules, channels, delivery results | [Add a notification channel](./notifications). The **서버 보고 끊김** (Server stopped reporting) and **컨테이너 장애** (Container down) rules are on from the start. |
 
 Compare API request trends with last week when historical data exists. Containers also
 show deployment and restart events. **p95 response time** means 95% of measured requests finished within

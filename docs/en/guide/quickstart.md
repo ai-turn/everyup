@@ -17,7 +17,7 @@ optional.
 ```bash
 mkdir everyup && cd everyup
 BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
-curl -O "$BASE/web/docker-compose.yml"
+curl -fO "$BASE/web/docker-compose.yml"
 ```
 
 ### Set the public address and encryption key {#public-url}
@@ -185,7 +185,8 @@ interval before checking receipt.
 ## Next steps
 
 Once your monitoring targets are connected, add a [notification channel](./notifications) such as Telegram, Slack, or email. You
-are then alerted when a server stops reporting or a container goes down, without creating a rule. To be alerted on other
+are then alerted when a server stops reporting or a container stops, fails its health check, or keeps restarting, without creating a
+rule. To be alerted on other
 conditions, add [alert rules](./notifications#rules).
 
 Other guides:

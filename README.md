@@ -32,9 +32,10 @@
 선택한 범위의 컨테이너 상태·로그·호스트 자원을 수집하고, eBPF Observer로 API 응답 시간과 트레이스를
 수집할 수 있습니다. 앱 메트릭은 별도로 전송하도록 설정해야 합니다.
 
-사이트와 포트는 [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)가 HTTP·TCP·Ping으로, 정기 작업은 하트비트로 확인합니다.
+[업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)는 사이트와 포트를 HTTP·TCP·Ping으로 확인하고, 정기 작업이 제때 실행됐는지를
+하트비트로 확인합니다.
 Docker 밖의 앱과 서버는 [OpenTelemetry로 직접 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#direct-otel)할 수 있습니다.
-[알림 채널](https://ai-turn.github.io/everyup/guide/notifications)을 하나 추가하면 서버의 보고가 끊기거나 컨테이너가 멈출 때 바로 알림이 옵니다. 다른 조건으로도
+[알림 채널](https://ai-turn.github.io/everyup/guide/notifications)을 하나 추가하면 서버의 보고가 끊기거나 컨테이너에 장애가 생길 때 알림이 옵니다. 다른 조건으로도
 알림을 받으려면 규칙을 추가하세요.
 
 | 구성 | 역할 | 실행 위치 |
@@ -46,7 +47,7 @@ Docker 밖의 앱과 서버는 [OpenTelemetry로 직접 연결](https://ai-turn.
 
 ```bash
 mkdir everyup && cd everyup
-curl -O https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
+curl -fO https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
 echo 'EVERYUP_PUBLIC_URL=http://<대시보드 서버 IP>:3001' > .env
 echo "EVERYUP_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
 chmod 600 .env

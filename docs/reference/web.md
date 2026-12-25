@@ -14,7 +14,7 @@ Docker Collector 데이터와 OTLP 데이터를 받고, 설정한 알림 규칙�
 
 ```bash
 mkdir everyup && cd everyup
-curl -O \
+curl -fO \
 https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
 docker compose up -d
 ```
