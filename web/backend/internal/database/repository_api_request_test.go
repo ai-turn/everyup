@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"context"
 	"strconv"
 	"testing"
 	"time"
@@ -285,7 +286,7 @@ func TestApiRequestRepo_DeleteOlderThan(t *testing.T) {
 		t.Fatalf("setup CreateBatch: %v", err)
 	}
 
-	affected, err := repo.DeleteOlderThan(time.Now())
+	affected, err := repo.DeleteOlderThan(context.Background(), time.Now())
 	if err != nil {
 		t.Fatalf("DeleteOlderThan: %v", err)
 	}

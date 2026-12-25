@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"time"
@@ -119,12 +120,8 @@ func (r *SpanRepository) GetByTraceID(traceID string) ([]models.Span, error) {
 
 // DeleteOlderThan removes spans older than the cutoff. Captured request and
 // response body events live on spans, so this is the body-capture retention path.
-func (r *SpanRepository) DeleteOlderThan(cutoff time.Time) (int64, error) {
-	result, err := DB.Exec(`DELETE FROM spans WHERE created_at < ?`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+func (r *SpanRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	return deleteBefore(ctx, "spans", "created_at", cutoff)
 }
 
 // ListTraces collapses stored spans into one row per trace so traces can be
@@ -217,76 +214,64 @@ func (r *SpanRepository) ListTraces(f *models.TraceFilter) ([]models.TraceSummar
 // older than the cutoff, leaving the spans themselves in place. Body payloads
 // are the expensive, sensitive part of a span; the trace structure is not, so
 // the two age out on separate windows.
-func (r *SpanRepository) StripBodyCaptures(cutoff time.Time) (int64, error) {
-	// Read fully before writing: this DB runs a single connection, so a write
-	// issued while rows are open deadlocks.
-	// events is written from json.RawMessage, so SQLite stores it as a BLOB and
-	// a bare LIKE never matches; the CAST is what makes the prefilter work.
-	rows, err := DB.Query(
-		`SELECT id, events FROM spans
-		 WHERE created_at < ? AND CAST(events AS TEXT) LIKE '%body_masked%'`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	type pending struct {
-		id     int64
-		events []byte
-	}
-	var updates []pending
-	for rows.Next() {
-		var id int64
-		var raw sql.NullString
-		if err := rows.Scan(&id, &raw); err != nil {
-			rows.Close()
-			return 0, err
+func (r *SpanRepository) StripBodyCaptures(ctx context.Context, cutoff time.Time) (int64, error) {
+	return walkIDs(ctx, "spans", func(tx *sql.Tx, from, to int64) (int64, int64, error) {
+		// events is written from json.RawMessage, so SQLite stores it as a BLOB and
+		// a bare LIKE never matches; the CAST is what makes the prefilter work.
+		rows, err := tx.Query(
+			`SELECT id, events FROM spans
+			 WHERE id >= ? AND id < ? AND created_at < ? AND CAST(events AS TEXT) LIKE '%body_masked%'
+			 ORDER BY id LIMIT ?`, from, to, cutoff, retentionBatch)
+		if err != nil {
+			return 0, from, err
 		}
-		if !raw.Valid {
-			continue
-		}
-		var events []map[string]interface{}
-		if json.Unmarshal([]byte(raw.String), &events) != nil {
-			continue
-		}
-		kept := make([]map[string]interface{}, 0, len(events))
-		for _, event := range events {
-			name, _ := event["name"].(string)
-			if models.CapturedBodyEventNames[name] {
-				continue
+		// Read fully before writing: the write needs the connection the rows hold.
+		updates := map[int64]string{}
+		read := 0
+		var lastID int64
+		for rows.Next() {
+			var raw sql.NullString
+			if err := rows.Scan(&lastID, &raw); err != nil {
+				rows.Close()
+				return 0, from, err
 			}
+			read++
+			if kept, ok := withoutBodies(raw.String); ok {
+				updates[lastID] = kept
+			}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return 0, from, err
+		}
+		if read == retentionBatch {
+			to = lastID + 1
+		}
+		for id, events := range updates {
+			if _, err := tx.Exec(`UPDATE spans SET events = ? WHERE id = ?`, events, id); err != nil {
+				return 0, from, err
+			}
+		}
+		return int64(len(updates)), to, nil
+	})
+}
+
+// withoutBodies drops the captured body events from a span's events JSON; false when there are none.
+func withoutBodies(raw string) (string, bool) {
+	var events []map[string]interface{}
+	if json.Unmarshal([]byte(raw), &events) != nil {
+		return "", false
+	}
+	kept := make([]map[string]interface{}, 0, len(events))
+	for _, event := range events {
+		name, _ := event["name"].(string)
+		if !models.CapturedBodyEventNames[name] {
 			kept = append(kept, event)
 		}
-		if len(kept) == len(events) {
-			continue
-		}
-		encoded, err := json.Marshal(kept)
-		if err != nil {
-			continue
-		}
-		updates = append(updates, pending{id: id, events: encoded})
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return 0, err
+	if len(kept) == len(events) {
+		return "", false
 	}
-	rows.Close()
-
-	if len(updates) == 0 {
-		return 0, nil
-	}
-	var stripped int64
-	err = Transaction(func(tx *sql.Tx) error {
-		stmt, err := tx.Prepare(`UPDATE spans SET events = ? WHERE id = ?`)
-		if err != nil {
-			return err
-		}
-		defer stmt.Close()
-		for _, update := range updates {
-			if _, err := stmt.Exec(string(update.events), update.id); err != nil {
-				return err
-			}
-			stripped++
-		}
-		return nil
-	})
-	return stripped, err
+	encoded, err := json.Marshal(kept)
+	return string(encoded), err == nil
 }

@@ -89,107 +89,64 @@ func (s *Scheduler) handleRecovery(serviceID string, threshold int) {
 	}
 }
 
-// cleanup removes old metrics, logs, system metrics, and api_requests based on retention settings.
-// Runs daily at midnight via the cron scheduler.
+// cleanup deletes what is past its retention. Runs daily at midnight via the cron scheduler. A table
+// that fails is logged and leaves the others; once Stop cancels ctx, the rest waits for the next run.
 func (s *Scheduler) cleanup() {
 	cfg := config.Get()
 	if cfg == nil {
 		return
 	}
-
-	// Delete old metrics
-	metricRetention := config.GetRetentionDuration(cfg.Retention.Metrics)
-	if deleted, err := s.metricRepo.DeleteOld(metricRetention); err == nil {
-		log.Printf("Cleaned up %d old metrics", deleted)
-	}
-
-	// Delete old logs
-	logRetention := config.GetRetentionDuration(cfg.Retention.Logs)
-	if deleted, err := s.logRepo.DeleteOld(logRetention); err == nil {
-		log.Printf("Cleaned up %d old logs", deleted)
-	}
-
-	// Delete old system metrics
-	if cfg.Retention.SystemMetrics != "" {
-		sysRetention := config.GetRetentionDuration(cfg.Retention.SystemMetrics)
-		sysRepo := database.NewSystemMetricRepository()
-		if deleted, err := sysRepo.DeleteOld(sysRetention); err == nil {
-			log.Printf("Cleaned up %d old system metrics", deleted)
+	report := func(what string, n int64, err error) {
+		if err != nil {
+			log.Printf("Failed to clean up %s after %d: %v", what, n, err)
+			return
 		}
+		log.Printf("Cleaned up %d %s", n, what)
+	}
+	daysAgo := func(days, fallback int) time.Time {
+		if days <= 0 {
+			days = fallback
+		}
+		return time.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	}
 
-	// Delete old api_requests (default: 14 days)
-	days := cfg.Retention.ApiRequestsDays
-	if days <= 0 {
-		days = 14
+	n, err := s.metricRepo.DeleteOld(s.ctx, config.GetRetentionDuration(cfg.Retention.Metrics))
+	report("uptime checks", n, err)
+	n, err = s.metricRepo.DeleteHoursBefore(time.Now().Add(-database.MetricHoursRetention))
+	report("hourly uptime counts", n, err)
+
+	n, err = s.logRepo.DeleteOld(s.ctx, config.GetRetentionDuration(cfg.Retention.Logs))
+	report("logs", n, err)
+
+	if cfg.Retention.SystemMetrics != "" {
+		n, err = database.NewSystemMetricRepository().DeleteOld(s.ctx, config.GetRetentionDuration(cfg.Retention.SystemMetrics))
+		report("system metrics", n, err)
 	}
-	cutoff := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
-	apiRepo := database.NewApiRequestRepository()
-	if deleted, err := apiRepo.DeleteOlderThan(cutoff); err == nil {
-		log.Printf("Cleaned up %d old api_requests (cutoff: %d days)", deleted, days)
-	} else {
-		log.Printf("Failed to clean up api_requests: %v", err)
-	}
+
+	n, err = database.NewApiRequestRepository().DeleteOlderThan(s.ctx, daysAgo(cfg.Retention.ApiRequestsDays, 14))
+	report("api_requests", n, err)
 
 	// Spans and the bodies captured inside them age out separately: a short
-	// body window should not cost trace history (default: 7 days each).
+	// body window should not cost trace history.
 	spanRepo := database.NewSpanRepository()
-	spanDays := cfg.Retention.SpansDays
-	if spanDays <= 0 {
-		spanDays = 7
-	}
-	spanCutoff := time.Now().Add(-time.Duration(spanDays) * 24 * time.Hour)
-	if deleted, err := spanRepo.DeleteOlderThan(spanCutoff); err == nil {
-		log.Printf("Cleaned up %d old spans (cutoff: %d days)", deleted, spanDays)
-	} else {
-		log.Printf("Failed to clean up spans: %v", err)
-	}
-
-	bodyDays := cfg.Retention.BodyCaptureDays
-	if bodyDays <= 0 {
-		bodyDays = 7
-	}
-	bodyCutoff := time.Now().Add(-time.Duration(bodyDays) * 24 * time.Hour)
-	if stripped, err := spanRepo.StripBodyCaptures(bodyCutoff); err == nil {
-		log.Printf("Stripped captured bodies from %d spans (cutoff: %d days)", stripped, bodyDays)
-	} else {
-		log.Printf("Failed to strip captured bodies: %v", err)
-	}
+	n, err = spanRepo.DeleteOlderThan(s.ctx, daysAgo(cfg.Retention.SpansDays, 7))
+	report("spans", n, err)
+	n, err = spanRepo.StripBodyCaptures(s.ctx, daysAgo(cfg.Retention.BodyCaptureDays, 7))
+	report("spans' captured bodies", n, err)
 
 	// Tokens that expired since the last run get their one "expired" row.
 	if err := database.NewAPITokenRepository().RecordExpired(time.Now()); err != nil {
 		log.Printf("Failed to record expired API tokens: %v", err)
 	}
 
-	// Delete old audit events (default: 90 days). Nothing else deletes them.
-	auditDays := cfg.Retention.AuditDays
-	if auditDays <= 0 {
-		auditDays = 90
-	}
-	auditRepo := database.NewAuditRepository()
-	if deleted, err := auditRepo.DeleteOlderThan(time.Now().Add(-time.Duration(auditDays) * 24 * time.Hour)); err == nil {
-		log.Printf("Cleaned up %d old audit events (cutoff: %d days)", deleted, auditDays)
-	} else {
-		log.Printf("Failed to clean up audit events: %v", err)
-	}
+	// Nothing else deletes audit events.
+	n, err = database.NewAuditRepository().DeleteOlderThan(daysAgo(cfg.Retention.AuditDays, 90))
+	report("audit events", n, err)
 
-	// Delete old OTLP metric points (default: 7 days — raw points, high volume).
-	otelMetricDays := cfg.Retention.OtelMetricsDays
-	if otelMetricDays <= 0 {
-		otelMetricDays = 7
-	}
-	otelMetricCutoff := time.Now().Add(-time.Duration(otelMetricDays) * 24 * time.Hour)
-	otelMetricRepo := database.NewOtelMetricRepository()
-	if deleted, err := otelMetricRepo.DeleteOlderThan(otelMetricCutoff); err == nil {
-		log.Printf("Cleaned up %d old otel metrics (cutoff: %d days)", deleted, otelMetricDays)
-	} else {
-		log.Printf("Failed to clean up otel metrics: %v", err)
-	}
+	n, err = database.NewOtelMetricRepository().DeleteOlderThan(s.ctx, daysAgo(cfg.Retention.OtelMetricsDays, 7))
+	report("otel metrics", n, err)
 
 	// Last, because the first run after an upgrade can take minutes.
-	if deleted, err := database.NewAgentRepository().DeleteServiceHistoryBefore(time.Now().Add(-database.ServiceHistoryRetention)); err == nil {
-		log.Printf("Cleaned up %d old container checks", deleted)
-	} else {
-		log.Printf("Failed to clean up container checks after %d: %v", deleted, err)
-	}
+	n, err = database.NewAgentRepository().DeleteServiceHistoryBefore(s.ctx, time.Now().Add(-database.ServiceHistoryRetention))
+	report("container checks", n, err)
 }

@@ -1442,7 +1442,7 @@ function scenarioMonitors(scenario: MockScenario): UptimeMonitor[] {
     const maintenance = current.isActive ? mockActiveMaintenance(current) : undefined;
     // 백엔드처럼 90일 업타임은 켜진 모니터만, 90일 띠의 값과 같다(scenarioMonitorHistory).
     const history = current.isActive ? scenarioMonitorHistory(monitor.id, scenario) : undefined;
-    const withHistory = history?.days.length ? { ...current, uptime90d: history.percentage } : current;
+    const withHistory = history?.days.length ? { ...current, uptime90d: history.percentage, uptimeDays: Math.min(history.days.length, 90) } : current;
     return maintenance ? { ...withHistory, maintenance } : withHistory;
   });
 }

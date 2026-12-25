@@ -93,8 +93,8 @@ EVERYUP_RETENTION_LOGS=7d
 그보다 오래된 데이터가 다음 자정에 지워지고 되돌릴 수 없습니다.
 
 - **`EVERYUP_RETENTION_METRICS`** · 기본값 `7d`\
-  업타임 체크 기록. 이름은 `METRICS`지만 메트릭에는 적용되지 않습니다. 메트릭의 보존 기간은 아래
-  `SYSTEMMETRICS`와 `OTELMETRICSDAYS`입니다.
+  업타임 체크 기록 하나하나. 이름은 `METRICS`지만 메트릭에는 적용되지 않습니다. 메트릭의 보존 기간은 아래
+  `SYSTEMMETRICS`와 `OTELMETRICSDAYS`입니다. 업타임은 이 기간과 관계없이 90일까지 계산합니다.
 - **`EVERYUP_RETENTION_LOGS`** · 기본값 `3d`\
   로그
 - **`EVERYUP_RETENTION_SYSTEMMETRICS`** · 기본값 `7d`\
@@ -109,6 +109,10 @@ EVERYUP_RETENTION_LOGS=7d
   감사 로그(일). 환경 설정에서는 30일, 90일, 180일, 1년 중에 고릅니다.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · 기본값 `7`\
   OTLP 메트릭(일)
+
+업타임 모니터의 체크 수, 성공 수, 응답 시간은 한 시간 단위로 합쳐 100일 동안 보관하며, 이 기간은 바꿀 수 없습니다.
+30일·90일 업타임과 90일 막대를 이 값으로 계산하므로, 체크 기록이 지워져도 업타임은 그대로입니다. 모니터를 삭제하면 함께
+지웁니다.
 
 컨테이너 상태 기록은 100일 동안 보관하며, 이 기간은 바꿀 수 없습니다. 컨테이너 응답률과 장애 이력을 이 기록으로
 계산합니다. 화면에서 사라진 컨테이너와 연결을 해제한 Docker 환경의 기록도 100일이 지나면 지웁니다.

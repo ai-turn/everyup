@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"strings"
@@ -471,12 +472,6 @@ func (r *LogRepository) GetByTraceID(traceID string) ([]models.Log, error) {
 }
 
 // DeleteOld deletes logs older than the specified duration
-func (r *LogRepository) DeleteOld(retention time.Duration) (int64, error) {
-	result, err := DB.Exec(`
-		DELETE FROM logs WHERE created_at < ?
-	`, time.Now().Add(-retention))
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+func (r *LogRepository) DeleteOld(ctx context.Context, retention time.Duration) (int64, error) {
+	return deleteBefore(ctx, "logs", "created_at", time.Now().Add(-retention))
 }

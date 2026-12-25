@@ -234,6 +234,8 @@ export interface UptimeMonitor extends UptimeHttpOptions {
   uptime?: number;
   /** 90일 업타임(대표 수치, 상세의 90일 띠와 같은 값). 체크가 없으면 없다. */
   uptime90d?: number;
+  /** 90일 업타임을 계산한 기록이 있는 날 수(최대 90). 상세의 `기록 8/90일`과 같은 수다. */
+  uptimeDays?: number;
   /** 최근 24시간 성공한 체크의 평균(ms). 성공한 체크가 없으면 없다. */
   responseTime?: number;
   /** 최근 성공한 체크의 응답 시간(ms), 오래된 것부터. 목록 스파크라인용. */

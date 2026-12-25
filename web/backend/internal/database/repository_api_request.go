@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"sort"
 	"strings"
@@ -763,12 +764,8 @@ func percentile(vals []int, p int) int {
 
 // DeleteOlderThan deletes all api_requests created before cutoff.
 // Returns the number of rows deleted.
-func (r *ApiRequestRepository) DeleteOlderThan(cutoff time.Time) (int64, error) {
-	result, err := DB.Exec(`DELETE FROM api_requests WHERE created_at < ?`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+func (r *ApiRequestRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	return deleteBefore(ctx, "api_requests", "created_at", cutoff)
 }
 
 // boolToInt converts a bool to 0/1 for SQLite storage.

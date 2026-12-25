@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ func TestSpanRepo_StripBodyCaptures(t *testing.T) {
 		t.Fatalf("CreateBatch: %v", err)
 	}
 
-	stripped, err := repo.StripBodyCaptures(now.Add(-7 * 24 * time.Hour))
+	stripped, err := repo.StripBodyCaptures(context.Background(), now.Add(-7*24*time.Hour))
 	if err != nil {
 		t.Fatalf("StripBodyCaptures: %v", err)
 	}
@@ -83,7 +84,7 @@ func TestSpanRepo_StripBodyCaptures(t *testing.T) {
 	}
 
 	// Idempotent: a second sweep finds nothing left to strip.
-	again, err := repo.StripBodyCaptures(now.Add(-7 * 24 * time.Hour))
+	again, err := repo.StripBodyCaptures(context.Background(), now.Add(-7*24*time.Hour))
 	if err != nil {
 		t.Fatalf("second StripBodyCaptures: %v", err)
 	}

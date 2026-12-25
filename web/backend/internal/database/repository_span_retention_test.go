@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestSpanRetentionDeletesOlderThanCutoff(t *testing.T) {
 		t.Fatalf("CreateBatch: %v", err)
 	}
 
-	deleted, err := repo.DeleteOlderThan(now.Add(-7 * 24 * time.Hour))
+	deleted, err := repo.DeleteOlderThan(context.Background(), now.Add(-7*24*time.Hour))
 	if err != nil {
 		t.Fatalf("DeleteOlderThan: %v", err)
 	}

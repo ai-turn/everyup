@@ -102,9 +102,11 @@ type Service struct {
 	LastCheckAt *time.Time    `json:"lastCheckAt,omitempty"`
 	Uptime      *float64      `json:"uptime,omitempty"` // 24h. nil = no check in the window; 0 = every check failed
 	// Uptime90d is the headline uptime (same window as the 90-day history bar).
-	Uptime90d      *float64 `json:"uptime90d,omitempty"`
-	ResponseTime   *int     `json:"responseTime,omitempty"`   // nil = no successful check in the window
-	LatencyHistory []int    `json:"latencyHistory,omitempty"` // recent response times oldest→newest
+	Uptime90d *float64 `json:"uptime90d,omitempty"`
+	// UptimeDays is how many of those 90 days have checks; fewer than 90 means a shorter record.
+	UptimeDays     int   `json:"uptimeDays,omitempty"`
+	ResponseTime   *int  `json:"responseTime,omitempty"`   // nil = no successful check in the window
+	LatencyHistory []int `json:"latencyHistory,omitempty"` // recent response times oldest→newest
 	// Included only when the list requests check details. An empty slice means no checks.
 	RecentChecks   *[]Metric         `json:"recentChecks,omitempty"`
 	ActiveIncident *TimelineIncident `json:"activeIncident,omitempty"`

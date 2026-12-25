@@ -52,4 +52,12 @@ func TestCleanupContainerChecks(t *testing.T) {
 	if n := count("agent_service_history"); n != 2 {
 		t.Fatalf("cleanup left %d checks, want the 2 within 100 days", n)
 	}
+
+	// Stopping Web ends a cleanup between two batches; one that has not begun deletes nothing.
+	exec(`INSERT INTO agent_service_history(agent_id, key, healthy, recorded_at) VALUES ('a', 'k', 1, ?)`, now.AddDate(0, 0, -200))
+	s.Stop()
+	s.cleanup()
+	if n := count("agent_service_history"); n != 3 {
+		t.Fatalf("cleanup after Stop left %d checks, want all 3", n)
+	}
 }

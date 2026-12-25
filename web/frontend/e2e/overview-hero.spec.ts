@@ -42,13 +42,15 @@ test('an outage makes its monitor the hero: no response, since when, a labelled 
 
 test('all healthy: the lowest 90-day monitor is the hero with its latest value and the period average', async ({ page }) => {
   const state = await uptimeFixture(page);
-  state.monitors = [monitor('http-monitor', { uptime90d: 99.99 }), monitor('tcp-monitor', { name: 'Database', type: 'tcp', uptime90d: 99.5 })];
+  state.monitors = [monitor('http-monitor', { uptime90d: 99.99 }), monitor('tcp-monitor', { name: 'Database', type: 'tcp', uptime90d: 99.5, uptimeDays: 8 })];
   state.responses.set('GET /metrics/history', { 'http-monitor': points([100, 100]), 'tcp-monitor': points([100, 300]) });
   await page.goto('./');
   const card = hero(page);
   await expect(card.getByRole('heading', { name: 'Database 체크 응답 시간' })).toBeVisible();
   await expect(card.locator('[data-hero-value]')).toHaveText('300 ms');
   await expect(card).toContainText('1시간 평균 200 ms');
+  // 90일을 채우지 못한 값은 며칠의 기록인지 함께 말한다.
+  await expect(page.getByRole('region', { name: '요약' })).toContainText(/Database · .*기록 8\/90일/);
 });
 
 test('too few checks, paused-only and no monitors each say why instead of drawing', async ({ page }) => {

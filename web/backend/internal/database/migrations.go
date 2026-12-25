@@ -371,6 +371,14 @@ func migrate() error {
 	if err := migrateV81(); err != nil {
 		return fmt.Errorf("v81 migration failed: %w", err)
 	}
+	if err := migrateV85(); err != nil {
+		return fmt.Errorf("v85 migration failed: %w", err)
+	}
+	// V86: the overview counts each Docker environment's requests of the last 24 hours. Without this it
+	// read and sorted every stored request of the environment, half of the page's time in a 3 GB database.
+	if _, err := DB.Exec(`CREATE INDEX IF NOT EXISTS idx_api_requests_agent_time ON api_requests(agent_id, created_at)`); err != nil {
+		return fmt.Errorf("v86 migration failed: %w", err)
+	}
 
 	if err := migrateInfrastructureSignals(); err != nil {
 		return fmt.Errorf("infrastructure signals migration failed: %w", err)
