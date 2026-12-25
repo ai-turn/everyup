@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../components/common/statusTone';
-import type { TeamUser, UserLink, UserRole } from '../../services/api/users';
+import type { InviteResult, TeamUser, UserLink, UserRole } from '../../services/api/users';
 import { formatAgo, formatIncidentTime } from '../../utils/incidentFormat';
 import { isLoopbackHost } from '../services/connectionAddress';
 
@@ -55,6 +55,12 @@ export function userStatus(user: TeamUser, now = Date.now()): { tone?: StatusTon
   }
 }
 
+/** 이미 보낸 링크(초대 중이면 초대, 아니면 재설정)가 아직 유효한가. 새로 만들면 그 링크가 끊기므로 먼저 묻는다. */
+export function hasOpenLink(user: TeamUser, now = Date.now()): boolean {
+  const expires = user.status === 'invited' ? user.invite_expires_at : user.reset_expires_at;
+  return Boolean(expires) && new Date(expires!).getTime() > now;
+}
+
 /** 하루 안이면 `3시간 전`, 그 전이면 `11월 28일`, 없으면 `-`. */
 export function lastLoginLabel(at: string | null, now = Date.now()): string {
   if (!at) return '-';
@@ -64,12 +70,23 @@ export function lastLoginLabel(at: string | null, now = Date.now()): string {
 /** 이름 첫 글자(아바타). */
 export const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
 
+const openAppUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin).href;
+
 /**
  * 건넬 링크와 그 이름. EVERYUP_PUBLIC_URL이 있으면 그 주소다. 없으면 서버는 자기 공개 주소를 모르고(요청의 Host는 보낸 쪽이
  * 정하는 값이라 믿지 않는다) 경로만 주므로, 관리자가 지금 열어 둔 주소(`appUrl`: origin + 하위 경로)를 브라우저에서 붙인다.
  * 그 주소가 받는 사람에게도 열리는지는 관리자가 상자의 전체 주소를 보고 판단하고, 이 컴퓨터에서만 열리는 주소는 `localOnly`로 알린다.
  */
-export function linkCopy(link: UserLink, appUrl = new URL(import.meta.env.BASE_URL, window.location.origin).href) {
+export function linkCopy(link: UserLink, appUrl = openAppUrl()) {
   const text = link.url || new URL(link.path.replace(/^\/+/, ''), appUrl).href;
   return { text, noun: link.kind === 'invite' ? '초대 링크' : '재설정 링크', label: '링크 복사', localOnly: isLoopbackHost(new URL(text).hostname) };
+}
+
+/** 임시 비밀번호로 초대한 결과. 보이는 세 줄이 그대로 복사된다. 접속 주소는 초대 링크와 같은 규칙이다(linkCopy). */
+export function loginInfoCopy({ user, temporary_password, login_url }: InviteResult, appUrl = openAppUrl()) {
+  const address = login_url || appUrl;
+  return {
+    text: `접속 주소: ${address}\n이메일: ${user.username}\n임시 비밀번호: ${temporary_password ?? ''}`,
+    noun: '로그인 정보', label: '로그인 정보 복사', localOnly: isLoopbackHost(new URL(address).hostname),
+  };
 }
