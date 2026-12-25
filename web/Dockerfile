@@ -97,7 +97,8 @@ EXPOSE 3001
 # Persist database and config
 VOLUME ["/app/data"]
 
+# Not localhost: it resolves to ::1 first, where the server does not listen.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:3001/api/v1/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider "http://127.0.0.1:${EVERYUP_SERVER_PORT:-3001}/api/v1/health" || exit 1
 
 CMD ["./server"]
