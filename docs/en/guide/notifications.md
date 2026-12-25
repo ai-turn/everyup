@@ -419,5 +419,5 @@ Repeats stop when any of these happens:
 
 Only uptime rules repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report rule
 alerts once, and log and metric rules send the same content at most once per window.
-Restarting EveryUp starts the repeat count over (the next failing check alerts afresh). A container down rule without
-repeats does not send an outage it already sent again after a restart.
+Restarting EveryUp starts the repeat count over (the next failing check alerts afresh). Uptime and container down rules
+without repeats do not send an outage they already sent again after a restart, and still alert when it recovers.

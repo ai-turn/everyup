@@ -15,8 +15,8 @@ import (
 // maintenance window that silences alerts starts. After the window an outage that is still there alerts
 // again (silence.go), which starts its repeats over.
 //
-// ponytail: firings live in memory like the evaluator's own state; after a restart the next
-// breaching check alerts afresh, so nothing is lost but the repeat count.
+// ponytail: the repeat count lives in memory only; after a restart the next breaching check of a rule
+// that repeats alerts afresh, so nothing else is lost.
 
 // Why a firing stopped repeating. "" while it still repeats.
 const (
