@@ -17,8 +17,6 @@ services:
     volumes:
       - mt-data:/app/data
       # - ./config.json:/app/config.json:ro
-    environment:
-      - TZ=Asia/Seoul
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/api/v1/health"]

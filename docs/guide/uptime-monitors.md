@@ -55,14 +55,12 @@ HTTP 모니터의 **고급**을 펼치면 다음 항목을 바꿀 수 있습니�
 ### 내부 주소 확인하기 {#private-addresses}
 
 기본 설정에서는 보안을 위해 `localhost`와 사설망(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) 같은
-내부 주소를 거부합니다. 홈랩이나 사내망처럼 내부 서비스를 직접 확인해야 한다면, Web 컨테이너에
-`EVERYUP_ALLOW_PRIVATE_NETWORKS=true`를 설정하고 다시 시작하세요.
+내부 주소를 거부합니다. 홈랩이나 사내망처럼 내부 서비스를 직접 확인해야 한다면, `docker-compose.yml`과
+같은 디렉터리의 `.env`에 다음 값을 적고 `docker compose up -d`를 실행하세요.
 
-```yaml
-services:
-  everyup:
-    environment:
-      EVERYUP_ALLOW_PRIVATE_NETWORKS: "true"
+```bash
+# .env
+EVERYUP_ALLOW_PRIVATE_NETWORKS=true
 ```
 
 이 설정은 업타임 모니터(HTTP·TCP·Ping)와 함께 [알림 채널](./notifications)의 Webhook·이메일(SMTP)·ntfy 주소에도

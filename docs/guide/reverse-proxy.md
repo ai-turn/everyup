@@ -8,14 +8,13 @@ EveryUp 앞에 nginx, Caddy, Traefik 같은 리버스 프록시를 두고 HTTPS�
 로그인 시도 제한, API 토큰의 마지막 사용 IP가 모두 **프록시 주소 하나**가 됩니다. 그러면 한 사람이 로그인을
 여러 번 틀려도 모든 사용자가 함께 막힙니다.
 
-프록시가 넘겨주는 헤더에서 접속자 IP를 읽게 하려면 프록시의 주소를 알려 줍니다.
+프록시가 넘겨주는 헤더에서 접속자 IP를 읽게 하려면 `docker-compose.yml`과 같은 디렉터리의 `.env`에 프록시의
+주소를 적고 `docker compose up -d`를 실행합니다.
 
-```yaml
-services:
-  everyup:
-    environment:
-      EVERYUP_TRUSTED_PROXIES: 172.18.0.0/16
-      # EVERYUP_PROXY_HEADER: X-Real-IP
+```bash
+# .env
+EVERYUP_TRUSTED_PROXIES=172.18.0.0/16
+# EVERYUP_PROXY_HEADER=X-Real-IP
 ```
 
 - **`EVERYUP_TRUSTED_PROXIES`** · 기본값 비어 있음\

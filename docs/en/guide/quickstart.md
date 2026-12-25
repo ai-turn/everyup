@@ -20,64 +20,41 @@ BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
 curl -O "$BASE/web/docker-compose.yml"
 ```
 
-<details id="public-url" class="details custom-block">
-<summary>Set the public address (optional)</summary>
+### Set the public address and encryption key {#public-url}
 
-If users or monitored servers reach Web through another address (for example
-`https://monitor.example.com`), set it in `.env` in the same directory **before starting**:
+Before starting, put two values in `.env` in the same directory. Replace the address with your own.
 
 ```bash
-echo 'EVERYUP_PUBLIC_URL=https://monitor.example.com' > .env
+echo 'EVERYUP_PUBLIC_URL=http://<dashboard server IP>:3001' > .env
+echo "EVERYUP_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+chmod 600 .env
 ```
 
-EveryUp puts this address into Docker installation commands, direct OTLP setup, and
-infrastructure Collector configuration, so it must be an absolute HTTP(S) address reachable from
-the monitored server. **`localhost` is not accepted.** When omitted, the connection screens
-suggest the address the browser used and let you edit it.
+- **`EVERYUP_PUBLIC_URL`**: the address users and monitored servers use to reach Web. Alerts carry a link to the target and
+  a link to acknowledge the outage only when it is set. Docker installation commands and app export addresses use it too, so
+  it must be reachable from the monitored servers. **`localhost` is not accepted.** With a domain, use something like
+  `https://monitor.example.com`.
+- **`EVERYUP_ENCRYPTION_KEY`**: encrypts notification channel secrets and API keys. Also store the generated value outside
+  the dashboard server, such as in a password manager. If you switch to a different key later, the stored secrets cannot be read.
 
-</details>
+If you plan to connect real servers, see [Decide before you connect servers](./before-connecting) for HTTPS, retention, and
+backups as well. Any other environment variable also takes effect from `.env` ([full list](../reference/web#env)). Web runs
+without `.env` too, so you can skip this step for a quick trial.
 
-Then start Web:
+### Start it
 
 ```bash
 docker compose up -d
 ```
-
-::: details What the downloaded Compose file contains
-[`web/docker-compose.yml`](https://github.com/ai-turn/everyup/blob/main/web/docker-compose.yml):
-
-```yaml
-services:
-  everyup:
-    image: aiturn/everyup:latest
-    container_name: everyup
-    environment:
-      EVERYUP_PUBLIC_URL: ${EVERYUP_PUBLIC_URL:-}
-    ports:
-      - "3001:3001"
-    volumes:
-      - everyup-data:/app/data
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/api/v1/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-
-volumes:
-  everyup-data:
-    driver: local
-```
-:::
 
 Open `http://<dashboard server IP>:3001` in a browser and create the first admin account.
 If it does not open, see [The dashboard does not open](./troubleshooting#web-not-reachable).
 
 ## 2. Add an uptime monitor (browser)
 
-On the **서버** (Servers) screen, click **서버 추가** (Add server) to create a server; a name is all it needs. When
-the server opens, click **업타임 모니터 추가** (Add uptime monitor). Leave **방식** (Type) at
+On the **서버** (Servers) screen, click **서버 추가** (Add server). A panel opens beside the list. Enter a **이름** (Name) and click
+**서버 추가**, then click **서버 보기** (View server) when the panel shows that the server was added. On the server screen, click
+**업타임 모니터 추가** (Add uptime monitor). Leave **방식** (Type) at
 **HTTP**, enter a **이름** (Name) and the public **URL** to check (for example
 `https://api.example.com/health`), and click **추가** (Add). The other fields can keep their defaults.
 
@@ -119,8 +96,8 @@ The monitored server needs:
 
 - Linux, Docker Engine, Docker Compose 2.23.1 or newer, `curl`, and `sudo`.
   Check the Compose version with `docker compose version`.
-- Network access to port `3001` on the dashboard server (or the address set in
-  [`EVERYUP_PUBLIC_URL`](#public-url))
+- Network access to the address set in [`EVERYUP_PUBLIC_URL`](#public-url), or to port `3001` on the dashboard
+  server if you did not set it
 
 ### Create the installation command (browser)
 
@@ -211,6 +188,7 @@ Once your monitoring targets are connected, set up [Notifications](./notificatio
 
 Other guides:
 
+- [Decide before you connect servers](./before-connecting): what to settle before connecting real servers, and why
 - [Uptime monitors](./uptime-monitors): check URLs and TCP ports, pause monitors, read check history
 - [Monitoring setup](./monitoring-setup): connect OpenTelemetry directly, diagnose collection, add capabilities to a Docker Collector
 - [Header & body capture](./otel-instrumentation): see why a request failed

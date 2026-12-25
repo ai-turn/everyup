@@ -1,44 +1,79 @@
 # Backup and restore
 
-Run these commands **on the dashboard server** that runs the EveryUp Web container.
-In the default Docker deployment, `/app/data` is the data directory inside that container.
+Run these commands **on the dashboard server**, in the `everyup` directory from the [Quick Start](./quickstart) (where
+`docker-compose.yml` is).
 
-That directory includes:
+A backup file holds the accounts, servers, alert rules and channels, and all collected records. **It does not include the
+encryption key.** Without the key, Web cannot read the Bot Tokens, Webhook URLs, and API keys after a restore, so
+[store the key separately](#encryption-key).
 
-- `monitoring.db`, the SQLite database
-- `.encryption_key`, the generated encryption key file for installations that do not set `EVERYUP_ENCRYPTION_KEY`
+## Keep the encryption key {#encryption-key}
 
-If you set `EVERYUP_ENCRYPTION_KEY`, store that key separately; it is not in the data directory.
-Without the same key, EveryUp cannot decrypt the stored Bot Tokens, Webhook URLs,
-and other secrets, even after you restore the database.
-
-## Backup
-
-Stop the container before copying the data directory so the database does not change during the copy.
-The backup is saved to `everyup-data-backup` under the directory where you run the command.
+- If you set `EVERYUP_ENCRYPTION_KEY` in `.env`, also store that value outside the dashboard server, such as in a password
+  manager.
+- If you did not, a generated key is in the data volume. Store the value this command prints:
 
 ```bash
-docker stop everyup
-docker cp \
-  everyup:/app/data/. \
-  ./everyup-data-backup
-docker start everyup
+docker compose exec everyup cat /app/data/.encryption_key
 ```
 
-If you installed with the [Quick Start](./quickstart) Compose file, the container is named `everyup`, so these commands work as they are.
+## Backup {#backup}
 
-## Restore
-
-Place the backup directory on the dashboard server. If you used `EVERYUP_ENCRYPTION_KEY`, configure
-the same key used for the backup before restoring. Stop the container, restore the data, then start it.
+Web keeps running. These commands create the backup file, copy it to the dashboard server, and remove it from the container.
 
 ```bash
-docker stop everyup
-docker cp \
-  ./everyup-data-backup/. \
-  everyup:/app/data/
-docker start everyup
+docker compose exec everyup ./server backup /tmp/everyup.db
+docker compose cp everyup:/tmp/everyup.db ./everyup-backup.db
+docker compose exec everyup rm /tmp/everyup.db
 ```
 
-After restore, sign in and use **테스트** (Test) in the notification channel list to confirm delivery.
-If the encryption key does not match, the Bot Tokens and Webhook URLs stored in channels cannot be read.
+When the first command succeeds, it prints the file path, the size, and the integrity check result:
+
+```text
+Backup created: /tmp/everyup.db
+Size: 73728000 bytes
+Integrity check: ok
+```
+
+On failure it prints an error starting with `Backup failed:`, exits with a non-zero code, and removes the unfinished file. It
+never overwrites: if the file already exists, it fails. A backup needs about as much free space as the database.
+
+::: warning Do not copy the database file directly
+Copying `monitoring.db` with `cp` or `docker cp` while Web is running can produce a corrupt backup.
+:::
+
+The backup file contains account data and logs. Keep it where others cannot read it.
+
+### Back up every day {#schedule}
+
+Use cron on the host. This example saves a dated file to `/var/backups/everyup` at 3 a.m. every day. Create the directory first,
+then add the line with `sudo crontab -e`.
+
+```txt
+0 3 * * * f=everyup-$(date +\%F).db; docker exec everyup ./server backup /tmp/$f && docker cp everyup:/tmp/$f /var/backups/everyup/$f; docker exec everyup rm -f /tmp/$f
+```
+
+Move the files to another server or storage, and delete old ones yourself.
+
+## Restore {#restore}
+
+On a new server, first prepare the Compose file and `.env` as in step 1 of the [Quick Start](./quickstart), but do not start Web
+yet.
+
+1. In `.env`, set `EVERYUP_ENCRYPTION_KEY` to the key of the installation you backed up. If it used a generated key, use the
+   [value you stored](#encryption-key).
+2. Stop Web, put the backup file into the data volume, and start again. This **replaces the current data and cannot be undone**;
+   back it up first if you need it.
+
+```bash
+docker compose down
+docker compose run --rm -T everyup sh -c \
+  'rm -f data/monitoring.db* && cat > data/monitoring.db' < everyup-backup.db
+docker compose up -d
+```
+
+A file put in place with `docker cp` belongs to root, and Web cannot read it. The command above creates the file as the user Web
+runs as.
+
+Then sign in with an account from the backed-up installation and use **테스트** (Test) in the notification channel list to confirm
+delivery. If the key does not match, Web cannot read the channel secrets and the test fails.

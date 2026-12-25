@@ -8,7 +8,9 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build React Frontend
 # -----------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:24-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS frontend
+# No Alpine version in the golang and node tags: Docker Hub stops updating "1.27-alpine3.23" once newer
+# Alpine releases are out, and Dependabot only compares the digest of the same tag, so fixes stop arriving.
+FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS frontend
 
 WORKDIR /build/frontend
 
@@ -32,7 +34,7 @@ RUN pnpm run build
 # -----------------------------------------------------------------------------
 # Stage 2: Build Go Backend
 # -----------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine3.23@sha256:f70850ef6ce341e8b6427f677049145d63c0b7ce002d4d7e3d464828b1b96dcd AS backend
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS backend
 
 ARG TARGETOS=linux
 ARG TARGETARCH

@@ -44,26 +44,18 @@ v1.7.0 or earlier, [write the values down before you upgrade](../guide/upgrade-u
 
 ### How to set them {#how-to-set}
 
-The [Quick Start](../guide/quickstart) Compose file passes only `EVERYUP_PUBLIC_URL` into the
-container. Add any other variable under `environment:` in `docker-compose.yml`, then recreate the
-container with `docker compose up -d`.
-
-```yaml
-services:
-  everyup:
-    environment:
-      EVERYUP_PUBLIC_URL: ${EVERYUP_PUBLIC_URL:-}
-      EVERYUP_ENCRYPTION_KEY: ${EVERYUP_ENCRYPTION_KEY}
-      EVERYUP_RETENTION_LOGS: 7d
-```
-
-Keep secrets in `.env` in the same directory and reference them with `${…}` so they stay out of
-the Compose file.
+The [Quick Start](../guide/quickstart) Compose file passes every variable below into the container. Put them in `.env` next to
+`docker-compose.yml` and run `docker compose up -d`, which recreates the container with the new values.
 
 ```bash
 # .env
+EVERYUP_PUBLIC_URL=https://everyup.example.com
 EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
+EVERYUP_RETENTION_LOGS=7d
 ```
+
+Variables you leave out or leave empty use their defaults. Put values that contain `$` or `#` in single quotes, such as
+`'pa$word'`. `.env` holds secrets, so keep other users from reading it with `chmod 600 .env`.
 
 ### Server
 
@@ -72,7 +64,7 @@ EVERYUP_ENCRYPTION_KEY=<output of openssl rand -hex 32>
 - **`EVERYUP_SERVER_HOST`** · default `0.0.0.0`\
   Bind address
 - **`EVERYUP_SERVER_PORT`** · default `3001`\
-  Dashboard/API port
+  Dashboard/API port. With the Compose file, the port opened on the host changes with it.
 - **`EVERYUP_SERVER_MODE`** · default `production`\
   Keep `production` in production. `development` does not block weak admin passwords or a CORS `*` origin.
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
@@ -102,7 +94,7 @@ The value format depends on the variable name. Variables ending in `DAYS` take a
 days (`14`); the other three take a unit suffix such as `7d`, `12h`, `30m`, or `1y`. Without a unit, the
 value is read as days.
 
-Expired data is deleted every day at midnight. Midnight follows the container's time zone (`TZ`), which is UTC by default.
+Expired data is deleted every day at midnight UTC.
 When you shorten a retention period, older data is deleted at the next midnight and cannot be recovered.
 
 - **`EVERYUP_RETENTION_METRICS`** · default `7d`\
@@ -127,9 +119,14 @@ Container status history is kept for 100 days, and this period cannot be changed
 calculated from it. The history of containers that no longer exist and of disconnected Docker environments is also
 deleted after 100 days.
 
-Expired data is deleted every day at midnight in the container's time zone (UTC by default) and cannot be recovered. To
+Deleted data cannot be recovered. To
 keep it longer, take a [backup](../guide/backup-restore). The database file does not shrink; new records reuse the freed
 space.
+
+### Time zone {#time-zone}
+
+Do not set `TZ` on the Web or Docker Collector container; keep the default, UTC. If the two containers use different time zones,
+ongoing outages and chart times no longer line up. The screens show times in the browser's time zone.
 
 ### Alerts
 

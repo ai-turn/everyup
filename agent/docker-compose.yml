@@ -28,7 +28,6 @@ services:
       # Keep this aligned with OBI's OTEL_EBPF_BPF_CONTEXT_PROPAGATION when
       # enabling the advanced, kernel-dependent distributed trace option.
       EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED: "false"
-      # TZ: "Asia/Seoul"  # Docker collector log timestamps in your local time (default: UTC)
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro  # Docker auto-discovery/logs
       - /:/hostfs:ro                                   # host CPU/memory/disk metrics

@@ -39,7 +39,7 @@ func InitFromDB(db *sql.DB) error {
 	}
 
 	// Priority 2: Key file (separate from database)
-	keyFilePath := resolveKeyFilePath()
+	keyFilePath := KeyFilePath()
 	if data, err := os.ReadFile(keyFilePath); err == nil {
 		key, err := hex.DecodeString(strings.TrimSpace(string(data)))
 		if err == nil && len(key) == 32 {
@@ -95,9 +95,9 @@ func InitFromDB(db *sql.DB) error {
 	return nil
 }
 
-// resolveKeyFilePath returns the path for the encryption key file,
+// KeyFilePath returns the path for the encryption key file,
 // co-located with the database directory.
-func resolveKeyFilePath() string {
+func KeyFilePath() string {
 	dbPath := os.Getenv("EVERYUP_DATABASE_PATH")
 	if dbPath == "" {
 		dbPath = "./data/monitoring.db"

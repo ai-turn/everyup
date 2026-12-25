@@ -137,6 +137,7 @@ export default defineConfig({
             items: [
               { text: '소개', link: '/guide/introduction' },
               { text: 'Quick Start', link: '/guide/quickstart' },
+              { text: '처음 연결하기 전에 정할 것', link: '/guide/before-connecting' },
               { text: '모니터링 설정', link: '/guide/monitoring-setup' },
             ],
           },
@@ -215,6 +216,7 @@ export default defineConfig({
             items: [
               { text: 'Introduction', link: '/en/guide/introduction' },
               { text: 'Quick Start', link: '/en/guide/quickstart' },
+              { text: 'Decide before you connect servers', link: '/en/guide/before-connecting' },
               { text: 'Monitoring setup', link: '/en/guide/monitoring-setup' },
             ],
           },

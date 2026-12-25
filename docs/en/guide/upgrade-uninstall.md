@@ -31,14 +31,15 @@ defaults. Values set with environment variables are kept.
 
 1. Before you upgrade, open **환경 설정** (Settings) and write the values down.
 2. Right after the upgrade, select the same values again. If your retention periods were longer than the defaults, do this
-   before the next midnight, when EveryUp deletes data past its retention period. Midnight follows the container's time
-   zone, which is UTC by default.
+   before the next midnight, when EveryUp deletes data past its retention period. Midnight is in
+   UTC.
 3. If you changed the collection interval, run `docker compose restart` to apply it.
 
 From v1.7.1, these values are stored in the database, so later upgrades do not need this step.
 :::
 
-**On the dashboard server**, go to the `everyup` directory you created in the Quick Start:
+**On the dashboard server**, go to the `everyup` directory you created in the Quick Start. If you pinned the image, change
+the version in `image` in `docker-compose.yml` first:
 
 ```bash
 cd everyup

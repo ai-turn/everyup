@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ALL, jobsFor } from './changes.mjs';
 import { releaseTags } from './release-tags.mjs';
@@ -77,4 +78,15 @@ test('a qualifying run is found past rejected ones', () => {
   input.artifacts.push({ name: artifactName(tree), workflow_run: { id: 2 } });
   input.runs[2] = { ...input.runs[1], id: 2, conclusion: 'success' };
   assert.equal(findReusableRun(input).run.id, 2);
+});
+
+// A name missing from the Compose file makes a value in .env do nothing, silently.
+test('the Compose files pass every environment variable the docs list', () => {
+  const names = (path, line) => [...readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').matchAll(line)].map(m => m[1]).sort();
+  const documented = names('docs/reference/web.md', /^- \*\*`(EVERYUP_\w+)`\*\*/gm);
+  assert.ok(documented.length > 20);
+  assert.deepEqual(names('docs/en/reference/web.md', /^- \*\*`(EVERYUP_\w+)`\*\*/gm), documented);
+  for (const path of ['web/docker-compose.yml', 'docker-compose.yml']) {
+    assert.deepEqual(names(path, /^ {6}- (EVERYUP_\w+)\r?$/gm), documented, path);
+  }
 });
