@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../components/common/statusTone';
-import type { AgentEvent, AgentServiceFlat } from '../../services/api';
+import type { AgentEvent, AgentIncident, AgentServiceFlat } from '../../services/api';
 import { dockerUptimeState } from '../../utils/operationalStatus';
 import { metricDisplayUnit, metricValueFormatter } from '../../components/charts/chartTheme';
 import { withUnit } from '../../utils/incidentFormat';
@@ -29,6 +29,23 @@ export function containerOutage({ checkType, lastError }: Pick<AgentServiceFlat,
   return { label: reason?.endsWith('(unhealthy)') ? '상태 확인 실패' : '비정상', reason };
 }
 
+/** 장애의 원인 한 줄: `응답 없음: payment gateway timeout`. */
+export function outageCause(container: Pick<AgentServiceFlat, 'checkType' | 'lastError'>): string {
+  const { label, reason } = containerOutage(container);
+  return reason ? `${label}: ${reason}` : label;
+}
+
+/**
+ * 이벤트(새것부터)에서 진행 중인 장애의 `장애 시작`을 뺀다: 시각과 원인을 장애 카드가 말한다. 마지막 상태 변화가 시작 기록이고 지난 장애가 끝난 뒤의 것이면
+ * 이번 장애의 시작이다. 기록의 시각은 Collector가 체크한 때, 장애의 시작은 서버에 보낸 때라 서로 달라 시각이 같은지로 찾지 않는다.
+ */
+export function withoutOngoingStart(events: AgentEvent[], incidents: AgentIncident[]): AgentEvent[] {
+  if (!incidents.some((incident) => incident.active)) return events;
+  const lastEnd = Math.max(0, ...incidents.map((incident) => Date.parse(incident.endedAt ?? '') || 0));
+  const last = events.find((event) => event.type === 'alert_sent' || event.type === 'recovery_sent');
+  return last?.type === 'alert_sent' && Date.parse(last.time) > lastEnd ? events.filter((event) => event !== last) : events;
+}
+
 /**
  * 컨테이너가 다시 뜬 기록(`deploy`)의 이름: 이미지가 바뀌었으면 `배포`, 그대로면 `재시작`. 같은 태그로 다시 받은 이미지는 기록만으로 가릴 수 없어 `재시작`이다.
  * 차트의 이름표·값 상자와 이벤트 목록이 함께 쓴다.
@@ -55,8 +72,7 @@ export function containerEvent({ type, targetKey, message = '', metadata }: Pick
   // Docker의 `2 seconds ago`는 기록할 때의 시각이라 뺀다: 이벤트 줄에는 제 시각이 있고, 다섯 시간 뒤에도 `2 seconds ago`로 읽혔다.
   const state = message.match(/ is down \((.*)\)$/)?.[1].replace(/ (?:Less than a|About an?|\d+) \w+ ago/, '');
   const lastError = state ?? message.match(/ failed: (.*)$/s)?.[1] ?? message.match(/ returned status (\d+) in /)?.[1].replace(/^/, 'HTTP ');
-  const { label, reason } = containerOutage({ checkType: state === undefined ? 'http' : 'docker', lastError });
-  return { label: '장애 시작', detail: reason ? `${label}: ${reason}` : label };
+  return { label: '장애 시작', detail: outageCause({ checkType: state === undefined ? 'http' : 'docker', lastError }) };
 }
 const HOST_METRIC: Record<string, string> = { cpu: 'CPU', memory: '메모리', disk: '디스크' };
 

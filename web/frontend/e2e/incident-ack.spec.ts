@@ -21,7 +21,7 @@ test('a down monitor says how long, since when and why once: in the outage card'
   await expect(main.getByText(started.slice(0, 5) + ' 시작')).toHaveCount(0);
   await expect(main.getByText(started)).toHaveCount(1);
   await expect(main.getByText(/시간 초과: 5000ms/)).toHaveCount(1);
-  await expect(main.getByText('이번 장애 말고는 90일 동안 기록이 없습니다.')).toBeVisible();
+  await expect(main.getByText('이번 장애 말고는 90일 동안 기록이 없습니다', { exact: true })).toBeVisible();
 });
 
 test('one monitor header action acknowledges the outage and focuses the withdrawal action', async ({ page }) => {
@@ -44,7 +44,13 @@ test('one monitor header action acknowledges the outage and focuses the withdraw
 test('the outage card unfolds its record: start, the alert sent, then who acknowledged it', async ({ page }) => {
   await page.goto(MONITOR);
   await expect(card(page).getByText('장애 시작')).toHaveCount(0);
+  // 버튼은 기록을 받은 뒤에 나온다. 그때부터 펼쳐도 칸이 움직이지 않아야 한다.
+  await expect(card(page).getByRole('button', { name: '기록 2건 보기' })).toBeVisible();
+  const columns = () => card(page).locator('dt').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().x));
+  const closed = await columns();
   await card(page).getByRole('button', { name: '기록 2건 보기' }).click();
+  await expect(card(page).getByRole('button', { name: '기록 접기' })).toBeVisible();
+  expect(await columns()).toEqual(closed);
   await expect(card(page).getByText('장애 시작')).toBeVisible();
   await expect(card(page).getByText('알림 보냄')).toBeVisible();
   await expect(card(page).getByText(/Ops Telegram, #incidents Slack · 규칙/)).toBeVisible();

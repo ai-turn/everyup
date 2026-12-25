@@ -86,8 +86,12 @@ export function MonitorIncidentCard({ incident, cause, ack, ackActionHost, onAck
       </>}
       action={events && (
         <button type="button" aria-expanded={open} aria-controls={recordId} onClick={() => setOpen((value) => !value)}
-          className="relative inline-flex min-h-11 shrink-0 cursor-pointer items-center self-start type-caption text-text-muted link-underline sm:min-h-5 sm:after:absolute sm:after:inset-x-0 sm:after:-inset-y-1 sm:after:content-['']">
-          {open ? '기록 접기' : `기록 ${events.length}건 보기`}
+          className="relative inline-flex min-h-11 shrink-0 cursor-pointer items-center self-start type-caption text-text-muted sm:min-h-5 sm:after:absolute sm:after:inset-x-0 sm:after:-inset-y-1 sm:after:content-['']">
+          {/* 두 글자를 한 칸에 겹쳐 긴 쪽의 폭을 늘 차지한다: 펼칠 때 폭이 바뀌어 옆 칸이 밀렸다. 밑줄은 보이는 글자에만 있다. */}
+          <span className="grid justify-items-end">
+            <span className={`col-start-1 row-start-1 link-underline ${open ? 'invisible' : ''}`}>{`기록 ${events.length}건 보기`}</span>
+            <span className={`col-start-1 row-start-1 link-underline ${open ? '' : 'invisible'}`}>기록 접기</span>
+          </span>
         </button>
       )}>
       <div id={recordId} hidden={!open} className="mt-heading border-t border-border pt-heading">

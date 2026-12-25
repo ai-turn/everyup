@@ -116,10 +116,10 @@ function OutageHistory({ rows, current, selectedDate, onClearDate, onRetry, retr
       {!rows ? (
         <LoadErrorBanner inline title="장애 이력을 불러오지 못했습니다" onRetry={onRetry} retrying={retrying} />
       ) : rows.length === 0 ? (
-        <p className="border-t border-border py-3 type-body text-text-muted">{current ? '이번 장애 말고는 90일 동안 기록이 없습니다.' : '최근 90일 동안 기록된 장애가 없습니다'}</p>
+        <p className="border-t border-border py-3 type-body text-text-muted">{current ? '이번 장애 말고는 90일 동안 기록이 없습니다' : '최근 90일 동안 기록된 장애가 없습니다'}</p>
       ) : visible.length === 0 ? (
         <p className="border-t border-border py-3 type-body text-text-muted">{current && filter === 'all' && selectedDate && selectedDate >= new Date(current.startedAt).toLocaleDateString('sv-SE')
-          ? '이번 장애 말고는 이날 기록이 없습니다.' : '조건에 맞는 이력이 없습니다'}</p>
+          ? '이번 장애 말고는 이날 기록이 없습니다' : '조건에 맞는 이력이 없습니다'}</p>
       ) : (
         // 가로 스크롤 대신 좁으면 지속 시간을 시각 아래로 접는다(DESIGN.md §4.5). 예전에는 min-w-2xl이라 휴대폰에서 표가 밀렸다.
         <div className="@container table-bleed">
