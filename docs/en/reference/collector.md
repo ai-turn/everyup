@@ -109,7 +109,8 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_WEB_AGENT_ID`**\
   Web-side agent id; set automatically on enrollment
 - **`EVERYUP_WEB_SYNC_INTERVAL_SECONDS`** · default `30`\
-  How often (seconds) services, events, and host metrics sync to Web
+  How often (seconds) services, events, and host metrics sync to Web. Keep it at 120 or less: with a longer interval the
+  [duration](../guide/notifications#resource-duration) of CPU, memory, and disk rules never adds up, so they do not alert, and the server shows **확인 필요** (Needs attention).
 - **`EVERYUP_WEB_OTLP_ENDPOINT`**\
   Web OTLP endpoint written into the generated OTel Collector config (e.g. `https://everyup.example.com/api/v1/otlp`). Set it when you turn on `EVERYUP_OTEL_CONFIG_ENABLED`.
 

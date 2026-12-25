@@ -98,28 +98,6 @@ func (m *Manager) Dispatch(notification Notification) {
 	}
 }
 
-// DispatchLogAlert sends a log-based alert with deduplication
-func (m *Manager) DispatchLogAlert(serviceID, serviceName, level, message string, metadata map[string]interface{}) {
-	fingerprint := GenerateFingerprint(serviceID, level, message)
-
-	if !m.admit(serviceID, fingerprint) {
-		log.Printf("Suppressed (duplicate or maintenance) log alert for service %s [%s]", serviceName, level)
-		return
-	}
-
-	notification := Notification{
-		ServiceID:   serviceID,
-		ServiceName: serviceName,
-		Message:     message,
-		Time:        time.Now(),
-		AlertType:   AlertTypeLog,
-		LogLevel:    level,
-		Metadata:    metadata,
-	}
-
-	m.Dispatch(notification)
-}
-
 // DispatchLogAlertForRule sends a log alert through the channels selected by a rule.
 func (m *Manager) DispatchLogAlertForRule(rule models.AlertRule, serviceID, serviceName, level, message string, metadata map[string]interface{}) {
 	fingerprint := GenerateFingerprint(rule.ID+":"+serviceID, level, message)
@@ -203,8 +181,9 @@ func (m *Manager) DispatchOtelMetricAlertForRule(rule models.AlertRule, serviceI
 // statusCode is compared against rule.Threshold via rule.Operator at the call site.
 func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, serviceID, serviceName, method, path string, statusCode int, durationMs float64) {
 	// Per-(rule, service, status_code, method, path) dedup so identical repeated failures collapse,
-	// but distinct paths/methods still alert independently.
-	fpKey := rule.ID + ":" + serviceID
+	// but distinct paths/methods still alert independently. The name tells the containers of one
+	// Docker Collector apart: they share its ID as serviceID.
+	fpKey := rule.ID + ":" + serviceID + ":" + serviceName
 	fpDetail := method + " " + path
 	fingerprint := GenerateFingerprint(fpKey, fmt.Sprintf("%d", statusCode), fpDetail)
 

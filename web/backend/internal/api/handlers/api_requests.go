@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -39,36 +38,19 @@ func NewApiRequestsHandler() *ApiRequestsHandler {
 
 // evaluateApiRequestAlerts dispatches API-status alerts for the exact direct
 // or Agent-discovered service plus global rules.
-func (h *ApiRequestsHandler) evaluateApiRequestAlerts(serviceID, agentID, serviceName string, batch []models.ApiRequest) {
-	rules, err := h.ruleRepo.GetEnabledApiRequestRules(serviceID, agentID, serviceName)
-	if err != nil {
-		log.Printf("[ApiRequestIngest] Failed to load API request rules for %s: %v", serviceName, err)
-		return
-	}
-	if len(rules) == 0 {
-		return
-	}
-
+func (h *ApiRequestsHandler) evaluateApiRequestAlerts(serviceID, agentID string, batch []models.ApiRequest) {
 	alertServiceID := agentID
 	if serviceID != "" {
 		alertServiceID = serviceID
 	}
-	for _, entry := range batch {
-		for _, rule := range rules {
-			if !compareAlertValue(float64(entry.StatusCode), rule.Operator, rule.Threshold) {
-				continue
-			}
-			go h.alertManager.DispatchApiRequestAlertForRule(
-				rule,
-				alertServiceID,
-				entry.ServiceName,
-				entry.Method,
-				entry.Path,
-				entry.StatusCode,
-				float64(entry.DurationMs),
-			)
+	forEachRule(batch, func(r models.ApiRequest) string { return r.ServiceName }, func(name string) ([]models.AlertRule, error) {
+		return h.ruleRepo.GetEnabledApiRequestRules(serviceID, agentID, name)
+	}, func(entry models.ApiRequest, rule models.AlertRule) {
+		if alerter.CompareValue(float64(entry.StatusCode), rule.Operator, rule.Threshold) {
+			go h.alertManager.DispatchApiRequestAlertForRule(rule, alertServiceID, entry.ServiceName,
+				entry.Method, entry.Path, entry.StatusCode, float64(entry.DurationMs))
 		}
-	}
+	})
 }
 
 // List handles GET /api/v1/services/:id/api-requests.

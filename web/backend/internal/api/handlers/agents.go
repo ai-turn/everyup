@@ -725,30 +725,8 @@ func (h *AgentHandler) GetServiceLogs(c *fiber.Ctx) error {
 		})
 	}
 
-	limit, _ := strconv.Atoi(c.Query("limit", "100"))
-	offset, _ := strconv.Atoi(c.Query("offset", "0"))
-	filter := models.LogFilter{
-		AgentID:     agentID,
-		ServiceName: service.Name,
-		Level:       models.LogLevel(c.Query("level")),
-		Search:      c.Query("search"),
-		AttrKey:     c.Query("attrKey"),
-		AttrValue:   c.Query("attrValue"),
-		TraceID:     c.Query("traceId"),
-		Fingerprint: c.Query("fingerprint"),
-		Limit:       limit,
-		Offset:      offset,
-	}
-	if from := c.Query("from"); from != "" {
-		if t, err2 := time.Parse(time.RFC3339, from); err2 == nil {
-			filter.From = t
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if t, err2 := time.Parse(time.RFC3339, to); err2 == nil {
-			filter.To = t
-		}
-	}
+	filter := logFilterFromQuery(c)
+	filter.AgentID, filter.ServiceName = agentID, service.Name
 	logs, total, err := h.logRepo.GetAll(filter)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
@@ -773,23 +751,8 @@ func (h *AgentHandler) GetServiceLogHistogram(c *fiber.Ctx) error {
 		})
 	}
 
-	filter := models.LogFilter{
-		AgentID:     agentID,
-		ServiceName: service.Name,
-		Level:       models.LogLevel(c.Query("level")),
-		Search:      c.Query("search"),
-		Fingerprint: c.Query("fingerprint"),
-	}
-	if from := c.Query("from"); from != "" {
-		if t, err2 := time.Parse(time.RFC3339, from); err2 == nil {
-			filter.From = t
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if t, err2 := time.Parse(time.RFC3339, to); err2 == nil {
-			filter.To = t
-		}
-	}
+	filter := logFilterFromQuery(c)
+	filter.AgentID, filter.ServiceName = agentID, service.Name
 	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "10"))
 
 	buckets, err := h.logRepo.Histogram(filter, bucketMins)

@@ -110,7 +110,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		return // OTLP metric rules share the service type; ingest judges them
 	}
 	value := extractServiceMetricValue(rule.Metric, ruleStatus, responseTimeMs)
-	breached := compareValue(value, rule.Operator, rule.Threshold)
+	breached := CompareValue(value, rule.Operator, rule.Threshold)
 	if rule.Metric == models.AlertMetricContainerDown {
 		breached = value > 0
 	}

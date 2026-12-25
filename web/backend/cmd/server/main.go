@@ -197,6 +197,7 @@ func main() {
 	requestEvaluator := alerter.NewRequestRuleEvaluator(alertMgr)
 	evalCtx, stopEval := context.WithCancel(context.Background())
 	go requestEvaluator.Run(evalCtx)
+	go evaluator.Run(evalCtx)
 
 	// So do "server stopped reporting" rules: silence has no event to judge
 	go alerter.NewReportEvaluator(alertMgr).Run(evalCtx)

@@ -212,6 +212,9 @@ func (h *AlertRuleHandler) Create(c *fiber.Ctx) error {
 	if hasAlertTarget(req.ServiceID) && (hasAlertTarget(req.AgentID) || hasAlertTarget(req.ServiceKey)) {
 		return agentBadRequest(c, ErrCodeValidation, "select either a direct service or a Docker environment target")
 	}
+	if req.Operator != "" && !req.Operator.Valid() { // omitted takes the default in ToAlertRule
+		return agentBadRequest(c, ErrCodeValidation, "operator must be gt, gte, lt, lte or eq")
+	}
 	if err := validateRequestRule(req.Type, req.Metric, req.ServiceID, req.AgentID); err != "" {
 		return agentBadRequest(c, ErrCodeValidation, err)
 	}
@@ -292,6 +295,9 @@ func (h *AlertRuleHandler) Update(c *fiber.Ctx) error {
 	}
 	if hasAlertTarget(req.ServiceID) && (hasAlertTarget(req.AgentID) || hasAlertTarget(req.ServiceKey)) {
 		return agentBadRequest(c, ErrCodeValidation, "select either a direct service or a Docker environment target")
+	}
+	if req.Operator != nil && !req.Operator.Valid() {
+		return agentBadRequest(c, ErrCodeValidation, "operator must be gt, gte, lt, lte or eq")
 	}
 	metric := existing.Metric
 	if req.Metric != nil {

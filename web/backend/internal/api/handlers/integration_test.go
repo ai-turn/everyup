@@ -746,7 +746,7 @@ func TestAlertRule_CRUD(t *testing.T) {
 		"name":      "High CPU",
 		"type":      "resource",
 		"metric":    "cpu",
-		"operator":  ">",
+		"operator":  "gt",
 		"threshold": 90,
 		"duration":  5,
 		"severity":  "critical",
