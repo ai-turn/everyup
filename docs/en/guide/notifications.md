@@ -300,7 +300,7 @@ in any of these cases:
 
 - `(OOMKilled)` at the end of the reason means the container ran out of memory. Exit code 137 alone does not tell it from `docker kill`.
 - After a restart loop stops, the recovery follows within 15 minutes. Recreating the container or running `docker restart` starts the count
-  over, so the next check sends the recovery. 
+  over, so the next check sends the recovery.
 - If a container that alerted ends with exit code 0, the message is `컨테이너가 종료됐습니다(종료 코드 0)` (exited with code 0) instead of a recovery.
 - Failing health checks and `(OOMKilled)` need a Docker Collector version that has this feature. After you upgrade Web,
   [upgrade the Docker Collector](./upgrade-uninstall#upgrade-bundle) too.
