@@ -14,8 +14,8 @@ set of tools, collects logs, traces, and metrics from your apps and sends them t
 | **Standard OpenTelemetry Collector** | Sends server CPU, memory, disk, and network to Web | Each server you monitor |
 | **Docker Collector** (optional) | Collects container state, logs, and host metrics without changing your apps | Each Docker host you monitor |
 
-![The EveryUp overview. Four tiles show 2 ongoing outages, 6 of 13 servers healthy, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
-![The EveryUp overview. Four tiles show 2 ongoing outages, 6 of 13 servers healthy, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
+![The EveryUp overview. Three tiles show 2 ongoing outages, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
+![The EveryUp overview. Three tiles show 2 ongoing outages, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
 The dashboard interface is Korean only, as in the screenshot above.
 
@@ -29,7 +29,7 @@ own page. Overview and alerts cover both paths per server.
 
 | Feature | What you can inspect | Required setup |
 | --- | --- | --- |
-| Overview | Active outages and healthy servers, check response times, uptime monitors, servers to look at, recent incidents | Connect monitoring targets |
+| Overview | Active outages, check response times, uptime monitors, servers to look at, recent incidents | Connect monitoring targets |
 | Uptime | HTTP, TCP, and Ping checks and heartbeats from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
 | API response times and traces | Request count, error rate, response time trends, spans | [Connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel) or the [eBPF Observer](./ebpf-observer) installed with the Docker Collector |
 | API status | Request method, path, and status code parsed from access logs | App or proxy access-log output on a server with a Docker Collector |
