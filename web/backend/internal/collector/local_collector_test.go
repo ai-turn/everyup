@@ -3,8 +3,17 @@ package collector
 import (
 	"testing"
 
+	"github.com/shirou/gopsutil/v3/mem"
 	gopsnet "github.com/shirou/gopsutil/v3/net"
 )
+
+func TestMemoryUsedIsTotalMinusAvailable(t *testing.T) {
+	const gib = 1024 * 1024 * 1024
+	used, percent := memoryUsed(&mem.VirtualMemoryStat{Total: 8 * gib, Available: 6 * gib, Used: 3 * gib, UsedPercent: 37.5})
+	if used != 2*gib || percent != 25 {
+		t.Fatalf("used=%d percent=%v, want 2 GiB 25", used, percent)
+	}
+}
 
 func TestNetworkTotalsLeaveOutLoopback(t *testing.T) {
 	received, sent := networkTotals([]gopsnet.IOCountersStat{

@@ -63,8 +63,8 @@ func (c *LocalCollector) Collect() (*models.SystemMetric, error) {
 		return nil, fmt.Errorf("failed to get memory: %w", err)
 	}
 	memTotal := roundGB(memStat.Total)
-	memUsed := roundGB(memStat.Used)
-	memUsage := math.Round(memStat.UsedPercent*10) / 10
+	memUsedBytes, memUsage := memoryUsed(memStat)
+	memUsed := roundGB(memUsedBytes)
 
 	// Disk usage
 	diskStat, err := disk.Usage("/")
@@ -148,6 +148,8 @@ func (c *LocalCollector) GetSystemInfo() (*models.SystemInfo, error) {
 		return nil, fmt.Errorf("failed to get memory: %w", err)
 	}
 
+	memUsed, memUsage := memoryUsed(memStat)
+
 	// Disk
 	diskStat, err := disk.Usage("/")
 	if err != nil {
@@ -167,8 +169,8 @@ func (c *LocalCollector) GetSystemInfo() (*models.SystemInfo, error) {
 		CPU:      models.CPUInfo{Cores: cpuCount, Usage: cpuUsage},
 		Memory: models.MemInfo{
 			Total: roundGB(memStat.Total),
-			Used:  roundGB(memStat.Used),
-			Usage: math.Round(memStat.UsedPercent*10) / 10,
+			Used:  roundGB(memUsed),
+			Usage: memUsage,
 		},
 		Disk: models.DiskInfo{
 			Total: roundGB(diskStat.Total),
@@ -263,6 +265,16 @@ func (c *LocalCollector) initIOCounters() {
 	}
 
 	c.prevTime = time.Now()
+}
+
+// memoryUsed counts as the Docker Collector does: whatever programs cannot get is used.
+// gopsutil's own Used is total - free - buffers - cached, a few points off on the same host.
+func memoryUsed(stat *mem.VirtualMemoryStat) (used uint64, percent float64) {
+	if stat.Total == 0 || stat.Available > stat.Total {
+		return 0, 0
+	}
+	used = stat.Total - stat.Available
+	return used, math.Round(float64(used)/float64(stat.Total)*1000) / 10
 }
 
 // networkTotals leaves out loopback: that traffic never leaves the host, and the Docker and

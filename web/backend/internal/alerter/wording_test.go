@@ -302,3 +302,11 @@ func TestWithServer(t *testing.T) {
 		}
 	}
 }
+
+// The container runs in UTC; the screens show the reader's own zone.
+func TestAlertTimeIsKST(t *testing.T) {
+	lines := plainLines(Notification{Time: time.Date(2026, 12, 24, 17, 20, 3, 0, time.UTC)})
+	if got := lines[len(lines)-1][1]; got != "2026-12-25 02:20:03 KST" {
+		t.Fatalf("time = %q, want 2026-12-25 02:20:03 KST", got)
+	}
+}
