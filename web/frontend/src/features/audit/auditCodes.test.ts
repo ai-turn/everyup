@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AuditEvent } from '../../services/api';
 import { auditFieldLabel, auditTerms, describeAudit, formatAuditValue } from './auditDisplay';
 import codes from './auditCodes.json';
+import notes from './auditNotes.json';
 
 // 서버가 감사 로그에 남길 수 있는 모든 동작·항목·값(auditCodes.json)이 화면의 말로 읽히는지 본다. 목록은 서버 코드에서 뽑고
 // Go 테스트(TestAuditCodesMatchTheCode)가 코드와 같은지 지킨다. 그래서 서버에 새 항목을 더하면 둘 중 하나가 실패한다.
@@ -35,6 +36,14 @@ describe('everything the server can record', () => {
     const notes = ['auth.login.failed', 'token.rejected'].map((action) => describeAudit(event({ action, metadata })).note);
     const note = notes.find((text) => text && auditTerms(text).every((term) => term.parts?.includes(`"reason":"${reason}"`)));
     expect(note).toMatch(korean);
+  });
+
+  // 서버가 CSV의 `보충` 열을 만든다(auditNote). Go 테스트(TestAuditCSV_NoteAndTokenOwner)가 같은 파일로 같은 말인지 본다.
+  it.each(notes)('the CSV note of $action says what the screen says: $note', ({ action, metadata, note }) => {
+    expect(describeAudit(event({ action, metadata: metadata && JSON.stringify(metadata) })).note ?? '').toBe(note);
+  });
+  it('has a CSV note case for every reason', () => {
+    expect(new Set(notes.map((n) => n.metadata?.reason).filter(Boolean))).toEqual(new Set(codes.reasons));
   });
 
   it.each(fields)('%s has a name', (field) => {

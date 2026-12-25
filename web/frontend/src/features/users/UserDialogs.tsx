@@ -128,7 +128,7 @@ export function RoleDialog({ user, writeTokens, onClose, onDone }: { user: TeamU
       </fieldset>
       {/* 고른 뒤에 나타나므로 자리(status)는 늘 두어 낭독기가 읽게 한다. */}
       <p role="status" className="type-body text-text empty:hidden">
-        {role === 'viewer' && user.role !== 'viewer' && writeTokens > 0 && `이 사용자의 쓰기 토큰 ${writeTokens}개도 읽기만 됩니다`}
+        {role === 'viewer' && user.role !== 'viewer' && writeTokens > 0 && `이 사용자의 쓰기 토큰 ${writeTokens}개도 읽기만 됩니다.`}
       </p>
     </UserDialog>
   );

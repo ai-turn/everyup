@@ -317,7 +317,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
             <tbody key={group.key}>
               <tr>
                 {/* 날짜 머리는 자기 행들에 붙는다: 위 24px, 아래 6px(alerts#54). 1열에서는 위 16px: 행이 촘촘해 24px이면 날짜 줄이 행보다 넓게 떴다. */}
-                <th scope="rowgroup" colSpan={span} className={GROUP_HEADER_CELL}>
+                <th scope="rowgroup" data-sticky-head colSpan={span} className={GROUP_HEADER_CELL}>
                   {group.label}
                 </th>
               </tr>

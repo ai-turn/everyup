@@ -78,7 +78,7 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'user.delete': ['사용자', '삭제'],
   'user.link.invite': ['사용자', '초대 링크 다시 만듦'],
   'user.link.reset': ['사용자', '비밀번호 재설정 링크 만듦'],
-  'token.create': ['API 토큰', '만듦'],
+  'token.create': ['API 토큰', '추가'],
   'token.rename': ['API 토큰', '이름 변경'],
   'token.revoke': ['API 토큰', '폐기'],
   'token.expire': ['API 토큰', '만료'],

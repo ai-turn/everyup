@@ -1,3 +1,4 @@
+import { describeAudit } from '../features/audit/auditDisplay';
 import type { AuditActorOption, AuditEvent, AuditPage, AuditTerm } from '../services/api';
 
 // 데모의 감사 로그. 데모 사용자(src/mocks/users.ts)가 한 일처럼 보이는 고정 기록이다. 데모에서 바꾼 것은 여기에 쌓이지 않는다.
@@ -60,8 +61,9 @@ export function auditMock(endpoint: string): AuditPage | string | undefined {
   const events = EVENTS.filter((e) => matches(e, params));
   if (path === '/audit/export') {
     const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = events.map((e) => [e.createdAt, e.actorKind, e.username, e.kind, e.action, e.target, e.targetId, e.changes ? JSON.stringify(e.changes) : '', e.ip, e.traceId].map(cell).join(','));
-    return ['﻿시각,주체 유형,누가,종류,동작,대상,대상 ID,변경,IP,Trace ID', ...rows].join('\n');
+    const rows = events.map((e) => [e.createdAt, e.actorKind, e.username, e.kind, e.action, e.target, e.targetId, e.changes ? JSON.stringify(e.changes) : '', e.ip, e.traceId,
+      e.metadata ? describeAudit(e).note : '', e.ownerName].map(cell).join(','));
+    return ['﻿시각,주체 유형,누가,종류,동작,대상,대상 ID,변경,IP,Trace ID,보충,토큰을 만든 사람', ...rows].join('\n');
   }
   const actors = new Map<string, AuditActorOption>();
   for (const e of EVENTS.filter((ev) => matches(ev, new URLSearchParams({ period: params.get('period') ?? '7d' })))) {

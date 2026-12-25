@@ -64,7 +64,7 @@ export function usersMock(endpoint: string, method: string, body: BodyInit | nul
     if (!input.password || input.password.length < 8) throw new ApiError('short', 'INVALID_INPUT', 400);
     links.delete(token);
     if (kind === 'invite' && input.name?.trim()) user.name = input.name.trim();
-    Object.assign(user, { status: 'active', invite_expires_at: null, reset_expires_at: null, last_login_at: new Date().toISOString() });
+    Object.assign(user, { status: 'active', must_change_password: false, invite_expires_at: null, reset_expires_at: null, last_login_at: new Date().toISOString() });
     return session(user);
   }
   if (endpoint === '/auth/password') return session(users[0]);
@@ -97,7 +97,7 @@ export function usersMock(endpoint: string, method: string, body: BodyInit | nul
       revokeDemoTokensOf(user.id);
       return undefined;
     case 'enable':
-      user.status = user.last_login_at ? 'active' : 'invited';
+      user.status = user.must_change_password ? 'pending' : user.last_login_at ? 'active' : 'invited';
       return undefined;
     case 'link':
       return issue(user, user.status === 'invited' ? 'invite' : 'reset');

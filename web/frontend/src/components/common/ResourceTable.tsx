@@ -71,7 +71,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   // 이동하지 않는 행이 누를 수 있어 보였다. 칸은 위쪽 맞춤이다: 줄을 바꾼 칸 옆의 값이 가운데로 내려앉아 첫 줄끼리 어긋났다.
   return <div className="@container table-bleed">
     <table ref={tableRef} aria-label={ariaLabel} className="w-full table-fixed border-b border-border text-sm">
-      <thead className={`type-label-sm text-text-faint ${stacked ? STACKED_HEAD : ''}`}><tr>{columns.map((column) =>
+      <thead className={`type-label-sm text-text-faint ${stacked ? STACKED_HEAD : ''}`}><tr className="border-b border-border">{columns.map((column) =>
         <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}><span>{column.label}</span></th>,
       )}</tr></thead>
       {groupLabel ? groupRows(rows, groupLabel).map(({ label, rows: members }) =>
@@ -79,7 +79,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
         // 그래서 hover 채움은 tbody가 아니라 행(과 바로 뒤 펼침 행)에 준다.
         <tbody key={`${label}:${rowKey(members[0])}`}>
           {/* 머리 모양은 발송 이력의 날짜 머리와 같다(DESIGN.md §4.5 날짜로 묶는 표). */}
-          <tr><th scope="rowgroup" colSpan={span} className={GROUP_HEADER_CELL}>{label}</th></tr>
+          <tr><th scope="rowgroup" data-sticky-head colSpan={span} className={GROUP_HEADER_CELL}>{label}</th></tr>
           {members.map((row) => {
             const details = renderDetails?.(row);
             return <Fragment key={rowKey(row)}>

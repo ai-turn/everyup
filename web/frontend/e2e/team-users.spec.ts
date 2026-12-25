@@ -145,7 +145,7 @@ test('row menus follow the account state, and the admin cannot lock themself out
   await page.getByRole('menuitem', { name: '역할 바꾸기' }).click();
   await expect(dialog.getByText('이 사용자의 쓰기 토큰', { exact: false })).toHaveCount(0);
   await dialog.getByRole('radio', { name: /읽기 전용/ }).check();
-  await expect(dialog.getByRole('status')).toHaveText('이 사용자의 쓰기 토큰 1개도 읽기만 됩니다');
+  await expect(dialog.getByRole('status')).toHaveText('이 사용자의 쓰기 토큰 1개도 읽기만 됩니다.');
   await dialog.getByRole('button', { name: '취소' }).click();
 
   // 재설정 링크는 24시간짜리다.

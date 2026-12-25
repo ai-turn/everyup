@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
+import { format } from 'date-fns';
 import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolbar, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, dateGroupLabel, SearchInput, Select, Truncate, type ResourceColumn } from '../../components/common';
 import { Tooltip } from '../../components/common/Tooltip';
 import { useAuth } from '../../contexts/AuthContext';
@@ -16,7 +17,7 @@ import { useAuditRefs, type AuditRefs } from '../../features/audit/useAuditRefs'
 import { Download, ScrollText } from 'lucide-react';
 
 const PAGE = 200;
-/** 화면에서 한 번에 보는 최대 건수(서버 목록 API의 실용 상한). 그보다 많으면 기간을 좁히거나 CSV로 받는다. */
+/** 화면에서 한 번에 보는 최대 건수(서버 목록 API의 실용 상한). 더 오래된 기록은 검색하거나 CSV로 받는다. */
 const MAX_SHOWN = 500;
 type Period = AuditQuery['period'];
 
@@ -38,19 +39,20 @@ function Changes({ event, actors, refs }: { event: AuditEvent & { changes: NonNu
   const value = (c: AuditChange, side: 'before' | 'after') =>
     formatRuleValue(c.field, c[side], ruleAt(rule, event.changes, side)) ?? formatAuditValue(c.field, c[side], { actors, names: refs?.names });
   return (
-    // 항목 열을 위 행의 시각·누가 두 열(칸 사이 여백을 더해 336px, @4xl부터 368px)과 같은 폭으로 둬, 넓은 화면에서 이전 값이 `무엇을` 열과 같은 선에서 시작한다.
+    // 항목 열을 위 행의 시각·누가 두 열(320px, @4xl부터 352px)과 같은 폭으로 둬, 넓은 화면에서 이전 값이 `무엇을` 열과 같은 선에서 시작한다.
     <table aria-label="바뀐 항목" className="w-full max-w-3xl table-fixed type-body">
       <thead className="type-label-sm text-text-faint">
-        <tr><th scope="col" className="w-1/4 pb-1.5 text-left font-medium @2xl:w-84 @4xl:w-92">항목</th><th scope="col" className="pb-1.5 text-left font-medium">이전</th><th scope="col" className="pb-1.5 text-left font-medium">이후</th></tr>
+        <tr><th scope="col" className="w-1/4 pb-1.5 text-left font-medium @2xl:w-80 @4xl:w-88">항목</th><th scope="col" className="pb-1.5 text-left font-medium">이전</th><th scope="col" className="pb-1.5 text-left font-medium">이후</th></tr>
       </thead>
-      <tbody>{event.changes.map((c) => (
-        <tr key={c.field} className="align-top">
+      <tbody>{event.changes.map((c) => {
+        const before = value(c, 'before');
+        return <tr key={c.field} className="align-top">
           <td className="py-1 pr-4 text-text-muted">{auditFieldLabel(c.field)}</td>
-          <td className="py-1 pr-4 wrap-anywhere tabular-nums text-text-muted line-through decoration-text-faint">{value(c, 'before')}</td>
+          <td className="py-1 pr-4 wrap-anywhere tabular-nums text-text-muted">{before === '-' ? before : <s className="decoration-text-faint">{before}</s>}</td>
           {/* 지금 값은 500이다: 이전 값과 굵기가 같아 취소선만으로 갈렸다. */}
           <td className="py-1 wrap-anywhere tabular-nums font-medium text-text">{value(c, 'after')}</td>
-        </tr>
-      ))}</tbody>
+        </tr>;
+      })}</tbody>
     </table>
   );
 }
@@ -145,7 +147,7 @@ export function AuditLogPage() {
     setExporting(true);
     try {
       const { blob, count } = await api.exportAuditCsv(filter);
-      download(blob, `everyup-audit-${new Date().toISOString().slice(0, 10)}.csv`);
+      download(blob, `everyup-audit-${format(new Date(), 'yyyy-MM-dd')}.csv`);
       // 몇 건이 파일에 들었는지 말한다.
       toast.success(count === null ? 'CSV를 내려받았습니다' : `감사 로그 ${count.toLocaleString()}건을 CSV로 내보냈습니다`);
       reload();
@@ -161,6 +163,12 @@ export function AuditLogPage() {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
+
+  // 출처를 누르면 그 주소로 찾는다. 이미 그 주소로 찾는 중이면 글자만 둔다. 버튼이 글자로 바뀌므로 포커스는 검색창으로 간다.
+  const ipSearch = (ip: string, className: string, content: ReactNode = ip) => query.trim() === ip
+    ? <span className={`inline-block align-top tabular-nums text-text-muted ${className}`}>{content}</span>
+    : <button type="button" aria-label={`${ip} 검색`} onClick={() => { setQuery(ip); searchRef.current?.focus(); }}
+      className={`cursor-pointer align-top tabular-nums text-text-muted link-underline ${className}`}>{content}</button>;
 
   const columns: ResourceColumn<AuditEvent>[] = [
     {
@@ -196,13 +204,13 @@ export function AuditLogPage() {
               <span className={`${FOLD_ABOVE['@2xl']} wrap-anywhere`}>{a.name}</span>
               {/* 토큰이면 만든 사람도 접는다. 넓은 화면의 `누가` 열은 둘째 줄에 보이는데, 접힌 줄에는 없어 화면에서 확인할 길이 없었다. */}
               {a.sub && <span className={`${FOLD_ABOVE['@2xl']} wrap-anywhere`}>{a.sub}</span>}
-              {e.ip && <span className="wrap-break-word tabular-nums">{withWordBreaks(e.ip)}</span>}
+              {e.ip && ipSearch(e.ip, 'wrap-break-word text-left', withWordBreaks(e.ip))}
             </p>
           </div>
         );
       },
     },
-    { key: 'ip', label: '출처', className: 'w-32 @4xl:w-44', hideBelow: '@3xl', render: (e) => (e.ip ? <Truncate text={e.ip} className="tabular-nums text-text-muted" /> : <span className="text-text-muted">-</span>) },
+    { key: 'ip', label: '출처', className: 'w-32 @4xl:w-44', hideBelow: '@3xl', render: (e) => (e.ip ? <Tooltip content={e.ip} overflow>{ipSearch(e.ip, 'max-w-full truncate')}</Tooltip> : <span className="text-text-muted">-</span>) },
     {
       key: 'open', label: <span className="sr-only">펼치기</span>, className: 'w-16 max-sm:w-19', align: 'right', render: (e) => hasAuditDetails(e) && (
         <ExpandToggle data-row-link expanded={open.has(e.id)} label={`${describeAudit(e).target ?? '이 기록'} 바뀐 항목`} onClick={() => toggle(e.id)} className="-my-1.5 max-sm:-my-3" />
@@ -232,9 +240,11 @@ export function AuditLogPage() {
     }, { replace: true });
     searchRef.current?.focus();
   };
+  // 누르면 버튼이 사라지므로 포커스는 검색창으로 간다(필터 해제와 같다).
+  const widen = longerPeriod && { label: `${longerPeriod.label} 보기`, onClick: () => { setParam('period', longerPeriod.value); searchRef.current?.focus(); } };
   const countText = !page || total === 0 ? ''
     : total > shown
-      ? `지난 ${periodLabel} ${total.toLocaleString()}건 중 최근 ${shown.toLocaleString()}건${more <= 0 ? '. 더 보려면 기간을 좁히거나 CSV로 내보내세요' : ''}`
+      ? `지난 ${periodLabel} ${total.toLocaleString()}건 중 최근 ${shown.toLocaleString()}건${more <= 0 ? '. 더 오래된 기록은 검색하거나 CSV로 내보내세요' : ''}`
       : `지난 ${periodLabel} ${total.toLocaleString()}건`;
   return (
     <div>
@@ -267,10 +277,14 @@ export function AuditLogPage() {
           {events ? (
             events.length === 0
               ? filtered
-                ? <EmptyState icon={ScrollText} headingLevel="h2" compact title={`지난 ${periodLabel} 동안 ${conditions}에 맞는 기록이 없습니다`}
-                  action={{ label: '필터 해제', onClick: clearFilters }} />
-                : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`}
-                  action={longerPeriod ? { label: `${longerPeriod.label} 보기`, onClick: () => setParam('period', longerPeriod.value) } : undefined} />
+                ? <EmptyState icon={ScrollText} headingLevel="h2" compact title={`지난 ${periodLabel} 동안 ${conditions}에 맞는 기록이 없습니다`}>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {/* 조건을 지우기 전에, 같은 조건으로 더 긴 기간을 먼저 권한다. */}
+                    {widen && <Button variant="secondary" onClick={widen.onClick}>{widen.label}</Button>}
+                    <Button variant="secondary" onClick={clearFilters}>필터 해제</Button>
+                  </div>
+                </EmptyState>
+                : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`} action={widen} />
               : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns} groupLabel={(e) => dateGroupLabel(new Date(e.createdAt))}
                 renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} actors={actors} refs={refs} /> : null} />
           ) : !error && <ResourceTableSkeleton label="감사 로그" />}

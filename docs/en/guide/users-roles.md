@@ -59,7 +59,8 @@ From a row's **More** menu:
   working. When a user becomes read-only, the read-and-write tokens they created only read.
 - **비밀번호 재설정 링크 만들기** (Create password reset link): the link works **once, within 24 hours**. When the user
   resets their password with it, all of their existing sessions end. If an earlier link is still valid, it asks before
-  creating a new one, because the new link voids the old one.
+  creating a new one, because the new link voids the old one. An unused link also stops working when the user changes
+  their own password.
 - **비활성화** (Disable) / **다시 활성화** (Enable again): disabling blocks login at once, ends open
   sessions and voids unused reset links. Enabling the account again does not bring them back; the user signs in again.
 - **삭제** (Delete): the user leaves the list and cannot log in. The account row is kept so names in records
