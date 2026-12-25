@@ -63,7 +63,7 @@ for (const [path, label] of [['/uptime', '90일 이력']]) {
 // 상태 판정(일시정지·확인 대기·수집 지연)은 operationalStatus.test.ts의 dockerUptimeState가, 화면 라벨은 uptime-docker-list가 본다.
 
 // 모니터 상세와 같은 수치 묶음이다(DESIGN.md §4.7 대상 상세).
-const kpis = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) });
+const kpis = (page: Page) => page.getByRole('region', { name: '응답률 90일' });
 
 test('[12] Docker data sources show loading until their own requests complete', async ({ page }) => {
   const state = await seed(page); const gate = deferred();

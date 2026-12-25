@@ -21,7 +21,7 @@ import { chromium } from '@playwright/test';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const IMAGES = path.resolve(here, '../../../docs/public/images');
-const PORT = 4319; // playwright(4173)/vite dev(5173)와 겹치지 않게
+const PORT = Number(process.env.SCREENSHOT_PORT ?? 4319); // 다른 worktree가 이 포트를 쓰면 그 빌드가 찍힌다. 비어 있는 포트를 넘긴다
 const BASE = `http://127.0.0.1:${PORT}/everyup/demo`;
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length).split(',');
 const wanted = (name) => !only || only.includes(name);
@@ -123,7 +123,7 @@ async function captureHero(browser) {
 // 1152×720 창을 2배로 찍어 1:1(1152w)과 고해상도(2304w) 사본을 만든다.
 async function captureSlides(browser, converter, scheme) {
   const page = await browser.newPage({ viewport: { width: 1152, height: 720 }, deviceScaleFactor: 2, colorScheme: scheme });
-  for (const slide of SLIDES) {
+  for (const slide of SLIDES.filter((s) => wanted(s.name))) {
     await open(page, slide.url);
     if (slide.scrollTo) {
       await page.locator(slide.scrollTo).first().evaluate((el) => {
@@ -146,7 +146,7 @@ async function captureSlides(browser, converter, scheme) {
 // 앱은 반응형이므로 휴대폰 화면 그대로(390×520 @2x) 찍는다. docs 홈은 640px 미만에서 이 사본을 쓴다.
 async function captureSlidesMobile(browser, converter, scheme) {
   const page = await browser.newPage({ viewport: { width: 390, height: 520 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme });
-  for (const slide of SLIDES) {
+  for (const slide of SLIDES.filter((s) => wanted(s.name))) {
     await open(page, slide.url);
     if (slide.scrollTo) {
       await page.locator(slide.scrollTo).first().evaluate((el) => {
@@ -252,10 +252,10 @@ const GUIDE_SHOTS = [
   { name: 'users-roles', url: '/settings/users', clip: 'content' },
   { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 560 },
   { name: 'audit-log', url: '/settings/audit', clip: 'content', maxHeight: 620 },
-  // 알림: 채널 목록, 그리고 장애 중인 Checkout API의 확인 버튼·반복 알림·이번 장애의 기록
+  // 알림: 채널 목록, 그리고 장애 중인 Checkout API의 확인 버튼과 장애 카드
   { name: 'notification-channels', url: '/alerts?tab=channels', clip: 'content', width: 1280 },
-  // 이번 장애의 기록 끝에서 자른다(`until`): 높이로 자르면 다음 구역의 머리가 걸쳐 보였다.
-  { name: 'incident-ack', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout', clip: 'content', until: 'section[aria-labelledby="incident-timeline-title"]' },
+  // 장애 카드 끝에서 자른다(`until`): 높이로 자르면 다음 구역의 머리가 걸쳐 보였다. 카드의 칸이 나란한 폭(1280)으로 찍는다.
+  { name: 'incident-ack', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout', clip: 'content', width: 1280, until: 'section[aria-label="장애 현황"]' },
   // 업타임 모니터: 하트비트(Nightly backup)
   { name: 'heartbeat-monitor', url: '/servers/server_mock_batch_host_01/monitors/uptime_mock_backup', clip: '#push-signal', height: 1400 },
 ];
@@ -327,10 +327,12 @@ try {
   await probe.goto('about:blank'); // 이후 WebP 인코딩 전용
 
   // `node scripts/capture-screenshots.mjs --guides`는 가이드 화면만 다시 찍는다.
-  // `--only=heartbeat-monitor,monitoring-setup-connect`는 적은 이미지만 다시 찍는다(가이드 화면·Quick Start 표·연결 대화 상자).
-  if (!only && !process.argv.includes('--guides')) {
-    await captureHero(browser);
-    await captureOgCards(browser);
+  // `--only=heartbeat-monitor,uptime`은 적은 이미지만 다시 찍는다(캐러셀·가이드 화면·Quick Start 표·연결 대화 상자).
+  if (!process.argv.includes('--guides')) {
+    if (!only) {
+      await captureHero(browser);
+      await captureOgCards(browser);
+    }
     for (const scheme of ['light', 'dark']) {
       await captureSlides(browser, probe, scheme);
       await captureSlidesMobile(browser, probe, scheme);

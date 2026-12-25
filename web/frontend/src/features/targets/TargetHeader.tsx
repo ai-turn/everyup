@@ -6,15 +6,14 @@ import {
 import { ViewerLockContext } from '../../components/common/controlSize';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
-import { Activity, AppWindow, ArrowLeft, Container, type LucideIcon } from 'lucide-react';
+import { AppWindow, ArrowLeft, Container, type LucideIcon } from 'lucide-react';
 import { ViewerLock } from '../../components/common/ViewerLock';
 
-export type TargetConnectionKind = 'docker' | 'otel' | 'uptime';
+export type TargetConnectionKind = 'docker' | 'otel';
 
 const KIND: Record<TargetConnectionKind, { label: string; icon: LucideIcon }> = {
   docker: { label: 'Docker Collector', icon: Container },
   otel: { label: '직접 OpenTelemetry', icon: AppWindow },
-  uptime: { label: '업타임 모니터', icon: Activity },
 };
 
 export interface TargetConnection {
@@ -37,7 +36,7 @@ interface RefreshProps {
 
 /**
  * 대상(업타임 모니터, 직접 연결 앱, Docker 서비스) 상세의 머리말 하나(DESIGN.md §4.7 대상 상세). 연결 방식과 상관없이 같은 모양이다:
- * 제목 → 상태 줄(오른쪽 끝 갱신 상태) → 연결 줄 → 접히는 속성, 제목 줄 오른쪽에 주 조작과 더보기, 머리말 오른쪽 칸에 기간 선택.
+ * 제목 → 상태 줄, 제목 줄 오른쪽에 주 조작과 더보기, 머리말 오른쪽 칸에 기간 선택.
  * 좁은 화면의 갱신 상태는 기간 선택과 같은 44px 한 줄(없으면 복귀 링크와 같은 줄)이다.
  */
 export function TargetHeader({ title, crumbs, back: backLink, status, connection, fields, fieldsLabel, actions, range, onRangeChange, refresh }: {
@@ -47,7 +46,8 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
   /** 좁은 화면의 복귀 링크. 목록(검색·보기 방식 포함)에서 열었으면 그 목록이다. 없으면 크럼의 마지막 단계다. */
   back?: { label: string; to: string };
   status: ReactNode;
-  connection: TargetConnection;
+  /** 없으면(업타임 모니터) 상태 줄이 주소·방식과 그것을 고치는 조작까지 말한다. */
+  connection?: TargetConnection;
   fields?: DetailMetaField[];
   fieldsLabel?: string;
   actions?: ReactNode;
@@ -78,7 +78,7 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
         <Link to={back.to} className={`${linkClass} min-w-0`}>
           <ArrowLeft /><span className="min-w-0 wrap-anywhere">{back.label}</span>
         </Link>
-        {range ? <ConnectionLine connection={connection} compact /> : refreshStatus}
+        {range && connection ? <ConnectionLine connection={connection} compact /> : refreshStatus}
       </div>
       <PageHeader
         title={title}
@@ -86,16 +86,18 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
           <DetailMeta
             collapsed
             collapseLabel={fieldsLabel}
-            inlineSummary={connection.kind === 'otel'}
+            inlineSummary={connection?.kind === 'otel'}
+            // 모니터와 컨테이너는 제목 아래 한 줄이다. 컨테이너의 연결 줄은 접힌 정보 안에 든다.
+            oneLine={connection?.kind !== 'otel'}
             status={status}
             // 좁은 화면에서 복귀 링크 줄에 연결 방식이 있으면(기간 선택이 있는 대상) 여기에는 세부(모니터 주소, 환경 이름)만 둔다.
             // 세부를 빼면 1024px 아래에서 모니터 주소를 볼 곳이 없었다. 복귀 링크 줄이 갱신 상태를 갖는 대상은 연결 줄 전체를 둔다.
-            connection={range
+            connection={connection && (range
               ? <>
                   <div className="max-lg:hidden"><ConnectionLine connection={connection} /></div>
                   {connection.detail && <p className="wrap-anywhere type-caption text-text-muted lg:hidden">{connection.detail}</p>}
                 </>
-              : <ConnectionLine connection={connection} />}
+              : <ConnectionLine connection={connection} />)}
             fields={fields}
           />
         }
@@ -113,22 +115,23 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
   );
 }
 
-/** 연결 방식 한 줄. `compact`는 좁은 화면의 복귀 링크 줄 오른쪽에 들어가는 꼴이다: 세부 없이 아이콘·방식·조작만. */
-/** 연결 줄의 글자 조작(`수정`). 읽기 전용 계정이면 감싼 ViewerLock의 이유로 꺼지되 포커스와 이름이 남는다. */
-function ConnectionActionButton({ label, onClick, disabled, className }: { label: string; onClick?: () => void; disabled?: boolean; className: string }) {
+// 데스크톱에서는 줄 높이(20px) 그대로다: 24px이면 `연결 추가`가 있는 대상만 연결 줄이 커져 탭 줄이 6px 내려갔다(2026-12-19).
+// 누르는 영역은 가상 요소로 위아래 4px씩 넓힌다.
+const TEXT_ACTION = "relative inline-flex min-h-11 shrink-0 items-center text-text link-underline sm:min-h-5 sm:after:absolute sm:after:inset-x-0 sm:after:-inset-y-1 sm:after:content-['']";
+
+/** 상태 줄·연결 줄의 글자 조작(`수정`). 읽기 전용 계정이면 감싼 ViewerLock의 이유로 꺼지되 포커스와 이름이 남는다. */
+export function HeaderTextAction({ label, onClick, disabled }: { label: string; onClick?: () => void; disabled?: boolean }) {
   const locked = useContext(ViewerLockContext);
   return (
     <Tooltip content={locked}><button type="button" onClick={locked ? undefined : onClick} disabled={locked ? undefined : disabled} aria-disabled={locked !== undefined || undefined}
-      className={`${className} cursor-pointer disabled:cursor-not-allowed disabled:text-text-faint aria-disabled:cursor-not-allowed aria-disabled:text-text-faint`}>{label}</button></Tooltip>
+      className={`${TEXT_ACTION} cursor-pointer disabled:cursor-not-allowed disabled:text-text-faint aria-disabled:cursor-not-allowed aria-disabled:text-text-faint`}>{label}</button></Tooltip>
   );
 }
 
+/** 연결 방식 한 줄. `compact`는 좁은 화면의 복귀 링크 줄 오른쪽에 들어가는 꼴이다: 세부 없이 아이콘·방식·조작만. */
 function ConnectionLine({ connection, compact = false }: { connection: TargetConnection; compact?: boolean }) {
   const kind = KIND[connection.kind];
   const action = connection.action;
-  // 데스크톱에서는 줄 높이(20px) 그대로다: 24px이면 `연결 추가`가 있는 대상만 연결 줄이 커져 탭 줄이 6px 내려갔다(2026-12-19).
-  // 누르는 영역은 가상 요소로 위아래 4px씩 넓힌다.
-  const actionClass = "relative inline-flex min-h-11 shrink-0 items-center text-text link-underline sm:min-h-5 sm:after:absolute sm:after:inset-x-0 sm:after:-inset-y-1 sm:after:content-['']";
   return (
     <p data-connection={connection.kind} className={`flex min-w-0 items-center gap-x-3 gap-y-1 type-caption-stack text-text-muted ${compact ? 'justify-end' : 'flex-wrap'}`}>
       <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -138,10 +141,10 @@ function ConnectionLine({ connection, compact = false }: { connection: TargetCon
       </span>
       {!compact && connection.detail && <span className="min-w-0 wrap-anywhere">{connection.detail}</span>}
       {action && (action.menu
-        ? <OverflowMenu items={action.menu} label={action.label} textTrigger={actionClass} />
+        ? <OverflowMenu items={action.menu} label={action.label} textTrigger={TEXT_ACTION} />
         : action.to
-        ? <Link to={action.to} className={actionClass}>{action.label}</Link>
-        : <ViewerLock><ConnectionActionButton label={action.label} onClick={action.onClick} disabled={action.disabled} className={actionClass} /></ViewerLock>)}
+        ? <Link to={action.to} className={TEXT_ACTION}>{action.label}</Link>
+        : <ViewerLock><HeaderTextAction label={action.label} onClick={action.onClick} disabled={action.disabled} /></ViewerLock>)}
     </p>
   );
 }

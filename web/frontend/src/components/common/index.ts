@@ -5,7 +5,7 @@ export { Textarea } from './Textarea';
 export { Select } from './Select';
 export { SearchInput } from './SearchInput';
 export { HeaderSlot, PageHeader } from './PageHeader';
-export { DetailMeta, FOLD_SUMMARY, FoldChevron, type DetailMetaField } from './DetailMeta';
+export { DetailMeta, FOLD_SUMMARY, FoldChevron, STATUS_GROUP, type DetailMetaField } from './DetailMeta';
 export { ListToolbar } from './ListToolbar';
 export { FilterChips, type FilterChipOption } from './FilterChips';
 export { ListViewToggle, type ListView } from './ListViewToggle';

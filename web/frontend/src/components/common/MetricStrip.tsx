@@ -26,7 +26,7 @@ export function MetricStrip({ label, cells }: { label: string; cells: MetricCell
 }
 
 /**
- * '지금 상태' 덩어리(DESIGN.md §3.7 V7): 맨 위의 제목 없는 블록(장애 배너·장애 요약, 수치 카드)을 16px로 묶고, 뒤의 제목 있는 구역(children)과
+ * '지금 상태' 덩어리(DESIGN.md §3.7 V7): 맨 위의 제목 없는 블록(장애 배너·장애 카드, 수치 카드)을 16px로 묶고, 뒤의 제목 있는 구역(children)과
  * 40px(`summary`) 띄운다. 구역 사이(32px)보다 넓어 제목 없는 수치가 다음 구역의 머리처럼 읽히지 않는다.
  * 블록이 없어도 같은 구조로 그려 children이 다시 마운트되지 않는다(장애가 생기고 풀릴 때 아래 구역의 조회가 다시 돌지 않는다).
  */

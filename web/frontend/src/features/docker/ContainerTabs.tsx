@@ -11,7 +11,7 @@ import { AgentServiceRequestsTab } from '../api-requests/ServiceRequestsTab';
 import { AgentServiceTracesTab } from '../traces/components/ServiceTracesTab';
 import { AgentServiceMetricsTab } from '../metrics/ServiceMetricsTab';
 import { ContainerInfraTab } from './ContainerInfraTab';
-import { ContainerIncidentFigures, RecentContainerLogs } from './ContainerOverview';
+import { ContainerIncidentCard, RecentContainerLogs } from './ContainerOverview';
 import { agentSummary, useRecentRequests } from '../api-requests/recentRequestStatus';
 import { containerTone } from './containerValues';
 import { infrastructureState } from '../servers/serverStatus';
@@ -35,7 +35,7 @@ export interface ContainerTabsProps {
 export type DetailTab = 'uptime' | 'logs' | 'requests' | 'traces' | 'metrics' | 'infra';
 
 const TABS: TabItem<DetailTab>[] = [
-  // 첫 탭은 컨테이너의 개요다(G안): 장애 요약 → 업타임(수치 + 90일 띠) → API 요청 → 응답 시간(HTTP·TCP 체크만) → 최근 로그 | 이벤트.
+  // 첫 탭은 컨테이너의 개요다(G안): 장애 카드 → 업타임(수치 + 90일 띠) → API 요청 → 응답 시간(HTTP·TCP 체크만) → 최근 로그 | 이벤트.
   { key: 'uptime',   label: '개요' },
   { key: 'requests', label: 'API 요청' },
   { key: 'traces',   label: '트레이스' },
@@ -61,11 +61,11 @@ function ContainerRequests({ recent, onOpen }: { recent: ReturnType<typeof useRe
 }
 
 function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpenTab, recent }: ContainerTabsProps & { onOpenTab: (tab: DetailTab) => void; recent: ReturnType<typeof useRecentRequests> }) {
-  // 제목 없는 '지금 상태' 덩어리(장애 요약 + 업타임 수치·90일 띠, 사이 16px) → 40px(summary) → 제목 있는 구역들
+  // 제목 없는 '지금 상태' 덩어리(장애 카드 + 업타임 수치·90일 띠, 사이 16px) → 40px(summary) → 제목 있는 구역들
   // (API 요청 → 응답 시간 → 최근 로그 | 이벤트, 사이 32px). 요청(증상)이 체크 응답 시간보다 먼저다(DESIGN.md §3.7·§4.7).
   return (
     <NowBlock now={[
-      <ContainerIncidentFigures key="incident" service={service} refreshKey={refreshKey} />,
+      <ContainerIncidentCard key="incident" service={service} refreshKey={refreshKey} />,
       <AgentUptimeOverview key="uptime" agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />,
     ]}>
       <div className="flex flex-col gap-section">
@@ -83,7 +83,7 @@ function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpen
 
 /**
  * 이 컨테이너의 진행 중 장애(업타임 체크가 응답 없음). API 요청 차트가 앱 상세와 같이 장애 띠로 그려 요청 오류와 장애를 한 축에서 잇는다.
- * 띠 이름표는 컨테이너 개요(장애 요약)로 간다.
+ * 띠 이름표는 컨테이너 개요(장애 카드)로 간다.
  */
 function useContainerIncidents({ service, serverId, refreshKey }: Pick<ContainerTabsProps, 'service' | 'serverId' | 'refreshKey'>): RequestIncident[] {
   const [incidents, setIncidents] = useState<RequestIncident[]>([]);

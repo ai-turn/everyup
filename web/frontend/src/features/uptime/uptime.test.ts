@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import { combineBuckets, mergeBuckets, slotKind, STRIP_SLOTS, stripLabel, stripSlots, worstBuckets, type SlotKind } from './uptimeBuckets';
 import { formatUptimePair, latencyText, matchesMonitorSearch, uptimeFigure, uptimeText } from './monitorKind';
-import { certWarnDaysOf, dockerCheckShare, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
+import { certStat, certWarnDaysOf, dockerCheckShare, dockerUptimeFigures, uptimeStat } from './uptimeKpis';
 import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
 
 const bucket = (time: string, uptimePct: number, total: number): ServiceHistoryPoint => ({ time, uptimePct, total, latencyMs: 0 });
@@ -102,37 +102,33 @@ describe('worstBuckets', () => {
   });
 });
 
-describe('uptimeKpis', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-30T00:00:00Z')); });
-  afterEach(() => { vi.useRealTimers(); });
-
-  const cert = (certExpiresAt: string) => uptimeKpis({ uptime24h: 99.5, certExpiresAt })[1];
-
+describe('uptimeStat', () => {
   it('makes 90 days the one headline and puts 30 days then 24 hours on the line below; 0% is a real value', () => {
-    expect(uptimeKpis({ uptime90d: 99.99, uptime30d: 0, uptime24h: 99.55 })).toEqual([{ label: '90일 업타임', value: '99.99', unit: '%', detail: '30일 0.00% · 24시간 99.55%' }]);
-    expect(uptimeKpis({ uptime24h: null })[0]).toMatchObject({ value: '-', detail: undefined });
-    expect(uptimeKpis({ uptime90d: 99.87, name: '응답률' })[0].label).toBe('90일 응답률');
+    expect(uptimeStat({ uptime90d: 99.99, uptime30d: 0, uptime24h: 99.55 })).toEqual({ label: '업타임 · 90일', value: '99.99', unit: '%', detail: '30일 0.00% · 24시간 99.55%' });
+    expect(uptimeStat({ uptime24h: null })).toMatchObject({ value: '-', detail: undefined });
+    expect(uptimeStat({ uptime90d: 99.87, name: '응답률' }).label).toBe('응답률 · 90일');
   });
 
   it('shows a failed 30-day fetch as 확인 불가, not as - (no checks yet)', () => {
-    expect(uptimeKpis({ uptime24h: 99.5, uptime30d: 'failed' })[0].detail).toBe('30일 확인 불가 · 24시간 99.50%');
+    expect(uptimeStat({ uptime24h: 99.5, uptime30d: 'failed' }).detail).toBe('30일 확인 불가 · 24시간 99.50%');
   });
+});
+
+describe('certStat', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-30T00:00:00Z')); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('warns 14 days before the certificate expires and errors after', () => {
-    expect(cert('2026-12-15T00:00:00Z')).toMatchObject({ value: '15', unit: '일 남음', tone: undefined });
-    expect(cert('2026-12-14T00:00:00Z')).toMatchObject({ value: '14', unit: '일 남음', tone: 'warn' });
+    expect(certStat('2026-12-15T00:00:00Z')).toEqual({ value: '15', unit: '일 남음', status: undefined });
+    expect(certStat('2026-12-14T00:00:00Z')).toMatchObject({ value: '14', unit: '일 남음', status: { tone: 'warn' } });
     // Days are rounded down, like the server's CertDaysLeft, so later today is 0 days.
-    expect(cert('2026-11-30T12:00:00Z')).toMatchObject({ value: '오늘 만료', tone: 'warn' });
-    expect(cert('2026-11-29T00:00:00Z')).toMatchObject({ value: '만료됨', tone: 'error' });
+    expect(certStat('2026-11-30T12:00:00Z')).toMatchObject({ value: '오늘 만료', status: { tone: 'warn' } });
+    expect(certStat('2026-11-29T00:00:00Z')).toMatchObject({ value: '만료됨', status: { tone: 'error' } });
   });
 
   it('warns at the enabled certificate rule threshold instead of 14 days', () => {
-    expect(uptimeKpis({ certExpiresAt: '2026-12-15T00:00:00Z', certWarnDays: 30 })[1].tone).toBe('warn');
-    expect(uptimeKpis({ certExpiresAt: '2026-12-10T00:00:00Z', certWarnDays: 7 })[1].tone).toBeUndefined();
-  });
-
-  it('has no certificate stat without a certificate', () => {
-    expect(uptimeKpis({ uptime24h: 1 })).toHaveLength(1);
+    expect(certStat('2026-12-15T00:00:00Z', 30).status?.tone).toBe('warn');
+    expect(certStat('2026-12-10T00:00:00Z', 7).status).toBeUndefined();
   });
 });
 

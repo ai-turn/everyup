@@ -14,12 +14,26 @@ test('outage history lists the monitor episodes with state and duration', async 
   await page.goto('./servers/server-1/monitors/http-monitor');
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
   const rows = section.locator('tbody tr');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText('진행 중');
-  await expect(rows.first()).toContainText('10분');
-  await expect(rows.nth(1)).toContainText('복구');
-  await expect(rows.nth(1)).toContainText('1시간');
-  await expect(rows.nth(1)).toContainText('503 from origin');
+  // 진행 중 장애는 장애 카드가 말하고, 표에는 지난 장애만 남는다.
+  const card = page.getByRole('region', { name: '장애 현황' });
+  await expect(card).toContainText('10분');
+  // 원인은 마지막으로 실패한 체크의 문구다.
+  await expect(card).toContainText('Connection timed out');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('복구');
+  await expect(rows.first()).toContainText('1시간');
+  await expect(rows.first()).toContainText('503 from origin');
+});
+
+test('a paused monitor has no outage card, so its open outage stays in the history', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  state.monitors = [monitor('http-monitor', { isActive: false, status: 'unhealthy' })];
+  state.responses.set('GET /services/http-monitor/incidents', [
+    { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(Date.now() - 600_000).toISOString(), durationSec: 600, active: true, message: 'connection refused' },
+  ]);
+  await page.goto('./servers/server-1/monitors/http-monitor');
+  await expect(page.getByRole('region', { name: '장애 이력' }).locator('tbody tr')).toContainText('장애 진행 중');
+  await expect(page.getByRole('region', { name: '장애 현황' })).toHaveCount(0);
 });
 
 test('no outages reads as none, not as an error', async ({ page }) => {
@@ -31,11 +45,13 @@ test('no outages reads as none, not as an error', async ({ page }) => {
 test('certificate expiry and expected status show in the header, and the status code is editable', async ({ page }) => {
   const state = await uptimeFixture(page);
   // 남은 날은 내림이다(서버 알림과 같은 계산). 반나절을 더해 테스트가 도는 동안 4일로 넘어가지 않게 한다.
-  state.monitors = [monitor('http-monitor', { certExpiresAt: new Date(Date.now() + 5.5 * 86_400_000).toISOString() })];
+  state.monitors = [monitor('http-monitor', { keyword: 'ok', certExpiresAt: new Date(Date.now() + 5.5 * 86_400_000).toISOString() })];
   await page.goto('./servers/server-1/monitors/http-monitor');
-  // Certificate expiry is the fourth overview number for HTTPS monitors, coloured only near expiry.
-  const cert = page.locator('dl > div').filter({ hasText: '인증서 만료' }).locator('dd');
-  await expect(cert).toHaveText('5일 남음');
+  // Certificate expiry is its own card beside the uptime card for HTTPS monitors, coloured only near expiry.
+  const cert = page.locator('[data-layout-card]').filter({ hasText: '인증서 만료' });
+  await expect(cert).toContainText('5일 남음');
+  await expect(cert).toContainText('확인 필요');
+  await expect(page.locator('#main-content header').first()).toContainText('기대 상태 코드 200 · 키워드 있어야 함');
   await expect(cert.locator('.text-attn-text')).toHaveText('5');
   await page.getByRole('button', { name: '수정', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 수정' });
@@ -51,10 +67,9 @@ test('certificate expiry and expected status show in the header, and the status 
 test('TCP monitors have no expected status field or header entry', async ({ page }) => {
   await uptimeFixture(page);
   await page.goto('./servers/server-1/monitors/tcp-monitor');
-  // 대상 상세의 속성 목록은 접혀 있다(G안). 펼쳐서 본다.
-  await page.locator('#main-content header').first().locator('summary').click();
-  await expect(page.getByText('방식', { exact: true })).toBeVisible();
-  await expect(page.getByText('기대 상태 코드', { exact: true })).toHaveCount(0);
+  const header = page.locator('#main-content header').first();
+  await expect(header).toContainText('TCP · 확인 주기');
+  await expect(header).not.toContainText('기대 상태 코드');
   await page.getByRole('button', { name: '수정', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '업타임 모니터 수정' }).getByRole('spinbutton', { name: '기대 상태 코드' })).toHaveCount(0);
 });
@@ -69,12 +84,13 @@ test('a failed outage history or 30-day summary says so in place instead of look
   await expect(section.getByText('장애 이력을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(section.getByText('최근 90일 동안 기록된 장애가 없습니다')).toHaveCount(0);
   // 30일은 90일 업타임 아래 보조 줄이다.
-  await expect(section.locator('dl > div').filter({ hasText: '90일 업타임' })).toContainText('30일 확인 불가');
+  const uptime = page.getByRole('region', { name: '업타임', exact: true });
+  await expect(uptime).toContainText('30일 확인 불가');
 
   state.failures.clear();
   await section.getByRole('button', { name: '다시 시도', exact: true }).click();
   await expect(section.getByText('최근 90일 동안 기록된 장애가 없습니다')).toBeVisible();
-  await expect(section.locator('dl > div').filter({ hasText: '90일 업타임' })).toContainText('30일 50.00%');
+  await expect(uptime).toContainText('30일 50.00%');
 });
 
 test('outage history merges outages with failures that never became one, and filters by kind and day', async ({ page }) => {
@@ -100,14 +116,20 @@ test('outage history merges outages with failures that never became one, and fil
   await expect(rows.first()).toContainText('connection refused');
   await overview.getByRole('group', { name: '장애 이력 구분' }).getByRole('button', { name: '전체', exact: true }).click();
   // Picking the outage's day in the 90-day strip keeps only that day.
-  const strip = overview.getByRole('slider', { name: /최근 90일/ });
+  const uptime = page.getByRole('region', { name: '업타임', exact: true });
+  const strip = uptime.getByRole('slider', { name: /최근 90일/ });
   await strip.locator(':scope > div').nth(87).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('connection refused');
   // 고른 날짜는 `12월 5일`로 보이고 읽힌다(formatDate).
   const label = new Date(now - 2 * 86_400_000).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
-  await overview.getByRole('button', { name: `${label} 선택 해제` }).click();
-  await expect(rows).toHaveCount(2);
+  // 이력 표는 띠에서 멀어서, 고른 날과 해제가 띠 아래에도 있다. 어느 쪽으로 풀어도 포커스는 띠로 돌아간다.
+  for (const place of [uptime, overview]) {
+    await place.getByRole('button', { name: `${label} 선택 해제` }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(strip).toBeFocused();
+    if (place === uptime) await strip.locator(':scope > div').nth(87).click();
+  }
 });
 
 test('a failure shows the readable reason once and keeps the raw error in its tooltip', async ({ page }) => {

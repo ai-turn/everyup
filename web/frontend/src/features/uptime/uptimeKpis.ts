@@ -1,4 +1,5 @@
 import type { AlertRule, ServiceHistoryPoint, ServiceUptimeDay } from '../../services/api';
+import type { StatusTone } from '../../components/common/statusTone';
 import type { UptimeOverviewStat } from './components/UptimeOverview';
 import { formatUptimePair, uptimeFigure } from './monitorKind';
 
@@ -12,28 +13,27 @@ export const certDaysLeft = (expiresAt: string, now = Date.now()) => Math.floor(
 export const certWarnDaysOf = (rules: AlertRule[]) => rules.length > 0 ? Math.max(...rules.map(rule => rule.threshold)) : undefined;
 
 /**
- * 대상 상세의 업타임 수치 묶음(DESIGN.md §4.7 대상 상세). 업타임 모니터와 Docker 서비스가 같은 칸을 쓴다:
- * 90일 업타임 하나가 큰 수치이고 아래 보조 줄이 긴 기간부터 `30일 99.98% · 24시간 99.55%`다. HTTPS면 인증서 만료까지 남은 날(인증서 알림 기준 이하면 주의, 지나면 오류 색).
- * 2026-12-19 오너 결정: 대표 업타임은 90일이다. 2026-12-20: 30일도 24px 칸이라 대표가 위치로만 갈렸고, 읽는 순서가 90일 → 24시간 → 30일로 오갔다.
- * 평균 응답은 응답 시간 차트의 `선택 기간 평균` 하나만 둔다 — 여기 24시간 값을 또 두면 기간이 다른 같은 모양의 숫자가 둘이 된다.
+ * 업타임 카드의 수치(DESIGN.md §4.7 대상 상세). 업타임 모니터와 Docker 컨테이너가 같은 칸을 쓴다:
+ * 90일 업타임 하나가 큰 수치이고 아래 보조 줄이 긴 기간부터 `30일 99.98% · 24시간 99.55%`다(대표 업타임은 90일, 2026-12-19 오너 결정).
  * Docker 컨테이너의 체크는 `응답률`이라 부른다(§2.7): 업타임 모니터의 업타임과 다른 값이다.
  */
-export function uptimeKpis({ uptime24h, uptime30d, uptime90d, certExpiresAt, certWarnDays = CERT_WARN_DAYS, name = '업타임' }: {
+export function uptimeStat({ uptime24h, uptime30d, uptime90d, name = '업타임' }: {
   /** 'failed' = 조회 실패. `-`(아직 체크 없음)와 구분해 `확인 불가`로 쓴다. */
-  uptime24h?: number | null; uptime30d?: number | null | 'failed'; uptime90d?: number | null | 'failed'; certExpiresAt?: string;
-  /** 켜진 인증서 알림 규칙의 기준(일). 없으면 14일. */
-  certWarnDays?: number;
+  uptime24h?: number | null; uptime30d?: number | null | 'failed'; uptime90d?: number | null | 'failed';
   /** 수치의 이름. Docker 컨테이너 체크는 `응답률`이다. */
-  name?: '업타임' | '응답률';
-}): UptimeOverviewStat[] {
-  const percent = (value?: number | null | 'failed') => value === 'failed' ? { value: '확인 불가' } : value == null ? { value: '-' } : { value: uptimeFigure(value), unit: '%' };
+  name?: '업타임' | '응답률' | '컨테이너 응답률';
+}): UptimeOverviewStat {
+  const percent = uptime90d === 'failed' ? { value: '확인 불가' } : uptime90d == null ? { value: '-' } : { value: uptimeFigure(uptime90d), unit: '%' };
   const month = uptime30d === 'failed' ? '30일 확인 불가' : uptime30d == null ? undefined : `30일 ${uptimeFigure(uptime30d)}%`;
-  const certDays = certExpiresAt ? certDaysLeft(certExpiresAt) : null;
-  return [
-    { label: `90일 ${name}`, ...percent(uptime90d), detail: [month, formatUptimePair(null, uptime24h).detail].filter(Boolean).join(' · ') || undefined },
-    ...(certDays === null ? [] : [{ label: '인증서 만료', ...(certDays < 0 ? { value: '만료됨' } : certDays === 0 ? { value: '오늘 만료' } : { value: String(certDays), unit: '일 남음' }),
-      tone: certDays < 0 ? 'error' as const : certDays <= certWarnDays ? 'warn' as const : undefined }]),
-  ];
+  return { label: `${name} · 90일`, ...percent, detail: [month, formatUptimePair(null, uptime24h).detail].filter(Boolean).join(' · ') || undefined };
+}
+
+/** 인증서 만료 카드의 수치(HTTPS만). 남은 날이 인증서 알림 기준(`warnDays`, 규칙이 없으면 14일) 이하면 확인 필요, 지나면 장애다. */
+export function certStat(expiresAt: string, warnDays = CERT_WARN_DAYS): { value: string; unit?: string; status?: { tone: StatusTone; label: string } } {
+  const days = certDaysLeft(expiresAt);
+  if (days < 0) return { value: '만료됨', status: { tone: 'error', label: '장애' } };
+  return { ...(days === 0 ? { value: '오늘 만료' } : { value: String(days), unit: '일 남음' }),
+    status: days <= warnDays ? { tone: 'warn', label: '확인 필요' } : undefined };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ackDetail, ackLabel, incidentFacts, incidentTone, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
+import { ackDetail, ackLabel, alertSummary, incidentFacts, incidentTone, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
 
 describe('subjectParticle', () => {
   it.each([
@@ -53,6 +53,36 @@ describe('repeat text', () => {
   it('reports what was sent and why it stopped', () => {
     expect(repeatStatus({ intervalSec: 600, sent: 2, max: 6 })).toBe('10분마다, 2/6회 보냄');
     expect(repeatStatus({ intervalSec: 600, sent: 1, max: 0, stopped: 'acked' })).toBe('10분마다, 1회 보냄, 확인으로 중지');
+  });
+});
+
+describe('alertSummary', () => {
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const at = (min: number) => new Date(today.getTime() + min * 60_000).toISOString();
+  const start = { at: at(0), kind: 'start' as const };
+  const first = { at: at(0), kind: 'alert' as const, channels: ['Slack #ops'], failed: ['Telegram 운영방'] };
+  const repeat = { intervalSec: 600, sent: 1, max: 6 };
+
+  it('has nothing to say when no alert was sent', () => {
+    expect(alertSummary([start])).toEqual({ sent: undefined, detail: undefined, failed: [] });
+  });
+  it('names the last alert, its channels and the repeat state', () => {
+    const summary = alertSummary([start, { ...first, failed: undefined }, { at: at(10), kind: 'repeat', note: '반복 1/6', channels: ['Slack #ops'] }], repeat);
+    expect(summary).toEqual({ sent: '12:10:00에 보냄', detail: 'Slack #ops · 10분마다, 1/6회 보냄', failed: [] });
+  });
+  it('says how often it will repeat before the first repeat', () => {
+    expect(alertSummary([{ ...first, failed: undefined }], { ...repeat, sent: 0 }).detail).toBe('Slack #ops · 10분마다 반복');
+  });
+  it('lists a channel as failed only while its latest delivery failed', () => {
+    expect(alertSummary([start, first]).failed).toEqual(['Telegram 운영방']);
+    expect(alertSummary([start, first, { at: at(10), kind: 'repeat', channels: ['Slack #ops', 'Telegram 운영방'] }]).failed).toEqual([]);
+    expect(alertSummary([start, { ...first, channels: undefined, failed: ['Slack #ops'] }])).toEqual({ sent: undefined, detail: undefined, failed: ['Slack #ops'] });
+  });
+  it('keeps the alert, not the acknowledgement notice, as the last one and says why repeats stopped', () => {
+    const summary = alertSummary([start, { ...first, failed: undefined }, { at: at(5), kind: 'ack' }, { at: at(5), kind: 'notice', channels: ['Slack #ops'] }], { ...repeat, stopped: 'acked' });
+    expect(summary.sent).toBe('12:00:00에 보냄');
+    expect(summary.detail).toBe('Slack #ops · 10분마다, 1/6회 보냄, 확인으로 중지');
   });
 });
 

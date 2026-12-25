@@ -139,10 +139,9 @@ test('status filter and bulk pause stay inside the server', async ({ page }) => 
 test('page sections sit one level below the monitor name', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/monitors/uptime_mock_store`);
   await expect(title(page, 'Storefront')).toBeVisible();
-  for (const name of ['업타임', '체크 응답 시간']) {
-    await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeAttached();
+  for (const name of ['체크 응답 시간', /^(장애 )?이력$/]) {
+    await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
   }
-  await expect(page.getByRole('heading', { level: 3, name: /^(장애 )?이력$/ })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 });
 

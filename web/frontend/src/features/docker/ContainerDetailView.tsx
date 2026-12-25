@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, parseTimeRange, type DetailMetaField, type GlobalTimeRange } from '../../components/common';
+import { Button, ButtonLink, parseTimeRange, STATUS_GROUP, Truncate, type GlobalTimeRange } from '../../components/common';
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
 import { RESTART_ATTENTION } from './ContainerRestarts';
@@ -41,31 +41,15 @@ export interface ContainerDetailViewProps {
   onTabChange: (tab: DetailTab, source?: 'keyboard') => void;
 }
 
-// How the service is checked. These were body chips on a separate overview tab;
-// target attributes live in the header band (DESIGN.md §4.1).
-function checkFields(service: AgentServiceFlat): DetailMetaField[] {
-  return [
-    { label: '방식', value: service.checkType.toUpperCase() },
-    ...(service.runtime ? [{ label: 'Runtime', value: runtimeLabel(service.runtime) }] : []),
-  ];
-}
-
-// Container provenance line (image · restarts · uptime). Non-container services
-// have no image → renders nothing. A restart count ≥RESTART_ATTENTION is highlighted as a
-// possible crash/restart loop.
-function containerFields(service: AgentServiceFlat): DetailMetaField[] {
-  if (!service.image) return [];
+/** 상태 줄의 체크 방식 한 마디: `HTTP 체크 · Node.js · 실행 시간 3일`. */
+function checkLine(service: AgentServiceFlat): string {
   // 시작 시각이 없거나 Docker의 빈 시각(0001년)이면 쓰지 않는다. `업타임`은 가용성 수치의 이름이라 `실행 시간`이다.
-  const started = Date.parse(service.startedAt ?? '');
-  const runTime = started > 0 && formatDuration(Math.max(0, Math.floor((Date.now() - started) / 1000)));
-  const restarts = service.restartCount ?? 0;
+  const started = service.image ? Date.parse(service.startedAt ?? '') : NaN;
   return [
-    { label: 'Image', value: <span className="wrap-anywhere font-mono">{service.image}</span> },
-    ...(runTime ? [{ label: '실행 시간', value: runTime }] : []),
-    ...(restarts > 0
-      ? [{ label: '재시작', value: <span className={restarts >= RESTART_ATTENTION ? 'text-attn-text' : ''}>{restarts.toLocaleString()}회</span> }]
-      : []),
-  ];
+    service.checkType === 'docker' ? 'Docker 상태 체크' : `${service.checkType.toUpperCase()} 체크`,
+    runtimeLabel(service.runtime),
+    started > 0 && `실행 시간 ${formatDuration(Math.max(0, Math.floor((Date.now() - started) / 1000)))}`,
+  ].filter(Boolean).join(' · ');
 }
 
 // Docker Collector가 모으는 데이터 유형(수집 프로필).
@@ -88,6 +72,9 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
   };
   // 마지막 체크 하나의 응답이라 `체크 응답`이다(요청 지연 `p95`와 가른다). 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
   const latency = containerLatency(service);
+  // 장애 중에는 개요의 장애 카드가 재시작 횟수를 말한다.
+  const down = service.seen && !service.healthy;
+  const restarts = service.restartCount ?? 0;
   // 탭(health/logs/metrics/…)은 위치가 아니라 하위 뷰이므로 크럼에 넣지 않는다. 담김 관계는 서버 › 컨테이너다(앱 페이지와 같다).
   const server = serverPath(serverId);
   const refresh = { updatedAt: props.updatedAt, failed: props.refreshFailed, onRefresh: props.onRefresh, refreshing: props.refreshing, autoRefresh: props.autoRefresh, onAutoRefreshChange: props.onAutoRefreshChange };
@@ -99,16 +86,20 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         crumbs={[{ label: props.serverName, to: server }]}
         back={props.back}
         status={<>
-          <DockerUptimeStatus service={service} header />
-          {latency && <span className="tabular-nums">체크 응답 {latency}</span>}
-          {service.observedAt && <span className="tabular-nums">마지막 체크 {formatDateTime(service.observedAt)}</span>}
-          {(service.restartCount ?? 0) >= RESTART_ATTENTION && <span className="text-attn-text sm:hidden">재시작 {service.restartCount?.toLocaleString()}회</span>}
+          <span className={STATUS_GROUP}><DockerUptimeStatus service={service} header /></span>
+          {service.image && <span className={STATUS_GROUP}><Truncate text={service.image} className="block max-w-md font-mono" /></span>}
+          <span className={STATUS_GROUP}>{checkLine(service)}</span>
+          {(latency || service.observedAt) && <span className={`${STATUS_GROUP} tabular-nums`}>
+            {[latency && `체크 응답 ${latency}`, service.observedAt && `마지막 체크 ${formatDateTime(service.observedAt)}`].filter(Boolean).join(' · ')}
+          </span>}
+          {!down && restarts >= RESTART_ATTENTION && <span className="text-attn-text sm:hidden">재시작 {restarts.toLocaleString()}회</span>}
         </>}
         // 수집 방식은 서버 단위다: 기능을 더하거나 연결을 고치는 곳은 서버 개요의 설정 가이드다. 서버 이름은 크럼에 있으므로
         // 세부는 Docker Collector가 모으는 데이터 유형이다.
         connection={{ kind: 'docker', detail: collected(agent), action: { label: '설정 가이드', to: server } }}
         fieldsLabel="컨테이너 정보"
-        fields={[...checkFields(service), ...containerFields(service), { label: '수집 레벨', value: <LogIngestLevels agentId={agentId} serviceKey={serviceKey} /> }]}
+        fields={[...(service.image && restarts > 0 && !down
+          ? [{ label: '재시작', value: <span className={restarts >= RESTART_ATTENTION ? 'text-attn-text' : ''}>{restarts.toLocaleString()}회</span> }] : []), { label: '수집 레벨', value: <LogIngestLevels agentId={agentId} serviceKey={serviceKey} /> }]}
         // 주 조작은 제목 줄의 알림 규칙이다. 장애일 때만 오류 로그로 가는 조작을 더한다(이전에는 정상일 때 이유 없이 비활성이었다).
         actions={<>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'agent', agentId, serviceKey })}>

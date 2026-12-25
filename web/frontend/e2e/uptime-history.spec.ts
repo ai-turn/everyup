@@ -16,7 +16,7 @@ for (const timezoneId of ['Asia/Seoul']) {
         { date: '2026-04-30', uptime: 50 }, { date: '2026-05-01', uptime: 100 }, { date: '2026-05-02', uptime: 0 },
       ] });
       await page.goto('./servers/server-1/monitors/http-monitor');
-      const overview = page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임', exact: true }) });
+      const overview = page.getByRole('region', { name: '업타임', exact: true });
       const strip = overview.getByRole('slider', { name: /최근 90일/ });
       const days = strip.locator(':scope > div');
       const bars = days.locator('span');
@@ -24,7 +24,7 @@ for (const timezoneId of ['Asia/Seoul']) {
       // 색과 함께 높이가 결과를 말한다(SLOT_CLASS): 절반 이상 실패 > 일부 실패 > 정상 > 기록 없음.
       const shapes = [[0, /h-full bg-uptime-fail/], [1, /h-0\.5 bg-wait/], [28, /h-11\/14 bg-attn/], [35, /h-11\/14 bg-attn/], [88, /h-11\/14 bg-attn/], [89, /h-4\/7 bg-uptime-ok/]] as const;
       for (const [index, shape] of shapes) await expect(bars.nth(index)).toHaveClass(shape);
-      await expect(overview.getByText('일부 실패 3일, 절반 이상 실패 1일', { exact: true })).toBeVisible();
+      await expect(overview.getByText(/일부 실패 3일 · 절반 이상 실패 1일$/)).toBeVisible();
       await expect(overview.getByText('88.75%', { exact: true })).toBeVisible();
       // 화면 낭독기는 slider의 aria-valuetext로, 눈은 띠 아래 줄로 같은 날을 읽는다.
       const caption = overview.locator('[data-day-caption]');

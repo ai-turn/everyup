@@ -33,8 +33,8 @@ test('weighted summary and tooltips preserve partial failures, all-failed bucket
   await page.goto('./servers/server-1/monitors/http-monitor');
   const card = cardFor(page);
   await expect(stat(card, '성공한 응답 평균')).toHaveText('87ms');
-  // 장애가 없으면 체크 수는 평균 바로 아래 줄이다. p95는 서버가 주지 않았으니(성공 20회 미만) 없다.
-  await expect(card.locator('[data-response-average] > div').filter({ has: page.locator('dt', { hasText: /^성공한 응답 평균$/ }) }).locator('[data-response-counts]')).toHaveText('체크 10회 중 실패 4회');
+  // p95는 서버가 주지 않았으니(성공 20회 미만) 없다.
+  await expect(stat(card, '체크 10회 중 실패')).toHaveText('4회');
   await expect(stat(card, 'p95')).toHaveCount(0);
   await expect(card.locator('.response-failure')).toHaveCount(2);
   await expect(card.locator('[data-response-point]')).toHaveCount(1);
@@ -81,7 +81,7 @@ test('6h is the default and 1h / 24h use their own server ranges and aggregation
   }
 });
 
-test('failures in the window are listed with time, checks and message, and highlight their chart mark', async ({ page }) => {
+test('failures in the window are marked on the chart, and their message is in the tooltip', async ({ page }) => {
   const state = await uptimeFixture(page);
   const end = Math.floor(Date.now() / step) * step;
   state.responses.set('GET /services/http-monitor/metrics/response-history', { points: [
@@ -96,19 +96,13 @@ test('failures in the window are listed with time, checks and message, and highl
   ]);
   await page.goto('./servers/server-1/monitors/http-monitor');
   const card = cardFor(page);
-  // 띠·파선에 이름표가 있어 목록은 접혀 있다.
   const labels = card.locator('[data-chart-label]');
   await expect(labels.filter({ hasText: /^업타임 장애 · 7분$/ })).toHaveCount(1);
   await expect(labels.filter({ hasText: /^실패 \d+회$/ })).toHaveCount(1);
-  await card.getByRole('button', { name: '장애 1건 · 장애 밖 실패 1회 보기' }).click();
-  const list = card.getByRole('list', { name: '장애 1건 · 장애 밖 실패 1회' });
-  await expect(list.getByRole('listitem')).toHaveCount(2);
-  await expect(list.locator('[data-response-event="failure"]')).toContainText('HTTP 503, upstream connect error');
-  await expect(list.locator('[data-response-event="outage"]')).toContainText('connection refused');
-  await expect(list.locator('[data-response-event="outage"]')).toContainText('15회');
+  await expect(stat(card, '체크 32회 중 실패')).toHaveText('16회');
   await expect(card.locator('.response-failure')).toHaveCount(1);
-  await list.locator('[data-response-event="outage"]').hover();
-  await expect(card.locator('.response-outage path, .response-outage rect').first()).toHaveAttribute('fill-opacity', '0.2');
+  await hoverTime(page, card, end - 19 * step);
+  await expect(card.locator('[data-response-tooltip]')).toContainText('connection refused');
   await hoverTime(page, card, end - 10 * step);
   await expect(card.locator('[data-response-tooltip]')).toContainText('upstream connect error');
 });
