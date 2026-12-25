@@ -72,8 +72,8 @@ docker compose run --rm -T everyup sh -c \
 docker compose up -d
 ```
 
-A file put in place with `docker cp` belongs to root, and Web cannot read it. The command above creates the file as the user Web
-runs as.
+A file put in place with `docker cp` belongs to a different user than the one Web runs as, so Web cannot open it and keeps
+restarting. The command above creates the file as the right user.
 
 Then sign in with an account from the backed-up installation and use **테스트** (Test) in the notification channel list to confirm
 delivery. If the key does not match, Web cannot read the channel secrets and the test fails.
