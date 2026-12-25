@@ -130,6 +130,11 @@ OpenTelemetry를 처음 설정한다면 Java·Node.js·Go 안내에 따라 SDK�
 환경변수만 추가해서는 데이터가 전송되지 않습니다. 직접 OTLP 로그를 보내려면 로깅 라이브러리의
 OTel bridge나 appender도 필요합니다.
 
+EveryUp은 OTLP/HTTP의 **protobuf**만 받고, JSON으로 보낸 요청은 `400`으로 거절합니다. gRPC도 받지 않습니다. Node.js 코드에서
+exporter를 직접 만든다면 `@opentelemetry/exporter-trace-otlp-http`가 아니라 `@opentelemetry/exporter-trace-otlp-proto`처럼 `-proto`로 끝나는
+패키지를 쓰세요. `-http` 패키지는 `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`를 지정해도 JSON을 보냅니다.
+exporter를 코드에서 만들지 않는 자동 계측은 화면에 나온 환경변수대로 protobuf를 보냅니다.
+
 이미 OpenTelemetry를 사용하고 있고 기존 전송 대상도 유지하려면 OpenTelemetry Collector에 EveryUp용 exporter를
 추가하세요. 앱의 공통 OTLP 주소를 바꾸면 기존 전송 대상이 대체될 수 있습니다.
 

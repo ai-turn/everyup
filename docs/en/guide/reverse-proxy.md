@@ -39,6 +39,9 @@ The proxy **must set** the chosen header itself. Otherwise the client's own head
 ### nginx
 
 ```nginx
+# Data from apps and Collectors. The 1 MB default rejects large requests with 413.
+client_max_body_size 4m;
+
 location / {
     proxy_pass http://everyup:3001;
     proxy_set_header Host $host;
@@ -51,6 +54,8 @@ location / {
 }
 ```
 
+EveryUp accepts up to 4 MiB per request as sent (after compression), so a `client_max_body_size` above 4m does not let larger requests through.
+
 For `X-Real-IP`, add `proxy_set_header X-Real-IP $remote_addr;` and set `EVERYUP_PROXY_HEADER=X-Real-IP`.
 
 ### Caddy
@@ -62,6 +67,49 @@ everyup.example.com {
 ```
 
 Caddy fills in `X-Forwarded-For` itself.
+
+## HTTPS with a private certificate authority {#private-ca}
+
+With a certificate from an authority that servers already trust, such as Let's Encrypt, there is nothing to do. With a
+certificate from your company's own authority, both the monitored server and the Docker Collector container must trust that
+authority. Each has its own trust list.
+
+| Not trusted by | What you see |
+| --- | --- |
+| The monitored server | The install command ends with `curl: (60) SSL certificate …` and installs nothing. |
+| The Collector container | The installation finishes but no data arrives. `sudo docker logs everyup-agent` shows `x509: certificate signed by unknown authority`. |
+
+Do the following **on the monitored server**. In this example the authority's certificate file is `company-ca.crt`.
+
+1. Add it to the server's trust list. These commands are for Ubuntu and Debian.
+
+   ```bash
+   sudo cp company-ca.crt /usr/local/share/ca-certificates/
+   sudo update-ca-certificates
+   ```
+
+2. Run the install command from Web.
+3. Create a file that puts the certificate into the Collector container, and restart it.
+
+   ```bash
+   sudo cp company-ca.crt /opt/everyup-agent/ca.crt
+   sudo chmod 644 /opt/everyup-agent/ca.crt
+   sudo tee /opt/everyup-agent/ca.yaml > /dev/null <<'EOF'
+   services:
+     everyup-agent:
+       environment:
+         SSL_CERT_FILE: /ca.crt
+       volumes:
+         - /opt/everyup-agent/ca.crt:/ca.crt:ro
+   EOF
+   sudo docker compose \
+     --env-file /opt/everyup-agent/.env \
+     -f /opt/everyup-agent/compose.yaml \
+     -f /opt/everyup-agent/ca.yaml \
+     up -d
+   ```
+
+Running the install command again drops step 3's setting, so repeat the last command of step 3 after every reinstall or upgrade.
 
 ## Public URL
 
