@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../components/common/statusTone';
-import type { AgentServiceFlat } from '../../services/api';
+import type { AgentEvent, AgentServiceFlat } from '../../services/api';
 import { dockerUptimeState } from '../../utils/operationalStatus';
 import { metricDisplayUnit, metricValueFormatter } from '../../components/charts/chartTheme';
 import { withUnit } from '../../utils/incidentFormat';
@@ -18,16 +18,36 @@ export const byContainerState = (a: AgentServiceFlat, b: AgentServiceFlat) =>
 
 /**
  * 장애의 이름과 까닭. 이름은 알림 문장(백엔드 `uptimeSentence`)과 문서(notifications.md)가 부르는 말과 같다. 재시작 반복의 문장은 이름과 겹치는 앞부분을 뺀다.
- * HTTP·TCP로 체크하는 컨테이너는 `응답 없음`이다.
+ * HTTP·TCP로 체크하는 컨테이너는 재시작 반복이 아니면 `응답 없음`이다.
  */
 export function containerOutage({ checkType, lastError }: Pick<AgentServiceFlat, 'checkType' | 'lastError'>): { label: string; reason?: string } {
   const reason = lastError || undefined;
-  if (checkType !== 'docker') return { label: '응답 없음', reason };
   const loop = reason?.match(/^컨테이너가 재시작을 반복합니다\((.+)\)$/);
   if (loop) return { label: '재시작 반복', reason: loop[1] };
+  if (checkType !== 'docker') return { label: '응답 없음', reason };
   if (/^(Exited|Dead)/.test(reason ?? '')) return { label: '멈춤', reason };
   return { label: reason?.endsWith('(unhealthy)') ? '상태 확인 실패' : '비정상', reason };
 }
+
+/**
+ * Collector의 기록(`agent.go`의 auditEvent)을 일어난 일로 읽은 이름과 까닭. `alert_sent`·`recovery_sent`는 Collector가 상태 변화를 적은 것이고
+ * 알림은 Web이 따로 보내므로 `알림`이라 부르지 않는다. 영어 문장은 까닭만 꺼내 `containerOutage`의 말로 쓴다.
+ */
+export function containerEvent({ type, targetKey, message = '' }: Pick<AgentEvent, 'type' | 'targetKey' | 'message'>): { label: string; detail?: string } {
+  if (type === 'recovery_sent') return { label: '복구' };
+  if (type === 'deploy') return { label: '배포', detail: message };
+  if (type !== 'alert_sent') return { label: type, detail: message };
+  // 컨테이너가 아니라 호스트다(EVERYUP_HOST_*_PERCENT를 정한 Collector만).
+  if (targetKey === 'host:metrics') {
+    const over = [...message.matchAll(/host (cpu|memory|disk) ([\d.]+%) >= ([\d.]+%)/g)];
+    return { label: '임계값 초과', detail: over.map(([, metric, value, limit]) => `${HOST_METRIC[metric]} ${value}(기준 ${limit})`).join(', ') };
+  }
+  const state = message.match(/ is down \((.*)\)$/)?.[1];
+  const lastError = state ?? message.match(/ failed: (.*)$/s)?.[1] ?? message.match(/ returned status (\d+) in /)?.[1].replace(/^/, 'HTTP ');
+  const { label, reason } = containerOutage({ checkType: state === undefined ? 'http' : 'docker', lastError });
+  return { label: '장애 시작', detail: reason ? `${label}: ${reason}` : label };
+}
+const HOST_METRIC: Record<string, string> = { cpu: 'CPU', memory: '메모리', disk: '디스크' };
 
 const UNIT_MS: Record<string, number> = { h: 3_600_000, m: 60_000, s: 1000, ms: 1, us: 0.001, 'µs': 0.001, 'μs': 0.001, ns: 0.000001 };
 

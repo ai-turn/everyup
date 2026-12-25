@@ -39,15 +39,11 @@ func NewApiRequestsHandler() *ApiRequestsHandler {
 // evaluateApiRequestAlerts dispatches API-status alerts for the exact direct
 // or Agent-discovered service plus global rules.
 func (h *ApiRequestsHandler) evaluateApiRequestAlerts(serviceID, agentID string, batch []models.ApiRequest) {
-	alertServiceID := agentID
-	if serviceID != "" {
-		alertServiceID = serviceID
-	}
 	forEachRule(batch, func(r models.ApiRequest) string { return r.ServiceName }, func(name string) ([]models.AlertRule, error) {
 		return h.ruleRepo.GetEnabledApiRequestRules(serviceID, agentID, name)
 	}, func(entry models.ApiRequest, rule models.AlertRule) {
 		if alerter.CompareValue(float64(entry.StatusCode), rule.Operator, rule.Threshold) {
-			go h.alertManager.DispatchApiRequestAlertForRule(rule, alertServiceID, entry.ServiceName,
+			go h.alertManager.DispatchApiRequestAlertForRule(rule, serviceID, agentID, entry.ServiceName,
 				entry.Method, entry.Path, entry.StatusCode, float64(entry.DurationMs))
 		}
 	})

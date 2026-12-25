@@ -565,25 +565,28 @@ const mockAgentIncidents: AgentIncident[] = [
     durationSec: 8 * 60, active: false,
   },
   { agentId: 'agent_demo_03', key: 'jobs:catalog-worker', serviceName: 'catalog-worker', startedAt: new Date(nowAgent - 2 * 86_400_000).toISOString(), endedAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), durationSec: 360, active: false },
+  { agentId: 'agent_demo_03', key: 'jobs:notification-worker', serviceName: 'notification-worker', startedAt: new Date(nowAgent - 5 * 3_600_000).toISOString(), endedAt: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString(), durationSec: 240, active: false },
   { agentId: 'agent_demo_04', key: 'edge:search-api', serviceName: 'search-api', startedAt: new Date(nowAgent - 4 * 86_400_000).toISOString(), endedAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), durationSec: 180, active: false },
 ];
 
-// 상태 변경 시각은 mockAgentIncidents의 시작(unhealthy)·종료(recovered) 시각과 같다.
+// Collector가 보내는 기록 그대로다(agent.go의 auditEvent). 시각은 mockAgentIncidents의 시작(alert_sent)·종료(recovery_sent)와 같다.
 const mockAgentEvents: AgentEvent[] = [
   {
     id: 1, agentId: 'agent_demo_01', time: new Date(nowAgent - 12 * 60_000).toISOString(),
-    type: 'status_change', targetKey: 'payment-worker', serviceName: 'payment-worker',
-    message: 'payment-worker became unhealthy: 503 Service Unavailable',
+    type: 'alert_sent', targetKey: 'shop:payment-worker', serviceName: 'payment-worker',
+    message: 'http://payment-worker:8090/health failed: payment gateway timeout',
     createdAt: new Date(nowAgent - 12 * 60_000).toISOString(),
   },
   {
     id: 2, agentId: 'agent_demo_01', time: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
-    type: 'status_change', targetKey: 'api', serviceName: 'api',
-    message: 'api recovered: 200 OK (42ms)',
+    type: 'recovery_sent', targetKey: 'shop:api', serviceName: 'api',
+    message: 'service recovered',
     createdAt: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
   },
-  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'status_change', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'catalog-worker recovered after a database failover', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
-  { id: 5, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), type: 'status_change', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'search-api recovered after index refresh', createdAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString() },
+  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'service recovered', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
+  { id: 5, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'service recovered', createdAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString() },
+  { id: 8, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:notification-worker', serviceName: 'notification-worker', message: 'service recovered', createdAt: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString() },
+  { id: 9, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000).toISOString(), type: 'alert_sent', targetKey: 'jobs:notification-worker', serviceName: 'notification-worker', message: 'notification-worker is down (Exited (137) 2 seconds ago (OOMKilled))', createdAt: new Date(nowAgent - 5 * 3_600_000).toISOString() },
 ];
 
 // Rollouts give each Docker environment a deployment marker in its history.
@@ -1364,7 +1367,8 @@ function serviceHistory(endpoint: string, scenario: MockScenario): ResponseHisto
   const [hours, bucketMs] = range === '1h' ? [1, 120_000] : range === '6h' ? [6, 300_000] : [24, 1_200_000];
   // 표의 응답 시간과 같은 값 둘레에서 흔들린다. 지금 실패 중이면 마지막 지연은 시간 초과라 평소 값(42ms)을 쓴다.
   const service = scenarioServices(scenario).find(row => row.agentId === agentId && row.key === key);
-  const usualMs = service?.healthy ? parseFloat(service.lastLatency ?? '') || 42 : 42;
+  // 컨테이너 상태만 확인하는 체크는 응답 시간을 재지 않는다. 백엔드는 0으로 저장한다.
+  const usualMs = service?.checkType === 'docker' ? 0 : service?.healthy ? parseFloat(service.lastLatency ?? '') || 42 : 42;
   const now = Date.now();
   const since = now - hours * 3_600_000;
   const first = Math.floor(since / bucketMs) * bucketMs;
@@ -1427,7 +1431,7 @@ function scenarioServices(scenario: MockScenario): AgentServiceFlat[] {
     ...service,
     healthy: true,
     lastStatus: service.checkType === 'http' ? 200 : 0,
-    lastLatency: service.checkType === 'http' ? '42ms' : '5ms',
+    lastLatency: service.checkType === 'http' ? '42ms' : service.checkType === 'tcp' ? '5ms' : '0s',
     lastError: undefined,
     updatedAt: fresh,
     observedAt: fresh,
@@ -1475,11 +1479,11 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
 }
 
 // 진행 중인 규칙 위반 둘(attention). db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었고(장애 화면이 인프라 추세를 보이는 예),
-// orders-api 오류율이 5%를 넘었다. 백엔드처럼 자원 규칙은 호스트로, API 요청 규칙은 규칙 이름과 발송 이력으로 잇는다(incident_ack.go).
+// orders-api 오류율이 5%를 넘었다. 백엔드처럼 자원 규칙은 호스트로, API 요청 규칙은 그 앱의 API 요청으로 잇는다(incident_ack.go).
 interface DemoBreach { id: string; ruleId: string; serverId?: string; targetId: string; targetName: string; targetPath: string; message: string; start: number; channels: string[]; ack?: Acknowledgement }
 const demoBreaches: DemoBreach[] = [
   { id: 'b-1', ruleId: 'db-memory', serverId: mockInfrastructureResources.find(row => row.id === 'infra_mock_db_01')?.serverId, targetId: 'infra_mock_db_01', targetName: 'db-primary-01', targetPath: '/infrastructure/infra_mock_db_01', message: dbBreachMessage, start: dbBreachStart, channels: ['Ops Telegram'] },
-  { id: 'b-2', ruleId: 'orders-errors', serverId: mockObservedServices.find(row => row.id === 'observed_mock_orders')?.serverId, targetId: '-', targetName: 'Order API error rate', targetPath: '/alerts?tab=history', message: ordersBreachMessage, start: ordersBreachStart, channels: ['#incidents Slack'] },
+  { id: 'b-2', ruleId: 'orders-errors', serverId: mockObservedServices.find(row => row.id === 'observed_mock_orders')?.serverId, targetId: '-', targetName: 'Order API error rate', targetPath: '/api/observed_mock_orders', message: ordersBreachMessage, start: ordersBreachStart, channels: ['#incidents Slack'] },
 ];
 const activeBreaches = (scenario: MockScenario) => scenario === 'normal' || scenario === 'empty' ? [] : demoBreaches;
 const breachRule = (breach: DemoBreach) => mockAlertRules.find(rule => rule.id === breach.ruleId);

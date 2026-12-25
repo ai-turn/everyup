@@ -56,7 +56,7 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 		}
 	} else {
 		v.Kind = "breach"
-		v.TargetPath = "/alerts?tab=history"
+		v.TargetPath = alerter.HistoryPath
 		if rule, err := h.ruleRepo.GetByID(a.RuleID); err == nil && rule != nil {
 			v.Rule = rule.Name
 			v.Severity = string(rule.Severity)
@@ -65,6 +65,7 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 				v.TargetPath = "/infrastructure/" + url.PathEscape(a.TargetID)
 			case models.AlertRuleTypeRequest:
 				serverKey = ruleTargetKey(rule)
+				v.TargetPath = alerter.AppPath(alerter.AlertTypeApiRequest, alerter.RuleApp(rule))
 			}
 		}
 	}

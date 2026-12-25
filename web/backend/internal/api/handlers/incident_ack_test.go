@@ -146,6 +146,28 @@ func TestIncidentAck_Breach(t *testing.T) {
 	}
 }
 
+// A request rule breach links to the requests of the rule's app.
+func TestIncident_RequestBreachLinksToApp(t *testing.T) {
+	ts := setupTestServer(t)
+	_, kim := createUser(t, "kim@example.com", models.RoleViewer, "viewerpass1")
+	app := "app-1"
+	rule := &models.AlertRule{ID: "r-err", Name: "errors", Type: models.AlertRuleTypeRequest, ServiceID: &app, Metric: models.AlertMetricErrorRate,
+		Operator: models.AlertOperatorGT, Threshold: 5, Duration: 5, Severity: models.AlertSeverityCritical, IsEnabled: true, Cooldown: 300}
+	if err := database.NewAlertRuleRepository().Create(rule); err != nil {
+		t.Fatal(err)
+	}
+	b, err := database.NewIncidentRepository().OpenBreach("r-err", "-", "orders-api", "12%", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, res := ts.doRequest(t, "GET", "/api/v1/incidents/b-"+strconv.FormatInt(b.ID, 10), nil, authHeader(kim)...)
+	var v incidentView
+	_ = json.Unmarshal(res.Data, &v)
+	if v.TargetPath != "/api/app-1" {
+		t.Fatalf("breach view = %+v", v)
+	}
+}
+
 // Repeat settings are validated: only uptime rules repeat, within range.
 func TestAlertRule_RepeatValidation(t *testing.T) {
 	ts := setupTestServer(t)

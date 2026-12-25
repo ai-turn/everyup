@@ -217,7 +217,7 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 
 기준: 5% 초과
 시각: 2026-12-25 11:20:03 KST
-EveryUp에서 보기: https://monitor.example.com/alerts?tab=history
+EveryUp에서 보기: https://monitor.example.com/api/orders-api
 확인하기: https://monitor.example.com/incidents/b-7?ack=1
 ```
 

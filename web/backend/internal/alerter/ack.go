@@ -123,7 +123,7 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 		if rule.Type == models.AlertRuleTypeRequest {
 			alertType = AlertTypeApiRequest
 		}
-		base := Notification{RuleID: rule.ID, AlertType: alertType, ServiceName: a.TargetName}
+		base := Notification{RuleID: rule.ID, AlertType: alertType, App: RuleApp(rule), ServiceName: a.TargetName}
 		for _, id := range []*string{rule.ServiceID, rule.AgentID} { // the breach of a request rule has no target ID
 			if id != nil && *id != "" {
 				base.ServerKey = *id

@@ -14,7 +14,6 @@ import (
 
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/api"
-	"github.com/aiturn/everyup/internal/api/websocket"
 	"github.com/aiturn/everyup/internal/checker"
 	"github.com/aiturn/everyup/internal/collector"
 	"github.com/aiturn/everyup/internal/config"
@@ -60,14 +59,9 @@ func setupTestServer(t *testing.T) *testServer {
 		UnescapePath: true,
 	})
 
-	hub := websocket.NewHub()
-	go hub.Run()
-
 	sched := checker.NewScheduler()
-	sched.SetBroadcast(hub.GetBroadcastFunc())
 
 	collMgr := collector.NewCollectorManager(5, 60)
-	collMgr.SetBroadcast(hub.GetBroadcastFunc())
 
 	alertMgr := alerter.NewManager()
 	evaluator := alerter.NewRuleEvaluator(alertMgr, 5)

@@ -75,6 +75,8 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
   const wide = useBreakpoint('sm');
   const logsRangeInFilters = wide && props.tab === 'logs';
   const { service, agent, serverId, serviceKey } = props;
+  // 응답 시간 차트가 없는 개요에는 기간을 쓰는 것이 없다.
+  const rangeUnused = props.tab === 'uptime' && service.checkType === 'docker';
   const agentId = agent.id;
   // 모든 탭이 같은 기간을 쓴다. 기간은 주소(`?range=`)에 있다: 앱 상세·서버 탭과 같고, 메트릭 상세 대화 상자의 기간 선택이 주소를 바꾸면 차트도 따라간다.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -114,7 +116,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
           </ButtonLink>
           {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>오류 확인</Button>}
         </>}
-        range={logsRangeInFilters ? undefined : range}
+        range={logsRangeInFilters || rangeUnused ? undefined : range}
         onRangeChange={setRange}
         refresh={refresh}
       />

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aiturn/everyup/internal/config"
+	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
 
@@ -126,19 +127,77 @@ func targetLink(n Notification) string {
 	if cfg == nil || cfg.Server.PublicURL == "" {
 		return ""
 	}
-	path := "/alerts?tab=history"
+	path := HistoryPath
 	switch {
 	case n.AlertType == AlertTypeResource && n.HostID != "":
 		path = "/infrastructure/" + url.PathEscape(n.HostID)
 	case n.AlertType == AlertTypeEndpoint && n.ServiceID != "":
 		// Docker Collector services are "agentID/serviceKey" (ServiceRuleEvaluator.EvaluateAgent).
 		if agentID, key, ok := strings.Cut(n.ServiceID, "/"); ok {
-			path = "/services/" + url.PathEscape(agentID) + "/" + url.PathEscape(key)
+			path = containerPath(agentID, key)
 		} else {
 			path = "/uptime/" + url.PathEscape(n.ServiceID)
 		}
+	case n.App != "":
+		path = AppPath(n.AlertType, n.App)
 	}
 	return strings.TrimRight(cfg.Server.PublicURL, "/") + path
+}
+
+// HistoryPath is where an alert without a known target leads.
+const HistoryPath = "/alerts?tab=history"
+
+func containerPath(agentID, key string) string {
+	return "/services/" + url.PathEscape(agentID) + "/" + url.PathEscape(key)
+}
+
+// AppPath is the screen of an app (Notification.App) that shows what a log, API request or metric
+// alert is about.
+func AppPath(alertType, app string) string {
+	var route, tab string
+	switch alertType {
+	case AlertTypeLog:
+		route, tab = "/logs/", "logs"
+	case AlertTypeApiRequest:
+		route, tab = "/api/", "requests"
+	case AlertTypeOtelMetric:
+		route, tab = "/metrics/", "metrics"
+	}
+	if app == "" || route == "" {
+		return HistoryPath
+	}
+	if agentID, key, ok := strings.Cut(app, "/"); ok {
+		return containerPath(agentID, key) + "?tab=" + tab
+	}
+	return route + url.PathEscape(app)
+}
+
+// appOf is Notification.App for telemetry that came in with an app's own key (serviceID) or through a
+// Docker Collector, which names only the container. "" when no such app or container is known.
+func appOf(serviceID, agentID, name string) string {
+	if serviceID != "" {
+		// A log service from before the direct connections has no app screen.
+		if app, err := database.NewObservedServiceRepository().GetByID(serviceID); err != nil || app == nil {
+			return ""
+		}
+		return serviceID
+	}
+	if key := database.NewAgentRepository().ServiceKeyByName(agentID, name); key != "" {
+		return agentID + "/" + key
+	}
+	return ""
+}
+
+// RuleApp is Notification.App for a request rule: its app or container. A rule on a whole Docker
+// Collector has none.
+func RuleApp(rule *models.AlertRule) string {
+	if rule.ServiceID != nil && *rule.ServiceID != "" {
+		return *rule.ServiceID
+	}
+	if rule.AgentID != nil && *rule.AgentID != "" && rule.ServiceKey != nil && *rule.ServiceKey != "" {
+		return *rule.AgentID + "/" + *rule.ServiceKey
+	}
+	return ""
 }
 
 // ackLink is the login-required page that acknowledges the alert's outage or breach, or "" when
@@ -160,6 +219,9 @@ type Notification struct {
 	Message     string // the sentence, without the target's name; history and webhooks carry it as is
 	Time        time.Time
 
+	// App is the app a log, API request or metric alert is about, for its link: an app ID, or
+	// "agentID/serviceKey" for a container. Empty when it is not known.
+	App string
 	// ServerKey is what ServerOf looks up when neither HostID nor ServiceID belongs to the server.
 	ServerKey string
 	// ServerName goes before the target's name in the title. The manager fills it in.

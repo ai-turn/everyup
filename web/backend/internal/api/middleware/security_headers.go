@@ -29,7 +29,7 @@ func SecurityHeaders(mode string) fiber.Handler {
 		// - script-src 'self': no inline scripts
 		// - style-src 'self' 'unsafe-inline': Tailwind requires inline styles
 		// - img-src 'self' data:: allow data URIs for icons/avatars
-		// - connect-src 'self' ws: wss:: allow WebSocket connections
+		// - connect-src 'self': the API is same-origin
 		// - font-src 'self': allow same-origin fonts
 		// - object-src 'none': block Flash/plugins
 		// - base-uri 'self': prevent base tag hijacking
@@ -39,7 +39,7 @@ func SecurityHeaders(mode string) fiber.Handler {
 				"script-src 'self'; "+
 				"style-src 'self' 'unsafe-inline'; "+
 				"img-src 'self' data: blob:; "+
-				"connect-src 'self' ws: wss:; "+
+				"connect-src 'self'; "+
 				"font-src 'self' data:; "+
 				"object-src 'none'; "+
 				"base-uri 'self'; "+
