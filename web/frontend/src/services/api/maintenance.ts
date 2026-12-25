@@ -9,7 +9,7 @@ export interface MaintenanceInput {
   serverIds: string[];
   monitorIds: string[];
   repeat: MaintenanceRepeat;
-  /** 한 번만. ISO 시각. */
+  /** 한 번의 시작과 종료(ISO). 매주면 서버가 정하는 적용 기간이고 보내도 무시된다. */
   startsAt?: string;
   endsAt?: string;
   /** 매주만. 0 = 일요일. */
@@ -35,9 +35,9 @@ export interface MaintenanceWindow extends MaintenanceInput {
   id: string;
   createdAt: string;
   updatedAt: string;
-  /** 지난 점검은 한 번짜리뿐이다. 매주 반복은 지우기 전까지 예정 또는 진행 중이다. */
+  /** 매주 반복은 끝내거나 일정을 바꿔 새 행이 이어받으면 지난 점검이 된다. */
   state: MaintenanceState;
-  /** 진행 중이면 지금 회차, 예정이면 다음 회차, 지났으면 그 회차. */
+  /** 진행 중이면 지금 회차, 예정이면 다음 회차, 지났으면 마지막 회차. */
   occurrence?: MaintenanceOccurrence;
   /** 지워진 서버·모니터는 빠진다. */
   targets: MaintenanceTarget[];
@@ -71,6 +71,8 @@ export const maintenanceApi = {
     request<MaintenanceWindow>('/maintenance-windows', { method: 'POST', body: JSON.stringify(data) }),
   updateMaintenanceWindow: (id: string, data: MaintenanceInput) =>
     request<MaintenanceWindow>(`/maintenance-windows/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  /** 진행 중인 회차를 지금 끝낸다. 이어지는 점검을 돌려준다: 매주면 다음 회차가 든 점검, 한 번이면 끝난 그 점검. */
+  endMaintenanceWindow: (id: string) => request<MaintenanceWindow>(`/maintenance-windows/${id}/end`, { method: 'POST' }),
   deleteMaintenanceWindow: (id: string) => request<void>(`/maintenance-windows/${id}`, { method: 'DELETE' }),
   getUptimeMonitorMaintenance: (id: string, days = 90) =>
     request<MonitorMaintenance[]>(`/services/${id}/maintenance?days=${days}`),

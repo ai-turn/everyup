@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"slices"
 	"time"
 
 	"github.com/aiturn/everyup/internal/database"
@@ -36,9 +37,9 @@ type MaintenanceTarget struct {
 // MaintenanceView is a window with what the list needs: its state, the run to show and the targets.
 type MaintenanceView struct {
 	models.MaintenanceWindow
-	// upcoming | active | past. Only a one-time window becomes past; a weekly one repeats until deleted.
+	// upcoming | active | past. A weekly window is past once it was ended or replaced by a changed schedule.
 	State string `json:"state"`
-	// The run in progress, else the next one; for a past window, the run it had.
+	// The run in progress, else the next one; for a past window, its last run.
 	Occurrence   *models.MaintenanceOccurrence `json:"occurrence,omitempty"`
 	Targets      []MaintenanceTarget           `json:"targets"`
 	MonitorCount int                           `json:"monitorCount"`
@@ -76,10 +77,7 @@ func maintenanceView(w models.MaintenanceWindow, serverNames map[string]string, 
 	} else if o := w.Next(now); o != nil {
 		v.State, v.Occurrence = "upcoming", o
 	} else {
-		v.State = "past"
-		if w.StartsAt != nil && w.EndsAt != nil {
-			v.Occurrence = &models.MaintenanceOccurrence{Start: *w.StartsAt, End: *w.EndsAt}
-		}
+		v.State, v.Occurrence = "past", w.LastRun(now)
 	}
 	// Deleted servers and monitors drop out of the list; the window keeps covering the rest.
 	for _, id := range w.ServerIDs {
@@ -88,7 +86,8 @@ func maintenanceView(w models.MaintenanceWindow, serverNames map[string]string, 
 		}
 	}
 	for _, id := range w.MonitorIDs {
-		if m, ok := monitors[id]; ok {
+		// A monitor of a chosen server is part of that server.
+		if m, ok := monitors[id]; ok && !slices.Contains(w.ServerIDs, m.ServerID) {
 			v.Targets = append(v.Targets, MaintenanceTarget{Kind: "monitor", ID: id, Name: m.Name})
 		}
 	}
@@ -167,7 +166,30 @@ func (h *MaintenanceHandler) Create(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"success": true, "data": maintenanceView(*w, serverNames, monitors, now)})
 }
 
-// Update replaces a window. A one-time window that has ended is read-only: its runs are history.
+// sameTargets compares what two windows cover now. Deleted targets, and monitors already covered through
+// their server, do not count: the dialog leaves them out when it saves.
+func sameTargets(a, b *models.MaintenanceWindow, serverNames map[string]string, monitors map[string]models.Service) bool {
+	covered := func(w *models.MaintenanceWindow) []string {
+		var ids []string
+		for _, id := range w.ServerIDs {
+			if _, ok := serverNames[id]; ok {
+				ids = append(ids, "server "+id)
+			}
+		}
+		for _, id := range w.MonitorIDs {
+			if m, ok := monitors[id]; ok && !slices.Contains(w.ServerIDs, m.ServerID) {
+				ids = append(ids, "monitor "+id)
+			}
+		}
+		slices.Sort(ids)
+		return slices.Compact(ids)
+	}
+	return slices.Equal(covered(a), covered(b))
+}
+
+// Update changes a window. One that has ended is read-only: its runs are history. A weekly window's past
+// runs are worked out from its schedule, so a new schedule applies from now on only; if the window has run
+// before, the old one ends now under its own ID and the change becomes a new window.
 func (h *MaintenanceHandler) Update(c *fiber.Ctx) error {
 	now := time.Now()
 	existing, err := h.repo.Get(c.Params("id"))
@@ -177,7 +199,7 @@ func (h *MaintenanceHandler) Update(c *fiber.Ctx) error {
 	if existing == nil {
 		return maintenanceError(c, fiber.StatusNotFound, ErrCodeNotFound, "maintenance window not found")
 	}
-	if existing.Repeat == models.MaintenanceRepeatOnce && existing.EndsAt != nil && !existing.EndsAt.After(now) {
+	if existing.Ended(now) {
 		return maintenanceError(c, fiber.StatusConflict, "MAINTENANCE_ENDED", "a maintenance window that has ended cannot be changed")
 	}
 	w, serverNames, monitors, err := h.parse(c, now)
@@ -185,13 +207,69 @@ func (h *MaintenanceHandler) Update(c *fiber.Ctx) error {
 		return err
 	}
 	w.ID, w.CreatedAt, w.UpdatedAt = existing.ID, existing.CreatedAt, now
-	if err := h.repo.Update(w); err == sql.ErrNoRows {
+	weekly := existing.Repeat == models.MaintenanceRepeatWeekly
+	newTargets := !sameTargets(existing, w, serverNames, monitors)
+	newSchedule := existing.Repeat != w.Repeat || (weekly && (!slices.Equal(existing.Weekdays, w.Weekdays) ||
+		existing.StartTime != w.StartTime || existing.EndTime != w.EndTime || existing.Timezone != w.Timezone))
+	if w.Repeat == models.MaintenanceRepeatWeekly {
+		if weekly {
+			w.StartsAt = existing.StartsAt
+		}
+		if (newSchedule || newTargets) && (w.StartsAt == nil || w.StartsAt.Before(now)) {
+			w.StartsAt = &now
+		}
+	}
+	if (newSchedule || (weekly && newTargets)) && existing.LastRun(now) != nil {
+		ended := *existing
+		ended.EndsAt, ended.UpdatedAt = &now, now
+		w.ID, w.CreatedAt = uuid.NewString(), now
+		err = h.repo.Replace(&ended, w)
+	} else {
+		err = h.repo.Update(w)
+	}
+	if err == sql.ErrNoRows {
 		return maintenanceError(c, fiber.StatusNotFound, ErrCodeNotFound, "maintenance window not found")
 	} else if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	recordAuditUpdate(c, models.AuditSettings, "maintenance.update", w.Name, w.ID, existing, w)
+	// The bound of a weekly window is bookkeeping, not something a person changed.
+	before, after := *existing, *w
+	for _, m := range []*models.MaintenanceWindow{&before, &after} {
+		if m.Repeat == models.MaintenanceRepeatWeekly {
+			m.StartsAt = nil
+		}
+	}
+	recordAuditUpdate(c, models.AuditSettings, "maintenance.update", w.Name, w.ID, before, after)
 	return c.JSON(fiber.Map{"success": true, "data": maintenanceView(*w, serverNames, monitors, now)})
+}
+
+// End stops the run in progress now and keeps it as history (지금 끝내기). It returns the window that goes
+// on: the weekly window with its next run, or the one-time window, now past.
+func (h *MaintenanceHandler) End(c *fiber.Ctx) error {
+	now := time.Now()
+	existing, err := h.repo.Get(c.Params("id"))
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	if existing == nil {
+		return maintenanceError(c, fiber.StatusNotFound, ErrCodeNotFound, "maintenance window not found")
+	}
+	ended, next, ok := existing.End(now, uuid.NewString())
+	if !ok {
+		return maintenanceError(c, fiber.StatusConflict, "MAINTENANCE_NOT_ACTIVE", "the maintenance window is not in progress")
+	}
+	if err := h.repo.Replace(&ended, next); err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	recordAudit(c, models.AuditSettings, "maintenance.end", ended.Name, ended.ID, nil)
+	serverNames, monitors, err := h.targetIndex()
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	if next == nil {
+		next = &ended
+	}
+	return c.JSON(fiber.Map{"success": true, "data": maintenanceView(*next, serverNames, monitors, now)})
 }
 
 func (h *MaintenanceHandler) Delete(c *fiber.Ctx) error {

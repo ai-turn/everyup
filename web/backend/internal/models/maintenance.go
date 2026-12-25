@@ -19,6 +19,8 @@ const (
 //
 // A one-time window runs StartsAt..EndsAt. A weekly window runs StartTime..EndTime (HH:MM in Timezone)
 // on each of Weekdays (0 = Sunday) until deleted; an end at or before the start ends the next day.
+// On a weekly window StartsAt and EndsAt bound the schedule: runs outside them do not exist and runs
+// across them are cut. Nil means no bound. The server sets them (End and the update handler), never the client.
 type MaintenanceWindow struct {
 	ID             string     `json:"id"`
 	Name           string     `json:"name"`
@@ -117,7 +119,7 @@ func (w *MaintenanceWindow) Covers(targetID, serverID string) bool {
 }
 
 // Occurrences lists the runs that overlap [from, to), oldest first. A weekly window has no runs that
-// ended before it was created.
+// ended before it was created, and none outside StartsAt..EndsAt.
 func (w *MaintenanceWindow) Occurrences(from, to time.Time) []MaintenanceOccurrence {
 	if w.Repeat == MaintenanceRepeatOnce {
 		if w.StartsAt == nil || w.EndsAt == nil || !w.EndsAt.After(from) || !w.StartsAt.Before(to) {
@@ -147,7 +149,16 @@ func (w *MaintenanceWindow) Occurrences(from, to time.Time) []MaintenanceOccurre
 		if !end.After(start) {
 			end = end.AddDate(0, 0, 1)
 		}
-		if end.After(from) && start.Before(to) && end.After(w.CreatedAt) {
+		if !end.After(w.CreatedAt) {
+			continue
+		}
+		if w.StartsAt != nil && start.Before(*w.StartsAt) {
+			start = *w.StartsAt
+		}
+		if w.EndsAt != nil && end.After(*w.EndsAt) {
+			end = *w.EndsAt
+		}
+		if end.After(start) && end.After(from) && start.Before(to) {
 			out = append(out, MaintenanceOccurrence{Start: start, End: end})
 		}
 	}
@@ -164,8 +175,44 @@ func (w *MaintenanceWindow) ActiveAt(t time.Time) *MaintenanceOccurrence {
 	return nil
 }
 
-// Next is the run in progress at t, else the next one to start; nil when there is none (a one-time
-// window that has ended).
+// Ended reports whether the window is over for good: a one-time window that has run, or a weekly one
+// that was ended or replaced.
+func (w *MaintenanceWindow) Ended(now time.Time) bool {
+	return w.EndsAt != nil && !w.EndsAt.After(now)
+}
+
+// LastRun is the latest run that had started before t, nil when there was none.
+func (w *MaintenanceWindow) LastRun(t time.Time) *MaintenanceOccurrence {
+	if w.EndsAt != nil && w.EndsAt.Before(t) {
+		t = *w.EndsAt
+	}
+	runs := w.Occurrences(t.AddDate(0, 0, -8), t)
+	if len(runs) == 0 {
+		return nil
+	}
+	return &runs[len(runs)-1]
+}
+
+// End stops the run in progress at now. The window keeps its ID and ends now, so its runs and the checks
+// tagged with it stay as they are. A weekly window goes on in a second window (newID) that starts where
+// the ended run would have stopped; next is nil for a one-time window. ok is false when no run is in
+// progress.
+func (w MaintenanceWindow) End(now time.Time, newID string) (ended MaintenanceWindow, next *MaintenanceWindow, ok bool) {
+	run := w.ActiveAt(now)
+	if run == nil {
+		return w, nil, false
+	}
+	if w.Repeat == MaintenanceRepeatWeekly {
+		n := w
+		n.ID, n.StartsAt, n.CreatedAt, n.UpdatedAt = newID, &run.End, now, now
+		next = &n
+	}
+	w.EndsAt, w.UpdatedAt = &now, now
+	return w, next, true
+}
+
+// Next is the run in progress at t, else the next one to start; nil when there is none (the window has
+// ended).
 func (w *MaintenanceWindow) Next(t time.Time) *MaintenanceOccurrence {
 	for _, o := range w.Occurrences(t, t.AddDate(0, 0, 8)) {
 		if o.End.After(t) {

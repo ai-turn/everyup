@@ -58,6 +58,20 @@ export function stateLine(window: Pick<MaintenanceWindow, 'state' | 'occurrence'
   return `${monthDay(new Date(o.endsAt))} 끝남`;
 }
 
+/** 삭제 확인의 첫 문장: 무엇이 없어지는가. 매주 점검은 앞으로의 반복도 함께 없어진다. */
+export function deleteLead(window: Pick<MaintenanceWindow, 'state' | 'repeat' | 'weekdays'>): string {
+  if (window.state === 'past') return '';
+  if (window.repeat === 'once') return window.state === 'active' ? '진행 중인 점검이 지금 끝납니다. ' : '앞으로 예정된 점검이 모두 없어집니다. ';
+  const all = `${weekdayLabel(window.weekdays)} 점검이 모두 없어집니다. `;
+  return window.state === 'active' ? `진행 중인 점검이 지금 끝나고, ${all}이번 점검만 끝내려면 지금 끝내기를 쓰세요. ` : all;
+}
+
+/** `지금 끝내기`의 결과 알림. next는 이어지는 점검이다: 매주면 다음 회차가 있고, 한 번이면 끝난 그 점검이다. */
+export function endedMessage(next: Pick<MaintenanceWindow, 'state' | 'occurrence'>): string {
+  const start = next.state === 'upcoming' && next.occurrence?.startsAt;
+  return start ? `점검을 끝냈습니다. 다음 점검은 ${monthDay(new Date(start))} ${formatClock(start)}에 시작합니다` : '점검을 끝냈습니다';
+}
+
 /** 목록의 대상 칸: 이름들(서버는 `(서버)`를 붙인다)과, 둘째 줄에 점검 중 꺼지는 알림(alerter/silence.go와 같은 범위). */
 export function targetLines(window: Pick<MaintenanceWindow, 'targets' | 'suppressAlerts'>): [string, string] {
   if (window.targets.length === 0) return ['삭제된 대상', '대상을 다시 선택하거나 점검을 삭제하세요'];
@@ -80,9 +94,11 @@ export function silenceScope({ serverIds, monitorIds }: Pick<MaintenanceInput, '
 /** 추가 창의 시간 도움말: `Asia/Seoul, 2시간` 또는 매주면 `…, 30분. 다음 점검 12월 7일 03:00`. */
 export function durationHelp(draft: Pick<MaintenanceInput, 'repeat' | 'startsAt' | 'endsAt' | 'weekdays' | 'startTime' | 'endTime' | 'timezone'>, now = new Date()): string {
   if (draft.repeat === 'once') {
-    if (!draft.startsAt || !draft.endsAt) return draft.timezone;
+    // 칸의 시각은 보는 사람의 시간대다. 저장된 시간대는 만든 사람의 것이라 쓰지 않는다.
+    const zone = browserTimezone();
+    if (!draft.startsAt || !draft.endsAt) return zone;
     const ms = Date.parse(draft.endsAt) - Date.parse(draft.startsAt);
-    return ms > 0 ? `${draft.timezone}, ${formatDuration(ms / 1000)}` : draft.timezone;
+    return ms > 0 ? `${zone}, ${formatDuration(ms / 1000)}` : zone;
   }
   // 한쪽이 비면 `''.split(':')`의 undefined가 NaN 검사를 지나 `NaN일`이 보였다.
   if (!draft.startTime || !draft.endTime) return draft.timezone;

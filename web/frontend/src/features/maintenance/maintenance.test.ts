@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MaintenanceInput, MaintenanceWindow, MonitorMaintenance } from '../../services/api';
 import { slotKind } from '../uptime/uptimeBuckets';
-import { draftOf, maintenanceTabs, validateDraft } from './maintenanceDraft';
-import { browserTimezone, durationHelp, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, silenceScope, stateLine, targetLines, untilLabel } from './maintenanceText';
+import { draftOf, maintenanceTabs, moveStart, runLength, validateDraft, withoutIncluded } from './maintenanceDraft';
+import { browserTimezone, deleteLead, durationHelp, endedMessage, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, silenceScope, stateLine, targetLines, untilLabel } from './maintenanceText';
 
 // 시각은 모두 브라우저(실행 환경) 시간대의 달력으로 만든다. CI(UTC)와 로컬(KST)에서 같은 결과가 나온다.
 const local = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi).toISOString();
@@ -39,6 +39,17 @@ describe('maintenance text', () => {
     expect(stateLine({ state: 'upcoming', occurrence: { startsAt: local(2026, 12, 7, 3), endsAt: local(2026, 12, 7, 3, 30) } }, now)).toBe('다음 12월 7일 03:00');
   });
 
+  it('says that deleting a weekly window ends every run, and what comes after ending one', () => {
+    const weekly = { repeat: 'weekly' as const, weekdays: [0] };
+    expect(deleteLead({ ...weekly, state: 'upcoming' })).toBe('매주 일요일 점검이 모두 없어집니다. ');
+    expect(deleteLead({ ...weekly, state: 'active' })).toBe('진행 중인 점검이 지금 끝나고, 매주 일요일 점검이 모두 없어집니다. 이번 점검만 끝내려면 지금 끝내기를 쓰세요. ');
+    expect(deleteLead({ repeat: 'once', weekdays: [], state: 'active' })).toBe('진행 중인 점검이 지금 끝납니다. ');
+    expect(deleteLead({ ...weekly, state: 'past' })).toBe('');
+    const occurrence = { startsAt: local(2026, 12, 27, 2), endsAt: local(2026, 12, 27, 4) };
+    expect(endedMessage({ state: 'upcoming', occurrence })).toBe('점검을 끝냈습니다. 다음 점검은 12월 27일 02:00에 시작합니다');
+    expect(endedMessage({ state: 'past', occurrence })).toBe('점검을 끝냈습니다');
+  });
+
   it('names targets and says which alerts are off, whether or not the server has monitors', () => {
     const monitors = [{ kind: 'monitor' as const, id: 'a', name: '결제 API' }, { kind: 'monitor' as const, id: 'b', name: '알림 서버' }];
     const server = { kind: 'server' as const, id: 's', name: 'web-01', monitorCount: 0 };
@@ -64,6 +75,8 @@ describe('maintenance text', () => {
     expect(durationHelp({ repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '', timezone: tz })).toBe(tz);
     expect(durationHelp({ repeat: 'once', startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4), weekdays: [], timezone: tz })).toBe(`${tz}, 2시간`);
     expect(durationHelp({ repeat: 'once', startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 3, 4), weekdays: [], timezone: tz })).toBe(`${tz}, 1일 2시간`);
+    // 한 번 점검의 칸은 보는 사람의 시간이다. 만든 사람의 시간대를 적지 않는다.
+    expect(durationHelp({ repeat: 'once', startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4), weekdays: [], timezone: 'Pacific/Chatham' })).toBe(`${tz}, 2시간`);
   });
 
   it('puts a run that crosses midnight on both days, and writes the bar tooltip', () => {
@@ -91,13 +104,37 @@ describe('maintenance draft', () => {
   it('rejects what the server would', () => {
     const now = Date.parse(local(2026, 12, 2, 12));
     expect(validateDraft({ ...base, name: ' ', monitorIds: [] })).toEqual({ name: expect.any(String), targets: expect.any(String) });
-    expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 4), endsAt: local(2026, 12, 2, 2) }, now).time).toBeDefined();
-    expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4) }, now).time).toMatch(/이미 끝난/);
-    expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [], startTime: '03:00', endTime: '03:00' }, now)).toEqual({ weekdays: expect.any(String), time: expect.any(String) });
+    expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 4), endsAt: local(2026, 12, 2, 2) }, now)).toEqual({ end: expect.any(String) });
+    expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4) }, now).end).toMatch(/이미 끝난/);
+    expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [], startTime: '03:00', endTime: '03:00' }, now)).toEqual({ weekdays: expect.any(String), end: expect.any(String) });
     expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '23:00', endTime: '01:00' }, now)).toEqual({});
-    // 빈 칸만 짚고, 마침표 없이 할 일을 말한다.
-    expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '' }, now).time).toBe('종료를 입력하세요');
-    expect(validateDraft({ ...base, startsAt: undefined }, now).time).toBe('시작을 입력하세요');
+    // 고칠 칸 하나만 짚고, 마침표 없이 할 일을 말한다.
+    expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '' }, now)).toEqual({ end: '종료를 입력하세요' });
+    expect(validateDraft({ ...base, startsAt: undefined }, now)).toEqual({ start: '시작을 입력하세요' });
+    expect(validateDraft({ ...base, startsAt: undefined, endsAt: undefined }, now)).toEqual({ start: '시작과 종료를 입력하세요' });
+  });
+
+  it('moves the end with the start and keeps the length', () => {
+    const once = { ...base, startsAt: local(2026, 12, 2, 23), endsAt: local(2026, 12, 3, 1) };
+    expect(moveStart('once', local(2026, 12, 9, 2), runLength(once))).toEqual({ startsAt: local(2026, 12, 9, 2), endsAt: local(2026, 12, 9, 4) });
+    // 지우는 중이거나 길이를 모르면 종료는 그대로다.
+    expect(moveStart('once', undefined, runLength(once))).toEqual({ startsAt: undefined });
+    expect(runLength({ ...once, endsAt: once.startsAt })).toBeUndefined();
+    const weekly = { ...base, repeat: 'weekly' as const, startTime: '23:30', endTime: '00:15' };
+    expect(moveStart('weekly', '02:05', runLength(weekly))).toEqual({ startTime: '02:05', endTime: '02:50' });
+    expect(moveStart('weekly', '23:50', runLength(weekly))).toEqual({ startTime: '23:50', endTime: '00:35' });
+    expect(moveStart('weekly', '02:05', runLength({ ...weekly, endTime: '' }))).toEqual({ startTime: '02:05' });
+  });
+
+  it('leaves out monitors of a chosen server', () => {
+    const monitors = [{ id: 'in', serverId: 's' }, { id: 'out', serverId: 'other' }];
+    expect(withoutIncluded({ ...base, serverIds: ['s'], monitorIds: ['in', 'out'] }, monitors).monitorIds).toEqual(['out']);
+    expect(withoutIncluded({ ...base, monitorIds: ['in', 'out'] }, monitors).monitorIds).toEqual(['in', 'out']);
+  });
+
+  it('does not put the bounds of a weekly window in the date fields', () => {
+    const weekly = { ...base, repeat: 'weekly', weekdays: [0], startsAt: local(2026, 1, 1), endsAt: local(2026, 2, 1) } as MaintenanceWindow;
+    expect(Date.parse(draftOf(weekly).startsAt!)).toBeGreaterThan(Date.now());
   });
 
   it('drops targets deleted since the window was saved', () => {

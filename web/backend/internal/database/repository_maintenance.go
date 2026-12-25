@@ -86,27 +86,50 @@ func maintenanceArgs(w *models.MaintenanceWindow) []interface{} {
 	if len(w.Weekdays) == 0 {
 		weekdays = []byte("[]")
 	}
+	// UTC: a zone without letters in its name (+0545) does not read back from the stored text.
 	var startsAt, endsAt interface{}
 	if w.StartsAt != nil {
-		startsAt = *w.StartsAt
+		startsAt = w.StartsAt.UTC()
 	}
 	if w.EndsAt != nil {
-		endsAt = *w.EndsAt
+		endsAt = w.EndsAt.UTC()
 	}
 	return []interface{}{w.Name, marshalStringList(w.ServerIDs), marshalStringList(w.MonitorIDs), w.Repeat, startsAt, endsAt,
 		string(weekdays), w.StartTime, w.EndTime, w.Timezone, boolInt(w.SuppressAlerts)}
 }
 
+type execer interface {
+	Exec(query string, args ...interface{}) (sql.Result, error)
+}
+
 func (r *MaintenanceRepository) Create(w *models.MaintenanceWindow) error {
+	return createMaintenance(DB, w)
+}
+
+func createMaintenance(db execer, w *models.MaintenanceWindow) error {
 	args := append([]interface{}{w.ID}, maintenanceArgs(w)...)
-	_, err := DB.Exec(`INSERT INTO maintenance_windows (`+maintenanceColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err := db.Exec(`INSERT INTO maintenance_windows (`+maintenanceColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		append(args, w.CreatedAt, w.UpdatedAt)...)
 	return err
 }
 
 func (r *MaintenanceRepository) Update(w *models.MaintenanceWindow) error {
+	return updateMaintenance(DB, w)
+}
+
+// Replace saves a window that ended and the one that goes on from it (nil when nothing does), both or neither.
+func (r *MaintenanceRepository) Replace(ended, next *models.MaintenanceWindow) error {
+	return Transaction(func(tx *sql.Tx) error {
+		if err := updateMaintenance(tx, ended); err != nil || next == nil {
+			return err
+		}
+		return createMaintenance(tx, next)
+	})
+}
+
+func updateMaintenance(db execer, w *models.MaintenanceWindow) error {
 	args := append(maintenanceArgs(w), w.UpdatedAt, w.ID)
-	res, err := DB.Exec(`UPDATE maintenance_windows SET name = ?, server_ids = ?, monitor_ids = ?, repeat = ?, starts_at = ?, ends_at = ?,
+	res, err := db.Exec(`UPDATE maintenance_windows SET name = ?, server_ids = ?, monitor_ids = ?, repeat = ?, starts_at = ?, ends_at = ?,
 		weekdays = ?, start_time = ?, end_time = ?, timezone = ?, suppress_alerts = ?, updated_at = ? WHERE id = ?`, args...)
 	if err != nil {
 		return err

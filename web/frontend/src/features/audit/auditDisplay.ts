@@ -117,6 +117,7 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'settings.update': ['환경 설정', '변경'],
   'maintenance.create': ['점검 시간', '추가'],
   'maintenance.update': ['점검 시간', '수정'],
+  'maintenance.end': ['점검 시간', '지금 끝냄'],
   'maintenance.delete': ['점검 시간', '삭제'],
   // 공개 상태 페이지(v1.5.0)는 삭제했다(migrateV76). 그때 남은 감사 기록을 읽을 수 있게 이름만 둔다.
   'status_page.create': ['상태 페이지', '만듦'],
