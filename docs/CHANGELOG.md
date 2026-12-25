@@ -40,7 +40,7 @@ v1.7.4 이하에서 올린다면 v1.7.5의 기록 삭제 안내를, v1.7.0 이�
    - 보존 기간(`EVERYUP_RETENTION_*`)이 지금보다 짧으면 다음 자정(UTC)에 기록이 지워지고 되돌릴 수 없다.
    - `EVERYUP_ADMIN_USERNAME`과 `EVERYUP_ADMIN_PASSWORD`가 있으면 시작할 때마다 그 계정의 비밀번호가 이 값으로 바뀐다.
 4. **`docker-compose.yml`을 직접 고쳤다면 옮긴다.** `environment`에 적은 값은 `.env`로 옮기고, 고정한 이미지 버전처럼 새 파일에 다시 적을 내용은 따로 적어 둔다. 환경변수로 키를 지정했다면 그 키도 반드시 옮긴다. `TZ`는 옮기지 않고 기본값인 UTC를 쓰는 것이 좋다.
-5. **새 파일을 받고 Web을 교체한다.** 버전을 고정한다면 `image`를 `aiturn/everyup:1.8.0`으로 바꾼 뒤 실행한다.
+5. **새 파일을 받고 Web을 교체한다.** 버전을 고정한다면 파일을 받은 다음 `image`를 `aiturn/everyup:1.8.0`으로 바꾸고 나머지 명령을 실행한다.
 
    ```bash
    curl -O https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
