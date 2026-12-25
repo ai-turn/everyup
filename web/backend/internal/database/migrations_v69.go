@@ -12,7 +12,8 @@ var seedRuleNames = []struct{ id, english, korean string }{
 
 const (
 	bootMessageEnglish = "Server has been started"
-	bootMessageKorean  = "EveryUp이 시작되었습니다"
+	bootMessageOld     = "EveryUp이 시작되었습니다" // until v1.7.5
+	bootMessageKorean  = "EveryUp이 시작됐습니다"
 )
 
 // migrateV69 renames the seeded rules to Korean. It matches the old English text exactly, so a rule
@@ -23,6 +24,6 @@ func migrateV69() error {
 			return err
 		}
 	}
-	_, err := DB.Exec(`UPDATE alert_rules SET message = ? WHERE id = 'system-boot' AND message = ?`, bootMessageKorean, bootMessageEnglish)
+	_, err := DB.Exec(`UPDATE alert_rules SET message = ? WHERE id = 'system-boot' AND message IN (?, ?)`, bootMessageKorean, bootMessageEnglish, bootMessageOld)
 	return err
 }

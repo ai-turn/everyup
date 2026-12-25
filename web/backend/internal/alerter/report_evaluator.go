@@ -2,7 +2,6 @@ package alerter
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"time"
 
@@ -172,7 +171,7 @@ func (e *ReportEvaluator) evaluate(rule models.AlertRule, r database.Reporter, n
 		delete(e.alerting, key)
 		delete(e.held, key)
 		n.Severity, n.Recovered = string(models.AlertSeverityInfo), true
-		n.Message = fmt.Sprintf("%s is reporting again (%s)", r.Server, r.Source)
+		n.Message = noReportSentence(0, r.Source, true)
 		e.save(key, time.Time{})
 	case silence >= limit && (!alerting || held):
 		e.alerting[key] = now
@@ -190,7 +189,7 @@ func (e *ReportEvaluator) evaluate(rule models.AlertRule, r database.Reporter, n
 	default:
 		return
 	}
-	log.Printf("[ReportEvaluator] %s (rule: %s, recovered: %v)", n.Message, rule.Name, n.Recovered)
+	log.Printf("[ReportEvaluator] %s: %s (rule: %s, recovered: %v)", r.Server, n.Message, rule.Name, n.Recovered)
 	if gateBreach(&n, r.ID) {
 		e.dispatch(n, rule.ChannelIDs)
 	}
@@ -209,9 +208,9 @@ func (e *ReportEvaluator) save(key reportKey, alertedAt time.Time) {
 }
 
 func noReportMessage(rule models.AlertRule, r database.Reporter, silence time.Duration) string {
-	minutes := silence.Minutes()
+	minutes := int(silence.Minutes())
 	if rule.Message != "" {
-		return resourceAlertMessage(rule, float64(int(minutes)), r.Server)
+		return resourceAlertMessage(rule, float64(minutes), r.Server)
 	}
-	return fmt.Sprintf("%s has not reported for %d min (%s)", r.Server, int(minutes), r.Source)
+	return noReportSentence(minutes, r.Source, false)
 }

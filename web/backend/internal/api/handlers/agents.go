@@ -187,7 +187,7 @@ func (h *AgentHandler) SyncServices(c *fiber.Ctx) error {
 			if !svc.Seen {
 				continue // not checked yet: no verdict to judge
 			}
-			go h.serviceEvaluator.EvaluateAgent(agentID, svc.Key, svc.Name, svc.Healthy, svc.LastStatus, 0)
+			go h.serviceEvaluator.EvaluateAgent(agentID, svc.Key, svc.Name, svc.Healthy, svc.LastStatus, 0, svc.LastError)
 		}
 	}
 	return c.SendStatus(fiber.StatusNoContent)

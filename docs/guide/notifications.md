@@ -149,8 +149,8 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
   "status": "firing",
   "alertType": "endpoint",
   "severity": "critical",
-  "title": "[심각] api-server",
-  "message": "Response time 1520ms on api-server",
+  "title": "[심각] prod-server / api-server",
+  "message": "응답 시간이 1520ms입니다",
   "ruleId": "6f1c…",
   "target": { "type": "service", "id": "svc-1", "name": "api-server" },
   "metric": "response_time",
@@ -206,6 +206,26 @@ URL과 헤더 값은 비밀값으로 저장되어 목록과 편집 화면에서 
 
 알림의 우선순위는 심각도를 따릅니다. **심각**은 5(최고), **경고**는 4(높음), 그 밖의 알림과 복구 알림은 3(기본)입니다.
 [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)을 정했다면 알림을 눌렀을 때 EveryUp의 해당 화면이 열립니다.
+
+## 알림 메시지 {#message}
+
+모든 채널의 알림은 제목, 문장, 기준, 시각, 링크가 같습니다.
+
+```
+[심각] docker-host / orders-api
+최근 5분의 오류율이 12.0%입니다
+
+기준: 5% 초과
+시각: 2026-12-25 11:20:03 KST
+EveryUp에서 보기: https://monitor.example.com/alerts?tab=history
+확인하기: https://monitor.example.com/incidents/b-7?ack=1
+```
+
+- 제목의 괄호에는 `심각`, `경고`, `정보`, `복구`, `error 로그`, `warn 로그` 중 하나가, 그 뒤에는 화면과 같은 `서버 이름 / 대상 이름`이 옵니다.
+- 규칙에 **알림 메시지**를 직접 쓰면 문장만 그 문구로 바뀝니다.
+- 링크는 [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)을 정했을 때 들어갑니다. **확인하기**는 [확인할 장애](#acknowledge)가 있을 때만 붙습니다.
+- 긴 로그는 채널이 받는 길이에 맞춰 자르고 끝에 `…`를 붙입니다. 이메일과 [Webhook](#webhook-payload)에는 전체가 들어갑니다.
+- 로그의 추가 정보(metadata)는 Webhook에만 들어갑니다.
 
 ## 채널 관리
 

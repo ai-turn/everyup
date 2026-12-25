@@ -1,7 +1,6 @@
 package alerter
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -51,7 +50,7 @@ func TestResourceRule_DurationIsElapsedTime(t *testing.T) {
 				t.Fatalf("every %s: %d alerts at 3 minutes, want 1", every, len(got))
 			}
 			// The server's name, not the Collector's ID.
-			if got[0].HostName != "srv-a" || !strings.HasSuffix(got[0].Message, "on srv-a") {
+			if got[0].HostName != "srv-a" || got[0].Message != "메모리 사용률이 95.0%입니다" || got[0].Criterion == "" {
 				t.Errorf("alert names %q: %s", got[0].HostName, got[0].Message)
 			}
 		}

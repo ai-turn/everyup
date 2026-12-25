@@ -61,7 +61,7 @@ func (m *Manager) DispatchBootNotification() {
 
 	message := rule.Message
 	if message == "" {
-		message = "EveryUp이 시작되었습니다"
+		message = bootSentence
 	}
 
 	notification := Notification{
@@ -86,6 +86,8 @@ func (m *Manager) Dispatch(notification Notification) {
 	if notification.AlertType == "" {
 		notification.AlertType = AlertTypeUptime
 	}
+
+	notification = withServer(notification)
 
 	channels, err := m.repo.GetEnabled()
 	if err != nil {
@@ -146,8 +148,7 @@ func (m *Manager) DispatchOtelMetricAlertForRule(rule models.AlertRule, serviceI
 		return
 	}
 
-	defaultMessage := fmt.Sprintf("%s %s = %.2f (threshold %s %.2f)", serviceName, metricName, value, rule.Operator, rule.Threshold)
-	message := defaultMessage
+	message, limit := otelMetricWording(rule, metricName, value)
 	if rule.Message != "" {
 		message = strings.NewReplacer(
 			"{service_name}", serviceName,
@@ -160,7 +161,9 @@ func (m *Manager) DispatchOtelMetricAlertForRule(rule models.AlertRule, serviceI
 	notification := Notification{
 		RuleID:      rule.ID,
 		ServiceName: serviceName,
+		ServerKey:   targetID,
 		Message:     message,
+		Criterion:   limit,
 		Time:        time.Now(),
 		AlertType:   AlertTypeOtelMetric,
 		Metric:      metricName,
@@ -192,8 +195,7 @@ func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, serviceI
 		return
 	}
 
-	defaultMessage := fmt.Sprintf("%s %s → %d (%.0fms)", method, path, statusCode, durationMs)
-	message := defaultMessage
+	message := apiRequestSentence(method, path, statusCode, durationMs)
 	if rule.Message != "" {
 		message = strings.NewReplacer(
 			"{service_name}", serviceName,
@@ -209,6 +211,7 @@ func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, serviceI
 		ServiceID:   serviceID,
 		ServiceName: serviceName,
 		Message:     message,
+		Criterion:   criterion(rule),
 		Time:        time.Now(),
 		AlertType:   AlertTypeApiRequest,
 		Metric:      string(models.AlertMetricApiStatus),
@@ -226,6 +229,21 @@ func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, serviceI
 	m.DispatchToChannels(notification, rule.ChannelIDs)
 }
 
+// withServer names the server the alert's target belongs to, for the title.
+func withServer(n Notification) Notification {
+	key := n.ServerKey
+	if key == "" {
+		key = n.HostID
+	}
+	if key == "" {
+		key = n.ServiceID
+	}
+	if key != "" {
+		_, n.ServerName = serverOf(key)
+	}
+	return n
+}
+
 // DispatchToChannels sends a notification to specific channels by ID.
 // If channelIDs is empty, falls back to broadcasting to all enabled channels.
 func (m *Manager) DispatchToChannels(notification Notification, channelIDs []string) {
@@ -234,6 +252,7 @@ func (m *Manager) DispatchToChannels(notification Notification, channelIDs []str
 		return
 	}
 
+	notification = withServer(notification)
 	for _, chID := range channelIDs {
 		ch, err := m.repo.GetByID(chID)
 		if err != nil {

@@ -61,18 +61,18 @@ func TestFiringSince_UptimeRules(t *testing.T) {
 		Metric: models.AlertMetricCertDaysLeft, Operator: models.AlertOperatorLTE, Threshold: 14})
 	expires := time.Now().Add(72 * time.Hour)
 
-	e.Evaluate(time.Now(), "web", "web", 503, 400, false, &expires)
+	e.Evaluate(time.Now(), "web", "web", 503, 400, false, &expires, "")
 	eventually(t, "slow and cert fire", func() bool { return ruleFiringSince(t, "slow") != nil && ruleFiringSince(t, "cert") != nil })
 	if ruleFiringSince(t, "r-web") != nil {
 		t.Error("the down rule fires before its two consecutive failures")
 	}
-	e.Evaluate(time.Now(), "web", "web", 503, 400, false, &expires)
+	e.Evaluate(time.Now(), "web", "web", 503, 400, false, &expires, "")
 	eventually(t, "down fires", func() bool { return ruleFiringSince(t, "r-web") != nil })
 	first := *ruleFiringSince(t, "r-web")
 
 	// More failures and repeats of the same outage keep the start and send nothing new.
 	alerts := len(*sent)
-	e.Evaluate(time.Now(), "web", "web", 503, 400, false, &expires)
+	e.Evaluate(time.Now(), "web", "web", 503, 400, false, &expires, "")
 	time.Sleep(50 * time.Millisecond)
 	if got := ruleFiringSince(t, "r-web"); got == nil || !got.Equal(first) || len(*sent) != alerts {
 		t.Errorf("firingSince = %v, want %v; sent %d, want %d", got, first, len(*sent), alerts)
@@ -91,7 +91,7 @@ func TestFiringSince_UptimeRules(t *testing.T) {
 	exec(t, `UPDATE alert_rules SET service_id = 'web' WHERE id = 'r-web'`)
 
 	renewed := time.Now().Add(90 * 24 * time.Hour)
-	e.Evaluate(time.Now(), "web", "web", 200, 20, true, &renewed)
+	e.Evaluate(time.Now(), "web", "web", 200, 20, true, &renewed, "")
 	eventually(t, "all recover", func() bool {
 		return ruleFiringSince(t, "r-web") == nil && ruleFiringSince(t, "slow") == nil && ruleFiringSince(t, "cert") == nil
 	})
@@ -113,11 +113,11 @@ func TestEvaluateAgent_ContainerWithoutHTTPStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	e.EvaluateAgent("agent", "worker", "worker", true, 0, 0)
+	e.EvaluateAgent("agent", "worker", "worker", true, 0, 0, "")
 	if len(*sent) != 0 {
 		t.Fatalf("a running container alerted: %+v", *sent)
 	}
-	e.EvaluateAgent("agent", "worker", "worker", false, 0, 0)
+	e.EvaluateAgent("agent", "worker", "worker", false, 0, 0, "")
 	if len(*sent) != 1 || (*sent)[0].RuleID != "all-down" {
 		t.Fatalf("want one alert from the rule for every target, got %+v", *sent)
 	}
@@ -125,7 +125,7 @@ func TestEvaluateAgent_ContainerWithoutHTTPStatus(t *testing.T) {
 	if ruleFiringSince(t, "r-web") != nil {
 		t.Error("the monitor rule fires for a container")
 	}
-	e.EvaluateAgent("agent", "worker", "worker", true, 0, 0)
+	e.EvaluateAgent("agent", "worker", "worker", true, 0, 0, "")
 	if len(*sent) != 2 || !(*sent)[1].Recovered {
 		t.Fatalf("want a recovery, got %+v", *sent)
 	}
@@ -138,8 +138,8 @@ func TestEvaluate_SkipsMetricRules(t *testing.T) {
 	e, sent := newDownRuleEvaluator(t, "web", 1)
 	createRule(t, models.AlertRule{ID: "queue-low", Type: models.AlertRuleTypeService,
 		Metric: models.AlertMetricOtelMetric, MetricName: "queue.depth", Operator: models.AlertOperatorLT, Threshold: 10})
-	e.Evaluate(time.Now(), "web", "web", 200, 20, true, nil)
-	e.EvaluateAgent("agent", "worker", "worker", true, 200, 0)
+	e.Evaluate(time.Now(), "web", "web", 200, 20, true, nil, "")
+	e.EvaluateAgent("agent", "worker", "worker", true, 200, 0, "")
 	if len(*sent) != 0 {
 		t.Fatalf("an uptime check fired a metric rule: %+v", *sent)
 	}

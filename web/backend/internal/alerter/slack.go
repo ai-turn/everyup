@@ -6,9 +6,14 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-
-	"github.com/aiturn/everyup/internal/models"
 )
+
+// slackSectionLimit is the longest text a section block takes
+// (docs.slack.dev/reference/block-kit/blocks/section-block).
+const slackSectionLimit = 3000
+
+// slackEscaper covers Slack's control characters: unescaped, "<!channel>" in a log calls the whole channel.
+var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // SlackProvider sends alerts to Slack via incoming webhook
 type SlackProvider struct {
@@ -24,23 +29,7 @@ func NewSlackProvider(webhookURL string) *SlackProvider {
 
 // Send sends a notification to Slack
 func (p *SlackProvider) Send(notification Notification) error {
-	notification = withAckLink(notification, func(link string) string { return "<" + link + "|확인하기>" })
-	var payload map[string]interface{}
-
-	switch notification.AlertType {
-	case AlertTypeLog:
-		payload = p.buildLogPayload(notification)
-	case AlertTypeResource:
-		payload = p.buildResourcePayload(notification)
-	case AlertTypeEndpoint:
-		payload = p.buildEndpointPayload(notification)
-	case AlertTypeSystem:
-		payload = p.buildSystemPayload(notification)
-	default:
-		payload = p.buildUptimePayload(notification)
-	}
-
-	payloadBytes, err := json.Marshal(payload)
+	payloadBytes, err := json.Marshal(slackPayload(notification))
 	if err != nil {
 		return fmt.Errorf("failed to marshal Slack payload: %w", err)
 	}
@@ -58,317 +47,28 @@ func (p *SlackProvider) Send(notification Notification) error {
 	return nil
 }
 
-// buildUptimePayload creates an uptime Slack Block Kit payload
-func (p *SlackProvider) buildUptimePayload(n Notification) map[string]interface{} {
-	color := "#ef4444" // Red for DOWN
-	statusEmoji := ":rotating_light:"
-	if n.Status == models.StatusHealthy {
-		color = "#10b981" // Green for UP
-		statusEmoji = ":white_check_mark:"
+func slackPayload(n Notification) map[string]interface{} {
+	section := func(text string) map[string]interface{} {
+		return map[string]interface{}{"type": "section", "text": map[string]interface{}{"type": "mrkdwn", "text": text}}
 	}
-
+	t := toneOf(n)
+	message := clip(n.Message, slackSectionLimit, func(s string) int { return utf16Len(slackEscaper.Replace(s)) })
+	var rest []string
+	for _, r := range plainLines(n) {
+		rest = append(rest, slackEscaper.Replace(r[0]+": "+r[1]))
+	}
+	for _, l := range plainLinks(n) {
+		rest = append(rest, fmt.Sprintf("<%s|%s>", slackEscaper.Replace(l[1]), l[0]))
+	}
 	return map[string]interface{}{
 		"username": ProductName,
-		"attachments": []map[string]interface{}{
-			{
-				"color": color,
-				"blocks": []map[string]interface{}{
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": fmt.Sprintf("%s *Service %s: %s*", statusEmoji, n.Status, n.ServiceName),
-						},
-					},
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": n.Message,
-						},
-					},
-					{
-						"type": "section",
-						"fields": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Service ID*\n%s", n.ServiceID),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Status*\n%s", n.Status),
-							},
-						},
-					},
-					{
-						"type": "context",
-						"elements": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("%s • %s", ProductName, n.Time.Format("2006-01-02 15:04:05")),
-							},
-						},
-					},
-				},
+		"attachments": []map[string]interface{}{{
+			"color": fmt.Sprintf("#%06x", t.color),
+			"blocks": []map[string]interface{}{
+				section(fmt.Sprintf("%s *%s*", t.emoji, slackEscaper.Replace(plainTitle(n)))),
+				section(slackEscaper.Replace(message)),
+				section(strings.Join(rest, "\n")),
 			},
-		},
-	}
-}
-
-// buildLogPayload creates a log alert Slack payload
-func (p *SlackProvider) buildLogPayload(n Notification) map[string]interface{} {
-	color := "#ef4444" // Red — error (default)
-	levelEmoji := ":red_circle:"
-	switch strings.ToLower(n.LogLevel) {
-	case "warn":
-		color = "#f59e0b"
-		levelEmoji = ":large_yellow_circle:"
-	case "info":
-		color = "#3b82f6"
-		levelEmoji = ":large_blue_circle:"
-	case "debug":
-		color = "#9aa0a6"
-		levelEmoji = ":white_circle:"
-	case "trace":
-		color = "#bfc1c4"
-		levelEmoji = ":black_circle:"
-	}
-
-	fields := []map[string]interface{}{
-		{
-			"type": "mrkdwn",
-			"text": fmt.Sprintf("*Service*\n%s", n.ServiceName),
-		},
-		{
-			"type": "mrkdwn",
-			"text": fmt.Sprintf("*Level*\n%s", strings.ToUpper(n.LogLevel)),
-		},
-	}
-
-	for k, v := range n.Metadata {
-		fields = append(fields, map[string]interface{}{
-			"type": "mrkdwn",
-			"text": fmt.Sprintf("*%s*\n%v", k, v),
-		})
-	}
-
-	return map[string]interface{}{
-		"username": ProductName,
-		"attachments": []map[string]interface{}{
-			{
-				"color": color,
-				"blocks": []map[string]interface{}{
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": fmt.Sprintf("%s *Log Alert [%s] — %s*", levelEmoji, strings.ToUpper(n.LogLevel), n.ServiceName),
-						},
-					},
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": n.Message,
-						},
-					},
-					{
-						"type":   "section",
-						"fields": fields,
-					},
-					{
-						"type": "context",
-						"elements": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("%s • %s", ProductName, n.Time.Format("2006-01-02 15:04:05")),
-							},
-						},
-					},
-				},
-			},
-		},
-	}
-}
-
-// buildEndpointPayload creates an endpoint health alert Slack payload
-func (p *SlackProvider) buildEndpointPayload(n Notification) map[string]interface{} {
-	color := "#3b82f6" // Blue for info
-	severityEmoji := ":information_source:"
-	switch strings.ToLower(n.Severity) {
-	case "critical":
-		color = "#ef4444"
-		severityEmoji = ":red_circle:"
-	case "warning":
-		color = "#f59e0b"
-		severityEmoji = ":large_yellow_circle:"
-	}
-
-	metricLabel, currentValue, thresholdValue := endpointMetricDisplay(n)
-
-	return map[string]interface{}{
-		"username": ProductName,
-		"attachments": []map[string]interface{}{
-			{
-				"color": color,
-				"blocks": []map[string]interface{}{
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": fmt.Sprintf("%s *Endpoint Alert [%s] — %s*", severityEmoji, strings.ToUpper(n.Severity), n.ServiceName),
-						},
-					},
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": n.Message,
-						},
-					},
-					{
-						"type": "section",
-						"fields": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Service*\n%s", n.ServiceName),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Metric*\n%s", metricLabel),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Current*\n%s", currentValue),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Threshold*\n%s", thresholdValue),
-							},
-						},
-					},
-					{
-						"type": "context",
-						"elements": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("%s • %s", ProductName, n.Time.Format("2006-01-02 15:04:05")),
-							},
-						},
-					},
-				},
-			},
-		},
-	}
-}
-
-// buildSystemPayload creates a system event Slack payload
-func (p *SlackProvider) buildSystemPayload(n Notification) map[string]interface{} {
-	return map[string]interface{}{
-		"username": ProductName,
-		"attachments": []map[string]interface{}{
-			{
-				"color": "#10b981",
-				"blocks": []map[string]interface{}{
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": ":large_green_circle: *System Notification*",
-						},
-					},
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": n.Message,
-						},
-					},
-					{
-						"type": "context",
-						"elements": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("%s • %s", ProductName, n.Time.Format("2006-01-02 15:04:05")),
-							},
-						},
-					},
-				},
-			},
-		},
-	}
-}
-
-// buildResourcePayload creates a resource threshold alert Slack payload
-func (p *SlackProvider) buildResourcePayload(n Notification) map[string]interface{} {
-	color := "#3b82f6"
-	severityEmoji := ":information_source:"
-	switch strings.ToLower(n.Severity) {
-	case "critical":
-		color = "#ef4444"
-		severityEmoji = ":red_circle:"
-	case "warning":
-		color = "#f59e0b"
-		severityEmoji = ":large_yellow_circle:"
-	}
-
-	metricLabel, currentValue, thresholdValue := resourceMetricDisplay(n)
-	return map[string]interface{}{
-		"username": ProductName,
-		"attachments": []map[string]interface{}{
-			{
-				"color": color,
-				"blocks": []map[string]interface{}{
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": fmt.Sprintf("%s *Resource Alert [%s] — %s*", severityEmoji, strings.ToUpper(n.Severity), n.HostName),
-						},
-					},
-					{
-						"type": "section",
-						"text": map[string]interface{}{
-							"type": "mrkdwn",
-							"text": n.Message,
-						},
-					},
-					{
-						"type": "section",
-						"fields": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Host*\n%s", n.HostName),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Metric*\n%s", metricLabel),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Current*\n%s", currentValue),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Threshold*\n%s", thresholdValue),
-							},
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("*Severity*\n%s", strings.ToUpper(n.Severity)),
-							},
-						},
-					},
-					{
-						"type": "context",
-						"elements": []map[string]interface{}{
-							{
-								"type": "mrkdwn",
-								"text": fmt.Sprintf("%s • %s", ProductName, n.Time.Format("2006-01-02 15:04:05")),
-							},
-						},
-					},
-				},
-			},
-		},
+		}},
 	}
 }

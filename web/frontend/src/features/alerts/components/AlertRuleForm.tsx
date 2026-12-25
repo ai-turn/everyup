@@ -90,7 +90,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                             value={message}
                             onChange={e => setMessage(e.target.value)}
                             rows={3}
-                            placeholder="EveryUp이 시작되었습니다"
+                            placeholder="EveryUp이 시작됐습니다"
                             className="resize-none"
                         />
                     </FormStep>
@@ -125,7 +125,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                             <div>
                                 <dt className="type-label-sm text-text-muted">메시지</dt>
                                 <dd className="mt-label surface-sunken px-3 py-3 wrap-anywhere text-text">
-                                    {message || 'EveryUp이 시작되었습니다'}
+                                    {message || 'EveryUp이 시작됐습니다'}
                                 </dd>
                             </div>
                         </dl>

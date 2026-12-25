@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, AlertRule, ConnectedAgent, Server } from '../../services/api';
 import {
   alertTargetName, categoryChipOptions, compactTrigger, containerLabel, directTargetLabel, evaluationSummary,
-  compareRuleStatus, historyStatus, joinTargetParts, ruleCategory, summarize, targetParts, type TargetNames,
+  compareRuleStatus, historyStatus, joinTargetParts, ruleCategory, ruleOfAlert, summarize, targetParts, type TargetNames,
 } from './ruleDisplay';
 
 const rule = (patch: Partial<AlertRule>): AlertRule => ({
@@ -49,6 +49,16 @@ describe('target labels', () => {
     expect(targetParts(rule({ isSystem: true }), names()).label).toBe('EveryUp');
     expect(targetParts(rule({ metric: 'no_report' }), names()).label).toBe('모든 서버');
     expect(targetParts(rule({ type: 'service', metric: 'container_down' }), names()).label).toBe('모든 컨테이너');
+  });
+
+  it('names the one target an alert of a rule without a target was about', () => {
+    const all = rule({ type: 'service', metric: 'container_down' });
+    const known = names({ agentServices: [container('a1', 'shop:web')], agents: [agent('a1', 's1')], servers: [server('s1', 'prod')] });
+    expect(targetParts(ruleOfAlert(all, { serviceId: 'a1/shop:web' })!, known).label).toBe('prod / shop:web');
+    expect(ruleOfAlert(all, { serviceId: 'mon' })).toMatchObject({ serviceId: 'mon' });
+    expect(ruleOfAlert(rule({}), { hostId: 'h' })).toMatchObject({ agentId: 'h' });
+    expect(ruleOfAlert(rule({ agentId: 'h' }), { hostId: 'h' })).toBeUndefined();
+    expect(ruleOfAlert(all, {})).toBeUndefined();
   });
 
   it('writes the condition of an outage rule without an operator or a threshold', () => {

@@ -135,7 +135,8 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 	e.mu.Unlock()
 	if !silent {
 		// Requests that failed during maintenance must not alert once it is over.
-		end, err := database.NewMaintenanceRepository().LastSilentEnd(targetID, serverOf(targetID), from, now)
+		serverID, _ := serverOf(targetID)
+		end, err := database.NewMaintenanceRepository().LastSilentEnd(targetID, serverID, from, now)
 		if err != nil {
 			return err
 		}
@@ -176,7 +177,7 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 		n = &Notification{
 			Severity:  "info",
 			Recovered: true,
-			Message:   fmt.Sprintf("%s: %s recovered to %s", target, requestMetricLabel(rule.Metric), formatRequestValue(rule.Metric, value)),
+			Message:   requestSentence(rule.Metric, value, window, true),
 		}
 	}
 	e.mu.Unlock()
@@ -186,6 +187,8 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 		n.AlertType = AlertTypeApiRequest
 		n.ServiceID = filter.ServiceID
 		n.ServiceName = target
+		n.ServerKey = targetID
+		n.Criterion = criterion(rule)
 		n.Metric = string(rule.Metric)
 		n.Value = value
 		n.Threshold = rule.Threshold
@@ -252,24 +255,5 @@ func requestRuleMessage(rule models.AlertRule, target string, value float64, win
 			"{duration}", fmt.Sprintf("%d", rule.Duration),
 		).Replace(rule.Message)
 	}
-	return fmt.Sprintf("%s: %s %s over the last %s (threshold %s %s)", target, requestMetricLabel(rule.Metric),
-		formatRequestValue(rule.Metric, value), window, operatorLabel(rule.Operator), formatRequestValue(rule.Metric, rule.Threshold))
-}
-
-func requestMetricLabel(metric models.AlertMetric) string {
-	switch metric {
-	case models.AlertMetricErrorRate:
-		return "error rate"
-	case models.AlertMetricLatencyP95:
-		return "p95 latency"
-	default:
-		return "p99 latency"
-	}
-}
-
-func formatRequestValue(metric models.AlertMetric, v float64) string {
-	if metric == models.AlertMetricErrorRate {
-		return fmt.Sprintf("%.1f%%", v)
-	}
-	return fmt.Sprintf("%.0fms", v)
+	return requestSentence(rule.Metric, value, window, false)
 }

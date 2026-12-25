@@ -15,6 +15,9 @@ import (
 // DefaultNtfyServer is used when the channel leaves the server URL empty.
 const DefaultNtfyServer = "https://ntfy.sh"
 
+// ntfyMessageLimit is in bytes; a longer message arrives as a file or not at all (docs.ntfy.sh/publish).
+const ntfyMessageLimit = 4096
+
 // ntfy's own topic rule.
 var ntfyTopicPattern = regexp.MustCompile(`^[-_A-Za-z0-9]{1,64}$`)
 
@@ -65,7 +68,7 @@ func (p *NtfyProvider) Send(n Notification) error {
 	msg := map[string]interface{}{
 		"topic":    p.cfg.Topic,
 		"title":    plainTitle(n),
-		"message":  plainText(n, ""),
+		"message":  plainText(n, ntfyMessageLimit, byteLen),
 		"priority": priority,
 	}
 	if len(tags) > 0 {

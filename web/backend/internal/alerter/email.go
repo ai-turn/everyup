@@ -143,12 +143,11 @@ func (p *EmailProvider) Send(n Notification) error {
 
 // buildMessage renders a multipart/alternative mail (text + HTML).
 func (p *EmailProvider) buildMessage(n Notification) ([]byte, error) {
-	link := targetLink(n)
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for _, part := range []struct{ ctype, content string }{
-		{"text/plain; charset=UTF-8", plainText(n, link)},
-		{"text/html; charset=UTF-8", htmlBody(n, link)},
+		{"text/plain; charset=UTF-8", plainText(n, 0, nil)},
+		{"text/html; charset=UTF-8", htmlBody(n)},
 	} {
 		w, err := mw.CreatePart(textproto.MIMEHeader{
 			"Content-Type":              {part.ctype},
@@ -182,22 +181,19 @@ func (p *EmailProvider) buildMessage(n Notification) ([]byte, error) {
 }
 
 // htmlBody is a deliberately plain HTML version: inline styles only, no images.
-func htmlBody(n Notification, link string) string {
+func htmlBody(n Notification) string {
 	var b strings.Builder
 	b.WriteString(`<div style="font-family:sans-serif;font-size:14px;line-height:1.5;color:#1f2328">`)
 	fmt.Fprintf(&b, `<p style="font-size:16px;font-weight:600;margin:0 0 8px">%s</p>`, html.EscapeString(plainTitle(n)))
-	fmt.Fprintf(&b, `<p style="margin:0 0 16px">%s</p>`, html.EscapeString(n.Message))
+	fmt.Fprintf(&b, `<p style="margin:0 0 16px;white-space:pre-line">%s</p>`, html.EscapeString(n.Message))
 	b.WriteString(`<table style="border-collapse:collapse">`)
 	for _, r := range plainLines(n) {
 		fmt.Fprintf(&b, `<tr><td style="padding:2px 16px 2px 0;color:#59636e">%s</td><td>%s</td></tr>`,
 			html.EscapeString(r[0]), html.EscapeString(r[1]))
 	}
 	b.WriteString(`</table>`)
-	if link != "" {
-		fmt.Fprintf(&b, `<p style="margin:16px 0 0"><a href="%s">EveryUp에서 보기</a></p>`, html.EscapeString(link))
-	}
-	if ack := ackLink(n); ack != "" {
-		fmt.Fprintf(&b, `<p style="margin:8px 0 0"><a href="%s">확인하기</a></p>`, html.EscapeString(ack))
+	for _, l := range plainLinks(n) {
+		fmt.Fprintf(&b, `<p style="margin:8px 0 0"><a href="%s">%s</a></p>`, html.EscapeString(l[1]), html.EscapeString(l[0]))
 	}
 	b.WriteString(`</div>`)
 	return b.String()

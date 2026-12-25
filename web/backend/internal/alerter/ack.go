@@ -100,6 +100,7 @@ func gateBreach(n *Notification, targetID string) bool {
 func ackNotice(base Notification, actor, note string, at time.Time) Notification {
 	n := base
 	n.Message = fmt.Sprintf("%s%s 확인했습니다", actor, SubjectParticle(actor))
+	n.Criterion = ""
 	n.Severity = string(models.AlertSeverityInfo)
 	n.Note = note
 	n.Acknowledged = true
@@ -123,6 +124,12 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 			alertType = AlertTypeApiRequest
 		}
 		base := Notification{RuleID: rule.ID, AlertType: alertType, ServiceName: a.TargetName}
+		for _, id := range []*string{rule.ServiceID, rule.AgentID} { // the breach of a request rule has no target ID
+			if id != nil && *id != "" {
+				base.ServerKey = *id
+				break
+			}
+		}
 		if alertType == AlertTypeResource {
 			base = Notification{RuleID: rule.ID, AlertType: alertType, HostID: a.TargetID, HostName: a.TargetName}
 		}

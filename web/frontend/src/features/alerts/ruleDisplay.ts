@@ -125,6 +125,16 @@ export function targetParts(rule: AlertRule, names: TargetNames): TargetParts {
   return { label: rule.metric === 'no_report' ? '모든 서버' : '전체 인프라' };
 }
 
+/** 대상을 정하지 않은 규칙이 보낸 알림의 실제 대상 하나로 좁힌 규칙. 규칙에 대상이 있거나 응답에 ID가 없으면 undefined다. */
+export function ruleOfAlert(rule: AlertRule, sent: { hostId?: string; serviceId?: string }): AlertRule | undefined {
+  if (rule.isSystem || rule.serviceId || rule.agentId) return undefined;
+  if (sent.hostId) return { ...rule, agentId: sent.hostId };
+  if (!sent.serviceId) return undefined;
+  // 컨테이너의 ID는 `Docker Collector ID/컨테이너 키`다(백엔드 EvaluateAgent).
+  const cut = sent.serviceId.indexOf('/');
+  return cut < 0 ? { ...rule, serviceId: sent.serviceId } : { ...rule, agentId: sent.serviceId.slice(0, cut), serviceKey: sent.serviceId.slice(cut + 1) };
+}
+
 /** 대상 필터 줄의 이름. */
 export function alertTargetName(target: AlertTarget, names: TargetNames): string {
   if (target.kind === 'direct') {

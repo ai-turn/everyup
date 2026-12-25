@@ -7,9 +7,10 @@ import (
 	"io"
 	"net/http"
 	"strings"
-
-	"github.com/aiturn/everyup/internal/models"
 )
+
+// telegramTextLimit is the longest text sendMessage takes (core.telegram.org/bots/api#sendmessage).
+const telegramTextLimit = 4096
 
 // TelegramProvider sends alerts to Telegram via Bot API
 type TelegramProvider struct {
@@ -25,45 +26,15 @@ func NewTelegramProvider(botToken, chatID string) *TelegramProvider {
 	}
 }
 
-// Send sends a notification to Telegram
-func (p *TelegramProvider) Send(notification Notification) error {
-	notification = withAckLink(notification, func(link string) string { return "[확인하기](" + link + ")" })
-	var message string
-
-	switch notification.AlertType {
-	case AlertTypeLog:
-		message = p.buildLogMessage(notification)
-	case AlertTypeResource:
-		message = p.buildResourceMessage(notification)
-	case AlertTypeEndpoint:
-		message = p.buildEndpointMessage(notification)
-	case AlertTypeSystem:
-		message = p.buildSystemMessage(notification)
-	default:
-		message = p.buildUptimeMessage(notification)
-	}
-
-	if err := p.sendMessage(message, true); err != nil {
-		fallbackErr := p.sendMessage(message, false)
-		if fallbackErr == nil {
-			return nil
-		}
-		return fmt.Errorf("%w; plain-text fallback failed: %v", err, fallbackErr)
-	}
-
-	return nil
-}
-
-func (p *TelegramProvider) sendMessage(message string, markdown bool) error {
-	payload := map[string]interface{}{
-		"chat_id": p.ChatID,
-		"text":    message,
-	}
-	if markdown {
-		payload["parse_mode"] = "Markdown"
-	}
-
-	payloadBytes, err := json.Marshal(payload)
+// Send sends a notification to Telegram as unformatted text: names and logs are full of "_" and "*",
+// which its Markdown refuses when unpaired.
+func (p *TelegramProvider) Send(n Notification) error {
+	title := toneOf(n).emoji + " " + plainTitle(n) + "\n"
+	payloadBytes, err := json.Marshal(map[string]interface{}{
+		"chat_id":              p.ChatID,
+		"text":                 title + plainText(n, telegramTextLimit-utf16Len(title), utf16Len),
+		"link_preview_options": map[string]interface{}{"is_disabled": true},
+	})
 	if err != nil {
 		return fmt.Errorf("failed to marshal Telegram payload: %w", err)
 	}
@@ -85,136 +56,4 @@ func (p *TelegramProvider) sendMessage(message string, markdown bool) error {
 	}
 
 	return nil
-}
-
-// buildUptimeMessage creates an uptime alert message
-func (p *TelegramProvider) buildUptimeMessage(n Notification) string {
-	statusEmoji := "🚨"
-	statusText := "Service Down"
-	if n.Status == models.StatusHealthy {
-		statusEmoji = "✅"
-		statusText = "Service Recovered"
-	}
-
-	return fmt.Sprintf(
-		"%s *%s*\n\n"+
-			"Service: %s\n"+
-			"Time: %s\n"+
-			"Message: %s",
-		statusEmoji,
-		statusText,
-		n.ServiceName,
-		n.Time.Format("2006-01-02 15:04:05"),
-		n.Message,
-	)
-}
-
-// buildLogMessage creates a log alert message
-func (p *TelegramProvider) buildLogMessage(n Notification) string {
-	levelEmoji := "🔴"
-	if strings.EqualFold(n.LogLevel, "warn") {
-		levelEmoji = "🟡"
-	}
-
-	msg := fmt.Sprintf(
-		"%s *Log Alert \\[%s\\]*\n\n"+
-			"Service: %s\n"+
-			"Level: %s\n"+
-			"Time: %s\n"+
-			"Message: %s",
-		levelEmoji,
-		strings.ToUpper(n.LogLevel),
-		n.ServiceName,
-		strings.ToUpper(n.LogLevel),
-		n.Time.Format("2006-01-02 15:04:05"),
-		n.Message,
-	)
-
-	if len(n.Metadata) > 0 {
-		metaParts := make([]string, 0, len(n.Metadata))
-		for k, v := range n.Metadata {
-			metaParts = append(metaParts, fmt.Sprintf("  %s: %v", k, v))
-		}
-		msg += "\n\nMetadata:\n" + strings.Join(metaParts, "\n")
-	}
-
-	return msg
-}
-
-// buildEndpointMessage creates an endpoint health alert message
-func (p *TelegramProvider) buildEndpointMessage(n Notification) string {
-	severityEmoji := "ℹ️"
-	severityText := "Info"
-	switch strings.ToLower(n.Severity) {
-	case "critical":
-		severityEmoji = "🔴"
-		severityText = "Critical"
-	case "warning":
-		severityEmoji = "🟡"
-		severityText = "Warning"
-	}
-
-	metricLabel, currentValue, thresholdValue := endpointMetricDisplay(n)
-
-	return fmt.Sprintf(
-		"%s *Endpoint Alert \\[%s\\]*\n\n"+
-			"Service: %s\n"+
-			"Metric: %s\n"+
-			"Current: %s\n"+
-			"Threshold: %s\n"+
-			"Time: %s\n"+
-			"Message: %s",
-		severityEmoji,
-		severityText,
-		n.ServiceName,
-		metricLabel,
-		currentValue,
-		thresholdValue,
-		n.Time.Format("2006-01-02 15:04:05"),
-		n.Message,
-	)
-}
-
-// buildSystemMessage creates a system event message (e.g. server boot)
-func (p *TelegramProvider) buildSystemMessage(n Notification) string {
-	return fmt.Sprintf(
-		"🟢 *System Notification*\n\n"+
-			"Time: %s\n"+
-			"Message: %s",
-		n.Time.Format("2006-01-02 15:04:05"),
-		n.Message,
-	)
-}
-
-// buildResourceMessage creates a resource threshold alert message
-func (p *TelegramProvider) buildResourceMessage(n Notification) string {
-	severityEmoji := "ℹ️"
-	severityText := "Info"
-	switch strings.ToLower(n.Severity) {
-	case "critical":
-		severityEmoji = "🔴"
-		severityText = "Critical"
-	case "warning":
-		severityEmoji = "🟡"
-		severityText = "Warning"
-	}
-
-	metricLabel, currentValue, thresholdValue := resourceMetricDisplay(n)
-	return fmt.Sprintf(
-		"%s *Resource Alert \\[%s\\]*\n\n"+
-			"Host: %s\n"+
-			"Metric: %s\n"+
-			"Current: %s\n"+
-			"Threshold: %s\n"+
-			"Time: %s\n"+
-			"Message: %s",
-		severityEmoji,
-		severityText,
-		n.HostName,
-		metricLabel,
-		currentValue,
-		thresholdValue,
-		n.Time.Format("2006-01-02 15:04:05"),
-		n.Message,
-	)
 }

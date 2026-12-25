@@ -62,8 +62,9 @@ func (e *ServiceRuleEvaluator) SetDispatch(fn func(Notification, []string)) { e.
 // The rule sees 999 for a failed check and 200 for a passing one; the notification
 // keeps the real code.
 // certExpiresAt is the certificate the check saw; certificate rules skip checks without one.
+// failReason is what the check says went wrong.
 // checkedAt decides whether the check fell in maintenance: it can finish after the window ended.
-func (e *ServiceRuleEvaluator) Evaluate(checkedAt time.Time, serviceID, serviceName string, statusCode, responseTimeMs int, checkOK bool, certExpiresAt *time.Time) {
+func (e *ServiceRuleEvaluator) Evaluate(checkedAt time.Time, serviceID, serviceName string, statusCode, responseTimeMs int, checkOK bool, certExpiresAt *time.Time, failReason string) {
 	rules, err := e.repo.GetEnabledByServiceID(serviceID)
 	if err != nil {
 		log.Printf("[ServiceEvaluator] Failed to get rules for service %s: %v", serviceID, err)
@@ -86,7 +87,7 @@ func (e *ServiceRuleEvaluator) Evaluate(checkedAt time.Time, serviceID, serviceN
 			}
 			continue
 		}
-		e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, responseTimeMs, silent, "")
+		e.evaluateRule(rule, serviceID, serviceName, statusCode, ruleStatus, responseTimeMs, silent, failReason)
 	}
 }
 
@@ -98,13 +99,13 @@ func CertDaysLeft(expiresAt, now time.Time) int {
 
 // evaluateRule evaluates a single rule against the service check result.
 // Mirrors the RuleEvaluator pattern: mutate state under lock, release before goroutine launch.
-// downReason is what the Collector said about a container that is down (container_down only).
+// reason is what the check or the Collector said about the failure.
 func (e *ServiceRuleEvaluator) evaluateRule(
 	rule models.AlertRule,
 	serviceID, serviceName string,
 	statusCode, ruleStatus, responseTimeMs int,
 	silent bool,
-	downReason string,
+	reason string,
 ) {
 	if !rule.Metric.IsUptime() && rule.Metric != models.AlertMetricContainerDown {
 		return // OTLP metric rules share the service type; ingest judges them
@@ -119,6 +120,15 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 	reported := value
 	if rule.Metric == models.AlertMetricHTTPStatus && statusCode != 0 {
 		reported = float64(statusCode)
+	}
+	// An HTTP status rule follows the check's verdict. When the code alone would say otherwise, or there
+	// is none, "400 이상" next to the sentence would contradict it.
+	named, condition := true, criterion(rule)
+	if rule.Metric == models.AlertMetricHTTPStatus {
+		named = statusCode != 0 && CompareValue(float64(statusCode), rule.Operator, rule.Threshold) == breached
+		if !named {
+			condition = ""
+		}
 	}
 	// Duration is the rule's consecutive check count ("N회 연속").
 	need := rule.Duration
@@ -162,7 +172,8 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 			Threshold:   rule.Threshold,
 			Severity:    string(rule.Severity),
 			StatusCode:  statusCode,
-			Message:     buildEndpointAlertMessage(rule, serviceName, reported, statusCode, downReason),
+			Message:     buildEndpointAlertMessage(rule, serviceName, reported, named, reason),
+			Criterion:   condition,
 			Time:        time.Now(),
 		}
 		toDispatch = &n
@@ -185,7 +196,8 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 				Severity:    "info",
 				Recovered:   true,
 				StatusCode:  statusCode,
-				Message:     buildEndpointRecoveryMessage(rule, serviceName, reported, statusCode),
+				Message:     uptimeRecoverySentence(rule.Metric, reported, statusCode),
+				Criterion:   condition,
 				Time:        time.Now(),
 			}
 			// A rule still repeating says in the history that the recovery stopped it.
@@ -240,7 +252,7 @@ func (e *ServiceRuleEvaluator) linkOutage(n *Notification) (acked bool) {
 // EvaluateAgent checks enabled service rules for an agent service after a sync.
 // Uses GetEnabledByAgentService which matches on agent_id + service_key.
 // A Docker liveness check has no HTTP status, so 0 follows healthy: a running container passes.
-func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName string, healthy bool, statusCode, responseTimeMs int) {
+func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName string, healthy bool, statusCode, responseTimeMs int, lastError string) {
 	rules, err := e.repo.GetEnabledByAgentService(agentID, serviceKey)
 	if err != nil {
 		log.Printf("[ServiceEvaluator] Failed to get rules for agent service %s/%s: %v", agentID, serviceKey, err)
@@ -269,7 +281,7 @@ func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName st
 			}
 			e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, ruleStatus, down, silent, reason)
 		default:
-			e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, ruleStatus, responseTimeMs, silent, "")
+			e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, ruleStatus, responseTimeMs, silent, lastError)
 		}
 	}
 }
@@ -370,106 +382,16 @@ func extractServiceMetricValue(metric models.AlertMetric, statusCode, responseTi
 	}
 }
 
-// buildEndpointAlertMessage creates a human-readable alert message.
-// If rule.Message is set, it is used as a template with variable substitution.
-// Supported variables: {service_name}, {value}, {threshold}, {metric}
-// statusCode 0 means the check got no HTTP response (TCP, a missed heartbeat, a timeout): the value
-// is then the normalized 999, which is not a status to show.
-func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value float64, statusCode int, downReason string) string {
-	if rule.Message != "" {
-		return strings.NewReplacer(
-			"{service_name}", serviceName,
-			"{value}", fmt.Sprintf("%.0f", value),
-			"{threshold}", fmt.Sprintf("%.0f", rule.Threshold),
-			"{metric}", string(rule.Metric),
-		).Replace(rule.Message)
+// buildEndpointAlertMessage is the rule's own message with its variables filled in ({service_name},
+// {value}, {threshold}, {metric}), or the default sentence.
+func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value float64, named bool, reason string) string {
+	if rule.Message == "" {
+		return uptimeSentence(rule.Metric, value, named, reason)
 	}
-	switch rule.Metric {
-	case models.AlertMetricContainerDown:
-		if downReason == "" {
-			return fmt.Sprintf("Container %s is down", serviceName)
-		}
-		return fmt.Sprintf("Container %s is down: %s", serviceName, downReason)
-	case models.AlertMetricHTTPStatus:
-		if statusCode == 0 {
-			return fmt.Sprintf("%s is down: the check failed without an HTTP response", serviceName)
-		}
-		return fmt.Sprintf("HTTP %d response on %s (threshold: %s %.0f)",
-			int(value), serviceName, operatorLabel(rule.Operator), rule.Threshold)
-	case models.AlertMetricResponseTime:
-		return fmt.Sprintf("Response time %.0fms on %s exceeds threshold %s %.0fms",
-			value, serviceName, operatorLabel(rule.Operator), rule.Threshold)
-	case models.AlertMetricCertDaysLeft:
-		if value < 0 {
-			return fmt.Sprintf("TLS certificate for %s has expired", serviceName)
-		}
-		return fmt.Sprintf("TLS certificate for %s expires in %.0f days (threshold %s %.0f days)",
-			serviceName, value, operatorLabel(rule.Operator), rule.Threshold)
-	default:
-		return fmt.Sprintf("Endpoint alert on %s: %.0f %s %.0f",
-			serviceName, value, operatorLabel(rule.Operator), rule.Threshold)
-	}
-}
-
-// buildEndpointRecoveryMessage creates a human-readable recovery message.
-func buildEndpointRecoveryMessage(rule models.AlertRule, serviceName string, value float64, statusCode int) string {
-	switch rule.Metric {
-	case models.AlertMetricContainerDown:
-		return fmt.Sprintf("Container %s is up again", serviceName)
-	case models.AlertMetricHTTPStatus:
-		if statusCode == 0 {
-			return fmt.Sprintf("%s is up again", serviceName)
-		}
-		return fmt.Sprintf("HTTP response recovered to %d on %s", int(value), serviceName)
-	case models.AlertMetricResponseTime:
-		return fmt.Sprintf("Response time recovered to %.0fms on %s", value, serviceName)
-	case models.AlertMetricCertDaysLeft:
-		return fmt.Sprintf("TLS certificate for %s renewed: %.0f days left", serviceName, value)
-	default:
-		return fmt.Sprintf("Endpoint metric recovered on %s: %.0f", serviceName, value)
-	}
-}
-
-// endpointMetricDisplay is the metric name, value and threshold every channel shows for an
-// uptime rule alert.
-func endpointMetricDisplay(n Notification) (label, value, threshold string) {
-	switch n.Metric {
-	case string(models.AlertMetricResponseTime):
-		return "Response Time", fmt.Sprintf("%.0fms", n.Value), fmt.Sprintf("%.0fms", n.Threshold)
-	case string(models.AlertMetricCertDaysLeft):
-		return "Certificate Days Left", fmt.Sprintf("%.0f days", n.Value), fmt.Sprintf("%.0f days", n.Threshold)
-	case string(models.AlertMetricContainerDown):
-		if n.Recovered {
-			return "Container", "up", "up"
-		}
-		return "Container", "down", "up"
-	default:
-		return "HTTP Status", fmt.Sprintf("%.0f", n.Value), fmt.Sprintf("%.0f", n.Threshold)
-	}
-}
-
-// resourceMetricDisplay is the same for an infrastructure rule alert.
-func resourceMetricDisplay(n Notification) (label, value, threshold string) {
-	if n.Metric == string(models.AlertMetricNoReport) {
-		return "No Report", fmt.Sprintf("%.0f min", n.Value), fmt.Sprintf("%.0f min", n.Threshold)
-	}
-	return strings.ToUpper(n.Metric), fmt.Sprintf("%.1f%%", n.Value), fmt.Sprintf("%.1f%%", n.Threshold)
-}
-
-// operatorLabel returns a human-readable operator string.
-func operatorLabel(op models.AlertOperator) string {
-	switch op {
-	case models.AlertOperatorGT:
-		return ">"
-	case models.AlertOperatorGTE:
-		return ">="
-	case models.AlertOperatorLT:
-		return "<"
-	case models.AlertOperatorLTE:
-		return "<="
-	case models.AlertOperatorEQ:
-		return "="
-	default:
-		return ">"
-	}
+	return strings.NewReplacer(
+		"{service_name}", serviceName,
+		"{value}", fmt.Sprintf("%.0f", value),
+		"{threshold}", fmt.Sprintf("%.0f", rule.Threshold),
+		"{metric}", string(rule.Metric),
+	).Replace(rule.Message)
 }

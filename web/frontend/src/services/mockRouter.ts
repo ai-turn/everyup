@@ -188,31 +188,30 @@ const mockAlertRules: AlertRule[] = [
     id, name, type: 'service', ...target, metric: 'otel_metric', metricName, metricUnit, operator: 'gt', threshold, duration: 1, severity,
     isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
   })),
-  { id: 'system-boot', name: 'EveryUp 시작 알림', type: 'system', metric: 'status_change', operator: 'gt', threshold: 0, duration: 0, severity: 'info', isEnabled: true, isSystem: true, cooldown: 0, message: 'EveryUp이 시작되었습니다', channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
+  { id: 'system-boot', name: 'EveryUp 시작 알림', type: 'system', metric: 'status_change', operator: 'gt', threshold: 0, duration: 0, severity: 'info', isEnabled: true, isSystem: true, cooldown: 0, message: 'EveryUp이 시작됐습니다', channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
   { id: 'search-logs', name: 'Search indexing errors', type: 'log', serviceId: 'observed_mock_search', metric: 'log_level', operator: 'gte', threshold: 1, duration: 5, severity: 'warning', isEnabled: false, isSystem: false, cooldown: 300, channelIds: ['2'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
 ];
 
 // ?? Notification History ??????????????????????????????????????????????????????
 
-// 메시지는 규칙 탭과 같은 조건 문구다(UX 점검 M16:
-// 이전에는 `cpu gt 80 — 5분 지속` 같은 내부 표기였고, 채널 없는 규칙도 발송한 것처럼 보였다).
-// ruleDisplay를 import하지 않는다: e2e(cross-screen-design)가 Node에서 이 파일을 불러오는데 ruleDisplay는 import.meta.env를 읽는다.
+// 메시지는 백엔드가 보내는 기본 문장과 같다(alerter/plain.go). 대상 이름은 문장에 넣지 않는다.
+const dbBreachMessage = '메모리 사용률이 84.6%입니다', ordersBreachMessage = '최근 5분의 오류율이 11.5%입니다';
 const historyMessages: Record<string, string> = {
-  'direct-infra-cpu': 'CPU 80% 초과 · 5분 지속',
-  'api-p99': '응답 시간 p99 800 ms 초과 · 최근 5분',
-  '1': 'CPU 85% 초과 · 5분 지속',
-  'db-memory': '메모리 80% 초과 · 5분 지속',
-  '2': 'HTTP 상태 400 이상 · 3회 연속',
-  '3': '메모리 90% 초과 · 3분 지속',
-  'orders-errors': '오류율 5% 초과 · 최근 5분',
-  'rule_uptime_mock_checkout': 'HTTP 상태 400 이상 · 3회 연속',
-  'preset-container-down': '컨테이너 중지 · 3회 연속',
-  'billing-queue': '대기 중인 메시지 > 100건 · 수신 즉시',
-  'catalog-latency': '응답 시간 > 500 ms · 수신 즉시',
-  'billing-memory': '프로세스 메모리 사용량 > 512 MiB · 수신 즉시',
-  'worker-queue': '대기 중인 메시지 > 200건 · 수신 즉시',
-  'redis-memory': 'Redis 메모리 사용량 > 256 MiB · 수신 즉시',
-  'pgbouncer-waiting': 'PgBouncer 대기 클라이언트 > 20개 · 수신 즉시',
+  'direct-infra-cpu': 'CPU 사용률이 86.4%입니다',
+  'api-p99': '최근 5분의 응답 시간 p99가 1240ms입니다',
+  '1': 'CPU 사용률이 91.3%입니다',
+  'db-memory': dbBreachMessage,
+  '2': 'HTTP 503 응답을 받았습니다',
+  '3': '메모리 사용률이 93.1%입니다',
+  'orders-errors': ordersBreachMessage,
+  'rule_uptime_mock_checkout': '체크에 실패했습니다(시간 초과: 5000ms 안에 응답이 없습니다)',
+  'preset-container-down': '컨테이너 상태가 비정상입니다: payment gateway timeout',
+  'billing-queue': 'queue.messages.pending 값이 104건입니다',
+  'catalog-latency': 'http.server.request.duration 값이 520ms입니다',
+  'billing-memory': 'process.memory.usage 값이 524 MiB입니다',
+  'worker-queue': 'queue.messages.pending 값이 208건입니다',
+  'redis-memory': 'redis.memory.used 값이 260 MiB입니다',
+  'pgbouncer-waiting': 'pgbouncer.pools.client.waiting 값이 22개입니다',
 };
 // 진행 중인 규칙 위반(demoBreaches)이 시작한 때. 그 첫 알림이 장애 화면으로 이어진다.
 // orders-api는 26분 전부터 실패가 늘고, 요청이 20건 쌓인 23분 전에 오류율이 처음 기준을 넘는다(demoData.test.ts가 요청과 비교한다).
@@ -242,6 +241,7 @@ const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<Noti
       alertType: rule.metric === 'otel_metric' ? 'otel_metric' : rule.type === 'request' ? 'api_request' : rule.type === 'resource' ? 'resource' : 'endpoint',
       severity: rule.severity, serviceId: rule.serviceId ?? undefined,
       ...(ruleId === 'db-memory' ? { hostId: 'infra_mock_db_01', hostName: 'db-primary-01' } : {}),
+      ...(ruleId === 'preset-container-down' ? { serviceId: 'agent_demo_01/shop:payment-worker', serviceName: 'payment-worker' } : {}),
       message: historyMessages[ruleId], status: failed ? 'failed' : 'sent', retryCount: failed ? 3 : 0,
       ...(incidentId ? { note: '최초', incidentId } : {}),
       errorMessage: failed ? 'Webhook delivery timeout' : undefined, createdAt, sentAt: failed ? undefined : createdAt,
@@ -1478,8 +1478,8 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
 // orders-api 오류율이 5%를 넘었다. 백엔드처럼 자원 규칙은 호스트로, API 요청 규칙은 규칙 이름과 발송 이력으로 잇는다(incident_ack.go).
 interface DemoBreach { id: string; ruleId: string; serverId?: string; targetId: string; targetName: string; targetPath: string; message: string; start: number; channels: string[]; ack?: Acknowledgement }
 const demoBreaches: DemoBreach[] = [
-  { id: 'b-1', ruleId: 'db-memory', serverId: mockInfrastructureResources.find(row => row.id === 'infra_mock_db_01')?.serverId, targetId: 'infra_mock_db_01', targetName: 'db-primary-01', targetPath: '/infrastructure/infra_mock_db_01', message: '메모리 사용률 84.6% (기준 80%)', start: dbBreachStart, channels: ['Ops Telegram'] },
-  { id: 'b-2', ruleId: 'orders-errors', serverId: mockObservedServices.find(row => row.id === 'observed_mock_orders')?.serverId, targetId: '-', targetName: 'Order API error rate', targetPath: '/alerts?tab=history', message: '오류율 11.5% (기준 5%)', start: ordersBreachStart, channels: ['#incidents Slack'] },
+  { id: 'b-1', ruleId: 'db-memory', serverId: mockInfrastructureResources.find(row => row.id === 'infra_mock_db_01')?.serverId, targetId: 'infra_mock_db_01', targetName: 'db-primary-01', targetPath: '/infrastructure/infra_mock_db_01', message: dbBreachMessage, start: dbBreachStart, channels: ['Ops Telegram'] },
+  { id: 'b-2', ruleId: 'orders-errors', serverId: mockObservedServices.find(row => row.id === 'observed_mock_orders')?.serverId, targetId: '-', targetName: 'Order API error rate', targetPath: '/alerts?tab=history', message: ordersBreachMessage, start: ordersBreachStart, channels: ['#incidents Slack'] },
 ];
 const activeBreaches = (scenario: MockScenario) => scenario === 'normal' || scenario === 'empty' ? [] : demoBreaches;
 const breachRule = (breach: DemoBreach) => mockAlertRules.find(rule => rule.id === breach.ruleId);

@@ -230,6 +230,7 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 				Threshold: rule.Threshold,
 				Severity:  string(rule.Severity),
 				Message:   resourceAlertMessage(rule, value, hostName),
+				Criterion: criterion(rule),
 				Time:      time.Now(),
 			}
 			toDispatch = &n
@@ -249,9 +250,9 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 				Threshold: rule.Threshold,
 				Severity:  "info",
 				Recovered: true,
-				Message: fmt.Sprintf("%s usage recovered to %.1f%% (threshold: %.1f%%) on %s",
-					strings.ToUpper(string(rule.Metric)), value, rule.Threshold, hostName),
-				Time: time.Now(),
+				Message:   usageSentence(rule.Metric, value, true),
+				Criterion: criterion(rule),
+				Time:      time.Now(),
 			}
 			toDispatch = &n
 		}
@@ -281,8 +282,7 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 
 func resourceAlertMessage(rule models.AlertRule, value float64, hostName string) string {
 	if rule.Message == "" {
-		return fmt.Sprintf("%s usage %.1f%% exceeds threshold %.1f%% for %d min on %s",
-			strings.ToUpper(string(rule.Metric)), value, rule.Threshold, rule.Duration, hostName)
+		return usageSentence(rule.Metric, value, false)
 	}
 	return strings.NewReplacer(
 		"{host_name}", hostName,
