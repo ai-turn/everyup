@@ -36,7 +36,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await expect(dialog.getByLabel('이름')).toBeFocused();
 
   await dialog.getByLabel('이름').fill('DB 엔진 업그레이드');
-  // 이름을 채우면 다음 오류는 창 아래쪽의 대상이다. 포커스가 그 묶음으로 가고 오류 문장이 보인다.
+  // 이름을 채우면 다음 오류는 맨 뒤의 대상이다. 포커스가 그 묶음으로 가고 오류 문장이 보인다.
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog.getByRole('group', { name: '대상', exact: true })).toBeFocused();
   await expect(dialog.getByText('대상을 하나 이상 선택하세요', { exact: true })).toBeInViewport();
@@ -46,6 +46,12 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   const silence = dialog.getByRole('checkbox', { name: /점검 중 알림 끄기/ });
   await dialog.getByRole('checkbox', { name: 'batch-host-01' }).check();
   await expect(silence).toHaveAccessibleName(/선택한 서버의 업타임, 컨테이너, CPU·메모리·디스크, 로그, API 요청, 메트릭 알림을 모두 끕니다/);
+  // 고른 서버의 모니터는 체크된 채 잠긴다.
+  await kinds.getByRole('button', { name: /^업타임 모니터 \d+$/ }).click();
+  const included = dialog.getByRole('checkbox', { name: /batch-host-01에 포함/ }).first();
+  await expect(included).toBeChecked();
+  await expect(included).toBeDisabled();
+  await kinds.getByRole('button', { name: /^서버 \d+$/ }).click();
   await dialog.getByRole('checkbox', { name: 'batch-host-01' }).uncheck();
   await kinds.getByRole('button', { name: /^업타임 모니터 \d+$/ }).click();
   await dialog.getByRole('checkbox', { name: /Storefront/ }).check();
@@ -89,6 +95,15 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   const edit = page.getByRole('dialog', { name: '점검 수정' });
   await expect(edit.getByLabel('이름')).toHaveValue('DB 엔진 업그레이드');
   await edit.getByRole('button', { name: '취소' }).click();
+
+  // `지금 끝내기`는 묻지 않고 끝내고, 점검은 지난 점검에 남는다.
+  await table.getByRole('button', { name: 'DB 엔진 업그레이드 더보기' }).click();
+  await expect(page.getByRole('menuitem').first()).toHaveText('지금 끝내기');
+  await page.getByRole('menuitem', { name: '지금 끝내기' }).click();
+  await expect(page.locator('.toast-layer').getByText('점검을 끝냈습니다').first()).toBeVisible();
+  await expect(table).not.toContainText('DB 엔진 업그레이드');
+  await tabs.getByRole('button', { name: /^지난 점검/ }).click();
+  await expect(table).toContainText('DB 엔진 업그레이드');
 });
 
 test('past windows are read-only and can be made again; weekly windows show the next run', async ({ page }) => {
@@ -112,11 +127,16 @@ test('past windows are read-only and can be made again; weekly windows show the 
   await dialog.getByRole('group', { name: '요일' }).getByRole('button', { name: '일' }).click();
   await expect(dialog.getByText(/다음 점검 \d+월 \d+일\s03:00/)).toBeVisible();
   // 시작과 종료가 같으면 도움말이 `1일`이라 하지 않고, 저장하려 하면 고칠 일을 말한 뒤 종료 칸으로 간다.
+  // 시작을 옮기면 길이를 지켜 종료도 옮긴다.
+  await dialog.getByLabel('시작').fill('05:00');
+  await expect(dialog.getByLabel('종료')).toHaveValue('06:00');
+  await dialog.getByLabel('시작').fill('03:00');
   await dialog.getByLabel('종료').fill('03:00');
   await expect(dialog.getByText(/, 1일/)).toHaveCount(0);
   await dialog.getByRole('button', { name: '추가' }).click();
-  await expect(dialog.getByRole('alert').filter({ hasText: '종료를 시작과 다른 시각으로 정하세요' })).toBeVisible();
+  await expect(dialog.getByLabel('종료')).toHaveAccessibleDescription('종료를 시작과 다른 시각으로 정하세요');
   await expect(dialog.getByLabel('종료')).toBeFocused();
+  await expect(dialog.getByLabel('시작')).not.toHaveAttribute('aria-invalid', 'true');
   await dialog.getByLabel('종료').fill('04:00');
   await dialog.getByRole('button', { name: '추가' }).click();
   await expect(dialog).toBeHidden();

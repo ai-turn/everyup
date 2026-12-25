@@ -199,6 +199,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Get("/maintenance-windows", maintenanceHandler.List)
 	local.Post("/maintenance-windows", maintenanceHandler.Create)
 	local.Put("/maintenance-windows/:id", maintenanceHandler.Update)
+	local.Post("/maintenance-windows/:id/end", maintenanceHandler.End)
 	local.Delete("/maintenance-windows/:id", maintenanceHandler.Delete)
 	local.Get("/services/:id/maintenance", maintenanceHandler.ForMonitor)
 

@@ -8,23 +8,17 @@ import {
 import { StatusShape } from '../../components/common/StatusShape';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type MaintenanceInput, type MaintenanceWindow, type Server, type UptimeMonitor } from '../../services/api';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { getErrorMessage } from '../../utils/errors';
 import { MaintenanceDialog, type DialogMode } from './MaintenanceDialog';
 import { draftOf, maintenanceTabs, PAST_DAYS, type KnownTargets, type MaintenanceTab as Tab } from './maintenanceDraft';
-import { scheduleLabel, stateLine, targetLines } from './maintenanceText';
-import { CalendarClock, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { deleteLead, endedMessage, scheduleLabel, stateLine, targetLines } from './maintenanceText';
+import { CalendarClock, CircleStop, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { AdminOnly, useAuth } from '../../contexts/AuthContext';
 
 const EMPTY: Record<Tab, string> = {
   current: '진행 중이거나 예정된 점검이 없습니다',
   past: `지난 ${PAST_DAYS}일 동안 끝난 점검이 없습니다`,
-};
-
-/** 삭제 확인 본문의 첫 문장: 무엇이 지금 없어지는가. */
-const DELETE_LEAD: Record<MaintenanceWindow['state'], string> = {
-  active: '진행 중인 점검이 지금 끝납니다. ',
-  upcoming: '앞으로 예정된 점검이 모두 없어집니다. ',
-  past: '',
 };
 
 type DialogState = { initial: MaintenanceInput; mode: DialogMode; editing?: MaintenanceWindow } | null;
@@ -66,6 +60,8 @@ export function MaintenancePage() {
     }
   }, []);
   useEffect(() => { void load(); void loadTargets(); }, [load, loadTargets]);
+  // 남은 시간과 진행 중 상태를 새로 받는다. 열린 창은 처음 값의 사본으로 움직여 입력이 바뀌지 않는다.
+  useAutoRefresh(() => void load(), 60_000);
 
   const tabs = useMemo(() => maintenanceTabs(windows ?? []), [windows]);
   // 저장한 점검에 남은 삭제된 대상은 창을 열 때 뺀다(maintenanceDraft.draftOf).
@@ -114,6 +110,16 @@ export function MaintenancePage() {
     }
   };
 
+  // 묻지 않고 끝낸다: 기록이 지난 점검에 남고, 매주 점검은 다음 회차부터 그대로 이어진다.
+  const endNow = async (w: MaintenanceWindow) => {
+    try {
+      toast.success(endedMessage(await api.endMaintenanceWindow(w.id)));
+    } catch (cause) {
+      toast.error(getErrorMessage(cause));
+    }
+    await load();
+  };
+
   const openAdd = () => setDialog({ initial: draftOf(), mode: 'add' });
 
   const columns: ResourceColumn<MaintenanceWindow>[] = [
@@ -151,8 +157,9 @@ export function MaintenancePage() {
     },
     // 읽기 전용 계정에게는 더보기가 없으므로 열도 두지 않는다(빈 열과 `작업` 머리글만 남았다).
     ...(isAdmin ? [{
-      key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16', align: 'right' as const, render: (w: MaintenanceWindow) => (
+      key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16 @lg:w-20', align: 'right' as const, render: (w: MaintenanceWindow) => (
         <OverflowMenu label={`${w.name} 더보기`} items={[
+          ...(w.state === 'active' ? [{ label: '지금 끝내기', icon: CircleStop, onSelect: () => void endNow(w) }] : []),
           w.state === 'past'
             ? { label: '다시 만들기', icon: Copy, onSelect: () => setDialog({ initial: draftOf(w, true, known), mode: 'recreate' }) }
             : { label: '수정', icon: Pencil, onSelect: () => openEdit(w) },
@@ -196,7 +203,7 @@ export function MaintenancePage() {
         onClose={() => setDeleting(null)}
         onConfirm={() => void remove()}
         title={`${deleting?.name ?? ''} 점검을 삭제할까요?`}
-        message={`${deleting ? DELETE_LEAD[deleting.state] : ''}되돌릴 수 없습니다. 지난 점검 시간의 체크는 계속 업타임에 세지 않습니다.`}
+        message={`${deleting ? deleteLead(deleting) : ''}되돌릴 수 없습니다. 지난 점검 시간의 체크는 계속 업타임에 세지 않습니다.`}
         confirmLabel="점검 삭제"
         isProcessing={processing}
       />

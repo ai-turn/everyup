@@ -30,6 +30,7 @@
     "incident.unack",
     "maintenance.create",
     "maintenance.delete",
+    "maintenance.end",
     "maintenance.update",
     "monitor.create",
     "monitor.delete",

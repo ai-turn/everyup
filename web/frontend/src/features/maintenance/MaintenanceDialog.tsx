@@ -9,7 +9,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
 import { monitorAddress } from '../uptime/monitorKind';
 import { NEW_SERVER_PATH } from '../servers/serverPaths';
-import { validateDraft, type DraftErrors } from './maintenanceDraft';
+import { moveStart, runLength, validateDraft, withoutIncluded, type DraftErrors } from './maintenanceDraft';
 import { durationHelp, fromLocalInput, silenceScope, toLocalInput, WEEKDAY_ORDER, WEEKDAYS } from './maintenanceText';
 import { Plus, X } from 'lucide-react';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
@@ -26,6 +26,9 @@ type Targets = { servers: Server[]; monitors: UptimeMonitor[] } | null | undefin
 
 type TargetKind = 'server' | 'monitor';
 
+const ROW = 'flex min-h-11 items-center gap-3 px-3 py-2 type-body text-text sm:min-h-9 sm:py-1.5';
+const LOCKED_ROW = `${ROW} cursor-not-allowed`;
+
 /** `서버 2개 · 업타임 모니터 3개 선택`. 다시 만들기·수정으로 미리 고른 대상도 목록을 넘기지 않고 여기서 보인다. */
 function selectionSummary(serverCount: number, monitorCount: number) {
   const parts = [serverCount > 0 && `서버 ${serverCount}개`, monitorCount > 0 && `업타임 모니터 ${monitorCount}개`].filter(Boolean);
@@ -37,31 +40,34 @@ function selectionSummary(serverCount: number, monitorCount: number) {
  * 390px 창에서 서버 다섯 줄 아래 내부 스크롤에 `업타임 모니터`가 숨었다. 서버를 고르면 그 서버 전체(나중에 추가한 것도)가 대상이다. 모니터 수는 적지 않는다: 모니터가 없는 서버도 끌 알림이 있어 `모니터 0개`가 끌 것이 없다고 읽혔다.
  * 오류 때 포커스가 이 묶음으로 온다: 이름(`대상`)과 오류 문장이 묶음 자신에 걸려 있어 함께 읽힌다.
  */
-function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, invalid }: {
-  id: string; describedBy?: string; servers: Server[]; monitors: UptimeMonitor[]; draft: MaintenanceInput; invalid: boolean;
+function TargetPicker({ id, servers, monitors, draft, onChange, error }: {
+  id: string; servers: Server[]; monitors: UptimeMonitor[]; draft: MaintenanceInput; error?: string;
   onChange: (next: Pick<MaintenanceInput, 'serverIds' | 'monitorIds'>) => void;
 }) {
   // 처음 그룹: 모니터만 미리 골랐으면(다시 만들기) 모니터, 아니면 서버. 한쪽이 비었으면 다른 쪽.
   const [kind, setKind] = useState<TargetKind>(() =>
     servers.length === 0 || (draft.serverIds.length === 0 && draft.monitorIds.length > 0 && monitors.length > 0) ? 'monitor' : 'server');
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  const row = 'flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-body text-text hover:bg-hover-fill active:bg-press-fill sm:min-h-9 sm:py-1.5';
+  const row = `${ROW} cursor-pointer hover:bg-hover-fill active:bg-press-fill`;
   const chosenServers = new Set(draft.serverIds);
-  const chosenMonitors = new Set(draft.monitorIds);
+  const chosenMonitors = new Set(withoutIncluded(draft, monitors).monitorIds);
   const selectedServers = servers.filter((server) => chosenServers.has(server.id)).length;
   const selectedMonitors = monitors.filter((monitor) => chosenMonitors.has(monitor.id)).length;
   return (
-    <div id={id} tabIndex={-1} role="group" aria-label="대상" aria-invalid={invalid || undefined} aria-describedby={describedBy} className="space-y-label">
+    <div id={id} tabIndex={-1} role="group" aria-label="대상" aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className="space-y-label">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-label">
         {servers.length > 0 && monitors.length > 0 && (
           <SegmentedControl ariaLabel="대상 종류" value={kind} onChange={setKind}
             options={[{ label: `서버 ${servers.length}`, value: 'server' }, { label: `업타임 모니터 ${monitors.length}`, value: 'monitor' }]} />
         )}
-        <p className="type-label tabular-nums text-text">{selectionSummary(selectedServers, selectedMonitors)}</p>
+        {/* 고르지 않은 오류는 목록 위의 이 자리에 보인다. 긴 목록 아래에 두면 화면 밖이다. */}
+        {error
+          ? <p id={`${id}-error`} className="type-body text-crit-text">{error}</p>
+          : <p className="type-label tabular-nums text-text">{selectionSummary(selectedServers, selectedMonitors)}</p>}
       </div>
       {/* 입력 컨트롤이라 경계는 field(쉴 때 border-strong, hover·오류·포커스 경로 포함)다. 목록은 높이를 자르지 않는다: 창 본문(modal-body) 하나만
           스크롤한다(DESIGN.md §7). 256px에서 잘라 스크롤 안에 스크롤이 겹쳤고, 1920에서도 대상이 6줄만 보였다. */}
-      <div className={`field overflow-hidden rounded-control ${invalid ? '[--field-border:var(--crit)]' : ''}`}>
+      <div className={`field overflow-hidden rounded-control ${error ? '[--field-border:var(--crit)]' : ''}`}>
       <div>
       {kind === 'server' && servers.map((server) => (
         <label key={server.id} className={row}>
@@ -70,17 +76,22 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
           <span className="min-w-0 wrap-anywhere">{server.name}</span>
         </label>
       ))}
-      {kind === 'monitor' && monitors.map((monitor) => (
-        <label key={monitor.id} className={row}>
-          <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={chosenMonitors.has(monitor.id)}
+      {kind === 'monitor' && monitors.map((monitor) => {
+        // 고른 서버의 모니터는 이미 대상이다. 체크된 채 잠그고 어느 서버에 들었는지 적는다.
+        const server = chosenServers.has(monitor.serverId) ? servers.find((item) => item.id === monitor.serverId) : undefined;
+        return (
+        <label key={monitor.id} className={server ? LOCKED_ROW : row}>
+          <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" disabled={Boolean(server)} checked={Boolean(server) || chosenMonitors.has(monitor.id)}
             onChange={() => onChange({ serverIds: draft.serverIds, monitorIds: toggle(draft.monitorIds, monitor.id) })} />
           {/* 이름 아래에 주소(mono). 한 줄에 두면 좁은 창에서 이름이 주소를 밀어내 주소가 잘렸다. */}
           <span className="min-w-0">
             <span className="block wrap-anywhere">{monitor.name}</span>
             <span className="block wrap-anywhere font-mono type-caption-stack text-text-muted">{monitorAddress(monitor)}</span>
+            {server && <span className="block wrap-anywhere type-caption-stack text-text-muted">{server.name}에 포함</span>}
           </span>
         </label>
-      ))}
+        );
+      })}
       </div>
     </div>
     </div>
@@ -89,7 +100,7 @@ function TargetPicker({ id, describedBy, servers, monitors, draft, onChange, inv
 
 /**
  * `대상` 칸: 불러오는 중, 실패(다시 시도), 고를 것 없음(먼저 추가), 고르기 목록.
- * 묶음은 label로 이을 수 없어 오류 문장을 여기서 그리고 aria-describedby로 묶음에 잇는다(Field는 htmlFor가 있을 때만 잇는다).
+ * 오류 문장은 목록 위 선택 요약 자리에 고르기 목록이 그린다.
  */
 function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
   id: string; targets: Targets; error?: string; draft: MaintenanceInput; onRetry: () => void;
@@ -97,7 +108,6 @@ function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
 }) {
   // 고를 대상이 하나도 없으면 `대상을 선택하세요`는 이 창에서 고칠 수 없다. 그 자리에 먼저 추가하라는 문장만 둔다.
   const noTargets = targets != null && targets.servers.length + targets.monitors.length === 0;
-  const shown = noTargets ? undefined : error;
   let body: React.ReactNode;
   if (targets === undefined) body = <p role="status" className="type-body text-text-muted">대상 목록을 불러오는 중…</p>;
   else if (targets === null) body = <LoadErrorBanner inline title="대상 목록을 불러오지 못했습니다" onRetry={onRetry} retryLabel="대상 목록 다시 시도" />;
@@ -109,13 +119,12 @@ function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
       </p>
     );
   } else {
-    body = <TargetPicker id={id} describedBy={shown ? `${id}-error` : undefined} servers={targets.servers} monitors={targets.monitors}
-      draft={draft} invalid={Boolean(shown)} onChange={onChange} />;
+    body = <TargetPicker id={id} servers={targets.servers} monitors={targets.monitors}
+      draft={draft} error={error} onChange={onChange} />;
   }
   return (
-    <Field label="대상" required hint={targets && !noTargets && !shown ? '서버를 고르면 나중에 그 서버에 추가한 모니터와 앱도 포함됩니다.' : null}>
+    <Field label="대상" required hint={targets && !noTargets ? '점검 중 체크는 업타임에 세지 않습니다' : null}>
       {body}
-      {shown && <p id={`${id}-error`} className="mt-intra type-body text-crit-text">{shown}</p>}
     </Field>
   );
 }
@@ -157,6 +166,8 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
   const [errors, setErrors] = useState<DraftErrors>({});
   const [saving, setSaving] = useState(false);
   const id = useId();
+  // 시작 칸에 들어올 때의 길이. 시작을 옮기는 동안(다 지우고 다시 쓰는 동안에도) 이 길이로 종료를 옮긴다.
+  const length = useRef<number | undefined>(undefined);
   useModalDialog(true, dialogRef);
   const leave = useLeaveGuard(hasChanges(draft, initial));
 
@@ -165,26 +176,32 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
     setErrors((current) => ({ ...current, ...Object.fromEntries(clear.map((key) => [key, undefined])) }));
   };
 
+  // 창이 대상 목록을 받지 못했으면 거를 수 없어 그대로 보낸다(목록은 겹친 모니터를 접어 보인다).
+  const effective = withoutIncluded(draft, targets?.monitors ?? []);
+  const startField = {
+    onFocus: () => { length.current = runLength(draft); },
+    // 종료도 함께 움직이므로 두 칸의 오류를 모두 지운다.
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+      update(moveStart(draft.repeat, draft.repeat === 'once' ? fromLocalInput(event.target.value) : event.target.value, length.current), ['start', 'end']),
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const found = validateDraft(draft);
     setErrors(found);
     // 화면에 놓인 순서와 같다.
-    const first = (['name', 'weekdays', 'time', 'targets'] as const).find((key) => found[key]);
+    const first = (['name', 'weekdays', 'start', 'end', 'targets'] as const).find((key) => found[key]);
     if (first) {
-      // 시간 오류는 비어 있는 칸(시작이 있으면 종료)으로 간다.
-      const start = draft.repeat === 'once' ? draft.startsAt : draft.startTime;
-      const target = first === 'time' && start ? 'end' : first;
       requestAnimationFrame(() => {
-        document.getElementById(`${id}-${target}`)?.focus();
-        // 대상 목록이 길면 그 아래의 오류 문장이 스크롤 밖에 남는다.
-        document.getElementById(`${id}-${target}-error`)?.scrollIntoView({ block: 'nearest' });
+        document.getElementById(`${id}-${first}`)?.focus();
+        // 대상 목록이 창보다 길면 묶음에 포커스가 가도 그 위쪽의 오류 문장이 스크롤 밖일 수 있다.
+        document.getElementById(`${id}-${first}-error`)?.scrollIntoView({ block: 'nearest' });
       });
       return;
     }
     setSaving(true);
     try {
-      await onSave({ ...draft, name: draft.name.trim() });
+      await onSave({ ...effective, name: draft.name.trim() });
       onClose();
     } catch (error) {
       // 창이 열린 채의 실패는 ToastLayer가 창 안 role=alert 문단으로 그린다(DESIGN.md §7 토스트).
@@ -220,7 +237,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
           </Field>
           <Field label="반복">
             <SegmentedControl ariaLabel="반복" options={REPEAT_OPTIONS} value={draft.repeat}
-              onChange={(repeat: MaintenanceRepeat) => update({ repeat }, ['time', 'weekdays'])} />
+              onChange={(repeat: MaintenanceRepeat) => update({ repeat }, ['start', 'end', 'weekdays'])} />
           </Field>
           {draft.repeat === 'weekly' && (
             <WeekdayField id={`${id}-weekdays`} value={draft.weekdays} error={errors.weekdays} onChange={(weekdays) => update({ weekdays }, ['weekdays'])} />
@@ -228,32 +245,30 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
           <div>
             {/* 좁은 창(320px)에서는 날짜 칸 둘이 나란히 들어가지 않아 한 줄씩 쌓는다. */}
             <div className="grid grid-cols-1 gap-tile @sm:grid-cols-2 @sm:gap-3">
-              <Field label="시작" htmlFor={`${id}-time`} required>
+              <Field label="시작" htmlFor={`${id}-start`} required error={errors.start}>
                 {draft.repeat === 'once'
-                  ? <Input id={`${id}-time`} type="datetime-local" className="tabular-nums" invalid={Boolean(errors.time)} value={toLocalInput(draft.startsAt)}
-                    onChange={(event) => update({ startsAt: fromLocalInput(event.target.value) }, ['time'])} />
-                  : <Input id={`${id}-time`} type="time" className="tabular-nums" invalid={Boolean(errors.time)} value={draft.startTime ?? ''}
-                    onChange={(event) => update({ startTime: event.target.value }, ['time'])} />}
+                  ? <Input id={`${id}-start`} type="datetime-local" className="tabular-nums" value={toLocalInput(draft.startsAt)} {...startField} />
+                  : <Input id={`${id}-start`} type="time" className="tabular-nums" value={draft.startTime ?? ''} {...startField} />}
               </Field>
-              <Field label="종료" htmlFor={`${id}-end`} required>
+              <Field label="종료" htmlFor={`${id}-end`} required error={errors.end}>
                 {draft.repeat === 'once'
-                  ? <Input id={`${id}-end`} type="datetime-local" className="tabular-nums" invalid={Boolean(errors.time)} value={toLocalInput(draft.endsAt)}
-                    onChange={(event) => update({ endsAt: fromLocalInput(event.target.value) }, ['time'])} />
-                  : <Input id={`${id}-end`} type="time" className="tabular-nums" invalid={Boolean(errors.time)} value={draft.endTime ?? ''}
-                    onChange={(event) => update({ endTime: event.target.value }, ['time'])} />}
+                  ? <Input id={`${id}-end`} type="datetime-local" className="tabular-nums" value={toLocalInput(draft.endsAt)}
+                    onChange={(event) => update({ endsAt: fromLocalInput(event.target.value) }, ['end'])} />
+                  : <Input id={`${id}-end`} type="time" className="tabular-nums" value={draft.endTime ?? ''}
+                    onChange={(event) => update({ endTime: event.target.value }, ['end'])} />}
               </Field>
             </div>
-            {errors.time
-              ? <p role="alert" className="mt-intra type-body text-crit-text">{errors.time}</p>
-              : <p className="mt-intra type-body tabular-nums text-text-muted">{help}{draft.repeat === 'weekly' && '. 지우기 전까지 반복합니다.'}</p>}
+            {!errors.start && !errors.end && (
+              <p className="mt-intra type-body tabular-nums text-text-muted">{help}{draft.repeat === 'weekly' && '. 지우기 전까지 반복합니다.'}</p>
+            )}
           </div>
-          {/* 대상 목록은 길어질 수 있어 필수 칸(시작·종료)을 창 밖으로 밀지 않게 그 뒤에 둔다. */}
-          <TargetsField id={`${id}-targets`} targets={targets} error={errors.targets} draft={draft} onRetry={onRetryTargets}
-            onChange={(next) => update(next, ['targets'])} />
           <label className="flex items-start gap-3 pt-1">
             <input type="checkbox" checked={draft.suppressAlerts} onChange={(event) => update({ suppressAlerts: event.target.checked }, [])} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-            <OptionText title="점검 중 알림 끄기" description={silenceScope(draft)} />
+            <OptionText title="점검 중 알림 끄기" description={silenceScope(effective)} />
           </label>
+          {/* 대상 목록은 서버 수만큼 길어진다. 다른 칸을 창 밖으로 밀지 않게 맨 뒤에 둔다. */}
+          <TargetsField id={`${id}-targets`} targets={targets} error={errors.targets} draft={draft} onRetry={onRetryTargets}
+            onChange={(next) => update(next, ['targets'])} />
         </fieldset>
         </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
