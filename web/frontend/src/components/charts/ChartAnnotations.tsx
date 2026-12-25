@@ -59,7 +59,7 @@ export function ChartAnnotations({ inset, x, y, curves = [], areas, lines, spans
 }
 
 /**
- * 플롯 위 줄에 다는 시각 이름표(요청 추이의 업타임 장애·배포). 막대가 플롯 맨 위까지 차서 그림 안에 두면 막대를 덮는다.
+ * 플롯 위 줄에 다는 시각 이름표(요청 추이의 업타임 장애·배포·재시작). 막대가 플롯 맨 위까지 차서 그림 안에 두면 막대를 덮는다.
  * 겹치면 다음 줄로 내려 줄 높이가 는다. `to`가 있으면 링크(누르면 원인 페이지), `hint`는 hover·포커스 설명이다.
  */
 export function ChartSpanRow({ left, right, x, spans }: { left: number; right: number; x: [number, number]; spans: SpanLabel[] }) {

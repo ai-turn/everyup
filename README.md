@@ -133,6 +133,9 @@ GitHub Actions 워크플로는 세 개이고, 서로를 기다리지 않습니�
 Verify는 바뀐 파일을 보고 필요한 검사만 실행합니다(`.github/scripts/changes.mjs`). 예를 들어 `docs/`만 바꾸면 문서 빌드만
 실행하고, 워크플로나 루트의 의존성 파일을 바꾸면 모두 실행합니다. 릴리스와 수동 실행도 모두 실행합니다.
 
+main에는 Verify의 `required` 체크가 통과한 PR만 머지할 수 있습니다. `gh pr merge <번호> --auto --squash`로 예약해 두면
+체크가 통과했을 때 저절로 머지됩니다.
+
 main 푸시는 같은 git 트리가 PR 실행에서 이미 e2e를 통과했으면 그 결과를 재사용하고, 그렇지 않으면
 e2e를 다시 실행합니다. main에서 e2e를 강제로 다시 돌리려면 Actions의 Verify에서 **Run workflow**를
 실행합니다. main에 머지해도 이미지 태그나 공개 데모는 바뀌지 않습니다.

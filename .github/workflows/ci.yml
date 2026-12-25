@@ -300,3 +300,20 @@ jobs:
       - name: Check startup, HTTP responses, and packaged files
         run: bash .github/scripts/smoke-image.sh '${{ matrix.kind }}' 'everyup-smoke:${{ matrix.kind }}' 0.0.0-smoke
 
+  # The one check main's ruleset requires. Path filters skip jobs, so the ruleset cannot list them
+  # one by one. A new job must be added to needs (policies.test.mjs checks that).
+  required:
+    needs: [changes, backend, agent, frontend, e2e, e2e-report, docs, docker-smoke]
+    # always(), not !cancelled(): GitHub counts a skipped required check as passed, so a cancelled
+    # run would unblock the merge.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: ${{ always() }}
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [[ ! "$RESULTS" =~ failure|cancelled ]]

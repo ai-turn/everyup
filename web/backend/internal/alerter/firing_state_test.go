@@ -188,7 +188,9 @@ func TestUptimeRule_AlertSurvivesRestart(t *testing.T) {
 	}
 	saved := func(alerting bool) {
 		t.Helper()
-		eventually(t, "state saved", func() bool { return (ruleFiringSince(t, "r-web") != nil) == alerting })
+		if (ruleFiringSince(t, "r-web") != nil) != alerting { // saved by the check itself, not some time after it
+			t.Fatalf("saved state: alerting = %v, want %v", !alerting, alerting)
+		}
 	}
 	restart := func() {
 		e = NewServiceRuleEvaluator(NewManager())

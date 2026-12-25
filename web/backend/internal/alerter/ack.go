@@ -3,6 +3,7 @@ package alerter
 import (
 	"fmt"
 	"log"
+	"sort"
 	"strconv"
 	"time"
 	"unicode/utf8"
@@ -110,7 +111,8 @@ func ackNotice(base Notification, actor, note string, at time.Time) Notification
 }
 
 // Acknowledged runs after someone acknowledges an outage or breach: repeats of that outage stop,
-// and, unless the global setting is off, the channels that got the alert hear who took it.
+// and, unless the global setting is off, the channels that got the alert hear who took it, whether or not it
+// was still repeating.
 func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 	notify := database.AckNotifyEnabled()
 	now := time.Now()
@@ -137,37 +139,90 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 		return
 	}
 
-	e.mu.Lock()
-	type notice struct {
-		n        Notification
-		channels []string
+	// Only rules that still watch this monitor: a deleted or disabled rule keeps its last firing, which may
+	// be from an earlier outage.
+	watching, err := e.repo.GetEnabledByServiceID(a.TargetID)
+	if err != nil {
+		log.Printf("[Ack] rules of %s: %v", a.TargetName, err)
+		return // the next repeat finds the acknowledgement and stops on its own
 	}
-	var out []notice
-	var silent []*firing // repeating firings whose stop no notice will record
+	rules := make(map[string]models.AlertRule, len(watching))
+	for _, r := range watching {
+		rules[r.ID] = r
+	}
+
+	var out []ackNote
+	e.mu.Lock()
 	for _, f := range e.firings {
-		if f.n.ServiceID != a.TargetID || f.stopped != "" {
+		if f.n.ServiceID != a.TargetID || f.stopped == stopAcked {
 			continue
 		}
-		f.stopped = stopAcked
-		note := NoteAcknowledged
-		if f.repeat {
-			note = stopNote(actor+" 확인으로 중지", f)
-			if !notify {
-				silent = append(silent, f)
-			}
+		o := ackNote{f: *f, note: NoteAcknowledged, repeating: f.repeat && f.stopped == ""}
+		if o.repeating {
+			o.note = stopNote(actor+" 확인으로 중지", f)
 		}
-		out = append(out, notice{ackNotice(f.n, actor, note, now), f.channels})
+		// Repeats that are off or used up stay so when the acknowledgement is withdrawn. A restored firing is
+		// off: it has no message to repeat.
+		if f.stopped == "" || f.stopped == stopMaintenance {
+			f.stopped = stopAcked
+		}
+		rule, ok := rules[f.n.RuleID]
+		if !ok {
+			continue
+		}
+		if f.restored() {
+			o.f.n.AlertType, o.f.n.ServiceName, o.f.channels = AlertTypeEndpoint, a.TargetName, rule.ChannelIDs
+		}
+		out = append(out, o)
 	}
 	e.mu.Unlock()
-	if !notify {
-		for _, f := range silent {
-			noteLastSend(f, stopNote(actor+" 확인으로 중지", f))
+
+	// Each channel hears it once, from a rule whose repeats it stopped if there is one.
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].repeating != out[j].repeating {
+			return out[i].repeating
 		}
-		return
-	}
+		return out[i].f.n.RuleID < out[j].f.n.RuleID
+	})
+	told := make(map[string]bool)
 	for _, o := range out {
-		e.dispatch(o.n, o.channels)
+		var channels []string
+		if notify {
+			for _, id := range channelsOf(o.f.channels) {
+				if !told[id] {
+					told[id] = true
+					channels = append(channels, id)
+				}
+			}
+		}
+		if len(channels) > 0 {
+			e.dispatch(ackNotice(o.f.n, actor, o.note, now), channels)
+		} else if o.repeating {
+			noteLastSend(&o.f, o.note) // no notice of its own to carry the reason
+		}
 	}
+}
+
+// ackNote is what an acknowledgement says about one firing. f is a copy, read without the lock.
+type ackNote struct {
+	f         firing
+	note      string
+	repeating bool
+}
+
+// channelsOf spells out a rule's channels: none chosen means every enabled one.
+func channelsOf(ids []string) []string {
+	if len(ids) > 0 {
+		return ids
+	}
+	all, err := database.NewNotificationRepository().GetEnabled()
+	if err != nil {
+		log.Printf("[Ack] channels: %v", err)
+	}
+	for _, ch := range all {
+		ids = append(ids, ch.ID)
+	}
+	return ids
 }
 
 // Unacknowledged resumes the repeats an acknowledgement stopped, counting the interval from now.

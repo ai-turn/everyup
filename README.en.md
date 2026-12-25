@@ -140,6 +140,9 @@ Verify looks at the changed files and runs only the checks they need (`.github/s
 alone runs only the docs build; a change to the workflows or the root dependency files runs everything. Releases and manual
 runs also run everything.
 
+Only PRs whose Verify `required` check passed can be merged into main. Schedule a merge with
+`gh pr merge <number> --auto --squash`, and the PR merges by itself once the check passes.
+
 A push to main reuses the e2e result when a PR run already passed e2e on the identical git tree, and
 runs e2e otherwise; to force it on main, use **Run workflow** on Verify. Merging to main changes no
 image tag and does not touch the public demo.

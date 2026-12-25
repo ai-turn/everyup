@@ -16,7 +16,7 @@ interface AgentFailureHistoryProps {
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 /**
- * 컨테이너의 이벤트 타임라인(G안 `장애 타임라인`): 장애 시작, 복구, 배포를 새것부터. 한 줄이 시각 · 이름 · 까닭이다(`containerEvent`).
+ * 컨테이너의 이벤트 타임라인(G안 `장애 타임라인`): 장애 시작, 복구, 배포, 재시작을 새것부터. 한 줄이 시각 · 이름 · 까닭이다(`containerEvent`).
  * 장애가 이어지는 동안 Collector가 되풀이한 기록과 Collector 자신의 기록은 서버가 뺀다. 보낸 알림은 여기 없다: 알림의 발송 이력에 있다.
  */
 export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFailureHistoryProps) {
