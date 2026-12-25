@@ -5,14 +5,13 @@ const crumbs = (page: Page) => page.getByRole('navigation', { name: '현재 위�
 const chips = (page: Page, name = '상태 필터') => page.getByRole('group', { name });
 
 test.describe('the title of a menu screen is said once', () => {
-  test('desktop: the top bar is the path, the body h1 carries the title and the count', async ({ page }) => {
+  test('desktop: the top bar is the path, the body h1 is the title, and the status tab says the count', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    // G안: 메뉴 첫 화면의 경로는 `EveryUp / 서버`, 제목은 본문 h1과 흐린 개수다.
+    // G안: 메뉴 첫 화면의 경로는 `EveryUp / 서버`, 제목은 본문 h1이다. 서버 수는 제목이 아니라 상태 탭이 말한다.
     await page.goto('./servers');
     await expect(crumbs(page)).toHaveText(/^EveryUp\/서버$/);
-    const h1 = page.getByRole('heading', { level: 1, name: /^서버 \d+대$/ });
-    await expect(h1).toBeVisible();
-    // 탭이 목록을 나누는 알림은 탭이 개수를 말한다.
+    await expect(page.getByRole('heading', { level: 1, name: '서버', exact: true })).toBeVisible();
+    await expect(chips(page).getByRole('button', { name: /^전체\s*13$/ })).toBeVisible();
     await page.goto('./alerts');
     await expect(crumbs(page)).toHaveText(/^EveryUp\/알림$/);
     await expect(page.getByRole('heading', { level: 1, name: '알림', exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../utils/errors';
 import { api, type NotificationChannel, type AlertRule, type NotificationChannelHealth } from '../../services/api';
@@ -42,7 +43,7 @@ function parseTabParam(value: string | null): TabType {
 export function AlertsPage() {
 
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const isMobile = useIsMobile();
   const alertTarget = useMemo(() => parseAlertTarget(searchParams), [searchParams]);
 
@@ -121,24 +122,22 @@ export function AlertsPage() {
     const initial: AlertRuleFormInitial = { ruleCategory: 'metric', metricName: searchParams.get('metricName') ?? '' };
     if (isMobile) { setMobileRuleInitial({ ...alertTargetInitial(alertTarget), ...initial }); setMobileRuleFormOpen(true); }
     else setRuleAddRequest({ initial });
-    const next = new URLSearchParams(searchParams);
-    next.delete('new');
-    next.delete('metricName');
-    next.set('tab', 'rules');
-    setSearchParams(next, { replace: true });
+    setSearchParams((next) => {
+      next.delete('new');
+      next.delete('metricName');
+      next.set('tab', 'rules');
+      return next;
+    }, { replace: true });
   }, [searchParams, setSearchParams, isMobile, alertTarget]);
 
-  const clearTarget = () => {
-    const next = new URLSearchParams(searchParams);
+  const clearTarget = () => setSearchParams((next) => {
     for (const key of ['target', 'serviceId', 'agentId', 'serviceKey', 'resourceId']) next.delete(key);
-    setSearchParams(next);
-  };
+    return next;
+  });
 
   const handleSetActiveTab = (tab: TabType) => {
     setActiveTab(tab);
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', tab);
-    setSearchParams(next);
+    setSearchParams((next) => { next.set('tab', tab); return next; });
   };
 
   // --- Handlers ---

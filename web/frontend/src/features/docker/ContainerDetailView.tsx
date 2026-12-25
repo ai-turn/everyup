@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { Button, ButtonLink, parseTimeRange, STATUS_GROUP, Truncate, type GlobalTimeRange } from '../../components/common';
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
@@ -63,13 +63,9 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
   const rangeUnused = props.tab === 'uptime' && service.checkType === 'docker';
   const agentId = agent.id;
   // 모든 탭이 같은 기간을 쓴다. 기간은 주소(`?range=`)에 있다: 앱 상세·서버 탭과 같고, 메트릭 상세 대화 상자의 기간 선택이 주소를 바꾸면 차트도 따라간다.
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const range: GlobalTimeRange = parseTimeRange(searchParams.get('range')) ?? '6h';
-  const setRange = (next: GlobalTimeRange) => {
-    const params = new URLSearchParams(searchParams);
-    params.set('range', next);
-    setSearchParams(params);
-  };
+  const setRange = (next: GlobalTimeRange) => setSearchParams((params) => { params.set('range', next); return params; });
   // 마지막 체크 하나의 응답이라 `체크 응답`이다(요청 지연 `p95`와 가른다). 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
   const latency = containerLatency(service);
   // 장애 중에는 개요의 장애 카드가 재시작 횟수를 말한다.

@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { ButtonLink, EmptyState, LoadErrorBanner } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { api, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource } from '../../services/api';
 import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
 import type { DetailTab } from '../../features/docker/ContainerTabs';
@@ -39,7 +40,7 @@ export function ServerContainerPage() {
 }
 
 function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKey: string | null }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const location = useLocation();
   // 서버 상세와 같다: 화살표 키로 연달아 옮기면 기록 하나를 덮어써서, 뒤로 가기 한 번이면 키보드 탐색을 시작한 탭으로 돌아간다.
   // 키를 빠르게 연달아 누르면 다음 키가 새 주소로 다시 그려지기 전에 오므로 아직 그려지지 않은 키보드 이동을 기억한다.
@@ -145,13 +146,14 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
       tab={tab}
       traceId={searchParams.get('traceId') ?? undefined}
       onTabChange={(nextTab, source) => {
-        const next = new URLSearchParams(searchParams);
-        if (nextTab === 'uptime') next.delete('tab');
-        else next.set('tab', nextTab);
         const keyboard = source === 'keyboard';
         const previousKeyboard = pendingKeyboard.current || (location.state as { tabKeys?: boolean } | null)?.tabKeys === true;
         pendingKeyboard.current = keyboard;
-        setSearchParams(next, { replace: keyboard && previousKeyboard, state: keyboard ? { tabKeys: true } : null });
+        setSearchParams((next) => {
+          if (nextTab === 'uptime') next.delete('tab');
+          else next.set('tab', nextTab);
+          return next;
+        }, { replace: keyboard && previousKeyboard, state: keyboard ? { tabKeys: true } : null });
       }}
     />
     </>

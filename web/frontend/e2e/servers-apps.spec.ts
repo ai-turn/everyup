@@ -40,6 +40,21 @@ test('the API requests tab shows the requests of its one app right away and name
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 });
 
+// react-router는 마지막으로 그린 주소를 넘긴다. 탭을 바꾼 화면이 그려지기 전에 기간을 바꾸면 탭이 되돌아갔다(useLiveSearchParams).
+test('a period chosen before the new tab is drawn keeps the tab in the address', async ({ page }) => {
+  await page.goto(`./servers/${EDGE}/apps/observed_mock_orders?tab=requests`);
+  await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
+  const day = await page.getByRole('button', { name: '24시간', exact: true }).elementHandle();
+  await appTabs(page).getByRole('tab', { name: /^로그/ }).evaluate(async (tab: HTMLElement, range) => {
+    tab.click();
+    // 마이크로태스크만 기다린다. 주소는 바뀌고 화면은 아직 그려지지 않은 순간이다.
+    for (let i = 0; i < 1000 && !location.search.includes('tab=logs'); i++) await Promise.resolve();
+    (range as HTMLElement).click();
+  }, day);
+  await expect(page).toHaveURL(/\?tab=logs&range=24h$/);
+  await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText(/^로그/);
+});
+
 // 서버의 메트릭 탭은 앱 선택 대신 대상 선택이고 기본은 전체다(대상마다 묶어 그린다).
 test('the metrics tab offers only the apps that send metrics and keeps the chosen one in the address', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/metrics`);

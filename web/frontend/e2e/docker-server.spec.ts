@@ -78,7 +78,7 @@ test.describe('docker server', () => {
     const history = page.getByRole('region', { name: '장애 이력' });
     await expect(history).toContainText('30일 · 2건');
     await expect(history).not.toContainText('payment-worker');
-    await expect(page.getByRole('region', { name: '배포와 재시작' })).toContainText('ghcr.io/shop/api:2.4.0 → ghcr.io/shop/api:2.4.1');
+    await expect(page.getByRole('region', { name: '배포 이력' })).toContainText('ghcr.io/shop/api:2.4.0 → ghcr.io/shop/api:2.4.1');
   });
 
   test('a container of another server is not found', async ({ page }) => {
