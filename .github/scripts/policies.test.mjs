@@ -99,3 +99,4 @@ test('the required check waits for every other Verify job', () => {
   assert.ok(jobs.length > 1);
   assert.deepEqual(needs.sort(), jobs.filter(job => job !== 'required').sort());
 });
+// Temporary line for the merge guard test.
