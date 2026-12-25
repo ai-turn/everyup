@@ -215,6 +215,9 @@ func (h *AlertRuleHandler) Create(c *fiber.Ctx) error {
 	if err := validateRequestRule(req.Type, req.Metric, req.ServiceID, req.AgentID); err != "" {
 		return agentBadRequest(c, ErrCodeValidation, err)
 	}
+	if err := models.OutageRuleError(req.Type, req.Metric, req.Duration); err != "" {
+		return agentBadRequest(c, ErrCodeValidation, err)
+	}
 	if err := h.validateDirectTarget(req.ServiceID, req.Metric); err != nil {
 		return directAlertTargetError(c, err)
 	}
@@ -302,6 +305,13 @@ func (h *AlertRuleHandler) Update(c *fiber.Ctx) error {
 		agentID = req.AgentID
 	}
 	if err := validateRequestRule(existing.Type, metric, serviceID, agentID); err != "" {
+		return agentBadRequest(c, ErrCodeValidation, err)
+	}
+	duration := existing.Duration
+	if req.Duration != nil {
+		duration = *req.Duration
+	}
+	if err := models.OutageRuleError(existing.Type, metric, duration); err != "" {
 		return agentBadRequest(c, ErrCodeValidation, err)
 	}
 	if err := h.validateDirectTarget(req.ServiceID, metric); err != nil {

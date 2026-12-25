@@ -212,6 +212,23 @@ describe('previewSentence', () => {
     });
 });
 
+describe('outage metrics', () => {
+    const noReport = values({ ruleCategory: 'resource', metric: 'no_report', operator: 'gte', threshold: 1, duration: 5 });
+    const down = values({ metric: 'container_down', operator: 'gte', threshold: 1, duration: 3 });
+
+    it('says what they watch and for how long', () => {
+        expect(previewSentence(noReport, formTargetLabel(noReport, noNames), [channel('a')])).toBe('모든 서버에서 5분 동안 보고가 없으면 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(previewSentence(down, formTargetLabel(down, noNames), [channel('a')])).toBe('모든 컨테이너에서 중지된 상태가 체크 3회 연속이면 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(issuesOf({ ...noReport, duration: 1 })).toMatchObject({ duration: '2~60 사이로 입력하세요' });
+    });
+
+    it('cannot target a monitor with the container rule, but keeps a container', () => {
+        const names = { ...noNames, uptimeMonitors: [{ id: 'm1', name: 'm', type: 'http' }] } as typeof noNames;
+        expect(canKeepTarget(values({ serviceId: 'm1' }), 'endpoint', 'container_down', names)).toBe(false);
+        expect(canKeepTarget(values({ agentId: 'a1', serviceKey: 'web' }), 'endpoint', 'container_down', names)).toBe(true);
+    });
+});
+
 describe('thresholdUnit', () => {
     it('uses ms for latency, % for resources, nothing for codes and custom metrics', () => {
         expect(thresholdUnit('request', 'latency_p99')).toBe('ms');

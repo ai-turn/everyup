@@ -689,6 +689,21 @@ UPDATE agent_services SET down_since = (
 	ORDER BY h.recorded_at LIMIT 1)
 WHERE healthy = 0 AND down_since IS NULL`
 
+// OutageAfterHealthy returns when an unhealthy service went down and its last error. ok is false when
+// it has been down for as long as it has been watched: down_since is the first check after the last
+// healthy one, so any earlier check means it was up before.
+func (r *AgentRepository) OutageAfterHealthy(agentID, key string) (since time.Time, lastError string, ok bool, err error) {
+	var start sql.NullTime
+	err = DB.QueryRow(`SELECT down_since, last_error, EXISTS(
+			SELECT 1 FROM agent_service_history h
+			WHERE h.agent_id = s.agent_id AND h.key = s.key AND h.recorded_at < s.down_since)
+		FROM agent_services s WHERE agent_id = ? AND key = ? AND healthy = 0`, agentID, key).Scan(&start, &lastError, &ok)
+	if err == sql.ErrNoRows {
+		return since, "", false, nil
+	}
+	return start.Time, lastError, ok && start.Valid, err
+}
+
 // openOutageStarts returns when each currently unhealthy service went down, keyed by (agent_id, key).
 func (r *AgentRepository) openOutageStarts() (map[[2]string]time.Time, error) {
 	rows, err := DB.Query(`SELECT agent_id, key, down_since FROM agent_services WHERE healthy = 0`)

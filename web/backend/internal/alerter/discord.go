@@ -225,6 +225,7 @@ func (p *DiscordProvider) buildResourceEmbed(n Notification) map[string]interfac
 		severityEmoji = "🟡"
 	}
 
+	metricLabel, currentValue, thresholdValue := resourceMetricDisplay(n)
 	return map[string]interface{}{
 		"username": ProductName,
 		"embeds": []map[string]interface{}{
@@ -241,17 +242,17 @@ func (p *DiscordProvider) buildResourceEmbed(n Notification) map[string]interfac
 					},
 					{
 						"name":   "Metric",
-						"value":  strings.ToUpper(n.Metric),
+						"value":  metricLabel,
 						"inline": true,
 					},
 					{
 						"name":   "Current",
-						"value":  fmt.Sprintf("%.1f%%", n.Value),
+						"value":  currentValue,
 						"inline": true,
 					},
 					{
 						"name":   "Threshold",
-						"value":  fmt.Sprintf("%.1f%%", n.Threshold),
+						"value":  thresholdValue,
 						"inline": true,
 					},
 					{

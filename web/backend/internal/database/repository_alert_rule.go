@@ -141,7 +141,7 @@ const alertingRulesQuery = `
 		(r.type = 'resource' AND COALESCE(r.agent_id, '') IN ('', s.host_id) AND (
 			EXISTS (SELECT 1 FROM hosts h WHERE h.id = s.host_id AND h.is_active = 1)
 			OR EXISTS (SELECT 1 FROM agents a WHERE a.id = s.host_id)))
-		OR (r.type = 'service' AND r.metric IN ('http_status', 'response_time', 'cert_days_left') AND (
+		OR (r.type = 'service' AND r.metric IN ('http_status', 'response_time', 'cert_days_left', 'container_down') AND (
 			(COALESCE(r.agent_id, '') = '' AND COALESCE(r.service_id, '') IN ('', s.host_id)
 				AND EXISTS (SELECT 1 FROM services m WHERE m.id = s.host_id AND m.is_active = 1))
 			OR (COALESCE(r.service_id, '') = '' AND EXISTS (
@@ -210,7 +210,7 @@ func (r *AlertRuleRepository) GetEnabledByAgentID(agentID string) ([]models.Aler
 	rows, err := DB.Query(`
 		SELECT `+alertRuleSelectColumns+`
 		FROM alert_rules
-		WHERE is_enabled = 1 AND type = 'resource'
+		WHERE is_enabled = 1 AND type = 'resource' AND metric != 'no_report'
 		  AND (agent_id = ? OR agent_id IS NULL OR agent_id = '')
 		ORDER BY severity DESC
 	`, agentID)
@@ -265,7 +265,7 @@ func (r *AlertRuleRepository) GetEnabledByHostID(hostID string) ([]models.AlertR
 	rows, err := DB.Query(`
 		SELECT `+alertRuleSelectColumns+`
 		FROM alert_rules
-		WHERE is_enabled = 1 AND type = 'resource'
+		WHERE is_enabled = 1 AND type = 'resource' AND metric != 'no_report'
 		  AND (agent_id = ? OR agent_id IS NULL OR agent_id = '')
 		ORDER BY severity DESC
 	`, hostID)
@@ -290,7 +290,7 @@ func (r *AlertRuleRepository) GetEnabledByServiceID(serviceID string) ([]models.
 	rows, err := DB.Query(`
 		SELECT `+alertRuleSelectColumns+`
 		FROM alert_rules
-		WHERE is_enabled = 1 AND type = 'service'
+		WHERE is_enabled = 1 AND type = 'service' AND metric != 'container_down'
 		  AND (service_id = ? OR service_id IS NULL OR service_id = '')
 		  AND (agent_id IS NULL OR agent_id = '')
 		ORDER BY severity DESC
@@ -363,6 +363,30 @@ func (r *AlertRuleRepository) GetEnabledRequestRules() ([]models.AlertRule, erro
 		SELECT ` + alertRuleSelectColumns + `
 		FROM alert_rules
 		WHERE is_enabled = 1 AND type = 'request'
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var rules []models.AlertRule
+	for rows.Next() {
+		rule, err := scanAlertRuleFields(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, rule)
+	}
+	return loadChannelIDsAll(rules), nil
+}
+
+// GetEnabledNoReportRules returns every enabled "server stopped reporting" rule for the periodic
+// ReportEvaluator.
+func (r *AlertRuleRepository) GetEnabledNoReportRules() ([]models.AlertRule, error) {
+	rows, err := DB.Query(`
+		SELECT ` + alertRuleSelectColumns + `
+		FROM alert_rules
+		WHERE is_enabled = 1 AND type = 'resource' AND metric = 'no_report'
 	`)
 	if err != nil {
 		return nil, err

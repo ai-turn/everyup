@@ -57,11 +57,31 @@ const (
 	AlertMetricLatencyP95   AlertMetric = "latency_p95"     // API request p95 in ms over the last Duration minutes
 	AlertMetricLatencyP99   AlertMetric = "latency_p99"     // API request p99 in ms over the last Duration minutes
 	AlertMetricCertDaysLeft AlertMetric = "cert_days_left"  // whole days until an HTTPS monitor's certificate expires
+	// The two outage metrics are yes or no, so their rules ignore Operator and Threshold.
+	AlertMetricNoReport      AlertMetric = "no_report"      // resource rule: a server's Collector sent nothing for Duration minutes
+	AlertMetricContainerDown AlertMetric = "container_down" // service rule: a container that was up is down; never judges monitors
 )
 
 // IsUptime reports whether the metric is judged per uptime check (service_id = monitor).
 func (m AlertMetric) IsUptime() bool {
 	return m == AlertMetricHTTPStatus || m == AlertMetricResponseTime || m == AlertMetricCertDaysLeft
+}
+
+// MinNoReportMinutes is the shortest silence a no_report rule may alert on. The screens call a server
+// stale after the same 2 minutes; Collectors report every 30 to 60 seconds.
+const MinNoReportMinutes = 2
+
+// OutageRuleError explains why an outage metric does not fit the rule, or returns "".
+func OutageRuleError(t AlertRuleType, metric AlertMetric, duration int) string {
+	switch {
+	case metric == AlertMetricNoReport && t != AlertRuleTypeResource:
+		return "no_report requires the resource rule type"
+	case metric == AlertMetricNoReport && duration < MinNoReportMinutes:
+		return "no_report rules need a duration of at least 2 minutes"
+	case metric == AlertMetricContainerDown && t != AlertRuleTypeService:
+		return "container_down requires the service rule type"
+	}
+	return ""
 }
 
 // AlertOperator defines comparison operators

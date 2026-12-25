@@ -111,10 +111,13 @@ func TestIncidentTimeline_Breach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rule, host := "r-mem", "host-1"
-	if err := database.NewNotificationHistoryRepository().Create(&models.NotificationHistory{RuleID: &rule, HostID: &host, ChannelID: "slack", ChannelName: "slack 운영방",
-		ChannelType: "slack", AlertType: "resource", Severity: "warning", Message: "m", Status: "sent", Note: "최초", CreatedAt: start.Add(time.Second)}); err != nil {
-		t.Fatal(err)
+	// host-2 breaks the same rule a minute later: its alert is not part of host-1's record.
+	rule := "r-mem"
+	for i, host := range []string{"host-1", "host-2"} {
+		if err := database.NewNotificationHistoryRepository().Create(&models.NotificationHistory{RuleID: &rule, HostID: &host, ChannelID: "slack", ChannelName: "slack 운영방",
+			ChannelType: "slack", AlertType: "resource", Severity: "warning", Message: "m", Status: "sent", Note: "최초", CreatedAt: start.Add(time.Second + time.Duration(i)*time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	resp, res := ts.doRequest(t, "GET", "/api/v1/incidents/b-"+strconv.FormatInt(b.ID, 10)+"/timeline", nil, authHeader(viewer)...)
 	if resp.StatusCode != http.StatusOK {

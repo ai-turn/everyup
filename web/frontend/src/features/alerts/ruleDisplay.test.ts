@@ -47,6 +47,13 @@ describe('target labels', () => {
     expect(targetParts(rule({ type: 'log', metric: 'log_level' }), names()).label).toBe('로그를 보내는 모든 대상');
     expect(targetParts(rule({}), names()).label).toBe('전체 인프라');
     expect(targetParts(rule({ isSystem: true }), names()).label).toBe('EveryUp');
+    expect(targetParts(rule({ metric: 'no_report' }), names()).label).toBe('모든 서버');
+    expect(targetParts(rule({ type: 'service', metric: 'container_down' }), names()).label).toBe('모든 컨테이너');
+  });
+
+  it('writes the condition of an outage rule without an operator or a threshold', () => {
+    expect(compactTrigger(rule({ metric: 'no_report', operator: 'gte', threshold: 1 }))).toMatch(/^보고 끊김.*5분 지속$/);
+    expect(compactTrigger(rule({ type: 'service', metric: 'container_down', operator: 'gte', threshold: 1, duration: 3 }))).toMatch(/^컨테이너 중지.*3회 연속$/);
   });
 
   it('names a filter row for a missing container by its key', () => {

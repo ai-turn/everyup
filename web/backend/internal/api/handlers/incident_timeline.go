@@ -74,8 +74,8 @@ func (h *IncidentHandler) Timeline(c *fiber.Ctx) error {
 	var rows []database.Delivery
 	history := database.NewNotificationHistoryRepository()
 	if a.Breach {
-		// A breach opens with the alert that reported it; its deliveries carry the rule, not the host.
-		rows, err = history.ForRule(a.RuleID, a.StartedAt.Add(-time.Minute), to, 200)
+		// A breach opens with the alert that reported it; its deliveries carry the rule.
+		rows, err = history.ForBreach(a.RuleID, a.TargetID, a.StartedAt.Add(-time.Minute), to, 200)
 	} else {
 		// A rule can alert before the outage opens: it counts its own failures, the outage opens at
 		// the failure threshold. Reach back that many intervals, like GetIsolatedFailures.

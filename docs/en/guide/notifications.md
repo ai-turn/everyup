@@ -217,9 +217,16 @@ With [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) set, tapping the notificati
 
 ## Alert rules {#rules}
 
-Every alert, including service outages, is sent only when an enabled rule's condition is met. On the
-**알림** (Alerts) screen, open the **알림 규칙** (Alert rules) tab, click **규칙 추가** (Add rule), and fill in
-three steps:
+An alert is sent when an enabled rule's condition is met. Two rules are on from the start, so once you connect a
+server and add one channel, alerts arrive without creating a rule:
+
+- **서버 보고 끊김** (Server stopped reporting): a server's Collector has not reported for 5 minutes. [Details](#no-report)
+- **컨테이너 중지** (Container down): a running container stopped or became unhealthy. [Details](#container-down)
+
+Outages of an uptime monitor are sent by [the monitor's own rule](./uptime-monitors#alerts), created along with it.
+
+To be alerted on other conditions, open the **알림 규칙** (Alert rules) tab on the **알림** (Alerts) screen, click
+**규칙 추가** (Add rule), and fill in three steps:
 
 1. **대상** (Target): pick a **카테고리** (category) and a **지표** (metric), and name the rule in
    **규칙 이름** (rule name). Leaving **대상** empty applies the rule to every target in the category.
@@ -231,24 +238,51 @@ three steps:
 
 | Category | Metrics | Example |
 | --- | --- | --- |
-| **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
+| **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left), 컨테이너 중지 (container down) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
 | **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold. |
 | **로그** (Logs) | 로그 레벨 (log level), API 요청 (API requests, by status code) | An `error` log arrives. |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold. |
-| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk) | Disk usage goes above 90%. |
+| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk), 보고 끊김 (no report) | Disk usage goes above 90%, or a server stops reporting. |
 
 Three infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space)) and the uptime rule
 **인증서 만료 14일 이내** (Certificate expires within 14 days) exist from the start but are turned off.
 Turn them on with their toggles in the rule list if you want them. For the certificate rule, see
 [Certificate expiry alerts](./uptime-monitors#cert-expiry).
 
+### Server stopped reporting {#no-report}
+
+The rule alerts once when the set time has passed since the last report of a Docker Collector or an OpenTelemetry
+Collector, and sends a recovery when it reports again. The time starts at 5 minutes; change it to 2-60 minutes in the rule's
+**보고가 없는 시간 (분)** (Minutes without a report). Leaving **대상** (Target) empty covers every server, including ones added later.
+
+- Servers that never reported, and servers that were deleted or disconnected, do not alert.
+- Time while EveryUp was not running is not counted. After a restart, the count starts from that moment.
+- Nothing is sent during a [maintenance window](./maintenance-windows) that silences alerts. If the server still does not
+  report for the set time after the window, the alert goes out.
+- Logs, API requests, or metrics from an app stopping is not covered.
+- If a server has both Collectors, each is judged separately. The message ends with the Collector's name.
+
+The server screen changes to **확인 필요** (Needs attention) earlier, after 2 minutes without a report.
+
+### Container down {#container-down}
+
+The rule alerts once when a container shown as **장애** (Down) on screen stays that way for 3 checks in a row, and sends a
+recovery when it is healthy again. You can change the count in the rule. It does not apply to uptime monitors. These do not alert:
+
+- Containers that were already stopped when first connected, or that stopped before the rule was created
+- Containers that ended with exit code 0 (`Exited (0)`), such as a migration that finished its job. A server program you
+  stop by hand can also exit with 0; to be alerted on that too, create an **HTTP 상태** (HTTP status) rule for that container.
+- Containers that are gone from the list (removed)
+- Containers that an enabled **HTTP 상태** rule (≥ or >) already judges. A container rule with an empty **대상** skips them so
+  that one outage does not alert twice.
+
 ### Uptime rule targets
 
-Leaving **대상** (Target) empty applies the rule to every uptime monitor and container; picking one monitor or container
+For HTTP status and response time rules, leaving **대상** (Target) empty applies the rule to every uptime monitor and container; picking one monitor or container
 applies it to that target only. For containers without an HTTP check, HTTP status rules follow whether the container is
 healthy. Containers that have not been checked yet are not evaluated.
 
-### Duration of infrastructure rules
+### Duration of CPU, memory, and disk rules
 
 The alert goes out with the first report that arrives once the set time has passed since the first report over the
 threshold, whatever the report interval. One normal value in between starts the count over, and gaps of more than
@@ -297,7 +331,7 @@ When [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set, alerts about someth
 signed out or with an expired session, you sign in and land back on the same link, which then acknowledges. The link
 holds only the outage number, no token or signature, so a forwarded message lets nobody acknowledge without an EveryUp account.
 
-Infrastructure and API request rule alerts carry the link too. Those rules re-alert every cooldown while the breach lasts;
+Infrastructure and API request rule alerts carry the link too. CPU, memory, disk, and API request rules re-alert every cooldown while the breach lasts;
 once acknowledged they **stay quiet until it recovers**. Log and metric rules have nothing to acknowledge and get no link.
 
 ### Acknowledgement notice
@@ -340,6 +374,7 @@ Repeats stop when any of these happens:
 | `점검으로 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
 | `확인 알림` | Acknowledgement notice for a rule that does not repeat |
 
-Only uptime rules repeat: infrastructure and API
-request rules already re-alert every cooldown, and log and metric rules send the same content at most once per window.
-Restarting EveryUp starts the repeat count over (the next failing check alerts afresh).
+Only uptime rules repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report rule
+alerts once, and log and metric rules send the same content at most once per window.
+Restarting EveryUp starts the repeat count over (the next failing check alerts afresh). A container down rule without
+repeats does not send an outage it already sent again after a restart.

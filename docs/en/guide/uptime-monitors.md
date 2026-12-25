@@ -3,7 +3,8 @@
 Uptime monitors check public URLs, TCP ports, and hosts (by ping) on a schedule. Web performs
 the checks, so the target does not need a Collector. Container status comes from the
 [Docker Collector](./quickstart#docker) and appears in the server's **컨테이너** (Containers) tab; you do not need to add
-containers again as uptime monitors.
+containers again as uptime monitors. When a container goes down, the [Container down](./notifications#container-down) rule,
+which is on from the start, sends the alert.
 
 ## Add a monitor
 
@@ -159,7 +160,7 @@ alerts every enabled channel once when it goes down and once when it recovers.
 A monitor whose outages no enabled rule covers shows **장애 알림 없음** (No outage alert) in the status line at the top
 of its page. Click **알림 켜기** (Turn on alerts) next to it to create the rule or turn it back on.
 
-You do not need a rule per monitor. A rule with the **업타임** (Uptime) category and an empty **대상** (Target)
+You do not need a rule per monitor. An **HTTP 상태** (HTTP status) rule in the **업타임** (Uptime) category with an empty **대상** (Target)
 applies to every uptime monitor and container.
 
 ## Certificate expiry alerts {#cert-expiry}

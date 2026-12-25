@@ -7,7 +7,7 @@ import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } 
 export const ruleSchema = z.object({
     name: z.string().trim().min(1, '규칙 이름을 입력하세요'),
     ruleCategory: z.enum(['resource', 'endpoint', 'request', 'log', 'metric']),
-    metric: z.enum(['cpu', 'memory', 'disk', 'http_status', 'response_time', 'cert_days_left', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99']),
+    metric: z.enum(['cpu', 'memory', 'disk', 'http_status', 'response_time', 'cert_days_left', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99', 'no_report', 'container_down']),
     metricName: z.string().optional(),
     agentId: z.string().optional(),
     serviceKey: z.string().optional(),
@@ -35,7 +35,12 @@ export const ruleSchema = z.object({
     // 서버와 같은 범위: 1분~24시간(models.RepeatError).
     .refine(data => !data.repeatOn || data.ruleCategory !== 'endpoint' || repeatIntervalSec(data) <= 86400, { path: ['repeatEvery'], message: '24시간 이하로 입력하세요', when: () => true })
     // 업타임의 연속 체크 횟수는 1~20이다(서버 범위). 다른 규칙의 1~60과 같은 메시지를 쓰면 21을 넣고도 이유를 알 수 없었다(alerts#29).
-    .refine(data => data.ruleCategory !== 'endpoint' || !(data.duration > 20), { path: ['duration'], message: '1~20 사이로 입력하세요', when: () => true });
+    .refine(data => data.ruleCategory !== 'endpoint' || !(data.duration > 20), { path: ['duration'], message: '1~20 사이로 입력하세요', when: () => true })
+    // 화면이 서버를 `확인 필요`로 보는 시간(2분)보다 짧게 두지 않는다(models.MinNoReportMinutes).
+    .refine(data => data.metric !== 'no_report' || !(data.duration < 2), { path: ['duration'], message: '2~60 사이로 입력하세요', when: () => true });
+
+/** 끊겼는지, 멈췄는지만 보는 지표. 견줄 값이 없어 연산자·임계값·쿨다운 칸이 없고 저장하는 값도 서버가 쓰지 않는다(`>= 1`). */
+export const isOutageMetric = (metric: string): boolean => metric === 'no_report' || metric === 'container_down';
 
 /** 대상을 아직 골라야 하는가. 비워진 상태(targetUnset)는 대상이나 `전체`를 고르면 풀린다. */
 export function targetMissing(data: { ruleCategory: string; targetUnset: boolean; serviceKey?: string; serviceId?: string }): boolean {
@@ -73,19 +78,22 @@ export const CATEGORY_METRIC: Record<RuleCategory, RuleMetric> = {
 export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, readonly RuleMetric[]> = {
     log: ['log_level', 'api_status_code'],
     request: ['error_rate', 'latency_p95', 'latency_p99'],
-    endpoint: ['http_status', 'response_time', 'cert_days_left'],
-    resource: ['cpu', 'memory', 'disk'],
+    endpoint: ['http_status', 'response_time', 'cert_days_left', 'container_down'],
+    resource: ['cpu', 'memory', 'disk', 'no_report'],
 };
 
 export const METRIC_LABELS: Record<RuleMetric, string> = {
     cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
     api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '오류율', latency_p95: '응답 시간 p95', latency_p99: '응답 시간 p99',
+    no_report: '보고 끊김', container_down: '컨테이너 중지',
 };
 
 /** 대상을 고르지 않았을 때 규칙이 보는 범위. 대상이 필수인 API 요청은 없다. */
-export const ALL_TARGETS_LABEL: Record<Exclude<RuleCategory, 'request'>, string> = {
+const ALL_TARGETS_LABEL: Record<Exclude<RuleCategory, 'request'>, string> = {
     log: '로그를 보내는 모든 대상', metric: '모든 대상', endpoint: '전체 업타임 대상', resource: '전체 인프라',
 };
+export const allTargetsLabel = (category: Exclude<RuleCategory, 'request'>, metric: RuleMetric): string =>
+    metric === 'no_report' ? '모든 서버' : metric === 'container_down' ? '모든 컨테이너' : ALL_TARGETS_LABEL[category];
 
 /** 서비스 대상(업타임·API 요청·로그·메트릭)인가. 인프라는 리소스를 agentId에 담는다. */
 export const isServiceCategory = (category: RuleCategory) => category !== 'resource';
@@ -101,12 +109,13 @@ export function directSignalFor(category: RuleCategory, metric: RuleMetric): Tel
 /** 지금 고른 대상을 새 카테고리·지표에서도 고를 수 있는가. 대상 선택지(ServiceTargetSelect)와 같은 조건이다. */
 export function canKeepTarget(values: RuleFormValues, category: RuleCategory, metric: RuleMetric, names: TargetNames): boolean {
     const certOnly = metric === 'cert_days_left';
+    const containerOnly = metric === 'container_down';
     const signal = directSignalFor(category, metric);
     // 선택지가 그대로면 이름 목록을 보지 않는다. 목록을 받지 못했어도 고른 대상을 지우지 않는다.
-    if (category === values.ruleCategory && (metric === values.metric || (!certOnly && signal === directSignalFor(values.ruleCategory, values.metric)))) return true;
+    if (category === values.ruleCategory && (metric === values.metric || (!certOnly && !containerOnly && signal === directSignalFor(values.ruleCategory, values.metric)))) return true;
     if (category === 'resource' || values.ruleCategory === 'resource') return false;
     if (!values.serviceId) return !!values.serviceKey && !certOnly;
-    if (category === 'endpoint') return names.uptimeMonitors.some(monitor => monitor.id === values.serviceId && (!certOnly || monitor.type === 'http'));
+    if (category === 'endpoint') return !containerOnly && names.uptimeMonitors.some(monitor => monitor.id === values.serviceId && (!certOnly || monitor.type === 'http'));
     return !!signal && !!names.directServices.find(service => service.id === values.serviceId)?.signals.includes(signal);
 }
 
@@ -120,6 +129,8 @@ export function recommendedValues(metric: RuleMetric): { operator: RuleFormValue
     if (metric === 'http_status') return { operator: 'gte', threshold: 400 };
     if (metric === 'response_time') return { operator: 'gt', threshold: 3000 };
     if (metric === 'cert_days_left') return { operator: 'lte', threshold: 14 };
+    if (metric === 'no_report') return { operator: 'gte', threshold: 1, duration: 5 };
+    if (metric === 'container_down') return { operator: 'gte', threshold: 1, duration: 3 };
     if (metric === 'log_level') return { operator: 'gte', threshold: 3 };
     if (metric === 'api_status_code') return { operator: 'gte', threshold: 500 };
     // 메트릭은 공통 기본값이 없다. 임계값을 비워 두고 사용자가 정하게 한다(빈 칸은 검증에 걸린다).
@@ -213,6 +224,8 @@ export function messageVariables(category: RuleCategory, metric: RuleMetric): st
     if (category === 'request') return ['{service_name}', '{value}', '{threshold}', '{duration}'];
     if (metric === 'api_status_code') return ['{service_name}', '{method}', '{path}', '{status}', '{duration}'];
     if (category === 'log') return ['{service_name}', '{level}', '{message}'];
+    if (metric === 'container_down') return ['{service_name}'];
+    if (metric === 'no_report') return ['{host_name}', '{duration}'];
     if (category === 'endpoint') return ['{service_name}', '{value}', '{threshold}', '{metric}'];
     return ['{host_name}', '{value}', '{threshold}', '{metric}', '{duration}'];
 }
@@ -220,7 +233,7 @@ export function messageVariables(category: RuleCategory, metric: RuleMetric): st
 export function thresholdUnit(category: RuleCategory, metric: RuleMetric): string {
     if (metric === 'response_time' || metric === 'latency_p95' || metric === 'latency_p99') return 'ms';
     if (metric === 'cert_days_left') return '일';
-    if (metric === 'http_status' || metric === 'log_level' || metric === 'api_status_code' || category === 'metric') return '';
+    if (metric === 'http_status' || metric === 'log_level' || metric === 'api_status_code' || category === 'metric' || isOutageMetric(metric)) return '';
     return '%';
 }
 
@@ -244,7 +257,9 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
         : `${threshold}${thresholdUnit(category, metric)}`;
     const operatorWord = OPERATOR_WORDS[operator];
     const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
-    const evaluationText = category === 'endpoint' ? `${conditionText}인 체크가 ${duration ?? 'N'}회 연속이면`
+    const evaluationText = metric === 'no_report' ? `${duration ?? 'N'}분 동안 보고가 없으면`
+        : metric === 'container_down' ? `중지된 상태가 체크 ${duration ?? 'N'}회 연속이면`
+        : category === 'endpoint' ? `${conditionText}인 체크가 ${duration ?? 'N'}회 연속이면`
         : category === 'request' ? `최근 ${duration ?? 'N'}분 ${conditionText}이면`
         : category === 'resource' ? `${conditionText} 상태로 ${duration ?? 'N'}분 지속되면`
         : `${conditionText}이면 수신 즉시`;
@@ -261,7 +276,7 @@ export function formTargetLabel(values: RuleFormValues, names: TargetNames): str
     const { ruleCategory: category, agentId, serviceKey, serviceId } = values;
     if (targetMissing(values)) return '대상 선택 필요';
     if (category === 'resource') {
-        if (!agentId) return ALL_TARGETS_LABEL.resource;
+        if (!agentId) return allTargetsLabel(category, values.metric);
         const resource = names.infrastructureResources.find(row => row.id === agentId);
         return resource ? directTargetLabel(resource, names.servers) : names.agents.find(a => a.id === agentId)?.name ?? agentId;
     }
@@ -275,5 +290,5 @@ export function formTargetLabel(values: RuleFormValues, names: TargetNames): str
         return container ? containerLabel(container, names.agents, names.servers) : serviceKey;
     }
     // 대상이 필수인 API 요청은 위(targetMissing)에서 끝났다.
-    return category === 'request' ? '' : ALL_TARGETS_LABEL[category];
+    return category === 'request' ? '' : allTargetsLabel(category, values.metric);
 }
