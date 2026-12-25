@@ -552,6 +552,13 @@ FROM agent_services WHERE agent_id = ? ORDER BY name`, agentID)
 	return services, rows.Err()
 }
 
+// ServiceKeyByName returns the key of the container that telemetry names, or "" when the Collector does
+// not report one. Of several with the same name it picks the one reported last.
+func (r *AgentRepository) ServiceKeyByName(agentID, name string) (key string) {
+	_ = DB.QueryRow(`SELECT key FROM agent_services WHERE agent_id = ? AND name = ? ORDER BY observed_at DESC, key LIMIT 1`, agentID, name).Scan(&key)
+	return key
+}
+
 func (r *AgentRepository) GetServiceByKey(agentID, key string) (*models.AgentService, error) {
 	var service models.AgentService
 	var healthy, seen, silenced int
@@ -658,13 +665,27 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 	})
 }
 
+// notRepeatedAlert leaves out the alert_sent events a Docker Collector writes again and again (every
+// EVERYUP_ALERT_COOLDOWN_SECONDS) while a container stays down: those with nothing healthy since the
+// previous one. Leaving them out in the query keeps the start of a long outage within the limit. The
+// healthy check covers a container that was removed while down and came back: it gets no recovery_sent.
+// Both times are the Collector's clock.
+const notRepeatedAlert = ` AND NOT (e.type = 'alert_sent' AND e.target_key <> 'host:metrics' AND EXISTS (
+	SELECT 1 FROM agent_events p
+	WHERE p.id = (SELECT id FROM agent_events
+			WHERE agent_id = e.agent_id AND target_key = e.target_key AND type IN ('alert_sent', 'recovery_sent') AND time < e.time
+			ORDER BY time DESC LIMIT 1)
+		AND p.type = 'alert_sent'
+		AND NOT EXISTS (SELECT 1 FROM agent_service_history h
+			WHERE h.agent_id = e.agent_id AND h.key = e.target_key AND h.healthy = 1 AND h.recorded_at > p.time AND h.recorded_at < e.time)))`
+
 func (r *AgentRepository) GetEvents(agentID string, limit int) ([]models.AgentEvent, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
 	rows, err := DB.Query(`
 SELECT id, agent_id, time, type, service_name, target_key, message, metadata_json, created_at
-FROM agent_events WHERE agent_id = ? ORDER BY time DESC LIMIT ?`, agentID, limit)
+FROM agent_events e WHERE agent_id = ?`+notRepeatedAlert+` ORDER BY time DESC LIMIT ?`, agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -985,8 +1006,8 @@ func (r *AgentRepository) GetServiceKeyEvents(agentID, key string, limit int) ([
 	}
 	rows, err := DB.Query(`
 SELECT id, agent_id, time, type, service_name, target_key, message, metadata_json, created_at
-FROM agent_events
-WHERE agent_id = ? AND target_key = ?
+FROM agent_events e
+WHERE agent_id = ? AND target_key = ?`+notRepeatedAlert+`
 ORDER BY time DESC LIMIT ?`,
 		agentID, key, limit)
 	if err != nil {

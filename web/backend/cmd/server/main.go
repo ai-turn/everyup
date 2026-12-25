@@ -13,7 +13,6 @@ import (
 
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/api"
-	"github.com/aiturn/everyup/internal/api/websocket"
 	"github.com/aiturn/everyup/internal/checker"
 	"github.com/aiturn/everyup/internal/clientip"
 	"github.com/aiturn/everyup/internal/collector"
@@ -37,7 +36,7 @@ func main() {
 
 	// Initialization dependency order:
 	//   config → database → crypto/JWT (need DB) → admin user (need DB)
-	//   → fiber/websocket → scheduler → hosts (need DB) → collectors
+	//   → fiber → scheduler → hosts (need DB) → collectors
 	//   → alerter + evaluators → routes → start all
 
 	// Load configuration
@@ -114,17 +113,8 @@ func main() {
 		UnescapePath: true,
 	})
 
-	// Setup WebSocket hub
-	hub := websocket.NewHub()
-	go hub.Run()
-
-	// Add WebSocket route before other routes
-	app.Use("/ws", websocket.WebSocketUpgrade())
-	app.Get("/ws/metrics", hub.Handler())
-
 	// Initialize scheduler
 	scheduler := checker.NewScheduler()
-	scheduler.SetBroadcast(hub.GetBroadcastFunc())
 
 	// Auto-register local host
 	hostRepo := database.NewHostRepository()
@@ -172,7 +162,6 @@ func main() {
 		cfg.System.CollectInterval,
 		cfg.System.StoreInterval,
 	)
-	collectorMgr.SetBroadcast(hub.GetBroadcastFunc())
 
 	// Register local collector
 	localCollector := collector.NewLocalCollector(localHostID)

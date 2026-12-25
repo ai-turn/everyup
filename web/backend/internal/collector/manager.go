@@ -17,7 +17,6 @@ type CollectorManager struct {
 	collector         *LocalCollector
 	snapshots         []models.SystemMetric
 	latest            *models.SystemInfo
-	broadcast         func(interface{})
 	onMetricCollected func(hostID, hostName string, metric *models.SystemMetric)
 	repo              *database.SystemMetricRepository
 	mu                sync.RWMutex
@@ -44,11 +43,6 @@ func NewCollectorManager(collectInterval, storeInterval int) *CollectorManager {
 		storeInterval:   time.Duration(storeInterval) * time.Second,
 		stopCh:          make(chan struct{}),
 	}
-}
-
-// SetBroadcast sets the WebSocket broadcast function.
-func (m *CollectorManager) SetBroadcast(fn func(interface{})) {
-	m.broadcast = fn
 }
 
 // SetOnMetricCollected sets a callback invoked after every metric collection.
@@ -170,30 +164,6 @@ func (m *CollectorManager) collect() {
 		m.snapshots = m.snapshots[len(m.snapshots)-maxSnapshots:]
 	}
 	m.mu.Unlock()
-
-	// Broadcast via WebSocket
-	if m.broadcast != nil {
-		m.broadcast(map[string]interface{}{
-			"type":   "system_metric",
-			"hostId": c.HostID(),
-			"data": map[string]interface{}{
-				"cpu": snapshot.CPUUsage,
-				"memory": map[string]interface{}{
-					"total": snapshot.MemTotal,
-					"used":  snapshot.MemUsed,
-					"usage": snapshot.MemUsage,
-				},
-				"disk": map[string]interface{}{
-					"total":      snapshot.DiskTotal,
-					"used":       snapshot.DiskUsed,
-					"usage":      snapshot.DiskUsage,
-					"readSpeed":  snapshot.DiskRead,
-					"writeSpeed": snapshot.DiskWrite,
-				},
-				"timestamp": snapshot.CreatedAt.Format(time.RFC3339),
-			},
-		})
-	}
 
 	// Notify evaluator for alert rule evaluation
 	if m.onMetricCollected != nil {

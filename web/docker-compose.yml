@@ -3,7 +3,7 @@
 #
 # Run without cloning the repo (only Docker required):
 #   mkdir everyup && cd everyup
-#   curl -O https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
+#   curl -fO https://raw.githubusercontent.com/ai-turn/everyup/main/web/docker-compose.yml
 #   docker compose up -d
 # Then open http://localhost:3001 and create an admin account.
 # =============================================================================

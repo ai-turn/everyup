@@ -12,7 +12,7 @@ export const additionalAgents: ConnectedAgent[] = [
 
 export const additionalDockerServices: AgentServiceFlat[] = [
   { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'jobs:catalog-worker', name: 'catalog-worker', runtime: 'java', checkType: 'http', endpoint: 'http://catalog-worker:8081/health', image: 'ghcr.io/shop/catalog:3.2.0', lastLatency: '320ms' },
-  { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'jobs:notification-worker', name: 'notification-worker', runtime: 'node', checkType: 'http', endpoint: 'http://notification-worker:8082/health', image: 'ghcr.io/shop/notifications:1.12.0', lastLatency: '75ms' },
+  { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'jobs:notification-worker', name: 'notification-worker', runtime: 'node', checkType: 'docker', endpoint: '', image: 'ghcr.io/shop/notifications:1.12.0', lastLatency: '0s' },
   { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'redis', name: 'redis', checkType: 'tcp', endpoint: 'redis:6379', image: 'redis:7-alpine', lastLatency: '3ms' },
   { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:nginx', name: 'nginx', checkType: 'http', endpoint: 'http://nginx/health', image: 'nginx:1.27-alpine', lastLatency: '12ms' },
   { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:search-api', name: 'search-api', runtime: 'go', checkType: 'http', endpoint: 'http://search-api:8080/health', image: 'ghcr.io/shop/search:2.1.0', lastLatency: '67ms' },

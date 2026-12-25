@@ -35,7 +35,7 @@ export interface ContainerTabsProps {
 export type DetailTab = 'uptime' | 'logs' | 'requests' | 'traces' | 'metrics' | 'infra';
 
 const TABS: TabItem<DetailTab>[] = [
-  // 첫 탭은 컨테이너의 개요다(G안): 장애 요약 → 업타임(수치 + 90일 띠) → API 요청 → 응답 시간 → 최근 로그 | 이벤트.
+  // 첫 탭은 컨테이너의 개요다(G안): 장애 요약 → 업타임(수치 + 90일 띠) → API 요청 → 응답 시간(HTTP·TCP 체크만) → 최근 로그 | 이벤트.
   { key: 'uptime',   label: '개요' },
   { key: 'requests', label: 'API 요청' },
   { key: 'traces',   label: '트레이스' },
@@ -70,7 +70,8 @@ function UptimeContent({ service, agentId, serviceKey, refreshKey, range, onOpen
     ]}>
       <div className="flex flex-col gap-section">
         <ContainerRequests recent={recent} onOpen={() => onOpenTab('requests')} />
-        <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />
+        {/* 컨테이너 상태만 확인하는 체크는 응답 시간을 재지 않는다. */}
+        {service.checkType !== 'docker' && <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />}
         <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpenLogs={() => onOpenTab('logs')} />
           <AgentFailureHistory agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />

@@ -8,7 +8,7 @@ import (
 )
 
 // checkService performs an uptime check for a service and orchestrates the result:
-// saves the metric, evaluates alert rules, updates incident state, and broadcasts.
+// saves the metric, evaluates alert rules, and updates incident state.
 func (s *Scheduler) checkService(svc *models.Service) {
 	// Re-fetch from DB to ensure we have latest IsActive status
 	service, err := s.serviceRepo.GetByID(svc.ID)
@@ -51,8 +51,7 @@ func (s *Scheduler) checkService(svc *models.Service) {
 	s.record(service, result)
 }
 
-// record saves a check result and runs everything that follows it: alert rules, incident state and
-// the live update.
+// record saves a check result and runs everything that follows it: alert rules and incident state.
 //
 // A check taken during maintenance is tagged so uptime leaves it out. It opens no incident, and when
 // the window silences alerts the rules keep the state they had before it (alerter/silence.go), so a
@@ -72,16 +71,10 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 	}
 
 	threshold := FailureThreshold(service)
-	// Determine status for incident handling and broadcast
-	var status models.ServiceStatus
 	if result.Status == models.CheckStatusSuccess {
-		status = models.StatusHealthy
 		s.handleRecovery(service.ID, threshold)
-	} else {
-		status = models.StatusUnhealthy
-		if maintenance == nil {
-			s.handleFailure(service.ID, result.ErrorMessage, threshold)
-		}
+	} else if maintenance == nil {
+		s.handleFailure(service.ID, result.ErrorMessage, threshold)
 	}
 
 	// Evaluate endpoint alert rules after the incident is opened or resolved, so an alert sent on
@@ -89,18 +82,5 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 	// maintenance silences the check.
 	if s.serviceEvaluator != nil {
 		s.serviceEvaluator.Evaluate(result.CheckedAt, service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt, result.ErrorMessage)
-	}
-
-	// Broadcast update
-	if s.broadcast != nil {
-		s.broadcast(map[string]interface{}{
-			"type": "metric",
-			"data": map[string]interface{}{
-				"serviceId":    service.ID,
-				"status":       string(status),
-				"responseTime": result.ResponseTime,
-				"checkedAt":    result.CheckedAt,
-			},
-		})
 	}
 }

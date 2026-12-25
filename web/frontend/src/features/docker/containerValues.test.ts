@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerLatency, containerOutage, formatMetricValue } from './containerValues';
+import { containerEvent, containerLatency, containerOutage, formatMetricValue } from './containerValues';
 
 describe('containerLatency', () => {
   it('rounds Go durations to whole milliseconds', () => {
@@ -37,6 +37,25 @@ it.each([
   ['docker', 'Up 8 minutes (Paused)', '비정상', 'Up 8 minutes (Paused)'],
   ['docker', undefined, '비정상', undefined],
   ['http', 'dial tcp: refused', '응답 없음', 'dial tcp: refused'],
+  ['http', '컨테이너가 재시작을 반복합니다(15분 동안 6번)', '재시작 반복', '15분 동안 6번'],
 ])('names an outage of a %s check: %s', (checkType, lastError, label, reason) => {
   expect(containerOutage({ checkType, lastError })).toEqual({ label, reason });
+});
+
+// 메시지는 Collector(agent.go)가 보내는 그대로다. 이미 저장된 기록도 같은 모양이다.
+it.each([
+  ['alert_sent', 'payment-worker is down (Exited (137) 2 minutes ago (OOMKilled))', '장애 시작', '멈춤: Exited (137) 2 minutes ago (OOMKilled)'],
+  ['alert_sent', 'sick is down (Up 2 minutes (unhealthy))', '장애 시작', '상태 확인 실패: Up 2 minutes (unhealthy)'],
+  ['alert_sent', 'http://api:8080/health failed: dial tcp: refused', '장애 시작', '응답 없음: dial tcp: refused'],
+  ['alert_sent', 'http://api:8080/health returned status 500 in 12ms', '장애 시작', '응답 없음: HTTP 500'],
+  ['alert_sent', undefined, '장애 시작', '응답 없음'],
+  ['recovery_sent', 'service recovered', '복구', undefined],
+  ['deploy', 'registry.local/api:1.4.2', '배포', 'registry.local/api:1.4.2'],
+])('reads a Collector event as what happened: %s %s', (type, message, label, detail) => {
+  expect(containerEvent({ type, message })).toEqual({ label, detail });
+});
+
+it('reads the host event of a Collector with its own limits', () => {
+  expect(containerEvent({ type: 'alert_sent', targetKey: 'host:metrics', message: 'Host resource threshold exceeded:\nhost cpu 91.0% >= 90.0%\nhost disk 95.5% >= 95.0%' }))
+    .toEqual({ label: '임계값 초과', detail: 'CPU 91.0%(기준 90.0%), 디스크 95.5%(기준 95.0%)' });
 });

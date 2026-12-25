@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Section } from '../../../components/common';
 import { api, type AgentEvent } from '../../../services/api';
 import { formatClock, formatIncidentTime } from '../../../utils/incidentFormat';
+import { containerEvent } from '../../docker/containerValues';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 import { Skeleton } from '../../../components/skeleton';
 
@@ -12,18 +13,14 @@ interface AgentFailureHistoryProps {
   refreshKey?: number;
 }
 
-const EVENT_LABEL: Record<string, string> = {
-  alert_sent: '알림 발송', recovery_sent: '복구 알림', status_change: '상태 변경', deploy: '배포',
-};
-
 // agent.go의 auditEvent 가운데 에이전트 자신의 동작(하트비트, Web 등록·동기화, OTel 설정·게이트웨이).
 const AGENT_INTERNAL = /^(heartbeat|web|otel|telemetry)_/;
 
 const isToday =(iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 /**
- * 컨테이너의 이벤트 타임라인(G안 `장애 타임라인`): 상태 변경, 배포, 알림 발송을 새것부터. 한 줄이 시각 · 이름 · 메시지다.
- * 알림 발송만 보이던 `최근 알림 기록`을 대신한다 — 장애가 언제 시작되고 무엇이 뒤따랐는지가 한 곳에 있다.
+ * 컨테이너의 이벤트 타임라인(G안 `장애 타임라인`): 장애 시작, 복구, 배포를 새것부터. 한 줄이 시각 · 이름 · 까닭이다(`containerEvent`).
+ * 장애가 이어지는 동안 Collector가 되풀이한 기록은 서버가 뺀다. 보낸 알림은 여기 없다: 알림의 발송 이력에 있다.
  */
 export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFailureHistoryProps) {
   const [events, setEvents] = useState<AgentEvent[] | null>(null);
@@ -61,15 +58,16 @@ export function AgentEventRows({ events, target }: {
     <ol className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
       {events.map((event) => {
         const container = target?.(event);
+        const { label, detail } = containerEvent(event);
         return (
           <li key={event.id} className="col-span-2 grid grid-cols-subgrid border-border px-4 cell not-first:border-t">
             <span className="tabular-nums type-caption text-text-faint">{isToday(event.time) ? formatClock(event.time, true) : formatIncidentTime(event.time)}</span>
             <span className="min-w-0">
               <span className={`block wrap-anywhere type-label ${event.type === 'alert_sent' ? 'text-crit-text' : 'text-text'}`}>
                 {container && <>{container.to ? <Link className="link-underline" to={container.to}>{container.name}</Link> : container.name} · </>}
-                {EVENT_LABEL[event.type] ?? event.type}
+                {label}
               </span>
-              {event.message && <span className="block wrap-anywhere type-caption-stack text-text-faint">{event.message}</span>}
+              {detail && <span className="block wrap-anywhere type-caption-stack text-text-faint">{detail}</span>}
             </span>
           </li>
         );

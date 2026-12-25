@@ -40,9 +40,6 @@ type Scheduler struct {
 	// Service rule evaluator for endpoint alert rules
 	serviceEvaluator *alerter.ServiceRuleEvaluator
 
-	// Broadcast function for WebSocket
-	broadcast func(interface{})
-
 	// Canceled by Stop, so a running cleanup ends between two batches.
 	ctx  context.Context
 	stop context.CancelFunc
@@ -72,11 +69,6 @@ func NewScheduler() *Scheduler {
 // SetServiceEvaluator sets the evaluator for endpoint-based alert rules
 func (s *Scheduler) SetServiceEvaluator(e *alerter.ServiceRuleEvaluator) {
 	s.serviceEvaluator = e
-}
-
-// SetBroadcast sets the broadcast function for WebSocket notifications
-func (s *Scheduler) SetBroadcast(fn func(interface{})) {
-	s.broadcast = fn
 }
 
 // Start starts the scheduler with configured services

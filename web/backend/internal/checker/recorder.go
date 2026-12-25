@@ -51,14 +51,6 @@ func (s *Scheduler) handleFailure(serviceID, errorMessage string, threshold int)
 		}
 		s.logRepo.Create(logEntry)
 
-		// Broadcast incident
-		if s.broadcast != nil {
-			s.broadcast(map[string]interface{}{
-				"type": "incident",
-				"data": incident,
-			})
-		}
-
 		log.Printf("Incident created for service %s: %s", serviceID, errorMessage)
 	}
 }

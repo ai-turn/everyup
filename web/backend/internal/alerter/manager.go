@@ -100,8 +100,13 @@ func (m *Manager) Dispatch(notification Notification) {
 	}
 }
 
-// DispatchLogAlertForRule sends a log alert through the channels selected by a rule.
-func (m *Manager) DispatchLogAlertForRule(rule models.AlertRule, serviceID, serviceName, level, message string, metadata map[string]interface{}) {
+// DispatchLogAlertForRule sends a log alert through the channels selected by a rule. A container's log
+// has an agentID and no serviceID.
+func (m *Manager) DispatchLogAlertForRule(rule models.AlertRule, appID, agentID, serviceName, level, message string, metadata map[string]interface{}) {
+	serviceID := appID
+	if agentID != "" {
+		serviceID = agentID + ":" + serviceName
+	}
 	fingerprint := GenerateFingerprint(rule.ID+":"+serviceID, level, message)
 
 	if !m.admit(serviceID, fingerprint) {
@@ -124,6 +129,7 @@ func (m *Manager) DispatchLogAlertForRule(rule models.AlertRule, serviceID, serv
 		Message:     message,
 		Time:        time.Now(),
 		AlertType:   AlertTypeLog,
+		App:         appOf(appID, agentID, serviceName),
 		LogLevel:    level,
 		Metadata:    metadata,
 		Severity:    string(rule.Severity),
@@ -166,6 +172,7 @@ func (m *Manager) DispatchOtelMetricAlertForRule(rule models.AlertRule, serviceI
 		Criterion:   limit,
 		Time:        time.Now(),
 		AlertType:   AlertTypeOtelMetric,
+		App:         appOf(serviceID, agentID, serviceName),
 		Metric:      metricName,
 		Value:       value,
 		Threshold:   rule.Threshold,
@@ -182,7 +189,11 @@ func (m *Manager) DispatchOtelMetricAlertForRule(rule models.AlertRule, serviceI
 
 // DispatchApiRequestAlertForRule sends an API request alert through channels selected by a rule.
 // statusCode is compared against rule.Threshold via rule.Operator at the call site.
-func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, serviceID, serviceName, method, path string, statusCode int, durationMs float64) {
+func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, appID, agentID, serviceName, method, path string, statusCode int, durationMs float64) {
+	serviceID := agentID
+	if appID != "" {
+		serviceID = appID
+	}
 	// Per-(rule, service, status_code, method, path) dedup so identical repeated failures collapse,
 	// but distinct paths/methods still alert independently. The name tells the containers of one
 	// Docker Collector apart: they share its ID as serviceID.
@@ -214,6 +225,7 @@ func (m *Manager) DispatchApiRequestAlertForRule(rule models.AlertRule, serviceI
 		Criterion:   criterion(rule),
 		Time:        time.Now(),
 		AlertType:   AlertTypeApiRequest,
+		App:         appOf(appID, agentID, serviceName),
 		Metric:      string(models.AlertMetricApiStatus),
 		Value:       float64(statusCode),
 		Threshold:   rule.Threshold,

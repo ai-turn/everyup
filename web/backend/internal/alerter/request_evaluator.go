@@ -185,6 +185,7 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 	if n != nil {
 		n.RuleID = rule.ID
 		n.AlertType = AlertTypeApiRequest
+		n.App = RuleApp(&rule)
 		n.ServiceID = filter.ServiceID
 		n.ServiceName = target
 		n.ServerKey = targetID

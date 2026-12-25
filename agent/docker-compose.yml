@@ -6,7 +6,7 @@
 # The Web UI now provides the preferred one-line, one-time-code installer.
 # For a manual installation (Docker Compose 2.23.1+ required):
 #   mkdir everyup-agent && cd everyup-agent
-#   curl -O https://raw.githubusercontent.com/ai-turn/everyup/main/agent/docker-compose.yml
+#   curl -fO https://raw.githubusercontent.com/ai-turn/everyup/main/agent/docker-compose.yml
 #   # edit this compose file: set EVERYUP_WEB_BASE_URL and EVERYUP_AGENT_API_KEY
 #   docker compose up -d
 # =============================================================================

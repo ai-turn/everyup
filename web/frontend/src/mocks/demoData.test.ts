@@ -158,7 +158,7 @@ test('container rollup, response time and events agree with each container', () 
       expect(day.date).toBe(days[0][i].date);
       expect(day.totalChecks - day.healthyChecks).toBe(days.reduce((sum, rows) => sum + rows[i].totalChecks - rows[i].healthyChecks, 0));
     });
-    for (const row of mine.filter(service => service.healthy)) {
+    for (const row of mine.filter(service => service.healthy && service.checkType !== 'docker')) {
       const points = mockRouter<ServiceHistoryPoint[]>(`/agents/${agentId}/services/${encodeURIComponent(row.key)}/history?range=24h`).filter(point => point.latencyMs > 0);
       const mean = points.reduce((sum, point) => sum + point.latencyMs, 0) / points.length;
       expect(Math.abs(mean / parseFloat(row.lastLatency!) - 1), row.name).toBeLessThan(0.15);
@@ -168,7 +168,7 @@ test('container rollup, response time and events agree with each container', () 
     for (const row of mine) expect(row.outageSec, row.name).toBe(incidents.find(incident => incident.active && incident.key === row.key)?.durationSec);
     for (const event of mockRouter<AgentEvent[]>(`/agents/${agentId}/events`)) {
       const at = Date.parse(event.time);
-      const times = incidents.filter(row => row.serviceName === event.serviceName).map(row => Date.parse(event.message?.includes('unhealthy') ? row.startedAt : row.endedAt ?? ''));
+      const times = incidents.filter(row => row.serviceName === event.serviceName).map(row => Date.parse(event.type === 'alert_sent' ? row.startedAt : row.endedAt ?? ''));
       expect(times.some(time => Math.abs(time - at) < 5000), event.message).toBe(true);
     }
   }

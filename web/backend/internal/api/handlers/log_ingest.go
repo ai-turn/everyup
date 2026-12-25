@@ -106,11 +106,7 @@ func (h *LogIngestHandler) evaluateLogAlerts(serviceID, agentID string, entries 
 		if !logRuleMatches(rule, entry.Level) {
 			return
 		}
-		alertServiceID := serviceID
-		if agentID != "" {
-			alertServiceID = agentID + ":" + entry.ServiceName
-		}
-		go h.alertManager.DispatchLogAlertForRule(rule, alertServiceID, entry.ServiceName, string(entry.Level), entry.Message, metadata[i])
+		go h.alertManager.DispatchLogAlertForRule(rule, serviceID, agentID, entry.ServiceName, string(entry.Level), entry.Message, metadata[i])
 	})
 }
 
