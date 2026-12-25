@@ -29,14 +29,23 @@ type Target struct {
 	StatusText  string // Docker status line ("Up 2 hours", "Exited (137) 2m ago")
 }
 
+// Down is the one judgement of a container: it is not running, or its own HEALTHCHECK fails. Docker
+// puts that in the status line ("Up 8 minutes (unhealthy)"), so it costs no inspect call. A check still
+// in its start period reads "(health: starting)" and is not down.
+func (t Target) Down() bool {
+	return t.State != "running" || strings.HasSuffix(t.StatusText, "(unhealthy)")
+}
+
 // ContainerMeta is per-container provenance for the service header: the image
-// reference (with tag), how many times the container has restarted, and when it
-// last started (the UI derives uptime from StartedAt). Image comes from the
-// cheap list call; restart count and start time require a per-container inspect.
+// reference (with tag), how many times the container has restarted, when it
+// last started (the UI derives uptime from StartedAt), and whether it last stopped
+// for lack of memory. Image comes from the cheap list call; the rest requires a
+// per-container inspect.
 type ContainerMeta struct {
 	Image        string
-	RestartCount int
+	RestartCount int // summed over the replicas of a service, so that it only rises when one restarts
 	StartedAt    time.Time
+	OOMKilled    bool
 }
 
 type DockerLogLine struct {
@@ -99,17 +108,26 @@ func (c *DockerClient) ContainerMetaMap(ctx context.Context) (map[string]Contain
 		return nil, err
 	}
 	metas := make(map[string]ContainerMeta, len(containers))
+	unknown := map[string]bool{} // a replica's count is missing this time: no start time says so to Web
 	for _, container := range containers {
 		key := stableServiceKey(container.ID, containerName(container), container.Labels)
-		meta := ContainerMeta{Image: container.Image}
+		meta := ContainerMeta{Image: container.Image, RestartCount: metas[key].RestartCount, OOMKilled: metas[key].OOMKilled}
 		if inspect, err := c.containerInspect(ctx, container.ID); err == nil {
-			meta.RestartCount = inspect.RestartCount
+			meta.RestartCount += inspect.RestartCount
+			meta.OOMKilled = meta.OOMKilled || inspect.State.OOMKilled
 			// A never-started container reports "0001-01-01T00:00:00Z"; parse
 			// leaves StartedAt as the zero time, which the UI treats as "no uptime".
 			if started, perr := time.Parse(time.RFC3339Nano, inspect.State.StartedAt); perr == nil {
 				meta.StartedAt = started
 			}
+		} else {
+			unknown[key] = true
 		}
+		metas[key] = meta
+	}
+	for key := range unknown {
+		meta := metas[key]
+		meta.StartedAt = time.Time{}
 		metas[key] = meta
 	}
 	return metas, nil
@@ -119,6 +137,7 @@ type dockerInspectResponse struct {
 	RestartCount int `json:"RestartCount"`
 	State        struct {
 		StartedAt string `json:"StartedAt"`
+		OOMKilled bool   `json:"OOMKilled"`
 	} `json:"State"`
 }
 

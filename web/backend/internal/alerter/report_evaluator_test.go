@@ -304,6 +304,84 @@ func TestContainerDown_LeavesOutWhatIsNotAnOutage(t *testing.T) {
 	f.want("stopped before the rule existed")
 }
 
+// restarts reports name running with these restart counts, one sync each. count < 0 is a sync whose
+// inspect failed: no start time and no count.
+func (f *containerFixture) restarts(name string, counts ...int) {
+	f.t.Helper()
+	for _, count := range counts {
+		f.at = f.at.Add(30 * time.Second)
+		svc := models.AgentService{Key: "c:" + name, Name: name, CheckType: "docker", Healthy: true, Seen: true}
+		if count >= 0 {
+			svc.RestartCount, svc.StartedAt = count, f.at
+		}
+		synced := []models.AgentService{svc}
+		if err := database.NewAgentRepository().UpsertServices("agent-a", f.at, synced); err != nil {
+			f.t.Fatal(err)
+		}
+		f.e.EvaluateAgent("agent-a", svc.Key, name, synced[0].Healthy, 0, 0, synced[0].LastError)
+	}
+}
+
+// A container that crashes under a restart policy is up at every check.
+func TestContainerDown_RestartLoop(t *testing.T) {
+	const loop, up = "컨테이너가 재시작을 반복합니다(15분 동안 5번)", "컨테이너가 정상으로 돌아왔습니다"
+	same := func(count, n int) (out []int) {
+		for ; n > 0; n-- {
+			out = append(out, count)
+		}
+		return out
+	}
+
+	f := newContainerFixture(t)
+	f.restarts("web", 7, 7, 8, 8, 9)
+	f.want("two rises, and seven restarts from before it was watched")
+	f.restarts("web", 9, 10, 11, 12)
+	f.want("restarts for the third sync, seen down by three checks", loop)
+	eventually(t, "the rules list shows it firing", func() bool { return ruleFiringSince(t, "preset-container-down") != nil })
+
+	f.start() // a Web restart neither repeats the alert nor calls it recovered
+	f.restarts("web", 13, -1, 13, 13)
+	f.want("after a Web restart", loop)
+	f.restarts("web", same(13, 24)...)
+	f.want("still three rises within 15 minutes", loop)
+	f.restarts("web", 13)
+	f.want("quiet since", loop, up)
+
+	// Fixed by hand: the new container, or docker restart, starts from zero.
+	f.sent = nil
+	f.restarts("web", 14, 15, 16, 17, 18)
+	f.want("again", "컨테이너가 재시작을 반복합니다(15분 동안 5번)")
+	f.restarts("web", 0)
+	f.want("recreated", loop, up)
+}
+
+func TestContainerDown_LeavesOutOrdinaryRestarts(t *testing.T) {
+	f := newContainerFixture(t)
+	f.restarts("web", 0, 0, 0, 0, 0, 0, 0)
+	f.want("deployed or restarted by hand each time")
+	f.restarts("web", 6, 7, 7, 7, 7, 7)
+	f.want("waited for its database, then ran")
+	f.restarts("web", 0, -1, 7, -1, 14, -1, 21, 21, 21, 21)
+	f.want("counts next to a failed inspect")
+	f.at = f.at.Add(time.Hour)
+	f.restarts("web", 40)
+	f.at = f.at.Add(time.Hour)
+	f.restarts("web", 80, 81, 82, 82, 82, 82)
+	f.want("restarts while nobody watched")
+
+	// Retried until its database answered, then finished: the alert ends with it.
+	f.restarts("migrate", 0, 1, 2, 3, 4, 5)
+	f.want("migration keeps failing", "컨테이너가 재시작을 반복합니다(15분 동안 5번)")
+	f.sync("migrate", "Exited (0) 5 seconds ago", 1)
+	f.want("migration finished", "컨테이너가 재시작을 반복합니다(15분 동안 5번)", "컨테이너가 종료됐습니다(종료 코드 0)")
+
+	f.sent = nil
+	f.sync("sick", "", 1)
+	f.sync("sick", "Up 8 minutes (unhealthy)", 3)
+	f.sync("sick", "Exited (0) 5 seconds ago", 3)
+	f.want("failing its health check, then docker stop", "컨테이너 상태가 비정상입니다: Up 8 minutes (unhealthy)", "컨테이너가 종료됐습니다(종료 코드 0)")
+}
+
 // One outage, one alert: the rule leaves monitors to their own rules, and containers that an HTTP
 // status rule already covers to that rule.
 func TestContainerDown_DoesNotRepeatOtherRules(t *testing.T) {

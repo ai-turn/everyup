@@ -196,7 +196,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 				Severity:    "info",
 				Recovered:   true,
 				StatusCode:  statusCode,
-				Message:     uptimeRecoverySentence(rule.Metric, reported, statusCode),
+				Message:     uptimeRecoverySentence(rule.Metric, reported, statusCode, reason),
 				Criterion:   condition,
 				Time:        time.Now(),
 			}
@@ -274,10 +274,13 @@ func (e *ServiceRuleEvaluator) EvaluateAgent(agentID, serviceKey, serviceName st
 			down, reason := 0, ""
 			if !healthy {
 				var alerts bool
-				if reason, alerts = e.containerOutage(rule, rules, agentID, serviceKey); !alerts {
+				reason, alerts = e.containerOutage(rule, rules, agentID, serviceKey)
+				if !alerts && !models.ExitedNormally(reason) {
 					continue // keep the state: a container that is down has not recovered
 				}
-				down = 1
+				if alerts {
+					down = 1
+				}
 			}
 			e.evaluateRule(rule, agentID+"/"+serviceKey, serviceName, statusCode, ruleStatus, down, silent, reason)
 		default:
@@ -298,8 +301,8 @@ func (e *ServiceRuleEvaluator) containerOutage(rule models.AlertRule, rules []mo
 		log.Printf("[ServiceEvaluator] Failed to read the outage of %s/%s: %v", agentID, key, err)
 		return "", false
 	}
-	if !wasUp || since.Before(rule.CreatedAt) || strings.HasPrefix(reason, "Exited (0)") {
-		return "", false
+	if !wasUp || since.Before(rule.CreatedAt) || models.ExitedNormally(reason) {
+		return reason, false
 	}
 	if rule.AgentID == nil {
 		for _, r := range rules {

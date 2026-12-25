@@ -243,7 +243,7 @@ An alert is sent when an enabled rule's condition is met. Two rules are on from 
 server and add one channel, alerts arrive without creating a rule:
 
 - **서버 보고 끊김** (Server stopped reporting): a server's Collector has not reported for 5 minutes. [Details](#no-report)
-- **컨테이너 중지** (Container down): a running container stopped or became unhealthy. [Details](#container-down)
+- **컨테이너 중지** (Container down): a running container stopped, fails its health check, or keeps restarting. [Details](#container-down)
 
 Outages of an uptime monitor are sent by [the monitor's own rule](./uptime-monitors#alerts), created along with it.
 
@@ -289,9 +289,25 @@ The server screen changes to **확인 필요** (Needs attention) earlier, after 
 ### Container down {#container-down}
 
 The rule alerts once when a container shown as **장애** (Down) on screen stays that way for 3 checks in a row, and sends a
-recovery when it is healthy again. You can change the count in the rule. It does not apply to uptime monitors. These do not alert:
+recovery when it is healthy again. You can change the count in the rule. It does not apply to uptime monitors. A container is down
+in any of these cases:
 
-- Containers that were already stopped when first connected, or that stopped before the rule was created
+| Down | How it is judged | Example of the reason in the alert |
+| --- | --- | --- |
+| Stopped | The container is not running. | `Exited (137) About a minute ago (OOMKilled)` |
+| Failing health check | The `HEALTHCHECK` set in the image or in Compose fails and Docker marks the container `unhealthy`. It counts as healthy during `start_period`. | `Up 8 minutes (unhealthy)` |
+| Restart loop | In 15 minutes, at least 3 checks saw the restart count rise. Only restarts by the restart policy count. | `컨테이너가 재시작을 반복합니다(15분 동안 6번)` (keeps restarting, 6 times in 15 minutes) |
+
+- `(OOMKilled)` at the end of the reason means the container ran out of memory. Exit code 137 alone does not tell it from `docker kill`. It is missing when Docker itself did not record the out-of-memory kill.
+- After a restart loop stops, the recovery follows within 15 minutes. Recreating the container or running `docker restart` starts the count
+  over, so the next check sends the recovery.
+- If a container that alerted ends with exit code 0, the message is `컨테이너가 종료됐습니다(종료 코드 0)` (exited with code 0) instead of a recovery.
+- Failing health checks and `(OOMKilled)` need a Docker Collector version that has this feature. After you upgrade Web,
+  [upgrade the Docker Collector](./upgrade-uninstall#upgrade-bundle) too.
+
+These do not alert:
+
+- Containers that have never been healthy since they were first connected or started, or that stopped before the rule was created
 - Containers that ended with exit code 0 (`Exited (0)`), such as a migration that finished its job. A server program you
   stop by hand can also exit with 0; to be alerted on that too, create an **HTTP 상태** (HTTP status) rule for that container.
 - Containers that are gone from the list (removed)
