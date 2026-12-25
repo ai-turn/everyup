@@ -45,13 +45,16 @@ type Scheduler struct {
 	stop context.CancelFunc
 }
 
+// cronParser reads the schedules here: six fields, seconds first.
+var cronParser = cron.NewParser(cron.Second | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
+
 // NewScheduler creates a new scheduler
 func NewScheduler() *Scheduler {
 	ctx, stop := context.WithCancel(context.Background())
 	return &Scheduler{
 		ctx:             ctx,
 		stop:            stop,
-		cron:            cron.New(cron.WithSeconds()),
+		cron:            cron.New(cron.WithParser(cronParser)),
 		entries:         make(map[string]cron.EntryID),
 		httpChecker:     NewHTTPChecker(),
 		tcpChecker:      NewTCPChecker(),
@@ -84,6 +87,11 @@ func (s *Scheduler) Start(services []config.ServiceConfig) error {
 		return err
 	}
 
+	// Before the checks start: once they run, an incident still open is a real one.
+	if err := s.incidentRepo.CloseRecovered(); err != nil {
+		log.Printf("Failed to close the incidents left open: %v", err)
+	}
+
 	for _, svc := range allServices {
 		if svc.IsActive {
 			service := svc // Create local copy
@@ -91,8 +99,7 @@ func (s *Scheduler) Start(services []config.ServiceConfig) error {
 		}
 	}
 
-	// Schedule cleanup job (run daily at midnight)
-	s.cron.AddFunc("0 0 0 * * *", s.cleanup)
+	s.cron.AddFunc(cleanupSpec, s.cleanup)
 
 	s.cron.Start()
 	log.Printf("Scheduler started with %d services", len(allServices))

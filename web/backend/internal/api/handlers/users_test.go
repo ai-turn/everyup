@@ -408,3 +408,15 @@ func TestLoginLockout(t *testing.T) {
 		t.Fatalf("login failure audit rows = %d, want 2", failed)
 	}
 }
+
+// bcrypt takes 72 bytes. A longer password is an input error on every route that sets one, not a 500.
+func TestPasswordOver72BytesIsAnInputError(t *testing.T) {
+	ts := setupTestServer(t)
+	long := strings.Repeat("가", 24) + "a" // 73 bytes, 25 characters
+	if resp, got := ts.doRequest(t, "POST", "/api/v1/auth/setup", map[string]string{"username": "admin", "password": long}); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("setup: status %d %s, want 400", resp.StatusCode, got.Data)
+	}
+	if resp, got := ts.doRequest(t, "POST", "/api/v1/auth/setup", map[string]string{"username": "admin", "password": long[:72]}); resp.StatusCode >= 300 {
+		t.Errorf("setup with 72 bytes: status %d %s", resp.StatusCode, got.Data)
+	}
+}

@@ -14,8 +14,10 @@ import { usePasswordForm } from './usePasswordForm';
 import { TriangleAlert, X } from 'lucide-react';
 
 /** 한 칸짜리 결정의 대화 상자 틀(역할 바꾸기, 링크, 비밀번호 변경). 점검 시간 창과 같은 모양이다. */
-export function UserDialog({ title, description, onClose, onDismiss = onClose, busy, footer, children, onSubmit }: {
+export function UserDialog({ title, danger, description, onClose, onDismiss = onClose, busy, footer, children, onSubmit }: {
   title: string; onClose: () => void; busy?: boolean; footer: ReactNode; children: ReactNode;
+  /** 되돌릴 수 없는 일. 제목 앞에 ConfirmDialog와 같은 경고 아이콘을 둔다. */
+  danger?: boolean;
   /** 본문 첫 문단. 창을 열면 제목과 함께 읽히도록 `aria-describedby`로 잇는다(ConfirmDialog와 같다). */
   description?: ReactNode;
   /**
@@ -32,7 +34,10 @@ export function UserDialog({ title, description, onClose, onDismiss = onClose, b
   useModalDialog(true, ref);
   const body = <>
     <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-      <h2 id={`${id}-title`} className="type-section-title text-text">{title}</h2>
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        {danger && <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-crit-bg"><TriangleAlert size={20} className="-translate-y-px text-crit-text" /></span>}
+        <h2 id={`${id}-title`} className="type-section-title text-text">{title}</h2>
+      </div>
       {/* ✕의 글리프가 본문 글자 열 끝에 오도록 버튼의 안쪽 여백만큼 밖으로 뺀다. */}
       <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onDismiss} disabled={busy} />
     </div>

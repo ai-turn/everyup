@@ -22,66 +22,82 @@ func FailureThreshold(service *models.Service) int {
 	return 3
 }
 
-// handleFailure increments the failure counter and creates an incident + log entry
-// once the consecutive-failure threshold is reached.
+// handleFailure counts the failure and, from the threshold on, opens an incident with its log entry
+// unless one is already open. The database says so, not the count: the count restarts at 0 with the
+// process, and the threshold can change while an incident is open.
 func (s *Scheduler) handleFailure(serviceID, errorMessage string, threshold int) {
 	s.mu.Lock()
 	s.failureCounts[serviceID]++
 	count := s.failureCounts[serviceID]
 	s.mu.Unlock()
-
-	// Create incident after consecutive failures
-	if count == threshold {
-		incident := &models.Incident{
-			ServiceID: serviceID,
-			Type:      models.IncidentTypeDown,
-			Message:   errorMessage,
-			StartedAt: time.Now(),
-		}
-		if err := s.incidentRepo.Create(incident); err != nil {
-			log.Printf("Failed to create incident for %s: %v", serviceID, err)
-		}
-
-		// Log error
-		logEntry := &models.Log{
-			ServiceID: serviceID,
-			Level:     models.LogLevelError,
-			Message:   fmt.Sprintf("Service down: %s", errorMessage),
-			CreatedAt: time.Now(),
-		}
-		s.logRepo.Create(logEntry)
-
-		log.Printf("Incident created for service %s: %s", serviceID, errorMessage)
+	if count < threshold {
+		return
 	}
+
+	opened, err := s.incidentRepo.Open(&models.Incident{
+		ServiceID: serviceID,
+		Type:      models.IncidentTypeDown,
+		Message:   errorMessage,
+		StartedAt: time.Now(),
+	})
+	if err != nil {
+		log.Printf("Failed to create incident for %s: %v", serviceID, err)
+		return
+	}
+	if !opened {
+		return
+	}
+	s.logRepo.Create(&models.Log{
+		ServiceID: serviceID,
+		Level:     models.LogLevelError,
+		Message:   fmt.Sprintf("Service down: %s", errorMessage),
+		CreatedAt: time.Now(),
+	})
+	log.Printf("Incident created for service %s: %s", serviceID, errorMessage)
 }
 
-// handleRecovery resets the failure counter and resolves any open incident.
-func (s *Scheduler) handleRecovery(serviceID string, threshold int) {
+// handleRecovery resets the failure counter and resolves any open incident. A normal check only
+// reads: it looks for an open incident and writes nothing when there is none.
+func (s *Scheduler) handleRecovery(serviceID string) {
 	s.mu.Lock()
-	previousCount := s.failureCounts[serviceID]
 	s.failureCounts[serviceID] = 0
 	s.mu.Unlock()
 
-	// Resolve incident if there was one
-	if previousCount >= threshold {
-		if err := s.incidentRepo.Resolve(serviceID); err != nil {
-			log.Printf("Failed to resolve incident for %s: %v", serviceID, err)
-		}
-
-		// Log recovery
-		logEntry := &models.Log{
-			ServiceID: serviceID,
-			Level:     models.LogLevelInfo,
-			Message:   "Service recovered",
-			CreatedAt: time.Now(),
-		}
-		s.logRepo.Create(logEntry)
-
-		log.Printf("Service %s recovered", serviceID)
+	open, err := s.incidentRepo.OpenForService(serviceID)
+	if err != nil {
+		log.Printf("Failed to read the open incident of %s: %v", serviceID, err)
+		return
 	}
+	if open == nil {
+		return
+	}
+	if err := s.incidentRepo.Resolve(serviceID); err != nil {
+		log.Printf("Failed to resolve incident for %s: %v", serviceID, err)
+		return
+	}
+	s.logRepo.Create(&models.Log{
+		ServiceID: serviceID,
+		Level:     models.LogLevelInfo,
+		Message:   "Service recovered",
+		CreatedAt: time.Now(),
+	})
+	log.Printf("Service %s recovered", serviceID)
 }
 
-// cleanup deletes what is past its retention. Runs daily at midnight via the cron scheduler. A table
+// cleanupSpec runs the cleanup daily at midnight in the server's zone.
+const cleanupSpec = "0 0 0 * * *"
+
+// NextCleanup is when the first cleanup after now runs, for the settings screen to say when
+// shortening a retention deletes data.
+func NextCleanup(now time.Time) time.Time {
+	schedule, err := cronParser.Parse(cleanupSpec)
+	if err != nil { // cannot happen: the spec is a constant
+		return time.Time{}
+	}
+	return schedule.Next(now)
+}
+
+// cleanup deletes what is past its retention. Runs on cleanupSpec. A table
 // that fails is logged and leaves the others; once Stop cancels ctx, the rest waits for the next run.
 func (s *Scheduler) cleanup() {
 	cfg := config.Get()

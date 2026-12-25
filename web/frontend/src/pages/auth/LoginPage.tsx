@@ -6,6 +6,7 @@ import { Field } from '../../features/alerts/components/FormLayout'
 import { ApiError, getErrorMessage } from '../../utils/errors'
 import { request } from '../../services/api/base'
 import { safeReturnPath } from '../../utils/loginReturn'
+import { passwordError } from '../../features/users/passwordRule'
 import { useDataFetch } from '../../hooks/useDataFetch'
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { AuthAlert, AuthCard, AuthLoader } from './AccountLinkPage'
@@ -55,7 +56,7 @@ export function LoginPage() {
     // 브라우저 기본 검증(말풍선) 대신 입력 아래에 오류를 둔다(폼은 noValidate, UI/UX 점검 A5).
     const errors = {
       username: username.trim() ? undefined : '로그인 ID를 입력하세요',
-      password: !password ? '비밀번호를 입력하세요' : needsSetup && password.length < 8 ? '비밀번호를 8자 이상 입력하세요' : undefined,
+      password: !password ? '비밀번호를 입력하세요' : needsSetup ? passwordError(password) : undefined,
     }
     setFieldErrors(errors)
     if (errors.username || errors.password) {

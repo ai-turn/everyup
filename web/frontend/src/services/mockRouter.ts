@@ -812,10 +812,20 @@ function mockLogPatterns(scenario: MockScenario, agentId: string, serverId = '')
 }
 
 const mockAppSettings: AppSettings = {
-  alerts: { consecutiveFailures: 3, ackNotify: true },
-  retention: { metrics: '30d', logs: '3d', auditDays: 90 },
+  alerts: { consecutiveFailures: 3, ackNotify: true, followingRules: 0 },
+  retention: { metrics: '30d', logs: '3d', apiRequestsDays: 14, spansDays: 7, otelMetricsDays: 7, systemMetrics: '7d', auditDays: 90, nextCleanupAt: '' },
   system: { collectInterval: 30, runningCollectInterval: 30 },
 };
+
+/** 연속 실패 설정과 같은 횟수를 쓰는 다운 규칙(서버의 followsFailureCount와 같은 조건). */
+const followsFailureCount = (rule: AlertRule) => rule.type === 'service' && rule.metric === 'http_status' && Math.max(rule.duration, 1) === mockAppSettings.alerts.consecutiveFailures
+  && mockUptimeMonitors.find(({ id }) => id === rule.serviceId)?.type !== 'push';
+
+function mockSettings(): AppSettings {
+  mockAppSettings.alerts.followingRules = mockAlertRules.filter(followsFailureCount).length;
+  mockAppSettings.retention.nextCleanupAt = new Date(new Date().setHours(24, 0, 0, 0)).toISOString();
+  return mockAppSettings;
+}
 
 const mockLatencyHistory = (base: number, swing: number) =>
   Array.from({ length: 24 }, (_, index) => Math.round(base + swing * Math.sin(index / 3) + (index % 5) * 2));
@@ -1710,10 +1720,12 @@ function alertMock(endpoint: string, method: string, body?: BodyInit | null): un
   }
   if (method === 'PUT' && endpoint === '/settings') {
     const input = parseBody<Partial<AppSettings>>(body);
+    const following = mockAlertRules.filter(followsFailureCount);
     Object.assign(mockAppSettings.alerts, input.alerts);
+    for (const rule of following) rule.duration = mockAppSettings.alerts.consecutiveFailures;
     Object.assign(mockAppSettings.retention, input.retention);
     Object.assign(mockAppSettings.system, input.system);
-    return mockAppSettings;
+    return mockSettings();
   }
   return NO_ROUTE;
 }
@@ -2368,7 +2380,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     return { items, total, limit: Number(query.get('limit') ?? 100), offset: Number(query.get('offset') ?? 0) } as T;
   }
 
-  if (endpoint.startsWith('/settings')) return mockAppSettings as T;
+  if (endpoint.startsWith('/settings')) return mockSettings() as T;
 
   missingRoute(method, endpoint);
 }

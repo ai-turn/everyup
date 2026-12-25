@@ -66,7 +66,7 @@ The list shows the name and prefix (`eu_a1b2…9xyz`), scope, expiry, last use (
 
 - **Disabling** or **deleting** a user revokes every token that user created. The confirmation says how
   many. Enabling the user again does not bring the tokens back.
-- **계정 초기화** (Account reset) deletes every token.
+- **모든 계정 삭제** (Delete all accounts) in **환경 설정** (Settings) deletes every token.
 
 ## Security notes
 

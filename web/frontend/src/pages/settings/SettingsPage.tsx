@@ -5,7 +5,13 @@ import { getErrorMessage } from '../../utils/errors';
 import { useAuth } from '../../contexts/AuthContext';
 import { api, type AppSettings } from '../../services/api';
 import { SettingsView, type SaveSetting } from '../../features/settings/components/SettingsView';
-import { planSettingSave } from '../../features/settings/settingsSave';
+import { settingPatch } from '../../features/settings/settingsSave';
+
+const withDefaults = (s: AppSettings): AppSettings => ({
+  ...s,
+  alerts: { ...s.alerts, ackNotify: s.alerts.ackNotify ?? true },
+  retention: { ...s.retention, auditDays: s.retention.auditDays ?? 90 },
+});
 
 export function SettingsPage() {
   const { logout } = useAuth();
@@ -20,12 +26,7 @@ export function SettingsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const s = await api.getSettings();
-      setSettings({
-        ...s,
-        alerts: { ...s.alerts, ackNotify: s.alerts.ackNotify ?? true },
-        retention: { ...s.retention, auditDays: s.retention.auditDays ?? 90 },
-      });
+      setSettings(withDefaults(await api.getSettings()));
       setLoadError(null);
     } catch (error) {
       setLoadError(getErrorMessage(error));
@@ -35,12 +36,10 @@ export function SettingsPage() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  // 바꾼 필드만 보내고(서버가 나머지를 그대로 둔다), 저장된 뒤에만 화면 값을 바꾼다. 실패는 그 줄이 보인다.
+  // 바꾼 필드만 보내고(서버가 나머지를 그대로 둔다), 저장된 뒤에만 응답으로 화면 값을 바꾼다(함께 바뀔 규칙 수도 새로 온다). 실패는 그 줄이 보인다.
   const save: SaveSetting = async (key, value) => {
-    const plan = planSettingSave(settings, key, value);
-    if (!plan) return;
-    await api.updateSettings(plan.patch);
-    setSettings((s) => planSettingSave(s, key, value)?.next ?? s);
+    const patch = settingPatch(settings, key, value);
+    if (patch) setSettings(withDefaults(await api.updateSettings(patch)));
   };
 
   const reset = async () => {

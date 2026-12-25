@@ -634,6 +634,28 @@ func (r *AlertRuleRepository) DeleteUptimeRulesForMonitor(monitorID string) erro
 	return err
 }
 
+// followsFailureCount selects the uptime down rules that use the failure count of the settings
+// (argument: that count). Left out are rules with their own count and those of a push monitor, whose
+// single miss is already an outage. A duration under 1 counts as 1, as the evaluator reads it.
+const followsFailureCount = `type = 'service' AND metric = 'http_status' AND MAX(duration, 1) = ?
+	AND NOT EXISTS (SELECT 1 FROM services s WHERE s.id = alert_rules.service_id AND s.type = 'push')`
+
+// CountFollowingFailureCount is how many rules MoveFailureCount would change.
+func (r *AlertRuleRepository) CountFollowingFailureCount(count int) (n int, err error) {
+	err = DB.QueryRow(`SELECT COUNT(*) FROM alert_rules WHERE `+followsFailureCount, count).Scan(&n)
+	return n, err
+}
+
+// MoveFailureCount gives the rules that follow the failure count the new one, in the transaction
+// that saves it. It returns how many changed.
+func (r *AlertRuleRepository) MoveFailureCount(tx *sql.Tx, from, to int) (int64, error) {
+	result, err := tx.Exec(`UPDATE alert_rules SET duration = ?, updated_at = ? WHERE `+followsFailureCount, to, time.Now(), from)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 // SetEnabled updates the is_enabled flag for an alert rule.
 func (r *AlertRuleRepository) SetEnabled(id string, isEnabled bool) error {
 	enabled := 0

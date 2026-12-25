@@ -1,12 +1,17 @@
 import type { AppSettings, SettingsPatch } from '../../services/api';
 import { AUDIT_RETENTION_DAYS } from '../audit/auditDisplay';
-import { formatDuration } from '../../utils/incidentFormat';
+import { topicParticle } from '../incidents/ackText';
+import { formatClock, formatDuration } from '../../utils/incidentFormat';
 import { retentionDays, retentionLabel } from './retentionLabel';
 
 /** 환경 설정 첫 화면에서 저장하는 값 하나하나와 그 값이 든 묶음. */
 const GROUP = {
   metrics: 'retention',
   logs: 'retention',
+  apiRequestsDays: 'retention',
+  spansDays: 'retention',
+  otelMetricsDays: 'retention',
+  systemMetrics: 'retention',
   auditDays: 'retention',
   collectInterval: 'system',
   consecutiveFailures: 'alerts',
@@ -16,6 +21,10 @@ const GROUP = {
 export interface SettingValues {
   metrics: string;
   logs: string;
+  apiRequestsDays: number;
+  spansDays: number;
+  otelMetricsDays: number;
+  systemMetrics: string;
   auditDays: number;
   collectInterval: number;
   consecutiveFailures: number;
@@ -34,16 +43,12 @@ export function readSetting<K extends SettingKey>(settings: AppSettings, key: K)
 export const isFromEnv = (settings: AppSettings, key: SettingKey) => settings.fromEnv?.includes(`${GROUP[key]}.${key}`) ?? false;
 
 /**
- * 값 하나를 바꿀 때 보낼 패치와, 저장된 뒤 화면에 그릴 값.
- * 패치에는 바꾼 필드만 든다: 옆 필드를 화면 값으로 함께 보내면, 그 값이 서버와 다를 때(조회 실패 뒤 기본값 등) 실제 설정을 덮어쓴다.
+ * 값 하나를 바꿀 때 보낼 패치.
+ * 바꾼 필드만 든다: 옆 필드를 화면 값으로 함께 보내면, 그 값이 서버와 다를 때(조회 실패 뒤 기본값 등) 실제 설정을 덮어쓴다.
  * 서버 값을 한 번도 받지 못했으면(`base`가 null) 아무것도 저장하지 않는다.
  */
-export function planSettingSave<K extends SettingKey>(base: AppSettings | null, key: K, value: SettingValues[K]) {
-  if (!base) return null;
-  const group = GROUP[key];
-  const patch = { [group]: { [key]: value } } as SettingsPatch;
-  const next = { ...base, [group]: { ...base[group], [key]: value } } as AppSettings;
-  return { patch, next };
+export function settingPatch<K extends SettingKey>(base: AppSettings | null, key: K, value: SettingValues[K]): SettingsPatch | null {
+  return base && { [GROUP[key]]: { [key]: value } };
 }
 
 /**
@@ -51,15 +56,20 @@ export function planSettingSave<K extends SettingKey>(base: AppSettings | null, 
  * (checker/recorder.go cleanup). 키는 호환을 위해 그대로 둔다.
  */
 export const SETTING_LABEL: Record<SettingKey, string> = {
-  collectInterval: 'EveryUp 서버 수집 주기',
-  consecutiveFailures: '장애로 기록할 연속 실패',
-  ackNotify: '장애를 확인하면 채널에 알리기',
+  consecutiveFailures: '업타임 장애로 기록할 연속 실패',
+  ackNotify: '누가 장애를 확인했는지 채널에 알리기',
+  collectInterval: 'EveryUp이 설치된 서버의 CPU·메모리 수집 주기',
   metrics: '업타임 체크 기록',
+  apiRequestsDays: 'API 요청',
+  spansDays: '트레이스',
   logs: '로그',
+  otelMetricsDays: '메트릭',
+  systemMetrics: '인프라 기록',
   auditDays: '감사 로그',
 };
 
-const RETENTION_KEYS: readonly SettingKey[] = ['metrics', 'logs', 'auditDays'];
+/** `데이터 보존`의 줄. 데이터의 순서(DESIGN.md §3.11 규칙 2) 뒤에 감사 로그가 온다. */
+export const RETENTION_KEYS: readonly SettingKey[] = ['metrics', 'apiRequestsDays', 'spansDays', 'logs', 'otelMetricsDays', 'systemMetrics', 'auditDays'];
 const isRetention = (key: SettingKey) => RETENTION_KEYS.includes(key);
 
 /** 섹션 제목 없이 읽히는 자리의 이름. `로그`만으로는 무엇을 고르는지 알 수 없어 `로그 보존 기간`이다. */
@@ -80,6 +90,11 @@ const OPTIONS: { [K in ChoiceKey]: readonly SettingValues[K][] } = {
   consecutiveFailures: [1, 2, 3, 5],
   metrics: ['7d', '30d', '90d', '1y'],
   logs: ['1d', '3d', '7d', '30d'],
+  // 화면은 최근 24시간까지만 보여 준다. 기본값보다 긴 기간은 볼 곳이 없어 두지 않는다.
+  apiRequestsDays: [1, 3, 7, 14],
+  spansDays: [1, 3, 7],
+  otelMetricsDays: [1, 3, 7],
+  systemMetrics: ['1d', '3d', '7d'],
   auditDays: AUDIT_RETENTION_DAYS,
 };
 
@@ -93,10 +108,24 @@ export function settingOptions(key: ChoiceKey, current: ChoiceValue): ChoiceValu
 }
 
 /**
- * 보존 기간을 줄이는 저장이면 무엇이 언제 지워지는지 말하는 문장. 되돌릴 수 없으므로 저장 전에 보인다(DESIGN.md §6).
- * 정리는 매일 자정에 서버의 시간대로 돈다(checker/scheduler.go). 보는 사람의 `오늘 자정`과 다를 수 있다.
+ * 다음 정리 시각을 보는 사람의 시간대로 읽는다(`내일 09:00`). 정리는 하루에 한 번이라, 화면을 오래 열어 받은 시각이 지났으면
+ * 하루씩 더한다.
  */
-export function shortenWarning(key: SettingKey, from: SettingValues[SettingKey], to: SettingValues[SettingKey]): string | undefined {
-  if (!isRetention(key) || retentionDays(to as string | number) >= retentionDays(from as string | number)) return undefined;
-  return `${settingValueLabel(key, to)}보다 오래된 ${SETTING_LABEL[key]}${key === 'metrics' ? '은' : '는'} 서버 시간으로 다음 자정에 삭제되고 되돌릴 수 없습니다.`;
+export function cleanupTime(nextCleanupAt: string, now = new Date()): string {
+  const at = new Date(nextCleanupAt);
+  while (at <= now) at.setDate(at.getDate() + 1);
+  const day = at.toDateString() === now.toDateString() ? '오늘' : '내일';
+  return `${day} ${formatClock(at)}`;
+}
+
+/** 보존 기간을 줄이는 저장이면 무엇이 언제 지워지는지 말하는 문장. 되돌릴 수 없으므로 저장 전에 보인다(DESIGN.md §6). */
+export function shortenWarning(settings: AppSettings, key: SettingKey, to: SettingValues[SettingKey], now?: Date): string | undefined {
+  if (!isRetention(key) || retentionDays(to as string | number) >= retentionDays(readSetting(settings, key) as string | number)) return undefined;
+  const label = SETTING_LABEL[key];
+  return [
+    `${settingValueLabel(key, to)}보다 오래된 ${label}${topicParticle(label)} ${cleanupTime(settings.retention.nextCleanupAt, now)}에 삭제되고 되돌릴 수 없습니다.`,
+    // 90일 업타임은 시간별 집계로 센다(metric_hours). 체크 기록을 지워도 줄지 않는다.
+    key === 'metrics' && '90일 업타임은 그대로 남습니다.',
+    '디스크 사용량은 바로 줄지 않습니다.',
+  ].filter(Boolean).join(' ');
 }

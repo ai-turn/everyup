@@ -69,7 +69,7 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'auth.invite.accept': ['', '초대 수락'],
   'auth.reset.accept': ['', '재설정 링크로 비밀번호 설정'],
   'auth.setup': ['', '초기 설정'],
-  'auth.reset': ['', '계정 초기화'],
+  'auth.reset': ['', '모든 계정 삭제'],
   'user.invite': ['사용자', '초대'],
   'user.invite.cancel': ['사용자', '초대 취소'],
   'user.role': ['사용자', '역할 변경'],
@@ -192,8 +192,11 @@ export function describeAudit(e: AuditEvent): AuditSentence {
     const how = changed(e, 'inviteMethod')?.after;
     s.note = [role && formatAuditValue('role', role), how && formatAuditValue('inviteMethod', how)].filter(Boolean).join(', ') || undefined;
   }
-  // 환경 설정은 바뀐 칸 하나면 그 칸 이름이 대상이다(`환경 설정 로그 보존 기간 변경`).
-  if (e.action === 'settings.update') s.target = e.changes?.length === 1 ? auditFieldLabel(e.changes[0].field) : undefined;
+  // 환경 설정은 바뀐 칸 하나면 그 칸 이름이 대상이다(`환경 설정 로그 보존 기간 변경`). 함께 바뀐 규칙 수는 칸으로 세지 않는다.
+  if (e.action === 'settings.update') {
+    const fields = e.changes?.filter((c) => c.field !== 'alerts.changedRules') ?? [];
+    s.target = fields.length === 1 ? auditFieldLabel(fields[0].field) : undefined;
+  }
   return s;
 }
 
@@ -214,8 +217,10 @@ const FIELD_LABEL: Record<string, string> = {
   published: '공개', slug: '주소', theme: '테마', entries: '모니터', hasLogo: '로고',
   showUptime: '업타임 표시', showIncidents: '장애 표시', showMaintenance: '점검 시간 표시', showResponseTime: '응답 시간 표시',
   showOnStatusPage: '상태 페이지에 표시',
-  'retention.metrics': '업타임 체크 기록 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
-  'system.collectInterval': 'EveryUp 서버 수집 주기', 'alerts.consecutiveFailures': '장애로 기록할 연속 실패', 'alerts.ackNotify': '장애를 확인하면 채널에 알리기',
+  'retention.metrics': '업타임 체크 기록 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.apiRequestsDays': 'API 요청 보존 기간',
+  'retention.spansDays': '트레이스 보존 기간', 'retention.otelMetricsDays': '메트릭 보존 기간', 'retention.systemMetrics': '인프라 기록 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
+  'system.collectInterval': 'EveryUp이 설치된 서버의 CPU·메모리 수집 주기', 'alerts.consecutiveFailures': '업타임 장애로 기록할 연속 실패',
+  'alerts.changedRules': '함께 바뀐 알림 규칙', 'alerts.ackNotify': '누가 장애를 확인했는지 채널에 알리기',
   period: '기간', kind: '종류', actor: '누가', q: '검색', scope: '범위', expiresAt: '만료', reason: '사유',
 };
 
@@ -309,9 +314,13 @@ const NUMBER_LABEL: Record<string, (value: number) => string> = {
   cpuUsage: (v) => `${Math.round(v * 10) / 10}%`,
   memoryUsage: (v) => `${Math.round(v * 10) / 10}%`,
   diskUsage: (v) => `${Math.round(v * 10) / 10}%`,
+  'retention.apiRequestsDays': (v) => `${v}일`,
+  'retention.spansDays': (v) => `${v}일`,
+  'retention.otelMetricsDays': (v) => `${v}일`,
   'retention.auditDays': (v) => `${v}일`,
   'system.collectInterval': seconds,
   'alerts.consecutiveFailures': (v) => `${v}회`,
+  'alerts.changedRules': (v) => `${v}개`,
 };
 const NAMED_FIELDS = new Set(['serverId', 'serverIds', 'monitorIds', 'channelIds', 'agentId', 'serviceKey', 'serviceId']);
 
@@ -336,7 +345,7 @@ export function formatAuditValue(field: string, value: unknown, { actors, names 
     const name = (id: unknown) => names.get(String(id)) ?? String(id);
     return Array.isArray(value) ? value.map(name).join(', ') || '-' : name(value);
   }
-  if ((field === 'retention.metrics' || field === 'retention.logs') && typeof value === 'string') return retentionLabel(value);
+  if ((field === 'retention.metrics' || field === 'retention.logs' || field === 'retention.systemMetrics') && typeof value === 'string') return retentionLabel(value);
   if (field === 'period') return AUDIT_PERIODS.find((p) => p.value === value)?.label ?? String(value);
   if (field === 'kind') return AUDIT_KIND_LABEL[value as AuditKind] ?? String(value);
   if (field === 'actor') {

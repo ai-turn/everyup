@@ -30,10 +30,10 @@ Web runs with working defaults and needs no env vars for a basic setup. The ones
 below matter for production, networking, and automation. Precedence is env var >
 value changed on the **환경 설정** (Settings) screen > `config.json` > default.
 
-You can also change the retention of uptime check records, logs, and the audit log, the consecutive failure
-count, and the collection interval of the EveryUp host on the **환경 설정** (Settings) screen. Retention of host metrics,
-API requests, traces, bodies, and OTLP metrics is not on the screen; set it with [environment variables](#retention) or
-`config.json`. Changes made on the screen are saved in the
+You can also change retention periods, the number of consecutive failures that opens an uptime outage, and the CPU and
+memory collection interval of the host EveryUp runs on, on the **환경 설정** (Settings) screen. Only the retention of captured
+bodies is not on the screen; set it with an [environment variable](#retention) or `config.json`. Changing the failure count on
+the screen also moves the uptime down alert rules that used the old count. Rules with their own count stay as they are. Changes made on the screen are saved in the
 database, so they survive the container being recreated during an upgrade. An item set by an environment
 variable is marked `환경변수로 정함` (Set by environment variable) and cannot be changed on the screen. Changing it through the
 API lasts only until the next restart. If you mount your own `config.json`, a value changed on the screen is used even if you later edit
@@ -96,6 +96,8 @@ value is read as days.
 
 Expired data is deleted every day at midnight UTC.
 When you shorten a retention period, older data is deleted at the next midnight and cannot be recovered.
+The **환경 설정** (Settings) screen shows that time in your own time zone. The screen and the API do not accept a period shorter than
+one day.
 
 - **`EVERYUP_RETENTION_METRICS`** · default `7d`\
   Individual uptime check records. Despite its name, this does not apply to metrics; their retention is
@@ -103,17 +105,17 @@ When you shorten a retention period, older data is deleted at the next midnight 
 - **`EVERYUP_RETENTION_LOGS`** · default `3d`\
   Logs
 - **`EVERYUP_RETENTION_SYSTEMMETRICS`** · default `7d`\
-  Host metrics
+  Host metrics. Settings calls them **인프라 기록** (Infrastructure records) and offers 1, 3, and 7 days.
 - **`EVERYUP_RETENTION_APIREQUESTSDAYS`** · default `14`\
-  API requests (days)
+  API requests (days). Settings offers 1, 3, 7, and 14 days.
 - **`EVERYUP_RETENTION_SPANSDAYS`** · default `7`\
-  Traces (days)
+  Traces (days). Settings offers 1, 3, and 7 days.
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · default `7`\
   Captured request/response bodies (days). Expiry strips the bodies and keeps the traces.
 - **`EVERYUP_RETENTION_AUDITDAYS`** · default `90`\
   Audit log (days). Settings offers 30, 90, and 180 days, and 1 year.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · default `7`\
-  OTLP metrics (days)
+  Metrics apps send over OTLP (days). Settings calls them **메트릭** (Metrics) and offers 1, 3, and 7 days.
 
 Each uptime monitor's check count, success count, and response times are combined per hour and kept for 100 days, and this
 period cannot be changed. The 30- and 90-day uptime and the 90-day bars are calculated from these hourly values, so uptime

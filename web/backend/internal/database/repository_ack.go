@@ -164,13 +164,15 @@ func AckNotifyEnabled() bool {
 	return v != "0"
 }
 
-// SetAckNotify stores the global setting.
-func SetAckNotify(on bool) error {
+// SetAckNotify stores the global setting. db is DB or the transaction of a larger save.
+func SetAckNotify(db interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}, on bool) error {
 	v := "0"
 	if on {
 		v = "1"
 	}
-	_, err := DB.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, ackNotifyKey, v)
+	_, err := db.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, ackNotifyKey, v)
 	return err
 }
 

@@ -4,7 +4,7 @@ import { Tooltip } from '../../components/common/Tooltip';
 import type { MetricQueryResult } from '../../services/api';
 import { metricSeriesLabel } from './metricSeries';
 import { useMetricQuery } from './useMetricQuery';
-import { Check, ChevronRight, Info, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Info, Plus, X } from 'lucide-react';
 
 function readFilters(raw: string): Record<string, unknown> {
   try {
@@ -33,6 +33,7 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
     'aria-controls': open === panel ? panelId : undefined,
     onClick: () => setOpen(current => current === panel ? null : panel),
   });
+  const chevron = (panel: 'filter' | 'series') => <ChevronDown className={`text-text-faint transition-transform motion-reduce:transition-none ${open === panel ? 'rotate-180' : ''}`} />;
   const visible = data?.series.filter(item => metricSeriesLabel(item.attributes, item.streamKey, item.streamLabel).toLowerCase().includes(search.toLowerCase())) ?? [];
 
   // 차트 제목 아래 한 줄: 값 표시 · 필터 · 시리즈 버튼과 적용한 필터 칩. 필터·시리즈 목록은 그 아래로 펼친다.
@@ -44,9 +45,9 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
           <span role="img" aria-label="초당 증가량 계산 기준" className="inline-flex h-11 w-8 items-center justify-center rounded-md text-text-muted sm:h-9"><Info /></span>
         </Tooltip>}
       </>}
-      {/* 줄 맨 앞의 ghost 버튼은 안쪽 여백(14px)만큼 당겨 꺾쇠가 위 줄 글자와 같은 선에서 시작한다. */}
-      <Button size="md" className={sum ? undefined : '-ml-3.5'} {...toggle('filter')}><ChevronRight className={open === 'filter' ? 'rotate-90' : undefined} />Attribute 필터{filterCount ? ` (${filterCount})` : ''}</Button>
-      <Button size="md" {...toggle('series')}><ChevronRight className={open === 'series' ? 'rotate-90' : undefined} />시리즈 선택 ({selected.length}/{data?.series.length ?? 0}{data?.seriesTruncated ? '+' : ''})</Button>
+      {/* 줄 맨 앞의 ghost 버튼은 안쪽 여백(14px)만큼 당겨 글자가 위 줄 글자와 같은 선에서 시작한다. */}
+      <Button size="md" className={sum ? undefined : '-ml-3.5'} {...toggle('filter')}>Attribute 필터{filterCount ? ` (${filterCount})` : ''}{chevron('filter')}</Button>
+      <Button size="md" {...toggle('series')}>시리즈 선택 ({selected.length}/{data?.series.length ?? 0}{data?.seriesTruncated ? '+' : ''}){chevron('series')}</Button>
       {Object.entries(filters).map(([name, val]) => <Button key={name} variant="secondary" size="md" className="max-w-full" aria-label={`${name} 필터 제거`} onClick={() => { const next = { ...filters }; delete next[name]; setFilters(next); }}><span className="min-w-0 truncate font-mono">{name}={JSON.stringify(val)}</span><X /></Button>)}
       {(query.attributes || query.series || query.mode !== null) && <Button variant="ghost" size="md" onClick={() => query.update({ metricAttributes: null, metricSeries: null, metricMode: null })}>메트릭 조회 초기화</Button>}
     </div>

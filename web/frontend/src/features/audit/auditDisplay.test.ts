@@ -32,6 +32,8 @@ describe('describeAudit', () => {
   it('names the one changed setting', () => {
     const s = describeAudit({ ...base, kind: 'settings', action: 'settings.update', target: '환경 설정', changes: [{ field: 'retention.auditDays', before: 90, after: 30 }] });
     expect(s).toMatchObject({ subject: '환경 설정', target: '감사 로그 보존 기간', verb: '변경' });
+    const failures = [{ field: 'alerts.changedRules', before: null, after: 7 }, { field: 'alerts.consecutiveFailures', before: 3, after: 2 }];
+    expect(describeAudit({ ...base, action: 'settings.update', target: '환경 설정', changes: failures }).target).toBe('업타임 장애로 기록할 연속 실패');
     // 여럿을 함께 바꾸면 대상이 종류와 같은 말이라 한 번만 쓴다(`환경 설정 환경 설정 변경`이었다).
     const many = [{ field: 'retention.logs', before: '7d', after: '3d' }, { field: 'retention.auditDays', before: 90, after: 30 }];
     expect(describeAudit({ ...base, action: 'settings.update', target: '환경 설정', changes: many }).target).toBeUndefined();
