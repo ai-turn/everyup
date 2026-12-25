@@ -300,8 +300,9 @@ ensure_agent_resources() {
   fi
 
   say "Checking Docker collector DNS on the shared monitoring network..."
+  # Not nslookup: it only tries everyup-agent.<search domain> on servers whose resolv.conf has one.
   docker run --rm --network "$monitoring_network" --entrypoint /bin/sh "$agent_image" \
-    -c 'nslookup everyup-agent >/dev/null 2>&1' || return 1
+    -c 'getent hosts everyup-agent >/dev/null 2>&1' || return 1
 
   if ! docker volume inspect "$instrumentation_volume" >/dev/null 2>&1; then
     docker volume create "$instrumentation_volume" >/dev/null || return 1

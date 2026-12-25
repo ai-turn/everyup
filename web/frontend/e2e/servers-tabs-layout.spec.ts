@@ -24,6 +24,7 @@ test.describe('at 1440x1000', () => {
   test.use({ viewport: DESKTOP });
 
   test('each tab and app page has one h1 and never skips a heading level', async ({ page }) => {
+    test.slow(); // 화면 열한 개를 차례로 연다. CI에서 통과할 때도 25초쯤 걸려 기본 제한 30초에 닿는다.
     for (const path of ['', '/uptime', '/monitors/uptime_mock_checkout', '/infrastructure', '/logs', '/api', '/metrics',
       '/apps/observed_mock_checkout?tab=logs', '/apps/observed_mock_orders?tab=requests', '/apps/observed_mock_orders?tab=traces', '/apps/observed_mock_orders?tab=metrics']) {
       await page.goto(`./servers/${EDGE}${path}`);

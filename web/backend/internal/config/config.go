@@ -26,15 +26,9 @@ type Config struct {
 
 // SystemConfig holds system resource monitoring configuration
 type SystemConfig struct {
-	Enabled         bool          `json:"enabled"`
-	CollectInterval int           `json:"collectInterval"` // seconds
-	StoreInterval   int           `json:"storeInterval"`   // seconds
-	Logging         LoggingConfig `json:"logging"`
-}
-
-// LoggingConfig holds log ingestion configuration
-type LoggingConfig struct {
-	AllowedLevels []string `json:"allowedLevels"` // e.g. ["error", "warn"]
+	Enabled         bool `json:"enabled"`
+	CollectInterval int  `json:"collectInterval"` // seconds
+	StoreInterval   int  `json:"storeInterval"`   // seconds
 }
 
 // ServerConfig holds server configuration
@@ -115,7 +109,6 @@ func Load(configPath string) (*Config, error) {
 			Enabled:         true,
 			CollectInterval: 5,
 			StoreInterval:   60,
-			Logging:         LoggingConfig{AllowedLevels: []string{"error", "warn"}},
 		},
 		Retention: RetentionConfig{
 			Metrics:         "7d",
@@ -171,9 +164,6 @@ func Load(configPath string) (*Config, error) {
 	envInt("EVERYUP_ALERTS_LOGALERTCOOLDOWN", &c.Alerts.LogAlertCooldown)
 	envBool("EVERYUP_SYSTEM_ENABLED", &c.System.Enabled)
 	envInt("EVERYUP_SYSTEM_STOREINTERVAL", &c.System.StoreInterval)
-	if v := os.Getenv("EVERYUP_SYSTEM_LOGGING_ALLOWEDLEVELS"); v != "" {
-		c.System.Logging.AllowedLevels = strings.Split(v, ",")
-	}
 	envStr("EVERYUP_RETENTION_SYSTEMMETRICS", &c.Retention.SystemMetrics)
 	envInt("EVERYUP_RETENTION_APIREQUESTSDAYS", &c.Retention.ApiRequestsDays)
 	envInt("EVERYUP_RETENTION_SPANSDAYS", &c.Retention.SpansDays)

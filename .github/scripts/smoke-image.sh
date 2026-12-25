@@ -19,6 +19,13 @@ case "$kind" in
     echo "$health"
     grep -qF "\"version\":\"$version\"" <<< "$health" || { echo "Health does not report version $version" >&2; exit 1; }
     curl -fsS "http://127.0.0.1:$port/" | grep -q '<div id="root">'
+    # The image's own HEALTHCHECK: `docker compose ps` shows its result, and curl from outside cannot catch a broken one.
+    for _ in {1..40}; do
+      status=$(docker inspect -f '{{.State.Health.Status}}' "$name")
+      [ "$status" = healthy ] && break
+      sleep 1
+    done
+    [ "$status" = healthy ] || { docker inspect -f '{{json .State.Health}}' "$name" >&2; echo "Container is $status, not healthy" >&2; exit 1; }
     ;;
   agent)
     docker run -d --name "$name" -p 127.0.0.1::4318 \
