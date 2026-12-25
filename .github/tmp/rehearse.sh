@@ -20,7 +20,8 @@ say 'A. no .env'
 mkdir -p ~/a/everyup && cd ~/a/everyup && cp "$repo/web/docker-compose.yml" .
 docker compose config --images
 time docker compose up -d --quiet-pull; wait_up
-echo "EVERYUP variables in the container:"; docker exec everyup env | grep ^EVERYUP_ | sort
+echo "EVERYUP variables in the container:"; docker exec everyup env | grep ^EVERYUP_ | sort || echo none
+docker exec everyup ./server backup /tmp/a.db; docker exec everyup ls -A /app/data
 docker logs everyup 2>&1 | grep -i 'key\|panic\|fatal' || true
 docker compose down -v
 
