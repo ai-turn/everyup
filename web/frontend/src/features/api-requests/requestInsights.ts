@@ -33,7 +33,7 @@ export interface RecentVerdict {
 }
 
 /**
- * API 오류율의 기준(%). 넘으면 상태 모양 `▲ 확인 필요`다(오너 결정 2026-12-20, DESIGN.md §5.2). 서버 개요의 지표 띠, API 요청 탭의 띠,
+ * API 오류율의 기준(%). 넘으면 상태 모양 `▲ 확인 필요`다(오너 결정 2026-12-20, DESIGN.md §5.2). 서버 개요의 API 카드, API 요청 탭의 띠,
  * 앱 머리말이 이 값 하나를 쓴다. 평소와 견준 판정과 별개라 지난주도 높았어도 확인 필요다.
  */
 export const ATTENTION_ERROR_RATE = 20;

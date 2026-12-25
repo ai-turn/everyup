@@ -337,9 +337,10 @@ test('a server whose only monitors could not be refreshed says uptime is unverif
   await row.getByRole('link', { name: 'web-01' }).click();
   await expect(serverHeader(page).getByText('업타임 확인 불가', { exact: true })).toBeVisible();
   await expect(serverHeader(page).getByRole('link', { name: '업타임 확인 불가' })).toHaveCount(0);
-  // 개요에서는 업타임 탭이 확인 불가라고 말하고, 주요 지표에 이전 가용률을 지금 값처럼 두지 않는다.
+  // 개요에서는 업타임 탭이 확인 불가라고 말하고, 개요 어디에도 이전 가용률을 지금 값처럼 두지 않는다.
   await expect(page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^업타임/ })).toContainText('확인 불가');
-  await expect(panel(page).getByRole('region', { name: '주요 지표' }).filter({ hasText: '99.50' })).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByText('99.50')).toHaveCount(0);
 });
 
 test('detaching logs after a traces detach whose reload failed deletes the app instead of turning traces back on', async ({ page }) => {
@@ -607,14 +608,36 @@ test('the overview tab says which section failed to load and retries it in place
   await expect(logs.getByRole('alert')).toHaveText(/로그를 불러오지 못했습니다/);
   await expect(logs).not.toContainText('오류·경고 없음');
   await expect(uptime.getByText(/90일 이력을 불러오지 못했습니다/)).toBeVisible();
-  await expect(uptime.getByText(/절반 이상 실패 \d+일/)).toHaveCount(0);
+  await expect(uptime.getByText(/실패 \d+일/)).toHaveCount(0);
 
   state.failures.clear();
   await logs.getByRole('button', { name: '다시 시도' }).click();
   // 이 서버는 로그를 한 번도 받지 않았다. 받기 전에는 오류가 없다고 단정하지 않는다.
   await expect(logs).toContainText('아직 받은 로그 없음');
   await uptime.getByRole('button', { name: '다시 시도' }).click();
-  // 띠의 요약은 구역 머리 메타 한 곳이고 0일인 항목은 쓰지 않는다(`90일`).
+  // 띠의 요약은 띠 아래 가운데 한 곳이고 0일인 항목은 쓰지 않는다.
   await expect(uptime.getByRole('slider', { name: /최근 90일/ })).toBeVisible();
   await expect(uptime).not.toContainText('실패');
+});
+
+test('a failed trend keeps the values and says so once below the cards, and the retry draws the lines', async ({ page }) => {
+  const state = await mockServer(page, { infrastructure: true });
+  Object.assign(state.infrastructure!, { cpuUsage: 42 });
+  let failing = true;
+  await page.route('**/api/v1/hosts/r1/system/**', (route) => {
+    if (failing) return route.fulfill({ status: 500, json: { success: false, error: { code: 'DATABASE_ERROR', message: 'Fixture request failed' } } });
+    if (route.request().url().includes('/info')) return route.fulfill({ status: 404, json: { success: false, error: { code: 'NO_DATA', message: 'no data' } } });
+    const points = [30, 20, 10, 5].map((minutes) => ({ timestamp: new Date(Date.now() - minutes * 60_000).toISOString(), cpu: 40, memUsage: 50, diskUsage: 60, netIn: 1, netOut: 1 }));
+    return route.fulfill({ json: { success: true, data: { range: '6h', points } } });
+  });
+  await page.goto('./servers/s1');
+  const figures = panel(page).getByRole('region', { name: '주요 지표' });
+  await expect(figures.getByRole('alert')).toHaveText(/최근 6시간 추세를 불러오지 못했습니다/);
+  await expect(figures.locator('[data-layout-card]').filter({ hasText: /^CPU/ })).toContainText('42.0%');
+  await expect(figures.locator('[data-plot]')).toHaveCount(0);
+  failing = false;
+  await figures.getByRole('button', { name: '다시 시도' }).click();
+  await expect(figures.getByText('선은 최근 6시간의 추세입니다')).toBeVisible();
+  await expect(figures.getByRole('alert')).toHaveCount(0);
+  await expect(figures.locator('[data-plot]').first()).toBeVisible();
 });

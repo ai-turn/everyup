@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { collectedText, connectionText } from '../serverText';
+import { connectionText } from '../serverText';
 import { DetailMeta, HeaderSlot, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
 import { SERVERS_PATH, serverPath } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
@@ -30,7 +30,6 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
 }) {
   const { pathname } = useLocation();
   const refreshStatus = <RefreshStatus updatedAt={updatedAt} failed={refreshFailed} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
-  const collected = collectedText(row);
   // 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`, `연결한 대상 없음`) 한 번만 쓴다.
   // 장애의 원인은 개요·컨테이너 탭의 장애 배너 한 곳에만 쓴다(DESIGN.md §4.7 장애 우선 배치). 머리말에도 쓰면 배너 바로 위에서
   // 같은 문장을 두 번 읽었다. 배너가 없는 확인 필요·대기의 까닭(`메모리 72.8%(기준 70%)`, `인프라 확인 불가`)은 여기 남는다.
@@ -79,9 +78,8 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
               {cause && <Tooltip content={cause.text} overflow>{causeLink
                 ? <Link to={causeLink} className={`${CAUSE} text-text link-underline`}>{cause.text}</Link>
                 : <span className={`${CAUSE} text-text-muted`}>{cause.text}</span>}</Tooltip>}
-              {/* G안 한 줄 메타: 연결 방식과 대상 수, 수집 중인 기능. */}
+              {/* 연결 방식과 대상 수. 수집 중인 기능은 바로 아래 탭이 말한다. */}
               <span className={META_ITEM}>{connectionText(row)}</span>
-              {collected && <span className={META_ITEM}>{collected} 수집</span>}
               {causeAt && <Link to={causeAt} className="relative inline-flex shrink-0 items-center type-caption text-text link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">
                 <span className="sr-only">{STATE_LABEL[row.state]} </span>원인 보기<ChevronRight aria-hidden="true" className="size-3.5" />
               </Link>}

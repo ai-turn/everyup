@@ -17,7 +17,7 @@ import {
 } from 'recharts';
 import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_STRIP_HEIGHT, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, SeriesSwatch, ChartTooltip, formatAxisValue,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, ChartTooltip, formatAxisValue,
   gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme, type TooltipPayloadItem,
 } from '../../../components/charts';
@@ -46,21 +46,14 @@ interface InfraTrendsProps {
   /** `호스트 인프라` 제목과 기간, 확인 필요 지표. 서버 탭은 탭 이름과 바로 위의 기간 선택이 같은 말을 하므로 끈다. */
   showHeading?: boolean;
   controls?: ReactNode;
-  /**
-   * 서버 개요의 요약 한 줄: 120px 추세 네 칸(좁으면 두 칸·한 칸). 머리는 제목·단위·`확인 필요`뿐이고 Y축 눈금·현재·평균·최대는 없다.
-   * 기준선과 선 이름은 2×2와 같은 선 위 이름표다. 자세한 값과 기간 선택은 인프라 탭의 2×2다(DESIGN.md §4.7 개요는 요약만).
-   */
-  compact?: boolean;
 }
 
 const RANGE_MS: Record<GlobalTimeRange, number> = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 };
 // 불러오는 동안의 자리. 실제 카드와 같은 틀·제목·높이라 차트가 들어와도 아래가 밀리지 않는다.
 const SKELETON_TITLES = ['CPU', '메모리', '디스크', '네트워크'];
 const INSET = plotInset(CHART_MARGIN, 42);
-// 요약 칸은 Y축 눈금이 없어 그림이 카드 왼쪽 끝부터다.
-const STRIP_INSET = plotInset(CHART_MARGIN, 0);
 
-export function InfraTrends({ hostId, charts, loading, range, error, onRetry, empty, showHeading = true, compact = false, incidents = [], controls }: InfraTrendsProps) {
+export function InfraTrends({ hostId, charts, loading, range, error, onRetry, empty, showHeading = true, incidents = [], controls }: InfraTrendsProps) {
   const rangeLabel: Record<GlobalTimeRange, string> = {
     '1h': '최근 1시간',
     '6h': '최근 6시간',
@@ -76,14 +69,12 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
   const content = (
     <>
       {loading && !charts?.length ? (
-        <div role="status" className={gridClass(compact)}>
+        <div role="status" className={GRID}>
           <span className="sr-only">인프라 추세를 불러오는 중…</span>
           {/* 자리의 제목은 보이기만 한다. 화면 낭독기는 위의 한 문장만 듣는다. */}
           {SKELETON_TITLES.map((title) => (
             <div key={title} aria-hidden="true" className="contents">
-              {compact
-                ? <ChartCard title={title} compactHeader description={<span>&nbsp;</span>}><ChartSkeleton height={CHART_STRIP_HEIGHT} /></ChartCard>
-                : <ChartCard title={title} description={<span>&nbsp;</span>}><ChartSkeleton /></ChartCard>}
+              <ChartCard title={title} description={<span>&nbsp;</span>}><ChartSkeleton /></ChartCard>
             </div>
           ))}
         </div>
@@ -95,13 +86,11 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
         // 새로고침이 실패해도 마지막 차트는 남기고 위에 알린다. 기간을 바꾸는 중에는 이전 기간의 차트를 그 창 그대로 흐리게 둔다.
         <div className="space-y-group">
           {error && <LoadErrorBanner title="인프라 추세를 갱신하지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />}
-          <TrendGrid incidents={incidents} hostId={hostId} charts={charts} domain={domain} busy={loading} compact={compact} />
+          <TrendGrid incidents={incidents} hostId={hostId} charts={charts} domain={domain} busy={loading} />
         </div>
       )}
     </>
   );
-  // 네 칸으로 펼칠지는 화면이 아니라 놓인 자리의 폭으로 정한다.
-  if (compact) return <div className="@container">{content}</div>;
   // 컨테이너 페이지에서만 제목을 둔다. 수치가 컨테이너가 아니라 그 호스트의 것이라 제목이 범위를 말한다.
   if (!showHeading) return content;
   const over = overUsage(charts);
@@ -131,10 +120,9 @@ function OverUsage({ over }: { over: ReturnType<typeof overUsage> }) {
   );
 }
 
-/** 2×2(인프라 탭), 요약 줄은 네 칸 한 줄(놓인 자리가 넓을 때). */
-const gridClass = (compact: boolean) => compact ? 'grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-4' : 'grid grid-cols-1 gap-4 lg:grid-cols-2';
+const GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2';
 
-function TrendGrid({ hostId, charts, domain, busy, compact, incidents }: { incidents: ChartIncident[]; hostId: string; charts: ChartData[]; domain: [number, number]; busy: boolean; compact: boolean }) {
+function TrendGrid({ hostId, charts, domain, busy, incidents }: { incidents: ChartIncident[]; hostId: string; charts: ChartData[]; domain: [number, number]; busy: boolean }) {
   // Charts share a crosshair (syncId); only the hovered one shows its tooltip box.
   const [hovered, setHovered] = useState<string | null>(null);
   const theme = useChartTheme();
@@ -142,19 +130,17 @@ function TrendGrid({ hostId, charts, domain, busy, compact, incidents }: { incid
   const rules = useAlertThresholds({ kind: 'infrastructure', resourceId: hostId }, ['cpu', 'memory', 'disk']);
   const metricBySeries: Record<string, AlertRule['metric']> = { cpu: 'cpu', memUsage: 'memory', diskUsage: 'disk' };
   return (
-    <div aria-busy={busy} className={`${gridClass(compact)} transition-opacity ${busy ? 'opacity-60' : ''}`}>
+    <div aria-busy={busy} className={`${GRID} transition-opacity ${busy ? 'opacity-60' : ''}`}>
       {charts.map((chart) => (
         <TrendCard
           key={chart.title}
           chart={chart}
           domain={domain}
           theme={theme}
-          compact={compact}
           incidents={incidents}
           showTooltip={hovered === chart.title}
           onHover={setHovered}
-          // 요약 칸(120px)은 `확인 필요`를 만든 상태 기준선(70%) 하나만 긋는다. 알림 규칙선은 220px 플롯이 있는 인프라 탭 2×2에 있다.
-          thresholds={compact ? [] : rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
+          thresholds={rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
         />
       ))}
     </div>
@@ -169,9 +155,7 @@ function TrendCard({
   onHover,
   thresholds,
   incidents,
-  compact,
 }: {
-  compact: boolean;
   chart: ChartData;
   domain: [number, number];
   theme: ChartTheme;
@@ -215,13 +199,7 @@ function TrendCard({
   });
   const peak = single && usage && maxVal > current ? curves[0].find(([, value]) => value === maxVal) : undefined;
   const peaks = peak ? [{ id: 'peak', text: `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)} · ${formatTimeTick(peak[0])}`, points: [peak] }] : [];
-  // 요약 칸(120px)은 이름표가 선을 가려 끊긴 것처럼 보였다. 최대와 선 이름·끝 값을 제목 아래 한 줄로 옮긴다(네 칸 모두 한 줄이라 플롯 높이가 같다).
-  const maxT = single && curves[0].find(([, value]) => value === maxVal)?.[0];
-  const compactNote = isEmpty ? <>&nbsp;</> : single
-    ? `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)}${maxT ? ` · ${formatTimeTick(maxT)}` : ''}`
-    : <span className="flex flex-wrap gap-x-3">{endLabels.map(({ id, text, swatch }) => <span key={id} className="inline-flex items-center gap-1 whitespace-nowrap"><SeriesSwatch {...swatch} />{text}</span>)}</span>;
   const outages = incidentSpans(incidents, domain);
-  const inset = compact ? STRIP_INSET : INSET;
   const stroke = single && usage ? thresholdStroke(`${gradientId}-stroke`, allValues, [
     ...thresholds,
     { id: 'usage-warning', operator: 'gte', threshold: WARNING_PCT, severity: 'warning' },
@@ -229,23 +207,20 @@ function TrendCard({
   const gap = gapNote(gaps, domain);
   const right = isEmpty
     ? null
-    // 요약 칸은 현재값과 `확인 필요`를 바로 위 지표 띠가 말한다. 머리는 제목과 단위, 그 아래 한 줄(compactNote)이다.
-    : compact
-      ? null
     : single
       ? <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 @md:justify-end">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartSummary showMax={false} values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} /></div>
       : <ChartStats items={chart.series.map((s) => ({ label: s.label, value: formatMetricValue(Number(lastValue(chart.data, s.key))), unit: chart.unit }))} />;
 
   return (
-    <ChartCard alignRows={!compact} compactHeader={compact} id={compact ? undefined : infraTrendId(chart.series[0]?.key ?? chart.title)} title={chart.title} unit={chart.unit} right={right}
-      description={compact ? compactNote : !chart.caption?.length ? undefined : chart.caption.map(({ text, warning, code }, index) => (
+    <ChartCard alignRows id={infraTrendId(chart.series[0]?.key ?? chart.title)} title={chart.title} unit={chart.unit} right={right}
+      description={!chart.caption?.length ? undefined : chart.caption.map(({ text, warning, code }, index) => (
         <Fragment key={text}>
           {index > 0 && <span className="whitespace-pre"> · </span>}
           {warning ? <StatusLight tone="warn" label={text} /> : text}{code && <> <code className="wrap-anywhere">{code}</code></>}
         </Fragment>
       ))}>
       {isEmpty ? (
-        <ChartEmpty height={compact ? CHART_STRIP_HEIGHT : undefined} />
+        <ChartEmpty />
       ) : (
         <div
           tabIndex={0}
@@ -257,16 +232,15 @@ function TrendCard({
           onMouseEnter={() => onHover(chart.title)}
           onMouseLeave={() => onHover(null)}
         >
-          {outages.length > 0 && <ChartSpanRow left={inset.left} right={inset.right} x={domain} spans={outages} />}
+          {outages.length > 0 && <ChartSpanRow left={INSET.left} right={INSET.right} x={domain} spans={outages} />}
           {/* 그림의 눈금 숫자는 읽히지 않는다. 값은 아래 글 줄(방향키)이 읽는다. */}
           <div aria-hidden="true" className="relative" data-plot>
-          <ResponsiveContainer width="100%" height={compact ? CHART_STRIP_HEIGHT : CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+          <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
             <ComposedChart data={rows} syncId="infra-trends" margin={CHART_MARGIN} accessibilityLayer={false}>
               <CartesianGrid {...gridProps(theme)} />
               <XAxis {...timeXAxisProps(theme, domain)} />
               <YAxis
-                {...yAxisProps(theme, compact ? 0 : 42)}
-                hide={compact}
+                {...yAxisProps(theme, 42)}
                 {...yAxis}
                 tickFormatter={(value) => formatAxisValue(Number(value), chart.unit, yAxis.ticks)}
               />
@@ -292,7 +266,7 @@ function TrendCard({
               {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke="var(--control-border)" strokeDasharray="3 3" />}
             </ComposedChart>
           </ResponsiveContainer>
-          <ChartAnnotations inset={inset} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={compact ? [] : single ? peaks : endLabels} spans={gap ? [gap] : []} />
+          <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single ? peaks : endLabels} spans={gap ? [gap] : []} />
           </div>
           <ChartKeyboardReadout>
             {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}

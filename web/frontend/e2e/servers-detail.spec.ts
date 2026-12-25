@@ -36,8 +36,8 @@ test('tabs come in order and name the failing capability', async ({ page }) => {
 
 // 순서 규칙(DESIGN.md §3.11): 섹션은 탭과 같은 순서이고 장애 여부에 따라 바뀌지 않는다. Docker 서버는 컨테이너가 업타임 앞이다.
 for (const [server, sections] of [
-  [EDGE, ['업타임', '최근 오류 로그', '인프라', '연결할 수 있는 기능']],
-  ['agent_demo_01', ['컨테이너', '컨테이너 응답률', '최근 오류 로그', '인프라', 'Docker Collector']],
+  [EDGE, ['최근 오류 로그', '연결할 수 있는 기능']],
+  ['agent_demo_01', ['컨테이너', '최근 오류 로그', 'Docker Collector']],
 ] as const) {
   test(`overview sections keep their order in every state: ${server}`, async ({ page }) => {
     for (const scenario of ['attention', 'normal']) {
@@ -108,11 +108,32 @@ test('an outage gets a banner on the overview that opens its target, above the k
   await expect(panel.getByRole('region', { name: '주요 지표' })).toContainText('CPU');
 });
 
-// 지표 띠는 증상 먼저(업타임 → API 오류율) 원인 뒤(CPU·메모리·디스크)이고, 상태는 라벨 옆 모양과 낱말이다(DESIGN.md §4.7·§5.2).
-test('the key figures put symptoms first and mark the outage and the error rate over the line', async ({ page }) => {
+// 개요에서 같은 내용은 한 번만 보인다: 업타임 장애는 상태 줄·업타임 탭·장애 배너 세 곳이고 카드는 다시 말하지 않는다(DESIGN.md §4.7).
+test('an uptime outage is marked in the status line, the uptime tab and the banner, and on no card', async ({ page }) => {
+  await page.goto(`./servers/${EDGE}`);
+  const main = page.locator('#main-content');
+  const panel = page.getByRole('tabpanel');
+  await expect(main.locator('header').first().getByText('장애', { exact: true })).toHaveCount(1);
+  await expect(tablist(page).getByRole('img', { name: '장애' })).toHaveCount(1);
+  const banner = panel.getByRole('region', { name: '진행 중 장애' });
+  await expect(banner).toBeVisible();
+  const cards = panel.locator('[data-layout-card]');
+  await expect(cards).toHaveText([/^업타임 · 90일/, /^API 오류율/, /^CPU/, /^메모리/, /^디스크/, /^네트워크 수신/]);
+  await expect(cards.filter({ hasText: /장애|응답 없음/ })).toHaveCount(0);
+  await expect(cards.getByRole('img', { name: '장애' })).toHaveCount(0);
+  // 배너 밖의 개요에는 장애라는 말이 없다(구역 머리·차트 띠로 돌아오지 않게).
+  expect((await panel.innerText()).replace(await banner.innerText(), '')).not.toContain('장애');
+  // 카드 하나에 링크 하나이고, 그 지표의 탭으로 간다.
+  await expect(cards.getByRole('link')).toHaveCount(6);
+  await cards.filter({ hasText: /^메모리/ }).click({ position: { x: 20, y: 150 } });
+  await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/infrastructure$`));
+});
+
+// 지표 카드는 증상 먼저(API 오류율) 원인 뒤(CPU·메모리·디스크·네트워크)이고, 상태는 라벨 옆 모양과 낱말이다(DESIGN.md §4.7·§5.2).
+test('the key figures put symptoms first and mark the error rate over the line', async ({ page }) => {
   await page.goto(`./servers/${EDGE}`);
   const cells = page.getByRole('tabpanel').getByRole('region', { name: '주요 지표' }).locator('[data-layout-card]');
-  await expect(cells).toHaveText([/^업타임 · 90일\s*장애/, /^API 오류율 · 10분\s*확인 필요\s*41\.1%/, /^CPU/, /^메모리/, /^디스크/]);
+  await expect(cells).toHaveText([/^API 오류율 · 10분\s*확인 필요\s*41\.1%/, /^CPU/, /^메모리/, /^디스크/, /^네트워크 수신/]);
   await page.setViewportSize({ width: 320, height: 900 });
   await expect.poll(() => cells.evaluateAll((items) => items.map((cell) => cell.scrollWidth - cell.clientWidth))).toEqual([0, 0, 0, 0, 0]);
   await page.setViewportSize({ width: 1440, height: 900 });

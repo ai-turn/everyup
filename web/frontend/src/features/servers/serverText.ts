@@ -35,16 +35,6 @@ export function connectionLine(row: ServerRow): string {
   return [hasDirectTargets(row) ? '직접 연결' : null, dockerText, missingText(row)].filter(Boolean).join(' · ') || '연결한 대상 없음';
 }
 
-/** 수집 중인 기능(G안 마지막 열). 컨테이너가 먼저, 나머지는 기능 탭 순서다. Docker Collector를 설치하기 전에는 아직 아무것도 수집하지 않는다. */
-export function collectedText(row: ServerRow): string {
-  if (row.targets.docker && environmentState(row.targets.docker) === 'install' && !row.targets.monitors.length && !row.targets.apps.length) return '';
-  const labels = [
-    ...(row.containers !== null ? ['컨테이너'] : []),
-    ...SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] !== null).map(({ label }) => label),
-  ];
-  return labels.join(', ');
-}
-
 /** 표의 수치 열을 내는 기능. */
 const COLUMN_SOURCES = new Set<ServerCapability>(['uptime', 'infrastructure', 'logs']);
 
