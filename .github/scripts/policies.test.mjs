@@ -90,3 +90,12 @@ test('the Compose files pass every environment variable the docs list', () => {
     assert.deepEqual(names(path, /^ {6}- (EVERYUP_\w+)\r?$/gm), documented, path);
   }
 });
+
+// main requires only the `required` job, so a job missing from its needs could fail and still merge.
+test('the required check waits for every other Verify job', () => {
+  const ci = readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const jobs = [...ci.split('\njobs:\n')[1].matchAll(/^ {2}([\w-]+):/gm)].map(m => m[1]);
+  const needs = ci.match(/^ {2}required:\n {4}needs: \[(.*)\]$/m)[1].split(', ');
+  assert.ok(jobs.length > 1);
+  assert.deepEqual(needs.sort(), jobs.filter(job => job !== 'required').sort());
+});
