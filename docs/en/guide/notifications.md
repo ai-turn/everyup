@@ -310,6 +310,10 @@ The alert goes out with the first report that arrives once the set time has pass
 threshold, whatever the report interval. One normal value in between starts the count over, and gaps of more than
 2 minutes between reports are not counted. The alert carries the server name shown on screen.
 
+With an empty **대상** (Target), the rule also judges the server EveryUp Web runs on, and those alerts name it `EveryUp 서버` (EveryUp server).
+If a Collector is installed on that server too, two alerts can arrive for it: one as `EveryUp 서버` and one with the server's name.
+Pick a single server as the rule's **대상** to get only one.
+
 ### Firing state in the rule list
 
 Uptime, infrastructure, and API request rules show **발동 중** (Firing) from their first alert until the recovery, with the

@@ -32,8 +32,12 @@ var (
 	infoTone       = tone{"ℹ️", 0x3b82f6}
 	severityTones  = map[string]tone{"critical": {"🔴", 0xef4444}, "warning": {"🟡", 0xf59e0b}, "info": infoTone}
 	systemName     = "EveryUp"
+	webHostName    = "EveryUp 서버" // its own hostname is a container ID under Docker
 	testAlertTitle = "[EveryUp] 테스트 알림"
 )
+
+// webHostID is the host the Web measures itself (registered in cmd/server).
+const webHostID = "local"
 
 func toneOf(n Notification) tone {
 	if n.Recovered {

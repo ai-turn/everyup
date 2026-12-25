@@ -161,7 +161,9 @@ func (e *RuleEvaluator) evaluateRules(rules []models.AlertRule, hostID, hostName
 		return
 	}
 	// The alert names the server as the screens do; the caller may only know an internal ID.
-	if _, name := database.NewIncidentRepository().ServerOf(hostID); name != "" {
+	if hostID == webHostID {
+		hostName = webHostName
+	} else if _, name := database.NewIncidentRepository().ServerOf(hostID); name != "" {
 		hostName = name
 	}
 	silent := silencedAt(hostID, time.Now())

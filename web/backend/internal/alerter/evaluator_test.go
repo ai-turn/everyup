@@ -101,8 +101,8 @@ func TestResourceRule_SlowLocalCollection(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		e.Evaluate("local", "web", &models.SystemMetric{MemUsage: 95, CreatedAt: start.Add(time.Duration(i) * 5 * time.Minute)})
 	}
-	if got := sent(); len(got) != 1 {
-		t.Fatalf("%d alerts, want 1", len(got))
+	if got := sent(); len(got) != 1 || plainTitle(got[0]) != "[심각] EveryUp 서버" {
+		t.Fatalf("want one alert about the Web's own host, got %+v", got)
 	}
 }
 
