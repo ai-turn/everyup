@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.8.0 · 채널만 추가하면 장애를 알립니다. 업그레이드하기 전에 .env와 로그 알림 규칙을 확인하세요
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.8.0
+  text: v1.9.0 · 다시 시작해도 장애와 알림이 이어지고, 점검을 바로 끝낼 수 있습니다. v1.8.0에서는 Web만 바꾸면 됩니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.9.0
 
 carousel:
   - title: 개요

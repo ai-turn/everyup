@@ -44,7 +44,7 @@ docker compose exec everyup cat /app/data/.encryption_key
 ## 이미지 버전 고정 {#image-version}
 
 - **정할 것**: `docker-compose.yml`의 `image`에서 `latest`를 [릴리스](https://github.com/ai-turn/everyup/releases)의 버전
-  번호로 바꿉니다(예: `aiturn/everyup:1.8.0`).
+  번호로 바꿉니다(예: `aiturn/everyup:1.9.0`).
 - **먼저 정하는 이유**: `latest`로 두면 이미지를 새로 받을 때 준비 없이 업그레이드되고, 문제가 생겼을 때 어느 버전으로
   되돌려야 하는지 알기 어렵습니다.
 
