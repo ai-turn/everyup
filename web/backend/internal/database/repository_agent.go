@@ -361,6 +361,8 @@ func (r *AgentRepository) UpdateCapabilityReport(agentID string, report models.C
 	return nil
 }
 
+// UpsertServices stores one sync. A container that keeps restarting is marked down in services itself,
+// so the caller judges its alert rules on the same verdict (judgeRestarts).
 func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, services []models.AgentService) error {
 	if observedAt.IsZero() {
 		observedAt = time.Now()
@@ -371,7 +373,12 @@ func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, s
 		if _, err := tx.Exec(`UPDATE agents SET last_seen_at = ?, updated_at = ? WHERE id = ?`, observedAt, time.Now(), agentID); err != nil {
 			return err
 		}
-		for _, service := range services {
+		for i := range services {
+			rises, err := judgeRestarts(tx, agentID, &services[i], observedAt)
+			if err != nil {
+				return err
+			}
+			service := services[i]
 			if service.UpdatedAt.IsZero() {
 				service.UpdatedAt = observedAt
 			}
@@ -379,8 +386,8 @@ func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, s
 				return err
 			}
 			if _, err := tx.Exec(`
-INSERT INTO agent_services(agent_id, key, name, check_type, endpoint, runtime, image, restart_count, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO agent_services(agent_id, key, name, check_type, endpoint, runtime, image, restart_count, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at, restart_rises)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(agent_id, key) DO UPDATE SET
 	name = excluded.name,
 	check_type = excluded.check_type,
@@ -397,9 +404,10 @@ ON CONFLICT(agent_id, key) DO UPDATE SET
 	last_latency = excluded.last_latency,
 	updated_at = excluded.updated_at,
 	observed_at = excluded.observed_at,
+	restart_rises = excluded.restart_rises,
 	down_since = CASE WHEN excluded.healthy = 1 THEN NULL ELSE agent_services.down_since END`,
 				agentID, service.Key, service.Name, service.CheckType, service.Endpoint, service.Runtime, service.Image, service.RestartCount, nullableTime(service.StartedAt), boolInt(service.Healthy), boolInt(service.Seen),
-				boolInt(service.Silenced), service.LastError, service.LastStatus, service.LastLatency, service.UpdatedAt, observedAt); err != nil {
+				boolInt(service.Silenced), service.LastError, service.LastStatus, service.LastLatency, service.UpdatedAt, observedAt, rises); err != nil {
 				return err
 			}
 			// Record each sync as a history point for time-series charts.

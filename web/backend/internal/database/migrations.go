@@ -379,6 +379,9 @@ func migrate() error {
 	if _, err := DB.Exec(`CREATE INDEX IF NOT EXISTS idx_api_requests_agent_time ON api_requests(agent_id, created_at)`); err != nil {
 		return fmt.Errorf("v86 migration failed: %w", err)
 	}
+	if err := migrateV87(); err != nil {
+		return fmt.Errorf("v87 migration failed: %w", err)
+	}
 
 	if err := migrateInfrastructureSignals(); err != nil {
 		return fmt.Errorf("infrastructure signals migration failed: %w", err)

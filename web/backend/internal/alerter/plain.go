@@ -10,6 +10,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
 
@@ -296,6 +297,9 @@ func formatValue(v float64) string {
 func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason string) string {
 	switch metric {
 	case models.AlertMetricContainerDown:
+		if strings.HasPrefix(reason, database.RestartLoopText) {
+			return reason
+		}
 		text := "컨테이너 상태가 비정상입니다"
 		if strings.HasPrefix(reason, "Exited") || strings.HasPrefix(reason, "Dead") {
 			text = "컨테이너가 멈췄습니다"

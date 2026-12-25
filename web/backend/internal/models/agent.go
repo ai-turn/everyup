@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 const (
 	AgentProfileAllInOne = "all-in-one"
@@ -155,6 +158,10 @@ type CapabilityReport struct {
 	AutomaticTracing    CapabilityStatus  `json:"automaticTracing"`
 	ContextPropagation  CapabilityStatus  `json:"contextPropagation"`
 }
+
+// ExitedNormally reports a container that ended with exit code 0, by Docker's status line: a migration or
+// batch container that did its job.
+func ExitedNormally(status string) bool { return strings.HasPrefix(status, "Exited (0)") }
 
 type AgentService struct {
 	AgentID      string    `json:"agentId"`

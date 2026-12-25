@@ -90,6 +90,33 @@ func TestContainerStateByName(t *testing.T) {
 	}
 }
 
+func TestContainerMetaMapAddsUpReplicas(t *testing.T) {
+	inspects := map[string]string{
+		"a": `{"RestartCount":4,"State":{"StartedAt":"2026-12-25T02:00:00Z","OOMKilled":true}}`,
+		"b": `{"RestartCount":2,"State":{"StartedAt":"2026-12-25T02:00:00Z"}}`,
+	}
+	client := NewDockerClient("tcp://unused", 0)
+	client.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		labels := `"Labels":{"com.docker.compose.project":"p","com.docker.compose.service":"api"}`
+		status, body := http.StatusOK, `[{"Id":"a","Names":["/p-api-1"],`+labels+`},{"Id":"b","Names":["/p-api-2"],`+labels+`}]`
+		if id, ok := strings.CutPrefix(strings.TrimSuffix(req.URL.Path, "/json"), "/containers/"); ok && id != "json" {
+			if body = inspects[id]; body == "" {
+				status = http.StatusInternalServerError
+			}
+		}
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	metas, err := client.ContainerMetaMap(t.Context())
+	if got := metas["p:api"]; err != nil || got.RestartCount != 6 || got.StartedAt.IsZero() || !got.OOMKilled {
+		t.Fatalf("metas = %+v, %v", metas, err)
+	}
+	// Web would read the smaller sum, and the full one after it, as six restarts.
+	delete(inspects, "a")
+	if metas, _ = client.ContainerMetaMap(t.Context()); !metas["p:api"].StartedAt.IsZero() {
+		t.Fatalf("a failed inspect must leave the start time out: %+v", metas)
+	}
+}
+
 func TestCPUThrottlingMapSkipsUnlimitedAndStopped(t *testing.T) {
 	client := NewDockerClient("tcp://unused", 0)
 	client.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
