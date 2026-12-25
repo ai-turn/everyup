@@ -284,7 +284,7 @@ func (e *RuleEvaluator) evaluateRule(rule models.AlertRule, hostID, hostName str
 		recordSilentBreach(rule.ID, hostID, hostName, "", false, time.Now())
 	}
 
-	go e.SaveState(rule.ID, hostID)
+	e.SaveState(rule.ID, hostID) // not in the background: a slow save must not overwrite a newer one
 }
 
 func resourceAlertMessage(rule models.AlertRule, value float64, hostName string) string {

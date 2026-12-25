@@ -240,7 +240,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		e.dispatch(*toDispatch, rule.ChannelIDs)
 	}
 
-	go e.saveState(rule.ID, serviceID)
+	e.saveState(rule.ID, serviceID) // not in the background: a slow save must not overwrite a newer one
 }
 
 // linkOutage gives an uptime monitor's alert the 확인하기 link of its open outage and reports
