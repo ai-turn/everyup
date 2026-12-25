@@ -63,14 +63,14 @@ func displayPrefix(token string) string {
 	return APITokenPrefix + body[:4] + "…" + body[len(body)-4:]
 }
 
-const apiTokenColumns = `t.id, t.name, t.prefix, t.scope, t.created_by, COALESCE(u.name, ''), t.expires_at,
+const apiTokenColumns = `t.id, t.name, t.prefix, t.scope, t.created_by, COALESCE(u.name, ''), COALESCE(u.role, ''), t.expires_at,
 	t.last_used_at, t.last_used_ip, t.revoked_at, t.created_at`
 const apiTokenFrom = ` FROM api_tokens t LEFT JOIN users u ON u.id = t.created_by`
 
 func scanAPIToken(row interface{ Scan(...any) error }) (*models.APIToken, error) {
 	t := &models.APIToken{}
 	var expires, used, revoked sql.NullTime
-	if err := row.Scan(&t.ID, &t.Name, &t.Prefix, &t.Scope, &t.CreatedBy, &t.CreatorName, &expires,
+	if err := row.Scan(&t.ID, &t.Name, &t.Prefix, &t.Scope, &t.CreatedBy, &t.CreatorName, &t.CreatorRole, &expires,
 		&used, &t.LastUsedIP, &revoked, &t.CreatedAt); err != nil {
 		return nil, err
 	}

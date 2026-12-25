@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curlLine, expiryHint, expiryLine, oldTokenNote, serversUrl, tokenExpiry } from './tokenDisplay';
+import { curlLine, effectiveScopeLabel, expiryHint, expiryLine, limitedByCreator, oldTokenNote, originalExpiryDays, serversUrl, tokenExpiry } from './tokenDisplay';
 
 const NOW = new Date('2026-12-02T03:00:00Z').getTime();
 const inDays = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
@@ -32,8 +32,30 @@ describe('oldTokenNote', () => {
   it('says when the old token stops, and that making a new one does not stop it', () => {
     const soon = oldTokenNote({ expires_at: inDays(5) }, NOW);
     expect(soon).toContain('바로 끊기지 않고');
-    expect(soon).toMatch(/2026\. 12\. 7\. .*에 만료됩니다/);
-    expect(oldTokenNote({ expires_at: inDays(-1) }, NOW)).toMatch(/2026\. 12\. 1\. .*에 만료되어 이미 쓸 수 없습니다/);
+    expect(soon).toMatch(/2026년 12월\s7일 \d\d:\d\d에 만료됩니다/);
+    expect(oldTokenNote({ expires_at: inDays(-1) }, NOW)).toMatch(/2026년 12월\s1일 \d\d:\d\d에 만료되어 이미 쓸 수 없습니다/);
+  });
+});
+
+describe('originalExpiryDays', () => {
+  const lasted = (days: number) => originalExpiryDays({ created_at: inDays(-10), expires_at: inDays(days - 10) });
+  it('keeps the period the token was made with, or the closest choice', () => {
+    expect([7, 30, 90, 365].map(lasted)).toEqual([7, 30, 90, 365]);
+    expect(lasted(1)).toBe(7);
+    expect(lasted(45)).toBe(30);
+    expect(lasted(180)).toBe(90);
+    expect(lasted(3650)).toBe(365);
+    expect(originalExpiryDays({ created_at: inDays(-10), expires_at: null })).toBe(0);
+  });
+});
+
+describe('effectiveScopeLabel', () => {
+  it('shows what the token can do now, not what it was made for', () => {
+    expect(effectiveScopeLabel({ scope: 'write', creator_role: 'admin' })).toBe('읽기·쓰기');
+    expect(effectiveScopeLabel({ scope: 'write', creator_role: 'viewer' })).toBe('읽기');
+    expect(limitedByCreator({ scope: 'write', creator_role: 'viewer' })).toBe(true);
+    // 읽기 토큰은 만든 사람의 역할과 상관없이 그대로다.
+    expect(limitedByCreator({ scope: 'read', creator_role: 'viewer' })).toBe(false);
   });
 });
 

@@ -12,6 +12,10 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   // 7일 안에 만료되는 토큰은 남은 날을, 지난 토큰은 `만료됨`을 말한다.
   await expect(table.getByRole('row', { name: /backup-report/ })).toContainText('5일 남음');
   await expect(table.getByRole('row', { name: /terraform-staging/ })).toContainText('만료됨');
+  // 만든 사람이 읽기 전용이 된 쓰기 토큰은 실제로 되는 `읽기`와 까닭을 보인다.
+  const limited = table.getByRole('row', { name: /staging-deploy/ });
+  await expect(limited).toContainText('만든 사람이 읽기 전용');
+  await expect(limited).not.toContainText('읽기·쓰기');
 
   await page.getByRole('button', { name: '토큰 추가' }).click();
   const create = page.getByRole('dialog', { name: '토큰 추가' });
@@ -56,7 +60,7 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await renamed.getByRole('button', { name: 'ci-release 더보기' }).click();
   await page.getByRole('menuitem', { name: '폐기' }).click();
   const confirm = page.getByRole('dialog', { name: 'ci-release 토큰을 폐기할까요?' });
-  await expect(confirm).toContainText('마지막 사용: 사용 전');
+  await expect(confirm).toContainText(`${secret.slice(0, 7)}…${secret.slice(-4)} · 마지막 사용: 사용 전`);
   await confirm.getByRole('button', { name: '토큰 폐기' }).click();
   await expect(table.getByRole('row', { name: /ci-release/ })).toHaveCount(0);
 
@@ -76,6 +80,8 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await table.getByRole('button', { name: 'backup-report 더보기' }).click();
   await expect(page.getByRole('menuitem')).toHaveText(['다시 만들기', '이름 바꾸기', '폐기']);
   await page.getByRole('menuitem', { name: '다시 만들기' }).click();
+  // 원래 기간(30일)을 고른 채 열린다.
+  await expect(recreate.getByRole('combobox', { name: '만료' })).toHaveText('30일');
   await expect(recreate).toHaveAccessibleDescription(/바로 끊기지 않고 .+에 만료됩니다/);
   await recreate.getByRole('button', { name: '새 토큰 만들기' }).click();
   const remade = page.getByRole('dialog', { name: 'backup-report 토큰' });

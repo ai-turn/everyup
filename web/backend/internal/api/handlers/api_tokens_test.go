@@ -219,6 +219,11 @@ func TestAPIToken_FollowsCreator(t *testing.T) {
 	if got, _ := status(t, ts, "GET", "/api/v1/servers", tokens["demoted"]); got != http.StatusOK {
 		t.Fatalf("demoted creator's token read = %d", got)
 	}
+	// The list says why: the scope is still write, the creator's current role is viewer.
+	if _, res := ts.doRequest(t, "GET", "/api/v1/api-tokens", nil, authHeader(admin)...); strings.Count(string(res.Data), `"creator_role":"viewer"`) != 1 ||
+		strings.Count(string(res.Data), `"creator_role":"admin"`) != 2 {
+		t.Fatalf("creator roles in the list = %s", res.Data)
+	}
 
 	ts.doRequest(t, "POST", user("disabled")+"/disable", nil, authHeader(admin)...)
 	ts.doRequest(t, "DELETE", user("deleted"), nil, authHeader(admin)...)

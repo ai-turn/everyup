@@ -323,6 +323,10 @@ func TestTemporaryPasswordMustBeChanged(t *testing.T) {
 		Temp string      `json:"temporary_password"`
 	}
 	_ = json.Unmarshal(res.Data, &created)
+	// No public address is configured: the UI puts the address the admin has open.
+	if !strings.Contains(string(res.Data), `"login_url":""`) {
+		t.Fatalf("login_url without a public address: %s", res.Data)
+	}
 	if created.Temp == "" || created.User.Status != models.UserPending {
 		t.Fatalf("created = %s", res.Data)
 	}
@@ -406,5 +410,72 @@ func TestLoginLockout(t *testing.T) {
 		AND username = 'lock@example.com' AND target_id = ?`, strconv.FormatInt(id, 10)).Scan(&failed)
 	if failed != 2 {
 		t.Fatalf("login failure audit rows = %d, want 2", failed)
+	}
+}
+
+// Disabling ends sessions and open links for good: enabling the account again must not revive them.
+func TestEnableDoesNotReviveSessionsOrLinks(t *testing.T) {
+	ts := setupTestServer(t)
+	admin := ts.setupAdmin(t, "admin", "testpass123")
+	repo := database.NewUserRepository()
+	id, session := createUser(t, "back@example.com", models.RoleViewer, "backpass12")
+	reset, _, err := repo.CreateLink(id, database.LinkReset, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"/disable", "/enable"} {
+		if resp, _ := ts.doRequest(t, "POST", "/api/v1/users/"+strconv.FormatInt(id, 10)+action, nil, authHeader(admin)...); resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s = %d", action, resp.StatusCode)
+		}
+	}
+	if resp, _ := ts.doRequest(t, "GET", "/api/v1/servers", nil, authHeader(session)...); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("session from before the disable = %d, want 401", resp.StatusCode)
+	}
+	if resp, _ := ts.doRequest(t, "GET", "/api/v1/auth/reset-link/"+reset, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("reset link from before the disable = %d, want 404", resp.StatusCode)
+	}
+	// The password still works, so the person can come back.
+	if resp, _ := ts.doRequest(t, "POST", "/api/v1/auth/login", map[string]string{"username": "back@example.com", "password": "backpass12"}); resp.StatusCode != http.StatusOK {
+		t.Errorf("login after enable = %d", resp.StatusCode)
+	}
+}
+
+// The role of an invited person can be corrected; the link already sent keeps working with the new role.
+func TestInvitedRoleChangeKeepsLink(t *testing.T) {
+	ts := setupTestServer(t)
+	admin := ts.setupAdmin(t, "admin", "testpass123")
+	repo := database.NewUserRepository()
+	u, _ := repo.CreateMember("inv", "inv@example.com", models.RoleAdmin, "", false)
+	invite, _, _ := repo.CreateLink(u.ID, database.LinkInvite, time.Now())
+	if resp, _ := ts.doRequest(t, "PUT", "/api/v1/users/"+strconv.FormatInt(u.ID, 10)+"/role", map[string]string{"role": "viewer"}, authHeader(admin)...); resp.StatusCode != http.StatusOK {
+		t.Fatalf("role change = %d", resp.StatusCode)
+	}
+	resp, res := ts.doRequest(t, "POST", "/api/v1/auth/invite/"+invite, map[string]string{"password": "invitepass1"})
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(res.Data), `"role":"viewer"`) {
+		t.Fatalf("accept after role change = %d %s", resp.StatusCode, res.Data)
+	}
+}
+
+// The list says when an unused reset link expires, so the UI can ask before replacing it.
+func TestUserListShowsOpenResetLink(t *testing.T) {
+	ts := setupTestServer(t)
+	admin := ts.setupAdmin(t, "admin", "testpass123")
+	repo := database.NewUserRepository()
+	id, _ := createUser(t, "r@example.com", models.RoleViewer, "resetpass12")
+	if _, res := ts.doRequest(t, "GET", "/api/v1/users", nil, authHeader(admin)...); strings.Contains(string(res.Data), "reset_expires_at") {
+		t.Fatalf("no link yet: %s", res.Data)
+	}
+	token, expires, _ := repo.CreateLink(id, database.LinkReset, time.Now())
+	_, res := ts.doRequest(t, "GET", "/api/v1/users", nil, authHeader(admin)...)
+	var users []models.User
+	_ = json.Unmarshal(res.Data, &users)
+	if len(users) != 2 || users[1].ResetExpiresAt == nil || !users[1].ResetExpiresAt.Equal(expires) || users[1].InviteExpiresAt != nil {
+		t.Fatalf("list = %s", res.Data)
+	}
+	if resp, _ := ts.doRequest(t, "POST", "/api/v1/auth/reset-link/"+token, map[string]string{"password": "newpass1234"}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("reset = %d", resp.StatusCode)
+	}
+	if _, res := ts.doRequest(t, "GET", "/api/v1/users", nil, authHeader(admin)...); strings.Contains(string(res.Data), "reset_expires_at") {
+		t.Fatalf("used link still listed: %s", res.Data)
 	}
 }

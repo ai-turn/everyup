@@ -12,14 +12,14 @@ import { getErrorMessage } from '../../utils/errors';
 import { withWordBreaks } from '../../utils/wordBreaks';
 import { InviteDialog } from '../../features/users/InviteDialog';
 import { LinkDialog, RoleDialog } from '../../features/users/UserDialogs';
-import { EXPIRY_TEXT, initial, lastLoginLabel, ROLE_LABEL, userStatus } from '../../features/users/userDisplay';
+import { EXPIRY_TEXT, hasOpenLink, initial, lastLoginLabel, ROLE_LABEL, userStatus } from '../../features/users/userDisplay';
 import { Ban, CircleCheck, KeyRound, Link2, Trash2, UserCog, UserPlus } from 'lucide-react';
 
 type Pending =
   | { kind: 'invite' }
   | { kind: 'role'; user: TeamUser }
   | { kind: 'link'; user: TeamUser; link: UserLink }
-  | { kind: 'disable' | 'delete'; user: TeamUser }
+  | { kind: 'disable' | 'delete' | 'relink'; user: TeamUser }
   | null;
 
 const SELF = '내 역할과 상태는 다른 관리자만 바꿀 수 있습니다';
@@ -35,7 +35,7 @@ export function UsersPage() {
   useBreadcrumb([{ label: '사용자' }]);
   const { user: me, isAdmin } = useAuth();
   const [users, setUsers] = useState<TeamUser[] | null>(null);
-  // 비활성화·삭제하면 그 사람이 만든 API 토큰도 폐기된다. 확인 창이 몇 개인지 말한다(못 불러오면 말하지 않는다).
+  // 비활성화·삭제하면 그 사람이 만든 API 토큰도 폐기된다. 확인 창이 몇 개인지 말한다. 역할 창도 읽기만 되는 쓰기 토큰을 센다(못 불러오면 말하지 않는다).
   const [tokens, setTokens] = useState<ApiToken[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -75,19 +75,25 @@ export function UsersPage() {
   };
 
   const issueLink = async (user: TeamUser) => {
+    setProcessing(true);
     try {
       setPending({ kind: 'link', user, link: await api.createUserLink(user.id) });
       void load();
     } catch (cause) {
       toast.error(getErrorMessage(cause));
+    } finally {
+      setProcessing(false);
     }
   };
+  // 새로 만들면 이미 보낸 링크가 바로 끊긴다. 끊길 링크가 있을 때만 먼저 묻는다.
+  const requestLink = (user: TeamUser) => { if (hasOpenLink(user)) setPending({ kind: 'relink', user }); else void issueLink(user); };
 
   const menuFor = (user: TeamUser): OverflowMenuItem[] => {
     const self = user.id === myId;
     const selfLock = self ? { disabled: true, disabledReason: SELF } : {};
     if (user.status === 'invited') return [
-      { label: '초대 링크 다시 만들기', icon: Link2, onSelect: () => void issueLink(user) },
+      { label: '역할 바꾸기', icon: UserCog, onSelect: () => setPending({ kind: 'role', user }) },
+      { label: '초대 링크 다시 만들기', icon: Link2, onSelect: () => requestLink(user) },
       { label: '초대 취소', icon: Trash2, danger: true, onSelect: () => setPending({ kind: 'delete', user }) },
     ];
     if (user.status === 'disabled') return [
@@ -96,7 +102,7 @@ export function UsersPage() {
     ];
     return [
       { label: '역할 바꾸기', icon: UserCog, onSelect: () => setPending({ kind: 'role', user }), ...selfLock },
-      { label: '비밀번호 재설정 링크 만들기', icon: KeyRound, onSelect: () => void issueLink(user), ...(self ? { disabled: true, disabledReason: '내 비밀번호는 환경 설정의 비밀번호 변경에서 바꿉니다' } : {}) },
+      { label: '비밀번호 재설정 링크 만들기', icon: KeyRound, onSelect: () => requestLink(user), ...(self ? { disabled: true, disabledReason: '내 비밀번호는 환경 설정의 비밀번호 변경에서 바꿉니다' } : {}) },
       { label: '비활성화', icon: Ban, danger: true, onSelect: () => setPending({ kind: 'disable', user }), ...selfLock },
       { label: '삭제', icon: Trash2, danger: true, onSelect: () => setPending({ kind: 'delete', user }), ...selfLock },
     ];
@@ -107,7 +113,8 @@ export function UsersPage() {
     const s = userStatus(u);
     return <>
       <span className="flex items-center gap-2 whitespace-nowrap"><StatusLabel user={u} /></span>
-      {s.detail && <span className={`${CELL_SECONDARY} block tabular-nums ${s.expiry ? EXPIRY_TEXT[s.expiry] : 'text-text-faint'}`}>{s.detail}</span>}
+      {/* 모양(10px)과 간격(8px)만큼 들여 라벨의 글자에 맞춘다. */}
+      {s.detail && <span className={`${CELL_SECONDARY} block pl-4.5 tabular-nums ${s.expiry ? EXPIRY_TEXT[s.expiry] : 'text-text-faint'}`}>{s.detail}</span>}
     </>;
   };
 
@@ -122,8 +129,8 @@ export function UsersPage() {
             <div className="min-w-0 flex-1">
               {/* 1열(@lg 미만)에서는 상태가 이름 줄 오른쪽이다: 행은 이름·상태 / 이메일 / 역할·마지막 로그인 세 줄(DESIGN.md §4.5 1열 모드). */}
               <div className="flex items-start gap-3">
-                {/* 이름과 `나` 사이는 진짜 공백이다: 없으면 낭독이 `데모 관리자나`로 붙었다. */}
-                <p className="min-w-0 flex-1 wrap-anywhere type-label text-text">{u.name}{u.id === myId && <>{' '}<span className="type-caption text-text-faint">나</span></>}</p>
+                {/* 이름과 `(나)` 사이는 진짜 공백이다: 없으면 낭독이 `데모 관리자나`로 붙었다. */}
+                <p className="min-w-0 flex-1 wrap-anywhere type-label text-text">{u.name}{u.id === myId && <>{' '}<span className="type-caption text-text-faint">(나)</span></>}</p>
                 <span className={`${FOLD_ABOVE['@lg']} flex shrink-0 items-center gap-2 whitespace-nowrap type-control`}><StatusLabel user={u} /></span>
               </div>
               <p className={`${CELL_SECONDARY} wrap-break-word text-text-muted`}>{withWordBreaks(u.username)}</p>
@@ -144,13 +151,17 @@ export function UsersPage() {
     { key: 'actions', label: <span className="sr-only">작업</span>, className: 'w-16 @lg:w-20', align: 'right', render: (u) => <OverflowMenu label={`${u.name} 더보기`} items={menuFor(u)} /> },
   ];
 
-  const target = pending && (pending.kind === 'disable' || pending.kind === 'delete') ? pending : null;
+  const target = pending && (pending.kind === 'disable' || pending.kind === 'delete' || pending.kind === 'relink') ? pending : null;
   const cancelInvite = target?.kind === 'delete' && target.user.status === 'invited';
-  const liveTokens = target ? tokens.filter((t) => t.created_by === target.user.id && !isExpired(t)).length : 0;
+  const liveTokensOf = (user: TeamUser) => tokens.filter((t) => t.created_by === user.id && !isExpired(t));
+  const liveTokens = target ? liveTokensOf(target.user).length : 0;
   const tokenNote = liveTokens > 0 ? ` 이 사용자가 만든 API 토큰 ${liveTokens}개도 폐기됩니다.` : '';
   const confirmText = (() => {
     if (!target) return null;
     const { user } = target;
+    if (target.kind === 'relink') return {
+      title: '새 링크를 만들까요?', message: '이미 보낸 링크는 바로 쓸 수 없게 됩니다.', confirm: '새 링크 만들기', done: '',
+    };
     if (target.kind === 'disable') return {
       title: `${user.name} 님을 비활성화할까요?`,
       message: `로그인이 바로 막히고, 모든 곳에서 로그아웃됩니다.${tokenNote} 나중에 다시 활성화할 수 있습니다.`,
@@ -181,7 +192,7 @@ export function UsersPage() {
       </div>
 
       {pending?.kind === 'invite' && <InviteDialog onClose={() => setPending(null)} onInvited={() => void load()} />}
-      {pending?.kind === 'role' && <RoleDialog user={pending.user} onClose={() => setPending(null)} onDone={() => { setPending(null); void load(); }} />}
+      {pending?.kind === 'role' && <RoleDialog user={pending.user} writeTokens={liveTokensOf(pending.user).filter((t) => t.scope === 'write').length} onClose={() => setPending(null)} onDone={() => { setPending(null); void load(); }} />}
       {pending?.kind === 'link' && <LinkDialog user={pending.user} link={pending.link} onClose={() => setPending(null)} />}
       <ConfirmDialog
         isOpen={target !== null}
@@ -189,12 +200,14 @@ export function UsersPage() {
         onConfirm={() => {
           if (!target || !confirmText) return;
           const { user } = target;
-          void run(() => (target.kind === 'disable' ? api.disableUser(user.id) : api.deleteUser(user.id)), confirmText.done);
+          if (target.kind === 'relink') void issueLink(user);
+          else void run(() => (target.kind === 'disable' ? api.disableUser(user.id) : api.deleteUser(user.id)), confirmText.done);
         }}
         title={confirmText?.title ?? ''}
         message={confirmText?.message ?? ''}
         confirmLabel={confirmText?.confirm}
         cancelLabel={confirmText?.cancel}
+        variant={target?.kind === 'relink' ? 'primary' : 'danger'}
         isProcessing={processing}
       />
     </div>
