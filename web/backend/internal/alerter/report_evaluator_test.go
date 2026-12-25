@@ -379,7 +379,7 @@ func TestContainerDown_LeavesOutOrdinaryRestarts(t *testing.T) {
 	f.sync("sick", "", 1)
 	f.sync("sick", "Up 8 minutes (unhealthy)", 3)
 	f.sync("sick", "Exited (0) 5 seconds ago", 3)
-	f.want("failing its health check, then docker stop", "컨테이너 상태가 비정상입니다: Up 8 minutes (unhealthy)", "컨테이너가 종료됐습니다(종료 코드 0)")
+	f.want("failing its health check, then docker stop", "컨테이너가 상태 확인에 실패했습니다: Up 8 minutes (unhealthy)", "컨테이너가 종료됐습니다(종료 코드 0)")
 }
 
 // One outage, one alert: the rule leaves monitors to their own rules, and containers that an HTTP

@@ -196,7 +196,7 @@ const METRIC_LABELS: Record<string, string> = {
   latency_p95: '응답 시간 p95',
   latency_p99: '응답 시간 p99',
   no_report: '보고 끊김',
-  container_down: '컨테이너 중지',
+  container_down: '컨테이너 장애',
 };
 
 // 연산자별 서술어. 없는 연산자는 기호 표기로 폴백한다.

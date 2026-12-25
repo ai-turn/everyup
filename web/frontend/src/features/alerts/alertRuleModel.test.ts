@@ -218,7 +218,7 @@ describe('outage metrics', () => {
 
     it('says what they watch and for how long', () => {
         expect(previewSentence(noReport, formTargetLabel(noReport, noNames), [channel('a')])).toBe('모든 서버에서 5분 동안 보고가 없으면 켜진 채널 전체로 경고 알림을 보냅니다.');
-        expect(previewSentence(down, formTargetLabel(down, noNames), [channel('a')])).toBe('모든 컨테이너에서 중지된 상태가 체크 3회 연속이면 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(previewSentence(down, formTargetLabel(down, noNames), [channel('a')])).toBe('모든 컨테이너에서 장애가 체크 3회 연속이면 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(issuesOf({ ...noReport, duration: 1 })).toMatchObject({ duration: '2~60 사이로 입력하세요' });
     });
 

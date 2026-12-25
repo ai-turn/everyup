@@ -205,7 +205,8 @@ func TestChannels_SayTheSame(t *testing.T) {
 
 func TestSentences(t *testing.T) {
 	for want, got := range map[string]string{
-		"컨테이너 상태가 비정상입니다: Up 5 minutes (unhealthy)": uptimeSentence("container_down", 1, true, "Up 5 minutes (unhealthy)"),
+		"컨테이너가 상태 확인에 실패했습니다: Up 5 minutes (unhealthy)": uptimeSentence("container_down", 1, true, "Up 5 minutes (unhealthy)"),
+		"컨테이너 상태가 비정상입니다: Up 5 minutes (Paused)": uptimeSentence("container_down", 1, true, "Up 5 minutes (Paused)"),
 		"체크에 실패했습니다":                                uptimeSentence("http_status", 999, false, ""),
 		"체크에 실패했습니다(시간 초과: 5000ms 안에 응답이 없습니다)":     uptimeSentence("http_status", 999, false, "시간 초과: 5000ms 안에 응답이 없습니다"),
 		"응답 시간이 3200ms입니다":                          uptimeSentence("response_time", 3200, true, ""),
