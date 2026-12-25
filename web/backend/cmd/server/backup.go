@@ -36,7 +36,11 @@ func runBackup(dbPath string, args []string, out io.Writer) error {
 	if os.Getenv("EVERYUP_ENCRYPTION_KEY") != "" {
 		fmt.Fprintln(out, "Keep the value of EVERYUP_ENCRYPTION_KEY in a separate, safe place.")
 	} else {
-		fmt.Fprintf(out, "Keep the contents of %s in a separate, safe place.\n", crypto.KeyFilePath())
+		keyPath, err := filepath.Abs(crypto.KeyFilePath())
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Keep the contents of %s in a separate, safe place.\n", keyPath)
 	}
 	return nil
 }
