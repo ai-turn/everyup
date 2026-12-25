@@ -1,4 +1,4 @@
-import { Button, COPY_ACTION_SUBTLE, CopyButton, FOLD_SUMMARY, SecretBox, SecretCopyButton } from '../../../components/common';
+import { Button, COPY_ACTION_SUBTLE, CopyButton, FOLD_SUMMARY, FoldChevron, SecretBox, SecretCopyButton } from '../../../components/common';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
@@ -6,7 +6,7 @@ import { appReceiptNote } from '../signals';
 import { TelemetrySetupGuidance } from './TelemetrySetupGuidance';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { ObservedService, ObservedServiceSetup, TelemetrySignal } from '../../../services/api';
-import { ChevronRight, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 
 const SIGNALS: TelemetrySignal[] = ['traces', 'metrics', 'logs'];
 export type TelemetryConnectionResult =
@@ -60,7 +60,7 @@ export function DirectTelemetrySetupResult({ connection, title, onDone, doneLabe
     <TelemetryReceiptStatus path={`/observed-services/${service.id}/setup-status`} expected={signals} note={appReceiptNote(signals, connection.kind === 'attached')} />
     <details className="group">
       <summary className={`${FOLD_SUMMARY} -my-1.5`}>
-        <ChevronRight className="shrink-0 text-text-muted transition-transform group-open:rotate-90" />앱에 설정하는 방법
+        앱에 설정하는 방법<FoldChevron />
       </summary>
       <div className="mt-4 space-y-item">
         {setup && <ConnectionAddressField address={address} />}

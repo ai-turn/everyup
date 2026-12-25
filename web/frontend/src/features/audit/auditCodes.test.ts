@@ -20,7 +20,7 @@ const PLAIN_NUMBER = new Set(['port', 'expectedStatus', 'threshold', 'duration']
 const FREE_TEXT = new Set(['name', 'description', 'message', 'metricName', 'metricUnit', 'url', 'method', 'keyword', 'cronExpression', 'startTime', 'endTime', 'timezone', 'username', 'mergedInto', 'q', 'tags', 'apiExcludePaths']);
 /** 코드인데 목록이 없는 값의 보기. */
 const SAMPLES: Record<string, unknown> = {
-  period: '7d', kind: 'auth', actor: 'user:1', 'retention.metrics': '1y', 'retention.logs': '3d', weekdays: [0], expiresAt: '2026-12-02T02:00:00Z', inviteExpiresAt: '2026-12-02T02:00:00Z',
+  period: '7d', kind: 'auth', actor: 'user:1', 'retention.metrics': '1y', 'retention.logs': '3d', 'retention.systemMetrics': '3d', weekdays: [0], expiresAt: '2026-12-02T02:00:00Z', inviteExpiresAt: '2026-12-02T02:00:00Z',
   serverId: 'id_1', serviceId: 'id_1', agentId: 'id_1', serviceKey: 'id_1', serverIds: ['id_1'], monitorIds: ['id_1'], channelIds: ['id_1'],
 };
 const lookup = { names: new Map([['id_1', '이름']]), actors: [{ value: 'user:1', kind: 'user' as const, name: '이서연' }] };

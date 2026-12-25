@@ -2,6 +2,7 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
@@ -92,6 +93,54 @@ func (r *IncidentRepository) Create(i *models.Incident) error {
 
 	id, _ := result.LastInsertId()
 	i.ID = id
+	return nil
+}
+
+// Open creates the incident unless its service already has one open. It reports whether it did.
+func (r *IncidentRepository) Open(i *models.Incident) (bool, error) {
+	result, err := DB.Exec(`
+		INSERT INTO incidents (service_id, type, message, started_at)
+		SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM incidents WHERE service_id = ? AND resolved_at IS NULL)
+	`, i.ServiceID, i.Type, i.Message, i.StartedAt, i.ServiceID)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
+}
+
+// CloseRecovered ends the incidents that stayed open although their monitor recovered: versions up
+// to v1.8.0 forgot an open incident on restart and when the failure threshold was raised. Each ends at
+// the first success after it started. When that check is past its retention, metric_hours still has
+// its hour. An incident with no success after it is still going on and stays open.
+func (r *IncidentRepository) CloseRecovered() error {
+	open, err := r.GetActive()
+	if err != nil {
+		return err
+	}
+	for _, in := range open {
+		var check sql.NullTime
+		err := DB.QueryRow(`SELECT checked_at FROM metrics WHERE service_id = ? AND status = ? AND checked_at > ? ORDER BY checked_at LIMIT 1`,
+			in.ServiceID, models.CheckStatusSuccess, in.StartedAt).Scan(&check)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		var hour sql.NullInt64
+		if err := DB.QueryRow(`SELECT MIN(hour) FROM metric_hours WHERE service_id = ? AND success > 0 AND hour > ?`,
+			in.ServiceID, in.StartedAt.Unix()).Scan(&hour); err != nil {
+			return err
+		}
+		end := check.Time
+		if hour.Valid && (!check.Valid || time.Unix(hour.Int64, 0).Add(time.Hour).Before(end)) {
+			end = time.Unix(hour.Int64, 0)
+		}
+		if end.IsZero() {
+			continue
+		}
+		if _, err := DB.Exec(`UPDATE incidents SET resolved_at = ? WHERE id = ?`, end, in.ID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

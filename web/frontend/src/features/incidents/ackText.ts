@@ -15,6 +15,11 @@ export function objectParticle(name: string): '을' | '를' {
   return endsWithVowel(name) ? '를' : '을';
 }
 
+/** 보조사(`로그는`, `메트릭은`). */
+export function topicParticle(name: string): '은' | '는' {
+  return endsWithVowel(name) ? '는' : '은';
+}
+
 function endsWithVowel(name: string): boolean {
   const last = [...name].pop() ?? '';
   const code = last.charCodeAt(0);

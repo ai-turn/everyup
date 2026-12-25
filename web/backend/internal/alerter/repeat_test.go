@@ -105,7 +105,7 @@ func TestRepeat_StopsOnAck(t *testing.T) {
 // The global setting turns the acknowledgement notice off; repeats still stop.
 func TestRepeat_AckNoticeOff(t *testing.T) {
 	e, sent := setupRepeat(t, 600, 6)
-	if err := database.SetAckNotify(false); err != nil {
+	if err := database.SetAckNotify(database.DB, false); err != nil {
 		t.Fatal(err)
 	}
 	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil, "")
@@ -243,7 +243,7 @@ func TestRepeat_StopReasonsInHistory(t *testing.T) {
 	}
 
 	e, _ = setupRepeat(t, 600, 6)
-	if err := database.SetAckNotify(false); err != nil {
+	if err := database.SetAckNotify(database.DB, false); err != nil {
 		t.Fatal(err)
 	}
 	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil, "")

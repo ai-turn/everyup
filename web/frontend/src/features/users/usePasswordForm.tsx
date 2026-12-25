@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { api } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { Field } from '../alerts/components/FormLayout';
+import { passwordError } from './passwordRule';
 
 type Errors = { current?: string; next?: string; confirm?: string };
 
@@ -32,7 +33,7 @@ export function usePasswordForm({ id, onDone }: { id: string; onDone: () => void
   const submit = async () => {
     const found: Errors = {
       current: current ? undefined : `${currentLabel}를 입력하세요`,
-      next: next.length < 8 ? '새 비밀번호를 8자 이상 입력하세요' : next === current ? `${currentLabel}와 다른 비밀번호를 입력하세요` : undefined,
+      next: passwordError(next, '새 비밀번호') ?? (next === current ? `${currentLabel}와 다른 비밀번호를 입력하세요` : undefined),
       confirm: confirm === next ? undefined : '새 비밀번호를 한 번 더 똑같이 입력하세요',
     };
     if (found.current || found.next || found.confirm) { show(found); return; }

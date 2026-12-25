@@ -8,16 +8,20 @@ import { getErrorMessage } from '../../../utils/errors';
 import { UserDialog } from '../../users/UserDialogs';
 import { Field } from '../../alerts/components/FormLayout';
 import { formatDuration } from '../../../utils/incidentFormat';
-import { isFromEnv, readSetting, SETTING_LABEL, settingName, settingValueLabel, shortenWarning, type ChoiceKey, type SettingKey, type SettingValues } from '../settingsSave';
+import { isFromEnv, readSetting, RETENTION_KEYS, SETTING_LABEL, settingName, settingValueLabel, shortenWarning, type ChoiceKey, type SettingKey, type SettingValues } from '../settingsSave';
+import { objectParticle } from '../../incidents/ackText';
 import { AccountSection } from './AccountSection';
 import { ChoiceEditor, SwitchRow, ValueRow, type Draft } from './SettingRow';
 
-/** 계정 초기화 확인 창에 직접 입력해야 하는 낱말. 모든 계정을 지우는 일이라 버튼 한 번으로 끝나지 않게 한다. */
-const RESET_WORD = '초기화';
+/** 모든 계정 삭제 창에 직접 입력해야 하는 낱말. 모든 계정을 지우는 일이라 버튼 한 번으로 끝나지 않게 한다. */
+const RESET_WORD = '삭제';
 
-const GROUPS: { title: string; keys: SettingKey[] }[] = [
-  { title: '모니터링', keys: ['collectInterval', 'consecutiveFailures', 'ackNotify'] },
-  { title: '데이터 보존', keys: ['metrics', 'logs', 'auditDays'] },
+/** 무엇이 지워지고 무엇이 남는지. 구역과 확인 창이 같은 말을 쓴다. */
+const RESET_SCOPE = '모든 계정과 API 토큰을 지웁니다. 서버, 알림, 설정, 수집한 데이터는 남습니다';
+
+const GROUPS: { title: string; keys: readonly SettingKey[] }[] = [
+  { title: '모니터링', keys: ['consecutiveFailures', 'ackNotify', 'collectInterval'] },
+  { title: '데이터 보존', keys: RETENTION_KEYS },
 ];
 
 export type SaveSetting = <K extends SettingKey>(key: K, value: SettingValues[K]) => Promise<void>;
@@ -52,7 +56,11 @@ function useSettingEditor(settings: AppSettings | null, onSave: SaveSetting) {
   const [ack, setAck] = useState<{ to: boolean; saving: boolean; error?: string } | null>(null);
   const [saved, setSaved] = useState<SettingKey | null>(null);
   const editing = open !== 'theme' ? open : null;
-  const leave = useLeaveGuard(Boolean(settings && editing && draft && draft.value !== readSetting(settings, editing)));
+  // 입력한 것도 닫는 것도 없는 화면이라, 공용 문구 대신 무엇이 그대로 남는지 묻는다.
+  const name = editing ? settingName(editing) : '';
+  const leave = useLeaveGuard(Boolean(settings && editing && draft && draft.value !== readSetting(settings, editing)), undefined, {
+    title: `${name}${objectParticle(name)} 바꾸지 않을까요?`, message: '저장하지 않은 값은 사라집니다', confirmLabel: '바꾸지 않기', cancelLabel: '계속 고르기',
+  });
 
   // 저장·취소·Escape로 접으면 누른 버튼이 함께 사라진다. 포커스를 그 줄로 돌려보낸다.
   const focusRow = useRef<string | null>(null);
@@ -95,7 +103,7 @@ function useSettingEditor(settings: AppSettings | null, onSave: SaveSetting) {
   };
 
   const status = !settings ? undefined
-    : editing && draft ? shortenWarning(editing, readSetting(settings, editing), draft.value)
+    : editing && draft ? shortenWarning(settings, editing, draft.value)
       : saved ? `저장했습니다: ${settingName(saved)} ${settingValueLabel(saved, readSetting(settings, saved))}` : undefined;
   return {
     open, draft, ack, saved, status, leave, save, saveAck,
@@ -134,7 +142,7 @@ function SystemRow({ setting, settings, editor }: { setting: SettingKey; setting
   const id = editor.idOf(setting);
   return (
     <ValueRow id={id} label={label} note={note} value={settingValueLabel(setting, value)} saved={saved} open={editor.open === setting} onToggle={() => editor.toggle(setting)}>
-      {editor.draft && <ChoiceEditor id={id} setting={setting} value={readSetting(settings, setting)} draft={editor.draft}
+      {editor.draft && <ChoiceEditor id={id} setting={setting} settings={settings} draft={editor.draft}
         onChange={editor.setDraft} onSave={() => void editor.save()} onCancel={editor.cancel} />}
     </ValueRow>
   );
@@ -145,7 +153,7 @@ function SystemRow({ setting, settings, editor }: { setting: SettingKey; setting
  * 하위 화면(사용자, API 토큰, 감사 로그, 점검 시간)은 사이드바와 모바일 더보기에서 간다. 여기서 다시 늘어놓지 않는다.
  */
 export function SettingsView({ settings, loading, loadError, onRetryLoad, onSave, onReset }: SettingsViewProps) {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
   const [resetOpen, setResetOpen] = useState(false);
   const editor = useSettingEditor(settings, onSave);
   const admins = user?.admins?.length ? `관리자(${user.admins.join(', ')})` : '관리자';
@@ -175,13 +183,14 @@ export function SettingsView({ settings, loading, loadError, onRetryLoad, onSave
             ))}
           </div>
         )}
-        <AccountSection themeId={editor.idOf('theme')} themeOpen={editor.open === 'theme'} onThemeToggle={() => editor.toggle('theme')} />
+        <AccountSection themeId={editor.idOf('theme')} themeOpen={editor.open === 'theme'} onThemeToggle={() => editor.toggle('theme')}
+          onLogout={() => editor.leave.dismiss(logout)} />
         {isAdmin ? (
           // 중립 섹션 + 붉은 글자 버튼(DESIGN.md §9 위험 구역 스타일 금지)
-          <Section title="계정 초기화">
+          <Section title="모든 계정 삭제">
             <div className="flex flex-wrap items-center justify-between gap-heading border-y border-border px-4 py-3">
               <p className="min-w-0 flex-1 basis-64 type-body text-pretty text-text-muted">
-                {env.useMock ? '모든 계정과 API 토큰을 지우고 초기 설정으로 돌아갑니다. 데모에서는 쓸 수 없습니다.' : '모든 계정과 API 토큰을 지우고 초기 설정으로 돌아갑니다'}
+                {env.useMock ? `${RESET_SCOPE}. 데모에서는 쓸 수 없습니다.` : RESET_SCOPE}
               </p>
               <Button variant="destructive" size="sm" onClick={() => setResetOpen(true)} disabled={env.useMock}>모든 계정 삭제</Button>
             </div>
@@ -195,7 +204,7 @@ export function SettingsView({ settings, loading, loadError, onRetryLoad, onSave
   );
 }
 
-/** 계정 초기화 확인. 되돌릴 수 없고 모든 계정을 지우므로 `초기화`를 직접 입력해야 버튼이 켜진다. */
+/** 모든 계정 삭제 확인. 되돌릴 수 없으므로 `삭제`를 직접 입력해야 버튼이 켜진다. */
 function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => Promise<void> }) {
   const id = useId();
   const [typed, setTyped] = useState('');
@@ -207,12 +216,12 @@ function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onCon
     try { await onConfirm(); } finally { setBusy(false); }
   };
   return (
-    <UserDialog title="모든 계정을 삭제할까요?" onClose={onClose} busy={busy} onSubmit={() => void submit()}
+    <UserDialog danger title="모든 계정을 삭제할까요?" description={`되돌릴 수 없습니다. ${RESET_SCOPE}.`} onClose={onClose} busy={busy} onSubmit={() => void submit()}
       footer={<>
         <Button type="button" variant="secondary" onClick={onClose}>취소</Button>
         <Button type="submit" variant="danger" disabled={!confirmed} loading={busy}>모든 계정 삭제</Button>
       </>}>
-      <p className="type-body text-text-muted">내 계정을 포함한 모든 계정과 API 토큰을 삭제하고, 접속한 사람은 모두 로그아웃됩니다. 모니터와 수집한 데이터는 남습니다. 되돌릴 수 없습니다.</p>
+      <p className="type-body text-text-muted">모두 로그아웃되고, 다음에 처음 접속한 사람이 관리자 계정을 만듭니다.</p>
       <Field label={`확인하려면 "${RESET_WORD}"를 입력하세요`} htmlFor={`${id}-word`}>
         <Input id={`${id}-word`} data-autofocus autoComplete="off" spellCheck={false} value={typed} placeholder={RESET_WORD} onChange={(event) => setTyped(event.target.value)} />
       </Field>

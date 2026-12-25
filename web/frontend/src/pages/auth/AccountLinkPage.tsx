@@ -6,6 +6,7 @@ import { api, type LinkInfo } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { Field } from '../../features/alerts/components/FormLayout';
 import { usePasswordForm } from '../../features/users/usePasswordForm';
+import { passwordError } from '../../features/users/passwordRule';
 import { ROLE_LABEL } from '../../features/users/userDisplay';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { BrandMark } from '../../components/layout/BrandMark';
@@ -107,7 +108,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
     // 바쁜 버튼은 aria-disabled라 클릭을 무시하지만, 입력 칸의 Enter는 폼을 다시 제출한다.
     if (saving) return;
     const found = {
-      password: password.length < 8 ? '비밀번호를 8자 이상 입력하세요' : undefined,
+      password: passwordError(password),
       confirm: confirm === password ? undefined : '비밀번호를 한 번 더 똑같이 입력하세요',
     };
     setErrors(found);

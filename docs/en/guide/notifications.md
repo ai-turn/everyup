@@ -380,7 +380,7 @@ once acknowledged they **stay quiet until it recovers**. Log and metric rules ha
 ### Acknowledgement notice
 
 When someone acknowledges, the channels that got the alert receive `박지호가 확인했습니다` (“Park Jiho acknowledged”)
-once. It is on by default; turn it off for all rules with **장애를 확인하면 채널에 알리기** (Tell the channels when an outage is acknowledged) under **환경 설정 › 모니터링** (Settings › Monitoring).
+once. It is on by default; turn it off for all rules with **누가 장애를 확인했는지 채널에 알리기** (Tell the channels who acknowledged an outage) under **환경 설정 › 모니터링** (Settings › Monitoring).
 Repeats stop either way.
 
 ## Repeat alerts {#repeat}

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { Button, LoadErrorBanner, SegmentedControl, Toggle } from '../../../components/common';
 import { Skeleton } from '../../../components/skeleton/SkeletonBase';
+import type { AppSettings } from '../../../services/api';
 import {
-  settingName, settingOptions, settingValueLabel, shortenWarning, type ChoiceKey, type ChoiceValue,
+  readSetting, settingName, settingOptions, settingValueLabel, shortenWarning, type ChoiceKey, type ChoiceValue,
 } from '../settingsSave';
 
 const LINE = 'flex min-h-13 w-full items-center gap-heading py-2 text-start';
@@ -47,7 +48,7 @@ export function ValueRow({ id, label, scope, note, value, saved = false, open = 
     <button type="button" id={id} aria-expanded={open} aria-controls={`${id}-edit`} onClick={onToggle}
       className={`${LINE} ${inset} row-inset cursor-pointer transition-colors hover:bg-surface-hover active:bg-surface-active focus-visible:relative`}>
       {body}
-      <ChevronRight className={`text-text-faint transition-transform ${open ? 'rotate-90' : ''}`} />
+      <ChevronDown className={`shrink-0 text-text-faint transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
     </button>
     {open && <div id={`${id}-edit`} className={`${inset} pt-lead pb-4`}>{children}</div>}
   </>;
@@ -56,11 +57,13 @@ export function ValueRow({ id, label, scope, note, value, saved = false, open = 
 export interface Draft { value: ChoiceValue; saving: boolean; error?: string }
 
 /** 펼친 줄의 조작: 고르고, 저장하거나 취소한다. 줄이는 저장은 무엇이 지워지는지 말하고 버튼 이름이 결과를 말한다. */
-export function ChoiceEditor({ id, setting, value, draft, onChange, onSave, onCancel }: {
-  id: string; setting: ChoiceKey; value: ChoiceValue; draft: Draft; onChange: (value: ChoiceValue) => void; onSave: () => void; onCancel: () => void;
+export function ChoiceEditor({ id, setting, settings, draft, onChange, onSave, onCancel }: {
+  id: string; setting: ChoiceKey; settings: AppSettings; draft: Draft; onChange: (value: ChoiceValue) => void; onSave: () => void; onCancel: () => void;
 }) {
+  const value = readSetting(settings, setting);
   const options = settingOptions(setting, value);
-  const warning = shortenWarning(setting, value, draft.value);
+  const warning = shortenWarning(settings, setting, draft.value);
+  const following = settings.alerts.followingRules;
   const to = settingValueLabel(setting, draft.value);
   return (
     <div className="space-y-heading">
@@ -68,7 +71,8 @@ export function ChoiceEditor({ id, setting, value, draft, onChange, onSave, onCa
         options={options.map((v) => ({ value: String(v), label: settingValueLabel(setting, v) }))}
         onChange={(picked) => { const next = options.find((v) => String(v) === picked); if (next !== undefined && !draft.saving) onChange(next); }} />
       {warning && <p id={`${id}-warning`} className="type-body text-pretty text-text">{warning}</p>}
-      {setting === 'collectInterval' && <p className="type-body text-text-muted">EveryUp을 다시 시작하면 적용됩니다.</p>}
+      {setting === 'consecutiveFailures' && following > 0 && <p className="type-body text-text-muted">같은 횟수를 쓰는 알림 규칙 {following}개도 함께 바뀝니다</p>}
+      {setting === 'collectInterval' && draft.value !== settings.system.runningCollectInterval && <p className="type-body text-text-muted">EveryUp을 다시 시작하면 적용됩니다.</p>}
       {draft.error && <LoadErrorBanner inline title="저장하지 못했습니다" message={draft.error} />}
       <div className="flex gap-2">
         <Button size="sm" variant={warning ? 'danger' : 'primary'} disabled={draft.value === value} loading={draft.saving}

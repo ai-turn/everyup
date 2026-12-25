@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -70,7 +71,8 @@ func TestAuditCodesMatchTheCode(t *testing.T) {
 	if err := database.Connect(":memory:"); err != nil { // settingsData reads one value from it
 		t.Fatal(err)
 	}
-	auditedTypes["settings.update"] = flatSettings(settingsData(1, "1d", "1d", 30, 5))
+	auditedTypes["settings.update"] = flatSettings(settingsData(&config.Config{}))
+	auditedTypes["settings.update"].(map[string]any)[auditChangedRules] = 0
 	got := scanAuditCodes(t)
 	want, err := json.MarshalIndent(got, "", "  ")
 	if err != nil {

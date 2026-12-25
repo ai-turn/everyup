@@ -86,6 +86,9 @@
     "alerts.ackNotify": {
       "kind": "bool"
     },
+    "alerts.changedRules": {
+      "kind": "number"
+    },
     "alerts.consecutiveFailures": {
       "kind": "number"
     },
@@ -278,6 +281,9 @@
     "repeatMax": {
       "kind": "number"
     },
+    "retention.apiRequestsDays": {
+      "kind": "number"
+    },
     "retention.auditDays": {
       "kind": "number"
     },
@@ -285,6 +291,15 @@
       "kind": "string"
     },
     "retention.metrics": {
+      "kind": "string"
+    },
+    "retention.otelMetricsDays": {
+      "kind": "number"
+    },
+    "retention.spansDays": {
+      "kind": "number"
+    },
+    "retention.systemMetrics": {
       "kind": "string"
     },
     "role": {

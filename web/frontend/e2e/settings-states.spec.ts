@@ -5,15 +5,17 @@ import { API_URL } from './fixtures/ports';
 test.use({ baseURL: API_URL, viewport: { width: 1440, height: 900 } });
 
 const SETTINGS = {
-  alerts: { consecutiveFailures: 5, ackNotify: true },
-  retention: { metrics: '30d', logs: '14d', auditDays: 365 },
+  alerts: { consecutiveFailures: 5, ackNotify: true, followingRules: 7 },
+  retention: { metrics: '30d', logs: '14d', apiRequestsDays: 14, spansDays: 7, otelMetricsDays: 7, systemMetrics: '7d', auditDays: 365, nextCleanupAt: new Date(new Date().setHours(24, 0, 0, 0)).toISOString() },
   system: { collectInterval: 45, runningCollectInterval: 45 },
 };
 const REFUSED = { status: 500, json: { success: false, error: { code: 'INTERNAL_ERROR' } } };
 
 /** `fail.get`·`fail.put`을 켜면 그 요청이 실패한다. `puts`는 보낸 본문이다. */
 async function open(page: Page, { role = 'admin', admins, settings = SETTINGS }: { role?: string; admins?: string[]; settings?: object } = {}, fail = { get: false, put: false }) {
-  const puts: unknown[] = [];
+  const puts: Record<string, object>[] = [];
+  // 저장한 값은 다음 응답에 남는다. 화면은 저장한 뒤 응답을 그린다.
+  const saved = structuredClone(settings) as Record<string, object>;
   await page.addInitScript((user) => localStorage.setItem('everyup_user', JSON.stringify(user)), { user_id: 1, username: 'admin', role, admins });
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
@@ -21,13 +23,17 @@ async function open(page: Page, { role = 'admin', admins, settings = SETTINGS }:
     const put = route.request().method() === 'PUT';
     if (put) puts.push(route.request().postDataJSON());
     if (put ? fail.put : fail.get) await route.fulfill(REFUSED);
-    else await route.fulfill({ json: { success: true, data: settings } });
+    else {
+      if (put) for (const [group, values] of Object.entries(puts.at(-1)!)) Object.assign(saved[group], values);
+      await route.fulfill({ json: { success: true, data: saved } });
+    }
   });
   await page.goto('./settings');
   return { puts, fail };
 }
 const row = (page: Page, name: RegExp) => page.locator('#main-content').getByRole('button', { name });
 const discard = (page: Page) => page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' });
+const unsaved = (page: Page) => page.getByRole('dialog', { name: '업타임 장애로 기록할 연속 실패를 바꾸지 않을까요?' });
 
 // 설정 조회가 실패한 채 기본값 조작부를 그리면, 클릭 한 번이 옆 설정까지 기본값으로 덮어썼다(로그 보존 30일 → 3일).
 test('settings that failed to load cannot be changed, and a change sends only that field', async ({ page }) => {
@@ -59,7 +65,7 @@ test('shortening a retention period says what is deleted before it saves; cancel
   const { puts } = await open(page);
   await row(page, /^감사 로그 1년$/).click();
   await page.getByRole('group', { name: '감사 로그 보존 기간' }).getByRole('button', { name: '90일' }).click();
-  await expect(page.getByRole('paragraph').filter({ hasText: '90일보다 오래된 감사 로그는 서버 시간으로 다음 자정에 삭제되고 되돌릴 수 없습니다.' }).last()).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: '90일보다 오래된 감사 로그는 내일 00:00에 삭제되고 되돌릴 수 없습니다. 디스크 사용량은 바로 줄지 않습니다.' }).last()).toBeVisible();
   await expect(page.getByRole('button', { name: '저장', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '취소' }).click();
   await expect(row(page, /^감사 로그 1년$/)).toBeFocused();
@@ -77,14 +83,14 @@ test('a value set by an environment variable is shown but cannot be changed', as
   // API로 60초를 저장했지만 지금도, 다시 시작한 뒤에도 환경변수의 45초다.
   await open(page, { settings: { ...SETTINGS, system: { collectInterval: 60, runningCollectInterval: 45 }, fromEnv: ['system.collectInterval', 'retention.logs'] } });
   const item = (name: string) => page.locator('#main-content').getByRole('listitem').filter({ hasText: name });
-  await expect(item('EveryUp 서버 수집 주기')).toHaveText('EveryUp 서버 수집 주기환경변수로 정함45초');
+  await expect(item('EveryUp이 설치된 서버의 CPU·메모리 수집 주기')).toHaveText('EveryUp이 설치된 서버의 CPU·메모리 수집 주기환경변수로 정함45초');
   await expect(item('로그환경변수로')).toHaveText('로그환경변수로 정함14일');
   await expect(item('환경변수로 정함').getByRole('button')).toHaveCount(0);
   await expect(page.getByText('다시 시작하면')).toHaveCount(0);
   // 나머지는 그대로 바꾼다. 값의 오른쪽 끝은 한 줄에 선다.
   await expect(row(page, /^업타임 체크 기록 30일$/)).toBeVisible();
-  const right = async (text: string) => { const box = await page.getByText(text, { exact: true }).boundingBox(); return box!.x + box!.width; };
-  expect(await right('14일')).toBeCloseTo(await right('30일'), 0);
+  const right = async (name: string, value: string) => { const box = await item(name).getByText(value, { exact: true }).boundingBox(); return box!.x + box!.width; };
+  expect(await right('로그환경변수로', '14일')).toBeCloseTo(await right('업타임 체크 기록', '30일'), 0);
 });
 
 test('only one row is open, and an unsaved choice is not dropped without asking', async ({ page }) => {
@@ -96,40 +102,41 @@ test('only one row is open, and an unsaved choice is not dropped without asking'
   await expect(logs.getByRole('button', { name: '14일' })).toHaveAttribute('aria-pressed', 'true');
 
   // 고르지 않았으면 묻지 않고 옮겨 간다.
-  await row(page, /^장애로 기록할 연속 실패/).click();
+  await row(page, /^업타임 장애로 기록할 연속 실패/).click();
   await expect(logs).toHaveCount(0);
-  const failures = page.getByRole('group', { name: '장애로 기록할 연속 실패' });
+  const failures = page.getByRole('group', { name: '업타임 장애로 기록할 연속 실패' });
   await failures.getByRole('button', { name: '2회' }).click();
+  await expect(page.getByText('같은 횟수를 쓰는 알림 규칙 7개도 함께 바뀝니다')).toBeVisible();
 
   // 골랐으면 다른 줄, Escape, 화면 이동이 모두 먼저 묻는다.
   await row(page, /^테마/).click();
-  await discard(page).getByRole('button', { name: '계속 입력' }).click();
+  await unsaved(page).getByRole('button', { name: '계속 고르기' }).click();
   await expect(failures.getByRole('button', { name: '2회' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '알림' }).click();
-  await discard(page).getByRole('button', { name: '계속 입력' }).click();
+  await unsaved(page).getByRole('button', { name: '계속 고르기' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await failures.getByRole('button', { name: '2회' }).focus();
   await page.keyboard.press('Escape');
-  await discard(page).getByRole('button', { name: '버리고 닫기' }).click();
+  await unsaved(page).getByRole('button', { name: '바꾸지 않기' }).click();
   await expect(failures).toHaveCount(0);
-  await expect(row(page, /^장애로 기록할 연속 실패 5회$/)).toBeFocused();
+  await expect(row(page, /^업타임 장애로 기록할 연속 실패 5회$/)).toBeFocused();
   expect(puts).toEqual([]);
 });
 
 test('a failed save keeps the old value and can be retried in the row; the switch saves without opening', async ({ page }) => {
   const { puts, fail } = await open(page, {}, { get: false, put: true });
-  await row(page, /^EveryUp 서버 수집 주기 45초$/).click();
-  await page.getByRole('group', { name: 'EveryUp 서버 수집 주기' }).getByRole('button', { name: '5초', exact: true }).click();
+  await row(page, /^EveryUp이 설치된 서버의 CPU·메모리 수집 주기 45초$/).click();
+  await page.getByRole('group', { name: 'EveryUp이 설치된 서버의 CPU·메모리 수집 주기' }).getByRole('button', { name: '5초', exact: true }).click();
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: '저장하지 못했습니다' })).toBeVisible();
-  await expect(row(page, /^EveryUp 서버 수집 주기 45초$/)).toBeVisible();
+  await expect(row(page, /^EveryUp이 설치된 서버의 CPU·메모리 수집 주기 45초$/)).toBeVisible();
   fail.put = false;
   await page.getByRole('button', { name: '다시 시도' }).click();
   // 수집 주기는 다시 시작해야 적용된다. 저장한 값과 지금 쓰는 값이 다르면 줄에 남는다.
-  await expect(row(page, /^EveryUp 서버 수집 주기/)).toContainText('지금은 45초 간격입니다. EveryUp을 다시 시작하면 바뀝니다.');
+  await expect(row(page, /^EveryUp이 설치된 서버의 CPU·메모리 수집 주기/)).toContainText('지금은 45초 간격입니다. EveryUp을 다시 시작하면 바뀝니다.');
 
   fail.put = true;
-  const ack = page.getByRole('switch', { name: '장애를 확인하면 채널에 알리기' });
+  const ack = page.getByRole('switch', { name: '누가 장애를 확인했는지 채널에 알리기' });
   await ack.click();
   const failed = page.getByRole('alert').filter({ hasText: '저장하지 못했습니다' });
   await expect(failed).toBeVisible();
@@ -145,11 +152,11 @@ test('a read-only account sees values without controls, and who to ask', async (
   await open(page, { role: 'viewer', admins: ['이서연'] });
   const main = page.locator('#main-content');
   await expect(main.getByRole('listitem').filter({ hasText: '업타임 체크 기록' })).toContainText('30일');
-  await expect(main.getByRole('listitem').filter({ hasText: '장애를 확인하면 채널에 알리기' })).toContainText('켜짐');
+  await expect(main.getByRole('listitem').filter({ hasText: '누가 장애를 확인했는지 채널에 알리기' })).toContainText('켜짐');
   await expect(main.getByText('설정을 바꾸려면 관리자(이서연)에게 요청하세요')).toBeVisible();
   await expect(main.getByRole('switch')).toHaveCount(0);
-  // 남는 조작은 내 것 둘뿐이다.
-  await expect(main.getByRole('button')).toHaveText(['변경', /^테마/]);
+  // 남는 조작은 내 것 셋뿐이다.
+  await expect(main.getByRole('button')).toHaveText(['로그아웃', '변경', /^테마/]);
 
   // 하위 화면은 사이드바와 휴대폰의 더보기에서만 간다. 읽기 전용 계정도 점검 시간에 닿는다.
   await page.setViewportSize({ width: 390, height: 844 });

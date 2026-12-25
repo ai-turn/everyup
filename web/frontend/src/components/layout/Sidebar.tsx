@@ -18,7 +18,7 @@ import { NoValue } from '../common/NoValue';
 import { StatusShape } from '../common/StatusShape';
 import type { StatusTone } from '../common/statusTone';
 import { Truncate } from '../common/Tooltip';
-import { ChevronRight, Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 
 // 현재 위치: 한 단 올라온 면(DESIGN.md §1.8·§3.4). 강조색을 쓰지 않는다. 강제 색상 모드는 바탕과 그림자를 지우므로 Highlight 윤곽선을 남긴다
 // (포커스가 오면 포커스 링이 그 자리를 대신한다: utilities가 base의 :focus-visible 링을 덮지 않게 not-focus-visible로 건다).
@@ -196,7 +196,7 @@ export function Sidebar() {
                         // 줄이 이미 hover 바탕을 갖는다. 그 위(현재 위치의 올라온 면 포함)에 모서리가 다른 사각형을 또 얹지 않고 글자색만 바꾼다.
                         className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-faint transition-colors hover:text-text"
                       >
-                        <ChevronRight size={14} className={`transition-transform duration-150 ease-out ${subnavOpen ? 'rotate-90' : ''}`} />
+                        <ChevronDown size={14} className={`transition-transform duration-150 ease-out ${subnavOpen ? 'rotate-180' : ''}`} />
                       </button>
                     )}
                   />
