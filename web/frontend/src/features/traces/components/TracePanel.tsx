@@ -10,7 +10,7 @@ import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
 import { statusClass } from '../../api-requests/useRequestQuery';
 import { SPAN_KIND_TEXT, spanBarColor } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';
-import { formatClock, withUnit } from '../../../utils/incidentFormat';
+import { formatClock, formatMs } from '../../../utils/incidentFormat';
 import { containerPath } from '../../docker/dockerPaths';
 import { Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
 
@@ -33,12 +33,6 @@ function traceTargetPath(target: TraceTarget, tab: 'logs' | 'requests', traceId:
   }
   if (!serverId) return `/${tab === 'logs' ? 'logs' : 'api'}/${encodeURIComponent(target.observedServiceId)}?${query}`;
   return `${appPath(serverId, target.observedServiceId, tab)}&${query}`;
-}
-
-function formatDuration(ms: number): string {
-  if (ms < 1) return `<${withUnit('1', 'ms')}`;
-  if (ms < 1000) return withUnit(String(ms), 'ms');
-  return withUnit((ms / 1000).toFixed(2), 's');
 }
 
 // span 상태는 글자색만: 오류만 빨강, 나머지는 muted. 틴트 배지는 눌린 상자(surface-sunken) 안에 두지 않고,
@@ -66,7 +60,7 @@ function formatSpanCopy(span: TraceSpan): string {
     `name=${span.name || '(unnamed)'}`,
     span.serviceName ? `service=${span.serviceName}` : null,
     span.statusCode && span.statusCode !== 'UNSET' ? `status=${span.statusCode}` : null,
-    `duration=${formatDuration(span.durationMs)}`,
+    `duration=${formatMs(span.durationMs)}`,
     `traceId=${span.traceId}`,
     `spanId=${span.spanId}`,
   ].filter(Boolean).join(' ');
@@ -77,7 +71,7 @@ function formatApiRequestCopy(req: ApiRequest): string {
     `method=${req.method}`,
     `path=${req.path}`,
     `status=${req.statusCode}`,
-    `duration=${formatDuration(req.durationMs)}`,
+    `duration=${formatMs(req.durationMs)}`,
     req.serviceName ? `service=${req.serviceName}` : null,
     req.traceId ? `traceId=${req.traceId}` : null,
     req.spanId ? `spanId=${req.spanId}` : null,
@@ -452,7 +446,7 @@ function SpanDetail({ span }: { span: TraceSpan }) {
               <li key={`${event.name}-${event.timeUnixNano ?? index}`} className="space-y-intra">
                 <p className="wrap-anywhere font-mono type-caption-stack text-text">
                   {event.name}
-                  {event.timeUnixNano ? <span className="ml-2 text-text-muted">+{formatDuration(Math.max(0, Math.round((event.timeUnixNano - span.startUnixNano) / 1_000_000)))}</span> : null}
+                  {event.timeUnixNano ? <span className="ml-2 text-text-muted">+{formatMs(Math.max(0, Math.round((event.timeUnixNano - span.startUnixNano) / 1_000_000)))}</span> : null}
                 </p>
                 {Object.keys(shownEventAttrs(event)).length > 0 && <div className="pl-3"><AttributeRows attrs={shownEventAttrs(event)} /></div>}
               </li>
@@ -516,7 +510,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
                     </span>
                   )}
                   <span className="text-text-muted shrink-0 tabular-nums">
-                    {formatDuration(span.durationMs)}
+                    {formatMs(span.durationMs)}
                   </span>
                   {copyButton(() => onCopy(formatSpanCopy(span)), `${spanTitle(span.name)} 복사`, 'max-sm:-my-1.5')}
                 </div>
@@ -667,7 +661,7 @@ function ApiRequestList({ items, onCopy }: { items: ApiRequest[]; onCopy: CopyFn
                 {req.statusCode}
               </span>
               <span className="text-text-muted shrink-0 tabular-nums">
-                {formatDuration(req.durationMs)}
+                {formatMs(req.durationMs)}
               </span>
               {copyButton(() => onCopy(formatApiRequestCopy(req)), 'API 요청 행 복사')}
             </div>

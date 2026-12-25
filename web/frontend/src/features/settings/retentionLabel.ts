@@ -20,10 +20,3 @@ export function retentionLabel(v: string | number): string {
   const [count, unit] = parse(v);
   return count === 365 && unit === 'd' ? '1년' : `${count}${UNIT_LABEL[unit]}`;
 }
-
-/** 초 단위 값의 라벨(수집 주기, 확인 주기, 제한 시간): `30초`, `5분`, `1분 30초`. */
-export function intervalLabel(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return m === 0 ? `${s}초` : s === 0 ? `${m}분` : `${m}분 ${s}초`;
-}

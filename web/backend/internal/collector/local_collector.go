@@ -100,17 +100,17 @@ func (c *LocalCollector) Collect() (*models.SystemMetric, error) {
 
 	// Network I/O delta
 	var netInSpeed, netOutSpeed float64
-	netCounters, err := gopsnet.IOCounters(false)
+	netCounters, err := gopsnet.IOCounters(true)
 	if err == nil && len(netCounters) > 0 {
+		received, sent := networkTotals(netCounters)
 		if !c.prevTime.IsZero() {
 			elapsed := now.Sub(c.prevTime).Seconds()
 			if elapsed > 0 {
-				netInSpeed = roundMBs(netCounters[0].BytesRecv-c.prevNetIn, elapsed)
-				netOutSpeed = roundMBs(netCounters[0].BytesSent-c.prevNetOut, elapsed)
+				netInSpeed = roundMBs(received-c.prevNetIn, elapsed)
+				netOutSpeed = roundMBs(sent-c.prevNetOut, elapsed)
 			}
 		}
-		c.prevNetIn = netCounters[0].BytesRecv
-		c.prevNetOut = netCounters[0].BytesSent
+		c.prevNetIn, c.prevNetOut = received, sent
 	}
 
 	c.prevTime = now
@@ -257,13 +257,25 @@ func (c *LocalCollector) initIOCounters() {
 		}
 	}
 
-	netCounters, err := gopsnet.IOCounters(false)
-	if err == nil && len(netCounters) > 0 {
-		c.prevNetIn = netCounters[0].BytesRecv
-		c.prevNetOut = netCounters[0].BytesSent
+	netCounters, err := gopsnet.IOCounters(true)
+	if err == nil {
+		c.prevNetIn, c.prevNetOut = networkTotals(netCounters)
 	}
 
 	c.prevTime = time.Now()
+}
+
+// networkTotals leaves out loopback: that traffic never leaves the host, and the Docker and
+// OpenTelemetry Collectors do not count it either.
+func networkTotals(counters []gopsnet.IOCountersStat) (received, sent uint64) {
+	for _, counter := range counters {
+		if counter.Name == "lo" {
+			continue
+		}
+		received += counter.BytesRecv
+		sent += counter.BytesSent
+	}
+	return received, sent
 }
 
 func getLocalIP() string {

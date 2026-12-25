@@ -236,3 +236,26 @@ test('an invite link carries the address the admin is on, unless a public addres
   await expect(dialog.getByLabel('초대 링크', { exact: true })).toHaveText(url);
   await expect(dialog.getByText('이 컴퓨터에서만 열리는 주소입니다.', { exact: false })).toHaveCount(0);
 });
+
+// 기간을 바꾼 뒤에 이전 기간의 응답이 늦게 오면, 새 기간 문구 아래 이전 기간의 목록이 남았다.
+test('a late audit log response for the previous period does not replace the current list', async ({ page }) => {
+  await open(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/api\/v1\/audit\?/, async (route) => {
+    const old = route.request().url().includes('period=7d');
+    if (old) await held;
+    const event = { id: 1, actorKind: 'user', userId: 1, username: 'admin', kind: 'server', action: 'server.create', target: old ? 'late-host' : 'current-host', createdAt: new Date().toISOString() };
+    await route.fulfill({ json: { success: true, data: { events: [event], total: 1, actors: [] } } });
+  });
+  await page.goto('./settings/audit');
+  await page.getByRole('combobox', { name: '기간' }).click();
+  await page.getByRole('option', { name: '지난 30일' }).click();
+  await expect(page.getByText('current-host')).toBeVisible();
+  const late = page.waitForResponse(/period=7d/);
+  release();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+  await expect(page.getByText('current-host')).toBeVisible();
+  await expect(page.getByText('late-host')).toHaveCount(0);
+});

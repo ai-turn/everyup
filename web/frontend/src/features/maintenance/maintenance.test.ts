@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MaintenanceInput, MaintenanceWindow, MonitorMaintenance } from '../../services/api';
 import { slotKind } from '../uptime/uptimeBuckets';
 import { draftOf, maintenanceTabs, validateDraft } from './maintenanceDraft';
-import { browserTimezone, durationHelp, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, silenceScope, spanLabel, stateLine, targetLines, untilLabel } from './maintenanceText';
+import { browserTimezone, durationHelp, maintenanceDayLines, rangeLabel, runsOnDate, scheduleLabel, silenceScope, stateLine, targetLines, untilLabel } from './maintenanceText';
 
 // 시각은 모두 브라우저(실행 환경) 시간대의 달력으로 만든다. CI(UTC)와 로컬(KST)에서 같은 결과가 나온다.
 const local = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi).toISOString();
@@ -11,13 +11,6 @@ const run = (startsAt: string, endsAt: string, name = 'DB 엔진 업그레이드
   ({ windowId: 'w', name, startsAt, endsAt, active: false, checks: 0, failures: 0 });
 
 describe('maintenance text', () => {
-  it('spells durations the way the mockup does', () => {
-    expect(spanLabel(30 * 60_000)).toBe('30분');
-    expect(spanLabel(2 * 3_600_000)).toBe('2시간');
-    expect(spanLabel(90 * 60_000)).toBe('1시간 30분');
-    expect(spanLabel(26 * 3_600_000)).toBe('1일 2시간');
-  });
-
   it('adds the end date only when a run crosses midnight', () => {
     expect(rangeLabel(local(2026, 12, 2, 2), local(2026, 12, 2, 4))).toBe('02:00 ~ 04:00');
     expect(rangeLabel(local(2026, 12, 2, 2), local(2026, 12, 2, 4), true)).toBe('12월 2일 02:00 ~ 04:00');
@@ -70,6 +63,7 @@ describe('maintenance text', () => {
     expect(durationHelp({ repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '03:00', timezone: tz })).toBe(tz);
     expect(durationHelp({ repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '', timezone: tz })).toBe(tz);
     expect(durationHelp({ repeat: 'once', startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4), weekdays: [], timezone: tz })).toBe(`${tz}, 2시간`);
+    expect(durationHelp({ repeat: 'once', startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 3, 4), weekdays: [], timezone: tz })).toBe(`${tz}, 1일 2시간`);
   });
 
   it('puts a run that crosses midnight on both days, and writes the bar tooltip', () => {

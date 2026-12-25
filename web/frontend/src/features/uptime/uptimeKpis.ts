@@ -37,18 +37,23 @@ export function uptimeKpis({ uptime24h, uptime30d, uptime90d, certExpiresAt, cer
 }
 
 /**
+ * Docker 체크의 응답률: 정상 체크 수 ÷ 체크 수. 날마다의 비율을 평균하면 체크가 한 번뿐인 날이 하루 종일 돈 날과 같은 무게가 된다.
+ * 서버 개요·컨테이너 탭·컨테이너 페이지가 같이 쓴다. 체크가 하나도 없으면 null(모름)이다.
+ */
+export function dockerCheckShare(days: ServiceUptimeDay[]): number | null {
+  const checks = days.reduce((sum, day) => sum + day.totalChecks, 0);
+  return checks > 0 ? days.reduce((sum, day) => sum + day.healthyChecks, 0) / checks * 100 : null;
+}
+
+/**
  * Docker 서비스의 업타임 수치. 24시간은 체크 이력 버킷을, 30일·90일은 날마다의 정상 체크 수를 체크 수로 가중한다.
  * 체크가 하나도 없으면 0%가 아니라 null(모름)이다.
  */
 export function dockerUptimeFigures(points: ServiceHistoryPoint[], days: ServiceUptimeDay[]): { uptime24h: number | null; uptime30d: number | null; uptime90d: number | null } {
   const totalChecks = points.reduce((sum, point) => sum + point.total, 0);
   const uptime24h = totalChecks > 0 ? points.reduce((sum, point) => sum + point.total * point.uptimePct, 0) / totalChecks : null;
-  const share = (list: ServiceUptimeDay[]) => {
-    const checks = list.reduce((sum, day) => sum + day.totalChecks, 0);
-    return checks > 0 ? list.reduce((sum, day) => sum + day.healthyChecks, 0) / checks * 100 : null;
-  };
   // 30일은 가장 최근 날(오늘)부터 거꾸로 30일이다. 날짜는 'YYYY-MM-DD'라 글자 비교가 곧 날짜 비교다.
   const latest = days.reduce((max, day) => day.date > max ? day.date : max, '');
   const monthStart = latest && new Date(Date.parse(latest) - 29 * 86_400_000).toISOString().slice(0, 10);
-  return { uptime24h, uptime30d: share(days.filter((day) => day.date >= monthStart)), uptime90d: share(days) };
+  return { uptime24h, uptime30d: dockerCheckShare(days.filter((day) => day.date >= monthStart)), uptime90d: dockerCheckShare(days) };
 }

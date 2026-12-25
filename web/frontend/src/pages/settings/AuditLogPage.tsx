@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolbar, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, dateGroupLabel, SearchInput, Select, Truncate, type ResourceColumn } from '../../components/common';
@@ -103,27 +103,36 @@ export function AuditLogPage() {
   }, [q]);
 
   const filter: AuditQuery = { period, kind: kind || undefined, actor: actor || undefined, terms: auditTerms(q, refs?.names) };
-  const load = useCallback(async (next: AuditQuery) => {
-    setLoading(true);
-    try {
-      const result = await api.getAuditLog(next);
-      setPage(result);
-      setActors(result.actors ?? []);
-      setError(null);
-    } catch (cause) {
-      // 이전 조건의 목록을 새 기간 문구 아래 남기지 않는다(DESIGN.md §2.8). 배너와 다시 시도만 남는다.
-      setPage(null);
-      setError(getErrorMessage(cause));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // 다시 시도와 CSV 내보내기(내보낸 기록이 목록에 생긴다)는 같은 조건을 다시 조회한다.
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = () => setReloadKey((n) => n + 1);
   // 이름을 받은 뒤에도 검색 조건이 그대로면 다시 묻지 않는다.
   const key = `${period}|${kind}|${actor}|${JSON.stringify(filter.terms)}|${limit}`;
   useEffect(() => {
-    if (isAdmin) void load({ ...filter, limit });
+    if (!isAdmin) return;
+    // 조건을 빨리 바꾸면 먼저 보낸 조회가 늦게 올 수 있다. 이전 조건의 결과는 버린다.
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const result = await api.getAuditLog({ ...filter, limit });
+        if (!active) return;
+        setPage(result);
+        setActors(result.actors ?? []);
+        setError(null);
+      } catch (cause) {
+        if (!active) return;
+        // 이전 조건의 목록을 새 기간 문구 아래 남기지 않는다(DESIGN.md §2.8). 배너와 다시 시도만 남는다.
+        setPage(null);
+        setError(getErrorMessage(cause));
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key가 거르기 전체다
-  }, [key, isAdmin, load]);
+  }, [key, isAdmin, reloadKey]);
   useEffect(() => { setLimit(PAGE); setOpen(new Set()); }, [period, kind, actor, q]);
   useEffect(() => {
     if (!isAdmin) return;
@@ -139,7 +148,7 @@ export function AuditLogPage() {
       download(blob, `everyup-audit-${new Date().toISOString().slice(0, 10)}.csv`);
       // 몇 건이 파일에 들었는지 말한다.
       toast.success(count === null ? 'CSV를 내려받았습니다' : `감사 로그 ${count.toLocaleString()}건을 CSV로 내보냈습니다`);
-      void load({ ...filter, limit });
+      reload();
     } catch (cause) {
       toast.error(getErrorMessage(cause));
     } finally {
@@ -254,7 +263,7 @@ export function AuditLogPage() {
         </ListToolbar>
 
         <div className="space-y-heading" aria-busy={loading || undefined}>
-          {error && <LoadErrorBanner title="감사 로그를 불러오지 못했습니다" message={error} onRetry={() => void load({ ...filter, limit })} retrying={loading} />}
+          {error && <LoadErrorBanner title="감사 로그를 불러오지 못했습니다" message={error} onRetry={reload} retrying={loading} />}
           {events ? (
             events.length === 0
               ? filtered
