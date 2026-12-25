@@ -307,7 +307,7 @@ in any of these cases:
 
 These do not alert:
 
-- Containers that were already stopped when first connected, or that stopped before the rule was created
+- Containers that have never been healthy since they were first connected or started, or that stopped before the rule was created
 - Containers that ended with exit code 0 (`Exited (0)`), such as a migration that finished its job. A server program you
   stop by hand can also exit with 0; to be alerted on that too, create an **HTTP 상태** (HTTP status) rule for that container.
 - Containers that are gone from the list (removed)
