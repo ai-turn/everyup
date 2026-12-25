@@ -1223,7 +1223,7 @@ function mockRequestEndpoints(endpoint: string) {
   };
   const endpoints = [...groups.values()].map(rows => ({
     method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
-    lastErrorAt: rows.filter(row => row.isError).map(row => row.createdAt).sort().pop(), ...series(rows),
+    ...series(rows),
   })).sort((a, b) => b.errorCount - a.errorCount || b.p95 - a.p95 || b.count - a.count);
   return { endpoints, truncated: false };
 }

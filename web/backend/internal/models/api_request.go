@@ -94,15 +94,14 @@ type ApiEndpointPoint struct {
 // ApiEndpointStat aggregates one method + path template over a window.
 // Path is the raw path when the request had no template.
 type ApiEndpointStat struct {
-	Method      string     `json:"method"`
-	Path        string     `json:"path"`
-	Count       int        `json:"count"`
-	ErrorCount  int        `json:"errorCount"`
-	P50         int        `json:"p50"`
-	P95         int        `json:"p95"`
-	P99         int        `json:"p99"`
-	Timed       int        `json:"timed"`
-	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	Method     string `json:"method"`
+	Path       string `json:"path"`
+	Count      int    `json:"count"`
+	ErrorCount int    `json:"errorCount"`
+	P50        int    `json:"p50"`
+	P95        int    `json:"p95"`
+	P99        int    `json:"p99"`
+	Timed      int    `json:"timed"`
 	// Per-bucket trend, present only when the query asked for bucketMins.
 	Series []ApiEndpointPoint `json:"series,omitempty"`
 }

@@ -321,6 +321,8 @@ test('the last-ten-minutes strip judges the last ten minutes and the chart bucke
     expect(state.queries.filter(url => url.pathname.endsWith('/request-status-summary'))).toHaveLength(summaryReads);
   }
   await expect(page.getByRole('link', { name: /^업타임 장애/ })).toHaveCount(0);
+  // 주소는 transition으로 반영되어, 버튼을 누른 직후에는 아직 24시간 차트(30분 구간)다. 6시간 차트가 그려진 다음에 누른다.
+  await expect(page.getByText('6시간 합계', { exact: true })).toBeVisible();
   // 키보드: 오른쪽 화살표로 마지막 구간, Enter로 그 구간만 본다.
   const chart = page.getByRole('group', { name: /^요청 추이/ });
   await chart.focus();
