@@ -91,7 +91,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await expect(nav.getByRole('link', { name: '점검 시간', exact: true })).toBeVisible();
   for (const label of ['사용자', 'API 토큰', '감사 로그']) await expect(nav.getByRole('link', { name: label, exact: true })).toHaveCount(0);
 
-  // 환경 설정: 값만 보이고 누구에게 요청할지 말한다. 계정 초기화는 없다.
+  // 환경 설정: 값만 보이고 누구에게 요청할지 말한다. 모든 계정 삭제는 없다.
   await sidebar.getByRole('link', { name: /환경 설정/ }).click();
   await expect(page.getByText(/^설정을 바꾸려면 관리자.*에게 요청하세요$/)).toBeVisible();
   await expect(page.getByRole('button', { name: '모든 계정 삭제' })).toHaveCount(0);

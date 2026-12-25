@@ -117,6 +117,7 @@ func Load(configPath string) (*Config, error) {
 			ApiRequestsDays: 14,
 			SpansDays:       7,
 			BodyCaptureDays: 7,
+			OtelMetricsDays: 7,
 			AuditDays:       90,
 		},
 	}
@@ -164,11 +165,7 @@ func Load(configPath string) (*Config, error) {
 	envInt("EVERYUP_ALERTS_LOGALERTCOOLDOWN", &c.Alerts.LogAlertCooldown)
 	envBool("EVERYUP_SYSTEM_ENABLED", &c.System.Enabled)
 	envInt("EVERYUP_SYSTEM_STOREINTERVAL", &c.System.StoreInterval)
-	envStr("EVERYUP_RETENTION_SYSTEMMETRICS", &c.Retention.SystemMetrics)
-	envInt("EVERYUP_RETENTION_APIREQUESTSDAYS", &c.Retention.ApiRequestsDays)
-	envInt("EVERYUP_RETENTION_SPANSDAYS", &c.Retention.SpansDays)
 	envInt("EVERYUP_RETENTION_BODYCAPTUREDAYS", &c.Retention.BodyCaptureDays)
-	envInt("EVERYUP_RETENTION_OTELMETRICSDAYS", &c.Retention.OtelMetricsDays)
 	envBool("EVERYUP_ALLOW_PRIVATE_NETWORKS", &c.AllowPrivateNetworks)
 
 	// Set default values for services
@@ -237,6 +234,10 @@ func ApplySettings(values map[string]string) {
 	num("alerts.consecutiveFailures", &cfg.Alerts.ConsecutiveFailures)
 	str("retention.metrics", &cfg.Retention.Metrics)
 	str("retention.logs", &cfg.Retention.Logs)
+	num("retention.apiRequestsDays", &cfg.Retention.ApiRequestsDays)
+	num("retention.spansDays", &cfg.Retention.SpansDays)
+	num("retention.otelMetricsDays", &cfg.Retention.OtelMetricsDays)
+	str("retention.systemMetrics", &cfg.Retention.SystemMetrics)
 	num("retention.auditDays", &cfg.Retention.AuditDays)
 	num("system.collectInterval", &cfg.System.CollectInterval)
 }
@@ -266,6 +267,10 @@ func settingsEnv(c *Config) []string {
 	add("system.collectInterval", envInt("EVERYUP_SYSTEM_COLLECTINTERVAL", &c.System.CollectInterval))
 	add("retention.metrics", envStr("EVERYUP_RETENTION_METRICS", &c.Retention.Metrics))
 	add("retention.logs", envStr("EVERYUP_RETENTION_LOGS", &c.Retention.Logs))
+	add("retention.apiRequestsDays", envInt("EVERYUP_RETENTION_APIREQUESTSDAYS", &c.Retention.ApiRequestsDays))
+	add("retention.spansDays", envInt("EVERYUP_RETENTION_SPANSDAYS", &c.Retention.SpansDays))
+	add("retention.otelMetricsDays", envInt("EVERYUP_RETENTION_OTELMETRICSDAYS", &c.Retention.OtelMetricsDays))
+	add("retention.systemMetrics", envStr("EVERYUP_RETENTION_SYSTEMMETRICS", &c.Retention.SystemMetrics))
 	add("retention.auditDays", envInt("EVERYUP_RETENTION_AUDITDAYS", &c.Retention.AuditDays))
 	return keys
 }

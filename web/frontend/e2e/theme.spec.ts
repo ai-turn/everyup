@@ -43,8 +43,8 @@ test('settings switches every theme by radio and the choice survives a reload', 
   // 테마마다 바탕색이 다르다 — 토큰이 실제로 바뀌었다는 뜻이다.
   expect(seen.size).toBe(THEMES.length);
   // 키보드: 선택된 라디오에서 방향키로 다음 테마(Latte)로 넘어간다.
-  await picker.getByText('라이트', { exact: true }).click();
-  await picker.getByRole('radio', { name: '라이트', exact: true }).focus();
+  await picker.getByText('다크', { exact: true }).click();
+  await picker.getByRole('radio', { name: '다크', exact: true }).focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
   await picker.getByText('Catppuccin Mocha', { exact: true }).click();

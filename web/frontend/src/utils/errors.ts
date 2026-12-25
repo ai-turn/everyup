@@ -64,6 +64,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   NO_COLLECTOR: '이 서버에서 수집 중인 정보가 없습니다.',
   // 지난 점검은 바꿀 수 없고 목록의 `다시 만들기`로 같은 설정의 새 점검을 만든다(handlers/maintenance.go).
   MAINTENANCE_ENDED: '이미 끝난 점검이라 바꿀 수 없습니다. 목록에서 그 점검의 메뉴를 열어 다시 만들기를 고르세요.',
+  MAINTENANCE_NOT_ACTIVE: '진행 중인 점검이 아닙니다. 새로 고치면 최신 상태가 보입니다.',
   INCIDENT_RESOLVED: '이미 복구된 장애입니다. 새로 고치면 최신 상태가 보입니다.',
   COLLECT_FAILED: `시스템 정보를 수집하지 못했습니다. ${RETRY}`,
   UNKNOWN_ERROR: '처리하지 못했습니다. 다시 시도해도 같으면 EveryUp 서버 로그를 확인하세요.',

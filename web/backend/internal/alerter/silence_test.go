@@ -10,11 +10,13 @@ import (
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 	"github.com/aiturn/everyup/internal/netguard"
+	"github.com/google/uuid"
 )
 
 // maintenanceFixture is two servers with one target of every kind on each ("-a" on srv-a, "-b" on srv-b),
-// and a window that can be opened on srv-a.
-func maintenanceFixture(t *testing.T) (open, end func()) {
+// and a window that can be opened on srv-a. end is 지금 끝내기: a one-time window (the default) then is stored
+// exactly like one that ended on time; a weekly one also leaves the window its next runs come from.
+func maintenanceFixture(t *testing.T, repeat ...string) (open, end func()) {
 	t.Helper()
 	if err := database.Connect(":memory:"); err != nil {
 		t.Fatal(err)
@@ -34,14 +36,29 @@ func maintenanceFixture(t *testing.T) (open, end func()) {
 		exec(t, `INSERT INTO hosts (id, name, type, ip, collector_type, server_id) VALUES (?, ?, 'remote', '', 'otel-collector', ?)`, "host-"+s, "host-"+s, "srv-"+s)
 	}
 	repo := database.NewMaintenanceRepository()
+	var id string
 	return func() {
 			start, stop := time.Now().Add(-time.Minute), time.Now().Add(time.Hour)
-			if err := repo.Create(&models.MaintenanceWindow{ID: "w", Name: "w", ServerIDs: []string{"srv-a"}, Repeat: models.MaintenanceRepeatOnce,
-				StartsAt: &start, EndsAt: &stop, Timezone: "UTC", SuppressAlerts: true, CreatedAt: start, UpdatedAt: start}); err != nil {
+			id = uuid.NewString()
+			w := models.MaintenanceWindow{ID: id, Name: "w", ServerIDs: []string{"srv-a"}, Repeat: models.MaintenanceRepeatOnce,
+				StartsAt: &start, EndsAt: &stop, Timezone: "UTC", SuppressAlerts: true, CreatedAt: start, UpdatedAt: start}
+			if len(repeat) > 0 && repeat[0] == models.MaintenanceRepeatWeekly {
+				w.Repeat, w.StartsAt, w.EndsAt, w.Weekdays = repeat[0], nil, nil, []int{0, 1, 2, 3, 4, 5, 6}
+				w.StartTime, w.EndTime = start.UTC().Format("15:04"), stop.UTC().Format("15:04")
+			}
+			if err := repo.Create(&w); err != nil {
 				t.Fatal(err)
 			}
 		}, func() {
-			if err := repo.Delete("w"); err != nil {
+			w, err := repo.Get(id)
+			if err != nil || w == nil {
+				t.Fatal(w, err)
+			}
+			ended, next, ok := w.End(time.Now(), uuid.NewString())
+			if !ok {
+				t.Fatal("no run to end")
+			}
+			if err := repo.Replace(&ended, next); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -190,21 +207,23 @@ func TestRules_ThroughMaintenance(t *testing.T) {
 
 	for name, build := range kinds {
 		run := func(scenario string, f func(t *testing.T, r rig, open, end func(), want func(what string, recovered ...bool))) {
-			t.Run(name+"/"+scenario, func(t *testing.T) {
-				open, end := maintenanceFixture(t)
-				r := build(t)
-				f(t, r, open, end, func(what string, recovered ...bool) {
-					t.Helper()
-					if len(*r.sent) != len(recovered) {
-						t.Fatalf("%s: %d sends, want %d: %+v", what, len(*r.sent), len(recovered), *r.sent)
-					}
-					for i, n := range *r.sent {
-						if n.Recovered != recovered[i] {
-							t.Fatalf("%s: send %d recovered = %v", what, i, n.Recovered)
+			for _, repeat := range []string{models.MaintenanceRepeatOnce, models.MaintenanceRepeatWeekly} {
+				t.Run(name+"/"+scenario+"/"+repeat, func(t *testing.T) {
+					open, end := maintenanceFixture(t, repeat)
+					r := build(t)
+					f(t, r, open, end, func(what string, recovered ...bool) {
+						t.Helper()
+						if len(*r.sent) != len(recovered) {
+							t.Fatalf("%s: %d sends, want %d: %+v", what, len(*r.sent), len(recovered), *r.sent)
 						}
-					}
+						for i, n := range *r.sent {
+							if n.Recovered != recovered[i] {
+								t.Fatalf("%s: send %d recovered = %v", what, i, n.Recovered)
+							}
+						}
+					})
 				})
-			})
+			}
 		}
 		const down, up = false, true
 
@@ -350,15 +369,38 @@ func TestRepeatsStartOverAfterMaintenance(t *testing.T) {
 // Requests that failed during maintenance are still inside the rule's window when it ends. They must not
 // alert; failures after the window must.
 func TestRequestRuleIgnoresRequestsFromMaintenance(t *testing.T) {
+	for _, how := range []string{"on time", models.MaintenanceRepeatOnce, models.MaintenanceRepeatWeekly} {
+		t.Run(how, func(t *testing.T) { requestRuleAfterMaintenance(t, how) })
+	}
+}
+
+func requestRuleAfterMaintenance(t *testing.T, how string) {
 	maintenanceFixture(t)
 	createRule(t, models.AlertRule{ID: "r", Type: models.AlertRuleTypeRequest, ServiceID: strPtr("app-a"), Metric: models.AlertMetricErrorRate,
 		Operator: models.AlertOperatorGT, Threshold: 5, Cooldown: 600})
 	exec(t, `UPDATE alert_rules SET duration = 10`)
 	now := time.Now()
 	start, stop := now.Add(-30*time.Minute), now.Add(-2*time.Minute)
-	if err := database.NewMaintenanceRepository().Create(&models.MaintenanceWindow{ID: "w", Name: "w", ServerIDs: []string{"srv-a"}, Repeat: models.MaintenanceRepeatOnce,
-		StartsAt: &start, EndsAt: &stop, Timezone: "UTC", SuppressAlerts: true, CreatedAt: start, UpdatedAt: start}); err != nil {
+	w := models.MaintenanceWindow{ID: "w", Name: "w", ServerIDs: []string{"srv-a"}, Repeat: models.MaintenanceRepeatOnce,
+		StartsAt: &start, EndsAt: &stop, Timezone: "UTC", SuppressAlerts: true, CreatedAt: start, UpdatedAt: start}
+	var next *models.MaintenanceWindow
+	if how != "on time" { // planned for another hour, ended by hand at the same moment
+		planned := now.Add(time.Hour)
+		w.EndsAt = &planned
+		if how == models.MaintenanceRepeatWeekly {
+			w.Repeat, w.StartsAt, w.EndsAt, w.Weekdays = how, nil, nil, []int{0, 1, 2, 3, 4, 5, 6}
+			w.StartTime, w.EndTime = start.UTC().Format("15:04"), planned.UTC().Format("15:04")
+		}
+		w, next, _ = w.End(stop, "next")
+	}
+	repo := database.NewMaintenanceRepository()
+	if err := repo.Create(&w); err != nil {
 		t.Fatal(err)
+	}
+	if next != nil {
+		if err := repo.Create(next); err != nil {
+			t.Fatal(err)
+		}
 	}
 	seq := 0
 	add := func(at time.Time, status int) {

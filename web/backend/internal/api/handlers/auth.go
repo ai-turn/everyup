@@ -17,6 +17,9 @@ import (
 
 const minPasswordLength = 8
 
+// maxPasswordBytes is as much as bcrypt takes: 72 letters, or 24 Hangul syllables.
+const maxPasswordBytes = 72
+
 // setAuthCookie sets a secure httpOnly JWT cookie on the response.
 func setAuthCookie(c *fiber.Ctx, token string) {
 	c.Cookie(&fiber.Cookie{
@@ -80,6 +83,9 @@ func startSession(c *fiber.Ctx, u *models.User) error {
 func hashPassword(c *fiber.Ctx, password string) (string, error) {
 	if len(password) < minPasswordLength {
 		return "", fail(c, fiber.StatusBadRequest, ErrCodeInvalidInput, "password must be at least 8 characters")
+	}
+	if len(password) > maxPasswordBytes {
+		return "", fail(c, fiber.StatusBadRequest, ErrCodeInvalidInput, "password must be at most 72 bytes")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {

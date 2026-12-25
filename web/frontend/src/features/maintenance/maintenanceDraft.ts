@@ -1,4 +1,4 @@
-import type { MaintenanceInput, MaintenanceWindow } from '../../services/api';
+import type { MaintenanceInput, MaintenanceWindow, UptimeMonitor } from '../../services/api';
 import { browserTimezone } from './maintenanceText';
 
 // 점검 추가 창의 처음 값과 검증, 목록의 탭 나누기. 화면 없이 시험할 수 있게 컴포넌트 밖에 둔다.
@@ -28,7 +28,8 @@ export function draftOf(window?: MaintenanceWindow, copy = false, known: KnownTa
     serverIds: known ? window.serverIds.filter((id) => known.serverIds.has(id)) : window.serverIds,
     monitorIds: known ? window.monitorIds.filter((id) => known.monitorIds.has(id)) : window.monitorIds,
     repeat: window.repeat,
-    startsAt: window.startsAt, endsAt: window.endsAt, weekdays: window.weekdays,
+    // 매주 점검의 startsAt·endsAt은 적용 기간이라 칸에 넣지 않는다. `한 번`으로 바꾸면 새 점검의 기본 시각이 보인다.
+    ...(window.repeat === 'once' ? { startsAt: window.startsAt, endsAt: window.endsAt } : nextHour()), weekdays: window.weekdays,
     startTime: window.startTime ?? '03:00', endTime: window.endTime ?? '04:00',
     timezone: window.timezone, suppressAlerts: window.suppressAlerts,
   };
@@ -38,19 +39,47 @@ export function draftOf(window?: MaintenanceWindow, copy = false, known: KnownTa
   return draft;
 }
 
-export type DraftErrors = Partial<Record<'name' | 'targets' | 'time' | 'weekdays', string>>;
+const minutesOf = (clock?: string) => {
+  const [h, m] = (clock ?? '').split(':').map(Number);
+  return h * 60 + m;
+};
 
-// 문구는 마침표 없이 할 일을 말한다(DESIGN.md §6). 비어 있으면 빈 칸만 짚는다.
+/** 정해 둔 길이(ms). 비었거나 종료가 시작보다 늦지 않으면 undefined다. */
+export function runLength(draft: Pick<MaintenanceInput, 'repeat' | 'startsAt' | 'endsAt' | 'startTime' | 'endTime'>): number | undefined {
+  const ms = draft.repeat === 'once'
+    ? Date.parse(draft.endsAt ?? '') - Date.parse(draft.startsAt ?? '')
+    : ((minutesOf(draft.endTime) - minutesOf(draft.startTime) + 1440) % 1440) * 60_000;
+  return ms > 0 ? ms : undefined;
+}
+
+/** 시작을 옮긴 값. 길이를 지켜 종료도 옮긴다. 길이를 모르거나 시작을 지웠으면 종료는 그대로다. start는 한 번이면 ISO, 매주면 `HH:MM`. */
+export function moveStart(repeat: MaintenanceInput['repeat'], start: string | undefined, length: number | undefined): Partial<MaintenanceInput> {
+  if (repeat === 'once') return { startsAt: start, ...(start && length && { endsAt: new Date(Date.parse(start) + length).toISOString() }) };
+  if (!start || !length) return { startTime: start };
+  const end = (minutesOf(start) + length / 60_000) % 1440;
+  return { startTime: start, endTime: [Math.floor(end / 60), end % 60].map((n) => String(n).padStart(2, '0')).join(':') };
+}
+
+/** 고른 서버에 이미 든 모니터를 뺀 초안. 저장과 요약이 이것을 쓴다(창에서는 그 모니터를 체크된 채 잠근다). */
+export function withoutIncluded(draft: MaintenanceInput, monitors: Pick<UptimeMonitor, 'id' | 'serverId'>[]): MaintenanceInput {
+  const included = new Set(monitors.filter((monitor) => draft.serverIds.includes(monitor.serverId)).map((monitor) => monitor.id));
+  return { ...draft, monitorIds: draft.monitorIds.filter((id) => !included.has(id)) };
+}
+
+export type DraftErrors = Partial<Record<'name' | 'targets' | 'start' | 'end' | 'weekdays', string>>;
+
+// 문구는 마침표 없이 할 일을 말한다(DESIGN.md §6). 시간 오류는 고칠 칸 하나에만 둔다.
 export function validateDraft(draft: MaintenanceInput, now = Date.now()): DraftErrors {
   const errors: DraftErrors = {};
   if (!draft.name.trim()) errors.name = '이름을 입력하세요';
   if (draft.serverIds.length + draft.monitorIds.length === 0) errors.targets = '대상을 하나 이상 선택하세요';
   const [start, end] = draft.repeat === 'once' ? [draft.startsAt, draft.endsAt] : [draft.startTime, draft.endTime];
-  if (!start || !end) errors.time = !start && !end ? '시작과 종료를 입력하세요' : !start ? '시작을 입력하세요' : '종료를 입력하세요';
+  if (!start) errors.start = end ? '시작을 입력하세요' : '시작과 종료를 입력하세요';
+  else if (!end) errors.end = '종료를 입력하세요';
   else if (draft.repeat === 'once') {
-    if (Date.parse(end) <= Date.parse(start)) errors.time = '종료를 시작보다 늦게 정하세요';
-    else if (Date.parse(end) <= now) errors.time = '이미 끝난 시간입니다. 종료를 지금 이후로 정하세요';
-  } else if (start === end) errors.time = '종료를 시작과 다른 시각으로 정하세요';
+    if (Date.parse(end) <= Date.parse(start)) errors.end = '종료를 시작보다 늦게 정하세요';
+    else if (Date.parse(end) <= now) errors.end = '이미 끝난 시간입니다. 종료를 지금 이후로 정하세요';
+  } else if (start === end) errors.end = '종료를 시작과 다른 시각으로 정하세요';
   if (draft.repeat === 'weekly' && draft.weekdays.length === 0) errors.weekdays = '요일을 하나 이상 선택하세요';
   return errors;
 }

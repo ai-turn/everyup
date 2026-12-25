@@ -1,50 +1,61 @@
 import { describe, expect, it } from 'vitest';
 import type { AppSettings } from '../../services/api';
-import { planSettingSave, readSetting, settingOptions, settingValueLabel, shortenWarning } from './settingsSave';
+import { cleanupTime, settingOptions, settingPatch, settingValueLabel, shortenWarning } from './settingsSave';
 
 const loaded: AppSettings = {
-  alerts: { consecutiveFailures: 5, ackNotify: false },
-  retention: { metrics: '30d', logs: '30d', auditDays: 365 },
+  alerts: { consecutiveFailures: 5, ackNotify: false, followingRules: 0 },
+  retention: { metrics: '30d', logs: '30d', apiRequestsDays: 14, spansDays: 7, otelMetricsDays: 7, systemMetrics: '7d', auditDays: 365, nextCleanupAt: '2026-12-26T00:00:00' },
   system: { collectInterval: 60 },
 };
 
-describe('planSettingSave', () => {
+describe('settingPatch', () => {
   it('saves nothing when settings were never loaded', () => {
-    expect(planSettingSave(null, 'metrics', '90d')).toBeNull();
-    expect(planSettingSave(null, 'ackNotify', true)).toBeNull();
+    expect(settingPatch(null, 'metrics', '90d')).toBeNull();
+    expect(settingPatch(null, 'ackNotify', true)).toBeNull();
   });
 
   it('sends only the changed field, never its siblings', () => {
-    expect(planSettingSave(loaded, 'metrics', '90d')!.patch).toEqual({ retention: { metrics: '90d' } });
-    expect(planSettingSave(loaded, 'logs', '1d')!.patch).toEqual({ retention: { logs: '1d' } });
-    expect(planSettingSave(loaded, 'auditDays', 30)!.patch).toEqual({ retention: { auditDays: 30 } });
-    expect(planSettingSave(loaded, 'ackNotify', true)!.patch).toEqual({ alerts: { ackNotify: true } });
-    expect(planSettingSave(loaded, 'consecutiveFailures', 1)!.patch).toEqual({ alerts: { consecutiveFailures: 1 } });
-    expect(planSettingSave(loaded, 'collectInterval', 15)!.patch).toEqual({ system: { collectInterval: 15 } });
-  });
-
-  it('keeps every other loaded value in the copy drawn after saving', () => {
-    const { next } = planSettingSave(loaded, 'metrics', '90d')!;
-    expect(next).toEqual({ ...loaded, retention: { ...loaded.retention, metrics: '90d' } });
-    expect(readSetting(next, 'logs')).toBe('30d');
-    expect(loaded.retention.metrics).toBe('30d');
+    expect(settingPatch(loaded, 'metrics', '90d')).toEqual({ retention: { metrics: '90d' } });
+    expect(settingPatch(loaded, 'logs', '1d')).toEqual({ retention: { logs: '1d' } });
+    expect(settingPatch(loaded, 'auditDays', 30)).toEqual({ retention: { auditDays: 30 } });
+    expect(settingPatch(loaded, 'ackNotify', true)).toEqual({ alerts: { ackNotify: true } });
+    expect(settingPatch(loaded, 'consecutiveFailures', 1)).toEqual({ alerts: { consecutiveFailures: 1 } });
+    expect(settingPatch(loaded, 'collectInterval', 15)).toEqual({ system: { collectInterval: 15 } });
   });
 });
 
+const evening = new Date('2026-12-25T21:00:00');
+const using = (retention: Partial<AppSettings['retention']>): AppSettings => ({ ...loaded, retention: { ...loaded.retention, ...retention } });
+
 describe('shortenWarning', () => {
-  it('speaks only when a retention period gets shorter, and names what is deleted', () => {
-    expect(shortenWarning('metrics', '1y', '90d')).toBe('90일보다 오래된 업타임 체크 기록은 서버 시간으로 다음 자정에 삭제되고 되돌릴 수 없습니다.');
-    expect(shortenWarning('logs', '7d', '1d')).toMatch(/^1일보다 오래된 로그는 /);
-    expect(shortenWarning('auditDays', 365, 180)).toMatch(/^180일보다 오래된 감사 로그는 /);
-    expect(shortenWarning('metrics', '30d', '1y')).toBeUndefined();
-    expect(shortenWarning('auditDays', 90, 90)).toBeUndefined();
-    expect(shortenWarning('collectInterval', 60, 15)).toBeUndefined();
+  it('speaks only when a retention period gets shorter, and says what is deleted and when', () => {
+    expect(shortenWarning(using({ metrics: '1y' }), 'metrics', '90d', evening))
+      .toBe('90일보다 오래된 업타임 체크 기록은 내일 00:00에 삭제되고 되돌릴 수 없습니다. 90일 업타임은 그대로 남습니다. 디스크 사용량은 바로 줄지 않습니다.');
+    expect(shortenWarning(loaded, 'logs', '1d', evening)).toBe('1일보다 오래된 로그는 내일 00:00에 삭제되고 되돌릴 수 없습니다. 디스크 사용량은 바로 줄지 않습니다.');
+    expect(shortenWarning(loaded, 'auditDays', 180)).toMatch(/^180일보다 오래된 감사 로그는 /);
+    expect(shortenWarning(loaded, 'otelMetricsDays', 3)).toMatch(/^3일보다 오래된 메트릭은 /);
+    expect(shortenWarning(loaded, 'systemMetrics', '1d')).toMatch(/^1일보다 오래된 인프라 기록은 /);
+    expect(shortenWarning(loaded, 'metrics', '1y')).toBeUndefined();
+    expect(shortenWarning(loaded, 'auditDays', 365)).toBeUndefined();
+    expect(shortenWarning(loaded, 'collectInterval', 15)).toBeUndefined();
   });
 
   it('compares units the way the server does', () => {
-    expect(shortenWarning('logs', '36h', '1d')).toBeDefined();
-    expect(shortenWarning('logs', '12h', '1d')).toBeUndefined();
-    expect(shortenWarning('logs', '14', '7d')).toBeDefined();
+    expect(shortenWarning(using({ logs: '36h' }), 'logs', '1d')).toBeDefined();
+    expect(shortenWarning(using({ logs: '12h' }), 'logs', '1d')).toBeUndefined();
+    expect(shortenWarning(using({ logs: '14' }), 'logs', '7d')).toBeDefined();
+  });
+});
+
+describe('cleanupTime', () => {
+  it('says the day and time where the reader is', () => {
+    expect(cleanupTime('2026-12-26T09:00:00', evening)).toBe('내일 09:00');
+    expect(cleanupTime('2026-12-25T23:00:00', evening)).toBe('오늘 23:00');
+  });
+
+  it('moves on a day when the screen stayed open past the cleanup', () => {
+    expect(cleanupTime('2026-12-25T09:00:00', evening)).toBe('내일 09:00');
+    expect(cleanupTime('2026-12-20T23:00:00', evening)).toBe('오늘 23:00');
   });
 });
 

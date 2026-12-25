@@ -6,8 +6,8 @@
 // alerts 밖에서 쓰는 곳이 생기면 그때 components/common으로 올린다.
 
 import { cloneElement, Fragment, isValidElement, useId, type ReactNode } from 'react';
-import { Button, FOLD_SUMMARY } from '../../../components/common';
-import { ChevronRight, Plus } from 'lucide-react';
+import { Button, FOLD_SUMMARY, FoldChevron } from '../../../components/common';
+import { Plus } from 'lucide-react';
 import { STEP_NUMBER } from './alertStyles';
 
 /** 번호가 붙은 폼 단계. 카드 없이 제목 + 간격으로 나눈다(DESIGN.md §3.1). */
@@ -115,11 +115,10 @@ export function FormActions({ formId, isEdit, isSubmitting, disabled, onCancel }
 export function Advanced({ title, summary, hasError, children }: { title: string; summary: string; hasError: boolean; children: ReactNode }) {
     return (
         <details open={hasError || undefined} className="group">
-            {/* 브라우저 기본 표식 대신 Lucide 꺾쇠 하나로 연다/닫는다를 말한다(설정 가이드와 같은 아이콘). */}
             <summary className={`${FOLD_SUMMARY} -my-1.5`}>
-                <ChevronRight className="shrink-0 text-text-muted transition-transform group-open:rotate-90" />
                 {title}
                 {summary && <span className="ml-2 type-caption text-text-muted">{summary}</span>}
+                <FoldChevron />
             </summary>
             <div className="mt-4 space-y-heading">{children}</div>
         </details>

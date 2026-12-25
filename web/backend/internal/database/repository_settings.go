@@ -27,14 +27,15 @@ func SavedSettings() (map[string]string, error) {
 	return saved, rows.Err()
 }
 
-// SaveSettings stores the given values; the others keep theirs.
-func SaveSettings(values map[string]string) error {
+// SaveSettings stores the given values; the others keep theirs. What also does is part of the same
+// save: when it fails, nothing is stored.
+func SaveSettings(values map[string]string, also func(*sql.Tx) error) error {
 	return Transaction(func(tx *sql.Tx) error {
 		for k, v := range values {
 			if _, err := tx.Exec(`INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, settingsPrefix+k, v); err != nil {
 				return err
 			}
 		}
-		return nil
+		return also(tx)
 	})
 }

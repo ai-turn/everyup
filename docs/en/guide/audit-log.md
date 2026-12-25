@@ -50,12 +50,12 @@ rows show at once; **더 보기** (More) shows up to 500. For older rows, search
 
 | Kind | Actions |
 | --- | --- |
-| Sign-in | Success, failure (reason and attempt), lockout, password change, sign out other devices, invite accepted, reset link used, first setup, account reset |
+| Sign-in | Success, failure (reason and attempt), lockout, password change, sign out other devices, invite accepted, reset link used, first setup, deletion of all accounts |
 | Users | Invite and cancel, new link, role change, disable and enable, delete |
 | API tokens | Add, rename, revoke (including the automatic revoke when the creator is disabled), expiry, requests with a revoked or expired token |
 | Alert rules and channels | Add, edit, delete, enable or disable, test send |
 | Monitors and servers | Add, edit, delete, pause, move to another server, merge servers, Docker Collector add, join and disconnect, app and OTel infrastructure connections |
-| Settings | Retention, collect interval, consecutive failures, maintenance windows, audit log exports |
+| Settings | Retention, collect interval, consecutive failures (with the number of alert rules changed along), maintenance windows, audit log exports |
 | Body views | Who opened captured request and response bodies, and which trace |
 | Incident acknowledgements | Acknowledge, withdraw |
 

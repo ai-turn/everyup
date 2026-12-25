@@ -56,3 +56,34 @@ func TestMaintenanceValidateAndCovers(t *testing.T) {
 		t.Fatal("covers")
 	}
 }
+
+// StartsAt and EndsAt bound a weekly window: runs outside are gone, runs across are cut.
+func TestWeeklyMaintenanceBounds(t *testing.T) {
+	day := func(d, h, m int) time.Time { return time.Date(2026, 12, d, h, m, 0, 0, time.UTC) }
+	// Sundays 02:00-04:00: December 6, 13, 20, 27.
+	w := MaintenanceWindow{ID: "w", Repeat: MaintenanceRepeatWeekly, Weekdays: []int{0}, StartTime: "02:00", EndTime: "04:00", Timezone: "UTC", CreatedAt: day(1, 0, 0)}
+	from, to := day(13, 3, 0), day(20, 2, 30)
+	w.StartsAt, w.EndsAt = &from, &to
+	runs := w.Occurrences(day(1, 0, 0), day(31, 0, 0))
+	if len(runs) != 2 || !runs[0].Start.Equal(from) || !runs[0].End.Equal(day(13, 4, 0)) || !runs[1].Start.Equal(day(20, 2, 0)) || !runs[1].End.Equal(to) {
+		t.Fatalf("runs = %+v", runs)
+	}
+	if last := w.LastRun(day(31, 0, 0)); last == nil || !last.End.Equal(to) {
+		t.Fatalf("last run = %+v", last)
+	}
+	if w.Next(to) != nil || w.ActiveAt(to) != nil || !w.Ended(to) {
+		t.Fatal("goes on after its end")
+	}
+
+	w.StartsAt, w.EndsAt = nil, nil
+	if _, _, ok := w.End(day(20, 5, 0), "n"); ok {
+		t.Fatal("ended a window that is not running")
+	}
+	ended, next, ok := w.End(to, "n")
+	if !ok || ended.ID != "w" || ended.LastRun(day(31, 0, 0)).End != to || next.ID != "n" || next.LastRun(day(20, 5, 0)) != nil {
+		t.Fatalf("end: %+v %+v", ended, next)
+	}
+	if o := next.Next(to); o == nil || !o.Start.Equal(day(27, 2, 0)) || !o.End.Equal(day(27, 4, 0)) {
+		t.Fatalf("next run = %+v", o)
+	}
+}

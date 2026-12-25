@@ -210,10 +210,20 @@ export interface AppSettings {
     consecutiveFailures: number;
     /** 확인하면 같은 채널에 "<이름>이 확인했습니다"를 한 번 보낸다(전역, 기본 켬) */
     ackNotify?: boolean;
+    /** 연속 실패를 바꾸면 함께 바뀔 알림 규칙 수. 읽기 전용 */
+    followingRules: number;
   };
   retention: {
     metrics: string;
     logs: string;
+    /** API 요청, 트레이스, 앱이 보낸 메트릭의 보존 기간(일) */
+    apiRequestsDays: number;
+    spansDays: number;
+    otelMetricsDays: number;
+    /** 인프라(서버의 CPU·메모리 등) 기록 */
+    systemMetrics: string;
+    /** 보존 기간이 지난 데이터를 지우는 다음 시각. 읽기 전용 */
+    nextCleanupAt: string;
     /** 감사 로그 보존 기간(일): 30·90·180·365, 기본 90 */
     auditDays?: number;
   };

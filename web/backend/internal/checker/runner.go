@@ -70,11 +70,10 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 		log.Printf("Failed to save metric for %s: %v", service.ID, err)
 	}
 
-	threshold := FailureThreshold(service)
 	if result.Status == models.CheckStatusSuccess {
-		s.handleRecovery(service.ID, threshold)
+		s.handleRecovery(service.ID)
 	} else if maintenance == nil {
-		s.handleFailure(service.ID, result.ErrorMessage, threshold)
+		s.handleFailure(service.ID, result.ErrorMessage, FailureThreshold(service))
 	}
 
 	// Evaluate endpoint alert rules after the incident is opened or resolved, so an alert sent on
