@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import { combineBuckets, mergeBuckets, slotKind, STRIP_SLOTS, stripLabel, stripSlots, worstBuckets, type SlotKind } from './uptimeBuckets';
 import { formatUptimePair, latencyText, matchesMonitorSearch, uptimeText } from './monitorKind';
-import { certWarnDaysOf, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
+import { certWarnDaysOf, dockerCheckShare, dockerUptimeFigures, uptimeKpis } from './uptimeKpis';
 import { checkFailureText, checkHistoryNote, ongoingOutage, uptimeState, withRawError } from './uptimeState';
 
 const bucket = (time: string, uptimePct: number, total: number): ServiceHistoryPoint => ({ time, uptimePct, total, latencyMs: 0 });
@@ -204,6 +204,12 @@ describe('dockerUptimeFigures', () => {
   it('weights 24h by checks per bucket and 30/90 days by checks per day', () => {
     const figures = dockerUptimeFigures([bucket('a', 100, 9), bucket('b', 0, 1)], [day(0, 9, 10), day(1, 90, 90), day(40, 0, 100)]);
     expect(figures).toEqual({ uptime24h: 90, uptime30d: 99, uptime90d: 49.5 });
+  });
+
+  it('gives the server overview the same 90-day figure as the container page', () => {
+    const days = [day(0, 0, 1), day(1, 99, 99)].map((row) => ({ ...row, uptimePct: row.healthyChecks / row.totalChecks * 100 }));
+    expect(dockerCheckShare(days)).toBe(99);
+    expect(dockerUptimeFigures([], days).uptime90d).toBe(99);
   });
 
   it('reads no checks as unknown, not 0%', () => {

@@ -13,10 +13,11 @@ import (
 )
 
 type filesystemUsage struct {
-	mount   string
-	percent *float64
-	used    float64
-	total   float64
+	mount    string
+	percent  *float64
+	used     float64
+	reserved float64 // set aside for root; df leaves it out of the percentage
+	total    float64
 }
 
 // system.network.io is a running byte total, so a rate needs the previous batch's total.
@@ -130,12 +131,15 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 							break
 						}
 						usage.total += row.Value
-						if state == "used" {
+						switch state {
+						case "used":
 							usage.used += row.Value
+						case "reserved":
+							usage.reserved += row.Value
 						}
 					case "system.network.io":
 						recognized++
-						if firstMetricAttribute(attrs, "device") == "lo" {
+						if firstMetricAttribute(attrs, "network.interface.name", "device") == "lo" {
 							continue
 						}
 						if network == nil {
@@ -204,8 +208,8 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 			continue
 		}
 		var percent float64
-		if usage.total > 0 {
-			percent = usage.used / usage.total * 100
+		if usable := usage.total - usage.reserved; usable > 0 {
+			percent = usage.used / usable * 100
 		}
 		if usage.percent != nil {
 			percent = math.Max(percent, *usage.percent)

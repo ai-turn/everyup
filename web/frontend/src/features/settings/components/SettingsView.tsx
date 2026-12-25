@@ -7,7 +7,7 @@ import { env } from '../../../config/env';
 import { getErrorMessage } from '../../../utils/errors';
 import { UserDialog } from '../../users/UserDialogs';
 import { Field } from '../../alerts/components/FormLayout';
-import { intervalLabel } from '../retentionLabel';
+import { formatDuration } from '../../../utils/incidentFormat';
 import { isFromEnv, readSetting, SETTING_LABEL, settingName, settingValueLabel, shortenWarning, type ChoiceKey, type SettingKey, type SettingValues } from '../settingsSave';
 import { AccountSection } from './AccountSection';
 import { ChoiceEditor, SwitchRow, ValueRow, type Draft } from './SettingRow';
@@ -38,7 +38,7 @@ interface SettingsViewProps {
 function pendingInterval({ system }: AppSettings): string | undefined {
   const running = system.runningCollectInterval;
   if (!running || running === system.collectInterval) return undefined;
-  return `지금은 ${intervalLabel(running)} 간격입니다. EveryUp을 다시 시작하면 바뀝니다.`;
+  return `지금은 ${formatDuration(running, { exact: true })} 간격입니다. EveryUp을 다시 시작하면 바뀝니다.`;
 }
 
 /**

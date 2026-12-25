@@ -121,7 +121,10 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('weekdays', [1, 3])).toBe('월, 수');
     expect(formatAuditValue('entries', [{ name: 'API' }, { name: 'Web' }])).toBe('API, Web');
     expect(formatAuditValue('config', '(바뀜)')).toBe('(바뀜)');
-    expect(formatAuditValue('interval', 90)).toBe('90초');
+    // 같은 90초를 두 줄에서 `90초`와 `1분 30초`로 읽었다.
+    expect(formatAuditValue('interval', 90)).toBe('1분 30초');
+    expect(formatAuditValue('system.collectInterval', 90)).toBe('1분 30초');
+    expect(formatAuditValue('timeout', 90_000)).toBe('1분 30초');
     // 밀리초로 저장된다. 초로 읽어 5초가 `83분 20초`로 보였다.
     expect(formatAuditValue('timeout', 5000)).toBe('5초');
     expect(formatAuditValue('timeout', 2550)).toBe('2.55초');
@@ -168,6 +171,7 @@ describe('formatRuleValue', () => {
   it('reads threshold and duration in the rule form units', () => {
     expect(formatRuleValue('threshold', 800, rule({}))).toBe('800\u00a0ms');
     expect(formatRuleValue('duration', 5, rule({}))).toBe('5분');
+    expect(formatRuleValue('duration', 90, rule({}))).toBe('1시간 30분');
     expect(formatRuleValue('threshold', 85, rule({ type: 'resource', metric: 'cpu' }))).toBe('85%');
     expect(formatRuleValue('duration', 3, rule({ type: 'service', metric: 'http_status' }))).toBe('3회');
     expect(formatRuleValue('threshold', 3, rule({ type: 'log', metric: 'log_level' }))).toBe('warn');

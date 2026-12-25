@@ -379,6 +379,12 @@ function ServiceLogsPanel(props: Props) {
   };
 
   const searchRef = useRef<HTMLInputElement>(null);
+  // 지금 화면의 조건. 먼저 보낸 조회가 늦게 오면 이전 조건의 결과이므로 버린다. 요청마다 버리지 않고 조건으로 견준다:
+  // 5초마다 다시 받는 실시간에서는 5초보다 느린 응답이 다음 요청에 밀려 끝내 보이지 않는다.
+  const volumeKey = JSON.stringify([directServiceId, agentId, serviceKey, level, search, attrFilter, range, traceId, pattern]);
+  const queryKey = JSON.stringify([volumeKey, page, activeBucket]);
+  const lastQuery = useRef<string | null>(null);
+  const lastVolume = useRef<string | null>(null);
   const fetch = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -394,6 +400,7 @@ function ServiceLogsPanel(props: Props) {
       const res = directServiceId
         ? await api.getObservedServiceLogs(directServiceId, params)
         : await api.getAgentServiceLogs(agentId!, serviceKey!, params);
+      if (lastQuery.current !== queryKey) return;
       // The header range is a prop, so a narrower window can strand us past the
       // last page; fall back to the first rather than showing an empty table.
       if ((res?.data?.length ?? 0) === 0 && (res?.total ?? 0) > 0 && page > 1) {
@@ -404,19 +411,18 @@ function ServiceLogsPanel(props: Props) {
       setTotal(res?.total ?? 0);
       setLoadError(null);
     } catch (err) {
+      if (lastQuery.current !== queryKey) return;
       // 화면 안에 실패 상태를 그리므로 토스트는 쓰지 않는다. 조건·기간이 바뀐 조회가 실패하면
       // 이전 행은 다른 조건의 결과라 비운다.
       if (!silent) { setLogs([]); setTotal(0); }
       setLoadError({ message: getErrorMessage(err), stale: silent });
     } finally {
-      setLoading(false);
+      if (lastQuery.current === queryKey) setLoading(false);
     }
   }, [agentId, directServiceId, serviceKey, refreshKey, level, search, attrFilter, range, page, traceId, pattern, activeBucket]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 머리말의 30초 갱신(refreshKey만 바뀜)은 조용히 다시 받는다. 뼈대로 바꾸면 펼친 행이 접히고 목록이 뛰었다.
   // 조건·기간·쪽이 바뀐 조회만 뼈대를 보인다(이전 행은 다른 조건의 결과다).
-  const queryKey = JSON.stringify([directServiceId, agentId, serviceKey, level, search, attrFilter, range, page, traceId, pattern, activeBucket]);
-  const lastQuery = useRef<string | null>(null);
   useEffect(() => {
     const silent = lastQuery.current === queryKey;
     lastQuery.current = queryKey;
@@ -438,11 +444,14 @@ function ServiceLogsPanel(props: Props) {
       ? api.getObservedServiceLogHistogram(directServiceId, params)
       : api.getAgentServiceLogHistogram(agentId!, serviceKey!, params);
     request
-      .then((b) => { setHistogram({ buckets: b ?? [], window: [from, to] }); setHistogramFailed(false); })
-      .catch(() => { setHistogram({ buckets: [], window: [from, to] }); setHistogramFailed(true); });
+      .then((b) => { if (lastVolume.current !== volumeKey) return; setHistogram({ buckets: b ?? [], window: [from, to] }); setHistogramFailed(false); })
+      .catch(() => { if (lastVolume.current !== volumeKey) return; setHistogram({ buckets: [], window: [from, to] }); setHistogramFailed(true); });
   }, [agentId, directServiceId, serviceKey, level, search, attrFilter, pattern, traceId, range, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { fetchHistogram(); }, [fetchHistogram]);
+  useEffect(() => {
+    lastVolume.current = volumeKey;
+    fetchHistogram();
+  }, [fetchHistogram]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live tail: 5s silent polling of both list and histogram.
   useEffect(() => {

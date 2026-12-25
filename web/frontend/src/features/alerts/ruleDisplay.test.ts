@@ -88,12 +88,12 @@ describe('condition text', () => {
     expect(compactTrigger(rule({ type: 'service', metric: 'otel_metric', metricName: 'q', operator: 'lte', threshold: 5 }))).toBe('q <= 5\u00a0·\u00a0수신 즉시');
   });
 
-  it('rounds durations up to hours only when they divide evenly', () => {
-    expect(compactTrigger(rule({ type: 'request', metric: 'error_rate', duration: 90 }))).toBe('오류율 80% 초과\u00a0·\u00a0최근 90분');
+  it('writes durations like every other screen', () => {
+    expect(compactTrigger(rule({ type: 'request', metric: 'error_rate', duration: 90 }))).toBe('오류율 80% 초과\u00a0·\u00a0최근 1시간 30분');
     // 용어는 DESIGN.md §2.7: 오류(에러 아님), 응답 시간 뒤에 백분위.
     expect(compactTrigger(rule({ type: 'request', metric: 'latency_p99', threshold: 800, duration: 5 }))).toBe('응답 시간 p99 800\u00a0ms 초과\u00a0·\u00a0최근 5분');
     expect(evaluationSummary(rule({ type: 'request', metric: 'error_rate', duration: 60, cooldown: 90 })))
-      .toBe('최근 1시간 구간을 1분마다 평가\u00a0·\u00a090초 쿨다운');
+      .toBe('최근 1시간 구간을 1분마다 평가\u00a0·\u00a01분 30초 쿨다운');
     expect(evaluationSummary(rule({ duration: 5, cooldown: 3600 }))).toBe('5분 동안 지속\u00a0·\u00a01시간 쿨다운');
   });
 });

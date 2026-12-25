@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ServiceUptimeDay } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { HISTORY_DAYS } from './historyDays';
+import { dockerCheckShare } from './uptimeKpis';
 
 export function useAgentCheckHistory(agentId?: string, refreshKey?: number) {
   const [days, setDays] = useState<ServiceUptimeDay[]>([]);
@@ -22,9 +23,7 @@ export function useAgentCheckHistory(agentId?: string, refreshKey?: number) {
     return () => { alive = false; };
   }, [agentId, refreshKey, attempt]);
 
-  const uptime90d = days.length > 0
-    ? days.reduce((sum, day) => sum + day.uptimePct, 0) / days.length
-    : null;
+  const uptime90d = dockerCheckShare(days);
   const overviewDays = days.map((day) => ({ date: day.date, uptime: day.uptimePct, detail: `${day.healthyChecks}/${day.totalChecks} 정상` }));
   const loading = settled !== key;
 

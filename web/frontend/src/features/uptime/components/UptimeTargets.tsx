@@ -7,7 +7,7 @@ import { formatDuration, formatFullDateTime } from '../../../utils/incidentForma
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { CELL_SECONDARY, HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { checkHistoryNote, ongoingOutage, uptimeState } from '../uptimeState';
-import { formatSeconds, formatUptimePair, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptimeText } from '../monitorKind';
+import { formatUptimePair, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptimeText } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeTargetCard } from './UptimeTargetCard';
@@ -111,7 +111,7 @@ export function UptimeTargets(props: Props) {
             <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-stat tabular-nums text-text"><UptimePair monitor={monitor} /></dd></div>
             <div className="space-y-intra"><dt>평균 응답 · 24시간</dt><dd className="type-stat tabular-nums text-text"><Latency monitor={monitor} error={error} /></dd></div>
             <div className="space-y-intra"><dt>방식</dt><dd className="type-label text-text">{MONITOR_TYPE_LABEL[monitor.type]}</dd></div>
-            <div className="space-y-intra"><dt>확인 주기</dt><dd className="type-label tabular-nums text-text">{formatSeconds(monitor.interval)}</dd></div>
+            <div className="space-y-intra"><dt>확인 주기</dt><dd className="type-label tabular-nums text-text">{formatDuration(monitor.interval, { exact: true })}</dd></div>
           </dl>
           <div className="space-y-label">
             <p className="type-caption text-text-muted">최근 체크{monitor.recentChecks?.length ? ` · ${Math.min(monitor.recentChecks.length, 10)}회` : ''}</p>
@@ -157,7 +157,7 @@ export function UptimeTargets(props: Props) {
             <Tooltip content={address(monitor)} overflow><p className={`${CELL_SECONDARY} truncate text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
             <div className="mt-2 space-y-label">
               <p className="flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted">
-                <span className="whitespace-nowrap @max-lg:hidden"><CheckMethod monitor={monitor} /> · 확인 주기 {formatSeconds(monitor.interval)}</span>
+                <span className="whitespace-nowrap @max-lg:hidden"><CheckMethod monitor={monitor} /> · 확인 주기 {formatDuration(monitor.interval, { exact: true })}</span>
                 <span className="whitespace-nowrap @xl:hidden">업타임 {uptimeText(monitor)}</span>
                 {monitor.type !== 'push' && <span className="whitespace-nowrap @3xl:hidden">응답 {latencyText(monitor)}</span>}
               </p>

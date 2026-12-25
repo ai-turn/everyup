@@ -13,7 +13,7 @@ import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
 import { DOCKER_CAPABILITY_NAME } from '../connections/connectCopy';
 import { enabledCapabilities } from '../services/setupGuide';
-import { formatDateTime } from '../../utils/incidentFormat';
+import { formatDateTime, formatDuration } from '../../utils/incidentFormat';
 import { containerLatency } from './containerValues';
 import { Bell } from 'lucide-react';
 
@@ -41,21 +41,6 @@ export interface ContainerDetailViewProps {
   onTabChange: (tab: DetailTab, source?: 'keyboard') => void;
 }
 
-// Container run time since an ISO start time; null when absent or the zero stamp.
-// Not "업타임": that word is the product's availability figure.
-function formatRunTime(startedAt?: string): string | null {
-  if (!startedAt) return null;
-  const d = new Date(startedAt);
-  if (Number.isNaN(d.getTime()) || d.getFullYear() < 2000) return null;
-  const sec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
-  const days = Math.floor(sec / 86400);
-  const hours = Math.floor((sec % 86400) / 3600);
-  const mins = Math.floor((sec % 3600) / 60);
-  if (days > 0) return `${days}일 ${hours}시간`;
-  if (hours > 0) return `${hours}시간 ${mins}분`;
-  return `${mins}분`;
-}
-
 // How the service is checked. These were body chips on a separate overview tab;
 // target attributes live in the header band (DESIGN.md §4.1).
 function checkFields(service: AgentServiceFlat): DetailMetaField[] {
@@ -70,7 +55,9 @@ function checkFields(service: AgentServiceFlat): DetailMetaField[] {
 // possible crash/restart loop.
 function containerFields(service: AgentServiceFlat): DetailMetaField[] {
   if (!service.image) return [];
-  const runTime = formatRunTime(service.startedAt);
+  // 시작 시각이 없거나 Docker의 빈 시각(0001년)이면 쓰지 않는다. `업타임`은 가용성 수치의 이름이라 `실행 시간`이다.
+  const started = Date.parse(service.startedAt ?? '');
+  const runTime = started > 0 && formatDuration(Math.max(0, Math.floor((Date.now() - started) / 1000)));
   const restarts = service.restartCount ?? 0;
   return [
     { label: 'Image', value: <span className="wrap-anywhere font-mono">{service.image}</span> },

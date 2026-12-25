@@ -23,7 +23,7 @@ import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeOverview } from './UptimeOverview';
 import { certWarnDaysOf, uptimeKpis } from '../uptimeKpis';
 import { checkFailureText, withRawError } from '../uptimeState';
-import { formatSeconds, MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
+import { MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
 import { PushSignalSection } from './PushSignalSection';
 import { maintenanceDayLines, runsOnDate } from '../../maintenance/maintenanceText';
 import { MaintenanceNote } from '../../maintenance/MaintenanceNote';
@@ -183,13 +183,13 @@ function metaFields(monitor: UptimeMonitor) {
   if (monitor.type === 'push') {
     return [
       { label: '방식', value: MONITOR_TYPE_LABEL.push },
-      { label: '작업 주기', value: formatSeconds(monitor.interval) },
-      { label: '유예 시간', value: monitor.gracePeriod ? formatSeconds(monitor.gracePeriod) : '없음' },
+      { label: '작업 주기', value: formatDuration(monitor.interval, { exact: true }) },
+      { label: '유예 시간', value: monitor.gracePeriod ? formatDuration(monitor.gracePeriod, { exact: true }) : '없음' },
     ];
   }
   return [
     { label: '방식', value: MONITOR_TYPE_LABEL[monitor.type] },
-    { label: '확인 주기', value: formatSeconds(monitor.interval) },
+    { label: '확인 주기', value: formatDuration(monitor.interval, { exact: true }) },
     ...(monitor.type === 'http' ? [{ label: '기대 상태 코드', value: <span className="tabular-nums">{monitor.expectedStatus}</span> }] : []),
   ];
 }
@@ -382,8 +382,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         connection={{
           kind: 'uptime',
           detail: push
-            ? <>{monitorAddress(monitor)}{monitor.gracePeriod ? `, 유예 ${formatSeconds(monitor.gracePeriod)}` : ''}</>
-            : <><span className="font-mono">{monitorAddress(monitor)}</span>, 확인 주기 {formatSeconds(monitor.interval)}</>,
+            ? <>{monitorAddress(monitor)}{monitor.gracePeriod ? `, 유예 ${formatDuration(monitor.gracePeriod, { exact: true })}` : ''}</>
+            : <><span className="font-mono">{monitorAddress(monitor)}</span>, 확인 주기 {formatDuration(monitor.interval, { exact: true })}</>,
           action: { label: '수정', onClick: () => setEditing(true), disabled: actionsDisabled },
         }}
         fieldsLabel="모니터 정보"

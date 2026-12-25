@@ -81,3 +81,29 @@ test('keyboard picks a histogram slice; rows expand without nested buttons', asy
   await toggle.click();
   await expect(page.getByRole('button', { name: '로그 상세 보기' })).toHaveAttribute('aria-expanded', 'true');
 });
+
+// 조건을 바꾼 뒤에 이전 조건의 응답이 늦게 오면, `error`를 골랐는데 모든 레벨의 로그와 합계가 남았다.
+test('a late response for the previous filter does not replace the current list or chart', async ({ page }) => {
+  await mockLogs(page, {});
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/observed-services\/logs-test\/(logs|log-histogram)\?/, async (route) => {
+    const url = new URL(route.request().url());
+    const old = !url.searchParams.get('level');
+    if (old) await held;
+    const data = url.pathname.endsWith('/logs')
+      ? { data: [{ ...log, message: old ? 'late answer' : 'current answer' }], total: 1 }
+      : [{ time: log.createdAt, error: 1, warn: old ? 7 : 0, info: 0, debug: 0, trace: 0 }];
+    await route.fulfill({ json: { success: true, data } });
+  });
+  await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h`);
+  await page.getByRole('group', { name: '레벨 필터' }).getByRole('button', { name: 'error', exact: true }).click();
+  await expect(page.getByText('current answer')).toBeVisible();
+  const late = ['/logs', '/log-histogram'].map((path) => page.waitForResponse((res) => new URL(res.url()).pathname.endsWith(path) && !res.url().includes('level=')));
+  release();
+  await Promise.all((await Promise.all(late)).map((res) => res.finished()));
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+  await expect(page.getByText('current answer')).toBeVisible();
+  await expect(page.getByText('late answer')).toHaveCount(0);
+  await expect(page.locator('section').filter({ hasText: '24시간 합계' }).last()).not.toContainText('warn');
+});

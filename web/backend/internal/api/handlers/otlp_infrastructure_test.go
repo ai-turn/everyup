@@ -1,0 +1,59 @@
+package handlers
+
+import (
+	"testing"
+	"time"
+
+	collectormetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+
+	"github.com/aiturn/everyup/internal/models"
+)
+
+func projectedPoint(name string, value float64, at time.Time, attributes ...string) *metricspb.Metric {
+	var attrs []*commonpb.KeyValue
+	for i := 0; i < len(attributes); i += 2 {
+		attrs = append(attrs, &commonpb.KeyValue{Key: attributes[i],
+			Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: attributes[i+1]}}})
+	}
+	return &metricspb.Metric{Name: name, Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{{
+		Attributes: attrs, TimeUnixNano: uint64(at.UnixNano()), Value: &metricspb.NumberDataPoint_AsDouble{AsDouble: value},
+	}}}}}
+}
+
+func projected(host string, metrics ...*metricspb.Metric) *models.SystemMetric {
+	metric, _ := projectInfrastructureMetric(&collectormetricspb.ExportMetricsServiceRequest{
+		ResourceMetrics: []*metricspb.ResourceMetrics{{ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: metrics}}}},
+	}, host)
+	return metric
+}
+
+// The hostmetrics receiver reports root's reserved blocks as a state of their own. df shows
+// this disk as 40%: 38 used of the 95 GiB an ordinary user can fill.
+func TestInfrastructureProjectionMatchesDf(t *testing.T) {
+	disk := func(state string, gib float64) *metricspb.Metric {
+		return projectedPoint("system.filesystem.usage", gib*1024*1024*1024, time.Now(), "state", state, "mountpoint", "/")
+	}
+	metric := projected("df-host", disk("used", 38), disk("free", 57), disk("reserved", 5))
+	if metric.DiskUsage != 40 || metric.DiskTotal != 100 || metric.DiskUsed != 38 {
+		t.Fatalf("disk = %v%% %v/%v GiB, want 40%% 38/100", metric.DiskUsage, metric.DiskUsed, metric.DiskTotal)
+	}
+}
+
+func TestInfrastructureProjectionLeavesOutLoopbackByEitherName(t *testing.T) {
+	const mib = 1024 * 1024
+	start := time.Now().Add(-time.Minute)
+	for _, attribute := range []string{"device", "network.interface.name"} {
+		var metric *models.SystemMetric
+		for i := 0; i < 2; i++ {
+			at := start.Add(time.Duration(i) * time.Second)
+			metric = projected("lo-host-"+attribute,
+				projectedPoint("system.network.io", float64(i)*mib, at, attribute, "eth0", "direction", "receive"),
+				projectedPoint("system.network.io", float64(i)*10*mib, at, attribute, "lo", "direction", "receive"))
+		}
+		if metric.NetIn != 1 {
+			t.Fatalf("%s: NetIn = %v MB/s, want 1", attribute, metric.NetIn)
+		}
+	}
+}

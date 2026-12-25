@@ -5,8 +5,17 @@
 // 화면의 시각은 ko-KR 24시간제로 고정한다(차트 축과 같다). 브라우저 로캘을 따르면
 // 같은 화면에 "오전 05:21"과 "05:21 AM", "Nov 17"이 섞였다. 시간대는 브라우저를 따른다.
 
-/** 초 → 사람이 읽는 길이. 단위는 최대 두 단계까지만 붙인다. */
-export function formatDuration(sec: number): string {
+const DURATION_UNITS = [[86_400, '일'], [3600, '시간'], [60, '분'], [1, '초']] as const;
+
+/**
+ * 초 → 사람이 읽는 길이. 흐른 시간은 단위를 최대 두 단계까지만 붙인다(1분이 넘으면 초를 버린다).
+ * 저장된 값(확인 주기, 쿨다운)은 `exact`로 읽는다: 90초를 `1분`이라 하면 저장한 값과 다르므로 0이 아닌 단위를 모두 쓴다.
+ */
+export function formatDuration(sec: number, { exact = false } = {}): string {
+  if (exact) {
+    return DURATION_UNITS.map(([size, unit], i) => [Math.floor((i ? sec % DURATION_UNITS[i - 1][0] : sec) / size), unit] as const)
+      .filter(([count]) => count > 0).map(([count, unit]) => `${count}${unit}`).join(' ') || '0초';
+  }
   if (sec < 60) return `${sec}초`;
   const m = Math.floor(sec / 60);
   if (m < 60) return `${m}분`;
@@ -91,3 +100,10 @@ export const unitAttaches = (unit: string) => unit === '%' || /^[가-힣]/.test(
 export const withUnit = (value: string, unit: string) => !unit ? value : unitAttaches(unit) ? `${value}${unit}` : `${value}\u00a0${unit}`;
 /** 따로 그린 단위 앞의 간격 클래스. withUnit과 같은 규칙이다. */
 export const unitGap = (unit: string) => unitAttaches(unit) ? '' : 'ml-1';
+
+/** 밀리초 → `<1 ms`, `120 ms`, `1.50 s`. 트레이스 목록과 상세. */
+export function formatMs(ms: number): string {
+  if (ms < 1) return `<${withUnit('1', 'ms')}`;
+  if (ms < 1000) return withUnit(String(ms), 'ms');
+  return withUnit((ms / 1000).toFixed(2), 's');
+}

@@ -5,9 +5,9 @@ import { categoryLabel, LOG_LEVEL_NAMES, OPERATOR_WORDS, ruleCategory } from '..
 import { CHANNEL_TYPES } from '../alerts/channelSchema';
 import { getChannelName } from '../alerts/utils/channelMeta';
 import { SEVERITY_LABELS } from '../alerts/utils/severityLabel';
-import { formatSeconds, MONITOR_TYPE_LABEL } from '../uptime/monitorKind';
-import { formatFullDateTime, withUnit } from '../../utils/incidentFormat';
-import { intervalLabel, retentionDays, retentionLabel } from '../settings/retentionLabel';
+import { MONITOR_TYPE_LABEL } from '../uptime/monitorKind';
+import { formatDuration, formatFullDateTime, withUnit } from '../../utils/incidentFormat';
+import { retentionDays, retentionLabel } from '../settings/retentionLabel';
 import { signalLabel, signalList } from '../telemetry/signals';
 
 export const AUDIT_PATH = '/settings/audit';
@@ -296,20 +296,21 @@ export function auditTerms(query: string, names?: AuditNames): AuditTerm[] {
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
+const seconds = (v: number) => formatDuration(v, { exact: true });
 /** 숫자 값의 단위. 모니터와 규칙 화면이 쓰는 단위다. 임계값·지속 시간의 단위는 규칙에 달려 있다(formatRuleValue). */
 const NUMBER_LABEL: Record<string, (value: number) => string> = {
-  interval: formatSeconds,
-  gracePeriod: (v) => v === 0 ? '없음' : formatSeconds(v),
-  cooldown: (v) => v === 0 ? '없음' : formatSeconds(v),
-  repeatInterval: (v) => v === 0 ? '끔' : formatSeconds(v),
+  interval: seconds,
+  gracePeriod: (v) => v === 0 ? '없음' : seconds(v),
+  cooldown: (v) => v === 0 ? '없음' : seconds(v),
+  repeatInterval: (v) => v === 0 ? '끔' : seconds(v),
   repeatMax: (v) => v === 0 ? '복구될 때까지' : `${v}회`,
   // 밀리초로 저장하고 화면은 초로 입력받는다(monitorDraft.ts).
-  timeout: (v) => `${v / 1000}초`,
+  timeout: (v) => v % 1000 ? `${v / 1000}초` : seconds(v / 1000),
   cpuUsage: (v) => `${Math.round(v * 10) / 10}%`,
   memoryUsage: (v) => `${Math.round(v * 10) / 10}%`,
   diskUsage: (v) => `${Math.round(v * 10) / 10}%`,
   'retention.auditDays': (v) => `${v}일`,
-  'system.collectInterval': intervalLabel,
+  'system.collectInterval': seconds,
   'alerts.consecutiveFailures': (v) => `${v}회`,
 };
 const NAMED_FIELDS = new Set(['serverId', 'serverIds', 'monitorIds', 'channelIds', 'agentId', 'serviceKey', 'serviceId']);
@@ -364,7 +365,7 @@ export function formatAuditValue(field: string, value: unknown, { actors, names 
 export function formatRuleValue(field: string, value: unknown, rule: AlertRule | undefined): string | undefined {
   if (!rule || typeof value !== 'number') return undefined;
   const category = ruleCategory(rule);
-  if (field === 'duration') return `${value}${category === 'endpoint' ? '회' : '분'}`;
+  if (field === 'duration') return category === 'endpoint' ? `${value}회` : seconds(value * 60);
   if (field !== 'threshold' || category === 'system') return undefined;
   if (rule.metric === 'log_level') return LOG_LEVEL_NAMES[value];
   if (category === 'metric') {

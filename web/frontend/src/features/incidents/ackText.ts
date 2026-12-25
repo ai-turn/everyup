@@ -1,7 +1,6 @@
 import type { StatusTone } from '../../components/common';
 import type { Acknowledgement, IncidentEvent, IncidentView, RepeatState } from '../../services/api';
 import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
-import { formatSeconds } from '../uptime/monitorKind';
 
 /**
  * 이름 뒤의 주격 조사. "김민준" → "이", "박지호" → "가". 영문은 한국어로 읽는 끝소리로 고른다
@@ -74,7 +73,7 @@ export function ackDetail(ack: Acknowledgement): string {
 /** 규칙 폼의 접힌 줄과 규칙 목록: "확인할 때까지 10분마다, 최대 6회" / "끔" */
 export function repeatSummary(intervalSec = 0, max = 0): string {
   if (intervalSec <= 0) return '끔';
-  return `확인할 때까지 ${formatSeconds(intervalSec)}마다, ${max > 0 ? `최대 ${max}회` : '복구될 때까지'}`;
+  return `확인할 때까지 ${formatDuration(intervalSec, { exact: true })}마다, ${max > 0 ? `최대 ${max}회` : '복구될 때까지'}`;
 }
 
 const STOPPED: Record<NonNullable<RepeatState['stopped']>, string> = {
@@ -84,7 +83,7 @@ const STOPPED: Record<NonNullable<RepeatState['stopped']>, string> = {
 /** 모니터 정보의 `반복 알림` 값: "10분마다, 2/6회 보냄" (멈췄으면 이유를 붙인다) */
 export function repeatStatus(state: RepeatState): string {
   const sent = state.max > 0 ? `${state.sent}/${state.max}회 보냄` : `${state.sent}회 보냄`;
-  const text = `${formatSeconds(state.intervalSec)}마다, ${sent}`;
+  const text = `${formatDuration(state.intervalSec, { exact: true })}마다, ${sent}`;
   return state.stopped ? `${text}, ${STOPPED[state.stopped]}` : text;
 }
 

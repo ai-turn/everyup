@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { formatAgo, formatDate, formatDateTimeRange, formatDuration, formatTableTime, withUnit } from './incidentFormat';
+import { formatAgo, formatDate, formatDateTimeRange, formatDuration, formatMs, formatTableTime, withUnit } from './incidentFormat';
 
 describe('formatDuration', () => {
   it('uses at most two units and drops a zero second unit', () => {
-    expect([0, 59, 60, 3599, 3600, 3660, 86399, 86400, 90000].map(formatDuration))
+    expect([0, 59, 60, 3599, 3600, 3660, 86399, 86400, 90000].map((sec) => formatDuration(sec)))
       .toEqual(['0초', '59초', '1분', '59분', '1시간', '1시간 1분', '23시간 59분', '1일', '1일 1시간']);
+  });
+
+  it('keeps every unit of a saved value', () => {
+    expect([0, 30, 90, 300, 3661, 5400, 86400, 90061].map((sec) => formatDuration(sec, { exact: true })))
+      .toEqual(['0초', '30초', '1분 30초', '5분', '1시간 1분 1초', '1시간 30분', '1일', '1일 1시간 1분 1초']);
+  });
+});
+
+describe('formatMs', () => {
+  it('reads milliseconds below a second and seconds above', () => {
+    expect([0.4, 1, 999, 1500].map(formatMs)).toEqual(['<1\u00a0ms', '1\u00a0ms', '999\u00a0ms', '1.50\u00a0s']);
   });
 });
 

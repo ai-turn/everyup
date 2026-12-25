@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// EveryUp Web divides its own host's and OpenTelemetry capacities by the same number.
+const bytesPerGiB = 1024 * 1024 * 1024
+
 type Snapshot struct {
 	CPUPercent    float64
 	MemoryPercent float64
@@ -151,9 +154,22 @@ func (r *Reader) memoryStats() (pct, totalGB, usedGB float64, err error) {
 	}
 	used := total - available
 	pct = (float64(used) / float64(total)) * 100
-	totalGB = float64(total) / 1e9
-	usedGB = float64(used) / 1e9
+	totalGB = float64(total) / bytesPerGiB
+	usedGB = float64(used) / bytesPerGiB
 	return
+}
+
+// diskUsage counts the way df does: blocks reserved for root are not used space, and the
+// percentage is of the space an ordinary user can fill (used + available).
+func diskUsage(blocks, free, available, blockSize uint64) (pct, totalGB, usedGB float64) {
+	if blocks == 0 || free > blocks {
+		return
+	}
+	used := blocks - free
+	if used+available > 0 {
+		pct = float64(used) / float64(used+available) * 100
+	}
+	return pct, float64(blocks*blockSize) / bytesPerGiB, float64(used*blockSize) / bytesPerGiB
 }
 
 func readCPUSample(path string) (cpuSample, error) {

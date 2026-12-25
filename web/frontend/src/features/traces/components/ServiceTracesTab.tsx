@@ -6,7 +6,7 @@ import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { TracePanel } from './TracePanel';
 import { SPAN_KIND_TEXT } from '../spanKind';
 import { useRequestQuery, useRequestWindow, type RequestWindow } from '../../api-requests/useRequestQuery';
-import { formatDateTime, withUnit } from '../../../utils/incidentFormat';
+import { formatDateTime, formatMs } from '../../../utils/incidentFormat';
 import { ChartGantt, Check, CircleAlert } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
 
@@ -36,12 +36,6 @@ const SORTS = [
   { value: 'recent' as const, label: '최신순' },
   { value: 'slowest' as const, label: '느린순' },
 ];
-
-function formatDuration(ms: number): string {
-  if (ms < 1) return `<${withUnit('1', 'ms')}`;
-  if (ms < 1000) return withUnit(String(ms), 'ms');
-  return withUnit((ms / 1000).toFixed(2), 's');
-}
 
 function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindow }: SharedProps & { source: TraceSource }) {
   // null = 아직 한 번도 받지 않았다. 다시 불러오는 동안에는 이전 목록을 흐리게 남긴다(행 안의 포커스가 body로 떨어지지 않게).
@@ -129,7 +123,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
                     <span className="@xl:hidden">{trace.kind}</span>
-                    <span className="@xl:hidden">{formatDuration(trace.durationMs)}</span>
+                    <span className="@xl:hidden">{formatMs(trace.durationMs)}</span>
                     <span className="@xl:hidden">Span {trace.spanCount}</span>
                     <span>{formatDateTime(trace.startTime)}</span>
                   </div>
@@ -138,7 +132,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
                 <td className="hidden px-4 cell @xl:table-cell">
                   <span className={`-my-1.5 flex min-h-8 items-center ${SPAN_KIND_TEXT}`}>{trace.kind}</span>
                 </td>
-                <td className="hidden px-4 cell text-right type-caption tabular-nums text-text @xl:table-cell"><span className={FIRST_LINE}>{formatDuration(trace.durationMs)}</span></td>
+                <td className="hidden px-4 cell text-right type-caption tabular-nums text-text @xl:table-cell"><span className={FIRST_LINE}>{formatMs(trace.durationMs)}</span></td>
                 <td className="hidden px-4 cell text-right type-caption tabular-nums text-text-muted @xl:table-cell"><span className={FIRST_LINE}>{trace.spanCount}</span></td>
                 <td className="hidden whitespace-nowrap px-4 cell text-right type-caption tabular-nums text-text-faint @3xl:table-cell"><span className={FIRST_LINE}>{formatDateTime(trace.startTime)}</span></td>
               </tr>

@@ -1,6 +1,7 @@
 import type { AppSettings, SettingsPatch } from '../../services/api';
 import { AUDIT_RETENTION_DAYS } from '../audit/auditDisplay';
-import { intervalLabel, retentionDays, retentionLabel } from './retentionLabel';
+import { formatDuration } from '../../utils/incidentFormat';
+import { retentionDays, retentionLabel } from './retentionLabel';
 
 /** 환경 설정 첫 화면에서 저장하는 값 하나하나와 그 값이 든 묶음. */
 const GROUP = {
@@ -68,7 +69,7 @@ export const settingName = (key: SettingKey) => (isRetention(key) ? `${SETTING_L
 export function settingValueLabel(key: SettingKey, value: SettingValues[SettingKey]): string {
   if (isRetention(key)) return retentionLabel(value as string | number);
   switch (key) {
-    case 'collectInterval': return intervalLabel(value as number);
+    case 'collectInterval': return formatDuration(value as number, { exact: true });
     case 'consecutiveFailures': return `${value as number}회`;
     default: return value ? '켜짐' : '꺼짐';
   }

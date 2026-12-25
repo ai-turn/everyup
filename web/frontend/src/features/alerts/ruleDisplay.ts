@@ -6,7 +6,7 @@ import type { AlertTarget } from './alertTarget';
 import { DOT } from '../../utils/wordBreaks';
 import type { StatusTone } from '../../components/common';
 import { api, type AlertRule, type NotificationStats, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
-import { withUnit } from '../../utils/incidentFormat';
+import { formatDuration, withUnit } from '../../utils/incidentFormat';
 
 /** 규칙 대상의 이름을 찾는 목록들. 업타임 규칙의 serviceId는 업타임 모니터일 수 있다. */
 export interface TargetNames {
@@ -265,22 +265,9 @@ function conditionExpr(rule: AlertRule): string {
   return `${metric} ${OPERATOR_SYMBOLS[rule.operator] ?? rule.operator} ${value}`;
 }
 
-function formatMinutes(minutes: number): string {
-  if (minutes >= 60 && minutes % 60 === 0) {
-    return `${minutes / 60}시간`;
-  }
-  return `${minutes}분`;
-}
-
-function formatSeconds(seconds: number): string {
-  if (seconds >= 3600 && seconds % 3600 === 0) {
-    return `${seconds / 3600}시간`;
-  }
-  if (seconds >= 60 && seconds % 60 === 0) {
-    return `${seconds / 60}분`;
-  }
-  return `${seconds}초`;
-}
+/** 규칙의 지속 시간·구간은 분으로 저장한다. */
+const ruleMinutes = (rule: AlertRule) => formatDuration(rule.duration * 60, { exact: true });
+const ruleCooldown = (rule: AlertRule) => formatDuration(rule.cooldown, { exact: true });
 
 export function evaluationSummary(rule: AlertRule): string {
   if (rule.metric === 'otel_metric') {
@@ -293,15 +280,15 @@ export function evaluationSummary(rule: AlertRule): string {
     return 'API 요청·로그를 수신할 때마다 평가';
   }
   if (rule.type === 'request') {
-    return `최근 ${formatMinutes(rule.duration)} 구간을 1분마다 평가${DOT}${formatSeconds(rule.cooldown)} 쿨다운`;
+    return `최근 ${ruleMinutes(rule)} 구간을 1분마다 평가${DOT}${ruleCooldown(rule)} 쿨다운`;
   }
   if (rule.isSystem) {
     return '시스템에서 자동 평가';
   }
   if (rule.metric === 'no_report') {
-    return `${formatMinutes(rule.duration)} 동안 보고가 없으면 한 번 발송`;
+    return `${ruleMinutes(rule)} 동안 보고가 없으면 한 번 발송`;
   }
-  return `${formatMinutes(rule.duration)} 동안 지속${DOT}${formatSeconds(rule.cooldown)} 쿨다운`;
+  return `${ruleMinutes(rule)} 동안 지속${DOT}${ruleCooldown(rule)} 쿨다운`;
 }
 
 export function compactTrigger(rule: AlertRule): string {
@@ -318,12 +305,12 @@ export function compactTrigger(rule: AlertRule): string {
     return `${conditionExpr(rule)}${DOT}수신 즉시`;
   }
   if (rule.type === 'request') {
-    return `${conditionExpr(rule)}${DOT}최근 ${formatMinutes(rule.duration)}`;
+    return `${conditionExpr(rule)}${DOT}최근 ${ruleMinutes(rule)}`;
   }
   if (rule.type === 'service') {
     return `${conditionExpr(rule)}${DOT}${rule.duration}회 연속`;
   }
-  return `${conditionExpr(rule)}${DOT}${formatMinutes(rule.duration)} 지속`;
+  return `${conditionExpr(rule)}${DOT}${ruleMinutes(rule)} 지속`;
 }
 
 /**

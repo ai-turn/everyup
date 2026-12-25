@@ -1,5 +1,5 @@
 import type { MaintenanceInput, MaintenanceWindow, MonitorMaintenance } from '../../services/api';
-import { formatClock } from '../../utils/incidentFormat';
+import { formatClock, formatDuration } from '../../utils/incidentFormat';
 
 // 점검 시간의 문구(DESIGN.md §4.9). 목록·추가 창·띠 툴팁·모니터 상세가 같은 표기를 쓴다.
 // 시각은 브라우저 시간대다. 매주 반복은 저장한 시간대의 HH:MM을 그대로 쓰고, 브라우저와 다르면 시간대를 덧붙인다.
@@ -12,15 +12,6 @@ export const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().tim
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const monthDay = (d: Date) => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
-
-/** 길이: `2시간`, `30분`, `1시간 30분`, `2일 3시간`. */
-export function spanLabel(ms: number): string {
-  const minutes = Math.round(ms / 60_000);
-  if (minutes < 60) return `${minutes}분`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return minutes % 60 ? `${hours}시간 ${minutes % 60}분` : `${hours}시간`;
-  return hours % 24 ? `${Math.floor(hours / 24)}일 ${hours % 24}시간` : `${Math.floor(hours / 24)}일`;
-}
 
 /** 회차의 시각: 같은 날이면 `02:00 ~ 04:00`, 날을 넘기면 끝에 날짜를 붙인다. withDate면 앞에도 날짜를 붙인다. */
 export function rangeLabel(startsAt: string, endsAt: string, withDate = false): string {
@@ -60,7 +51,7 @@ export function stateLine(window: Pick<MaintenanceWindow, 'state' | 'occurrence'
   if (window.state === 'active') {
     // 1분이 안 남았을 때 `남은 시간 0분`은 이미 끝난 것으로 읽혔다.
     const left = Date.parse(o.endsAt) - now;
-    return `진행 중, ${formatClock(o.startsAt)}부터 (${left < 60_000 ? '곧 끝남' : `남은 시간 ${spanLabel(left)}`})`;
+    return `진행 중, ${formatClock(o.startsAt)}부터 (${left < 60_000 ? '곧 끝남' : `남은 시간 ${formatDuration(Math.round(left / 60_000) * 60)}`})`;
   }
   if (window.state === 'upcoming') return `다음 ${monthDay(new Date(o.startsAt))} ${formatClock(o.startsAt)}`;
   return `${monthDay(new Date(o.endsAt))} 끝남`;
@@ -90,7 +81,7 @@ export function durationHelp(draft: Pick<MaintenanceInput, 'repeat' | 'startsAt'
   if (draft.repeat === 'once') {
     if (!draft.startsAt || !draft.endsAt) return draft.timezone;
     const ms = Date.parse(draft.endsAt) - Date.parse(draft.startsAt);
-    return ms > 0 ? `${draft.timezone}, ${spanLabel(ms)}` : draft.timezone;
+    return ms > 0 ? `${draft.timezone}, ${formatDuration(ms / 1000)}` : draft.timezone;
   }
   // 한쪽이 비면 `''.split(':')`의 undefined가 NaN 검사를 지나 `NaN일`이 보였다.
   if (!draft.startTime || !draft.endTime) return draft.timezone;
@@ -101,7 +92,7 @@ export function durationHelp(draft: Pick<MaintenanceInput, 'repeat' | 'startsAt'
   // 시작과 종료가 같으면 저장할 수 없다(검증 오류). 그 전에 `1일`이라고 알리지 않는다.
   if (minutes === 0) return draft.timezone;
   if (minutes < 0) minutes += 24 * 60;
-  const parts = [`${draft.timezone}, ${spanLabel(minutes * 60_000)}`];
+  const parts = [`${draft.timezone}, ${formatDuration(minutes * 60)}`];
   // 다음 시각은 브라우저 시간대일 때만 센다(다른 시간대의 달력 계산은 서버가 한다).
   if (draft.timezone === browserTimezone() && draft.weekdays.length > 0) {
     for (let offset = 0; offset <= 7; offset++) {
