@@ -25,10 +25,10 @@ func newReportFixture(t *testing.T) *reportFixture {
 	return f
 }
 
-// start is a Web start: the evaluator's memory is gone and main has closed the open breaches.
+// start is a Web start: the evaluator's memory is gone and main has closed the breaches nobody was told about.
 func (f *reportFixture) start() {
 	f.t.Helper()
-	if err := database.NewIncidentRepository().ResolveAllBreaches(f.now); err != nil {
+	if err := database.NewIncidentRepository().ResolveUntrackedBreaches(f.now); err != nil {
 		f.t.Fatal(err)
 	}
 	f.e = NewReportEvaluator(NewManager())

@@ -144,11 +144,15 @@ func (r *IncidentRepository) ResolveBreach(ruleID, targetID string, now time.Tim
 	return err
 }
 
-// ResolveAllBreaches closes every open breach. Called at startup: the request evaluator keeps its
-// state in memory, so a breach left open across a restart would never close otherwise.
-// ponytail: an acknowledged resource breach still breaching after a restart opens a new, unacknowledged one.
-func (r *IncidentRepository) ResolveAllBreaches(now time.Time) error {
-	_, err := DB.Exec(`UPDATE alert_breaches SET resolved_at = ? WHERE resolved_at IS NULL`, now)
+// ResolveUntrackedBreaches closes the open breaches no evaluator takes up again after a start: those without a
+// saved alert, such as one recorded in silence during maintenance or by the request rules up to v1.8.0, which
+// saved nothing. The others stay open, with their acknowledgement, until their evaluator sees the recovery or
+// finds nothing left to judge (closeOrphans).
+func (r *IncidentRepository) ResolveUntrackedBreaches(now time.Time) error {
+	_, err := DB.Exec(`UPDATE alert_breaches SET resolved_at = ? WHERE resolved_at IS NULL AND NOT EXISTS (
+		SELECT 1 FROM alert_rule_state s JOIN alert_rules r ON r.id = s.rule_id
+		WHERE s.rule_id = alert_breaches.rule_id AND s.host_id = alert_breaches.target_id
+			AND s.is_alerting = 1 AND s.last_alerted_at IS NOT NULL AND r.type IN ('resource', 'request'))`, now)
 	return err
 }
 

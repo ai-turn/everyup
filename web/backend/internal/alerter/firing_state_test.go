@@ -160,7 +160,7 @@ func TestFiringSince_ResourceRuleAfterRestart(t *testing.T) {
 		states, _ := database.NewAlertRuleStateRepository().GetAll()
 		return len(states) == 1 && states[0].IsAlerting
 	})
-	if err := database.NewIncidentRepository().ResolveAllBreaches(time.Now()); err != nil {
+	if err := database.NewIncidentRepository().ResolveUntrackedBreaches(time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	restarted := NewRuleEvaluator(NewManager(), 60)

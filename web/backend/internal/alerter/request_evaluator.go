@@ -22,15 +22,14 @@ const minWindowRequests = 20
 // These are symptoms users feel, unlike per-request or resource rules.
 type RequestRuleEvaluator struct {
 	rules    *database.AlertRuleRepository
+	states   *database.AlertRuleStateRepository
 	requests *database.ApiRequestRepository
 	agents   *database.AgentRepository
 	apps     *database.ObservedServiceRepository
 	dispatch func(Notification, []string)
 
 	mu sync.Mutex
-	// ruleID → last alert time while breached.
-	// ponytail: in memory — a restart mid-incident re-alerts once and never sends
-	// the recovery; persist in alert_rule_states if that matters.
+	// ruleID → last alert time while breached; persisted, so a restart keeps the cooldown and the recovery.
 	alerting map[string]time.Time
 	held     map[string]requestHold // ruleID → last maintenance that silenced the rule (silence.go)
 }
@@ -40,16 +39,59 @@ type requestHold struct {
 	pending bool      // not judged afresh since
 }
 
+// requestTarget stands for the target of a request rule's breach and saved state: the rule judges one window.
+const requestTarget = "-"
+
 // NewRequestRuleEvaluator creates an evaluator that sends through manager.
 func NewRequestRuleEvaluator(manager *Manager) *RequestRuleEvaluator {
-	return &RequestRuleEvaluator{
+	e := &RequestRuleEvaluator{
 		rules:    database.NewAlertRuleRepository(),
+		states:   database.NewAlertRuleStateRepository(),
 		requests: database.NewApiRequestRepository(),
 		agents:   database.NewAgentRepository(),
 		apps:     database.NewObservedServiceRepository(),
 		dispatch: manager.DispatchToChannels,
 		alerting: make(map[string]time.Time),
 		held:     make(map[string]requestHold),
+	}
+	e.loadState()
+	return e
+}
+
+func (e *RequestRuleEvaluator) loadState() {
+	states, err := e.states.GetAll()
+	if err != nil {
+		log.Printf("[RequestEvaluator] Failed to load persisted state: %v", err)
+		return
+	}
+	for _, s := range states {
+		if s.HostID != requestTarget || !s.IsAlerting || s.LastAlertedAt == nil {
+			continue
+		}
+		rule, err := e.rules.GetByID(s.RuleID)
+		if err != nil || rule == nil || rule.Type != models.AlertRuleTypeRequest {
+			continue
+		}
+		// While the Web runs, a container that is gone may only be in the middle of a deploy, so its outage
+		// waits. A start is where one that stays away ends.
+		if filter, _, err := e.scope(*rule); err == nil && filter == nil {
+			recordSilentBreach(rule.ID, requestTarget, "", "", false, time.Now())
+			e.save(rule.ID, time.Time{})
+			continue
+		}
+		e.alerting[s.RuleID] = *s.LastAlertedAt
+	}
+}
+
+// save stores the rule's last alert, or with a zero time that it is not alerting.
+func (e *RequestRuleEvaluator) save(ruleID string, alertedAt time.Time) {
+	state := &models.AlertRuleState{RuleID: ruleID, HostID: requestTarget, IsAlerting: !alertedAt.IsZero()}
+	if state.IsAlerting {
+		state.LastAlertedAt = &alertedAt
+	}
+	// A deleted rule has no state row to update (foreign key), so an error for one is expected.
+	if err := e.states.SaveState(state); err != nil {
+		log.Printf("[RequestEvaluator] Failed to save state for %s: %v", ruleID, err)
 	}
 }
 
@@ -110,7 +152,8 @@ func (e *RequestRuleEvaluator) closeOrphans(judged map[string]bool, now time.Tim
 	}
 	e.mu.Unlock()
 	for _, id := range gone {
-		recordSilentBreach(id, "-", "", "", false, now)
+		recordSilentBreach(id, requestTarget, "", "", false, now)
+		e.save(id, time.Time{})
 	}
 }
 
@@ -157,7 +200,7 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 	}
 	breached := CompareValue(value, rule.Operator, rule.Threshold)
 	if silent {
-		recordSilentBreach(rule.ID, "-", target, requestRuleMessage(rule, target, value, window), breached, now)
+		recordSilentBreach(rule.ID, requestTarget, target, requestRuleMessage(rule, target, value, window), breached, now)
 		return nil
 	}
 
@@ -194,12 +237,17 @@ func (e *RequestRuleEvaluator) evaluate(rule models.AlertRule, now time.Time) er
 		n.Value = value
 		n.Threshold = rule.Threshold
 		n.Time = now
-		if gateBreach(n, "-") { // one breach per rule: a request rule judges one window
+		if n.Recovered {
+			e.save(rule.ID, time.Time{})
+		} else {
+			e.save(rule.ID, now)
+		}
+		if gateBreach(n, requestTarget) {
 			e.dispatch(*n, rule.ChannelIDs)
 		}
 	} else if hold.pending && !breached {
 		// A breach recorded during maintenance and gone after it: nobody was told, so just close it.
-		recordSilentBreach(rule.ID, "-", target, "", false, now)
+		recordSilentBreach(rule.ID, requestTarget, target, "", false, now)
 	}
 	return nil
 }

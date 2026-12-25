@@ -221,11 +221,19 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 		}
 		if !toDispatch.Recovered {
 			acked := e.linkOutage(toDispatch)
-			if resent && acked {
-				return // someone is already on the outage the maintenance interrupted
-			}
 			if rule.RepeatInterval > 0 {
 				toDispatch.Note = NoteFirst
+			}
+			if resent && acked {
+				// Someone is already on the outage that maintenance or a restart interrupted. A restored firing
+				// has no message to repeat; it gets one here in case the acknowledgement is withdrawn.
+				e.mu.Lock()
+				f := e.firings[ruleKey]
+				e.mu.Unlock()
+				if f != nil && f.restored() {
+					e.track(ruleKey, *toDispatch, rule.ChannelIDs, rule.RepeatMax, rule.RepeatInterval > 0, true)
+				}
+				return
 			}
 			e.track(ruleKey, *toDispatch, rule.ChannelIDs, rule.RepeatMax, rule.RepeatInterval > 0, acked)
 		}
@@ -316,7 +324,8 @@ func (e *ServiceRuleEvaluator) containerOutage(rule models.AlertRule, rules []mo
 
 // loadState restores which targets the rules have already alerted on. Without it a restart during an
 // outage would alert again, and a target that recovered around the restart would send no recovery.
-// A rule that repeats alerts afresh instead, because its repeats start over.
+// A rule that repeats is held as after a maintenance window (silence.go): an outage that goes on alerts
+// afresh and its repeats start over, unless someone acknowledged it.
 func (e *ServiceRuleEvaluator) loadState() {
 	states, err := e.stateRepo.GetAll()
 	if err != nil {
@@ -328,12 +337,15 @@ func (e *ServiceRuleEvaluator) loadState() {
 			continue
 		}
 		rule, err := e.repo.GetByID(s.RuleID)
-		if err != nil || rule == nil || rule.RepeatInterval > 0 ||
+		if err != nil || rule == nil ||
 			(!rule.Metric.IsUptime() && rule.Metric != models.AlertMetricContainerDown) { // the table also holds the resource rules (evaluator.go)
 			continue
 		}
 		key, at := e.ruleKey(s.RuleID, s.HostID), *s.LastAlertedAt
 		e.wasAlerting[key] = true
+		if rule.RepeatInterval > 0 {
+			e.held[key] = true
+		}
 		e.firings[key] = &firing{n: Notification{RuleID: s.RuleID, ServiceID: s.HostID}, sent: at, since: at, stopped: stopOff}
 	}
 }

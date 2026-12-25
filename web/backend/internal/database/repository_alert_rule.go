@@ -109,8 +109,8 @@ func (r *AlertRuleRepository) GetAll() ([]models.AlertRule, error) {
 
 // loadFiringSinceAll fills FiringSince for enabled rules. Resource and request rules read their open
 // breaches. Uptime rules (monitors and Docker services) read the state their evaluator saves after
-// every check: alerting from the alert until the recovery. Resource rules fall back to that state too,
-// because startup closes every breach and the next one opens only after the cooldown.
+// every check: alerting from the alert until the recovery. Resource rules fall back to that state too:
+// up to v1.8.0 startup closed every breach, and the next one opens only after the cooldown.
 // Log, per-request and OTLP metric rules alert on single events and never recover, so they have no
 // firing state; the list shows when they last alerted.
 func loadFiringSinceAll(rules []models.AlertRule) {
