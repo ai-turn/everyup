@@ -352,10 +352,6 @@ func (r *AlertRuleRepository) GetEnabledApiRequestRules(serviceID, agentID, serv
 	return loadChannelIDsAll(rules), nil
 }
 
-func (r *AlertRuleRepository) GetEnabledApiRequestRulesByServiceID(serviceID string) ([]models.AlertRule, error) {
-	return r.GetEnabledApiRequestRules(serviceID, "", "")
-}
-
 // GetEnabledRequestRules returns every enabled windowed API request rule
 // (error rate, latency percentiles) for the periodic RequestRuleEvaluator.
 func (r *AlertRuleRepository) GetEnabledRequestRules() ([]models.AlertRule, error) {
@@ -486,11 +482,6 @@ func (r *AlertRuleRepository) GetEnabledLogRules(serviceID, agentID, serviceName
 		rules = append(rules, rule)
 	}
 	return loadChannelIDsAll(rules), nil
-}
-
-// GetEnabledLogRulesByServiceID preserves the legacy scheduler interface.
-func (r *AlertRuleRepository) GetEnabledLogRulesByServiceID(serviceID string) ([]models.AlertRule, error) {
-	return r.GetEnabledLogRules(serviceID, "", "")
 }
 
 // Create creates a new alert rule with channel mappings in a transaction.

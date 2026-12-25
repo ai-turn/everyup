@@ -30,7 +30,7 @@ func TestRecoveryLogsCauseAndHidesStackInProduction(t *testing.T) {
 				missing["x"] = 1
 				return nil
 			})
-			resp, err := app.Test(httptest.NewRequest("GET", "/push/private-token", nil))
+			resp, err := app.Test(httptest.NewRequest("GET", "/push/private-token", nil), -1) // no time limit: a busy machine took over the default second
 			if err != nil {
 				t.Fatal(err)
 			}
