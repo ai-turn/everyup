@@ -18,11 +18,6 @@ import '@fontsource-variable/geist-mono'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './custom.css'
 
-function openHashTarget() {
-  const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))
-  if (el instanceof HTMLDetailsElement) el.open = true
-}
-
 export default {
   extends: DefaultTheme,
   Layout: () =>
@@ -47,16 +42,9 @@ export default {
       ],
     }),
   // 소개 페이지 마크다운에서 <Topology />로 쓴다
-  enhanceApp({ app, router }) {
+  enhanceApp({ app }) {
     app.component('Topology', Topology)
     if (typeof window === 'undefined') return
-    // 선택 설정처럼 접어 둔 펼침(details)을 가리키는 링크(#public-url)로 오면 그 펼침을 연다
-    window.addEventListener('hashchange', openHashTarget)
-    const after = router.onAfterRouteChange
-    router.onAfterRouteChange = async (to) => {
-      await after?.(to)
-      openHashTarget()
-    }
     // 감속 모드: 라우터·목차의 window.scrollTo({ behavior: 'smooth' })는 CSS의 scroll-behavior 재설정을 따르지 않는다
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
     const scrollTo = window.scrollTo.bind(window) as (...a: unknown[]) => void
@@ -69,7 +57,6 @@ export default {
     const { isDark } = useData()
     onMounted(() => {
       setupA11y()
-      openHashTarget()
       // 주소창 색은 OS 설정이 아니라 사이트의 테마 전환을 따른다(config.mts의 theme-color는 첫 그림용)
       watch(isDark, (dark) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0a0a0b' : '#ffffff'), { immediate: true })
     })

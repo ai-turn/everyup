@@ -43,7 +43,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Telegram** as the type.
 2. Enter a **표시 이름** (display name), then paste the **Bot Token** and the Chat ID into **채팅 ID** (Chat ID).
-3. Click **테스트 전송** (Send test) to confirm the message arrives, then click **추가** (Add). Sending a test does not save the channel.
+3. Click **테스트 발송** (Send test) to confirm the message arrives, then click **추가** (Add). Sending a test does not save the channel.
 
 ### Troubleshooting
 
@@ -71,7 +71,7 @@ The **Manage Webhooks** permission on a channel is enough to create a webhook th
 
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Discord** as the type.
 2. Enter a **표시 이름** (display name) and paste the **Webhook URL**.
-3. Click **테스트 전송** (Send test) to confirm the message arrives, then click **추가** (Add).
+3. Click **테스트 발송** (Send test) to confirm the message arrives, then click **추가** (Add).
 
 ### Troubleshooting
 
@@ -106,7 +106,7 @@ One Slack app can have several webhooks, each posting to a different channel. No
 
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Slack** as the type.
 2. Enter a **표시 이름** (display name) and paste the **Webhook URL**.
-3. Click **테스트 전송** (Send test) to confirm the message arrives, then click **추가** (Add).
+3. Click **테스트 발송** (Send test) to confirm the message arrives, then click **추가** (Add).
 
 ### Troubleshooting
 
@@ -126,7 +126,7 @@ such as n8n or Zapier, or to your own service.
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Webhook** as the type.
 2. Enter a **표시 이름** (display name) and the receiving **URL**.
 3. If the receiver needs authentication, expand **비밀 헤더** (Secret header) and fill in **헤더 이름** (header name, e.g. `Authorization`) and **헤더 값** (header value, e.g. `Bearer …`).
-4. Click **테스트 전송** (Send test) to confirm the request arrives, then click **추가** (Add).
+4. Click **테스트 발송** (Send test) to confirm the request arrives, then click **추가** (Add).
 
 The URL and the header value are stored as secrets and masked in the list and the edit form. Any `2xx` response is
 a success. Each request must finish within 10 seconds, and a failed alert is tried up to three times in total.
@@ -183,7 +183,7 @@ carries plain text and a simple HTML version.
 2. Enter the **SMTP 서버** (SMTP server, e.g. `smtp.gmail.com`), **보내는 주소** (From), and **받는 주소** (To). Separate several recipients with commas.
 3. If the server requires a login, fill in **사용자 이름** (username) and **비밀번호** (password). Gmail needs an app password, not the account password.
 4. The default connection is **STARTTLS · port 587**. Expand **연결 보안** (Connection security) to change it.
-5. Click **테스트 전송** (Send test) to confirm the mail arrives, then click **추가** (Add).
+5. Click **테스트 발송** (Send test) to confirm the mail arrives, then click **추가** (Add).
 
 | Connection security | Default port | Notes |
 | --- | --- | --- |
@@ -202,7 +202,7 @@ Get push notifications on your phone or desktop with the [ntfy](https://ntfy.sh)
 2. In **채널 추가** (Add channel), choose **ntfy** and enter the **토픽** (topic): letters, digits, `-`, and `_`, up to 64 characters.
 3. For a self-hosted ntfy server, enter its address in **서버** (Server). Empty means `https://ntfy.sh`.
 4. If the server uses access control, enter an **접근 토큰** (access token, `tk_…`). The token is stored as a secret and masked.
-5. Click **테스트 전송** (Send test) to confirm the notification arrives, then click **추가** (Add).
+5. Click **테스트 발송** (Send test) to confirm the notification arrives, then click **추가** (Add).
 
 Priority follows severity: **심각** (critical) is 5 (max), **경고** (warning) is 4 (high), everything else and recoveries are 3 (default).
 With [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) set, tapping the notification opens the matching EveryUp page.
@@ -212,7 +212,7 @@ With [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) set, tapping the notificati
 ![The alert channel list. Four channels, Ops Telegram, #alerts Discord, #incidents Slack and #backoffice Slack, are on, each with its 7-day sent and failed counts, linked rules, last delivery time and 테스트 (Test) button.](/images/guide/notification-channels-light.webp){.only-light width=969 height=451}
 ![The alert channel list. Four channels, Ops Telegram, #alerts Discord, #incidents Slack and #backoffice Slack, are on, each with its 7-day sent and failed counts, linked rules, last delivery time and 테스트 (Test) button.](/images/guide/notification-channels-dark.webp){.only-dark width=969 height=451}
 
-- Send a test notification with **테스트 전송** (Send test) before adding a channel, or with the **테스트** (Test) button in the channel list afterwards.
+- Send a test notification with **테스트 발송** (Send test) before adding a channel, or with the **테스트** (Test) button in the channel list afterwards.
 - To pause a channel without deleting it, turn it off with its toggle in the channel list.
 
 ## Alert rules {#rules}

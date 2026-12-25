@@ -6,15 +6,41 @@ services:
     #   context: .
     #   dockerfile: web/Dockerfile
     container_name: everyup
+    # Set these in .env next to this file. Names without a value come from there; a name that is not in
+    # .env is not passed at all. Reference: https://ai-turn.github.io/everyup/en/reference/web#env
     environment:
-      EVERYUP_PUBLIC_URL: ${EVERYUP_PUBLIC_URL:-}
+      - EVERYUP_PUBLIC_URL
+      - EVERYUP_SERVER_HOST
+      - EVERYUP_SERVER_PORT
+      - EVERYUP_SERVER_MODE
+      - EVERYUP_SERVER_ALLOWORIGINS
+      - EVERYUP_TRUSTED_PROXIES
+      - EVERYUP_PROXY_HEADER
+      - EVERYUP_DATABASE_PATH
+      - EVERYUP_ENCRYPTION_KEY
+      - EVERYUP_ADMIN_USERNAME
+      - EVERYUP_ADMIN_PASSWORD
+      - EVERYUP_RETENTION_METRICS
+      - EVERYUP_RETENTION_LOGS
+      - EVERYUP_RETENTION_SYSTEMMETRICS
+      - EVERYUP_RETENTION_APIREQUESTSDAYS
+      - EVERYUP_RETENTION_SPANSDAYS
+      - EVERYUP_RETENTION_BODYCAPTUREDAYS
+      - EVERYUP_RETENTION_AUDITDAYS
+      - EVERYUP_RETENTION_OTELMETRICSDAYS
+      - EVERYUP_ALERTS_CONSECUTIVEFAILURES
+      - EVERYUP_ALERTS_LOGALERTCOOLDOWN
+      - EVERYUP_ALLOW_PRIVATE_NETWORKS
+      - EVERYUP_SYSTEM_ENABLED
+      - EVERYUP_SYSTEM_COLLECTINTERVAL
+      - EVERYUP_SYSTEM_STOREINTERVAL
     ports:
-      - "3001:3001"
+      - "${EVERYUP_SERVER_PORT:-3001}:${EVERYUP_SERVER_PORT:-3001}"
     volumes:
       - everyup-data:/app/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/api/v1/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:${EVERYUP_SERVER_PORT:-3001}/api/v1/health"]
       interval: 30s
       timeout: 10s
       retries: 3

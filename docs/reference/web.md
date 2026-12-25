@@ -40,25 +40,18 @@ v1.7.0까지는 바꾼 값이 컨테이너 안에 저장되어 컨테이너를 �
 
 ### 설정하는 방법 {#how-to-set}
 
-[Quick Start](../guide/quickstart)의 Compose 파일은 `EVERYUP_PUBLIC_URL`만 컨테이너에 넘깁니다.
-다른 변수는 `docker-compose.yml`의 `environment:`에 추가한 뒤 `docker compose up -d`로 컨테이너를
-다시 만드세요.
-
-```yaml
-services:
-  everyup:
-    environment:
-      EVERYUP_PUBLIC_URL: ${EVERYUP_PUBLIC_URL:-}
-      EVERYUP_ENCRYPTION_KEY: ${EVERYUP_ENCRYPTION_KEY}
-      EVERYUP_RETENTION_LOGS: 7d
-```
-
-비밀값은 같은 디렉터리의 `.env`에 두고 `${…}`로 참조하면 Compose 파일에 남지 않습니다.
+[Quick Start](../guide/quickstart)의 Compose 파일은 아래에 있는 모든 변수를 컨테이너에 전달합니다. `docker-compose.yml`과 같은
+디렉터리의 `.env`에 적고 `docker compose up -d`를 실행하면 바뀐 값으로 컨테이너를 다시 만듭니다.
 
 ```bash
 # .env
+EVERYUP_PUBLIC_URL=https://everyup.example.com
 EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
+EVERYUP_RETENTION_LOGS=7d
 ```
+
+적지 않은 변수와 값을 비워 둔 변수에는 기본값이 쓰입니다. 값에 `$`나 `#`이 있으면 `'pa$word'`처럼 작은따옴표로 감싸세요.
+비밀값이 들어 있는 `.env`는 다른 사용자가 읽지 못하게 `chmod 600 .env`로 권한을 제한하세요.
 
 ### 서버
 
@@ -67,7 +60,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 - **`EVERYUP_SERVER_HOST`** · 기본값 `0.0.0.0`\
   바인딩 주소
 - **`EVERYUP_SERVER_PORT`** · 기본값 `3001`\
-  대시보드·API 포트
+  대시보드·API 포트. Compose 파일로 실행하면 호스트에서 여는 포트도 함께 바뀝니다.
 - **`EVERYUP_SERVER_MODE`** · 기본값 `production`\
   운영 환경에서는 `production`을 유지하세요. `development`에서는 약한 관리자 비밀번호와 CORS `*`를 막지 않습니다.
 - **`EVERYUP_SERVER_ALLOWORIGINS`**\
@@ -96,7 +89,7 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 값의 형식은 변수 이름에 따라 다릅니다. 이름이 `DAYS`로 끝나는 변수는 일 수를 정수로 받고(`14`),
 나머지 세 변수는 `7d`, `12h`, `30m`, `1y`처럼 단위를 붙여 받습니다. 단위를 생략하면 일로 해석합니다.
 
-기간이 지난 데이터는 매일 자정에 지웁니다. 자정은 컨테이너의 시간대(`TZ`)를 따르며, 기본값은 UTC입니다. 보존 기간을 줄이면
+기간이 지난 데이터는 매일 UTC 자정(한국 시각 오전 9시)에 지웁니다. 보존 기간을 줄이면
 그보다 오래된 데이터가 다음 자정에 지워지고 되돌릴 수 없습니다.
 
 - **`EVERYUP_RETENTION_METRICS`** · 기본값 `7d`\
@@ -120,9 +113,14 @@ EVERYUP_ENCRYPTION_KEY=<openssl rand -hex 32 출력값>
 컨테이너 상태 기록은 100일 동안 보관하며, 이 기간은 바꿀 수 없습니다. 컨테이너 응답률과 장애 이력을 이 기록으로
 계산합니다. 화면에서 사라진 컨테이너와 연결을 해제한 Docker 환경의 기록도 100일이 지나면 지웁니다.
 
-기간이 지난 데이터는 매일 자정(컨테이너의 시간대, 기본값 UTC)에 지우며 되돌릴 수 없습니다. 더 오래 보관하려면
+지운 데이터는 되돌릴 수 없습니다. 더 오래 보관하려면
 [백업](../guide/backup-restore)해 두세요. 데이터를 지워도 데이터베이스 파일 크기는 줄지 않고, 비워진 공간을 새 기록이
 다시 씁니다.
+
+### 시간대 {#time-zone}
+
+Web과 Docker Collector 컨테이너에는 `TZ`를 지정하지 말고 기본값인 UTC를 유지하세요. 두 컨테이너의 시간대가 다르면 진행 중인
+장애와 차트의 시각이 어긋납니다. 화면의 시각은 브라우저의 시간대로 표시됩니다.
 
 ### 알림
 

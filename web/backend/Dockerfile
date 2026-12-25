@@ -49,6 +49,6 @@ EXPOSE 3001
 VOLUME ["/app/data"]
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:3001/api/v1/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider "http://127.0.0.1:${EVERYUP_SERVER_PORT:-3001}/api/v1/health" || exit 1
 
 CMD ["./server"]

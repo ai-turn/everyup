@@ -46,6 +46,20 @@ func main() {
 		log.Fatalf("Failed to load config: %v", err)
 	}
 
+	switch flag.Arg(0) {
+	case "":
+	case "backup":
+		if err := runBackup(cfg.Database.Path, flag.Args()[1:], os.Stdout); err != nil {
+			fmt.Fprintf(os.Stderr, "Backup failed: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	default:
+		// A mistyped command must not start a second server on the live database.
+		fmt.Fprintf(os.Stderr, "Unknown command %q (available: backup)\n", flag.Arg(0))
+		os.Exit(2)
+	}
+
 	log.Printf("Starting EveryUp API Server...")
 	netguard.AllowPrivate = cfg.AllowPrivateNetworks
 	if cfg.AllowPrivateNetworks {

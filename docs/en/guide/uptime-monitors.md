@@ -58,13 +58,11 @@ editing keeps the stored value.
 
 By default, `localhost` and private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) are
 rejected for security. To check internal services directly, for example in a home lab or an office
-network, set `EVERYUP_ALLOW_PRIVATE_NETWORKS=true` on the Web container and restart it.
+network, add this to `.env` next to `docker-compose.yml` and run `docker compose up -d`.
 
-```yaml
-services:
-  everyup:
-    environment:
-      EVERYUP_ALLOW_PRIVATE_NETWORKS: "true"
+```bash
+# .env
+EVERYUP_ALLOW_PRIVATE_NETWORKS=true
 ```
 
 The setting applies to uptime monitors (HTTP, TCP, and ping) and to the webhook, email (SMTP), and

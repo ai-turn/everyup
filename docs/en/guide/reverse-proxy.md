@@ -8,14 +8,13 @@ Behind a proxy, the connection EveryUp sees comes from the proxy. Without config
 source IP, the sign-in rate limit and an API token's last-used IP all become **the proxy's one address**,
 so one person's wrong passwords lock everyone out.
 
-Tell EveryUp which proxies to trust, and it reads the client IP from the header they set.
+Tell EveryUp which proxies to trust, and it reads the client IP from the header they set. Add this to `.env` next to
+`docker-compose.yml` and run `docker compose up -d`.
 
-```yaml
-services:
-  everyup:
-    environment:
-      EVERYUP_TRUSTED_PROXIES: 172.18.0.0/16
-      # EVERYUP_PROXY_HEADER: X-Real-IP
+```bash
+# .env
+EVERYUP_TRUSTED_PROXIES=172.18.0.0/16
+# EVERYUP_PROXY_HEADER=X-Real-IP
 ```
 
 - **`EVERYUP_TRUSTED_PROXIES`** · default empty\

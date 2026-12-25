@@ -19,63 +19,39 @@ BASE=https://raw.githubusercontent.com/ai-turn/everyup/main
 curl -O "$BASE/web/docker-compose.yml"
 ```
 
-<details id="public-url" class="details custom-block">
-<summary>외부 접속 주소 정하기 (선택)</summary>
+### 공개 주소와 암호화 키 정하기 {#public-url}
 
-사용자나 모니터링할 서버가 다른 주소(예: `https://monitor.example.com`)로 Web에 접속한다면,
-**실행하기 전에** 같은 디렉터리의 `.env`에 지정하세요.
+실행하기 전에 같은 디렉터리의 `.env`에 두 값을 적습니다. 주소는 실제 값으로 바꾸세요.
 
 ```bash
-echo 'EVERYUP_PUBLIC_URL=https://monitor.example.com' > .env
+echo 'EVERYUP_PUBLIC_URL=http://<대시보드 서버 IP>:3001' > .env
+echo "EVERYUP_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+chmod 600 .env
 ```
 
-EveryUp은 이 주소를 Docker 설치 명령, 직접 OTLP 연결, 인프라 Collector 설정에 넣습니다. 그래서
-모니터링할 서버에서 접근할 수 있는 절대 HTTP(S) 주소여야 하며, **`localhost`는 쓸 수 없습니다**.
-지정하지 않으면 연결 화면이 브라우저가 접속한 주소를 제안하고, 그 화면에서 고칠 수도 있습니다.
+- **`EVERYUP_PUBLIC_URL`**: 사용자와 모니터링할 서버가 Web에 접속하는 주소입니다. 이 주소가 있어야 알림에 대상을 여는 링크와
+  장애를 확인하는 링크가 들어갑니다. Docker 설치 명령과 앱의 데이터 전송 주소에도 쓰이므로 모니터링할 서버에서 접속할 수
+  있어야 하며, **`localhost`는 쓸 수 없습니다**. 도메인이 있다면 `https://monitor.example.com`처럼 적습니다.
+- **`EVERYUP_ENCRYPTION_KEY`**: 알림 채널의 비밀값과 API Key를 암호화하는 키입니다. 만들어진 값을 비밀번호 관리자처럼
+  대시보드 서버 밖에 있는 곳에도 저장하세요. 나중에 다른 키로 바꾸면 저장한 비밀값을 읽을 수 없습니다.
 
-</details>
+실제 서버를 연결할 계획이라면 [처음 연결하기 전에 정할 것](./before-connecting)에서 HTTPS, 보존 기간, 백업도 함께 정하세요.
+다른 환경변수도 `.env`에 적으면 적용됩니다([전체 목록](../reference/web#env)). `.env` 없이도 실행되므로 시험해 보기만 한다면 이
+단계를 건너뛰어도 됩니다.
 
-그다음 Web을 실행합니다.
+### 실행하기
 
 ```bash
 docker compose up -d
 ```
-
-::: details 받은 Compose 파일의 내용
-[`web/docker-compose.yml`](https://github.com/ai-turn/everyup/blob/main/web/docker-compose.yml)은 다음과 같습니다.
-
-```yaml
-services:
-  everyup:
-    image: aiturn/everyup:latest
-    container_name: everyup
-    environment:
-      EVERYUP_PUBLIC_URL: ${EVERYUP_PUBLIC_URL:-}
-    ports:
-      - "3001:3001"
-    volumes:
-      - everyup-data:/app/data
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/api/v1/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-
-volumes:
-  everyup-data:
-    driver: local
-```
-:::
 
 브라우저에서 `http://<대시보드 서버 IP>:3001`을 열고 첫 관리자 계정을 만듭니다.
 열리지 않으면 [대시보드가 열리지 않습니다](./troubleshooting#web-not-reachable)를 확인하세요.
 
 ## 2. 업타임 모니터 추가 (브라우저)
 
-**서버** 화면에서 **서버 추가**를 눌러 서버를 만드세요. 이름만 정하면 됩니다. 서버 화면이 열리면 **업타임 모니터 추가**를
-누르세요. **방식**은 **HTTP**로 두고, **이름**과 확인할 공개 **URL**(예: `https://api.example.com/health`)을
+**서버** 화면에서 **서버 추가**를 누르면 목록 옆에 패널이 열립니다. **이름**을 입력하고 **서버 추가**를 누른 뒤, 패널에 완료
+안내가 나오면 **서버 보기**를 누르세요. 서버 화면에서 **업타임 모니터 추가**를 누르세요. **방식**은 **HTTP**로 두고, **이름**과 확인할 공개 **URL**(예: `https://api.example.com/health`)을
 입력한 뒤 **추가**를 누릅니다. 나머지 값은 기본값으로 두어도 됩니다.
 
 체크는 Web이 수행하므로 대상에 아무것도 설치하지 않아도 됩니다. 첫 체크는 추가하자마자 실행되고, 이후
@@ -112,8 +88,8 @@ Linux Docker 호스트에 모니터링 번들(Docker Collector와 필요한 구�
 
 - Linux, Docker Engine, Docker Compose 2.23.1 이상, `curl`, `sudo` 권한.
   Compose 버전은 `docker compose version`으로 확인하세요.
-- 대시보드 서버의 `3001` 포트(또는 [`EVERYUP_PUBLIC_URL`](#public-url)로 지정한 주소)에 접속할 수 있는
-  네트워크
+- [`EVERYUP_PUBLIC_URL`](#public-url)로 지정한 주소(지정하지 않았다면 대시보드 서버의 `3001` 포트)에 접속할 수
+  있는 네트워크
 
 ### 설치 명령 만들기 (브라우저)
 
@@ -197,6 +173,7 @@ Docker Collector가 있는 서버만 보입니다. 약 30초 안에 그 서버�
 
 그 밖의 가이드:
 
+- [처음 연결하기 전에 정할 것](./before-connecting): 실제 서버를 연결하기 전에 정할 값과 이유
 - [업타임 모니터](./uptime-monitors): URL·TCP 포트 확인, 일시정지와 체크 기록
 - [모니터링 설정](./monitoring-setup): OpenTelemetry 직접 연결, 수집 상태 진단, Docker Collector에 기능 추가
 - [헤더·바디 상세 수집](./otel-instrumentation): 요청이 실패한 이유까지 진단

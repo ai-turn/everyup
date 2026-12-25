@@ -115,8 +115,9 @@ Only the three variables marked **required** must be set; everything else has a 
 
 ### General
 
-- **`TZ`** · default `UTC`\
-  Timezone for the Collector's own log lines (e.g. `Asia/Seoul`); synced data always carries zone info regardless.
+Do not set `TZ`; keep the default, UTC. If the [time zone differs from Web](./web#time-zone), ongoing outages and chart times no
+longer line up.
+
 - **`EVERYUP_AGENT_NAME`** · default `everyup-agent`\
   Docker Collector name. The installer sets the name registered in Web.
 - **`EVERYUP_SERVICE_NAME`** · default `local-service`\
