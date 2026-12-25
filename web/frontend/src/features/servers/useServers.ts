@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type LogServiceSummary, type ObservedService, type ObservedServiceMetricName, type UptimeMonitor } from '../../services/api';
+import { api, type AgentServiceFlat, type ApiRequestCount, type ConnectedAgent, type InfrastructureResource, type LogServiceSummary, type ObservedService, type ObservedServiceMetricName, type UptimeMonitor } from '../../services/api';
 
 /** 이보다 빨리 끝나는 다시 불러오기는 진행 중으로 보이지 않는다(30초마다 버튼이 깜빡이지 않게). */
 const BUSY_AFTER_MS = 300;
 /** 응답 없이 이보다 오래 걸린 요청은 버려진 것으로 보고 다음 주기와 새로고침을 다시 허용한다. API 클라이언트의 시간 제한(REQUEST_TIMEOUT_MS, 15초)이 먼저 끊으므로 안전장치다. */
 const ABANDON_AFTER_MS = 30_000;
 import { getErrorMessage } from '../../utils/errors';
+import { recentWindow } from '../api-requests/requestInsights';
 import { buildServerRows, type ServerRow } from './serverStatus';
 import { publishServerStates } from './useServerStates';
 
@@ -95,6 +96,8 @@ export function useServers({ logSummary = true, includeDocker = false }: {
   const pendingSince = useRef<number | null>(null);
   // 종류마다 마지막으로 성공한 목록. 다시 불러오다 실패한 동안에만 쓴다(성공하면 새 목록으로 바뀐다).
   const last = useRef<LastLists>({ monitors: null, apps: null, infrastructure: null });
+  // 마지막으로 성공한 요청 수. 조회가 한 번 실패할 때마다 서버 상태가 확인 필요와 정상을 오가지 않게 그대로 쓴다.
+  const lastCounts = useRef<ApiRequestCount[] | null>(null);
   // 마지막으로 행을 만든 입력. forgetTarget이 바뀐 목록으로 행을 다시 만들 때 쓴다(서버 목록 조회가 실패해도 행이 대상을 빼도록).
   const lastBuild = useRef<BuildInput | null>(null);
   // 언마운트 때 정리할 타이머
@@ -124,7 +127,8 @@ export function useServers({ logSummary = true, includeDocker = false }: {
       logSummary ? api.getLogSummary() : Promise.resolve(undefined), api.getObservedServiceMetricCatalog(),
       includeDocker ? api.getAgents() : Promise.resolve(undefined),
       includeDocker ? api.getAllAgentServicesFlat() : Promise.resolve(undefined),
-    ]).then(([servers, monitors, apps, infrastructure, logSummaries, metricCatalog, agents, services]) => {
+      api.getRequestCounts(recentWindow()),
+    ]).then(([servers, monitors, apps, infrastructure, logSummaries, metricCatalog, agents, services, requestCounts]) => {
       cancel(busyTimer);
       cancel(abandonTimer);
       if (id !== latest.current) return;
@@ -138,6 +142,7 @@ export function useServers({ logSummary = true, includeDocker = false }: {
         infrastructure: fresh.infrastructure ?? last.current.infrastructure,
       };
       last.current = lists;
+      lastCounts.current = settled(requestCounts) ?? lastCounts.current;
       // 서버 목록을 다시 불러오다 실패하면 이전 서버 목록을 쓴다. 화면이 이전 정보임을 알린다.
       // 새로 받은 대상 목록은 버리지 않는다(머리말과 탭의 점이 최신 상태를 보이게). 처음부터 실패했으면 만들 행이 없다.
       const serverList = servers.status === 'fulfilled' ? servers.value ?? [] : lastBuild.current?.servers;
@@ -145,12 +150,12 @@ export function useServers({ logSummary = true, includeDocker = false }: {
       else { setError(null); setLoaded(true); }
       // 서버 목록이 처음부터 실패해도 함께 실패한 대상 목록을 알린다(행을 만들지 못해도 "불러오지 못한 영역"에 빠지지 않게).
       const failures = ([[monitors, '업타임', lists.monitors], [apps, '앱', lists.apps], [infrastructure, '인프라', lists.infrastructure],
-        [logSummaries, '로그 요약', null], [metricCatalog, '메트릭 임계값', null], [agents, 'Docker Collector', null], [services, '컨테이너', null]] as const)
+        [logSummaries, '로그 요약', null], [metricCatalog, '메트릭 임계값', null], [requestCounts, 'API 오류율', lastCounts.current], [agents, 'Docker Collector', null], [services, '컨테이너', null]] as const)
         .filter(([result]) => result.status === 'rejected').map(([, label, list]) => ({ label, stale: list !== null }));
       setFailed(failures);
       if (!serverList) return;
       lastBuild.current = {
-        servers: serverList, ...lists, logSummaries: logSummary ? settled(logSummaries as PromiseSettledResult<LogServiceSummary[] | null>) : undefined, metricCatalog: settled(metricCatalog),
+        servers: serverList, ...lists, logSummaries: logSummary ? settled(logSummaries as PromiseSettledResult<LogServiceSummary[] | null>) : undefined, metricCatalog: settled(metricCatalog), requestCounts: lastCounts.current,
         // Docker 환경 목록을 불러오지 못하면 이전 목록을 쓴다(서버가 Docker 서버인지는 서버 목록이 이미 말한다).
         agents: includeDocker ? settled(agents as PromiseSettledResult<ConnectedAgent[] | null>) ?? lastBuild.current?.agents ?? null : undefined,
         // 컨테이너 목록은 이전 것을 쓰지 않는다: 장애를 정상으로 보이게 할 수 있다(null이면 확인 불가).

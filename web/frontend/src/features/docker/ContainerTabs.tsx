@@ -14,7 +14,7 @@ import { ContainerInfraTab } from './ContainerInfraTab';
 import { ContainerIncidentCard, RecentContainerLogs, type ContainerIncidents } from './ContainerOverview';
 import { agentSummary, useRecentRequests } from '../api-requests/recentRequestStatus';
 import { containerTone, outageCause } from './containerValues';
-import { infrastructureState } from '../servers/serverStatus';
+import { BREACHED_LABEL, infrastructureState } from '../servers/serverStatus';
 import { ATTENTION_STATUS } from '../api-requests/recentRequestStatus';
 import { tabIssue } from '../servers/tabIssue';
 import { RecentRequestCells } from '../api-requests/RecentRequests';
@@ -140,7 +140,7 @@ export function ContainerTabs({ initialTab = 'uptime', tab, onTabChange, ...prop
     tab.key === 'uptime' ? tabIssue(tone)
       : tab.key === 'infra' ? tabIssue(host?.state, host?.detail)
       : tab.key === 'requests' && recent.result.state === 'ready' && recent.result.judged.attention
-        ? tabIssue(ATTENTION_STATUS.tone) : undefined
+        ? tabIssue(ATTENTION_STATUS.tone, BREACHED_LABEL.api) : undefined
   ) }));
   return (
     // 탭 → 패널 24px(group).

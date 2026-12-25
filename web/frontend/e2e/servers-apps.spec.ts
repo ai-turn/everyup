@@ -19,7 +19,9 @@ test('the API requests tab shows the requests of its one app right away and name
   await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
   await expect(appScope(page).getByRole('link', { name: 'orders-api' })).toBeVisible();
   await expect(appPicker(page)).toHaveCount(0);
+  // orders-api는 최근 10분의 오류율이 기준을 넘었다. 그 말은 탭의 ▲와 오류율 칸이 하고, 앱 이름 옆은 수집 상태만 말한다.
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
+  await expect(appScope(page).getByText(/오류율|확인 필요/)).toHaveCount(0);
   await expect(appScope(page).getByText(/^마지막 수신 /)).toBeVisible();
   // 연결 버튼은 상태와 같은 줄에 있고, 탭 줄의 조작 자리는 비어 있다.
   await expect(appScope(page).getByRole('button', { name: 'API 요청 연결' })).toBeVisible();

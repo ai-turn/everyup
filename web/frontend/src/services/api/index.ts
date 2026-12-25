@@ -94,6 +94,7 @@ export type {
   ApiEndpointPoint,
   ApiEndpointStat,
   ApiEndpointStats,
+  ApiRequestCount,
   ApiRequestErrorGroup,
   ApiRequestErrorGroups,
   ApiRequestStatBucket,

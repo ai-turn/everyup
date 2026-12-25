@@ -86,6 +86,81 @@ test('an app with a metric over its threshold makes its server need attention an
     .toHaveAttribute('href', /\/servers\/metrics\/apps\/m-app\?tab=metrics$/);
 });
 
+test('a server whose API card needs attention needs attention everywhere, until its requests recover', async ({ page }) => {
+  // 최근 10분의 요청 73건 가운데 오류. 카드(request-status-summary)와 서버 상태(request-counts)가 같은 값을 받는다.
+  let errors = 30;
+  let failing = false;
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace('/api/v1', '');
+    if (path === '/observed-services/request-counts' && failing) return route.fulfill({ status: 500, json: { success: false, error: { code: 'DATABASE_ERROR', message: 'locked' } } });
+    const data = path === '/servers' ? [server('api', 'api-01'), server('quiet', 'quiet-01')]
+      : path === '/observed-services' ? [app('orders', 'orders-api', 'api', { signals: ['traces', 'logs'] }), app('billing', 'billing-api', 'api', { signals: ['traces'] }), app('q', 'search-api', 'quiet')]
+        : path === '/observed-services/request-counts' ? [{ serviceId: 'orders', count: 73, errorCount: errors }, { serviceId: 'billing', count: 40, errorCount: 0 }]
+          : path === '/observed-services/orders/request-status-summary' ? { count2xx: 73 - errors, count3xx: 0, count4xx: 0, count5xx: errors, countOther: 0, errorCount: errors, p95: 90, timed: 73 }
+            : /request-status-summary$/.test(path) ? { count2xx: 40, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0, errorCount: 0, p95: 20, timed: 40 }
+              : /request-(stats|endpoints|errors)$/.test(path) ? { buckets: [], endpoints: [], groups: [], truncated: false }
+                : /\/(requests|logs)$/.test(path) ? { data: [], total: 0 }
+                  : /log-filter|api-exclusions/.test(path) ? { levels: [], paths: [] } : [];
+    await route.fulfill({ json: { success: true, data } });
+  });
+  const cause = 'orders-api API 오류율 41.1%(기준 20%)';
+  const attention = page.getByRole('navigation', { name: '서버 상태' }).getByRole('link', { name: /확인 필요/ });
+  const list = page.getByRole('table', { name: '서버 목록' });
+  const tab = page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^API 요청/ });
+  const card = page.getByRole('main').locator('[data-layout-card]').filter({ hasText: 'API 오류율 · 10분' });
+
+  await page.goto('./servers');
+  await expect(list.locator('tbody tr').first().getByRole('cell').nth(1)).toHaveText(`확인 필요${cause}`);
+  await expect(attention).toContainText('1');
+  await list.getByRole('link', { name: 'api-01' }).click();
+  await expect(card).toContainText('확인 필요');
+  await expect(tab.getByRole('img', { name: '오류율 기준 초과' })).toBeVisible();
+  await expect(page.locator('header').getByRole('link', { name: cause })).toHaveAttribute('href', /\/servers\/api\/apps\/orders\?tab=requests$/);
+  await page.goto('./');
+  await expect(page.getByRole('list', { name: '살펴볼 서버' })).toContainText(cause);
+
+  // 서버의 API 요청 탭은 기준을 넘은 앱을 먼저 보인다(이름순으로는 billing-api가 앞이다). 앱 이름 옆은 수집 상태만이고 확인 필요는 오류율 칸이 말한다.
+  await page.goto('./servers/api/api');
+  const scope = page.locator('[data-app-scope]');
+  await expect(scope.getByRole('combobox', { name: '앱' })).toContainText('orders-api');
+  await expect(scope.getByText('수집 중', { exact: true })).toBeVisible();
+  await expect(scope.getByText(/오류율|확인 필요/)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '최근 10분 요청' }).getByText('확인 필요', { exact: true })).toBeVisible();
+
+  // API 요청 탭에서는 첫 세 칸이 같은 수치를 보이므로 머리말에는 확인 필요만 남는다.
+  await page.goto('./servers/api/apps/orders?tab=requests');
+  const header = page.locator('header', { has: page.getByRole('heading', { level: 1 }) });
+  await expect(header.getByText('확인 필요', { exact: true })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: '최근 10분 요청' })).toContainText('41.1');
+  await expect(header.getByText(/최근 10분|평소보다 높음/)).toHaveCount(0);
+  await page.getByRole('tab', { name: /^로그/ }).click();
+  await expect(header.getByText(/^최근 10분 · 요청 73건 · 오류율 41\.1%/)).toBeVisible();
+  await expect(header.getByText('확인 필요', { exact: true })).toHaveCount(1);
+
+  // 다시 불러오지 못하면 상태를 바꾸지 않고 이전 정보라고 알린다.
+  await page.goto('./servers');
+  await expect(list).toContainText(cause);
+  failing = true;
+  await page.getByRole('button', { name: '새로고침' }).click();
+  await expect(page.getByText('API 오류율 정보는 이전에 불러온 것입니다. 최신 상태는 확인할 수 없습니다.')).toBeVisible();
+  await expect(list).toContainText(cause);
+
+  failing = false;
+  errors = 0;
+  await page.getByRole('button', { name: '새로고침' }).click();
+  await expect(list).not.toContainText('API 오류율');
+  await expect(list.getByRole('row').filter({ hasText: 'api-01' }).getByRole('cell').nth(1)).toHaveText('정상');
+  await expect(attention).toContainText('0');
+  await page.goto('./servers/api');
+  await expect(card).toContainText('0.0%');
+  await expect(card).not.toContainText('확인 필요');
+  await expect(tab.getByRole('img')).toHaveCount(0);
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: /살펴볼 서버/ })).toBeVisible();
+  await expect(page.getByText(cause)).toHaveCount(0);
+});
+
 // 서버를 고른 점검은 모니터가 없는 서버에도 보인다: 알림이 오지 않는 까닭이다. 장애·정상은 그대로 두고 따로 더한다.
 for (const role of ['admin', 'viewer'] as const) test(`a server in maintenance says until when and whether alerts are off (${role})`, async ({ page }) => {
   await page.addInitScript((r) => localStorage.setItem('everyup_user', JSON.stringify({ user_id: 1, username: 'a', name: 'a', role: r })), role);

@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
 import { mockRouter } from '../services/mockRouter';
-import { buildServerRows, capabilityLabel } from '../features/servers/serverStatus';
+import { buildServerRows, capabilityLabel, dockerCollects } from '../features/servers/serverStatus';
+import { judgeRecent, recentWindow } from '../features/api-requests/requestInsights';
 import type { MockScenario } from './demoScenario';
 import type {
-  InfrastructureResource, LogPattern, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, TimelineIncident, UptimeMonitor,
+  ApiRequestCount, ApiRequestStatusSummary, ConnectedAgent, InfrastructureResource, LogPattern, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, TimelineIncident, UptimeMonitor,
   UptimeMonitorMetric, UptimeMonitorSummary, UptimeMonitorHistory, AgentServiceFlat, ServiceHistoryPoint,
 } from '../services/api';
 
@@ -212,6 +213,33 @@ test('the attention scenario flags the metric over its threshold on its server',
   expect(inScenario('normal', () => rows().every(row => row.breachedApps.length === 0))).toBe(true);
 });
 
+test('a server whose API card needs attention needs attention itself, on the same demo requests', () => {
+  const window = `${new URLSearchParams({ ...recentWindow() })}`;
+  const read = () => {
+    const rows = buildServerRows({
+      servers: mockRouter<Server[]>('/servers?include=docker'),
+      monitors: mockRouter<UptimeMonitor[]>('/services?type=http,tcp,icmp,push'),
+      apps: mockRouter<ObservedService[]>('/observed-services'),
+      infrastructure: mockRouter<InfrastructureResource[]>('/infrastructure-resources'),
+      agents: mockRouter<ConnectedAgent[]>('/agents'), services: mockRouter<AgentServiceFlat[]>('/agents/services/all'),
+      requestCounts: mockRouter<ApiRequestCount[]>(`/observed-services/request-counts?${window}`),
+    });
+    // 카드는 앱마다, Docker Collector는 합계로 `request-status-summary`를 조회한다(ServerOverviewTab).
+    const card = (path: string) => {
+      const summary = mockRouter<ApiRequestStatusSummary>(`${path}/request-status-summary?${window}`);
+      const count = summary.count2xx + summary.count3xx + summary.count4xx + summary.count5xx + summary.countOther;
+      return judgeRecent({ count, errorCount: summary.errorCount, p95: null }, { errorRate: null, p95: null }).attention;
+    };
+    return {
+      cards: rows.filter(({ targets }) => targets.apps.some(app => app.signals.includes('traces') && card(`/observed-services/${app.id}`))
+        || (targets.docker && dockerCollects(targets, 'api') && card(`/agents/${targets.docker.id}`))).map(row => row.server.name),
+      states: rows.filter(row => row.breachedCapabilities.includes('api')).map(row => row.server.name),
+    };
+  };
+  expect(read()).toEqual({ cards: ['edge-host-01'], states: ['edge-host-01'] });
+  expect(inScenario('normal', read)).toEqual({ cards: [], states: [] });
+});
+
 test('the normal scenario has no server in trouble, and its host charts stay below the warning line', () => {
   const rows = inScenario('normal', () => buildServerRows({
     servers: mockRouter<Server[]>('/servers'),
@@ -220,6 +248,7 @@ test('the normal scenario has no server in trouble, and its host charts stay bel
     infrastructure: mockRouter<InfrastructureResource[]>('/infrastructure-resources'),
     logSummaries: mockRouter<LogServiceSummary[]>('/logs/summary'),
     metricCatalog: mockRouter<ObservedServiceMetricName[]>('/observed-services/metric-catalog'),
+    requestCounts: mockRouter<ApiRequestCount[]>(`/observed-services/request-counts?${new URLSearchParams({ ...recentWindow() })}`),
   }));
   expect(rows.filter(row => row.state === 'error' || row.state === 'warn').map(row => row.server.name)).toEqual([]);
   // 현재 값과 차트가 같은 수준이다. 차트의 어느 점도 경고선(70%)에 닿지 않는다.

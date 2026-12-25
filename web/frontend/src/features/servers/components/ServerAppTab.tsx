@@ -15,7 +15,7 @@ import { AppTabPanel } from '../app/AppTabPanel';
 import { DEFAULT_APP_TAB } from '../app/appTabs';
 import { appPath, serverPath } from '../serverPaths';
 import { useConnectRequested } from '../useConnectRequested';
-import { appPanelStatus, capabilityTargets, dockerCollects, type PanelStatus, type ServerCapabilityTabProps } from '../serverStatus';
+import { appPanelStatus, capabilityTargets, dockerCollects, withoutErrorRate, type PanelStatus, type ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
@@ -32,11 +32,12 @@ const COPY: Record<AppCapability, { connectTitle: string; connectDescription: st
   metrics: { connectTitle: '이 서버의 메트릭을 연결하세요', connectDescription: '앱이 OpenTelemetry로 보내는 메트릭을 차트로 봅니다.' },
 };
 
-// 고를 앱의 순서: 장애 → 확인 필요(수신 대기, 임계값 초과) → 수집 중 → 대기(연결 중지됨), 같으면 이름순. 고르지 않았으면 맨 위 앱을 보인다.
+// 고를 앱의 순서: 장애 → 확인 필요(수신 대기, 오류율 기준 초과) → 수집 중 → 대기(연결 중지됨), 같으면 이름순. 고르지 않았으면 맨 위 앱을 보인다.
 // 연결 중지됨은 보일 새 데이터가 없어 맨 아래다(서버 목록의 대상 순서와 이 점만 다르다).
 const STATE_ORDER: Record<StatusTone, number> = { error: 0, warn: 1, healthy: 2, idle: 3 };
 
-export interface AppScopeItem { app: ObservedService; status: PanelStatus }
+/** status는 범위 줄이 보이는 수집 상태, order는 앱 선택의 순서(탭의 표시와 같은 판정)다. */
+export interface AppScopeItem { app: ObservedService; status: PanelStatus; order: number }
 
 /**
  * 로그·API 요청은 한 앱의 데이터를, 메트릭은 앱·컨테이너 전체의 차트를 보인다(DESIGN.md §4.7). 앱이 없으면 연결 안내, 있으면 범위 줄
@@ -53,9 +54,9 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   const serverId = row.server.id;
   const ids = new Set(capabilityTargets(row.targets, capability).map((target) => target.id));
   const items: AppScopeItem[] = row.targets.apps.filter((app) => ids.has(app.id))
-    // 이전 정보이면 확인 불가다. 메트릭 탭에서는 임계값을 넘은 앱이 확인 필요다(탭의 점과 같은 판정).
-    .map((app) => ({ app, status: appPanelStatus(row, capability, app, Boolean(stale)) }))
-    .sort((a, b) => STATE_ORDER[a.status.tone] - STATE_ORDER[b.status.tone] || a.app.name.localeCompare(b.app.name));
+    // 이전 정보이면 확인 불가다. 오류율이 기준을 넘은 앱은 맨 위로 오지만, 그 말은 바로 아래 오류율 칸이 하므로 상태에는 넣지 않는다.
+    .map((app) => ({ app, status: appPanelStatus(withoutErrorRate(row), capability, app, Boolean(stale)), order: STATE_ORDER[appPanelStatus(row, capability, app, Boolean(stale)).tone] }))
+    .sort((a, b) => a.order - b.order || a.app.name.localeCompare(b.app.name));
   // 고르지 않았으면 탭을 연 때의 맨 위 앱을 계속 보인다. 갱신으로 순서가 바뀌어도(새 앱, 상태 변화) 보던 앱이 바뀌지 않는다.
   // 주소의 앱이 이 탭에 없으면(옮겼거나 이 데이터를 보내지 않는 앱) 맨 위 앱이다.
   const [firstId] = useState(() => items[0]?.app.id);

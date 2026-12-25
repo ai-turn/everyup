@@ -80,7 +80,7 @@ export async function uptimeFixture(page: Page) {
     else if (path === `/servers/${state.server.id}`) data = state.server;
     else if (state.dockerServer && path === `/servers/${state.dockerServer.id}`) data = state.dockerServer;
     // 서버 화면이 서버 데이터와 함께 불러오는 다른 대상들. 이 fixture의 서버에는 앱, 인프라, 로그가 없다.
-    else if (['/observed-services', '/infrastructure-resources', '/logs/summary', '/observed-services/metric-catalog'].includes(path)) data = [];
+    else if (['/observed-services', '/infrastructure-resources', '/logs/summary', '/observed-services/metric-catalog', '/observed-services/request-counts'].includes(path)) data = [];
     else if (path === '/agents/services/all') data = state.services;
     else if (/^\/agents\/[^/]+\/services\/[^/]+\/response-history$/.test(path)) data = { points: [] };
     else if (path === '/services') data = url.searchParams.get('include') === 'checks' ? state.monitors.map((item) => ({

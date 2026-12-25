@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Equal, TrendingUp } from 'lucide-react';
-import { Button, MetricStrip, StatusLight, type MetricCell } from '../../components/common';
+import { Button, MetricStrip, type MetricCell } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { Skeleton } from '../../components/skeleton';
 import { withUnit } from '../../utils/incidentFormat';
@@ -57,7 +57,8 @@ export function RecentRequestCells({ result, retry }: ReturnType<typeof useRecen
 }
 
 /**
- * 앱 머리말 상태 줄의 RED 한 줄: `최근 10분 · 요청 73건 · 오류율 41.1% · p95 1,032 ms`. 오류율이 기준을 넘으면 앞에 `▲ 확인 필요`다.
+ * 앱 머리말 상태 줄의 RED 한 줄: `최근 10분 · 요청 73건 · 오류율 41.1% · p95 1,032 ms`와 평소와 견준 판정.
+ * 기준을 넘었다는 `▲ 확인 필요`는 탭과 같은 판정이라 머리말(AppHeader)이 이 줄 앞에 둔다.
  * 수집 상태(`수집 중`)는 건강이 아니라 정상 모양을 싣지 않는다(DESIGN.md §4.7 대상 상세의 틀).
  */
 export function RecentRequestLine({ fetchSummary, refreshKey }: { fetchSummary: SummaryFetch; refreshKey?: number }) {
@@ -73,7 +74,6 @@ export function RecentRequestLine({ fetchSummary, refreshKey }: { fetchSummary: 
     : [...counts, ...(recent.p95 === null ? [] : [`p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`])];
   return (
     <>
-      {judged.attention && <StatusLight {...ATTENTION_STATUS} />}
       <span className="type-label tabular-nums text-text">{[`최근 ${RECENT_MINUTES}분`, ...figures].join(' · ')}</span>
       <VerdictNote judged={judged} />
     </>
