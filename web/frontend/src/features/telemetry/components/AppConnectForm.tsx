@@ -8,7 +8,7 @@ import { Field } from '../../alerts/components/FormLayout';
 import { DockerHostNote } from '../../connections/DockerHostNote';
 import { KEY_SHOWN_ONCE } from '../../connections/connectCopy';
 import { appPath } from '../../servers/serverPaths';
-import { APP_SETUPS, type AppSetup } from '../appSetups';
+import { APP_SETUPS, SERVER_LOGS, type AppSetup } from '../appSetups';
 import { APP_SIGNALS, signalLabel, signalList } from '../signals';
 import { addSignals } from '../addSignals';
 
@@ -75,7 +75,7 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
       signalsRef.current?.querySelector('input')?.focus();
       return;
     }
-    void send(async () => onCreated(await api.createObservedService({ name: name.trim(), serverId, signals: [...wanted] }), setup));
+    void send(async () => onCreated(await api.createObservedService({ name: name.trim(), serverId, signals: [...wanted], ...(setup.key === SERVER_LOGS && { setup: SERVER_LOGS }) }), setup));
   };
 
   return (

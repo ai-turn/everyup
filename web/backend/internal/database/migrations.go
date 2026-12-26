@@ -382,6 +382,9 @@ func migrate() error {
 	if err := migrateV87(); err != nil {
 		return fmt.Errorf("v87 migration failed: %w", err)
 	}
+	if err := migrateV88(); err != nil {
+		return fmt.Errorf("v88 migration failed: %w", err)
+	}
 
 	if err := migrateInfrastructureSignals(); err != nil {
 		return fmt.Errorf("infrastructure signals migration failed: %w", err)

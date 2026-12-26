@@ -12,6 +12,8 @@ import { api, type UptimeMonitor } from '../../../services/api';
 import { monitorIncidents } from '../../api-requests/requestInsights';
 import { REJECTION_COPY } from '../../services/rejectionCopy';
 import { AppReceipts } from '../../telemetry/components/AppReceipts';
+import { SERVER_LOGS } from '../../telemetry/appSetups';
+import { SERVER_LOG_RECEIPTS } from '../../telemetry/serverLogs';
 import { lastReceipt } from '../../telemetry/signals';
 import { ConnectPrompt } from '../components/ConnectPrompt';
 import type { AppTabItem } from './appTabs';
@@ -66,8 +68,10 @@ export function AppTabPanel({ tab, app, range, token: refreshToken, traceId, onR
   const status = useAppSetupStatus(app.id, token);
   // 이 탭의 데이터를 한 번도 받지 못했다. lastSeenAt은 다른 데이터로도 갱신되므로 수신 기록을 모를 때만 쓴다.
   const awaiting = app.isActive && (status ? !lastReceipt(status.signals, signal) : !app.lastSeenAt);
-  const receipts = awaiting ? <AppReceipts app={app} since={app.createdAt} onReceived={onReceived} onEnabled={() => void onChanged()} /> : undefined;
-  const waiting = awaiting ? <AwaitingData onRotateKey={onRotateKey} receipts={receipts} /> : undefined;
+  // 로그를 앱이 아니라 서버의 Collector가 보내는 앱이다.
+  const serverLogs = tab === 'logs' && app.setup === SERVER_LOGS;
+  const receipts = awaiting ? <AppReceipts app={app} {...(serverLogs && SERVER_LOG_RECEIPTS)} since={app.createdAt} onReceived={onReceived} onEnabled={() => void onChanged()} /> : undefined;
+  const waiting = awaiting ? <AwaitingData lost={serverLogs ? '설치 명령을' : '환경 변수를'} onRotateKey={onRotateKey} receipts={receipts} /> : undefined;
   // 받던 데이터를 거절하기 시작했다(설정을 바꿨거나 연결을 중지했다). 아직 받은 적이 없으면 수신 확인이 말한다.
   const refused = awaiting ? undefined : status?.rejections.find((item) => item.signal === signal);
 
@@ -89,16 +93,16 @@ function AppTraces({ app, range, token }: { app: ObservedService; range: GlobalT
 }
 
 /**
- * 한 번도 받지 못한 데이터의 탭. 무엇이 왔고 왜 안 오는지는 수신 확인이 말하고, 환경 변수를 잃었으면 API Key를 재발급해 다시 받는다.
+ * 한 번도 받지 못한 데이터의 탭. 무엇이 왔고 왜 안 오는지는 수신 확인이 말하고, 환경 변수나 설치 명령을 잃었으면 API Key를 재발급해 다시 받는다.
  * 재발급은 관리자만 할 수 있으므로 읽기 전용 계정에게는 요청하라고 말한다.
  */
-function AwaitingData({ onRotateKey, receipts }: { onRotateKey: () => void; receipts: ReactNode }) {
+function AwaitingData({ lost, onRotateKey, receipts }: { lost: string; onRotateKey: () => void; receipts: ReactNode }) {
   const admin = useIsAdmin();
   return (
     <div className="space-y-heading">
       {receipts}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="type-body text-text-muted">{admin ? '환경 변수를 잃어버렸으면 API Key를 재발급해 다시 받으세요.' : '환경 변수를 잃어버렸으면 관리자에게 API Key 재발급을 요청하세요.'}</p>
+        <p className="type-body text-text-muted">{admin ? `${lost} 잃어버렸으면 API Key를 재발급해 다시 받으세요.` : `${lost} 잃어버렸으면 관리자에게 API Key 재발급을 요청하세요.`}</p>
         {admin && <Button variant="secondary" size="sm" onClick={onRotateKey}>API Key 재발급</Button>}
       </div>
     </div>

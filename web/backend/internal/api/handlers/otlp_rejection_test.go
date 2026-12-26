@@ -200,3 +200,57 @@ func TestInfrastructureRejectionAndLastSeen(t *testing.T) {
 		t.Fatal("received metrics must clear the refusal and move last_seen_at")
 	}
 }
+
+// A Collector drops lines refused with 401 for good and retries 503, so after a reissue the lines
+// between the old key and the new install command must not be lost.
+func TestReissuedKeyOfServerLogsAsksTheCollectorToWait(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
+	payload := &collectorlogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{Body: stringValue("ready")}}}}}}}
+	send := func(key string) int {
+		t.Helper()
+		return postOTLPStatus(t, ts, "/api/v1/otlp/v1/logs", key, payload)
+	}
+	rotate := func(id string) appResponse {
+		t.Helper()
+		_, result := ts.doRequest(t, "POST", "/api/v1/observed-services/"+id+"/rotate-key", nil, auth...)
+		return decodeApp(t, result)
+	}
+	app := mustCreateApp(t, ts, auth, map[string]interface{}{"name": "nginx", "signals": []string{"logs"}, "setup": "server-logs"})
+	path := "/api/v1/observed-services/" + app.ID
+	if _, result := ts.doRequest(t, "GET", path, nil, auth...); !strings.Contains(string(result.Data), `"setup":"server-logs"`) {
+		t.Fatalf("setup is not remembered: %s", result.Data)
+	}
+	second := rotate(app.ID)
+	third := rotate(app.ID)
+	for _, old := range []string{app.ApiKey, second.ApiKey} {
+		if status := send(old); status != 503 {
+			t.Fatalf("a key from before: %d, want 503", status)
+		}
+	}
+	_, result := ts.doRequest(t, "GET", path+"/setup-status", nil, auth...)
+	if got := decodeSetup(t, result).Rejections; len(got) != 1 || got[0].Reason != rejection.ReasonReissuedKey {
+		t.Fatalf("rejections = %+v", got)
+	}
+	if status := send(third.ApiKey); status != 200 {
+		t.Fatalf("new key: %d", status)
+	}
+	ts.doRequest(t, "POST", path+"/revoke-key", nil, auth...)
+	if status := send(app.ApiKey); status != 403 {
+		t.Fatalf("stopped app: %d", status)
+	}
+	ts.doRequest(t, "DELETE", path, nil, auth...)
+	if status := send(app.ApiKey); status != 401 {
+		t.Fatalf("deleted app: %d", status)
+	}
+
+	// An app's own SDK keeps nothing for later, so its old key is simply wrong.
+	sdk := mustCreateApp(t, ts, auth, map[string]interface{}{"name": "orders", "signals": []string{"logs"}})
+	rotate(sdk.ID)
+	if status := send(sdk.ApiKey); status != 401 {
+		t.Fatalf("SDK key from before: %d", status)
+	}
+	if resp, _ := ts.doRequest(t, "POST", "/api/v1/observed-services", map[string]interface{}{"name": "x", "signals": []string{"logs"}, "setup": "ftp"}, auth...); resp.StatusCode != 400 {
+		t.Fatalf("unknown setup: %d", resp.StatusCode)
+	}
+}

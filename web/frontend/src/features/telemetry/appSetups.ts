@@ -100,6 +100,7 @@ func main() {
 	log.Print(http.ListenAndServe(":8080", otelhttp.NewHandler(mux, "http")))
 }`;
 
+/** 이 방법으로 연결한 앱은 백엔드가 기억한다(`ObservedService.setup`): 환경 변수 대신 설치 명령을 안내한다. */
 export const SERVER_LOGS = 'server-logs';
 
 /**

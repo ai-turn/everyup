@@ -21,7 +21,7 @@ type observedServiceScanner interface {
 }
 
 const observedServiceSelect = `
-	o.id, o.name, COALESCE(o.server_id, ''), c.signals, c.log_level_filter, c.api_exclude_paths, c.is_active,
+	o.id, o.name, COALESCE(o.server_id, ''), c.signals, c.log_level_filter, c.api_exclude_paths, o.setup, c.is_active,
 	c.api_key_masked, c.last_seen_at, o.created_at, o.updated_at`
 
 func scanObservedService(scanner observedServiceScanner) (*models.ObservedService, error) {
@@ -32,7 +32,7 @@ func scanObservedService(scanner observedServiceScanner) (*models.ObservedServic
 	var isActive int
 	var lastSeen sql.NullTime
 	if err := scanner.Scan(
-		&service.ID, &service.Name, &service.ServerID, &signalsJSON, &logLevelFilter, &apiExcludePaths, &isActive,
+		&service.ID, &service.Name, &service.ServerID, &signalsJSON, &logLevelFilter, &apiExcludePaths, &service.Setup, &isActive,
 		&service.ApiKeyMasked, &lastSeen, &service.CreatedAt, &service.UpdatedAt,
 	); err != nil {
 		return nil, err
@@ -68,9 +68,9 @@ func (r *ObservedServiceRepository) Create(service *models.ObservedService, apiK
 	}
 	return Transaction(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`
-			INSERT INTO observed_services(id, name, server_id, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?)`,
-			service.ID, service.Name, service.ServerID, service.CreatedAt, service.UpdatedAt,
+			INSERT INTO observed_services(id, name, server_id, setup, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?)`,
+			service.ID, service.Name, service.ServerID, service.Setup, service.CreatedAt, service.UpdatedAt,
 		); err != nil {
 			return err
 		}
@@ -126,6 +126,19 @@ func (r *ObservedServiceRepository) FindByApiKeyHash(apiKeyHash string) (*models
 		FROM observed_services o
 		JOIN direct_telemetry_connections c ON c.observed_service_id = o.id
 		WHERE c.api_key_hash = ?`, apiKeyHash))
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	return service, err
+}
+
+// FindByReissuedKeyHash finds the app a replaced key belonged to. Kept for server-log apps only.
+func (r *ObservedServiceRepository) FindByReissuedKeyHash(apiKeyHash string) (*models.ObservedService, error) {
+	service, err := scanObservedService(DB.QueryRow(`SELECT `+observedServiceSelect+`
+		FROM reissued_api_keys k
+		JOIN observed_services o ON o.id = k.observed_service_id
+		JOIN direct_telemetry_connections c ON c.observed_service_id = o.id
+		WHERE k.api_key_hash = ?`, apiKeyHash))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -204,6 +217,12 @@ func (r *ObservedServiceRepository) SetApiExcludePaths(id string, paths []string
 func (r *ObservedServiceRepository) RotateKey(id, apiKeyHash, apiKeyMasked string) error {
 	now := time.Now()
 	return Transaction(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO reissued_api_keys(api_key_hash, observed_service_id)
+			SELECT c.api_key_hash, o.id FROM observed_services o
+			JOIN direct_telemetry_connections c ON c.observed_service_id = o.id
+			WHERE o.id = ? AND o.setup = ?`, id, models.AppSetupServerLogs); err != nil {
+			return err
+		}
 		result, err := tx.Exec(`UPDATE direct_telemetry_connections
 			SET api_key_hash = ?, api_key_masked = ?, is_active = 1, updated_at = ?
 			WHERE observed_service_id = ?`, apiKeyHash, apiKeyMasked, now, id)
@@ -261,6 +280,7 @@ func (r *ObservedServiceRepository) Delete(id string) error {
 			`DELETE FROM api_requests WHERE service_id = ?`,
 			`DELETE FROM spans WHERE service_id = ?`,
 			`DELETE FROM otel_metrics WHERE service_id = ?`,
+			`DELETE FROM reissued_api_keys WHERE observed_service_id = ?`,
 			`DELETE FROM direct_telemetry_connections WHERE observed_service_id = ?`,
 			`DELETE FROM observed_services WHERE id = ?`,
 		} {

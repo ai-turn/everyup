@@ -1898,6 +1898,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         name: parsed.name,
         serverId,
         signals: parsed.signals,
+        setup: parsed.setup,
         logLevelFilter: ['error', 'warn', 'info'],
         isActive: true,
         apiKeyMasked: 'evup_****demo',

@@ -121,6 +121,10 @@ func (a *otlpAuthenticator) resolve(apiKey string, signal models.TelemetrySignal
 		switch {
 		case errors.Is(err, directtelemetry.ErrInactive):
 			return principal, &otlpRefusal{403, "FORBIDDEN", "Direct telemetry connection is inactive", rejection.ReasonInactive}
+		case errors.Is(err, directtelemetry.ErrKeyReissued):
+			// 503 and not 401: a Collector drops what is refused for good, but keeps on its server what it
+			// can retry. The new install command replaces only the key, and those lines arrive then.
+			return principal, &otlpRefusal{503, "API_KEY_REISSUED", "The API key was reissued. Run the new install command.", rejection.ReasonReissuedKey}
 		case errors.Is(err, directtelemetry.ErrSignalDenied):
 			return principal, &otlpRefusal{403, "FORBIDDEN", "API key is not allowed for this telemetry signal", rejection.ReasonSignalOff}
 		}

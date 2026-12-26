@@ -209,7 +209,7 @@ const FIELD_LABEL: Record<string, string> = {
   type: '종류', url: 'URL', port: '포트', method: 'HTTP 메서드', headers: '헤더', body: '요청 본문', interval: '확인 주기', timeout: '타임아웃',
   expectedStatus: '기대 상태 코드', keyword: '키워드', keywordMode: '키워드 조건', keywordCaseSensitive: '대소문자 구분', isActive: '확인 중', serverId: '서버',
   tags: '태그', gracePeriod: '유예 시간', scheduleType: '일정 방식', cronExpression: 'Cron 식', config: '채널 설정',
-  apiKey: 'API Key', pushToken: '신호 주소', logLevelFilter: '저장할 로그 레벨', apiExcludePaths: 'API 제외 경로', adapter: '연결 방식',
+  apiKey: 'API Key', pushToken: '신호 주소', logLevelFilter: '저장할 로그 레벨', apiExcludePaths: 'API 제외 경로', adapter: '연결 방식', setup: '연결 방법',
   cpuUsage: 'CPU 사용률', memoryUsage: '메모리 사용률', diskUsage: '디스크 사용률',
   username: '이메일', role: '역할', inviteMethod: '초대 방식', inviteExpiresAt: '초대 만료', mergedInto: '합친 서버',
   timezone: '시간대', repeat: '반복', startsAt: '시작', endsAt: '종료', weekdays: '요일', startTime: '시작 시각', endTime: '종료 시각',
@@ -249,6 +249,7 @@ const VALUE_LABEL: Record<string, Record<string, string>> = {
   keywordMode: { contains: '있어야 함', absent: '없어야 함' },
   scheduleType: { interval: '일정 간격', cron: 'Cron 식' },
   adapter: { 'everyup-agent': 'Docker Collector', 'otel-collector': 'OpenTelemetry Collector' },
+  setup: { 'server-logs': '로그 파일 · 시스템 로그' },
   // 상태 페이지(v1.5.0)의 옛 기록
   theme: { visitor: '방문자 설정', light: '라이트', 'dark': '다크' },
 };
