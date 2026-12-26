@@ -343,6 +343,7 @@ before and the [infrastructure connection](#linux-server) as they are.
 - **Restarts and rotation**: the Collector remembers how far it has read, so it continues after a restart or a log rotation. It
   also reads the rest of a rotated file whose name ends in a number or a date, such as `app.log.1` or `app.log-20270101`. While EveryUp is
   unreachable, logs wait on the server and are sent later. If the Collector is killed, about the last second of logs can be missing.
+  A file that is rotated and compressed while the Collector is stopped cannot be read, so with `compress` in `logrotate`, use `delaycompress` too.
 
 ### Read access on Linux {#server-logs-permission}
 

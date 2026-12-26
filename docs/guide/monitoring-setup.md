@@ -323,7 +323,8 @@ Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
 - **여러 줄 로그**: 파일에서는 한 줄이 로그 하나입니다. 스택 트레이스도 줄마다 나뉩니다.
 - **재시작과 로그 교체**: 어디까지 읽었는지 저장하므로 Collector를 다시 시작하거나 로그 파일이 교체되어도 이어서 읽습니다. `app.log.1`,
   `app.log-20270101`처럼 이름 뒤에 번호나 날짜가 붙은 파일도 끝까지 읽습니다. EveryUp에 접속할 수 없는 동안의 로그는 서버에 보관했다가 다시 보냅니다.
-  Collector가 강제로 종료되면 직전 1초 정도의 로그는 빠질 수 있습니다.
+  Collector가 강제로 종료되면 직전 1초 정도의 로그는 빠질 수 있습니다. Collector가 꺼진 동안 교체되면서 압축된 파일은 읽지 못하므로, `logrotate`에
+  `compress`를 쓰면 `delaycompress`도 함께 쓰세요.
 
 ### Linux의 읽기 권한 {#server-logs-permission}
 
