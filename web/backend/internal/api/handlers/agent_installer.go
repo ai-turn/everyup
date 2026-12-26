@@ -308,13 +308,19 @@ if ! docker compose --env-file "$env_file" -f "$compose_file" pull; then
   echo "Image pull did not fully complete; cached images will be tried." >&2
 fi
 # Replacing the eBPF container can fail with "PID ... is zombie and can not be
-# killed" until the kernel has released its probes. A moment later it works.
+# killed" until the kernel has released its probes. A moment later it works, but
+# the half-replaced container keeps the name or is left created and never started.
+start_containers() {
+  docker compose --env-file "$env_file" -f "$compose_file" up -d &&
+    [ -z "$(docker compose --env-file "$env_file" -f "$compose_file" ps -a -q --status created)" ]
+}
 attempt=1
-until docker compose --env-file "$env_file" -f "$compose_file" up -d; do
+until start_containers; do
   if [ "$attempt" -lt 4 ]; then
     attempt=$((attempt + 1))
     echo "Docker could not start every container. Trying again in 5 seconds..." >&2
     sleep 5
+    docker rm -f everyup-ebpf >/dev/null 2>&1 || true
     continue
   fi
   echo "Configuration was saved. Retry with:" >&2
