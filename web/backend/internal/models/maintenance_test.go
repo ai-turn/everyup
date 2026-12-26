@@ -87,3 +87,28 @@ func TestWeeklyMaintenanceBounds(t *testing.T) {
 		t.Fatalf("next run = %+v", o)
 	}
 }
+
+// A run that starts exactly at the end of the asked span has started: a coarse clock reads the same time
+// for saving a window and listing it.
+func TestMaintenanceStartingNow(t *testing.T) {
+	now := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC) // a Sunday
+	end := now.Add(time.Hour)
+	for name, w := range map[string]MaintenanceWindow{
+		"once":            {Repeat: MaintenanceRepeatOnce, StartsAt: &now, EndsAt: &end, Timezone: "UTC"},
+		"weekly midnight": {Repeat: MaintenanceRepeatWeekly, Weekdays: []int{0}, StartTime: "00:00", EndTime: "01:00", Timezone: "UTC"},
+		"weekly cut":      {Repeat: MaintenanceRepeatWeekly, Weekdays: []int{6}, StartTime: "23:00", EndTime: "01:00", Timezone: "UTC", StartsAt: &now},
+	} {
+		runs := w.Occurrences(now.AddDate(0, 0, -1), now)
+		if len(runs) != 1 || !runs[0].Start.Equal(now) || !runs[0].End.Equal(end) {
+			t.Errorf("%s: runs = %+v", name, runs)
+		}
+		if last := w.LastRun(now); last == nil || !last.Start.Equal(now) {
+			t.Errorf("%s: last run = %+v", name, last)
+		}
+		// Ended the moment it started: no run.
+		w.StartsAt, w.EndsAt = &now, &now
+		if runs := w.Occurrences(now.AddDate(0, 0, -1), now); len(runs) != 0 {
+			t.Errorf("%s: empty run listed: %+v", name, runs)
+		}
+	}
+}

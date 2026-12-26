@@ -118,11 +118,12 @@ func (w *MaintenanceWindow) Covers(targetID, serverID string) bool {
 	return slices.Contains(w.MonitorIDs, targetID) || (serverID != "" && slices.Contains(w.ServerIDs, serverID))
 }
 
-// Occurrences lists the runs that overlap [from, to), oldest first. A weekly window has no runs that
-// ended before it was created, and none outside StartsAt..EndsAt.
+// Occurrences lists the runs that end after from and start by to, oldest first. A run that starts exactly
+// at to has started, so it is in; one that ended the moment it started is not. A weekly window has no runs
+// that ended before it was created, and none outside StartsAt..EndsAt.
 func (w *MaintenanceWindow) Occurrences(from, to time.Time) []MaintenanceOccurrence {
 	if w.Repeat == MaintenanceRepeatOnce {
-		if w.StartsAt == nil || w.EndsAt == nil || !w.EndsAt.After(from) || !w.StartsAt.Before(to) {
+		if w.StartsAt == nil || w.EndsAt == nil || !w.EndsAt.After(*w.StartsAt) || !w.EndsAt.After(from) || w.StartsAt.After(to) {
 			return nil
 		}
 		return []MaintenanceOccurrence{{Start: *w.StartsAt, End: *w.EndsAt}}
@@ -140,7 +141,7 @@ func (w *MaintenanceWindow) Occurrences(from, to time.Time) []MaintenanceOccurre
 	// A run can start the day before `from` and cross midnight into it.
 	first := from.In(loc).AddDate(0, 0, -1)
 	day := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, loc)
-	for ; day.Before(to); day = day.AddDate(0, 0, 1) {
+	for ; !day.After(to); day = day.AddDate(0, 0, 1) {
 		if !slices.Contains(w.Weekdays, int(day.Weekday())) {
 			continue
 		}
@@ -158,7 +159,7 @@ func (w *MaintenanceWindow) Occurrences(from, to time.Time) []MaintenanceOccurre
 		if w.EndsAt != nil && end.After(*w.EndsAt) {
 			end = *w.EndsAt
 		}
-		if end.After(start) && end.After(from) && start.Before(to) {
+		if end.After(start) && end.After(from) && !start.After(to) {
 			out = append(out, MaintenanceOccurrence{Start: start, End: end})
 		}
 	}
@@ -181,7 +182,7 @@ func (w *MaintenanceWindow) Ended(now time.Time) bool {
 	return w.EndsAt != nil && !w.EndsAt.After(now)
 }
 
-// LastRun is the latest run that had started before t, nil when there was none.
+// LastRun is the latest run that had started by t, nil when there was none.
 func (w *MaintenanceWindow) LastRun(t time.Time) *MaintenanceOccurrence {
 	if w.EndsAt != nil && w.EndsAt.Before(t) {
 		t = *w.EndsAt
