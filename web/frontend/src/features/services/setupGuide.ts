@@ -72,6 +72,8 @@ export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus |
     basicState, tracingState, tracingUnsupported, requiredReady, requiredTotal,
     requiredComplete: requiredReady === requiredTotal,
     expectedSignals, receiving,
+    /** 켠 기능 중 이 서버에서 데이터를 기대할 수 있는 것. */
+    collected: enabled.filter((capability) => capability !== 'api' || expectedSignals.includes('traces')),
     /**
      * 설정이 끝나고 기대한 데이터가 모두 들어온다. 가이드는 단계 카드·수신 목록을 접고, 서버 개요는 끝난 가이드를 개요 아래로 내린다
      * (소유자 결정 4). 서버 상세가 이 값을 직접 계산한다: 가이드가 효과로 부모에게 알리면 한 번 그린 뒤 자리가 바뀌었다.

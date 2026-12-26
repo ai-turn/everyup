@@ -54,8 +54,10 @@ ARG EVERYUP_VERSION=dev
 
 # Cross-compile for target platform
 # CGO_ENABLED=0: pure Go SQLite driver (modernc.org/sqlite)
+# Keep the symbol table (no -s): without it OBI v0.7.1 miscalculates function addresses in Go 1.26+
+# binaries and puts its probes in the middle of other functions, which crashes the process.
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -ldflags="-w -s -X github.com/aiturn/everyup/internal/api/handlers.defaultAgentImage=${EVERYUP_AGENT_IMAGE} -X github.com/aiturn/everyup/internal/api/handlers.Version=${EVERYUP_VERSION}" \
+    go build -ldflags="-w -X github.com/aiturn/everyup/internal/api/handlers.defaultAgentImage=${EVERYUP_AGENT_IMAGE} -X github.com/aiturn/everyup/internal/api/handlers.Version=${EVERYUP_VERSION}" \
     -o server ./cmd/server
 
 # -----------------------------------------------------------------------------

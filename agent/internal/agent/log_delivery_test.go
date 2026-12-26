@@ -33,7 +33,7 @@ func TestLongKoreanLogDelivery(t *testing.T) {
 
 func TestContainerLogsResumeAfterPartialFailureAndRestart(t *testing.T) {
 	stamp := time.Date(2026, 9, 12, 0, 0, 0, 0, time.UTC)
-	counts := map[string]int{"one": 251, "two": 251}
+	counts := map[string]int{"one": 2501, "two": 2501}
 	docker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := strings.Split(r.URL.Path, "/")[2]
 		if tail := r.URL.Query().Get("tail"); tail == "1" { // the look for lines behind a damaged record
@@ -78,8 +78,10 @@ func TestContainerLogsResumeAfterPartialFailureAndRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	a.forwardDockerLogs(t.Context(), targets)
-	if a.logCursors["one"].Count != 100 || a.logCursors["two"].Count != 251 {
+	for _, target := range targets {
+		_ = a.forwardContainerLogs(t.Context(), target)
+	}
+	if a.logCursors["one"].Count != logBatchLines || a.logCursors["two"].Count != 2501 {
 		t.Fatalf("wrong acknowledged cursors: %+v", a.logCursors)
 	}
 	restarted, _ := New(cfg)
@@ -87,7 +89,11 @@ func TestContainerLogsResumeAfterPartialFailureAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	counts["two"]++ // A new, distinct record at the exact same timestamp.
-	restarted.forwardDockerLogs(t.Context(), targets)
+	for _, target := range targets {
+		if err := restarted.forwardContainerLogs(t.Context(), target); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for id, count := range counts {
 		for i := 0; i < count; i++ {
 			key := id + "-" + strconv.Itoa(i)
@@ -148,7 +154,7 @@ func TestInitialFailureResumesBeyondTail(t *testing.T) {
 func TestLogScanLimitResumesWithoutLoss(t *testing.T) {
 	stamp := time.Date(2026, 9, 12, 0, 0, 0, 0, time.UTC)
 	docker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		for i := 0; i < 501; i++ {
+		for i := 0; i < logScanLines+1; i++ {
 			fmt.Fprintf(w, "%s line-%d\n", stamp.Format(time.RFC3339Nano), i)
 		}
 	}))
@@ -175,14 +181,14 @@ func TestLogScanLimitResumesWithoutLoss(t *testing.T) {
 	if err := a.forwardContainerLogs(t.Context(), target); err != errLogScanLimit {
 		t.Fatalf("first scan error = %v, want backlog limit", err)
 	}
-	if received != 500 {
-		t.Fatalf("first scan delivered %d, want 500", received)
+	if received != logScanLines {
+		t.Fatalf("first scan delivered %d, want %d", received, logScanLines)
 	}
 	if err := a.forwardContainerLogs(t.Context(), target); err != nil {
 		t.Fatal(err)
 	}
-	if received != 501 {
-		t.Fatalf("second scan delivered %d, want 501", received)
+	if received != logScanLines+1 {
+		t.Fatalf("second scan delivered %d, want %d", received, logScanLines+1)
 	}
 }
 

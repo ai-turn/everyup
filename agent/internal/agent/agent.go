@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,6 +48,11 @@ type Agent struct {
 	saveMu      sync.Mutex
 	states      map[string]*targetState
 	logCursors  map[string]state.LogCursor
+	logsSince   time.Time     // containers created after this are read from their first line
+	cursorDirty chan struct{} // the log cursors changed since the last save
+	logQueue    chan logShipment
+	paceMu      sync.Mutex
+	lastLogSend time.Time
 	auditOffset int64
 	// runtimes maps service name -> detected language runtime ("java", "node",
 	// ...), refreshed from Docker process listings each check cycle and synced
@@ -149,6 +155,8 @@ func New(cfg config.Config) (*Agent, error) {
 		traced:          traced,
 		states:          make(map[string]*targetState),
 		logCursors:      make(map[string]state.LogCursor),
+		cursorDirty:     make(chan struct{}, 1),
+		logQueue:        make(chan logShipment),
 		runtimes:        make(map[string]string),
 	}
 
@@ -160,6 +168,10 @@ func (a *Agent) Run(ctx context.Context) error {
 	if err := a.loadState(); err != nil {
 		log.Printf("failed to load local state: %v", err)
 	}
+	// First: after an installation the steps below can wait a minute for the disk, and a container that
+	// ends in that time would leave no logs.
+	a.logsSince = time.Now()
+	logsDone := a.startDockerLogCollector(ctx)
 	a.writeOTelConfig()
 	a.syncInstrumentationVolume()
 
@@ -169,7 +181,6 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.startHeartbeat(ctx)
 
 	a.runChecks(ctx)
-	a.startDockerLogCollector(ctx)
 	ticker := time.NewTicker(a.cfg.CheckInterval)
 	defer ticker.Stop()
 
@@ -178,6 +189,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		case err := <-gatewayErrors:
 			return fmt.Errorf("telemetry gateway stopped: %w", err)
 		case <-ctx.Done():
+			<-logsDone
 			return nil
 		case <-ticker.C:
 			a.runChecks(ctx)
@@ -460,13 +472,14 @@ func (a *Agent) writeOTelConfig() {
 }
 
 func (a *Agent) runChecks(ctx context.Context) {
+	listedAt := time.Now()
 	targets := a.targets(ctx)
 	if targets == nil {
 		a.runHostResourceCheck(ctx)
 		return
 	}
 	a.refreshServiceIPIndex(ctx)
-	a.pruneStaleStates(targets)
+	a.pruneStaleStates(targets, listedAt)
 	if len(targets) == 0 {
 		log.Printf("no Docker containers found; check the Docker socket mount or EVERYUP_HEALTH_URL")
 		a.runHostResourceCheck(ctx)
@@ -477,30 +490,6 @@ func (a *Agent) runChecks(ctx context.Context) {
 		a.runCheck(ctx, target)
 	}
 	a.runHostResourceCheck(ctx)
-}
-
-func (a *Agent) startDockerLogCollector(ctx context.Context) {
-	if !a.cfg.DockerLogsEnabled || a.docker == nil || a.web == nil || !a.web.Enabled() {
-		return
-	}
-	go func() {
-		ticker := time.NewTicker(a.cfg.CheckInterval)
-		defer ticker.Stop()
-		for {
-			backlog := false
-			if targets := a.targets(ctx); targets != nil {
-				backlog = a.forwardDockerLogs(ctx, targets)
-			}
-			if backlog && ctx.Err() == nil {
-				continue
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
-	}()
 }
 
 // Keep stable service health while collecting every replica's logs. Any stopped or failing
@@ -620,8 +609,9 @@ func excludedTarget(target discovery.Target, patterns []string, selfHost string)
 // `docker compose up` keeps the same key and is NOT pruned; only a removed or
 // relabeled service drops out. host:metrics is internal host state, not a
 // discovery target, so it is always retained.
-// Call only after successful discovery; a failed query does not prove removal.
-func (a *Agent) pruneStaleStates(targets []discovery.Target) {
+// Call only after successful discovery; a failed query does not prove removal. A log cursor newer than
+// the listing belongs to a container that started since.
+func (a *Agent) pruneStaleStates(targets []discovery.Target, listedAt time.Time) {
 	live := map[string]bool{"host:metrics": true}
 	liveContainers := make(map[string]bool, len(targets))
 	for _, target := range targets {
@@ -630,8 +620,8 @@ func (a *Agent) pruneStaleStates(targets []discovery.Target) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for id := range a.logCursors {
-		if !liveContainers[id] {
+	for id, cursor := range a.logCursors {
+		if !liveContainers[id] && cursor.At.Before(listedAt) {
 			delete(a.logCursors, id)
 		}
 	}
@@ -813,11 +803,10 @@ func (a *Agent) saveState() error {
 
 func (a *Agent) saveStateLocked() error {
 	a.mu.RLock()
-	defer a.mu.RUnlock()
 	snapshot := state.Snapshot{
 		Version:     2,
 		Targets:     make(map[string]state.TargetState, len(a.states)),
-		LogCursors:  a.logCursors,
+		LogCursors:  maps.Clone(a.logCursors),
 		AuditOffset: a.auditOffset,
 	}
 	for key, current := range a.states {
@@ -833,6 +822,7 @@ func (a *Agent) saveStateLocked() error {
 			UpdatedAt:       current.updatedAt,
 		}
 	}
+	a.mu.RUnlock() // a busy disk can take many seconds to save, and log delivery needs the lock
 	if err := a.store.Save(snapshot); err != nil {
 		log.Printf("failed to save local state: %v", err)
 		return err

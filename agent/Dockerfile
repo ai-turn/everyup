@@ -14,8 +14,10 @@ COPY internal ./internal
 # Release version the Collector reports to Web, passed by docker-publish.yml
 ARG EVERYUP_VERSION=dev
 
+# Keep the symbol table (no -s): without it OBI v0.7.1 miscalculates function addresses in Go 1.26+
+# binaries and puts its probes in the middle of other functions, which crashes the process.
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -ldflags="-w -s -X github.com/aiturn/everyup/agent/internal/agent.Version=${EVERYUP_VERSION}" -o /out/everyup-agent ./cmd/everyup-agent
+    go build -ldflags="-w -X github.com/aiturn/everyup/agent/internal/agent.Version=${EVERYUP_VERSION}" -o /out/everyup-agent ./cmd/everyup-agent
 
 # App-instrumentation bundle: Node auto-instrumentation + EveryUp register.js.
 # Copied into a shared volume at agent startup so app containers can load it

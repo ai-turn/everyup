@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	// Embed the timezone database so the TZ env var works in the alpine/scratch
 	// image (no OS tzdata): without it agent log lines stay UTC while app logs
@@ -16,6 +17,23 @@ import (
 	"github.com/aiturn/everyup/agent/internal/config"
 	"github.com/aiturn/everyup/agent/internal/telemetrygateway"
 )
+
+// stopGrace is how long the Collector keeps working after a stop signal. On a reboot Docker stops every
+// container at once, and OpenTelemetry SDKs send their spans every 5 seconds: a gateway that closes at
+// once loses the last batch of each app. Docker kills the container 10 seconds after the signal.
+const stopGrace = 6 * time.Second
+
+// stopAfter returns a context that ends grace after the first signal. A second signal ends the process.
+func stopAfter(signals chan os.Signal, grace time.Duration) context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		<-signals
+		signal.Stop(signals)
+		time.Sleep(grace)
+		cancel()
+	}()
+	return ctx
+}
 
 func main() {
 	cfg, err := config.LoadFromEnv()
@@ -34,8 +52,13 @@ func main() {
 		return
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	grace := time.Duration(0)
+	if cfg.TelemetryGatewayEnabled {
+		grace = stopGrace
+	}
+	ctx := stopAfter(signals, grace)
 
 	app, err := agent.New(cfg)
 	if err != nil {

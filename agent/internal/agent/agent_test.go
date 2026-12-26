@@ -202,7 +202,7 @@ func TestPruneStaleStatesDropsVanishedTargets(t *testing.T) {
 	}}
 	live := []discovery.Target{{ID: "env:demo-prod", ServiceName: "demo-prod"}}
 
-	a.pruneStaleStates(live)
+	a.pruneStaleStates(live, time.Now())
 
 	if _, ok := a.states["a52304deadbeef"]; ok {
 		t.Fatal("stale container target should be pruned")

@@ -17,6 +17,8 @@ and app containers stay unchanged.
   to see API requests. After upgrading the kernel, run the install command again.
 - On kernel 5.10 (Debian 11), API requests of Go apps are not collected automatically.
   [Connect the Go app directly through OpenTelemetry](./monitoring-setup#direct-otel) or upgrade to Debian 12 or newer. Apps in other languages are collected.
+- A Go app built with Go 1.26 or newer and without symbols (`-ldflags="-s"`) can crash, because the Observer miscalculates its function addresses.
+  Rebuild it without `-s`. `-w`, which only drops debug information, is fine.
 - A Docker Desktop VM can meet the kernel requirements and still have the PID attribution limitation described above.
 - The Observer needs `privileged` and `pid: host`. The
   elevated Observer is kept separate from the regular Docker Collector. Remove it if that

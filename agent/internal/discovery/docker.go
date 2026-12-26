@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -27,6 +28,7 @@ type Target struct {
 	HealthURL   string
 	State       string // Docker container state ("running", "exited", etc.); docker liveness only
 	StatusText  string // Docker status line ("Up 2 hours", "Exited (137) 2m ago")
+	CreatedAt   time.Time
 }
 
 // Down is the one judgement of a container: it is not running, or its own HEALTHCHECK fails. Docker
@@ -90,6 +92,45 @@ func (c *DockerClient) ReadLogsSince(ctx context.Context, containerID string, si
 	return err
 }
 
+// ErrContainerGone says that the container was removed, or is being removed, so its log cannot be read.
+var ErrContainerGone = errors.New("the container is removed")
+
+// FollowLogs streams the lines a container writes until it stops; Docker first delivers everything the
+// container wrote, also when it is removed. It starts with the last tail lines, or with every line since
+// the given time when tail is 0. Only a tail can start behind a damaged record (see readPastDamage).
+func (c *DockerClient) FollowLogs(ctx context.Context, containerID string, since time.Time, tail int, visit func(DockerLogLine) error) error {
+	values := url.Values{"follow": {"1"}, "tail": {strconv.Itoa(tail)}}
+	if tail <= 0 {
+		values.Set("tail", "all")
+		values.Set("since", strconv.FormatInt(since.Add(-time.Second).Unix(), 10))
+	}
+	return c.requestLogs(ctx, containerID, values, visit)
+}
+
+// WatchStarts calls started once it is connected and then for every container that starts.
+func (c *DockerClient) WatchStarts(ctx context.Context, started func()) error {
+	filters := url.Values{"filters": {`{"type":["container"],"event":["start"]}`}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker/events?"+filters.Encode(), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.streamClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("docker events returned %d", resp.StatusCode)
+	}
+	for decoder := json.NewDecoder(resp.Body); ; {
+		started()
+		var event json.RawMessage
+		if err := decoder.Decode(&event); err != nil {
+			return err
+		}
+	}
+}
+
 func (c *DockerClient) requestLogs(ctx context.Context, containerID string, values url.Values, visit func(DockerLogLine) error) error {
 	values.Set("stdout", "1")
 	values.Set("stderr", "1")
@@ -99,11 +140,18 @@ func (c *DockerClient) requestLogs(ctx context.Context, containerID string, valu
 	if err != nil {
 		return fmt.Errorf("create docker logs request: %w", err)
 	}
-	resp, err := c.logsClient.Do(req)
+	client := c.logsClient
+	if values.Has("follow") {
+		client = c.streamClient
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("query docker logs: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusConflict {
+		return ErrContainerGone
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return fmt.Errorf("docker logs returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
@@ -246,6 +294,8 @@ type DockerClient struct {
 	socketPath string
 	client     *http.Client
 	logsClient *http.Client
+	// streamClient has no time limit: a followed log and the event stream stay open.
+	streamClient *http.Client
 }
 
 type dockerContainer struct {
@@ -253,8 +303,9 @@ type dockerContainer struct {
 	Names           []string          `json:"Names"`
 	Image           string            `json:"Image"`
 	Labels          map[string]string `json:"Labels"`
-	State           string            `json:"State"`  // "running", "exited", "dead", "created", etc.
-	Status          string            `json:"Status"` // human-readable, e.g. "Up 2 hours", "Exited (0) 3 minutes ago"
+	State           string            `json:"State"`   // "running", "exited", "dead", "created", etc.
+	Created         int64             `json:"Created"` // Unix seconds
+	Status          string            `json:"Status"`  // human-readable, e.g. "Up 2 hours", "Exited (0) 3 minutes ago"
 	NetworkSettings struct {
 		Networks map[string]struct {
 			IPAddress         string `json:"IPAddress"`
@@ -289,6 +340,8 @@ func NewDockerClient(socketPath string, timeout time.Duration) *DockerClient {
 		socketPath: socketPath,
 		client:     &http.Client{Transport: transport, Timeout: timeout},
 		logsClient: &http.Client{Transport: transport, Timeout: max(time.Minute, timeout*12)},
+
+		streamClient: &http.Client{Transport: transport},
 	}
 }
 
@@ -347,6 +400,7 @@ func (c *DockerClient) ListTargets(ctx context.Context) ([]Target, error) {
 		target := TargetFromContainer(container.ID, containerName(container), container.Labels)
 		target.State = container.State
 		target.StatusText = container.Status
+		target.CreatedAt = time.Unix(container.Created, 0)
 		targets = append(targets, target)
 	}
 	return targets, nil
