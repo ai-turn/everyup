@@ -25,6 +25,8 @@ type Forwarder interface {
 // a service token to authenticate and name the sender.
 type ServiceResolver interface {
 	ServiceNameByIP(ip string) (string, bool)
+	// Refresh reads the running containers again unless that happened after since.
+	Refresh(since time.Time) error
 	IsObserverIP(ip string) bool
 }
 
@@ -142,7 +144,14 @@ func (s *Server) handleOTLP(signal string) http.HandlerFunc {
 		connName, connOK := "", false
 		if s.resolver != nil {
 			sourceIP := clientIP(r.RemoteAddr)
+			received := time.Now()
 			connName, connOK = s.resolver.ServiceNameByIP(sourceIP)
+			if !connOK { // a container that started after the last check cycle
+				if err := s.resolver.Refresh(received); err != nil {
+					log.Printf("telemetry gateway could not read containers: %v", err)
+				}
+				connName, connOK = s.resolver.ServiceNameByIP(sourceIP)
+			}
 			if !connOK {
 				http.Error(w, "telemetry source is not a discovered container", http.StatusForbidden)
 				return
