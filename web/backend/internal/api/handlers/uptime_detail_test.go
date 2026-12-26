@@ -315,6 +315,46 @@ func TestUptimeMonitorFailuresExcludeOutageChecks(t *testing.T) {
 	}
 }
 
+// The container runs in UTC, so a check at 00:30 KST is still the day before there. The bar, the list's
+// headline and the browser in Korea all call it the new day.
+func TestUptimeHistoryDaysAreKST(t *testing.T) {
+	local := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = local })
+	ts := setupTestServer(t)
+	token := ts.setupAdmin(t, "admin", "uptime-history-kst-1")
+	seedMonitors(t, "web")
+	repo := database.NewMetricRepository()
+	y, m, d := time.Now().In(models.KST).AddDate(0, 0, -1).Date()
+	midnight := time.Date(y, m, d, 0, 0, 0, 0, models.KST)
+	for at, status := range map[time.Duration]models.CheckStatus{
+		-time.Minute: models.CheckStatusSuccess, 10 * time.Minute: models.CheckStatusSuccess, 30 * time.Minute: models.CheckStatusFailure,
+	} {
+		if err := repo.Create(&models.Metric{ServiceID: "web", Status: status, CheckedAt: midnight.Add(at).In(time.Local)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, response := ts.doRequest(t, "GET", "/api/v1/services/web/uptime?days=90", nil, authHeader(token)...)
+	history := decodeData[struct {
+		Percentage float64 `json:"percentage"`
+		Days       []struct {
+			Date   string  `json:"date"`
+			Uptime float64 `json:"uptime"`
+		} `json:"days"`
+	}](t, response.Data)
+	want := fmt.Sprintf("[{%s 50} {%s 100}]", midnight.Format("2006-01-02"), midnight.AddDate(0, 0, -1).Format("2006-01-02"))
+	if got := fmt.Sprint(history.Days); got != want {
+		t.Fatalf("days = %s, want %s", got, want)
+	}
+	_, list := ts.doRequest(t, "GET", "/api/v1/services?type=http", nil, authHeader(token)...)
+	monitors := decodeData[[]struct {
+		Uptime90d *float64 `json:"uptime90d"`
+	}](t, list.Data)
+	if len(monitors) != 1 || monitors[0].Uptime90d == nil || *monitors[0].Uptime90d != history.Percentage {
+		t.Fatalf("list uptime90d = %+v, want the history percentage %v", monitors, history.Percentage)
+	}
+}
+
 // The 90-day bar read DATE(checked_at), which is NULL for the stored time text, so it never had a day.
 func TestUptimeHistoryGroupsChecksByDay(t *testing.T) {
 	ts := setupTestServer(t)
@@ -349,10 +389,10 @@ func TestUptimeHistoryGroupsChecksByDay(t *testing.T) {
 	if len(history.Days) != 2 {
 		t.Fatalf("want today and 3 days ago, got %+v", history.Days)
 	}
-	if history.Days[0].Date != now.Format("2006-01-02") || history.Days[0].Uptime != 50 {
+	if history.Days[0].Date != now.In(models.KST).Format("2006-01-02") || history.Days[0].Uptime != 50 {
 		t.Fatalf("today should be first at 50%%: %+v", history.Days[0])
 	}
-	if history.Days[1].Date != now.AddDate(0, 0, -3).Format("2006-01-02") || history.Days[1].Uptime != 100 {
+	if history.Days[1].Date != now.In(models.KST).AddDate(0, 0, -3).Format("2006-01-02") || history.Days[1].Uptime != 100 {
 		t.Fatalf("3 days ago should be 100%%: %+v", history.Days[1])
 	}
 	// The list's headline uptime is the same 90-day figure as the history bar; 24h stays beside it.

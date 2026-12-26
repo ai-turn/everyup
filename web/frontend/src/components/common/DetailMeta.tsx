@@ -16,6 +16,8 @@ export interface DetailMetaField {
 interface DetailMetaProps {
   status?: ReactNode;
   inlineSummary?: boolean;
+  /** 머리말 한 줄(DESIGN.md §4.7): 상태 줄의 묶음들 뒤에 접힘이 이어지고, 연결 줄은 접힘 안에 든다. 묶음에는 `STATUS_GROUP`을 준다. */
+  oneLine?: boolean;
   /** 대상의 연결 방식 한 줄(대상 상세, DESIGN.md §4.7). 상태 줄 바로 아래, 접히는 속성 위라 좁은 화면에서도 늘 보인다. */
   connection?: ReactNode;
   fields?: DetailMetaField[];
@@ -29,7 +31,7 @@ interface DetailMetaProps {
 const TOUCH_CONTROLS = {};
 const COMPACT_CONTROLS = { size: 'sm' } as const;
 
-export function DetailMeta({ status, connection, fields = [], collapseOnMobile = false, collapseLabel = '정보', collapsed = false, inlineSummary = false }: DetailMetaProps) {
+export function DetailMeta({ status, connection, fields = [], collapseOnMobile = false, collapseLabel = '정보', collapsed = false, inlineSummary = false, oneLine = false }: DetailMetaProps) {
   // 조작 크기(터치 44px)는 화면 폭으로 고른다. 2열 배치는 놓인 자리의 폭(@container)으로 고른다: 머리말 오른쪽 칸(aside)이 폭을 나눠 쓴다.
   const narrow = !useBreakpoint('sm');
   const fieldList = fields.length > 0 ? (
@@ -54,16 +56,18 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
   const fieldsContent = fieldList && (collapsed || (collapseOnMobile && narrow) ? (
         // 접힌 속성은 요약 줄의 높이(32px)가 이미 상태 줄과 띄운다. 거기에 8px을 더하면 상태 줄 → 요약 → 본문 간격이 비슷해져
         // 요약 줄이 어느 쪽에 속하는지 읽히지 않았다.
-        <details className={`group ${inlineSummary ? 'min-w-0 max-w-full open:basis-full' : status && collapsed ? '-mt-label' : ''}`}>
-          <summary className={`${FOLD_SUMMARY} max-w-full ${inlineSummary ? "sm:min-h-5 type-caption text-text-muted" : ""}`}>
+        <details className={`group ${inlineSummary || oneLine ? 'min-w-0 max-w-full open:basis-full' : status && collapsed ? '-mt-label' : ''}`}>
+          <summary className={`${FOLD_SUMMARY} max-w-full ${inlineSummary || oneLine ? 'sm:min-h-5 type-caption text-text-muted' : ''}`}>
             <span className="shrink-0">{collapseLabel}</span>
             {/* 접힌 동안만 속성 이름을 적는다. 펼치면 바로 아래 라벨이 같은 말을 한다. 한 줄을 넘으면 자른다. */}
-            {collapsed && !inlineSummary && <span className="min-w-0 truncate type-caption text-text-muted group-open:hidden"><span className="sr-only">: </span>{fields.map(field => field.label).join(', ')}</span>}
+            {collapsed && !inlineSummary && !oneLine && <span className="min-w-0 truncate type-caption text-text-muted group-open:hidden"><span className="sr-only">: </span>{fields.map(field => field.label).join(', ')}</span>}
             <FoldChevron />
           </summary>
+          {oneLine && connection}
           {fieldList}
         </details>
       ) : fieldList);
+  if (oneLine) return <div className={STATUS_LINE}>{status}{fieldsContent}</div>;
   return (
     <div className="space-y-label">
       {status && <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-2 type-caption text-text-muted">{status}</div>}
@@ -74,6 +78,14 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
     </div>
   );
 }
+
+/**
+ * 한 줄 머리말. 묶음(직계 자식) 사이의 세로선은 묶음의 왼쪽 선이고, 줄이 바뀌어 줄 맨 앞에 온 선은 왼쪽 밖이라 잘려 보이지 않는다.
+ * 잘리는 곳은 글자보다 4px 바깥이라 포커스 링은 남는다.
+ */
+const STATUS_LINE = '-ml-3.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2 type-caption text-text-muted [clip-path:inset(-4px_-4px_-4px_9px)] *:pl-3.5';
+/** 앞 묶음과 세로선으로 나뉘는 묶음. 조작 묶음(일시정지)에는 주지 않는다. */
+export const STATUS_GROUP = 'max-w-full min-w-0 border-l border-border';
 
 /**
  * 접고 펴는 줄(`<details>`의 summary): 13/500 한 줄 + 오른쪽 꺾쇠, hover 채움. 브라우저 기본 ▼ 표지는 쓰지 않는다.

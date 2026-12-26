@@ -7,42 +7,59 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const MONITOR = './servers/server_mock_edge_host_01/monitors/uptime_mock_checkout';
 const header = (page: Page) => page.getByRole('main');
-const history = (page: Page) => page.locator('table').filter({ has: page.getByRole('columnheader', { name: '확인' }) });
+const card = (page: Page) => page.getByRole('region', { name: '장애 현황' });
+
+test('a down monitor says how long, since when and why once: in the outage card', async ({ page }) => {
+  await page.goto(MONITOR);
+  await expect(card(page).getByText('6분', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-chart-label]').getByText('업타임 장애 · 6분')).toBeVisible();
+  // 이어진 시간은 카드와 차트의 이름표에만, 시작 시각과 원인은 카드에만 있다(2026-12-25: 한 화면에 네 번까지 나왔다).
+  // 갱신 시각과 차트 축도 `분`을 쓰므로 지속 시간은 글자로 정확히 찾는다.
+  const main = page.getByRole('main');
+  await expect(main.getByText(/(^|\D)6분(째|$)/)).toHaveCount(2);
+  const started = (await card(page).getByText(/^\d{2}:\d{2}:\d{2}부터$/).innerText()).replace('부터', '');
+  await expect(main.getByText(started.slice(0, 5) + ' 시작')).toHaveCount(0);
+  await expect(main.getByText(started)).toHaveCount(1);
+  await expect(main.getByText(/시간 초과: 5000ms/)).toHaveCount(1);
+  await expect(main.getByText('이번 장애 말고는 90일 동안 기록이 없습니다', { exact: true })).toBeVisible();
+});
 
 test('one monitor header action acknowledges the outage and focuses the withdrawal action', async ({ page }) => {
   await page.goto(MONITOR);
-  await expect(header(page).getByText('맡은 사람 없음').first()).toBeVisible();
-  // 반복 알림 상태는 상태 줄이 아니라 접힌 모니터 정보에 있다.
-  await header(page).locator('summary', { hasText: '모니터 정보' }).click();
-  await expect(header(page).getByText('10분마다, 0/6회 보냄')).toBeVisible();
-  await expect(history(page).getByText('맡은 사람 없음')).toBeVisible();
+  await expect(card(page)).toContainText('맡은 사람없음');
+  await expect(card(page)).toContainText('Ops Telegram, #incidents Slack · 10분마다 반복');
   await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toHaveCount(1);
 
   await header(page).getByRole('button', { name: '장애 확인', exact: true }).click();
-  // "데모 관리자"는 받침이 없어 "가"다.
-  await expect(header(page).getByText(/^데모 관리자가 \d{2}:\d{2}에 확인$/)).toBeVisible();
-  await expect(header(page).getByText('맡은 사람 없음')).toHaveCount(0);
-  await expect(header(page).getByText(/확인으로 중지/)).toBeVisible();
-  const row = history(page).getByRole('row').filter({ hasText: '장애 진행 중' });
-  await expect(row).toContainText('데모 관리자');
-  await expect(row).toContainText('화면에서');
-  const withdraw = header(page).getByRole('button', { name: '해제', exact: true });
+  await expect(card(page)).toContainText(/맡은 사람데모 관리자\d{2}:\d{2}, 화면에서/);
+  await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toHaveCount(0);
+  await expect(card(page).getByText(/확인으로 중지/)).toBeVisible();
+  const withdraw = card(page).getByRole('button', { name: '확인 해제', exact: true });
   await expect(withdraw).toBeFocused();
   await withdraw.click();
   await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toBeFocused();
-  await expect(header(page).getByText('맡은 사람 없음').first()).toBeVisible();
+  await expect(card(page)).toContainText('맡은 사람없음');
 });
 
-test('the open outage shows its record: start, the alert sent, then who acknowledged it', async ({ page }) => {
+test('the outage card unfolds its record: start, the alert sent, then who acknowledged it', async ({ page }) => {
   await page.goto(MONITOR);
-  const record = page.getByRole('region', { name: '이번 장애의 기록' });
-  await expect(record.getByText('장애 시작')).toBeVisible();
-  await expect(record.getByText('알림 보냄')).toBeVisible();
-  await expect(record.getByText(/Ops Telegram, #incidents Slack · 규칙/)).toBeVisible();
+  await expect(card(page).getByText('장애 시작')).toHaveCount(0);
+  // 버튼은 기록을 받은 뒤에 나온다. 그때부터 펼쳐도 칸이 움직이지 않아야 한다.
+  await expect(card(page).getByRole('button', { name: '기록 2건 보기' })).toBeVisible();
+  const columns = () => card(page).locator('dt').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().x));
+  const closed = await columns();
+  await card(page).getByRole('button', { name: '기록 2건 보기' }).click();
+  await expect(card(page).getByRole('button', { name: '기록 접기' })).toBeVisible();
+  expect(await columns()).toEqual(closed);
+  await expect(card(page).getByText('장애 시작')).toBeVisible();
+  await expect(card(page).getByText('알림 보냄')).toBeVisible();
+  await expect(card(page).getByText(/Ops Telegram, #incidents Slack · 규칙/)).toBeVisible();
   await header(page).getByRole('button', { name: '장애 확인', exact: true }).click();
-  await expect(record.getByText('데모 관리자가 확인')).toBeVisible();
-  await expect(record.getByText('화면에서, 반복 알림 중지')).toBeVisible();
-  await expect(record.getByText('확인 알림 보냄')).toBeVisible();
+  await expect(card(page).getByText('데모 관리자가 확인')).toBeVisible();
+  await expect(card(page).getByText('화면에서, 반복 알림 중지')).toBeVisible();
+  await expect(card(page).getByText('확인 알림 보냄')).toBeVisible();
+  await card(page).getByRole('button', { name: '기록 접기' }).click();
+  await expect(card(page).getByText('장애 시작')).toHaveCount(0);
 });
 
 test('the alert link acknowledges and lands on the monitor', async ({ page }) => {
@@ -50,8 +67,7 @@ test('the alert link acknowledges and lands on the monitor', async ({ page }) =>
   await page.goto('./incidents/1001?ack=1');
   await expect(page).toHaveURL(/\/monitors\/uptime_mock_checkout$/);
   await expect(page.getByRole('status').filter({ hasText: '확인했습니다. 반복 알림을 멈춥니다' })).toBeVisible();
-  await expect(header(page).getByText(/^데모 관리자가 \d{2}:\d{2}에 확인$/)).toBeVisible();
-  await expect(history(page).getByRole('row').filter({ hasText: '장애 진행 중' })).toContainText('알림 링크');
+  await expect(card(page)).toContainText(/맡은 사람데모 관리자\d{2}:\d{2}, 알림 링크/);
 });
 
 test('the alert link page shows how it went wrong: the record and the trend', async ({ page }) => {

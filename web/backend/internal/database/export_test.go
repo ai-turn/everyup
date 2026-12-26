@@ -2,6 +2,8 @@
 // This file is compiled only during tests (package database, not database_test).
 package database
 
+import "time"
+
 // MigrateV20ForTest re-runs migrateV20 on the already-open DB.
 // Used to verify the migration is idempotent (safe to run twice).
 var MigrateV20ForTest = migrateV20
@@ -17,6 +19,9 @@ var (
 
 // MigrateV54ForTest re-runs the fingerprint backfill once its marker is cleared.
 var MigrateV54ForTest = migrateV54
+
+// SetClockForTest moves the time the uptime days are read at.
+func SetClockForTest(now func() time.Time) { clock = now }
 
 // DeleteDueHistoryForTest lets a test check the query plan of the statement that really runs.
 const DeleteDueHistoryForTest = deleteDueHistory

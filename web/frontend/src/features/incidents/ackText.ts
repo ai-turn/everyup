@@ -1,6 +1,6 @@
 import type { StatusTone } from '../../components/common';
 import type { Acknowledgement, IncidentEvent, IncidentView, RepeatState } from '../../services/api';
-import { formatClock, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
+import { formatClock, formatDateTime, formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 
 /**
  * 이름 뒤의 주격 조사. "김민준" → "이", "박지호" → "가". 영문은 한국어로 읽는 끝소리로 고른다
@@ -85,7 +85,7 @@ const STOPPED: Record<NonNullable<RepeatState['stopped']>, string> = {
   acked: '확인으로 중지', max: '최대 횟수 도달', maintenance: '점검 시간으로 중지', off: '반복 꺼짐',
 };
 
-/** 모니터 정보의 `반복 알림` 값: "10분마다, 2/6회 보냄" (멈췄으면 이유를 붙인다) */
+/** 장애 카드의 반복 상태: "10분마다, 2/6회 보냄" (멈췄으면 이유를 붙인다) */
 export function repeatStatus(state: RepeatState): string {
   const sent = state.max > 0 ? `${state.sent}/${state.max}회 보냄` : `${state.sent}회 보냄`;
   const text = `${formatDuration(state.intervalSec, { exact: true })}마다, ${sent}`;
@@ -97,6 +97,25 @@ const channelText = (event: IncidentEvent) => [
   event.failed?.length ? `실패: ${event.failed.join(', ')}` : '',
   event.rule ? `규칙 ‘${event.rule}’` : '',
 ].filter(Boolean).join(' · ');
+
+/**
+ * 장애 카드의 `알림` 칸: 마지막으로 보낸 시각과 그때의 채널·반복 상태, 그리고 지금 알림이 닿지 않는 채널.
+ * 확인·복구 알림은 세지 않는다. 채널마다 마지막 발송만 본다: 처음에 실패했다가 반복 알림이 간 채널은 실패가 아니다.
+ */
+export function alertSummary(events: IncidentEvent[], repeat?: RepeatState): { sent?: string; detail?: string; failed: string[] } {
+  const alerts = events.filter((event) => event.kind === 'alert' || event.kind === 'repeat');
+  const last = alerts.filter((event) => event.channels?.length).pop();
+  const reached = new Map<string, boolean>();
+  for (const event of alerts) {
+    event.channels?.forEach((channel) => reached.set(channel, true));
+    event.failed?.forEach((channel) => reached.set(channel, false));
+  }
+  return {
+    sent: last && `${formatDateTime(last.at)}에 보냄`,
+    detail: [last?.channels?.join(', '), repeat && (repeat.sent === 0 && !repeat.stopped ? `${formatDuration(repeat.intervalSec, { exact: true })}마다 반복` : repeatStatus(repeat))].filter(Boolean).join(' · ') || undefined,
+    failed: [...reached].filter(([, ok]) => !ok).map(([channel]) => channel),
+  };
+}
 
 /**
  * "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 표시(시작은 그 장애의 상태 모양, 확인·복구는 정상 모양, 발송은 종 아이콘).

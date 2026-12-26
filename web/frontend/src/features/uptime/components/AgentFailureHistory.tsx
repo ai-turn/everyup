@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Section } from '../../../components/common';
-import { api, type AgentEvent } from '../../../services/api';
+import { api, type AgentEvent, type AgentIncident } from '../../../services/api';
 import { formatClock, formatIncidentTime } from '../../../utils/incidentFormat';
-import { containerEvent } from '../../docker/containerValues';
+import { containerEvent, withoutOngoingStart } from '../../docker/containerValues';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 import { Skeleton } from '../../../components/skeleton';
 
@@ -11,6 +11,8 @@ interface AgentFailureHistoryProps {
   agentId: string;
   serviceKey: string;
   refreshKey?: number;
+  /** 장애 카드가 보이는 동안의 7일 장애(그 밖에는 빈 목록). 진행 중 장애의 시작은 카드가 말하므로 목록에서 뺀다. 불러오는 중이면 undefined, 실패하면 null이다. */
+  incidents: AgentIncident[] | null | undefined;
 }
 
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
@@ -19,7 +21,7 @@ const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toD
  * 컨테이너의 이벤트 타임라인(G안 `장애 타임라인`): 장애 시작, 복구, 배포, 재시작을 새것부터. 한 줄이 시각 · 이름 · 까닭이다(`containerEvent`).
  * 장애가 이어지는 동안 Collector가 되풀이한 기록과 Collector 자신의 기록은 서버가 뺀다. 보낸 알림은 여기 없다: 알림의 발송 이력에 있다.
  */
-export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFailureHistoryProps) {
+export function AgentFailureHistory({ agentId, serviceKey, refreshKey, incidents }: AgentFailureHistoryProps) {
   const [events, setEvents] = useState<AgentEvent[] | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -32,12 +34,14 @@ export function AgentFailureHistory({ agentId, serviceKey, refreshKey }: AgentFa
     return () => { active = false; };
   }, [agentId, serviceKey, refreshKey, attempt]);
 
-  const shown = events ?? [];
+  // 장애를 다 받기 전에는 뺄 기록을 모른다: 보였다 사라지지 않게 기다린다.
+  const ready = events !== null && incidents !== undefined;
+  const shown = ready ? withoutOngoingStart(events, incidents ?? []) : [];
   return (
-    <Section label="이벤트" title="이벤트" meta={events ? `최근 ${shown.length}건` : undefined}>
+    <Section label="이벤트" title="이벤트" meta={ready ? `최근 ${shown.length}건` : undefined}>
       {error && <UptimeFetchNotice source="이벤트" onRetry={() => setAttempt((value) => value + 1)} />}
-      {events === null && !error ? <Skeleton className="h-32 rounded-md" label="이벤트를 불러오는 중…" />
-        : shown.length === 0 ? !error && <p className="py-3 type-body text-text-muted">이벤트 없음</p> : (
+      {!ready && !error ? <Skeleton className="h-32 rounded-md" label="이벤트를 불러오는 중…" />
+        : shown.length === 0 ? !error && <p className="py-3 type-body text-text-muted">{incidents?.some((incident) => incident.active) ? '이번 장애 말고는 이벤트가 없습니다' : '이벤트 없음'}</p> : (
           <AgentEventRows events={shown} />
         )}
     </Section>

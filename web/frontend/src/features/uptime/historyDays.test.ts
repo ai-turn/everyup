@@ -22,12 +22,18 @@ describe('historySlots', () => {
         .toEqual(['fail', 'none', 'partial', 'partial', 'partial', 'ok']);
       // A day with no record keeps its own date, so the caption can say "기록 없음".
       expect(slots[1]).toEqual({ date: '2026-02-02', day: null });
-      expect(historySummary(slots)).toEqual({ partialDays: 3, downDays: 1, maintenanceDays: 0, recordedDays: 5 });
+      expect(historySummary(slots)).toEqual({ partialDays: 3, downDays: 1, maintenanceDays: 0, recordedDays: 5, complete: false });
     });
   }
 
   it('has no recorded day without history (unknown, not 0%)', () => {
-    expect(historySummary(historySlots([]))).toMatchObject({ recordedDays: 0, downDays: 0 });
+    expect(historySummary(historySlots([]))).toMatchObject({ recordedDays: 0, downDays: 0, complete: false });
+  });
+
+  it('is complete when only today has no check yet', () => {
+    const slots = historySlots([]).map((slot) => ({ day: { date: slot.date, uptime: 100 } as { date: string; uptime: number } | null }));
+    expect(historySummary([...slots.slice(0, -1), { day: null }])).toMatchObject({ recordedDays: 89, complete: true });
+    expect(historySummary([{ day: null }, ...slots.slice(1)])).toMatchObject({ recordedDays: 89, complete: false });
   });
 });
 

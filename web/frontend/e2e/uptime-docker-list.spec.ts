@@ -31,7 +31,7 @@ test('Uptime lists independent monitors only (ADR 0007)', async ({ page }) => {
   const rows = page.getByRole('table', { name: '업타임 모니터' }).getByRole('row');
 
   const publicApi = rows.filter({ has: page.getByRole('link', { name: 'Public API' }) });
-  await expect(publicApi.getByRole('cell', { name: /Public API.*HTTP.*확인 주기 30초/ })).toBeVisible();
+  await expect(publicApi.getByRole('cell', { name: /Public API.*https:/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Docker API', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Liveness worker', exact: true })).toHaveCount(0);
   await expect(page.getByRole('group', { name: '상태 필터' }).getByRole('button')).toHaveText([/장애\s*0/, /정상\s*2/, /확인 대기\s*0/, /일시정지\s*0/]);
@@ -46,7 +46,7 @@ test('an empty server uptime tab shows its add prompt and the server list still 
   await expect(page.getByRole('table', { name: '서버 목록' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
 });
 
-// 90일 이력을 불러오지 못하면 `절반 이상 실패 0일`이 아니라 실패 문구와 다시 시도를 보인다.
+// 90일 이력을 불러오지 못하면 날 수가 아니라 실패 문구와 다시 시도를 보인다.
 test('Docker 90-day history failure reads as unknown, not zero outage days', async ({ page }) => {
   const state = await uptimeFixture(page); state.monitors = [];
   state.services = [dockerService()];
@@ -60,5 +60,5 @@ test('Docker 90-day history failure reads as unknown, not zero outage days', asy
   state.responses.set('GET /agents/docker-host/uptime', [{ date: new Date().toLocaleDateString('sv-SE'), uptimePct: 99.9, healthyChecks: 999, totalChecks: 1000 }]);
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
   // 실패가 한 번이라도 있는 날은 일부 실패로 센다(띠의 칸 색과 같은 기준).
-  await expect(page.getByText('일부 실패 1일, 절반 이상 실패 0일')).toBeVisible();
+  await expect(page.getByText(/일부 실패 1일$/)).toBeVisible();
 });

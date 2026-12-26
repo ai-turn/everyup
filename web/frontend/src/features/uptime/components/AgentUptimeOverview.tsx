@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UptimeOverview } from './UptimeOverview';
-import { dockerUptimeFigures, uptimeKpis } from '../uptimeKpis';
+import { dockerUptimeFigures, uptimeStat } from '../uptimeKpis';
 import { api, type ServiceHistoryPoint, type ServiceUptimeDay } from '../../../services/api';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 
@@ -41,17 +41,17 @@ export function AgentUptimeOverview({ agentId, serviceKey, refreshKey }: AgentUp
   const notices = errors.filter((source) => !historyFailed || source !== '90일 이력');
   const retry = () => setAttempt((value) => value + 1);
 
-  // 수치와 90일 띠는 한 묶음이다(모니터 상세와 같다). 응답 시간 차트는 이 아래에 따로 둔다.
   return (
     <div className="space-y-heading">
       {/* 띠에 그릴 이력이 하나도 없으면 띠 자리가 실패를 말한다. 위에 또 쓰지 않는다. */}
       {notices.length > 0 && <UptimeFetchNotice source={notices.join(', ')} kept={Boolean(points && days)} onRetry={retry} />}
       <UptimeOverview
+        label="응답률 90일"
         loading={loading}
         name="응답률"
         error={historyFailed ? '조회 실패' : undefined}
         onRetry={retry}
-        stats={loading ? uptimeKpis({ name: '응답률' }) : uptimeKpis({ uptime24h, uptime30d, uptime90d, name: '응답률' })}
+        stat={uptimeStat(loading ? { name: '응답률' } : { uptime24h, uptime30d, uptime90d, name: '응답률' })}
         days={(days ?? []).filter((day) => day.totalChecks > 0).map((day) => ({
           date: day.date,
           uptime: day.uptimePct,

@@ -54,7 +54,7 @@ func readFigures(t *testing.T) uptimeFigures {
 	if err != nil {
 		t.Fatal(err)
 	}
-	days, err := repo.GetUptimeData("a", 90, time.Local)
+	days, err := repo.GetUptimeData("a", 90, models.KST)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,11 +71,11 @@ func figuresFromChecks(checks []models.Metric, now time.Time) uptimeFigures {
 	f.Month.ServiceID = "a"
 	var sum, timed int
 	byDay := map[string]*models.UptimeData{}
-	y, m, d := now.UTC().Date()
+	y, m, d := now.In(models.KST).Date()
 	overview := map[string]*models.ServiceUptimeSummary{}
 	for _, c := range checks {
 		ok, maintenance := c.Status == models.CheckStatusSuccess, c.MaintenanceID != ""
-		if !maintenance && !c.CheckedAt.Before(time.Date(y, m, d-90, 0, 0, 0, 0, time.Local)) {
+		if !maintenance && !hourStart(c.CheckedAt).Before(time.Date(y, m, d-90, 0, 0, 0, 0, models.KST)) {
 			o := overview[c.ServiceID]
 			if o == nil {
 				o = &models.ServiceUptimeSummary{ServiceID: c.ServiceID, ServiceName: c.ServiceID}
@@ -105,7 +105,7 @@ func figuresFromChecks(checks []models.Metric, now time.Time) uptimeFigures {
 		if c.CheckedAt.Before(now.AddDate(0, 0, -90)) {
 			continue
 		}
-		date := c.CheckedAt.In(time.Local).Format("2006-01-02")
+		date := hourStart(c.CheckedAt).In(models.KST).Format("2006-01-02")
 		day := byDay[date]
 		if day == nil {
 			day = &models.UptimeData{Date: date}

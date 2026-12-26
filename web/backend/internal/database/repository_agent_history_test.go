@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,12 +105,14 @@ func incidentLines(incidents []models.AgentIncident) []string {
 func uptimeByReading(t *testing.T, agentID, key string, days int) []models.ServiceUptimeDay {
 	t.Helper()
 	byDay := map[string]models.ServiceUptimeDay{}
-	for _, c := range historySince(t, agentID, days) {
-		if key != "" && c.key != key {
+	since := time.Now().AddDate(0, 0, -days)
+	for _, c := range historySince(t, agentID, days+1) { // it compares texts, up to a zone apart
+		if key != "" && c.key != key || c.at.Before(since) {
 			continue
 		}
-		d := byDay[c.at.Format("2006-01-02")]
-		d.Date = c.at.Format("2006-01-02")
+		date := c.at.In(models.KST).Format("2006-01-02")
+		d := byDay[date]
+		d.Date = date
 		d.TotalChecks++
 		if c.healthy {
 			d.HealthyChecks++
@@ -213,7 +216,7 @@ func TestHistoryQueriesEqualReadingEveryCheck(t *testing.T) {
 			}
 		}
 		if ago > 10*day { // agent-b stopped reporting while its service was down
-			if err := repo.UpsertServices("agent-b", now.Add(-ago), []models.AgentService{
+			if err := repo.UpsertServices("agent-b", now.Add(-ago).In(models.KST), []models.AgentService{
 				{Key: "old-open", Name: "old-open", Healthy: ago > 12*day}, {Key: "random-0", Name: "random-0", Healthy: !random[0]},
 			}); err != nil {
 				t.Fatalf("UpsertServices agent-b: %v", err)
@@ -241,8 +244,8 @@ func TestHistoryQueriesEqualReadingEveryCheck(t *testing.T) {
 		}
 	}
 
-	// A Collector whose clock is ahead, in another zone.
-	if err := repo.UpsertServices("agent-b", now.Add(5*day).In(time.FixedZone("KST", 9*3600)), []models.AgentService{
+	// A Collector whose clock is ahead (agent-b runs in another zone).
+	if err := repo.UpsertServices("agent-b", now.Add(5*day).In(models.KST), []models.AgentService{
 		{Key: "old-open", Name: "old-open"}, {Key: "random-0", Name: "random-0", Healthy: true},
 	}); err != nil {
 		t.Fatalf("UpsertServices ahead: %v", err)
@@ -260,5 +263,64 @@ func TestHistoryQueriesEqualReadingEveryCheck(t *testing.T) {
 	}
 	if len(top) != 3 || !reflect.DeepEqual(incidentLines(top), incidentLines(all[:3])) {
 		t.Fatalf("limit 3 = %v, want the newest of %v", incidentLines(top), incidentLines(all))
+	}
+}
+
+// A day runs from 00:00 to 24:00 in KST, whatever zone the Collector reports in, and the counts kept
+// from before midnight still hold after it.
+func TestContainerUptimeDaysAreKST(t *testing.T) {
+	for _, zone := range []*time.Location{time.UTC, models.KST, time.FixedZone("EST", -5*3600)} {
+		t.Run(zone.String(), func(t *testing.T) {
+			openTestDB(t)
+			t.Cleanup(func() { database.SetClockForTest(time.Now) })
+			repo := database.NewAgentRepository()
+			addAgent(t, repo, "a")
+			at := func(day, hour, minute, second int) time.Time {
+				return time.Date(2026, 12, day, hour, minute, second, 0, models.KST)
+			}
+			check := func(at time.Time, healthy bool) {
+				t.Helper()
+				if err := repo.UpsertServices("a", at.In(zone), []models.AgentService{{Key: "k", Name: "k", Healthy: healthy}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			expect := func(step string, now time.Time, want string) {
+				t.Helper()
+				database.SetClockForTest(func() time.Time { return now })
+				for name, r := range map[string]*database.AgentRepository{"same process": repo, "restarted": database.NewAgentRepository()} {
+					agent, err := r.GetAgentUptimeByDay("a", 90)
+					if err != nil {
+						t.Fatal(err)
+					}
+					service, err := r.GetServiceUptimeByDay("a", "k", 90)
+					if err != nil {
+						t.Fatal(err)
+					}
+					for query, days := range map[string][]models.ServiceUptimeDay{"agent": agent, "service": service} {
+						got := []string{}
+						for _, d := range days {
+							got = append(got, fmt.Sprintf("%s:%d/%d", d.Date[8:], d.HealthyChecks, d.TotalChecks))
+						}
+						if line := strings.Join(got, " "); line != want {
+							t.Errorf("%s, %s, %s: got %q, want %q", step, name, query, line, want)
+						}
+					}
+				}
+			}
+			check(at(23, 0, 0, 0), true)
+			check(at(23, 23, 59, 59), true)
+			check(at(24, 0, 0, 0), false)
+			check(at(24, 8, 30, 0), true)
+			expect("before midnight", at(25, 23, 50, 0), "23:2/2 24:1/2")
+			check(at(25, 23, 59, 59), true)
+			check(at(26, 0, 0, 0), true)
+			check(at(26, 0, 30, 0), false)
+			expect("after midnight", at(26, 0, 31, 0), "23:2/2 24:1/2 25:1/1 26:1/2")
+			check(at(24, 23, 59, 59), true)
+			expect("a late check for a counted day", at(26, 0, 32, 0), "23:2/2 24:2/3 25:1/1 26:1/2")
+			check(at(27, 0, 10, 0), true)
+			check(at(27, 23, 0, 0), true)
+			expect("a clock ahead", at(26, 0, 33, 0), "23:2/2 24:2/3 25:1/1 26:1/2 27:2/2")
+		})
 	}
 }

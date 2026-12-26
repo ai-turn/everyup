@@ -71,10 +71,8 @@ The other signals can keep their defaults. See [Retention](../reference/web#rete
 
 ## Time zone {#time-zone}
 
-- **Decide**: do not set `TZ` on the Web or Docker Collector container; keep the default, UTC. The screens show times in the
-  browser's time zone.
-- **Why first**: when stored times mix time zones, ongoing outages and charts no longer match what happened, and records
-  already stored do not change.
+- **Decide**: do not set `TZ` on the Web container; keep the default, UTC. The screens show times in the browser's time zone.
+- **Why first**: if you change it later, the times of records already stored and of new records no longer line up.
 
 ## Infrastructure rules to turn on {#infra-rules}
 

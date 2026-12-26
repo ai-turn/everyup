@@ -33,10 +33,10 @@ export function incidentSpans(incidents: readonly ChartIncident[], [from, to]: [
   });
 }
 
-export function incidentBands(spans: IncidentSpan[], focused?: string | null) {
+export function incidentBands(spans: IncidentSpan[]) {
   return spans.map(({ id, x1, x2, tone }) => (
     <ReferenceArea key={id} className="response-outage" x1={x1} x2={x2} ifOverflow="hidden"
-      fill={focused === id ? 'var(--crit)' : tone === 'attn' ? 'var(--attn-bg)' : 'var(--incident-band)'}
-      fillOpacity={focused === id ? 0.2 : 1} strokeOpacity={0} />
+      fill={tone === 'attn' ? 'var(--attn-bg)' : 'var(--incident-band)'}
+      fillOpacity={1} strokeOpacity={0} />
   ));
 }

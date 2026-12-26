@@ -1,6 +1,7 @@
 package database
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -10,6 +11,17 @@ import (
 )
 
 const dayFormat = "2006-01-02"
+
+// clock is the time the uptime days are read at; tests move it.
+var clock = time.Now
+
+// Days are days in KST. dayOf names the day of a time, dayStart is when a day begins.
+func dayOf(t time.Time) string { return t.In(models.KST).Format(dayFormat) }
+
+func dayStart(day string) time.Time {
+	t, _ := time.ParseInLocation(dayFormat, day, models.KST)
+	return t
+}
 
 // checkTargets is a CTE k(agent_id, key) of the services that have checks: one service, one
 // agent's (key ""), or all (agentID ""). It seeks from key to key instead of reading every check,
@@ -27,24 +39,30 @@ func checkTargets(agentID, key string) (string, []any) {
 ), k(agent_id, key) AS (SELECT agent_id, key FROM seek WHERE key IS NOT NULL)`, []any{agentID}
 }
 
-// checksByDay counts checks per day from `from`, which falls on fromDay, up to the day `to`.
-// recorded_at is text that starts with the date in the zone the Collector reported, so a day is a
-// text range. Counting a range in an index is several times faster than grouping its rows; only
+// checksByDay counts checks per day from `from` up to the day `to`. recorded_at is text that starts
+// with the date and time in the server's zone (UpsertServices), so a day is the text range between its
+// two ends written in that zone. Counting a range in an index is several times faster than grouping its rows; only
 // days ahead of the server's clock, which cannot be listed, are grouped. One statement keeps both
 // counts from the same moment.
-func checksByDay(agentID, key string, from any, fromDay, to string) (map[string]models.ServiceUptimeDay, error) {
+func checksByDay(agentID, key string, from time.Time, to string) (map[string]models.ServiceUptimeDay, error) {
 	targets, args := checkTargets(agentID, key)
-	ahead := min(to, time.Now().UTC().AddDate(0, 0, 2).Format(dayFormat))
+	text := func(t time.Time) string { return t.Local().Format("2006-01-02 15:04:05.999999999") }
+	ahead, end := min(to, nextDay(dayOf(clock()))), to
+	if to != noUpperBound {
+		end = text(dayStart(to))
+	}
 	ranges := []string{}
-	for day, start := fromDay, from; day < ahead; {
+	for day, start := dayOf(from), text(from); day < ahead; {
 		next := nextDay(day)
+		nextStart := text(dayStart(next))
 		ranges = append(ranges, "(?, ?, ?)")
-		args = append(args, day, start, next)
-		day, start = next, next
+		args = append(args, day, start, nextStart)
+		day, start = next, nextStart
 	}
 	if len(ranges) == 0 {
 		return map[string]models.ServiceUptimeDay{}, nil
 	}
+	_, offset := clock().Local().Zone()
 	rows, err := DB.Query(targets+`, d(day, lo, hi) AS (VALUES `+strings.Join(ranges, ", ")+`)
 SELECT day, SUM(total), SUM(failed) FROM (
 	SELECT d.day AS day, (
@@ -54,10 +72,10 @@ SELECT day, SUM(total), SUM(failed) FROM (
 		WHERE h.healthy = 0 AND h.agent_id = k.agent_id AND h.key = k.key AND h.recorded_at >= d.lo AND h.recorded_at < d.hi) AS failed
 	FROM k CROSS JOIN d
 	UNION ALL
-	SELECT substr(h.recorded_at, 1, 10), 1, h.healthy = 0
+	SELECT COALESCE(date(substr(h.recorded_at, 1, 19), ?), substr(h.recorded_at, 1, 10)), 1, h.healthy = 0
 	FROM k CROSS JOIN agent_service_history h INDEXED BY idx_ash_agent_key_time
 	WHERE h.agent_id = k.agent_id AND h.key = k.key AND h.recorded_at >= ? AND h.recorded_at < ?
-) GROUP BY day HAVING SUM(total) > 0`, append(args, ahead, to)...)
+) GROUP BY day HAVING SUM(total) > 0`, append(args, fmt.Sprintf("%+d seconds", 9*60*60-offset), text(dayStart(ahead)), end)...)
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +99,7 @@ const noUpperBound = "~"
 
 // GetServiceUptimeByDay returns per-day uptime percentages for up to `days` days.
 func (r *AgentRepository) GetServiceUptimeByDay(agentID, key string, days int) ([]models.ServiceUptimeDay, error) {
-	since := time.Now().AddDate(0, 0, -days)
-	byDay, err := checksByDay(agentID, key, since, since.Format(dayFormat), noUpperBound)
+	byDay, err := checksByDay(agentID, key, clock().AddDate(0, 0, -days), noUpperBound)
 	return sortedDays(byDay), err
 }
 
@@ -90,15 +107,14 @@ func (r *AgentRepository) GetServiceUptimeByDay(agentID, key string, days int) (
 // (project dashboard: 30-day uptime KPI + 90-day calendar). The server page asks every 30s for
 // millions of checks, so days that are over are counted once per process.
 func (r *AgentRepository) GetAgentUptimeByDay(agentID string, days int) ([]models.ServiceUptimeDay, error) {
-	since := time.Now().AddDate(0, 0, -days)
-	sinceDay, open := since.Format(dayFormat), openDay()
-	first := nextDay(sinceDay)
+	since := clock().AddDate(0, 0, -days)
+	first, open := nextDay(dayOf(since)), openDay()
 	if first >= open {
-		byDay, err := checksByDay(agentID, "", since, sinceDay, noUpperBound)
+		byDay, err := checksByDay(agentID, "", since, noUpperBound)
 		return sortedDays(byDay), err
 	}
 	// The window's first day is partial and moves with now; the last ones still get checks.
-	byDay, err := checksByDay(agentID, "", since, sinceDay, first)
+	byDay, err := checksByDay(agentID, "", since, first)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +122,7 @@ func (r *AgentRepository) GetAgentUptimeByDay(agentID string, days int) ([]model
 	if err != nil {
 		return nil, err
 	}
-	recent, err := checksByDay(agentID, "", open, open, noUpperBound)
+	recent, err := checksByDay(agentID, "", dayStart(open), noUpperBound)
 	if err != nil {
 		return nil, err
 	}
@@ -132,9 +148,9 @@ func nextDay(day string) string {
 	return t.AddDate(0, 0, 1).Format(dayFormat)
 }
 
-// openDay is the first day that may still get checks: yesterday in UTC, since a Collector's
-// zone can be up to 12 hours behind.
-func openDay() string { return time.Now().UTC().AddDate(0, 0, -1).Format(dayFormat) }
+// openDay is the first day that may still get checks: yesterday, since checks from just before
+// midnight arrive after it.
+func openDay() string { return dayOf(clock().AddDate(0, 0, -1)) }
 
 // closedDays holds one agent's counts for the days in [from, to).
 type closedDays struct {
@@ -156,7 +172,7 @@ func (c *closedDayCache) get(agentID, from, to string) (map[string]models.Servic
 		have = &closedDays{from: from, to: from, days: map[string]models.ServiceUptimeDay{}}
 	}
 	if have.to < to {
-		added, err := checksByDay(agentID, "", have.to, have.to, to)
+		added, err := checksByDay(agentID, "", dayStart(have.to), to)
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +196,7 @@ func (c *closedDayCache) get(agentID, from, to string) (map[string]models.Servic
 func (c *closedDayCache) forgetIfClosed(agentID string, observedAt time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if have := c.agents[agentID]; have != nil && observedAt.Format(dayFormat) < have.to {
+	if have := c.agents[agentID]; have != nil && dayOf(observedAt) < have.to {
 		delete(c.agents, agentID)
 	}
 }

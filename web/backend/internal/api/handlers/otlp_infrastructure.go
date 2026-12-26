@@ -166,9 +166,6 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 	if metric.CreatedAt.IsZero() {
 		metric.CreatedAt = time.Now()
 	}
-	// system_metrics compares created_at as text and its range queries bind local time,
-	// so every row must be written in the same (local) zone.
-	metric.CreatedAt = metric.CreatedAt.Local()
 
 	switch {
 	case len(cpuIdle) > 0:

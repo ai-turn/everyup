@@ -25,7 +25,7 @@ carousel:
     alt: EveryUp overview. Tiles at the top show ongoing outages, healthy servers, the lowest 90-day uptime, and error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the outage in red.
   - title: Uptime
     image: uptime
-    alt: Storefront uptime monitor showing 90-day uptime with 30-day and 24-hour figures below it and the days left on its certificate, followed by the 90-day check history and the outage history table.
+    alt: Storefront uptime monitor showing 90-day uptime with 30-day and 24-hour figures below it, beside the 90-day check history and the days left on its certificate, followed by the check response time chart and the outage history table.
   - title: Logs
     image: logs
     alt: App logs ordered by errors, with each app’s 24-hour error and warning counts and trend and its latest error message.

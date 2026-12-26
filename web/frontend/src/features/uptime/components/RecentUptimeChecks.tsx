@@ -18,7 +18,9 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
     : check.status === 'failure' ? [checkFailureText(check)] : [check.statusCode ? `HTTP ${check.statusCode}` : '', check.errorMessage ?? ''];
   const status = check.status === 'success' ? '정상' : '실패';
   // 화면 줄은 짧은 시각으로, 낭독은 전체 시각으로 한 번만 말한다(시각·결과를 두 번 읽던 것).
-  const result = [paused ? '정지 전 기록' : '', time, check.status === 'failure' || !check.statusCode ? status : '', ...outcome].filter(Boolean);
+  const result = [paused ? '정지 전 기록' : '', time, !check.statusCode && check.status === 'success' ? status : '', ...outcome].filter(Boolean);
+  // 막대의 색이 실패를 말한다. 까닭이 없을 때만 `실패`라고 쓴다.
+  if (check.status === 'failure' && !outcome.some(Boolean)) result.push(status);
   const said = [paused ? '정지 전 기록' : '', status, ...outcome].filter(Boolean);
   const summary = `${stale ? '이전에 불러온 기록입니다. ' : ''}최근 체크 ${checks.length}회. ${formatFullDateTime(checkedAt)}, ${said.join(', ')}`;
   const detail = check.status === 'failure' ? withRawError(summary, check.errorDetail) : summary;
@@ -42,8 +44,8 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
             className={`max-w-3 flex-1 rounded-xs ${SLOT_CLASS[item.status === 'success' ? 'ok' : 'fail']} ${slot === index ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`} />
         ))}
       </div>
-      <p className="mt-1 flex flex-wrap gap-x-3 type-caption-stack tabular-nums text-text-muted" aria-hidden="true">
-        {result.map((part) => <span key={part} className="max-w-full truncate">{part}</span>)}
+      <p className="mt-1 flex gap-x-3 type-caption-stack tabular-nums whitespace-nowrap text-text-muted" aria-hidden="true">
+        {result.map((part, at) => <span key={part} className={at === result.length - 1 ? 'min-w-0 truncate' : 'shrink-0'}>{part}</span>)}
       </p>
     </div>
     </Tooltip>

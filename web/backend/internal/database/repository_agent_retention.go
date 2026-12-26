@@ -7,7 +7,7 @@ import (
 )
 
 // ServiceHistoryRetention is fixed, not a setting: the longest window a screen shows is 90 days,
-// and the rest leaves room for day boundaries and Collector time zones.
+// and the rest leaves room for day boundaries and time zones.
 const ServiceHistoryRetention = 100 * 24 * time.Hour
 
 // deleteDueHistory seeks one service's oldest checks in idx_ash_agent_key_time. '2000-' skips
@@ -23,7 +23,7 @@ DELETE FROM agent_service_history WHERE id IN (
 // DeleteServiceHistoryBefore deletes the checks recorded before cutoff, including those of removed
 // services and disconnected Docker environments.
 func (r *AgentRepository) DeleteServiceHistoryBefore(ctx context.Context, cutoff time.Time) (int64, error) {
-	// recorded_at is text in the zone the Collector reported. No zone is more than 12 hours behind
+	// recorded_at is text in the server's zone, or in the Collector's for checks of older versions. No zone is more than 12 hours behind
 	// UTC, so text below this bound is before cutoff in every zone.
 	bound := cutoff.UTC().Add(-12 * time.Hour).Format("2006-01-02 15:04:05")
 	due, err := historyTargets()

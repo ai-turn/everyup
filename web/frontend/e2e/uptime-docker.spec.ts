@@ -63,7 +63,7 @@ for (const [path, label] of [['/uptime', '90일 이력']]) {
 // 상태 판정(일시정지·확인 대기·수집 지연)은 operationalStatus.test.ts의 dockerUptimeState가, 화면 라벨은 uptime-docker-list가 본다.
 
 // 모니터 상세와 같은 수치 묶음이다(DESIGN.md §4.7 대상 상세).
-const kpis = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: '업타임 현황', exact: true }) });
+const kpis = (page: Page) => page.getByRole('region', { name: '응답률 90일' });
 
 test('[12] Docker data sources show loading until their own requests complete', async ({ page }) => {
   const state = await seed(page); const gate = deferred();
@@ -103,4 +103,39 @@ test('a container checked by its Docker state only has no response time card, no
   await expect(page.getByRole('region', { name: '이벤트' })).toBeVisible();
   await expect(card).toHaveCount(0);
   await expect(range).toHaveCount(0);
+});
+
+test('a container outage is a band on its response chart, and its start is told once, by the outage card', async ({ page }) => {
+  const state = await seed(page);
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const event = (id: number, type: string, minutes: number, error = '') => ({ id, agentId: 'docker-host', type, targetKey: 'shop:api', time: at(minutes), createdAt: at(minutes), message: error && `http://docker-api:8080/health failed: ${error}` });
+  state.services = state.services.map((service) => ({ ...service, healthy: false, lastError: 'connection refused' }));
+  const ongoing = { agentId: 'docker-host', key: 'shop:api', serviceName: 'Docker API', startedAt: at(12), durationSec: 720, active: true };
+  state.responses.set('GET /agents/docker-host/incidents', [ongoing,
+    { ...ongoing, startedAt: at(200), endedAt: at(160), durationSec: 2400, active: false },
+    { ...ongoing, key: 'shop:other', startedAt: at(100), endedAt: at(70), durationSec: 1800, active: false }]);
+  state.responses.set(`GET ${source}/response-history`, { points: Array.from({ length: 72 }, (_, i) => ({ time: at(i * 5), latencyMs: i < 2 ? 0 : 100, uptimePct: i < 2 ? 0 : 100, total: 10 })) });
+  // Collector의 기록은 서버가 적은 장애 시작보다 조금 이르다(체크한 때와 보낸 때).
+  state.responses.set(`GET ${source}/events`, [event(3, 'alert_sent', 12.4, 'connection refused')]);
+  await page.goto(url);
+
+  const labels = page.locator('[data-chart-label]').filter({ hasText: '업타임 장애' });
+  await expect(labels).toHaveText([/40분/, /12분/]);
+  await expect(page.locator('.response-outage')).toHaveCount(2);
+  await expect(page.locator('[data-response-failed]')).toHaveClass(/text-crit-text/);
+  const main = page.getByRole('main');
+  const events = page.getByRole('region', { name: '이벤트' });
+  await expect(events).toContainText('이번 장애 말고는 이벤트가 없습니다');
+  await expect(events).toContainText('최근 0건');
+  await expect(main.getByText(/connection refused/)).toHaveCount(1);
+  // 장애 목록은 한 번 받아 함께 쓴다.
+  expect(state.requests.filter(({ path }) => path === '/agents/docker-host/incidents')).toHaveLength(1);
+
+  // 지난 장애의 시작과 원인, 복구는 그대로 남고, 건수는 보이는 줄 수다.
+  state.responses.set(`GET ${source}/events`, [event(3, 'alert_sent', 12.4, 'connection refused'), event(2, 'recovery_sent', 160), event(1, 'alert_sent', 200, 'old timeout')]);
+  await page.getByRole('button', { name: '새로고침', exact: true }).click();
+  await expect(events).toContainText('최근 2건');
+  await expect(events.getByRole('listitem')).toHaveCount(2);
+  await expect(events.getByText('응답 없음: old timeout')).toBeVisible();
+  await expect(main.getByText(/connection refused/)).toHaveCount(1);
 });

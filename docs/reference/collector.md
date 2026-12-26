@@ -107,9 +107,6 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 
 ### 일반
 
-`TZ`는 지정하지 말고 기본값인 UTC를 유지하세요. [Web과 시간대가 다르면](./web#time-zone) 진행 중인 장애와 차트의 시각이
-어긋납니다.
-
 - **`EVERYUP_AGENT_NAME`** · 기본값 `everyup-agent`\
   Docker Collector 이름. 설치기는 Web에 등록된 이름을 넣습니다.
 - **`EVERYUP_SERVICE_NAME`** · 기본값 `local-service`\

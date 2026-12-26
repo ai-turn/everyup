@@ -169,7 +169,7 @@ func (h *ServiceHandler) enrichService(service *models.Service, history []int, m
 		service.Uptime = &summary.Uptime
 	}
 	// The headline uptime is 90 days, the same figure as the detail's history bar; 24h is secondary.
-	if days, err := h.metricRepo.GetUptimeData(service.ID, 90, time.Local); err == nil {
+	if days, err := h.metricRepo.GetUptimeData(service.ID, 90, models.KST); err == nil {
 		if mean, ok := dayMeanUptime(days); ok {
 			service.Uptime90d = &mean
 			service.UptimeDays = min(len(days), 90)

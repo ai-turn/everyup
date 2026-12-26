@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { api, type Acknowledgement } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatFullDateTime } from '../../utils/incidentFormat';
-import { ackLabel, ackNote } from './ackText';
+import { ackDetail, ackLabel, ackNote } from './ackText';
 
 /** 해제는 확인한 본인과 관리자만(서버가 막는다). 데모에는 로그인이 없어 관리자로 본다. */
 function useCanWithdraw(ack?: Acknowledgement): boolean {
@@ -15,13 +15,17 @@ function useCanWithdraw(ack?: Acknowledgement): boolean {
   return Boolean(ack) && (isAdmin || (ack?.byUserId !== undefined && ack.byUserId === user?.user_id));
 }
 
-/** 머리말 조작과 상태 줄 사이에서 확인·해제 뒤 포커스를 이어 준다. */
-export function AckControl({ incidentId, ack, actionHost, actionSize, onChange }: {
+/**
+ * 맡은 사람과 확인·해제. `장애 확인`은 제목 오른쪽(actionHost)에, 나머지는 놓인 자리에 그리고, 누른 뒤 포커스를 이어 준다.
+ * `cell`은 `맡은 사람` 라벨이 있는 장애 카드의 칸이다: 이름 아래에 시각과 확인한 곳을 두고, 없으면 `없음`이다.
+ */
+export function AckControl({ incidentId, ack, actionHost, actionSize, cell = false, onChange }: {
   incidentId: number | string;
   ack?: Acknowledgement;
   actionHost: HTMLElement | null;
   /** 머리말의 32px 조작 옆이면 sm. 포털은 놓인 자리의 ControlDefaultsContext를 받지 못한다. */
   actionSize?: 'sm' | 'md';
+  cell?: boolean;
   onChange: (ack?: Acknowledgement) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -55,12 +59,21 @@ export function AckControl({ incidentId, ack, actionHost, actionSize, onChange }
 
   if (!ack) {
     return (
-      <span ref={root} className="text-text-faint">
-        {ackNote()}
+      <span ref={root} className={cell ? '' : 'text-text-faint'}>
+        {cell ? '없음' : ackNote()}
         {actionHost && createPortal(
           <Button ref={confirm} size={actionSize} loading={busy} onClick={() => void acknowledge()}><Check />장애 확인</Button>,
           actionHost,
         )}
+      </span>
+    );
+  }
+  if (cell) {
+    return (
+      <span ref={root} className="block">
+        {ack.by}
+        <Tooltip content={formatFullDateTime(ack.at)} focusable><span className="mt-intra block type-caption-stack tabular-nums text-text-muted">{ackDetail(ack)}</span></Tooltip>
+        {canWithdraw && <Button size="sm" variant="quiet" className="-ms-3" loading={busy} onClick={() => void withdraw()}>확인 해제</Button>}
       </span>
     );
   }

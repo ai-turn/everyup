@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerEvent, containerLatency, containerOutage, deployEvent, formatMetricValue } from './containerValues';
+import { containerEvent, containerLatency, containerOutage, deployEvent, formatMetricValue, withoutOngoingStart } from './containerValues';
 
 describe('containerLatency', () => {
   it('rounds Go durations to whole milliseconds', () => {
@@ -68,4 +68,18 @@ it.each([
 it('reads the host event of a Collector with its own limits', () => {
   expect(containerEvent({ type: 'alert_sent', targetKey: 'host:metrics', message: 'Host resource threshold exceeded:\nhost cpu 91.0% >= 90.0%\nhost disk 95.5% >= 95.0%' }))
     .toEqual({ label: '임계값 초과', detail: 'CPU 91.0%(기준 90.0%), 디스크 95.5%(기준 95.0%)' });
+});
+
+it('leaves out only the start that the outage card already tells', () => {
+  const event = (type: string, minute: number) => ({ id: minute, agentId: 'a', type, time: `2026-12-25T10:${minute}:00Z`, createdAt: '' });
+  const incident = (startedAt: string, endedAt?: string) => ({ key: 'k', serviceName: 'k', durationSec: 0, startedAt, endedAt, active: !endedAt });
+  const past = incident('2026-12-25T10:10:00Z', '2026-12-25T10:20:00Z');
+  const ongoing = incident('2026-12-25T10:50:00Z');
+  // 새것부터. 배포가 장애 시작보다 나중이어도 찾는다.
+  const events = [event('deploy', 55), event('alert_sent', 49), event('recovery_sent', 20), event('alert_sent', 10)];
+  expect(withoutOngoingStart(events, [ongoing, past]).map(({ id }) => id)).toEqual([55, 20, 10]);
+  expect(withoutOngoingStart(events, [past])).toEqual(events);
+  // 이번 장애의 기록이 아직 오지 않았으면 지난 장애의 것을 빼지 않는다.
+  expect(withoutOngoingStart(events.slice(2), [ongoing, past])).toEqual(events.slice(2));
+  expect(withoutOngoingStart(events.slice(3), [ongoing, past])).toEqual(events.slice(3));
 });

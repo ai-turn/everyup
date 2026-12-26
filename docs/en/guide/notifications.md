@@ -347,18 +347,18 @@ even if individual requests cross a threshold.
 ## Acknowledging an outage {#acknowledge}
 
 **장애 확인** (Acknowledge) tells the team that someone has taken an open outage. Click **장애 확인** to the right of an
-uptime monitor's title: the page then shows
-`김민준이 12:41에 확인` (“Kim Minjun acknowledged at 12:41”) and the outage's [repeat alerts](#repeat) stop.
+uptime monitor's title: your name and `12:41, 화면에서` (“12:41, on screen”) then appear under **맡은 사람** (Assignee), and the outage's [repeat alerts](#repeat) stop.
 The **장애 이력** (Outage history) keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
 without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **살펴볼 서버** (Servers to check)
 list shows `맡은 사람 없음` (no one on it) or `<name> 확인`. Acknowledge from the monitor page.
 
-While an outage is open, the monitor page shows **이번 장애의 기록** (This outage's record) above the outage history:
-the start (with its cause), each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
+While an outage is open, a card at the top of the monitor page shows how long it has lasted and since when, its cause,
+the last alert sent, and who is on it. Channels that could not be reached are listed under **알림** (Alerts). Select
+**기록 N건 보기** (Show N records) for the full record: the start, each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
 from where, the acknowledgement notice, and the recovery, one line each in time order. There is nothing to set up.
 
-![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-light.webp){.only-light width=713 height=470}
-![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the status line shows 장애 6분째 (down for 6 minutes) and 맡은 사람 없음 (no one on it). Below are the outage duration, the last healthy response and the failure reason, and 이번 장애의 기록 (This outage) shows the start and the alert sent to Ops Telegram and #incidents Slack.](/images/guide/incident-ack-dark.webp){.only-dark width=713 height=470}
+![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-light.webp){.only-light width=969 height=260}
+![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-dark.webp){.only-dark width=969 height=260}
 
 - **Read-only accounts can acknowledge** ([Users and roles](./users-roles)).
   An acknowledgement made with an API token is recorded as `토큰 <name>` (token &lt;name&gt;).
@@ -397,7 +397,7 @@ acknowledges, open the folded **반복 알림** (Repeat alerts) section in step 
 
 The folded line reads `확인할 때까지 10분마다, 최대 6회` (“every 10 minutes until acknowledged, at most 6”) or `끔` (off).
 A repeat is the first message with `반복 2/6, 확인 안 됨` (“repeat 2/6, not acknowledged”) in front, sent to the same channels.
-On the monitor page, expand **모니터 정보** (Monitor info): **반복 알림** (Repeat alerts) reads `10분마다, 2/6회 보냄` (“every 10 minutes, 2/6 sent”).
+During an outage, **알림** (Alerts) on the monitor page reads `10분마다, 2/6회 보냄` (“every 10 minutes, 2/6 sent”).
 
 Repeats stop when any of these happens:
 

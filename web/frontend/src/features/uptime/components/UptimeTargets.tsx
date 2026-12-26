@@ -7,7 +7,7 @@ import { formatDuration, formatFullDateTime } from '../../../utils/incidentForma
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { CELL_SECONDARY, HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { checkHistoryNote, ongoingOutage, uptimeState } from '../uptimeState';
-import { formatUptimePair, latencyText, MONITOR_TYPE_LABEL, monitorAddress as address, uptimeText } from '../monitorKind';
+import { formatUptimePair, latencyText, monitorAddress as address, uptimeText } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
 import { UptimeTargetCard } from './UptimeTargetCard';
@@ -62,17 +62,6 @@ function CheckHistory({ monitor, error }: { monitor: UptimeMonitor; error: boole
   return <RecentUptimeChecks metrics={monitor.recentChecks} paused={!monitor.isActive} stale={error} signal={monitor.type === 'push'} />;
 }
 
-// 방식 이름에 덧붙이는 설명은 마우스 힌트로만 둔다. 같은 값(기대 상태 코드)은 상세 머리말에 있어 행마다 Tab 지점을 늘리지 않는다.
-function CheckMethod({ monitor }: { monitor: UptimeMonitor }) {
-  const tip = {
-    http: `HTTP, 기대 상태 코드 ${monitor.expectedStatus}${monitor.keyword ? `, 키워드 ${monitor.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}` : ''}`,
-    tcp: 'TCP 연결 확인', icmp: 'Ping 응답 확인', push: '정기 작업이 보내는 신호를 기다립니다',
-  }[monitor.type];
-  return <Tooltip content={tip}>
-    <span className="type-caption text-text-muted">{MONITOR_TYPE_LABEL[monitor.type]}</span>
-  </Tooltip>;
-}
-
 export function UptimeTargets(props: Props) {
   const { view, error, returnTo, hrefFor } = props;
   // 읽기 전용 계정에게는 행의 일시정지·재개와 카드 선택을 두지 않는다(DESIGN.md §4.11). 눌러도 서버가 막는 조작이 켜져 보였다.
@@ -110,8 +99,6 @@ export function UptimeTargets(props: Props) {
           <dl className="grid grid-cols-2 gap-3 type-caption text-text-muted">
             <div className="space-y-intra"><dt>업타임 · 90일</dt><dd className="type-stat tabular-nums text-text"><UptimePair monitor={monitor} /></dd></div>
             <div className="space-y-intra"><dt>평균 응답 · 24시간</dt><dd className="type-stat tabular-nums text-text"><Latency monitor={monitor} error={error} /></dd></div>
-            <div className="space-y-intra"><dt>방식</dt><dd className="type-label text-text">{MONITOR_TYPE_LABEL[monitor.type]}</dd></div>
-            <div className="space-y-intra"><dt>확인 주기</dt><dd className="type-label tabular-nums text-text">{formatDuration(monitor.interval, { exact: true })}</dd></div>
           </dl>
           <div className="space-y-label">
             <p className="type-caption text-text-muted">최근 체크{monitor.recentChecks?.length ? ` · ${Math.min(monitor.recentChecks.length, 10)}회` : ''}</p>
@@ -130,7 +117,7 @@ export function UptimeTargets(props: Props) {
 
   // 열은 중요한 순서로 한 단계씩 접힌다(업타임 @xl → 최근 체크 @2xl → 평균 응답 @3xl). 접힌 값은 이름 아래 줄로 간다.
   // 이전에는 다섯 열이 @3xl 한 지점에서 함께 사라졌다. @lg 미만(1열)에서는 상태 열도 이름 줄 오른쪽으로 접고, 행은 세 줄이다:
-  // 이름·상태 / 체크 주소 / 업타임·응답. 방식·확인 주기와 최근 체크는 상세가 말한다(2026-12-18: 다섯 줄이 쌓여 390px에 대상 하나만 읽혔다).
+  // 이름·상태 / 체크 주소 / 업타임·응답. 넓으면 이름과 주소 두 줄이다. 방식과 확인 주기는 상세가 말한다.
   return <div className="@container table-bleed">
     <table aria-label="업타임 모니터" className="w-full table-fixed border-b border-border text-left type-control">
       <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
@@ -155,9 +142,8 @@ export function UptimeTargets(props: Props) {
               <div className="shrink-0 text-right @lg:hidden"><MonitorStatus monitor={monitor} error={error} /></div>
             </div>
             <Tooltip content={address(monitor)} overflow><p className={`${CELL_SECONDARY} truncate text-text-muted ${monitor.type === 'push' ? '' : 'font-mono'}`}>{address(monitor)}</p></Tooltip>
-            <div className="mt-2 space-y-label">
-              <p className="flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted">
-                <span className="whitespace-nowrap @max-lg:hidden"><CheckMethod monitor={monitor} /> · 확인 주기 {formatDuration(monitor.interval, { exact: true })}</span>
+            <div className={`mt-2 space-y-label ${monitor.type === 'push' ? '@2xl:hidden' : '@3xl:hidden'}`}>
+              <p className={`flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted ${monitor.type === 'push' ? '@xl:hidden' : ''}`}>
                 <span className="whitespace-nowrap @xl:hidden">업타임 {uptimeText(monitor)}</span>
                 {monitor.type !== 'push' && <span className="whitespace-nowrap @3xl:hidden">응답 {latencyText(monitor)}</span>}
               </p>

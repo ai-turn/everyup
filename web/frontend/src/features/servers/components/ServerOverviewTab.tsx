@@ -12,8 +12,7 @@ import { agentSummary, ATTENTION_STATUS, directSummary, errorFigure, useRecentRe
 import { errorTrend, TREND_MS, useTrendBuckets, type TrendSource } from '../../api-requests/errorTrend';
 import { ATTENTION_ERROR_RATE } from '../../api-requests/requestInsights';
 import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
-import { byContainerState, containerCounts, containerTone } from '../../docker/containerValues';
-import { StatusShape } from '../../../components/common/StatusShape';
+import { byContainerState, containerCounts } from '../../docker/containerValues';
 import { containerStatusColumns } from '../../docker/containerColumns';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
 import { containerPath } from '../../docker/dockerPaths';
@@ -114,12 +113,8 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
         <div className="space-y-label">
         <ResourceTable rows={lines} rowKey={(line) => line.kind === 'app' ? `app:${line.app.id}` : line.container.key} ariaLabel={`${title} 요약`} columns={[
           { key: 'name', label: apps.length ? '이름' : '컨테이너', className: '@4xl:w-76', render: (line) => line.kind === 'app'
-            ? <Link data-row-link to={appPath(row.server.id, line.app.id)} className="flex min-w-0 items-baseline gap-2 wrap-anywhere type-label text-text">
-                <StatusShape tone={appSummary(row, line.app, false).status.tone} />{line.app.name}
-              </Link>
-            : <Link data-row-link to={containerPath(row.server.id, line.container.key)} className="flex min-w-0 items-baseline gap-2 wrap-anywhere type-label text-text">
-                <StatusShape tone={containerTone(line.container)} />{line.container.name}
-              </Link> },
+            ? <Link data-row-link to={appPath(row.server.id, line.app.id)} className="block wrap-anywhere type-label text-text">{line.app.name}</Link>
+            : <Link data-row-link to={containerPath(row.server.id, line.container.key)} className="block wrap-anywhere type-label text-text">{line.container.name}</Link> },
           ...containerStatusColumns<TargetLine>(line => line.kind === 'container' ? line.container : undefined, line => {
             if (line.kind === 'container') return <DockerUptimeStatus service={line.container} />;
             const { tone, label } = appSummary(row, line.app, false).status;
@@ -213,8 +208,8 @@ function UptimeCard({ row, refreshToken }: { row: ServerRow; refreshToken: numbe
   const detail = uptime === undefined ? capabilityUnverified(row, 'uptime') ? '확인 불가' : '아직 체크 기록 없음'
     : [uptime24h !== undefined ? `24시간 ${uptimeFigure(uptime24h)}%` : null, several ? `${monitorIds.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개';
   return (
-    <UptimeOverview compact="업타임 90일" days={days} loading={loading} error={error}
-      stats={[{ label: '업타임 · 90일', to: serverPath(row.server.id, 'uptime'), ...(uptime === undefined ? { value: '-' } : { value: uptimeFigure(uptime), unit: '%' }), detail }]}
+    <UptimeOverview label="업타임 90일" days={days} loading={loading} error={error}
+      stat={{ label: '업타임 · 90일', to: serverPath(row.server.id, 'uptime'), ...(uptime === undefined ? { value: '-' } : { value: uptimeFigure(uptime), unit: '%' }), detail }}
       onRetry={() => { setLoading(true); setError(undefined); setAttempt((n) => n + 1); }} />
   );
 }
@@ -302,11 +297,11 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const banner = incident ? [<IncidentBanners key="incidents" issues={issues} />] : [];
   const uptimeCards = [
     ...(row.targets.monitors.length > 0 ? [<UptimeCard key="uptime" row={row} refreshToken={refreshToken} />] : []),
-    ...(hasDockerHistory ? [<UptimeOverview key="containers" compact="컨테이너 응답률 90일" name="응답률" days={dockerHistory.days} loading={dockerHistory.loading && !dockerHistory.error}
+    ...(hasDockerHistory ? [<UptimeOverview key="containers" label="컨테이너 응답률 90일" name="응답률" days={dockerHistory.days} loading={dockerHistory.loading && !dockerHistory.error}
       error={dockerHistory.error} retrying={dockerHistory.loading} onRetry={dockerHistory.retry}
-      stats={[{ label: '컨테이너 응답률 · 90일', to: serverPath(row.server.id, 'containers'),
+      stat={{ label: '컨테이너 응답률 · 90일', to: serverPath(row.server.id, 'containers'),
         value: dockerHistory.uptime90d == null ? '-' : uptimeFigure(dockerHistory.uptime90d), unit: dockerHistory.uptime90d == null ? undefined : '%',
-        detail: dockerHistory.error ? '확인 불가' : dockerHistory.loading ? '불러오는 중' : row.containersUnknown ? undefined : `컨테이너 ${row.targets.containers.length}개` }]} />] : []),
+        detail: dockerHistory.error ? '확인 불가' : dockerHistory.loading ? '불러오는 중' : row.containersUnknown ? undefined : `컨테이너 ${row.targets.containers.length}개` }} />] : []),
   ];
   const kpi = [
     // 둘이면 넓은 화면에서 한 줄에 반씩 놓는다. 쌓으면 컨테이너 표가 첫 화면 밖으로 밀린다.
