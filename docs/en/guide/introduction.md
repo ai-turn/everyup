@@ -11,7 +11,7 @@ set of tools, collects logs, traces, and metrics from your apps and sends them t
 | --- | --- | --- |
 | **Web** | Dashboard, uptime checks, OTLP reception, alert rules, notification channels, history | Your dashboard server |
 | **OpenTelemetry SDK** | Sends app logs, traces, and metrics directly to Web | Each app |
-| **Standard OpenTelemetry Collector** | Sends server CPU, memory, disk, and network to Web | Each server you monitor |
+| **Standard OpenTelemetry Collector** | Sends server CPU, memory, disk, network, and server logs to Web | Each server you monitor |
 | **Docker Collector** (optional) | Collects container state, logs, and host metrics without changing your apps | Each Docker host you monitor |
 
 ![The EveryUp overview. Three tiles show 2 ongoing outages, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
@@ -30,11 +30,11 @@ own page. Overview and alerts cover both paths per server.
 | Feature | What you can inspect | Required setup |
 | --- | --- | --- |
 | Overview | Active outages, check response times, uptime monitors, servers to look at, recent incidents | Connect monitoring targets |
-| Uptime | Web address, port, and ping checks and heartbeats from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
+| Uptime | Web address, port (SMB, Remote Desktop, SSH, and more), and ping checks and heartbeats from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
 | API response times and traces | Request count, error rate, response time trends, spans | [Connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel) or the [eBPF Observer](./ebpf-observer) installed with the Docker Collector |
 | API status | Request method, path, and status code parsed from access logs | App or proxy access-log output on a server with a Docker Collector |
 | Header and body capture | Request details and captured bodies | [Language-specific instrumentation](./otel-instrumentation). Automatic body capture is opt-in for Node.js. |
-| Logs | Error and warning trends, recurring messages, search | Export OTLP logs directly or collect stdout/stderr with the Docker Collector |
+| Logs | Error and warning trends, recurring messages, search | Export OTLP logs from the app, [connect server logs](./monitoring-setup#server-logs) (log files, systemd, Windows Event Log), or collect stdout/stderr with the Docker Collector |
 | Application metrics | Values and trends for metrics your app exports | Configure OTLP metric export in the app or an OpenTelemetry Collector |
 | Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
 | Container state | Discovered containers, their running state and check results | Enable the Docker Collector's container state collection |
@@ -58,6 +58,7 @@ Pick a theme by expanding **테마** (Theme) in **환경 설정** (Settings) ›
 | Web address, port, and ping check results and response times | Uptime monitor checks run by Web |
 | App logs, traces, metrics | App OpenTelemetry SDK → Web OTLP Endpoint |
 | Host CPU, memory, disk, network | Standard OpenTelemetry Collector |
+| Log files, systemd, Windows Event Log | Standard OpenTelemetry Collector |
 
 Direct connections install no EveryUp component on the target server. Web connects to uptime monitor
 targets itself, so the dashboard server must be able to reach the target address.

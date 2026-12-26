@@ -81,6 +81,7 @@ capabilities you need. On the **서버** (Servers) screen, open a server and use
 | Data | Tab and button |
 | --- | --- |
 | An app's API requests and traces, logs, and metrics | **API 요청** (API requests), **로그** (Logs), or **메트릭** (Metrics) tab › **앱 연결** (Connect app) |
+| [Server logs](./monitoring-setup#server-logs) (log files, systemd, Windows Event Log) | **로그** (Logs) tab › **앱 연결** (Connect app) › **로그 파일 · 시스템 로그** (Log files · system logs) |
 | Server resources | **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
 The same buttons on the server's **개요** (Overview) tab open the same dialogs. **앱 연결** (Connect app) walks
