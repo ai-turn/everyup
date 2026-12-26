@@ -215,6 +215,9 @@ networks:
     name: everyup-monitoring
 `)
 	if automaticTracing {
+		// OBI also attaches to every child of a process it already traces, so excluding the Collector has
+		// no effect unless its parents (containerd-shim, systemd) are excluded too. Probes on Docker itself
+		// would show nothing and only put the server at risk.
 		compose.WriteString(`
 configs:
   everyup-obi-config:
@@ -225,6 +228,10 @@ configs:
             containers_only: true
         exclude_instrument:
           - exe_path: "*everyup-agent*"
+          - exe_path: "*containerd*"
+          - exe_path: "*/dockerd"
+          - exe_path: "*/docker-proxy"
+          - exe_path: "*/systemd"
         exclude_otel_instrumented_services: true
 `)
 	}
