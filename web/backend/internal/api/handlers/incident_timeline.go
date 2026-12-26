@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/checker"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -28,15 +29,18 @@ type timelineEvent struct {
 const sendGap = 10 * time.Second
 
 // deliveryKind tells a first alert, a repeat, the recovery alert and the acknowledgement notice
-// apart. Recoveries and notices are sent as info; a notice's note names the acknowledgement.
+// apart. Recoveries and notices are sent as info, and so is every alert of an info rule: the note of a
+// first alert or a repeat is read first. A notice's note names the acknowledgement.
 func deliveryKind(d database.Delivery) string {
 	switch {
+	case strings.HasPrefix(d.Note, "반복"):
+		return "repeat"
+	case strings.HasPrefix(d.Note, alerter.NoteFirst):
+		return "alert"
 	case d.Severity == string(models.AlertSeverityInfo) && strings.Contains(d.Note, "확인"):
 		return "notice"
 	case d.Severity == string(models.AlertSeverityInfo):
 		return "recovery"
-	case strings.HasPrefix(d.Note, "반복"):
-		return "repeat"
 	}
 	return "alert"
 }

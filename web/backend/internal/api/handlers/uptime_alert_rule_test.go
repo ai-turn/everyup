@@ -71,7 +71,7 @@ func TestUptimeMonitorCreate_AlertOnDown(t *testing.T) {
 		if *r.ServiceID != withAlert {
 			t.Errorf("rule for unexpected monitor %s", *r.ServiceID)
 		}
-		if r.Name != "db 다운" || r.Type != "service" || r.Metric != "http_status" || r.Operator != "gte" ||
+		if r.Name != "db 장애" || r.Type != "service" || r.Metric != "http_status" || r.Operator != "gte" ||
 			r.Threshold != 400 || r.Duration != 3 || r.Severity != "critical" || !r.IsEnabled || len(r.ChannelIDs) != 0 {
 			t.Errorf("unexpected down rule: %+v", r)
 		}
@@ -128,7 +128,7 @@ func TestUptimeMonitorDelete_RemovesItsRules(t *testing.T) {
 		}
 		names[r.Name] = true
 	}
-	if !names["cache 다운"] || !names["all down"] {
+	if !names["cache 장애"] || !names["all down"] {
 		t.Fatalf("unrelated rules were deleted: %v (kept monitor %s)", names, kept)
 	}
 }

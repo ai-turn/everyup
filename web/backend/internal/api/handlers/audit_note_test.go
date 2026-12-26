@@ -54,7 +54,7 @@ func TestAuditCSV_NoteAndTokenOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	// New columns go last: scripts read the old ones by position.
-	if got, want := strings.Join(rows[0], ","), "\uFEFF시각,주체 유형,누가,종류,동작,대상,대상 ID,변경,IP,Trace ID,보충,토큰을 만든 사람"; got != want {
+	if got, want := strings.Join(rows[0], ","), "\uFEFF시각,주체 유형,사용자,종류,동작,대상,대상 ID,변경,IP,Trace ID,비고,토큰을 만든 사람"; got != want {
 		t.Fatalf("header = %s\nwant     %s", got, want)
 	}
 	rows = rows[1:]

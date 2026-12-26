@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -43,33 +42,8 @@ func ParseAckLinkID(s string) (id int64, breach bool, ok bool) {
 	return id, breach, err == nil && id > 0
 }
 
-// SubjectParticle is the Korean subject particle for name: "김민준" → "이", "박지호" → "가".
-// A Latin name is judged by its last letter as Korean speakers read it ("admin" → "이",
-// "ci-deploy" → "가"); anything else falls back to "이".
-func SubjectParticle(name string) string {
-	r, _ := utf8.DecodeLastRuneInString(name)
-	switch {
-	case r >= 0xAC00 && r <= 0xD7A3: // precomposed Hangul syllable: (r-0xAC00)%28 is the final consonant
-		if (r-0xAC00)%28 == 0 {
-			return "가"
-		}
-		return "이"
-	case r >= '0' && r <= '9':
-		// 영 일 이 삼 사 오 육 칠 팔 구: 2, 4, 5, 9 end in a vowel.
-		if r == '2' || r == '4' || r == '5' || r == '9' {
-			return "가"
-		}
-		return "이"
-	}
-	switch r | 0x20 { // ASCII lower case
-	case 'a', 'e', 'i', 'o', 'u', 'y', 'w':
-		return "가"
-	}
-	return "이"
-}
-
 // gateBreach ties a resource or request rule alert to its breach so it can be acknowledged. A
-// firing alert opens (or reuses) the breach and gets its 확인하기 link; it returns false when the
+// firing alert opens (or reuses) the breach and gets its 확인 처리 link; it returns false when the
 // breach is already acknowledged, which silences the cooldown re-alerts until recovery. A recovery
 // closes the breach. A database error never drops an alert.
 func gateBreach(n *Notification, targetID string) bool {
@@ -97,10 +71,10 @@ func gateBreach(n *Notification, targetID string) bool {
 	return true
 }
 
-// ackNotice is the one-time "<name>이 확인했습니다" message sent to the channels that got the alert.
+// ackNotice is the one-time "<name> 님이 장애를 확인 처리했습니다" message sent to the channels that got the alert.
 func ackNotice(base Notification, actor, note string, at time.Time) Notification {
 	n := base
-	n.Message = fmt.Sprintf("%s%s 확인했습니다", actor, SubjectParticle(actor))
+	n.Message = actor + " 님이 장애를 확인 처리했습니다"
 	n.Criterion = ""
 	n.Severity = string(models.AlertSeverityInfo)
 	n.Note = note
@@ -159,7 +133,7 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 		}
 		o := ackNote{f: *f, note: NoteAcknowledged, repeating: f.repeat && f.stopped == ""}
 		if o.repeating {
-			o.note = stopNote(actor+" 확인으로 중지", f)
+			o.note = stopNote(actor+" 님의 확인 처리로 반복 알림 중지", f)
 		}
 		// Repeats that are off or used up stay so when the acknowledgement is withdrawn. A restored firing is
 		// off: it has no message to repeat.

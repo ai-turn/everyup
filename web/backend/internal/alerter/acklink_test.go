@@ -7,7 +7,7 @@ import (
 	"github.com/aiturn/everyup/internal/config"
 )
 
-// The 확인하기 link points at the login-required page under EVERYUP_PUBLIC_URL and carries only
+// The 확인 처리 link points at the login-required page under EVERYUP_PUBLIC_URL and carries only
 // the ID. Recoveries and alerts without an outage get none, and nothing without a public URL.
 func TestAckLink(t *testing.T) {
 	t.Setenv("EVERYUP_PUBLIC_URL", "https://up.example.com/")
@@ -19,7 +19,7 @@ func TestAckLink(t *testing.T) {
 	if got := ackLink(n); got != want {
 		t.Fatalf("ackLink = %q", got)
 	}
-	if !strings.Contains(plainText(n, 0, nil), "확인하기: "+want) {
+	if !strings.Contains(plainText(n, 0, nil), "확인 처리: "+want) {
 		t.Fatalf("plain text lacks the link:\n%s", plainText(n, 0, nil))
 	}
 	if p := buildWebhookPayload(n); p.AckURL != want {

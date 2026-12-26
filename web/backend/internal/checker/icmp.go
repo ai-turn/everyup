@@ -20,7 +20,7 @@ import (
 // raw socket error (docs/guide/uptime-monitors.md "Ping 권한" quotes them).
 const (
 	PingNotPermittedMessage = "Ping을 보낼 권한이 없습니다. 커널 설정 net.ipv4.ping_group_range에 컨테이너 그룹을 허용하세요"
-	PingUnsupportedMessage  = "이 환경에서는 Ping을 보낼 수 없습니다. 운영체제가 권한 없는 ICMP 소켓을 지원하지 않습니다"
+	PingUnsupportedMessage  = "이 환경에서는 Ping을 보낼 수 없습니다. 운영체제가 관리자 권한 없이 여는 ICMP 소켓을 지원하지 않습니다"
 )
 
 // pingUnsupported reports a socket error meaning the OS offers no unprivileged ICMP socket at all.

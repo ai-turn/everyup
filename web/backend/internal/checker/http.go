@@ -91,7 +91,7 @@ func (c *HTTPChecker) Check(config *models.HTTPConfig) *CheckResult {
 	if config.Keyword != "" {
 		data, err := io.ReadAll(io.LimitReader(resp.Body, keywordReadLimit))
 		if err != nil {
-			return result.failWith("응답 본문을 읽지 못했습니다. "+describeError(err, timeout), err)
+			return result.failWith("응답 바디를 읽지 못했습니다. "+describeError(err, timeout), err)
 		}
 		if msg := keywordFailure(string(data), config); msg != "" {
 			return result.failWith(msg, nil)
@@ -111,12 +111,12 @@ func keywordFailure(body string, config *models.HTTPConfig) string {
 	found := strings.Contains(haystack, needle)
 	if config.KeywordMode == models.KeywordModeAbsent {
 		if found {
-			return fmt.Sprintf("응답 본문에 금지 키워드 %q가 있습니다", config.Keyword)
+			return fmt.Sprintf("응답 바디에 없어야 할 %q 키워드가 있습니다", config.Keyword)
 		}
 		return ""
 	}
 	if !found {
-		return fmt.Sprintf("응답 본문에 키워드 %q가 없습니다", config.Keyword)
+		return fmt.Sprintf("응답 바디에 %q 키워드가 없습니다", config.Keyword)
 	}
 	return ""
 }

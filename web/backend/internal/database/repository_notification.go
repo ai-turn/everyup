@@ -190,12 +190,14 @@ func (r *NotificationRepository) GetHealth(days int) (map[string]*models.Notific
 		}
 	}
 
+	// A rule without channels sends to every channel.
 	ruleRows, err := DB.Query(`
-		SELECT arc.channel_id, COUNT(DISTINCT arc.rule_id)
-		FROM alert_rule_channels arc
-		JOIN alert_rules ar ON ar.id = arc.rule_id
-		WHERE ar.is_enabled = 1
-		GROUP BY arc.channel_id
+		SELECT c.id, COUNT(*)
+		FROM notification_channels c
+		JOIN alert_rules ar ON ar.is_enabled = 1
+			AND (EXISTS (SELECT 1 FROM alert_rule_channels arc WHERE arc.rule_id = ar.id AND arc.channel_id = c.id)
+				OR NOT EXISTS (SELECT 1 FROM alert_rule_channels arc WHERE arc.rule_id = ar.id))
+		GROUP BY c.id
 	`)
 	if err != nil {
 		return nil, err

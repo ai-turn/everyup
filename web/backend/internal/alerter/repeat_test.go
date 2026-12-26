@@ -25,7 +25,7 @@ func setupRepeat(t *testing.T, interval, max int) (*ServiceRuleEvaluator, *[]Not
 	}
 	serviceID := "mon-1"
 	if err := database.NewAlertRuleRepository().Create(&models.AlertRule{
-		ID: "r-down", Name: "결제 API 다운", Type: models.AlertRuleTypeService, ServiceID: &serviceID,
+		ID: "r-down", Name: "결제 API 장애", Type: models.AlertRuleTypeService, ServiceID: &serviceID,
 		Metric: models.AlertMetricHTTPStatus, Operator: models.AlertOperatorGTE, Threshold: 400, Duration: 1,
 		Severity: models.AlertSeverityCritical, IsEnabled: true, RepeatInterval: interval, RepeatMax: max,
 		CreatedAt: now, UpdatedAt: now,
@@ -42,7 +42,7 @@ func setupRepeat(t *testing.T, interval, max int) (*ServiceRuleEvaluator, *[]Not
 	return e, &sent
 }
 
-// An unacknowledged outage is resent every interval with "반복 n/m, 확인 안 됨" in front, up to the
+// An unacknowledged outage is resent every interval with "반복 알림 n/m, 아직 확인한 사람 없음" under the sentence, up to the
 // maximum; the first alert links to the outage and the history notes say which send it was.
 func TestRepeat_UntilMax(t *testing.T) {
 	e, sent := setupRepeat(t, 600, 2)
@@ -59,7 +59,7 @@ func TestRepeat_UntilMax(t *testing.T) {
 		t.Fatalf("sends = %d, want first + 2 repeats", len(*sent))
 	}
 	r := (*sent)[2]
-	if !strings.HasPrefix(r.Message, "반복 2/2, 확인 안 됨\n") || r.Note != "반복 2/2, 최대 횟수 도달" || r.AckID != (*sent)[0].AckID {
+	if r.Message != (*sent)[0].Message+"\n반복 알림 2/2, 아직 확인한 사람 없음" || r.Note != "반복 2/2, 최대 횟수 도달" || r.AckID != (*sent)[0].AckID {
 		t.Fatalf("repeat = %q note=%q", r.Message, r.Note)
 	}
 	if st := e.RepeatStateFor("mon-1"); st == nil || st.Sent != 2 || st.Stopped != stopMax || st.IntervalSec != 600 {
@@ -88,7 +88,7 @@ func TestRepeat_StopsOnAck(t *testing.T) {
 		t.Fatalf("sends = %d, want first + repeat + notice", len(*sent))
 	}
 	notice := (*sent)[2]
-	if notice.Message != "박지호가 확인했습니다" || notice.AckID != "" || notice.Note != "박지호 확인으로 중지 (반복 1 뒤)" || buildWebhookPayload(notice).Status != "acknowledged" {
+	if notice.Message != "박지호 님이 장애를 확인 처리했습니다" || notice.AckID != "" || notice.Note != "박지호 님의 확인 처리로 반복 알림 중지 (1회 발송)" || buildWebhookPayload(notice).Status != "acknowledged" {
 		t.Fatalf("notice = %q note=%q", notice.Message, notice.Note)
 	}
 	e.repeatDue(start.Add(30 * time.Minute))
@@ -99,7 +99,7 @@ func TestRepeat_StopsOnAck(t *testing.T) {
 	_ = database.NewIncidentRepository().Unacknowledge(open.ID, false)
 	e.Unacknowledged(open)
 	e.repeatDue(time.Now().Add(11 * time.Minute))
-	if len(*sent) != 4 || !strings.HasPrefix((*sent)[3].Message, "반복 2, 확인 안 됨") {
+	if len(*sent) != 4 || !strings.HasSuffix((*sent)[3].Message, "\n반복 알림 2회째, 아직 확인한 사람 없음") {
 		t.Fatalf("after unack: %d sends, last %q", len(*sent), (*sent)[len(*sent)-1].Message)
 	}
 }
@@ -149,16 +149,6 @@ func TestRepeat_StopsWhenOffOrMaintenance(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
-
-func TestSubjectParticle(t *testing.T) {
-	for name, want := range map[string]string{
-		"김민준": "이", "박지호": "가", "admin": "이", "토큰 ci-deploy": "가", "Mike": "가", "ops2": "가", "web1": "이", "": "이",
-	} {
-		if got := SubjectParticle(name); got != want {
-			t.Errorf("SubjectParticle(%q) = %q, want %q", name, got, want)
-		}
-	}
-}
 
 // An acknowledged resource breach stays quiet on its cooldown re-alerts and reopens fresh after
 // recovery.
@@ -221,7 +211,7 @@ func TestRepeat_StopReasonsInHistory(t *testing.T) {
 	e.Evaluate(time.Now(), "mon-1", "결제 API", 503, 10, false, nil, "")
 	e.repeatDue(time.Now().Add(11 * time.Minute))
 	e.Evaluate(time.Now(), "mon-1", "결제 API", 200, 10, true, nil, "")
-	if last := (*sent)[len(*sent)-1]; !last.Recovered || last.Note != "복구로 중지 (반복 1/6 뒤)" {
+	if last := (*sent)[len(*sent)-1]; !last.Recovered || last.Note != "복구되어 반복 알림 중지 (1/6회 발송)" {
 		t.Fatalf("recovery note = %q", last.Note)
 	}
 
@@ -237,7 +227,7 @@ func TestRepeat_StopReasonsInHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.repeatDue(now.Add(11 * time.Minute))
-	if got := noteOf(t, row); got != "최초, 점검으로 중지" {
+	if got := noteOf(t, row); got != "최초, 점검 시작으로 반복 알림 중지" {
 		t.Fatalf("maintenance note = %q", got)
 	}
 
@@ -249,7 +239,7 @@ func TestRepeat_StopReasonsInHistory(t *testing.T) {
 	row = sentRow(t, time.Now().Add(time.Second))
 	open, _ := database.NewIncidentRepository().OpenForService("mon-1")
 	e.Acknowledged(open, "박지호")
-	if got := noteOf(t, row); got != "최초, 박지호 확인으로 중지" {
+	if got := noteOf(t, row); got != "최초, 박지호 님의 확인 처리로 반복 알림 중지" {
 		t.Fatalf("silent ack note = %q", got)
 	}
 }
@@ -289,7 +279,7 @@ func TestAcknowledged_TellsEveryAlertedChannelOnce(t *testing.T) {
 		createRule(t, models.AlertRule{ID: id, Type: models.AlertRuleTypeService, ServiceID: strPtr("mon-1"), Metric: models.AlertMetricHTTPStatus,
 			Operator: models.AlertOperatorGTE, Threshold: 500, Severity: models.AlertSeverityWarning, RepeatInterval: interval, RepeatMax: 6, ChannelIDs: channels})
 	}
-	const stopped = "박지호 확인으로 중지"
+	const stopped = "박지호 님의 확인 처리로 반복 알림 중지"
 
 	for _, tc := range []struct {
 		name          string
@@ -312,7 +302,7 @@ func TestAcknowledged_TellsEveryAlertedChannelOnce(t *testing.T) {
 			withdrawn: func(t *testing.T, r *rig) {
 				setRepeat(t, 600)
 			}},
-		{name: "repeats running", interval: 600, max: 6, before: func(_ *testing.T, r *rig) { later(r, 11) }, want: []string{"ch-1: " + stopped + " (반복 1/6 뒤)"}},
+		{name: "repeats running", interval: 600, max: 6, before: func(_ *testing.T, r *rig) { later(r, 11) }, want: []string{"ch-1: " + stopped + " (1/6회 발송)"}},
 		{name: "after the last repeat", interval: 600, max: 1, before: func(_ *testing.T, r *rig) { later(r, 11); later(r, 22) }, want: []string{"ch-1: 확인 알림"}},
 		{name: "during maintenance", interval: 600, max: 6, before: func(t *testing.T, r *rig) { window(t); later(r, 11) }, want: []string{"ch-1: 확인 알림"}},
 		{name: "two rules, one channel", before: func(t *testing.T, r *rig) { second(t, "r-a", 0, "ch-1"); fail(r); later(r, 2) }, want: []string{"ch-1: 확인 알림"}},
@@ -353,7 +343,7 @@ func TestAcknowledged_TellsEveryAlertedChannelOnce(t *testing.T) {
 			var got []string
 			for i, n := range r.sent {
 				got = append(got, strings.Join(r.channels[i], ",")+": "+n.Note)
-				if n.Message != "박지호가 확인했습니다" || n.ServiceName != "결제 API" || n.ServiceID != "mon-1" || n.AlertType != AlertTypeEndpoint || !n.Acknowledged {
+				if n.Message != "박지호 님이 장애를 확인 처리했습니다" || n.ServiceName != "결제 API" || n.ServiceID != "mon-1" || n.AlertType != AlertTypeEndpoint || !n.Acknowledged {
 					t.Errorf("notice = %+v", n)
 				}
 			}
