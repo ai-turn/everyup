@@ -37,7 +37,7 @@ export function FormStep({ n, title, subtitle, children, heading: Heading = 'h3'
 /** 라벨 + 입력 + 에러/힌트 한 묶음. error가 있으면 hint는 숨긴다.
  *
  * `htmlFor`를 주면 `<label>`로, 없으면 `<span>`으로 렌더한다.
- * 자식이 단일 입력이 아니라 버튼 그리드(카테고리·심각도·채널타입)인 경우가 있어
+ * 자식이 단일 입력이 아니라 버튼 그리드(유형·심각도·채널타입)인 경우가 있어
  * 무조건 `<label>`을 쓰면 안 된다 — `<button>`은 labelable이라 라벨 클릭이 첫 버튼을
  * 눌러버리고, 연결할 컨트롤이 없는 `<label>`은 스크린리더에 아무것도 주지 못한다.
  * 그런 자리는 `<span>` 캡션이 맞고, 그룹 자체에 `role="group"` + `aria-label`을 단다. */
@@ -110,7 +110,7 @@ export function FormActions({ formId, noun, isEdit, isSubmitting, disabled, onCa
 
 /**
  * 자주 바꾸지 않는 설정을 접어 둔다(DESIGN.md "자주 바꾸지 않는 설정은 접는다"). 요약에 지금 값을 보이고, 안에 오류가 있으면 펼친다.
- * 알림 채널 폼(비밀 헤더·연결 보안)과 알림 규칙 폼(반복 알림)이 쓴다.
+ * 알림 채널 폼(인증 헤더·연결 보안)과 알림 규칙 폼(반복 알림)이 쓴다.
  */
 export function Advanced({ title, summary, hasError, children }: { title: string; summary: string; hasError: boolean; children: ReactNode }) {
     return (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule, NotificationChannel } from '../../services/api';
 import {
-    canKeepTarget, categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues, numberField,
+    canKeepTarget, categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues, isOutageMetric, messageVariables, numberField,
     previewSentence, ruleSchema, ruleToFormValues, thresholdUnit, toRulePayload, type RuleFormValues, type ValidRuleValues,
 } from './alertRuleModel';
 import type { TargetNames } from './ruleDisplay';
@@ -208,7 +208,7 @@ describe('previewSentence', () => {
 
     it('names a single selected channel', () => {
         expect(previewSentence(values({ channelIds: ['a'] }), 'T', [channel('a'), channel('b')]))
-            .toBe('T에서 HTTP 상태 400 이상인 체크가 나오면 채널 1개(ch-a)로 경고 알림을 보냅니다.');
+            .toBe('T에서 체크가 실패하면 채널 1개(ch-a)로 경고 알림을 보냅니다.');
     });
 });
 
@@ -220,6 +220,14 @@ describe('outage metrics', () => {
         expect(previewSentence(noReport, formTargetLabel(noReport, noNames), [channel('a')])).toBe('모든 서버에서 5분 동안 데이터 수신이 없으면 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(previewSentence(down, formTargetLabel(down, noNames), [channel('a')])).toBe('모든 컨테이너에서 장애가 3회 연속 확인되면 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(issuesOf({ ...noReport, duration: 1 })).toMatchObject({ duration: '2~60 사이로 입력하세요' });
+    });
+
+    it('asks only how many failed checks in a row, and still saves the condition the API requires', () => {
+        const failed = values({ name: 'r', duration: 3 });
+        expect(previewSentence(failed, 'T', [channel('a')])).toBe('T에서 체크가 3회 연속 실패하면 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(isOutageMetric(failed.metric)).toBe(true);
+        expect(toRulePayload(ruleSchema.parse(failed), '')).toMatchObject({ metric: 'http_status', operator: 'gte', threshold: 400, duration: 3 });
+        expect(messageVariables('endpoint', 'http_status')).toEqual(['{service_name}', '{value}']);
     });
 
     it('cannot target a monitor with the container rule, but keeps a container', () => {

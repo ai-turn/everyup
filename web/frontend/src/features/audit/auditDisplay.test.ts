@@ -176,6 +176,10 @@ describe('formatRuleValue', () => {
     expect(formatRuleValue('duration', 90, rule({}))).toBe('1시간 30분');
     expect(formatRuleValue('threshold', 85, rule({ type: 'resource', metric: 'cpu' }))).toBe('85%');
     expect(formatRuleValue('duration', 3, rule({ type: 'service', metric: 'http_status' }))).toBe('3회');
+    // 체크 실패에는 연산자·임계값이 없다. 지표가 그대로인 옛 기록은 저장된 값을 보인다.
+    expect(formatRuleValue('threshold', 400, rule({ type: 'service', metric: 'http_status' }), true)).toBe('-');
+    expect(formatRuleValue('operator', 'gte', rule({ type: 'service', metric: 'http_status' }), true)).toBe('-');
+    expect(formatRuleValue('threshold', 400, rule({ type: 'service', metric: 'http_status' }))).toBe('400');
     expect(formatRuleValue('threshold', 3, rule({ type: 'log', metric: 'log_level' }))).toBe('warn');
   });
   it('leaves the rest to formatAuditValue', () => {

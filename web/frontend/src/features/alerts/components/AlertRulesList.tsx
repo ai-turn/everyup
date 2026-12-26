@@ -120,10 +120,10 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
   </div>;
 }
 
-// 열 역할(DESIGN.md §4.5): 규칙·대상·발생 조건은 남는 폭을 나누는 글자 열, 나머지는 고정 열이다. 가로 스크롤 없이 목록 폭에 맞고,
-// 좁아지면 채널(@4xl) → 발생 조건(@3xl) → 발동(@xl) 순서로 숨는다. 숨긴 발동·발생 조건은 규칙·대상 아래 줄로 접는다.
+// 열 역할(DESIGN.md §4.5): 규칙·대상·조건은 남는 폭을 나누는 글자 열, 나머지는 고정 열이다. 가로 스크롤 없이 목록 폭에 맞고,
+// 좁아지면 채널(@4xl) → 조건(@3xl) → 발동(@xl) 순서로 숨는다. 숨긴 발동·조건은 규칙·대상 아래 줄로 접는다.
 // 발동은 지금 울리는지 말하는 상태 열이라 켜짐 바로 다음이고 가장 늦게 숨는다(2026-12-20, 그전에는 맨 오른쪽 흐린 `최근 발동`이었다).
-// 대상 열은 26%다: 규칙·대상·발생 조건이 같은 auto일 때 `batch-host-01 / billing-work…`이 잘렸는데 작업 열(112px)은 아이콘 둘(72px)만 썼다.
+// 대상 열은 26%다: 규칙·대상·조건이 같은 auto일 때 `batch-host-01 / billing-work…`이 잘렸는데 작업 열(112px)은 아이콘 둘(72px)만 썼다.
 // 예전에는 min-w-[1180px] + 가로 스크롤이라 1280px 화면에서도 작업 열이 잘렸다.
 export function RulesTable({ rules, channels, channelsFailed, names, sortKey, sortDir, onSort, onClearFilters, actions }: RulesListProps) {
   const isAdmin = useIsAdmin();

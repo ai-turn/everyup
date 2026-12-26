@@ -105,7 +105,7 @@ function ServiceTargetSelect({ form, values, revalidate, names, ...aria }: StepP
     const value = unset ? UNSET : serviceId ? `direct:::${serviceId}` : agentId && serviceKey ? `${agentId}:::${serviceKey}` : '';
 
     const select = (val: string) => {
-        // API 요청의 빈 선택지는 `대상 선택`이다. 카테고리를 바꿔도 `전체`가 되지 않게 한다.
+        // API 요청의 빈 선택지는 `대상 선택`이다. 유형을 바꿔도 `전체`가 되지 않게 한다.
         setValue('targetUnset', !val && category === 'request');
         if (!val) { setValue('agentId', ''); setValue('serviceId', ''); setValue('serviceKey', '', revalidate); return; }
         const [scope, key] = val.split(':::');
@@ -297,7 +297,7 @@ function ThresholdInput({ form, values, revalidate, ...aria }: StepProps & Field
     );
 }
 
-// 평가 방식 칸은 카테고리의 서버 평가기를 따른다. 로그·메트릭은 수신 시점에 바로 비교한다.
+// 평가 방식 칸은 유형의 서버 평가기를 따른다. 로그·메트릭은 수신 시점에 바로 비교한다.
 function DurationField({ form, values }: StepProps) {
     const { errors } = form.formState;
     const category = values.ruleCategory;
@@ -316,7 +316,7 @@ function DurationField({ form, values }: StepProps) {
             label={noReport ? '수신이 없는 시간 (분)' : isEndpoint ? '연속 체크 횟수' : category === 'request' ? '평가 구간 (분)' : '지속 시간 (분)'}
             error={errors.duration?.message}
             // 범위는 입력하기 전에 보인다. 틀린 뒤의 오류로 처음 알게 하지 않는다.
-            hint={isEndpoint ? '조건을 1~20회 연속으로 충족하면 알림을 보냅니다' : noReport ? '2~60분' : '1~60분'}
+            hint={isEndpoint ? `이 횟수만큼 연속으로 ${values.metric === 'http_status' ? '실패' : '충족'}하면 알림을 보냅니다(1~20회)` : noReport ? '2~60분' : '1~60분'}
         >
             <Input
                 id="rule-duration"
@@ -339,7 +339,9 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
             <FormStep n={2} title="조건">
                 <div className="max-w-60"><DurationField {...props} /></div>
                 <p className="type-body text-text-muted">
-                    {values.metric === 'no_report'
+                    {values.metric === 'http_status'
+                        ? '상태 코드, 키워드, 시간 초과처럼 실패한 이유는 구분하지 않습니다. 알림은 한 번만 보내고, 체크가 다시 성공하면 복구 알림을 보냅니다.'
+                        : values.metric === 'no_report'
                         ? '알림은 한 번만 보내고, 수신이 재개되면 복구 알림을 보냅니다. 데이터를 한 번도 보내지 않은 서버는 제외합니다.'
                         : '알림은 한 번만 보내고, 정상으로 돌아오면 복구 알림을 보냅니다. 처음부터 멈춰 있던 컨테이너와 정상 종료한 컨테이너(종료 코드 0)는 제외합니다.'}
                 </p>

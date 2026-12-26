@@ -34,7 +34,7 @@ export async function loadRecentRequestStatus(fetch: SummaryFetch, now = Date.no
 export type RecentRequests =
   | { state: 'loading' }
   | { state: 'failed' }
-  | { state: 'ready'; recent: RecentStats; baseline: Baseline; judged: RecentVerdict; /** 여럿을 견줘 고른 경우 그 수(`앱 2개 중 최고`). */ of: number;
+  | { state: 'ready'; recent: RecentStats; baseline: Baseline; judged: RecentVerdict;
     /** 고른 출처. 추세선을 그릴 때 값과 같은 출처를 조회한다. */ source: SummaryFetch; /** 최근 10분의 끝(epoch ms). */ at: number };
 
 /** 가장 나쁜 쪽: 기준 초과가 먼저, 그다음 오류율이 높은 쪽, 그다음 p95가 느린 쪽. */
@@ -59,7 +59,7 @@ export function useRecentRequests(fetches: readonly SummaryFetch[], refreshKey =
     Promise.allSettled(fetches.map((fetch) => loadRecentRequestStatus(fetch, at))).then((settled) => {
       if (!alive) return;
       const ready = settled.flatMap((one, index) => one.status === 'fulfilled'
-        ? [{ state: 'ready' as const, ...one.value, judged: judgeRecent(one.value.recent, one.value.baseline), of: fetches.length, source: fetches[index], at }] : []);
+        ? [{ state: 'ready' as const, ...one.value, judged: judgeRecent(one.value.recent, one.value.baseline), source: fetches[index], at }] : []);
       setResult(ready.sort(worse)[0] ?? { state: 'failed' });
     });
     return () => { alive = false; };

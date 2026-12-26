@@ -178,6 +178,7 @@ describe('API error rate', () => {
       const row = docker([{ agentId: 'agent_1', count: 1000, errorCount: 30 }, { agentId: 'agent_1', serviceKey: 'shop:web', count: 50, errorCount: 30 }, { agentId: 'agent_1', serviceKey: 'shop:cart', count: 950, errorCount: 0 }]);
       expect(row).toMatchObject({ state: 'warn', containers: 'healthy', capabilities: { api: 'warn' }, cause: { text: 'web API 오류율 60.0%(기준 20%)', to: '/servers/agent_1/containers/shop%3Aweb?tab=requests' } });
       expect(row.issues).toHaveLength(1);
+      expect(row.apiContainers).toEqual(['shop:web', 'shop:cart']); // 나쁜 것부터
       expect(capabilityLabel(row, 'api', 'warn')).toBe('오류율 기준 초과');
     });
 
@@ -185,6 +186,7 @@ describe('API error rate', () => {
       const row = docker([{ agentId: 'agent_1', count: 30, errorCount: 12 }, { agentId: 'agent_1', serviceKey: 'shop:web', count: 15, errorCount: 6 }, { agentId: 'agent_1', serviceKey: 'shop:cart', count: 15, errorCount: 6 }]);
       expect(row).toMatchObject({ state: 'warn', capabilities: { api: 'warn' }, cause: { text: 'API 오류율 40.0%(기준 20%)', to: '/servers/agent_1/api' } });
       expect(row.issues).toMatchObject([{ kind: 'docker', name: 'prod-server' }]);
+      expect(row.apiContainers).toHaveLength(2);
     });
 
     it('ignores requests a Collector does not collect', () => {

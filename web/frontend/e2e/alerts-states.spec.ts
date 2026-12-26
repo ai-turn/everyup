@@ -121,7 +121,11 @@ test('a container dropped by the certificate metric asks for a target instead of
   await expect(target).toHaveText('대상 선택');
   await expect(panel.getByText('대상을 선택하면 조건이 여기에 표시됩니다.')).toBeVisible();
   // 지표를 되돌려도 `전체`가 되지 않는다.
-  await panel.getByRole('button', { name: 'HTTP 상태', exact: true }).click();
+  await panel.getByRole('button', { name: '체크 실패', exact: true }).click();
+  // 실패했는지만 본다: 연산자와 임계값을 묻지 않는다.
+  await expect(panel.getByLabel('연산자')).toHaveCount(0);
+  await expect(panel.getByLabel('임계값')).toHaveCount(0);
+  await expect(panel.getByLabel('연속 체크 횟수')).toHaveAccessibleDescription('이 횟수만큼 연속으로 실패하면 알림을 보냅니다(1~20회)');
   await expect(target).toHaveText('대상 선택');
   await save.click();
   await expect(target).toBeFocused();
@@ -133,7 +137,7 @@ test('a container dropped by the certificate metric asks for a target instead of
   await expect(target).not.toHaveAttribute('aria-invalid', 'true');
   await save.click();
   await expect.poll(() => state.requests.find((request) => request.method === 'POST' && request.path === '/alert-rules')?.body)
-    .toMatchObject({ agentId: null, serviceKey: null, serviceId: null });
+    .toMatchObject({ agentId: null, serviceKey: null, serviceId: null, metric: 'http_status', operator: 'gte', threshold: 400 });
 
   // 서버 수신 끊김은 연산자·임계값·쿨다운 없이 시간만 정한다.
   await page.getByRole('button', { name: '규칙 추가' }).first().click();

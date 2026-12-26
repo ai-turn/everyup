@@ -62,7 +62,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
     const targetRules = thresholdRules(rules ?? [], alertTarget, new Set(['otel_metric']));
     const rulesOf = (meta: OtelMetricName) => meta.conflicting ? [] : targetRules.filter(rule => rule.metricName === meta.metricName);
     const reads = new Map(metrics.map(meta => [metricIdentity(meta), data.read(target, meta)]));
-    // 판정은 원본 표본으로 한다(선이 초당 증가량이어도 규칙은 원본 값). 못 읽었으면 판정 보류.
+    // 판정은 원본 표본으로 한다(선이 초당 증가량이어도 규칙은 원본 값). 못 읽었으면 `기준 확인 불가`다.
     const statuses = new Map(metrics.map(meta => {
       const read = reads.get(metricIdentity(meta))!;
       return [metricIdentity(meta), metricStatus(meta, read.data && !read.error ? read.data.points : null, rulesOf(meta), rules !== null)];

@@ -8,8 +8,7 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// A TCP check has no HTTP status. The default health-check rule (HTTP status
-// >= 400) must follow the check result: quiet while the port answers, firing
+// A TCP check has no HTTP status. The default check failure rule must follow the check result: quiet while the port answers, firing
 // when the connection fails, and one recovery when it answers again.
 func TestServiceRuleEvaluator_TCPUsesCheckResult(t *testing.T) {
 	if err := database.Connect(":memory:"); err != nil {
@@ -112,6 +111,38 @@ func TestServiceRuleEvaluator_FollowsCheckVerdictForUnexpectedStatus(t *testing.
 	e.Evaluate(time.Now(), "api", "api", 404, 20, true, nil, "") // a monitor that expects 404 is up
 	if len(*sent) != 2 || (*sent)[1].Severity != "info" {
 		t.Fatalf("passing check should recover even with a 4xx code, got %+v", *sent)
+	}
+}
+
+// "체크 실패" ignores the stored operator and threshold: a rule that would only match 5xx, or even a
+// passing 200, fires on a failed check and on nothing else, for monitors and containers alike.
+func TestServiceRuleEvaluator_CheckFailureIgnoresThreshold(t *testing.T) {
+	e, sent := newDownRuleEvaluator(t, "web", 9)
+	createRule(t, models.AlertRule{ID: "5xx", Type: models.AlertRuleTypeService, Metric: models.AlertMetricHTTPStatus, Operator: models.AlertOperatorGTE, Threshold: 500})
+	createRule(t, models.AlertRule{ID: "eq200", Type: models.AlertRuleTypeService, Metric: models.AlertMetricHTTPStatus, Operator: models.AlertOperatorEQ, Threshold: 200})
+	if err := database.NewAgentRepository().CreateAgent(models.Agent{ID: "agent", Name: "agent"}, "hash", "enc"); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.NewAgentRepository().UpsertServices("agent", time.Now(), []models.AgentService{{AgentID: "agent", Key: "api", Name: "api", CheckType: "http"}}); err != nil {
+		t.Fatal(err)
+	}
+	for name, check := range map[string]func(ok bool, code int){
+		"monitor":   func(ok bool, code int) { e.Evaluate(time.Now(), "web", "web", code, 10, ok, nil, "") },
+		"container": func(ok bool, code int) { e.EvaluateAgent("agent", "api", "api", ok, code, 10, "") },
+	} {
+		*sent = nil
+		check(true, 200)
+		if len(*sent) != 0 {
+			t.Fatalf("%s: a passing check alerted: %+v", name, *sent)
+		}
+		check(false, 404)
+		if len(*sent) != 2 || (*sent)[0].Recovered || (*sent)[1].Recovered || (*sent)[0].Message != "HTTP 404 응답을 받았습니다" {
+			t.Fatalf("%s: want both rules to alert, got %+v", name, *sent)
+		}
+		check(true, 200)
+		if len(*sent) != 4 || !(*sent)[3].Recovered {
+			t.Fatalf("%s: want both rules to recover, got %+v", name, *sent)
+		}
 	}
 }
 

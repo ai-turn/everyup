@@ -48,7 +48,7 @@ const (
 	AlertMetricMemory       AlertMetric = "memory"
 	AlertMetricDisk         AlertMetric = "disk"
 	AlertMetricStatusChange AlertMetric = "status_change"
-	AlertMetricHTTPStatus   AlertMetric = "http_status"   // HTTP status code comparison
+	AlertMetricHTTPStatus   AlertMetric = "http_status"   // "체크 실패": follows the check's verdict and, like the outage metrics below, ignores Operator and Threshold
 	AlertMetricResponseTime AlertMetric = "response_time" // Response time in ms
 	AlertMetricLogLevel     AlertMetric = "log_level"
 	AlertMetricApiStatus    AlertMetric = "api_status_code" // captured API request status code

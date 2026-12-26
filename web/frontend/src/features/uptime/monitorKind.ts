@@ -64,9 +64,8 @@ export function matchesMonitorSearch(monitor: UptimeMonitor, query: string): boo
   return !q || monitor.name.toLowerCase().includes(q) || monitorAddress(monitor).toLowerCase().includes(q);
 }
 
-/** 다음 신호 예정 시각과, 그때까지 오지 않으면 장애로 기록하는 시각. 아직 신호가 없으면 없다. */
+/** 다음 신호 예정 시각과, 신호가 오지 않으면 실패로 기록하는 시각(서버가 판정에 쓰는 값). 재개하거나 EveryUp을 다시 시작하면 그때부터 다시 기다린다. 아직 신호가 없으면 없다. */
 export function nextPush(monitor: UptimeMonitor): { expected: number; deadline: number } | undefined {
-  if (monitor.type !== 'push' || !monitor.lastPushAt) return undefined;
-  const expected = Date.parse(monitor.lastPushAt) + monitor.interval * 1000;
-  return { expected, deadline: expected + (monitor.gracePeriod ?? 0) * 1000 };
+  if (monitor.type !== 'push' || !monitor.lastPushAt || !monitor.pushDueAt) return undefined;
+  return { expected: Date.parse(monitor.lastPushAt) + monitor.interval * 1000, deadline: Date.parse(monitor.pushDueAt) };
 }

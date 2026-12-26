@@ -150,7 +150,7 @@ var operatorWords = map[models.AlertOperator]string{
 	models.AlertOperatorGTE: "이상",
 	models.AlertOperatorLT:  "미만",
 	models.AlertOperatorLTE: "이하",
-	models.AlertOperatorEQ:  "", // "HTTP 상태 500" reads as equal
+	models.AlertOperatorEQ:  "", // "API 상태 코드 500" reads as equal
 }
 
 func operatorWord(op models.AlertOperator) string {
@@ -160,7 +160,7 @@ func operatorWord(op models.AlertOperator) string {
 	return operatorWords[models.AlertOperatorGT] // CompareValue judges an unknown operator so
 }
 
-// criterion is what the rule compares with: "3분 동안 85% 초과", "3회 연속 HTTP 상태 400 이상", "5% 초과".
+// criterion is what the rule compares with: "3분 동안 85% 초과", "3회 연속 체크 실패", "5% 초과".
 // Empty when the sentence already says it (no report, container down) or there is no number (log).
 func criterion(rule models.AlertRule) string {
 	label, unit := "", ""
@@ -173,12 +173,13 @@ func criterion(rule models.AlertRule) string {
 		unit = "ms"
 	case models.AlertMetricCertDaysLeft:
 		unit = "일"
-	case models.AlertMetricHTTPStatus:
-		label = "HTTP 상태 "
 	case models.AlertMetricApiStatus:
 		label = "API 상태 코드 "
 	}
 	text := strings.TrimSpace(label + strconv.FormatFloat(rule.Threshold, 'f', -1, 64) + unit + " " + operatorWord(rule.Operator))
+	if rule.Metric == models.AlertMetricHTTPStatus {
+		text = "체크 실패" // compares nothing (service_evaluator.go)
+	}
 	switch {
 	case rule.Type == models.AlertRuleTypeResource && rule.Duration > 0:
 		return fmt.Sprintf("%d분 동안 %s", rule.Duration, text)
@@ -292,10 +293,10 @@ func formatValue(v float64) string {
 	return fmt.Sprintf("%.2f", v)
 }
 
-// uptimeSentence is about one failing check. named says the status code itself breaks the rule; a check
-// can also fail with a code that does not (a redirect, a missing keyword) or without one (TCP, a
-// missed heartbeat, a timeout), and then the reason is what went wrong.
-func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason string) string {
+// uptimeSentence is about one failing check. An error status says what went wrong by itself; a check can
+// also fail with another code (a redirect, a missing keyword) or without one (TCP, a missed heartbeat, a
+// timeout), and then the reason does.
+func uptimeSentence(metric models.AlertMetric, value float64, statusCode int, reason string) string {
 	switch metric {
 	case models.AlertMetricContainerDown:
 		if strings.HasPrefix(reason, database.RestartLoopText) {
@@ -323,8 +324,8 @@ func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason
 		return fmt.Sprintf("TLS 인증서가 %.0f일 뒤에 만료됩니다", value)
 	}
 	switch {
-	case named:
-		return fmt.Sprintf("HTTP %.0f 응답을 받았습니다", value)
+	case statusCode >= 400:
+		return fmt.Sprintf("HTTP %d 응답을 받았습니다", statusCode)
 	case reason != "":
 		return reason
 	}

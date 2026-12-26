@@ -382,8 +382,8 @@ func TestContainerDown_LeavesOutOrdinaryRestarts(t *testing.T) {
 	f.want("failing its health check, then docker stop", "컨테이너 healthcheck에 실패했습니다: Up 8 minutes (unhealthy)", "컨테이너가 정상 종료됐습니다(종료 코드 0)")
 }
 
-// One outage, one alert: the rule leaves monitors to their own rules, and containers that an HTTP
-// status rule already covers to that rule.
+// One outage, one alert: the rule leaves monitors to their own rules, and containers that a check
+// failure rule already covers to that rule.
 func TestContainerDown_DoesNotRepeatOtherRules(t *testing.T) {
 	f := newContainerFixture(t)
 	for i := 0; i < 5; i++ {
@@ -396,6 +396,6 @@ func TestContainerDown_DoesNotRepeatOtherRules(t *testing.T) {
 	f.sync("web", "", 1)
 	f.sync("web", "Exited (137) 1 minute ago", 5)
 	if len(f.sent) != 1 || f.sent[0].RuleID != "all" {
-		t.Fatalf("sent %+v, want only the HTTP status rule's alert", f.sent)
+		t.Fatalf("sent %+v, want only the check failure rule's alert", f.sent)
 	}
 }

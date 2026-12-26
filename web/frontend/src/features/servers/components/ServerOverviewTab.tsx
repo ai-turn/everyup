@@ -36,23 +36,29 @@ import { Skeleton } from '../../../components/skeleton';
 
 /**
  * `API 오류율 · 10분` 카드의 수치(요청 탭의 띠와 같은 조회·판정). 출처가 여럿이면 가장 나쁜 하나다. 요청이 적으면 오류율 대신 건수,
- * 요청이 없으면 값이 없고, 기준을 넘으면 라벨 옆 `▲ 확인 필요`다(DESIGN.md §4.7 지표 카드).
+ * 요청이 없으면 값이 없고, 기준을 넘으면 라벨 옆 `▲ 확인 필요`다(DESIGN.md §4.7 지표 카드). `from`은 여럿 가운데 무엇의 값인지다(`6개 중 최대`).
  */
-function apiCell(requests: RecentRequests): MetricCell {
+function apiCell(requests: RecentRequests, from?: string): MetricCell {
   const cell = { key: 'api', label: 'API 오류율 · 10분' };
   if (requests.state !== 'ready') return { ...cell, value: '-', detail: requests.state === 'loading' ? '불러오는 중' : '확인 불가' };
-  const { recent, judged, of } = requests;
+  const { recent, judged } = requests;
   if (recent.count === 0) return { ...cell, value: '-', detail: '요청 없음' };
   const { value, unit, few } = errorFigure(requests);
   const detail = [`요청 ${recent.count.toLocaleString()}건`, 
     // 1440px 칸에서 한 줄이다. 출처가 여럿이면 p95 대신 무엇의 값인지를 말한다(p95는 API 요청 탭에 있다).
-    of > 1 ? `${of}개 중 최대` : recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`];
+    from ? from : recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`];
   return { ...cell, label: few ? 'API 오류 · 10분' : cell.label, status: judged.attention ? ATTENTION_STATUS : undefined, value, unit, detail: detail.filter(Boolean).join(' · ') };
 }
 
+/** API 카드의 출처 `docker:<Collector ID>[/<컨테이너 키>]`를 Collector ID와 컨테이너 키로 나눈다. 키가 없으면 전체 합계다. */
+function dockerSource(id: string): [agentId: string, serviceKey?: string] {
+  const [agentId, key] = id.slice('docker:'.length).split('/');
+  return [agentId, key && decodeURIComponent(key)];
+}
+
 /** API 카드: 수치와, 같은 출처의 6시간 추세. 오류율이면 0부터 기준(20%)과 최댓값 중 큰 쪽까지, 건수면 0부터 4건 이상까지다. */
-function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | null | undefined, to: string, since?: string): MetricCard {
-  const card = { ...apiCell(requests), to };
+function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | null | undefined, to: string, from?: string, since?: string): MetricCard {
+  const card = { ...apiCell(requests, from), to };
   if (buckets === null) return { ...card, noTrend: '요청이 많아 추이를 표시하지 않습니다' };
   if (requests.state !== 'ready' || !buckets) return card;
   const { few, points } = errorTrend(buckets, requests, since ? Date.parse(since) : 0);
@@ -86,7 +92,7 @@ const APP_CAPABILITIES = new Set<ServerCapability>(['api', 'logs', 'metrics']);
 
 /** 개요의 대상 표 한 줄: 컨테이너 또는 직접 연결 앱(혼합 서버). */
 type TargetLine = { kind: 'container'; container: AgentServiceFlat } | { kind: 'app'; app: ObservedService };
-/** 밑줄 글자 링크: 같은 화면의 `로그 열기`·`전체 보기`와 같은 모양이다. 밑줄 없는 본문 글자(`Button variant="text"`)는 조작으로 읽히지 않았다. */
+/** 밑줄 글자 링크: 같은 화면의 `로그 보기`·`전체 보기`와 같은 모양이다. 밑줄 없는 본문 글자(`Button variant="text"`)는 조작으로 읽히지 않았다. */
 const CONNECT_LINK = 'inline-flex min-h-11 cursor-pointer items-center type-body text-text link-underline sm:min-h-8';
 
 /**
@@ -241,14 +247,27 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
   const connectable = SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] === null && !unknown(key) && !offeredByGuide(key));
   const appConnectKey = connectable.find(({ key }) => APP_CAPABILITIES.has(key))?.key;
 
-  // 최근 10분 요청(API 카드): 트레이스를 보내는 직접 연결 앱마다(연결을 끈 앱은 서버 상태처럼 판정하지 않는다), Docker Collector가 요청을 모으면 그 합 하나(설치 전에는 받을 수 없다).
-  const apiIds = [...row.targets.apps.filter((app) => app.isActive && app.signals.includes('traces')).map((app) => app.id), ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install' ? [`docker:${row.targets.docker.id}`] : [])].join(',');
-  const apiSources = useMemo(() => apiIds ? apiIds.split(',').map((id) => id.startsWith('docker:') ? agentSummary(id.slice(7)) : directSummary(id)) : [], [apiIds]);
+  // 최근 10분 요청(API 카드): 트레이스를 보내는 직접 연결 앱마다(연결을 끈 앱은 서버 상태처럼 판정하지 않는다), Docker Collector가 요청을 모으면 그것도(설치 전에는 받을 수 없다).
+  // 컨테이너만 있으면 전체 합계다. 앱과 견줄 때는 컨테이너도 하나하나 견주므로 서버 목록이 센 가장 나쁜 컨테이너만 조회한다.
+  // 컨테이너마다는 요청이 적어 판정하지 못하고 합계만 기준을 넘었으면 합계를 견준다(서버 상태와 같은 판정).
+  const apiApps = row.targets.apps.filter((app) => app.isActive && app.signals.includes('traces')).map((app) => app.id);
+  const totalOver = row.issues.some((issue) => issue.kind === 'docker' && issue.threshold !== undefined);
+  const worstContainer = apiApps.length > 0 && !totalOver ? row.apiContainers[0] : undefined;
+  const apiIds = [...apiApps, ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install'
+    ? [`docker:${row.targets.docker.id}${worstContainer ? `/${encodeURIComponent(worstContainer)}` : ''}`] : [])].join(',');
+  const apiSources = useMemo(() => apiIds ? apiIds.split(',').map((id) => id.startsWith('docker:') ? agentSummary(...dockerSource(id)) : directSummary(id)) : [], [apiIds]);
   const { result: requests } = useRecentRequests(apiSources, refreshToken);
   // 출처가 여럿이면 값은 가장 나쁜 하나다. 선도 그 출처의 것이다.
   const apiId = requests.state === 'ready' ? apiIds.split(',')[apiSources.indexOf(requests.source)] : undefined;
-  const trendSource = useMemo<TrendSource | undefined>(() => apiId ? { id: apiId, fetch: (params) => apiId.startsWith('docker:')
-    ? api.getAgentRequestStats(apiId.slice(7), params) : api.getObservedServiceRequestStats(apiId, params) } : undefined, [apiId]);
+  const compared = apiApps.length + row.apiContainers.length;
+  const apiFrom = apiApps.length === 0 ? undefined
+    : apiId?.startsWith('docker:') && !worstContainer ? '컨테이너 전체 합계'
+      : compared > 1 ? `${compared}개 중 최대` : undefined;
+  const trendSource = useMemo<TrendSource | undefined>(() => apiId ? { id: apiId, fetch: (params) => {
+    if (!apiId.startsWith('docker:')) return api.getObservedServiceRequestStats(apiId, params);
+    const [agentId, key] = dockerSource(apiId);
+    return key ? api.getAgentServiceRequestStats(agentId, key, params) : api.getAgentRequestStats(agentId, params);
+  } } : undefined, [apiId]);
   const apiTrend = useTrendBuckets(trendSource, refreshToken);
 
   const docker = row.targets.docker;
@@ -289,7 +308,7 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
     ...usage('disk', '디스크', 'diskUsage', row.disk, info ? formatCapacity(info.disk) : undefined),
   ];
   const cards: MetricCard[] = [
-    ...(apiSources.length > 0 ? [apiCard(requests, apiTrend.buckets, serverPath(row.server.id, 'api'), row.targets.apps.find((app) => app.id === apiId)?.createdAt)] : []),
+    ...(apiSources.length > 0 ? [apiCard(requests, apiTrend.buckets, serverPath(row.server.id, 'api'), apiFrom, row.targets.apps.find((app) => app.id === apiId)?.createdAt)] : []),
     ...infraCards,
     ...(infraCards.length > 0 ? [networkCard(infraPath, chartOf('netIn'), info, Boolean(metricsError))] : []),
   ];

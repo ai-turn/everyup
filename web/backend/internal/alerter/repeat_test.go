@@ -405,3 +405,17 @@ func TestUnacknowledged_ResumesAfterMaintenance(t *testing.T) {
 		t.Fatalf("after withdrawing: %+v, want the repeats to go on", sent)
 	}
 }
+
+// Every send stores what it was, so the outage record need not guess it from the severity.
+func TestNotificationKind(t *testing.T) {
+	first := Notification{Severity: "info"}
+	repeat := first
+	repeat.Repeat = true
+	for want, n := range map[string]Notification{
+		KindAlert: first, KindRepeat: repeat, KindRecovery: {Severity: "info", Recovered: true}, KindNotice: ackNotice(first, "박지호", "", time.Now()),
+	} {
+		if got := n.kind(); got != want {
+			t.Errorf("%+v = %s, want %s", n, got, want)
+		}
+	}
+}

@@ -79,7 +79,7 @@ export function LinkBox({ link, onCopied }: { link: UserLink; onCopied: () => vo
 }
 
 /**
- * 라디오 선택지 하나(제목 + 설명). 역할·초대 방식·토큰 범위가 같이 쓴다. 이름은 제목만이고 설명은 `aria-describedby`다:
+ * 라디오 선택지 하나(제목 + 설명). 역할·초대 방식·토큰 권한이 같이 쓴다. 이름은 제목만이고 설명은 `aria-describedby`다:
  * 라벨이 설명까지 감싸 선택지 이름이 문장 전체로 읽혔다. 목록은 `-my-2`로 hover 여백만큼 당겨 legend와의 간격을 지킨다.
  */
 export function RadioOption({ name, value, checked, onChange, title, description, autoFocus }: {

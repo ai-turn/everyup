@@ -12,7 +12,7 @@ export const ruleSchema = z.object({
     agentId: z.string().optional(),
     serviceKey: z.string().optional(),
     serviceId: z.string().optional(),
-    // 고른 대상이 새 카테고리·지표와 맞지 않아 비워진 상태. 빈 대상은 `전체`라는 뜻이라 따로 둔다. 저장하지 않는다.
+    // 고른 대상이 새 유형·지표와 맞지 않아 비워진 상태. 빈 대상은 `전체`라는 뜻이라 따로 둔다. 저장하지 않는다.
     targetUnset: z.boolean(),
     operator: z.enum(['gt', 'gte', 'lt', 'lte', 'eq']),
     // 빈 칸은 null이다(numberField). 숫자가 아니면 이 메시지가 나온다.
@@ -39,8 +39,8 @@ export const ruleSchema = z.object({
     // 화면이 서버를 `확인 필요`로 보는 시간(2분)보다 짧게 두지 않는다(models.MinNoReportMinutes).
     .refine(data => data.metric !== 'no_report' || !(data.duration < 2), { path: ['duration'], message: '2~60 사이로 입력하세요', when: () => true });
 
-/** 끊겼는지, 멈췄는지만 보는 지표. 견줄 값이 없어 연산자·임계값·쿨다운 칸이 없고 저장하는 값도 서버가 쓰지 않는다(`>= 1`). */
-export const isOutageMetric = (metric: string): boolean => metric === 'no_report' || metric === 'container_down';
+/** 끊겼는지, 멈췄는지, 실패했는지만 보는 지표. 견줄 값이 없어 연산자·임계값·쿨다운 칸이 없고 저장하는 값도 서버가 쓰지 않는다(`>= 1`, 체크 실패는 `>= 400`). */
+export const isOutageMetric = (metric: string): boolean => metric === 'no_report' || metric === 'container_down' || metric === 'http_status';
 
 /** 대상을 아직 골라야 하는가. 비워진 상태(targetUnset)는 대상이나 `전체`를 고르면 풀린다. */
 export function targetMissing(data: { ruleCategory: string; targetUnset: boolean; serviceKey?: string; serviceId?: string }): boolean {
@@ -74,7 +74,7 @@ export const CATEGORY_METRIC: Record<RuleCategory, RuleMetric> = {
     endpoint: 'http_status', request: 'error_rate', log: 'log_level', metric: 'otel_metric', resource: 'cpu',
 };
 
-/** 카테고리마다 고를 수 있는 지표. 메트릭 카테고리는 이름을 직접 입력한다. */
+/** 유형마다 고를 수 있는 지표. 메트릭 유형은 이름을 직접 입력한다. */
 export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, readonly RuleMetric[]> = {
     log: ['log_level', 'api_status_code'],
     request: ['error_rate', 'latency_p95', 'latency_p99'],
@@ -83,7 +83,7 @@ export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, re
 };
 
 export const METRIC_LABELS: Record<RuleMetric, string> = {
-    cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
+    cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: '체크 실패', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
     api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '오류율', latency_p95: '응답 시간 p95', latency_p99: '응답 시간 p99',
     no_report: '수신 끊김', container_down: '컨테이너 장애',
 };
@@ -106,7 +106,7 @@ export function directSignalFor(category: RuleCategory, metric: RuleMetric): Tel
     return null;
 }
 
-/** 지금 고른 대상을 새 카테고리·지표에서도 고를 수 있는가. 대상 선택지(ServiceTargetSelect)와 같은 조건이다. */
+/** 지금 고른 대상을 새 유형·지표에서도 고를 수 있는가. 대상 선택지(ServiceTargetSelect)와 같은 조건이다. */
 export function canKeepTarget(values: RuleFormValues, category: RuleCategory, metric: RuleMetric, names: TargetNames): boolean {
     const certOnly = metric === 'cert_days_left';
     const containerOnly = metric === 'container_down';
@@ -119,7 +119,7 @@ export function canKeepTarget(values: RuleFormValues, category: RuleCategory, me
     return !!signal && !!names.directServices.find(service => service.id === values.serviceId)?.signals.includes(signal);
 }
 
-/** 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 카테고리를 고른다. */
+/** 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 유형을 고른다. */
 export function categoryForSignals(signals: readonly TelemetrySignal[]): RuleCategory {
     return signals.includes('metrics') ? 'metric' : signals.includes('traces') ? 'request' : 'log';
 }
@@ -219,13 +219,14 @@ export function toRulePayload(data: ValidRuleValues, customMessage: string) {
     };
 }
 
-/** 알림 메시지에 쓸 수 있는 변수. 서버의 카테고리별 메시지 렌더러를 따른다. */
+/** 알림 메시지에 쓸 수 있는 변수. 서버의 유형별 메시지 렌더러를 따른다. */
 export function messageVariables(category: RuleCategory, metric: RuleMetric): string[] {
     if (category === 'request') return ['{service_name}', '{value}', '{threshold}', '{duration}'];
     if (metric === 'api_status_code') return ['{service_name}', '{method}', '{path}', '{status}', '{duration}'];
     if (category === 'log') return ['{service_name}', '{level}', '{message}'];
     if (metric === 'container_down') return ['{service_name}'];
     if (metric === 'no_report') return ['{host_name}', '{duration}'];
+    if (metric === 'http_status') return ['{service_name}', '{value}'];
     if (category === 'endpoint') return ['{service_name}', '{value}', '{threshold}', '{metric}'];
     return ['{host_name}', '{value}', '{threshold}', '{metric}', '{duration}'];
 }
@@ -233,7 +234,7 @@ export function messageVariables(category: RuleCategory, metric: RuleMetric): st
 export function thresholdUnit(category: RuleCategory, metric: RuleMetric): string {
     if (metric === 'response_time' || metric === 'latency_p95' || metric === 'latency_p99') return 'ms';
     if (metric === 'cert_days_left') return '일';
-    if (metric === 'http_status' || metric === 'log_level' || metric === 'api_status_code' || category === 'metric' || isOutageMetric(metric)) return '';
+    if (metric === 'log_level' || metric === 'api_status_code' || category === 'metric' || isOutageMetric(metric)) return '';
     return '%';
 }
 
@@ -246,7 +247,7 @@ export function deliveredChannels(channels: NotificationChannel[], channelIds: s
 
 const OPERATOR_WORDS: Record<RuleFormValues['operator'], string> = { gt: '초과', gte: '이상', lt: '미만', lte: '이하', eq: '' };
 
-/** 미리보기 문장(§3 대안 B). 평가 방식은 카테고리의 서버 평가기를 따른다. */
+/** 미리보기 문장(§3 대안 B). 평가 방식은 유형의 서버 평가기를 따른다. */
 export function previewSentence(values: RuleFormValues, targetLabel: string, channels: NotificationChannel[]): string {
     const { ruleCategory: category, metric, threshold, duration, operator, channelIds } = values;
     const metricLabel = category === 'metric' ? (values.metricName || '메트릭') : METRIC_LABELS[metric];
@@ -259,6 +260,7 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
     const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
     const evaluationText = metric === 'no_report' ? `${duration ?? 'N'}분 동안 데이터 수신이 없으면`
         : metric === 'container_down' ? duration === 1 ? '장애가 확인되면' : `장애가 ${duration ?? 'N'}회 연속 확인되면`
+        : metric === 'http_status' ? `체크가 ${duration === 1 ? '' : `${duration ?? 'N'}회 연속 `}실패하면`
         : category === 'endpoint' ? `${conditionText}인 체크가 ${duration === 1 ? '' : `${duration ?? 'N'}회 연속 `}나오면`
         : category === 'request' ? `최근 ${duration ?? 'N'}분 ${conditionText}이면`
         : category === 'resource' ? `${conditionText} 상태가 ${duration ?? 'N'}분 지속되면`

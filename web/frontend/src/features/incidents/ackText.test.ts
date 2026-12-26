@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ackDetail, ackLabel, alertSummary, incidentFacts, incidentTone, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
+import { ackDetail, ackLabel, alertSummary, hasRepeats, incidentFacts, incidentTone, repeatStatus, repeatSummary, subjectParticle, timelineText } from './ackText';
 
 describe('subjectParticle', () => {
   it.each([
@@ -96,7 +96,10 @@ describe('timelineText', () => {
     expect(timelineText({ at, kind: 'repeat', note: '반복 2/6', channels: ['Slack #ops'], failed: ['Telegram 운영방'] }))
       .toEqual({ title: '반복 알림 2회째', detail: 'Slack #ops · 실패: Telegram 운영방', tone: 'sent' });
     expect(timelineText({ at, kind: 'ack', ack: { by: '박지호', at, source: 'link' } }))
-      .toEqual({ title: '박지호가 확인 처리', detail: '알림 링크, 반복 알림 중지', tone: 'healthy' });
+      .toEqual({ title: '박지호가 확인 처리', detail: '알림 링크', tone: 'healthy' });
+    expect(timelineText({ at, kind: 'ack', ack: { by: '박지호', at, source: 'link' } }, 'error', true).detail).toBe('알림 링크, 반복 알림 중지');
+    expect(hasRepeats([{ at, kind: 'alert' }, { at, kind: 'ack' }])).toBe(false);
+    expect(hasRepeats([{ at, kind: 'alert', note: '최초' }])).toBe(true);
     expect(timelineText({ at, kind: 'recovered' }).title).toBe('복구');
     expect(timelineText({ at, kind: 'notice' }).title).toBe('확인 처리 알림 발송');
     expect(timelineText({ at, kind: 'recovery' }).title).toBe('복구 알림 발송');

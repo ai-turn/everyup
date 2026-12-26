@@ -122,18 +122,22 @@ export function alertSummary(events: IncidentEvent[], repeat?: RepeatState): { s
   };
 }
 
+/** 반복을 켠 규칙의 알림이 있었는가. 그 규칙의 첫 알림은 비고가 `최초`로 시작한다(서버의 NoteFirst). */
+export const hasRepeats = (events: IncidentEvent[]): boolean => events.some((event) => event.kind === 'repeat' || event.kind === 'alert' && event.note?.startsWith('최초'));
+
 /**
  * "이번 장애의 기록" 한 줄: 제목, 둘째 줄, 표시(시작은 그 장애의 상태 모양, 확인·복구는 정상 모양, 발송은 종 아이콘).
+ * `repeats`: 반복을 켠 규칙의 알림이 있었던 장애(hasRepeats). 그런 장애만 확인 처리가 반복 알림을 멈춘다.
  * 발송은 상태가 아니라 한 일이라 상태 모양(대기 점선)을 쓰지 않는다. 경고 규칙의 위반은 시작도 `확인 필요` 세모다(startTone).
  */
-export function timelineText(event: IncidentEvent, startTone: StatusTone = 'error'): { title: string; detail: string; tone: StatusTone | 'sent' } {
+export function timelineText(event: IncidentEvent, startTone: StatusTone = 'error', repeats = false): { title: string; detail: string; tone: StatusTone | 'sent' } {
   switch (event.kind) {
     case 'start':
       return { title: startTone === 'warn' ? '기준 초과 시작' : '장애 시작', detail: event.message ?? '', tone: startTone };
     case 'ack':
       return {
         title: event.ack ? `${event.ack.by}${subjectParticle(event.ack.by)} 확인 처리` : '확인 처리',
-        detail: `${event.ack?.source === 'link' ? '알림 링크' : 'EveryUp 화면'}, 반복 알림 중지`, tone: 'healthy',
+        detail: `${event.ack?.source === 'link' ? '알림 링크' : 'EveryUp 화면'}${repeats ? ', 반복 알림 중지' : ''}`, tone: 'healthy',
       };
     case 'recovered':
       return { title: '복구', detail: '', tone: 'healthy' };

@@ -96,6 +96,7 @@ type Service struct {
 	PushToken   string     `json:"pushToken,omitempty"`
 	GracePeriod int        `json:"gracePeriod,omitempty"` // seconds a signal may be late
 	LastPushAt  *time.Time `json:"lastPushAt,omitempty"`
+	PushDueAt   *time.Time `json:"pushDueAt,omitempty"` // computed: when a missed signal is recorded as a failure
 
 	// Computed fields (not stored in DB, populated from metrics)
 	Status      ServiceStatus `json:"status,omitempty"`

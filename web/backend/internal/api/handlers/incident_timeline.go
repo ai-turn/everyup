@@ -29,10 +29,13 @@ type timelineEvent struct {
 const sendGap = 10 * time.Second
 
 // deliveryKind tells a first alert, a repeat, the recovery alert and the acknowledgement notice
-// apart. Recoveries and notices are sent as info, and so is every alert of an info rule: the note of a
-// first alert or a repeat is read first. A notice's note names the acknowledgement.
+// apart. Rows before v90 have no kind and are guessed: recoveries and notices are sent as info, and so
+// is every alert of an info rule, so the note of a first alert or a repeat is read first. A notice's
+// note names the acknowledgement.
 func deliveryKind(d database.Delivery) string {
 	switch {
+	case d.Kind != "":
+		return d.Kind
 	case strings.HasPrefix(d.Note, "반복"):
 		return "repeat"
 	case strings.HasPrefix(d.Note, alerter.NoteFirst):
@@ -49,9 +52,9 @@ func deliveryKind(d database.Delivery) string {
 func groupDeliveries(rows []database.Delivery) []timelineEvent {
 	var out []timelineEvent
 	for _, d := range rows {
-		last := len(out) - 1
-		if last < 0 || out[last].Rule != d.RuleName || out[last].Note != d.Note || d.CreatedAt.Sub(out[last].At) > sendGap {
-			out = append(out, timelineEvent{At: d.CreatedAt, Kind: deliveryKind(d), Rule: d.RuleName, Note: d.Note})
+		last, kind := len(out)-1, deliveryKind(d)
+		if last < 0 || out[last].Kind != kind || out[last].Rule != d.RuleName || out[last].Note != d.Note || d.CreatedAt.Sub(out[last].At) > sendGap {
+			out = append(out, timelineEvent{At: d.CreatedAt, Kind: kind, Rule: d.RuleName, Note: d.Note})
 			last++
 		}
 		if d.Status == "failed" {

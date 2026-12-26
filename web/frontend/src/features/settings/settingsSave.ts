@@ -57,7 +57,7 @@ export function settingPatch<K extends SettingKey>(base: AppSettings | null, key
  */
 export const SETTING_LABEL: Record<SettingKey, string> = {
   consecutiveFailures: '업타임 장애로 기록할 연속 실패',
-  ackNotify: '누가 장애를 확인했는지 채널에 알리기',
+  ackNotify: '확인 처리한 사람을 채널에 알리기',
   collectInterval: 'EveryUp이 설치된 서버의 CPU·메모리 수집 주기',
   metrics: '업타임 체크 기록',
   apiRequestsDays: 'API 요청',

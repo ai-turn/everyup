@@ -184,7 +184,7 @@ alerts every enabled channel once when it goes down and once when it recovers.
 A monitor whose outages no enabled rule covers shows **장애 알림 꺼짐** (Outage alerts off) in the status line at the top
 of its page. Click **알림 켜기** (Turn on alerts) next to it to create the rule or turn it back on.
 
-You do not need a rule per monitor. An **HTTP 상태** (HTTP status) rule in the **업타임** (Uptime) category with an empty **대상** (Target)
+You do not need a rule per monitor. A **체크 실패** (Check failure) rule in the **업타임** (Uptime) category with an empty **대상** (Target)
 applies to every uptime monitor and container.
 
 ## Certificate expiry alerts {#cert-expiry}

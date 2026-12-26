@@ -500,7 +500,7 @@ function ServiceLogsPanel(props: Props) {
           </div>
         ) : (
           <Select aria-label="레벨 필터" value={level} onChange={(e) => pickLevel(e.target.value as LogLevel | '')} wrapperClassName="order-2 w-28 shrink-0">
-            {LOG_LEVELS.map((o) => <option key={o.value} value={o.value}>{o.value ? o.label : '모든 레벨'}</option>)}
+            {LOG_LEVELS.map((o) => <option key={o.value} value={o.value}>{o.value ? o.label : '전체 레벨'}</option>)}
           </Select>
         )}
 

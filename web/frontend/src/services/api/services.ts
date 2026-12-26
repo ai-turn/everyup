@@ -253,6 +253,8 @@ export interface UptimeMonitor extends UptimeHttpOptions {
   gracePeriod?: number;
   /** 하트비트만. 마지막으로 신호를 받은 시각. */
   lastPushAt?: string;
+  /** 하트비트만. 신호가 오지 않으면 서버가 실패를 기록할 시각. 일시정지했거나 첫 신호 전이면 없다. */
+  pushDueAt?: string;
 }
 
 export interface UptimeMonitorInput extends UptimeHttpOptions {
@@ -370,7 +372,7 @@ export const servicesApi = {
   getTrace: (traceId: string) =>
     request<TraceDetail>(`/traces/${traceId}`),
 
-  /** 관리자 로그인만 읽는다(읽기 전용·API 토큰은 403). actors는 `누가` 거르기의 선택지다. */
+  /** 관리자 로그인만 읽는다(읽기 전용·API 토큰은 403). actors는 `사용자` 거르기의 선택지다. */
   getAuditLog: (params: AuditQuery) =>
     request<AuditPage>(`/audit?${auditQueryString(params)}&with=actors`),
 

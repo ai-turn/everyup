@@ -38,9 +38,9 @@ function Sentence({ event }: { event: AuditEvent }) {
 function Changes({ event, actors, refs }: { event: AuditEvent & { changes: NonNullable<AuditEvent['changes']> }; actors: AuditActorOption[]; refs: AuditRefs | null }) {
   const rule = event.action.startsWith('alert_rule.') ? refs?.rules.get(event.targetId ?? '') : undefined;
   const value = (c: AuditChange, side: 'before' | 'after') =>
-    formatRuleValue(c.field, c[side], ruleAt(rule, event.changes, side)) ?? formatAuditValue(c.field, c[side], { actors, names: refs?.names });
+    formatRuleValue(c.field, c[side], ruleAt(rule, event.changes, side), event.changes.some((one) => one.field === 'metric')) ?? formatAuditValue(c.field, c[side], { actors, names: refs?.names });
   return (
-    // 항목 열을 위 행의 시각·누가 두 열(320px, @4xl부터 352px)과 같은 폭으로 둬, 넓은 화면에서 이전 값이 `무엇을` 열과 같은 선에서 시작한다.
+    // 항목 열을 위 행의 시각·사용자 두 열(320px, @4xl부터 352px)과 같은 폭으로 둬, 넓은 화면에서 이전 값이 `동작` 열과 같은 선에서 시작한다.
     <table aria-label="바뀐 항목" className="w-full max-w-3xl table-fixed type-body">
       <thead className="type-label-sm text-text-faint">
         <tr><th scope="col" className="w-1/4 pb-1.5 text-left font-medium @2xl:w-80 @4xl:w-88">항목</th><th scope="col" className="pb-1.5 text-left font-medium">이전</th><th scope="col" className="pb-1.5 text-left font-medium">이후</th></tr>
@@ -77,7 +77,7 @@ export function AuditLogPage() {
   const [q, setQ] = useState(query);
   const [limit, setLimit] = useState(PAGE);
   const [page, setPage] = useState<AuditPage | null>(null);
-  // 누가 선택지는 마지막으로 받은 목록의 것이다. 조회가 실패해 목록을 비워도 고른 사람이 선택 상자에서 사라지지 않는다.
+  // 사용자 선택지는 마지막으로 받은 목록의 것이다. 조회가 실패해 목록을 비워도 고른 사람이 선택 상자에서 사라지지 않는다.
   const [actors, setActors] = useState<AuditActorOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -198,12 +198,12 @@ export function AuditLogPage() {
         return (
           <div className="min-w-0">
             <Sentence event={e} />
-            {/* 좁으면 숨은 열을 문장 아래로 접는다(DESIGN.md §4.5): 시각·누가는 @2xl, 출처(IP)는 @3xl부터 열로 보인다.
+            {/* 좁으면 숨은 열을 문장 아래로 접는다(DESIGN.md §4.5): 시각·사용자는 @2xl, 출처(IP)는 @3xl부터 열로 보인다.
                 둘 사이 폭에서는 IP만 남는다. 사실이 셋이라 가운뎃점 대신 간격으로 나눈다(§2.5). */}
             <p className={`${e.ip ? FOLD_ABOVE['@3xl'] : FOLD_ABOVE['@2xl']} ${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-faint`}>
               <span className={`${FOLD_ABOVE['@2xl']} whitespace-nowrap tabular-nums`}>{formatClock(e.createdAt, true)}</span>
               <span className={`${FOLD_ABOVE['@2xl']} wrap-anywhere`}>{a.name}</span>
-              {/* 토큰이면 만든 사람도 접는다. 넓은 화면의 `누가` 열은 둘째 줄에 보이는데, 접힌 줄에는 없어 화면에서 확인할 길이 없었다. */}
+              {/* 토큰이면 만든 사람도 접는다. 넓은 화면의 `사용자` 열은 둘째 줄에 보이는데, 접힌 줄에는 없어 화면에서 확인할 길이 없었다. */}
               {a.sub && <span className={`${FOLD_ABOVE['@2xl']} wrap-anywhere`}>{a.sub}</span>}
               {e.ip && ipSearch(e.ip, 'wrap-break-word text-left', withWordBreaks(e.ip))}
             </p>
@@ -231,7 +231,7 @@ export function AuditLogPage() {
   // 기간도 접힌 필터 안에 있어 기본값(7일)이 아니면 센다(DESIGN.md §4.12).
   const activeFilters = [actor, kind, period !== '7d'].filter(Boolean).length;
   const conditions = [q && `‘${q}’`, actor && formatAuditValue('actor', actor, { actors }), kind && AUDIT_KIND_LABEL[kind as AuditKind]].filter(Boolean).join(', ');
-  // 검색어·누가·종류를 한 번에 지운다. 버튼이 사라지므로 포커스는 검색창으로 간다.
+  // 검색어·사용자·종류를 한 번에 지운다. 버튼이 사라지므로 포커스는 검색창으로 간다.
   const clearFilters = () => {
     setQuery('');
     setParams((prev) => {
@@ -245,30 +245,30 @@ export function AuditLogPage() {
   const widen = longerPeriod && { label: `${longerPeriod.label} 보기`, onClick: () => { setParam('period', longerPeriod.value); searchRef.current?.focus(); } };
   const countText = !page || total === 0 ? ''
     : total > shown
-      ? `지난 ${periodLabel} ${total.toLocaleString()}건 중 최근 ${shown.toLocaleString()}건${more <= 0 ? '. 더 오래된 기록은 검색하거나 CSV로 내보내세요.' : ''}`
-      : `지난 ${periodLabel} ${total.toLocaleString()}건`;
+      ? `최근 ${periodLabel} ${total.toLocaleString()}건 중 ${shown.toLocaleString()}건 표시${more <= 0 ? '. 더 오래된 기록은 검색하거나 CSV로 내보내세요.' : ''}`
+      : `최근 ${periodLabel} ${total.toLocaleString()}건`;
   return (
     <div>
       <PageHeader title="감사 로그" compactActions>
         <Button variant="secondary" onClick={() => void exportCsv()} loading={exporting} disabled={!page || page.total === 0}><Download />CSV 내보내기</Button>
       </PageHeader>
       <div className="page-stack">
-        {/* 툴바는 발송 이력과 같은 ListToolbar다: 휴대폰에서는 검색과 `필터` 버튼 한 줄이고 누가·종류·기간은 버튼 아래로 접힌다.
+        {/* 툴바는 발송 이력과 같은 ListToolbar다: 휴대폰에서는 검색과 `필터` 버튼 한 줄이고 사용자·종류·기간은 버튼 아래로 접힌다.
             넓으면 조작 사이가 모두 12px이다. 기간을 오른쪽 끝(ml-auto)에 두었을 때는 선택 상자와 사이가 294px 비었다(2026-12 디자인 점검). */}
         <ListToolbar foldActiveCount={activeFilters} search={
           <SearchInput ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')}
             placeholder="사용자, 동작, 대상, IP 검색" aria-label="감사 로그 검색" />
         }>
           <Select aria-label="사용자" wrapperClassName="w-full @xl:w-44" value={actor} onChange={(event) => setParam('actor', event.target.value)}>
-            <option value="">모든 사용자·토큰</option>
+            <option value="">전체 사용자·토큰</option>
             {actors.map((a) => <option key={a.value} value={a.value}>{formatAuditValue('actor', a.value, { actors })}</option>)}
           </Select>
           <Select aria-label="종류" wrapperClassName="w-full @xl:w-36" value={kind} onChange={(event) => setParam('kind', event.target.value)}>
-            <option value="">모든 종류</option>
+            <option value="">전체 종류</option>
             {Object.entries(AUDIT_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
           <Select aria-label="기간" wrapperClassName="w-full @xl:w-32" value={period} onChange={(event) => setParam('period', event.target.value === '7d' ? '' : event.target.value)}>
-            {periods.map((p) => <option key={p.value} value={p.value}>지난 {p.label}</option>)}
+            {periods.map((p) => <option key={p.value} value={p.value}>최근 {p.label}</option>)}
           </Select>
         </ListToolbar>
 
@@ -277,14 +277,14 @@ export function AuditLogPage() {
           {events ? (
             events.length === 0
               ? filtered
-                ? <EmptyState icon={ScrollText} headingLevel="h2" compact title={`지난 ${periodLabel} 동안 ${conditions}에 맞는 기록이 없습니다`}>
+                ? <EmptyState icon={ScrollText} headingLevel="h2" compact title={`최근 ${periodLabel} 동안 ${conditions}에 맞는 기록이 없습니다`}>
                   <div className="flex flex-wrap justify-center gap-2">
                     {/* 조건을 지우기 전에, 같은 조건으로 더 긴 기간을 먼저 권한다. */}
                     {widen && <Button variant="secondary" onClick={widen.onClick}>{widen.label}</Button>}
                     <Button variant="secondary" onClick={clearFilters}>필터 해제</Button>
                   </div>
                 </EmptyState>
-                : <EmptyState icon={ScrollText} headingLevel="h2" title={`지난 ${periodLabel} 동안 기록이 없습니다`} action={widen} />
+                : <EmptyState icon={ScrollText} headingLevel="h2" title={`최근 ${periodLabel} 동안 기록이 없습니다`} action={widen} />
               : <ResourceTable ariaLabel="감사 로그" rows={events} rowKey={(e) => e.id} columns={columns} groupLabel={(e) => dateGroupLabel(new Date(e.createdAt))}
                 renderDetails={(e) => hasAuditDetails(e) && open.has(e.id) ? <Changes event={e} actors={actors} refs={refs} /> : null} />
           ) : !error && <ResourceTableSkeleton label="감사 로그" />}

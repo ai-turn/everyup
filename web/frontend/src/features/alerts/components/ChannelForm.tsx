@@ -268,7 +268,7 @@ interface StepProps {
 function ChannelTypeStep({ register, errors, type: watchedType, heading }: StepProps) {
     return (
         <FormStep n={1} title="채널 유형" heading={heading}>
-            {/* 고르는 타일은 규칙 폼의 카테고리와 같은 가로 모양(아이콘 + 이름, 40px)이다. 세로 카드(237×104px)는 수정 화면에서도
+            {/* 고르는 타일은 규칙 폼의 유형과 같은 가로 모양(아이콘 + 이름, 40px)이다. 세로 카드(237×104px)는 수정 화면에서도
                 첫 화면의 230px를 차지했다. 단계 제목이 `채널 유형`이라 칸 이름 `유형`은 두지 않는다(radiogroup 이름만). */}
             <div role="radiogroup" aria-label="채널 유형" className="grid grid-cols-2 @md:grid-cols-3 gap-2">
                 {CHANNEL_TYPES.map(type => {

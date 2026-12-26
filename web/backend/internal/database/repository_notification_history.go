@@ -23,8 +23,8 @@ func (r *NotificationHistoryRepository) Create(history *models.NotificationHisto
 			rule_id, channel_id, channel_name, channel_type,
 			alert_type, severity, host_id, host_name,
 			service_id, service_name, message, status,
-			error_message, retry_count, created_at, note, incident_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))
+			error_message, retry_count, created_at, note, incident_id, kind
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))
 	`
 
 	result, err := DB.Exec(query,
@@ -45,6 +45,7 @@ func (r *NotificationHistoryRepository) Create(history *models.NotificationHisto
 		history.CreatedAt,
 		history.Note,
 		history.IncidentID,
+		history.Kind,
 	)
 	if err != nil {
 		return err
@@ -462,6 +463,7 @@ type Delivery struct {
 	Status      string
 	Severity    string
 	Note        string
+	Kind        string // empty for rows before v90
 	CreatedAt   time.Time
 }
 
@@ -479,7 +481,7 @@ func (r *NotificationHistoryRepository) ForBreach(ruleID, targetID string, from,
 // deliveries reads sends matching where, one of the two fixed conditions above, never input.
 func deliveries(where string, from, to time.Time, limit int, args ...interface{}) ([]Delivery, error) {
 	rows, err := DB.Query(`
-		SELECT COALESCE(ar.name, ''), h.channel_name, h.status, COALESCE(h.severity, ''), COALESCE(h.note, ''), h.created_at
+		SELECT COALESCE(ar.name, ''), h.channel_name, h.status, COALESCE(h.severity, ''), COALESCE(h.note, ''), COALESCE(h.kind, ''), h.created_at
 		FROM notification_history h LEFT JOIN alert_rules ar ON ar.id = h.rule_id
 		WHERE `+where+` AND h.created_at >= ? AND h.created_at <= ?
 		ORDER BY h.created_at ASC LIMIT ?`, append(args, from, to, limit)...)
@@ -490,7 +492,7 @@ func deliveries(where string, from, to time.Time, limit int, args ...interface{}
 	out := make([]Delivery, 0)
 	for rows.Next() {
 		var d Delivery
-		if err := rows.Scan(&d.RuleName, &d.ChannelName, &d.Status, &d.Severity, &d.Note, &d.CreatedAt); err != nil {
+		if err := rows.Scan(&d.RuleName, &d.ChannelName, &d.Status, &d.Severity, &d.Note, &d.Kind, &d.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

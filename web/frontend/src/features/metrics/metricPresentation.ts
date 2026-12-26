@@ -170,7 +170,7 @@ export interface MetricReport {
   count: number; breached: MetricBreach[]; recovered: number; incomplete: boolean;
   /** 알림 기준이 없는 메트릭 수(`기준 미설정`). */
   unset: number;
-  /** 판정하지 못한 메트릭 수(판정 보류·기준 확인 불가). */
+  /** 판정하지 못한 메트릭 수(확인 대기·기준 확인 불가). */
   unknown: number;
   /** 수신이 끊긴 메트릭 수(`수신 끊김`). */
   stopped: number;

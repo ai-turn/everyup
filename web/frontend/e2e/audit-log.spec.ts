@@ -49,15 +49,15 @@ test('an admin finds who changed what, expands the change, filters, and exports 
 
   // 검색과 기간.
   await page.getByRole('combobox', { name: '종류' }).click();
-  await page.getByRole('option', { name: '모든 종류' }).click();
+  await page.getByRole('option', { name: '전체 종류' }).click();
   await page.getByRole('combobox', { name: '기간' }).click();
   // 데모의 보존 기간은 90일이라 그보다 긴 기간은 없다.
-  await expect(page.getByRole('option')).toHaveText(['지난 24시간', '지난 7일', '지난 30일', '지난 90일']);
-  await page.getByRole('option', { name: '지난 30일' }).click();
+  await expect(page.getByRole('option')).toHaveText(['최근 24시간', '최근 7일', '최근 30일', '최근 90일']);
+  await page.getByRole('option', { name: '최근 30일' }).click();
   await expect(table.getByText('Slack #old-alerts')).toBeVisible();
   await page.getByLabel('감사 로그 검색').fill('Storefront');
   await expect(table.getByRole('row')).toHaveCount(3); // 머리 줄 + 날짜 묶음 머리 + 기록 1건
-  await expect(page.getByText('지난 30일 1건')).toBeVisible();
+  await expect(page.getByText('최근 30일 1건')).toBeVisible();
 
   // CSV는 지금 거르기 그대로.
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV 내보내기' }).click()]);
@@ -69,16 +69,16 @@ test('an admin finds who changed what, expands the change, filters, and exports 
 
   // 조건에 맞는 기록이 없으면 조건을 둔 채 기간부터 넓힌다.
   await page.getByRole('combobox', { name: '기간' }).click();
-  await page.getByRole('option', { name: '지난 24시간' }).click();
+  await page.getByRole('option', { name: '최근 24시간' }).click();
   await page.getByLabel('감사 로그 검색').fill('old-alerts');
   await page.getByRole('button', { name: '90일 보기' }).click();
-  await expect(page.getByText('지난 90일 1건')).toBeVisible();
+  await expect(page.getByText('최근 90일 1건')).toBeVisible();
   await expect(page.getByLabel('감사 로그 검색')).toHaveValue('old-alerts');
 
   // 출처를 누르면 그 주소로 찾고, 찾는 동안에는 글자만 남는다.
   await page.getByLabel('감사 로그 검색').fill('root');
   await table.getByRole('button', { name: '185.220.101.4 검색' }).click();
-  await expect(page.getByText('지난 90일 2건')).toBeVisible();
+  await expect(page.getByText('최근 90일 2건')).toBeVisible();
   await expect(page.getByLabel('감사 로그 검색')).toHaveValue('185.220.101.4');
   await expect(table.getByRole('button', { name: '185.220.101.4 검색' })).toHaveCount(0);
 });
@@ -88,12 +88,12 @@ test('the words on the screen find the row: failed sign-ins, the system, a verb 
   const table = page.getByRole('table', { name: '감사 로그' });
   const search = page.getByLabel('감사 로그 검색');
   await search.fill('로그인 실패');
-  await expect(page.getByText('지난 7일 2건')).toBeVisible();
+  await expect(page.getByText('최근 7일 2건')).toBeVisible();
   await expect(table.getByRole('row', { name: /로그인 실패/ })).toHaveCount(2);
   await search.fill('시스템');
-  await expect(page.getByText('지난 7일 1건')).toBeVisible();
+  await expect(page.getByText('최근 7일 1건')).toBeVisible();
   await expect(table).toContainText('edge-host-01');
   await search.fill('Storefront 일시정지');
-  await expect(page.getByText('지난 7일 1건')).toBeVisible();
+  await expect(page.getByText('최근 7일 1건')).toBeVisible();
   await expect(table).toContainText('Storefront');
 });
