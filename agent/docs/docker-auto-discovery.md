@@ -25,8 +25,9 @@ volumes:
   everyup-agent-data:
 ```
 
-The Docker collector groups service cards by Compose project/service metadata
-when available, otherwise by container name. It collects logs from every
+The Docker collector groups containers by Compose project and service and names
+each group `project/service` (for example `shop/api`). Containers started without
+Compose keep their container name. It collects logs from every
 container in a group using independent cursors. A group is unhealthy if any of
 its discovered replicas is not running.
 

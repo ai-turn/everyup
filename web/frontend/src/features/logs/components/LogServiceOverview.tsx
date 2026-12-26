@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { Link } from 'react-router-dom';
-import { CollectionStatusBadge, LoadErrorBanner, NoValue, ResourceCardHeader, ListMore, ResourceTable, Section, StatusLight, Truncate, type CollectionStatus } from '../../../components/common';
+import { CollectionStatusBadge, ContainerName, LoadErrorBanner, NoValue, ResourceCardHeader, ListMore, ResourceTable, Section, StatusLight, Truncate, type CollectionStatus } from '../../../components/common';
 import { LEVEL_MARK, LevelBlock, fillBuckets, formatTimeTick } from '../../../components/charts';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
@@ -117,6 +117,11 @@ function LogStatus({ row }: { row: StatusRow }) {
   return row.stopped ? <StatusLight tone="idle" label="연결 중지됨" /> : <CollectionStatusBadge status={row.collection} />;
 }
 
+/** 컨테이너의 행만 프로젝트를 흐리게 그린다. 앱 이름은 `/`가 있어도 그대로다. */
+function RowName({ row, wrap }: { row: LogServiceRow; wrap?: boolean }) {
+  return row.container ? <ContainerName name={row.name} wrap={wrap} /> : <>{row.name}</>;
+}
+
 function LogCard({ row, window: span, returnTo, reserveSubtitle }: { row: StatusRow; window: [number, number]; returnTo: string; reserveSubtitle: boolean }) {
   const summary = row.summary;
   const known = row.collection === 'collecting';
@@ -125,7 +130,7 @@ function LogCard({ row, window: span, returnTo, reserveSubtitle }: { row: Status
     // 이름은 두 줄까지 줄을 바꾸고, 그래도 잘리면 카드 링크가 포커스·hover로 전체 이름을 연다(data-overflow).
     <Tooltip content={row.name} overflow><Link to={row.to} state={{ returnTo }} data-layout-card className="card-interactive group flex flex-col surface-card p-5">
       <ResourceCardHeader
-        title={<h3 data-overflow className="line-clamp-2 wrap-anywhere type-card-title text-text">{row.name}</h3>}
+        title={<h3 data-overflow className="line-clamp-2 wrap-anywhere type-card-title text-text"><RowName row={row} /></h3>}
         subtitle={row.subtitle}
         reserveSubtitle={reserveSubtitle}
         status={<LogStatus row={row} />}
@@ -154,7 +159,7 @@ function PatternCell({ pattern, row, windowStart, returnTo }: LogPatternRow & { 
       <Tooltip content={pattern.message} overflow><span className="line-clamp-2 wrap-anywhere font-mono">{pattern.message}</span></Tooltip>
     </Link>
     <p className="mt-intra flex flex-wrap gap-x-3 type-caption text-text-muted">
-      <span>{row.name}</span>
+      <span><RowName row={row} wrap /></span>
       {row.serverName && row.serverName !== row.name && <span>서버 {row.serverName}</span>}
       <span className="whitespace-nowrap">마지막 {ago(pattern.lastSeen)}</span>
       <span className="whitespace-nowrap">{isNew && '신규 · '}처음 {ago(pattern.firstSeen)}</span>
@@ -193,7 +198,7 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
             // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5 글자 열). 부제(런타임 등)는 한 줄로 두고 잘리면 힌트.
             // 최근 로그 열이 보이는 폭(@4xl)에서는 이름 열을 224px로 두고 남는 폭을 메시지에 준다. 둘 다 auto일 때는 반씩 나눠,
             // 1920에서 이름은 340px 가운데 110px만 쓰고 메시지는 30자에서 잘렸다(2026-12-18 데스크톱 점검).
-            { key: 'name', label: noun, className: '@4xl:w-56', render: row => <><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>{row.subtitle && <Truncate as="p" text={row.subtitle} className={`${CELL_SECONDARY} text-text-muted`} />}{(row.collection !== 'collecting' || row.stopped) && <span className="mt-2 block"><LogStatus row={row} /></span>}<div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
+            { key: 'name', label: noun, className: '@4xl:w-56', render: row => <><Tooltip content={row.name} overflow><Link to={row.to} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text"><RowName row={row} /></Link></Tooltip>{row.subtitle && <Truncate as="p" text={row.subtitle} className={`${CELL_SECONDARY} text-text-muted`} />}{(row.collection !== 'collecting' || row.stopped) && <span className="mt-2 block"><LogStatus row={row} /></span>}<div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 type-caption-stack @4xl:hidden"><LatestLine wrap summary={row.summary} known={row.collection === 'collecting'} /></div></> },
             // 열 96px: mono `error`(견본 포함 56px)가 80px 열의 48px 칸에서 `erro/r`로 꺾였다.
             // 건수는 카드(LevelCount)처럼 중립이다: 일곱 행이 모두 빨강 `9`·노랑 `12`면 가장 나쁜 앱이 묻혔다. 레벨의 색과 모양은 머리 견본과 추이가 싣는다.
             ...(['error', 'warn'] as const).map(level => ({ key: level, label: <LevelLabel level={level} />, className: 'w-24', align: 'right' as const, render: (row: StatusRow) => row.collection === 'collecting' ? <span className="tabular-nums text-text">{(row.summary?.[level] ?? 0).toLocaleString()}</span> : <NoValue reason="최근 24시간 받은 로그 없음" className="text-text-muted" /> })),

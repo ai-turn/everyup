@@ -1,12 +1,15 @@
 import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FIELD_HEIGHT, FIELD_SHELL } from './Input';
+import { ContainerName } from './ContainerName';
 import { Tooltip } from './Tooltip';
 import { Check, ChevronDown } from 'lucide-react';
 
 interface SelectOption {
   value: string;
   label: string;
+  /** 라벨 안의 컨테이너 이름(`<option data-container>`). 프로젝트를 흐리게 그린다. */
+  container?: string;
   disabled: boolean;
   /** 감싼 <optgroup>의 label. 목록에서 묶음 제목으로 보인다. */
   group?: string;
@@ -19,11 +22,11 @@ function textFromNode(node: ReactNode): string {
 function optionsFromChildren(children: ReactNode, group?: string): SelectOption[] {
   return Children.toArray(children).flatMap((child) => {
     if (!isValidElement(child)) return [];
-    const props = child.props as { value?: string | number; disabled?: boolean; label?: string; children?: ReactNode };
+    const props = child.props as { value?: string | number; disabled?: boolean; label?: string; 'data-container'?: string; children?: ReactNode };
     if (child.type === 'optgroup') return optionsFromChildren(props.children, props.label);
     if (child.type !== 'option') return [];
     const label = textFromNode(props.children);
-    return [{ value: String(props.value ?? label), label, disabled: Boolean(props.disabled), group }];
+    return [{ value: String(props.value ?? label), label, container: props['data-container'], disabled: Boolean(props.disabled), group }];
   });
 }
 
@@ -230,7 +233,7 @@ export function Select({
         onBlur={() => setOpen(false)}
         className={`${TRIGGER_SIZE[size]} inline-flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:text-text-faint ${className}`}
       >
-        <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
+        <span className="min-w-0 flex-1 truncate">{selected && <ContainerName name={selected.container} text={selected.label} />}</span>
         <ChevronDown className={`${disabled ? 'text-text-faint' : 'text-text-muted'} transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button></Tooltip>
       {open && createPortal(
@@ -256,7 +259,7 @@ export function Select({
                   // pointermove를 보내, 키보드로 가리킨 선택지를 포인터 아래 것으로 바꿔 Enter가 다른 값을 골랐다.
                   onPointerMove={(event) => { if (!option.disabled && !pointed && (event.movementX || event.movementY)) setActive({ index, keyboard: false }); }}
                   className={`flex min-h-11 w-full items-center rounded-md px-3 py-2 text-left text-sm sm:min-h-0 ${option.disabled ? 'cursor-not-allowed text-text-faint' : `cursor-pointer text-text ${isSelected ? 'font-medium' : ''} ${pointed ? 'bg-hover-fill' : ''}`} ${pointed && active.keyboard ? 'outline-2 -outline-offset-2 outline-focus' : ''}`}>
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  <span className="min-w-0 flex-1 truncate"><ContainerName name={option.container} text={option.label} /></span>
                   {isSelected && <Check className="ml-2 shrink-0" />}
                 </div>
               );

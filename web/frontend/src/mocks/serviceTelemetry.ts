@@ -37,6 +37,11 @@ const profiles: Record<string, { routes: string[]; operation: string; dependency
   nginx: { routes: ['GET /health', 'GET /assets/app.js', 'GET /'], operation: 'Edge request forwarded', dependency: 'upstream-api', latency: 12 },
 };
 
+// 컨테이너 이름은 `프로젝트/서비스`다. 앱과 같은 일을 하는 컨테이너는 그 앱의 내용을 쓴다.
+profiles['search/api'] = profiles['search-api'];
+profiles['inventory/api'] = profiles['inventory-api'];
+const profileOf = (name: string) => profiles[name] ?? profiles[name.slice(name.indexOf('/') + 1)];
+
 const routeMethod = (route: string) => route.split(' ')[0];
 const routePath = (route: string) => route.split(' ')[1];
 /** `/v1/orders/:id` → `/v1/orders/4201`: 목록에 보이는 실제 경로. */
@@ -61,7 +66,7 @@ export function createServiceTelemetry(
   /** attention 시나리오의 진행 중 장애를 넣을지. normal 시나리오는 넣지 않는다. */
   withIncident = true,
 ): DemoTelemetry {
-  const profile = profiles[serviceName];
+  const profile = profileOf(serviceName);
   const baseId = (index + 1) * 10_000;
   const scope = { serviceId, serviceName, agentId };
   const requests: ApiRequest[] = seedRequests.map(row => ({ ...row, ...scope }));

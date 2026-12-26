@@ -91,15 +91,25 @@ test('instrumentation requires explicit targets and invalidates changed previews
   await (await menuItem(page, '상세 수집 설정', 'Docker Collector 관리')).click();
   const dialog = page.getByRole('dialog', { name: '상세 수집 설정' });
   await expect(dialog.getByRole('button', { name: '변경 사항 확인' })).toBeDisabled();
-  await dialog.getByRole('checkbox', { name: 'api 상세 수집' }).check();
+  await dialog.getByRole('checkbox', { name: 'shop/api 상세 수집' }).check();
   await dialog.getByRole('button', { name: '변경 사항 확인' }).click();
-  await expect(dialog.getByText('재시작 대상: api', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('재시작 대상: shop/api', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: '서버 변경 미리보기 복사' })).toBeVisible();
   await expect(dialog.locator('pre')).toContainText('--report=');
   await expect(dialog.locator('pre')).toContainText("'api=node'");
   await expect(dialog.getByRole('region', { name: '상세 수집 적용 결과' })).toContainText('서버에서 명령 실행 대기');
-  await dialog.getByRole('checkbox', { name: 'api 상세 수집' }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'shop/api 상세 수집' }).uncheck();
   await expect(dialog.getByRole('button', { name: '안전 적용 명령 복사' })).toHaveCount(0);
+});
+
+test('detailed collection on a scope that receives no app data asks for API requests instead of showing a command', async ({ page }) => {
+  await page.goto('./servers/agent_demo_02');
+  await (await menuItem(page, '상세 수집 설정', 'Docker Collector 관리')).click();
+  const dialog = page.getByRole('dialog', { name: '상세 수집 설정' });
+  await expect(dialog.getByRole('heading', { name: '수집 범위에 API 요청을 추가하세요' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '변경 사항 확인' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'API 요청 연결' }).click();
+  await expect(page.getByRole('dialog', { name: /^API 요청 연결/ })).toBeVisible();
 });
 
 // 연결 진입점 정리(2026-11-22): Docker Collector의 상태는 한 판정이고, 설치 명령은 설치 전에만 주 조작이다.

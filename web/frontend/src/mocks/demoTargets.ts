@@ -11,14 +11,15 @@ export const additionalAgents: ConnectedAgent[] = [
 ];
 
 export const additionalDockerServices: AgentServiceFlat[] = [
-  { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'jobs:catalog-worker', name: 'catalog-worker', runtime: 'java', checkType: 'http', endpoint: 'http://catalog-worker:8081/health', image: 'ghcr.io/shop/catalog:3.2.0', lastLatency: '320ms' },
-  { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'jobs:notification-worker', name: 'notification-worker', runtime: 'node', checkType: 'docker', endpoint: '', image: 'ghcr.io/shop/notifications:1.12.0', lastLatency: '0s' },
+  { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'jobs:catalog-worker', name: 'jobs/catalog-worker', runtime: 'java', checkType: 'http', endpoint: 'http://catalog-worker:8081/health', image: 'ghcr.io/shop/catalog:3.2.0', lastLatency: '320ms' },
+  { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'jobs:notification-worker', name: 'jobs/notification-worker', runtime: 'node', checkType: 'docker', endpoint: '', image: 'ghcr.io/shop/notifications:1.12.0', lastLatency: '0s' },
   { agentId: 'agent_demo_03', agentName: 'worker-cluster', key: 'redis', name: 'redis', checkType: 'tcp', endpoint: 'redis:6379', image: 'redis:7-alpine', lastLatency: '3ms' },
-  { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:nginx', name: 'nginx', checkType: 'http', endpoint: 'http://nginx/health', image: 'nginx:1.27-alpine', lastLatency: '12ms' },
-  { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:search-api', name: 'search-api', runtime: 'go', checkType: 'http', endpoint: 'http://search-api:8080/health', image: 'ghcr.io/shop/search:2.1.0', lastLatency: '67ms' },
-  { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'edge:inventory-api', name: 'inventory-api', runtime: 'python', checkType: 'http', endpoint: 'http://inventory-api:8000/health', image: 'ghcr.io/shop/inventory:0.9.4', lastLatency: '32ms' },
-  { agentId: 'agent_demo_05', agentName: 'db-sidecars', key: 'db:pgbouncer', name: 'pgbouncer', checkType: 'tcp', endpoint: 'pgbouncer:6432', image: 'bitnami/pgbouncer:1.23.1', lastLatency: '2ms' },
-  { agentId: 'agent_demo_05', agentName: 'db-sidecars', key: 'db:backup-runner', name: 'backup-runner', checkType: 'tcp', endpoint: 'backup-runner:9187', image: 'ghcr.io/shop/backup-runner:0.4.2', lastLatency: '4ms' },
+  // edge-node: 프로젝트가 둘이고 서비스 이름 api가 둘 다 있다.
+  { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'search:nginx', name: 'search/nginx', checkType: 'http', endpoint: 'http://nginx/health', image: 'nginx:1.27-alpine', lastLatency: '12ms' },
+  { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'search:api', name: 'search/api', runtime: 'go', checkType: 'http', endpoint: 'http://api:8080/health', image: 'ghcr.io/shop/search:2.1.0', lastLatency: '67ms' },
+  { agentId: 'agent_demo_04', agentName: 'edge-node', key: 'inventory:api', name: 'inventory/api', runtime: 'python', checkType: 'http', endpoint: 'http://api:8000/health', image: 'ghcr.io/shop/inventory:0.9.4', lastLatency: '32ms' },
+  { agentId: 'agent_demo_05', agentName: 'db-sidecars', key: 'db:pgbouncer', name: 'db/pgbouncer', checkType: 'tcp', endpoint: 'pgbouncer:6432', image: 'bitnami/pgbouncer:1.23.1', lastLatency: '2ms' },
+  { agentId: 'agent_demo_05', agentName: 'db-sidecars', key: 'db:backup-runner', name: 'db/backup-runner', checkType: 'tcp', endpoint: 'backup-runner:9187', image: 'ghcr.io/shop/backup-runner:0.4.2', lastLatency: '4ms' },
 ].map(service => ({ ...service, healthy: true, seen: true, silenced: false, restartCount: 0, startedAt: ago(4320), lastStatus: service.checkType === 'http' ? 200 : 0, observedAt: ago(0.3), updatedAt: ago(0.3) }));
 
 export const additionalObservedServices: ObservedService[] = ([

@@ -241,7 +241,7 @@ const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<Noti
       alertType: rule.metric === 'otel_metric' ? 'otel_metric' : rule.type === 'request' ? 'api_request' : rule.type === 'resource' ? 'resource' : 'endpoint',
       severity: rule.severity, serviceId: rule.serviceId ?? undefined,
       ...(ruleId === 'db-memory' ? { hostId: 'infra_mock_db_01', hostName: 'db-primary-01' } : {}),
-      ...(ruleId === 'preset-container-down' ? { serviceId: 'agent_demo_01/shop:payment-worker', serviceName: 'payment-worker' } : {}),
+      ...(ruleId === 'preset-container-down' ? { serviceId: 'agent_demo_01/shop:payment-worker', serviceName: 'shop/payment-worker' } : {}),
       message: historyMessages[ruleId], status: failed ? 'failed' : 'sent', retryCount: failed ? 3 : 0,
       ...(incidentId ? { note: '최초', incidentId } : {}),
       errorMessage: failed ? 'Webhook delivery timeout' : undefined, createdAt, sentAt: failed ? undefined : createdAt,
@@ -501,7 +501,7 @@ const mockAgents: ConnectedAgent[] = [
 const mockAgentServicesFlat: AgentServiceFlat[] = [
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
-    key: 'shop:api', name: 'api', checkType: 'http', runtime: 'node',
+    key: 'shop:api', name: 'shop/api', checkType: 'http', runtime: 'node',
     image: 'ghcr.io/shop/api:2.4.1', restartCount: 0,
     startedAt: new Date(Date.now() - 4 * 86400_000 - 3 * 3600_000).toISOString(),
     endpoint: 'http://api:8080/health', healthy: true, seen: true, silenced: false,
@@ -521,7 +521,7 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
   },
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
-    key: 'shop:payment-worker', name: 'payment-worker', checkType: 'http', runtime: 'java',
+    key: 'shop:payment-worker', name: 'shop/payment-worker', checkType: 'http', runtime: 'java',
     image: 'ghcr.io/shop/payment-worker:1.8.3', restartCount: 4,
     startedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
     endpoint: 'http://payment-worker:8090/health', healthy: false, seen: true, silenced: false,
@@ -536,12 +536,12 @@ const nowAgent = Date.now();
 
 const mockAgentIncidents: AgentIncident[] = [
   {
-    agentId: 'agent_demo_01', key: 'shop:payment-worker', serviceName: 'payment-worker',
+    agentId: 'agent_demo_01', key: 'shop:payment-worker', serviceName: 'shop/payment-worker',
     startedAt: new Date(nowAgent - 12 * 60_000).toISOString(),
     durationSec: 12 * 60, active: true,
   },
   {
-    agentId: 'agent_demo_01', key: 'shop:api', serviceName: 'api',
+    agentId: 'agent_demo_01', key: 'shop:api', serviceName: 'shop/api',
     startedAt: new Date(nowAgent - 3 * 86_400_000).toISOString(),
     endedAt: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
     durationSec: 24 * 60, active: false,
@@ -552,41 +552,41 @@ const mockAgentIncidents: AgentIncident[] = [
     endedAt: new Date(nowAgent - 8 * 86_400_000 + 8 * 60_000).toISOString(),
     durationSec: 8 * 60, active: false,
   },
-  { agentId: 'agent_demo_03', key: 'jobs:catalog-worker', serviceName: 'catalog-worker', startedAt: new Date(nowAgent - 2 * 86_400_000).toISOString(), endedAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), durationSec: 360, active: false },
-  { agentId: 'agent_demo_03', key: 'jobs:notification-worker', serviceName: 'notification-worker', startedAt: new Date(nowAgent - 5 * 3_600_000).toISOString(), endedAt: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString(), durationSec: 240, active: false },
-  { agentId: 'agent_demo_04', key: 'edge:search-api', serviceName: 'search-api', startedAt: new Date(nowAgent - 4 * 86_400_000).toISOString(), endedAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), durationSec: 180, active: false },
+  { agentId: 'agent_demo_03', key: 'jobs:catalog-worker', serviceName: 'jobs/catalog-worker', startedAt: new Date(nowAgent - 2 * 86_400_000).toISOString(), endedAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), durationSec: 360, active: false },
+  { agentId: 'agent_demo_03', key: 'jobs:notification-worker', serviceName: 'jobs/notification-worker', startedAt: new Date(nowAgent - 5 * 3_600_000).toISOString(), endedAt: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString(), durationSec: 240, active: false },
+  { agentId: 'agent_demo_04', key: 'search:api', serviceName: 'search/api', startedAt: new Date(nowAgent - 4 * 86_400_000).toISOString(), endedAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), durationSec: 180, active: false },
 ];
 
 // Collector가 보내는 기록 그대로다(agent.go의 auditEvent). 시각은 mockAgentIncidents의 시작(alert_sent)·종료(recovery_sent)와 같다.
 const mockAgentEvents: AgentEvent[] = [
   {
     id: 1, agentId: 'agent_demo_01', time: new Date(nowAgent - 12 * 60_000).toISOString(),
-    type: 'alert_sent', targetKey: 'shop:payment-worker', serviceName: 'payment-worker',
+    type: 'alert_sent', targetKey: 'shop:payment-worker', serviceName: 'shop/payment-worker',
     message: 'http://payment-worker:8090/health failed: payment gateway timeout',
     createdAt: new Date(nowAgent - 12 * 60_000).toISOString(),
   },
   {
     id: 2, agentId: 'agent_demo_01', time: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
-    type: 'recovery_sent', targetKey: 'shop:api', serviceName: 'api',
+    type: 'recovery_sent', targetKey: 'shop:api', serviceName: 'shop/api',
     message: 'service recovered',
     createdAt: new Date(nowAgent - 3 * 86_400_000 + 24 * 60_000).toISOString(),
   },
-  { id: 5, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'service recovered', createdAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString() },
-  { id: 8, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:notification-worker', serviceName: 'notification-worker', message: 'service recovered', createdAt: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString() },
-  { id: 9, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000).toISOString(), type: 'alert_sent', targetKey: 'jobs:notification-worker', serviceName: 'notification-worker', message: 'notification-worker is down (Exited (137) 2 seconds ago (OOMKilled))', createdAt: new Date(nowAgent - 5 * 3_600_000).toISOString() },
-  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'service recovered', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
+  { id: 5, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'search:api', serviceName: 'search/api', message: 'service recovered', createdAt: new Date(nowAgent - 4 * 86_400_000 + 3 * 60_000).toISOString() },
+  { id: 8, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:notification-worker', serviceName: 'jobs/notification-worker', message: 'service recovered', createdAt: new Date(nowAgent - 5 * 3_600_000 + 4 * 60_000).toISOString() },
+  { id: 9, agentId: 'agent_demo_03', time: new Date(nowAgent - 5 * 3_600_000).toISOString(), type: 'alert_sent', targetKey: 'jobs:notification-worker', serviceName: 'jobs/notification-worker', message: 'jobs/notification-worker is down (Exited (137) 2 seconds ago (OOMKilled))', createdAt: new Date(nowAgent - 5 * 3_600_000).toISOString() },
+  { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:catalog-worker', serviceName: 'jobs/catalog-worker', message: 'service recovered', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
 ];
 
 // Rollouts give each Docker environment a deployment marker in its history.
 const mockDeploys: AgentEvent[] = [
   {
     id: 3, agentId: 'agent_demo_01', time: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
-    type: 'deploy', targetKey: 'api', serviceName: 'api', message: 'ghcr.io/shop/api:2.4.1',
+    type: 'deploy', targetKey: 'shop:api', serviceName: 'shop/api', message: 'ghcr.io/shop/api:2.4.1',
     metadata: { image: 'ghcr.io/shop/api:2.4.1', previousImage: 'ghcr.io/shop/api:2.4.0' },
     createdAt: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
   },
-  { id: 6, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'ghcr.io/shop/catalog:3.2.0', metadata: { image: 'ghcr.io/shop/catalog:3.2.0', previousImage: 'ghcr.io/shop/catalog:3.2.0' }, createdAt: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString() },
-  { id: 7, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'edge:search-api', serviceName: 'search-api', message: 'ghcr.io/shop/search:2.1.0', metadata: { image: 'ghcr.io/shop/search:2.1.0', previousImage: 'ghcr.io/shop/search:2.0.3' }, createdAt: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString() },
+  { id: 6, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'jobs:catalog-worker', serviceName: 'jobs/catalog-worker', message: 'ghcr.io/shop/catalog:3.2.0', metadata: { image: 'ghcr.io/shop/catalog:3.2.0', previousImage: 'ghcr.io/shop/catalog:3.2.0' }, createdAt: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString() },
+  { id: 7, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'search:api', serviceName: 'search/api', message: 'ghcr.io/shop/search:2.1.0', metadata: { image: 'ghcr.io/shop/search:2.1.0', previousImage: 'ghcr.io/shop/search:2.0.3' }, createdAt: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString() },
 ];
 
 // Level + message with the digits masked, like the server's pattern grouping.
@@ -623,10 +623,10 @@ function filterMockLogs(rows: LogEntry[], endpoint: string): LogEntry[] {
 }
 
 const mockAgentServiceLogs: LogEntry[] = [
-  { id: 101, serviceId: '', serviceName: 'api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.route': '/api/v1/auth/login', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 25_000).toISOString() },
-  { id: 102, serviceId: '', serviceName: 'api', level: 'warn',  message: 'Rate limit exceeded for client IP 203.0.113.42 — throttling to 10 req/s', source: 'otlp', metadata: { attributes: { 'http.route': '/users/:id', 'http.status_code': 429, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 180_000).toISOString() },
-  { id: 103, serviceId: '', serviceName: 'api', level: 'info',  message: 'Server listening on :8080', source: 'otlp', metadata: { attributes: { 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 600_000).toISOString() },
-  { id: 104, serviceId: '', serviceName: 'api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.route': '/api/v1/payments', 'http.status_code': 503, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 395_000).toISOString() },
+  { id: 101, serviceId: '', serviceName: 'shop/api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.route': '/api/v1/auth/login', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 25_000).toISOString() },
+  { id: 102, serviceId: '', serviceName: 'shop/api', level: 'warn',  message: 'Rate limit exceeded for client IP 203.0.113.42 — throttling to 10 req/s', source: 'otlp', metadata: { attributes: { 'http.route': '/users/:id', 'http.status_code': 429, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 180_000).toISOString() },
+  { id: 103, serviceId: '', serviceName: 'shop/api', level: 'info',  message: 'Server listening on :8080', source: 'otlp', metadata: { attributes: { 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 600_000).toISOString() },
+  { id: 104, serviceId: '', serviceName: 'shop/api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.route': '/api/v1/payments', 'http.status_code': 503, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 395_000).toISOString() },
 ];
 
 // limit/offset window the real handlers apply; total stays the unpaged count.
@@ -663,10 +663,10 @@ function filterMockRequests(rows: ApiRequest[], endpoint: string): ApiRequest[] 
 }
 
 const mockAgentServiceRequests: ApiRequest[] = [
-  { id: 201, serviceId: '', serviceName: 'api', requestId: 'r01', method: 'POST',   path: '/api/v1/auth/login',      pathTemplate: '/api/v1/auth/login',  statusCode: 504, durationMs: 5012, isError: true, error: 'upstream timeout', traceId: mockTraceIds.apiGatewayAuth, createdAt: new Date(nowAgent - 30_000).toISOString() },
-  { id: 202, serviceId: '', serviceName: 'api', requestId: 'r02', method: 'GET',    path: '/api/v1/users/42',        pathTemplate: '/api/v1/users/:id',   statusCode: 200, durationMs: 18,  isError: false, createdAt: new Date(nowAgent - 90_000).toISOString() },
-  { id: 203, serviceId: '', serviceName: 'api', requestId: 'r03', method: 'POST',   path: '/api/v1/payments',        pathTemplate: '/api/v1/payments',    statusCode: 503, durationMs: 5001, isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, createdAt: new Date(nowAgent - 400_000).toISOString() },
-  { id: 204, serviceId: '', serviceName: 'api', requestId: 'r04', method: 'GET',    path: '/api/v1/products',        pathTemplate: '/api/v1/products',    statusCode: 200, durationMs: 67,  isError: false, createdAt: new Date(nowAgent - 600_000).toISOString() },
+  { id: 201, serviceId: '', serviceName: 'shop/api', requestId: 'r01', method: 'POST',   path: '/api/v1/auth/login',      pathTemplate: '/api/v1/auth/login',  statusCode: 504, durationMs: 5012, isError: true, error: 'upstream timeout', traceId: mockTraceIds.apiGatewayAuth, createdAt: new Date(nowAgent - 30_000).toISOString() },
+  { id: 202, serviceId: '', serviceName: 'shop/api', requestId: 'r02', method: 'GET',    path: '/api/v1/users/42',        pathTemplate: '/api/v1/users/:id',   statusCode: 200, durationMs: 18,  isError: false, createdAt: new Date(nowAgent - 90_000).toISOString() },
+  { id: 203, serviceId: '', serviceName: 'shop/api', requestId: 'r03', method: 'POST',   path: '/api/v1/payments',        pathTemplate: '/api/v1/payments',    statusCode: 503, durationMs: 5001, isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, createdAt: new Date(nowAgent - 400_000).toISOString() },
+  { id: 204, serviceId: '', serviceName: 'shop/api', requestId: 'r04', method: 'GET',    path: '/api/v1/products',        pathTemplate: '/api/v1/products',    statusCode: 200, durationMs: 67,  isError: false, createdAt: new Date(nowAgent - 600_000).toISOString() },
 ];
 
 // Like the server: `bucketMins`-wide buckets aligned to multiples of the width.
@@ -1145,8 +1145,8 @@ const serviceTelemetry = new Map<string, DemoTelemetry>();
 // normal 시나리오의 앱·컨테이너 데이터: 진행 중 장애(orders-api의 inventory.internal 지연, 지금 기준을 넘는 지표, 멈춘 지표)가 없다.
 const calmTelemetry = new Map<string, DemoTelemetry>();
 mockAgentServicesFlat.forEach((service, index) => {
-  const api = service.agentId === 'agent_demo_01' && service.name === 'api';
-  const worker = service.agentId === 'agent_demo_01' && service.name === 'payment-worker';
+  const api = service.agentId === 'agent_demo_01' && service.key === 'shop:api';
+  const worker = service.agentId === 'agent_demo_01' && service.key === 'shop:payment-worker';
   const telemetry = (withIncident: boolean) => createServiceTelemetry(
     service.key, service.name, index, service.agentId,
     (api ? mockAgentServiceLogs.filter(log => log.id !== 104) : worker ? [mockAgentServiceLogs[3]] : []).flatMap(log =>
@@ -1765,7 +1765,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     return {
       profile, connected, desiredHash, appliedHash, configApplied: connected && desiredHash === appliedHash,
       lastContactAt: agent.version ? agent.lastSeenAt : undefined,
-      signals: agent.version ? profile.capabilities.map(capability => ({ serviceName: 'api', signal: capability === 'api' ? 'traces' : capability, firstReceivedAt: agent.createdAt, lastReceivedAt: agent.lastSeenAt })) : [],
+      signals: agent.version ? profile.capabilities.map(capability => ({ serviceName: 'shop/api', signal: capability === 'api' ? 'traces' : capability, firstReceivedAt: agent.createdAt, lastReceivedAt: agent.lastSeenAt })) : [],
     } as T;
   }
   const directSetup = endpoint.match(/^\/(observed-services|infrastructure-resources)\/([^/]+)\/setup-status$/);

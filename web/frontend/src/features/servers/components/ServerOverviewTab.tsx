@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, NowBlock, ResourceTable, Section, StatusLight, Truncate, type MetricCell } from '../../../components/common';
+import { Button, ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NowBlock, ResourceTable, Section, StatusLight, Tooltip, Truncate, type MetricCell } from '../../../components/common';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { formatMetricValue } from '../../../components/charts/chartTheme';
 import type { ChartData } from '../../../types/infra';
@@ -113,7 +113,7 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
         <ResourceTable rows={lines} rowKey={(line) => line.kind === 'app' ? `app:${line.app.id}` : line.container.key} ariaLabel={`${title} 요약`} columns={[
           { key: 'name', label: apps.length ? '이름' : '컨테이너', className: '@4xl:w-76', render: (line) => line.kind === 'app'
             ? <Link data-row-link to={appPath(row.server.id, line.app.id)} className="block wrap-anywhere type-label text-text">{line.app.name}</Link>
-            : <Link data-row-link to={containerPath(row.server.id, line.container.key)} className="block wrap-anywhere type-label text-text">{line.container.name}</Link> },
+            : <Tooltip content={line.container.name} overflow><Link data-row-link to={containerPath(row.server.id, line.container.key)} className="block wrap-anywhere type-label text-text"><ContainerName name={line.container.name} /></Link></Tooltip> },
           ...containerStatusColumns<TargetLine>(line => line.kind === 'container' ? line.container : undefined, line => {
             if (line.kind === 'container') return <DockerUptimeStatus service={line.container} />;
             const { tone, label } = appSummary(row, line.app, false).status;
@@ -162,7 +162,7 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
               {lines.map((s) => (
                 <li key={`${s.serviceId ?? s.agentId}-${s.serviceName}`}>
                   <Link to={target(s)} className={`${LOG_ROW} hover:bg-surface-hover active:bg-surface-active`}>
-                    <LogLine time={s.latest!.createdAt} dated={dated} level={s.latest!.level} source={s.serviceName} message={s.latest!.message} previewLines={2} />
+                    <LogLine time={s.latest!.createdAt} dated={dated} level={s.latest!.level} source={s.serviceName} container={!s.serviceId} message={s.latest!.message} previewLines={2} />
                   </Link>
                 </li>
               ))}

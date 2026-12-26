@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ContainerName } from '../../../components/common/ContainerName';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { LEVEL_BASE, LEVEL_TEXT, MESSAGE_TEXT } from '../logLevelStyle';
@@ -22,12 +23,14 @@ export const LOG_DETAIL_INDENT_DATED = '@lg:pl-50';
  * 메시지는 말줄임 한 줄이고, `wrap`이면(로그 탭) 줄을 바꿔 다 보인다. 놓인 자리가 좁으면(@container 32rem 미만) 메시지가 다음 줄 전체 폭이다.
  * children은 줄 끝 조작(트레이스, 펼침)이다.
  */
-export function LogLine({ time, dated, level, source, message, repeat = 1, wrap = false, previewLines = 1, children }: {
+export function LogLine({ time, dated, level, source, container = false, message, repeat = 1, wrap = false, previewLines = 1, children }: {
   time: string;
   /** 목록에 날짜가 붙는 시각이 있다(`hasDatedTimes`). 목록 안에서는 칸 폭이 하나라 레벨·메시지 열이 맞는다. */
   dated: boolean;
   level: string;
   source?: string;
+  /** 출처가 컨테이너다: 프로젝트를 흐리게 그리고 좁으면 거기부터 줄인다. */
+  container?: boolean;
   message: string;
   repeat?: number;
   wrap?: boolean;
@@ -39,7 +42,7 @@ export function LogLine({ time, dated, level, source, message, repeat = 1, wrap 
     <div className="flex flex-wrap items-start gap-x-3 gap-y-1 @lg:flex-nowrap">
       <time dateTime={time} className={`icon-lead shrink-0 font-mono type-caption tabular-nums text-text-faint ${dated ? '@lg:w-32' : 'w-16'}`}>{formatDateTime(time)}</time>
       <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[level] ?? LEVEL_TEXT.info}`}>{level}</span>
-      {source && <span className="min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32">{source}</span>}
+      {source && <span className="min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32">{container ? <ContainerName name={source} /> : source}</span>}
       {/* pre-wrap은 스택 트레이스의 줄을 지킨다. */}
       {wrap ? <p className={`min-w-0 flex-1 font-mono text-sm ${messageText} @max-lg:order-last @max-lg:basis-full whitespace-pre-wrap wrap-break-word`}>{message}</p>
         // 잘린 메시지는 힌트로 전체를 보인다(잘렸을 때만 생긴다).

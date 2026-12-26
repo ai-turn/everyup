@@ -685,7 +685,7 @@ EveryUp                          ← 로고 줄
 
 ```
 EveryUp / 서버                      ← 메뉴 첫 화면(크럼 하나)은 앞에 EveryUp을 붙인다
-서버 / prod-server / payment-worker
+서버 / prod-server / shop/payment-worker
 ```
 
 높이 **`h-16`(64px)**, 바탕 없이 아래 선도 없다(2026-12-22, 시안. 그전 52px + 아래 `border-border` 한 줄). 내용은 본문과 같은 `page-frame px-8` 틀(§3.3). 경로 앞에 현재 섹션의 18px 아이콘(`text-text-faint`)을 둔다. 경로는 13px(`type-control`)이고 조상은 `text-text-faint`, 현재 위치는 `text-text` 500, 구분자는 `/`다. 조상 크럼은 192px(`max-w-48`)까지 쓰고 줄지 않으며, 현재 위치만 줄어든다. 잘린 이름은 hover·포커스에서 다시 읽는다(`Tooltip overflow`, `Truncate`). 경로와 오른쪽 조작 사이는 24px(`gap-6`)이다. 오른쪽은 화면이 포털로 넣는 자리(`actionSlot`: 메뉴 첫 화면과 상세의 갱신 상태(자동 갱신 스위치 포함), 대상 상세의 목록 복귀 링크) 하나이고, 그 오른쪽 끝이 본문 머리말의 주 버튼과 같은 세로선이다. 종(발송 이력 링크)은 두지 않는다(2026-12-19 오너 결정): 사이드바 `알림`과 같은 곳을 두 번 가리켰고, 받은 알림함으로 읽혔다. 본문 래퍼는 `page-frame`(1160px) 가운데 정렬, `lg:px-8 lg:pt-1 lg:pb-10`이다.
@@ -937,6 +937,7 @@ Tailwind 기본 브레이크포인트만 쓴다. `2xl`(1536)은 밀기 패널 �
 | 아이콘 | `lucide-react` 컴포넌트를 직접 import | 감싸는 컴포넌트가 없다. 기본값(16px, 선 1.5px 고정)은 `main.tsx`의 `LucideProvider` 한 곳이다(아래 "아이콘") |
 | **`Tooltip`** | `content` `focusable?` `overflow?` + 단일 자식 | hover·포커스·탭 힌트. DOM 래퍼 없이 기존 요소에 연결. `overflow`는 말줄임한 글자의 전체이고 실제로 잘렸을 때만 생긴다(§7) |
 | **`NoValue`** | `reason` `focusable?` `className?` | 연결했지만 값이 없는 `-`(§2.8). 툴팁 + `aria-hidden` `-` + `sr-only` 까닭 |
+| **`ContainerName`** | `name` `text?` `wrap?` | 컨테이너 이름(§4.7 대상의 이름). `text`는 이름이 든 문장(`shop/api 응답 없음`), `wrap`은 줄을 바꾸는 자리(제목, 원인 문장). 좁은 칸의 전체 이름은 감싼 링크의 `Tooltip overflow`가 연다. `Select`는 `<option data-container={이름}>`으로 받는다 |
 | **`Truncate`** | `text` `lines?` `as?` `className?` | 읽기 전용 글자를 한 줄이나 두세 줄로 자르고, 잘렸을 때만 힌트와 Tab 지점을 단다(§7 공통 툴팁) |
 | **`IconButton`** | `icon` `label` `tone?` `size?` `iconClassName?` | 라벨 없는 아이콘 액션. `tone`은 `action`(기본)·`danger`·`quiet`. `danger`는 쉴 때 `text-muted`이고 hover·포커스에서만 붉다(2026-11-21) — 행마다 반복되는 붉은 휴지통이 목록 오른쪽 끝에 색 기둥을 만들어 시선이 규칙 이름보다 거기서 먼저 멈췄다. 표·카드 행의 편집 아이콘은 `quiet`다. `size`를 주지 않으면 `ControlDefaultsContext`를 따른다. className을 받는 자리(CopyButton)는 같은 파일의 `ICON_ACTION`/`ICON_ACTION_SM` |
 | **`ExpandToggle`** | `expanded` + `IconButton` props | 행 아래 상세를 펼치고 접는 버튼. `IconButton tone="quiet" size="sm"`에 `ChevronDown` 하나이고 펼치면 180° 돈다. 이름은 고정하고 펼침 여부는 `aria-expanded`만 말한다(`펼치기`/`접기`로 바꾸지 않는다). 감사 로그, 로그 상세(`로그 상세 보기`), Span 상세가 쓴다 |
@@ -1420,7 +1421,7 @@ API 요청 경로에서 사이드패널을 여는 액션은 경로를 `Button te
 
 **서버·Docker 통합 뒤의 용어** (2026-11-22, [ADR 0012](../../docs/adr/0012-servers-include-docker-hosts.md)). 제품 문구에서 `Docker 환경`은 없다: Docker Collector가 있는 호스트도 `서버`이고, 구분이 필요하면 연결 방식인 `Docker Collector`로 말한다(서버 목록의 캡션·필터, 연결 줄). Docker Collector가 발견한 대상은 `컨테이너`(이전 `Docker 서비스`)이고, 시작 버튼은 `Docker Collector 설치`(이전 `Docker 연결`, `DOCKER_INSTALL`)다. 설정 가이드의 제목은 `Docker Collector 설정 가이드`(이전 `모니터링 설정 가이드`)다. 이 문서의 날짜가 붙은 기록과 취소선 항목에 남은 옛 이름은 당시 이름이다.
 
-**대상의 이름** — 서버 화면에서는 직접 연결한 대상을 "앱"이라고 부르고(로그·API 요청·메트릭 탭, 개요, 대화 상자) "서비스"와 "메뉴"라는 말을 쓰지 않는다. Docker Collector가 발견한 대상은 "컨테이너"다(2026-11-22, ADR 0012, 이전 "Docker 서비스"). "서비스"라는 말은 대상의 이름으로 쓰지 않는다(알림 규칙의 대상 선택도 `대상`이다). 업타임의 대상은 "모니터", 인프라의 대상은 "인프라 리소스"다. 여러 부모를 가로지르는 목록에서 대상의 이름은 **`부모 / 대상`** 형식이다(`edge-host-01 / Checkout API`, `prod-server / payment-worker`): 개요의 현재 확인 필요와 최근 장애 이력, 알림 규칙의 대상 선택과 목록(`directTargetLabel`, 컨테이너는 `containerLabel`). 부모는 언제나 서버다: 컨테이너 앞의 이름도 Docker Collector가 속한 서버의 이름이다(2026-11-22, ADR 0012). 대상 이름이 부모 이름과 같으면(인프라 리소스) 부모 이름만 쓴다(개요, 알림 규칙). 알림 규칙의 대상 선택은 `Docker Collector`(컨테이너, Docker 호스트 인프라)와 `직접 연결` 묶음이다.
+**대상의 이름** — 서버 화면에서는 직접 연결한 대상을 "앱"이라고 부르고(로그·API 요청·메트릭 탭, 개요, 대화 상자) "서비스"와 "메뉴"라는 말을 쓰지 않는다. Docker Collector가 발견한 대상은 "컨테이너"다(2026-11-22, ADR 0012, 이전 "Docker 서비스"). 컨테이너의 이름은 `프로젝트/서비스`(`shop/api`)이고 `ContainerName` 하나로 그린다(2026-12-26): 프로젝트와 `/`는 `text-faint`, 서비스는 그 자리의 글자색이다. 좁으면 프로젝트부터 줄고 서비스 이름은 자르지 않는다. 앱 이름의 `/`는 흐리게 하지 않는다. 알림, 토스트, 문서 제목, 낭독처럼 글로만 쓰는 곳은 이름 그대로다. "서비스"라는 말은 대상의 이름으로 쓰지 않는다(알림 규칙의 대상 선택도 `대상`이다). 업타임의 대상은 "모니터", 인프라의 대상은 "인프라 리소스"다. 여러 부모를 가로지르는 목록에서 대상의 이름은 **`부모 / 대상`** 형식이다(`edge-host-01 / Checkout API`, `prod-server / shop/payment-worker`): 개요의 현재 확인 필요와 최근 장애 이력, 알림 규칙의 대상 선택과 목록(`directTargetLabel`, 컨테이너는 `containerLabel`). 부모는 언제나 서버다: 컨테이너 앞의 이름도 Docker Collector가 속한 서버의 이름이다(2026-11-22, ADR 0012). 대상 이름이 부모 이름과 같으면(인프라 리소스) 부모 이름만 쓴다(개요, 알림 규칙). 알림 규칙의 대상 선택은 `Docker Collector`(컨테이너, Docker 호스트 인프라)와 `직접 연결` 묶음이다.
 
 **장애 우선 배치 · 원인은 한 곳** (2026-12-18, 사이트 디자인 점검 묶음 A). 장애가 있으면 장애와 원인 목록이 첫 줄이고, 같은 원인 문장은 한 화면에 한 번만 쓴다.
 - 장애의 원인 문장은 **화면마다 한 곳**이다(2026-12-20 개정, 전에는 "장애 배너 한 곳"). 서버 화면은 장애 배너(`TargetIssue.text`)이고, 대상 화면(컨테이너·업타임 모니터)은 본문 맨 위의 장애 카드(`IncidentCard`, `features/incidents/`)의 `원인` 칸이다: 장애 이력·알림에서 대상 페이지로 바로 들어온 당번이 서버 개요로 되돌아가야 원인을 읽었다. 그래서 모니터 머리말은 장애 중 최근 체크 결과를 쓰지 않고(`UptimeLatestCheck`), 펼친 기록의 `장애 시작`에도 원인을 쓰지 않으며, 이력 표에서는 그 장애를 뺀다. 지속 시간은 차트의 장애 구간 이름표에만 한 번 더 나온다. 서버 머리말은 장애일 때 상태(`장애`)만 말하고 원인을 쓰지 않는다. 컨테이너 탭의 카드도 응답 없는 까닭(`lastError`)을 다시 쓰지 않는다. 이전에는 머리말 12/400 링크 · 배너 13/500 · 카드 12px에 `payment gateway timeout`이 세 번 나왔다. 배너가 없는 확인 필요·대기의 까닭(`메모리 72.8%(기준 70%)`, `업타임 확인 불가`, `worker 수신 대기`)은 머리말에 남는다. 다른 탭에서는 탭 이름 옆 장애 모양이 그 기능을 가리킨다.

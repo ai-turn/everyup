@@ -37,7 +37,7 @@ const SLIDES = [
   { name: 'infra', url: '/servers/server_mock_edge_host_01/infrastructure', scrollTo: '[role="tabpanel"]' },
   // 컨테이너는 서버 아래 자기 페이지가 있다(ADR 0012). 옛 `/services/:agentId/:key`는 넘어가므로 쓰지 않는다.
   { name: 'api', url: '/servers/agent_demo_01/containers/shop%3Aapi?tab=requests', scrollTo: '[role="tabpanel"]' },
-  // 결제 트레이스는 payment-worker 컨테이너에 있다(docs/index.md 대체 텍스트가 이 화면을 설명한다).
+  // 결제 트레이스는 shop/payment-worker 컨테이너에 있다(docs/index.md 대체 텍스트가 이 화면을 설명한다).
   { name: 'trace', url: '/servers/agent_demo_01/containers/shop%3Apayment-worker?tab=traces', click: 'POST /api/v1/payments' },
   { name: 'alerts', url: '/alerts' },
 ];

@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, Truncate } from '../../../components/common';
+import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, ContainerName, Tooltip, Truncate } from '../../../components/common';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
@@ -338,13 +338,13 @@ export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
           )}
 
           {!loading && !error && spans.length > 0 && (
-            <SpanList spans={spans} onCopy={copy} />
+            <SpanList spans={spans} container={target.kind === 'agent'} onCopy={copy} />
           )}
           {!loading && !error && capturedHeaders.length > 0 && (
-            <CapturedHeadersList items={capturedHeaders} onCopy={copy} />
+            <CapturedHeadersList items={capturedHeaders} container={target.kind === 'agent'} onCopy={copy} />
           )}
           {!loading && !error && capturedBodies.length > 0 && (
-            <CapturedBodyList items={capturedBodies} onCopy={copy} />
+            <CapturedBodyList items={capturedBodies} container={target.kind === 'agent'} onCopy={copy} />
           )}
           {!loading && !error && capturedBodies.length === 0 && redactedBodyCount > 0 && (
             <RestrictedBodyNotice count={redactedBodyCount} />
@@ -460,7 +460,7 @@ function SpanDetail({ span }: { span: TraceSpan }) {
 
 const hasDetail = (span: TraceSpan) => Boolean(span.statusMessage) || Object.keys(span.attributes ?? {}).length > 0 || (span.events?.length ?? 0) > 0;
 
-function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
+function SpanList({ spans, container, onCopy }: { spans: TraceSpan[]; container: boolean; onCopy: CopyFn }) {
   // 실패 원인이 있는 span은 펼친 채로 연다. 패널을 열자마자 "왜 실패했는지"가 보이게.
   const [open, setOpen] = useState(() => new Set(spans.filter((span) => span.statusCode === 'ERROR' && span.statusMessage).map((span) => span.spanId)));
   const toggle = (id: string) => setOpen((current) => {
@@ -502,7 +502,7 @@ function SpanList({ spans, onCopy }: { spans: TraceSpan[]; onCopy: CopyFn }) {
                 <Truncate text={spanTitle(span.name)} className="flex-1 font-mono text-text" />
                 <div className="flex items-center gap-2 max-sm:basis-full max-sm:ps-8 sm:contents">
                   {span.serviceName && (
-                    <Truncate text={span.serviceName} className="max-w-40 text-text-muted" />
+                    <Tooltip content={span.serviceName} overflow><span data-overflow className="max-w-40 min-w-0 truncate text-text-muted">{container ? <ContainerName name={span.serviceName} /> : span.serviceName}</span></Tooltip>
                   )}
                   {span.statusCode && span.statusCode !== 'UNSET' && (
                     <span className={`shrink-0 type-label-sm ${spanStatusText(span.statusCode)}`}>
@@ -553,7 +553,7 @@ function HeaderRows({ label, headers }: { label: string; headers: HeaderEntry[] 
   );
 }
 
-function CapturedHeadersList({ items, onCopy }: { items: CapturedHeaders[]; onCopy: CopyFn }) {
+function CapturedHeadersList({ items, container, onCopy }: { items: CapturedHeaders[]; container: boolean; onCopy: CopyFn }) {
 
   return (
     <PanelSection title="헤더" count={items.length}>
@@ -565,7 +565,7 @@ function CapturedHeadersList({ items, onCopy }: { items: CapturedHeaders[]; onCo
           >
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {item.serviceName && (
-                <span className="text-text-muted">{item.serviceName}</span>
+                <span className="text-text-muted">{container ? <ContainerName name={item.serviceName} wrap /> : item.serviceName}</span>
               )}
               <Truncate text={item.spanName} className="flex-1 font-mono text-text-muted" />
               {copyButton(() => onCopy(formatCapturedHeadersCopy(item)), '헤더 복사')}
@@ -597,7 +597,7 @@ function RestrictedBodyNotice({ count }: { count: number }) {
   );
 }
 
-function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: CopyFn }) {
+function CapturedBodyList({ items, container, onCopy }: { items: CapturedBody[]; container: boolean; onCopy: CopyFn }) {
 
   return (
     <PanelSection title="캡처된 바디" count={items.length}>
@@ -616,9 +616,7 @@ function CapturedBodyList({ items, onCopy }: { items: CapturedBody[]; onCopy: Co
                 {item.label}
               </span>
               {item.serviceName && (
-                <span className="text-text-muted">
-                  {item.serviceName}
-                </span>
+                <span className="text-text-muted">{container ? <ContainerName name={item.serviceName} wrap /> : item.serviceName}</span>
               )}
               <Truncate text={item.spanName} className="flex-1 font-mono text-text-muted" />
               {typeof item.size === 'number' && (

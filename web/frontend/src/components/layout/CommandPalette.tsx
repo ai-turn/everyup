@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { SCRIM_PANEL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { api, type AgentServiceFlat, type ConnectedAgent, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
+import { ContainerName } from '../common/ContainerName';
 import { StatusShape } from '../common/StatusShape';
 import { SELECTED_CELL } from '../common/selectedCell';
 import { NAV_SECTIONS } from './navSections';
@@ -20,6 +21,8 @@ interface PaletteItem {
   id: string;
   icon?: LucideIcon;
   label: string;
+  /** 컨테이너: 이름의 프로젝트를 흐리게 그린다. */
+  container?: boolean;
   meta?: string;
   to: string;
   healthy?: boolean; // service items show a status dot instead of an icon
@@ -122,7 +125,7 @@ export function CommandPalette() {
     ...services.map((s) => {
       // 컨테이너도 서버의 대상이다(모니터, 앱과 같은 `<서버>의 …`).
       const serverId = serverOfCollector(s.agentId);
-      return { id: `svc-${s.agentId}-${s.key}`, label: s.name, meta: ownerOf(serverId, '컨테이너'), to: containerPath(serverId, s.key), healthy: s.healthy };
+      return { id: `svc-${s.agentId}-${s.key}`, label: s.name, container: true, meta: ownerOf(serverId, '컨테이너'), to: containerPath(serverId, s.key), healthy: s.healthy };
     }),
     ];
   }, [agents, apps, monitors, servers, services]);
@@ -242,7 +245,7 @@ export function CommandPalette() {
                 </span>
               )}
               {/* 이름이 주인공이라 자르지 않고 줄을 바꾼다. 서버 이름이 붙는 보조 표시도 같다(반을 넘지 않는다). */}
-              <span className="min-w-0 flex-1 type-control wrap-anywhere">{item.label}</span>
+              <span className="min-w-0 flex-1 type-control wrap-anywhere">{item.container ? <ContainerName name={item.label} wrap /> : item.label}</span>
               {item.meta && (
                 <span className="min-w-0 max-w-1/2 text-end type-caption text-text-faint wrap-anywhere">{item.meta}</span>
               )}

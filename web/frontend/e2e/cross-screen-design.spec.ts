@@ -22,7 +22,7 @@ test.describe('demo', () => {
   test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 1000 }); });
 
   test('the overview lists the servers that need attention and counts servers like the sidebar', async ({ page }) => {
-    const payment = mockRouter<AgentServiceFlat[]>('/agents/services/all').find((service) => service.name === 'payment-worker')!;
+    const payment = mockRouter<AgentServiceFlat[]>('/agents/services/all').find((service) => service.name === 'shop/payment-worker')!;
     await page.goto('./');
     // 요약 띠의 장애·확인 필요 서버 수는 사이드바의 서버 상태와 같은 수다.
     await expect(summary(page)).toContainText(/진행 중 장애2건/);
@@ -34,7 +34,7 @@ test.describe('demo', () => {
     await expect(rows.first()).toContainText('edge-host-01');
     await expect(rows.first()).toContainText('Checkout API');
     await expect(rows.nth(1)).toContainText(payment.agentName);
-    await expect(rows.nth(1)).toContainText('payment-worker');
+    await expect(rows.nth(1)).toContainText('shop/payment-worker');
     await expect(rows.first().getByRole('link')).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
     const order = { 장애: 0, '확인 필요': 1 } as const;
     const states = await rows.evaluateAll((items) => items.map((item) => item.querySelector('a [role="img"]')?.getAttribute('aria-label') ?? ''));
@@ -52,7 +52,7 @@ test.describe('demo', () => {
     await expect(history.getByRole('link', { name: / \/ / }).first()).toBeVisible();
     // 살펴볼 서버가 말하는 진행 중 장애는 최근 장애에 다시 나오지 않는다. 끝난 장애와 규칙 위반만 있다.
     await expect(attention(page)).toContainText('Checkout API');
-    await expect(attention(page)).toContainText('payment-worker');
+    await expect(attention(page)).toContainText('shop/payment-worker');
     await expect(history.getByText('진행 중', { exact: true })).toHaveCount(0);
   });
 
@@ -142,7 +142,7 @@ test.describe('demo', () => {
     await page.getByRole('combobox', { name: '대상' }).click();
     const listbox = page.getByRole('listbox');
     // 컨테이너 앞의 이름은 그 Docker 서버의 이름이다(ADR 0012).
-    await expect(listbox.getByRole('group', { name: 'Docker Collector' }).getByRole('option', { name: 'prod-server / payment-worker' })).toBeVisible();
+    await expect(listbox.getByRole('group', { name: 'Docker Collector' }).getByRole('option', { name: 'prod-server / shop/payment-worker' })).toBeVisible();
     const servers = listbox.getByRole('group', { name: '직접 연결' });
     await expect(servers.getByRole('option', { name: 'edge-host-01 / Checkout API' })).toBeVisible();
     const labels = await servers.getByRole('option').allInnerTexts();

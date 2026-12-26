@@ -13,7 +13,7 @@ One of the Uptime, Infrastructure, Logs, API, and Metrics tabs in a Server. It s
 _Avoid_: Capability Menu, Docker Environment view
 
 **Container**:
-A workload a Docker Collector discovered on its Server's host, a target of that Server beside its apps and monitors. It has its own page under the Server (`/servers/:serverId/containers/:key`). Shown as **컨테이너**.
+A workload a Docker Collector discovered on its Server's host, a target of that Server beside its apps and monitors. It has its own page under the Server (`/servers/:serverId/containers/:key`). Shown as **컨테이너**. Its name is `project/service` when Compose started it (`shop/api`), otherwise the Docker container name; its key is `project:service`.
 _Avoid_: Docker Service, Service (for Docker workloads)
 
 **Docker Collector**:

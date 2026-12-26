@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CELL_SECONDARY, NoValue, ResourceTable, Tooltip, Truncate, type ResourceColumn } from '../../../components/common';
+import { CELL_SECONDARY, ContainerName, NoValue, ResourceTable, Tooltip, Truncate, type ResourceColumn } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { STATUS_TEXT } from '../../../components/common/statusTone';
 import type { ServiceHistoryPoint } from '../../../services/api';
@@ -156,7 +156,7 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
               <span className={`shrink-0 type-label @lg:hidden ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
             </div>
             {/* 연결 줄이 숨는 폭이라 원인이 없는 대기는 연결 줄(`연결한 대상 없음`, `Docker Collector 설치 대기`)을 까닭으로 쓴다. */}
-            {foldedWhy && !foldedCause(row, foldedWhy) && <div className="@lg:hidden"><Tooltip content={foldedWhy} overflow><p className="mt-intra line-clamp-1 wrap-anywhere type-caption-stack text-text-muted">{foldedWhy}</p></Tooltip></div>}
+            {foldedWhy && !foldedCause(row, foldedWhy) && <div className="@lg:hidden"><Tooltip content={foldedWhy} overflow><p className="mt-intra line-clamp-1 wrap-anywhere type-caption-stack text-text-muted"><ContainerName wrap name={row.cause?.container} text={foldedWhy} /></p></Tooltip></div>}
             {maintenance(row, '@lg:hidden')}
             {matched.length > 0 && <Truncate as="p" text={matched.join(', ')} className="mt-intra type-caption-stack text-text" />}
             {/* 연결 줄과 접은 수치는 다른 정보라 두 묶음이다: 연결(방식, 미연결 기능)은 이름 아래 4px, 수치는 그 아래 8px.
@@ -191,7 +191,7 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
         const why = cause(row);
         return <>
           <span className={`type-label ${STATUS_TEXT[row.state]}`}>{STATE_LABEL[row.state]}</span>
-          {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-3 wrap-anywhere type-caption-stack text-text-muted">{why}</p></Tooltip>}
+          {why && <Tooltip content={why} overflow><p className="mt-intra line-clamp-3 wrap-anywhere type-caption-stack text-text-muted"><ContainerName wrap name={row.cause?.container} text={why} /></p></Tooltip>}
           {maintenance(row)}
         </>;
       } },

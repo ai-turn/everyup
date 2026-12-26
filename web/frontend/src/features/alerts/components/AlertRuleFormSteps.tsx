@@ -68,7 +68,7 @@ const CATEGORIES = [
 /** 고른 대상이 비워진 상태의 선택지 값. 빈 값은 `전체`다. */
 const UNSET = ':::unset';
 
-type TargetOption = { value: string; label: string };
+type TargetOption = { value: string; label: string; container?: string };
 const byLabel = (a: TargetOption, b: TargetOption) => a.label.localeCompare(b.label, 'ko');
 
 // 대상 선택지는 종류(컨테이너, 서버의 직접 대상)로 묶고 묶음 안에서 라벨순이다. 문구는 그대로 "서버 / 대상"이다.
@@ -76,7 +76,7 @@ const byLabel = (a: TargetOption, b: TargetOption) => a.label.localeCompare(b.la
 function targetGroups(docker: TargetOption[], direct: TargetOption[]) {
     return ([['Docker Collector', docker], ['직접 연결', direct]] as const).filter(([, items]) => items.length > 0).map(([label, items]) => (
         <optgroup key={label} label={label}>
-            {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+            {items.map(item => <option key={item.value} value={item.value} data-container={item.container}>{item.label}</option>)}
         </optgroup>
     ));
 }
@@ -96,7 +96,7 @@ function ServiceTargetSelect({ form, values, revalidate, names, ...aria }: StepP
     // 인증서는 HTTP 모니터만 확인한다. 컨테이너·TCP·Ping에는 인증서가 없다.
     const certOnly = metric === 'cert_days_left';
     // Docker 호스트도 서버라(ADR 0012) 컨테이너 앞의 이름도 서버 이름이다.
-    const docker = certOnly ? [] : names.agentServices.map(svc => ({ value: `${svc.agentId}:::${svc.key}`, label: containerLabel(svc, names.agents, names.servers) })).sort(byLabel);
+    const docker = certOnly ? [] : names.agentServices.map(svc => ({ value: `${svc.agentId}:::${svc.key}`, label: containerLabel(svc, names.agents, names.servers), container: svc.name })).sort(byLabel);
     const monitors = isEndpoint && metric !== 'container_down' ? names.uptimeMonitors.filter(monitor => !certOnly || monitor.type === 'http') : [];
     const direct = [...(signal ? names.directServices.filter(service => service.signals.includes(signal)) : []), ...monitors]
         .map(target => ({ value: `direct:::${target.id}`, label: directTargetLabel(target, names.servers) })).sort(byLabel);

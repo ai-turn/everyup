@@ -7,8 +7,9 @@ import { Field } from '../../alerts/components/FormLayout';
 import { Input } from '../../../components/common/Input';
 import { Select } from '../../../components/common/Select';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
-import { api, type AgentServiceSnapshot } from '../../../services/api';
+import { api, type AgentServiceSnapshot, type ConnectedAgent } from '../../../services/api';
 import { runtimeLabel } from '../runtimeLabels';
+import { receivesTelemetry } from '../setupGuide';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { useConnectionAddress } from '../useConnectionAddress';
@@ -19,14 +20,17 @@ import { InstrumentationRunStatus } from './InstrumentationRunStatus';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { ChevronDown, Container, X } from 'lucide-react';
+import { ChevronDown, Container, Globe, X } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
 import { ApplyScope } from '../../connections/ApplyScope';
-import { APPLY_SCOPE } from '../../connections/connectCopy';
+import { APPLY_SCOPE, connectAction } from '../../connections/connectCopy';
+import { ContainerName } from '../../../components/common/ContainerName';
 
 interface Props {
-  agentId: string;
+  agent: ConnectedAgent;
   onClose: () => void;
+  /** 수집 범위에 API 요청을 더하는 대화 상자를 연다. */
+  onAddApi: () => void;
 }
 
 const INJECTABLE = new Set(['java', 'node']);
@@ -92,7 +96,10 @@ function CommandRow({
   );
 }
 
-export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
+export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props) {
+  const agentId = agent.id;
+  // 앱이 보낼 주소(4318)가 꺼진 수집 범위다. 적용해도 데이터가 오지 않으므로 명령 대신 할 일을 말한다(API도 거절한다).
+  const blocked = !receivesTelemetry(agent);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useModalDialog(true, dialogRef);
   const [services, setServices] = useState<AgentServiceSnapshot[]>([]);
@@ -170,7 +177,12 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
         </div>
 
         <div className="modal-body space-y-item p-6">
-          {loading ? (
+          {blocked ? (
+            <EmptyState icon={Globe} title="수집 범위에 API 요청을 추가하세요"
+              description="상세 수집을 적용한 앱은 이 서버의 Docker Collector로 데이터를 보냅니다. 지금 수집 범위에서는 Docker Collector가 이 데이터를 받지 않습니다.">
+              <Button onClick={onAddApi}>{connectAction('api')}</Button>
+            </EmptyState>
+          ) : loading ? (
             <Skeleton className="h-40 rounded-xl" />
           ) : candidates.length === 0 ? (
             // 공용 빈 상태(아이콘 원 + 제목 + 설명). 손으로 쌓은 아이콘·문단은 제목이 없고 간격이 화면마다 달랐다.
@@ -200,7 +212,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
                         <input type="checkbox" aria-label={`${target.name} 상세 수집`} checked={checked} onChange={event => {
                           setSelectedKeys(current => event.target.checked ? [...current, key] : current.filter(item => item !== key));
                         }} className="h-4 w-4 cursor-pointer accent-accent" />
-                        {target.name}
+                        <ContainerName name={target.name} />
                         <span className="opacity-70">· {runtimeLabel(target.runtime)}</span>
                       </label>
                     );
@@ -301,7 +313,7 @@ export function InstrumentationOverrideModal({ agentId, onClose }: Props) {
         </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose}>닫기</Button>
-          {candidates.length > 0 && (
+          {!blocked && candidates.length > 0 && (
             // 계획이 나온 뒤의 주 동작은 명령 복사다. 주 버튼은 한 번에 하나다.
             <Button variant={plan ? 'secondary' : 'primary'} onClick={() => void prepare()} disabled={targets.length === 0 || webAddressMissing || composePathMissing} loading={preparing}>변경 사항 확인</Button>
           )}
