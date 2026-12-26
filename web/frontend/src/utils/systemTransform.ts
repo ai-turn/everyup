@@ -146,6 +146,9 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
 
   const previousSwap = points.slice(0, -1).find(point => point.swapUsed !== undefined)?.swapUsed;
 
+  // Windows는 디스크가 드라이브 문자(`C:`)이고, 스왑이 페이지 파일이다.
+  const windows = /^[A-Z]:/.test(latest?.diskMount ?? '');
+
   // 세 사용률 차트는 같은 %라서 알림 규칙 임계선을 그대로 긋는다(InfraTrends).
   return [
     {
@@ -165,7 +168,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       unit: '%',
       yMax: 100,
       caption: caption(currentInfo && formatCapacity(currentInfo.memory) || undefined, latest?.swapUsed === undefined ? undefined : {
-        text: `스왑 ${swapText(latest.swapUsed)}`, warning: previousSwap !== undefined && latest.swapUsed > previousSwap,
+        text: `${windows ? '페이지 파일' : '스왑'} ${swapText(latest.swapUsed)}`, warning: previousSwap !== undefined && latest.swapUsed > previousSwap,
       }),
       window,
       data,
@@ -175,7 +178,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '디스크',
       unit: '%',
       yMax: 100,
-      caption: caption(latest?.diskMount ? { text: '마운트', code: latest.diskMount } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
+      caption: caption(latest?.diskMount ? { text: windows ? '드라이브' : '마운트', code: latest.diskMount } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
       window,
       data,
       series: [{ key: 'diskUsage', label: '사용률', color: LINE }],

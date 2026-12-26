@@ -1,15 +1,26 @@
 // 서버 자원을 보내는 OpenTelemetry Collector의 명령과 설정. 화면 없이 단위 테스트한다(collectorCommands.test.ts).
 
-/** Linux 패키지와 Docker가 함께 쓰는 Collector 버전. 설치 스크립트(handlers/collector_install.sh)의 version과 같아야 한다. */
+/** Linux와 Windows의 패키지, Docker가 함께 쓰는 Collector 버전. 설치 스크립트(handlers/collector_install.sh·ps1)의 version과 같아야 한다. */
 export const COLLECTOR_VERSION = '0.167.0';
+
+const quotable = (baseUrl: string) => baseUrl.trim().replace(/\/+$/, '').replace(/'/g, '%27');
 
 /**
  * Linux 서버에 붙여 넣는 명령 하나. 키는 스크립트 앞에 붙여 표준 입력으로 넘긴다: 인자로 넘기면 sudo 기록과 프로세스 목록에 남는다.
  * 주소는 화면이 검사한 http(s) URL이고, 따옴표가 든 주소는 스크립트가 거절한다.
  */
-export function packageInstallCommand(baseUrl: string, apiKey: string): string {
-  const url = baseUrl.trim().replace(/\/+$/, '').replace(/'/g, '%27');
+export function linuxInstallCommand(baseUrl: string, apiKey: string): string {
+  const url = quotable(baseUrl);
   return `{ echo "EVERYUP_API_KEY='${apiKey}'"; curl -fsSL '${url}/api/v1/collector/install.sh'; } | sudo sh -s -- '${url}'`;
+}
+
+/**
+ * 관리자 PowerShell에 붙여 넣는 명령 하나. 파일이 아니라 스크립트 블록으로 실행해 실행 정책에 막히지 않는다.
+ * TLS 1.2를 먼저 켠다: 옛 Windows Server의 PowerShell 5.1은 기본이 아니다. `-ApiKey`라는 이름은 PSReadLine이 명령 기록에서 빼는 낱말이다.
+ */
+export function windowsInstallCommand(baseUrl: string, apiKey: string): string {
+  const url = quotable(baseUrl);
+  return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '${url}/api/v1/collector/install.ps1'))) -Url '${url}' -ApiKey '${apiKey}'`;
 }
 
 /** Docker로 실행할 때의 설정 파일. 호스트의 /를 /hostfs로 읽어야 컨테이너가 아니라 호스트를 잰다. */

@@ -6,13 +6,27 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-//go:embed collector_install.sh
-var collectorInstallScript string
+var (
+	//go:embed collector_install.sh
+	collectorInstallScript string
+	//go:embed collector_install.ps1
+	collectorInstallPowerShell string
+)
 
-// CollectorInstallScript serves the secret-free installer for servers without Docker. The API key
+// CollectorInstallScript serves the secret-free installer for Linux servers without Docker. The API key
 // reaches the script on standard input, in front of it (see the usage line at its top).
 func CollectorInstallScript(c *fiber.Ctx) error {
-	c.Set(fiber.HeaderContentType, "text/x-shellscript; charset=utf-8")
+	return sendInstaller(c, "text/x-shellscript; charset=utf-8", collectorInstallScript)
+}
+
+// CollectorInstallPowerShell serves the secret-free installer for Windows servers. Plain text, so that
+// Invoke-RestMethod returns it as a string.
+func CollectorInstallPowerShell(c *fiber.Ctx) error {
+	return sendInstaller(c, "text/plain; charset=utf-8", collectorInstallPowerShell)
+}
+
+func sendInstaller(c *fiber.Ctx, contentType, script string) error {
+	c.Set(fiber.HeaderContentType, contentType)
 	c.Set(fiber.HeaderCacheControl, "public, max-age=300")
-	return c.SendString(collectorInstallScript)
+	return c.SendString(script)
 }

@@ -71,7 +71,7 @@ docker compose up -d
 ## 3. 기능별 직접 연결 (선택)
 
 앱의 API 요청·로그·메트릭은 OpenTelemetry로 Web에 직접 보내고, 서버 자원은 표준 OpenTelemetry
-Collector로 보냅니다([Linux 서버 연결](./monitoring-setup#linux-server)). Docker를 쓰지 않아도 연결할 수 있고, 필요한 기능만 골라 연결하면 됩니다. **서버** 화면에서 서버를 열고 다음 탭에서 연결 버튼을 누르세요.
+Collector로 보냅니다([Linux 서버](./monitoring-setup#linux-server), [Windows 서버](./monitoring-setup#windows-server)). Docker를 쓰지 않아도 연결할 수 있고, 필요한 기능만 골라 연결하면 됩니다. **서버** 화면에서 서버를 열고 다음 탭에서 연결 버튼을 누르세요.
 
 | 데이터 | 탭과 버튼 |
 | --- | --- |

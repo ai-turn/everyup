@@ -293,7 +293,8 @@ main() {
   write_options "${options# }"
 
   if ! validate; then
-    cat "$work/validate" >&2
+    # Once, and without the lists of every known component.
+    sed '/^[0-9]\{4\}\/.* run finished with error/,$d; s/ (valid values: \[[^]]*\])//' "$work/validate" >&2
     die "The Collector ($(package_version)) rejected the configuration, so it was not applied. EveryUp uses version $version."
   fi
   if ! start_service; then
