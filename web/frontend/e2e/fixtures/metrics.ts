@@ -65,6 +65,8 @@ export async function metricsFixture(page: Page) {
     } else if (path.endsWith('/quantiles')) {
       const scoped = state.points.has(name ?? '') ? filterMetricPoints(state.points.get(name ?? '')!, url.searchParams) : null;
       data = scoped?.length === 0 || url.searchParams.get('series') === '[]' ? null : { metricName: name, count: scoped?.length ?? 20, p50: 0.1, p95: 0.3, p99: 0.5 };
+    } else if (path.endsWith('/setup-status')) {
+      data = { signals: path.includes(service.id) ? [{ serviceName: service.name, signal: 'metrics', firstReceivedAt: now, lastReceivedAt: now }] : [], rejections: [] };
     } else state.unhandled.push(`${route.request().method()} ${path}`);
     await route.fulfill({ json: { success: true, data } });
   });

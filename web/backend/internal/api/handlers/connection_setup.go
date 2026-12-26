@@ -8,7 +8,10 @@ import (
 	"github.com/aiturn/everyup/internal/api/middleware"
 	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/database"
+	"github.com/aiturn/everyup/internal/directtelemetry"
+	"github.com/aiturn/everyup/internal/infrastructure"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/rejection"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -65,7 +68,17 @@ func (h *ObservedServiceHandler) SetupStatus(c *fiber.Ctx) error {
 	if err != nil {
 		return setupError(c, err)
 	}
-	return c.JSON(fiber.Map{"success": true, "data": signals})
+	return receiptStatus(c, signals, directtelemetry.Owner(c.Params("id")))
+}
+
+// receiptStatus answers what arrived and what was refused. Senders with an unknown key are shown only
+// to a signed-in admin: the address may belong to someone else's app.
+func receiptStatus(c *fiber.Ctx, signals []models.SignalReceipt, owner rejection.Owner) error {
+	data := fiber.Map{"signals": signals, "rejections": rejection.List(owner)}
+	if adminSession(c) {
+		data["unidentified"] = rejection.ListUnidentified()
+	}
+	return c.JSON(fiber.Map{"success": true, "data": data})
 }
 
 func (h *InfrastructureResourceHandler) SetupStatus(c *fiber.Ctx) error {
@@ -77,7 +90,7 @@ func (h *InfrastructureResourceHandler) SetupStatus(c *fiber.Ctx) error {
 	if err != nil {
 		return setupError(c, err)
 	}
-	return c.JSON(fiber.Map{"success": true, "data": signals})
+	return receiptStatus(c, signals, infrastructure.Owner(c.Params("id")))
 }
 
 func recordReceipt(principal *middleware.IngestPrincipal, name, signal string) {

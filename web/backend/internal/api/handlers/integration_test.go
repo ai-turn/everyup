@@ -14,12 +14,14 @@ import (
 
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/api"
+	"github.com/aiturn/everyup/internal/api/middleware"
 	"github.com/aiturn/everyup/internal/checker"
 	"github.com/aiturn/everyup/internal/collector"
 	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/rejection"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -57,7 +59,10 @@ func setupTestServer(t *testing.T) *testServer {
 		// Mirror production: decode percent-encoded path params so service keys
 		// like "env:demo-prod" (sent as "env%3Ademo-prod") resolve correctly.
 		UnescapePath: true,
+		ErrorHandler: middleware.OTLPErrorHandler,
 	})
+
+	rejection.Reset() // process-wide, unlike the database
 
 	sched := checker.NewScheduler()
 

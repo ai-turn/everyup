@@ -67,7 +67,8 @@ test.describe('at 1440x1000', () => {
     await expect(actionSlot(page).getByRole('button', { name: '업타임 모니터 추가', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '업타임 모니터 추가', exact: true })).toHaveCount(1);
     // 로그는 탭 줄, API 요청·메트릭은 앱 범위 줄에 연결 버튼을 한 번 둔다.
-    for (const [path, label] of [['logs', '로그 연결'], ['api', 'API 요청 연결'], ['metrics', '메트릭 연결']] as const) {
+    const label = '앱 연결';
+    for (const path of ['logs', 'api', 'metrics']) {
       await page.goto(`./servers/${EDGE}/${path}`);
       const action = path === 'logs' ? actionSlot(page) : panel(page).locator('[data-app-scope]');
       await expect(action.getByRole('button', { name: label, exact: true })).toBeVisible();
@@ -86,7 +87,7 @@ test.describe('at 1440x1000', () => {
   });
 
   test('a capability without targets has one add or connect action', async ({ page }) => {
-    for (const [path, label] of [['uptime', '업타임 모니터 추가'], ['infrastructure', '인프라 연결'], ['logs', '로그 연결'], ['api', 'API 요청 연결'], ['metrics', '메트릭 연결']] as const) {
+    for (const [path, label] of [['uptime', '업타임 모니터 추가'], ['infrastructure', '인프라 연결'], ['logs', '앱 연결'], ['api', '앱 연결'], ['metrics', '앱 연결']] as const) {
       await page.goto(`./servers/${EMPTY}/${path}`);
       await expect(panel(page).getByRole('button', { name: label, exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(1);
@@ -178,7 +179,7 @@ test.describe('the cause link on a tab with one target', () => {
     await page.route('**/api/v1/**', async (route) => {
       const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
       const data = path === '/servers' ? [{ id: 's1', name: 'web-01', createdAt: at, updatedAt: at }]
-        : path === '/observed-services' ? apps : [];
+        : path === '/observed-services' ? apps : path.endsWith('/setup-status') ? { signals: [], rejections: [] } : [];
       await route.fulfill({ json: { success: true, data } });
     });
   }

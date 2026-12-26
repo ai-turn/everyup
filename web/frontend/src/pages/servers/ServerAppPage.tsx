@@ -18,7 +18,7 @@ import { partialFailureMessage, useServers } from '../../features/servers/useSer
 import { TargetHeader } from '../../features/targets/TargetHeader';
 import { TargetMissing } from '../../features/targets/TargetMissing';
 import { listBack } from '../../features/targets/listBack';
-import { DirectTelemetrySetupDialog } from '../../features/telemetry/components/DirectTelemetrySetupDialog';
+import { AttachSignalDialog } from '../../features/telemetry/components/AttachSignalDialog';
 import { useDirectServicePanel } from '../../features/telemetry/useDirectServicePanel';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../hooks/useHeldToken';
@@ -150,9 +150,8 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
         </div>
       </div>
       {dialogs}
-      {setup.adding && <DirectTelemetrySetupDialog signal={setup.adding.signal} serverName={row.server.name}
-        serverId={serverId} attachTo={{ id: app.id, name: app.name }}
-        onClose={setup.closeSetup} onIssued={setup.markIssued} onCreated={() => void setup.finishSetup()} />}
+      {setup.adding && <AttachSignalDialog app={app} signal={setup.adding.signal}
+        onClose={setup.closeSetup} onIssued={setup.markIssued} onDone={() => void setup.finishSetup()} />}
       {moving && <MoveTargetDialog kind="app" targetName={moving.name} signals={moving.signals} currentServerId={serverId}
         onClose={closeMove} onMove={move} />}
     </div>

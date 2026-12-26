@@ -35,7 +35,7 @@ const apps = [
 async function mockServers(page: Page) {
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
-    const data = path === '/servers' ? servers : path === '/services' ? monitors : path === '/observed-services' ? apps : [];
+    const data = path === '/servers' ? servers : path === '/services' ? monitors : path === '/observed-services' ? apps : path.endsWith('/setup-status') ? { signals: [], rejections: [] } : [];
     await route.fulfill({ json: { success: true, data } });
   });
 }
@@ -101,7 +101,7 @@ test('a server whose API card needs attention needs attention everywhere, until 
             : /request-status-summary$/.test(path) ? { count2xx: 40, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0, errorCount: 0, p95: 20, timed: 40 }
               : /request-(stats|endpoints|errors)$/.test(path) ? { buckets: [], endpoints: [], groups: [], truncated: false }
                 : /\/(requests|logs)$/.test(path) ? { data: [], total: 0 }
-                  : /log-filter|api-exclusions/.test(path) ? { levels: [], paths: [] } : [];
+                  : /log-filter|api-exclusions/.test(path) ? { levels: [], paths: [] } : path.endsWith('/setup-status') ? { signals: [], rejections: [] } : [];
     await route.fulfill({ json: { success: true, data } });
   });
   const cause = 'orders-api API 오류율 41.1%(기준 20%)';

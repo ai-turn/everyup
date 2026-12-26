@@ -54,10 +54,9 @@ const SCREENS = [
   ['server-new', '/servers/new'],
   ['server-settings-dialog', `/servers/${E}`, null, click('서버 설정')],
   ['uptime-add-dialog', `/servers/${E}/uptime`, null, click('업타임 모니터 추가')],
-  // 연결 대화 상자(연결 진입점 정리, 2026-11-22). 새 앱, 기존 앱(고를 앱 있음·없음), 이 앱에 더하기, Docker 기능 연결.
-  ['direct-new-dialog', '/servers/server_mock_staging_empty/api', null, click('API 요청 연결')],
-  ['direct-existing-dialog', '/servers/server_mock_db_primary_01/logs', null, async (page) => { await click('로그 연결')(page); await click('기존 앱')(page); }],
-  ['direct-no-candidate-dialog', '/servers/server_mock_staging_empty/logs', null, async (page) => { await click('로그 연결')(page); await click('기존 앱')(page); }],
+  // 연결 대화 상자. 앱 연결의 첫 단계, 이 서버에 이미 있는 이름, 이 앱에 더하기, Docker 기능 연결.
+  ['app-connect-dialog', '/servers/server_mock_staging_empty/api', null, click('앱 연결')],
+  ['app-connect-existing-dialog', '/servers/server_mock_db_primary_01/logs', null, async (page) => { await click('앱 연결')(page); await page.getByLabel('앱 이름').fill('catalog-worker'); }],
   ['direct-attach-dialog', `/servers/${E}/apps/observed_mock_checkout?tab=metrics`, null, click('메트릭 연결')],
   ['app-connect-menu', `/servers/${E}/apps/observed_mock_checkout`, null, click('연결 추가')],
   ['docker-capability-dialog', '/agents/agent_demo_02', null, click('메트릭 연결')],

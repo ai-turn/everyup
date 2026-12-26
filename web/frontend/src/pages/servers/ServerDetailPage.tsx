@@ -9,13 +9,14 @@ import { MonitoringSetupPanel } from '../../features/services/components/Monitor
 import { ServerAppTab } from '../../features/servers/components/ServerAppTab';
 import { MergeServerDialog } from '../../features/servers/components/MergeServerDialog';
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
+import { AppConnectDialog } from '../../features/telemetry/components/AppConnectDialog';
 import { AddServiceModal } from '../../features/services/components/AddServiceModal';
 import { ServerHeader } from '../../features/servers/components/ServerHeader';
 import { ServerInfrastructureTab } from '../../features/servers/components/ServerInfrastructureTab';
 import { ServerOverviewTab } from '../../features/servers/components/ServerOverviewTab';
 import { ServerUptimeTab } from '../../features/servers/components/ServerUptimeTab';
 import { DeleteServerDialog, ServerSettingsDialog } from '../../features/servers/components/ServerSettingsDialog';
-import { SERVER_CAPABILITIES, SERVERS_PATH, serverPath, serversListPath, type ServerCapability } from '../../features/servers/serverPaths';
+import { SERVER_CAPABILITIES, SERVERS_PATH, appPath, serverPath, serversListPath, type ServerCapability } from '../../features/servers/serverPaths';
 import { capabilityLabel, capabilityTargets, capabilityUnverified, dockerCollects, type ServerCapabilityTabProps, type ServerRow } from '../../features/servers/serverStatus';
 import { environmentState } from '../../features/services/environmentState';
 import { setupGuide } from '../../features/services/setupGuide';
@@ -114,6 +115,8 @@ export function ServerDetailPage() {
     if (mergeFrom) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   };
   const [dialog, setDialog] = useState<'settings' | 'merge' | 'delete' | null>(mergeFrom ? 'merge' : null);
+  // 앱 연결 창은 서버 화면에 하나다. 탭 안에 두면 앱이 생겨 본문이 바뀔 때 다시 마운트되어 한 번만 보이는 키가 사라진다.
+  const [connectingApp, setConnectingApp] = useState(false);
   // Docker Collector 설치(ADR 0012): 개요의 `연결할 수 있는 기능`에서 연다. 새 서버는 서버 추가 패널 안에서 설치한다.
   const [installingDocker, setInstallingDocker] = useState(false);
   const closeInstall = () => setInstallingDocker(false);
@@ -239,7 +242,7 @@ export function ServerDetailPage() {
       <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, active)} aria-labelledby={tabId(ID_PREFIX, active)}>
         {active === 'overview'
           // Docker 설정 가이드는 서버 전체의 일이다. 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤로 내려가 한 줄로 접힌다(소유자 결정 4).
-          ? <ServerOverviewTab row={row} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)}
+          ? <ServerOverviewTab row={row} onConnectApp={() => setConnectingApp(true)} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)}
               setupSettled={guideSettled}
               setupGuide={(actions) => row.targets.docker && <MonitoringSetupPanel overviewActions={actions} agent={row.targets.docker} services={row.targets.containers} setupStatus={setup.data} setupStatusError={setup.error}
                 onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability}
@@ -250,10 +253,15 @@ export function ServerDetailPage() {
           : active === 'uptime' ? <ServerUptimeTab {...tabProps(active)} />
             : active === 'infrastructure' ? <ServerInfrastructureTab {...tabProps(active)} onUseDockerHost={() => dockerActions.addCapability('infrastructure')} />
               // 로그·API 요청·메트릭 탭이 같은 컴포넌트라, 탭을 바꿀 때 이전 탭의 상태(대화 상자 등)가 남지 않게 새로 그린다.
-              : <ServerAppTab key={active} capability={active} {...tabProps(active)} />}
+              : <ServerAppTab key={active} capability={active} onConnectApp={() => setConnectingApp(true)} {...tabProps(active)} />}
       </div>
       {/* 대화 상자를 겹쳐 열지 않는다. 설정에서 합치기나 삭제를 고르면 설정을 닫고 그 대화 상자를 연다. */}
       {dockerActions.dialogs}
+      {connectingApp && <AppConnectDialog serverId={serverId} serverName={row.server.name} apps={row.targets.apps}
+        onOpenInstrumentation={row.targets.docker && (() => { setConnectingApp(false); dockerActions.openInstrumentation(); })}
+        onReload={() => void reload()} onClose={() => setConnectingApp(false)}
+        // 앱 페이지는 새로 열리면서 앱과 데이터를 다시 불러온다.
+        onOpenApp={(id) => navigate(appPath(serverId, id))} />}
       {/* 설치 중에 Docker Collector가 생겨도 창은 설치 확인까지 남는다. */}
       {installingDocker && <AddServiceModal server={{ id: row.server.id, name: row.server.name }} onClose={closeInstall} onCreated={() => void reload()} />}
       {dialog === 'settings' && (

@@ -49,10 +49,10 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
   </tr>;
 }
 
-export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, waiting = false, period, toolbar, onRetry, onClear, onPageChange, onSelect }: {
+export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, emptyState, period, toolbar, onRetry, onClear, onPageChange, onSelect }: {
   requests: ApiRequest[]; total: number; page: number; pageSize: number; loading: boolean; error: string | null; filtered: boolean;
-  /** traces를 한 번도 받지 않은 서비스. 한산한 서비스의 "이 기간에 없음"과 구분한다. */
-  waiting?: boolean;
+  /** 트레이스를 한 번도 받지 않은 앱의 안내. 한산한 앱의 "이 기간에 없음"과 구분한다. */
+  emptyState?: ReactNode;
   /** 빈 상태가 말하는 기간(`최근 6시간`). */
   period: string;
   /** 이 목록을 거르는 검색·필터 — 제목 아래, 표 위에 놓인다. */
@@ -68,9 +68,9 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
   } else if (error) {
     content = <LoadErrorBanner inline title="API 요청을 불러오지 못했습니다" message={error} onRetry={onRetry} />;
   } else if (requests.length === 0) {
-    content = <EmptyState icon={Globe}
-          title={filtered ? '조건에 맞는 요청이 없습니다' : waiting ? '아직 받은 API 요청이 없습니다' : `${period} 동안 받은 API 요청이 없습니다`}
-          description={filtered ? '필터를 해제하거나 기간을 바꾸세요.' : waiting ? '아래 수집 설정 안내에 따라 앱의 OpenTelemetry 전송을 설정하세요.' : '기간을 바꾸거나 트레이스 탭에서 다른 span을 받았는지 확인하세요.'}
+    content = !filtered && emptyState ? emptyState : <EmptyState icon={Globe}
+          title={filtered ? '조건에 맞는 요청이 없습니다' : `${period} 동안 받은 API 요청이 없습니다`}
+          description={filtered ? '필터를 해제하거나 기간을 바꾸세요.' : '기간을 바꾸거나 트레이스 탭에서 다른 span을 받았는지 확인하세요.'}
           action={filtered ? { label: '필터 해제', onClick: onClear } : undefined}
         />;
   } else {

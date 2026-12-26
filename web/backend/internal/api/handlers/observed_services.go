@@ -512,6 +512,11 @@ func observedServiceError(c *fiber.Ctx, err error) error {
 			"success": false,
 			"error":   fiber.Map{"code": ErrCodeObservedServiceNotFound},
 		})
+	case errors.Is(err, directtelemetry.ErrNameTaken):
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": ErrCodeAppNameTaken, "message": err.Error()},
+		})
 	case errors.Is(err, directtelemetry.ErrSignalDenied):
 		return agentBadRequest(c, ErrCodeValidation, "capability is not enabled for this observed service")
 	case errors.Is(err, database.ErrServerMissing), errors.Is(err, database.ErrServerNameTaken),

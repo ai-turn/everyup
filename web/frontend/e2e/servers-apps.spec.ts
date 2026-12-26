@@ -24,7 +24,7 @@ test('the API requests tab shows the requests of its one app right away and name
   await expect(appScope(page).getByText(/오류율|확인 필요/)).toHaveCount(0);
   await expect(appScope(page).getByText(/^마지막 수신 /)).toBeVisible();
   // 연결 버튼은 상태와 같은 줄에 있고, 탭 줄의 조작 자리는 비어 있다.
-  await expect(appScope(page).getByRole('button', { name: 'API 요청 연결' })).toBeVisible();
+  await expect(appScope(page).getByRole('button', { name: '앱 연결' })).toBeVisible();
   await expect(page.getByRole('group', { name: '탭 조작' })).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
@@ -119,42 +119,46 @@ test('a data type the app does not send is a muted tab that offers to add it to 
   await expect(page).toHaveURL(/[?&]tab=requests/);
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
   await expect(dialog.getByText('이 앱 하나 · 앱 재시작', { exact: true })).toBeVisible();
-  // 이 앱에 더한다. 새 앱과 기존 앱 중에서 고르지 않는다.
-  await expect(dialog.getByRole('group', { name: '앱 선택 방식' })).toHaveCount(0);
-  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  // 이 앱에 더한다. 이름과 언어를 묻지 않는다.
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await expect(dialog.getByRole('group', { name: '언어' })).toHaveCount(0);
   await expect(dialog.getByText('대상 앱 · checkout-api')).toBeVisible();
+  await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(dialog.getByRole('group', { name: '지울 환경 변수' })).toContainText('OTEL_TRACES_EXPORTER=none');
+  await expect(dialog.getByRole('region', { name: '데이터 수신 확인' })).toContainText('수신 대기');
 });
 
-test('a server without metrics apps asks to connect them', async ({ page }) => {
-  await page.goto(`./servers/${EMPTY}/metrics`);
-  await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 메트릭을 연결하세요' })).toBeVisible();
-  await expect(panel(page).getByText('앱이 OpenTelemetry로 보내는 메트릭을 차트로 봅니다.', { exact: true })).toBeVisible();
-  await expect(panel(page).getByRole('button', { name: '메트릭 연결' })).toBeVisible();
-  await page.goto(`./servers/${EMPTY}/api`);
-  await expect(panel(page).getByRole('heading', { level: 2, name: '이 서버의 API 요청을 연결하세요' })).toBeVisible();
+test('an empty data tab says what connecting an app will show there', async ({ page }) => {
+  for (const [path, title, description] of [
+    ['metrics', '아직 연결한 메트릭이 없습니다', '앱을 연결하면 CPU, 메모리처럼 앱이 보내는 메트릭을 차트로 볼 수 있습니다.'],
+    ['api', '아직 연결한 API 요청이 없습니다', '앱을 연결하면 요청 수, 응답 시간, 오류를 볼 수 있습니다.'],
+  ]) {
+    await page.goto(`./servers/${EMPTY}/${path}`);
+    await expect(panel(page).getByRole('heading', { level: 2, name: title })).toBeVisible();
+    await expect(panel(page).getByText(description, { exact: true })).toBeVisible();
+    await expect(panel(page).getByRole('button', { name: '앱 연결' })).toBeVisible();
+  }
 });
 
-test('connecting API requests to an empty server keeps the key guidance and lands on the new app', async ({ page }) => {
+test('connecting an app to an empty server keeps the key guidance and lands on the new app', async ({ page }) => {
   await page.goto(`./servers/${EMPTY}/api`);
-  await panel(page).getByRole('button', { name: 'API 요청 연결' }).click();
-  const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await expect(dialog.getByText('연결 정보를 불러오는 중…')).toHaveCount(0);
+  await panel(page).getByRole('button', { name: '앱 연결' }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
   await dialog.getByLabel('앱 이름').fill('staging-api');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
+  const copy = dialog.getByRole('button', { name: '환경 변수 복사' });
+  await expect(copy).toBeVisible();
   // 서버 데이터를 다시 불러와 탭의 본문이 바뀌어도 키 안내는 남는다.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(appScope(page).getByRole('link', { name: 'staging-api' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
+  await expect(appScope(page).getByRole('link', { name: 'staging-api' })).toBeAttached();
+  await expect(copy).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'API Key 복사' }).click();
-  await dialog.getByRole('button', { name: 'API 요청 보기' }).click();
+  await copy.click();
+  await dialog.getByRole('button', { name: '앱 보기' }).click();
   await expect(dialog).toBeHidden();
-  // 서버의 API 요청 탭에 머물며 새 앱을 고른다.
-  await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/api\\?app=observed_mock_[^/?&]+$`));
-  await expect(appScope(page).getByRole('link', { name: 'staging-api' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'API 요청을 연결했습니다' })).toBeVisible();
-  await expect(panel(page)).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/apps/observed_mock_[^/?&]+$`));
+  await expect(page.getByRole('heading', { level: 1, name: 'staging-api' })).toBeVisible();
+  await expect(appTabs(page).getByRole('tab', { name: /연결 전/ })).toHaveCount(0);
 });
 
 test('moving a metrics app goes to its page under the new server', async ({ page }) => {
@@ -201,7 +205,7 @@ test.describe('app compositions outside the demo data', () => {
     const servers = [server('one', 'one-01'), server('four', 'four-01')];
     await page.route('**/api/v1/**', async (route) => {
       const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
-      const data = path === '/servers' ? servers : path === '/observed-services' ? apps() : [];
+      const data = path === '/servers' ? servers : path === '/observed-services' ? apps() : path.endsWith('/setup-status') ? { signals: [], rejections: [] } : [];
       await route.fulfill({ json: { success: true, data } });
     });
     return errors;

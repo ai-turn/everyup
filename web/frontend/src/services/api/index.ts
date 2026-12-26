@@ -89,6 +89,8 @@ export type {
   IncidentSource,
   TimelineIncident,
   SignalReceipt,
+  DirectSetupStatus,
+  RejectionReason,
 } from './agents';
 export type {
   ApiEndpointPoint,

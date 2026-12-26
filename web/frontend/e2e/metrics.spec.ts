@@ -65,7 +65,7 @@ test('a failed first load of the apps is not shown as an empty tab', async ({ pa
   await page.goto(`${API_URL}servers/server-1/metrics`);
   const panel = page.getByRole('tabpanel');
   await expect(panel.getByText('메트릭 연결 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(panel.getByText('이 서버의 메트릭을 연결하세요', { exact: true })).toHaveCount(0);
+  await expect(panel.getByText('아직 연결한 메트릭이 없습니다', { exact: true })).toHaveCount(0);
 });
 
 test('metric names and chart have independent HTTP failure states', async ({ page }) => {
@@ -116,21 +116,17 @@ test('histogram distribution failure is explicit and retries without hiding the 
 });
 
 // 데모: payments-api 서버에는 메트릭 앱이 없다(SCENARIOS.md).
-test('metrics connection creates setup instructions and waits for actual metric receipt', async ({ page }) => {
+test('connecting from the metrics tab opens the new app waiting for its metrics', async ({ page }) => {
   await page.goto('./servers/server_mock_payments_api/metrics');
-  await page.getByRole('button', { name: '메트릭 연결', exact: true }).first().click();
-  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
   await dialog.getByLabel('앱 이름').fill('new-metrics-service');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
-  await expect(dialog.locator('pre')).toContainText('OTEL_SERVICE_NAME=new-metrics-service');
-  await expect(dialog.locator('pre')).toContainText('OTEL_TRACES_EXPORTER=none');
-  await expect(dialog.locator('pre')).toContainText('OTEL_LOGS_EXPORTER=none');
-  await expect(dialog.locator('pre')).not.toContainText('OTEL_METRICS_EXPORTER=none');
-  await expect(dialog.getByRole('region', { name: '데이터 수신 확인' })).toContainText('수신 대기');
-  await dialog.getByRole('button', { name: 'API Key 복사' }).click();
-  await dialog.getByRole('button', { name: '메트릭 보기', exact: true }).click();
-  await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/metrics\?app=[^/?&]+$/);
-  await expect(metricTargetPicker(page)).toHaveText('new-metrics-service · 앱');
-  await expect(page.getByRole('heading', { level: 2, name: 'new-metrics-service', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '메트릭 수신 대기', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '환경 변수 복사' }).click();
+  await dialog.getByRole('button', { name: '앱 보기', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'new-metrics-service', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: /^메트릭/ }).click();
+  const receipt = page.getByRole('region', { name: '데이터 수신 확인' });
+  await expect(receipt).toContainText('수신 대기');
+  await expect(receipt).toContainText('앱을 시작하고 1분 안에 들어옵니다.');
 });

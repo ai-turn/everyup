@@ -3,7 +3,7 @@
 // - 연결: 밖에서 데이터가 들어오게 만드는 일(로그, API 요청, 메트릭, 인프라).
 // - 추가: EveryUp 안에서 설정만으로 만드는 대상(업타임 모니터, 서버).
 // - 설치: 서버에 Docker Collector를 두는 일(`Docker Collector 설치`). 서버의 기능 탭이 아니라 서버 단위라 ConnectTarget에 넣지 않는다.
-// - 버튼 글자 = 대화 상자 제목. 결과는 "{대상}을/를 연결할 준비가 되었습니다", 완료는 "{대상} 보기".
+// - 버튼 글자 = 대화 상자 제목. 앱은 `앱 연결` 하나로 API 요청, 로그, 메트릭을 함께 받는다. 있는 앱에 하나를 더할 때만 `{대상} 연결`이다.
 
 /** 서버가 갖는 기능(서버 탭의 키). */
 export type ConnectTarget = 'uptime' | 'infrastructure' | 'logs' | 'api' | 'metrics';
@@ -35,10 +35,10 @@ export const connectObject = (target: ConnectTarget) => OBJECT[target];
 export const connectSubject = (target: ConnectTarget) => SUBJECT[target];
 /** 시작 버튼과 대화 상자 제목. 업타임 모니터는 추가, 나머지는 연결이다. */
 export const connectAction = (target: ConnectTarget) => `${NAME[target]} ${target === 'uptime' ? '추가' : '연결'}`;
+/** 새 앱을 연결하는 버튼과 대화 상자 제목. 서버 개요와 API 요청·로그·메트릭 탭이 같은 창을 연다. */
+export const CONNECT_APP = '앱 연결';
 /** 키와 설정을 받은 결과의 제목. */
 export const connectReady = (target: ConnectTarget) => `${OBJECT[target]} 연결할 준비가 되었습니다`;
-/** 기존 앱에 데이터 유형을 더한 결과의 제목. */
-export const connectAttached = (target: ConnectTarget, appName: string) => `${appName}에 ${OBJECT[target]} 연결했습니다`;
 /** 결과의 완료 버튼. 누르면 그 데이터가 보이는 자리로 간다. */
 export const connectView = (target: ConnectTarget) => `${NAME[target]} 보기`;
 /** 연결을 마친 뒤의 알림. */
@@ -66,7 +66,6 @@ export const DOCKER_CAPABILITY_NAME = {
  * `detail`은 펼치면 보이는 문장이다. 결과가 달라지는 한 문장(`KEY_SHOWN_ONCE` 등)은 여기 넣지 않고 제출 버튼 앞에 둔다(DESIGN.md §9.17).
  */
 export const APPLY_SCOPE = {
-  directNew: { summary: '이 앱 하나 · 앱 재시작', detail: '이 앱 하나에 적용됩니다. 앱의 OpenTelemetry 설정에 주소와 API Key를 넣고 앱을 다시 시작해야 합니다.' },
   directAttach: { summary: '이 앱 하나 · 앱 재시작', detail: '이 앱 하나에 적용됩니다. 기존 API Key를 계속 쓰고, 앱 설정에서 이 데이터의 전송을 켠 뒤 앱을 다시 시작해야 합니다.' },
   infrastructure: { summary: '이 서버 · OpenTelemetry Collector 실행', detail: '이 서버 하나에 적용됩니다. 서버에서 OpenTelemetry Collector를 실행해 CPU, 메모리, 디스크, 네트워크를 수집합니다. 연결하면 API Key와 설정 파일을 받고, 앱은 다시 시작하지 않아도 됩니다.' },
   docker: { summary: 'Docker 호스트 전체 · 설치 명령 한 번', detail: '이 Docker 호스트 전체에 적용됩니다. 서버에서 설치 명령을 한 번 실행하면 되고, 앱은 수정하지 않습니다.' },

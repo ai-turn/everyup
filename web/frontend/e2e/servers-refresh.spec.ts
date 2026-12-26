@@ -71,7 +71,8 @@ async function mockServer(page: Page, options: {
                 : path.endsWith('/request-status-summary') ? { count2xx: 0, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0 }
                   : path.endsWith('/requests') || path.endsWith('/logs') ? { data: [], total: 0 }
                     : path.endsWith('/log-filter') ? { levels: ['error', 'warn', 'info'] }
-                      : path.endsWith('/api-exclusions') ? { paths: [] } : [];
+                      : path.endsWith('/api-exclusions') ? { paths: [] }
+                        : path.endsWith('/setup-status') ? { signals: [], rejections: [] } : [];
     await route.fulfill({ json: { success: true, data } });
   });
   const count = (path: string) => () => state.requests.filter((item) => item === path).length;
@@ -567,7 +568,8 @@ test('a rotated key stays on screen through a reload of the server data until cl
     await page.goto(path);
     if (folded) await panel(page).locator('summary', { hasText: '연결 정보' }).click();
     else await appHeader(page).locator('summary').click();
-    await page.locator('#main-content').getByRole('button', { name: 'API Key 재발급' }).click();
+    // 아직 받지 않은 앱은 본문에도 재발급 버튼이 있다.
+    await (folded ? panel(page) : appHeader(page)).getByRole('button', { name: 'API Key 재발급' }).click();
     // 앱과 인프라 모두 확인 창 버튼이 `API Key 재발급`으로 끝난다.
     await page.getByRole('dialog', { name: /API Key를 재발급할까요\?$/ }).getByRole('button', { name: /재발급$/ }).click();
     const shown = page.getByRole('dialog', { name: 'API Key 재발급' });

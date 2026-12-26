@@ -1,7 +1,7 @@
 import { metricQueryString, type MetricQuery, type MetricQueryResult } from './telemetry';
 import { request } from './base';
 import type { ApiRequest, LogEntry, LogHistogramBucket, LogLevel } from './services';
-import type { SignalReceipt } from './agents';
+import type { DirectSetupStatus } from './agents';
 import type {
   ApiEndpointStats,
   ApiRequestCount,
@@ -243,7 +243,7 @@ export const observedServicesApi = {
 
   // Per data type receipts; the list and detail read 'traces' from it.
   getObservedServiceSetupStatus: (id: string) =>
-    request<SignalReceipt[]>(`/observed-services/${id}/setup-status`),
+    request<DirectSetupStatus>(`/observed-services/${id}/setup-status`),
 
   getObservedServiceApiExclusions: (id: string) =>
     request<{ paths: string[] }>(`/observed-services/${id}/api-exclusions`),

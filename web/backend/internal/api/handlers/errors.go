@@ -22,6 +22,7 @@ const (
 	ErrCodeForbidden               = "FORBIDDEN"
 	ErrCodeTelemetryNotReceived    = "TELEMETRY_NOT_RECEIVED"
 	ErrCodeObservedServiceNotFound = "OBSERVED_SERVICE_NOT_FOUND"
+	ErrCodeAppNameTaken            = "APP_NAME_TAKEN"
 	// netguard refused an outbound target (uptime monitor, webhook/email/ntfy channel).
 	ErrCodePrivateTargetBlocked  = "PRIVATE_TARGET_BLOCKED"
 	ErrCodeMetadataTargetBlocked = "METADATA_TARGET_BLOCKED"

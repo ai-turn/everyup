@@ -36,6 +36,7 @@ async function mockLogs(page: Page, state: LogState) {
     else if (path === `/servers/${server.id}`) data = server;
     else if (path === '/observed-services') data = [service];
     else if (path === `/observed-services/${service.id}`) data = service;
+    else if (path.endsWith('/setup-status')) data = { signals: [], rejections: [] };
     else if (path.endsWith('/logs')) data = { data: [log], total: 1 };
     else if (path.endsWith('/log-histogram')) data = [{ time: log.createdAt, error: 1, warn: 0, info: 0, debug: 0, trace: 0 }];
     else if (path.endsWith('/log-filter')) data = { levels: ['error', 'warn', 'info'] };

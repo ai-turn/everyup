@@ -84,6 +84,18 @@ export interface SignalReceipt {
   lastReceivedAt: string;
 }
 
+/** 데이터를 거절한 이유(백엔드 internal/rejection의 Reason). */
+export type RejectionReason = 'json' | 'unreadable' | 'too_large' | 'signal_off' | 'metrics_only' | 'inactive';
+
+/** 직접 연결(앱, OpenTelemetry Collector)이 받은 데이터와 거절한 데이터. */
+export interface DirectSetupStatus {
+  signals: SignalReceipt[];
+  /** 데이터마다 마지막 거절 하나. 정상으로 받으면 사라진다. */
+  rejections: { signal: string; reason: RejectionReason; at: string }[];
+  /** API Key가 틀리거나 없어서 누가 보냈는지 모르는 거절. 관리자에게만 온다. */
+  unidentified?: { source: string; reason: 'invalid_key' | 'missing_key'; at: string }[];
+}
+
 export interface CollectorSetupStatus {
   connected: boolean;
   lastContactAt?: string;

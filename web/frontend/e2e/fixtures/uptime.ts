@@ -119,6 +119,7 @@ export async function uptimeFixture(page: Page) {
       }
     } else if (path === '/agents') data = state.dockerServer ? [{ id: 'docker-host', name: 'Production Docker', serverId: 'docker-host', lastSeenAt: new Date().toISOString() }] : [];
     else if (path.endsWith('/request-stats')) data = { buckets: [], truncated: false };
+    else if (/^\/observed-services\/[^/]+\/setup-status$/.test(path)) data = { signals: [], rejections: [] };
     // 컨테이너 개요의 API 요청(최근 10분). 요청이 없는 컨테이너라 구역이 없다.
     else if (path.endsWith('/request-status-summary')) data = { count2xx: 0, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0, errorCount: 0, p95: 0, timed: 0 };
     else if (path === '/same-host-dismissals') {

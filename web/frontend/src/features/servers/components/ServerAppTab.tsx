@@ -1,21 +1,18 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { toast } from 'react-hot-toast';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, LoadErrorBanner, OverflowMenu, Select, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type StatusTone } from '../../../components/common';
 import type { ObservedService, TelemetrySignal, UptimeMonitor } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
-import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTelemetrySetupDialog';
 import { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
-import { connectAction, connectDone, connectName } from '../../connections/connectCopy';
+import { CONNECT_APP, connectName, connectSubject } from '../../connections/connectCopy';
 import { DockerLogsSection, DockerRequestsSection } from '../../docker/DockerDataSections';
 import { LogRangeControl } from '../../logs/logRangeControl';
 import { ServerMetrics } from '../../metrics/ServerMetrics';
 import { AppTabPanel } from '../app/AppTabPanel';
 import { DEFAULT_APP_TAB } from '../app/appTabs';
-import { appPath, serverPath } from '../serverPaths';
-import { useConnectRequested } from '../useConnectRequested';
+import { appPath } from '../serverPaths';
 import { appPanelStatus, capabilityTargets, dockerCollects, withoutErrorRate, type PanelStatus, type ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, TabAction } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
@@ -26,11 +23,11 @@ type AppCapability = 'logs' | 'api' | 'metrics';
 // 탭이 연결하고 보이는 OpenTelemetry 신호(API 요청은 트레이스에서 만든다).
 const SIGNAL = { logs: 'logs', api: 'traces', metrics: 'metrics' } as const satisfies Record<AppCapability, TelemetrySignal>;
 
-// 연결 안내는 무엇을 받는지 한 문장이다. 키·설정 파일 이야기는 대화 상자가 발급 전에 한다(DESIGN.md §9.17).
-const COPY: Record<AppCapability, { connectTitle: string; connectDescription: string }> = {
-  logs: { connectTitle: '이 서버의 로그를 연결하세요', connectDescription: '앱이 OpenTelemetry로 보내는 로그를 받습니다.' },
-  api: { connectTitle: '이 서버의 API 요청을 연결하세요', connectDescription: '앱이 OpenTelemetry로 보내는 트레이스로 요청 상태와 오류를 봅니다.' },
-  metrics: { connectTitle: '이 서버의 메트릭을 연결하세요', connectDescription: '앱이 OpenTelemetry로 보내는 메트릭을 차트로 봅니다.' },
+// 빈 탭은 앱을 연결하면 이 탭에서 무엇을 보는지 말한다.
+const EMPTY_DESCRIPTION: Record<AppCapability, string> = {
+  api: '앱을 연결하면 요청 수, 응답 시간, 오류를 볼 수 있습니다.',
+  logs: '앱을 연결하면 로그를 검색하고 오류가 늘어난 때를 볼 수 있습니다.',
+  metrics: '앱을 연결하면 CPU, 메모리처럼 앱이 보내는 메트릭을 차트로 볼 수 있습니다.',
 };
 
 // 고를 앱의 순서: 장애 → 확인 필요(수신 대기, 오류율 기준 초과) → 수집 중 → 대기(연결 중지됨), 같으면 이름순. 고르지 않았으면 맨 위 앱을 보인다.
@@ -44,14 +41,12 @@ export interface AppScopeItem { app: ObservedService; status: PanelStatus; order
  * 로그·API 요청은 한 앱의 데이터를, 메트릭은 앱·컨테이너 전체의 차트를 보인다(DESIGN.md §4.7). 앱이 없으면 연결 안내, 있으면 범위 줄
  * (`AppScopeBar`, 메트릭은 대상 선택기를 넣은 `ScopeBar`) 아래에 데이터를 바로 보인다. 고른 대상은 주소의 `?app=`(메트릭은 `?container=`도)이다.
  */
-export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSlot, capability, refreshToken }: ServerCapabilityTabProps & { capability: AppCapability }) {
-  const navigate = useNavigate();
+export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSlot, capability, refreshToken, onConnectApp }: ServerCapabilityTabProps & {
+  capability: AppCapability;
+  /** `앱 연결` 대화 상자를 연다. 창은 서버 화면에 하나다(ServerDetailPage). */
+  onConnectApp: () => void;
+}) {
   const [searchParams, setSearchParams] = useLiveSearchParams();
-  const copy = COPY[capability];
-  // 개요의 `{기능} 연결`로 왔으면 연결 대화 상자를 연 채로 시작한다.
-  const [adding, setAdding] = useState(useConnectRequested());
-  // 설정 안내의 "보기"를 눌렀다. 닫기(X)와 구분해 한 번만 처리한다.
-  const created = useRef(false);
   const serverId = row.server.id;
   const ids = new Set(capabilityTargets(row.targets, capability).map((target) => target.id));
   const items: AppScopeItem[] = row.targets.apps.filter((app) => ids.has(app.id))
@@ -76,32 +71,11 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     return current;
   });
 
-  // 대화 상자가 앱을 만들었거나 신호를 더했다. 만들지 않고 닫으면 다시 불러올 것이 없다.
-  const issued = useRef(false);
-  const openSetup = () => { created.current = false; issued.current = false; setAdding(true); };
-
-  // 서버 데이터를 다시 불러온 뒤에 대화 상자를 닫고 새 앱을 고른다. 먼저 고르면 새 앱이 아직 이 서버의 것으로 보이지 않는다.
-  const finishCreate = async (id: string) => {
-    if (created.current) return;
-    created.current = true;
-    await onChanged();
-    setAdding(false);
-    toast.success(connectDone(capability));
-    navigate(`${serverPath(serverId, capability)}?app=${encodeURIComponent(id)}${searchParams.has('range') ? `&range=${range}` : ''}`, { state: { focusPanel: true } });
-  };
-  const closeSetup = () => {
-    if (created.current) return;
-    setAdding(false);
-    // 만든 뒤 닫기(X)로 닫았으면 새 앱을 불러온다.
-    if (issued.current) void onChanged();
-  };
-
-  const label = connectAction(capability);
-  const connectButton = (variant?: 'secondary', collapseLabel = false) => <AdminOnly><Button variant={variant} collapseLabel={collapseLabel} onClick={openSetup}><Plus />{label}</Button></AdminOnly>;
+  const connectButton = (variant?: 'secondary', collapseLabel = false) => <AdminOnly><Button variant={variant} collapseLabel={collapseLabel} onClick={onConnectApp}><Plus />{CONNECT_APP}</Button></AdminOnly>;
   // 휴대폰의 앱 범위 줄에서는 연결을 더보기에 둔다. 기간 옆의 `+` 아이콘만으로는 무엇을 더하는지 알 수 없었다(2026-12-18 점검).
   const wide = useBreakpoint('sm');
   const logsRangeInFilters = wide && capability === 'logs';
-  const scopeAction = wide ? (logsRangeInFilters ? null : connectButton('secondary', true)) : <OverflowMenu items={[{ label, icon: Plus, onSelect: openSetup }]} />;
+  const scopeAction = wide ? (logsRangeInFilters ? null : connectButton('secondary', true)) : <OverflowMenu items={[{ label: CONNECT_APP, icon: Plus, onSelect: onConnectApp }]} />;
   // Docker Collector가 컨테이너의 로그·요청·메트릭을 모으면 그것도 이 탭의 본문이다(ADR 0012). 앱 데이터 아래에 둔다.
   // 탭의 상태·낭독 개수와 같은 판정(dockerCollects)이라, 탭은 수집 중인데 본문은 `연결하세요`인 일이 없다.
   const docker = dockerCollects(row.targets, capability) ? row.targets.docker : undefined;
@@ -130,7 +104,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
         );
       }
       if (dockerSection) return dockerSection;
-      return <ConnectPrompt target={capability} title={copy.connectTitle} description={copy.connectDescription}>{connectButton()}</ConnectPrompt>;
+      return <ConnectPrompt target={capability} title={`아직 연결한 ${connectSubject(capability)} 없습니다`} description={EMPTY_DESCRIPTION[capability]}>{connectButton()}</ConnectPrompt>;
     }
     return (
       <div className="space-y-section">
@@ -147,14 +121,10 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
     );
   };
 
-  // 대화 상자는 본문이 바뀌어도 같은 자리에 둔다. 자리가 바뀌면 다시 마운트되어 한 번만 보이는 키가 사라진다.
   return (
     <>
       {content()}
       {!unknown && !(stale && !selected) && capability === 'logs' && (selected ? wide : docker) && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
-      {adding && <DirectTelemetrySetupDialog signal={SIGNAL[capability]} serverName={row.server.name}
-        serverId={serverId} onClose={closeSetup} onIssued={() => { issued.current = true; }}
-        onCreated={(service) => void finishCreate(service.id)} />}
     </>
   );
 }

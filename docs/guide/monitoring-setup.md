@@ -45,8 +45,7 @@ ID·키·수집 이력은 유지됩니다. 이 명령을 그 호스트에서 실
 서버 머리말의 **설치 명령 보기**는 Docker Collector를 설치하기 전에만 보입니다. 설치한 뒤에 다시 설치하려면 머리말의
 **Docker Collector 관리**(⋮) 메뉴에서 **다시 설치**를 누르세요.
 
-서버의 API 요청·로그·메트릭·인프라 탭에 있는 연결 버튼(**로그 연결**, **API 요청 연결** 등)은 직접 연결만 다룹니다.
-새 앱을 연결하거나, 이 서버에 이미 연결한 앱에 데이터를 더할 수 있습니다. 연결을 마치면 그 앱의 페이지로 이동합니다.
+서버의 API 요청·로그·메트릭 탭에 있는 **앱 연결**과 인프라 탭의 **인프라 연결**은 [직접 연결](#direct-otel)만 다룹니다.
 
 ### 수집 범위를 고를 때 알아 둘 것 {#collection-scope}
 
@@ -100,47 +99,114 @@ Docker Collector가 있는 서버와 직접 등록한 서버의 이름이 ` (2)`
 
 ## OpenTelemetry로 직접 연결 {#direct-otel}
 
-Docker 밖에서 실행되는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 직접 보냅니다.
-서버 자원은 표준 OpenTelemetry Collector로 보냅니다([Linux 서버](#linux-server), [Windows 서버](#windows-server)). 연결할 데이터에 따라 다음 경로를 선택하세요.
+Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTelemetry로 직접 보냅니다.
+서버 자원은 표준 OpenTelemetry Collector로 보냅니다([Linux 서버](#linux-server), [Windows 서버](#windows-server)).
 
 | 데이터 | 대시보드에서 여는 경로 |
 | --- | --- |
-| 로그 | **서버** › 서버 › **로그** 탭 › **로그 연결** |
-| API 요청·트레이스 | **서버** › 서버 › **API 요청** 탭 › **API 요청 연결** |
-| 앱 메트릭 | **서버** › 서버 › **메트릭** 탭 › **메트릭 연결** |
+| 앱의 API 요청·트레이스, 로그, 메트릭 | **서버** › 서버 › **API 요청**·**로그**·**메트릭** 탭 › **앱 연결** |
 | 서버 자원 | **서버** › 서버 › **인프라** 탭 › **인프라 연결** |
 
-연결은 그 데이터가 보일 자리에서 시작합니다. 서버의 **개요** 탭에 있는 같은 이름의 버튼을 눌러도 그 탭으로 옮기면서
-같은 대화 상자가 열립니다. 트레이스는 따로 연결하지 않습니다. **API 요청**을 연결하면 앱 페이지의 **트레이스** 탭에도
-데이터가 들어옵니다.
+서버의 **개요** 탭에 있는 같은 이름의 버튼을 눌러도 같은 대화 상자가 열립니다. 트레이스는 따로 연결하지 않습니다.
+**API 요청**을 받으면 앱 페이지의 **트레이스** 탭에도 데이터가 들어옵니다.
 
-이미 연결한 앱에 다른 데이터를 더하려면 그 앱의 페이지에서 **연결 전** 탭을 열거나, 연결 줄의 **연결 추가**를 누르세요.
-받지 않는 데이터가 둘 이상이면 **연결 추가**가 고를 수 있는 메뉴를 엽니다. 연결 대화 상자의 **기존 앱**에서는 이 서버의
-앱만 고를 수 있습니다. 다른 서버의 앱이라면 그 앱 페이지에서 **다른 서버로 옮기기**로 이 서버로 옮긴 뒤 연결하세요.
+### 앱 연결하기 {#connect-app}
 
-모든 연결 대화 상자는 첫 줄의 **적용 범위**에 무엇에 적용되는지와 앱이나 서버에서 할 일을 적습니다. 이 서버에
-Docker Collector가 있다면, 컨테이너로 도는 앱은 그 Docker Collector로 연결하세요. 대화 상자도 이를 안내합니다.
-같은 호스트의 Docker Collector가 다른 서버에 설치되어 있다면 먼저 [두 서버를 합치세요](#same-host-merge).
+1. **앱 연결**을 누르고 앱 이름, 언어, 받을 데이터를 고릅니다. 데이터는 세 가지 모두 켜져 있습니다.
+2. 앱을 실행하는 운영체제를 고르고 화면의 순서대로 설치, 환경 변수, 실행을 진행합니다. **환경 변수 복사**로 전송 주소와
+   API Key를 한 번에 복사할 수 있습니다. API Key는 이 창을 닫으면 다시 볼 수 없습니다.
+3. 앱에 요청을 한 번 보내고 **수신 확인**을 봅니다. 로그와 API 요청은 몇 초, 메트릭은 1분쯤 뒤에 **수집 중**이 됩니다.
 
-![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱을 다시 시작해야 한다고 요약하며, 펼치면 자세한 설명이 나온다. 그 아래에 새 앱과 기존 앱 선택, 앱 이름 입력, API Key는 한 번만 표시된다는 안내, 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=410}
-![API 요청 연결 대화 상자. 첫 줄의 적용 범위는 이 앱 하나에 적용되고 앱을 다시 시작해야 한다고 요약하며, 펼치면 자세한 설명이 나온다. 그 아래에 새 앱과 기존 앱 선택, 앱 이름 입력, API Key는 한 번만 표시된다는 안내, 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=410}
+![앱 연결 대화 상자. 앱 이름 입력란, 언어 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
+![앱 연결 대화 상자. 앱 이름 입력란, 언어 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
 
-앱을 연결하면 데이터 전송 주소와 API Key를 확인할 수 있습니다.
-OpenTelemetry를 처음 설정한다면 Java·Node.js·Go 안내에 따라 SDK와 exporter를 연결하세요.
-환경변수만 추가해서는 데이터가 전송되지 않습니다. 직접 OTLP 로그를 보내려면 로깅 라이브러리의
-OTel bridge나 appender도 필요합니다.
+같은 서버에는 이름이 같은 앱을 둘 수 없습니다(대소문자와 앞뒤 공백은 구분하지 않습니다). 이미 있는 이름을 입력하면 그 앱으로
+가는 링크와, 아직 받지 않는 데이터를 켜는 버튼이 나옵니다. 다른 서버에 있는 앱이라면 그 앱 페이지에서 **다른 서버로 옮기기**로
+옮기세요.
 
-EveryUp은 OTLP/HTTP의 **protobuf**만 받고, JSON으로 보낸 요청은 `400`으로 거절합니다. gRPC도 받지 않습니다. Node.js 코드에서
-exporter를 직접 만든다면 `@opentelemetry/exporter-trace-otlp-http`가 아니라 `@opentelemetry/exporter-trace-otlp-proto`처럼 `-proto`로 끝나는
-패키지를 쓰세요. `-http` 패키지는 `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`를 지정해도 JSON을 보냅니다.
-exporter를 코드에서 만들지 않는 자동 계측은 화면에 나온 환경변수대로 protobuf를 보냅니다.
+연결한 앱에 데이터를 더하려면 그 앱의 페이지에서 **연결 전** 탭을 열거나, 연결 줄의 **연결 추가**를 누르세요. API Key는
+그대로입니다. 화면에 나온 `OTEL_…_EXPORTER=none` 줄을 앱의 환경 변수에서 지우고 앱을 다시 시작하면 됩니다.
+
+이 서버에 Docker Collector가 있다면 컨테이너로 실행하는 앱은 [상세 수집 설정](./otel-instrumentation)에서 연결하세요. 대화
+상자에도 그 버튼이 있습니다. 같은 호스트의 Docker Collector가 다른 서버에 설치되어 있다면 먼저
+[두 서버를 합치세요](#same-host-merge).
+
+### 환경 변수를 넣는 곳 {#env-places}
+
+대화 상자는 터미널에서 앱을 실행하는 방법을 보여 줍니다. 서비스나 컨테이너로 실행한다면 같은 값을 아래 위치에 넣고 다시
+시작하세요. `.env`에는 API Key가 들어 있으므로 앱을 실행하는 계정만 읽을 수 있게 하세요(`chmod 600 .env`).
+
+**systemd**: 서비스의 `[Service]`에 파일을 지정합니다.
+
+```ini
+[Service]
+EnvironmentFile=/opt/orders-api/.env
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart orders-api
+```
+
+`Environment=`에 직접 적는다면 `Bearer%20`을 `Bearer%%20`으로 바꾸세요. systemd는 `%`를 특수 문자로 읽어 그대로 두면
+그 변수를 버립니다.
+
+**Docker Compose**: 서비스에 `env_file`을 지정하고 `docker compose up -d`를 실행합니다. 언어별 설치와 실행 명령은 이미지에
+넣어야 합니다.
+
+```yaml
+services:
+  orders-api:
+    env_file: .env
+```
+
+`docker run --env-file`은 따옴표까지 값으로 읽습니다. 앱 이름이 따옴표로 묶여 있으면 따옴표를 지우세요.
+
+**Windows 배치 파일과 작업 스케줄러**: 배치 파일에서는 `%20`을 `%%20`으로 씁니다. 작업 스케줄러에는 이 배치 파일을 실행할
+프로그램으로 지정하세요.
+
+```bat
+set "OTEL_SERVICE_NAME=orders-api"
+set "OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp"
+set "OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf"
+set "OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%%20<API Key>"
+```
+
+**Windows 서비스**: 관리자 PowerShell에서 그 서비스에만 환경 변수를 지정합니다. 이미 있던 `Environment` 값은 이 목록으로 바뀝니다.
+
+```powershell
+$values = @(
+  'OTEL_SERVICE_NAME=orders-api'
+  'OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp'
+  'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf'
+  'OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<API Key>'
+)
+New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OrdersApi' -Name Environment -PropertyType MultiString -Value $values -Force
+Restart-Service OrdersApi
+```
+
+**IIS**: 관리자 PowerShell에서 응용 프로그램 풀에 변수마다 한 번씩 추가하고 풀을 재생합니다.
+
+```powershell
+$appcmd = "$env:WINDIR\System32\inetsrv\appcmd.exe"
+& $appcmd set config -section:system.applicationHost/applicationPools "/+[name='OrdersApi'].environmentVariables.[name='OTEL_SERVICE_NAME',value='orders-api']" /commit:apphost
+& $appcmd recycle apppool OrdersApi
+```
+
+### 데이터가 오지 않을 때 {#no-data}
+
+**수신 확인**은 EveryUp이 데이터를 받지 않은 이유와 할 일을 그 데이터 옆에 보여 줍니다. API Key가 틀렸거나 없으면 어느
+앱인지 알 수 없으므로, 아무 데이터도 오지 않은 동안 보낸 곳의 IP 주소와 함께 관리자에게만 보입니다. 이 기록은 Web을 다시
+시작하면 지워집니다. 2분이 지나도 아무것도 오지 않으면 확인할 것과, 앱이 있는 서버에서 주소와 키를 확인하는 명령이 나옵니다.
+
+EveryUp은 OTLP/HTTP의 **protobuf**만 받습니다. JSON은 `400`으로 거절하고, gRPC는 받지 않으며 이유도 표시하지 못합니다. Node.js
+코드에서 exporter를 직접 만든다면 `@opentelemetry/exporter-trace-otlp-http`가 아니라 `@opentelemetry/exporter-trace-otlp-proto`처럼
+`-proto`로 끝나는 패키지를 쓰세요. `-http` 패키지는 `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`를 지정해도 JSON을 보냅니다.
+
+### 다른 곳에도 보내고 있을 때 {#keep-existing}
 
 이미 OpenTelemetry를 사용하고 있고 기존 전송 대상도 유지하려면 OpenTelemetry Collector에 EveryUp용 exporter를
 추가하세요. 앱의 공통 OTLP 주소를 바꾸면 기존 전송 대상이 대체될 수 있습니다.
-
-이미 연결한 앱에 데이터를 더하면 기존 ID와 API Key를 유지한 채 필요한
-데이터 권한만 추가합니다. 이후 앱이나 Collector에서 해당 데이터 유형의 전송을 설정하고 재시작·재배포하세요.
-요청이나 로그를 발생시키고, 메트릭은 수집 주기가 지난 뒤 **데이터 수신 확인**에서 수신 여부를 확인하세요.
 
 ## Linux 서버 연결 {#linux-server}
 

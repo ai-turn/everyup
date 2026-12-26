@@ -51,6 +51,7 @@ import type {
   ServerInput,
   ObservedService,
   ObservedServiceInput,
+  DirectSetupStatus,
   ObservedServiceSetup,
   InfrastructureResource,
   InfrastructureResourceInput,
@@ -1071,6 +1072,13 @@ function resolveTargetServer(serverId: string | undefined, name: string, infrast
 type WireInput<T extends { serverId: string }> = Omit<T, 'serverId'> & { serverId?: string };
 
 // 대상 수정: serverId가 있으면 그 서버로 옮긴다. 없으면 소속 서버를 그대로 둔다.
+/** 한 서버에 같은 이름의 앱은 하나다(앞뒤 공백과 대소문자는 무시한다). 백엔드의 409 APP_NAME_TAKEN과 같다. */
+function checkAppName(name: string, serverId: string | undefined, self?: string) {
+  if (mockObservedServices.some(app => app.id !== self && app.serverId === serverId && app.name.trim().toLowerCase() === name.trim().toLowerCase())) {
+    throw new ApiError('app name already exists', 'APP_NAME_TAKEN', 409);
+  }
+}
+
 function updateTargetServer(target: { serverId?: string }, input: { serverId?: string }, infrastructure: boolean) {
   if (!input.serverId) return;
   if (input.serverId !== target.serverId) checkTargetServer(input.serverId, infrastructure);
@@ -1724,6 +1732,8 @@ function alertMock(endpoint: string, method: string, body?: BodyInit | null): un
 }
 
 const pendingCollectorProfiles = new Set<string>();
+// 데모에서 있는 앱에 더한 데이터(`앱 ID:데이터`). 아직 받은 적이 없다.
+const addedSignals = new Set<string>();
 const instrumentationRuns = new Map<string, import('../features/services/instrumentationApi').InstrumentationRun>();
 
 export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit | null): T {
@@ -1775,7 +1785,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const infrastructure = directSetup[1] === 'infrastructure-resources';
     const resource = infrastructure ? scenarioInfrastructureResources(scenario).find(row => row.id === directSetup[2]) : scenarioObservedServices(scenario).find(row => row.id === directSetup[2]);
     const signals = infrastructure ? ['infrastructure'] : mockObservedServices.find(row => row.id === directSetup[2])?.signals ?? [];
-    return (resource?.lastSeenAt ? signals.map(signal => ({ serviceName: resource.name, signal, firstReceivedAt: resource.createdAt, lastReceivedAt: resource.lastSeenAt })) : []) as T;
+    return {
+      signals: resource?.lastSeenAt ? signals.filter(signal => !addedSignals.has(`${resource.id}:${signal}`)).map(signal => ({ serviceName: resource.name, signal, firstReceivedAt: resource.createdAt, lastReceivedAt: resource.lastSeenAt! })) : [],
+      rejections: [],
+    } satisfies DirectSetupStatus as T;
   }
   const collectorProfile = endpoint.match(/^\/agents\/([^/]+)\/profile(\?.*)?$/);
   if (method === 'PUT' && collectorProfile) {
@@ -1878,10 +1891,12 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     if (method === 'POST' && endpoint === '/observed-services') {
       const parsed = JSON.parse(typeof body === 'string' ? body : '{}') as WireInput<ObservedServiceInput>;
       const now = new Date().toISOString();
+      const serverId = resolveTargetServer(parsed.serverId, parsed.name, false);
+      checkAppName(parsed.name, serverId);
       const service: ObservedServiceSetup = {
         id: mockId('observed_mock'),
         name: parsed.name,
-        serverId: resolveTargetServer(parsed.serverId, parsed.name, false),
+        serverId,
         signals: parsed.signals,
         logLevelFilter: ['error', 'warn', 'info'],
         isActive: true,
@@ -1925,7 +1940,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       const service = mockObservedServices.find(row => row.id === observedMatch[1]);
       const parsed = JSON.parse(typeof body === 'string' ? body : '{}') as WireInput<ObservedServiceInput>;
       if (!service) return null as T;
+      if (parsed.name !== service.name || (parsed.serverId && parsed.serverId !== service.serverId)) checkAppName(parsed.name, parsed.serverId ?? service.serverId, service.id);
       updateTargetServer(service, parsed, false);
+      for (const signal of parsed.signals ?? []) if (!service.signals.includes(signal)) addedSignals.add(`${service.id}:${signal}`);
       Object.assign(service, { name: parsed.name, signals: parsed.signals, updatedAt: new Date().toISOString() });
       return snapshot(service) as T;
     }

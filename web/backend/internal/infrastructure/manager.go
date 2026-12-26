@@ -10,6 +10,7 @@ import (
 	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/rejection"
 	"github.com/google/uuid"
 )
 
@@ -19,6 +20,9 @@ var (
 	ErrInactive     = errors.New("infrastructure collector connection is inactive")
 	ErrSignalDenied = errors.New("collector credential only accepts metrics")
 )
+
+// Owner is the resource's identity in the rejection store.
+func Owner(id string) rejection.Owner { return rejection.Owner{Kind: "infrastructure", ID: id} }
 
 type Manager struct {
 	repo       *database.InfrastructureResourceRepository
@@ -224,6 +228,7 @@ func (m *Manager) RotateKey(id string) (*models.InfrastructureResourceSetup, err
 		}
 		return nil, err
 	}
+	rejection.Forget(Owner(id))
 	resource, err := m.GetDirectByID(id)
 	if err != nil {
 		return nil, err
@@ -248,10 +253,17 @@ func (m *Manager) Delete(id string) error {
 		}
 		return err
 	}
+	rejection.Forget(Owner(id))
 	return nil
 }
 
-// AuthorizeHash resolves the standard Collector credential. A nil resource
+// MarkSeen records that host metrics were accepted (authorization alone is not proof).
+func (m *Manager) MarkSeen(id string) error {
+	return m.repo.MarkSeen(id, time.Now())
+}
+
+// AuthorizeHash resolves the standard Collector credential. ErrInactive and
+// ErrSignalDenied come with the resource. A nil resource with nil error
 // means another compatibility adapter may own the key.
 func (m *Manager) AuthorizeHash(apiKeyHash string, signal models.TelemetrySignal) (*models.InfrastructureResource, error) {
 	resource, err := m.repo.FindByApiKeyHash(apiKeyHash)
@@ -259,13 +271,10 @@ func (m *Manager) AuthorizeHash(apiKeyHash string, signal models.TelemetrySignal
 		return resource, err
 	}
 	if !resource.IsActive {
-		return nil, ErrInactive
+		return resource, ErrInactive
 	}
 	if signal != models.TelemetrySignalMetrics {
-		return nil, ErrSignalDenied
-	}
-	if err := m.repo.MarkSeen(resource.ID, time.Now()); err != nil {
-		return nil, err
+		return resource, ErrSignalDenied
 	}
 	return resource, nil
 }

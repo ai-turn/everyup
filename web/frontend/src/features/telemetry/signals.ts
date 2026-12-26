@@ -4,6 +4,8 @@ import { DATA_ORDER, SIGNAL_TARGET, connectName } from '../connections/connectCo
 
 /** 화면에 쓰는 데이터 유형 이름 (DESIGN.md §9: signal → 데이터 유형). 연결 버튼과 같은 이름이다: traces는 `API 요청`. */
 export const signalLabel = (signal: string) => signal in SIGNAL_TARGET ? connectName(SIGNAL_TARGET[signal as keyof typeof SIGNAL_TARGET]) : signal;
+/** 앱 하나가 보낼 수 있는 데이터(화면 순서, DATA_ORDER). */
+export const APP_SIGNALS: readonly TelemetrySignal[] = ['traces', 'logs', 'metrics'];
 /** 여러 데이터 유형의 이름. 저장된 순서와 상관없이 화면 순서(DATA_ORDER)다. */
 export const signalList = (signals: string[]) => {
   const rank = (signal: string) => DATA_ORDER.indexOf(SIGNAL_TARGET[signal as keyof typeof SIGNAL_TARGET]);
@@ -39,19 +41,12 @@ export function serviceRemoval(service: ObservedService, signal: TelemetrySignal
 }
 
 // 앱 SDK가 언제 보내는지는 데이터 유형마다 다르다. 로그·트레이스는 일이 생겨야 나가고, 메트릭은 주기적으로 나간다.
-const WAIT_HINT: Record<string, string> = {
-  logs: '설정을 적용한 뒤 앱에서 로그를 남기세요.',
-  traces: '앱에 요청을 한 번 보내세요. API 요청 목록에는 method와 상태 코드가 있는 SERVER span만 표시됩니다.',
-  metrics: '앱을 다시 시작하면 1분 안에 첫 메트릭이 들어옵니다(내보내기 주기 기본 60초).',
+/** 앱의 데이터가 아직 오지 않았을 때 그 줄 옆에 보이는 말. 언어를 알면 로그는 `AppSetup.logHint`로 바꾼다. */
+export const APP_WAIT_HINT: Record<string, string> = {
+  traces: '앱에 요청을 보내면 들어옵니다.',
+  logs: '앱의 로거로 남긴 로그가 들어옵니다. console.log나 print는 들어오지 않습니다.',
+  metrics: '앱을 시작하고 1분 안에 들어옵니다.',
 };
-
-export function appReceiptNote(signals: string[], attached = false) {
-  return [
-    ...signals.map(signal => WAIT_HINT[signal]).filter(Boolean),
-    '5초마다 수신 기록을 확인합니다.',
-    ...(attached ? ['권한 추가만으로 앱의 전송 설정이 변경되지는 않습니다.'] : []),
-  ].join(' ');
-}
 
 // Anything older than a collection interval plus slack is stale, not proof of
 // a working pipeline — a receipt from last week must not read like success.
@@ -66,5 +61,3 @@ export function receiptState(last?: string): CollectionStatus {
 export function lastReceipt(receipts: SignalReceipt[], signal: string) {
   return receipts.filter(item => item.signal === signal).map(item => item.lastReceivedAt).sort().pop();
 }
-
-export const receiptCollection = (receipts: SignalReceipt[], signal: string) => receiptState(lastReceipt(receipts, signal));

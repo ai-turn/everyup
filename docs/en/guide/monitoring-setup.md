@@ -48,9 +48,8 @@ a restart.
 The **설치 명령 보기** (View install command) button in the server's header shows only before the Docker Collector
 is installed. To reinstall later, use **다시 설치** (Reinstall) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu.
 
-The connect buttons on a server's **API 요청** (API requests), **로그** (Logs), **메트릭** (Metrics), and
-**인프라** (Infrastructure) tabs, such as **로그 연결** (Connect logs), handle direct connections only. Connect a
-new app or add data to an app already connected to that server. When you finish, EveryUp opens the app's page.
+**앱 연결** (Connect app) on a server's **API 요청** (API requests), **로그** (Logs), and **메트릭** (Metrics) tabs, and
+**인프라 연결** (Connect infrastructure) on its **인프라** (Infrastructure) tab, handle [direct connections](#direct-otel) only.
 
 ### Before you choose a collection scope {#collection-scope}
 
@@ -111,51 +110,121 @@ header, then **다른 서버 합치기**.
 
 ## Connecting OpenTelemetry directly {#direct-otel}
 
-Apps outside Docker send logs, traces, and metrics directly through OpenTelemetry. Send server
-resources through a standard OpenTelemetry Collector ([Linux](#linux-server), [Windows](#windows-server)). Choose a connection path for the data you need:
+Apps outside Docker send API requests, logs, and metrics directly through OpenTelemetry. Send server
+resources through a standard OpenTelemetry Collector ([Linux](#linux-server), [Windows](#windows-server)).
 
 | Data | Dashboard path |
 | --- | --- |
-| Logs | **서버** (Servers) › a server › **로그** (Logs) tab › **로그 연결** (Connect logs) |
-| API requests and traces | **서버** (Servers) › a server › **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
-| App metrics | **서버** (Servers) › a server › **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
+| An app's API requests and traces, logs, and metrics | **서버** (Servers) › a server › **API 요청** (API requests), **로그** (Logs), or **메트릭** (Metrics) tab › **앱 연결** (Connect app) |
 | Server resources | **서버** (Servers) › a server › **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
-A connection starts where its data will show. The same buttons on the server's **개요** (Overview) tab
-open the same dialog in that tab. Traces are not connected separately: connecting **API 요청** (API
-requests) also fills the app page's **트레이스** (Traces) tab.
+The same buttons on the server's **개요** (Overview) tab open the same dialogs. Traces are not connected
+separately: receiving **API 요청** (API requests) also fills the app page's **트레이스** (Traces) tab.
 
-To add another kind of data to an app you already connected, open the app's page and use a **연결 전**
-(Not connected) tab or **연결 추가** (Connect more) on its connection line. When two or more kinds are
-missing, **연결 추가** opens a menu to pick one. The dialog's **기존 앱** (Existing app) option lists only
-this server's apps; for an app on another server, move it here first with **다른 서버로 옮기기** (Move to
-another server) on its page.
+### Connect an app {#connect-app}
 
-Every connection dialog starts with **적용 범위** (Scope): what it applies to and what the app or server
-has to do. If this server has a Docker Collector, connect containerized apps through it, as the
-dialog suggests. If the same host's Docker Collector is installed on another server,
-[merge the two servers](#same-host-merge) first.
+1. Click **앱 연결** (Connect app) and choose the app name, its language, and the data to receive. All three kinds are on.
+2. Choose the operating system the app runs on, then follow the steps on the screen: install, environment
+   variables, run. **환경 변수 복사** (Copy environment variables) copies the export address and the API Key
+   together. You cannot see the API Key again after closing the dialog.
+3. Send the app one request and watch **수신 확인** (Receipt). Logs and API requests turn to **수집 중**
+   (Collecting) within seconds, metrics after about a minute.
 
-![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection covers this one app and needs an app restart, and expands for details. Below are the new or existing app choice, the app name field, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=410}
-![The API 요청 연결 (Connect API requests) dialog. Its first line, the scope, says the connection covers this one app and needs an app restart, and expands for details. Below are the new or existing app choice, the app name field, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=410}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the language choice (Node.js, Python, Java, Go, already using OpenTelemetry), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the language choice (Node.js, Python, Java, Go, already using OpenTelemetry), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
 
-Connecting an app shows its export address and API Key. If you are new to OpenTelemetry, follow the
-Java, Node.js, or Go guidance to connect the SDK and exporters. Environment variables alone do not
-send data. Direct OTLP logs also need the logging library's OTel bridge or appender.
+A server cannot have two apps with the same name (case and surrounding spaces are ignored). Entering an existing
+name shows a link to that app and a button that turns on the data it does not send yet. For an app on another
+server, move it with **다른 서버로 옮기기** (Move to another server) on its page.
 
-EveryUp accepts OTLP/HTTP with **protobuf** only. It rejects JSON with `400` and does not accept gRPC. If you create
-the exporters in Node.js code, use the packages that end in `-proto`, such as `@opentelemetry/exporter-trace-otlp-proto`,
-not `@opentelemetry/exporter-trace-otlp-http`: the `-http` packages send JSON even with
-`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`. Automatic instrumentation, where your code creates no exporter,
-sends protobuf with the environment variables shown on the screen.
+To add data to a connected app, open a **연결 전** (Not connected) tab on the app's page or use **연결 추가**
+(Connect more) on its connection line. The API Key stays the same. Remove the `OTEL_…_EXPORTER=none` line shown on
+the screen from the app's environment and restart the app.
+
+If this server has a Docker Collector, connect containerized apps in
+[detailed collection settings](./otel-instrumentation); the dialog has a button for it. If the same host's Docker
+Collector is installed on another server, [merge the two servers](#same-host-merge) first.
+
+### Where to put the environment variables {#env-places}
+
+The dialog shows how to run the app from a terminal. For a service or a container, put the same values in one of
+these places and restart it. The `.env` file holds the API Key, so make it readable only by the account that runs
+the app (`chmod 600 .env`).
+
+**systemd**: point the `[Service]` section at the file.
+
+```ini
+[Service]
+EnvironmentFile=/opt/orders-api/.env
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart orders-api
+```
+
+If you write the value in `Environment=` instead, change `Bearer%20` to `Bearer%%20`. systemd treats `%` as a
+special character and drops the variable otherwise.
+
+**Docker Compose**: set `env_file` on the service and run `docker compose up -d`. The language's install and run
+commands belong in the image.
+
+```yaml
+services:
+  orders-api:
+    env_file: .env
+```
+
+`docker run --env-file` keeps quotes as part of the value. If the app name is quoted, remove the quotes.
+
+**Windows batch files and Task Scheduler**: write `%20` as `%%20` in a batch file, and set that batch file as the
+program Task Scheduler starts.
+
+```bat
+set "OTEL_SERVICE_NAME=orders-api"
+set "OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp"
+set "OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf"
+set "OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%%20<API Key>"
+```
+
+**Windows service**: set the variables for that service only, from an administrator PowerShell. This replaces any
+existing `Environment` value.
+
+```powershell
+$values = @(
+  'OTEL_SERVICE_NAME=orders-api'
+  'OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp'
+  'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf'
+  'OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<API Key>'
+)
+New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OrdersApi' -Name Environment -PropertyType MultiString -Value $values -Force
+Restart-Service OrdersApi
+```
+
+**IIS**: from an administrator PowerShell, add each variable to the application pool, then recycle the pool.
+
+```powershell
+$appcmd = "$env:WINDIR\System32\inetsrv\appcmd.exe"
+& $appcmd set config -section:system.applicationHost/applicationPools "/+[name='OrdersApi'].environmentVariables.[name='OTEL_SERVICE_NAME',value='orders-api']" /commit:apphost
+& $appcmd recycle apppool OrdersApi
+```
+
+### When no data arrives {#no-data}
+
+**수신 확인** (Receipt) shows why EveryUp refused data, and what to do, next to that kind of data. With a wrong or
+missing API Key EveryUp cannot tell which app sent it, so while nothing has arrived it shows the sender's IP address
+to administrators only. These records are cleared when Web restarts. If nothing arrives within two minutes, the dialog
+lists what to check and a command that tests the address and key from the app's server.
+
+EveryUp accepts OTLP/HTTP with **protobuf** only. It rejects JSON with `400`, and it does not accept gRPC or report it
+as a reason. If you create the exporters in Node.js code, use the packages that end in `-proto`, such as
+`@opentelemetry/exporter-trace-otlp-proto`, not `@opentelemetry/exporter-trace-otlp-http`: the `-http` packages send JSON
+even with `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`.
+
+### When the app already sends data elsewhere {#keep-existing}
 
 If you already use OpenTelemetry and want to keep the existing destination, add an EveryUp exporter
 to your OpenTelemetry Collector. Changing the app's shared OTLP address can replace the existing destination.
-
-Adding a capability to an app connected directly through OpenTelemetry keeps the existing ID and
-API Key and adds only the required data permission. Configure export for that signal in the app
-or Collector, then restart or redeploy. Generate requests or logs, or wait for the metric collection
-interval, and check **데이터 수신 확인** for receipt.
 
 ## Connect a Linux server {#linux-server}
 

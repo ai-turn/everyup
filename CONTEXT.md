@@ -61,7 +61,7 @@ A host or other operational resource whose capacity and availability are monitor
 _Avoid_: Docker Environment
 
 **Connect**:
-Making data flow into EveryUp from outside: Logs, API Requests, Metrics, or Infrastructure. Shown as **연결**; the start button and the dialog title are `{target} 연결`. A Docker Collector is installed, not connected: **Docker Collector 설치** is running the first command on a host (**설치**), and applying is re-running it after the Docker Collection Profile changed (**적용**).
+Making data flow into EveryUp from outside: Logs, API Requests, Metrics, or Infrastructure. Shown as **연결**; the start button and the dialog title are `{target} 연결`. An app sends API Requests, Logs, and Metrics together, so connecting one is **앱 연결**; `{data} 연결` is only for turning on one more data type of an existing app. A Docker Collector is installed, not connected: **Docker Collector 설치** is running the first command on a host (**설치**), and applying is re-running it after the Docker Collection Profile changed (**적용**).
 _Avoid_: Add, Register, Docker 연결
 
 **Add**:
