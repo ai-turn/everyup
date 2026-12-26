@@ -17,7 +17,7 @@ Docker Collector 설치에서 API 수집을 선택하면 번들 Compose가 `ever
 - 현재 eBPF 배포 방식은 `privileged`와 `pid: host` 권한이 필요합니다. 높은 권한의 Observer는
   일반 Docker Collector와 분리되어 있습니다. 호스트에서 허용할 수 없다면 제거하세요. 나머지
   기능은 그대로 동작합니다.
-- 기본 설정의 Observer는 헤더와 바디를 캡처하지 않습니다. 헤더와 바디가 필요하면
+- 기본 설정의 Observer는 쿼리 문자열, 헤더, 바디를 수집하지 않습니다. 헤더와 바디가 필요하면
   [앱 측 OpenTelemetry](./otel-instrumentation)를 사용하세요.
 - 새로 시작하거나 재시작한 서비스는 Collector가 PID 정보를 갱신할 때까지(Collector 체크 주기 1회)
   처음 몇 초의 span이 빠질 수 있습니다.

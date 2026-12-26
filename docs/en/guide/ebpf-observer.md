@@ -19,7 +19,7 @@ and app containers stay unchanged.
 - The Observer needs `privileged` and `pid: host`. The
   elevated Observer is kept separate from the regular Docker Collector. Remove it if that
   is not acceptable for your host; everything else keeps working.
-- By default, the Observer does not capture headers or bodies. If you need them, use
+- By default, the Observer does not collect query strings, headers, or bodies. If you need headers or bodies, use
   [app-side OpenTelemetry](./otel-instrumentation).
 - A service freshly (re)started may drop its first seconds of spans until the
   Collector's next PID refresh (one check interval).

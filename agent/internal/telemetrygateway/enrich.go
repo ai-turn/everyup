@@ -113,6 +113,9 @@ func enrichTraces(body []byte, connName string, connOK bool, pids PIDResolver, i
 			if forceServiceName(rs.Resource, name) {
 				changed = true
 			}
+			if dropQueryStrings(rs) {
+				changed = true
+			}
 			services[name] = true
 			kept = append(kept, rs)
 			continue
@@ -136,6 +139,26 @@ func enrichTraces(body []byte, connName string, connOK bool, pids PIDResolver, i
 	}
 	out, _ := remarshal(&req, body, changed)
 	return out, names, true
+}
+
+// dropQueryStrings cuts the query string from the URLs an app calls. The observer puts it in url.full and
+// has no setting to leave it out.
+func dropQueryStrings(rs *tracepb.ResourceSpans) bool {
+	changed := false
+	for _, ss := range rs.GetScopeSpans() {
+		for _, span := range ss.GetSpans() {
+			for _, attr := range span.GetAttributes() {
+				if attr.GetKey() != "url.full" {
+					continue
+				}
+				if url, _, found := strings.Cut(attr.GetValue().GetStringValue(), "?"); found {
+					attr.Value = stringAttr(url)
+					changed = true
+				}
+			}
+		}
+	}
+	return changed
 }
 
 // enrichMetrics applies service attribution to a metrics payload: resources
