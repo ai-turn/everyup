@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -50,6 +52,76 @@ func TestIncrementalLogsNotLimitedToTail(t *testing.T) {
 	}
 	if count != 150 {
 		t.Fatalf("read %d of 150 incremental logs", count)
+	}
+}
+
+// Docker's answers for a log file with damaged records, as seen on ext4 after a power cut: a read
+// stops at the first damaged record it meets, and reports success.
+func TestLogsContinuePastDamagedRecords(t *testing.T) {
+	start := time.Date(2026, 9, 12, 0, 0, 0, 0, time.UTC)
+	at := func(i int) time.Time { return start.Add(time.Duration(i) * 100 * time.Millisecond) }
+	for _, tc := range []struct {
+		name        string
+		damaged     []int
+		since       int
+		first, last int
+		skipped     int // the damaged record itself
+	}{
+		{"intact", nil, 400, 401, 999, 0},
+		{"first read after the power cut", []int{300}, 299, 301, 999, 0},
+		{"later reads", []int{300}, 950, 951, 999, 0},
+		{"nothing new", []int{300}, 999, 0, -1, 0},
+		{"two power cuts", []int{300, 700}, 650, 651, 999, 700},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			damaged := map[int]bool{}
+			for _, i := range tc.damaged {
+				damaged[i] = true
+			}
+			c := NewDockerClient("", time.Second)
+			requests := 0
+			c.logsClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				requests++
+				from := 0
+				if n, err := strconv.Atoi(r.URL.Query().Get("tail")); err == nil {
+					from = max(0, 1000-n)
+				}
+				since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
+				var body strings.Builder
+				for i := from; i < 1000 && !damaged[i]; i++ {
+					if at(i).Unix() >= since {
+						fmt.Fprintf(&body, "%s %d\n", at(i).Format(time.RFC3339Nano), i)
+					}
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body.String()))}, nil
+			})
+			var got []string
+			since := at(tc.since)
+			for range 2 { // as the agent polls: each read starts at the last line of the one before
+				from := since
+				err := c.ReadLogsSince(t.Context(), "one", from, 100, func(line DockerLogLine) error {
+					if line.Time.After(from) {
+						got, since = append(got, line.Message), line.Time
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			var want []string
+			for i := tc.first; i <= tc.last; i++ {
+				if i != tc.skipped {
+					want = append(want, strconv.Itoa(i))
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("got %d lines, want %d: %v", len(got), len(want), got)
+			}
+			if requests > 40 {
+				t.Fatalf("%d requests", requests)
+			}
+		})
 	}
 }
 
