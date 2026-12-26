@@ -75,7 +75,9 @@ and API requests and accepts OTLP metrics.
 #### What it collects {#docker-collector}
 
 The following data is collected without app changes in the **전체** (All) profile. The installer mounts the Docker socket and `/hostfs` only when the
-selected collection scope needs them, and always read-only.
+selected collection scope needs them, and the Docker Collector only reads from both. Access to the Docker socket is
+still equivalent to administrator access on the server. To restrict it, use a
+[Docker socket proxy](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md).
 
 | Data | Source |
 | --- | --- |

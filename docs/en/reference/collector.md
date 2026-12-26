@@ -63,7 +63,7 @@ same Docker host.
 The Quick Start installer uses a Compose project separate from your application.
 
 When Docker discovery is enabled, the OTLP gateway accepts telemetry only from
-running containers it discovers. It assigns each app payload the service name
+running containers it discovers. It assigns each app payload the name
 of its source container, even if the SDK supplies a different `service.name`;
 only the `everyup-ebpf` container can send eBPF-marked traces.
 
@@ -92,6 +92,13 @@ The gateway assigns `service.name` from the token, regardless of the name in
 the payload. Keep the token with that application's credentials; generate a
 different token for each service. Rotating the Collector API key invalidates
 all service tokens.
+
+## Container names {#container-names}
+
+A container started with Compose is named `project/service`. The `api` service in the `shop` project appears as
+`shop/api`, so logs, API requests, and metrics stay separate even when several projects on one server use the
+same service name. Alerts and the `service.name` of logs use the same name. A container started without Compose
+keeps its Docker container name.
 
 ## Compose environment variables
 
@@ -142,7 +149,7 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · default `100`\
   Historical lines read on a container's first collection; subsequent reads drain all unread logs.
 - **`EVERYUP_EXCLUDE`**\
-  Comma-separated service names to exclude from discovery. Matches any part of the Compose service name, or of the container name if there is none.
+  Comma-separated names to exclude from discovery. Matches any part of the [container name](#container-names). The name includes the Compose project, so `shop` excludes every container in the `shop` project.
 - **`EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED`** · default `false`\
   Makes the diagnostic report [cross-service trace correlation](../guide/ebpf-observer#correlation) as turned on. It does not turn the feature on by itself; keep it in line with the eBPF Observer's `OTEL_EBPF_BPF_CONTEXT_PROPAGATION`.
 

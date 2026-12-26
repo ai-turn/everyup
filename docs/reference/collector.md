@@ -57,7 +57,7 @@ Docker Collector는 마운트된 Docker 소켓으로 컨테이너를 발견합�
 Quick Start 설치기는 앱과 별도의 Compose 프로젝트에 Collector를 설치합니다.
 
 Docker 탐지가 켜져 있으면 OTLP 게이트웨이는 자신이 발견한 실행 중인 컨테이너의 데이터만
-받습니다. SDK가 다른 `service.name`을 보내더라도 각 앱 데이터에는 출발 컨테이너의 서비스
+받습니다. SDK가 다른 `service.name`을 보내더라도 각 앱 데이터에는 데이터를 보낸 컨테이너의
 이름을 붙입니다. eBPF 표시가 붙은 트레이스는 `everyup-ebpf` 컨테이너만 보낼 수 있습니다.
 
 Docker 탐지가 없는 프로필(예: 메트릭 전용)에서는 모든 OTLP 요청에 서비스별 bearer 토큰이
@@ -84,6 +84,12 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 게이트웨이는 데이터에 담긴 이름과 상관없이 토큰에서 `service.name`을 정합니다. 토큰은 해당
 앱의 자격증명과 함께 보관하고, 서비스마다 다른 토큰을 발급하세요. Collector API Key를
 교체하면 모든 서비스 토큰이 무효가 됩니다.
+
+## 컨테이너 이름 {#container-names}
+
+Compose로 실행한 컨테이너의 이름은 `프로젝트/서비스`입니다. `shop` 프로젝트의 `api` 서비스는 `shop/api`로 표시되므로,
+한 서버에서 여러 프로젝트가 같은 서비스 이름을 써도 로그·API 요청·메트릭이 섞이지 않습니다. 알림과 로그의
+`service.name`에도 같은 이름을 씁니다. Compose를 쓰지 않는 컨테이너는 Docker의 컨테이너 이름을 그대로 씁니다.
 
 ## Compose 환경변수 {#compose-env}
 
@@ -133,7 +139,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<토큰>
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · 기본값 `100`\
   컨테이너를 처음 수집할 때 읽는 과거 로그 줄 수. 이후에는 읽지 않은 로그를 모두 읽습니다.
 - **`EVERYUP_EXCLUDE`**\
-  탐지에서 제외할 서비스 이름(쉼표로 구분). Compose 서비스 이름, 없으면 컨테이너 이름에 이 값이 들어 있으면 제외합니다.
+  탐지에서 제외할 이름(쉼표로 구분). [컨테이너 이름](#container-names)에 이 값이 들어 있으면 제외합니다. 이름에는 Compose 프로젝트도 들어가므로 `shop`을 넣으면 `shop` 프로젝트의 컨테이너를 모두 제외합니다.
 - **`EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED`** · 기본값 `false`\
   [서비스 간 트레이스 연결](../guide/ebpf-observer#correlation) 옵션이 켜져 있다고 진단에 표시합니다. 이 값만으로 기능이 켜지지는 않으므로, eBPF Observer의 `OTEL_EBPF_BPF_CONTEXT_PROPAGATION`과 함께 맞추세요.
 
