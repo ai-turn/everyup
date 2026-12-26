@@ -93,7 +93,7 @@ sudo docker inspect -f '{{.Config.Image}}' everyup-agent
 
    ```bash
    sudo rm -rf /opt/everyup-agent
-   sudo rm -f /usr/local/bin/everyup-otel
+   sudo rm -f /usr/bin/everyup-otel /usr/local/bin/everyup-otel
    ```
 
 The installer never changed your app's Compose files, images, or containers, so there is nothing

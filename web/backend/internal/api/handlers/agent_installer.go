@@ -366,6 +366,8 @@ done
 
 otel_tmp=$(mktemp "${TMPDIR:-/tmp}/everyup-otel.XXXXXX")
 if curl -fsS "$base_url/api/v1/agents/otel.sh" -o "$otel_tmp" && install -m 0755 "$otel_tmp" /usr/local/bin/everyup-otel; then
+  # sudo on RHEL-family servers does not look in /usr/local/bin.
+  ln -sf /usr/local/bin/everyup-otel /usr/bin/everyup-otel
   echo "Installed advanced instrumentation CLI: /usr/local/bin/everyup-otel"
   /usr/local/bin/everyup-otel reconnect || echo "Instrumented apps cannot reach the Docker collector yet. Run: sudo everyup-otel reconnect" >&2
 else
