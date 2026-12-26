@@ -114,7 +114,8 @@ sudo docker compose \
 
 **Fix**: the one-line installer detects the Docker socket group ID and writes
 `EVERYUP_DOCKER_GID` automatically. For a manual deployment, set that value to
-`stat -c '%g' /var/run/docker.sock` and add it through `group_add`. Use `user: "0:0"` only for a quick diagnosis. To narrow socket access in production, use the
+`stat -c '%g' /var/run/docker.sock` and add it through `group_add`. If Docker uses SELinux (`docker info` lists `selinux`), `everyup-agent` also needs
+`security_opt: ["label=disable"]`. The server's own SELinux settings stay as they are. Use `user: "0:0"` only for a quick diagnosis. To narrow socket access in production, use the
 [Docker socket proxy guide](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md).
 
 ## Logs are not showing up {#no-logs}

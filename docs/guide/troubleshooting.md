@@ -113,7 +113,8 @@ sudo docker compose \
 
 **해결**: 한 줄 설치기는 Docker 소켓의 group ID를 감지해 `EVERYUP_DOCKER_GID`를 자동으로
 기록합니다. 수동 배포라면 이 값을 `stat -c '%g' /var/run/docker.sock` 결과로 설정하고
-`group_add`에 추가하세요. `user: "0:0"`은 잠깐 진단할 때만 사용하세요. 운영 환경에서 소켓 접근
+`group_add`에 추가하세요. Docker가 SELinux를 쓰는 서버(`docker info`에 `selinux` 표시)에서는 `everyup-agent`에 `security_opt: ["label=disable"]`도
+필요합니다. 서버의 SELinux 설정은 바꾸지 않아도 됩니다. `user: "0:0"`은 잠깐 진단할 때만 사용하세요. 운영 환경에서 소켓 접근
 권한을 좁히려면
 [Docker socket proxy 가이드](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md)를 사용하세요.
 

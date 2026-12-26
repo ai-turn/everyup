@@ -248,7 +248,8 @@ yaml_string() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g; s/\\$/\$\$/g"
 # One app's logs. Every such file repeats the same storage, which the Collector merges into one.
 #
 # After a power cut a log file can be shorter than what was already read. on_truncate: read_new goes on
-# from its end; read_whole_file would send the whole file again. The place in a file is synced to disk on
+# from its end, without the lines of the first seconds after the boot; read_whole_file would send the
+# whole file again. The place in a file is synced to disk on
 # every write, or up to 30 seconds of lines would be sent twice. The journal's place is saved for every
 # line, which is too often to sync. A state file that is damaged anyway is replaced, not fatal.
 write_logs() {

@@ -274,7 +274,7 @@ If only EveryUp used the Collector, remove the package:
 ```bash
 sudo dpkg -P otelcol-contrib    # Ubuntu, Debian
 sudo rpm -e otelcol-contrib     # RHEL, Rocky, AlmaLinux
-sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib
+sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib /etc/tmpfiles.d/everyup-logs-*.conf
 ```
 
 If you share it, delete `--config=/etc/otelcol-contrib/everyup.yaml` from `/etc/otelcol-contrib/otelcol-contrib.conf`, restart
@@ -343,8 +343,11 @@ before and the [infrastructure connection](#linux-server) as they are.
 - **Multi-line logs**: each line of a file is one log, so a stack trace arrives as separate lines.
 - **Restarts and rotation**: the Collector remembers how far it has read, so it continues after a restart or a log rotation. It
   also reads the rest of a rotated file whose name ends in a number or a date, such as `app.log.1` or `app.log-20270101`. While EveryUp is
-  unreachable, logs wait on the server and are sent later. If the Collector is killed, about the last second of logs can be missing.
-  A file that is rotated and compressed while the Collector is stopped cannot be read, so with `compress` in `logrotate`, use `delaycompress` too.
+  unreachable, logs wait on the server and are sent later. A file that is rotated and compressed while the Collector is stopped cannot be
+  read, so with `compress` in `logrotate`, use `delaycompress` too. With `copytruncate`, lines written at the moment the file is emptied can be missing.
+- **Reboots and power cuts**: the Collector starts with the server and continues where it stopped. For systemd logs, the last lines of a service
+  that stops later than the Collector during a shutdown can be missing. After a sudden power cut, a few seconds of file logs from just before
+  the cut and just after the restart can be missing, and some of the last systemd logs can arrive twice.
 
 ### Read access on Linux {#server-logs-permission}
 
@@ -353,7 +356,8 @@ it changed.
 
 - For systemd logs it adds the user to the `systemd-journal` group. For logs the `adm` group can read, such as those under `/var/log` on
   Ubuntu and Debian, it adds the user to `adm`.
-- For other files it adds read access (an ACL) to that log folder only. Files created by a rotation get it too.
+- For other files it adds read access (an ACL) to that log folder only. Files created by a rotation get it too. Some servers, such as the RHEL
+  family, reset the permissions of log folders at every boot, so the command also creates `/etc/tmpfiles.d/everyup-logs-<app ID>.conf` to keep the access.
 - If the user still cannot read a file, the command names the file and changes nothing. Often a parent folder is closed.
 
 ### Log files on Windows {#server-logs-windows}

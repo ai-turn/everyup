@@ -254,7 +254,7 @@ EveryUp만 쓰던 Collector는 패키지를 지우면 됩니다.
 ```bash
 sudo dpkg -P otelcol-contrib    # Ubuntu, Debian
 sudo rpm -e otelcol-contrib     # RHEL, Rocky, AlmaLinux
-sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib
+sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib /etc/tmpfiles.d/everyup-logs-*.conf
 ```
 
 다른 설정과 함께 쓴다면 `/etc/otelcol-contrib/otelcol-contrib.conf`에서 `--config=/etc/otelcol-contrib/everyup.yaml`을 지우고
@@ -323,15 +323,19 @@ Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
 - **여러 줄 로그**: 파일에서는 한 줄이 로그 하나입니다. 스택 트레이스도 줄마다 나뉩니다.
 - **재시작과 로그 교체**: 어디까지 읽었는지 저장하므로 Collector를 다시 시작하거나 로그 파일이 교체되어도 이어서 읽습니다. `app.log.1`,
   `app.log-20270101`처럼 이름 뒤에 번호나 날짜가 붙은 파일도 끝까지 읽습니다. EveryUp에 접속할 수 없는 동안의 로그는 서버에 보관했다가 다시 보냅니다.
-  Collector가 강제로 종료되면 직전 1초 정도의 로그는 빠질 수 있습니다. Collector가 꺼진 동안 교체되면서 압축된 파일은 읽지 못하므로, `logrotate`에
-  `compress`를 쓰면 `delaycompress`도 함께 쓰세요.
+  Collector가 꺼진 동안 교체되면서 압축된 파일은 읽지 못하므로, `logrotate`에 `compress`를 쓰면 `delaycompress`도 함께 쓰세요. `copytruncate`를
+  쓰면 파일을 비우는 순간에 기록된 로그가 빠질 수 있습니다.
+- **재부팅과 정전**: 서버가 켜지면 Collector도 자동으로 시작해 이어서 읽습니다. 다만 systemd 로그는 서버가 종료되는 동안 Collector보다 늦게 꺼진 서비스의
+  마지막 로그가 빠질 수 있습니다. 서버가 갑자기 꺼지면 꺼지기 직전과 다시 켜진 직후 몇 초의 파일 로그가 빠지거나,
+  꺼지기 직전의 systemd 로그 일부가 두 번 들어올 수 있습니다.
 
 ### Linux의 읽기 권한 {#server-logs-permission}
 
 Collector는 root가 아니라 `otelcol-contrib` 사용자로 실행됩니다. 명령은 이 사용자가 고른 로그를 읽을 수 있게 하고, 바꾼 내용을 화면에 표시합니다.
 
 - systemd 로그는 `systemd-journal` 그룹에, Ubuntu와 Debian의 `/var/log`처럼 `adm` 그룹이 읽는 로그는 `adm` 그룹에 이 사용자를 추가합니다.
-- 그 밖의 파일은 로그 폴더에만 읽기 권한(ACL)을 추가합니다. 로그가 교체되어 새로 생기는 파일에도 적용됩니다.
+- 그 밖의 파일은 로그 폴더에만 읽기 권한(ACL)을 추가합니다. 로그가 교체되어 새로 생기는 파일에도 적용됩니다. RHEL 계열처럼 부팅할 때 로그 폴더의 권한을
+  되돌리는 서버에서도 유지되도록 `/etc/tmpfiles.d/everyup-logs-<앱 ID>.conf`를 만듭니다.
 - 그래도 읽을 수 없으면 읽지 못한 파일을 알려 주고 아무것도 바꾸지 않습니다. 상위 폴더가 막혀 있는 경우가 많습니다.
 
 ### Windows의 로그 파일 {#server-logs-windows}
