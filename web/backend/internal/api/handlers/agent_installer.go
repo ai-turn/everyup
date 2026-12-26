@@ -130,6 +130,9 @@ func normalizeAgentBaseURL(value string) (string, error) {
 // effect unless its parents (containerd-shim, systemd) are excluded too. Probes on Docker itself would
 // show nothing, and Docker then cannot stop the observer in time.
 //
+// A container's process is runc until its app starts, and OBI judges a process only once unless it is
+// excluded. Without excluding runc, apps that start together with the observer after a reboot stay unseen.
+//
 // The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents and
 // the like stay out.
 const obiConfig = `      discovery:
@@ -142,6 +145,8 @@ const obiConfig = `      discovery:
           - exe_path: "*/dockerd"
           - exe_path: "*/docker-proxy"
           - exe_path: "*/systemd"
+          - exe_path: "*/runc"
+          - exe_path: "/memfd:runc*"
         exclude_otel_instrumented_services: true
       otel_traces_export:
         instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]

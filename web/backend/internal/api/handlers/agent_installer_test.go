@@ -176,7 +176,7 @@ func TestNormalizeAgentBaseURL(t *testing.T) {
 // OBI traces every child of a traced process, so the Collector stays untouched only while its parents are excluded.
 func TestBuildAgentComposeKeepsObserverOffTheCollectorAndDocker(t *testing.T) {
 	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", models.DefaultAgentProfile(), true)
-	for _, excluded := range []string{"*everyup-agent*", "*containerd*", "*/dockerd", "*/docker-proxy", "*/systemd"} {
+	for _, excluded := range []string{"*everyup-agent*", "*containerd*", "*/dockerd", "*/docker-proxy", "*/systemd", "*/runc", "/memfd:runc*"} {
 		if !strings.Contains(compose, "          - exe_path: \""+excluded+"\"\n") {
 			t.Fatalf("Compose does not exclude %q from the observer", excluded)
 		}
