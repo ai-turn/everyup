@@ -96,7 +96,7 @@ func (h *AgentHandler) Join(c *fiber.Ctx) error {
 
 	c.Set(fiber.HeaderContentType, "application/yaml; charset=utf-8")
 	c.Set(fiber.HeaderCacheControl, "no-store")
-	return c.SendString(buildAgentCompose(baseURL, credential.AgentName, apiKey, credential.Profile))
+	return c.SendString(buildAgentCompose(baseURL, credential.AgentName, apiKey, credential.Profile, c.FormValue("ebpf") != "unsupported"))
 }
 
 func invalidJoinCode(c *fiber.Ctx) error {
@@ -121,7 +121,9 @@ func normalizeAgentBaseURL(value string) (string, error) {
 	return value, nil
 }
 
-func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentProfile) string {
+// ebpfSupported is false when the installer found that the server's kernel cannot run the eBPF
+// Observer. The rest of the profile, including the OTLP gateway, stays as selected.
+func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentProfile, ebpfSupported bool) string {
 	if profile.Kind == "" {
 		profile = models.DefaultAgentProfile()
 	}
@@ -132,6 +134,10 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
 	automaticTracing := profile.Has(models.AgentCapabilityAPI)
 
 	var compose strings.Builder
+	if automaticTracing && !ebpfSupported {
+		compose.WriteString("# everyup-ebpf is left out: this server's kernel cannot run it.\n")
+		automaticTracing = false
+	}
 	compose.WriteString(`services:
   everyup-agent:
     image: ` + quote(defaultAgentImage) + `
@@ -274,6 +280,27 @@ if [ ! -r /var/run/docker.sock ]; then
   exit 1
 fi
 
+# The eBPF Observer exits right away on these servers, so it is not installed there.
+ebpf=supported
+ebpf_reason=
+kernel=$(uname -r)
+kernel_major=${kernel%%.*}
+kernel_minor=${kernel#*.}
+kernel_minor=${kernel_minor%%[!0-9]*}
+case "$kernel_major$kernel_minor" in
+  ''|*[!0-9]*) ;;
+  *)
+    if [ "$kernel_major" -lt 5 ] || { [ "$kernel_major" -eq 5 ] && [ "${kernel_minor:-0}" -lt 8 ]; }; then
+      ebpf=unsupported
+      ebpf_reason="It needs Linux kernel 5.8 or newer (RHEL 9 or newer on RHEL-family servers). This server runs $kernel."
+    fi
+    ;;
+esac
+if [ "$ebpf" = supported ] && [ ! -r /sys/kernel/btf/vmlinux ]; then
+  ebpf=unsupported
+  ebpf_reason="It needs a kernel with BTF (/sys/kernel/btf/vmlinux). This server runs $kernel without it."
+fi
+
 docker_gid=$(stat -c '%g' /var/run/docker.sock)
 mkdir -p "$install_dir"
 umask 077
@@ -289,6 +316,7 @@ curl -fsS --retry 2 \
   -X POST \
   -H "Authorization: Bearer $join_code" \
   --data-urlencode "baseUrl=$base_url" \
+  --data-urlencode "ebpf=$ebpf" \
   "$base_url/api/v1/agents/join" \
   -o "$tmp_file"
 
@@ -307,6 +335,13 @@ chmod 600 "$env_file"
 if ! docker compose --env-file "$env_file" -f "$compose_file" pull; then
   echo "Image pull did not fully complete; cached images will be tried." >&2
 fi
+remove_ebpf() {
+  for container in $(docker ps -aq --filter label=com.docker.compose.service=everyup-ebpf); do
+    docker rm -f "$container" >/dev/null 2>&1 || true
+  done
+}
+# One installed earlier keeps restarting there.
+if [ "$ebpf" = unsupported ]; then remove_ebpf; fi
 # Replacing the eBPF container can fail with "PID ... is zombie and can not be
 # killed" until the kernel has released its probes. A moment later it works, but
 # the half-replaced container is left created, or runs under a temporary name the
@@ -321,9 +356,7 @@ until start_containers; do
     attempt=$((attempt + 1))
     echo "Docker could not start every container. Trying again in 5 seconds..." >&2
     sleep 5
-    for container in $(docker ps -aq --filter label=com.docker.compose.service=everyup-ebpf); do
-      docker rm -f "$container" >/dev/null 2>&1 || true
-    done
+    remove_ebpf
     continue
   fi
   echo "Configuration was saved. Retry with:" >&2
@@ -344,4 +377,11 @@ otel_tmp=
 echo "EveryUp Docker collector installation complete."
 echo "Configuration: $compose_file"
 echo "Check status: docker compose --env-file $env_file -f $compose_file ps"
+if grep -q '^# everyup-ebpf is left out' "$compose_file"; then
+  echo
+  echo "Automatic API request collection was not installed on this server."
+  echo "$ebpf_reason"
+  echo "Everything else you selected is installed. To collect API requests, open this server in Web and set up"
+  echo "detailed collection (상세 수집 설정) for its Java and Node.js containers, or connect your app with OpenTelemetry."
+fi
 `

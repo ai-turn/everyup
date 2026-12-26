@@ -30,7 +30,7 @@ func TestBuildAgentComposePassesDockerComposeValidation(t *testing.T) {
 	if err != nil {
 		t.Skip("docker CLI is not installed")
 	}
-	compose := buildAgentCompose("https://everyup.example.com", "edge \"east\"", "evup_svc_test", models.DefaultAgentProfile())
+	compose := buildAgentCompose("https://everyup.example.com", "edge \"east\"", "evup_svc_test", models.DefaultAgentProfile(), true)
 	path := filepath.Join(t.TempDir(), "compose.yaml")
 	if err := os.WriteFile(path, []byte(compose), 0o600); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestBuildAgentComposePassesDockerComposeValidation(t *testing.T) {
 }
 
 func TestAgentBundleIncludesSharedMonitoringNetwork(t *testing.T) {
-	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", models.DefaultAgentProfile())
+	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", models.DefaultAgentProfile(), true)
 	for _, expected := range []string{
 		"everyup-monitoring:",
 		"name: everyup-monitoring",
@@ -63,7 +63,7 @@ func TestBuildAgentComposeOmitsUnselectedPrivileges(t *testing.T) {
 		Kind:         models.AgentProfileBasic,
 		Capabilities: []string{models.AgentCapabilityUptime, models.AgentCapabilityLogs},
 	}
-	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", profile)
+	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", profile, true)
 	for _, unwanted := range []string{"everyup-ebpf:", "privileged: true", "pid: \"host\"", "- /:/hostfs:ro"} {
 		if strings.Contains(compose, unwanted) {
 			t.Fatalf("basic Compose must omit %q", unwanted)
@@ -79,6 +79,20 @@ func TestBuildAgentComposeOmitsUnselectedPrivileges(t *testing.T) {
 	} {
 		if !strings.Contains(compose, expected) {
 			t.Fatalf("basic Compose is missing %q", expected)
+		}
+	}
+}
+
+func TestBuildAgentComposeLeavesOutObserverOnUnsupportedKernel(t *testing.T) {
+	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", models.DefaultAgentProfile(), false)
+	for _, unwanted := range []string{"everyup-ebpf:", "privileged: true", "everyup-obi-config"} {
+		if strings.Contains(compose, unwanted) {
+			t.Fatalf("Compose must omit %q", unwanted)
+		}
+	}
+	for _, expected := range []string{"# everyup-ebpf is left out", "EVERYUP_TELEMETRY_GATEWAY_ENABLED: \"true\"", "- /:/hostfs:ro"} {
+		if !strings.Contains(compose, expected) {
+			t.Fatalf("Compose is missing %q", expected)
 		}
 	}
 }

@@ -82,7 +82,7 @@ func Check(in Inputs) Report {
 	report := Report{CheckedAt: in.Now, Host: host}
 	report.ContainerMonitoring = containerMonitoringStatus(in)
 	report.HostMetrics = hostMetricsStatus(in)
-	report.AutomaticTracing = automaticTracingStatus(in, host, osInfo)
+	report.AutomaticTracing = automaticTracingStatus(in, host)
 	report.ContextPropagation = contextPropagationStatus(in, host, report.AutomaticTracing)
 	return report
 }
@@ -107,7 +107,7 @@ func hostMetricsStatus(in Inputs) Status {
 	return Status{State: StateAvailable}
 }
 
-func automaticTracingStatus(in Inputs, host Host, osInfo osRelease) Status {
+func automaticTracingStatus(in Inputs, host Host) Status {
 	if host.Arch != "amd64" && host.Arch != "arm64" {
 		return Status{State: StateUnavailable, Reason: "unsupported_arch", Detail: host.Arch}
 	}
@@ -115,8 +115,7 @@ func automaticTracingStatus(in Inputs, host Host, osInfo osRelease) Status {
 	if !ok {
 		return Status{State: StateUnavailable, Reason: "kernel_unknown"}
 	}
-	rhelFamily := containsAny(strings.ToLower(osInfo.id+" "+osInfo.idLike), "rhel", "centos", "rocky", "almalinux")
-	if !kernelAtLeast(major, minor, 5, 8) && !(rhelFamily && kernelAtLeast(major, minor, 4, 18)) {
+	if !kernelAtLeast(major, minor, 5, 8) {
 		return Status{State: StateUnavailable, Reason: "unsupported_kernel", Detail: host.KernelVersion}
 	}
 	if !host.BTF {
@@ -157,7 +156,6 @@ func contextPropagationStatus(in Inputs, host Host, tracing Status) Status {
 
 type osRelease struct {
 	id         string
-	idLike     string
 	prettyName string
 }
 
@@ -173,8 +171,6 @@ func readOSRelease(root string) osRelease {
 		switch strings.TrimSpace(key) {
 		case "ID":
 			out.id = value
-		case "ID_LIKE":
-			out.idLike = value
 		case "PRETTY_NAME":
 			out.prettyName = value
 		}
@@ -203,15 +199,6 @@ func kernelMajorMinor(value string) (int, int, bool) {
 
 func kernelAtLeast(major, minor, wantMajor, wantMinor int) bool {
 	return major > wantMajor || (major == wantMajor && minor >= wantMinor)
-}
-
-func containsAny(value string, needles ...string) bool {
-	for _, needle := range needles {
-		if strings.Contains(value, needle) {
-			return true
-		}
-	}
-	return false
 }
 
 func readFile(root, relative string) string {
