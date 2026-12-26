@@ -21,6 +21,13 @@ Docker Collector를 설치할 때 **API 요청**을 선택하면 `everyup-ebpf` 
   [앱에 OpenTelemetry를 연결](./otel-instrumentation)하세요.
 - 새로 시작하거나 재시작한 컨테이너는 Docker Collector가 PID 정보를 갱신하기 전까지(체크 주기 1회)
   처음 몇 초의 span이 빠질 수 있습니다.
+- HTTPS를 직접 받는 Python 앱은 요청이 빠질 수 있습니다. 앱 앞에 있는 nginx 같은 프록시에서 HTTPS를 처리하거나
+  [앱에 OpenTelemetry를 직접 연결](./monitoring-setup#direct-otel)하세요.
+- 시작 스크립트에서 데이터베이스를 기다리는 등 준비를 마친 뒤 `exec`으로 실행하는 앱은 HTTPS 요청이 빠질 수 있습니다.
+  HTTP 요청은 수집됩니다. 앱이 완전히 시작된 뒤 `docker restart everyup-ebpf`로 Observer를 다시 시작하면 HTTPS 요청도 수집됩니다.
+  서버를 재부팅하거나 앱을 다시 시작하면 같은 문제가 다시 생길 수 있습니다.
+- HTTP 라이브러리가 들어 있는 Go 프로그램이 준비를 마친 뒤 `exec`으로 실행하는 앱은 요청이 모두 빠질 수 있습니다.
+  이때도 앱이 완전히 시작된 뒤 Observer를 다시 시작하면 수집됩니다.
 - Observer 이미지는 Compose 파일에 검증된 릴리스로 고정되어 있습니다. 다른 버전으로 업그레이드하려면 먼저 대상 커널에서
   PID 연결이 동작하는지 확인하세요.
 
