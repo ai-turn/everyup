@@ -10,15 +10,11 @@ and app containers stay unchanged.
 
 ## Requirements and limits {#notes}
 
-- You need an amd64 or arm64 server with Linux kernel 5.8 or newer (RHEL 9 or newer on RHEL-family servers) and BTF
+- You need an amd64 or arm64 server with Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers) and BTF
   (`/sys/kernel/btf/vmlinux`). If the kernel or BTF requirement is not met, the install command leaves out `everyup-ebpf`,
   installs everything else, and prints the reason at the end. On such a server, set up
   [header and body capture](./otel-instrumentation) or [connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel)
   to see API requests. After upgrading the kernel, run the install command again.
-- On kernel 5.10 (Debian 11), API requests of Go apps are not collected automatically.
-  [Connect the Go app directly through OpenTelemetry](./monitoring-setup#direct-otel) or upgrade to Debian 12 or newer. Apps in other languages are collected.
-- A Go app built with Go 1.26 or newer and without symbols (`-ldflags="-s"`) can crash, because the Observer miscalculates its function addresses.
-  Rebuild it without `-s`. `-w`, which only drops debug information, is fine.
 - A Docker Desktop VM can meet the kernel requirements and still have the PID attribution limitation described above.
 - The Observer needs `privileged` and `pid: host`. The
   elevated Observer is kept separate from the regular Docker Collector. Remove it if that
