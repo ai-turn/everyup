@@ -28,8 +28,10 @@ what it can see with:
 docker logs <container-name> --tail 100
 ```
 
-The first read of a new container uses `EVERYUP_DOCKER_LOGS_TAIL_LINES` (default
-100) to bound historical logs. Once a cursor exists, every remaining line is
+Lines written by a running container reach Web within a few seconds. When a container is recreated or
+removed, its last lines are sent too. The first read of a container created before the Collector
+started uses `EVERYUP_DOCKER_LOGS_TAIL_LINES` (default 100) to bound historical logs; a container
+created while the Collector runs is read from its first line. Once a cursor exists, every remaining line is
 read from Docker without a tail limit. Each replica has its own persisted cursor.
 Logs are sent in batches that stay under Web's request-size limit. Only the first 8 KiB
 or so of each log body is kept, never cut in the middle of a character. See [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)
@@ -66,6 +68,8 @@ When Docker discovery is enabled, the OTLP gateway accepts telemetry only from
 running containers it discovers. It assigns each app payload the name
 of its source container, even if the SDK supplies a different `service.name`;
 only the `everyup-ebpf` container can send eBPF-marked traces.
+
+Payloads may be uncompressed or gzip-compressed, up to 4 MiB per request after decompression.
 
 A profile without Docker discovery (such as metrics-only) requires a service-scoped
 bearer token on every OTLP request. Generate one per application on the Docker host, passing that
@@ -147,7 +151,7 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_DOCKER_LOGS_ENABLED`** · default `true`\
   Forward containers' stdout/stderr logs to Web
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · default `100`\
-  Historical lines read on a container's first collection; subsequent reads drain all unread logs.
+  Historical lines read on the first collection of a container created before the Collector started; subsequent reads drain all unread logs.
 - **`EVERYUP_EXCLUDE`**\
   Comma-separated names to exclude from discovery. Matches any part of the [container name](#container-names). The name includes the Compose project, so `shop` excludes every container in the `shop` project.
 - **`EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED`** · default `false`\

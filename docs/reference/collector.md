@@ -27,8 +27,9 @@ Docker Collector는 Docker stdout/stderr를 읽어 Web에 로그로 저장합니
 docker logs <container-name> --tail 100
 ```
 
-새 컨테이너를 처음 읽을 때는 `EVERYUP_DOCKER_LOGS_TAIL_LINES`(기본 100)만큼만 과거 로그를
-가져옵니다. 커서가 생긴 뒤에는 남은 줄을 제한 없이 모두 읽습니다. 커서는 replica마다 따로
+실행 중인 컨테이너가 쓴 로그는 몇 초 안에 Web으로 보냅니다. 컨테이너를 다시 만들거나 지워도 마지막 줄까지 보냅니다.
+Collector를 시작하기 전에 만든 컨테이너는 처음 읽을 때 `EVERYUP_DOCKER_LOGS_TAIL_LINES`(기본 100)만큼만 과거 로그를
+가져옵니다. Collector가 실행되는 동안 만든 컨테이너는 첫 줄부터 읽습니다. 커서가 생긴 뒤에는 남은 줄을 제한 없이 모두 읽습니다. 커서는 replica마다 따로
 저장됩니다. 수집한 로그는 Web의 요청 크기 제한을 넘지 않게 나눠 보냅니다. 로그 한 건의 본문은 앞쪽 약 8 KiB만
 보관하며, 글자 중간에서 자르지 않습니다. 재시작과 보존 동작은
 [local state](https://github.com/ai-turn/everyup/blob/main/agent/docs/local-state.md)를
@@ -59,6 +60,8 @@ Quick Start 설치기는 앱과 별도의 Compose 프로젝트에 Collector를 �
 Docker 탐지가 켜져 있으면 OTLP 게이트웨이는 자신이 발견한 실행 중인 컨테이너의 데이터만
 받습니다. SDK가 다른 `service.name`을 보내더라도 각 앱 데이터에는 데이터를 보낸 컨테이너의
 이름을 붙입니다. eBPF 표시가 붙은 트레이스는 `everyup-ebpf` 컨테이너만 보낼 수 있습니다.
+
+데이터는 압축하지 않거나 gzip으로 압축해 보냅니다. 요청 하나는 압축을 푼 크기로 4MiB까지 받습니다.
 
 Docker 탐지가 없는 프로필(예: 메트릭 전용)에서는 모든 OTLP 요청에 서비스별 bearer 토큰이
 필요합니다. Docker 호스트에서 앱마다 토큰을 발급하세요. 마지막 인자에는 그 앱의 서비스 이름(예:
@@ -137,7 +140,7 @@ Compose로 실행한 컨테이너의 이름은 `프로젝트/서비스`입니다
 - **`EVERYUP_DOCKER_LOGS_ENABLED`** · 기본값 `true`\
   컨테이너 stdout/stderr 로그를 Web으로 전달
 - **`EVERYUP_DOCKER_LOGS_TAIL_LINES`** · 기본값 `100`\
-  컨테이너를 처음 수집할 때 읽는 과거 로그 줄 수. 이후에는 읽지 않은 로그를 모두 읽습니다.
+  Collector를 시작하기 전에 만든 컨테이너를 처음 수집할 때 읽는 과거 로그 줄 수. 이후에는 읽지 않은 로그를 모두 읽습니다.
 - **`EVERYUP_EXCLUDE`**\
   탐지에서 제외할 이름(쉼표로 구분). [컨테이너 이름](#container-names)에 이 값이 들어 있으면 제외합니다. 이름에는 Compose 프로젝트도 들어가므로 `shop`을 넣으면 `shop` 프로젝트의 컨테이너를 모두 제외합니다.
 - **`EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED`** · 기본값 `false`\
