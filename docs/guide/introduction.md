@@ -10,7 +10,7 @@ EveryUp은 서비스 상태, 로그, API 요청, 서버 자원을 한곳에서 �
 | --- | --- | --- |
 | **Web** | 대시보드, 업타임 체크, OTLP 수신, 알림 규칙·채널, 이력 | 대시보드 서버 |
 | **OpenTelemetry SDK** | 앱의 로그·트레이스·메트릭을 Web으로 직접 전송 | 각 앱 |
-| **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크를 Web으로 전송 | 모니터링할 각 서버 |
+| **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크와 서버 로그를 Web으로 전송 | 모니터링할 각 서버 |
 | **Docker Collector** (선택) | 앱을 고치지 않고 Docker 컨테이너의 상태와 로그, 호스트 메트릭을 수집 | 모니터링할 각 Docker 호스트 |
 
 ![EveryUp 개요 화면. 위쪽 타일 세 개에 진행 중 장애 2건, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 196건이 보입니다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시합니다.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
@@ -26,11 +26,11 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 | 기능 | 확인할 내용 | 필요한 설정 |
 | --- | --- | --- |
 | 개요 | 진행 중인 장애, 체크 응답 시간, 업타임 모니터, 살펴볼 서버, 최근 장애 | 모니터링 대상 연결 |
-| 업타임 | 직접 등록한 업타임 모니터의 웹 주소·포트·Ping 체크와 하트비트 | [업타임 모니터 추가](./uptime-monitors) |
+| 업타임 | 직접 등록한 업타임 모니터의 웹 주소·포트(SMB, 원격 데스크톱, SSH 등)·Ping 체크와 하트비트 | [업타임 모니터 추가](./uptime-monitors) |
 | API 응답 시간·트레이스 | 요청 수·오류율·응답 시간 추이와 span | 앱의 [OpenTelemetry 직접 연결](./monitoring-setup#direct-otel) 또는 Docker Collector와 함께 설치되는 [eBPF Observer](./ebpf-observer) |
 | API 상태 | access log에서 추출한 요청 메서드·경로·상태 코드 | Docker Collector가 있는 서버에서 앱이나 프록시의 access log 출력 |
 | 헤더·바디 상세 수집 | 요청·응답 헤더와 바디 | [언어별 설정](./otel-instrumentation). 바디 자동 수집은 Node.js에서 따로 켭니다. |
-| 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 직접 OTLP 로그 전송 또는 Docker Collector의 stdout/stderr 수집 |
+| 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 앱의 OTLP 로그 전송, [서버 로그 연결](./monitoring-setup#server-logs)(로그 파일, systemd, Windows 이벤트 로그) 또는 Docker Collector의 stdout/stderr 수집 |
 | 앱 메트릭 | 앱이 보낸 메트릭별 수치와 추이 | 앱이나 OpenTelemetry Collector의 OTLP 메트릭 전송 설정 |
 | 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
 | 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 응답 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
@@ -54,6 +54,7 @@ API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 �
 | HTTP·TCP·Ping 응답 결과와 응답 시간 | Web이 실행하는 업타임 모니터 체크 |
 | 앱 로그·트레이스·메트릭 | 앱의 OpenTelemetry SDK → Web OTLP Endpoint |
 | 호스트 CPU, 메모리, 디스크, 네트워크 | 표준 OpenTelemetry Collector |
+| 로그 파일, systemd, Windows 이벤트 로그 | 표준 OpenTelemetry Collector |
 
 직접 연결할 때는 대상 서버에 EveryUp 구성 요소를 설치하지 않아도 됩니다. 업타임 모니터는 Web이 대상에 접속해
 확인하므로, 대시보드 서버에서 대상 주소에 접속할 수 있어야 합니다.

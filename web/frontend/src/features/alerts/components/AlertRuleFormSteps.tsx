@@ -450,7 +450,7 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
             <Field
                 htmlFor="rule-message"
                 label="알림 메시지"
-                hint={`비워 두면 기본 메시지를 보냅니다. 쓸 수 있는 변수: ${messageVariables(values.ruleCategory, metric).join(' ')}`}
+                hint={`비워 두면 기본 메시지를 보냅니다. 쓸 수 있는 변수: ${messageVariables(values.ruleCategory, metric).join(' ')}${metric === 'http_status' ? '. {value}는 상태 코드이고, 응답을 받지 못했으면 실패 원인입니다.' : ''}`}
             >
                 <Textarea
                     id="rule-message"

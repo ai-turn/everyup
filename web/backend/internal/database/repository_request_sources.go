@@ -79,6 +79,16 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 			if _, ok := stored[req.ServiceName]; ok {
 				continue
 			}
+			// A Docker Collector before v1.11.0 names shop:api and blog:api both "api". Requests of two
+			// containers cannot be told from one request reported twice, so none is removed.
+			var containers int
+			if err := tx.QueryRow(`SELECT COUNT(*) FROM agent_services WHERE agent_id = ? AND name = ?`, agentID, req.ServiceName).Scan(&containers); err != nil {
+				return err
+			}
+			if containers > 1 {
+				stored[req.ServiceName] = nil
+				continue
+			}
 			rows, err := storedRequestsAround(tx, agentID, req.ServiceName, reqs)
 			if err != nil {
 				return err

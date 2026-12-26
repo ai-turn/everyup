@@ -387,9 +387,13 @@ func buildEndpointAlertMessage(rule models.AlertRule, serviceName string, value 
 	if rule.Message == "" {
 		return uptimeSentence(rule.Metric, value, statusCode, reason)
 	}
+	shown := fmt.Sprintf("%.0f", value)
+	if rule.Metric == models.AlertMetricHTTPStatus && statusCode == 0 {
+		shown = uptimeSentence(rule.Metric, value, statusCode, reason) // no code was seen: value is the stand-in 999
+	}
 	return strings.NewReplacer(
 		"{service_name}", serviceName,
-		"{value}", fmt.Sprintf("%.0f", value),
+		"{value}", shown,
 		"{threshold}", fmt.Sprintf("%.0f", rule.Threshold),
 		"{metric}", string(rule.Metric),
 	).Replace(rule.Message)

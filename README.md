@@ -28,19 +28,21 @@
 </p>
 
 장애가 난 대상과 수신이 끊긴 대상을 먼저 확인하고, 반복 오류와 API 요청 추이로 원인을 찾으세요.
-대시보드 서버에서 **Web**을 실행하고, 모니터링할 Docker 호스트를 **서버**로 추가한 뒤 Docker Collector를 설치합니다.
-선택한 범위의 컨테이너 상태·로그·호스트 자원을 수집하고, eBPF Observer로 API 응답 시간과 트레이스를
-수집할 수 있습니다. 앱 메트릭은 별도로 전송하도록 설정해야 합니다.
+대시보드 서버에서 **Web**을 실행하고, 모니터링할 Linux·Windows 서버를 **서버**로 추가합니다.
+Docker가 없는 서버도 [명령 하나로 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#linux-server)해 서버 자원과
+[서버 로그](https://ai-turn.github.io/everyup/guide/monitoring-setup#server-logs)(로그 파일, systemd, Windows 이벤트 로그)를 수집합니다.
+Docker 서버에는 Docker Collector를 설치해, 앱을 고치지 않고 컨테이너 상태·로그·API 응답 시간·트레이스를 수집합니다.
 
-[업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)는 웹 주소와 포트, Ping 응답을 확인하고, 정기 작업이 제때 실행됐는지를
-하트비트로 확인합니다.
-Docker 밖의 앱과 서버는 [OpenTelemetry로 직접 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#direct-otel)할 수 있습니다.
+[업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)는 웹 주소와 Ping 응답, SMB·원격 데스크톱·SSH 같은 포트를 확인하고,
+정기 작업이 제때 실행됐는지를 하트비트로 확인합니다.
+앱을 [OpenTelemetry로 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#connect-app)하면 API 요청, 로그, 메트릭을 함께 받습니다.
 [알림 채널](https://ai-turn.github.io/everyup/guide/notifications)을 하나 추가하면 서버의 데이터가 끊기거나 컨테이너에 장애가 생길 때 알림이 옵니다. 다른 조건으로도
 알림을 받으려면 규칙을 추가하세요.
 
 | 구성 | 역할 | 실행 위치 |
 | --- | --- | --- |
 | **Web** | 대시보드, 사용자, 알림 규칙·채널, 이력 | 대시보드 서버 |
+| **OpenTelemetry Collector** | 서버 자원, 서버 로그 | Docker가 없는 각 Linux·Windows 서버 |
 | **Docker Collector** | Docker 컨테이너 자동 발견, 컨테이너 상태, 로그, 호스트 메트릭 | 모니터링할 각 Docker 호스트 |
 
 ## 빠른 시작
@@ -58,7 +60,7 @@ docker compose up -d
 저장해 둡니다. 실제 서버를 연결할 계획이라면 [처음 연결하기 전에 정할 것](https://ai-turn.github.io/everyup/guide/before-connecting)을 먼저 확인하세요.
 
 `http://<대시보드 서버 IP>:3001`에서 첫 관리자 계정을 만든 뒤, **서버** 화면의 **서버 추가**에서
-연결 방식으로 **Docker Collector 설치**를 선택해 Docker Collector를 설치합니다. 자세한 순서는
+연결 방식을 선택합니다. Docker 서버는 **Docker Collector 설치**, 그 밖의 서버는 **직접 연결**입니다. 자세한 순서는
 [빠른 시작 문서](https://ai-turn.github.io/everyup/guide/quickstart)를 참고하세요.
 
 ## 문서

@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New version
-  text: v1.10.0 · Every screen shows each figure once, and a high API error rate now marks the server. From v1.8.0, upgrade Web only
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.10.0
+  text: v1.11.0 · Connect Linux and Windows servers without Docker in one command. On Docker hosts, upgrade Web, then run the install command again
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.11.0
 
 carousel:
   - title: Overview

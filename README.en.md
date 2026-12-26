@@ -30,19 +30,21 @@
 > **Note:** the dashboard interface is Korean only.
 
 Start with failing targets and delayed collection, then investigate recurring errors and API request
-trends. Run **Web** on a dashboard server and install a Docker Collector on the **server** of each Docker host you monitor.
-Choose which container state, logs, and host resources to collect, and use the eBPF Observer for API
-response times and traces. Application metrics require a separate export configuration.
+trends. Run **Web** on a dashboard server and add the Linux and Windows machines you monitor as **servers**.
+A server without Docker [connects with one command](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#linux-server) and sends its resources and
+[server logs](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#server-logs) (log files, systemd, Windows Event Log).
+On a Docker host, install the Docker Collector to get container state, logs, API response times, and traces without changing your apps.
 
-[Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check web addresses, ports, and hosts (by ping), and use
-heartbeats to check that scheduled jobs ran on time.
-Apps and servers outside Docker can [connect directly through OpenTelemetry](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#direct-otel).
+[Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check web addresses, hosts (by ping), and ports such as
+SMB, Remote Desktop, and SSH, and use heartbeats to check that scheduled jobs ran on time.
+Apps [connected through OpenTelemetry](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#connect-app) send API requests, logs, and metrics together.
 Add one [notification channel](https://ai-turn.github.io/everyup/en/guide/notifications) and you are alerted when a server stops reporting or a container
 stops, fails its health check, or keeps restarting. Add rules only for other conditions.
 
 | Part | What it does | Where it runs |
 | --- | --- | --- |
 | **Web** | Dashboard, users, alert rules, notification channels, history | Your dashboard server |
+| **OpenTelemetry Collector** | Server resources, server logs | Each Linux or Windows server without Docker |
 | **Docker Collector** | Docker discovery, container state, logs, host metrics | Each Docker host you monitor |
 
 ## Quick Start
@@ -61,8 +63,8 @@ encryption key somewhere outside the dashboard server. If you plan to connect re
 [Decide before you connect servers](https://ai-turn.github.io/everyup/en/guide/before-connecting) first.
 
 Open `http://<dashboard server IP>:3001`, create the first admin account, then click **서버 추가** (Add server) on the
-**서버** (Servers) screen and pick **Docker Collector 설치** (Install Docker Collector) as the connection
-method. For the full steps, see the
+**서버** (Servers) screen and pick a connection method: **Docker Collector 설치** (Install Docker Collector) for a
+Docker host, **직접 연결** (Direct connection) for any other server. For the full steps, see the
 [Quick Start docs](https://ai-turn.github.io/everyup/en/guide/quickstart).
 
 ## Documentation

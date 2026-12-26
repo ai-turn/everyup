@@ -112,4 +112,17 @@ func TestOneRequestFromSeveralSourcesIsCountedOnce(t *testing.T) {
 	if err := database.DB.QueryRow(`SELECT COUNT(*) FROM api_requests WHERE path='/differs'`).Scan(&differs); err != nil || differs != 4 {
 		t.Errorf("another status, service or time is another request: %d rows, %v", differs, err)
 	}
+
+	// A Docker Collector before v1.11.0 calls shop:api and blog:api both "api": those are two requests.
+	for _, key := range []string{"shop:api", "blog:api"} {
+		if _, err := database.DB.Exec(`INSERT INTO agent_services (agent_id, key, name, check_type, endpoint, observed_at) VALUES (?, ?, 'api', 'docker', '', CURRENT_TIMESTAMP)`, agent.ID, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("ebpf", "api", "/shared-name", 200, 0, time.Millisecond)
+	send("app", "api", "/shared-name", 200, 0, time.Millisecond)
+	var shared int
+	if err := database.DB.QueryRow(`SELECT COUNT(*) FROM api_requests WHERE path='/shared-name'`).Scan(&shared); err != nil || shared != 2 {
+		t.Errorf("two containers of the same name: %d rows, want 2, %v", shared, err)
+	}
 }
