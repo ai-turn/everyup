@@ -23,6 +23,14 @@ and app containers stay unchanged.
   [app-side OpenTelemetry](./otel-instrumentation).
 - A service freshly (re)started may drop its first seconds of spans until the
   Collector's next PID refresh (one check interval).
+- A Python app that serves HTTPS itself may have missing requests. Handle HTTPS in a proxy in front of the app, such as
+  nginx, or [connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel).
+- An app may have missing HTTPS requests if its start script does some work first, such as waiting for a database, and
+  then runs the app with `exec`. HTTP requests are still collected. Once the app is fully up, restart the Observer with
+  `docker restart everyup-ebpf` to collect the HTTPS requests too. The problem can come back after you reboot the server
+  or restart the app.
+- An app may have all of its requests missing if it is started with `exec` by a Go program that contains an HTTP library
+  and does some work first. Restarting the Observer once the app is fully up fixes this too.
 - The Observer image is pinned to a tested release in the Compose file. Upgrade it only after
   checking that it works on your kernel and still matches PIDs to services.
 

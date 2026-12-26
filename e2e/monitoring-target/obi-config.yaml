@@ -2,6 +2,9 @@ discovery:
   instrument:
     - exe_path: "*"
       containers_only: true
+    # Scan again when a port opens: an app that was still runc at the first scan is found only then.
+    - open_ports: "1-65535"
+      containers_only: true
   exclude_instrument:
     - exe_path: "*everyup-agent*"
     - exe_path: "*containerd*"

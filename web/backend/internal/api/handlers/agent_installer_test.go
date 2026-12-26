@@ -181,6 +181,10 @@ func TestBuildAgentComposeKeepsObserverOffTheCollectorAndDocker(t *testing.T) {
 			t.Fatalf("Compose does not exclude %q from the observer", excluded)
 		}
 	}
+	// Without it, an app that is still runc when the observer starts and listens later is never observed.
+	if !strings.Contains(compose, "          - open_ports: \"1-65535\"\n            containers_only: true\n") {
+		t.Fatal("the observer does not look at processes again when a port opens")
+	}
 	// Without it, running the installer again leaves the observer on its old configuration.
 	if !strings.Contains(compose, "    labels:\n      everyup.obi-config: \"") {
 		t.Fatal("the observer service does not change with its configuration")
