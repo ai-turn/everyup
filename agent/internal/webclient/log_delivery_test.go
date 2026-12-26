@@ -37,7 +37,7 @@ func TestLogsSplitBelowBackendLimit(t *testing.T) {
 	for i := 0; i < 600; i++ {
 		batch.Entries = append(batch.Entries, OTLPLogEntry{Body: strings.Repeat("a", 8192)})
 	}
-	if err := client.SendOTLPLogs(t.Context(), []OTLPLogBatch{batch}); err != nil {
+	if err := client.SendOTLPLogBatch(t.Context(), batch, nil); err != nil {
 		t.Fatal(err)
 	}
 	if count != 600 {

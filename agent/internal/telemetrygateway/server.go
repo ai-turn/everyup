@@ -1,6 +1,7 @@
 package telemetrygateway
 
 import (
+	"compress/gzip"
 	"context"
 	"fmt"
 	"io"
@@ -9,7 +10,11 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/aiturn/everyup/agent/internal/webclient"
 )
+
+const maxBodySize = 4 << 20
 
 // Forwarder sends raw OTLP/HTTP protobuf payloads to the upstream EveryUp Web.
 type Forwarder interface {
@@ -122,12 +127,28 @@ func (s *Server) handleOTLP(signal string) http.HandlerFunc {
 			return
 		}
 
-		body, err := io.ReadAll(io.LimitReader(r.Body, 4<<20+1))
+		// The payload is read and forwarded uncompressed: the service name is written into it. The limit
+		// counts after decompression, so a small compressed body cannot fill the memory.
+		reader := io.Reader(r.Body)
+		switch strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Encoding"))) {
+		case "", "identity":
+		case "gzip":
+			unzipped, err := gzip.NewReader(r.Body)
+			if err != nil {
+				http.Error(w, fmt.Sprintf("read gzip OTLP body: %v", err), http.StatusBadRequest)
+				return
+			}
+			reader = unzipped
+		default:
+			http.Error(w, "unsupported Content-Encoding: send OTLP uncompressed or with gzip", http.StatusUnsupportedMediaType)
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(reader, maxBodySize+1))
 		if err != nil {
 			http.Error(w, fmt.Sprintf("read OTLP body: %v", err), http.StatusBadRequest)
 			return
 		}
-		if len(body) > 4<<20 {
+		if len(body) > maxBodySize {
 			http.Error(w, "OTLP request body exceeds 4 MiB limit", http.StatusRequestEntityTooLarge)
 			return
 		}
@@ -204,7 +225,13 @@ func (s *Server) handleOTLP(signal string) http.HandlerFunc {
 		upstreamBody, err := s.forwarder.ForwardOTLPProtobuf(r.Context(), signal, payload)
 		if err != nil {
 			log.Printf("telemetry gateway forward failed: signal=%s err=%v", signal, err)
-			http.Error(w, "failed to forward OTLP payload", http.StatusBadGateway)
+			// A sender resends after 502 and drops the data after the statuses below. Data Web refuses
+			// would otherwise be sent again and again, ahead of data it accepts.
+			status := http.StatusBadGateway
+			if code, rejected := webclient.Rejected(err); rejected {
+				status = code
+			}
+			http.Error(w, "failed to forward OTLP payload", status)
 			return
 		}
 		if s.observer != nil {

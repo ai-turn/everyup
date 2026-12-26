@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -65,6 +67,28 @@ type ServiceSnapshot struct {
 	LastStatus   int       `json:"lastStatus,omitempty"`
 	LastLatency  string    `json:"lastLatency,omitempty"`
 	UpdatedAt    time.Time `json:"updatedAt,omitempty"`
+}
+
+// StatusError is an answer from Web other than success.
+type StatusError struct {
+	Code int
+	Body string
+}
+
+func (e *StatusError) Error() string { return fmt.Sprintf("web returned %d: %s", e.Code, e.Body) }
+
+// Rejected returns the status with which Web refused the data itself. Sending the same data again
+// gets the same answer; Web answers 503 when it only could not store it at the moment.
+func Rejected(err error) (int, bool) {
+	var status *StatusError
+	if !errors.As(err, &status) {
+		return 0, false
+	}
+	switch status.Code {
+	case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity, http.StatusInternalServerError:
+		return status.Code, true
+	}
+	return 0, false
 }
 
 type OTLPLogBatch struct {
@@ -166,13 +190,14 @@ func (c *Client) SendOTLPProtobuf(ctx context.Context, signal string, data []byt
 	_, err := c.ForwardOTLPProtobuf(ctx, signal, data)
 	return err
 }
+
+// SendOTLPLogs sends the logs of several containers in one request.
 func (c *Client) SendOTLPLogs(ctx context.Context, batches []OTLPLogBatch) error {
-	for _, batch := range batches {
-		if err := c.SendOTLPLogBatch(ctx, batch, nil); err != nil {
-			return err
-		}
+	data, err := encodeOTLPLogs(batches)
+	if err != nil || len(data) == 0 {
+		return err
 	}
-	return nil
+	return c.SendOTLPProtobuf(ctx, "logs", data)
 }
 
 // SendOTLPLogBatch acknowledges contiguous input entries after each successful
@@ -199,7 +224,11 @@ func (c *Client) SendOTLPLogBatch(ctx context.Context, batch OTLPLogBatch, ackno
 			return send(right)
 		}
 		if len(data) > 0 {
-			if err := c.SendOTLPProtobuf(ctx, "logs", data); err != nil {
+			err := c.SendOTLPProtobuf(ctx, "logs", data)
+			if code, rejected := Rejected(err); rejected {
+				// Kept, these lines would hold back every later line of the container.
+				log.Printf("EveryUp Web refused %d log lines of %s with status %d; continuing with the next lines", len(part.Entries), part.ServiceName, code)
+			} else if err != nil {
 				return err
 			}
 		}
@@ -297,7 +326,7 @@ func (c *Client) postProtobufResponse(ctx context.Context, path string, data []b
 		return nil, fmt.Errorf("read web response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("web returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return nil, &StatusError{Code: resp.StatusCode, Body: strings.TrimSpace(string(body))}
 	}
 	return body, nil
 }
