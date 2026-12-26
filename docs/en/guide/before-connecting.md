@@ -45,7 +45,7 @@ docker compose exec everyup cat /app/data/.encryption_key
 ## Pinned image version {#image-version}
 
 - **Decide**: in `docker-compose.yml`, replace `latest` in `image` with a version number from the
-  [releases](https://github.com/ai-turn/everyup/releases) (for example `aiturn/everyup:1.9.0`).
+  [releases](https://github.com/ai-turn/everyup/releases) (for example `aiturn/everyup:1.10.0`).
 - **Why first**: with `latest`, pulling the image upgrades Web whether or not you are ready, and it is hard to tell which
   version to go back to.
 
