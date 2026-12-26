@@ -20,7 +20,7 @@ func TestNetworkTotalsLeaveOutLoopback(t *testing.T) {
 		{Name: "lo", BytesRecv: 1000, BytesSent: 1000},
 		{Name: "eth0", BytesRecv: 500, BytesSent: 700},
 		{Name: "eth1", BytesRecv: 100, BytesSent: 300},
-	})
+	}, nil)
 	if received != 600 || sent != 1000 {
 		t.Fatalf("received=%d sent=%d, want 600 1000", received, sent)
 	}

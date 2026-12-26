@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aiturn/everyup/internal/collector"
 	"github.com/aiturn/everyup/internal/models"
 	collectormetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 )
@@ -20,7 +21,7 @@ type filesystemUsage struct {
 	total    float64
 }
 
-// system.network.io is a running byte total, so a rate needs the previous batch's total.
+// system.network.io is a running byte total, so a rate needs the previous batch's total of the same interface.
 type networkCounter struct {
 	received, transmitted float64
 	at                    time.Time
@@ -30,7 +31,8 @@ type networkCounter struct {
 // counters if that gap ever matters.
 var (
 	networkCountersMu sync.Mutex
-	networkCounters   = map[string]networkCounter{}
+	networkCounters   = map[string]map[string]networkCounter{} // host, interface
+	networkLinks      = map[string]collector.InterfaceLinks{}
 	packetCounters    = map[packetCounterKey]models.OtelMetric{}
 )
 
@@ -43,7 +45,8 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 	memStates := make(map[string]float64)
 	filesystems := make(map[string]*filesystemUsage)
 	var cpuDirect, memPercent *float64
-	var network *networkCounter
+	network := map[string]networkCounter{}
+	links := networkTopology(req, resourceID)
 	recognized := 0
 
 	for _, resourceMetrics := range req.ResourceMetrics {
@@ -98,10 +101,8 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 						}
 					case "system.network.errors", "system.network.dropped":
 						recognized++
-						if firstMetricAttribute(attrs, "network.interface.name", "device") == "lo" {
-							continue
-						}
-						if delta, ok := packetDelta(resourceID, row); ok {
+						// Always differenced, so an interface that starts to count has a baseline.
+						if delta, ok := packetDelta(resourceID, row); ok && links.Counts(firstMetricAttribute(attrs, "network.interface.name", "device")) {
 							target := &metric.NetErrors
 							if row.MetricName == "system.network.dropped" {
 								target = &metric.NetDrops
@@ -139,21 +140,18 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 						}
 					case "system.network.io":
 						recognized++
-						if firstMetricAttribute(attrs, "network.interface.name", "device") == "lo" {
-							continue
-						}
-						if network == nil {
-							network = &networkCounter{}
-						}
+						name := firstMetricAttribute(attrs, "network.interface.name", "device")
+						counter := network[name]
 						switch firstMetricAttribute(attrs, "direction") {
 						case "receive":
-							network.received += row.Value
+							counter.received += row.Value
 						case "transmit":
-							network.transmitted += row.Value
+							counter.transmitted += row.Value
 						}
-						if row.CreatedAt.After(network.at) {
-							network.at = row.CreatedAt
+						if row.CreatedAt.After(counter.at) {
+							counter.at = row.CreatedAt
 						}
+						network[name] = counter
 					}
 					if row.CreatedAt.Unix() > 0 && row.CreatedAt.After(metric.CreatedAt) {
 						metric.CreatedAt = row.CreatedAt
@@ -220,8 +218,8 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 			metric.DiskMount = usage.mount
 		}
 	}
-	if network != nil {
-		metric.NetIn, metric.NetOut = networkRate(resourceID, *network)
+	if len(network) > 0 {
+		metric.NetIn, metric.NetOut = networkRate(resourceID, network, links)
 	}
 	return metric, recognized
 }
@@ -248,23 +246,46 @@ func packetDelta(host string, row models.OtelMetric) (float64, bool) {
 	return row.Value - previous.Value, true
 }
 
-// networkRate turns two consecutive byte totals into MB/s. A first batch or a counter
-// reset (Collector restart) has nothing to subtract from and reads 0.
-func networkRate(resourceID string, current networkCounter) (float64, float64) {
+// networkTopology reads the interface links in this batch, or returns the last ones the host sent:
+// metrics of two receivers arrive in separate batches. The Collector's file_stats receiver sends them
+// with every scrape, so an interface added later is judged too. A server whose configuration does not
+// send them adds up every interface but loopback.
+func networkTopology(req *collectormetricspb.ExportMetricsServiceRequest, host string) collector.InterfaceLinks {
+	links := collector.InterfaceLinks{}
+	for _, resourceMetrics := range req.ResourceMetrics {
+		path, _ := attrsToMap(resourceMetrics.GetResource().GetAttributes())["file.path"].(string)
+		links.Add(path)
+	}
 	networkCountersMu.Lock()
-	previous, ok := networkCounters[resourceID]
+	defer networkCountersMu.Unlock()
+	if len(links) > 0 {
+		networkLinks[host] = links
+	}
+	return networkLinks[host]
+}
+
+// networkRate turns two consecutive byte totals of each interface into MB/s. A first batch or a counter
+// reset (a server restart) has nothing to subtract from and adds 0.
+func networkRate(resourceID string, current map[string]networkCounter, links collector.InterfaceLinks) (in, out float64) {
+	networkCountersMu.Lock()
+	previous := networkCounters[resourceID]
 	networkCounters[resourceID] = current
 	networkCountersMu.Unlock()
 
-	seconds := current.at.Sub(previous.at).Seconds()
-	if !ok || seconds <= 0 || current.received < previous.received || current.transmitted < previous.transmitted {
-		return 0, 0
+	for name, now := range current {
+		before, ok := previous[name]
+		seconds := now.at.Sub(before.at).Seconds()
+		if !ok || !links.Counts(name) || seconds <= 0 || now.received < before.received || now.transmitted < before.transmitted {
+			continue
+		}
+		in += (now.received - before.received) / seconds
+		out += (now.transmitted - before.transmitted) / seconds
 	}
-	return mbPerSecond(current.received-previous.received, seconds), mbPerSecond(current.transmitted-previous.transmitted, seconds)
+	return toMiB(in), toMiB(out)
 }
 
-func mbPerSecond(bytes, seconds float64) float64 {
-	return math.Round(bytes/(1024*1024)/seconds*1000) / 1000
+func toMiB(bytes float64) float64 {
+	return math.Round(bytes/(1024*1024)*1000) / 1000
 }
 
 func fillMissingInfrastructureValues(metric, previous *models.SystemMetric) {
