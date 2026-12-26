@@ -48,6 +48,7 @@ export async function metricsFixture(page: Page) {
     else if (['/services', '/infrastructure-resources', '/logs/summary', '/alert-rules', '/agents/services/all', '/agents'].includes(path)) data = [];
     else if (path === '/observed-services') data = [state.service, state.waiting];
     else if (path === '/observed-services/metric-catalog') data = catalog;
+    else if (path === '/observed-services/request-counts') data = [];
     else if (path === `/observed-services/${service.id}`) data = state.service;
     else if (path === `/observed-services/${service.id}/otel-metrics` || path === `/observed-services/${service.id}/otel-metrics/health`) {
       await state.holdNames;

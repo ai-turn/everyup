@@ -717,6 +717,95 @@ func (r *ApiRequestRepository) WindowStats(f *models.ApiRequestFilter) (models.A
 	return out, rows.Err()
 }
 
+// Both count queries start from the known targets so the existing indexes bound
+// the scan to the window; api_requests has no index led by created_at. CROSS JOIN
+// keeps SQLite from swapping the join order.
+const (
+	// is_error IN (0,1) makes idx_api_requests_service_error covering.
+	appRequestCountsSQL = `
+		SELECT o.id, COUNT(*), SUM(r.is_error)
+		FROM observed_services o CROSS JOIN api_requests r
+		  ON r.service_id = o.id AND r.is_error IN (0, 1) AND r.created_at >= ? AND r.created_at <= ?
+		GROUP BY o.id`
+	agentRequestCountsSQL = `
+		SELECT r.agent_id, COALESCE(r.service_name, ''), COUNT(*), SUM(r.is_error)
+		FROM agents a CROSS JOIN api_requests r
+		  ON r.agent_id = a.id AND r.created_at >= ? AND r.created_at <= ?
+		GROUP BY r.agent_id, r.service_name`
+)
+
+// WindowCounts returns request and error counts of every direct app, Docker
+// container and Docker Collector that received requests in [from, to]. Targets
+// without requests are left out. A container is matched to its requests by name,
+// like the per-container endpoints; the Collector total also counts requests of
+// containers that are no longer listed.
+func (r *ApiRequestRepository) WindowCounts(from, to time.Time) ([]models.ApiRequestCount, error) {
+	// Stored times are compared as text, so the bounds must be UTC like the rows.
+	from, to = from.UTC(), to.UTC()
+	out := []models.ApiRequestCount{}
+	each := func(query string, args []interface{}, scan func(*sql.Rows) error) error {
+		rows, err := DB.Query(query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close() // single connection: closed before the next query
+		for rows.Next() {
+			if err := scan(rows); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
+	}
+
+	if err := each(appRequestCountsSQL, []interface{}{from, to}, func(rows *sql.Rows) error {
+		var c models.ApiRequestCount
+		err := rows.Scan(&c.ServiceID, &c.Count, &c.ErrorCount)
+		out = append(out, c)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+
+	type container struct{ agentID, name string }
+	byName := map[container]models.ApiRequestCount{}
+	totals := map[string]int{} // agent ID -> index in out
+	if err := each(agentRequestCountsSQL, []interface{}{from, to}, func(rows *sql.Rows) error {
+		var name string
+		var c models.ApiRequestCount
+		if err := rows.Scan(&c.AgentID, &name, &c.Count, &c.ErrorCount); err != nil {
+			return err
+		}
+		byName[container{c.AgentID, name}] = c
+		if i, ok := totals[c.AgentID]; ok {
+			out[i].Count += c.Count
+			out[i].ErrorCount += c.ErrorCount
+			return nil
+		}
+		totals[c.AgentID] = len(out)
+		out = append(out, c)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if len(byName) == 0 {
+		return out, nil
+	}
+	if err := each(`SELECT agent_id, key, name FROM agent_services ORDER BY agent_id, key`, nil, func(rows *sql.Rows) error {
+		var agentID, key, name string
+		if err := rows.Scan(&agentID, &key, &name); err != nil {
+			return err
+		}
+		if c, ok := byName[container{agentID, name}]; ok {
+			c.ServiceKey = key
+			out = append(out, c)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // requestScopeWhere is the agent/service/time scope shared by the aggregate queries.
 func requestScopeWhere(f *models.ApiRequestFilter) (string, []interface{}) {
 	where := "1=1"

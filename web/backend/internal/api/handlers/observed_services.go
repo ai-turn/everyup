@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/aiturn/everyup/internal/database"
@@ -18,6 +19,8 @@ type ObservedServiceHandler struct {
 	metricRepo *database.OtelMetricRepository
 	reqRepo    *database.ApiRequestRepository
 	spanRepo   *database.SpanRepository
+
+	requestCounts requestCountsCache
 }
 
 func NewObservedServiceHandler() *ObservedServiceHandler {
@@ -96,6 +99,44 @@ func (h *ObservedServiceHandler) GetMetricCatalog(c *fiber.Ctx) error {
 		}
 	}
 	return c.JSON(fiber.Map{"success": true, "data": out})
+}
+
+// maxRequestCountsWindow bounds the scan over every target: the database has one
+// connection, so a long window would hold up all other requests.
+const maxRequestCountsWindow = time.Hour
+
+// requestCountsReuse is how long one result answers the same moving window. At
+// 100 requests a second the scan takes tens of milliseconds, and every open screen
+// asks for it.
+const requestCountsReuse = 3 * time.Second
+
+type requestCountsCache struct {
+	sync.Mutex
+	from, to, at time.Time
+	counts       []models.ApiRequestCount
+}
+
+// GetRequestCounts returns the request and error counts of every app and
+// container in one call, for judging server state. Targets without requests in
+// the window are left out.
+// GET /observed-services/request-counts?from=&to=
+func (h *ObservedServiceHandler) GetRequestCounts(c *fiber.Ctx) error {
+	window := requestWindowFilter(c, models.ApiRequestFilter{})
+	if window.From.IsZero() || window.To.Before(window.From) || window.To.Sub(window.From) > maxRequestCountsWindow {
+		return agentBadRequest(c, ErrCodeInvalidRequest, "from and to are required and may span at most one hour")
+	}
+	cache := &h.requestCounts
+	cache.Lock()
+	defer cache.Unlock()
+	if cache.counts == nil || time.Since(cache.at) >= requestCountsReuse ||
+		window.From.Sub(cache.from).Abs() >= requestCountsReuse || window.To.Sub(cache.to).Abs() >= requestCountsReuse {
+		counts, err := h.reqRepo.WindowCounts(window.From, window.To)
+		if err != nil {
+			return internalError(c, ErrCodeDatabase, err)
+		}
+		cache.from, cache.to, cache.at, cache.counts = window.From, window.To, time.Now(), counts
+	}
+	return c.JSON(fiber.Map{"success": true, "data": cache.counts})
 }
 
 func (h *ObservedServiceHandler) GetAll(c *fiber.Ctx) error {

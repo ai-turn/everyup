@@ -5,7 +5,7 @@ import { formatDateTime } from '../../../utils/incidentFormat';
 import { alertRulesPath } from '../../alerts/alertTarget';
 import { SIGNAL_TARGET, connectAction } from '../../connections/connectCopy';
 import { LogIngestLevels } from '../../logs/components/LogIngestLevels';
-import { directSummary } from '../../api-requests/recentRequestStatus';
+import { ATTENTION_STATUS, directSummary } from '../../api-requests/recentRequestStatus';
 import { RecentRequestLine } from '../../api-requests/RecentRequests';
 import { TargetHeader, type TargetConnection } from '../../targets/TargetHeader';
 import { signalList } from '../../telemetry/signals';
@@ -22,10 +22,10 @@ type HeaderProps = Parameters<typeof TargetHeader>[0];
  * 앱 페이지의 머리말(DESIGN.md §4.7 대상 상세). 상태 줄, 연결 줄(받지 않는 유형을 더한다), 연결 정보,
  * 알림 규칙과 더보기(옮기기, 연결 중지, 연결 해제·삭제).
  */
-export function AppHeader({ row, app, summary, connection, removalItem, back, range, onRangeChange, refresh, refreshKey, onStartSetup, onStartMove }: {
+export function AppHeader({ row, app, summary, connection, removalItem, back, range, onRangeChange, refresh, requestsShown, onStartSetup, onStartMove }: {
   row: ServerRow;
   app: ObservedService;
-  summary: Pick<ReturnType<typeof appSummary>, 'status' | 'missing'>;
+  summary: Pick<ReturnType<typeof appSummary>, 'headerStatus' | 'missing'>;
   connection: ReturnType<typeof useDirectServicePanel>['connection'];
   removalItem: OverflowMenuItem;
   back: HeaderProps['back'];
@@ -33,12 +33,12 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
   range?: GlobalTimeRange;
   onRangeChange: (range: GlobalTimeRange) => void;
   refresh: HeaderProps['refresh'];
-  /** 새로고침마다 바뀐다. 최근 10분 요청을 다시 불러온다. */
-  refreshKey: number;
+  /** API 요청 탭이 열려 있다. 그 탭의 첫 세 칸이 최근 10분의 수치와 판정을 보이므로 머리말에서는 뺀다. */
+  requestsShown: boolean;
   onStartSetup: (item: AppTabItem) => void;
   onStartMove: () => void;
 }) {
-  const { status, missing } = summary;
+  const { headerStatus: status, missing } = summary;
   const fetchSummary = useMemo(() => directSummary(app.id), [app.id]);
   return (
     <TargetHeader
@@ -48,7 +48,9 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
       // 상태 줄의 첫 항목은 앱의 건강(최근 10분 요청, 기준을 넘으면 `▲ 확인 필요`)이다. 수집 상태는 문제가 있을 때만 모양과 함께 남고,
       // 수신 중이면 `마지막 수신`만 둔다(DESIGN.md §4.7 대상 상세의 틀).
       status={<>
-        {app.signals.includes('traces') && !status.stale && <RecentRequestLine fetchSummary={fetchSummary} refreshKey={refreshKey} />}
+        {/* 확인 필요는 탭의 ▲와 같은 판정(row)이다. 수치는 서버 데이터를 다시 불러올 때마다 함께 불러와 둘이 어긋나지 않게 한다. */}
+        {!status.stale && row.apiErrorApps.includes(app.id) && <StatusLight {...ATTENTION_STATUS} />}
+        {app.signals.includes('traces') && !status.stale && !requestsShown && <RecentRequestLine fetchSummary={fetchSummary} refreshKey={refresh.updatedAt?.getTime()} />}
         {!status.receiving && <StatusLight tone={status.tone} label={status.label} />}
         {status.detail && <span>{status.detail}</span>}
         {!status.stale && app.lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}

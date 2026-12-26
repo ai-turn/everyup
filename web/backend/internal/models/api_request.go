@@ -71,6 +71,17 @@ type ApiRequestStatusSummary struct {
 	Timed      int `json:"timed"`
 }
 
+// ApiRequestCount is the number of requests and errors in a window for one
+// target: a direct app (ServiceID), a Docker container (AgentID + ServiceKey),
+// or everything one Docker Collector received (AgentID alone).
+type ApiRequestCount struct {
+	ServiceID  string `json:"serviceId,omitempty"`
+	AgentID    string `json:"agentId,omitempty"`
+	ServiceKey string `json:"serviceKey,omitempty"`
+	Count      int    `json:"count"`
+	ErrorCount int    `json:"errorCount"`
+}
+
 // ApiEndpointPoint is one time bucket of an endpoint's sparklines (errors and
 // p95). Only buckets with requests are returned; the client fills the rest.
 type ApiEndpointPoint struct {

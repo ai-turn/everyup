@@ -162,6 +162,18 @@ export interface ApiRequestStatusSummary {
   timed: number;
 }
 
+/**
+ * 창 안의 요청 수와 오류 수. 직접 연결 앱(serviceId), 컨테이너(agentId + serviceKey), 그 Docker Collector가 받은 요청 전체(agentId만)다.
+ * 요청이 없던 대상은 오지 않는다.
+ */
+export interface ApiRequestCount {
+  serviceId?: string;
+  agentId?: string;
+  serviceKey?: string;
+  count: number;
+  errorCount: number;
+}
+
 /** Endpoint 표 스파크라인의 한 구간. 요청이 있던 구간만 온다. */
 export interface ApiEndpointPoint {
   time: string;

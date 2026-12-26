@@ -2,7 +2,7 @@ import { tabIssue } from '../tabIssue';
 import type { TabItem } from '../../../components/common';
 import type { ObservedService, TelemetrySignal } from '../../../services/api';
 import type { AppTab } from '../serverPaths';
-import { appPanelStatus, worst, type ServerRow } from '../serverStatus';
+import { appPanelStatus, withoutErrorRate, worst, type ServerRow } from '../serverStatus';
 
 export interface AppTabItem { key: AppTab; label: string; signal: TelemetrySignal; capability: 'logs' | 'api' | 'metrics'; connect: string }
 
@@ -20,15 +20,20 @@ export const isAppTab = (value: string | null): value is AppTab => APP_TABS.some
 /** 앱의 상태(받는 데이터 유형 중 가장 나쁜 것, 서버 탭의 점과 같은 판정)와 탭 줄, 아직 받지 않는 데이터 유형. */
 export function appSummary(row: ServerRow, app: ObservedService, stale: boolean) {
   const connected = (signal: TelemetrySignal) => app.signals.includes(signal);
-  const statuses = APP_TABS.filter((item, index) => connected(item.signal) && APP_TABS.findIndex((other) => other.capability === item.capability) === index)
-    .map((item) => appPanelStatus(row, item.capability, app, stale));
-  const worstTone = worst(statuses.map((status) => status.tone));
+  // API 오류율을 뺀 판정. 트레이스 탭(같은 기능이지만 오류율은 API 요청 탭의 일)과 머리말(오류율은 `▲ 확인 필요`로 따로 말한다)이 쓴다.
+  const collected = withoutErrorRate(row);
+  const worstStatus = (from: Parameters<typeof appPanelStatus>[0]) => {
+    const statuses = APP_TABS.filter((item, index) => connected(item.signal) && APP_TABS.findIndex((other) => other.capability === item.capability) === index)
+      .map((item) => appPanelStatus(from, item.capability, app, stale));
+    const worstTone = worst(statuses.map((status) => status.tone));
+    return statuses.find((candidate) => candidate.tone === worstTone) ?? statuses[0];
+  };
   const tabs: TabItem<AppTab>[] = APP_TABS.map((item) => {
     if (!connected(item.signal)) return { key: item.key, label: item.label, muted: true, caption: '연결 전' };
-    const itemStatus = appPanelStatus(row, item.capability, app, stale);
+    const itemStatus = appPanelStatus(item.key === 'traces' ? collected : row, item.capability, app, stale);
     return { key: item.key, label: item.label, ...tabIssue(itemStatus.tone, itemStatus.label) };
   });
   // 받지 않는 데이터 유형마다 그 유형의 첫 탭(traces는 API 요청 탭). 같은 유형의 탭은 하나로 센다.
   const missing = APP_TABS.filter((item, index) => !connected(item.signal) && APP_TABS.findIndex((other) => other.signal === item.signal) === index);
-  return { status: statuses.find((candidate) => candidate.tone === worstTone) ?? statuses[0], tabs, missing };
+  return { status: worstStatus(row), headerStatus: worstStatus(collected), tabs, missing };
 }

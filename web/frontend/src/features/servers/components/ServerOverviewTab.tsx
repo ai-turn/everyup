@@ -236,8 +236,8 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const offeredByGuide = (key: ServerCapability) => key !== 'uptime' && Boolean(row.targets.docker);
   const connectable = SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] === null && !unknown(key) && !offeredByGuide(key));
 
-  // 최근 10분 요청(API 카드): 트레이스를 보내는 직접 연결 앱마다, Docker Collector가 요청을 모으면 그 합 하나(설치 전에는 받을 수 없다).
-  const apiIds = [...capabilityTargets(row.targets, 'api').map((app) => app.id), ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install' ? [`docker:${row.targets.docker.id}`] : [])].join(',');
+  // 최근 10분 요청(API 카드): 트레이스를 보내는 직접 연결 앱마다(연결을 끈 앱은 서버 상태처럼 판정하지 않는다), Docker Collector가 요청을 모으면 그 합 하나(설치 전에는 받을 수 없다).
+  const apiIds = [...row.targets.apps.filter((app) => app.isActive && app.signals.includes('traces')).map((app) => app.id), ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install' ? [`docker:${row.targets.docker.id}`] : [])].join(',');
   const apiSources = useMemo(() => apiIds ? apiIds.split(',').map((id) => id.startsWith('docker:') ? agentSummary(id.slice(7)) : directSummary(id)) : [], [apiIds]);
   const { result: requests } = useRecentRequests(apiSources, refreshToken);
   // 출처가 여럿이면 값은 가장 나쁜 하나다. 선도 그 출처의 것이다.

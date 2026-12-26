@@ -42,9 +42,12 @@ const SLIDES = [
   { name: 'alerts', url: '/alerts' },
 ];
 
+// 다른 worktree의 미리보기가 이 포트에 떠 있으면 그 화면이 찍히므로 멈춘다.
+if (await fetch(`${BASE}/`).catch(() => null)) throw new Error(`${PORT} 포트를 다른 서버가 쓰고 있습니다. SCREENSHOT_PORT로 다른 포트를 지정하세요`);
+
 const server = spawn(
   'pnpm',
-  ['exec', 'vite', 'preview', '--mode', 'demo', '--host', '127.0.0.1', '--port', String(PORT)],
+  ['exec', 'vite', 'preview', '--mode', 'demo', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
   { cwd: path.resolve(here, '..'), stdio: 'ignore', shell: true },
 );
 

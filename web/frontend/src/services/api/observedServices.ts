@@ -4,6 +4,7 @@ import type { ApiRequest, LogEntry, LogHistogramBucket, LogLevel } from './servi
 import type { SignalReceipt } from './agents';
 import type {
   ApiEndpointStats,
+  ApiRequestCount,
   ApiRequestErrorGroups,
   ApiRequestStats,
   ApiRequestStatusSummary,
@@ -163,6 +164,10 @@ export const observedServicesApi = {
 
   getObservedServiceMetricCatalog: () =>
     request<ObservedServiceMetricName[]>('/observed-services/metric-catalog'),
+
+  /** 모든 앱과 컨테이너의 요청 수와 오류 수를 한 번에 받는다(서버 상태 판정용). 창은 1시간까지다. */
+  getRequestCounts: ({ from, to }: { from: string; to: string }) =>
+    request<ApiRequestCount[]>(`/observed-services/request-counts?${new URLSearchParams({ from, to })}`),
 
   getObservedServiceMetricHealth: (id: string) =>
     request<OtelMetricHealth>(`/observed-services/${id}/otel-metrics/health`),

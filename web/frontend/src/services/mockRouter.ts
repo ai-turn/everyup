@@ -31,6 +31,7 @@ import type {
   NotificationStats,
   AppSettings,
   ApiRequest,
+  ApiRequestCount,
   TraceDetail,
   TraceSummary,
   ConnectedAgent,
@@ -2170,6 +2171,19 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         rule => rule.agentId === service.agentId && rule.serviceKey === service.key).map(metric => ({
         ...metric, serviceId: '', agentId: service.agentId, serviceKey: service.key,
       })))) as T;
+  }
+  // 앱·컨테이너·Docker Collector 합계의 최근 요청 수. 개요의 API 카드(request-status-summary)와 같은 요청을 센다.
+  if (endpoint.startsWith('/observed-services/request-counts?')) {
+    const query = endpoint.slice(endpoint.indexOf('?'));
+    const count = (target: ApiRequestCount, path: string): ApiRequestCount[] => {
+      const rows = endpointRequests(`${path}/request-status-summary${query}`);
+      return rows.length ? [{ ...target, count: rows.length, errorCount: mockLatency(rows).errorCount }] : [];
+    };
+    return [
+      ...scenarioObservedServices(scenario).flatMap(app => count({ serviceId: app.id, count: 0, errorCount: 0 }, `/observed-services/${app.id}`)),
+      ...scenarioAgents(scenario).flatMap(agent => count({ agentId: agent.id, count: 0, errorCount: 0 }, `/agents/${agent.id}`)),
+      ...scenarioServices(scenario).flatMap(service => count({ agentId: service.agentId, serviceKey: service.key, count: 0, errorCount: 0 }, `/agents/${service.agentId}/services/${encodeURIComponent(service.key)}`)),
+    ] as T;
   }
   if (endpoint === '/observed-services/service-metrics') {
     return scenarioObservedServices(scenario)

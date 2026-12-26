@@ -1,8 +1,9 @@
 import { COLLECTION_STATUS_LABEL } from '../../components/common/collectionStatus';
 import type { StatusTone } from '../../components/common/statusTone';
-import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
+import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
 import { formatDateTime, formatDuration } from '../../utils/incidentFormat';
 import { isCollectorFresh } from '../../utils/operationalStatus';
+import { ATTENTION_ERROR_RATE, errorRateText, judgeRecent } from '../api-requests/requestInsights';
 import { infraCollection, peakSeries, peakUsage, WARNING_PCT } from '../infrastructure/usage';
 import { metricTitle } from '../metrics/metricPresentation';
 import { environmentState } from '../services/environmentState';
@@ -31,7 +32,7 @@ const SEVERITY: Record<StatusTone, number> = { error: 0, warn: 1, healthy: 2, id
 
 const APP_CAPABILITY_LABEL: Record<StatusTone, string> = { error: '장애', warn: '수신 대기', idle: '연결 중지됨', healthy: '수집 중' };
 
-/** 기능별 상태 문구. 로그, API 요청, 메트릭은 수신 여부만 판정하므로 "정상"이라고 쓰지 않는다. */
+/** 기능별 상태 문구. 로그, API 요청, 메트릭의 건강한 상태는 수신 여부일 뿐이라 "정상"이라고 쓰지 않는다. */
 export function capabilityStateLabel(capability: ServerCapability, state: StatusTone): string {
   return capability === 'uptime' || capability === 'infrastructure' ? STATE_LABEL[state] : APP_CAPABILITY_LABEL[state];
 }
@@ -102,7 +103,7 @@ export interface TargetIssue {
   to: string;
   /** 모니터는 마지막 체크, 인프라는 마지막 수신, 앱은 마지막 수신이나 연결한 때 */
   observedAt?: string;
-  /** 사용률 때문에 확인 필요일 때 그 기준(%) */
+  /** 사용률이나 API 오류율 때문에 확인 필요일 때 그 기준(%) */
   threshold?: number;
 }
 
@@ -138,17 +139,31 @@ export interface ServerRow {
   staleCapabilities: ServerCapability[];
   /** 임계값을 넘은 지표가 있는 앱의 ID(지금 불러온 앱 가운데 연결이 켜진 것). 메트릭 기능에서 확인 필요다. */
   breachedApps: string[];
+  /** 최근 10분의 API 오류율이 기준을 넘은 앱의 ID(연결이 켜진 것). API 요청 기능에서 확인 필요다. */
+  apiErrorApps: string[];
+  /** 앱이나 컨테이너가 기준을 넘은 기능. 그 탭의 확인 필요가 `수신 대기`가 아니라 넘은 까닭을 말한다. */
+  breachedCapabilities: ('api' | 'metrics')[];
 }
 
-/** 메트릭의 확인 필요는 두 가지 까닭이 있다. 임계값 초과가 데이터 대기보다 먼저 보인다. */
-const BREACHED_LABEL = '임계값 초과';
+/** API 요청과 메트릭의 확인 필요는 두 가지 까닭이 있다. 기준을 넘은 것이 데이터 대기보다 먼저 보인다. */
+export const BREACHED_LABEL = { api: '오류율 기준 초과', metrics: '임계값 초과' } as const;
+
+/** API 오류율을 뺀 판정에 쓰는 행. 오류율을 바로 옆에서 따로 말하는 자리(앱 머리말, 앱 범위 줄, 트레이스 탭)가 쓴다. */
+export const withoutErrorRate = (row: ServerRow): ServerRow => ({ ...row, apiErrorApps: [] });
+
+/** 최근 10분의 API 오류율이 기준을 넘었으면 원인 문구. 기준은 개요의 API 카드와 같은 `judgeRecent` 하나다. */
+function errorRateDetail(requests: ApiRequestCount | undefined): string | undefined {
+  if (!requests || !judgeRecent({ ...requests, p95: null }, { errorRate: null, p95: null }).attention) return undefined;
+  return `API 오류율 ${errorRateText(requests.errorCount, requests.count)}`;
+}
 
 /**
- * 앱의 기능별 상태와 문구. 메트릭은 임계값을 넘은 지표가 있으면 확인 필요(임계값 초과)다.
- * 로그와 API 요청은 그 신호의 수신 여부만 본다.
+ * 앱의 기능별 상태와 문구. API 요청은 최근 10분의 오류율이, 메트릭은 지표가 기준을 넘으면 확인 필요다.
+ * 로그는 수신 여부만 본다.
  */
 export function appCapabilityState(row: ServerRow, capability: 'logs' | 'api' | 'metrics', app: ObservedService): { state: StatusTone; label: string } {
-  if (capability === 'metrics' && row.breachedApps.includes(app.id)) return { state: 'warn', label: BREACHED_LABEL };
+  if (capability === 'api' && row.apiErrorApps.includes(app.id)) return { state: 'warn', label: BREACHED_LABEL.api };
+  if (capability === 'metrics' && row.breachedApps.includes(app.id)) return { state: 'warn', label: BREACHED_LABEL.metrics };
   const { state } = appState(app);
   return { state, label: capabilityStateLabel(capability, state) };
 }
@@ -189,13 +204,12 @@ export function infrastructurePanelStatus(resource: InfrastructureResource, stal
 const DOCKER_SILENT = 'Docker Collector 보고 없음';
 
 /**
- * 기능 전체의 상태 문구(탭의 상태 점, 개요의 기능 행). 메트릭의 확인 필요는 임계값 초과인 앱이 있으면 그 까닭을 쓴다.
+ * 기능 전체의 상태 문구(탭의 상태 점, 개요의 기능 행). 기준을 넘은 앱이나 컨테이너가 있으면 그 까닭을 쓴다.
  * Docker Collector가 모으는 기능이 그 보고가 끊겨 확인 필요이면 `수신 대기`가 아니라 끊긴 까닭을 쓴다.
  */
 export function capabilityLabel(row: ServerRow, capability: ServerCapability, state: StatusTone): string {
   if (state !== 'warn' || capability === 'uptime' || capability === 'infrastructure') return capabilityStateLabel(capability, state);
-  const breached = new Set(row.breachedApps);
-  if (capability === 'metrics' && capabilityTargets(row.targets, 'metrics').some((app) => breached.has(app.id))) return BREACHED_LABEL;
+  if (capability !== 'logs' && row.breachedCapabilities.includes(capability)) return BREACHED_LABEL[capability];
   const { docker } = row.targets;
   if (docker && dockerCollects(row.targets, capability) && environmentState(docker) === 'delayed') return DOCKER_SILENT;
   return capabilityStateLabel(capability, state);
@@ -289,6 +303,8 @@ export function buildServerRows(input: {
   logSummaries?: LogServiceSummary[] | null;
   /** 모든 앱의 지표 목록(임계값 초과 판정용). null은 조회 실패: 수신 여부만으로 판정한다. */
   metricCatalog?: ObservedServiceMetricName[] | null;
+  /** 앱과 컨테이너의 최근 10분 요청 수와 오류 수(API 오류율 판정용). null은 조회 실패: 오류율을 빼고 판정한다. */
+  requestCounts?: ApiRequestCount[] | null;
   /** 다시 불러오다 실패해서 이전에 성공한 목록을 준 종류 */
   stale?: { monitors?: boolean; apps?: boolean; infrastructure?: boolean };
 }): ServerRow[] {
@@ -310,8 +326,9 @@ export function buildServerRows(input: {
   }
   const breachedDetail = (breached: ObservedServiceMetricName[]) =>
     // 첫 지표 이름과 까닭(임계값 초과), 나머지 개수: `CPU 사용률 임계값 초과 외 2개`.
-    `${metricTitle(breached[0])} ${BREACHED_LABEL}${breached.length > 1 ? ` 외 ${breached.length - 1}개` : ''}`;
+    `${metricTitle(breached[0])} ${BREACHED_LABEL.metrics}${breached.length > 1 ? ` 외 ${breached.length - 1}개` : ''}`;
   const breachedOf = (app: ObservedService) => (app.isActive && app.signals.includes('metrics') ? breaches.get(app.id) ?? [] : []);
+  const requestCounts = new Map((input.requestCounts ?? []).map((one) => [one.serviceId ?? `${one.agentId}/${one.serviceKey ?? ''}`, one]));
   return input.servers.map((server): ServerRow => {
     const monitors = input.monitors?.filter((monitor) => monitor.serverId === server.id) ?? [];
     const apps = input.apps?.filter((app) => app.serverId === server.id) ?? [];
@@ -332,7 +349,23 @@ export function buildServerRows(input: {
       infrastructure: known.infrastructure ? infrastructure : undefined,
     };
 
-    // 순서가 같은 상태 안의 우선순위다: 모니터 장애가 앱의 대기보다 먼저 원인으로 보인다.
+    // API 오류율이 기준을 넘은 대상, 오류율이 높은 순(개요의 API 카드가 보이는 앱이 원인이 된다). 카드에 확인 필요가 뜨면 서버도 확인 필요다.
+    // 요청 수는 방금 받은 측정값이라 앱 목록이 이전 것이어도 판정한다(카드도 그 앱들을 조회한다).
+    const apiIssue = (kind: 'app' | 'container' | 'docker', id: string, name: string, requests: ApiRequestCount | undefined, to: string, observedAt?: string) => {
+      const detail = errorRateDetail(requests);
+      if (!requests || !detail) return [];
+      const text = withThreshold(kind === 'docker' ? detail : `${name} ${detail}`, ATTENTION_ERROR_RATE);
+      return [{ rate: requests.errorCount / requests.count, issue: { kind, id, name, state: 'warn' as const, detail, threshold: ATTENTION_ERROR_RATE, text, to, observedAt } }];
+    };
+    const apiApps = apps.filter((app) => app.isActive && app.signals.includes('traces'))
+      .flatMap((app) => apiIssue('app', app.id, app.name, requestCounts.get(app.id), appPath(server.id, app.id, 'requests'), app.lastSeenAt));
+    const apiContainers = !docker || dockerState === 'install' || !dockerCollectsHere('api') ? []
+      : containers.flatMap((service) => apiIssue('container', service.key, service.name, requestCounts.get(`${docker.id}/${service.key}`), `${containerPath(server.id, service.key)}?tab=requests`, service.observedAt));
+    // 카드는 Docker Collector의 전체 합계를 보인다. 기준을 넘은 컨테이너가 없어도 합계가 넘으면 확인 필요다(이름은 서버와 같아 붙지 않는다).
+    const apiDocker = apiContainers.length > 0 || !docker || dockerState === 'install' || !dockerCollectsHere('api') ? apiContainers
+      : apiIssue('docker', docker.id, server.name, requestCounts.get(`${docker.id}/`), serverPath(server.id, 'api'), docker.lastSeenAt);
+
+    // 순서가 같은 상태 안의 우선순위다: 모니터 장애가 앱의 대기보다 먼저 원인으로 보인다. 증상(업타임, API 오류율)이 원인(인프라)보다 먼저다.
     const candidates: (Omit<TargetIssue, 'state'> & { state: StatusTone })[] = [
       ...current.monitors.map((monitor) => {
         const result = monitorState(monitor);
@@ -342,6 +375,7 @@ export function buildServerRows(input: {
         return { kind: 'monitor' as const, id: monitor.id, name: monitor.name, state: result.state, detail, elapsed,
           text: `${monitor.name} ${detail}${elapsed ? `, ${elapsed}째` : ''}`, to: monitorPath(server.id, monitor.id), observedAt: monitor.lastCheckAt };
       }),
+      ...[...apiApps, ...apiDocker].sort((a, b) => b.rate - a.rate).map(({ issue }) => issue),
       // 설치를 기다리는 Docker Collector의 호스트는 아래 Docker 후보가 이미 말한다.
       ...(current.infrastructure && !(dockerState === 'install' && current.infrastructure.id === docker?.id) ? [current.infrastructure].map((resource) => {
         const result = infrastructureState(resource);
@@ -409,6 +443,7 @@ export function buildServerRows(input: {
     const errorLogs = known.apps && input.logSummaries && logApps.length > 0
       ? logApps.reduce((sum, app) => sum + (input.logSummaries!.find((summary) => summary.serviceId === app.id)?.error ?? 0), 0)
       : undefined;
+    const metricsDocker = containers.some((service) => containerBreaches.has(`${service.agentId}/${service.key}`));
     const lowest = (values: (number | undefined)[]) => { const known = values.filter((value): value is number => value !== undefined); return known.length ? Math.min(...known) : undefined; };
 
     return {
@@ -423,8 +458,8 @@ export function buildServerRows(input: {
         uptime: worst(current.monitors.map((monitor) => monitorState(monitor).state)),
         infrastructure: current.infrastructure ? infrastructureState(current.infrastructure).state : null,
         logs: worst([...logApps.map((app) => appState(app).state), ...(dockerCollectsHere('logs') ? [dockerTone!] : [])]),
-        api: worst([...appsWith('api').map((app) => appState(app).state), ...(dockerCollectsHere('api') ? [dockerTone!] : [])]),
-        metrics: worst([...appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state)), ...(dockerCollectsHere('metrics') ? [dockerTone === 'healthy' && containers.some((service) => containerBreaches.has(`${service.agentId}/${service.key}`)) ? 'warn' : dockerTone!] : [])]),
+        api: worst([...appsWith('api').map((app) => (apiApps.some(({ issue }) => issue.id === app.id) ? 'warn' : appState(app).state)), ...(dockerCollectsHere('api') ? [apiDocker.length > 0 ? 'warn' : dockerTone!] : [])]),
+        metrics: worst([...appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state)), ...(dockerCollectsHere('metrics') ? [dockerTone === 'healthy' && metricsDocker ? 'warn' : dockerTone!] : [])]),
       },
       containers: docker ? (input.services ? worst([dockerTone!, ...containers.map(containerTone)]) : dockerTone) : null,
       containersUnknown: Boolean(docker) && input.services === null,
@@ -446,6 +481,11 @@ export function buildServerRows(input: {
         ...(input.apps ? [] : ['logs', 'api', 'metrics'] as const),
       ],
       breachedApps: current.apps.filter((app) => breachedOf(app).length > 0).map((app) => app.id),
+      apiErrorApps: apiApps.map(({ issue }) => issue.id),
+      breachedCapabilities: [
+        ...(apiApps.length + apiDocker.length > 0 ? ['api'] as const : []),
+        ...(current.apps.some((app) => breachedOf(app).length > 0) || (dockerTone === 'healthy' && dockerCollectsHere('metrics') && metricsDocker) ? ['metrics'] as const : []),
+      ],
       staleCapabilities: [
         ...(input.monitors && !known.monitors ? ['uptime'] as const : []),
         ...(input.infrastructure && !known.infrastructure ? ['infrastructure'] as const : []),

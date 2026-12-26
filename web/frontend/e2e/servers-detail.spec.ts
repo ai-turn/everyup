@@ -137,8 +137,8 @@ test('the key figures put symptoms first and mark the error rate over the line',
   await page.setViewportSize({ width: 320, height: 900 });
   await expect.poll(() => cells.evaluateAll((items) => items.map((cell) => cell.scrollWidth - cell.clientWidth))).toEqual([0, 0, 0, 0, 0]);
   await page.setViewportSize({ width: 1440, height: 900 });
-  // 앱 머리말도 같은 기준이다: 수집 중이라는 초록 모양 대신 최근 10분과 확인 필요.
-  await page.goto(`./servers/${EDGE}/apps/observed_mock_orders`);
+  // 앱 머리말도 같은 기준이다: 수집 중이라는 초록 모양 대신 최근 10분과 확인 필요. 수치는 API 요청 탭이 아닌 탭에서만 보인다.
+  await page.goto(`./servers/${EDGE}/apps/observed_mock_orders?tab=logs`);
   const status = page.locator('#main-content header').first();
   await expect(status.getByText('확인 필요', { exact: true })).toBeVisible();
   await expect(status.getByText(/^최근 10분 · 요청 \d+건 · 오류율 41\.1%/)).toBeVisible();

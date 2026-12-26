@@ -139,3 +139,10 @@ test('a container outage is a band on its response chart, and its start is told 
   await expect(events.getByText('응답 없음: old timeout')).toBeVisible();
   await expect(main.getByText(/connection refused/)).toHaveCount(1);
 });
+
+test('a container whose API error rate is over the threshold says so on its API requests tab, like a server and an app', async ({ page }) => {
+  const state = await seed(page);
+  state.responses.set(`GET ${source}/request-status-summary`, { count2xx: 43, count3xx: 0, count4xx: 0, count5xx: 30, countOther: 0, errorCount: 30, p95: 90, timed: 73 });
+  await page.goto(url);
+  await expect(page.getByRole('tablist', { name: '컨테이너 데이터' }).getByRole('tab', { name: /^API 요청/ }).getByRole('img', { name: '오류율 기준 초과', exact: true })).toBeVisible();
+});

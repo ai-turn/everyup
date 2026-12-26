@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import type { ConnectedAgent, InfrastructureResource, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
+import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, InfrastructureResource, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
 import { appCapabilityState, buildServerRows, capabilityLabel, hasTargets, infrastructurePanelStatus, matchServerTargets, mergeRules, type ServerRow } from './serverStatus';
 
 // 서버·Docker 통합 1단계(ADR 0012): Docker 환경은 같은 ID의 서버다. 화면은 2단계에서 바뀌고, 여기서는 데이터를 묶는 규칙만 본다.
@@ -120,6 +120,80 @@ describe('metric thresholds', () => {
   });
 });
 
+// 기준은 개요의 API 카드와 같다(judgeRecent): 최근 10분의 요청 20건 이상, 오류율 20% 이상.
+describe('API error rate', () => {
+  const orders = app('orders', 'orders-api', 'api', { signals: ['traces', 'metrics'] });
+  const base = { servers: [server('api', 'api-01')], monitors: [], infrastructure: [], apps: [orders] };
+  const judge = (count: number, errorCount: number, changes: Partial<Parameters<typeof buildServerRows>[0]> = {}) =>
+    buildServerRows({ ...base, requestCounts: [{ serviceId: 'orders', count, errorCount }], ...changes })[0];
+
+  it('makes the server need attention at the threshold, and links the requests tab of the app', () => {
+    const row = judge(73, 30);
+    expect(row).toMatchObject({ state: 'warn', apiErrorApps: ['orders'], capabilities: { api: 'warn', metrics: 'healthy' },
+      cause: { text: 'orders-api API 오류율 41.1%(기준 20%)', to: '/servers/api/apps/orders?tab=requests' } });
+    expect(capabilityLabel(row, 'api', 'warn')).toBe('오류율 기준 초과');
+    expect(appCapabilityState(row, 'api', orders)).toEqual({ state: 'warn', label: '오류율 기준 초과' });
+    expect(judge(20, 4).state).toBe('warn');
+  });
+
+  it.each([['below the threshold', 100, 19], ['with only 19 requests', 19, 19], ['with no requests', 0, 0]])('stays healthy %s', (_, count, errorCount) => {
+    expect(judge(count, errorCount)).toMatchObject({ state: 'healthy', cause: undefined, issues: [], apiErrorApps: [], capabilities: { api: 'healthy' } });
+  });
+
+  it('does not judge an app whose connection is off or that sends no requests here', () => {
+    expect(judge(100, 100, { apps: [{ ...orders, isActive: false }] })).toMatchObject({ state: 'idle', apiErrorApps: [] });
+    expect(judge(100, 100, { apps: [{ ...orders, signals: ['logs'] }] })).toMatchObject({ state: 'healthy', apiErrorApps: [] });
+  });
+
+  it('judges without the error rate when the counts never loaded, and keeps judging apps of an earlier list', () => {
+    expect(judge(100, 100, { requestCounts: null })).toMatchObject({ state: 'healthy', apiErrorApps: [] });
+    expect(judge(100, 100, { stale: { apps: true } })).toMatchObject({ state: 'warn', apiErrorApps: ['orders'] });
+  });
+
+  it('puts the error rate after monitors and before infrastructure, the highest rate first', () => {
+    const apps = [orders, app('pay', 'payments-api', 'api', { signals: ['traces'] })];
+    const input = { ...base, apps, infrastructure: [host({ serverId: 'api', memoryUsage: 80 })],
+      requestCounts: [{ serviceId: 'orders', count: 50, errorCount: 15 }, { serviceId: 'pay', count: 50, errorCount: 45 }] };
+    expect(buildServerRows(input)[0].issues.map((issue) => issue.text)).toEqual(['payments-api API 오류율 90.0%(기준 20%)', 'orders-api API 오류율 30.0%(기준 20%)', '메모리 80.0%(기준 70%)']);
+    const [down] = buildServerRows({ ...input, monitors: [probe('Checkout', 'api', { status: 'unhealthy' })] });
+    expect(down).toMatchObject({ state: 'error', cause: { text: 'Checkout 응답 없음' } });
+    expect(down.issues.map((issue) => issue.kind)).toEqual(['monitor', 'app', 'app', 'infrastructure']);
+  });
+
+  it('lists both problems of one app: the error rate and a metric over its threshold', () => {
+    const row = judge(73, 30, { metricCatalog: [{ serviceId: 'orders', metricName: 'http.server.request.duration', metricType: 'histogram', unit: 's', lastAt: at, lastReceivedAt: at, breached: true }] as ObservedServiceMetricName[] });
+    expect(row.issues.map((issue) => [issue.id, issue.detail, issue.to])).toEqual([
+      ['orders', 'API 오류율 41.1%', '/servers/api/apps/orders?tab=requests'],
+      ['orders', '응답 시간 임계값 초과', '/servers/api/apps/orders?tab=metrics'],
+    ]);
+    expect([capabilityLabel(row, 'api', 'warn'), capabilityLabel(row, 'metrics', 'warn')]).toEqual(['오류율 기준 초과', '임계값 초과']);
+  });
+
+  describe('of containers', () => {
+    const container = (key: string) => ({ agentId: 'agent_1', agentName: 'prod-server', key, name: key.split(':')[1], checkType: 'http', endpoint: '', healthy: true, seen: true }) as AgentServiceFlat;
+    const docker = (requestCounts: ApiRequestCount[], agents = [environment]) => buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents,
+      services: [container('shop:web'), container('shop:cart')], requestCounts })[0];
+
+    it('names the one container over the threshold even when the total is below it, and leaves the containers tab alone', () => {
+      const row = docker([{ agentId: 'agent_1', count: 1000, errorCount: 30 }, { agentId: 'agent_1', serviceKey: 'shop:web', count: 50, errorCount: 30 }, { agentId: 'agent_1', serviceKey: 'shop:cart', count: 950, errorCount: 0 }]);
+      expect(row).toMatchObject({ state: 'warn', containers: 'healthy', capabilities: { api: 'warn' }, cause: { text: 'web API 오류율 60.0%(기준 20%)', to: '/servers/agent_1/containers/shop%3Aweb?tab=requests' } });
+      expect(row.issues).toHaveLength(1);
+      expect(capabilityLabel(row, 'api', 'warn')).toBe('오류율 기준 초과');
+    });
+
+    it('needs attention when only the total is over, as the card shows the total', () => {
+      const row = docker([{ agentId: 'agent_1', count: 30, errorCount: 12 }, { agentId: 'agent_1', serviceKey: 'shop:web', count: 15, errorCount: 6 }, { agentId: 'agent_1', serviceKey: 'shop:cart', count: 15, errorCount: 6 }]);
+      expect(row).toMatchObject({ state: 'warn', capabilities: { api: 'warn' }, cause: { text: 'API 오류율 40.0%(기준 20%)', to: '/servers/agent_1/api' } });
+      expect(row.issues).toMatchObject([{ kind: 'docker', name: 'prod-server' }]);
+    });
+
+    it('ignores requests a Collector does not collect', () => {
+      const profile = { kind: 'basic', capabilities: ['uptime', 'logs'] };
+      expect(docker([{ agentId: 'agent_1', count: 30, errorCount: 30 }], [{ ...environment, profile } as ConnectedAgent])).toMatchObject({ state: 'healthy', capabilities: { api: null } });
+    });
+  });
+});
+
 describe('infrastructurePanelStatus', () => {
   it('gives the usage and its threshold as the reason', () => {
     expect(infrastructurePanelStatus(host({ cpuUsage: 10, memoryUsage: 72.8, diskUsage: 30 }), false)).toEqual({ tone: 'warn', label: '확인 필요', detail: '메모리 72.8%(기준 70%)', stale: false });
@@ -179,6 +253,7 @@ describe('Docker Collector capabilities and container failures', () => {
       ] as ObservedServiceMetricName[] });
     const breached = rows.find((row) => row.server.id === 'agent_1')!;
     expect(breached.capabilities.metrics).toBe('warn');
+    expect(capabilityLabel(breached, 'metrics', 'warn')).toBe('임계값 초과');
     // 앱과 같이 서버가 확인 필요이고, 원인은 그 컨테이너의 메트릭 탭으로 간다.
     expect(breached).toMatchObject({ state: 'warn', cause: { to: '/servers/agent_1/containers/shop%3Anotify?tab=metrics' } });
     expect(breached.cause?.text).toMatch(/^notify .*임계값 초과$/);
