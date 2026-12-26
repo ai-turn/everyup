@@ -22,7 +22,7 @@ token from minting another token or changing accounts. A write from a read token
 
 A token acts for the person who created it and never exceeds that person's **current role**. If the admin
 who created a read-and-write token becomes read-only, the token only reads, and the list shows its scope as
-**읽기** (Read) with `만든 사람이 읽기 전용` (Creator is read-only).
+**읽기** (Read) with `만든 계정이 읽기 전용` (The creating account is read-only).
 
 ## Creating a token
 
@@ -31,7 +31,7 @@ In **환경 설정** (Settings), open **API 토큰** (API tokens) and click **�
 | Field | Description |
 | --- | --- |
 | **이름** (Name) | Where it is used (e.g. `ci-deploy`). The audit log shows it as `토큰 ci-deploy`. |
-| **범위** (Scope) | **읽기** (Read) by default |
+| **권한** (Scope) | **읽기** (Read) by default |
 | **만료** (Expiry) | 7 days, 30 days, **90 days** (default), 1 year, none |
 
 The token is shown **once**. The server keeps only its hash, so it cannot be shown again after the window

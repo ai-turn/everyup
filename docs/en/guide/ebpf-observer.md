@@ -39,8 +39,8 @@ It captures real SERVER spans (method, path, status, **latency**) on the support
 runtimes, including Go and HTTPS. A span records one operation in a request's trace.
 
 OBI sends spans to the Docker Collector's OTLP gateway, tagged
-`everyup.source=ebpf`. The Collector maps each span to a service by the
-instrumented process's PID (via Docker) and renames it accordingly. Spans it
+`everyup.source=ebpf`. The Docker Collector uses the process's PID to
+find its container and sets the span's service name to the container's name. Spans it
 cannot match, such as those from host processes, the Observer itself, or stale PIDs, are dropped
 so they never appear as phantom services. Services covered by real spans stop
 receiving synthetic access-log spans, so requests are not counted twice.

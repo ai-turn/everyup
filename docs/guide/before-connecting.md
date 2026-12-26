@@ -1,7 +1,7 @@
 # 처음 연결하기 전에 정할 것
 
 나중에 바꾸면 모든 서버의 설정을 고쳐야 하거나 되돌릴 수 없는 항목입니다. 실제 서버를 연결하기 전에 정하세요.
-대부분 [Quick Start](./quickstart)에서 만든 `.env`에 적습니다.
+대부분 [빠른 시작](./quickstart)에서 만든 `.env`에 적습니다.
 
 ```bash
 # .env
@@ -14,15 +14,15 @@ EVERYUP_RETENTION_SPANSDAYS=3
 EVERYUP_RETENTION_OTELMETRICSDAYS=3
 ```
 
-이미 실행 중이라면 고친 뒤 `docker compose up -d`를 다시 실행하세요. 바뀐 값으로 컨테이너를 다시 만듭니다.
+이미 실행 중이라면 `.env`를 고친 뒤 `docker compose up -d`를 다시 실행하세요. 바뀐 값으로 컨테이너를 다시 만듭니다.
 
 ## 암호화 키와 보관 위치 {#encryption-key}
 
-- **정할 것**: `EVERYUP_ENCRYPTION_KEY`에 `openssl rand -hex 32`로 만든 값을 넣고, 같은 값을 비밀번호 관리자처럼 대시보드 서버
-  밖에 있는 곳에도 저장합니다.
+- **정할 것**: `EVERYUP_ENCRYPTION_KEY`에 `openssl rand -hex 32`로 만든 값을 넣고, 같은 값을 비밀번호 관리자 등 대시보드
+  서버가 아닌 곳에도 저장합니다.
 - **먼저 정하는 이유**: 나중에 다른 키로 바꾸면 이미 저장한 알림 채널의 비밀값과 API Key를 읽을 수 없습니다.
 
-이미 키 없이 시작했다면 새 키를 만들지 말고 자동으로 생성된 키를 그대로 옮기세요. 다음 명령으로 볼 수 있습니다.
+이미 키 없이 실행했다면 새 키를 만들지 말고 자동으로 생성된 키를 `EVERYUP_ENCRYPTION_KEY`에 그대로 넣으세요. 키는 다음 명령으로 확인할 수 있습니다.
 
 ```bash
 docker compose exec everyup cat /app/data/.encryption_key
@@ -38,8 +38,8 @@ docker compose exec everyup cat /app/data/.encryption_key
 ## 신뢰할 프록시 {#trusted-proxies}
 
 - **정할 것**: 리버스 프록시를 쓴다면 그 IP나 대역을 `EVERYUP_TRUSTED_PROXIES`에 적습니다. 쓰지 않으면 비워 둡니다.
-- **먼저 정하는 이유**: 비워 두면 감사 로그에 모든 접속자의 IP가 프록시 주소로 남고, 한 사람이 로그인을 여러 번 틀려도
-  모두가 함께 막힙니다. 이미 남은 기록은 고칠 수 없습니다.
+- **먼저 정하는 이유**: 비워 두면 감사 로그에 모든 접속자의 IP가 프록시 주소로 남고, 한 사람이 로그인에 여러 번 실패하면 모든
+  사용자의 로그인이 함께 차단됩니다. 이미 남은 기록은 고칠 수 없습니다.
 
 ## 이미지 버전 고정 {#image-version}
 
@@ -48,25 +48,25 @@ docker compose exec everyup cat /app/data/.encryption_key
 - **먼저 정하는 이유**: `latest`로 두면 이미지를 새로 받을 때 준비 없이 업그레이드되고, 문제가 생겼을 때 어느 버전으로
   되돌려야 하는지 알기 어렵습니다.
 
-## 신호별 보존 기간 {#retention}
+## 데이터별 보존 기간 {#retention}
 
 - **정할 것**: 아래 권장값으로 시작하고, 며칠 뒤 디스크 사용량을 보며 늘립니다. 디스크는 50GB 이상 비워 두세요.
 - **먼저 정하는 이유**: 데이터가 쌓인 뒤 보존 기간을 줄이면 기록은 지워지지만 데이터베이스 파일의 크기는 줄지 않습니다.
 
-| 신호 | 환경변수 | 기본값 | 권장값 | 권장하는 이유 |
+| 데이터 | 환경 변수 | 기본값 | 권장값 | 권장하는 이유 |
 | --- | --- | --- | --- | --- |
 | 로그 | `EVERYUP_RETENTION_LOGS` | `3d` | `7d` | 금요일 밤에 생긴 문제를 다음 주에도 확인할 수 있습니다. |
 | API 요청 | `EVERYUP_RETENTION_APIREQUESTSDAYS` | `14` | `7` | 요청 수에 비례해 늘어납니다. |
 | 트레이스 | `EVERYUP_RETENTION_SPANSDAYS` | `7` | `3` | 요청이 많은 앱에서 용량을 가장 많이 차지합니다. |
-| 앱 메트릭 | `EVERYUP_RETENTION_OTELMETRICSDAYS` | `7` | `3` | 시계열 수에 비례해 늘어납니다. |
+| 앱 메트릭 | `EVERYUP_RETENTION_OTELMETRICSDAYS` | `7` | `3` | 시리즈 수에 비례해 늘어납니다. |
 
-나머지 신호는 기본값으로 두어도 됩니다. 전체 목록은 [보존 기간](../reference/web#retention)에 있습니다.
+나머지 데이터는 기본값으로 두어도 됩니다. 전체 목록은 [보존 기간](../reference/web#retention)에 있습니다.
 
 ## 백업 주기와 위치 {#backup}
 
 - **정할 것**: 하루에 한 번 [백업](./backup-restore#schedule)하고, 백업 파일은 대시보드 서버가 아닌 다른 서버나 저장소로
   옮깁니다. 연결하기 전에 [복원](./backup-restore#restore)도 한 번 해 보세요.
-- **먼저 정하는 이유**: 볼륨을 잃으면 계정, 알림 규칙, 이력이 모두 사라지고, 백업이 없으면 되살릴 수 없습니다.
+- **먼저 정하는 이유**: 볼륨을 잃으면 계정, 알림 규칙, 이력이 모두 사라지고, 백업이 없으면 복구할 수 없습니다.
 
 ## 시간대 {#time-zone}
 

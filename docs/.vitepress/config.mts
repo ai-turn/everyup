@@ -122,7 +122,7 @@ export default defineConfig({
     root: {
       label: '한국어',
       lang: 'ko',
-      description: '업타임·로그·API 응답 시간·서버 자원을 한 화면에서 보고, 정해 둔 규칙대로 알림을 받는 팀용 셀프호스팅 모니터링입니다.',
+      description: '업타임·로그·API 응답 시간·서버 자원을 한 화면에서 보고, 설정한 규칙에 따라 알림을 받는 팀용 셀프호스팅 모니터링 도구입니다.',
       themeConfig: {
         nav: [
           // activeMatch: 가이드·레퍼런스의 어느 쪽에서든 상단 메뉴가 현재 위치를 표시한다(기본은 링크한 첫 쪽에서만)
@@ -136,7 +136,7 @@ export default defineConfig({
             text: '시작하기',
             items: [
               { text: '소개', link: '/guide/introduction' },
-              { text: 'Quick Start', link: '/guide/quickstart' },
+              { text: '빠른 시작', link: '/guide/quickstart' },
               { text: '처음 연결하기 전에 정할 것', link: '/guide/before-connecting' },
               { text: '모니터링 설정', link: '/guide/monitoring-setup' },
             ],
@@ -145,7 +145,7 @@ export default defineConfig({
             text: '모니터링',
             items: [
               { text: '업타임 모니터', link: '/guide/uptime-monitors' },
-              { text: '자동 eBPF Observer', link: '/guide/ebpf-observer' },
+              { text: 'API 요청 자동 수집', link: '/guide/ebpf-observer' },
               { text: '헤더·바디 상세 수집', link: '/guide/otel-instrumentation' },
               { text: '알림', link: '/guide/notifications' },
               { text: '점검 시간', link: '/guide/maintenance-windows' },
@@ -174,7 +174,7 @@ export default defineConfig({
               { text: 'Web 설정', link: '/reference/web' },
               { text: 'Docker Collector 설정', link: '/reference/collector' },
               { text: 'Docker socket proxy (영문)', link: `${GH}/blob/main/agent/docs/docker-socket-proxy.md` },
-              { text: 'Collector 동작 방식 (영문)', link: `${GH}/tree/main/agent/docs` },
+              { text: 'Docker Collector 동작 방식 (영문)', link: `${GH}/tree/main/agent/docs` },
             ],
           },
         ],

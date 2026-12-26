@@ -29,7 +29,7 @@ const items = computed<Item[]>(() =>
           q: 'Docker 없이도 쓸 수 있나요?',
           a: [
             'Web을 컨테이너로 실행하므로 대시보드 서버에는 Docker가 필요합니다. 모니터링할 서버에는 Docker가 없어도 됩니다.',
-            '웹 주소와 포트는 Web만 있어도 확인할 수 있고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector가 보냅니다.',
+            '웹 주소와 포트는 Web만 있어도 확인할 수 있고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 실행하는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 Web에 직접 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector가 수집해 보냅니다.',
           ],
           links: [
             { text: '업타임 모니터 추가하기', href: '/guide/uptime-monitors' },
@@ -39,30 +39,30 @@ const items = computed<Item[]>(() =>
         {
           q: 'docker.sock을 마운트해도 안전한가요?',
           a: [
-            'Docker Collector는 Docker 소켓으로 컨테이너 목록과 상세 정보, 로그, 자원 사용량을 읽기만 합니다. 컨테이너를 만들거나 멈추거나 지우는 요청은 보내지 않습니다.',
+            'Docker Collector는 Docker 소켓으로 컨테이너 목록과 상세 정보, 로그, 자원 사용량을 읽기만 합니다. 컨테이너를 만들거나 중지하거나 삭제하는 요청은 보내지 않습니다.',
             '다만 소켓에 접근하는 권한은 서버 관리자 권한과 같고, 설치 명령이 쓰는 <code>:ro</code> 마운트로는 이 권한이 줄지 않습니다. 접근을 제한하려면 Docker Collector 앞에 Docker socket proxy를 두세요. API 요청 자동 수집을 켜면 eBPF Observer가 <code>privileged</code> 권한과 호스트 PID 네임스페이스(<code>pid: host</code>)로 따로 실행되니, 허용할 수 없는 호스트에서는 이 기능을 끄세요.',
           ],
           links: [
-            { text: 'Docker Collector가 모으는 데이터 보기', href: '/guide/introduction#docker-collector' },
+            { text: 'Docker Collector가 수집하는 데이터 보기', href: '/guide/introduction#docker-collector' },
             { text: 'Docker socket proxy 설정 (영문)', href: `${GH}/blob/main/agent/docs/docker-socket-proxy.md` },
           ],
         },
         {
           q: '어떤 CPU 아키텍처를 지원하나요?',
           a: [
-            'Web과 Docker Collector 이미지는 amd64와 arm64를 모두 지원합니다. Docker Collector는 Linux Docker 호스트에 설치합니다. API 요청 자동 수집(eBPF Observer)에는 Linux 커널 5.8 이상(RHEL 계열은 8 이상)과 BTF가 필요합니다.',
+            'Web과 Docker Collector 이미지는 amd64와 arm64를 모두 지원합니다. Docker Collector는 Linux Docker 호스트에 설치합니다. API 요청 자동 수집(eBPF Observer)에는 Linux 커널 5.8 이상(RHEL 계열은 RHEL 8 이상)과 BTF가 필요합니다.',
           ],
           links: [{ text: 'eBPF Observer 조건 보기', href: '/guide/ebpf-observer#notes' }],
         },
         {
           q: '데이터는 얼마나 보관되고 어떻게 백업하나요?',
           a: [
-            '기본 보존 기간은 로그 3일, 업타임 체크 기록·트레이스·호스트 메트릭 7일, API 요청 14일, 감사 로그 90일입니다. 환경 설정에서는 업타임 체크 기록(화면의 메트릭 보존 기간), 로그, 감사 로그의 보존 기간을 바꾸고, 호스트 메트릭을 비롯한 나머지는 환경변수로 바꿉니다.',
-            '데이터는 <code>/app/data</code> 볼륨의 SQLite 파일(<code>monitoring.db</code>)에 들어 있습니다. 컨테이너를 멈추고 이 디렉터리를 복사하면 백업이 됩니다. 자동으로 만든 암호화 키(<code>.encryption_key</code>)도 같은 곳에 있으니 함께 보관하세요.',
+            '기본 보존 기간은 로그 3일, 업타임 체크 기록·트레이스·호스트 메트릭 7일, API 요청 14일, 감사 로그 90일입니다. 보존 기간은 환경 설정에서 바꿀 수 있고, 캡처한 바디의 보존 기간만 환경 변수로 바꿉니다.',
+            '데이터는 <code>/app/data</code> 볼륨의 SQLite 파일(<code>monitoring.db</code>)에 들어 있습니다. <code>backup</code> 명령을 실행하면 Web을 멈추지 않고 백업할 수 있습니다. 백업 파일에는 암호화 키가 들어가지 않으므로, 자동으로 만든 키(<code>.encryption_key</code>)는 따로 보관하세요.',
           ],
           links: [
             { text: '백업·복원 방법', href: '/guide/backup-restore' },
-            { text: '보존 기간 환경변수', href: '/reference/web#retention' },
+            { text: '보존 기간 환경 변수', href: '/reference/web#retention' },
           ],
         },
       ]
@@ -99,8 +99,8 @@ const items = computed<Item[]>(() =>
         {
           q: 'How long is data kept, and how do I back it up?',
           a: [
-            'By default, logs are kept for 3 days, uptime check results, traces, and host metrics for 7 days, API requests for 14 days, and the audit log for 90 days. The settings change retention for uptime check results (labelled metrics there), logs, and the audit log; host metrics and the rest use environment variables.',
-            'Data lives in a SQLite file (<code>monitoring.db</code>) on the <code>/app/data</code> volume. Stop the container and copy that directory to back it up. The auto-generated encryption key (<code>.encryption_key</code>) is in the same place, so keep it with the backup.',
+            'By default, logs are kept for 3 days, uptime check results, traces, and host metrics for 7 days, API requests for 14 days, and the audit log for 90 days. You can change retention in the settings, except for captured bodies, which use an environment variable.',
+            'Data lives in a SQLite file (<code>monitoring.db</code>) on the <code>/app/data</code> volume. The <code>backup</code> command backs it up without stopping Web. The backup file does not include the encryption key, so save the auto-generated key (<code>.encryption_key</code>) separately.',
           ],
           links: [
             { text: 'Back up and restore', href: '/guide/backup-restore' },

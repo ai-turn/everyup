@@ -4,17 +4,16 @@ A line for every change: who did what, and when. Sign-ins, users and API tokens,
 channels, monitors and servers, settings, captured body views and incident acknowledgements all land
 here. **Admins only**, and nothing in the UI deletes it.
 
-Open it from **환경 설정** (Settings) › **감사 로그** (Audit log), at `/settings/audit`. The
-summary row on the settings page shows how many events the last 24 hours had, and how many were failed sign-ins.
+Open it from **환경 설정** (Settings) › **감사 로그** (Audit log), at `/settings/audit`.
 
 ## The list
 
 | Column | Content |
 | --- | --- |
 | **시각** (Time) | Hours, minutes and seconds. Rows are grouped under their date; hover for the full timestamp. |
-| **누가** (Who) | A user's name, `토큰 <name>` (an API token, with its creator below), or `시스템` (system) |
-| **무엇을** (What) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
-| **출처** (Source) | The IP the request came from. Click it to search for that address. |
+| **사용자** (User) | A user's name, `토큰 <name>` (an API token, with its creator below), or `시스템` (system) |
+| **동작** (Action) | Target and action, e.g. `알림 규칙 결제 API p95 수정` (alert rule edited) |
+| **IP** | The IP the request came from. Click it to search for that address. |
 
 ![The audit log. Below the search box, the user, type and period filters and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-light.webp){.only-light width=713 height=620}
 ![The audit log. Below the search box, the user, type and period filters and the CSV export button, each line records one change: an alert rule edit, a user invite, an incident acknowledgement, a maintenance window added by token ci-deploy, a captured body view and a sign-in.](/images/guide/audit-log-dark.webp){.only-dark width=713 height=620}
@@ -26,10 +25,10 @@ holds the stored values (`weekly`, seconds or milliseconds, IDs).
 
 - **Secrets** (passwords, tokens, notification channel settings, monitor headers and request bodies) are
   stored as `(바뀜)` (changed), never their values.
-- For a **failed sign-in** the *who* is the identifier that was typed, shown faint: it proves nothing
+- For a **failed sign-in** the **사용자** (User) column holds the identifier that was typed, shown faint: it proves nothing
   about who typed it. Attempts on IDs that do not exist are kept too, so guessing shows up.
 - A save that changed nothing leaves no row.
-- A row ending in `변경 상세 없음` (no change details), shown as the raw request such as
+- A row ending in `상세 기록 없음` (no detail recorded), shown as the raw request such as
   `POST /same-host-dismissals`, is a change EveryUp does not describe yet. It is recorded by path so
   that nothing is missed.
 
@@ -38,7 +37,7 @@ holds the stored values (`weekly`, seconds or milliseconds, IDs).
 - **Search**: user, target, changed values, IP and trace ID, plus the words shown on the screen, such as
   `로그인 실패` (failed sign-in), `일시정지` (paused) or `매주` (weekly). Separate words must all match
   (`Storefront 일시정지`). Numbers the screen works out, such as counts and times, are not searched.
-- **Who**: users, tokens and the system that appear in the period.
+- **User**: users, tokens and the system that appear in the period.
 - **Kind**: sign-in, users, API tokens, alert rules and channels, monitors and servers, settings, body
   views, incident acknowledgements.
 - **Period**: 24 hours, 7 days (default), 30 days, 90 days, 180 days or 1 year, up to the [retention period](#retention).
@@ -68,15 +67,15 @@ expiry is written by the daily cleanup or when the expired token is used, dated 
 
 ## CSV export
 
-**CSV 내보내기** (Export CSV) downloads every row that matches the current filters (period, who, kind, search). Columns:
-time (ISO), actor type, who, kind, action, target, target ID, changes (JSON), IP, trace ID, note (`보충`), token creator (`토큰을 만든 사람`). The note is what the screen adds
+**CSV 내보내기** (Export CSV) downloads every row that matches the current filters (period, user, kind, search). Columns:
+time (ISO), actor type, user, kind, action, target, target ID, changes (JSON), IP, trace ID, note (`비고`), token creator (`토큰을 만든 사람`). The note is what the screen adds
 after the sentence and no other column holds, such as `비밀번호 불일치, 3회째` (wrong password, 3rd attempt). A UTF-8 BOM
 keeps Korean readable in Excel. The export itself is recorded.
 
 ## Retention
 
 Pick 30, **90** (default), or 180 days, or 1 year, under **환경 설정** (Settings) › **데이터 보존** (Data retention) ›
-**감사 로그** (Audit log). Older rows are deleted by the cleanup at midnight, server time. The
+**감사 로그** (Audit log). Older rows are deleted every day at midnight UTC. The
 environment variable `EVERYUP_RETENTION_AUDITDAYS` sets it too; it then cannot be changed on the screen.
 
 ## Upgrade
