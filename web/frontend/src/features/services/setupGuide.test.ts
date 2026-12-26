@@ -48,3 +48,18 @@ test('arriving data settles the steps even before the collector reports its capa
 test('detailed collection needs a scope that receives app data', () => {
   expect([[], ['uptime', 'logs'], ['uptime', 'api'], ['metrics']].map((scope) => receivesTelemetry(agent(scope as AgentCollectionCapability[])))).toEqual([true, false, true, true]);
 });
+
+test('a server that cannot run automatic API collection settles without it', () => {
+  const now = new Date().toISOString();
+  const fresh = (signals: string[]): CollectorSetupStatus => ({ ...status(signals), signals: status(signals).signals.map((s) => ({ ...s, lastReceivedAt: now })) });
+  const blocked = (reason: string): ConnectedAgent => ({ ...agent([]), capabilities: { ...agent([]).capabilities!, automaticTracing: { state: 'unavailable', reason } } });
+  const others = ['uptime', 'logs', 'infrastructure', 'metrics'];
+  for (const reason of ['unsupported_kernel', 'btf_missing', 'unsupported_arch']) {
+    expect(setupGuide(blocked(reason), fresh(others))).toMatchObject({ requiredReady: 3, requiredTotal: 3, requiredComplete: true, settled: true, tracingUnsupported: true });
+  }
+  // 상세 수집으로 들어온 API 요청은 센다. 나머지가 덜 끝났으면 접지 않는다.
+  expect(setupGuide(blocked('btf_missing'), fresh([...others, 'traces']))).toMatchObject({ receiving: 5, settled: true });
+  expect(setupGuide(blocked('btf_missing'), fresh(['uptime', 'logs', 'metrics'])).settled).toBe(false);
+  // 고칠 수 있는 문제는 필수로 남는다.
+  expect(setupGuide(blocked('docker_unreachable'), fresh(others))).toMatchObject({ requiredReady: 3, requiredTotal: 4, settled: false });
+});
