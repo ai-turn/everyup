@@ -169,6 +169,12 @@ current_env_value() {
     sed -n "s/^${env_name}=//p" | sed -n '1p'
 }
 
+# The name EveryUp shows for the container: project/service, as Docker labels it.
+otel_service_name() {
+  project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$1")
+  printf '%s' "${project:+$project/}$2"
+}
+
 append_option() {
   current=$1
   required=$2
@@ -212,7 +218,7 @@ write_service_override() {
     printf '      everyup-monitoring: {}\n'
     printf '    environment:\n'
     printf '      OTEL_SERVICE_NAME: '
-    yaml_quote "$service"
+    yaml_quote "$(otel_service_name "$container_id" "$service")"
     printf '\n'
     printf "      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://everyup-agent:4318'\n"
     printf "      OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf'\n"
@@ -279,6 +285,13 @@ preserve_other_overrides() {
       gsub(/\047/,"",name); keep=!(name in selected)
     }
     inside && keep {print}' "$targets_tmp" "$override_path" >> "$override_tmp"
+}
+
+# A Collector installed without API requests or metrics does not listen on 4318.
+# The app would keep running with every environment variable in place and no data.
+require_telemetry_gateway() {
+  [ "$(current_env_value "$agent_container" EVERYUP_TELEMETRY_GATEWAY_ENABLED)" != false ] ||
+    die "The Docker collector on this server does not receive app data. In EveryUp Web, add API requests to the collection scope and run the new install command first. No service was changed."
 }
 
 ensure_agent_resources() {
@@ -376,7 +389,7 @@ verify_instrumentation() {
     ids=$(managed_container_ids "$service")
     for container_id in $ids; do
       env_dump=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$container_id")
-      for expected in "OTEL_SERVICE_NAME=$service" 'OTEL_EXPORTER_OTLP_ENDPOINT=http://everyup-agent:4318' 'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf'; do
+      for expected in "OTEL_SERVICE_NAME=$(otel_service_name "$container_id" "$service")" 'OTEL_EXPORTER_OTLP_ENDPOINT=http://everyup-agent:4318' 'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf'; do
         printf '%s\n' "$env_dump" | grep -F -x "$expected" >/dev/null 2>&1 || {
           warn "OTLP environment is missing or incorrect in '$service'."
           return 1
@@ -487,6 +500,7 @@ apply_command() {
     report_status applying '' || die "EveryUp did not accept this plan. Generate a new plan in the Web UI. No service was changed."
     report_started=true
   fi
+  require_telemetry_gateway
   while IFS= read -r service; do
     assert_running_baseline "$service"
     if [ -n "$report_project" ]; then

@@ -11,6 +11,12 @@ export function enabledCapabilities(agent: Pick<ConnectedAgent, 'profile'>): Age
   return DATA_ORDER.filter((capability) => enabled.length === 0 || enabled.includes(capability));
 }
 
+/** 앱이 보내는 OTLP를 Docker Collector가 받는 수집 범위인지(백엔드 AgentProfile.ReceivesTelemetry와 같다). */
+export function receivesTelemetry(agent: Pick<ConnectedAgent, 'profile'>): boolean {
+  const enabled = enabledCapabilities(agent);
+  return enabled.includes('api') || enabled.includes('metrics');
+}
+
 export function capabilityState(status?: AgentCapabilityStatus): SetupState {
   if (!status) return 'waiting';
   return status.state === 'available' ? 'ready' : 'issue';

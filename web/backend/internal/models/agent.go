@@ -37,6 +37,11 @@ func DefaultAgentProfile() AgentProfile {
 	}
 }
 
+// ReceivesTelemetry reports whether the installed Collector listens on 4318 for app data.
+func (p AgentProfile) ReceivesTelemetry() bool {
+	return p.Has(AgentCapabilityAPI) || p.Has(AgentCapabilityMetrics)
+}
+
 func (p AgentProfile) Has(capability string) bool {
 	for _, enabled := range p.Capabilities {
 		if enabled == capability {
