@@ -6,7 +6,7 @@ import { ConnectionAddressField } from '../../services/components/ConnectionAddr
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { InfrastructureResourceSetup } from '../../../services/api';
-import { DOCKER_RUN_COMMAND, dockerCollectorConfig, linuxInstallCommand, windowsInstallCommand } from '../collectorCommands';
+import { DOCKER_RUN_COMMAND, INSTALL_QUESTIONS, dockerCollectorConfig, linuxInstallCommand, windowsInstallCommand } from '../collectorCommands';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 
 type RunMode = 'linux' | 'windows' | 'docker';
@@ -98,8 +98,8 @@ export function InfrastructureCollectorSetupResult({
         path={`/infrastructure-resources/${setup.id}/setup-status`}
         expected={['infrastructure']}
         note={installer ? '명령이 끝나면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.' : 'OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.'}
-        questions={['OpenTelemetry Collector가 실행 중인가요?', 'OpenTelemetry Collector가 있는 서버에서 EveryUp에 연결되나요?']}
-        check={{ endpoint: address.endpoint, apiKey: setup.apiKey }}
+        questions={installer ? INSTALL_QUESTIONS : ['실행 명령이 오류 없이 끝났나요?', 'everyup-collector 컨테이너가 실행 중인가요?', '그 서버에서 EveryUp 주소에 접속되나요?']}
+        check={{ endpoint: address.endpoint, apiKey: setup.apiKey, os: mode === 'windows' ? 'windows' : 'unix' }}
       />
     </div>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-4">

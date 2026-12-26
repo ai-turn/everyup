@@ -12,7 +12,7 @@ export interface SystemInfo {
   cpu: { cores: number; usage: number };
   memory: { total: number; used: number; usage: number };
   disk: { total: number; used: number; usage: number; readSpeed: number; writeSpeed: number };
-  network: { in: number; out: number }; // MB/s
+  network: { in: number | null; out: number | null }; // MB/s. 잴 수 없으면 null이다.
 }
 
 export interface SystemMetricPoint {
@@ -20,8 +20,8 @@ export interface SystemMetricPoint {
   cpu: number;
   memUsage: number;
   diskUsage: number;
-  netIn: number;
-  netOut: number;
+  netIn: number | null;
+  netOut: number | null;
   loadAverage?: number;
   swapUsed?: number;
   diskMount?: string;

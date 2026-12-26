@@ -12,3 +12,12 @@ it('names the drive and the page file on Windows and shows no load', () => {
 it('names the mount, swap and load on Linux', () => {
   expect(captions({ diskMount: '/', swapUsed: 0, loadAverage: 0.5 })).toEqual(['load 0.50', '스왑 0 B', '마운트 /']);
 });
+
+it('leaves network samples that could not be measured out instead of drawing 0', () => {
+  const point = { cpu: 1, memUsage: 1, diskUsage: 1 };
+  const [, , , network] = historyToCharts({ range: '1h', points: [
+    { ...point, timestamp: new Date(Date.now() - 60_000).toISOString(), netIn: null, netOut: null },
+    { ...point, timestamp: new Date().toISOString(), netIn: 2, netOut: 0 },
+  ] });
+  expect(network.data.map(({ netIn, netOut }) => [netIn, netOut])).toEqual([[undefined, undefined], [2, 0]]);
+});

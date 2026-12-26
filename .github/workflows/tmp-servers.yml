@@ -1,0 +1,20 @@
+name: TMP linux servers
+on:
+  push:
+    branches: ['tmp/linux-*']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ${{ contains(matrix.suite, 'arm') && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [host-main,host-rootless]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@v6
+        with: { go-version-file: web/backend/go.mod, cache-dependency-path: web/backend/go.sum }
+      - run: cd web/backend && CGO_ENABLED=0 go build -o /tmp/everyup ./cmd/server && go test ./internal/api/handlers/ -run 'Installer' -v
+      - run: SUITE=${{ matrix.suite }} python3 -u .github/tmp/${{ startsWith(matrix.suite, 'host') && 'hostvals' || startsWith(matrix.suite, 'net') && 'net' || contains(matrix.suite, 'logs2') && 'logs2' || contains(matrix.suite, 'logs') && 'logs' || 'infra' }}.py

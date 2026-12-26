@@ -1291,7 +1291,7 @@ function mockHostMetrics(id: string, endpoint: string) {
     netErrors: 0,
     netDrops: info.memory.usage > 70 && i % 24 === 0 ? 1 : 0,
     // 끝점이 현재 값(info)과 이어지게 — 차트는 마지막에 info를 덧붙인다.
-    netIn: info.network.in + Math.sin((i - 71) / 7), netOut: info.network.out + Math.sin((i - 71) / 9) * 0.4,
+    netIn: (info.network.in ?? 0) + Math.sin((i - 71) / 7), netOut: (info.network.out ?? 0) + Math.sin((i - 71) / 9) * 0.4,
   })) };
 }
 

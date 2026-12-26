@@ -78,7 +78,7 @@ export function AppTabPanel({ tab, app, range, token: refreshToken, traceId, onR
   return <>
     {refused && <div role="status" className="mb-heading flex items-start gap-2 surface-sunken px-4 py-3 type-body text-text">
       <TriangleAlert className="icon-lead text-attn-text" />
-      <p className="min-w-0 wrap-anywhere"><span className="type-label">{REJECTION_COPY[refused.reason].title}</span> <span className="text-text-muted">{REJECTION_COPY[refused.reason].action(signal)}</span></p>
+      <p className="min-w-0 wrap-anywhere"><span className="type-label">{REJECTION_COPY[refused.reason].title}</span> <span className="text-text-muted">{REJECTION_COPY[refused.reason].action(signal, serverLogs)}</span></p>
     </div>}
     {tab === 'logs' ? <DirectServiceLogsTab incidents={monitorIncidents(app.serverId, monitors)} observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} emptyState={waiting} />
       : tab === 'traces' ? <AppTraces app={app} range={range} token={token} />

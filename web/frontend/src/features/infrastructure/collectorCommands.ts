@@ -3,6 +3,9 @@
 /** Linux와 Windows의 패키지, Docker가 함께 쓰는 Collector 버전. 설치 스크립트(handlers/collector_install.sh·ps1)의 version과 같아야 한다. */
 export const COLLECTOR_VERSION = '0.167.0';
 
+/** 설치 명령으로 연결했는데 데이터가 오지 않을 때 확인할 것. 서비스 이름은 Linux와 Windows가 같다. */
+export const INSTALL_QUESTIONS = ['설치 명령이 끝나고 Done.이 표시됐나요?', 'otelcol-contrib 서비스가 실행 중인가요?', '그 서버에서 EveryUp 주소에 접속되나요?'];
+
 const quotable = (baseUrl: string) => baseUrl.trim().replace(/\/+$/, '').replace(/'/g, '%27');
 
 /** 앱 하나로 보낼 서버의 로그. 없으면 명령은 서버 자원을 보낸다. */

@@ -148,7 +148,8 @@ Compose로 실행한 컨테이너의 이름은 `프로젝트/서비스`입니다
 - **`EVERYUP_HOST_METRICS_ENABLED`** · 기본값 `true`\
   `/hostfs` 마운트에서 호스트 CPU·메모리·디스크·네트워크 수집
 - **`EVERYUP_HOST_METRICS_ROOT`** · 기본값 `/hostfs`\
-  호스트 파일시스템 마운트 위치(이 아래의 `/proc`를 읽음)
+  호스트 파일시스템 마운트 위치. CPU와 메모리는 이 아래의 `/proc`, 네트워크는 `/sys/class/net`에서 읽습니다.
+  본딩, 브리지, VLAN을 지나는 트래픽은 한 번만 더하고, 네트워크를 읽을 수 없으면 0이 아니라 빈 값으로 남깁니다.
 - **`EVERYUP_HOST_DISK_PATH`** · 기본값 `/hostfs`\
   디스크 사용량을 계산할 경로
 - **`EVERYUP_HOST_CPU_PERCENT`** · 기본값 `0`\

@@ -70,6 +70,31 @@ test('a data type left out is turned off in the environment and has no receipt r
   await expect(dialog.getByRole('region', { name: '데이터 수신 확인' }).getByRole('listitem')).toHaveCount(1);
 });
 
+test('a silent server connection asks about the command, the service and the address, not about an app', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(LOGS_TAB);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const app = page.getByRole('dialog', { name: '앱 연결' });
+  await app.getByLabel('앱 이름').fill('nginx');
+  await app.getByRole('button', { name: '로그 파일 · 시스템 로그', exact: true }).click();
+  await app.getByRole('button', { name: '연결', exact: true }).click();
+  const receipt = page.getByRole('region', { name: '데이터 수신 확인' });
+  const questions = ['설치 명령이 끝나고 Done.이 표시됐나요?', 'otelcol-contrib 서비스가 실행 중인가요?', '그 서버에서 EveryUp 주소에 접속되나요?'];
+  await expect(app.getByLabel('파일 경로')).toBeFocused();
+  await page.clock.fastForward(121_000);
+  await expect(app.locator('ol li')).toHaveText(questions);
+  await expect(app).not.toContainText('http/protobuf');
+  await page.goto('./servers/server_mock_staging_empty/infrastructure');
+  await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
+  await page.getByRole('dialog', { name: '인프라 연결' }).getByRole('button', { name: '연결', exact: true }).click();
+  await expect(receipt).toBeVisible();
+  await page.clock.fastForward(121_000);
+  await expect(receipt.locator('ol li')).toHaveText(questions);
+  await expect(receipt).not.toContainText('http/protobuf');
+  await page.getByRole('button', { name: 'Docker', exact: true }).click();
+  await expect(receipt).toContainText('everyup-collector 컨테이너가 실행 중인가요?');
+});
+
 test('server logs need no data types and give one command once the log is named', async ({ page }) => {
   await page.goto(LOGS_TAB);
   await page.getByRole('button', { name: '앱 연결', exact: true }).click();

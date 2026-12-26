@@ -63,8 +63,9 @@ export function systemInfoToGauges(info: SystemInfo, history?: SystemMetricsHist
     },
   ];
 
-  const netIn = info.network?.in ?? 0;
-  const netOut = info.network?.out ?? 0;
+  const netIn = info.network?.in ?? null;
+  const netOut = info.network?.out ?? null;
+  if (netIn === null || netOut === null) return gauges;
   const total = netIn + netOut;
   const { value, unit } = formatThroughput(total);
 
@@ -119,16 +120,16 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
   // 네트워크는 1 MB/s를 넘지 않으면 KB/s로 그린다. MB/s 소수 둘째 자리로 반올림하면 한가한 호스트의 수 KB/s가 0이 되어 선이 바닥에 붙었다.
   const netMax = Math.max(0, ...points.flatMap((p) => [p.netIn || 0, p.netOut || 0]), currentInfo?.network?.in ?? 0, currentInfo?.network?.out ?? 0);
   const kb = netMax < 1;
-  const net = (mbPerSec: number) => kb ? oneDecimal(mbPerSec * 1024) : Math.round(mbPerSec * 100) / 100;
+  const net = (mbPerSec?: number | null) => mbPerSec == null ? undefined : kb ? oneDecimal(mbPerSec * 1024) : Math.round(mbPerSec * 100) / 100;
   // 소수 한 자리 — 목록(67.4%)과 차트의 "현재"가 같은 값으로 읽혀야 한다.
-  const row = (t: number, cpu: number, mem: number, disk: number, netIn: number, netOut: number) =>
+  const row = (t: number, cpu: number, mem: number, disk: number, netIn?: number | null, netOut?: number | null) =>
     ({ t, cpu: oneDecimal(cpu), memUsage: oneDecimal(mem), diskUsage: oneDecimal(disk), netIn: net(netIn), netOut: net(netOut) });
-  const data: ChartData['data'] = points.map((p) => row(new Date(p.timestamp).getTime(), p.cpu, p.memUsage, p.diskUsage, p.netIn || 0, p.netOut || 0));
+  const data: ChartData['data'] = points.map((p) => row(new Date(p.timestamp).getTime(), p.cpu, p.memUsage, p.diskUsage, p.netIn, p.netOut));
 
   // 지금 값을 끝에 붙여 차트의 "현재"가 목록과 같게 한다. 마지막 표본과 값이 같으면 붙이지 않는다:
   // 방향키로 시점을 옮길 때 같은 값을 두 번 읽었다.
   if (currentInfo) {
-    const current = row(now, currentInfo.cpu.usage, currentInfo.memory.usage, currentInfo.disk.usage, currentInfo.network?.in ?? 0, currentInfo.network?.out ?? 0);
+    const current = row(now, currentInfo.cpu.usage, currentInfo.memory.usage, currentInfo.disk.usage, currentInfo.network?.in, currentInfo.network?.out);
     const last = data[data.length - 1];
     const same = last && (['cpu', 'memUsage', 'diskUsage', 'netIn', 'netOut'] as const).every((key) => last[key] === current[key]);
     if (!same) data.push(current);

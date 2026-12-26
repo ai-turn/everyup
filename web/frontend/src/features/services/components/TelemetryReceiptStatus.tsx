@@ -5,7 +5,7 @@ import { CollectionStatusBadge, LoadErrorBanner, SecretBox, SegmentedControl } f
 import type { DirectSetupStatus, SignalReceipt } from '../../../services/api';
 import { useSetupStatus } from '../useSetupStatus';
 import { useConnectionAddress } from '../useConnectionAddress';
-import { REJECTION_COPY, UNIDENTIFIED_COPY } from '../rejectionCopy';
+import { COLLECTOR_MISSING_KEY, REJECTION_COPY, UNIDENTIFIED_COPY } from '../rejectionCopy';
 import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
 import { OS_OPTIONS, checkCommand, type SetupOs } from '../../telemetry/appSetups';
 import { lastReceipt, receiptState } from '../../telemetry/signals';
@@ -79,15 +79,15 @@ export interface CheckContext { endpoint?: string; apiKey?: string; os?: SetupOs
 
 const APP_QUESTIONS = ['환경 변수를 넣은 뒤 앱을 다시 시작했나요?', '앱에 요청을 보냈나요?', '앱이 있는 서버에서 EveryUp에 연결되나요?'];
 
-function NothingArrived({ questions, signal, check }: { questions: string[]; signal: string; check: CheckContext }) {
+function NothingArrived({ questions, signal, check }: { questions?: string[]; signal: string; check: CheckContext }) {
   const address = useConnectionAddress();
   const [picked, setPicked] = useState<SetupOs>('unix');
   const os = check.os ?? picked;
   const endpoint = check.endpoint || address.endpoint;
   return <div role="status" className="space-y-label border-t border-border pt-3 type-body text-text">
     <p className="flex items-start gap-1.5 type-label"><TriangleAlert className="icon-lead text-attn-text" />2분이 지나도 데이터가 오지 않습니다</p>
-    <ol className="list-decimal space-y-intra pl-5">{questions.map(question => <li key={question}>{question}</li>)}</ol>
-    <p className="text-text-muted">연결은 이 명령으로 확인하세요. 200이 나오면 주소와 API Key는 맞으니, 프로토콜이 http/protobuf인지 확인하세요.</p>
+    <ol className="list-decimal space-y-intra pl-5">{(questions ?? APP_QUESTIONS).map(question => <li key={question}>{question}</li>)}</ol>
+    <p className="text-text-muted">연결은 이 명령으로 확인하세요. {questions ? '200이 나오면 주소와 API Key는 맞습니다.' : '200이 나오면 주소와 API Key는 맞으니, 프로토콜이 http/protobuf인지 확인하세요.'}</p>
     {!check.os && <SegmentedControl options={OS_OPTIONS} value={os} onChange={setPicked} ariaLabel="확인 명령의 운영체제" />}
     {endpoint && <SecretBox value={checkCommand({ endpoint, apiKey: check.apiKey, signal, os })} label="확인 명령" toastMessage="확인 명령을 복사했습니다" />}
   </div>;
@@ -97,7 +97,7 @@ function NothingArrived({ questions, signal, check }: { questions: string[]; sig
  * 직접 연결(앱, OpenTelemetry Collector)의 수신 확인. 무엇이 왔는지, 거절했다면 이유와 할 일, 2분이 지나도 오지 않으면 확인할 것을 보인다.
  * 누가 보냈는지 모르는 거절(키가 틀리거나 없음)은 이 앱에서 온 것이 하나도 없을 때만 보인다. 서버가 관리자에게만 보낸다.
  */
-export function TelemetryReceiptStatus({ path, expected, hints, note, heading, since, questions = APP_QUESTIONS, check = {}, onReceived, enableAction }: {
+export function TelemetryReceiptStatus({ path, expected, hints, note, heading, since, questions, check = {}, onReceived, enableAction }: {
   path: string;
   expected: string[];
   hints?: Record<string, string>;
@@ -105,6 +105,7 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
   heading?: 'h3' | 'h4' | null;
   /** 기다리기 시작한 시각(앱을 만든 시각). 없으면 화면을 연 때다. */
   since?: string;
+  /** 서버의 OpenTelemetry Collector가 보내는 연결(서버 로그, 인프라)에서 확인할 것. 없으면 앱이 보내는 연결이고, 환경 변수와 프로토콜을 말한다. */
   questions?: string[];
   check?: CheckContext;
   /** 기다리던 데이터의 첫 수신. 데이터마다 한 번이다. */
@@ -124,10 +125,12 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
     seen.current = received;
   }, [data, received, onReceived]);
 
+  // 서버 로그로 연결한 앱도 로그가 아닌 데이터는 앱이 보낸다.
+  const fromCollector = (signal: string) => Boolean(questions) && (signal === 'logs' || expected[0] === 'infrastructure');
   const rejections = data?.rejections ?? [];
   const notes = Object.fromEntries(rejections.map(({ signal, reason, at }) => {
     const copy = REJECTION_COPY[reason];
-    return [signal, <Problem key={signal} title={copy.title} at={at} action={reason === 'signal_off' && enableAction?.(signal)}>{copy.action(signal)}</Problem>];
+    return [signal, <Problem key={signal} title={copy.title} at={at} action={reason === 'signal_off' && enableAction?.(signal)}>{copy.action(signal, fromCollector(signal))}</Problem>];
   }));
   // 받지 않는 데이터(꺼진 신호, 인프라에 온 로그)가 오면 그 데이터의 줄을 더한다.
   const extra = rejections.map(({ signal }) => signal).filter(signal => !expected.includes(signal));
@@ -135,7 +138,7 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
   return <ReceiptPanel signals={data?.signals ?? []} expected={expected} error={error} note={note} heading={heading} hints={hints} notes={notes}>
     {extra.length > 0 && <ul className="space-y-label type-body">{extra.map(signal => <li key={signal} className="space-y-intra"><p className="text-text">{labels[signal] ?? signal}</p>{notes[signal]}</li>)}</ul>}
     {strangers.length > 0 && <ul className="space-y-label type-body">{strangers.map(({ source, reason, at }) => <li key={source}>
-      <Problem at={at} title={`${source}에서 온 데이터를 받지 않았습니다`}>{UNIDENTIFIED_COPY[reason]}</Problem>
+      <Problem at={at} title={`${source}에서 온 데이터를 받지 않았습니다`}>{questions && reason === 'missing_key' ? COLLECTOR_MISSING_KEY : UNIDENTIFIED_COPY[reason]}</Problem>
     </li>)}</ul>}
     {data && late && nothing && rejections.length === 0 && <NothingArrived questions={questions} signal={expected[0] === 'infrastructure' ? 'metrics' : expected[0]} check={check} />}
   </ReceiptPanel>;

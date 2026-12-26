@@ -1,4 +1,4 @@
-import type { LogSources } from '../infrastructure/collectorCommands';
+import { INSTALL_QUESTIONS, type LogSources } from '../infrastructure/collectorCommands';
 
 export type LogOs = 'linux' | 'windows';
 export type LogKind = LogSources['kind'];
@@ -15,7 +15,7 @@ export const LOG_ENCODINGS = [{ value: 'utf-8', label: 'UTF-8' }, { value: 'euc-
 /** 서버 로그로 연결한 앱의 수신 확인에 보일 말. */
 export const SERVER_LOG_RECEIPTS = {
   logHint: '명령을 실행한 뒤에 기록된 로그부터 수집합니다.',
-  questions: ['명령의 마지막 줄에 Done.이 표시됐나요?', '명령을 실행한 뒤에 새 로그가 기록됐나요?', '로그가 있는 서버에서 EveryUp에 연결되나요?'],
+  questions: INSTALL_QUESTIONS,
 };
 
 /** 한 줄에 하나씩 적은 이름. */

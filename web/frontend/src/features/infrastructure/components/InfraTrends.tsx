@@ -268,7 +268,7 @@ function TrendCard({
           <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single ? peaks : endLabels} spans={gap ? [gap] : []} />
           </div>
           <ChartKeyboardReadout>
-            {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
+            {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${kbdPoint[s.key] === undefined ? '값 없음' : withUnit(formatMetricValue(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
           </ChartKeyboardReadout>
         </div>
       )}

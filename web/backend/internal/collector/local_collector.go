@@ -99,7 +99,7 @@ func (c *LocalCollector) Collect() (*models.SystemMetric, error) {
 	}
 
 	// Network I/O delta
-	var netInSpeed, netOutSpeed float64
+	var netInSpeed, netOutSpeed *float64
 	netCounters, err := gopsnet.IOCounters(true)
 	if err == nil && len(netCounters) > 0 {
 		received, sent := networkTotals(netCounters, localInterfaceLinks())
@@ -107,8 +107,8 @@ func (c *LocalCollector) Collect() (*models.SystemMetric, error) {
 		if !c.prevTime.IsZero() && received >= c.prevNetIn && sent >= c.prevNetOut {
 			elapsed := now.Sub(c.prevTime).Seconds()
 			if elapsed > 0 {
-				netInSpeed = roundMBs(received-c.prevNetIn, elapsed)
-				netOutSpeed = roundMBs(sent-c.prevNetOut, elapsed)
+				in, out := roundMBs(received-c.prevNetIn, elapsed), roundMBs(sent-c.prevNetOut, elapsed)
+				netInSpeed, netOutSpeed = &in, &out
 			}
 		}
 		c.prevNetIn, c.prevNetOut = received, sent

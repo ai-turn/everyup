@@ -50,8 +50,8 @@ export interface ChartData {
   caption?: { text: string; warning?: boolean; code?: string }[];
   /** 이 데이터를 조회한 시간 창(epoch ms). 차트의 X축 도메인이다. */
   window?: [number, number];
-  /** 행마다 `t`(epoch ms) + 시리즈 key별 값. */
-  data: ({ t: number } & Record<string, number>)[];
+  /** 행마다 `t`(epoch ms) + 시리즈 key별 값. 재지 못한 값은 undefined이고 선이 끊긴다. */
+  data: ({ t: number } & Record<string, number | undefined>)[];
   series: ChartSeries[];
 }
 

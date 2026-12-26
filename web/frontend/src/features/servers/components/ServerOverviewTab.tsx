@@ -70,9 +70,11 @@ function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | nul
 function networkCard(to: string, chart: ChartData | undefined, info: SystemInfo | null | undefined, failed: boolean): MetricCard {
   const card = { key: 'network', label: '네트워크 수신', to };
   if (!info?.network) return { ...card, value: '-', detail: failed ? '확인 불가' : info === undefined ? '불러오는 중' : '아직 수집한 값 없음' };
+  // Docker Collector가 서버의 어댑터를 읽지 못했거나 아직 두 번 재지 못했다. 0으로 보이면 트래픽이 없는 서버로 읽힌다.
+  if (info.network.in === null || info.network.out === null) return { ...card, value: '-', detail: '수집한 값 없음' };
   const received = formatThroughput(info.network.in);
   const sent = formatThroughput(info.network.out);
-  const most = (key: string) => chart ? withUnit(formatMetricValue(Math.max(...chart.data.map((point) => Number(point[key])))), chart.unit) : '';
+  const most = (key: string) => chart ? withUnit(formatMetricValue(Math.max(0, ...chart.data.map((point) => point[key] ?? 0))), chart.unit) : '';
   return { ...card, ...received, detail: `송신 ${withUnit(sent.value, sent.unit)}`, trend: chart && networkTrend(chart), peak: chart && `최고 수신 ${most('netIn')}, 송신 ${most('netOut')}` };
 }
 
