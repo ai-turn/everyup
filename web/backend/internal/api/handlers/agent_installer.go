@@ -129,6 +129,9 @@ func normalizeAgentBaseURL(value string) (string, error) {
 // OBI also attaches to every child of a process it already traces, so excluding the Collector has no
 // effect unless its parents (containerd-shim, systemd) are excluded too. Probes on Docker itself would
 // show nothing, and Docker then cannot stop the observer in time.
+//
+// The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents and
+// the like stay out.
 const obiConfig = `      discovery:
         instrument:
           - exe_path: "*"
@@ -140,6 +143,20 @@ const obiConfig = `      discovery:
           - exe_path: "*/docker-proxy"
           - exe_path: "*/systemd"
         exclude_otel_instrumented_services: true
+      otel_traces_export:
+        instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
+      attributes:
+        select:
+          traces:
+            exclude:
+              - url.query
+              - user_agent.original
+              - network.peer.address
+              - network.peer.port
+              - network.protocol.version
+              - http.request.method_original
+              - db.query.summary
+              - dns.question.name
 `
 
 // ebpfSupported is false when the installer found that the server's kernel cannot run the eBPF
@@ -204,11 +221,16 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
 	if automaticTracing {
 		compose.WriteString(`
   everyup-ebpf:
-    image: otel/ebpf-instrument:v0.7.1
+    image: otel/ebpf-instrument:v1.0.1
     container_name: everyup-ebpf
     restart: unless-stopped
     privileged: true
     pid: "host"
+    # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
+    tmpfs:
+      - /sys/kernel/security
+    volumes:
+      - /dev/null:/sys/kernel/security/lockdown:ro
     networks:
       everyup-monitoring: {}
     depends_on:

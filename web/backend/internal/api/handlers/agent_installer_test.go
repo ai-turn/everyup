@@ -186,3 +186,11 @@ func TestBuildAgentComposeKeepsObserverOffTheCollectorAndDocker(t *testing.T) {
 		t.Fatal("the observer service does not change with its configuration")
 	}
 }
+
+// With an empty lockdown file OBI never writes to the memory of the apps it observes.
+func TestBuildAgentComposeKeepsObserverFromWritingToApps(t *testing.T) {
+	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", models.DefaultAgentProfile(), true)
+	if !strings.Contains(compose, "    tmpfs:\n      - /sys/kernel/security\n    volumes:\n      - /dev/null:/sys/kernel/security/lockdown:ro\n") {
+		t.Fatal("the observer does not see an empty lockdown file")
+	}
+}
