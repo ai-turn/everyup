@@ -10,10 +10,8 @@ import { api } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { CircleAlert, LoaderCircle, SearchX } from 'lucide-react';
 
-// 찾지 못한 대상의 종류. 옛 주소가 무엇을 가리켰는지 말한다.
-const MISSING_TITLE: Record<ServerCapability, string> = {
-  uptime: '업타임 모니터를 찾을 수 없습니다', infrastructure: '인프라 리소스를 찾을 수 없습니다', logs: '앱을 찾을 수 없습니다', api: '앱을 찾을 수 없습니다', metrics: '앱을 찾을 수 없습니다',
-};
+// 옛 주소가 가리킨 대상의 종류(목적어).
+const TARGET: Record<ServerCapability, string> = { uptime: '업타임 모니터를', infrastructure: '인프라를', logs: '앱을', api: '앱을', metrics: '앱을' };
 
 const LOOKUPS: LegacyLookups = {
   target: (kind, id) => kind === 'uptime' ? api.getUptimeMonitor(id)
@@ -49,17 +47,17 @@ export function LegacyTargetRedirect({ kind }: { kind: ServerCapability }) {
   if (result === 'missing') {
     return (
       // 알림 링크로 왔다면 대상은 없어도 장애는 개요에 있을 수 있다.
-      <EmptyState icon={SearchX} title={MISSING_TITLE[kind]} description="삭제되었거나 주소가 잘못되었습니다. 서버 목록에서 찾아보세요." headingLevel="h1">
+      <EmptyState icon={SearchX} title={`${TARGET[kind]} 찾을 수 없습니다`} description="삭제되었거나 주소가 잘못되었습니다. 서버 목록에서 찾아보세요." headingLevel="h1">
         <div className="flex flex-wrap justify-center gap-2">
           <ButtonLink to={SERVERS_PATH}>서버 목록 보기</ButtonLink>
-          <ButtonLink variant="secondary" to="/#attention">개요에서 현재 장애 보기</ButtonLink>
+          <ButtonLink variant="secondary" to="/#attention">진행 중 장애 보기</ButtonLink>
         </div>
       </EmptyState>
     );
   }
   if (result) {
     return (
-      <EmptyState icon={CircleAlert} title="대상을 불러오지 못했습니다" description={result.error} headingLevel="h1"
+      <EmptyState icon={CircleAlert} title={`${TARGET[kind]} 불러오지 못했습니다`} description={result.error} headingLevel="h1"
         action={{ label: '다시 시도', onClick: () => { setResult(null); setAttempt((value) => value + 1); } }} />
     );
   }

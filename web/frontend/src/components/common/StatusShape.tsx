@@ -3,7 +3,7 @@ import type { StatusMark, StatusTone } from './statusTone';
 
 // G안의 상태 표시: 색만이 아니라 모양으로도 갈린다(장애 네모, 확인 필요 세모, 정상 동그라미, 대기 점선 동그라미).
 // 색각이상이나 흑백 인쇄에서도 장애와 정상을 가린다. 색은 채움 토큰(crit·attn·ok·wait)이다.
-// mark는 대기·정상 칸 안의 다른 사정이다: 일시정지 두 막대, 점검 빗금 네모(90일 띠의 점검 칸), 회복 초록 고리.
+// mark는 대기·정상 칸 안의 다른 사정이다: 일시정지 두 막대, 점검 빗금 네모(90일 띠의 점검 칸), 복구 초록 고리.
 // muted는 개수 0인 필터처럼 그 상태가 지금 없다는 표시다. 모양은 그대로 두고 색만 흐린 글자색으로 뺀다.
 export function StatusShape({ tone, mark, muted, label, size = 10 }: { tone: StatusTone; mark?: StatusMark; muted?: boolean; label?: string; size?: 8 | 10 }) {
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };

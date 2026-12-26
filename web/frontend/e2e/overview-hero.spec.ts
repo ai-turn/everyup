@@ -25,7 +25,7 @@ test('an outage makes its monitor the hero: no response, since when, a labelled 
   const card = hero(page);
   await expect(card.getByRole('heading', { name: 'Public API 체크 응답 시간' })).toBeVisible();
   await expect(card.locator('[data-hero-value]')).toHaveText('응답 없음');
-  await expect(card).toContainText(/\d{2}:\d{2}부터 6분째, 직전 230\s?ms/);
+  await expect(card).toContainText(/\d{2}:\d{2}부터 6분째, 장애 직전 230\s?ms/);
   await expect(card.locator('[data-chart-label]').filter({ hasText: /^장애$/ })).toBeVisible();
   // 선 끝 이름표: 주인공과 비교 선(다른 모니터)
   await expect(card.locator('[data-chart-label]').filter({ hasText: 'Database' })).toBeVisible();
@@ -50,7 +50,7 @@ test('all healthy: the lowest 90-day monitor is the hero with its latest value a
   await expect(card.locator('[data-hero-value]')).toHaveText('300 ms');
   await expect(card).toContainText('1시간 평균 200 ms');
   // 90일을 채우지 못한 값은 며칠의 기록인지 함께 말한다.
-  await expect(page.getByRole('region', { name: '요약' })).toContainText(/Database · .*기록 8\/90일/);
+  await expect(page.getByRole('region', { name: '요약' })).toContainText(/Database · .*90일 중 8일 기록/);
 });
 
 test('too few checks, paused-only and no monitors each say why instead of drawing', async ({ page }) => {

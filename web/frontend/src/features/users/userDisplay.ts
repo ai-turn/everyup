@@ -10,8 +10,8 @@ export const roleLabel = (role: string | undefined) => ROLE_LABEL[role === 'admi
 
 /** 역할 설명의 단일 출처. 역할을 고르는 자리(초대, 역할 바꾸기)에서만 보인다. */
 export const ROLE_DESCRIPTION: Record<UserRole, string> = {
-  viewer: '캡처된 바디를 포함해 모니터링 화면을 보고 장애를 확인합니다. 설정은 바꿀 수 없습니다.',
-  admin: '모든 설정을 바꾸고 사용자와 API 토큰을 관리합니다.',
+  viewer: '모니터링 화면과 요청·응답 바디를 보고 장애를 확인 처리할 수 있습니다. 설정은 바꿀 수 없습니다.',
+  admin: '모든 설정을 바꾸고 사용자와 API 토큰을 관리할 수 있습니다.',
 };
 
 /**
@@ -86,7 +86,7 @@ export function linkCopy(link: UserLink, appUrl = openAppUrl()) {
 export function loginInfoCopy({ user, temporary_password, login_url }: InviteResult, appUrl = openAppUrl()) {
   const address = login_url || appUrl;
   return {
-    text: `접속 주소: ${address}\n이메일: ${user.username}\n임시 비밀번호: ${temporary_password ?? ''}`,
+    text: `접속 주소: ${address}\n로그인 ID: ${user.username}\n임시 비밀번호: ${temporary_password ?? ''}`,
     noun: '로그인 정보', label: '로그인 정보 복사', localOnly: isLoopbackHost(new URL(address).hostname),
   };
 }

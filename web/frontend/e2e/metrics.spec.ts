@@ -12,7 +12,7 @@ test('the metric judgement links its value and threshold to the chart', async ({
   await page.keyboard.press('Enter');
   const card = board.locator('[data-layout-card]').filter({ has: page.getByRole('heading', { name: '프로세스 메모리 사용량', exact: true }) }).first();
   await expect(card).toBeFocused();
-  await expect(card.getByText('임계값 초과', { exact: true })).toBeVisible();
+  await expect(card.getByText('기준 초과', { exact: true })).toBeVisible();
   await expect(board.locator('[data-layout-card]').getByText('기준 미설정', { exact: true })).toHaveCount(0);
 });
 
@@ -26,9 +26,9 @@ test('the server metrics tab shows every target, narrows to one in the address a
   await expect(board.getByRole('heading', { level: 2, name: 'db/pgbouncer', exact: true })).toBeVisible();
   await expect(board.getByRole('button', { name: '처리 중인 요청 상세 보기', exact: true })).toBeVisible();
   await expect(board.getByRole('table')).toHaveCount(0);
-  await expect(board.getByRole('status').filter({ hasText: /^\d+개 임계값 초과$/ })).toBeVisible();
-  // 지표가 12개 이하라 검색창이 없다.
-  await expect(page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' })).toHaveCount(0);
+  await expect(board.getByRole('status').filter({ hasText: /^기준 초과 \d+개$/ })).toBeVisible();
+  // 메트릭이 12개 이하라 검색창이 없다.
+  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
 
   // 대상 하나로 좁히면 주소에 남고 기간은 그대로다.
   await pickMetricTarget(page, 'catalog-worker · 앱');
@@ -43,7 +43,7 @@ test('the server metrics tab shows every target, narrows to one in the address a
   await expect(page).toHaveURL(/[?&]metric=http\.server\.request\.duration(&|$)/);
   // 원래 OTel 이름은 대화 상자 머리의 부제(mono)에 한 번 보인다.
   await expect(dialog.getByText('http.server.request.duration', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('선택한 시리즈의 값 분포', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page).not.toHaveURL(/metric=/);
@@ -76,7 +76,7 @@ test('metric names and chart have independent HTTP failure states', async ({ pag
   await page.goto(`${API_URL}servers/server-1/metrics/metrics-service`);
   const namesError = page.getByRole('heading', { name: '메트릭 목록을 불러오지 못했습니다' });
   await expect(namesError).toBeVisible();
-  await expect(page.getByText('수신한 메트릭이 없습니다', { exact: false })).toHaveCount(0);
+  await expect(page.getByText('아직 수집된 메트릭이 없습니다', { exact: false })).toHaveCount(0);
   state.failures.delete('/observed-services/metrics-service/otel-metrics/health');
   await namesError.locator('..').getByRole('button', { name: '다시 시도' }).click();
   const memory = page.locator('section').filter({ has: page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true }) }).last();
@@ -108,12 +108,12 @@ test('histogram distribution failure is explicit and retries without hiding the 
   const state = await metricsFixture(page);
   state.failures.add('/observed-services/metrics-service/otel-metrics/quantiles');
   await page.goto(`${API_URL}servers/server-1/metrics/metrics-service?metric=http.server.request.duration`);
-  await expect(page.getByText('선택한 시리즈의 기간 분포를 불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(page.getByText('선택한 시리즈의 값 분포를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(page.getByRole('dialog').locator('.recharts-wrapper')).toBeVisible();
   state.failures.clear();
-  await page.getByRole('button', { name: '분포 다시 시도' }).click();
-  await expect(page.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
-  await expect(page.getByText('선택한 시리즈의 기간 분포를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '값 분포 다시 불러오기' }).click();
+  await expect(page.getByText('선택한 시리즈의 값 분포', { exact: true })).toBeVisible();
+  await expect(page.getByText('선택한 시리즈의 값 분포를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
 });
 
 // 데모: payments-api 서버에는 메트릭 앱이 없다(SCENARIOS.md).

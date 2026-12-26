@@ -41,7 +41,7 @@ export function LogIngestLevels(source: Source) {
         : await api.setAgentServiceLogFilter(agentId!, serviceKey!, draft);
       setSaved((r?.levels ?? []) as LogLevel[]);
       setDraft(null);
-      toast.success('수집 레벨을 저장했습니다');
+      toast.success('로그 수집 레벨을 저장했습니다');
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -84,7 +84,7 @@ export function LogIngestLevels(source: Source) {
       {/* 여러 개를 고르는 칸은 체크박스다(DESIGN.md §4.1 다중 선택). 강조색 채움은 저장 한 곳에만 쓴다: 고른 레벨까지
           채우면 저장과 같은 모양이라 무엇이 주 버튼인지 읽히지 않았다(디자인 점검 K). 고른 칸은 체크와 3:1 중립 선이 말한다(선택은 강조색이 아니다, §1.4). */}
       <fieldset className="flex flex-wrap gap-1.5">
-        <legend className="sr-only">수집할 로그 레벨</legend>
+        <legend className="sr-only">로그 수집 레벨</legend>
         {LEVELS.map(l => (
           <label key={l} className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-border px-3 font-mono text-xs text-text-muted transition-colors hover:border-border-strong hover:text-text has-checked:border-control has-checked:bg-raised has-checked:text-text max-sm:h-11">
             <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={draft.includes(l)}

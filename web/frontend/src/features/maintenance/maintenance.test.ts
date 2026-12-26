@@ -36,17 +36,17 @@ describe('maintenance text', () => {
     const occurrence = { startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4) };
     expect(stateLine({ state: 'active', occurrence }, now)).toBe('진행 중, 02:00부터 (남은 시간 1시간 12분)');
     expect(stateLine({ state: 'active', occurrence }, Date.parse(occurrence.endsAt) - 30_000)).toBe('진행 중, 02:00부터 (곧 끝남)');
-    expect(stateLine({ state: 'upcoming', occurrence: { startsAt: local(2026, 12, 7, 3), endsAt: local(2026, 12, 7, 3, 30) } }, now)).toBe('다음 12월 7일 03:00');
+    expect(stateLine({ state: 'upcoming', occurrence: { startsAt: local(2026, 12, 7, 3), endsAt: local(2026, 12, 7, 3, 30) } }, now)).toBe('12월 7일 03:00 시작');
   });
 
   it('says that deleting a weekly window ends every run, and what comes after ending one', () => {
     const weekly = { repeat: 'weekly' as const, weekdays: [0] };
-    expect(deleteLead({ ...weekly, state: 'upcoming' })).toBe('매주 일요일 점검이 모두 없어집니다. ');
-    expect(deleteLead({ ...weekly, state: 'active' })).toBe('진행 중인 점검이 지금 끝나고, 매주 일요일 점검이 모두 없어집니다. 이번 점검만 끝내려면 지금 끝내기를 쓰세요. ');
+    expect(deleteLead({ ...weekly, state: 'upcoming' })).toBe('앞으로의 반복 일정도 모두 삭제됩니다. ');
+    expect(deleteLead({ ...weekly, state: 'active' })).toBe("진행 중인 점검이 바로 끝나고 앞으로의 반복 일정도 모두 삭제됩니다. 이번 점검만 끝내려면 더보기에서 '지금 끝내기'를 선택하세요. ");
     expect(deleteLead({ repeat: 'once', weekdays: [], state: 'active' })).toBe('진행 중인 점검이 지금 끝납니다. ');
     expect(deleteLead({ ...weekly, state: 'past' })).toBe('');
     const occurrence = { startsAt: local(2026, 12, 27, 2), endsAt: local(2026, 12, 27, 4) };
-    expect(endedMessage({ state: 'upcoming', occurrence })).toBe('점검을 끝냈습니다. 다음 점검은 12월 27일 02:00에 시작합니다');
+    expect(endedMessage({ state: 'upcoming', occurrence })).toBe('점검을 끝냈습니다. 다음 점검은 12월 27일 02:00에 시작합니다.');
     expect(endedMessage({ state: 'past', occurrence })).toBe('점검을 끝냈습니다');
   });
 
@@ -56,7 +56,7 @@ describe('maintenance text', () => {
     expect(targetLines({ targets: monitors, suppressAlerts: true })).toEqual(['결제 API, 알림 서버', '모니터 2개의 알림 끔']);
     expect(targetLines({ targets: [server], suppressAlerts: true })).toEqual(['web-01 (서버)', '서버의 모든 알림 끔']);
     expect(targetLines({ targets: [server, monitors[0]], suppressAlerts: true })).toEqual(['web-01 (서버), 결제 API', '서버의 모든 알림, 모니터 1개의 알림 끔']);
-    expect(targetLines({ targets: [server], suppressAlerts: false })).toEqual(['web-01 (서버)', '알림 보냄']);
+    expect(targetLines({ targets: [server], suppressAlerts: false })).toEqual(['web-01 (서버)', '알림 켜짐']);
   });
 
   it('spells out the alerts a server silences in the dialog', () => {
@@ -87,7 +87,7 @@ describe('maintenance text', () => {
     const day = run(local(2026, 11, 30, 2), local(2026, 11, 30, 4));
     expect(maintenanceDayLines([day], { checks: 288, success: 288 })).toEqual(['점검 02:00 ~ 04:00, DB 엔진 업그레이드', '그 밖의 시간 정상 288/288']);
     expect(maintenanceDayLines([day], { checks: 1440, success: 1439, uptime: 1439 / 1440 * 100 })[1]).toBe('그 밖의 시간 업타임 99.93%');
-    expect(maintenanceDayLines([day], { maintenanceFailures: 4 })).toEqual(['점검 02:00 ~ 04:00, DB 엔진 업그레이드', '점검 중 실패 4회는 업타임에 세지 않음']);
+    expect(maintenanceDayLines([day], { maintenanceFailures: 4 })).toEqual(['점검 02:00 ~ 04:00, DB 엔진 업그레이드', '점검 중 실패 4회는 업타임 계산에서 제외']);
   });
 });
 
@@ -105,13 +105,13 @@ describe('maintenance draft', () => {
     const now = Date.parse(local(2026, 12, 2, 12));
     expect(validateDraft({ ...base, name: ' ', monitorIds: [] })).toEqual({ name: expect.any(String), targets: expect.any(String) });
     expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 4), endsAt: local(2026, 12, 2, 2) }, now)).toEqual({ end: expect.any(String) });
-    expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4) }, now).end).toMatch(/이미 끝난/);
+    expect(validateDraft({ ...base, startsAt: local(2026, 12, 2, 2), endsAt: local(2026, 12, 2, 4) }, now).end).toMatch(/이미 지난/);
     expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [], startTime: '03:00', endTime: '03:00' }, now)).toEqual({ weekdays: expect.any(String), end: expect.any(String) });
     expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '23:00', endTime: '01:00' }, now)).toEqual({});
     // 고칠 칸 하나만 짚고, 마침표 없이 할 일을 말한다.
-    expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '' }, now)).toEqual({ end: '종료를 입력하세요' });
-    expect(validateDraft({ ...base, startsAt: undefined }, now)).toEqual({ start: '시작을 입력하세요' });
-    expect(validateDraft({ ...base, startsAt: undefined, endsAt: undefined }, now)).toEqual({ start: '시작과 종료를 입력하세요' });
+    expect(validateDraft({ ...base, repeat: 'weekly', weekdays: [0], startTime: '03:00', endTime: '' }, now)).toEqual({ end: '종료 시각을 입력하세요' });
+    expect(validateDraft({ ...base, startsAt: undefined }, now)).toEqual({ start: '시작 시각을 입력하세요' });
+    expect(validateDraft({ ...base, startsAt: undefined, endsAt: undefined }, now)).toEqual({ start: '시작 시각과 종료 시각을 입력하세요' });
   });
 
   it('moves the end with the start and keeps the length', () => {

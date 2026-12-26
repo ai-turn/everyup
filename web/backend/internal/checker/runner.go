@@ -77,7 +77,7 @@ func (s *Scheduler) record(service *models.Service, result *CheckResult) {
 	}
 
 	// Evaluate endpoint alert rules after the incident is opened or resolved, so an alert sent on
-	// the check that opens the outage already links to it (확인하기). It decides itself whether
+	// the check that opens the outage already links to it (확인 처리). It decides itself whether
 	// maintenance silences the check.
 	if s.serviceEvaluator != nil {
 		s.serviceEvaluator.Evaluate(result.CheckedAt, service.ID, service.Name, result.StatusCode, result.ResponseTime, result.Status == models.CheckStatusSuccess, result.CertExpiresAt, result.ErrorMessage)

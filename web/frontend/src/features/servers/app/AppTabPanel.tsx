@@ -39,17 +39,17 @@ function useAppSetupStatus(appId: string, token: number) {
 
 /** 열린 탭의 본문. 앱이 그 데이터 유형을 받지 않으면 연결 안내(이 앱에 더하기)이고, 받으면 데이터 화면이다. */
 export function AppTabBody({ tab, connected, onConnect, ...panel }: PanelProps & { tab: AppTabItem; connected: boolean; onConnect: () => void }) {
-  if (!connected) return <NotConnected app={panel.app} token={panel.token} signal={tab.signal} onConnect={onConnect} />;
+  if (!connected) return <NotConnected app={panel.app} token={panel.token} tab={tab} onConnect={onConnect} />;
   return <AppTabPanel tab={tab.key} {...panel} />;
 }
 
-function NotConnected({ app, token, signal, onConnect }: { app: ObservedService; token: number; signal: TelemetrySignal; onConnect: () => void }) {
+function NotConnected({ app, token, tab: { signal, connect }, onConnect }: { app: ObservedService; token: number; tab: AppTabItem; onConnect: () => void }) {
   const target = SIGNAL_TARGET[signal];
   // 앱은 이미 보내고 있는데 받지 않는 경우다. 연결만 하면 되므로 그 사실을 말한다.
   const refused = useAppSetupStatus(app.id, token)?.rejections.some((item) => item.signal === signal);
   return (
     <ConnectPrompt target={target} title={`이 앱의 ${connectObject(target)} 연결하세요`}
-      description={refused ? `앱이 ${connectObject(target)} 보내고 있지만 받지 않도록 설정되어 있습니다.` : '이 앱의 API Key에 권한을 더합니다.'}>
+      description={refused ? `앱이 ${connectObject(target)} 보내고 있지만 받지 않도록 설정되어 있습니다.` : `${connect} 이 앱의 기존 API Key에 수집 권한을 추가합니다.`}>
       <AdminOnly><Button onClick={onConnect}><Plus />{connectAction(target)}</Button></AdminOnly>
     </ConnectPrompt>
   );
@@ -102,7 +102,7 @@ function AwaitingData({ lost, onRotateKey, receipts }: { lost: string; onRotateK
     <div className="space-y-heading">
       {receipts}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="type-body text-text-muted">{admin ? `${lost} 잃어버렸으면 API Key를 재발급해 다시 받으세요.` : `${lost} 잃어버렸으면 관리자에게 API Key 재발급을 요청하세요.`}</p>
+        <p className="type-body text-text-muted">{admin ? `${lost} 다시 보려면 API Key를 재발급하세요.` : `${lost} 다시 보려면 관리자에게 API Key 재발급을 요청하세요.`}</p>
         {admin && <Button variant="secondary" size="sm" onClick={onRotateKey}>API Key 재발급</Button>}
       </div>
     </div>

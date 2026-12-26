@@ -32,7 +32,7 @@ type WebhookPayload struct {
 	Metadata  map[string]interface{} `json:"metadata,omitempty"`
 	Time      time.Time              `json:"time"`             // RFC 3339
 	URL       string                 `json:"url,omitempty"`    // EveryUp page; needs EVERYUP_PUBLIC_URL
-	AckURL    string                 `json:"ackUrl,omitempty"` // login-required 확인하기 page; needs EVERYUP_PUBLIC_URL
+	AckURL    string                 `json:"ackUrl,omitempty"` // login-required 확인 처리 page; needs EVERYUP_PUBLIC_URL
 	Note      string                 `json:"note,omitempty"`   // "반복 2/6", "확인 알림"
 }
 

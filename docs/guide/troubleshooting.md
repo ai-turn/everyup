@@ -19,7 +19,7 @@ curl -fsS http://localhost:3001/api/v1/health
 **해결**:
 
 - `curl`이 성공하는데 브라우저에서만 안 열린다면 방화벽이나 보안 그룹에서 `3001` 포트를 여세요.
-- 컨테이너가 계속 재시작한다면 로그의 첫 오류를 확인하세요. 환경변수 값이 잘못된 경우가 많습니다.
+- 컨테이너가 계속 재시작한다면 로그의 첫 오류를 확인하세요. 환경 변수 값이 잘못된 경우가 많습니다.
   값은 [Web 설정](../reference/web)에서 확인할 수 있습니다.
 
 ## Compose 버전 오류로 설치가 멈춥니다 {#compose-version}
@@ -76,12 +76,12 @@ curl -fsS '<설치 명령에 있는 Web 주소>/api/v1/health'
 
 - 접속이 안 되면 대시보드 서버의 방화벽이나 보안 그룹에서 `3001` 포트(또는 리버스 프록시
   포트)를 여세요.
-- 명령에 들어 있는 주소가 `localhost`나 내부 전용 주소라면 Web을
-  [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)로 다시 시작한 뒤 설치 명령을 새로 만드세요.
+- 명령에 들어 있는 주소가 `localhost`나 내부 전용 주소라면
+  [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)을 설정하고 Web을 다시 시작한 뒤 설치 명령을 새로 만드세요.
 
 ## Docker Collector가 설치 대기에서 바뀌지 않습니다 {#not-collecting}
 
-**증상**: 설치는 끝났지만 **서버** 화면에서 그 서버가 **Docker Collector 설치 대기**에 머뭅니다.
+**증상**: 설치는 끝났지만 **서버** 화면에서 그 서버가 계속 **Docker Collector 설치 대기**로 표시됩니다.
 
 **확인** (모니터링할 서버에서):
 
@@ -111,7 +111,7 @@ sudo docker compose \
 
 **증상**: `everyup-agent` 로그에 `query docker socket … permission denied`가 보이고 컨테이너가 나타나지 않습니다.
 
-**해결**: 한 줄 설치기는 Docker 소켓의 group ID를 감지해 `EVERYUP_DOCKER_GID`를 자동으로
+**해결**: 한 줄 설치 스크립트는 Docker 소켓의 group ID를 감지해 `EVERYUP_DOCKER_GID`를 자동으로
 기록합니다. 수동 배포라면 이 값을 `stat -c '%g' /var/run/docker.sock` 결과로 설정하고
 `group_add`에 추가하세요. Docker가 SELinux를 쓰는 서버(`docker info`에 `selinux` 표시)에서는 `everyup-agent`에 `security_opt: ["label=disable"]`도
 필요합니다. 서버의 SELinux 설정은 바꾸지 않아도 됩니다. `user: "0:0"`은 잠깐 진단할 때만 사용하세요. 운영 환경에서 소켓 접근

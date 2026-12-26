@@ -17,7 +17,7 @@ export interface RepeatState {
   stopped?: 'acked' | 'max' | 'off' | 'maintenance';
 }
 
-/** 알림 메시지의 `확인하기` 링크가 여는 장애(업타임) 또는 규칙 위반(자원·API 요청). */
+/** 알림 메시지의 `확인 처리` 링크가 여는 장애(업타임) 또는 규칙 위반(자원·API 요청). */
 export interface IncidentView {
   /** "12"는 업타임 장애, "b-5"는 규칙 위반이다. */
   id: string;

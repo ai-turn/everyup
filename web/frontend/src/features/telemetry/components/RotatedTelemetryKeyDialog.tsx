@@ -27,7 +27,7 @@ export function RotatedTelemetryKeyDialog({ setup, onClose }: { setup: ObservedS
     <SetupDialog title="API Key 재발급" keyGuard={key} onClose={onClose}>
       <div className="modal-body space-y-item p-6">
         <div className="space-y-label">
-          <h3 className="type-card-title text-text">새 키가 발급되었습니다</h3>
+          <h3 className="type-card-title text-text">새 API Key를 발급했습니다</h3>
           <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="icon-lead text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
           <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={key.markCopied} copyable={false} />
         </div>

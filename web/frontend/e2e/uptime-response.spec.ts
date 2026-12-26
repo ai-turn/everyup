@@ -32,7 +32,7 @@ test('weighted summary and tooltips preserve partial failures, all-failed bucket
   ] });
   await page.goto('./servers/server-1/monitors/http-monitor');
   const card = cardFor(page);
-  await expect(stat(card, '성공한 응답 평균')).toHaveText('87ms');
+  await expect(stat(card, '평균 응답')).toHaveText('87ms');
   // p95는 서버가 주지 않았으니(성공 20회 미만) 없다.
   await expect(stat(card, '체크 10회 중 실패')).toHaveText('4회');
   await expect(stat(card, 'p95')).toHaveCount(0);
@@ -65,7 +65,7 @@ test('collection gaps break the line and only confirmed incidents receive outage
   expect(((await curve.getAttribute('d')) ?? '').match(/M/g)).toHaveLength(2);
   await expect(card.locator('.response-outage')).toHaveCount(1);
   await hoverTime(page, card, end - 6 * step);
-  await expect(card.locator('[data-response-tooltip]')).toContainText('수집 데이터 없음');
+  await expect(card.locator('[data-response-tooltip]')).toContainText('수집 기록 없음');
   await expect(card.locator('[data-response-tooltip]')).not.toContainText('실패');
 });
 

@@ -61,22 +61,22 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   const total4xx = rows.filter(group => group.statusCode >= 400 && group.statusCode < 500).reduce((sum, group) => sum + group.count, 0);
   const totalOtel = rows.filter(group => group.statusCode < 400).reduce((sum, group) => sum + group.count, 0);
   // 제목(h2)은 불러오는 중·실패에도 남긴다. 제목이 상태마다 생겼다 사라지면 제목 탐색과 화면 자리가 흔들렸다.
-  const frame = (meta: ReactNode, body: ReactNode) => <section aria-label="오류 묶음" className="space-y-heading">
+  const frame = (meta: ReactNode, body: ReactNode) => <section aria-label="오류 유형" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="type-section-title text-text">오류 묶음</h2>
+      <h2 className="type-section-title text-text">오류 유형</h2>
       <p role="status" className="type-caption tabular-nums text-text-muted">{meta}</p>
     </div>
     {body}
   </section>;
 
   if (result.loading && !result.data) {
-    return frame(<span className="sr-only">오류 묶음을 불러오는 중…</span>, <Skeleton className="h-24 rounded-xl" />);
+    return frame(<span className="sr-only">오류 유형을 불러오는 중…</span>, <Skeleton className="h-24 rounded-xl" />);
   }
   if (result.error) {
-    return frame(null, <LoadErrorBanner inline title="오류 묶음을 불러오지 못했습니다" message={result.error} retryLabel="오류 묶음 다시 시도" onRetry={() => setRetryKey(key => key + 1)} />);
+    return frame(null, <LoadErrorBanner inline title="오류 유형을 불러오지 못했습니다" message={result.error} retryLabel="오류 유형 다시 불러오기" onRetry={() => setRetryKey(key => key + 1)} />);
   }
   if (result.data?.truncated) {
-    return frame(null, <p className="type-body text-text-muted">조회 범위의 요청이 많아 오류 묶음을 표시하지 못했습니다. 기간을 줄이세요.</p>);
+    return frame(null, <p className="type-body text-text-muted">조회 기간의 요청이 너무 많아 오류 유형을 표시하지 못했습니다. 기간을 줄이세요.</p>);
   }
   if (rows.length === 0) return frame(null, <p className="type-body text-text-muted">{scoped ? '이 구간에 오류 없음' : '이 기간에 오류 없음'}</p>);
 
@@ -84,14 +84,14 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   const selectedIndex = rows.findIndex(isSelected);
   const shown = expanded || selectedIndex >= LIMIT ? rows : rows.slice(0, LIMIT);
   const pick = (row: ApiRequestErrorGroup) => onSelect(isSelected(row) ? null : { method: row.method, path: row.path, statusCode: row.statusCode, message: row.message });
-  const summary = [total5xx > 0 ? `5xx ${total5xx.toLocaleString()}건` : '', total4xx > 0 ? `4xx ${total4xx.toLocaleString()}건` : '', totalOtel > 0 ? `OTel 오류 ${totalOtel.toLocaleString()}건` : ''].filter(Boolean).join(', ');
+  const summary = [total5xx > 0 ? `5xx ${total5xx.toLocaleString()}건` : '', total4xx > 0 ? `4xx ${total4xx.toLocaleString()}건` : '', totalOtel > 0 ? `OpenTelemetry 오류 ${totalOtel.toLocaleString()}건` : ''].filter(Boolean).join(', ');
 
   // 칸은 위쪽 맞춤이고 값은 첫 칸의 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다. 위아래 6px이라 한 줄 행이 44px이다(§4.5).
   const firstLine = (value: ReactNode, end = true) => <span className={`flex min-h-8 items-center ${end ? 'justify-end' : ''} max-sm:min-h-11`}>{value}</span>;
   return frame(summary, <div className="@container table-bleed">
-      <table aria-label="오류 묶음 목록" className="w-full table-fixed border-b border-border type-caption">
+      <table aria-label="오류 유형 목록" className="w-full table-fixed border-b border-border type-caption">
         <thead><tr>
-          <th scope="col" className={`w-20 ${HEAD_CELL}`}>코드</th>
+          <th scope="col" className={`w-20 ${HEAD_CELL}`}>상태 코드</th>
           <th scope="col" className={`hidden w-44 @2xl:table-cell @4xl:w-72 ${HEAD_CELL}`}>Endpoint</th>
           <th scope="col" className={HEAD_CELL}>메시지</th>
           <th scope="col" className={`w-20 sm:w-24 ${HEAD_CELL_END}`}>건수</th>
@@ -105,7 +105,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
             <td className="px-4 py-1.5">
               {/* 고른 행은 채움만이 아니라 코드의 밑줄과 굵기로도 말한다: 채움은 hover와 같고 강제 색상 모드에서 지워진다. */}
               <Button type="button" variant="text" size="sm" data-row-link aria-pressed={active}
-                aria-label={`${row.statusCode} ${row.message || row.method + ' ' + row.path}, ${row.method} ${row.path}, ${row.count}건, 이 묶음만 보기`}
+                aria-label={`${row.statusCode} ${row.message || row.method + ' ' + row.path}, ${row.method} ${row.path}, ${row.count}건, 이 유형만 보기`}
                 onClick={() => pick(row)}
                 className="group -ml-3 font-mono tabular-nums">
                 {/* 색은 안쪽 span에: Button의 text-text가 className의 색을 이긴다(Button.tsx). */}

@@ -70,7 +70,7 @@ export function HeroResponseCard({ hero, monitors, period, onPeriodChange, bucke
       <div className="flex flex-1 flex-col gap-heading">
         {failed && <LoadErrorBanner inline role="status" title="응답 시간을 불러오지 못했습니다"
           message={buckets ? '이전에 불러온 기록입니다.' : undefined} />}
-        {!hero ? <ChartEmpty text="모든 모니터가 일시정지 중입니다. 체크를 다시 시작하면 응답 시간이 보입니다." />
+        {!hero ? <ChartEmpty text="모든 모니터가 일시정지 중입니다. 모니터를 재개하면 응답 시간이 표시됩니다." />
           : !buckets ? !failed && <ChartSkeleton />
           : <HeroPlot id={id} hero={hero} compares={compares} rows={rows} curves={curves} yAxis={yAxis} spans={spans} ends={ends} domain={domain}
             caption={`${hero.name} 체크 응답 시간, ${periodLabel}. ${value}.`} down={down} sparse={sparse && `${periodLabel} 동안 체크 기록이 부족해 추이를 그릴 수 없습니다.`} />}
@@ -106,7 +106,7 @@ function headSub(hero: UptimeMonitor | undefined, down: boolean, last: number | 
   if (!down || !hero) return average === undefined ? `${periodLabel} 체크 기록 없음` : `${periodLabel} 평균 ${ms(average)}`;
   const outage = hero.activeIncident;
   const elapsed = outage ? Math.max(0, Math.round((now - Date.parse(outage.startedAt)) / 1000)) : 0;
-  return <>{outage && <span className="text-crit-text">{formatIncidentTime(outage.startedAt)}부터 {formatDuration(elapsed)}째</span>}{last !== undefined && <>{outage && ', '}직전 {ms(last)}</>}</>;
+  return <>{outage && <span className="text-crit-text">{formatIncidentTime(outage.startedAt)}부터 {formatDuration(elapsed)}째</span>}{last !== undefined && <>{outage && ', 장애 '}직전 {ms(last)}</>}</>;
 }
 
 /** 주인공 차트의 플롯: 장애 띠와 시작 파선, 비교 선(중립 단계), 주인공 채움·번짐·선, 선 끝 이름표. */

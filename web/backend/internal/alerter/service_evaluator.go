@@ -202,7 +202,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 			}
 			// A rule still repeating says in the history that the recovery stopped it.
 			if f := recoveredFiring; f != nil && f.repeat && f.stopped == "" {
-				n.Note = stopNote("복구로 중지", f)
+				n.Note = stopNote("복구되어 반복 알림 중지", f)
 			}
 			toDispatch = &n
 		}
@@ -243,7 +243,7 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 	e.saveState(rule.ID, serviceID) // not in the background: a slow save must not overwrite a newer one
 }
 
-// linkOutage gives an uptime monitor's alert the 확인하기 link of its open outage and reports
+// linkOutage gives an uptime monitor's alert the 확인 처리 link of its open outage and reports
 // whether that outage is already acknowledged. Docker services ("agent/key") have no outages.
 func (e *ServiceRuleEvaluator) linkOutage(n *Notification) (acked bool) {
 	if strings.Contains(n.ServiceID, "/") {

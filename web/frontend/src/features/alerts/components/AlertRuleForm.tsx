@@ -46,7 +46,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
 
     const [message, setMessage] = useState(rule.message ?? '');
     const [selectedChannels, setSelectedChannels] = useState<string[]>(rule.channelIds || []);
-    const effectiveChannelCount = selectedChannels.length === 0 ? channels.length : selectedChannels.length;
+    const effectiveChannelCount = selectedChannels.length || channels.filter((channel) => channel.isEnabled).length;
     // 시드되는 시스템 규칙은 서버 시작 알림 하나다(migrations.go system-boot).
     const systemTrigger = rule.id === 'system-boot' ? 'EveryUp이 시작될 때' : '시스템이 정한 조건';
 
@@ -79,7 +79,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-label type-body">
                             <dt className="text-text-muted">규칙 이름</dt>
                             <dd className="wrap-anywhere text-text">{rule.name}</dd>
-                            <dt className="text-text-muted">발동</dt>
+                            <dt className="text-text-muted">발동 조건</dt>
                             <dd className="text-text">{systemTrigger}</dd>
                         </dl>
                     </FormStep>
@@ -99,7 +99,7 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                         <div role="group" aria-label="알림 채널" className="space-y-label">
                             <ChannelToggleList channels={channels} selectedIds={selectedChannels} onToggle={handleToggleChannel} showType />
                             {selectedChannels.length === 0 && channels.length > 0 && (
-                                <p className="type-body text-text-muted">비우면 켜진 채널 전체로 보냅니다</p>
+                                <p className="type-body text-text-muted">선택하지 않으면 켜진 채널 전체로 보냅니다</p>
                             )}
                         </div>
                     </FormStep>
@@ -111,11 +111,11 @@ function SystemRuleEditor({ rule, channels, onSuccess, onCancel, onSubmittingCha
                         {/* 규칙 이름·채널·메시지를 상자 셋에 나눠 담지 않고 한 목록으로 둔다(alerts#56). */}
                         <div>
                             <p className="type-label text-text">미리보기</p>
-                            <p className="mt-intra type-body text-text-muted">발동: {systemTrigger}</p>
+                            <p className="mt-intra type-body text-text-muted">발동 조건: {systemTrigger}</p>
                         </div>
                         <dl className="space-y-heading type-body">
                             <div>
-                                <dt className="type-label-sm text-text-muted">받는 채널</dt>
+                                <dt className="type-label-sm text-text-muted">알림 채널</dt>
                                 <dd className="mt-intra text-text">
                                     {selectedChannels.length === 0
                                         ? `켜진 채널 전체 ${effectiveChannelCount}개`

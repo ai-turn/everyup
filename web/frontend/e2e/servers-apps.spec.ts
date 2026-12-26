@@ -85,7 +85,7 @@ test('the metrics tab offers only the apps that send metrics and keeps the chose
   await expect(page.getByText('연결 중지됨').first()).toBeVisible();
   await page.goBack();
   await expect(metricTargetPicker(page)).toHaveText('notification-worker · 앱');
-  await expect(panel(page).getByText('수집 중지', { exact: true })).toBeVisible();
+  await expect(panel(page).getByText('연결 중지됨', { exact: true })).toBeVisible();
 });
 
 test('an address naming an app opens that app, and one this tab does not show falls back to all', async ({ page }) => {
@@ -112,13 +112,13 @@ test('a data type the app does not send is a muted tab that offers to add it to 
   // checkout-api는 로그만 보낸다. 첫 탭은 받는 데이터(로그)다.
   await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText('로그');
   await expect(appTabs(page).getByRole('tab', { name: /^메트릭/ })).toContainText('연결 전');
-  // 받지 않는 유형이 둘(API 요청, 메트릭)이라 연결 줄의 `연결 추가`는 고르는 메뉴다. 고르면 그 탭으로 옮기면서 대화 상자를 연다.
-  await page.locator('[data-connection="otel"]:visible').getByRole('button', { name: '연결 추가' }).click();
+  // 받지 않는 유형이 둘(API 요청, 메트릭)이라 연결 줄의 `데이터 연결`는 고르는 메뉴다. 고르면 그 탭으로 옮기면서 대화 상자를 연다.
+  await page.locator('[data-connection="otel"]:visible').getByRole('button', { name: '데이터 연결' }).click();
   await expect(page.getByRole('menuitem')).toHaveText(['API 요청 연결', '메트릭 연결']);
   await page.getByRole('menuitem', { name: 'API 요청 연결' }).click();
   await expect(page).toHaveURL(/[?&]tab=requests/);
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await expect(dialog.getByText('이 앱 하나 · 앱 재시작', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('이 앱만 · 앱 재시작 필요', { exact: true })).toBeVisible();
   // 이 앱에 더한다. 이름과 연결 방법을 묻지 않는다.
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await expect(dialog.getByRole('group', { name: '연결 방법' })).toHaveCount(0);
@@ -166,7 +166,7 @@ test('moving a metrics app goes to its page under the new server', async ({ page
   await (await menuItem(page.locator('#main-content header').first(), '다른 서버로 옮기기')).click();
   const dialog = page.getByRole('dialog', { name: '다른 서버로 옮기기' });
   await dialog.getByRole('radio', { name: 'payments-api' }).check();
-  await dialog.getByRole('button', { name: '옮기기' }).click();
+  await dialog.getByRole('button', { name: '다른 서버로 옮기기' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/apps\/observed_mock_notifications\?tab=metrics$/);
   await expect(page.getByRole('heading', { level: 1, name: 'notification-worker' })).toBeVisible();

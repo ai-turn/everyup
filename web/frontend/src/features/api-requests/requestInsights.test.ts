@@ -38,8 +38,8 @@ describe('judgeRecent', () => {
     expect(judgeRecent({ count: 1, errorCount: 1, p95: 5001 }, { errorRate: null, p95: null })).toEqual({ verdict: null, on: null, errorRate: 100, attention: false });
     expect(judgeRecent({ count: 19, errorCount: 10, p95: 100 }, calm).verdict).toBeNull();
     expect(judgeRecent({ count: 20, errorCount: 10, p95: 100 }, calm).verdict).toBe('평소보다 높음');
-    expect(fewRequestsText(1, 1)).toBe('1건 중 1건 실패');
-    expect(fewRequestsText(3, 0)).toBe('요청 3건 · 실패 없음');
+    expect(fewRequestsText(1, 1)).toBe('1건 중 1건 오류');
+    expect(fewRequestsText(3, 0)).toBe('요청 3건 · 오류 0건');
     expect(fewRequestsText(20, 1)).toBeNull();
     expect(fewRequestsText(0, 0)).toBeNull();
   });

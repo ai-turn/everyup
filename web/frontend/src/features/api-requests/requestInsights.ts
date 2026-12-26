@@ -4,7 +4,7 @@ import { ongoingOutage } from '../uptime/uptimeState';
 import { monitorPath } from '../servers/serverPaths';
 import type { RequestWindow } from './useRequestQuery';
 
-/** 기간마다 구간 폭(분). 차트·오류 묶음·Endpoint 추이가 같은 구간을 쓴다(30~60개 구간). */
+/** 기간마다 구간 폭(분). 차트·오류 유형·Endpoint 추이가 같은 구간을 쓴다(30~60개 구간). */
 export const RANGE_BUCKETS: Record<GlobalTimeRange, number> = { '1h': 2, '6h': 10, '24h': 30 };
 export const RANGE_LABEL: Record<GlobalTimeRange, string> = { '1h': '1시간', '6h': '6시간', '24h': '24시간' };
 
@@ -47,7 +47,7 @@ export const MIN_RATE_REQUESTS = 20;
 /** 표본이 적으면(`MIN_RATE_REQUESTS` 미만) 오류를 건수로 쓴다 — `1건 중 1건 실패`. 아니면 null(오류율로 쓴다). */
 export function fewRequestsText(count: number, errorCount: number): string | null {
   if (count === 0 || count >= MIN_RATE_REQUESTS) return null;
-  return errorCount === 0 ? `요청 ${count}건 · 실패 없음` : `${count}건 중 ${errorCount}건 실패`;
+  return errorCount === 0 ? `요청 ${count}건 · 오류 0건` : `${count}건 중 ${errorCount}건 오류`;
 }
 
 /** 오류율의 수치와 단위. 오류가 있는데 반올림해 0이 되면 `0.1% 미만`이다: `0.0%`는 오류가 없었던 것으로 읽힌다. */
@@ -81,7 +81,7 @@ export function judgeRecent(recent: RecentStats, baseline: Pick<Baseline, 'error
   return { verdict: known ? '평소 수준' : null, on: known ? 'errorRate' : null, errorRate, attention };
 }
 
-/** 차트에서 고른 구간의 창. 아래 오류 묶음·Endpoint·요청 목록이 이 창으로 좁아진다. */
+/** 차트에서 고른 구간의 창. 아래 오류 유형·Endpoint·요청 목록이 이 창으로 좁아진다. */
 export function bucketWindow(at: number, bucketMins: number): RequestWindow {
   return { from: new Date(at).toISOString(), to: new Date(at + bucketMins * 60_000 - 1).toISOString() };
 }
@@ -100,7 +100,7 @@ export function fillSlots<T extends { time: string }, V>(points: T[] | undefined
   return out;
 }
 
-/** 오류 묶음 하나의 정확한 키: Endpoint + 상태 코드 + 메시지(빈 메시지도 구별한다). */
+/** 오류 유형 하나의 정확한 키: Endpoint + 상태 코드 + 메시지(빈 메시지도 구별한다). */
 export interface ErrorGroupKey { method: string; path: string; statusCode: number; message: string }
 export const groupKey = (group: ErrorGroupKey) => JSON.stringify([group.method, group.path, group.statusCode, group.message]);
 

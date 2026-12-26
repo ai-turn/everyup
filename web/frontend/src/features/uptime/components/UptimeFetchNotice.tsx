@@ -8,6 +8,6 @@ export function UptimeFetchNotice({ source, onRetry, retrying = false, kept = tr
 }) {
   return (
     <LoadErrorBanner inline title={`${source}${objectParticle(source)} 불러오지 못했습니다`}
-      message={kept ? '이전에 불러온 데이터를 보여 줍니다.' : undefined} onRetry={onRetry} retrying={retrying} />
+      message={kept ? '이전에 불러온 정보입니다.' : undefined} onRetry={onRetry} retrying={retrying} />
   );
 }

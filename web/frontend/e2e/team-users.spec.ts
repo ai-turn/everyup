@@ -29,7 +29,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await panel(page).getByLabel('이름').fill('정도윤');
   await panel(page).getByLabel('이메일').fill('doyun@example.com');
   await expect(panel(page).getByRole('radio', { name: /읽기 전용/ })).toBeChecked();
-  await panel(page).getByRole('button', { name: '초대' }).click();
+  await panel(page).getByRole('button', { name: '사용자 초대' }).click();
   const link = panel(page).getByLabel('초대 링크', { exact: true });
   // 데모에는 공개 주소가 없다: 지금 연 주소(하위 경로 포함)를 붙이고, 127.0.0.1이라 남이 열 수 없다고 말한다.
   await expect(link).toHaveText(/^http:\/\/127\.0\.0\.1:\d+\/everyup\/demo\/invite\/demo-invite-/);
@@ -40,8 +40,8 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   const path = `/invite/${(await link.textContent())!.split('/invite/')[1]}`;
   // 복사하기 전에 닫으면 한 번 묻는다(× 닫기도 같은 길이다).
   await panel(page).getByRole('button', { name: '닫기' }).first().click();
-  const uncopied = page.getByRole('dialog', { name: '초대 링크를 복사하지 않았습니다' });
-  await uncopied.getByRole('button', { name: '돌아가기' }).click();
+  const uncopied = page.getByRole('dialog', { name: '복사하지 않고 닫을까요?' });
+  await uncopied.getByRole('button', { name: '취소' }).click();
   await copySecret(panel(page).getByRole('button', { name: '링크 복사' }));
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
   await expect(panel(page)).toHaveCount(0);
@@ -80,10 +80,10 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   // 연결 안내: 누를 버튼이 없으니 `연결을 누르면`을 말하지 않고, 관리자가 하면 보인다고 말한다(DESIGN §4.11).
   await openInApp(page, '/servers/server_mock_staging_empty/infrastructure');
   await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2, name: '아직 연결한 인프라가 없습니다' })).toBeVisible();
-  await expect(page.getByRole('tabpanel')).toContainText('관리자가 연결하면 여기에 보입니다.');
+  await expect(page.getByRole('tabpanel')).toContainText('관리자가 연결하면 여기에 표시됩니다.');
   // 서버 개요도 연결·설치 버튼 대신 같은 안내다.
   await openInApp(page, '/servers/server_mock_staging_empty');
-  await expect(page.getByRole('tabpanel')).toContainText('관리자가 기능을 연결하면 여기에 보입니다.');
+  await expect(page.getByRole('tabpanel')).toContainText('관리자가 기능을 연결하면 여기에 표시됩니다.');
   await expect(page.getByRole('tabpanel').getByRole('link', { name: /연결|추가/ })).toHaveCount(0);
 
   // 사이드바의 환경 설정 하위 항목: 관리자 전용(사용자·API 토큰·감사 로그)은 없다.
@@ -105,7 +105,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await expect(rules.getByRole('switch').first()).toHaveAttribute('aria-disabled', 'true');
   await expect(rules.getByRole('button', { name: /수정|삭제/ })).toHaveCount(0);
   await rules.getByRole('switch').first().hover();
-  await expect(page.getByRole('tooltip')).toContainText('읽기 전용 계정은 바꿀 수 없습니다');
+  await expect(page.getByRole('tooltip')).toContainText('읽기 전용 계정으로는 변경할 수 없습니다');
 
   // 주소로 와도 사용자 화면은 열리지 않는다.
   await openInApp(page, '/settings/users');
@@ -141,12 +141,12 @@ test('row menus follow the account state, and the admin cannot lock themself out
   await dialog.getByRole('button', { name: '저장' }).click();
   await expect(table.getByRole('row', { name: /박지호/ })).toContainText('관리자');
 
-  // 읽기 전용으로 되돌릴 때는 이 사용자의 쓰기 토큰도 읽기만 된다고 알린다.
+  // 읽기 전용으로 되돌릴 때는 이 사용자가 만든 쓰기 토큰도 읽기만 된다고 알린다.
   await table.getByRole('button', { name: '박지호 더보기' }).click();
   await page.getByRole('menuitem', { name: '역할 바꾸기' }).click();
-  await expect(dialog.getByText('이 사용자의 쓰기 토큰', { exact: false })).toHaveCount(0);
+  await expect(dialog.getByText('이 사용자가 만든 쓰기 토큰', { exact: false })).toHaveCount(0);
   await dialog.getByRole('radio', { name: /읽기 전용/ }).check();
-  await expect(dialog.getByRole('status')).toHaveText('이 사용자의 쓰기 토큰 1개도 읽기만 됩니다.');
+  await expect(dialog.getByRole('status')).toHaveText('이 사용자가 만든 쓰기 토큰 1개도 읽기 전용으로 바뀝니다.');
   await dialog.getByRole('button', { name: '취소' }).click();
 
   // 재설정 링크는 24시간짜리다.
@@ -161,9 +161,9 @@ test('row menus follow the account state, and the admin cannot lock themself out
   // 이미 보낸 링크가 유효하면 새로 만들기 전에 묻는다.
   await table.getByRole('button', { name: '박지호 더보기' }).click();
   await page.getByRole('menuitem', { name: '비밀번호 재설정 링크 만들기' }).click();
-  const relink = page.getByRole('dialog', { name: '새 링크를 만들까요?' });
+  const relink = page.getByRole('dialog', { name: '비밀번호 재설정 링크를 다시 만들까요?' });
   await expect(relink).toContainText('이미 보낸 링크는 바로 쓸 수 없게 됩니다');
-  await relink.getByRole('button', { name: '새 링크 만들기' }).click();
+  await relink.getByRole('button', { name: '링크 다시 만들기' }).click();
   await copySecret(reset.getByRole('button', { name: '링크 복사' }));
   await reset.getByRole('button', { name: '닫기' }).last().click();
 
@@ -178,24 +178,24 @@ test('a temporary password needs a name and a real email, and is handed over wit
   await page.getByRole('button', { name: '사용자 초대' }).click();
   await panel(page).getByLabel('이메일').fill('sua.example.com');
   await panel(page).getByRole('radio', { name: '임시 비밀번호' }).check();
-  await panel(page).getByRole('button', { name: '초대' }).click();
+  await panel(page).getByRole('button', { name: '사용자 초대' }).click();
   await expect(panel(page).getByText('이름을 입력하세요')).toBeVisible();
   await expect(panel(page).getByText('이메일 주소를 확인하세요')).toBeVisible();
   await expect(panel(page).getByLabel('이름')).toBeFocused();
   await panel(page).getByLabel('이름').fill('최수아');
   await panel(page).getByLabel('이메일').fill('sua@example.com');
-  await panel(page).getByRole('button', { name: '초대' }).click();
+  await panel(page).getByRole('button', { name: '사용자 초대' }).click();
   await expect(panel(page).getByText('이 컴퓨터에서만 열리는 주소입니다.', { exact: false })).toBeVisible();
   await copySecret(panel(page).getByRole('button', { name: '로그인 정보 복사' }));
   expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'))
-    .toMatch(/^접속 주소: http:\/\/127\.0\.0\.1:\d+\/everyup\/demo\/\n이메일: sua@example\.com\n임시 비밀번호: demo-temporary-pw$/);
+    .toMatch(/^접속 주소: http:\/\/127\.0\.0\.1:\d+\/everyup\/demo\/\n로그인 ID: sua@example\.com\n임시 비밀번호: demo-temporary-pw$/);
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
   await expect(panel(page)).toHaveCount(0);
 
   // 초대 중인 사람도 역할을 바꿀 수 있다.
   await page.getByRole('button', { name: '사용자 초대' }).click();
   await panel(page).getByLabel('이메일').fill('doyun@example.com');
-  await panel(page).getByRole('button', { name: '초대' }).click();
+  await panel(page).getByRole('button', { name: '사용자 초대' }).click();
   await copySecret(panel(page).getByRole('button', { name: '링크 복사' }));
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
   await page.getByRole('button', { name: 'doyun@example.com 더보기' }).click();

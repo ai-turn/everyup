@@ -8,7 +8,7 @@ import { signalList } from '../../telemetry/signals';
 import { NEW_SERVER_PATH } from '../serverPaths';
 import { Plus, RefreshCwOff, X } from 'lucide-react';
 
-const KIND_NOUN = { monitor: '업타임 모니터', app: '앱', infrastructure: '인프라 리소스' } as const;
+const KIND_NOUN = { monitor: '업타임 모니터', app: '앱', infrastructure: '인프라' } as const;
 
 interface Choices {
   servers: Server[];
@@ -87,13 +87,13 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
     <p aria-busy="true" className="type-body text-text-muted">서버 목록을 불러오는 중…</p>
   ) : choices.servers.length === 0 ? (
     <div className="space-y-label">
-      <p className="type-body text-text-muted">옮길 수 있는 다른 서버가 없습니다.</p>
+      <p className="type-body text-text-muted">옮겨 갈 다른 서버가 없습니다.</p>
       <ButtonLink variant="secondary" to={NEW_SERVER_PATH}><Plus />서버 추가</ButtonLink>
     </div>
   ) : (
     <fieldset aria-describedby={needsPick && !selected ? 'move-target-pick' : undefined}>
-      <legend className="mb-label type-label text-text-muted">옮길 서버 ({choices.servers.length}개)</legend>
-      {needsPick && !selected && <p id="move-target-pick" className="mb-label type-body text-crit-text">옮길 서버를 선택하세요.</p>}
+      <legend className="mb-label type-label text-text-muted">옮겨 갈 서버 ({choices.servers.length}대)</legend>
+      {needsPick && !selected && <p id="move-target-pick" className="mb-label type-body text-crit-text">옮겨 갈 서버를 선택하세요.</p>}
       <ul className="-mx-2">
         {choices.servers.map((server) => {
           const disabled = choices.taken.has(server.id);
@@ -103,7 +103,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
                 <input type="radio" name="move-target-server" value={server.id} checked={selected === server.id} disabled={disabled}
                   onChange={() => setSelected(server.id)} aria-describedby={disabled ? `move-target-taken-${server.id}` : undefined}
                   className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed" />
-                <OptionText title={server.name} disabled={disabled} description={disabled && '인프라 리소스가 이미 있습니다'} descriptionId={`move-target-taken-${server.id}`} />
+                <OptionText title={server.name} disabled={disabled} description={disabled && '이미 인프라가 연결되어 있습니다'} descriptionId={`move-target-taken-${server.id}`} />
               </label>
             </li>
           );
@@ -140,7 +140,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
         </div>
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={moving}>취소</Button>
-          <Button type="submit" loading={moving} disabled={!choices?.servers.length}>옮기기</Button>
+          <Button type="submit" loading={moving} disabled={!choices?.servers.length}>다른 서버로 옮기기</Button>
         </div>
       </form>
     </dialog>

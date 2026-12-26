@@ -20,7 +20,7 @@ straight into the optional header and body capture setup.
 | --- | --- |
 | **설치 대기** (awaiting install) | The Docker Collector has never reported. Shown in the server list and the setup guide alike. |
 | **수신 대기** (waiting) | Nothing has been received yet. |
-| **수집 지연** (delayed) | More than ten minutes have passed since the latest receipt. |
+| **수신 끊김** (not receiving) | More than ten minutes have passed since the latest receipt. |
 
 After installation, a connection is current when the Docker Collector contacted Web within the last two
 minutes. Configuration is applied when the settings the Docker Collector reports match the requested
@@ -28,8 +28,8 @@ collection scope. EveryUp records the first and latest receipt for logs, traces,
 infrastructure data, and the screen refreshes them every five seconds.
 
 Registering a target or adding a permission does not count as receiving data. Apply the export
-settings in the app or Collector, then check **데이터 수신 확인** (data receipt). Waiting and delayed
-describe receipt history; they do not mean the connection is healthy right now.
+settings in the app or Collector, then check **데이터 수신 확인** (data receipt). The status
+only looks at when data last arrived, so **수집 중** (collecting) does not mean the connection is healthy right now.
 
 ::: tip Contacting Web but still waiting?
 With an older Docker Collector, the configuration check may keep waiting even while it contacts Web. Update the
@@ -49,7 +49,7 @@ The **설치 명령 보기** (View install command) button in the server's heade
 is installed. To reinstall later, use **다시 설치** (Reinstall) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu.
 
 **앱 연결** (Connect app) on a server's **API 요청** (API requests), **로그** (Logs), and **메트릭** (Metrics) tabs, and
-**인프라 연결** (Connect infrastructure) on its **인프라** (Infrastructure) tab, handle [direct connections](#direct-otel) only.
+**인프라 연결** (Connect infrastructure) on its **인프라** (Infrastructure) tab, are for [connecting directly](#direct-otel) without a Docker Collector.
 
 ### Before you choose a collection scope {#collection-scope}
 
@@ -73,7 +73,7 @@ collect the same host, EveryUp asks you to keep one. Nothing is connected until 
 
 | Situation | Where you choose |
 | --- | --- |
-| Installing a Docker Collector on a server that already sends infrastructure through an OpenTelemetry Collector | **호스트 지표 출처** (Host metrics source) in the installation dialog (not asked for the **기본**, Basic, scope) |
+| Installing a Docker Collector on a server that already sends infrastructure through an OpenTelemetry Collector | **인프라를 수집할 Collector** (Collector for infrastructure) in the installation dialog (not asked for the **기본**, Basic, scope) |
 | **인프라 연결** on a server whose Docker Collector already collects host metrics | The infrastructure connection dialog |
 | Adding infrastructure to the Docker Collector of a server with an OpenTelemetry Collector | The capability dialog in the setup guide |
 | Merging two servers | The **다른 서버 합치기** (Merge another server) dialog |
@@ -97,7 +97,7 @@ merged: the oldest keeps its name, and the others get their old group's name app
 `api-server (Staging)`. If that name is taken too, ` (2)` is added.
 
 When a server with a Docker Collector and a directly registered server have the same name apart from a suffix
-such as ` (2)`, the bottom of the **개요** (Overview) page in the sidebar lists them under **같은 호스트 후보** (Possible same host). **합치기** (Merge) opens the directly registered server with the
+such as ` (2)`, the bottom of the **개요** (Overview) page in the sidebar lists them under **같은 호스트로 보이는 서버** (Servers that look like the same host). **서버 합치기** (Merge servers) opens the directly registered server with the
 **다른 서버 합치기** (Merge another server) dialog and the other server already selected. If they are
 different hosts, click **다른 호스트** (Different hosts); the answer applies to every user, so it is not asked again.
 Servers with different names can be merged too: click **서버 설정** (Server settings, ⚙) in the server
@@ -399,7 +399,7 @@ Each app and container page also has its own **메트릭** tab.
 Click the expand button at the top right of a chart to open that metric on its own and adjust these controls:
 
 - **Attribute 필터** (Attribute filters): enter a key, value and value type, then click **필터 적용** (Apply filter). All conditions must match, with up to eight conditions. String `"1"` and number `1` are distinct.
-- **시리즈 선택** (Series selection): search attribute combinations and select up to six series. The list shows the first 200 matches; narrow the attribute filters to find others. **기본 선택** (Default selection) selects the first six series matching the current filters.
+- **시리즈 선택** (Series selection): search attribute combinations and select up to six series. The list shows the first 200 matches; narrow the attribute filters to find others. **기본값으로 되돌리기** (Reset to default) selects the first six series matching the current filters.
 - **원값** (Raw value) and **초당 증가량** (Increase per second): available in the individual view of a sum, which opens with the increase per second. The increase is calculated only for monotonic sums. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
 
 The period, target, individual view, filters, series selection and value mode are stored in the URL.
@@ -407,7 +407,7 @@ Periods are relative to the time the page opens.
 
 ### Histogram distributions
 
-A histogram's **선택한 시리즈의 기간 분포**
+A histogram's **선택한 시리즈의 값 분포**
 (Selected series distribution over the period) uses the same filters, series and time window as the chart.
 The line shows the p95 of each received point; distribution p50, p95 and p99 come from stored buckets.
 

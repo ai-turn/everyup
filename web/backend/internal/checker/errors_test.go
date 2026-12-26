@@ -30,8 +30,8 @@ func TestDescribeError(t *testing.T) {
 	}{
 		{"refused", opErr(syscall.ECONNREFUSED), "연결이 거부되었습니다"},
 		{"refused on windows", opErr(10061), "연결이 거부되었습니다"},
-		{"reset", opErr(syscall.ECONNRESET), "상대가 연결을 끊었습니다"},
-		{"unreachable", opErr(syscall.EHOSTUNREACH), "호스트에 닿을 수 없습니다"},
+		{"reset", opErr(syscall.ECONNRESET), "대상 서버가 연결을 끊었습니다"},
+		{"unreachable", opErr(syscall.EHOSTUNREACH), "호스트에 연결할 수 없습니다"},
 		{"dns not found", fmt.Errorf("failed to resolve hostname 'nope.example': %w", &net.DNSError{Err: "no such host", Name: "nope.example", IsNotFound: true}), "nope.example의 주소를 찾지 못했습니다"},
 		{"dns timeout", &net.DNSError{Err: "i/o timeout", Name: "x", IsTimeout: true}, "DNS 조회 시간이 초과되었습니다"},
 		{"deadline", fmt.Errorf("Get \"https://x\": %w", context.DeadlineExceeded), "시간 초과: 3000ms 안에 응답이 없습니다"},
@@ -40,7 +40,7 @@ func TestDescribeError(t *testing.T) {
 		{"tls on plain port", tls.RecordHeaderError{Msg: "first record does not look like a TLS handshake"}, "http로 응답합니다"},
 		{"tls alert", errors.New("remote error: tls: handshake failure"), "TLS 연결에 실패했습니다"},
 		{"redirect loop", fmt.Errorf("Get \"x\": %w", errTooManyRedirects), "리다이렉트가 10번을 넘었습니다"},
-		{"closed without reply", fmt.Errorf("Get \"x\": %w", io.EOF), "서버가 응답 없이 연결을 닫았습니다"},
+		{"closed without reply", fmt.Errorf("Get \"x\": %w", io.EOF), "대상 서버가 응답 없이 연결을 끊었습니다"},
 		{"unknown", errors.New("something odd"), "연결에 실패했습니다"},
 	}
 	for _, tc := range cases {
@@ -58,10 +58,10 @@ func TestDescribeStatus(t *testing.T) {
 		{503, 0, "HTTP 503: 서버 오류 응답입니다"},
 		{404, 0, "HTTP 404: 페이지를 찾을 수 없습니다"},
 		{401, 0, "인증이 필요하거나 거부되었습니다"},
-		{429, 0, "확인 주기를 늘려 보세요"},
+		{429, 0, "체크 주기를 늘려 보세요"},
 		{418, 0, "HTTP 418: 요청이 거부되었습니다"},
 		{304, 0, "성공(2xx) 응답이 아닙니다"},
-		{200, 204, "HTTP 200: 기대한 상태 코드는 204입니다"},
+		{200, 204, "HTTP 200: 성공 상태 코드(204)가 아닙니다"},
 	}
 	for _, tc := range cases {
 		if got := describeStatus(tc.code, tc.expected); !strings.Contains(got, tc.want) {

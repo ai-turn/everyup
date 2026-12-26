@@ -93,7 +93,7 @@ test.describe('demo', () => {
     await dialog.getByRole('button', { name: '취소', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await page.reload();
-    await expect(panel(page).getByText('외부 업타임 모니터를 추가하세요', { exact: true })).toBeVisible();
+    await expect(panel(page).getByText('업타임 모니터를 추가하세요', { exact: true })).toBeVisible();
     await expect(dialog).toHaveCount(0);
   });
 
@@ -120,7 +120,7 @@ test.describe('demo', () => {
 
     await page.goto('./uptime/no-such-monitor');
     await expect(page.getByRole('heading', { level: 1, name: '업타임 모니터를 찾을 수 없습니다' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '개요에서 현재 장애 보기' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '진행 중 장애 보기' })).toBeVisible();
     await expectHeadingOutline(page.locator('body'));
 
     await page.goto('./alerts?tab=rules');
@@ -131,7 +131,7 @@ test.describe('demo', () => {
 
     await page.goto('./');
     await page.getByRole('combobox', { name: '데모 시나리오' }).click();
-    await page.getByRole('option', { name: '첫 시작', exact: true }).click();
+    await page.getByRole('option', { name: '설치 직후', exact: true }).click();
     await expect(page.getByRole('heading', { level: 2, name: '아직 서버가 없습니다' })).toBeVisible();
     await expectHeadingOutline(page.locator('body'));
   });
@@ -229,7 +229,7 @@ test.describe('fixtures', () => {
     await page.getByRole('button', { name: '새로고침', exact: true }).click();
     const notice = page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' });
     await expect(notice).toContainText('이전에 불러온');
-    await expect(notice).toContainText('최신 상태는 확인할 수 없습니다');
+    await expect(notice).toContainText('지금과 다를 수 있습니다');
     await expect(page.getByRole('button', { name: '다시 시도', exact: true })).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Public API', exact: true })).toBeVisible();
   });

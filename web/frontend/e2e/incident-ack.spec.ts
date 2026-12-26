@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// 장애 확인과 반복 알림(팀 기능 4). 데모의 결제 모니터는 attention 시나리오에서 진행 중인 장애가 하나 있고(src/services/mockRouter.ts),
+// 확인 처리와 반복 알림(팀 기능 4). 데모의 결제 모니터는 attention 시나리오에서 진행 중인 장애가 하나 있고(src/services/mockRouter.ts),
 // 확인 상태는 그 탭의 메모리에만 있다.
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -21,24 +21,24 @@ test('a down monitor says how long, since when and why once: in the outage card'
   await expect(main.getByText(started.slice(0, 5) + ' 시작')).toHaveCount(0);
   await expect(main.getByText(started)).toHaveCount(1);
   await expect(main.getByText(/시간 초과: 5000ms/)).toHaveCount(1);
-  await expect(main.getByText('이번 장애 말고는 90일 동안 기록이 없습니다', { exact: true })).toBeVisible();
+  await expect(main.getByText('이번 장애 외에는 90일 동안 기록이 없습니다', { exact: true })).toBeVisible();
 });
 
 test('one monitor header action acknowledges the outage and focuses the withdrawal action', async ({ page }) => {
   await page.goto(MONITOR);
-  await expect(card(page)).toContainText('맡은 사람없음');
+  await expect(card(page)).toContainText('담당자없음');
   await expect(card(page)).toContainText('Ops Telegram, #incidents Slack · 10분마다 반복');
-  await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toHaveCount(1);
+  await expect(header(page).getByRole('button', { name: '확인 처리', exact: true })).toHaveCount(1);
 
-  await header(page).getByRole('button', { name: '장애 확인', exact: true }).click();
-  await expect(card(page)).toContainText(/맡은 사람데모 관리자\d{2}:\d{2}, 화면에서/);
-  await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toHaveCount(0);
-  await expect(card(page).getByText(/확인으로 중지/)).toBeVisible();
-  const withdraw = card(page).getByRole('button', { name: '확인 해제', exact: true });
+  await header(page).getByRole('button', { name: '확인 처리', exact: true }).click();
+  await expect(card(page)).toContainText(/담당자데모 관리자\d{2}:\d{2}, EveryUp 화면/);
+  await expect(header(page).getByRole('button', { name: '확인 처리', exact: true })).toHaveCount(0);
+  await expect(card(page).getByText(/확인 처리로 중지/)).toBeVisible();
+  const withdraw = card(page).getByRole('button', { name: '확인 처리 취소', exact: true });
   await expect(withdraw).toBeFocused();
   await withdraw.click();
-  await expect(header(page).getByRole('button', { name: '장애 확인', exact: true })).toBeFocused();
-  await expect(card(page)).toContainText('맡은 사람없음');
+  await expect(header(page).getByRole('button', { name: '확인 처리', exact: true })).toBeFocused();
+  await expect(card(page)).toContainText('담당자없음');
 });
 
 test('the outage card unfolds its record: start, the alert sent, then who acknowledged it', async ({ page }) => {
@@ -52,12 +52,12 @@ test('the outage card unfolds its record: start, the alert sent, then who acknow
   await expect(card(page).getByRole('button', { name: '기록 접기' })).toBeVisible();
   expect(await columns()).toEqual(closed);
   await expect(card(page).getByText('장애 시작')).toBeVisible();
-  await expect(card(page).getByText('알림 보냄')).toBeVisible();
+  await expect(card(page).getByText('알림 발송')).toBeVisible();
   await expect(card(page).getByText(/Ops Telegram, #incidents Slack · 규칙/)).toBeVisible();
-  await header(page).getByRole('button', { name: '장애 확인', exact: true }).click();
-  await expect(card(page).getByText('데모 관리자가 확인')).toBeVisible();
-  await expect(card(page).getByText('화면에서, 반복 알림 중지')).toBeVisible();
-  await expect(card(page).getByText('확인 알림 보냄')).toBeVisible();
+  await header(page).getByRole('button', { name: '확인 처리', exact: true }).click();
+  await expect(card(page).getByText('데모 관리자가 확인 처리')).toBeVisible();
+  await expect(card(page).getByText('EveryUp 화면, 반복 알림 중지')).toBeVisible();
+  await expect(card(page).getByText('확인 처리 알림 발송')).toBeVisible();
   await card(page).getByRole('button', { name: '기록 접기' }).click();
   await expect(card(page).getByText('장애 시작')).toHaveCount(0);
 });
@@ -66,8 +66,8 @@ test('the alert link acknowledges and lands on the monitor', async ({ page }) =>
   // 앱을 한 번 연 뒤 링크 주소로 들어온다(데모의 확인 상태는 새로 불러오면 처음으로 돌아가므로 같은 문서 안에서 이동한다).
   await page.goto('./incidents/1001?ack=1');
   await expect(page).toHaveURL(/\/monitors\/uptime_mock_checkout$/);
-  await expect(page.getByRole('status').filter({ hasText: '확인했습니다. 반복 알림을 멈춥니다' })).toBeVisible();
-  await expect(card(page)).toContainText(/맡은 사람데모 관리자\d{2}:\d{2}, 알림 링크/);
+  await expect(page.getByRole('status').filter({ hasText: '장애를 확인 처리했습니다. 반복 알림을 중지합니다.' })).toBeVisible();
+  await expect(card(page)).toContainText(/담당자데모 관리자\d{2}:\d{2}, 알림 링크/);
 });
 
 test('the alert link page shows how it went wrong: the record and the trend', async ({ page }) => {
@@ -75,8 +75,8 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '이번 장애의 기록' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '체크 응답 시간' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '대상 보기' })).toHaveAttribute('href', /\/monitors\/uptime_mock_checkout\?range=1h$/);
-  // 자원 규칙 위반은 그 호스트의 인프라 추세다.
+  await expect(page.getByRole('link', { name: '모니터 보기' })).toHaveAttribute('href', /\/monitors\/uptime_mock_checkout\?range=1h$/);
+  // 자원 규칙 위반은 그 호스트의 인프라 추이다.
   await page.goto('./incidents/b-1');
   await expect(page.getByText('규칙 메모리 80% 초과')).toBeVisible();
   await expect(page.getByText('확인 필요', { exact: true }).first()).toBeVisible();
@@ -94,8 +94,8 @@ test('the alert link page shows how it went wrong: the record and the trend', as
 test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {
   await page.goto('./alerts?tab=rules');
   const rules = page.getByRole('table', { name: '알림 규칙 표' });
-  // 발동 중인 규칙이 맨 위이고 최근에 발동한 것부터다: 업타임 다운 → 컨테이너 장애 → 오류율 → 메모리.
-  for (const [index, name] of ['Checkout API 다운', '컨테이너 장애', 'Order API error rate', '메모리 80% 초과'].entries()) {
+  // 발동 중인 규칙이 맨 위이고 최근에 발동한 것부터다: 업타임 장애 → 컨테이너 장애 → 오류율 → 메모리.
+  for (const [index, name] of ['Checkout API 장애', '컨테이너 장애', 'Order API error rate', '메모리 80% 초과'].entries()) {
     await expect(rules.getByRole('row').nth(index + 1)).toContainText(name);
     await expect(rules.getByRole('row').nth(index + 1)).toContainText('발동 중');
   }
@@ -104,7 +104,7 @@ test('a firing rule and its delivery link to the target and the incident', async
 
   await page.getByRole('tab', { name: /^발송 이력/ }).click();
   // 채널 여럿에 보낸 알림도 한 줄이다.
-  await expect(page.getByRole('table', { name: '발송 이력 표' }).getByRole('row').filter({ hasText: 'Checkout API 다운' })).toContainText(/Ops Telegram\s*#incidents Slack/);
+  await expect(page.getByRole('table', { name: '발송 이력 표' }).getByRole('row').filter({ hasText: 'Checkout API 장애' })).toContainText(/Ops Telegram\s*#incidents Slack/);
   const incident = page.getByRole('link', { name: '메모리 80% 초과', exact: true }).first();
   await expect(incident).toHaveAttribute('href', /\/incidents\/b-1$/);
   await incident.focus();
@@ -125,10 +125,10 @@ test('the rule form folds repeat alerts under step 3 with a one-line summary', a
   const fold = panel.locator('details').filter({ hasText: '반복 알림' });
   await expect(fold.locator('summary')).toContainText('끔');
   await fold.locator('summary').click();
-  await fold.getByRole('switch', { name: '확인될 때까지 다시 보내기' }).click();
-  await expect(fold.locator('summary')).toContainText('확인할 때까지 10분마다, 최대 6회');
+  await fold.getByRole('switch', { name: '확인 처리할 때까지 다시 보내기' }).click();
+  await expect(fold.locator('summary')).toContainText('확인 처리할 때까지 10분마다, 최대 6회');
   await fold.getByLabel('최대 횟수').fill('0');
-  await expect(fold.locator('summary')).toContainText('확인할 때까지 10분마다, 복구될 때까지');
+  await expect(fold.locator('summary')).toContainText('확인 처리할 때까지 10분마다, 횟수 제한 없음');
 });
 
 // 로그인 전이나 세션이 끝난 채 연 링크가 로그인 뒤 돌아오는 것은 src/utils/loginReturn.test.ts가 본다. e2e 앱은 데모 모드라 로그인이 없다.

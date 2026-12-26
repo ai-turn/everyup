@@ -3,7 +3,7 @@ import { tabIssue } from '../servers/tabIssue';
 
 export function channelTabIssue(channels: { id: string }[], health: Record<string, NotificationChannelHealth>) {
   const failed = channels.filter(channel => (health[channel.id]?.failedCount ?? 0) > 0).length;
-  return failed > 0 ? tabIssue('warn', `실패한 채널 ${failed}개`) : undefined;
+  return failed > 0 ? tabIssue('warn', `발송 실패 채널 ${failed}개`) : undefined;
 }
 
 export function ruleTabIssue(rules: AlertRule[]) {

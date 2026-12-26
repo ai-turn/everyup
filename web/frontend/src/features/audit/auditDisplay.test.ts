@@ -41,9 +41,9 @@ describe('describeAudit', () => {
 
   it('shows body views by trace and unwired writes as the request', () => {
     expect(describeAudit({ ...base, kind: 'body', action: 'trace.body.view', traceId: '4f2a9c1e7b3d8a20', metadata: '{"capturedBodyEvents":2}' }))
-      .toMatchObject({ subject: '트레이스', target: '4f2a9c1e7b3d', mono: true, verb: '캡처된 바디 열람', note: '2건' });
+      .toMatchObject({ subject: '트레이스', target: '4f2a9c1e7b3d', mono: true, verb: '요청·응답 바디 열람', note: '2건' });
     expect(describeAudit({ ...base, kind: 'monitor', action: 'api.post', target: '/same-host-dismissals' }))
-      .toMatchObject({ subject: 'POST', target: '/same-host-dismissals', mono: true, note: '변경 상세 없음' });
+      .toMatchObject({ subject: 'POST', target: '/same-host-dismissals', mono: true, note: '상세 기록 없음' });
   });
 
   it('says what a token was made with, and folds repeated rejections', () => {
@@ -91,7 +91,7 @@ describe('auditTerms', () => {
   it('turns the words on the screen into the codes the server stores', () => {
     expect(actions('로그인 실패')).toEqual(['auth.login.failed']);
     expect(actions('API 토큰 폐기')).toEqual(['token.revoke']);
-    expect(actions('캡처된 바디 열람')).toEqual(['trace.body.view']);
+    expect(actions('요청·응답 바디 열람')).toEqual(['trace.body.view']);
     expect(auditTerms('시스템')[0].actors).toEqual(['system']);
     expect(auditTerms('임계값')[0].fields).toEqual(['threshold']);
     expect(auditTerms('없는 계정').map((t) => t.parts)).toEqual([['"reason":"unknown_account"'], expect.arrayContaining(['"reason":"unknown_account"'])]);
@@ -115,7 +115,7 @@ describe('auditTerms', () => {
 describe('formatAuditValue', () => {
   it('uses the product words and - for nothing', () => {
     expect(formatAuditValue('threshold', null)).toBe('-');
-    expect(formatAuditValue('isEnabled', true)).toBe('켬');
+    expect(formatAuditValue('isEnabled', true)).toBe('켜짐');
     expect(formatAuditValue('role', 'viewer')).toBe('읽기 전용');
     expect(formatAuditValue('retention.logs', '7d')).toBe('7일');
     expect(formatAuditValue('retention.auditDays', 365)).toBe('365일');
@@ -150,8 +150,8 @@ describe('codes the server stores', () => {
     expect(formatAuditValue('severity', 'critical')).toBe('심각');
     expect(formatAuditValue('metric', 'latency_p95')).toBe('응답 시간 p95');
     expect(formatAuditValue('cooldown', 300)).toBe('5분');
-    expect(formatAuditValue('repeatInterval', 0)).toBe('끔');
-    expect(formatAuditValue('repeatMax', 0)).toBe('복구될 때까지');
+    expect(formatAuditValue('repeatInterval', 0)).toBe('꺼짐');
+    expect(formatAuditValue('repeatMax', 0)).toBe('제한 없음');
     expect(formatAuditValue('serverIds', ['srv_1'], { names })).toBe('edge-host-01');
     expect(formatAuditValue('channelIds', null)).toBe('켜진 채널 전체');
   });

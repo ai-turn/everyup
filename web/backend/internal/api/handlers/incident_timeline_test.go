@@ -24,7 +24,7 @@ func TestIncidentTimeline(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.NewAlertRuleRepository().Create(&models.AlertRule{ID: "r-down", Name: "결제 API 다운", Type: models.AlertRuleTypeService,
+	if err := database.NewAlertRuleRepository().Create(&models.AlertRule{ID: "r-down", Name: "결제 API 장애", Type: models.AlertRuleTypeService,
 		Metric: models.AlertMetricHTTPStatus, Operator: models.AlertOperatorGTE, Threshold: 400, Duration: 1, Severity: models.AlertSeverityCritical,
 		IsEnabled: true, RepeatInterval: 600, RepeatMax: 6, CreatedAt: start, UpdatedAt: start}); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestIncidentTimeline(t *testing.T) {
 	if _, err := repo.Acknowledge(incident.ID, false, models.Acknowledgement{By: "박지호", At: ackAt, Source: models.AckSourceLink}); err != nil {
 		t.Fatal(err)
 	}
-	send("slack", "sent", "info", "박지호 확인으로 중지 (반복 1/6 뒤)", ackAt.Add(time.Second))
+	send("slack", "sent", "info", "박지호 님의 확인 처리로 반복 알림 중지 (1/6회 발송)", ackAt.Add(time.Second))
 	resp, res := ts.doRequest(t, "GET", "/api/v1/incidents/"+strconv.FormatInt(incident.ID, 10)+"/timeline", nil, authHeader(viewer)...)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("timeline = %d %+v", resp.StatusCode, res.Error)
@@ -77,7 +77,7 @@ func TestIncidentTimeline(t *testing.T) {
 	if kinds != "start alert repeat ack notice " {
 		t.Fatalf("kinds = %q\n%s", kinds, res.Data)
 	}
-	if events[0].Message != "HTTP 503" || len(events[1].Channels) != 2 || events[1].Rule != "결제 API 다운" ||
+	if events[0].Message != "HTTP 503" || len(events[1].Channels) != 2 || events[1].Rule != "결제 API 장애" ||
 		len(events[2].Failed) != 1 || events[3].Ack.By != "박지호" {
 		t.Fatalf("events = %s", res.Data)
 	}

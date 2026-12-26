@@ -18,10 +18,10 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
     : check.status === 'failure' ? [checkFailureText(check)] : [check.statusCode ? `HTTP ${check.statusCode}` : '', check.errorMessage ?? ''];
   const status = check.status === 'success' ? '정상' : '실패';
   // 화면 줄은 짧은 시각으로, 낭독은 전체 시각으로 한 번만 말한다(시각·결과를 두 번 읽던 것).
-  const result = [paused ? '정지 전 기록' : '', time, !check.statusCode && check.status === 'success' ? status : '', ...outcome].filter(Boolean);
+  const result = [paused ? '일시정지 전' : '', time, !check.statusCode && check.status === 'success' ? status : '', ...outcome].filter(Boolean);
   // 막대의 색이 실패를 말한다. 까닭이 없을 때만 `실패`라고 쓴다.
   if (check.status === 'failure' && !outcome.some(Boolean)) result.push(status);
-  const said = [paused ? '정지 전 기록' : '', status, ...outcome].filter(Boolean);
+  const said = [paused ? '일시정지 전' : '', status, ...outcome].filter(Boolean);
   const summary = `${stale ? '이전에 불러온 기록입니다. ' : ''}최근 체크 ${checks.length}회. ${formatFullDateTime(checkedAt)}, ${said.join(', ')}`;
   const detail = check.status === 'failure' ? withRawError(summary, check.errorDetail) : summary;
   const move = (event: KeyboardEvent) => {
@@ -33,7 +33,7 @@ export function RecentUptimeChecks({ metrics, paused = false, stale = false, sig
   // 체크 하나를 고르는 막대라 slider다. 옮길 때마다 화면 낭독기가 aria-valuetext(그 체크의 결과)를 읽는다.
   return (
     <Tooltip content={detail}>
-    <div className="relative min-w-0" role="slider" tabIndex={0} aria-label={`최근 체크 ${checks.length}회. 방향키로 체크를 옮깁니다`}
+    <div className="relative min-w-0" role="slider" tabIndex={0} aria-label={`최근 체크 ${checks.length}회. 방향키로 체크를 선택합니다`}
       aria-valuemin={1} aria-valuemax={checks.length} aria-valuenow={index + 1} aria-valuetext={summary}
       onKeyDown={move} onMouseLeave={() => setSelected(null)} onBlur={() => setSelected(null)}>
       {/* G안 체크 막대: 업타임 띠와 같은 높이 문법(SLOT_CLASS) — 실패는 높은 빨강, 성공은 낮은 초록. 고른 칸은 윤곽선이다.

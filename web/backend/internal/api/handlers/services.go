@@ -218,7 +218,7 @@ func (h *ServiceHandler) Create(c *fiber.Ctx) error {
 }
 
 // createMonitorDownRule adds the health-check rule behind the add dialog's
-// "다운되면 알림" box: any failed check (HTTP status >= 400, a TCP port that
+// "장애가 생기면 알림" box: any failed check (HTTP status >= 400, a TCP port that
 // does not answer, or a missed or failed heartbeat) alerts every enabled channel.
 // The consecutive count is the incident threshold so the rule and the incident agree on "down".
 func createMonitorDownRule(service *models.Service) error {
@@ -227,7 +227,7 @@ func createMonitorDownRule(service *models.Service) error {
 	serviceID := service.ID
 	return database.NewAlertRuleRepository().Create(&models.AlertRule{
 		ID:        uuid.NewString(),
-		Name:      service.Name + " 다운",
+		Name:      service.Name + " 장애",
 		Type:      models.AlertRuleTypeService,
 		ServiceID: &serviceID,
 		Metric:    models.AlertMetricHTTPStatus,

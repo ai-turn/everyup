@@ -35,7 +35,7 @@ memory collection interval of the host EveryUp runs on, on the **환경 설정**
 bodies is not on the screen; set it with an [environment variable](#retention) or `config.json`. Changing the failure count on
 the screen also moves the uptime down alert rules that used the old count. Rules with their own count stay as they are. Changes made on the screen are saved in the
 database, so they survive the container being recreated during an upgrade. An item set by an environment
-variable is marked `환경변수로 정함` (Set by environment variable) and cannot be changed on the screen. Changing it through the
+variable is marked `환경 변수로 설정됨` (Set by environment variable) and cannot be changed on the screen. Changing it through the
 API lasts only until the next restart. If you mount your own `config.json`, a value changed on the screen is used even if you later edit
 that item in the file.
 

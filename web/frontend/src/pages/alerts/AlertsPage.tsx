@@ -25,12 +25,12 @@ type TabType = 'channels' | 'rules' | 'history';
 function channelDeleteConsequence(channelId: string | null, rules: AlertRule[] | null): string {
   const irreversible = '되돌릴 수 없습니다.';
   if (!channelId) return irreversible;
-  if (!rules) return `이 채널을 고른 규칙에서 빠지고, 이 채널만 쓰던 규칙은 켜진 채널 전체로 보내게 됩니다. ${irreversible}`;
+  if (!rules) return `이 채널을 사용하는 규칙에서 제외되고, 이 채널만 사용하던 규칙은 켜진 채널 전체로 알림을 보냅니다. ${irreversible}`;
   const linked = rules.filter(rule => rule.channelIds?.includes(channelId));
-  if (linked.length === 0) return `이 채널을 고른 규칙은 없습니다. ${irreversible}`;
+  if (linked.length === 0) return `이 채널을 선택한 규칙이 없습니다. ${irreversible}`;
   const only = linked.filter(rule => rule.channelIds.length === 1).length;
-  const fanOut = only > 0 ? ` 이 채널만 쓰던 규칙 ${only}개는 켜진 채널 전체로 보내게 됩니다.` : '';
-  return `규칙 ${linked.length}개에서 빠집니다.${fanOut} ${irreversible}`;
+  const fanOut = only > 0 ? ` 이 채널만 사용하던 규칙 ${only}개는 켜진 채널 전체로 알림을 보냅니다.` : '';
+  return `규칙 ${linked.length}개에서 제외됩니다.${fanOut} ${irreversible}`;
 }
 
 function parseTabParam(value: string | null): TabType {
@@ -310,7 +310,7 @@ export function AlertsPage() {
           open={mobileRuleFormOpen}
           title={mobileEditRule ? '알림 규칙 수정' : '알림 규칙 추가'}
           onClose={closeMobileRuleForm}
-          footer={<FormActions formId="alert-rule-form" isEdit={!!mobileEditRule} isSubmitting={mobileRuleSubmitting} onCancel={closeMobileRuleForm} />}
+          footer={<FormActions noun="규칙" formId="alert-rule-form" isEdit={!!mobileEditRule} isSubmitting={mobileRuleSubmitting} onCancel={closeMobileRuleForm} />}
         >
           <AlertRuleForm
             rule={mobileEditRule ?? undefined}

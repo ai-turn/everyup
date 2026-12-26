@@ -53,17 +53,17 @@ test.describe('toasts', () => {
     await dialog.getByRole('textbox', { name: '이름', exact: true }).fill('HTTP Probe');
     await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('https://probe.example.com/health');
     state.failures.set('POST /services', 500);
-    await dialog.getByRole('button', { name: '추가', exact: true }).click();
+    await dialog.getByRole('button', { name: '모니터 추가', exact: true }).click();
     const failure = dialog.getByRole('alert').filter({ hasText: 'EveryUp 데이터베이스 오류로 처리하지 못했습니다.' });
     await expect(failure).toBeVisible();
     expect(await onTop(failure)).toBe(true);
     await expect(page.getByRole('status').filter({ hasText: 'EveryUp 데이터베이스 오류' })).toHaveCount(0);
     // 다시 실패하면 줄이 쌓이지 않고 바뀐다.
-    await dialog.getByRole('button', { name: '추가', exact: true }).click();
+    await dialog.getByRole('button', { name: '모니터 추가', exact: true }).click();
     await expect(dialog.getByRole('alert')).toHaveCount(1);
     // 입력이 남은 창의 ×는 Escape와 같이 먼저 묻는다.
     await dialog.getByRole('button', { name: '닫기', exact: true }).click();
-    await page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' }).getByRole('button', { name: '버리고 닫기' }).click();
+    await page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ }).getByRole('button', { name: '저장하지 않고 닫기' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('EveryUp 데이터베이스 오류로 처리하지 못했습니다.')).toHaveCount(0);
   });
@@ -88,14 +88,14 @@ test.describe('toasts', () => {
     await expect(panel).toBeVisible();
     await expect(floating).toBeHidden();
     await panel.getByRole('textbox', { name: '규칙 이름' }).fill('새 규칙');
-    await panel.getByRole('button', { name: '추가', exact: true }).click();
+    await panel.getByRole('button', { name: '규칙 추가', exact: true }).click();
     const failure = panel.getByRole('alert').filter({ hasText: message });
     await expect(failure).toBeVisible();
     expect(await onTop(failure)).toBe(true);
-    expect(await onTop(panel.getByRole('button', { name: '추가', exact: true }))).toBe(true);
+    expect(await onTop(panel.getByRole('button', { name: '규칙 추가', exact: true }))).toBe(true);
 
     await panel.getByRole('button', { name: '닫기', exact: true }).click();
-    await page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' }).getByRole('button', { name: '버리고 닫기' }).click();
+    await page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ }).getByRole('button', { name: '저장하지 않고 닫기' }).click();
     await expect(panel).toHaveCount(0);
     await expect(floating).toHaveCount(1);
     await expect(floating).toBeVisible();
@@ -109,7 +109,7 @@ test.describe('toasts', () => {
     await page.goto('./alerts?tab=rules');
     await page.getByRole('button', { name: '규칙 추가' }).first().click();
     const panel = page.getByRole('dialog', { name: '알림 규칙 추가' });
-    const categories = panel.getByRole('group', { name: '카테고리' });
+    const categories = panel.getByRole('group', { name: '유형' });
     await categories.getByRole('button', { name: '메트릭' }).click();
     await expect(panel.getByRole('spinbutton', { name: '임계값' })).toHaveValue('');
     await categories.getByRole('button', { name: '업타임' }).click();

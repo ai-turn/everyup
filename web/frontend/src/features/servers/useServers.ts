@@ -19,8 +19,8 @@ export interface FailedTargets { label: string; stale: boolean }
 export function partialFailureMessage(failed: FailedTargets[]): string {
   const join = (stale: boolean) => failed.filter((item) => item.stale === stale).map((item) => item.label).join(', ');
   return [
-    join(false) && `${join(false)} 정보는 빼고 보여 줍니다.`,
-    join(true) && `${join(true)} 정보는 이전에 불러온 것입니다. 최신 상태는 확인할 수 없습니다.`,
+    join(false) && `${join(false)} 정보는 제외하고 표시합니다.`,
+    join(true) && `${join(true)} 정보는 이전에 불러온 값이라 지금과 다를 수 있습니다.`,
   ].filter(Boolean).join(' ');
 }
 
@@ -59,11 +59,11 @@ export function useServers({ logSummary = true, includeDocker = false }: {
   error: string | null;
   /** 대상 목록 가운데 불러오지 못한 종류. 비어 있으면 전부 성공 */
   failed: FailedTargets[];
-  /** 모든 앱의 지표 목록(마지막으로 불러온 것). 서버 목록의 검색이 지표 이름도 찾는다. */
+  /** 모든 앱의 메트릭 목록(마지막으로 불러온 것). 서버 목록의 검색이 메트릭 이름도 찾는다. */
   metricCatalog: ObservedServiceMetricName[];
   /**
    * 서버 목록과 대상 목록(모니터, 앱, 인프라)을 마지막으로 성공해서 불러온 시각. 그중 하나라도 실패하면 바뀌지 않는다.
-   * 로그 요약과 메트릭 지표 목록은 이전 결과를 보여 주지 않으므로(실패하면 "불러오지 못함") 판정에서 뺀다.
+   * 로그 요약과 메트릭 목록은 이전 결과를 보여 주지 않으므로(실패하면 "불러오지 못함") 판정에서 뺀다.
    */
   updatedAt: Date | null;
   /**

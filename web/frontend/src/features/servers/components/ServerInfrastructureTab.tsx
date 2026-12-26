@@ -21,7 +21,7 @@ import { AdminOnly } from '../../../contexts/AuthContext';
 
 /** 인프라 탭: 서버마다 리소스가 하나뿐이라 없으면 연결 안내, 있으면 그 상세다. 추가할 것이 없어 탭 줄의 조작 자리는 비어 있다. */
 export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetry, refreshToken, forgetTarget, onUseDockerHost }: ServerCapabilityTabProps & {
-  /** OpenTelemetry Collector로 받는 호스트 지표를 이 서버의 Docker Collector로 바꾸는 대화 상자를 연다(설정 가이드에는 이미 연결된 인프라를 두지 않는다). */
+  /** OpenTelemetry Collector로 받는 호스트 메트릭을 이 서버의 Docker Collector로 바꾸는 대화 상자를 연다(설정 가이드에는 이미 연결된 인프라를 두지 않는다). */
   onUseDockerHost?: () => void;
 }) {
   const navigate = useNavigate();
@@ -60,7 +60,7 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
 
   const move = async (id: string, to: string) => {
     const latest = row.targets.infrastructure;
-    if (latest?.id !== id) throw new Error(unknown || stale ? MOVE_TARGET_UNCERTAIN : '이 인프라 리소스가 이 서버에 없습니다. 화면을 새로고침한 뒤 다시 시도하세요.');
+    if (latest?.id !== id) throw new Error(unknown || stale ? MOVE_TARGET_UNCERTAIN : '이 서버에서 인프라를 찾을 수 없습니다. 새로고침한 뒤 다시 시도하세요.');
     // 소속 서버(serverId)를 함께 보낸다. 빼면 백엔드가 이름으로 서버를 다시 찾는다.
     const current = await readLatest(() => api.getInfrastructureResource(latest.id), '이동').catch(async (cause: unknown) => {
       // 이미 지워졌으면 화면에서도 뺀다(대화 상자는 대상이 사라진 것을 보고 닫힌다).
@@ -74,7 +74,7 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
     forgetTarget?.('infrastructure', current.id, updated);
     await onChanged();
     closeMove();
-    toast.success('인프라 리소스를 옮겼습니다');
+    toast.success('인프라를 옮겼습니다');
     if (mounted.current) show(serverPath(to, 'infrastructure'));
   };
 
@@ -94,7 +94,7 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
       if (row.targets.docker) {
         return (
           <ConnectPrompt target="infrastructure" title="이 서버의 인프라를 연결하세요"
-            description="이 서버의 Docker Collector에 인프라를 더하면 따로 설치하지 않아도 됩니다.">
+            description="이 서버에 설치된 Docker Collector로 인프라를 수집할 수 있습니다. 설정 가이드에서 추가하세요.">
             <div className="flex flex-wrap justify-center gap-2">
               <ButtonLink to={serverPath(serverId)}>설정 가이드 보기</ButtonLink>
               <AdminOnly><Button variant="secondary" onClick={openSetup}><Plus />{connectAction('infrastructure')}</Button></AdminOnly>
@@ -117,7 +117,7 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
         menuItems={[
           { label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(resource.id) },
           ...(row.targets.docker && onUseDockerHost && !enabledCapabilities(row.targets.docker).includes('infrastructure')
-            ? [{ label: '호스트 지표를 Docker Collector로 받기', icon: Container, onSelect: onUseDockerHost }] : []),
+            ? [{ label: 'Docker Collector 수집으로 변경', icon: Container, onSelect: onUseDockerHost }] : []),
         ]} />
     );
   };

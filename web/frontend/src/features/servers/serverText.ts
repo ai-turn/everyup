@@ -3,7 +3,7 @@ import { SERVER_CAPABILITIES, type ServerCapability } from './serverPaths';
 import { capabilityTargets, type ServerMetric, type ServerRow } from './serverStatus';
 
 /**
- * 직접 연결한 대상이 있다: 업타임 모니터, 앱, OpenTelemetry Collector 인프라(Docker Collector의 호스트 지표는 빼고).
+ * 직접 연결한 대상이 있다: 업타임 모니터, 앱, OpenTelemetry Collector 인프라(Docker Collector의 호스트 메트릭은 빼고).
  * 서버 목록의 `직접 연결` 필터와 이름 아래 연결 줄이 같은 집합을 가리킨다.
  */
 export const hasDirectTargets = ({ targets }: ServerRow) =>
@@ -65,6 +65,6 @@ export function dockerLogsOnly(row: ServerRow): boolean {
 export function emptyReason(row: ServerRow, metric: ServerMetric): string {
   if (metric === 'uptime') return '아직 체크 기록이 없습니다';
   if (row.targets.docker && environmentState(row.targets.docker) === 'install') return 'Docker Collector 설치 대기';
-  if (metric === 'errorLogs') return '아직 받은 로그가 없습니다';
-  return '아직 수집한 값이 없습니다';
+  if (metric === 'errorLogs') return '아직 수집된 로그가 없습니다';
+  return '아직 수집된 값이 없습니다';
 }

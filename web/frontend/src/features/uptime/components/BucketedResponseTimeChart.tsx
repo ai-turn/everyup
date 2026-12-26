@@ -72,7 +72,7 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
         controls={controls}
         headingLevel={headingLevel}
         unavailable={error && loadedAt === 0}
-        notice={error && <UptimeFetchNotice source="체크 이력" kept={loadedAt > 0} onRetry={() => setAttempt((value) => value + 1)} />}
+        notice={error && <UptimeFetchNotice source="체크 기록" kept={loadedAt > 0} onRetry={() => setAttempt((value) => value + 1)} />}
       />
   );
 }

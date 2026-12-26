@@ -5,7 +5,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { Button, EmptyState, ConfirmDialog, FilterChips, SearchInput, ListToolbar, Select, LoadErrorBanner } from '../../../components/common';
 import { Truncate } from '../../../components/common/Tooltip';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
-import { alertTargetName, categoryLabel, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, compareRuleSeverity, compareRuleStatus, ruleCategory, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { alertTargetName, categoryLabel, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, compareRuleSeverity, compareRuleStatus, ruleCategory, ruleUsesChannel, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import type { AlertRuleFormInitial } from './AlertRuleForm';
 import { useRuleFormPanel } from './RuleFormPanel';
 import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRulesList';
@@ -55,7 +55,7 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
 
   // 상태 칩의 개수는 대상·채널·유형·심각도·검색을 적용한 목록에서 센다.
   const scopedRules = useMemo(() => targetRules.filter(r => {
-      if (channelId && !(r.isEnabled && r.channelIds?.includes(channelId))) return false;
+      if (channelId && !(r.isEnabled && ruleUsesChannel(r, channelId))) return false;
       if (categoryFilter && ruleCategory(r) !== categoryFilter) return false;
       if (severityFilter !== 'all' && r.severity !== severityFilter) return false;
       if (searchQuery) {
@@ -104,7 +104,7 @@ export function NoChannelsNotice({ onAddChannel }: { onAddChannel: () => void })
       <BellOff className="icon-lead text-attn-text" />
       <div className="min-w-0 flex-1 space-y-intra">
         <p className="type-label text-text">알림 채널이 없어 알림을 보내지 않습니다</p>
-        <p className="type-body text-text-muted">채널을 추가하면 규칙이 발동할 때 그 채널로 보냅니다.</p>
+        <p className="type-body text-text-muted">채널을 추가하면 규칙이 발동할 때 알림을 보냅니다.</p>
       </div>
       <AdminOnly><Button size="sm" variant="secondary" onClick={onAddChannel}><Plus />채널 추가</Button></AdminOnly>
     </div>
@@ -121,7 +121,7 @@ export function TargetFilterLine({ label, onClear, axis = '대상' }: { label: s
       <Funnel className="shrink-0 text-text-muted" />
       <span className="shrink-0 text-text-muted">{axis}:</span>
       <Truncate text={label} />
-      {onClear && <Button variant="ghost" size="sm" className="shrink-0" onClick={onClear}><X />{axis} 해제</Button>}
+      {onClear && <Button variant="ghost" size="sm" className="shrink-0" onClick={onClear}><X />{axis} 필터 해제</Button>}
     </div>
   );
 }
@@ -129,10 +129,10 @@ export function TargetFilterLine({ label, onClear, axis = '대상' }: { label: s
 /** 대상에 걸린 규칙이 하나도 없을 때. `필터 해제`는 대상을 지우지 않아 아무 일도 하지 않았다(alerts#19). */
 export function TargetRulesEmpty({ onAddRule, onClearTarget }: { onAddRule: () => void; onClearTarget?: () => void }) {
   return (
-    <EmptyState icon={ListChecks} title="이 대상에 걸린 알림 규칙이 없습니다" headingLevel="h2">
+    <EmptyState icon={ListChecks} title="이 대상에 적용되는 알림 규칙이 없습니다" headingLevel="h2">
       <div className="flex flex-wrap justify-center gap-2">
         <AdminOnly><Button variant="secondary" onClick={onAddRule}><Plus />규칙 추가</Button></AdminOnly>
-        {onClearTarget && <Button variant="ghost" onClick={onClearTarget}><X />대상 해제</Button>}
+        {onClearTarget && <Button variant="ghost" onClick={onClearTarget}><X />대상 필터 해제</Button>}
       </div>
     </EmptyState>
   );
@@ -148,7 +148,7 @@ export function DeleteRuleDialog({ rule, onClose, onConfirm, isProcessing }: {
       onClose={onClose}
       onConfirm={onConfirm}
       title={`${rule?.name ?? ''} 규칙을 삭제할까요?`}
-      message="이 규칙으로는 더 이상 알림을 보내지 않습니다. 지난 발송 이력은 남고, 되돌릴 수 없습니다."
+      message="지난 발송 이력은 그대로 남습니다. 되돌릴 수 없습니다."
       confirmLabel="규칙 삭제"
       variant="danger"
       isProcessing={isProcessing}
@@ -237,7 +237,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   // 채널 조회 실패도 이 탭에서 알린다 — 채널 칸이 비어 보이는 이유다(H5).
   const errorBanner = <>
     {rulesError && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={rulesError} onRetry={onReloadRules} />}
-    {channelsError && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channelsError} onRetry={onRetryChannels} retryLabel="채널 다시 시도" />}
+    {channelsError && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channelsError} onRetry={onRetryChannels} retryLabel="채널 다시 불러오기" />}
     {!channelsLoading && !channelsError && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
   </>;
 
@@ -254,7 +254,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
           : <EmptyState
               icon={ListChecks}
               title="알림 규칙이 없습니다"
-              description="규칙을 추가하면 조건에 맞을 때 알림 채널로 보냅니다."
+              description="규칙을 추가하면 조건에 맞을 때 알림을 보냅니다."
               headingLevel="h2"
               action={isAdmin ? { label: '규칙 추가', icon: Plus, onClick: () => form.openAdd() } : undefined}
             />)}

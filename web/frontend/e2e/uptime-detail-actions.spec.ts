@@ -105,7 +105,7 @@ test('pause and edit are built from the monitor as it is now, not as the panel l
   await page.getByRole('button', { name: '수정', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 수정' });
   await dialog.getByRole('textbox', { name: '이름', exact: true }).fill('Renamed');
-  await dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)' }).fill('60');
+  await dialog.getByRole('spinbutton', { name: '체크 주기 (초, 5 이상)' }).fill('60');
   await dialog.getByRole('button', { name: '저장', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   // 창이 열린 채 알린 성공은 창과 함께 사라지지 않고 떠 있는 토스트로 남는다(ToastLayer).
@@ -136,6 +136,6 @@ test('pause and edit are built from the monitor as it is now, not as the panel l
   state.failures.set('GET /services/http-monitor', 404);
   await page.getByRole('button', { name: '일시정지', exact: true }).click();
   // ToastLayer가 60ms 뒤 같은 글자를 sr-only role=status에도 넣는다. 보이는 토스트 카드는 DOM에서 그보다 앞이다.
-  await expect(page.getByText('대상이 삭제되어 일시정지할 수 없습니다').first()).toBeVisible();
+  await expect(page.getByText('이미 삭제되어 일시정지할 수 없습니다').first()).toBeVisible();
   expect(puts()).toHaveLength(2);
 });

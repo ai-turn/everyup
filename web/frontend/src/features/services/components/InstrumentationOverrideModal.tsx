@@ -188,13 +188,13 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
           ) : candidates.length === 0 ? (
             // 공용 빈 상태(아이콘 원 + 제목 + 설명). 손으로 쌓은 아이콘·문단은 제목이 없고 간격이 화면마다 달랐다.
             <EmptyState icon={Container} title="자동으로 적용할 수 있는 컨테이너가 없습니다"
-              description="Compose로 실행 중인 Java·Node.js 컨테이너가 대상입니다. 나머지 컨테이너는 기본 모니터링을 그대로 씁니다." />
+              description="Compose로 실행 중인 Java·Node.js 컨테이너에만 적용할 수 있습니다. 나머지 컨테이너는 기본 수집이 계속됩니다." />
           ) : (
             <>
               {/* 회색 안내 상자 대신 다른 연결 대화 상자와 같은 적용 범위 펼침이다(DESIGN.md §9.17). */}
               <ApplyScope scope={APPLY_SCOPE.instrumentation}>
                 <p>
-                  Authorization, Cookie 등 민감 헤더는 서버에서 자동 마스킹됩니다.{' '}
+                  Authorization, Cookie 같은 민감한 헤더는 EveryUp 서버가 자동으로 마스킹합니다.{' '}
                   <a href={DOC_URL} target="_blank" rel="noreferrer" className="text-text link-underline">상세 수집 문서<span className="sr-only"> (새 탭)</span></a>
                 </p>
               </ApplyScope>
@@ -231,13 +231,13 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
                   className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent"
                 />
                 <OptionText title={<>요청·응답 바디도 수집 <span className="type-label-sm text-text-muted">Node.js만</span></>} descriptionSize="body" description={<>
-                  민감 필드는 마스킹하고 크기를 제한합니다.
+                  민감한 필드는 마스킹하고, 긴 바디는 앞부분만 저장합니다.
                   {hasJava && captureBodies && ' Java 컨테이너에는 헤더 수집만 적용됩니다.'}
                 </>} />
               </label>
               <div className={`grid gap-3 ${composeProjects.length > 1 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                 {composeProjects.length > 1 && (
-                  <Field label="Compose 프로젝트" htmlFor="otel-compose-project" hint="한 번에 한 Compose 프로젝트씩 적용합니다.">
+                  <Field label="Compose 프로젝트" htmlFor="otel-compose-project" hint="한 번에 한 Compose 프로젝트씩 적용합니다">
                     <Select
                       id="otel-compose-project"
                       value={selectedProject}
@@ -250,7 +250,7 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
                   </Field>
                 )}
                 <ConnectionAddressField address={address} />
-                <Field label="애플리케이션 Compose 경로" htmlFor="otel-compose-path">
+                <Field label="앱의 Compose 파일 경로" htmlFor="otel-compose-path">
                   <Input
                     id="otel-compose-path"
                     type="text"
@@ -265,19 +265,19 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
 
               {plan && <div className="space-y-label" aria-label="상세 수집 변경 미리보기">
                 <p className="type-label text-text">재시작 대상: {targets.map(target => target.name).join(', ')}</p>
-                <p className="type-body text-text-muted">선택한 컨테이너에 Java agent 또는 Node preload, OTLP 전송 설정, 주입 파일 볼륨을 추가하고, 이 프로젝트와 Docker Collector만 쓰는 네트워크에 연결합니다. 지금 쓰는 네트워크와 다른 컨테이너의 설정은 그대로 유지합니다.</p>
-                <p className="type-body text-text-muted">먼저 서버 미리보기 명령으로 실제 Compose를 검증한 뒤 적용하세요. 실행 기록은 1시간 내 시작할 수 있으며, 적용·실패·복구 결과가 아래에 표시됩니다.</p>
-                <CommandRow label="서버 변경 미리보기" command={planCommand} onCopy={copy} />
+                <p className="type-body text-text-muted">선택한 컨테이너에 Java agent 또는 Node preload, OTLP 전송 설정, 상세 수집용 파일 볼륨을 추가하고, 이 프로젝트와 Docker Collector만 사용하는 네트워크에 연결합니다. 기존 네트워크와 다른 컨테이너의 설정은 그대로 유지됩니다.</p>
+                <p className="type-body text-text-muted">먼저 아래 미리보기 명령으로 바뀔 내용을 확인한 뒤 적용하세요. 적용 명령은 1시간 안에 실행해야 하며, 결과는 아래에 표시됩니다.</p>
+                <CommandRow label="변경 미리보기 명령" command={planCommand} onCopy={copy} />
               </div>}
               {plan && <div className="space-y-label">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="type-label text-text">안전 적용 명령</p>
-                    <p className="mt-intra type-body text-text-muted">애플리케이션 Compose가 있는 Linux 서버에서 실행하세요.</p>
+                    <p className="type-label text-text">적용 명령</p>
+                    <p className="mt-intra type-body text-text-muted">앱의 Compose 파일이 있는 Linux 서버에서 실행하세요.</p>
                   </div>
                   <CopyButton
                     onCopy={() => copy(applyCommand)}
-                    title="안전 적용 명령 복사"
+                    title="적용 명령 복사"
                     disabledReason={webAddressMissing || composePathMissing ? '주소와 Compose 경로를 입력하세요' : undefined}
                     disabled={webAddressMissing || composePathMissing || !plan}
                     className={COPY_ACTION_PRIMARY}
@@ -307,7 +307,7 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
 
               {skipped.length > 0 && (
                 <p className="type-body text-text-muted">
-                  제외됨(Compose 관리 대상 아님): {skipped.map((service) => service.name).join(', ')}
+                  제외된 컨테이너(Compose로 실행하지 않음): {skipped.map((service) => service.name).join(', ')}
                 </p>
               )}
             </>

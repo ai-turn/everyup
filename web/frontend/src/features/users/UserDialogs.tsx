@@ -116,7 +116,7 @@ export function RoleDialog({ user, writeTokens, onClose, onDone }: { user: TeamU
     setBusy(true);
     try {
       await api.setUserRole(user.id, role);
-      toast.success(`${user.name} 님의 역할을 바꿨습니다: ${ROLE_LABEL[role]}`);
+      toast.success(`${user.name} 님의 역할을 ${ROLE_LABEL[role]}${role === 'admin' ? '로' : '으로'} 변경했습니다`);
       onDone();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -125,7 +125,7 @@ export function RoleDialog({ user, writeTokens, onClose, onDone }: { user: TeamU
     }
   };
   return (
-    <UserDialog title={`${user.name} 님의 역할`} onClose={onClose} busy={busy} onSubmit={() => void save()}
+    <UserDialog title={`${user.name} 님의 역할 바꾸기`} onClose={onClose} busy={busy} onSubmit={() => void save()}
       footer={<><Button type="button" variant="secondary" onClick={onClose}>취소</Button><Button type="submit" loading={busy}>저장</Button></>}>
       <fieldset>
         <legend className="sr-only">역할</legend>
@@ -133,7 +133,7 @@ export function RoleDialog({ user, writeTokens, onClose, onDone }: { user: TeamU
       </fieldset>
       {/* 고른 뒤에 나타나므로 자리(status)는 늘 두어 낭독기가 읽게 한다. */}
       <p role="status" className="type-body text-text empty:hidden">
-        {role === 'viewer' && user.role !== 'viewer' && writeTokens > 0 && `이 사용자의 쓰기 토큰 ${writeTokens}개도 읽기만 됩니다.`}
+        {role === 'viewer' && user.role !== 'viewer' && writeTokens > 0 && `이 사용자가 만든 쓰기 토큰 ${writeTokens}개도 읽기 전용으로 바뀝니다.`}
       </p>
     </UserDialog>
   );
@@ -148,7 +148,7 @@ export function LinkDialog({ user, link, onClose }: { user: TeamUser; link: User
     <UserDialog title={link.kind === 'invite' ? '초대 링크' : '비밀번호 재설정 링크'} onClose={onClose} onDismiss={close}
       description={link.kind === 'invite'
         ? `${user.name} 님에게 전달하세요. 이전 초대 링크는 더 이상 쓸 수 없습니다.`
-        : `${user.name} 님에게 전달하세요. 이 링크로 비밀번호를 바꾸면 그 사용자는 모든 곳에서 로그아웃됩니다.`}
+        : `${user.name} 님에게 전달하세요. 이 링크로 비밀번호를 바꾸면 모든 기기에서 로그아웃됩니다.`}
       footer={<><Button type="button" variant="secondary" onClick={close}>닫기</Button><SecretCopyButton value={copy.text} label={copy.label} onCopied={key.markCopied} /></>}>
       <LinkBox link={link} onCopied={key.markCopied} />
       {key.confirm}

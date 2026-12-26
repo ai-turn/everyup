@@ -25,8 +25,8 @@ export function containerOutage({ checkType, lastError }: Pick<AgentServiceFlat,
   const loop = reason?.match(/^컨테이너가 재시작을 반복합니다\((.+)\)$/);
   if (loop) return { label: '재시작 반복', reason: loop[1] };
   if (checkType !== 'docker') return { label: '응답 없음', reason };
-  if (/^(Exited|Dead)/.test(reason ?? '')) return { label: '멈춤', reason };
-  return { label: reason?.endsWith('(unhealthy)') ? '상태 확인 실패' : '비정상', reason };
+  if (/^(Exited|Dead)/.test(reason ?? '')) return { label: '종료됨', reason };
+  return { label: reason?.endsWith('(unhealthy)') ? 'healthcheck 실패' : '비정상', reason };
 }
 
 /** 장애의 원인 한 줄: `응답 없음: payment gateway timeout`. */
@@ -67,7 +67,7 @@ export function containerEvent({ type, targetKey, message = '', metadata }: Pick
   // 컨테이너가 아니라 호스트다(EVERYUP_HOST_*_PERCENT를 정한 Collector만).
   if (targetKey === 'host:metrics') {
     const over = [...message.matchAll(/host (cpu|memory|disk) ([\d.]+%) >= ([\d.]+%)/g)];
-    return { label: '임계값 초과', detail: over.map(([, metric, value, limit]) => `${HOST_METRIC[metric]} ${value}(기준 ${limit})`).join(', ') };
+    return { label: '기준 초과', detail: over.map(([, metric, value, limit]) => `${HOST_METRIC[metric]} ${value}(기준 ${limit})`).join(', ') };
   }
   // Docker의 `2 seconds ago`는 기록할 때의 시각이라 뺀다: 이벤트 줄에는 제 시각이 있고, 다섯 시간 뒤에도 `2 seconds ago`로 읽혔다.
   const state = message.match(/ is down \((.*)\)$/)?.[1].replace(/ (?:Less than a|About an?|\d+) \w+ ago/, '');
@@ -97,9 +97,9 @@ export function containerLatency(container: Pick<AgentServiceFlat, 'lastLatency'
 
 /** `-`의 뜻(DESIGN.md §2.8). */
 export const NO_LATENCY = (container: Pick<AgentServiceFlat, 'checkType'>) =>
-  container.checkType === 'docker' ? '컨테이너 상태만 확인하는 체크라 응답 시간이 없습니다' : '아직 받은 응답 시간이 없습니다';
+  container.checkType === 'docker' ? '컨테이너 상태만 확인하는 체크라 응답 시간이 없습니다' : '아직 측정된 응답 시간이 없습니다';
 export const NO_STATUS_CODE = '상태 코드는 HTTP 체크에만 있습니다';
-export const NO_METRIC = '이 컨테이너에서 받은 메트릭이 없습니다';
+export const NO_METRIC = '이 컨테이너에서 수집된 메트릭이 없습니다';
 
 /** 상태 코드는 HTTP 체크에만 있다. TCP·Docker 체크는 0을 보내므로 값이 없는 것으로 쓴다. */
 export const containerStatusCode = (container: AgentServiceFlat) => container.lastStatus || undefined;

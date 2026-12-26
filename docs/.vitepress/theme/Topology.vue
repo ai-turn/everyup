@@ -36,7 +36,7 @@ const t = computed(() => {
         optional: '선택',
         install: '설치',
         sockDesc: '상태·로그 읽기',
-        otlpDesc: 'Observer가 트레이스 보내기',
+        otlpDesc: 'Observer가 보내는 트레이스',
         alt: 'Docker Collector 없이 수집',
         ebpfDesc: 'API 응답 시간과 트레이스, 앱 코드는 그대로',
         outbound: '인바운드 포트 불필요',
@@ -46,13 +46,13 @@ const t = computed(() => {
         uptimeDesc: '웹 주소·포트·Ping 체크, 정기 작업 하트비트',
         otel: 'OTLP Endpoint',
         otelDesc: 'Docker 밖의 앱용',
-        alert: '알림 보내기',
+        alert: '알림 발송',
         channels: '알림 채널',
         email: '이메일',
         heading: '어떻게 연결되나요',
         intro: 'Docker Collector는 대시보드 서버로 나가는 연결만 쓰므로, 모니터링할 서버에 포트를 새로 열지 않습니다.',
         caption:
-          '모니터링할 서버마다 설치한 Collector는 수집하기로 고른 데이터를 Web으로 보냅니다. 켜 둔 규칙의 조건이 맞으면 Web이 연결된 채널로 알림을 보냅니다.',
+          '모니터링할 서버마다 설치한 Collector는 수집하도록 선택한 데이터를 Web으로 보냅니다. 켜 둔 규칙의 조건을 충족하면 Web이 연결된 채널로 알림을 보냅니다.',
       }
     : {
         host: 'Monitored server',

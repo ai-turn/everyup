@@ -164,7 +164,7 @@ function RecoveryHelp({ open }: { open: boolean }) {
       <div className="space-y-label">
         <h2 id={`${RECOVERY_ID}-title`} className="type-card-title text-text">계정 복구</h2>
         <p className="type-body text-text-muted">
-          관리자에게 비밀번호 재설정 링크를 요청하세요. 관리자 계정에 아무도 들어갈 수 없다면 EveryUp을 실행하는 호스트에서 아래 방법을 쓰세요.
+          관리자에게 비밀번호 재설정 링크를 요청하세요. 로그인할 수 있는 관리자가 없다면 EveryUp을 실행하는 호스트에서 아래 방법을 사용하세요.
         </p>
       </div>
 
@@ -172,8 +172,8 @@ function RecoveryHelp({ open }: { open: boolean }) {
         <h3 className="type-label text-text">방법 1: 환경 변수로 비밀번호 재설정</h3>
         <div className="space-y-heading">
           <p className="type-body text-text-muted">
-            <code className="font-mono">docker-compose.yml</code>에 관리자 로그인 ID와 새 비밀번호를 넣고 컨테이너를 다시 만들면 그 계정의
-            비밀번호가 바뀌고 잠금이 풀립니다. 없는 로그인 ID를 넣으면 관리자 계정이 새로 생깁니다.
+            <code className="font-mono">docker-compose.yml</code>에 관리자 로그인 ID와 새 비밀번호를 넣고 컨테이너를 다시 만들면
+            비밀번호가 바뀌고 잠금이 풀립니다. 등록되지 않은 로그인 ID를 넣으면 관리자 계정이 새로 생깁니다.
           </p>
           <RecoveryCommand>
 {`environment:
@@ -183,10 +183,10 @@ function RecoveryHelp({ open }: { open: boolean }) {
 docker compose up -d`}
           </RecoveryCommand>
           <p className="type-body text-text-muted">
-            <code className="font-mono whitespace-nowrap">restart</code>로는 바뀐 환경 변수가 반영되지 않으니 <code className="font-mono whitespace-nowrap">up -d</code>를 쓰세요.
-            비밀번호는 8자 이상이어야 하며 password, changeme는 쓸 수 없습니다. 지키지 않으면 컨테이너가 시작되지 않습니다.
-            로그인한 뒤에는 두 변수를 지우고 다시{' '}
-            <code className="font-mono whitespace-nowrap">up -d</code>를 실행하세요. 남겨 두면 시작할 때마다 비밀번호가 이 값으로 돌아갑니다.
+            <code className="font-mono whitespace-nowrap">restart</code>로는 환경 변수가 반영되지 않습니다. <code className="font-mono whitespace-nowrap">up -d</code>를 실행하세요.
+            비밀번호가 8자 미만이거나 password, changeme이면 컨테이너가 시작되지 않습니다.
+            로그인한 뒤 두 변수를 삭제하고{' '}
+            <code className="font-mono whitespace-nowrap">up -d</code>를 다시 실행하세요. 그대로 두면 시작할 때마다 이 비밀번호로 되돌아갑니다.
           </p>
         </div>
       </div>

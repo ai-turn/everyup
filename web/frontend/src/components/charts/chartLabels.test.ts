@@ -49,7 +49,7 @@ test('a crowded plot merges the lowest priority labels into the existing remaind
       { id: 'rest', text: '그 밖 4개', points: curves[3], collapsedCount: 4 },
     ],
   });
-  expect(ends.map(box => box.label.text)).toEqual(['Lowest value is the priority', '그 밖 6개']);
+  expect(ends.map(box => box.label.text)).toEqual(['Lowest value is the priority', '외 6개']);
 });
 
 test('an outage label sits fully inside its band or fully outside it', () => {

@@ -33,7 +33,7 @@ test.describe('against the API', () => {
 
     state.failures.set('GET /services/http-monitor', 500);
     await page.goto('./uptime/http-monitor?range=6h');
-    await expect(page.getByRole('heading', { level: 1, name: '대상을 불러오지 못했습니다' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '업타임 모니터를 불러오지 못했습니다' })).toBeVisible();
     await expect(page.getByRole('link', { name: '서버 목록 보기', exact: true })).toHaveCount(0);
     state.failures.delete('GET /services/http-monitor');
     await page.getByRole('button', { name: '다시 시도' }).click();

@@ -28,11 +28,11 @@ server first.
 1. In Web, open the server with the Docker Collector and choose **상세 수집 설정** (detailed collection
    settings) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu.
 2. Tick the Compose project and the Java or Node.js containers to change. Nothing is selected at first.
-3. Enter the application Compose path and whether to capture bodies, then click
+3. Enter the **앱의 Compose 파일 경로** (path to the app's Compose file) and whether to capture bodies, then click
    **변경 사항 확인** (Review changes).
 4. Check which containers restart and which settings are added, then run the
-   **서버 변경 미리보기** (server change preview) command.
-5. When the real Compose validation passes, run the **안전 적용 명령** (safe apply command) and
+   **변경 미리보기 명령** (change preview command).
+5. When the real Compose validation passes, run the **적용 명령** (apply command) and
    check **상세 수집 적용 결과** (apply results) in Web.
 
 The preview command validates Compose and the restart scope without changing the app. The apply
@@ -42,8 +42,8 @@ services. A failed verification restores the previous configuration automaticall
 ### Confirm receipt and recover
 
 Send requests to the app, then check **상세 수집 적용 결과** (apply results).
-Web shows **설정 적용 검증 완료** (configuration verified) separately from **실행 시작 이후 새 트레이스 수신**
-(new traces since the run started). Traces may arrive through other paths such as eBPF, so receipt
+Web shows **설정 적용 검증 완료** (configuration verified) separately from **적용한 뒤 새 트레이스 수신**
+(new traces since the change was applied). Traces may arrive through other paths such as eBPF, so receipt
 alone does not prove header and body capture works. Inspect headers in the trace and, if you enabled
 body capture, inspect the captured bodies too. A lack of traces due to no traffic does not trigger a rollback.
 

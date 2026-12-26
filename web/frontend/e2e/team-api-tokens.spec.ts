@@ -13,20 +13,20 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   // 7일 안에 만료되는 토큰은 남은 날을, 지난 토큰은 `만료됨`을 말한다.
   await expect(table.getByRole('row', { name: /backup-report/ })).toContainText('5일 남음');
   await expect(table.getByRole('row', { name: /terraform-staging/ })).toContainText('만료됨');
-  // 만든 사람이 읽기 전용이 된 쓰기 토큰은 실제로 되는 `읽기`와 까닭을 보인다.
+  // 만든 계정이 읽기 전용이 된 쓰기 토큰은 실제로 되는 `읽기`와 까닭을 보인다.
   const limited = table.getByRole('row', { name: /staging-deploy/ });
-  await expect(limited).toContainText('만든 사람이 읽기 전용');
+  await expect(limited).toContainText('만든 계정이 읽기 전용');
   await expect(limited).not.toContainText('읽기·쓰기');
 
   await page.getByRole('button', { name: '토큰 추가' }).click();
   const create = page.getByRole('dialog', { name: '토큰 추가' });
-  await create.getByRole('button', { name: '추가', exact: true }).click();
+  await create.getByRole('button', { name: '토큰 추가', exact: true }).click();
   await expect(create.getByText('이름을 입력하세요')).toBeVisible();
   await create.getByLabel('이름').fill('ci-nightly');
   await create.getByRole('radio', { name: /읽기·쓰기/ }).check();
   // 만료 기본값은 90일이다.
-  await expect(create.getByText(/에 만료됩니다\.$/)).toBeVisible();
-  await create.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(create.getByText(/에 만료됩니다$/)).toBeVisible();
+  await create.getByRole('button', { name: '토큰 추가', exact: true }).click();
 
   // 결과 창: 토큰은 창에 한 번만 나온다.
   // 주 버튼은 `토큰 복사`이고, 복사하기 전에 닫으면(Escape든 닫기든) 한 번 묻는다.
@@ -36,8 +36,8 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await expect(created.getByText(secret)).toHaveCount(1);
   await expect(created.getByRole('button', { name: '토큰 복사' })).toBeFocused();
   await page.keyboard.press('Escape');
-  const uncopied = page.getByRole('dialog', { name: '토큰을 복사하지 않았습니다' });
-  await uncopied.getByRole('button', { name: '돌아가기' }).click();
+  const uncopied = page.getByRole('dialog', { name: '복사하지 않고 닫을까요?' });
+  await uncopied.getByRole('button', { name: '취소' }).click();
   await expect(created).toBeVisible();
   await copySecret(created.getByRole('button', { name: '토큰 복사' }));
   await created.getByRole('button', { name: '닫기', exact: true }).last().click();
@@ -61,7 +61,7 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await renamed.getByRole('button', { name: 'ci-release 더보기' }).click();
   await page.getByRole('menuitem', { name: '폐기' }).click();
   const confirm = page.getByRole('dialog', { name: 'ci-release 토큰을 폐기할까요?' });
-  await expect(confirm).toContainText(`${secret.slice(0, 7)}…${secret.slice(-4)} · 마지막 사용: 사용 전`);
+  await expect(confirm).toContainText(`${secret.slice(0, 7)}…${secret.slice(-4)} · 마지막 사용: 없음`);
   await confirm.getByRole('button', { name: '토큰 폐기' }).click();
   await expect(table.getByRole('row', { name: /ci-release/ })).toHaveCount(0);
 
@@ -71,7 +71,7 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   const recreate = page.getByRole('dialog', { name: '토큰 다시 만들기' });
   await expect(recreate.getByLabel('이름')).toHaveValue('terraform-staging');
   await expect(recreate.getByRole('radio', { name: /읽기·쓰기/ })).toBeChecked();
-  await expect(recreate.getByText(/만료되어 이미 쓸 수 없습니다/)).toBeVisible();
+  await expect(recreate.getByText(/에 만료되었습니다/)).toBeVisible();
   await recreate.getByRole('button', { name: '취소' }).click();
 
   // 만료가 가까운 토큰에도 있다. 기존 토큰이 언제 끊기는지 말하고, 새로 만들어도 기존 토큰은 남는다.
@@ -83,8 +83,8 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await page.getByRole('menuitem', { name: '다시 만들기' }).click();
   // 원래 기간(30일)을 고른 채 열린다.
   await expect(recreate.getByRole('combobox', { name: '만료' })).toHaveText('30일');
-  await expect(recreate).toHaveAccessibleDescription(/바로 끊기지 않고 .+에 만료됩니다/);
-  await recreate.getByRole('button', { name: '새 토큰 만들기' }).click();
+  await expect(recreate).toHaveAccessibleDescription(/기존 토큰은 .+까지 쓸 수 있습니다/);
+  await recreate.getByRole('button', { name: '토큰 다시 만들기' }).click();
   const remade = page.getByRole('dialog', { name: 'backup-report 토큰' });
   await copySecret(remade.getByRole('button', { name: '토큰 복사' }));
   await remade.getByRole('button', { name: '닫기', exact: true }).last().click();
@@ -97,9 +97,9 @@ test('disabling a user says their tokens are revoked too, and the tokens leave t
   const users = page.getByRole('table', { name: '사용자 목록' });
   await users.getByRole('button', { name: '이서연 더보기' }).click();
   await page.getByRole('menuitem', { name: '비활성화' }).click();
-  const confirm = page.getByRole('dialog', { name: '이서연 님을 비활성화할까요?' });
+  const confirm = page.getByRole('dialog', { name: '이서연 님의 계정을 비활성화할까요?' });
   await expect(confirm).toContainText('이 사용자가 만든 API 토큰 1개도 폐기됩니다.');
-  await confirm.getByRole('button', { name: '비활성화' }).click();
+  await confirm.getByRole('button', { name: '계정 비활성화' }).click();
   await expect(users.getByRole('row', { name: /이서연/ })).toContainText('비활성');
 
   // 앱 안에서 옮겨 가야 데모의 메모리 목록이 남는다.

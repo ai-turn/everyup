@@ -71,7 +71,7 @@ export function useDirectServicePanel(service: ObservedService, signal: Telemetr
           if (!alive.current) return;
           setRemovalTarget(latest);
           setProcessing(false);
-          toast.error('그 사이에 연결된 데이터가 바뀌었습니다. 내용을 다시 확인하세요.');
+          toast.error('확인하는 동안 이 앱의 연결이 바뀌었습니다. 내용을 다시 확인하세요.');
           // 이 신호가 이미 해제되었으면 확인할 것이 없다. openRemoval의 같은 경우처럼 다시 불러와 화면에서 뺀다.
           if (!latest.signals.includes(signal)) { setConfirmAction(null); void onChanged?.(); }
           return;
@@ -96,7 +96,7 @@ export function useDirectServicePanel(service: ObservedService, signal: Telemetr
       } else {
         await api.revokeObservedServiceKey(service.id);
         if (!alive.current) return;
-        toast.success('직접 수집 연결을 중지했습니다');
+        toast.success(`${service.name} 연결을 중지했습니다`);
       }
       await onChanged?.();
       if (!alive.current) return;
@@ -120,9 +120,9 @@ export function useDirectServicePanel(service: ObservedService, signal: Telemetr
   // 제목은 대상 이름을, 버튼은 동사 + 대상을 말한다(DESIGN §4.1). 한 동작은 화면마다 같은 이름이다(`API Key 재발급`, §2.7).
   const confirmCopy = {
     // 재발급은 지금 키를 바로 폐기해 새 키를 넣을 때까지 수집이 끊긴다. 연결 추가처럼 파란 확정이면 그 차이가 읽히지 않았다(디자인 점검 K).
-    rotate: { title: `${service.name}의 API Key를 재발급할까요?`, message: service.setup === SERVER_LOGS ? '현재 키는 즉시 폐기됩니다. 새 설치 명령을 실행할 때까지 이 앱의 로그는 서버에 보관되고, 실행하면 이어서 들어옵니다.' : '새 키를 적용할 때까지 이 앱의 수집이 중단됩니다. 현재 키는 즉시 폐기되니 이 앱의 모든 OpenTelemetry Exporter에 새 키를 반영하세요.', label: 'API Key 재발급', variant: 'danger' as const },
+    rotate: { title: `${service.name}의 API Key를 재발급할까요?`, message: service.setup === SERVER_LOGS ? '기존 API Key는 바로 폐기됩니다. 새 설치 명령을 실행할 때까지 이 앱의 로그는 서버에 보관되고, 실행하면 이어서 수집됩니다.' : '기존 API Key는 바로 폐기됩니다. 이 앱의 모든 OpenTelemetry exporter에 새 API Key를 넣을 때까지 수집이 중단됩니다.', label: 'API Key 재발급', variant: 'danger' as const },
     // 키는 앱 단위다. 연결을 중지하면 이 탭의 신호만이 아니라 앱의 모든 신호가 막힌다.
-    revoke: { title: `${service.name} 연결을 중지할까요?`, message: '이 키를 사용하는 모든 데이터의 수집을 즉시 차단합니다. 저장된 데이터는 유지됩니다.', label: '연결 중지', variant: 'danger' as const },
+    revoke: { title: `${service.name} 연결을 중지할까요?`, message: '이 앱이 보내는 모든 데이터의 수집이 바로 중단됩니다. 저장된 데이터는 그대로 남습니다.', label: '연결 중지', variant: 'danger' as const },
     delete: { title: confirmRemoval.title, message: confirmRemoval.message, label: confirmRemoval.button, variant: 'danger' as const },
   };
   const selectedConfirm = confirmAction ? confirmCopy[confirmAction] : null;

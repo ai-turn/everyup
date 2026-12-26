@@ -26,7 +26,7 @@ describe('plot labels', () => {
   it('labels only a wide gap, with its start and end once collection came back', () => {
     const hour = 3_600_000;
     expect(gapNote([[0, 5 * hour]], [0, 6 * hour])?.text).toBe(`${formatTimeTick(5 * hour)}까지 수집 기록 없음`);
-    expect(gapNote([[0, 10], [2 * hour, 4 * hour]], [0, 6 * hour])?.text).toBe(`${formatTimeTick(2 * hour)}–${formatTimeTick(4 * hour)} 수집 기록 없음`);
+    expect(gapNote([[0, 10], [2 * hour, 4 * hour]], [0, 6 * hour])?.text).toBe(`${formatTimeTick(2 * hour)} ~ ${formatTimeTick(4 * hour)} 수집 기록 없음`);
     expect(gapNote([[4 * hour, 6 * hour]], [0, 6 * hour])?.text).toBe(`${formatTimeTick(4 * hour)}부터 수집 기록 없음`);
     expect(gapNote([[0, hour / 2]], [0, 6 * hour])).toBeNull();
   });
@@ -79,7 +79,7 @@ describe('placeLabels', () => {
   it('never covers a gap label with a threshold label; the gap label moves down a row instead', () => {
     const { lines: [rule], spans: [gap] } = placeLabels({ ...frame, overflowTop: 24, curves: [flat(40)],
       lines: [{ id: 'rule', y: 90, text: '경고 알림 > 90%', tone: 'attn' }],
-      spans: [{ id: 'gap', x1: 10, x2: 50, text: '15:57–18:02 수집 기록 없음', tone: 'muted' }] });
+      spans: [{ id: 'gap', x1: 10, x2: 50, text: '15:57 ~ 18:02 수집 기록 없음', tone: 'muted' }] });
     expect(overlap(rule, gap)).toBe(false);
     expect(gap.top).toBeGreaterThan(2);
   });

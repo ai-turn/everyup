@@ -10,7 +10,7 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 )
 
-// "오류 묶음": the request tab lists which API failed with what message, how often
+// "오류 유형": the request tab lists which API failed with what message, how often
 // and when, before the raw request list.
 func TestDirectRequestErrorGroupsAndEndpointSeries(t *testing.T) {
 	ts := setupTestServer(t)

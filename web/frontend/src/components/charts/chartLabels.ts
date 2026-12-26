@@ -252,7 +252,7 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
   let ends = placeEnds(endLabels);
   for (let count = named.length - 1; !ends && endLabels.length > 1 && count >= 0; count--) {
     const collapsedCount = (remainder?.collapsedCount ?? 0) + named.length - count;
-    const summary = { ...(remainder ?? named[count]), id: 'remainder', text: `그 밖 ${collapsedCount}개`, swatch: remainder?.swatch, collapsedCount };
+    const summary = { ...(remainder ?? named[count]), id: 'remainder', text: `외 ${collapsedCount}개`, swatch: remainder?.swatch, collapsedCount };
     ends = placeEnds([...named.slice(0, count), summary]);
   }
 

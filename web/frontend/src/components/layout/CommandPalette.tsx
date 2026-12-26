@@ -172,7 +172,7 @@ export function CommandPalette() {
   const active = filtered[index];
   // 비어 있을 때 결과가 정말 없는지, 아직 못 받은 대상 때문인지 함께 말한다.
   const emptyText = `'${query}'에 맞는 항목이 없습니다.${
-    dataStatus === 'error' ? ' 일부 대상을 불러오지 못해 결과가 빠졌을 수 있습니다.' : dataStatus === 'loading' ? ' 대상을 아직 불러오는 중입니다.' : ''
+    dataStatus === 'error' ? ' 일부 항목을 불러오지 못해 결과가 빠졌을 수 있습니다.' : dataStatus === 'loading' ? ' 항목을 아직 불러오는 중입니다.' : ''
   }`;
 
   return (
@@ -202,7 +202,7 @@ export function CommandPalette() {
           aria-autocomplete="list"
           aria-controls={filtered.length > 0 ? 'command-palette-results' : undefined}
           aria-activedescendant={active ? optionId(active) : undefined}
-          placeholder="서버, 대상, 메뉴 검색…"
+          placeholder="서버, 앱, 모니터, 메뉴 검색…"
           className="min-w-0 flex-1 bg-transparent py-3.5 type-control max-sm:text-base text-text outline-none placeholder:text-text-faint"
         />
         {/* 결과 수를 화면에도 보인다. 낭독은 바닥 줄의 상태가 맡는다. 휴대폰에서는 결과가 7줄쯤만 보여 나머지가 있는지 알 수 없었다. */}
@@ -262,8 +262,8 @@ export function CommandPalette() {
           <span className="whitespace-nowrap max-sm:hidden">Enter 열기</span>
         </>}
         <span role="status" className="ml-auto flex min-w-0 items-center gap-2">
-          {dataStatus === 'loading' && '대상을 불러오는 중'}
-          {dataStatus === 'error' && <span className="text-crit-text">일부 대상을 불러오지 못했습니다</span>}
+          {dataStatus === 'loading' && '항목을 불러오는 중'}
+          {dataStatus === 'error' && <span className="text-crit-text">일부 항목을 불러오지 못했습니다</span>}
           {dataStatus === 'idle' && query && <span className="sr-only">결과 {filtered.length}개</span>}
         </span>
         {dataStatus === 'error' && (

@@ -26,7 +26,7 @@ test('settings switches every theme by radio and the choice survives a reload', 
   const picker = page.getByRole('radiogroup', { name: '테마', exact: true });
   // 평소에는 지금 테마 이름만 보이고, 줄을 누르면 펼친다.
   const themeRow = page.getByRole('button', { name: /^테마/ });
-  await expect(themeRow).toHaveText('테마이 브라우저시스템 설정');
+  await expect(themeRow).toHaveText('테마이 브라우저에만 적용시스템 설정');
   await themeRow.click();
   // 첫 선택지는 `시스템 설정`(OS를 따른다)이고, 고른 적이 없으니 그것이 선택되어 있다.
   await expect(picker.getByRole('radio')).toHaveCount(THEMES.length + 1);

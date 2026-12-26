@@ -61,8 +61,8 @@ test('does not call a feature unconnected when its list failed to load', () => {
 
 test('the dash says why a connected feature has no value yet', () => {
   expect(emptyReason(rowOf('uptime-only'), 'uptime')).toBe('아직 체크 기록이 없습니다');
-  expect(emptyReason(rowOf('infra-only'), 'cpu')).toBe('아직 수집한 값이 없습니다');
-  expect(emptyReason(rowOf('everything'), 'errorLogs')).toBe('아직 받은 로그가 없습니다');
+  expect(emptyReason(rowOf('infra-only'), 'cpu')).toBe('아직 수집된 값이 없습니다');
+  expect(emptyReason(rowOf('everything'), 'errorLogs')).toBe('아직 수집된 로그가 없습니다');
 });
 
 test('an error-log cell whose logs only come through Docker Collector links to the logs tab instead of a dash', () => {

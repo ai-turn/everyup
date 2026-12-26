@@ -110,7 +110,7 @@ export function ApiTokensPage() {
     },
     {
       // 실제로 되는 범위다. 만든 사람이 읽기 전용이 된 쓰기 토큰은 `읽기`이고, 까닭을 아래 줄이 말한다.
-      key: 'scope', label: '범위', className: 'w-28 @4xl:w-44', hideBelow: '@lg', render: (t) => (
+      key: 'scope', label: '권한', className: 'w-28 @4xl:w-44', hideBelow: '@lg', render: (t) => (
         <div className="min-w-0">
           <p className={isExpired(t) ? 'text-text-muted' : 'text-text'}>{effectiveScopeLabel(t)}</p>
           {limitedByCreator(t) && <p className={`${CELL_SECONDARY} text-text-muted`}>{LIMITED_BY_CREATOR}</p>}
@@ -156,7 +156,7 @@ export function ApiTokensPage() {
           {tokens === null ? !error && <ResourceTableSkeleton label="API 토큰" />
             : tokens.length === 0 ? (
               <EmptyState icon={KeyRound} headingLevel="h2" title="아직 토큰이 없습니다"
-                description="스크립트나 CI에서 EveryUp API를 부를 때 씁니다."
+                description="스크립트나 CI에서 EveryUp API를 호출할 때 사용합니다."
                 action={{ label: '토큰 추가', icon: Plus, onClick: () => create() }} />
             ) : <ResourceTable ariaLabel="API 토큰 목록" rows={tokens} rowKey={(t) => String(t.id)} columns={columns} />}
         </div>
@@ -164,7 +164,7 @@ export function ApiTokensPage() {
           <summary className={FOLD_SUMMARY}>사용 예<FoldChevron /></summary>
           <div className="max-w-3xl space-y-label">
             <SecretBox value={curlLine('$EVERYUP_TOKEN', exampleUrl)} label="curl 명령" toastMessage="명령을 복사했습니다" />
-            <p className="max-w-2xl type-body text-text-muted">토큰을 만든 사람이 비활성화되거나 삭제되면 그 사람이 만든 토큰도 함께 폐기됩니다.</p>
+            <p className="max-w-2xl type-body text-text-muted">계정을 비활성화하거나 삭제하면 그 계정으로 만든 토큰도 폐기됩니다.</p>
           </div>
         </details>
       </div>
@@ -180,7 +180,7 @@ export function ApiTokensPage() {
         onClose={() => setDialog(null)}
         onConfirm={() => { if (revoking) void revoke(revoking); }}
         title={`${revoking?.name} 토큰을 폐기할까요?`}
-        message="폐기하면 되돌릴 수 없습니다. 이 토큰을 쓰는 요청은 바로 401로 거부됩니다."
+        message="이 토큰을 사용하는 요청은 바로 401로 거부됩니다. 되돌릴 수 없습니다."
         // 다시 만든 토큰은 이름이 같다. 접두어가 어느 쪽을 폐기하는지 가른다.
         description={revoking ? `${revoking.prefix} · 마지막 사용: ${[lastUsedLabel(revoking), revoking.last_used_ip].filter(Boolean).join(', ')}` : undefined}
         confirmLabel="토큰 폐기"

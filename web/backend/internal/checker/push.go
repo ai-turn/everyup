@@ -67,7 +67,7 @@ func (s *Scheduler) RecordPush(svc *models.Service, ok bool, message string) err
 	if !ok {
 		result.Status = models.CheckStatusFailure
 		if message == "" {
-			result.ErrorMessage = "작업이 실패를 보고했습니다"
+			result.ErrorMessage = "작업이 실패 신호를 보냈습니다"
 		}
 	}
 	s.record(svc, result)

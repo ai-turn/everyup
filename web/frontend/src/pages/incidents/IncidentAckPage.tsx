@@ -25,7 +25,7 @@ type State =
   | { kind: 'error'; message: string };
 
 /**
- * 알림 메시지의 `확인하기` 링크(`/incidents/:id?ack=1`). 로그인이 필요하고, 로그인돼 있지 않으면 로그인 뒤 이리로 돌아온다.
+ * 알림 메시지의 `확인 처리` 링크(`/incidents/:id?ack=1`). 로그인이 필요하고, 로그인돼 있지 않으면 로그인 뒤 이리로 돌아온다.
  * 링크에는 ID만 있다(토큰·서명 없음): 메시지가 밖으로 전달돼도 계정 없이는 확인되지 않는다.
  * 업타임 장애는 확인하고 그 모니터로 간다(머리말에 "누가 언제 확인"이 보인다). 자원·API 요청 규칙 위반은 이 화면에 결과를 둔다.
  * 다른 상세처럼 머리말(대상 이름 + 상태 줄)이다. 빈 상태 틀을 빌리면 진행 중인 장애가 회색 아이콘과 16px 제목으로만 보였다(2026-12-18 점검).
@@ -62,7 +62,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
     request.current.result.then(({ incident, acknowledged }) => {
       if (!active) return;
       setState({ kind: 'done', incident });
-      if (acknowledged) toast.success('확인했습니다. 반복 알림을 멈춥니다');
+      if (acknowledged) toast.success('장애를 확인 처리했습니다. 반복 알림을 중지합니다.');
     }, (error: unknown) => {
       if (!active) return;
       setState(error instanceof ApiError && error.status === 404
@@ -72,19 +72,19 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
   }, [ack, id, attempt]);
 
   if (state.kind === 'loading') {
-    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" />{ack ? '확인하는 중' : '불러오는 중'}</div>;
+    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" />{ack ? '확인 처리하는 중…' : '불러오는 중…'}</div>;
   }
   if (state.kind === 'missing') {
     return <EmptyState icon={CircleAlert} title="장애를 찾을 수 없습니다" headingLevel="h1">
       <div className="flex flex-wrap gap-2">
         <ButtonLink variant="secondary" to="/alerts?tab=history">발송 이력 보기</ButtonLink>
-        <ButtonLink variant="quiet" to="/">개요로</ButtonLink>
+        <ButtonLink variant="quiet" to="/">개요로 가기</ButtonLink>
       </div>
     </EmptyState>;
   }
   if (state.kind === 'error') {
     return <div className="space-y-heading">
-      <LoadErrorBanner title={ack ? '장애를 확인하지 못했습니다' : '장애를 불러오지 못했습니다'} message={state.message}
+      <LoadErrorBanner title={ack ? '장애를 확인 처리하지 못했습니다' : '장애를 불러오지 못했습니다'} message={state.message}
         onRetry={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }} />
       <ButtonLink variant="quiet" to="/alerts?tab=history">발송 이력 보기</ButtonLink>
     </div>;
@@ -106,7 +106,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
     <div className="page-stack">
       <PageHeader
         title={incident.targetName}
-        // 상태 줄: 상태 → 경과(`6분째`, 모니터 상세와 같은 말과 색) → 시작 → 맡은 사람 → 규칙. 무엇이 얼마나 됐는지가 한 덩어리로 먼저 읽힌다.
+        // 상태 줄: 상태 → 경과(`6분째`, 모니터 상세와 같은 말과 색) → 시작 → 담당자 → 규칙. 무엇이 얼마나 됐는지가 한 덩어리로 먼저 읽힌다.
         // 상태는 규칙의 심각도에서 고른다: 경고 규칙의 위반은 `확인 필요`다(incidentTone, DESIGN.md §4.13).
         meta={<DetailMeta
           status={<>
@@ -123,7 +123,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
         actions={<>
           {open && !incident.ack && <span ref={setActionHost} className="contents" />}
           {/* 대상은 이 화면의 기간으로 연다: 장애에 맞춘 1시간이 대상의 기본 6시간으로 바뀌었다(2026-12-20). */}
-          <ButtonLink variant="secondary" to={toHistory ? incident.targetPath : withRange(incident.targetPath, chartRange)}>{toHistory ? '발송 이력 보기' : '대상 보기'}</ButtonLink>
+          <ButtonLink variant="secondary" to={toHistory ? incident.targetPath : withRange(incident.targetPath, chartRange)}>{toHistory ? '발송 이력 보기' : incident.kind === 'outage' ? '모니터 보기' : incident.targetPath.startsWith('/infrastructure/') ? '인프라 보기' : '앱 보기'}</ButtonLink>
         </>}
       />
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.

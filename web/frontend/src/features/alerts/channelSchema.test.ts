@@ -13,8 +13,8 @@ describe('webhookUrlError', () => {
   it('rejects non-URLs, plain http, and look-alike hosts', () => {
     expect(webhookUrlError('slack', 'hooks.slack.com/services/x')).toBe('https://로 시작하는 Webhook URL을 입력하세요');
     expect(webhookUrlError('slack', 'http://hooks.slack.com/services/x')).toBe('https://로 시작하는 Webhook URL을 입력하세요');
-    expect(webhookUrlError('discord', 'https://discord.com.evil.example/api/webhooks/1/x')).toBe('discord.com으로 시작하는 Discord Webhook URL을 입력하세요');
-    expect(webhookUrlError('slack', 'https://evil.example/hooks.slack.com')).toBe('hooks.slack.com으로 시작하는 Slack Webhook URL을 입력하세요');
+    expect(webhookUrlError('discord', 'https://discord.com.evil.example/api/webhooks/1/x')).toBe('https://discord.com으로 시작하는 Discord Webhook URL을 입력하세요');
+    expect(webhookUrlError('slack', 'https://evil.example/hooks.slack.com')).toBe('https://hooks.slack.com으로 시작하는 Slack Webhook URL을 입력하세요');
   });
 
   it('does not accept one service URL for the other', () => {

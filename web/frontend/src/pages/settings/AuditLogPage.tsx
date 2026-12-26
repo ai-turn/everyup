@@ -182,7 +182,7 @@ export function AuditLogPage() {
       ),
     },
     {
-      key: 'actor', label: '누가', className: 'w-40 @4xl:w-48', hideBelow: '@2xl', render: (e) => {
+      key: 'actor', label: '사용자', className: 'w-40 @4xl:w-48', hideBelow: '@2xl', render: (e) => {
         const a = auditActor(e);
         return (
           <div className="min-w-0">
@@ -193,7 +193,7 @@ export function AuditLogPage() {
       },
     },
     {
-      key: 'what', label: '무엇을', render: (e) => {
+      key: 'what', label: '동작', render: (e) => {
         const a = auditActor(e);
         return (
           <div className="min-w-0">
@@ -211,7 +211,7 @@ export function AuditLogPage() {
         );
       },
     },
-    { key: 'ip', label: '출처', className: 'w-32 @4xl:w-44', hideBelow: '@3xl', render: (e) => (e.ip ? <Tooltip content={e.ip} overflow>{ipSearch(e.ip, 'max-w-full truncate')}</Tooltip> : <span className="text-text-muted">-</span>) },
+    { key: 'ip', label: 'IP', className: 'w-32 @4xl:w-44', hideBelow: '@3xl', render: (e) => (e.ip ? <Tooltip content={e.ip} overflow>{ipSearch(e.ip, 'max-w-full truncate')}</Tooltip> : <span className="text-text-muted">-</span>) },
     {
       key: 'open', label: <span className="sr-only">펼치기</span>, className: 'w-16 max-sm:w-19', align: 'right', render: (e) => hasAuditDetails(e) && (
         <ExpandToggle data-row-link expanded={open.has(e.id)} label={`${describeAudit(e).target ?? '이 기록'} 바뀐 항목`} onClick={() => toggle(e.id)} className="-my-1.5 max-sm:-my-3" />
@@ -245,7 +245,7 @@ export function AuditLogPage() {
   const widen = longerPeriod && { label: `${longerPeriod.label} 보기`, onClick: () => { setParam('period', longerPeriod.value); searchRef.current?.focus(); } };
   const countText = !page || total === 0 ? ''
     : total > shown
-      ? `지난 ${periodLabel} ${total.toLocaleString()}건 중 최근 ${shown.toLocaleString()}건${more <= 0 ? '. 더 오래된 기록은 검색하거나 CSV로 내보내세요' : ''}`
+      ? `지난 ${periodLabel} ${total.toLocaleString()}건 중 최근 ${shown.toLocaleString()}건${more <= 0 ? '. 더 오래된 기록은 검색하거나 CSV로 내보내세요.' : ''}`
       : `지난 ${periodLabel} ${total.toLocaleString()}건`;
   return (
     <div>
@@ -259,7 +259,7 @@ export function AuditLogPage() {
           <SearchInput ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')}
             placeholder="사용자, 동작, 대상, IP 검색" aria-label="감사 로그 검색" />
         }>
-          <Select aria-label="누가" wrapperClassName="w-full @xl:w-44" value={actor} onChange={(event) => setParam('actor', event.target.value)}>
+          <Select aria-label="사용자" wrapperClassName="w-full @xl:w-44" value={actor} onChange={(event) => setParam('actor', event.target.value)}>
             <option value="">모든 사용자·토큰</option>
             {actors.map((a) => <option key={a.value} value={a.value}>{formatAuditValue('actor', a.value, { actors })}</option>)}
           </Select>

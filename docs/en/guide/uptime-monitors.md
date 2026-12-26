@@ -20,8 +20,8 @@ It is on by default. If no alert channel is enabled yet, alerts start once you a
 | **URL** | For a web address, the full address to check (e.g. `https://api.example.com/health`) |
 | **호스트** (Host) | For a port or ping, the name or IP address of the server (e.g. `10.0.0.5`) |
 | **확인할 서비스** (Service to check), **포트** (Port) | For a port, pick SMB, Remote Desktop, SSH, or a database and the port is filled in. If yours is not listed, type the number. |
-| **확인 주기** (Check interval) | In seconds. Default 30, minimum 5. |
-| **기대 상태 코드** (Expected status code) | A web address passes when its code matches this value. Default 200. |
+| **체크 주기** (Check interval) | In seconds. Default 30, minimum 5. |
+| **성공 상태 코드** (Success status code) | A web address passes when its code matches this value. Default 200. |
 | **타임아웃** (Timeout) | A check fails if there is no response in this time. Default 5 seconds. |
 
 A port check passes when the connection succeeds. It does not log in, so it needs no account.
@@ -61,14 +61,14 @@ setting that differs from the default is summarized next to **고급**.
 
 | Field | Description |
 | --- | --- |
-| **응답 키워드** (Response keyword) | The response body **있어야 함** (must contain) or **없어야 함** (must not contain) this text. |
+| **응답 키워드** (Response keyword) | **포함** (Contains): the response body must contain this text. **미포함** (Does not contain): it must not. |
 | **메서드** (Method) | `GET` (default), `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
 | **헤더** (Headers) | One `Name: value` per line (e.g. `Authorization: Bearer …`) |
-| **본문** (Body) | Request body sent with `POST`, `PUT`, `PATCH`, or `DELETE` |
+| **바디** (Body) | Request body sent with `POST`, `PUT`, `PATCH`, or `DELETE` |
 
 Only the first 64 KB of the response is searched, and matching ignores case unless you tick **대소문자 구분** (Case sensitive).
 A keyword mismatch records the check as failed, and the outage history shows the reason, such as
-`응답 본문에 키워드 "ok"가 없습니다` (the keyword "ok" is not in the response body). If the status code check fails first, the keyword is not checked.
+`응답 바디에 키워드 "ok"가 없습니다` (the keyword "ok" is not in the response body). If the status code check fails first, the keyword is not checked.
 
 Values of headers whose name contains `auth`, `token`, `secret`, `key`, `cookie`, or `password` are
 stored encrypted and shown as `***` on screen and in API responses. Leaving `***` unchanged when
@@ -139,7 +139,7 @@ The summary shows failed checks out of the total, plus the mean and p95 for succ
 
 Hover over the chart, or focus it and use the left and right arrow keys, to inspect a bucket's
 average and check/failure counts. Outages have a shaded background. Where no data was collected,
-the line breaks and the tooltip shows **수집 데이터 없음** (No collection data).
+the line breaks and the tooltip shows **수집 기록 없음** (No data collected).
 
 ## Heartbeat: watch scheduled jobs {#heartbeat}
 
@@ -148,11 +148,11 @@ job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp
 
 
 1. In **업타임 모니터 추가** (Add uptime monitor), set **방식** (Type) to **하트비트 (작업이 신호를 보냄)** (Heartbeat).
-2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **추가** (Add).
-3. Copy the **신호 주소** (Signal URL) from the monitor page and call it at the end of the job. **명령 예시** (Command examples) has ready-to-copy curl and crontab lines.
+2. Enter **작업 주기** (Job interval, how often the job runs, 30 seconds to 31 days) and **유예 시간** (Grace period, how long a late job is tolerated), then click **모니터 추가** (Add monitor).
+3. Copy the **하트비트 URL** (Heartbeat URL) from the monitor page and call it at the end of the job. **명령 예시** (Command examples) has ready-to-copy curl and crontab lines.
 
-![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-light.webp){.only-light width=713 height=280}
-![Copy button for the heartbeat signal URL and an example curl command](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=713 height=280}
+![Copy button for the heartbeat URL and an example curl command](/images/guide/heartbeat-monitor-light.webp){.only-light width=713 height=280}
+![Copy button for the heartbeat URL and an example curl command](/images/guide/heartbeat-monitor-dark.webp){.only-dark width=713 height=280}
 
 ```sh
 # Send a signal when the 03:00 backup succeeds
@@ -166,7 +166,7 @@ job calls an EveryUp URL when it finishes. If no signal arrives in time, EveryUp
 | `?msg=backup%202GB` | Attach a short message (up to 200 characters), shown with the latest signal and in the outage history. |
 
 Both GET and POST work. The token in the URL is the only credential, so keep it private. If it
-leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops working at once. Each URL accepts up to 30 calls a minute.
+leaks, use **URL 다시 만들기** (Regenerate URL); the old URL stops working at once. Each URL accepts up to 30 calls a minute.
 
 - A new monitor stays **확인 대기** (pending) until its first signal and never counts as down, since the job may not be wired up yet.
 - If no signal arrives by the last signal + job interval + grace period, EveryUp records one failure and opens an outage.
@@ -181,7 +181,7 @@ leaks, use **주소 다시 만들기** (Regenerate URL); the old URL stops worki
 An uptime monitor that goes down sends nothing unless an [alert rule](./notifications#rules)
 matches it. Ticking **장애가 생기면 알림** (Alert on outage) when you add a monitor creates a rule for it that
 alerts every enabled channel once when it goes down and once when it recovers.
-A monitor whose outages no enabled rule covers shows **장애 알림 없음** (No outage alert) in the status line at the top
+A monitor whose outages no enabled rule covers shows **장애 알림 꺼짐** (Outage alerts off) in the status line at the top
 of its page. Click **알림 켜기** (Turn on alerts) next to it to create the rule or turn it back on.
 
 You do not need a rule per monitor. An **HTTP 상태** (HTTP status) rule in the **업타임** (Uptime) category with an empty **대상** (Target)

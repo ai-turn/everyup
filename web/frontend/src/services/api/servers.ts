@@ -25,7 +25,7 @@ export interface ServerUpdate {
   description: string | undefined;
 }
 
-/** 같은 호스트를 합칠 때 남길 호스트 지표 출처: Docker Collector 또는 OpenTelemetry Collector. */
+/** 같은 호스트를 합칠 때 남길 인프라 출처: Docker Collector 또는 OpenTelemetry Collector. */
 export type MergeInfrastructure = 'docker' | 'otel';
 
 export interface SameHostDismissal { dockerServerId: string; serverId: string }
@@ -42,7 +42,7 @@ export const serversApi = {
   deleteServer: (id: string) => request<void>(`/servers/${id}`, { method: 'DELETE' }),
   /**
    * 서버 `id`의 대상을 모두 `targetServerId`로 옮기고 `id`를 지운다. Docker 서버도 합친다(같은 호스트, ADR 0012).
-   * 합친 서버의 Docker Collector와 OpenTelemetry Collector가 둘 다 호스트 지표를 모으면 `infrastructure`로 하나를 고른다.
+   * 합친 서버의 Docker Collector와 OpenTelemetry Collector가 둘 다 인프라를 수집하면 `infrastructure`로 하나를 고른다.
    */
   mergeServer: (id: string, targetServerId: string, infrastructure?: MergeInfrastructure) =>
     request<Server>(`/servers/${id}/merge`, { method: 'POST', body: JSON.stringify({ targetServerId, ...(infrastructure ? { infrastructure } : {}) }) }),

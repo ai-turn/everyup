@@ -37,7 +37,7 @@ test('bulk pause only touches selected active monitors', async ({ page }) => {
   await page.goto('./servers/server-1/uptime?view=card');
   await page.getByRole('checkbox', { name: 'Up API 선택' }).check();
   await page.getByRole('checkbox', { name: 'Paused API 선택' }).check();
-  const bar = page.getByRole('region', { name: '선택한 대상 작업' });
+  const bar = page.getByRole('region', { name: '선택한 모니터 작업' });
   await expect(bar).toContainText('2개 선택');
   await bar.getByRole('button', { name: '일시정지' }).click();
   await expect(bar).toHaveCount(0);
@@ -51,9 +51,9 @@ test('card bulk delete confirms and only deletes selected monitors visible in th
   await page.getByRole('checkbox', { name: 'Paused API 선택' }).check();
   // Filtered out of view → dropped from the bulk selection.
   await page.getByRole('group', { name: '상태 필터' }).getByRole('button', { name: /장애/ }).click();
-  await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '선택한 모니터 작업' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Down API 선택' }).check();
-  await page.getByRole('region', { name: '선택한 대상 작업' }).getByRole('button', { name: '삭제' }).click();
+  await page.getByRole('region', { name: '선택한 모니터 작업' }).getByRole('button', { name: '삭제' }).click();
   const dialog = page.getByRole('dialog', { name: '모니터 1개를 삭제할까요?' });
   await expect(dialog).toContainText('Down API');
   await dialog.getByRole('button', { name: '모니터 삭제', exact: true }).click();

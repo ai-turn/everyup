@@ -457,7 +457,7 @@ func (h *ObservedServiceHandler) GetRequestEndpoints(c *fiber.Ctx) error {
 }
 
 // GetRequestErrors groups the window's failed requests by endpoint + status +
-// message ("오류 묶음"). GET /observed-services/:id/request-errors?from=&to=&bucketMins=
+// message ("오류 유형"). GET /observed-services/:id/request-errors?from=&to=&bucketMins=
 func (h *ObservedServiceHandler) GetRequestErrors(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)

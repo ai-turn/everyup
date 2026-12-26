@@ -110,12 +110,12 @@ function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
   const noTargets = targets != null && targets.servers.length + targets.monitors.length === 0;
   let body: React.ReactNode;
   if (targets === undefined) body = <p role="status" className="type-body text-text-muted">대상 목록을 불러오는 중…</p>;
-  else if (targets === null) body = <LoadErrorBanner inline title="대상 목록을 불러오지 못했습니다" onRetry={onRetry} retryLabel="대상 목록 다시 시도" />;
+  else if (targets === null) body = <LoadErrorBanner inline title="대상 목록을 불러오지 못했습니다" onRetry={onRetry} retryLabel="대상 목록 다시 불러오기" />;
   else if (noTargets) {
     body = (
       // 대상이 창 아래쪽이라, 제출하면 포커스가 이 문장으로 와서 보이게 한다.
       <p id={id} tabIndex={-1} className="type-body text-text-muted">
-        점검을 걸 서버나 업타임 모니터가 없습니다. 먼저 <Link to={NEW_SERVER_PATH} className="link-underline">서버를 추가</Link>하거나 업타임 모니터를 추가하세요
+        점검할 서버나 업타임 모니터가 없습니다. 먼저 <Link to={NEW_SERVER_PATH} className="link-underline">서버를 추가</Link>하거나 업타임 모니터를 추가하세요
       </p>
     );
   } else {
@@ -123,7 +123,7 @@ function TargetsField({ id, targets, error, draft, onRetry, onChange }: {
       draft={draft} error={error} onChange={onChange} />;
   }
   return (
-    <Field label="대상" required hint={targets && !noTargets ? '점검 중 체크는 업타임에 세지 않습니다' : null}>
+    <Field label="대상" required hint={targets && !noTargets ? '점검 중 체크는 업타임 계산에서 제외합니다' : null}>
       {body}
     </Field>
   );
@@ -259,7 +259,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
               </Field>
             </div>
             {!errors.start && !errors.end && (
-              <p className="mt-intra type-body tabular-nums text-text-muted">{help}{draft.repeat === 'weekly' && '. 지우기 전까지 반복합니다.'}</p>
+              <p className="mt-intra type-body tabular-nums text-text-muted">{help}{draft.repeat === 'weekly' && '. 삭제할 때까지 매주 반복합니다.'}</p>
             )}
           </div>
           <label className="flex items-start gap-3 pt-1">
@@ -275,7 +275,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>취소</Button>
           <Button type="submit" loading={saving}>
             {mode !== 'edit' && <Plus />}
-            {mode === 'edit' ? '저장' : '추가'}
+            {mode === 'edit' ? '저장' : '점검 추가'}
           </Button>
         </div>
       </form>

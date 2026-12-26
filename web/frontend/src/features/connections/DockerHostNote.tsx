@@ -25,11 +25,11 @@ export function DockerHostNote({ serverId, serverName, infrastructure = false }:
 
   const own = agents.find((agent) => agent.serverId === serverId);
   if (own) {
-    // Docker Collector가 이미 호스트 지표를 모으면 인프라 대화 상자가 출처를 하나 고르게 한다(서버당 하나). 여기서는 말하지 않는다.
+    // Docker Collector가 이미 인프라를 모으면 인프라 대화 상자가 출처를 하나 고르게 한다(서버당 하나). 여기서는 말하지 않는다.
     if (infrastructure) {
       // 가는 길을 말로 설명하지 않고 그 자리로 링크한다.
       return collectsHostMetrics(own) ? null
-        : <p className="type-body text-text-muted">이 서버에는 Docker Collector가 있습니다. <Link to={serverPath(serverId)} className="text-text link-underline">설정 가이드</Link>에서 인프라를 더하면 따로 설치하지 않아도 됩니다.</p>;
+        : <p className="type-body text-text-muted">이 서버에 설치된 Docker Collector로 인프라를 수집할 수 있습니다. <Link to={serverPath(serverId)} className="text-text link-underline">설정 가이드</Link>에서 추가하세요.</p>;
     }
     return null;
   }
@@ -38,12 +38,12 @@ export function DockerHostNote({ serverId, serverName, infrastructure = false }:
   if (!same) return null;
   // 조건("같은 호스트라면")은 앞 문장이 말하고, 여기서는 할 일만 말한다. 조건을 겹치면 "~했다면 ~라면"이 됐다.
   const what = infrastructure
-    ? 'Docker Collector의 인프라 기능이 같은 호스트 지표를 수집합니다. 두 번 수집하지 않도록 Docker Collector에서 인프라를 연결하세요.'
-    : '컨테이너로 실행하는 앱은 Docker Collector로 연결하세요.';
+    ? '합치고, 인프라는 Docker Collector로 연결하세요. 둘 다 연결하면 같은 데이터가 중복 수집됩니다.'
+    : '합치세요. 컨테이너로 실행하는 앱은 Docker Collector로 연결하세요.';
   return (
     <p className="type-body text-text-muted">
       {/* 조사가 이름의 받침에 따라 갈리지 않게 이름은 괄호 안에 둔다. */}
-      이름이 같은 서버에 Docker Collector가 있습니다(<Link to={serverPath(same.serverId!)} className="text-text link-underline">{same.name}</Link>). 같은 호스트라면 서버 설정의 다른 서버 합치기로 두 서버를 합치세요. {what}
+      이름이 같은 서버(<Link to={serverPath(same.serverId!)} className="text-text link-underline">{same.name}</Link>)에 Docker Collector가 있습니다. 같은 호스트라면 서버 설정에서 두 서버를 {what}
     </p>
   );
 }

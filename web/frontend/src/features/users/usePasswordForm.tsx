@@ -34,7 +34,7 @@ export function usePasswordForm({ id, onDone }: { id: string; onDone: () => void
     const found: Errors = {
       current: current ? undefined : `${currentLabel}를 입력하세요`,
       next: passwordError(next, '새 비밀번호') ?? (next === current ? `${currentLabel}와 다른 비밀번호를 입력하세요` : undefined),
-      confirm: confirm === next ? undefined : '새 비밀번호를 한 번 더 똑같이 입력하세요',
+      confirm: confirm === next ? undefined : '비밀번호가 일치하지 않습니다',
     };
     if (found.current || found.next || found.confirm) { show(found); return; }
     setErrors({});
@@ -46,7 +46,7 @@ export function usePasswordForm({ id, onDone }: { id: string; onDone: () => void
     } catch (error) {
       // 칸에 속한 실패는 지금 비밀번호가 틀린 것 하나다. 나머지(연결·서버 실패)는 칸 밖의 실패 알림이다:
       // 대화 상자에서는 창 맨 아래의 role=alert 문단, 첫 로그인 화면에서는 토스트다(DESIGN.md §6, §7).
-      if (error instanceof ApiError && error.code === 'WRONG_PASSWORD') show({ current: `${currentLabel}가 맞지 않습니다. 다시 입력하세요` });
+      if (error instanceof ApiError && error.code === 'WRONG_PASSWORD') show({ current: `${currentLabel}가 맞지 않습니다. 다시 입력하세요.` });
       else toast.error(getErrorMessage(error));
     } finally {
       setBusy(false);
@@ -74,7 +74,7 @@ export function usePasswordForm({ id, onDone }: { id: string; onDone: () => void
         </Field>
         <label className="flex max-sm:min-h-11 cursor-pointer items-start gap-3">
           <input type="checkbox" name="logout-others" checked={logoutOthers} onChange={(e) => setLogoutOthers(e.target.checked)} className="icon-lead h-4 w-4 shrink-0 cursor-pointer accent-accent" />
-          <span className="type-label text-text">이 브라우저 말고 모든 곳에서 로그아웃</span>
+          <span className="type-label text-text">다른 모든 기기에서 로그아웃</span>
         </label>
       </>
     ),

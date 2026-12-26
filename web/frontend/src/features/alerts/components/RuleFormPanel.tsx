@@ -68,7 +68,7 @@ export function useRuleFormPanel({ channels, target, onSaved }: {
       title={isEdit ? '알림 규칙 수정' : '알림 규칙 추가'}
       onClose={close}
       // 제출 버튼은 form="alert-rule-form"으로 폼을 가리킨다.
-      footer={<FormActions formId="alert-rule-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={close} />}
+      footer={<FormActions formId="alert-rule-form" noun="규칙" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={close} />}
     >
       {loading ? (
         <LoadingState label="알림 규칙" />

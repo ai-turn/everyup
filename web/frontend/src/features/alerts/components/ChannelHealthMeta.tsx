@@ -49,7 +49,7 @@ export function ChannelHealthMeta({ channelId, health, compact = false }: Props)
 
   return (
     <div className={`flex items-center flex-wrap ${gap} ${text} text-text-muted`}>
-      <Tooltip content="마지막 발송" focusable><span className="inline-flex items-center gap-1.5">
+      <Tooltip content="최근 발송" focusable><span className="inline-flex items-center gap-1.5">
         <Clock />
         {lastSentAt
           ? formatAgo(lastSentAt)
@@ -62,7 +62,7 @@ export function ChannelHealthMeta({ channelId, health, compact = false }: Props)
           {successRate}% <span className="font-normal text-text-faint">({sent}/{total})</span>
         </span></Tooltip>
       ) : (
-        <Tooltip content="최근 7일 활동 없음" focusable><span className="inline-flex items-center gap-1.5">
+        <Tooltip content="최근 7일 발송 없음" focusable><span className="inline-flex items-center gap-1.5">
           <CircleCheck className="text-text-faint" />
           활동 없음
         </span></Tooltip>
@@ -73,7 +73,7 @@ export function ChannelHealthMeta({ channelId, health, compact = false }: Props)
       <span className="inline-flex items-center gap-1.5">
         <ListChecks />
         {ruleCount > 0
-          ? <Link className="link-underline" to={channelAlertsPath('rules', channelId)} aria-label={`연결된 활성 규칙 ${ruleCount}개`}>규칙 {ruleCount}개</Link>
+          ? <Link className="link-underline" to={channelAlertsPath('rules', channelId)} aria-label={`이 채널로 알림을 보내는 규칙 ${ruleCount}개`}>규칙 {ruleCount}개</Link>
           : '규칙 0개'}
       </span>
     </div>

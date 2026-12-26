@@ -123,7 +123,7 @@ test('demo alert history reads like the alerts the backend sends and matches eac
     const rule = rules.find(r => r.id === row.ruleId)!;
     // 내부 표기(`cpu gt 80`)가 아니라 백엔드의 기본 문장이다(alerter/plain.go).
     expect(row.message).not.toBe(rule.name);
-    expect(row.message).toMatch(/입니다|했습니다|받았습니다/);
+    expect(row.message).toMatch(/입니다|했습니다|받았습니다|없습니다/);
     expect(row.message).not.toMatch(/에러|지연/);
     expect(row.message).not.toMatch(/\b(gt|gte|lt|lte)\b/);
     // 켜져 있고 그 채널로 보내는 규칙만 발송 기록을 남긴다.

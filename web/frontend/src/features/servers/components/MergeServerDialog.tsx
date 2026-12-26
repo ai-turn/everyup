@@ -11,14 +11,14 @@ import { TargetCountList } from './TargetCountList';
 import { X } from 'lucide-react';
 
 const INFRA_SOURCE_EFFECTS: Record<MergeInfrastructure, string> = {
-  docker: 'OpenTelemetry Collector 리소스는 연결을 중지합니다. 수집한 기록은 남습니다.',
-  otel: 'Docker Collector의 수집에서 인프라를 뺍니다. 합친 뒤 서버에서 적용 명령을 한 번 실행합니다.',
+  docker: 'OpenTelemetry Collector 연결을 중지합니다. 수집한 데이터는 그대로 남습니다.',
+  otel: 'Docker Collector의 수집 범위에서 인프라를 제외합니다. 합친 뒤 서버에서 적용 명령을 한 번 실행하세요.',
 };
 
 /**
  * 다른 서버들을 이 서버로 가져온다. 선택한 서버의 대상은 이 서버로 옮겨지고 선택한 서버는 삭제된다.
  * Docker 서버도 합친다(같은 호스트, ADR 0012): Docker Collector는 결과 서버에 하나만 남고, Docker Collector와 OpenTelemetry
- * Collector가 둘 다 호스트 지표를 모으게 되면 하나를 고른다.
+ * Collector가 둘 다 인프라를 수집하게 되면 하나를 고른다.
  */
 export function MergeServerDialog({ row, rows, initialSelected = [], onClose, onReload, onMerged }: {
   row: ServerRow;
@@ -91,13 +91,13 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           return next;
         });
       } catch (cause) {
-        setError(`${merged > 0 ? `서버 ${merged}개를 합친 뒤 ` : ''}${candidate.server.name}에서 멈췄습니다. ${getErrorMessage(cause)}`);
+        setError(`${merged > 0 ? `서버 ${merged}대를 합친 뒤 ` : ''}${candidate.server.name} 서버를 합치지 못했습니다. ${getErrorMessage(cause)}`);
         setMerging(false);
         onReload();
         return;
       }
     }
-    toast.success(`서버 ${merged}개를 합쳤습니다`);
+    toast.success(`서버 ${merged}대를 합쳤습니다`);
     onMerged(infrastructure);
   };
 
@@ -127,7 +127,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
             <p className="type-body text-text-muted">합칠 다른 서버가 없습니다.</p>
           ) : (
             <div>
-              <h3 id="merge-server-choices" className="mb-label type-label text-text-muted">합칠 서버 ({candidates.length}개)</h3>
+              <h3 id="merge-server-choices" className="mb-label type-label text-text-muted">합칠 서버 ({candidates.length}대)</h3>
               {/* 고른 결과(옮겨질 대상)가 목록 아래에 바로 보이도록 목록만 스크롤하고, 넘치면 끝 표식(scroll-fade-y)을 둔다.
                   높이는 화면 높이를 따른다(최대 384px): 240px 고정이면 1920×1080에서도 4줄 반만 보이고 창 아래가 비었다. */}
               <ul aria-labelledby="merge-server-choices" data-scroll-y className="scroll-fade-y -mx-2 max-h-[min(24rem,40dvh)] overflow-y-auto overscroll-contain">
@@ -148,10 +148,10 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
               </ul>
             </div>
           )}
-          {infraUnknown && <p className="type-body text-text-muted">인프라 리소스 목록을 불러오지 못해 충돌 여부를 미리 확인하지 못했습니다.</p>}
+          {infraUnknown && <p className="type-body text-text-muted">인프라 정보를 불러오지 못해 합칠 수 없는 서버를 미리 표시하지 못했습니다.</p>}
           {/* 두 번 수집하지 않도록 하나를 고른다. 고르기 전에는 합치지 않는다. */}
           {needsInfraSource && <InfraSourceChoice value={infraSource} onChange={(source) => { setInfraSource(source); setSourceMissing(false); }} descriptions={INFRA_SOURCE_EFFECTS}
-            error={sourceMissing && !infraSource ? '호스트 지표를 받을 출처를 선택하세요.' : undefined} />}
+            error={sourceMissing && !infraSource ? '인프라를 수집할 Collector를 선택하세요.' : undefined} />}
           {selected.length > 0 && (
             <div className="space-y-label" aria-live="polite">
               <p className="type-body text-text">
@@ -160,7 +160,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
                     : '옮길 대상이 없습니다.'}
               </p>
               <TargetCountList rows={selected} />
-              <p className="type-body text-text">선택한 서버 {selected.length}개는 삭제됩니다.</p>
+              <p className="type-body text-text">선택한 서버 {selected.length}대는 삭제됩니다.</p>
             </div>
           )}
           {error && <p role="alert" className="type-body text-crit-text">{error}</p>}
@@ -169,7 +169,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="secondary" onClick={onClose} disabled={merging}>취소</Button>
           {/* 선택한 서버가 삭제되는 동작이다(DESIGN.md §7 삭제 확인). */}
-          <Button type="submit" variant="danger" loading={merging} disabled={selected.length === 0}>합치기</Button>
+          <Button type="submit" variant="danger" loading={merging} disabled={selected.length === 0}>서버 합치기</Button>
         </div>
       </form>
     </dialog>

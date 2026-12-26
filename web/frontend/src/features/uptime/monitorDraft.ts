@@ -57,7 +57,7 @@ export function parseHeaders(text: string): Record<string, string> | null {
 export function advancedSummary(draft: MonitorDraft): string {
   const headerCount = Object.keys(parseHeaders(draft.headers) ?? {}).length;
   return [
-    draft.keyword.trim() && `키워드 ${draft.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}`,
+    draft.keyword.trim() && `키워드 ${draft.keywordMode === 'absent' ? '미포함' : '포함'}`,
     draft.method !== 'GET' && draft.method,
     headerCount > 0 && `헤더 ${headerCount}개`,
   ].filter(Boolean).join(', ');
@@ -83,7 +83,7 @@ export function validate(draft: MonitorDraft): DraftErrors {
     if (!parseHeaders(draft.headers)) errors.headers = '한 줄에 하나씩 "이름: 값" 형식으로 입력하세요';
   } else {
     if (!draft.target.trim()) errors.target = '호스트를 입력하세요';
-    if (draft.type === 'tcp' && !draft.port.trim()) errors.port = '확인할 서비스를 고르거나 포트를 입력하세요';
+    if (draft.type === 'tcp' && !draft.port.trim()) errors.port = '확인할 서비스를 선택하거나 포트를 입력하세요';
     else if (draft.type === 'tcp' && !isInteger(draft.port, 1, 65535)) errors.port = '1~65535 사이의 포트를 입력하세요';
   }
   if (!isInteger(draft.interval, 5)) errors.interval = '5초 이상의 정수를 입력하세요';

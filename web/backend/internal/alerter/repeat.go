@@ -1,6 +1,7 @@
 package alerter
 
 import (
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -28,7 +29,7 @@ const (
 
 // firing is one rule alerting on one target, from its first alert until recovery.
 type firing struct {
-	n        Notification // the first alert; repeats resend it with a prefix
+	n        Notification // the first alert; repeats resend it with a second line
 	channels []string
 	sent     time.Time // last send
 	since    time.Time // first alert of the outage, kept when it is sent again after maintenance
@@ -41,12 +42,15 @@ type firing struct {
 // restored says the firing was read at startup (loadState): only which rule and target, no message to repeat.
 func (f *firing) restored() bool { return f.n.Message == "" }
 
-// stopNote is the history remark for a stop: "복구로 중지", or "… (반복 2/6 뒤)" after repeats.
+// stopNote is the history remark for a stop: "복구되어 반복 알림 중지", then "(2/6회 발송)" after repeats.
 func stopNote(reason string, f *firing) string {
 	if f.repeats == 0 {
 		return reason
 	}
-	return reason + " (" + repeatNote(f.repeats, f.max) + " 뒤)"
+	if f.max > 0 {
+		return fmt.Sprintf("%s (%d/%d회 발송)", reason, f.repeats, f.max)
+	}
+	return fmt.Sprintf("%s (%d회 발송)", reason, f.repeats)
 }
 
 // noteLastSend appends a stop reason to the rows of the firing's last send.
@@ -140,7 +144,7 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 			}
 			e.mu.Unlock()
 			if stop == stopMaintenance && f.repeat {
-				noteLastSend(f, stopNote("점검으로 중지", f))
+				noteLastSend(f, stopNote("점검 시작으로 반복 알림 중지", f))
 			}
 			continue
 		}
@@ -153,14 +157,17 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 		e.mu.Unlock()
 
 		note := repeatNote(f.repeats, rule.RepeatMax)
-		prefix := note
+		line := fmt.Sprintf("반복 알림 %d회째", f.repeats)
+		if rule.RepeatMax > 0 {
+			line = fmt.Sprintf("반복 알림 %d/%d", f.repeats, rule.RepeatMax)
+		}
 		if rule.RepeatMax > 0 && f.repeats >= rule.RepeatMax {
 			note += ", 최대 횟수 도달" // the last one: the next minute stops on max
 		}
 		if n.AckID != "" {
-			prefix += ", 확인 안 됨"
+			line += ", 아직 확인한 사람 없음"
 		}
-		n.Message = prefix + "\n" + n.Message
+		n.Message += "\n" + line
 		n.Note = note
 		n.Time = now
 		log.Printf("[ServiceEvaluator] repeat %s for %s (rule %s)", note, n.ServiceName, rule.Name)

@@ -74,15 +74,15 @@ test('an app with a metric over its threshold makes its server need attention an
   // 확인 필요가 정상보다 앞이다.
   await expect(rows.first()).toContainText('metrics-01');
   await expect(rows.first().getByRole('cell').nth(1)).toContainText('확인 필요');
-  await expect(rows.first().getByRole('cell').nth(1)).toContainText('billing-api 응답 시간 임계값 초과');
+  await expect(rows.first().getByRole('cell').nth(1)).toContainText('billing-api 응답 시간 기준 초과');
   await expect(rows.nth(1).getByRole('cell').nth(1)).toContainText('정상');
 
   await rows.first().getByRole('link', { name: 'metrics-01' }).click();
   // 메트릭 탭에만 상태 점이 붙는다. 로그 탭의 상태는 로그 수신 여부다.
   const tabs = page.getByRole('tablist', { name: '서버 기능' });
-  await expect(tabs.getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
+  await expect(tabs.getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '기준 초과' })).toBeVisible();
   await expect(tabs.getByRole('tab', { name: /^로그/ }).getByRole('img')).toHaveCount(0);
-  await expect(page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).getByRole('link', { name: 'billing-api 응답 시간 임계값 초과' }))
+  await expect(page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).getByRole('link', { name: 'billing-api 응답 시간 기준 초과' }))
     .toHaveAttribute('href', /\/servers\/metrics\/apps\/m-app\?tab=metrics$/);
 });
 
@@ -143,7 +143,7 @@ test('a server whose API card needs attention needs attention everywhere, until 
   await expect(list).toContainText(cause);
   failing = true;
   await page.getByRole('button', { name: '새로고침' }).click();
-  await expect(page.getByText('API 오류율 정보는 이전에 불러온 것입니다. 최신 상태는 확인할 수 없습니다.')).toBeVisible();
+  await expect(page.getByText('API 오류율 정보는 이전에 불러온 값이라 지금과 다를 수 있습니다.')).toBeVisible();
   await expect(list).toContainText(cause);
 
   failing = false;
@@ -182,7 +182,7 @@ for (const role of ['admin', 'viewer'] as const) test(`a server in maintenance s
     await expect(status('one-down-01')).toHaveText(/^장애Search API 응답 없음, 5분째점검 중, (\d+월 \d+일 )?\d\d:\d\d까지알림 꺼짐$/);
     // 모니터가 없는 서버.
     await expect(status('logs-ok-01')).toHaveText(/^정상점검 중, .*까지알림 꺼짐$/);
-    await expect(status('apps-01')).toHaveText(/점검 중, .*까지알림 보냄$/);
+    await expect(status('apps-01')).toHaveText(/점검 중, .*까지알림 켜짐$/);
     await expect(status('two-down-01')).not.toContainText('점검');
     expect(await status('one-down-01').evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
   }
@@ -191,7 +191,7 @@ for (const role of ['admin', 'viewer'] as const) test(`a server in maintenance s
   await expect(page.getByRole('row').filter({ hasText: 'logs-ok-01' }).getByText(/^점검 중, .*까지$/).filter({ visible: true })).toHaveCount(1);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const [id, state, alerts] of [['one-down', '장애', '알림 꺼짐'], ['logs-ok', '정상', '알림 꺼짐'], ['apps', '확인 필요', '알림 보냄']] as const) {
+  for (const [id, state, alerts] of [['one-down', '장애', '알림 꺼짐'], ['logs-ok', '정상', '알림 꺼짐'], ['apps', '확인 필요', '알림 켜짐']] as const) {
     await page.goto(`./servers/${id}`);
     const header = page.locator('#main-content header').first();
     await expect(header.getByText(state, { exact: true })).toBeVisible();

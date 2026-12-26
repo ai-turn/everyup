@@ -236,7 +236,7 @@ export const observedServicesApi = {
     return request<ApiEndpointStats>(`/observed-services/${id}/request-endpoints?${query}`);
   },
 
-  // 오류 묶음(Endpoint + 상태 코드 + 메시지), 5xx 먼저 많은 순.
+  // 오류 유형(Endpoint + 상태 코드 + 메시지), 5xx 먼저 많은 순.
   getObservedServiceRequestErrors: (id: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
     const query = new URLSearchParams();
     if (params?.from) query.set('from', params.from);

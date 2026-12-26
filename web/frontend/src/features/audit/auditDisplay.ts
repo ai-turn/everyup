@@ -21,7 +21,7 @@ export const AUDIT_KIND_LABEL: Record<AuditKind, string> = {
   monitor: '모니터·서버',
   settings: '환경 설정',
   body: '바디 열람',
-  incident: '장애 확인',
+  incident: '확인 처리',
 };
 
 export const AUDIT_PERIODS = [
@@ -76,8 +76,8 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'user.disable': ['사용자', '비활성화'],
   'user.enable': ['사용자', '다시 활성화'],
   'user.delete': ['사용자', '삭제'],
-  'user.link.invite': ['사용자', '초대 링크 다시 만듦'],
-  'user.link.reset': ['사용자', '비밀번호 재설정 링크 만듦'],
+  'user.link.invite': ['사용자', '초대 링크 재발급'],
+  'user.link.reset': ['사용자', '비밀번호 재설정 링크 발급'],
   'token.create': ['API 토큰', '추가'],
   'token.rename': ['API 토큰', '이름 변경'],
   'token.revoke': ['API 토큰', '폐기'],
@@ -86,49 +86,49 @@ const VERBS: Record<string, [subject: string, verb: string]> = {
   'alert_rule.create': ['알림 규칙', '추가'],
   'alert_rule.update': ['알림 규칙', '수정'],
   'alert_rule.delete': ['알림 규칙', '삭제'],
-  'alert_rule.enable': ['알림 규칙', '켬'],
-  'alert_rule.disable': ['알림 규칙', '끔'],
+  'alert_rule.enable': ['알림 규칙', '켜짐'],
+  'alert_rule.disable': ['알림 규칙', '꺼짐'],
   'channel.create': ['알림 채널', '추가'],
   'channel.update': ['알림 채널', '수정'],
   'channel.delete': ['알림 채널', '삭제'],
-  'channel.enable': ['알림 채널', '켬'],
-  'channel.disable': ['알림 채널', '끔'],
+  'channel.enable': ['알림 채널', '켜짐'],
+  'channel.disable': ['알림 채널', '꺼짐'],
   'channel.test': ['알림 채널', '테스트 발송'],
   'monitor.create': ['업타임 모니터', '추가'],
   'monitor.update': ['업타임 모니터', '수정'],
   'monitor.delete': ['업타임 모니터', '삭제'],
   'monitor.pause': ['업타임 모니터', '일시정지'],
   'monitor.resume': ['업타임 모니터', '재개'],
-  'monitor.move': ['업타임 모니터', '다른 서버로 옮김'],
+  'monitor.move': ['업타임 모니터', '다른 서버로 이동'],
   'server.create': ['서버', '추가'],
   'server.update': ['서버', '수정'],
   'server.delete': ['서버', '삭제'],
-  'server.merge': ['서버', '다른 서버에 합침'],
+  'server.merge': ['서버', '다른 서버에 병합'],
   'collector.create': ['Docker Collector', '추가'],
   'collector.join': ['Docker Collector', '연결됨'],
-  'collector.disconnect': ['Docker Collector', '해제'],
+  'collector.disconnect': ['Docker Collector', '연결 해제'],
   'app.create': ['앱', '연결'],
   'app.update': ['앱', '수정'],
   // 앱 삭제 기록이다. 신호 하나만 끊는 `연결 해제`는 app.update(신호가 줄어듦)로 남는다(describeAudit).
   'app.delete': ['앱', '삭제'],
-  'otel.create': ['인프라 리소스', '연결'],
-  'otel.update': ['인프라 리소스', '수정'],
-  'otel.delete': ['인프라 리소스', '삭제'],
+  'otel.create': ['인프라', '연결'],
+  'otel.update': ['인프라', '수정'],
+  'otel.delete': ['인프라', '삭제'],
   'settings.update': ['환경 설정', '변경'],
   'maintenance.create': ['점검 시간', '추가'],
   'maintenance.update': ['점검 시간', '수정'],
-  'maintenance.end': ['점검 시간', '지금 끝냄'],
+  'maintenance.end': ['점검 시간', '즉시 종료'],
   'maintenance.delete': ['점검 시간', '삭제'],
   // 공개 상태 페이지(v1.5.0)는 삭제했다(migrateV76). 그때 남은 감사 기록을 읽을 수 있게 이름만 둔다.
-  'status_page.create': ['상태 페이지', '만듦'],
+  'status_page.create': ['상태 페이지', '추가'],
   'status_page.update': ['상태 페이지', '수정'],
   'status_page.delete': ['상태 페이지', '삭제'],
   'status_page.publish': ['상태 페이지', '공개'],
-  'status_page.unpublish': ['상태 페이지', '비공개로 바꿈'],
+  'status_page.unpublish': ['상태 페이지', '비공개 전환'],
   'audit.export': ['감사 로그', 'CSV 내보내기'],
-  'incident.ack': ['장애', '확인'],
-  'incident.unack': ['장애', '확인 해제'],
-  'trace.body.view': ['트레이스', '캡처된 바디 열람'],
+  'incident.ack': ['장애', '확인 처리'],
+  'incident.unack': ['장애', '확인 처리 취소'],
+  'trace.body.view': ['트레이스', '요청·응답 바디 열람'],
 };
 
 const FAIL_REASON: Record<string, string> = {
@@ -158,9 +158,9 @@ export function describeAudit(e: AuditEvent): AuditSentence {
     return { verb, note: reason && `${reason}${attempt}`, tone: 'crit' };
   }
   if (e.action.startsWith('api.')) {
-    // 핸들러가 직접 남기지 않은 쓰기(누락 방지 기록): 요청 그대로 보인다. `변경 상세 없음`은 기록을 빠뜨린
+    // 핸들러가 직접 남기지 않은 쓰기(누락 방지 기록): 요청 그대로 보인다. `상세 기록 없음`은 기록을 빠뜨린
     // 핸들러를 찾는 표시다(DESIGN.md §4.12).
-    return { subject: e.action.slice(4).toUpperCase(), target: e.target, mono: true, verb: '', note: '변경 상세 없음' };
+    return { subject: e.action.slice(4).toUpperCase(), target: e.target, mono: true, verb: '', note: '상세 기록 없음' };
   }
   const s: AuditSentence = { subject: subject || undefined, target: e.target || undefined, verb };
   if (e.action === 'auth.login.locked') {
@@ -169,7 +169,7 @@ export function describeAudit(e: AuditEvent): AuditSentence {
     if (typeof m.minutes === 'number') s.note = `${m.minutes}분`;
   }
   if (ACTION_NOTE[e.action]) s.note = ACTION_NOTE[e.action];
-  if (e.action === 'auth.password.change' && m.logoutOthers) s.note = '다른 곳에서 모두 로그아웃';
+  if (e.action === 'auth.password.change' && m.logoutOthers) s.note = '다른 모든 기기에서 로그아웃';
   // 앱의 신호 하나를 끊으면 앱은 남고 신호 목록만 줄어든다. 화면에서 고른 말(`연결 해제`)과 끊은 신호로 읽는다.
   if (e.action === 'app.update') {
     const signals = changed(e, 'signals');
@@ -183,7 +183,7 @@ export function describeAudit(e: AuditEvent): AuditSentence {
     const scope = changed(e, 'scope')?.after;
     s.note = [scope && formatAuditValue('scope', scope), formatAuditValue('expiresAt', changed(e, 'expiresAt')?.after)].filter(Boolean).join(', ');
   }
-  if (e.action === 'token.revoke' && changed(e, 'reason')?.after === 'owner_disabled') s.note = '만든 사람이 비활성화·삭제됨';
+  if (e.action === 'token.revoke' && changed(e, 'reason')?.after === 'owner_disabled') s.note = '만든 계정이 비활성화·삭제됨';
   if (e.action === 'token.rejected') {
     s.note = [m.reason === 'expired' ? '만료된 토큰' : '폐기된 토큰', typeof m.count === 'number' && m.count > 1 && `1시간 안에 ${m.count}회`].filter(Boolean).join(', ');
     s.tone = 'crit';
@@ -203,17 +203,17 @@ export function describeAudit(e: AuditEvent): AuditSentence {
 
 const FIELD_LABEL: Record<string, string> = {
   name: '이름', description: '설명', threshold: '임계값', duration: '지속 시간', operator: '연산자', severity: '심각도',
-  cooldown: '쿨다운', repeatInterval: '반복 알림 주기', repeatMax: '반복 알림 최대 횟수', message: '알림 메시지', isEnabled: '켬', isSystem: '시스템 규칙',
+  cooldown: '쿨다운', repeatInterval: '반복 알림 주기', repeatMax: '반복 알림 최대 횟수', message: '알림 메시지', isEnabled: '상태', isSystem: '시스템 규칙',
   channelIds: '알림 채널', metric: '지표', metricName: '메트릭 이름', metricUnit: '메트릭 단위',
   agentId: '대상 서버', serviceKey: '대상 컨테이너', serviceId: '대상 앱·모니터',
-  type: '종류', url: 'URL', port: '포트', method: 'HTTP 메서드', headers: '헤더', body: '요청 본문', interval: '확인 주기', timeout: '타임아웃',
-  expectedStatus: '기대 상태 코드', keyword: '키워드', keywordMode: '키워드 조건', keywordCaseSensitive: '대소문자 구분', isActive: '확인 중', serverId: '서버',
+  type: '종류', url: 'URL', port: '포트', method: 'HTTP 메서드', headers: '헤더', body: '요청 바디', interval: '체크 주기', timeout: '타임아웃',
+  expectedStatus: '성공 상태 코드', keyword: '키워드', keywordMode: '키워드 조건', keywordCaseSensitive: '대소문자 구분', isActive: '모니터링', serverId: '서버',
   tags: '태그', gracePeriod: '유예 시간', scheduleType: '일정 방식', cronExpression: 'Cron 식', config: '채널 설정',
-  apiKey: 'API Key', pushToken: '신호 주소', logLevelFilter: '저장할 로그 레벨', apiExcludePaths: 'API 제외 경로', adapter: '연결 방식', setup: '연결 방법',
+  apiKey: 'API Key', pushToken: '하트비트 URL', logLevelFilter: '로그 수집 레벨', apiExcludePaths: 'API 요청 제외 경로', adapter: '연결 방식', setup: '연결 방법',
   cpuUsage: 'CPU 사용률', memoryUsage: '메모리 사용률', diskUsage: '디스크 사용률',
-  username: '이메일', role: '역할', inviteMethod: '초대 방식', inviteExpiresAt: '초대 만료', mergedInto: '합친 서버',
+  username: '로그인 ID', role: '역할', inviteMethod: '초대 방식', inviteExpiresAt: '초대 만료', mergedInto: '합친 서버',
   timezone: '시간대', repeat: '반복', startsAt: '시작', endsAt: '종료', weekdays: '요일', startTime: '시작 시각', endTime: '종료 시각',
-  suppressAlerts: '점검 중 알림 끄기', serverIds: '서버', monitorIds: '업타임 모니터', signals: '신호',
+  suppressAlerts: '점검 중 알림 끄기', serverIds: '서버', monitorIds: '업타임 모니터', signals: '수집 데이터',
   // v1.5.0의 상태 페이지 감사 기록(위 status_page.*)과 점검 시간의 옛 `showOnStatusPage` 변경을 읽기 위한 이름이다.
   published: '공개', slug: '주소', theme: '테마', entries: '모니터', hasLogo: '로고',
   showUptime: '업타임 표시', showIncidents: '장애 표시', showMaintenance: '점검 시간 표시', showResponseTime: '응답 시간 표시',
@@ -222,7 +222,7 @@ const FIELD_LABEL: Record<string, string> = {
   'retention.spansDays': '트레이스 보존 기간', 'retention.otelMetricsDays': '메트릭 보존 기간', 'retention.systemMetrics': '인프라 기록 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
   'system.collectInterval': 'EveryUp이 설치된 서버의 CPU·메모리 수집 주기', 'alerts.consecutiveFailures': '업타임 장애로 기록할 연속 실패',
   'alerts.changedRules': '함께 바뀐 알림 규칙', 'alerts.ackNotify': '누가 장애를 확인했는지 채널에 알리기',
-  period: '기간', kind: '종류', actor: '누가', q: '검색', scope: '범위', expiresAt: '만료', reason: '사유',
+  period: '기간', kind: '종류', actor: '사용자', q: '검색', scope: '권한', expiresAt: '만료', reason: '사유',
 };
 
 export function auditFieldLabel(field: string): string {
@@ -237,7 +237,7 @@ const VALUE_LABEL: Record<string, Record<string, string>> = {
   role: { admin: '관리자', viewer: '읽기 전용' },
   inviteMethod: { link: '초대 링크', password: '임시 비밀번호' },
   scope: { read: '읽기', write: '읽기·쓰기' },
-  reason: { owner_disabled: '만든 사람이 비활성화·삭제됨' },
+  reason: { owner_disabled: '만든 계정이 비활성화·삭제됨' },
   repeat: { once: '한 번', weekly: '매주' },
   severity: SEVERITY_LABELS,
   operator: OPERATOR_WORDS,
@@ -246,7 +246,7 @@ const VALUE_LABEL: Record<string, Record<string, string>> = {
     ...MONITOR_TYPE_LABEL, ...Object.fromEntries(CHANNEL_TYPES.map((type) => [type, getChannelName(type)])),
     log: categoryLabel('log'), service: categoryLabel('endpoint'), request: categoryLabel('request'), resource: categoryLabel('resource'), system: categoryLabel('system'),
   },
-  keywordMode: { contains: '있어야 함', absent: '없어야 함' },
+  keywordMode: { contains: '포함', absent: '미포함' },
   scheduleType: { interval: '일정 간격', cron: 'Cron 식' },
   adapter: { 'everyup-agent': 'Docker Collector', 'otel-collector': 'OpenTelemetry Collector' },
   setup: { 'server-logs': '로그 파일 · 시스템 로그' },
@@ -259,15 +259,15 @@ const PART_TEXT: [text: string, part: string][] = [
   ...Object.entries(FAIL_REASON).map(([reason, text]): [string, string] => [text, `"reason":"${reason}"`]),
   ['만료된 토큰', '"reason":"expired"'],
   ['폐기된 토큰', '"reason":"revoked"'],
-  ['다른 곳에서 모두 로그아웃', '"logoutOthers":true'],
+  ['다른 모든 기기에서 로그아웃', '"logoutOthers":true'],
   ['만료 없음', '"field":"expiresAt","before":null,"after":null'],
   ...['logs', 'traces', 'metrics'].map((signal): [string, string] => [signalLabel(signal), `"${signal}"`]),
   ...Object.values(VALUE_LABEL).flatMap((labels) => Object.entries(labels).flatMap(([code, text]): [string, string][] => [[text, `"before":"${code}"`], [text, `"after":"${code}"`]])),
 ];
-const ACTION_NOTE: Record<string, string> = { 'auth.setup': '관리자 계정 만듦', 'collector.create': '연결 코드 발급' };
+const ACTION_NOTE: Record<string, string> = { 'auth.setup': '관리자 계정 추가', 'collector.create': '연결 코드 발급' };
 const ACTION_TEXT: [text: string, action: string][] = [
   ...Object.entries(VERBS).map(([action, words]): [string, string] => [[...words, ACTION_NOTE[action]].join(' '), action]),
-  ...['post', 'put', 'patch', 'delete'].map((method): [string, string] => [`${method} 변경 상세 없음`, `api.${method}`]),
+  ...['post', 'put', 'patch', 'delete'].map((method): [string, string] => [`${method} 상세 기록 없음`, `api.${method}`]),
 ];
 // `신호`만 줄어든 앱 수정은 화면에서 `연결 해제`로 읽힌다(describeAudit).
 const FIELD_TEXT = Object.entries(FIELD_LABEL).map(([field, label]): [string, string] => [field === 'signals' ? `${label} 연결 해제` : label, field]);
@@ -309,8 +309,8 @@ const NUMBER_LABEL: Record<string, (value: number) => string> = {
   interval: seconds,
   gracePeriod: (v) => v === 0 ? '없음' : seconds(v),
   cooldown: (v) => v === 0 ? '없음' : seconds(v),
-  repeatInterval: (v) => v === 0 ? '끔' : seconds(v),
-  repeatMax: (v) => v === 0 ? '복구될 때까지' : `${v}회`,
+  repeatInterval: (v) => v === 0 ? '꺼짐' : seconds(v),
+  repeatMax: (v) => v === 0 ? '제한 없음' : `${v}회`,
   // 밀리초로 저장하고 화면은 초로 입력받는다(monitorDraft.ts).
   timeout: (v) => v % 1000 ? `${v / 1000}초` : seconds(v / 1000),
   cpuUsage: (v) => `${Math.round(v * 10) / 10}%`,
@@ -339,7 +339,7 @@ export function formatAuditValue(field: string, value: unknown, { actors, names 
     if (field === 'channelIds') return '켜진 채널 전체';
   }
   if (value === null || value === undefined || value === '') return '-';
-  if (typeof value === 'boolean') return value ? '켬' : '끔';
+  if (typeof value === 'boolean') return value ? '켜짐' : '꺼짐';
   const labels = VALUE_LABEL[field];
   if (labels && typeof value === 'string' && hasOwn(labels, value)) return labels[value];
   if (typeof value === 'number' && hasOwn(NUMBER_LABEL, field)) return NUMBER_LABEL[field](value);

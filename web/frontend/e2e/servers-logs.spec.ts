@@ -110,7 +110,7 @@ test('moving an app goes to its page under the new server and it leaves the old 
   const dialog = page.getByRole('dialog', { name: '다른 서버로 옮기기' });
   await expect(dialog.getByRole('radio', { name: /^edge-host-01/ })).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'payments-api' }).check();
-  await dialog.getByRole('button', { name: '옮기기' }).click();
+  await dialog.getByRole('button', { name: '다른 서버로 옮기기' }).click();
 
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/apps\/observed_mock_checkout\?tab=logs$/);
@@ -129,7 +129,7 @@ test('another server\'s app id says it is not this server\'s app', async ({ page
   for (const path of [`./servers/${EDGE}/apps/observed_mock_payments`, `./servers/${EDGE}/logs/observed_mock_payments`]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: '이 서버의 앱이 아닙니다' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'edge-host-01 서버로' })).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
+    await expect(page.getByRole('link', { name: 'edge-host-01 서버 보기' })).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
   }
 });
 

@@ -15,7 +15,7 @@ export function TargetCountList({ rows }: { rows: ServerRow[] }) {
           {labels.map((label) => <li key={label}>{label}</li>)}
         </ul>
       )}
-      {unknown && labels.length > 0 && <p className="mt-2 type-body text-text-muted">일부 대상 목록을 불러오지 못해 개수가 빠졌을 수 있습니다.</p>}
+      {unknown && labels.length > 0 && <p className="mt-2 type-body text-text-muted">일부 대상 목록을 불러오지 못해 실제 개수와 다를 수 있습니다.</p>}
       {stale && labels.length > 0 && <p className="mt-2 type-body text-text-muted">이전에 불러온 정보라서 지금과 다를 수 있습니다.</p>}
     </>
   );

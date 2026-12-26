@@ -103,7 +103,7 @@ func plainLinks(n Notification) [][2]string {
 		links = append(links, [2]string{"EveryUp에서 보기", link})
 	}
 	if ack := ackLink(n); ack != "" {
-		links = append(links, [2]string{"확인하기", ack})
+		links = append(links, [2]string{"확인 처리", ack})
 	}
 	return links
 }
@@ -150,20 +150,20 @@ var operatorWords = map[models.AlertOperator]string{
 	models.AlertOperatorGTE: "이상",
 	models.AlertOperatorLT:  "미만",
 	models.AlertOperatorLTE: "이하",
-	models.AlertOperatorEQ:  "같음",
+	models.AlertOperatorEQ:  "", // "HTTP 상태 500" reads as equal
 }
 
 func operatorWord(op models.AlertOperator) string {
-	if word := operatorWords[op]; word != "" {
+	if word, ok := operatorWords[op]; ok {
 		return word
 	}
 	return operatorWords[models.AlertOperatorGT] // CompareValue judges an unknown operator so
 }
 
-// criterion is what the rule compares with: "3분 동안 85% 초과", "3회 연속 3000ms 초과", "5% 초과".
+// criterion is what the rule compares with: "3분 동안 85% 초과", "3회 연속 HTTP 상태 400 이상", "5% 초과".
 // Empty when the sentence already says it (no report, container down) or there is no number (log).
 func criterion(rule models.AlertRule) string {
-	unit := ""
+	label, unit := "", ""
 	switch rule.Metric {
 	case models.AlertMetricNoReport, models.AlertMetricContainerDown, models.AlertMetricLogLevel:
 		return ""
@@ -173,8 +173,12 @@ func criterion(rule models.AlertRule) string {
 		unit = "ms"
 	case models.AlertMetricCertDaysLeft:
 		unit = "일"
+	case models.AlertMetricHTTPStatus:
+		label = "HTTP 상태 "
+	case models.AlertMetricApiStatus:
+		label = "API 상태 코드 "
 	}
-	text := strconv.FormatFloat(rule.Threshold, 'f', -1, 64) + unit + " " + operatorWord(rule.Operator)
+	text := strings.TrimSpace(label + strconv.FormatFloat(rule.Threshold, 'f', -1, 64) + unit + " " + operatorWord(rule.Operator))
 	switch {
 	case rule.Type == models.AlertRuleTypeResource && rule.Duration > 0:
 		return fmt.Sprintf("%d분 동안 %s", rule.Duration, text)
@@ -203,16 +207,16 @@ const (
 
 func usageSentence(metric models.AlertMetric, value float64, recovered bool) string {
 	if recovered {
-		return fmt.Sprintf("%s 사용률이 %.1f%%로 돌아왔습니다", metricLabels[metric], value)
+		return fmt.Sprintf("%s 사용률이 정상으로 돌아왔습니다(%.1f%%)", metricLabels[metric], value)
 	}
 	return fmt.Sprintf("%s 사용률이 %.1f%%입니다", metricLabels[metric], value)
 }
 
 func noReportSentence(minutes int, source string, recovered bool) string {
 	if recovered {
-		return fmt.Sprintf("다시 보고하고 있습니다(%s)", source)
+		return fmt.Sprintf("데이터 수신이 재개됐습니다(%s)", source)
 	}
-	return fmt.Sprintf("%d분째 보고가 없습니다(%s)", minutes, source)
+	return fmt.Sprintf("%d분째 데이터가 수신되지 않습니다(%s)", minutes, source)
 }
 
 func requestSentence(metric models.AlertMetric, value float64, window time.Duration, recovered bool) string {
@@ -221,7 +225,7 @@ func requestSentence(metric models.AlertMetric, value float64, window time.Durat
 		particle = "이"
 	}
 	if recovered {
-		return fmt.Sprintf("%s%s %s로 돌아왔습니다", label, particle, formatRequestValue(metric, value))
+		return fmt.Sprintf("%s%s 정상으로 돌아왔습니다(%s)", label, particle, formatRequestValue(metric, value))
 	}
 	return fmt.Sprintf("최근 %.0f분의 %s%s %s입니다", window.Minutes(), label, particle, formatRequestValue(metric, value))
 }
@@ -246,7 +250,7 @@ func apiRequestSentence(method, path string, statusCode int, durationMs float64)
 func otelMetricWording(rule models.AlertRule, name string, value float64) (sentence, limit string) {
 	unit, factor := metricDisplayUnit(rule.MetricUnit, max(math.Abs(value), math.Abs(rule.Threshold)))
 	show := func(v float64) string { return formatValue(v*factor) + unit }
-	return fmt.Sprintf("%s 값이 %s입니다", name, show(value)), show(rule.Threshold) + " " + operatorWord(rule.Operator)
+	return fmt.Sprintf("%s 값이 %s입니다", name, show(value)), strings.TrimSpace(show(rule.Threshold) + " " + operatorWord(rule.Operator))
 }
 
 // Things that happen are counted as 건, things that are there as 개.
@@ -301,7 +305,7 @@ func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason
 		if strings.HasPrefix(reason, "Exited") || strings.HasPrefix(reason, "Dead") {
 			text = "컨테이너가 멈췄습니다"
 		} else if strings.HasSuffix(reason, "(unhealthy)") {
-			text = "컨테이너가 상태 확인에 실패했습니다"
+			text = "컨테이너 healthcheck에 실패했습니다"
 		}
 		if reason == "" {
 			return text
@@ -322,7 +326,7 @@ func uptimeSentence(metric models.AlertMetric, value float64, named bool, reason
 	case named:
 		return fmt.Sprintf("HTTP %.0f 응답을 받았습니다", value)
 	case reason != "":
-		return fmt.Sprintf("체크에 실패했습니다(%s)", reason)
+		return reason
 	}
 	return "체크에 실패했습니다"
 }
@@ -331,11 +335,11 @@ func uptimeRecoverySentence(metric models.AlertMetric, value float64, statusCode
 	switch metric {
 	case models.AlertMetricContainerDown:
 		if models.ExitedNormally(reason) { // the outage is over, but the container is not running
-			return "컨테이너가 종료됐습니다(종료 코드 0)"
+			return "컨테이너가 정상 종료됐습니다(종료 코드 0)"
 		}
 		return "컨테이너가 정상으로 돌아왔습니다"
 	case models.AlertMetricResponseTime:
-		return fmt.Sprintf("응답 시간이 %.0fms로 돌아왔습니다", value)
+		return fmt.Sprintf("응답 시간이 정상으로 돌아왔습니다(%.0fms)", value)
 	case models.AlertMetricCertDaysLeft:
 		return fmt.Sprintf("TLS 인증서가 갱신됐습니다(%.0f일 남음)", value)
 	}

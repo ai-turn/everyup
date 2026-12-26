@@ -72,8 +72,8 @@ func openBreaches(t *testing.T) (n int) {
 }
 
 const (
-	silentA = "5분째 보고가 없습니다(Docker Collector)"
-	backA   = "다시 보고하고 있습니다(Docker Collector)"
+	silentA = "5분째 데이터가 수신되지 않습니다(Docker Collector)"
+	backA   = "데이터 수신이 재개됐습니다(Docker Collector)"
 )
 
 func TestNoReport_AlertsOnceAndRecovers(t *testing.T) {
@@ -118,7 +118,7 @@ func TestNoReport_OTelCollector(t *testing.T) {
 	f := newReportFixture(t)
 	exec(t, `UPDATE hosts SET last_seen_at = ? WHERE id = 'host-b'`, f.now)
 	f.pass(6 * time.Minute)
-	f.want("OpenTelemetry Collector silent", "5분째 보고가 없습니다(OpenTelemetry Collector)")
+	f.want("OpenTelemetry Collector silent", "5분째 데이터가 수신되지 않습니다(OpenTelemetry Collector)")
 	exec(t, `UPDATE hosts SET is_active = 0 WHERE id = 'host-b'`)
 	f.pass(time.Minute)
 	if len(f.sent) != 1 || openBreaches(t) != 0 {
@@ -161,7 +161,7 @@ func TestNoReport_RuleChanges(t *testing.T) {
 	f.pass(9 * time.Minute)
 	f.want("10 minute rule")
 	f.pass(time.Minute)
-	f.want("10 minute rule", "10분째 보고가 없습니다(Docker Collector)")
+	f.want("10 minute rule", "10분째 데이터가 수신되지 않습니다(Docker Collector)")
 
 	exec(t, `UPDATE alert_rules SET duration = 60 WHERE id = 'preset-no-report'`)
 	f.pass(time.Minute)
@@ -373,13 +373,13 @@ func TestContainerDown_LeavesOutOrdinaryRestarts(t *testing.T) {
 	f.restarts("migrate", 0, 1, 2, 3, 4, 5)
 	f.want("migration keeps failing", "컨테이너가 재시작을 반복합니다(15분 동안 5번)")
 	f.sync("migrate", "Exited (0) 5 seconds ago", 1)
-	f.want("migration finished", "컨테이너가 재시작을 반복합니다(15분 동안 5번)", "컨테이너가 종료됐습니다(종료 코드 0)")
+	f.want("migration finished", "컨테이너가 재시작을 반복합니다(15분 동안 5번)", "컨테이너가 정상 종료됐습니다(종료 코드 0)")
 
 	f.sent = nil
 	f.sync("sick", "", 1)
 	f.sync("sick", "Up 8 minutes (unhealthy)", 3)
 	f.sync("sick", "Exited (0) 5 seconds ago", 3)
-	f.want("failing its health check, then docker stop", "컨테이너가 상태 확인에 실패했습니다: Up 8 minutes (unhealthy)", "컨테이너가 종료됐습니다(종료 코드 0)")
+	f.want("failing its health check, then docker stop", "컨테이너 healthcheck에 실패했습니다: Up 8 minutes (unhealthy)", "컨테이너가 정상 종료됐습니다(종료 코드 0)")
 }
 
 // One outage, one alert: the rule leaves monitors to their own rules, and containers that an HTTP

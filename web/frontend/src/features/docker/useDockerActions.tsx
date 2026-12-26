@@ -36,14 +36,14 @@ export function useDockerActions(agent: ConnectedAgent | undefined, { onChanged,
     ...(installing ? [] : [{ label: '다시 설치', icon: Download, onSelect: () => setShowInstall('install') }]),
     { label: 'API Key 보기', icon: KeyRound, onSelect: () => setShowKey(true) },
     { label: '상세 수집 설정', icon: CodeXml, onSelect: () => setShowInstrumentation(true) },
-    { label: 'Docker Collector 비활성화', icon: Trash2, danger: true, onSelect: () => setDeactivating(true) },
+    { label: 'Docker Collector 연결 해제', icon: Trash2, danger: true, onSelect: () => setDeactivating(true) },
   ] : [];
 
   const deactivate = async () => {
     if (!agent) return;
     try {
       await api.deleteAgent(agent.id);
-      toast.success('Docker Collector를 비활성화했습니다');
+      toast.success('Docker Collector 연결을 해제했습니다');
       onDeactivated();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -57,10 +57,9 @@ export function useDockerActions(agent: ConnectedAgent | undefined, { onChanged,
       isOpen={deactivating}
       onClose={() => setDeactivating(false)}
       onConfirm={deactivate}
-      title="Docker Collector 비활성화"
-      message={`'${agent.name}'의 Docker Collector를 비활성화할까요?`}
-      description="Docker Collector 연결이 차단되며 수집 데이터는 보존됩니다. 이 서버에 다른 대상이 없으면 서버도 목록에서 사라집니다."
-      confirmLabel="비활성화"
+      title={`${agent.name}의 Docker Collector 연결을 해제할까요?`}
+      message="수집이 바로 중단됩니다. 수집한 데이터는 그대로 남습니다. 이 서버에 다른 대상이 없으면 서버도 목록에서 사라집니다."
+      confirmLabel="연결 해제"
     />
     {showKey && <ApiKeyModal agentId={agent.id} agentName={agent.name} onClose={() => setShowKey(false)} onRotated={onChanged} />}
     {showInstall && (

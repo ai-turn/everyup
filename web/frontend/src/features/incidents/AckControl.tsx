@@ -16,8 +16,8 @@ function useCanWithdraw(ack?: Acknowledgement): boolean {
 }
 
 /**
- * 맡은 사람과 확인·해제. `장애 확인`은 제목 오른쪽(actionHost)에, 나머지는 놓인 자리에 그리고, 누른 뒤 포커스를 이어 준다.
- * `cell`은 `맡은 사람` 라벨이 있는 장애 카드의 칸이다: 이름 아래에 시각과 확인한 곳을 두고, 없으면 `없음`이다.
+ * 담당자와 확인·해제. `확인 처리`는 제목 오른쪽(actionHost)에, 나머지는 놓인 자리에 그리고, 누른 뒤 포커스를 이어 준다.
+ * `cell`은 `담당자` 라벨이 있는 장애 카드의 칸이다: 이름 아래에 시각과 확인한 곳을 두고, 없으면 `없음`이다.
  */
 export function AckControl({ incidentId, ack, actionHost, actionSize, cell = false, onChange }: {
   incidentId: number | string;
@@ -49,7 +49,7 @@ export function AckControl({ incidentId, ack, actionHost, actionSize, cell = fal
       moveFocus.current = Boolean(focused);
       onChange(next);
     } catch (error) {
-      toast.error(`${ack ? '장애 확인을 해제하지' : '장애를 확인하지'} 못했습니다. ${getErrorMessage(error)}`);
+      toast.error(`${ack ? '확인 처리를 취소하지' : '장애를 확인 처리하지'} 못했습니다. ${getErrorMessage(error)}`);
     } finally {
       setBusy(false);
     }
@@ -62,7 +62,7 @@ export function AckControl({ incidentId, ack, actionHost, actionSize, cell = fal
       <span ref={root} className={cell ? '' : 'text-text-faint'}>
         {cell ? '없음' : ackNote()}
         {actionHost && createPortal(
-          <Button ref={confirm} size={actionSize} loading={busy} onClick={() => void acknowledge()}><Check />장애 확인</Button>,
+          <Button ref={confirm} size={actionSize} loading={busy} onClick={() => void acknowledge()}><Check />확인 처리</Button>,
           actionHost,
         )}
       </span>
@@ -73,7 +73,7 @@ export function AckControl({ incidentId, ack, actionHost, actionSize, cell = fal
       <span ref={root} className="block">
         {ack.by}
         <Tooltip content={formatFullDateTime(ack.at)} focusable><span className="mt-intra block type-caption-stack tabular-nums text-text-muted">{ackDetail(ack)}</span></Tooltip>
-        {canWithdraw && <Button size="sm" variant="quiet" className="-ms-3" loading={busy} onClick={() => void withdraw()}>확인 해제</Button>}
+        {canWithdraw && <Button size="sm" variant="quiet" className="-ms-3" loading={busy} onClick={() => void withdraw()}>확인 처리 취소</Button>}
       </span>
     );
   }
@@ -82,7 +82,7 @@ export function AckControl({ incidentId, ack, actionHost, actionSize, cell = fal
       <Check className="text-ok-text" aria-hidden />
       <Tooltip content={formatFullDateTime(ack.at)} focusable><span className="tabular-nums">{ackLabel(ack)}</span></Tooltip>
       {canWithdraw && (
-        <Button size="sm" variant="quiet" loading={busy} onClick={() => void withdraw()}>해제</Button>
+        <Button size="sm" variant="quiet" loading={busy} onClick={() => void withdraw()}>확인 처리 취소</Button>
       )}
     </span>
   );

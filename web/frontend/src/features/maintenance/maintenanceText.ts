@@ -29,7 +29,7 @@ export function untilLabel(endsAt: string, now = new Date()): string {
 }
 
 /** 점검 중 알림이 오는지. 점검 목록·모니터·서버가 같은 말을 쓴다. */
-export const alertsLabel = (suppressAlerts: boolean) => suppressAlerts ? '알림 꺼짐' : '알림 보냄';
+export const alertsLabel = (suppressAlerts: boolean) => suppressAlerts ? '알림 꺼짐' : '알림 켜짐';
 
 /** 요일 묶음: `일요일`, `월·수`, `매일`. */
 function weekdayLabel(days: number[]): string {
@@ -54,22 +54,21 @@ export function stateLine(window: Pick<MaintenanceWindow, 'state' | 'occurrence'
     const left = Date.parse(o.endsAt) - now;
     return `진행 중, ${formatClock(o.startsAt)}부터 (${left < 60_000 ? '곧 끝남' : `남은 시간 ${formatDuration(Math.round(left / 60_000) * 60)}`})`;
   }
-  if (window.state === 'upcoming') return `다음 ${monthDay(new Date(o.startsAt))} ${formatClock(o.startsAt)}`;
+  if (window.state === 'upcoming') return `${monthDay(new Date(o.startsAt))} ${formatClock(o.startsAt)} 시작`;
   return `${monthDay(new Date(o.endsAt))} 끝남`;
 }
 
 /** 삭제 확인의 첫 문장: 무엇이 없어지는가. 매주 점검은 앞으로의 반복도 함께 없어진다. */
 export function deleteLead(window: Pick<MaintenanceWindow, 'state' | 'repeat' | 'weekdays'>): string {
   if (window.state === 'past') return '';
-  if (window.repeat === 'once') return window.state === 'active' ? '진행 중인 점검이 지금 끝납니다. ' : '앞으로 예정된 점검이 모두 없어집니다. ';
-  const all = `${weekdayLabel(window.weekdays)} 점검이 모두 없어집니다. `;
-  return window.state === 'active' ? `진행 중인 점검이 지금 끝나고, ${all}이번 점검만 끝내려면 지금 끝내기를 쓰세요. ` : all;
+  if (window.repeat === 'once') return window.state === 'active' ? '진행 중인 점검이 지금 끝납니다. ' : '예정된 점검이 취소됩니다. ';
+  return window.state === 'active' ? "진행 중인 점검이 바로 끝나고 앞으로의 반복 일정도 모두 삭제됩니다. 이번 점검만 끝내려면 더보기에서 '지금 끝내기'를 선택하세요. " : '앞으로의 반복 일정도 모두 삭제됩니다. ';
 }
 
 /** `지금 끝내기`의 결과 알림. next는 이어지는 점검이다: 매주면 다음 회차가 있고, 한 번이면 끝난 그 점검이다. */
 export function endedMessage(next: Pick<MaintenanceWindow, 'state' | 'occurrence'>): string {
   const start = next.state === 'upcoming' && next.occurrence?.startsAt;
-  return start ? `점검을 끝냈습니다. 다음 점검은 ${monthDay(new Date(start))} ${formatClock(start)}에 시작합니다` : '점검을 끝냈습니다';
+  return start ? `점검을 끝냈습니다. 다음 점검은 ${monthDay(new Date(start))} ${formatClock(start)}에 시작합니다.` : '점검을 끝냈습니다';
 }
 
 /** 목록의 대상 칸: 이름들(서버는 `(서버)`를 붙인다)과, 둘째 줄에 점검 중 꺼지는 알림(alerter/silence.go와 같은 범위). */
@@ -88,7 +87,7 @@ export function silenceScope({ serverIds, monitorIds }: Pick<MaintenanceInput, '
   if (serverIds.length > 0 && monitorIds.length > 0) return '선택한 서버의 모든 알림과 선택한 업타임 모니터의 알림을 끕니다';
   if (serverIds.length > 0) return '선택한 서버의 업타임, 컨테이너, CPU·메모리·디스크, 로그, API 요청, 메트릭 알림을 모두 끕니다';
   if (monitorIds.length > 0) return '선택한 업타임 모니터의 알림만 끕니다';
-  return '서버를 고르면 그 서버의 모든 알림을, 업타임 모니터를 고르면 그 모니터의 알림만 끕니다';
+  return '서버를 선택하면 서버의 모든 알림을, 업타임 모니터를 선택하면 모니터의 알림만 끕니다';
 }
 
 /** 추가 창의 시간 도움말: `Asia/Seoul, 2시간` 또는 매주면 `…, 30분. 다음 점검 12월 7일 03:00`. */
@@ -142,13 +141,13 @@ export function runsOnDate(runs: MonitorMaintenance[], date: string): MonitorMai
 
 /**
  * 90일 띠의 점검일 툴팁(목업 §2.3). `점검 02:00 ~ 04:00, DB 엔진 업그레이드` 줄마다 회차 하나, 그 뒤에
- * 점검 밖의 체크(모두 성공이면 `그 밖의 시간 정상 288/288`)와 점검 중 실패(`점검 중 실패 4회는 업타임에 세지 않음`).
+ * 점검 밖의 체크(모두 성공이면 `그 밖의 시간 정상 288/288`)와 점검 중 실패(`점검 중 실패 4회는 업타임 계산에서 제외`).
  */
 export function maintenanceDayLines(runs: MonitorMaintenance[], day?: { checks?: number; success?: number; uptime?: number; maintenanceFailures?: number }): string[] {
   const lines = runs.map((run) => `점검 ${rangeLabel(run.startsAt, run.endsAt)}, ${run.name}`);
   if (day?.checks) {
     lines.push(day.success === day.checks ? `그 밖의 시간 정상 ${day.success}/${day.checks}` : `그 밖의 시간 업타임 ${uptimeFigure(day.uptime ?? 0)}%`);
   }
-  if (day?.maintenanceFailures) lines.push(`점검 중 실패 ${day.maintenanceFailures}회는 업타임에 세지 않음`);
+  if (day?.maintenanceFailures) lines.push(`점검 중 실패 ${day.maintenanceFailures}회는 업타임 계산에서 제외`);
   return lines;
 }

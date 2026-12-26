@@ -20,8 +20,8 @@ type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
 
 // 확인 창은 무엇이 바로 멈추고, 무엇이 남고, 어떻게 되돌리는지를 말한다. 같은 재발급을 한 이름(`API Key 재발급`)으로 부른다(DESIGN.md §2.7).
 const CONFIRM_COPY = {
-  rotate: { title: 'API Key를 재발급할까요?', message: 'OpenTelemetry Collector 설정에 새 키를 넣기 전까지 메트릭이 들어오지 않습니다. 지금 키는 바로 폐기됩니다.', label: 'API Key 재발급', variant: 'danger' as const },
-  revoke: { title: 'OpenTelemetry Collector 연결을 중지할까요?', message: '지금부터 메트릭을 받지 않습니다. 저장된 이력은 남습니다. 다시 받으려면 API Key를 재발급해 Collector 설정에 넣으세요.', label: '연결 중지', variant: 'danger' as const },
+  rotate: { title: 'API Key를 재발급할까요?', message: '기존 API Key는 바로 폐기됩니다. OpenTelemetry Collector 설정에 새 API Key를 넣을 때까지 수집이 중단됩니다.', label: 'API Key 재발급', variant: 'danger' as const },
+  revoke: { title: 'OpenTelemetry Collector 연결을 중지할까요?', message: '메트릭 수집이 바로 중단됩니다. 수집한 데이터는 그대로 남습니다. 다시 수집하려면 API Key를 재발급해 OpenTelemetry Collector 설정에 넣으세요.', label: '연결 중지', variant: 'danger' as const },
 };
 // 실패 토스트는 무엇을 하지 못했는지 먼저 말하고 원인을 붙인다.
 const FAILED: Record<NonNullable<ConfirmAction>, string> = {
@@ -76,7 +76,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
     try {
       if (confirmAction === 'delete') {
         await api.deleteInfrastructureResource(resource.id);
-        toast.success('인프라 리소스를 삭제했습니다');
+        toast.success('인프라를 삭제했습니다');
         // 화면이 바뀔 때까지 조작을 막아 둔다(processing을 풀지 않는다).
         onDeleted();
         return;
@@ -117,11 +117,11 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
     <OverflowMenu items={[
       ...menuItems,
       ...(resource.isActive ? [{ label: '연결 중지', icon: Ban, danger: true, disabled: processing, onSelect: () => setConfirmAction('revoke') }] : []),
-      { label: '삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
+      { label: '인프라 삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
   </>;
   // 휴대폰에서는 기간이 줄 왼쪽, 알림 규칙과 더보기가 오른쪽이다(다른 상세의 기간 줄과 같다).
   const rangePicker = <div className="max-sm:mr-auto"><TimeRangePicker value={range} onChange={setRange} /></div>;
-  // 수집 지연·연결 중지가 원인이면 옮겨 갈 차트가 없다. 사용률이 기준을 넘은 때만이다(상태 줄과 같은 판정).
+  // 수신 끊김·연결 중지가 원인이면 옮겨 갈 차트가 없다. 사용률이 기준을 넘은 때만이다(상태 줄과 같은 판정).
   const causeChart = causeSeries(resource, status);
   const isAdmin = useIsAdmin();
   return (
@@ -148,7 +148,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
         onRotateKey={() => setConfirmAction('rotate')}
       >
 
-      {/* 현재 값·위험 표시는 차트 머리에 있다. 같은 지표를 게이지 줄로 한 번 더 그리지 않는다. */}
+      {/* 현재 값·위험 표시는 차트 머리에 있다. 같은 메트릭을 게이지 줄로 한 번 더 그리지 않는다. */}
       <InfraTrends incidents={incidents}
         hostId={resource.id}
         charts={metrics?.charts}
@@ -161,7 +161,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
           // 바로 위 상태 줄이 이미 `수신 대기`라고 말한다. 제목은 무엇을 기다리는지 말한다.
           <EmptyState
             icon={Clock}
-            title="첫 메트릭을 기다리는 중입니다"
+            title="메트릭 수신 대기"
             description="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 설정 파일이 없다면 API Key를 재발급해 새 설정을 받으세요."
             action={isAdmin ? { label: 'API Key 재발급', onClick: () => setConfirmAction('rotate') } : undefined}
           />

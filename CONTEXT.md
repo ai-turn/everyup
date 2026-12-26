@@ -29,11 +29,11 @@ The set of monitoring capabilities enabled for a Docker Collector. A profile cha
 _Avoid_: Capability-specific Agent, Independent Collector
 
 **Host Metrics Source**:
-The one Collector a Server takes host metrics (CPU, memory, disk) from: its Docker Collector or a directly connected OpenTelemetry Collector. Every path that would make both collect the same host (same-host merge, installing a Docker Collector, connecting an OpenTelemetry Collector, adding infrastructure to a Docker Collection Profile) asks the user to keep one. Keeping the Docker Collector stops the OpenTelemetry Collector resource (its history stays); keeping the OpenTelemetry Collector removes infrastructure from the profile.
-_Avoid_: double collection, infrastructure switch
+The one Collector a Server takes host metrics (CPU, memory, disk) from: its Docker Collector or a directly connected OpenTelemetry Collector. Shown as **인프라를 수집할 Collector**. Every path that would make both collect the same host (same-host merge, installing a Docker Collector, connecting an OpenTelemetry Collector, adding infrastructure to a Docker Collection Profile) asks the user to keep one. Keeping the Docker Collector stops the OpenTelemetry Collector resource (its history stays); keeping the OpenTelemetry Collector removes infrastructure from the profile.
+_Avoid_: 호스트 지표 출처, double collection, infrastructure switch
 
 **Same-host Merge**:
-Joining two Servers that are the same machine, typically a Docker Server and a direct Server created before ADR 0012. Names only suggest it (`같은 호스트인가요?` on the overview, ignoring a ` (2)` suffix); the user always confirms. The surviving Server keeps its id; the Docker Collector moves to it with its id unchanged, and the old Server's addresses redirect. A "not the same host" answer is stored for every user.
+Joining two Servers that are the same machine, typically a Docker Server and a direct Server created before ADR 0012. Names only suggest it (`같은 호스트로 보이는 서버` on the overview, ignoring a ` (2)` suffix); the user always confirms. The surviving Server keeps its id; the Docker Collector moves to it with its id unchanged, and the old Server's addresses redirect. A "not the same host" answer is stored for every user.
 _Avoid_: automatic merge, link
 
 **Uptime Monitor**:
@@ -47,6 +47,14 @@ _Avoid_: Liveness Check
 **Liveness Check**:
 A Docker Collector check that is healthy while the container is running, without asking the workload to answer. It appears only in its Server's Containers tab and Container pages.
 _Avoid_: Uptime, Response Check
+
+**Acknowledge**:
+Taking an ongoing outage, which stops its repeat alerts. Shown as **확인 처리** (undo: **확인 처리 취소**); the person who did it is the **담당자**.
+_Avoid_: 장애 확인, 확인하기, 맡은 사람
+
+**Not Receiving**:
+Data that used to arrive has stopped. Shown as **수신 끊김**; a source that never sent anything is **수신 대기**.
+_Avoid_: 보고 끊김, 보고 없음, 수집 중단, 수집 지연, 데이터 확인 필요
 
 **Observed Service**:
 The stored form of a workload that can be explored on its own (health, logs, API data, metrics): an app created for a Direct Telemetry Connection, shown as **앱**, or a Container a Docker Collector discovered, shown as **컨테이너**. Product copy never calls either a service.

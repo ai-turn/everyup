@@ -1,7 +1,7 @@
 # Notifications
 
 Alerts need two things: a **channel** to receive them ([Telegram](#telegram), [Discord](#discord), [Slack](#slack), a [webhook](#webhook), [email](#email), or [ntfy](#ntfy)) and an
-[alert rule](#rules) that decides when to send them. A channel on its own sends nothing.
+[alert rule](#rules) that sets the conditions for sending them. The rules for a server that stops sending data and for a container that goes down are on from the start, so adding a channel is enough to get those two.
 
 ## Telegram
 
@@ -42,7 +42,7 @@ The Chat ID tells EveryUp where to deliver messages. It works for private chats,
 ### 3. Add the channel in EveryUp
 
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Telegram** as the type.
-2. Enter a **표시 이름** (display name), then paste the **Bot Token** and the Chat ID into **채팅 ID** (Chat ID).
+2. Enter a **채널 이름** (channel name), then paste the **Bot Token** and the Chat ID into **채팅 ID** (Chat ID).
 3. Click **테스트 발송** (Send test) to confirm the message arrives, then click **추가** (Add). Sending a test does not save the channel.
 
 ### Troubleshooting
@@ -70,17 +70,17 @@ The **Manage Webhooks** permission on a channel is enough to create a webhook th
 ### 2. Add the channel in EveryUp
 
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Discord** as the type.
-2. Enter a **표시 이름** (display name) and paste the **Webhook URL**.
+2. Enter a **채널 이름** (channel name) and paste the **Webhook URL**.
 3. Click **테스트 발송** (Send test) to confirm the message arrives, then click **추가** (Add).
 
 ### Troubleshooting
 
 | Symptom | Cause & Fix |
 |---------|-------------|
-| `채널이 인증을 거절했습니다(HTTP 401)` (channel rejected the credentials) | The URL is incomplete or malformed. Paste the full URL starting with `https://discord.com/api/webhooks/`. |
+| `채널이 인증을 거부했습니다(HTTP 401)` (channel rejected the credentials) | The URL is incomplete or malformed. Paste the full URL starting with `https://discord.com/api/webhooks/`. |
 | `채널 주소를 찾을 수 없습니다(HTTP 404)` (channel address not found) | The webhook was deleted. Create a new one under Server Settings › Integrations › Webhooks and update the URL in EveryUp. |
 | `discord.com으로 시작하는 Discord Webhook URL을 입력하세요` (enter a Discord webhook URL) | EveryUp only accepts official Discord HTTPS Webhook URLs on allowed Discord domains. |
-| `채널이 요청이 많다며 거절했습니다(HTTP 429)` (too many requests) | Discord enforces per-webhook rate limits. This is temporary, and EveryUp retries automatically. |
+| `채널이 요청이 많다며 거부했습니다(HTTP 429)` (too many requests) | Discord enforces per-webhook rate limits. This is temporary, and EveryUp retries automatically. |
 
 ## Slack
 
@@ -105,7 +105,7 @@ One Slack app can have several webhooks, each posting to a different channel. No
 ### 3. Add the channel in EveryUp
 
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Slack** as the type.
-2. Enter a **표시 이름** (display name) and paste the **Webhook URL**.
+2. Enter a **채널 이름** (channel name) and paste the **Webhook URL**.
 3. Click **테스트 발송** (Send test) to confirm the message arrives, then click **추가** (Add).
 
 ### Troubleshooting
@@ -124,8 +124,8 @@ such as n8n or Zapier, or to your own service.
 ### Add the channel in EveryUp
 
 1. On the **알림** (Alerts) screen, open the **알림 채널** (Channels) tab, click **채널 추가** (Add channel), and choose **Webhook** as the type.
-2. Enter a **표시 이름** (display name) and the receiving **URL**.
-3. If the receiver needs authentication, expand **비밀 헤더** (Secret header) and fill in **헤더 이름** (header name, e.g. `Authorization`) and **헤더 값** (header value, e.g. `Bearer …`).
+2. Enter a **채널 이름** (channel name) and the receiving **URL**.
+3. If the receiver needs authentication, expand **인증 헤더** (Authentication header) and fill in **헤더 이름** (header name, e.g. `Authorization`) and **헤더 값** (header value, e.g. `Bearer …`).
 4. Click **테스트 발송** (Send test) to confirm the request arrives, then click **추가** (Add).
 
 The URL and the header value are stored as secrets and masked in the list and the edit form. Any `2xx` response is
@@ -201,7 +201,7 @@ Get push notifications on your phone or desktop with the [ntfy](https://ntfy.sh)
 1. Subscribe to a topic in the ntfy app. Anyone who knows a topic name on `ntfy.sh` can subscribe to it, so pick one that is hard to guess.
 2. In **채널 추가** (Add channel), choose **ntfy** and enter the **토픽** (topic): letters, digits, `-`, and `_`, up to 64 characters.
 3. For a self-hosted ntfy server, enter its address in **서버** (Server). Empty means `https://ntfy.sh`.
-4. If the server uses access control, enter an **접근 토큰** (access token, `tk_…`). The token is stored as a secret and masked.
+4. If the server uses access control, enter an **Access Token** (`tk_…`). The token is stored as a secret and masked.
 5. Click **테스트 발송** (Send test) to confirm the notification arrives, then click **추가** (Add).
 
 Priority follows severity: **심각** (critical) is 5 (max), **경고** (warning) is 4 (high), everything else and recoveries are 3 (default).
@@ -218,14 +218,14 @@ Alerts carry the same title, sentence, criterion, time, and links in every chann
 기준: 5% 초과
 시각: 2026-12-25 11:20:03 KST
 EveryUp에서 보기: https://monitor.example.com/api/orders-api
-확인하기: https://monitor.example.com/incidents/b-7?ack=1
+확인 처리: https://monitor.example.com/incidents/b-7?ack=1
 ```
 
 This one reads: “[Critical] docker-host / orders-api. The error rate over the last 5 minutes is 12.0%. Criterion: over 5%.”
 
 - The title starts with `심각` (critical), `경고` (warning), `정보` (info), `복구` (recovered), `error 로그` or `warn 로그` (error or warn log), followed by `server / target` as on the screens.
 - A rule's own **알림 메시지** (Alert message) replaces the sentence only.
-- The links **EveryUp에서 보기** (Open in EveryUp) and **확인하기** (Acknowledge) need [`EVERYUP_PUBLIC_URL`](./quickstart#public-url). The second one appears only when there is an [outage to acknowledge](#acknowledge).
+- The links **EveryUp에서 보기** (Open in EveryUp) and **확인 처리** (Acknowledge) need [`EVERYUP_PUBLIC_URL`](./quickstart#public-url). The second one appears only when there is an [outage to acknowledge](#acknowledge).
 - A long log is cut to the length the channel accepts and ends with `…`. Email and the [webhook](#webhook-payload) carry all of it.
 - A log's metadata goes to the webhook only.
 
@@ -242,7 +242,7 @@ This one reads: “[Critical] docker-host / orders-api. The error rate over the 
 An alert is sent when an enabled rule's condition is met. Two rules are on from the start, so once you connect a
 server and add one channel, alerts arrive without creating a rule:
 
-- **서버 보고 끊김** (Server stopped reporting): a server's Collector has not reported for 5 minutes. [Details](#no-report)
+- **서버 데이터 수신 끊김** (No data from server): nothing has arrived from a server's Collector for 5 minutes. [Details](#no-report)
 - **컨테이너 장애** (Container down): a running container stopped, fails its health check, or keeps restarting. [Details](#container-down)
 
 Outages of an uptime monitor are sent by [the monitor's own rule](./uptime-monitors#alerts), created along with it.
@@ -250,32 +250,32 @@ Outages of an uptime monitor are sent by [the monitor's own rule](./uptime-monit
 To be alerted on other conditions, open the **알림 규칙** (Alert rules) tab on the **알림** (Alerts) screen, click
 **규칙 추가** (Add rule), and fill in three steps:
 
-1. **대상** (Target): pick a **카테고리** (category) and a **지표** (metric), and name the rule in
-   **규칙 이름** (rule name). Leaving **대상** empty applies the rule to every target in the category.
-   The **API 요청** (API requests) category requires a target.
+1. **대상** (Target): pick a **유형** (type) and a **지표** (metric), and name the rule in
+   **규칙 이름** (rule name). Leaving **대상** empty applies the rule to every target of that type.
+   The **API 요청** (API requests) type requires a target.
 2. **조건** (Condition): set the **연산자** (operator) and **임계값** (threshold). Click
-   **권장값 채우기** (Fill recommended) to use the category’s recommended values.
+   **권장값 채우기** (Fill recommended) to use the type’s recommended values.
 3. **알림** (Notify): set the **심각도** (severity) and choose the **알림 채널** (channels). Several
    channels all receive the alert; choosing none sends it to every enabled channel.
 
-| Category | Metrics | Example |
+| Type | Metrics | Example |
 | --- | --- | --- |
 | **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left), 컨테이너 장애 (container down) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
 | **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold. |
-| **로그** (Logs) | 로그 레벨 (log level), API 요청 (API requests, by status code) | An `error` log arrives. |
+| **로그** (Logs) | 로그 레벨 (log level), API 상태 코드 (API status code) | An `error` log arrives. |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold. |
-| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk), 보고 끊김 (no report) | Disk usage goes above 90%, or a server stops reporting. |
+| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk), 수신 끊김 (no data) | Disk usage goes above 90%, or a server stops sending data. |
 
 Three infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space)) and the uptime rule
 **인증서 만료 14일 이내** (Certificate expires within 14 days) exist from the start but are turned off.
 Turn them on with their toggles in the rule list if you want them. For the certificate rule, see
 [Certificate expiry alerts](./uptime-monitors#cert-expiry).
 
-### Server stopped reporting {#no-report}
+### No data from server {#no-report}
 
 The rule alerts once when the set time has passed since the last report of a Docker Collector or an OpenTelemetry
 Collector, and sends a recovery when it reports again. The time starts at 5 minutes; change it to 2-60 minutes in the rule's
-**보고가 없는 시간 (분)** (Minutes without a report). Leaving **대상** (Target) empty covers every server, including ones added later.
+**수신이 없는 시간 (분)** (Minutes without data). Leaving **대상** (Target) empty covers every server, including ones added later.
 
 - Servers that never reported, and servers that were deleted or disconnected, do not alert.
 - Time while EveryUp was not running is not counted. After a restart, the count starts from that moment.
@@ -294,15 +294,15 @@ in any of these cases, and the screens use the same names:
 
 | Down | How it is judged | Example of the reason in the alert |
 | --- | --- | --- |
-| **멈춤** (Stopped) | The container is not running. | `Exited (137) About a minute ago (OOMKilled)` |
-| **상태 확인 실패** (Failing health check) | The `HEALTHCHECK` set in the image or in Compose fails and Docker marks the container `unhealthy`. It counts as healthy during `start_period`. | `Up 8 minutes (unhealthy)` |
+| **종료됨** (Exited) | The container is not running. | `Exited (137) About a minute ago (OOMKilled)` |
+| **healthcheck 실패** (Failing health check) | The `HEALTHCHECK` set in the image or in Compose fails and Docker marks the container `unhealthy`. It counts as healthy during `start_period`. | `Up 8 minutes (unhealthy)` |
 | **재시작 반복** (Restart loop) | In 15 minutes, at least 3 checks saw the restart count rise. Only restarts by the restart policy count. | `컨테이너가 재시작을 반복합니다(15분 동안 6번)` (keeps restarting, 6 times in 15 minutes) |
 | **비정상** (Abnormal) | Any other state that is not running, such as paused (`Paused`) or created but never started (`Created`). | `Up 8 minutes (Paused)` |
 
 - `(OOMKilled)` at the end of the reason means the container ran out of memory. Exit code 137 alone does not tell it from `docker kill`. It is missing when Docker itself did not record the out-of-memory kill.
 - After a restart loop stops, the recovery follows within 15 minutes. Recreating the container or running `docker restart` starts the count
   over, so the next check sends the recovery.
-- If a container that alerted ends with exit code 0, the message is `컨테이너가 종료됐습니다(종료 코드 0)` (exited with code 0) instead of a recovery.
+- If a container that alerted ends with exit code 0, the message is `컨테이너가 정상 종료됐습니다(종료 코드 0)` (exited normally with code 0) instead of a recovery.
 - Failing health checks and `(OOMKilled)` need a Docker Collector version that has this feature. After you upgrade Web,
   [upgrade the Docker Collector](./upgrade-uninstall#upgrade-bundle) too.
 
@@ -346,30 +346,30 @@ even if individual requests cross a threshold.
 
 ## Acknowledging an outage {#acknowledge}
 
-**장애 확인** (Acknowledge) tells the team that someone has taken an open outage. Click **장애 확인** to the right of an
-uptime monitor's title: your name and `12:41, 화면에서` (“12:41, on screen”) then appear under **맡은 사람** (Assignee), and the outage's [repeat alerts](#repeat) stop.
+**확인 처리** (Acknowledge) tells the team that someone has taken an open outage. Click **확인 처리** to the right of an
+uptime monitor's title: your name and `12:41, EveryUp 화면` (“12:41, on the EveryUp screen”) then appear under **담당자** (Assignee), and the outage's [repeat alerts](#repeat) stop.
 The **장애 이력** (Outage history) keeps who acknowledged it, when, and from where (the screen or an alert link); an outage that ended
-without one reads `확인 없이 복구` (recovered without acknowledgement). The overview's **살펴볼 서버** (Servers to check)
-list shows `맡은 사람 없음` (no one on it) or `<name> 확인`. Acknowledge from the monitor page.
+without one reads `확인 처리 없이 복구` (recovered without acknowledgement). The overview's **살펴볼 서버** (Servers to check)
+list shows `담당자 없음` (no one on it) or `담당자 <name>`. Acknowledge from the monitor page.
 
 While an outage is open, a card at the top of the monitor page shows how long it has lasted and since when, its cause,
 the last alert sent, and who is on it. Channels that could not be reached are listed under **알림** (Alerts). Select
 **기록 N건 보기** (Show N records) for the full record: the start, each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
 from where, the acknowledgement notice, and the recovery, one line each in time order. There is nothing to set up.
 
-![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-light.webp){.only-light width=969 height=260}
-![The Checkout API uptime monitor during an outage. The 장애 확인 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-dark.webp){.only-dark width=969 height=260}
+![The Checkout API uptime monitor during an outage. The 확인 처리 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-light.webp){.only-light width=969 height=260}
+![The Checkout API uptime monitor during an outage. The 확인 처리 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-dark.webp){.only-dark width=969 height=260}
 
 - **Read-only accounts can acknowledge** ([Users and roles](./users-roles)).
   An acknowledgement made with an API token is recorded as `토큰 <name>` (token &lt;name&gt;).
-- Only the person who acknowledged and admins see **해제** (Withdraw), which undoes the acknowledgement
+- Only the person who acknowledged and admins see **확인 처리 취소** (Withdraw), which undoes the acknowledgement
   and restarts the repeats.
 - An outage that has recovered cannot be acknowledged.
 
-### The 확인하기 link in alert messages
+### The 확인 처리 link in alert messages
 
 When [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set, alerts about something that can be acknowledged carry a
-**확인하기** (Acknowledge) link: in Slack, Telegram, Discord, email, as an ntfy button, and as `ackUrl` in webhooks. The link is
+**확인 처리** (Acknowledge) link: in Slack, Telegram, Discord, email, as an ntfy button, and as `ackUrl` in webhooks. The link is
 `<public address>/incidents/<id>?ack=1` and **requires a login**. Signed in, one click acknowledges and opens the monitor;
 signed out or with an expired session, you sign in and land back on the same link, which then acknowledges. The link
 holds only the outage number, no token or signature, so a forwarded message lets nobody acknowledge without an EveryUp account.
@@ -379,7 +379,7 @@ once acknowledged they **stay quiet until it recovers**. Log and metric rules ha
 
 ### Acknowledgement notice
 
-When someone acknowledges, each channel that got the alert receives `박지호가 확인했습니다` (“Park Jiho acknowledged”)
+When someone acknowledges, each channel that got the alert receives `박지호 님이 장애를 확인 처리했습니다` (“Park Jiho acknowledged the outage”)
 once, even when the rule does not repeat, its repeats are over, a maintenance window is on, or EveryUp restarted after the
 alert. It is on by default; turn it off for all rules with **누가 장애를 확인했는지 채널에 알리기** (Tell the channels who acknowledged an outage) under **환경 설정 › 모니터링** (Settings › Monitoring).
 Repeats stop either way.
@@ -388,16 +388,16 @@ Repeats stop either way.
 
 An uptime rule alerts once when an outage starts and stays quiet until it recovers. To keep alerting until someone
 acknowledges, open the folded **반복 알림** (Repeat alerts) section in step 3 **알림** of the rule and turn on
-**확인될 때까지 다시 보내기** (Resend until acknowledged). It is off by default.
+**확인 처리할 때까지 다시 보내기** (Resend until acknowledged). It is off by default.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | **주기** (Interval) | 10 minutes | Resend once this long has passed since the last send (1 minute to 24 hours). |
 | **최대 횟수** (Max count) | 6 | How many repeats at most. `0` repeats until recovery. |
 
-The folded line reads `확인할 때까지 10분마다, 최대 6회` (“every 10 minutes until acknowledged, at most 6”) or `끔` (off).
-A repeat is the first message with `반복 2/6, 확인 안 됨` (“repeat 2/6, not acknowledged”) in front, sent to the same channels.
-During an outage, **알림** (Alerts) on the monitor page reads `10분마다, 2/6회 보냄` (“every 10 minutes, 2/6 sent”).
+The folded line reads `확인 처리할 때까지 10분마다, 최대 6회` (“every 10 minutes until acknowledged, at most 6”) or `끔` (off).
+A repeat is the first message with `반복 알림 2/6, 아직 확인한 사람 없음` (“repeat alert 2/6, no one has acknowledged yet”) below it, sent to the same channels.
+During an outage, **알림** (Alerts) on the monitor page reads `10분마다, 2/6회 발송` (“every 10 minutes, 2/6 sent”).
 
 Repeats stop when any of these happens:
 
@@ -413,9 +413,9 @@ Repeats stop when any of these happens:
 | --- | --- |
 | `최초` | First alert of a rule that repeats |
 | `반복 2/6` | Repeat 2 (of at most 6). The last one adds `, 최대 횟수 도달` (max count reached). |
-| `박지호 확인으로 중지 (반복 1/6 뒤)` | Acknowledgement notice: stopped by Park Jiho's acknowledgement after repeat 1/6. With the notice turned off, or when another rule already told the same channels, this is added to the last send's note. |
-| `복구로 중지 (반복 2/6 뒤)` | The recovery alert: stopped by recovery |
-| `점검으로 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
+| `박지호 님의 확인 처리로 반복 알림 중지 (1/6회 발송)` | Acknowledgement notice: stopped by Park Jiho's acknowledgement after repeat 1/6. With the notice turned off, or when another rule already told the same channels, this is added to the last send's note. |
+| `복구되어 반복 알림 중지 (2/6회 발송)` | The recovery alert: stopped by recovery |
+| `점검 시작으로 반복 알림 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
 | `확인 알림` | Acknowledgement notice when the rule does not repeat or its repeats had already stopped |
 
 Only uptime rules repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report rule

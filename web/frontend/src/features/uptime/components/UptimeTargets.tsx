@@ -117,13 +117,13 @@ export function UptimeTargets(props: Props) {
 
   // 열은 중요한 순서로 한 단계씩 접힌다(업타임 @xl → 최근 체크 @2xl → 평균 응답 @3xl). 접힌 값은 이름 아래 줄로 간다.
   // 이전에는 다섯 열이 @3xl 한 지점에서 함께 사라졌다. @lg 미만(1열)에서는 상태 열도 이름 줄 오른쪽으로 접고, 행은 세 줄이다:
-  // 이름·상태 / 체크 주소 / 업타임·응답. 넓으면 이름과 주소 두 줄이다. 방식과 확인 주기는 상세가 말한다.
+  // 이름·상태 / 체크 주소 / 업타임·응답. 넓으면 이름과 주소 두 줄이다. 방식과 체크 주기는 상세가 말한다.
   return <div className="@container table-bleed">
     <table aria-label="업타임 모니터" className="w-full table-fixed border-b border-border text-left type-control">
-      <caption className="sr-only">장애 우선 목록입니다. 최근 체크 결과와 장애 지속 시간을 목록에서 확인하고, 이름을 눌러 상세로 이동합니다.</caption>
+      <caption className="sr-only">장애가 난 모니터부터 나옵니다. 이름을 누르면 상세로 이동합니다.</caption>
       <thead className={`border-b border-border ${STACKED_HEAD}`}><tr>
         {isAdmin && <th scope="col" className="w-10 pt-2.5 pb-2"><span className="sr-only">선택</span></th>}
-        <th scope="col" className={HEAD_CELL}><span>대상 · 체크 주소</span></th>
+        <th scope="col" className={HEAD_CELL}><span>모니터 · 체크 주소</span></th>
         <th scope="col" className={`hidden w-28 @lg:table-cell ${HEAD_CELL}`}><span>상태</span></th>
         <th scope="col" className={`hidden w-24 @xl:table-cell @5xl:w-32 ${HEAD_CELL_END}`}><span>업타임 · 90일</span></th>
         {/* 열 이름이 기간을 말한다(§2.7 `이름 · 기간`): 막대는 최근 10회(약 5분)이고, 같은 모양이 서버 목록에서는 24시간이었다. */}

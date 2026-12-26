@@ -62,7 +62,7 @@ test('histogram and ingest-level failures say so and retry', async ({ page }) =>
   await expect(page.getByText('확인 불가', { exact: true })).toBeVisible();
   state.failHistogram = false;
   state.failFilter = false;
-  await page.getByRole('status').filter({ hasText: '로그 발생량을' }).getByRole('button', { name: '발생량 다시 시도' }).click();
+  await page.getByRole('status').filter({ hasText: '로그 발생량을' }).getByRole('button', { name: '로그 발생량 다시 불러오기' }).click();
   await page.getByRole('status').filter({ hasText: /^확인 불가/ }).getByRole('button', { name: '다시 시도' }).click();
   await expect(page.getByRole('group', { name: /로그 발생량 차트/ })).toBeVisible();
   await expect(page.getByText('error, warn, info', { exact: true })).toBeVisible();

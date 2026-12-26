@@ -33,8 +33,8 @@ async function open(page: Page, { role = 'admin', admins, settings = SETTINGS }:
   return { puts, fail };
 }
 const row = (page: Page, name: RegExp) => page.locator('#main-content').getByRole('button', { name });
-const discard = (page: Page) => page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' });
-const unsaved = (page: Page) => page.getByRole('dialog', { name: '업타임 장애로 기록할 연속 실패를 바꾸지 않을까요?' });
+const discard = (page: Page) => page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ });
+const unsaved = (page: Page) => page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ });
 
 // 설정 조회가 실패한 채 기본값 조작부를 그리면, 클릭 한 번이 옆 설정까지 기본값으로 덮어썼다(로그 보존 30일 → 3일).
 test('settings that failed to load cannot be changed, and a change sends only that field', async ({ page }) => {
@@ -79,19 +79,19 @@ test('shortening a retention period says what is deleted before it saves; cancel
   expect(puts).toEqual([{ retention: { auditDays: 90 } }]);
 });
 
-// 환경변수로 정한 값은 바꿔 저장해도 다시 시작하면 되돌아간다. 값만 보이고 `다시 시작하면 바뀝니다`라고 말하지 않는다.
+// 환경변수로 정한 값은 바꿔 저장해도 다시 시작하면 되돌아간다. 값만 보이고 `다시 시작하면 새 주기가 적용됩니다`라고 말하지 않는다.
 test('a value set by an environment variable is shown but cannot be changed', async ({ page }) => {
   // API로 60초를 저장했지만 지금도, 다시 시작한 뒤에도 환경변수의 45초다.
   await open(page, { settings: { ...SETTINGS, system: { collectInterval: 60, runningCollectInterval: 45 }, fromEnv: ['system.collectInterval', 'retention.logs'] } });
   const item = (name: string) => page.locator('#main-content').getByRole('listitem').filter({ hasText: name });
-  await expect(item('EveryUp이 설치된 서버의 CPU·메모리 수집 주기')).toHaveText('EveryUp이 설치된 서버의 CPU·메모리 수집 주기환경변수로 정함45초');
-  await expect(item('로그환경변수로')).toHaveText('로그환경변수로 정함14일');
-  await expect(item('환경변수로 정함').getByRole('button')).toHaveCount(0);
+  await expect(item('EveryUp이 설치된 서버의 CPU·메모리 수집 주기')).toHaveText('EveryUp이 설치된 서버의 CPU·메모리 수집 주기환경 변수로 설정됨45초');
+  await expect(item('로그환경 변수로')).toHaveText('로그환경 변수로 설정됨14일');
+  await expect(item('환경 변수로 설정됨').getByRole('button')).toHaveCount(0);
   await expect(page.getByText('다시 시작하면')).toHaveCount(0);
   // 나머지는 그대로 바꾼다. 값의 오른쪽 끝은 한 줄에 선다.
   await expect(row(page, /^업타임 체크 기록 30일$/)).toBeVisible();
   const right = async (name: string, value: string) => { const box = await item(name).getByText(value, { exact: true }).boundingBox(); return box!.x + box!.width; };
-  expect(await right('로그환경변수로', '14일')).toBeCloseTo(await right('업타임 체크 기록', '30일'), 0);
+  expect(await right('로그환경 변수로', '14일')).toBeCloseTo(await right('업타임 체크 기록', '30일'), 0);
 });
 
 test('only one row is open, and an unsaved choice is not dropped without asking', async ({ page }) => {
@@ -111,14 +111,14 @@ test('only one row is open, and an unsaved choice is not dropped without asking'
 
   // 골랐으면 다른 줄, Escape, 화면 이동이 모두 먼저 묻는다.
   await row(page, /^테마/).click();
-  await unsaved(page).getByRole('button', { name: '계속 고르기' }).click();
+  await unsaved(page).getByRole('button', { name: '계속 수정' }).click();
   await expect(failures.getByRole('button', { name: '2회' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '알림' }).click();
-  await unsaved(page).getByRole('button', { name: '계속 고르기' }).click();
+  await unsaved(page).getByRole('button', { name: '계속 수정' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await failures.getByRole('button', { name: '2회' }).focus();
   await page.keyboard.press('Escape');
-  await unsaved(page).getByRole('button', { name: '바꾸지 않기' }).click();
+  await unsaved(page).getByRole('button', { name: /^저장하지 않고/ }).click();
   await expect(failures).toHaveCount(0);
   await expect(row(page, /^업타임 장애로 기록할 연속 실패 5회$/)).toBeFocused();
   expect(puts).toEqual([]);
@@ -134,7 +134,7 @@ test('a failed save keeps the old value and can be retried in the row; the switc
   fail.put = false;
   await page.getByRole('button', { name: '다시 시도' }).click();
   // 수집 주기는 다시 시작해야 적용된다. 저장한 값과 지금 쓰는 값이 다르면 줄에 남는다.
-  await expect(row(page, /^EveryUp이 설치된 서버의 CPU·메모리 수집 주기/)).toContainText('지금은 45초 간격입니다. EveryUp을 다시 시작하면 바뀝니다.');
+  await expect(row(page, /^EveryUp이 설치된 서버의 CPU·메모리 수집 주기/)).toContainText('지금은 45초 간격입니다. EveryUp을 다시 시작하면 새 주기가 적용됩니다.');
 
   fail.put = true;
   const ack = page.getByRole('switch', { name: '누가 장애를 확인했는지 채널에 알리기' });
@@ -175,10 +175,10 @@ test('the password dialog asks before dropping typed text on Escape', async ({ p
   await page.getByRole('button', { name: '비밀번호 변경' }).click();
   await dialog.getByLabel('현재 비밀번호').fill('typed');
   await page.keyboard.press('Escape');
-  await discard(page).getByRole('button', { name: '계속 입력' }).click();
+  await discard(page).getByRole('button', { name: '계속 작성' }).click();
   await expect(dialog.getByLabel('현재 비밀번호')).toHaveValue('typed');
   await page.keyboard.press('Escape');
-  await discard(page).getByRole('button', { name: '버리고 닫기' }).click();
+  await discard(page).getByRole('button', { name: '저장하지 않고 닫기' }).click();
   await expect(dialog).toHaveCount(0);
 });
 

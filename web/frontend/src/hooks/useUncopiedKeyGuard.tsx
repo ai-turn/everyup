@@ -23,9 +23,9 @@ export function useUncopiedKeyGuard(active: boolean, noun = 'API Key') {
         isOpen={pending !== null}
         onClose={() => setPending(null)}
         onConfirm={() => { const action = pending; setPending(null); action?.(); }}
-        title={`${noun}${objectParticle(noun)} 복사하지 않았습니다`}
-        message="이 창을 닫으면 다시 볼 수 없습니다."
-        cancelLabel="돌아가기"
+        title="복사하지 않고 닫을까요?"
+        message={`이 창을 닫으면 ${noun}${objectParticle(noun)} 다시 볼 수 없습니다.`}
+        cancelLabel="취소"
         confirmLabel="복사하지 않고 닫기"
       />
     ),

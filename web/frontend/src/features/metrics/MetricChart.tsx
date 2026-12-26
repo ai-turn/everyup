@@ -43,7 +43,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   refreshKey?: number;
   source: MetricSource;
   meta: OtelMetricName;
-  /** 이 지표의 알림 규칙. 기준값은 원본 OTel 단위다. */
+  /** 이 메트릭의 알림 규칙. 기준값은 원본 OTel 단위다. */
   rules: AlertRule[];
   /** true면 상세 보기 내용(탐색 조작·시리즈 통계·분포·수집 정보)을 그린다. 보드가 대화 상자에 넣는다. */
   expanded?: boolean;
@@ -110,9 +110,9 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
     event: { time: hitTime, label: `${single ? '' : `${labelOf(hit)} `}${withUnit(formatValue(hit.value * factor), unit)}`, className: EVENT_TEXT[hitRule?.severity ?? ''] ?? 'text-text' },
   } : undefined;
 
-  // 머리의 대표 수치(DESIGN.md §4.2 메트릭 탐색): 시리즈가 하나면 그 최신 값, 여럿이면 지표 종류에 맞는 집계다.
+  // 머리의 대표 수치(DESIGN.md §4.2 메트릭 탐색): 시리즈가 하나면 그 최신 값, 여럿이면 메트릭 종류에 맞는 집계다.
   // sum(처리량·처리 중인 수)은 더할 수 있어 모든 시리즈의 최신 값 합, 그 밖(지연·대기열·사용률)은 가장 나쁜 시리즈다(`worstOf`, 규칙 방향).
-  // 첫 시리즈를 보이면 worker 8개 중 하나의 처리량(0.33건/s)이나 덜 느린 쪽(419 ms)이 지표 전체처럼 읽혔다.
+  // 첫 시리즈를 보이면 worker 8개 중 하나의 처리량(0.33건/s)이나 덜 느린 쪽(419 ms)이 메트릭 전체처럼 읽혔다.
   const latest = hasData && !pointsError ? series.flatMap(item => { const row = lastRow(chartData, item.key); return row ? [{ item, t: row.t, value: row[item.key] }] : []; }) : [];
   const additive = meta.metricType === 'sum';
   const totalSeries = Math.max(read.data?.series.length ?? 0, series.length + truncatedSeries);
@@ -123,7 +123,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
     : additive ? { t: Math.max(...latest.map(entry => entry.t)), value: latest.reduce((sum, entry) => sum + entry.value, 0) } : worst;
   const low = rules.length > 0 && rules.every(rule => rule.operator === 'lt' || rule.operator === 'lte');
   const aggregate = single || !head ? undefined
-    : additive ? (totalSeries > latest.length ? `${totalSeries}개 중 ${latest.length}개 합계` : '합계')
+    : additive ? (totalSeries > latest.length ? `시리즈 ${totalSeries}개 중 ${latest.length}개 합계` : '합계')
     : low ? '최소' : '최대';
   const stale = head && to - head.t > STOPPED_MS;
   const kindCaption = stat ?? (mode === 'rate' ? '초당 증가량' : undefined);
@@ -131,13 +131,13 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-intra">
       <span className="whitespace-nowrap">
         {/* 기준을 넘은 카드의 수치는 상태와 같은 attn 글자다(§2.2 숫자 색은 상태가 있을 때만). */}
-        <span className={`type-kpi ${!head ? 'text-text-faint' : status.rank === 2 ? 'text-attn-text' : 'text-text'}`}>{head ? formatValue(head.value) : '–'}</span>
+        <span className={`type-kpi ${!head ? 'text-text-faint' : status.rank === 2 ? 'text-attn-text' : 'text-text'}`}>{head ? formatValue(head.value) : '-'}</span>
         {head && unit && <span className={`${unitGap(unit)} type-caption text-text-faint`}>{unit}</span>}
       </span>
       {aggregate && <span>{aggregate}</span>}
       {expanded && kindCaption && <span>{kindCaption}</span>}
-      {/* 끊긴 지표는 판정보다 수집 중단이 먼저다(보드 머리·요약 줄과 같은 말). 기준 초과는 그대로 둔다. */}
-      {stale && status.rank < 2 ? <StatusLight tone="warn" label="수집 중단" /> : (expanded || status.label !== '기준 미설정') && <StatusLight tone={status.tone} label={status.label} mark={status.mark} />}
+      {/* 끊긴 메트릭은 판정보다 수신 끊김이 먼저다(보드 머리·요약 줄과 같은 말). 기준 초과는 그대로 둔다. */}
+      {stale && status.rank < 2 ? <StatusLight tone="warn" label="수신 끊김" /> : (expanded || status.label !== '기준 미설정') && <StatusLight tone={status.tone} label={status.label} mark={status.mark} />}
       {expanded && stale && head && <span className="whitespace-nowrap">마지막 수신 <time dateTime={meta.lastReceivedAt ?? new Date(head.t).toISOString()}>{formatTimeTick(meta.lastReceivedAt ? Date.parse(meta.lastReceivedAt) : head.t)}</time></span>}
     </span>
   );
@@ -166,7 +166,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
       const plotted = plotSeries.find(series => series.key === item.key);
       return plotted && !plotted.muted ? [{ key: plotted.key, text: `${plotted.label} ${formatValue(value)}`, swatch: { color: plotted.color, dash: plotted.dash } }] : [];
     }),
-    ...(rest > 0 && restKey ? [{ key: restKey, text: `그 밖 ${rest}개`, swatch: { color: tierStyle('rest').color }, collapsedCount: rest }] : []),
+    ...(rest > 0 && restKey ? [{ key: restKey, text: `외 ${rest}개`, swatch: { color: tierStyle('rest').color }, collapsedCount: rest }] : []),
   ];
 
   return (
@@ -189,7 +189,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         {/* 상세 보기의 평균·최대는 현재 값 줄 오른쪽이다. 현재 값은 머리가 크게 보이니 다시 쓰지 않는다. */}
         {expanded && single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={null} valueFormatter={formatValue} />}
         {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
-        {expanded && onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `지표는 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
+        {expanded && onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `메트릭은 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
         {!expanded && pinned && <span className="inline-flex items-center text-text-muted"><Pin aria-hidden="true" className="size-4" /><span className="sr-only">고정됨</span></span>}
       </div>}
     >
@@ -209,23 +209,23 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
             <dt>마지막 수신</dt><dd>{meta.lastReceivedAt ? <time dateTime={meta.lastReceivedAt}>{formatDateTime(meta.lastReceivedAt)}</time> : '기록 없음'}</dd>
           </div>
           <div className="flex flex-wrap items-baseline gap-1.5">
-            <dt>조회 구간</dt>
+            <dt>조회 기간</dt>
             <dd>{formatDateTimeRange(from, to)}</dd>
           </div>
         </dl>
       </div>}
       {/* 격자는 16개가 한꺼번에 새로고침한다 — 안내 줄이 카드마다 생겼다 사라지며 격자를 흔들지 않게 상세 보기에만 둔다. */}
-      {expanded && read.pending && read.data && <p role="status" className="type-body text-text-muted">메트릭을 새로고침하고 있습니다…</p>}
-      {quantiles?.truncated && <p role="status" className="type-body text-text-muted">분포 조회가 50,000개 포인트를 초과했습니다. 기간이나 Attribute 필터를 좁혀 주세요.</p>}
+      {expanded && read.pending && read.data && <p role="status" className="type-body text-text-muted">메트릭을 새로고침하는 중…</p>}
+      {quantiles?.truncated && <p role="status" className="type-body text-text-muted">포인트가 50,000개를 넘어 값 분포를 계산하지 못했습니다. 기간을 줄이거나 Attribute 필터를 추가하세요.</p>}
       {expanded && histogram && !pointsError && read.data !== null && (quantilesLoading || quantilesError) && (
         <div role={quantilesError ? 'alert' : 'status'} className="mb-4 flex flex-wrap items-center gap-3">
-          <p className="type-body text-text-muted">{quantilesError ? '선택한 시리즈의 기간 분포를 불러오지 못했습니다' : '선택한 시리즈의 기간 분포를 확인하고 있습니다…'}</p>
-          {quantilesError && <Button variant="secondary" size="sm" onClick={read.retry}>분포 다시 시도</Button>}
+          <p className="type-body text-text-muted">{quantilesError ? '선택한 시리즈의 값 분포를 불러오지 못했습니다' : '선택한 시리즈의 값 분포를 불러오는 중…'}</p>
+          {quantilesError && <Button variant="secondary" size="sm" onClick={read.retry}>값 분포 다시 불러오기</Button>}
         </div>
       )}
       {expanded && !pointsError && read.data !== null && quantiles && !quantiles.truncated && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 surface-sunken px-3 py-1.5">
-          <span className="type-caption text-text-muted">선택한 시리즈의 기간 분포</span>
+          <span className="type-caption text-text-muted">선택한 시리즈의 값 분포</span>
           <ChartStats items={[
             { label: 'p50', value: formatValue(quantiles.p50 * factor), unit },
             { label: 'p95', value: formatValue(quantiles.p95 * factor), unit },
@@ -234,7 +234,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
           ]} />
           {quantiles.exemplars && quantiles.exemplars.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
-              <span className="type-caption text-text-muted">느린 예시</span>
+              <span className="type-caption text-text-muted">값이 큰 트레이스</span>
               {quantiles.exemplars.map(exemplar => (
                 <Button
                   key={exemplar.traceId}
@@ -261,7 +261,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
       ) : !read.data ? (
         <ChartSkeleton />
       ) : !hasData ? (
-        mode === 'rate' && points.length > 0 ? <div className="flex items-center justify-center text-center type-body text-text-muted" style={{ height: CHART_HEIGHT }}>초당 증가량을 계산할 수 없습니다. 단조 증가하는 sum의 누적 시작 정보와 연속된 포인트가 필요합니다.</div> : <ChartEmpty />
+        mode === 'rate' && points.length > 0 ? <div className="flex items-center justify-center text-center type-body text-text-muted" style={{ height: CHART_HEIGHT }}>초당 증가량을 계산할 수 없습니다. monotonic sum이어야 하고, 시작 시각이 있는 포인트가 연속으로 있어야 합니다.</div> : <ChartEmpty />
       ) : (
         // 차트 → 범례·시리즈 표·잘림 안내 8px(label).
         <div className="space-y-label">
@@ -285,19 +285,19 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
               />
             </div>
           )}
-          {truncatedSeries > 0 && <p className="type-body text-text-muted">{`Attribute 조합이 많아 ${MAX_METRIC_SERIES}개 시리즈만 표시합니다. (+${truncatedSeries}개 생략)`}</p>}
+          {truncatedSeries > 0 && <p className="type-body text-text-muted">{`Attribute 조합이 많아 시리즈 ${MAX_METRIC_SERIES}개만 표시합니다(${truncatedSeries}개 생략).`}</p>}
         </div>
       )}
 
       {/* A cumulative stream's first point never has a rate; only skips beyond that are worth a note. */}
-      {expanded && skippedRatePoints > streams && hasData && <p className="type-body text-text-muted">{`시작 정보 누락·재시작·겹친 구간 등 ${skippedRatePoints}개 포인트는 증가량을 계산하지 않았습니다.`}</p>}
-      {read.data?.pointsTruncated && <p role="status" className="type-body text-text-muted">{`선택한 시리즈의 최근 ${read.data.pointLimit.toLocaleString()}개 포인트만 표시합니다. 기간이나 Attribute 필터를 좁혀 주세요.${histogram ? ' 분포는 선택한 시리즈의 전체 조회 기간을 기준으로 합니다.' : ''}`}</p>}
-      {expanded && selected === '[]' && <p className="type-body text-text-muted">선택한 시리즈가 없습니다. 시리즈를 선택하거나 기본 선택으로 돌아가세요.</p>}
+      {expanded && skippedRatePoints > streams && hasData && <p className="type-body text-text-muted">{`시작 시각이 없거나, 재시작됐거나, 구간이 겹친 포인트 ${skippedRatePoints}개는 증가량을 계산하지 않았습니다.`}</p>}
+      {read.data?.pointsTruncated && <p role="status" className="type-body text-text-muted">{`선택한 시리즈의 최근 포인트 ${read.data.pointLimit.toLocaleString()}개만 표시합니다. 기간을 줄이거나 Attribute 필터를 추가하세요.${histogram ? ' 값 분포는 조회 기간 전체로 계산합니다.' : ''}`}</p>}
+      {expanded && selected === '[]' && <p className="type-body text-text-muted">선택한 시리즈가 없습니다. 시리즈를 선택하거나 기본값으로 되돌리세요.</p>}
         </div>
       {expanded && points.length > 0 && <details className="group">
         {/* 기본 ▶ 삼각형 대신 다른 접힘 줄(API 제외 경로 등)과 같은 공용 접힘 줄이다. */}
         <summary className={FOLD_SUMMARY}>수집 정보<FoldChevron /></summary>
-        <p className="mb-3 type-caption text-text-muted">표시한 최신 포인트의 Resource와 Scope입니다.</p>
+        <p className="mb-3 type-caption text-text-muted">가장 최근 포인트의 Resource와 Scope입니다.</p>
         <dl className="space-y-label type-caption text-text-muted">{Object.entries(points[points.length - 1]?.resource ?? {}).map(([key, value]) => <div key={key} className="grid gap-1 sm:grid-cols-2"><dt className="break-all font-mono">{key}</dt><dd className="break-all">{value}</dd></div>)}</dl>
         <p className="mt-3 break-all type-caption text-text-muted">Scope: {points[points.length - 1]?.scope?.name || '기록 없음'} {points[points.length - 1]?.scope?.version}</p>
       </details>}

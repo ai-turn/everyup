@@ -54,9 +54,9 @@ func describeError(err error, timeout time.Duration) string {
 	var netErr net.Error
 	switch {
 	case errors.Is(err, netguard.ErrMetadataTarget):
-		return "링크 로컬·클라우드 메타데이터 주소는 확인할 수 없습니다"
+		return "링크 로컬·클라우드 메타데이터 주소는 체크할 수 없습니다"
 	case errors.Is(err, netguard.ErrPrivateTarget):
-		return fmt.Sprintf("내부 주소라서 확인하지 않았습니다. EveryUp 서버에서 docker-compose.yml과 같은 폴더의 .env에 %s=true를 추가하고 docker compose up -d를 실행하세요", netguard.AllowPrivateEnv)
+		return fmt.Sprintf("내부 주소라서 체크하지 않았습니다. EveryUp 서버에서 docker-compose.yml과 같은 폴더의 .env에 %s=true를 추가하고 docker compose up -d를 실행하세요", netguard.AllowPrivateEnv)
 	case errors.As(err, &dnsErr):
 		if dnsErr.IsTimeout {
 			return "DNS 조회 시간이 초과되었습니다. DNS 서버 상태를 확인하세요"
@@ -67,19 +67,19 @@ func describeError(err error, timeout time.Duration) string {
 	case errnoIn(err, syscall.ECONNREFUSED, 10061): // 10061: Windows WSAECONNREFUSED
 		return "연결이 거부되었습니다. 포트가 열려 있고 서비스가 실행 중인지 확인하세요"
 	case errnoIn(err, syscall.ECONNRESET, syscall.ECONNABORTED, 10053, 10054): // WSAECONNABORTED, WSAECONNRESET
-		return "상대가 연결을 끊었습니다"
+		return "대상 서버가 연결을 끊었습니다"
 	case errnoIn(err, syscall.EHOSTUNREACH, syscall.ENETUNREACH, 10051, 10065): // WSAENETUNREACH, WSAEHOSTUNREACH
-		return "호스트에 닿을 수 없습니다. 네트워크 경로와 방화벽을 확인하세요"
+		return "호스트에 연결할 수 없습니다. 네트워크 경로와 방화벽을 확인하세요"
 	case errors.As(err, &headerErr), strings.Contains(err.Error(), "server gave HTTP response to HTTPS client"):
 		return "TLS 연결에 실패했습니다. 이 포트는 https가 아니라 http로 응답합니다. 주소를 http://로 바꿔 보세요"
 	case errors.As(err, &certErr), errors.As(err, &unknownAuthority), errors.As(err, &hostnameErr):
-		return "TLS 인증서를 확인하지 못했습니다"
+		return "TLS 인증서 검증에 실패했습니다"
 	case strings.Contains(err.Error(), "tls:"):
 		return "TLS 연결에 실패했습니다. 주소의 http/https와 포트를 확인하세요"
 	case errors.Is(err, errTooManyRedirects):
 		return "리다이렉트가 10번을 넘었습니다. 주소가 리다이렉트를 반복하는지 확인하세요"
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
-		return "서버가 응답 없이 연결을 닫았습니다"
+		return "대상 서버가 응답 없이 연결을 끊었습니다"
 	}
 	return "연결에 실패했습니다"
 }
@@ -91,7 +91,7 @@ var errTooManyRedirects = errors.New("too many redirects")
 // show the message alone.
 func describeStatus(code, expected int) string {
 	if expected > 0 {
-		return fmt.Sprintf("HTTP %d: 기대한 상태 코드는 %d입니다", code, expected)
+		return fmt.Sprintf("HTTP %d: 성공 상태 코드(%d)가 아닙니다", code, expected)
 	}
 	switch {
 	case code == http.StatusNotFound:
@@ -99,7 +99,7 @@ func describeStatus(code, expected int) string {
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return fmt.Sprintf("HTTP %d: 인증이 필요하거나 거부되었습니다. 요청 헤더를 확인하세요", code)
 	case code == http.StatusTooManyRequests:
-		return "HTTP 429: 요청이 너무 많아 거부되었습니다. 확인 주기를 늘려 보세요"
+		return "HTTP 429: 요청이 너무 많아 거부되었습니다. 체크 주기를 늘려 보세요"
 	case code >= 500:
 		return fmt.Sprintf("HTTP %d: 서버 오류 응답입니다", code)
 	case code >= 400:

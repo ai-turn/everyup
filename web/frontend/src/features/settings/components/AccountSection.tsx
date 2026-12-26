@@ -37,7 +37,7 @@ export function AccountSection({ themeId, themeOpen, onThemeToggle, onLogout }: 
           <Button variant="secondary" size="sm" aria-label="비밀번호 변경" onClick={() => setChanging(true)}>변경</Button>
         </div>}
         <div>
-          <ValueRow id={themeId} label="테마" scope="이 브라우저" inset="px-5" open={themeOpen} onToggle={onThemeToggle}
+          <ValueRow id={themeId} label="테마" scope="이 브라우저에만 적용" inset="px-5" open={themeOpen} onToggle={onThemeToggle}
             value={followsSystem ? '시스템 설정' : THEMES.find((t) => t.value === theme)?.label ?? theme}>
             <ThemePicker value={theme} onChange={setTheme} />
           </ValueRow>

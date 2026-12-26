@@ -65,7 +65,7 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
     ...maintenance.map((run): HistoryRow => ({
       key: `maintenance-${run.windowId}-${run.startsAt}`, at: run.startsAt, kind: 'maintenance', active: run.active,
       durationSec: run.active ? undefined : Math.round((Date.parse(run.endsAt) - Date.parse(run.startsAt)) / 1000), message: run.name,
-      note: run.failures > 0 ? `점검 중 실패 ${run.failures}회, 업타임에 세지 않음` : undefined,
+      note: run.failures > 0 ? `점검 중 실패 ${run.failures}회, 업타임 계산에서 제외` : undefined,
     })),
     ...incidents.map((incident): HistoryRow => ({
       key: `outage-${incident.startedAt}`, at: incident.startedAt, kind: 'outage', active: incident.active,
@@ -116,10 +116,10 @@ function OutageHistory({ rows, current, selectedDate, onClearDate, onRetry, retr
       {!rows ? (
         <LoadErrorBanner inline title="장애 이력을 불러오지 못했습니다" onRetry={onRetry} retrying={retrying} />
       ) : rows.length === 0 ? (
-        <p className="border-t border-border py-3 type-body text-text-muted">{current ? '이번 장애 말고는 90일 동안 기록이 없습니다' : '최근 90일 동안 기록된 장애가 없습니다'}</p>
+        <p className="border-t border-border py-3 type-body text-text-muted">{current ? '이번 장애 외에는 90일 동안 기록이 없습니다' : '최근 90일 동안 기록된 장애가 없습니다'}</p>
       ) : visible.length === 0 ? (
         <p className="border-t border-border py-3 type-body text-text-muted">{current && filter === 'all' && selectedDate && selectedDate >= new Date(current.startedAt).toLocaleDateString('sv-SE')
-          ? '이번 장애 말고는 이날 기록이 없습니다' : '조건에 맞는 이력이 없습니다'}</p>
+          ? '이번 장애 외에는 이날 기록이 없습니다' : '조건에 맞는 이력이 없습니다'}</p>
       ) : (
         // 가로 스크롤 대신 좁으면 지속 시간을 시각 아래로 접는다(DESIGN.md §4.5). 예전에는 min-w-2xl이라 휴대폰에서 표가 밀렸다.
         <div className="@container table-bleed">
@@ -177,13 +177,13 @@ function OutageHistory({ rows, current, selectedDate, onClearDate, onRetry, retr
   );
 }
 
-/** 상태 줄의 확인 방식 한 마디: `HTTP · 확인 주기 30초 · 기대 상태 코드 200`. 주소는 앞 묶음이 말한다. */
+/** 상태 줄의 확인 방식 한 마디: `HTTP · 체크 주기 30초 · 성공 상태 코드 200`. 주소는 앞 묶음이 말한다. */
 function checkMethod(monitor: UptimeMonitor): string {
   const every = formatDuration(monitor.interval, { exact: true });
   return (monitor.type === 'push'
     ? [MONITOR_TYPE_LABEL.push, `작업 주기 ${every}`, monitor.gracePeriod && `유예 ${formatDuration(monitor.gracePeriod, { exact: true })}`]
-    : [MONITOR_TYPE_LABEL[monitor.type], `확인 주기 ${every}`, monitor.type === 'http' && `기대 상태 코드 ${monitor.expectedStatus}`,
-      monitor.type === 'http' && monitor.keyword && `키워드 ${monitor.keywordMode === 'absent' ? '없어야 함' : '있어야 함'}`]
+    : [MONITOR_TYPE_LABEL[monitor.type], `체크 주기 ${every}`, monitor.type === 'http' && `성공 상태 코드 ${monitor.expectedStatus}`,
+      monitor.type === 'http' && monitor.keyword && `키워드 ${monitor.keywordMode === 'absent' ? '미포함' : '포함'}`]
   ).filter(Boolean).join(' · ');
 }
 
@@ -232,7 +232,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     return ack ? <span className="block min-w-0">
       <span className="block wrap-anywhere text-text">{ack.by}</span>
       <span className="block type-caption-stack tabular-nums text-text-muted">{ackDetail(ack)}</span>
-    </span> : <span className="text-text-faint">{incident.active ? ackNote() : '확인 없이 복구'}</span>;
+    </span> : <span className="text-text-faint">{incident.active ? ackNote() : '확인 처리 없이 복구'}</span>;
   };
   // 이 모니터에 걸리는 켜진 인증서 규칙(전체 대상 포함). 남은 날이 그 기준 이하면 주의 색이다.
   const certRules = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'cert_days_left', undefined, true);
@@ -292,7 +292,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
       await load();
       await onChanged?.();
     } catch (actionError) {
-      toast.error(`${monitor.isActive ? '일시정지하지' : '재개하지'} 못했습니다. ${getErrorMessage(actionError)}`);
+      toast.error(`모니터를 ${monitor.isActive ? '일시정지하지' : '재개하지'} 못했습니다. ${getErrorMessage(actionError)}`);
     } finally {
       if (alive.current) setProcessing(false);
     }
@@ -323,7 +323,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
       <EmptyState icon={CircleAlert} title={notFound ? '업타임 모니터를 찾을 수 없습니다' : '업타임 모니터를 불러오지 못했습니다'} description={errors.monitor ?? undefined} headingLevel="h1">
         <div className="flex flex-wrap justify-center gap-2">
           <Button variant="secondary" loading={refreshing} onClick={() => void load()}>다시 시도</Button>
-          <ButtonLink variant="secondary" to={crumbs[crumbs.length - 1].to}>{`${crumbs[crumbs.length - 1].label} 서버로`}</ButtonLink>
+          <ButtonLink variant="secondary" to={crumbs[crumbs.length - 1].to}>{`${crumbs[crumbs.length - 1].label} 서버 보기`}</ButtonLink>
         </div>
       </EmptyState>
     );
@@ -331,7 +331,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
 
   // 장애 이력을 한 번도 받지 못했으면 그 섹션이 제자리에서 알리고 다시 시도를 둔다. 배너에 또 쓰면 다시 시도가 둘이 된다.
   const historyShown = Boolean(incidents && failures);
-  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 요약', errors.history && '90일 이력', historyShown && (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter((source): source is string => Boolean(source));
+  const failedSources = [errors.monitor && '모니터', errors.metrics && '최근 체크', errors.summary && '30일 업타임', errors.history && '90일 이력', historyShown && (errors.incidents || errors.failures || errors.maintenance) && '장애 이력'].filter((source): source is string => Boolean(source));
   const actionsDisabled = processing || refreshing || Boolean(errors.monitor);
   const push = monitor.type === 'push';
   const pushSection = push && <PushSignalSection monitor={monitor} disabled={actionsDisabled} onChanged={load} />;
@@ -369,7 +369,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             {monitor.isActive && <span className="inline-flex empty:hidden"><OutageAlertOff key={monitor.id} monitor={monitor} /></span>}
           </span>
         </>}
-        // 확인할 장애가 있으면 장애 확인이 먼저다. 옮기기와 삭제는 더보기다(DESIGN.md §4.13).
+        // 확인할 장애가 있으면 확인 처리가 먼저다. 옮기기와 삭제는 더보기다(DESIGN.md §4.13).
         actions={<>
           {outage?.id !== undefined && !ackOf(outage) && <span ref={setAckActionHost} className="contents" />}
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
@@ -386,7 +386,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
 
       {failedSources.length > 0 && (
         <LoadErrorBanner title={`${failedSources.join(', ')}${objectParticle(failedSources[failedSources.length - 1])} 불러오지 못했습니다`}
-          message="이전에 불러온 데이터가 있으면 그대로 둡니다." onRetry={() => { if (!processing) void load(); }} retrying={refreshing} />
+          message="이전에 불러온 정보가 있으면 그대로 표시합니다." onRetry={() => { if (!processing) void load(); }} retrying={refreshing} />
       )}
 
       {/* 순서: (진행 중) 장애 카드 → 업타임과 인증서 → 체크 응답 시간 → 장애 이력. 카드 셋은 `지금 상태` 묶음이고 둘째 칸(원인, 90일 띠, 차트)이 한 세로선에서 시작한다. */}
@@ -437,7 +437,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         onClose={() => setDeleting(false)}
         onConfirm={() => void deleteMonitor()}
         title={`${monitor.name} 모니터를 삭제할까요?`}
-        message="수집된 상태와 체크 기록, 이 모니터만 대상으로 하는 알림 규칙도 함께 삭제됩니다. 되돌릴 수 없습니다."
+        message="체크 기록과 장애 이력, 이 모니터만 대상으로 하는 알림 규칙도 함께 삭제됩니다. 되돌릴 수 없습니다."
         confirmLabel="모니터 삭제"
         isProcessing={processing}
       />

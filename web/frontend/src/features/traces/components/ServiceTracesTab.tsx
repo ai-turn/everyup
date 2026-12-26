@@ -34,7 +34,7 @@ const FIRST_LINE = '-my-1.5 flex min-h-8 items-center justify-end';
 
 const SORTS = [
   { value: 'recent' as const, label: '최신순' },
-  { value: 'slowest' as const, label: '느린순' },
+  { value: 'slowest' as const, label: '느린 순' },
 ];
 
 function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindow }: SharedProps & { source: TraceSource }) {
@@ -77,7 +77,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
 
   const refreshing = loading && traces !== null && traces.length > 0;
   // 개수·불러오는 중은 늘 있는 한 줄(role=status)이 말한다. 상태마다 줄을 끼우면 화면 낭독기가 읽지 않았다.
-  const status = loading ? '' : error || traces === null ? '' : `${errorsOnly ? '오류가 있는 트레이스' : '트레이스'} ${traces.length}개${traces.length >= LIMIT ? `(최대 ${LIMIT}개)` : ''}`;
+  const status = loading ? '' : error || traces === null ? '' : `${errorsOnly ? '오류가 있는 트레이스' : '트레이스'} ${traces.length}개${traces.length >= LIMIT ? '까지만 표시' : ''}`;
 
   let content;
   if (loading && !refreshing) {

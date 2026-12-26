@@ -121,10 +121,10 @@ export function targetParts(rule: AlertRule, names: TargetNames): TargetParts {
     }
     // Request rules can also watch a whole Docker environment (API-created).
     if (rule.type === 'request' && rule.agentId) return found(agents.find(a => a.id === rule.agentId)?.name) ?? missingTarget(rule.agentId, names);
-    return { label: rule.type === 'log' ? '로그를 보내는 모든 대상' : rule.metric === 'otel_metric' ? '모든 대상' : rule.metric === 'container_down' ? '모든 컨테이너' : '전체 업타임 대상' };
+    return { label: rule.type === 'log' ? '로그를 보내는 모든 대상' : rule.metric === 'otel_metric' ? '모든 대상' : rule.metric === 'container_down' ? '모든 컨테이너' : '모든 업타임 대상' };
   }
   if (rule.agentId) return found(infrastructureName(rule.agentId, names) ?? agents.find(a => a.id === rule.agentId)?.name) ?? missingTarget(rule.agentId, names);
-  return { label: rule.metric === 'no_report' ? '모든 서버' : '전체 인프라' };
+  return { label: rule.metric === 'no_report' ? '모든 서버' : '모든 서버' };
 }
 
 /** 대상을 정하지 않은 규칙이 보낸 알림의 실제 대상 하나로 좁힌 규칙. 규칙에 대상이 있거나 응답에 ID가 없으면 undefined다. */
@@ -193,11 +193,11 @@ const METRIC_LABELS: Record<string, string> = {
   response_time: '응답 시간',
   cert_days_left: '인증서 남은 기간',
   log_level: '로그 레벨',
-  api_status_code: 'API 상태',
+  api_status_code: 'API 상태 코드',
   error_rate: '오류율',
   latency_p95: '응답 시간 p95',
   latency_p99: '응답 시간 p99',
-  no_report: '보고 끊김',
+  no_report: '수신 끊김',
   container_down: '컨테이너 장애',
 };
 
@@ -219,12 +219,14 @@ export function categoryLabel(category: Exclude<CategoryKey, 'all'>): string {
 
 /** 규칙 유형 칩(DESIGN.md §4.1 FilterChips). 데스크톱 표와 모바일 목록이 같은 순서·개수를 쓴다. 0건인 유형도 자리를 지킨다. */
 export const RULE_CATEGORIES = Object.keys(CATEGORY_LABELS) as Exclude<CategoryKey, 'all'>[];
+/** 규칙이 이 채널로 보내는가. 채널을 선택하지 않은 규칙은 모든 채널로 보낸다(서버의 ruleCount와 같은 셈). */
+export const ruleUsesChannel = (rule: AlertRule, channelId: string) => !rule.channelIds?.length || rule.channelIds.includes(channelId);
 export type RuleStatus = 'firing' | 'quiet' | 'off';
 export const ruleStatus = (rule: AlertRule): RuleStatus => !rule.isEnabled ? 'off' : rule.firingSince ? 'firing' : 'quiet';
 export const ruleStatusOptions = (rules: AlertRule[]) => ([
   // 행·탭과 같은 판정이다: 심각 규칙이 발동했을 때만 장애 모양이고, 경고뿐이면 확인 필요다(DESIGN.md §4.13).
   { value: 'firing', label: '발동 중', tone: rules.some((rule) => ruleStatus(rule) === 'firing' && rule.severity === 'critical') ? 'error' : 'warn' },
-  { value: 'quiet', label: '조용함', tone: 'healthy' },
+  { value: 'quiet', label: '정상', tone: 'healthy' },
   { value: 'off', label: '꺼짐', tone: 'idle' },
 ] as const).map((option) => ({ ...option, count: rules.filter((rule) => ruleStatus(rule) === option.value).length }));
 
@@ -273,6 +275,7 @@ function conditionExpr(rule: AlertRule): string {
   if (rule.metric === 'no_report' || rule.metric === 'container_down') return metric;
   const value = thresholdValue(rule);
   const word = OPERATOR_WORDS[rule.operator];
+  if (rule.operator === 'eq') return `${metric} ${value}`;
   if (word) return `${metric} ${value} ${word}`;
   return `${metric} ${OPERATOR_SYMBOLS[rule.operator] ?? rule.operator} ${value}`;
 }
@@ -295,17 +298,17 @@ export function evaluationSummary(rule: AlertRule): string {
     return `최근 ${ruleMinutes(rule)} 구간을 1분마다 평가${DOT}${ruleCooldown(rule)} 쿨다운`;
   }
   if (rule.isSystem) {
-    return '시스템에서 자동 평가';
+    return 'EveryUp이 시작될 때';
   }
   if (rule.metric === 'no_report') {
-    return `${ruleMinutes(rule)} 동안 보고가 없으면 한 번 발송`;
+    return `${ruleMinutes(rule)} 동안 수신이 없으면 한 번 발송`;
   }
   return `${ruleMinutes(rule)} 동안 지속${DOT}${ruleCooldown(rule)} 쿨다운`;
 }
 
 export function compactTrigger(rule: AlertRule): string {
   if (rule.isSystem) {
-    return '시스템에서 자동 평가';
+    return 'EveryUp이 시작될 때';
   }
   if (rule.metric === 'otel_metric') {
     const name = rule.metricName ? metricTitle({ metricName: rule.metricName }, rule.metricName) : '메트릭';
@@ -320,7 +323,7 @@ export function compactTrigger(rule: AlertRule): string {
     return `${conditionExpr(rule)}${DOT}최근 ${ruleMinutes(rule)}`;
   }
   if (rule.type === 'service') {
-    return `${conditionExpr(rule)}${DOT}${rule.duration}회 연속`;
+    return rule.duration > 1 ? `${conditionExpr(rule)}${DOT}${rule.duration}회 연속` : conditionExpr(rule);
   }
   return `${conditionExpr(rule)}${DOT}${ruleMinutes(rule)} 지속`;
 }

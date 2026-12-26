@@ -72,7 +72,7 @@ function ResponseTooltip({ point, messages, outage }: { point?: ResponsePoint; m
   return (
     <div data-response-tooltip role="status" className="max-w-64 rounded-lg surface-float px-3.5 py-3 type-control">
       <p className="mb-2 type-caption tabular-nums text-text-muted">{formatTimeLabel(point.t)} ~ {formatTimeTick(point.end)}</p>
-      {point.missing ? <p className="text-text">수집 데이터 없음</p> : (
+      {point.missing ? <p className="text-text">수집 기록 없음</p> : (
         <>
           <div className="flex items-center justify-between gap-8">
             <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={HERO.color} indicator="line" />평균 응답</span>
@@ -164,7 +164,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
           <div className="flex flex-col gap-heading @2xl:flex-row @2xl:gap-group">
           <dl data-response-average className="flex flex-wrap items-start gap-x-group gap-y-item @2xl:w-56 @2xl:shrink-0 @2xl:flex-col">
               <Stat list label={`체크 ${number(total)}회 중 실패`} value={<span data-response-failed className={!failed ? '' : outages.length > 0 ? 'text-crit-text' : 'text-attn-text'}>{number(failed)}</span>} unit="회" />
-              <Stat list label="성공한 응답 평균" value={average === null ? '-' : number(average)} unit={average === null ? undefined : 'ms'} />
+              <Stat list label="평균 응답" value={average === null ? '-' : number(average)} unit={average === null ? undefined : 'ms'} />
               {p95 !== null && <Stat list label="p95" value={number(p95)} unit="ms" />}
           </dl>
           <div className="min-w-0 flex-1">

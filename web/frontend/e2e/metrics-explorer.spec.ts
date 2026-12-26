@@ -57,7 +57,7 @@ test('sum rate mode survives reload, shows gaps for resets and explains legacy m
   await page.getByRole('button', { name: '초당 증가량', exact: true }).click();
   await expect(page).toHaveURL(/metricMode=rate/);
   await expect(page.getByRole('dialog').getByText('/s', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/2개 포인트는 증가량을 계산하지 않았습니다/)).toBeVisible();
+  await expect(page.getByText(/포인트 2개는 증가량을 계산하지 않았습니다/)).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: '초당 증가량', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // 시작 정보가 없는 옛 데이터. 새로고침은 대화 상자 뒤라 다시 불러온다.
@@ -65,6 +65,6 @@ test('sum rate mode survives reload, shows gaps for resets and explains legacy m
   await page.reload();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/초당 증가량을 계산할 수 없습니다/)).toBeVisible();
-  await dialog.getByRole('button', { name: '원값', exact: true }).click();
+  await dialog.getByRole('button', { name: '원본 값', exact: true }).click();
   await expect(dialog.locator('.recharts-line:not(.chart-hero-glow)')).toHaveCount(1);
 });

@@ -19,7 +19,7 @@ export interface OtelMetricHealth {
 }
 
 export interface ObservedServiceMetricName extends OtelMetricName {
-  /** 직접 연결 앱. Docker 컨테이너의 지표는 빈 문자열이고 agentId·serviceKey가 대상을 말한다. */
+  /** 직접 연결 앱. Docker 컨테이너의 메트릭은 빈 문자열이고 agentId·serviceKey가 대상을 말한다. */
   serviceId: string;
   agentId?: string;
   serviceKey?: string;
@@ -196,7 +196,7 @@ export interface ApiEndpointStat {
   series?: ApiEndpointPoint[];
 }
 
-/** 오류 묶음: 같은 Endpoint가 같은 상태 코드·메시지로 실패한 요청들. */
+/** 오류 유형: 같은 Endpoint가 같은 상태 코드·메시지로 실패한 요청들. */
 export interface ApiRequestErrorGroup {
   method: string;
   path: string;

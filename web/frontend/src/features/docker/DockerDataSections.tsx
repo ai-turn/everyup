@@ -25,7 +25,7 @@ import { Bell, ChartLine, Gauge, ScrollText } from 'lucide-react';
 // 값이 없는 까닭은 셋이다(DESIGN.md §2.8): 불러오는 중(자리 표시 + role=status), 실패(다시 시도), 받은 것이 없음(안내).
 
 /**
- * Docker Collector가 수집한 호스트 지표. 일반 서버의 인프라 탭과 같은 상태 줄(상태 · 마지막 수신 | 기간 · 알림 규칙)과 2×2 추세다
+ * Docker Collector가 수집한 호스트 메트릭. 일반 서버의 인프라 탭과 같은 상태 줄(상태 · 마지막 수신 | 기간 · 알림 규칙)과 2×2 추세다
  * (DESIGN.md §4.7). 수치 타일만 두면 같은 이름의 탭이 서버 종류에 따라 다른 화면이었다. 키·이동·연결 중지는 서버 머리말의 Docker 조작이다.
  */
 export function DockerHostInfra({ resource, status, refreshKey, incidents }: { resource: InfrastructureResource; status: PanelStatus; refreshKey: number; incidents?: ChartIncident[] }) {
@@ -50,7 +50,7 @@ export function DockerHostInfra({ resource, status, refreshKey, incidents }: { r
         </div>
       </>} />
       <InfraTrends incidents={incidents} hostId={resource.id} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} showHeading={false}
-        empty={<EmptyState icon={Gauge} headingLevel="h2" title="아직 받은 호스트 지표가 없습니다" description="Docker Collector가 호스트 지표를 보내면 CPU, 메모리, 디스크가 여기에 나타납니다." />} />
+        empty={<EmptyState icon={Gauge} headingLevel="h2" title="아직 수집된 인프라 데이터가 없습니다" description="Docker Collector가 데이터를 보내면 CPU, 메모리, 디스크, 네트워크가 여기에 표시됩니다." />} />
     </div>
   );
 }
@@ -81,7 +81,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
     data.patterns ?? [],
   ), [data, containers, agentId, serverId]);
   // 컨테이너가 없으면(설치 전) 열 이름만 남은 표 대신 기다리는 것을 말한다.
-  if (containers.length === 0) return <EmptyState icon={ScrollText} title="아직 받은 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 발견하면 로그가 여기에 나타납니다." headingLevel="h2" />;
+  if (containers.length === 0) return <EmptyState icon={ScrollText} title="아직 수집된 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 감지하면 로그가 여기에 표시됩니다." headingLevel="h2" />;
   if (!overview) {
     if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} />;
     return <LogOverviewSkeleton label="컨테이너 로그 요약" view={view} />;
@@ -107,7 +107,7 @@ export function DockerRequestsSection({ agentId, serverId, containers, refreshKe
   return (
     <div className="space-y-section">
       <AgentServiceRequestTrends agentId={agentId} refreshKey={refreshKey} range={range}
-        empty={<EmptyState icon={ChartLine} title="최근 요청이 없습니다" description="컨테이너가 요청을 받으면 여기에 추이가 나타납니다." headingLevel="h2" />} />
+        empty={<EmptyState icon={ChartLine} title="최근 요청이 없습니다" description="컨테이너가 요청을 받으면 추이가 여기에 표시됩니다." headingLevel="h2" />} />
       {serverId && containers && containers.length > 0 && <ContainerRequestTable agentId={agentId} serverId={serverId} containers={containers} refreshKey={refreshKey} range={range} />}
     </div>
   );

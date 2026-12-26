@@ -54,7 +54,7 @@ function ContainerRequests({ recent, onOpen }: { recent: ReturnType<typeof useRe
   if (result.state === 'loading' || (result.state === 'ready' && result.recent.count === 0 && result.baseline.errorRate === null)) return null;
   return (
     <Section label="API 요청" title="API 요청"
-      actions={<button type="button" onClick={onOpen} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">API 요청 열기</button>}>
+      actions={<button type="button" onClick={onOpen} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">API 요청 보기</button>}>
       <RecentRequestCells {...recent} />
     </Section>
   );

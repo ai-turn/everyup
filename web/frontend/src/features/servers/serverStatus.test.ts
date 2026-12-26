@@ -89,15 +89,15 @@ describe('metric thresholds', () => {
 
   it('makes the server of an app with a breached metric need attention, ahead of healthy servers', () => {
     expect(rows.map((row) => row.server.id)).toEqual(['metrics', 'quiet']);
-    expect(metrics).toMatchObject({ state: 'warn', cause: { text: 'billing-api 응답 시간 임계값 초과', to: '/servers/metrics/apps/m-app?tab=metrics' } });
+    expect(metrics).toMatchObject({ state: 'warn', cause: { text: 'billing-api 응답 시간 기준 초과', to: '/servers/metrics/apps/m-app?tab=metrics' } });
   });
 
   it('marks only the metrics capability, since logs only say whether data arrives', () => {
     expect(metrics.capabilities).toMatchObject({ metrics: 'warn', logs: 'healthy' });
-    expect(capabilityLabel(metrics, 'metrics', 'warn')).toBe('임계값 초과');
+    expect(capabilityLabel(metrics, 'metrics', 'warn')).toBe('기준 초과');
     expect(capabilityLabel(metrics, 'logs', 'healthy')).toBe('수집 중');
     const billing = metrics.targets.apps[0];
-    expect(appCapabilityState(metrics, 'metrics', billing)).toEqual({ state: 'warn', label: '임계값 초과' });
+    expect(appCapabilityState(metrics, 'metrics', billing)).toEqual({ state: 'warn', label: '기준 초과' });
     expect(appCapabilityState(metrics, 'logs', billing)).toEqual({ state: 'healthy', label: '수집 중' });
     expect(appCapabilityState(rowOf(rows, 'quiet'), 'metrics', app('w', 'w', 'quiet', { lastSeenAt: undefined }))).toEqual({ state: 'warn', label: '수신 대기' });
   });
@@ -164,9 +164,9 @@ describe('API error rate', () => {
     const row = judge(73, 30, { metricCatalog: [{ serviceId: 'orders', metricName: 'http.server.request.duration', metricType: 'histogram', unit: 's', lastAt: at, lastReceivedAt: at, breached: true }] as ObservedServiceMetricName[] });
     expect(row.issues.map((issue) => [issue.id, issue.detail, issue.to])).toEqual([
       ['orders', 'API 오류율 41.1%', '/servers/api/apps/orders?tab=requests'],
-      ['orders', '응답 시간 임계값 초과', '/servers/api/apps/orders?tab=metrics'],
+      ['orders', '응답 시간 기준 초과', '/servers/api/apps/orders?tab=metrics'],
     ]);
-    expect([capabilityLabel(row, 'api', 'warn'), capabilityLabel(row, 'metrics', 'warn')]).toEqual(['오류율 기준 초과', '임계값 초과']);
+    expect([capabilityLabel(row, 'api', 'warn'), capabilityLabel(row, 'metrics', 'warn')]).toEqual(['오류율 기준 초과', '기준 초과']);
   });
 
   describe('of containers', () => {
@@ -200,7 +200,7 @@ describe('infrastructurePanelStatus', () => {
   });
 
   it('says why collection stopped without repeating the state', () => {
-    expect(infrastructurePanelStatus(host({ lastSeenAt: new Date(Date.now() - 3_600_000).toISOString() }), false)).toMatchObject({ label: '확인 필요', detail: '수집 지연' });
+    expect(infrastructurePanelStatus(host({ lastSeenAt: new Date(Date.now() - 3_600_000).toISOString() }), false)).toMatchObject({ label: '확인 필요', detail: '수신 끊김' });
     expect(infrastructurePanelStatus(host({ lastSeenAt: undefined }), false)).toMatchObject({ label: '확인 필요', detail: '수신 대기' });
     expect(infrastructurePanelStatus(host({ isActive: false }), false)).toMatchObject({ label: '대기', detail: '연결 중지됨' });
     expect(infrastructurePanelStatus(host(), true)).toMatchObject({ label: '확인 불가', stale: true });
@@ -215,7 +215,7 @@ describe('mergeRules', () => {
     });
     const [a, b, c] = ['a', 'b', 'c'].map((id) => rowOf(rows, id));
     const { blockedBy } = mergeRules(a, [], new Set(), false);
-    expect(blockedBy(b)).toBe('인프라 리소스가 이미 있습니다');
+    expect(blockedBy(b)).toBe('이미 인프라가 연결되어 있습니다');
     expect(blockedBy(c)).toBeNull();
     expect(mergeRules(a, [b], new Set(['b']), false).blockedBy(b)).toBeNull();
     // 인프라 목록을 모르면 막지 않는다(서버가 최종 판정한다).
@@ -253,17 +253,17 @@ describe('Docker Collector capabilities and container failures', () => {
       ] as ObservedServiceMetricName[] });
     const breached = rows.find((row) => row.server.id === 'agent_1')!;
     expect(breached.capabilities.metrics).toBe('warn');
-    expect(capabilityLabel(breached, 'metrics', 'warn')).toBe('임계값 초과');
+    expect(capabilityLabel(breached, 'metrics', 'warn')).toBe('기준 초과');
     // 앱과 같이 서버가 확인 필요이고, 원인은 그 컨테이너의 메트릭 탭으로 간다.
     expect(breached).toMatchObject({ state: 'warn', cause: { to: '/servers/agent_1/containers/shop%3Anotify?tab=metrics' } });
-    expect(breached.cause?.text).toMatch(/^notify .*임계값 초과$/);
+    expect(breached.cause?.text).toMatch(/^notify .*기준 초과$/);
     expect(rows.find((row) => row.server.id === 'agent_2')!.capabilities.metrics).toBe('healthy');
   });
 
   it('names a silent Docker Collector instead of waiting for data', () => {
     const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [quiet], services: [] });
     expect(row.capabilities.logs).toBe('warn');
-    expect(capabilityLabel(row, 'logs', 'warn')).toBe('Docker Collector 보고 없음');
+    expect(capabilityLabel(row, 'logs', 'warn')).toBe('Docker Collector 수신 끊김');
   });
 
   it('marks containers unknown when their list failed, and only then', () => {

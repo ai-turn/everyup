@@ -13,7 +13,7 @@ for (const [name, url] of [['   ', 'https://example.com']]) {
     const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
     await dialog.getByRole('textbox', { name: '이름', exact: true }).fill(name);
     await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill(url);
-    await dialog.getByRole('button', { name: '추가', exact: true }).click();
+    await dialog.getByRole('button', { name: '모니터 추가', exact: true }).click();
     // 브라우저 말풍선이 아니라 입력 아래의 오류다. 첫 오류 칸으로 포커스가 간다(UI/UX 점검 A5).
     const field = dialog.getByRole('textbox', { name: name.trim() ? 'URL' : '이름', exact: true });
     const message = name.trim() ? 'http:// 또는 https://로 시작하는 주소를 입력하세요' : '이름을 입력하세요';
@@ -31,7 +31,7 @@ test('[06] HTTP fields retain drafts through a failed save and keep focus on the
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
   const name = dialog.getByRole('textbox', { name: '이름', exact: true });
   const url = dialog.getByRole('textbox', { name: 'URL', exact: true });
-  const interval = dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)', exact: true });
+  const interval = dialog.getByRole('spinbutton', { name: '체크 주기 (초, 5 이상)', exact: true });
   const timeout = dialog.getByRole('spinbutton', { name: '타임아웃 (초, 0.1 이상)', exact: true });
   await expect(interval).toHaveValue('30');
   await expect(timeout).toHaveValue('5');
@@ -41,7 +41,7 @@ test('[06] HTTP fields retain drafts through a failed save and keep focus on the
   await expect(interval).toHaveValue('');
   await interval.fill('4');
   await timeout.fill('0');
-  await dialog.getByRole('button', { name: '추가', exact: true }).click();
+  await dialog.getByRole('button', { name: '모니터 추가', exact: true }).click();
   await expect(interval).toHaveAccessibleDescription('5초 이상의 정수를 입력하세요');
   await expect(timeout).toHaveAccessibleDescription('0.1초 이상으로 입력하세요');
   await expect(interval).toBeFocused();
@@ -53,7 +53,7 @@ test('[06] HTTP fields retain drafts through a failed save and keep focus on the
   const gate = deferred();
   state.holds.set('POST /services', gate.promise);
   state.failures.set('POST /services', 500);
-  const save = dialog.getByRole('button', { name: '추가', exact: true });
+  const save = dialog.getByRole('button', { name: '모니터 추가', exact: true });
   try {
     await save.click();
     await expect(save).toBeDisabled();
@@ -114,7 +114,7 @@ test('[07] switching type preserves drafts, validates boundaries and saves a por
   await expect(host).toHaveValue('db.example.com');
   await expect(port).toHaveValue('');
   // 검증은 입력 아래의 오류로 보인다(UI/UX 점검 A5). 빈 호스트로 제출을 막아 둔 채 포트의 경계를 확인한다.
-  const save = dialog.getByRole('button', { name: '추가', exact: true });
+  const save = dialog.getByRole('button', { name: '모니터 추가', exact: true });
   // 저장이 막히면 창은 다음 프레임에 첫 오류 칸(호스트)으로 포커스를 옮긴다. 그 포커스를 기다린 뒤 다음 칸을 만진다:
   // 느린 러너에서는 늦게 온 포커스가 다음 fill의 글자를 호스트 칸에 넣었다.
   await host.fill('   ');
@@ -142,7 +142,7 @@ test('[07] switching type preserves drafts, validates boundaries and saves a por
   expect(state.requests.filter((request) => request.method === 'POST')).toHaveLength(0);
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await type.press(key);
   await expect(port).toHaveValue('5432');
-  await dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)' }).fill('5');
+  await dialog.getByRole('spinbutton', { name: '체크 주기 (초, 5 이상)' }).fill('5');
   await dialog.getByRole('spinbutton', { name: '타임아웃 (초, 0.1 이상)' }).fill('1');
   state.failures.set('POST /services', 500);
   await save.click();

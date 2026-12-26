@@ -30,7 +30,7 @@ export function splitSeconds(seconds: number): { amount: number; unit: TimeUnit 
 
 /** 목록과 상세 제목 아래의 확인 대상(`10.0.0.5:445 (SMB)`). 하트비트는 확인할 주소가 없어 신호 주기를 보인다. */
 export function monitorAddress(monitor: UptimeMonitor): string {
-  if (monitor.type === 'push') return `${formatDuration(monitor.interval, { exact: true })}마다 신호`;
+  if (monitor.type === 'push') return `작업 주기 ${formatDuration(monitor.interval, { exact: true })}`;
   if (monitor.type !== 'tcp') return monitor.url;
   const name = portName(monitor.port);
   return `${monitor.url}:${monitor.port}${name ? ` (${name})` : ''}`;

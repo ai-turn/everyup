@@ -46,7 +46,7 @@ export function useDockerInstall({ existingAgent, onConnected, active = true }: 
   const [checking, setChecking] = useState(false);
   const address = useConnectionAddress();
   const announced = useRef(false);
-  // 부르는 쪽은 그릴 때마다 새 함수를 넘긴다. 확인 주기가 그때마다 다시 시작되지 않게 ref로 둔다.
+  // 부르는 쪽은 그릴 때마다 새 함수를 넘긴다. 조회 주기가 그때마다 다시 시작되지 않게 ref로 둔다.
   const onConnectedRef = useRef(onConnected);
   useEffect(() => { onConnectedRef.current = onConnected; });
 
@@ -95,7 +95,7 @@ export function useDockerInstall({ existingAgent, onConnected, active = true }: 
       }
     } catch {
       // 확인은 5초마다 다시 한다. 실패는 본문의 상태 자리 한 곳에서만 말한다(토스트를 겹치지 않는다).
-      setSetupError('연결 상태를 확인하지 못했습니다. 5초 뒤 자동으로 다시 확인합니다.');
+      setSetupError('5초마다 자동으로 다시 확인합니다.');
     } finally {
       if (showLoading) setChecking(false);
     }

@@ -187,7 +187,7 @@ export function OverviewPage() {
   // 살펴볼 서버 수나 실패가 바뀔 때만 읽힌다(텍스트가 같으면 다시 알리지 않는다).
   const live = loading ? '개요를 불러오는 중'
     : noServerList ? '서버 상태 확인 불가'
-    : `장애 ${outageCount}건, 살펴볼 서버 ${attention.length}개${statusUnknown ? ', 일부 상태 확인 불가' : failing ? ', 일부 정보 확인 불가' : ''}`;
+    : `장애 ${outageCount}건, 살펴볼 서버 ${attention.length}대${statusUnknown ? ', 일부 상태 확인 불가' : failing ? ', 일부 정보 확인 불가' : ''}`;
 
   // 배너 하나가 무엇을 모르는지 모두 말한다. 서버 목록이 실패하면 서버 목록 화면과 같은 제목과 원인이다.
   const partial = partialFailureMessage([...servers.failed, ...ownFailures]);
@@ -216,7 +216,7 @@ export function OverviewPage() {
             <section>
               {/* 서버 추가는 관리자만 한다(읽기 전용 계정의 /servers/new는 목록으로 돌아간다). 문구는 서버 목록의 빈 상태와 같다. */}
               <EmptyState icon={Radar} headingLevel="h2" title="아직 서버가 없습니다"
-                description={isAdmin ? '서버를 추가하면 업타임 모니터와 데이터를 연결할 수 있습니다.' : '관리자가 서버를 추가하면 여기에 상태가 보입니다.'}>
+                description={isAdmin ? '서버를 추가하면 업타임을 모니터링하고 로그와 메트릭을 수집할 수 있습니다.' : '관리자가 서버를 추가하면 여기에 상태가 보입니다.'}>
                 <AdminOnly><ButtonLink to={NEW_SERVER_PATH}><Plus />서버 추가</ButtonLink></AdminOnly>
               </EmptyState>
             </section>
@@ -245,10 +245,10 @@ export function OverviewPage() {
                 <Section id="attention" className="scroll-mt-5" title="살펴볼 서버" meta={statusUnknown ? null : `${attention.length}대`}>
                   {/* 장애·확인 필요가 없으면 그것을 말한다. 상태를 모르면 "없음"이라고 하지 않는다. */}
                   {noServerList ? <Unknown row text="서버 상태를 불러오지 못해 확인할 수 없음" />
-                    : attention.length === 0 && (statusUnknown ? <Unknown row text="불러온 영역에서는 장애·확인 필요 없음" /> : (
+                    : attention.length === 0 && (statusUnknown ? <Unknown row text="불러온 정보에는 장애·확인 필요 서버 없음" /> : (
                       <div className="flex items-center gap-3 border-t border-border py-3">
                         <CircleCheck className="text-ok-text" />
-                        <p className="type-body text-text-muted">장애·확인 필요 없음</p>
+                        <p className="type-body text-text-muted">장애·확인 필요 서버 없음</p>
                       </div>
                     ))}
                   {attention.length > 0 && <AttentionList rows={attention} timeline={activeEpisodes} />}
@@ -264,7 +264,7 @@ export function OverviewPage() {
                         message={timeline.length > 0 ? '이전에 불러온 기록입니다. 최신 기록은 확인할 수 없습니다.' : undefined} />
                     )}
                     {recent.length === 0 ? (
-                      !timelineFailed && <p className="border-t border-border py-3 type-body text-text-muted">{timeline.length > 0 ? '진행 중인 장애 말고는 ' : ''}최근 7일 장애 없음</p>
+                      !timelineFailed && <p className="border-t border-border py-3 type-body text-text-muted">{timeline.length > 0 ? '진행 중인 장애 외에는 ' : ''}최근 7일 장애 없음</p>
                     ) : (
                       <ul aria-label="최근 장애">
                         {/* 규칙 위반도 든다: 행은 그 장애 화면(확인하는 곳)으로 가고, 모양은 규칙 심각도다(경고는 `확인 필요` 세모, incidentTone).
@@ -368,7 +368,7 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
       <StatCard label="최저 업타임 · 90일"
         value={monitorsUnknown ? '-' : minUptime === undefined ? <NoValue reason={monitors.length === 0 ? '업타임 모니터 없음' : '아직 체크 기록 없음'} /> : uptimeFigure(minUptime)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
         detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${uptimeFigure(lowestMonitor.uptime)}%` : null,
-          lowestMonitor?.uptimeDays !== undefined && lowestMonitor.uptimeDays < 90 ? `기록 ${lowestMonitor.uptimeDays}/90일` : null].filter(Boolean).join(' · ') || undefined} />
+          lowestMonitor?.uptimeDays !== undefined && lowestMonitor.uptimeDays < 90 ? `90일 중 ${lowestMonitor.uptimeDays}일 기록` : null].filter(Boolean).join(' · ') || undefined} />
       {/* 라벨이 앱 로그로 가는 링크다. 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(::before).
           시간별 막대는 없다: 수치 카드에는 그림을 넣지 않고, 정상 화면에서 유일한 빨강이 그 막대였다(§4.8, 진단 F3). */}
       <StatCard label={<Link to={ALL_LOGS_PATH} className="relative inline-flex items-center gap-0.5 hover:text-text hover:underline hover:underline-offset-4 before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그 · 24시간<ChevronRight aria-hidden="true" className="size-3.5" /></Link>}
@@ -417,7 +417,7 @@ function AttentionList({ rows, timeline }: { rows: ServerRow[]; timeline: Timeli
           const episodes = timeline.filter((episode) => episode.targetPath.startsWith(serverPrefix(row.server.id)));
           const longest = episodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
           const several = row.issues.filter((issue) => issue.elapsed).length > 1;
-          // 진행 중 업타임 장애를 누가 맡았는지 흐린 글자로만 보인다. 맡지 않은 장애는 `맡은 사람 없음`이다(DESIGN.md §4.13).
+          // 진행 중 업타임 장애를 누가 맡았는지 흐린 글자로만 보인다. 맡지 않은 장애는 `담당자 없음`이다(DESIGN.md §4.13).
           const outages = episodes.filter((episode) => episode.id !== undefined);
           const owner = outages.length > 0 ? ackNote(outages.every((episode) => episode.ack) ? outages[0].ack : undefined) : '';
           const ack = owner && <span className="text-text-faint"> · {owner}</span>;

@@ -59,7 +59,7 @@ function ProtectedRoute() {
   if (env.isDemoMode) return <Outlet />;
   return isAuthenticated
     ? <Outlet />
-    // 쿼리까지 기억한다: 알림의 확인하기 링크(`/incidents/12?ack=1`)는 로그인 뒤 같은 주소로 돌아와 확인된다.
+    // 쿼리까지 기억한다: 알림의 확인 처리 링크(`/incidents/12?ack=1`)는 로그인 뒤 같은 주소로 돌아와 확인된다.
     // 라우터의 location이라 basename이 빠진 경로다(예전의 window.location은 basename을 두 번 붙일 수 있었다).
     : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
 }
@@ -127,7 +127,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/agents/:agentId" element={<LegacyEnvironmentRedirect />} />
         <Route path="/agents/:agentId/:tab" element={<LegacyEnvironmentRedirect />} />
         <Route path="/services/:agentId/:key" element={<LegacyContainerRedirect />} />
-        {/* 알림 메시지의 확인하기 링크. 로그인이 필요하다. */}
+        {/* 알림 메시지의 확인 처리 링크. 로그인이 필요하다. */}
         <Route path="/incidents/:id" element={<IncidentAckPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/alerts/channels/new" element={<ChannelFormPage />} />

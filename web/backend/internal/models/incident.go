@@ -74,7 +74,7 @@ type RepeatState struct {
 
 const (
 	AckSourceScreen = "screen"
-	AckSourceLink   = "link" // the 확인하기 link in an alert message
+	AckSourceLink   = "link" // the 확인 처리 link in an alert message
 )
 
 // Incident represents a service incident

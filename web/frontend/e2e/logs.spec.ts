@@ -17,9 +17,9 @@ test.describe('logs page', () => {
     await expect(pattern.getByRole('cell', { name: '3회' })).toBeVisible();
     await pattern.getByRole('link', { name: /Connection timeout to upstream service/ }).click();
     await expect(page).toHaveURL(/\/servers\/server_mock_edge_host_01\/apps\/observed_mock_checkout\?tab=logs&range=24h&pattern=/);
-    await expect(page.getByRole('button', { name: '같은 패턴만' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '선택한 패턴만' })).toBeVisible();
 
-    await page.getByRole('button', { name: '같은 패턴만' }).click();
+    await page.getByRole('button', { name: '선택한 패턴만' }).click();
     await expect(page).not.toHaveURL(/pattern=/);
   });
 });

@@ -34,7 +34,7 @@ const ID_PREFIX = 'server';
 
 /** 직접 연결(앱, OpenTelemetry Collector)로도 받는 기능. Docker 설정 가이드가 이미 받는 것을 더하라고 하지 않는다. */
 const DIRECT_CAPABILITIES = ['logs', 'infrastructure', 'api', 'metrics'] as const;
-const TARGET_NOUN: Record<ServerCapability, string> = { uptime: '모니터', infrastructure: '리소스', logs: '앱', api: '앱', metrics: '앱' };
+const TARGET_NOUN: Record<ServerCapability, string> = { uptime: '모니터', infrastructure: '인프라', logs: '앱', api: '앱', metrics: '앱' };
 
 /**
  * 기능 탭의 낭독 개수(`, 앱 2개`). Docker Collector가 그 기능을 모으면 컨테이너도 센다: 수집 중인 로그 탭이 `앱 0개`로 읽히지 않게.
@@ -120,7 +120,7 @@ export function ServerDetailPage() {
   // Docker Collector 설치(ADR 0012): 개요의 `연결할 수 있는 기능`에서 연다. 새 서버는 서버 추가 패널 안에서 설치한다.
   const [installingDocker, setInstallingDocker] = useState(false);
   const closeInstall = () => setInstallingDocker(false);
-  // OpenTelemetry Collector를 호스트 지표 출처로 남기고 합쳤으면, Docker Collector의 수집에서 인프라를 뺀 것을 서버에 적용하는
+  // OpenTelemetry Collector를 인프라 출처로 남기고 합쳤으면, Docker Collector의 수집에서 인프라를 뺀 것을 서버에 적용하는
   // 명령을 연다. 합친 Docker Collector는 다시 불러온 뒤에야 이 행에 붙으므로 그때 연다.
   // 그리기와 무관한 표시라 ref다. dockerActions는 그릴 때마다 새로 만들어지므로 다시 불러온 뒤의 그리기에서 이 효과가 돈다.
   const pendingApply = useRef(false);

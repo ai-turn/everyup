@@ -15,8 +15,8 @@ The server enforces roles, not the UI. If a read-only account calls the API dire
 request is refused with `403 READ_ONLY`. Changing a role or disabling an account applies **from that
 user's next request** (no new login needed).
 
-A read-only account does not see add buttons or row **More** menus, and **환경 설정** (Settings) shows a
-**권한** (Permissions) note instead of the users entry. Primary actions in detail headers (for example
+A read-only account does not see add buttons or row **More** menus, and the sidebar hides
+**사용자** (Users), **API 토큰** (API tokens) and **감사 로그** (Audit log). Primary actions in detail headers (for example
 **일시정지** (Pause) on a monitor, **서버 설정** (Server settings)) stay in place but are disabled, with the
 reason on hover. The account line at the bottom of the sidebar shows the current role.
 
@@ -62,7 +62,8 @@ From a row's **More** menu:
   creating a new one, because the new link voids the old one. An unused link also stops working when the user changes
   their own password.
 - **비활성화** (Disable) / **다시 활성화** (Enable again): disabling blocks login at once, ends open
-  sessions and voids unused reset links. Enabling the account again does not bring them back; the user signs in again.
+  sessions, voids unused reset links and revokes every API token the user created. Enabling the account again does not
+  bring them back; the user signs in again and creates new tokens.
 - **삭제** (Delete): the user leaves the list and cannot log in. The account row is kept so names in records
   stay readable, and the same email can be invited again. A pending invite shows **초대 취소** (Cancel invite) instead.
 
@@ -74,7 +75,7 @@ Even an admin cannot do these:
 ## Changing your password
 
 In **환경 설정** (Settings) › **내 계정** (My account), click **변경** (Change) next to **비밀번호** (Password). Enter the
-current password and a new one (at least 8 characters, at most 72 bytes). **이 브라우저 말고 모든 곳에서 로그아웃** (Sign out everywhere except this browser) ends every
+current password and a new one (at least 8 characters, at most 72 bytes). **다른 모든 기기에서 로그아웃** (Sign out of all other devices) ends every
 session except this browser. Read-only accounts can change their own password.
 
 To sign out of this browser, click **로그아웃** (Sign out) next to your name in **내 계정** (My account).

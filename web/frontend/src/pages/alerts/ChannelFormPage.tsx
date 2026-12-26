@@ -76,7 +76,7 @@ export function ChannelFormPage() {
       >
         {/* 바탕은 틀의 여백까지 덮고, 위 선은 다른 구분선처럼 본문 틀의 양 끝에서 끝난다(DESIGN.md §3.3). */}
         <div className="flex items-center justify-end gap-2 border-t border-border py-3">
-          <FormActions formId="channel-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={goBack} />
+          <FormActions noun="채널" formId="channel-form" isEdit={isEdit} isSubmitting={isSubmitting} disabled={loading} onCancel={goBack} />
         </div>
       </footer>
     </div>

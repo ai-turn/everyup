@@ -27,7 +27,7 @@ import (
 // Why here and not in each repository's write (the design's first idea): repositories take no
 // context, so they cannot know who is asking, and giving ~40 write methods an actor parameter
 // would touch every caller and test. The middleware net is the stronger guarantee anyway: it
-// catches writes in repositories nobody thought of. Its rows show "변경 상세 없음" (no change
+// catches writes in repositories nobody thought of. Its rows show "상세 기록 없음" (no change
 // details) in the UI, which marks a handler still to wire. The exception is API tokens: they also
 // change outside requests (owner disabled, expiry), so APITokenRepository records itself and takes
 // the actor as a parameter.
@@ -353,7 +353,7 @@ func newAuditCSV(repo *database.AuditRepository, ids []int64) *auditCSV {
 	r := &auditCSV{repo: repo, ids: ids}
 	r.buf.WriteString("\xEF\xBB\xBF") // UTF-8 BOM
 	w := csv.NewWriter(&r.buf)
-	_ = w.Write([]string{"시각", "주체 유형", "누가", "종류", "동작", "대상", "대상 ID", "변경", "IP", "Trace ID", "보충", "토큰을 만든 사람"})
+	_ = w.Write([]string{"시각", "주체 유형", "사용자", "종류", "동작", "대상", "대상 ID", "변경", "IP", "Trace ID", "비고", "토큰을 만든 사람"})
 	w.Flush()
 	return r
 }
@@ -410,10 +410,10 @@ func auditNote(e models.AuditEvent) string {
 		}
 	case "auth.password.change":
 		if m.LogoutOthers {
-			return "다른 곳에서 모두 로그아웃"
+			return "다른 모든 기기에서 로그아웃"
 		}
 	case "auth.setup":
-		return "관리자 계정 만듦"
+		return "관리자 계정 추가"
 	case "collector.create":
 		return "연결 코드 발급"
 	case "token.rejected":
@@ -431,7 +431,7 @@ func auditNote(e models.AuditEvent) string {
 		}
 	}
 	if strings.HasPrefix(e.Action, "api.") {
-		return "변경 상세 없음"
+		return "상세 기록 없음"
 	}
 	return ""
 }

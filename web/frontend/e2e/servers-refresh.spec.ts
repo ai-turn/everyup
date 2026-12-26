@@ -439,7 +439,7 @@ test('a server whose failing monitor could not be checked is not called healthy 
   await expect(serverHeader(page).getByText('정상', { exact: true })).toHaveCount(0);
   await expect(serverHeader(page).getByText('대기', { exact: true })).toBeVisible();
 
-  // 조회가 회복되면 원래의 상태로 돌아온다.
+  // 조회가 복구되면 원래의 상태로 돌아온다.
   state.failures.clear();
   await page.goto('./servers/s1');
   await expect(serverHeader(page).getByText('장애', { exact: true })).toBeVisible();
@@ -458,12 +458,12 @@ test('a failed infrastructure refresh leaves the panel unverified, neither healt
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(statusLine.getByText('확인 불가', { exact: true })).toBeVisible();
   await expect(panel(page).getByText('정상', { exact: true })).toHaveCount(0);
-  // 실패한 것은 조회다. 시간이 지나도 이전 수신 시각으로 수집 지연이라고 하지 않는다.
+  // 실패한 것은 조회다. 시간이 지나도 이전 수신 시각으로 수신 끊김이라고 하지 않는다.
   await page.clock.fastForward(150_000);
   await expect(statusLine.getByText('확인 불가', { exact: true })).toBeVisible();
-  await expect(panel(page).getByText(/수집 지연|확인 필요/)).toHaveCount(0);
+  await expect(panel(page).getByText(/수신 끊김|확인 필요/)).toHaveCount(0);
   await expect(panel(page).getByText(/^마지막 수신/)).toHaveCount(0);
-  // 회복하면 지금의 상태로 돌아온다.
+  // 복구하면 지금의 상태로 돌아온다.
   state.failures.clear();
   await refresh(page).click();
   await expect(statusLine.getByText('확인 불가', { exact: true })).toHaveCount(0);
@@ -512,13 +512,13 @@ test('the metrics panel of an app over a threshold says so, like its tab', async
     catalog: [{ serviceId: 'a1', metricName: 'http.server.request.duration', metricType: 'histogram', unit: 's', lastAt: fresh, lastReceivedAt: fresh, breached: true }],
   });
   await page.goto('./servers/s1/metrics');
-  await expect(tablist(page).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
+  await expect(tablist(page).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '기준 초과' })).toBeVisible();
   // 메트릭 탭의 대상 묶음 이름이 그 앱의 페이지로 간다.
   await panel(page).getByRole('heading', { level: 2, name: 'orders-api', exact: true }).getByRole('link').click();
   // 앱 페이지의 상태 줄과 메트릭 탭도 같은 판정이다.
-  await expect(appHeader(page).getByText('임계값 초과', { exact: true })).toBeVisible();
+  await expect(appHeader(page).getByText('기준 초과', { exact: true })).toBeVisible();
   await expect(appHeader(page).getByText('수집 중', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('tablist', { name: '앱 데이터' }).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '임계값 초과' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: '앱 데이터' }).getByRole('tab', { name: /^메트릭/ }).getByRole('img', { name: '기준 초과' })).toBeVisible();
 });
 
 test('only the screens that show error log counts ask for the log summary', async ({ page }) => {
@@ -574,7 +574,7 @@ test('a rotated key stays on screen through a reload of the server data until cl
     await page.getByRole('dialog', { name: /API Key를 재발급할까요\?$/ }).getByRole('button', { name: /재발급$/ }).click();
     const shown = page.getByRole('dialog', { name: 'API Key 재발급' });
     // 앱은 키를, 인프라는 키가 든 설치 명령을 보인다. 이 시험의 주소는 루프백이라 명령에 넣을 주소를 적는다.
-    if (folded) await shown.getByRole('textbox', { name: 'EveryUp 외부 연결 주소' }).fill('https://monitor.example.com');
+    if (folded) await shown.getByRole('textbox', { name: 'EveryUp 연결 주소' }).fill('https://monitor.example.com');
     await expect(shown.getByText(key)).toBeVisible();
     // 화면이 다시 보이면 서버 데이터를 다시 불러온다. 한 번만 보이는 키는 그대로 남는다.
     const reads = state.serverReads();
@@ -584,7 +584,7 @@ test('a rotated key stays on screen through a reload of the server data until cl
     await expect(shown.getByText(key)).toBeVisible();
     // 복사하지 않고 닫으면 한 번 묻는다.
     await shown.getByRole('button', { name: '닫기' }).first().click();
-    await page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' }).getByRole('button', { name: '복사하지 않고 닫기' }).click();
+    await page.getByRole('dialog', { name: '복사하지 않고 닫을까요?' }).getByRole('button', { name: '복사하지 않고 닫기' }).click();
     await expect(shown).toHaveCount(0);
   }
 });
@@ -617,7 +617,7 @@ test('the overview tab says which section failed to load and retries it in place
   state.failures.clear();
   await logs.getByRole('button', { name: '다시 시도' }).click();
   // 이 서버는 로그를 한 번도 받지 않았다. 받기 전에는 오류가 없다고 단정하지 않는다.
-  await expect(logs).toContainText('아직 받은 로그 없음');
+  await expect(logs).toContainText('아직 수집된 로그 없음');
   await uptime.getByRole('button', { name: '다시 시도' }).click();
   // 띠의 요약은 띠 아래 가운데 한 곳이고 0일인 항목은 쓰지 않는다.
   await expect(uptime.getByRole('slider', { name: /최근 90일/ })).toBeVisible();
@@ -636,12 +636,12 @@ test('a failed trend keeps the values and says so once below the cards, and the 
   });
   await page.goto('./servers/s1');
   const figures = panel(page).getByRole('region', { name: '주요 지표' });
-  await expect(figures.getByRole('alert')).toHaveText(/최근 6시간 추세를 불러오지 못했습니다/);
+  await expect(figures.getByRole('alert')).toHaveText(/최근 6시간 추이를 불러오지 못했습니다/);
   await expect(figures.locator('[data-layout-card]').filter({ hasText: /^CPU/ })).toContainText('42.0%');
   await expect(figures.locator('[data-plot]')).toHaveCount(0);
   failing = false;
   await figures.getByRole('button', { name: '다시 시도' }).click();
-  await expect(figures.getByText('선은 최근 6시간의 추세입니다')).toBeVisible();
+  await expect(figures.getByText('선은 최근 6시간의 추이입니다')).toBeVisible();
   await expect(figures.getByRole('alert')).toHaveCount(0);
   await expect(figures.locator('[data-plot]').first()).toBeVisible();
 });

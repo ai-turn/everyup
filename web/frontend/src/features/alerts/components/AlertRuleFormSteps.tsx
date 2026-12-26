@@ -195,7 +195,7 @@ function MetricChoices({ category, metric, onChange }: { category: Exclude<RuleC
                     aria-pressed={metric === m}
                     className={`type-control ${choiceClass(metric === m)}`}
                 >
-                    {m === 'api_status_code' ? 'API 요청' : METRIC_LABELS[m]}
+                    {METRIC_LABELS[m]}
                 </button>
             ))}
         </div>
@@ -210,8 +210,8 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
     const targetRequired = category === 'request' || values.targetUnset;
     return (
         <FormStep n={1} title="대상">
-            <Field label="카테고리">
-                <div role="group" aria-label="카테고리" className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+            <Field label="유형">
+                <div role="group" aria-label="유형" className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
                     {CATEGORIES.map(cat => (
                         <button
                             key={cat.value}
@@ -235,13 +235,12 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
                     label="대상"
                     required={targetRequired}
                     error={errors.serviceKey?.message}
-                    hint={targetRequired ? null : !values.agentId && !values.serviceId ? '비우면 모든 대상에 적용합니다' : null}
                 >
                     {isServiceCategory(category) ? <ServiceTargetSelect {...props} id="rule-target" /> : <ResourceTargetSelect {...props} id="rule-target" />}
                 </Field>
 
                 {isMetric ? (
-                    <Field htmlFor="rule-metric" label="지표" required error={errors.metricName?.message} hint={!values.serviceKey && !values.serviceId ? '대상을 고르면 수집된 메트릭을 제안합니다' : null}>
+                    <Field htmlFor="rule-metric" label="메트릭 이름" required error={errors.metricName?.message} hint={!values.serviceKey && !values.serviceId ? '대상을 선택하면 수집된 메트릭이 목록에 표시됩니다' : null}>
                         <MetricNameInput {...props} id="rule-metric" />
                     </Field>
                 ) : (
@@ -314,10 +313,10 @@ function DurationField({ form, values }: StepProps) {
     return (
         <Field
             htmlFor="rule-duration"
-            label={noReport ? '보고가 없는 시간 (분)' : isEndpoint ? '연속 체크 횟수' : category === 'request' ? '평가 구간 (분)' : '지속 시간 (분)'}
+            label={noReport ? '수신이 없는 시간 (분)' : isEndpoint ? '연속 체크 횟수' : category === 'request' ? '평가 구간 (분)' : '지속 시간 (분)'}
             error={errors.duration?.message}
             // 범위는 입력하기 전에 보인다. 틀린 뒤의 오류로 처음 알게 하지 않는다.
-            hint={isEndpoint ? '1~20회 연속으로 맞으면 보냅니다' : noReport ? '2~60분' : '1~60분'}
+            hint={isEndpoint ? '조건을 1~20회 연속으로 충족하면 알림을 보냅니다' : noReport ? '2~60분' : '1~60분'}
         >
             <Input
                 id="rule-duration"
@@ -341,8 +340,8 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                 <div className="max-w-60"><DurationField {...props} /></div>
                 <p className="type-body text-text-muted">
                     {values.metric === 'no_report'
-                        ? '한 번 알리고, 다시 보고하면 복구를 알립니다. 한 번도 보고하지 않은 서버는 알리지 않습니다.'
-                        : '한 번 알리고, 다시 실행되면 복구를 알립니다. 처음부터 멈춰 있던 컨테이너와 정상 종료한 컨테이너(종료 코드 0)는 알리지 않습니다.'}
+                        ? '알림은 한 번만 보내고, 수신이 재개되면 복구 알림을 보냅니다. 데이터를 한 번도 보내지 않은 서버는 제외합니다.'
+                        : '알림은 한 번만 보내고, 정상으로 돌아오면 복구 알림을 보냅니다. 처음부터 멈춰 있던 컨테이너와 정상 종료한 컨테이너(종료 코드 0)는 제외합니다.'}
                 </p>
             </FormStep>
         );
@@ -375,7 +374,7 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
             {/* 메트릭 규칙은 수신 시점에 바로 비교하고 시리즈별 중복 억제로만 거른다(otlp_ingest evaluateOtelMetricAlerts).
                 지속 시간·쿨다운은 서버가 쓰지 않으므로 받지 않는다. */}
             {category === 'metric' ? (
-                <p className="type-body text-text-muted">수신할 때마다 평가합니다. 같은 시리즈는 일정 시간(기본 5분)에 한 번만 보냅니다.</p>
+                <p className="type-body text-text-muted">메트릭을 수신할 때마다 평가합니다. 같은 시리즈의 알림은 일정 시간(기본 5분)에 한 번만 보냅니다.</p>
             ) : (
                 // 권장값은 입력 바로 아래 8px이다: 채우는 값이 위 칸이라는 관계가 붙어 읽힌다.
                 <div className="-mt-2">
@@ -390,7 +389,7 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                 <Field
                     htmlFor="rule-cooldown"
                     label="쿨다운 (초)"
-                    hint="같은 규칙은 이 시간 안에 다시 보내지 않습니다"
+                    hint="같은 대상의 알림을 이 시간 동안 다시 보내지 않습니다"
                     error={errors.cooldown?.message}
                 >
                     {/* 숫자 칸은 위 줄의 숫자 칸(240px)과 같은 폭이다. 전체 폭(579px)이면 이 칸만 달랐다. */}
@@ -438,7 +437,7 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
 
             <Field
                 label="알림 채널"
-                hint={values.channelIds.length === 0 && channels.length > 0 ? '비우면 켜진 채널 전체로 보냅니다' : null}
+                hint={values.channelIds.length === 0 && channels.length > 0 ? '선택하지 않으면 켜진 채널 전체로 보냅니다' : null}
             >
                 <div role="group" aria-label="알림 채널" className="space-y-label">
                     <ChannelToggleList channels={channels} selectedIds={values.channelIds} onToggle={onToggleChannel} showType />
@@ -449,7 +448,7 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
             <Field
                 htmlFor="rule-message"
                 label="알림 메시지"
-                hint={`비우면 EveryUp이 만든 기본 문장을 보냅니다. 쓸 수 있는 변수: ${messageVariables(values.ruleCategory, metric).join(' ')}`}
+                hint={`비워 두면 기본 메시지를 보냅니다. 쓸 수 있는 변수: ${messageVariables(values.ruleCategory, metric).join(' ')}`}
             >
                 <Textarea
                     id="rule-message"
@@ -466,14 +465,14 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
 }
 
 /**
- * 업타임 규칙의 반복 알림(목업 "장애 확인·반복 알림"). 기본은 끔이라 접어 두고, 요약 줄이 지금 설정을 말한다.
+ * 업타임 규칙의 반복 알림(목업 "확인 처리·반복 알림"). 기본은 끔이라 접어 두고, 요약 줄이 지금 설정을 말한다.
  * 자원·API 요청 규칙은 쿨다운마다 다시 알리므로 칸이 없고, 확인하면 그 재발송이 멈춘다는 한 줄만 둔다.
  */
 function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
     const { errors } = form.formState;
     if (values.metric === 'no_report') return null;
     if (values.ruleCategory === 'resource' || values.ruleCategory === 'request') {
-        return <p className="type-caption text-text-muted">장애를 확인하면 복구될 때까지 쿨다운마다 다시 보내지 않습니다.</p>;
+        return <p className="type-caption text-text-muted">장애를 확인 처리하면 복구될 때까지 알림을 다시 보내지 않습니다.</p>;
     }
     if (values.ruleCategory !== 'endpoint') return null;
     const hasError = Boolean(values.repeatOn && (errors.repeatEvery || errors.repeatMax));
@@ -488,8 +487,8 @@ function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
     return (
         <Advanced title="반복 알림" summary={repeatSummary(repeatIntervalSec(values), values.repeatMax ?? 0)} hasError={hasError}>
             <label className="flex items-center gap-3 type-control text-text">
-                <Toggle checked={values.repeatOn} onChange={setRepeatOn} ariaLabel="확인될 때까지 다시 보내기" />
-                확인될 때까지 다시 보내기
+                <Toggle checked={values.repeatOn} onChange={setRepeatOn} ariaLabel="확인 처리할 때까지 다시 보내기" />
+                확인 처리할 때까지 다시 보내기
             </label>
             {values.repeatOn && (
                 <div className="grid grid-cols-1 @md:grid-cols-2 gap-3 items-start">
@@ -504,13 +503,13 @@ function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
                             </Select>
                         </div>
                     </Field>
-                    <Field htmlFor="rule-repeat-max" label="최대 횟수" hint="0~100회. 0이면 복구될 때까지" error={errors.repeatMax?.message}>
+                    <Field htmlFor="rule-repeat-max" label="최대 횟수" hint="0~100회. 0이면 횟수 제한 없음" error={errors.repeatMax?.message}>
                         <Input id="rule-repeat-max" type="number" invalid={!!errors.repeatMax}
                             {...form.register('repeatMax', numberField)} />
                     </Field>
                 </div>
             )}
-            <p className="type-caption text-text-muted">확인하거나 복구되면 멈춥니다. 같은 채널에 보내고, 알림을 끄는 점검 시간이 시작되어도 멈춥니다.</p>
+            <p className="type-caption text-text-muted">확인 처리하거나 복구되면 멈춥니다. 알림을 끄는 점검 시간이 시작될 때도 멈춥니다.</p>
         </Advanced>
     );
 }
@@ -545,7 +544,7 @@ export function RulePreview({ values, channels, customMessage, sentence }: {
                                 : <span className="type-control text-text-faint">규칙 이름 미입력</span>}
                         </div>
                         <p className="wrap-anywhere type-body text-text">
-                            {customMessage || <span className="text-text-muted">EveryUp이 만든 기본 문장</span>}
+                            {customMessage || <span className="text-text-muted">기본 메시지</span>}
                         </p>
                     </div>
                 </div>
@@ -554,8 +553,8 @@ export function RulePreview({ values, channels, customMessage, sentence }: {
                 <div>
                     <p className="type-label-sm text-text-muted mb-label">
                         {values.channelIds.length === 0
-                            ? `받는 채널: 켜진 채널 전체 ${delivered.length}개`
-                            : `받는 채널: ${delivered.length}개`}
+                            ? `알림 채널: 켜진 채널 전체 ${delivered.length}개`
+                            : `알림 채널: ${delivered.length}개`}
                     </p>
                     <div className="space-y-label">
                         {channels.length === 0 ? (
@@ -568,7 +567,7 @@ export function RulePreview({ values, channels, customMessage, sentence }: {
                             </div>
                         ))}
                         {delivered.length > 5 && (
-                            <p className="type-body text-text-muted">{`+${delivered.length - 5}개 더`}</p>
+                            <p className="type-body text-text-muted">{`외 ${delivered.length - 5}개`}</p>
                         )}
                     </div>
                 </div>

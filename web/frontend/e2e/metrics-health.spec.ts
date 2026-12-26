@@ -12,11 +12,11 @@ test('a breached metric leads a large grid and pins survive reload', async ({ pa
   await page.goto(detail);
   const cards = page.locator('[data-metrics-board] [data-layout-card]');
   await expect(cards).toHaveCount(22);
-  // 지표가 12개를 넘으면 검색창이 있다.
-  await expect(page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' })).toBeVisible();
-  // 이름순으로 맨 끝인 custom.19가 기준을 넘어 맨 앞이고, 카드의 상태 표지와 맨 위 상태 줄이 그 지표를 말한다.
+  // 메트릭이 12개를 넘으면 검색창이 있다.
+  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toBeVisible();
+  // 이름순으로 맨 끝인 custom.19가 기준을 넘어 맨 앞이고, 카드의 상태 표지와 맨 위 상태 줄이 그 메트릭을 말한다.
   await expect(cards.first().getByRole('heading')).toHaveText('Custom 19');
-  await expect(page.getByText('임계값 초과', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('기준 초과', { exact: true })).toHaveCount(1);
   await page.getByRole('link', { name: 'Custom 19', exact: true }).click();
   await expect(cards.first()).toBeFocused();
   await expect(page.getByRole('button', { name: / 고정$/ })).toHaveCount(0);
@@ -38,7 +38,7 @@ test('a breached metric leads a large grid and pins survive reload', async ({ pa
   const unpinned = page.getByRole('button', { name: 'Custom 03 고정', exact: true });
   await expect(unpinned).toHaveAttribute('aria-disabled', 'true');
   await unpinned.hover();
-  await expect(page.getByRole('tooltip')).toHaveText('지표는 4개까지 고정할 수 있습니다');
+  await expect(page.getByRole('tooltip')).toHaveText('메트릭은 4개까지 고정할 수 있습니다');
   await unpinned.click({ force: true });
   await expect(unpinned).toHaveAttribute('aria-pressed', 'false');
 });
@@ -47,7 +47,7 @@ test('duplicate names require an explicit type and unit and preserve them in the
   const state = await metricsFixture(page);
   state.names.push({ metricName: 'jvm.memory.used', metricType: 'gauge', unit: 'MB', lastAt: state.service.createdAt, conflicting: true });
   await page.goto(`${detail}?metric=jvm.memory.used`);
-  await expect(page.getByText('같은 이름의 타입·단위가 여러 개입니다. 조회할 지표를 선택하세요.')).toBeVisible();
+  await expect(page.getByText('이름이 같은 메트릭이 여러 개입니다. 타입과 단위를 보고 선택하세요.')).toBeVisible();
   await page.getByRole('button', { name: 'jvm.memory.used 현재 값 MB', exact: true }).click();
   await expect(page).toHaveURL(/metricUnit=MB/);
   await page.reload();
@@ -61,18 +61,18 @@ test('a new receipt does not disguise an old measurement and health failures sta
   const meta = page.getByLabel('메트릭 정보');
   await expect(meta.locator('time').first()).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
   await expect(meta.locator('time').nth(1)).toHaveAttribute('datetime', state.service.createdAt);
-  await expect(page.getByRole('dialog').getByText('측정 지연', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('측정 시각이 오래됨', { exact: true })).toBeVisible();
   // 새로고침은 대화 상자 뒤의 탭 줄에 있다.
   await page.keyboard.press('Escape');
   state.failures.add('/observed-services/metrics-service/otel-metrics/health');
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
-  await expect(page.getByRole('alert').filter({ hasText: '이전 상태를 표시합니다' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: '최신 메트릭 상태를 불러오지 못했습니다' })).toBeVisible();
   state.failures.clear();
-  await page.getByRole('button', { name: '목록 다시 시도', exact: true }).click();
-  await expect(page.getByText('메트릭 상태를 새로고침하지 못했습니다. 이전 상태를 표시합니다.')).toHaveCount(0);
+  await page.getByRole('button', { name: '상태 다시 불러오기', exact: true }).click();
+  await expect(page.getByText('최신 메트릭 상태를 불러오지 못했습니다')).toHaveCount(0);
 });
 
-// 기준을 넘은 지표가 있는 앱은 전체 보기에서 이름순보다 앞이고, 맨 위 상태 줄이 대상 이름과 지표를 말한다.
+// 기준을 넘은 메트릭이 있는 앱은 전체 보기에서 이름순보다 앞이고, 맨 위 상태 줄이 대상 이름과 메트릭을 말한다.
 test('the metrics tab puts the app with a breached metric first and names it', async ({ page }) => {
   const state = await metricsFixture(page);
   const fresh = new Date().toISOString();

@@ -3,7 +3,7 @@ import { API_URL } from './fixtures/ports';
 import { uptimeFixture } from './fixtures/uptime';
 
 // 같은 호스트 합치기(ADR 0012, 통합 3단계): Docker 서버도 다른 서버에 합친다. Docker Collector는 서버에 하나이고,
-// 호스트 지표를 두 번 모으게 되면 출처를 하나 고른다. 서버 구성은 src/mocks/SCENARIOS.md.
+// 인프라를 두 번 모으게 되면 출처를 하나 고른다. 서버 구성은 src/mocks/SCENARIOS.md.
 // mock은 쓰기를 메모리에 반영하지만 page.goto는 그 메모리를 버린다. 변경 뒤에는 앱 안에서 이동한다.
 const header = (page: Page) => page.locator('header', { has: page.getByRole('heading', { level: 1 }) });
 
@@ -32,8 +32,8 @@ test('a Docker server merges into a direct server, and its old address follows i
   await expect(prodServer).toBeDisabled();
   await expect(prodServer).toHaveAccessibleName(/Docker Collector가 이미 있습니다/);
   // staging-empty에는 인프라 리소스가 없어 고를 출처가 없다.
-  await expect(merge.getByRole('group', { name: '호스트 지표 출처' })).toHaveCount(0);
-  await merge.getByRole('button', { name: '합치기' }).click();
+  await expect(merge.getByRole('group', { name: '인프라를 수집할 Collector' })).toHaveCount(0);
+  await merge.getByRole('button', { name: '서버 합치기' }).click();
   await expect(merge).toHaveCount(0);
 
   // 합친 서버는 Docker Collector와 컨테이너를 가진다.
@@ -49,12 +49,12 @@ test('merging a Docker server next to an OpenTelemetry Collector asks which host
   await page.goto('./servers/server_mock_batch_host_01');
   const merge = await openMerge(page);
   await merge.getByRole('checkbox', { name: /^worker-cluster/ }).check();
-  const source = merge.getByRole('group', { name: '호스트 지표 출처' });
+  const source = merge.getByRole('group', { name: '인프라를 수집할 Collector' });
   await expect(source).toBeVisible();
-  const submit = merge.getByRole('button', { name: '합치기' });
+  const submit = merge.getByRole('button', { name: '서버 합치기' });
   // 고르지 않고 누르면 합치지 않고 출처를 고르라고 알린다(제출 버튼을 미리 끄지 않는다).
   await submit.click();
-  await expect(source).toHaveAccessibleDescription('호스트 지표를 받을 출처를 선택하세요.');
+  await expect(source).toHaveAccessibleDescription('인프라를 수집할 Collector를 선택하세요.');
   await expect(source.getByRole('radio', { name: /^Docker Collector/ })).toBeFocused();
   await source.getByRole('radio', { name: /^OpenTelemetry Collector/ }).check();
   await submit.click();
@@ -67,7 +67,7 @@ test('a Docker server cannot take another Docker server', async ({ page }) => {
   const merge = await openMerge(page);
   await expect(merge.getByRole('checkbox', { name: /^edge-node/ })).toBeDisabled();
   await expect(merge.getByRole('checkbox', { name: /^staging-empty/ })).toBeEnabled();
-  // 삭제는 Docker Collector 비활성화로 한다.
+  // 삭제는 Docker Collector 연결 해제로 한다.
   await page.keyboard.press('Escape');
 });
 
@@ -81,11 +81,11 @@ test.describe('against the API', () => {
     await page.goto('./');
     const suggestion = page.getByRole('region', { name: '같은 호스트로 보이는 서버' });
     await expect(suggestion).toContainText('web-01 (2)');
-    await suggestion.getByRole('button', { name: 'web-01에 web-01 (2) 합치기' }).click();
+    await suggestion.getByRole('button', { name: 'web-01에 web-01 (2) 서버 합치기' }).click();
     await expect(page).toHaveURL(/\/servers\/server-1$/);
     const merge = page.getByRole('dialog', { name: '다른 서버 합치기' });
     await expect(merge.getByRole('checkbox', { name: /^web-01 \(2\)/ })).toBeChecked();
-    await merge.getByRole('button', { name: '합치기' }).click();
+    await merge.getByRole('button', { name: '서버 합치기' }).click();
     await expect.poll(() => state.requests.find((request) => request.method === 'POST' && request.path === '/servers/docker-host/merge')?.body)
       .toEqual({ targetServerId: 'server-1' });
 

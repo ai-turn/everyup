@@ -174,7 +174,7 @@ describe('a target that no longer fits', () => {
             const unset = values({ ...patch, targetUnset: true });
             expect(issuesOf(unset)).toEqual({ serviceKey: '대상을 선택하세요' });
             expect(formTargetLabel(unset, names)).toBe('대상 선택 필요');
-            expect(previewSentence(unset, formTargetLabel(unset, names), [])).toBe('대상을 고르면 조건이 여기에 보입니다.');
+            expect(previewSentence(unset, formTargetLabel(unset, names), [])).toBe('대상을 선택하면 조건이 여기에 표시됩니다.');
             expect(issuesOf(values(patch))).toEqual({});
         }
         expect(payloadOf(values())).not.toHaveProperty('targetUnset');
@@ -198,17 +198,17 @@ describe('previewSentence', () => {
         expect(previewSentence(values({ ruleCategory: 'metric', metric: 'otel_metric', metricName: 'q', threshold: null }), 'T', [channel('a')]))
             .toBe('T에서 q 임계값 이상이면 수신 즉시 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(previewSentence(values({ ruleCategory: 'log', metric: 'log_level', threshold: 3 }), 'T', []))
-            .toBe('T에서 로그 레벨 warn 이상이면 수신 즉시 등록된 채널이 없어 보내지 않습니다.');
+            .toBe('T에서 로그 레벨 warn 이상이면 수신 즉시 등록된 채널이 없어 알림을 보내지 않습니다.');
     });
 
     it('says nothing is sent when every channel is off', () => {
-        expect(previewSentence(values(), 'T', [channel('a', false)])).toContain('켜진 채널이 없어 보내지 않습니다');
-        expect(previewSentence(values({ ruleCategory: 'request', metric: 'error_rate' }), '대상 선택 필요', [])).toBe('대상을 고르면 조건이 여기에 보입니다.');
+        expect(previewSentence(values(), 'T', [channel('a', false)])).toContain('켜진 채널이 없어 알림을 보내지 않습니다');
+        expect(previewSentence(values({ ruleCategory: 'request', metric: 'error_rate' }), '대상 선택 필요', [])).toBe('대상을 선택하면 조건이 여기에 표시됩니다.');
     });
 
     it('names a single selected channel', () => {
         expect(previewSentence(values({ channelIds: ['a'] }), 'T', [channel('a'), channel('b')]))
-            .toBe('T에서 HTTP 상태 400 이상인 체크가 1회 연속이면 채널 1개(ch-a)로 경고 알림을 보냅니다.');
+            .toBe('T에서 HTTP 상태 400 이상인 체크가 나오면 채널 1개(ch-a)로 경고 알림을 보냅니다.');
     });
 });
 
@@ -217,8 +217,8 @@ describe('outage metrics', () => {
     const down = values({ metric: 'container_down', operator: 'gte', threshold: 1, duration: 3 });
 
     it('says what they watch and for how long', () => {
-        expect(previewSentence(noReport, formTargetLabel(noReport, noNames), [channel('a')])).toBe('모든 서버에서 5분 동안 보고가 없으면 켜진 채널 전체로 경고 알림을 보냅니다.');
-        expect(previewSentence(down, formTargetLabel(down, noNames), [channel('a')])).toBe('모든 컨테이너에서 장애가 체크 3회 연속이면 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(previewSentence(noReport, formTargetLabel(noReport, noNames), [channel('a')])).toBe('모든 서버에서 5분 동안 데이터 수신이 없으면 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(previewSentence(down, formTargetLabel(down, noNames), [channel('a')])).toBe('모든 컨테이너에서 장애가 3회 연속 확인되면 켜진 채널 전체로 경고 알림을 보냅니다.');
         expect(issuesOf({ ...noReport, duration: 1 })).toMatchObject({ duration: '2~60 사이로 입력하세요' });
     });
 
@@ -241,7 +241,7 @@ describe('thresholdUnit', () => {
 
 describe('formTargetLabel', () => {
     it('falls back to the whole-scope label, except for request rules which need a target', () => {
-        expect(formTargetLabel(values({ ruleCategory: 'resource' }), noNames)).toBe('전체 인프라');
+        expect(formTargetLabel(values({ ruleCategory: 'resource' }), noNames)).toBe('모든 서버');
         expect(formTargetLabel(values({ ruleCategory: 'request' }), noNames)).toBe('대상 선택 필요');
     });
 

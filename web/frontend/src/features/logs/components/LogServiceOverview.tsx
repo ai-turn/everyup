@@ -161,8 +161,8 @@ function PatternCell({ pattern, row, windowStart, returnTo }: LogPatternRow & { 
     <p className="mt-intra flex flex-wrap gap-x-3 type-caption text-text-muted">
       <span><RowName row={row} wrap /></span>
       {row.serverName && row.serverName !== row.name && <span>서버 {row.serverName}</span>}
-      <span className="whitespace-nowrap">마지막 {ago(pattern.lastSeen)}</span>
-      <span className="whitespace-nowrap">{isNew && '신규 · '}처음 {ago(pattern.firstSeen)}</span>
+      <span className="whitespace-nowrap">마지막 발생 {ago(pattern.lastSeen)}</span>
+      <span className="whitespace-nowrap">{isNew && '신규 · '}첫 발생 {ago(pattern.firstSeen)}</span>
     </p>
   </>;
 }
@@ -211,7 +211,7 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
         // 집계 방식(숫자·ID만 다른 메시지는 하나로 센다)은 제목의 툴팁 대신 메타의 기간만 둔다(G안: 설명 문장을 두지 않는다).
         <Section title="자주 발생한 오류·경고" meta={patterns?.length === 50 ? '최근 24시간 · 상위 50개' : '최근 24시간'}>
           {patterns === null ? (
-            <LoadErrorBanner title="반복 패턴을 불러오지 못했습니다" retryLabel="패턴 다시 시도" onRetry={onRetryPatterns} />
+            <LoadErrorBanner title="자주 발생한 오류·경고를 불러오지 못했습니다" retryLabel="패턴 다시 불러오기" onRetry={onRetryPatterns} />
           ) : (
             <ResourceTable rows={shownPatterns ?? []} rowKey={({ row, pattern }) => `${row.key}|${pattern.fingerprint}`}
               ariaLabel="자주 발생한 오류·경고" columns={[

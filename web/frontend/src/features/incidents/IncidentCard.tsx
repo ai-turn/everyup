@@ -9,7 +9,7 @@ import { alertSummary } from './ackText';
 import { IncidentEventList } from './IncidentTimeline';
 import { useIncidentEvents } from './useIncidentEvents';
 
-/** 장애 카드의 한 칸: 라벨 아래 값. `narrow`는 짧은 값(맡은 사람, 재시작)이라 자리를 적게 쓴다. 자리가 모자라면 다음 줄로 간다. */
+/** 장애 카드의 한 칸: 라벨 아래 값. `narrow`는 짧은 값(담당자, 재시작)이라 자리를 적게 쓴다. 자리가 모자라면 다음 줄로 간다. */
 export function IncidentCell({ label, narrow = false, children }: { label: string; narrow?: boolean; children: ReactNode }) {
   return (
     <div className={`flex min-w-0 flex-col items-start gap-label ${narrow ? 'flex-[1_1_7rem]' : 'flex-[2_1_12rem]'}`}>
@@ -51,12 +51,12 @@ export function IncidentCard({ durationSec, startedAt, cause, cells, action, chi
   );
 }
 
-/** 업타임 모니터의 장애 카드: 알림(언제, 어느 채널로, 반복), 맡은 사람, 그리고 펼치는 기록. */
+/** 업타임 모니터의 장애 카드: 알림(언제, 어느 채널로, 반복), 담당자, 그리고 펼치는 기록. */
 export function MonitorIncidentCard({ incident, cause, ack, ackActionHost, onAckChange, reloadKey }: {
   incident: TimelineIncident & { id: number };
   cause?: string;
   ack?: Acknowledgement;
-  /** `장애 확인` 버튼이 놓이는 머리말의 자리 */
+  /** `확인 처리` 버튼이 놓이는 머리말의 자리 */
   ackActionHost: HTMLElement | null;
   onAckChange: (ack?: Acknowledgement) => void;
   reloadKey: string;
@@ -73,14 +73,14 @@ export function MonitorIncidentCard({ incident, cause, ack, ackActionHost, onAck
             {(alerts.sent || alerts.failed.length === 0) && <span className="block tabular-nums">{alerts.sent ?? '보낸 알림 없음'}</span>}
             {alerts.failed.length > 0 && (
               <span className="flex items-start gap-1.5 text-attn-text">
-                <span className="flex h-5 shrink-0 items-center"><StatusShape tone="warn" size={8} /></span>보내지 못함: {alerts.failed.join(', ')}
+                <span className="flex h-5 shrink-0 items-center"><StatusShape tone="warn" size={8} /></span>발송 실패: {alerts.failed.join(', ')}
               </span>
             )}
             {alerts.detail && <span className="mt-intra block type-caption-stack text-text-muted">{alerts.detail}</span>}
           </> : error ? <LoadErrorBanner inline title="알림 기록을 불러오지 못했습니다" retrying={retrying} onRetry={retry} />
             : <Skeleton className="h-10 w-40 rounded" label="알림 기록을 불러오는 중…" />}
         </IncidentCell>
-        <IncidentCell label="맡은 사람" narrow>
+        <IncidentCell label="담당자" narrow>
           <AckControl cell incidentId={incident.id} ack={ack} actionHost={ackActionHost} actionSize="sm" onChange={onAckChange} />
         </IncidentCell>
       </>}

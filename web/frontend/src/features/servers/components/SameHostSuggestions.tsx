@@ -11,7 +11,7 @@ import { sameHostPairs, type ServerRow } from '../serverStatus';
 const pairKey = (dockerServerId: string, serverId: string) => `${dockerServerId}:${serverId}`;
 
 /**
- * 개요의 같은 호스트 제안(ADR 0012). 이름이 같은 Docker 서버와 직접 연결 서버를 보이고, `합치기`는 직접 연결 서버의 화면에서
+ * 개요의 같은 호스트 제안(ADR 0012). 이름이 같은 Docker 서버와 직접 연결 서버를 보이고, `서버 합치기`는 직접 연결 서버의 화면에서
  * Docker 서버를 고른 합치기 창을 연다. 확인 없이 합치지 않는다. `다른 호스트`는 서버에 기록되어 모든 사용자에게 다시 보이지 않는다.
  * 기록을 불러오지 못하면 제안을 모두 보인다(답을 모르는 쌍을 숨기지 않는다). 제안이 없으면 아무것도 그리지 않는다.
  */
@@ -54,7 +54,7 @@ export function SameHostSuggestions({ rows }: { rows: ServerRow[] }) {
     try {
       await api.dismissSameHost({ dockerServerId, serverId });
       setDismissed((current) => new Set(current).add(key));
-      toast.success('이 제안을 모든 사용자에게서 숨겼습니다');
+      toast.success('이 제안을 숨겼습니다. 다른 사용자에게도 표시되지 않습니다.');
       setFocusAfterDismiss(keys[index + 1] ?? keys[index - 1] ?? null);
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -64,8 +64,8 @@ export function SameHostSuggestions({ rows }: { rows: ServerRow[] }) {
   };
 
   return (
-    <Section label="같은 호스트로 보이는 서버" title="같은 호스트 후보"
-      description="이름이 같은 서버입니다. 같은 호스트라면 합쳐서 한 서버에서 보세요.">
+    <Section label="같은 호스트로 보이는 서버" title="같은 호스트로 보이는 서버"
+      description="이름이 같은 서버입니다. 같은 호스트라면 하나로 합치세요.">
       <ul ref={listRef} className="space-y-label">
         {pairs.map(({ docker, direct }) => {
           const key = pairKey(docker.server.id, direct.server.id);
@@ -80,8 +80,8 @@ export function SameHostSuggestions({ rows }: { rows: ServerRow[] }) {
               </p>
               <div className="flex gap-2">
                 {/* 이름은 보이는 글자를 포함하고 방향을 말로 한다(`→`는 읽히지 않는다). */}
-                <Button variant="secondary" size="sm" data-merge={key} aria-label={`${direct.server.name}에 ${docker.server.name} 합치기`}
-                  onClick={() => navigate(serverPath(direct.server.id), { state: { mergeFrom: docker.server.id } })}>합치기</Button>
+                <Button variant="secondary" size="sm" data-merge={key} aria-label={`${direct.server.name}에 ${docker.server.name} 서버 합치기`}
+                  onClick={() => navigate(serverPath(direct.server.id), { state: { mergeFrom: docker.server.id } })}>서버 합치기</Button>
                 <Button variant="quiet" size="sm" aria-label={`다른 호스트로 표시: ${docker.server.name}, ${direct.server.name}`} loading={dismissing === key}
                   onClick={() => void dismiss(docker.server.id, direct.server.id)}>다른 호스트</Button>
               </div>

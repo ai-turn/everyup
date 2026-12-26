@@ -10,8 +10,8 @@ import { linkCopy, loginInfoCopy } from './userDisplay';
 import { UserPlus } from 'lucide-react';
 
 const METHODS: { value: InviteInput['method']; title: string; description: string }[] = [
-  { value: 'link', title: '초대 링크(권장)', description: '받는 사람이 비밀번호를 정합니다. 72시간 동안 한 번만 쓸 수 있습니다.' },
-  { value: 'password', title: '임시 비밀번호', description: '만든 비밀번호를 전달합니다. 첫 로그인 때 바꿔야 합니다.' },
+  { value: 'link', title: '초대 링크(권장)', description: '받는 사람이 비밀번호를 설정합니다. 링크는 72시간 동안 한 번만 쓸 수 있습니다.' },
+  { value: 'password', title: '임시 비밀번호', description: '자동으로 만든 비밀번호를 전달합니다. 첫 로그인 때 변경해야 합니다.' },
 ];
 
 const EMPTY: InviteInput = { name: '', username: '', role: 'viewer', method: 'link' };
@@ -48,7 +48,7 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
   const emailProblem = (username: string) => {
     if (!username) return '이메일을 입력하세요';
     // 서버는 #이 든 로그인 ID를 받지 않는다(handlers/users.go). 보내기 전에 칸에서 알린다.
-    if (username.includes('#')) return '#이 없는 이메일을 입력하세요';
+    if (username.includes('#')) return '이메일에는 #을 쓸 수 없습니다';
     // 형식은 이 창만 본다: 서버와 로그인은 `admin` 같은 ID를 계속 받는다.
     return emailInput()?.validity.typeMismatch ? '이메일 주소를 확인하세요' : undefined;
   };
@@ -82,7 +82,7 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
     ? <><Button variant="secondary" onClick={closeResult}>닫기</Button><SecretCopyButton value={secret.text} label={secret.label} onCopied={key.markCopied} /></>
     : <>
       <Button type="button" variant="secondary" onClick={close} disabled={saving}>취소</Button>
-      <Button type="submit" loading={saving}><UserPlus />초대</Button>
+      <Button type="submit" loading={saving}><UserPlus />사용자 초대</Button>
     </>;
 
   const name = result?.user.name;
@@ -96,14 +96,14 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
           {result.link ? <>
             <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 링크를 전달하세요.</p>
             <LinkBox link={result.link} onCopied={key.markCopied} />
-            <p className="type-caption-stack text-text-muted">링크를 잃어버리면 목록의 메뉴에서 다시 만드세요.</p>
+            <p className="type-caption-stack text-text-muted">링크를 잃어버리면 사용자 목록의 메뉴에서 다시 만드세요.</p>
           </> : <>
-            <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 로그인 정보를 전달하세요. 임시 비밀번호는 지금만 보입니다.</p>
+            <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 로그인 정보를 전달하세요. 이 창을 닫으면 임시 비밀번호를 다시 볼 수 없습니다.</p>
             <div className="space-y-label">
               {secret?.localOnly && <LocalOnlyNote />}
               <SecretBox value={secret?.text ?? ''} label="로그인 정보" toastMessage="로그인 정보를 복사했습니다" onCopied={key.markCopied} copyable={false} />
             </div>
-            <p className="type-caption-stack text-text-muted">첫 로그인 때 새 비밀번호로 바꾸게 됩니다. 잊으면 목록의 메뉴에서 재설정 링크를 만드세요.</p>
+            <p className="type-caption-stack text-text-muted">첫 로그인 때 비밀번호를 변경해야 합니다. 비밀번호를 잊으면 사용자 목록의 메뉴에서 재설정 링크를 만드세요.</p>
           </>}
         </section>
       ) : (

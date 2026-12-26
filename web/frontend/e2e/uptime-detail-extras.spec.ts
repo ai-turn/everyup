@@ -51,11 +51,11 @@ test('certificate expiry and expected status show in the header, and the status 
   const cert = page.locator('[data-layout-card]').filter({ hasText: '인증서 만료' });
   await expect(cert).toContainText('5일 남음');
   await expect(cert).toContainText('확인 필요');
-  await expect(page.locator('#main-content header').first()).toContainText('기대 상태 코드 200 · 키워드 있어야 함');
+  await expect(page.locator('#main-content header').first()).toContainText('성공 상태 코드 200 · 키워드 포함');
   await expect(cert.locator('.text-attn-text')).toHaveText('5');
   await page.getByRole('button', { name: '수정', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 수정' });
-  const expected = dialog.getByRole('spinbutton', { name: '기대 상태 코드' });
+  const expected = dialog.getByRole('spinbutton', { name: '성공 상태 코드' });
   await expect(expected).toHaveValue('200');
   await expected.fill('204');
   await dialog.getByRole('button', { name: '저장', exact: true }).click();
@@ -68,10 +68,10 @@ test('port monitors have no expected status field or header entry', async ({ pag
   await uptimeFixture(page);
   await page.goto('./servers/server-1/monitors/tcp-monitor');
   const header = page.locator('#main-content header').first();
-  await expect(header).toContainText('포트 · 확인 주기');
-  await expect(header).not.toContainText('기대 상태 코드');
+  await expect(header).toContainText('포트 · 체크 주기');
+  await expect(header).not.toContainText('성공 상태 코드');
   await page.getByRole('button', { name: '수정', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '업타임 모니터 수정' }).getByRole('spinbutton', { name: '기대 상태 코드' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: '업타임 모니터 수정' }).getByRole('spinbutton', { name: '성공 상태 코드' })).toHaveCount(0);
 });
 
 test('a failed outage history or 30-day summary says so in place instead of looking like a clean record', async ({ page }) => {

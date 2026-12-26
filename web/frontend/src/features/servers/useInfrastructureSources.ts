@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ConnectedAgent } from '../../services/api';
 
 /**
- * 서버의 호스트 지표 출처(서버당 하나, ADR 0012). 연결 대화 상자가 다른 출처가 이미 있는지 보고 하나를 고르게 할 때 쓴다.
+ * 서버의 인프라 출처(서버당 하나, ADR 0012). 연결 대화 상자가 다른 출처가 이미 있는지 보고 하나를 고르게 할 때 쓴다.
  * 불러오는 중이거나 실패하면 undefined다: 그때는 묻지 않고 백엔드의 거절(409 INFRASTRUCTURE_SOURCE_REQUIRED)에 맡긴다.
  */
 
@@ -33,6 +33,6 @@ export function useServerDockerCollector(serverId: string): ConnectedAgent | nul
   return found?.serverId === serverId ? found.agent : undefined;
 }
 
-/** Docker Collector가 호스트 지표를 모으는가(프로필이 비어 있으면 모두 모은다). */
+/** Docker Collector가 인프라를 수집하는가(프로필이 비어 있으면 모두 모은다). */
 export const collectsHostMetrics = (agent: Pick<ConnectedAgent, 'profile'>) =>
   !agent.profile?.capabilities.length || agent.profile.capabilities.includes('infrastructure');

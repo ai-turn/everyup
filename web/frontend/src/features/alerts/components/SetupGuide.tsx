@@ -16,14 +16,14 @@ const GUIDE_TITLES: Record<SetupGuideProps['type'], string> = {
 // 따옴표 안은 그 서비스 화면의 메뉴·버튼 이름 그대로다(Discord 한국어 화면의 `웹후크`). 그 밖의 설명은 `Webhook`이다.
 const GUIDE_STEPS: Record<SetupGuideProps['type'], string[]> = {
     telegram: [
-        '텔레그램에서 @BotFather를 검색하세요',
+        'Telegram에서 @BotFather를 검색하세요',
         '/newbot 명령어를 보내고 안내에 따라 봇을 만드세요',
         'BotFather가 준 Bot Token을 복사하세요',
-        '봇에게 아무 메시지를 보낸 뒤 https://api.telegram.org/bot<TOKEN>/getUpdates 에 접속해 채팅 ID를 확인하세요',
+        '봇에게 아무 메시지나 보낸 뒤 https://api.telegram.org/bot<TOKEN>/getUpdates 에 접속해 채팅 ID를 확인하세요',
     ],
     discord: [
-        '디스코드 서버 설정 → 연동 → 웹후크로 이동하세요',
-        '“새 웹후크”를 누르고 보낼 채널을 선택한 뒤 이름을 정하세요',
+        'Discord 서버 설정 → 연동 → 웹후크로 이동하세요',
+        '“새 웹후크”를 누르고 알림을 보낼 채널을 선택한 뒤 이름을 입력하세요',
         '“웹후크 URL 복사”를 눌러 위 입력란에 붙여 넣으세요',
     ],
     slack: [

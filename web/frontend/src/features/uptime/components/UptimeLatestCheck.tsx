@@ -39,7 +39,7 @@ export function UptimeLatestCheck({ monitor, metrics, resultHidden }: { monitor:
         </span>
       )}
       {next && (
-        <Tooltip content={`${formatFullDateTime(next.deadline)}까지 오지 않으면 장애로 기록합니다`} focusable>
+        <Tooltip content={`${formatFullDateTime(next.deadline)}까지 신호가 오지 않으면 장애로 기록합니다`} focusable>
           {/* 늦어지면 지난 시각이 그대로 보인다. 유예 시간이 지나면 상태가 장애로 바뀐다. */}
           <span className="tabular-nums">다음 신호 {formatWhen(next.expected)}</span>
         </Tooltip>

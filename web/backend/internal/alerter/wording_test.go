@@ -71,13 +71,13 @@ func TestChannels_SayTheSame(t *testing.T) {
 			"🔴", red, "[심각] docker-host / orders-api", "최근 5분의 오류율이 12.0%입니다", "5% 초과", history, "https://up.example.com/incidents/b-7?ack=1"},
 		{"error rate recovery", Notification{AlertType: AlertTypeApiRequest, ServiceID: "a1", ServiceName: "orders-api", ServerName: "docker-host", Severity: "info", Recovered: true,
 			Message: requestSentence("error_rate", 1.2, 5*time.Minute, true), Criterion: errorRate, AckID: "b-7"},
-			"✅", green, "[복구] docker-host / orders-api", "오류율이 1.2%로 돌아왔습니다", "5% 초과", history, ""},
+			"✅", green, "[복구] docker-host / orders-api", "오류율이 정상으로 돌아왔습니다(1.2%)", "5% 초과", history, ""},
 		{"latency", Notification{AlertType: AlertTypeApiRequest, ServiceName: "orders-api", Severity: "warning",
 			Message: requestSentence("latency_p95", 820, 5*time.Minute, false), Criterion: rule("request", "latency_p95", "gte", 800, 5)},
 			"🟡", yellow, "[경고] orders-api", "최근 5분의 응답 시간 p95가 820ms입니다", "800ms 이상", history, ""},
 		{"API status", Notification{AlertType: AlertTypeApiRequest, ServiceID: "a1", ServiceName: "order_api*", ServerName: "docker_host", Severity: "critical",
 			Message: apiRequestSentence("GET", "/orders", 500, 120), Criterion: rule("log", "api_status_code", "gte", 500, 1)},
-			"🔴", red, "[심각] docker_host / order_api*", "GET /orders → 500(120ms)", "500 이상", history, ""},
+			"🔴", red, "[심각] docker_host / order_api*", "GET /orders → 500(120ms)", "API 상태 코드 500 이상", history, ""},
 		{"metric", Notification{AlertType: AlertTypeOtelMetric, ServiceName: "orders-api", ServerName: "docker-host", Metric: "http.server.errors", Severity: "warning",
 			Message: "http.server.errors 값이 12건입니다", Criterion: "10.5건 초과"},
 			"🟡", yellow, "[경고] docker-host / orders-api", "http.server.errors 값이 12건입니다", "10.5건 초과", history, ""},
@@ -86,21 +86,21 @@ func TestChannels_SayTheSame(t *testing.T) {
 			"🔴", red, "[심각] docker-host", "메모리 사용률이 91.2%입니다", "3분 동안 85% 초과", "https://up.example.com/infrastructure/h1", ""},
 		{"memory recovery", Notification{AlertType: AlertTypeResource, HostID: "h1", HostName: "docker-host", Severity: "info", Recovered: true,
 			Message: usageSentence("memory", 72, true), Criterion: memory},
-			"✅", green, "[복구] docker-host", "메모리 사용률이 72.0%로 돌아왔습니다", "3분 동안 85% 초과", "https://up.example.com/infrastructure/h1", ""},
+			"✅", green, "[복구] docker-host", "메모리 사용률이 정상으로 돌아왔습니다(72.0%)", "3분 동안 85% 초과", "https://up.example.com/infrastructure/h1", ""},
 		{"no report", Notification{AlertType: AlertTypeResource, HostID: "h1", HostName: "docker-host", Severity: "critical",
 			Message: noReportSentence(5, "Docker Collector", false), Criterion: rule("resource", "no_report", "gte", 1, 5)},
-			"🔴", red, "[심각] docker-host", "5분째 보고가 없습니다(Docker Collector)", "", "https://up.example.com/infrastructure/h1", ""},
+			"🔴", red, "[심각] docker-host", "5분째 데이터가 수신되지 않습니다(Docker Collector)", "", "https://up.example.com/infrastructure/h1", ""},
 		{"container stopped", Notification{AlertType: AlertTypeEndpoint, ServiceID: "a1/web", ServiceName: "web", ServerName: "docker-host", Severity: "critical",
 			Message: uptimeSentence("container_down", 1, true, "Exited (137) 5 seconds ago"), Criterion: rule("service", "container_down", "gte", 1, 3)},
 			"🔴", red, "[심각] docker-host / web", "컨테이너가 멈췄습니다: Exited (137) 5 seconds ago", "", "https://up.example.com/services/a1/web", ""},
 		{"HTTP status", Notification{AlertType: AlertTypeEndpoint, ServiceID: "m1", ServiceName: "결제 API", ServerName: "prod", Severity: "critical",
 			Message: uptimeSentence("http_status", 500, true, "HTTP 500: 서버 오류 응답입니다"), Criterion: rule("service", "http_status", "gte", 400, 3), AckID: "12"},
-			"🔴", red, "[심각] prod / 결제 API", "HTTP 500 응답을 받았습니다", "3회 연속 400 이상", "https://up.example.com/uptime/m1", "https://up.example.com/incidents/12?ack=1"},
+			"🔴", red, "[심각] prod / 결제 API", "HTTP 500 응답을 받았습니다", "3회 연속 HTTP 상태 400 이상", "https://up.example.com/uptime/m1", "https://up.example.com/incidents/12?ack=1"},
 		{"certificate", Notification{AlertType: AlertTypeEndpoint, ServiceID: "m1", ServiceName: "결제 API", Severity: "warning",
 			Message: uptimeSentence("cert_days_left", 14, true, ""), Criterion: rule("service", "cert_days_left", "lte", 14, 1)},
 			"🟡", yellow, "[경고] 결제 API", "TLS 인증서가 14일 뒤에 만료됩니다", "14일 이하", "https://up.example.com/uptime/m1", ""},
 		{"acknowledged", ackNotice(Notification{AlertType: AlertTypeEndpoint, ServiceID: "m1", ServiceName: "결제 API", Severity: "critical", Criterion: "400 이상", AckID: "12"}, "박지호", "", at),
-			"ℹ️", blue, "[정보] 결제 API", "박지호가 확인했습니다", "", "https://up.example.com/uptime/m1", ""},
+			"ℹ️", blue, "[정보] 결제 API", "박지호 님이 장애를 확인 처리했습니다", "", "https://up.example.com/uptime/m1", ""},
 		{"error log", Notification{AlertType: AlertTypeLog, ServiceID: "a1:web", ServiceName: "web", ServerName: "docker-host", LogLevel: "error", Severity: "critical",
 			Message: "<!channel> a_b *c* & done", Metadata: map[string]interface{}{"secretish": "x"}},
 			"🔴", red, "[error 로그] docker-host / web", "<!channel> a_b *c* & done", "", history, ""},
@@ -118,7 +118,7 @@ func TestChannels_SayTheSame(t *testing.T) {
 			}
 			tail += when + "\nEveryUp에서 보기: " + tc.link
 			if tc.ack != "" {
-				tail += "\n확인하기: " + tc.ack
+				tail += "\n확인 처리: " + tc.ack
 			}
 			send := func(p AlertProvider) string {
 				t.Helper()
@@ -173,7 +173,7 @@ func TestChannels_SayTheSame(t *testing.T) {
 			}
 			rest := strings.TrimPrefix(tail, "\n\n")
 			rest = strings.Replace(rest, "EveryUp에서 보기: "+tc.link, "<"+tc.link+"|EveryUp에서 보기>", 1)
-			rest = strings.Replace(rest, "확인하기: "+tc.ack, "<"+tc.ack+"|확인하기>", 1)
+			rest = strings.Replace(rest, "확인 처리: "+tc.ack, "<"+tc.ack+"|확인 처리>", 1)
 			if att["color"] != fmt.Sprintf("#%06x", tc.color) || sections[0] != tc.emoji+" *"+tc.title+"*" || sections[2] != rest {
 				t.Errorf("slack: %v", raw)
 			}
@@ -205,22 +205,22 @@ func TestChannels_SayTheSame(t *testing.T) {
 
 func TestSentences(t *testing.T) {
 	for want, got := range map[string]string{
-		"컨테이너가 상태 확인에 실패했습니다: Up 5 minutes (unhealthy)": uptimeSentence("container_down", 1, true, "Up 5 minutes (unhealthy)"),
-		"컨테이너 상태가 비정상입니다: Up 5 minutes (Paused)": uptimeSentence("container_down", 1, true, "Up 5 minutes (Paused)"),
-		"체크에 실패했습니다":                                uptimeSentence("http_status", 999, false, ""),
-		"체크에 실패했습니다(시간 초과: 5000ms 안에 응답이 없습니다)":     uptimeSentence("http_status", 999, false, "시간 초과: 5000ms 안에 응답이 없습니다"),
-		"응답 시간이 3200ms입니다":                          uptimeSentence("response_time", 3200, true, ""),
-		"TLS 인증서가 오늘 만료됩니다":                         uptimeSentence("cert_days_left", 0, true, ""),
-		"TLS 인증서가 만료됐습니다":                           uptimeSentence("cert_days_left", -2, true, ""),
-		"정상으로 돌아왔습니다(HTTP 200)":                     uptimeRecoverySentence("http_status", 200, 200, ""),
-		"정상으로 돌아왔습니다":                               uptimeRecoverySentence("http_status", 200, 0, ""),
-		"응답 시간이 1200ms로 돌아왔습니다":                     uptimeRecoverySentence("response_time", 1200, 200, ""),
-		"TLS 인증서가 갱신됐습니다(90일 남음)":                   uptimeRecoverySentence("cert_days_left", 90, 200, ""),
-		"컨테이너가 정상으로 돌아왔습니다":                         uptimeRecoverySentence("container_down", 0, 0, ""),
-		"컨테이너가 종료됐습니다(종료 코드 0)":                     uptimeRecoverySentence("container_down", 0, 0, "Exited (0) 5 seconds ago"),
-		"다시 보고하고 있습니다(Docker Collector)":            noReportSentence(0, "Docker Collector", true),
-		"응답 시간 p99가 410ms로 돌아왔습니다":                  requestSentence("latency_p99", 410, time.Minute, true),
-		"GET /orders → 500":                         apiRequestSentence("GET", "/orders", 500, 0),
+		"컨테이너 healthcheck에 실패했습니다: Up 5 minutes (unhealthy)": uptimeSentence("container_down", 1, true, "Up 5 minutes (unhealthy)"),
+		"컨테이너 상태가 비정상입니다: Up 5 minutes (Paused)":             uptimeSentence("container_down", 1, true, "Up 5 minutes (Paused)"),
+		"체크에 실패했습니다":                                         uptimeSentence("http_status", 999, false, ""),
+		"시간 초과: 5000ms 안에 응답이 없습니다":                          uptimeSentence("http_status", 999, false, "시간 초과: 5000ms 안에 응답이 없습니다"),
+		"응답 시간이 3200ms입니다":                                   uptimeSentence("response_time", 3200, true, ""),
+		"TLS 인증서가 오늘 만료됩니다":                                  uptimeSentence("cert_days_left", 0, true, ""),
+		"TLS 인증서가 만료됐습니다":                                    uptimeSentence("cert_days_left", -2, true, ""),
+		"정상으로 돌아왔습니다(HTTP 200)":                              uptimeRecoverySentence("http_status", 200, 200, ""),
+		"정상으로 돌아왔습니다":                                        uptimeRecoverySentence("http_status", 200, 0, ""),
+		"응답 시간이 정상으로 돌아왔습니다(1200ms)":                         uptimeRecoverySentence("response_time", 1200, 200, ""),
+		"TLS 인증서가 갱신됐습니다(90일 남음)":                            uptimeRecoverySentence("cert_days_left", 90, 200, ""),
+		"컨테이너가 정상으로 돌아왔습니다":                                  uptimeRecoverySentence("container_down", 0, 0, ""),
+		"컨테이너가 정상 종료됐습니다(종료 코드 0)":                           uptimeRecoverySentence("container_down", 0, 0, "Exited (0) 5 seconds ago"),
+		"데이터 수신이 재개됐습니다(Docker Collector)":                   noReportSentence(0, "Docker Collector", true),
+		"응답 시간 p99가 정상으로 돌아왔습니다(410ms)":                      requestSentence("latency_p99", 410, time.Minute, true),
+		"GET /orders → 500":                                  apiRequestSentence("GET", "/orders", 500, 0),
 	} {
 		if got != want {
 			t.Errorf("%q, want %q", got, want)
@@ -267,11 +267,11 @@ func TestServiceRuleEvaluator_FailureTheCodeDoesNotExplain(t *testing.T) {
 	e := NewServiceRuleEvaluator(NewManager())
 	e.SetDispatch(func(n Notification, _ []string) { sent = append(sent, n) })
 	for _, code := range []int{301, 500} {
-		e.Evaluate(time.Now(), id, "web", code, 10, false, nil, "HTTP 301: 기대한 상태 코드는 200입니다")
+		e.Evaluate(time.Now(), id, "web", code, 10, false, nil, "HTTP 301: 성공 상태 코드(200)가 아닙니다")
 		e.Evaluate(time.Now(), id, "web", 200, 10, true, nil, "")
 	}
-	if len(sent) != 4 || sent[0].Message != "체크에 실패했습니다(HTTP 301: 기대한 상태 코드는 200입니다)" || sent[0].Criterion != "" ||
-		sent[2].Message != "HTTP 500 응답을 받았습니다" || sent[2].Criterion != "400 이상" || sent[3].Message != "정상으로 돌아왔습니다(HTTP 200)" {
+	if len(sent) != 4 || sent[0].Message != "HTTP 301: 성공 상태 코드(200)가 아닙니다" || sent[0].Criterion != "" ||
+		sent[2].Message != "HTTP 500 응답을 받았습니다" || sent[2].Criterion != "HTTP 상태 400 이상" || sent[3].Message != "정상으로 돌아왔습니다(HTTP 200)" {
 		t.Fatalf("sent: %+v", sent)
 	}
 }

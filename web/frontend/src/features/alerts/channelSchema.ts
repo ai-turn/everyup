@@ -16,7 +16,7 @@ export function webhookUrlError(type: 'discord' | 'slack', value: string): strin
     try { url = new URL(value); } catch { return 'https://로 시작하는 Webhook URL을 입력하세요'; }
     if (url.protocol !== 'https:') return 'https://로 시작하는 Webhook URL을 입력하세요';
     if (!WEBHOOK_HOSTS[type].includes(url.hostname)) {
-        return type === 'slack' ? 'hooks.slack.com으로 시작하는 Slack Webhook URL을 입력하세요' : 'discord.com으로 시작하는 Discord Webhook URL을 입력하세요';
+        return type === 'slack' ? 'https://hooks.slack.com으로 시작하는 Slack Webhook URL을 입력하세요' : 'https://discord.com으로 시작하는 Discord Webhook URL을 입력하세요';
     }
     return null;
 }
@@ -82,7 +82,7 @@ export const channelSchema = (storedType?: ChannelType) => z.object({
             if (message) issue('url', message);
         }
         const header = data.headerName?.trim();
-        if (header && !HEADER_NAME_PATTERN.test(header)) issue('headerName', '헤더 이름을 공백과 : 없이 입력하세요');
+        if (header && !HEADER_NAME_PATTERN.test(header)) issue('headerName', '헤더 이름에는 공백과 콜론(:)을 쓸 수 없습니다');
         if (!header && data.headerValue?.trim()) issue('headerName', '헤더 이름을 입력하세요');
     }
 
@@ -94,11 +94,11 @@ export const channelSchema = (storedType?: ChannelType) => z.object({
         const to = splitRecipients(data.to);
         if (to.length === 0) issue('to', '받는 주소를 하나 이상 입력하세요');
         else if (to.some(a => !EMAIL_PATTERN.test(a))) issue('to', '받는 주소를 name@example.com 형식으로 입력하세요');
-        if (data.password && data.security === 'none') issue('password', '비밀번호를 쓰려면 연결 보안을 STARTTLS나 TLS로 고르세요');
+        if (data.password && data.security === 'none') issue('password', '비밀번호를 쓰려면 연결 보안을 STARTTLS나 TLS로 선택하세요');
     }
 
     if (data.type === 'ntfy') {
-        if (!NTFY_TOPIC_PATTERN.test(data.topic?.trim() ?? '')) issue('topic', '영문·숫자·-·_로 된 토픽 이름을 입력하세요 (64자까지)');
+        if (!NTFY_TOPIC_PATTERN.test(data.topic?.trim() ?? '')) issue('topic', '토픽 이름은 영문, 숫자, -, _만 사용해 64자까지 입력하세요');
         const server = data.serverUrl?.trim();
         if (server) {
             const message = httpUrlError(server);

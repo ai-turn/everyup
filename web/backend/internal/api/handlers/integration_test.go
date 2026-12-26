@@ -518,7 +518,7 @@ func TestNotificationChannel_GetHealth(t *testing.T) {
 	token := ts.setupAdmin(t, "admin", "testpass123")
 	auth := authHeader(token)
 
-	// Create a channel so it can show up in health (only channels with history/rule links appear)
+	// Create a channel so it can show up in health (only channels with history or rules appear)
 	_, _ = ts.doRequest(t, "POST", "/api/v1/notifications", map[string]interface{}{
 		"name": "HC Discord",
 		"type": "discord",
@@ -539,9 +539,9 @@ func TestNotificationChannel_GetHealth(t *testing.T) {
 	if err := json.Unmarshal(result.Data, &entries); err != nil {
 		t.Fatalf("decode health: %v", err)
 	}
-	// With no notification_history rows and no rule links, the array should be empty
-	if len(entries) != 0 {
-		t.Errorf("expected empty health list, got %d entries", len(entries))
+	// Nothing was sent, but the three seeded rules have no channels, so they send to every channel.
+	if len(entries) != 1 || entries[0]["ruleCount"] != float64(3) {
+		t.Errorf("health = %v, want one entry with ruleCount 3", entries)
 	}
 }
 

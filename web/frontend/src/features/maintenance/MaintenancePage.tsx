@@ -79,7 +79,7 @@ export function MaintenancePage() {
     // 수정 버튼과 메뉴는 읽기 전용 계정에게 없다. 주소로 와도 같다(서버도 저장을 막는다, RoleGuard).
     if (!isAdmin) toast.error('읽기 전용 계정은 점검을 수정할 수 없습니다. 관리자에게 요청하세요.');
     else if (!target) toast.error('점검을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
-    else if (target.state === 'past') toast.error('이미 끝난 점검이라 수정할 수 없습니다. 지난 탭의 더보기에서 다시 만드세요.');
+    else if (target.state === 'past') toast.error('이미 끝난 점검은 수정할 수 없습니다. 지난 점검 탭의 더보기에서 다시 만들기를 선택하세요.');
     else openEdit(target);
     setParams((next) => { next.delete('edit'); return next; }, { replace: true });
   }, [editId, windows, targets, isAdmin, openEdit, setParams]);
@@ -203,7 +203,7 @@ export function MaintenancePage() {
         onClose={() => setDeleting(null)}
         onConfirm={() => void remove()}
         title={`${deleting?.name ?? ''} 점검을 삭제할까요?`}
-        message={`${deleting ? deleteLead(deleting) : ''}되돌릴 수 없습니다. 지난 점검 시간의 체크는 계속 업타임에 세지 않습니다.`}
+        message={`${deleting ? deleteLead(deleting) : ''}점검 중에 실행된 체크는 삭제한 뒤에도 업타임 계산에서 제외합니다. 되돌릴 수 없습니다.`}
         confirmLabel="점검 삭제"
         isProcessing={processing}
       />

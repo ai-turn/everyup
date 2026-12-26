@@ -43,7 +43,7 @@ interface InfraTrendsProps {
   onRetry?: () => void;
   /** 한 번도 수신하지 않은 호스트처럼 보여 줄 차트가 없을 때. 없으면 기본 문구. */
   empty?: ReactNode;
-  /** `호스트 인프라` 제목과 기간, 확인 필요 지표. 서버 탭은 탭 이름과 바로 위의 기간 선택이 같은 말을 하므로 끈다. */
+  /** `호스트 인프라` 제목과 기간, 확인 필요 메트릭. 서버 탭은 탭 이름과 바로 위의 기간 선택이 같은 말을 하므로 끈다. */
   showHeading?: boolean;
   controls?: ReactNode;
 }
@@ -70,7 +70,7 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
     <>
       {loading && !charts?.length ? (
         <div role="status" className={GRID}>
-          <span className="sr-only">인프라 추세를 불러오는 중…</span>
+          <span className="sr-only">인프라 추이를 불러오는 중…</span>
           {/* 자리의 제목은 보이기만 한다. 화면 낭독기는 위의 한 문장만 듣는다. */}
           {SKELETON_TITLES.map((title) => (
             <div key={title} aria-hidden="true" className="contents">
@@ -79,13 +79,13 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
           ))}
         </div>
       ) : error && (!charts?.length || otherRange) ? (
-        <LoadErrorBanner title="인프라 추세를 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />
+        <LoadErrorBanner title="인프라 추이를 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />
       ) : !charts?.length ? (
         empty ?? <EmptyState icon={ChartLine} title="아직 수집된 메트릭이 없습니다" description="호스트 메트릭이 들어오면 여기에 사용률 추이가 표시됩니다." />
       ) : (
         // 새로고침이 실패해도 마지막 차트는 남기고 위에 알린다. 기간을 바꾸는 중에는 이전 기간의 차트를 그 창 그대로 흐리게 둔다.
         <div className="space-y-group">
-          {error && <LoadErrorBanner title="인프라 추세를 갱신하지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />}
+          {error && <LoadErrorBanner title="인프라 추이를 새로 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />}
           <TrendGrid incidents={incidents} hostId={hostId} charts={charts} domain={domain} busy={loading} />
         </div>
       )}

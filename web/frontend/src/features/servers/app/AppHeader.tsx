@@ -60,10 +60,10 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
       fields={[
         { label: 'API Key', value: <>
           {/* 키 값은 잘라도 되는 보조 값이다(접두어만 보이는 값). 없으면 `-`와 까닭이다(§2.8, 인프라 연결 정보와 같은 말). */}
-          {connection.apiKeyMasked ? <Truncate text={connection.apiKeyMasked} className="font-mono" /> : <NoValue reason="저장된 키 없음" />}
+          {connection.apiKeyMasked ? <Truncate text={connection.apiKeyMasked} className="font-mono" /> : <NoValue reason="저장된 API Key 없음" />}
           <span className="shrink-0"><ViewerLock><Button variant="ghost" onClick={connection.onRotateKey}><KeyRound />API Key 재발급</Button></ViewerLock></span>
         </> },
-        ...(app.signals.includes('logs') ? [{ label: '수집 레벨', value: <LogIngestLevels observedServiceId={app.id} /> }] : []),
+        ...(app.signals.includes('logs') ? [{ label: '로그 수집 레벨', value: <LogIngestLevels observedServiceId={app.id} /> }] : []),
       ]}
       actions={<>
         <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: app.id })}>
@@ -89,7 +89,7 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
  * `설정 다시 받기`라는 다른 이름으로 한 번 더 두었었다, DESIGN.md §2.7). 예전 `데이터 추가`는 탭만 옮겨서 한 번 더 눌러야 했다.
  */
 function connectionAction(missing: AppTabItem[], onStartSetup: (item: AppTabItem) => void): TargetConnection['action'] {
-  if (missing.length === 1) return { label: '연결 추가', onClick: () => onStartSetup(missing[0]) };
-  if (missing.length > 1) return { label: '연결 추가', menu: missing.map((item) => ({ label: connectAction(SIGNAL_TARGET[item.signal]), onSelect: () => onStartSetup(item) })) };
+  if (missing.length === 1) return { label: '데이터 연결', onClick: () => onStartSetup(missing[0]) };
+  if (missing.length > 1) return { label: '데이터 연결', menu: missing.map((item) => ({ label: connectAction(SIGNAL_TARGET[item.signal]), onSelect: () => onStartSetup(item) })) };
   return undefined;
 }

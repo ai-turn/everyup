@@ -27,9 +27,9 @@ export function InstrumentationRunStatus({ agentId, runId }: { agentId: string; 
         {statuses[run.status]} · {formatAgo(run.updatedAt)}
       </p></Tooltip>
       {run.reason && <p className={`type-body ${failed ? 'text-crit-text' : 'text-attn-text'}`}>{reasons[run.reason] ?? run.reason}</p>}
-      {run.status === 'applying' && <p className="type-body text-text-muted">결과가 갱신되지 않으면 서버의 CLI 출력을 확인하세요. 통신 중단만으로 성공 처리하지 않습니다.</p>}
-      {run.status === 'verified' && <ul className="space-y-intra type-body text-text">{run.targets.map(target => <li key={target.key}>{target.name} · {run.signals.some(receipt => receipt.serviceName === target.name) ? '실행 시작 이후 새 트레이스 수신' : '새 트레이스 대기: 서비스에 요청을 보내 주세요'}</li>)}</ul>}
-      <p className="type-body text-text-muted">CLI 검증은 실행 상태·상세 수집 설정을 확인합니다. 새 트레이스에는 기존 eBPF 수집도 포함될 수 있습니다. 트래픽이 없어도 자동 복구하지 않습니다.</p>
+      {run.status === 'applying' && <p className="type-body text-text-muted">결과가 갱신되지 않으면 서버의 CLI 출력을 확인하세요.</p>}
+      {run.status === 'verified' && <ul className="space-y-intra type-body text-text">{run.targets.map(target => <li key={target.key}>{target.name} · {run.signals.some(receipt => receipt.serviceName === target.name) ? '적용한 뒤 새 트레이스 수신' : '트레이스 수신 대기: 앱에 요청을 보내세요'}</li>)}</ul>}
+      <p className="type-body text-text-muted">검증은 컨테이너 실행 상태와 설정만 확인합니다. 새 트레이스에는 eBPF로 수집한 것도 포함될 수 있습니다.</p>
     </>}
   </section>;
 }

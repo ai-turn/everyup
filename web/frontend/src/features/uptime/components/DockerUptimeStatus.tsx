@@ -4,12 +4,12 @@ import { dockerUptimeState } from '../../../utils/operationalStatus';
 
 /**
  * 컨테이너 상태의 말. 상태 단어는 §5.1의 넷(장애·확인 필요·대기·정상) 안에서 고르고, 왜 그런지는 원인(`cause`)으로 붙인다.
- * 이전에는 `수집 지연`이 상태 단어 자리에 있어 개요 탭(`확인 필요`)과 컨테이너 탭이 같은 컨테이너를 다르게 불렀다.
+ * 이전에는 `수신 끊김`이 상태 단어 자리에 있어 개요 탭(`확인 필요`)과 컨테이너 탭이 같은 컨테이너를 다르게 불렀다.
  */
 const DOCKER_UPTIME_STATUS: Record<ReturnType<typeof dockerUptimeState>, { tone: StatusTone; mark?: StatusMark; label: string; cause?: string }> = {
   paused: { tone: 'idle', mark: 'paused', label: '일시정지' },
   waiting: { tone: 'idle', label: '확인 대기' },
-  stale: { tone: 'warn', label: '확인 필요', cause: '수집 지연' },
+  stale: { tone: 'warn', label: '확인 필요', cause: '수신 끊김' },
   up: { tone: 'healthy', label: '정상' },
   down: { tone: 'error', label: '장애' },
 };

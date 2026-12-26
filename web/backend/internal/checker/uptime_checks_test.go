@@ -55,7 +55,7 @@ func TestHTTPCheckKeywordAndRequest(t *testing.T) {
 	if res := check(models.HTTPConfig{Keyword: "down", KeywordMode: models.KeywordModeAbsent}); res.Status != models.CheckStatusSuccess {
 		t.Fatalf("absent keyword missing: %+v", res)
 	}
-	if res := check(models.HTTPConfig{Keyword: "UP", KeywordMode: models.KeywordModeAbsent}); res.Status != models.CheckStatusFailure || !strings.Contains(res.ErrorMessage, "금지 키워드") {
+	if res := check(models.HTTPConfig{Keyword: "UP", KeywordMode: models.KeywordModeAbsent}); res.Status != models.CheckStatusFailure || !strings.Contains(res.ErrorMessage, "없어야 할") {
 		t.Fatalf("absent keyword present: %+v", res)
 	}
 }

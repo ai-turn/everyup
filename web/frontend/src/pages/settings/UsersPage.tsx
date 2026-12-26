@@ -97,12 +97,12 @@ export function UsersPage() {
       { label: '초대 취소', icon: Trash2, danger: true, onSelect: () => setPending({ kind: 'delete', user }) },
     ];
     if (user.status === 'disabled') return [
-      { label: '다시 활성화', icon: CircleCheck, onSelect: () => void run(() => api.enableUser(user.id), `${user.name} 님을 다시 활성화했습니다`) },
+      { label: '다시 활성화', icon: CircleCheck, onSelect: () => void run(() => api.enableUser(user.id), `${user.name} 님의 계정을 다시 활성화했습니다`) },
       { label: '삭제', icon: Trash2, danger: true, onSelect: () => setPending({ kind: 'delete', user }) },
     ];
     return [
       { label: '역할 바꾸기', icon: UserCog, onSelect: () => setPending({ kind: 'role', user }), ...selfLock },
-      { label: '비밀번호 재설정 링크 만들기', icon: KeyRound, onSelect: () => requestLink(user), ...(self ? { disabled: true, disabledReason: '내 비밀번호는 환경 설정의 비밀번호 변경에서 바꿉니다' } : {}) },
+      { label: '비밀번호 재설정 링크 만들기', icon: KeyRound, onSelect: () => requestLink(user), ...(self ? { disabled: true, disabledReason: '내 비밀번호는 환경 설정에서 변경하세요' } : {}) },
       { label: '비활성화', icon: Ban, danger: true, onSelect: () => setPending({ kind: 'disable', user }), ...selfLock },
       { label: '삭제', icon: Trash2, danger: true, onSelect: () => setPending({ kind: 'delete', user }), ...selfLock },
     ];
@@ -160,24 +160,24 @@ export function UsersPage() {
     if (!target) return null;
     const { user } = target;
     if (target.kind === 'relink') return {
-      title: '새 링크를 만들까요?', message: '이미 보낸 링크는 바로 쓸 수 없게 됩니다.', confirm: '새 링크 만들기', done: '',
+      title: `${user.status === 'invited' ? '초대 링크' : '비밀번호 재설정 링크'}를 다시 만들까요?`, message: '이미 보낸 링크는 바로 쓸 수 없게 됩니다.', confirm: '링크 다시 만들기', done: '',
     };
     if (target.kind === 'disable') return {
-      title: `${user.name} 님을 비활성화할까요?`,
-      message: `로그인이 바로 막히고, 모든 곳에서 로그아웃됩니다.${tokenNote} 나중에 다시 활성화할 수 있습니다.`,
-      confirm: '비활성화', done: `${user.name} 님을 비활성화했습니다`,
+      title: `${user.name} 님의 계정을 비활성화할까요?`,
+      message: `모든 기기에서 바로 로그아웃되고 다시 로그인할 수 없습니다.${tokenNote} 나중에 다시 활성화할 수 있습니다.`,
+      confirm: '계정 비활성화', done: `${user.name} 님의 계정을 비활성화했습니다`,
     };
     if (cancelInvite) return {
       title: `${user.name} 님의 초대를 취소할까요?`,
-      message: '초대 링크를 더 이상 쓸 수 없습니다.',
+      message: '이미 보낸 초대 링크를 쓸 수 없게 됩니다.',
       confirm: '초대 취소', cancel: '닫기', done: `${user.name} 님의 초대를 취소했습니다`,
     };
     // 비활성 계정은 이미 로그인이 막혀 있고 토큰도 폐기됐다. 막힌다고 다시 말하면 지금 상태를 잘못 읽게 된다.
     const active = user.status !== 'disabled';
     return {
-      title: `${user.name} 님을 삭제할까요?`,
-      message: `되돌릴 수 없습니다.${active ? ' 로그인이 바로 막히고, 모든 곳에서 로그아웃됩니다.' : ''}${tokenNote} 이 사용자가 남긴 기록은 이름과 함께 남습니다.${active ? ' 잠시 막기만 하려면 비활성화를 쓰세요.' : ''}`,
-      confirm: '삭제', done: `${user.name} 님을 삭제했습니다`,
+      title: `${user.name} 님의 계정을 삭제할까요?`,
+      message: `${active ? `모든 기기에서 바로 로그아웃${liveTokens > 0 ? `되고 이 사용자가 만든 API 토큰 ${liveTokens}개도 폐기` : ''}됩니다. ` : ''}활동 기록은 이름과 함께 남습니다. 되돌릴 수 없습니다.${active ? ' 로그인만 막으려면 비활성화하세요.' : ''}`,
+      confirm: '계정 삭제', done: `${user.name} 님의 계정을 삭제했습니다`,
     };
   })();
   return (
