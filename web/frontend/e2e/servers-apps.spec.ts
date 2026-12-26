@@ -119,9 +119,9 @@ test('a data type the app does not send is a muted tab that offers to add it to 
   await expect(page).toHaveURL(/[?&]tab=requests/);
   const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
   await expect(dialog.getByText('이 앱 하나 · 앱 재시작', { exact: true })).toBeVisible();
-  // 이 앱에 더한다. 이름과 언어를 묻지 않는다.
+  // 이 앱에 더한다. 이름과 연결 방법을 묻지 않는다.
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
-  await expect(dialog.getByRole('group', { name: '언어' })).toHaveCount(0);
+  await expect(dialog.getByRole('group', { name: '연결 방법' })).toHaveCount(0);
   await expect(dialog.getByText('대상 앱 · checkout-api')).toBeVisible();
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
   await expect(dialog.getByRole('group', { name: '지울 환경 변수' })).toContainText('OTEL_TRACES_EXPORTER=none');

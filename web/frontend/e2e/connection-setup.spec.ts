@@ -31,6 +31,7 @@ test('connecting an app turns on all three data types at once and waits for actu
   await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(3);
   await dialog.getByLabel('앱 이름').fill('new-app');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: '환경 변수 복사' })).toBeFocused();
   const env = dialog.getByRole('group', { name: '환경 변수', exact: true });
   await expect(env).toContainText('OTEL_SERVICE_NAME=new-app');
   await expect(env).toContainText('OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp');
@@ -67,6 +68,30 @@ test('a data type left out is turned off in the environment and has no receipt r
   await expect(env).toContainText('OTEL_METRICS_EXPORTER=none');
   await expect(env).not.toContainText('OTEL_LOGS_EXPORTER');
   await expect(dialog.getByRole('region', { name: '데이터 수신 확인' }).getByRole('listitem')).toHaveCount(1);
+});
+
+test('server logs need no data types and give one command once the log is named', async ({ page }) => {
+  await page.goto(LOGS_TAB);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
+  await dialog.getByLabel('앱 이름').fill('nginx');
+  await dialog.getByRole('button', { name: '로그 파일 · 시스템 로그', exact: true }).click();
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(dialog.getByRole('region', { name: '데이터 수신 확인' }).getByRole('listitem')).toHaveCount(1);
+  const command = dialog.getByRole('group', { name: '설치 명령', exact: true });
+  await expect(dialog.getByLabel('파일 경로')).toBeFocused();
+  await expect(command).toHaveCount(0);
+  await dialog.getByLabel('파일 경로').fill('logs/access.log');
+  await dialog.getByLabel('파일 경로').blur();
+  await expect(dialog.getByText('/로 시작하는 전체 경로를 입력하세요')).toBeVisible();
+  await expect(command).toHaveCount(0);
+  await dialog.getByLabel('파일 경로').fill('/var/log/nginx/*.log');
+  await expect(command).toContainText(/sudo sh -s -- '\S+' logs \S+ '\/var\/log\/nginx\/\*\.log'$/);
+  await dialog.getByRole('button', { name: 'Windows', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Windows 이벤트 로그', exact: true }).click();
+  await dialog.getByLabel('이벤트 로그 이름').fill('Application\nSystem');
+  await expect(command).toContainText("-EventLog 'Application','System'");
 });
 
 // Docker Collector는 서버에 속한다(ADR 0012). 그 서버의 연결 대화 상자는 같은 서버 안의 일로 안내한다(연결 진입점 D1-A).

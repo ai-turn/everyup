@@ -224,7 +224,7 @@ async function captureQuickstart(browser, converter, scheme) {
   await page.close();
 }
 
-// 모니터링 설정 문서의 앱 연결 대화 상자(첫 단계). 이름, 언어, 받을 데이터가 바뀌면 다시 찍는다.
+// 모니터링 설정 문서의 앱 연결 대화 상자(첫 단계). 이름, 연결 방법, 받을 데이터가 바뀌면 다시 찍는다.
 async function captureConnectDialog(browser, converter, scheme) {
   const page = await browser.newPage({ viewport: { width: 1024, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme });
   await open(page, '/servers/server_mock_staging_empty/api');
