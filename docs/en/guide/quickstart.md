@@ -80,16 +80,13 @@ capabilities you need. On the **서버** (Servers) screen, open a server and use
 
 | Data | Tab and button |
 | --- | --- |
-| API requests and traces | **API 요청** (API requests) tab › **API 요청 연결** (Connect API requests) |
-| Logs | **로그** (Logs) tab › **로그 연결** (Connect logs) |
-| App metrics | **메트릭** (Metrics) tab › **메트릭 연결** (Connect metrics) |
+| An app's API requests and traces, logs, and metrics | **API 요청** (API requests), **로그** (Logs), or **메트릭** (Metrics) tab › **앱 연결** (Connect app) |
 | Server resources | **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
-The same buttons on the server's **개요** (Overview) tab open the same dialog in that tab. The dialog's
-first line, **적용 범위** (Scope), says what the connection applies to and what the app or server has to
-do. Connecting shows the export address and API Key to apply in your app or OpenTelemetry Collector. See
-[Connecting OpenTelemetry directly](./monitoring-setup#direct-otel) for language-specific setup and
-how to confirm receipt.
+The same buttons on the server's **개요** (Overview) tab open the same dialogs. **앱 연결** (Connect app) walks
+through the install command, environment variables, and run command for your language, and shows whether data is
+arriving. To apply them to a service or a container, see
+[Connecting OpenTelemetry directly](./monitoring-setup#direct-otel).
 
 ## 4. Install the Docker Collector (optional) {#docker}
 
