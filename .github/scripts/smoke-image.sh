@@ -34,6 +34,7 @@ case "$kind" in
       -e EVERYUP_WEB_BASE_URL=http://127.0.0.1:9 -e EVERYUP_AGENT_API_KEY=smoke "$image"
     port=$(docker port "$name" 4318/tcp | head -1 | cut -d: -f2)
     curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --retry-max-time 60 --max-time 2 "http://127.0.0.1:$port/health"
+    docker logs "$name" 2>&1 | grep -F "version=$version " || { echo "Collector does not report version $version" >&2; exit 1; }
     docker exec "$name" sh -c 'test -s /opt/everyup/instrumentation/java/opentelemetry-javaagent.jar && test -s /opt/everyup/instrumentation/node/register.js && test -d /opt/everyup/instrumentation/node/node_modules'
     ;;
   *) echo "Unknown image kind: $kind" >&2; exit 1 ;;
