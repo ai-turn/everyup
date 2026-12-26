@@ -3,10 +3,13 @@
 #
 #   & ([scriptblock]::Create((irm '<url>/api/v1/collector/install.ps1'))) -Url '<url>' -ApiKey '<key>'
 #
+# With -App '<app-id>' and -LogFile '<path>',... or -EventLog '<channel>',... it sends those logs to one
+# app instead of the server's infrastructure metrics. Both can run on one server, for any number of apps.
+#
 # It runs as a script block, so no execution policy applies. Running the command again gives the same result.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Pasted into a console')]
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'ApiKey', Justification = 'The functions below read it')]
-param([string] $Url, [string] $ApiKey)
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'The functions below read them')]
+param([string] $Url, [string] $ApiKey, [string] $App, [string[]] $LogFile, [string[]] $EventLog, [string] $Encoding = 'utf-8')
 
 $ErrorActionPreference = 'Stop'
 # Invoke-WebRequest in Windows PowerShell 5.1 is many times slower while it draws its progress bar.
@@ -27,6 +30,8 @@ $exampleChecksum = '94ae5edd50f1a08ab26817d72bbc5d0879b6b42184a47e8e5e7549f3b82b
 
 $service = 'otelcol-contrib'
 $installDir = "$env:ProgramFiles\OpenTelemetry Collector"
+$mergeLists = '--feature-gates=confmap.enableMergeAppendOption'
+$fileName = if ($App) { "everyup-logs-$App.yaml" } else { 'everyup.yaml' }
 
 function Test-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -106,7 +111,162 @@ function Write-ProtectedFile([string] $Path, [string] $Text) {
     [IO.File]::WriteAllText($Path, $Text)
 }
 
-function Get-InfrastructureConfig([bool] $Alone) {
+# How far each log was read, and lines EveryUp has not accepted yet. They are log text: closed to other accounts too.
+function Initialize-StateDirectory {
+    $directory = Join-Path $installDir 'everyup-state'
+    New-Item -ItemType Directory -Force -Path $directory | Out-Null
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    Set-Acl -LiteralPath $directory -AclObject $acl
+    $directory
+}
+
+# A YAML string that stands for exactly this text. The Collector expands $ in it.
+function ConvertTo-YamlString([string] $Text) { "'$($Text.Replace("'", "''").Replace('$', '$$'))'" }
+
+# The last part of a file, opened the way that lets its app keep writing, renaming and deleting it.
+function Read-FileEnd([string] $File) {
+    $stream = New-Object IO.FileStream $File, 'Open', 'Read', 'ReadWrite, Delete'
+    try {
+        $start = [Math]::Max(0, $stream.Length - 65536)
+        $head = New-Object byte[] 2
+        $null = $stream.Read($head, 0, 2)
+        $null = $stream.Seek($start, 'Begin')
+        $bytes = New-Object byte[] ($stream.Length - $start)
+        $count = $stream.Read($bytes, 0, $bytes.Length)
+        [pscustomobject] @{ Head = $head; Bytes = $bytes; Count = $count }
+    }
+    finally { $stream.Dispose() }
+}
+
+# What the file's own bytes say about its encoding, or nothing when they fit any (plain English text).
+function Get-FileEncoding([string] $File) {
+    $end = Read-FileEnd $File
+    if ($end.Head[0] -eq 0xFF -and $end.Head[1] -eq 0xFE) { return 'utf-16le' }
+    if ([Array]::IndexOf($end.Bytes, [byte] 0, 0, $end.Count) -ge 0) { return 'utf-16le' }
+    # The part may begin and end in the middle of a character.
+    $first = [Array]::IndexOf($end.Bytes, [byte] 10, 0, $end.Count) + 1
+    $last = [Array]::LastIndexOf($end.Bytes, [byte] 10)
+    if ($last -le $first) { $first = 0; $last = $end.Count }
+    $plain = $true
+    for ($i = $first; $i -lt $last; $i++) { if ($end.Bytes[$i] -ge 0x80) { $plain = $false; break } }
+    if ($plain) { return }
+    try { $null = (New-Object Text.UTF8Encoding $false, $true).GetString($end.Bytes, $first, $last - $first); 'utf-8' } catch { 'euc-kr' }
+}
+
+# A mistyped path or channel would otherwise look connected and send nothing.
+function Test-LogSource {
+    $names = @{ 'utf-8' = 'UTF-8'; 'euc-kr' = 'CP949'; 'utf-16le' = 'UTF-16' }
+    if ($App -notmatch '^[A-Za-z0-9-]+$') { throw "The app ID has characters that are not allowed: $App" }
+    if (-not $names.ContainsKey($Encoding)) { throw "The encoding must be one of $($names.Keys -join ', ')." }
+    if (-not $LogFile -and -not $EventLog) { throw 'Name at least one log file or event log.' }
+    foreach ($name in $EventLog) {
+        if (-not (Get-WinEvent -ListLog ([Management.Automation.WildcardPattern]::Escape($name)) -ErrorAction SilentlyContinue)) { throw "This server has no event log named $name. Run 'Get-WinEvent -ListLog *' to see the names." }
+    }
+    foreach ($pattern in $LogFile) {
+        if ($pattern -notmatch '^([A-Za-z]:|\\\\[^\\]+)\\') { throw "Use the full path of the log file, such as C:\logs\app.log: $pattern" }
+        # In a Collector path [ ] are wildcards too, but PowerShell reads them the same way.
+        $files = @(Get-ChildItem -Path $pattern -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+        if (-not $files) { throw "No file matches $pattern. Check the path. If the app has not written its log yet, start it first." }
+        $found = try { Get-FileEncoding $files[0].FullName } catch { throw "Could not read $($files[0].FullName): $($_.Exception.Message)" }
+        if ($found -and $found -ne $Encoding) { throw "$($files[0].FullName) is written in $($names[$found]), not $($names[$Encoding]). Choose $($names[$found]) in EveryUp and paste the new command." }
+    }
+}
+
+# One app's logs. Every such file repeats the same storage, which the Collector merges into one.
+function Get-LogConfig([string] $StateDirectory) {
+    $receivers = @()
+    $text = @"
+# Written by the EveryUp install command. Running the command again replaces this file.
+extensions:
+  file_storage/everyup:
+    directory: $(ConvertTo-YamlString $StateDirectory)
+receivers:
+
+"@
+    if ($LogFile) {
+        $receivers += "file_log/everyup-$App"
+        # One second instead of 0.2: an app cannot rename a file in the moment the Collector reads it.
+        $text += @"
+  file_log/everyup-${App}:
+    include: [$(($LogFile | ForEach-Object { ConvertTo-YamlString $_ }) -join ', ')]
+    exclude: ['**\*.gz', '**\*.zip', '**\*.7z']
+    encoding: $Encoding
+    poll_interval: 1s
+    # A log that is emptied in place starts over.
+    on_truncate: read_whole_file
+    storage: file_storage/everyup
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0
+    operators:
+      # The mark some programs put at the start of a file.
+      - type: regex_replace
+        field: body
+        regex: '^\x{FEFF}'
+        replace_with: ''
+
+"@
+    }
+    foreach ($name in $EventLog) {
+        # The offset is stored under this name, so it must not depend on the order of the channels.
+        $id = "windows_event_log/everyup-$App-$($name -replace '[^A-Za-z0-9]', '-')"
+        $receivers += $id
+        # The Collector reads levels by their English names. The number in the event works in every language.
+        $text += @"
+  ${id}:
+    channel: $(ConvertTo-YamlString $name)
+    storage: file_storage/everyup
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0
+    include_log_record_original: true
+    operators:
+      - type: regex_parser
+        parse_from: attributes["log.record.original"]
+        regex: '<Level>(?P<level>\d+)</Level>'
+        parse_to: attributes["everyup"]
+        severity:
+          parse_from: attributes["everyup"].level
+          preset: none
+          mapping: {fatal: '1', error: '2', warn: '3', info: ['0', '4'], debug: '5'}
+      - {type: remove, field: 'attributes["log.record.original"]'}
+      - {type: remove, field: 'attributes["everyup"]'}
+      - {type: move, from: body.channel, to: 'attributes["windows.event.channel"]'}
+      - {type: move, from: body.provider.name, to: 'attributes["windows.event.provider"]'}
+      - {type: move, from: body.event_id.id, to: 'attributes["windows.event.id"]'}
+      - {type: move, from: body.message, to: body, if: 'body.message != ""'}
+
+"@
+    }
+    $text += @"
+exporters:
+  otlp_http/everyup-${App}:
+    endpoint: "$Url/api/v1/otlp"
+    headers:
+      Authorization: "Bearer $ApiKey"
+    # While EveryUp is unreachable, lines wait on disk and reading pauses.
+    retry_on_failure:
+      max_elapsed_time: 0
+    sending_queue:
+      storage: file_storage/everyup
+      batch:
+        flush_timeout: 1s
+        sizer: bytes
+        min_size: 1000000
+        max_size: 3000000
+service:
+  extensions: [file_storage/everyup]
+  pipelines:
+    logs/everyup-${App}:
+      receivers: [$($receivers -join ', ')]
+      exporters: [otlp_http/everyup-$App]
+
+"@
+    $text
+}
+
+function Get-InfrastructureConfig {
     # No load scraper: Windows has no load average, and the Collector reports 0 for it.
     $config = @"
 # Written by the EveryUp install command. Running the command again replaces this file.
@@ -138,6 +298,12 @@ service:
       exporters: [otlp_http/everyup]
 
 "@
+    $config
+}
+
+# The file for this command. Without a Collector configuration of the server's own, $Alone.
+function Get-CollectorConfig([bool] $Alone) {
+    $config = if ($App) { Get-LogConfig (Initialize-StateDirectory) } else { Get-InfrastructureConfig }
     if ($Alone) {
         $config += @'
   # The Collector's own metrics page (port 8888) stays off. Remove this block if you need it.
@@ -162,7 +328,7 @@ function Install-CollectorPackage([string] $Architecture) {
         catch { throw "Could not download $source. If this server cannot reach the internet, copy that file here, install it, and run this command again. ($($_.Exception.Message))" }
         if ((Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash -ne $checksums[$Architecture]) { throw 'The downloaded package does not match its checksum. Nothing was installed.' }
         # The package starts the service while it installs. This keeps it off the example config.
-        $config = Join-Path $installDir 'everyup.yaml'
+        $config = Join-Path $installDir $fileName
         $arguments = "/i `"$msi`" /qn /norestart /l* `"$log`" COLLECTOR_SVC_ARGS=`"--config=`"`"$config`"`"`""
         $code = (Start-Process msiexec.exe -ArgumentList $arguments -Wait -PassThru).ExitCode
         # 3010: installed, and Windows wants a restart at some point.
@@ -238,6 +404,7 @@ function Install-Collector {
     Clear-KeyFromHistory
     if (-not (Test-Administrator)) { throw 'Right-click Windows PowerShell, choose "Run as administrator", and paste the command again. Nothing was changed.' }
     $architecture = Get-Architecture
+    if ($App) { Test-LogSource }
 
     $previous = Save-Collector
     $packages = @(Get-CollectorPackage)
@@ -256,7 +423,7 @@ function Install-Collector {
     $done = $false
     try {
         New-Item -ItemType Directory -Force -Path $installDir | Out-Null
-        Write-ProtectedFile (Join-Path $installDir 'everyup.yaml') (Get-InfrastructureConfig -Alone ($others.Count -eq 0))
+        Write-ProtectedFile (Join-Path $installDir $fileName) (Get-CollectorConfig -Alone ($others.Count -eq 0))
         if (-not $previous.Service) { Install-CollectorPackage $architecture }
         elseif ($package -and [version] $package.Version -lt [version] $version) {
             if ($others) { Write-Host "Keeping $service $($package.Version), which this server already uses." }
@@ -265,6 +432,8 @@ function Install-Collector {
 
         $exe = (Split-CommandLine (Get-CollectorService).PathName).Exe
         $files = Get-ChildItem -Path (Join-Path $installDir 'everyup*.yaml') | Sort-Object Name | ForEach-Object { "--config=`"$($_.FullName)`"" }
+        # The list of extensions is the one thing the Collector replaces instead of merging.
+        if ($App -and $others -and $others -notcontains $mergeLists) { $others += $mergeLists }
         $options = (@($others) + @($files)) -join ' '
         $problem = Get-ConfigError $exe $options
         if ($problem) { throw "The Collector$(if ($package) { " ($((Get-CollectorPackage | Where-Object Name -eq $service).Version))" }) rejected the configuration, so it was not applied. EveryUp uses version $version.`n$problem" }
@@ -278,9 +447,10 @@ function Install-Collector {
     finally { if (-not $done) { Restore-Collector $previous } }
 
     Write-Host ''
-    Write-Host "Done. This server now reports to $Url and keeps doing so after a restart."
+    if ($App) { Write-Host "Done. New log lines go to $Url and keep doing so after a restart." }
+    else { Write-Host "Done. This server now reports to $Url and keeps doing so after a restart." }
     if ($others) { Write-Host 'Your own Collector configuration is unchanged and still running.' }
-    Write-Host "Settings: $(Join-Path $installDir 'everyup.yaml')"
+    Write-Host "Settings: $(Join-Path $installDir $fileName)"
     Write-Host "Status:   Get-Service $service"
 }
 

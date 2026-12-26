@@ -19,6 +19,15 @@ describe('collector commands', () => {
     for (const command of [linuxInstallCommand, windowsInstallCommand]) expect(command("https://x.example.com/'; id; '", 'k')).not.toContain("'; id");
   });
 
+  it('adds one app\'s logs after the address, quoted for each shell', () => {
+    expect(linuxInstallCommand('https://m.example.com', 'k', { appId: 'app-1', kind: 'file', names: ['/var/log/my app/*.log', "/srv/it's.log"] }))
+      .toMatch(/sh -s -- 'https:\/\/m\.example\.com' logs app-1 '\/var\/log\/my app\/\*\.log' '\/srv\/it'\\''s\.log'$/);
+    expect(windowsInstallCommand('https://m.example.com', 'k', { appId: 'app-1', kind: 'file', names: ["C:\\it's\\*.log"], encoding: 'euc-kr' }))
+      .toContain(" -ApiKey 'k' -App 'app-1' -LogFile 'C:\\it''s\\*.log' -Encoding euc-kr");
+    expect(windowsInstallCommand('https://m.example.com', 'k', { appId: 'app-1', kind: 'event', names: ['Application', 'System'] }))
+      .toContain(" -App 'app-1' -EventLog 'Application','System'");
+  });
+
   it('runs the same Collector version from the packages and from Docker', () => {
     expect(script).toContain(`\nversion=${COLLECTOR_VERSION}\n`);
     expect(powershell).toContain(`\n$version = '${COLLECTOR_VERSION}'\n`);

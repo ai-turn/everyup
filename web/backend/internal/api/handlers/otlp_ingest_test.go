@@ -154,6 +154,31 @@ func TestLogRecordToEntryPreservesOTelFields(t *testing.T) {
 	}
 }
 
+func TestLogRecordWithoutLevelReadsItFromTheLine(t *testing.T) {
+	const info = logspb.SeverityNumber_SEVERITY_NUMBER_INFO
+	transport := func(value string) []*commonpb.KeyValue {
+		return []*commonpb.KeyValue{{Key: "journald._TRANSPORT", Value: stringValue(value)}}
+	}
+	cases := []struct {
+		name   string
+		record *logspb.LogRecord
+		want   models.LogLevel
+	}{
+		{"log file", &logspb.LogRecord{Body: stringValue("2026/12/26 10:00:00 [error] 12#12: open() failed")}, models.LogLevelError},
+		{"log file, no level", &logspb.LogRecord{Body: stringValue("listening on :8080")}, models.LogLevelInfo},
+		{"level later in the line", &logspb.LogRecord{Body: stringValue(strings.Repeat("x", 80) + " error")}, models.LogLevelInfo},
+		{"level text only", &logspb.LogRecord{SeverityText: "WARN", Body: stringValue("error budget is low")}, models.LogLevelWarn},
+		{"level from the app wins", &logspb.LogRecord{SeverityNumber: info, Body: stringValue("error page rendered")}, models.LogLevelInfo},
+		{"printed by a systemd service", &logspb.LogRecord{SeverityNumber: info, Attributes: transport("stdout"), Body: stringValue("WARN slow query")}, models.LogLevelWarn},
+		{"sent to the journal with a level", &logspb.LogRecord{SeverityNumber: info, Attributes: transport("journal"), Body: stringValue("error page rendered")}, models.LogLevelInfo},
+	}
+	for _, tc := range cases {
+		if entry, _ := logRecordToEntry(tc.record, nil); entry.Level != tc.want {
+			t.Errorf("%s: level = %q, want %q", tc.name, entry.Level, tc.want)
+		}
+	}
+}
+
 func TestSpanToAPIRequestOnlyProjectsHTTPServerSpans(t *testing.T) {
 	service := &models.Service{ID: "svc-1", Name: "Checkout"}
 	start := uint64(time.Date(2026, 5, 8, 12, 0, 0, 0, time.UTC).UnixNano())

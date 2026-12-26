@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -146,6 +147,9 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 				logEntry.Attributes = otel.attributes
 				if otel.timestamp != nil {
 					logEntry.CreatedAt = *otel.timestamp
+				} else if otel.observedAt != nil {
+					// A log file line: when the Collector read it, which a delayed delivery does not move.
+					logEntry.CreatedAt = *otel.observedAt
 				}
 
 				pendingLogs = append(pendingLogs, logEntry)
@@ -559,6 +563,14 @@ func logRecordToEntry(record *logspb.LogRecord, resource map[string]interface{})
 	severityNumber := int(record.GetSeverityNumber())
 	level := severityNumberToLevel(severityNumber)
 	message := anyValueToString(record.GetBody())
+	// A log file line has no level, and systemd marks whatever a service prints as info.
+	printed := severityNumber == int(logspb.SeverityNumber_SEVERITY_NUMBER_INFO) && attrs["journald._TRANSPORT"] == "stdout"
+	if severityNumber == 0 || printed {
+		level = inferLogLevel(message)
+		if token := levelTokenRe.FindString(record.GetSeverityText()); severityNumber == 0 && token != "" {
+			level = inferLogLevel(token)
+		}
+	}
 	if message == "" {
 		message = record.GetSeverityText()
 	}
@@ -586,6 +598,30 @@ func logRecordToEntry(record *logspb.LogRecord, resource map[string]interface{})
 			observedAt:     observedAt,
 			attributes:     mustJSON(attrs),
 		}
+}
+
+// levelTokenRe and inferLogLevel are the rule the Agent applies to container logs (inferLogSeverity in
+// agent/internal/agent/agent.go), so the same line gets the same level either way.
+var levelTokenRe = regexp.MustCompile(`(?i)\b(panic|fatal|exception|error|warning|warn|debug|trace|info)\b`)
+
+func inferLogLevel(message string) models.LogLevel {
+	// Only the head: the level leads the line, and the word "error" may appear later in the text.
+	head := message
+	if len(head) > 80 {
+		head = head[:80]
+	}
+	switch strings.ToLower(levelTokenRe.FindString(head)) {
+	case "panic", "fatal", "exception", "error":
+		return models.LogLevelError
+	case "warning", "warn":
+		return models.LogLevelWarn
+	case "debug":
+		return models.LogLevelDebug
+	case "trace":
+		return models.LogLevelTrace
+	default:
+		return models.LogLevelInfo
+	}
 }
 
 func severityNumberToLevel(severityNumber int) models.LogLevel {

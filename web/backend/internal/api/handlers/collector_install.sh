@@ -4,6 +4,9 @@
 #
 #   { echo "EVERYUP_API_KEY='<key>'"; curl -fsSL <url>/api/v1/collector/install.sh; } | sudo sh -s -- <url>
 #
+# With "logs <app-id> <file or systemd service>..." after the address, it sends those logs to one app
+# instead of the server's infrastructure metrics. Both can run on one server, for any number of apps.
+#
 # The key arrives on standard input in front of this script, never as an argument, so it does not end
 # up in sudo logs or the process list. Running the command again gives the same result.
 set -eu
@@ -25,6 +28,12 @@ service=otelcol-contrib
 conf_dir=/etc/otelcol-contrib
 options_file=$conf_dir/otelcol-contrib.conf
 example_config=$conf_dir/config.yaml
+# How far each log was read, and lines EveryUp has not accepted yet.
+state_dir=/var/lib/otelcol-contrib/everyup
+merge_lists=--feature-gates=confmap.enableMergeAppendOption
+app=
+target=$conf_dir/everyup.yaml
+groups_added=
 work=
 changed=false
 had_options=false
@@ -46,7 +55,28 @@ check_input() {
   case "${EVERYUP_API_KEY:-}" in
     '' | *[!A-Za-z0-9._-]*) die "The API key is missing. Copy the whole command from EveryUp and paste it again." ;;
   esac
+  case "$app" in *[!A-Za-z0-9-]*) die "The app ID has characters that are not allowed: $app" ;; esac
 }
+
+is_file() { case "$1" in /*) ;; *) return 1 ;; esac; }
+
+# A mistyped path or service would otherwise look connected and send nothing.
+check_source() {
+  case "$1" in *[[:cntrl:]]*) die "A log file path cannot have control characters." ;; esac
+  if is_file "$1"; then
+    [ -n "$(matching_files "$1")" ] || die "No file matches $1. Check the path. If the app has not written its log yet, start it first."
+  else
+    case "$1" in '' | -* | *[!A-Za-z0-9:_.@\\-]*) die "Not a full file path or a systemd service: $1" ;; esac
+    systemctl cat "$1" >/dev/null 2>&1 || die "This server has no systemd service named $1. For a log file, use the full path that starts with /."
+  fi
+}
+
+# The files a path stands for, one per line. Spaces in it are part of the name; * and ? are wildcards.
+matching_files() (
+  IFS=
+  # shellcheck disable=SC2086 # wildcards expand here
+  for file in $1; do if [ -f "$file" ]; then printf '%s\n' "$file"; fi; done
+)
 
 check_host() {
   [ "$(uname -s)" = Linux ] || die "This command is for Linux servers."
@@ -151,6 +181,16 @@ protect() {
   chmod 640 "$1"
 }
 
+own_metrics_off() {
+  if [ -n "$others" ]; then return; fi
+  cat <<'YAML'
+  # The Collector's own metrics page (port 8888) stays off. Remove this block if you need it.
+  telemetry:
+    metrics:
+      level: none
+YAML
+}
+
 write_infrastructure() {
   {
     cat <<YAML
@@ -183,16 +223,141 @@ service:
       receivers: [host_metrics/everyup]
       exporters: [otlp_http/everyup]
 YAML
-    if [ -z "$others" ]; then
-      cat <<'YAML'
-  # The Collector's own metrics page (port 8888) stays off. Remove this block if you need it.
-  telemetry:
-    metrics:
-      level: none
+    own_metrics_off
+  } >"$target"
+  protect "$target"
+}
+
+# A YAML string that stands for exactly this text. The Collector expands $ in it.
+yaml_string() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g; s/\\$/\$\$/g")"; }
+
+# One app's logs. Every such file repeats the same storage, which the Collector merges into one.
+write_logs() {
+  files="" units="" receivers=""
+  for source; do
+    if is_file "$source"; then files="$files
+      - $(yaml_string "$source")"; else units="$units
+      - $(yaml_string "$source")"; fi
+  done
+  {
+    cat <<YAML
+# Written by the EveryUp install command. Running the command again replaces this file.
+extensions:
+  file_storage/everyup:
+    directory: $state_dir
+receivers:
+YAML
+    if [ -n "$files" ]; then
+      receivers=file_log/everyup-$app
+      cat <<YAML
+  file_log/everyup-$app:
+    include:$files
+    exclude: ['**/*.gz', '**/*.xz', '**/*.bz2', '**/*.zst', '**/*.zip']
+    # A log that is emptied in place (logrotate's copytruncate) starts over.
+    on_truncate: read_whole_file
+    storage: file_storage/everyup
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0
 YAML
     fi
-  } >"$conf_dir/everyup.yaml"
-  protect "$conf_dir/everyup.yaml"
+    if [ -n "$units" ]; then
+      receivers="${receivers:+$receivers, }journald/everyup-$app"
+      cat <<YAML
+  journald/everyup-$app:
+    units:$units
+    priority: debug
+    all: true
+    convert_message_bytes: true
+    convert_to_semantic_conventions: true
+    operators:
+      # The journal repeats about 20 fields on every line, the full command line among them.
+      - type: retain
+        fields:
+          - body
+          - attributes["syslog.identifier"]
+          - attributes["journald._SYSTEMD_UNIT"]
+          - attributes["journald._TRANSPORT"]
+          - resource["host.name"]
+          - resource["process.pid"]
+    storage: file_storage/everyup
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0
+YAML
+    fi
+    cat <<YAML
+exporters:
+  otlp_http/everyup-$app:
+    endpoint: "$base_url/api/v1/otlp"
+    headers:
+      Authorization: "Bearer $EVERYUP_API_KEY"
+    # While EveryUp is unreachable, lines wait on disk and reading pauses.
+    retry_on_failure:
+      max_elapsed_time: 0
+    sending_queue:
+      storage: file_storage/everyup
+      batch:
+        flush_timeout: 1s
+        sizer: bytes
+        min_size: 1000000
+        max_size: 3000000
+service:
+  extensions: [file_storage/everyup]
+  pipelines:
+    logs/everyup-$app:
+      receivers: [$receivers]
+      exporters: [otlp_http/everyup-$app]
+YAML
+    own_metrics_off
+  } >"$target"
+  protect "$target"
+}
+
+join_group() {
+  case " $(id -nG "$service") " in *" $1 "*) return 0 ;; esac
+  usermod -aG "$1" "$service"
+  groups_added="$groups_added $1"
+  say "Added the $service user to the $1 group so it can read these logs."
+}
+
+# Those of the given files that the service's user cannot open, or cannot find through a wildcard.
+unreadable() {
+  # shellcheck disable=SC2016 # expanded by the inner shell
+  runuser -u "$service" -- /bin/sh -c 'for f; do if ! [ -r "$f" ] || ! [ -r "${f%/*}/" ]; then printf "%s\n" "$f"; fi; done' sh "$@"
+}
+
+# Lets the service's user read the logs and nothing else: the group Debian has for logs where that is
+# enough, otherwise an access rule on that log folder, which files made after a rotation inherit.
+allow_reading() {
+  if ! is_file "$1"; then
+    join_group systemd-journal
+    return
+  fi
+  matched=$(matching_files "$1")
+  IFS='
+'
+  set -f
+  # shellcheck disable=SC2086 # one file per line
+  set -- $matched
+  set +f
+  blocked=$(unreadable "$@")
+  if [ -n "$blocked" ] && [ "$(stat -c %G "$1")" = adm ]; then
+    unset IFS
+    join_group adm
+    blocked=$(unreadable "$@")
+  fi
+  if [ -n "$blocked" ] && command -v setfacl >/dev/null 2>&1; then
+    folder=${1%/*}
+    getfacl -p "$folder" "$@" >>"$work/acl" 2>/dev/null
+    if setfacl -m "u:$service:rX" "$folder" "$@" 2>/dev/null && setfacl -d -m "u:$service:rX" "$folder" 2>/dev/null; then
+      say "Let the $service user read the log files in $folder."
+    fi
+    blocked=$(unreadable "$@")
+  fi
+  unset IFS
+  [ -z "$blocked" ] || die "The Collector cannot read these files. Let the $service user read them and open their folder, then run this command again:
+$blocked"
 }
 
 # Validates as the service runs: same user, same environment file.
@@ -230,6 +395,8 @@ restore_previous() {
   rm -f "$conf_dir"/everyup*.yaml
   find "$work/previous" -name '*.yaml' -exec cp -p {} "$conf_dir/" \;
   if [ "$had_options" = true ]; then cat "$work/options.previous" >"$options_file"; fi
+  if [ -f "$work/acl" ]; then setfacl --restore="$work/acl" || true; fi
+  for group in $groups_added; do gpasswd -d "$service" "$group" >/dev/null || true; done
   systemctl reset-failed "$service" 2>/dev/null || true
   if [ "$was_active" = true ]; then
     systemctl restart "$service" || true
@@ -251,10 +418,18 @@ finish() {
 }
 
 main() {
-  [ "$#" -eq 1 ] || die "Usage: install.sh <everyup-url>"
+  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>...]"
+  [ "$#" -ge 1 ] || die "$usage"
   base_url=${1%/}
+  if [ "$#" -gt 1 ]; then
+    [ "$2" = logs ] && [ "$#" -ge 4 ] && [ -n "$3" ] || die "$usage"
+    app=$3
+    target=$conf_dir/everyup-logs-$app.yaml
+    shift 3
+  fi
   check_input
   check_host
+  if [ -n "$app" ]; then for source; do check_source "$source"; done; fi
 
   trap finish EXIT
   trap 'exit 130' INT
@@ -270,7 +445,7 @@ main() {
     changed=true
     # The package starts the service while it installs. This keeps it off the example config.
     install -d -m 755 "$conf_dir"
-    if [ ! -f "$options_file" ]; then write_options "--config=$conf_dir/everyup.yaml"; fi
+    if [ ! -f "$options_file" ]; then write_options "--config=$target"; fi
     install_package
   elif is_older "$installed"; then
     if [ -z "$(other_options)" ]; then
@@ -282,13 +457,21 @@ main() {
   fi
   case "$(systemctl show -p ExecStart "$service")" in
     *OTELCOL_OPTIONS*) ;;
-    *) die "The $service service on this server does not read $options_file. Add --config=$conf_dir/everyup.yaml to its ExecStart by hand." ;;
+    *) die "The $service service on this server does not read $options_file. Add --config=$target to its ExecStart by hand." ;;
   esac
 
   others=$(other_options)
   changed=true
-  write_infrastructure
   options=$others
+  if [ -n "$app" ]; then
+    for source; do allow_reading "$source"; done
+    install -d -m 700 -o "$service" -g "$service" "${state_dir%/*}" "$state_dir"
+    write_logs "$@"
+    # The list of extensions is the one thing the Collector replaces instead of merging.
+    case " $others " in "  " | *" $merge_lists "*) ;; *) options="$others $merge_lists" ;; esac
+  else
+    write_infrastructure
+  fi
   for file in "$conf_dir"/everyup*.yaml; do options="$options --config=$file"; done
   write_options "${options# }"
 
@@ -304,9 +487,13 @@ main() {
   changed=false
 
   say ""
-  say "Done. This server now reports to $base_url and keeps doing so after a reboot."
+  if [ -n "$app" ]; then
+    say "Done. New log lines go to $base_url and keep doing so after a reboot."
+  else
+    say "Done. This server now reports to $base_url and keeps doing so after a reboot."
+  fi
   if [ -n "$others" ]; then say "Your own Collector configuration is unchanged and still running."; fi
-  say "Settings: $conf_dir/everyup.yaml"
+  say "Settings: $target"
   say "Status:   systemctl status $service"
 }
 
