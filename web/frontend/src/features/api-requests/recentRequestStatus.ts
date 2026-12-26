@@ -34,7 +34,8 @@ export async function loadRecentRequestStatus(fetch: SummaryFetch, now = Date.no
 export type RecentRequests =
   | { state: 'loading' }
   | { state: 'failed' }
-  | { state: 'ready'; recent: RecentStats; baseline: Baseline; judged: RecentVerdict; /** 여럿을 견줘 고른 경우 그 수(`앱 2개 중 최고`). */ of: number };
+  | { state: 'ready'; recent: RecentStats; baseline: Baseline; judged: RecentVerdict; /** 여럿을 견줘 고른 경우 그 수(`앱 2개 중 최고`). */ of: number;
+    /** 고른 출처. 추세선을 그릴 때 값과 같은 출처를 조회한다. */ source: SummaryFetch; /** 최근 10분의 끝(epoch ms). */ at: number };
 
 /** 가장 나쁜 쪽: 기준 초과가 먼저, 그다음 오류율이 높은 쪽, 그다음 p95가 느린 쪽. */
 function worse(a: Extract<RecentRequests, { state: 'ready' }>, b: Extract<RecentRequests, { state: 'ready' }>) {
@@ -44,7 +45,7 @@ function worse(a: Extract<RecentRequests, { state: 'ready' }>, b: Extract<Recent
 }
 
 /**
- * 최근 10분 요청(RED) 하나. 서버 개요의 지표 띠·API 요청 탭의 띠·앱 머리말이 같은 조회와 판정을 쓴다.
+ * 최근 10분 요청(RED) 하나. 서버 개요의 API 카드·API 요청 탭의 띠·앱 머리말이 같은 조회와 판정을 쓴다.
  * 출처가 여럿(서버의 앱들)이면 가장 나쁜 하나를 보인다(업타임 칸의 `N개 중 최저`와 같다). 일부만 실패하면 나머지로 판정한다.
  * fetches는 호출부가 useMemo로 고정한다(바뀌면 다시 조회한다).
  */
@@ -54,10 +55,11 @@ export function useRecentRequests(fetches: readonly SummaryFetch[], refreshKey =
   useEffect(() => {
     if (fetches.length === 0) return;
     let alive = true;
-    Promise.allSettled(fetches.map((fetch) => loadRecentRequestStatus(fetch))).then((settled) => {
+    const at = Date.now();
+    Promise.allSettled(fetches.map((fetch) => loadRecentRequestStatus(fetch, at))).then((settled) => {
       if (!alive) return;
-      const ready = settled.flatMap((one) => one.status === 'fulfilled'
-        ? [{ state: 'ready' as const, ...one.value, judged: judgeRecent(one.value.recent, one.value.baseline), of: fetches.length }] : []);
+      const ready = settled.flatMap((one, index) => one.status === 'fulfilled'
+        ? [{ state: 'ready' as const, ...one.value, judged: judgeRecent(one.value.recent, one.value.baseline), of: fetches.length, source: fetches[index], at }] : []);
       setResult(ready.sort(worse)[0] ?? { state: 'failed' });
     });
     return () => { alive = false; };

@@ -20,7 +20,7 @@ export { SharedTimeCursor, TimeReadout } from './SharedTimeCursor';
 export { CardBoundBox, CardTooltip } from './CardBoundBox';
 export { cardTooltipProps, useHoverOwner } from './cardTooltip';
 export { useTimeCursor, plotInset, pointerTime, nearestRow, type PlotInset } from './timeCursor';
-export { Sparkline } from './Sparkline';
+export { Sparkline, TREND_HEIGHT, type SparkTrend } from './Sparkline';
 export { TrendCells } from './TrendCells';
 export { useChartKeyboard } from './useChartKeyboard';
 export { LEVEL_MARK, levelRect, levelBarShape, levelPatterns, levelPatternId, type LevelMark } from './levelMarks';

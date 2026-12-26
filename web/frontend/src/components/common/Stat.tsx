@@ -14,7 +14,7 @@ const statUnitClass = (unit: string) => `${unitGap(unit)} ${unit.trim().length <
  * 단위는 `unit`이 길이로 크기를 정한다(`statUnitClass`). 수치 카드는 `StatCard`가 감싼다(카드 면, 안쪽 20px). 2026-12-18까지 서버 개요는 `%`를 12/400, 개요는 18/500,
  * 인프라 게이지는 13/400으로 각자 그렸다. 보조 줄은 고정폭 숫자다: 30초마다 바뀌는 `최근 1시간 49건`이 갱신 때 흔들리지 않는다.
  */
-export function Stat({ label, status, value, unit, detail, chart, labelTone = 'muted', list = false, className = '' }: {
+export function Stat({ label, status, value, unit, detail, chart, labelTone = 'muted', list = false, rows = false, className = '' }: {
   /** 문자열이면 좁은 칸에서 말줄임하고 잘렸을 때만 힌트를 단다. 노드(링크 등)는 자르지 않는다: 자르는 상자가 링크의 포커스 링을 잘랐다. */
   label: ReactNode;
   /**
@@ -27,11 +27,13 @@ export function Stat({ label, status, value, unit, detail, chart, labelTone = 'm
   /** 값 뒤의 단위. 값이 `-`처럼 숫자가 아니면 넘기지 않는다. */
   unit?: string;
   detail?: ReactNode;
-  /** 값 바로 오른쪽의 작은 그림. 업타임 띠에만 쓴다(수치 카드에는 그림을 넣지 않는다, DESIGN.md §2.2). 바닥을 값의 글자 기준선에 맞춘다. */
+  /** 값 바로 오른쪽의 작은 그림. 업타임 띠에만 쓴다(DESIGN.md §2.2). 바닥을 값의 글자 기준선에 맞춘다. */
   chart?: ReactNode;
   labelTone?: 'muted' | 'secondary';
   /** `<dl>` 안의 한 항목으로 그린다(라벨 dt, 값·보조 dd). */
   list?: boolean;
+  /** 부모 격자의 행 셋(라벨·값·보조)을 subgrid로 쓴다. 라벨이 두 줄인 카드가 있어도 같은 줄 카드의 값 높이가 같다. */
+  rows?: boolean;
   /** 뿌리 요소에 덧붙일 클래스(목록 안의 칸 여백). */
   className?: string;
 }) {
@@ -43,7 +45,7 @@ export function Stat({ label, status, value, unit, detail, chart, labelTone = 'm
   const figure = unit ? <span className="whitespace-nowrap">{value}<span className={statUnitClass(unit)}>{unit}</span></span> : value;
   const valueText = <span className="flex items-baseline gap-2 whitespace-nowrap type-kpi text-text">{figure}</span>;
   return (
-    <Root className={`flex min-w-0 flex-col items-start gap-intra ${className}`}>
+    <Root className={`min-w-0 ${rows ? 'row-span-3 grid grid-rows-subgrid gap-y-intra' : 'flex flex-col items-start gap-intra'} ${className}`}>
       {/* 목록 항목의 라벨은 자르지 않고 줄을 바꾼다(`24시간 업타임`처럼 짧다). */}
       {status
         ? <Term className={`flex flex-wrap items-center gap-x-2 gap-y-intra ${labelClass}`}>{label}<StatusLight tone={status.tone} label={status.label} /></Term>

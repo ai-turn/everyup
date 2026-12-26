@@ -1,5 +1,6 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { LoadErrorBanner, Stat } from '../../../components/common';
+import { Link } from 'react-router-dom';
+import { CARD_LINK, LoadErrorBanner, Stat } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { formatDate } from '../../../utils/incidentFormat';
 import { DAY_KIND_LABEL, dayKind, historySlots, historySummary, HISTORY_DAYS, SLOT_CLASS, type UptimeOverviewDay } from '../historyDays';
@@ -15,6 +16,8 @@ export interface UptimeOverviewStat {
   tone?: 'warn' | 'error';
   /** 값 아래의 보조 줄(대표 90일 업타임 아래의 `24시간 99.55%`). */
   detail?: string;
+  /** 주면 라벨이 그 주소로 가는 링크이고 카드 전체가 눌린다(90일 띠는 빼고). `compact`에서만 쓴다. */
+  to?: string;
 }
 
 interface UptimeOverviewProps {
@@ -38,8 +41,11 @@ interface UptimeOverviewProps {
   headingLevel?: 'h2' | 'h3';
   /** 제목 `업타임`을 화면에 보인다. 제목 있는 구역 뒤에 놓일 때 쓴다: 제목 없는 수치가 바로 위 구역의 마지막 줄처럼 읽혔다(DESIGN.md §3.7). */
   showTitle?: boolean;
-  /** 띠 머리글(기간·업타임·날 수). 서버 개요처럼 구역 머리의 메타가 같은 요약을 말하는 자리에서는 끈다(같은 `90일`을 세 번 썼다). */
-  summary?: boolean;
+  /**
+   * 서버 개요의 카드 하나: 구역 제목이 없고 이것이 구역의 이름이다. 넓으면 수치가 왼쪽·띠가 오른쪽, 좁으면 띠가 아래다(카드 폭 기준).
+   * 띠 머리글은 없고 날 수(`일부 실패 3일`)가 띠 아래 가운데에 선다. 날을 고르면 그 자리에 그날의 내용이 나온다.
+   */
+  compact?: string;
   /** 띠가 그리는 비율의 이름. 컨테이너는 `응답률`이다(DESIGN.md §2.7). */
   name?: string;
 }
@@ -47,13 +53,13 @@ interface UptimeOverviewProps {
 const STAT_TONE = { error: { text: 'text-crit-text', label: '장애' }, warn: { text: 'text-attn-text', label: '확인 필요' } } as const;
 
 /** 큰 수치 한 줄. 업타임 현황의 머리로, 바로 아래 90일 띠와 한 묶음이다(DESIGN.md §4.7). 글자는 공용 `Stat`이다. */
-function UptimeStats({ stats }: { stats: UptimeOverviewStat[] }) {
+function UptimeStats({ stats, className = 'grid grid-cols-2 sm:flex' }: { stats: UptimeOverviewStat[]; className?: string }) {
   return (
-    <dl className="grid grid-cols-2 gap-y-heading sm:flex">
+    <dl className={`gap-y-heading ${className}`}>
       {stats.map((stat, index) => (
         // 기준을 넘은 값은 글자색만으로 말하지 않는다: 라벨 옆에 상태 모양을 둔다(서버 개요 KPI와 같다).
         <Stat key={stat.label} list className={`pr-7 ${index > 0 ? 'sm:pl-7' : ''}`}
-          label={<span className="flex items-center gap-pair">{stat.label}{stat.tone && <StatusShape tone={stat.tone} size={8} label={STAT_TONE[stat.tone].label} />}</span>}
+          label={<span className="flex items-center gap-pair">{stat.to ? <Link to={stat.to} className={CARD_LINK}>{stat.label}</Link> : stat.label}{stat.tone && <StatusShape tone={stat.tone} size={8} label={STAT_TONE[stat.tone].label} />}</span>}
           value={stat.tone ? <span className={STAT_TONE[stat.tone].text}>{stat.value}</span> : stat.value} unit={stat.unit} detail={stat.detail} />
       ))}
     </dl>
@@ -68,7 +74,7 @@ function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null },
   return `${formatDate(date)} ${reading}${day?.detail ? ` (${day.detail})` : ''}`;
 }
 
-export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2', showTitle = false, summary = true, name = '업타임' }: UptimeOverviewProps) {
+export function UptimeOverview({ stats, days, historyUptime, loading = false, error, onRetry, retrying = false, className = '', selectedDate = null, onSelectDate, children, headingLevel: Heading = 'h2', showTitle = false, compact, name = '업타임' }: UptimeOverviewProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const slots = useMemo(() => historySlots(days), [days]);
   const hovered = hoveredIndex === null ? null : slots[hoveredIndex];
@@ -93,21 +99,24 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
   const kinds = slots.map(({ day }) => dayKind(day));
   const { partialDays, downDays, maintenanceDays, recordedDays } = historySummary(slots);
   const ready = !loading && !error;
+  const counts = [partialDays > 0 ? `${DAY_KIND_LABEL.partial} ${partialDays}일` : null, downDays > 0 ? `${DAY_KIND_LABEL.fail} ${downDays}일` : null].filter(Boolean).join(', ');
 
   // 맨 위의 '지금 상태' 덩어리일 때는 제목 없이 큰 수치가 먼저 읽힌다. 제목 있는 구역 뒤에서는 showTitle로 제목을 보인다.
   return (
     // 아래에 붙는 내용(장애 이력)은 이 구역의 일부라 형제 구역 사이(section)보다 가까운 group 간격이다.
-    <section className={`flex flex-col gap-group ${className}`}>
-      <div>
-        {showTitle
+    <section aria-label={compact} className={`flex flex-col gap-group ${className}`}>
+      <div className={compact ? 'flex-1' : ''}>
+        {compact ? null : showTitle
           ? <Heading className="mb-title type-section-title text-text">업타임</Heading>
           : <Heading className="sr-only">업타임 현황</Heading>}
-        {/* 수치와 90일 띠는 업타임 묶음 카드 하나다(DESIGN.md §3.1). 수치가 없는 자리(서버 개요)는 놓인 구역의 틀을 쓴다. */}
-        <div className={stats.length > 0 ? 'surface-card p-4 sm:p-5' : ''}>
-        {stats.length > 0 && <UptimeStats stats={stats} />}
+        {/* 수치와 90일 띠는 업타임 묶음 카드 하나다(DESIGN.md §3.1). 수치가 없는 자리는 놓인 구역의 틀을 쓴다. */}
+        <div data-layout-card={compact ? '' : undefined} className={`${stats.length > 0 ? 'surface-card p-4 sm:p-5' : ''} ${compact ? '@container card-interactive relative h-full' : ''}`}>
+        <div className={compact ? 'flex flex-col gap-heading @2xl:flex-row @2xl:items-end @2xl:gap-group' : ''}>
+        {stats.length > 0 && <UptimeStats stats={stats} className={compact ? 'flex @2xl:w-56 @2xl:shrink-0' : undefined} />}
+        <div className={compact && error ? 'relative min-w-0 flex-1' : compact ? 'min-w-0 flex-1' : ''}>
 
         {/* 머리글: 기간과 업타임은 왼쪽, 개수는 한 묶음으로 오른쪽(가운데 항목이 떠 있지 않게). */}
-        {summary && <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted`}>
+        {!compact && <div className={`${stats.length > 0 ? 'mt-group' : ''} mb-label flex flex-wrap gap-x-3 gap-y-1 type-caption text-text-muted`}>
           <span>지난 90일{historyUptime !== undefined && ready && <> · <span className="font-medium tabular-nums text-text">{uptimeFigure(historyUptime)}%</span></>}</span>
           {ready && <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums sm:ml-auto">
             <span>기록 {recordedDays}/90일</span>
@@ -124,7 +133,8 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
           <Skeleton className="h-7 rounded" label="90일 이력을 불러오는 중…" />
         ) : (
           <div
-            className="flex h-7 items-end gap-px sm:gap-0.5"
+            // 카드 전체를 덮는 링크 위에 둔다: 날마다 hover와 방향키로 읽는다.
+            className={`flex h-7 items-end gap-px sm:gap-0.5 ${compact ? 'relative' : ''}`}
             role="slider"
             tabIndex={0}
             aria-label={onSelectDate ? `최근 90일 일별 ${name}. 방향키로 날짜를 옮기고 Enter로 그날 이력만 봅니다` : `최근 90일 일별 ${name}. 방향키로 날짜를 옮깁니다`}
@@ -156,13 +166,16 @@ export function UptimeOverview({ stats, days, historyUptime, loading = false, er
         {/* 축 글자는 띠가 있을 때만 둔다(실패 문단 아래에 `90일 전 · 오늘`만 떠 있었다). 고른 날의 내용은 두 축 글자 사이에 둔다:
             따로 한 줄을 예약하면 hover하지 않는 동안 띠 아래에 20px 빈 줄이 남아 다음 구역과의 간격이 넓어 보였다.
             화면 낭독기는 띠의 aria-valuetext로 같은 것을 듣는다. */}
-        {ready && (
-          <div className="mt-2 flex items-baseline gap-3 type-caption text-text-faint" aria-hidden="true">
-            <span className="shrink-0">90일 전</span>
-            <span data-day-caption className="min-w-0 flex-1 truncate text-center tabular-nums text-text">{hovered && dayText(hovered, name)}</span>
-            <span className="shrink-0">오늘</span>
+        {/* compact의 날 수는 다른 곳에 없으므로 화면 낭독기도 읽는다. 불러오는 중에도 줄을 잡아 두어 아래가 밀리지 않는다. */}
+        {(ready || (compact && loading && !error)) && (
+          <div className={`mt-2 flex items-baseline gap-3 type-caption text-text-faint ${ready ? '' : 'invisible'}`}>
+            <span aria-hidden="true" className="shrink-0">90일 전</span>
+            <span data-day-caption aria-hidden={hovered || !compact ? true : undefined} className={`min-w-0 flex-1 truncate text-center tabular-nums ${hovered ? 'text-text' : ''}`}>{hovered ? dayText(hovered, name) : compact && counts}</span>
+            <span aria-hidden="true" className="shrink-0">오늘</span>
           </div>
         )}
+        </div>
+        </div>
         </div>
       </div>
       {children}

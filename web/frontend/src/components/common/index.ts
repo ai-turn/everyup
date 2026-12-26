@@ -18,6 +18,7 @@ export { Section } from './Section';
 export { List, ListGroup, ListMore, ListRow, SUBGROUP_LABEL } from './ListRow';
 export { OptionText } from './OptionText';
 export { Stat, StatCard } from './Stat';
+export { CARD_LINK } from './cardLink';
 export { MetricStrip, NowBlock, type MetricCell } from './MetricStrip';
 export { CopyButton, COPY_ACTION_MAIN, COPY_ACTION_PRIMARY, COPY_ACTION_SUBTLE } from './CopyButton';
 export { SecretBox, SecretCopyButton } from './SecretBox';

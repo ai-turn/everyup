@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, LoadErrorBanner, MetricStrip, NowBlock, ResourceTable, Section, StatusLight, Truncate, type MetricCell } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, LoadErrorBanner, NowBlock, ResourceTable, Section, StatusLight, Truncate, type MetricCell } from '../../../components/common';
 import { useInfraMetrics } from '../../../hooks/useInfra';
-import { api, type AgentServiceFlat, type LogServiceSummary, type ObservedService } from '../../../services/api';
+import { formatMetricValue } from '../../../components/charts/chartTheme';
+import type { ChartData } from '../../../types/infra';
+import { api, type AgentServiceFlat, type ApiRequestStatBucket, type LogServiceSummary, type ObservedService, type SystemInfo } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { withUnit } from '../../../utils/incidentFormat';
-import { formatCapacity, formatCores } from '../../../utils/systemTransform';
+import { formatCapacity, formatCores, formatThroughput } from '../../../utils/systemTransform';
 import { agentSummary, ATTENTION_STATUS, directSummary, errorFigure, useRecentRequests, type RecentRequests } from '../../api-requests/recentRequestStatus';
+import { errorTrend, TREND_MS, useTrendBuckets, type TrendSource } from '../../api-requests/errorTrend';
+import { ATTENTION_ERROR_RATE } from '../../api-requests/requestInsights';
 import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { byContainerState, containerCounts, containerTone } from '../../docker/containerValues';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { containerStatusColumns } from '../../docker/containerColumns';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
 import { containerPath } from '../../docker/dockerPaths';
-import { InfraTrends } from '../../infrastructure/components/InfraTrends';
-import { monitorIncidents } from '../../api-requests/requestInsights';
 import { WARNING_PCT } from '../../infrastructure/usage';
 import { LogLine, LOG_LIST, LOG_ROW } from '../../logs/components/LogLine';
 import { hasDatedTimes } from '../../../utils/incidentFormat';
@@ -22,18 +24,20 @@ import { environmentState } from '../../services/environmentState';
 import { uptimeFigure } from '../../uptime/monitorKind';
 import { useAgentCheckHistory } from '../../uptime/useAgentCheckHistory';
 import { UptimeOverview } from '../../uptime/components/UptimeOverview';
-import { historySlots, historySummary, type UptimeOverviewDay } from '../../uptime/historyDays';
+import type { UptimeOverviewDay } from '../../uptime/historyDays';
 import { appPath, CONNECT_STATE, SERVER_CAPABILITIES, serverPath, type ServerCapability } from '../serverPaths';
 import { capabilityTargets, capabilityUnverified, dockerCollects, type ServerRow } from '../serverStatus';
 import { appSummary } from '../app/appTabs';
+import { networkTrend, thresholdBase, usageTrend } from '../overviewTrend';
 import { IncidentBanners } from './IncidentBanners';
+import { MetricCards, type MetricCard } from './MetricCards';
 import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 import { Server } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
 
 /**
- * 지표 띠의 `API 오류율 · 10분` 칸(요청 탭의 띠와 같은 조회·판정). 출처가 여럿이면 가장 나쁜 하나다. 요청이 적으면 오류율 대신 건수,
- * 요청이 없으면 값이 없고, 기준을 넘으면 라벨 옆 `▲ 확인 필요`다(DESIGN.md §4.7 주요 지표 띠).
+ * `API 오류율 · 10분` 카드의 수치(요청 탭의 띠와 같은 조회·판정). 출처가 여럿이면 가장 나쁜 하나다. 요청이 적으면 오류율 대신 건수,
+ * 요청이 없으면 값이 없고, 기준을 넘으면 라벨 옆 `▲ 확인 필요`다(DESIGN.md §4.7 지표 카드).
  */
 function apiCell(requests: RecentRequests): MetricCell {
   const cell = { key: 'api', label: 'API 오류율 · 10분' };
@@ -45,6 +49,32 @@ function apiCell(requests: RecentRequests): MetricCell {
     // 1440px 칸에서 한 줄이다. 출처가 여럿이면 p95 대신 무엇의 값인지를 말한다(p95는 API 요청 탭에 있다).
     of > 1 ? `${of}개 중 최고` : recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`];
   return { ...cell, label: few ? 'API 오류 · 10분' : cell.label, status: judged.attention ? ATTENTION_STATUS : undefined, value, unit, detail: detail.filter(Boolean).join(' · ') };
+}
+
+/** API 카드: 수치와, 같은 출처의 6시간 추세. 오류율이면 0부터 기준(20%)과 최댓값 중 큰 쪽까지, 건수면 0부터 4건 이상까지다. */
+function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | null | undefined, to: string, since?: string): MetricCard {
+  const card = { ...apiCell(requests), to };
+  if (buckets === null) return { ...card, noTrend: '요청이 많아 추세를 그리지 않습니다' };
+  if (requests.state !== 'ready' || !buckets) return card;
+  const { few, points } = errorTrend(buckets, requests, since ? Date.parse(since) : 0);
+  if (points.length === 0) return card;
+  const values = points.map((point) => point.v);
+  const top = Math.max(...values);
+  return { ...card, peak: few ? `10분마다 최고 ${top}건` : `최고 ${top.toFixed(1)}%`, trend: {
+    points, window: [requests.at - TREND_MS, requests.at],
+    // 1건이 카드 꼭대기까지 솟아 큰 사건처럼 보이지 않게 한다(요청 추이의 막대와 같다).
+    yMax: Math.max(top, few ? 4 : ATTENTION_ERROR_RATE), base: few ? undefined : thresholdBase(values, ATTENTION_ERROR_RATE),
+  } };
+}
+
+/** 네트워크 카드. 지금 값은 호스트 조회에만 있어 다른 카드보다 늦게 온다. 자리는 처음부터 잡는다. */
+function networkCard(to: string, chart: ChartData | undefined, info: SystemInfo | null | undefined, failed: boolean): MetricCard {
+  const card = { key: 'network', label: '네트워크 수신', to };
+  if (!info?.network) return { ...card, value: '-', detail: failed ? '확인 불가' : info === undefined ? '불러오는 중' : '아직 수집한 값 없음' };
+  const received = formatThroughput(info.network.in);
+  const sent = formatThroughput(info.network.out);
+  const most = (key: string) => chart ? withUnit(formatMetricValue(Math.max(...chart.data.map((point) => Number(point[key])))), chart.unit) : '';
+  return { ...card, ...received, detail: `송신 ${withUnit(sent.value, sent.unit)}`, trend: chart && networkTrend(chart), peak: chart && `최고 수신 ${most('netIn')}, 송신 ${most('netOut')}` };
 }
 
 const CONTAINER_PREVIEW = 6;
@@ -77,7 +107,8 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
   const meta = [apps.length ? `앱 ${apps.length}개` : null, containerCount].filter(Boolean).join(' · ');
   return (
     <Section label={title} title={title} meta={meta || undefined}
-      actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>컨테이너 열기</Link>}>
+      // 탭으로 가는 링크는 이것 하나다. 목록이 잘렸으면 링크가 전체 개수를 말한다.
+      actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>{all.length > CONTAINER_PREVIEW ? `컨테이너 ${all.length}개 모두 보기` : '컨테이너 열기'}</Link>}>
       {failed && apps.length === 0 ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} /></div>
         : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{installing ? '아직 받은 데이터 없음' : '발견한 컨테이너 없음'}</p> : (
         <div className="space-y-label">
@@ -97,9 +128,6 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
           { key: 'image', label: '이미지', hideBelow: '@4xl', render: line => line.kind === 'container' && line.container.image
             ? <Truncate text={line.container.image} className="block font-mono type-caption text-text-muted" /> : null },
         ]} />
-        {all.length > CONTAINER_PREVIEW && <Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>
-          컨테이너 {all.length - CONTAINER_PREVIEW}개 더 보기
-        </Link>}
         {failed && <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />}
         </div>
       )}
@@ -122,7 +150,6 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
   }, [serverId, refreshToken, attempt]);
   const lines = (summary ?? []).filter((s) => s.latest).sort((a, b) => Date.parse(b.latest!.createdAt) - Date.parse(a.latest!.createdAt)).slice(0, 5);
   const errors = (summary ?? []).reduce((sum, s) => sum + s.error, 0);
-  const extra = (summary ?? []).reduce((sum, s) => sum + s.error + s.warn, 0) - lines.length;
   const dated = hasDatedTimes(lines.map((s) => s.latest!.createdAt));
   // 컨테이너 로그는 그 컨테이너의 로그 탭으로 간다. 목록에 없는 컨테이너(지워진 것)는 서버의 로그 탭으로 간다.
   const target = (s: LogServiceSummary) => {
@@ -147,20 +174,16 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
               ))}
             </ul>
           )}
-      {summary && lines.length > 0 && extra > 0 && (
-        <div className="px-4 pt-label"><Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>
-          오류·경고 {extra}건 더 보기
-        </Link></div>
-      )}
     </Section>
   );
 }
 
 /**
- * 90일 업타임: 서버의 모니터들의 날마다 가장 낮은 업타임. 띠는 모니터 상세와 같은 UptimeOverview라 칸의 높이 문법(SLOT_CLASS)과
- * 머리글(`일부 실패 N일, 절반 이상 실패 N일`), 방향키로 날을 옮기는 조작이 같다.
+ * 업타임 카드: 90일 수치와 서버의 모니터들의 날마다 가장 낮은 업타임. 띠는 모니터 상세와 같은 UptimeOverview라 칸의 높이 문법(SLOT_CLASS)과
+ * 방향키로 날을 옮기는 조작이 같다. 장애 중이라는 표시는 붙이지 않는다: 상태 줄·탭·배너가 이미 말한다(DESIGN.md §4.7).
  */
-function Uptime90({ serverId, monitorIds, refreshToken }: { serverId: string; monitorIds: string[]; refreshToken: number }) {
+function UptimeCard({ row, refreshToken }: { row: ServerRow; refreshToken: number }) {
+  const monitorIds = row.targets.monitors.map((monitor) => monitor.id);
   const [days, setDays] = useState<UptimeOverviewDay[]>([]);
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
@@ -184,20 +207,15 @@ function Uptime90({ serverId, monitorIds, refreshToken }: { serverId: string; mo
     }, (cause: unknown) => { if (alive) setError(getErrorMessage(cause)); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [key, refreshToken, attempt, several, monitorIds.length]);
-  // 머리 메타가 띠의 요약이다(`90일 · 일부 실패 3일`). 90일 업타임 수치는 바로 위 지표 띠의 `업타임 · 90일` 타일이 대표 수치로 보인다(2026-12-19).
-  // 띠 위 캡션 줄에 같은 `90일`을 또 쓰지 않고, 0일인 항목은 뺀다.
-  const ready = !loading && !error;
-  const { partialDays, downDays } = historySummary(historySlots(days));
-  const meta = ['90일',
-    ready && partialDays > 0 ? `일부 실패 ${partialDays}일` : null, ready && downDays > 0 ? `절반 이상 실패 ${downDays}일` : null].filter(Boolean).join(' · ');
+  // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
+  // 대표 업타임은 90일이고 24시간은 보조 줄이다. 모니터 목록을 불러오지 못했으면 이전 값을 지금 값처럼 두지 않는다(row.uptime이 없다).
+  const { uptime, uptime24h } = row;
+  const detail = uptime === undefined ? capabilityUnverified(row, 'uptime') ? '확인 불가' : '아직 체크 기록 없음'
+    : [uptime24h !== undefined ? `24시간 ${uptimeFigure(uptime24h)}%` : null, several ? `${monitorIds.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개';
   return (
-    <Section label="업타임 90일" title="업타임" meta={meta}
-      actions={<Link to={serverPath(serverId, 'uptime')} className={OPEN_LINK}>업타임 열기</Link>}>
-      <div className="border-t border-border pt-3">
-        <UptimeOverview stats={[]} days={days} loading={loading} error={error} headingLevel="h3" summary={false}
-          onRetry={() => { setLoading(true); setError(undefined); setAttempt((n) => n + 1); }} />
-      </div>
-    </Section>
+    <UptimeOverview compact="업타임 90일" days={days} loading={loading} error={error}
+      stats={[{ label: '업타임 · 90일', to: serverPath(row.server.id, 'uptime'), ...(uptime === undefined ? { value: '-' } : { value: uptimeFigure(uptime), unit: '%' }), detail }]}
+      onRetry={() => { setLoading(true); setError(undefined); setAttempt((n) => n + 1); }} />
   );
 }
 
@@ -210,7 +228,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   row: ServerRow; onInstallDocker?: () => void; onRetry: () => void; refreshToken?: number; setupGuide?: (actions?: ReactNode) => ReactNode; setupSettled?: boolean;
 }) {
   const infra = row.targets.infrastructure;
-  // 개요의 추세는 6시간 고정이다. 기간을 바꾸며 보는 곳은 인프라 탭이다(개요는 요약만, DESIGN.md §4.7).
+  // 카드의 추세선은 6시간 고정이다. 기간을 바꾸며 보는 곳은 각 탭이다(개요는 요약만, DESIGN.md §4.7).
   const { data: metrics, loading: metricsLoading, error: metricsError, retry: retryMetrics } = useInfraMetrics(infra?.id ?? '', '6h', refreshToken);
 
   // 연결은 데이터가 보일 자리(기능 탭)에서 시작한다. 개요는 그 탭으로 옮기면서 대화 상자를 열어 달라고만 한다(연결 진입점 정리 D2).
@@ -223,10 +241,15 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   const offeredByGuide = (key: ServerCapability) => key !== 'uptime' && Boolean(row.targets.docker);
   const connectable = SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] === null && !unknown(key) && !offeredByGuide(key));
 
-  // 최근 10분 요청(지표 띠의 API 칸): 트레이스를 보내는 직접 연결 앱마다, Docker Collector가 요청을 모으면 그 합 하나(설치 전에는 받을 수 없다).
+  // 최근 10분 요청(API 카드): 트레이스를 보내는 직접 연결 앱마다, Docker Collector가 요청을 모으면 그 합 하나(설치 전에는 받을 수 없다).
   const apiIds = [...capabilityTargets(row.targets, 'api').map((app) => app.id), ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install' ? [`docker:${row.targets.docker.id}`] : [])].join(',');
   const apiSources = useMemo(() => apiIds ? apiIds.split(',').map((id) => id.startsWith('docker:') ? agentSummary(id.slice(7)) : directSummary(id)) : [], [apiIds]);
   const { result: requests } = useRecentRequests(apiSources, refreshToken);
+  // 출처가 여럿이면 값은 가장 나쁜 하나다. 선도 그 출처의 것이다.
+  const apiId = requests.state === 'ready' ? apiIds.split(',')[apiSources.indexOf(requests.source)] : undefined;
+  const trendSource = useMemo<TrendSource | undefined>(() => apiId ? { id: apiId, fetch: (params) => apiId.startsWith('docker:')
+    ? api.getAgentRequestStats(apiId.slice(7), params) : api.getObservedServiceRequestStats(apiId, params) } : undefined, [apiId]);
+  const apiTrend = useTrendBuckets(trendSource, refreshToken);
 
   const docker = row.targets.docker;
   const dockerInstalling = Boolean(docker && environmentState(docker) === 'install');
@@ -249,64 +272,54 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
 
   const info = metrics?.info;
   const warnAt = (pct: number) => pct >= WARNING_PCT ? { tone: 'warn' as const, label: '확인 필요' } : undefined;
-  const monitorDown = !unknown('uptime') && row.issues.some((issue) => issue.kind === 'monitor' && issue.state === 'error');
-  // 증상(RED) 먼저, 원인(USE) 뒤: 업타임 → API 오류율 → CPU → 메모리 → 디스크(DESIGN.md §4.7). 네트워크는 인프라 추세와 인프라 탭이 말한다.
-  const cells: MetricCell[] = [
-    // 서버 업타임은 가장 낮은 모니터의 값이다(서버 상태가 가장 나쁜 대상을 따르는 것과 같다). 모니터가 여럿이면 그렇다고 적는다.
-    // 대표 업타임은 90일이다(DESIGN.md §4.7). 24시간은 보조 줄에 둔다. 진행 중 장애면 라벨 옆 `■ 장애`이고 값은 칠하지 않는다.
-    ...(row.uptime !== undefined ? [{ key: 'uptime', label: '업타임 · 90일', value: uptimeFigure(row.uptime), unit: '%', status: monitorDown ? { tone: 'error' as const, label: '장애' } : undefined,
-      detail: [row.uptime24h !== undefined ? `24시간 ${uptimeFigure(row.uptime24h)}%` : null, row.targets.monitors.length > 1 ? `${row.targets.monitors.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개' }] : []),
-    ...(hasDockerHistory ? [{
-      key: 'container-response', label: '컨테이너 응답률 · 90일',
-      value: dockerHistory.uptime90d == null ? '-' : uptimeFigure(dockerHistory.uptime90d), unit: dockerHistory.uptime90d === null ? undefined : '%',
-      detail: dockerHistory.error ? '확인 불가' : dockerHistory.loading ? '불러오는 중' : row.containersUnknown ? undefined : `컨테이너 ${row.targets.containers.length}개`,
-    }] : []),
-    ...(apiSources.length > 0 ? [apiCell(requests)] : []),
-    ...(row.cpu !== undefined ? [{ key: 'cpu', label: 'CPU', value: row.cpu.toFixed(1), unit: '%', detail: info ? formatCores(info.cpu.cores) : undefined, status: warnAt(row.cpu) }] : []),
-    ...(row.memory !== undefined ? [{ key: 'memory', label: '메모리', value: row.memory.toFixed(1), unit: '%', detail: info ? formatCapacity(info.memory) : undefined, status: warnAt(row.memory) }] : []),
-    ...(row.disk !== undefined ? [{ key: 'disk', label: '디스크', value: row.disk.toFixed(1), unit: '%', detail: info ? formatCapacity(info.disk) : undefined, status: warnAt(row.disk) }] : []),
+  // 같은 내용은 한 번만 보인다(DESIGN.md §4.7): 값과 그 값의 최근 6시간이 카드 하나다. 증상(RED) 먼저, 원인(USE) 뒤로 늘 같은 순서다.
+  const chartOf = (key: string) => metrics?.charts.find((chart) => chart.series[0]?.key === key);
+  const infraPath = serverPath(row.server.id, 'infrastructure');
+  const usage = (key: string, label: string, series: string, value: number | undefined, detail?: string): MetricCard[] => {
+    if (value === undefined) return [];
+    const chart = chartOf(series);
+    const trend = chart && usageTrend(chart, value, WARNING_PCT);
+    return [{ key, label, to: infraPath, value: value.toFixed(1), unit: '%', detail, status: warnAt(value), trend,
+      peak: trend && `최고 ${Math.max(...trend.points.map((point) => point.v ?? 0)).toFixed(1)}%` }];
+  };
+  const infraCards = [
+    ...usage('cpu', 'CPU', 'cpu', row.cpu, info ? formatCores(info.cpu.cores) : undefined),
+    ...usage('memory', '메모리', 'memUsage', row.memory, info ? formatCapacity(info.memory) : undefined),
+    ...usage('disk', '디스크', 'diskUsage', row.disk, info ? formatCapacity(info.disk) : undefined),
+  ];
+  const cards: MetricCard[] = [
+    ...(apiSources.length > 0 ? [apiCard(requests, apiTrend.buckets, serverPath(row.server.id, 'api'), row.targets.apps.find((app) => app.id === apiId)?.createdAt)] : []),
+    ...infraCards,
+    ...(infraCards.length > 0 ? [networkCard(infraPath, chartOf('netIn'), info, Boolean(metricsError))] : []),
   ];
   // 이전에 불러온 대상 목록의 장애를 지금의 장애처럼 띄우지 않는다.
   const issues = row.issues.filter((issue) => issue.state === 'error' && !(issue.kind === 'monitor' && unknown('uptime')));
   // Docker Collector 설치 전에는 컨테이너도 로그도 아직 받을 수 없다. 빈 구역 둘을 두면 가이드의 `수신 대기`와 같은 말을 세 번 했다.
   // 직접 연결한 앱의 로그는 설치와 무관하게 보인다.
   const hasLogs = row.capabilities.logs !== null && (!dockerInstalling || capabilityTargets(row.targets, 'logs').length > 0);
-  const hasMonitors = row.targets.monitors.length > 0;
 
   const incident = issues.length > 0;
   const banner = incident ? [<IncidentBanners key="incidents" issues={issues} />] : [];
-  const kpi = cells.length > 0 ? [<MetricStrip key="kpi" label="주요 지표" cells={cells} />] : [];
+  const uptimeCards = [
+    ...(row.targets.monitors.length > 0 ? [<UptimeCard key="uptime" row={row} refreshToken={refreshToken} />] : []),
+    ...(hasDockerHistory ? [<UptimeOverview key="containers" compact="컨테이너 응답률 90일" name="응답률" days={dockerHistory.days} loading={dockerHistory.loading && !dockerHistory.error}
+      error={dockerHistory.error} retrying={dockerHistory.loading} onRetry={dockerHistory.retry}
+      stats={[{ label: '컨테이너 응답률 · 90일', to: serverPath(row.server.id, 'containers'),
+        value: dockerHistory.uptime90d == null ? '-' : uptimeFigure(dockerHistory.uptime90d), unit: dockerHistory.uptime90d == null ? undefined : '%',
+        detail: dockerHistory.error ? '확인 불가' : dockerHistory.loading ? '불러오는 중' : row.containersUnknown ? undefined : `컨테이너 ${row.targets.containers.length}개` }]} />] : []),
+  ];
+  const kpi = [
+    // 둘이면 넓은 화면에서 한 줄에 반씩 놓는다. 쌓으면 컨테이너 표가 첫 화면 밖으로 밀린다.
+    ...(uptimeCards.length > 0 ? [<div key="uptime" className="@container"><div className={`grid gap-tile ${uptimeCards.length > 1 ? '@4xl:grid-cols-2' : ''}`}>{uptimeCards}</div></div>] : []),
+    ...(cards.length > 0 ? [<MetricCards key="kpi" cards={cards} error={metricsError || apiTrend.failed ? {
+      onRetry: () => { if (metricsError) retryMetrics(); if (apiTrend.failed) apiTrend.retry(); }, retrying: metricsLoading,
+    } : undefined} />] : []),
+  ];
   const containers = row.containers !== null && (!dockerInstalling || row.targets.apps.length > 0) ? [{ key: 'containers', node: <ContainersSection row={row} onRetry={onRetry} /> }] : [];
-  // 개요의 인프라는 120px 추세 네 칸 한 줄이다(요약). 기간 선택과 자세한 2×2 차트는 인프라 탭이고, 기간은 제목 옆 메타로 말한다.
-  // 2×2 큰 차트를 두면 로그·업타임이 첫 화면 밖(y≈1190)으로 밀렸다(2026-12-18 데스크톱 점검).
-  const trends = infra ? [{ key: 'infra', node: (
-    <Section label="인프라 추세" title="인프라" meta="6시간" actions={<Link to={serverPath(row.server.id, 'infrastructure')} className={OPEN_LINK}>인프라 열기</Link>}>
-      <InfraTrends hostId={infra.id} charts={metrics?.charts} loading={metricsLoading} error={metricsError} onRetry={retryMetrics}
-        range="6h" incidents={monitorIncidents(row.server.id, row.targets.monitors)} showHeading={false} compact />
-    </Section>
-  ) }] : [];
-  const dockerDays = historySummary(historySlots(dockerHistory.days));
-  const dockerMeta = ['90일',
-    !dockerHistory.loading && !dockerHistory.error && dockerDays.partialDays > 0 ? `일부 실패 ${dockerDays.partialDays}일` : null,
-    !dockerHistory.loading && !dockerHistory.error && dockerDays.downDays > 0 ? `절반 이상 실패 ${dockerDays.downDays}일` : null,
-  ].filter(Boolean).join(' · ');
-  const uptime = hasMonitors ? [{ key: 'uptime', node: (
-    <Uptime90 serverId={row.server.id} monitorIds={row.targets.monitors.map((monitor) => monitor.id)} refreshToken={refreshToken} />
-  ) }] : [];
-  const containerUptime = hasDockerHistory ? [{ key: 'container-uptime', node: (
-    <Section title="컨테이너 응답률" meta={dockerMeta}
-      actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>컨테이너 열기</Link>}>
-      <div className="border-t border-border pt-3">
-        <UptimeOverview stats={[]} days={dockerHistory.days} loading={dockerHistory.loading && !dockerHistory.error} error={dockerHistory.error}
-          retrying={dockerHistory.loading} onRetry={dockerHistory.retry} headingLevel="h3" summary={false} />
-      </div>
-    </Section>
-  ) }] : [];
   const logs = hasLogs ? [{ key: 'logs', node: <RecentErrorLogs row={row} refreshToken={refreshToken} /> }] : [];
-  // 장애 우선 배치(DESIGN.md §4.7): 제목 없는 '지금 상태'(배너 → 지표 띠, 사이 16px, 뒤 40px)가 맨 위이고, 그 뒤는 상태와 상관없이
-  // 컨테이너 → 업타임 → 로그 → 자원 추세의 한 열이다(탭과 같은 순서, DESIGN.md §3.11). 장애 컨테이너는 배너가 `컨테이너 보기`로 가리킨다. 장애일 때 컨테이너를 띠 앞에 두었더니
-  // 제목 없는 띠가 컨테이너 표의 마지막 줄처럼 읽혔다(2026-12-20).
-  const rest = [...containers, ...uptime, ...containerUptime, ...logs, ...trends];
+  // 장애 우선 배치(DESIGN.md §4.7): 제목 없는 '지금 상태'(배너 → 업타임 카드 → 지표 카드, 사이 16px, 뒤 40px)가 맨 위이고, 그 뒤는 상태와
+  // 상관없이 컨테이너 → 로그의 한 열이다. 장애일 때 컨테이너를 카드 앞에 두었더니 제목 없는 수치가 컨테이너 표의 마지막 줄처럼 읽혔다(2026-12-20).
+  const rest = [...containers, ...logs];
   // 보여 줄 것이 없으면(설치 전) 빈 구역이 간격만 한 번 더 만들지 않게 뺀다.
   const blocks = banner.length + kpi.length + rest.length === 0 ? [] : [{ key: 'body', node: (
     <NowBlock now={[...banner, ...kpi]}>

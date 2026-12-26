@@ -139,7 +139,7 @@ function rootMargins(file, text) {
 
 // 요소의 안팎을 보는 규칙. 한 파일의 JSX 중첩만 본다: 카드 안에 그린 컴포넌트가 제 파일에서 또 카드를 그리는 것은 잡지 못한다.
 const NESTED_CARD = { name: '§9.23 카드 안 카드·카드로 감싼 표' };
-const STAT_PICTURE = { name: '§9.26 수치 카드 안 그림 (업타임 띠만)' };
+const STAT_PICTURE = { name: '§9.26 수치 카드 안 그림 (업타임 띠, 서버 개요 MetricCards만)' };
 const CARDS = new Set(['StatCard', 'ChartCard']);
 const TABLES = new Set(['table', 'ResourceTable']);
 function nesting(file, text) {
