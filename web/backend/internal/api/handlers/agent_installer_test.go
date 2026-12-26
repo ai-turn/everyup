@@ -181,4 +181,8 @@ func TestBuildAgentComposeKeepsObserverOffTheCollectorAndDocker(t *testing.T) {
 			t.Fatalf("Compose does not exclude %q from the observer", excluded)
 		}
 	}
+	// Without it, running the installer again leaves the observer on its old configuration.
+	if !strings.Contains(compose, "    labels:\n      everyup.obi-config: \"") {
+		t.Fatal("the observer service does not change with its configuration")
+	}
 }

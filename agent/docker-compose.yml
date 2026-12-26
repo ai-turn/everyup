@@ -72,6 +72,9 @@ services:
       OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: "http/protobuf"
       # Marks these resources for strict PID-to-Docker-service attribution.
       OTEL_RESOURCE_ATTRIBUTES: "everyup.source=ebpf"
+    labels:
+      # Compose does not recreate the container when only the config below changes. Raise this with it.
+      everyup.obi-config: "2"
 
 volumes:
   everyup-agent-data:

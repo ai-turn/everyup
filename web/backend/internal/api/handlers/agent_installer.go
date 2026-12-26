@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -121,6 +123,25 @@ func normalizeAgentBaseURL(value string) (string, error) {
 	return value, nil
 }
 
+// obiConfig is the eBPF observer's configuration. Compose does not recreate a container when only an
+// inline config changes, so the service carries its hash as a label.
+//
+// OBI also attaches to every child of a process it already traces, so excluding the Collector has no
+// effect unless its parents (containerd-shim, systemd) are excluded too. Probes on Docker itself would
+// show nothing, and Docker then cannot stop the observer in time.
+const obiConfig = `      discovery:
+        instrument:
+          - exe_path: "*"
+            containers_only: true
+        exclude_instrument:
+          - exe_path: "*everyup-agent*"
+          - exe_path: "*containerd*"
+          - exe_path: "*/dockerd"
+          - exe_path: "*/docker-proxy"
+          - exe_path: "*/systemd"
+        exclude_otel_instrumented_services: true
+`
+
 // ebpfSupported is false when the installer found that the server's kernel cannot run the eBPF
 // Observer. The rest of the profile, including the OTLP gateway, stays as selected.
 func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentProfile, ebpfSupported bool) string {
@@ -202,6 +223,8 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://everyup-agent:4318/v1/traces"
       OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: "http/protobuf"
       OTEL_RESOURCE_ATTRIBUTES: "everyup.source=ebpf"
+    labels:
+      everyup.obi-config: "` + fmt.Sprintf("%x", sha256.Sum256([]byte(obiConfig)))[:12] + `"
 
 `)
 	}
@@ -215,25 +238,11 @@ networks:
     name: everyup-monitoring
 `)
 	if automaticTracing {
-		// OBI also attaches to every child of a process it already traces, so excluding the Collector has
-		// no effect unless its parents (containerd-shim, systemd) are excluded too. Probes on Docker itself
-		// would show nothing and only put the server at risk.
 		compose.WriteString(`
 configs:
   everyup-obi-config:
     content: |
-      discovery:
-        instrument:
-          - exe_path: "*"
-            containers_only: true
-        exclude_instrument:
-          - exe_path: "*everyup-agent*"
-          - exe_path: "*containerd*"
-          - exe_path: "*/dockerd"
-          - exe_path: "*/docker-proxy"
-          - exe_path: "*/systemd"
-        exclude_otel_instrumented_services: true
-`)
+` + obiConfig)
 	}
 	return compose.String()
 }
