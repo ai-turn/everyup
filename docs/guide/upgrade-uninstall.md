@@ -88,7 +88,7 @@ sudo docker inspect -f '{{.Config.Image}}' everyup-agent
 
    ```bash
    sudo rm -rf /opt/everyup-agent
-   sudo rm -f /usr/local/bin/everyup-otel
+   sudo rm -f /usr/bin/everyup-otel /usr/local/bin/everyup-otel
    ```
 
 앱의 Compose 파일, 이미지, 컨테이너는 설치할 때 바꾸지 않았으므로 따로 되돌릴 것이 없습니다.

@@ -59,6 +59,7 @@ This applies both when you install the Docker Collector and when you connect a c
 - **API requests and logs**: selecting either also enables container state collection, which Docker discovery needs.
 - **API requests**: this also installs the [eBPF Observer](./ebpf-observer), which collects response times and traces. It runs
   with permissions separate from the Docker Collector and finds container processes automatically, so there is no port list to maintain.
+  It is not installed on servers with a kernel older than 5.8, including RHEL 8.
 - **Infrastructure**: if the server already sends infrastructure through an OpenTelemetry Collector, you pick one
   [host metrics source](#host-metrics-source).
 - **Without container state**: apps sending data to the Docker Collector's OTLP gateway (`:4318`) each need a bearer token in their
