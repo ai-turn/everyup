@@ -195,14 +195,6 @@ export interface NotificationHistoryResponse {
   offset: number;
 }
 
-export interface NotificationStats {
-  totalSent: number;
-  totalFailed: number;
-  successRate: number;
-  byChannel: Record<string, number>;
-  byAlertType: Record<string, number>;
-}
-
 // --- Settings Types ---
 
 export interface AppSettings {
@@ -334,9 +326,6 @@ export const alertsApi = {
       : '/notification-history';
     return request<NotificationHistoryResponse>(endpoint);
   },
-
-  getNotificationHistoryStats: (days: number = 7) =>
-    request<NotificationStats>(`/notification-history/stats?days=${days}`),
 
   // Settings
   getSettings: () => request<AppSettings>('/settings'),

@@ -136,7 +136,6 @@ export type {
   NotificationHistory,
   NotificationHistoryFilter,
   NotificationHistoryResponse,
-  NotificationStats,
   AppSettings,
   SettingsPatch,
 } from './alerts';

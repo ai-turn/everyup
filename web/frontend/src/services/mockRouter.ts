@@ -28,7 +28,6 @@ import type {
   NotificationChannel,
   CreateNotificationChannelData,
   NotificationHistory,
-  NotificationStats,
   AppSettings,
   ApiRequest,
   ApiRequestCount,
@@ -254,18 +253,6 @@ function scenarioHistory(scenario: MockScenario): NotificationHistory[] {
   if (scenario === 'empty') return [];
   const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
   return scenario === 'normal' ? historyItems.filter(row => row.createdAt < hourAgo) : historyItems;
-}
-
-function mockNotificationStats(scenario: MockScenario): NotificationStats {
-  const rows = scenarioHistory(scenario);
-  const sent = rows.filter(row => row.status === 'sent');
-  return {
-    totalSent: sent.length,
-    totalFailed: rows.length - sent.length,
-    successRate: rows.length ? sent.length / rows.length * 100 : 0,
-    byChannel: rows.length ? Object.fromEntries(mockChannels.map(channel => [channel.name, sent.filter(row => row.channelId === channel.id).length])) : {},
-    byAlertType: rows.length ? Object.fromEntries(['resource', 'endpoint', 'api_request', 'otel_metric', 'log', 'system'].map(type => [type, sent.filter(row => row.alertType === type).length])) : {},
-  };
 }
 
 // ?? API Requests ??????????????????????????????????????????????????????????????
@@ -594,8 +581,8 @@ const mockAgentEvents: AgentEvent[] = [
 const mockDeploys: AgentEvent[] = [
   {
     id: 3, agentId: 'agent_demo_01', time: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
-    type: 'deploy', targetKey: 'api', serviceName: 'api', message: 'registry.local/api:1.4.2',
-    metadata: { image: 'registry.local/api:1.4.2', previousImage: 'registry.local/api:1.4.1' },
+    type: 'deploy', targetKey: 'api', serviceName: 'api', message: 'ghcr.io/shop/api:2.4.1',
+    metadata: { image: 'ghcr.io/shop/api:2.4.1', previousImage: 'ghcr.io/shop/api:2.4.0' },
     createdAt: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
   },
   { id: 6, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'jobs:catalog-worker', serviceName: 'catalog-worker', message: 'ghcr.io/shop/catalog:3.2.0', metadata: { image: 'ghcr.io/shop/catalog:3.2.0', previousImage: 'ghcr.io/shop/catalog:3.2.0' }, createdAt: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString() },
@@ -1236,7 +1223,7 @@ function mockRequestEndpoints(endpoint: string) {
   };
   const endpoints = [...groups.values()].map(rows => ({
     method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
-    lastErrorAt: rows.filter(row => row.isError).map(row => row.createdAt).sort().pop(), ...series(rows),
+    ...series(rows),
   })).sort((a, b) => b.errorCount - a.errorCount || b.p95 - a.p95 || b.count - a.count);
   return { endpoints, truncated: false };
 }
@@ -1517,7 +1504,7 @@ function breachAckMock(breach: DemoBreach, ack: boolean, method: string): Incide
   if (ack && method === 'DELETE') breach.ack = undefined;
   const server = findServer(breach.serverId), rule = breachRule(breach);
   return { id: breach.id, kind: 'breach', targetName: breach.targetName, targetId: breach.targetId, targetPath: breach.targetPath,
-    message: breach.message, rule: rule?.name ?? '', severity: rule?.severity, serverId: server?.id, serverName: server?.name,
+    message: breach.message, rule: rule?.name ?? '', metric: rule?.metric, severity: rule?.severity, serverId: server?.id, serverName: server?.name,
     startedAt: new Date(breach.start).toISOString(), ack: breach.ack };
 }
 function breachEventsMock(breach: DemoBreach): IncidentEvent[] {
@@ -2341,8 +2328,6 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const requestedAgentId = decodeURIComponent(agentServicesMatch[1]);
     return scenarioServices(scenario).filter((service) => service.agentId === requestedAgentId) as T;
   }
-  // /agents/:agentId/events
-  if (/^\/agents\/[^/]+\/events/.test(endpoint)) return mockAgentEvents.filter(row => row.agentId === endpoint.split('/')[2]) as T;
   // /agents/:agentId/deploys
   if (/^\/agents\/[^/]+\/deploys/.test(endpoint)) return mockDeploys.filter(row => row.agentId === endpoint.split('/')[2]) as T;
   // /agents/:agentId/uptime — project-level rollup
@@ -2383,7 +2368,6 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         lastTriggeredAt: history.find(row => row.ruleId === rule.id)?.createdAt })) as T;
   }
 
-  if (endpoint.startsWith('/notification-history/stats')) return mockNotificationStats(scenario) as T;
   if (endpoint.startsWith('/notification-history')) {
     const query = new URLSearchParams(endpoint.split('?')[1]);
     const rows = scenarioHistory(scenario).filter(row =>

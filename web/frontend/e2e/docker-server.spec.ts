@@ -70,6 +70,17 @@ test.describe('docker server', () => {
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers$/);
   });
 
+  test('the containers tab tells an ongoing outage once, in its banner, and lists rollouts below the history', async ({ page }) => {
+    await page.goto('./servers/agent_demo_01/containers');
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByText(/응답 없음, \d+분째/)).toBeVisible();
+    // 배너의 장애는 장애 이력에 다시 나오지 않는다. 건수도 남은 것만 센다.
+    const history = page.getByRole('region', { name: '장애 이력' });
+    await expect(history).toContainText('30일 · 2건');
+    await expect(history).not.toContainText('payment-worker');
+    await expect(page.getByRole('region', { name: '배포 이력' })).toContainText('ghcr.io/shop/api:2.4.0 → ghcr.io/shop/api:2.4.1');
+  });
+
   test('a container of another server is not found', async ({ page }) => {
     await page.goto('./servers/server_mock_edge_host_01/containers/shop%3Aapi');
     await expect(page.getByText('컨테이너를 찾을 수 없습니다')).toBeVisible();

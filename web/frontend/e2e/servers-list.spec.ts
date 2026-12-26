@@ -12,7 +12,7 @@ async function chooseScenario(page: Page, label: string) {
 
 test('server list puts the failing server first with its cause', async ({ page }) => {
   await page.goto('./servers');
-  await expect(page.getByRole('heading', { level: 1, name: '서버 13대' })).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1, name: '서버', exact: true })).toBeAttached();
   const first = dataRows(page).first();
   await expect(first.getByRole('link', { name: 'edge-host-01', exact: true })).toBeVisible();
   await expect(first.getByRole('cell').nth(1)).toContainText('장애');

@@ -14,7 +14,6 @@ for (const outcome of ['success', 'failure'] as const) {
     state.responses.set('GET /alert-rules', [rule('a'), rule('b')]);
     state.responses.set('GET /alert-rules/a', rule('a'));
     state.responses.set('GET /alert-rules/b', rule('b'));
-    state.responses.set('GET /notification-history/stats', null);
     const held = deferred();
     state.holds.set('GET /alert-rules/a', held.promise);
     if (outcome === 'failure') state.failures.set('GET /alert-rules/a', 500);

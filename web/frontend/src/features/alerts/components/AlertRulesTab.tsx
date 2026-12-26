@@ -39,14 +39,12 @@ interface AlertRulesTabProps {
 }
 
 type SeverityFilter = 'all' | 'critical' | 'warning' | 'info';
-type EnabledFilter = 'all' | 'on' | 'off';
 
-/** 검색·심각도·켜짐·유형·상태 필터와 정렬. 상태 칩의 개수는 다른 필터를 따른다. */
+/** 검색·심각도·유형·상태 필터와 정렬. 상태 칩의 개수는 다른 필터를 따른다. */
 function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTarget | null, channelId?: string | null) {
   const [categoryFilter, setCategoryFilter] = useState<Exclude<CategoryKey, 'all'> | null>(null);
   const [status, setStatus] = useState<RuleStatus | null>(null);
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all');
-  const [enabledFilter, setEnabledFilter] = useState<EnabledFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   // 기본은 발동 순이다: 지금 울리는 규칙이 맨 위다(DESIGN.md §4.5 알림 규칙 표).
   const [sortKey, setSortKey] = useState<SortKey>('firing');
@@ -55,19 +53,18 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
   // 대상 필터는 주소(대상 화면의 `알림 규칙` 링크)에서 온다. 다른 필터와 따로 센다: 대상에 걸린 규칙이 없으면 빈 상태가 다르다.
   const targetRules = useMemo(() => target ? rules.filter(r => matchesAlertTarget(r, target)) : rules, [rules, target]);
 
-  // 상태 칩의 개수는 대상·채널·유형·심각도·켜짐·검색을 적용한 목록에서 센다.
+  // 상태 칩의 개수는 대상·채널·유형·심각도·검색을 적용한 목록에서 센다.
   const scopedRules = useMemo(() => targetRules.filter(r => {
       if (channelId && !(r.isEnabled && r.channelIds?.includes(channelId))) return false;
       if (categoryFilter && ruleCategory(r) !== categoryFilter) return false;
       if (severityFilter !== 'all' && r.severity !== severityFilter) return false;
-      if (enabledFilter !== 'all' && (enabledFilter === 'on' ? !r.isEnabled : r.isEnabled)) return false;
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
         const target = targetLabel(r, names).toLowerCase();
         if (!r.name.toLowerCase().includes(q) && !target.includes(q)) return false;
       }
       return true;
-    }), [targetRules, categoryFilter, channelId, severityFilter, enabledFilter, searchQuery, names]);
+    }), [targetRules, categoryFilter, channelId, severityFilter, searchQuery, names]);
 
   const filteredRules = useMemo(() => {
     const filtered = status ? scopedRules.filter(r => ruleStatus(r) === status) : [...scopedRules];
@@ -91,12 +88,11 @@ function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTa
     setStatus(null);
     setCategoryFilter(null);
     setSeverityFilter('all');
-    setEnabledFilter('all');
     setSearchQuery('');
   };
 
   return {
-    categoryFilter, setCategoryFilter, status, setStatus, severityFilter, setSeverityFilter, enabledFilter, setEnabledFilter, searchQuery, setSearchQuery,
+    categoryFilter, setCategoryFilter, status, setStatus, severityFilter, setSeverityFilter, searchQuery, setSearchQuery,
     sortKey, sortDir, onSort, clearFilters, targetRules, scopedRules, filteredRules,
   };
 }
@@ -160,7 +156,7 @@ export function DeleteRuleDialog({ rule, onClose, onConfirm, isProcessing }: {
   );
 }
 
-// 검색 → 심각도·켜짐·유형 선택, 그 아래 줄에 상태 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
+// 검색 → 심각도·유형 선택, 그 아래 줄에 상태 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
 // 선택 상자의 이름은 지금 값이 아니라 무엇을 고르는지다: `전체 심각도`라는 이름은 `심각`을 고른 뒤에도 그대로 읽혔다(alerts#17).
 function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> }) {
   return (
@@ -187,16 +183,6 @@ function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> 
           <option value="info">정보</option>
         </Select>
 
-        <Select
-          aria-label="켜짐"
-          value={filters.enabledFilter}
-          onChange={e => filters.setEnabledFilter(e.target.value as EnabledFilter)}
-          wrapperClassName="w-36"
-        >
-          <option value="all">전체 켜짐 상태</option>
-          <option value="on">켜짐</option>
-          <option value="off">꺼짐</option>
-        </Select>
         <Select aria-label="유형" wrapperClassName="w-36" value={filters.categoryFilter ?? ''} onChange={e => filters.setCategoryFilter((e.target.value || null) as Exclude<CategoryKey, 'all'> | null)}>
           <option value="">전체 유형</option>
           {RULE_CATEGORIES.map((type) => <option key={type} value={type}>{categoryLabel(type)}</option>)}

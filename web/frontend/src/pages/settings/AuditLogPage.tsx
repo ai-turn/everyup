@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { toast } from 'react-hot-toast';
 import { format } from 'date-fns';
 import { Button, CELL_SECONDARY, EmptyState, ExpandToggle, FOLD_ABOVE, ListToolbar, LoadErrorBanner, PageHeader, ResourceTable, ResourceTableSkeleton, dateGroupLabel, SearchInput, Select, Truncate, type ResourceColumn } from '../../components/common';
@@ -68,7 +69,7 @@ function download(blob: Blob, name: string) {
 export function AuditLogPage() {
   useBreadcrumb([{ label: '감사 로그' }]);
   const { isAdmin } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const period = (AUDIT_PERIODS.some((p) => p.value === params.get('period')) ? params.get('period') : '7d') as Period;
   const kind = params.get('kind') ?? '';
   const actor = params.get('actor') ?? '';
@@ -230,7 +231,7 @@ export function AuditLogPage() {
   // 기간도 접힌 필터 안에 있어 기본값(7일)이 아니면 센다(DESIGN.md §4.12).
   const activeFilters = [actor, kind, period !== '7d'].filter(Boolean).length;
   const conditions = [q && `‘${q}’`, actor && formatAuditValue('actor', actor, { actors }), kind && AUDIT_KIND_LABEL[kind as AuditKind]].filter(Boolean).join(', ');
-  // 검색어·누가·종류를 한 번에 지운다. setParams를 여러 번 부르면 마지막 호출만 남는다. 버튼이 사라지므로 포커스는 검색창으로 간다.
+  // 검색어·누가·종류를 한 번에 지운다. 버튼이 사라지므로 포커스는 검색창으로 간다.
   const clearFilters = () => {
     setQuery('');
     setParams((prev) => {

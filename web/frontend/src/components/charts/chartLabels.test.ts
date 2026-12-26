@@ -69,3 +69,26 @@ test('an outage label sits fully inside its band or fully outside it', () => {
   const left = place(5, 5.2, [[[5.3, 9.5], [7, 9.5]]]);
   expect(left.left + left.width).toBeLessThanOrEqual(edge(5));
 });
+
+/** 이름표 상자(위아래 2px 포함)가 평평한 선을 덮는가. */
+const crosses = (box: { top: number }, y: number) => box.top - 2 < y && box.top + LABEL_H + 2 > y;
+
+test('stacked end labels leave the lines uncovered when there is room above them', () => {
+  // 요청 추이의 응답 시간 단: p50·p95·지난주가 바닥 가까이 나란히 가다 끝에서 갈라진다. `지난주`의 바탕이 p95 선의 첫 부분을 덮었다.
+  const flat = (v: number, last: number): Point[] => Array.from({ length: 37 }, (_, i) => [(i * 10) / 36, i < 33 ? v : last]);
+  const p50 = flat(0.8, 0.8), p95 = flat(1, 7), prev = flat(1, 1);
+  const { ends } = placeLabels({ ...frame, width: 980, height: 82, curves: [p50, p95, prev], ends: [
+    { id: 'p95', text: 'p95', points: p95 }, { id: 'p50', text: 'p50', points: p50 }, { id: 'prev', text: '지난주', points: prev },
+  ] });
+  expect(ends).toHaveLength(3);
+  for (const box of ends) for (const v of [0.8, 1]) expect(crosses(box, 82 - (v / 10) * 82), box.label.text).toBe(false);
+});
+
+test('a last-week label moves above bars taller than last week', () => {
+  // 지난주보다 요청이 많으면 선 옆 자리는 모두 막대 위다. 선만 보고 자리를 고르면 이름표 바탕이 막대를 가렸다.
+  const bars: Point[] = Array.from({ length: 11 }, (_, i) => [i, i % 2 ? 4 : 5]);
+  const prev = line(1, 1);
+  const [{ left, top, width }] = placeLabels({ ...frame, curves: [prev], areas: [bars], ends: [{ id: 'prev', text: '지난주', points: prev }] }).ends;
+  const covered = bars.some(([x, v]) => (x + 0.5) * 30 > left && (x - 0.5) * 30 < left + width && top + LABEL_H > 120 - (v ?? 0) * 12);
+  expect(covered).toBe(false);
+});

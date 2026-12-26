@@ -10,7 +10,7 @@ const attention = (page: Page) => page.getByRole('region', { name: '살펴볼 �
 
 test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 900 }); });
 
-test('an outage on the overview leads to its server, and its incident opens the monitor page', async ({ page }) => {
+test('an outage on the overview is told once, by its server, and leads on to the monitor page', async ({ page }) => {
   await page.goto('./');
   // 살펴볼 서버의 행은 서버다(G안). 원인에 모니터 이름과 경과 시간이 있다.
   const row = attention(page).getByRole('listitem').filter({ hasText: 'edge-host-01' });
@@ -18,12 +18,13 @@ test('an outage on the overview leads to its server, and its incident opens the 
   await expect(row.getByRole('link')).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
   // 일시정지한 모니터(Redis TCP)는 서버 목록에서처럼 문제가 아니다.
   await expect(attention(page)).not.toContainText('Redis TCP');
-  // 진행 중인 장애는 최근 장애에서 모니터 페이지로 바로 간다.
+  // 최근 장애에는 이 장애가 다시 나오지 않는다(2026-12-26). 서버를 거쳐 모니터 페이지로 간다.
   const path = `/servers/${EDGE}/monitors/uptime_mock_checkout`;
-  const incident = page.getByRole('region', { name: '최근 장애' }).locator(`a[href$="${path}"]`);
-  await expect(incident).toHaveCount(1);
-  await expect(incident).toContainText('진행 중');
-  await incident.click();
+  const recent = page.getByRole('region', { name: '최근 장애' });
+  await expect(recent.getByRole('listitem').first()).toBeVisible();
+  await expect(recent).not.toContainText('진행 중');
+  await row.getByRole('link').click();
+  await page.locator(`main a[href$="${path}"]`).first().click();
   await expect(page).toHaveURL(new RegExp(`${path}$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
 });
@@ -54,12 +55,15 @@ test('the overview and the server list agree on which servers need attention', a
   for (const item of listed) expect(['장애', '확인 필요']).toContain(item.state);
 });
 
-test('the overview counts servers once, Docker hosts included, and links to the server list and all logs', async ({ page }) => {
+test('the overview counts servers once, Docker hosts included, and links to all logs', async ({ page }) => {
   await page.goto('./');
   // Docker 환경은 같은 ID의 서버다(ADR 0012). 서버 수에 들어 있고 따로 세지 않는다. 데모는 서버 9개와 Docker 서버 4개다.
-  await expect(page.getByText('서버 13대', { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: '요약' })).toContainText('/ 13');
-  await expect(page.locator('main').getByRole('link', { name: '서버 전체 보기' })).toHaveAttribute('href', /\/servers$/);
+  // 넓은 화면에서는 사이드바가 서버 수를 말하고, 사이드바가 없는 폭에서는 정상 서버 카드가 말한다.
+  await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ })).toContainText('13');
+  const summary = page.getByRole('region', { name: '요약' });
+  await expect(summary.getByText('/ 13')).toBeHidden();
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(summary.getByText('/ 13')).toBeVisible();
   await page.getByRole('region', { name: '요약' }).getByRole('link', { name: '오류 로그 · 24시간', exact: true }).click();
   await expect(page).toHaveURL(/\/logs$/);
 });

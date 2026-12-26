@@ -22,7 +22,7 @@ news:
 carousel:
   - title: 개요
     image: overview
-    alt: EveryUp 개요 화면. 위쪽 타일에 진행 중 장애, 정상 서버, 90일 최저 업타임, 24시간 오류 로그가 보입니다. 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 장애 구간을 붉게 표시합니다.
+    alt: EveryUp 개요 화면. 위쪽 타일에 진행 중 장애, 90일 최저 업타임, 24시간 오류 로그가 보입니다. 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 장애 구간을 붉게 표시합니다.
   - title: 업타임
     image: uptime
     alt: Storefront 업타임 모니터 상세 화면. 90일 업타임 아래에 30일과 24시간 업타임이 있고, 옆에 90일 체크 이력과 인증서 만료까지 남은 날이 표시됩니다. 이어서 체크 응답 시간 차트와 장애 이력 표를 볼 수 있습니다.
@@ -40,7 +40,7 @@ carousel:
     alt: 결제 요청의 트레이스 패널. SERVER와 CLIENT span에서 난 오류(payment gateway timeout, certificate validation failed)와 속성, 마스킹된 요청·응답 이벤트가 보이고, 위쪽에 관련 로그와 API 요청으로 가는 링크가 있습니다.
   - title: 알림
     image: alerts
-    alt: 알림 화면의 알림 규칙 탭. 심각도, 켜짐 상태, 유형, 발동 상태로 규칙을 거를 수 있습니다. 발동 중인 규칙 4개가 이어진 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 발생 조건이 보입니다.
+    alt: 알림 화면의 알림 규칙 탭. 심각도, 유형, 발동 상태로 규칙을 거를 수 있습니다. 발동 중인 규칙 4개가 이어진 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 발생 조건이 보입니다.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'

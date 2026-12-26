@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { AlertTarget } from './alertTarget';
 import { DOT } from '../../utils/wordBreaks';
 import type { StatusTone } from '../../components/common';
-import { api, type AlertRule, type NotificationStats, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
+import { api, type AlertRule, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 import { formatDuration, withUnit } from '../../utils/incidentFormat';
 
 /** 규칙 대상의 이름을 찾는 목록들. 업타임 규칙의 serviceId는 업타임 모니터일 수 있다. */
@@ -337,7 +337,6 @@ export function tabCountDetail(count: number | undefined, failed: boolean): stri
 // 발송 상태는 StatusLight로 보인다. 라벨은 상태색으로 칠하지 않는다(DESIGN §5.1).
 // 대기는 아직 보내지 않은 것이지 문제가 아니라 확인 필요(warn)가 아니라 대기 모양이다(§5.1, alerts#10).
 const HISTORY_STATUS: Record<string, { tone: StatusTone; label: string }> = {
-  // 요약 칸(`성공 (7일)`)과 같은 말이다. `발송`이면 같은 29건이 두 이름으로 보였다.
   sent: { tone: 'healthy', label: '성공' },
   failed: { tone: 'error', label: '실패' },
   pending: { tone: 'idle', label: '대기' },
@@ -345,18 +344,4 @@ const HISTORY_STATUS: Record<string, { tone: StatusTone; label: string }> = {
 
 export function historyStatus(status: string): { tone: StatusTone; label: string } {
   return HISTORY_STATUS[status] ?? { tone: 'idle', label: status };
-}
-
-// 7일 발송 요약 수치. 성공률의 상태(95% 이상 정상, 80% 이상 확인 필요, 그 아래 장애)는 수치 옆 상태 모양과 글자색이 말한다.
-// 예전에는 이름 없는 48px 막대의 색이 말했고 뜻은 툴팁에만 있었다(2026-12-18).
-// 보낸 것이 없으면 성공률은 없다(null): 0%는 "모두 실패"로 읽힌다(alerts#20).
-export function summarize(stats: NotificationStats | null) {
-  const totalSent = stats?.totalSent ?? 0;
-  const totalFailed = stats?.totalFailed ?? 0;
-  const successRate = stats && totalSent + totalFailed > 0 ? Math.round(stats.successRate) : null;
-  const rateTone: StatusTone | null = successRate == null ? null
-    : successRate >= 95 ? 'healthy'
-    : successRate >= 80 ? 'warn'
-    : 'error';
-  return { totalSent, totalFailed, successRate, rateTone };
 }

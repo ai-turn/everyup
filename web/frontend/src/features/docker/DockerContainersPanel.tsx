@@ -1,6 +1,7 @@
 import { AgentEventRows } from '../uptime/components/AgentFailureHistory';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { CELL_SECONDARY, EmptyState, FilterChips, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { useListView } from '../../hooks/useListView';
@@ -14,7 +15,7 @@ import { serverPath } from '../servers/serverPaths';
 import { runtimeLabel } from '../services/runtimeLabels';
 import type { TargetIssue } from '../servers/serverStatus';
 import { containerPath } from './dockerPaths';
-import { byContainerState, containerCounts, containerTone, containerLatency, containerStatusCode, formatMetricValue, metricLabel, NO_LATENCY, NO_STATUS_CODE } from './containerValues';
+import { byContainerState, containerCounts, containerTone, containerLatency, containerStatusCode, deployEvent, formatMetricValue, metricLabel, NO_LATENCY, NO_STATUS_CODE } from './containerValues';
 import { Container } from 'lucide-react';
 import { ContainerRestarts, RESTART_LABEL } from './ContainerRestarts';
 import { containerStatusColumns } from './containerColumns';
@@ -27,9 +28,11 @@ const kindLabel = (service: Pick<AgentServiceFlat, 'runtime' | 'checkType'>) => 
 /** 부가 정보 하나의 상태: undefined는 불러오는 중, null은 실패, 배열은 받은 것(빈 배열은 정말 없음). 셋을 한 모양으로 뭉치지 않는다(§2.8). */
 type Loaded<T> = T | null | undefined;
 
-/** 장애 이력은 다섯 건을 먼저 보이고 나머지는 펼친다. 백엔드에서 받는 최대 건수가 HISTORY_LIMIT다. */
+/** 두 기록은 30일 치를 받아 다섯 건을 먼저 보이고 나머지는 펼친다. LIMIT는 백엔드가 주는 최대 건수다. */
+const HISTORY_DAYS = 30;
 const HISTORY_PREVIEW = 5;
 const HISTORY_LIMIT = 100;
+const DEPLOY_LIMIT = 500;
 
 const METRIC_FAILED = '확인 불가';
 
@@ -85,6 +88,19 @@ function SideState<T>({ value, error, label, failTitle, empty, onRetry, children
   return <>{children(value)}</>;
 }
 
+/** 다섯 건을 먼저 보이고 나머지는 펼친다. */
+function Preview<T>({ rows, noun, children }: { rows: T[]; noun: string; children: (rows: T[]) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  return <>
+    {children(all ? rows : rows.slice(0, HISTORY_PREVIEW))}
+    {rows.length > HISTORY_PREVIEW && (
+      <div className="list-more max-w-180">
+        <ListMore expanded={all} onToggle={() => setAll((value) => !value)} label={all ? '접기' : `${noun} ${rows.length - HISTORY_PREVIEW}건 더 보기`} />
+      </div>
+    )}
+  </>;
+}
+
 /** 부가 정보 하나를 불러온다. 다시 불러오는 동안에는 이전 값을 두고, 실패하면 null이다. */
 function useSide<T>(load: () => Promise<T[] | null | undefined>, key: string) {
   const [value, setValue] = useState<Loaded<T[]>>(undefined);
@@ -109,32 +125,35 @@ interface DockerContainersPanelProps {
   /** Docker Collector를 아직 설치하지 않았다. 컨테이너가 없는지 아직 모른다. */
   installing: boolean;
   onRetry: () => void;
-  /** 머리말의 새로고침과 30초 자동 갱신마다 오른다. 장애 이력·이벤트·90일 기록·대표 메트릭도 함께 다시 불러온다. */
+  /** 머리말의 새로고침과 30초 자동 갱신마다 오른다. 장애 이력·배포 이력·90일 기록·대표 메트릭도 함께 다시 불러온다. */
   refreshToken: number;
 }
 
 /**
- * 서버의 컨테이너 탭(ADR 0012). 옛 Docker 환경 개요의 본문이다: 진행 중 장애, 컨테이너 목록, 90일 체크 기록, 장애 이력과 이벤트.
- * 장애 이력·이벤트·대표 메트릭은 부가 정보라 각자 실패해도 목록은 그대로다. 실패는 그 구역에서 다시 시도한다.
+ * 서버의 컨테이너 탭(ADR 0012). 옛 Docker 환경 개요의 본문이다: 진행 중 장애, 컨테이너 목록, 90일 체크 기록, 장애 이력과 배포 이력.
+ * 장애 이력·배포 이력·대표 메트릭은 부가 정보라 각자 실패해도 목록은 그대로다. 실패는 그 구역에서 다시 시도한다.
  */
 export function DockerContainersPanel({ serverId, agentId, containers, issues, failed, installing, onRetry, refreshToken }: DockerContainersPanelProps) {
   const { view, setView, returnTo } = useListView();
   const key = `${agentId}:${refreshToken}`;
-  const incidents = useSide<AgentIncident>(() => api.getAgentIncidents(agentId, 30, HISTORY_LIMIT), key);
-  const events = useSide<AgentEvent>(() => api.getAgentEvents(agentId, 8), key);
+  const incidents = useSide<AgentIncident>(() => api.getAgentIncidents(agentId, HISTORY_DAYS, HISTORY_LIMIT), key);
+  // 서버는 오래된 것부터 준다(차트의 순서). 목록은 새것부터다. 배포는 어느 이미지에서 바뀌었는지까지 적는다.
+  const deploys = useSide<AgentEvent>(() => api.getAgentDeploys(agentId, { from: new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString() })
+    .then((rows) => (rows ?? []).map((event) => ({ ...event, message: deployEvent(event).detail })).reverse()), key);
   const metrics = useSide<OtelServiceMetric>(() => view === 'card' ? api.getAgentServiceMetrics(agentId) : Promise.resolve([]), `${key}:${view}`);
   const metricOf = Object.fromEntries((metrics.value ?? []).map((m) => [m.serviceName, m]));
   const metricsFailed = metrics.value === null;
-  const [allHistory, setAllHistory] = useState(false);
   const to = (key: string) => containerPath(serverId, key);
-  const [search, setSearch] = useSearchParams();
+  const [search, setSearch] = useLiveSearchParams();
   const options = stateChipOptions(containers.map(containerTone));
   const showFilter = containers.length > 10 || search.has('status');
   const status = options.find(option => option.value === search.get('status'))?.value ?? null;
   const sorted = containers.filter(container => !status || containerTone(container) === status).sort(byContainerState);
   const shown = !failed && containers.length > 0;
 
-  const historyCount = incidents.value ? `${incidents.value.length}${incidents.value.length >= HISTORY_LIMIT ? '건 이상' : '건'}` : undefined;
+  // 배너가 말하는 진행 중 장애는 이력에서 뺀다. 점검 중이거나 상태를 몰라 배너에 없는 것은 남는다.
+  const past = incidents.value?.filter((incident) => !incident.active || !issues.some((issue) => issue.id === incident.key));
+  const countMeta = (value: Loaded<unknown[]>, count: number, limit: number) => value ? `${HISTORY_DAYS}일 · ${count}건${value.length >= limit ? ' 이상' : ''}` : `${HISTORY_DAYS}일`;
 
   return (
     <div className="@container space-y-section">
@@ -182,13 +201,13 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
         {/* 90일 체크 기록은 낮고 넓은 막대라 폭 전체 한 줄이다. */}
         <AgentCheckHistoryBar agentId={agentId} refreshKey={refreshToken} />
 
-        {/* 장애 이력 | 이벤트: 카드 없이 제목과 간격으로 나눈 두 구역(DESIGN.md §3.1). 놓인 자리의 폭으로 나란히 둔다. */}
+        {/* 장애 이력 | 배포 이력: 카드 없이 제목과 간격으로 나눈 두 구역(DESIGN.md §3.1). 놓인 자리의 폭으로 나란히 둔다. */}
         <div className="grid grid-cols-1 gap-x-10 gap-y-section @4xl:grid-cols-2">
-          <Section title="장애 이력" meta={historyCount ? `30일 · ${historyCount}` : '30일'}>
-            <SideState value={incidents.value} error={incidents.error} label="장애 이력" failTitle="장애 이력을 불러오지 못했습니다" empty="30일 동안 장애 없음" onRetry={incidents.retry}>
-              {(rows) => <>
+          <Section title="장애 이력" meta={countMeta(incidents.value, past?.length ?? 0, HISTORY_LIMIT)}>
+            <SideState value={incidents.value && past} error={incidents.error} label="장애 이력" failTitle="장애 이력을 불러오지 못했습니다" empty={`${incidents.value?.length ? '진행 중인 장애 말고는 ' : ''}30일 동안 장애 없음`} onRetry={incidents.retry}>
+              {(rows) => <Preview rows={rows} noun="장애">{(shownRows) => (
                 <List>
-                  {(allHistory ? rows : rows.slice(0, HISTORY_PREVIEW)).map((incident) => (
+                  {shownRows.map((incident) => (
                     <ListRow
                       key={`${incident.key}-${incident.startedAt}`}
                       to={to(incident.key)}
@@ -200,23 +219,17 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
                     />
                   ))}
                 </List>
-                {rows.length > HISTORY_PREVIEW && (
-                  <div className="list-more max-w-180">
-                    <ListMore expanded={allHistory} onToggle={() => setAllHistory((value) => !value)}
-                      label={allHistory ? '접기' : `장애 ${rows.length - HISTORY_PREVIEW}건 더 보기`} />
-                  </div>
-                )}
-              </>}
+              )}</Preview>}
             </SideState>
           </Section>
-          <Section title="이벤트">
-            <SideState value={events.value} error={events.error} label="이벤트" failTitle="이벤트를 불러오지 못했습니다" empty="이벤트 없음" onRetry={events.retry}>
-              {(rows) => <AgentEventRows events={rows} target={(event) => {
+          <Section title="배포 이력" meta={countMeta(deploys.value, deploys.value?.length ?? 0, DEPLOY_LIMIT)}>
+            <SideState value={deploys.value} error={deploys.error} label="배포 이력" failTitle="배포 이력을 불러오지 못했습니다" empty="30일 동안 배포 없음" onRetry={deploys.retry}>
+              {(rows) => <Preview rows={rows} noun="배포">{(shownRows) => <AgentEventRows events={shownRows} target={(event) => {
                 const container = containers.find((item) => item.key === event.targetKey)
                   ?? containers.find((item) => item.name === event.serviceName);
                 return container ? { name: container.name, to: to(container.key) }
                   : event.serviceName ? { name: event.serviceName } : undefined;
-              }} />}
+              }} />}</Preview>}
             </SideState>
           </Section>
         </div>

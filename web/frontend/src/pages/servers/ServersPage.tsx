@@ -128,9 +128,9 @@ export function ServersPage() {
   return (
     // 머리말 → 툴바 → 목록은 페이지 블록 24px(page-stack), 알림 배너 → 목록은 16px이다.
     <div className="page-stack">
-      {/* 제목은 `서버 13`(DESIGN.md §3.4). 모르는 동안은 숫자만 비운다.
+      {/* 전체 개수는 바로 아래 탭(`전체 13`)과 사이드바가 말한다.
           갱신 시각은 목록 밖의 일이라 머리말의 meta다: 데스크톱은 상단 줄 오른쪽, 모바일은 제목 아래. */}
-      <PageHeader menu title="서버" countUnit="대" count={hasRows || (loaded && !error) ? rows.length : null}
+      <PageHeader menu title="서버"
         meta={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* 다시 불러오다 실패했거나 일부가 실패하면 `갱신 실패`다(이전 정보가 방금 갱신한 것처럼 보이지 않게). */}

@@ -60,7 +60,7 @@ func TestDirectRequestEndpointsSummaryAndEndpointFilter(t *testing.T) {
 		}
 	}
 	first := endpoints.Endpoints[0]
-	if first.Count != 3 || first.ErrorCount != 1 || first.P95 != 300 || first.Timed != 3 || first.LastErrorAt == nil {
+	if first.Count != 3 || first.ErrorCount != 1 || first.P95 != 300 || first.Timed != 3 {
 		t.Fatalf("GET /orders/:id stats = %+v", first)
 	}
 	if health := endpoints.Endpoints[3]; health.Timed != 0 || health.P95 != 0 {

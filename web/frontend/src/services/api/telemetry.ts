@@ -192,7 +192,6 @@ export interface ApiEndpointStat {
   p95: number;
   p99: number;
   timed: number;
-  lastErrorAt?: string;
   /** bucketMins를 보냈을 때만. 구간별 오류·p95. */
   series?: ApiEndpointPoint[];
 }

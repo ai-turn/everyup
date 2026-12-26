@@ -49,8 +49,11 @@ test.describe('demo', () => {
 
     // 최근 장애의 행에도 부모(서버)의 이름이 있다.
     const history = page.getByRole('region', { name: '최근 장애' });
-    await expect(history.getByRole('link', { name: /edge-host-01 \/ Checkout API/ })).toBeVisible();
-    await expect(history.getByRole('link', { name: new RegExp(`${payment.agentName} / payment-worker`) })).toBeVisible();
+    await expect(history.getByRole('link', { name: / \/ / }).first()).toBeVisible();
+    // 살펴볼 서버가 말하는 진행 중 장애는 최근 장애에 다시 나오지 않는다. 끝난 장애와 규칙 위반만 있다.
+    await expect(attention(page)).toContainText('Checkout API');
+    await expect(attention(page)).toContainText('payment-worker');
+    await expect(history.getByText('진행 중', { exact: true })).toHaveCount(0);
   });
 
   test('the more page leads to app logs, and an app opened there returns to it', async ({ page }) => {
@@ -211,6 +214,10 @@ test.describe('fixtures', () => {
     await expect(attention(page).getByRole('listitem').first()).toBeVisible();
     // 제목 옆 개수와 정상 서버 수를 단정하지 않는다.
     await expect(attention(page).locator('h2 + span')).toHaveCount(0);
+    // 정상 서버는 사이드바가 없는 폭에서만 카드다.
+    await expect(summary(page).getByText('정상 서버', { exact: true })).toBeHidden();
+    await page.setViewportSize({ width: 1000, height: 1000 });
+    await expect(summary(page).getByText('정상 서버', { exact: true })).toBeVisible();
     await expect(summary(page)).toContainText('정상 서버-');
   });
 

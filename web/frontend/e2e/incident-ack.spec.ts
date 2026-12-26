@@ -84,6 +84,9 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await expect(page.getByRole('heading', { name: '이번 장애의 기록' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '호스트 인프라' })).toBeVisible();
   await expect(page.locator('.response-outage')).toHaveCount(4);
+  // 띠는 넘은 지표를 말하고, 규칙 이름은 상태 줄에만 있다.
+  await expect(page.locator('[data-chart-label]').getByText(/^메모리 기준 초과 · /)).toHaveCount(4);
+  await expect(page.getByRole('main').getByText(/메모리 80% 초과/)).toHaveCount(1);
   await page.getByRole('button', { name: '24시간', exact: true }).click();
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -100,6 +103,8 @@ test('a firing rule and its delivery link to the target and the incident', async
   await expect(rules.getByRole('row').nth(4).getByRole('link', { name: /db-primary-01/ })).toHaveAttribute('href', /\/servers\/[^/]+\/infrastructure$/);
 
   await page.getByRole('tab', { name: /^발송 이력/ }).click();
+  // 채널 여럿에 보낸 알림도 한 줄이다.
+  await expect(page.getByRole('table', { name: '발송 이력 표' }).getByRole('row').filter({ hasText: 'Checkout API 다운' })).toContainText(/Ops Telegram\s*#incidents Slack/);
   const incident = page.getByRole('link', { name: '메모리 80% 초과', exact: true }).first();
   await expect(incident).toHaveAttribute('href', /\/incidents\/b-1$/);
   await incident.focus();

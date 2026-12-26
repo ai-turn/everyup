@@ -330,12 +330,10 @@ try {
   await probe.goto('about:blank'); // 이후 WebP 인코딩 전용
 
   // `node scripts/capture-screenshots.mjs --guides`는 가이드 화면만 다시 찍는다.
-  // `--only=heartbeat-monitor,uptime`은 적은 이미지만 다시 찍는다(캐러셀·가이드 화면·Quick Start 표·연결 대화 상자).
+  // `--only=heartbeat-monitor,uptime`은 적은 이미지만 다시 찍는다(캐러셀·가이드 화면·Quick Start 표·연결 대화 상자, README 히어로는 `hero`, 링크 카드는 `og`).
   if (!process.argv.includes('--guides')) {
-    if (!only) {
-      await captureHero(browser);
-      await captureOgCards(browser);
-    }
+    if (wanted('hero')) await captureHero(browser);
+    if (wanted('og')) await captureOgCards(browser);
     for (const scheme of ['light', 'dark']) {
       await captureSlides(browser, probe, scheme);
       await captureSlidesMobile(browser, probe, scheme);

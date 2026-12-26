@@ -7,9 +7,13 @@ test('infrastructure detail shows that host\'s own values in the chart headers',
   await page.goto('./servers/server_mock_db_primary_01/infrastructure');
   const memory = page.locator('section', { has: page.getByRole('heading', { name: '메모리', exact: true }) });
   await expect(memory.getByText('84.6%')).toBeVisible();
-  // 상태는 연결 여부(연결 활성)가 아니라 수집한 값으로 말한다. 서버 탭에서는 서버 목록과 같은 판정과 그 원인이다.
+  // 상태는 연결 여부(연결 활성)가 아니라 수집한 값으로 말한다. 서버 탭에서는 서버 목록과 같은 판정이다.
+  // 그 원인은 바로 아래 메모리 카드가 말하므로, 카드가 한 줄로 서는 좁은 폭에서만 상태 줄에 있다.
   const panel = page.getByRole('tabpanel');
+  await expect(panel.getByText('메모리 84.6%(기준 70%)', { exact: true })).toBeHidden();
+  await page.setViewportSize({ width: 900, height: 900 });
   await expect(panel.getByText('메모리 84.6%(기준 70%)', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(panel.getByText(/^마지막 수신/)).toBeVisible();
   await expect(page.getByText('연결 활성')).toHaveCount(0);
   // 차트 머리는 서버 상태와 같은 말(확인 필요)을 쓰고, 그 기준선(70%)은 선 위 이름표로 알림 규칙 선과 따로 그린다.

@@ -55,19 +55,12 @@ function hitsCurve(box: Box, curves: [number, number][][]) {
   }));
 }
 
-/** 채운 영역(쌓은 막대처럼 곡선 아래가 다 찬 것)이 상자 아래쪽에 닿는가. 상자 폭을 2px 간격으로 찍어 그 자리의 윗선과 견준다. */
+/** 쌓은 막대가 상자 아래쪽에 닿는가. 막대는 점을 가운데 두고 구간의 절반씩 양옆으로 선다. */
 function hitsArea(box: Box, areas: [number, number][][]) {
   const bottom = box.top + LABEL_H + PAD;
   return areas.some((run) => {
-    for (let x = box.left - PAD; x <= box.left + box.width + PAD; x += 2) {
-      const i = run.findIndex(([px]) => px >= x);
-      if (i < 0) continue;
-      const [x1, y1] = run[i];
-      const [x0, y0] = run[i - 1] ?? run[i];
-      const top = x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
-      if (i > 0 || x1 === x) { if (bottom > top) return true; }
-    }
-    return false;
+    const half = run.length > 1 ? (run[1][0] - run[0][0]) / 2 : 0;
+    return run.some(([x, y]) => x + half > box.left - PAD && x - half < box.left + box.width + PAD && bottom > y);
   });
 }
 
@@ -107,10 +100,11 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
   const fits = (box: Box) => box.top >= -(frame.overflowTop ?? 0) && box.top + LABEL_H <= height && box.left >= 0 && box.left + box.width <= width;
   // 덮는 것의 무게: 다른 이름표 > 곡선 > 다른 가로선(70%·80% 두 선이 가까운 작은 차트). 아무것도 덮지 않는 첫 후보, 없으면 가장 가벼운 후보다.
   // 곡선의 마지막 20%(가장 최근)를 덮으면 한 번 더 무겁다: 지금 값이 가려지는 것이 지난 구간보다 해롭다.
+  const covers = (box: Box) => hitsCurve(box, curves) || hitsArea(box, areas);
   const recent = curves.map((run) => run.filter(([x]) => x >= width * 0.8));
   const cost = (box: Box, own?: string) =>
     (placed.some((other) => overlaps(box, other)) ? 100 : 0)
-    + (hitsCurve(box, curves) || hitsArea(box, areas) ? 10 : 0)
+    + (covers(box) ? 10 : 0)
     + (hitsCurve(box, recent) ? 10 : 0)
     + (lineYs.some((line) => line.id !== own && line.y > box.top - PAD && line.y < box.top + LABEL_H + PAD) ? 1 : 0);
   const pick = (candidates: Box[], own?: string) => {
@@ -180,9 +174,10 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     // 다른 선: 그려진 곡선 중 이 이름표의 선이 아닌 것. 호출부는 자기 선에 `curves`와 같은 배열을 넘긴다.
     const others = frame.curves.filter((points) => points !== label.points).flatMap((points) => toPixels(frame, points));
     // 이름표의 세로 가운데가 자기 선 끝보다 다른 선에 더 가까우면 그 선의 이름으로 읽힌다(120px 네트워크 카드의 `송신`이 수신 실선 끝에 붙었다).
+    // 두 선이 그 자리에서 거의 겹치면(바닥의 p50·p95) 어느 쪽이 가까운지 따지지 않는다. 가까운 자리는 선을 덮는 자리뿐이다.
     const ownNearest = (box: Box, x: number, y: number) => {
       const mid = box.top + LABEL_H / 2;
-      return others.every((other) => { const oy = yAt(other, x); return oy === undefined || Math.abs(mid - y) <= Math.abs(mid - oy); });
+      return others.every((other) => { const oy = yAt(other, x); return oy === undefined || Math.abs(oy - y) <= 2 * PAD || Math.abs(mid - y) <= Math.abs(mid - oy); });
     };
     // 끝 위·아래, 시작 위·아래, 그래도 덮으면 한 칸씩 더 위(막대가 선 바로 아래까지 찬 요청 추이).
     const candidates = [0, 10, 20].flatMap((lift) => [
@@ -193,7 +188,7 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     return { label, candidates, edges: [endAbove, startAbove], ownNearest, ey };
   };
 
-  // 아래 이름표부터 위로 가며 놓을 수 있는 가장 낮은 자리를 잡아 둔 뒤, 위에서부터 자리를 고른다.
+  // 아래 이름표부터 위로 가며 놓을 수 있는 가장 낮은 자리를 잡아 둔 뒤, 위에서부터 자리를 고른다. 선과 막대를 덮지 않는 자리가 먼저다.
   // 먼저 고른 이름표가 아래 이름표의 자리를 빼앗지 않는다. 모두 놓을 수 없으면 undefined다.
   const placeEnds = (labels: EndLabel[]): Placed<EndLabel>[] | undefined => {
     const anchors = labels.flatMap((label) => {
@@ -206,14 +201,20 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     const atTop = ({ edges }: typeof anchors[number], top: number) =>
       edges.map(({ at, box }) => ({ at, box: { ...box, top } }))
         .filter(({ box }) => free(box));
-    const latest = new Map<string, number>();
-    let ceiling = height - LABEL_H;
-    for (const anchor of [...anchors].reverse()) {
-      while (ceiling >= topLimit && !atTop(anchor, ceiling).length) ceiling--;
-      if (ceiling < topLimit) return undefined;
-      latest.set(anchor.label.id, ceiling);
-      ceiling -= gap;
-    }
+    const reserve = (clear: boolean) => {
+      const tops = new Map<string, number>();
+      let ceiling = height - LABEL_H;
+      for (const anchor of [...anchors].reverse()) {
+        while (ceiling >= topLimit && !atTop(anchor, ceiling).some(({ box }) => !clear || !covers(box))) ceiling--;
+        if (ceiling < topLimit) return undefined;
+        tops.set(anchor.label.id, ceiling);
+        ceiling -= gap;
+      }
+      return tops;
+    };
+    const stacked = anchors.length > 1;
+    const latest = (stacked ? reserve(true) : undefined) ?? reserve(false);
+    if (!latest) return undefined;
 
     let floor = topLimit;
     return anchors.map(anchor => {
@@ -229,11 +230,12 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
         }
         if (!available.length) available.push(...atTop(anchor, maxTop));
       }
-      // 선 옆 자리가 모두 곡선을 덮으면 세 줄 안에서 곡선을 덮지 않는 자리를 더 찾는다.
-      if (available.every(({ box }) => hitsCurve(box, curves))) {
+      // 선 옆 자리가 모두 곡선이나 막대를 덮으면 세 줄 안에서, 이름표가 여럿이면 잡아 둔 자리에서도 덮지 않는 자리를 더 찾는다.
+      if (available.every(({ box }) => covers(box))) {
         for (const base of [candidates[0], candidates[2]]) for (let offset = PAD; offset <= 3 * gap; offset += PAD) for (const top of [base.box.top + offset, base.box.top - offset]) {
-          if (top >= floor && top <= maxTop) available.push(...atTop(anchor, top).filter(({ box }) => !hitsCurve(box, curves)));
+          if (top >= floor && top <= maxTop) available.push(...atTop(anchor, top).filter(({ box }) => !covers(box)));
         }
+        if (stacked) available.push(...atTop(anchor, maxTop).filter(({ box }) => !covers(box)));
       }
       const own = available.filter(({ at: [x, y], box }) => ownNearest(box, x, y));
       const box = pick((own.length ? own : available).map(({ box }) => box));

@@ -626,10 +626,6 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter, bucketM
 		g.stat.Count++
 		if isError {
 			g.stat.ErrorCount++
-			if g.stat.LastErrorAt == nil || at.After(*g.stat.LastErrorAt) {
-				t := at
-				g.stat.LastErrorAt = &t
-			}
 		}
 		if duration > 0 {
 			g.durations = append(g.durations, duration)

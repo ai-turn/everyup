@@ -2,16 +2,17 @@ import { useListSearch } from '../../../hooks/useListSearch';
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAgo } from '../../../utils/incidentFormat';
-import { Button, ButtonLink, EmptyState, FilterChips, NoValue, Pagination, SearchInput, ListToolbar, Select, StatCard, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, FilterChips, Pagination, SearchInput, ListToolbar, Select, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
 import { dateGroupLabel } from '../../../components/common/tableGroups';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
-import { api, type AlertRule, type NotificationChannel, type NotificationHistory, type NotificationStats } from '../../../services/api';
+import { api, type AlertRule, type NotificationChannel, type NotificationHistory } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { LoadingState } from './LoadingState';
 import { GROUP_HEADER_CELL, HEAD_CELL, STACKED_HEAD } from '../../../components/common/tableColumns';
-import { historyStatus, ruleOfAlert, summarize, targetParts, useTargetNames, type TargetNames } from '../ruleDisplay';
+import { alertStatus, groupDeliveries, type SentAlert } from '../groupDeliveries';
+import { historyStatus, ruleOfAlert, targetParts, useTargetNames, type TargetNames } from '../ruleDisplay';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { RuleTargetLink } from './RuleTargetName';
 import { format } from 'date-fns';
@@ -19,6 +20,7 @@ import { useListView } from '../../../hooks/useListView';
 import { useIsMobile } from '../../../hooks/useMediaQuery';
 import { getErrorMessage } from '../../../utils/errors';
 import { LoadErrorBanner } from '../../../components/common';
+import { StatusShape } from '../../../components/common/StatusShape';
 import { Tooltip, Truncate } from '../../../components/common/Tooltip';
 import { describeDeliveryError } from '../deliveryError';
 import { Funnel, Inbox, Pencil, Plus, Repeat, X } from 'lucide-react';
@@ -59,35 +61,11 @@ interface NotificationHistoryTabProps {
   /** 채널 조회에 성공했고 0개다. 조회 실패는 여기 들지 않는다 — 채널이 없다고 말하지 않는다. */
   noChannels?: boolean;
   onAddChannel?: () => void;
+  /** 거를 것도 없는 빈 이력인지가 바뀔 때 알린다. 부모가 보기 전환을 숨긴다. */
+  onNothingSentChange?: (nothingSent: boolean) => void;
 }
 
 const PERIOD_LABELS: Record<PeriodDays, string> = { 1: '최근 24시간', 7: '최근 7일', 30: '최근 30일' };
-
-// 성공률이 낮을 때의 상태(ruleDisplay.summarize). 정상이면 아무것도 붙이지 않는다.
-const RATE_STATE = { warn: { label: '확인 필요', text: 'text-attn-text' }, error: { label: '장애', text: 'text-crit-text' } } as const;
-
-/**
- * 7일 발송 요약: 수치 카드 셋(StatCard, DESIGN.md §3.1, 2026-12-22. 그전에는 테두리 하나를 세로선으로 나눈 띠였다). 데스크톱과 모바일이 같이 쓰고,
- * sm 미만에서는 한 줄에 하나씩 쌓는다(28px 값이 세 칸에 들어가지 않는다).
- * 예전 모바일은 카드 셋이라 320px에서 `1284`가 `128 / 4`로 쪼개졌고, `(7일)`과 실패 보기가 빠져 있었다(alerts#3).
- * 수는 성공만 센다: `발송 (7일)`이라 부르면 발송 이력 탭의 건수(성공 + 실패)와 달라 보였다(alerts#48).
- */
-// 요약에는 `실패만 보기`를 두지 않는다: 바로 아래 `실패` 칩이 같은 일을 한다. 두 길이 한 화면에 있었다(2026-12-18 데스크톱 점검).
-export function HistorySummary({ stats }: { stats: NotificationStats | null }) {
-  const { totalSent, totalFailed, successRate, rateTone } = summarize(stats);
-  const rateState = rateTone === 'warn' || rateTone === 'error' ? RATE_STATE[rateTone] : null;
-  const count = (n: number) => stats ? n.toLocaleString('ko-KR') : <NoValue reason="불러오는 중" focusable={false} />;
-  return (
-    <div className="grid gap-tile sm:grid-cols-3">
-      {/* 상태 모양은 라벨 옆에 단어와 함께 둔다. 숫자 뒤의 `▲`는 대시보드에서 "올랐다"로 읽혀 `91% ▲`가 뜻과 반대로 읽혔다. */}
-      <StatCard
-        label={rateState && rateTone ? <span className="inline-flex flex-wrap items-center gap-x-2">성공률 (7일)<StatusLight tone={rateTone} label={rateState.label} /></span> : '성공률 (7일)'}
-        value={successRate != null ? <span className={rateState?.text}>{successRate}%</span> : stats ? <NoValue reason="보낸 알림 없음" /> : count(0)} />
-      <StatCard label="실패 (7일)" value={<span className={totalFailed > 0 ? 'text-crit-text' : undefined}>{count(totalFailed)}</span>} />
-      <StatCard label="성공 (7일)" value={count(totalSent)} />
-    </div>
-  );
-}
 
 /** 빈 발송 이력(M12). 무엇이 언제 쌓이는지 말하고, 채널이 없으면 쌓이지 않는 이유와 첫 동작을 준다. 공용 EmptyState 하나로 그린다(alerts#44). */
 export function HistoryEmpty({ title, noChannels, onAddChannel }: { title: string; noChannels?: boolean; onAddChannel?: () => void }) {
@@ -103,8 +81,22 @@ export function HistoryEmpty({ title, noChannels, onAddChannel }: { title: strin
   );
 }
 
-/** 실패한 발송의 사유와 채널 수정 링크. 사유는 줄바꿈해 끝까지 보인다(A-10). 데스크톱 표·카드와 모바일 카드가 같이 쓴다. */
-export function FailureReason({ item }: { item: NotificationHistory }) {
+/** 채널이 여럿인 알림에서 이 발송만 실패했다. 모두 실패했으면 상태 칸의 `실패`가 말한다. */
+const failedAlone = (sent: NotificationHistory, { deliveries }: SentAlert) => sent.status === 'failed' && deliveries.some(({ status }) => status !== 'failed');
+
+/** 글자 줄 안의 채널 이름들(채널 열이 없는 폭, 카드, 1열). 부모가 flex-wrap이다. */
+function ChannelNames({ item }: { item: SentAlert }) {
+  return item.deliveries.map(sent => (
+    <span key={sent.id} className="wrap-anywhere">{sent.channelName}{failedAlone(sent, item) && <span className="ms-1 inline-flex"><StatusShape tone="error" size={8} label="실패" /></span>}</span>
+  ));
+}
+
+/** 실패한 발송의 사유와 채널 수정 링크. 채널이 둘 이상이면 채널마다 이름을 앞에 적는다. 사유는 줄바꿈해 끝까지 보인다(A-10). 표와 카드가 같이 쓴다. */
+function FailureReasons({ item }: { item: SentAlert }) {
+  return item.deliveries.map(sent => <FailureReason key={sent.id} item={sent} named={item.deliveries.length > 1} />);
+}
+
+function FailureReason({ item, named }: { item: NotificationHistory; named: boolean }) {
   const mobile = useIsMobile();
   if (!item.errorMessage) return null;
   const reason = describeDeliveryError(item.errorMessage);
@@ -113,14 +105,15 @@ export function FailureReason({ item }: { item: NotificationHistory }) {
       {/* 원문(영어)은 툴팁으로 남긴다 — 채널 쪽에 문의할 때 쓴다(L14). */}
       <Tooltip content={reason === item.errorMessage ? undefined : item.errorMessage} focusable>
         <p className="min-w-0 break-words type-caption text-crit-text">
-          {reason}
+          {named && `${item.channelName}: `}{reason}
           {item.retryCount > 0 && ` · ${item.retryCount}회 재시도`}
         </p>
       </Tooltip>
       {item.status === 'failed' && (
         // 넓은 화면은 채널 탭의 수정과 같은 밀기 패널을 연다(`?tab=channels&edit=`). 전체 페이지로 열면 같은 폼이 두 틀이었다(2026-12-18).
         // 고스트 버튼의 왼쪽 패딩만큼 당겨 아이콘이 위 사유 글자와 같은 선에 선다.
-        <AdminOnly><ButtonLink variant="ghost" size="sm" className="-ms-2.5" to={mobile ? `/alerts/channels/${item.channelId}/edit` : `/alerts?tab=channels&edit=${item.channelId}`}><Pencil />채널 수정</ButtonLink></AdminOnly>
+        <AdminOnly><ButtonLink variant="ghost" size="sm" className="-ms-2.5" aria-label={named ? `${item.channelName} 채널 수정` : undefined}
+          to={mobile ? `/alerts/channels/${item.channelId}/edit` : `/alerts?tab=channels&edit=${item.channelId}`}><Pencil />채널 수정</ButtonLink></AdminOnly>
       )}
     </div>
   );
@@ -160,7 +153,7 @@ function historyTarget(item: NotificationHistory, rules: AlertRule[], names: Tar
 /** 이 알림을 만든 장애·규칙 위반의 화면. 행 전체가 여기로 간다. 복구·확인 알림과 시스템 알림은 없다. */
 const incidentPath = (item: NotificationHistory) => item.incidentId ? `/incidents/${encodeURIComponent(item.incidentId)}` : null;
 
-type HistoryGroup = { key: string; label: string; items: NotificationHistory[] };
+type HistoryGroup = { key: string; label: string; items: SentAlert[] };
 
 function HistoryCards({ groups, rules, names }: { groups: HistoryGroup[]; rules: AlertRule[]; names: TargetNames }) {
   // 날짜 제목은 자기 묶음에 붙고(8px) 묶음끼리는 24px 떨어진다. 같은 간격이면 제목이 위아래 어느 묶음의 것인지 읽히지 않았다(alerts#54).
@@ -172,19 +165,19 @@ function HistoryCards({ groups, rules, names }: { groups: HistoryGroup[]; rules:
   ))}</div>;
 }
 
-function HistoryCard({ item, rules, names }: { item: NotificationHistory; rules: AlertRule[]; names: TargetNames }) {
+function HistoryCard({ item, rules, names }: { item: SentAlert; rules: AlertRule[]; names: TargetNames }) {
   const rule = ruleName(item, rules);
   const incident = incidentPath(item);
   return <article data-layout-card aria-label={item.message} className="min-w-0 surface-card p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2"><DeliveryStatus status={item.status} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><DeliveryStatus item={item} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
     {/* 규칙 이름이 그 알림의 장애 화면으로 가고, 대상은 그 규칙이 보는 차트로 간다(표와 같다). */}
-    <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && (incident ? <Link to={incident} className="link-underline">{rule}</Link> : <span>{rule}</span>)}<span>{historyTarget(item, rules, names)}</span><span>{item.channelName}</span></p>
-    <DeliveryNote item={item} /><FailureReason item={item} /></div>
+    <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && (incident ? <Link to={incident} className="link-underline">{rule}</Link> : <span>{rule}</span>)}<span>{historyTarget(item, rules, names)}</span><ChannelNames item={item} /></p>
+    <DeliveryNote item={item} /><FailureReasons item={item} /></div>
     <p className="mt-3 type-caption tabular-nums text-text-muted">{formatAgo(item.createdAt)} · {format(new Date(item.createdAt), 'M월 d일 HH:mm')}</p>
   </article>;
 }
 
-export function NotificationHistoryTab({ channels, rules, noChannels, onAddChannel }: NotificationHistoryTabProps) {
+export function NotificationHistoryTab({ channels, rules, noChannels, onAddChannel, onNothingSentChange }: NotificationHistoryTabProps) {
   const { view } = useListView();
   // 행의 대상 이름과 링크는 규칙 표와 같은 이름 목록에서 만든다.
   const names = useTargetNames();
@@ -264,10 +257,10 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   }, [typeFilter, channelFilter, periodDays, debouncedSearch, reloadKey]);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  // 날짜별 묶음. 표는 묶음마다 <tbody>와 그 머리 칸(scope=rowgroup)이고, 카드는 묶음마다 <section>이다.
+  // 발송 행을 알림 단위로 묶은 다음 날짜별로 나눈다. 표는 묶음마다 <tbody>와 그 머리 칸(scope=rowgroup)이고, 카드는 묶음마다 <section>이다.
   const groups = useMemo(() => {
     const out: HistoryGroup[] = [];
-    for (const item of history) {
+    for (const item of groupDeliveries(history, channels)) {
       const d = new Date(item.createdAt);
       const day = format(d, 'yyyy-MM-dd');
       const last = out[out.length - 1];
@@ -275,7 +268,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
       else out.push({ key: day, label: dateGroupLabel(d), items: [item] });
     }
     return out;
-  }, [history]);
+  }, [history, channels]);
 
   // 날짜 머리 칸이 보이는 열에만 걸친다. 숨은 열까지 걸치면 table-fixed가 폭을 숨은 열에 나눠 줬다(alerts#36).
   const tableRef = useRef<HTMLTableElement>(null);
@@ -285,7 +278,8 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   const filtered = statusFilter !== null || typeFilter !== 'all' || channelFilter !== 'all' || debouncedSearch !== '';
   // 채널이 하나도 없고 기본 조건(최근 7일, 거르기 없음)에서 보낸 것도 없으면 거를 것이 없다: 검색·선택 줄을 두지 않는다(alerts#14).
   // 채널이 있으면 남긴다: 7일 동안 없어도 기간을 30일로 넓혀 볼 길이 있어야 한다. 보기 전환도 같은 조건으로 숨는다(AlertsDesktopView).
-  const nothingSent = noChannels && counts !== null && counts.sent + counts.failed === 0 && !filtered && periodDays === 7;
+  const nothingSent = Boolean(noChannels && counts !== null && counts.sent + counts.failed === 0 && !filtered && periodDays === 7);
+  useEffect(() => { onNothingSentChange?.(nothingSent); }, [nothingSent, onNothingSentChange]);
   const clearFilters = () => {
     clearListFilters(['status', 'channel']);
     setTypeFilter('all');
@@ -339,8 +333,8 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
             value={search}
             onChange={e => setSearch(e.target.value)}
             onClear={() => setSearch('')}
-            // 거른 결과 수를 검색창이 말한다(화면 낭독기에도, alerts#102).
-            resultCount={loading ? undefined : total}
+            // 건수는 줄(알림)이 아니라 발송 단위다. 거른 결과 수를 검색창이 말한다(화면 낭독기에도, alerts#102).
+            resultCount={loading ? undefined : `발송 ${total.toLocaleString('ko-KR')}건`}
             placeholder="메시지 검색" aria-label="알림 메시지 검색"
           />
         }>
@@ -381,7 +375,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
         {/* 거를 것이 없으면(성공·실패 모두 0, 상태를 고르지 않음) 칩을 두지 않는다: `성공 0 · 실패 0`만 남았다. */}
         {counts && (counts.sent + counts.failed > 0 || statusFilter) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
           options={[
-            // 라벨과 모양은 행의 상태(historyStatus)와 같다. 0건이면 FilterChips가 같은 모양을 흐리게 그린다(§5.4).
+            // 라벨과 모양은 행의 상태(historyStatus)와 같고, 개수는 발송 단위다. 0건이면 FilterChips가 같은 모양을 흐리게 그린다(§5.4).
             { value: 'failed', label: historyStatus('failed').label, count: counts.failed, tone: historyStatus('failed').tone },
             { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },
           ]} />}
@@ -392,11 +386,11 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
       {!error && <div aria-busy={loading} className={`transition-opacity ${loading && history.length > 0 ? 'opacity-60' : ''}`}>
         {body}
 
-        {/* Pagination. 글자는 표의 칸처럼 16px 안에 선다. */}
+        {/* 쪽은 발송 단위로 나눈다. 줄은 알림 단위라 줄 수와 다르므로 무엇을 센 것인지 적는다. 글자는 표의 칸처럼 16px 안에 선다. */}
         {total > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
             <p className="type-caption tabular-nums text-text-muted">
-              {`총 ${total.toLocaleString('ko-KR')}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString('ko-KR')}~${Math.min(page * PAGE_SIZE, total).toLocaleString('ko-KR')}`}
+              {`발송 ${total.toLocaleString('ko-KR')}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString('ko-KR')}~${Math.min(page * PAGE_SIZE, total).toLocaleString('ko-KR')}`}
             </p>
             <Pagination
               page={page}
@@ -412,14 +406,13 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   );
 }
 
-function DeliveryStatus({ status }: { status: NotificationHistory['status'] }) {
-  const display = historyStatus(status);
-  return status === 'failed' ? <StatusLight {...display} /> : <span className="type-label-sm text-text-muted">{display.label}</span>;
+function DeliveryStatus({ item }: { item: SentAlert }) {
+  const display = alertStatus(item.deliveries);
+  return display.tone === 'error' ? <StatusLight {...display} /> : <span className="type-label-sm text-text-muted">{display.label}</span>;
 }
 
-function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: AlertRule[]; names: TargetNames }) {
+function HistoryRow({ item, rules, names }: { item: SentAlert; rules: AlertRule[]; names: TargetNames }) {
   const rule = ruleName(item, rules);
-  const channelStyle = getChannelStyle(item.channelType);
   const created = new Date(item.createdAt);
   const incident = incidentPath(item);
   const title = rule ?? typeLabel(item.alertType);
@@ -438,7 +431,7 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
       </td>
       {/* 상태·심각도·채널은 행의 첫 줄(20px)에 선다: 12px 글자와 24px 배지가 각자 줄 높이를 만들면 첫 줄이 3px씩 내려앉았다. */}
       <td className={`${HIDE_BELOW['@lg']} px-4 cell type-control`}>
-        <DeliveryStatus status={item.status} />
+        <DeliveryStatus item={item} />
         {item.severity && <div className={`${FOLD_ABOVE['@3xl']} mt-intra`}><SeverityBadge severity={item.severity} /></div>}
       </td>
       <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
@@ -446,31 +439,38 @@ function HistoryRow({ item, rules, names }: { item: NotificationHistory; rules: 
         {titleLink ? <p className="type-body">{titleLink}</p> : <Truncate as="p" text={title} className="type-body text-text" />}
         {/* 둘째 줄은 유형 대신 대상이다: 어느 서버·앱의 알림인지(유형은 유형 필터와 규칙 탭이 말한다). */}
         <p className={`${CELL_SECONDARY} wrap-anywhere text-text-muted`}>{historyTarget(item, rules, names)}</p>
-        <Truncate as="p" text={item.channelName} className={`${FOLD_ABOVE['@4xl']} ${CELL_SECONDARY} text-text-muted`} />
+        <p className={`${FOLD_ABOVE['@4xl']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}><ChannelNames item={item} /></p>
       </td>
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell`}>
-        <div className="flex h-5 min-w-0 items-center gap-2">
-          <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${channelStyle.bg}`}>
-            <ChannelIcon type={item.channelType} size={13} className={channelStyle.text} />
-          </div>
-          <Truncate text={item.channelName} className="type-control text-text" />
-        </div>
+        {/* 아이콘 24px이 20px 줄 밖으로 2px씩 나가므로 줄 사이는 8px이다. */}
+        <ul className="space-y-label">
+          {item.deliveries.map(sent => {
+            const style = getChannelStyle(sent.channelType);
+            return <li key={sent.id} className="flex h-5 min-w-0 items-center gap-2">
+              <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${style.bg}`}>
+                <ChannelIcon type={sent.channelType} size={13} className={style.text} />
+              </div>
+              <Truncate text={sent.channelName} className="type-control text-text" />
+              {failedAlone(sent, item) && <StatusShape tone="error" size={8} label="실패" />}
+            </li>;
+          })}
+        </ul>
       </td>
       <td className="space-y-intra px-4 cell">
         {/* 1열: 상태·심각도는 메시지 위 한 줄이고 시각은 그 줄 오른쪽이다. */}
         <div className={`${FOLD_ABOVE['@lg']} flex items-center gap-2`}>
-          <DeliveryStatus status={item.status} />
+          <DeliveryStatus item={item} />
           {item.severity && <SeverityBadge severity={item.severity} />}
           <span className="ml-auto whitespace-nowrap type-caption tabular-nums text-text-muted">{formatAgo(created)} · {format(created, 'HH:mm')}</span>
         </div>
         {/* 메시지는 행의 주인공이라 두 줄까지 보이고, 더 길면 힌트로 끝까지 읽힌다. */}
         <Truncate as="p" lines={2} text={item.message} className="type-body text-text" />
         <DeliveryNote item={item} />
-        <FailureReason item={item} />
+        <FailureReasons item={item} />
         <p className={`${FOLD_ABOVE['@lg']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}>
           <span className="wrap-anywhere">{titleLink || title}</span>
           <span className="wrap-anywhere">{historyTarget(item, rules, names)}</span>
-          <span className="wrap-anywhere">{item.channelName}</span>
+          <ChannelNames item={item} />
         </p>
       </td>
       <td className={`${HIDE_BELOW['@3xl']} px-4 cell`}>

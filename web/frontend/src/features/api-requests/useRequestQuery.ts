@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import type { GlobalTimeRange } from '../../components/common';
 
 export interface RequestWindow { from: string; to: string }
@@ -46,7 +46,7 @@ export function statusRange(value: StatusFilter | undefined) {
 }
 
 export function useRequestQuery() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const update = useCallback((changes: Record<string, string | null>) => setParams(current => {
     const next = new URLSearchParams(current);
     for (const [key, value] of Object.entries(changes)) {

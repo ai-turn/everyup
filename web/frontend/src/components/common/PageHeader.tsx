@@ -25,14 +25,13 @@ interface PageHeaderProps {
      */
     menu?: boolean;
     /**
-     * 제목 뒤의 개수(`서버 9대`). 한 목록이 화면의 전부인 메뉴만 준다(탭이 목록을 나누는 알림은 탭이 개수를 말한다).
-     * `null`은 아직 모르는 개수다: 숫자 자리만 비운다.
+     * 제목 뒤의 개수(`사용자 4명`). 한 목록이 화면의 전부이고 그 수를 말하는 곳이 따로 없는 화면만 준다(서버는 상태 탭이 개수를 말한다).
+     * 검색·필터·페이지 나누기 전의 목록 전체 개수다. `null`은 아직 모르는 개수다: 숫자 자리만 비운다.
      */
-    /** 목록 전체 개수. 검색·필터·페이지 나누기 전 값을 사용한다. */
     count?: number | null;
-    /** 개수의 단위(서버 `대`, 사용자 `명`, 그 밖 `개`). 숫자에 붙여 쓴다(DESIGN.md §3.4). */
-    countUnit?: '대' | '명' | '개';
-    /** 제목 옆의 흐린 짧은 요약(개요의 `서버 13대`). 제목 이름에는 들어가지 않는다. */
+    /** 개수의 단위(사용자 `명`, 그 밖 `개`). 숫자에 붙여 쓴다(DESIGN.md §3.4). */
+    countUnit?: '명' | '개';
+    /** 제목 옆의 흐린 짧은 요약(채널 수정 화면의 채널 이름). 제목 이름에는 들어가지 않는다. */
     titleNote?: string;
 }
 
@@ -54,7 +53,7 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
     const inlineRow = compactActions || menu;
     // 제목은 말줄임하지 않는다: 긴 서버 이름이 320px에서 `staging-…`로 잘려 키보드·터치로는 되찾을 길이 없었다(2026-12-05 점검).
     const titleClass = 'min-w-0 wrap-anywhere type-page-title text-text';
-    // 개수는 제목 옆의 흐린 `13대`다. 단위가 없던 `사용자 4`는 무엇의 수인지 읽히지 않았다(2026-12-18). 접근성 이름은 `서버 13대`.
+    // 개수는 제목 옆의 흐린 `4명`이다. 단위가 없던 `사용자 4`는 무엇의 수인지 읽히지 않았다(2026-12-18). 접근성 이름은 `사용자 4명`.
     const heading = count === undefined || count === null ? title
         : <>{title} <span className="type-body tracking-normal tabular-nums text-text-faint">{count.toLocaleString()}{countUnit}</span></>;
 

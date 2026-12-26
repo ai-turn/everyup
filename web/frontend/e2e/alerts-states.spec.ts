@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
-import type { AlertRule, NotificationChannel, NotificationHistory, NotificationStats } from '../src/services/api';
+import type { AlertRule, NotificationChannel, NotificationHistory } from '../src/services/api';
 import { uptimeFixture } from './fixtures/uptime';
 
 // UX 점검 B2(2026-12-02): 알림 화면의 첫 실행·조회 실패·빈 상태. H4·H5·M12·L4·L11·L14.
@@ -9,7 +9,6 @@ test.use({ baseURL: API_URL });
 const at = new Date().toISOString();
 const rule: AlertRule = { id: 'r1', name: 'CPU 과부하', type: 'resource', metric: 'cpu', operator: 'gt', threshold: 90, duration: 180, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 300, channelIds: [], createdAt: at, updatedAt: at };
 const channel: NotificationChannel = { id: 'c1', name: '운영 Slack', type: 'slack', config: '{}', isEnabled: true, createdAt: at };
-const stats: NotificationStats = { totalSent: 3, totalFailed: 1, successRate: 75, byChannel: {}, byAlertType: {} };
 
 async function alerts(page: Page, { rules = [rule], channels = [] as NotificationChannel[], history = [] as NotificationHistory[] } = {}) {
   const state = await uptimeFixture(page);
@@ -17,7 +16,6 @@ async function alerts(page: Page, { rules = [rule], channels = [] as Notificatio
   state.responses.set('GET /notifications', channels);
   state.responses.set('GET /notifications/health', []);
   state.responses.set('GET /notification-history', { items: history, total: history.length });
-  state.responses.set('GET /notification-history/stats', stats);
   return state;
 }
 
@@ -33,22 +31,13 @@ test('with no channels the rules tab says nothing will be sent and offers to add
   await expect(page.getByRole('dialog', { name: '채널 추가' })).toBeVisible();
 });
 
-test('failed loads say 확인 불가 in the tab names and a retry instead of zeros (H5)', async ({ page }) => {
+test('a failed rule list says 확인 불가 in the tab name instead of zero (H5)', async ({ page }) => {
   const state = await alerts(page, { channels: [channel] });
   state.failures.set('GET /alert-rules', 500);
-  state.failures.set('GET /notification-history/stats', 500);
   await page.goto('./alerts?tab=channels');
   // 채널 탭에 있어도 규칙 탭 이름이 실패를 말한다. 개수는 화면에 그리지 않고 탭 이름에만 담는다(DESIGN §4.6).
   await expect(tab(page, '알림 규칙')).toHaveText('알림 규칙, 확인 불가');
   await expect(tab(page, '알림 채널')).toHaveText('알림 채널, 1개');
-
-  await tab(page, '발송 이력').click();
-  await expect(page.getByRole('alert').filter({ hasText: '7일 발송 요약을 불러오지 못했습니다' })).toBeVisible();
-  await expect(page.getByText('성공 (7일)')).toHaveCount(0);
-
-  state.failures.delete('GET /notification-history/stats');
-  await page.getByRole('button', { name: '요약 다시 시도' }).click();
-  await expect(page.getByText('성공 (7일)')).toBeVisible();
 });
 
 test('a failed channel list is reported on the rules tab, not shown as "no channels" (H5)', async ({ page }) => {

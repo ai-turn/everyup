@@ -22,7 +22,7 @@ news:
 carousel:
   - title: Overview
     image: overview
-    alt: EveryUp overview. Tiles at the top show ongoing outages, healthy servers, the lowest 90-day uptime, and error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the outage in red.
+    alt: EveryUp overview. Tiles at the top show ongoing outages, the lowest 90-day uptime, and error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the outage in red.
   - title: Uptime
     image: uptime
     alt: Storefront uptime monitor showing 90-day uptime with 30-day and 24-hour figures below it, beside the 90-day check history and the days left on its certificate, followed by the check response time chart and the outage history table.
@@ -40,7 +40,7 @@ carousel:
     alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout, certificate validation failed) with their attributes and masked request and response events, and links to the related logs and API request at the top.
   - title: Alerts
     image: alerts
-    alt: The alert rules tab of the alerts screen. Rules can be filtered by severity, on or off state, type, and firing state. Four firing rules are at the top with how long they have been firing, and each rule shows its severity, target, and condition.
+    alt: The alert rules tab of the alerts screen. Rules can be filtered by severity, type, and firing state. Four firing rules are at the top with how long they have been firing, and each rule shows its severity, target, and condition.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'

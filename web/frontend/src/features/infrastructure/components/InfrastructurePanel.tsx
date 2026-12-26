@@ -1,7 +1,7 @@
 import type { ChartIncident } from '../../../components/charts/incidentSpans';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { useSearchParams } from 'react-router-dom';
+import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
 import { ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useInfraMetrics } from '../../../hooks/useInfra';
@@ -47,7 +47,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
   refreshToken?: number;
 }) {
   // 기간은 주소(range)에 둔다(설계 6.7).
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const range = parseTimeRange(searchParams.get('range')) ?? '6h';
   const setRange = (value: GlobalTimeRange) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set('range', value); return next; });
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);

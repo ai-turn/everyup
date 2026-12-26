@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { EmptyState, Select, type GlobalTimeRange } from '../../components/common';
 import { api, type AgentServiceFlat, type ObservedService } from '../../services/api';
 import { MetricsBoard } from './ServiceMetricsTab';
@@ -15,7 +15,7 @@ export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey,
   serverId: string; apps: ObservedService[]; agentId?: string; containers: AgentServiceFlat[];
   refreshKey: number; range: GlobalTimeRange; bar: (picker: ReactNode) => ReactNode;
 }) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useLiveSearchParams();
   const selectedKey = targetFromParams(params);
   // 메트릭을 보낸 컨테이너 이름. 모르는 동안은 빈 목록(주소가 고른 대상만), 조회에 실패하면 undefined(전부, 빈 묶음은 보드가 숨긴다).
   const [sending, setSending] = useState<ReadonlySet<string> | undefined>(() => new Set());
@@ -31,7 +31,7 @@ export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey,
 
   const targets = serverMetricTargets({ serverId, apps, agentId, containers, sending, keep: selectedKey, range });
   const selected = targets.find(t => t.id === selectedKey);
-  const picker = <Select aria-label="메트릭 대상" value={selected?.id ?? ''} onChange={event => setParams(targetParams(params, event.target.value || null))}
+  const picker = <Select aria-label="메트릭 대상" value={selected?.id ?? ''} onChange={event => setParams(current => targetParams(current, event.target.value || null))}
     wrapperClassName="min-w-0 w-full sm:w-64">
     <option value="">전체</option>
     {targets.map(t => <option key={t.id} value={t.id}>{t.name} · {TARGET_NOUN[t.kind]}</option>)}

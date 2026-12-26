@@ -94,11 +94,10 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
   // 컨테이너 페이지에서만 제목을 둔다. 수치가 컨테이너가 아니라 그 호스트의 것이라 제목이 범위를 말한다.
   if (!showHeading) return content;
   const over = overUsage(charts);
-  return <Section title="호스트 인프라" meta={controls ? undefined : rangeLabel[range]} actions={controls}
-    description={over.length ? <OverUsage over={over} /> : undefined}>{content}</Section>;
+  return <Section title="호스트 인프라" meta={controls ? undefined : rangeLabel[range]} actions={controls}>{over.length > 0 && <div className="mb-title lg:hidden"><OverUsage over={over} /></div>}{content}</Section>;
 }
 
-/** 기준(70%)을 넘은 사용률. 제목 아래에 `메모리 72.8%`로 먼저 보이고, 누르면 그 차트로 간다(휴대폰에서 메모리 차트는 첫 화면 밖이다). */
+/** 기준(70%)을 넘은 사용률. 제목 아래에 `메모리 72.8%`로 먼저 보이고, 누르면 그 차트로 간다. 차트가 두 열인 `lg`부터는 바로 아래 카드가 같은 값을 말하므로 좁은 폭에만 둔다. */
 function overUsage(charts: ChartData[] = []) {
   return charts.flatMap((chart) => {
     const key = chart.series[0]?.key;
@@ -109,14 +108,14 @@ function overUsage(charts: ChartData[] = []) {
 
 function OverUsage({ over }: { over: ReturnType<typeof overUsage> }) {
   return (
-    <span className="flex flex-wrap gap-x-4">
+    <p className="flex flex-wrap gap-x-4 type-body text-text-muted">
       {over.map((item) => (
         <button key={item.key} type="button" onClick={() => goToInfraTrend(item.key)}
           className="relative cursor-pointer link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">
           <StatusLight tone="warn" label={item.label} />
         </button>
       ))}
-    </span>
+    </p>
   );
 }
 

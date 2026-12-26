@@ -1,10 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button, LoadErrorBanner, OverflowMenu, Select, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type StatusTone } from '../../../components/common';
 import type { ObservedService, TelemetrySignal, UptimeMonitor } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { useHeldToken } from '../../../hooks/useHeldToken';
+import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
 import { DirectTelemetrySetupDialog } from '../../telemetry/components/DirectTelemetrySetupDialog';
 import { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
 import { connectAction, connectDone, connectName } from '../../connections/connectCopy';
@@ -45,7 +46,7 @@ export interface AppScopeItem { app: ObservedService; status: PanelStatus; order
  */
 export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSlot, capability, refreshToken }: ServerCapabilityTabProps & { capability: AppCapability }) {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const copy = COPY[capability];
   // 개요의 `{기능} 연결`로 왔으면 연결 대화 상자를 연 채로 시작한다.
   const [adding, setAdding] = useState(useConnectRequested());
@@ -64,17 +65,16 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   const range: GlobalTimeRange = parseTimeRange(searchParams.get('range')) ?? '6h';
 
   // 앱을 바꾸면 앞 앱의 필터와 쪽 번호는 버리고 기간만 남긴다.
-  const selectApp = (id: string) => {
+  const selectApp = (id: string) => setSearchParams((current) => {
     const next = new URLSearchParams({ app: id });
-    if (searchParams.has('range')) next.set('range', range);
-    setSearchParams(next);
-  };
-  const setRange = (value: GlobalTimeRange) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('range', value);
-    next.delete('page');
-    setSearchParams(next);
-  };
+    if (current.has('range')) next.set('range', parseTimeRange(current.get('range')) ?? '6h');
+    return next;
+  });
+  const setRange = (value: GlobalTimeRange) => setSearchParams((current) => {
+    current.set('range', value);
+    current.delete('page');
+    return current;
+  });
 
   // 대화 상자가 앱을 만들었거나 신호를 더했다. 만들지 않고 닫으면 다시 불러올 것이 없다.
   const issued = useRef(false);

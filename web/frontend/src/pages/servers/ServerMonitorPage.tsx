@@ -1,7 +1,8 @@
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { LoadErrorBanner, parseTimeRange, type GlobalTimeRange } from '../../components/common';
 import { MoveTargetDialog } from '../../features/servers/components/MoveTargetDialog';
 import { monitorPath, serverPath } from '../../features/servers/serverPaths';
@@ -73,16 +74,12 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useLiveSearchParams();
   const serverId = row.server.id;
   const list = serverPath(serverId, 'uptime');
   // 기간은 주소에 둔다(앱 페이지와 같다).
   const range = parseTimeRange(searchParams.get('range'));
-  const setRange = (next: GlobalTimeRange) => {
-    const params = new URLSearchParams(searchParams);
-    params.set('range', next);
-    setSearchParams(params);
-  };
+  const setRange = (next: GlobalTimeRange) => setSearchParams((params) => { params.set('range', next); return params; });
   // 업타임 탭의 목록으로 돌아간다. 목록에서 열었으면 그 목록의 검색·보기 방식을 되살린다. 처음 것을 기억한다.
   const [back] = useState(() => listBack(location.state, [{ path: list, label: '모니터 목록' }]) ?? { label: '모니터 목록', to: list });
 

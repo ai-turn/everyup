@@ -76,3 +76,27 @@ func TestAgentEvents_ListWhatHappenedToContainers(t *testing.T) {
 		t.Errorf("all = %q", got)
 	}
 }
+
+// Past the 500-row cap the newest deploys are the ones kept, still oldest first for the charts.
+func TestGetDeploys_KeepsTheMostRecent(t *testing.T) {
+	openTestDB(t)
+	repo := database.NewAgentRepository()
+	start := time.Now().Add(-24 * time.Hour).Truncate(time.Second)
+	if err := repo.UpsertAgent(models.Agent{ID: "a", Name: "a", LastSeenAt: start}); err != nil {
+		t.Fatal(err)
+	}
+	events := make([]models.AgentEvent, 502)
+	for i := range events {
+		events[i] = models.AgentEvent{Time: start.Add(time.Duration(i) * time.Minute), Type: "deploy", TargetKey: "web", Message: fmt.Sprint(i)}
+	}
+	if err := repo.InsertEvents("a", events); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.GetDeploys("a", "", start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 500 || got[0].Message != "2" || got[499].Message != "501" {
+		t.Fatalf("got %d deploys from %q to %q, want 500 from 2 to 501", len(got), got[0].Message, got[len(got)-1].Message)
+	}
+}

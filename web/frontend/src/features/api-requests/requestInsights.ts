@@ -105,8 +105,6 @@ export interface ErrorGroupKey { method: string; path: string; statusCode: numbe
 export const groupKey = (group: ErrorGroupKey) => JSON.stringify([group.method, group.path, group.statusCode, group.message]);
 
 /** 차트의 장애 띠 하나: 업타임 모니터의 진행 중 장애. 누르면 그 모니터 페이지(장애 이력)로 간다. */
-export const ERROR_TREND_COLUMN = 'hidden w-32 @xl:table-cell';
-
 export interface RequestIncident { id: string; name: string; startedAt: string; to: string }
 
 /** 서버의 모니터 중 응답 없는 것. 같은 서버의 API 탭 차트에 띠로 보여 요청 오류와 업타임 장애를 한 축에서 잇는다. */
