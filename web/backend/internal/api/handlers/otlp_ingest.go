@@ -11,7 +11,6 @@ import (
 	"io"
 	"log"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -563,13 +562,15 @@ func logRecordToEntry(record *logspb.LogRecord, resource map[string]interface{})
 	severityNumber := int(record.GetSeverityNumber())
 	level := severityNumberToLevel(severityNumber)
 	message := anyValueToString(record.GetBody())
-	// A log file line has no level, and systemd marks whatever a service prints as info.
-	printed := severityNumber == int(logspb.SeverityNumber_SEVERITY_NUMBER_INFO) && attrs["journald._TRANSPORT"] == "stdout"
-	if severityNumber == 0 || printed {
+	if attrs["everyup.target.key"] != nil {
+		// A container's line, read here. An older Docker Collector also sends a level it guessed.
+		severityNumber = 0
 		level = inferLogLevel(message)
-		if token := levelTokenRe.FindString(record.GetSeverityText()); severityNumber == 0 && token != "" {
-			level = inferLogLevel(token)
-		}
+	} else if named, ok := severityTextLevel(record.GetSeverityText()); severityNumber == 0 && ok {
+		level = named
+	} else if severityNumber == 0 || (severityNumber == int(logspb.SeverityNumber_SEVERITY_NUMBER_INFO) && attrs["journald._TRANSPORT"] == "stdout") {
+		// A log file line has no level, and systemd marks whatever a service prints as info.
+		level = inferLogLevel(message)
 	}
 	if message == "" {
 		message = record.GetSeverityText()
@@ -598,30 +599,6 @@ func logRecordToEntry(record *logspb.LogRecord, resource map[string]interface{})
 			observedAt:     observedAt,
 			attributes:     mustJSON(attrs),
 		}
-}
-
-// levelTokenRe and inferLogLevel are the rule the Agent applies to container logs (inferLogSeverity in
-// agent/internal/agent/agent.go), so the same line gets the same level either way.
-var levelTokenRe = regexp.MustCompile(`(?i)\b(panic|fatal|exception|error|warning|warn|debug|trace|info)\b`)
-
-func inferLogLevel(message string) models.LogLevel {
-	// Only the head: the level leads the line, and the word "error" may appear later in the text.
-	head := message
-	if len(head) > 80 {
-		head = head[:80]
-	}
-	switch strings.ToLower(levelTokenRe.FindString(head)) {
-	case "panic", "fatal", "exception", "error":
-		return models.LogLevelError
-	case "warning", "warn":
-		return models.LogLevelWarn
-	case "debug":
-		return models.LogLevelDebug
-	case "trace":
-		return models.LogLevelTrace
-	default:
-		return models.LogLevelInfo
-	}
 }
 
 func severityNumberToLevel(severityNumber int) models.LogLevel {
@@ -734,7 +711,7 @@ func spanToAPIRequest(serviceID, agentID, serviceName string, apiExcludePaths []
 	}
 
 	errMsg := maskSecrets(span.GetStatus().GetMessage())
-	isError := statusCode >= 500 || span.GetStatus().GetCode() == tracepb.Status_STATUS_CODE_ERROR
+	isError := isServerError(statusCode) || span.GetStatus().GetCode() == tracepb.Status_STATUS_CODE_ERROR
 
 	return models.ApiRequest{
 		ServiceID:    serviceID,
@@ -755,6 +732,9 @@ func spanToAPIRequest(serviceID, agentID, serviceName string, apiExcludePaths []
 		CreatedAt:    timeFromUnixNano(start),
 	}, true
 }
+
+// isServerError is the line this product draws for a failed request: 5xx. A 4xx is the client's.
+func isServerError(status int) bool { return status >= 500 }
 
 func attrsToMap(attrs []*commonpb.KeyValue) map[string]interface{} {
 	out := make(map[string]interface{}, len(attrs))

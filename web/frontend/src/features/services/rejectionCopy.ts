@@ -27,6 +27,10 @@ export const REJECTION_COPY: Record<RejectionReason, { title: string; action: (s
     title: '인프라 연결은 메트릭만 받습니다',
     action: () => 'Collector 설정의 이 pipeline에서 EveryUp exporter를 빼세요.',
   },
+  reissued_key: {
+    title: '재발급하기 전의 API Key로 보내고 있습니다',
+    action: () => '로그가 있는 서버에서 새 설치 명령을 실행하세요. 그때까지의 로그는 서버에 보관됩니다.',
+  },
   inactive: {
     title: '연결을 중지해서 받지 않고 있습니다',
     action: () => '다시 받으려면 API Key를 재발급해 새 키를 넣으세요.',

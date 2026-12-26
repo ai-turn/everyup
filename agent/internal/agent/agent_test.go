@@ -194,27 +194,6 @@ func TestExcludedTarget(t *testing.T) {
 	}
 }
 
-func TestInferLogSeverity(t *testing.T) {
-	cases := []struct {
-		name string
-		line string
-		want string
-	}{
-		{"debug line with ERROR_MESSAGE column", "2026-06-26 10:00:00.123 DEBUG 1 --- [exec-8] o.s.jdbc.core.JdbcTemplate : Executing SQL [UPDATE t SET ERROR_MESSAGE = ?]", "DEBUG"},
-		{"real error", "2026-06-26 10:00:00 ERROR 1 --- failed to connect", "ERROR"},
-		{"warn", "2026-06-26 WARN slow query detected", "WARN"},
-		{"plain text", "just a normal informational line", "INFO"},
-		{"error word buried in body stays info", "INFO 1 --- request completed with no error", "INFO"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got, _ := inferLogSeverity(tc.line); got != tc.want {
-				t.Fatalf("inferLogSeverity(%q) = %q, want %q", tc.line, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestPruneStaleStatesDropsVanishedTargets(t *testing.T) {
 	a := &Agent{states: map[string]*targetState{
 		"env:demo-prod":  {serviceName: "demo-prod"},

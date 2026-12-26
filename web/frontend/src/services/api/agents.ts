@@ -85,7 +85,7 @@ export interface SignalReceipt {
 }
 
 /** 데이터를 거절한 이유(백엔드 internal/rejection의 Reason). */
-export type RejectionReason = 'json' | 'unreadable' | 'too_large' | 'signal_off' | 'metrics_only' | 'inactive';
+export type RejectionReason = 'json' | 'unreadable' | 'too_large' | 'signal_off' | 'metrics_only' | 'reissued_key' | 'inactive';
 
 /** 직접 연결(앱, OpenTelemetry Collector)이 받은 데이터와 거절한 데이터. */
 export interface DirectSetupStatus {

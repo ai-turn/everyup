@@ -39,7 +39,10 @@ export function windowsInstallCommand(baseUrl: string, apiKey: string, logs?: Lo
   return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '${url}/api/v1/collector/install.ps1'))) -Url '${url}' -ApiKey '${apiKey}'${source}`;
 }
 
-/** Docker로 실행할 때의 설정 파일. 호스트의 /를 /hostfs로 읽어야 컨테이너가 아니라 호스트를 잰다. */
+/**
+ * Docker로 실행할 때의 설정 파일. 호스트의 /를 /hostfs로 읽어야 컨테이너가 아니라 호스트를 잰다.
+ * file_stats는 네트워크 어댑터의 관계를 보낸다: 본딩이나 브리지의 트래픽을 백엔드가 한 번만 더한다(otlp_infrastructure.go).
+ */
 export function dockerCollectorConfig(endpoint: string, apiKey: string): string {
   return `receivers:
   host_metrics:
@@ -58,6 +61,15 @@ export function dockerCollectorConfig(endpoint: string, apiKey: string): string 
           match_type: strict
           fs_types: [squashfs, iso9660, erofs, udf]
       network:
+  file_stats:
+    include: '/hostfs/sys/class/net/*/{device,master,master/device,bridge,tun_flags,lower_*}'
+    collection_interval: 30s
+    resource_attributes:
+      file.path:
+        enabled: true
+    metrics:
+      file.size:
+        enabled: false
 exporters:
   otlp_http/everyup:
     endpoint: "${endpoint}"
@@ -69,7 +81,7 @@ service:
       level: none
   pipelines:
     metrics:
-      receivers: [host_metrics]
+      receivers: [host_metrics, file_stats]
       exporters: [otlp_http/everyup]`;
 }
 

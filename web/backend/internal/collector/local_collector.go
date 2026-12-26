@@ -102,8 +102,9 @@ func (c *LocalCollector) Collect() (*models.SystemMetric, error) {
 	var netInSpeed, netOutSpeed float64
 	netCounters, err := gopsnet.IOCounters(true)
 	if err == nil && len(netCounters) > 0 {
-		received, sent := networkTotals(netCounters)
-		if !c.prevTime.IsZero() {
+		received, sent := networkTotals(netCounters, localInterfaceLinks())
+		// A total that went down lost an interface, so there is nothing to compare it with.
+		if !c.prevTime.IsZero() && received >= c.prevNetIn && sent >= c.prevNetOut {
 			elapsed := now.Sub(c.prevTime).Seconds()
 			if elapsed > 0 {
 				netInSpeed = roundMBs(received-c.prevNetIn, elapsed)
@@ -261,7 +262,7 @@ func (c *LocalCollector) initIOCounters() {
 
 	netCounters, err := gopsnet.IOCounters(true)
 	if err == nil {
-		c.prevNetIn, c.prevNetOut = networkTotals(netCounters)
+		c.prevNetIn, c.prevNetOut = networkTotals(netCounters, localInterfaceLinks())
 	}
 
 	c.prevTime = time.Now()
@@ -277,11 +278,11 @@ func memoryUsed(stat *mem.VirtualMemoryStat) (used uint64, percent float64) {
 	return used, math.Round(float64(used)/float64(stat.Total)*1000) / 10
 }
 
-// networkTotals leaves out loopback: that traffic never leaves the host, and the Docker and
-// OpenTelemetry Collectors do not count it either.
-func networkTotals(counters []gopsnet.IOCountersStat) (received, sent uint64) {
+// networkTotals counts what passes the host's network once, by the rule used for the OpenTelemetry
+// Collector's values. Loopback never leaves the host.
+func networkTotals(counters []gopsnet.IOCountersStat, links InterfaceLinks) (received, sent uint64) {
 	for _, counter := range counters {
-		if counter.Name == "lo" {
+		if !links.Counts(counter.Name) {
 			continue
 		}
 		received += counter.BytesRecv

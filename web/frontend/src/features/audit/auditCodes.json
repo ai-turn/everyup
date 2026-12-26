@@ -335,6 +335,12 @@
     "serviceKey": {
       "kind": "string"
     },
+    "setup": {
+      "kind": "string",
+      "values": [
+        "server-logs"
+      ]
+    },
     "severity": {
       "kind": "string",
       "values": [

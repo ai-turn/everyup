@@ -94,6 +94,31 @@ test('server logs need no data types and give one command once the log is named'
   await expect(command).toContainText("-EventLog 'Application','System'");
 });
 
+test('an app connected through server logs gets the same steps when its key is reissued', async ({ page }) => {
+  await page.goto(LOGS_TAB);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const connect = page.getByRole('dialog', { name: '앱 연결' });
+  await connect.getByLabel('앱 이름').fill('nginx');
+  await connect.getByRole('button', { name: '로그 파일 · 시스템 로그', exact: true }).click();
+  await connect.getByRole('button', { name: '연결', exact: true }).click();
+  await connect.getByLabel('파일 경로').fill('/var/log/nginx/*.log');
+  await connect.getByRole('button', { name: '설치 명령 복사', exact: true }).click();
+  await connect.getByRole('button', { name: '앱 보기', exact: true }).click();
+  await expect(page.getByText('설치 명령을 잃어버렸으면 API Key를 재발급해 다시 받으세요.')).toBeVisible();
+  await expect(page.getByText('명령을 실행한 뒤에 기록된 로그부터 수집합니다.')).toBeVisible();
+  await expect(page.getByText('환경 변수')).toHaveCount(0);
+  await page.getByRole('tabpanel').getByRole('button', { name: 'API Key 재발급', exact: true }).click();
+  await page.getByRole('dialog', { name: /재발급할까요/ }).getByRole('button', { name: 'API Key 재발급', exact: true }).click();
+  const reissued = page.getByRole('dialog', { name: 'API Key 재발급', exact: true });
+  await expect(reissued.getByLabel('파일 경로')).toBeFocused();
+  await expect(reissued).not.toContainText('환경 변수');
+  await reissued.getByLabel('파일 경로').fill('/var/log/nginx/*.log');
+  await expect(reissued.getByRole('group', { name: '설치 명령', exact: true })).toContainText(/sudo sh -s -- '\S+' logs \S+ '/);
+  await reissued.getByRole('button', { name: '설치 명령 복사', exact: true }).click();
+  await reissued.getByRole('button', { name: '완료', exact: true }).click();
+  await expect(reissued).toHaveCount(0);
+});
+
 // Docker Collector는 서버에 속한다(ADR 0012). 그 서버의 연결 대화 상자는 같은 서버 안의 일로 안내한다(연결 진입점 D1-A).
 test('the connection dialogs of a Docker server point at its own Docker Collector', async ({ page }) => {
   // staging-api의 Docker Collector는 기본 수집(컨테이너 상태, 로그)이라 인프라와 API 요청을 모으지 않는다.

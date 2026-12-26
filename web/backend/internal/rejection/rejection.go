@@ -19,6 +19,7 @@ const (
 	ReasonSignalOff   Reason = "signal_off"   // the app is not set to accept this signal
 	ReasonMetricsOnly Reason = "metrics_only" // an infrastructure key sent logs or traces
 	ReasonInactive    Reason = "inactive"     // the connection was stopped
+	ReasonReissuedKey Reason = "reissued_key" // a server-log app still sends with its key from before
 	ReasonInvalidKey  Reason = "invalid_key"
 	ReasonMissingKey  Reason = "missing_key"
 )

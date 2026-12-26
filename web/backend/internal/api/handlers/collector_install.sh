@@ -212,6 +212,17 @@ receivers:
           match_type: strict
           fs_types: [squashfs, iso9660, erofs, udf]
       network:
+  # Which network interfaces are hardware and which stand on another one, so that EveryUp counts the
+  # traffic of a bond, bridge or VLAN once.
+  file_stats/everyup:
+    include: '/sys/class/net/*/{device,master,master/device,bridge,tun_flags,lower_*}'
+    collection_interval: 30s
+    resource_attributes:
+      file.path:
+        enabled: true
+    metrics:
+      file.size:
+        enabled: false
 exporters:
   otlp_http/everyup:
     endpoint: "$base_url/api/v1/otlp"
@@ -220,7 +231,7 @@ exporters:
 service:
   pipelines:
     metrics/everyup:
-      receivers: [host_metrics/everyup]
+      receivers: [host_metrics/everyup, file_stats/everyup]
       exporters: [otlp_http/everyup]
 YAML
     own_metrics_off

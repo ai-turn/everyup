@@ -324,8 +324,8 @@ You can follow the logs a server already writes without changing any app: log fi
 files and event logs on Windows. Each app gets its own logs. The server does not need an OpenTelemetry Collector yet.
 
 1. On the server's **로그** (Logs) tab, select **앱 연결** (Connect app), enter an app name, and pick **로그 파일 · 시스템 로그** (Log files · system logs) under **연결 방법** (Connect through).
-2. Pick the operating system and the kind of log, then enter the log to read.
-3. Run the install command from the screen once on the server that has the log. Lines written after that arrive.
+2. Pick the operating system and the kind of log, then enter the log to collect.
+3. Run the install command from the screen once on the server that has the log. Logs written after you run it are collected.
 
 | Kind of log | What to enter | Example |
 | --- | --- | --- |
@@ -336,12 +336,14 @@ files and event logs on Windows. Each app gets its own logs. The server does not
 Connect each app separately. Every command adds one `everyup-logs-<app ID>.yaml` file and leaves the logs you connected
 before and the [infrastructure connection](#linux-server) as they are.
 
-- **Level**: taken from a word such as `ERROR`, `WARN`, or `DEBUG` in the first 80 bytes of the line, or INFO without one. Container
-  logs follow the same rule. Windows events, and lines sent to systemd with a level, keep their own level.
+- **Level**: taken from a level marker such as `ERROR`, `WARN`, or `[crit]` in the first 80 bytes of the line, or INFO without one. JSON logs use
+  their `level` or `severity` value. In nginx and Apache access logs a status of 500 or higher is ERROR, and words in the request path do not
+  affect the level. Container logs follow the same rule. Windows events, and lines sent to systemd with a level, keep their own level.
 - **Multi-line logs**: each line of a file is one log, so a stack trace arrives as separate lines.
 - **Restarts and rotation**: the Collector remembers how far it has read, so it continues after a restart or a log rotation. It
   also reads the rest of a rotated file whose name ends in a number or a date, such as `app.log.1` or `app.log-20270101`. While EveryUp is
   unreachable, logs wait on the server and are sent later. If the Collector is killed, about the last second of logs can be missing.
+  A file that is rotated and compressed while the Collector is stopped cannot be read, so with `compress` in `logrotate`, use `delaycompress` too.
 
 ### Read access on Linux {#server-logs-permission}
 
@@ -376,7 +378,10 @@ Set-Content 'C:\Program Files\OpenTelemetry Collector\everyup-logs-<app ID>.yaml
 Restart-Service otelcol-contrib
 ```
 
-After reissuing the API key, put the new key in the `Authorization` value of the same file and restart the service.
+### Reissue the API key {#server-logs-rotate}
+
+Reissuing the API key on the app page shows the same steps as connecting, with the new key. Enter the logs you were collecting and run the new
+install command. Logs written between the reissue and the new command wait on the server and are sent then.
 
 ## Explore metrics
 

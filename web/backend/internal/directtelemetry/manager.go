@@ -20,6 +20,7 @@ var (
 	ErrInvalidInput = errors.New("invalid observed service input")
 	ErrInactive     = errors.New("direct telemetry connection is inactive")
 	ErrSignalDenied = errors.New("telemetry signal is not allowed")
+	ErrKeyReissued  = errors.New("the API key was reissued")
 	ErrNameTaken    = errors.New("this server already has an app with that name")
 )
 
@@ -140,6 +141,9 @@ func (m *Manager) validateInput(input models.ObservedServiceInput) (models.Obser
 		return input, err
 	}
 	input.Signals = signals
+	if input.Setup != "" && input.Setup != models.AppSetupServerLogs {
+		return input, fmt.Errorf("%w: unsupported setup %q", ErrInvalidInput, input.Setup)
+	}
 	return input, nil
 }
 
@@ -186,6 +190,7 @@ func (m *Manager) Create(input models.ObservedServiceInput) (*models.ObservedSer
 		Name:           input.Name,
 		ServerID:       serverID,
 		Signals:        input.Signals,
+		Setup:          input.Setup,
 		LogLevelFilter: append([]models.LogLevel(nil), defaultLogLevelFilter...),
 		IsActive:       true,
 		ApiKeyMasked:   crypto.MaskApiKey(plainKey),
@@ -366,20 +371,29 @@ func (m *Manager) MarkSeen(id string) error {
 	return m.repo.MarkSeen(id, time.Now())
 }
 
-// AuthorizeHash resolves a direct credential and enforces one OTLP signal. ErrInactive and
-// ErrSignalDenied come with the service, so the caller can tell whose data was refused.
+// AuthorizeHash resolves a direct credential and enforces one OTLP signal. ErrInactive, ErrSignalDenied
+// and ErrKeyReissued come with the service, so the caller can tell whose data was refused.
 // A nil service with nil error means the hash is not a direct credential and
 // lets the caller try its compatibility adapters.
 func (m *Manager) AuthorizeHash(apiKeyHash string, signal models.TelemetrySignal) (*models.ObservedService, error) {
 	service, err := m.repo.FindByApiKeyHash(apiKeyHash)
-	if err != nil || service == nil {
-		return service, err
+	if err != nil {
+		return nil, err
+	}
+	reissued := service == nil
+	if reissued {
+		if service, err = m.repo.FindByReissuedKeyHash(apiKeyHash); err != nil || service == nil {
+			return nil, err
+		}
 	}
 	if !service.IsActive {
 		return service, ErrInactive
 	}
 	if !hasSignal(service.Signals, signal) {
 		return service, ErrSignalDenied
+	}
+	if reissued {
+		return service, ErrKeyReissued
 	}
 	return service, nil
 }

@@ -118,7 +118,7 @@ func TestClientSendOTLPLogs(t *testing.T) {
 			t.Fatalf("unexpected resource attrs: %+v", resource)
 		}
 		records := req.ResourceLogs[0].ScopeLogs[0].LogRecords
-		if len(records) != 1 || records[0].GetBody().GetStringValue() != "hello from docker" || records[0].GetSeverityNumber() != 9 {
+		if len(records) != 1 || records[0].GetBody().GetStringValue() != "hello from docker" {
 			t.Fatalf("unexpected log records: %+v", records)
 		}
 		sawOTLP = true
@@ -132,10 +132,8 @@ func TestClientSendOTLPLogs(t *testing.T) {
 		ServiceName: "api",
 		ContainerID: "container-1",
 		Entries: []OTLPLogEntry{{
-			Timestamp:      time.Date(2026, 6, 26, 1, 2, 3, 0, time.UTC),
-			Body:           "hello from docker",
-			SeverityText:   "INFO",
-			SeverityNumber: 9,
+			Timestamp: time.Date(2026, 6, 26, 1, 2, 3, 0, time.UTC),
+			Body:      "hello from docker",
 		}},
 	}})
 	if err != nil {

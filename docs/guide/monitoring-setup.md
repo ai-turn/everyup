@@ -305,8 +305,8 @@ Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
 앱마다 나누어 보냅니다. 서버에 OpenTelemetry Collector가 없어도 됩니다.
 
 1. 서버의 **로그** 탭에서 **앱 연결**을 누르고 앱 이름을 입력한 뒤, 연결 방법에서 **로그 파일 · 시스템 로그**를 고릅니다.
-2. 운영체제와 로그 종류를 고르고 읽을 로그를 입력합니다.
-3. 화면의 설치 명령을 로그가 있는 서버에서 한 번 실행합니다. 그 뒤에 새로 기록되는 로그부터 들어옵니다.
+2. 운영체제와 로그 종류를 고르고 수집할 로그를 입력합니다.
+3. 화면의 설치 명령을 로그가 있는 서버에서 한 번 실행합니다. 명령을 실행한 뒤에 기록된 로그부터 수집합니다.
 
 | 로그 종류 | 입력하는 값 | 예 |
 | --- | --- | --- |
@@ -317,12 +317,14 @@ Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
 앱이 여러 개면 앱마다 연결하세요. 명령을 실행할 때마다 `everyup-logs-<앱 ID>.yaml` 파일이 하나씩 늘고, 이미 연결한 로그와
 [인프라 연결](#linux-server)은 그대로입니다.
 
-- **레벨**: 줄의 앞부분(80바이트)에 있는 `ERROR`, `WARN`, `DEBUG` 같은 단어로 정하고, 없으면 INFO입니다. 컨테이너 로그와 같은 규칙입니다. systemd에
-  레벨을 정해서 남긴 로그와 Windows 이벤트는 그 레벨을 씁니다.
+- **레벨**: 줄의 앞부분(80바이트)에 있는 `ERROR`, `WARN`, `[crit]` 같은 레벨 표시로 정하고, 없으면 INFO입니다. JSON 로그는 `level`이나 `severity`
+  값을 씁니다. nginx와 Apache의 접근 로그는 상태 코드가 500 이상이면 ERROR이고, 요청 경로에 든 단어는 레벨에 영향을 주지 않습니다. 컨테이너 로그와
+  같은 규칙입니다. systemd에 레벨을 정해서 남긴 로그와 Windows 이벤트는 그 레벨을 씁니다.
 - **여러 줄 로그**: 파일에서는 한 줄이 로그 하나입니다. 스택 트레이스도 줄마다 나뉩니다.
 - **재시작과 로그 교체**: 어디까지 읽었는지 저장하므로 Collector를 다시 시작하거나 로그 파일이 교체되어도 이어서 읽습니다. `app.log.1`,
   `app.log-20270101`처럼 이름 뒤에 번호나 날짜가 붙은 파일도 끝까지 읽습니다. EveryUp에 접속할 수 없는 동안의 로그는 서버에 보관했다가 다시 보냅니다.
-  Collector가 강제로 종료되면 직전 1초 정도의 로그는 빠질 수 있습니다.
+  Collector가 강제로 종료되면 직전 1초 정도의 로그는 빠질 수 있습니다. Collector가 꺼진 동안 교체되면서 압축된 파일은 읽지 못하므로, `logrotate`에
+  `compress`를 쓰면 `delaycompress`도 함께 쓰세요.
 
 ### Linux의 읽기 권한 {#server-logs-permission}
 
@@ -334,7 +336,7 @@ Collector는 root가 아니라 `otelcol-contrib` 사용자로 실행됩니다. �
 
 ### Windows의 로그 파일 {#server-logs-windows}
 
-- **문자 인코딩**: UTF-8, CP949(EUC-KR), UTF-16 중에서 고릅니다. 파일 내용과 다르면 명령이 멈추고 알맞은 인코딩을 알려 줍니다.
+- **문자 인코딩**: UTF-8, CP949(EUC-KR), UTF-16 중에서 고릅니다. 파일과 다르면 명령이 멈추고 알맞은 인코딩을 안내합니다.
 - **이름을 바꾸거나 지우는 앱**: Collector는 1초마다 파일을 잠깐 열어 읽습니다. 그 순간에는 앱이 파일 이름을 바꾸거나 지우지 못할 수 있으므로, 날짜별로 새 파일을
   만드는 방식을 권합니다.
 - **IIS**: 로그를 모아서 기록하므로 요청 뒤 1분쯤 지나 들어올 수 있습니다.
@@ -354,7 +356,10 @@ Set-Content 'C:\Program Files\OpenTelemetry Collector\everyup-logs-<앱 ID>.yaml
 Restart-Service otelcol-contrib
 ```
 
-API Key를 다시 발급받았다면 같은 파일의 `Authorization` 값을 새 키로 바꾸고 서비스를 다시 시작하세요.
+### API Key 재발급 {#server-logs-rotate}
+
+앱 페이지에서 API Key를 재발급하면 연결할 때와 같은 단계가 새 키와 함께 나옵니다. 수집하던 로그를 그대로 입력하고 새 설치 명령을 실행하세요.
+재발급한 뒤부터 새 명령을 실행할 때까지의 로그는 서버에 보관했다가 이어서 보냅니다.
 
 ## 메트릭 탐색하기
 

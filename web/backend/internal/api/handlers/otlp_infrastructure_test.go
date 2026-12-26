@@ -7,6 +7,7 @@ import (
 	collectormetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -54,6 +55,53 @@ func TestInfrastructureProjectionLeavesOutLoopbackByEitherName(t *testing.T) {
 		}
 		if metric.NetIn != 1 {
 			t.Fatalf("%s: NetIn = %v MB/s, want 1", attribute, metric.NetIn)
+		}
+	}
+}
+
+// Each host moves 1 MiB/s for real; the interfaces are what /sys/class/net shows for that setup.
+func TestInfrastructureProjectionCountsTrafficOnce(t *testing.T) {
+	const mib = 1024 * 1024
+	for _, tc := range []struct {
+		name, root string
+		traffic    map[string]float64 // MiB/s an interface reports
+		links      []string
+	}{
+		{"bond of two adapters with a VLAN", "", map[string]float64{"lo": 9, "eth0": 0.5, "eth1": 0.5, "bond0": 1, "bond0.10": 1},
+			[]string{"eth0/device", "eth0/master", "eth1/device", "eth1/master", "bond0/lower_eth0", "bond0/lower_eth1", "bond0.10/lower_bond0"}},
+		{"virtual machine bridge", "", map[string]float64{"eth0": 1, "br0": 1, "vnet0": 1},
+			[]string{"eth0/device", "eth0/master", "br0/bridge", "br0/lower_eth0", "vnet0/master", "vnet0/tun_flags"}},
+		{"Docker, read from a container", "/hostfs", map[string]float64{"eth0": 1, "docker0": 1, "veth1": 1, "tun0": 1},
+			[]string{"eth0/device", "docker0/bridge", "veth1/master", "tun0/tun_flags"}},
+		{"Azure accelerated networking", "", map[string]float64{"eth0": 1, "enP1s1": 1},
+			[]string{"eth0/device", "eth0/lower_enP1s1", "enP1s1/device", "enP1s1/master", "enP1s1/master/device"}},
+		{"two networks", "", map[string]float64{"eth0": 0.25, "eth1": 0.75}, []string{"eth0/device", "eth1/device"}},
+		{"system container without hardware", "", map[string]float64{"eth0": 1, "docker0": 1, "veth1": 1}, []string{"docker0/bridge", "veth1/master"}},
+		{"configuration that sends no links", "", map[string]float64{"lo": 9, "eth0": 1}, nil},
+	} {
+		start := time.Now().Add(-time.Minute)
+		var metric *models.SystemMetric
+		for i := 0; i < 2; i++ {
+			at := start.Add(time.Duration(i) * time.Second)
+			var points []*metricspb.Metric
+			for name, rate := range tc.traffic {
+				points = append(points, projectedPoint("system.network.io", float64(i)*rate*mib, at, "network.interface.name", name, "direction", "receive"))
+			}
+			metric = projected(tc.name, points...)
+			// The links come in a batch of their own, which is not a measurement.
+			req := &collectormetricspb.ExportMetricsServiceRequest{}
+			for _, link := range tc.links {
+				req.ResourceMetrics = append(req.ResourceMetrics, &metricspb.ResourceMetrics{
+					Resource:     &resourcepb.Resource{Attributes: []*commonpb.KeyValue{{Key: "file.path", Value: stringValue(tc.root + "/sys/class/net/" + link)}}},
+					ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{projectedPoint("file.mtime", 1, at)}}},
+				})
+			}
+			if _, recognized := projectInfrastructureMetric(req, tc.name); recognized != 0 {
+				t.Fatalf("%s: the links were stored as a measurement", tc.name)
+			}
+		}
+		if metric.NetIn != 1 {
+			t.Errorf("%s: NetIn = %v MB/s, want 1", tc.name, metric.NetIn)
 		}
 	}
 }
