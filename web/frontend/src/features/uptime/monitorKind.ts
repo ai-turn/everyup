@@ -1,7 +1,21 @@
 import type { UptimeMonitor, UptimeMonitorType } from '../../services/api';
 import { formatDuration, withUnit } from '../../utils/incidentFormat';
 
-export const MONITOR_TYPE_LABEL: Record<UptimeMonitorType, string> = { http: 'HTTP', tcp: 'TCP', icmp: 'Ping', push: '하트비트' };
+// 방식은 규격 이름이 아니라 하는 일로 부른다(DESIGN.md §2.8). 저장하는 값(http·tcp·icmp·push)은 그대로다.
+export const MONITOR_TYPE_LABEL: Record<UptimeMonitorType, string> = { http: '웹 주소 (HTTP)', tcp: '포트', icmp: 'Ping', push: '하트비트' };
+/** 추가할 때 고르는 목록. 무엇에 쓰는지 예를 덧붙인다. */
+export const MONITOR_TYPE_OPTIONS: [UptimeMonitorType, string][] = [
+  ['http', MONITOR_TYPE_LABEL.http],
+  ['tcp', `${MONITOR_TYPE_LABEL.tcp} (SMB, 원격 데스크톱, SSH, DB)`],
+  ['icmp', MONITOR_TYPE_LABEL.icmp],
+  ['push', `${MONITOR_TYPE_LABEL.push} (작업이 신호를 보냄)`],
+];
+
+/** 이름으로 고를 수 있는 포트. */
+export const KNOWN_PORTS: [port: number, name: string][] = [
+  [445, 'SMB'], [3389, '원격 데스크톱'], [22, 'SSH'], [5432, 'PostgreSQL'], [3306, 'MySQL'], [1433, 'SQL Server'], [6379, 'Redis'],
+];
+export const portName = (port: number | string | undefined) => KNOWN_PORTS.find(([known]) => String(known) === String(port).trim())?.[1];
 
 export type TimeUnit = 'sec' | 'min' | 'hour' | 'day';
 export const UNIT_SECONDS: Record<TimeUnit, number> = { sec: 1, min: 60, hour: 3600, day: 86_400 };
@@ -14,10 +28,12 @@ export function splitSeconds(seconds: number): { amount: number; unit: TimeUnit 
   return { amount: seconds / UNIT_SECONDS[unit], unit };
 }
 
-/** 목록과 상세 제목 아래의 확인 대상. 하트비트는 확인할 주소가 없어 신호 주기를 보인다. */
+/** 목록과 상세 제목 아래의 확인 대상(`10.0.0.5:445 (SMB)`). 하트비트는 확인할 주소가 없어 신호 주기를 보인다. */
 export function monitorAddress(monitor: UptimeMonitor): string {
   if (monitor.type === 'push') return `${formatDuration(monitor.interval, { exact: true })}마다 신호`;
-  return monitor.type === 'tcp' ? `${monitor.url}:${monitor.port}` : monitor.url;
+  if (monitor.type !== 'tcp') return monitor.url;
+  const name = portName(monitor.port);
+  return `${monitor.url}:${monitor.port}${name ? ` (${name})` : ''}`;
 }
 
 /** 띠(체크 띠·최근 체크 막대)가 그리는 기간. 띠와 숫자가 나란하면 띠의 열 머리가 이 기간을 말한다(DESIGN.md §2.7). */
@@ -42,7 +58,7 @@ export const uptimeText = (monitor: UptimeMonitor) => formatUptimePair(monitor.u
 /** 목록의 평균 응답(천 단위 구분). */
 export const latencyText = (monitor: UptimeMonitor) => monitor.responseTime === undefined ? '-' : withUnit(Math.round(monitor.responseTime).toLocaleString(), 'ms');
 
-/** 목록 검색: 이름이나 보이는 확인 대상(TCP는 `호스트:포트`)에 검색어가 들어 있는가. 대소문자와 앞뒤 공백은 따지지 않는다. */
+/** 목록 검색: 이름이나 보이는 확인 대상(포트는 `호스트:포트 (이름)`)에 검색어가 들어 있는가. 대소문자와 앞뒤 공백은 따지지 않는다. */
 export function matchesMonitorSearch(monitor: UptimeMonitor, query: string): boolean {
   const q = query.trim().toLowerCase();
   return !q || monitor.name.toLowerCase().includes(q) || monitorAddress(monitor).toLowerCase().includes(q);

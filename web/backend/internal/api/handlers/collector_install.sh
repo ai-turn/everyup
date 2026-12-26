@@ -1,0 +1,314 @@
+#!/bin/sh
+# Connects a Linux server without Docker to EveryUp: installs the official OpenTelemetry Collector
+# package (otelcol-contrib), adds one configuration file of its own and starts the systemd service.
+#
+#   { echo "EVERYUP_API_KEY='<key>'"; curl -fsSL <url>/api/v1/collector/install.sh; } | sudo sh -s -- <url>
+#
+# The key arrives on standard input in front of this script, never as an argument, so it does not end
+# up in sudo logs or the process list. Running the command again gives the same result.
+set -eu
+umask 077
+
+# The pinned release. Update the version, the checksums (GitHub release asset digests) and
+# COLLECTOR_VERSION in the web frontend together.
+version=0.167.0
+checksum() {
+  case "$1" in
+    amd64.deb) echo 2e4ef4cf8de3249834de36409ea2b58b0acc77910630a1bbc6a60f89ef92f943 ;;
+    amd64.rpm) echo 44c166e5bca53bbee80066d3b58d7b6896b431e44ed81cc60ae0a770a35bc9e7 ;;
+    arm64.deb) echo ad0588e2234122f28447cf8c7c536e618f88b06140fbe7b815cefad452a7b598 ;;
+    arm64.rpm) echo 764ca7ccde6c1e6fae5aa8ece953bdaaa17f6b7b8b78b8bafe432e2293c5e827 ;;
+  esac
+}
+
+service=otelcol-contrib
+conf_dir=/etc/otelcol-contrib
+options_file=$conf_dir/otelcol-contrib.conf
+example_config=$conf_dir/config.yaml
+work=
+changed=false
+had_options=false
+was_active=false
+
+say() { printf '%s\n' "$*"; }
+die() {
+  printf 'Error: %s\n' "$*" >&2
+  exit 1
+}
+
+check_input() {
+  case "$base_url" in
+    http://?* | https://?*) ;;
+    *) die "The EveryUp address must start with http:// or https://" ;;
+  esac
+  # Both values are written into YAML, where the Collector also expands $.
+  case "$base_url" in *[!][A-Za-z0-9._~:/%-]*) die "The EveryUp address has characters that are not allowed: $base_url" ;; esac
+  case "${EVERYUP_API_KEY:-}" in
+    '' | *[!A-Za-z0-9._-]*) die "The API key is missing. Copy the whole command from EveryUp and paste it again." ;;
+  esac
+}
+
+check_host() {
+  [ "$(uname -s)" = Linux ] || die "This command is for Linux servers."
+  [ "$(id -u)" -eq 0 ] || die "Run this command with sudo."
+  [ -d /run/systemd/system ] || die "systemd is not running on this server. Choose Docker in EveryUp instead."
+  case "$(uname -m)" in
+    x86_64 | amd64) arch=amd64 ;;
+    aarch64 | arm64) arch=arm64 ;;
+    *) die "There is no package for this CPU: $(uname -m)" ;;
+  esac
+  if [ -f /etc/debian_version ] && command -v dpkg >/dev/null 2>&1; then
+    format=deb
+  elif command -v rpm >/dev/null 2>&1; then
+    format=rpm
+  else
+    die "This server uses neither deb nor rpm packages. Choose Docker in EveryUp instead."
+  fi
+}
+
+# Version of the installed package, or nothing.
+package_version() {
+  if [ "$format" = deb ]; then
+    # shellcheck disable=SC2016 # dpkg-query fields, not shell variables
+    dpkg-query -W -f='${db:Status-Status} ${Version}' "$service" 2>/dev/null | sed -n 's/^installed //p'
+  elif rpm -q "$service" >/dev/null 2>&1; then
+    rpm -q --qf '%{VERSION}' "$service"
+  fi
+}
+
+is_older() {
+  [ "$1" != "$version" ] && [ "$(printf '%s\n%s\n' "$1" "$version" | sort -V | head -n 1)" = "$1" ]
+}
+
+install_package() {
+  command -v curl >/dev/null 2>&1 || die "curl is required."
+  file=${service}_${version}_linux_$arch.$format
+  url=https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v$version/$file
+  say "Downloading $file (about 115 MB)..."
+  curl -fL# --retry 2 -o "$work/$file" "$url" ||
+    die "Could not download $url. If this server cannot reach the internet, copy that file here, install it, and run this command again."
+  printf '%s  %s\n' "$(checksum "$arch.$format")" "$work/$file" | sha256sum -c - >/dev/null 2>&1 ||
+    die "The downloaded package does not match its checksum. Nothing was installed."
+  if [ "$format" = deb ]; then
+    (umask 022 && dpkg --force-confold -i "$work/$file") || die "dpkg could not install the package. See its message above."
+  else
+    (umask 022 && rpm -U "$work/$file") || die "rpm could not install the package. See its message above."
+  fi
+}
+
+# True while the package's example config.yaml is untouched. It opens ports on every interface and
+# exports nowhere, so EveryUp does not run it. A file someone edited is theirs and stays in use.
+example_untouched() {
+  [ -f "$example_config" ] || return 0
+  if [ "$format" = deb ]; then
+    # shellcheck disable=SC2016 # dpkg-query field, not a shell variable
+    packaged=$(dpkg-query -W -f='${Conffiles}\n' "$service" 2>/dev/null | awk -v f="$example_config" '$1 == f { print $2 }')
+    [ "$packaged" = "$(md5sum <"$example_config" | cut -d' ' -f1)" ]
+  else
+    if rpm -V "$service" 2>/dev/null | grep -q "^..5.* $example_config\$"; then return 1; fi
+  fi
+}
+
+# The service's current options without the files EveryUp adds: what this server ran before.
+other_options() {
+  [ -f "$options_file" ] || return 0
+  set -f
+  value_of=
+  others=
+  for option in $(sed -n 's/^[[:space:]]*OTELCOL_OPTIONS=//p' "$options_file" | tail -n 1 | sed "s/^[\"']//; s/[\"'][[:space:]]*\$//"); do
+    if [ -n "$value_of" ]; then
+      option=--config=$option
+      value_of=
+    elif [ "$option" = --config ]; then
+      value_of=1
+      continue
+    fi
+    case "$option" in
+      --config="$conf_dir"/everyup*.yaml) continue ;;
+      --config="$example_config" | --config=file:"$example_config") if example_untouched; then continue; fi ;;
+    esac
+    others="$others $option"
+  done
+  set +f
+  printf '%s' "${others# }"
+}
+
+write_options() {
+  new_file=true
+  : >"$work/options"
+  if [ -f "$options_file" ]; then
+    new_file=false
+    grep -v '^[[:space:]]*OTELCOL_OPTIONS=' "$options_file" >"$work/options" || true
+  fi
+  printf 'OTELCOL_OPTIONS="%s"\n' "$1" >>"$work/options"
+  cat "$work/options" >"$options_file"
+  if [ "$new_file" = true ]; then chmod 644 "$options_file"; fi
+}
+
+# Only this file holds the key: root writes it and the service's group reads it.
+protect() {
+  chown "root:$service" "$1"
+  chmod 640 "$1"
+}
+
+write_infrastructure() {
+  {
+    cat <<YAML
+# Written by the EveryUp install command. Running the command again replaces this file.
+receivers:
+  host_metrics/everyup:
+    collection_interval: 30s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      load:
+      memory:
+      paging:
+      filesystem:
+        # Read-only images are always 100% full.
+        exclude_fs_types:
+          match_type: strict
+          fs_types: [squashfs, iso9660, erofs, udf]
+      network:
+exporters:
+  otlp_http/everyup:
+    endpoint: "$base_url/api/v1/otlp"
+    headers:
+      Authorization: "Bearer $EVERYUP_API_KEY"
+service:
+  pipelines:
+    metrics/everyup:
+      receivers: [host_metrics/everyup]
+      exporters: [otlp_http/everyup]
+YAML
+    if [ -z "$others" ]; then
+      cat <<'YAML'
+  # The Collector's own metrics page (port 8888) stays off. Remove this block if you need it.
+  telemetry:
+    metrics:
+      level: none
+YAML
+    fi
+  } >"$conf_dir/everyup.yaml"
+  protect "$conf_dir/everyup.yaml"
+}
+
+# Validates as the service runs: same user, same environment file.
+validate() {
+  # shellcheck disable=SC2016 # expanded by the inner shell from the environment file
+  systemd-run --quiet --collect --wait --pipe -p "User=$service" -p "EnvironmentFile=$options_file" \
+    /bin/sh -c 'exec /usr/bin/otelcol-contrib validate $OTELCOL_OPTIONS' >"$work/validate" 2>&1
+}
+
+# The unit restarts itself after a crash, so "active" once proves little: the same process must stay up.
+start_service() {
+  systemctl reset-failed "$service" 2>/dev/null || true
+  systemctl enable --quiet "$service" || return 1
+  systemctl restart "$service" || return 1
+  sleep 2
+  pid=$(systemctl show -p MainPID "$service")
+  sleep 4
+  systemctl is-active --quiet "$service" && [ "$(systemctl show -p MainPID "$service")" = "$pid" ]
+}
+
+save_previous() {
+  mkdir "$work/previous"
+  if [ -d "$conf_dir" ]; then
+    find "$conf_dir" -maxdepth 1 -name 'everyup*.yaml' -exec cp -p {} "$work/previous/" \;
+  fi
+  if [ -f "$options_file" ]; then
+    had_options=true
+    cp -p "$options_file" "$work/options.previous"
+  fi
+  if systemctl is-active --quiet "$service"; then was_active=true; fi
+}
+
+# shellcheck disable=SC2329 # called by finish
+restore_previous() {
+  rm -f "$conf_dir"/everyup*.yaml
+  find "$work/previous" -name '*.yaml' -exec cp -p {} "$conf_dir/" \;
+  if [ "$had_options" = true ]; then cat "$work/options.previous" >"$options_file"; fi
+  systemctl reset-failed "$service" 2>/dev/null || true
+  if [ "$was_active" = true ]; then
+    systemctl restart "$service" || true
+    printf '%s\n' "The configuration this server used before is back in place and running." >&2
+  else
+    systemctl disable --now --quiet "$service" 2>/dev/null || true
+    printf '%s\n' "The change was undone and the service is off, as before." >&2
+  fi
+}
+
+# Runs on every exit, including Ctrl+C: a half-made change never stays.
+# shellcheck disable=SC2329 # called by the traps in main
+finish() {
+  status=$?
+  trap - EXIT INT TERM
+  if [ "$changed" = true ]; then restore_previous; fi
+  if [ -n "$work" ]; then rm -rf "$work"; fi
+  exit "$status"
+}
+
+main() {
+  [ "$#" -eq 1 ] || die "Usage: install.sh <everyup-url>"
+  base_url=${1%/}
+  check_input
+  check_host
+
+  trap finish EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  work=$(mktemp -d)
+  save_previous
+
+  installed=$(package_version)
+  if [ -z "$installed" ]; then
+    if systemctl cat "$service" >/dev/null 2>&1; then
+      die "This server already has an $service service that did not come from the package. Add EveryUp's settings to it by hand: choose Docker in EveryUp to see them."
+    fi
+    changed=true
+    # The package starts the service while it installs. This keeps it off the example config.
+    install -d -m 755 "$conf_dir"
+    if [ ! -f "$options_file" ]; then write_options "--config=$conf_dir/everyup.yaml"; fi
+    install_package
+  elif is_older "$installed"; then
+    if [ -z "$(other_options)" ]; then
+      changed=true
+      install_package
+    else
+      say "Keeping $service $installed, which this server already uses."
+    fi
+  fi
+  case "$(systemctl show -p ExecStart "$service")" in
+    *OTELCOL_OPTIONS*) ;;
+    *) die "The $service service on this server does not read $options_file. Add --config=$conf_dir/everyup.yaml to its ExecStart by hand." ;;
+  esac
+
+  others=$(other_options)
+  changed=true
+  write_infrastructure
+  options=$others
+  for file in "$conf_dir"/everyup*.yaml; do options="$options --config=$file"; done
+  write_options "${options# }"
+
+  if ! validate; then
+    cat "$work/validate" >&2
+    die "The Collector ($(package_version)) rejected the configuration, so it was not applied. EveryUp uses version $version."
+  fi
+  if ! start_service; then
+    journalctl -u "$service" -n 20 --no-pager -o cat >&2 || true
+    die "The Collector did not stay running, so the change was not applied."
+  fi
+  changed=false
+
+  say ""
+  say "Done. This server now reports to $base_url and keeps doing so after a reboot."
+  if [ -n "$others" ]; then say "Your own Collector configuration is unchanged and still running."; fi
+  say "Settings: $conf_dir/everyup.yaml"
+  say "Status:   systemctl status $service"
+}
+
+# One command at the very end: a cut-off download runs nothing. Children must not read the script from stdin.
+main "$@" </dev/null
+exit

@@ -140,7 +140,7 @@ Web 컨테이너에는 `TZ`를 지정하지 말고 기본값인 UTC를 유지하
 ### 내부 주소
 
 - **`EVERYUP_ALLOW_PRIVATE_NETWORKS`** · 기본값 `false`\
-  `true`면 업타임 모니터(HTTP·TCP·Ping)와 알림 채널의 Webhook·이메일(SMTP)·ntfy 주소에
+  `true`면 업타임 모니터(웹 주소·포트·Ping)와 알림 채널의 Webhook·이메일(SMTP)·ntfy 주소에
   `localhost`와 사설망 주소를 쓸 수 있습니다. 링크 로컬과 클라우드
   메타데이터 주소는 켜도 항상 거부합니다. Telegram·Discord·Slack은 이 설정과 관계없이 공식 주소만 받습니다
   ([내부 주소 확인하기](../guide/uptime-monitors#private-addresses)).

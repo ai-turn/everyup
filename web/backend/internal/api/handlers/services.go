@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"strings"
 	"time"
 
@@ -420,13 +421,15 @@ func uptimeValidationError(c *fiber.Ctx, err error) error {
 }
 
 // validationErrorCode names a target netguard refused, so a form can say why (and, for a
-// private address, how to allow it); anything else is VALIDATION_ERROR.
+// private address, how to allow it) or a name that does not resolve; anything else is VALIDATION_ERROR.
 func validationErrorCode(err error) string {
 	switch {
 	case errors.Is(err, netguard.ErrPrivateTarget):
 		return ErrCodePrivateTargetBlocked
 	case errors.Is(err, netguard.ErrMetadataTarget):
 		return ErrCodeMetadataTargetBlocked
+	case errors.As(err, new(*net.DNSError)):
+		return ErrCodeTargetNotFound
 	}
 	return ErrCodeValidation
 }

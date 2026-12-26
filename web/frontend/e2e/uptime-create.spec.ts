@@ -100,25 +100,25 @@ test('[06] cancelling an HTTP draft performs no write and reopens cleanly', asyn
   expect(state.requests.filter((request) => request.method === 'POST')).toHaveLength(0);
 });
 
-test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves TCP after failure', async ({ page }) => {
+test('[07] switching type preserves drafts, validates boundaries and saves a port monitor after failure', async ({ page }) => {
   const state = await uptimeFixture(page);
   await page.goto('./servers/server-1/uptime');
   await page.getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
-  const type = dialog.getByRole('combobox');
+  const type = dialog.getByRole('combobox', { name: '방식' });
   await dialog.getByRole('textbox', { name: '이름', exact: true }).fill('TCP Probe');
   await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('db.example.com');
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await type.press(key);
   const host = dialog.getByRole('textbox', { name: '호스트', exact: true });
-  const port = dialog.getByRole('spinbutton', { name: '포트 (1~65535)', exact: true });
+  const port = dialog.getByRole('spinbutton', { name: '포트', exact: true });
   await expect(host).toHaveValue('db.example.com');
-  await expect(port).toHaveValue('443');
+  await expect(port).toHaveValue('');
   // 검증은 입력 아래의 오류로 보인다(UI/UX 점검 A5). 빈 호스트로 제출을 막아 둔 채 포트의 경계를 확인한다.
   const save = dialog.getByRole('button', { name: '추가', exact: true });
   // 저장이 막히면 창은 다음 프레임에 첫 오류 칸(호스트)으로 포커스를 옮긴다. 그 포커스를 기다린 뒤 다음 칸을 만진다:
   // 느린 러너에서는 늦게 온 포커스가 다음 fill의 글자를 호스트 칸에 넣었다.
   await host.fill('   ');
-  for (const value of ['', '0', '65536', '1.5']) {
+  for (const value of ['0', '65536', '1.5']) {
     await port.fill(value);
     await save.click();
     await expect(port).toHaveAccessibleDescription('1~65535 사이의 포트를 입력하세요');
@@ -156,10 +156,10 @@ test('[07] switching HTTP/TCP preserves drafts, validates boundaries and saves T
   await expect(page).toHaveURL(/\/servers\/server-1\/monitors\/created-2$/);
   await page.getByRole('link', { name: '모니터 목록', exact: true }).click();
   const gridRow = page.getByRole('table', { name: '업타임 모니터' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'TCP Probe', exact: true }) });
-  await expect(gridRow.getByText('db.example.com:5432', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(gridRow.getByText('db.example.com:5432 (PostgreSQL)', { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole('group', { name: '보기 방식' }).getByRole('button', { name: '카드', exact: true }).click();
   const card = page.locator('article').filter({ has: page.getByRole('link', { name: 'TCP Probe', exact: true }) });
-  await expect(card.getByText('db.example.com:5432', { exact: true })).toBeVisible();
+  await expect(card.getByText('db.example.com:5432 (PostgreSQL)', { exact: true })).toBeVisible();
   const writes = state.requests.filter((request) => request.method === 'POST');
   expect(writes).toHaveLength(2);
   expect(writes[1].body).toEqual({ name: 'TCP Probe', type: 'tcp', host: 'db.example.com', port: 5432, interval: 5, timeout: 1000, serverId: 'server-1', alertOnDown: true });

@@ -37,11 +37,11 @@ Joining two Servers that are the same machine, typically a Docker Server and a d
 _Avoid_: automatic merge, link
 
 **Uptime Monitor**:
-A configured availability check, such as HTTP or TCP, with its own target and schedule. It belongs to a Server and runs without a Docker Collector.
+A configured availability check, such as a web address or a port, with its own target and schedule. It belongs to a Server and runs without a Docker Collector.
 _Avoid_: Service
 
 **Response Check**:
-A check that asks a target to answer, such as an HTTP request or TCP connection. Independent Uptime Monitors and Docker Collector HTTP checks are both Response Checks. A Server's Uptime tab shows only that Server's Uptime Monitors; Docker Collector Response Checks appear in its Containers tab and Container pages.
+A check that asks a target to answer, such as an HTTP request or a connection to a port. Independent Uptime Monitors and Docker Collector HTTP checks are both Response Checks. A Server's Uptime tab shows only that Server's Uptime Monitors; Docker Collector Response Checks appear in its Containers tab and Container pages.
 _Avoid_: Liveness Check
 
 **Liveness Check**:

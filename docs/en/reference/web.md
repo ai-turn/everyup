@@ -147,7 +147,7 @@ Uptime days also run from midnight to midnight in Korean time.
 ### Internal addresses
 
 - **`EVERYUP_ALLOW_PRIVATE_NETWORKS`** · default `false`\
-  When `true`, uptime monitors (HTTP, TCP, ping) and the webhook, email (SMTP), and ntfy addresses
+  When `true`, uptime monitors (web address, port, ping) and the webhook, email (SMTP), and ntfy addresses
   of notification channels can use `localhost` and private network addresses. Link-local and cloud metadata addresses are always
   rejected. Telegram, Discord, and Slack accept only their official addresses regardless
   ([Checking internal addresses](../guide/uptime-monitors#private-addresses)).

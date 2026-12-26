@@ -101,7 +101,7 @@ Docker Collector가 있는 서버와 직접 등록한 서버의 이름이 ` (2)`
 ## OpenTelemetry로 직접 연결 {#direct-otel}
 
 Docker 밖에서 실행되는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 직접 보냅니다.
-서버 자원은 표준 OpenTelemetry Collector로 보냅니다. 연결할 데이터에 따라 다음 경로를 선택하세요.
+서버 자원은 표준 OpenTelemetry Collector로 보냅니다([Linux 서버 연결](#linux-server)). 연결할 데이터에 따라 다음 경로를 선택하세요.
 
 | 데이터 | 대시보드에서 여는 경로 |
 | --- | --- |
@@ -141,6 +141,57 @@ exporter를 코드에서 만들지 않는 자동 계측은 화면에 나온 환�
 이미 연결한 앱에 데이터를 더하면 기존 ID와 API Key를 유지한 채 필요한
 데이터 권한만 추가합니다. 이후 앱이나 Collector에서 해당 데이터 유형의 전송을 설정하고 재시작·재배포하세요.
 요청이나 로그를 발생시키고, 메트릭은 수집 주기가 지난 뒤 **데이터 수신 확인**에서 수신 여부를 확인하세요.
+
+## Linux 서버 연결 {#linux-server}
+
+Docker를 쓰지 않는 서버도 명령 하나로 연결할 수 있습니다. **서버**에서 서버를 열고 **인프라** 탭의 **인프라 연결**을 누른 뒤
+**연결**을 누르면 설치 명령이 나옵니다. 연결할 서버에서 이 명령을 한 번 실행하면 CPU·메모리·디스크·네트워크 값이 30초마다 들어옵니다.
+
+명령은 다음 순서로 실행됩니다.
+
+1. OpenTelemetry Collector의 공식 패키지(`otelcol-contrib` 0.167.0)를 GitHub에서 받아 설치합니다. deb와 rpm, amd64와 arm64를 스스로 구분합니다.
+2. 설정을 `/etc/otelcol-contrib/everyup.yaml`에 따로 저장합니다. API Key가 들어 있어 root와 Collector만 읽을 수 있습니다.
+3. 설정을 검사한 뒤 systemd 서비스 `otelcol-contrib`를 시작합니다. 서버를 다시 시작해도 계속 실행됩니다.
+
+- **필요한 것**: systemd를 쓰는 Linux, `sudo` 권한, `curl`, 그리고 이 서버에서 EveryUp 주소로 접속할 수 있는 네트워크. 외부에서 들어오는 포트는 열지 않습니다.
+- **확인한 배포판**: Ubuntu 24.04, AlmaLinux 9
+- **이미 `otelcol-contrib`을 쓰는 서버**: 기존 설정과 버전은 바꾸지 않고 EveryUp 설정만 더합니다. 설치된 버전이 0.167.0보다 오래되어 설정을 읽지
+  못하면 아무것도 바꾸지 않고 멈춥니다. 이때는 패키지를 올린 뒤 다시 실행하세요.
+- **실패한 경우**: 전에 쓰던 설정으로 되돌리고 이유를 표시합니다. 명령은 여러 번 실행해도 됩니다.
+
+실행 상태와 로그는 연결한 서버에서 확인할 수 있습니다.
+
+```bash
+systemctl status otelcol-contrib
+sudo journalctl -u otelcol-contrib -n 50
+```
+
+### 인터넷에 접속할 수 없는 서버 {#linux-offline}
+
+인터넷에 접속할 수 있는 컴퓨터에서 [0.167.0 릴리스](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0)의
+`otelcol-contrib_0.167.0_linux_amd64.deb`(또는 `.rpm`, `arm64`)를 받아 서버로 옮긴 다음 설치하세요. 그 뒤에 EveryUp의 설치 명령을 실행하면
+패키지를 받지 않고 설정만 적용합니다.
+
+```bash
+sudo dpkg -i otelcol-contrib_0.167.0_linux_amd64.deb   # Ubuntu, Debian
+sudo rpm -U otelcol-contrib_0.167.0_linux_amd64.rpm    # RHEL, Rocky, AlmaLinux
+```
+
+### 버전 올리기와 제거 {#linux-upgrade}
+
+EveryUp을 업그레이드한 뒤 **인프라** 탭에서 API Key를 다시 발급받아 새 명령을 실행하면, Collector도 그 EveryUp이 쓰는 버전으로 올라갑니다.
+다른 설정과 함께 쓰는 Collector의 버전은 직접 올리세요.
+
+EveryUp만 쓰던 Collector는 패키지를 지우면 됩니다.
+
+```bash
+sudo dpkg -P otelcol-contrib    # Ubuntu, Debian
+sudo rpm -e otelcol-contrib     # RHEL, Rocky, AlmaLinux
+sudo rm -rf /etc/otelcol-contrib
+```
+
+다른 설정과 함께 쓴다면 `/etc/otelcol-contrib/otelcol-contrib.conf`에서 `--config=/etc/otelcol-contrib/everyup.yaml`을 지우고
+서비스를 다시 시작한 뒤 `everyup.yaml`을 지우세요.
 
 ## 메트릭 탐색하기
 

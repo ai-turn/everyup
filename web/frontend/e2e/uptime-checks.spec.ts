@@ -70,13 +70,39 @@ test('a private address refused by the server says how to allow it', async ({ pa
   await dialog.getByRole('button', { name: '추가', exact: true }).click();
   await expect(url).toBeFocused();
   await expect(url).toHaveAccessibleDescription(/EVERYUP_ALLOW_PRIVATE_NETWORKS=true/);
+  await expect(dialog.getByRole('button', { name: '.env 설정 복사' })).toBeVisible();
   await expect(dialog).toBeVisible();
+});
+
+test('picking a service fills its port, and a port has to be picked or typed', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  const dialog = await openAddDialog(page);
+  await choose(dialog, '방식', '포트 (SMB, 원격 데스크톱, SSH, DB)');
+  await dialog.getByRole('textbox', { name: '호스트', exact: true }).fill('files.example.com');
+  const service = dialog.getByRole('combobox', { name: '확인할 서비스' });
+  const port = dialog.getByRole('spinbutton', { name: '포트', exact: true });
+  await expect(service).toHaveText('선택하세요');
+  await dialog.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(port).toBeFocused();
+  await expect(port).toHaveAccessibleDescription('확인할 서비스를 고르거나 포트를 입력하세요');
+  await choose(dialog, '확인할 서비스', 'SMB');
+  await expect(port).toHaveValue('445');
+  // 직접 적은 포트가 아는 포트면 이름이 따라오고, 아니면 직접 입력이다.
+  await port.fill('5432');
+  await expect(service).toHaveText('PostgreSQL');
+  await port.fill('8080');
+  await expect(service).toHaveText('직접 입력');
+  await choose(dialog, '확인할 서비스', 'SMB');
+  await dialog.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.requests.find((request) => request.method === 'POST' && request.path === '/services')?.body).toMatchObject({ type: 'tcp', host: 'files.example.com', port: 445 });
+  await expect(page.locator('main')).toContainText('files.example.com:445 (SMB)');
 });
 
 test('a ping monitor asks only for a host', async ({ page }) => {
   const state = await uptimeFixture(page);
   const dialog = await openAddDialog(page);
-  await choose(dialog, '방식', 'Ping (ICMP)');
+  await choose(dialog, '방식', 'Ping');
   await expect(dialog.getByRole('spinbutton', { name: '포트' })).toHaveCount(0);
   await expect(dialog.getByRole('spinbutton', { name: '기대 상태 코드' })).toHaveCount(0);
   await expect(dialog.locator('summary', { hasText: '고급' })).toHaveCount(0);

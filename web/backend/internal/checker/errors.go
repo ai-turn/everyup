@@ -56,12 +56,12 @@ func describeError(err error, timeout time.Duration) string {
 	case errors.Is(err, netguard.ErrMetadataTarget):
 		return "링크 로컬·클라우드 메타데이터 주소는 확인할 수 없습니다"
 	case errors.Is(err, netguard.ErrPrivateTarget):
-		return fmt.Sprintf("내부 주소라서 확인하지 않았습니다. 허용하려면 %s=true로 설정하세요", netguard.AllowPrivateEnv)
+		return fmt.Sprintf("내부 주소라서 확인하지 않았습니다. EveryUp 서버에서 docker-compose.yml과 같은 폴더의 .env에 %s=true를 추가하고 docker compose up -d를 실행하세요", netguard.AllowPrivateEnv)
 	case errors.As(err, &dnsErr):
 		if dnsErr.IsTimeout {
 			return "DNS 조회 시간이 초과되었습니다. DNS 서버 상태를 확인하세요"
 		}
-		return fmt.Sprintf("주소 %s를 찾을 수 없습니다(DNS). 호스트 이름을 확인하세요", dnsErr.Name)
+		return fmt.Sprintf("%s의 주소를 찾지 못했습니다. EveryUp 컨테이너에서 찾을 수 있는 이름인지 확인하세요", dnsErr.Name)
 	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()):
 		return fmt.Sprintf("시간 초과: %dms 안에 응답이 없습니다", timeout.Milliseconds())
 	case errnoIn(err, syscall.ECONNREFUSED, 10061): // 10061: Windows WSAECONNREFUSED

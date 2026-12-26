@@ -48,7 +48,14 @@ test('connecting infrastructure to an empty server shows the setup once and then
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
 
   await expect(dialog.getByText('인프라를 연결할 준비가 되었습니다')).toBeVisible();
+  // 처음 보이는 방식은 Linux이고 붙여 넣을 명령 하나뿐이다. Docker로 바꾸면 설정 파일과 API Key가 나온다.
+  const copyCommand = dialog.getByRole('button', { name: '설치 명령 복사' });
+  await expect(copyCommand).toBeFocused();
+  await expect(dialog.getByText(/collector\/install\.sh.*\| sudo sh -s -- /)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Docker', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
+  await expect(copyCommand).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Linux', exact: true }).click();
   // 서버 데이터를 다시 불러와 본문이 바뀌어도 한 번만 볼 수 있는 안내는 닫히지 않는다.
   // 대화 상자가 모달이라 새로고침을 누를 수 없다. 자동 갱신이 다시 보일 때 한 번 도는 것을 이용한다.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -60,7 +67,7 @@ test('connecting infrastructure to an empty server shows the setup once and then
   const unsaved = page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' });
   await unsaved.getByRole('button', { name: '돌아가기' }).click();
   await expect(unsaved).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'API Key 복사' }).click();
+  await copyCommand.click();
   await dialog.getByRole('button', { name: '인프라 보기' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/infrastructure$`));

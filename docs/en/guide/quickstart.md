@@ -8,7 +8,7 @@ optional.
 ## Before you start
 
 - **Dashboard server**: Docker and Docker Compose
-- **Network**: the dashboard server must reach the URL or TCP port you want to check.
+- **Network**: the dashboard server must reach the address or port you want to check.
 
 ## 1. Start Web (dashboard server)
 
@@ -37,6 +37,13 @@ chmod 600 .env
 - **`EVERYUP_ENCRYPTION_KEY`**: encrypts notification channel secrets and API keys. Also store the generated value outside
   the dashboard server, such as in a password manager. If you switch to a different key later, the stored secrets cannot be read.
 
+To check servers on an internal network, such as `10.0.0.5` or `192.168.0.10`, add one more line. Internal addresses are
+rejected by default ([Checking internal addresses](./uptime-monitors#private-addresses)).
+
+```bash
+echo 'EVERYUP_ALLOW_PRIVATE_NETWORKS=true' >> .env
+```
+
 If you plan to connect real servers, see [Decide before you connect servers](./before-connecting) for HTTPS, retention, and
 backups as well. Any other environment variable also takes effect from `.env` ([full list](../reference/web#env)). Web runs
 without `.env` too, so you can skip this step for a quick trial.
@@ -55,7 +62,7 @@ If it does not open, see [The dashboard does not open](./troubleshooting#web-not
 On the **서버** (Servers) screen, click **서버 추가** (Add server). A panel opens beside the list. Enter a **이름** (Name) and click
 **서버 추가**, then click **서버 보기** (View server) when the panel shows that the server was added. On the server screen, click
 **업타임 모니터 추가** (Add uptime monitor). Leave **방식** (Type) at
-**HTTP**, enter a **이름** (Name) and the public **URL** to check (for example
+**웹 주소 (HTTP)** (Web address), enter a **이름** (Name) and the public **URL** to check (for example
 `https://api.example.com/health`), and click **추가** (Add). The other fields can keep their defaults.
 
 Web runs the check, so nothing is installed on the target. The first check runs as soon as you add
@@ -63,12 +70,12 @@ the monitor and repeats every 30 seconds. On a 200 response the monitor shows **
 
 Internal addresses such as `localhost` and private networks are rejected by default; to allow them, see
 [Checking internal addresses](./uptime-monitors#private-addresses). See
-[Uptime monitors](./uptime-monitors) for every field and TCP checks.
+[Uptime monitors](./uptime-monitors) for every field and port checks.
 
 ## 3. Connect capabilities directly (optional)
 
 Apps send API requests, logs, and metrics to Web directly through OpenTelemetry, and server resources
-come from a standard OpenTelemetry Collector. No Docker is required, and you connect only the
+come from a standard OpenTelemetry Collector ([Connect a Linux server](./monitoring-setup#linux-server)). No Docker is required, and you connect only the
 capabilities you need. On the **서버** (Servers) screen, open a server and use the button in one of these tabs.
 
 | Data | Tab and button |
@@ -192,7 +199,7 @@ conditions, add [alert rules](./notifications#rules).
 Other guides:
 
 - [Decide before you connect servers](./before-connecting): what to settle before connecting real servers, and why
-- [Uptime monitors](./uptime-monitors): HTTP, TCP, and Ping checks and heartbeats, pause monitors, read check history
+- [Uptime monitors](./uptime-monitors): web address, port, and ping checks and heartbeats, pause monitors, read check history
 - [Monitoring setup](./monitoring-setup): connect OpenTelemetry directly, diagnose collection, add capabilities to a Docker Collector
 - [Header & body capture](./otel-instrumentation): see why a request failed
 - [Automatic eBPF Observer](./ebpf-observer): API latency and traces on a Docker host

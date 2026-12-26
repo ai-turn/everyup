@@ -1,4 +1,5 @@
 import { describeDeliveryError } from '../features/alerts/deliveryError';
+import { ALLOW_PRIVATE_HOWTO, targetNotFound } from './addressErrors';
 
 /**
  * 백엔드 `error.code` → 사용자 노출 메시지.
@@ -59,7 +60,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   INFRASTRUCTURE_SOURCE_REQUIRED: '호스트 지표를 받을 출처를 선택하세요.',
   SSRF_BLOCKED: '보안상 허용되지 않는 주소입니다. 외부에서 접속할 수 있는 다른 주소를 입력하세요.',
   // 업타임 모니터와 알림 채널(웹훅·이메일·ntfy)이 같은 스위치를 쓴다(netguard).
-  PRIVATE_TARGET_BLOCKED: '내부 주소입니다. EveryUp 서버에 EVERYUP_ALLOW_PRIVATE_NETWORKS=true를 설정하면 쓸 수 있습니다.',
+  PRIVATE_TARGET_BLOCKED: `내부 주소는 기본으로 막혀 있습니다. ${ALLOW_PRIVATE_HOWTO}.`,
+  TARGET_NOT_FOUND: '주소를 찾지 못했습니다. EveryUp 컨테이너에서 찾을 수 있는 이름인지 확인하거나 IP 주소를 입력하세요.',
   METADATA_TARGET_BLOCKED: '링크 로컬·클라우드 메타데이터 주소는 쓸 수 없습니다. 다른 주소를 입력하세요.',
   NO_COLLECTOR: '이 서버에서 수집 중인 정보가 없습니다.',
   // 지난 점검은 바꿀 수 없고 목록의 `다시 만들기`로 같은 설정의 새 점검을 만든다(handlers/maintenance.go).
@@ -114,6 +116,10 @@ export function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'SEND_ERROR') {
     const cause = describeDeliveryError(error.message);
     if (cause !== error.message) return `알림을 보내지 못했습니다. ${cause}.`;
+  }
+  if (error instanceof ApiError && error.code === 'TARGET_NOT_FOUND') {
+    const text = targetNotFound(error.message);
+    if (text) return `${text}.`;
   }
   if (error instanceof ApiError && error.code && error.code !== 'UNKNOWN_ERROR' && ERROR_MESSAGES[error.code]) {
     return ERROR_MESSAGES[error.code];

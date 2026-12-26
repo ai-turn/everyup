@@ -35,6 +35,8 @@ describe('validate', () => {
     const tcp = (changes: Partial<MonitorDraft>) => validate(draft({ type: 'tcp', target: 'db.example.com', port: '5432', ...changes }));
     expect(tcp({})).toEqual({});
     expect(tcp({ target: ' ' })).toEqual({ target: '호스트를 입력하세요' });
+    // 포트는 고르거나 적어야 추가할 수 있다.
+    expect(validate(draft({ type: 'tcp', target: '10.0.0.5' }))).toEqual({ port: '확인할 서비스를 고르거나 포트를 입력하세요' });
     expect(tcp({ port: '0' })).toEqual({ port: '1~65535 사이의 포트를 입력하세요' });
     expect(tcp({ port: '65536' })).toEqual({ port: '1~65535 사이의 포트를 입력하세요' });
     expect(tcp({ port: '65535' })).toEqual({});

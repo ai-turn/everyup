@@ -6,58 +6,12 @@ import { ConnectionAddressField } from '../../services/components/ConnectionAddr
 import { TelemetryReceiptStatus } from '../../services/components/TelemetryReceiptStatus';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import type { InfrastructureResourceSetup } from '../../../services/api';
+import { DOCKER_RUN_COMMAND, dockerCollectorConfig, packageInstallCommand } from '../collectorCommands';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 
-type RunMode = 'docker' | 'binary';
-const RUN_MODES = [{ label: 'Docker', value: 'docker' }, { label: '바이너리', value: 'binary' }] as const;
-const COLLECTOR_IMAGE = 'otel/opentelemetry-collector-contrib:0.164.0';
-
-// `hostmetrics`는 2026-04에 `host_metrics`로 바뀐 receiver의 옛 이름이다. 새 버전도 옛 이름을
-// 받지만 그 전 버전은 새 이름을 모른다 — 설치된 Collector 버전을 가리지 않도록 옛 이름을 쓴다.
-// Docker에서는 호스트의 /를 /hostfs로 읽어야 컨테이너가 아니라 호스트를 잰다.
-function collectorConfig(setup: InfrastructureResourceSetup, endpoint: string, mode: RunMode) {
-  return [
-    'receivers:',
-    '  hostmetrics:',
-    ...(mode === 'docker' ? ['    root_path: /hostfs'] : []),
-    '    collection_interval: 30s',
-    '    scrapers:',
-    '      cpu:',
-    '        metrics:',
-    '          system.cpu.utilization:',
-    '            enabled: true',
-    '      load:',
-    '      memory:',
-    '      paging:',
-    '      filesystem:',
-    '      network:',
-    'processors:',
-    '  batch:',
-    'exporters:',
-    '  otlphttp/everyup:',
-    `    endpoint: ${endpoint}`,
-    '    headers:',
-    `      Authorization: "Bearer ${setup.apiKey}"`,
-    'service:',
-    '  pipelines:',
-    '    metrics:',
-    '      receivers: [hostmetrics]',
-    '      processors: [batch]',
-    '      exporters: [otlphttp/everyup]',
-  ].join('\n');
-}
-
-// --network host: /proc/net은 읽는 프로세스의 네트워크를 보여 주므로, 호스트 네트워크에 있어야 호스트 트래픽이 잡힌다.
-const RUN_COMMAND: Record<RunMode, string> = {
-  docker: [
-    'docker run -d --name everyup-collector --restart unless-stopped \\',
-    '  --network host \\',
-    '  -v /:/hostfs:ro \\',
-    '  -v "$PWD/otelcol-contrib.yaml:/etc/otelcol-contrib/config.yaml:ro" \\',
-    `  ${COLLECTOR_IMAGE}`,
-  ].join('\n'),
-  binary: 'otelcol-contrib --config otelcol-contrib.yaml',
-};
+type RunMode = 'linux' | 'docker';
+const RUN_MODES = [{ label: 'Linux', value: 'linux' }, { label: 'Docker', value: 'docker' }] as const;
+const ADDRESS_NEEDED = '연결할 서버에서 열리는 EveryUp 주소를 입력하세요.';
 
 export function InfrastructureCollectorSetupResult({
   setup,
@@ -75,53 +29,69 @@ export function InfrastructureCollectorSetupResult({
   onKeyCopied: () => void;
 }) {
   const address = useConnectionAddress();
-  const [mode, setMode] = useState<RunMode>('docker');
-  const config = address.valid ? collectorConfig(setup, address.endpoint, mode) : 'Collector가 닿는 EveryUp 서버 주소를 입력하세요.';
+  const [mode, setMode] = useState<RunMode>('linux');
+  const command = address.valid ? packageInstallCommand(address.baseUrl, setup.apiKey) : ADDRESS_NEEDED;
+  const config = address.valid ? dockerCollectorConfig(address.endpoint, setup.apiKey) : ADDRESS_NEEDED;
   const copyKey = (value: string) => copy(value).then(ok => { if (ok) onKeyCopied(); return ok; });
+  // 한 번만 보이는 값(DESIGN.md §6): Linux는 명령에, Docker는 설정 파일에 키가 들어 있다.
+  const onceWarning = (what: string) => (
+    <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. {what}</p>
+  );
   return (
     <>
     <div className="modal-body space-y-item p-6">
       <h3 className="flex items-start gap-2 type-card-title text-text"><CircleCheck className="icon-lead text-ok-text" />{title}</h3>
-      {/* 한 번만 보이는 값(DESIGN.md §6): 경고와 키를 주소보다 먼저 두고, 복사는 바닥의 주 버튼이다. */}
-      <div className="space-y-label">
-        <p className="type-label text-text">API Key</p>
-        <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
-        <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={onKeyCopied} copyable={false} />
-      </div>
       <ConnectionAddressField address={address} hint="OpenTelemetry Collector가 접속할 EveryUp 주소입니다. 다른 기기에서 열리는 주소를 입력하세요." />
       <div className="space-y-label">
         <p className="type-label text-text">실행 방법</p>
         <SegmentedControl options={RUN_MODES} value={mode} onChange={setMode} ariaLabel="OpenTelemetry Collector 실행 방법" />
         <p className="type-body text-text-muted">
-          {mode === 'docker'
-            ? 'Linux 호스트 기준입니다. 호스트의 /를 읽기 전용으로 마운트해 컨테이너가 아닌 호스트를 측정합니다.'
-            : <>서버에 otelcol-contrib을 설치한 뒤 실행합니다. <a href="https://github.com/open-telemetry/opentelemetry-collector-releases/releases" target="_blank" rel="noreferrer" className="text-text link-underline">otelcol-contrib 릴리스(GitHub)</a></>}
+          {mode === 'linux'
+            ? '연결할 서버에서 아래 명령을 한 번 실행하세요. OpenTelemetry Collector를 설치하고, 서버를 다시 시작해도 계속 실행되게 합니다.'
+            : 'Docker가 있는 Linux 서버에서 실행합니다. 호스트의 /를 읽기 전용으로 마운트해 컨테이너가 아닌 호스트를 측정합니다.'}
         </p>
       </div>
-      <div className="space-y-label">
-        <div className="flex items-center justify-between gap-2">
-          <p className="type-label text-text">otelcol-contrib.yaml</p>
-          <CopyButton disabled={!address.valid} onCopy={() => copyKey(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
+      {mode === 'linux' ? (
+        <div className="space-y-label">
+          <p className="type-label text-text">설치 명령</p>
+          {onceWarning('명령에 API Key가 들어 있어 이 창을 닫으면 다시 볼 수 없습니다.')}
+          <pre onCopy={onKeyCopied} className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono type-caption-stack text-text">{command}</pre>
+          <p className="type-body text-text-muted">Ubuntu, Debian, RHEL, Rocky, AlmaLinux 등 systemd를 쓰는 서버에서 사용할 수 있습니다. 이미 사용 중인 OpenTelemetry Collector 설정은 바꾸지 않습니다.</p>
         </div>
-        <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto overscroll-x-contain whitespace-pre surface-sunken p-4 font-mono type-caption-stack text-text">{config}</pre>
-      </div>
-      <div className="space-y-label">
-        <div className="flex items-center justify-between gap-2">
-          <p className="type-label text-text">실행 명령</p>
-          <CopyButton onCopy={() => copy(RUN_COMMAND[mode])} title="실행 명령 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
+      ) : <>
+        <div className="space-y-label">
+          <p className="type-label text-text">API Key</p>
+          {onceWarning('이 창을 닫으면 API Key를 다시 볼 수 없습니다.')}
+          <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={onKeyCopied} copyable={false} />
         </div>
-        {/* 명령은 줄을 바꿔 다 보인다(320px에서 가로 스크롤 없이, DESIGN.md §3.9). 설정 파일은 들여쓰기가 뜻이라 가로로 둔다. */}
-        <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono type-caption-stack text-text">{RUN_COMMAND[mode]}</pre>
-      </div>
+        <div className="space-y-label">
+          <div className="flex items-center justify-between gap-2">
+            <p className="type-label text-text">otelcol-contrib.yaml</p>
+            <CopyButton disabled={!address.valid} onCopy={() => copyKey(config)} title="OpenTelemetry Collector 설정 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
+          </div>
+          <pre data-scroll-x onCopy={onKeyCopied} className="overflow-auto overscroll-x-contain whitespace-pre surface-sunken p-4 font-mono type-caption-stack text-text">{config}</pre>
+        </div>
+        <div className="space-y-label">
+          <div className="flex items-center justify-between gap-2">
+            <p className="type-label text-text">실행 명령</p>
+            <CopyButton onCopy={() => copy(DOCKER_RUN_COMMAND)} title="실행 명령 복사" className={COPY_ACTION_SUBTLE}>복사</CopyButton>
+          </div>
+          {/* 명령은 줄을 바꿔 다 보인다(320px에서 가로 스크롤 없이, DESIGN.md §3.9). 설정 파일은 들여쓰기가 뜻이라 가로로 둔다. */}
+          <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono type-caption-stack text-text">{DOCKER_RUN_COMMAND}</pre>
+        </div>
+      </>}
       <TelemetryReceiptStatus
         path={`/infrastructure-resources/${setup.id}/setup-status`}
         expected={['infrastructure']}
-        note="OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다."
+        note={mode === 'linux' ? '명령이 끝나면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.' : 'OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.'}
       />
     </div>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
       <Button variant="secondary" onClick={onDone}>{doneLabel ?? connectView('infrastructure')}</Button>
-      <SecretCopyButton value={setup.apiKey} label="API Key 복사" onCopied={onKeyCopied} />
+      {/* 바닥의 주 버튼은 하나다: 방식을 바꾸면 복사할 값만 바뀐다. */}
+      {mode === 'linux'
+        ? <SecretCopyButton key="command" value={command} label="설치 명령 복사" onCopied={onKeyCopied} disabled={!address.valid} disabledReason="연결 주소를 먼저 입력하세요" />
+        : <SecretCopyButton key="key" value={setup.apiKey} label="API Key 복사" onCopied={onKeyCopied} />}
     </div>
     </>
   );

@@ -32,7 +32,7 @@ func TestDescribeError(t *testing.T) {
 		{"refused on windows", opErr(10061), "연결이 거부되었습니다"},
 		{"reset", opErr(syscall.ECONNRESET), "상대가 연결을 끊었습니다"},
 		{"unreachable", opErr(syscall.EHOSTUNREACH), "호스트에 닿을 수 없습니다"},
-		{"dns not found", fmt.Errorf("failed to resolve hostname 'nope.example': %w", &net.DNSError{Err: "no such host", Name: "nope.example", IsNotFound: true}), "주소 nope.example를 찾을 수 없습니다(DNS)"},
+		{"dns not found", fmt.Errorf("failed to resolve hostname 'nope.example': %w", &net.DNSError{Err: "no such host", Name: "nope.example", IsNotFound: true}), "nope.example의 주소를 찾지 못했습니다"},
 		{"dns timeout", &net.DNSError{Err: "i/o timeout", Name: "x", IsTimeout: true}, "DNS 조회 시간이 초과되었습니다"},
 		{"deadline", fmt.Errorf("Get \"https://x\": %w", context.DeadlineExceeded), "시간 초과: 3000ms 안에 응답이 없습니다"},
 		{"private", fmt.Errorf("request blocked: %w", fmt.Errorf("10.0.0.1 is a %w", netguard.ErrPrivateTarget)), netguard.AllowPrivateEnv},

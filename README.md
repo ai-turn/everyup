@@ -32,7 +32,7 @@
 선택한 범위의 컨테이너 상태·로그·호스트 자원을 수집하고, eBPF Observer로 API 응답 시간과 트레이스를
 수집할 수 있습니다. 앱 메트릭은 별도로 전송하도록 설정해야 합니다.
 
-[업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)는 사이트와 포트를 HTTP·TCP·Ping으로 확인하고, 정기 작업이 제때 실행됐는지를
+[업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)는 웹 주소와 포트, Ping 응답을 확인하고, 정기 작업이 제때 실행됐는지를
 하트비트로 확인합니다.
 Docker 밖의 앱과 서버는 [OpenTelemetry로 직접 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#direct-otel)할 수 있습니다.
 [알림 채널](https://ai-turn.github.io/everyup/guide/notifications)을 하나 추가하면 서버의 보고가 끊기거나 컨테이너에 장애가 생길 때 알림이 옵니다. 다른 조건으로도
@@ -69,7 +69,7 @@ docker compose up -d
 | [Quick Start](https://ai-turn.github.io/everyup/guide/quickstart) | Web 실행, 업타임 모니터 추가, Docker Collector 설치 |
 | [처음 연결하기 전에 정할 것](https://ai-turn.github.io/everyup/guide/before-connecting) | 암호화 키, 공개 주소와 HTTPS, 보존 기간, 백업처럼 나중에 바꾸기 어려운 항목 |
 | [모니터링 설정](https://ai-turn.github.io/everyup/guide/monitoring-setup) | 수집 상태 진단, 기능 추가, 호스트 지표 출처, 같은 호스트 합치기, OpenTelemetry 직접 연결 |
-| [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors) | HTTP·TCP·Ping 응답 확인, 정기 작업의 하트비트 |
+| [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors) | 웹 주소·포트·Ping 확인, 정기 작업의 하트비트 |
 | [자동 eBPF Observer](https://ai-turn.github.io/everyup/guide/ebpf-observer) | 앱 수정 없이 API 응답 시간·트레이스 수집, 지원 조건 확인 |
 | [헤더·바디 상세 수집](https://ai-turn.github.io/everyup/guide/otel-instrumentation) | OpenTelemetry로 요청/응답 헤더·바디 수집 |
 | [알림](https://ai-turn.github.io/everyup/guide/notifications) | Telegram / Discord / Slack / Webhook / 이메일 / ntfy 채널과 알림 규칙 |

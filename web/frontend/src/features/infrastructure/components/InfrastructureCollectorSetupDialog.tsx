@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, IconButton } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
@@ -43,6 +43,8 @@ export function InfrastructureCollectorSetupDialog({
 
   // 연 버튼으로 포커스를 돌려주고 Tab을 창 안에 가둔다(버튼이 사라졌으면 본문으로).
   useModalDialog(true, ref);
+  // 연결을 누른 버튼은 결과로 바뀌며 사라진다. 다음에 할 일(복사)로 포커스를 옮긴다.
+  useEffect(() => { if (setup) ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus(); }, [setup]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
