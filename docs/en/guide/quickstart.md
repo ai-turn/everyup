@@ -90,7 +90,8 @@ Installing the monitoring bundle (the Docker Collector plus the components it ne
 Docker host collects container state, API requests, logs, and host resources in one install,
 without changing your apps. Each server can have one Docker Collector. Its data
 appears in that server's **컨테이너** (Containers) tab and in its API requests, Logs, and Infrastructure
-tabs. With a single server you can install it next to Web.
+tabs. With a single server you can install it next to Web. For Linux and Windows servers without Docker, use a
+[direct connection](./monitoring-setup#direct-otel).
 
 The monitored server needs:
 
