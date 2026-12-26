@@ -75,11 +75,9 @@ type OTLPLogBatch struct {
 }
 
 type OTLPLogEntry struct {
-	Timestamp      time.Time
-	Body           string
-	SeverityText   string
-	SeverityNumber int
-	Attributes     map[string]string
+	Timestamp  time.Time
+	Body       string
+	Attributes map[string]string
 }
 
 func New(baseURL, token string, timeout time.Duration, client *http.Client) *Client {
@@ -239,9 +237,7 @@ func encodeOTLPLogs(batches []OTLPLogBatch) ([]byte, error) {
 				continue
 			}
 			record := &logspb.LogRecord{
-				Body:           stringValue(body),
-				SeverityText:   entry.SeverityText,
-				SeverityNumber: logspb.SeverityNumber(entry.SeverityNumber),
+				Body: stringValue(body),
 				Attributes: []*commonpb.KeyValue{
 					{Key: "log.source", Value: stringValue("docker")},
 				},

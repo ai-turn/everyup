@@ -105,8 +105,8 @@ func (a *Agent) forwardContainerLogs(ctx context.Context, target discovery.Targe
 			next.Count++
 		}
 		body := trimText(line.Message, 8192)
-		severity, number := inferLogSeverity(body)
-		batch.Entries = append(batch.Entries, webclient.OTLPLogEntry{Timestamp: stamp, Body: body, SeverityText: severity, SeverityNumber: number, Attributes: map[string]string{"everyup.target.key": targetKey(target)}})
+		// Without a level: EveryUp reads it from the line, by the same rule as log files.
+		batch.Entries = append(batch.Entries, webclient.OTLPLogEntry{Timestamp: stamp, Body: body, Attributes: map[string]string{"everyup.target.key": targetKey(target)}})
 		positions = append(positions, next)
 		collected++
 		if method, path, status, ok := parseAccessLog(body); ok && emitSynthetic {
