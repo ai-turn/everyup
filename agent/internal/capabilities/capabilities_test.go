@@ -57,7 +57,7 @@ func TestCheckReportsMissingBTFWithoutDisablingBaseMonitoring(t *testing.T) {
 	}
 }
 
-func TestCheckRHEL418BackportAndLockdown(t *testing.T) {
+func TestCheckRejectsRHEL8Kernel(t *testing.T) {
 	root := supportedHost(t, "4.18.0-553.el8", "none [confidentiality]")
 	writeHostFile(t, root, "etc/os-release", "ID=rocky\nID_LIKE=\"rhel centos fedora\"\nPRETTY_NAME=\"Rocky Linux 8\"\n")
 	report := Check(Inputs{
@@ -71,11 +71,8 @@ func TestCheckRHEL418BackportAndLockdown(t *testing.T) {
 		ContextPropagationEnabled: true,
 	})
 
-	if report.AutomaticTracing.State != StateAvailable {
+	if report.AutomaticTracing.State != StateUnavailable || report.AutomaticTracing.Reason != "unsupported_kernel" {
 		t.Fatalf("AutomaticTracing = %+v", report.AutomaticTracing)
-	}
-	if report.ContextPropagation.Reason != "kernel_too_old" {
-		t.Fatalf("ContextPropagation = %+v", report.ContextPropagation)
 	}
 }
 

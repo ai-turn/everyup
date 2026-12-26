@@ -54,7 +54,7 @@ ID·키·수집 이력은 유지됩니다. 이 명령을 그 호스트에서 실
 - **앱 메트릭**: 수신을 켠 뒤 앱이나 OpenTelemetry Collector가 메트릭을 보내도록 설정해야 합니다.
 - **API 요청, 로그**: 고르면 Docker 탐색에 필요한 컨테이너 상태 수집도 함께 켜집니다.
 - **API 요청**: 응답 시간과 트레이스를 수집하는 [eBPF Observer](./ebpf-observer)가 함께 설치됩니다. Docker Collector와
-  권한이 분리되어 실행되고, 컨테이너 프로세스를 자동으로 찾으므로 포트 목록을 관리할 필요가 없습니다.
+  권한이 분리되어 실행되고, 컨테이너 프로세스를 자동으로 찾으므로 포트 목록을 관리할 필요가 없습니다. 커널 5.8 미만인 서버(RHEL 8 계열 포함)에는 설치되지 않습니다.
 - **인프라**: 이미 OpenTelemetry Collector로 인프라를 연결한 서버라면 [호스트 지표 출처](#host-metrics-source)를 하나 고릅니다.
 - **컨테이너 상태를 뺀 경우**: 앱 데이터를 Docker Collector의 OTLP 게이트웨이(`:4318`)로 보내려면 앱마다 bearer 토큰을
   발급해 `Authorization` 헤더에 설정하세요. 발급 명령과 설정 예시는 [Collector 네트워킹 안내](../reference/collector#networking)에 있습니다.

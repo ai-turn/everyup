@@ -50,7 +50,7 @@ const items = computed<Item[]>(() =>
         {
           q: '어떤 CPU 아키텍처를 지원하나요?',
           a: [
-            'Web과 Docker Collector 이미지는 amd64와 arm64를 모두 지원합니다. Docker Collector는 Linux Docker 호스트에 설치합니다. API 요청 자동 수집(eBPF Observer)에는 Linux 커널 5.8 이상과 BTF가 필요합니다.',
+            'Web과 Docker Collector 이미지는 amd64와 arm64를 모두 지원합니다. Docker Collector는 Linux Docker 호스트에 설치합니다. API 요청 자동 수집(eBPF Observer)에는 Linux 커널 5.8 이상(RHEL 계열은 9 이상)과 BTF가 필요합니다.',
           ],
           links: [{ text: 'eBPF Observer 조건 보기', href: '/guide/ebpf-observer#notes' }],
         },
@@ -92,7 +92,7 @@ const items = computed<Item[]>(() =>
         {
           q: 'Which CPU architectures are supported?',
           a: [
-            'Web and Docker Collector images are published for both amd64 and arm64. The Docker Collector runs on Linux Docker hosts. Automatic API collection (eBPF Observer) needs Linux kernel 5.8 or later with BTF.',
+            'Web and Docker Collector images are published for both amd64 and arm64. The Docker Collector runs on Linux Docker hosts. Automatic API collection (eBPF Observer) needs Linux kernel 5.8 or later (RHEL 9 or later) with BTF.',
           ],
           links: [{ text: 'eBPF Observer requirements', href: '/guide/ebpf-observer#notes' }],
         },
