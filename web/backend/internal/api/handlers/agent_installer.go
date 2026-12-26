@@ -132,12 +132,16 @@ func normalizeAgentBaseURL(value string) (string, error) {
 //
 // A container's process is runc until its app starts, and OBI judges a process only once unless it is
 // excluded. Without excluding runc, apps that start together with the observer after a reboot stay unseen.
+// An excluded process is judged again only when OBI scans ports. The open_ports entry makes it scan whenever
+// a port opens; with exe_path alone it scans only at its start, and apps that listen later stay unseen.
 //
 // The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents and
 // the like stay out.
 const obiConfig = `      discovery:
         instrument:
           - exe_path: "*"
+            containers_only: true
+          - open_ports: "1-65535"
             containers_only: true
         exclude_instrument:
           - exe_path: "*everyup-agent*"
