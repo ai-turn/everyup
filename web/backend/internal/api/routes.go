@@ -61,6 +61,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	agentHandler.SetEvaluators(ruleEvaluator, serviceEvaluator)
 	api.Get("/agents/install.sh", agentHandler.InstallScript)
 	api.Get("/agents/otel.sh", agentHandler.OTelScript)
+	api.Get("/collector/install.sh", handlers.CollectorInstallScript)
 	api.Post("/agents/join", middleware.AgentJoinRateLimiter(), agentHandler.Join)
 	api.Post("/agents/enroll", agentHandler.Enroll)
 	api.Post("/agents/:agentId/services", agentHandler.SyncServices)

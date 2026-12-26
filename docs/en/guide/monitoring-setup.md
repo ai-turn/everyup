@@ -112,7 +112,7 @@ header, then **다른 서버 합치기**.
 ## Connecting OpenTelemetry directly {#direct-otel}
 
 Apps outside Docker send logs, traces, and metrics directly through OpenTelemetry. Send server
-resources through a standard OpenTelemetry Collector. Choose a connection path for the data you need:
+resources through a standard OpenTelemetry Collector ([Connect a Linux server](#linux-server)). Choose a connection path for the data you need:
 
 | Data | Dashboard path |
 | --- | --- |
@@ -156,6 +156,58 @@ Adding a capability to an app connected directly through OpenTelemetry keeps the
 API Key and adds only the required data permission. Configure export for that signal in the app
 or Collector, then restart or redeploy. Generate requests or logs, or wait for the metric collection
 interval, and check **데이터 수신 확인** for receipt.
+
+## Connect a Linux server {#linux-server}
+
+One command connects a server that does not use Docker. Open the server from **서버** (Servers), click **인프라 연결** (Connect
+infrastructure) on its **인프라** (Infrastructure) tab, then **연결** (Connect) to get the install command. Run it once on the
+server you are connecting, and CPU, memory, disk, and network values arrive every 30 seconds.
+
+The command does the following:
+
+1. Downloads and installs the official OpenTelemetry Collector package (`otelcol-contrib` 0.167.0) from GitHub. It picks deb or rpm and amd64 or arm64 by itself.
+2. Saves its settings separately in `/etc/otelcol-contrib/everyup.yaml`. The file holds the API Key, so only root and the Collector can read it.
+3. Validates the settings and starts the systemd service `otelcol-contrib`, which also starts after a reboot.
+
+- **Requirements**: Linux with systemd, `sudo`, `curl`, and network access from this server to the EveryUp address. No inbound port is opened.
+- **Tested distributions**: Ubuntu 24.04, AlmaLinux 9
+- **Servers that already run `otelcol-contrib`**: your settings and version stay as they are, and only EveryUp's settings are added. If the installed
+  version is older than 0.167.0 and cannot read them, the command stops without changing anything. Upgrade the package and run it again.
+- **If it fails**: the previous settings are restored and the reason is shown. You can run the command more than once.
+
+Check the service and its log on the connected server:
+
+```bash
+systemctl status otelcol-contrib
+sudo journalctl -u otelcol-contrib -n 50
+```
+
+### Servers without internet access {#linux-offline}
+
+On a computer with internet access, download `otelcol-contrib_0.167.0_linux_amd64.deb` (or `.rpm`, `arm64`) from the
+[0.167.0 release](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0), copy it to the server,
+and install it. The EveryUp command then skips the download and only applies the settings.
+
+```bash
+sudo dpkg -i otelcol-contrib_0.167.0_linux_amd64.deb   # Ubuntu, Debian
+sudo rpm -U otelcol-contrib_0.167.0_linux_amd64.rpm    # RHEL, Rocky, AlmaLinux
+```
+
+### Upgrade and remove {#linux-upgrade}
+
+After upgrading EveryUp, reissue the API Key on the **인프라** tab and run the new command. The Collector moves to the version that
+EveryUp release uses. Upgrade a Collector you share with other settings yourself.
+
+If only EveryUp used the Collector, remove the package:
+
+```bash
+sudo dpkg -P otelcol-contrib    # Ubuntu, Debian
+sudo rpm -e otelcol-contrib     # RHEL, Rocky, AlmaLinux
+sudo rm -rf /etc/otelcol-contrib
+```
+
+If you share it, delete `--config=/etc/otelcol-contrib/everyup.yaml` from `/etc/otelcol-contrib/otelcol-contrib.conf`, restart
+the service, and then delete `everyup.yaml`.
 
 ## Explore metrics
 
