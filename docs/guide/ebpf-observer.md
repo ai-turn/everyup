@@ -9,19 +9,15 @@ Docker Collector 설치에서 API 수집을 선택하면 번들 Compose가 `ever
 
 ## 요구 사항과 제약 {#notes}
 
-- amd64·arm64 서버, Linux 커널 5.8 이상(RHEL 계열은 9 이상)과 BTF(`/sys/kernel/btf/vmlinux`)가 필요합니다.
+- amd64·arm64 서버, Linux 커널 5.8 이상(RHEL 계열은 8 이상)과 BTF(`/sys/kernel/btf/vmlinux`)가 필요합니다.
   커널이나 BTF 조건이 맞지 않는 서버에서는 설치 명령이 `everyup-ebpf`를 빼고 나머지만 설치하고, 마지막에 이유를 알려 줍니다.
   이런 서버에서는 [상세 수집](./otel-instrumentation)을 설정하거나
   [앱에 OpenTelemetry를 직접 연결](./monitoring-setup#direct-otel)하면 API 요청을 볼 수 있습니다. 커널을 올린 뒤에는 설치 명령을 다시 실행하세요.
-- 커널 5.10(Debian 11)에서는 Go 앱의 API 요청이 자동으로 수집되지 않습니다. Go 앱에
-  [OpenTelemetry를 직접 연결](./monitoring-setup#direct-otel)하거나 Debian 12 이상으로 올리세요. 다른 언어의 앱은 자동으로 수집됩니다.
-- Go 1.26 이상에서 심볼을 빼고(`-ldflags="-s"`) 빌드한 Go 앱은 Observer가 함수 위치를 잘못 계산해 앱이 비정상 종료될 수 있습니다.
-  `-s`를 빼고 다시 빌드하세요. 디버그 정보만 빼는 `-w`는 그대로 써도 됩니다.
 - Docker Desktop VM에서 커널 조건을 만족해도 앞서 설명한 PID 연결 제약이 있습니다.
 - 현재 eBPF 배포 방식은 `privileged`와 `pid: host` 권한이 필요합니다. 높은 권한의 Observer는
   일반 Docker Collector와 분리되어 있습니다. 호스트에서 허용할 수 없다면 제거하세요. 나머지
   기능은 그대로 동작합니다.
-- 기본 설정의 Observer는 헤더와 바디를 캡처하지 않습니다. 헤더와 바디가 필요하면
+- 기본 설정의 Observer는 쿼리 문자열, 헤더, 바디를 수집하지 않습니다. 헤더와 바디가 필요하면
   [앱 측 OpenTelemetry](./otel-instrumentation)를 사용하세요.
 - 새로 시작하거나 재시작한 서비스는 Collector가 PID 정보를 갱신할 때까지(Collector 체크 주기 1회)
   처음 몇 초의 span이 빠질 수 있습니다.

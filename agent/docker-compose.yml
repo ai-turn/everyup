@@ -47,14 +47,19 @@ services:
   # Discovers processes in Docker/OCI containers automatically. No app port
   # list, app image change, or app restart is required. The Docker collector stays
   # unprivileged; only this isolated observer receives the eBPF permissions.
-  # Requires Linux kernel 5.8+ (RHEL 9+) with BTF. Remove this service on an
+  # Requires Linux kernel 5.8+ (RHEL 8+) with BTF. Remove this service on an
   # unsupported host; container health, logs, events, and host metrics keep working.
   everyup-ebpf:
-    image: otel/ebpf-instrument:v0.7.1
+    image: otel/ebpf-instrument:v1.0.1
     container_name: everyup-ebpf
     restart: unless-stopped
     privileged: true   # load eBPF probes; kept separate from everyup-agent
     pid: "host"        # observe application processes in the host PID namespace
+    # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
+    tmpfs:
+      - /sys/kernel/security
+    volumes:
+      - /dev/null:/sys/kernel/security/lockdown:ro
     networks:
       everyup-monitoring: {}
     depends_on:
@@ -74,7 +79,7 @@ services:
       OTEL_RESOURCE_ATTRIBUTES: "everyup.source=ebpf"
     labels:
       # Compose does not recreate the container when only the config below changes. Raise this with it.
-      everyup.obi-config: "2"
+      everyup.obi-config: "3"
 
 volumes:
   everyup-agent-data:
@@ -104,4 +109,21 @@ configs:
           - exe_path: "*/dockerd"
           - exe_path: "*/docker-proxy"
           - exe_path: "*/systemd"
+          - exe_path: "*/runc"
+          - exe_path: "/memfd:runc*"
         exclude_otel_instrumented_services: true
+      # Only the protocols and attributes EveryUp stores: query strings, user agents and the like stay out.
+      otel_traces_export:
+        instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
+      attributes:
+        select:
+          traces:
+            exclude:
+              - url.query
+              - user_agent.original
+              - network.peer.address
+              - network.peer.port
+              - network.protocol.version
+              - http.request.method_original
+              - db.query.summary
+              - dns.question.name

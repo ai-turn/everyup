@@ -129,6 +129,12 @@ func normalizeAgentBaseURL(value string) (string, error) {
 // OBI also attaches to every child of a process it already traces, so excluding the Collector has no
 // effect unless its parents (containerd-shim, systemd) are excluded too. Probes on Docker itself would
 // show nothing, and Docker then cannot stop the observer in time.
+//
+// A container's process is runc until its app starts, and OBI judges a process only once unless it is
+// excluded. Without excluding runc, apps that start together with the observer after a reboot stay unseen.
+//
+// The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents and
+// the like stay out.
 const obiConfig = `      discovery:
         instrument:
           - exe_path: "*"
@@ -139,7 +145,23 @@ const obiConfig = `      discovery:
           - exe_path: "*/dockerd"
           - exe_path: "*/docker-proxy"
           - exe_path: "*/systemd"
+          - exe_path: "*/runc"
+          - exe_path: "/memfd:runc*"
         exclude_otel_instrumented_services: true
+      otel_traces_export:
+        instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
+      attributes:
+        select:
+          traces:
+            exclude:
+              - url.query
+              - user_agent.original
+              - network.peer.address
+              - network.peer.port
+              - network.protocol.version
+              - http.request.method_original
+              - db.query.summary
+              - dns.question.name
 `
 
 // ebpfSupported is false when the installer found that the server's kernel cannot run the eBPF
@@ -204,11 +226,16 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
 	if automaticTracing {
 		compose.WriteString(`
   everyup-ebpf:
-    image: otel/ebpf-instrument:v0.7.1
+    image: otel/ebpf-instrument:v1.0.1
     container_name: everyup-ebpf
     restart: unless-stopped
     privileged: true
     pid: "host"
+    # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
+    tmpfs:
+      - /sys/kernel/security
+    volumes:
+      - /dev/null:/sys/kernel/security/lockdown:ro
     networks:
       everyup-monitoring: {}
     depends_on:
@@ -306,12 +333,15 @@ kernel=$(uname -r)
 kernel_major=${kernel%%.*}
 kernel_minor=${kernel#*.}
 kernel_minor=${kernel_minor%%[!0-9]*}
+case "$kernel" in
+  4.18.*.el8*) kernel_major= kernel_minor= ;; # RHEL 8 has the eBPF features it needs backported.
+esac
 case "$kernel_major$kernel_minor" in
   ''|*[!0-9]*) ;;
   *)
     if [ "$kernel_major" -lt 5 ] || { [ "$kernel_major" -eq 5 ] && [ "${kernel_minor:-0}" -lt 8 ]; }; then
       ebpf=unsupported
-      ebpf_reason="It needs Linux kernel 5.8 or newer (RHEL 9 or newer on RHEL-family servers). This server runs $kernel."
+      ebpf_reason="It needs Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers). This server runs $kernel."
     fi
     ;;
 esac

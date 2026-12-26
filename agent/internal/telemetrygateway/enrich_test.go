@@ -169,6 +169,20 @@ func TestEnrichTracesEBPFAttribution(t *testing.T) {
 	}
 }
 
+func TestEnrichTracesDropsQueryStringsOfEBPFSpans(t *testing.T) {
+	const url = "http://api:8080/orders?email=someone@example.com"
+	observed, app := ebpfResource("web", "host:7", "web"), appResource("")
+	for _, rs := range []*tracepb.ResourceSpans{observed, app} {
+		rs.ScopeSpans = []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{Attributes: []*commonpb.KeyValue{kv("url.full", url)}}}}}
+	}
+	out, _, _ := enrichTraces(marshalTraces(t, observed, app), "web", true, fakePIDResolver{7: "web"}, fakeIPResolver{})
+	for i, want := range []string{"http://api:8080/orders", url} { // what an app sends itself stays as it is
+		if got := unmarshalTraces(t, out).ResourceSpans[i].ScopeSpans[0].Spans[0].Attributes[0].GetValue().GetStringValue(); got != want {
+			t.Errorf("url.full = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestEnrichTracesAllDropped(t *testing.T) {
 	body := marshalTraces(t, ebpfResource("docker-proxy", "host:1", "gateway"))
 	_, services, forward := enrichTraces(body, "", false, fakePIDResolver{}, fakeIPResolver{})

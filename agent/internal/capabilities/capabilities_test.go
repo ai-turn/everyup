@@ -57,22 +57,24 @@ func TestCheckReportsMissingBTFWithoutDisablingBaseMonitoring(t *testing.T) {
 	}
 }
 
-func TestCheckRejectsRHEL8Kernel(t *testing.T) {
-	root := supportedHost(t, "4.18.0-553.el8", "none [confidentiality]")
-	writeHostFile(t, root, "etc/os-release", "ID=rocky\nID_LIKE=\"rhel centos fedora\"\nPRETTY_NAME=\"Rocky Linux 8\"\n")
-	report := Check(Inputs{
-		HostRoot:                  root,
-		Arch:                      "amd64",
-		DockerEnabled:             true,
-		DockerReachable:           true,
-		HostMetricsEnabled:        true,
-		ObserverFound:             true,
-		ObserverState:             "running",
-		ContextPropagationEnabled: true,
-	})
-
-	if report.AutomaticTracing.State != StateUnavailable || report.AutomaticTracing.Reason != "unsupported_kernel" {
-		t.Fatalf("AutomaticTracing = %+v", report.AutomaticTracing)
+func TestCheckKernelVersion(t *testing.T) {
+	for kernel, supported := range map[string]bool{
+		"4.18.0-553.el8_10.x86_64": true,
+		"4.18.0-25-generic":        false,
+		"5.4.0-216-generic":        false,
+		"5.10.0-32-amd64":          true,
+	} {
+		report := Check(Inputs{
+			HostRoot:        supportedHost(t, kernel, "[none]"),
+			Arch:            "amd64",
+			DockerEnabled:   true,
+			DockerReachable: true,
+			ObserverFound:   true,
+			ObserverState:   "running",
+		})
+		if got := report.AutomaticTracing; (got.State == StateAvailable) != supported || !supported && got.Reason != "unsupported_kernel" {
+			t.Errorf("%s: AutomaticTracing = %+v", kernel, got)
+		}
 	}
 }
 
