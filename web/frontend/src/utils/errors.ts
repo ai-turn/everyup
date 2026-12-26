@@ -53,6 +53,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   HOST_EXISTS: '이미 있는 호스트 ID입니다. 다른 ID를 입력하세요.',
   SERVICE_EXISTS: '이미 있는 ID입니다. 다른 ID를 입력하세요.',
   SERVER_NAME_TAKEN: '같은 이름의 서버가 이미 있습니다. 다른 이름을 입력하세요.',
+  // 앱을 만드는 창은 이 오류 대신 이름 입력 아래에 있는 앱을 보인다(AppConnectForm). 여기 문구는 서버 옮기기가 쓴다.
+  APP_NAME_TAKEN: '그 서버에는 같은 이름의 앱이 이미 있습니다. 다른 서버를 선택하세요.',
   // 서버 옮기기·합치기(handlers/servers.go serverWriteError). 서버 하나에 인프라 리소스와 Docker Collector는 하나씩이다.
   SERVER_HAS_INFRASTRUCTURE: '그 서버에는 이미 인프라 리소스가 있습니다. 다른 서버를 선택하세요.',
   SERVER_HAS_DOCKER: '그 서버에는 이미 Docker Collector가 있습니다. 다른 서버를 선택하세요.',

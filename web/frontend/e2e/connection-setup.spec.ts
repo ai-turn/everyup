@@ -21,69 +21,89 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   await expect(page.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
 });
 
-// 로그 연결은 서버의 로그 탭에서 한다(앱 로그 화면의 로그 연결 버튼은 없앴다). db-primary-01에는 로그 앱이 없다.
+// 앱 연결은 서버의 개요와 API 요청·로그·메트릭 탭에서 한다. 모두 같은 창이다. db-primary-01에는 메트릭만 보내는 catalog-worker가 있다.
 const LOGS_TAB = './servers/server_mock_db_primary_01/logs';
 
-test('direct setup uses an external endpoint and waits for actual data', async ({ page }) => {
+test('connecting an app turns on all three data types at once and waits for actual data', async ({ page }) => {
   await page.goto(LOGS_TAB);
-  await page.getByRole('button', { name: '로그 연결', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('앱 이름').fill('new-log-service');
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await dialog.getByLabel('앱 이름').fill('new-app');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
-  // 결과는 키와 수신 확인이 먼저고, 주소·적용 안내는 펼침 안이다.
-  await dialog.locator('summary', { hasText: '앱에 설정하는 방법' }).click();
-  await expect(dialog.getByLabel('EveryUp 외부 연결 주소')).toHaveValue('https://monitor.example.com');
-  const env = dialog.locator('pre');
+  const env = dialog.getByRole('group', { name: '환경 변수', exact: true });
+  await expect(env).toContainText('OTEL_SERVICE_NAME=new-app');
   await expect(env).toContainText('OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp');
-  // A logs-only key refuses traces and metrics, so the SDK must not send them.
-  await expect(env).toContainText('OTEL_TRACES_EXPORTER=none');
-  await expect(env).toContainText('OTEL_METRICS_EXPORTER=none');
-  await expect(env).not.toContainText('OTEL_LOGS_EXPORTER');
+  await expect(env).toContainText('Authorization=Bearer%20');
+  await expect(env).not.toContainText('=none');
+  const receipts = dialog.getByRole('region', { name: '데이터 수신 확인' });
+  await expect(receipts.getByText('수신 대기', { exact: true })).toHaveCount(3);
+  // 운영체제는 한 번만 고르고, 환경 변수와 실행 명령이 함께 바뀐다.
+  await expect(dialog.getByRole('group', { name: '실행 명령' })).toContainText('. ./.env');
+  await dialog.getByRole('button', { name: 'Windows', exact: true }).click();
+  await expect(env).toContainText("$env:OTEL_SERVICE_NAME = 'new-app'");
+  await expect(dialog.getByRole('group', { name: '실행 명령' })).not.toContainText('.env');
   // The key is shown once; a click on the backdrop asks first, like × and Escape.
   await page.mouse.click(5, 5);
   await page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' }).getByRole('button', { name: '돌아가기' }).click();
   await expect(dialog.getByText('이 창을 닫으면 API Key를 다시 볼 수 없습니다.', { exact: false })).toBeVisible();
-  const receipts = dialog.getByRole('region', { name: '데이터 수신 확인' });
-  await expect(receipts).toContainText('로그');
-  await expect(receipts).toContainText('수신 대기');
-  await dialog.getByRole('button', { name: '처음 설정', exact: true }).click();
-  await dialog.getByRole('combobox', { name: '앱 언어' }).click();
-  await page.getByRole('option', { name: 'Go', exact: true }).click();
-  await expect(dialog.getByRole('link', { name: 'Go SDK 시작 안내' })).toBeVisible();
-  await dialog.getByLabel('EveryUp 외부 연결 주소').fill('http://localhost:3001');
-  await expect(dialog.getByRole('button', { name: '환경 변수 복사' })).toBeDisabled();
+});
+
+test('a data type left out is turned off in the environment and has no receipt row', async ({ page }) => {
+  await page.goto(LOGS_TAB);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
+  await dialog.getByLabel('앱 이름').fill('log-only');
+  await dialog.getByRole('button', { name: 'Go', exact: true }).click();
+  for (const name of ['API 요청', '로그', '메트릭']) await dialog.getByRole('checkbox', { name, exact: true }).uncheck();
+  await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(dialog.getByText('받을 데이터를 하나 이상 고르세요', { exact: true })).toBeVisible();
+  await dialog.getByRole('checkbox', { name: '로그', exact: true }).check();
+  await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(dialog.getByRole('group', { name: 'main.go', exact: true })).toContainText('setupOTel');
+  // A logs-only key refuses traces and metrics, so the SDK must not send them.
+  const env = dialog.getByRole('group', { name: '환경 변수', exact: true });
+  await expect(env).toContainText('OTEL_TRACES_EXPORTER=none');
+  await expect(env).toContainText('OTEL_METRICS_EXPORTER=none');
+  await expect(env).not.toContainText('OTEL_LOGS_EXPORTER');
+  await expect(dialog.getByRole('region', { name: '데이터 수신 확인' }).getByRole('listitem')).toHaveCount(1);
 });
 
 // Docker Collector는 서버에 속한다(ADR 0012). 그 서버의 연결 대화 상자는 같은 서버 안의 일로 안내한다(연결 진입점 D1-A).
 test('the connection dialogs of a Docker server point at its own Docker Collector', async ({ page }) => {
   // staging-api의 Docker Collector는 기본 수집(컨테이너 상태, 로그)이라 인프라와 API 요청을 모으지 않는다.
-  await page.goto('./servers/agent_demo_02/api');
-  await page.getByRole('tabpanel').getByRole('button', { name: 'API 요청 연결', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('이 서버에는 Docker Collector가 있습니다. 컨테이너로 도는 앱은 그것으로 연결하세요.');
-  await page.getByRole('dialog').getByRole('button', { name: '취소', exact: true }).click();
   await page.goto('./servers/agent_demo_02/infrastructure');
   await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '인프라 연결' })).toContainText('설정 가이드에서 인프라를 더하면 따로 설치하지 않아도 됩니다.');
+  await page.goto('./servers/agent_demo_02/api');
+  await page.getByRole('tabpanel').getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
+  await expect(dialog).toContainText('컨테이너로 실행하는 앱은 상세 수집 설정에서 연결하세요.');
+  await dialog.getByRole('button', { name: '상세 수집 설정', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: '상세 수집 설정' })).toBeVisible();
 });
 
-test('server connection offers direct targets only', async ({ page }) => {
+test('an app name already on the server leads to that app and turns on what it does not send', async ({ page }) => {
   await page.goto(LOGS_TAB);
-  await page.getByRole('button', { name: '로그 연결', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  // Container stdout logs are the Docker Collector's job, not this dialog's. db-primary-01 already has one (agent_demo_05),
-  // so the dialog names it instead of linking to the install.
-  // 설명은 적용 범위 펼침 안이다.
-  await dialog.locator('summary', { hasText: '적용 범위' }).click();
-  await expect(dialog.getByText(/^컨테이너가 stdout으로 내보내는 로그는 이 서버의 Docker Collector가 수집합니다\./)).toBeVisible();
-  await expect(dialog.getByRole('link', { name: 'Docker Collector' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: '기존 앱', exact: true }).click();
-  await dialog.getByRole('combobox', { name: '앱' }).click();
-  await expect(page.getByRole('option', { name: /Docker|prod-server/ })).toHaveCount(0);
-  // Only services that do not send logs yet can take them on.
-  await expect(page.getByRole('option', { name: 'catalog-worker' })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'checkout-api' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Docker Collector 설치' })).toHaveCount(0);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
+  // Container stdout logs are the Docker Collector's job. db-primary-01 already has one (agent_demo_05), so the dialog does not offer the install.
+  await expect(dialog.getByRole('button', { name: 'Docker Collector 설치' })).toHaveCount(0);
+  // 다른 서버의 앱 이름은 쓸 수 있다.
+  await dialog.getByLabel('앱 이름').fill('checkout-api');
+  await expect(dialog.getByText('이 서버에 이미 있는 앱입니다.')).toHaveCount(0);
+  await dialog.getByLabel('앱 이름').fill(' Catalog-Worker ');
+  await expect(dialog.getByText('이 서버에 이미 있는 앱입니다.')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'catalog-worker 열기' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'API 요청, 로그 연결', exact: true }).click();
+  // 키는 그대로 쓴다. 지울 줄과 켠 데이터의 수신 확인만 보인다.
+  await expect(dialog.getByRole('heading', { name: 'catalog-worker에 API 요청, 로그를 연결했습니다' })).toBeVisible();
+  await expect(dialog.getByRole('group', { name: '지울 환경 변수' })).toContainText('OTEL_LOGS_EXPORTER=none');
+  await expect(dialog.getByRole('region', { name: '데이터 수신 확인' }).getByRole('listitem')).toHaveCount(2);
+  await dialog.getByRole('button', { name: '앱 보기', exact: true }).click();
+  await expect(page).toHaveURL(/\/servers\/server_mock_db_primary_01\/apps\/observed_mock_catalog$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'catalog-worker' })).toBeVisible();
 });
 
 test('instrumentation requires explicit targets and invalidates changed previews', async ({ page }) => {

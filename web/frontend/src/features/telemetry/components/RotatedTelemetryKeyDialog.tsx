@@ -1,41 +1,42 @@
-import { useRef } from 'react';
-import { IconButton } from '../../../components/common';
-import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
-import { useModalDialog } from '../../../hooks/useModalDialog';
-import type { ObservedServiceSetup } from '../../../services/api';
-import { DirectTelemetrySetupResult } from './DirectTelemetrySetupResult';
+import { useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
+import { Button, SecretBox, SecretCopyButton, SegmentedControl } from '../../../components/common';
 import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
-import { X } from 'lucide-react';
+import type { ObservedService, ObservedServiceSetup } from '../../../services/api';
+import { useConnectionAddress } from '../../services/useConnectionAddress';
+import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
+import { OS_OPTIONS, envText, type SetupOs } from '../appSetups';
+import { AppReceipts } from './AppReceipts';
+import { EnvBlock } from './AppSetupSteps';
+import { SetupDialog } from './SetupDialog';
 
-export function RotatedTelemetryKeyDialog({
-  setup,
-  onClose,
-}: {
-  setup: ObservedServiceSetup;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  // 연 버튼으로 포커스를 돌려주고 Tab을 창 안에 가둔다(버튼이 사라졌으면 본문으로).
-  useModalDialog(true, ref);
+export function RotatedTelemetryKeyDialog({ setup, onClose }: { setup: ObservedServiceSetup; onClose: () => void }) {
   const key = useUncopiedKeyGuard(true);
-  const close = key.guard(onClose);
+  const address = useConnectionAddress();
+  const [os, setOs] = useState<SetupOs>('unix');
+  const [app, setApp] = useState<ObservedService>(setup);
+  const env = address.valid ? envText({ name: setup.name, endpoint: address.endpoint, apiKey: setup.apiKey, signals: setup.signals, os }) : '';
   return (
-    // Backdrop click is supplemental; Escape and the labelled close button are keyboard equivalents.
-    // react-doctor-disable-next-line no-noninteractive-element-interactions
-    <dialog
-      ref={ref}
-      aria-labelledby="rotated-telemetry-key-title"
-      onCancel={event => { event.preventDefault(); close(); }}
-      // 바깥 클릭도 ×·Escape와 같은 길이다: 키를 복사하기 전이면 먼저 묻는다(DESIGN.md §6).
-      {...backdropDismiss(close)}
-      className={`m-auto w-full max-w-2xl rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
-    >
-      <div className="flex items-center justify-between border-b border-border px-6 py-4">
-        <h2 id="rotated-telemetry-key-title" className="type-section-title text-text">API Key 재발급</h2>
-        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />
+    <SetupDialog title="API Key 재발급" keyGuard={key} onClose={onClose}>
+      <div className="modal-body space-y-item p-6">
+        <div className="space-y-label">
+          <h3 className="type-card-title text-text">새 키가 발급되었습니다</h3>
+          <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="icon-lead text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
+          <SecretBox value={setup.apiKey} label="API Key" toastMessage="API Key를 복사했습니다" onCopied={key.markCopied} copyable={false} />
+        </div>
+        {(!address.saved || !address.valid) && <ConnectionAddressField address={address} />}
+        <EnvBlock value={env} valid={address.valid} onCopied={key.markCopied} copyable>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="type-label text-text">환경 변수</p>
+            <SegmentedControl options={OS_OPTIONS} value={os} onChange={setOs} ariaLabel="앱을 실행하는 운영체제" />
+          </div>
+        </EnvBlock>
+        <AppReceipts app={app} onEnabled={setApp} check={{ endpoint: address.endpoint, apiKey: setup.apiKey, os }} />
       </div>
-      <DirectTelemetrySetupResult connection={{ kind: 'issued', service: setup }} title="새 키가 발급되었습니다" onDone={close} onKeyCopied={key.markCopied} />
-      {key.confirm}
-    </dialog>
+      <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+        <Button variant="secondary" onClick={key.guard(onClose)}>완료</Button>
+        <SecretCopyButton value={setup.apiKey} label="API Key 복사" onCopied={key.markCopied} />
+      </div>
+    </SetupDialog>
   );
 }

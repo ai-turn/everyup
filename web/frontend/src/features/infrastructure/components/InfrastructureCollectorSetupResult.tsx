@@ -98,6 +98,8 @@ export function InfrastructureCollectorSetupResult({
         path={`/infrastructure-resources/${setup.id}/setup-status`}
         expected={['infrastructure']}
         note={installer ? '명령이 끝나면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.' : 'OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.'}
+        questions={['OpenTelemetry Collector가 실행 중인가요?', 'OpenTelemetry Collector가 있는 서버에서 EveryUp에 연결되나요?']}
+        check={{ endpoint: address.endpoint, apiKey: setup.apiKey }}
       />
     </div>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-4">

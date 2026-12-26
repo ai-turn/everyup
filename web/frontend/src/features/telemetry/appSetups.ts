@@ -1,0 +1,180 @@
+import type { TelemetrySignal } from '../../services/api';
+import { APP_SIGNALS } from './signals';
+
+/** 명령과 환경 변수를 쓰는 방식이 갈리는 두 갈래. */
+export type SetupOs = 'unix' | 'windows';
+export const OS_OPTIONS = [{ value: 'unix', label: 'Linux · macOS' }, { value: 'windows', label: 'Windows' }] as const satisfies readonly { value: SetupOs; label: string }[];
+
+type PerOs = Record<SetupOs, string>;
+
+/** 연결 화면의 한 단계. `수신 확인`은 모든 선택지의 마지막 단계라 목록에 적지 않는다. */
+export type SetupStep =
+  /** 복사해 실행하거나 붙여 넣는 글. files가 둘이면 파일 이름마다 한 상자다. */
+  | { kind: 'code'; title: string; blocks: { label: string; text: string | PerOs }[]; note?: string }
+  /** 이름·주소·형식·키. 바닥의 `환경 변수 복사`가 같은 값을 복사한다. */
+  | { kind: 'env'; note: string | PerOs; keepExisting?: boolean };
+
+export interface AppSetup {
+  key: string;
+  label: string;
+  steps: SetupStep[];
+  /** 로그가 아직 오지 않았을 때 `로그` 줄 옆에 보인다: 어떤 로거의 로그가 오는지. */
+  logHint?: string;
+}
+
+const NEW_ENV: SetupStep = { kind: 'env', note: { unix: '앱 폴더의 .env 파일에 넣으세요.', windows: '앱을 실행할 PowerShell 창에 붙여 넣으세요.' } };
+
+const install = (text: string | PerOs): SetupStep => ({ kind: 'code', title: '설치', blocks: [{ label: '설치 명령', text }] });
+/** Linux·macOS는 .env를 읽은 셸에서, Windows는 환경 변수를 붙여 넣은 창에서 시작한다. */
+const run = (command: string, note?: string): SetupStep => ({
+  kind: 'code', title: '실행', blocks: [{ label: '실행 명령', text: { unix: `set -a; . ./.env; set +a\n${command}`, windows: command } }], note,
+});
+
+const JAVA_AGENT = 'https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar';
+
+const GO_SETUP = `package main
+
+import (
+	"context"
+
+	"go.opentelemetry.io/contrib/exporters/autoexport"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/log/global"
+	"go.opentelemetry.io/otel/sdk/log"
+	"go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/trace"
+)
+
+func setupOTel(ctx context.Context) (stop func(), err error) {
+	spans, err := autoexport.NewSpanExporter(ctx)
+	if err != nil {
+		return nil, err
+	}
+	metrics, err := autoexport.NewMetricReader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	logs, err := autoexport.NewLogExporter(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tp := trace.NewTracerProvider(trace.WithBatcher(spans))
+	mp := metric.NewMeterProvider(metric.WithReader(metrics))
+	batch := log.NewBatchProcessor(logs)
+	lp := log.NewLoggerProvider(log.WithProcessor(batch))
+	otel.SetTracerProvider(tp)
+	otel.SetMeterProvider(mp)
+	global.SetLoggerProvider(lp)
+	return func() {
+		tp.Shutdown(ctx)
+		mp.Shutdown(ctx)
+		lp.Shutdown(ctx)
+	}, nil
+}`;
+
+const GO_MAIN = `package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+
+	"go.opentelemetry.io/contrib/bridges/otelslog"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+)
+
+func main() {
+	stop, err := setupOTel(context.Background())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer stop()
+
+	logger := otelslog.NewLogger("app")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		logger.InfoContext(r.Context(), "hello")
+	})
+	log.Print(http.ListenAndServe(":8080", otelhttp.NewHandler(mux, "http")))
+}`;
+
+/**
+ * 앱 연결의 언어 선택지. 선택지마다 자기 단계를 가지므로 하나를 더할 때 다른 선택지나 화면을 고치지 않는다.
+ * 명령과 코드는 빈 폴더에서 그대로 실행해 세 데이터가 모두 들어온 것만 넣는다. 버전은 고정하지 않는다.
+ */
+export const APP_SETUPS: readonly AppSetup[] = [
+  {
+    key: 'node', label: 'Node.js',
+    steps: [
+      install('npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node'),
+      NEW_ENV,
+      run('node --require @opentelemetry/auto-instrumentations-node/register server.js', 'server.js는 앱의 시작 파일로 바꾸세요.'),
+    ],
+    logHint: 'pino와 bunyan으로 남긴 로그가 들어옵니다. winston은 @opentelemetry/winston-transport도 설치하세요. console.log는 들어오지 않습니다.',
+  },
+  {
+    key: 'python', label: 'Python',
+    steps: [
+      install('pip install opentelemetry-distro opentelemetry-exporter-otlp\nopentelemetry-bootstrap -a install'),
+      NEW_ENV,
+      run('opentelemetry-instrument python app.py', 'python app.py는 앱의 시작 명령으로 바꾸세요.'),
+    ],
+    logHint: 'logging 모듈로 남긴 로그가 들어옵니다. print는 들어오지 않습니다.',
+  },
+  {
+    key: 'java', label: 'Java',
+    steps: [
+      install({ unix: `curl -LO ${JAVA_AGENT}`, windows: `curl.exe -LO ${JAVA_AGENT}` }),
+      NEW_ENV,
+      run('java -javaagent:./opentelemetry-javaagent.jar -jar app.jar', 'app.jar는 앱의 jar 파일로 바꾸세요.'),
+    ],
+    logHint: 'Logback, Log4j 2, java.util.logging으로 남긴 로그가 들어옵니다. System.out.println은 들어오지 않습니다.',
+  },
+  {
+    key: 'go', label: 'Go',
+    steps: [
+      install('go get go.opentelemetry.io/contrib/exporters/autoexport go.opentelemetry.io/contrib/bridges/otelslog go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp'),
+      {
+        kind: 'code', title: '코드',
+        blocks: [{ label: 'otel.go', text: GO_SETUP }, { label: 'main.go', text: GO_MAIN }],
+        note: 'otel.go를 앱에 더하고, main.go처럼 시작할 때 setupOTel을 부르고 HTTP 핸들러를 otelhttp로 감싸세요.',
+      },
+      NEW_ENV,
+      run('go mod tidy\ngo run .'),
+    ],
+    logHint: 'otelslog로 만든 logger의 로그가 들어옵니다. fmt.Println은 들어오지 않습니다.',
+  },
+  {
+    key: 'otel', label: '이미 OpenTelemetry 사용 중',
+    steps: [{ kind: 'env', note: '앱의 환경 변수에 넣고 앱을 다시 시작하세요.', keepExisting: true }],
+  },
+];
+
+export const forOs = (text: string | PerOs, os: SetupOs) => typeof text === 'string' ? text : text[os];
+
+/** 끈 데이터를 보내지 않게 하는 줄. 나중에 켤 때 지울 줄도 이 값이다. */
+export const exporterOff = (signal: TelemetrySignal) => `OTEL_${signal.toUpperCase()}_EXPORTER=none`;
+
+// 셸과 env_file, EnvironmentFile이 따옴표 없이 같은 값으로 읽는 글자만 그대로 둔다.
+const PLAIN = /^[\w.:/@%+=-]+$/;
+
+/**
+ * 앱에 넣을 환경 변수. 키의 공백은 `%20`이다: 공백으로 두면 셸에서 .env를 읽을 때 키가 잘린다.
+ * PowerShell은 줄마다 `$env:이름 = '값'`이고, 작은따옴표(둥근 따옴표도 같은 뜻이다)는 두 번 쓴다.
+ */
+export function envText({ name, endpoint, apiKey, signals, os }: { name: string; endpoint: string; apiKey: string; signals: readonly string[]; os: SetupOs }): string {
+  const values: [string, string][] = [
+    ['OTEL_SERVICE_NAME', name],
+    ['OTEL_EXPORTER_OTLP_ENDPOINT', endpoint],
+    ['OTEL_EXPORTER_OTLP_PROTOCOL', 'http/protobuf'],
+    ['OTEL_EXPORTER_OTLP_HEADERS', `Authorization=Bearer%20${apiKey}`],
+    ...APP_SIGNALS.filter(signal => !signals.includes(signal)).map(signal => exporterOff(signal).split('=') as [string, string]),
+  ];
+  return values.map(([key, value]) => os === 'windows'
+    ? `$env:${key} = '${value.replace(/['‘’‚‛]/g, '$&$&')}'`
+    : `${key}=${PLAIN.test(value) ? value : `'${value.replace(/'/g, '')}'`}`).join('\n');
+}
+
+/** 앱이 있는 서버에서 주소와 키를 확인하는 명령. PowerShell 5.1의 `curl`은 다른 명령의 별칭이라 `curl.exe`로 쓴다. */
+export const checkCommand = ({ endpoint, apiKey = '<API Key>', signal, os }: { endpoint: string; apiKey?: string; signal: string; os: SetupOs }) =>
+  `${os === 'windows' ? 'curl.exe' : 'curl'} -i -X POST -H 'Authorization: Bearer ${apiKey}' ${endpoint}/v1/${signal}`;

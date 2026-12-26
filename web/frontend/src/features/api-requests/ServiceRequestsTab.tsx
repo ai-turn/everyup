@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, FOLD_SUMMARY, FoldChevron, SearchInput, type GlobalTimeRange } from '../../components/common';
 import { api, type ApiRequest } from '../../services/api';
@@ -11,8 +11,6 @@ import { statusRange, useRequestQuery, useRequestWindow, type RequestWindow } fr
 import { ApiEndpointTable } from './ApiEndpointTable';
 import { ApiErrorGroupTable } from './ApiErrorGroupTable';
 import { RANGE_BUCKETS, bucketWindow, type ErrorGroupKey, type RequestIncident } from './requestInsights';
-import { TelemetrySetupGuidance } from '../telemetry/components/TelemetrySetupGuidance';
-import { TelemetryReceiptStatus } from '../services/components/TelemetryReceiptStatus';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
 import { Check, CircleAlert, X } from 'lucide-react';
@@ -28,8 +26,8 @@ interface SharedProps {
 interface AgentProps extends SharedProps { agentId: string; serviceKey: string; runtime?: string }
 interface DirectProps extends SharedProps {
   observedServiceId: string;
-  /** traces를 한 번도 받지 않았다 — 빈 목록 아래 수집 설정 안내를 펼쳐 둔다. */
-  awaitingData?: boolean;
+  /** 트레이스를 한 번도 받지 않은 앱의 안내(수신 확인). 요청이 없고 조건도 없을 때 빈 목록 자리에 보인다. */
+  emptyState?: ReactNode;
 }
 type RequestSource = { kind: 'agent'; agentId: string; serviceKey: string; runtime?: string } | { kind: 'direct'; observedServiceId: string };
 
@@ -37,7 +35,7 @@ type RequestSource = { kind: 'agent'; agentId: string; serviceKey: string; runti
  * API 요청 탭의 본문(DESIGN.md §4.2 요청 화면). 위에서 아래로 상태 줄 → 요청 추이(요청 수·p95, 장애 띠) → 오류 묶음 → Endpoint → 전체 요청이다.
  * 차트에서 고른 구간(`?at=`)은 그 아래 세 블록을 모두 그 구간으로 좁힌다: 언제 → 어떤 API → 무슨 오류 → 원본 요청이 한 동작으로 이어진다.
  */
-function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter, window: controlledWindow, awaitingData = false, incidents }: SharedProps & { source: RequestSource; awaitingData?: boolean }) {
+function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter, window: controlledWindow, emptyState, incidents }: SharedProps & { source: RequestSource; emptyState?: ReactNode }) {
   const { search, errorsOnly, page, traceId: queryTraceId, status, method, pathTemplate, errorMessage, at, update } = useRequestQuery();
   const traceId = traceFilter ?? queryTraceId;
   const { serverId } = useParams<{ serverId?: string }>();
@@ -149,15 +147,13 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       <Button variant="ghost" size="sm" onClick={clear}>필터 해제</Button>
     </div>}
     </>} requests={result.rows} total={result.total} page={page} loading={result.loading} error={result.error}
-      filtered={filtered} waiting={awaitingData} period={`최근 ${range.slice(0, -1)}시간`} onClear={clear} onRetry={() => setRetryKey(key => key + 1)}
+      filtered={filtered} emptyState={emptyState} period={`최근 ${range.slice(0, -1)}시간`} onClear={clear} onRetry={() => setRetryKey(key => key + 1)}
       onPageChange={value => update({ page: value === 1 ? null : String(value) })} onSelect={setActiveTraceId} />
-    {/* 상자를 두르지 않는다: 안의 수신 확인이 이미 상자라 카드 속 카드가 되었다. */}
-    {!result.loading && !result.error && !filtered && result.rows.length === 0 && <details open={awaitingData} className="group">
+    {!result.loading && !result.error && !filtered && result.rows.length === 0 && !emptyState && <details className="group">
       <summary className={FOLD_SUMMARY}>수집 설정 안내<FoldChevron /></summary>
       <div className="mt-4 max-w-2xl space-y-heading">
         <p className="type-body text-text-muted">API 요청은 method와 HTTP 상태 코드가 있는 SERVER span에서 만듭니다. 다른 span을 받아도 이 목록은 비어 있을 수 있습니다.</p>
-        {source.kind === 'direct' ? <><TelemetrySetupGuidance signals={['traces']} /><TelemetryReceiptStatus path={`/observed-services/${source.observedServiceId}/setup-status`} expected={['traces']} /></>
-          : <p className="type-body text-text-muted">{source.runtime ? `${runtimeLabel(source.runtime)} 컨테이너의 ` : ''}API 수집 설정은 {serverId ? <Link to={serverPath(serverId)} className="link-underline text-text">서버 개요의 Docker Collector 설정 가이드</Link> : '서버 개요의 Docker Collector 설정 가이드'}에서 확인하세요. 앱에 OpenTelemetry를 연결하거나 Docker Collector의 everyup-ebpf 수집을 설정할 수 있습니다.</p>}
+        {source.kind === 'agent' && <p className="type-body text-text-muted">{source.runtime ? `${runtimeLabel(source.runtime)} 컨테이너의 ` : ''}API 수집 설정은 {serverId ? <Link to={serverPath(serverId)} className="link-underline text-text">서버 개요의 Docker Collector 설정 가이드</Link> : '서버 개요의 Docker Collector 설정 가이드'}에서 확인하세요. 앱에 OpenTelemetry를 연결하거나 Docker Collector의 everyup-ebpf 수집을 설정할 수 있습니다.</p>}
       </div>
     </details>}
     {activeTraceId && <TracePanel traceId={activeTraceId} target={target} onClose={() => setActiveTraceId(null)} />}

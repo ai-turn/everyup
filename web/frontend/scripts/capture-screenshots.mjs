@@ -11,7 +11,7 @@
 // - home/slide-<name>-<light|dark>-m.webp — 같은 캐러셀의 휴대폰 사본, 앱 휴대폰 화면 390×520 @2x
 // - og-<ko|en>.png — docs 링크 미리보기 카드 1200×630
 // - quickstart-docker-servers-<light|dark>.webp — Quick Start, Docker Collector로 거른 서버 목록 표 @2x
-// - monitoring-setup-connect-<light|dark>.webp — 모니터링 설정, 직접 연결 대화 상자(적용 범위) @2x
+// - monitoring-setup-connect-<light|dark>.webp — 모니터링 설정, 앱 연결 대화 상자 @2x
 // - guide/<name>-<light|dark>.webp — 가이드 본문 화면(GUIDE_SHOTS), 1024px @2x
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -224,13 +224,13 @@ async function captureQuickstart(browser, converter, scheme) {
   await page.close();
 }
 
-// 모니터링 설정 문서의 직접 연결 대화 상자. 첫 줄의 적용 범위와 Docker 안내를 보여 주므로 연결 문구가 바뀌면 다시 찍는다.
+// 모니터링 설정 문서의 앱 연결 대화 상자(첫 단계). 이름, 언어, 받을 데이터가 바뀌면 다시 찍는다.
 async function captureConnectDialog(browser, converter, scheme) {
   const page = await browser.newPage({ viewport: { width: 1024, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme });
   await open(page, '/servers/server_mock_staging_empty/api');
-  await page.getByRole('tabpanel').getByRole('button', { name: 'API 요청 연결', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await dialog.getByText('적용 범위').waitFor();
+  await page.getByRole('tabpanel').getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
+  await dialog.getByLabel('앱 이름').fill('orders-api');
   // 둥근 모서리 밖으로 뒤 배경(어두운 막)이 회색 쐐기로 찍혔다. 네모로 찍고 모서리는 문서의 이미지 스타일이 둥글린다.
   await dialog.evaluate((el) => { el.style.borderRadius = '0'; });
   await page.mouse.move(0, 0);

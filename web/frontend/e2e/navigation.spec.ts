@@ -229,8 +229,8 @@ test.describe('desktop', () => {
     await expect(page.getByRole('heading', { level: 1, name: '앱 로그' })).toBeVisible();
     await expect(mainNav(page).getByRole('link', { name: /^서버/ })).toHaveAttribute('aria-current', 'page');
     await expect(crumbs(page)).toHaveText(/^서버.*앱 로그$/);
-    // 로그 연결은 서버의 로그 탭에서 한다.
-    await expect(page.getByRole('button', { name: '로그 연결', exact: true })).toHaveCount(0);
+    // 앱은 서버 화면에서 연결한다.
+    await expect(page.getByRole('button', { name: '앱 연결', exact: true })).toHaveCount(0);
   });
 
   test('all logs shows the server of each app and opens the app in its server', async ({ page }) => {

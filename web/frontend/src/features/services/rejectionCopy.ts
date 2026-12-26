@@ -1,0 +1,39 @@
+import type { DirectSetupStatus, RejectionReason } from '../../services/api';
+
+// 한 번에 보내는 개수를 줄이는 변수. 메트릭에는 없다.
+const BATCH_SIZE: Record<string, string> = { traces: 'OTEL_BSP_MAX_EXPORT_BATCH_SIZE', logs: 'OTEL_BLRP_MAX_EXPORT_BATCH_SIZE' };
+
+/** 거절한 이유(제목)와 할 일. 이유의 뜻은 백엔드 `internal/rejection`에 있다. */
+export const REJECTION_COPY: Record<RejectionReason, { title: string; action: (signal: string) => string }> = {
+  json: {
+    title: 'JSON 형식으로 보내고 있습니다',
+    action: () => 'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf로 바꾸세요. 코드에서 exporter를 만든 Node.js 앱은 -http 대신 -proto 패키지를 쓰세요.',
+  },
+  unreadable: {
+    title: 'OTLP 형식이 아닌 데이터를 보내고 있습니다',
+    action: () => 'OTEL_EXPORTER_OTLP_PROTOCOL이 http/protobuf인지 확인하세요.',
+  },
+  too_large: {
+    title: '한 번에 보내는 데이터가 4MB를 넘습니다',
+    action: (signal) => signal in BATCH_SIZE
+      ? `${BATCH_SIZE[signal]}를 512보다 작게 정하세요. Collector로 보내면 batch의 send_batch_max_size를 줄이세요.`
+      : 'Collector로 보내면 batch의 send_batch_max_size를 줄이세요.',
+  },
+  signal_off: {
+    title: '이 데이터가 오고 있지만 받지 않도록 설정되어 있습니다',
+    action: () => '받으려면 연결을 켜세요.',
+  },
+  metrics_only: {
+    title: '인프라 연결은 메트릭만 받습니다',
+    action: () => 'Collector 설정의 이 pipeline에서 EveryUp exporter를 빼세요.',
+  },
+  inactive: {
+    title: '연결을 중지해서 받지 않고 있습니다',
+    action: () => '다시 받으려면 API Key를 재발급해 새 키를 넣으세요.',
+  },
+};
+
+export const UNIDENTIFIED_COPY: Record<NonNullable<DirectSetupStatus['unidentified']>[number]['reason'], string> = {
+  invalid_key: 'API Key가 맞지 않습니다. 지금 연결하는 곳에서 보냈다면 API Key를 다시 복사해 넣으세요.',
+  missing_key: 'API Key가 없습니다. 지금 연결하는 곳에서 보냈다면 OTEL_EXPORTER_OTLP_HEADERS를 넣었는지 확인하세요.',
+};

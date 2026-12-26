@@ -11,7 +11,7 @@ import { formatCapacity, formatCores, formatThroughput } from '../../../utils/sy
 import { agentSummary, ATTENTION_STATUS, directSummary, errorFigure, useRecentRequests, type RecentRequests } from '../../api-requests/recentRequestStatus';
 import { errorTrend, TREND_MS, useTrendBuckets, type TrendSource } from '../../api-requests/errorTrend';
 import { ATTENTION_ERROR_RATE } from '../../api-requests/requestInsights';
-import { connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
+import { CONNECT_APP, connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { byContainerState, containerCounts } from '../../docker/containerValues';
 import { containerStatusColumns } from '../../docker/containerColumns';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
@@ -79,6 +79,8 @@ function networkCard(to: string, chart: ChartData | undefined, info: SystemInfo 
 const CONTAINER_PREVIEW = 6;
 /** 구역 머리 오른쪽의 `… 열기`: 그 내용의 탭으로 간다. 개요의 구역 머리는 모두 `제목 + 흐린 메타 + 열기` 한 모양이다(DESIGN.md §4.7). */
 const OPEN_LINK = 'inline-flex min-h-11 items-center type-caption text-text-muted link-underline sm:min-h-0';
+
+const APP_CAPABILITIES = new Set<ServerCapability>(['api', 'logs', 'metrics']);
 
 /** 개요의 대상 표 한 줄: 컨테이너 또는 직접 연결 앱(혼합 서버). */
 type TargetLine = { kind: 'container'; container: AgentServiceFlat } | { kind: 'app'; app: ObservedService };
@@ -214,12 +216,13 @@ function UptimeCard({ row, refreshToken }: { row: ServerRow; refreshToken: numbe
 }
 
 /**
+ * onConnectApp: 서버 화면의 `앱 연결` 창을 연다.
  * onInstallDocker: Docker Collector가 없는 서버에 설치 창을 연다(ADR 0012). 연결할 수 있는 기능의 끝에 둔다.
  * setupGuide: Docker Collector 설정 가이드. 설정이 끝나지 않았으면 개요 맨 위, 끝났으면 개요 블록 뒤(`연결할 수 있는 기능` 위)다(소유자 결정 4).
  * 자리를 옮겨도 다시 그리지 않도록 같은 목록 안에서 키로 순서만 바꾼다(펼침 상태와 설정 상태 요청이 이어진다).
  */
-export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken = 0, setupGuide, setupSettled = false }: {
-  row: ServerRow; onInstallDocker?: () => void; onRetry: () => void; refreshToken?: number; setupGuide?: (actions?: ReactNode) => ReactNode; setupSettled?: boolean;
+export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry, refreshToken = 0, setupGuide, setupSettled = false }: {
+  row: ServerRow; onConnectApp: () => void; onInstallDocker?: () => void; onRetry: () => void; refreshToken?: number; setupGuide?: (actions?: ReactNode) => ReactNode; setupSettled?: boolean;
 }) {
   const infra = row.targets.infrastructure;
   // 카드의 추세선은 6시간 고정이다. 기간을 바꾸며 보는 곳은 각 탭이다(개요는 요약만, DESIGN.md §4.7).
@@ -234,6 +237,7 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   // Docker 서버는 업타임 모니터 밖의 기능을 설정 가이드가 더한다(가이드가 수집 중인 기능도, 더할 기능도 말한다). 업타임 모니터는 Docker 기능이 아니다.
   const offeredByGuide = (key: ServerCapability) => key !== 'uptime' && Boolean(row.targets.docker);
   const connectable = SERVER_CAPABILITIES.filter(({ key }) => row.capabilities[key] === null && !unknown(key) && !offeredByGuide(key));
+  const appConnectKey = connectable.find(({ key }) => APP_CAPABILITIES.has(key))?.key;
 
   // 최근 10분 요청(API 카드): 트레이스를 보내는 직접 연결 앱마다(연결을 끈 앱은 서버 상태처럼 판정하지 않는다), Docker Collector가 요청을 모으면 그 합 하나(설치 전에는 받을 수 없다).
   const apiIds = [...row.targets.apps.filter((app) => app.isActive && app.signals.includes('traces')).map((app) => app.id), ...(row.targets.docker && dockerCollects(row.targets, 'api') && environmentState(row.targets.docker) !== 'install' ? [`docker:${row.targets.docker.id}`] : [])].join(',');
@@ -254,9 +258,10 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
     return (
       // 시작점은 설치가 필요 없는 업타임 모니터와 한 번에 모으는 Docker Collector 둘이다. 나머지 기능은 바로 위 탭이 같은 일을 한다
       // (버튼 여섯 개가 휴대폰에서 세 줄로 흩어졌다, DESIGN.md §4.7 대상이 없는 서버).
-      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description={isAdmin ? '업타임 모니터는 설치 없이 추가합니다. 나머지 기능은 위 탭에서 연결합니다.' : '관리자가 기능을 연결하면 여기에 보입니다.'}>
+      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description={isAdmin ? '업타임 모니터는 설치 없이 추가합니다. 인프라는 위 탭에서 연결합니다.' : '관리자가 기능을 연결하면 여기에 보입니다.'}>
         <AdminOnly><div className="flex flex-wrap justify-center gap-2">
           <ButtonLink {...connectTo('uptime')}>{connectAction('uptime')}</ButtonLink>
+          <Button variant="secondary" onClick={onConnectApp}>{CONNECT_APP}</Button>
           {/* 설치 창을 여는 조작이라 버튼이다. */}
           {onInstallDocker && <Button variant="secondary" onClick={onInstallDocker}>{DOCKER_INSTALL}</Button>}
         </div></AdminOnly>
@@ -322,7 +327,10 @@ export function ServerOverviewTab({ row, onInstallDocker, onRetry, refreshToken 
   ) }];
   const connectionActions = isAdmin && (connectable.length > 0 || onInstallDocker) ? (
     <div className="flex flex-wrap gap-x-4">
-      {connectable.map(({ key }) => <Link key={key} className={CONNECT_LINK} {...connectTo(key)}>{connectAction(key)}</Link>)}
+      {connectable.map(({ key }) => !APP_CAPABILITIES.has(key)
+        ? <Link key={key} className={CONNECT_LINK} {...connectTo(key)}>{connectAction(key)}</Link>
+        // API 요청·로그·메트릭은 앱을 한 번 연결하면 함께 들어온다. 빠진 것이 여럿이어도 버튼은 하나다.
+        : key === appConnectKey && <button key={key} type="button" className={CONNECT_LINK} onClick={onConnectApp}>{CONNECT_APP}</button>)}
       {onInstallDocker && <button type="button" className={CONNECT_LINK} onClick={onInstallDocker}>{DOCKER_INSTALL}</button>}
     </div>
   ) : null;

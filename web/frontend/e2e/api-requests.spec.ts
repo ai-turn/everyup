@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
-import type { ApiRequest, ObservedService, Server } from '../src/services/api';
+import type { ApiRequest, DirectSetupStatus, ObservedService, Server } from '../src/services/api';
 
 test.use({ baseURL: API_URL });
 
@@ -24,6 +24,11 @@ interface ApiState {
   /** 로그는 받았다(lastSeenAt과 로그 수신 기록이 있다). 트레이스 수신은 received가 따로 정한다. */
   logsReceived?: boolean;
   serviceName?: string;
+  /** 받지 않은 데이터와 이유. */
+  rejections?: DirectSetupStatus['rejections'];
+  unidentified?: DirectSetupStatus['unidentified'];
+  /** 앱 연결로 만든 앱의 데이터. */
+  createdSignals?: ObservedService['signals'];
   beforeRequests?: (url: URL) => Promise<void>;
   queries: URL[];
 }
@@ -53,8 +58,15 @@ async function mockApi(page: Page, state: ApiState) {
     let data: unknown = [];
     if (path === '/servers') data = [server];
     else if (path === `/servers/${server.id}`) data = server;
-    else if (path === '/observed-services' && route.request().method() === 'POST') data = { ...service, name: route.request().postDataJSON().name, apiKey: 'test-only-key' };
+    else if (path === '/observed-services' && route.request().method() === 'POST') {
+      state.createdSignals = route.request().postDataJSON().signals;
+      data = { ...service, id: 'new-app', name: route.request().postDataJSON().name, signals: state.createdSignals, apiKey: 'test-only-key' };
+    }
     else if (path === '/observed-services') data = [current(state)];
+    else if (path === '/observed-services/new-app') {
+      if (route.request().method() === 'PUT') state.createdSignals = route.request().postDataJSON().signals;
+      data = { ...service, id: 'new-app', name: 'new-api', signals: state.createdSignals };
+    }
     else if (path === '/observed-services/api-test') data = current(state);
     else if (path.endsWith('/api-exclusions')) data = { paths: ['/health'] };
     // 상태 줄은 전체 구간 통계를, 차트는 버킷 통계를 쓴다.
@@ -87,7 +99,10 @@ async function mockApi(page: Page, state: ApiState) {
     }
     else if (path.endsWith('/setup-status')) {
       const receipt = (signal: string) => ({ serviceName: service.name, signal, firstReceivedAt: new Date().toISOString(), lastReceivedAt: new Date().toISOString() });
-      data = [...(state.received ? [receipt('traces')] : []), ...(state.logsReceived ? [receipt('logs')] : [])];
+      data = {
+        signals: [...(state.received ? [receipt('traces')] : []), ...(state.logsReceived ? [receipt('logs')] : [])],
+        rejections: state.rejections ?? [], unidentified: state.unidentified,
+      } satisfies DirectSetupStatus;
     }
     else if (path === '/settings/connection') data = { publicUrl: 'https://monitor.example.com' };
     await route.fulfill({ json: { success: true, data } });
@@ -224,33 +239,83 @@ test('trace and path filters are visible, removable and preserve the range', asy
   expect(params.has('q')).toBe(false);
 });
 
-test('API connection recovers options and distinguishes registration from data receipt', async ({ page }) => {
+/** 앱 연결의 둘째 단계까지 간다. */
+async function connectNewApp(page: Page, uncheck: string[] = []) {
+  await page.goto('./servers/server-1/api');
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '앱 연결' });
+  await dialog.getByLabel('앱 이름').fill('new-api');
+  for (const name of uncheck) await dialog.getByRole('checkbox', { name, exact: true }).uncheck();
+  await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  return { dialog, receipt: dialog.getByRole('region', { name: '데이터 수신 확인' }) };
+}
+
+test('connecting an app distinguishes registration from data receipt', async ({ page }) => {
   const state: ApiState = { queries: [] };
   await page.clock.install();
   await mockApi(page, state);
-  await page.goto('./servers/server-1/api');
-  await expect(page.locator('[data-app-scope]').getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
-  // 대화 상자가 불러오는 선택지는 이 서버의 기존 앱 목록이다.
-  state.failList = true;
-  await page.getByRole('button', { name: 'API 요청 연결', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
-  await expect(dialog.getByText('연결 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  state.failList = false;
-  await dialog.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await dialog.getByRole('textbox', { name: '새 앱 이름', exact: true }).fill('new-api');
-  await dialog.getByRole('button', { name: '연결', exact: true }).click();
-  await expect(dialog.getByRole('heading', { name: 'API 요청을 연결할 준비가 되었습니다', exact: true })).toBeVisible();
-  const receipt = dialog.getByRole('region', { name: '데이터 수신 확인' });
-  await expect(receipt).toContainText('수신 대기');
-  await dialog.locator('summary', { hasText: '앱에 설정하는 방법' }).click();
-  await dialog.getByRole('button', { name: '처음 설정', exact: true }).click();
-  await expect(dialog.locator('pre')).toContainText('OTEL_METRICS_EXPORTER=none');
-  await expect(dialog.locator('pre')).not.toContainText('OTEL_TRACES_EXPORTER=none');
+  const { dialog, receipt } = await connectNewApp(page);
+  await expect(receipt.getByText('수신 대기', { exact: true })).toHaveCount(3);
   await page.mouse.click(5, 5);
-  await expect(dialog.getByText('이 창을 닫으면 API Key를 다시 볼 수 없습니다.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' })).toBeVisible();
   state.received = true;
   await page.clock.fastForward(5000);
-  await expect(receipt).toContainText('수집 중');
+  await expect(receipt.getByText('수집 중', { exact: true })).toHaveCount(1);
+  await expect(dialog).toBeVisible();
+});
+
+test('refused data says why in its own row, and a data type that is off can be turned on there', async ({ page }) => {
+  const at = new Date().toISOString();
+  const state: ApiState = { queries: [], rejections: [{ signal: 'traces', reason: 'json', at }, { signal: 'metrics', reason: 'signal_off', at }] };
+  await page.clock.install();
+  await mockApi(page, state);
+  const { receipt } = await connectNewApp(page, ['메트릭']);
+  const traces = receipt.getByRole('listitem').filter({ hasText: 'API 요청' });
+  await expect(traces).toContainText('JSON 형식으로 보내고 있습니다');
+  await expect(traces).toContainText('OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf');
+  const metrics = receipt.getByRole('listitem').filter({ hasText: '메트릭' });
+  await expect(metrics).toContainText('받지 않도록 설정되어 있습니다');
+  state.rejections = [];
+  await metrics.getByRole('button', { name: '메트릭 연결', exact: true }).click();
+  await expect(receipt.getByText('수신 대기', { exact: true })).toHaveCount(3);
+  await page.clock.fastForward(5000);
+  await expect(receipt).not.toContainText('JSON');
+  expect(state.createdSignals).toEqual(['traces', 'logs', 'metrics']);
+});
+
+test('a wrong key is reported by its source, and two silent minutes bring the checks to make', async ({ page }) => {
+  const state: ApiState = { queries: [] };
+  await page.clock.install();
+  await mockApi(page, state);
+  const { receipt } = await connectNewApp(page);
+  await expect(receipt.getByText('수신 대기', { exact: true })).toHaveCount(3);
+  await expect(receipt).not.toContainText('2분이 지나도');
+  await page.clock.fastForward(121_000);
+  await expect(receipt).toContainText('2분이 지나도 데이터가 오지 않습니다');
+  await expect(receipt).toContainText('환경 변수를 넣은 뒤 앱을 다시 시작했나요?');
+  await expect(receipt.getByRole('group', { name: '확인 명령' })).toContainText('https://monitor.example.com/api/v1/otlp/v1/traces');
+  state.unidentified = [{ source: '203.0.113.7', reason: 'invalid_key', at: new Date().toISOString() }];
+  await page.clock.fastForward(5000);
+  await expect(receipt).toContainText('203.0.113.7에서 온 데이터를 받지 않았습니다');
+  await expect(receipt).toContainText('API Key가 맞지 않습니다.');
+  // 데이터가 하나라도 오면 두 안내 모두 사라진다.
+  state.received = true;
+  await page.clock.fastForward(5000);
+  await expect(receipt.getByText('수집 중', { exact: true })).toHaveCount(1);
+  await expect(receipt).not.toContainText('203.0.113.7');
+  await expect(receipt).not.toContainText('2분이 지나도');
+});
+
+test('without a saved address the connection asks for one the app can reach', async ({ page }) => {
+  await mockApi(page, { queries: [] });
+  await page.route('**/api/v1/settings/connection', route => route.fulfill({ json: { success: true, data: { publicUrl: '' } } }));
+  const { dialog } = await connectNewApp(page);
+  const copy = dialog.getByRole('button', { name: '환경 변수 복사' });
+  // 지금 브라우저의 주소(127.0.0.1)는 다른 서버의 앱이 접속할 수 없다.
+  await expect(copy).toBeDisabled();
+  await dialog.getByLabel('EveryUp 외부 연결 주소').fill('https://monitor.example.com');
+  await expect(copy).toBeEnabled();
+  await expect(dialog.getByRole('group', { name: '환경 변수', exact: true })).toContainText('https://monitor.example.com/api/v1/otlp');
 });
 
 test('late request responses cannot replace a newer search result', async ({ page }) => {
@@ -273,11 +338,14 @@ test('late request responses cannot replace a newer search result', async ({ pag
 });
 
 // 로그는 받아서 lastSeenAt이 있지만 트레이스는 받은 적이 없는 앱. 패널의 안내는 트레이스 수신 기록을 따른다.
-test('an app that never received traces says so in its panel and opens setup guidance', async ({ page }) => {
+test('an app that never received traces says so in its panel and shows what to do', async ({ page }) => {
   await mockApi(page, { logsReceived: true, queries: [] });
   await page.goto('./servers/server-1/api/api-test');
-  await expect(page.getByText('아직 받은 API 요청이 없습니다', { exact: true })).toBeVisible();
-  await expect(page.locator('details').filter({ hasText: '수집 설정 안내' })).toHaveAttribute('open', '');
+  const receipt = page.getByRole('region', { name: '데이터 수신 확인' });
+  await expect(receipt.getByRole('listitem').first()).toHaveText(/API 요청.*앱에 요청을 보내면 들어옵니다/);
+  // 앱을 만든 지 2분이 넘었으므로 확인할 것도 바로 보인다.
+  await expect(receipt).toContainText('2분이 지나도 데이터가 오지 않습니다');
+  await expect(page.getByRole('button', { name: 'API Key 재발급', exact: true })).toBeVisible();
 });
 
 // 옛 API 목록의 "요약 하나가 실패해도 대상은 보이고 그 요약만 다시 시도한다"를 패널의 오류 묶음으로 옮겼다.
