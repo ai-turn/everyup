@@ -174,6 +174,7 @@ function Test-LogSource {
 }
 
 # One app's logs. Every such file repeats the same storage, which the Collector merges into one.
+# Both storages and on_truncate are as in collector_install.sh, which says why.
 function Get-LogConfig([string] $StateDirectory) {
     $receivers = @()
     $text = @"
@@ -181,6 +182,11 @@ function Get-LogConfig([string] $StateDirectory) {
 extensions:
   file_storage/everyup:
     directory: $(ConvertTo-YamlString $StateDirectory)
+    fsync: true
+    recreate: true
+  file_storage/everyup-journal:
+    directory: $(ConvertTo-YamlString $StateDirectory)
+    recreate: true
 receivers:
 
 "@
@@ -194,8 +200,7 @@ receivers:
     exclude: ['**\*.gz', '**\*.zip', '**\*.7z']
     encoding: $Encoding
     poll_interval: 1s
-    # A log that is emptied in place starts over.
-    on_truncate: read_whole_file
+    on_truncate: read_new
     storage: file_storage/everyup
     retry_on_failure:
       enabled: true
@@ -217,7 +222,7 @@ receivers:
         $text += @"
   ${id}:
     channel: $(ConvertTo-YamlString $name)
-    storage: file_storage/everyup
+    storage: file_storage/everyup-journal
     retry_on_failure:
       enabled: true
       max_elapsed_time: 0
@@ -250,14 +255,14 @@ exporters:
     retry_on_failure:
       max_elapsed_time: 0
     sending_queue:
-      storage: file_storage/everyup
+      storage: $(if ($LogFile) { 'file_storage/everyup' } else { 'file_storage/everyup-journal' })
       batch:
         flush_timeout: 1s
         sizer: bytes
         min_size: 1000000
         max_size: 3000000
 service:
-  extensions: [file_storage/everyup]
+  extensions: [file_storage/everyup, file_storage/everyup-journal]
   pipelines:
     logs/everyup-${App}:
       receivers: [$($receivers -join ', ')]

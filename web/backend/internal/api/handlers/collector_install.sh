@@ -30,9 +30,12 @@ options_file=$conf_dir/otelcol-contrib.conf
 example_config=$conf_dir/config.yaml
 # How far each log was read, and lines EveryUp has not accepted yet.
 state_dir=/var/lib/otelcol-contrib/everyup
+# Access rules on log folders, put back at every boot.
+tmpfiles_dir=/etc/tmpfiles.d
 merge_lists=--feature-gates=confmap.enableMergeAppendOption
 app=
 target=$conf_dir/everyup.yaml
+folder_rules=
 groups_added=
 work=
 changed=false
@@ -243,8 +246,13 @@ YAML
 yaml_string() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g; s/\\$/\$\$/g")"; }
 
 # One app's logs. Every such file repeats the same storage, which the Collector merges into one.
+#
+# After a power cut a log file can be shorter than what was already read. on_truncate: read_new goes on
+# from its end; read_whole_file would send the whole file again. The place in a file is synced to disk on
+# every write, or up to 30 seconds of lines would be sent twice. The journal's place is saved for every
+# line, which is too often to sync. A state file that is damaged anyway is replaced, not fatal.
 write_logs() {
-  files="" units="" receivers=""
+  files="" units="" receivers="" storage=file_storage/everyup-journal
   for source; do
     if is_file "$source"; then files="$files
       - $(yaml_string "$source")
@@ -257,9 +265,15 @@ write_logs() {
 extensions:
   file_storage/everyup:
     directory: $state_dir
+    fsync: true
+    recreate: true
+  file_storage/everyup-journal:
+    directory: $state_dir
+    recreate: true
 receivers:
 YAML
     if [ -n "$files" ]; then
+      storage=file_storage/everyup
       receivers=file_log/everyup-$app
       cat <<YAML
   file_log/everyup-$app:
@@ -267,8 +281,9 @@ YAML
     # lines there after the rename. Lines read under the first name are not sent again.
     include:$files
     exclude: ['**/*.gz', '**/*.xz', '**/*.bz2', '**/*.zst', '**/*.zip']
-    # A log that is emptied in place (logrotate's copytruncate) starts over.
-    on_truncate: read_whole_file
+    on_truncate: read_new
+    # Every read that finds new lines saves the place, so this is also how often it is synced to disk.
+    poll_interval: 1s
     storage: file_storage/everyup
     retry_on_failure:
       enabled: true
@@ -294,7 +309,7 @@ YAML
           - attributes["journald._TRANSPORT"]
           - resource["host.name"]
           - resource["process.pid"]
-    storage: file_storage/everyup
+    storage: file_storage/everyup-journal
     retry_on_failure:
       enabled: true
       max_elapsed_time: 0
@@ -310,14 +325,14 @@ exporters:
     retry_on_failure:
       max_elapsed_time: 0
     sending_queue:
-      storage: file_storage/everyup
+      storage: $storage
       batch:
         flush_timeout: 1s
         sizer: bytes
         min_size: 1000000
         max_size: 3000000
 service:
-  extensions: [file_storage/everyup]
+  extensions: [file_storage/everyup, file_storage/everyup-journal]
   pipelines:
     logs/everyup-$app:
       receivers: [$receivers]
@@ -374,6 +389,24 @@ allow_reading() {
 $blocked"
 }
 
+# Many packages (nginx, httpd and mariadb on RHEL among them) have systemd-tmpfiles reset the mode of their
+# log folder at every boot, which switches the access rule off. This has it put the rule back, mask included.
+keep_reading() {
+  : >"$work/tmpfiles"
+  if command -v getfacl >/dev/null 2>&1; then
+    for source; do
+      if is_file "$source" && getfacl -cp "${source%/*}" 2>/dev/null | grep -q "^user:$service:"; then
+        printf 'a+ "%s" - - - - u:%s:r-x,m::r-x\n' "$(printf '%s' "${source%/*}" | sed 's/[\\"]/\\&/g; s/%/%%/g')" "$service"
+      fi
+    done | sort -u >"$work/tmpfiles"
+  fi
+  if [ -s "$work/tmpfiles" ]; then
+    install -D -m 644 "$work/tmpfiles" "$folder_rules"
+  else
+    rm -f "$folder_rules"
+  fi
+}
+
 # Validates as the service runs: same user, same environment file. The output comes through a pipe:
 # SELinux does not let systemd-run hand a file in /tmp to the service.
 validate() {
@@ -402,6 +435,7 @@ save_previous() {
     had_options=true
     cp -p "$options_file" "$work/options.previous"
   fi
+  if [ -f "$folder_rules" ]; then cp -p "$folder_rules" "$work/tmpfiles.previous"; fi
   if systemctl is-active --quiet "$service"; then was_active=true; fi
 }
 
@@ -411,6 +445,8 @@ restore_previous() {
   find "$work/previous" -name '*.yaml' -exec cp -p {} "$conf_dir/" \;
   if [ "$had_options" = true ]; then cat "$work/options.previous" >"$options_file"; fi
   if [ -f "$work/acl" ]; then setfacl --restore="$work/acl" || true; fi
+  if [ -n "$folder_rules" ]; then rm -f "$folder_rules"; fi
+  if [ -f "$work/tmpfiles.previous" ]; then cp -p "$work/tmpfiles.previous" "$folder_rules"; fi
   for group in $groups_added; do gpasswd -d "$service" "$group" >/dev/null || true; done
   systemctl reset-failed "$service" 2>/dev/null || true
   if [ "$was_active" = true ]; then
@@ -440,6 +476,7 @@ main() {
     [ "$2" = logs ] && [ "$#" -ge 4 ] && [ -n "$3" ] || die "$usage"
     app=$3
     target=$conf_dir/everyup-logs-$app.yaml
+    folder_rules=$tmpfiles_dir/everyup-logs-$app.conf
     shift 3
   fi
   check_input
@@ -480,6 +517,7 @@ main() {
   options=$others
   if [ -n "$app" ]; then
     for source; do allow_reading "$source"; done
+    keep_reading "$@"
     install -d -m 700 -o "$service" -g "$service" "${state_dir%/*}" "$state_dir"
     write_logs "$@"
     # The list of extensions is the one thing the Collector replaces instead of merging.
