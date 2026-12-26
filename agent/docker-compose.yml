@@ -48,7 +48,7 @@ services:
   everyup-ebpf:
     image: otel/ebpf-instrument:v0.7.1
     container_name: everyup-ebpf
-    restart: "on-failure:5"
+    restart: unless-stopped
     privileged: true   # load eBPF probes; kept separate from everyup-agent
     pid: "host"        # observe application processes in the host PID namespace
     networks:
