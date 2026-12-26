@@ -307,15 +307,25 @@ chmod 600 "$env_file"
 if ! docker compose --env-file "$env_file" -f "$compose_file" pull; then
   echo "Image pull did not fully complete; cached images will be tried." >&2
 fi
-if ! docker compose --env-file "$env_file" -f "$compose_file" up -d; then
+# Replacing the eBPF container can fail with "PID ... is zombie and can not be
+# killed" until the kernel has released its probes. A moment later it works.
+attempt=1
+until docker compose --env-file "$env_file" -f "$compose_file" up -d; do
+  if [ "$attempt" -lt 4 ]; then
+    attempt=$((attempt + 1))
+    echo "Docker could not start every container. Trying again in 5 seconds..." >&2
+    sleep 5
+    continue
+  fi
   echo "Configuration was saved. Retry with:" >&2
   echo "  docker compose --env-file $env_file -f $compose_file up -d" >&2
   exit 1
-fi
+done
 
 otel_tmp=$(mktemp "${TMPDIR:-/tmp}/everyup-otel.XXXXXX")
 if curl -fsS "$base_url/api/v1/agents/otel.sh" -o "$otel_tmp" && install -m 0755 "$otel_tmp" /usr/local/bin/everyup-otel; then
   echo "Installed advanced instrumentation CLI: /usr/local/bin/everyup-otel"
+  /usr/local/bin/everyup-otel reconnect || echo "Instrumented apps cannot reach the Docker collector yet. Run: sudo everyup-otel reconnect" >&2
 else
   echo "Could not install the optional everyup-otel CLI; it can be downloaded later from Web." >&2
 fi

@@ -19,7 +19,7 @@ inspect_service() {
   printf '%s' "$env" | grep -Fq -- "$baseline" || fail "$service lost its existing runtime option"
   printf '%s' "$env" | grep -Fq -- "$injection" || fail "$service is missing the EveryUp runtime injection"
   docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$id" | grep -Fxq '/everyup' || fail "$service is missing /everyup"
-  docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$id" | grep -Fxq 'everyup-monitoring' || fail "$service is not attached to everyup-monitoring"
+  docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$id" | grep -q '^everyup-app-' || fail "$service is not attached to the project's everyup-app network"
 }
 
 [ -f "$fixture_dir/docker-compose.everyup.yml" ] || fail "docker-compose.everyup.yml does not exist"

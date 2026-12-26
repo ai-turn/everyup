@@ -73,11 +73,11 @@ sudo docker inspect -f '{{.Config.Image}}' everyup-agent
 
 **On the monitored server**, in this order:
 
-1. If any app uses [header and body capture](./otel-instrumentation), restore its original
-   configuration first. Run this for each app Compose file.
+1. If any app uses [header and body capture](./otel-instrumentation), remove it
+   first. Run this for each app Compose file.
 
    ```bash
-   sudo everyup-otel rollback ./docker-compose.yml
+   sudo everyup-otel remove ./docker-compose.yml
    ```
 
 2. Remove the containers, the network, and the Collector's local state volume.

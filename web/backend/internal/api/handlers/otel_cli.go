@@ -20,7 +20,8 @@ set -eu
 
 program=everyup-otel
 instrumentation_volume=everyup-instrumentation
-monitoring_network=everyup-monitoring
+app_network=
+default_network_services=
 agent_container=everyup-agent
 agent_image=${EVERYUP_AGENT_IMAGE:-aiturn/everyup-agent:latest}
 compose_path=
@@ -67,10 +68,14 @@ Usage:
   everyup-otel verify <compose-file>
   everyup-otel status <compose-file>
   everyup-otel rollback <compose-file>
+  everyup-otel remove <compose-file>
+  everyup-otel reconnect
 
 The helper creates docker-compose.everyup.yml next to your application Compose
 file, recreates only the selected services, verifies the result, and restores
-the previous state automatically if verification fails.
+the previous state automatically if verification fails. "rollback" undoes the
+last apply, "remove" undoes all of them, and "reconnect" attaches a recreated
+Docker collector to the networks of the instrumented apps again.
 USAGE
 }
 
@@ -110,6 +115,19 @@ resolve_compose() {
   state_dir=$compose_dir/.everyup
   cd "$compose_dir"
   docker compose -f "$compose_path" config --quiet || die "The application Compose file is invalid."
+  compose_config=$(docker compose -f "$compose_path" config)
+  compose_project=$(printf '%s\n' "$compose_config" | sed -n 's/^name: *//p' | tr -d "\"'")
+  valid_service_name "$compose_project" || die "Cannot read the Compose project name."
+  # One network per project. On a network shared by several projects, Compose's
+  # service-name aliases would send http://api to another project's api.
+  app_network=everyup-app-$compose_project
+  # A service without a networks key is on "default" only until an override names
+  # a network, so the override has to repeat it.
+  default_network_services=$(printf '%s\n' "$compose_config" | awk '
+    /^[^ ]/ {services=($0=="services:")}
+    services && /^  [^ ]/ {name=$0; gsub(/[ :"\047]/,"",name); networks=0}
+    services && /^    [^ ]/ {networks=($0=="    networks:")}
+    services && networks && /^      default:/ {printf " %s ", name}')
 }
 
 lock_compose() {
@@ -187,16 +205,16 @@ append_option() {
 }
 
 write_override_header() {
-  cat > "$override_tmp" <<'YAML'
+  cat > "$override_tmp" <<YAML
 volumes:
   everyup-instrumentation:
     external: true
     name: everyup-instrumentation
 
 networks:
-  everyup-monitoring:
+  everyup-collector:
     external: true
-    name: everyup-monitoring
+    name: '$app_network'
 
 services:
 YAML
@@ -215,7 +233,10 @@ write_service_override() {
     printf '    volumes:\n'
     printf '      - everyup-instrumentation:/everyup:ro\n'
     printf '    networks:\n'
-    printf '      everyup-monitoring: {}\n'
+    case "$default_network_services" in
+      *" $service "*) printf '      default: {}\n' ;;
+    esac
+    printf '      everyup-collector: {}\n'
     printf '    environment:\n'
     printf '      OTEL_SERVICE_NAME: '
     yaml_quote "$(otel_service_name "$container_id" "$service")"
@@ -278,11 +299,16 @@ preserve_other_overrides() {
   [ -f "$state_dir/runtimes" ] || die "An unmanaged override exists. Move it aside before using this helper."
   # This helper owns the generated, quoted service blocks. Retain blocks for
   # unselected services so later Compose runs do not remove their instrumentation.
-  awk 'NR==FNR {selected[$0]=1; next}
+  # Blocks written for the network once shared by all projects move to this project's.
+  awk -v defaults="$default_network_services" 'NR==FNR {selected[$0]=1; next}
     /^services:$/ {inside=1; next}
     inside && /^  / && !/^    / {
       name=$0; sub(/^  /,"",name); sub(/:$/,"",name)
       gsub(/\047/,"",name); keep=!(name in selected)
+    }
+    inside && keep && $0=="      everyup-monitoring: {}" {
+      if (index(defaults," " name " ")) print "      default: {}"
+      print "      everyup-collector: {}"; next
     }
     inside && keep {print}' "$targets_tmp" "$override_path" >> "$override_tmp"
 }
@@ -292,6 +318,24 @@ preserve_other_overrides() {
 require_telemetry_gateway() {
   [ "$(current_env_value "$agent_container" EVERYUP_TELEMETRY_GATEWAY_ENABLED)" != false ] ||
     die "The Docker collector on this server does not receive app data. In EveryUp Web, add API requests to the collection scope and run the new install command first. No service was changed."
+}
+
+container_networks() {
+  docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$1"
+}
+
+connect_collector() {
+  container_networks "$agent_container" | grep -F -x "$1" >/dev/null 2>&1 ||
+    docker network connect --alias "$agent_container" "$1" "$agent_container"
+}
+
+# Removes the project's network once neither the override nor a container uses it.
+release_app_network() {
+  if [ -f "$override_path" ] && grep -F "name: '$app_network'" "$override_path" >/dev/null 2>&1; then return 0; fi
+  attached=$(docker network inspect --format '{{range .Containers}}{{println .Name}}{{end}}' "$app_network" 2>/dev/null) || return 0
+  if printf '%s\n' "$attached" | grep -v -F -x "$agent_container" | grep . >/dev/null; then return 0; fi
+  docker network disconnect "$app_network" "$agent_container" >/dev/null 2>&1 || true
+  docker network rm "$app_network" >/dev/null || warn "Could not remove the unused network '$app_network'."
 }
 
 ensure_agent_resources() {
@@ -304,17 +348,15 @@ ensure_agent_resources() {
     return 1
   }
 
-  if ! docker network inspect "$monitoring_network" >/dev/null 2>&1; then
-    docker network create "$monitoring_network" >/dev/null || return 1
+  # Internal: the app keeps its own route to the outside, and nothing else can reach this network.
+  if ! docker network inspect "$app_network" >/dev/null 2>&1; then
+    docker network create --internal --label everyup.collector=true "$app_network" >/dev/null || return 1
   fi
-  if ! docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$agent_container" |
-    grep -F -x "$monitoring_network" >/dev/null 2>&1; then
-    docker network connect --alias "$agent_container" "$monitoring_network" "$agent_container" || return 1
-  fi
+  connect_collector "$app_network" || return 1
 
-  say "Checking Docker collector DNS on the shared monitoring network..."
+  say "Checking that this project can reach the Docker collector..."
   # Not nslookup: it only tries everyup-agent.<search domain> on servers whose resolv.conf has one.
-  docker run --rm --network "$monitoring_network" --entrypoint /bin/sh "$agent_image" \
+  docker run --rm --network "$app_network" --entrypoint /bin/sh "$agent_image" \
     -c 'getent hosts everyup-agent >/dev/null 2>&1' || return 1
 
   if ! docker volume inspect "$instrumentation_volume" >/dev/null 2>&1; then
@@ -415,9 +457,8 @@ verify_instrumentation() {
           warn "Instrumentation volume is missing from '$service'."
           return 1
         }
-      docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$container_id" |
-        grep -F -x "$monitoring_network" >/dev/null 2>&1 || {
-          warn "Monitoring network is missing from '$service'."
+      container_networks "$container_id" | grep -F -x "$app_network" >/dev/null 2>&1 || {
+          warn "'$service' is not on '$app_network'. Run apply again."
           return 1
         }
     done
@@ -452,6 +493,7 @@ rollback_internal() {
   say "Restoring the previous application configuration..."
   up_targets || return 1
   wait_for_targets || return 1
+  release_app_network
   printf 'no\n' > "$state_dir/rollback_available"
   printf 'rolled back: %s\n' "$reason" > "$state_dir/status"
   return 0
@@ -522,14 +564,18 @@ apply_command() {
   if [ "$command" = plan ]; then
     say "Validated instrumentation plan (no service was changed):"
     sed 's/^/  Restart: /' "$runtimes_tmp"
-    say "Add: runtime preload, OTLP endpoint, /everyup volume, everyup-monitoring network."
+    say "Add: runtime preload, OTLP endpoint, /everyup volume."
+    say "Network: join $app_network, used only by this project and the Docker collector. Current networks are kept."
     say "Node request/response bodies: $capture_bodies"
     say "Keep instrumentation for unselected services."
     say "Override: $override_path"
     say "Recovery: everyup-otel rollback $compose_path"
     return 0
   fi
-  ensure_agent_resources || die "Could not prepare the Docker collector network and instrumentation bundle. No application service was changed."
+  ensure_agent_resources || {
+    release_app_network
+    die "Could not prepare the Docker collector network and instrumentation bundle. No application service was changed."
+  }
 
   mkdir -p "$state_dir"
   chmod 700 "$state_dir"
@@ -627,6 +673,17 @@ status_command() {
   fi
 }
 
+load_report_state() {
+  report_ref=$(cat "$state_dir/report_ref" 2>/dev/null || true)
+  report_project=$(cat "$state_dir/report_project" 2>/dev/null || true)
+  capture_bodies=$(cat "$state_dir/capture_bodies" 2>/dev/null || printf false)
+  # Use a temporary copy: cleanup must never remove persisted runtime state.
+  runtimes_tmp=$(mktemp "${TMPDIR:-/tmp}/everyup-runtimes.XXXXXX")
+  cp "$state_dir/runtimes" "$runtimes_tmp"
+  docker inspect "$agent_container" >/dev/null 2>&1 || report_ref=
+  prepare_reporting
+}
+
 rollback_command() {
   [ "$#" -eq 1 ] || {
     usage >&2
@@ -634,13 +691,7 @@ rollback_command() {
   }
   load_managed_state "$1"
   lock_compose
-  report_ref=$(cat "$state_dir/report_ref" 2>/dev/null || true)
-  report_project=$(cat "$state_dir/report_project" 2>/dev/null || true)
-  capture_bodies=$(cat "$state_dir/capture_bodies" 2>/dev/null || printf false)
-  # Use a temporary copy: cleanup must never remove persisted runtime state.
-  runtimes_tmp=$(mktemp "${TMPDIR:-/tmp}/everyup-runtimes.XXXXXX")
-  cp "$state_dir/runtimes" "$runtimes_tmp"
-  prepare_reporting
+  load_report_state
   [ "$(cat "$state_dir/rollback_available" 2>/dev/null || printf no)" = yes ] || die "There is no pending EveryUp change to roll back."
   if ! rollback_internal "manual rollback"; then
     report_status rollback_failed manual_rollback || warn "Result reporting failed."
@@ -650,6 +701,35 @@ rollback_command() {
   say "The previous application configuration was restored and verified."
 }
 
+remove_command() {
+  [ "$#" -eq 1 ] || {
+    usage >&2
+    exit 2
+  }
+  load_managed_state "$1"
+  [ -f "$override_path" ] || die "Managed override not found: $override_path"
+  lock_compose
+  load_report_state
+  awk '/^services:$/ {inside=1; next}
+    inside && /^  [^ ]/ {gsub(/[ :\047]/,""); print}' "$override_path" > "$state_dir/targets"
+  active_mode=base
+  say "Restarting the instrumented services with the original Compose file..."
+  up_targets && wait_for_targets || die "Removal failed. $override_path was kept. Check the Docker logs and run remove again."
+  rm -f "$override_path"
+  rm -rf "$state_dir"
+  release_app_network
+  report_status rolled_back manual_rollback || warn "Result reporting failed."
+  say "EveryUp instrumentation was removed from this Compose project."
+}
+
+# Docker drops these connections when the Docker collector container is recreated.
+reconnect_command() {
+  for network in $(docker network ls --filter label=everyup.collector=true --format '{{.Name}}'); do
+    connect_collector "$network" || die "Could not connect the Docker collector to '$network'."
+    say "Docker collector is connected to $network."
+  done
+}
+
 command=${1:-}
 case "$command" in
   plan) require_host; shift; apply_command "$@" ;;
@@ -657,6 +737,8 @@ case "$command" in
   verify) require_host; shift; verify_command "$@" ;;
   status) require_host; shift; status_command "$@" ;;
   rollback) require_host; shift; rollback_command "$@" ;;
+  remove) require_host; shift; remove_command "$@" ;;
+  reconnect) require_host; reconnect_command ;;
   help|-h|--help|'') usage ;;
   *) usage >&2; die "Unknown command: $command" ;;
 esac
