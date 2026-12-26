@@ -36,7 +36,10 @@ func TestContainerLogsResumeAfterPartialFailureAndRestart(t *testing.T) {
 	counts := map[string]int{"one": 251, "two": 251}
 	docker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := strings.Split(r.URL.Path, "/")[2]
-		if r.URL.Query().Get("tail") != "all" {
+		if tail := r.URL.Query().Get("tail"); tail == "1" { // the look for lines behind a damaged record
+			fmt.Fprintf(w, "%s last\n", stamp.Format(time.RFC3339Nano))
+			return
+		} else if tail != "all" {
 			t.Error("resume must read all remaining logs")
 		}
 		for i := 0; i < counts[id]; i++ {

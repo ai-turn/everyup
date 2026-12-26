@@ -112,6 +112,12 @@ func (s *Store) Save(snapshot Snapshot) error {
 		_ = tmp.Close()
 		return fmt.Errorf("write temp state file: %w", err)
 	}
+	// Without this, a power cut soon after the rename can leave an empty or unreadable file: the agent
+	// then forgets how far it sent each log, or does not start.
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("sync temp state file: %w", err)
+	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temp state file: %w", err)
 	}

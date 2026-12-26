@@ -76,6 +76,7 @@ func TestBuildAgentComposeOmitsUnselectedPrivileges(t *testing.T) {
 		"EVERYUP_TELEMETRY_GATEWAY_ENABLED: \"false\"",
 		"group_add:",
 		"- /var/run/docker.sock:/var/run/docker.sock:ro",
+		"security_opt:\n      - label=disable",
 	} {
 		if !strings.Contains(compose, expected) {
 			t.Fatalf("basic Compose is missing %q", expected)

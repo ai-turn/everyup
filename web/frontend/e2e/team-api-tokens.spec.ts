@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { copySecret } from './fixtures/copy';
 
 // API 토큰(팀 기능 2). 데모의 토큰 목록은 메모리에만 있어(src/mocks/apiTokens.ts) 새로 불러오면 처음으로 돌아간다.
 
@@ -38,7 +39,7 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   const uncopied = page.getByRole('dialog', { name: '토큰을 복사하지 않았습니다' });
   await uncopied.getByRole('button', { name: '돌아가기' }).click();
   await expect(created).toBeVisible();
-  await created.getByRole('button', { name: '토큰 복사' }).click();
+  await copySecret(created.getByRole('button', { name: '토큰 복사' }));
   await created.getByRole('button', { name: '닫기', exact: true }).last().click();
   await expect(uncopied).toHaveCount(0);
   await expect(created).toHaveCount(0);
@@ -85,7 +86,7 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await expect(recreate).toHaveAccessibleDescription(/바로 끊기지 않고 .+에 만료됩니다/);
   await recreate.getByRole('button', { name: '새 토큰 만들기' }).click();
   const remade = page.getByRole('dialog', { name: 'backup-report 토큰' });
-  await remade.getByRole('button', { name: '토큰 복사' }).click();
+  await copySecret(remade.getByRole('button', { name: '토큰 복사' }));
   await remade.getByRole('button', { name: '닫기', exact: true }).last().click();
   await expect(table.getByRole('row', { name: /backup-report/ })).toHaveCount(2);
   await expect(table.getByRole('row', { name: /5일 남음/ })).toHaveCount(1);

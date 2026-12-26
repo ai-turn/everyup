@@ -17,7 +17,7 @@ export PATH="$work/bin:$PATH"
 cat > "$work/install.sh" <<'EVERYUP_SCRIPT'
 __SCRIPT__
 EVERYUP_SCRIPT
-sed -i "s|/etc/otelcol-contrib|$work/etc|g; s|/run/systemd/system|$work/systemd|g; s|/etc/debian_version|$work/debian|g; s|/var/lib/otelcol-contrib|$work/state|g; s|-o \"\$service\" -g \"\$service\"||" "$work/install.sh"
+sed -i "s|/etc/otelcol-contrib|$work/etc|g; s|/run/systemd/system|$work/systemd|g; s|/etc/debian_version|$work/debian|g; s|/var/lib/otelcol-contrib|$work/state|g; s|/etc/tmpfiles.d|$work/tmpfiles.d|g; s|-o \"\$service\" -g \"\$service\"||" "$work/install.sh"
 
 stub() { { echo '#!/bin/sh'; echo 'printf "%s\n" "${0##*/} $*" >> "$CALLS"'; cat; } > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
 stub id <<'S'
@@ -28,7 +28,9 @@ stub runuser <<'S'
 shift 6
 for f; do case "$f" in */closed/*) [ -f "$WORK/acl-set" ] || echo "$f" ;; esac; done
 S
-stub getfacl </dev/null
+stub getfacl <<'S'
+case "$1 $2" in "-cp "*/closed) if [ -f "$WORK/acl-set" ]; then echo user:otelcol-contrib:r-x; fi ;; esac
+S
 stub setfacl <<'S'
 case "$1" in --restore=*) rm -f "$WORK/acl-set" ;; *) [ -n "${NO_ACL:-}" ] || touch "$WORK/acl-set" ;; esac
 S
@@ -69,6 +71,8 @@ case "$1" in
 esac
 S
 stub systemd-run <<'S'
+# With SELinux the service cannot be given a file as its output, only a pipe.
+if [ -f /dev/stdout ] || [ -f /dev/stderr ]; then echo "Remote peer disconnected" >&2; exit 1; fi
 [ -z "${INVALID:-}" ] || { echo "invalid keys: nonsense"; exit 1; }
 S
 stub systemctl <<'S'
@@ -179,6 +183,7 @@ if grep -q everyup_test "$CALLS" "$work/out"; then echo "the key leaked"; exit 1
 case="a path that YAML and the Collector would change"
 install https://monitor.example.com logs app-1 "$work/my logs/it's \$1.log"
 grep -qF -- "- '$work/my logs/it''s \$\$1.log'" "$yaml"
+grep -q 'on_truncate: read_new' "$yaml"; grep -q 'fsync: true' "$yaml"
 if grep -q journald "$yaml"; then echo "kept a source that was not asked for"; exit 1; fi
 
 case="infrastructure and logs side by side"
@@ -195,13 +200,15 @@ equal "$(options)" "\"--config=$work/etc/config.yaml $gate $logs\""
 case="a file the Collector cannot read"; reset deb
 install https://monitor.example.com logs app-1 "$work/closed/*.log"
 grep -q '^setfacl -d' "$CALLS"
+equal "$(cat "$work/tmpfiles.d/everyup-logs-app-1.conf")" "a+ \"$work/closed\" - - - - u:otelcol-contrib:r-x,m::r-x"
 rm "$work/acl-set"; export NO_ACL=1; refused logs app-2 "$work/closed/app.log"; unset NO_ACL
 grep -qF "$work/closed/app.log" "$work/out"; grep -q 'cannot read' "$work/out"
-test ! -e "$work/etc/everyup-logs-app-2.yaml"
+test ! -e "$work/etc/everyup-logs-app-2.yaml"; test ! -e "$work/tmpfiles.d/everyup-logs-app-2.conf"
 
 case="access is taken back when the change fails"
 export INVALID=1; refused logs app-2 "$work/closed/app.log" nginx; unset INVALID
 grep -q '^gpasswd -d otelcol-contrib systemd-journal$' "$CALLS"
+test ! -e "$work/tmpfiles.d/everyup-logs-app-2.conf"; test -e "$work/tmpfiles.d/everyup-logs-app-1.conf"
 
 case="logs that do not exist"; reset deb
 refused logs app-1 "$work/none/*.log"; grep -q 'No file matches' "$work/out"

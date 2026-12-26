@@ -19,6 +19,10 @@ services:
     #   context: .
     #   dockerfile: Dockerfile
     container_name: everyup-agent
+    # Lets this container open the Docker socket and /hostfs where Docker runs with
+    # selinux-enabled. SELinux stays on for the server and every other container.
+    security_opt:
+      - label=disable
     networks:
       everyup-monitoring: {}
     environment:

@@ -68,18 +68,32 @@ func (c *DockerClient) ReadLogsSince(ctx context.Context, containerID string, si
 		tail = 1000
 	}
 
-	values := url.Values{}
+	if since.IsZero() {
+		return c.requestLogs(ctx, containerID, url.Values{"tail": {strconv.Itoa(tail)}}, visit)
+	}
+	newer := false
+	// Docker's since filter is second-granular in common deployments. Query a
+	// one-second overlap and let the caller drop records already persisted.
+	err := c.requestLogs(ctx, containerID, url.Values{
+		"tail":  {"all"},
+		"since": {strconv.FormatInt(since.Add(-time.Second).Unix(), 10)},
+	}, func(line DockerLogLine) error {
+		newer = newer || line.Time.After(since)
+		return visit(line)
+	})
+	if newer || ctx.Err() != nil {
+		return err
+	}
+	if found, damagedErr := c.readPastDamage(ctx, containerID, since, visit); found {
+		return damagedErr
+	}
+	return err
+}
+
+func (c *DockerClient) requestLogs(ctx context.Context, containerID string, values url.Values, visit func(DockerLogLine) error) error {
 	values.Set("stdout", "1")
 	values.Set("stderr", "1")
 	values.Set("timestamps", "1")
-	values.Set("tail", strconv.Itoa(tail))
-	if !since.IsZero() {
-		values.Set("tail", "all")
-		// Docker's since filter is second-granular in common deployments. Query a
-		// one-second overlap and let the caller drop records already persisted.
-		values.Set("since", strconv.FormatInt(since.Add(-time.Second).Unix(), 10))
-	}
-
 	endpoint := fmt.Sprintf("http://docker/containers/%s/logs?%s", url.PathEscape(containerID), values.Encode())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {

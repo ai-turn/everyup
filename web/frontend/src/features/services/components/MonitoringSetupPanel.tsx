@@ -288,8 +288,8 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           title="API 요청 자동 수집"
           description="eBPF Observer로 코드 변경 없이 응답 시간과 트레이스를 수집합니다."
           state={tracingState}
-          stateLabel={tracingState === 'optional' ? '미선택' : tracingState === 'waiting' ? (report?.automaticTracing ? '수신 대기' : '확인 중') : report?.automaticTracing ? capabilityLabel(report.automaticTracing) : '완료'}
-          detail={tracingState === 'optional' ? '이 수집 범위에서는 수집하지 않습니다.' : traceDetail || propagationDetail}
+          stateLabel={guide.tracingUnsupported ? '사용 불가' : tracingState === 'optional' ? '미선택' : tracingState === 'waiting' ? (report?.automaticTracing ? '수신 대기' : '확인 중') : report?.automaticTracing ? capabilityLabel(report.automaticTracing) : '완료'}
+          detail={guide.tracingUnsupported ? traceDetail : tracingState === 'optional' ? '이 수집 범위에서는 수집하지 않습니다.' : traceDetail || propagationDetail}
         />
         <SetupStep
           number={4}

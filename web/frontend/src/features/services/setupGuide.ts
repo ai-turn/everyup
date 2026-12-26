@@ -28,6 +28,9 @@ function combineCapabilityState(states: (AgentCapabilityState | undefined)[]): S
   return 'waiting';
 }
 
+/** 이 서버에서는 API 요청 자동 수집을 쓸 수 없다. 사용자가 고칠 수 없는 이유만 넣는다(capabilities.go automaticTracingStatus). 권한이나 멈춘 Observer는 고칠 수 있다. */
+const UNSUPPORTED_TRACING = new Set(['unsupported_arch', 'unsupported_kernel', 'btf_missing']);
+
 /**
  * 설정 가이드의 필수 단계 판정. 가이드(`MonitoringSetupPanel`)와 설치 진행 표시(`SetupProgress`의 `기능 확인`)가 같은 판정을 쓴다:
  * 둘이 따로 셈해서 진행 표시는 완료인데 바로 아래 가이드는 `필수 1/4`였다.
@@ -53,16 +56,20 @@ export function setupGuide(agent: ConnectedAgent, status: CollectorSetupStatus |
   const basicKnown: SetupState = basicCapabilityState === 'waiting' && connected && basicDataReady && !report ? 'ready' : basicCapabilityState;
   const basicState: SetupState = basicKnown === 'ready' && (!connected || !basicDataReady) ? 'waiting' : basicKnown;
   const traceCapabilityState = !api ? 'optional' : !report?.automaticTracing && connected && received('traces') ? 'ready' : capabilityState(report?.automaticTracing);
-  const tracingState: SetupState = traceCapabilityState === 'ready' && (!connected || !received('traces')) ? 'waiting' : traceCapabilityState;
-  const requiredTotal = 1 + Number(containerCollection || infrastructure) + Number(api) + Number(metrics);
+  // 할 수 없는 단계는 필수가 아니다. 세면 그 서버의 가이드는 끝나지 않고 늘 펼쳐져 있었다.
+  const tracingUnsupported = api && UNSUPPORTED_TRACING.has(report?.automaticTracing.reason ?? '');
+  const tracingState: SetupState = tracingUnsupported ? 'optional' : traceCapabilityState === 'ready' && (!connected || !received('traces')) ? 'waiting' : traceCapabilityState;
+  const requiredTotal = 1 + Number(containerCollection || infrastructure) + Number(api && !tracingUnsupported) + Number(metrics);
   const requiredReady = Number(connected && Boolean(status?.configApplied)) + Number(basicState === 'ready') + Number(tracingState === 'ready') + Number(metrics && connected && received('metrics'));
-  const expectedSignals = enabled.map((capability) => capability === 'api' ? 'traces' : capability);
-  const receiving = expectedSignals.filter((signal) => receiptState(lastReceipt(status?.signals ?? [], signal)) === 'collecting').length;
+  const collecting = (signal: string) => receiptState(lastReceipt(status?.signals ?? [], signal)) === 'collecting';
+  // 자동 수집을 쓸 수 없는 서버도 상세 수집을 적용하면 API 요청이 들어온다. 들어올 때만 센다.
+  const expectedSignals = enabled.map((capability) => capability === 'api' ? 'traces' : capability).filter((signal) => signal !== 'traces' || !tracingUnsupported || collecting('traces'));
+  const receiving = expectedSignals.filter(collecting).length;
   return {
     enabled, connected, containerCollection, infrastructure, api, metrics,
     /** 기능은 쓸 수 있는데 데이터가 아직 오지 않았다(`수신 대기`). 기능 보고 자체가 없으면 `확인 중`이다. */
     basicAwaitingData: basicKnown === 'ready' && basicState === 'waiting',
-    basicState, tracingState, requiredReady, requiredTotal,
+    basicState, tracingState, tracingUnsupported, requiredReady, requiredTotal,
     requiredComplete: requiredReady === requiredTotal,
     expectedSignals, receiving,
     /**

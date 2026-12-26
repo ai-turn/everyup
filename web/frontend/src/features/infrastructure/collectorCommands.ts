@@ -89,9 +89,11 @@ service:
 }
 
 // --network host: /proc/net은 읽는 프로세스의 네트워크를 보여 주므로, 호스트 네트워크에 있어야 호스트 트래픽이 잡힌다.
+// label=disable: Docker가 selinux-enabled로 실행되는 서버에서 이 컨테이너가 설정 파일과 호스트의 /를 읽게 한다. 서버의 SELinux는 그대로다.
 export const DOCKER_RUN_COMMAND = [
   'docker run -d --name everyup-collector --restart unless-stopped \\',
   '  --network host \\',
+  '  --security-opt label=disable \\',
   '  -v /:/hostfs:ro \\',
   '  -v "$PWD/otelcol-contrib.yaml:/etc/otelcol-contrib/config.yaml:ro" \\',
   `  otel/opentelemetry-collector-contrib:${COLLECTOR_VERSION}`,

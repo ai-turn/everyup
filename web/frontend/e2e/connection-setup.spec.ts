@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { menuItem } from './fixtures/menu';
+import { copySecret } from './fixtures/copy';
 
 test('existing collector gains metrics from its Docker server', async ({ page }) => {
   // 수집 프로필은 Docker Collector가 있는 서버의 설정 가이드에서 바꾼다(ADR 0007, 0012).
@@ -127,8 +128,10 @@ test('an app connected through server logs gets the same steps when its key is r
   await connect.getByRole('button', { name: '로그 파일 · 시스템 로그', exact: true }).click();
   await connect.getByRole('button', { name: '연결', exact: true }).click();
   await connect.getByLabel('파일 경로').fill('/var/log/nginx/*.log');
-  await connect.getByRole('button', { name: '설치 명령 복사', exact: true }).click();
+  await copySecret(connect.getByRole('button', { name: '설치 명령 복사', exact: true }));
   await connect.getByRole('button', { name: '앱 보기', exact: true }).click();
+  // 창 뒤의 서버 화면도 같은 안내를 보인다. 앱 화면으로 옮긴 뒤에 읽는다.
+  await expect(connect).toHaveCount(0);
   await expect(page.getByText('설치 명령을 잃어버렸으면 API Key를 재발급해 다시 받으세요.')).toBeVisible();
   await expect(page.getByText('명령을 실행한 뒤에 기록된 로그부터 수집합니다.')).toBeVisible();
   await expect(page.getByText('환경 변수')).toHaveCount(0);
@@ -139,7 +142,7 @@ test('an app connected through server logs gets the same steps when its key is r
   await expect(reissued).not.toContainText('환경 변수');
   await reissued.getByLabel('파일 경로').fill('/var/log/nginx/*.log');
   await expect(reissued.getByRole('group', { name: '설치 명령', exact: true })).toContainText(/sudo sh -s -- '\S+' logs \S+ '/);
-  await reissued.getByRole('button', { name: '설치 명령 복사', exact: true }).click();
+  await copySecret(reissued.getByRole('button', { name: '설치 명령 복사', exact: true }));
   await reissued.getByRole('button', { name: '완료', exact: true }).click();
   await expect(reissued).toHaveCount(0);
 });

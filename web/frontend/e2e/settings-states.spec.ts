@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
+import { copySecret } from './fixtures/copy';
 
 // 환경 설정 첫 화면: 평소에는 값만 보이고, 줄을 펼쳐 바꾸고 저장한다. 결과·실패·대기는 그 줄이 말한다.
 test.use({ baseURL: API_URL, viewport: { width: 1440, height: 900 } });
@@ -235,7 +236,7 @@ test('an invite link carries the address the admin is on, unless a public addres
   await reissue();
   await expect(dialog.getByLabel('초대 링크', { exact: true })).toHaveText(new URL('/invite/tok', page.url()).href);
   await expect(dialog.getByText('이 컴퓨터에서만 열리는 주소입니다.', { exact: false })).toBeVisible();
-  await dialog.getByRole('button', { name: '링크 복사' }).click();
+  await copySecret(dialog.getByRole('button', { name: '링크 복사' }));
   await dialog.getByRole('button', { name: '닫기' }).last().click();
 
   url = 'https://up.acme.dev/invite/tok';

@@ -2,10 +2,80 @@ package discovery
 
 import (
 	"bufio"
+	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
+	"net/url"
+	"strconv"
+	"time"
 )
+
+// A longer backlog behind a damaged spot loses its oldest lines.
+const maxDamagedTail = 1 << 20
+
+var errLogsMoved = errors.New("docker log grew while it was read")
+
+// readPastDamage delivers the lines after since that Docker's own since filter cannot reach. A power
+// cut can leave zeros or half a record in the container's log file (ext4 does). Docker reads the file
+// from the start and stops there without an error, so every later read is empty until the file is
+// rotated. Reading from the end works as long as the tail does not cross the damaged spot, so this
+// looks for the longest such tail that is needed. found is false when there is nothing after since.
+func (c *DockerClient) readPastDamage(ctx context.Context, containerID string, since time.Time, visit func(DockerLogLine) error) (found bool, err error) {
+	// newer: the tail ends after since, so it did not stop at the damaged spot. complete: it also starts before.
+	probe := func(tail int) (newer, complete bool, err error) {
+		first := true
+		err = c.requestLogs(ctx, containerID, url.Values{"tail": {strconv.Itoa(tail)}}, func(line DockerLogLine) error {
+			complete = complete || first && line.Time.Before(since)
+			first = false
+			newer = newer || line.Time.After(since)
+			return nil
+		})
+		return newer, complete, err
+	}
+	newer, complete, err := probe(1)
+	if err != nil || !newer {
+		return false, err
+	}
+	good, bad := 1, 0
+	for !complete && bad == 0 && good < maxDamagedTail {
+		if newer, complete, err = probe(good * 2); err != nil {
+			return true, err
+		}
+		if newer {
+			good *= 2
+		} else {
+			bad, complete = good*2, false
+		}
+	}
+	for !complete && bad-good > 1 {
+		middle := (good + bad) / 2
+		if newer, complete, err = probe(middle); err != nil {
+			return true, err
+		}
+		if newer {
+			good = middle
+		} else {
+			bad, complete = middle, false
+		}
+	}
+	first := true
+	err = c.requestLogs(ctx, containerID, url.Values{"tail": {strconv.Itoa(good)}}, func(line DockerLogLine) error {
+		if first && complete && !line.Time.Before(since) {
+			return errLogsMoved // new lines pushed the oldest ones out of the tail; the next read starts over
+		}
+		first = false
+		if !line.Time.After(since) {
+			return nil
+		}
+		return visit(line)
+	})
+	if errors.Is(err, errLogsMoved) {
+		return true, nil
+	}
+	return true, err
+}
 
 // Docker multiplexes non-TTY stdout/stderr using eight-byte frame headers.
 // Decode incrementally rather than cutting the HTTP body in the middle of a
