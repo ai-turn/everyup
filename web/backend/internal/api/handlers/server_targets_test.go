@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"github.com/aiturn/everyup/internal/database"
 )
 
 type monitorResponse struct {
@@ -152,9 +154,12 @@ func listServers(t *testing.T, ts *testServer, auth []string) []serverResponse {
 }
 
 type appResponse struct {
-	ID       string `json:"id"`
-	ServerID string `json:"serverId"`
-	ApiKey   string `json:"apiKey"`
+	ID         string   `json:"id"`
+	ServerID   string   `json:"serverId"`
+	ApiKey     string   `json:"apiKey"`
+	Name       string   `json:"name"`
+	Signals    []string `json:"signals"`
+	LastSeenAt *string  `json:"lastSeenAt"`
 }
 
 func decodeApp(t *testing.T, result apiResponse) appResponse {
@@ -203,8 +208,9 @@ func TestObservedServiceJoinsServer(t *testing.T) {
 		t.Fatalf("unexpected server: %+v", server)
 	}
 	// The same name joins the same server.
-	if again := mustCreateApp(t, ts, auth, map[string]interface{}{"name": "Checkout", "signals": []string{"metrics"}}); again.ServerID != app.ServerID {
-		t.Fatalf("same name must join the same server: %s vs %s", again.ServerID, app.ServerID)
+	// ... where the app already exists, so no second one is made.
+	if resp, result := ts.doRequest(t, "POST", "/api/v1/observed-services", map[string]interface{}{"name": "Checkout", "signals": []string{"metrics"}}, auth...); resp.StatusCode != http.StatusConflict || result.Error.Code != "APP_NAME_TAKEN" {
+		t.Fatalf("same name must be refused: %d %+v", resp.StatusCode, result.Error)
 	}
 
 	web := mustCreateServer(t, ts, auth, "web")
@@ -212,6 +218,51 @@ func TestObservedServiceJoinsServer(t *testing.T) {
 	if worker.ServerID != web.ID {
 		t.Fatalf("explicit serverId: %+v", worker)
 	}
+}
+
+func TestAppNameIsUniquePerServer(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
+	web, db := mustCreateServer(t, ts, auth, "web"), mustCreateServer(t, ts, auth, "db")
+	body := func(name, serverID string, signals ...string) map[string]interface{} {
+		return map[string]interface{}{"name": name, "serverId": serverID, "signals": signals}
+	}
+	refused := func(method, path string, body map[string]interface{}) {
+		t.Helper()
+		resp, result := ts.doRequest(t, method, "/api/v1/observed-services"+path, body, auth...)
+		if resp.StatusCode != http.StatusConflict || result.Error == nil || result.Error.Code != "APP_NAME_TAKEN" {
+			t.Fatalf("%s %s %v: %d %+v", method, path, body, resp.StatusCode, result.Error)
+		}
+	}
+	orders := mustCreateApp(t, ts, auth, body("orders-api", web.ID, "logs"))
+	refused("POST", "", body("orders-api", web.ID, "traces"))
+	refused("POST", "", body("  Orders-API ", web.ID, "traces"))
+
+	// The same name on another server is fine, until one of them moves.
+	other := mustCreateApp(t, ts, auth, body("Orders-API", db.ID, "logs"))
+	refused("PUT", "/"+other.ID, body("Orders-API", web.ID, "logs"))
+	if got := getApp(t, ts, auth, other.ID); got.ServerID != db.ID {
+		t.Fatalf("a refused move must not move the app: %+v", got)
+	}
+
+	// Renaming onto a taken name is refused; changing only the case of its own name is not.
+	billing := mustCreateApp(t, ts, auth, body("billing", web.ID, "logs"))
+	refused("PUT", "/"+billing.ID, body("ORDERS-api", web.ID, "logs"))
+	mustUpdateApp(t, ts, auth, orders.ID, body("Orders-Api", web.ID, "logs"))
+
+	// Databases may already hold two apps with one name: both stay editable.
+	if _, err := database.DB.Exec(`UPDATE observed_services SET name = 'orders-api' WHERE id = ?`, billing.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustUpdateApp(t, ts, auth, billing.ID, body("orders-api", web.ID, "logs", "traces")); len(got.Signals) != 2 {
+		t.Fatalf("signals of an existing duplicate must stay editable: %+v", got)
+	}
+}
+
+func getApp(t *testing.T, ts *testServer, auth []string, id string) appResponse {
+	t.Helper()
+	_, result := ts.doRequest(t, "GET", "/api/v1/observed-services/"+id, nil, auth...)
+	return decodeApp(t, result)
 }
 
 func TestObservedServiceUpdateMovesOnlyWithServerId(t *testing.T) {

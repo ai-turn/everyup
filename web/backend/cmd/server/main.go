@@ -13,6 +13,7 @@ import (
 
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/api"
+	"github.com/aiturn/everyup/internal/api/middleware"
 	"github.com/aiturn/everyup/internal/checker"
 	"github.com/aiturn/everyup/internal/clientip"
 	"github.com/aiturn/everyup/internal/collector"
@@ -104,6 +105,7 @@ func main() {
 		AppName:               "EveryUp API",
 		DisableStartupMessage: cfg.Server.Mode == "production",
 		BodyLimit:             4 * 1024 * 1024, // 4 MB
+		ErrorHandler:          middleware.OTLPErrorHandler,
 		// Metric filters and six exact series IDs are percent-encoded in URLs.
 		ReadBufferSize: 64 * 1024,
 		// Decode percent-encoded path params (e.g. agent service keys like

@@ -10,6 +10,7 @@ import (
 
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/rejection"
 	collectorlogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 )
@@ -115,11 +116,7 @@ func TestSignalReceiptRequiresStoredData(t *testing.T) {
 		if response.StatusCode != 200 {
 			t.Fatalf("receipt status=%d", response.StatusCode)
 		}
-		var receipts []models.SignalReceipt
-		if err := json.Unmarshal(result.Data, &receipts); err != nil {
-			t.Fatal(err)
-		}
-		return receipts
+		return decodeSetup(t, result).Signals
 	}
 	if len(read()) != 0 {
 		t.Fatal("registration is not a signal receipt")
@@ -169,16 +166,28 @@ func TestConnectionSettingsEndpointRequiresAuthentication(t *testing.T) {
 	}
 }
 
+type setupStatusResponse struct {
+	Signals      []models.SignalReceipt   `json:"signals"`
+	Rejections   []rejection.Rejection    `json:"rejections"`
+	Unidentified []rejection.Unidentified `json:"unidentified"`
+}
+
+func decodeSetup(t *testing.T, result apiResponse) setupStatusResponse {
+	t.Helper()
+	var status setupStatusResponse
+	if err := json.Unmarshal(result.Data, &status); err != nil {
+		t.Fatal(err)
+	}
+	return status
+}
+
 func assertSetupReceipt(t *testing.T, ts *testServer, token, path, signal string) {
 	t.Helper()
 	resp, result := ts.doRequest(t, "GET", path+"/setup-status", nil, authHeader(token)...)
 	if resp.StatusCode != 200 {
 		t.Fatalf("setup status=%d", resp.StatusCode)
 	}
-	var receipts []models.SignalReceipt
-	if err := json.Unmarshal(result.Data, &receipts); err != nil {
-		t.Fatal(err)
-	}
+	receipts := decodeSetup(t, result).Signals
 	if len(receipts) != 1 || receipts[0].Signal != signal {
 		t.Fatalf("unexpected receipts: %+v", receipts)
 	}

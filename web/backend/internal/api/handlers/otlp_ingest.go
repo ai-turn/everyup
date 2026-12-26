@@ -18,7 +18,10 @@ import (
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/api/middleware"
 	"github.com/aiturn/everyup/internal/database"
+	"github.com/aiturn/everyup/internal/directtelemetry"
+	"github.com/aiturn/everyup/internal/infrastructure"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/rejection"
 	"github.com/gofiber/fiber/v2"
 	collectorlogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	collectormetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
@@ -44,6 +47,9 @@ type OTLPIngestHandler struct {
 	ruleRepo          *database.AlertRuleRepository
 	alertManager      *alerter.Manager
 	ruleEvaluator     *alerter.RuleEvaluator
+
+	directManager         *directtelemetry.Manager
+	infrastructureManager *infrastructure.Manager
 }
 
 // NewOTLPIngestHandler creates an OTLP ingest handler.
@@ -58,6 +64,9 @@ func NewOTLPIngestHandler(evaluators ...*alerter.RuleEvaluator) *OTLPIngestHandl
 		systemMetricRepo:  database.NewSystemMetricRepository(),
 		ruleRepo:          database.NewAlertRuleRepository(),
 		alertManager:      alerter.NewManager(),
+
+		directManager:         directtelemetry.NewManager(),
+		infrastructureManager: infrastructure.NewManager(),
 	}
 	if len(evaluators) > 0 {
 		handler.ruleEvaluator = evaluators[0]
@@ -88,19 +97,8 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 	}
 
 	var req collectorlogspb.ExportLogsServiceRequest
-	body, readErr := readOTLPBody(c)
-	if readErr != nil {
-		return otlpBodyError(c, readErr)
-	}
-
-	if err := proto.Unmarshal(body, &req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    ErrCodeInvalidRequest,
-				"message": "Invalid OTLP logs protobuf payload: " + err.Error(),
-			},
-		})
+	if err := readOTLPRequest(c, &req); err != nil {
+		return otlpBodyError(c, principal, models.TelemetrySignalLogs, err)
 	}
 
 	var pendingLogs []*models.Log
@@ -160,6 +158,9 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 		log.Printf("[OTLP] failed to store log batch for %s: %v", principal.Name, err)
 		return storeError(c, err)
 	}
+	if len(pendingLogs)+filtered > 0 {
+		h.accepted(principal, models.TelemetrySignalLogs)
+	}
 	receivedServices := make(map[string]bool)
 	h.logHandler.evaluateLogAlerts(principal.ServiceID, principal.AgentID, pendingLogs, pendingMetadata)
 	for _, entry := range pendingLogs {
@@ -168,7 +169,7 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 	for name := range receivedServices {
 		recordReceipt(principal, name, "logs")
 	}
-	body, err := proto.Marshal(&collectorlogspb.ExportLogsServiceResponse{})
+	respBody, err := proto.Marshal(&collectorlogspb.ExportLogsServiceResponse{})
 	if err != nil {
 		return err
 	}
@@ -176,7 +177,7 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 	c.Set("X-EveryUp-Processed", strconv.Itoa(len(pendingLogs)))
 	c.Set("X-EveryUp-Filtered", strconv.Itoa(filtered))
 	c.Set("X-EveryUp-Failed", strconv.Itoa(failed))
-	return c.Status(fiber.StatusOK).Send(body)
+	return c.Status(fiber.StatusOK).Send(respBody)
 }
 
 // IngestTraces handles POST /api/v1/otlp/v1/traces.
@@ -187,19 +188,8 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 	}
 
 	var req collectortracepb.ExportTraceServiceRequest
-	body, readErr := readOTLPBody(c)
-	if readErr != nil {
-		return otlpBodyError(c, readErr)
-	}
-
-	if err := proto.Unmarshal(body, &req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    ErrCodeInvalidRequest,
-				"message": "Invalid OTLP traces protobuf payload: " + err.Error(),
-			},
-		})
+	if err := readOTLPRequest(c, &req); err != nil {
+		return otlpBodyError(c, principal, models.TelemetrySignalTraces, err)
 	}
 
 	var spans []models.Span
@@ -237,6 +227,9 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 		h.apiRequestHandler.evaluateApiRequestAlerts(principal.ServiceID, principal.AgentID, requests)
 	}
 
+	if len(spans) > 0 {
+		h.accepted(principal, models.TelemetrySignalTraces)
+	}
 	receivedServices := make(map[string]bool)
 	for _, span := range spans {
 		receivedServices[span.ServiceName] = true
@@ -263,19 +256,8 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 	}
 
 	var req collectormetricspb.ExportMetricsServiceRequest
-	body, readErr := readOTLPBody(c)
-	if readErr != nil {
-		return otlpBodyError(c, readErr)
-	}
-
-	if err := proto.Unmarshal(body, &req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"success": false,
-			"error": fiber.Map{
-				"code":    ErrCodeInvalidRequest,
-				"message": "Invalid OTLP metrics protobuf payload: " + err.Error(),
-			},
-		})
+	if err := readOTLPRequest(c, &req); err != nil {
+		return otlpBodyError(c, principal, models.TelemetrySignalMetrics, err)
 	}
 
 	if principal.InfrastructureResourceID != "" {
@@ -287,6 +269,7 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 			if err := h.systemMetricRepo.Create(metric); err != nil {
 				return storeError(c, err)
 			}
+			h.accepted(principal, models.TelemetrySignalMetrics)
 			recordReceipt(principal, principal.Name, "infrastructure")
 			if h.ruleEvaluator != nil {
 				go h.ruleEvaluator.EvaluateAgent(principal.InfrastructureResourceID, principal.Name, metric)
@@ -351,6 +334,9 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 	}
 
 	h.evaluateOtelMetricAlerts(principal, rows)
+	if len(rows) > 0 {
+		h.accepted(principal, models.TelemetrySignalMetrics)
+	}
 	receivedServices := make(map[string]bool)
 	for _, row := range rows {
 		receivedServices[row.ServiceName] = true
@@ -899,6 +885,7 @@ const maxOTLPDecodedSize = 16 << 20 // 16 MiB
 
 var (
 	errOTLPTooLarge = fmt.Errorf("gzip OTLP payload exceeds %d bytes after decompression", maxOTLPDecodedSize)
+	errOTLPJSON     = errors.New("OTLP/JSON is not accepted: send protobuf (OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf)")
 	errOTLPEncoding = errors.New("unsupported Content-Encoding: OTLP payloads may be uncompressed or gzip")
 )
 
@@ -915,18 +902,53 @@ func readOTLPBody(c *fiber.Ctx) ([]byte, error) {
 	}
 }
 
-func otlpBodyError(c *fiber.Ctx, err error) error {
-	status := fiber.StatusBadRequest
+// readOTLPRequest decodes an export. JSON is told apart from other unreadable bodies because its fix
+// is one setting on the sender.
+func readOTLPRequest(c *fiber.Ctx, req proto.Message) error {
+	body, err := readOTLPBody(c)
+	if err != nil {
+		return err
+	}
+	if err := proto.Unmarshal(body, req); err != nil {
+		if strings.Contains(strings.ToLower(c.Get(fiber.HeaderContentType)), "json") || bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) {
+			return fmt.Errorf("%w (%v)", errOTLPJSON, err)
+		}
+		return fmt.Errorf("invalid OTLP protobuf payload: %w", err)
+	}
+	return nil
+}
+
+func otlpBodyError(c *fiber.Ctx, principal *middleware.IngestPrincipal, signal models.TelemetrySignal, err error) error {
+	status, reason := fiber.StatusBadRequest, rejection.ReasonUnreadable
 	switch {
 	case errors.Is(err, errOTLPTooLarge):
-		status = fiber.StatusRequestEntityTooLarge
+		status, reason = fiber.StatusRequestEntityTooLarge, rejection.ReasonTooLarge
 	case errors.Is(err, errOTLPEncoding):
 		status = fiber.StatusUnsupportedMediaType
+	case errors.Is(err, errOTLPJSON):
+		reason = rejection.ReasonJSON
 	}
+	principal.Reject(signal, reason)
 	return c.Status(status).JSON(fiber.Map{
 		"success": false,
 		"error":   fiber.Map{"code": ErrCodeInvalidRequest, "message": err.Error()},
 	})
+}
+
+// accepted notes that data of the signal arrived and could be read: the target's last receipt moves
+// and an earlier refusal is over. An empty export, like the setup check, is not data.
+func (h *OTLPIngestHandler) accepted(principal *middleware.IngestPrincipal, signal models.TelemetrySignal) {
+	principal.Accept(signal)
+	var err error
+	switch {
+	case principal.Direct:
+		err = h.directManager.MarkSeen(principal.ServiceID)
+	case principal.InfrastructureResourceID != "":
+		err = h.infrastructureManager.MarkSeen(principal.InfrastructureResourceID)
+	}
+	if err != nil {
+		log.Printf("[OTLP] failed to record the last receipt of %s: %v", principal.Name, err)
+	}
 }
 
 // storeError answers a payload that could not be stored. OTLP senders keep and resend it after a 503

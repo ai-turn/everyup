@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
+	"github.com/aiturn/everyup/internal/rejection"
 	"github.com/google/uuid"
 )
 
@@ -18,7 +20,15 @@ var (
 	ErrInvalidInput = errors.New("invalid observed service input")
 	ErrInactive     = errors.New("direct telemetry connection is inactive")
 	ErrSignalDenied = errors.New("telemetry signal is not allowed")
+	ErrNameTaken    = errors.New("this server already has an app with that name")
 )
+
+// nameMu makes the duplicate-name check and the write that follows it one step. There is no unique
+// constraint on purpose: databases that already hold two apps with one name must keep opening.
+var nameMu sync.Mutex
+
+// Owner is the app's identity in the rejection store.
+func Owner(id string) rejection.Owner { return rejection.Owner{Kind: "direct", ID: id} }
 
 var defaultLogLevelFilter = []models.LogLevel{
 	models.LogLevelError,
@@ -133,6 +143,21 @@ func (m *Manager) validateInput(input models.ObservedServiceInput) (models.Obser
 	return input, nil
 }
 
+// checkName refuses a name another app of the server already has. Names that differ only in case or
+// surrounding spaces are the same name; the same name on another server is fine.
+func (m *Manager) checkName(serverID, name, exceptID string) error {
+	services, err := m.repo.GetAll()
+	if err != nil {
+		return err
+	}
+	for _, service := range services {
+		if service.ID != exceptID && service.ServerID == serverID && strings.EqualFold(strings.TrimSpace(service.Name), name) {
+			return ErrNameTaken
+		}
+	}
+	return nil
+}
+
 func (m *Manager) Create(input models.ObservedServiceInput) (*models.ObservedServiceSetup, error) {
 	input, err := m.validateInput(input)
 	if err != nil {
@@ -148,6 +173,11 @@ func (m *Manager) Create(input models.ObservedServiceInput) (*models.ObservedSer
 	}
 	if server == nil {
 		return nil, database.ErrServerMissing
+	}
+	nameMu.Lock()
+	defer nameMu.Unlock()
+	if err := m.checkName(serverID, input.Name, ""); err != nil {
+		return nil, err
 	}
 	plainKey := crypto.GenerateApiKey()
 	now := time.Now()
@@ -253,6 +283,18 @@ func (m *Manager) Update(id string, input models.ObservedServiceInput) (*models.
 	if err != nil {
 		return nil, err
 	}
+	nameMu.Lock()
+	defer nameMu.Unlock()
+	// Only a rename or a move can create a duplicate. An app that already shares its name must stay editable.
+	targetServer := service.ServerID
+	if input.ServerID != "" {
+		targetServer = input.ServerID
+	}
+	if targetServer != service.ServerID || !strings.EqualFold(strings.TrimSpace(service.Name), input.Name) {
+		if err := m.checkName(targetServer, input.Name, id); err != nil {
+			return nil, err
+		}
+	}
 	// Without serverId the target stays on its server.
 	if input.ServerID != "" {
 		err = m.servers.MoveTarget(database.ServerTargetApp, id, input.ServerID)
@@ -271,6 +313,9 @@ func (m *Manager) Update(id string, input models.ObservedServiceInput) (*models.
 		}
 		return nil, err
 	}
+	for _, signal := range service.Signals {
+		rejection.ClearReason(Owner(id), rejection.ReasonSignalOff, string(signal))
+	}
 	return m.GetByID(id)
 }
 
@@ -285,6 +330,8 @@ func (m *Manager) RotateKey(id string) (*models.ObservedServiceSetup, error) {
 		}
 		return nil, err
 	}
+	// A new key also resumes a stopped connection, and the settings are entered again.
+	rejection.Forget(Owner(id))
 	service, err := m.GetByID(id)
 	if err != nil {
 		return nil, err
@@ -309,10 +356,18 @@ func (m *Manager) Delete(id string) error {
 		}
 		return err
 	}
+	rejection.Forget(Owner(id))
 	return nil
 }
 
-// AuthorizeHash resolves a direct credential and enforces one OTLP signal.
+// MarkSeen records that the app's data was accepted. Authorization alone is not proof: the body may
+// still be refused, and the setup check sends none.
+func (m *Manager) MarkSeen(id string) error {
+	return m.repo.MarkSeen(id, time.Now())
+}
+
+// AuthorizeHash resolves a direct credential and enforces one OTLP signal. ErrInactive and
+// ErrSignalDenied come with the service, so the caller can tell whose data was refused.
 // A nil service with nil error means the hash is not a direct credential and
 // lets the caller try its compatibility adapters.
 func (m *Manager) AuthorizeHash(apiKeyHash string, signal models.TelemetrySignal) (*models.ObservedService, error) {
@@ -321,13 +376,10 @@ func (m *Manager) AuthorizeHash(apiKeyHash string, signal models.TelemetrySignal
 		return service, err
 	}
 	if !service.IsActive {
-		return nil, ErrInactive
+		return service, ErrInactive
 	}
 	if !hasSignal(service.Signals, signal) {
-		return nil, ErrSignalDenied
-	}
-	if err := m.repo.MarkSeen(service.ID, time.Now()); err != nil {
-		return nil, err
+		return service, ErrSignalDenied
 	}
 	return service, nil
 }
