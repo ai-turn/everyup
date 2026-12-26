@@ -166,3 +166,17 @@ func TestCollectorInstaller(t *testing.T) {
 		t.Fatalf("collector installer: %v\n%s", err, out)
 	}
 }
+
+// The Windows installer, the same way: collector_installer_test.ps1 replaces the commands that touch the machine.
+func TestCollectorInstallerWindows(t *testing.T) {
+	shell := "powershell"
+	if _, err := exec.LookPath(shell); err != nil {
+		if shell, err = exec.LookPath("pwsh"); err != nil {
+			t.Skip("PowerShell is not installed")
+		}
+	}
+	out, err := exec.Command(shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "collector_installer_test.ps1", "-Installer", "collector_install.ps1").CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}

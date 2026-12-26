@@ -101,7 +101,7 @@ Docker Collector가 있는 서버와 직접 등록한 서버의 이름이 ` (2)`
 ## OpenTelemetry로 직접 연결 {#direct-otel}
 
 Docker 밖에서 실행되는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 직접 보냅니다.
-서버 자원은 표준 OpenTelemetry Collector로 보냅니다([Linux 서버 연결](#linux-server)). 연결할 데이터에 따라 다음 경로를 선택하세요.
+서버 자원은 표준 OpenTelemetry Collector로 보냅니다([Linux 서버](#linux-server), [Windows 서버](#windows-server)). 연결할 데이터에 따라 다음 경로를 선택하세요.
 
 | 데이터 | 대시보드에서 여는 경로 |
 | --- | --- |
@@ -192,6 +192,45 @@ sudo rm -rf /etc/otelcol-contrib
 
 다른 설정과 함께 쓴다면 `/etc/otelcol-contrib/otelcol-contrib.conf`에서 `--config=/etc/otelcol-contrib/everyup.yaml`을 지우고
 서비스를 다시 시작한 뒤 `everyup.yaml`을 지우세요.
+
+## Windows 서버 연결 {#windows-server}
+
+Windows 서버도 명령 하나로 연결합니다. **인프라 연결**의 결과 화면에서 **실행 방법**을 **Windows**로 바꾸고 명령을 복사하세요. 연결할 서버에서
+**Windows PowerShell**을 마우스 오른쪽 버튼으로 눌러 **관리자 권한으로 실행**한 뒤 붙여 넣으면 됩니다.
+
+명령은 다음 순서로 실행됩니다.
+
+1. OpenTelemetry Collector의 공식 설치 파일(`otelcol-contrib` 0.167.0 MSI)을 GitHub에서 받아 설치합니다. x64와 arm64를 스스로 구분합니다.
+2. 설정을 `C:\Program Files\OpenTelemetry Collector\everyup.yaml`에 저장합니다. API Key가 들어 있어 SYSTEM과 관리자만 읽을 수 있습니다.
+3. 설정을 검사한 뒤 Windows 서비스 `otelcol-contrib`를 시작합니다. 서버를 다시 시작해도 계속 실행됩니다.
+
+- **필요한 것**: Windows Server 2016 이상, 관리자 권한, 그리고 이 서버에서 EveryUp 주소로 접속할 수 있는 네트워크. 외부에서 들어오는 포트는 열지 않습니다.
+- **확인한 버전**: Windows Server 2022, Windows Server 2025
+- **이미 `otelcol-contrib`을 쓰는 서버**: 기존 설정과 버전은 바꾸지 않고 EveryUp 설정만 더합니다.
+- **다른 배포판(`otelcol` 등)을 MSI로 설치한 서버**: 두 배포판의 MSI는 함께 설치할 수 없으므로, 명령이 아무것도 바꾸지 않고 멈춥니다.
+- **실패한 경우**: 전에 쓰던 설정으로 되돌리고 이유를 표시합니다. 명령은 여러 번 실행해도 됩니다.
+
+Windows에는 Load 값이 없어 CPU 그래프에 표시하지 않습니다. 실행 상태와 로그는 연결한 서버에서 확인할 수 있습니다.
+
+```powershell
+Get-Service otelcol-contrib
+Get-WinEvent -MaxEvents 20 -FilterHashtable @{ LogName = 'Application'; ProviderName = 'otelcol-contrib' }
+```
+
+### 인터넷에 접속할 수 없는 Windows 서버 {#windows-offline}
+
+인터넷에 접속할 수 있는 컴퓨터에서 [0.167.0 릴리스](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0)의
+`otelcol-contrib_0.167.0_windows_x64.msi`를 받아 서버로 옮긴 다음 두 번 눌러 설치하세요. 그 뒤에 EveryUp의 설치 명령을 실행하면
+파일을 받지 않고 설정만 적용합니다.
+
+### Windows에서 버전 올리기와 제거 {#windows-upgrade}
+
+버전은 [Linux와 같은 방법](#linux-upgrade)으로 올립니다. EveryUp만 쓰던 Collector는 관리자 PowerShell에서 지우세요.
+
+```powershell
+Get-Package 'OpenTelemetry Collector*' | Uninstall-Package
+Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
+```
 
 ## 메트릭 탐색하기
 

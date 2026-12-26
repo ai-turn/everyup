@@ -48,10 +48,12 @@ test('connecting infrastructure to an empty server shows the setup once and then
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
 
   await expect(dialog.getByText('인프라를 연결할 준비가 되었습니다')).toBeVisible();
-  // 처음 보이는 방식은 Linux이고 붙여 넣을 명령 하나뿐이다. Docker로 바꾸면 설정 파일과 API Key가 나온다.
+  // 처음 보이는 방식은 Linux이고 붙여 넣을 명령 하나뿐이다. Windows도 명령 하나이고, Docker로 바꾸면 설정 파일과 API Key가 나온다.
   const copyCommand = dialog.getByRole('button', { name: '설치 명령 복사' });
   await expect(copyCommand).toBeFocused();
   await expect(dialog.getByText(/collector\/install\.sh.*\| sudo sh -s -- /)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Windows', exact: true }).click();
+  await expect(dialog.getByText(/collector\/install\.ps1.* -ApiKey /)).toBeVisible();
   await dialog.getByRole('button', { name: 'Docker', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'API Key 복사' })).toBeVisible();
   await expect(copyCommand).toHaveCount(0);

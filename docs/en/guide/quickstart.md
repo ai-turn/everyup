@@ -75,7 +75,7 @@ Internal addresses such as `localhost` and private networks are rejected by defa
 ## 3. Connect capabilities directly (optional)
 
 Apps send API requests, logs, and metrics to Web directly through OpenTelemetry, and server resources
-come from a standard OpenTelemetry Collector ([Connect a Linux server](./monitoring-setup#linux-server)). No Docker is required, and you connect only the
+come from a standard OpenTelemetry Collector ([Linux](./monitoring-setup#linux-server), [Windows](./monitoring-setup#windows-server)). No Docker is required, and you connect only the
 capabilities you need. On the **서버** (Servers) screen, open a server and use the button in one of these tabs.
 
 | Data | Tab and button |

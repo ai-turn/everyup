@@ -112,7 +112,7 @@ header, then **다른 서버 합치기**.
 ## Connecting OpenTelemetry directly {#direct-otel}
 
 Apps outside Docker send logs, traces, and metrics directly through OpenTelemetry. Send server
-resources through a standard OpenTelemetry Collector ([Connect a Linux server](#linux-server)). Choose a connection path for the data you need:
+resources through a standard OpenTelemetry Collector ([Linux](#linux-server), [Windows](#windows-server)). Choose a connection path for the data you need:
 
 | Data | Dashboard path |
 | --- | --- |
@@ -208,6 +208,45 @@ sudo rm -rf /etc/otelcol-contrib
 
 If you share it, delete `--config=/etc/otelcol-contrib/everyup.yaml` from `/etc/otelcol-contrib/otelcol-contrib.conf`, restart
 the service, and then delete `everyup.yaml`.
+
+## Connect a Windows server {#windows-server}
+
+A Windows server also takes one command. On the result screen of **인프라 연결** (Connect infrastructure), switch **실행 방법** (Run with) to
+**Windows** and copy the command. On the server, right-click **Windows PowerShell**, choose **Run as administrator**, and paste it.
+
+The command does the following.
+
+1. Downloads the official OpenTelemetry Collector installer (`otelcol-contrib` 0.167.0 MSI) from GitHub and installs it. It detects x64 and arm64.
+2. Saves its settings in `C:\Program Files\OpenTelemetry Collector\everyup.yaml`. The file holds the API key, so only SYSTEM and administrators can read it.
+3. Checks the settings and starts the Windows service `otelcol-contrib`. It keeps running after a restart.
+
+- **Requirements**: Windows Server 2016 or later, administrator rights, and network access from this server to the EveryUp address. No inbound port is opened.
+- **Tested versions**: Windows Server 2022, Windows Server 2025
+- **Servers that already use `otelcol-contrib`**: the existing settings and version stay as they are, and only the EveryUp settings are added.
+- **Servers with another distribution (such as `otelcol`) installed from an MSI**: the two MSIs cannot be installed together, so the command stops without changing anything.
+- **If it fails**: the previous settings are restored and the reason is shown. You can run the command as many times as you like.
+
+Windows has no load average, so the CPU chart does not show one. Check the service and its log on the server:
+
+```powershell
+Get-Service otelcol-contrib
+Get-WinEvent -MaxEvents 20 -FilterHashtable @{ LogName = 'Application'; ProviderName = 'otelcol-contrib' }
+```
+
+### Windows servers without internet access {#windows-offline}
+
+On a computer with internet access, download `otelcol-contrib_0.167.0_windows_x64.msi` from the
+[0.167.0 release](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0), copy it to the server, and
+double-click it to install. Then run the EveryUp command. It skips the download and only applies the settings.
+
+### Upgrade and remove on Windows {#windows-upgrade}
+
+Upgrade the [same way as on Linux](#linux-upgrade). To remove a Collector that only EveryUp uses, run this in PowerShell as administrator.
+
+```powershell
+Get-Package 'OpenTelemetry Collector*' | Uninstall-Package
+Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
+```
 
 ## Explore metrics
 
