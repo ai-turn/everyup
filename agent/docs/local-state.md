@@ -48,14 +48,15 @@ entries for removed targets. A failed Docker query preserves the last known stat
 records at that timestamp). Replicas share a service card but never share a log
 cursor. Removed containers' cursors are pruned after successful discovery.
 
-The collector saves a cursor after each successful log request. Failed requests
+The collector moves a cursor after each successful log request and saves the cursors at most
+every two seconds, and once more when it stops. Failed requests
 resume from the last acknowledged position, including after a restart. On upgrade,
 the old service-level `lastDockerLogAt` provides a starting point; its timestamp
 boundary is replayed because older versions did not count equal timestamps.
 
 Delivery can produce duplicates if Web accepts a request but its response is
-lost, or the collector exits before saving the acknowledgement. Docker log
-rotation or container deletion can remove unread data; keep Docker retention
+lost, or the server loses power before the cursor is saved. While Web is
+unreachable, Docker log rotation or container deletion can remove unread data; keep Docker retention
 long enough for the outages you expect. The local state file is a checkpoint,
 not a durable copy of the log contents.
 
